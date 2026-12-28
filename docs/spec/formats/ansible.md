@@ -5580,7 +5580,7 @@ hold hundreds of thousands of entries and must not read them all.
 
 | Option | For | Against |
 |---|---|---|
-| **(a) The writer of the documentation adds the words of the entries' names to `search_words`; the 8 words most like the text are looked up through the index there is (chosen)** | No migration and no index; one statement per version written | Which 8 words are followed depends on every name ([H-2616](../api-and-ui.md#h-2616--the-similar-rung-follows-the-8-words-of-all-names-most-like-the-text-readable-or-not)) |
+| **(a) The writer of the documentation adds the words of the entries' names to `search_words`; the 8 words most like the text are looked up through the index there is (chosen)** | No migration and no index; one statement per version written | Which 8 words are followed depends on every name ([Q-API-500](../api-and-ui.md#q-api-500--every-search-of-names-matches-on-one-ladder-equal-prefix-word-start-part-similar)) |
 | (b) A trigger on `ansible_doc_entries`, as on files and packages | No writer can forget it | A migration; a trigger's run per entry, of which a version may have thousands |
 | (c) The text against every entry's name | No vocabulary | Reads every entry, which Q-ANS-127 ended |
 

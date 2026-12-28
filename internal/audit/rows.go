@@ -117,7 +117,7 @@ type Group struct {
 	Unit, Package, Version string
 	Versions               int
 	// Units is the number of distinct units its items name: more than one only for the removals of one run of the system, which the row
-	// joins by the run's job (Job, H-2343), so that a retention run that removes 500 packages is one row naming 500.
+	// joins by the run's job (Job, R-OPS-056), so that a retention run that removes 500 packages is one row naming 500.
 	Units int
 	// Job is the ID of the job whose run made the row's removals, "" for a row of anything else.
 	Job string

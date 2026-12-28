@@ -6569,7 +6569,7 @@ inside the process.
   command and no key beyond the list. A replica's first connection writes its probe key and the installation mark
   `quader:installation:v1` ([bastion.md](bastion.md) R-BAS-136) and runs the take with no key (`EVAL`,
   then `EVALSHA`), so a user without them, or whose key pattern misses the prefix, is refused before the first readiness
-  ([ha-and-helm.md](ha-and-helm.md) Q-HA-331); a missing command elsewhere in the list shows at its first use ([H-1050](ha-and-helm.md#h-1050--only-the-probe-write-and-the-take-script-are-checked-at-start-another-missing-command-shows-at-its-first-use)). An example
+  ([ha-and-helm.md](ha-and-helm.md) Q-HA-331); a missing command elsewhere in the list shows at its first use (R-HA-008 there). An example
   ACL rule, which the integration tier and the dev profile use:
 
   ```text

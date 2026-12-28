@@ -332,7 +332,7 @@ func TestMeasureTheFileSearch(t *testing.T) {
 	}
 }
 
-// measureTypoAlternatives compares the two ways of H-2616 on the seeded rows, as SQL beside the product: (A) a vocabulary of the names'
+// measureTypoAlternatives compares two ways of the similar rung (Q-API-500) on the seeded rows, as SQL beside the product: (A) a vocabulary of the names'
 // words with a trigram index, the similar words first, then the names that hold each as a word in the order of the name; (B) a GiST
 // trigram index read nearest first (<<<->), the nearest 51 names, then the threshold. Each statement's execution time is the median of
 // three EXPLAIN ANALYZE runs at the thresholds 0.4 and 0.5.

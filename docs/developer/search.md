@@ -209,7 +209,7 @@ them (84 and 37 µs a row); the trigger alone added about 12 % in the comparison
 - A name wholly outside ASCII gets no trigrams under the C character type ([H-2612](../spec/api-and-ui.md#h-2612--a-name-of-letters-outside-ascii-is-matched-as-a-part-through-a-wider-read)):
   of its similar names only those one edit away are found.
 - The similar rung follows the 8 words of all names most like the text, readable or not
-  ([H-2616](../spec/api-and-ui.md#h-2616--the-similar-rung-follows-the-8-words-of-all-names-most-like-the-text-readable-or-not)).
+  ([Q-API-500](../spec/api-and-ui.md#q-api-500--every-search-of-names-matches-on-one-ladder-equal-prefix-word-start-part-similar)).
 - The file search on a Bastion (Q-API-503).
 - The tab Files' drawer lists every
   readable repository ([H-2691](../spec/api-and-ui.md#h-2691--the-drawers-repositories-are-a-list-of-every-readable-repository)).

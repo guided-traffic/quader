@@ -8463,7 +8463,7 @@ admin binding of `TestR_AUTHZ_022_RolesAndBindingsOverHTTP` and `TestR_AUTHZ_022
 Status: **Decided by the development agent** for #113 (2026-12-06), within the owner's #32-D1 "Option A"; it stands until the owner
 objects.
 
-Context: H-2151. The page of a name and a package's details must say who may publish there (R-UI-220, R-API-048); R-AUTHZ-024
+Context: the page of a name and a package's details must say who may publish there (R-UI-220, R-API-048); R-AUTHZ-024
 named the effective read's list and gate but not how ownership, a reservation and a namespace enter it.
 
 | Question | Answer |
@@ -8478,7 +8478,7 @@ named the effective read's list and gate but not how ownership, a reservation an
 | Paging, audit | No paging: the principals of one repository are its policies' entries, its project's members, its accounts and the role bindings with `content:bypass`. No audit event for an answer, as for every read of the policies; a refusal is audited as every refused decision |
 | The gate | R-AUTHZ-024's: `policies:read`, or `manage` on the coordinate (a namespace: on the repository), after a read of it so that a hidden repository answers as a missing one |
 
-**Applied:** R-AUTHZ-024, [api-and-ui.md](api-and-ui.md) R-API-034 and H-2151. Code: [holders.go](../../internal/authz/holders.go)
+**Applied:** R-AUTHZ-024, [api-and-ui.md](api-and-ui.md) R-API-034 and R-UI-220. Code: [holders.go](../../internal/authz/holders.go)
 (`Engine.HoldersOn`), [effective.go](../../internal/authz/effective.go) (`Ownership.Effective`),
 [effective_api.go](../../internal/api/v1/effective_api.go). Tests: `TestR_AUTHZ_024_TheHoldersOfACoordinate`,
 `TestR_AUTHZ_024_ThePublishVerdict`, `TestR_AUTHZ_024_HowAGrantPatternCoversANamespace`,

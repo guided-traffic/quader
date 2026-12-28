@@ -170,7 +170,7 @@ func TestR_OPS_056_AGroupNamesItsActAndItsUnit(t *testing.T) {
 		}))
 	}
 	if g := groupOf(head(run[0]), run); g.Act != ActDelete || g.Units != 3 || g.Job != "0193a1b2-run" || g.Items != 3 || g.Size != 30 {
-		t.Errorf("a run's removals of three packages (H-2343): %+v", g)
+		t.Errorf("a run's removals of three packages (R-OPS-056): %+v", g)
 	}
 	if ActOf("malware.download_blocked") != "" || ActOf("authz.denied") != "" {
 		t.Error("a refusal is no part of a row of several events (Q-OPS-442)")

@@ -103,7 +103,6 @@ The gaps of the mirror mode that the spec records:
 - [H-505](../spec/repositories-and-proxy.md#h-505--the-byte-bound-of-a-mirror-can-be-passed-by-the-artifacts-in-flight): the byte bound of a mirror can be passed by the artifacts in flight.
 - [H-506](../spec/repositories-and-proxy.md#h-506--without-a-stated-capacity-only-maxbytes-and-the-projects-quota-bound-a-mirror-of-an-upstream-that-is-not-well-known): without a stated capacity, only `maxBytes` and the project's quota bound a mirror of an upstream that is not well known.
 - [H-507](../spec/repositories-and-proxy.md#h-507--a-hostile-upstream-can-make-a-mirror-send-as-many-requests-as-its-feed-lists-names): a hostile upstream can make a mirror send as many requests as its feed lists names.
-- [H-504](../spec/repositories-and-proxy.md#h-504--npms-replication-host-is-contacted-although-it-is-not-an-extrahosts-entry): npm's replication host is contacted although it is not an `extraHosts` entry.
 
 ### H-528 · A process that lost its lease keeps fetching until its heartbeat notices
 

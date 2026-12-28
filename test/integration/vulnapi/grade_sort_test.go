@@ -64,8 +64,8 @@ func (e *env) waitGraded(t *testing.T, what string) {
 	}
 }
 
-// TestR_UI_094_SortingByGradeCoversTheWholeList: the list sorts by the stored grade on the server over the whole list (Q-UI-373, H-980
-// closed): 1,004 packages, whose worst sits past the first 1,000 by name, come back worst first across pages; a reader narrowed to
+// TestR_UI_094_SortingByGradeCoversTheWholeList: the list sorts by the stored grade on the server over the whole list (Q-UI-373):
+// 1,004 packages, whose worst sits past the first 1,000 by name, come back worst first across pages; a reader narrowed to
 // @team-a/* is never shown another package, though the worst of the repository is one; a package not graded yet comes last in both
 // directions; and a finding the evaluation of an import writes moves its package once the import's evaluation ran, with no other wake-up.
 func TestR_UI_094_SortingByGradeCoversTheWholeList(t *testing.T) {

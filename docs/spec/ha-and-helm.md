@@ -1479,13 +1479,23 @@ the check thresholds and the chart's probe settings (R-HA-034) must satisfy toge
     silent longer lets the replica become ready in degraded mode at the bound, and the log names
     the bound and the reason, so the autoscaler and a drain can still add capacity.
   - **A configuration error found by that answer:** Valkey or a Sentinel rejects the credentials
-    (`WRONGPASS`, `NOAUTH`, an ACL denial `NOPERM`, also for the probe write and the take script of
-    the first connection), TLS verification fails, or every reachable Sentinel answers that it does
+    (`WRONGPASS`, `NOAUTH`, an ACL denial `NOPERM`, also for the probe write, the installation mark
+    (R-BAS-136) and the take script of the first connection), TLS verification fails, or every reachable Sentinel answers that it does
     not know `valkey.sentinel.primary_name`. The replica stays unready, does not exit, keeps
     retrying, and becomes ready once a later attempt is accepted.
 
-  A rollout with a mistyped Valkey setting or a wrong ACL therefore stalls with `maxUnavailable: 0`
-  instead of degrading every replica, unless Valkey stayed silent to the new pod for the whole bound.
+  A rollout with a wrong Valkey credential, a wrong primary name, a CA that does not fit or an ACL without
+  these commands therefore stalls with `maxUnavailable: 0` instead of degrading every replica, unless
+  Valkey stayed silent to the new pod for the whole bound. Two mistakes do not stall it (Q-HA-331):
+
+  - **A mistyped address.** A name that does not resolve and a refused connection are silence, since a pod
+    being rescheduled looks the same. Each new replica becomes ready degraded at the bound (`no_sentinel`
+    or `connecting`), so the rollout replaces every replica; the WARN line of each start names the bound and
+    the reason, and `QuaderValkeyUnavailable` fires once all have been degraded for 2 minutes.
+  - **An ACL that lacks another command** of [architecture.md](architecture.md) R-ARCH-031's list. It meets
+    `NOPERM` at its first use, counted as `quader_valkey_errors_total{kind="auth"}`; the circuit opens after
+    `valkey.circuit_breaker.failure_threshold` such calls and the mechanism runs its fallback (R-HA-057),
+    so limits count per replica until the ACL is fixed. Nothing is served wrongly.
 - **Load never fails a check.** The `database` check ([operations-and-observability.md](operations-and-observability.md)
   R-OPS-001) and the change-log poll behind the `invalidation` check run on the replica's control
   connection ([architecture.md](architecture.md) R-ARCH-019), never on the request pool. A request
@@ -6718,14 +6728,17 @@ Priority: **MVP** · Covers: HA-019
 [_validate.tpl](../../deploy/helm/quader/templates/_validate.tpl)), tested by `TestR_HA_043_TrustedCA`
 ([trustedca_test.go](../../test/chart/trustedca_test.go)); the dev profile's Keycloak CA and the restore drill's CA go through it
 ([Q-HA-272](#q-ha-272--the-trusted-ca-bundle-is-mounted-in-every-pod-of-the-release-its-files-are-appended-to-ca_files-and-one-file-can-be-the-object-stores-ca)).
-The acceptance's reload within 60 s is the binary's from the file; the time a Secret or ConfigMap change takes to reach the file is the
-kubelet's ([H-804](#h-804--a-change-of-the-ca-source-reaches-the-pods-at-the-kubelets-pace)).
+The acceptance's reload within 60 s is the binary's from the file, tested by the unit tests of R-REPO-035; no end-to-end test times a
+change of the source.
 
 - `trustedCA.existingSecret` or `trustedCA.existingConfigMap` (for example a trust-manager `Bundle`
   target, [trust-manager](https://cert-manager.io/docs/trust/trust-manager/)) is mounted at
   `/etc/quader/ca/`. Its files populate `proxy.outbound.tls.ca_files` (R-REPO-035). They are added to the system
   roots for every outbound TLS connection: upstreams, OIDC issuers, GitLab, webhooks. They are
-  reloaded within 60 s without a restart (R-REPO-035).
+  reloaded within 60 s without a restart (R-REPO-035), counted from the mounted file: a change of the
+  Secret or ConfigMap reaches the file when the kubelet syncs the volume, about a minute with its defaults
+  and more on a loaded node. Until then an upstream whose CA was rotated fails with `tls_untrusted`, so
+  the new CA is added to the source before the upstream uses it.
 - With `trustedCA.useForObjectStore: true` the same bundle becomes the `ca_file` of every connection whose entry of
   `secrets.storageConnections` has no `ca` (R-HA-072), for an S3-compatible store with a private CA.
 - PostgreSQL uses its own CA (`secrets.databaseCA`), never the general bundle. The database
@@ -11241,15 +11254,17 @@ path — pushed the close phase over its deadline.
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) Make every detached holder end with the close phase | Each holder takes the phase's context | The pool closes cleanly | Many holders in many packages, some deliberately detached so that a write is not cut half way; a new one breaks it again |
-| (b) Close the pools at once and give up at the phase deadline (chosen) | `DB.CloseContext(ctx)`: one goroutine per pool; at the deadline the error names the pools still open and the connections they hold | One place; bounded whatever holds a connection | The pool finishes closing in the background, and pgx does not say who holds the connection |
+| (b) Close the pools at once and give up at the phase deadline (chosen) | `DB.CloseContext(ctx)`: one goroutine per pool; at the deadline the error names the pools still open and the connections they hold | One place; bounded whatever holds a connection | The pool finishes closing in the background |
 | (c) Close the pools without waiting | Fire and forget | Simple | The holder's write is cut without a trace |
 
 **Choice:** (b). **Rationale:** the pod's grace period is the constraint (R-HA-011), and a holder that outlives the phase is cut by
 the process exit either way; the error makes it visible. **Consequence:** the error travels from `closeComponents` through
 `Shutdown`, so `quader serve` exits non-zero when a pool still holds a connection at the close deadline. Exit 0 means every close
 step finished; a pool cannot force-close an acquired connection, so the exit itself cuts the holder. A pool that is open at the
-deadline but holds nothing is not named, and when no pool holds anything the close reports no error. The development agent would revisit (a) for the holders found by
-H-693.
+deadline but holds nothing is not named, and when no pool holds anything the close reports no error. The error names each held
+connection by its borrower ([architecture.md](architecture.md) Q-ARCH-497), and the close waits for borrowers only (Q-ARCH-499); the
+statement of a readiness probe ends when the close starts (Q-HA-284, Q-ARCH-503). The development agent would revisit (a) for a
+borrower the error names.
 **Applied:** R-ARCH-024 step 6; `internal/meta/postgres/db.go` (`CloseContext`), `internal/app/wire_postgres.go`.
 
 ### Q-HA-210 · The platform layer of R-HA-023 in the dev stack is opt-in (`QUADER_PITR=1`), installs the Barman Cloud plugin by pinned manifest and keeps the archive on the dev SeaweedFS over TLS
@@ -12734,7 +12749,7 @@ R-HA-056 said "no scripting command" until this change, so that ACL was the docu
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) The login only | An answer is HELLO answered (accepted) or a refusal that `classifyStartup` already reads | No new command | The window Q-HA-293 closes for a wrong password stays open for a wrong ACL: the replica is ready and counts its limits alone |
-| (b) The login, and on the first connection one write of the replica's probe key and the take script with no key, as `EVAL` and then `EVALSHA` (chosen) | `checkAccess` in [valkey_answer.go](../../internal/cluster/kv/valkey_answer.go); the script with no window and no marker reads and writes nothing and answers `{1, nil}`; the script runs only for a client made with `WithScriptCheck` (the main installation's) | Catches the ACL that the documents made likely and a key pattern that misses the prefix; three commands once per process; `EVAL` first loads the script, so a user with `EVALSHA` but no `EVAL` is caught as well | Other commands of R-ARCH-031's list are not checked ([H-1050](#h-1050--only-the-probe-write-and-the-take-script-are-checked-at-start-another-missing-command-shows-at-its-first-use)) |
+| (b) The login, and on the first connection one write of the replica's probe key and the take script with no key, as `EVAL` and then `EVALSHA` (chosen) | `checkAccess` in [valkey_answer.go](../../internal/cluster/kv/valkey_answer.go); the script with no window and no marker reads and writes nothing and answers `{1, nil}`; the script runs only for a client made with `WithScriptCheck` (the main installation's) | Catches the ACL that the documents made likely and a key pattern that misses the prefix; three commands once per process; `EVAL` first loads the script, so a user with `EVALSHA` but no `EVAL` is caught as well | Other commands of R-ARCH-031's list are not checked and show at their first use (R-HA-008) |
 | (c) Every command of the list at start | Each command once | Complete | Writes, publishes, subscribes and opens a transaction in the installation's keyspace at every start for what the first use shows as well; `ACL DRYRUN` would test them without effect, but it is an administrative command the user must not have |
 
 **Choice:** (b). What each outcome of an attempt is, and why:
@@ -12752,7 +12767,7 @@ R-HA-056 said "no scripting command" until this change, so that ACL was the docu
 | No Sentinel reachable | silence | The Sentinels are restarting or cut off |
 | A Sentinel names a primary that does not answer | silence | A failover in progress |
 | `LOADING`, `MASTERDOWN`, `BUSY`, `TRYAGAIN` | silence | A node that is loading or a replica without its primary; it passes |
-| A host name that does not resolve | silence | A pod being rescheduled has no DNS record for seconds; a mistyped name shows only after the bound ([H-1051](#h-1051--a-mistyped-valkey-or-sentinel-address-is-silence-and-the-replica-becomes-ready-degraded-after-the-bound)) |
+| A host name that does not resolve | silence | A pod being rescheduled has no DNS record for seconds; a mistyped name shows only after the bound (R-HA-008) |
 
 A refusal sets the client's start-up error, closes `Answered` and is classified as before (`auth_failed` for `WRONGPASS`,
 `NOAUTH` and `NOPERM`, `config_error` for TLS and the primary name; `quader_valkey_errors_total{kind}` `auth`, `tls`,
@@ -14751,7 +14766,7 @@ vanished without a word lost for a bounded time and then removed, and the counts
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The sign-off is tried again while the scan listener cannot take it (no connection, `5xx`, `429`, `408`), the pause doubling from 250 ms to 2 s, for at most 10 s and within the close phase; a lost row keeps the registry's 24 h (chosen) | `scanreport.Reporter.Stop` | A stop in order reaches a `packages` replica that is up, whichever one the Service picks next; the registry's rule stays one rule for both tables; a pod that never reaches one ends 10 s later than before, inside its grace period | A scanner that ends in order while no `packages` replica is reachable for those 10 s is listed as lost for 24 h (H-1995) |
+| (a) The sign-off is tried again while the scan listener cannot take it (no connection, `5xx`, `429`, `408`), the pause doubling from 250 ms to 2 s, for at most 10 s and within the close phase; a lost row keeps the registry's 24 h (chosen) | `scanreport.Reporter.Stop` | A stop in order reaches a `packages` replica that is up, whichever one the Service picks next; the registry's rule stays one rule for both tables; a pod that never reaches one ends 10 s later than before, inside its grace period | A scanner that ends in order while no `packages` replica is reachable for those 10 s may be listed as lost for 24 h (R-OPS-048) |
 | (b) A new row of a kind and a name replaces the older rows of both | A container restarted in its pod takes its predecessor's place | No second row of one pod | A crash inside a pod (an out-of-memory kill) shows as nothing at all, against the owner's "lost for a bounded time"; two reporting processes of one name would take each other's row in turn |
 | (c) A shorter bound for a lost row (an hour) | The prune and the list | A vanished replica leaves sooner | The administrator who looks the next morning no longer sees that a replica vanished in the night; the registry of R-OPS-003 keeps its 24 h, so the System page would hold two rules |
 | (d) The list hides a lost row of a kind whose live rows meet its configured count | | No lost row while the kind is whole | The list would need the Deployment's replica count, which no replica knows |
@@ -14766,8 +14781,8 @@ two rows; the second pair follows the same way, about a minute later. The rows n
 without its sign-off (the node lost, a kill past the grace period) shows ready until its report is 30 s old
 (`system.heartbeat_stale_after`), then **Lost**, counted in no number, until the prune deletes it 24 h after its last report.
 
-**Applied in the spec:** [operations-and-observability.md](operations-and-observability.md) R-OPS-048 ("Gone the way a replica goes"), H-1995
-there. Code: [reporter.go](../../internal/scanreport/reporter.go) `Stop`, `signOff`; test `TestR_OPS_048_TheSignOffIsTriedAgainWithinItsBound`
+**Applied in the spec:** [operations-and-observability.md](operations-and-observability.md) R-OPS-048 ("Gone the way a replica goes").
+Code: [reporter.go](../../internal/scanreport/reporter.go) `Stop`, `signOff`; test `TestR_OPS_048_TheSignOffIsTriedAgainWithinItsBound`
 in [scanreport_test.go](../../internal/scanreport/scanreport_test.go); the profile's [serve.sh](../../deploy/ui-dev/serve.sh)
 `stop_scanners` and [malware.sh](../../deploy/ui-dev/malware.sh) `down`.
 
@@ -15553,19 +15568,6 @@ the bucket counts as one that matches the bucket.
 Live whenever `backup.recovery_window` is declared. What makes it real: base backups that stopped while WAL archiving goes on. The restore
 drill of R-HA-025 is the only check of the outcome, and it is not run by the installation.
 
-### H-693 · A connection held at the close deadline is named by pool, not by holder
-
-Component: the close of the database pools (`DB.CloseContext`, Q-HA-203). Subject: which code still holds a connection when the
-close phase ends. pgx exposes the number of acquired connections of a pool, not their holders, so the error says `main pool (1
-connection held)` and the holder has to be found in the goroutine dump.
-
-The readiness check loop is a holder as well: it runs until after the close phase (the check loop stops last), and its `database`
-and `schema` checks hold the control connection for up to `health.check_timeout` each. That loop is not stopped by this decision.
-
-Live whenever a detached write (the periodic token last-used flush, 10 s; the rollback of `InTx`, 5 s; the detached writes of
-the upload paths, up to 30 s, not traced) is running at the close deadline. What makes it real: such a write is cut by the process
-exit, and its effect is lost; the next use records most of them again, a half-finished upload is cleaned up by its sweep.
-
 ### H-791 · The Sentinel alert is tested as a rule, not as an alert of a running installation
 
 Component: `QuaderValkeySentinelsDegraded` ([_rules.tpl](../../deploy/helm/quader/templates/_rules.tpl), R-OPS-046). Subject: whether the alert fires in an installation when the Sentinel quorum is lost. `promtool test rules` feeds the gauge's series to the expression; the set `ha-faults` checks the gauge `quader_valkey_sentinels_reachable` on the pods. The profile `alerts` runs a Prometheus through the ServiceMonitor and proves `QuaderValkeyUnavailable` and the other alerts its tests wait for firing; for this one it only reads that it resolves after the outage (`TestAlerts_R_OPS_046_ValkeyOutage`).
@@ -15593,30 +15595,6 @@ Live today for that row: whether and when a changed Secret reaches the pods is n
 ### H-803 · The sizing profiles are not measured
 
 Component: the sizing profiles of R-HA-050 ([profiles/](../../deploy/helm/quader/profiles)). Subject: an operator who picks a profile for the load it names. The acceptance asks for a reference load test (npm and NuGet clients replaying a recorded mix of installs, restores and publishes) against each profile in CI before the beta, and for the table to be updated from its results. That test does not exist: it needs the reference environment of [Q-ROAD-9](../coverage/roadmap.md#q-road-9--what-wp28-builds-of-r-arch-027s-load-scripts-and-where-they-run) (the same one as [H-491](../security/vulnerability-scanning.md#h-491--the-performance-run-is-not-the-reference-environment)), which is not built, and the recorded mix of client traffic. The profile files and their tests prove that the numbers render and agree with the table, not that a profile serves the clients it names. Live today: every installation that takes a profile on trust. What makes it real: a `packages` pod that the table sizes for 50 concurrent clients saturates at fewer, or a database `max_connections` that the formula of R-HA-016 gets right and the load does not.
-
-### H-804 · A change of the CA source reaches the pods at the kubelet's pace
-
-Component: the trusted CA bundle of R-HA-043. Subject: the operator who rotates a CA in the Secret or ConfigMap named by `trustedCA`. R-REPO-035 promises that a CA file added to the mounted source is trusted within 60 s without a restart; the binary reads the file again at most every 10 s on use, but the mounted file changes when the kubelet syncs the volume, which takes up to the kubelet's sync period plus its cache delay (about a minute with the defaults, more on a loaded node). The chart tests render the mount and the paths; the reload from the file is the unit tests' of R-REPO-035; no end-to-end test changes a ConfigMap and times the first request that trusts the new CA. Live today: every rotation. What makes it real: an upstream whose CA was rotated fails with `tls_untrusted` for the kubelet's delay on every pod after the source changed.
-
-### H-1050 · Only the probe write and the take script are checked at start; another missing command shows at its first use
-
-Component: the access check of a replica's first Valkey connection ([Q-HA-331](#q-ha-331--an-answer-is-the-login-or-its-refusal-and-the-first-connection-also-writes-the-probe-key-and-runs-the-take-script),
-`checkAccess` in [valkey_answer.go](../../internal/cluster/kv/valkey_answer.go)). Subject: an ACL user that lacks another command of
-[architecture.md](architecture.md) R-ARCH-031's list (`GET`, `INCR`, `ZADD`, `PUBLISH`, `SUBSCRIBE`, `MULTI`, `DELIFEQ` and the
-others). Live in every installation whose operator writes the ACL by hand. What makes it real: the replica becomes ready, and the
-mechanism that needs the command meets `NOPERM` at its first use: the call counts as `quader_valkey_errors_total{kind="auth"}`,
-the circuit opens after `valkey.circuit_breaker.failure_threshold` such calls, and that mechanism runs its fallback (R-HA-057), so
-limits count per replica or a fetch collapses per replica until the ACL is fixed. Nothing is served wrongly.
-
-### H-1051 · A mistyped Valkey or Sentinel address is silence, and the replica becomes ready degraded after the bound
-
-Component: the first answer of R-HA-008 ([Q-HA-331](#q-ha-331--an-answer-is-the-login-or-its-refusal-and-the-first-connection-also-writes-the-probe-key-and-runs-the-take-script)).
-Subject: a release whose `valkey.sentinel.addresses` or `valkey.address` names a host that does not resolve or a port nobody
-listens on. Live with any such typo. What makes it real: a name that does not resolve and a refused connection are what a pod
-being rescheduled looks like for seconds, so they count as silence; every new replica holds its first readiness for
-`valkey.startup_answer_timeout` and then becomes ready with the `valkey` check `degraded` (`no_sentinel` or `connecting`), and a
-rollout replaces every working replica with a degraded one, 30 s per pod, instead of stalling. `QuaderValkeyUnavailable` fires
-once every replica has been degraded for 2 minutes, and the WARN line of each start names the bound and the reason.
 
 ### H-2461 · No Prometheus watches a drain of a pooler instance
 

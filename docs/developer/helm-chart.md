@@ -1249,7 +1249,7 @@ implementation-specific policies the chart does not render. With `helm template`
 The files are added to the system roots for every outbound TLS connection (upstreams, OIDC issuers, GitLab, webhooks) of every pod of the
 release, the Jobs included, after the files that `config.proxy.outbound.tls.ca_files` already lists. They are mounted without `subPath`, so a
 rotation of the source reaches the pods at the kubelet's pace and the binary reads the files again within 60 s
-([R-HA-043](../spec/ha-and-helm.md), [H-804](../spec/ha-and-helm.md#h-804--a-change-of-the-ca-source-reaches-the-pods-at-the-kubelets-pace)).
+([R-HA-043](../spec/ha-and-helm.md)).
 Security: whoever can write the source can make Quader accept a certificate it signs, so protect it like the issuer of the pairs. PostgreSQL never uses
 the bundle: the database connection trusts `secrets.databaseCA` only. With `useForObjectStore` the file is the object store's whole trust store.
 

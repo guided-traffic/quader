@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// R-OPS-056 (H-2343): the removals a system actor makes in a job's run name the job, so that the run's row joins them; a person's
+// R-OPS-056: the removals a system actor makes in a job's run name the job, so that the run's row joins them; a person's
 // delete in a job, a system actor's event of another act, a delete that names no unit and a removal outside a job name none. Unit
 // tier, microseconds.
 func TestR_OPS_056_ARunsRemovalsNameItsJob(t *testing.T) {

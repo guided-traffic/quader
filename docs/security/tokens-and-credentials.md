@@ -483,7 +483,6 @@ The gaps of the spec pages whose mechanism this page describes:
 - [H-16](../spec/identity-and-authentication.md#h-16--idp-side-deactivation-without-scim): a deactivation at the identity provider does not reach Quader's tokens and sessions without SCIM, or for a user SCIM does not provision.
 - [H-44](../spec/api-and-ui.md#h-44--credentials-displayed-in-the-browser-are-outside-quaders-control): credentials displayed in the browser are outside Quader's control.
 - [H-319](../spec/api-and-ui.md#h-319--a-configuration-file-that-holds-a-token-can-be-committed): a configuration file that holds a token can be committed.
-- [H-320](../spec/api-and-ui.md#h-320--a-guide-can-state-what-quader-no-longer-does): a guide can state what Quader no longer does.
 - [H-321](../spec/api-and-ui.md#h-321--an-anonymous-reader-learns-the-token-variables-name-from-the-guide-of-a-format): an anonymous reader learns the token variable's name from the guide of a format.
 - [H-2961](terraform.md#h-2961--a-download-grant-works-for-whoever-holds-its-url-until-it-expires): a download grant works for whoever holds its URL until it expires.
 

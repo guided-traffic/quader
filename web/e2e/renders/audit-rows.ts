@@ -98,7 +98,7 @@ function rowsOf(events: Event[]): Schema<'AuditRow'>[] {
     const act = ACTS[e.action];
     if (!act || typeof d(e)['unit'] !== 'string') return null;
     const a = e.actor;
-    // A run's removals join by its job (H-2343), every other event by its unit.
+    // A run's removals join by its job (R-OPS-056), every other event by its unit.
     return [act, e.repository, d(e)['job'] ?? d(e)['unit'], a.type, a.id, a.name, a.tokenId, e.source.ip].join('|');
   };
   const oldest = [...events].sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
@@ -236,7 +236,7 @@ function morning(): { events: Event[]; pull: Event[] } {
   const reads = pull.slice(0, 12).map((p, i) =>
     event('authz.read.allowed', 3600 - i * 0.7 - 0.05, priya, '10.12.4.7', images, p.path ?? '', null, image, { reason: 'allow_grant', actions: ['read'] }),
   );
-  // The night's retention run of the npm repository: the removals of three packages by the system, one row by its job (H-2343).
+  // The night's retention run of the npm repository: the removals of three packages by the system, one row by its job (R-OPS-056).
   const removal: Actor = { type: 'system', id: null, name: 'removal', tokenId: null, authMethod: null };
   const run = ['is-odd', 'is-even', 'left-pad'].flatMap((p, i) => {
     const old = { package: p, version: '0.9.0', unit: p };

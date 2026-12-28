@@ -2176,7 +2176,7 @@ Nothing happens without a navigation, nor for one that changes only the query or
 nor at the window's first navigation. A page without the meta (the dev server's) compares nothing. During a rolling upgrade the last
 answer decides: a navigation after an answer of the other release loads from the server, which may serve either release, so a reader may
 load once per navigation until the rollout ends; no load happens by itself, so there is no loop. The Bastion's interface reads below
-`/ui/data/v1/` and compares nothing ([H-2240](../spec/api-and-ui.md#h-2240--an-open-screen-keeps-its-build-until-its-next-navigation)).
+`/ui/data/v1/` and compares nothing. A screen that stays open keeps its build (R-UI-213).
 
 ## Shell, design tokens and the list components
 

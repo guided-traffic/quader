@@ -189,7 +189,7 @@ local repository only to a caller who may read that repository's configuration: 
 of its project, as `GET /api/v1/projects/{project}/repositories/{key}` decides its full document, and within what the request's
 endpoint exposes (`visibleKeys`). Any other caller gets `publishing: null` and the packages it may read through the package list. The
 only principals it names are a reservation's owners, and a repository whose configuration the caller may not read is neither named nor counted, so a claim of another
-project's repository stays unseen there ([H-2152](../spec/api-and-ui.md#h-2152--the-page-of-a-name-shows-the-claims-of-the-repositories-whose-configuration-the-reader-may-read)).
+project's repository stays unseen there, also where it decides a name in this project's virtual repositories.
 
 ## Virtual resolution: what the engine decides per caller
 

@@ -710,7 +710,9 @@ already reaches with the certificate of its kind ([ha-and-helm.md](ha-and-helm.m
   ready until its report is stale, then as lost, in no count, until the prune deletes it 24 h after its last report. A rolling update of a
   scanner Deployment (`maxSurge: 1`, `maxUnavailable: 0`) shows the new pod's row beside the old ones and each old row leaving at its
   sign-off, never one row per pod of both generations and none lost (Q-HA-495, minute by minute there); a sign-off that finds no
-  `packages` replica within its bound leaves the row lost (H-1995).
+  `packages` replica within its bound of 10 s (`packages` scaled to zero, its Service without a ready endpoint) leaves the row in its last
+  state: `draining` leaves the list once it is stale, and a row whose `draining` report did not arrive either is listed as lost for 24 h
+  though its pod ended in order. It is in no count and decides nothing; the System page's header warns of it (Q-UI-602).
 - **The table** `scanner_replica` (migration 00090, export class `transient`) is apart from `replica`: the key rings, the support bundle,
   the fetch shares and the rate-limit shares count no scanner.
 
@@ -1135,8 +1137,17 @@ publication asks the OCI data port once per interval, off the path of any fetch
 ([Q-OPS-430](#q-ops-430--a-pulls-version-is-the-newest-tag-whose-manifest-names-its-first-file-resolved-by-the-publication)): the tag of
 the remote whose manifest is the unit's first file, names it, or names a manifest that names it, the most recently validated first; a tag
 of the referrers tag schema and an attachment's tag are none; without such a tag the digest of the topmost stored manifest the file
-belongs to. A unit is asked until its version is found and never after. Two pulls of one name by one caller within the linger are one
-download (H-2251).
+belongs to. A unit is asked until its version is found and never after. Where two tags share the manifest (`latest` and `1.20.14`), the
+row names the one validated last, which may not be the one the client asked for when that was answered from the cache. The key holds no
+tag, so pulls of two tags of one name by one caller within `fills.MergeGap`, and those of several anonymous callers, are one download,
+named by the tag found first, with the files and bytes of all.
+
+**A client's files of a version.** Such a unit has no linger. Files fetched one after the other (a `.nupkg` and its symbols package, a
+`.dsc` and its tarballs) are one download only where the next begins within `fills.MergeGap` of the end of the one before; through a
+virtual repository the member's engine learns no version, so each file is a download of its own.
+
+**A mirror pass's image.** The plan reads every kept tag's child manifests before the first layer is fetched. A tag's manifests, a few
+kilobytes, stand among the finished until its layers begin; the read then takes them into the running download of the same key.
 
 **Across replicas** ([Q-OPS-429](#q-ops-429--the-tracker-groups-a-replicas-files-into-units-the-read-merges-a-units-records-across-replicas)).
 A pull whose layers several `packages` replicas serve is one unit on each of them; the read merges the records of one key into one
@@ -1158,7 +1169,7 @@ once.
 | `bytes` | the sum of the bytes read from the upstream's bodies of its files, counted before the spool, also those of a file that failed and of an earlier attempt of a path |
 | `resumed` | the bytes a file went on from that a cut fill had staged ([storage.md](storage.md) R-STOR-118), each once; kept apart from `bytes`, so the speed counts what is fetched now. The API's `bytes` is the sum of both, its `resumedBytes` this |
 | `restarted` | of a running download: why a file whose fill was cut starts again from its first byte (`range_ignored`, `range_refused`, `changed`, `source_changed`, `too_old`); none otherwise |
-| `total` | where it is known ([Q-OPS-431](#q-ops-431--a-downloads-total-is-what-its-run-named-or-its-one-files-length-a-pull-of-an-image-has-none)): for a run that names its files (a queue row's), the sizes it named, a file that began counting with its announced length and one found stored or refused leaving it; for a unit of files nobody names in advance (a client's pull of an image, a mirror pass's image), none; otherwise the sum of its files' announced lengths, none when one announced none |
+| `total` | where it is known ([Q-OPS-431](#q-ops-431--a-downloads-total-is-what-its-run-named-or-its-one-files-length-a-pull-of-an-image-has-none)): for a run that names its files (a queue row's), the sizes it named, a file that began counting with its announced length and one found stored or refused leaving it; for a unit of files nobody names in advance (a client's pull of an image, a mirror pass's image), none, and the drawer shows bytes, speed and time without a bar; otherwise the sum of its files' announced lengths, none when one announced none |
 | `startedAt`, elapsed | its first file's begin on the replica's wall clock; the time since then on its monotonic clock |
 | `finishedAt`, duration | its last file's end; the time from the first file's begin |
 | `origin` | `client`, `queue`, `mirror`, `scanner_database` |
@@ -3015,7 +3026,10 @@ Priority: **P1** · Covers: quader-only
   - its key is the act (for a download its action), the repository, `details.unit` and the caller: the actor's kind, its principal, its
     name, the token it used and the address it came from (`audit_row_key`, migration 00144, which replaced 00142's `audit_download_key`);
   - its items are the events of its key from its first one on, each at most `audit.DownloadGap` (60 s) after the one before; a pause of
-    more ends it, and the next event of the key begins another;
+    more ends it, and the next event of the key begins another. No client sends an ID of its act, so the time decides: two downloads of
+    one unit by one caller less than a minute apart are one row, with the items of both, and a pull in which no item ends for more than a
+    minute (one layer of several gigabytes on a slow link) is two. No event is lost by it: the events list, the row's events and the
+    export hold every item with its time and trace ID;
   - an event of a refusal (`malware.download_blocked`, `signature.download_refused`, `vulnerability.download_blocked`,
     `remote.delivery.refused`, `authz.denied`) and every event that is not a transfer stay rows of their own
     ([Q-OPS-442](#q-ops-442--a-refusal-and-every-event-of-another-kind-stays-a-row-of-its-own));
@@ -3032,7 +3046,9 @@ Priority: **P1** · Covers: quader-only
   leaves the one item of that request. A range whose start lies inside a download shows its items from its first one in the range; a
   range's end ends a download's items.
 - **What a download's row carries** (`AuditGroup`, `act` `download`): its first event; `unit`, `package` and `version` (the first version
-  or tag any of its items names) and `versions` (how many distinct ones they name); `items`, the number of its items, at most 1,000
+  or tag any of its items names; without one the digest of its first item, Q-OPS-444: the index's where the client resolved the tag with
+  `HEAD`, which is no download, and a blob's where the row begins with one) and `versions` (how many distinct ones they name); `items`,
+  the number of its items, at most 1,000
   (`more` when the download goes on beyond them); `size`, the sum of its items' sizes (null when one carries none); `lastAt`, its last
   item's time; `first`, its first ten items with their event's ID, time and action, path, SHA-256, version, size, replica and delivery.
 - **One download's events**: `GET /api/v1/audit/rows/{id}/events` (until R-OPS-056 `…/downloads/{id}/events`), `id` the first event's,
@@ -3102,12 +3118,15 @@ event and one line per file, per version and per decision.
   - a file of a format whose unit is a file (generic): its folder, `<folder>/` (`/` for the root): the folder an upload wrote it into, the
     folder a delete named ([Q-OPS-450](#q-ops-450--a-change-of-a-format-whose-unit-is-a-file-names-its-folder));
   - an allowed write and, since 2026-12-04, an allowed read: its package, else the folder of its path.
-  A file of no package in a package format names none and stays a row of its own.
+  A file of no package in a package format names none and stays a row of its own. As for a download (R-OPS-055), two changes of one unit by
+  one caller less than a minute apart are one row: deletes of two versions of one package, pushes of two tags of one image, the allowed
+  writes of a push and a delete on one package. A tree of files a client uploads is a row per folder it writes into.
 - **A run of the system is one row** (since 2026-12-04, migration 00196). The job worker names the job in its handler's context
   (`audit.WithJob`), and the writer adds `details.job` to every event of a delete that a system actor writes there; the key takes the job in
   place of the unit, so a retention run, the cleanup of a remote's examined versions or the sweep of a registry that removes 500 packages
-  is one row naming the first and "and 499 more". A person's delete that runs as a job stays a row per package, as the same delete run at
-  once does.
+  is one row naming the first and "and 499 more"; a run that removes nothing for more than a minute goes on in a row of its own, and a system
+  actor's removal outside a job names no job and joins by its unit. A person's delete that runs as a job stays a row per package, as the
+  same delete run at once does.
 - **The filters choose the events, and a row joins what they chose**
   ([Q-OPS-451](#q-ops-451--the-filters-apply-to-a-rows-every-event-and-the-callers-name-is-part-of-its-key)): the filters of the action,
   its prefix, the category, the outcome, the resource and the trace apply to the predecessor test and the walk as to the event (the
@@ -7858,7 +7877,7 @@ selbst mit allem was dazu gehört. Einen Download in vielen kleinen Dateien anzu
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) A download is the unit a person asked for (an image, a version's package, a queue row's run); its files are artifact bodies after a 2xx, whatever caused them; no documents, no catalogue or probe, no Bastion, no ClamAV updater, no advisory sync (chosen) | One hook in `fetcher.artifact`, the files joined into units by their key (Q-OPS-427) | What the owner asked: one row per image, the last 100 are 100 things asked for; the same for every format | A unit of a client's files is formed by timing (H-2251, H-2253) |
+| (a) A download is the unit a person asked for (an image, a version's package, a queue row's run); its files are artifact bodies after a 2xx, whatever caused them; no documents, no catalogue or probe, no Bastion, no ClamAV updater, no advisory sync (chosen) | One hook in `fetcher.artifact`, the files joined into units by their key (Q-OPS-427) | What the owner asked: one row per image, the last 100 are 100 things asked for; the same for every format | A unit of a client's files is formed by timing (R-OPS-049) |
 | (b) One artifact's body is a download (the choice of 2026-11-24) | One row per file | Exact per transfer | One image's 30 layers fill the list and push every other download out of the last 100; the owner's rule forbids it |
 | (c) As (a), and metadata documents as files | Packuments, indexes and tags too | Large Debian indexes show | An `npm install` doubles the files with documents of milliseconds |
 | (d) As (a), and the ClamAV updater's fetches | The updater reports its transfers | One place for all inbound traffic | The updater is no remote repository and has no tracker; a report path only for this |
@@ -8052,14 +8071,14 @@ In his development database one download ahead of one tag wrote more than 30 row
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The cause names the unit of background work (a queue row's run, a mirror pass's tag or version, the database task's run); a client's unit is the format's declaration: the image by its name and caller, a version's files by name, version and caller, else the file (chosen) | A key per file at its begin, from what is known there | Every background download is exactly what was asked for; a client's pull of an image is one row; no format code on the fetch's path | A client's unit is a guess from timing: two tags of one image pulled at once are one row (H-2251) |
+| (a) The cause names the unit of background work (a queue row's run, a mirror pass's tag or version, the database task's run); a client's unit is the format's declaration: the image by its name and caller, a version's files by name, version and caller, else the file (chosen) | A key per file at its begin, from what is known there | Every background download is exactly what was asked for; a client's pull of an image is one row; no format code on the fetch's path | A client's unit is a guess from timing: two tags of one image pulled at once are one row |
 | (b) Every download is a version: name and version of the format's classification | One rule | Simple | A blob has no version: an image's layers stay apart or join every pull of the name |
 | (c) The format names the unit of each file on the fetch's path (a lookup of the manifest that names a blob) | Exact for a pull | The right tag at once | A statement on the path of every fetch, which R-OPS-050 keeps free of PostgreSQL; the manifest may not be stored when the blob is asked for in parallel |
 
 **Choice:** (a). The keys are R-OPS-049's table; a format declares its client's unit (R-OPS-053). **Rationale:** what caused a background
 download knows what was asked for; for a client's fetches the format knows which of its files belong together, and the caller and the
 time are what tell two pulls apart. The development agent would revisit (c) if a measurement shows a lookup costs nothing on a fetch's
-path, or the tag of a pull must be the one the client asked for (H-2254).
+path, or the tag of a pull must be the one the client asked for.
 
 **Applied in the spec:** R-OPS-049, R-OPS-053; [architecture.md](architecture.md) R-ARCH-008. Code:
 [downloads.go](../../internal/proxy/downloads.go) (`unitOf`), [mirror_host.go](../../internal/formathost/mirror_host.go) (`cause`),
@@ -8117,7 +8136,7 @@ what names the image to a person.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The publication asks the OCI data port, once per interval for the units it has not resolved: the tag of the remote whose manifest is the unit's first file, names it, or names a manifest that names it (two levels: index, platform manifest, blob), the most recently validated first; else the digest of the topmost stored manifest (chosen) | One statement per interval, off the fetch's path | Deterministic on every replica; works when the tag was asked on another replica or answered from the cache; a pull by digest is named by its digest | Two tags of one manifest name it by the one validated last, not necessarily the one asked (H-2254) |
+| (a) The publication asks the OCI data port, once per interval for the units it has not resolved: the tag of the remote whose manifest is the unit's first file, names it, or names a manifest that names it (two levels: index, platform manifest, blob), the most recently validated first; else the digest of the topmost stored manifest (chosen) | One statement per interval, off the fetch's path | Deterministic on every replica; works when the tag was asked on another replica or answered from the cache; a pull by digest is named by its digest | Two tags of one manifest name it by the one validated last, not necessarily the one asked |
 | (b) The replica remembers the tag a caller asked for and gives it to the blobs that follow | Memory per replica | The tag the client asked | Lost when the tag's request reached another replica |
 | (c) A lookup on the fetch's path | Exact at the begin | — | A statement on every miss (Q-OPS-427 (c)) |
 
@@ -8139,7 +8158,7 @@ a time, and Quader cannot know which.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) A run that names its files: the named sizes, a file that began with its announced length, one found stored or refused leaving the total; a unit whose files nobody names (a client's pull of an image, a mirror pass's image): none; otherwise the sum of its files' lengths (chosen) | A total only where it is known | The bar of a download ahead reaches its end; no bar that runs back | A client's pull and a mirror's image show their bytes and speed without a bar (H-2252) |
+| (a) A run that names its files: the named sizes, a file that began with its announced length, one found stored or refused leaving the total; a unit whose files nobody names (a client's pull of an image, a mirror pass's image): none; otherwise the sum of its files' lengths (chosen) | A total only where it is known | The bar of a download ahead reaches its end; no bar that runs back | A client's pull and a mirror's image show their bytes and speed without a bar |
 | (b) The sum of the lengths of the files that began | Always a number | A bar for every download | The bar jumps back with every layer that begins |
 | (c) The size of the platform manifest's layers | The image's size | A bar for a pull | Layers the client has or the cache holds are not fetched: the bar stops short |
 
@@ -8219,7 +8238,7 @@ every time.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The key is action, repository, unit and caller (kind, principal, token, address); a row's items each follow the one before by at most 60 s (chosen) | A chain whose every link is checked against the event before it | Stable: a function of the stored events; a link is one index probe; two callers, two tokens or two addresses are two rows | Two pulls of one image by one caller within a minute are one row (H-2265); a pull that pauses longer is two (H-2266) |
+| (a) The key is action, repository, unit and caller (kind, principal, token, address); a row's items each follow the one before by at most 60 s (chosen) | A chain whose every link is checked against the event before it | Stable: a function of the stored events; a link is one index probe; two callers, two tokens or two addresses are two rows | Two pulls of one image by one caller within a minute are one row; a pull that pauses longer is two |
 | (b) The same key with W31's 10 s | Fewer pulls joined | — | A layer of a few hundred megabytes that alone takes longer than 10 s splits its pull; the events are written at the end of each transfer |
 | (c) The same key with 5 minutes | Fewer splits | Slow pulls stay whole | Repeated pulls of a CI runner or a node join |
 | (d) Fixed buckets of time (one row per key and quarter of an hour) | No chain | Trivially stable and bounded | A pull across a bucket's border is two rows, whatever its pauses |
@@ -8250,7 +8269,7 @@ remote image's tag.
 
 **Choice:** (a). **Rationale:** what a row names must be what was true when the item left; the host knows the format and the request.
 What is stored gains facts and loses none. An image pulled by a client that resolves the tag with `HEAD` (containerd, Docker with the
-containerd image store) names no tag in any recorded request; its row names its first item's digest (Q-OPS-444, H-2267).
+containerd image store) names no tag in any recorded request; its row names its first item's digest (Q-OPS-444).
 
 **Applied in the spec:** R-OPS-054, R-OPS-016. Code: [download_unit.go](../../internal/formathost/download_unit.go) (`UnitOf`),
 [state.go](../../internal/formathost/state.go) (`noteRead`), [stats.go](../../internal/items/stats.go) (`Served`),
@@ -8319,7 +8338,7 @@ Status: **Decided by the development agent on 2026-11-26** — selected from the
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The row names the first version or tag any item names; without one, the digest of its first item (chosen) | The manifest a client fetches first | A pull by digest names the digest it asked for; containerd's pulls, which resolve the tag with `HEAD`, name the index they fetched | A row that begins with a blob (its start cut by the range or the minute, the manifest's event lost in a full buffer) names that blob's digest (H-2267) |
+| (a) The row names the first version or tag any item names; without one, the digest of its first item (chosen) | The manifest a client fetches first | A pull by digest names the digest it asked for; containerd's pulls, which resolve the tag with `HEAD`, name the index they fetched | A row that begins with a blob (its start cut by the range or the minute, the manifest's event lost in a full buffer) names that blob's digest |
 | (b) The image's name alone | Nothing guessed | — | Two pulls of two digests of one image read the same |
 
 **Choice:** (a). **Rationale:** every client fetches the manifest before its blobs, so the first item of a pull is the manifest the
@@ -8402,7 +8421,7 @@ files' and the versions' `content`.
 
 **Choice:** (a). **Rationale:** a decision is a security trace of its own, read by another question (who was allowed what) and filtered
 by its own category; it joins as the keys handed for a pull do. Its unit is the package (else the folder of its path), so the writes of
-two pushes of one image by one caller within a minute are one row (H-2341).
+two pushes of one image by one caller within a minute are one row.
 
 **Applied in the spec:** R-OPS-056. Code: [audit.go](../../internal/authz/audit.go) (`writeUnit`).
 
@@ -8415,7 +8434,7 @@ one request; a download's and a push's unit is the version for npm, NuGet, Debia
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) A delete names the package as its unit; the row names its versions ("3 versions") (chosen) | `details.unit` of a delete is the package | A delete of a package is the act the person did, one row; a delete of one version names that version | Two deletes of two versions by one caller within a minute are one row (H-2341) |
+| (a) A delete names the package as its unit; the row names its versions ("3 versions") (chosen) | `details.unit` of a delete is the package | A delete of a package is the act the person did, one row; a delete of one version names that version | Two deletes of two versions by one caller within a minute are one row |
 | (b) The version, as a push names it | A row per version | One unit per format | The delete of a package of 40 versions is 40 rows |
 | (c) The path the request named | The act's own scope | Exact for a delete by path | A format's protocol names no path (`DELETE /v3/package/{id}/{version}`); the version events of the cascade name none |
 
@@ -8433,7 +8452,7 @@ person drops into one target folder one request after another, and a delete of a
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The unit of a generic file's change is a folder: the folder an upload wrote it into, the folder a delete named (`<folder>/`, `/` for the root) (chosen) | Files of one folder join | The screen's upload of several files is one row, a folder's delete one row | Files a client uploads into several folders are a row per folder (H-2342) |
+| (a) The unit of a generic file's change is a folder: the folder an upload wrote it into, the folder a delete named (`<folder>/`, `/` for the root) (chosen) | Files of one folder join | The screen's upload of several files is one row, a folder's delete one row | Files a client uploads into several folders are a row per folder |
 | (b) No unit: one row per file | As for downloads | — | A folder's delete of 500 files stays 500 rows |
 | (c) The client names the batch (a header the screen sends) | Exact for the screen | One row per dialog | A value of the client's in the audit's key; nothing for curl or a pipeline |
 
@@ -9109,16 +9128,6 @@ Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — 
 
 ## What this does not cover
 
-### H-1995 · A scanner that ends in order while no scan listener can take its sign-off is listed as lost for a day
-
-Component: the sign-off of a scanner replica ([reporter.go](../../internal/scanreport/reporter.go) `Stop`, R-OPS-048, Q-HA-495). Subject:
-the administrator who reads the System page, **Settings › Malware scanning** or **Advisory sources**. Live when every `packages` replica is
-unreachable for the 10 s a stopping scanner tries its sign-off: `packages` scaled to zero, or its Service without a ready endpoint while
-the scanners roll. The row stays in its last state; it is left out of the list only when its `draining` report arrived, and otherwise it is
-listed as **Lost** for 24 h though the pod ended in order. It counts in no number and decides nothing; the cost is a warning in the
-System page's header (Q-UI-602) for that day. What would close it: a sign-off that outlives the pod (the next replica of the kind naming
-the rows it replaced), which needs an identity across pods that the scanners do not have.
-
 ### H-53 · Span export bypasses the egress address policy
 
 Stage: the OTLP exporter of `tracing.endpoint` (R-OPS-018, Q-OPS-25), which sends spans through the
@@ -9170,92 +9179,6 @@ The delivery log masks secret values in plain, base64 and URL-encoded form and r
 (R-OPS-044). A template that derives a value from a secret (a hash, a JWT) stores it unmasked, readable by holders of
 `webhooks.read`. Dormant: webhooks (R-OPS-035 to R-OPS-044) are not built. What makes it real once they are: a templated handler
 that transforms a secret.
-
-### H-2250 · A mirror pass's image stands among the finished with its manifests until its layers begin
-
-Component: the mirror pass of an OCI remote (R-REPO-057) and the read's merge (Q-OPS-429). Subject: the administrator who reads the
-drawer during a pass. Live on every pass of an OCI mirror with several tags. The plan reads every kept tag's child manifests when it
-plans the name and fills the tags' configs and layers after it, the newest tag first; a tag's manifests end as a download of a few
-kilobytes and stand among the finished until its layers begin, then the read takes them into the running download of the same key. The
-count of the last 100 is not touched (one key), only the row moves. What would close it: the pass holding a tag's unit from its plan to
-its last file, which needs the mirror engine to say when a tag's items are done.
-
-### H-2251 · One caller's pulls of two tags of one image at once are one download
-
-Component: the key of a client's unit of an image (Q-OPS-427, Q-OPS-429). Subject: the administrator who reads the drawer. Live when one
-caller pulls two tags of one image name within 10 s of each other (`docker compose pull` of two services of one image), and when several
-anonymous callers pull one image name at once: the key holds the name and the caller, not the tag, because a blob names no tag. The row
-is named by the tag found first and carries the files and bytes of both. The count of the last 100 holds one download for two. What would
-close it: the tag on the request of every file of a pull, which the protocol does not carry.
-
-### H-2252 · A client's pull of an image shows no progress bar
-
-Component: the total of a download (Q-OPS-431). Subject: the administrator who reads the drawer. Live for every client's pull of an
-image and every mirror pass's image: they show their bytes, speed and time without a bar, because the files that will be fetched are the
-client's choice and the cache's, not known in advance. A download ahead of the same image has its bar.
-
-### H-2253 · A version's files fetched one after the other by a client are two downloads
-
-Component: the unit of the formats that declare `DownloadUnitVersion` (Q-OPS-427, Q-OPS-428). Subject: the administrator who reads the
-drawer. Live when a client fetches a NuGet package and its symbols package, or a Debian source package's `.dsc` and its tarballs, one
-after the other rather than at once: such a unit ends with its last file and has no linger, so the next file of the version begins a
-second download, which the read merges only when it begins within 10 s of the first's end. A request through a virtual repository carries
-no version to the member's engine, so each of its files is a download of its own. The count of the last 100 holds two where one was asked.
-
-### H-2254 · A pull of a manifest two tags share is named by the tag validated last
-
-Component: the version of a client's pull (Q-OPS-430). Subject: the administrator who reads the drawer. Live when two tags of a remote
-point at one manifest (`latest` and `1.20.14`): the row names the one whose cache entry was validated more recently, which is the one the
-client asked for when it asked by tag, and may be the other when the tag was answered from the cache without a revalidation. What would
-close it: the tag of the client's request carried to the publication (Q-OPS-430 (b)).
-
-### H-2265 · Two downloads of one unit by one caller within a minute are one row
-
-Component: the key and the pause of a download's row (Q-OPS-439, `audit_row_key`). Subject: whoever reads the audit log. Live when
-one caller (one principal, one token, one address) fetches one unit again less than a minute after the last item of the first download: a
-CI runner that pulls one image for two jobs, a node that starts two pods of one image, an `npm install` run twice. The row shows the items
-of both, its count the sum, and an item fetched twice stands twice in its list. Nothing is lost: the events list, the download's events and
-the export hold every item with its time and trace ID. What would close it: an ID of the act on every request, which no client of these
-protocols sends.
-
-### H-2266 · A download whose items pause for more than a minute is two rows
-
-Component: the pause of a download's row (Q-OPS-439, `audit.DownloadGap`). Subject: whoever reads the audit log. Live when one item of a
-pull takes more than a minute to send while no other item ends: a layer of several gigabytes on a slow link. The pull reads as two rows,
-the second beginning with a blob and named by its digest (H-2267). What would close it: the time an item's transfer began on its event,
-which the events do not carry.
-
-### H-2267 · A pull whose client resolves the tag with HEAD is named by its digest, and a row that begins with a blob by the blob's
-
-Component: the name of a download's row (Q-OPS-440, Q-OPS-444). Subject: whoever reads the audit log. Live for every pull of containerd
-(Kubernetes nodes, nerdctl) and of Docker with the containerd image store: they ask the tag with `HEAD`, which is no download, and fetch the
-index by its digest; the row names the image and the index's digest, not the tag. A row whose first item is a blob (a range that starts
-inside a pull, a pull split by H-2266, a manifest's event lost because the audit buffer was full) names that blob's digest as if it had
-been asked for. The items and their paths say which is which. What would close it: an event of the `HEAD` of a tag, which R-OPS-015 does
-not record as a download.
-
-### H-2341 · Two changes of one unit by one caller within a minute are one row
-
-Component: the key and the pause of a change's row (Q-OPS-447 to Q-OPS-449, `audit_row_key`). Subject: whoever reads the audit log. Live
-when one caller deletes two versions of one package less than a minute apart (a delete names the package), pushes two tags of one image
-(an image is the unit of a push), or pushes and deletes on one package within a minute (the writes of both acts name the package): the
-row holds the items of both, names "2 versions" where it holds two, and its count is the sum. Nothing is lost: the events, a row's events
-and the export hold every event with its time and trace ID. H-2265 is the same for the downloads. What would close it: an ID of the act
-on its events, which neither the protocols nor the screen's requests carry.
-
-### H-2342 · Files a client uploads into several folders are a row per folder
-
-Component: the unit of a generic file's change (Q-OPS-450). Subject: whoever reads the audit log. Live when a client uploads a tree of
-files (a pipeline's `curl` loop over a build's output, a mirror tool): the screen's upload writes into one folder and is one row, but a
-tree is a row per folder it writes into. A delete of the tree's top folder is one row. What would close it: an ID of the act that the
-client sends, which the files API does not take.
-
-### H-2343 · A retention run that pauses is a row per stretch
-
-Component: the unit of a delete (Q-OPS-449). Subject: whoever reads the audit log. The writer names the job of a run in the details of its
-removals (`details.job`) and the key joins them by it (migration 00196), so a run is one row naming the first package "and 499 more".
-Live for a run whose removals pause for more than a minute, which reads as a row per stretch, and for a removal of a system actor made
-outside a job, which names no job.
 
 ### H-2344 · The filter by an actor's name costs an index on every event
 

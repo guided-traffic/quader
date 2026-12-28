@@ -463,7 +463,7 @@ func without(now, before []string) []string {
 }
 
 // hasRow says whether a row's shape is want ("<act> <unit> <version> <items>"). The allowed writes of a delete join those of the act a
-// moment before it on the same package by the same caller (within the pause, H-2265), so a delete's step names no row of writes.
+// moment before it on the same package by the same caller (within the pause of R-OPS-055), so a delete's step names no row of writes.
 func hasRow(rows []string, want string) bool {
 	for _, r := range rows {
 		if r == want {

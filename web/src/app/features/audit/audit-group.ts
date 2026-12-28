@@ -46,7 +46,7 @@ export interface GroupSubject {
  * What a group's row names: the package and its version or tag, muted beside it; several versions by their number (a delete of a
  * package of five versions); an image pulled by its digest, which names no tag, as pulled "by digest", its digest a detail of its items
  * (R-OPS-055, R-UI-283); the unit alone where the events name no package (a folder of files); a run's removals of several
- * units by the first and the number of the others (H-2343).
+ * units by the first and the number of the others (R-OPS-056).
  */
 export function groupSubject(g: AuditGroup): GroupSubject {
   const name = g.package ?? g.unit;

@@ -1808,7 +1808,9 @@ stored copy, in the repository that holds it. A remote repository's files are fo
   `modifiedAt`, `sha256`, `match` (the rung, with `name`), `package` (`{id, name, key, version}` of the version the file belongs to,
   `null` otherwise; the file's description carries the same, Q-API-573), `contentUrl`, `downloadUrl` and `malware` (as a folder's entry,
   R-MAL-039). Built: `fileHit` of [search_items_api.go](../../internal/api/v1/search_items_api.go), unit
-  `TestR_API_028_AHitOfADisabledRepositorySaysSo`, integration area `search`.
+  `TestR_API_028_AHitOfADisabledRepositorySaysSo`, integration area `search`. The checksum of an OCI layer finds its blob,
+  `<image>/_blobs/sha256:<hex>`, and not the images that list it; which images carry a layer's vulnerability is the vulnerability view's
+  answer (R-VULN-022).
 - **Bounds.** A page reads the rungs one statement each, in order, until it is full; a page reads at most 10,000 rows while it skips
   files the caller may not list, so such a page may hold fewer rows than `limit` and still carry a `nextCursor`. A cursor after a
   row the caller may not read carries the row's id sealed (HMAC), never its name (as a folder's listing, R-STOR-017). Data model and
@@ -1838,7 +1840,7 @@ Acceptance criteria (integration area `search`, `TestR_API_028_TheFileSearch`):
 - `name=setup` lists `setup`, `setup-guide.pdf`, `readme-setup.txt`, `QuaderSetup.msi`, `settup.exe` in this order, each with its
   rung (`exact`, `prefix`, `word`, `part`, `similar`), and the same across pages of two.
 - A file in a repository the caller cannot read never appears, and the answer does not change when such a file is added; a reader of
-  an unlisted repository's level finds none of its files.
+  an unlisted repository's level finds none of its files. Only the words the similar rung follows are chosen from every name (Q-API-500).
 - `property=qa.status%3Dpassed` lists the live files the caller may list that carry the property; a second `property` narrows to the
   files that carry both; a part of the value finds nothing.
 
@@ -3150,8 +3152,9 @@ because a retraction lives in `go.mod` alone ([formats/go.md](formats/go.md) Q-G
 - The mark **Deprecated** (a warning badge, the message as its title) and **Unlisted** stand beside the version in the table of
   versions, in the switch of the version's head, in the opened row of a repository's content, beside the package in a repository's
   package list, the product's list **Packages**, the search's hits and suggestions, and on the tab **Upstream** of a remote, where the
-  catalogue's hit and an opened package's version rows carry the upstream's flags. The mark says the word of the format's banner, so that
-  a list and a page never disagree: Composer's **Abandoned** and pub's **Discontinued** (`deprecatedWord` of
+  catalogue's hit and an opened package's version rows carry the upstream's flags. The catalogues of Docker Hub, Quay, GitHub and GitLab
+  carry no chart's configuration, so a deprecated Helm chart of an OCI remote has no mark on that tab; once cached it has it in every
+  other list. The mark says the word of the format's banner, so that a list and a page never disagree: Composer's **Abandoned** and pub's **Discontinued** (`deprecatedWord` of
   [deprecation-mark.ts](../../web/src/app/shared/ui/deprecation-mark.ts)), every other format's **Deprecated**.
 - The act ([Q-UI-1301](#q-ui-1301--deprecating-is-an-act-in-the-menu-of-the-versions-head-with-a-small-dialog)): a menu at the end of
   the version's head, for a reader who may deploy the package in a local repository that holds the version: **Deprecate version**
@@ -6236,6 +6239,9 @@ in the reader's language (Q-UI-86).
   [guide-titles.ts](../../web/src/app/features/guides/guide-titles.ts)), and `TestR_UI_049_EveryGuideHeadingHasAUnitInBothLanguages`
   ([guide_titles_test.go](../../internal/formats/all/guide_titles_test.go), milliseconds) fails for a registered format's section whose
   heading has no entry with its English word for word or no German unit (Q-UI-86).
+- **What keeps a guide true.** Tests pin its codes and their statuses, the notices it quotes, the defaults it names, its headings and its
+  snippets, not every sentence ([formats/npm.md](formats/npm.md) Q-NPM-66). A change of a behaviour a section describes therefore
+  changes that section in the same change, and a new fact a test can hold gets a test.
 - **Addresses** are the server's (the base URL of the endpoint the page is served from, R-API-053), never the page's
   location (Q-UI-69).
 - **A local repository beside the client's defaults** (owner, 2026-12-15: "(a') Lassen + Hinweis",
@@ -9387,6 +9393,10 @@ their severity (R-VULN-022). The list shows the grade; the bar and the facts are
   of what the public levels admit and sees every place of this table (R-UI-224), the versions of an opened item of a repository's
   content included ([Q-UI-1631](#q-ui-1631--an-opened-items-versions-show-their-grades-to-a-reader-without-a-session); built by W-40's P4a
   on 2026-11-27).
+- **A sort by grade follows the job.** It reads the stored grade
+  ([Q-UI-373](#q-ui-373--the-list-sorts-by-a-stored-grade-on-the-server-over-the-whole-list)):
+  a package whose newest version, findings or scan changed keeps its old place until `vuln-grade` ran, about 5 s after the write, while
+  its row already shows the new grade; a package whose newest version the job has not graded yet comes last.
 - **A list of packages shows its newest versions' grades and malware scans** (the owner, 2026-11-29, on his Bastion's project tab
   Packages: "Wieso sehe ich im Bastion die Vulnerabilities nicht mehr? … Im Allgemeinen sollen auf der Übersichtsseite immer die
   Vulnerabilities und Malware-Analyse der neusten veröffentlichten Version stehen"): every list of packages, at the main installation
@@ -12369,7 +12379,9 @@ shows state the server changes without the viewer's own act reads it again by it
   R-API-017); once the last answer named another build, the next navigation to another screen loads its address from the server
   through the same handler. No notice, no timed reload, no load without a navigation, none for a navigation that changes only the
   query or the fragment (a tab, a filter typed into the address). During a rolling upgrade the replicas answer with both builds and
-  the last answer decides: a navigation loads from the server, which serves either release, and that is right either way.
+  the last answer decides: a navigation loads from the server, which serves either release, and that is right either way. A screen that
+  stays open therefore keeps its build: what the new server answers otherwise shows as that screen's error until the reader goes on. A
+  Bastion's answers below `/ui/data/v1/` name no build: its window takes a new one only where a script is gone (H-2324).
 
   ```mermaid
   sequenceDiagram
@@ -12705,7 +12717,10 @@ the toast's **Details** in [failure-dialog.ts](../../web/src/app/shared/failure-
   3 s, then twice as long up to 5 minutes, only while the window is seen, and no more once it answered (`readAgainWhileFailed` of
   [paged-resource.ts](../../web/src/app/shared/paged-resource.ts), which every read of a page's `also` has); what the page shows of
   its failure stays until a read answers. A place to install from whose server's address failed is not kept: the next panel reads it
-  again. A statement such a read decides shows the read's failure in its place while it lasts, never a fact it cannot know: a
+  again, and until then the panel names this installation without its host. Three places read the server's
+  address once, when they open, and again only at the next opening: the dialog of a new signing key (its URI starts empty when the read
+  failed), the form of a new CI issuer (its audiences start empty) and a repository's signing keys (the address of the key file). A
+  statement such a read decides shows the read's failure in its place while it lasts, never a fact it cannot know: a
   repository's page says whether its format is scanned from the formats, the offline commands of the malware settings and the advisory
   sources name the server's address, and a package's page words an image's date by how each version arrived, which every row of the list
   carries (Q-UI-2140).
@@ -12717,7 +12732,9 @@ the toast's **Details** in [failure-dialog.ts](../../web/src/app/shared/failure-
 - **Every screen and every format**: the change is in `ApiError`, the interceptors and the shared notice, which 197 places use. A compact
   place says the sentence and opens the whole notice ([Q-UI-1187](#q-ui-1187--a-compact-place-says-the-sentence-and-opens-the-whole-notice)):
   a failure's toast with **Details**, a failed upload's row with **Details**, a failed finding of a bulk triage with the sentence and
-  its status and code. A form's error summary keeps its field list and folds the answer's report under Technical details
+  its status and code, a CI issuer's row with the sentence of its last key fetch alone, whose facts are on the issuer's tab **Keys**
+  ([Q-UI-1227](#q-ui-1227--an-issuers-key-error-shows-its-facts-without-a-click)). A form's error summary keeps its field list and folds
+  the answer's report under Technical details
   ([Q-UI-1189](#q-ui-1189--a-forms-error-summary-folds-the-answers-report)).
 - **Security** ([Q-UI-1186](#q-ui-1186--a-failures-facts-leave-out-every-credential-and-show-a-foreign-body-as-text),
   [data-and-secret-flow.md](../security/data-and-secret-flow.md#a-failed-answer-in-the-browser)): no request header, no request body,
@@ -12888,8 +12905,9 @@ regelmäßig vorhanden ist, soll auch bei uns umgesetzt werden. Schau zum Beispi
   ([Q-UI-2156](#q-ui-2156--the-readme-the-server-answers-decides-the-readme-tab-for-every-format-by-one-rule)).
 - **The switch between the versions** ([Q-UI-1243](#q-ui-1243--the-switch-between-the-versions-is-a-menu-of-the-ten-newest-in-the-head-with-a-link-to-all)) in the head of the version's page, before the verb's button: a button that
   names the version shown, whose menu lists the ten newest versions by the format's order, the one shown marked as the current page,
-  the newest marked **Latest**, a pre-release marked **Pre-release**, and under them **All 30 versions**, the table. A version switched
-  to opens on the tab of the address, the page of a collection's documentation (`doc`) and the address's fragment (an option's
+  the newest marked **Latest**, a pre-release marked **Pre-release**, and under them **All 30 versions**, the table, which is the way to
+  every older version: the switch has no
+  search. A version switched to opens on the tab of the address, the page of a collection's documentation (`doc`) and the address's fragment (an option's
   `#parameter-…`), so a reader of the documentation reads the other version's. While the ten are first read the menu shows the spinner
   (R-UI-217).
 - **Deep links** keep their query and fragment on every address: the package's own address with `?tab=documentation&doc=module/<name>#parameter-<path>`
@@ -12955,8 +12973,11 @@ section **Package details**.
   list (an Ansible collection, a Helm chart); a dependency on a line of its own, its alternatives side by side with "or" between them,
   the name a link to its page where a repository that holds the version holds the package (a virtual one through its members, a remote
   one what it has cached) and the reader may read it, else text: a client resolves the name through the repository it installs from, so a
-  package of that name elsewhere is no answer (one read of the package list by `name` and `repository` for every name, at most 60 per
-  version, in npm, NuGet, Debian and Ansible Galaxy, at the Bastion too); its range or constraint muted after it; npm's optional peer
+  package of that name elsewhere is no answer, and a package the remote's upstream holds and the remote has not cached yet stays text,
+  though a client would fetch it (Debian's side: [formats/debian.md](formats/debian.md) H-2134) (one read of the package list by `name`
+  and `repository` for every name, at most 60 per version, in every format whose dependencies name packages of the same format,
+  `LINKED_DEPENDENCIES` of [package-version-view.ts](../../web/src/app/views/packages/package-version-view.ts), at the Bastion too); its
+  range or constraint muted after it; npm's optional peer
   marked **optional**.
 - **The keywords** (`keywords` of the version, R-API-029: npm's `keywords`, NuGet's `tags`, a collection's `tags`) are chips under
   **Keywords**, each the package list of the project filtered by the format and the keyword (`…/packages?format=npm&keyword=react`), every
@@ -16110,10 +16131,13 @@ description of its own. One screen for all formats."
   first publish), and, where no claim covers every name, whether a first publish claims the new name. `GET /api/v1/packages/namespace`
   answers it; `publishing` is `null` for any other reader, who sees the packages only. No principal is named but the owners of a claim's
   reservation (R-AUTHZ-018 rule 1), which the answer carries with the claim and the page shows after it (**Reserved for**, each owner with
-  its avatar or icon), and no repository the reader may not read the configuration of is named or counted. To a caller the effective read
+  its avatar or icon), and no repository the reader may not read the configuration of is named or counted: a `global` claim of another
+  project's repository (R-REPO-023) also decides names in this project's virtual repositories and is not on the page then. To a caller the
+  effective read
   admits (`policies:read`, or `manage` on the repository) each repository has the fold **Who may publish a new name**, read when it is
   opened ([Q-UI-1770](#q-ui-1770--a-packages-owners-are-a-block-of-its-details-who-may-publish-a-fold-read-when-opened)): every principal
-  with `deploy` there, **Through**, **Names** (every name or some) and **May publish** a new name (R-AUTHZ-024, `namespace`).
+  with `deploy` there, **Through**, **Names** (every name or some) and **May publish** a new name (R-AUTHZ-024, `namespace`). A reader of
+  the configuration who holds neither (a `repository-admin`) has the sentences and their links and sees no principal.
 - **No object.** The page has no description, logo, link or owner of its own: the name is no entity and has no permission of its own
   beside the claims (H-845 stands).
 - **Links to it** ([Q-UI-1293](#q-ui-1293--a-names-namespace-is-a-link-of-its-own-in-lists-hits-and-heads)): in the package list, in the
@@ -21673,8 +21697,9 @@ scheme or none, and whether the mark stands on a plate, Q-UI-226) or the glyph.
 permission" (npm, Red Hat for Ansible, Docker), a product that installations run cannot rest on nobody objecting, and the
 name beside every icon (R-UI-006) carries the meaning anyway. The development agent revisits this when npm, Inc. or Red Hat
 grant permission (the owner can ask through [npm's contact page](https://www.npmjs.com/contact) and trademarks@redhat.com),
-when an owner's terms change ([H-879](#h-879--an-owners-terms-can-change-after-the-day-they-were-read)), and when Quader is
-offered commercially (H-877).
+when an owner's terms change, and when Quader is offered commercially (H-877). Nothing in Quader reads the owners' pages again: they are
+read again when a format is added and before the first stable release, and the day is recorded in
+[NOTICE.txt](../../web/public/formats/NOTICE.txt).
 
 **Applied in the spec:** R-UI-001 (the icon bullet), R-UI-006, R-UI-007, R-UI-021; the notes on Q-UI-1, Q-UI-114, Q-UI-178
 and Q-UI-201. Documented in [ui-style-guide.md](../developer/ui-style-guide.md), [design-language.md](../developer/design-language.md)
@@ -23417,14 +23442,14 @@ owner's pick in cogpit's lab ("Anteilig"). The development agent records no revi
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Revised on
 2026-12-03 from (a) to (b): its revisit condition is met by the rule "enterprise defaults, generous", since a remote caching more than
-1,000 packages is normal and "the worst may be the 1,001st" defeats the sort (H-980 closed).
+1,000 packages is normal and "the worst may be the 1,001st" defeats the sort.
 
 Context: the repository content list is paged by the server (R-API-029), whose sorts were `name` and `updatedAt`; a grade was not a
 column of the packages' table.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Sorting by grade loads the rest of the list, in pages of 500 up to 1,000 entries, and sorts in the browser by the rank of R-VULN-038, then by name (chosen first) | `sort=-grade` in the URL; a note says when the list holds more | Correct for every repository up to 1,000 items, which is most; no API change | A large repository sorts its first 1,000 only (H-980) |
+| (a) Sorting by grade loads the rest of the list, in pages of 500 up to 1,000 entries, and sorts in the browser by the rank of R-VULN-038, then by name (chosen first) | `sort=-grade` in the URL; a note says when the list holds more | Correct for every repository up to 1,000 items, which is most; no API change | A large repository sorts its first 1,000 only |
 | (b) A server sort `grade` (chosen on 2026-12-03) | Exact at any size | One page at a time | The grade is computed per request from findings and scans (R-VULN-039); sorting by it needs every entry's grade first, which is (a) on the server, or a stored grade that every finding, triage and scan must keep current |
 | (c) Sort the loaded page only | No extra request | Cheap | Says "sorted" over 50 entries of a list of 3,000 |
 
@@ -24978,6 +25003,12 @@ from `libfoo` (0.33). Two letters swapped in a short word stay below it (`pluign
 with single words, `team-a` is like `team` (0.71) and would find every name with that word. Below 4 characters a typo is another word, and
 two characters inside words match too much to rank (`re`), so a part starts at 3. The rung is each row's `match` in the file search, which
 the UI can show ("similar names").
+
+The vocabulary holds the words of every name, also of names the caller may not read, and keeps those of deleted names; only the 8 words most
+like the text are followed. A readable name that holds only the ninth is therefore not found as similar, and which words fill the 8
+depends on names outside the caller's reach; no such name and no word is answered. This holds for the files, the packages, NuGet's search and
+autocomplete (Q-NUGET-180) and the documentation across collections (Q-ANS-20240). A vocabulary per repository would end it, at the cost
+of a row per repository and word.
 
 The kinds read row by row and the documentation across collections joined the ladder later, each in its own way: [Q-API-7500](#q-api-7500--the-kinds-read-row-by-row-compare-the-text-with-the-names-themselves),
 [Q-ANS-20240](formats/ansible.md#q-ans-20240--the-documentations-similar-names-come-from-the-vocabulary-which-its-writer-fills).
@@ -34372,8 +34403,8 @@ away. The line holds the failure class, the status and the host, never bytes of 
 | (a) The line's facts below the sentence: **Code**, **HTTP status** with its reason phrase, **Host**, and the line itself as the server's text (chosen) | The form of R-UI-216 and Q-UI-1226 | Nothing a person needs is folded | A list in a list's value |
 | (b) As it was | — | Compact | The host behind a click, against R-UI-216 |
 
-**Choice:** (a). The list of issuers keeps its one sentence per row, a compact place
-([H-2001](#h-2001--the-list-of-ci-issuers-says-a-key-fetchs-failure-in-a-sentence-only)).
+**Choice:** (a). The list of issuers keeps its one sentence per row, a compact place of R-UI-216;
+the facts are one click away, on the tab **Keys**.
 
 **Applied in the spec:** R-UI-035, R-UI-216. Code: `ciKeyErrorFacts` of [ci-common.ts](../../web/src/app/features/ci/ci-common.ts),
 [issuer-keys.ts](../../web/src/app/features/ci/issuer-keys.ts). Tests: `ci-issuer-screens.spec.ts` (the keys tab), the render walk
@@ -34396,7 +34427,7 @@ that shows a result was looked up (2026-11-25) and given the form, or recorded w
 | **Admin area › Settings › Storage** › **Test link** (`storage-settings.html`) | `DownloadLinkTest`: a signed link and the `curl` command; the test is the person's fetch | The link and the command; a refusal in the error notice | Unchanged: its failure is the error notice of R-UI-216 already |
 | **Admin area › CI** › an issuer's form, new or edited › **Test connection** (`issuer-form.ts`) | `ConnectionTestResult` of `POST /api/v1/ci/issuers:test`, its stages streamed as they are decided (the form as it stands, unsaved) | A sentence with the number of keys, or the error notice of a 422 | The stages (R-UI-288, `<quader-connection-test>`) |
 | **Admin area › CI › <issuer>** › **Keys** › **Refresh keys** (`issuer-keys.ts`) | `CiKeyStatus` with the line `lastError` | The sentence, the line folded | The line's facts without a click (Q-UI-1227): an action on the saved issuer, not a test |
-| **Admin area › CI** (`issuer-list.ts`) | The same line per issuer | The sentence | Unchanged, a compact row (H-2001) |
+| **Admin area › CI** (`issuer-list.ts`) | The same line per issuer | The sentence | Unchanged, a compact row (Q-UI-1227) |
 | **CI › Test with claims** › **Evaluate** (`claim-tester.ts`) | `CiEvaluateResult`: every mapping looked at, each condition with expected and actual, the grants, the token | All of it | Unchanged: it shows every fact |
 | An endpoint's exposure rule, the preview (`exposure-rule-editor.ts`) | `ExposureCheck`: the verdict, its reason, the rule, the warnings | All of it, in words | Unchanged |
 | A permission policy, **Validate** (`policy-editor.ts`) | `PolicyValidation`: problems, warnings, the repositories it covers | All of it | Unchanged |
@@ -35221,12 +35252,12 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The local repositories whose configuration the reader may read, each with who may publish (the project's roles and its policies as links), its package ownership, its covering claims and its automatic claims, in sentences (chosen) | What decides a publish today (R-AUTHZ-018, R-AUTHZ-026, R-REPO-023) | Exactly what decides, nothing the reader may not see | The principals a policy grants are not listed (R-AUTHZ-024 is not built, H-2151) |
+| (a) The local repositories whose configuration the reader may read, each with who may publish (the project's roles and its policies as links), its package ownership, its covering claims and its automatic claims, in sentences (chosen) | What decides a publish today (R-AUTHZ-018, R-AUTHZ-026, R-REPO-023) | Exactly what decides, nothing the reader may not see | The principals a policy grants are not listed (R-AUTHZ-024 was not built then) |
 | (b) The claims alone | The owner's words "(the claims)" | Short | A claim decides where a name resolves from, not who publishes |
 | (c) Every principal with `deploy`, as person fields | — | Names the people | Needs the effective permissions of R-AUTHZ-024, not built; reveals principals to a reader of the packages |
 
 **Choice:** (a). The gate is the repository's own: `repositories:read-config` or the Owner of its project, and the endpoint's exposure.
-**Applied in the spec:** R-UI-220; H-2151, H-2152.
+**Applied in the spec:** R-UI-220.
 
 *Changed on 2026-12-06 by #113 A4* ([Q-UI-1770](#q-ui-1770--a-packages-owners-are-a-block-of-its-details-who-may-publish-a-fold-read-when-opened)):
 the effective read of R-AUTHZ-024 is built, so (c)'s against no longer holds for a caller it admits. The sentences of (a) stay for every
@@ -36099,8 +36130,7 @@ also what stops a loop. Every other failed navigation shows "This screen could n
 
 **Rationale:** the reader's act was a click on a link, and the least surprising answer is the page the link names; a full load costs what
 opening the address in a new tab costs. A window whose scripts the server still holds takes a new build at its next navigation through
-the same handler since 2026-12-03 (R-UI-213, `followServedBuild`); a screen that stays open keeps its build
-([H-2240](#h-2240--an-open-screen-keeps-its-build-until-its-next-navigation)).
+the same handler since 2026-12-03 (R-UI-213, `followServedBuild`); a screen that stays open keeps its build.
 
 ### Q-UI-1360 · Many forms of installing a package: the clients stay the tabs, a select Form stands in a client's tab
 
@@ -46742,12 +46772,6 @@ opens (`GET /api/v1/repositories`, every page). Live; it grows with the installa
 its read costs one page per 100 of them. The project filter narrows the search without it. What would end it: the person search's pattern
 (a field that lists the matching repositories, R-UI-150).
 
-### H-2610 · An image's layer found by its checksum is its blob row, not the images that use it
-
-Stage: the file search by checksum (R-API-028). An OCI layer is stored once per repository as `<image>/_blobs/sha256:<hex>`; a search
-by its digest finds that row, and no join from a layer to the manifests that list it names the images. Live; what makes it real is a
-reader who wants to know which images carry a layer with a known vulnerability, who has the vulnerability view for that.
-
 ### H-2612 · A name of letters outside ASCII is matched as a part through a wider read
 
 Stage: the trigram index under the database's C character type (Q-HA-510): pg_trgm counts only ASCII letters and digits as word characters,
@@ -46762,16 +46786,6 @@ Stage: every search on the ladder ([Q-API-13411](#q-api-13411--a-misspelled-word
 takes a text of one word: `frnotend` finds the repository `web/frontend-npm`, `web/frnotend` or `frnotend-npm` does not. Live for a reader
 who types a whole name with a slip in it; the misspelled word typed alone finds the name. What would end it: each word of 4 letters or more
 replaced in turn by the words most like it, and the corrected text looked up in the eight places the rung has.
-
-### H-2616 · The similar rung follows the 8 words of all names most like the text, readable or not
-
-Stage: the similar rung of the file search, of the package searches (Q-API-500), of NuGet's search and autocomplete
-([formats/nuget.md](formats/nuget.md) Q-NUGET-180) and of the documentation across collections ([formats/ansible.md](formats/ansible.md)
-Q-ANS-20240); not the kinds read row by row (Q-API-7500). The words like the text are chosen from the vocabulary of every name (`search_words`), also of names the caller may not read, and only the 8 most similar are followed; a name the
-caller may read that holds only the ninth is not found as similar, and which words fill the 8 depends on names outside the caller's
-reach. No row and no word the caller may not read is answered; the text is ranked among readable names only. The vocabulary keeps the
-words of deleted names (a word no live name holds leads to no row). Live; real for a text with many similar words across an
-installation. What would end it: a vocabulary per repository, at the cost of a word row per repository and word.
 
 ### H-2700 · An owner outside the project's members shows the avatar its reference seeds
 
@@ -46802,33 +46816,12 @@ format that names dependencies (`dependencySources` of [wire_remote_describe.go]
 to find none left, and those of the formats that declare runtimes (`runtimeSources`) a second time: one index probe each, about 50 ms for
 50,000 versions, a second for a million. Live at every start of a worker; what makes it real is an installation with millions of versions.
 
-### H-2240 · An open screen keeps its build until its next navigation
-
-Stage: `followServedBuild` of [served-build.ts](../../web/src/app/core/served-build.ts) (R-UI-213). Subject: a screen that is open when
-the server takes a new build. It goes on running the old build against the new server until the reader opens another screen: a request
-the new server answers otherwise shows as that screen's error, and a correction of the screen is not seen before. That is the rule (no
-load without a navigation, no load under a person who types). The Bastion's web interface reads below `/ui/data/v1/`, whose answers name
-no build: its window follows a new build only where a script is gone (H-2324). Live after every release for a screen left open.
-
 ### H-2143 · A version's changelog is announced from one holder
 
 Stage: R-UI-060, the state none. `metadata.docs.changelog` is the changelog of the repository the documentation is read from (the first
 readable holder whose state is not none, else the first readable holder, local before remote): where every holder's documentation is none
 and the first holder has no changelog, the tab shows none, even if another holder has one. Dormant: it needs a version that two
 repositories hold, both without documentation.
-
-### H-2151 · A reader of the configuration without the policies' read sees no principal who may publish
-
-Stage: the page of a name and a package's Details (Q-UI-1770). A holder of `policies:read` or of `manage` on a repository sees every
-principal who may publish there; a reader of the configuration who holds neither reads the sentences of Q-UI-1292, which name the
-project's roles and its policies as links and no principal, and the policies' page answers them one policy at a time. Live for such a
-reader (`repositories:read-config` without `policies:read`, an auditor).
-
-### H-2152 · The page of a name shows the claims of the repositories whose configuration the reader may read
-
-A `global` claim of another project's repository is in effect in this project's virtual repositories (R-REPO-023) and is not named on this
-project's page of the name, since its reader may not read that repository's configuration (Q-UI-1292). The page names no claim it may not
-show and counts none. Live for a reader whose virtual repositories resolve a name from another project's claim.
 
 ### H-2050 · A busy button without a flag takes its act from the app's calls
 
@@ -46863,15 +46856,6 @@ the light goes round clockwise with its trail, the mark breathes with the first 
 change of the scheme while a spinner turns keeps the stones' colours of the scheme it started in until its load ends (Chromium resolves
 the colours of a running animation once). Live; real for a change of `_spinner.scss`'s keyframes, and for a reader who switches the scheme
 during a long load.
-
-### H-1964 · A read made at a person's act is read again at the next act
-
-Stage: the reads of a page beside its own (R-UI-216). Subject: a read that is not a `resource()` of the page but runs when the person
-acts: the server's address that the dialog of a new signing key offers as its URI's default, and the places to install from of a
-version's command panel. When it failed, the dialog starts with an empty field and the panel names this installation without its host;
-neither reads again by itself, the next opening does. Every read a page holds beside its own reads again by itself
-(`readAgainWhileFailed`). A new screen that holds a side read in no `also` and calls no `readAgainWhileFailed` is not found by a rule
-(as H-1965). Live; real only for a failure of that one read at that act.
 
 ### H-1965 · The rule of a kept failure reads text, not types
 
@@ -47019,17 +47003,6 @@ downloads the file with an embedded token into a project and commits it. Hardeni
 `qdr_(pat|sat|cit)_` in the source-code host (the prefix and the CRC-32 of INV-8 make the token recognisable), and a
 shorter `ui.client_setup.token_ttl`.
 
-### H-320 · A guide can state what Quader no longer does
-
-Component: the guide text of a format (R-UI-049, R-ARCH-008 `Guide()`). Subject: readers who decide on the guide's
-statements, for example that a claimed name never reaches a remote member, which names an audit withholds, or that a
-published version never changes. Live whenever a change of behaviour leaves the guide unchanged. The tests pin what can be
-pinned (npm: every code of the troubleshooting table and its status against the problem catalog, the notices the
-handlers send, the defaults the text names, the snippets against the client setup), not every sentence. What makes it
-real: a change to the dependency-confusion rules, the audit forward or the publish rules whose author does not read the
-format's guide. Hardening: a change to a requirement that a guide section cites is reviewed together with that section
-(the developer pages name the files), and every new fact a guide states gets a test.
-
 ### H-321 · An anonymous reader learns the token variable's name from the guide of a format
 
 Component: `GET /api/v1/formats/{format}/guide` (R-API-053). Subject: installations with public content (`publicContent`,
@@ -47071,46 +47044,12 @@ colour change, nothing on top, smaller than the name, the trademark notice). Wha
 with the logo in its interface, or a request of the Linux Foundation or the CNCF. Then their written permission, or Quader's own icon
 for `helm` (one line in `FORMAT_ICONS`).
 
-### H-879 · An owner's terms can change after the day they were read
-
-Component: the format logos and their notice ([NOTICE.txt](../../web/public/formats/NOTICE.txt)). Subject: every
-installation. Live from the day after 2026-11-11, when the terms of Q-UI-225 were read. npm's policy calls itself a living
-document, Docker and the Linux Foundation reserve changes without notice, and nothing in Quader reads the pages again. What
-makes it real: an owner that narrows its terms (Debian, NuGet, the Linux Foundation) while Quader still shows its logo, or one
-that opens them (npm, Red Hat, Docker) while Quader still shows the glyph. Hardening: read the pages of the table in Q-UI-225
-again when a format is added and before the first stable release, and record the day in the notice.
-
-### H-980 · A sort by grade follows a change after the grade job
-
-Component: the repository content list (R-UI-094). The server sorts by a stored grade over the whole list
-([Q-UI-373](#q-ui-373--the-list-sorts-by-a-stored-grade-on-the-server-over-the-whole-list)). A package whose newest version, findings or
-scan changed keeps its old place until `vuln-grade` ran, about 5 s after the write, and a package whose newest version the job has not
-graded yet comes last.
-
-### H-2001 · The list of CI issuers says a key fetch's failure in a sentence only
-
-Stage: the list of **Admin area › CI** ([issuer-list.ts](../../web/src/app/features/ci/issuer-list.ts)). Subject: an issuer whose last
-key fetch failed. Live: the row says the failure in words (Q-UI-1227); its status and host are on the issuer's **Keys** tab, one click
-away. A compact place, as R-UI-216's toast is; the row has no **Details** of its own.
-
 ### H-2081 · Documentation that belongs to OCI, Debian and generic files is not shown as documentation
 
 R-UI-218 turns on a format whose documentation is regularly present; OCI, Debian and generic files keep their table. Documentation some
 of their packages carry is not shown: a Helm chart's README inside an OCI artifact, an image's `org.opencontainers.image.description`
 annotation, a Debian package's long description and its `/usr/share/doc` files. Each would need a reader of its own and a decision of the
 owner whether it is regularly present.
-
-### H-2082 · The switch between the versions lists the ten newest only
-
-A version older than the ten newest is reached through the table of every version (`…/-/versions`), not through the switch; the switch
-has no search (Q-UI-1243).
-
-### H-2165 · The tab Upstream does not mark a deprecated Helm chart
-
-Stage: R-API-085, the tab Upstream of an OCI remote. A chart's deprecation is in its config blob, which the catalogue of Docker Hub, Quay,
-GitHub or GitLab does not carry: a tag the remote has not cached is listed there without the mark, though `helm install` of it will warn.
-A cached tag is marked in every other list. Live for every deprecated chart a remote has not pulled yet; what makes it real is a reader who
-chooses a chart version from the tab Upstream alone.
 
 ### H-2391 · A screen's first load is measured only where a walk holds it
 
@@ -47133,14 +47072,6 @@ Stage: R-UI-045, [Q-UI-2356](#q-ui-2356--a-label-and-its-count-never-part-a-no-b
 only by the name of a `$localize` placeholder (`count`, `n`, `total` …); a template's interpolation is `INTERPOLATION` whatever it holds,
 so "Refused polls:&nbsp;{{ … }}" and "Repositories covered now:&nbsp;{{ … }}" keep their no-break space by hand. Live for every new
 template text of a label and a count; what makes it real is such a text written with a plain space, in a cell narrow enough to wrap there.
-
-### H-2570 · A dependency a remote has not cached yet is text, though the client would find it
-
-Stage: R-UI-221, the dependency block of an npm, NuGet or Ansible Galaxy version. A dependency links where a repository that holds the
-version holds its package, a remote one with what it has cached (R-API-029's filter `name`); a package the remote's upstream holds and the
-remote has not cached yet stays text, though the client installing through that repository would fetch it. Live for every such
-dependency until a client fetched it once; it costs the reader a search, never a wrong page. Debian's side is
-[formats/debian.md](formats/debian.md) H-2134.
 
 ### Q-UI-2424 · A mark and its act say the word of the format's own client
 
@@ -49374,8 +49305,8 @@ projects are matched in memory, the others by one statement that reads every row
 
 | Option | For | Against |
 |---|---|---|
-| **(a) The text against each name: `strict_word_similarity` of at least 0.4, in Go the same number (chosen)** | No table and no migration; every row is read anyway; no word of a hidden name decides what is found, so H-2616 does not reach these kinds; a separator left out is found too (`npmlocal`, `npm-local`) | Time per row: measured once over 50,000 users on a loaded machine, 206 ms |
-| (b) The vocabulary of Q-API-500 | One way for all | A trigger on six tables, a migration, H-2616 for six kinds more; saves nothing where every row is read |
+| **(a) The text against each name: `strict_word_similarity` of at least 0.4, in Go the same number (chosen)** | No table and no migration; every row is read anyway; no word of a hidden name decides what is found, which it does with the vocabulary (Q-API-500); a separator left out is found too (`npmlocal`, `npm-local`) | Time per row: measured once over 50,000 users on a loaded machine, 206 ms |
+| (b) The vocabulary of Q-API-500 | One way for all | A trigger on six tables, a migration, the words of hidden names for six kinds more; saves nothing where every row is read |
 | (c) Each word of a name for itself, by `similarity` | The exact rule of Q-API-500 | 346 to 636 ms over the same rows |
 
 **Choice:** (a), since [Q-API-13410](#q-api-13410--a-word-one-edit-away-is-found-by-an-edit-distance-beside-the-trigrams) with the words one edit
@@ -49430,9 +49361,8 @@ beside it. The rung runs for a text of one word of 4 to 41 characters, one more 
 ranks above one that is only similar, because a slip is the likelier meaning, and of the 8 words of the vocabulary a swap comes first, because it
 keeps every letter; all stay below every name that holds the text. The extension
 comes from PostgreSQL's contrib and is trusted, as pg_trgm: the database's owner installs it (tried with the pinned images of the official
-build and of CloudNativePG, and with PostgreSQL 16 and 17). The hidden names of
-[H-2616](#h-2616--the-similar-rung-follows-the-8-words-of-all-names-most-like-the-text-readable-or-not) stay as they were: the 8 words are
-chosen from the same vocabulary.
+build and of CloudNativePG, and with PostgreSQL 16 and 17). The 8 words are still chosen from the vocabulary of every name, readable or
+not (Q-API-500).
 
 Measured on 2026-12-27 on the development machine beside other work (load average 26 to 36 on 20 cores), numbers and way in
 [search.md](../developer/search.md#the-words-one-edit-away-measured): over the 9,894 words of 1,000,000 file names the ranges and the swaps

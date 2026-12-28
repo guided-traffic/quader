@@ -235,7 +235,7 @@ func (c *fakeClock) after(d time.Duration) <-chan time.Time {
 // R-OPS-048, Q-HA-495: a replica that ends in order is gone at once even when the scan listener is between two replicas of its own: the
 // sign-off is tried again while the listener cannot take it (5xx), with a pause that doubles up to its cap, until it is taken; a refusal
 // that another try cannot change (4xx) ends the tries at once; a listener that never takes it is tried for SignOffFor and no longer, and
-// the failure is logged once (H-1995). The clock is the test's: no test waits for a pause.
+// the failure is logged once. The clock is the test's: no test waits for a pause.
 func TestR_OPS_048_TheSignOffIsTriedAgainWithinItsBound(t *testing.T) {
 	cases := []struct {
 		name    string

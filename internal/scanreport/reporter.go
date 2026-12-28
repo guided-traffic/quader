@@ -134,7 +134,7 @@ func (r *Reporter) Drain() {
 // Stop waits for the report of Drain, ends the loop and signs off: the row is deleted. The sign-off is tried again while the scan
 // listener cannot be reached or answers 5xx or 429, for SignOffFor and within ctx (Q-HA-495); a sign-off that never arrives leaves the
 // row in its last state: draining, which the list stops showing once its heartbeat is stale (Q-OPS-210), or the state before when the
-// draining report did not arrive either, which is listed as lost (H-1995).
+// draining report did not arrive either, which is listed as lost (R-OPS-048).
 func (r *Reporter) Stop(ctx context.Context) {
 	sent := make(chan struct{})
 	go func() {

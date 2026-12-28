@@ -1878,7 +1878,8 @@ what the npm format contributes through the mirror interface of [architecture.md
 - **Hosts** (Q-NPM-72). The feed requests go to `replicate.npmjs.com`, a discovery host that the format declares for its
   well-known upstream: they pass the egress address rules, TLS verification and the redirect rules of the remote's client, and
   carry no credential and no `Authorization` header. Every other request of a pass goes to the upstream origin or an
-  `extraHosts` entry, as a client's does (H-504).
+  `extraHosts` entry, as a client's does.
+  `extraHosts` does not list `replicate.npmjs.com`; an outbound allow list for a mirror of the public registry names it too.
 - **Cursor.** `{"seq": "<update_seq or the last change's seq>"}` for the feed, `{"seq": "<update_seq>", "after": "<last id>",
   "range": n}` within a full pass, so that the sequence read before the listing reaches its last page (Q-NPM-73); at most
   4 KiB, opaque to the core. A sequence is stored and sent back as the service gave it (a number or a string). A page
@@ -5122,7 +5123,7 @@ Context: R-UI-049 asks for a guide that is accurate for Quader as built, for thr
 
 **Choice:** (a). The notices and the refusal text the guide quotes are format strings shared by the handlers and the test (`latestKeptNotice`, `retryAcknowledgedNotice`, `auditPartialNotice`, `auditUnavailableText`). The troubleshooting table lists codes, not prose, so a test can compare each row with the problem catalog and its status. Example names in code are kept out of the snake_case form of codes, so that every such word is checked as a code.
 
-**Rationale:** A guide that is wrong is worse than none, and the parts that drift fastest are codes, texts and defaults, which a test can hold. What a test cannot hold is H-320. The development agent revisits this when a P1 operation ships: its section changes in the same change.
+**Rationale:** A guide that is wrong is worse than none, and the parts that drift fastest are codes, texts and defaults, which a test can hold. What a test cannot hold, the change of the behaviour corrects (R-UI-049). The development agent revisits this when a P1 operation ships: its section changes in the same change.
 
 **Applied in the spec:** R-NPM-041 (the guide of npm); [api-and-ui.md](../api-and-ui.md) R-UI-049.
 
@@ -5261,7 +5262,7 @@ Context: the remote's client sends only to the upstream origin and the `extraHos
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The format declares `replicate.npmjs.com` for its well-known upstream; requests go without credentials, under the egress rules (chosen) | A host per format fact | Works for every mirror of the public registry without editing `extraHosts`; no credential leaves for a second host | A destination that `extraHosts` does not show (H-504) |
+| (a) The format declares `replicate.npmjs.com` for its well-known upstream; requests go without credentials, under the egress rules (chosen) | A host per format fact | Works for every mirror of the public registry without editing `extraHosts`; no credential leaves for a second host | A destination that `extraHosts` does not show |
 | (b) Add it to the format's proposed `extraHosts` | Visible in the document | Explicit | Changes the canonical document of every new npm remote, mirror or not, and stored remotes would have to be edited by hand |
 | (c) A member `npm.feedUrl` | Configurable | Supports other feeds | No other npm registry offers one today; a destination a project administrator could point anywhere |
 
@@ -5270,7 +5271,7 @@ Context: the remote's client sends only to the upstream origin and the `extraHos
 **Rationale:** the host belongs to the upstream the operator chose, and sending nothing secret there keeps the credential rule of
 R-REPO-033 intact. The development agent would revisit (c) together with Q-NPM-69's condition.
 
-**Applied in the spec:** the section "Mirror discovery"; H-504 in [repositories-and-proxy.md](../repositories-and-proxy.md).
+**Applied in the spec:** the section "Mirror discovery"; the security notes of [repositories-and-proxy.md](../repositories-and-proxy.md).
 
 ### Q-NPM-73 · The cursor of a full feed pass carries the sequence beside the position in the key ranges
 

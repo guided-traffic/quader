@@ -42,9 +42,8 @@ decision, each with its path, its digest and, from 2026-11-26, its size and unit
 from the events: the events list, the read of one event, the export (one line per event) and the list of a row's events show every item,
 and an opened row links each of its first ten items to its event. A row joins by the stored key (the act, the repository, the unit, the
 caller's kind, principal, name, token and address) and a pause of at most a minute, so it can join two acts of one caller
-([H-2265](../spec/operations-and-observability.md#h-2265--two-downloads-of-one-unit-by-one-caller-within-a-minute-are-one-row),
-[H-2341](../spec/operations-and-observability.md#h-2341--two-changes-of-one-unit-by-one-caller-within-a-minute-are-one-row)) or split
-one ([H-2266](../spec/operations-and-observability.md#h-2266--a-download-whose-items-pause-for-more-than-a-minute-is-two-rows)); it
+or split one ([R-OPS-055](../spec/operations-and-observability.md#r-ops-055--the-audit-log-shows-a-download-as-one-row),
+[R-OPS-056](../spec/operations-and-observability.md#r-ops-056--the-audit-log-shows-a-push-a-publish-and-a-delete-as-one-row-too)); it
 never joins two callers, two tokens or two addresses, so a row never attributes one caller's items to another. A row never joins a
 refusal, an allowed read or a decision with the content it decided on: the allowed writes are a row of their own, findable by their
 action and their category. The two reads take `audit:read` like the events, so a reader of a row may read every event in it

@@ -7342,7 +7342,7 @@ of repository and lets them depend on each other; what would end it is a depende
 
 A chart's `deprecated` marks its version page, the table of versions, the switch, the package lists and the search suggestions, and the
 filter `deprecated` finds it ([api-and-ui.md](../api-and-ui.md) R-API-085, Q-API-444); the tab Upstream lists a tag a remote has not cached
-without the mark, since the upstream's catalogue does not carry a chart's configuration ([api-and-ui.md](../api-and-ui.md) H-2165). Live
+without the mark, since the upstream's catalogue does not carry a chart's configuration ([api-and-ui.md](../api-and-ui.md) R-API-085). Live
 for every deprecated chart a remote has not pulled.
 
 ### H-2118 · A chart's README is shown while a gate would refuse its package

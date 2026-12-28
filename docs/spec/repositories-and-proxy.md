@@ -3397,7 +3397,8 @@ absent when it was not asked):
 - A realm whose host is neither the upstream's origin nor an `extraHosts` entry: the stage fails with `token_service_not_allowed`,
   whose detail names the host; no request to the realm. Reached over `http` from an `https` upstream: `token_service_insecure`.
 - An allowed realm without a credential: no request to the realm, and the stage passes (the registry works; whether it lets one in
-  without an account is not tested). With a credential that the realm's host does not receive: no request, and the stage fails with
+  without an account is not tested, so a private registry and a public one look the same: the first pull of a private image answers the
+  registry's refusal, R-OCI-021). With a credential that the realm's host does not receive: no request, and the stage fails with
   `credential_withheld`.
 - An allowed realm, `authMode: basic` with a credential, and a host that receives it (the origin, or an entry with
   `sendCredentials: true`): one `GET` of the realm with the challenge's `service` and no `scope`, with the credential as Basic (the
@@ -7391,8 +7392,10 @@ MVP and P1 entries of the covered catalog pages that this page does not specify:
   built, the quotas (R-REPO-052); a well-known public upstream cannot be mirrored without a bound. A mirror stores content
   before anyone asked for it, so a malicious version under its patterns is stored sooner (H-503); the download blocking of
   [vulnerability-scanning.md](vulnerability-scanning.md) applies when it is served. Its requests pass the same egress rules,
-  credentials policy and host checks as client fetches; npm's replication host is the one destination a format adds
-  (H-504). Rate limits the mirror provokes never close the circuit for clients (R-REPO-054).
+  credentials policy and host checks as client fetches; npm's replication host is the one destination a format adds: a mirror of the
+  public registry sends its feed requests to `replicate.npmjs.com`, without a credential, though the remote's `extraHosts` does not list
+  it, so an outbound allow list names it too ([formats/npm.md](formats/npm.md) Q-NPM-72). Rate limits the mirror provokes never close the
+  circuit for clients (R-REPO-054).
 
 ## Decisions
 
@@ -17321,15 +17324,6 @@ served ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-015); betw
 the version gets it, as with pull-through. Live since the passes of R-REPO-053 are built (phase 6b). What makes it real: a mirror of a public upstream whose
 patterns cover a name that an attacker publishes to, and a client that resolves `latest` before the advisory arrives.
 
-### H-504 · npm's replication host is contacted although it is not an extraHosts entry
-
-Component: the npm discovery of [formats/npm.md](formats/npm.md#mirror-discovery) (Q-NPM-72). Subject: the outbound traffic of an
-npm mirror of the public registry. The format declares `replicate.npmjs.com` as a discovery host of its well-known upstream, so the
-mirror's feed requests go to a host that the remote's `extraHosts` does not list. The egress address rules apply at connect time and
-no credential is sent there, but an operator who reads `extraHosts` as the complete list of the remote's destinations is wrong for
-this one host. Live since the npm discovery is built (phase 6b, [mirror.go](../../internal/formats/npm/mirror.go)). What makes it
-real: an outbound allow list kept from `extraHosts` alone.
-
 ### H-505 · The byte bound of a mirror can be passed by the artifacts in flight
 
 Component: `remote.mirror.maxBytes` (R-REPO-052). Subject: the object store's capacity. The pass reads the repository's bytes exactly
@@ -17377,15 +17371,6 @@ neither stored nor in a local member starts its download at the first remote mem
 lacks the version, the job's fill fails, one upstream request is charged to the caller, and the member that has it gets nothing ahead.
 Live since Q-REPO-367 is built. What makes it real: a NuGet virtual repository whose first remote member is not the feed of the
 packages its clients ask about; the client's own download still finds the version at the next member.
-
-### H-2002 · The test of a token registry without an account does not tell whether it lets one in
-
-Component: the upstream test of a format with a token handshake (R-REPO-064, OCI). Subject: its stage Credential without a credential.
-Live: a registry that answers with a Bearer challenge and a repository without a credential pass that stage with the token service
-named and its login not asked; the test sends no anonymous login (an
-anonymous login without a scope answers `200` at Docker Hub, `403` at ghcr.io and GitLab and `401` at Quay, R-REPO-064), so a private
-registry that lets no one in without an account and a public one look the same. What makes it real: a repository without an account
-pointed at a registry whose images are private. The first pull answers the registry's refusal (R-OCI-021).
 
 ### H-2927 · A client waits without a byte for an artifact another client is fetching, or any fetch is committing
 
