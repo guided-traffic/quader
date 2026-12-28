@@ -19,8 +19,9 @@ import (
 // replicas flush the same popular items in every interval; the common order keeps
 // their batches from deadlocking on each other's rows. It is a write-only buffer
 // (R-ARCH-032): no request reads it, the statistics operation reads PostgreSQL.
-// The buffer is flushed at shutdown, so a drain loses no counts, and a crash
-// loses at most one interval.
+// The buffer is flushed at shutdown, and a flush waits for the batch its loop is
+// writing, so a drain loses no counts while the database answers; a crash loses
+// at most one interval.
 type Stats struct {
 	run      meta.Runner
 	interval time.Duration
@@ -29,6 +30,8 @@ type Stats struct {
 
 	mu      sync.Mutex
 	pending map[int64]*statEntry
+	// writing is held by the flush that writes, until its batch is committed or back in pending.
+	writing chan struct{}
 	// after is the hook of AfterFlush, nil for none.
 	after func(ctx context.Context, tx meta.Tx, flushed []Flushed) error
 
@@ -53,7 +56,7 @@ func NewStats(run meta.Runner, interval time.Duration, log *slog.Logger) *Stats 
 	}
 	return &Stats{
 		run: run, interval: interval, log: log, now: time.Now,
-		pending: map[int64]*statEntry{}, stop: make(chan struct{}), done: make(chan struct{}),
+		pending: map[int64]*statEntry{}, writing: make(chan struct{}, 1), stop: make(chan struct{}), done: make(chan struct{}),
 	}
 }
 
@@ -105,7 +108,8 @@ func (s *Stats) Start(ctx context.Context) {
 			case <-s.stop:
 				return
 			case <-t.C:
-				if err := s.Flush(ctx); err != nil {
+				// A batch the end of the loop cut short has no next interval: whoever stops the buffer reads Pending.
+				if err := s.Flush(ctx); err != nil && ctx.Err() == nil {
 					s.log.Warn("download statistics were not written; they are kept for the next interval", "error", err)
 				}
 			}
@@ -113,7 +117,9 @@ func (s *Stats) Start(ctx context.Context) {
 	}()
 }
 
-// Stop ends the loop; the caller flushes afterwards.
+// Stop ends the loop and waits up to a second for it; it writes nothing. The
+// shutdown flushes before it (R-ARCH-024 step 6). A batch the loop is still
+// writing ends with the context of Start. What was not written is Pending.
 func (s *Stats) Stop() {
 	s.once.Do(func() { close(s.stop) })
 	select {
@@ -122,9 +128,29 @@ func (s *Stats) Stop() {
 	}
 }
 
-// Flush writes the pending counts. A batch that fails stays in the buffer, merged
-// with what arrived meanwhile, and is retried at the next call.
+// Pending is what the buffer holds and no flush has taken: how many items, with
+// how many downloads.
+func (s *Stats) Pending() (items int, downloads int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, e := range s.pending {
+		downloads += e.n
+	}
+	return len(s.pending), downloads
+}
+
+// Flush writes the pending counts: once it returned nil, everything counted
+// before the call is in the database. One flush writes at a time, so a call
+// waits for the batch another one is writing, until ctx ends; it then returns
+// the context's error and has taken nothing. A batch that fails stays in the
+// buffer, merged with what arrived meanwhile, and is retried at the next call.
 func (s *Stats) Flush(ctx context.Context) error {
+	select {
+	case s.writing <- struct{}{}:
+		defer func() { <-s.writing }()
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 	s.mu.Lock()
 	batch := s.pending
 	s.pending = map[int64]*statEntry{}

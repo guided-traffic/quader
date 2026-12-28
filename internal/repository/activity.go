@@ -18,8 +18,9 @@ const DefaultActivityInterval = time.Minute
 // memory and writes repositories.last_activity_at in batches, so that downloads
 // do not turn into database writes (R-REPO-012). It is a write-only buffer
 // (R-ARCH-032): no request reads it, the list operation reads the column, and
-// the shutdown flushes it (R-ARCH-024 step 6). A crash loses at most one
-// interval of this replica's activity (R-REPO-049).
+// the shutdown flushes it (R-ARCH-024 step 6). A flush waits for the batch the
+// loop is writing. A crash loses at most one interval of this replica's
+// activity (R-REPO-049).
 type Activity struct {
 	run      meta.Runner
 	interval time.Duration
@@ -28,6 +29,8 @@ type Activity struct {
 
 	mu      sync.Mutex
 	pending map[string]time.Time // repository id -> latest instant
+	// writing is held by the flush that writes, until its batch is committed or back in pending.
+	writing chan struct{}
 
 	stop chan struct{}
 	done chan struct{}
@@ -44,7 +47,7 @@ func NewActivity(run meta.Runner, interval time.Duration, log *slog.Logger) *Act
 	}
 	return &Activity{
 		run: run, interval: interval, log: log, now: time.Now,
-		pending: map[string]time.Time{}, stop: make(chan struct{}), done: make(chan struct{}),
+		pending: map[string]time.Time{}, writing: make(chan struct{}, 1), stop: make(chan struct{}), done: make(chan struct{}),
 	}
 }
 
@@ -72,7 +75,8 @@ func (a *Activity) Start(ctx context.Context) {
 			case <-a.stop:
 				return
 			case <-t.C:
-				if err := a.Flush(ctx); err != nil {
+				// A batch the end of the loop cut short has no next interval: whoever stops the buffer reads Pending.
+				if err := a.Flush(ctx); err != nil && ctx.Err() == nil {
 					a.log.Warn("repository activity was not written; it is kept for the next interval", "error", err)
 				}
 			}
@@ -80,7 +84,9 @@ func (a *Activity) Start(ctx context.Context) {
 	}()
 }
 
-// Stop ends the loop; the caller flushes afterwards.
+// Stop ends the loop and waits up to a second for it; it writes nothing. The
+// shutdown flushes before it (R-ARCH-024 step 6). A batch the loop is still
+// writing ends with the context of Start. What was not written is Pending.
 func (a *Activity) Stop() {
 	a.once.Do(func() { close(a.stop) })
 	select {
@@ -89,9 +95,26 @@ func (a *Activity) Stop() {
 	}
 }
 
-// Flush writes the pending activity in one statement. A batch that fails stays in
-// the buffer (merged with what arrived meanwhile) and is retried at the next call.
+// Pending is how many repositories have activity that no flush has taken.
+func (a *Activity) Pending() int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return len(a.pending)
+}
+
+// Flush writes the pending activity in one statement: once it returned nil, all
+// activity recorded before the call is in the database. One flush writes at a
+// time, so a call waits for the batch another one is writing, until ctx ends; it
+// then returns the context's error and has taken nothing. A batch that fails
+// stays in the buffer (merged with what arrived meanwhile) and is retried at the
+// next call.
 func (a *Activity) Flush(ctx context.Context) error {
+	select {
+	case a.writing <- struct{}{}:
+		defer func() { <-a.writing }()
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 	a.mu.Lock()
 	batch := a.pending
 	a.pending = map[string]time.Time{}

@@ -747,8 +747,9 @@ Priority: **MVP** · Covers: REPO-007, REPO-057, REPO-058, API-060, API-061
   would skip `web-b` (`TestR_REPO_012_ListPagesEveryKeyOnceInByteOrder`).
 - `lastActivityAt` is the latest upload to or download from the repository. Each replica MUST
   aggregate activity in memory and write it at most once per minute per repository, so downloads do
-  not turn into database writes. No request reads that buffer; it is flushed at shutdown
-  ([architecture.md](architecture.md) R-ARCH-024 step 6), and a crash loses at most one minute of
+  not turn into database writes. No request reads that buffer. It is flushed at shutdown
+  ([architecture.md](architecture.md) R-ARCH-024 step 6), after a batch that is being written
+  ([Q-STOR-43600](storage.md#q-stor-43600--a-flush-of-a-buffer-waits-for-the-batch-its-loop-is-writing)); a crash loses at most one minute of
   activity of that replica (R-REPO-049).
 
 Acceptance criteria:
@@ -6886,7 +6887,7 @@ it behaves in each of these cases. A new kind needs a row here, and in
 | Flights (R-REPO-026) | In-process single-flight, lock in Valkey | One upstream fetch per entry; waiters re-check entry, circuit and negative entry before they fetch | One fetch per replica and entry | A duplicate fetch | Leads no new flight once draining; releases with `failed` 5 s before the shutdown deadline; after a crash the lock expires within `cluster.flight_lock_ttl` |
 | Merged metadata (R-REPO-020), metadata bytes (R-REPO-025) | In-process caches | Self-validating: `rev_seq`, member fingerprint, blob digest; an invalidation of a virtual repository drops its entries through the change area `cache_invalidation` (R-REPO-045) | The early-eviction signal is lost; a remote refresh made elsewhere appears when the merged entry expires; an invalidation applies at the next change-log poll | As unavailable | Ends with the process |
 | Fetch slots (R-REPO-040) | Per-replica counters | Shares of a cluster budget, from the replica registry | Unaffected | Unaffected | Ends with the process |
-| Activity and use buffers: `lastActivityAt` (R-REPO-012), metadata `last_used_at` (R-REPO-046) | Per-replica, write-only | No request reads them | Unaffected | Unaffected | Flushed at shutdown; a crash loses at most one batch |
+| Activity and use buffers: `lastActivityAt` (R-REPO-012), metadata `last_used_at` (R-REPO-046) | Per-replica, write-only | No request reads them | Unaffected | Unaffected | Flushed at shutdown; activity the database does not take before the close deadline is lost, and the replica logs for how many repositories; a crash loses at most one batch |
 | Detached fetches and background refreshes (R-REPO-026, R-REPO-027) | In-process | Visible to others only through the committed entry | Unaffected | Unaffected | Cancelled 5 s before the shutdown deadline; nothing partial stored |
 | Mirror state and passes (R-REPO-053 to R-REPO-055) | PostgreSQL; the pass's window and background slots in the process that runs it | The rows of R-REPO-058 | As R-REPO-058 | As R-REPO-058 | As R-REPO-058 |
 

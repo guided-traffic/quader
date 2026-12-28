@@ -2613,8 +2613,12 @@ Priority: **P1** · Covers: ART-029
   deadlocking on each other's rows. The upsert joins `items`, so the counts of an item removed
   since its download are dropped instead of failing the batch on the foreign key; a batch that
   fails anyway stays in the buffer and is retried at the next flush.
+- A flush that succeeds has written everything counted before it: one flush writes at a time, and
+  another waits for its batch as long as its caller's context lives
+  ([Q-STOR-43600](#q-stor-43600--a-flush-of-a-buffer-waits-for-the-batch-its-loop-is-writing)).
 - The buffer is flushed at shutdown ([architecture.md](architecture.md) R-ARCH-024 step 6), so a
-  drain loses no counts; a replica crash loses at most one interval. Statistics are not audit
+  drain loses no counts while the database answers. Counts it does not take before the close deadline are lost, and the replica logs
+  how many; a crash loses at most one interval. Statistics are not audit
   data. No request reads the buffer: the API below and the retention conditions read PostgreSQL,
   which every replica sees alike (INV-18, Q-STOR-12).
 - `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/stats?path=…` answers
@@ -16934,6 +16938,30 @@ may change it, and a copy took items alone.
 
 **Applied in the spec:** R-STOR-019; [architecture.md](architecture.md) R-ARCH-008,
 [ADR-933](../decisions.md#adr-933--a-copier-may-ask-the-upstream-which-files-a-version-has-and-the-format-contract-rises-to-39).
+
+### Q-STOR-43600 · A flush of a buffer waits for the batch its loop is writing
+
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until
+the owner objects. **Built:** `Flush` and `Pending` of [items/stats.go](../../internal/items/stats.go) and
+[repository/activity.go](../../internal/repository/activity.go), `filesComponent.Stop` of
+[app/wire_files.go](../../internal/app/wire_files.go). Tests: `TestR_STOR_015_R_REPO_012_AFlushWaitsForTheBatchTheLoopWrites`,
+`TestR_STOR_015_AStopKeepsTheBatchTheLoopWritesOrSaysWhatIsLost` (unit).
+
+Context: the download statistics and the repository activity are written by a loop and, at the shutdown, by a flush. A flush that came
+while the loop's batch was not yet committed found an empty buffer and reported success; the stop after it ended the loop's transaction,
+and the batch was lost.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One flush at a time in the buffer; another waits as long as its caller's context lives (chosen) | The answer is true for every caller, at a stop and on a running replica; the wait ends at the close deadline | A second caller waits for the first one's commit; only the shutdown and tests call it beside the loop |
+| (b) A mutex around the flush | Two lines | A commit that hangs holds the shutdown past the close deadline, and the flushes and stops behind it are skipped |
+| (c) The component's flush ends the loop first | Mends the stop | No flush for a running replica; the batch being written is cancelled and written again |
+| (d) (a) and (c) | Nothing ticks between the flush and the stop | After the last request nothing is counted: a second mechanism for no case |
+
+**Choice:** (a), the same in both buffers. A flush whose wait ends returns the context's error and has taken nothing. A stop that finds
+counts unwritten logs one warning per buffer with their number; there is no metric, since a counter raised at the exit is not scraped.
+**Applied in the spec:** R-STOR-015, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-012 and R-REPO-049,
+[architecture.md](architecture.md) R-ARCH-024.
 
 ## What this does not cover
 

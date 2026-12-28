@@ -8187,3 +8187,14 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No client and no end-to-end case. With 25 formats nothing grows: the row is Ansible's own. The renders gain one key,
 `package-version-ansible-role-doc`, since none showed the entry points of a role of its own.
+
+## 415. What the order of a buffer's flushes adds (2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/items` | `TestR_STOR_015_R_REPO_012_AFlushWaitsForTheBatchTheLoopWrites`: both buffers over a transaction the test holds | 0.01 s | two counts in memory | none measurable |
+| Unit, `internal/app` | `TestR_STOR_015_AStopKeepsTheBatchTheLoopWritesOrSaysWhatIsLost`: the shutdown's order, on the test's own clock | under 0.01 s | one count in memory | none measurable |
+
+No integration and no end-to-end case. With 25 formats nothing grows: both buffers know no format.

@@ -7444,7 +7444,10 @@ learns of the removal with a delay. The steps cover that delay first:
    the pools close: download statistics, the `lastActivityAt` buffer
    ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-012), the metadata
    `last_used_at` buffer (R-REPO-046) and the token last-used buffer
-   ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-031). The open
+   ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-031). The flush of the
+   first two waits for a batch their loops are writing, at most until the phase's deadline; what is not
+   written by then is lost and logged with its number
+   ([Q-STOR-43600](storage.md#q-stor-43600--a-flush-of-a-buffer-waits-for-the-batch-its-loop-is-writing)). The open
    audit deduplication summaries, denial summaries included, are written and the asynchronous
    audit buffer is flushed ([operations-and-observability.md](operations-and-observability.md)
    R-OPS-015). Pending signals are published. Then the remaining leases are released (R-ARCH-017),

@@ -53,10 +53,11 @@ On `SIGTERM` a replica shuts down within its grace period (`terminationGracePeri
    stops a few seconds after the drain delay.
 4. A worker stops claiming jobs and shortly before the timeout returns the running ones to the queue without spending an attempt.
    Another worker continues them, a [large remote file](storage.md#large-files) from its last stored part.
-5. Buffered audit events are written and the replica's row is deleted.
+5. Buffered audit events and download counts are written and the replica's row deleted. Counts PostgreSQL did not take are lost;
+   the log says how many (`not written before the stop`).
 
-A second signal ends the process at once. The chart refuses a grace period shorter than the drain delay plus 15 s. If clients see
-connection errors during drains, raise the drain delay above your ingress controller's endpoint removal time.
+A second signal ends the process at once. The chart refuses a grace period shorter than the drain delay plus 15 s.
+Connection errors: [runbook](runbook.md#without-an-alert).
 
 The chart's PodDisruptionBudgets allow one disruption per role. A drain keeps every role serving only while it has two ready replicas on
 different nodes: check **Not drain-safe** on [System status](monitor.md#system-status) first.

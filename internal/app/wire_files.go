@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"sync"
 
 	"github.com/guided-traffic/quader/internal/api/edge"
@@ -36,10 +37,13 @@ import (
 
 // filesComponent owns the buffers of the files transfer. Their loops run until
 // Stop; Flush writes what is left after the last request of a shutdown
-// (R-ARCH-024 step 6), so a drain loses no statistics and no activity.
+// (R-ARCH-024 step 6), and Stop runs after it. A flush waits for the batch a
+// loop is writing, so a drain loses no statistics and no activity while the
+// database answers; what it could not write, Stop logs.
 type filesComponent struct {
 	stats    *items.Stats
 	activity *repository.Activity
+	log      *slog.Logger
 
 	mu     sync.Mutex
 	cancel context.CancelFunc
@@ -65,7 +69,8 @@ func (c *filesComponent) Start(context.Context) error {
 	return nil
 }
 
-// Stop ends the loops. Flush has run before it.
+// Stop ends the loops, with a batch one of them is still writing, and logs what
+// the buffers still hold: Flush has run before it, and nothing writes it anymore.
 func (c *filesComponent) Stop(context.Context) error {
 	c.mu.Lock()
 	cancel := c.cancel
@@ -75,10 +80,17 @@ func (c *filesComponent) Stop(context.Context) error {
 	}
 	c.stats.Stop()
 	c.activity.Stop()
+	if n, downloads := c.stats.Pending(); n > 0 {
+		c.log.Warn("download statistics were not written before the stop and are lost", "items", n, "downloads", downloads)
+	}
+	if n := c.activity.Pending(); n > 0 {
+		c.log.Warn("repository activity was not written before the stop and is lost", "repositories", n)
+	}
 	return nil
 }
 
-// Flush writes the pending download statistics and repository activity.
+// Flush writes the pending download statistics and repository activity, and
+// waits for a batch that is being written, until ctx ends.
 func (c *filesComponent) Flush(ctx context.Context) error { return c.Sync(ctx) }
 
 // Sync is Flush for a running replica: the buffers keep working afterwards
@@ -149,7 +161,7 @@ func (a *App) wireFiles(ctx context.Context, in infra, ex exposureArea, repo rep
 			return res.Purged, res.Failed, err
 		})
 	}
-	if err := a.startComponent(ctx, &filesComponent{stats: stats, activity: activity}); err != nil {
+	if err := a.startComponent(ctx, &filesComponent{stats: stats, activity: activity, log: log}); err != nil {
 		return filesArea{}, err
 	}
 	a.itemStore.set(store)

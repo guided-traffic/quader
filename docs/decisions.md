@@ -23909,10 +23909,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-422 questions on [spec/storage.md](spec/storage.md).
+423 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 422 questions</summary>
+<summary>Q-STOR: 423 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24338,6 +24338,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-28760](spec/storage.md#q-stor-28760--the-refusal-for-a-callers-share-of-the-staged-fills-answers-no-other-caller) | The refusal for a caller's share of the staged fills answers no other caller | Decided by the development agent on 2026-12-27 | (a), for an announced length too. | — |
 | [Q-STOR-36060](spec/storage.md#q-stor-36060--a-deploy-by-checksum-is-a-download-of-its-source) | A deploy by checksum is a download of its source | Decided by the development agent on 2026-12-27 | (a) Recorded as every download is, once the deploy stored a file: the count always, `artifact.downloaded` with `audit.record_downloads` | — |
 | [Q-STOR-36070](spec/storage.md#q-stor-36070--a-copy-out-of-a-remote-reads-the-upstreams-list-first-and-takes-the-documents-its-format-names) | A copy out of a remote reads the upstream's list first, and takes the documents its format names | Decided by the development agent on 2026-12-27 (package GAP-58) | (a) The format names an upstream's list, which the copy reads through the format's route before it asks the format again; a closure names a stored document, which becomes an item of the target | [ADR-933](#adr-933--a-copier-may-ask-the-upstream-which-files-a-version-has-and-the-format-contract-rises-to-39) |
+| [Q-STOR-43600](spec/storage.md#q-stor-43600--a-flush-of-a-buffer-waits-for-the-batch-its-loop-is-writing) | A flush of a buffer waits for the batch its loop is writing | Decided by the development agent on 2026-12-28 | (a), the same in both buffers. | — |
 
 </details>
 

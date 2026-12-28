@@ -1,8 +1,14 @@
 package app
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"log/slog"
+	"strings"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/principal"
@@ -10,8 +16,10 @@ import (
 	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
+	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/limits/httplimit"
+	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -67,4 +75,86 @@ func TestR_LIM_001_ACopyJobSpendsTheBudgetOfWhoAskedForIt(t *testing.T) {
 	if copyJobCharge(nil) != nil {
 		t.Error("without the limits a job carries a charge")
 	}
+}
+
+// slowCommits is a database whose commits wait for release, or for the end of their context.
+type slowCommits struct {
+	entered   chan struct{}
+	release   chan struct{}
+	committed atomic.Int64
+}
+
+func (s *slowCommits) InTx(ctx context.Context, _ func(meta.Tx) error) error {
+	s.entered <- struct{}{}
+	select {
+	case <-s.release:
+		s.committed.Add(1)
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// R-STOR-015, R-ARCH-024 step 6: the shutdown flushes the files component, then stops it, while the loop of the download statistics is
+// writing a batch. The flush waits for the commit, so the stop has nothing left to end; a commit that does not come before the deadline
+// is given up, and the stop logs what was lost, once per buffer. Both run on the test's own clock.
+func TestR_STOR_015_AStopKeepsTheBatchTheLoopWritesOrSaysWhatIsLost(t *testing.T) {
+	// start runs the component with one download counted and returns when the loop's transaction is open.
+	start := func(t *testing.T) (*filesComponent, *slowCommits, *bytes.Buffer) {
+		run := &slowCommits{entered: make(chan struct{}, 4), release: make(chan struct{})}
+		var out bytes.Buffer
+		log := slog.New(slog.NewTextHandler(&out, nil))
+		c := &filesComponent{stats: items.NewStats(run, time.Second, log), activity: repository.NewActivity(run, time.Hour, log), log: log}
+		c.stats.Add(7, "user-a")
+		if err := c.Start(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		<-run.entered
+		return c, run, &out
+	}
+	t.Run("the commit ends in time", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			c, run, out := start(t)
+			flushed := make(chan error, 1)
+			go func() { flushed <- c.Flush(t.Context()) }()
+			synctest.Wait()
+			select {
+			case err := <-flushed:
+				t.Errorf("the flush answered %v while the loop's batch was not committed", err)
+			default:
+				close(run.release)
+				if err := <-flushed; err != nil {
+					t.Errorf("the flush: %v", err)
+				}
+			}
+			if err := c.Stop(t.Context()); err != nil {
+				t.Error(err)
+			}
+			if n := run.committed.Load(); n != 1 || out.Len() != 0 {
+				t.Errorf("%d batches committed after the stop, want 1 and nothing logged: %s", n, out)
+			}
+		})
+	})
+	t.Run("the commit does not end", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			c, run, out := start(t)
+			c.activity.Touch("12")
+			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+			defer cancel()
+			if err := c.Flush(ctx); !errors.Is(err, context.DeadlineExceeded) {
+				t.Errorf("the flush answered %v, want the end of its deadline", err)
+			}
+			if err := c.Stop(ctx); err != nil {
+				t.Error(err)
+			}
+			lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+			if len(lines) != 2 || !strings.Contains(lines[0], `"download statistics were not written before the stop and are lost" items=1 downloads=1`) ||
+				!strings.Contains(lines[1], `"repository activity was not written before the stop and is lost" repositories=1`) {
+				t.Errorf("the stop logged %q, want one line per buffer with what it lost", lines)
+			}
+			if n := run.committed.Load(); n != 0 {
+				t.Errorf("%d batches committed", n)
+			}
+		})
+	})
 }

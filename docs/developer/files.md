@@ -31,7 +31,7 @@ quotas are P1 (all built).
   while the body was on the wire (R-AUTHZ-015).
 - **PostgreSQL decides, nothing is kept between requests.** `Stat`, `ItemInfo`, `Children` and `Stats` read PostgreSQL on every
   call. The only state in memory is write-only: the download statistics (`items.Stats`) and the repository activity
-  (`repository.Activity`), flushed in batches and at shutdown.
+  (`repository.Activity`), flushed in batches and at shutdown; a flush that returns nil has written everything recorded before it.
 - **`HEAD` and conditional requests never reach the object store.** The item row carries the digest, the size, the media type and the
   modification time; the ETag is the content address.
 - **A body is streamed to the spool, hashed once, committed by the blob protocol.** The service does not buffer a body; the
@@ -68,7 +68,7 @@ quotas are P1 (all built).
 | [httpserver/router.go](../../internal/httpserver/router.go) | `Router.HandleUncleaned`: paths `ServeMux` would redirect reach the handler; `Router.HideMethods`: the fallback's 404 instead of a 405 for a caller a route hides itself from |
 | [api/v1/items_api.go](../../internal/api/v1/items_api.go) | `GetItem`, `DeleteItem` (strict for every caller without `content:bypass`, Q-AUTHZ-162), `ListChildren`, `GetItemStats`; `filesCaller`, `filesAccess` |
 | [formathost/hooks.go](../../internal/formathost/hooks.go) | `FilesSeam`, the `Formats` of the composition root: `Classify` over the registry, `ServeCheck`, `RawDeploy` (`/files/` deploys only into a format whose protocol is `/files/`, Q-ARCH-223), `CheckRemoval` (the ownership of the packages a delete removes, Q-AUTHZ-161), `Unexposed` (a format's `PathExposer`, Q-EP-119) |
-| [app/wire_files.go](../../internal/app/wire_files.go) | `wireFiles` (the store, then the service, then the delete job's guard over `auth.JobStanding`), `filesComponent` (flush loops, `Flusher`), `registerFiles`, `registerFilesJobs`, `filesDecider`, `repositoryAPI` |
+| [app/wire_files.go](../../internal/app/wire_files.go) | `wireFiles` (the store, then the service, then the delete job's guard over `auth.JobStanding`), `filesComponent` (flush loops, `Flusher`; its `Stop` logs what no flush could write), `registerFiles`, `registerFilesJobs`, `filesDecider`, `repositoryAPI` |
 | [audit/events_copy.go](../../internal/audit/events_copy.go) | `artifact.copied`, `artifact.moved` (transactional) |
 | [audit/events_files.go](../../internal/audit/events_files.go) | `artifact.deployed`, `artifact.deleted`, `artifact.restored`, `artifact.purged` (transactional), `artifact.downloaded` and `artifact.delete_stopped` (asynchronous; a delete job its guard stopped, Q-STOR-193) |
 
@@ -407,7 +407,9 @@ back into a path with `ItemPathByID`, refusing a forged or foreign seal, an id o
 (`item_name`, [database.md](database.md#a-path-of-2048-bytes-in-every-key-00364)). The edge seals the whole cursor around it, as every
 list's (Q-API-2110). `items.Stats` counts a download after its body was copied (200, or 206 from byte 0; not HEAD, 304 or
 `?stats=false`) and flushes with one upsert in item id order every `storage.stats.flush_interval`; `repository.Activity` writes
-`last_activity_at` once a minute and at shutdown (R-REPO-012). Both are flushed by `filesComponent.Flush` (R-ARCH-024 step 6).
+`last_activity_at` once a minute and at shutdown (R-REPO-012). Both are flushed by `filesComponent.Flush` (R-ARCH-024 step 6). One flush
+of a buffer writes at a time (`writing`): the shutdown's waits for the batch the loop is writing, until its context ends
+([Q-STOR-43600](../spec/storage.md#q-stor-43600--a-flush-of-a-buffer-waits-for-the-batch-its-loop-is-writing)).
 
 **The merged folder.** A virtual repository holds no items. When its format's protocol is `/files/` (`repository.AnyFormatMembers`),
 `Children` lists its members' folders merged (`mergedChildren`, [Q-STOR-719](../spec/storage.md#q-stor-719--a-folder-of-a-virtual-repository-of-a-format-whose-protocol-is-files-lists-its-members-folders-merged));
