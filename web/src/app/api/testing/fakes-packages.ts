@@ -1,6 +1,7 @@
 import { Injectable, Provider } from '@angular/core';
 import {
   ContentsQuery,
+  LayerFilesQuery,
   DocsQuery,
   PackageDocEntry,
   PackageDocFile,
@@ -11,6 +12,7 @@ import {
   PackageDeliveryDecision,
   PackageDependents,
   PackageVersionImages,
+  PackageVersionLayerFiles,
   PackageDeprecation,
   PackageDeprecationInput,
   PackageFilters,
@@ -1616,6 +1618,26 @@ export class FakePackagesApi extends PackagesApi {
       throw e;
     }
     return this.imagesFixtures.get(packageId) ?? { items: [] };
+  }
+
+  /** The files of a layer by its digest, whole: the fake cuts the pages (R-OCI-041); a layer without an entry is not stored (404). */
+  layerFilesFixtures = new Map<string, PackageVersionLayerFiles>();
+  /** Each call of `layerFiles`: `<packageId>@<version> <digest> <limit> <cursor>`. */
+  layerFilesCalls: string[] = [];
+  /** The refusal the next call of `layerFiles` throws once. */
+  layerFilesFailure: ApiError | null = null;
+  override async layerFiles(packageId: string, version: string, layer: string, query: LayerFilesQuery = {}): Promise<PackageVersionLayerFiles> {
+    this.layerFilesCalls.push(`${packageId}@${version} ${layer} ${query.limit ?? ''} ${query.cursor ?? ''}`.trim());
+    if (this.layerFilesFailure) {
+      const e = this.layerFilesFailure;
+      this.layerFilesFailure = null;
+      throw e;
+    }
+    const fx = this.layerFilesFixtures.get(layer);
+    if (!fx) throw new ApiError(404, null, null);
+    const from = Number(query.cursor ?? 0);
+    const to = from + (query.limit ?? 50);
+    return { ...fx, items: fx.items.slice(from, to), nextCursor: to < fx.items.length ? String(to) : null };
   }
 
   /** The decisions of `deliveryDecision`, by `<repository> <name>`; none answers null. */

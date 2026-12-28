@@ -742,6 +742,7 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `GET /api/v1/packages/{packageId}` | `getPackage` | public; as above |
 | `GET /api/v1/packages/{packageId}/versions/{version}/dependents` | `listPackageVersionDependents` | public; list the packages that depend on a package, each marked whether its range holds the version |
 | `GET /api/v1/packages/{packageId}/versions/{version}/images` | `listPackageVersionImages` | public; list the images a Helm chart names, each with the version held here that the caller may read, its malware state and its grade |
+| `GET /api/v1/packages/{packageId}/versions/{version}/layers/{layerDigest}/files` | `listPackageVersionLayerFiles` | public; list the files in an uncompressed tar layer of an image or a model, for whoever may download the layer |
 | `GET /api/v1/packages/{packageId}/versions` | `listPackageVersions` | public; as above |
 | `GET /api/v1/packages/{packageId}/versions/{version}` | `getPackageVersion` | public; as above |
 | `GET /api/v1/packages/{packageId}/versions/{version}/readme` | `getPackageVersionReadme` | public; as above |

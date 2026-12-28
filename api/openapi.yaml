@@ -19520,6 +19520,63 @@ paths:
           $ref: "#/components/responses/Internal"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /api/v1/packages/{packageId}/versions/{version}/layers/{layerDigest}/files:
+    parameters:
+      - $ref: "#/components/parameters/PackageId"
+      - $ref: "#/components/parameters/PackageVersionPath"
+      - name: layerDigest
+        in: path
+        required: true
+        description: The digest of a layer the version's manifest, or one of its platforms', names (`metadata.blobs`).
+        schema:
+          type: string
+          pattern: "^sha256:[0-9a-f]{64}$"
+    get:
+      operationId: listPackageVersionLayerFiles
+      tags: [packages]
+      summary: List the files in an uncompressed tar layer of an image or a model
+      description: |
+        The files of a layer that is a tar without compression, as a model's folder is packed (formats/oci.md R-OCI-041): path, size and a
+        link's target, in the tar's order and without its folders. The page reads the tar's headers from the stored layer, begun where the
+        page before ended, and never the whole list: no number of all files is known. `state` is `listed`; `not_a_tar` for a layer that is
+        compressed or no tar; `held` while a download of the layer would not be served to the caller now, with the `code` the download
+        would answer. A page may hold fewer files than `limit`, none included, and still name a next one. `complete` is false when the
+        list ends before the tar does: it breaks off or cannot be read on. `404` when the caller may read no such version, the version
+        names no such layer, or no repository the caller may read the layer in holds it. Nothing is asked of an upstream.
+      x-quader-permission:
+        public: true
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: A page of the files.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PackageVersionLayerFiles"
+              example:
+                state: listed
+                items:
+                  - {path: model/config.json, kind: file, size: 1187}
+                  - {path: model/model-00001-of-00002.safetensors, kind: file, size: 4976698672}
+                  - {path: model/latest.safetensors, kind: link, target: model-00001-of-00002.safetensors}
+                complete: true
+                nextCursor: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /api/v1/packages/{packageId}/versions:
     parameters:
       - $ref: "#/components/parameters/PackageId"
@@ -47401,6 +47458,27 @@ components:
           description: |
             Whether `range` holds the version asked about as the format's client reads it when it resolves (Q-API-490): `unknown` for a
             text the format's grammar does not read. On a provided name, the version the asked version's `Provides` names.
+    PackageVersionLayerFiles:
+      type: object
+      additionalProperties: false
+      description: A page of the files in a layer (formats/oci.md R-OCI-041). Their names are a publisher's text.
+      required: [state, items, complete, nextCursor]
+      properties:
+        state:
+          type: string
+          enum: [listed, not_a_tar, held]
+        code:
+          type: string
+          description: Why a layer that is `held` is not listed, the code a download of it would answer; absent otherwise.
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PackageFileEntry"
+        complete:
+          type: boolean
+          description: False when the list ends before the tar does.
+        nextCursor:
+          type: [string, "null"]
     PackageVersionImages:
       type: object
       description: The container images a version names (formats/helm.md R-HELM-022).
@@ -48428,7 +48506,7 @@ components:
       properties:
         path:
           type: string
-          description: The absolute path the package installs.
+          description: The path, of a package file the absolute one it installs; of a layer as the tar names it, at most 1,024 bytes.
         size:
           type: integer
           format: int64

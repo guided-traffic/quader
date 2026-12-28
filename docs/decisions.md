@@ -22573,10 +22573,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-198 questions on [spec/formats/oci.md](spec/formats/oci.md).
+199 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 198 questions</summary>
+<summary>Q-OCI: 199 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22778,6 +22778,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-2590](spec/formats/oci.md#q-oci-2590--what-is-scanned-reads-as-an-image-and-the-two-exempt-configs-stay-exempt) | What is scanned reads as an image, and the two exempt configs stay exempt | Decided by the development agent on 2026-12-25 in building package SRF-OCIKIND-1 | (a) They stay exempt by their type, with a written gap | — |
 | [Q-OCI-5740](spec/formats/oci.md#q-oci-5740--a-config-takes-a-manifest-out-of-the-image-scan-by-its-bytes-not-by-its-type) | A config takes a manifest out of the image scan by its bytes, not by its type | Decided by the development agent on 2026-12-25 in building package SRF-EXEMPTCONFIG-1 | (a) The bytes decide; a config not stored yet counts as an image until it is read | — |
 | [Q-OCI-13060](spec/formats/oci.md#q-oci-13060--a-charts-dependency-in-oci-is-the-image-name-its-address-leads-to-on-this-installation) | A chart's dependency in OCI is the image name its address leads to on this installation | Decided by the development agent on 2026-12-27 | (a) The address is read when the tag is written, against the addresses of every endpoint, and the row holds the image name | — |
+| [Q-OCI-21020](spec/formats/oci.md#q-oci-21020--the-files-of-a-tar-layer-are-read-from-the-stored-layer-page-by-page) | The files of a tar layer are read from the stored layer, page by page | Decided by the development agent on 2026-12-28 | (a) Each page is read from the stored layer when it is asked for | — |
 
 </details>
 

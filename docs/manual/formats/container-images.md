@@ -109,7 +109,7 @@ With ORAS under a model's `--config`, name each file's layer type (`model.gguf:a
 | Lists | the badge **Model** after its name |
 | The facts line of a version | parameters, quantization, format and architecture |
 | Details | context size, precision, capabilities, name, family, version, vendor, created |
-| Files | each file by the path its layer names, else by its role (**Weights (GGUF)**, **License**); its digest behind the checksums button |
+| Files | each file by the path its layer names, else by its role (**Weights (GGUF)**, **License**); an uncompressed tar opens with [**Show files**](../use/packages.md#a-versions-page) |
 
 A person whose access excludes the blobs (`**/_blobs/**`) sees the kind and the files, not the facts.
 

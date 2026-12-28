@@ -6667,6 +6667,21 @@ async function* modelConfigHidden(page: Page): AsyncGenerator<string> {
   yield 'files';
 }
 
+/** The files in two layers of a model (R-OCI-041): the training code whole; the data set's first page, then its rest. */
+async function* layerFiles(page: Page): AsyncGenerator<string> {
+  const show = page.locator('main quader-data-table.image-files td.actions button');
+  const rows = page.locator('main quader-layer-files tbody tr');
+  await show.nth(2).click();
+  await expect(rows).toHaveCount(8);
+  yield '';
+  await show.nth(1).click();
+  await expect(rows).toHaveCount(100);
+  yield 'long';
+  await page.locator('main quader-layer-files .more button').click();
+  await expect(rows).toHaveCount(128);
+  yield 'whole';
+}
+
 async function* vulnerabilitiesTab(page: Page): AsyncGenerator<string> {
   await expect(page.locator('quader-package-vulnerabilities quader-grade-card').first()).toBeVisible();
   yield '';
@@ -7875,6 +7890,8 @@ export const screens: readonly Screen[] = [
       de: true,
     }),
   ),
+  // The files in a layer that is an uncompressed tar (R-OCI-041): the training code with a link, then a data set of more files than a page.
+  { id: 'package-version-oci-layer-files', path: `${ver(P, { format: 'oci', name: factsModels.kitops.name }, factsModels.kitops.tag)}?tab=files`, kinds: ['plain'], walk: layerFiles, de: true },
   { id: 'package-version-oci-model-hidden', path: `${ver(P, { format: 'oci', name: factsModels.kitops.name }, factsModels.kitops.tag)}?tab=details`, kinds: ['plain'], walk: modelConfigHidden, de: true },
   // A build cache (R-OCI-053): its kind, Buildx's two forms of the command and no pull; never the package's latest.
   { id: 'package-version-oci-build-cache', path: ver(P, { format: 'oci', name: ociKinds.cache.name }, ociKinds.cache.tag), kinds: ['plain'], walk: versionHead, de: true },

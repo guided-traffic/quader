@@ -1161,6 +1161,7 @@
                       @if (partsMalwareShown()) {
                         <td><ng-container *ngTemplateOutlet="partMark; context: { $implicit: part.digest }" /></td>
                       }
+                      @if (layersListed()) {<td class="actions"></td>}
                     </tr>
                   }
                   @if (part.config; as cfg) {
@@ -1173,26 +1174,45 @@
                       @if (partsMalwareShown()) {
                         <td><ng-container *ngTemplateOutlet="partMark; context: { $implicit: cfg.digest }" /></td>
                       }
+                      @if (layersListed()) {<td class="actions"></td>}
                     </tr>
                   }
                   @for (l of part.layers; track $index; let i = $index) {
                     <tr>
                       <!-- A layer is named by the path it names, else by its role (a model's file, R-OCI-049), else by its number. -->
                       <th scope="row" [class.wrap-name]="part.layerNames[i]?.path"
-                        >@if (part.layerNames[i]; as ln) {@if (ln.path) {<span class="part-name part-path" translate="no">{{ ln.text }}</span
+                        ><span class="part-line">@if (part.layerNames[i]; as ln) {@if (ln.path) {<span class="part-name part-path" translate="no">{{ ln.text }}</span
                           >@if (ln.cut) {&ngsp;<span class="muted" i18n="@@pkg.config.cut">(cut)</span>}} @else {<span class="part-name">{{ ln.text }}</span>}} @else {<span
                             class="part-name"
                             i18n="@@pkg.file.layer"
                             >Layer {{ i + 1 }}</span
                           >}<quader-hash-details [hashes]="[digest(l.digest)]" [label]="checksumsOf(partName(part.platform, layerLabel(part, i)))"
-                      /></th>
+                      /></span></th>
                       <td class="num nowrap">@if (l.size !== null) {<span [attr.title]="l.size + ' B'">{{ size(l.size) }}</span>} @else {<quader-no-value />}</td>
                       @if (partsMalwareShown()) {
                         <td><ng-container *ngTemplateOutlet="partMark; context: { $implicit: l.digest }" /></td>
                       }
+                      <!-- The layer whose files stand below keeps its button, disabled, so every such row has the same act (R-UI-163). -->
+                      @if (layersListed()) {
+                        <td class="actions">
+                          @if (listsFiles(l.mediaType)) {
+                            <button class="btn btn-tertiary" type="button" [disabled]="layerShown(part)?.index === i" (click)="showLayer(part, i)">
+                              @if (layerShown(part)?.index === i) {
+                                <ng-container i18n="@@pkg.layer-files.is-shown">Shown below</ng-container>
+                              } @else {
+                                <ng-container i18n="@@pkg.layer-files.show">Show files</ng-container>
+                              }<span class="visually-hidden">&ngsp;{{ partName(part.platform, layerLabel(part, i)) }}</span>
+                            </button>
+                          }
+                        </td>
+                      }
                     </tr>
                   }
                 </quader-data-table>
+                <!-- The files in a layer that is an uncompressed tar, once the person asks for them (R-OCI-041, Q-OCI-21020). -->
+                @if (layerShown(part); as shown) {
+                  <quader-layer-files [packageId]="d.packageId" [version]="d.version" [digest]="shown.digest" [name]="shown.name" />
+                }
               }
               <!-- The images the tag named before a push moved it, while the retention keeps them (R-OCI-058). -->
               @if (earlier(); as e) {

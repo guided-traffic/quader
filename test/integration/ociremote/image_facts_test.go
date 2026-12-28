@@ -68,6 +68,21 @@ func TestR_OCI_040_ARemotesConfigurationIsReadOnceItIsStored(t *testing.T) {
 		t.Errorf("the history has %d lines, want the stub's 2", len(h))
 	}
 
+	// R-OCI-041: a layer no client fetched has no list of files here, and nothing is asked of the upstream for it; once fetched, the stub's
+	// layer says that it is no tar.
+	layerFiles := func() testenv.Answer {
+		t.Helper()
+		return e.st.Do(rep, "GET", "/api/v1/packages/"+id+"/versions/1.0/layers/"+img.Layers[0].Digest+"/files", e.reader, nil)
+	}
+	if a := layerFiles(); a.Status != 404 {
+		t.Errorf("the files of a layer that is not stored: %d %s", a.Status, a.Body)
+	}
+	e.blob(rep, rFacts, "acme/a", img.Layers[0].Digest)
+	testenv.WaitFor(t, "the files of the stored layer", 30*time.Second, func() bool {
+		a := layerFiles()
+		return a.Status == 200 && a.JSON(t)["state"] == "not_a_tar"
+	})
+
 	// A configuration whose download the serve point would not serve the caller is held, with the code of that refusal (R-OCI-040):
 	// the remote's delivery rules block the image, as they block a pull of its config.
 	e.st.MustPutDeliveryRule(rep, e.admin, rFacts, testenv.PackageRule("acme/a", "block"))
@@ -77,6 +92,9 @@ func TestR_OCI_040_ARemotesConfigurationIsReadOnceItIsStored(t *testing.T) {
 	held, _ := md["contentHeld"].(map[string]any)
 	if d.Status != 200 || md["configs"] != nil || md["labeled"] != nil || held["code"] != "not_allowed_in_repository" {
 		t.Errorf("a blocked image's page: %d, configs %v, contentHeld %v", d.Status, md["configs"] != nil, md["contentHeld"])
+	}
+	if a := layerFiles(); a.Status != 200 || a.JSON(t)["state"] != "held" || a.JSON(t)["code"] != "not_allowed_in_repository" {
+		t.Errorf("the files of a blocked image's layer: %d %s", a.Status, a.Body)
 	}
 	if b := e.get(rep, rFacts, "acme/a/blobs/"+img.Config.Digest); b.Status != 403 {
 		t.Errorf("the pull of the config the page holds: %d, want the refusal", b.Status)

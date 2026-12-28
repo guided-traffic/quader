@@ -49,6 +49,21 @@ URL with a password in a label). This page says how that content is read, who se
   to read leaves the row unread without a log line.
 - The answer of the version page carries `Cache-Control: no-store` (R-API-029), so a shared cache does not keep a configuration.
 
+## The files in a layer
+
+The tab Files lists the files in an uncompressed tar layer (R-OCI-041,
+[Q-OCI-21020](../spec/formats/oci.md#q-oci-21020--the-files-of-a-tar-layer-are-read-from-the-stored-layer-page-by-page)). The names are a
+publisher's text, and they are content of the layer ([layer_files_api.go](../../internal/api/v1/layer_files_api.go)).
+
+| Question | Answer |
+|---|---|
+| Who sees them | who may download the layer: the read of `<name>/_blobs/<digest>` in a repository that holds the version, then the gates of a download (`files.Service.Hold`), as for the configuration above |
+| What a refused caller learns | a layer that is not stored, one the caller may not read and one the version does not name are the same `404`; a held one names the code its download would answer |
+| What a hostile tar costs | one page reads at most 2,000 headers and 64 MiB and is charged 16 MiB of the replica's work memory before it starts; nothing is unpacked, no link is followed |
+| What leaves the installation | nothing: a layer a remote has not stored is not fetched |
+
+The paths reach the screen as text and are never a link or a file name on the server.
+
 ## A Helm chart
 
 A chart's Chart.yaml is its config blob and is read, decided and shown as an image's configuration is (R-OCI-042). Its README and its
@@ -92,6 +107,8 @@ marked, at most 256 exports and 256 imports, the rest counted. The module's laye
   every refusal, and the pending checks' codes, at once, and records no event.
 - `TestR_OCI_040_ContentGoesOnlyWhereItsDownloadWouldBeServed` (unit, `internal/packages/view`): a held file drops the members and names
   the code; a failed question holds them as `unavailable`.
+- `TestR_OCI_041_*` (unit, `internal/malware/modelcheck`): the pages of a layer's files and their bounds; who may read them is held by the two
+  integration tests named `TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage` and `TestR_OCI_040_ARemotesConfigurationIsReadOnceItIsStored`.
 - `TestR_OCI_054_ReadsAWasmConfig` (unit, `internal/formats/oci/manifest`): a WebAssembly config's facts and bounds.
 - `TestR_OCI_042_APushKeepsAChartsReadmeAndValuesAndThePageReadsTheRow` (unit, `internal/formats/oci`) and
   `TestR_HELM_021_AnUploadKeepsItsReadmeAndValuesAndTheViewReadsTheRow` (unit, `internal/formats/helm`): the page shows what the row

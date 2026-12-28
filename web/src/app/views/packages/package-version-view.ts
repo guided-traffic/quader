@@ -96,6 +96,7 @@ import { TerraformPlatforms } from './terraform-platforms';
 import { DependencyList, VersionLinks } from './version-facts';
 import { NoAccess, isNoAccess } from '../../shared/no-access';
 import { ChartImagesBlock } from './chart-images';
+import { LayerFiles, listsFiles } from './layer-files';
 import { UsedBy } from './used-by';
 import { PackageTags } from './package-tags';
 import { VersionSize } from './version-size';
@@ -402,6 +403,7 @@ interface TabEntry {
     DistTags,
     DependencyList,
     ChartImagesBlock,
+    LayerFiles,
     UsedBy,
     PackageTags,
     VersionLinks,
@@ -1396,7 +1398,7 @@ export class PackageVersionView {
   protected readonly chartValues = computed(() => (CHART_FORMATS.has(this.format()) ? chartValues(this.metadata()) : null));
   /** The images a chart names, whichever format stores it (formats/helm.md R-HELM-022, formats/oci.md R-OCI-060). */
   protected readonly chartImages = computed(() => (CHART_FORMATS.has(this.format()) ? chartImages(this.metadata()) : null));
-  /** Where the page says who uses a version, it says what is held of a chart's images: the main installation's, not a Bastion's. */
+  /** Where the page says who uses a version, it says what is held of a chart's images and lists a layer's files: the main installation's, not a Bastion's. */
   protected readonly imagesResolved = computed(() => this.dependents() && this.role() === null);
   /**
    * A chart version's provenance (formats/helm.md R-HELM-023, formats/oci.md R-OCI-060): whether a Helm repository's `.prov` or an OCI
@@ -1692,6 +1694,21 @@ export class PackageVersionView {
   /** A part's name for its checksums button: "Layer 2", or "Layer 2 of linux/arm64" where the image has more than one platform. */
   protected partName(platform: string | null, part: string): string {
     return platform === null ? part : $localize`:@@pkg.file.part-of:${part}:part: of ${platform}:platform:`;
+  }
+  /** The files of a layer that is an uncompressed tar are listed on request (R-OCI-041): whether the version has one to offer them for. */
+  protected readonly listsFiles = listsFiles;
+  protected readonly layersListed = computed(
+    () => this.format() === 'oci' && this.imagesResolved() && this.parts().some((p) => p.layers.some((l) => listsFiles(l.mediaType))),
+  );
+  /** The layer the person opened, by its image and its place; another version's images have other digests, so it ends with the version. */
+  private readonly openLayer = signal<{ readonly image: string; readonly index: number } | null>(null);
+  protected showLayer(part: ImagePart, index: number): void {
+    this.openLayer.set({ image: part.digest, index });
+  }
+  protected layerShown(part: ImagePart): { readonly index: number; readonly digest: string; readonly name: string } | null {
+    const open = this.openLayer();
+    const layer = open?.image === part.digest && this.layersListed() ? part.layers[open.index] : undefined;
+    return open && layer ? { index: open.index, digest: layer.digest, name: this.partName(part.platform, this.layerLabel(part, open.index)) } : null;
   }
 
   // ---- The ClamAV definitions (R-UI-194, R-CLAMAV-003) ----
@@ -2132,6 +2149,7 @@ export class PackageVersionView {
       : { id: 'part', label: $localize`:@@pkg.file.part:Part`, width: '6rem' },
     { id: 'size', label: $localize`:@@pkg.image.size:Size`, numeric: true, width: '6rem' },
     ...(this.partsMalwareShown() ? [malwareColumn('file')] : []),
+    ...(this.layersListed() ? [{ id: 'actions', label: $localize`:@@repo.col.actions:Actions`, hideLabel: true, width: '7rem' }] : []),
   ]);
   protected imageFilesCaption(platform: string | null): string {
     if (platform === null && this.modelFilesNamed()) return $localize`:@@pkg.file.oci-model-caption:Manifest, config and files of the model`;

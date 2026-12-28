@@ -5,9 +5,11 @@ import {
   ClientSetupQuery,
   ContentsQuery,
   DocsQuery,
+  LayerFilesQuery,
   PackageDeliveryDecision,
   PackageDependents,
   PackageVersionImages,
+  PackageVersionLayerFiles,
   PackageDocEntry,
   PackageDocFile,
   PackageDocTree,
@@ -99,6 +101,11 @@ export abstract class PackageReads {
    * (formats/helm.md R-HELM-022); none for a version of any other kind.
    */
   abstract images(packageId: string, version: string): Promise<PackageVersionImages>;
+  /**
+   * A page of the files in an uncompressed tar layer of an image or a model (formats/oci.md R-OCI-041), or why there is none; rejects with
+   * 404 for a layer that is not stored where the caller may read it.
+   */
+  abstract layerFiles(packageId: string, version: string, layer: string, query?: LayerFilesQuery): Promise<PackageVersionLayerFiles>;
   /**
    * The decision of a remote repository's delivery rules on a package by its name (remote-curation.md R-CUR-001), which a reader of the
    * repository may ask: a VS Code extension's pack and dependencies show each one's (formats/vsx.md R-VSX-025). Null where the application

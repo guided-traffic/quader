@@ -69,13 +69,13 @@ repeating helps.
 |---|---|
 | **README** | The version's README without anything runnable or invisible direction marks; images only from allowed sites; long ones shortened |
 | **Vulnerabilities** | Per repository, the grade card and the open findings, worst first ([Vulnerabilities](../security/vulnerabilities.md)) |
-| **Files** | Each file with its size, its SHA-256 and SHA-1 behind the fingerprint button (each copyable), malware scan state and **Download** |
+| **Files** | Each file with its size, its SHA-256 and SHA-1 behind the fingerprint button, malware scan state and **Download**. **Show files** opens an image's uncompressed tar layer; most are compressed |
 | **Signatures** | Its signatures and whether they verify ([Signatures](../security/signatures.md)) |
 | **Details** | Description, keywords, dependencies, **Used by**, an image's platforms, the format's own facts, authors, and the repositories that hold it |
 
 **Used by** ([which formats](../reference/formats.md#packages-and-versions)) lists the packages you may read that depend on the package, each by its newest version
-whose range includes the version on the page. Others carry a mark. **other version**: its range asks for another version, and no version
-of it uses this one. **range not read**: the client reads no range in it, such as npm's `latest`. The mark's tooltip compares both.
+whose range includes the version on the page. Others carry a mark, whose tooltip compares both. **other version**: none of its versions uses this one.
+**range not read**: the client reads no range, such as npm's `latest`.
 
 ## Your own version of a copied package
 

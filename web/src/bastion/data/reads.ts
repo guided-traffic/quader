@@ -8,6 +8,7 @@ import {
   PackageDeliveryDecision,
   PackageDependents,
   PackageVersionImages,
+  PackageVersionLayerFiles,
   PackageDocEntry,
   PackageDocFile,
   PackageDocTree,
@@ -214,6 +215,10 @@ export class BastionPackageReads extends PackageReads {
   }
 
   override async images(): Promise<PackageVersionImages> {
+    throw notHeld();
+  }
+
+  override async layerFiles(): Promise<PackageVersionLayerFiles> {
     throw notHeld();
   }
 

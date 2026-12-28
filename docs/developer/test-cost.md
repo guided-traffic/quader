@@ -8717,3 +8717,19 @@ the development machine (`darwin/arm64`) with other work running beside it [V].
 | Integration, `genericremote` | `TestR_GENERIC_026_TheFlutterPreset`, one replica against the area's stand-in at the preset's address; the area 34 s | 1.4 s | two files of at most 64 bytes | `integration`: 1.4 s |
 
 No client and no end-to-end case: the SDK is not installed, its downloads are plain GETs. With 25 formats nothing grows.
+
+## 453. What the files in a layer add (GAP-72a, 2026-12-28)
+
+The tab Files of an image and a model lists the files in an uncompressed tar layer (formats/oci.md R-OCI-041, Q-OCI-21020). Measured on the
+development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/malware/modelcheck` | four cases `TestR_OCI_041_*`: the pages, what is no tar, an entry with holes, the bounds | under 0.01 s each | tars in memory of at most 60 KiB | none measurable |
+| Unit, web | `layer-files.spec.ts`, five cases; one case more in `package-version.spec.ts` | 0.3 s | the fakes | none measurable |
+| Integration `oci` | requests added to `TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage`: one push, eight reads | under 0.5 s | one tar of 5 KiB | none measurable |
+| Integration `ociremote` | three reads added to `TestR_OCI_040_ARemotesConfigurationIsReadOnceItIsStored` | under 0.1 s | none of its own | none measurable |
+| Renders, on the development machine and in `ui-layout` | `package-version-oci-layer-files`, one reader, three pictures per width | a few seconds | two tars of the seed, 40 KiB and 130 KiB | one leg of `ui-layout`: a few seconds |
+
+A measurement, run once and not kept: what one page allocates, in Q-OCI-21020. No client and no end-to-end case. With 25 formats nothing
+grows: only an image has layers.

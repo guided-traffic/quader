@@ -1286,6 +1286,29 @@ describe('The page of a version (R-UI-111)', () => {
       expect(r.root.querySelector('.version-files quader-hash-details button')?.getAttribute('aria-label')).toBe('Checksums of Manifest');
     });
 
+    it('R-OCI-041 a layer that is an uncompressed tar offers its files, which stand below the table; a compressed layer offers nothing', async () => {
+      const [compressed, plain] = [`sha256:${'c1'.repeat(32)}`, `sha256:${'c2'.repeat(32)}`];
+      const r = await image({ version: '1.1.0', tab: 'files' }, (fake) => {
+        const v = fake.versionList.find((x) => x.format === 'oci' && x.version === '1.1.0')!;
+        const layers = [
+          { digest: compressed, mediaType: 'application/vnd.oci.image.layer.v1.tar+gzip', size: 10 },
+          { digest: plain, mediaType: 'application/vnd.oci.image.layer.v1.tar', size: 20 },
+        ];
+        v.metadata = { ...v.metadata, kind: 'image', blobs: { [String(v.metadata?.['digest'])]: { layers } } };
+        fake.layerFilesFixtures.set(plain, { state: 'listed', items: [{ path: 'srv/index.html', kind: 'file', size: 12 }], complete: true, nextCursor: null });
+      });
+      const buttons = () => [...r.root.querySelectorAll<HTMLButtonElement>('.image-files td.actions button')];
+      expect(buttons().map((b) => text(b))).toEqual(['Show files Layer 2']);
+      expect(r.fake.layerFilesCalls).toEqual([]);
+      buttons()[0]!.click();
+      await settle(r.fixture);
+      expect(r.fake.layerFilesCalls).toEqual([`${OCI_PACKAGE.id}@1.1.0 ${plain} 100`]);
+      expect(text(r.root.querySelector('quader-layer-files h3')!)).toBe('Files in Layer 2');
+      expect(text(r.root.querySelector('quader-layer-files tbody')!)).toContain('srv/index.html');
+      expect([text(buttons()[0]!), buttons()[0]!.disabled]).toEqual(['Shown below Layer 2', true]);
+      await expectAccessible(r.root);
+    });
+
     it('R-OCI-031 Details shows the digest, media type, artifact type and size of the tag', async () => {
       const r = await image({ version: '1.1.0', tab: 'details' });
       const p = pairs(r);

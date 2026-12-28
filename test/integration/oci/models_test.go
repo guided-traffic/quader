@@ -3,11 +3,15 @@
 package oci
 
 import (
+	"archive/tar"
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -68,8 +72,8 @@ type modelLayer struct {
 // Not an image, as every artifact that is no image (R-VULN-059), and so does the recorded build cache of BuildKit, whose config the push
 // reads. An image pushed under a ModelPack's artifactType is the image it holds (Q-OCI-364): of the kind image in the version and in both
 // lists, and queued by the discovery; so is one pushed under the empty config's type or BuildKit's cache config's (Q-OCI-5740). The push reads a model's config: its facts stand for whoever may read the
-// config blob (R-OCI-048), and a layer keeps the path it names (R-OCI-049). One replica and one of the role api; seven pushes of a few
-// hundred bytes; about 3 s.
+// config blob (R-OCI-048), and a layer keeps the path it names (R-OCI-049). The files of a model's folder, a tar, are listed
+// (layerFilesListed). One replica and one of the role api; eight pushes of a few hundred bytes to 5 KiB; about 3 s.
 func TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage(t *testing.T) {
 	p := newProto(t, protoOptions{replicas: 1, setup: func(p *proto) {
 		p.pathUser("noblobs", []string{"read"}, nil, []string{"**/_blobs/**"})
@@ -189,6 +193,8 @@ func TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage(t *testing.T) {
 		t.Errorf("the ModelPack's layers: %v", own)
 	}
 
+	layerFilesListed(t, p, apiRep, modelpack)
+
 	// The image scanning's discovery selects by oci_manifests.image: it queues the three images under another type and none of the others.
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -228,4 +234,83 @@ func TestR_OCI_047_AModelIsStoredAndNotScannedAsAnImage(t *testing.T) {
 			t.Errorf("%s:%s: the grade %v, want N/A, Not an image %v", v.name, v.tag, g, !v.image)
 		}
 	}
+}
+
+// layerFilesListed is R-OCI-041 over a KitOps model whose folder is one tar of four files: the replica of the role api lists them from
+// the stored layer in pages, to whoever may read the layer's content. A layer of another version, a person whose grant excludes the
+// blobs, and another layer's cursor are refused, and a layer that is no tar says so.
+func layerFilesListed(t *testing.T, p *proto, apiRep *testenv.Replica, other image) {
+	t.Helper()
+	folder := tarOf(t, "model/", "model/config.json", "model/weights.gguf", "model/tokenizer.json", "model/README.md")
+	kit := modelImage(t, "", "application/vnd.kitops.modelkit.config.v1+json", modelFixture(t, "kitops.config.json"),
+		modelLayer{mediaType: "application/vnd.kitops.modelkit.model.v1.tar", body: folder})
+	want(t, p.pushImage(p.as("admin"), repoLocal, "ai/kit", "1.0", kit), http.StatusCreated, "")
+	files := func(token, name, tag, digest, query string) testenv.Answer {
+		t.Helper()
+		return p.st.Do(apiRep, http.MethodGet, "/api/v1/packages/"+view.ID("oci", name)+"/versions/"+tag+"/layers/"+digest+"/files?"+query, token, nil)
+	}
+	refused := func(a testenv.Answer, status int, code string) {
+		t.Helper()
+		if a.Status != status || a.JSON(t)["code"] != code {
+			t.Errorf("the files of a layer: %d %s, want %d %s", a.Status, a.Body, status, code)
+		}
+	}
+	var paths []string
+	cursor, pages := "", 0
+	for more := true; more && pages < 5; pages++ {
+		a := files(p.admin, "ai/kit", "1.0", digestOf(folder), "limit=3"+cursor)
+		var page struct {
+			State      string `json:"state"`
+			Complete   bool   `json:"complete"`
+			NextCursor string `json:"nextCursor"`
+			Items      []struct {
+				Path string `json:"path"`
+				Kind string `json:"kind"`
+				Size int64  `json:"size"`
+			} `json:"items"`
+		}
+		if a.Status != http.StatusOK || json.Unmarshal(a.Body, &page) != nil || page.State != "listed" || !page.Complete {
+			t.Fatalf("the files of the layer: %d %s", a.Status, a.Body)
+		}
+		for _, f := range page.Items {
+			paths = append(paths, f.Path)
+			if f.Kind != "file" || f.Size != int64(len(f.Path)) {
+				t.Errorf("a file of the layer: %+v", f)
+			}
+		}
+		if cursor, more = "&cursor="+url.QueryEscape(page.NextCursor), page.NextCursor != ""; more {
+			refused(files(p.admin, "ai/smollm2", "360m", digestOf(other.layers[0]), cursor), http.StatusBadRequest, "invalid_cursor")
+		}
+	}
+	if pages != 2 || !slices.Equal(paths, []string{"model/config.json", "model/weights.gguf", "model/tokenizer.json", "model/README.md"}) {
+		t.Errorf("%d pages of the layer's files: %q", pages, paths)
+	}
+	refused(files(p.quaderToken["noblobs"], "ai/kit", "1.0", digestOf(folder), ""), http.StatusNotFound, "not_found")
+	refused(files(p.admin, "ai/smollm2", "360m", digestOf(folder), ""), http.StatusNotFound, "not_found")
+	if a := files(p.admin, "ai/smollm2", "360m", digestOf(other.layers[0]), ""); a.Status != http.StatusOK || a.JSON(t)["state"] != "not_a_tar" {
+		t.Errorf("a GGUF's files: %d %s", a.Status, a.Body)
+	}
+}
+
+// tarOf is a tar of the names, a folder where one ends with a slash, else a file that holds its name.
+func tarOf(t *testing.T, names ...string) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	w := tar.NewWriter(&b)
+	for _, n := range names {
+		h, body := &tar.Header{Name: n, Typeflag: tar.TypeReg, Mode: 0o644, Size: int64(len(n))}, n
+		if strings.HasSuffix(n, "/") {
+			h.Typeflag, h.Size, body = tar.TypeDir, 0, ""
+		}
+		if err := w.WriteHeader(h); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write([]byte(body)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
 }

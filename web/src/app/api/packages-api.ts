@@ -55,6 +55,7 @@ export type NamespaceClaim = Schema<'NamespaceClaim'>;
 export type PackageDependents = Schema<'PackageDependents'>;
 export type PackageVersionImages = Schema<'PackageVersionImages'>;
 export type PackageVersionImage = Schema<'PackageVersionImage'>;
+export type PackageVersionLayerFiles = Schema<'PackageVersionLayerFiles'>;
 /** The decision of a remote's delivery rules on a package and what made it (remote-curation.md R-CUR-001). */
 export type PackageDeliveryDecision = Schema<'DeliveryDecision'>;
 export type PackageDependent = Schema<'PackageDependent'>;
@@ -121,6 +122,12 @@ export interface ContentsQuery {
   readonly q?: string;
   readonly offset?: number;
   readonly limit?: number;
+}
+
+/** The query of `GET …/layers/{digest}/files` (formats/oci.md R-OCI-041): a page of a layer's files. */
+export interface LayerFilesQuery {
+  readonly limit?: number;
+  readonly cursor?: string;
 }
 
 /** The query of `GET …/client-setup` (R-API-030). */
@@ -316,6 +323,14 @@ export class HttpPackagesApi extends PackagesApi {
 
   override async images(packageId: string, version: string): Promise<PackageVersionImages> {
     return (await this.client.getJson<PackageVersionImages>(`${packageUrl(packageId)}/versions/${seg(version)}/images`)).body;
+  }
+
+  override async layerFiles(packageId: string, version: string, layer: string, query: LayerFilesQuery = {}): Promise<PackageVersionLayerFiles> {
+    return (
+      await this.client.getJson<PackageVersionLayerFiles>(`${packageUrl(packageId)}/versions/${seg(version)}/layers/${seg(layer)}/files`, {
+        params: cleanQuery(query),
+      })
+    ).body;
   }
 
   override async docEntry(

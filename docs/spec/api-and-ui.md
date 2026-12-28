@@ -13821,6 +13821,7 @@ Priority: **P1** · Covers: quader-only
   name the catalogue strips read "Uploaded" and the anchor's scope ([Q-UI-1452](#q-ui-1452--an-origin-and-an-anchor-without-a-name-say-what-they-know)).
 - **No section Used by**: the catalogue holds no package's dependents (`dependents` of the version's view,
   [Q-UI-1446](#q-ui-1446--a-versions-page-at-the-bastion-offers-no-section-used-by)).
+- **A layer's files are not offered**: the catalogue holds no list of them (formats/oci.md R-OCI-041; the input of the next item).
 - **A chart's images are names**: the catalogue does not say which of them it holds, so the block lists them without links
   (formats/helm.md R-HELM-022; the same input).
 - **A namespace is text** (`@team-a` of an npm scope, `team` of an image's path, `acme` of an Ansible namespace): the Bastion has no

@@ -2043,9 +2043,24 @@ Priority: **P1** · Covers: quader-only
 - **Pull by digest** is the second line of Docker's and of Podman's tab in the panel of a version's commands ([api-and-ui.md](../api-and-ui.md)
   Q-UI-1240), wherever the panel stands (the head of the version's page, a repository's row, a version's row):
   `docker pull <host>/<project>/<repo>/<name>@sha256:…`, and Podman's alike; the digest is the version's. A chart's panel has none.
-- **The tab Files** lists what the image is made of by digest and size: the manifest (an index's and each held platform's), each
-  platform's config and its layers, in the manifest's order, with the digest cut in the middle and its copy button; the tag item's path
-  (`<name>/_tags/<tag>`) is no longer shown there.
+- **The tab Files** lists what the image is made of by name and size: the manifest (an index's and each held platform's), each
+  platform's config and its layers, in the manifest's order, each digest behind its checksums button; the tag item's path
+  (`<name>/_tags/<tag>`) is not shown there.
+- **The files in a layer.** A layer whose media type is a tar without compression (it ends with `.tar`: the folders of KitOps, ModelPack
+  and Docker Model Runner, and an image built without compression) offers **Show files**. The files stand below the table: path, size, and a
+  link's target; folders are left out. `GET /api/v1/packages/{packageId}/versions/{version}/layers/{layerDigest}/files` reads them from the
+  stored layer, a page at a time, by the walk the model check reads a tar with ([malware-scanning.md](../malware-scanning.md) R-MAL-046)
+  ([Q-OCI-21020](#q-oci-21020--the-files-of-a-tar-layer-are-read-from-the-stored-layer-page-by-page)):
+
+  | Answer | When | The page says |
+  |---|---|---|
+  | `listed`, `complete: true` | the layer is an uncompressed tar | the files, 100 at first and 100 more with **Show more** |
+  | `listed`, `complete: false` | the tar breaks off, or holds a header the reader refuses | the files before it, and that the list ends there |
+  | `not_a_tar` | anything else, a compressed layer included ([H-5187](#h-5187--the-files-in-a-compressed-layer-are-not-listed)) | that its files are not listed |
+  | `held` with the code | a download of the layer would be refused now, or waits for a check | the words of that refusal; it asks again while the page is seen |
+  | `404` | the version names no such layer, or no repository the caller may read it in stores it | that the layer is not stored where the reader may read it |
+
+  A Bastion's page offers no **Show files**: its catalogue holds no such document.
 - **The kind of artifact** is a word, with the media type as its title: an image, a Helm chart, a signature, an SBOM, an attestation or
   another artifact (`metadata.kind`: `image`, `helm-chart`, `signature`, `sbom`, `attestation`, `other`). What is scanned as an image
   (`oci_manifests.image`) is an image, whatever type it or its config names; everything else is read from the media type and
@@ -2060,9 +2075,15 @@ Acceptance criteria:
   SBOM's or an unknown `artifactType`, and image layers under an unknown or a chart's config, are images.
 - Integration (area `oci`, in `TestR_OCI_040_AnImagesFactsStandOnItsPageForWhoMayReadItsConfig`): a second tag of the image is the
   version's `aliases`.
+- The files in a layer. Unit (`internal/malware/modelcheck`, milliseconds, `TestR_OCI_041_*`): the pages of a tar joined are its files, a
+  compressed tar is none, an entry with holes does not end the list, a page stops at each of its bounds. Integration (area `oci`, in
+  `TestR_OCI_047_…`): a KitOps model's folder in two pages; `404` for a grant without `**/_blobs/**` and for another version's layer, `400`
+  for another layer's cursor, `not_a_tar` for a GGUF. Integration (area `ociremote`, in `TestR_OCI_040_ARemotes…`): `404` before the layer
+  is stored, `held` under a rule that blocks the image. Web unit (`layer-files.spec.ts`, and one case in `package-version.spec.ts`).
 - Web unit (`image-facts.spec.ts`, milliseconds): the facts, the parts, the history matched to its layers, the hidden and the unread
   configuration, the kind's word, the cut digest; the details component with a history of more steps than it shows at first.
-- Renders (`package-version-oci-*`): the head with the other tags, the panel's digest line, the tab Files and the details per platform.
+- Renders (`package-version-oci-*`): the head with the other tags, the panel's digest line, the tab Files and the details per platform;
+  `package-version-oci-layer-files`: a layer's files, and a list longer than its first page.
 
 ### R-OCI-042 · A Helm chart's facts, README and values, and Helm's commands
 Priority: **P1** · Covers: PKG-OCI-018
@@ -2257,7 +2278,7 @@ the names of the tab Files by `layerNames` of [model-layers.ts](../../../web/src
   stays "Layer 3".
 - **A hash is a detail** ([api-and-ui.md](../api-and-ui.md#r-ui-283--a-hash-is-a-detail) R-UI-283): the config and the manifest are
   "Config" and "Manifest" as an image's; each row's digest opens from its checksums button.
-- A tar layer is one file; its entries are not listed (H-3141).
+- **A folder** packed as an uncompressed tar is one row, whose files open below the table (R-OCI-041).
 
 Acceptance criteria: unit (`internal/formats/oci`, milliseconds, `TestR_OCI_049_ALayerKeepsThePathItNames`) for each fixture and a path
 of 600 bytes cut; integration (in `TestR_OCI_047_…`) the ModelPack's layer path in `metadata.blobs`; web unit
@@ -7111,11 +7132,13 @@ fill ([api-and-ui.md](../api-and-ui.md#h-1683--the-version-list-of-a-package-sev
 **Kept** (the development agent, 2026-12-03): 0.41 s for a list with 100,000 tags of one image is paid by that list alone, while a kept count
 would have to follow every rule of what a caller may see (H-1683), the listing rules of a remote's tags that change with a download included.
 
-### H-3141 · A tar layer's entries are not listed
+### H-5187 · The files in a compressed layer are not listed
 
-Component: the files of a model (R-OCI-049). Subject: a reader of a KitOps model, whose default layer is an uncompressed tar of the
-model's folder, and of Docker's `dir.tar`. Live from L4 on: the tab Files lists the tar by its path and size, not the files inside it; the
-model check reads them (R-MAL-046). What makes it real: a person who looks for one file of a model folder on the page.
+Component: the tab Files (R-OCI-041). Subject: a reader of an ordinary image, whose layers are gzip or zstd compressed tars, and of a model
+packed with compression. Live: the page names such a layer by its place and size and offers no **Show files**. What makes it real: a person
+who looks for one file of an image on the page. A compressed stream has no place a second page could start at, so every page would unpack
+the layer from its beginning; the remedy is a list kept per digest by a job, as a Debian package's is
+([debian.md](debian.md#r-deb-039--a-package-files-changelog-copyright-and-file-list-are-read-from-its-data-archive-under-bounds) R-DEB-039).
 
 ### H-3341 · The exposure of a digest is computed over a bounded part of a name's references
 
@@ -7302,6 +7325,46 @@ flowchart LR
 - The rule of versions is Helm's own, `internal/formats/helm/version`, which the import rule of R-ARCH-008 lets this format read.
 
 **Applied in the spec:** R-OCI-042, [api-and-ui.md](../api-and-ui.md) R-API-086 and Q-API-455.
+
+### Q-OCI-21020 · The files of a tar layer are read from the stored layer, page by page
+
+Status: **Decided by the development agent on 2026-12-28** (package GAP-72a) — selected from the options below; it stands until the owner
+objects. Closes the gap H-3141. Code: `ListTar` of [list.go](../../../internal/malware/modelcheck/list.go) (the walk),
+[layer_files_api.go](../../../internal/api/v1/layer_files_api.go) (who may ask), [layer-files.ts](../../../web/src/app/views/packages/layer-files.ts)
+(the page).
+
+Context: a model's layer can hold many gigabytes and any number of files. An uncompressed tar names each file in a header of its own, and
+the place of the next header follows from the file's size, so the files are found without reading their content.
+
+```mermaid
+flowchart LR
+  A["Show files"] --> B{"the version names the layer,<br/>a download would be served?"}
+  B -->|no| C["404, or held with the code"]
+  B -->|yes| D["read headers by ranges<br/>from the cursor's place"]
+  D --> E["a page of files,<br/>the next header as the cursor"]
+```
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each page is read from the stored layer when it is asked for (chosen) | No table, no job, nothing for a layer nobody opens; a layer stored before the feature is listed too | Uncompressed tars alone; the total is not known before the end |
+| (b) A job keeps the list per digest, as Debian's contents | Compressed layers too; a filter and a total | A job and rows for every layer of every image, most never looked at |
+| (c) The whole list in one answer | One request | Memory and time follow the number of files, which a publisher chooses |
+
+**Choice:** (a). The bounds of one page, whichever is met first:
+
+| Bound | Value |
+|---|---|
+| files | the `limit` of the request, at most `api.page_size_max` |
+| headers | 2,000 |
+| bytes read from the store | 32 MiB; the walk stops for good at 64 MiB |
+| memory charged to the request (`workmem.Charge`) | 16 MiB; the largest page measured allocated 13.2 MiB, one of 200 plain files 0.1 MiB |
+
+- A page that meets a bound before its last file is short and names the next; a client reads on (R-API-010).
+- After an entry with holes the reader does not name the next header's place, so a page ends only at the header after that.
+- The cursor is sealed and names its layer: another layer's is `400 invalid_cursor`.
+- The listing is no download: it is not counted and not recorded.
+
+**Applied in the spec:** R-OCI-041, R-OCI-049.
 
 ### H-5166 · A chart's dependency on a chart of the other kind of repository is not under Used by
 

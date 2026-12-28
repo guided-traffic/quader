@@ -1053,7 +1053,7 @@ export const longTechnicalToken = 'nightly-mirror-of-the-customer-portal-artifac
 export const exposureRule = 'customer-releases';
 
 /** One ustar entry: a 512-byte header and the content padded to the block size; a name ending in `/` is a directory. */
-export function tarEntry(name: string, content: Buffer): Buffer {
+export function tarEntry(name: string, content: Buffer, link = ''): Buffer {
   const header = Buffer.alloc(512);
   const octal = (value: number, width: number): string => value.toString(8).padStart(width - 1, '0') + '\0';
   const dir = name.endsWith('/');
@@ -1064,7 +1064,8 @@ export function tarEntry(name: string, content: Buffer): Buffer {
   header.write(octal(content.length, 12), 124, 'ascii');
   header.write(octal(0, 12), 136, 'ascii');
   header.write(' '.repeat(8), 148, 'ascii');
-  header.write(dir ? '5' : '0', 156, 'ascii');
+  header.write(link !== '' ? '2' : dir ? '5' : '0', 156, 'ascii');
+  header.write(link, 157, 100, 'utf8');
   header.write('ustar\0' + '00', 257, 'ascii');
   const sum = header.reduce((a, b) => a + b, 0);
   header.write(sum.toString(8).padStart(6, '0') + '\0 ', 148, 'ascii');
@@ -2280,7 +2281,7 @@ export const factsImages = { index: 'facts/web-api', tags: ['2.4.1', '2.4', 'lat
 /**
  * The model artifacts beside the images (formats/oci.md R-OCI-047 to R-OCI-049, api-and-ui.md R-UI-287), each as its client writes it,
  * with layers of a few bytes: a Docker model whose layers name no path (named by their roles), a ModelPack whose layers name their paths,
- * and a KitOps ModelKit whose Kitfile names its layers' paths.
+ * and a KitOps ModelKit whose Kitfile names its layers' paths, each layer an uncompressed tar.
  */
 export const factsModels = {
   docker: { name: 'models/smollm2', tag: '360M-Q4_K_M' },
@@ -2595,10 +2596,25 @@ export async function seedImageFacts(ctx: APIRequestContext, edge: string, pat: 
   );
 
   const kit = await push(factsModels.kitops.name);
+  const tarOf = (entries: readonly (readonly [string, number, string?])[]): Buffer =>
+    Buffer.concat([...entries.map(([name, size, link]) => tarEntry(name, Buffer.alloc(size, '#'), link)), Buffer.alloc(1024)]);
+  // The training code, with a folder and a link, and a data set in more parts than one page of a layer's files (R-OCI-041).
+  const code: [string, number, string?][] = [
+    ['src/', 0],
+    ['src/train.py', 9_214],
+    ['src/evaluate.py', 4_377],
+    ['src/export_onnx.py', 1_962],
+    ['src/tokenizer/vocabulary_of_product_reviews_with_brand_names_and_abbreviations.py', 6_120],
+    ['src/tokenizer/normalize.py', 2_841],
+    ['src/requirements.txt', 188],
+    ['src/config/default.yaml', 742],
+    ['src/config/current.yaml', 0, 'default.yaml'],
+  ];
+  const reviews = Array.from({ length: 128 }, (_, i): [string, number] => [`data/reviews-train/part-${String(i).padStart(5, '0')}.csv`, 300 + ((i * 37) % 200)]);
   const kitLayers = [
     { mediaType: 'application/vnd.kitops.modelkit.model.v1.tar', path: 'model/sentiment.onnx', body: tarEntry('model/sentiment.onnx', Buffer.from('onnx\n')) },
-    { mediaType: 'application/vnd.kitops.modelkit.dataset.v1.tar', path: 'data/reviews-train.csv', body: tarEntry('data/reviews-train.csv', Buffer.from('text,label\n')) },
-    { mediaType: 'application/vnd.kitops.modelkit.code.v1.tar', path: 'src', body: tarEntry('src/train.py', Buffer.from('print(1)\n')) },
+    { mediaType: 'application/vnd.kitops.modelkit.dataset.v1.tar', path: 'data/reviews-train', body: tarOf(reviews) },
+    { mediaType: 'application/vnd.kitops.modelkit.code.v1.tar', path: 'src', body: tarOf(code) },
     { mediaType: 'application/vnd.kitops.modelkit.docs.v1.tar', path: 'README.md', body: tarEntry('README.md', Buffer.from('# Sentiment\n')) },
   ];
   const kitDigests = await inTurn(kitLayers, (l) => kit.blob(l.body));

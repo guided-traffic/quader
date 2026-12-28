@@ -6901,6 +6901,27 @@ func (e PackageVersionDocsState) Valid() bool {
 	}
 }
 
+// Defines values for PackageVersionLayerFilesState.
+const (
+	Held    PackageVersionLayerFilesState = "held"
+	Listed  PackageVersionLayerFilesState = "listed"
+	NotATar PackageVersionLayerFilesState = "not_a_tar"
+)
+
+// Valid indicates whether the value is a known member of the PackageVersionLayerFilesState enum.
+func (e PackageVersionLayerFilesState) Valid() bool {
+	switch e {
+	case Held:
+		return true
+	case Listed:
+		return true
+	case NotATar:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PackageVersionRefKind.
 const (
 	Branch   PackageVersionRefKind = "branch"
@@ -25286,7 +25307,7 @@ type PackageFileEntry struct {
 	// Kind A link is a name and its target, never followed; `special` is a device or a pipe.
 	Kind PackageFileEntryKind `json:"kind"`
 
-	// Path The absolute path the package installs.
+	// Path The path, of a package file the absolute one it installs; of a layer as the tar names it, at most 1,024 bytes.
 	Path string `json:"path"`
 
 	// Size The size the archive declares for a regular file.
@@ -25915,6 +25936,21 @@ type PackageVersionImageHeld struct {
 type PackageVersionImages struct {
 	Items []PackageVersionImage `json:"items"`
 }
+
+// PackageVersionLayerFiles A page of the files in a layer (formats/oci.md R-OCI-041). Their names are a publisher's text.
+type PackageVersionLayerFiles struct {
+	// Code Why a layer that is `held` is not listed, the code a download of it would answer; absent otherwise.
+	Code *string `json:"code,omitempty"`
+
+	// Complete False when the list ends before the tar does.
+	Complete   bool                          `json:"complete"`
+	Items      []PackageFileEntry            `json:"items"`
+	NextCursor *string                       `json:"nextCursor"`
+	State      PackageVersionLayerFilesState `json:"state"`
+}
+
+// PackageVersionLayerFilesState defines model for PackageVersionLayerFiles.State.
+type PackageVersionLayerFilesState string
 
 // PackageVersionList defines model for PackageVersionList.
 type PackageVersionList struct {
@@ -36622,6 +36658,15 @@ type GetPackageVersionIconParams struct {
 	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
 }
 
+// ListPackageVersionLayerFilesParams defines parameters for ListPackageVersionLayerFiles.
+type ListPackageVersionLayerFilesParams struct {
+	// Limit Page size, 1 to `api.page_size_max` (R-API-010).
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // GetPackageVersionLicenseParams defines parameters for GetPackageVersionLicense.
 type GetPackageVersionLicenseParams struct {
 	// IfNoneMatch An ETag the client holds; a match answers `304` (R-API-012).
@@ -41714,6 +41759,9 @@ type ServerInterface interface {
 	// ListPackageVersionImages List the container images a Helm chart's version names, with the ones held here
 	// (GET /api/v1/packages/{packageId}/versions/{version}/images)
 	ListPackageVersionImages(w http.ResponseWriter, r *http.Request, packageId PackageId, version PackageVersionPath)
+	// ListPackageVersionLayerFiles List the files in an uncompressed tar layer of an image or a model
+	// (GET /api/v1/packages/{packageId}/versions/{version}/layers/{layerDigest}/files)
+	ListPackageVersionLayerFiles(w http.ResponseWriter, r *http.Request, packageId PackageId, version PackageVersionPath, layerDigest string, params ListPackageVersionLayerFilesParams)
 	// GetPackageVersionLicense Read the licence file a version's package embeds
 	// (GET /api/v1/packages/{packageId}/versions/{version}/license)
 	GetPackageVersionLicense(w http.ResponseWriter, r *http.Request, packageId PackageId, version PackageVersionPath, params GetPackageVersionLicenseParams)
@@ -51583,6 +51631,79 @@ func (siw *ServerInterfaceWrapper) ListPackageVersionImages(w http.ResponseWrite
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListPackageVersionImages(w, r, packageId, version)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPackageVersionLayerFiles operation middleware
+func (siw *ServerInterfaceWrapper) ListPackageVersionLayerFiles(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "packageId" -------------
+	var packageId PackageId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "packageId", r.PathValue("packageId"), &packageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "packageId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "version" -------------
+	var version PackageVersionPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "version", r.PathValue("version"), &version, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "layerDigest" -------------
+	var layerDigest string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "layerDigest", r.PathValue("layerDigest"), &layerDigest, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "layerDigest", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListPackageVersionLayerFilesParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPackageVersionLayerFiles(w, r, packageId, version, layerDigest, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -74519,6 +74640,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}", wrapper.GetPackage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}/versions/{version}/dependents", wrapper.ListPackageVersionDependents)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}/versions/{version}/images", wrapper.ListPackageVersionImages)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}/versions/{version}/layers/{layerDigest}/files", wrapper.ListPackageVersionLayerFiles)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}/versions", wrapper.ListPackageVersions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}/versions/{version}", wrapper.GetPackageVersion)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}/versions/{version}/readme", wrapper.GetPackageVersionReadme)

@@ -7200,6 +7200,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/packages/{packageId}/versions/{version}/layers/{layerDigest}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The server-generated package identifier (R-API-029). */
+                packageId: components["parameters"]["PackageId"];
+                /** @description The version string, percent-encoded. */
+                version: components["parameters"]["PackageVersionPath"];
+                /** @description The digest of a layer the version's manifest, or one of its platforms', names (`metadata.blobs`). */
+                layerDigest: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the files in an uncompressed tar layer of an image or a model
+         * @description The files of a layer that is a tar without compression, as a model's folder is packed (formats/oci.md R-OCI-041): path, size and a
+         *     link's target, in the tar's order and without its folders. The page reads the tar's headers from the stored layer, begun where the
+         *     page before ended, and never the whole list: no number of all files is known. `state` is `listed`; `not_a_tar` for a layer that is
+         *     compressed or no tar; `held` while a download of the layer would not be served to the caller now, with the `code` the download
+         *     would answer. A page may hold fewer files than `limit`, none included, and still name a next one. `complete` is false when the
+         *     list ends before the tar does: it breaks off or cannot be read on. `404` when the caller may read no such version, the version
+         *     names no such layer, or no repository the caller may read the layer in holds it. Nothing is asked of an upstream.
+         */
+        get: operations["listPackageVersionLayerFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/packages/{packageId}/versions": {
         parameters: {
             query?: never;
@@ -22011,6 +22044,17 @@ export interface components {
              */
             holds: "yes" | "no" | "unknown";
         };
+        /** @description A page of the files in a layer (formats/oci.md R-OCI-041). Their names are a publisher's text. */
+        PackageVersionLayerFiles: {
+            /** @enum {string} */
+            state: "listed" | "not_a_tar" | "held";
+            /** @description Why a layer that is `held` is not listed, the code a download of it would answer; absent otherwise. */
+            code?: string;
+            items: components["schemas"]["PackageFileEntry"][];
+            /** @description False when the list ends before the tar does. */
+            complete: boolean;
+            nextCursor: string | null;
+        };
         /** @description The container images a version names (formats/helm.md R-HELM-022). */
         PackageVersionImages: {
             items: components["schemas"]["PackageVersionImage"][];
@@ -22810,7 +22854,7 @@ export interface components {
             items: components["schemas"]["PackageFileEntry"][];
         };
         PackageFileEntry: {
-            /** @description The absolute path the package installs. */
+            /** @description The path, of a package file the absolute one it installs; of a layer as the tar names it, at most 1,024 bytes. */
             path: string;
             /**
              * Format: int64
@@ -48242,6 +48286,69 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listPackageVersionLayerFiles: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1 to `api.page_size_max` (R-API-010). */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. Opaque; valid only with the filters and sort it was issued for. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /** @description The server-generated package identifier (R-API-029). */
+                packageId: components["parameters"]["PackageId"];
+                /** @description The version string, percent-encoded. */
+                version: components["parameters"]["PackageVersionPath"];
+                /** @description The digest of a layer the version's manifest, or one of its platforms', names (`metadata.blobs`). */
+                layerDigest: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the files. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "state": "listed",
+                     *       "items": [
+                     *         {
+                     *           "path": "model/config.json",
+                     *           "kind": "file",
+                     *           "size": 1187
+                     *         },
+                     *         {
+                     *           "path": "model/model-00001-of-00002.safetensors",
+                     *           "kind": "file",
+                     *           "size": 4976698672
+                     *         },
+                     *         {
+                     *           "path": "model/latest.safetensors",
+                     *           "kind": "link",
+                     *           "target": "model-00001-of-00002.safetensors"
+                     *         }
+                     *       ],
+                     *       "complete": true,
+                     *       "nextCursor": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PackageVersionLayerFiles"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

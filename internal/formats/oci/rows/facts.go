@@ -6,6 +6,9 @@ import "encoding/json"
 // reader of the format read of its configuration. Both are stored with the manifest's row (oci_manifests.blobs and config_facts) and
 // read by the version page; they are derived from the bytes of the manifest and of the config blob and change with nothing else.
 
+// BlobPath is the item path of a blob of an image name, "<name>/_blobs/sha256:<hex>" (R-OCI-007).
+func BlobPath(name, digest string) string { return name + "/_blobs/" + digest }
+
 // BlobDescriptor is a blob an image manifest names: its config or a layer.
 type BlobDescriptor struct {
 	Digest    string `json:"digest"`

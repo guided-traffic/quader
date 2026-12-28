@@ -268,6 +268,19 @@ export class DebScripts {
   }
 }
 
+/** What an entry of an archive is where it is no plain file, for the line under its path; '' for a file. */
+export function fileKindText(f: PackageFileEntry): string {
+  switch (f.kind) {
+    case 'link':
+      return $localize`:@@deb.files.link:link to ${f.target ?? ''}:target:`;
+    case 'hardlink':
+      return $localize`:@@deb.files.hardlink:hard link to ${f.target ?? ''}:target:`;
+    case 'special':
+      return $localize`:@@deb.files.special:device or pipe`;
+  }
+  return '';
+}
+
 /** The first page of the list, and what "Show more" adds. */
 const FIRST_PAGE = 100;
 const MORE = 500;
@@ -366,17 +379,7 @@ export class DebFiles {
     });
   }
 
-  protected kindText(f: PackageFileEntry): string {
-    switch (f.kind) {
-      case 'link':
-        return $localize`:@@deb.files.link:link to ${f.target ?? ''}:target:`;
-      case 'hardlink':
-        return $localize`:@@deb.files.hardlink:hard link to ${f.target ?? ''}:target:`;
-      case 'special':
-        return $localize`:@@deb.files.special:device or pipe`;
-    }
-    return '';
-  }
+  protected readonly kindText = fileKindText;
 
   protected onFilter(value: string): void {
     this.draft.set(value);

@@ -5,6 +5,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/formats/oci/rows"
 )
 
 // The storage layout of R-OCI-007. Segments that start with '_' cannot be name components (R-OCI-002), so the layout never
@@ -25,8 +26,8 @@ func TagPath(name, tag string) string { return name + "/" + dirTags + "/" + tag 
 // TaglistPath is the item path of a remote repository's tags list document, "<name>/_taglist" (R-OCI-024).
 func TaglistPath(name string) string { return name + "/" + fileTaglist }
 
-// BlobPath is the item path of a blob of an image name, "<name>/_blobs/sha256:<hex>".
-func BlobPath(name, digest string) string { return name + "/" + dirBlobs + "/" + digest }
+// BlobPath is the item path of a blob of an image name ([rows.BlobPath]).
+func BlobPath(name, digest string) string { return rows.BlobPath(name, digest) }
 
 // splitLayout splits a canonical path into the image name and the layout part after it: kind is one of the directory names
 // and tail what follows it ("" for the tags list). ok is false for a path outside the layout. The directories are tested before
