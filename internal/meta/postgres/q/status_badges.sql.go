@@ -12,18 +12,24 @@ import (
 
 const deleteStatusBadge = `-- name: DeleteStatusBadge :execrows
 DELETE FROM status_badge
- WHERE repository_id = $1::bigint
-   AND subject_sha256 = sha256(convert_to($2::text, 'UTF8')) AND version = $3::text
+ WHERE repository_id = $1::bigint AND endpoint = $2::text
+   AND subject_sha256 = sha256(convert_to($3::text, 'UTF8')) AND version = $4::text
 `
 
 type DeleteStatusBadgeParams struct {
 	RepositoryID int64
+	Endpoint     string
 	Subject      string
 	Version      string
 }
 
 func (q *Queries) DeleteStatusBadge(ctx context.Context, arg DeleteStatusBadgeParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteStatusBadge, arg.RepositoryID, arg.Subject, arg.Version)
+	result, err := q.db.Exec(ctx, deleteStatusBadge,
+		arg.RepositoryID,
+		arg.Endpoint,
+		arg.Subject,
+		arg.Version,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -31,14 +37,15 @@ func (q *Queries) DeleteStatusBadge(ctx context.Context, arg DeleteStatusBadgePa
 }
 
 const insertStatusBadge = `-- name: InsertStatusBadge :exec
-INSERT INTO status_badge (repository_id, subject, subject_sha256, version, fingerprint, pictures)
-VALUES ($1::bigint, $2::text, sha256(convert_to($2::text, 'UTF8')),
-        $3::text, $4::text, $5::jsonb)
-ON CONFLICT (repository_id, subject_sha256, version) DO NOTHING
+INSERT INTO status_badge (repository_id, endpoint, subject, subject_sha256, version, fingerprint, pictures)
+VALUES ($1::bigint, $2::text, $3::text,
+        sha256(convert_to($3::text, 'UTF8')), $4::text, $5::text, $6::jsonb)
+ON CONFLICT (repository_id, endpoint, subject_sha256, version) DO NOTHING
 `
 
 type InsertStatusBadgeParams struct {
 	RepositoryID int64
+	Endpoint     string
 	Subject      string
 	Version      string
 	Fingerprint  string
@@ -49,6 +56,7 @@ type InsertStatusBadgeParams struct {
 func (q *Queries) InsertStatusBadge(ctx context.Context, arg InsertStatusBadgeParams) error {
 	_, err := q.db.Exec(ctx, insertStatusBadge,
 		arg.RepositoryID,
+		arg.Endpoint,
 		arg.Subject,
 		arg.Version,
 		arg.Fingerprint,
@@ -61,21 +69,28 @@ const statusBadge = `-- name: StatusBadge :many
 
 SELECT pictures::text AS pictures
   FROM status_badge
- WHERE repository_id = $1::bigint
-   AND subject_sha256 = sha256(convert_to($2::text, 'UTF8')) AND version = $3::text
+ WHERE repository_id = $1::bigint AND endpoint = $2::text
+   AND subject_sha256 = sha256(convert_to($3::text, 'UTF8')) AND version = $4::text
 `
 
 type StatusBadgeParams struct {
 	RepositoryID int64
+	Endpoint     string
 	Subject      string
 	Version      string
 }
 
-// The kept status badges (api-and-ui.md R-API-087, 00170, 00354): a request reads one row by its key; the address's first request writes
-// it, the job status-badges keeps the rows current and deletes the ones that name nothing public any more. A row is keyed by the SHA-256
-// of its subject, which each statement computes from the subject it is given (Q-API-650).
+// The kept status badges (api-and-ui.md R-API-087, 00170, 00354, 00391): a request reads one row by its key; the address's first request
+// writes it, the job status-badges keeps the rows current and deletes the ones that name nothing public any more. A row belongs to the
+// endpoint it was asked on (Q-API-20900) and is keyed by the SHA-256 of its subject, which each statement computes from the subject it is
+// given (Q-API-650).
 func (q *Queries) StatusBadge(ctx context.Context, arg StatusBadgeParams) ([]string, error) {
-	rows, err := q.db.Query(ctx, statusBadge, arg.RepositoryID, arg.Subject, arg.Version)
+	rows, err := q.db.Query(ctx, statusBadge,
+		arg.RepositoryID,
+		arg.Endpoint,
+		arg.Subject,
+		arg.Version,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -95,15 +110,16 @@ func (q *Queries) StatusBadge(ctx context.Context, arg StatusBadgeParams) ([]str
 }
 
 const statusBadgeKeys = `-- name: StatusBadgeKeys :many
-SELECT b.repository_id, p.key AS project_key, r.key AS repository_key, b.subject, b.version, b.fingerprint
+SELECT b.repository_id, b.endpoint, p.key AS project_key, r.key AS repository_key, b.subject, b.version, b.fingerprint
   FROM status_badge b
   JOIN repositories r ON r.id = b.repository_id
   JOIN project p ON p.id = r.project_id
- ORDER BY b.repository_id, b.subject, b.version
+ ORDER BY b.repository_id, b.endpoint, b.subject, b.version
 `
 
 type StatusBadgeKeysRow struct {
 	RepositoryID  int64
+	Endpoint      string
 	ProjectKey    string
 	RepositoryKey string
 	Subject       string
@@ -124,6 +140,7 @@ func (q *Queries) StatusBadgeKeys(ctx context.Context) ([]StatusBadgeKeysRow, er
 		var i StatusBadgeKeysRow
 		if err := rows.Scan(
 			&i.RepositoryID,
+			&i.Endpoint,
 			&i.ProjectKey,
 			&i.RepositoryKey,
 			&i.Subject,
@@ -154,14 +171,15 @@ func (q *Queries) StatusBadgesHeld(ctx context.Context) (bool, error) {
 const updateStatusBadge = `-- name: UpdateStatusBadge :execrows
 UPDATE status_badge
    SET fingerprint = $1::text, pictures = $2::jsonb, updated_at = now()
- WHERE repository_id = $3::bigint
-   AND subject_sha256 = sha256(convert_to($4::text, 'UTF8')) AND version = $5::text
+ WHERE repository_id = $3::bigint AND endpoint = $4::text
+   AND subject_sha256 = sha256(convert_to($5::text, 'UTF8')) AND version = $6::text
 `
 
 type UpdateStatusBadgeParams struct {
 	Fingerprint  string
 	Pictures     json.RawMessage
 	RepositoryID int64
+	Endpoint     string
 	Subject      string
 	Version      string
 }
@@ -171,6 +189,7 @@ func (q *Queries) UpdateStatusBadge(ctx context.Context, arg UpdateStatusBadgePa
 		arg.Fingerprint,
 		arg.Pictures,
 		arg.RepositoryID,
+		arg.Endpoint,
 		arg.Subject,
 		arg.Version,
 	)

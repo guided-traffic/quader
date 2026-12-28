@@ -44,15 +44,23 @@ describe('the status badges of a public package (R-API-087)', () => {
     expect(badgeSnippet(MAIN, { ...UI, name: 'a]b' }, 'signature', 'markdown')).toMatch(/^\[!\[Signature of a\\]b\]/);
   });
 
-  it("names a distributing Bastion's hosts, else this installation's", () => {
+  it("names the hosts of a distributing Bastion whose web interface is on, else this installation's", () => {
     const partners = [
-      { bastion: 'partners', address: 'https://packages.example.com/' },
-      { bastion: 'partners', address: 'https://PACKAGES.example.com' },
-      { bastion: 'partners', address: 'https://pkgs-eu.example.com' },
+      { bastion: 'partners', address: 'https://packages.example.com/', webInterface: true },
+      { bastion: 'partners', address: 'https://PACKAGES.example.com', webInterface: true },
+      { bastion: 'partners', address: 'https://pkgs-eu.example.com', webInterface: true },
     ];
     expect(badgeHosts(destinations({ bastions: partners }), 'https://ignored.example')).toEqual([
       { base: 'https://packages.example.com', door: 'bastion' },
       { base: 'https://pkgs-eu.example.com', door: 'bastion' },
+    ]);
+    // A Bastion for clients only answers every badge "not found": another Bastion is named, or this installation.
+    const quiet = { bastion: 'quiet', address: 'https://quiet.example.com', webInterface: false };
+    expect(badgeHosts(destinations({ bastions: [quiet, partners[2]!] }), 'https://ignored.example')).toEqual([
+      { base: 'https://pkgs-eu.example.com', door: 'bastion' },
+    ]);
+    expect(badgeHosts(destinations({ bastions: [quiet] }), 'https://ignored.example')).toEqual([
+      { base: 'https://quader.internal.example', door: 'main' },
     ]);
     expect(badgeHosts(destinations({}), 'https://ignored.example')).toEqual([{ base: 'https://quader.internal.example', door: 'main' }]);
     expect(badgeHosts(destinations({ main: null }), 'https://ui.example.com/')).toEqual([{ base: 'https://ui.example.com', door: 'main' }]);

@@ -13,17 +13,17 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
-// TestR_BAS_134_TheMemberBastions: a write names a Bastion as a string or as the object a read returned, whose addresses and disabled
+// TestR_BAS_134_TheMemberBastions: a write names a Bastion as a string or as the object a read returned, whose other members
 // are read-only and ignored; another member of an entry is refused like an unknown member of the document (R-REPO-008); what an update
 // compares is the set of names, so a document read and sent back, or the same names in another order or twice, change nothing; a read
 // of a document without Bastions shows an empty list, never null.
 func TestR_BAS_134_TheMemberBastions(t *testing.T) {
 	d, err := DecodeDocument([]byte(`{"key":"files","class":"local","format":"generic",` +
-		`"bastions":["artifacts",{"name":"partners","addresses":["https://pkgs.example.com"],"disabled":true}]}`))
+		`"bastions":["artifacts",{"name":"partners","addresses":["https://pkgs.example.com"],"disabled":true,"webInterface":true}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(bastionNames(d.Bastions), []string{"artifacts", "partners"}) || d.Bastions[1].Disabled || d.Bastions[1].Addresses != nil {
+	if !slices.Equal(bastionNames(d.Bastions), []string{"artifacts", "partners"}) || d.Bastions[1].Disabled || d.Bastions[1].WebInterface || d.Bastions[1].Addresses != nil {
 		t.Fatalf("%+v", d.Bastions)
 	}
 	if _, err := DecodeDocument([]byte(`{"key":"files","class":"local","format":"generic","bastions":[{"name":"a","host":"x"}]}`)); err == nil {

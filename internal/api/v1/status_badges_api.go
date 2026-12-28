@@ -27,9 +27,9 @@ import (
 
 // The status badges of a public package (api-and-ui.md R-API-087): GET /api/v1/projects/{projectKey}/repositories/{repoKey}/badges/
 // {check}.{svg|json}. The address answers every caller as the endpoint's anonymous one (the authentication stage reads no credential on
-// it, x-quader-credentials: ignored), decides in memory whether that caller may read the package, and serves the kept picture: from the
-// replica's cache with no statement, after a change from its one row, and at an address's first request from what the anonymous reads
-// answer now, which it keeps. Every refusal answers the same picture, "not found".
+// it, x-quader-credentials: ignored), decides in memory whether that caller may read the package, and serves the picture kept for the
+// endpoint: from the replica's cache with no statement, after a change from its one row, and at an address's first request from what the
+// anonymous reads answer now, which it keeps. Every refusal answers the same picture, "not found".
 
 // BadgeStore keeps the pictures of the addresses (*badgestore.Store, the table status_badge).
 type BadgeStore interface {
@@ -189,12 +189,12 @@ func writeBadge(w http.ResponseWriter, r *http.Request, p statusbadge.Picture, f
 	}
 }
 
-// refusalKey is the SHA-256 of an address, the subject and the version each behind its length, so that no two addresses are hashed as the
+// refusalKey is the SHA-256 of an address on an endpoint, each of its texts behind its length, so that no two addresses are hashed as the
 // same bytes.
 func refusalKey(k badgestore.Key) [sha256.Size]byte {
-	b := make([]byte, 0, 3*8+len(k.Subject)+len(k.Version))
+	b := make([]byte, 0, 4*8+len(k.Endpoint)+len(k.Subject)+len(k.Version))
 	b = binary.BigEndian.AppendUint64(b, uint64(k.RepoID)) //nolint:gosec // G115: the bits of a row's ID, not its value
-	for _, s := range []string{k.Subject, k.Version} {
+	for _, s := range []string{k.Endpoint, k.Subject, k.Version} {
 		b = binary.BigEndian.AppendUint64(b, uint64(len(s)))
 		b = append(b, s...)
 	}
@@ -305,7 +305,7 @@ func (s *Server) anonymousAdmitted(ctx context.Context) bool { return s.anonymou
 
 // badgeVisible decides whether the endpoint's anonymous caller may read what the address names (R-API-087), on the request's index in
 // memory and without a statement: the anonymous gate, the repository's level, a virtual repository and its members, the endpoint's
-// exposure rules over the package's or the file's path. It answers the address's key.
+// exposure rules over the package's or the file's path. It answers the address's key on that endpoint.
 func (s *Server) badgeVisible(ctx context.Context, repo qname.Repo, a badgeAddr) (badgestore.Key, bool, error) {
 	ps, err := s.packageServices()
 	if err != nil {
@@ -343,7 +343,7 @@ func (s *Server) badgeVisible(ctx context.Context, repo qname.Repo, a badgeAddr)
 	if err != nil {
 		return badgestore.Key{}, false, err
 	}
-	key := badgestore.Key{RepoID: ids[0], Subject: subject, Version: a.version}
+	key := badgestore.Key{Endpoint: httpserver.EndpointFrom(ctx).Name(), RepoID: ids[0], Subject: subject, Version: a.version}
 	for _, m := range members {
 		if a.path != "" {
 			if pr, ok := rs.(authz.PathReader); ok && pr.MayReadPath(m, "", "", strings.TrimPrefix(subject, fileSubjectPrefix)) {

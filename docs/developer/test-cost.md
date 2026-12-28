@@ -8263,3 +8263,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No client and no end-to-end case. Another format adds nothing here: the offer of a folder is one fact of the catalog, and only a format whose
 remotes name what they hold has rows.
+
+## 421. What a badge read on its own endpoint adds (GAP-40, 2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `endpoints` | `TestR_API_087_ABadgeIsReadOnTheEndpointItNames`: two endpoints, the job's run | 6 s, 5 of them the environment and the replica | three npm packages of about 150 bytes | `integration` 6 s |
+| Integration, `bastionreg` | one subtest of `TestR_BAS_134_TheDistributionIsStoredAndNarrowsInOneTransaction` | 0.02 s | none | none measurable |
+| Unit, `internal/api/v1` | `TestR_BAS_134_AWellKnownRepositorysBastionsAreTheDocuments` | under 0.01 s | none | none measurable |
+| Vitest | one Bastion more in the cases of the badge's snippet and panel | under 0.1 s | none | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows: the address and its key know no format.

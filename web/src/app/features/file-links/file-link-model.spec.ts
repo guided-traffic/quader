@@ -28,9 +28,9 @@ describe('Share by link (R-UI-278)', () => {
       LIVE,
       destinations({
         bastions: [
-          { bastion: 'partners', address: 'https://packages.example.com/' },
-          { bastion: 'partners', address: 'https://PACKAGES.example.com' },
-          { bastion: 'mirror', address: 'https://mirror.example.org' },
+          { bastion: 'partners', address: 'https://packages.example.com/', webInterface: true },
+          { bastion: 'partners', address: 'https://PACKAGES.example.com', webInterface: true },
+          { bastion: 'mirror', address: 'https://mirror.example.org', webInterface: false },
         ],
       }),
     );

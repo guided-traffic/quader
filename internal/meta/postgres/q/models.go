@@ -3142,6 +3142,7 @@ type StatusBadge struct {
 	Pictures      json.RawMessage
 	UpdatedAt     pgtype.Timestamptz
 	SubjectSha256 []byte
+	Endpoint      string
 }
 
 type StorageConnection struct {

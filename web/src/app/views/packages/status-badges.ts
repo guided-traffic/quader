@@ -120,9 +120,10 @@ export function badgeSnippet(host: BadgeHost, target: BadgeTarget, check: BadgeC
 }
 
 /**
- * The hosts a snippet may name for a repository (R-API-087's snippet): the deployments of the Bastions that distribute it, the
- * internet-facing doors another site reaches, in the member's order with one entry per host; where none does, this installation. In the
- * Bastion's application (no destinations) the Bastion itself, on the origin it is served from.
+ * The hosts a snippet may name for a repository (R-API-087's snippet): the deployments of the Bastions that distribute it with their web
+ * interface on, the internet-facing doors another site reaches, in the member's order with one entry per host; where none does, this
+ * installation. A Bastion whose web interface is off answers every badge "not found" (Q-API-485) and is not named. In the Bastion's
+ * application (no destinations) the Bastion itself, on the origin it is served from.
  */
 export function badgeHosts(destinations: RepositoryDestinations | null, origin: string): readonly BadgeHost[] {
   if (destinations === null) return [{ base: origin.replace(/(?<!\/)\/+$/, ''), door: 'bastion' }];
@@ -130,7 +131,7 @@ export function badgeHosts(destinations: RepositoryDestinations | null, origin: 
   const bastions: BadgeHost[] = [];
   for (const d of destinations.bastions) {
     const base = d.address.replace(/(?<!\/)\/+$/, '');
-    if (base === '' || seen.has(base.toLowerCase())) continue;
+    if (!d.webInterface || base === '' || seen.has(base.toLowerCase())) continue;
     seen.add(base.toLowerCase());
     bastions.push({ base, door: 'bastion' });
   }

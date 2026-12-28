@@ -19,6 +19,7 @@ cross-origin`) and a script of any page may read its document (`Access-Control-A
 | A viewer signed in to Quader whose browser loads the badge from a sibling host's page | The operation declares `x-quader-credentials: ignored`: the authentication stage reads no token, cookie or certificate on it ([stage.go](../../internal/auth/stage.go) `CredentialsIgnored`), so the answer and its rate-limit class are the anonymous caller's, and an invalid credential is no `401` that would tell it apart |
 | A name in the address reaching the picture | Impossible by construction: the renderer takes a state, never a request value ([internal/statusbadge](../../internal/statusbadge/doc.go)); every state's picture parses as XML without script, foreign object, event attribute or outside reference (`TestR_VULN_055_EveryPictureIsAnInertImageOfItsWords`) |
 | Cache poisoning before Quader | The answer depends on the URL and the server's state only; no request header changes it, so it sends no `Vary`; the allowed origins' CORS leaves the address alone |
+| One endpoint's picture on another | The row, the replica's caches and the job's read are the endpoint's own ([Q-API-20900](../spec/api-and-ui.md#q-api-20900--a-kept-badge-belongs-to-the-endpoint-it-was-asked-on)): an exposure rule that hides the newest version on one endpoint hides its state there |
 | A search engine | `X-Robots-Tag: noindex` |
 
 ## What a request costs
@@ -58,20 +59,20 @@ badge tells nothing its pages do not.
 ### H-2491 · An address's first request reads the package live, and an unknown name once a minute per replica
 
 Component: `keptBadge` (R-API-087). Subject: any anonymous caller. Live, narrowed by the status badges' package 2. An address that no one
-asked before is read as the anonymous reads answer it, 29 statements for an npm package, once. A name that names nothing public costs 5
-statements and keeps no row; each replica keeps its refusal for the minute its **not found** is fresh, in a cache of 16,384 addresses apart
-from the kept pictures, each by its hash (Q-API-633): about 3.3 MB however long the addresses are. So a walk costs each name once per
-replica and minute and pushes no picture out. What bounds it: the class `api_anonymous` per client address. What makes it real: a caller
-with many addresses that asks many distinct names, or more than 16,384 within a minute, which ends the refusals of the first before their
-minute.
+asked before is read as the anonymous reads answer it, 29 statements for an npm package, once per endpoint. A name that names nothing public
+costs 5 statements and keeps no row; each replica keeps its endpoint's refusal for the minute its **not found** is fresh, in a cache of
+16,384 addresses apart from the kept pictures, each by its hash (Q-API-633): about 3.3 MB however long the addresses are. So a walk costs
+each name once per replica, endpoint and minute and pushes no picture out. What bounds it: the class `api_anonymous` per client address.
+What makes it real: a caller with many addresses that asks many distinct names, or more than 16,384 within a minute, which ends the refusals
+of the first before their minute.
 
 ### H-2492 · The kept rows grow with the addresses asked for
 
-Component: the table `status_badge` (00170, 00354, 00364). Subject: the database's size. Live. Every pinned version anyone asks for of a public
-package, and every public file asked for, keeps a row of about 8 KB and its subject of up to 2,049 bytes until it names nothing public any
-more; nothing evicts a row because no one asks for it. A name that names nothing keeps none, nor does a first request during read-only
-maintenance mode. Bounded by the public packages' versions and the public files. What makes it real: a
-caller that walks every version of a large public repository.
+Component: the table `status_badge` (00170, 00354, 00364, 00391). Subject: the database's size. Live. Every pinned version anyone asks for
+of a public package, and every public file asked for, keeps on each endpoint it is asked on a row of about 8 KB and its subject of up to
+2,049 bytes until it names nothing public any more; nothing evicts a row because no one asks for it. A name that names nothing keeps none,
+nor does a first request during read-only maintenance mode. Bounded by the public packages' versions and the public files. What makes it
+real: a caller that walks every version of a large public repository.
 
 ### H-2493 · A badge shows a state up to five minutes old, and a change the job does not hear up to an hour
 
@@ -92,14 +93,6 @@ badges fetched through one address may be refused `429` beyond 5 a second, burst
 proxy that fetches at will, ignoring `max-age`, meets the same bound and nothing more: a refused badge costs the door a token and no read.
 What makes it real: a popular page with many badges and a proxy that does not keep them.
 
-### H-2495 · The job reads every kept address as the default endpoint's anonymous caller
-
-Component: the job's reader ([wire_status_badges.go](../../internal/app/wire_status_badges.go) `badgeReader`). Subject: an installation with
-several endpoints whose exposure rules tell one version from another. Dormant: live only with such rules. Each request decides on its own
-endpoint whether the package is readable, but the picture it serves was read through the default endpoint (or the endpoint of the address's
-first request): the newest version there may be one another endpoint hides. What makes it real: version-level exposure rules that differ
-between endpoints.
-
 ### H-2496 · A first request's row can be older than the job's last run
 
 Component: `Store.Insert` beside `Store.Apply`. Subject: one address. Live, narrow. An address's first request that read the package just
@@ -111,18 +104,3 @@ overwrites a row the job wrote. What makes it real: a first request that overlap
 Component: the answer's headers. Subject: an embedding README on GitHub. Not verified: whether the proxy fetches anonymously, honours
 `max-age` and the `ETag`, keeps a `200` **not found**, and shows the SVG as served. The address was built from the general behaviour of image
 proxies; no request through GitHub was made. What makes it real: a proxy that caches longer, or refuses SVG.
-
-### H-2500 · A snippet may name a Bastion whose web interface is off
-
-Component: the panel **Badge** ([status-badge-menu.ts](../../web/src/app/views/packages/status-badge-menu.ts), `badgeHosts`). Subject: an
-author who copies a snippet at the main installation. Live where a Bastion distributes a public repository with its web interface off. The
-version's member `badge` decides the main installation's answer (gate, level, members, exposure); the hosts come from the repository's
-member `bastions`, which says nothing of a Bastion's web interface, so the snippet may name a Bastion whose badge reads **not found**
-(Q-API-485). It tells nothing that is not public. What makes it real: a Bastion run for clients only.
-
-### H-2501 · The mark is the door the page is read from, the snippet names the base URL
-
-Component: `addBadges` and the snippet's main host (`RepositoryDestinations.main`). Subject: an installation with several endpoints.
-Dormant: live only where endpoints' anonymous gates or exposure rules differ. The member is decided for the anonymous caller of the
-endpoint the page is read through; a snippet without a Bastion names the public base URL, which may be another endpoint, where the badge
-may read **not found**. What makes it real: a page read on an internal endpoint that admits anonymous reads the default one refuses.

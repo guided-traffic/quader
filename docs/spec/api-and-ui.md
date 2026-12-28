@@ -3348,20 +3348,24 @@ werden, dass dafür beim Ausliefern nicht jedes mal viel Rechenzeit gebraucht wi
 - **What a request costs** ([Q-API-484](#q-api-484--a-badge-is-rendered-once-kept-in-a-row-and-in-each-replicas-memory)): nothing is
   rendered and, in the steady state, nothing is read. The decision is the request's index in memory; the kept pictures are the replica's
   cache (`status_badge`, 4,096 addresses, safety TTL 10 minutes), which the change area `status_badge` empties; after a change the next
-  request reads its address's one row of `status_badge` (migrations 00170, 00354 and 00364), keyed by the repository, the SHA-256 of the subject
-  (the package's name, or `/` and a file's path) and the version, so a file has its badge whatever the length of its path
-  ([Q-API-650](#q-api-650--a-badges-row-is-keyed-by-the-hash-of-its-subject)). An address's first request reads the package as the
+  request reads its address's one row of `status_badge` (migrations 00170, 00354, 00364 and 00391), keyed by the repository, the endpoint,
+  the SHA-256 of the subject (the package's name, or `/` and a file's path) and the version, so a file has its badge whatever the length of
+  its path ([Q-API-650](#q-api-650--a-badges-row-is-keyed-by-the-hash-of-its-subject)). A picture and a refusal are kept for the endpoint
+  they were read on and served there alone
+  ([Q-API-20900](#q-api-20900--a-kept-badge-belongs-to-the-endpoint-it-was-asked-on)): where an exposure rule hides the newest version on one
+  endpoint, its badge says the newest a visitor reads there. An address's first request reads the package as the
   anonymous reads answer it (29 statements measured for an npm package, 5 for a generic file), keeps its three pictures in the row, and
   every later request of it is served from memory. A name that names nothing (5 statements measured) keeps no row: the replica keeps the
   refusal for as long as its **not found** is fresh (`max-age=60`), in a cache of its own (`status_badge_refusal`, 16,384 addresses, emptied by `status_badge` too),
-  so a walk of unknown names costs each name once per replica and minute and pushes no kept picture out. That cache keeps the SHA-256 of
+  so a walk of unknown names costs each name once per replica, endpoint and minute and pushes no kept picture out. That cache keeps the SHA-256 of
   an address and not its text, so its memory does not grow with what a caller sends
   ([Q-API-633](#q-api-633--a-replica-keeps-a-refused-badge-address-by-its-hash)). While read-only maintenance mode
   holds writes (R-OPS-024) a first request answers its picture and keeps it nowhere.
 - **What keeps it current.** The job `status-badges` (queue `default`, Coalesce, hourly `23 * * * *`, and 5 s after the signals
   `metadata_changed`, `malware_verdict`, `signature_verdict`, `vuln_findings` and the change areas `repo_config`, `authz`, `vuln_data`,
-  `malware_database`, `malware_settings` while a badge is kept) reads every kept address as its first request did, rewrites a row whose
-  states moved, deletes one that names nothing public any more and notifies `status_badge` in the same transaction; an unchanged row is
+  `malware_database`, `malware_settings` while a badge is kept) reads every kept address on its endpoint as its first request did, rewrites
+  a row whose states moved, deletes one that names nothing public there any more, also when the endpoint is no longer configured or serves
+  no `api`, and notifies `status_badge` in the same transaction; an unchanged row is
   not written.
 - **The answer** may be loaded by any site and cached: `Cross-Origin-Resource-Policy: cross-origin`, `Access-Control-Allow-Origin: *`
   (never credentials; the allowed origins' CORS leaves the address alone), `Cache-Control: public, max-age=300` (**not found**
@@ -3417,16 +3421,15 @@ picture wrapped in a link to the package's page (the version's where the page's 
 [![Vulnerabilities of portal/web](https://packages.example.com/ui/data/v1/projects/web/repositories/docker/badges/vulnerabilities.svg?package=portal/web)](https://packages.example.com/ui/projects/web/packages/oci/portal/web)
 ```
 
-- The snippet names the host of a Bastion that distributes the repository, else this installation's base URL
+- The snippet names the host of a Bastion that distributes the repository and has its web interface on, else this installation's base URL
   ([Q-API-488](#q-api-488--a-snippet-names-the-distributing-bastions-host-else-this-installations)); with several hosts a select
   **Host**, the first chosen, and with several repositories that offer the badges a select **Repository**. A Bastion's pages name the
   Bastion.
 - **Only where a badge answers a state:** at the main installation a repository the version's answer marks `badge` (R-API-029's
   `repositories`, decided as the badge's address decides, for the anonymous caller of the door the page is read from); at a Bastion every
   package it shows. For anything else there is no button, and the page asks nothing of such a repository. The chosen repository's
-  destinations (the read the commands' **From** shares) are read once, when the panel opens. The panel does not see whether a Bastion's
-  web interface is on ([H-2500](../security/status-badges.md#h-2500--a-snippet-may-name-a-bastion-whose-web-interface-is-off)) nor
-  another endpoint's gate ([H-2501](../security/status-badges.md#h-2501--the-mark-is-the-door-the-page-is-read-from-the-snippet-names-the-base-url)).
+  destinations (the read the commands' **From** shares) are read once, when the panel opens. This installation's base URL is the one of
+  the endpoint the page is read from, the same the mark was decided on: only the default endpoint serves the web interface (Q-EP-13).
   The alternative text is English (`Vulnerabilities of <name>`), as the picture's words are.
 - **One size of symbol:** each picture stands at its drawn height of 20 px; the panel shows no crest, mark or badge of the screens beside
   them, and no component of the screens changes.
@@ -3466,10 +3469,14 @@ Acceptance criteria:
   compress: its badge, one row, no statement for the second request. Through the store alone, a subject of `/` and
   `repository.MaxPathBytes` bytes that do not compress is kept, read, rewritten and deleted, and one that differs in its last byte keeps
   its own row.
+- Integration (area `endpoints`, [badge_test.go](../../test/integration/endpoints/badge_test.go),
+  `TestR_API_087_ABadgeIsReadOnTheEndpointItNames`, about 6 s, three npm packages of about 150 bytes): on an endpoint without version 2 the
+  badge says version 1 and a package with version 2 alone reads **not found**, on the default endpoint both say version 2, whichever was
+  asked first, and again after the job's run, which deletes the row of an endpoint that is not configured.
 - Integration (area `bastion`, inside `TestR_BAS_109_TheBastionMirrorsTheCatalogueAndServesOnWhileTheLinkIsCut`'s malware mark, about
   0.1 s): the Bastion's malware badge of the world's npm package is the picture of **Checked** under today's set, `cross-origin`.
 - Vitest ([status-badges.spec.ts](../../web/src/app/views/packages/status-badges.spec.ts), milliseconds): the addresses at both doors,
-  the page linked, the Markdown and the HTML, the hosts named; ([status-badge-menu.spec.ts](../../web/src/app/views/packages/status-badge-menu.spec.ts),
+  the page linked, the Markdown and the HTML, the hosts named, none of a Bastion whose web interface is off; ([status-badge-menu.spec.ts](../../web/src/app/views/packages/status-badge-menu.spec.ts),
   about 0.1 s) the panel of a marked repository names the Bastion, read when the panel opens; none, and no read, where nothing is
   marked.
 - Renders: `package-nuget-badge` and `bastion-version-nuget-badge`, the tabs **Markdown** and **HTML**; `package-npm-three-repositories`
@@ -35917,7 +35924,7 @@ Status: **Decided by the development agent** on 2026-12-01; it stands until the 
 name asked for before shows within a minute. A replica keeps the refusal of a name for the same minute and no longer, in a bounded cache
 apart from the pictures (the status badges' package 2), so neither a repeated nor a walked unknown name costs more than once a minute.
 Between a change and the job's run (5 s) a badge may show the state before. **Applied in the spec:** R-API-087; the gaps are H-2491 to
-H-2496 of [status-badges.md](../security/status-badges.md).
+H-2494 and H-2496 of [status-badges.md](../security/status-badges.md).
 
 ### Q-API-485 · A Bastion serves badges only while its web interface is on
 
@@ -35959,7 +35966,7 @@ Status: **Decided by the development agent** on 2026-12-01 (the status badges' p
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The host of a Bastion that distributes the repository, the first chosen with a select **Host** where several do; else this installation's base URL; a Bastion's pages name the Bastion (chosen) | The internet-facing door | Another site reaches it; the load stays on the Bastion (R-BAS-001) | A Bastion whose web interface is off answers **not found** (H-2500) |
+| (a) The host of a Bastion that distributes the repository, the first chosen with a select **Host** where several do; else this installation's base URL; a Bastion's pages name the Bastion (chosen) | The internet-facing door | Another site reaches it; the load stays on the Bastion (R-BAS-001) | A Bastion whose web interface is off answers **not found**, so it is not named ([Q-API-20901](#q-api-20901--a-repositorys-bastions-say-whether-their-web-interface-is-on)) |
 | (b) Always this installation | One host | Plain | The main installation is often not reachable from another site |
 
 **Choice:** (a). **Applied in the spec:** R-API-087.
@@ -49468,6 +49475,48 @@ not exist.
 operation's failure is not stored, as no 5xx is: the wait changed nothing, and a stored 503 would be replayed to a retry that can succeed.
 
 **Applied in the spec:** R-API-014.
+
+### Q-API-20900 · A kept badge belongs to the endpoint it was asked on
+
+Status: **Decided by the development agent on 2026-12-28** (package GAP-40) — selected from the options below; it stands until the
+owner objects. Built: migration 00391, `badgeReaders` of [wire_status_badges.go](../../internal/app/wire_status_badges.go), `badgeVisible`
+and `refusalKey` of [status_badges_api.go](../../internal/api/v1/status_badges_api.go). Test:
+`TestR_API_087_ABadgeIsReadOnTheEndpointItNames` (integration `endpoints`).
+
+Context: whether a caller may read an address was decided on the request's endpoint, but the picture was kept once for all endpoints and
+the job read it on the default one. With an exposure rule that hides a version on one endpoint, that endpoint's badge said the hidden
+version's state, and a refusal kept on one endpoint made another answer **not found** for a minute [V].
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The endpoint is part of the key of the row, the picture's cache and the refusal, and the job reads each row on its endpoint (chosen)** | A badge says what a visitor of its address may read; one row and no statement more per request | A row more for each further endpoint the address is asked on |
+| (b) The key holds the version the endpoint resolves to | Endpoints with the same newest version share a row | The newest version is a read per request, which the owner's bound rules out |
+| (c) Badges on the default endpoint alone | No change of the key | A public endpoint beside an internal default one would have none |
+
+**Choice:** (a). An endpoint is configuration, so a row's name may outlive it: the job deletes such a row.
+
+**Applied in the spec:** R-API-087.
+
+### Q-API-20901 · A repository's Bastions say whether their web interface is on
+
+Status: **Decided by the development agent on 2026-12-28** (package GAP-40) — selected from the options below; it stands until the
+owner objects. Built: `webInterface` of `RepositoryBastion` in [openapi.yaml](../../api/openapi.yaml), `badgeHosts` of
+[status-badges.ts](../../web/src/app/views/packages/status-badges.ts). Tests: `TestR_BAS_134_…` (integration `bastionreg`, unit
+`internal/api/v1`), the cases R-API-087 of `status-badges.spec.ts` and `status-badge-menu.spec.ts`.
+
+Context: a Bastion serves badges only while its web interface is on (Q-API-485), and the snippet took its hosts from the repository's member
+`bastions`, which did not say it.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A read-only member `webInterface` beside `disabled` (chosen)** | The read the panel makes already answers it; the commands' **From** still offers the Bastion, since a client installs from it either way | A reader of the repository learns a switch, which a request to the Bastion's own address tells anyone |
+| (b) The panel asks the Bastion | Nothing new in the API | A request from the reader's browser to another site, which may not reach it |
+| (c) A Bastion without web interface leaves the member | No new member | The commands lose a place to install from |
+
+**Choice:** (a). Where every distributing Bastion has it off, the snippet names this installation.
+
+**Applied in the spec:** R-API-087, Q-API-488; [bastion.md](bastion.md) R-BAS-134, [repositories-and-proxy.md](repositories-and-proxy.md)
+R-REPO-004.
 
 ### Q-UI-13410 · Every suggestion that only resembles the text says Similar name
 

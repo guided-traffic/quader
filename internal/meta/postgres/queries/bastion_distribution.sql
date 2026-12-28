@@ -71,10 +71,10 @@ SELECT p.name, (b.disabled IS NOT NULL)::boolean AS disabled, b.gui,
  ORDER BY p.name;
 
 -- name: RepositoryBastionsOf :many
--- The Bastions that distribute the given repositories, by repository and name, with the registration's state and the base URLs its
+-- The Bastions that distribute the given repositories, by repository and name, with the registration's state, its web interface's switch and the base URLs its
 -- replicas reported within the last 24 hours (as ProjectBastionsOffered). A row exists only while the Bastion allows the
 -- repository's project (00159), so these are the effective rows.
-SELECT rb.repository_id, p.name, (b.disabled IS NOT NULL)::boolean AS disabled,
+SELECT rb.repository_id, p.name, (b.disabled IS NOT NULL)::boolean AS disabled, b.gui,
        COALESCE((SELECT array_agg(DISTINCT c.base_url ORDER BY c.base_url) FROM bastion_contact c
                   WHERE c.bastion_id = rb.bastion_id AND c.base_url <> ''
                     AND c.contact_at > now() - interval '24 hours'), '{}')::text[] AS base_urls
@@ -84,7 +84,7 @@ SELECT rb.repository_id, p.name, (b.disabled IS NOT NULL)::boolean AS disabled,
 
 -- name: RepositoryBastionsAll :many
 -- RepositoryBastionsOf for every repository: the list's one read (R-REPO-012).
-SELECT rb.repository_id, p.name, (b.disabled IS NOT NULL)::boolean AS disabled,
+SELECT rb.repository_id, p.name, (b.disabled IS NOT NULL)::boolean AS disabled, b.gui,
        COALESCE((SELECT array_agg(DISTINCT c.base_url ORDER BY c.base_url) FROM bastion_contact c
                   WHERE c.bastion_id = rb.bastion_id AND c.base_url <> ''
                     AND c.contact_at > now() - interval '24 hours'), '{}')::text[] AS base_urls

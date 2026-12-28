@@ -21,8 +21,8 @@ let nextId = 0;
  *
  * Offered only where a badge answers a state: at the main installation a repository the version's answer marks `badge` (the server's
  * decision of the badge's address, so the page asks nothing of a repository whose badge reads "not found"), at a Bastion every one it
- * shows; for anything else there is no button. The snippet names the Bastion's host where a Bastion distributes the repository (the
- * internet-facing door another site reaches), else this installation's, from the chosen repository's one read of its destinations, made
+ * shows; for anything else there is no button. The snippet names the Bastion's host where a Bastion with its web interface on
+ * distributes the repository (the internet-facing door another site reaches), else this installation's, from the chosen repository's one read of its destinations, made
  * with the page, before the panel first opens; a select **Host** stands where several do, the first chosen, and a select **Repository** where several
  * repositories offer the badges. The preview loads each picture from the door that serves the page, which draws a state as every door
  * does.

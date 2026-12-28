@@ -161,7 +161,7 @@ func (e *env) longestBadgeSubject(t *testing.T) {
 	if err := repository.CheckPath(path); err != nil {
 		t.Fatal(err)
 	}
-	key := badgestore.Key{RepoID: e.st.Number("SELECT id FROM repositories WHERE key = $1", rBadgeFiles), Subject: "/" + path}
+	key := badgestore.Key{Endpoint: "default", RepoID: e.st.Number("SELECT id FROM repositories WHERE key = $1", rBadgeFiles), Subject: "/" + path}
 	other := key
 	other.Subject = key.Subject[:len(key.Subject)-1] + "-"
 	was := []statusbadge.State{statusbadge.Signature("none")}

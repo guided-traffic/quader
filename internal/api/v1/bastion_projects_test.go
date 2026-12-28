@@ -1,7 +1,9 @@
 package v1
 
 import (
+	"encoding/json"
 	"net/http"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -58,5 +60,27 @@ func TestR_BAS_134_TheAddressesAreTheListedOnes(t *testing.T) {
 	}}})
 	if b := st.Document.Bastions; len(b) != 1 || b[0].Name != "artifacts" || !slices.Equal(b[0].Addresses, []string{"https://pkgs.example.com"}) {
 		t.Fatalf("%+v", b)
+	}
+}
+
+// TestR_BAS_134_AWellKnownRepositorysBastionsAreTheDocuments: a well-known repository's item names its Bastions with the members a
+// repository document gives, the web interface's switch among them.
+func TestR_BAS_134_AWellKnownRepositorysBastionsAreTheDocuments(t *testing.T) {
+	s := &Server{}
+	refs := []repository.BastionRef{
+		{Name: "artifacts", Addresses: []string{}, WebInterface: true}, {Name: "partners", Addresses: []string{}, Disabled: true},
+	}
+	asMembers := func(v any) (out []map[string]any) {
+		raw, err := json.Marshal(v)
+		if err == nil {
+			err = json.Unmarshal(raw, &out)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	if got, want := asMembers(s.genBastions(refs)), asMembers(refs); !reflect.DeepEqual(got, want) {
+		t.Fatalf("%v, want %v", got, want)
 	}
 }

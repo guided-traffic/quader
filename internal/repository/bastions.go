@@ -24,15 +24,17 @@ import (
 
 // BastionRef is an entry of the member bastions. A write names a Bastion by its name, as a string or as the object a read returned;
 // a read gives the name, the base URLs of the Bastion's deployments (the API keeps those that are entries of
-// server.additional_base_urls) and whether the registration is disabled, which a write ignores.
+// server.additional_base_urls), whether the registration is disabled and whether its web interface is on (its switch gui), which a
+// write ignores.
 type BastionRef struct {
-	Name      string   `json:"name"`
-	Addresses []string `json:"addresses"`
-	Disabled  bool     `json:"disabled"`
+	Name         string   `json:"name"`
+	Addresses    []string `json:"addresses"`
+	Disabled     bool     `json:"disabled"`
+	WebInterface bool     `json:"webInterface"`
 }
 
-// UnmarshalJSON reads a string or an object with the member name; addresses and disabled are read-only and ignored, any other member
-// is refused like an unknown member of the document (R-REPO-008).
+// UnmarshalJSON reads a string or an object with the member name; addresses, disabled and webInterface are read-only and ignored,
+// any other member is refused like an unknown member of the document (R-REPO-008).
 func (b *BastionRef) UnmarshalJSON(raw []byte) error {
 	raw = bytes.TrimSpace(raw)
 	if len(raw) > 0 && raw[0] == '"' {
@@ -40,9 +42,10 @@ func (b *BastionRef) UnmarshalJSON(raw []byte) error {
 		return json.Unmarshal(raw, &b.Name)
 	}
 	var obj struct {
-		Name      string          `json:"name"`
-		Addresses json.RawMessage `json:"addresses"`
-		Disabled  json.RawMessage `json:"disabled"`
+		Name         string          `json:"name"`
+		Addresses    json.RawMessage `json:"addresses"`
+		Disabled     json.RawMessage `json:"disabled"`
+		WebInterface json.RawMessage `json:"webInterface"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
@@ -209,7 +212,7 @@ func loadBastions(ctx context.Context, qs *q.Queries, ids ...int64) (map[int64][
 		return nil, err
 	}
 	return bastionRefs(rows, func(r q.RepositoryBastionsOfRow) (int64, BastionRef) {
-		return r.RepositoryID, BastionRef{Name: r.Name, Addresses: r.BaseUrls, Disabled: r.Disabled}
+		return r.RepositoryID, BastionRef{Name: r.Name, Addresses: r.BaseUrls, Disabled: r.Disabled, WebInterface: r.Gui}
 	}), nil
 }
 
@@ -226,7 +229,7 @@ func loadAllBastions(ctx context.Context, run meta.Runner) (map[int64][]BastionR
 			return err
 		}
 		out = bastionRefs(rows, func(r q.RepositoryBastionsAllRow) (int64, BastionRef) {
-			return r.RepositoryID, BastionRef{Name: r.Name, Addresses: r.BaseUrls, Disabled: r.Disabled}
+			return r.RepositoryID, BastionRef{Name: r.Name, Addresses: r.BaseUrls, Disabled: r.Disabled, WebInterface: r.Gui}
 		})
 		return nil
 	})

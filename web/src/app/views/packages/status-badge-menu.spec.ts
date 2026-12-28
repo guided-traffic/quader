@@ -7,9 +7,15 @@ import { renderScreen, settle } from '../../testing/screen';
 import { StatusBadgeMenu } from './status-badge-menu';
 
 // The panel Badge (api-and-ui.md R-API-087's snippet) at the main installation: offered only for a repository the version's answer
-// marks `badge`, naming the Bastion that distributes it, and reading nothing with the page. Rendered in the test DOM, about a second.
+// marks `badge`, naming the Bastion that distributes it with its web interface on, and reading nothing with the page. Rendered in the test DOM, about a second.
 
 const PUBLIC = { artifacts: 'public', wiki: 'public' } as const;
+
+/** The first Bastion serves clients only: its web interface is off, so no snippet names it. */
+const BASTIONS = [
+  { name: 'builds', addresses: ['https://builds.example.com'], disabled: false, webInterface: false },
+  { name: 'partners', addresses: ['https://packages.example.com'], disabled: false, webInterface: true },
+];
 
 @Component({
   imports: [StatusBadgeMenu],
@@ -39,7 +45,7 @@ async function render<T>(host: new () => T) {
       repos.repositories = NPM_REPOSITORIES.map(
         (x): Repository =>
           x.key === 'npm-local'
-            ? { ...x, visibility: PUBLIC, bastions: [{ name: 'partners', addresses: ['https://packages.example.com'], disabled: false }] }
+            ? { ...x, visibility: PUBLIC, bastions: BASTIONS }
             : { ...x, visibility: { artifacts: 'private', wiki: 'private' } },
       );
     },
@@ -74,7 +80,7 @@ describe('the panel Badge (R-API-087)', () => {
         '?package=@team-a/ui)](https://packages.example.com/ui/projects/web/packages/npm/@team-a/ui)',
     );
     expect(fields.some((f) => f.startsWith('<a href="https://packages.example.com/'))).toBe(true);
-    // One public repository: no choice of the repository, and one host: no choice of the host.
+    // One public repository: no choice of the repository, and one host that answers a badge: no choice of the host.
     expect(panel.querySelector('select')).toBeNull();
     panel.remove();
   });

@@ -51196,7 +51196,7 @@ components:
     RepositoryBastion:
       description: |
         A Bastion that distributes the repository (R-BAS-134, Q-REPO-491). A read gives the object; a write names the Bastion by its
-        name, as a string or as the object a read returned, whose `addresses` and `disabled` are read-only and ignored.
+        name, as a string or as the object a read returned, whose other members are read-only and ignored.
       oneOf:
         - type: string
           pattern: "^[a-z][a-z0-9-]{0,19}$"
@@ -51218,6 +51218,10 @@ components:
             disabled:
               type: boolean
               readOnly: true
+            webInterface:
+              type: boolean
+              readOnly: true
+              description: The Bastion's web interface is on (`switches.gui`); its pages and status badges answer only then.
     RepositoryBastions:
       type: array
       maxItems: 256

@@ -108,15 +108,15 @@ func (s *Server) listedBastions(st repository.Stored) repository.Stored {
 }
 
 // genBastions renders a well-known repository's member bastions as the repository document does (R-BAS-134, R-UI-271): each Bastion
-// with its listed addresses and whether it is disabled, [] for none.
+// with its listed addresses, whether it is disabled and whether its web interface is on, [] for none.
 func (s *Server) genBastions(refs []repository.BastionRef) gen.RepositoryBastions {
 	out := make(gen.RepositoryBastions, 0, len(refs))
 	for _, b := range refs {
 		addresses := listedAddresses(b.Addresses, s.o.Packages.AdditionalBaseURLs)
-		disabled := b.Disabled
+		disabled, webInterface := b.Disabled, b.WebInterface
 		var entry gen.RepositoryBastion
-		// The object form of the union always marshals: a name, a slice of strings and a bool.
-		_ = entry.FromRepositoryBastion1(gen.RepositoryBastion1{Name: b.Name, Addresses: &addresses, Disabled: &disabled})
+		// The object form of the union always marshals: a name, a slice of strings and two bools.
+		_ = entry.FromRepositoryBastion1(gen.RepositoryBastion1{Name: b.Name, Addresses: &addresses, Disabled: &disabled, WebInterface: &webInterface})
 		out = append(out, entry)
 	}
 	return out

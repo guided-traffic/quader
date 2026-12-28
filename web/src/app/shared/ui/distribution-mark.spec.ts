@@ -26,8 +26,8 @@ async function render(bastions: Member, badge = false) {
   return { fixture, root, mark: () => root.querySelector<HTMLElement>('[data-testid="distribution-mark"]') };
 }
 
-const artifacts = { name: 'artifacts', addresses: ['https://pkgs.example.com'], disabled: false };
-const partners = { name: 'partners', addresses: ['https://pkgs.partner.example.com/', 'https://pkgs2.partner.example.com'], disabled: true };
+const artifacts = { name: 'artifacts', addresses: ['https://pkgs.example.com'], disabled: false, webInterface: true };
+const partners = { name: 'partners', addresses: ['https://pkgs.partner.example.com/', 'https://pkgs2.partner.example.com'], disabled: true, webInterface: true };
 
 describe('the distribution mark (R-UI-271)', () => {
   it('R-UI-271 shows nothing for a repository distributed through no Bastion', async () => {
@@ -52,7 +52,7 @@ describe('the distribution mark (R-UI-271)', () => {
     expect(distributionText([{ ...artifacts, disabled: true }])).toBe(
       'Also distributed through the Bastion artifacts (pkgs.example.com) (disabled now)',
     );
-    expect(distributionText([{ name: 'fresh', addresses: [], disabled: false }])).toBe('Also distributed through the Bastion fresh');
+    expect(distributionText([{ name: 'fresh', addresses: [], disabled: false, webInterface: true }])).toBe('Also distributed through the Bastion fresh');
   });
 
   it('R-UI-271 is the badge Bastion in a head, described by its sentence, and passes axe', async () => {

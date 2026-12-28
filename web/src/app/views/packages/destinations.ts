@@ -12,11 +12,17 @@ export interface Destination {
   readonly address: string;
 }
 
+/** A deployment of a Bastion that distributes the repository, with whether the Bastion's web interface is on (R-BAS-134). */
+export interface BastionDestination extends Destination {
+  /** Its package pages and status badges answer only while it is on (R-API-087); a client installs from it either way. */
+  readonly webInterface: boolean;
+}
+
 /** Where the clients of one repository install from: this installation's base URL, and every deployment of a distributing Bastion. */
 export interface RepositoryDestinations {
   /** This installation's public base URL without a trailing slash; null where none is configured. */
   readonly main: string | null;
-  readonly bastions: readonly Destination[];
+  readonly bastions: readonly BastionDestination[];
 }
 
 /**
@@ -42,10 +48,10 @@ export const DESTINATIONS = new InjectionToken<DestinationReads | null>('DESTINA
  * Bastion that is not disabled, in the member's order and each Bastion's (the lexically first address, which `client-setup` takes without
  * `address`, first). A Bastion without an address, or disabled now, offers none.
  */
-export function bastionDestinations(member: readonly Schema<'RepositoryBastion'>[] | null | undefined): Destination[] {
+export function bastionDestinations(member: readonly Schema<'RepositoryBastion'>[] | null | undefined): BastionDestination[] {
   return distributingBastions(member)
     .filter((b) => !b.disabled)
-    .flatMap((b) => b.addresses.map((address) => ({ bastion: b.name, address })));
+    .flatMap((b) => b.addresses.map((address) => ({ bastion: b.name, address, webInterface: b.webInterface })));
 }
 
 /** Whether two destinations are the same deployment: the same Bastion, and the same base URL without regard to case and a trailing slash. */

@@ -28089,7 +28089,7 @@ type RepositoryAutoClaims struct {
 }
 
 // RepositoryBastion A Bastion that distributes the repository (R-BAS-134, Q-REPO-491). A read gives the object; a write names the Bastion by its
-// name, as a string or as the object a read returned, whose `addresses` and `disabled` are read-only and ignored.
+// name, as a string or as the object a read returned, whose other members are read-only and ignored.
 type RepositoryBastion struct {
 	union json.RawMessage
 }
@@ -28103,6 +28103,9 @@ type RepositoryBastion1 struct {
 	Addresses *[]string `json:"addresses,omitempty"`
 	Disabled  *bool     `json:"disabled,omitempty"`
 	Name      string    `json:"name"`
+
+	// WebInterface The Bastion's web interface is on (`switches.gui`); its pages and status badges answer only then.
+	WebInterface *bool `json:"webInterface,omitempty"`
 }
 
 // RepositoryBastions The Bastions that distribute the repository beyond the main installation's network (bastion.md R-BAS-134, Q-REPO-491), by

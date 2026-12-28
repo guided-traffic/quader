@@ -20,7 +20,7 @@ import (
 	badgestore "github.com/guided-traffic/quader/internal/statusbadge/store"
 )
 
-// The status badges of public packages (api-and-ui.md R-API-087): the store of the kept pictures (00170, 00354), the replica's cache
+// The status badges of public packages (api-and-ui.md R-API-087): the store of the kept pictures (00170, 00354, 00391), the replica's cache
 // of them where the management API is served, and where jobs are claimed the job status-badges that keeps them current and its trigger.
 
 // AreaStatusBadges is the status badges' store, cache, job and trigger.
@@ -53,7 +53,8 @@ type statusBadgesArea struct{ services v1.StatusBadgeServices }
 // statusBadgeRuntime is what the job's handler runs with, set by the step and read late, as the catalogue's.
 type statusBadgeRuntime struct {
 	store *badgestore.Store
-	read  func() (http.Handler, error)
+	// read builds the job's readers once, by the endpoint's name (badgeReaders).
+	read func() (map[string]http.Handler, error)
 }
 
 // wireStatusBadges builds the store; on a replica that serves the management API the cache of kept addresses and the one of refused
@@ -77,7 +78,7 @@ func (a *App) wireStatusBadges(_ context.Context, in infra, co coordArea) (statu
 	if role != config.RoleWorker && role != config.RoleAll {
 		return out, nil
 	}
-	a.badges.set(statusBadgeRuntime{store: store, read: sync.OnceValues(a.badgeReader)})
+	a.badges.set(statusBadgeRuntime{store: store, read: sync.OnceValues(a.badgeReaders)})
 	if co.queue == nil {
 		return out, nil
 	}
@@ -121,19 +122,19 @@ func (a *App) registerStatusBadgeJobs(r *jobs.Registry) {
 // badgeReport is what a run did.
 type badgeReport struct{ kept, changed, deleted, failed int }
 
-// refresh reads every kept address live, as its first request did, and writes the ones whose states moved, in one transaction that
-// notifies status_badge; an address that names nothing public any more is deleted. An address whose read failed is left as it is and
-// counted; the run fails after the others are written, so the queue tries it again.
+// refresh reads every kept address live on its endpoint, as its first request did, and writes the ones whose states moved, in one
+// transaction that notifies status_badge; an address that names nothing public there any more is deleted. An address whose read failed
+// is left as it is and counted; the run fails after the others are written, so the queue tries it again.
 func (rt statusBadgeRuntime) refresh(ctx context.Context) (badgeReport, error) {
 	kept, err := rt.store.Keys(ctx)
 	if err != nil {
 		return badgeReport{}, err
 	}
-	h, err := rt.read()
+	readers, err := rt.read()
 	if err != nil {
 		return badgeReport{}, err
 	}
-	changes, failures := badgeChanges(kept, func(k badgestore.Kept) ([]statusbadge.State, error) { return liveBadge(ctx, h, k) })
+	changes, failures := badgeChanges(kept, func(k badgestore.Kept) ([]statusbadge.State, error) { return liveBadge(ctx, readers, k) })
 	rep := badgeReport{kept: len(kept), failed: len(failures)}
 	rep.changed, rep.deleted, err = rt.store.Apply(ctx, changes)
 	return rep, errors.Join(append(failures, err)...)
@@ -158,9 +159,13 @@ func badgeChanges(kept []badgestore.Kept, read func(badgestore.Kept) ([]statusba
 	return changes, failures
 }
 
-// liveBadge asks the address in process with the job's sink (v1.WithBadgeSink): the states the anonymous reads answer now, none for an
-// address that names nothing public.
-func liveBadge(ctx context.Context, h http.Handler, k badgestore.Kept) ([]statusbadge.State, error) {
+// liveBadge asks the address in process on its endpoint with the job's sink (v1.WithBadgeSink): the states the anonymous reads answer
+// there now, none for an address that names nothing public there and for an endpoint that is not configured any more or serves no badge.
+func liveBadge(ctx context.Context, readers map[string]http.Handler, k badgestore.Kept) ([]statusbadge.State, error) {
+	h, ok := readers[k.Endpoint]
+	if !ok {
+		return nil, nil
+	}
 	var states []statusbadge.State
 	req, err := http.NewRequestWithContext(v1.WithBadgeSink(ctx, &states), http.MethodGet, v1.BadgeTarget(k.Project, k.Repository, k.Subject, k.Version), nil)
 	if err != nil {
@@ -175,39 +180,50 @@ func liveBadge(ctx context.Context, h http.Handler, k badgestore.Kept) ([]status
 	return states, nil
 }
 
-// badgeReader builds the job's reader: the management API's handlers on a router of the default endpoint, behind a chain that resolves
-// the client and nothing else (no limit, no request log, every caller anonymous), as the public catalogue's renderer is built. Every
-// request it serves is the default endpoint's anonymous caller's.
-func (a *App) badgeReader() (http.Handler, error) {
-	var def *config.ResolvedEndpoint
-	for _, e := range a.cfg.Server.ResolveEndpoints() {
-		if e.Default {
-			def = &e
-		}
-	}
-	if def == nil {
-		return nil, errors.New("the status badges' job: no default endpoint")
-	}
-	ep, err := httpserver.NewEndpoint(*def, a.cfg.Server.AdditionalBaseURLs, httpserver.ForRoleFamilies(config.RoleFamilies(config.RoleAPI)))
-	if err != nil {
-		return nil, err
-	}
-	resolver, err := httpserver.NewResolver([]string{catalogueLoopback + "/32"}, def.BaseURL, a.cfg.Server.AdditionalBaseURLs, httpserver.ForEndpoint(ep))
-	if err != nil {
-		return nil, err
-	}
+// badgeReaders builds the job's readers by the endpoint's name: the management API's handlers on a router of each configured endpoint that
+// serves the family api, behind a chain that resolves the client and nothing else (no limit, no request log, every caller anonymous), as
+// the public catalogue's renderer is built. Every request a reader serves is its endpoint's anonymous caller's, so the endpoint's
+// exposure rules and its rule for anonymous requests decide it. The endpoints are the configuration's, whichever process serves them.
+func (a *App) badgeReaders() (map[string]http.Handler, error) {
 	doc, err := a.apiDocument()
 	if err != nil {
 		return nil, err
 	}
+	api := v1.New(a.apiOptions(doc, v1.BastionServices{}, nil, nil))
+	out := map[string]http.Handler{}
+	for _, e := range a.cfg.Server.ResolveEndpoints() {
+		if !e.Serves(config.SurfaceAPI) {
+			continue
+		}
+		if out[e.Name], err = a.badgeReader(api, e); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// badgeReader is the reader of one endpoint over the management API's handlers.
+func (a *App) badgeReader(api *v1.Server, e config.ResolvedEndpoint) (http.Handler, error) {
+	ep, err := httpserver.NewEndpoint(e, a.cfg.Server.AdditionalBaseURLs, httpserver.ForRoleFamilies(config.RoleFamilies(config.RoleAPI)))
+	if err != nil {
+		return nil, err
+	}
+	var additional []string
+	if e.Default {
+		additional = a.cfg.Server.AdditionalBaseURLs
+	}
+	resolver, err := httpserver.NewResolver([]string{catalogueLoopback + "/32"}, e.BaseURL, additional, httpserver.ForEndpoint(ep))
+	if err != nil {
+		return nil, err
+	}
 	router := httpserver.NewEndpointRouter(ep)
-	v1.New(a.apiOptions(doc, v1.BastionServices{}, nil, nil)).Register(router)
+	api.Register(router)
 	statement := a.cfg.Database.RequestStatementTimeout
 	chain := httpserver.Chain{
 		Router: router, Log: a.log, Endpoint: ep, Resolver: resolver,
 		RequestContext: func(ctx context.Context) context.Context { return meta.WithStatementTimeout(ctx, statement) },
 	}
-	base, err := url.Parse(def.BaseURL)
+	base, err := url.Parse(e.BaseURL)
 	if err != nil {
 		return nil, err
 	}

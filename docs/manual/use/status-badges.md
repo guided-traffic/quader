@@ -18,8 +18,8 @@ shows to anyone. The panel is not shown for anything else.
 
 | The repository is | The snippet names |
 |---|---|
-| Distributed by a Bastion | The Bastion's host, the address another site reaches; with several hosts, choose one under **Host** |
-| On this installation only | This installation's address |
+| Distributed by a Bastion with its web interface on | The Bastion's host, the address another site reaches; with several hosts, choose one under **Host** |
+| On this installation only, or on Bastions without a web interface | This installation's address |
 | Read on a Bastion's own pages | That Bastion |
 
 Where several such repositories hold the package, choose one under **Repository**: a badge says the state in that repository.
@@ -34,6 +34,7 @@ Where several such repositories hold the package, choose one under **Repository*
 
 - A badge of a package follows its newest version; a badge of a version stays with that version.
 - A package that is not public, or no longer exists, reads **not found**.
+- Where an installation has several addresses that show different versions, a badge says what a visitor of its own address sees.
 - Another site may show a badge up to five minutes old, and **not found** up to a minute.
 - A Bastion that has not reached the installation for longer than its limit shows no green: a grade S, A or B reads **N/A · Not checked**,
   and a clean scan reads **Checked** without its age.

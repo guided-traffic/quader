@@ -53806,8 +53806,8 @@
     <unit id="distribution.disabled-now">
       <notes>
         <note category="location">src/app/features/repositories/repository-bastions.ts:138</note>
-        <note category="location">src/app/shared/ui/distribution-mark.ts:39</note>
-        <note category="location">src/app/shared/ui/distribution-mark.ts:54</note>
+        <note category="location">src/app/shared/ui/distribution-mark.ts:43</note>
+        <note category="location">src/app/shared/ui/distribution-mark.ts:58</note>
       </notes>
       <segment>
         <source>(disabled now)</source>
@@ -107302,7 +107302,7 @@
     </unit>
     <unit id="distribution.mark">
       <notes>
-        <note category="location">src/app/shared/ui/distribution-mark.ts:52</note>
+        <note category="location">src/app/shared/ui/distribution-mark.ts:56</note>
       </notes>
       <segment>
         <source>Also distributed through the Bastion <ph id="0" equiv="name" disp="b.name"/> (<ph id="1" equiv="host" disp="hosts"/>)</source>
@@ -107311,7 +107311,7 @@
     </unit>
     <unit id="distribution.mark-no-host">
       <notes>
-        <note category="location">src/app/shared/ui/distribution-mark.ts:53</note>
+        <note category="location">src/app/shared/ui/distribution-mark.ts:57</note>
       </notes>
       <segment>
         <source>Also distributed through the Bastion <ph id="0" equiv="name" disp="b.name"/></source>
@@ -107320,7 +107320,7 @@
     </unit>
     <unit id="distribution.mark-many">
       <notes>
-        <note category="location">src/app/shared/ui/distribution-mark.ts:57</note>
+        <note category="location">src/app/shared/ui/distribution-mark.ts:61</note>
       </notes>
       <segment>
         <source>Also distributed through the Bastions <ph id="0" equiv="names" disp="names"/></source>
@@ -107329,7 +107329,7 @@
     </unit>
     <unit id="distribution.badge">
       <notes>
-        <note category="location">src/app/shared/ui/distribution-mark.ts:111</note>
+        <note category="location">src/app/shared/ui/distribution-mark.ts:115</note>
       </notes>
       <segment>
         <source>Bastion</source>
@@ -112998,7 +112998,7 @@
     </unit>
     <unit id="setup.target.main">
       <notes>
-        <note category="location">src/app/views/packages/destinations.ts:62</note>
+        <note category="location">src/app/views/packages/destinations.ts:68</note>
       </notes>
       <segment>
         <source>This installation (<ph id="0" equiv="host" disp="host"/>)</source>
@@ -113007,7 +113007,7 @@
     </unit>
     <unit id="setup.target.main-no-host">
       <notes>
-        <note category="location">src/app/views/packages/destinations.ts:63</note>
+        <note category="location">src/app/views/packages/destinations.ts:69</note>
       </notes>
       <segment>
         <source>This installation</source>
@@ -113016,7 +113016,7 @@
     </unit>
     <unit id="setup.target.bastion">
       <notes>
-        <note category="location">src/app/views/packages/destinations.ts:70</note>
+        <note category="location">src/app/views/packages/destinations.ts:76</note>
       </notes>
       <segment>
         <source>Bastion <ph id="0" equiv="name" disp="d.bastion"/> · <ph id="1" equiv="host" disp="host"/></source>
@@ -113025,7 +113025,7 @@
     </unit>
     <unit id="setup.target.bastion-no-host">
       <notes>
-        <note category="location">src/app/views/packages/destinations.ts:71</note>
+        <note category="location">src/app/views/packages/destinations.ts:77</note>
       </notes>
       <segment>
         <source>Bastion <ph id="0" equiv="name" disp="d.bastion"/></source>

@@ -448,7 +448,7 @@ func (q *Queries) RepositoryBastionRemoveByID(ctx context.Context, arg Repositor
 }
 
 const repositoryBastionsAll = `-- name: RepositoryBastionsAll :many
-SELECT rb.repository_id, p.name, (b.disabled IS NOT NULL)::boolean AS disabled,
+SELECT rb.repository_id, p.name, (b.disabled IS NOT NULL)::boolean AS disabled, b.gui,
        COALESCE((SELECT array_agg(DISTINCT c.base_url ORDER BY c.base_url) FROM bastion_contact c
                   WHERE c.bastion_id = rb.bastion_id AND c.base_url <> ''
                     AND c.contact_at > now() - interval '24 hours'), '{}')::text[] AS base_urls
@@ -460,6 +460,7 @@ type RepositoryBastionsAllRow struct {
 	RepositoryID int64
 	Name         string
 	Disabled     bool
+	Gui          bool
 	BaseUrls     []string
 }
 
@@ -477,6 +478,7 @@ func (q *Queries) RepositoryBastionsAll(ctx context.Context) ([]RepositoryBastio
 			&i.RepositoryID,
 			&i.Name,
 			&i.Disabled,
+			&i.Gui,
 			&i.BaseUrls,
 		); err != nil {
 			return nil, err
@@ -529,7 +531,7 @@ func (q *Queries) RepositoryBastionsAllowed(ctx context.Context, arg RepositoryB
 }
 
 const repositoryBastionsOf = `-- name: RepositoryBastionsOf :many
-SELECT rb.repository_id, p.name, (b.disabled IS NOT NULL)::boolean AS disabled,
+SELECT rb.repository_id, p.name, (b.disabled IS NOT NULL)::boolean AS disabled, b.gui,
        COALESCE((SELECT array_agg(DISTINCT c.base_url ORDER BY c.base_url) FROM bastion_contact c
                   WHERE c.bastion_id = rb.bastion_id AND c.base_url <> ''
                     AND c.contact_at > now() - interval '24 hours'), '{}')::text[] AS base_urls
@@ -542,10 +544,11 @@ type RepositoryBastionsOfRow struct {
 	RepositoryID int64
 	Name         string
 	Disabled     bool
+	Gui          bool
 	BaseUrls     []string
 }
 
-// The Bastions that distribute the given repositories, by repository and name, with the registration's state and the base URLs its
+// The Bastions that distribute the given repositories, by repository and name, with the registration's state, its web interface's switch and the base URLs its
 // replicas reported within the last 24 hours (as ProjectBastionsOffered). A row exists only while the Bastion allows the
 // repository's project (00159), so these are the effective rows.
 func (q *Queries) RepositoryBastionsOf(ctx context.Context, ids []int64) ([]RepositoryBastionsOfRow, error) {
@@ -561,6 +564,7 @@ func (q *Queries) RepositoryBastionsOf(ctx context.Context, ids []int64) ([]Repo
 			&i.RepositoryID,
 			&i.Name,
 			&i.Disabled,
+			&i.Gui,
 			&i.BaseUrls,
 		); err != nil {
 			return nil, err

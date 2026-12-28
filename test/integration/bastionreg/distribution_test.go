@@ -126,6 +126,32 @@ func TestR_BAS_134_TheDistributionIsStoredAndNarrowsInOneTransaction(t *testing.
 		}
 	})
 
+	t.Run("a reader of the repository sees whether the Bastion's web interface is on", func(t *testing.T) {
+		r := r.at(t)
+		// The member of the repository's own document and of its item in the list (R-REPO-012), two statements.
+		webInterface := func() [2]bool {
+			t.Helper()
+			doc, err := repos.Get(ctx, web)
+			if err != nil {
+				t.Fatal(err)
+			}
+			list, err := repos.List(ctx, repository.ListFilter{Names: []qname.Repo{web}})
+			if err != nil || len(list.Items) != 1 {
+				t.Fatalf("the list holds %d items, %v", len(list.Items), err)
+			}
+			if len(doc.Document.Bastions) != 1 || len(list.Items[0].Document.Bastions) != 1 {
+				t.Fatalf("the document names %+v, the list %+v", doc.Document.Bastions, list.Items[0].Document.Bastions)
+			}
+			return [2]bool{doc.Document.Bastions[0].WebInterface, list.Items[0].Document.Bastions[0].WebInterface}
+		}
+		for _, on := range []bool{false, true, false} {
+			want(t, r.call("PATCH", bastions+"/partners", c.admin, map[string]any{"switches": map[string]any{"gui": on}}, "If-Match", "*"), http.StatusOK, "")
+			if got := webInterface(); got != [2]bool{on, on} {
+				t.Errorf("the switch gui is %t, the document and the list say %v", on, got)
+			}
+		}
+	})
+
 	t.Run("taking the project off deletes its choices and journals it; allowing it again brings none back", func(t *testing.T) {
 		r := r.at(t)
 		e := e.at(t)

@@ -11,12 +11,16 @@ export interface DistributingBastion {
   /** The base URLs of its deployments the installation lists; empty before its first contact. */
   readonly addresses: readonly string[];
   readonly disabled: boolean;
+  /** Its web interface is on (the registration's switch `gui`): its pages and status badges answer only then. */
+  readonly webInterface: boolean;
 }
 
 /** The member `bastions` of a read as the screens use it: a written name counts as a Bastion without an address. */
 export function distributingBastions(member: readonly RepositoryBastion[] | null | undefined): DistributingBastion[] {
   return (member ?? []).map((b) =>
-    typeof b === 'string' ? { name: b, addresses: [], disabled: false } : { name: b.name, addresses: b.addresses ?? [], disabled: b.disabled ?? false },
+    typeof b === 'string'
+      ? { name: b, addresses: [], disabled: false, webInterface: false }
+      : { name: b.name, addresses: b.addresses ?? [], disabled: b.disabled ?? false, webInterface: b.webInterface ?? false },
   );
 }
 

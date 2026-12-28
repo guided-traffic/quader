@@ -8972,9 +8972,11 @@ while it is chosen there ([Q-BAS-520](#q-bas-520--every-level-needs-the-choice-n
   `GET /api/v1/projects/{projectKey}/bastions` (the Owner, or `repositories:read-config`) lists what may be chosen: each Bastion that
   allows the project with whether it is disabled, whether its web interface is on, and its `addresses`. Every reader of a repository reads
   the member, in the full document, the consumer view, the list of repositories (R-REPO-012, which the search's repositories are) and a
-  well-known repository's item (`UpstreamRepository`): `{name, addresses, disabled}`, `addresses` being the base URLs its
-  deployments reported within the last 24 hours that are entries of `server.additional_base_urls` (as R-BAS-007 holds a client setup's).
-  A write takes a name or that object, whose `addresses` and `disabled` are ignored; the repositories of the project `upstream` take it
+  well-known repository's item (`UpstreamRepository`): `{name, addresses, disabled, webInterface}`, `addresses` being the base
+  URLs its deployments reported within the last 24 hours that are entries of `server.additional_base_urls` (as R-BAS-007 holds a client
+  setup's), `webInterface` the registration's switch `gui`
+  ([Q-API-20901](api-and-ui.md#q-api-20901--a-repositorys-bastions-say-whether-their-web-interface-is-on)).
+  A write takes a name or that object, whose other members are ignored; the repositories of the project `upstream` take it
   from an administrator as their other open members (R-REPO-069).
 - **The database holds the rule.** A choice exists only while its Bastion allows the repository's project: a row written around the API
   is refused (SQLSTATE `AI011`), a project taken off a list takes its choices with it, and a repository that moves to another project

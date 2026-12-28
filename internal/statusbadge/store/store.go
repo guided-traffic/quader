@@ -1,6 +1,7 @@
-// Package store keeps the status badges of the main installation (api-and-ui.md R-API-087, migrations 00170 and 00354): per
-// address (a repository, a package or a file, a version or the newest), the three rendered pictures, so that a request renders nothing
-// and reads at most one row. The database keys a row by the SHA-256 of its subject, so no path is too long to keep (Q-API-650). The
+// Package store keeps the status badges of the main installation (api-and-ui.md R-API-087, migrations 00170, 00354 and
+// 00391): per endpoint and address (a repository, a package or a file, a version or the newest), the three rendered pictures, so that a
+// request renders nothing and reads at most one row. An endpoint keeps its own row of an address, since its exposure rules decide which
+// version is the newest there (Q-API-20900). The database keys a row by the SHA-256 of its subject, so no path is too long to keep (Q-API-650). The
 // address's first request writes its row; the job status-badges keeps the rows current and deletes those that name nothing public any
 // more, and announces each of its writes in the change area status_badge.
 package store
@@ -18,11 +19,13 @@ import (
 	"github.com/guided-traffic/quader/internal/statusbadge"
 )
 
-// Key is an address: the repository, the package's normalized name or the file's path, and the version ("" for the newest).
+// Key is an address on an endpoint: the endpoint's name, the repository, the package's normalized name or the file's path, and the
+// version ("" for the newest).
 type Key struct {
-	RepoID  int64
-	Subject string
-	Version string
+	Endpoint string
+	RepoID   int64
+	Subject  string
+	Version  string
 }
 
 // Pictures are an address's three pictures.
@@ -71,7 +74,7 @@ func (s *Store) in(ctx context.Context, fn func(qs *q.Queries, tx meta.Tx) error
 func (s *Store) Get(ctx context.Context, k Key) (Pictures, bool, error) {
 	var raw []string
 	err := s.in(ctx, func(qs *q.Queries, _ meta.Tx) (err error) {
-		raw, err = qs.StatusBadge(ctx, q.StatusBadgeParams{RepositoryID: k.RepoID, Subject: k.Subject, Version: k.Version})
+		raw, err = qs.StatusBadge(ctx, q.StatusBadgeParams{RepositoryID: k.RepoID, Endpoint: k.Endpoint, Subject: k.Subject, Version: k.Version})
 		return err
 	})
 	if err != nil || len(raw) == 0 {
@@ -88,7 +91,9 @@ func (s *Store) Insert(ctx context.Context, k Key, p Pictures, fingerprint strin
 		return err
 	}
 	return s.in(ctx, func(qs *q.Queries, _ meta.Tx) error {
-		return qs.InsertStatusBadge(ctx, q.InsertStatusBadgeParams{RepositoryID: k.RepoID, Subject: k.Subject, Version: k.Version, Fingerprint: fingerprint, Pictures: doc})
+		return qs.InsertStatusBadge(ctx, q.InsertStatusBadgeParams{
+			RepositoryID: k.RepoID, Endpoint: k.Endpoint, Subject: k.Subject, Version: k.Version, Fingerprint: fingerprint, Pictures: doc,
+		})
 	})
 }
 
@@ -101,7 +106,7 @@ func (s *Store) Keys(ctx context.Context) ([]Kept, error) {
 	})
 	out := make([]Kept, len(rows))
 	for i, r := range rows {
-		out[i] = Kept{Key: Key{RepoID: r.RepositoryID, Subject: r.Subject, Version: r.Version}, Project: r.ProjectKey, Repository: r.RepositoryKey, Fingerprint: r.Fingerprint}
+		out[i] = Kept{Key: Key{Endpoint: r.Endpoint, RepoID: r.RepositoryID, Subject: r.Subject, Version: r.Version}, Project: r.ProjectKey, Repository: r.RepositoryKey, Fingerprint: r.Fingerprint}
 	}
 	return out, err
 }
@@ -125,7 +130,7 @@ func (s *Store) Apply(ctx context.Context, changes []Change) (changed, deleted i
 	err = s.in(ctx, func(qs *q.Queries, tx meta.Tx) error {
 		changed, deleted = 0, 0
 		for _, c := range changes {
-			p := q.DeleteStatusBadgeParams{RepositoryID: c.Key.RepoID, Subject: c.Key.Subject, Version: c.Key.Version}
+			p := q.DeleteStatusBadgeParams{RepositoryID: c.Key.RepoID, Endpoint: c.Key.Endpoint, Subject: c.Key.Subject, Version: c.Key.Version}
 			if len(c.States) == 0 {
 				n, err := qs.DeleteStatusBadge(ctx, p)
 				if err != nil {
@@ -140,7 +145,7 @@ func (s *Store) Apply(ctx context.Context, changes []Change) (changed, deleted i
 				return err
 			}
 			n, err := qs.UpdateStatusBadge(ctx, q.UpdateStatusBadgeParams{
-				RepositoryID: p.RepositoryID, Subject: p.Subject, Version: p.Version, Fingerprint: fp, Pictures: doc,
+				RepositoryID: p.RepositoryID, Endpoint: p.Endpoint, Subject: p.Subject, Version: p.Version, Fingerprint: fp, Pictures: doc,
 			})
 			if err != nil {
 				return err
