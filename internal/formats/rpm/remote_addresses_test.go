@@ -82,8 +82,9 @@ func TestR_RPM_016_ARepoMDThatSendsItsClientsElsewhereIsNoSnapshot(t *testing.T)
 		if r := serve(t, h, md); r.Code != http.StatusOK || !bytes.Equal(r.Body.Bytes(), good) {
 			t.Errorf("%s beside a stored snapshot = %d; want the stored one", label, r.Code)
 		}
-		if snap, _, _ := twinOf(h).RemoteRoot(context.Background(), nil, h.Ref().ID, remoteRoot); !strings.Contains(snap.Refusal, c.names) {
-			t.Errorf("%s: the refusal recorded %q; want it to name %s", label, snap.Refusal, c.names)
+		if snap, _, _ := twinOf(h).RemoteRoot(context.Background(), nil, h.Ref().ID, remoteRoot); !strings.Contains(snap.Refusal.Detail, c.names) ||
+			snap.Refusal.Code != errs.CodeUpstreamError || len(snap.Refusal.Keys) != 0 {
+			t.Errorf("%s: the refusal recorded %+v; want upstream_error naming %s and no key", label, snap.Refusal, c.names)
 		}
 		files[md] = bad
 		h, _ = remoteWorld(files, nil)

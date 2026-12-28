@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/openpgp/openpgptest"
 )
@@ -171,8 +173,9 @@ func TestR_RPM_017_TheUpstreamKeysDecide(t *testing.T) {
 	if r := serve(t, h, md+".asc"); !bytes.Equal(r.Body.Bytes(), good[md+".asc"]) {
 		t.Error("the signature served is not the stored pair's")
 	}
-	if snap, _, _ := twinOf(h).RemoteRoot(context.Background(), nil, h.Ref().ID, remoteRoot); !strings.Contains(snap.Refusal, strings.ToUpper(otherKey().fp)) {
-		t.Errorf("the refusal recorded: %q", snap.Refusal)
+	other := strings.ToUpper(otherKey().fp)
+	if why := heldRoot(h).Refusal; why.Code != errs.CodeRPMUpstreamSignatureInvalid || !strings.Contains(why.Detail, other) || !slices.Equal(why.Keys, []string{other}) {
+		t.Errorf("the refusal recorded: %+v; want the code and the key %s", why, other)
 	}
 	delete(rm.Docs, md+".asc")
 	if r := serve(t, h, md); r.Code != http.StatusOK || !bytes.Equal(r.Body.Bytes(), good[md]) {
@@ -182,6 +185,66 @@ func TestR_RPM_017_TheUpstreamKeysDecide(t *testing.T) {
 	h, _ = remoteWorld(forged, nil)
 	if r := serve(t, h, md); r.Code != http.StatusOK || !bytes.Equal(r.Body.Bytes(), forged[md]) {
 		t.Errorf("without keys = %d; want the upstream's pair", r.Code)
+	}
+}
+
+// heldRoot is what a remote holds of the tests' root.
+func heldRoot(h *formattest.Host) rows.RemoteRoot {
+	snap, _, _ := twinOf(h).RemoteRoot(context.Background(), nil, h.Ref().ID, remoteRoot)
+	return snap
+}
+
+// TestR_RPM_017_ARefusalEndsWithTheStateTheRemoteHolds: a refusal recorded while the upstream sent another key's pair is taken back once
+// the upstream answers with the stored pair again, and a change of the keys that verifies the stored pair leaves the time it was stored
+// (Q-RPM-27610). Milliseconds; a root of one package of a few hundred bytes.
+func TestR_RPM_017_ARefusalEndsWithTheStateTheRemoteHolds(t *testing.T) {
+	pkg := newRemotePkg("libfoo", "1.0", "1.el10", "x86_64")
+	good, forged := tree(upstreamKey(), pkg), tree(otherKey(), pkg)
+	md := remoteRoot + "/repodata/" + RepoMD
+	h, rm := remoteWorld(tree(upstreamKey(), pkg), keyMember(upstreamKey()))
+	read := func(step string) {
+		t.Helper()
+		if r := serve(t, h, md); r.Code != http.StatusOK || !bytes.Equal(r.Body.Bytes(), good[md]) {
+			t.Fatalf("%s: %d; want the stored pair", step, r.Code)
+		}
+	}
+	read("the first fill")
+	stored := heldRoot(h)
+	rm.Docs[md], rm.Docs[md+".asc"] = forged[md], forged[md+".asc"]
+	read("another key's pair")
+	if !heldRoot(h).Refusal.Set() {
+		t.Fatal("no refusal is recorded")
+	}
+	rm.Docs[md], rm.Docs[md+".asc"] = stored.RepoMD, stored.Signature
+	read("the stored pair again")
+	if snap := heldRoot(h); snap.Refusal.Set() || !snap.RefusedAt.IsZero() {
+		t.Errorf("the upstream answers with the stored pair again, the refusal stays: %+v", snap.Refusal)
+	}
+
+	keys, err := keysOf(keyMember(upstreamKey(), otherKey()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pair := fetchedPair{repoMD: stored.RepoMD, sig: stored.Signature, repoMDSum: stored.RepoMDSHA256, sigSum: stored.SignatureSHA256, fetchedAt: time.Now().Add(time.Hour)}
+	got, _, err := takeSnapshot(context.Background(), twinOf(h), h.Ref().ID, remoteRoot, keys, func(context.Context) (fetchedPair, error) { return pair, nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snap := heldRoot(h); !snap.FetchedAt.Equal(stored.FetchedAt) || snap.KeysSHA256 != keys.sum || got.KeysSHA256 != keys.sum {
+		t.Errorf("under new keys: stored at %s, want %s and the new keys", snap.FetchedAt, stored.FetchedAt)
+	}
+}
+
+// TestR_RPM_017_ARevisionIsATimeOrAName: createrepo_c's Unix seconds are the time the upstream wrote the root, a name of the upstream's own
+// and a number that is a date's digits are none (Q-RPM-27610). Microseconds, no data.
+func TestR_RPM_017_ARevisionIsATimeOrAName(t *testing.T) {
+	if at, ok := RevisionTime("1782210000"); !ok || at.Unix() != 1782210000 || at.Location() != time.UTC {
+		t.Errorf("1782210000 = %s, %v", at, ok)
+	}
+	for _, name := range []string{"", "10-stream", "10.3", "20261224", "4102444801", "-1"} {
+		if at, ok := RevisionTime(name); ok {
+			t.Errorf("%q = %s, want no time", name, at)
+		}
 	}
 }
 

@@ -6,7 +6,8 @@
 -- The stored snapshot of a root.
 SELECT repomd, repomd_sha256, signature, signature_sha256, keys_sha256, signed_by, revision,
        (extract(epoch FROM fetched_at) * 1000000)::bigint AS fetched_us, parsed_sha256, packages,
-       COALESCE((extract(epoch FROM refused_at) * 1000000)::bigint, 0)::bigint AS refused_us, refusal
+       COALESCE((extract(epoch FROM refused_at) * 1000000)::bigint, 0)::bigint AS refused_us, refusal,
+       refusal_code, refused_keys
   FROM rpm_remote_roots
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = sqlc.arg(root)::text;
 
@@ -21,13 +22,31 @@ VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(root)::text, sqlc.arg(repomd)::bytea
 ON CONFLICT (repo_id, root) DO UPDATE
    SET repomd = EXCLUDED.repomd, repomd_sha256 = EXCLUDED.repomd_sha256, signature = EXCLUDED.signature,
        signature_sha256 = EXCLUDED.signature_sha256, keys_sha256 = EXCLUDED.keys_sha256, signed_by = EXCLUDED.signed_by,
-       revision = EXCLUDED.revision, fetched_at = EXCLUDED.fetched_at, refused_at = NULL, refusal = ''
+       revision = EXCLUDED.revision, fetched_at = EXCLUDED.fetched_at, refused_at = NULL, refusal = '',
+       refusal_code = '', refused_keys = '{}'
  WHERE rpm_remote_roots.fetched_at <= EXCLUDED.fetched_at;
 
 -- name: RpmRemoteRefuseRoot :exec
--- Records why the last fetched pair of a root was not taken (R-RPM-017); the stored pair stays.
-UPDATE rpm_remote_roots SET refused_at = now(), refusal = sqlc.arg(refusal)::text
+-- Records why the last fetched pair of a root was not taken (R-RPM-017); the stored pair stays. refused_at is when the first of the
+-- pairs refused since the stored one was.
+UPDATE rpm_remote_roots
+   SET refused_at = COALESCE(refused_at, now()), refusal = sqlc.arg(refusal)::text, refusal_code = sqlc.arg(refusal_code)::text,
+       refused_keys = sqlc.arg(refused_keys)::text[]
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = sqlc.arg(root)::text;
+
+-- name: RpmRemoteClearRefusal :exec
+-- Takes a refusal back once the upstream answers the stored pair again, only while the snapshot is of those bytes.
+UPDATE rpm_remote_roots SET refused_at = NULL, refusal = '', refusal_code = '', refused_keys = '{}'
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = sqlc.arg(root)::text AND repomd_sha256 = sqlc.arg(repomd_sha256)::bytea;
+
+-- name: RpmRemoteRootStates :many
+-- What a remote holds of each root, by root, without the documents: the index state of a remote (api-and-ui.md R-API-090).
+SELECT root, revision, (extract(epoch FROM fetched_at) * 1000000)::bigint AS fetched_us,
+       COALESCE((extract(epoch FROM refused_at) * 1000000)::bigint, 0)::bigint AS refused_us, refusal, refusal_code, refused_keys
+  FROM rpm_remote_roots
+ WHERE repo_id = sqlc.arg(repo_id)::bigint
+ ORDER BY root
+ LIMIT sqlc.arg(lim)::int;
 
 -- name: RpmRemoteRootKeys :exec
 -- Records that the keys now in force verify the stored pair, only while the snapshot is of those bytes.

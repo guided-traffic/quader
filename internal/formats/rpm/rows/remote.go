@@ -1,6 +1,9 @@
 package rows
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 // RemoteRoot is the snapshot of one root of a remote's upstream tree (formats/rpm.md R-RPM-016, R-RPM-017, Q-RPM-55): repomd.xml and its
 // signature as the upstream sent them and as the remote serves them, what verified the pair, and the state of the rows parsed of it.
@@ -19,9 +22,38 @@ type RemoteRoot struct {
 	// ParsedSHA256 is the repomd.xml the rows were parsed of, zero before the first parse; Packages how many rows it wrote.
 	ParsedSHA256 [32]byte
 	Packages     int
-	// RefusedAt and Refusal say why the last pair fetched after this one was not taken; zero and "" when none was refused.
+	// RefusedAt and Refusal say since when and why no pair fetched after this one was taken; zero when none was refused.
 	RefusedAt time.Time
-	Refusal   string
+	Refusal   Refusal
+}
+
+// Refusal is why a fetched pair of a root was not taken (R-RPM-017).
+type Refusal struct {
+	// Code is the refusal's code: rpm_upstream_signature_invalid, or upstream_error for a repomd.xml that is refused itself.
+	Code string
+	// Detail is its sentence.
+	Detail string
+	// Keys are the keys the refused signature names, each by its fingerprint, or by its key ID where the packet names no fingerprint; none
+	// for a refusal that is not of the signature.
+	Keys []string
+}
+
+// Set reports whether a pair was refused.
+func (r Refusal) Set() bool { return r.Detail != "" }
+
+// Equal reports whether two refusals say the same.
+func (r Refusal) Equal(o Refusal) bool {
+	return r.Code == o.Code && r.Detail == o.Detail && slices.Equal(r.Keys, o.Keys)
+}
+
+// RootState is what a remote holds of a root, without its documents (api-and-ui.md R-API-090).
+type RootState struct {
+	Root     string
+	Revision string
+	// StoredAt is when the remote stored the pair it serves.
+	StoredAt  time.Time
+	RefusedAt time.Time
+	Refusal   Refusal
 }
 
 // Parsed reports whether the rows are of the stored repomd.xml.

@@ -922,7 +922,7 @@ describe('Repository edit form', () => {
       expect(sectionHeadings(plain.root)).not.toContain('Indexes');
     });
 
-    it('R-UI-291 R-DEB-014 a Debian remote shows the suites it holds in the section Indexes; a remote of another format is not asked', async () => {
+    it('R-UI-291 R-DEB-014 R-RPM-017 a Debian remote shows the suites it holds in the section Indexes, an RPM remote its folders; a remote of another format is not asked', async () => {
       const deb = await openIndex(DEB_FORMAT, 'remote', { refused: { reindex: true } });
       expect(sectionHeadings(deb.root)).toContain('Indexes');
       expect(indexHint(deb.root)).toBe('The suites fetched from the upstream, and the end of life of their releases.');
@@ -930,6 +930,8 @@ describe('Repository edit form', () => {
       expect(deb.root.querySelector('[data-testid="upstream-index-table"]')).not.toBeNull();
       expect(deb.root.querySelector('[data-testid="index-state-table"]')).toBeNull();
       expect(deb.root.querySelector('[data-testid="index-state-reindex"]')).toBeNull();
+      const rpm = await openIndex(RPM_FORMAT, 'remote', { refused: { reindex: true } });
+      expect(indexHint(rpm.root)).toBe('The folders fetched from the upstream, when each last changed, and why new metadata was refused.');
       const apk = await openIndex(APK, 'remote', { refused: { reindex: true } });
       expect(sectionHeadings(apk.root)).not.toContain('Indexes');
       expect(calls(apk)).not.toContain('state');

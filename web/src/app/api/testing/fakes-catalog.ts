@@ -215,6 +215,7 @@ export const GENERIC_FORMAT: FormatDescriptor = {
   mirror: false,
   mirrorReach: null,
   passThrough: true,
+  folderProbe: null,
   settingsSchema: null,
   wiki: false,
   unlistable: true,
@@ -258,6 +259,7 @@ export const CLAMAV_DEFINITIONS_FORMAT: FormatDescriptor = {
   mirror: false,
   mirrorReach: null,
   passThrough: false,
+  folderProbe: null,
   settingsSchema: null,
   wiki: false,
   unlistable: false,
@@ -571,6 +573,8 @@ export const RPM_FORMAT: FormatDescriptor = {
   displayName: 'RPM',
   // The settings page asks what an RPM remote stored of its upstream's signatures (Q-UI-2379).
   upstreamSignatures: true,
+  // The connection test of a tree's top asks repomd.xml in a folder of the tree (Q-RPM-27630).
+  folderProbe: 'repodata/repomd.xml',
   clients: [
     { id: 'dnf', displayName: 'DNF (dnf, yum)' },
     { id: 'zypper', displayName: 'zypper' },

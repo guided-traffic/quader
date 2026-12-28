@@ -49,6 +49,7 @@ type setupCase struct {
 	class      formats.Class
 	config     string
 	units      []string
+	unchecked  []string
 	url, root  string
 	anonymous  bool
 	wantRoots  []string
@@ -79,6 +80,16 @@ func setupCases() []setupCase {
 			wantRoots: []string{},
 		},
 		{
+			// Its upstream signs, and nothing checks it: the snippets say that the metadata rests on TLS (Q-RPM-27620).
+			name: "remote-other-unchecked", key: "rpm-mirror", class: formats.Remote, config: `{}`, url: "https://mirror.example.com/rocky/",
+			units: []string{"10/AppStream/x86_64/os", "10/BaseOS/x86_64/os"}, unchecked: []string{"10/BaseOS/x86_64/os"}, wantRoots: []string{},
+		},
+		{
+			// What it holds is not signed: there is nothing to say.
+			name: "remote-other-unsigned", key: "rpm-mirror", class: formats.Remote, config: `{}`, url: "https://mirror.example.com/rocky/",
+			units: []string{"10/BaseOS/x86_64/os"}, wantRoots: []string{},
+		},
+		{
 			// A remote of openSUSE whose upstream keys an administrator removed: zypper still checks the metadata with the key every
 			// openSUSE machine trusts (Q-RPM-79).
 			name: "remote-opensuse-no-keys", key: "rpm-opensuse", class: formats.Remote, config: `{}`,
@@ -101,13 +112,13 @@ func setupCases() []setupCase {
 
 // TestR_RPM_025_TheSnippetsOfEveryClassAndPreset renders the snippets of dnf and zypper for a local of depth 0, of depth 2 with roots,
 // with a folder of the clients' variables and with none yet, one open to anonymous readers, a virtual, a remote of no preset, one of
-// each preset with its keys and one of openSUSE without, against goldens in testdata/setup (go test -run TestR_RPM_025 -update-setup
-// rewrites them). It holds what SetupFacts
+// each preset with its keys, one of openSUSE without, and one of no keys whose upstream signs and one whose upstream does not
+// (Q-RPM-27620), against goldens in testdata/setup (go test -run TestR_RPM_025 -update-setup rewrites them). It holds what SetupFacts
 // offers (Q-RPM-72): the folders a reader picks from and the first of them in the address. Strings, milliseconds.
 func TestR_RPM_025_TheSnippetsOfEveryClassAndPreset(t *testing.T) {
 	f := New()
 	for _, c := range setupCases() {
-		facts := f.SetupFacts(formats.SetupRepo{Class: c.class, URL: c.url, Config: json.RawMessage(c.config), Units: c.units, Root: c.root})
+		facts := f.SetupFacts(formats.SetupRepo{Class: c.class, URL: c.url, Config: json.RawMessage(c.config), Units: c.units, Unchecked: c.unchecked, Root: c.root})
 		if !slices.Equal(facts.Roots, c.wantRoots) || (facts.Roots == nil) != (c.wantRoots == nil) {
 			t.Errorf("%s: roots %q, want %q", c.name, facts.Roots, c.wantRoots)
 		}
@@ -151,7 +162,7 @@ var credentialLine = regexp.MustCompile(`^printf '(user = "%s:%s"\\n|username=%s
 func TestR_RPM_025_NoSnippetPutsTheTokenInAURL(t *testing.T) {
 	f := New()
 	for _, c := range setupCases() {
-		facts := f.SetupFacts(formats.SetupRepo{Class: c.class, URL: c.url, Config: json.RawMessage(c.config), Units: c.units})
+		facts := f.SetupFacts(formats.SetupRepo{Class: c.class, URL: c.url, Config: json.RawMessage(c.config), Units: c.units, Unchecked: c.unchecked})
 		d := formats.SetupData{RegistryURL: setupBase + c.key + "/", Project: "web", Key: c.key, RequiresAuth: true, Facts: facts.Facts}
 		for _, tpl := range formats.SetupTemplatesOf(f, c.class) {
 			for _, line := range strings.Split(renderSetup(t, tpl, d), "\n") {

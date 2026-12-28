@@ -430,7 +430,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
   /**
    * A repository whose index state the page asks for: a local or virtual one of a format with `indexState` in the catalog (R-API-090), in
    * the settings or, for a holder of `manage`, the consumer view, and a remote one of a format whose remotes name what they hold of their
-   * upstream (`upstreamWords`, Q-DEB-30090). Whether it has one is the read's answer (`indexRead`).
+   * upstream (`upstreamWords`, Q-DEB-30090, Q-RPM-27610). Whether it has one is the read's answer (`indexRead`).
    */
   private readonly indexCandidate = computed(() => {
     const format = this.formatEntry();

@@ -17,8 +17,8 @@ holds about twice a whole Fedora release. A version is named by its `<EVR>`:
 
 **Set up client** has two tabs: **DNF**, also for yum, and **zypper**. **Folder** offers the
 repository's folders, the one published last in the field; any other can be typed with dnf's variables (`$releasever`, `$basearch`). The
-snippet fetches the repository's key once into `/etc/pki/rpm-gpg/`, writes the `.repo` file readable by root alone, and adds the
-token from `QUADER_TOKEN` without showing it on a command line.
+snippet fetches the repository's key into `/etc/pki/rpm-gpg/`, writes the `.repo` file readable by root alone and adds the
+token from `QUADER_TOKEN`, never on a command line.
 
 ![Set up client of a local RPM repository: the folder el10/aarch64 chosen, the key fetched into a file and the .repo file that names the folder](../shots/setup-rpm.light.webp)
 
@@ -38,7 +38,7 @@ metadata_expire=300
 |---|---|
 | `repo_gpgcheck=1`, `gpgcheck=0` (local and virtual) | Quader signs each folder's metadata, which name every package's SHA-256; your own packages are often unsigned |
 | `repo_gpgcheck=1`, `gpgcheck=1` (remote of Rocky Linux, AlmaLinux, CentOS Stream, openSUSE) | the upstream's keys, which Quader serves as the repository's key file |
-| `repo_gpgcheck=0`, `gpgcheck=1` (remote of Fedora, EPEL, or of another upstream without keys) | their metadata are unsigned, or signed by a key Quader does not hold; each package is checked with the key the distribution's release package installs |
+| `repo_gpgcheck=0`, `gpgcheck=1` (remote of Fedora, EPEL, or of another upstream without keys) | their metadata are unsigned, or signed by a key Quader does not hold, which a comment in the snippet says; each package is checked with the key the distribution's release package installs |
 | zypper: `repo_gpgcheck=1`, `pkg_gpgcheck=1` (remote of openSUSE whose upstream keys were removed) | openSUSE signs its metadata with the key every openSUSE system trusts |
 | `skip_if_unavailable=0` | dnf5 would otherwise skip a failing repository and report "No match for argument" |
 | `metadata_expire=300` | a new package is seen within five minutes |
@@ -51,7 +51,7 @@ A next key needs a recent sign-in. Clients refetch the key file before the promo
 ## Create a repository
 
 **New RPM repository** asks the class and the key. A local repository's **Folder depth** stands in **Advanced settings**. A remote offers
-**Rocky Linux**, **AlmaLinux**, **CentOS Stream**, **Fedora**, **EPEL** and **openSUSE** with one click; **Test connection** reads a
+**Rocky Linux**, **AlmaLinux**, **CentOS Stream**, **Fedora**, **EPEL** and **openSUSE**; **Test connection** reads a
 folder's `repomd.xml` and checks its signature. A virtual asks its **Members**, **Paths of remote members** once a remote member is
 chosen, and its **Deployment target**.
 
@@ -59,33 +59,36 @@ The stage **Signature** of **Test connection**, for any other remote:
 
 | The upstream | **Upstream keys** (in **Advanced settings**) | The stage |
 |---|---|---|
-| signs its `repomd.xml` | empty | fails: the metadata would be checked by TLS alone. Where the upstream publishes its key, the stage shows it; compare its fingerprint with the vendor's, then **Use this key** puts it in the field and tests again. **Enter the keys yourself** opens the field |
+| signs its `repomd.xml` | empty | fails, and shows the key the upstream publishes: compare its fingerprint with the vendor's, then **Use this key**, or **Enter the keys yourself** |
 | signs its `repomd.xml` | a key that verifies it | passes and names the key |
 | signs nothing | empty | passes |
 
-Where Quader ships a well-known registry's key, the stage offers it first;
-openSUSE's file holds an expired copy.
+At the top of a mirror's tree the test fails: enter a folder such as `10/BaseOS/x86_64/os` and choose **Try a folder**.
+
+A key Quader ships is offered first; openSUSE's file holds an expired copy.
+
+A remote's **Indexes** list its folders with **Revision** and **Last change**. RPM metadata never expire: an old revision may mean a stale
+mirror. **Update refused** says why; clients keep the stored state. For a vendor's new key, compare the
+fingerprint, then add it to the **Upstream keys**.
 
 A remote answers `502` for metadata that send dnf to another server (`createrepo_c --baseurl`), for a package list whose zchunk form
 differs from the plain one, and for a `comps.xml`, `updateinfo.xml` or `modules.yaml` that is not one.
 
-A package whose metadata Quader cannot read is left out; the log says why.
-
-SQLite databases pass unread; the yum of Enterprise Linux 7 and older is not supported.
+A package whose metadata Quader cannot read is left out; the log says why. The yum of Enterprise Linux 7 and older is not
+supported.
 
 Beside packages it serves what `repomd.xml` names, key files, `.treeinfo` and `.discinfo`. Fetch others (boot images) through
 a [generic](files-remote-and-virtual.md) remote.
 
-A saved remote without **Upstream keys** whose upstream signs says so in its settings under **Upstream** once it fetched
-metadata: **Test the connection** offers the key.
-Paste the vendor's key file as published: one valid key is enough, expired ones are passed over. Weak keys (RSA, DSA below 2048 bits)
+A saved remote without **Upstream keys** whose upstream signs says so under **Upstream** once it fetched metadata.
+Paste the vendor's key file: one valid key is enough, expired ones are passed over. Weak keys (RSA, DSA below 2048 bits)
 are refused.
 
-Have all its keys expired, look for a newer file. Only for an archive that no longer changes, switch on
+If all have expired, look for a newer file; only for an unchanging archive, switch on
 **Accept signatures of expired keys**: they verify what they signed while valid.
 
 The tab **Upstream** lists the folders a lookup reads (a preset's, else the address), **Read the index** beside each unread one. A
-typed lookup reads them in turn until one lists the package, charged to you, and names a folder that failed; **Try again** reads it.
+typed lookup reads them in turn until one lists the package, charged to you; **Try again** reads a folder that failed.
 **Read another root** takes a path such as `10/HighAvailability/x86_64/os`.
 
 **Upload package** on a local repository's page asks for the file and the folder, offers the known ones and refuses one above the
@@ -96,7 +99,7 @@ depth. **Indexes** in the settings lists each folder's state and offers **Rebuil
 | Tab | What it shows |
 |---|---|
 | **Files** | each `.rpm` with its folder; source packages too |
-| **Details** | the description; **Dependencies**, the requirements and provides of the package it is described by, named with its architecture; the five newest changelog entries; **Package details** with architectures, build time, source package, installed size, vendor, packager and group |
+| **Details** | the description; **Dependencies**, the requirements and provides of the package it is described by, named with its architecture; the five newest changelog entries; **Package details** such as architectures, build time, source package and vendor |
 | **Signatures** | the package's header signature and the key that made it: **Verified · public** for a package of Rocky Linux, AlmaLinux 9 and 10, CentOS Stream, openSUSE Tumbleweed and Leap; a remote's own **Upstream keys** match a signature and trust no signer |
 
 A remote's version shows name and files, not details. A package Quader cannot read is listed by its file name, with the
@@ -109,9 +112,9 @@ versions it exposes, signed with the repository's key, so `.repo` and key file s
 
 - Versions compare as rpm compares them: `<2.0` hides every release of 2.0, `>=1:0` keeps epoch 1 and above.
 - A hidden package answers `404`. Groups, advisories and modules are not served there: `dnf group list` and `dnf updateinfo` find none.
-- A remote is exposed whole: a rule on it takes no names or versions. To offer part of a distribution, narrow a virtual repository over it.
-- Without cache fill (the default of a further endpoint) a virtual repository lists only the remote packages its cache holds.
-  A package fetched once through the default endpoint shows up within the virtual repository's
+- A remote is exposed whole; to offer part of a distribution, narrow a virtual repository over it.
+- Without cache fill (the default of a further endpoint) a virtual repository lists only cached remote packages.
+  One fetched through the default endpoint shows up within the virtual repository's
   `virtual.mergedMetadataTtlSeconds`, at most an hour, at dnf's next metadata refresh.
 
 On any endpoint, a reader who may not fill a remote member (`remote.cacheFillAction: deploy` without Deploy on it) gets metadata that list
@@ -130,7 +133,7 @@ The metadata such an endpoint or reader gets are cut at the request. A replica k
 
 The default of 256 MiB keeps all three; every format and endpoint shares it. More needs a larger
 `packages.resources.limits.memory`; the chart refuses a limit the caches would fill. A cut of EPEL's size holds about 150 MiB of heap.
-Several at once can end in `503 server_busy`: add `packages` replicas or memory
+Against `503 server_busy`, add `packages` replicas or memory
 ([Scale the roles](../operate/maintenance.md#scale-the-roles)).
 
 ## Vulnerabilities and cleanup

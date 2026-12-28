@@ -410,6 +410,9 @@ func capabilityReference(all []formatFacts) ([]byte, error) {
 			if f.d.ProbeFallbackPath != "" {
 				return code(f.d.ProbePath) + ", else " + code(f.d.ProbeFallbackPath)
 			}
+			if f.d.ProbeInFolders {
+				return code(f.d.ProbePath) + ", also in a folder below the address"
+			}
 			return code(f.d.ProbePath)
 		}},
 		caps("Token handshake", func(f formatFacts) bool { return f.c.Remote.Auth != nil }),

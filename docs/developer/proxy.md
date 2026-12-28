@@ -217,7 +217,8 @@ A format's own stages follow (`formats.ProbeStager`, Q-ARCH-1462): each gets the
 stage before carried, and `Fetch`, a GET below the upstream through the test's client (a path, with a query after its `?` where it has
 one) whose `request` and `status` become the stage's facts and whose answer its exchange; `Fetch` streams the body to the format's writer, keeps its first 64 KiB and ends at 1 GiB
 (`maxStageFetchBytes`). `Facts.ProbeFallbackPath` is asked when the probe path answers `404` or `410`; the fact `probePath` names the
-document that answered. `Settings` are the format's settings of the test's body, so a stage checks with the keys of a form that is not
+document that answered. `Facts.ProbeInFolders` lets the test's `path` name the probe path in a folder below the URL, for an upstream whose
+URL is the top of a tree (RPM, Q-RPM-27630; `ProbePath` of [repository/upstream.go](../../internal/repository/upstream.go)). `Settings` are the format's settings of the test's body, so a stage checks with the keys of a form that is not
 saved yet (Q-ARCH-1492). CRAN's `index` and `file`, VS Code extensions' `registry` and `extension` and Hex's `keys` and `names` and RubyGems' `index` are
 the stages built ([cran/probe_hint.go](../../internal/formats/cran/probe_hint.go), [vsx/probe_hint.go](../../internal/formats/vsx/probe_hint.go),
 [hex/probe_hint.go](../../internal/formats/hex/probe_hint.go), [rubygems/probe_hint.go](../../internal/formats/rubygems/probe_hint.go)).

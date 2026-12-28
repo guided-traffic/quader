@@ -17439,6 +17439,31 @@ configuration: a number an operator would have to know.
 **Spec:** [usage-and-limits.md](spec/usage-and-limits.md) R-LIM-015, Q-LIM-17251; [repositories-and-proxy.md](spec/repositories-and-proxy.md)
 R-REPO-062.
 
+### ADR-935 · The format contract gains a remote's units in the setup and a probe asked in folders
+
+**Status:** Decided by the development agent on 2026-12-28, building package GAP-31
+([Q-RPM-27620](spec/formats/rpm.md#q-rpm-27620--the-setup-of-a-remote-without-keys-says-what-its-metadata-rests-on),
+[Q-RPM-27630](spec/formats/rpm.md#q-rpm-27630--the-connection-test-of-a-trees-top-takes-a-folder-of-the-tree)). An addition:
+`ContractVersion` stays where it stands.
+
+**Context.** The setup snippets of a remote knew its settings and nothing of what it stores, so they could not say that a signing
+upstream's metadata goes unchecked. The upstream test took a file to try only of a format without package names, so the top of an RPM tree
+could not be tested.
+
+**Decision.** `SetupRepo.Units` holds a remote's units of its upstream's index too, and the new field `SetupRepo.Unchecked` those whose
+stored signature no key checks. The new fact `catalog.Facts.ProbeInFolders` says that the test may ask `ProbePath` in a folder below the URL;
+`Register` refuses it without a probe path and for a format without package names. The descriptor names that file as `folderProbe`.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the two fields. RPM uses both. No other format changes: a `SetupFacter`
+that reads no remote's units keeps its answer.
+
+**Alternatives considered.** The format reading its own rows in `SetupFacts`: the capability is a function of its input, without a context
+or a store. A boolean **signs** in place of the units: the snippets could not tell a remote that holds nothing yet from one whose upstream
+signs nothing.
+
+**Spec:** [spec/formats/rpm.md](spec/formats/rpm.md) R-RPM-018, R-RPM-025; [spec/architecture.md](spec/architecture.md) R-ARCH-008;
+[spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-024.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -23446,10 +23471,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-132 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+135 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 132 questions</summary>
+<summary>Q-RPM: 135 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23585,6 +23610,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-20090](spec/formats/rpm.md#q-rpm-20090--a-cached-package-no-row-names-is-identified-by-its-header) | A cached package no row names is identified by its header | Decided by the development agent on 2026-12-26 | (b). | [ADR-924](#adr-924--a-formats-fill-hook-may-run-only-for-an-artifact-the-metadata-do-not-list) |
 | [Q-RPM-20100](spec/formats/rpm.md#q-rpm-20100--before-a-fetch-a-block-on-the-file-names-version-waits-for-the-stored-file) | Before a fetch, a block on the file name's version waits for the stored file | Decided by the development agent on 2026-12-26 | (c). | — |
 | [Q-RPM-20110](spec/formats/rpm.md#q-rpm-20110--a-cached-package-whose-header-does-not-read-is-stored-and-marked) | A cached package whose header does not read is stored and marked | Decided by the development agent on 2026-12-26 | (c). | — |
+| [Q-RPM-27610](spec/formats/rpm.md#q-rpm-27610--a-remote-names-the-folders-it-holds-with-their-revision-and-a-refusal) | A remote names the folders it holds, with their revision and a refusal | Decided by the development agent on 2026-12-28 (package GAP-31) | (a) The list `upstream` of `GET …/index`, as Debian's remotes answer it (Q-DEB-30090), with the member `rpm` of a root | — |
+| [Q-RPM-27620](spec/formats/rpm.md#q-rpm-27620--the-setup-of-a-remote-without-keys-says-what-its-metadata-rests-on) | The setup of a remote without keys says what its metadata rests on | Decided by the development agent on 2026-12-28 (package GAP-31) | (a), by what the remote stores; the setup asks no upstream. | [ADR-935](#adr-935--the-format-contract-gains-a-remotes-units-in-the-setup-and-a-probe-asked-in-folders) |
+| [Q-RPM-27630](spec/formats/rpm.md#q-rpm-27630--the-connection-test-of-a-trees-top-takes-a-folder-of-the-tree) | The connection test of a tree's top takes a folder of the tree | Decided by the development agent on 2026-12-28 (package GAP-31) | (a) `path` of the test ([Q-REPO-546](spec/repositories-and-proxy.md#q-repo-546--the-upstream-test-of-a-format-without-package-names-can-try-one-file-below-the-url)) opened to RPM, for `repodata/repomd.xml` in a folder and nothing else | [ADR-935](#adr-935--the-format-contract-gains-a-remotes-units-in-the-setup-and-a-probe-asked-in-folders) |
 
 </details>
 
@@ -24509,10 +24537,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1291 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1293 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1291 questions</summary>
+<summary>Q-UI: 1293 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25807,6 +25835,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-7500](spec/api-and-ui.md#q-ui-7500--a-debian-packages-scripts-are-one-note-and-a-closed-row-each) | A Debian package's scripts are one note and a closed row each | Decided by the development agent on 2026-12-26 | (a) Its first 40 lines (4,000 characters), then **Show the whole script (212 lines)** in place | — |
 | [Q-UI-13410](spec/api-and-ui.md#q-ui-13410--every-suggestion-that-only-resembles-the-text-says-similar-name) | Every suggestion that only resembles the text says Similar name | Decided by the development agent on 2026-12-27 | (a). | — |
 | [Q-UI-20610](spec/api-and-ui.md#q-ui-20610--a-lookup-names-the-levels-it-left-out-and-the-tab-reads-a-root-or-directory-it-does-not-list) | A lookup names the levels it left out, and the tab reads a root or directory it does not list | Decided by the development agent on 2026-12-27 | — | [ADR-931](#adr-931--a-miss-names-every-level-whose-index-is-not-read-and-the-format-contract-rises-to-38) |
+| [Q-UI-28100](spec/api-and-ui.md#q-ui-28100--an-rpm-remotes-folders-show-a-refusal-in-their-state) | An RPM remote's folders show a refusal in their state | Decided by the development agent on 2026-12-28 (package GAP-31) | (a) Columns of their own: **Folder**, **Revision**, **Last change**, **State** | — |
+| [Q-UI-28110](spec/api-and-ui.md#q-ui-28110--the-failed-test-of-a-trees-top-offers-a-folder-to-try) | The failed test of a tree's top offers a folder to try | Decided by the development agent on 2026-12-28 (package GAP-31) | (a) The offer of Q-UI-2009 under the failed stage, in the format's words: **Folder below the address**, **Try a folder** | — |
 
 </details>
 

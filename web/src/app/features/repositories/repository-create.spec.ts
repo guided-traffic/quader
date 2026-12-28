@@ -717,6 +717,33 @@ describe('The creation form of a repository', () => {
     expect(text($(r, '[data-testid="upstream-try-file"]'))).not.toContain('Name a file below it');
   });
 
+  it('R-RPM-018 the top of an RPM tree offers Try a folder, and Use this key tests that folder again', async () => {
+    const url = 'https://mirror.example.com/rocky/';
+    const r = await openForm('rpm', {
+      formats: [GENERIC_FORMAT, RPM_FORMAT],
+      setup: (fake) =>
+        (fake.upstreamTestResult = upstreamTestFailed(upstreamTestPassed(url, 'none'), 'format', 'rpm_root_absent', {
+          exchange: { method: 'GET', url: `${url}repodata/repomd.xml`, status: 404, header: [], body: 'Not Found', bodyCut: false },
+        })),
+    });
+    await chooseClass(r, 'remote');
+    type($(r, '#f-remote-url'), url);
+    await settle(r.fixture);
+    button(r.root, 'Test connection').click();
+    await settle(r.fixture);
+    expect(text($(r, '[data-stage="format"] [data-testid="upstream-try-file"]'))).toContain('Folder below the address');
+    type($(r, '#f-remote-test-path'), '/10/BaseOS/x86_64/os/');
+    await settle(r.fixture);
+    r.fake.upstreamTestResult = rpmUpstreamTest(`${url}10/BaseOS/x86_64/os/`, 'missing');
+    button(r.root, 'Try a folder').click();
+    await settle(r.fixture);
+    button(r.root, 'Use this key').click();
+    await settle(r.fixture);
+    const asked = r.fake.upstreamTests as { path?: string; remote: { url?: string } }[];
+    expect(asked.map((t) => t.path)).toEqual([undefined, '10/BaseOS/x86_64/os/repodata/repomd.xml', '10/BaseOS/x86_64/os/repodata/repomd.xml']);
+    expect(asked.map((t) => t.remote.url)).toEqual([url, url, url]);
+  });
+
   it('R-GENERIC-031 the member picker of a generic virtual lists the repositories of every format with their format, and starts read-only', async () => {
     const r = await openForm('generic', {
       setup: (fake) =>

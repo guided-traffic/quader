@@ -10829,6 +10829,7 @@ paths:
                     defaultMaxArtifactBytes: null
                     patternSubject: path
                     packageNames: false
+                    folderProbe: null
                     sourceAccess: false
                     pathPatterns: true
                     priorityMembers: false
@@ -20799,8 +20800,8 @@ paths:
         `probe_not_found`). The test reads and writes no circuit state (R-REPO-029) and is answered by the replica that received it:
         with a `sourceNetwork`, the address that replica bound is a fact of **address**. A repository that is not remote answers
         `422 not_applicable`. The optional body's `path` names a file below the URL that the probe asks in place of the URL, for a
-        format without package names only (Q-REPO-546); another format answers `422 validation_failed` at `/path`. Counts against the
-        caller's budget of upstream tests (`429` with `Retry-After`).
+        format without package names or with a `folderProbe` (Q-REPO-546); another format answers `422 validation_failed` at `/path`. Counts
+        against the caller's budget of upstream tests (`429` with `Retry-After`).
 
         The answer is `text/event-stream`: `start` (a `ConnectionTestStart`), one `stage` per stage as it is decided (a
         `ConnectionTestStage`), then `done` (the whole `ConnectionTestResult`). A comment line is written every 15 s while a stage
@@ -20870,7 +20871,7 @@ paths:
         and every rule of R-REPO-008 checked (`422` lists the violations, before the stream). Secret values in the body
         are used for this test and stored nowhere; `{"set": true}` refers to a stored value and has
         nothing to refer to here. `path` is a file below the URL to ask in place of it, for a format without
-        package names only (Q-REPO-546). The stages and the stream are those of `testRepositoryUpstream`.
+        package names or with a `folderProbe` (Q-REPO-546). The stages and the stream are those of `testRepositoryUpstream`.
       x-quader-ci: provisioning
       x-quader-permission:
         permission: repositories:write-config
@@ -28990,8 +28991,9 @@ paths:
         `index_wait_max` has passed, at most nine tenths of `api.handler_timeout`, and reports the state either way; a number above
         the unit's `changeSeq`, which no build publishes, is not waited for (Q-API-628). A virtual
         repository has no change number to wait for. The wait holds no transaction. A remote Debian repository, whose index is its
-        upstream's, answers no unit and in `upstream` the suites it holds a release of, each with its end of life (Q-DEB-30090); it has no
-        change number to wait for either. Any other remote repository and a repository of a format
+        upstream's, answers no unit and in `upstream` the suites it holds a release of, each with its end of life (Q-DEB-30090), and a remote RPM
+        repository the roots it holds, each with its revision, when it was stored and why the upstream's newest metadata were refused
+        (Q-RPM-27610); neither has a change number to wait for. Any other remote repository and a repository of a format
         that builds no index answer `422 not_applicable`, and so does a repository that keeps no index of its own by the rule
         `getRepositoryReindex` answers with: a virtual apk repository, which merges its members at each request (Q-REPO-682). Needs
         `read` on the repository.
@@ -44276,7 +44278,7 @@ components:
     # >>> M1 repository
     FormatDescriptor:
       type: object
-      required: [name, classes, clients, layout, protocolBasePath, upstreamPresets, defaultMetadataTtlSeconds, defaultNotFoundTtlSeconds, defaultMaxArtifactBytes, patternSubject, packageNames, sourceAccess, pathPatterns, priorityMembers, pinsAndClaims, checksumSidecars, vulnerabilityScanning, yanks, copies, renames, mirror, mirrorReach, passThrough, wiki, unlistable, systemOnly, namespaces, signatureKinds, signingKeys, indexState, reindex, upstreamSignatures, refusedKeys, refusedKeysReason, settingsSchema]
+      required: [name, classes, clients, layout, protocolBasePath, upstreamPresets, defaultMetadataTtlSeconds, defaultNotFoundTtlSeconds, defaultMaxArtifactBytes, patternSubject, packageNames, folderProbe, sourceAccess, pathPatterns, priorityMembers, pinsAndClaims, checksumSidecars, vulnerabilityScanning, yanks, copies, renames, mirror, mirrorReach, passThrough, wiki, unlistable, systemOnly, namespaces, signatureKinds, signingKeys, indexState, reindex, upstreamSignatures, refusedKeys, refusedKeysReason, settingsSchema]
       properties:
         name:
           type: string
@@ -44336,6 +44338,13 @@ components:
             Whether the format's content has package names (repositories-and-proxy.md Q-REPO-545). `false` for the generic format: a remote
             of it is narrowed by path sections of its delivery rules, has no catalogue, and answers `422 not_applicable` to what names a
             package (a request, a download ahead, a sync); its upstream test takes a `path`.
+        folderProbe:
+          type: [string, "null"]
+          maxLength: 1024
+          description: |
+            The file the upstream test of the format asks, where the test may name the folder below the URL that holds it: RPM's
+            `repodata/repomd.xml`, which every root of a tree has and the top of a tree has not (formats/rpm.md Q-RPM-27630). The test's
+            `path` is then `<folder>/` and this file. Null for a format whose test names no folder.
         sourceAccess:
           type: boolean
           description: |
@@ -50079,9 +50088,11 @@ components:
       example: v1.2/tool.tar.gz
       description: |
         A file below the upstream URL that the probe asks in place of the URL (R-REPO-024, Q-REPO-546): the canonical path, its
-        segments separated by single slashes, without a leading or trailing slash (`422 invalid_path` otherwise). Only a format without
-        package names takes it, whose URL is a folder that many file servers answer with `403` or `404`; another format answers
-        `422 validation_failed` at `/path`. The stages are the same, about the file named.
+        segments separated by single slashes, without a leading or trailing slash (`422 invalid_path` otherwise). A format without
+        package names takes any file, since its URL is a folder that many file servers answer with `403` or `404`. A format with a
+        `folderProbe` (RPM) takes that file in a folder below the URL (`10/BaseOS/x86_64/os/repodata/repomd.xml`; `422 invalid_path`
+        for any other), since its URL may be the top of a tree. Another format answers `422 validation_failed` at `/path`. The stages
+        are the same, about the file named.
     # <<< M2 proxy
     #
     # >>> M2 virtual
@@ -58121,8 +58132,8 @@ components:
           maxItems: 1000
           description: |
             A remote repository whose format says what it holds of its upstream's index (Q-DEB-30090): a Debian remote's suites, by name, of
-            which it stores the release document now. `units` is empty then, since the index is the upstream's. Absent for a local or
-            virtual repository.
+            which it stores the release document now, or an RPM remote's roots, by name, of which it stores the `repomd.xml` (Q-RPM-27610).
+            `units` is empty then, since the index is the upstream's. Absent for a local or virtual repository.
           items:
             $ref: "#/components/schemas/IndexUpstreamUnit"
     IndexUpstreamUnit:
@@ -58133,11 +58144,15 @@ components:
         unit:
           type: string
           maxLength: 1024
-          description: The unit's name, a Debian suite (`bookworm-security`); a flat repository's directory, empty at the address itself.
+          description: |
+            The unit's name: a Debian suite (`bookworm-security`), a flat repository's directory, an RPM root
+            (`10/BaseOS/x86_64/os`); empty at the address itself.
         publishedAt:
           type: string
           format: date-time
-          description: The time the upstream dated the stored state with (a Debian `Release`'s `Date`).
+          description: |
+            The time the upstream dated the stored state with: a Debian `Release`'s `Date`, the revision of an RPM root's `repomd.xml` where
+            it is a time.
         storedAt:
           type: string
           format: date-time
@@ -58145,6 +58160,51 @@ components:
         release:
           # As in DebIndexUnit: the release of Debian or Ubuntu the suite's codename names with its end of life; absent for another name.
           $ref: "#/components/schemas/VulnerabilityRuntime"
+        rpm:
+          $ref: "#/components/schemas/RpmUpstreamUnit"
+    RpmUpstreamUnit:
+      type: object
+      description: What an RPM root adds to what a remote repository holds of it (formats/rpm.md Q-RPM-27610).
+      required: [revision]
+      properties:
+        revision:
+          type: string
+          maxLength: 1024
+          description: |
+            The revision the stored `repomd.xml` names, as the upstream wrote it: the Unix time it was built at, unless the upstream names
+            its states itself (`10-stream`). Empty for one that names none.
+        refusal:
+          $ref: "#/components/schemas/RpmUpstreamRefusal"
+    RpmUpstreamRefusal:
+      type: object
+      description: |
+        Why a remote repository does not take the newest metadata of an RPM root and serves the stored ones (formats/rpm.md R-RPM-017).
+        Absent while the upstream answers the stored state.
+      required: [since, code, detail, keys]
+      properties:
+        since:
+          type: string
+          format: date-time
+          description: When Quader refused the first of the states the upstream sent after the stored one.
+        code:
+          type: string
+          maxLength: 64
+          description: |
+            `rpm_upstream_signature_invalid`, no key of `rpm.upstreamKeys` verifies them, or `upstream_error`, the `repomd.xml` does not
+            read or sends clients to another server.
+        detail:
+          type: string
+          maxLength: 2048
+          description: The refusal in a sentence.
+        keys:
+          type: array
+          maxItems: 8
+          description: |
+            The keys the refused signature names, each by its fingerprint, or by its key ID (16 digits) where the signature names no
+            fingerprint. Empty for a refusal of another kind and for metadata without a signature.
+          items:
+            type: string
+            maxLength: 128
     IndexUnit:
       type: object
       description: |

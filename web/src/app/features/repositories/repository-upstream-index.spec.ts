@@ -1,7 +1,7 @@
 import { onTestFinished, vi } from 'vitest';
 import { IndexState, IndexStateApi } from '../../api/index-state-api';
 import { ApiError } from '../../api/problem';
-import { DEB_FORMAT } from '../../api/testing/fakes-catalog';
+import { DEB_FORMAT, RPM_FORMAT } from '../../api/testing/fakes-catalog';
 import { FakeIndexStateApi } from '../../api/testing/fakes-index-state';
 import { LIVE_SLOW_MS } from '../../core/live-refresh';
 import { buttonByText, expectAccessible, renderScreen, settle, text } from '../../testing/screen';
@@ -26,9 +26,36 @@ const HELD: IndexState = {
   ],
 };
 
-async function render(index: IndexState, failure: ApiError | null = null) {
+const FINGERPRINT = '6A3F0C1E9B2D4F8A7C5E1D3B9F0A2C4E6B8D0F12';
+const ROOTS: IndexState = {
+  units: [],
+  upstream: [
+    {
+      unit: '10/AppStream/x86_64/os',
+      publishedAt: '2026-12-20T04:10:00Z',
+      storedAt: '2026-12-20T05:00:00Z',
+      rpm: {
+        revision: '1797739800',
+        refusal: {
+          since: '2026-12-27T06:10:00Z',
+          code: 'rpm_upstream_signature_invalid',
+          detail: `No key verifies it; the signature names the key ${FINGERPRINT}.`,
+          keys: [FINGERPRINT, '6B8D0F126A3F0C1E'],
+        },
+      },
+    },
+    { unit: '10/BaseOS/x86_64/os', storedAt: '2026-12-27T06:11:00Z', rpm: { revision: '10-stream' } },
+    {
+      unit: '',
+      storedAt: '2026-12-27T06:12:00Z',
+      rpm: { revision: '', refusal: { since: '2026-12-27T07:00:00Z', code: 'upstream_error', detail: 'repomd.xml is not XML.', keys: [] } },
+    },
+  ],
+};
+
+async function render(index: IndexState, failure: ApiError | null = null, format = DEB_FORMAT) {
   const r = await renderScreen(RepositoryUpstreamIndex, {
-    inputs: { key: 'web/deb-remote', format: DEB_FORMAT },
+    inputs: { key: 'web/remote', format },
     setup: (get) => {
       const fake = get(IndexStateApi) as FakeIndexStateApi;
       fake.index = index;
@@ -77,9 +104,32 @@ describe('Suites a remote repository holds', () => {
     expect(r.root.querySelectorAll('tbody tr')).toHaveLength(3);
   });
 
+  it('R-UI-291 R-RPM-017 names each folder of an RPM remote with its revision, its last change and why newer metadata was refused', async () => {
+    const { r } = await render(ROOTS, null, RPM_FORMAT);
+    expect([...r.root.querySelectorAll('thead th')].map((h) => text(h).replace(/info$/, ''))).toEqual(['Folder', 'Revision', 'Last change', 'State']);
+    expect([...r.root.querySelectorAll('tbody th')].map((h) => text(h))).toEqual(['10/AppStream/x86_64/os', '10/BaseOS/x86_64/os', 'Top level']);
+    const cells = (n: number) => [...r.root.querySelectorAll(`tbody tr td:nth-of-type(${n})`)];
+    expect(cells(1).map((c) => c.querySelector('time')?.getAttribute('datetime') ?? text(c))).toEqual(['2026-12-20T04:10:00Z', '10-stream', '–']);
+    const [refused, accepted, unusable] = cells(3) as [Element, Element, Element];
+    expect(text(accepted)).toContain('Accepted');
+    expect(text(refused)).toContain('Update refused');
+    expect(text(refused)).toContain('add it to the upstream keys');
+    expect(refused.querySelector('time')!.getAttribute('datetime')).toBe('2026-12-27T06:10:00Z');
+    expect(text(unusable)).toContain('cannot be used');
+    expect(unusable.querySelector('quader-hash-details')).toBeNull();
+    // The keys are a detail (R-UI-283): behind the button, a key ID named as one.
+    expect(text(refused.querySelector('.reason')!)).not.toContain(FINGERPRINT);
+    refused.querySelector<HTMLElement>('quader-hash-details button')!.click();
+    await settle(r.fixture);
+    expect([...document.querySelectorAll('.hash-facts dt')].map((t) => text(t))).toEqual(['Fingerprint', 'Key ID']);
+    expect(text(document.querySelector('.hash-facts')!)).toContain(FINGERPRINT);
+    await expectAccessible(r.root);
+  });
+
   it('R-UI-291 only a format whose remotes name what they hold has words for it', () => {
     expect(upstreamWords('deb')).not.toBeNull();
-    expect(upstreamWords('rpm')).toBeNull();
+    expect(upstreamWords('rpm')).not.toBeNull();
+    expect(upstreamWords('apk')).toBeNull();
     expect(upstreamWords(undefined)).toBeNull();
   });
 });

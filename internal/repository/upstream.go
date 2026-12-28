@@ -54,7 +54,7 @@ func settingsPointers(fields []errs.FieldError, format string) []errs.FieldError
 	return fields
 }
 
-// MaxProbePathBytes bounds the file an upstream test of a format without package names asks (Q-REPO-546).
+// MaxProbePathBytes bounds the file an upstream test asks in place of the format's probe resource (Q-REPO-546).
 const MaxProbePathBytes = 1024
 
 // UpstreamProber runs the test. The implementation reports every failure in the result, each stage to progress as it is decided.
@@ -84,16 +84,19 @@ func badProbePath(bad errs.FieldError) error {
 }
 
 // ProbePath checks the file an upstream test asks in place of the format's probe resource (R-REPO-024,
-// Q-REPO-546): only a format without package names takes one, since its URL is a folder that many file
-// servers refuse to list (422 validation_failed at /path otherwise), and it is a canonical path of a file
-// below the URL, at most MaxProbePathBytes (422 invalid_path). "" is no path.
+// Q-REPO-546): a format without package names takes one, since its URL is a folder that many file
+// servers refuse to list, and so does a format that finds its probe resource in folders below the URL, which takes
+// that resource in a folder and nothing else (catalog.Facts.ProbeInFolders, RPM's Q-RPM-27630); every other format answers
+// 422 validation_failed at /path. It is a canonical path of a file below the URL, at most MaxProbePathBytes (422
+// invalid_path). "" is no path.
 func ProbePath(cat *catalog.Registry, format, path string) (string, *errs.FieldError) {
 	if path == "" {
 		return "", nil
 	}
-	if e, ok := catalog.Or(cat).Lookup(format); !ok || e.PackageNames {
+	e, ok := catalog.Or(cat).Lookup(format)
+	if !ok || e.PackageNames && !e.ProbeInFolders {
 		f := errs.InvalidValue("/path", errs.ReasonNotForKind,
-			"only the upstream test of a format without package names asks a file below the URL; this format asks its probe resource")
+			"the upstream test of this format asks its probe resource and takes no other file below the URL")
 		return "", &f
 	}
 	segs := strings.Split(path, "/")
@@ -104,6 +107,11 @@ func ProbePath(cat *catalog.Registry, format, path string) (string, *errs.FieldE
 	if err != nil || c.Folder || c.Path != path || len(path) > MaxProbePathBytes {
 		f := errs.InvalidValue("/path", errs.ReasonPath,
 			"path is the canonical path of a file below the URL: segments separated by single slashes, no leading or trailing slash, at most 1024 bytes").Answering(errs.CodeInvalidPath)
+		return "", &f
+	}
+	if e.ProbeInFolders && path != e.ProbePath && !strings.HasSuffix(path, "/"+e.ProbePath) {
+		f := errs.InvalidValue("/path", errs.ReasonPath,
+			"path names a folder below the URL and "+e.ProbePath+" in it, which is all the upstream test of this format asks").Answering(errs.CodeInvalidPath)
 		return "", &f
 	}
 	return path, nil

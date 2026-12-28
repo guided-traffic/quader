@@ -6164,7 +6164,7 @@ of a suite it caches has ended.
 | Which release | the codename rule of [Q-VULN-340](../vulnerability-scanning.md#q-vuln-340--a-charts-kubeversion-is-read-from-its-facts-and-a-debian-suite-is-judged-by-its-codename); `stable`, `sid` and an own name have none and show a dash |
 | Who reads it | `read` on the repository, as every index state |
 | `waitFor` | `422 validation_failed`: a remote has no change number |
-| Other formats | unchanged: the remote of RPM, Alpine and every other format answers `422 not_applicable` |
+| Other formats | an RPM remote lists its folders ([Q-RPM-27610](rpm.md#q-rpm-27610--a-remote-names-the-folders-it-holds-with-their-revision-and-a-refusal)); the remote of Alpine and every other format answers `422 not_applicable` |
 | The screen | the section **Indexes** of the settings: **Suite**, **End of life**, **Published**, **Stored**, read again by itself (R-UI-213); no rebuild |
 
 **Applied in the spec:** R-DEB-014, R-DEB-030, Q-DEB-101; [api-and-ui.md](../api-and-ui.md) R-API-090, R-UI-291;

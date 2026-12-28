@@ -125,14 +125,46 @@ func (r rpmSignatures) Unchecked(ctx context.Context, repoID int64, config json.
 	return rpmformat.UncheckedRoots(config, stored), nil
 }
 
-// rpmIndex reads the index state of a local RPM repository (R-RPM-012, R-API-090): each metadata root at the folder depth is a unit, ""
-// the top of a repository of depth 0.
+// rpmIndex reads the index state of an RPM repository (R-RPM-012, R-API-090): each metadata root of a local or virtual repository is a
+// unit, "" the top of one of depth 0; a remote answers the roots it holds of its upstream (Q-RPM-27610).
 type rpmIndex struct {
 	st  *rpmdata.Store
 	max time.Duration
 }
 
-var _ v1.IndexStateService = rpmIndex{}
+var (
+	_ v1.IndexStateService    = rpmIndex{}
+	_ v1.UpstreamIndexService = rpmIndex{}
+)
+
+// maxUpstreamRoots bounds the roots a remote's index state names.
+const maxUpstreamRoots = 1000
+
+// Upstream lists the roots a remote holds the metadata of, each with its revision and, where the upstream's newest metadata were not
+// taken, why (R-RPM-017).
+func (x rpmIndex) Upstream(ctx context.Context, repoID int64) ([]v1.UpstreamUnit, error) {
+	rs, err := x.st.RemoteRootStates(ctx, repoID, maxUpstreamRoots)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]v1.UpstreamUnit, len(rs))
+	for i, r := range rs {
+		out[i] = upstreamRoot(r)
+	}
+	return out, nil
+}
+
+func upstreamRoot(r rows.RootState) v1.UpstreamUnit {
+	facts := &v1.RPMUpstreamFacts{Revision: r.Revision}
+	if r.Refusal.Set() {
+		facts.Refusal = &v1.RPMUpstreamRefusal{Since: r.RefusedAt, Code: r.Refusal.Code, Detail: r.Refusal.Detail, Keys: r.Refusal.Keys}
+	}
+	out := v1.UpstreamUnit{Unit: r.Root, StoredAt: r.StoredAt, RPM: facts}
+	if at, ok := rpmformat.RevisionTime(r.Revision); ok {
+		out.PublishedAt = &at
+	}
+	return out
+}
 
 func rpmUnit(r rows.Root) v1.IndexUnitState {
 	return v1.IndexUnitState{

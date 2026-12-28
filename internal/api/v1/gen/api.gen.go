@@ -21627,6 +21627,11 @@ type FormatDescriptor struct {
 	DefaultNotFoundTtlSeconds *int    `json:"defaultNotFoundTtlSeconds"`
 	DisplayName               *string `json:"displayName,omitempty"`
 
+	// FolderProbe The file the upstream test of the format asks, where the test may name the folder below the URL that holds it: RPM's
+	// `repodata/repomd.xml`, which every root of a tree has and the top of a tree has not (formats/rpm.md Q-RPM-27630). The test's
+	// `path` is then `<folder>/` and this file. Null for a format whose test names no folder.
+	FolderProbe *string `json:"folderProbe"`
+
 	// IndexState Whether the format builds the index of its local and virtual repositories in units (a Debian suite, an RPM root) whose state
 	// `getIndexState` reads (R-API-090, R-REPO-081). The repository page shows the index panel for a repository whose read
 	// answers.
@@ -22093,8 +22098,8 @@ type IndexState struct {
 	Units []IndexUnit `json:"units"`
 
 	// Upstream A remote repository whose format says what it holds of its upstream's index (Q-DEB-30090): a Debian remote's suites, by name, of
-	// which it stores the release document now. `units` is empty then, since the index is the upstream's. Absent for a local or
-	// virtual repository.
+	// which it stores the release document now, or an RPM remote's roots, by name, of which it stores the `repomd.xml` (Q-RPM-27610).
+	// `units` is empty then, since the index is the upstream's. Absent for a local or virtual repository.
 	Upstream *[]IndexUpstreamUnit `json:"upstream,omitempty"`
 }
 
@@ -22130,16 +22135,21 @@ type IndexUnitState string
 
 // IndexUpstreamUnit What a remote repository holds of one unit of its upstream's index (R-API-090).
 type IndexUpstreamUnit struct {
-	// PublishedAt The time the upstream dated the stored state with (a Debian `Release`'s `Date`).
+	// PublishedAt The time the upstream dated the stored state with: a Debian `Release`'s `Date`, the revision of an RPM root's `repomd.xml` where
+	// it is a time.
 	PublishedAt *time.Time `json:"publishedAt,omitempty"`
 
 	// Release A runtime a version declares, judged against the end-of-life data (R-VULN-038); also the release a suite of a Debian repository or version names (Q-VULN-340).
 	Release *VulnerabilityRuntime `json:"release,omitempty"`
 
+	// Rpm What an RPM root adds to what a remote repository holds of it (formats/rpm.md Q-RPM-27610).
+	Rpm *RpmUpstreamUnit `json:"rpm,omitempty"`
+
 	// StoredAt When Quader stored that state; an upstream asked since then answered with the same.
 	StoredAt time.Time `json:"storedAt"`
 
-	// Unit The unit's name, a Debian suite (`bookworm-security`); a flat repository's directory, empty at the address itself.
+	// Unit The unit's name: a Debian suite (`bookworm-security`), a flat repository's directory, an RPM root
+	// (`10/BaseOS/x86_64/os`); empty at the address itself.
 	Unit string `json:"unit"`
 }
 
@@ -28845,6 +28855,35 @@ type RpmSettings struct {
 	UpstreamKeys *string `json:"upstreamKeys,omitempty"`
 }
 
+// RpmUpstreamRefusal Why a remote repository does not take the newest metadata of an RPM root and serves the stored ones (formats/rpm.md R-RPM-017).
+// Absent while the upstream answers the stored state.
+type RpmUpstreamRefusal struct {
+	// Code `rpm_upstream_signature_invalid`, no key of `rpm.upstreamKeys` verifies them, or `upstream_error`, the `repomd.xml` does not
+	// read or sends clients to another server.
+	Code string `json:"code"`
+
+	// Detail The refusal in a sentence.
+	Detail string `json:"detail"`
+
+	// Keys The keys the refused signature names, each by its fingerprint, or by its key ID (16 digits) where the signature names no
+	// fingerprint. Empty for a refusal of another kind and for metadata without a signature.
+	Keys []string `json:"keys"`
+
+	// Since When Quader refused the first of the states the upstream sent after the stored one.
+	Since time.Time `json:"since"`
+}
+
+// RpmUpstreamUnit What an RPM root adds to what a remote repository holds of it (formats/rpm.md Q-RPM-27610).
+type RpmUpstreamUnit struct {
+	// Refusal Why a remote repository does not take the newest metadata of an RPM root and serves the stored ones (formats/rpm.md R-RPM-017).
+	// Absent while the upstream answers the stored state.
+	Refusal *RpmUpstreamRefusal `json:"refusal,omitempty"`
+
+	// Revision The revision the stored `repomd.xml` names, as the upstream wrote it: the Unix time it was built at, unless the upstream names
+	// its states itself (`10-stream`). Empty for one that names none.
+	Revision string `json:"revision"`
+}
+
 // ScannerCall defines model for ScannerCall.
 type ScannerCall struct {
 	// Sha256 The blob the call reads, as the scan controller's call named it.
@@ -33332,16 +33371,20 @@ type UpstreamSiteSearchKind string
 // UpstreamTestOptions What the test of a saved upstream asks besides the format's probe resource.
 type UpstreamTestOptions struct {
 	// Path A file below the upstream URL that the probe asks in place of the URL (R-REPO-024, Q-REPO-546): the canonical path, its
-	// segments separated by single slashes, without a leading or trailing slash (`422 invalid_path` otherwise). Only a format without
-	// package names takes it, whose URL is a folder that many file servers answer with `403` or `404`; another format answers
-	// `422 validation_failed` at `/path`. The stages are the same, about the file named.
+	// segments separated by single slashes, without a leading or trailing slash (`422 invalid_path` otherwise). A format without
+	// package names takes any file, since its URL is a folder that many file servers answer with `403` or `404`. A format with a
+	// `folderProbe` (RPM) takes that file in a folder below the URL (`10/BaseOS/x86_64/os/repodata/repomd.xml`; `422 invalid_path`
+	// for any other), since its URL may be the top of a tree. Another format answers `422 validation_failed` at `/path`. The stages
+	// are the same, about the file named.
 	Path *UpstreamTestPath `json:"path,omitempty"`
 }
 
 // UpstreamTestPath A file below the upstream URL that the probe asks in place of the URL (R-REPO-024, Q-REPO-546): the canonical path, its
-// segments separated by single slashes, without a leading or trailing slash (`422 invalid_path` otherwise). Only a format without
-// package names takes it, whose URL is a folder that many file servers answer with `403` or `404`; another format answers
-// `422 validation_failed` at `/path`. The stages are the same, about the file named.
+// segments separated by single slashes, without a leading or trailing slash (`422 invalid_path` otherwise). A format without
+// package names takes any file, since its URL is a folder that many file servers answer with `403` or `404`. A format with a
+// `folderProbe` (RPM) takes that file in a folder below the URL (`10/BaseOS/x86_64/os/repodata/repomd.xml`; `422 invalid_path`
+// for any other), since its URL may be the top of a tree. Another format answers `422 validation_failed` at `/path`. The stages
+// are the same, about the file named.
 type UpstreamTestPath = string
 
 // UpstreamTestRequest defines model for UpstreamTestRequest.
@@ -33350,9 +33393,11 @@ type UpstreamTestRequest struct {
 	Format string `json:"format"`
 
 	// Path A file below the upstream URL that the probe asks in place of the URL (R-REPO-024, Q-REPO-546): the canonical path, its
-	// segments separated by single slashes, without a leading or trailing slash (`422 invalid_path` otherwise). Only a format without
-	// package names takes it, whose URL is a folder that many file servers answer with `403` or `404`; another format answers
-	// `422 validation_failed` at `/path`. The stages are the same, about the file named.
+	// segments separated by single slashes, without a leading or trailing slash (`422 invalid_path` otherwise). A format without
+	// package names takes any file, since its URL is a folder that many file servers answer with `403` or `404`. A format with a
+	// `folderProbe` (RPM) takes that file in a folder below the URL (`10/BaseOS/x86_64/os/repodata/repomd.xml`; `422 invalid_path`
+	// for any other), since its URL may be the top of a tree. Another format answers `422 validation_failed` at `/path`. The stages
+	// are the same, about the file named.
 	Path *UpstreamTestPath `json:"path,omitempty"`
 
 	// Remote The `remote` section of a remote repository (R-REPO-024). Every member is returned, the

@@ -3584,7 +3584,9 @@ sequenceDiagram
 
 - A Debian remote answers no unit and, in `upstream`, the suites it holds, each with the end of life of its release
   ([Q-DEB-30090](formats/debian.md#q-deb-30090--a-debian-remote-names-the-suites-it-holds-with-the-end-of-life-of-their-releases)); it has
-  no change number to wait for.
+  no change number to wait for. An RPM remote answers the roots it holds the same way, each with its revision and a refusal of the
+  upstream's newer metadata
+  ([Q-RPM-27610](formats/rpm.md#q-rpm-27610--a-remote-names-the-folders-it-holds-with-their-revision-and-a-refusal)).
 - Any other remote, a repository of a format without a built index and one its format keeps no index of its own for (a virtual apk repository,
   which merges at each request), answer `422 not_applicable`, by the rule the reindex answers with
   ([Q-REPO-647](repositories-and-proxy.md#q-repo-647--a-remote-and-a-format-without-an-index-answer-400-not_applicable),
@@ -16190,7 +16192,11 @@ Built (2026-12-27, package GAP-30): a Debian remote's list is
 `repository-upstream-index.spec.ts` (web unit, 4 cases, about 0.3 s), one case "Indexes" of `repository-detail.spec.ts`. Rendered:
 `repository-settings-deb-remote-index`.
 
-The page asks, as it opens, `GET …/index` of a local, virtual or Debian remote repository whose format has `indexState` in the catalog, and, for whoever
+Built (2026-12-28, package GAP-31): the same component lists an RPM remote's folders
+([Q-UI-28100](#q-ui-28100--an-rpm-remotes-folders-show-a-refusal-in-their-state)). Tests: one case more in
+`repository-upstream-index.spec.ts` (under 0.1 s). Rendered: `repository-settings-rpm-remote-index`.
+
+The page asks, as it opens, `GET …/index` of a local, virtual, Debian remote or RPM remote repository whose format has `indexState` in the catalog, and, for whoever
 it offers the acts of `manage`, `GET …/reindex` of a repository whose format has `reindex`; a refusal is the answer, not an error:
 
 | `GET …/index` | `GET …/reindex` | The section **Indexes** |
@@ -16198,14 +16204,14 @@ it offers the acts of `manage`, `GET …/reindex` of a repository whose format h
 | `200` | `200` | the units, and the rebuild below them (Debian, RPM, a local apk repository) |
 | `200` | refused, or not asked of a reader | the units |
 | not asked (no `indexState`) | `200` | the rebuild alone (Conda, RubyGems, Ansible Galaxy, Terraform) |
-| `200` with `upstream` | `422` | the suites a Debian remote holds, each with the end of life of its release (Q-DEB-30090) |
+| `200` with `upstream` | `422` | the suites a Debian remote holds, each with the end of life of its release (Q-DEB-30090); the folders an RPM remote holds, each with its revision, its last change and its state (Q-UI-28100) |
 | `422`, or not asked of another format's remote | `422` | none (a virtual apk repository, which merges at each request; a remote) |
 
 An npm or NuGet repository's reindex stands under **Package metadata** instead (R-NPM-035, R-NUGET-025), shown by the same `GET …/reindex`.
 
 The section's hint names what it holds: "The state of the repository's indexes, and a rebuild.", "The state of the repository's
 indexes." or "A rebuild of the repository's indexes."; a Debian remote's says "The suites fetched from the upstream, and the end of life
-of their releases.".
+of their releases.", an RPM remote's "The folders fetched from the upstream, when each last changed, and why new metadata was refused.".
 
 - One row per unit (a suite, a root, a directory): published or pending, when, the generation, the keys that signed it (their fingerprints behind a
   button, R-UI-283), a failure's reason in words (`no_signing_key`: "The repository has no primary signing key, so nothing can be signed.
@@ -41882,6 +41888,7 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 **Choice:** (a). Since CT-2 the offer stands under the reason of the failed stage Credential or Format whose answer was the `403` or
 `404` ([Q-UI-2258](#q-ui-2258--the-upstream-tests-own-stages-are-http-credential-and-format)). Since the owner's [Q-GENERIC-41](formats/generic.md#q-generic-41--githubs-release-downloads-are-the-generic-formats-well-known-upstream)
 the group is R-UI-082's of a format with a preset: the URL field starts with `https://github.com/`, GitHub releases is a one-click choice.
+An RPM remote offers a folder in the same place ([Q-UI-28110](#q-ui-28110--the-failed-test-of-a-trees-top-offers-a-folder-to-try)).
 **Applied in the spec:** R-UI-082; [formats/generic.md](formats/generic.md) R-GENERIC-031;
 [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-546.
 
@@ -45800,7 +45807,7 @@ without keys names the roots …" (integration `rpmremote`, 0.17 s), the case "R
 …" of `repository-detail.spec.ts`, the render walk `repository-settings-rpm-remote` (`checked`, `unchecked`).
 
 Context: a remote saved without the test, or whose administrator declined the offered key, keeps `repo_gpgcheck=0` and stores what
-its upstream sends ([formats/rpm.md](formats/rpm.md) H-4179). The remote's fills store each root's `repomd.xml.asc` beside its
+its upstream sends. The remote's fills store each root's `repomd.xml.asc` beside its
 `repomd.xml` (`rpm_remote_roots.signature`, Q-RPM-55), with or without keys.
 
 ```mermaid
@@ -45821,7 +45828,8 @@ flowchart LR
 
 **Choice:** (a). The notice is shown while some root signs, the form's field holds no key and no failed stage of a test already asks for
 it; **Test the connection** runs the test whose stage Signature offers the upstream's key (Q-RPM-95), **Enter the keys yourself** opens
-the format's section at the field. **Applied in the spec:** [formats/rpm.md](formats/rpm.md) R-RPM-018, R-RPM-025, H-4179.
+the format's section at the field. **Applied in the spec:** [formats/rpm.md](formats/rpm.md) R-RPM-018, R-RPM-025.
+Since 2026-12-28 the setup's snippets say it too (Q-RPM-27620).
 
 ### Q-UI-2380 · The npm remote's tab Upstream renders as two screens, so that neither runs into the five minutes of a test
 
@@ -49505,3 +49513,39 @@ what that level lists. And a root no preset names, such as Rocky's HighAvailabil
 - Debian's levels are reached by their names already (Q-CUR-272), so its tab has no such field.
 
 **Applied in the spec:** [remote-curation.md](remote-curation.md) R-CUR-007, R-CUR-018.
+
+### Q-UI-28100 · An RPM remote's folders show a refusal in their state
+
+Status: **Decided by the development agent** on 2026-12-28 (package GAP-31) — selected from the options below; it stands until the owner
+objects. Built: `rpmColumns` and `refusalText` of
+[repository-upstream-index.ts](../../web/src/app/features/repositories/repository-upstream-index.ts).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Columns of their own: **Folder**, **Revision**, **Last change**, **State** (chosen) | A refusal stands at its folder, with what helps | Debian's list has other columns |
+| (b) Debian's columns, the refusal below the table | One set of columns | The end of life is empty for RPM; the reader matches sentences to rows |
+
+**Choice:** (a).
+
+| Column | Shows |
+|---|---|
+| **Revision** | the date the upstream wrote the metadata, or the name it gave the revision; its help says so. The sentence above the table says that RPM metadata has no expiry date |
+| **Last change** | when Quader stored the state |
+| **State** | **Accepted**, or **Update refused** with since when, why, and what helps: the vendor's new key into the upstream keys, or a corrected upstream. The keys the refused signature names stand behind the fingerprint's button (R-UI-283), the server's sentence and code under **Technical details** (R-UI-214) |
+
+**Applied in the spec:** R-UI-291; [formats/rpm.md](formats/rpm.md) Q-RPM-27610.
+
+### Q-UI-28110 · The failed test of a tree's top offers a folder to try
+
+Status: **Decided by the development agent** on 2026-12-28 (package GAP-31) — selected from the options below; it stands until the owner
+objects. Built: `triedWords` and `probePathOf` of
+[upstream-model.ts](../../web/src/app/features/repositories/upstream-model.ts), `tryFile` of
+[upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The offer of Q-UI-2009 under the failed stage, in the format's words: **Folder below the address**, **Try a folder** (chosen) | The plain path stays the URL and the test; one offer for two formats | The person types a folder |
+| (b) The sentence of `rpm_root_absent` alone, which names the URL of a root | Nothing to build | Testing it means changing the address and changing it back |
+
+**Choice:** (a). The person names the folder as a `.repo` file does (`10/BaseOS/x86_64/os`), never `repodata/repomd.xml`. **Use this key** tests the
+folder again. **Applied in the spec:** R-UI-288; [formats/rpm.md](formats/rpm.md) R-RPM-018, Q-RPM-27630.

@@ -9,6 +9,23 @@ import (
 	"context"
 )
 
+const rpmRemoteClearRefusal = `-- name: RpmRemoteClearRefusal :exec
+UPDATE rpm_remote_roots SET refused_at = NULL, refusal = '', refusal_code = '', refused_keys = '{}'
+ WHERE repo_id = $1::bigint AND root = $2::text AND repomd_sha256 = $3::bytea
+`
+
+type RpmRemoteClearRefusalParams struct {
+	RepoID       int64
+	Root         string
+	RepomdSha256 []byte
+}
+
+// Takes a refusal back once the upstream answers the stored pair again, only while the snapshot is of those bytes.
+func (q *Queries) RpmRemoteClearRefusal(ctx context.Context, arg RpmRemoteClearRefusalParams) error {
+	_, err := q.db.Exec(ctx, rpmRemoteClearRefusal, arg.RepoID, arg.Root, arg.RepomdSha256)
+	return err
+}
+
 const rpmRemoteDropPackages = `-- name: RpmRemoteDropPackages :exec
 DELETE FROM rpm_remote_packages WHERE repo_id = $1::bigint AND root = $2::text
 `
@@ -253,7 +270,8 @@ VALUES ($1::bigint, $2::text, $3::bytea, $4::bytea,
 ON CONFLICT (repo_id, root) DO UPDATE
    SET repomd = EXCLUDED.repomd, repomd_sha256 = EXCLUDED.repomd_sha256, signature = EXCLUDED.signature,
        signature_sha256 = EXCLUDED.signature_sha256, keys_sha256 = EXCLUDED.keys_sha256, signed_by = EXCLUDED.signed_by,
-       revision = EXCLUDED.revision, fetched_at = EXCLUDED.fetched_at, refused_at = NULL, refusal = ''
+       revision = EXCLUDED.revision, fetched_at = EXCLUDED.fetched_at, refused_at = NULL, refusal = '',
+       refusal_code = '', refused_keys = '{}'
  WHERE rpm_remote_roots.fetched_at <= EXCLUDED.fetched_at
 `
 
@@ -292,19 +310,30 @@ func (q *Queries) RpmRemotePutRoot(ctx context.Context, arg RpmRemotePutRootPara
 }
 
 const rpmRemoteRefuseRoot = `-- name: RpmRemoteRefuseRoot :exec
-UPDATE rpm_remote_roots SET refused_at = now(), refusal = $1::text
- WHERE repo_id = $2::bigint AND root = $3::text
+UPDATE rpm_remote_roots
+   SET refused_at = COALESCE(refused_at, now()), refusal = $1::text, refusal_code = $2::text,
+       refused_keys = $3::text[]
+ WHERE repo_id = $4::bigint AND root = $5::text
 `
 
 type RpmRemoteRefuseRootParams struct {
-	Refusal string
-	RepoID  int64
-	Root    string
+	Refusal     string
+	RefusalCode string
+	RefusedKeys []string
+	RepoID      int64
+	Root        string
 }
 
-// Records why the last fetched pair of a root was not taken (R-RPM-017); the stored pair stays.
+// Records why the last fetched pair of a root was not taken (R-RPM-017); the stored pair stays. refused_at is when the first of the
+// pairs refused since the stored one was.
 func (q *Queries) RpmRemoteRefuseRoot(ctx context.Context, arg RpmRemoteRefuseRootParams) error {
-	_, err := q.db.Exec(ctx, rpmRemoteRefuseRoot, arg.Refusal, arg.RepoID, arg.Root)
+	_, err := q.db.Exec(ctx, rpmRemoteRefuseRoot,
+		arg.Refusal,
+		arg.RefusalCode,
+		arg.RefusedKeys,
+		arg.RepoID,
+		arg.Root,
+	)
 	return err
 }
 
@@ -352,7 +381,8 @@ const rpmRemoteRoot = `-- name: RpmRemoteRoot :many
 
 SELECT repomd, repomd_sha256, signature, signature_sha256, keys_sha256, signed_by, revision,
        (extract(epoch FROM fetched_at) * 1000000)::bigint AS fetched_us, parsed_sha256, packages,
-       COALESCE((extract(epoch FROM refused_at) * 1000000)::bigint, 0)::bigint AS refused_us, refusal
+       COALESCE((extract(epoch FROM refused_at) * 1000000)::bigint, 0)::bigint AS refused_us, refusal,
+       refusal_code, refused_keys
   FROM rpm_remote_roots
  WHERE repo_id = $1::bigint AND root = $2::text
 `
@@ -375,6 +405,8 @@ type RpmRemoteRootRow struct {
 	Packages        int32
 	RefusedUs       int64
 	Refusal         string
+	RefusalCode     string
+	RefusedKeys     []string
 }
 
 // The statements of the remote class of the rpm format (internal/formatdata/rpm; formats/rpm.md R-RPM-015 to R-RPM-018): the snapshot
@@ -403,6 +435,8 @@ func (q *Queries) RpmRemoteRoot(ctx context.Context, arg RpmRemoteRootParams) ([
 			&i.Packages,
 			&i.RefusedUs,
 			&i.Refusal,
+			&i.RefusalCode,
+			&i.RefusedKeys,
 		); err != nil {
 			return nil, err
 		}
@@ -437,6 +471,59 @@ func (q *Queries) RpmRemoteRootKeys(ctx context.Context, arg RpmRemoteRootKeysPa
 		arg.RepomdSha256,
 	)
 	return err
+}
+
+const rpmRemoteRootStates = `-- name: RpmRemoteRootStates :many
+SELECT root, revision, (extract(epoch FROM fetched_at) * 1000000)::bigint AS fetched_us,
+       COALESCE((extract(epoch FROM refused_at) * 1000000)::bigint, 0)::bigint AS refused_us, refusal, refusal_code, refused_keys
+  FROM rpm_remote_roots
+ WHERE repo_id = $1::bigint
+ ORDER BY root
+ LIMIT $2::int
+`
+
+type RpmRemoteRootStatesParams struct {
+	RepoID int64
+	Lim    int32
+}
+
+type RpmRemoteRootStatesRow struct {
+	Root        string
+	Revision    string
+	FetchedUs   int64
+	RefusedUs   int64
+	Refusal     string
+	RefusalCode string
+	RefusedKeys []string
+}
+
+// What a remote holds of each root, by root, without the documents: the index state of a remote (api-and-ui.md R-API-090).
+func (q *Queries) RpmRemoteRootStates(ctx context.Context, arg RpmRemoteRootStatesParams) ([]RpmRemoteRootStatesRow, error) {
+	rows, err := q.db.Query(ctx, rpmRemoteRootStates, arg.RepoID, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RpmRemoteRootStatesRow{}
+	for rows.Next() {
+		var i RpmRemoteRootStatesRow
+		if err := rows.Scan(
+			&i.Root,
+			&i.Revision,
+			&i.FetchedUs,
+			&i.RefusedUs,
+			&i.Refusal,
+			&i.RefusalCode,
+			&i.RefusedKeys,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const rpmRemoteRootsParsed = `-- name: RpmRemoteRootsParsed :many

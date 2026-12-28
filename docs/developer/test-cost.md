@@ -8248,3 +8248,18 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `api` | one subtest of `TestIdempotentCreate`, on the replicas it has: a create that waits for a lock, without and with a key | 0.24 s, 0.2 of them two lock waits of 100 ms | one row | about 0.3 s in `integration` |
 
 No client and no end-to-end case. With 25 formats nothing grows: the key's layer knows no format.
+
+## 420. What an RPM remote's folders, its keyless setup and a folder of the connection test add (GAP-31, 2026-12-28)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rpm` | `TestR_RPM_017_ARefusalEndsWithTheStateTheRemoteHolds`, `TestR_RPM_017_ARevisionIsATimeOrAName`; two setups more in `TestR_RPM_025_TheSnippetsOfEveryClassAndPreset` | 0.10 s with the race detector, the rest under 0.01 s | two keys and three signed `repomd.xml` of under 1 KiB; two goldens | none measurable |
+| Unit, `internal/api/v1` | `TestR_RPM_025_ARemotesSetupSaysWhatItsMetadataRestsOn`, one repository more in `TestR_API_090_OnlyARepositoryWithAnIndexOfItsOwnHasAState` | under 0.01 s each | none | none measurable |
+| Unit, `internal/repository`, `internal/formats/catalog` | the path of a format that probes in folders, the refused catalog entry | under 0.01 s | none | none measurable |
+| Web unit | two cases more in `repository-upstream-index.spec.ts`, `repository-create.spec.ts` | under 0.2 s | none | none measurable |
+| Integration, `rpmremote` | the state's rows, the refusal, the setup's comment and the folder's test inside the two tests there | the area takes 12 s as before | none more | none measurable |
+
+No client and no end-to-end case. Another format adds nothing here: the offer of a folder is one fact of the catalog, and only a format whose
+remotes name what they hold has rows.

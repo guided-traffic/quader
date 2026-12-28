@@ -11,7 +11,8 @@ import (
 const KeysSetting = keysSetting
 
 // UncheckedRoots are the roots of a remote whose stored repomd.xml.asc a key could check while the remote holds no upstream keys, so
-// its metadata rest on TLS though the upstream signs them (H-4179): the notice on the remote's settings page (api-and-ui.md Q-UI-2379).
+// its metadata rests on TLS though the upstream signs it: the notice on the remote's settings page (api-and-ui.md Q-UI-2379) and the
+// comment of its setup snippets (Q-RPM-27620).
 // It reads only what the remote's fills stored, never its upstream. The rule is the test's (Q-RPM-94): a signature of version 3
 // (openSUSE's, Q-RPM-89), 4 or 6 counts; a packet of another version does not, as no key would make Quader check it. A remote with keys,
 // and one whose keys do not read, has none: its keys decide what it stores (R-RPM-017).

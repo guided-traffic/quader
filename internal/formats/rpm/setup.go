@@ -57,7 +57,16 @@ const (
 	tplZypCredentials = `{{if .RequiresAuth}}sudo install -m 0600 /dev/null ` + tplZypAuth + `
 printf 'username=%s\npassword=%s\n' ` + tplUser + ` "` + formats.SetupTokenRef + `" | sudo tee ` + tplZypAuth + ` >/dev/null
 {{end}}`
-	tplZypCredRef = `{{if .RequiresAuth}}?credentials=` + tplName + `{{end}}`
+	// tplUnchecked and tplUnknown say what a remote without upstream keys rests on (Q-RPM-27620), as comments of the shell before the
+	// commands, so that no file of a client holds them: its upstream signs, or the remote has read nothing yet and cannot say.
+	tplUnchecked = `# The upstream signs its metadata, but this repository holds no key to check it with: the metadata rests on TLS alone.
+# The packages are still checked. An administrator can add the upstream's key to the repository's upstream keys.
+`
+	tplUnknown = `# This repository holds no key of its upstream. If the upstream signs its metadata, nothing checks that signature: the metadata rests on TLS alone.
+# The packages are still checked. An administrator can add the upstream's key to the repository's upstream keys.
+`
+	tplMetadataNote = `{{with index .Facts "metadata"}}{{if eq . "unchecked"}}` + tplUnchecked + `{{else}}` + tplUnknown + `{{end}}{{end}}`
+	tplZypCredRef   = `{{if .RequiresAuth}}?credentials=` + tplName + `{{end}}`
 )
 
 // rootExample is what a snippet writes for the folder of a repository whose clients read it at a folder the reader has not named: a
@@ -129,7 +138,7 @@ func (f *Format) SetupTemplates() []formats.SetupTemplate {
 
 // dnfConfigure is dnf's configure snippet: the key file once, then the .repo file (Q-RPM-29). A remote's is checked by its upstream keys,
 // which it serves as signing-key.asc, metadata and packages both; a remote without them by the distribution's key on each machine, its
-// metadata unchecked by the client (Fedora and EPEL sign none, H-4001).
+// metadata unchecked by the client (Fedora and EPEL sign none, H-4001), which the snippet says where the upstream signs them.
 func dnfConfigure(remote bool) string {
 	checks := `repo_gpgcheck=1
 gpgcheck=0
@@ -144,7 +153,7 @@ gpgcheck=1
 gpgcheck=1
 gpgkey=file://` + tplKeyFile + `
 {{end}}`
-		fetch = `{{if ne (index .Facts "keys") "distribution"}}` + tplFetchKey + `{{end}}`
+		fetch = tplMetadataNote + `{{if ne (index .Facts "keys") "distribution"}}` + tplFetchKey + `{{end}}`
 	}
 	return fetch + `sudo install -m 0600 /dev/null ` + tplDNFRepo + `
 sudo tee ` + tplDNFRepo + ` >/dev/null <<'REPO'
@@ -171,7 +180,7 @@ pkg_gpgcheck=0
 gpgkey=file://` + tplKeyFile + `
 `
 	if remote {
-		importKey = `{{if ne (index .Facts "keys") "distribution"}}` + importKey + `{{end}}`
+		importKey = `{{if not (index .Facts "signedMetadata")}}` + tplMetadataNote + `{{end}}{{if ne (index .Facts "keys") "distribution"}}` + importKey + `{{end}}`
 		checks = `{{if eq (index .Facts "keys") "distribution"}}repo_gpgcheck={{if index .Facts "signedMetadata"}}1{{else}}0{{end}}
 pkg_gpgcheck=1
 {{else}}repo_gpgcheck=1
@@ -219,12 +228,13 @@ func (f *Format) SetupRoot(root string) bool {
 	return true
 }
 
-// presetSetup is what the setup of a remote of a preset offers: the folders of its tree, the distribution's key file, and whether the
-// distribution signs its metadata with a key its machines trust already (zypper's repo_gpgcheck, Q-RPM-79).
+// presetSetup is what the setup of a remote of a preset offers: the folders of its tree, the distribution's key file, whether the
+// distribution signs its metadata with a key its machines trust already (zypper's repo_gpgcheck, Q-RPM-79), and whether it signs none.
 type presetSetup struct {
-	roots  []string
-	key    string
-	signed bool
+	roots    []string
+	key      string
+	signed   bool
+	unsigned bool
 }
 
 // presetRoots are the folders of a preset's tree a remote of it offers (R-RPM-025): each a root of every release and architecture the
@@ -242,10 +252,10 @@ func presetRoots(id string) (presetSetup, bool) {
 	case "fedora":
 		return presetSetup{
 			roots: []string{"releases/$releasever/Everything/$basearch/os", "updates/$releasever/Everything/$basearch"},
-			key:   "file:///etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-$releasever-$basearch",
+			key:   "file:///etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-$releasever-$basearch", unsigned: true,
 		}, true
 	case "epel":
-		return presetSetup{roots: []string{"$releasever/Everything/$basearch"}, key: "file:///etc/pki/rpm-gpg/RPM-GPG-KEY-EPEL-$releasever"}, true
+		return presetSetup{roots: []string{"$releasever/Everything/$basearch"}, key: "file:///etc/pki/rpm-gpg/RPM-GPG-KEY-EPEL-$releasever", unsigned: true}, true
 	case "opensuse":
 		return presetSetup{roots: []string{"tumbleweed/repo/oss", "distribution/leap/$releasever/repo/oss"}, signed: true}, true
 	}
@@ -261,12 +271,12 @@ func presetRoots(id string) (presetSetup, bool) {
 //   - A remote of a preset offers the preset's roots; a remote of another upstream the reader names one, or its address is a root itself.
 //     A remote with upstream keys is checked by them (keys ""); one without by the distribution's own keys (keys "distribution") and,
 //     for Fedora and EPEL, the key file their release package installs (distributionKey); openSUSE's metadata by the key every openSUSE
-//     machine trusts (signedMetadata).
+//     machine trusts (signedMetadata). metadata says what the metadata of one without keys rest on (metadataRest).
 //   - The publish snippet's file carries the dist tag (release) and the architecture (arch) the folder names (publishTags).
 func (f *Format) SetupFacts(repo formats.SetupRepo) formats.SetupFacts {
 	set := SettingsOf(repo.Config)
 	var roots []string
-	keys, distKey, signed := "", "", false
+	keys, distKey, metadata, signed := "", "", "", false
 	switch repo.Class {
 	case formats.Local:
 		if set.Depth == 0 {
@@ -277,11 +287,12 @@ func (f *Format) SetupFacts(repo formats.SetupRepo) formats.SetupFacts {
 		roots = withoutTop(append(slices.Clone(repo.Units), set.Paths...))
 	case formats.Remote:
 		roots = []string{}
-		if p, ok := presetOf(repo.URL); ok {
+		p, ok := presetOf(repo.URL)
+		if ok {
 			roots, distKey, signed = slices.Clone(p.roots), p.key, p.signed
 		}
 		if strings.TrimSpace(set.UpstreamKeys) == "" {
-			keys = "distribution"
+			keys, metadata = "distribution", metadataRest(repo, p.unsigned)
 		}
 	}
 	root := strings.Trim(repo.Root, "/")
@@ -291,6 +302,9 @@ func (f *Format) SetupFacts(repo formats.SetupRepo) formats.SetupFacts {
 	facts := map[string]string{"rooted": "yes"}
 	if keys != "" {
 		facts["keys"] = keys
+	}
+	if metadata != "" {
+		facts["metadata"] = metadata
 	}
 	if distKey != "" {
 		facts["distributionKey"] = distKey
@@ -311,11 +325,24 @@ func (f *Format) SetupFacts(repo formats.SetupRepo) formats.SetupFacts {
 			facts["arch"] = arch
 		}
 	} else if repo.Class == formats.Remote || slices.Contains(repo.Units, "") {
-		// A remote of another upstream is read at its address when the reader names no folder: its URL may be a root itself (H-4127).
+		// A remote of another upstream is read at its address when the reader names no folder: its URL may be a root itself.
 		// A virtual whose local member has depth 0 has the top as a root.
 		delete(facts, "rooted")
 	}
 	return formats.SetupFacts{Roots: roots, Root: root, Facts: facts}
+}
+
+// metadataRest says what the snippets of a remote without upstream keys tell its reader of the metadata (Q-RPM-27620): "unchecked" where the
+// remote stored a signature a key could check, "unknown" while it holds nothing of its upstream, and "" where the upstream signs none, which
+// what the remote holds shows, or its preset (unsigned) before the first request.
+func metadataRest(repo formats.SetupRepo, unsigned bool) string {
+	switch {
+	case len(repo.Unchecked) > 0:
+		return "unchecked"
+	case len(repo.Units) == 0 && !unsigned:
+		return "unknown"
+	}
+	return ""
 }
 
 var _ formats.SetupFacter = (*Format)(nil)

@@ -68,7 +68,8 @@ func signatureOf(t *testing.T, a testenv.Answer) stage {
 // repomd.xml.asc and verifies them with the key a, names that key, and refuses the key b with the signature's request as the stage's
 // last request (Q-ARCH-1339); without keys it fails with rpm_upstream_keys_missing and offers the key a of repomd.xml.key for
 // rpm.upstreamKeys (Q-RPM-94, Q-RPM-95). A form whose only key has expired is tested, not refused: the stage names the key (Q-RPM-1873).
-// Four tests, each two or three requests to the stub of about 3 KB together.
+// The test of a tree's top asks repomd.xml in the folder its path names, and refuses a path that names another file (Q-RPM-27630).
+// Six tests, one refused before a request, each two or three requests to the stub of about 3 KB together.
 func connectionTest(e *env) {
 	t := e.t
 	withText := func(text string) stage {
@@ -107,5 +108,17 @@ func connectionTest(e *env) {
 	}
 	if offered["offeredKey"] != rpmstub.UserID("a") || !strings.EqualFold(offered["fingerprint"], e.stub.Fingerprint("a")) {
 		t.Errorf("the offered key: %v", offered)
+	}
+	top := func(path string) testenv.Answer {
+		return e.api(http.MethodPost, "/api/v1/projects/"+project+"/upstream-tests", map[string]any{
+			"format": "rpm", "remote": map[string]any{"url": e.srv.URL + "/"}, "path": path,
+			"settings": map[string]any{"upstreamKeys": e.stub.KeyArmored("a")},
+		})
+	}
+	if s := signatureOf(t, top(repoMD)); s.State != "passed" || s.fact("request") != "GET "+e.srv.URL+"/"+repoMD+".asc" {
+		t.Errorf("a folder below the tree's top: %+v", s)
+	}
+	if a := top(rpmstub.Root); a.Status != http.StatusUnprocessableEntity || !strings.Contains(string(a.Body), `"pointer":"/path"`) {
+		t.Errorf("a path without repodata/repomd.xml: %d %s, want 422 at /path", a.Status, a.Body)
 	}
 }

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
+	"github.com/guided-traffic/quader/internal/errs"
 	apkdata "github.com/guided-traffic/quader/internal/formatdata/apk"
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
 	rpmdata "github.com/guided-traffic/quader/internal/formatdata/rpm"
@@ -105,7 +106,8 @@ func TestR_API_090_AWaitForWithoutABoundWaitsItsMaximum(t *testing.T) {
 // Q-REPO-682), with the formats' real data ports: a local or virtual Debian or RPM repository and a local apk one answer their units; a
 // virtual apk repository, which merges its members at each request (R-APK-018), a remote of a format that does not say what it holds of
 // its upstream's index and a repository of a format that builds no index answer 422 not_applicable. A Debian remote answers no unit and
-// the suites it holds with their releases, and has no change number to wait for (Q-DEB-30090). Unit, microseconds, no data.
+// the suites it holds with their releases, and has no change number to wait for (Q-DEB-30090); an RPM remote the roots it holds, each with
+// its revision and a refusal with the keys it names (Q-RPM-27610). Unit, microseconds, no data.
 func TestR_API_090_OnlyARepositoryWithAnIndexOfItsOwnHasAState(t *testing.T) {
 	repos := map[string]repository.Repository{}
 	add := func(id, key string, class repository.Class, format string) {
@@ -123,7 +125,7 @@ func TestR_API_090_OnlyARepositoryWithAnIndexOfItsOwnHasAState(t *testing.T) {
 	add("19", "npm-local", repository.Local, "npm")
 	idx := &stalledIndex{maxWait: time.Second}
 	s := &Server{o: Options{
-		IndexStates: map[string]IndexStateService{"deb": heldSuites{idx}, "rpm": idx, "apk": idx},
+		IndexStates: map[string]IndexStateService{"deb": heldSuites{idx}, "rpm": heldRoots{idx}, "apk": idx},
 		Reindexers: map[string]Reindexer{
 			"deb": asPort(&debdata.Store{}, &fakeReindexer{kind: "deb-index"}), "rpm": asPort(&rpmdata.Store{}, &fakeReindexer{kind: "rpm-index"}),
 			"apk": asPort(&apkdata.Store{}, &fakeReindexer{kind: "apk-index"}), "npm": &fakeReindexer{kind: "npm-reindex"},
@@ -147,7 +149,15 @@ func TestR_API_090_OnlyARepositoryWithAnIndexOfItsOwnHasAState(t *testing.T) {
 	if rec := ask("deb-remote", gen.GetIndexStateParams{WaitFor: &waitFor}); rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), "not supported for a remote repository") {
 		t.Errorf("deb-remote with waitFor: %d %s, want 422 at waitFor", rec.Code, rec.Body)
 	}
-	for _, key := range []string{"rpm-remote", "apk-virtual", "apk-remote", "npm-local"} {
+	const roots = `{"units":[],"upstream":[` +
+		`{"unit":"10/BaseOS/x86_64/os","publishedAt":"2024-06-30T10:00:00Z","storedAt":"2026-12-14T20:34:00Z","rpm":{"refusal":{` +
+		`"code":"rpm_upstream_signature_invalid","detail":"No key verifies it.","keys":["0123456789ABCDEF"],"since":"2026-12-15T08:00:00Z"},` +
+		`"revision":"1719741600"}},` +
+		`{"unit":"10/CRB/x86_64/os","storedAt":"2026-12-14T20:34:00Z","rpm":{"revision":"10-stream"}}]}`
+	if rec := read("rpm-remote"); rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != roots {
+		t.Errorf("rpm-remote: %d %s, want 200 with %s", rec.Code, rec.Body, roots)
+	}
+	for _, key := range []string{"apk-virtual", "apk-remote", "npm-local"} {
 		if rec := read(key); rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), `"not_applicable"`) {
 			t.Errorf("%s: %d %s, want 422 not_applicable", key, rec.Code, rec.Body)
 		}
@@ -177,6 +187,21 @@ func (heldSuites) Upstream(context.Context, int64) ([]UpstreamUnit, error) {
 			State: runtimeeol.StateEndOfLife, Since: time.Date(2024, 6, 30, 0, 0, 0, 0, time.UTC),
 		}},
 		{Unit: "internal", StoredAt: stored},
+	}, nil
+}
+
+// heldRoots is an index state service whose remotes hold two roots of their upstream: one whose newer metadata were refused, one whose
+// revision is a name.
+type heldRoots struct{ *stalledIndex }
+
+func (heldRoots) Upstream(context.Context, int64) ([]UpstreamUnit, error) {
+	stored, dated := time.Date(2026, 12, 14, 20, 34, 0, 0, time.UTC), time.Date(2024, 6, 30, 10, 0, 0, 0, time.UTC)
+	return []UpstreamUnit{
+		{Unit: "10/BaseOS/x86_64/os", PublishedAt: &dated, StoredAt: stored, RPM: &RPMUpstreamFacts{Revision: "1719741600", Refusal: &RPMUpstreamRefusal{
+			Since: time.Date(2026, 12, 15, 8, 0, 0, 0, time.UTC), Code: errs.CodeRPMUpstreamSignatureInvalid, Detail: "No key verifies it.",
+			Keys: []string{"0123456789ABCDEF"},
+		}}},
+		{Unit: "10/CRB/x86_64/os", StoredAt: stored, RPM: &RPMUpstreamFacts{Revision: "10-stream"}},
 	}, nil
 }
 

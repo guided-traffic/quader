@@ -2755,6 +2755,8 @@ type RpmRemoteRoot struct {
 	Packages        int32
 	RefusedAt       pgtype.Timestamptz
 	Refusal         string
+	RefusalCode     string
+	RefusedKeys     []string
 }
 
 type RpmRoot struct {

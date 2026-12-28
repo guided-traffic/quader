@@ -7801,8 +7801,8 @@ export interface paths {
          *     `probe_not_found`). The test reads and writes no circuit state (R-REPO-029) and is answered by the replica that received it:
          *     with a `sourceNetwork`, the address that replica bound is a fact of **address**. A repository that is not remote answers
          *     `422 not_applicable`. The optional body's `path` names a file below the URL that the probe asks in place of the URL, for a
-         *     format without package names only (Q-REPO-546); another format answers `422 validation_failed` at `/path`. Counts against the
-         *     caller's budget of upstream tests (`429` with `Retry-After`).
+         *     format without package names or with a `folderProbe` (Q-REPO-546); another format answers `422 validation_failed` at `/path`. Counts
+         *     against the caller's budget of upstream tests (`429` with `Retry-After`).
          *
          *     The answer is `text/event-stream`: `start` (a `ConnectionTestStart`), one `stage` per stage as it is decided (a
          *     `ConnectionTestStage`), then `done` (the whole `ConnectionTestResult`). A comment line is written every 15 s while a stage
@@ -7833,7 +7833,7 @@ export interface paths {
          *     and every rule of R-REPO-008 checked (`422` lists the violations, before the stream). Secret values in the body
          *     are used for this test and stored nowhere; `{"set": true}` refers to a stored value and has
          *     nothing to refer to here. `path` is a file below the URL to ask in place of it, for a format without
-         *     package names only (Q-REPO-546). The stages and the stream are those of `testRepositoryUpstream`.
+         *     package names or with a `folderProbe` (Q-REPO-546). The stages and the stream are those of `testRepositoryUpstream`.
          */
         post: operations["testUpstream"];
         delete?: never;
@@ -11614,8 +11614,9 @@ export interface paths {
          *     `index_wait_max` has passed, at most nine tenths of `api.handler_timeout`, and reports the state either way; a number above
          *     the unit's `changeSeq`, which no build publishes, is not waited for (Q-API-628). A virtual
          *     repository has no change number to wait for. The wait holds no transaction. A remote Debian repository, whose index is its
-         *     upstream's, answers no unit and in `upstream` the suites it holds a release of, each with its end of life (Q-DEB-30090); it has no
-         *     change number to wait for either. Any other remote repository and a repository of a format
+         *     upstream's, answers no unit and in `upstream` the suites it holds a release of, each with its end of life (Q-DEB-30090), and a remote RPM
+         *     repository the roots it holds, each with its revision, when it was stored and why the upstream's newest metadata were refused
+         *     (Q-RPM-27610); neither has a change number to wait for. Any other remote repository and a repository of a format
          *     that builds no index answer `422 not_applicable`, and so does a repository that keeps no index of its own by the rule
          *     `getRepositoryReindex` answers with: a virtual apk repository, which merges its members at each request (Q-REPO-682). Needs
          *     `read` on the repository.
@@ -20054,6 +20055,12 @@ export interface components {
              */
             packageNames: boolean;
             /**
+             * @description The file the upstream test of the format asks, where the test may name the folder below the URL that holds it: RPM's
+             *     `repodata/repomd.xml`, which every root of a tree has and the top of a tree has not (formats/rpm.md Q-RPM-27630). The test's
+             *     `path` is then `<folder>/` and this file. Null for a format whose test names no folder.
+             */
+            folderProbe: string | null;
+            /**
              * @description Whether a remote of the format fetches sources its upstream's documents name on other hosts and has `remote.sources`, the
              *     access to them (formats/terraform.md R-TF-017, Q-TF-105 to Q-TF-107): an SSH key with the host keys it pins, an S3 access
              *     key, a Google service account's key. `true` for Terraform; every other format answers 422 with the reason `not_for_kind` at
@@ -23866,9 +23873,11 @@ export interface components {
         };
         /**
          * @description A file below the upstream URL that the probe asks in place of the URL (R-REPO-024, Q-REPO-546): the canonical path, its
-         *     segments separated by single slashes, without a leading or trailing slash (`422 invalid_path` otherwise). Only a format without
-         *     package names takes it, whose URL is a folder that many file servers answer with `403` or `404`; another format answers
-         *     `422 validation_failed` at `/path`. The stages are the same, about the file named.
+         *     segments separated by single slashes, without a leading or trailing slash (`422 invalid_path` otherwise). A format without
+         *     package names takes any file, since its URL is a folder that many file servers answer with `403` or `404`. A format with a
+         *     `folderProbe` (RPM) takes that file in a folder below the URL (`10/BaseOS/x86_64/os/repodata/repomd.xml`; `422 invalid_path`
+         *     for any other), since its URL may be the top of a tree. Another format answers `422 validation_failed` at `/path`. The stages
+         *     are the same, about the file named.
          * @example v1.2/tool.tar.gz
          */
         UpstreamTestPath: string;
@@ -29477,18 +29486,22 @@ export interface components {
             units: components["schemas"]["IndexUnit"][];
             /**
              * @description A remote repository whose format says what it holds of its upstream's index (Q-DEB-30090): a Debian remote's suites, by name, of
-             *     which it stores the release document now. `units` is empty then, since the index is the upstream's. Absent for a local or
-             *     virtual repository.
+             *     which it stores the release document now, or an RPM remote's roots, by name, of which it stores the `repomd.xml` (Q-RPM-27610).
+             *     `units` is empty then, since the index is the upstream's. Absent for a local or virtual repository.
              */
             upstream?: components["schemas"]["IndexUpstreamUnit"][];
         };
         /** @description What a remote repository holds of one unit of its upstream's index (R-API-090). */
         IndexUpstreamUnit: {
-            /** @description The unit's name, a Debian suite (`bookworm-security`); a flat repository's directory, empty at the address itself. */
+            /**
+             * @description The unit's name: a Debian suite (`bookworm-security`), a flat repository's directory, an RPM root
+             *     (`10/BaseOS/x86_64/os`); empty at the address itself.
+             */
             unit: string;
             /**
              * Format: date-time
-             * @description The time the upstream dated the stored state with (a Debian `Release`'s `Date`).
+             * @description The time the upstream dated the stored state with: a Debian `Release`'s `Date`, the revision of an RPM root's `repomd.xml` where
+             *     it is a time.
              */
             publishedAt?: string;
             /**
@@ -29497,6 +29510,39 @@ export interface components {
              */
             storedAt: string;
             release?: components["schemas"]["VulnerabilityRuntime"];
+            rpm?: components["schemas"]["RpmUpstreamUnit"];
+        };
+        /** @description What an RPM root adds to what a remote repository holds of it (formats/rpm.md Q-RPM-27610). */
+        RpmUpstreamUnit: {
+            /**
+             * @description The revision the stored `repomd.xml` names, as the upstream wrote it: the Unix time it was built at, unless the upstream names
+             *     its states itself (`10-stream`). Empty for one that names none.
+             */
+            revision: string;
+            refusal?: components["schemas"]["RpmUpstreamRefusal"];
+        };
+        /**
+         * @description Why a remote repository does not take the newest metadata of an RPM root and serves the stored ones (formats/rpm.md R-RPM-017).
+         *     Absent while the upstream answers the stored state.
+         */
+        RpmUpstreamRefusal: {
+            /**
+             * Format: date-time
+             * @description When Quader refused the first of the states the upstream sent after the stored one.
+             */
+            since: string;
+            /**
+             * @description `rpm_upstream_signature_invalid`, no key of `rpm.upstreamKeys` verifies them, or `upstream_error`, the `repomd.xml` does not
+             *     read or sends clients to another server.
+             */
+            code: string;
+            /** @description The refusal in a sentence. */
+            detail: string;
+            /**
+             * @description The keys the refused signature names, each by its fingerprint, or by its key ID (16 digits) where the signature names no
+             *     fingerprint. Empty for a refusal of another kind and for metadata without a signature.
+             */
+            keys: string[];
         };
         /**
          * @description One unit of an index (R-REPO-081): a Debian suite, an RPM root, an apk architecture directory. `state` is `current` while
@@ -40983,6 +41029,7 @@ export interface operations {
                      *           "defaultMaxArtifactBytes": null,
                      *           "patternSubject": "path",
                      *           "packageNames": false,
+                     *           "folderProbe": null,
                      *           "sourceAccess": false,
                      *           "pathPatterns": true,
                      *           "priorityMembers": false,

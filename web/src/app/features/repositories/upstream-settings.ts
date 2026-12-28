@@ -50,7 +50,9 @@ import {
   normalizedUrl,
   passwordAskedAgain,
   presetPace,
+  probePathOf,
   shownHosts,
+  triedWords,
   upstreamDefaultsOf,
   upstreamTestBody,
   withoutPackageNames,
@@ -526,14 +528,15 @@ export function upstreamAuthLabel(mode: string): string {
           <ng-container [ngTemplateOutlet]="fileTry" />
         }
       }
-      <!-- A file server that refuses its folder (Q-UI-2009): the test asks a file below the URL in its place (Q-REPO-546). Enter runs
-           the test, never the page's save. Under the failed stage, or under a passed test of a file, so another can be tried. -->
+      <!-- A file server that refuses its folder (Q-UI-2009): the test asks a file below the URL in its place (Q-REPO-546); the top of a
+           tree of an RPM repository is tested at a folder of the tree (Q-RPM-27630). Enter runs the test, never the page's save. Under the
+           failed stage, or under a passed test of a file, so another can be tried. -->
       <ng-template #fileTry>
         <div class="try-file" data-testid="upstream-try-file">
           @if (folderRefused()) {
-            <p i18n="@@upstream.test.try-file-hint">Many file servers refuse the address of a folder. Name a file below it to test that file instead.</p>
+            <p>{{ tried().hint }}</p>
           }
-          <label class="field-label" for="f-remote-test-path" i18n="@@upstream.test.file">File below the address</label>
+          <label class="field-label" for="f-remote-test-path">{{ tried().label }}</label>
           <div class="field-action-row">
             <input
               id="f-remote-test-path"
@@ -542,7 +545,7 @@ export function upstreamAuthLabel(mode: string): string {
               autocomplete="off"
               spellcheck="false"
               translate="no"
-              placeholder="v1.2/tool.tar.gz"
+              [attr.placeholder]="tried().example"
               [value]="filePath()"
               (input)="filePath.set($any($event.target).value)"
               (keydown.enter)="$event.preventDefault(); testFile()"
@@ -553,8 +556,7 @@ export function upstreamAuthLabel(mode: string): string {
               [disabled]="testing() || filePath().trim() === ''"
               [quaderBusy]="testing()"
               (click)="testFile()"
-              i18n="@@upstream.test.try-file"
-            >Try a file</button>
+            >{{ tried().action }}</button>
           </div>
         </div>
       </ng-template>
@@ -1354,13 +1356,13 @@ export class UpstreamSettings {
   /**
    * Puts the offered value in its field and tests again (Q-RPM-95): the person's click is the only way it gets there. The place opens
    * the region of the field, so the value is seen where it is kept; the focus stays with the test, whose stage now says which key
-   * verified.
+   * verified. The key came with the test of a folder where one was named, so the next test asks that folder again (Q-RPM-27630).
    */
   protected async useOffer(offer: ConnectionTestOffer): Promise<void> {
     const member = offer.setting.split('/').slice(2).join('/');
     this.form.update((f) => ({ ...f, formatMember: { ...f.formatMember, [member]: offer.value } }));
     this.reveal.emit(controlIdOf(offer.setting));
-    await this.test();
+    await this.test(this.testedPath());
   }
 
   /** Opens the region of the setting's field and moves the focus there (Q-UI-2378). */
@@ -1509,10 +1511,13 @@ export class UpstreamSettings {
     if (value.startsWith('named:')) this.set({ proxyMode: 'named', proxyName: value.slice('named:'.length) });
     else this.set({ proxyMode: value === 'direct' ? 'direct' : 'default', proxyName: '' });
   }
-  /** The file **Try a file** tests; kept while the section's fields change, so the next test can try it again. */
+  /** What the test tries below the address, in the format's words: a file, or a folder that holds the format's probe resource. */
+  protected readonly tried = computed(() => triedWords(this.format()));
+  /** The file or folder **Try a file** tests; kept while the section's fields change, so the next test can try it again. */
   protected readonly filePath = signal('');
-  /** The last test named a file. */
-  private readonly fileTested = signal(false);
+  /** The file the last test named; null for the address itself. */
+  private readonly testedPath = signal<string | null>(null);
+  private readonly fileTested = computed(() => this.testedPath() !== null);
   /**
    * The folder's test was refused as a file server refuses a folder: `403` or `404` of the upstream, which fails the stage Credential or
    * Format (Q-UI-2009).
@@ -1524,7 +1529,7 @@ export class UpstreamSettings {
   });
   /** **Try a file** with the result: after a folder's refusal, and after a test of a file, so another can be tried. */
   protected readonly tryFile = computed(
-    () => this.byPath() && (this.folderRefused() || (this.fileTested() && this.testRun().result !== null)),
+    () => (this.byPath() || !!this.format().folderProbe) && (this.folderRefused() || (this.fileTested() && this.testRun().result !== null)),
   );
 
   /** The token field of a format whose upstream takes a token alone (R-HF-014); null for the choice of Authentication. */
@@ -1595,11 +1600,11 @@ export class UpstreamSettings {
     this.form.update((f) => ({ ...f, upstream: { ...f.upstream, ...change } }));
   }
 
-  /** Runs the test on the file named below the URL (Q-UI-2009, Q-REPO-546). */
+  /** Runs the test on the file named below the URL (Q-UI-2009, Q-REPO-546), or in the folder named (Q-RPM-27630). */
   protected async testFile(): Promise<void> {
     const path = this.filePath().trim();
     if (path === '') return;
-    await this.test(path);
+    await this.test(probePathOf(path, this.format().folderProbe));
   }
 
   protected async test(path: string | null = null): Promise<void> {
@@ -1607,7 +1612,7 @@ export class UpstreamSettings {
     this.testing.set(true);
     this.testRun.set(NO_RUN);
     this.failure.set(null);
-    this.fileTested.set(path !== null);
+    this.testedPath.set(path);
     const abort = new AbortController();
     this.testAbort = abort;
     try {

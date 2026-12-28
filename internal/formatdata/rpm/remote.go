@@ -70,7 +70,8 @@ func (s *Store) RemoteRoot(ctx context.Context, tx meta.Tx, repoID int64, root s
 		out = rows.RemoteRoot{
 			Root: root, RepoMD: r.Repomd, Signature: r.Signature, RepoMDSHA256: sum32(r.RepomdSha256), SignatureSHA256: sum32(r.SignatureSha256),
 			KeysSHA256: sum32(r.KeysSha256), SignedBy: r.SignedBy, Revision: r.Revision, FetchedAt: fromMicros(r.FetchedUs),
-			ParsedSHA256: sum32(r.ParsedSha256), Packages: int(r.Packages), RefusedAt: fromMicros(r.RefusedUs), Refusal: r.Refusal,
+			ParsedSHA256: sum32(r.ParsedSha256), Packages: int(r.Packages), RefusedAt: fromMicros(r.RefusedUs),
+			Refusal: rows.Refusal{Code: r.RefusalCode, Detail: r.Refusal, Keys: r.RefusedKeys},
 		}
 		found = true
 		return nil
@@ -119,10 +120,37 @@ func (s *Store) MarkRemoteRootAbsent(ctx context.Context, repoID int64, root str
 }
 
 // RefuseRemoteRoot implements the port.
-func (s *Store) RefuseRemoteRoot(ctx context.Context, repoID int64, root, refusal string) error {
+func (s *Store) RefuseRemoteRoot(ctx context.Context, repoID int64, root string, why rows.Refusal) error {
 	return s.run(ctx, nil, func(qs *q.Queries) error {
-		return qs.RpmRemoteRefuseRoot(ctx, q.RpmRemoteRefuseRootParams{Refusal: refusal, RepoID: repoID, Root: root})
+		return qs.RpmRemoteRefuseRoot(ctx, q.RpmRemoteRefuseRootParams{
+			Refusal: why.Detail, RefusalCode: why.Code, RefusedKeys: orEmpty(why.Keys), RepoID: repoID, Root: root,
+		})
 	})
+}
+
+// ClearRemoteRootRefusal implements the port.
+func (s *Store) ClearRemoteRootRefusal(ctx context.Context, repoID int64, root string, repomd [32]byte) error {
+	return s.run(ctx, nil, func(qs *q.Queries) error {
+		return qs.RpmRemoteClearRefusal(ctx, q.RpmRemoteClearRefusalParams{RepoID: repoID, Root: root, RepomdSha256: repomd[:]})
+	})
+}
+
+// RemoteRootStates reads what a remote holds of at most limit roots, by root: the composition root's read of a remote's index state
+// (api-and-ui.md R-API-090).
+func (s *Store) RemoteRootStates(ctx context.Context, repoID int64, limit int) ([]rows.RootState, error) {
+	var out []rows.RootState
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		rs, err := qs.RpmRemoteRootStates(ctx, q.RpmRemoteRootStatesParams{RepoID: repoID, Lim: lim(limit)})
+		out = make([]rows.RootState, len(rs))
+		for i, r := range rs {
+			out[i] = rows.RootState{
+				Root: r.Root, Revision: r.Revision, StoredAt: fromMicros(r.FetchedUs), RefusedAt: fromMicros(r.RefusedUs),
+				Refusal: rows.Refusal{Code: r.RefusalCode, Detail: r.Refusal, Keys: r.RefusedKeys},
+			}
+		}
+		return err
+	})
+	return out, err
 }
 
 // SetRemoteRootKeys implements the port.

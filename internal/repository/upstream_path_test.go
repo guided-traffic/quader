@@ -26,12 +26,22 @@ func (p *pathProber) TestUnsaved(_ context.Context, u UnsavedProbe, _ outbound.P
 // TestR_REPO_024_TheUpstreamTestOfAFormatWithoutPackageNamesTriesAFile holds the test's file to try (R-REPO-024, R-GENERIC-026,
 // Q-REPO-546): a format without package names takes a canonical path of a file below the URL and hands it to the probe; a format with
 // package names answers 422 not_applicable at /path, and a path that is no canonical file path 422 invalid_path, before anything is sent.
+// A format that finds its probe resource in folders below the URL takes that resource in a folder and nothing else (Q-RPM-27630).
 func TestR_REPO_024_TheUpstreamTestOfAFormatWithoutPackageNamesTriesAFile(t *testing.T) {
 	cat := remoteCatalog()
 	cat.Register(catalog.Entry{Facts: catalog.Facts{
 		ID: "filelike", Classes: []Class{Local, Remote}, Layout: "filelike", ProtocolBasePath: catalog.FilesBasePath, PatternSubject: SubjectPath,
 	}})
+	cat.Register(catalog.Entry{Facts: catalog.Facts{
+		ID: "treelike", Classes: []Class{Local, Remote}, Layout: "treelike", ProtocolBasePath: "/api/treelike/", PatternSubject: SubjectPath,
+		PackageNames: true, ProbePath: "meta/index.xml", ProbeInFolders: true,
+	}, Names: lower{}})
 	for _, c := range []struct{ format, path, code string }{
+		{"treelike", "meta/index.xml", ""},
+		{"treelike", "10/BaseOS/x86_64/os/meta/index.xml", ""},
+		{"treelike", "10/BaseOS/x86_64/os", errs.ReasonPath.String()},
+		{"treelike", "10/xmeta/index.xml", errs.ReasonPath.String()},
+		{"treelike", "../meta/index.xml", errs.ReasonPath.String()},
 		{"filelike", "", ""},
 		{"filelike", "v1.2/tool.tar.gz", ""},
 		{"filelike", "dir with space/ünïcode.bin", ""},

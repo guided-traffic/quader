@@ -285,9 +285,12 @@ type SetupRepo struct {
 	URL string
 	// Config is the repository document as stored (R-REPO-004), without secrets: the format reads its own member.
 	Config json.RawMessage
-	// Units are the units of the repository's index in the order its index state lists them (R-API-090): an RPM repository's roots.
-	// None for a remote repository and for a format without an index state.
+	// Units are the units of the repository's index in the order its index state lists them (R-API-090): an RPM repository's roots, for a
+	// remote the roots it holds of its upstream. None for a format without an index state.
 	Units []string
+	// Unchecked are the units of a remote repository whose stored upstream signature no key checks, because the repository holds none
+	// (api-and-ui.md Q-UI-2379). None for another class and for a format whose remotes store no signature.
+	Unchecked []string
 	// Root is the folder the request names, which SetupRoot accepted; "" when it names none.
 	Root string
 }

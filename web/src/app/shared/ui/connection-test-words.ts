@@ -121,7 +121,7 @@ const REASONS: Readonly<Record<string, string>> = {
   conan_no_capabilities: $localize`:@@upstream.test.hint.conan-no-capabilities:The address answered, but not as a Conan remote: its ping names no capabilities.`,
   conan_no_revisions: $localize`:@@upstream.test.hint.conan-no-revisions:The remote does not support revisions, a requirement of Conan 2. It may be a server for Conan 1.`,
   rpm_root_expected: $localize`:@@upstream.test.hint.rpm-root-expected:The address answered with a web page. An RPM remote's URL is the top of a distribution's tree, such as https://dl.rockylinux.org/pub/rocky/, or a root, the folder that holds repodata/.`,
-  rpm_root_absent: $localize`:@@upstream.test.hint.rpm-root-absent:The address holds no repodata/repomd.xml, so it is no root. The top of a tree is tested at one of its roots only for a preset: test the URL of a root below it.`,
+  rpm_root_absent: $localize`:@@upstream.test.hint.rpm-root-absent:The address holds no repodata/repomd.xml, so it is no folder dnf reads itself. The top of a distribution's tree is tested at one of its folders.`,
   rpm_upstream_signature_invalid: $localize`:@@upstream.test.rpm-signature-invalid:No key of the upstream keys verifies the repository's repomd.xml; the server's note says why.`,
   rpm_repomd_unreadable: $localize`:@@upstream.test.rpm-repomd-unreadable:The address answered, but not with a repomd.xml dnf reads.`,
   cran_web_page: $localize`:@@upstream.test.hint.cran-web-page:The address answered with a web page, not as an R package repository. Use the address R takes in repos, the one with src/contrib below it, such as https://cloud.r-project.org/.`,

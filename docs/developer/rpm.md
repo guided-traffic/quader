@@ -90,7 +90,7 @@ flowchart LR
 | [formatdata/rpm/depth.go](../../internal/formatdata/rpm/depth.go), [documents.go](../../internal/formatdata/rpm/documents.go) | `DepthChanged` in the update's transaction (Q-RPM-45): `reroot` checks every row without its frames, `relocateRows` moves them, one batch of frames held at a time; the documents' statements and `LockDepth` |
 | [formats/rpm/build/build.go](../../internal/formats/rpm/build/build.go) | The leaf: the root of a path at a depth, a generation's files and `repomd.xml` from frames and documents, the retention's decision for a retired root |
 | [repodata/attached.go](../../internal/formats/rpm/repodata/attached.go) | The three document kinds, `CheckAttached`, `RelocatePrimary` (a stored entry at its new `href`) |
-| [app/wire_rpm_index.go](../../internal/app/wire_rpm_index.go) | The indexer's wiring, the index state service `rpmIndex`, the repository hook that calls `DepthChanged` |
+| [app/wire_rpm_index.go](../../internal/app/wire_rpm_index.go) | The indexer's wiring, the index state service `rpmIndex`, the repository hook that calls `DepthChanged`; `rpmIndex.Upstream`, what a remote holds of its upstream (Q-RPM-27610) |
 | [backup/fixup/rpm.go](../../internal/backup/fixup/rpm.go) | After a restore: a full build of every local and virtual RPM repository |
 
 **Locks.** An upload or a document write reads the depth in its transaction under `FOR KEY SHARE` of the repository's row, which the
@@ -127,7 +127,7 @@ flowchart LR
 |---|---|
 | [class_remote.go](../../internal/formats/rpm/class_remote.go), [remote.go](../../internal/formats/rpm/remote.go) | The adapter: the same path upstream, the digests a file is held to (`BeforeArtifact`: a hashed metadata file its name's SHA-256 or SHA-512 and the snapshot's checksum, a package its row's), `UpstreamRequest`, which asks for no unhashed metadata file the snapshot does not name, `PrepareFill` for one it does, `readRepoMD` (every location a file of `repodata/`), `DropDocumentRows` for the cache cleanup |
 | [remote_addresses.go](../../internal/formats/rpm/remote_addresses.go), [repodata/addresses.go](../../internal/formats/rpm/repodata/addresses.go) | No metadata file sends a client to another server (Q-RPM-212, Q-RPM-213): `inspectMetadata`, the part of `InspectFill` for a hashed file while it streams, `checkAddresses` for `PrepareFill` too; `CheckAddresses`, the scan of the decompressed stream, which also hashes the text of a form of `primary` that `repomd.xml` names beside the other (Q-RPM-216) and passes what is no XML, the SQLite form of the lists among it (Q-RPM-217), and `scanRepoMD`, which `ReadRepoMD` runs first |
-| [remote_snapshot.go](../../internal/formats/rpm/remote_snapshot.go) | The root's pair (Q-RPM-55): fetched through the engine in its period, verified, stored with both bytes; a refused pair keeps the stored one and records why; `FetchRoot` and `ReadRootFile` for the job |
+| [remote_snapshot.go](../../internal/formats/rpm/remote_snapshot.go) | The root's pair (Q-RPM-55): fetched through the engine in its period, verified, stored with both bytes; a refused pair keeps the stored one and records why (`refusalOf`: the code, the sentence, the keys the signature names), until the upstream answers with the stored pair again (`keepUnchanged`); `FetchRoot` and `ReadRootFile` for the job |
 | [remote_handlers.go](../../internal/formats/rpm/remote_handlers.go) | The reads of a remote: the snapshot, an artifact (a package, a hashed metadata file), a document of the period (`.treeinfo`, a key file, an attached document), each under Quader's media type, `signing-key.asc` from `rpm.upstreamKeys` |
 | [remote_files.go](../../internal/formats/rpm/remote_files.go) | The other files of a tree (Q-RPM-680, Q-RPM-6120): what `UpstreamRequest`, `AcceptResponse` and `PrepareFill` let through (`namedRepoMD` for a file of `repodata/`, `checkTreeFile` for a key file or text, `checkUpstreamDocument` for an attached document), what of a key file is served (Q-RPM-1871), their media type, the `404` |
 | [remote_fill.go](../../internal/formats/rpm/remote_fill.go) | The hook of a fill (`InspectsFill`, `InspectFill`): a hashed metadata file, and a package only while no row names it (`InspectsUnlistedFill`, ADR-924). `commitFill` makes a cached package the version of its row, else of its header, else of its file name with the mark `rpm.unread` (Q-RPM-59, Q-RPM-20090, Q-RPM-20110); `removeCached` takes the version out with its lead file, found by the removed item's version (`PackageWriter.LockPackageOf`) |
@@ -135,14 +135,15 @@ flowchart LR
 | [read_index.go](../../internal/formats/rpm/read_index.go) | `formats.IndexReader` (remote-curation.md Q-CUR-297): a root as a level (`.` the top), its snapshot by `FetchRoot` and its primary parsed in the run through the data port's `IndexStore`; `presetIndexRoots` and `namedRoots`, the roots a remote names in the order a lookup reads them (Q-RPM-101, else `.`, Q-CUR-302); `indexRoots`, those and the held ones with which are unread; `unreadIndexes`, the unread roots a miss names, in that order (Q-CUR-301, Q-CUR-9860) |
 | [presets.go](../../internal/formats/rpm/presets.go), [keys/](../../internal/formats/rpm/keys/keys.go) | The six presets (R-RPM-018) and the release keys three of them carry as `rpm.upstreamKeys` ([below](#the-presets-keys)) |
 | [remote_shipped.go](../../internal/formats/rpm/remote_shipped.go) | The key Quader ships with a preset that verifies a keyless remote's pair, offered before the upstream's key file (Q-RPM-100) |
-| [remote_unchecked.go](../../internal/formats/rpm/remote_unchecked.go) | The settings page's notice: the roots whose stored `repomd.xml.asc` a key could check while the remote holds none (Q-UI-2379) |
-| [probe_hint.go](../../internal/formats/rpm/probe_hint.go), [remote_probe.go](../../internal/formats/rpm/remote_probe.go) | The connection test: the hint on the URL (`rpm_root_expected`, `rpm_root_absent`) and the stage Signature, `repomd.xml` and `repomd.xml.asc` verified with `rpm.upstreamKeys` as the snapshot verifies them (Q-RPM-63); without keys, a signing upstream fails it and `repomd.xml.key` is offered ([below](#a-remote-without-keys)) |
+| [state.go](../../internal/formats/rpm/state.go) | `RevisionTime`: the time a `repomd.xml`'s revision names, for the index state of a remote (Q-RPM-27610) |
+| [remote_unchecked.go](../../internal/formats/rpm/remote_unchecked.go) | The settings page's notice and the setup's comment: the roots whose stored `repomd.xml.asc` a key could check while the remote holds none (Q-UI-2379) |
+| [probe_hint.go](../../internal/formats/rpm/probe_hint.go), [remote_probe.go](../../internal/formats/rpm/remote_probe.go) | The connection test: the hint on the URL (`rpm_root_expected`, `rpm_root_absent`) and the stage Signature, `repomd.xml` and `repomd.xml.asc` verified with `rpm.upstreamKeys` as the snapshot verifies them (Q-RPM-63); without keys, a signing upstream fails it and `repomd.xml.key` is offered ([below](#a-remote-without-keys)). `Facts.ProbeInFolders` lets the test ask in a folder of the tree (Q-RPM-27630) |
 | [formatdata/rpm/remote.go](../../internal/formatdata/rpm/remote.go), [remote_parse.go](../../internal/formatdata/rpm/remote_parse.go) | The statements of [rpm_remote.sql](../../internal/meta/postgres/queries/rpm_remote.sql); the job `rpm-remote-parse` (key `parse:<repository id>`, the indexer's `Remote`; `Check` names roots parsed in a read of the index whose stored mismatches it removes), `ReadRemoteRoot`, the parse of a read of the index in its run (`parsePrimary`, shared with the job), `PurgeRemoteCaches` for a restore without the remote caches |
 | [app/wire_rpm_index.go](../../internal/app/wire_rpm_index.go) | The job's runtime: the background upstream, the format's `FetchRoot` and `ReadRootFile`, the item store that removes a refused package |
 
 **The tables** ([00304_rpm_remote.sql](../../internal/meta/postgres/migrations/00304_rpm_remote.sql)). `rpm_remote_roots` holds one row per
 root a remote served: `repomd.xml` and its signature with their SHA-256, the SHA-256 of the keys that verified them and the signer, the
-`revision`, the time of the fetch, the `repomd.xml` the rows were parsed of, and the last refusal. `rpm_remote_packages` holds a root's
+`revision`, the time of the fetch, the `repomd.xml` the rows were parsed of, and the refusal of a newer pair with its code and the keys its signature names (00390). `rpm_remote_packages` holds a root's
 packages, keyed by root and path, and goes with its root. The remote writes no `rpm_roots`; `upstream_repository_purge` is 00303's with
 the delete of `rpm_remote_roots` added.
 
@@ -227,7 +228,10 @@ A saved remote is named on its settings page instead: `UncheckedRoots` of
 [remote_unchecked.go](../../internal/formats/rpm/remote_unchecked.go) judges the stored `rpm_remote_roots.signature` of each root
 (`RemoteSignatures`, at most 1,000) by the same rule (`checkableSignature`), served by `GET …/upstream-signatures` through `rpmSignatures` of
 [wire_rpm_index.go](../../internal/app/wire_rpm_index.go)
-([Q-UI-2379](../spec/api-and-ui.md#q-ui-2379--a-remote-whose-stored-upstream-signature-no-key-checks-says-so-under-upstream)).
+([Q-UI-2379](../spec/api-and-ui.md#q-ui-2379--a-remote-whose-stored-upstream-signature-no-key-checks-says-so-under-upstream)). The client
+setup reads the same rows (`setupUpstream` of [setup_facts.go](../../internal/api/v1/setup_facts.go)); `metadataRest` of
+[setup.go](../../internal/formats/rpm/setup.go) turns them into the fact `metadata`, for which the snippets carry a comment
+([Q-RPM-27620](../spec/formats/rpm.md#q-rpm-27620--the-setup-of-a-remote-without-keys-says-what-its-metadata-rests-on)).
 
 ```mermaid
 flowchart LR

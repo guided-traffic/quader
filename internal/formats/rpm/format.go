@@ -145,7 +145,8 @@ func (f *Format) Descriptor() formats.Descriptor {
 		d.UpstreamPresets = upstreamPresets()
 		// A delivery rule names a version in its canonical form (R-CUR-006); delivery rules are a remote's.
 		d.VersionCanon = versionCanon{}
-		d.ProbePath = DirRepodata + "/" + RepoMD
+		// Every root of a tree has it, the top of a tree none: the test of such an address names a root (Q-RPM-27630).
+		d.ProbePath, d.ProbeInFolders = DirRepodata+"/"+RepoMD, true
 		d.DefaultMetadataTTLSeconds, d.DefaultNotFoundTTLSeconds = &metadataTTL, &notFoundTTL
 		// A package and a metadata file are answered from the remote engine's answer (R-REPO-044).
 		d.PassThrough = true

@@ -6,8 +6,8 @@
 // without a request to the stub; the job rpm-remote-parse writing the rows of a root's primary, the catalogue's search
 // over them before a package was fetched, a package whose bytes differ from primary refused with nothing stored, a primary that names
 // another server refused with nothing stored, a changed repomd.xml
-// served after its period and parsed once; a pair another key signs refused, the stored pair served instead and the refusal recorded with
-// the signing key, and the same pair served by a remote without keys; a pair a key signed before it expired, served only by a remote told
+// served after its period and parsed once; a pair another key signs refused, the stored pair served instead and the refusal in the index
+// state with the signing key, and the same pair served by a remote without keys; a pair a key signed before it expired, served only by a remote told
 // to accept expired keys; a package fetched before the parse stored under its header's version (epoch_test.go); the connection test's stage Signature (conntest_test.go); a first
 // lookup that names the root a read of the index takes, and the read that parses its primary in its run (R-CUR-007). The
 // adapter's grammar, digests and refusals, the kit's checks and the shadowing lookup are the unit tests' (internal/formats/rpm). The
@@ -224,6 +224,41 @@ func (e *env) primary() string {
 	return ""
 }
 
+// heldRoot is a root a remote holds of its upstream, as the index state answers it (Q-RPM-27610).
+type heldRoot struct {
+	Unit        string
+	PublishedAt *time.Time
+	StoredAt    time.Time
+	RPM         struct {
+		Revision string
+		Refusal  *struct {
+			Code, Detail string
+			Keys         []string
+			Since        time.Time
+		}
+	}
+}
+
+// heldRoots reads the roots a remote holds of its upstream.
+func (e *env) heldRoots(repo string) []heldRoot {
+	e.t.Helper()
+	var body struct{ Upstream []heldRoot }
+	a := e.api(http.MethodGet, reposPath+"/"+repo+"/index", nil)
+	if a.Status != http.StatusOK || json.Unmarshal(a.Body, &body) != nil {
+		e.t.Fatalf("the index state of %s: %d %s", repo, a.Status, a.Body)
+	}
+	return body.Upstream
+}
+
+// setupSays checks that the client setup of a repository holds a text, or that it holds nothing of TLS for "" (Q-RPM-27620).
+func (e *env) setupSays(repo, text string) {
+	e.t.Helper()
+	a := e.api(http.MethodGet, reposPath+"/"+repo+"/client-setup?client=dnf", nil)
+	if a.Status != http.StatusOK || !strings.Contains(string(a.Body), text) || text == "" && strings.Contains(string(a.Body), "on TLS alone") {
+		e.t.Errorf("the client setup of %s: %d, want it to say %q: %s", repo, a.Status, text, a.Body)
+	}
+}
+
 // refused checks a 502 of the format: one line "<code>: <message>".
 func refused(t *testing.T, a testenv.Answer, code string) {
 	t.Helper()
@@ -349,9 +384,12 @@ func TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRows
 			t.Error("the signature served is not the stored pair's")
 		}
 		fp := strings.ToUpper(e.stub.Fingerprint("b"))
-		if n := e.number("rpm-k", `count(*) FROM rpm_remote_roots t JOIN repositories r ON r.id = t.repo_id JOIN project p ON p.id = r.project_id
-			AND t.refusal LIKE '%`+fp+`%'`); n != 1 {
-			t.Errorf("no refusal names the key %s", fp)
+		held := e.heldRoots("rpm-k")
+		if len(held) != 1 || held[0].Unit != rpmstub.Root || held[0].PublishedAt == nil || held[0].StoredAt.IsZero() || held[0].RPM.Revision == "" {
+			t.Fatalf("the index state: %+v, want the stub's root with its revision", held)
+		}
+		if why := held[0].RPM.Refusal; why == nil || why.Code != "rpm_upstream_signature_invalid" || !slices.Equal(why.Keys, []string{fp}) || why.Since.IsZero() {
+			t.Errorf("the refusal: %+v, want the key %s", why, fp)
 		}
 		e.create("rpm-refused", 600, "a")
 		refused(t, e.get("rpm-refused", repoMD), "rpm_upstream_signature_invalid")
@@ -408,6 +446,7 @@ func TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRows
 		if got := unchecked("rpm-unchecked"); len(got) != 0 {
 			t.Errorf("before any fill: %v, want none", got)
 		}
+		e.setupSays("rpm-unchecked", "If the upstream signs its metadata, nothing checks that signature")
 		if a := e.get("rpm-unchecked", repoMD); a.Status != http.StatusOK {
 			t.Fatalf("repomd.xml: %d %s", a.Status, a.Body)
 		}
@@ -418,6 +457,7 @@ func TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRows
 		if e.gets(repoMD) != gets || e.gets(repoMD+".asc") != ascGets {
 			t.Error("the read asked the upstream")
 		}
+		e.setupSays("rpm-unchecked", "The upstream signs its metadata, but this repository holds no key")
 		e.create("rpm-checked", 600, "a")
 		if a := e.get("rpm-checked", repoMD); a.Status != http.StatusOK {
 			t.Fatalf("repomd.xml with keys: %d %s", a.Status, a.Body)
@@ -425,6 +465,7 @@ func TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRows
 		if got := unchecked("rpm-checked"); len(got) != 0 {
 			t.Errorf("with keys: %v, want none", got)
 		}
+		e.setupSays("rpm-checked", "")
 	})
 
 	t.Run("R-RPM-018 the connection test verifies repomd.xml with the keys", func(t *testing.T) {

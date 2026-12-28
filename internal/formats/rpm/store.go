@@ -78,7 +78,9 @@ type RemoteStore interface {
 	// enqueues the parse, both in tx. stored is false when the stored pair was fetched later, which stays (R-REPO-026).
 	PutRemoteRoot(ctx context.Context, tx formats.Tx, repoID int64, r rows.RemoteRoot) (stored bool, err error)
 	// RefuseRemoteRoot records why the last fetched pair of a root was not taken; the stored pair stays (R-RPM-017).
-	RefuseRemoteRoot(ctx context.Context, repoID int64, root, refusal string) error
+	RefuseRemoteRoot(ctx context.Context, repoID int64, root string, why rows.Refusal) error
+	// ClearRemoteRootRefusal takes the refusal back: the upstream answers the stored pair, whose repomd.xml has the SHA-256 repomd, again.
+	ClearRemoteRootRefusal(ctx context.Context, repoID int64, root string, repomd [32]byte) error
 	// SetRemoteRootKeys records that the keys with the SHA-256 keys verify the stored pair whose repomd.xml has the SHA-256 repomd.
 	SetRemoteRootKeys(ctx context.Context, repoID int64, root string, repomd, keys [32]byte, signedBy string) error
 	// DropRemoteRoots drops the snapshots of roots and their rows in tx (R-STOR-045).

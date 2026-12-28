@@ -807,7 +807,7 @@ costs only itself, and a namespace is known by its name, `stream` of [stream.go]
 
   | What names another server | What a client gets |
   |---|---|
-  | `repomd.xml`, or a `location` of it that is no metadata file of the root's `repodata/` | the stored snapshot, the refusal recorded with the root (H-4018); `502` with none stored |
+  | `repomd.xml`, or a `location` of it that is no metadata file of the root's `repodata/` | the stored snapshot, the refusal recorded with the root and shown (Q-RPM-27610); `502` with none stored |
   | a `location` in any file of `repodata/`, or a delta's `filename` | `502`, nothing stored; the first client of a file whose name carries its digest receives it cut |
 
   A relative `href` passes, also one with `..`, which stays on Quader's host. `primary`, `filelists` and `other` and their zchunk forms
@@ -927,9 +927,13 @@ unit `TestR_RPM_017_TheKeysOfThePresets`. Built (2026-12-18, package PGP-V3): ve
   ([Q-RPM-14500](#q-rpm-14500--a-remote-of-an-archive-accepts-keys-that-have-expired-since-by-a-setting-of-its-own),
   [Q-RPM-14502](#q-rpm-14502--only-the-expiry-of-today-is-waived)). The refusal `expired` names it beside the distribution's current key.
 - With keys set, a fetched `repomd.xml` is stored only with a `repomd.xml.asc` that one of them verifies; a missing or failing
-  signature keeps the previously stored pair (served; the refusal and the key it names are recorded with the root, H-4018) or, with none
-  stored, answers `502` `rpm_upstream_signature_invalid` (Q-RPM-20, Q-RPM-56). A change of the keys or of `rpm.acceptExpiredKeys` checks the
-  stored pair again before it is served.
+  signature keeps the previously stored pair (served) or, with none stored, answers `502` `rpm_upstream_signature_invalid` (Q-RPM-20,
+  Q-RPM-56). A change of the keys or of `rpm.acceptExpiredKeys` checks the stored pair again before it is served.
+- **What the remote holds is shown** ([Q-RPM-27610](#q-rpm-27610--a-remote-names-the-folders-it-holds-with-their-revision-and-a-refusal)):
+  each root with its revision, when it last changed and, where a newer pair was refused, since when, why and which keys that pair's signature
+  names (`GET …/index`, the section **Indexes** of the settings). RPM metadata has no expiry, unlike Debian's `Valid-Until`: no client
+  notices an upstream that stopped updating, so the revision's date is what tells an administrator. A root refused with nothing stored has
+  no row; it stands among the remote's failed downloads with `rpm_upstream_signature_invalid`.
 - **Presets carry them** (Q-REPO-379's rule, Q-RPM-61): the release keys of Rocky Linux 8, 9 and 10, AlmaLinux 8, 9 and 10 and CentOS's
   signing key, which signs CentOS Stream 9 and 10, as the distributions publish them at the time of Quader's release; each verified with
   Quader's own check the `repomd.xml` of `BaseOS` of its release on 2026-12-17 [V-live]. Fedora and EPEL sign no metadata [V-live: no
@@ -1037,7 +1041,10 @@ flowchart LR
 
 - **The hint** (`ProbeHinter`) fails the stage Format: a web page answered with `2xx` gets `rpm_root_expected`, the sentence that an RPM
   remote's URL is the top of a tree or a root; `404` or `410` gets `rpm_root_absent`, the sentence that the URL is no root. A URL that is
-  a root passes, and the stage Signature's request names it. The top of a tree that is no preset fails the test (H-4127).
+  a root passes, and the stage Signature's request names it.
+- **The top of a tree** that is no preset, such as a company's mirror, is tested at a folder of the tree
+  ([Q-RPM-27630](#q-rpm-27630--the-connection-test-of-a-trees-top-takes-a-folder-of-the-tree)): the test takes `path`, a folder below
+  the URL with `repodata/repomd.xml` in it, and every stage asks there. After `rpm_root_absent` the form offers **Try a folder**.
 - **Shadowing** (R-REPO-048): a name a local member of a virtual holds is looked up in a remote's parsed rows of the roots the
   virtual's `rpm.paths` names (Q-RPM-58); with no paths the remote serves no name, and a root not parsed yet answers "not known" and
   makes the parse job fetch it. A root the upstream lacks is recorded and counts as serving nothing until the remote's period of a
@@ -1302,7 +1309,9 @@ sudo dnf install <package>
   `pkg_gpgcheck=1` with no `gpgkey`, and `repo_gpgcheck=1` for a remote of the preset `opensuse` whose keys were removed, whose metadata
   are signed by the key its machines trust, `repo_gpgcheck=0` for every other upstream (Q-RPM-79). The connection test names an upstream
   that signs while the form holds no keys and offers its key (R-RPM-018, Q-RPM-95), and the settings page of a saved one names it once a
-  fill stored the signature (Q-UI-2379), so such a remote gets `repo_gpgcheck=1` once the administrator takes a key (H-4179).
+  fill stored the signature (Q-UI-2379), so such a remote gets `repo_gpgcheck=1` once the administrator takes a key. Until then the
+  snippets of dnf and zypper begin with a comment that the metadata rests on TLS alone
+  ([Q-RPM-27620](#q-rpm-27620--the-setup-of-a-remote-without-keys-says-what-its-metadata-rests-on)).
 - **`skip_if_unavailable=0`** makes a failure loud on dnf5, whose default skips the repository and then reports "No match for argument"
   [V-run]; **`metadata_expire=300`** lets a client see a new package within five minutes instead of dnf's two days (a value in the
   snippet, editable).
@@ -1332,7 +1341,7 @@ hint `rpmIndex` of Q-RPM-60), the paths under Members ([api-and-ui.md](../api-an
 (Q-UI-2359), the upload dialog [rpm-upload-dialog.ts](../../../web/src/app/features/repositories/content/rpm-upload-dialog.ts)
 (Q-RPM-73), the version's facts and changelog of `Describe` in [view.go](../../../internal/formats/rpm/view.go) and
 [repodata/describe.go](../../../internal/formats/rpm/repodata/describe.go) (Q-RPM-74), the key panel's command (Q-RPM-75), the roots in the
-index panel (Q-RPM-76); unit `TestR_RPM_026_*`, integration `TestR_RPM_025_R_RPM_026_TheSetupsFoldersAndAVersionsFacts`, the web's unit
+index panel (Q-RPM-76), a remote's folders in it (Q-RPM-27610); unit `TestR_RPM_026_*`, integration `TestR_RPM_025_R_RPM_026_TheSetupsFoldersAndAVersionsFacts`, the web's unit
 tests named R-RPM-026, the renders of [rpm.ts](../../../web/e2e/renders/rpm.ts). A remote's version is not described (H-4145).
 
 By "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
@@ -1342,7 +1351,8 @@ By "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-use
   field), **Authentication** at None and **Test connection** (R-RPM-018); the upstream keys come with the preset and stand in the
   details. A virtual's is its key, **Members**, **Deployment target**, and **Paths of remote members** once a remote member is chosen
   (R-RPM-019).
-- **The repository** lists its packages by name; its roots stand in **Indexes** (R-UI-291), each with its state, beside **Signing keys**
+- **The repository** lists its packages by name; its roots stand in **Indexes** (R-UI-291), each with its state, a remote's with their
+  revision, last change and a refusal, beside **Signing keys**
   (R-UI-290) in its settings, and a version's files name their roots (Q-RPM-76).
 - **A package** is named by its name; **a version** by its `<EVR>`, described by its first binary package (Q-RPM-74): the summary,
   the license, size, build time, the source RPM, the architectures, that package's requirements and provides named with its architecture, the five
@@ -2556,7 +2566,7 @@ accept anything; a verifier is handed only the probe's answer.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The verifier reads the whole `repomd.xml` and the `.asc` the stage asks beside it ([architecture.md](../architecture.md) Q-ARCH-1339), with the check of the remote's snapshot; hints only for a web page and for a URL that is no root (chosen) | The test passes exactly where the remote's first `repomd.xml` would be stored; a refusal shows the request of the signature | A tree's top that is no preset has no root the test knows (H-4127) |
+| (a) The verifier reads the whole `repomd.xml` and the `.asc` the stage asks beside it ([architecture.md](../architecture.md) Q-ARCH-1339), with the check of the remote's snapshot; hints only for a web page and for a URL that is no root (chosen) | The test passes exactly where the remote's first `repomd.xml` would be stored; a refusal shows the request of the signature | A tree's top that is no preset has no root the test knows; since Q-RPM-27630 the test takes a folder of it |
 | (b) A stage of the format's own that reads the signature without the platform | No contract change | A format's code would send the test's requests |
 | (c) The probe asks the `.asc` alone | No second request | A verdict without the data it signs |
 
@@ -4406,6 +4416,91 @@ replica had no memory for the header, says nothing of the file: it fails the fet
 
 **Applied in the spec:** R-RPM-016, R-RPM-001, [storage.md](../storage.md) Q-STOR-2210, Q-STOR-8750.
 
+### Q-RPM-27610 · A remote names the folders it holds, with their revision and a refusal
+
+Status: **Decided by the development agent** on 2026-12-28 (package GAP-31) — selected from the options below; it stands until the owner
+objects. Built: `rpmIndex.Upstream` of [wire_rpm_index.go](../../../internal/app/wire_rpm_index.go), `RpmRemoteRootStates` of
+[rpm_remote.sql](../../../internal/meta/postgres/queries/rpm_remote.sql), `RevisionTime` of
+[state.go](../../../internal/formats/rpm/state.go), `refusalOf` and `keepUnchanged` of
+[remote_snapshot.go](../../../internal/formats/rpm/remote_snapshot.go),
+[repository-upstream-index.ts](../../../web/src/app/features/repositories/repository-upstream-index.ts). Tests:
+`TestR_API_090_OnlyARepositoryWithAnIndexOfItsOwnHasAState`, `TestR_RPM_017_ARefusalEndsWithTheStateTheRemoteHolds`,
+`TestR_RPM_017_ARevisionIsATimeOrAName` (unit), the subtest "R-RPM-017 a pair another key signs …" (integration `rpmremote`),
+`repository-upstream-index.spec.ts` (web unit).
+
+Context: a refused newer `repomd.xml` was a column of the root's row that no API and no screen read, so an administrator learned of a
+vendor's new key from packages that stopped being updated. The revision, the one date RPM metadata carries, was not shown either.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The list `upstream` of `GET …/index`, as Debian's remotes answer it (Q-DEB-30090), with the member `rpm` of a root (chosen) | One read and one section, **Indexes**, for every class | A member of one format in the answer |
+| (b) A banner on the settings page | Seen without opening a section | Says nothing of the revision, nor of the folders that are fine |
+| (c) A member of `GET …/upstream-signatures` | Its service exists | That read answers remotes without keys; a refusal needs keys |
+
+**Choice:** (a).
+
+| Question | Answer |
+|---|---|
+| Which folders | the roots whose `repomd.xml` the remote stores, at most 1,000, by name; the root at the address itself is `""` |
+| The revision | as `repomd.xml` names it (`rpm.revision`). One of Unix seconds between 2000 and 2100, which createrepo_c writes, is also `publishedAt`; a name such as `10-stream` is not |
+| `storedAt` | when the stored pair was taken. A check of the same pair under new keys leaves it |
+| `rpm.refusal` | since when (`since`, the first refusal since the stored pair), the code (`rpm_upstream_signature_invalid`, else `upstream_error`), the sentence, and the keys the refused signature names, at most four, by fingerprint or key ID. It ends when a newer pair is taken or the upstream answers with the stored one again |
+| Who reads it | `read` on the repository, as every index state |
+
+**Applied in the spec:** R-RPM-016, R-RPM-017, R-RPM-026; [api-and-ui.md](../api-and-ui.md) R-API-090, R-UI-291, Q-UI-28100;
+[debian.md](debian.md) Q-DEB-30090; [repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-647.
+
+### Q-RPM-27620 · The setup of a remote without keys says what its metadata rests on
+
+Status: **Decided by the development agent** on 2026-12-28 (package GAP-31) — selected from the options below; it stands until the owner
+objects. Built: `metadataRest` and `tplMetadataNote` of [setup.go](../../../internal/formats/rpm/setup.go), `setupUpstream` of
+[setup_facts.go](../../../internal/api/v1/setup_facts.go). Tests: the goldens `remote-other`, `remote-other-unchecked` and
+`remote-other-unsigned` of `TestR_RPM_025_TheSnippetsOfEveryClassAndPreset`, `TestR_RPM_025_ARemotesSetupSaysWhatItsMetadataRestsOn` (unit),
+the subtest "R-RPM-018 a remote without keys names the roots …" (integration `rpmremote`).
+
+Context: the notice of Q-UI-2379 stands on the settings page, for who may read the configuration. Whoever sets up a client read
+`repo_gpgcheck=0` and no reason for it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A comment before the commands of dnf and zypper (chosen) | Stands where the person copies; no file of a client holds it | Two lines more |
+| (b) A notice of the setup page | Can be styled | The guide and the API's snippets do not carry it |
+| (c) The save of such a remote runs the test's stage Signature | Known before the first fill | A save would wait for the upstream, and fail or pass by it |
+
+**Choice:** (a), by what the remote stores; the setup asks no upstream.
+
+| The remote without keys | The comment |
+|---|---|
+| stored a signature a key could check, in any root (the rule of Q-UI-2379) | the upstream signs, this repository holds no key: the metadata rests on TLS alone |
+| holds nothing yet | the same, if the upstream signs |
+| holds roots, none signed; or is of the presets Fedora or EPEL, which sign none, and holds nothing yet | none |
+| is of the preset openSUSE, zypper's snippet | none: zypper checks the metadata with the key its machines trust |
+
+**Applied in the spec:** R-RPM-025; [architecture.md](../architecture.md) R-ARCH-008.
+
+### Q-RPM-27630 · The connection test of a tree's top takes a folder of the tree
+
+Status: **Decided by the development agent** on 2026-12-28 (package GAP-31) — selected from the options below; it stands until the owner
+objects. Built: `catalog.Facts.ProbeInFolders`, `ProbePath` of [upstream.go](../../../internal/repository/upstream.go), the descriptor's
+`folderProbe`, `probePathOf` of [upstream-model.ts](../../../web/src/app/features/repositories/upstream-model.ts). Tests:
+`TestR_REPO_024_TheUpstreamTestOfAFormatWithoutPackageNamesTriesAFile` (unit), the subtest "R-RPM-018 the connection test verifies …"
+(integration `rpmremote`), the case "R-RPM-018 the top of an RPM tree offers Try a folder …" of `repository-create.spec.ts` (web unit).
+
+Context: a remote's URL may be the top of a tree, which holds no `repodata/`. Only a preset named a root to test, so a mirror's correct
+remote was tested red.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `path` of the test ([Q-REPO-546](../repositories-and-proxy.md#q-repo-546--the-upstream-test-of-a-format-without-package-names-can-try-one-file-below-the-url)) opened to RPM, for `repodata/repomd.xml` in a folder and nothing else (chosen) | The key check and the offered key work at the folder; the API exists | The person names a folder |
+| (b) Any file below the URL | No rule | The stages read a `repomd.xml`; another file fails with a reason that misleads |
+| (c) The test tries the roots of the well-known trees | Nothing to type | Up to a dozen requests to a server that may hold none of them |
+
+**Choice:** (a). The form asks for the folder and adds `repodata/repomd.xml`; **Use this key** tests the same folder again. The address and
+the repository stay as they are.
+
+**Applied in the spec:** R-RPM-018; [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-024, Q-REPO-546;
+[api-and-ui.md](../api-and-ui.md) Q-UI-28110; [decisions.md](../../decisions.md) ADR-935.
+
 ## What this does not cover
 
 ### H-4000 · A client whose key file is older than the promotion fails until it fetches the key
@@ -4471,11 +4566,13 @@ Component: R-RPM-012. Subject: a root of 100,000 packages, whose build copies 24
 the builds follow each other. What makes it real: a CI that publishes into one large root; roots by release and architecture keep each
 small.
 
-### H-4009 · Nothing tells a client that a remote's signed metadata are old
+### H-5179 · A remote takes an older signed repomd.xml again
 
-Component: R-RPM-017. Subject: a remote whose upstream keeps serving an old signed `repomd.xml`. RPM metadata carry no expiry, unlike
-Debian's `Valid-Until`, so neither the remote nor the client notices a frozen upstream. What makes it real: an upstream host that stops
-syncing; the root's row keeps the `revision`, which no screen shows yet (H-4018).
+Component: the remote's signature check (R-RPM-017). Subject: a remote with `rpm.upstreamKeys` whose upstream, or somebody between the two,
+answers with a `repomd.xml` of last month and its valid signature. A key verifies it, so it replaces the newer one; dnf and zypper hold no
+date against it. Live since RPM-6. The section **Indexes** shows the revision, whose date then goes back (Q-RPM-27610); nothing refuses it.
+What makes it real: a mirror that is behind, or a TLS interception the outbound trust store accepts. What would end it: a rule for a
+revision that goes back, which must let an upstream take a faulty release back.
 
 ### H-4011 · A change of the folder depth is taken without its check
 
@@ -4569,14 +4666,6 @@ the log naming the virtual. Each member goes on. Live since RPM-8. What makes it
 who mean harm, or members that are large together; Fedora's `Everything`, the largest real root measured, takes an eighth of the rows and a
 fifth of a list. What would end it: a merge that keeps no rows and writes its lists as it reads them.
 
-### H-4018 · A remote's refused metadata are recorded but shown nowhere
-
-Component: the remote's signature check (R-RPM-017, Q-RPM-55). Subject: a remote with `rpm.upstreamKeys` whose upstream signs a new
-`repomd.xml` with a key the setting lacks. The remote keeps serving the stored pair and records the refusal and the key it names with
-the root; no API and no screen shows that row, so an administrator learns of it only from a client's `502` on a root with no stored pair
-or from packages that stop being updated. The same holds for a new `repomd.xml` that sends clients to another server (Q-RPM-212). Live
-since RPM-6. What makes it real: a distribution's new release key before an administrator adds it. The index state (R-API-090) answers for local and virtual repositories only.
-
 ### H-4137 · A virtual's build holds a member's file and the merged files in memory
 
 Component: the virtual's build (R-RPM-021). Subject: a root of a large remote member. The build reads each file of a member whole as it is
@@ -4615,14 +4704,6 @@ such an upstream. The metadata name one checksum per file, so there is no strong
 and yum read those repositories, and refuses MD5. What makes it real: somebody between the upstream and Quader who can make a second file
 with the SHA-1 of one the upstream published (a second preimage), for which no attack is known; an HTTPS upstream takes that position away.
 
-### H-4127 · The connection test of a tree's top that is no preset fails
-
-Component: the connection test (R-RPM-018, Q-RPM-63). Subject: a remote whose URL is the top of a tree that no preset names, such as a
-company's mirror of Rocky Linux. The test asks `<url>repodata/repomd.xml`, which a tree's top does not have, and fails at Format with
-`rpm_root_absent`, although the remote serves every root below it. Live since RPM-7. What makes it real: every remote of a mirror; the
-hint says to test the URL of a root instead. What would end it: the file to try of the upstream test
-([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-546) opened to RPM, naming a root's `repomd.xml`.
-
 ### H-4145 · A remote's version is not described
 
 Component: the version page (R-RPM-026, Q-RPM-74). Subject: a version of an RPM remote. `Describe` reads a local version's stored
@@ -4638,21 +4719,6 @@ declares no dependencies to the platform (the view fixture's `NoDependencies`): 
 model of a dependency (a name of the same format) cannot hold. The requirements stand as the version's facts (Q-RPM-74). Live since
 RPM-11. What makes it real: a reader who asks which packages of a repository need a library. What would end it: an index of the
 repository's provides that resolves a requirement to its packages.
-
-### H-4179 · A signing upstream's remote without keys is named only after a fill stored its signature
-
-Component: the setup snippets (R-RPM-025, Q-RPM-79), the connection test's offer (R-RPM-018, Q-RPM-95, Q-RPM-100) and the settings page's
-notice ([api-and-ui.md](../api-and-ui.md) Q-UI-2379). Subject: dnf and zypper clients of a remote of no preset, or of a preset whose keys
-were removed, whose upstream signs its metadata and which holds no upstream keys. Such a remote stores what its upstream sends, its metadata
-rest on TLS until an administrator enters a key, and its setup writes `repo_gpgcheck=0`; a remote of the preset `opensuse` writes
-`repo_gpgcheck=1`, so its zypper clients check openSUSE's signature with the key they trust (R-RPM-025). The test offers the key Quader
-ships where one verifies the upstream's signature, which covers every preset whose keys were removed, and otherwise the key of the
-upstream's file, whose fingerprint the administrator compares. Its settings page names it once a fill stored a root's `repomd.xml.asc`: a
-remote saved without the test that no client has read yet says nothing, and the setup snippets say nothing either way. The notice is shown,
-not enforced: an administrator who leaves it stays on TLS. Live since RPM-11 for dnf, since RPM-12 for zypper; narrowed by RPM-KEYS-FORM to
-these cases. What makes it real: a remote saved without testing and set up on clients before its first fill, or a notice left standing. What
-would end it: the setup snippet of such a remote naming the stored signature as the page does, or a save of a remote of no preset that runs
-the stage Signature itself.
 
 ### H-4178 · A client cannot tell an endpoint's cut from the whole tree by its signature
 

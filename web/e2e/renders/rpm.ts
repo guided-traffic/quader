@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
-import { APIRequestContext, Page, expect } from '@playwright/test';
+import { APIRequestContext, Locator, Page, expect } from '@playwright/test';
 import { amend, answer, answerAs, read, Schema } from './answer';
-import { TestResult, exchange, passedTest, stage, testStream } from './upstream-test';
+import { TestResult, exchange, failedTest, passedTest, stage, testStream } from './upstream-test';
 import { locale } from './paths';
 import { expectStatus, otherProject, patient } from './seed';
 import { changeReal } from './deb-member-dates';
@@ -563,6 +563,134 @@ export async function* rpmRemoteTest(page: Page): AsyncGenerator<string> {
     yield `keys-${state}`;
   }
   await page.unroute('**/upstream-tests');
+}
+
+/**
+ * The connection test of the top of a tree of no preset (R-RPM-018, Q-RPM-27630), answered in the browser: the address holds no
+ * repodata/, so the failed stage offers a folder of the tree to test; the folder named passes, and another can be tried. Nothing is
+ * created.
+ */
+export async function* rpmRemoteTree(page: Page): AsyncGenerator<string> {
+  await page.locator('main input[name="class"][value="remote"]').check();
+  const upstream = page.locator('quader-upstream-settings');
+  const top = 'https://mirror.example.org/almalinux/';
+  const folder = '10/BaseOS/x86_64/os';
+  await page.locator('#f-remote-url').fill(top);
+  await page.locator('#f-remote-url').press('Tab');
+  const asked = `${top}repodata/repomd.xml`;
+  const absent = failedTest(
+    passedTest({ asked, status: '404 Not Found', format: { probePath: 'repodata/repomd.xml' } }),
+    'format',
+    'rpm_root_absent',
+    `GET ${asked} answered 404: repodata/repomd.xml is not there, so its folder is no root, the folder that holds repodata/. The top of a tree is tested at one of its roots: name a folder of the tree to test.`,
+    { exchange: exchange(asked, 404, { 'Content-Type': 'text/html' }, '<html><head><title>404 Not Found</title></head></html>') },
+  );
+  await page.route('**/upstream-tests', (route) => testStream(route, absent));
+  await upstream.getByRole('button', { name: ui('upstream.test', locale) }).click();
+  await expect(upstream.locator('[data-stage="format"] [data-testid="upstream-try-file"]')).toBeVisible();
+  await page.locator('#f-remote-test-path').fill(folder);
+  yield 'folder';
+  await page.unroute('**/upstream-tests');
+  await page.route('**/upstream-tests', (route) => testStream(route, rpmTest(`${top}${folder}/`, 'verified')));
+  await page.locator('#f-remote-test-path').press('Enter');
+  await expect(upstream.locator('[data-stage="signature"].state-passed')).toBeVisible();
+  yield 'folder-passed';
+  await page.unroute('**/upstream-tests');
+}
+
+/**
+ * The setup of the remote of Rocky Linux (R-RPM-025): with the preset's keys as the server answers it, then as the server answers it for
+ * a remote without keys whose upstream signs (Q-RPM-27620), changed in the browser, since the profile's remote holds keys and fetches
+ * nothing: the comment before the commands, no key to fetch and none named.
+ */
+export async function* rpmRemoteSetup(page: Page): AsyncGenerator<string> {
+  const code = page.locator('main quader-code-window').first();
+  await expect(code).toBeVisible();
+  yield '';
+  const note =
+    '# The upstream signs its metadata, but this repository holds no key to check it with: the metadata rests on TLS alone.\n' +
+    "# The packages are still checked. An administrator can add the upstream's key to the repository's upstream keys.\n";
+  const keyless = (content: string): string =>
+    note +
+    content
+      .split('\n')
+      .filter((line) => !line.includes('/signing-key.asc') && !line.startsWith('gpgkey='))
+      .join('\n')
+      .replace('repo_gpgcheck=1', 'repo_gpgcheck=0');
+  const setup = '**/client-setup?**';
+  await page.route(setup, (route) =>
+    changeReal<'ClientSetup'>(route, (body) => ({ ...body, snippets: body.snippets.map((s, i) => (i === 0 ? { ...s, content: keyless(s.content) } : s)) })),
+  );
+  await page.reload();
+  await expect(code).toContainText('on TLS alone');
+  await expect(code).not.toContainText('signing-key.asc');
+  yield 'unchecked';
+  await page.unroute(setup);
+}
+
+/**
+ * What an RPM remote holds of its upstream (R-UI-291, Q-RPM-27610), answered in the browser: a folder whose newer metadata another key
+ * signed, two of a mirror's current state, one whose revision is a name, and one whose newer metadata cannot be used; then a remote that
+ * has fetched nothing yet.
+ */
+export async function* rpmRemoteIndex(page: Page): AsyncGenerator<string> {
+  const index = `**/api/v1/projects/*/repositories/${rpmRepos.remote}/index`;
+  const at = (days: number): string => new Date(Date.now() - days * 86_400_000).toISOString();
+  const held = (unit: string, published: number, stored: number): Schema<'IndexUpstreamUnit'> => ({
+    unit,
+    publishedAt: at(published),
+    storedAt: at(stored),
+    rpm: { revision: String(Math.floor(Date.now() / 1000 - published * 86_400)) },
+  });
+  const state: Schema<'IndexState'> = {
+    units: [],
+    upstream: [
+      {
+        ...held('10/AppStream/x86_64/os', 9.2, 9),
+        rpm: {
+          revision: '1797000000',
+          refusal: {
+            since: at(1.1),
+            code: 'rpm_upstream_signature_invalid',
+            detail: `No key of rpm.upstreamKeys verifies the upstream's repomd.xml: a signature names no configured key; the signature names the key ${vendorKey.fingerprint}.`,
+            keys: [vendorKey.fingerprint],
+          },
+        },
+      },
+      held('10/BaseOS/x86_64/os', 1.3, 1.1),
+      held('10/extras/x86_64/os', 412, 38),
+      { unit: '10-stream/CRB/x86_64/os', storedAt: at(12), rpm: { revision: '10-stream' } },
+      {
+        ...held('9/BaseOS/x86_64/os', 30, 29),
+        rpm: { revision: '1795000000', refusal: { since: at(0.2), code: 'upstream_error', detail: 'The upstream\'s repomd.xml does not read: it names no primary.', keys: [] } },
+      },
+    ],
+  };
+  const open = async (answered: Schema<'IndexState'>): Promise<Locator> => {
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await page.route(index, (route) => answer<'IndexState'>(route, answered));
+    await page.reload();
+    const toggle = page.locator('main quader-disclosure button.toggle').filter({ hasText: ui('repo.settings.index-state', locale) });
+    await toggle.click();
+    return toggle.locator('xpath=ancestor::quader-disclosure[1]').locator('[data-testid="upstream-index-table"]');
+  };
+  const table = await open(state);
+  await expect(table.locator('tbody tr')).toHaveCount(5);
+  await settled(page);
+  yield 'index';
+  await table.locator('quader-hash-details button').first().click();
+  await expect(page.locator('.hash-facts')).toContainText(vendorKey.fingerprint);
+  await settled(page);
+  yield 'index-key';
+  await expect(await open({ units: [], upstream: [] })).toBeVisible();
+  await settled(page);
+  yield 'index-none';
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+}
+
+/** The page's animations have ended. */
+async function settled(page: Page): Promise<void> {
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
 }
 
 /**

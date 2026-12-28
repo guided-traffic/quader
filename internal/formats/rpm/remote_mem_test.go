@@ -70,12 +70,23 @@ func (t *twin) PutRemoteRoot(_ context.Context, _ formats.Tx, repoID int64, r ro
 	return true, nil
 }
 
-func (t *twin) RefuseRemoteRoot(_ context.Context, repoID int64, root, refusal string) error {
+func (t *twin) RefuseRemoteRoot(_ context.Context, repoID int64, root string, why rows.Refusal) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	k := rootKey(repoID, root)
 	if r, ok := t.remote.roots[k]; ok {
-		r.Refusal = refusal
+		r.Refusal = why
+		t.remote.roots[k] = r
+	}
+	return nil
+}
+
+func (t *twin) ClearRemoteRootRefusal(_ context.Context, repoID int64, root string, repomd [32]byte) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	k := rootKey(repoID, root)
+	if r, ok := t.remote.roots[k]; ok && r.RepoMDSHA256 == repomd {
+		r.Refusal = rows.Refusal{}
 		t.remote.roots[k] = r
 	}
 	return nil

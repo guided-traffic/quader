@@ -873,6 +873,7 @@ formats.SetupRepo: field Class Class
 formats.SetupRepo: field Config json.RawMessage
 formats.SetupRepo: field Root string
 formats.SetupRepo: field URL string
+formats.SetupRepo: field Unchecked []string
 formats.SetupRepo: field Units []string
 formats.SetupTemplate: field Classes []Class
 formats.SetupTemplate: field Client string
@@ -1442,6 +1443,7 @@ catalog.Facts: field PrereleaseFlag string
 catalog.Facts: field PriorityMembers bool
 catalog.Facts: field ProbeChallengeReachable bool
 catalog.Facts: field ProbeFallbackPath string
+catalog.Facts: field ProbeInFolders bool
 catalog.Facts: field ProbePath string
 catalog.Facts: field ProtocolBasePath string
 catalog.Facts: field RedirectsHeldToHosts bool

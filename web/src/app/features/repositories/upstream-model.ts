@@ -226,6 +226,39 @@ export function withoutPackageNames(format: Pick<FormatDescriptor, 'packageNames
   return format?.packageNames === false;
 }
 
+/** The words of what a failed connection test offers to try below the address (Q-UI-2009, Q-RPM-27630). */
+export interface TriedWords {
+  readonly hint: string;
+  readonly label: string;
+  readonly example: string;
+  readonly action: string;
+}
+
+/** A format whose test finds its probe resource in folders below the address (`folderProbe`, RPM) tries a folder, every other a file. */
+export function triedWords(format: Pick<FormatDescriptor, 'folderProbe'>): TriedWords {
+  if (format.folderProbe) {
+    return {
+      hint: $localize`:@@upstream.test.try-folder-hint:Name a folder below the address that holds repodata/ to test it there; the address stays as it is.`,
+      label: $localize`:@@upstream.test.folder:Folder below the address`,
+      example: '10/BaseOS/x86_64/os',
+      action: $localize`:@@upstream.test.try-folder:Try a folder`,
+    };
+  }
+  return {
+    hint: $localize`:@@upstream.test.try-file-hint:Many file servers refuse the address of a folder. Name a file below it to test that file instead.`,
+    label: $localize`:@@upstream.test.file:File below the address`,
+    example: 'v1.2/tool.tar.gz',
+    action: $localize`:@@upstream.test.try-file:Try a file`,
+  };
+}
+
+/** The file a test asks for what a person named: the file itself, or the format's probe resource in the folder named (Q-RPM-27630). */
+export function probePathOf(path: string, folderProbe: string | null): string {
+  const named = path.replace(/^\/+|(?<!\/)\/+$/g, '');
+  if (!folderProbe || named === folderProbe || named.endsWith(`/${folderProbe}`)) return named;
+  return named === '' ? folderProbe : `${named}/${folderProbe}`;
+}
+
 /** What a format proposes for its remote repositories (`FormatDescriptor`): the values a form leaves unwritten. */
 export interface UpstreamDefaults {
   readonly url: string | null;
@@ -519,7 +552,8 @@ export function upstreamTestBody(
     const member = remote[name] as JsonObject | undefined;
     if (member && Object.keys(member).length === 0) delete remote[name];
   }
-  // A file below the URL that the probe asks in place of the URL, for a format without package names (R-REPO-024, Q-REPO-546).
+  // A file below the URL that the probe asks in place of the URL, for a format without package names (R-REPO-024, Q-REPO-546), or of the
+  // format's probe resource in a folder of the tree (Q-RPM-27630).
   const file = path?.trim().replace(/^\/+|(?<!\/)\/+$/g, '') ?? '';
   const settings = pruneDefaults(format.settingsSchema as SettingSchema | null | undefined, member);
   return {

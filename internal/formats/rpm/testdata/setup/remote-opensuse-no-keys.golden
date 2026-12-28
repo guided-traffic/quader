@@ -1,4 +1,6 @@
 ## dnf.remote.configure
+# This repository holds no key of its upstream. If the upstream signs its metadata, nothing checks that signature: the metadata rests on TLS alone.
+# The packages are still checked. An administrator can add the upstream's key to the repository's upstream keys.
 sudo install -m 0600 /dev/null /etc/yum.repos.d/quader-web-rpm-opensuse.repo
 sudo tee /etc/yum.repos.d/quader-web-rpm-opensuse.repo >/dev/null <<'REPO'
 [quader-web-rpm-opensuse]

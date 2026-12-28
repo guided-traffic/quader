@@ -58,19 +58,38 @@ type IndexStateService interface {
 }
 
 // UpstreamUnit is what a remote repository holds of one unit of its upstream's index (R-API-090): a Debian suite whose release document it
-// stores.
+// stores, an RPM root whose repomd.xml it stores.
 type UpstreamUnit struct {
 	Unit string
-	// PublishedAt is the time the upstream dated the stored state with (a Release's Date); nil when it names none.
+	// PublishedAt is the time the upstream dated the stored state with (a Release's Date, a repomd.xml's revision); nil when it names none.
 	PublishedAt *time.Time
 	// StoredAt is when Quader stored it.
 	StoredAt time.Time
 	// Release is the release of Debian or Ubuntu the unit's name names (Q-VULN-340); nil for a unit whose name names none.
 	Release *runtimeeol.Verdict
+	// RPM are the facts of an RPM root; nil for a unit of another format.
+	RPM *RPMUpstreamFacts
+}
+
+// RPMUpstreamFacts are what an RPM root adds to what a remote holds of it (formats/rpm.md Q-RPM-27610).
+type RPMUpstreamFacts struct {
+	// Revision is the revision the stored repomd.xml names, as the upstream wrote it.
+	Revision string
+	// Refusal is why the remote does not take the upstream's newest metadata; nil while it holds them.
+	Refusal *RPMUpstreamRefusal
+}
+
+// RPMUpstreamRefusal is a refusal of an upstream's newer repomd.xml (R-RPM-017).
+type RPMUpstreamRefusal struct {
+	// Since is when the first of the states refused since the stored one was.
+	Since        time.Time
+	Code, Detail string
+	// Keys are the keys the refused signature names, by fingerprint or key ID.
+	Keys []string
 }
 
 // UpstreamIndexService is the optional part of an [IndexStateService] whose format's remote repositories say what they hold of their
-// upstream's index (Q-DEB-30090). A remote of a format without it answers 422 not_applicable.
+// upstream's index (Q-DEB-30090, Q-RPM-27610). A remote of a format without it answers 422 not_applicable.
 type UpstreamIndexService interface {
 	// Upstream lists the units the remote holds, by name.
 	Upstream(ctx context.Context, repoID int64) ([]UpstreamUnit, error)
@@ -81,13 +100,26 @@ type upstreamUnitJSON struct {
 	PublishedAt *time.Time                `json:"publishedAt,omitempty"`
 	StoredAt    time.Time                 `json:"storedAt"`
 	Release     *gen.VulnerabilityRuntime `json:"release,omitempty"`
+	Rpm         *gen.RpmUpstreamUnit      `json:"rpm,omitempty"`
+}
+
+// rpmUpstreamBody is the answer's member rpm of an RPM root.
+func rpmUpstreamBody(f *RPMUpstreamFacts) *gen.RpmUpstreamUnit {
+	if f == nil {
+		return nil
+	}
+	out := &gen.RpmUpstreamUnit{Revision: f.Revision}
+	if r := f.Refusal; r != nil {
+		out.Refusal = &gen.RpmUpstreamRefusal{Since: r.Since.UTC(), Code: r.Code, Detail: r.Detail, Keys: append([]string{}, r.Keys...)}
+	}
+	return out
 }
 
 // upstreamBody is the answer of the units a remote holds of its upstream's index.
 func upstreamBody(list []UpstreamUnit) *[]upstreamUnitJSON {
 	out := make([]upstreamUnitJSON, 0, len(list))
 	for _, u := range list {
-		j := upstreamUnitJSON{Unit: u.Unit, PublishedAt: u.PublishedAt, StoredAt: u.StoredAt.UTC()}
+		j := upstreamUnitJSON{Unit: u.Unit, PublishedAt: u.PublishedAt, StoredAt: u.StoredAt.UTC(), Rpm: rpmUpstreamBody(u.RPM)}
 		if u.Release != nil {
 			r := toRuntime(*u.Release)
 			j.Release = &r
@@ -275,7 +307,7 @@ func (s *Server) GetIndexState(w http.ResponseWriter, r *http.Request, projectKe
 	writeJSON(w, r, http.StatusOK, body)
 }
 
-// writeUpstreamIndex answers the index state of a remote repository (Q-DEB-30090): no unit of its own, and what it holds of the upstream's.
+// writeUpstreamIndex answers the index state of a remote repository (Q-DEB-30090, Q-RPM-27610): no unit of its own, and what it holds of the upstream's.
 func (s *Server) writeUpstreamIndex(w http.ResponseWriter, r *http.Request, repoID int64, svc IndexStateService) {
 	var list []UpstreamUnit
 	var err error

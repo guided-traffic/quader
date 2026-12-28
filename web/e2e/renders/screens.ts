@@ -136,7 +136,7 @@ import { yankActs, yankRefused, yankedNpm, yankedVersions } from './yanks';
 import { commitTagCopy, fileMove, folderCopy, goUnverifiedCopy, imageCopy, notDescribedCopy, pypiStaleCopy, versionCopy } from './copies';
 import { adminTrash, deletionFiles, imageTrash, repositoryTrash } from './trash';
 import { pypiProject, pypiRepos } from './pypi';
-import { rpmFinding, rpmKeysAndIndex, rpmPackage, rpmRemoteForm, rpmRemoteTest, rpmRemoteUnchecked, rpmRepos, rpmSetupFolder, rpmUpload, rpmVirtualForm } from './rpm';
+import { rpmFinding, rpmKeysAndIndex, rpmPackage, rpmRemoteForm, rpmRemoteIndex, rpmRemoteSetup, rpmRemoteTest, rpmRemoteTree, rpmRemoteUnchecked, rpmRepos, rpmSetupFolder, rpmUpload, rpmVirtualForm } from './rpm';
 import { helmChart, helmRepos, helmSigned } from './helm';
 import { goDeprecated, goModule, goPrefix, goRepos, moduleZip } from './go';
 import { mavenArtifact, mavenRepos } from './maven';
@@ -3923,10 +3923,11 @@ const rpmScreens: Screen[] = [
   { id: 'new-rpm-local', path: `/ui/projects/${mainProject}/repositories/new/rpm`, kinds: ['power'], walk: createForm('Local') },
   { id: 'new-rpm-remote', path: `/ui/projects/${mainProject}/repositories/new/rpm`, kinds: ['power'], walk: rpmRemoteForm, de: true },
   { id: 'new-rpm-remote-test', path: `/ui/projects/${mainProject}/repositories/new/rpm`, kinds: ['power'], walk: rpmRemoteTest, de: true },
+  { id: 'new-rpm-remote-tree', path: `/ui/projects/${mainProject}/repositories/new/rpm`, kinds: ['power'], walk: rpmRemoteTree, de: true },
   // In the project of the seeded RPM repositories, which only its administrator may create in.
   { id: 'new-rpm-virtual', path: `${rpmBase}/repositories/new/rpm`, kinds: ['admin'], walk: rpmVirtualForm, de: true },
   { id: 'setup-rpm', path: `${rpmBase}/repositories/${rpmRepos.local}/setup`, kinds: ['power'], walk: rpmSetupFolder, de: true },
-  { id: 'setup-rpm-remote', path: `${rpmBase}/repositories/${rpmRepos.remote}/setup`, kinds: ['power'] },
+  { id: 'setup-rpm-remote', path: `${rpmBase}/repositories/${rpmRepos.remote}/setup`, kinds: ['power'], walk: rpmRemoteSetup, de: true },
   { id: 'setup-rpm-virtual', path: `${rpmBase}/repositories/${rpmRepos.virtual}/setup?client=zypper`, kinds: ['power'] },
   { id: 'repository-rpm', path: `${rpmBase}/repositories/${rpmRepos.local}`, kinds: ['plain'] },
   // Upload package of a local apk and a local Conda repository (formats/alpine.md R-APK-022, formats/conda.md R-CONDA-022).
@@ -3949,6 +3950,7 @@ const rpmScreens: Screen[] = [
     states: { promote: { widths: [1440, 390], dark: [1440, 390] } },
   },
   { id: 'repository-settings-rpm-remote', path: `${rpmBase}/repositories/${rpmRepos.remote}/settings`, kinds: ['admin'], walk: rpmRemoteUnchecked, de: true },
+  { id: 'repository-settings-rpm-remote-index', path: `${rpmBase}/repositories/${rpmRepos.remote}/settings`, kinds: ['admin'], walk: rpmRemoteIndex, de: true },
   { id: 'package-rpm', path: `${rpmBase}/packages/rpm/${rpmPackage.name}`, kinds: ['plain'], tables: 'quader-data-table.versions-table' },
   { id: 'package-version-rpm-details', path: `${rpmBase}/packages/rpm/${rpmPackage.name}@${rpmPackage.versions[1]}?tab=details`, kinds: ['plain'], de: true },
   // An RPM version's card that names no release with advisories, and in a repository no advisory source covers (R-RPM-027): the sentence of

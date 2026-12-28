@@ -1,4 +1,6 @@
 ## dnf.remote.configure
+# This repository holds no key of its upstream. If the upstream signs its metadata, nothing checks that signature: the metadata rests on TLS alone.
+# The packages are still checked. An administrator can add the upstream's key to the repository's upstream keys.
 sudo install -m 0600 /dev/null /etc/yum.repos.d/quader-web-rpm-mirror.repo
 sudo tee /etc/yum.repos.d/quader-web-rpm-mirror.repo >/dev/null <<'REPO'
 [quader-web-rpm-mirror]
@@ -11,6 +13,8 @@ metadata_expire=300
 REPO
 printf 'username=%s\npassword=%s\n' quader "${QUADER_TOKEN}" | sudo tee -a /etc/yum.repos.d/quader-web-rpm-mirror.repo >/dev/null
 ## zypper.remote.configure
+# This repository holds no key of its upstream. If the upstream signs its metadata, nothing checks that signature: the metadata rests on TLS alone.
+# The packages are still checked. An administrator can add the upstream's key to the repository's upstream keys.
 sudo install -m 0600 /dev/null /etc/zypp/credentials.d/quader-web-rpm-mirror
 printf 'username=%s\npassword=%s\n' quader "${QUADER_TOKEN}" | sudo tee /etc/zypp/credentials.d/quader-web-rpm-mirror >/dev/null
 sudo tee /etc/zypp/repos.d/quader-web-rpm-mirror.repo >/dev/null <<'REPO'

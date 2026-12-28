@@ -23,9 +23,11 @@ import (
 // rpm_remote_roots with the bytes of both. The remote serves the stored pair and nothing else, so a client never meets a repomd.xml
 // beside the signature of another, and a pair the keys refuse never replaces the one they verified.
 //
-//	engine pair == snapshot, same keys ─▶ the snapshot
+//	engine pair == snapshot, same keys ─▶ the snapshot, a refusal recorded before taken back
+//	engine pair == snapshot, new keys   ─▶ the snapshot once a key verifies it, with the time it was stored
 //	engine pair verifies (or no keys)   ─▶ stored as the snapshot; a changed repomd.xml enqueues rpm-remote-parse
-//	engine pair refused, snapshot held  ─▶ the snapshot, its refusal recorded (the key the signature names)
+//	engine pair refused, snapshot held  ─▶ the snapshot, its refusal recorded (the keys the signature names), which the index state
+//	                                       of the remote shows (state.go)
 //	engine pair refused, none held      ─▶ 502 rpm_upstream_signature_invalid, or upstream_error for a repomd.xml that does not read
 //	                                       or that sends a client to another server
 
@@ -125,8 +127,9 @@ func takeSnapshot(
 		}
 		return rows.RemoteRoot{}, "", ferr
 	}
-	if found && stored.RepoMDSHA256 == pair.repoMDSum && stored.SignatureSHA256 == pair.sigSum && stored.KeysSHA256 == keys.sum {
-		return stored, pair.cacheStatus, nil
+	if found && stored.RepoMDSHA256 == pair.repoMDSum && stored.SignatureSHA256 == pair.sigSum {
+		stored, err = keepUnchanged(ctx, st, repoID, stored, keys)
+		return stored, pair.cacheStatus, err
 	}
 	cand, verr := checkPair(root, pair, keys)
 	if verr == nil {
@@ -135,8 +138,38 @@ func takeSnapshot(
 	if !found {
 		return rows.RemoteRoot{}, "", verr
 	}
-	stored, err = keepStored(ctx, st, repoID, stored, keys, verr)
+	stored, err = keepStored(ctx, st, repoID, stored, keys, refusalOf(verr, pair.sig))
 	return stored, "", err
+}
+
+// keepUnchanged serves the stored pair the upstream still answers: verified again under other keys, which leaves the time it was stored,
+// and without the refusal of a pair the upstream sent in between.
+func keepUnchanged(ctx context.Context, st RemoteStore, repoID int64, stored rows.RemoteRoot, keys upstreamKeys) (rows.RemoteRoot, error) {
+	stored, err := underKeys(ctx, st, repoID, stored, keys)
+	if err != nil || !stored.Refusal.Set() {
+		return stored, err
+	}
+	if err := st.ClearRemoteRootRefusal(ctx, repoID, stored.Root, stored.RepoMDSHA256); err != nil {
+		return rows.RemoteRoot{}, err
+	}
+	stored.RefusedAt, stored.Refusal = time.Time{}, rows.Refusal{}
+	return stored, nil
+}
+
+// underKeys is the stored pair under the keys now in force: as it is where they verified it, else once one of them does.
+func underKeys(ctx context.Context, st RemoteStore, repoID int64, stored rows.RemoteRoot, keys upstreamKeys) (rows.RemoteRoot, error) {
+	if stored.KeysSHA256 == keys.sum {
+		return stored, nil
+	}
+	signer, err := verifyPair(stored.RepoMD, stored.Signature, keys)
+	if err != nil {
+		return rows.RemoteRoot{}, err
+	}
+	if err := st.SetRemoteRootKeys(ctx, repoID, stored.Root, stored.RepoMDSHA256, keys.sum, signer); err != nil {
+		return rows.RemoteRoot{}, err
+	}
+	stored.KeysSHA256, stored.SignedBy = keys.sum, signer
+	return stored, nil
 }
 
 // storeSnapshot stores a verified pair as the root's snapshot, unless a request that read a later pair stored that first.
@@ -154,18 +187,12 @@ func storeSnapshot(ctx context.Context, st RemoteStore, repoID int64, cand rows.
 
 // keepStored serves the stored pair after a fetched one was refused, and records why: a stored pair verified under other keys is served
 // only while a key now in force verifies it.
-func keepStored(ctx context.Context, st RemoteStore, repoID int64, stored rows.RemoteRoot, keys upstreamKeys, verr error) (rows.RemoteRoot, error) {
-	if stored.KeysSHA256 != keys.sum {
-		signer, err := verifyPair(stored.RepoMD, stored.Signature, keys)
-		if err != nil {
-			return rows.RemoteRoot{}, err
-		}
-		if err := st.SetRemoteRootKeys(ctx, repoID, stored.Root, stored.RepoMDSHA256, keys.sum, signer); err != nil {
-			return rows.RemoteRoot{}, err
-		}
-		stored.KeysSHA256, stored.SignedBy = keys.sum, signer
+func keepStored(ctx context.Context, st RemoteStore, repoID int64, stored rows.RemoteRoot, keys upstreamKeys, why rows.Refusal) (rows.RemoteRoot, error) {
+	stored, err := underKeys(ctx, st, repoID, stored, keys)
+	if err != nil {
+		return rows.RemoteRoot{}, err
 	}
-	if why := refusalOf(verr); why != stored.Refusal {
+	if !why.Equal(stored.Refusal) {
 		if err := st.RefuseRemoteRoot(ctx, repoID, stored.Root, why); err != nil {
 			return rows.RemoteRoot{}, err
 		}
@@ -273,35 +300,64 @@ func signatureInvalid(why string) error {
 		"No key of rpm.upstreamKeys verifies the upstream's repomd.xml: "+why+".")
 }
 
-// namedKeys is the clause that names the keys a signature names, by their fingerprints, or by the key ID where a packet names no
-// fingerprint (every version 3 packet, a version 4 packet of an RFC 4880 signer): the refusal says which key the upstream signs with
-// now, so that an administrator can add it (R-RPM-017, Q-RPM-90).
-func namedKeys(sig []byte) string {
+// maxNamedKeys bounds the keys of a signature a refusal names.
+const maxNamedKeys = 4
+
+// keyIDDigits is the length of a key ID in hexadecimal digits; a fingerprint is longer.
+const keyIDDigits = 16
+
+// keysNamedBy are the keys a signature names, by their fingerprints, or by the key ID where a packet names no fingerprint (every
+// version 3 packet, a version 4 packet of an RFC 4880 signer), in upper-case hexadecimal digits: which key the upstream signs with now, so
+// that an administrator can add it (R-RPM-017, Q-RPM-90).
+func keysNamedBy(sig []byte) []string {
 	facts, err := untrusted.OpenPGPSignatureFacts(sig)
 	if err != nil {
-		return ""
+		return nil
 	}
-	var named []string
+	var out []string
 	for _, s := range facts {
-		switch {
-		case len(s.Fingerprint) > 0:
-			named = append(named, "the key "+strings.ToUpper(hex.EncodeToString(s.Fingerprint)))
-		case len(s.KeyID) > 0:
-			named = append(named, "the key ID "+strings.ToUpper(hex.EncodeToString(s.KeyID)))
+		id := s.Fingerprint
+		if len(id) == 0 {
+			id = s.KeyID
+		}
+		if len(id) > 0 {
+			out = append(out, strings.ToUpper(hex.EncodeToString(id)))
 		}
 	}
-	if len(named) == 0 {
+	return out
+}
+
+// namedKeys is the clause that names the keys of a signature (keysNamedBy).
+func namedKeys(sig []byte) string {
+	keys := keysNamedBy(sig)
+	if len(keys) == 0 {
 		return ""
 	}
-	if len(named) > 4 {
-		named = append(named[:4:4], "…")
+	named := make([]string, 0, maxNamedKeys+1)
+	for i, k := range keys {
+		switch {
+		case i == maxNamedKeys:
+			return "; the signature names " + strings.Join(append(named, "…"), ", ")
+		case len(k) > keyIDDigits:
+			named = append(named, "the key "+k)
+		default:
+			named = append(named, "the key ID "+k)
+		}
 	}
 	return "; the signature names " + strings.Join(named, ", ")
 }
 
-// refusalOf is the sentence a refusal is recorded with.
-func refusalOf(err error) string {
-	return truncate(detailOf(err), 2048)
+// refusalOf is what a refusal of a fetched pair is recorded with: its code, its sentence and, where no key verified the pair, the keys its
+// signature names.
+func refusalOf(err error, sig []byte) rows.Refusal {
+	out := rows.Refusal{Code: errs.CodeUpstreamError, Detail: truncate(detailOf(err), 2048)}
+	if e, ok := errs.As(err); ok && e.Code == errs.CodeRPMUpstreamSignatureInvalid {
+		out.Code = e.Code
+		if keys := keysNamedBy(sig); len(keys) > 0 {
+			out.Keys = keys[:min(len(keys), maxNamedKeys)]
+		}
+	}
+	return out
 }
 
 // detailOf is an error's detail, its text for an error that is none of internal/errs.

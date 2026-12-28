@@ -139,6 +139,11 @@ type Facts struct {
 	// format whose clients read one of two documents, as R reads PACKAGES where PACKAGES.gz is missing (formats/cran.md Q-CRAN-18,
 	// Q-ARCH-1462). Empty: none. A preset's own probe path has none.
 	ProbeFallbackPath string
+	// ProbeInFolders is true for a format whose upstream URL may be the top of a tree that holds ProbePath in folders below it and not at
+	// the top: RPM's repodata/repomd.xml of each root (formats/rpm.md R-RPM-018). The upstream test of such a format takes a path that ends
+	// in ProbePath, the folder a person names (Q-REPO-546, Q-RPM-27630). A format without package names takes any file and leaves it false.
+	// Register refuses it without a ProbePath and on a format without package names.
+	ProbeInFolders bool
 	// ProbeChallengeReachable is true for a format whose upstream authenticates with a token handshake: its probe resource
 	// answers 401 with a Bearer challenge to a client that holds no token, and the upstream test's stage Credential follows the
 	// challenge to its token service, which it names and asks once for a Basic credential that host receives (R-OCI-021, R-REPO-024, R-REPO-064).
@@ -963,7 +968,7 @@ func check(e Entry) error {
 var testStages = []string{"address", "dns", "tcp", "tls", "http", "credential", "format", "signature"}
 
 // checkStages refuses a format's own stages of the upstream test without the function that runs them, a name twice or one of the test's
-// own, and a fallback probe path that is not relative to the upstream URL (Q-ARCH-1462).
+// own, a fallback probe path that is not relative to the upstream URL (Q-ARCH-1462), and a probe in folders without one to ask there.
 func checkStages(e Entry) error {
 	if (len(e.Stages) > 0) != (e.Stage != nil) {
 		return fmt.Errorf("%q names its own stages of the upstream test without the function that runs them, or the reverse", e.ID)
@@ -975,6 +980,9 @@ func checkStages(e Entry) error {
 	}
 	if strings.HasPrefix(e.ProbeFallbackPath, "/") || e.ProbeFallbackPath != "" && e.ProbePath == "" {
 		return fmt.Errorf("%q names the fallback probe path %q, which needs a probe path and is relative to the upstream URL", e.ID, e.ProbeFallbackPath)
+	}
+	if e.ProbeInFolders && (e.ProbePath == "" || !e.PackageNames) {
+		return fmt.Errorf("%q probes in folders, which needs a probe path and package names (a format without them tries any file, Q-REPO-546)", e.ID)
 	}
 	return nil
 }

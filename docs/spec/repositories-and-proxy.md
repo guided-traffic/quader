@@ -3119,7 +3119,7 @@ egress rules, proxy and credentials that real fetches use (Q-REPO-90).
   | npm | `npm_registry_expected` | a web page below `500` at `-/ping`: `https://www.npmjs.com/` answers `403` with one |
   | OCI | `oci_registry_expected` | a web page below `500` at `/v2/`: `https://docker.io/` answers `200` with one, `hub.docker.com` `404` |
   | RPM | `rpm_root_expected` | a web page with `2xx`: a distribution's site, not its tree ([formats/rpm.md](formats/rpm.md) R-RPM-018) |
-  | RPM | `rpm_root_absent` | `404` or `410`: the URL is no root; a tree's top is tested at a root only for a preset ([formats/rpm.md](formats/rpm.md) H-4127) |
+  | RPM | `rpm_root_absent` | `404` or `410`: the URL is no root; a tree's top is tested at a folder of the tree ([formats/rpm.md](formats/rpm.md) Q-RPM-27630) |
   | CRAN | `cran_web_page` | a web page with `2xx`, `404` or `410`: a site, such as CRAN's page of packages ([formats/cran.md](formats/cran.md) R-CRAN-019) |
   | CRAN | `cran_no_index` | `404` or `410` of both `src/contrib/PACKAGES.gz` and `PACKAGES`: a directory below the root |
   | VS Code extensions | `vsx_marketplace` | a host of the Visual Studio Marketplace, whatever it answers ([formats/vsx.md](formats/vsx.md) R-VSX-016, R-VSX-017) |
@@ -3143,7 +3143,8 @@ egress rules, proxy and credentials that real fetches use (Q-REPO-90).
   a format without package names (`PatternSubject: path`: generic) has no probe path, so its test asks the URL itself, a folder that
   many file servers answer with `403` or `404`. Its test takes `path`, a file below the URL (the format's path rules, at most 1,024
   bytes); the probe asks `upstreamurl.Path(url, path)` in place of the URL, and the stages are the same (the fact `file` in place of
-  `probePath`). `path` for another
+  `probePath`). A format whose URL may be the top of a tree (`folderProbe` of its descriptor: RPM's `repodata/repomd.xml`) takes that
+  file in a folder below the URL and no other ([formats/rpm.md](formats/rpm.md) Q-RPM-27630). `path` for every other
   format answers `422 not_applicable` at `/path`. The unsaved test takes it as a member of its body; the saved test
   (`POST …/upstream-test`) takes an optional JSON body `{"path": …}`, and no body tests the URL as before. Built: `ProbePath` of
   [upstream.go](../../internal/repository/upstream.go), `probe` of [probe.go](../../internal/proxy/upstream/probe.go).
@@ -13620,8 +13621,9 @@ GitHub's `releases/download/` commonly answer it with `403` or `404` [I, not che
 | (b) A verdict of its own for a folder's `403` and `404` | No input | `403` is also a refused credential; the test could not tell them apart |
 | (c) Nothing | — | A correct remote is tested red |
 
-**Choice:** (a). **Applied in the spec:** R-REPO-024; [formats/generic.md](formats/generic.md) R-GENERIC-026; [api-and-ui.md](api-and-ui.md)
-Q-UI-2009.
+**Choice:** (a). Since 2026-12-28 RPM takes it too, for the `repodata/repomd.xml` of a folder
+([formats/rpm.md](formats/rpm.md) Q-RPM-27630). **Applied in the spec:** R-REPO-024; [formats/generic.md](formats/generic.md) R-GENERIC-026;
+[api-and-ui.md](api-and-ui.md) Q-UI-2009.
 
 ### Q-REPO-549 · Every format's write to a virtual repository without a deploy target answers 405
 
@@ -15072,7 +15074,9 @@ Context: Debian's route answered a remote with `400 unsupported_class`; a route 
 
 **Choice:** (a). A virtual repository with `waitFor` keeps `400 validation_failed`: it has no change number of its own. Since
 [Q-DEB-30090](formats/debian.md#q-deb-30090--a-debian-remote-names-the-suites-it-holds-with-the-end-of-life-of-their-releases) a Debian
-remote answers the suites it holds of its upstream; every other remote keeps this answer.
+remote answers the suites it holds of its upstream, and since
+[Q-RPM-27610](formats/rpm.md#q-rpm-27610--a-remote-names-the-folders-it-holds-with-their-revision-and-a-refusal) an RPM remote its folders;
+every other remote keeps this answer.
 
 **Applied in the spec:** [api-and-ui.md](api-and-ui.md) R-API-090.
 

@@ -38,6 +38,7 @@ export function descriptorOf(f: CatalogueFormat): FormatDescriptor {
     mirrorReach: null,
     passThrough: false,
     settingsSchema: null,
+    folderProbe: null,
     unlistable: false,
     signingKeys: null,
     indexState: false,
