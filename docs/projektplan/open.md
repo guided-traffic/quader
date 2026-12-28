@@ -3842,7 +3842,7 @@ reverse:
   same name. The time of a pub package's advisories moves when one of several is withdrawn. **What he should know:** a remote's
   own page of vulnerabilities stays as the upstream sent it, by the rule his open question Q-VULN-301 is about; and who may read
   such a virtual repository can tell its internal names from what the page leaves out, as with Quader's own page
-  ([H-487](../security/vulnerability-scanning.md#h-487--the-nuget-pages-absences-tell-internal-names-apart)). Not run: `dotnet`
+  ([H-486](../security/vulnerability-scanning.md#h-486--a-reader-can-tell-internal-names-from-what-an-audit-or-an-advisory-page-withholds)). Not run: `dotnet`
   and `dart`. No screen. He can reverse each.
 - **A download through a remote that was cut can be asked again at once** (SRF-CUTREJOIN-1, landed with chain 47;
   [Q-REPO-31350](../spec/repositories-and-proxy.md#q-repo-31350--a-spooled-file-is-fetched-at-the-upstreams-pace-and-every-client-reads-it-from-the-spool)).

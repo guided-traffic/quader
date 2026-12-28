@@ -508,7 +508,8 @@ A local repository's indexes come from its rows at the request, as Helm's (Q-HEL
   `RenditionKey` of [host.go](../../../internal/formats/host.go) [V]) under the repository's revision (`conda_index_revisions.revision`,
   raised by every commit, removal and restore, as `helm_index_revisions` [V]).
 - **The classic index** is rendered from the records by the streaming writer and kept the same way, `.zst` compressed from it; a rendering
-  above an eighth of `cache.rendition_bytes` is not kept and is rendered again (H-4049). The records are read a page at a time, and no
+  above an eighth of `cache.rendition_bytes` is not kept and is rendered again
+  ([H-3303](helm.md#h-3303--a-large-local-index-is-rendered-whole-after-every-change-on-every-replica)). The records are read a page at a time, and no
   connection to the database is held while the client is written to. A request holds at most 32 MiB of an index, and of its compressed
   form, charged to the replica's memory (Q-CONDA-1590). Past that the headers go out and the rest is sent while it is written:
 
@@ -2614,7 +2615,7 @@ a new one (H-4045).
 keeps nothing, so neither applies to a local member. The names are kept, so a local member's count toward `MaxMergedNames`, twenty times
 those of conda-forge's noarch. A count kept per subdir would tell the publisher; it needs a table and is not built (H-5082).
 
-**Choice:** (a) in each. **Applied in the spec:** R-CONDA-007, R-CONDA-010, R-CONDA-018; H-4049, H-5082.
+**Choice:** (a) in each. **Applied in the spec:** R-CONDA-007, R-CONDA-010, R-CONDA-018; H-3303 (Helm's page), H-5082.
 
 ### Q-CONDA-1591 · A name whose shard Quader could not read back takes no further build
 
@@ -2734,12 +2735,6 @@ rattler's policy `Require` fails on such a record through Quader. What makes it 
 Component: a remote of `repo.anaconda.com` (Q-CONDA-13). Subject: a team with Anaconda's licence that enters the URL. Live. conda's terms
 plugin sends `Anaconda-ToS-Accept` only to `repo.anaconda.com` [V-doc], so Anaconda sees Quader's requests without it. What makes it real:
 Anaconda refusing requests without the header; Anaconda's channels are presets (Q-CONDA-13), so such remotes are a click away.
-
-### H-4049 · A local index above an eighth of the rendition budget is rendered on every request
-
-Component: R-CONDA-010. Subject: a local channel of tens of thousands of files read by clients without shards. Live with CONDA-6. As
-Helm's (H-3303). Such a request costs the time of the render, but holds at most 32 MiB of it (Q-CONDA-1590); a `.zst` below the bound is
-still kept. What makes it real: a local channel of that size; the shard index of the same channel is small and kept.
 
 ### H-4050 · A `.tar.bz2` whose `info/` lies at its end is read to the end at its store
 

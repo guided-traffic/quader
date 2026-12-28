@@ -96,12 +96,20 @@ price of the range.
 
 ### H-1301 · A holder of a storage key can write objects that authenticate
 
-Component: the record and the segments ([storage.md](../spec/storage.md) R-STOR-076, R-STOR-077). Subject: every blob of the connection whose
-storage key is held. Whoever holds a storage key and can write the bucket can encrypt other bytes under a data key of his own and wrap it bound
-to the right digest: every tag then passes. A whole read still refuses the object at its end, because the plaintext's SHA-256 is not the digest
-(the last 64 KiB are held back); a ranged read serves it, since it cannot hash what it does not read. Dormant until a storage key leaks (its
-holders are the pods of [stored-content-keys.md](stored-content-keys.md)); the answer to a leak is a new connection filled with new data keys
-([storage.md](../spec/storage.md) R-STOR-085).
+Component: the record and the segments ([storage.md](../spec/storage.md) R-STOR-076, R-STOR-077, R-STOR-082). Subject: every blob of the
+connection whose storage key is held, and the one blob whose data key is held. Whoever holds a storage key and can write the bucket can
+encrypt other bytes under a data key of their own and wrap it bound to the right digest; whoever holds a blob's data key can seal other
+plaintext of the same length into that blob's segments. Every tag then passes. A whole read still refuses the object at its end, because the
+plaintext's SHA-256 is not the digest (the last 64 KiB are held back); a ranged read serves it, since it cannot hash what it does not read:
+a resumed download, the internal ranges of NuGet's reader, the format discovery and the signature job. The scrub reads the copy whole within
+the connection's period and marks it.
+
+| Key | State | What makes it real |
+|---|---|---|
+| A storage key | Dormant until one leaks; its holders are the pods of [stored-content-keys.md](stored-content-keys.md) | the leaked key, with write access to the bucket |
+| A data key | Live for every blob handed to a Bastion with its key ([H-1340](bastion-handover.md#h-1340--a-taken-over-bastion-collects-the-data-keys-of-the-encrypted-blobs-filled-through-it)) | a taken-over Bastion that kept keys, together with a credential that can write the bucket |
+
+The answer to a leak is a new connection filled with new data keys ([storage.md](../spec/storage.md) R-STOR-085).
 
 ### H-1302 · The commitment binds a record to one data key, not a body to one record
 
@@ -121,4 +129,3 @@ the target is a disk) loses every record and with it every data key: the copy is
 reconciliation writes records, a backup's pool keeps them (package 4), `quader admin storage offline pull` writes each record beside its object
 as `<object name>.record.json`, R-STOR-089). Live for every operator who backs up an encrypted bucket with a tool of his own; the manual says
 to copy it with `offline pull` or a tool that keeps metadata.
-

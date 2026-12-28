@@ -477,7 +477,8 @@ by the level `public` (anyone) or `internal` (any internal subject) reads:
   and the setting stays. `true` on a format that does not declare `Unlistable` answers 422 with the reason `not_for_kind` at `/unlisted`.
 - **What it does not hide.** The path is the secret: a guessable path is found, and a file is withdrawn only by deleting or moving it,
   which a Bastion may still serve for up to ten minutes
-  ([visibility.md H-2483, H-2484](../../security/visibility.md#what-this-does-not-cover)).
+  ([H-385](../bastion.md#h-385--a-withdrawal-the-feed-does-not-carry-reaches-the-bastion-within-the-artifact-revalidation-period);
+  the path as the secret is [H-2483](../../security/visibility.md#h-2483--the-path-of-an-unlisted-file-is-its-only-secret)).
 
 Acceptance criteria:
 

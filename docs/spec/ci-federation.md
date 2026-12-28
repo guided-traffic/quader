@@ -7296,19 +7296,24 @@ mapping that matches `pull_request`.
 
 ### H-2981 · A provisioning pipeline can give lasting access to others
 
-Component: the bundle of a provisioning choice (R-CI-040, [authorization.md](authorization.md) Q-AUTHZ-445). Subject: a provisioning
-token adds members and Owners, writes policies and CI mappings and points webhooks at addresses of its choice. What it grants outlives
-the token: a person it made Owner stays Owner, a mapping it wrote keeps issuing tokens. The guard of Q-AUTHZ-446 keeps system roles,
-credentials, issuers and the choices themselves out of its reach, not project administration. Live for every choice; a choice
-narrowed to projects bounds it to them. What makes it real: a change to the pipeline's configuration that nobody reviews (H-2982).
-The audit names the job of every such write (Q-AUTHZ-447).
+Component: the bundle of a provisioning choice (R-CI-040, [authorization.md](authorization.md) Q-AUTHZ-445) and the Owner role of a
+project's choice ([R-CI-041](#r-ci-041--a-projects-owner-chooses-a-pipeline-that-provisions-the-project),
+[Q-CI-143](#q-ci-143--a-projects-choice-administers-its-project-with-the-owners-role-on-the-declared-operations)). Subject: a provisioning
+token adds members and Owners, writes policies, CI mappings and project service accounts and points webhooks at addresses of its choice.
+What it grants outlives the token and the choice: a person it made Owner stays Owner, whose own choice then works, and a mapping it wrote
+keeps issuing tokens. The guard of Q-AUTHZ-446 keeps system roles, credentials, issuers and the choices themselves out of its reach, not
+project administration. Live for every choice; a choice narrowed to projects is bounded to them, a project's choice to its project, whose
+members page shows every Owner. What makes it real: a change to the pipeline's configuration that nobody reviews (H-2982). The audit names
+the job of every such write (Q-AUTHZ-447).
 
 ### H-2982 · Whoever may push the pinned branch provisions the installation
 
-Component: the pins of a provisioning choice (Q-CI-122). Subject: a person who may push to the pinned branch, or merge into it,
-changes what the pipeline applies. Quader sees the job's claims, not whether the change was reviewed: branch protection, required
-reviews and an environment's approval are the CI system's. Live for every choice; a choice without an environment pin lets every job
-of the branch provision when it asks for `admin`. What makes it real: a branch whose protection allows a push without review.
+Component: the pins of a provisioning choice (Q-CI-122) and, for a project's choice, its writer's role (Q-CI-141). Subject: a person who may
+push to the pinned branch, or merge into it, and who may be no member in Quader at all, changes what the pipeline applies: with the bundle
+of the installation's choice, or as the project's Owner. Quader sees the job's claims, not whether the change was reviewed or who wrote it:
+branch protection, required reviews and an environment's approval are the CI system's. Live for every choice; a choice without an
+environment pin lets every job of the branch provision when it asks for `admin`. What makes it real: a branch whose protection allows a push
+without review, in a repository whose contributors are not the administrators or Owners in Quader.
 
 ### H-5037 · An issuer created again has forgotten the ID tokens it exchanged
 

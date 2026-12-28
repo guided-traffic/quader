@@ -361,7 +361,7 @@ bodies are never collected, and `MANIFEST.json` lists every file so the administ
 binary profiles and the goroutine dumps lose every profiling label at the writer ([profile_labels.go](../../internal/support/profile_labels.go),
 [Q-OPS-494](../spec/operations-and-observability.md#q-ops-494--a-bundle-drops-every-profiling-label-at-the-writer)): a label's value is
 whatever the code that set it was handed, a dependency's included, and the profiles keep functions, files, lines and values. A secret of
-an unknown shape is [H-3630](#h-3630--a-credential-of-an-unknown-shape-in-free-text-reaches-a-support-bundle).
+an unknown shape is [H-3630](#h-3630--a-credential-of-an-unknown-shape-in-free-text-reaches-a-support-bundle-or-an-audit-event).
 
 ## A failed answer in the browser
 
@@ -508,15 +508,21 @@ The gaps of the spec pages whose mechanism this page describes:
 - [H-34](../spec/formats/npm.md#h-34--audit-forwarding-discloses-the-dependency-set): the audit forward discloses the dependency set.
 - [H-80](../spec/ha-and-helm.md#h-80--self-hosted-runners-build-the-code-of-every-pull-request): self-hosted runners build the code of every pull request, and its jobs hold `DOCKERHUB_PAT`.
 
-### H-3630 · A credential of an unknown shape in free text reaches a support bundle
+### H-3630 · A credential of an unknown shape in free text reaches a support bundle or an audit event
 
-Component: the redaction of a bundle ([redact.go](../../internal/support/redact.go), Q-OPS-489). Subject: whoever receives a bundle
-from the administrator. Live today for any free text a bundle holds: a log record, a goroutine dump, a metric's label value, a source's
-error, a statement of `pg_stat_statements` (where `slowQueries` is asked and the extension installed). What makes it real: a secret that
-has none of the shapes the redaction knows and stands without a key that names a secret, for example a password an upstream echoes in
-an error message without `password=`, or a literal in a slow statement. The manifest lists every file so the administrator can read
-it before handing it on; what would close it is a known shape for that secret or keeping such text out of the source. Accepted by the
-owner on 2026-12-15 ("(a) So lassen"): shapes are added as they turn up.
+Component: the redaction of a bundle ([redact.go](../../internal/support/redact.go), Q-OPS-489) and the scrubber of an audit event's details
+(`scrubbed` of [row.go](../../internal/audit/row.go), R-OPS-013). Subject: whoever receives a bundle from the administrator; whoever reads
+`audit_event` or an export of it. Live today for any free text these hold:
+
+| Where | Which text | What stays |
+|---|---|---|
+| A support bundle | a log record, a goroutine dump, a metric's label value, a source's error, a statement of `pg_stat_statements` (where `slowQueries` is asked and the extension installed) | a secret that has none of the shapes the redaction knows and stands without a key that names a secret |
+| An audit event's details | a string a producer puts into `details`; a journal entry is not scrubbed (H-5096) | what the log scrubber alone does not know: a bare password, a hash, a third-party token without a scheme, the first parameter of a form body quoted in a text, which has no `?`, `&` or `;` before its name; a key is not judged by its name there |
+
+What makes it real: for a bundle, a password an upstream echoes in an error message without `password=`, or a literal in a slow statement;
+for the audit trail, a producer change that adds a field with such a value. The manifest of a bundle lists every file so the administrator
+can read it before handing it on; what would close the gap is a known shape for that secret or keeping such text out of the source. Accepted
+by the owner on 2026-12-15 ("(a) So lassen"): shapes are added as they turn up.
 
 ### H-3730 · A dependency's profiling label stands in a crash's traceback on standard error
 
@@ -637,15 +643,18 @@ credential that a future call of the UI sends in its query under a name the rule
 
 ### H-2000 · A credential an upstream returns in a form not foreseen is shown
 
-Stage: the exchange of an upstream test's failed stage (`encodedForms` of [probe_body.go](../../internal/proxy/upstream/probe_body.go),
-the recorder of [conntest.go](../../internal/outbound/conntest.go), Q-REPO-628). Each value of the repository's credential is replaced
-verbatim, query-escaped, path-escaped and in Base64-URL in the first KiB of the answer. Subject: the
-credential in a form not on that list: cut by a line break, in another encoding, or a token the upstream derived from it.
+Stage: the exchange of a connection test's failed stage (`Exchange` and the recorder of [conntest.go](../../internal/outbound/conntest.go)),
+an upstream test's included (Q-REPO-628). In the address, the head and the first KiB of the answer it replaces the values the test was
+handed (`WithSecrets`), a repository's credential also query-escaped, path-escaped and in Base64-URL (`encodedForms` of
+[probe_body.go](../../internal/proxy/upstream/probe_body.go)), the values of the headers named in [The connection
+tests](egress.md#the-connection-tests), the values of a handed-back address and what the scrubber knows. The request's own headers are never
+part of it. Subject: a credential the far end echoes in a form not on that list: cut by a line break, in another encoding, in a header of
+another name, a token derived from it, or a relative signed address in the body of an error answer.
 
-- **Dormant.** No registry of the well-known ones echoes a request's headers in an error answer (not verified against each; the fakes
+- **Live, unlikely.** No registry of the well-known ones echoes a request's headers in an error answer (not verified against each; the fakes
   of the formats do not).
-- What makes it real: an upstream, or a proxy in front of it, whose error page reflects the `Authorization` header in such a form. The
-  caller is one who typed the credential or may set the repository's address; the report it copies carries what the page showed.
+- What makes it real: an endpoint, or a proxy in front of it, whose error page reflects the `Authorization` header in such a form. The
+  caller is one who typed the credential or may set the address; the report it copies carries what the page showed.
 
 ### H-2061 · A credential in a relative address under a name off the list is shown in free text
 

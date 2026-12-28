@@ -124,7 +124,7 @@ upload whose credential is not a GitHub or GitLab CI job's token has no publishe
   called weak only where it is
   ([Q-SIG-8750](../spec/signatures.md#q-sig-8750--a-sigstore-signature-is-verified-with-the-hash-its-signer-used),
   [Q-SIG-8751](../spec/signatures.md#q-sig-8751--a-key-quader-does-not-read-is-named-not-called-weak)).
-- **SHA-1 is not accepted, but for an apk package** (H-4164). An OpenPGP or a CMS signature names its hash and is refused before it is
+- **SHA-1 is not accepted, but for an apk package** ([H-4025](../spec/formats/alpine.md#h-4025--a-v2-package-is-held-to-a-sha-1-identity)). An OpenPGP or a CMS signature names its hash and is refused before it is
   verified; a gem's names none, so the check verifies it over SHA-256, then over SHA-1, and answers `unsupported`, `weak_algorithm` only
   where the signer's key made every signature. A changed gem stays `invalid`, whatever hash it was signed over
   ([Q-GEMS-68](../spec/formats/rubygems.md#q-gems-68--a-genuine-signature-over-sha-1-is-a-weak-algorithm-not-an-invalid-signature)). A
@@ -316,12 +316,12 @@ object store is answered pending (Q-SIG-140). PostgreSQL down fails the download
   after a retirement, a document a cache outside Quader still holds carries a signature whose key the keys endpoint no longer lists.
 - [H-1185](../spec/signatures.md#h-1185--an-image-with-an-older-cosign-signature-gets-quaders-attestation-only-through-the-api): an image
   with an older cosign signature gets Quader's attestation only through the API.
-- [H-1186](../spec/signatures.md#h-1186--a-policy-engine-that-demands-a-log-or-a-timestamp-cannot-verify-quaders-attestations): a policy
-  engine that demands a log or a timestamp cannot verify Quader's attestations.
 - [H-1215](#h-1215--a-remotes-and-a-virtuals-images-carry-quaders-attestation-only-through-the-api): a remote's and a virtual's images carry
   Quader's attestation only through the API.
 - [H-1216](#h-1216--a-retired-identitys-referrer-stays-among-an-images-referrers-until-the-job-made-it-again): a retired identity's
   referrer stays among an image's referrers until the job made it again.
+- [H-4025](../spec/formats/alpine.md#h-4025--a-v2-package-is-held-to-a-sha-1-identity): a v2 apk package's signature over SHA-1 reads
+  verified, as in apk itself.
 - [H-1199](../spec/signatures.md#h-1199--a-client-that-resolves-a-range-picks-a-version-the-gate-refuses): a client that resolves a range
   picks a version the gate refuses.
 - [H-1200](../spec/signatures.md#h-1200--docker-and-ansible-galaxy-fail-a-first-pull-through-a-gated-remote-when-the-checks-outlast-the-wait):
@@ -467,10 +467,14 @@ Secret only the worker pods mount, avoids it.
 
 ### H-1189 · The time and the facts of an attestation are Quader's own claim
 
-Component: the receipt attestation without a log and without a timestamp (R-SIG-051, R-SIG-052, Q-SIG-63). Subject: auditors and consumers who
-read `receivedAt` and `issuedAt`. Live from stage 2. Nothing outside Quader witnesses when an attestation was made: a holder of the key can make
-one today that claims a receipt of last year, and no log shows which attestations exist. What makes it real: an audit that relies on the
-attestation's dates alone; a private timestamp authority or a log of a private Sigstore would give the time a witness.
+Component: every attestation, without a log entry and without a timestamp (R-SIG-051, R-SIG-052, Q-SIG-63). Subject: auditors and consumers
+who read `receivedAt` and `issuedAt`, and clusters whose verifier insists on a log or a timestamp. Live from stage 2. Nothing outside Quader
+witnesses when an attestation was made: a holder of the key can make one today that claims a receipt of last year, and no log shows which
+attestations exist. For the same reason a verifier that insists on such a witness refuses every attestation of Quader's: Sigstore's
+policy-controller in its bundle mode turns the log off only with a timestamp authority (its validator's source, read 2026-11-21). cosign
+with `--insecure-ignore-tlog` and `--insecure-ignore-sct`, and Kyverno's documented options, are the ways that work. What makes it real: an
+audit that relies on the attestation's dates alone, or a cluster that runs such an engine; a private timestamp authority or a log of a
+private Sigstore would give the time a witness.
 
 ### H-1190 · A copied attestation outlives what it says
 
@@ -699,16 +703,6 @@ cleanup rule or a script that selects packages by the property. Live: the finger
 upload without a key, so a package whose signature names a vendor's key and does not verify carries the vendor's fingerprint as well. The
 signature's verdict and the gate are the check of who signed. What makes it real: a selection by `rpm.signatureKey` that is taken as proof
 of the signer.
-
-### H-4164 · An apk package's signature over SHA-1 reads verified
-
-Component: the check of `apk-rsa` ([apkrsa.go](../../internal/signatures/scheme/apkrsa/apkrsa.go),
-[Q-SIG-512](../spec/signatures.md#q-sig-512--an-apk-packages-signature-is-checked-over-its-control-member-with-the-data-held-to-its-datahash)).
-Subject: v2 apk packages signed `.SIGN.RSA.`, every package Alpine's builders sign, and the gates that pass them. Live: the check verifies
-the RSA signature over the SHA-1 of the control member, which names the data by its SHA-256; a second control member of the same SHA-1 and
-another `datahash` verifies with Alpine's signature, in Quader as in apk itself
-([formats/alpine.md](../spec/formats/alpine.md#h-4025--a-v2-package-is-held-to-a-sha-1-identity) H-4025). What makes it real: a
-chosen-prefix collision of SHA-1 placed in a control member that Alpine's builders sign.
 
 ### H-4173 · AlmaLinux 8's older packages carry a signature no shipped key verifies
 

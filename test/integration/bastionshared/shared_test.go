@@ -470,7 +470,7 @@ func TestR_BAS_037_AFloodIsBlockedOnBothReplicasForFifteenThenThirtyMinutes(t *t
 }
 
 func TestR_BAS_037_WithoutValkeyEachReplicaBlocksByItsOwnCount(t *testing.T) {
-	// H-389: a block set by one replica's count does not hold on the other until that one counts enough itself.
+	// H-2449: a block set by one replica's count does not hold on the other until that one counts enough itself.
 	s := newSetup(t)
 	s.unreachable = true
 	a, b := s.pair(t)

@@ -17044,15 +17044,6 @@ repository included). What makes it real is a link that leaves the client: a CI 
 strings. The lever that ends every outstanding link at once is the revocation of the connection's credential, which stops Quader's own
 access too (Q-STOR-293).
 
-### H-13 · Deduplication reveals the existence of known content through upload timing
-
-A principal with `deploy` on any repository can upload a large file it already knows and observe
-whether the S3 write was skipped (deduplication hit, R-STOR-005): the upload finishes measurably
-faster when the same content is stored anywhere, including repositories the principal cannot
-read. The attacker learns only that content it already possesses exists in the installation;
-relevant where repositories separate tenants. Live today for every upload path. Deploy by
-checksum does not leak this (unreadable content answers `404`).
-
 ### H-14 · One principal holds its share of every replica's spool, and many principals together the whole
 
 Component: the spool's admission (R-STOR-004) on every replica that takes uploads or fetches for remotes. Subject: every caller that
@@ -17072,13 +17063,16 @@ replicas that releases what a crashed replica held, and a bound on the keys a pe
 
 ### H-552 · A deduplication hit across projects can be told apart by its timing
 
-A blob is stored once for the whole installation ([Q-STOR-154](#q-stor-154--blobs-are-deduplicated-across-projects)). When an
-upload's content is already stored, the commit protocol (R-STOR-005) writes nothing to S3 and the answer can come sooner than
-for new content. A member of one project who uploads a file it already has can therefore learn whether some other repository,
-in any project, holds the same bytes. Live wherever content is uploaded; what makes it matter is a private file whose
-presence elsewhere is itself confidential, not a public package. Accepted by the owner on 2026-11-06: the caller needs the exact
-bytes already, and padding a hit to the time of a write would only narrow the signal. Revisit when an operator has to keep
-confidential files of projects apart; closing it then means answering a hit no sooner than a write of the same size would take.
+A blob is stored once for the whole installation ([Q-STOR-154](#q-stor-154--blobs-are-deduplicated-across-projects)). When an upload's
+content is already stored, the commit protocol (R-STOR-005) writes nothing to S3 and the answer can come sooner than for new content. A
+holder of `deploy` on any repository who uploads a file it already has can therefore learn whether some other repository, in its own project
+or another, readable to it or not, holds the same bytes. Live wherever content is uploaded; what makes it matter is a private file whose
+presence elsewhere is itself confidential, where repositories separate tenants, not a public package. A deploy by checksum answers alike for
+content that is unknown and content the caller may not read, though not in the same time
+([H-3613](../security/file-transfer.md#h-3613--a-deploy-by-checksum-answers-unknown-content-faster-than-content-only-others-may-read)).
+Accepted by the owner on 2026-11-06: the caller needs the exact bytes already, and padding a hit to the time of a write would only narrow
+the signal. Revisit when an operator has to keep confidential files of projects apart; closing it then means answering a hit no sooner than
+a write of the same size would take.
 
 The same answer comes exactly, and can be asked again, from a cleanup rule's preview and run report: `bytesFreed` (R-STOR-042) counts an
 item's content only when no other item of the installation holds it. A holder of `manage` and `delete` on a repository who stores bytes it

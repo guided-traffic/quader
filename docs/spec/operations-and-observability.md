@@ -2332,7 +2332,7 @@ delivery-log entry or an error message. These rules are mandatory, and code revi
    them (the check `CheckURLLogFields` of [internal/archtest](../../internal/archtest/urlfield.go)).
 8. **Audit details.** The audit writer runs the same scrubber over every string value of an event's details before it stores them
    (`scrubbed` of [row.go](../../internal/audit/row.go)); a value the scrubber does not recognise stays
-   ([H-121](../security/audit.md#h-121--a-secret-the-scrubber-does-not-recognise-is-stored-in-event-details)). The event's journal entry
+   ([H-3630](../security/data-and-secret-flow.md#h-3630--a-credential-of-an-unknown-shape-in-free-text-reaches-a-support-bundle-or-an-audit-event)). The event's journal entry
    ([ha-and-helm.md](ha-and-helm.md) R-HA-054) is not scrubbed: it is stored as its producer wrote it, and its producer leaves secrets out.
    What a replay prints and reports passes the scrubber ([Q-OPS-5530](#q-ops-5530--a-journal-entry-is-stored-as-its-producer-wrote-it)).
 9. **Stored failure texts.** A record that keeps the error text of another system's answer or of a transport passes the scrubber where
@@ -8726,7 +8726,7 @@ A bundle leaves the installation by hand. R-OPS-013 scrubs records by the names 
 | (c) Rely on each source | No second pass | Every new source would have to remember it; the logger's rules do not cover dumps or metrics |
 
 **Choice:** (a). The binary heap and CPU profiles name functions and files and lose every profiling label at the writer
-([Q-OPS-494](#q-ops-494--a-bundle-drops-every-profiling-label-at-the-writer)); a secret of a shape the redaction does not know is [H-3630](../security/data-and-secret-flow.md#h-3630--a-credential-of-an-unknown-shape-in-free-text-reaches-a-support-bundle). **Applied in the spec:** R-OPS-027. Code: [redact.go](../../internal/support/redact.go), [archive.go](../../internal/support/archive.go).
+([Q-OPS-494](#q-ops-494--a-bundle-drops-every-profiling-label-at-the-writer)); a secret of a shape the redaction does not know is [H-3630](../security/data-and-secret-flow.md#h-3630--a-credential-of-an-unknown-shape-in-free-text-reaches-a-support-bundle-or-an-audit-event). **Applied in the spec:** R-OPS-027. Code: [redact.go](../../internal/support/redact.go), [archive.go](../../internal/support/archive.go).
 
 ### Q-OPS-490 · The configuration export is listed as absent until configuration as code exists
 

@@ -183,7 +183,7 @@ language, and a panic is recovered. They still run in the process that serves th
 memory. The bounds (1 MiB, 1 Mpixel, 64 scans, 40 MiB, two at a time, 5 s a decode) limit what a hostile file can cost, but not what a
 defect in a decoder could do that the Go runtime does not prevent. A request holds one of the two slots for at most the 5 s of
 the decode and the work after it (H-640), and a burst of uploads from many accounts is bounded only by the per-caller rate limits
-(R-API-016, H-43) and the slot wait of 2 s. Moving the decode to a separate, resource limited process was considered and not done
+(R-API-016, [H-113](api-edge.md#h-113--the-fallback-share-is-approximate)) and the slot wait of 2 s. Moving the decode to a separate, resource limited process was considered and not done
 (Q-API-208, option (e)). What would make it matter is a published defect in one of the decoders; the dependency is pinned in `go.mod` and
 covered by `govulncheck`.
 

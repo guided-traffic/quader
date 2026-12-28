@@ -2912,7 +2912,7 @@ Priority: **P1** · Covers: quader-only
 - **Policy engines:** Kyverno's image validating policy documents a certificate chain with `insecureIgnoreTlog` and `insecureIgnoreSCT`
   (its documentation, read 2026-11-21, not run against Quader); Sigstore's policy-controller in its bundle mode needs a timestamp
   authority or a log and cannot verify Quader's attestations (its validator's source, read 2026-11-21;
-  [H-1186](#h-1186--a-policy-engine-that-demands-a-log-or-a-timestamp-cannot-verify-quaders-attestations)).
+  [H-1189](../security/artifact-signatures.md#h-1189--the-time-and-the-facts-of-an-attestation-are-quaders-own-claim)).
 - **Not used:** a Notary Project signature carries no predicate (its payload is a descriptor only, the Notary Project's signature
   specification); the older cosign layout (an `.att` tag, the chain in annotations) is verified only through flags cosign has deprecated
   and removed on its main branch.
@@ -5743,7 +5743,7 @@ question, because his own Sigstore (Q-SIG-15) could provide both.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Neither; attestations are made again when the identity changes (chosen) | | No outbound request per attestation; works without internet and without a further service | The time is Quader's claim ([H-1189](../security/artifact-signatures.md#h-1189--the-time-and-the-facts-of-an-attestation-are-quaders-own-claim)); Sigstore's policy-controller in bundle mode cannot verify ([H-1186](#h-1186--a-policy-engine-that-demands-a-log-or-a-timestamp-cannot-verify-quaders-attestations)) |
+| (a) Neither; attestations are made again when the identity changes (chosen) | | No outbound request per attestation; works without internet and without a further service | The time is Quader's claim, and Sigstore's policy-controller in bundle mode cannot verify ([H-1189](../security/artifact-signatures.md#h-1189--the-time-and-the-facts-of-an-attestation-are-quaders-own-claim)) |
 | (b) An optional RFC 3161 private timestamp authority | | A proven time; policy-controller verifies; no rewrite on a renewal | A request per attestation to the authority, a million at the first identity |
 | (c) A log entry in a private Sigstore | | Evidence of the log | Needs a private Sigstore in operation, which is asked back to the owner |
 
@@ -8723,7 +8723,7 @@ algorithm.
 
 | Option | For | Against |
 |---|---|---|
-| (a) A scheme `apk-rsa`: the object is the signature member's bytes as the package holds them, the subject the package, the content locator `apk-control`; the check reads the package with `apkfile`, answers `invalid`, `digest_mismatch`, for a data member other than `datahash` names, and verifies the hash the member's type names, SHA-1 included (chosen) | Alpine's packages read verified, as apk's own check reads them; the verdict holds for the whole file, as Q-SIG-510's for RPM; the type and key name stay in the kept original | One more scheme, a locator only apk uses; a SHA-1 signature is trusted ([H-4164](../security/artifact-signatures.md#h-4164--an-apk-packages-signature-over-sha-1-reads-verified)) |
+| (a) A scheme `apk-rsa`: the object is the signature member's bytes as the package holds them, the subject the package, the content locator `apk-control`; the check reads the package with `apkfile`, answers `invalid`, `digest_mismatch`, for a data member other than `datahash` names, and verifies the hash the member's type names, SHA-1 included (chosen) | Alpine's packages read verified, as apk's own check reads them; the verdict holds for the whole file, as Q-SIG-510's for RPM; the type and key name stay in the kept original | One more scheme, a locator only apk uses; a SHA-1 signature is trusted ([H-4025](formats/alpine.md#h-4025--a-v2-package-is-held-to-a-sha-1-identity)) |
 | (b) As (a), with `RSA` (SHA-1) `unsupported`, `weak_algorithm` | No SHA-1 verdict | Every Alpine package reads "Scheme not supported" and a gate refuses all of them |
 | (c) The `public-key` scheme over the control member's digest, the type in the media type | No new scheme | The object would not be the member as it came; `public-key` signs the subject's own SHA-256 |
 
@@ -9955,14 +9955,6 @@ that its publisher signed in the older cosign layout (`sha256-<hex>.sig`, `.att`
 API. Live from stage 2. Quader writes no referrer there, because cosign would then stop reading the older signature; the attestation is
 served by the API, and cosign's `verify-attestation` and a cluster engine that looks among the referrers do not find it. What makes it real:
 an admission policy that demands Quader's receipt for every image, and public images signed with cosign 2 or earlier.
-
-### H-1186 · A policy engine that demands a log or a timestamp cannot verify Quader's attestations
-
-Component: the envelope without a log entry and without a timestamp (R-SIG-052, Q-SIG-63). Subject: clusters that verify with Sigstore's
-policy-controller in its bundle mode, which turns the log off only with a timestamp authority (its validator's source, read 2026-11-21), and
-every verifier that insists on a log or a timestamp. Live from stage 2. Such a verifier refuses every attestation of Quader's. cosign with
-`--insecure-ignore-tlog` and `--insecure-ignore-sct`, and Kyverno's documented options, are the ways that work. What makes it real: a cluster
-that runs that engine.
 
 ### H-1204 · After a retirement, a cached document carries a signature whose key the keys endpoint no longer lists
 

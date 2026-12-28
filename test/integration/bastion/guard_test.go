@@ -162,7 +162,7 @@ func TestR_BAS_036_FailedAuthenticationTimeout(t *testing.T) {
 
 // TestR_BAS_037_BlockingOfFloodingAddresses: an address that collects more refusals than the threshold in the
 // window is blocked (429 address_blocked with Retry-After, one log line per block, not one per request); with
-// Valkey the block holds on every replica, without it each replica blocks by its own count (H-389); another
+// Valkey the block holds on every replica, without it each replica blocks by its own count (H-2449); another
 // address is unaffected.
 func TestR_BAS_037_BlockingOfFloodingAddresses(t *testing.T) {
 	w := newWorld(t, worldOptions{})

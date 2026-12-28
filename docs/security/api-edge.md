@@ -158,7 +158,6 @@ stored: `Idempotency.Do` rolls the operation back and answers `500`. Rows are re
 
 The gaps of the spec pages whose mechanism this page describes:
 
-- [H-43](../spec/api-and-ui.md#h-43--general-api-rate-limits-are-per-replica): the general rate limits count per replica while Valkey is unavailable, and lose counters in a failover.
 - [H-322](../spec/architecture.md#h-322--slow-requests-of-one-client-take-the-memory-slots-of-every-client): slow requests of one client take the memory slots of every client; kept open by decision, because many build agents share one proxy address.
 - [H-539](../spec/architecture.md#h-539--a-cache-that-grows-after-a-request-was-admitted-is-outside-the-memory-charges): a cache that grows after a request was admitted is outside the memory charges.
 - [H-988](../spec/architecture.md#h-988--where-the-replicas-cgroup-is-not-its-own-the-kernels-memory-is-outside-the-guard): where the replica's cgroup is not its own, the kernel's memory is outside the guard.
@@ -197,17 +196,21 @@ only general limits; a route that needs its own bound registers its own limiter 
 
 ### H-112 · A counter lost in a Valkey failover restarts, and Valkey write access moves the limits
 
-Live whenever Valkey fails over or is written by someone other than Quader. A failover that loses recent counters admits at
-most one extra window of requests per bucket (R-ARCH-034). A party with write access to Valkey (its ACL user, the node, the
-network path if Valkey TLS is off) can reset any counter or fill one. The limiter is a fairness and abuse control, not a
-credential guard; the local administrator lockout is in PostgreSQL.
+Live whenever Valkey fails over or is written by someone other than Quader. A failover that loses recent counters admits at most one extra
+window of requests per bucket (R-ARCH-034), and so does a restart of a Valkey without persistence; Quader's own cache flush leaves the
+counters alone (R-OPS-047). A party with write access to Valkey (its ACL user, the node, the network path if Valkey TLS is off) can reset
+any counter or fill one. The limiter is a fairness and abuse control, not a credential guard; the local administrator lockout is in
+PostgreSQL.
 
 ### H-113 · The fallback share is approximate
 
-Live while Valkey is unavailable, on every replica. The share `1 ÷ n` uses the number of live replicas from the registry,
-refreshed with the heartbeat: for a few seconds after a replica joins or is lost the shares are off. A client whose keep-alive
-connection stays on one replica gets `1 ÷ n` of the budget, one that is spread over replicas gets the whole of it; the
-bound the acceptance test checks (300 admitted of 1,000 in 2 s with the defaults) holds for a client spread evenly.
+Live while Valkey is unavailable, on every replica. The share `1 ÷ n` uses the number of live replicas from the registry, refreshed with the
+heartbeat: until a replica's next read after another joins or is lost (`system.heartbeat_interval`) the shares are off. A client whose
+keep-alive connection stays on one replica gets `1 ÷ n` of the budget, one that is spread over replicas gets the whole of it; the bound the
+acceptance test checks (300 admitted of 1,000 in 2 s with the defaults) holds for a client spread evenly. If only some replicas lose Valkey,
+the others still count the full budget in it, so a client spread over all gets up to one share more per cut-off replica. What makes it real:
+a client that wants more than its budget and times its traffic to an outage; each replica's in-flight limit (`server.max_in_flight`) still
+holds.
 
 ### H-114 · Anonymous callers behind one address share one bucket
 

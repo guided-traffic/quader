@@ -1114,7 +1114,7 @@ triage file is corrected and says so.
 | H-445, closed by GAP-7 | the link's check and the feed | `internal/bastion/link/link.go:492-496`, `internal/bastionmain/feed.go:670` | agreed [V] |
 | H-436, closed by GAP-7 | the identity and Bastion tables, the registration | `internal/meta/postgres/migrations/00007_identity.sql:139`, `00032_bastion.sql:22`, `internal/bastionmain/registrations.go:830` | agreed [V] |
 | [H-385](../../spec/bastion.md#h-385--a-withdrawal-the-feed-does-not-carry-reaches-the-bastion-within-the-artifact-revalidation-period) | the feed's events and what yields no entry | `internal/bastionmain/feed.go:64`, `:94`, `:265-266` | **corrected**: narrowed, not deleted (a person's removal yields no entry); G1.md says so [V] |
-| [H-1380](../../spec/bastion.md#h-1380--changes-the-feed-does-not-carry-reach-registry-token-and-package-narrowed-readers-within-the-revalidation-periods-no-longer-at-their-next-read) | as H-385 | `internal/bastionmain/feed.go:94` | **corrected** with H-385: goes into its rest [V] |
+| H-1380, joined into H-385 by GAP-82 | as H-385 | `internal/bastionmain/feed.go:94` | **corrected** with H-385: went into its rest [V] |
 | H-93, closed by GAP-9 | the binary default and the password file | `internal/config/login.go:396`, `internal/auth/oidc/breakglass.go:106-107` | agreed [V] |
 | H-3593, closed by GAP-9 | the session's idle deadline | `internal/auth/session/store.go:288-300` | agreed [V] |
 | H-2588, closed by GAP-9 | the security key's counter | `internal/auth/oidc/securitykey.go:136-138` | agreed [V] |

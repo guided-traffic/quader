@@ -171,6 +171,8 @@ The check of a Bastion writes `token.rejected` with the caller's address and the
 ## What this does not cover
 
 - [H-23](../spec/authorization.md#h-23--allowed-downloads-are-not-attributable-by-default): allowed downloads are not attributable by default.
+- [H-3630](data-and-secret-flow.md#h-3630--a-credential-of-an-unknown-shape-in-free-text-reaches-a-support-bundle-or-an-audit-event): a secret
+  the scrubber does not recognise is stored in an event's details.
 
 ### H-5064 · A download that leaves out the first byte or is cut writes no download event
 
@@ -204,18 +206,6 @@ chart enforces that (Q-OPS-4). The gap is live from the first release for every 
 does not ship logs externally. For single-role installations it also covers a compromised replica.
 It becomes real for anyone who obtains the owner credential of the migration Job, a superuser
 login, or, in single-role mode, the runtime credential.
-
-### H-121 · A secret the scrubber does not recognise is stored in event details
-
-Stage: `RecordTx` and `Record` ([row.go](../../internal/audit/row.go), `scrubbed`, used for the details). Every string value of
-the details runs, decoded, through `observability.Scrub` ([redact.go](../../internal/observability/redact.go),
-[redact_json.go](../../internal/observability/redact_json.go), R-OPS-013) before the row is built, so a Quader token, an `Authorization` value,
-user information and a signed query value never reach the details of `audit_event` or their export. A journal entry is not scrubbed (H-5096).
-
-Live today for what the scrubber does not recognise: a bare password, a hash or a third-party token without a scheme that a producer puts
-into `details`, and the first parameter of a form body quoted in a text, which has no `?`, `&` or `;` before its name (a log line has the
-same limit). Keys are not judged by name (a dozen detail keys such as `tokenId` or `credential` carry no secret). What makes it real: a
-producer change that adds a field carrying such a value.
 
 ### H-5096 · A journal entry holds what its producer wrote
 

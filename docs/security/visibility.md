@@ -287,6 +287,9 @@ holds a guesser; a forward is charged to the client's own subject at the main in
 
 ## What this does not cover
 
+- [H-385](../spec/bastion.md#h-385--a-withdrawal-the-feed-does-not-carry-reaches-the-bastion-within-the-artifact-revalidation-period):
+  a deleted file is served by a Bastion that cached it until the entry's next check, an unlisted one included.
+
 ### H-2483 · The path of an unlisted file is its only secret
 
 Component: unlisted repositories (R-GENERIC-018). Subject: a file whose path someone can guess. Live wherever a publisher picks a path a
@@ -296,12 +299,6 @@ address (`limits.flood.anonymous.missesPerMinute`, 1,000 a minute by default, R-
 installation's block, which a forward meets as the client's; 10⁶ guesses take about 17 hours from one address at the Bastion's figure and
 far less from many. There is no expiry, and a file is withdrawn only by deleting or moving it. A path carries no more secrecy than its
 publisher gives it; an unguessable path is a random segment the publisher chooses.
-
-### H-2484 · A deleted unlisted file is served by a Bastion until it revalidates
-
-Component: unlisted repositories through a Bastion. Subject: a file its publisher deleted to withdraw it. A Bastion that cached it may serve
-it for up to ten minutes to a caller whose answer is still kept: [H-385](../spec/bastion.md#h-385--a-withdrawal-the-feed-does-not-carry-reaches-the-bastion-within-the-artifact-revalidation-period),
-which holds for every deleted generic file. Live while a Bastion distributes the repository.
 
 ### H-2485 · The path of an unlisted file is in logs, audit events and webhook deliveries
 

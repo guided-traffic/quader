@@ -1014,7 +1014,7 @@ Bastion's counters:
 | The cache | artifacts at most 1.80 GB of the 1.88 GB (1.75 GiB) left beside the documents; 2,367 entries evicted; 30 hits | 1.86 GB; 2,233 evicted; no hit |
 | The warm `npm ci`, before / during / after | 475 hits, 0 to the main installation, 1.3 s / 475 misses, 475 forwards, 6.2 s / 475 misses, 1.5 s | the same: 447 of the tarballs during, 458 after were misses forwarded, within windows cut at whole seconds |
 
-- **What it evicts: everything, the working set first.** A fill counts as an access and the sweep evicts by last access (H-2272): the 475
+- **What it evicts: everything, the working set first.** Before R-BAS-098 a fill counted as an access and the sweep evicted by last access: the 475
   tarballs that had been served twice were gone within the first minute, and stayed gone after the attack.
 - **What bounds the attack today is the 16 anonymous slots and the main installation's speed**, not a request figure: from 256 addresses or
   from one, no address met its rate or miss figure (1,000 misses a minute), and each slot held a fill of 4 MiB for 1.2 to 2.8 s. With
@@ -1100,8 +1100,8 @@ records of the two processes (windows widened to the whole install) and the Bast
 | `quader_bastion_cache_protected_bytes{artifacts}` after it | — | 116,241: the 475 tarballs, nothing of the flood |
 | The attacker got | 2,983 files (12.5 GB), no `503` | 1,726 files (7.2 GB), 221 `503` busy |
 
-- **The warm install stays warm.** Before the change the flood evicted the 475 tarballs within its first 50 s and they stayed gone (H-2272,
-  as on the first run); after it every one of the 475 was a hit during and after the flood, and none of the flood's files was protected:
+- **The warm install stays warm.** Before the change the flood evicted the 475 tarballs within its first 50 s and they stayed gone (as
+  on the first run); after it every one of the 475 was a hit during and after the flood, and none of the flood's files was protected:
   each was asked for once in a cycle of 3 GiB through a cache of 1.75 GiB, so none was served from the cache.
 - **The attacker's figures differ between the two runs, and that is not attributed to E11.** E11 changes no admission and no request path; the
   sweep lists the markers once more per area. The second run's fills of 4 MiB were slower (60 against 104 MB/s), which with 16 anonymous slots
@@ -1250,8 +1250,8 @@ Where the specification's derived numbers stand after this measurement:
   the bytes, 34 to 52 MB/s, are the bound.
 - [R-LIM-041](../spec/usage-and-limits.md#r-lim-041--what-one-act-of-a-client-costs-in-transfers-and-how-a-person-reads-the-figure)'s
   transfers at once, through a Bastion: npm 15, docker 3, podman 6, a restore 200, confirmed.
-- [H-2272](../spec/bastion.md#h-2272--a-churn-of-distinct-artifacts-still-evicts-the-working-set-and-crosses-the-transfer-network):
-  confirmed as stated.
+- A churn of distinct artifacts evicts the working set and crosses the transfer network: confirmed; what is left of it is
+  [H-2290](../security/bastion.md#h-2290--the-protected-markers-are-neither-signed-nor-hard-to-earn).
 
 What was not measured: `freshclam` (above); a Bastion of two replicas or with Valkey; the bucket backend; the handover's direct read from the
 object store (every fill here came from the main installation); a real suite of Debian and real npm, NuGet and Galaxy content in size (the
@@ -1426,8 +1426,8 @@ whose body the test controls byte by byte, a request count per kind), `fakeMain`
 
 ## The cache backends (package 5)
 
-Specification: R-BAS-030 to R-BAS-032 and R-BAS-089, decisions Q-BAS-87 to Q-BAS-90 and Q-BAS-301 to Q-BAS-305, gaps H-451 to H-453 and
-H-2270 to H-2272. The consumers (engine, download buffer) hold
+Specification: R-BAS-030 to R-BAS-032 and R-BAS-089, decisions Q-BAS-87 to Q-BAS-90 and Q-BAS-301 to Q-BAS-305, gaps H-451 to H-453,
+H-2270, H-2271 and H-2290. The consumers (engine, download buffer) hold
 a `*cache.Cache` from `cache.New(ctx, cfg.Cache, signer, cache.Options{…})`; the audit spool and the raw operations are on
 `Cache.Backend()`.
 

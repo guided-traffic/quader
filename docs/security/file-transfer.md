@@ -412,8 +412,7 @@ The gaps of the spec pages whose mechanism this page describes:
 
 - [H-3](../spec/architecture.md#h-3--ui-and-package-content-share-one-origin): the UI and package content share one origin.
 - [H-11](../spec/storage.md#h-11--object-store-principals-bypass-quaders-authorization-and-integrity-checks): object-store principals bypass Quader's authorization and integrity checks.
-- [H-13](../spec/storage.md#h-13--deduplication-reveals-the-existence-of-known-content-through-upload-timing): deduplication reveals the existence of known content through upload timing; the same signal across projects is H-552.
-- [H-552](../spec/storage.md#h-552--a-deduplication-hit-across-projects-can-be-told-apart-by-its-timing): a deduplication hit across projects can be told apart by its timing and, exactly, by a cleanup preview's `bytesFreed`; the timing is H-13's signal, accepted by the owner for the cross-project case.
+- [H-552](../spec/storage.md#h-552--a-deduplication-hit-across-projects-can-be-told-apart-by-its-timing): a deduplication hit across projects can be told apart by its timing and, exactly, by a cleanup preview's `bytesFreed`; the timing is accepted by the owner.
 - [H-14](../spec/storage.md#h-14--one-principal-holds-its-share-of-every-replicas-spool-and-many-principals-together-the-whole): one caller's uploads and fetched files hold at most its share of a replica's spool (50 %, at least one upload of `storage.upload.max_size`), but that share on every replica at once, and several callers together the whole.
 - [H-131](../spec/formats/generic.md#h-131--generic-content-is-served-as-stored-to-whoever-can-read-it): generic content is served as stored, to whoever can read it.
 - [H-2820](../spec/storage.md#h-2820--a-checksum-file-read-through-a-bastion-reaches-the-main-installation-every-time): a checksum file read through a Bastion reaches the main installation every time.
@@ -447,6 +446,11 @@ makes it real: probing for the names of private repositories with timing measure
 The answer bytes are the same (R-AUTHZ-016); the time is not. This is the decision of Q-AUTHZ-152: the specification promises the
 bytes and records the time here; padding the first answer was weighed and not chosen.
 
+A token request of the registry names up to 16 repositories ([token.go](../../internal/api/registry/token.go), `grant`), so it costs up to
+16 such lookups where every other route costs one. Bounded in `enforce` by the address's request figures, taken before a name is looked up,
+and on a further endpoint by its class as well. What makes that real: an anonymous client that sends token requests with random names from
+many addresses.
+
 ### H-156 · A repository without a storage quota bounds a holder of deploy only by the size limits
 
 Component: admission of a deploy (R-STOR-004, R-STOR-029). Subject: the storage a principal with `deploy` can consume. Narrowed on
@@ -471,13 +475,19 @@ whether the file holds exactly those bytes. Hiding it would make the deploy answ
 that clients rely on. What makes it real: a drop box whose readers keep files the depositors must not confirm, such as a shared
 inbox for reports. The mitigation is a path pattern of its own for every depositor.
 
+The registry's form is a manifest push (step 6, `checkReferences` of
+[handlers_manifest.go](../../internal/formats/oci/handlers_manifest.go)) by a principal that may push to an image name and not pull it: the
+refusal names the first reference the name does not hold, and a reference whose size differs names the size it is stored with, so guessed
+digests tell which are stored and how large each is; a growing move of an attachment tag (R-OCI-055) answering `201` tells that the guessed
+layers were what the tag held.
+
 ### H-3613 · A deploy by checksum answers unknown content faster than content only others may read
 
 Component: the deploy by checksum (R-STOR-008). Subject: whether Quader stores given bytes anywhere. Live wherever
 `storage.deploy_by_checksum.enabled` is on (the default), for every holder of `deploy`. Unknown content is refused after one statement;
-content with referrers after the repository lookups, the read decisions and the gates of up to `max_candidates` files. The answer
-bytes are the same; the time is not. It is H-13's signal by another path, without uploading the bytes: what makes it real is a caller who
-knows the digest of a confidential file and times the refusal to learn that some repository of the installation holds it.
+content with referrers after the repository lookups, the read decisions and the gates of up to `max_candidates` files. The answer bytes are
+the same; the time is not. It is H-552's signal by another path, without uploading the bytes: what makes it real is a caller who knows the
+digest of a confidential file and times the refusal to learn that some repository of the installation holds it.
 
 ### H-5049 · A version copied out of an npm, Cargo or Composer remote keeps the facts its upstream stated
 

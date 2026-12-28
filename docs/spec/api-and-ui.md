@@ -1022,7 +1022,8 @@ rule for the request figures).
   least 1, refreshed with the heartbeat (R-ARCH-034). The cluster-wide budget then holds
   approximately; a client whose keep-alive connection stays on one replica gets about `1/n` of it.
   `quader_ratelimit_fallback{limiter}` is 1 while this lasts. A limiter never fails a request because Valkey failed, and never delays it by
-  more than `valkey.command_timeout`. H-43 records what stays open.
+  more than `valkey.command_timeout`. [H-113](../security/api-edge.md#h-113--the-fallback-share-is-approximate) records what
+  stays open.
 - **Answer.** An exhausted bucket answers 429 `rate_limited` with `Retry-After`: the whole seconds
   after which the next request would be admitted if the caller sent nothing more, computed from the
   same counters, at least 1.
@@ -15973,7 +15974,8 @@ whose owning page defers them. None has a requirement here.
 - **Rate limits across replicas.** The general limits count per caller across all replicas in
   Valkey (R-API-016), so adding replicas does not multiply a caller's budget. Valkey's content can
   raise or lower a budget but never grants access; a Valkey outage falls back to per-replica shares
-  (H-43, H-49 in [architecture.md](architecture.md)). The local administrator lockout stays in PostgreSQL.
+  ([H-113](../security/api-edge.md#h-113--the-fallback-share-is-approximate), H-49 in
+  [architecture.md](architecture.md)). The local administrator lockout stays in PostgreSQL.
 - **Backups through the API.** The API and UI only read backup runs from PostgreSQL. `web` replicas
   never hold the backup target's credentials, and no endpoint starts, deletes or restores a backup
   (R-API-050, Q-API-10), so neither a hijacked session nor a compromised `web` replica can read or
@@ -16784,7 +16786,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice moves from (a), per-replica buckets by design, to the new option (e), cluster-wide counters in Valkey with a per-replica fallback, the limiter of [architecture.md](architecture.md) R-ARCH-034 (Q-ARCH-17 there); H-43 now covers only the fallback and lost counters.
+Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice moves from (a), per-replica buckets by design, to the new option (e), cluster-wide counters in Valkey with a per-replica fallback, the limiter of [architecture.md](architecture.md) R-ARCH-034 (Q-ARCH-17 there); what stays open is the fallback and lost counters (H-113 and H-112 of [security/api-edge.md](../security/api-edge.md)).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -16817,7 +16819,7 @@ Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, back
   first and ask Valkey only near the limit. A per-tenant quota (BEYOND-030, P2) that needs exact
   counts would get a limiter of its own.
 
-**Applied in the spec:** R-API-016 is rewritten: purpose (fair share, not replica protection), the limiter names, the sliding window and its fallback at the budget ÷ live `web` replicas, refused requests counting against the window as R-ARCH-034 specifies, `Retry-After` and the `RateLimit` fields with sliding-window values, and acceptance criteria across three replicas with and without Valkey and for a client that ignores `Retry-After`. The earlier statement that the buckets are kept in memory per replica by design is removed. H-43 is narrowed to Valkey outages and to counters lost in a failover; tampering with the counters is H-49 in [architecture.md](architecture.md). The security notes gain "Rate limits across replicas". No configuration key changes; the values are now cluster-wide budgets. Cross-page: none beyond those of Q-ARCH-17 in [architecture.md](architecture.md), which already names R-API-016, this question and H-43.
+**Applied in the spec:** R-API-016 is rewritten: purpose (fair share, not replica protection), the limiter names, the sliding window and its fallback at the budget ÷ live `web` replicas, refused requests counting against the window as R-ARCH-034 specifies, `Retry-After` and the `RateLimit` fields with sliding-window values, and acceptance criteria across three replicas with and without Valkey and for a client that ignores `Retry-After`. The earlier statement that the buckets are kept in memory per replica by design is removed. What stays open is a Valkey outage and counters lost in a failover (H-113 and H-112 of [security/api-edge.md](../security/api-edge.md)); tampering with the counters is H-49 in [architecture.md](architecture.md). The security notes gain "Rate limits across replicas". No configuration key changes; the values are now cluster-wide budgets. Cross-page: none beyond those of Q-ARCH-17 in [architecture.md](architecture.md), which already names R-API-016 and this question.
 
 ### Q-API-4 · INV-17's wording and byte transfers on `/files`
 
@@ -46952,35 +46954,6 @@ narrow column (a card in a grid, a side panel) would be. The render check `headi
 German the screens of the German pass, in English every screen. Live today for neither: the survey of 2026-11-25 rendered every
 German screen without a walk at 390 and 1,024 px (253 each) and found no heading broken. Real once a heading stands in a column narrower
 than 250 px, or a German screen outside the pass has one of 20 letters in a line too short for it.
-
-### H-43 · General API rate limits are per replica
-
-Component: the limiter of the management API (R-API-016) on top of R-ARCH-034 in
-[architecture.md](architecture.md). Subject: every caller of `/api/v1/` and `/files/`, by token,
-session user or client address. Since 2026-10-28 the `read`, `write` and `anonymous` buckets count
-cluster-wide in Valkey (Q-API-3), so the configured budget no longer multiplies with the replica
-count. What remains is narrower than the heading: counting per replica while Valkey is unavailable,
-and counters lost in a failover. Live in the MVP in these cases:
-
-- **Valkey outage.** While a replica cannot reach Valkey, its buckets are local, with the budget
-  divided by the live `web` replicas of the registry. If only some replicas lose Valkey, the others
-  still count the full budget in Valkey, so a client that spreads its requests gets up to one share
-  more than the budget per cut-off replica. After a scale-up during an outage, every replica
-  divides by the old count until its next registry read, for at most `system.heartbeat_interval`.
-- **Counters lost after a failover.** A Sentinel failover that loses recent writes resets the
-  counters it lost, which admits at most one extra window per bucket (R-ARCH-034). A Valkey
-  restart without persistence has the same effect. Quader's own cache flush leaves the counters
-  alone ([operations-and-observability.md](operations-and-observability.md) R-OPS-047).
-
-Tampering is not part of this gap: whoever can write under Quader's Valkey prefix can delete
-counters and lift every budget, or raise them and refuse a caller with `429`, and that is H-49 in
-[architecture.md](architecture.md), which covers every value Quader keeps in Valkey.
-
-What makes it real: a client that wants more throughput than its budget, for example to scrape
-package metadata, and that can time its traffic to a Valkey outage or failover. It does not weaken
-credential guessing: tokens are 256-bit random values, and the local administrator lockout counts failures
-in PostgreSQL (R-AUTH-038), which survives a loss of Valkey's data. Per-replica in-flight limits (`server.max_in_flight`) still protect each replica in
-every case.
 
 ### H-44 · Credentials displayed in the browser are outside Quader's control
 

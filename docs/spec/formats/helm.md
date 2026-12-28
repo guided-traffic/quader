@@ -583,7 +583,7 @@ sequenceDiagram
   rendition per revision of the rows), without `serverInfo`. A version the upstream no longer lists stays in it while its archive is
   stored (R-REPO-029). A stored archive is served as stored, and its entry states the stored archive's digest. A caller whose grants name
   charts reads it as a local index (Q-HELM-43) and brings the upstream's index up to date when it may fill the remote anywhere
-  (`formats.Request.WithRepositoryFill`, H-4180); a caller who reads every chart is decided at the index's path.
+  (`formats.Request.WithRepositoryFill`, [H-4183](ansible.md#h-4183--a-caller-with-read-of-some-names-and-deploy-of-others-fills-a-frozen-ansible-or-helm-remotes-repository-wide-documents)); a caller who reads every chart is decided at the index's path.
 - **Periods**: the index is fresh for `cache.metadataTtlSeconds` (`600`, Q-HELM-16) and revalidated with its `ETag` after it; an archive
   or `.prov` the index does not name is remembered `1800` s. An archive and a `.prov` never change.
 - **A provenance file** is fetched when a client asks for it (`--verify`) and stored beside its archive; Quader fetches none in the
@@ -1625,7 +1625,7 @@ archive (R-HELM-007, R-AUTHZ-016).
 
 | Option | For | Against |
 |---|---|---|
-| **(a) `Classify` marks `index.yaml` `NameFiltered`; the read scope's shape decides the handler: every chart, the kept rendition; some, a rendering of those, the read decided on the repository; none, the refusal of the path. A remote's and a virtual member's index is fetched with the populate check anywhere (chosen)** | The mechanism of Conda and Cargo's search (Q-AUTHZ-456), no new contract; the filter that already ran for a path pattern now serves a package include too; an archive stays decided on its chart | Such a caller renders on every request (H-3321); a fill of a remote's index is asked anywhere (H-4180) |
+| **(a) `Classify` marks `index.yaml` `NameFiltered`; the read scope's shape decides the handler: every chart, the kept rendition; some, a rendering of those, the read decided on the repository; none, the refusal of the path. A remote's and a virtual member's index is fetched with the populate check anywhere (chosen)** | The mechanism of Conda and Cargo's search (Q-AUTHZ-456), no new contract; the filter that already ran for a path pattern now serves a package include too; an archive stays decided on its chart | Such a caller renders on every request (H-3321); a fill of a remote's index is asked anywhere (H-4183) |
 | (b) Keep refusing | Nothing to build | A package include is useless for Helm, the client's first request is the index |
 | (c) A rule in the decision point that lets a path in no package through for a grant by name | No format change | Every format's documents in no package would pass, those served unfiltered too (Debian's signed indexes) |
 
@@ -1905,6 +1905,9 @@ revision, and the first request after it on each replica, per endpoint, renders 
 of `cache.rendition_bytes` (32 MiB of the default 256 MiB) is rendered for every request. What makes it real: a repository of tens of
 thousands of versions with frequent uploads.
 
+The classic index of a local Conda channel (R-CONDA-010) is the same case for clients without shards. Such a request holds at most 32 MiB of
+the index (Q-CONDA-1590), a `.zst` below the bound is still kept, and the shard index of the same channel is small and kept.
+
 ### H-3304 · An upstream index above 32 MiB that Helm's library did not write is refused whole
 
 Component: the remote's fill (R-HELM-013, Q-HELM-3810). Subject: an index above 32 MiB in another form than `helm repo index` gives it
@@ -1947,12 +1950,3 @@ Component: the screen's **Upload chart** (R-HELM-011, Q-HELM-36). Subject: an ar
 since HELM-8. The archive and the `.prov` are two requests: the archive is stored first, and a `.prov` the server refuses (R-HELM-023)
 is shown in the dialog while the version stays published without it. What makes it real: a `.prov` signed for another archive. Uploading
 the right `.prov` from the screen or through `/files/` adds it to the stored version.
-
-### H-4180 · A caller with `read` of some charts and `deploy` of others fills a frozen Helm remote's index
-
-Component: the populate check of a remote's index (R-HELM-013, Q-HELM-43), directly and as a member of a virtual (R-HELM-017). Subject: a
-caller who may read some charts of a remote whose `cacheFillAction` is `deploy`, and deploy only other charts. Live since NAME-INDEX. The
-check of the index, a path in no chart, is asked anywhere in the repository for such a caller, so it makes the remote fetch the upstream's
-index though no one chart has both; what it is served stays the charts it reads, and an archive is decided on its chart. What makes it
-real: a frozen mirror with `deploy` granted by name to other charts than `read`. The same gap of Conda is
-[conda.md](conda.md#h-4166--a-caller-with-read-of-some-names-and-deploy-of-others-fills-a-frozen-conda-remotes-indexes) H-4166.

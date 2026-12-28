@@ -210,6 +210,8 @@ each after a conditional request that verifies that xorb's grant (Q-HF-118). A `
 - [H-3637](../spec/formats/huggingface.md#h-3637--a-shard-whose-files-return-to-many-xorbs-in-turn-is-refused): a shard whose files return to many xorbs in turn is refused.
 - [H-5017](../spec/formats/huggingface.md#h-5017--a-small-shard-can-make-a-replica-write-a-file-of-the-largest-size): a small shard can make a replica write a file of the largest size.
 - [H-5061](#h-5061--a-models-listing-names-a-file-the-readers-grant-excludes): a model's listing names a file the reader's grant excludes.
+- [H-2961](terraform.md#h-2961--a-download-grant-works-for-whoever-holds-its-url-until-it-expires): a xorb link reads its range of a file for
+  whoever holds it until it expires.
 - [H-3646](#h-3646--a-xet-upload-token-works-for-whoever-holds-it-until-it-expires): a Xet upload's token works for whoever holds it for up to 900 s.
 - [H-4300](../spec/formats/huggingface.md#h-4300--load_dataset-sends-the-readers-token-to-datasets-server-and-quaders-host): the setup's
   `HF_TOKEN` reaches `datasets-server.` and Quader's host when `load_dataset` reads `main`; the guide's troubleshooting says so.
@@ -224,12 +226,6 @@ are not the object end in the SHA-256 check of the request that completes it, an
 ends the session and fails the uploader's upload; a part already received is answered with its ETag and changes nothing. The holder cannot make other bytes stand under the `oid`, write another object,
 read anything or commit. Bounded by the session's end (`session_max_age`, 20 h by default) and by the token: its revocation ends the grant.
 What makes it real: logs that keep the batch's answer of a pipeline that others can read.
-
-### H-3519 · A xorb link reads its range of a file for whoever holds it until it expires
-
-Component: the download grant of a Xet download's links (R-HF-034). Subject: a reader whose links are seen by another. Live since FC-17. A link reads up to 65,544,000 bytes of the stored file for 3,600 s, without a credential; the grant names the token, so
-its revocation ends the link at once, and the link reads only what that token may read. The same holds for every download grant
-(H-2961 for Terraform). What makes it real: hf_xet's logs at a debug level that print the URLs [NV], kept where others read them.
 
 ### H-3646 · A Xet upload token works for whoever holds it until it expires
 

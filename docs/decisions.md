@@ -1985,7 +1985,7 @@ signatures stay P-256: while the current identity's key is of another type no np
 mich").** The key is ECDSA P-256 or P-384 only. An RSA key is refused at the request, at the import and from the Helm values; the CA that
 issues the certificate may have one (Q-SIG-2201, Q-SIG-2202, superseding Q-SIG-426 and Q-SIG-428).
 
-**Spec:** [signatures.md](spec/signatures.md) R-SIG-044 to R-SIG-060, Q-SIG-53 to Q-SIG-74, H-1176, H-1183 to H-1186;
+**Spec:** [signatures.md](spec/signatures.md) R-SIG-044 to R-SIG-060, Q-SIG-53 to Q-SIG-74, H-1176, H-1183 to H-1185, H-1189;
 [ha-and-helm.md](spec/ha-and-helm.md) R-HA-071, Q-HA-385; [formats/npm.md](spec/formats/npm.md) R-NPM-027, H-32;
 [formats/oci.md](spec/formats/oci.md) R-OCI-016; [api-and-ui.md](spec/api-and-ui.md) R-UI-002, R-API-030;
 [operations-and-observability.md](spec/operations-and-observability.md) R-OPS-016; [README.md](spec/README.md) INV-4;
@@ -2451,13 +2451,14 @@ Q-LIM-99 on 2026-11-22, the same way as Q-STOR-343).
 **Spec:** [bastion.md](spec/bastion.md) R-BAS-070 to R-BAS-079, Q-BAS-230 to Q-BAS-239, Q-BAS-10; [storage.md](spec/storage.md) R-STOR-095,
 R-STOR-096, Q-STOR-340 to Q-STOR-347, and the edits of R-STOR-014, R-STOR-070, R-STOR-074, R-STOR-083, R-STOR-085, R-STOR-088;
 [operations-and-observability.md](spec/operations-and-observability.md) R-OPS-010; [security/bastion-handover.md](security/bastion-handover.md)
-H-1340 to H-1345.
+H-1340, H-1342, H-1343 and H-1345.
 
 **As built, the data keys (package 4 of [the build plan](developer/bastion-handover.md), 2026-11-23):** a copy on an encrypted connection is
 handed over with its own data key where no plain copy can serve; the key is opened from the copy the request read (one `HeadObject`, no
 statement), taken after the link is signed, destroyed once the value is encoded, and `bastion.data_key.handed` is committed before the answer
-leaves, a failed insert streaming ([storage.md](spec/storage.md) Q-STOR-470 to Q-STOR-472). With it H-1340 and H-1341 are live wherever a
-registration's handover is on and an encrypted connection holds blobs read through it; the encoded value is H-1490.
+leaves, a failed insert streaming ([storage.md](spec/storage.md) Q-STOR-470 to Q-STOR-472). With it H-1340 and H-1301's
+case of a data key are live wherever a registration's handover is on and an encrypted connection holds blobs read through it; the encoded
+value is H-1490.
 
 ### ADR-254 · Read shapes per package at a Bastion: a registry token is full on the images of its grant
 
@@ -2502,7 +2503,7 @@ per new token, and Docker's first look at the tag without a credential while ano
 by the check when its shape answer ended with it (Q-BAS-270), and the end-to-end case asserts that a warm pull asks nothing about an
 artifact (Q-BAS-271). A warm `npm ci` by a reader narrowed in every member costs nothing within the period. Registry-token and
 package-narrowed readers get the bounds of a full reader: what the feed does not carry reaches them within the revalidation periods
-(H-1380), and the limits and blocks at the renewal of their answer (H-1381). The check tells the holder of the Bastion token a held
+(H-385), and the limits and blocks at the renewal of their answer (H-1381). The check tells the holder of the Bastion token a held
 credential's shape per package (H-1382), and the sharing per package rests on the core's notes and check 21 (H-1383). About 1.3 s of unit
 tests, one second-package seed per format, no new end-to-end case.
 
@@ -2518,7 +2519,7 @@ answer, Q-BAS-245 (d)); path-pattern grants that take the gain away from real in
 
 **Spec:** [bastion.md](spec/bastion.md) R-BAS-080 to R-BAS-088, Q-BAS-240 to Q-BAS-254, Q-BAS-260, Q-BAS-261, Q-BAS-167, and the edits of R-BAS-011, R-BAS-012,
 R-BAS-013, R-BAS-020, R-BAS-022, R-BAS-023, R-BAS-034, R-BAS-040, R-BAS-052, R-BAS-054, R-BAS-058, R-BAS-073, R-BAS-074, Q-BAS-18,
-Q-BAS-198, Q-BAS-200, Q-BAS-202; the gaps H-1242 and H-1380 to H-1384; from the build Q-BAS-265, Q-BAS-270, Q-BAS-271, the gaps
+Q-BAS-198, Q-BAS-200, Q-BAS-202; the gaps H-385, H-1242 and H-1381 to H-1384; from the build Q-BAS-265, Q-BAS-270, Q-BAS-271, the gaps
 H-1395 (closed on 2026-12-03 by [Q-OCI-279](spec/formats/oci.md#q-oci-279--an-official-image-of-docker-hub-is-one-package-and-a-rule-of-either-spelling-applies-to-it)) and H-1420, H-1295 closed; [developer/bastion-package-shapes.md](developer/bastion-package-shapes.md).
 
 ### ADR-255 · The storage keys of a retired connection can be destroyed, so that what stays at a provider becomes unreadable
@@ -3031,7 +3032,7 @@ showed 960 KiB in an area of 896 KiB after the fifteenth of 32 fills.
 
 **Consequences.** A cache volume holds at most `max_bytes`, the spool and the entries and markers, so a flood of fills no longer fills it or
 gets the pod evicted; under a flood fills are passed through unkept and the sweep lists once a second (H-2271). On a shared bucket the bound
-is an estimate (H-2270). The order of eviction and what a churn of distinct artifacts costs the network are unchanged (H-2272) and wait for the
+is an estimate (H-2270). The order of eviction and what a churn of distinct artifacts costs the network are unchanged (H-2290) and wait for the
 owner's decisions of W-34. The bytes between the two sides are visible per registration and class and bounded by nothing per Bastion
 (H-2273); a handover's bytes are counted at the Bastion only (H-2274). No migration, no interface change; unit tests of about 0.5 s and one
 integration case of 0.14 s.
@@ -3042,7 +3043,7 @@ of their own in the chart; the spool counted in the areas.
 **Revisit condition:** a measurement that shows H-2270 matters (then a counter per area in Valkey), or the owner's decision on protecting
 what was served twice, which changes what a sweep evicts.
 
-**Spec:** [bastion.md](spec/bastion.md) R-BAS-089, R-BAS-090, R-BAS-031, R-BAS-040, R-BAS-008, Q-BAS-301 to Q-BAS-307, H-2270 to H-2274.
+**Spec:** [bastion.md](spec/bastion.md) R-BAS-089, R-BAS-090, R-BAS-031, R-BAS-040, R-BAS-008, Q-BAS-301 to Q-BAS-307, H-2270, H-2271, H-2273, H-2274, H-2290.
 
 ### ADR-299 · The longest wait a format's client is told is a fact of the format
 
@@ -4984,7 +4985,7 @@ token is accepted only below `/v2/`.
 **Consequences.** Uploads and Xet reads work without a credential header where the clients send none, each request decided as its
 token's; a revocation ends them within the token cache's bound. An upload URL lets its holder write into one object's session until the
 session ends ([H-3518](security/huggingface.md#h-3518--an-upload-url-works-for-whoever-holds-it-until-its-session-ends)), a xorb link
-lets its holder read its range ([H-3519](security/huggingface.md#h-3519--a-xorb-link-reads-its-range-of-a-file-for-whoever-holds-it-until-it-expires)).
+lets its holder read its range ([H-2961](security/terraform.md#h-2961--a-download-grant-works-for-whoever-holds-its-url-until-it-expires)).
 `Route` gains two fields; `Register` refuses `RegistryTokenGrant` outside `v2/` unless the route declares `XetToken`.
 
 **Alternatives considered.** `Authorization` in the batch action's `header`: `huggingface_hub` sends none of them. The client's Quader
@@ -5077,7 +5078,7 @@ could do or how far behind it was.
 
 **Consequences.** The scanning's pace follows the replicas the autoscaler runs; a slow replica costs its own share only; an administrator
 reads from one row whether replicas must be added. The Service has a name of its own, because `clusterIP` is immutable: an upgrade
-deletes the ClusterIP Service and creates the headless one by itself, and `<fullname>` may have 35 characters, two fewer. Capacity follows what the cluster's DNS lists (H-2403), and demand moves rescans forward in the
+deletes the ClusterIP Service and creates the headless one by itself, and `<fullname>` may have 35 characters, two fewer. Capacity follows what the cluster's DNS lists (H-1108), and demand moves rescans forward in the
 pressure lane (H-2402).
 
 **Alternatives considered.** A Deployment of its own for the controller (a pod, a certificate, a link and a lease for what one job already
@@ -5549,7 +5550,7 @@ Garbage collection becomes a correctness-critical component ([ADR-042](#adr-042-
 invariant: the database row, not the object store, decides whether a blob exists ([ADR-041](#adr-041--the-database-row-decides-whether-a-blob-exists)).
 Each replica needs spool disk, an `emptyDir` or a generic ephemeral volume that lives and dies with
 its pod ([ADR-095](#adr-095--no-readwritemany-storage)), which Quader does not encrypt ([H-2](spec/architecture.md#h-2--the-upload-spool-is-not-encrypted-by-quader)). Upload timing reveals
-whether content is already stored ([H-13](spec/storage.md#h-13--deduplication-reveals-the-existence-of-known-content-through-upload-timing)). Decided: SHA-512 is computed and stored for every blob,
+whether content is already stored ([H-552](spec/storage.md#h-552--a-deduplication-hit-across-projects-can-be-told-apart-by-its-timing)). Decided: SHA-512 is computed and stored for every blob,
 because both MVP formats need it ([Q-STOR-2](spec/storage.md#q-stor-2--sha-512-for-every-blob-or-only-on-demand), option (a)), which refined INV-4's earlier "where a format needs it".
 
 **Alternatives considered.** Object keys that mirror repository paths: browsable, but no
@@ -6730,7 +6731,7 @@ and rotation pair whose isolation not every managed pooler offers.
 **Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** The API, identity and CI pages kept their rate-limit buckets in each replica's
-memory, so the cluster-wide budget was the configured value times the replica count ([H-43](spec/api-and-ui.md#h-43--general-api-rate-limits-are-per-replica)).
+memory, so the cluster-wide budget was the configured value times the replica count.
 Under the owner's constraints that count grows with the load and changes with autoscaling,
 requests reach replicas at random, and an address throttled on one replica was unthrottled on the
 next.
@@ -6752,8 +6753,8 @@ Limits that protect the replica itself, such as `server.max_in_flight` and
 
 **Consequences.** One budget at any replica count, and the same answer on every replica (INV-18).
 Each limited request costs one Valkey round trip, budgeted in [R-ARCH-027](spec/architecture.md#r-arch-027--performance-targets). The configuration keys
-are unchanged; their values are now cluster-wide budgets. [H-43](spec/api-and-ui.md#h-43--general-api-rate-limits-are-per-replica) is narrowed to Valkey outages and
-counters lost in a failover; tampering with the counters is [H-49](spec/architecture.md#h-49--write-access-to-valkey-denies-service).
+are unchanged; their values are now cluster-wide budgets. What stays open is a Valkey outage ([H-113](security/api-edge.md#h-113--the-fallback-share-is-approximate)) and
+counters lost in a failover ([H-112](security/api-edge.md#h-112--a-counter-lost-in-a-valkey-failover-restarts-and-valkey-write-access-moves-the-limits)); tampering with the counters is [H-49](spec/architecture.md#h-49--write-access-to-valkey-denies-service).
 
 **Alternatives considered.** Per replica in memory, the earlier choice: a budget that multiplies with
 autoscaling and a fresh throttle per replica for a credential guesser. Counters in PostgreSQL: a
@@ -6761,7 +6762,7 @@ write per request on the system of record, and a lever against it. Per-replica s
 as the normal mode: kube-proxy balances connections, not requests, so a client with keep-alive gets
 a fraction of its budget.
 
-**Spec:** [R-ARCH-034](spec/architecture.md#r-arch-034--cluster-wide-rate-limit-counters), [R-API-016](spec/api-and-ui.md#r-api-016--rate-limits), [R-AUTH-038](spec/identity-and-authentication.md#r-auth-038--brute-force-protection-and-rate-limiting), [R-CI-021](spec/ci-federation.md#r-ci-021--exchange-endpoint-hardening), [H-43](spec/api-and-ui.md#h-43--general-api-rate-limits-are-per-replica);
+**Spec:** [R-ARCH-034](spec/architecture.md#r-arch-034--cluster-wide-rate-limit-counters), [R-API-016](spec/api-and-ui.md#r-api-016--rate-limits), [R-AUTH-038](spec/identity-and-authentication.md#r-auth-038--brute-force-protection-and-rate-limiting), [R-CI-021](spec/ci-federation.md#r-ci-021--exchange-endpoint-hardening), [H-113](security/api-edge.md#h-113--the-fallback-share-is-approximate);
 decided: [Q-ARCH-17](spec/architecture.md#q-arch-17--rate-limit-counters-across-replicas), [Q-API-3](spec/api-and-ui.md#q-api-3--cluster-wide-rate-limiting), [Q-AUTH-11](spec/identity-and-authentication.md#q-auth-11--brute-force-counters-and-the-failed-credential-throttle-across-replicas), [Q-CI-14](spec/ci-federation.md#q-ci-14--exchange-rate-limits-across-replicas).
 
 ### ADR-103 · Shutdown protocol: drain delay, transfers cut at the deadline, resumed on any replica
@@ -8003,7 +8004,7 @@ transfer. Guarantee: a committed reference always points at a `live` blob whose 
 
 **Consequences.** A deduplication hit costs one database round trip and no transfer. Objects left
 by crashed uploads are found by the orphan sweep ([R-STOR-026](spec/storage.md#r-stor-026--orphan-sweep)). Upload timing reveals whether
-content is already stored ([H-13](spec/storage.md#h-13--deduplication-reveals-the-existence-of-known-content-through-upload-timing)).
+content is already stored ([H-552](spec/storage.md#h-552--a-deduplication-hit-across-projects-can-be-told-apart-by-its-timing)).
 
 **Alternatives considered.** S3 `HEAD` as the existence check: races with deletes. A lock across the
 transfer: serializes concurrent uploads of the same popular content.

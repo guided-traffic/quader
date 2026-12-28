@@ -107,7 +107,7 @@ offline on 2026-12-18 against a stand-in over TLS that answers as Quader does (t
 | Without the override sbt 1.13.2's build reads its own resolvers before the repositories file's entries: a resolver of the build that holds the snapshot's older bytes wins over Quader | [V-e2e] the case with the override's line removed | R-MVN-030, Q-MVN-60 |
 | Credentials are sbt's `credentials` setting alone: those of `build.sbt` do not reach the meta-build (`project/`), whose resolve then fails `unauthorized: … (Quader)`; a `global.sbt` (`~/.sbt/1.0/` for sbt 1, `~/.config/sbt/2/` for sbt 2) reaches both; Coursier's `credentials.properties` and `COURSIER_CREDENTIALS` are not read, as lm-coursier replaces Coursier's credentials | [V-doc], [V-run] | R-MVN-030, Q-MVN-59 |
 | The launchers of sbt 1 and 2 read `~/.sbt/repositories` and `-Dsbt.override.build.repos=true`; the runner script reads options from `~/.config/sbt/sbtopts`, a project's `.sbtopts` and `SBT_OPTS`; with the override sbt reads the file's repositories alone, for itself, its plugins and every build | [V-doc] the images' runner and boot properties, [V-run] sbt 1 | R-MVN-030, Q-MVN-60 |
-| sbt plugins: sbt 1.13.2 publishes the Maven-valid names `<a>_2.12_1.0-<v>.*` by default and the legacy `<a>-<v>.*` in the folder `<a>_2.12_1.0/<v>/` only with `sbtPluginPublishLegacyMavenStyle := true`; Coursier asks the valid name, then the legacy one; sbt 2's plugins are Maven-valid and its one default plugin repository is Maven Central; sbt 1's meta-build adds the Ivy repositories `sbt-plugin-releases` and `typesafe-ivy-releases` unless the override is on | [V-doc], [V-run] the legacy name resolved after the valid name's `404` | R-MVN-029, Q-MVN-58, H-4252 |
+| sbt plugins: sbt 1.13.2 publishes the Maven-valid names `<a>_2.12_1.0-<v>.*` by default and the legacy `<a>-<v>.*` in the folder `<a>_2.12_1.0/<v>/` only with `sbtPluginPublishLegacyMavenStyle := true`; Coursier asks the valid name, then the legacy one; sbt 2's plugins are Maven-valid and its one default plugin repository is Maven Central; sbt 1's meta-build adds the Ivy repositories `sbt-plugin-releases` and `typesafe-ivy-releases` unless the override is on | [V-doc], [V-run] the legacy name resolved after the valid name's `404` | R-MVN-029, Q-MVN-58, H-3413 |
 | Maven Central holds sbt-assembly 2.3.1 (`com/eed3si9n/sbt-assembly_2.12_1.0/2.3.1/`) under legacy names only, 2.5.0 under valid names; sbt-scalafmt 2.6.2 under valid names | [V-live] | R-MVN-029 |
 | A Scala library's artifact ID carries its Scala version (`lib_2.13`, `lib_3`, sbt's `%%`); to the layout it is a plain artifact ID | [V-run] `lib_3` | R-MVN-027 |
 | Current releases: sbt 1.13.2 and 2.1.3 (`org/scala-sbt/sbt/maven-metadata.xml`); `sbtscala/scala-sbt` with sbt 1.13.2 is 982 MB, about 533 MB compressed in Docker Hub's listing, with `~/.sbt/boot` of 76 MB and Coursier's cache of 99 MB | [V-live], [V-run] | R-MVN-031 |
@@ -1096,7 +1096,7 @@ R-MVN-006, R-MVN-008, R-MVN-010 and R-MVN-018 do [V-run], not against Quader (Q-
   and stops by itself on a `200`.
 - **Plugins.** `addSbtPlugin` resolves through the same URL: a plugin's Maven-valid names (`sbt-x_2.12_1.0-<v>.pom`) are ordinary files,
   and a remote also fetches the older names Coursier asks after them (R-MVN-029). sbt 2's one default plugin repository is Maven Central,
-  which a remote of the preset `maven-central` serves. sbt 1's Ivy plugin repositories are not served (H-3413, H-4252).
+  which a remote of the preset `maven-central` serves. sbt 1's Ivy plugin repositories are not served (H-3413).
 - **sbt itself.** With the repositories file and its override, the launcher reads sbt and Scala from the file's repositories too: a
   remote or a virtual over `maven-central` serves `org.scala-sbt:sbt` and every dependency; the file replaces the launcher's defaults
   (Maven Central and the Ivy repositories at `repo.scala-sbt.org` and `repo.typesafe.com`). [V-e2e: the case boots sbt 1.13.2 with an
@@ -1231,7 +1231,7 @@ name `quader` and the token's variable filled in:
   (sbt 1's base-version names become Quader's builds, sbt 2 stamps them itself, a release once, `sbtPluginPublishLegacyMavenStyle` left
   `false`); troubleshooting: sbt 1 prints a refusal's status alone (the guide's table says each code's cause), `unauthorized: <url>
   (Quader)` is a credential missing for the meta-build or of another realm, `409 snapshot_checksum_without_file`, sbt's own `PUT
-  operation failed because the destination file exists` on a release's second publish, a plugin found only in an Ivy repository (H-4252),
+  operation failed because the destination file exists` on a release's second publish, a plugin found only in an Ivy repository (H-3413),
   and hidden existence (H-3416).
 - **Screens.** The setup page shows the tab **sbt** beside **Maven** and **Gradle** with a caption per snippet; renders
   `setup-maven-sbt` (a virtual) and `setup-maven-sbt-local`, both schemes, wide and narrow.
@@ -1297,7 +1297,7 @@ needs no pattern: sbt's test and image live under `test/e2e/maven_` and `test/e2
 | PKG-MAVEN-031 to PKG-MAVEN-033, PKG-MAVEN-039 in part | P2 | The Maven Indexer's `.index/` and `.meta/` (H-3415). |
 | PKG-MAVEN-034, PKG-MAVEN-035 | P2, Later | A wrapper of the companion CLI and a build-tool plugin: Quader has neither. |
 | PKG-JVM-013 | P2 | sbt's layouts: the Maven 2 layout is the one served, with no choice at creation (Q-MVN-57); the default sbt layout and the sbt Ivy layout wait for Ivy (H-3413), by the owner's order of 2026-12-18. |
-| PKG-JVM-015 | P2 | Separate Maven and Ivy proxies for sbt: an Ivy remote of `repo.scala-sbt.org` waits for Ivy (H-3413); sbt 2 needs none, sbt 1 only for a plugin found there alone (H-4252). |
+| PKG-JVM-015 | P2 | Separate Maven and Ivy proxies for sbt: an Ivy remote of `repo.scala-sbt.org` waits for Ivy (H-3413); sbt 2 needs none, sbt 1 only for a plugin found there alone. |
 
 ## Security notes
 
@@ -2203,7 +2203,7 @@ until the owner objects.
 
 | Option | For | Against |
 |---|---|---|
-| (a) For a remote and a virtual `~/.sbt/repositories` with `local` and the repository and `-Dsbt.override.build.repos=true` in `~/.config/sbt/sbtopts`; for a local a resolver in `build.sbt` (chosen) | As Maven's mirror of `*` (Q-MVN-17): nothing is read past Quader, sbt and its plugins included; sbt 1's and sbt 2's runner read the user's options file [V-doc]; a local stands beside the build's resolvers as Maven's profile does | The override is the user's for every build: a plugin found only in an Ivy repository fails (H-4252) |
+| (a) For a remote and a virtual `~/.sbt/repositories` with `local` and the repository and `-Dsbt.override.build.repos=true` in `~/.config/sbt/sbtopts`; for a local a resolver in `build.sbt` (chosen) | As Maven's mirror of `*` (Q-MVN-17): nothing is read past Quader, sbt and its plugins included; sbt 1's and sbt 2's runner read the user's options file [V-doc]; a local stands beside the build's resolvers as Maven's profile does | The override is the user's for every build: a plugin found only in an Ivy repository fails (H-3413) |
 | (b) `resolvers +=` in every build, every class | Per project | The launcher, the meta-build and sbt 1's Ivy plugin repositories still reach their hosts past Quader |
 | (c) The override in a project's `.sbtopts` | Per project | The repositories file is the user's anyway; two files in two places |
 
@@ -2338,9 +2338,11 @@ real: strict checksums on a busy artifact.
 
 ### H-3413 · Ivy layouts are not served
 
-Component: the format (Q-MVN-1). Subject: Ivy, sbt with Ivy publishing (`publishMavenStyle := false`), sbt 1's Ivy plugin repositories
-at `repo.scala-sbt.org` (H-4252), Gradle's `ivy { }` repositories. Live as long as no Ivy format exists; the owner kept it for later on
-2026-12-18. sbt 2 uses no Ivy repository.
+Component: the format (Q-MVN-1). Subject: Ivy, sbt with Ivy publishing (`publishMavenStyle := false`), sbt 1's Ivy plugin repositories at
+`repo.scala-sbt.org`, Gradle's `ivy { }` repositories. Live as long as no Ivy format exists; the owner kept it for later on 2026-12-18. An
+sbt 1 plugin published only to an Ivy repository, never to Maven Central, does not resolve with the override of R-MVN-030, with which sbt
+reads only Quader; without it, sbt 1's meta-build reaches the Ivy repositories past Quader. What makes that real: a build on an old plugin
+version. sbt 2 uses no Ivy repository.
 
 ### H-3414 · A Sigstore bundle beside a file is not verified
 
@@ -2457,13 +2459,6 @@ Component: the remote (R-MVN-014, Q-MVN-31). Subject: an upstream that sbt 1 pro
 bucket), holding `<a>-<base>-SNAPSHOT.jar` and no `maven-metadata.xml` in the version's folder. Live since MVN-4: the remote finds a
 base-version name through the upstream's snapshot document, and without one it answers `404`. What makes it real: a remote of such an
 upstream; a Quader repository as the upstream has the document.
-
-### H-4252 · An sbt plugin found only in an Ivy repository does not resolve
-
-Component: sbt (R-MVN-027, H-3413). Subject: an sbt 1 plugin published only to `repo.scala-sbt.org/scalasbt/sbt-plugin-releases` or another
-Ivy repository, never to Maven Central. Live: with the override of R-MVN-030 sbt reads only Quader, whose layout is Maven's; without it,
-sbt 1's meta-build reaches the Ivy repositories past Quader. sbt 2 is not concerned. What makes it real: a build on an old plugin version;
-the Ivy format of H-3413 closes it.
 
 ### H-4253 · An sbt plugin's legacy names are served by a remote alone
 

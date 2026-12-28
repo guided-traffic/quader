@@ -334,7 +334,7 @@ every header whose name holds `token`, `secret`, `key`, `password`, `session` or
 `Proxy-Authenticate`) is `[redacted]`, and every value the test was handed with `WithSecrets` (the assistant's key; a remote's credential, its header value, its token or Base64
 part and a Basic password, each also query-escaped, path-escaped and in Base64-URL, `encodedForms` of
 [probe_body.go](../../internal/proxy/upstream/probe_body.go)) is replaced in the
-URL, the head, the body and the error's sentence ([H-3925](#h-3925--a-connection-tests-exchange-hides-a-secret-only-in-the-forms-it-knows)).
+URL, the head, the body and the error's sentence; a form not on that list is [H-2000](data-and-secret-flow.md#h-2000--a-credential-an-upstream-returns-in-a-form-not-foreseen-is-shown).
 A body cut at the 1 KiB mark that ends in the start of such a value loses that start. The `200` of a token service, which holds the token,
 shows its head only. An address the server handed back can be a credential itself (a signed download), issued to an account whose secret
 the caller may not read ([Q-OPS-1230](../spec/operations-and-observability.md#q-ops-1230--a-failed-stage-shows-a-handed-back-address-without-the-values-of-its-query)):
@@ -375,7 +375,7 @@ The gaps of the spec pages whose mechanism this page describes:
 - [H-3534](#h-3534--a-password-to-an-http-proxy-crosses-the-network-in-clear): a password to an `http://` proxy crosses the network in clear.
 - [H-3535](#h-3535--a-replica-uses-the-proxies-it-read-until-the-change-reaches-it): a replica uses the proxies it read until the change reaches it.
 - [H-3924](#h-3924--a-connection-test-tells-an-administrator-what-it-sees-of-an-address): a connection test tells an administrator what it sees of an address.
-- [H-3925](#h-3925--a-connection-tests-exchange-hides-a-secret-only-in-the-forms-it-knows): a connection test's exchange hides a secret only in the forms it knows.
+- [H-2000](data-and-secret-flow.md#h-2000--a-credential-an-upstream-returns-in-a-form-not-foreseen-is-shown): a connection test's exchange hides a secret only in the forms it knows.
 
 ### H-1023 · An address override of a well-known repository moves every project's traffic to a host of the administrator's choice
 
@@ -406,17 +406,18 @@ Stage: the reconcile of `quader migrate` ([repositories-and-proxy.md](../spec/re
 
 ### H-282 · The upstream test tells its caller what it sees of an address
 
-Stage: the stages of the upstream test ([proxy/upstream/probe.go](../../internal/proxy/upstream/probe.go), `ConnectionTestResult`), which a holder
-of `repositories:write-config` and the Owner of any project run (`testRepositoryUpstream`, `testUpstream` in
-[openapi.yaml](../../api/openapi.yaml); the Owner's side is
-[H-393](../spec/authorization.md#h-393--a-project-administrator-with-managerepositories-probes-the-addresses-the-outbound-rules-allow)).
+Stage: the stages of the upstream test ([proxy/upstream/probe.go](../../internal/proxy/upstream/probe.go), `ConnectionTestResult`), which a
+holder of `repositories:write-config` and the Owner of any project run (`testRepositoryUpstream`, `testUpstream` in
+[openapi.yaml](../../api/openapi.yaml)), for a saved and for an unsaved configuration.
 
 Live: the address check refuses the denied ranges, but the private ranges are reachable by default
-([H-6](../spec/repositories-and-proxy.md#h-6--remote-repositories-reach-private-networks)). For a URL the caller names, the stages report the
-resolved addresses and the address policy's verdict on each, the address that answered, the certificate's names, issuer and end, the HTTP
-status and the server's `Server` header, each stage's duration and a reason that tells a refused connection from a timeout and an unknown
-name. Subject: hosts and ports of the internal networks that the pods can reach, probed one request at a time by a principal who
-may already configure a remote repository.
+([H-6](../spec/repositories-and-proxy.md#h-6--remote-repositories-reach-private-networks)). For a URL the caller names, the stages report
+the resolved addresses and the address policy's verdict on each, the address that answered, the certificate's names, issuer and end, the
+HTTP status and the server's `Server` header, each stage's duration and a reason that tells a refused connection from a timeout and an
+unknown name. Subject: hosts and ports of the internal networks that the pods can reach, probed one request at a time by a principal who may
+already configure a remote repository: an administrator of repositories, or an Owner, who creates remotes in the project (Q-AUTHZ-173). The
+address rules are the same for both, checked at connect time. An installation that does not want this narrows the allow list or names few
+Owners.
 
 What makes it real: such a caller and an installation whose cluster restricts no egress of Quader's pods
 ([H-516](#h-516--the-chart-restricts-no-egress-of-its-pods)). The body of
@@ -533,14 +534,3 @@ purpose `agent_model`, and over https only through `oidc_discovery` and `jwks`.
 - Narrowed: both tests are on the per-user budget of the upstream tests (`api.upstream_tests`, 60 an hour); the request log records them.
   What makes it real: an installation whose cluster restricts no egress of its pods ([H-516](#h-516--the-chart-restricts-no-egress-of-its-pods)).
   The upstream tests have the same form since CT-2; their own gap is [H-282](#h-282--the-upstream-test-tells-its-caller-what-it-sees-of-an-address).
-
-### H-3925 · A connection test's exchange hides a secret only in the forms it knows
-
-Stage: the exchange of a failed stage (`Exchange` of [conntest.go](../../internal/outbound/conntest.go)). Subject: a credential an
-endpoint echoes back in its answer.
-
-- **Live, unlikely:** the exchange replaces the values the test was handed (`WithSecrets`) as they are, the values of the headers named
-  in [The connection tests](#the-connection-tests), the values of a handed-back address and what the scrubber knows. An endpoint that
-  echoes the key in another form (base64, cut, in a header of another name), or writes a relative signed address into the body of an
-  error answer, shows that form to the test's caller. The request's own headers are never part of the exchange.
-

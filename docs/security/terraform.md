@@ -538,10 +538,12 @@ A virtual repository holds no key, no file and no row of its own; every answer i
 
 ### H-2961 · A download grant works for whoever holds its URL until it expires
 
-Live with R-TF-005 (TF-3) and R-TF-007 (TF-4); real for a CI job that prints client logs at debug level or exports OpenTofu's traces,
-which carry the URL (OpenTofu's install span records the full URL, `traceattrs.URLFull`; which Terraform log level prints it is not
-verified). Bounded by `qdr_exp` (300 s by default) and by the token: a revoked or expired token ends every grant at once, and the grant
-reads only what the token may read. The CI token's revocation at the job's end closes the window for a pipeline.
+Live for every download grant: Terraform's (R-TF-005, R-TF-007), bounded by `qdr_exp` (300 s by default), and the xorb links of a Xet
+download from a Hugging Face repository (R-HF-034), each up to 65,544,000 bytes of the stored file for 3,600 s. A grant is bounded by its
+token too: a revoked or expired token ends every grant at once, and the grant reads only what the token may read. The CI token's revocation
+at the job's end closes the window for a pipeline. What makes it real: a client's log that others read, of a CI job that prints it at debug
+level or exports OpenTofu's traces, which carry the URL (OpenTofu's install span records the full URL, `traceattrs.URLFull`; which log level
+of Terraform or of hf_xet prints it is not verified).
 
 ### H-3014 · A holder of the stored-secret key ring and a database copy can sign for every Terraform repository
 

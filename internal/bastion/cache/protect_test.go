@@ -149,7 +149,7 @@ func (p *protectRig) protected() float64 {
 
 // TestR_BAS_098_WhatWasServedTwiceOutlivesAFloodOfDistinctFills is the owner's case of W-34 scaled down: a fifth of the area
 // read twice, then twice the area's objects fetched once each. Before R-BAS-098 the flood evicted the working set (a fill is
-// an access, H-2272). A fill writes no marker, so only the working set is protected, and every sweep the flood starts evicts
+// an access). A fill writes no marker, so only the working set is protected, and every sweep the flood starts evicts
 // fetched-once objects only, while the flood's newest are kept as they arrive.
 func TestR_BAS_098_WhatWasServedTwiceOutlivesAFloodOfDistinctFills(t *testing.T) {
 	for _, l := range protectLayouts {

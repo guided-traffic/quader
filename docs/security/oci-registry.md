@@ -221,7 +221,7 @@ nothing, and the answer is the same 200 with a smaller grant in every case, so t
 from a request. An entry the grammar does not admit is skipped. On a host whose root is bound to a repository, an entry names the image
 without the repository's prefix; an entry for a cache view (`<key>~cache`) is granted under the base repository. Every repository an
 entry names is looked up before the grant, the unknown ones in PostgreSQL
-([H-2464](#h-2464--one-anonymous-token-request-makes-a-replica-look-up-to-16-unknown-repository-names-in-postgresql)).
+([H-155](file-transfer.md#h-155--the-first-request-for-an-unknown-repository-key-costs-a-query-that-a-known-key-does-not)).
 
 The grant is a ceiling: `push` covers `overwrite`, and the decision point still requires `overwrite` for a moved tag (Q-OCI-6).
 
@@ -280,6 +280,7 @@ the pattern stops at the dot, so the 43 characters of the MAC stay in the line. 
 The gaps of the spec pages whose mechanism this page describes:
 
 - [H-579](../spec/formats/oci.md#h-579--a-holder-of-the-stored-secret-key-ring-can-mint-registry-tokens): a holder of the stored-secret key ring and of a live Quader token's hash can mint registry tokens; scan and blob tokens need the key ring alone.
+- [H-155](file-transfer.md#h-155--the-first-request-for-an-unknown-repository-key-costs-a-query-that-a-known-key-does-not): a token request with up to 16 unknown repository names costs as many lookups in PostgreSQL.
 
 ### H-595 · A registry token is a bearer credential for its whole lifetime
 
@@ -336,13 +337,3 @@ and use each from the scanner's pod, the one place that reaches the scan listene
 
 What makes it real: a parser flaw of the analyser reachable by an image. Such an analyser already holds the image of its call; what the token
 adds is the blobs of the same name that it can name by digest, for minutes.
-
-### H-2464 · One anonymous token request makes a replica look up to 16 unknown repository names in PostgreSQL
-
-Stage: the token service's grant ([token.go](../../internal/api/registry/token.go) `grant`, `edge.Begin`) and the decision point's catch-up
-of a key its index lacks ([catchup.go](../../internal/authz/catchup.go)). Subject: the database and the replica that serves `/v2/_token`.
-Live. Every scope entry names a repository, and one the index does not hold is a lookup until the negative cache keeps it
-(`cache.unknown_repo_keys`, 10,000 per replica by default): 16 new names per request cost 16 lookups where every other route costs one
-([H-155](file-transfer.md#h-155--the-first-request-for-an-unknown-repository-key-costs-a-query-that-a-known-key-does-not)). Bounded in
-`enforce` by the address's request figures, taken before a name is looked up, and on a further endpoint by its class as well.
-What makes it real: an anonymous client that sends token requests with random names from many addresses.

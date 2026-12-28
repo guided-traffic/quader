@@ -228,12 +228,12 @@ and a network also in `server.trusted_proxies` ([H-2349](#h-2349--a-bastions-net
 | Bastion block list (stage 2) | refusals per address, shared through Valkey | blocks an address that collects too many refusals, with durations doubling to 24 h; IPv6 per `/64` | R-BAS-037 |
 | Bastion limits | credential or not, misses, failures | per-address request rates (anonymous stricter), per-address miss budgets, the failed-authentication timeout | R-BAS-035, R-BAS-036 |
 | Concurrency budget | requests to the main installation | at most `max_concurrent` across replicas, anonymous at most a share; collapsed misses | R-BAS-025 |
-| Cache room | the stored bytes of each area, from its listings and its own commits | a fill that would take its area past `max_bytes` is not kept, and a sweep starts at once above 95 %, so a flood of distinct artifacts cannot fill the cache volume or get the pod evicted; what was served twice is evicted after what was served once, within 80 % of an area, so single requests for distinct artifacts do not evict what others read twice (H-2272, H-2290) | R-BAS-089, R-BAS-098 |
+| Cache room | the stored bytes of each area, from its listings and its own commits | a fill that would take its area past `max_bytes` is not kept, and a sweep starts at once above 95 %, so a flood of distinct artifacts cannot fill the cache volume or get the pod evicted; what was served twice is evicted after what was served once, within 80 % of an area, so single requests for distinct artifacts do not evict what others read twice (H-2290) | R-BAS-089, R-BAS-098 |
 | The replica's memory | the size of what it keeps of a request | keeps the SHA-256 of a request's target and headers and never the text, and bounds answers, negative entries and private copies in bytes, so long addresses and long refusals evict older entries instead of adding to the memory ([Q-BAS-595](../spec/bastion.md#q-bas-595--a-replica-holds-the-hash-of-a-key-and-counts-kept-values-in-bytes)) | R-BAS-020, R-BAS-023, R-BAS-024 |
 | Main installation's populate check | that a forward's caller is anonymous | an anonymous caller through a Bastion reads what a remote repository holds and never makes it fetch from its upstream, so no internet caller spends the upstream's quota (Docker Hub's pull limit); an uncached item is `403 populate_not_permitted` ([Q-BAS-531](../spec/bastion.md#q-bas-531--an-anonymous-caller-through-a-bastion-reads-what-a-remote-holds-and-never-fills-it)) | R-AUTHZ-008, R-BAS-094 |
 | Main installation | the real client, through the registration's own networks (`egress`) for a recognized Bastion request | its own rate limits, throttle and audit, applied to the client, not to the Bastion; with an empty list, or from an unlisted address, to the Bastion's address for all its callers (H-2291) | R-BAS-017 |
 
-Without Valkey every counter and block holds per replica at the configured value divided by the chart's replica count (H-389).
+Without Valkey every counter and block holds per replica at the configured value divided by the chart's replica count ([H-2449](#h-2449--without-valkey-every-limit-and-block-counts-per-replica)).
 
 **What the guard does with an address** ([guard](../../internal/bastion/guard/instance.go), R-BAS-035 to R-BAS-037):
 
@@ -511,7 +511,7 @@ registry token's shape itself as well (Q-BAS-198). The cap stays on the reposito
 The owner's decision 12 (b) of 2026-11-22 ([spec/bastion.md](../spec/bastion.md#the-handover-per-blob), R-BAS-070 to R-BAS-079), built:
 with the handover switched on for its registration, a Bastion that misses a large file may be answered with a link of the main
 installation's object store and, for a copy on an encrypted connection, that copy's data key, and reads the file from the store itself. It
-lifts Q-BAS-10 for that and for nothing else. Its perspective, its boundary and its gaps (H-1340 to H-1345) are on
+lifts Q-BAS-10 for that and for nothing else. Its perspective, its boundary and its gaps (H-1340, H-1342, H-1343, H-1345) are on
 [bastion-handover.md](bastion-handover.md).
 
 ## Read shapes per package
@@ -528,7 +528,7 @@ asking the main installation. What it changes in the trust boundary:
 | Blobs shared between images | Entries stay per cache key and carry the package of the marking that validated them (`cache.Entry.Package`, signed with the entry, replaced at every renewal and cleared by a marking without one); a package answer serves only the entries of its own package; a blob is reached only through a path that names an image, and a token's answer for any other image is `partial`, so it meets the main installation's `401 insufficient_scope`; no path serves bytes by digest alone | R-BAS-084, R-BAS-085, R-OCI-010 |
 | A document is shared with a reader of its package | The main installation marks it `shared` for a reader `full` on its package; kit check 21 holds that such a reader receives what a reader of the whole repository receives. The rule rests on the core's notes of the host's decisions ([H-1383](../spec/bastion.md#h-1383--per-package-sharing-rests-on-the-cores-notes-and-kit-check-21)) | R-BAS-081, R-BAS-082, R-BAS-086, Q-BAS-244 |
 | No timing signal | A caller without a package answer for an entry gets a conditional request, not a check, whether its shape on the repository is known and `partial` or not known at all, so a cached and an uncached path cost one request each (`TestR_BAS_085_NoRoundTripTellsACachedPackageFromAnUncachedOne`, `TestR_BAS_022_AFirstReadCostsOneRequestWhetherThePathIsCachedOrNot`). A refusal's shape is learned by one check in the background after either; the first read's signal of a new credential is gone since 2026-12-03 ([Q-BAS-544](../spec/bastion.md#q-bas-544--a-caller-without-a-shape-answer-gets-the-conditional-request-at-once-and-its-shape-is-learned-in-the-background)). A path with a negative entry costs such a caller the forward, as an unknown path does, so no request waits for a check ([Q-BAS-545](../spec/bastion.md#q-bas-545--a-negative-entry-costs-a-caller-without-a-shape-answer-the-forward-and-the-check-asks-no-package), the negative-entry case of the same test) | R-BAS-022, R-BAS-024, R-BAS-085, Q-BAS-245, Q-BAS-544, Q-BAS-545 |
-| The gates of the main installation see fewer pulls | A reader `full` on a package meets the gates at the fills and revalidations of the entries, not at every pull; what the feed does not carry reaches it within the revalidation periods ([H-1380](../spec/bastion.md#h-1380--changes-the-feed-does-not-carry-reach-registry-token-and-package-narrowed-readers-within-the-revalidation-periods-no-longer-at-their-next-read)), and the limits and blocks reach it when its answers end: neither the check nor the conditional request renews them for a blocked or limited subject ([Q-BAS-554](../spec/bastion.md#q-bas-554--the-check-renews-nothing-for-a-blocked-or-limited-subject)) | R-BAS-085 |
+| The gates of the main installation see fewer pulls | A reader `full` on a package meets the gates at the fills and revalidations of the entries, not at every pull; what the feed does not carry reaches it within the revalidation periods ([H-385](../spec/bastion.md#h-385--a-withdrawal-the-feed-does-not-carry-reaches-the-bastion-within-the-artifact-revalidation-period)), and the limits and blocks reach it when its answers end: neither the check nor the conditional request renews them for a blocked or limited subject ([Q-BAS-554](../spec/bastion.md#q-bas-554--the-check-renews-nothing-for-a-blocked-or-limited-subject)) | R-BAS-085 |
 | The check answers no package | Since interface version 17 the check has no member `packages`; a package answer comes only from the marking of content the credential receives, so the holder of the Bastion token learns no more per package than the held credential's own request tells ([Q-BAS-545](../spec/bastion.md#q-bas-545--a-negative-entry-costs-a-caller-without-a-shape-answer-the-forward-and-the-check-asks-no-package)) | R-BAS-083, Q-BAS-545 |
 
 An attacker with a token for one image gains reads of that image's cached entries without the main installation seeing each read, for at
@@ -792,11 +792,12 @@ marked [derived] are calculated from the defaults, not measured.
 - [H-382](../spec/bastion.md#h-382--a-volumetric-attack-on-bandwidth-is-not-absorbed-by-the-bastion): volumetric attacks on
   bandwidth;
 - [H-383](../spec/bastion.md#h-383--during-the-grace-period-a-token-revoked-at-the-main-installation-reads-on-at-the-bastion):
-  revocations during an outage of the main installation;
+  revocations, and a repository disabled, during an outage of the main installation;
 - [H-384](../spec/bastion.md#h-384--a-version-newly-published-appears-at-the-bastion-only-after-the-metadata-period): new versions
   and security fixes after the metadata period;
 - [H-385](../spec/bastion.md#h-385--a-withdrawal-the-feed-does-not-carry-reaches-the-bastion-within-the-artifact-revalidation-period):
-  the withdrawals the feed does not carry (a deleted, moved or overwritten file, the vulnerability enforcement switched on);
+  the withdrawals the feed does not carry (a deleted, moved or overwritten file, the vulnerability enforcement switched on), for registry
+  tokens and readers narrowed by package too;
 - [H-1102](../spec/bastion.md#h-1102--the-bastion-serves-what-it-cached-for-up-to-ten-minutes-after-the-switch-is-turned-on):
   the malware scanning's switch turned on, until the cached artifact's next revalidation;
 - [H-2407](../spec/bastion.md#h-2407--a-bastions-grade-in-a-list-says-nothing-of-when-and-against-which-database-it-was-checked): a grade in a
@@ -807,8 +808,6 @@ marked [derived] are calculated from the defaults, not measured.
   the signing key together with write access to Valkey or the bucket;
 - [H-388](../spec/bastion.md#h-388--anonymous-misses-from-many-addresses-take-the-anonymous-share-of-the-budget): distributed
   anonymous miss floods;
-- [H-389](../spec/bastion.md#h-389--without-valkey-a-block-and-a-counter-hold-on-one-replica-only): blocks and counters without
-  Valkey;
 - [H-390](../spec/bastion.md#h-390--the-time-of-an-answer-tells-a-caller-whether-others-fetched-a-package-recently): what the
   timing of a hit tells;
 - [H-391](../spec/bastion.md#h-391--download-events-lost-to-a-full-buffer-a-crash-or-an-ephemeral-spool-are-missing-from-the-audit):
@@ -896,9 +895,6 @@ marked [derived] are calculated from the defaults, not measured.
   it matters for a leaked key);
 - [H-1327](../spec/bastion.md#h-1327--a-taken-over-bastion-pod-holds-the-cache-key): a taken-over Bastion pod holds the cache key (live
   wherever a cache key is set);
-- [H-1380](../spec/bastion.md#h-1380--changes-the-feed-does-not-carry-reach-registry-token-and-package-narrowed-readers-within-the-revalidation-periods-no-longer-at-their-next-read):
-  changes the feed does not carry reach registry-token and package-narrowed readers within the revalidation periods (live for every image
-  pulled with a registry token since 2026-11-23);
 - [H-1383](../spec/bastion.md#h-1383--per-package-sharing-rests-on-the-cores-notes-and-kit-check-21): sharing per package rests on the
   core's notes and kit check 21 (dormant while every format passes check 21);
 - [H-2270](../spec/bastion.md#h-2270--a-replica-learns-another-replicas-writes-to-a-shared-bucket-only-at-its-own-listings): a replica
@@ -906,9 +902,6 @@ marked [derived] are calculated from the defaults, not measured.
   backend and several replicas; storage, not a pod);
 - [H-2271](../spec/bastion.md#h-2271--a-sweep-the-size-asks-for-costs-a-listing-of-the-area-at-most-one-a-second-per-replica): a sweep the
   size asks for costs a listing of the area, at most one a second per replica (live under a sustained churn; a load on the bucket);
-- [H-2272](../spec/bastion.md#h-2272--a-churn-of-distinct-artifacts-still-evicts-the-working-set-and-crosses-the-transfer-network): a churn
-  of distinct artifacts crosses the transfer network (live wherever a caller can read more distinct content than the cache holds; the
-  owner's case of W-34); since E11 it no longer evicts what was served twice, unless the attacker requests each artifact twice (H-2290);
 - [H-2276](../spec/bastion.md#h-2276--a-dotnet-restore-of-more-than-1000-packages-from-one-address-meets-the-edges-defaults):
   a `dotnet restore` holds one request in flight per package and resends a refusal at once; the defaults hold one of 1,000 packages
   (measured), not more, and a signed-in one of 1,000 may pass the edge's rate (derived; live, a refusal of a legitimate client, not a
@@ -1062,16 +1055,19 @@ at the main installation as well, not chosen.
 
 ### H-2290 · The protected markers are neither signed nor hard to earn
 
-Stage: R-BAS-098 (package E11, built 2026-11-26). Subject: what a churn of distinct artifacts evicts. Live on every Bastion. The protection
-is the access marker itself ([Q-BAS-460](../spec/bastion.md#q-bas-460--the-access-marker-is-the-protection-because-a-fill-writes-none)): a
-writer of the bucket or the volume sets or removes markers and steers the sweep, as it steered it with access markers before
+Stage: R-BAS-098 (package E11, built 2026-11-26). Subject: what a churn of distinct artifacts evicts, so the hit rate of legitimate callers
+and the network between the Bastion and the main installation. Live on every Bastion. What was served once has no protection: a stream of
+single requests for more distinct content than the cache holds evicts it, and each such request is a fill over the transfer network. The
+protection is the access marker itself
+([Q-BAS-460](../spec/bastion.md#q-bas-460--the-access-marker-is-the-protection-because-a-fill-writes-none)): a writer of the bucket or the
+volume sets or removes markers and steers the sweep, as it steered it with access markers before
 ([H-453](../spec/bastion.md#h-453--objects-and-markers-are-not-signed-a-replaced-object-is-found-only-when-it-is-read-and-markers-steer-eviction)).
 An attacker who requests each distinct artifact twice protects it: the churn costs twice the requests and twice the bytes from the cache
 [derived], within the 80 % bound, ranked by recency, so the attacker's reads displace a working set read longer ago than they are
 (`TestR_BAS_098_AnAttackerWhoReadsEveryObjectTwiceDoesNotProtectEverything` shows both sides: the attacker holds at most 80 %, and a working
 set read twice after it takes the place of its oldest). What bounds it beyond: the subject's budgets and the anonymous ceiling (R-BAS-094,
-R-BAS-096) and the throughput (R-BAS-097). What would close it: a protection that a single caller cannot earn alone, for example two serves to
-different callers, which needs a caller's identity at the cache and was not in the owner's options.
+R-BAS-096) and the throughput (R-BAS-097). What would close it: a protection that a single caller cannot earn alone, for example two serves
+to different callers, which needs a caller's identity at the cache and was not in the owner's options.
 
 ### H-2362 · A refill by another replica of a shared bucket can stay unprotected for up to an hour
 
@@ -1665,17 +1661,19 @@ not verified here). Revoking the token ends it at the Bastion within one poll of
 
 ### H-2449 · Without Valkey every limit and block counts per replica
 
-Stage: R-BAS-035 to R-BAS-037 with the state of `local` (the chart without `valkey`). Subject: the per-address limits, the failed-authentication
-timeout and the block list. Live in every installation without Valkey. Each replica keeps its own buckets, failure counts and blocks, so a
-caller whose requests the ingress spreads over n replicas gets n times every figure, and a block or timeout set by one replica does not hold
-at the others. What makes it real: an installation with several replicas and no Valkey; in the test of 2026-11-27 one replica set the
-failed-authentication timeout after 20 failures while the other had not. Configuring Valkey closes it; this page does not require it.
+Stage: R-BAS-034 to R-BAS-037 with the state of `local` (the chart without `valkey`). Subject: the per-address limits, the
+failed-authentication timeout and the block list, so how fast a flood or a guesser is stopped on every replica. Live in every installation
+without Valkey, and while its Valkey is unavailable or refused. Each replica keeps its own buckets, failure counts and blocks at the
+configured value divided by `bastion.replicas`
+([Q-BAS-34](../spec/bastion.md#q-bas-34--without-valkey-budgets-divide-by-the-charts-replica-count)), so the total stays near the configured
+figure; but a block or a timeout one replica sets does not hold at the others until each has counted enough itself. What makes it real: a
+flood or a guesser against several replicas and no Valkey; in the test of 2026-11-27 one replica set the failed-authentication timeout after
+20 failures while the other had not. Configuring Valkey closes it; this page does not require it.
 *Narrowed on 2026-11-28 (R-BAS-137):* the setup is visible: each replica's status carries `sharedState`, and the card's **Replicas** line
-says "limits per replica" or warns when the Valkey is unreachable or refused as the main installation's. It stays live for every Bastion
-without Valkey and while its Valkey is unavailable or refused.
+says "limits per replica" or warns when the Valkey is unreachable or refused as the main installation's.
 
 *Kept on 2026-12-02 by the development agent (decision #56):* Valkey stays optional for a Bastion (the owner, 2026-11-28), so no chart rule
-requires it. The setup is visible (R-BAS-137, above).
+requires it.
 
 ### H-5046 · Where passwords are switched off, a valid token as a password counts as a failed authentication
 
@@ -1748,16 +1746,6 @@ both deployments gets each one's request and miss figures and each one's budget,
 timeout set at one deployment does not hold at the other. The anonymous ceiling, the slots and the throughput still bound what both cause
 at the main installation together. Live for every registration with more than one deployment. What makes it real: a caller that can reach
 both addresses, as a client of the internet usually can, and spreads its requests over them.
-
-### H-2520 · A Bastion that cannot reach the main installation serves a repository disabled meanwhile until its grace ends
-
-Component: the Bastion's answers and cache entries (R-BAS-012, R-BAS-027) and the `grants` entry of `repository.disabled` (R-BAS-015).
-Subject: what a replica keeps of a repository disabled while the replica cannot poll the feed. Live while it is cut off. The disable
-refuses the repository at the main installation at its commit, but the `grants` entry reaches a replica only with its next poll; a replica
-cut off before it arrives keeps its `full` answers obtained before the disable and serves the cached entries for as long as such an answer would be
-served, at most `bastion.answers.grace_period` (15 minutes by default) past the answer's period. An answer obtained after the disable is
-`none` and serves nothing. What makes it real: a repository disabled because of what it holds while a Bastion is cut off; the operator who
-must end it at once stops the Bastion's replicas.
 
 ### H-2544 · Through a virtual repository an official image of Docker Hub typed short names two packages
 

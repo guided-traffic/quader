@@ -186,9 +186,8 @@ What keeps two files or two accounts apart:
 ## What this does not cover
 
 - [H-11](../spec/storage.md#h-11--object-store-principals-bypass-quaders-authorization-and-integrity-checks): principals of the object store bypass Quader's checks; the staging area is part of what they can read and replace.
-- [H-13](../spec/storage.md#h-13--deduplication-reveals-the-existence-of-known-content-through-upload-timing): a finalize whose blob is stored already copies nothing and answers sooner.
 - [H-14](../spec/storage.md#h-14--one-principal-holds-its-share-of-every-replicas-spool-and-many-principals-together-the-whole): the requests of a session are bodies like any other and count, with what the caller fetches through remotes, against its share of the replica's spool (50 %, at least one upload of `storage.upload.max_size`, keyed by the principal or the CI token; all anonymous uploads would share one, [Q-STOR-8790](../spec/storage.md#q-stor-8790--an-anonymous-callers-upload-sessions-belong-to-its-address)); a caller holds that share on every replica at once, and several callers together the whole.
-- [H-552](../spec/storage.md#h-552--a-deduplication-hit-across-projects-can-be-told-apart-by-its-timing): the same timing across projects.
+- [H-552](../spec/storage.md#h-552--a-deduplication-hit-across-projects-can-be-told-apart-by-its-timing): a finalize whose blob is stored already, in any project, copies nothing and answers sooner.
 
 ### H-590 · The cap on the number of open sessions is per principal and repository, and the bytes they stage are bounded per key, not per person
 

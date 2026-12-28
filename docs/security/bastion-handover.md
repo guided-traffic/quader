@@ -17,7 +17,7 @@ data key, leaves the main installation only after an administrator has switched 
 reads from the object store** on its card or through the API (`endpoints:write`); the switch is off for every registration until then. What
 an administrator takes on by switching it on is said in plain words in the manual's
 [Direct reads from the object store](../manual/bastion/direct-reads.md). Every gap of this page is dormant until
-an administrator switches the handover on for a registration; the gaps of a data key (H-1340, H-1341, H-1490) are then live wherever an
+an administrator switches the handover on for a registration; the gaps of a data key (H-1340, H-1301, H-1490) are then live wherever an
 encrypted connection holds blobs read through that Bastion. The two sides were built apart, each against a double of the other; the
 integration case that joins them
 (`TestR_BAS_070_ALargeFileIsReadFromTheObjectStore`, 2026-11-23) runs the real main installation, a Bastion and the stack's object store
@@ -129,9 +129,9 @@ transit, the plaintext of what it serves. With the handover, per case:
 
 | With | It gains | For how long | What bounds it |
 |---|---|---|---|
-| a link it is handed | the object's bytes, which it receives anyway; the store's public address, the bucket, the object's name and the signing key's identifier ([H-1344](#h-1344--a-handover-shows-a-bastion-where-the-main-installations-objects-lie)) | the bytes: the link's life; the address and the layout: for good | the link's life; the store's own policies |
+| a link it is handed | the object's bytes, which it receives anyway; the store's public address, the bucket, the object's name and the signing key's identifier ([H-1281](download-links.md#h-1281--a-link-names-the-stores-address-its-bucket-the-object-key-and-the-signing-keys-id)) | the bytes: the link's life; the address and the layout: for good | the link's life; the store's own policies |
 | a data key it is handed | the plaintext of that blob, which it receives anyway; with read access to the connection's bucket, its noncurrent versions or a backup's target, that object's ciphertext there, now and later (H-1340) | until the connection is replaced and its old objects are gone | the trail `bastion.data_key.handed`, which names every key it received (R-STOR-096) |
-| a data key and write access to the bucket | segments of that one object that authenticate, which a ranged read at the main installation serves ([H-1341](#h-1341--a-handed-data-key-and-write-access-to-the-bucket-make-segments-of-that-object-that-a-ranged-read-accepts)) | as above | a whole read and the scrub refuse such an object |
+| a data key and write access to the bucket | segments of that one object that authenticate, which a ranged read at the main installation serves ([H-1301](stored-content-format.md#h-1301--a-holder-of-a-storage-key-can-write-objects-that-authenticate)) | as above | a whole read and the scrub refuse such an object |
 
 **What stays out of the DMZ:** an account of the store, the storage keys, the name keys and with them every name mapping beyond the blobs it
 was handed, the key ring, and every data key of a blob no caller fetched through that Bastion. A Bastion pod that is taken over without the
@@ -193,6 +193,10 @@ bytes a reason), shows it as text, and gives it to a holder of `endpoints:read` 
 - [H-386](../spec/bastion.md#h-386--whoever-holds-the-bastion-token-can-test-credentials-name-client-addresses-and-add-download-events) and
   [H-446](../spec/bastion.md#h-446--the-connection-to-the-main-installation-is-not-under-the-egress-address-policy): what the holder of the
   Bastion token can do; the connections that the egress address policy does not cover.
+- [H-1301](stored-content-format.md#h-1301--a-holder-of-a-storage-key-can-write-objects-that-authenticate): a handed data key
+  and write access to the bucket make segments of that object that a ranged read accepts.
+- [H-1281](download-links.md#h-1281--a-link-names-the-stores-address-its-bucket-the-object-key-and-the-signing-keys-id): a
+  handed link names the store's address, its bucket, the object and the signing key's ID.
 - [H-1311](stored-content-keys.md#h-1311--a-leaked-data-key-of-one-blob-has-no-answer-short-of-a-new-connection): a leaked data key has no
   answer short of a new connection; live for the blobs handed to a Bastion.
 - [H-1309](stored-content-keys.md#h-1309--a-replicas-memory-holds-the-storage-keys-for-its-life-and-go-cannot-erase-a-key): Go cannot erase
@@ -219,18 +223,6 @@ the flow; a new connection filled by the reconciliation with new data keys ends 
 noncurrent versions or backups' pools
 ([stored-content-keys.md](stored-content-keys.md#h-1311--a-leaked-data-key-of-one-blob-has-no-answer-short-of-a-new-connection)).
 
-### H-1341 · A handed data key and write access to the bucket make segments of that object that a ranged read accepts
-
-Component: the segments of the stored format under a data key that left the main installation ([storage.md](../spec/storage.md) R-STOR-076,
-R-STOR-082). Subject: the one object whose data key is held. Live since package 4 (2026-11-23) wherever H-1340 is, and real only when a kept
-data key meets write access to the connection's bucket. A segment authenticates under its object's data key, its index and its mark; whoever holds the key can seal other
-plaintext of the same length into segments that pass. A whole read refuses such an object at its end, because the final segment or the
-plaintext's SHA-256 does not match the digest, and the last bytes are held back (R-STOR-013); a ranged read that does not reach the final
-segment cannot hash what it does not read, and serves the forged window: a resumed download, the internal ranges of NuGet's reader, the
-format discovery and the signature job. The scrub reads the copy whole within the connection's period and marks it. It is the same case as
-[stored-content-format.md](stored-content-format.md#h-1301--a-holder-of-a-storage-key-can-write-objects-that-authenticate) H-1301, narrowed
-to one object. What makes it real: a taken-over Bastion that kept keys, together with a credential that can write the bucket.
-
 ### H-1342 · A handover whose direct read fails is counted or charged again
 
 Component: the fallback of a failed direct read ([bastion.md](../spec/bastion.md) R-BAS-075). Subject: the download statistics, the audit
@@ -255,17 +247,6 @@ learns where the Bastions stand and which objects are popular through them, on a
 names by names it cannot map to files. Who received a blob is in the main installation's request log and audit trail (R-STOR-095), which join
 the store's log by the object's name and the link's life. What makes it real: a provider whose operator must not learn the DMZ's addresses or
 its access pattern.
-
-### H-1344 · A handover shows a Bastion where the main installation's objects lie
-
-Component: the link of a handover ([storage.md](../spec/storage.md) R-STOR-072, R-STOR-095). Subject: the layout of the main installation's
-store. Dormant: live once the handover is on for a registration. A link names the connection's public address, the bucket, the prefix, the
-object's name and the signing access key's identifier, with temporary credentials its session token; on a connection with keyed names the
-object's name and the digest of the handover together give one entry of the name mapping. None of it signs another request or names an object
-the Bastion was not handed, but a taken-over Bastion learns the store's address and layout and can try other requests against it. It is
-[download-links.md](download-links.md#h-1281--a-link-names-the-stores-address-its-bucket-the-object-key-and-the-signing-keys-id) H-1281
-for a Bastion. What makes it real: a store whose bucket or address accepts more than signed requests, such as a listing open to anonymous
-callers.
 
 ### H-1345 · A changed plain copy cuts the callers of one fill before the main installation learns of it
 

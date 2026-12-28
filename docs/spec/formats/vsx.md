@@ -1101,7 +1101,8 @@ Status: **Built** (VSX-6: the adapter of [vulnerability.go](../../../internal/fo
 - A local repository's versions match both spellings (Q-VSX-34): a public extension published again under its own ID is checked as a
   remote's would be. A virtual's version carries the findings of the member that serves it.
 - A malicious finding blocks the version's download while the repository's `blockMalicious` holds (the default, R-VULN-015); the version
-  stays listed (H-4435).
+  stays listed, and an editor's install of a blocked newest version fails rather than taking the one before
+  ([H-311](../vulnerability-scanning.md#h-311--a-block-refuses-the-download-not-the-resolution-or-an-earlier-install)).
 - No runtime: an extension declares the editor's engine, which is no runtime of R-VULN-056.
 
 Acceptance criteria:
@@ -3438,12 +3439,6 @@ upstream that is taken over can leave the signature of a new version out. The re
 
 Component: the IDs (R-VSX-009). Subject: an extension installed from the Visual Studio Marketplace into an editor that then reads Quader.
 **Live** there: its update check names a UUID neither Quader nor Open VSX knows, so it is not updated until it is installed again.
-
-### H-4435 · A blocked newest version is still listed
-
-Component: the vulnerability block (R-VSX-019, R-VULN-015, H-311). Subject: a version with a malicious finding that is an extension's newest.
-**Live**: an editor's install of the newest fails rather than taking the version before; the control manifest removes the extension only
-when every version is blocked (Q-VSX-20).
 
 ### H-4436 · Kiro, Devin Desktop and Theia read no control manifest
 

@@ -142,11 +142,14 @@ in to. The way out is the repository's opt-out or the switch.
 
 ### H-1281 · A link names the store's address, its bucket, the object key and the signing key's ID
 
-Component: the link (R-STOR-072). Subject: every caller that receives one, an anonymous caller of a public repository included. Dormant:
-live once the switch is on. The query of a link holds the access key's ID of the connection's credential (and with temporary credentials
-its session token), its path the bucket, the prefix and the digest. None of it signs another request, but a caller learns the store's
-address and layout and can try other requests against it. What makes it real: a store whose bucket or address accepts more than signed
-requests (a listing open to anonymous callers, a credential with a weak secret).
+Component: the link (R-STOR-072), to a client or handed to a Bastion (R-STOR-095). Subject: every caller that receives one, an anonymous
+caller of a public repository included, and the Bastion. Dormant: live once the switch is on, for a Bastion once the handover is on for its
+registration. The query of a link holds the access key's ID of the connection's credential (and with temporary credentials its session
+token), its path the bucket, the prefix and the object's name: the digest, or on a connection with keyed names the keyed name, which
+together with the digest of a handover gives one entry of the name mapping. None of it signs another request or names an object the receiver
+was not given, but a caller, or whoever took over the Bastion, learns the store's address and layout and can try other requests against it.
+What makes it real: a store whose bucket or address accepts more than signed requests (a listing open to anonymous callers, a credential
+with a weak secret).
 
 ### H-1283 · The transfers of links spend the object store's own limits, which Quader shares and does not see
 

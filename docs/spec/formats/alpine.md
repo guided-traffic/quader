@@ -1087,7 +1087,7 @@ Built (2026-12-18, package APK-7): [signatures.go](../../../internal/formats/apk
 the anchor `alpine-keys` of [release.go](../../../internal/signatures/shipped/release.go)
 ([Q-SIG-513](../signatures.md#q-sig-513--a-public-key-anchor-holds-up-to-32-keys)), the sentence of
 [signature-report.html](../../../web/src/app/views/signatures/signature-report.html). Gap:
-[H-4164](../../security/artifact-signatures.md#h-4164--an-apk-packages-signature-over-sha-1-reads-verified). Built (2026-12-18, package
+[H-4025](#h-4025--a-v2-package-is-held-to-a-sha-1-identity). Built (2026-12-18, package
 SIG-UK): a remote's `apk.upstreamKeys` among the keys of the check (`SignatureUpstreamKeys` of
 [signature_trust.sql](../../../internal/meta/postgres/queries/signature_trust.sql), `pemKeys` of
 [settings_keys.go](../../../internal/signatures/store/settings_keys.go)); integration
@@ -2873,9 +2873,13 @@ overlap. What makes it real: a setup that skipped the key step, or a rotation th
 
 ### H-4025 · A v2 package is held to a SHA-1 identity
 
-Component: the remote's check (R-APK-015) and apk itself. Subject: Alpine's v2 packages, whose identity is the SHA-1 of the control member,
-which names the data's SHA-256. Live with APK-4. A second control member with the same SHA-1 and another `datahash` would pass both apk's
-and Quader's check. What makes it real: a chosen-prefix collision of SHA-1 placed in a package that Alpine's builders sign.
+Component: the remote's check (R-APK-015), the check of the signature `apk-rsa`
+([apkrsa.go](../../../internal/signatures/scheme/apkrsa/apkrsa.go),
+[Q-SIG-512](../signatures.md#q-sig-512--an-apk-packages-signature-is-checked-over-its-control-member-with-the-data-held-to-its-datahash))
+with the gates that pass it, and apk itself. Subject: Alpine's v2 packages, whose identity is the SHA-1 of the control member, which names
+the data's SHA-256, and whose signature `.SIGN.RSA.`, the one Alpine's builders make, is over the same SHA-1. Live. A second control member
+with the same SHA-1 and another `datahash` would pass apk's and Quader's check and read verified with Alpine's signature. What makes it
+real: a chosen-prefix collision of SHA-1 placed in a package that Alpine's builders sign.
 
 ### H-4026 · A distribution's key change waits for a release of Quader
 

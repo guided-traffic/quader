@@ -5899,7 +5899,7 @@ search that returns a description from the documentation) and is not registered 
 the format (the list is complete as of this specification); what makes it real is a later change to the format or to the generic package operations. Check 15 of the format kit (R-ARCH-010) narrows it for the routes: it serves every content case again for a caller who reads the artifacts and not the wiki and fails when a README text of the fixture is in an answer, so a new route that leaks the README text is found; it proves nothing for documentation text that is no sample of the fixture, and not for a management operation. The gate itself,
 its levels and their enforcement are R-AUTHZ-034's and appear on [permissions.md](../../security/permissions.md).
 
-### H-4183 · A caller with `read` of some roles and `deploy` of others fills a frozen Ansible remote's API root, role lookup and role search
+### H-4183 · A caller with `read` of some names and `deploy` of others fills a frozen Ansible or Helm remote's repository-wide documents
 
 Component: the populate check of an Ansible remote's API root, role lookup and role search (R-ANS-003, R-ANS-056,
 [Q-ANS-168](#q-ans-168--a-caller-whose-grants-name-roles-or-collections-reads-a-remotes-api-root-role-lookup-and-role-search)),
@@ -5909,8 +5909,12 @@ for such a caller, and the engine's populate check of a path in no package is th
 (`populate.on` of [remote.go](../../../internal/formathost/remote.go)), for `Metadata` (the root and the lookup, kept for their period)
 and `Query` (the search, kept per replica for its TTL) alike: the remote asks the upstream though no one role has both. What it is served
 stays the roles it reads, and a role's archive is decided on its role. What makes it real: a frozen mirror with `deploy` granted by name
-to other roles than `read`. The same gap of Helm is [helm.md](helm.md#h-4180--a-caller-with-read-of-some-charts-and-deploy-of-others-fills-a-frozen-helm-remotes-index)
-H-4180, of Conda [conda.md](conda.md#h-4166--a-caller-with-read-of-some-names-and-deploy-of-others-fills-a-frozen-conda-remotes-indexes)
+to other roles than `read`.
+
+A Helm remote's index (R-HELM-013, [Q-HELM-43](helm.md#q-helm-43--a-caller-whose-grants-name-charts-reads-the-index-of-those-charts)) is the
+same case, directly and as a member of a virtual (R-HELM-017): a path in no chart, so a caller with `read` of some charts and `deploy` of
+others makes the remote fetch the upstream's index; what it is served stays the charts it reads, and an archive is decided on its chart. The
+same gap of Conda is [conda.md](conda.md#h-4166--a-caller-with-read-of-some-names-and-deploy-of-others-fills-a-frozen-conda-remotes-indexes)
 H-4166.
 
 ### H-5060 · An import task read through a virtual repository asks no `read` on the deployment target

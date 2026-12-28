@@ -9005,7 +9005,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 R-API-016, R-AUTH-038 and R-CI-021 keep their buckets in each replica's memory
 ([api-and-ui.md](api-and-ui.md) Q-API-3), so the cluster-wide budget is the configured value times
-the replica count (H-43). Under the new constraints the replica count grows with the load and
+the replica count. Under the new constraints the replica count grows with the load and
 changes with autoscaling, and requests reach replicas at random. INV-12 names per-replica limits as
 the degraded mode while Valkey is unavailable, which makes cluster-wide limits the normal mode.
 
@@ -9037,8 +9037,8 @@ the degraded mode while Valkey is unavailable, which makes cluster-wide limits t
   fallback, and acceptance criteria with and without Valkey.
 - R-ARCH-005 step 7, R-ARCH-030's usage table, R-ARCH-032's state table and the Deferred row of
   OPS-064.
-- Cross-page: [api-and-ui.md](api-and-ui.md) Q-API-3, R-API-016 and H-43 (per-replica budgets only
-  while Valkey is unavailable); [identity-and-authentication.md](identity-and-authentication.md)
+- Cross-page: [api-and-ui.md](api-and-ui.md) Q-API-3 and R-API-016 (per-replica budgets only
+  while Valkey is unavailable, [H-113](../security/api-edge.md#h-113--the-fallback-share-is-approximate)); [identity-and-authentication.md](identity-and-authentication.md)
   R-AUTH-038 (the failed-credential throttle and the start limits count cluster-wide);
   [ci-federation.md](ci-federation.md) R-CI-021.
 
