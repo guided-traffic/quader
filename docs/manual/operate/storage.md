@@ -129,13 +129,14 @@ Five tasks give space back:
 
 | Task | What it removes | When |
 |---|---|---|
-| `oci-sweep` | In a local OCI repository, an image no tag reaches any more, once it lost its tag **and** was last pulled by digest 90 days ago (the later counts), then the layers nothing references | hourly, at most 10,000 images a run |
+| `oci-sweep` | In a local OCI repository, an image no tag reaches, 90 days after the later of losing its tag and its last pull by digest, then the layers nothing references | hourly, at most 10,000 images a run |
 | `ollama-sweep` | In a local Ollama repository, a [layer no model names any more](../formats/ollama.md#delete-a-model) | hourly |
 | `maven-sweep` | In a local Maven repository with `maven.snapshotBuildSweep` on, a superseded snapshot build unread for `maven.snapshotBuildRetentionDays` | hourly |
 | `conan-sweep` | In a local Conan repository, an upload unfinished for seven days, into the trash can | daily, 03:35 UTC |
-| `remote-cache-cleanup` | In a remote repository whose `remote.cache.unusedRetentionHours` is above 0, the cached files and documents no client used for that period; what the upstream dropped does not come back | daily, 03:00 UTC |
+| `remote-cache-cleanup` | In a remote repository with `remote.cache.unusedRetentionHours` above 0, the cached files and documents no client used for that period; what the upstream dropped stays gone | daily, 03:00 UTC |
 
 The 90 days are `PUT /api/v1/settings/oci` (`untaggedManifestRetentionDays`), or `oci.untagged_manifest_retention` in the values, which
 wins; a repository may set its own. **Start with a dry run**:
 `POST /api/v1/system/tasks/<task>/run` with `{"dryRun": true}`; `manifestsUnreachable`, `manifestsMarked`, `manifestsRemoved`,
-`buildsRemoved`, `uploadsRemoved` or `removed` say what it would do, `held` what it leaves. `oci-sweep`'s first run only marks what no tag reaches.
+`buildsRemoved`, `uploadsRemoved` or `removed` say what it would do, `held` what it leaves.
+A repository's changed time holds even mid-run (`held`). `oci-sweep`'s first run only marks what no tag reaches.

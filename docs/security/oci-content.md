@@ -51,6 +51,13 @@ The blob phase runs on the frame [layersweep](../../internal/formatdata/layerswe
   cascade and the events are the same as for a person's delete, and the journal names what went (Q-OCI-359). A run removes at most
   10,000 manifests; the dry run (`{"dryRun": true}`) counts what it would remove. The window is a safety bound for workloads that pull
   by digest: too short a value breaks a node that pulls a pinned image again.
+- Every transaction of the first phase that removes reads the window again before it does: the repository's own days in the statement
+  after it shared the lock of the repository's settings, and for a repository without days of its own the installation's value under a
+  shared lock of its row. Where the window is no longer the one the run chose the repository by, the run removes no further untagged
+  manifest there and names the repository in `held`
+  ([Q-ARCH-114060](../spec/architecture.md#q-arch-114060--a-saved-retention-holds-for-the-next-removal-of-a-run)). A value the
+  configuration declares is not read again; the installation's value has no row before its first save
+  ([H-5221](#h-5221--the-first-save-of-the-installations-untagged-retention-is-not-ordered-with-a-removal-in-flight)).
 - A candidate is older than `oci.unreferenced_blob_grace` (which must exceed the age after which an upload session expires), is
   referenced by no manifest of its own image name, and is not the digest of a session of that name that is open, completing or
   assembled. The same bytes under another image name do not protect it, and its removal does not touch the other name's item.
@@ -113,6 +120,20 @@ image answers 404 `MANIFEST_UNKNOWN` until it is pushed again, a model is served
 run. **Dormant**: the one fault known to lose a row, an image deleted twice with one deletion purged and the other restored, is fixed. What
 makes it real: an installation where that happened before 2026-12-22, or a fault not known. It closes with a comparison of every stored
 manifest with its row (Q-OCI-362 (b)).
+
+### H-5221 · The first save of the installation's untagged retention is not ordered with a removal in flight
+
+Component: the first phase of `oci-sweep` beside `PUT /api/v1/settings/oci` (R-OCI-018,
+[Q-ARCH-114060](../spec/architecture.md#q-arch-114060--a-saved-retention-holds-for-the-next-removal-of-a-run)). Subject: the untagged
+manifests of the local OCI repositories that set no days of their own. **Live today** on an installation whose configuration declares no
+`oci.untagged_manifest_retention`, while no save has stored the value yet; a save of the default's own 90 days stores nothing. A removal
+that goes by the installation's value shares the row that holds it, so a save waits for that removal and the next removal reads what was
+saved. Before the first stored value there is no row: the removal goes by 90 days and shares nothing, and the save does not wait for it.
+The removing transaction that is open while that save commits ends under 90 days; the next one reads the saved value, and the run leaves
+the repository. What makes it real: a first save of more days in the moment a run removes untagged manifests that are due under 90 days.
+What helps: the dry run of `oci-sweep` before the first save, which counts what is due; a repository's own **Keep untagged images
+(days)** and every later save of the installation's value hold for the next removal in every case. What would end it: a row for the
+value from the installation's first start on.
 
 ### H-756 · The memory bound of the crafted manifests is measured on the heap of the test process
 

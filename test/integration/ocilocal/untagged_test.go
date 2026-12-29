@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -16,11 +17,13 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/oci"
 	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/remotecache"
 	"github.com/guided-traffic/quader/internal/remotecuration/retention"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // The untagged-manifest retention of oci-sweep (R-OCI-018), the discard of what an examination alone fetched (Q-CUR-140) and the task
@@ -196,6 +199,88 @@ func TestR_OCI_018_AnUntaggedImageGoesAfterTheWindowUnlessPulledByDigest(t *test
 			t.Errorf("oci.settings.changed %s", details)
 		}
 	})
+	t.Run("a changed retention holds for the next removal", func(t *testing.T) {
+		e := e.at(t)
+		aChangedRetentionHoldsForTheNextRemoval(t, e)
+	})
+}
+
+// aChangedRetentionHoldsForTheNextRemoval: a save of the repository's own retention, and one of the installation's where the
+// repository sets none, made while a run removes an untagged image waits for that removal and holds for the next one: the run, which removes
+// one root per transaction here, removes nothing more in the repository, neither of the same name nor of the next, and names it under
+// held. Six manifests of a few bytes.
+func aChangedRetentionHoldsForTheNextRemoval(t *testing.T, e *env) {
+	installation := func(t *testing.T, e *env, days int) {
+		t.Helper()
+		if a := e.st.Do(e.r, "PUT", "/api/v1/settings/oci", e.tokAdmin, map[string]any{"untaggedManifestRetentionDays": days}); a.Status != 200 {
+			t.Fatalf("an installation's retention of %d days: %d %s", days, a.Status, a.Body)
+		}
+	}
+	installation(t, e, 60) // the first setting writes the row a removal then shares
+	run := func(open func() error) (ocidata.SweepResult, error) {
+		sw, err := ocidata.NewSweeper(ocidata.SweepOptions{
+			Store: e.store, DB: e.db, Grace: 24 * time.Hour, Retention: e.store.UntaggedRetention, Roots: 1,
+			Items: func() layersweep.Remover { return openRemoval{Remover: e.r.App.Items(), open: open} },
+		})
+		if err != nil {
+			return ocidata.SweepResult{}, err
+		}
+		return sw.Sweep(context.Background(), ocidata.SweepArgs{})
+	}
+	for _, c := range []struct {
+		name, repo string
+		waiting    func() (int64, error)
+		save       func(t *testing.T, e *env)
+	}{
+		{"the repository's own", repoLocal, e.st.SettingsSaves(repoLocal), func(t *testing.T, e *env) {
+			if a := e.st.Do(e.r, "PATCH", "/api/v1/projects/"+project+"/repositories/"+repoLocal, e.tokAdmin,
+				map[string]any{"oci": map[string]any{"untaggedManifestRetentionDays": 200}},
+				"Content-Type", "application/merge-patch+json", "If-Match", "*"); a.Status != 200 {
+				t.Fatalf("PATCH: %d %s", a.Status, a.Body)
+			}
+		}},
+		{"the installation's", repoOther, func() (int64, error) {
+			return e.st.TryNumber(`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'
+				AND query LIKE '%SystemStateWrite%'`)
+		}, func(t *testing.T, e *env) { installation(t, e, 200) }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			e := e.at(t)
+			var ims []image
+			for _, name := range []string{"kept-1", "kept-1", "kept-2"} {
+				im := e.manifestOf(c.repo, name, fmt.Sprintf(`{"build":%d}`, len(ims)), manifest, nil, "")
+				e.st.Exec(`INSERT INTO packages (repo_id, name, display_name) VALUES ($1, $2, $2) ON CONFLICT DO NOTHING`, e.repoID(c.repo), name)
+				e.age(c.repo, 100*days, im.path())
+				ims = append(ims, im)
+			}
+			e.markedLongAgo(c.repo, 100*days, ims...)
+			res, err := testenv.SaveDuring(e.st, c.waiting, func() { c.save(t, e) }, run)
+			must(t, err)
+			left := 0
+			for _, im := range ims {
+				left += int(e.itemCount(c.repo, im.path()))
+			}
+			if res.ManifestsRemoved != 1 || left != 2 {
+				t.Errorf("%+v, %d images left: want the one removed whose removal the save waited for", res, left)
+			}
+			if len(res.Held) != 1 || res.Held[0] != (layersweep.HeldRepository{Repository: project + "/" + c.repo, Reason: jobs.RetentionChanged}) {
+				t.Errorf("held %+v: want the repository with its changed retention", res.Held)
+			}
+		})
+	}
+}
+
+// openRemoval calls open in the transaction of each removal, before it.
+type openRemoval struct {
+	layersweep.Remover
+	open func() error
+}
+
+func (o openRemoval) RemoveIn(ctx context.Context, tx meta.Tx, spec items.RemoveSpec) error {
+	if err := o.open(); err != nil {
+		return err
+	}
+	return o.Remover.RemoveIn(ctx, tx, spec)
 }
 
 // TestR_OCI_018_ANameThatFailsKeepsNoOtherFromTheSweep: two names each hold an untagged image past its window and a layer no manifest names.

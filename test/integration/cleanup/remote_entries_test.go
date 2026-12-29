@@ -87,4 +87,8 @@ func TestR_REPO_046_TheCacheCleanupRemovesTheDocumentsNoClientUsed(t *testing.T)
 	if !slices.Equal(left, want) {
 		t.Fatalf("the entries left: %v, want %v", left, want)
 	}
+	t.Run("R-STOR-045 a changed period holds for the next batch", func(t *testing.T) {
+		e := e.at(t)
+		aChangedPeriodHoldsForTheNextBatch(t, e, db)
+	})
 }

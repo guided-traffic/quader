@@ -427,7 +427,12 @@ the roots whose whole unreachable closure is due) and writes the marks (`oci_man
 ([store_settings.go](../../internal/formatdata/oci/store_settings.go)): the declared `oci.untagged_manifest_retention`, else the
 `system_state` key `oci_untagged_manifest_retention`, else 90 days. `MaxManifestsPerRun` (10,000) bounds a run; `{"dryRun": true}`
 (`SweepArgs`, decoded by `TaskArgs` in [wire_api.go](../../internal/app/wire_api.go)) counts and writes nothing. A name without a package
-row is marked and nothing of it is removed.
+row is marked and nothing of it is removed. Each removing transaction reads the window again (`untaggedRepo.unchanged`: the lock of the
+repository's settings shared, then `OCIUntaggedSetting`, and for a repository without a value of its own `OCIUntaggedInstallation`, which
+shares the row of the installation's value; a declared value is not read again); where it changed the phase leaves the repository, which
+the result names under `held` ([Q-ARCH-114060](../spec/architecture.md#q-arch-114060--a-saved-retention-holds-for-the-next-removal-of-a-run)).
+Before the first save of the installation's value there is no row to share, so that save is not ordered with a removal in flight
+([H-5221](../security/oci-content.md#h-5221--the-first-save-of-the-installations-untagged-retention-is-not-ordered-with-a-removal-in-flight)).
 
 `ExaminationLeftovers` ([store_leftovers.go](../../internal/formatdata/oci/store_leftovers.go)) answers the examination retention which
 of an examined tag's manifests and layers only the examination fetched (Q-CUR-140): it reuses `readGraph` and `reachable` with the

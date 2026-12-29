@@ -194,6 +194,32 @@ func (q *Queries) OCIUntaggedEdges(ctx context.Context, arg OCIUntaggedEdgesPara
 	return items, nil
 }
 
+const oCIUntaggedInstallation = `-- name: OCIUntaggedInstallation :many
+SELECT value::text AS value FROM system_state WHERE key = $1::text FOR SHARE
+`
+
+// The administrator's retention of the installation (system_state) as JSON text, shared to the commit of the removal that reads it: a change
+// of it waits, and a read that waited for one returns the new value. No row while no administrator set one.
+func (q *Queries) OCIUntaggedInstallation(ctx context.Context, key string) ([]string, error) {
+	rows, err := q.db.Query(ctx, oCIUntaggedInstallation, key)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var value string
+		if err := rows.Scan(&value); err != nil {
+			return nil, err
+		}
+		items = append(items, value)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const oCIUntaggedManifests = `-- name: OCIUntaggedManifests :many
 SELECT m.digest, m.subject,
        COALESCE((EXTRACT(EPOCH FROM m.unreachable_since) * 1000000)::bigint, 0)::bigint AS unreachable_us,
@@ -367,6 +393,36 @@ func (q *Queries) OCIUntaggedRepositories(ctx context.Context) ([]OCIUntaggedRep
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const oCIUntaggedSetting = `-- name: OCIUntaggedSetting :many
+SELECT COALESCE(CASE WHEN (r.config -> 'oci' ->> 'untaggedManifestRetentionDays') ~ '^[0-9]{1,4}$'
+                     THEN (r.config -> 'oci' ->> 'untaggedManifestRetentionDays')::int END, 0)::int AS retention_days
+FROM repositories r
+WHERE r.id = $1::bigint AND r.format = 'oci' AND r.class = 'local'
+`
+
+// The own retention in days of one local OCI repository, as OCIUntaggedRepositories reads it (0 for the installation's value); no row when
+// the repository is gone. A removal reads it in the statement after it shared the lock of the repository's settings
+// (cluster.LockSettings), so it is the saved one to the commit.
+func (q *Queries) OCIUntaggedSetting(ctx context.Context, repoID int64) ([]int32, error) {
+	rows, err := q.db.Query(ctx, oCIUntaggedSetting, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int32{}
+	for rows.Next() {
+		var retention_days int32
+		if err := rows.Scan(&retention_days); err != nil {
+			return nil, err
+		}
+		items = append(items, retention_days)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

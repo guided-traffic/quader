@@ -9394,3 +9394,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `upstream` | one case more in `TestR_REPO_073_TheOperationsOfTheWellKnownRepositories`, over the replicas that test has started | 0.2 s | one address and one account | `integration` that much |
 
 No client and no end-to-end case. With 25 formats nothing grows.
+
+## 502. What reading a retention again in every removal adds (SRF-SWEEPRETENTIONREAD-1, 2026-12-29)
+
+A saved retention holds for the next removal of a run (architecture.md Q-ARCH-114060). Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/maven`, `internal/formatdata/oci`, `internal/remotecache` | one table test each: the stored retention against the run's | under 0.01 s | numbers | none measurable |
+| Integration, `mavenlocal` | one case in the installation of `TestR_MVN_002_ALocalRepositoryOnOneInstallation` | 0.4 s | six POMs of under 300 bytes | `integration` that much |
+| Integration, `ocilocal` | two cases in the installation of `TestR_OCI_018_AnUntaggedImageGoesAfterTheWindowUnlessPulledByDigest`: the repository's own retention, the installation's | 0.4 s | six manifests of a few bytes | `integration` that much |
+| Integration, `cleanup` | one case in the installation of `TestR_REPO_046_TheCacheCleanupRemovesTheDocumentsNoClientUsed` | 0.3 s | three files and three entries of one byte, as rows | `integration` that much |
+
+No client and no end-to-end case. With 25 formats nothing grows: only a run that removes by a retention of its own has a case.

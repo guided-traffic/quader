@@ -15,6 +15,20 @@ JOIN project p ON p.id = r.project_id
 WHERE r.format = 'oci' AND r.class = 'local'
 ORDER BY r.id;
 
+-- name: OCIUntaggedSetting :many
+-- The own retention in days of one local OCI repository, as OCIUntaggedRepositories reads it (0 for the installation's value); no row when
+-- the repository is gone. A removal reads it in the statement after it shared the lock of the repository's settings
+-- (cluster.LockSettings), so it is the saved one to the commit.
+SELECT COALESCE(CASE WHEN (r.config -> 'oci' ->> 'untaggedManifestRetentionDays') ~ '^[0-9]{1,4}$'
+                     THEN (r.config -> 'oci' ->> 'untaggedManifestRetentionDays')::int END, 0)::int AS retention_days
+FROM repositories r
+WHERE r.id = sqlc.arg(repo_id)::bigint AND r.format = 'oci' AND r.class = 'local';
+
+-- name: OCIUntaggedInstallation :many
+-- The administrator's retention of the installation (system_state) as JSON text, shared to the commit of the removal that reads it: a change
+-- of it waits, and a read that waited for one returns the new value. No row while no administrator set one.
+SELECT value::text AS value FROM system_state WHERE key = sqlc.arg(key)::text FOR SHARE;
+
 -- name: OCIUntaggedNames :many
 -- The image names of a repository after a cursor that may hold a manifest no tag reaches or a mark to clear: a name with a marked
 -- manifest, or with a manifest no tag item other than an attachment tag (R-SIG-024) names directly. A name whose every manifest a tag

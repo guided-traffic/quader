@@ -65,6 +65,7 @@ var settingsReaders = map[string][]reading{
 	"live_item()":               {{serving, "GetLiveItem"}},
 
 	// The remote's cache, delivery and downloads.
+	"RemoteCacheRetention":            {{afterLock, "Cleaner.batch"}, {job, "remote-cache-cleanup"}},
 	"DeliveryRulesRaiseRevisionMode":  {{rowShare, "SwitchTx, AllowStoredTx"}},
 	"RemoteCacheDeletable":            {{rowShare, "remotecache.Deleter.Delete"}},
 	"UpstreamDownloadRepositoryNames": {{serving, "the list of downloads"}},
@@ -87,7 +88,9 @@ var settingsReaders = map[string][]reading{
 	"NPMViewStoredRemote":        {{serving, "the package page"}},
 	"OCIEarlierImages":           {{serving, "the package page"}},
 	"OCIUntaggedRepositories":    {{job, "oci-sweep"}},
+	"OCIUntaggedSetting":         {{afterLock, "untaggedRepo.unchanged"}},
 	"MavenSweepRepositories":     {{job, "maven-sweep"}},
+	"MavenSweepSetting":          {{afterLock, "sweptRepo.unchanged"}},
 
 	// Jobs of the core.
 	"QuotaWatchRepositories": {{job, "quota-watch"}},

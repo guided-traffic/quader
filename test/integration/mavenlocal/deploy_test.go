@@ -50,6 +50,10 @@ func TestR_MVN_002_ALocalRepositoryOnOneInstallation(t *testing.T) {
 		e := e.at(t)
 		supersededBuildsAreSwept(t, e)
 	})
+	t.Run("R-MVN-009 a changed retention holds for the next removal", func(t *testing.T) {
+		e := e.at(t)
+		aChangedRetentionHoldsForTheNextRemoval(t, e)
+	})
 	t.Run("R-MVN-025 a copy and a move into another local repository", func(t *testing.T) {
 		e := e.at(t)
 		aCopyAndAMove(t, e)

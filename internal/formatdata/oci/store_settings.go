@@ -61,6 +61,11 @@ func readUntaggedRetention(ctx context.Context, qs *q.Queries) (UntaggedRetentio
 	if err != nil {
 		return UntaggedRetention{}, err
 	}
+	return untaggedRetentionOf(rows)
+}
+
+// untaggedRetentionOf is the administrator's setting in rows, the value of keyUntaggedRetention, or the default for no row.
+func untaggedRetentionOf(rows []string) (UntaggedRetention, error) {
 	out := UntaggedRetention{Days: DefaultUntaggedRetentionDays}
 	if len(rows) == 1 {
 		var v untaggedRetentionValue

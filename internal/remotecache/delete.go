@@ -76,7 +76,7 @@ func NewDeleter(o DeleterOptions) (*Deleter, error) {
 		return nil, errors.New("remote-cache-delete: the job needs a database, the repositories and the item store")
 	}
 	if o.Batch <= 0 {
-		o.Batch = batch
+		o.Batch = batchSize
 	}
 	if o.Log == nil {
 		o.Log = slog.New(slog.DiscardHandler)

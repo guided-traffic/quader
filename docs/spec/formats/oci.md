@@ -853,6 +853,13 @@ The content-management category of the distribution specification is supported (
     so the hook's cascade applies (the children nothing else names, the referrers, the attachment tags) and every manifest writes
     `oci.manifest.deleted`; the layers go in the sweep's blob phase, and the journal names both ([Q-OCI-359](#q-oci-359--a-replayed-removal-is-refused-by-nothing-and-a-withheld-image-takes-its-layers-with-it)). A child pulled by digest within the window
     keeps its whole image.
+  - **A window saved on a repository holds at once**, also for a run in progress: every removing transaction reads the window again, the
+    repository's own under the lock of its settings; where it changed the run removes no further untagged manifest in that repository and
+    names it under `held` ([Q-ARCH-114060](../architecture.md#q-arch-114060--a-saved-retention-holds-for-the-next-removal-of-a-run)). The
+    administrator's value of the installation is read again too, under a shared lock of its row, and then holds in the same way; before
+    its first save it has no row, and that save is not ordered with a removal in flight
+    ([H-5221](../../security/oci-content.md#h-5221--the-first-save-of-the-installations-untagged-retention-is-not-ordered-with-a-removal-in-flight)).
+    A value the configuration declares changes with the process and is not read again.
   - A run removes at most 10,000 manifests (a constant): the first run after the window of many marks ran out leaves the rest to the
     next hourly run. **An operator runs the task with `{"dryRun": true}` first** (`POST /api/v1/system/tasks/oci-sweep/run`): its
     result counts what no tag reaches, what it would mark and what it would remove. On an installation that holds untagged manifests

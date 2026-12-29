@@ -94,6 +94,39 @@ func (q *Queries) RemoteCacheDocumentsDrop(ctx context.Context, repoID int64) ([
 	return items, nil
 }
 
+const remoteCacheRetention = `-- name: RemoteCacheRetention :many
+
+SELECT COALESCE(CASE WHEN (r.config -> 'remote' -> 'cache' ->> 'unusedRetentionHours') ~ '^[0-9]{1,5}$'
+                     THEN (r.config -> 'remote' -> 'cache' ->> 'unusedRetentionHours')::int END, 0)::int AS retention_hours
+FROM repositories r
+WHERE r.id = $1::bigint AND r.class = 'remote'
+`
+
+// The task remote-cache-cleanup (storage.md R-STOR-045): the cached files and the metadata entries of a remote repository whose last use
+// is older than the repository's remote.cache.unusedRetentionHours.
+// The period in hours after which a remote repository's unused content is removed (remote.cache.unusedRetentionHours; 0 for none); no row
+// when the repository is gone. A run reads it when it starts with the repository, and each batch again in the statement after it shared the
+// lock of the repository's settings (cluster.LockSettings), so it is the saved one to the batch's commit.
+func (q *Queries) RemoteCacheRetention(ctx context.Context, repoID int64) ([]int32, error) {
+	rows, err := q.db.Query(ctx, remoteCacheRetention, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int32{}
+	for rows.Next() {
+		var retention_hours int32
+		if err := rows.Scan(&retention_hours); err != nil {
+			return nil, err
+		}
+		items = append(items, retention_hours)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const remoteCacheStored = `-- name: RemoteCacheStored :one
 SELECT (COALESCE((SELECT ru.files FROM repository_usage ru WHERE ru.repo_id = $1::bigint), 0)
         + COALESCE((SELECT sum(d.files) FROM storage_usage_deltas d WHERE d.repo_id = $1::bigint), 0))::bigint AS files,
@@ -117,7 +150,6 @@ func (q *Queries) RemoteCacheStored(ctx context.Context, repoID int64) (RemoteCa
 }
 
 const remoteCacheUnused = `-- name: RemoteCacheUnused :many
-
 WITH allowed AS (
   SELECT COALESCE(max(r.created_at), '-infinity'::timestamptz) AS at
     FROM remote_delivery_rules r
@@ -147,8 +179,6 @@ type RemoteCacheUnusedParams struct {
 	MaxRows   int32
 }
 
-// The task remote-cache-cleanup (storage.md R-STOR-045): the cached files and the metadata entries of a remote repository whose last use
-// is older than the repository's remote.cache.unusedRetentionHours.
 // The cached file items of a remote repository whose last use is before the cut-off, in path order after a cursor. The last use is the
 // latest of the item's creation, its last download (R-STOR-015) and the creation of the repository's newest allowing delivery rule:
 // an allow is a use, so a file that waited for its decision is not removed just after it (remote-curation.md R-CUR-016). A file an

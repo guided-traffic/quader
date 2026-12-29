@@ -117,6 +117,36 @@ func (q *Queries) MavenSweepRepositories(ctx context.Context) ([]MavenSweepRepos
 	return items, nil
 }
 
+const mavenSweepSetting = `-- name: MavenSweepSetting :many
+SELECT COALESCE(CASE WHEN (r.config -> 'maven' ->> 'snapshotBuildRetentionDays') ~ '^[0-9]{1,4}$'
+                     THEN (r.config -> 'maven' ->> 'snapshotBuildRetentionDays')::int END, 0)::int AS retention_days
+FROM repositories r
+WHERE r.id = $1::bigint AND r.format = 'maven' AND r.class = 'local'
+  AND r.config -> 'maven' -> 'snapshotBuildSweep' = 'true'::jsonb
+`
+
+// The window in days of one repository that sweeps, as MavenSweepRepositories reads it; no row for one that does not. A removal reads it in
+// the statement after it shared the lock of the repository's settings (cluster.LockSettings), so it is the saved one to the commit.
+func (q *Queries) MavenSweepSetting(ctx context.Context, repoID int64) ([]int32, error) {
+	rows, err := q.db.Query(ctx, mavenSweepSetting, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int32{}
+	for rows.Next() {
+		var retention_days int32
+		if err := rows.Scan(&retention_days); err != nil {
+			return nil, err
+		}
+		items = append(items, retention_days)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const mavenSweepVersions = `-- name: MavenSweepVersions :many
 SELECT group_id, artifact_id, version
   FROM maven_files

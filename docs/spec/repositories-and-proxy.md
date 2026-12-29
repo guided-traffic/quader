@@ -5985,8 +5985,8 @@ Priority: **P1** · Covers: RMT-021
 
 - `remote.cache.unusedRetentionHours` (`0`: keep forever) is the per-repository setting that the
   remote-cache cleanup job of [R-STOR-045](storage.md) applies. That job, its schedule and its manual
-  start belong to [storage.md](storage.md); removal is permanent (no trash can), since the upstream
-  can supply the content again.
+  start belong to [storage.md](storage.md), and so does when a changed value holds (at once, R-STOR-045); removal is permanent (no
+  trash can), since the upstream can supply the content again.
 - Use of a cached artifact is its item's last download, or its creation if it was never downloaded
   ([R-STOR-015](storage.md)). Downloads through a virtual repository and through the cache view MUST
   count as downloads of the member's item.

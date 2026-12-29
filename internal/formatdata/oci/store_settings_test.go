@@ -30,3 +30,22 @@ func TestR_OCI_018_ADeclaredRetentionWinsAndIsReadOnly(t *testing.T) {
 		}
 	}
 }
+
+// TestR_OCI_018_AChangedRetentionIsNotTheRuns: a removal goes on only where the window the run chose for the repository still counts, from the
+// repository's own value or, without one, from the installation's. Unit, microseconds.
+func TestR_OCI_018_AChangedRetentionIsNotTheRuns(t *testing.T) {
+	const day = 24 * time.Hour
+	for name, c := range map[string]struct {
+		stored   []int32
+		instance int
+		want     bool
+	}{
+		"the same own value": {[]int32{30}, 90, true}, "its own is longer": {[]int32{60}, 90, false}, "its own is shorter": {[]int32{7}, 90, false},
+		"its own was taken back": {[]int32{0}, 90, false}, "the installation's is the same": {[]int32{0}, 30, true},
+		"the installation's counts for a value that is none": {[]int32{3651}, 30, true}, "the repository is gone": {nil, 30, false},
+	} {
+		if got := sameWindow(c.stored, UntaggedRetention{Days: c.instance}, 30*day); got != c.want {
+			t.Errorf("%s: %t, want %t", name, got, c.want)
+		}
+	}
+}

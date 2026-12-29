@@ -5978,7 +5978,7 @@ connections (Q-ARCH-14).
 | 6 | `deb_remote_coordinates` | the repository's id, as category 5 | Transaction-scoped: the fill of a Debian remote shares it before it records the suites and components a cached file is listed in, the parse of an index takes it exclusively before it writes the same records, so whichever commits second reads the other's rows ([formats/debian.md](formats/debian.md) R-DEB-025); works through a transaction-mode pooler |
 | 7 | `deb_remote_directory` | the id of the directory's row of `lock_names` | Transaction-scoped, exclusive: the writers of one release directory of a Debian remote (the fill of its release documents, their re-verification, the parse and the drop of an index the release lists) run one after the other ([formats/debian.md](formats/debian.md) R-DEB-020, R-DEB-023); works through a transaction-mode pooler |
 | 8 | `go_module_fold` | the id of the fold's row of `lock_names` | Transaction-scoped, exclusive: the commits of the module paths of one fold in a Go repository (a path and one that differs from it in case only) are checked one after the other ([formats/go.md](formats/go.md) R-GO-003, case confusion); works through a transaction-mode pooler |
-| 9 | `repository_settings` | the repository's id, as category 5 | Transaction-scoped, taken in ascending id order in one call (`cluster.LockSettings`) (a batch of R-REPO-014 takes them entry by entry, in the order of the request), before any lock of the repository's row that is stronger than `FOR KEY SHARE`: whoever decided by the settings shares it to the commit (the pre-commit step of a first publish, a fill of a format whose documents are checked with settings), a save and a deletion take it exclusively ([Q-ARCH-97070](#q-arch-97070--the-settings-of-a-repository-have-a-lock-of-their-own)); works through a transaction-mode pooler |
+| 9 | `repository_settings` | the repository's id, as category 5 | Transaction-scoped, taken in ascending id order in one call (`cluster.LockSettings`) (a batch of R-REPO-014 takes them entry by entry, in the order of the request), before any lock of the repository's row that is stronger than `FOR KEY SHARE`: whoever decided by the settings shares it to the commit (the pre-commit step of a first publish, a fill of a format whose documents are checked with settings, each removal of a run that goes by the repository's retention, [Q-ARCH-114060](#q-arch-114060--a-saved-retention-holds-for-the-next-removal-of-a-run)), a save and a deletion take it exclusively ([Q-ARCH-97070](#q-arch-97070--the-settings-of-a-repository-have-a-lock-of-their-own)); works through a transaction-mode pooler |
 
 - No category hashes its `objid`: a key that does not fit the `int4` range is bounded where it is
   made, as the identity of `repositories.id` is for categories 5, 6 and 9. A lock whose subject is a
@@ -17310,6 +17310,8 @@ creates is in no row the save reads.
 |---|---|
 | Pre-commit step of a first publish | `(4, 5)`, the repository locks (5), **its repository's settings shared**, the row `FOR KEY SHARE`; **the settings of the remote members and of the claims' repositories shared**, their rows `FOR KEY SHARE`; in the next stage the row by the raise of the claims version |
 | Fill whose documents are checked with settings | **the settings shared**, the row `FOR KEY SHARE`, the entry |
+| A removal of `maven-sweep` or `oci-sweep` ([Q-ARCH-114060](#q-arch-114060--a-saved-retention-holds-for-the-next-removal-of-a-run)) | the package's row, **the settings shared**, for the installation's OCI retention its row `FOR SHARE`, the files |
+| A batch of `remote-cache-cleanup` | **the settings shared**, the files or the entries |
 | Update, delete of a local or remote repository, retiring a well-known one | the project; for a virtual repository `(4, 1)` and the repository locks (5); **the settings exclusively**; the row `FOR NO KEY UPDATE` |
 | Several repositories of the project `upstream` | the project, **the settings of all exclusively**, their rows `FOR NO KEY UPDATE`, each in id order |
 | Delete of a virtual repository | as an update, the row `FOR UPDATE`: it removes the row, for which every key share has to end |
@@ -17372,6 +17374,56 @@ the queries of every format, and each new format brings more.
 [formats.md](../developer/formats.md#how-to-add-a-format), step 3. Tests:
 `TestR_REPO_011_EveryReaderOfTheSettingsSaysHowItIsOrderedWithASave` and `TestR_REPO_011_AReaderThatIsNotListedAsItIsFails` (unit,
 [settings_readers_test.go](../../internal/meta/postgres/settings_readers_test.go)).
+
+### Q-ARCH-114060 · A saved retention holds for the next removal of a run
+
+Status: **Decided by the development agent on 2026-12-29** — selected from the options below; it stands until the owner objects.
+
+Context: three runs remove for good by a retention a person sets on a repository: `maven-sweep`
+([formats/maven.md](formats/maven.md) R-MVN-009), the untagged manifests of `oci-sweep` ([formats/oci.md](formats/oci.md) R-OCI-018) and
+`remote-cache-cleanup` ([storage.md](storage.md) R-STOR-045). A run takes many transactions, and a save can come between two of them.
+
+**1. How a removal is ordered with a save.**
+
+| Option | For | Against |
+|---|---|---|
+| (a) The removing transaction shares the lock of the repository's settings ([Q-ARCH-97070](#q-arch-97070--the-settings-of-a-repository-have-a-lock-of-their-own)) and reads the retention in the next statement (chosen) | Strict: a save waits for the removal it meets, and none starts under another value. The kind `after-lock` every new write takes. Holds back nobody but a save | One lock and one small read per removing transaction |
+| (b) The repository's row `FOR SHARE` in the statement that selects | No advisory lock | Holds back every writer that takes the row `FOR NO KEY UPDATE` (claims, an upload, a remote's download), though none changes the retention; taken before the package's row it reverses the order of a first publish |
+| (c) The retention read again without a lock | The cheapest | Not ordered with the save |
+| (d) A saved value holds from the next run on | Nothing to read during a run | Not what a person expects who saves a longer time to keep something |
+
+**2. What a run does where the retention changed.**
+
+| Option | For | Against |
+|---|---|---|
+| (a) It removes nothing more of the repository and names it under `held`; a later run goes by the new value (chosen) | One rule for a longer time, a shorter one, a switch that went off and a repository that is gone. The check that every download of the window is known (R-BAS-140) was made for the run's window and covers no other | A shorter time is applied by the next run |
+| (b) It goes on with the new value | Nothing waits for the next run | The check of the downloads and the choice of what is due start again in the middle of the run |
+
+**Choice:** (a) in both.
+
+**Rationale:** what these runs remove from a local repository cannot be fetched again, so the value that counts is the one that is stored
+when the removal commits.
+
+- The value a run compares is the one in force, not the text: no value and the default it stands for are the same.
+- OCI's retention of the installation is no repository's setting: a removal that goes by it reads its row `FOR SHARE`, once a save
+  stored one. Before that there is no row to share, and the first save is not ordered with a removal in flight
+  ([H-5221](../security/oci-content.md#h-5221--the-first-save-of-the-installations-untagged-retention-is-not-ordered-with-a-removal-in-flight)).
+  A value the configuration declares does not change while the process runs and is not read again.
+- `oci-sweep` still sets and clears its marks and sweeps the layers no manifest references: neither goes by the retention.
+- A removal that holds the package's row and then asks for the settings takes them in the order of a first publish. Where a save waits
+  between a writer that holds a file's row and a removal that needs it, PostgreSQL's deadlock check decides, as for the steps of
+  Q-ARCH-97070.
+- A dry run removes nothing and takes no lock. A wait for the settings that ends in the database's error fails that version of
+  `maven-sweep`, that image name of `oci-sweep` or that repository of `remote-cache-cleanup`; the run goes on with the next one, fails
+  at its end, and the queue runs it again.
+
+**Applied in the spec:** R-ARCH-017, Q-ARCH-97070, R-MVN-009, R-OCI-018, R-STOR-045, R-REPO-046. Code: `sweptRepo.unchanged` in
+[maven/sweep.go](../../internal/formatdata/maven/sweep.go), `untaggedRepo.unchanged` in
+[oci/sweep_untagged.go](../../internal/formatdata/oci/sweep_untagged.go), `Cleaner.batch` in
+[cleanup.go](../../internal/remotecache/cleanup.go). Tests: `TestR_MVN_009_AChangedRetentionIsNotTheRuns`,
+`TestR_OCI_018_AChangedRetentionIsNotTheRuns`, `TestR_STOR_045_AChangedPeriodIsNotTheRuns` (unit); a case each of
+`TestR_MVN_002_ALocalRepositoryOnOneInstallation` (area `mavenlocal`), `TestR_OCI_018_AnUntaggedImageGoesAfterTheWindowUnlessPulledByDigest`
+(area `ocilocal`) and `TestR_REPO_046_TheCacheCleanupRemovesTheDocumentsNoClientUsed` (area `cleanup`).
 
 ### Q-ARCH-1129 · The Terraform provider builds its own HTTP client
 

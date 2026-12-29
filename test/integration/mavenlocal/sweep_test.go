@@ -14,8 +14,10 @@ import (
 
 	mavendata "github.com/guided-traffic/quader/internal/formatdata/maven"
 	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/packages/view"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // sweepAt runs the sweep of superseded snapshot builds as the task does, under the test's clock; e.counted adds what the run reports to
@@ -202,4 +204,79 @@ func supersededBuildsAreSwept(t *testing.T, e *env) {
 			http.StatusConflict, "maven_file_exists")
 		put(snap+stamps[0]+".jar", jar(stamps[0]))
 	})
+}
+
+// aChangedRetentionHoldsForTheNextRemoval: a save that gives the repository a longer window while a run removes a build waits for that
+// removal and holds for the next one: the run, which removes one build per transaction here, removes nothing more in the repository, neither
+// of the same version nor of the next, and names it under held. With the first window again a run removes what is left. Six PUTs of a
+// POM below 300 bytes.
+func aChangedRetentionHoldsForTheNextRemoval(t *testing.T, e *env) {
+	const dir = "org/acme/kept/" // before org.acme:swept in the order of the run
+	var earlier []string
+	for _, p := range []string{
+		"1.0-SNAPSHOT/kept-1.0-20261210.090000-1", "1.0-SNAPSHOT/kept-1.0-20261211.090000-2", "1.0-SNAPSHOT/kept-1.0-20261212.090000-3",
+		"1.0-SNAPSHOT/kept-1.0-20261213.090000-4", "2.0-SNAPSHOT/kept-2.0-20261210.090000-1", "2.0-SNAPSHOT/kept-2.0-20261211.090000-2",
+	} {
+		v, _, _ := strings.Cut(p, "/")
+		status(t, e.send(http.MethodPut, "/api/maven/"+project+"/"+swept+"/"+dir+p+".pom", e.tokA, pomOf("kept", v, "pom")), http.StatusCreated, "")
+		if p != "1.0-SNAPSHOT/kept-1.0-20261213.090000-4" && p != "2.0-SNAPSHOT/kept-2.0-20261211.090000-2" { // the newest of each version
+			earlier = append(earlier, dir+p+".pom")
+		}
+	}
+	left := func() (n int) {
+		for _, p := range earlier {
+			if e.send(http.MethodGet, "/api/maven/"+project+"/"+swept+"/"+p, e.tokC, nil).Status == http.StatusOK {
+				n++
+			}
+		}
+		return n
+	}
+	window := func(days int) {
+		t.Helper()
+		if a := e.st.Do(e.r, http.MethodPatch, "/api/v1/projects/"+project+"/repositories/"+swept, e.tokAdmin,
+			map[string]any{"maven": map[string]any{"snapshotBuildRetentionDays": days}},
+			"Content-Type", "application/merge-patch+json", "If-Match", "*"); a.Status != http.StatusOK {
+			t.Fatalf("a window of %d days: %d %s", days, a.Status, a.Body)
+		}
+	}
+	later := time.Now().Add(36 * time.Hour)
+	run := func(open func() error) (mavendata.SweepResult, error) {
+		sw, err := mavendata.NewSweeper(mavendata.SweepOptions{
+			Store: e.store, DB: e.db, Now: func() time.Time { return later }, Builds: 1,
+			Items: func() mavendata.Remover { return openRemoval{Remover: e.r.App.Items(), open: open} },
+		})
+		if err != nil {
+			return mavendata.SweepResult{}, err
+		}
+		return sw.Sweep(context.Background(), mavendata.SweepArgs{})
+	}
+
+	res, err := testenv.SaveDuring(e.st, e.st.SettingsSaves(swept), func() { window(30) }, run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.BuildsRemoved != 1 || left() != len(earlier)-1 {
+		t.Errorf("%+v, %d of %d earlier builds left: want the one build removed whose removal the save waited for", res, left(), len(earlier))
+	}
+	if len(res.Held) != 1 || res.Held[0] != (mavendata.HeldRepository{Repository: project + "/" + swept, Reason: jobs.RetentionChanged}) {
+		t.Errorf("held %+v: want the repository with its changed retention", res.Held)
+	}
+	window(1)
+	res, err = run(func() error { return nil })
+	if err != nil || len(res.Held) != 0 || left() != 0 {
+		t.Errorf("%+v, %v, %d earlier builds left: want every one removed under the first window", res, err, left())
+	}
+}
+
+// openRemoval calls open in the transaction of each removal, before it.
+type openRemoval struct {
+	mavendata.Remover
+	open func() error
+}
+
+func (o openRemoval) RemoveIn(ctx context.Context, tx meta.Tx, spec items.RemoveSpec) error {
+	if err := o.open(); err != nil {
+		return err
+	}
+	return o.Remover.RemoveIn(ctx, tx, spec)
 }

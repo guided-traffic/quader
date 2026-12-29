@@ -11,6 +11,10 @@ import (
 // maxFailures is how many errors of a run [Failures] keeps; the rest is a count.
 const maxFailures = 10
 
+// RetentionChanged is the reason a run that removes by a repository's retention names a repository it left with: a removal found, under the
+// lock of the repository's settings, another retention than the run chose it by (architecture.md Q-ARCH-114060).
+const RetentionChanged = "The repository's retention changed during the run, so the run removed nothing more there; a later run goes by the new one."
+
 // Failures are the entries of a run that failed while the run went on with the others. A handler that walks the entries of many
 // repositories adds each and returns Err at its end, so that one entry never keeps the rest of the installation from being worked
 // (storage.md R-STOR-022, Q-STOR-859).

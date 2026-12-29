@@ -99,6 +99,22 @@ func TestR_MVN_009_TheWindowIsTheRepositorysDaysOrTheFieldsDefault(t *testing.T)
 	}
 }
 
+// TestR_MVN_009_AChangedRetentionIsNotTheRuns: a removal goes on only where the repository still sweeps with the window the run chose it by;
+// no value and the field's default are one window. Unit, microseconds.
+func TestR_MVN_009_AChangedRetentionIsNotTheRuns(t *testing.T) {
+	for name, c := range map[string]struct {
+		stored []int32
+		want   bool
+	}{
+		"the same": {[]int32{7}, true}, "none set, the default": {[]int32{0}, true}, "longer": {[]int32{30}, false}, "shorter": {[]int32{1}, false},
+		"switched off, or the repository gone": {nil, false},
+	} {
+		if got := sameWindow(c.stored, Window(7)); got != c.want {
+			t.Errorf("%s: %t, want %t", name, got, c.want)
+		}
+	}
+}
+
 // TestR_MVN_009_ARepositoryABastionLeftUnreportedIsHeld: a Bastion that distributes the repository and is overdue with its reports, or lost
 // a download it served since the window's start, holds the repository with a reason that names it; a Bastion that reported in time and lost
 // nothing holds nothing. Unit, microseconds.

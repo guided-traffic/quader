@@ -404,9 +404,9 @@ The sweep and its decision `dueBuilds` ([sweep.go](../../../internal/formatdata/
 [wire_formats.go](../../../internal/app/wire_formats.go), the settings in [settings.schema.json](../../../internal/formats/maven/settings.schema.json),
 the members `earlierBuilds` and `earlierBuildCount` of a version's details (`earlierBuilds` of [view.go](../../../internal/formats/maven/view.go));
 unit `TestR_MVN_009_ABuildIsDueOnceSupersededAndUnusedForTheWindow`, `TestR_MVN_009_TheWindowIsTheRepositorysDaysOrTheFieldsDefault`,
-`TestR_MVN_009_ARepositoryABastionLeftUnreportedIsHeld`, `TestR_MVN_009_TheSweepIsOffAndItsWindowHoldsSevenDays`,
+`TestR_MVN_009_ARepositoryABastionLeftUnreportedIsHeld`, `TestR_MVN_009_AChangedRetentionIsNotTheRuns`, `TestR_MVN_009_TheSweepIsOffAndItsWindowHoldsSevenDays`,
 `TestR_MVN_009_ASnapshotVersionListsItsEarlierBuildsNewestFirst`, `TestR_MVN_009_AnOutsideCallersEarlierBuildsNameNoUploader`, integration
-`TestR_MVN_002_ALocalRepositoryOnOneInstallation` (its case R-MVN-009). The task's entry in the default `maintenance.tasks`
+`TestR_MVN_002_ALocalRepositoryOnOneInstallation` (its cases R-MVN-009). The task's entry in the default `maintenance.tasks`
 ([maintenance.go](../../../internal/config/maintenance.go)) and the counter `quader_maven_sweep_builds_removed_total` (LO-91), counted by
 the same integration case. The screen's **Earlier builds** (MVN-10,
 [maven-builds.ts](../../../web/src/app/views/packages/maven-builds.ts), render `package-version-maven-snapshot`).
@@ -425,13 +425,16 @@ the same integration case. The screen's **Earlier builds** (MVN-10,
   snapshot's document then names what is left. The newest build is never removed by it. A build is superseded from the first storing of a
   live build above it ([Q-MVN-39](#q-mvn-39--a-build-is-superseded-from-the-first-storing-of-a-live-build-above-it)); the sweep decides
   each snapshot version under its package's lock, so a deploy or a removal meanwhile is read with the decision.
+- **A saved window holds at once**, also for a run in progress: every removing transaction reads the switch and the window again under the
+  lock of the repository's settings, and where they changed the run removes nothing more in that repository and names it under `held`
+  ([Q-ARCH-114060](../architecture.md#q-arch-114060--a-saved-retention-holds-for-the-next-removal-of-a-run)).
 
 ```mermaid
 flowchart LR
   T["maven-sweep, hourly"] --> R["local repositories with<br/>maven.snapshotBuildSweep"]
   R --> V["snapshot versions of two or more builds"]
   V --> L["per version, under the package's lock:<br/>dueBuilds(live files, now − window)"]
-  L -->|"superseded and unread for the window"| X["RemoveIn, actor removal:<br/>tombstones, build row, .asc"]
+  L -->|"superseded and unread for the window,<br/>the window still the saved one"| X["RemoveIn, actor removal:<br/>tombstones, build row, .asc"]
   L -->|"newest, read or superseded recently"| K["kept"]
 ```
 

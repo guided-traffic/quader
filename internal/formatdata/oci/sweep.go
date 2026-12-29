@@ -43,12 +43,14 @@ type SweepOptions struct {
 	// Grace is oci.unreferenced_blob_grace: the age a blob item needs before it is swept.
 	Grace time.Duration
 	// Retention gives the installation's retention of untagged manifests at the start of a run (Store.UntaggedRetention); a
-	// repository's own value wins over it. Nil leaves the manifest phase out.
+	// repository's own value wins over it, and each removal reads both again (untaggedRepo.unchanged). Nil leaves the manifest phase out.
 	Retention func(ctx context.Context) (UntaggedRetention, error)
 	// Now is the clock; nil is time.Now. A test sets it to age a blob without waiting.
 	Now func() time.Time
 	// Batch is the number of blob candidates read per statement; 0 is [layersweep.Batch].
 	Batch int
+	// Roots is the number of untagged roots of a name removed per transaction; 0 is 100.
+	Roots int
 	// Removed is told how many blob items a run removed in one repository, for the counter
 	// quader_oci_sweep_blobs_removed_total (R-OCI-034); nil is ignored.
 	Removed func(n int)
@@ -73,6 +75,9 @@ func NewSweeper(o SweepOptions) (*Sweeper, error) {
 	}
 	if o.Now == nil {
 		o.Now = time.Now
+	}
+	if o.Roots <= 0 {
+		o.Roots = untaggedRootsPerTx
 	}
 	if o.Log == nil {
 		o.Log = slog.New(slog.DiscardHandler)
@@ -105,8 +110,8 @@ type SweepResult struct {
 	ManifestsKept        int `json:"manifestsKept"`
 	// Bounded is set when the run stopped removing at MaxManifestsPerRun; the next run continues.
 	Bounded bool `json:"bounded"`
-	// Held are the repositories the run left in part, each with the reason: a Bastion's pulls by digest are not known (served.go), or a name
-	// holds a manifest without its row (Q-OCI-71).
+	// Held are the repositories the run left in part, each with the reason: a Bastion's pulls by digest are not known (served.go), the
+	// retention changed during the run (Q-ARCH-114060), or a name holds a manifest without its row (Q-OCI-71).
 	Held []layersweep.HeldRepository `json:"held,omitempty"`
 	// Paused is set when the deletion pause ended the run (ha-and-helm.md R-HA-025); the run after the pause does the rest.
 	Paused bool `json:"paused,omitempty"`
@@ -178,18 +183,19 @@ func (s *Sweeper) Sweep(ctx context.Context, args SweepArgs) (SweepResult, error
 		holds := &layersweep.Holds{Source: s.o.Store, Repo: ref, Task: SweepJobKind, Thing: "image", Log: s.o.Log, Record: s.o.Record}
 		var err error
 		if s.o.Retention != nil {
-			window := instance.Window()
-			if r.RetentionDays >= 1 && r.RetentionDays <= MaxUntaggedRetentionDays {
-				window = time.Duration(r.RetentionDays) * 24 * time.Hour
-			}
+			ur := &untaggedRepo{ref: ref, instance: instance, window: untaggedWindow(int(r.RetentionDays), instance)}
 			var why string
-			if why, err = s.servedHold(ctx, ref.ID, window); err == nil && why != "" {
+			if why, err = s.servedHold(ctx, ref.ID, ur.window); err == nil && why != "" {
 				total.Held = append(total.Held, layersweep.HeldRepository{Repository: ref.Name.String(), Reason: why})
 				s.o.Log.Info("oci-sweep held the untagged images of a repository: a Bastion's pulls are not known", "repository", ref.Name.String(), "reason", why)
 			} else if err == nil {
 				var got SweepResult
-				got, err = s.sweepUntagged(ctx, rm, ref, window, holds, args.DryRun, budget)
+				got, err = s.sweepUntagged(ctx, rm, ur, holds, args.DryRun, budget)
 				total.add(got)
+			}
+			if ur.left {
+				total.Held = append(total.Held, layersweep.HeldRepository{Repository: ref.Name.String(), Reason: jobs.RetentionChanged})
+				s.o.Log.Info("oci-sweep left the untagged images of a repository: its retention changed during the run", "repository", ref.Name.String())
 			}
 		}
 		if ctx.Err() == nil && !total.Paused {

@@ -2,7 +2,6 @@ package remotecache
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"time"
 
@@ -48,7 +47,7 @@ func (c *Cleaner) servedHold(ctx context.Context, repoID int64, start time.Time)
 	err := c.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		ptx, ok := postgres.Unwrap(tx)
 		if !ok {
-			return errors.New("remote-cache-cleanup: the transaction is not one of internal/meta/postgres")
+			return errForeignTx
 		}
 		var err error
 		rows, err = q.New(ptx).BastionServedUnknown(ctx, q.BastionServedUnknownParams{

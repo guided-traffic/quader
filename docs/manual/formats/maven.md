@@ -85,7 +85,7 @@ with one click, Maven Central chosen; **Test connection** checks the address bef
 |---|---|---|
 | **Versions taken** | Releases and snapshots | takes releases alone or snapshots alone; a file of the other kind is refused, and so is a version of it you copy or move there |
 | **Remove earlier snapshot builds** | off | removes a build once a newer build of its version replaced it and nobody downloaded it for the window |
-| **Keep earlier snapshot builds (days)** | `7` | the window, counted from the later of its replacement and its last download |
+| **Keep earlier snapshot builds (days)** | `7` | the window, counted from the later of its replacement and its last download; a changed window holds at once, also for a clean-up that is running |
 
 A release is deployed once: deploying other bytes to its file answers `maven_file_exists`. The same holds for a snapshot build's file;
 deploy a new build instead. A group ID and an artifact ID have at most 1,024 characters together; a longer pair answers `invalid_path`.

@@ -657,6 +657,9 @@ The locks of the row of `repositories`:
 - **Order.** `(9, id)` comes after `(4, 1)`, `(4, 5)` and the repository locks (5), and before any lock of the same repository's row
   stronger than `FOR KEY SHARE`. Several are taken in one call in id order. A transaction that already holds the row more strongly must
   not ask for it: a save that holds the lock and waits for the row would close the cycle.
+- **A run that removes by the repository's retention** (`maven-sweep`, the untagged manifests of `oci-sweep`, `remote-cache-cleanup`) shares
+  `(9, id)` in every removing transaction and reads the retention again in the next statement; where it changed, the run leaves the
+  repository ([Q-ARCH-114060](../spec/architecture.md#q-arch-114060--a-saved-retention-holds-for-the-next-removal-of-a-run)).
 - **Two calls of a step.** The step of a first publish takes the settings' locks in two calls, its own repository's and then those of the
   remote members and the claims' repositories; the order of the queue is promised for each call. Where two steps each wait in the second
   call behind a save, and each save waits for the other step, PostgreSQL's deadlock check decides after `deadlock_timeout`: it lets a step
@@ -700,7 +703,7 @@ a statement can have several kinds.
 | `row-share` | made under the row `FOR SHARE` or stronger, taken in the same statement or before it | the function |
 | `named-row` | the delete's of a thing a setting names (a client certificate, an outbound proxy), under that thing's row `FOR UPDATE`; a save that names the thing shares that row | the function |
 | `serving` | for an answer; a later request reads again | who answers |
-| `job` | a job's: the run ends under the settings it read, the next run reads them again | the job's kind |
+| `job` | a job's: the run ends under the settings it read, the next run reads them again. Three reads that start a run that removes by a retention are `job` (`MavenSweepRepositories`, `OCIUntaggedRepositories`, the start's read of `RemoteCacheRetention`) because each removal of those runs reads the retention again, listed `after-lock` (`MavenSweepSetting`, `OCIUntaggedSetting`, `RemoteCacheRetention`). The test holds each entry; it does not hold that a `job` read of a removing run has such a second read | the job's kind |
 | `gap` | not ordered | the `H-` heading of [docs/security](../security/README.md) that states it |
 
 - **A new write** takes `after-lock`. `held-by-format` and `row-share` are for a write that has a reason not to.

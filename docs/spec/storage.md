@@ -8120,6 +8120,9 @@ Priority: **P1** · Covers: RET-036
   within the period, the task removes nothing in that repository; its result names it under `held` with the reason and the run logs it,
   and a later run cleans it once the reports go through ([served.go](../../internal/remotecache/served.go)), as the cleanup rules' "not
   downloaded for N days" waits (R-STOR-038).
+- **A saved period holds at once**, also for a run in progress: every batch reads it again under the lock of the repository's settings, and
+  where it changed the run removes nothing more of that repository and names it under `held`
+  ([Q-ARCH-114060](architecture.md#q-arch-114060--a-saved-retention-holds-for-the-next-removal-of-a-run)).
 - The task processes repositories one after another in batches and checkpoints after each batch,
   so a drained run continues on another `worker` from its checkpoint. It honours the deletion
   pause of R-STOR-024 before every batch. Manual start:
