@@ -145,8 +145,9 @@ H-4044 and H-4113, the last two each with a new title, widens H-4042, rewords H-
 removes H-2544, H-4040 and H-4151, narrows H-2927 and, with a new title, H-4150, rewords H-49, H-755 and H-5145, and adds H-5198
 and H-5203, which left 1,155; chain 63 removes H-4143 and H-4144, narrows H-4036 and H-4110, each with a new title, rewords
 H-4591 and adds H-5204, H-5208 and H-5210, which left 1,156; chain 64 removes H-4102, narrows H-4044, H-4113 and H-4955 and,
-each with a new title, H-4130, H-4537 and H-4238, rewords H-4048, H-4100, H-4110, H-5156 and H-5208 and adds H-5207, which
-leaves 1,156.
+each with a new title, H-4130, H-4537 and H-4238, rewords H-4048, H-4100, H-4110, H-5156 and H-5208 and adds H-5207, which left
+1,156; chain 65 removes and adds none, narrows H-10, H-4036 and H-4110 and rewords H-1026, H-1175 and H-5204, which leaves
+1,156.
 
 **The packages:** other work has finished none of them. GAP-47 was taken over by SRF-RANGEWAIT-1, which landed with chain 38;
 its rest went into SRF-RANGESTAGED-1, which landed with chain 61, and SRF-RANGEOTHERREPLICA-1 with SRF-HOLDERPACE-1, which
@@ -173,7 +174,7 @@ lane, with this plan's packages alone:
 
 | Lane | Order |
 |---|---|
-| CI and tests | SRF-RELOADSETTLE-1 of the fix run (in work); GAP-64, free to start |
+| CI and tests | GAP-64, free to start |
 | Malware, models, images, advisories | GAP-43b, a measurement that needs a quiet host |
 
 **In work:** none. GAP-43 counts as landed only with the measurement GAP-43b, which waits for a quiet host. GAP-64 waits for

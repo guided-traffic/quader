@@ -9212,7 +9212,7 @@ The stored build is served to a caller who reads every member whole (conda.md Q-
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Unit, `internal/formats/conda` | three tests more in `virtual_kept_test.go`: who gets the build, by `GET` and `HEAD` in both forms, an index named by its bytes, a host that seals nothing | 0.04 to 0.05 s in all | the fixture's six packages of a few hundred bytes | none measurable |
-| Unit, `internal/formats/conda` | one caller more in the table of section 1800's first test; the cases that became the same road run once | no more than before | none more | none measurable |
+| Unit, `internal/formats/conda` | one caller more in the table of section 488's first test; the cases that became the same road run once | no more than before | none more | none measurable |
 | Unit, `internal/formathost` | `TestR_ARCH_012_AFormatsMarksAreSealedWithTheKeyOfTheReadSets` | under 0.01 s | none | none measurable |
 
 No integration, client or end-to-end case. With 25 formats nothing grows: the seal is tested once, at the host.

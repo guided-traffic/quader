@@ -179,6 +179,11 @@ landed like code (its blocks are inputs of tests). Nothing is landed into the ma
 - **Docs-only commits end with `[skip ci]`** (2026-11-17) and start no run. In a push with code they stand below the code
   commits. A `[skip ci]` commit pushed between a code push and its Semantic Release costs that release, so after a code push
   nothing is pushed until its Semantic Release job has ended.
+- **A mended test goes out at once** (the owner, 2026-12-29: "Option A";
+  [decisions.md](decisions.md#2026-12-29--a-mended-test-is-pushed-at-once-when-only-a-test-is-red-on-main)): when only a test is
+  red on `main`, its mend is a push of its own and does not wait for the next chain. All four have to hold: the change touches
+  test code only; the cause is shown, not assumed; its own checks are green locally; and the release run of the push before has
+  ended.
 - **Watch CI per job** (2026-11-07): poll `gh api repos/guided-traffic/quader/actions/runs/<id>/jobs` every 60 s in the
   background and act on the first red job; read a running job's log through `gh api …/jobs/<id>/logs`. A watcher's filter is run
   once by hand against the live run and armed only on exit 0 (jq joins with `,`; two silent monitors, 2026-11-30).

@@ -5,6 +5,14 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-29 · A mended test is pushed at once when only a test is red on `main`
+
+The question had stood open since 2026-12-26: chain 38 released nothing because two tests were red, and its content waited for
+chain 39. The options put to him: (A) a change of tests alone goes out as a push of its own, so the release does not wait for
+the next chain; (B) one push for each chain, as before. The owner: "Option A". It holds only where all four are true: the change
+touches test code only; the cause is shown, not assumed; its own checks are green locally; and the release run of the push
+before has ended. The rule stands in [rules.md](rules.md#4--push-ci-release).
+
 ## 2026-12-29 · A remote does not tell Anaconda that its terms were accepted
 
 The question was whether a remote of Anaconda's channels, whose terms somebody confirmed in Quader, sends Anaconda the header
