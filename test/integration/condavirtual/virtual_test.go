@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/formats/conda/condatest"
@@ -232,24 +233,47 @@ func TestR_CONDA_017_AVirtualRepositoryTakesEachNameFromOneMember(t *testing.T) 
 		e := e.at(t)
 		mine := condatest.Spec{Name: "acme-gate", Version: "1.0", Build: "py_0", Noarch: "python"}
 		next := condatest.Spec{Name: "acme-gate-tools", Version: "1.0", Build: "py_0", Noarch: "python"}
+		// The hold is ten seconds of the wall clock. It begins after start and lasts what the first answer names, less than a second of
+		// rounding: an upload that is answered before start plus that wait less a second met the hold. A runner that stalls can answer one
+		// later; it may then have asked for the subdir again, once.
+		start, hold := time.Now(), time.Duration(0)
 		for i, s := range []condatest.Spec{mine, next} {
 			e.stub.Reset()
 			a := e.send(http.MethodPut, gatedAll, path(s), eve, condatest.Build(s))
+			took := time.Since(start)
 			wait, err := strconv.Atoi(a.Header.Get("Retry-After"))
 			if a.Status != http.StatusServiceUnavailable || a.Code(t) != "shadow_check_unavailable" || err != nil || wait < 1 || wait > 10 {
 				t.Errorf("upload %d: %d Retry-After %q %.300s, want 503 shadow_check_unavailable with 1 to 10", i+1, a.Status, a.Header.Get("Retry-After"), a.Body)
 			}
-			if n := e.stub.Counts().Requests(http.MethodGet, "/"+gated+"/osx-arm64/repodata_shards.msgpack.zst"); n != 1-i {
-				t.Errorf("upload %d: %d requests for the subdir the upstream refuses, want %d", i+1, n, 1-i)
+			if i == 0 {
+				hold = time.Duration(wait) * time.Second
 			}
-		}
-		if n := e.stub.Counts().Total(); n != 0 {
-			t.Errorf("the second upload: %d requests in all, want none", n)
+			counts := e.stub.Counts()
+			asked := counts.Requests(http.MethodGet, "/"+gated+"/osx-arm64/repodata_shards.msgpack.zst")
+			if took >= hold-time.Second {
+				t.Logf("upload %d was answered %s after the first one was sent, whose answer names %s: it may have asked again", i+1, took, hold)
+				if asked > 1 {
+					t.Errorf("upload %d: %d requests for the subdir the upstream refuses, want one at most", i+1, asked)
+				}
+				for _, en := range counts.Entries {
+					if n := counts.Requests(en.Method, en.Path); n > 2 {
+						t.Errorf("upload %d: %d requests for %s, want a probe and a fetch at most", i+1, n, en.Path)
+					}
+				}
+				continue
+			}
+			if asked != 1-i {
+				t.Errorf("upload %d: %d requests for the subdir the upstream refuses, want %d", i+1, asked, 1-i)
+			}
+			if n := counts.Total(); i == 1 && n != 0 {
+				t.Errorf("the second upload: %d requests in all, want none", n)
+			}
 		}
 		if a := e.send(http.MethodPut, gatedAll, path(mine), e.admin, condatest.Build(mine)); a.Status != http.StatusCreated {
 			t.Fatalf("a holder of manage: %d %.300s, want 201", a.Status, a.Body)
 		}
-		if n := e.st.Number(`SELECT count(*) FROM audit_event WHERE details->>'shadowCheck' = 'undetermined'`); n != 1 {
+		if n := e.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'package.published' AND repository = $1 AND details->>'package' = $2
+			AND details->>'shadowCheck' = 'undetermined'`, project+"/"+gatedLocal, mine.Name); n != 1 {
 			t.Errorf("%d events of an undetermined check, want the one of the upload", n)
 		}
 	})
