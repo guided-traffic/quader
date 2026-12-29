@@ -4,7 +4,8 @@
 // test/condastub (formats/conda.md R-CONDA-012 to R-CONDA-015): the shard index fetched once per freshness period and served with its
 // bases "", a shard fetched once from its shards base and held to its hash and to its name, the classic index fetched once as .zst and
 // served in both forms, a channel without a .zst or without shards, a file fetched once from its base and held to its record, a file no
-// record names stored and marked, terms.json, the purge of a restore, and a remote's indexes under its delivery rules. The codecs, the gate's decisions, the
+// record names stored and marked, terms.json, another upstream address, which drops the indexes (R-REPO-048), the
+// purge of a restore, and a remote's indexes under its delivery rules. The codecs, the gate's decisions, the
 // catalogue, the probe and the kit's delivery checks are the unit tests' and the kit's (internal/formats/conda). The stub runs in the test
 // process on TLS as conda.localhost and cdn.conda.localhost; the replica reaches them through app.Options.DialOverride, and the egress
 // rules admit the loopback address the stub listens on, as an operator would. Packages of 600 to 900 bytes.

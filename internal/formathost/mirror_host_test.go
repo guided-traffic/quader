@@ -122,6 +122,21 @@ func (g *getEngine) Get(_ context.Context, in proxy.Get) (*proxy.GetResult, erro
 	return g.res, g.err
 }
 
+// A pass and a background run name the address of the repository as it is stored: a format compares it as text with the address of a stored
+// document (Q-REPO-85600).
+func TestR_REPO_024_ABackgroundRunNamesTheUpstreamAddressAsItIsStored(t *testing.T) {
+	for _, in := range []string{"HTTPS://Registry.Example.org:443", "https://registry.example.org/%7eteam/a b/", "https://registry.example.org/é/a%2Fb"} {
+		stored, why := repository.NormalizeUpstreamURL(in)
+		if why != "" {
+			t.Fatalf("%s: %s", in, why)
+		}
+		u, err := (&MirrorHost{}).newPassUpstream(repository.Repository{}, proxy.Remote{Settings: repository.RemoteSettings{URL: stored}}, mirror.Pass{}, nil)
+		if err != nil || u.Base().String() != stored {
+			t.Errorf("%s is stored as %q and named %v (%v)", in, stored, u.Base(), err)
+		}
+	}
+}
+
 func TestPassUpstreamGet(t *testing.T) {
 	base, _ := url.Parse("https://registry.example.org/")
 	eng := &getEngine{res: &proxy.GetResult{Status: 404, Header: http.Header{"X-A": {"b"}}, Body: []byte("nope")}}

@@ -86,7 +86,7 @@ func TestR_REPO_078_AClientThatIsHeldAnywayIsToldFromOneThatStreams(t *testing.T
 				t.Fatalf("%+v, want %+v", got, c.want)
 			}
 			// the holder of another replica reads the same from the signal
-			f := kv.NewFlightKey(7, "file", "")
+			f := kv.NewFlightKey(7, "", "file", "")
 			if key, read := readTakeover(takeoverPayload(f, got)); key != f.String() || read != got {
 				t.Fatalf("read back as %q %+v, want %q %+v", key, read, f.String(), got)
 			}
@@ -129,7 +129,7 @@ func TestR_REPO_078_AClientThatAsksForAPartTakesOverWhatItsOwnFetchWouldSpool(t 
 			w := newWaitWorld(t, 8<<10, true)
 			w.fl.transfer.Load().stages = c.staged
 			// as another replica's client asks: by the payload of the signal
-			w.e.onTakeover([]string{takeoverPayload(kv.NewFlightKey(w.rem.id, "file", ""), client{spooled: true})}, false)
+			w.e.onTakeover([]string{takeoverPayload(w.rem.flightKey("file", ""), client{spooled: true})}, false)
 			if waits := len(w.timers.started()) == 1; waits != c.waits {
 				t.Fatalf("the client waits: %v, want %v", waits, c.waits)
 			}
@@ -256,7 +256,7 @@ func TestR_REPO_078_AHeldClientWaitsForABackgroundFetchAsLongAsItMoves(t *testin
 func TestR_REPO_078_TheSignalOfATakeOverSaysThatItsClientIsHeld(t *testing.T) {
 	const begun = 8 << 10
 	w := newWaitWorld(t, begun, true)
-	f := kv.NewFlightKey(w.rem.id, "file", "")
+	f := w.rem.flightKey("file", "")
 
 	sig := &raised{}
 	clients := &Engine{o: Options{Signals: sig, Flights: heldFlights{}, Now: w.clk.now}, slots: newSlots(64, nil), throttled: map[string]time.Time{}}

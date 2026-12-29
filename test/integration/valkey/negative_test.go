@@ -56,7 +56,7 @@ func TestNegativeStore(t *testing.T) {
 		waitAvailable(t, w)
 		waitAvailable(t, r)
 		admin := adminAt(t, v, w.Status().Primary)
-		f := kv.NewFlightKey(7, "/does-not-exist-4711", "full")
+		f := kv.NewFlightKey(7, "", "/does-not-exist-4711", "full")
 		key := negativeKeyName(ks, 7, f)
 
 		if err := kv.NewNegativeStore(w.Valkey).Record(ctx, 7, f, kv.NegativeEntry{Status: 404, SentAt: sent}, 1800*time.Second); err != nil {
@@ -90,7 +90,7 @@ func TestNegativeStore(t *testing.T) {
 		waitAvailable(t, c)
 		store := kv.NewNegativeStore(c.Valkey)
 		admin := adminAt(t, v, c.Status().Primary)
-		f := kv.NewFlightKey(7, "/short-lived", "")
+		f := kv.NewFlightKey(7, "", "/short-lived", "")
 		if err := store.Record(ctx, 7, f, kv.NegativeEntry{Status: 410, SentAt: sent}, time.Second); err != nil {
 			t.Fatal(err)
 		}
@@ -102,7 +102,7 @@ func TestNegativeStore(t *testing.T) {
 			return err == nil && !found
 		})
 
-		off := kv.NewFlightKey(7, "/off", "")
+		off := kv.NewFlightKey(7, "", "/off", "")
 		if err := store.Record(ctx, 7, off, kv.NegativeEntry{Status: 404, SentAt: sent}, 0); err != nil {
 			t.Fatal(err)
 		}
@@ -121,7 +121,7 @@ func TestNegativeStore(t *testing.T) {
 			`junk`, `{}`, `{"s":404}`, `{"s":500,"c":1790000000123}`, `{"s":404,"c":-1}`,
 			`{"s":404,"c":1790000000123,"x":true}`, `{"s":404,"c":1790000000123}{}`, `[404,1790000000123]`,
 		} {
-			f := kv.NewFlightKey(7, "/malformed", strconv.Itoa(i))
+			f := kv.NewFlightKey(7, "", "/malformed", strconv.Itoa(i))
 			key := negativeKeyName(ks, 7, f)
 			if err := admin.Do(ctx, admin.B().Set().Key(key).Value(raw).ExSeconds(600).Build()).Error(); err != nil {
 				t.Fatal(err)
@@ -143,7 +143,7 @@ func TestNegativeStore(t *testing.T) {
 		mine, theirs := newClientIn(t, stackConfig(t, 2*time.Second), randHex(8)), newClientIn(t, stackConfig(t, 2*time.Second), randHex(8))
 		waitAvailable(t, mine)
 		waitAvailable(t, theirs)
-		f := kv.NewFlightKey(7, "/shared-name", "")
+		f := kv.NewFlightKey(7, "", "/shared-name", "")
 		if err := kv.NewNegativeStore(theirs.Valkey).Record(ctx, 7, f, kv.NegativeEntry{Status: 404, SentAt: sent}, time.Minute); err != nil {
 			t.Fatal(err)
 		}
@@ -156,7 +156,7 @@ func TestNegativeStore(t *testing.T) {
 		c := newClientIn(t, stackConfig(t, 2*time.Second), randHex(8))
 		waitAvailable(t, c)
 		store := kv.NewNegativeStore(c.Valkey)
-		f := kv.NewFlightKey(7, "/down", "")
+		f := kv.NewFlightKey(7, "", "/down", "")
 		openBreaker(ctx, t, v, c, func() {
 			_ = store.Record(ctx, 7, f, kv.NegativeEntry{Status: 404, SentAt: sent}, time.Minute)
 		})

@@ -31,15 +31,19 @@ const (
 
 // FlightKey names one flight: the fetch of one cache entry (R-REPO-026 step
 // 1). It is the lowercase hex SHA-256 of the repository id in decimal digits,
-// a zero byte, the canonical path, a zero byte and the variant, so the key
-// leaks no name and two flights never share a lock (Q-ARCH-7). The zero value
-// names nothing and is refused by every call.
+// the upstream address the fetch asks (remote.url as it is stored), the
+// canonical path and the variant, a zero byte between each two, so the key
+// leaks no name and two flights never share a lock (Q-ARCH-7), and what one
+// address answers is no answer of another (Q-REPO-85600). The zero value names
+// nothing and is refused by every call.
 type FlightKey struct{ hex string }
 
-// NewFlightKey derives the key of the flight for (repoID, path, variant).
-func NewFlightKey(repoID int64, path, variant string) FlightKey {
+// NewFlightKey derives the key of the flight for (repoID, upstream, path, variant).
+func NewFlightKey(repoID int64, upstream, path, variant string) FlightKey {
 	h := sha256.New()
 	h.Write([]byte(strconv.FormatInt(repoID, 10)))
+	h.Write([]byte{0})
+	h.Write([]byte(upstream))
 	h.Write([]byte{0})
 	h.Write([]byte(path))
 	h.Write([]byte{0})

@@ -791,7 +791,8 @@ func (f *fetcher) stoodMissing(resp *http.Response) bool {
 
 // notFound records the upstream's 404 or 410: a negative entry before the flight is
 // released, and for a stored document the gone mark (R-REPO-028, R-REPO-029). Neither
-// counts toward the circuit.
+// counts toward the circuit. The entry counts for the address that answered; the mark is
+// refused where the repository has left that address (holdRepository, Q-REPO-85600).
 func (f *fetcher) notFound(ctx context.Context, resp *http.Response) flightResult {
 	e, rq := f.e, f.rq
 	rem := rq.Remote
@@ -804,26 +805,37 @@ func (f *fetcher) notFound(ctx context.Context, resp *http.Response) flightResul
 		e.log.Warn("recording a negative entry failed", "repo", rem.Repo.Name, "error", err)
 	}
 	if rq.Kind == Metadata && f.haveStored {
-		if _, err := e.markGone(ctx, rq); err != nil {
+		if _, err := f.markGone(ctx); err != nil {
 			return flightResult{err: err}
 		}
 	}
 	if rq.Kind == Metadata {
-		e.versionsDeleted(ctx, rq, f.haveStored)
+		f.versionsDeleted(ctx)
 	}
 	return flightResult{negative: true, status: resp.StatusCode}
 }
 
 // versionsDeleted hands the upstream's 404 or 410 for a document to the adapter's [DeletionHook], which marks the versions the document
-// took with it as no longer offered (R-REPO-079); stored says that the cache held the document (Q-REPO-661). The mark is a fact for the
-// screens: a failure to record it is logged and changes neither the answer nor the negative entry.
-func (e *Engine) versionsDeleted(ctx context.Context, rq Request, stored bool) {
+// took with it as no longer offered (R-REPO-079); f.haveStored says that the cache held the document (Q-REPO-661). The mark is a fact for
+// the screens: a failure to record it is logged and changes neither the answer nor the negative entry, and the answer of an address the
+// repository has left marks nothing (holdRepository).
+func (f *fetcher) versionsDeleted(ctx context.Context) {
+	e, rq, stored := f.e, f.rq, f.haveStored
 	h, ok := rq.Adapter.(DeletionHook)
 	if !ok || !h.DeletesVersions(rq.Path, rq.Variant, stored) {
 		return
 	}
-	err := e.o.Runner.InTx(ctx, func(tx meta.Tx) error { return h.DocumentDeleted(ctx, tx, rq.Path, rq.Variant, stored) })
-	if err != nil {
+	err := e.o.Runner.InTx(ctx, func(tx meta.Tx) error {
+		qs, err := queries(tx)
+		if err != nil {
+			return err
+		}
+		if err := f.holdRepository(ctx, tx, qs); err != nil {
+			return err
+		}
+		return h.DocumentDeleted(ctx, tx, rq.Path, rq.Variant, stored)
+	})
+	if err != nil && !errors.Is(err, errAddressLeft) {
 		e.log.Warn("recording the versions a deleted document took with it failed", "repo", rq.Remote.Repo.Name, "path", rq.Path, "error", err)
 	}
 }

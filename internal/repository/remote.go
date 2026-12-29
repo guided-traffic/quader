@@ -627,6 +627,13 @@ func upstreamIdentityChanged(before, after Document, secretWritten bool) bool {
 		!reflect.DeepEqual(b.Headers, a.Headers) || !reflect.DeepEqual(b.Password, a.Password)
 }
 
+// upstreamAddressChanged reports whether an update changed remote.url: what cannot be compared is treated as changed.
+func upstreamAddressChanged(before, after Document) bool {
+	b, errB := parseStoredRemote(before.Remote)
+	a, errA := parseStoredRemote(after.Remote)
+	return errB != nil || errA != nil || b.URL != a.URL
+}
+
 // upstreamEvidenceChanged reports whether an update changed a setting of the format's member that what the remote stored of its upstream
 // was checked with (R-REPO-011, Q-REPO-720): a key or the name an upstream's signed files must carry, as the format declares them
 // (catalog.Facts.UpstreamEvidence).
@@ -671,7 +678,7 @@ func (s *Service) upstreamChanged(ctx context.Context, tx meta.Tx, c Caller, bef
 	if hook == nil {
 		return nil
 	}
-	change := UpstreamChange{Evidence: s.upstreamEvidenceChanged(before, after)}
+	change := UpstreamChange{Evidence: s.upstreamEvidenceChanged(before, after), Address: upstreamAddressChanged(before, after)}
 	if c.product.account == nil && !change.Evidence && !upstreamIdentityChanged(before, after, hasUpstreamSecretWrites(after.pending)) {
 		return nil
 	}

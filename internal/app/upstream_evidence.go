@@ -20,10 +20,11 @@ import (
 // upstreamChanged is OnUpstreamChanged of a repository service (R-REPO-011, R-REPO-045): the update's transaction records the
 // invalidation of scope all, and where a setting changed that the stored documents were checked with (repository.UpstreamChange.Evidence,
 // Q-REPO-720) drops every metadata document of the remote and the format's rows of them, so that none is served again, not even stale while
-// the upstream fails. docs returns the format hooks that drop the rows.
+// the upstream fails. Another address (UpstreamChange.Address) drops them for a format with a name server: the shadowing check reads the
+// index of the address the remote has now (R-REPO-048, Q-REPO-85600). docs returns the format hooks that drop the rows.
 func upstreamChanged(inv *invalidation.Service, docs func() (remotecache.Documents, error)) func(context.Context, meta.Tx, repository.Caller, repository.Repository, repository.UpstreamChange) error {
 	return func(ctx context.Context, tx meta.Tx, c repository.Caller, r repository.Repository, change repository.UpstreamChange) error {
-		if _, err := inv.InvalidateTx(ctx, tx, c, r, "", invalidation.ScopeAll); err != nil || !change.Evidence {
+		if _, err := inv.InvalidateTx(ctx, tx, c, r, "", invalidation.ScopeAll); err != nil || !dropsDocuments(r, change) {
 			return err
 		}
 		d, err := docs()
@@ -33,6 +34,11 @@ func upstreamChanged(inv *invalidation.Service, docs func() (remotecache.Documen
 		_, err = remotecache.DropDocuments(ctx, tx, d, items.RepoOf(r))
 		return err
 	}
+}
+
+// dropsDocuments reports whether a change of a remote's upstream drops its stored metadata documents.
+func dropsDocuments(r repository.Repository, change repository.UpstreamChange) bool {
+	return change.Evidence || change.Address && formats.RemoteCapabilities(formats.ID(r.Format)).Names != nil
 }
 
 // migrationDocuments are the format hooks that drop a remote's document rows when `quader migrate` reconciles a preset whose keys the

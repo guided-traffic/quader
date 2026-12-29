@@ -305,19 +305,24 @@ const rpmRemoteAbsent = `-- name: RpmRemoteAbsent :exec
 INSERT INTO rpm_remote_absent_roots (repo_id, root, checked_at, recheck_at)
 SELECT r.id, $1::text, now(),
        now() + make_interval(secs => GREATEST(COALESCE((r.config -> 'remote' -> 'cache' ->> 'notFoundTtlSeconds')::int, 0), 60)::double precision)
-  FROM repositories r WHERE r.id = $2::bigint
+  FROM repositories r
+ WHERE r.id = $2::bigint AND COALESCE(r.config -> 'remote' ->> 'url', '') = $3::text
+   FOR KEY SHARE
 ON CONFLICT (repo_id, root) DO UPDATE SET checked_at = EXCLUDED.checked_at, recheck_at = EXCLUDED.recheck_at
 `
 
 type RpmRemoteAbsentParams struct {
-	Root   string
-	RepoID int64
+	Root     string
+	RepoID   int64
+	Upstream string
 }
 
 // Records that a remote's upstream has no repomd.xml in a root (Q-RPM-70): the shadowing lookup counts the root as serving nothing until
-// the remote's period of a missing file has passed, at least 60 s.
+// the remote's period of a missing file has passed, at least 60 s. Nothing is recorded where the repository has left the address that was
+// asked: the statement before it shared the lock of the repository's settings (cluster.LockSettings), so a change of the address that has
+// not committed was waited for (R-RPM-018).
 func (q *Queries) RpmRemoteAbsent(ctx context.Context, arg RpmRemoteAbsentParams) error {
-	_, err := q.db.Exec(ctx, rpmRemoteAbsent, arg.Root, arg.RepoID)
+	_, err := q.db.Exec(ctx, rpmRemoteAbsent, arg.Root, arg.RepoID, arg.Upstream)
 	return err
 }
 
@@ -333,6 +338,16 @@ type RpmRemoteClearAbsentParams struct {
 // A root whose snapshot is stored is served by the upstream.
 func (q *Queries) RpmRemoteClearAbsent(ctx context.Context, arg RpmRemoteClearAbsentParams) error {
 	_, err := q.db.Exec(ctx, rpmRemoteClearAbsent, arg.RepoID, arg.Root)
+	return err
+}
+
+const rpmRemoteDropAbsent = `-- name: RpmRemoteDropAbsent :exec
+DELETE FROM rpm_remote_absent_roots WHERE repo_id = $1::bigint
+`
+
+// Another upstream address: what the one before does not serve says nothing about it (R-RPM-018).
+func (q *Queries) RpmRemoteDropAbsent(ctx context.Context, repoID int64) error {
+	_, err := q.db.Exec(ctx, rpmRemoteDropAbsent, repoID)
 	return err
 }
 

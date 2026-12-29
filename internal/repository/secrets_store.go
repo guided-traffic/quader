@@ -131,6 +131,11 @@ type UpstreamChange struct {
 	// R-REPO-011, Q-REPO-720): the stored documents are dropped in the update's
 	// transaction, so that none is served again, not even while the upstream fails.
 	Evidence bool
+	// Address is true when remote.url changed, whoever sent the update: what a
+	// remote of a format with a name server stored of its upstream's index is of
+	// the address before, and is dropped in the update's transaction as well
+	// (R-REPO-011, R-REPO-048, Q-REPO-85600).
+	Address bool
 }
 
 // Bind sets the dependencies of the remote settings. It is called once, before

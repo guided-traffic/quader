@@ -335,8 +335,8 @@ func (h *Hooks) RecordStored(ctx context.Context, db meta.Runner, store *items.S
 }
 
 // OnDocumentsRemoved is the format's [formats.DocumentRowsDropper] for the metadata entries the task remote-cache-cleanup removed, or an
-// update of a setting of the format's UpstreamEvidence dropped (evidence, repositories-and-proxy.md R-REPO-011), in the transaction that
-// removed them (storage.md R-STOR-045, Q-STOR-787): paths and variants are the entries', in the same order, none for an evidence drop of a
+// update of a setting of the format's UpstreamEvidence or of a name server's upstream address dropped (evidence, repositories-and-proxy.md
+// R-REPO-011), in the transaction that removed them (storage.md R-STOR-045, Q-STOR-787): paths and variants are the entries', in the same order, none for an evidence drop of a
 // remote that stored no document. A repository whose format is not registered, or whose remote adapter writes no row of a document, has
 // nothing to drop.
 func (h *Hooks) OnDocumentsRemoved(ctx context.Context, tx meta.Tx, repo items.RepoRef, paths, variants []string, evidence bool) error {

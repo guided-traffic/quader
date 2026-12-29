@@ -76,7 +76,7 @@ func TestR_LIM_022_ABudgetMetAtTheDiscoveryDocumentIsItsCallersOwn(t *testing.T)
 
 	held := make(chan struct{})
 	leader := ask(spent, "pkg/b.tgz", held)
-	key := kv.NewFlightKey(w.rem.id, "pkg/b.tgz", "").String()
+	key := w.rem.flightKey("pkg/b.tgz", "").String()
 	joined := func(n int64) func() bool {
 		return func() bool {
 			w.e.fmu.Lock()

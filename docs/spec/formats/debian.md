@@ -1039,8 +1039,9 @@ Priority: **P2** · Covers: PKG-DEB-021
 - **The floor belongs to its address** ([Q-DEB-45090](#q-deb-45090--a-rollback-floor-belongs-to-the-address-its-release-was-verified-from)).
   A release is compared only with a floor of the address it was fetched from. After a change of `remote.url` the first verified release
   of the new address starts the floor anew, whatever its `Date`. A release fetched from an address the repository has left meanwhile is
-  neither stored nor recorded: the stored copy is served and not renewed, 503 `unavailable` answers where there is none, and the next
-  request asks the new address. A stored release of the address before may be verified again; it moves no floor.
+  neither stored nor recorded: 503 `unavailable` answers, until the replica has applied the change. The stored documents go with the
+  address (R-REPO-011, [Q-REPO-85600](../repositories-and-proxy.md#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now));
+  the record of a release stays, and one of the address before moves no floor.
 - **Below the floor.** While keys are set, a received release whose `Date` is older than the floor keeps the stored document and renews only its
   freshness (`FillKeepStored`, R-ARCH-008), counted in `quader_deb_release_rollbacks_total`, even when the stored document is
   itself unverified now: the directory then fails closed (no build, pass or plain index path uses an unverified release) until a
@@ -1060,6 +1061,9 @@ Priority: **P2** · Covers: PKG-DEB-021
 - **An absent suite is recorded** (Q-DEB-41). When the upstream answers 404 or 410 for both `InRelease` and `Release` of a
   `dists/` directory, the remote writes a row with `document = 'absent'` in `deb_remote_releases`; a later successful release
   fetch deletes it, and a record older than the remote's not-found period counts as unknown, so the next check fetches again.
+- **A record is of one address.** `upstream` names the address a release or an `absent` record was fetched from. The shadowing check counts
+  only the records of `remote.url` as it is now, and recording a release of it deletes the directory's records of other addresses
+  ([Q-REPO-85600](../repositories-and-proxy.md#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now)).
 - A write to a remote repository answers 405. Upstream credentials, egress rules, TLS and redirects are R-REPO-024 and R-REPO-033
   to R-REPO-039, unchanged.
 
@@ -1331,7 +1335,7 @@ CREATE TABLE deb_remote_releases (           -- the stored release document of a
   by_hash       boolean,
   verified_by   text,                        -- fingerprint of the key that verified it; NULL without upstreamKeys or once cleared;
                                              -- shown as the release's signer from stage 1 of signatures.md (R-SIG-030)
-  upstream      text,                        -- the address it was fetched from; NULL for 'absent' (migration 00392, Q-DEB-45090)
+  upstream      text,                        -- the address it was fetched from, for 'absent' the one that was asked (migration 00392, Q-DEB-45090, Q-REPO-85600)
   stored_at     timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (repo_id, dir, document),
   CHECK ((document = 'absent') = (sha256 IS NULL)),
@@ -1430,8 +1434,9 @@ CREATE INDEX deb_remote_coordinates_suite ON deb_remote_coordinates (repo_id, su
   and its remote member R in the exposure set of R-REPO-048, the check asks R's `NameServer` whether R serves the name **in V's
   scope**: the suites, components and architectures V serves (R-DEB-025). R serves the name when a parsed row of an index in that
   scope lists it. It does not serve it only when **every suite** of V's scope is settled for R and none lists it: a suite is
-  settled when R has a stored release for it whose indexes of the scope are all parsed, or when R has recorded that its upstream
-  does not have the suite (a row with `document = 'absent'` in `deb_remote_releases`, written in PostgreSQL when the upstream
+  settled when R has a stored release for it, of the address R has now (Q-REPO-85600), whose indexes of the scope are all
+  parsed, or when R has recorded that its upstream at that address does not have the suite (a row with `document = 'absent'`
+  in `deb_remote_releases`, written in PostgreSQL when the upstream
   answers 404 or 410 for the suite's release documents; a negative entry in Valkey never admits, R-REPO-048 step 2). A suite of
   V's scope for which R has neither a stored release nor such a record, or whose indexes are not all parsed, makes the answer
   undetermined (Q-DEB-41): the check enqueues the release fetch and the parse through the background path (Q-REPO-272) and waits
@@ -3404,6 +3409,10 @@ time (`EnqueueSpec.KeepRetry`, Q-ARCH-384), as the gate's parse does
 ([Q-DEB-163](#q-deb-163--the-gate-parses-a-scope-again-only-after-the-not-found-period)): a failing upstream is asked on the job's
 backoff, whatever the number of checks. `EnsureParsed` of [remote_store.go](../../../internal/formatdata/deb/remote_store.go); test:
 the last case of `TestR_DEB_023_TheShadowingCheckAsksTheRowsOfTheScopeAndEnqueuesWhatSettlesIt` (integration).
+
+**Extended on 2026-12-29** by [Q-REPO-85600](../repositories-and-proxy.md#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now):
+a release or an `absent` record settles a suite only at the address it was fetched from; one of another address, or without one, leaves it
+undetermined.
 
 **Applied in the spec:** R-DEB-019, R-DEB-023; Q-REPO-270.
 
@@ -6262,6 +6271,11 @@ invalidation of R-REPO-011 would no longer reach it.
 time. What is given up: between the change and the first verified release of the new address, an older signed release of that address is
 taken. Only who may write the repository's settings opens that moment, and they could always create a new repository, which starts without
 a floor. The change has no event of its own: `repository.updated` records who changed the member `remote` and when, not the addresses.
+
+**Extended on 2026-12-29** by [Q-REPO-85600](../repositories-and-proxy.md#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now):
+the stored release documents go with the address, so none of the address before is served or verified again, while index copies stored by
+their hash and package files stay; the shadowing check compares the
+address the record names; and a fetch that spans the change answers 503 also where a copy was stored before.
 
 **Applied:** migration [00392_deb_remote_floor_upstream](../../../internal/meta/postgres/migrations/00392_deb_remote_floor_upstream.sql),
 `record` and `RecordVerified` of [remote_store.go](../../../internal/formatdata/deb/remote_store.go), `OnFill` of

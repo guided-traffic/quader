@@ -146,7 +146,8 @@ const rpmRemoteDropRepo = `-- name: RpmRemoteDropRepo :exec
 DELETE FROM rpm_remote_roots WHERE repo_id = $1::bigint
 `
 
-// A restore without the remote caches drops the snapshots of a remote, and with them their rows (R-BAK-008).
+// A restore without the remote caches drops the snapshots of a remote, and with them their rows (R-BAK-008); so does another upstream
+// address (R-RPM-018).
 func (q *Queries) RpmRemoteDropRepo(ctx context.Context, repoID int64) error {
 	_, err := q.db.Exec(ctx, rpmRemoteDropRepo, repoID)
 	return err

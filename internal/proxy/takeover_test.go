@@ -164,7 +164,7 @@ func TestR_REPO_055_AClientsTakeOverOfABackgroundFetchOpensNoYieldWindow(t *test
 
 		clk := newFakeClock()
 		clients := &Engine{o: Options{Signals: bus, Flights: heldFlights{}, Now: clk.now}, slots: newSlots(64, nil), throttled: map[string]time.Time{}}
-		f, st := kv.NewFlightKey(w.rem.id, "trickle-a", ""), &reqState{stream: &stream{}, reader: &taker{}}
+		f, st := w.rem.flightKey("trickle-a", ""), &reqState{stream: &stream{}, reader: &taker{}}
 		rq := w.artifact("trickle-a")
 		rq.Arriving = &ArrivingAnswer{}
 		clients.raiseTakeover(t.Context(), f, rq, st)
@@ -187,7 +187,7 @@ func TestR_REPO_055_AClientsTakeOverOfABackgroundFetchOpensNoYieldWindow(t *test
 		}
 
 		// A key of no flight of this process does nothing, nor does a batch that names none.
-		w.e.onTakeover([]string{kv.NewFlightKey(w.rem.id, "elsewhere", "").String(), "not a key"}, false)
+		w.e.onTakeover([]string{w.rem.flightKey("elsewhere", "").String(), "not a key"}, false)
 		if preempted(beside.ctx) {
 			t.Fatal("a key of another flight pre-empted the fetch")
 		}

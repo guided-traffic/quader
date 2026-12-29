@@ -451,6 +451,25 @@ func (q *Queries) DebRemoteDeleteIndex(ctx context.Context, arg DebRemoteDeleteI
 	return err
 }
 
+const debRemoteDeleteOtherReleases = `-- name: DebRemoteDeleteOtherReleases :exec
+DELETE FROM deb_remote_releases
+ WHERE repo_id = $1::bigint AND dir = $2::text
+   AND upstream IS DISTINCT FROM NULLIF($3::text, '')
+`
+
+type DebRemoteDeleteOtherReleasesParams struct {
+	RepoID   int64
+	Dir      string
+	Upstream string
+}
+
+// A release of the address the repository has now is recorded for the directory: the records of the documents of another address go, so
+// that one address's documents name the directory's indexes (Q-DEB-41, Q-DEB-45090).
+func (q *Queries) DebRemoteDeleteOtherReleases(ctx context.Context, arg DebRemoteDeleteOtherReleasesParams) error {
+	_, err := q.db.Exec(ctx, debRemoteDeleteOtherReleases, arg.RepoID, arg.Dir, arg.Upstream)
+	return err
+}
+
 const debRemoteDropIndexes = `-- name: DebRemoteDropIndexes :execrows
 WITH x AS (
   SELECT i.dir, i.path, i.sha256,
@@ -1568,7 +1587,7 @@ const debRemoteReleasesOfDirs = `-- name: DebRemoteReleasesOfDirs :many
 SELECT dir, document, COALESCE(sha256, ''::bytea)::bytea AS sha256,
        (release_date IS NOT NULL)::boolean AS has_date, to_char(COALESCE(release_date, 'epoch'::timestamptz) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS release_date,
        COALESCE(by_hash, false)::boolean AS by_hash, COALESCE(verified_by, '')::text AS verified_by,
-       to_char(stored_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS stored_at
+       to_char(stored_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS stored_at, COALESCE(upstream, '')::text AS upstream
   FROM deb_remote_releases
  WHERE repo_id = $1::bigint AND dir = ANY($2::text[])
  ORDER BY dir, document
@@ -1588,6 +1607,7 @@ type DebRemoteReleasesOfDirsRow struct {
 	ByHash      bool
 	VerifiedBy  string
 	StoredAt    string
+	Upstream    string
 }
 
 // The stored documents of several directories (the candidates of a path, the suites of a scope), 'absent' records included.
@@ -1609,6 +1629,7 @@ func (q *Queries) DebRemoteReleasesOfDirs(ctx context.Context, arg DebRemoteRele
 			&i.ByHash,
 			&i.VerifiedBy,
 			&i.StoredAt,
+			&i.Upstream,
 		); err != nil {
 			return nil, err
 		}
@@ -2010,19 +2031,20 @@ func (q *Queries) DebRemoteUnverified(ctx context.Context, repoID int64) ([]DebR
 }
 
 const debRemoteUpsertAbsent = `-- name: DebRemoteUpsertAbsent :exec
-INSERT INTO deb_remote_releases (repo_id, dir, document, stored_at)
-VALUES ($1::bigint, $2::text, 'absent', now())
-ON CONFLICT (repo_id, dir, document) DO UPDATE SET stored_at = now()
+INSERT INTO deb_remote_releases (repo_id, dir, document, upstream, stored_at)
+VALUES ($1::bigint, $2::text, 'absent', NULLIF($3::text, ''), now())
+ON CONFLICT (repo_id, dir, document) DO UPDATE SET upstream = EXCLUDED.upstream, stored_at = now()
 `
 
 type DebRemoteUpsertAbsentParams struct {
-	RepoID int64
-	Dir    string
+	RepoID   int64
+	Dir      string
+	Upstream string
 }
 
-// The upstream has no such suite (Q-DEB-41).
+// The upstream at the address has no such suite (Q-DEB-41).
 func (q *Queries) DebRemoteUpsertAbsent(ctx context.Context, arg DebRemoteUpsertAbsentParams) error {
-	_, err := q.db.Exec(ctx, debRemoteUpsertAbsent, arg.RepoID, arg.Dir)
+	_, err := q.db.Exec(ctx, debRemoteUpsertAbsent, arg.RepoID, arg.Dir, arg.Upstream)
 	return err
 }
 

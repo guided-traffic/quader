@@ -851,26 +851,33 @@ func (q *Queries) ProxyMetadataUsed(ctx context.Context, arg ProxyMetadataUsedPa
 }
 
 const proxyRepositoryKeyShare = `-- name: ProxyRepositoryKeyShare :many
-SELECT id FROM repositories WHERE id = $1::bigint FOR KEY SHARE
+SELECT id, COALESCE(config -> 'remote' ->> 'url', '')::text AS url
+  FROM repositories WHERE id = $1::bigint FOR KEY SHARE
 `
+
+type ProxyRepositoryKeyShareRow struct {
+	ID  int64
+	Url string
+}
 
 // The repository's row FOR KEY SHARE, taken by the fill of an adapter whose documents are checked with settings an update may change
 // (proxy.SettingsChecked, repositories-and-proxy.md R-REPO-011, Q-REPO-720) after the shared lock of the settings and before it locks the
 // entry: the update takes the settings exclusively and then drops the entries, so the two wait for each other in one order. The key share
-// orders the fill with the row's removal and its move.
-func (q *Queries) ProxyRepositoryKeyShare(ctx context.Context, repoID int64) ([]int64, error) {
+// orders the fill with the row's removal and its move. url is the upstream address the repository has now, as the update the lock waited for
+// left it: what was fetched from another one is not stored for an adapter bound to it (proxy.AddressBound, Q-REPO-85600).
+func (q *Queries) ProxyRepositoryKeyShare(ctx context.Context, repoID int64) ([]ProxyRepositoryKeyShareRow, error) {
 	rows, err := q.db.Query(ctx, proxyRepositoryKeyShare, repoID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []int64{}
+	items := []ProxyRepositoryKeyShareRow{}
 	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
+		var i ProxyRepositoryKeyShareRow
+		if err := rows.Scan(&i.ID, &i.Url); err != nil {
 			return nil, err
 		}
-		items = append(items, id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

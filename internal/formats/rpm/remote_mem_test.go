@@ -3,6 +3,7 @@ package rpm
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -54,7 +55,7 @@ func (t *twin) RemoteRoot(_ context.Context, _ formats.Tx, repoID int64, root st
 	return r, ok, nil
 }
 
-func (t *twin) PutRemoteRoot(_ context.Context, _ formats.Tx, repoID int64, r rows.RemoteRoot) (bool, error) {
+func (t *twin) PutRemoteRoot(_ context.Context, _ formats.Tx, repoID int64, _ string, r rows.RemoteRoot) (bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if t.remote.roots == nil {
@@ -113,6 +114,14 @@ func (t *twin) DropRemoteRoots(_ context.Context, _ formats.Tx, repoID int64, ro
 		delete(t.remote.roots, rootKey(repoID, r))
 	}
 	t.remote.pkgs = slices.DeleteFunc(t.remote.pkgs, func(p rows.RemotePackage) bool { return slices.Contains(roots, p.Root) })
+	return nil
+}
+
+func (t *twin) DropRemoteTree(_ context.Context, _ formats.Tx, repoID int64) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	maps.DeleteFunc(t.remote.roots, func(k string, _ rows.RemoteRoot) bool { return strings.HasPrefix(k, rootKey(repoID, "")) })
+	t.remote.pkgs = nil
 	return nil
 }
 

@@ -235,8 +235,11 @@ The `remote` section of a remote repository (R-REPO-024) is validated in the sam
   event in that transaction: the cached answers of the old upstream are never in force with the new settings, and a failure of the
   invalidation rolls the update back. It runs as well, with `UpstreamChange.Evidence`, when a setting of the format's member changed that
   the format names in `Facts.UpstreamEvidence` (`upstreamEvidenceChanged`); the hook then also drops every metadata document of the
-  remote and the format's rows of them (`remotecache.DropDocuments`, Q-REPO-720). `quader migrate` binds the same hook over format hooks
-  of its own session (`migrationDocuments`); composing them binds none of the process's hooks (Q-ARCH-1497).
+  remote and the format's rows of them (`remotecache.DropDocuments`, Q-REPO-720). `UpstreamChange.Address`, another `remote.url`, does the
+  same for a format with a `NameServer` (`dropsDocuments`, Q-REPO-85600). The drop runs in the update's transaction, which holds the lock
+  of the repository's settings until every row of the index is deleted: a fill of an index waits for it.
+  `quader migrate` binds the same hook over format hooks of its own session (`migrationDocuments`); composing them
+  binds none of the process's hooks (Q-ARCH-1497).
 - **Upstream test.** `UpstreamTest(ctx, name)` reads the saved repository from PostgreSQL and hands it to the prober;
   `UpstreamTestUnsaved(ctx, body)` runs the whole validation for `{format, remote}` and hands the result, with the inline password
   apart, to the prober. The prober is `upstream.Clients` ([proxy.md](proxy.md)).

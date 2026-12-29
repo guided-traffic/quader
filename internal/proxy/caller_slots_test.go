@@ -11,7 +11,6 @@ import (
 	dto "github.com/prometheus/client_model/go"
 
 	"github.com/guided-traffic/quader/internal/cluster"
-	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/remotecuration"
 )
@@ -298,7 +297,7 @@ func TestR_REPO_078_ACallerAtItsPartTakesNoBackgroundFetchOver(t *testing.T) {
 	if preempted(bg.ctx) {
 		t.Fatal("a caller at its part cancelled the background fetch")
 	}
-	f := kv.NewFlightKey(w.rem.id, "trickle", "")
+	f := w.rem.flightKey("trickle", "")
 	w.e.raiseTakeover(t.Context(), f, rq, &reqState{}) // the background fetch runs on another replica
 	if got := bus.all(); len(got) != 0 {
 		t.Fatalf("a caller at its part raised %v", got)

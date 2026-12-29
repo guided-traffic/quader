@@ -2412,7 +2412,7 @@ type RemovedDocuments struct {
 	Documents []RemovedDocument
 	Packages  PackageWriter
 	Data      any
-	Evidence  bool // a setting of catalog.Facts.UpstreamEvidence changed: every document went, and what was checked with the old value goes too (R-REPO-011, ADR-905)
+	Evidence  bool // a setting of catalog.Facts.UpstreamEvidence, or a name server's upstream address, changed: every document went, and what is of the old value goes too (R-REPO-011, ADR-905, Q-REPO-85600)
 }
 
 type RemovedDocument struct {
@@ -5981,7 +5981,7 @@ connections (Q-ARCH-14).
 | 6 | `deb_remote_coordinates` | the repository's id, as category 5 | Transaction-scoped: the fill of a Debian remote shares it before it records the suites and components a cached file is listed in, the parse of an index takes it exclusively before it writes the same records, so whichever commits second reads the other's rows ([formats/debian.md](formats/debian.md) R-DEB-025); works through a transaction-mode pooler |
 | 7 | `deb_remote_directory` | the id of the directory's row of `lock_names` | Transaction-scoped, exclusive: the writers of one release directory of a Debian remote (the fill of its release documents, their re-verification, the parse and the drop of an index the release lists) run one after the other ([formats/debian.md](formats/debian.md) R-DEB-020, R-DEB-023); works through a transaction-mode pooler |
 | 8 | `go_module_fold` | the id of the fold's row of `lock_names` | Transaction-scoped, exclusive: the commits of the module paths of one fold in a Go repository (a path and one that differs from it in case only) are checked one after the other ([formats/go.md](formats/go.md) R-GO-003, case confusion); works through a transaction-mode pooler |
-| 9 | `repository_settings` | the repository's id, as category 5 | Transaction-scoped, taken in ascending id order in one call (`cluster.LockSettings`) (a batch of R-REPO-014 takes those of all its entries in one call before its first entry), before any lock of the repository's row that is stronger than `FOR KEY SHARE`: whoever decided by the settings shares it to the commit (the pre-commit step of a first publish, a fill of a format whose documents are checked with settings, each removal of a run that goes by the repository's retention, [Q-ARCH-114060](#q-arch-114060--a-saved-retention-holds-for-the-next-removal-of-a-run)), a save and a deletion take it exclusively ([Q-ARCH-97070](#q-arch-97070--the-settings-of-a-repository-have-a-lock-of-their-own)); works through a transaction-mode pooler |
+| 9 | `repository_settings` | the repository's id, as category 5 | Transaction-scoped, taken in ascending id order in one call (`cluster.LockSettings`) (a batch of R-REPO-014 takes those of all its entries in one call before its first entry), before any lock of the repository's row that is stronger than `FOR KEY SHARE`: whoever decided by the settings shares it to the commit (the pre-commit step of a first publish, a fill of a format whose documents are checked with settings, a fill or a renewal of a format with a `NameServer` ([Q-REPO-85600](repositories-and-proxy.md#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now)), each removal of a run that goes by the repository's retention, [Q-ARCH-114060](#q-arch-114060--a-saved-retention-holds-for-the-next-removal-of-a-run)), a save and a deletion take it exclusively ([Q-ARCH-97070](#q-arch-97070--the-settings-of-a-repository-have-a-lock-of-their-own)); works through a transaction-mode pooler |
 
 - No category hashes its `objid`: a key that does not fit the `int4` range is bounded where it is
   made, as the identity of `repositories.id` is for categories 5, 6 and 9. A lock whose subject is a
@@ -6560,7 +6560,7 @@ The keys are shown with the default prefix `quader:`.
 
 `<ks>` is the keyspace: the first 12 hex digits of `system_state.keyspace_id` after its dashes are removed
 ([backup-and-restore.md](backup-and-restore.md) R-BAK-022), read from PostgreSQL at start-up. `<f>`
-is the lowercase hex SHA-256 of `repository id ‖ 0x00 ‖ canonical path ‖ 0x00 ‖ variant` (the id in decimal digits), the
+is the lowercase hex SHA-256 of `repository id ‖ 0x00 ‖ remote.url ‖ 0x00 ‖ canonical path ‖ 0x00 ‖ variant` (the id in decimal digits), the
 flight key of R-REPO-026. `<b>` is the lowercase hex of the first 16 bytes of the SHA-256 of the
 limiter's bucket key. `<t>` is the lowercase hex of the first 16 bytes of
 SHA-256(`"tokseen"` ‖ 0x00 ‖ `secret_sha256`), where `secret_sha256` is the stored hash of the
@@ -6755,7 +6755,7 @@ cross-replica lock (INV-11, Q-ARCH-6).
 ```go
 package cluster
 
-// FlightKey is <f> of R-ARCH-030; the only way to form one is NewFlightKey(repoID, path, variant).
+// FlightKey is <f> of R-ARCH-030; the only way to form one is NewFlightKey(repoID, upstream, path, variant).
 type FlightKey struct{ /* the 64 hex digits */ }
 
 // Outcome is "stored" (an entry or a negative entry exists now) or "failed" (the holder gave
@@ -17179,7 +17179,8 @@ Context: a save of a repository's settings and its deletion take the repository'
 that holds the row `FOR KEY SHARE`: by a foreign key (each row a publish, a fill or a job stores in the repository), and on purpose, by
 the pre-commit step of a first publish ([Q-ARCH-1118](#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there),
 [Q-REPO-624](repositories-and-proxy.md#q-repo-624--the-first-publishes-into-one-repository-share-their-checks-and-raise-the-claims-version-last))
-and a fill of a format with checked settings ([Q-REPO-720](repositories-and-proxy.md#q-repo-720--a-format-declares-the-settings-its-remotes-documents-are-checked-with-their-change-drops-the-documents)).
+and a fill of a format with checked settings ([Q-REPO-720](repositories-and-proxy.md#q-repo-720--a-format-declares-the-settings-its-remotes-documents-are-checked-with-their-change-drops-the-documents))
+or with a `NameServer` ([Q-REPO-85600](repositories-and-proxy.md#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now)).
 The update writes no key column, so PostgreSQL would let it take the weaker `FOR NO KEY UPDATE`. A wait that ran out answered `503
 database_timeout`, "the database did not answer in time", for what is Quader's own order; with an `Idempotency-Key`, which a delete may
 carry, a wait that ended as a lock's read as the first request still running.
@@ -17312,7 +17313,7 @@ creates is in no row the save reads.
 | Transaction | Takes, in this order |
 |---|---|
 | Pre-commit step of a first publish | `(4, 5)`, the repository locks (5), **its repository's settings shared**, the row `FOR KEY SHARE`; **the settings of the remote members and of the claims' repositories shared**, their rows `FOR KEY SHARE`; in the next stage the row by the raise of the claims version |
-| Fill whose documents are checked with settings | **the settings shared**, the row `FOR KEY SHARE`, the entry |
+| Fill whose documents are checked with settings; fill or renewal of a format with a `NameServer`, and RPM's record of a root ([Q-REPO-85600](repositories-and-proxy.md#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now)) | **the settings shared**, the row `FOR KEY SHARE`, the entry or the root |
 | A removal of `maven-sweep` or `oci-sweep` ([Q-ARCH-114060](#q-arch-114060--a-saved-retention-holds-for-the-next-removal-of-a-run)) | the package's row, **the settings shared**, for the installation's OCI retention its row `FOR SHARE`, the files |
 | A batch of `remote-cache-cleanup` | **the settings shared**, the files or the entries |
 | Update, delete of a local or remote repository, retiring a well-known one | for a virtual repository, and for the delete of one that a virtual repository lists, `(4, 1)` and the repository locks (5); the project; **the settings exclusively**; the row `FOR NO KEY UPDATE` |

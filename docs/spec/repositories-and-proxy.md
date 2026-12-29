@@ -684,6 +684,11 @@ Priority: **MVP** · Covers: REPO-054, RMT-002, API-054
   the repository and the rows the format read from them (Q-REPO-720). The next request reads the upstream anew; while it fails, nothing
   checked with the old value is served, also not stale. Cached artifacts are kept. Debian's, RPM's and apk's keys need no drop: each
   stored index is checked again with the keys in force (Q-REPO-721).
+- Another `remote.url` MUST do the same for a format with a `NameServer` (apk, Conda, CRAN, Debian, Helm, RPM): the shadowing check reads
+  names from the stored indexes ([Q-REPO-85600](#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now)). Until
+  the new address answered the remote serves no index, also not a stale one. A fill or a renewal fetched from an address the repository
+  has left stores nothing and answers `503 unavailable` with `Retry-After: 1`; a replica asks the new address once it has applied the
+  change (R-ARCH-018), and answers so until then.
 - **Two counters** (Q-REPO-45790). Every stored change raises `config_version`, the `ETag`. Every one but a change of only
   `description` and `adminNotes` also raises `serving_version`: it can alter what the repository serves. The built index of a
   virtual repository, and of a remote with rules, is made from the `serving_version` of the repositories it reads, and an update
@@ -691,16 +696,16 @@ Priority: **MVP** · Covers: REPO-054, RMT-002, API-054
   [formats/debian.md](formats/debian.md) R-DEB-026, [formats/rpm.md](formats/rpm.md) R-RPM-021,
   [formats/conda.md](formats/conda.md) R-CONDA-018). A member of the document counts as one that alters what is served unless it
   is proven not to.
-- An update and a delete wait for the writes that decided by the repository's settings and are about to commit: a first publish in its
-  pre-commit step (R-REPO-048), a fill whose documents are checked with settings (Q-REPO-720). They go before every such write that
-  comes after them. They do not wait for a transaction only because it stores something in the repository (Q-ARCH-97070). They still
-  wait for a transaction that holds the repository's row for a reason of its own, among them: a grant or an account being written, a change of its
-  claims or keys, the save of a virtual repository that lists it, the start of an upload, a row of the download queue, the clean-up of
-  a remote's cache, a Debian remote's fill while it records a release. Two wait for every write open in the repository: the update of a
-  local repository whose uploads hold a setting to their commit (RPM's folder depth, [formats/rpm.md](formats/rpm.md) Q-RPM-45;
-  Debian's architectures, [formats/debian.md](formats/debian.md) R-DEB-009) and the delete of a virtual repository, which removes its
-  row. One whose wait passes `database.request_statement_timeout` MUST answer 503
-  `repository_busy` with `Retry-After` and store nothing (Q-ARCH-41250).
+- An update and a delete wait for the writes that decided by the repository's settings and are about to commit: a first publish in
+  its pre-commit step (R-REPO-048), a fill whose documents are checked with settings (Q-REPO-720), a fill or a renewal of a format
+  with a `NameServer` (Q-REPO-85600). They go before every such write that comes after them. They do not wait for a transaction only
+  because it stores something in the repository (Q-ARCH-97070). They still wait for a transaction that holds the repository's row
+  for a reason of its own, among them: a grant or an account being written, a change of its claims or keys, the save of a virtual
+  repository that lists it, the start of an upload, a row of the download queue, the clean-up of a remote's cache, a Debian remote's
+  fill while it records a release. Two wait for every write open in the repository: the update of a local repository whose uploads
+  hold a setting to their commit (RPM's folder depth, [formats/rpm.md](formats/rpm.md) Q-RPM-45; Debian's architectures,
+  [formats/debian.md](formats/debian.md) R-DEB-009) and the delete of a virtual repository, which removes its row. One whose wait
+  passes `database.request_statement_timeout` MUST answer 503 `repository_busy` with `Retry-After` and store nothing (Q-ARCH-41250).
 - `PUT` never creates a repository; a missing key answers 404.
 - A repository of the project `upstream` takes a merge patch of the members an administrator sets (R-REPO-069) and answers 422
   with the reason `managed` at every other member it changes; its `PUT` answers 409 `managed_by_product`.
@@ -2114,9 +2119,11 @@ and 2 read each path, step 5 probes them in turn, and the first that is served d
 undetermined and none served (Cargo: a crate's index file also with every `_` written `-`, and for a name of two or more `_` the crate
 at the upstream's API, formats/cargo.md R-CARGO-018).
 
-A format without a package document (Debian, Helm, Conda, apk, CRAN) is asked through its `NameServer` instead, per pair (V, R), from the rows of the
+A format without a package document (Debian, RPM, Helm, Conda, apk, CRAN) is asked through its `NameServer` instead, per pair (V, R), from the rows of the
 indexes R holds ([Q-REPO-270](#q-repo-270--a-format-without-a-package-document-answers-the-shadowing-check-from-its-index-rows-in-the-scope-of-the-virtual-repository));
 `Register` refuses such a format with the classes `remote` and `virtual` that has none ([architecture.md](architecture.md) Q-ARCH-1342).
+The indexes are those of the address R has now: another `remote.url` drops them with their rows, and what was fetched from an address R has
+left is not stored ([Q-REPO-85600](#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now)).
 A scope R has not read yet enqueues its fill through the background path, and the check asks again while the fill runs (after
 50 ms, each pause doubled up to 1 s) until it has settled the scope, at most 10 s: the first publish waits for one fill, as a format
 with a package document waits for its one probe. A scope still unread after that, and a failing answer, is undetermined with
@@ -2326,7 +2333,8 @@ sequenceDiagram
 - Not checked: a write of the product (the reconcile, R-REPO-067, and the address of a well-known repository set or reset under
   R-REPO-069), switching off, a claim added (the warning `claim_overlaps` marks one that overlaps), every member of a remote member's
   `remote` section but `url`, and its format settings (another credential, header, client certificate or format setting can open other
-  names of the same upstream; another outbound proxy or source network is another way to the same address), and a change of a remote's
+  names of the same upstream; another outbound proxy or source network is another way to the same address; an index the remote read with
+  the credential or the headers before stays what a `NameServer` answers from until it is renewed), and a change of a remote's
   delivery rules: a name whose block is lifted is offered beside the local one where no claim covers it (H-10).
 
 Acceptance criteria (`npm-all` = [`npm-local`, `npm-remote`], `nuget-all` = [`nuget-local`,
@@ -3146,9 +3154,9 @@ R-CUR-017). Clients cannot deploy into it. Every setting below is a member of th
   section: they live in the limits of its place ([usage-and-limits.md](usage-and-limits.md) R-LIM-015, R-LIM-032) and in the
   settings page's closed section **Download limits** ([api-and-ui.md](api-and-ui.md) R-UI-180).
 - `url` is stored normalized (scheme and host lower case, default port removed, an empty path as
-  `/`). An omitted `url` takes the format's default preset (R-REPO-062); a format without presets makes it required
-  (422 `url_no_userinfo`). The upstream request for a canonical path is derived from it by the
-  format plug-in. A plain `http` URL is accepted with the warning `plain_http_upstream`. A URL that
+  `/`), and an address whose stored text would read back as another is refused as no valid URL. An omitted
+  `url` takes the format's default preset (R-REPO-062); a format without presets makes it required
+  (422 `url_no_userinfo`). The upstream request for a canonical path is derived from it by the format plug-in. A plain `http` URL is accepted with the warning `plain_http_upstream`. A URL that
   points at a denied address is accepted too: the refusal is `egress_denied` at the first request
   (R-REPO-038).
 - The stored section is canonical: every member of the table is present, with the default where the
@@ -3927,8 +3935,9 @@ cluster, not one per request (INV-11). Since 2026-10-28 the cross-replica part i
 behind `kv.FlightLock` ([architecture.md](architecture.md) R-ARCH-033, Q-ARCH-6), not a
 PostgreSQL advisory lock. The protocol:
 
-1. **Flight key.** (repository id, canonical path, variant). `<f>`, the lowercase hex SHA-256 of
-   `repository id 0x00 path 0x00 variant` (the id in decimal digits), names the flight in Valkey: the lock
+1. **Flight key.** (repository id, upstream address, canonical path, variant). `<f>`, the lowercase hex SHA-256 of
+   `repository id 0x00 remote.url 0x00 path 0x00 variant` (the id in decimal digits, the address as it is stored), names the flight in
+   Valkey, so a request joins no fetch of another address (Q-REPO-85600): the lock
    `quader:<ks>:lock:fetch:v1:<f>` and the outcome channel `quader:<ks>:fill:v1:<f>`
    ([architecture.md](architecture.md) R-ARCH-030). The full hash leaves no collision case
    (Q-ARCH-7).
@@ -4263,7 +4272,8 @@ Acceptance criteria (`metadataTtlSeconds: 60`):
 Priority: **MVP** · Covers: RMT-020
 
 - An upstream 404 or 410 for (R, path, variant) MUST be remembered for `notFoundTtlSeconds`; during
-  that period requests answer 404 without contacting the upstream. Either 404 is the one of a missing or hidden resource
+  that period requests answer 404 without contacting the upstream. It counts for the `remote.url` that answered and for no other
+  (Q-REPO-85600). Either 404 is the one of a missing or hidden resource
   ([authorization.md](authorization.md) R-AUTHZ-016). `0` disables negative caching. No
   other status is cached negatively (R-REPO-029), and what Quader itself refused of an upstream's answer is no negative entry: each
   replica remembers it for 5 minutes on its own (R-REPO-040). Only requests that passed the cache-fill check
@@ -4301,8 +4311,9 @@ Priority: **MVP** · Covers: RMT-020
   **Valkey lost its data**: one more upstream request per path. Neither case changes an answer that
   the upstream would give.
 - Negative entries are never deleted to invalidate them: invalidations take effect in the readers
-  (R-REPO-045), and a change of the upstream identity is such an invalidation (R-REPO-011). The
-  entries of a deleted repository expire on their own; repository ids come from an identity column
+  (R-REPO-045), and a change of the upstream identity is such an invalidation (R-REPO-011). An entry of
+  another `remote.url` is not found, since `<f>` holds the address. The entries of a deleted repository expire
+  on their own; repository ids come from an identity column
   and are never handed out again (R-REPO-013).
 - Requests refused by patterns or claims never reach the upstream and create no negative entry.
 - Negative entries are not part of a backup. A restore starts without any, because it moves the
@@ -4378,7 +4389,8 @@ Outcome classification:
   detail=upstream-gone`, then `quader; hit; detail=upstream-gone` while the negative entry stands),
   on its cache view and as a contribution to virtual merges, beyond `cache.maxStaleSeconds`: the
   bound waits for a newer copy, and the upstream has none. A later 2xx for the document clears the
-  mark and replaces the copy.
+  mark and replaces the copy. For a format with a `NameServer` the answer of an address the repository has left marks nothing and is the
+  `503` of R-REPO-011 (Q-REPO-85600).
 - **Gone packages.** When the marked document is the package document of package n (the path the
   format registers, R-REPO-003), n is gone from R. What R holds of n stays served; a request for
   anything of n that R does not hold MUST answer 404 without an upstream request, and R asks its
@@ -16071,6 +16083,9 @@ the upstream's identity only invalidates (R-REPO-045), and an invalidated docume
 **Choice:** (a). The remote-cache cleanup's hook drops the rows (`RemovedDocuments.Evidence`), and the format drops what it keeps beside
 the documents that the old value checked (Hex's key lists). **Applied in the spec:** R-REPO-011.
 
+**Extended on 2026-12-29** by [Q-REPO-85600](#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now):
+another `remote.url` drops the documents of a format with a `NameServer` the same way.
+
 ### Q-REPO-721 · Only Hex declares settings its documents are checked with
 
 Status: **Decided by the development agent on 2026-12-21** (package HEX-REPLACE) — selected from the options below; it stands until the
@@ -16105,6 +16120,10 @@ Context: the update locks the repository's row and then deletes the entries; a f
 
 **Choice:** (a). Since 2026-12-29 the fill shares the lock of the repository's settings before that key share, and the update takes it
 exclusively ([Q-ARCH-97070](architecture.md#q-arch-97070--the-settings-of-a-repository-have-a-lock-of-their-own)). **Applied in the spec:** R-REPO-011.
+
+**Extended on 2026-12-29** by [Q-REPO-85600](#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now):
+the fills and renewals of a format with a `NameServer` share the lock of the settings and take the row too, and compare the address
+(`holdRepository`).
 
 ### Q-REPO-723 · A constant answer reads no credential
 
@@ -18255,6 +18274,56 @@ flowchart LR
 
 **Applied in the spec:** R-REPO-014, R-ARCH-017, Q-ARCH-97070.
 
+### Q-REPO-85600 · What a name server reads is of the address the remote has now
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-SHADOWOLDEVIDENCE-1) — selected from the options below; it stands
+until the owner objects. **Built:** `UpstreamChange.Address` of [secrets_store.go](../../internal/repository/secrets_store.go),
+`dropsDocuments` of [upstream_evidence.go](../../internal/app/upstream_evidence.go), `AddressBound` of
+[types.go](../../internal/proxy/types.go) and its `Remote.flightKey`, `holdRepository` of
+[metadata.go](../../internal/proxy/metadata.go), `unsettled` and `record` of
+[remote_store.go](../../internal/formatdata/deb/remote_store.go), `PutRemoteRoot`, `MarkRemoteRootAbsent` and `DropRemoteTree` of
+[rpm/remote.go](../../internal/formatdata/rpm/remote.go). Tests: `TestR_REPO_011_AnUpdateSaysWhetherTheAddressChanged`,
+`TestR_REPO_011_AnotherAddressDropsTheDocumentsOfAFormatWithANameServer` (unit),
+`TestR_REPO_048_AnAnswerOfAnAddressTheRepositoryLeftIsNotStored` and `TestR_REPO_028_A404CountsForTheAddressThatAnsweredIt`
+(integration, `proxy`), one subtest in the area of each of the six formats,
+and one of the whole path in `virtual`.
+
+Context: a format with a `NameServer` answers the shadowing check from the indexes a remote stores (Q-REPO-270). R-REPO-011 says that what
+the old upstream said is no evidence about the new one. An invalidation marks the stored indexes as expired and leaves them and their rows
+in place.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Another `remote.url` drops the stored indexes and their rows in the update's transaction, for a format with a `NameServer` (chosen) | One condition in the hook of Q-REPO-720 and the droppers that exist; no stamp, no migration; holds for a configuration change and a first publish alike | One read and parse of the index after an address change; until it succeeded the remote serves no index |
+| (b) Each index carries the configuration it was read with, and each name server compares | Covers every member of `remote` | A stamp and a comparison in six stores; `config_version` moves with every save, so each save would unread the index |
+| (c) Drop at every change after which R-REPO-011 invalidates | Covers credentials and headers | Every rotation of a password takes the index of the same upstream |
+| (d) The check reads the upstream's index itself each time | Covers the index's age too | Requests at every save; a large index does not fit the check's time |
+
+**Choice:** (a), and the address is the member compared: `remote.url` as it is stored, before and after. It is compared as text, so it is
+stored in the spelling that reads back as itself, and an address that has none is refused (`normalizeUpstreamURL`). A document that cannot
+be read counts as changed. Three parts belong to it:
+
+- **A document fetched from an address the repository has left is not stored.** The fill and the renewal of such a format share the
+  lock of the repository's settings and take its row `FOR KEY SHARE` before the entry (Q-REPO-722) and compare the address their
+  request was built from. A difference is `503 unavailable` with `Retry-After: 1`, and no stored copy is served in its place. RPM
+  stores a pair of `repomd.xml` and its signature beside the engine's fill, so it makes the same comparison there. A package file is
+  stored whichever address served it, as the stored ones are kept.
+- **A `404` counts for the address that answered it.** The flight key holds the address (R-REPO-026), for every format: a request finds
+  only a negative entry of its own address and joins only a fetch of it. A `404` for a stored document of a format with a `NameServer`
+  makes the comparison above before it marks the document gone. The address stands in the key and not in a condition of each reader, so
+  no format and no update has anything to do for it.
+- **What a format keeps beside its documents names its address.** Debian's release and `absent` records stay with the change and settle a
+  directory only at the address they were fetched from; recording a release of the address in force deletes the directory's records of
+  others. RPM drops every root and each record of a root the upstream lacks, and records such a root only for the address in force.
+
+Rows of a Debian index stay valid by the index's hash: an archive with the same bytes needs no second parse. Formats without a `NameServer`
+keep their documents, invalidated (R-REPO-011). An index read with other credentials or headers stays (H-10), and an index has no greatest
+age for the check (H-5204).
+
+**Applied in the spec:** R-REPO-011, R-REPO-026, R-REPO-028, R-REPO-029, R-REPO-048, H-10, H-5204; [architecture.md](architecture.md)
+R-ARCH-030, R-ARCH-033; [formats/debian.md](formats/debian.md) R-DEB-019, R-DEB-023, Q-DEB-41,
+Q-DEB-45090; [formats/rpm.md](formats/rpm.md) R-RPM-018, Q-RPM-70.
+
 ## What this does not cover
 
 ### H-4 · Malicious content from a legitimate upstream
@@ -18339,7 +18408,7 @@ remains, live with the MVP:
   `@acme/` name not yet published, or one only the deleted repository held) reaches the remote members unasked. Every member of a
   remote member's `remote` section but `url` (a credential, a header, a client certificate, the outbound proxy and the source network
   among them), its format settings, and the address of a well-known repository changed under **Upstream registries** or by the product,
-  ask nothing.
+  ask nothing. A format with a `NameServer` answers from an index read with other credentials or headers until the remote renews it.
 - **Unclaimed past the limit.** The first publish of a name into a repository that holds 10,000 automatic claims claims nothing, so a
   public package registered later under that name is offered beside it
   ([H-5045](../security/repository-model.md#h-5045--a-name-first-published-at-the-bound-of-the-automatic-claims-is-not-claimed)). A manual claim of a prefix is always accepted and
@@ -18535,11 +18604,11 @@ which would need Valkey for every fetch; the last ends with H-5145.
 
 ### H-5204 · The shadowing check does not renew an index a remote has stored
 
-Component: the shadowing check of a format whose indexes stand beside the packages (R-REPO-048, `NameIndexer`: apk, Conda). Subject: a first
-publish of a name that the upstream lists since the remote last fetched that directory's index. Live with APK-5 and CONDA-10. A stored index
-counts as read whatever its age: the check asks the upstream only for a directory of which the remote stores no index. The name is not found
-and the publish passes without the confirmation. What makes it real: a directory no client reads through the remote, whose index a first
-publish stored, or a remote nobody reads for a while, a disabled one included: the change
-that enables it reads its stored indexes as they are; a client's read of the directory renews its index once the remote's period is over
-(`metadataTtlSeconds`). Nor is a directory asked for again that the replica remembers as one the upstream lacks, until that note ends
-(`notFoundTtlSeconds`, 24 h at most): a name of a directory the upstream gained meanwhile is not found on that replica.
+Component: the shadowing check of a format with a `NameServer` (R-REPO-048: apk, Conda, CRAN, Debian, Helm, RPM). Subject: a first
+publish of a name that the upstream lists since the remote last fetched the index that would name it. Live for each of them. A stored index
+of the address the remote has now counts as read whatever its age: the check asks the upstream only for an index the remote does not store.
+The name is not found and the publish passes without the confirmation. What makes it real: an index no client reads through the remote, which
+a first publish had stored, or a remote nobody reads for a while, a disabled one included: the change
+that enables it reads its stored indexes as they are; a client's read of the index renews it once the remote's period is over
+(`metadataTtlSeconds`). For apk and Conda, nor is a directory asked for again that the replica remembers as one the upstream lacks, until
+that note ends (`notFoundTtlSeconds`, 24 h at most): a name of a directory the upstream gained meanwhile is not found on that replica.

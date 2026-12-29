@@ -207,7 +207,7 @@ func (j *RemoteJobs) mirrorRelease(ctx context.Context, up discover.Upstream, in
 			return notedRefusal(err)
 		}
 		if !ok {
-			return nil, noteSuiteUnavailable, j.Store.RecordAbsent(ctx, repoID, dir)
+			return nil, noteSuiteUnavailable, j.Store.RecordAbsent(ctx, repoID, dir, up.Base().String())
 		}
 		if err := j.verifyPair(ctx, up, info, repoID, dir, doc); err != nil {
 			return nil, "", err

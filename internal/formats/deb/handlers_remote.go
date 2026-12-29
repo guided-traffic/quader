@@ -210,7 +210,7 @@ func (f *Format) absentOnMissing(ctx context.Context, rq *formats.Request, st Re
 		return err
 	}
 	if _, _, oerr := f.metadata(ctx, rq, st, rp.dir, joinDir(rp.dir, other)); isNotFound(oerr) {
-		if aerr := st.RecordAbsent(ctx, rq.RepoRef().ID, rp.dir); aerr != nil {
+		if aerr := st.RecordAbsent(ctx, rq.RepoRef().ID, rp.dir, upstreamURL(rq)); aerr != nil {
 			return aerr
 		}
 	}

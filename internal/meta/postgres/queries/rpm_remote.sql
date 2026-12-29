@@ -164,7 +164,8 @@ SELECT r.class::text AS class, r.format::text AS format, r.key::text AS key, p.k
  WHERE r.id = sqlc.arg(repo_id)::bigint;
 
 -- name: RpmRemoteDropRepo :exec
--- A restore without the remote caches drops the snapshots of a remote, and with them their rows (R-BAK-008).
+-- A restore without the remote caches drops the snapshots of a remote, and with them their rows (R-BAK-008); so does another upstream
+-- address (R-RPM-018).
 DELETE FROM rpm_remote_roots WHERE repo_id = sqlc.arg(repo_id)::bigint;
 
 -- name: RpmDescribeFiles :many

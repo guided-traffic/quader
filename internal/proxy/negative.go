@@ -70,7 +70,7 @@ func (n *negatives) lookup(ctx context.Context, rem Remote, path, variant string
 	if ttl <= 0 {
 		return negEntry{}, false
 	}
-	f := kv.NewFlightKey(rem.id, path, variant)
+	f := rem.flightKey(path, variant)
 	key := negKey{repo: rem.id, f: f.String()}
 	if v, ok := n.l1.Get(key); ok {
 		if n.valid(rem.id, path, ttl, v) {
@@ -104,7 +104,7 @@ func (n *negatives) record(ctx context.Context, rem Remote, path, variant string
 	if ttl <= 0 {
 		return nil
 	}
-	f := kv.NewFlightKey(rem.id, path, variant)
+	f := rem.flightKey(path, variant)
 	v := negEntry{status: status, sentAt: sentAt}
 	n.l1.Set(negKey{repo: rem.id, f: f.String()}, v)
 	if n.store == nil {

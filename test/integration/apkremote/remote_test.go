@@ -5,7 +5,8 @@
 // against them and stored, a package whose bytes differ from its index refused with nothing stored, an index another key signs refused,
 // a change of apk.upstreamKeys that verifies the stored index again and fetches one the new keys do not verify, an OpenWrt feed signed with an ECDSA P-256 key (openwrt_test.go),
 // the connection test's stage Signature with the right and a wrong key, saved and unsaved, and a first lookup that names the directory a
-// read of the index takes, and that read (R-CUR-007). The adapter's refusals, the probe's verdict, the catalogue, the mirror and the
+// read of the index takes, and that read (R-CUR-007), and another upstream address, which drops the indexes and their rows (R-REPO-048).
+// The adapter's refusals, the probe's verdict, the catalogue, the mirror and the
 // delivery rules are the unit tests' and the kit's (internal/formats/apk). The stub runs in the test process on plain HTTP and the installation admits its loopback
 // address as an operator would; packages of about 600 bytes, indexes of under 1 KiB.
 //
@@ -22,6 +23,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
+	"github.com/guided-traffic/quader/internal/formats"
 	_ "github.com/guided-traffic/quader/internal/formats/all"
 	"github.com/guided-traffic/quader/test/apkstub"
 	"github.com/guided-traffic/quader/test/integration/testenv"
@@ -241,6 +243,21 @@ func TestR_APK_015_R_APK_016_ARemoteStoresWhatItsKeysAndIndexesVouchFor(t *testi
 		}
 		if n := e.gets(main); n != asked+1 {
 			t.Errorf("the stub served the main index %d times, want %d: the new index is fetched once", n, asked+1)
+		}
+	})
+
+	t.Run("R-REPO-048 another upstream address drops the indexes and their rows with the update", func(t *testing.T) {
+		e := e.at(t)
+		e.create("apk-moved", "a")
+		if a := e.get("apk-moved", main); a.Status != http.StatusOK {
+			t.Fatalf("the index: %d", a.Status)
+		}
+		id := e.st.Number(`SELECT id FROM repositories WHERE key = 'apk-moved'`)
+		e.st.NamesAfterMove(e.r, e.admin, "apk-moved", formats.NameQuery{
+			Remote: formats.RepoRef{ID: id, Format: "apk"}, Name: libfoo.Name, Path: libfoo.File(),
+		}, testenv.NameServed, func() testenv.Answer { return e.get("apk-moved", tool.File()) })
+		if n := e.rows("apk_remote_indexes", "apk-moved") + e.rows("apk_remote_entries", "apk-moved"); n != 0 {
+			t.Errorf("%d rows of the index of the address before", n)
 		}
 	})
 

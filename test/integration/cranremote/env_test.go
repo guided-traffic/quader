@@ -5,7 +5,8 @@
 // that is 404, revalidated with its ETag and served in its three forms from one fetch; an absence remembered; an index that does not
 // parse kept out; a file fetched once and held to its entry's MD5sum or SHA256; a file of Archive/ or below an entry's Path stored once
 // at its directory, unchecked where no entry names it; Meta/archive.rds joined with the stored versions, or the stored ones alone where
-// the upstream has none; the purge of a restore. The parsers, the served entries, the catalogue, the probe and the kit's delivery checks
+// the upstream has none; another upstream address, which drops the index (R-REPO-048); the purge of a restore.
+// The parsers, the served entries, the catalogue, the probe and the kit's delivery checks
 // are the unit tests' and the kit's (internal/formats/cran). The stub runs in the test process on TLS as cran.localhost; the replica
 // reaches it through app.Options.DialOverride, and the egress rules admit the loopback address it listens on, as an operator would.
 // Packages of 300 to 700 bytes.

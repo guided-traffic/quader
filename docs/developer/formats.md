@@ -367,10 +367,12 @@ task itself ([cleanup.go](../../internal/remotecache/cleanup.go), `cleanEntries`
 repository, in the batch's transaction, it binds the writer and the data port as above and calls the remote adapter's `DropDocumentRows`
 when the format has one (storage.md R-STOR-045, Q-STOR-787). A Debian index stored as a by-hash file reaches the same drop through
 `OnItemsRemoved` of the file part ([deb/remote_rows.go](../../internal/formats/deb/remote_rows.go)). An update that changes a setting the
-format names in `Facts.UpstreamEvidence` reaches it too, through `remotecache.DropDocuments` in the update's transaction, with every
+format names in `Facts.UpstreamEvidence`, or the upstream address of a format with a `NameServer`, reaches it too, through `remotecache.DropDocuments` in the update's transaction, with every
 document of the remote and `RemovedDocuments.Evidence` set: the format drops as well what it keeps beside the documents that the old value
-checked (Hex's key lists), and the fills of such a format share the lock of the repository's settings and take its row before the entry (`proxy.SettingsChecked`,
-repositories-and-proxy.md Q-REPO-720, Q-REPO-722).
+checked or the old address answered (Hex's key lists, RPM's roots), and the fills of such a format share the lock of the repository's settings
+and take its row before the entry (`proxy.SettingsChecked`, `proxy.AddressBound`, repositories-and-proxy.md Q-REPO-720, Q-REPO-722,
+Q-REPO-85600). A format with a `NameServer` that keeps facts of its upstream outside the engine's documents stores them with the address,
+or drops them here.
 
 ```mermaid
 flowchart LR

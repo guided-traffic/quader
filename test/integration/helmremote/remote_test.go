@@ -18,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/backup/fixup"
 	"github.com/guided-traffic/quader/internal/config"
 	helmdata "github.com/guided-traffic/quader/internal/formatdata/helm"
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/helm"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -51,6 +52,7 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	e.stub.Huge("huge", helm.MaxDocumentBytes+1)
 	e.repo("helm-remote", "stable")
 	e.repo("helm-huge", "huge")
+	e.repo("helm-moved", "stable")
 	// R-HELM-015: an account; the archive is on the CDN host, which gets no credential.
 	private := helmstub.Chart{Name: "private-app", Version: "1.0.0", Body: chart(t, "private-app", "1.0.0", "g"), Host: helmstub.CDNHost}
 	e.stub.SetCharts("private", private)
@@ -408,6 +410,17 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 		}
 		if n := e.requests(helmstub.KindProv, "/signed/"+unsigned.File()+".prov"); n != 1 {
 			t.Errorf("the stub was asked for the unsigned chart's .prov %d times, want once", n)
+		}
+	})
+
+	t.Run("R-REPO-048 another upstream address drops the index and its rows with the update", func(t *testing.T) {
+		e := e.at(t)
+		index(t, e.get("helm-moved", "index.yaml"))
+		id := e.repoID("helm-moved")
+		e.st.NamesAfterMove(e.r, e.admin, "helm-moved", formats.NameQuery{Remote: formats.RepoRef{ID: id, Format: helm.ID}, Name: "acme-nowhere"}, testenv.NameNotServed,
+			func() testenv.Answer { return e.get("helm-moved", helm.ArchivePath("podinfo", "1.0.0")) })
+		if n := e.count("helm_remote_entries", "helm-moved"); n != 0 {
+			t.Errorf("%d rows of the index of the address before", n)
 		}
 	})
 

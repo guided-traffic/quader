@@ -673,6 +673,10 @@ func replacedDetails(r formats.ReplacedFile) map[string]any {
 // (catalog.Facts.UpstreamEvidence) has its fills take the repository's row before the entry.
 func (a *adapter) ChecksWithSettings() bool { return len(a.f.Descriptor().UpstreamEvidence) > 0 }
 
+// BoundToAddress implements [proxy.AddressBound]: the shadowing check reads the names an upstream serves from the documents a remote of a
+// format with a [formats.NameServer] stored, so they are of the address the remote has now (R-REPO-048).
+func (a *adapter) BoundToAddress() bool { return a.caps.Names != nil }
+
 // ExpectsType implements [proxy.ExpectedTypes] over the format's [formats.RemoteAdapter].
 func (a *adapter) ExpectsType(path, mediaType string) bool {
 	return a.ra.ExpectsType(formats.Path{Path: path}, mediaType)

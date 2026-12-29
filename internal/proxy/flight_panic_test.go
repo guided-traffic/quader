@@ -77,7 +77,7 @@ func TestR_ARCH_028_APanicUnderARemotesFetchEndsTheFlightNotTheReplica(t *testin
 			}
 		}
 		rq := Request{Remote: Remote{id: 1}, Path: "pkg/a", Kind: Metadata, Adapter: panickingAdapter{}}
-		f := kv.NewFlightKey(1, rq.Path, rq.Variant)
+		f := rq.Remote.flightKey(rq.Path, rq.Variant)
 		key = f.String()
 		fl, leader := e.joinOrLead(key, nil, "")
 		if !leader {
@@ -104,7 +104,7 @@ func TestR_ARCH_028_APanicUnderARemotesFetchEndsTheFlightNotTheReplica(t *testin
 		e, _ := panicEngine(t)
 		release := make(chan struct{})
 		rq := Request{Remote: Remote{id: 1}, Path: "pkg/b", Kind: Metadata, Adapter: heldPanic{release: release}}
-		key := kv.NewFlightKey(1, rq.Path, rq.Variant).String()
+		key := rq.Remote.flightKey(rq.Path, rq.Variant).String()
 		var wg sync.WaitGroup
 		results := make([]flightResult, 2)
 		start := func(i int) {
@@ -143,7 +143,7 @@ func TestR_ARCH_033_APanicUnderTheFlightLockGivesTheHoldBack(t *testing.T) {
 		released = append(released, o)
 	}
 	rq := Request{Remote: Remote{id: 1}, Path: "pkg/c", Kind: Metadata, Adapter: panickingAdapter{}}
-	f := kv.NewFlightKey(1, rq.Path, rq.Variant)
+	f := rq.Remote.flightKey(rq.Path, rq.Variant)
 	key := f.String()
 	fl, _ := e.joinOrLead(key, nil, "")
 	e.runFlight(t.Context(), f, key, fl, rq, &reqState{}) // a panic escaping here fails the test

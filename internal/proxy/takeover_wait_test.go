@@ -264,7 +264,7 @@ func TestR_REPO_078_AClientWaitsForABackgroundFetchThatIsAlmostDone(t *testing.T
 
 	t.Run("R-REPO-078 a client of another replica waits as one of its own does", func(t *testing.T) {
 		w := newWaitWorld(t, almost, true)
-		w.e.onTakeover([]string{kv.NewFlightKey(w.rem.id, "file", "").String()}, false)
+		w.e.onTakeover([]string{w.rem.flightKey("file", "").String()}, false)
 		if d := w.timers.started(); len(d) != 1 {
 			t.Fatalf("%d waits began, want one", len(d))
 		}

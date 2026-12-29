@@ -91,9 +91,11 @@ The floor holds one upstream to its own past; it says nothing of another. Who ma
 |---|---|
 | The first verified release of the new address | written anew: that address, that date |
 | An older release of the new address after it | refused, as before |
-| A release fetched from the old address that arrives after the change | not stored, not recorded |
-| The stored release of the old address, verified again | does not move it |
+| A release fetched from the old address that arrives after the change | not stored, not recorded; the client gets `503` |
+| The recorded release of the old address, verified by a request that began before | does not move it |
 
+The stored documents of the old address go with the change, and the shadowing check counts only the records of the new one
+([Q-REPO-85600](../spec/repositories-and-proxy.md#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now)).
 Until that first release, an older signed release of the new address is taken, as in a new repository. Integration test:
 `TestR_DEB_019_TheRollbackFloorBelongsToTheAddressItWasVerifiedFrom`.
 

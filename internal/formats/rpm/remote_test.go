@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -226,7 +227,7 @@ func TestR_RPM_017_ARefusalEndsWithTheStateTheRemoteHolds(t *testing.T) {
 		t.Fatal(err)
 	}
 	pair := fetchedPair{repoMD: stored.RepoMD, sig: stored.Signature, repoMDSum: stored.RepoMDSHA256, sigSum: stored.SignatureSHA256, fetchedAt: time.Now().Add(time.Hour)}
-	got, _, err := takeSnapshot(context.Background(), twinOf(h), h.Ref().ID, remoteRoot, keys, func(context.Context) (fetchedPair, error) { return pair, nil })
+	got, _, err := takeSnapshot(context.Background(), twinOf(h), h.Ref().ID, "https://rpm.example.com/", remoteRoot, keys, func(context.Context) (fetchedPair, error) { return pair, nil })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -272,7 +273,7 @@ func TestR_RPM_017_AnExpiredKeyVerifiesTheMetadataOfAnArchive(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, _, err = takeSnapshot(context.Background(), twinOf(h), h.Ref().ID, remoteRoot, keys, fetch)
+		_, _, err = takeSnapshot(context.Background(), twinOf(h), h.Ref().ID, "https://rpm.example.com/", remoteRoot, keys, fetch)
 		return err
 	}
 	for _, c := range []struct {
@@ -426,6 +427,10 @@ type offlineUpstream struct {
 }
 
 func (offlineUpstream) Settings() json.RawMessage { return nil }
+
+func (offlineUpstream) Base() *url.URL {
+	return &url.URL{Scheme: "https", Host: "rpm.example.com", Path: "/"}
+}
 
 func (u offlineUpstream) Document(_ context.Context, p, _ string) ([]byte, bool, error) {
 	if b, ok := u.docs[p]; ok {

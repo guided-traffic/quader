@@ -265,7 +265,7 @@ func TestCollapse(t *testing.T) {
 		// closes, so nothing extends or releases the lock and its key expires by itself.
 		holderVK, _ := e.valkeyClient("holder", vkReal)
 		holder := kv.NewFlightLock(holderVK, kv.FlightLockOptions{TTL: ttl, PollInterval: 100 * time.Millisecond})
-		h, ok, err := holder.Acquire(context.Background(), kv.NewFlightKey(rem.ID(), path, ""))
+		h, ok, err := holder.Acquire(context.Background(), kv.NewFlightKey(rem.ID(), rem.Settings.URL, path, ""))
 		if err != nil || !ok || h == nil {
 			t.Fatalf("Acquire: %v %v", ok, err)
 		}

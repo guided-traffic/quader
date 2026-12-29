@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/backup/tables"
+	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -81,10 +83,25 @@ func (s *Store) RemoteRoot(ctx context.Context, tx meta.Tx, repoID int64, root s
 	return out, found, err
 }
 
-// PutRemoteRoot implements the port.
-func (s *Store) PutRemoteRoot(ctx context.Context, tx meta.Tx, repoID int64, r rows.RemoteRoot) (bool, error) {
+// settingsChanging words a wait for the lock of the repository's settings that runs out.
+const settingsChanging = "The settings of the repository are being changed"
+
+// PutRemoteRoot implements the port. The lock of the repository's settings is shared before the root is written; the update of the address
+// takes it exclusively and then drops every root (DropRemoteTree): a pair of the address before is stored before the drop, or refused here.
+func (s *Store) PutRemoteRoot(ctx context.Context, tx meta.Tx, repoID int64, upstream string, r rows.RemoteRoot) (bool, error) {
 	var stored bool
 	err := s.runTx(ctx, tx, func(tx meta.Tx, qs *q.Queries) error {
+		if err := cluster.LockSettings(ctx, tx, []int64{repoID}, false, settingsChanging); err != nil {
+			return err
+		}
+		now, err := qs.ProxyRepositoryKeyShare(ctx, repoID)
+		if err != nil {
+			return err
+		}
+		if len(now) > 0 && now[0].Url != upstream {
+			return errs.E(errs.Unavailable, errs.CodeUnavailable,
+				"The address of the repository's upstream changed while its repomd.xml was fetched from the one before; retry.", errs.WithRetryAfter(time.Second))
+		}
 		p := q.RpmRemotePutRootParams{
 			RepoID: repoID, Root: r.Root, Repomd: r.RepoMD, RepomdSha256: r.RepoMDSHA256[:], KeysSha256: r.KeysSHA256[:], SignedBy: r.SignedBy,
 			Revision: r.Revision, FetchedUs: r.FetchedAt.UnixMicro(),
@@ -113,11 +130,15 @@ func (s *Store) PutRemoteRoot(ctx context.Context, tx meta.Tx, repoID int64, r r
 	return stored, err
 }
 
-// MarkRemoteRootAbsent records that a remote's upstream has no repomd.xml in a root (Q-RPM-70), so that the shadowing lookup counts the
-// root as serving nothing until the remote's period of a missing file has passed.
-func (s *Store) MarkRemoteRootAbsent(ctx context.Context, repoID int64, root string) error {
-	return s.run(ctx, nil, func(qs *q.Queries) error {
-		return qs.RpmRemoteAbsent(ctx, q.RpmRemoteAbsentParams{RepoID: repoID, Root: root})
+// MarkRemoteRootAbsent records that the upstream at the address asked has no repomd.xml in a root (Q-RPM-70), so that the shadowing lookup
+// counts the root as serving nothing until the remote's period of a missing file has passed. It records nothing once the repository has
+// left the address.
+func (s *Store) MarkRemoteRootAbsent(ctx context.Context, repoID int64, upstream, root string) error {
+	return s.runTx(ctx, nil, func(tx meta.Tx, qs *q.Queries) error {
+		if err := cluster.LockSettings(ctx, tx, []int64{repoID}, false, settingsChanging); err != nil {
+			return err
+		}
+		return qs.RpmRemoteAbsent(ctx, q.RpmRemoteAbsentParams{RepoID: repoID, Root: root, Upstream: upstream})
 	})
 }
 
@@ -168,6 +189,16 @@ func (s *Store) SetRemoteRootKeys(ctx context.Context, repoID int64, root string
 func (s *Store) DropRemoteRoots(ctx context.Context, tx meta.Tx, repoID int64, roots []string) error {
 	return s.run(ctx, tx, func(qs *q.Queries) error {
 		return qs.RpmRemoteDropRoots(ctx, q.RpmRemoteDropRootsParams{RepoID: repoID, Roots: orEmpty(roots)})
+	})
+}
+
+// DropRemoteTree implements the port.
+func (s *Store) DropRemoteTree(ctx context.Context, tx meta.Tx, repoID int64) error {
+	return s.run(ctx, tx, func(qs *q.Queries) error {
+		if err := qs.RpmRemoteDropRepo(ctx, repoID); err != nil {
+			return err
+		}
+		return qs.RpmRemoteDropAbsent(ctx, repoID)
 	})
 }
 

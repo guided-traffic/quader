@@ -295,8 +295,8 @@ A negative entry remembers an upstream `404` or `410` for one path of one reposi
   before the flight is released (`notFound`). Refusals of the patterns and claims, populate refusals, integrity and size refusals, other statuses,
   a probe of the shadowing check and a pass-through query write none.
 - **Where it lives.** In the replica's bounded L1 (`proxy.negative_l1_entries`, 100,000 by default) and in Valkey under the key of
-  (repository id, path, variant), with the status and the time the request was sent. It is the same for every caller: it is not keyed by
-  the caller.
+  (repository id, `remote.url`, path, variant), with the status and the time the request was sent. It counts for the address that answered
+  and no other. It is the same for every caller: it is not keyed by the caller.
 - **Who sees it.** Every caller whose request reaches step 8, that is every caller the dispatcher let read the path, whether it may populate or
   not; the answer is the one `404` of a missing or hidden resource, header for header (Q-ARCH-1254).
 - **What a reader accepts.** An entry counts only while its sent time lies between now minus the repository's current `notFoundTtlSeconds`
@@ -455,6 +455,21 @@ old keys that commits after the update is refused: its transaction shares the lo
 the keys again ([Q-REPO-722](../spec/repositories-and-proxy.md#q-repo-722--the-fill-of-such-a-format-takes-the-repositorys-row-before-the-entry)). The
 catalogue keeps its pages under the keys' values, so its search misses after the change too. Debian's, RPM's and apk's keys check every
 stored index again instead ([Q-REPO-721](../spec/repositories-and-proxy.md#q-repo-721--only-hex-declares-settings-its-documents-are-checked-with)).
+
+**Another upstream address** does the same for the formats whose stored indexes the shadowing check reads names from: apk, Conda, CRAN,
+Debian, Helm and RPM ([Q-REPO-85600](../spec/repositories-and-proxy.md#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now)).
+
+| After a change of `remote.url` | |
+|---|---|
+| Stored indexes and their rows | deleted in the update's transaction |
+| An index fetched from the address before that arrives later | not stored; `503` with `Retry-After`, and no stored copy in its place |
+| Debian's records of a release or of a suite the upstream lacks | kept; they count for the check only at the address they name |
+| A `404` of the address before | no answer for a request of the new address, and no document is marked gone by it |
+| Cached artifacts | kept, with Debian's index copies stored by their hash and the rows of those copies |
+
+Until the new address answered, the remote serves no index at its own path, and the check reads no name from the index of the address before.
+A name of which the remote still stores a file (apk, Conda, CRAN, Helm) or such a row (Debian) counts as served. An index read with another
+credential or header stays ([H-10](../spec/repositories-and-proxy.md#h-10--a-publish-the-shadowing-check-allows-or-cannot-see-shadows-public-packages-for-every-consumer)).
 
 ```mermaid
 sequenceDiagram
@@ -853,16 +868,19 @@ A client that checks it against the file's digest refuses it.
 
 ### H-5218 · A download that asked the old upstream is stored after the upstream's address changed
 
-Component: the fill of a remote repository's cache beside an update of `remote.url` (R-REPO-011, R-CUR-011). Subject: the readers of the
-repository. Live today, for every document and file but a Debian remote's release, whose fill holds the row and refuses an answer of an
-address the repository has left. A document of a format whose settings check it (Hex,
+Component: the fill of a remote repository's cache beside an update of `remote.url` (R-REPO-011, R-CUR-011). Subject: the readers of
+the repository. Live today, for every file, and for the documents of a format without a `NameServer`. A document of a format with
+one (apk, Conda, CRAN, Debian, Helm, RPM) is out of it: its fill and its renewal refuse an answer of an address the repository has
+left
+([Q-REPO-85600](../spec/repositories-and-proxy.md#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now)). A
+document of a format whose settings check it (Hex,
 [Q-REPO-720](../spec/repositories-and-proxy.md#q-repo-720--a-format-declares-the-settings-its-remotes-documents-are-checked-with-their-change-drops-the-documents))
-is held to the keys now in force and not to the address. The update records an invalidation of the repository's cache; an entry counts as
-current when it was validated after it. A fill that asked the upstream before the update and stores its answer after it is validated after
-the invalidation, so the answer of the old address is served as current until `metadataTtlSeconds` ends, and a file it stored stays. What
-makes it real: a download that is under way in the moment of the change. What helps: an invalidation of the repository's cache after the
-change, and for a file its removal. What would end it: a fill that stores nothing once the upstream it asked is no longer the
-repository's.
+is held to the keys now in force and not to the address. The update records an invalidation of the repository's cache; an entry
+counts as current when it was validated after it. A fill that asked the upstream before the update and stores its answer after it is
+validated after the invalidation, so the answer of the old address is served as current until `metadataTtlSeconds` ends, and a file
+it stored stays. What makes it real: a download that is under way in the moment of the change. What helps: an invalidation of the
+repository's cache after the change, and for a file its removal. What would end it: a fill that stores nothing once the upstream it
+asked is no longer the repository's.
 
 ### H-5217 · A mirror goes on with what it had read when its upstream address changes
 

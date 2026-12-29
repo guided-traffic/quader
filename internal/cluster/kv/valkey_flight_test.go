@@ -72,33 +72,36 @@ func newFlightFixtureOn(t *testing.T, ttl, poll time.Duration, clk *manualClock)
 func lockKeyName(f FlightKey) string { return "quader:" + testKS + ":lock:fetch:v1:" + f.String() }
 func fillChannel(f FlightKey) string { return "quader:" + testKS + ":fill:v1:" + f.String() }
 
-var testFlight = NewFlightKey(7, "/left-pad/-/left-pad-1.3.0.tgz", "")
+var testFlight = NewFlightKey(7, "", "/left-pad/-/left-pad-1.3.0.tgz", "")
 
 func TestFlightKey(t *testing.T) {
-	t.Run("R-REPO-026 the flight key is the SHA-256 of repository id, path and variant, as 64 lowercase hex digits", func(t *testing.T) {
-		f := NewFlightKey(7, "/a/b", "full")
+	t.Run("R-REPO-026 the flight key is the SHA-256 of repository id, upstream address, path and variant, as 64 lowercase hex digits", func(t *testing.T) {
+		f := NewFlightKey(7, "https://a.example/", "/a/b", "full")
 		if !regexp.MustCompile(`^[0-9a-f]{64}$`).MatchString(f.String()) {
 			t.Fatalf("flight key = %q", f)
 		}
-		sum := sha256.Sum256([]byte("7\x00/a/b\x00full"))
+		sum := sha256.Sum256([]byte("7\x00https://a.example/\x00/a/b\x00full"))
 		if want := hex.EncodeToString(sum[:]); f.String() != want {
-			t.Fatalf("flight key = %s, want sha256(7 0x00 /a/b 0x00 full) = %s", f, want)
+			t.Fatalf("flight key = %s, want sha256(7 0x00 https://a.example/ 0x00 /a/b 0x00 full) = %s", f, want)
 		}
-		if NewFlightKey(7, "/a/b", "full") != f {
+		if NewFlightKey(7, "https://a.example/", "/a/b", "full") != f {
 			t.Fatal("not deterministic")
 		}
 	})
 	t.Run("R-REPO-026 every part of the key matters and the separators keep parts apart", func(t *testing.T) {
 		seen := map[FlightKey]string{}
 		for name, f := range map[string]FlightKey{
-			"base":         NewFlightKey(1, "/p", "v"),
-			"other repo":   NewFlightKey(2, "/p", "v"),
-			"other path":   NewFlightKey(1, "/q", "v"),
-			"other var":    NewFlightKey(1, "/p", "w"),
-			"no variant":   NewFlightKey(1, "/p", ""),
-			"moved":        NewFlightKey(1, "/", "pv"),
-			"repo 12":      NewFlightKey(12, "/p", "v"),
-			"repo 1 + '2'": NewFlightKey(1, "2/p", "v"),
+			"base":         NewFlightKey(1, "", "/p", "v"),
+			"other repo":   NewFlightKey(2, "", "/p", "v"),
+			"an address":   NewFlightKey(1, "https://a.example/", "/p", "v"),
+			"other addr":   NewFlightKey(1, "https://b.example/", "/p", "v"),
+			"addr + path":  NewFlightKey(1, "https://a.example//p", "", "v"),
+			"other path":   NewFlightKey(1, "", "/q", "v"),
+			"other var":    NewFlightKey(1, "", "/p", "w"),
+			"no variant":   NewFlightKey(1, "", "/p", ""),
+			"moved":        NewFlightKey(1, "", "/", "pv"),
+			"repo 12":      NewFlightKey(12, "", "/p", "v"),
+			"repo 1 + '2'": NewFlightKey(1, "", "2/p", "v"),
 		} {
 			if prev, dup := seen[f]; dup {
 				t.Errorf("%s and %s share the flight key", name, prev)
@@ -841,7 +844,7 @@ func TestFlightLockSubscriptions(t *testing.T) {
 	})
 	t.Run("R-ARCH-033 two flights have two channels", func(t *testing.T) {
 		fx := newFlightFixture(t, fixtureTTL, fixturePoll)
-		other := NewFlightKey(7, "/other", "")
+		other := NewFlightKey(7, "", "/other", "")
 		ha, _, _ := fx.lock.Acquire(t.Context(), testFlight)
 		hb, _, _ := fx.lock.Acquire(t.Context(), other)
 		ra := startWait(t.Context(), fx.lock, testFlight)
@@ -1000,7 +1003,7 @@ func TestFlightLockConcurrentFlights(t *testing.T) {
 		fx := newWallFlightFixture(t, fixtureTTL, fixturePoll) // a waiter that missed the message needs the poll to run by itself
 		var wg sync.WaitGroup
 		for i := range 20 {
-			f := NewFlightKey(1, "/p/"+string(rune('a'+i)), "")
+			f := NewFlightKey(1, "", "/p/"+string(rune('a'+i)), "")
 			h, ok, err := fx.lock.Acquire(t.Context(), f)
 			if err != nil || !ok {
 				t.Fatalf("Acquire %d = %v, %v", i, ok, err)

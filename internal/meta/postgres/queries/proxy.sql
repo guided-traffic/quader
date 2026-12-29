@@ -47,8 +47,10 @@ SELECT e.kind,
 -- The repository's row FOR KEY SHARE, taken by the fill of an adapter whose documents are checked with settings an update may change
 -- (proxy.SettingsChecked, repositories-and-proxy.md R-REPO-011, Q-REPO-720) after the shared lock of the settings and before it locks the
 -- entry: the update takes the settings exclusively and then drops the entries, so the two wait for each other in one order. The key share
--- orders the fill with the row's removal and its move.
-SELECT id FROM repositories WHERE id = sqlc.arg(repo_id)::bigint FOR KEY SHARE;
+-- orders the fill with the row's removal and its move. url is the upstream address the repository has now, as the update the lock waited for
+-- left it: what was fetched from another one is not stored for an adapter bound to it (proxy.AddressBound, Q-REPO-85600).
+SELECT id, COALESCE(config -> 'remote' ->> 'url', '')::text AS url
+  FROM repositories WHERE id = sqlc.arg(repo_id)::bigint FOR KEY SHARE;
 
 -- name: ProxyEntryLock :many
 -- The entry of a fill under its row lock: the fill transaction decides on what is

@@ -297,8 +297,17 @@ func (c checksum) into(d *formats.Digests) {
 }
 
 // DropDocumentRows implements [formats.DocumentRowsDropper]: the cache cleanup that removes a root's stored repomd.xml takes the root's
-// snapshot and rows along, in the cleanup's transaction (storage.md R-STOR-045); the next request fetches the pair again.
+// snapshot and rows along, in the cleanup's transaction (storage.md R-STOR-045); the next request fetches the pair again. After a change
+// of the upstream address (e.Evidence) every root goes, whether its repomd.xml was still stored or not, with the records of the roots the
+// upstream before did not serve (R-RPM-018).
 func (remoteAdapter) DropDocumentRows(ctx context.Context, tx formats.Tx, e formats.RemovedDocuments) error {
+	if e.Evidence {
+		st, err := remotePortOf(e.Data)
+		if err != nil {
+			return err
+		}
+		return st.DropRemoteTree(ctx, tx, e.Repo.ID)
+	}
 	var roots []string
 	for _, d := range e.Documents {
 		if rp, ok := parsePath(d.Path.Path); ok && rp.kind == kindRepodata && rp.file == RepoMD {

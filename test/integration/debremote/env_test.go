@@ -3,7 +3,8 @@
 // Package debremote tests the remote class of the Debian (APT) format against the integration stack and the counting stub archive of
 // test/debstub (R-DEB-019 to R-DEB-023, T-17 WP6): the release documents passed through byte for byte and verified against
 // deb.upstreamKeys, the index files served as one snapshot of the stored release, the package files verified against the parsed rows,
-// the parse job and the shadowing check's question, the re-verification after a change of the keys, and the purge of a restore without
+// the parse job and the shadowing check's question, also after another upstream address, the
+// re-verification after a change of the keys, and the purge of a restore without
 // remote caches. The replica is the production composition root in the role all, so that its jobs run; the stub runs in the test
 // process on plain HTTP and the installation admits its loopback address as an operator would.
 //

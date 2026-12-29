@@ -292,7 +292,7 @@ func (e *Engine) collapse(ctx context.Context, rq Request, st *reqState) (flight
 	if err := e.o.HopMark.Refuse(ctx); err != nil {
 		return flightResult{err: err}, endDone
 	}
-	f := kv.NewFlightKey(rq.Remote.id, rq.Path, rq.Variant)
+	f := rq.Remote.flightKey(rq.Path, rq.Variant)
 	key := f.String()
 	var deadline time.Time
 	if st.refresh > 0 {

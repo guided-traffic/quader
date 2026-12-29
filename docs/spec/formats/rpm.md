@@ -1060,7 +1060,8 @@ flowchart LR
 - **Shadowing** (R-REPO-048): a name a local member of a virtual holds is looked up in a remote's parsed rows of the roots the
   virtual's `rpm.paths` names (Q-RPM-58); with no paths the remote serves no name, and a root not parsed yet answers "not known" and
   makes the parse job fetch it. A root the upstream lacks is recorded and counts as serving nothing until the remote's period of a
-  missing file has passed (Q-RPM-70).
+  missing file has passed (Q-RPM-70). Roots and such records are of the address the remote has now: another `remote.url` drops them all,
+  and neither a pair nor a `404` of an address the repository has left is recorded (R-REPO-011, [Q-REPO-85600](../repositories-and-proxy.md#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now)).
 - **Shadowing beside an offline remote** (R-REPO-048 step 3). It serves what it stores and asks no upstream: `rpm.paths` says which roots
   are asked, the stored files say what is known of them
   ([Q-RPM-200](#q-rpm-200--an-offline-remotes-root-is-settled-by-the-index-it-stores),
@@ -2794,6 +2795,9 @@ first publish of a name through the virtual, by a caller who may not shadow, wai
 | (c) Refuse a path of `rpm.paths` the upstream lacks when the virtual is saved | Nothing to record | The upstream's state at save time; a path that appears or vanishes later is the same gap |
 
 **Choice:** (a). **Applied in the spec:** R-RPM-018, R-RPM-019.
+
+**Extended on 2026-12-29** by [Q-REPO-85600](../repositories-and-proxy.md#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now):
+the record is of the address that answered `404`; another `remote.url` deletes it.
 
 ### Q-RPM-71 · Any other path of a virtual is its first member's document
 

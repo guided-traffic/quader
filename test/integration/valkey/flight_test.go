@@ -38,7 +38,7 @@ func newFlightReplica(t *testing.T, ks string, poll time.Duration) *flightReplic
 
 // newFlight is a flight key no other test uses.
 func newFlight() kv.FlightKey {
-	return kv.NewFlightKey(7, "/tarball/"+randHex(6)+".tgz", "")
+	return kv.NewFlightKey(7, "", "/tarball/"+randHex(6)+".tgz", "")
 }
 
 // flightNames are the lock key and the outcome channel of f in the installation ks.
@@ -453,7 +453,7 @@ func TestMechanismKeys(t *testing.T) {
 	admin := adminAt(t, v, r.Status().Primary)
 
 	secret := "/@private-scope/left-pad/-/left-pad-1.3.0.tgz"
-	f := kv.NewFlightKey(7, secret, "full")
+	f := kv.NewFlightKey(7, "", secret, "full")
 	h, ok, err := r.lock.Acquire(ctx, f)
 	if err != nil || !ok {
 		t.Fatalf("Acquire = %v, %v", ok, err)

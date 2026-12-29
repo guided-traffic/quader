@@ -290,6 +290,9 @@ func upstreamURLField(pointer, raw string) (string, *errs.FieldError) {
 	return "", &f
 }
 
+// normalizeUpstreamURL returns the one spelling an upstream address is stored in (R-REPO-024). The address is compared as text wherever a
+// document is bound to it (Q-REPO-85600), so the spelling is the one url.URL gives back when it reads the stored text, and an address
+// that has none is refused.
 func normalizeUpstreamURL(raw string) (norm, why string, rule upstreamURLRule) {
 	if raw == "" {
 		return "", "is empty", urlForm
@@ -325,7 +328,11 @@ func normalizeUpstreamURL(raw string) (norm, why string, rule upstreamURLRule) {
 	if u.Path == "" && u.RawPath == "" {
 		u.Path = "/"
 	}
-	return u.String(), "", urlForm
+	norm = u.String()
+	if again, err := url.Parse(norm); err != nil || again.String() != norm {
+		return "", "is not a valid URL", urlForm
+	}
+	return norm, "", urlForm
 }
 
 // credentials resolves authMode, username and password.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/netip"
+	"net/url"
 	"reflect"
 	"strings"
 	"testing"
@@ -167,11 +168,15 @@ func TestRemoteDefaults(t *testing.T) {
 
 func TestRemoteURL(t *testing.T) {
 	good := map[string]string{
-		"HTTPS://Registry.Example.COM:443":        "https://registry.example.com/",
-		"http://registry.example.com:80/npm/":     "http://registry.example.com/npm/",
-		"https://registry.example.com:8443/a/b":   "https://registry.example.com:8443/a/b",
-		"https://[::1]:443/":                      "https://[::1]/",
-		"https://nuget.example.com/v3/index.json": "https://nuget.example.com/v3/index.json",
+		"HTTPS://Registry.Example.COM:443":          "https://registry.example.com/",
+		"http://registry.example.com:80/npm/":       "http://registry.example.com/npm/",
+		"https://registry.example.com:8443/a/b":     "https://registry.example.com:8443/a/b",
+		"https://[::1]:443/":                        "https://[::1]/",
+		"https://nuget.example.com/v3/index.json":   "https://nuget.example.com/v3/index.json",
+		"https://registry.example.com/%7eteam/":     "https://registry.example.com/%7eteam/",
+		"https://registry.example.com/%7eteam/a b":  "https://registry.example.com/~team/a%20b",
+		"https://registry.example.com/a%2Fb/%C3%a9": "https://registry.example.com/a%2Fb/%C3%a9",
+		"https://registry.example.com/é//x/../y":    "https://registry.example.com/%C3%A9//x/../y",
 	}
 	for in, want := range good {
 		t.Run("R-REPO-024 normalizes "+in, func(t *testing.T) {
@@ -179,12 +184,17 @@ func TestRemoteURL(t *testing.T) {
 			if why != "" || got != want {
 				t.Fatalf("got %q (%s), want %q", got, why, want)
 			}
+			// a background run reads the stored address into a url.URL and compares what that writes with the stored text (Q-REPO-85600)
+			if u, err := url.Parse(got); err != nil || u.String() != got {
+				t.Fatalf("%q reads back as %v (%v)", got, u, err)
+			}
 		})
 	}
 	for _, in := range []string{
 		"https://user:pw@registry.example.com/", "https://user@registry.example.com/", "https://registry.example.com/#frag",
 		"https://registry.example.com/a/b?c=d", "https://registry.example.com/?",
 		"ftp://registry.example.com/", "registry.example.com", "/relative", "https:///nohost", "", "http://exa mple.com/",
+		"http://[::%25\x95]", // its host has no spelling that reads back
 		"https://registry.example.com/" + strings.Repeat("a", 2100),
 	} {
 		t.Run("R-REPO-008 refuses "+in[:min(len(in), 40)], func(t *testing.T) {

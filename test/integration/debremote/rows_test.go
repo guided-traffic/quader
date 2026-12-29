@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"path"
 	"strconv"
@@ -23,6 +24,7 @@ import (
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/test/debstub"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // poolFile is a package file of the stub's stable suite: the path a client asks for and the stub's digest.
@@ -344,10 +346,79 @@ func TestR_DEB_023_TheShadowingCheckAsksTheRowsOfTheScopeAndEnqueuesWhatSettlesI
 	}
 	e.st.Exec(`DELETE FROM job WHERE dedup_key = $1`, key)
 
+	t.Run("R-DEB-023 a suite is settled only by records of the address the remote has now", func(t *testing.T) {
+		e := e.at(t)
+		e.movedNames(repo)
+	})
+
 	t.Run("R-DEB-023 an offline remote answers from what it stores", func(t *testing.T) {
 		e := e.at(t)
 		e.offlineNames()
 	})
+}
+
+// movedNames asks the check of a remote whose suite stable is parsed and whose suite testing is absent at its upstream (Q-DEB-41,
+// Q-DEB-45090). A record of another address, or of none, settles neither suite, by statement. After a change of the address the check knows
+// nothing until the new upstream answered; that one serves a Release and no InRelease, and the InRelease of the address before does not
+// stand in front of it. A stored package file is served meanwhile, and the new address is not asked for it. About 1 s, the stub's releases
+// and indexes and one package file.
+func (e *denv) movedNames(repo string) {
+	t := e.t
+	t.Helper()
+	id := e.repoID(repo)
+	port, ok := e.r.App.FormatHost().FormatData(debformat.ID).(debformat.Store)
+	if !ok {
+		t.Fatal("the replica has no data port of the Debian format")
+	}
+	ask := func(suite string) string {
+		return e.st.NameAnswer(e.r, formats.NameQuery{
+			Remote: formats.RepoRef{ID: id, Class: formats.Remote, Format: debformat.ID}, Name: "no-such-package",
+			ViaSettings: json.RawMessage(`{"suites":["` + suite + `"],"components":["main"],"architectures":["amd64"]}`),
+		})
+	}
+	var own any = e.srv.URL + "/debian/"
+	for _, c := range []struct {
+		of    any
+		known bool
+	}{{"https://other.example.com/", false}, {nil, false}, {own, true}} {
+		e.st.Exec(`UPDATE deb_remote_releases SET upstream = $2 WHERE repo_id = $1`, id, c.of)
+		for _, suite := range []string{"stable", "testing"} {
+			// The data port's question, which queues no fetch that would write the records anew.
+			sc := rows.NameScope{RepoID: id, Name: "no-such-package", Suites: []string{suite}, Components: []string{"main"}, Architectures: []string{"amd64"}}
+			if served, known, err := port.ServesName(t.Context(), sc); err != nil || served || known != c.known {
+				t.Errorf("the suite %s with a record of the address %v: served %v known %v err %v, want known %v", suite, c.of, served, known, err, c.known)
+			}
+		}
+	}
+
+	second := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/InRelease") {
+			http.NotFound(w, r)
+			return
+		}
+		if strings.HasSuffix(r.URL.Path, ".deb") {
+			t.Errorf("the new address was asked for the stored package file %s", r.URL.Path)
+		}
+		e.stub.ServeHTTP(w, r)
+	}))
+	t.Cleanup(second.Close)
+	file, digest := e.poolFile()
+	if a := e.get(repo, file); a.Status != http.StatusOK || sum(a.Body) != digest {
+		t.Fatalf("a package file: %d %.300s", a.Status, a.Body)
+	}
+	e.st.MoveUpstream(e.r, e.admin, repo, second.URL+"/debian/")
+	if a := e.get(repo, file); a.Status != http.StatusOK || sum(a.Body) != digest {
+		t.Errorf("the stored package file while the index is absent: %d %.300s", a.Status, a.Body)
+	}
+	for _, suite := range []string{"stable", "testing"} {
+		if got := ask(suite); got != testenv.NameUnknown {
+			t.Errorf("the suite %s once another address is stored: %s, want %s", suite, got, testenv.NameUnknown)
+		}
+	}
+	eventually(t, 30*time.Second, "the suite stable to be settled by the new address's Release", func() bool { return ask("stable") == testenv.NameNotServed })
+	if got := e.st.Text(`SELECT string_agg(document, ' ' ORDER BY document) FROM deb_remote_releases WHERE repo_id = $1 AND dir = 'dists/stable'`, id); got != rows.DocRelease {
+		t.Errorf("the documents recorded of dists/stable: %q, want the new address's Release alone", got)
+	}
 }
 
 // offlineNames asks the format's shadowing check of remotes that are offline, for a virtual repository of the suites stable and testing

@@ -425,6 +425,9 @@ the directory (`lockDir`, category 7 `cluster.LockDebRemoteDirectory`, keyed by 
 a fill below it keeps the stored document, and is refused with `release.ErrRolledBack` as its cause where none is stored (`OnFill`).
 A release carries the address it came from (Q-DEB-45090): `OnFill` compares `FillEvent.Upstream` with the repository's and refuses a release
 of an address it has left (`upstreamMoved`); `RecordVerified` takes the address of the stored row and moves no floor for another one.
+An `absent` record carries the address that was asked (`RecordAbsent`). `record` deletes the directory's records of other addresses when it
+stores one of the address in force, and `unsettled` counts a record only at the address of `NameScope.Upstream`
+([Q-REPO-85600](../spec/repositories-and-proxy.md#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now)).
 
 **Jobs** ([remote_parse.go](../../internal/formatdata/deb/remote_parse.go), [housekeeping.go](../../internal/formatdata/deb/housekeeping.go),
 [refresh_remote.go](../../internal/formatdata/deb/refresh_remote.go), [jobs.go](../../internal/formatdata/deb/jobs.go)): `deb-remote-parse` (queue

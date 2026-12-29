@@ -10,9 +10,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/cran/crantest"
 	"github.com/guided-traffic/quader/internal/formats/cran/rds"
 	"github.com/guided-traffic/quader/test/cranstub"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // The packages of the stub's roots.
@@ -252,6 +254,16 @@ func TestR_CRAN_015_ARemoteServesAnUpstreamRepository(t *testing.T) {
 	catalogueCases(t, e, uploader)
 	markCase(t, e)
 	fillCase(t, e, reader)
+
+	t.Run("R-REPO-048 another upstream address drops the stored index with the update", func(t *testing.T) {
+		e := e.at(t)
+		if a := e.get("cran-moving", src+"/PACKAGES"); a.Status != http.StatusOK {
+			t.Fatalf("PACKAGES: %d", a.Status)
+		}
+		e.st.NamesAfterMove(e.r, e.admin, "cran-moving", formats.NameQuery{
+			Remote: formats.RepoRef{ID: e.repoID("cran-moving"), Format: "cran"}, Name: "acmenowhere",
+		}, testenv.NameNotServed, func() testenv.Answer { return e.get("cran-moving", src+"/"+crantest.SourceFile(hello11)) })
+	})
 
 	t.Run("R-CRAN-015 the purge of a restore empties a remote's cache, and the next request fetches again", func(t *testing.T) {
 		e := e.at(t)

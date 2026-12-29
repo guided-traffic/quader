@@ -308,7 +308,7 @@ func (j *RemoteJobs) fetchRelease(ctx context.Context, up discover.Upstream, inf
 	}
 	if !found {
 		if strings.HasPrefix(dir, "dists/") {
-			return j.Store.RecordAbsent(ctx, repoID, dir)
+			return j.Store.RecordAbsent(ctx, repoID, dir, up.Base().String())
 		}
 		return nil
 	}

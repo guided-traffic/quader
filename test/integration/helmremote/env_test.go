@@ -4,7 +4,8 @@
 // test/helmstub (formats/helm.md R-HELM-013): the upstream's index fetched once per freshness period and rendered from the rows of its
 // entries, an archive fetched once from the address only its entry names (relative on the index host or absolute on an extra host) and
 // checked against the entry's digest, a refresh that changes one entry and drops another, an index above 128 MiB refused unread, and the
-// purge of a restore (R-HELM-013); the search's statement over the rows (R-HELM-014); the cache view of what the remote stores, the
+// purge of a restore, and another upstream address, which drops the index and its rows (R-HELM-013,
+// R-REPO-048); the search's statement over the rows (R-HELM-014); the cache view of what the remote stores, the
 // account sent to the index host and not to the CDN host, the shadowing check through a virtual repository, which waits for the fill it
 // queued of a remote that holds no index (R-HELM-015), a mirror pass of a named chart (R-HELM-016), and the catalogue's lookups and search
 // of a remote that stores no index, which read the upstream's index once and revalidate it (remote-curation.md R-CUR-008, Q-CUR-296). The parse, the changed-rows

@@ -15,11 +15,11 @@ import (
 var ErrNoDocuments = errors.New("remotecache: the format hooks are not wired, so a remote's documents cannot be dropped")
 
 // DropDocuments removes every metadata document of a remote repository in the caller's transaction, the transaction of an update that
-// changed a setting of its format's UpstreamEvidence (repositories-and-proxy.md R-REPO-011, Q-REPO-720), and hands their paths to the
-// format, which drops what its fill wrote of them and what it keeps beside them that was checked with the old value, also when no document
-// is stored (the cleanup may have taken them and left such rows). The next request reads
-// the upstream anew; until it answers, no document checked with the old value is served, also not stale. The cached artifacts stay. It
-// returns the number of documents removed.
+// changed a setting of its format's UpstreamEvidence (repositories-and-proxy.md R-REPO-011, Q-REPO-720) or, for a format with a name server,
+// the upstream address (Q-REPO-85600), and hands their paths to the format, which drops what its fill wrote of them and what it keeps
+// beside them of the old value, also when no document is stored (the cleanup may have taken them and left such rows). The next request
+// reads the upstream anew; until it answers, no document of the old value is served, also not stale. The cached artifacts stay. It returns
+// the number of documents removed.
 func DropDocuments(ctx context.Context, tx meta.Tx, docs Documents, repo items.RepoRef) (int, error) {
 	ptx, ok := postgres.Unwrap(tx)
 	if !ok {

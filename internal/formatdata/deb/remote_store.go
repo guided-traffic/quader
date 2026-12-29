@@ -88,13 +88,16 @@ func (s remoteStore) RecordRelease(ctx context.Context, tx meta.Tx, in rows.Rele
 }
 
 // record is the rule of every record of a release. current says that the document came from the address the repository has now: only such a
-// release moves the floor.
+// release moves the floor, and it takes the records of the documents of another address along: one address's documents name the directory's
+// indexes, and a Release of this one is not held back by the InRelease of the one before.
 func (s remoteStore) record(ctx context.Context, tx meta.Tx, qs *q.Queries, in rows.ReleaseRecord, current bool) (rows.ReleaseDecision, error) {
 	if err := lockDir(ctx, tx, in.RepoID, in.Dir); err != nil {
 		return rows.ReleaseDecision{}, err
 	}
 	if in.Absent {
-		return rows.ReleaseDecision{Stored: true}, qs.DebRemoteUpsertAbsent(ctx, q.DebRemoteUpsertAbsentParams{RepoID: in.RepoID, Dir: in.Dir})
+		return rows.ReleaseDecision{Stored: true}, qs.DebRemoteUpsertAbsent(ctx, q.DebRemoteUpsertAbsentParams{
+			RepoID: in.RepoID, Dir: in.Dir, Upstream: in.Upstream,
+		})
 	}
 	floor, err := qs.DebRemoteFloor(ctx, q.DebRemoteFloorParams{RepoID: in.RepoID, Dir: in.Dir, Upstream: in.Upstream})
 	if err != nil {
@@ -102,6 +105,11 @@ func (s remoteStore) record(ctx context.Context, tx meta.Tx, qs *q.Queries, in r
 	}
 	if in.KeysSet && floor.HasFloor && in.ReleaseDate.Before(parseStamp(floor.FloorDate)) {
 		return rows.ReleaseDecision{RolledBack: true}, nil
+	}
+	if current {
+		if err := qs.DebRemoteDeleteOtherReleases(ctx, q.DebRemoteDeleteOtherReleasesParams{RepoID: in.RepoID, Dir: in.Dir, Upstream: in.Upstream}); err != nil {
+			return rows.ReleaseDecision{}, err
+		}
 	}
 	existing, err := qs.DebRemoteReleases(ctx, q.DebRemoteReleasesParams{RepoID: in.RepoID, Dir: in.Dir})
 	if err != nil {
@@ -179,15 +187,16 @@ func (s remoteStore) enqueueChanged(ctx context.Context, tx meta.Tx, qs *q.Queri
 	return n, nil
 }
 
-// RecordAbsent records that the upstream answered 404 or 410 for the release documents of a suite (Q-DEB-41), in a transaction of its
-// own. A later successful fill deletes the record.
-func (s remoteStore) RecordAbsent(ctx context.Context, repoID int64, dir string) error {
+// RecordAbsent records that the upstream at the address asked answered 404 or 410 for the release documents of a suite (Q-DEB-41), in a
+// transaction of its own. A later successful fill deletes the record. The record counts only while the remote has that address, so one
+// that is written after a change of it settles nothing.
+func (s remoteStore) RecordAbsent(ctx context.Context, repoID int64, dir, upstream string) error {
 	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		qs, err := queries(tx)
 		if err != nil {
 			return err
 		}
-		_, err = s.record(ctx, tx, qs, rows.ReleaseRecord{RepoID: repoID, Dir: dir, Absent: true}, true)
+		_, err = s.record(ctx, tx, qs, rows.ReleaseRecord{RepoID: repoID, Dir: dir, Upstream: upstream, Absent: true}, true)
 		return err
 	})
 }
@@ -201,9 +210,9 @@ func (s remoteStore) RecordAbsent(ctx context.Context, repoID int64, dir string)
 // decision says nothing was stored, and the release stays unverified for the job the change enqueued. The same holds for a verification
 // made under deb.acceptExpiredKeys after the setting was switched off (Q-DEB-7390).
 //
-// The address can have changed as well, and a stored document outlives the change until the new address answered: the row says which address
-// it was fetched from, whatever address the caller read. Such a release is recorded and moves no floor; one of an address the repository
-// has left that is not stored is not recorded (Moved, Q-DEB-45090).
+// The address can have changed as well. The stored documents go with that change and the release's row stays (Q-REPO-85600): it says which
+// address the release was fetched from, whatever address the caller read. Such a release is recorded and moves no floor; one of an address
+// the repository has left that is not stored is not recorded (Moved, Q-DEB-45090).
 func (s remoteStore) RecordVerified(ctx context.Context, in rows.ReleaseRecord) (rows.ReleaseDecision, error) {
 	var dec rows.ReleaseDecision
 	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
@@ -331,10 +340,12 @@ func (s remoteStore) Releases(ctx context.Context, repoID int64, dirs []string) 
 	}
 	out := make([]rows.Release, 0, len(list))
 	for _, r := range list {
-		out = append(out, releaseOf(repoID, r.Dir, q.DebRemoteReleasesRow{
+		rel := releaseOf(repoID, r.Dir, q.DebRemoteReleasesRow{
 			Document: r.Document, Sha256: r.Sha256, HasDate: r.HasDate, ReleaseDate: r.ReleaseDate, ByHash: r.ByHash, VerifiedBy: r.VerifiedBy,
 			StoredAt: r.StoredAt,
-		}))
+		})
+		rel.Upstream = r.Upstream
+		out = append(out, rel)
 	}
 	return out, nil
 }
@@ -453,7 +464,8 @@ func (s remoteStore) Unverified(ctx context.Context, repoID int64) ([][2]string,
 
 // ServesName answers the shadowing check in a scope (R-DEB-023, Q-DEB-37, Q-DEB-41): the remote serves the name when a parsed row of
 // an index in the scope lists it. known is false while a suite of the scope is neither settled by a stored usable release whose
-// indexes of the scope are all parsed nor recorded absent (the record counts for the remote's not-found period).
+// indexes of the scope are all parsed nor recorded absent (the record counts for the remote's not-found period). A release and an absent
+// record count only at the address the remote has now.
 func (s remoteStore) ServesName(ctx context.Context, sc rows.NameScope) (served, known bool, err error) {
 	if sc, err = s.withRemote(ctx, sc); err != nil {
 		return false, false, err
@@ -481,7 +493,7 @@ func (s remoteStore) listed(ctx context.Context, sc rows.NameScope, dirs []strin
 	}), err
 }
 
-// withRemote completes a scope with what the remote's document says: whether it has keys and its not-found period.
+// withRemote completes a scope with what the remote's document says: its address, whether it has keys and its not-found period.
 func (s remoteStore) withRemote(ctx context.Context, sc rows.NameScope) (rows.NameScope, error) {
 	var row q.DebRemoteRepoMetaRow
 	if err := s.g().read(ctx, nil, func(qs *q.Queries) (err error) {
@@ -495,6 +507,7 @@ func (s remoteStore) withRemote(ctx context.Context, sc rows.NameScope) (rows.Na
 			UpstreamKeys *string `json:"upstreamKeys"`
 		} `json:"deb"`
 		Remote struct {
+			URL   string `json:"url"`
 			Cache struct {
 				NotFoundTTL *int `json:"notFoundTtlSeconds"`
 			} `json:"cache"`
@@ -502,6 +515,7 @@ func (s remoteStore) withRemote(ctx context.Context, sc rows.NameScope) (rows.Na
 	}
 	_ = json.Unmarshal(row.Config, &doc) //nolint:errcheck // a document written around the service yields the defaults
 	sc.KeysSet = doc.Deb.UpstreamKeys != nil && strings.TrimSpace(*doc.Deb.UpstreamKeys) != ""
+	sc.Upstream = doc.Remote.URL
 	sc.NotFoundTTL = 300 * time.Second
 	if doc.Remote.Cache.NotFoundTTL != nil {
 		sc.NotFoundTTL = time.Duration(*doc.Remote.Cache.NotFoundTTL) * time.Second
@@ -518,12 +532,15 @@ func scopeDirs(sc rows.NameScope) []string {
 }
 
 // unsettled lists the directories of a scope that the shadowing check cannot decide from rows: no stored usable release (and no
-// fresh 'absent' record), or an index of the scope that the release lists and no rows of that hash exist for.
+// fresh 'absent' record) of the address the remote has now, or an index of the scope that the release lists and no rows of that hash
+// exist for.
 func (s remoteStore) unsettled(ctx context.Context, sc rows.NameScope, dirs []string) ([]string, error) {
 	rels, err := s.Releases(ctx, sc.RepoID, dirs)
 	if err != nil {
 		return nil, err
 	}
+	// What was fetched from another address, or from one the record does not name, says nothing about this one.
+	rels = slices.DeleteFunc(rels, func(r rows.Release) bool { return r.Upstream == "" || r.Upstream != sc.Upstream })
 	var files []q.DebRemoteFilesOfDirsRow
 	var parsed []q.DebRemoteIndexesOfDirsRow
 	err = s.g().read(ctx, nil, func(qs *q.Queries) error {

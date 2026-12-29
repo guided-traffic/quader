@@ -39,8 +39,6 @@ export const cranAdvisoryPackage = { format: 'cran', name: 'readxl', version: '1
 
 /** The one version the remote of the CRAN cloud mirror holds (R-CRAN-024): a remote's version without a mark on the package page. */
 export const cranCloudPackage = { format: 'cran', name: 'ggplot2', version: '3.5.2' } as const;
-/** The version of it the index that remote stores lists: what install.packages installs through the remote. */
-const cranCloudCurrent = '4.0.5';
 
 /** The package the walk uploads, a version the seed does not hold. */
 export const cranUpload = { name: 'acmegeo', version: '2.5.0' } as const;
@@ -221,18 +219,16 @@ async function until(seconds: number, what: string, ok: () => Promise<boolean>):
 /**
  * Gives the remote of the CRAN cloud mirror the one version it holds on the pictures (R-CRAN-024), and the virtual its three members. The
  * profile reaches no mirror and the remote is offline through the seed (seed.ts publicRemotes), so the seed points it for one fetch at a
- * local of this installation that holds the file and a newer version (cachedSources.cran, deleted after the seed as the other sources
- * are), online, fetches the index and the older file through it as R does, and points it back at its upstream, offline. A change of the
- * upstream makes the index stale and keeps it (R-REPO-011), and an offline remote goes on serving it, so what R installs through the
- * remote is the newer version. A run on a database of an earlier run finds the file stored, reads the index again and sets the virtual's
- * members the seed names.
+ * local of this installation that holds the file (cachedSources.cran, deleted after the seed as the other sources are), online, fetches
+ * the index and the file through it as R does, and points it back at its upstream, offline. The file stays; the index goes with the
+ * address (R-REPO-011, Q-REPO-85600), so the remote names no current version. A run on a database of an earlier run finds the file stored,
+ * reads the index again and sets the virtual's members the seed names.
  */
 export async function seedCranCloud(admin: Api, ctx: APIRequestContext, project: string, token: string): Promise<void> {
   const auth = { Authorization: `Bearer ${token}` };
   const { name, version } = cranCloudPackage;
   const file = `src/contrib/${name}_${version}.tar.gz`;
   await put(ctx, project, cachedSources.cran, file, ggplot2File(version), token);
-  await put(ctx, project, cachedSources.cran, `src/contrib/${name}_${cranCloudCurrent}.tar.gz`, ggplot2File(cranCloudCurrent), token);
   await filledFrom(admin, project, cranCloudRepos.remote, `${edge}/api/cran/${project}/${cachedSources.cran}/`, async () => {
     for (const path of ['src/contrib/PACKAGES.gz', file]) {
       const res = await patient(() => ctx.get(`/api/cran/${project}/${cranCloudRepos.remote}/${path}`, { headers: auth }));

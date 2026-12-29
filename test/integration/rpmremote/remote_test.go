@@ -9,7 +9,8 @@
 // served after its period and parsed once; a pair another key signs refused, the stored pair served instead and the refusal in the index
 // state with the signing key, and the same pair served by a remote without keys; a pair a key signed before it expired, served only by a remote told
 // to accept expired keys; a package fetched before the parse stored under its header's version (epoch_test.go); the connection test's stage Signature (conntest_test.go); a first
-// lookup that names the root a read of the index takes, and the read that parses its primary in its run (R-CUR-007). The
+// lookup that names the root a read of the index takes, and the read that parses its primary in its run (R-CUR-007); another upstream
+// address, which drops the roots (R-RPM-018). The
 // adapter's grammar, digests and refusals, the kit's checks and the shadowing lookup are the unit tests' (internal/formats/rpm). The
 // stub runs in the test process on plain HTTP and the installation admits its loopback address as an operator would; packages of a few
 // hundred bytes, metadata of about 2 KB.
@@ -36,6 +37,8 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
+	"github.com/guided-traffic/quader/internal/errs"
+	rpmdata "github.com/guided-traffic/quader/internal/formatdata/rpm"
 	"github.com/guided-traffic/quader/internal/formats"
 	_ "github.com/guided-traffic/quader/internal/formats/all"
 	rpmformat "github.com/guided-traffic/quader/internal/formats/rpm"
@@ -484,6 +487,59 @@ func TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRows
 		e = e.alone()
 		e.offlineNames(libfoo, libbar)
 	})
+
+	t.Run("R-RPM-018 another upstream address drops the roots with the update, and what the one before answered is not stored", func(t *testing.T) {
+		e := e.at(t)
+		e.moved048()
+	})
+}
+
+// moved048 gives a remote whose root is parsed, and of which another root is recorded absent, another upstream address (R-REPO-048,
+// Q-REPO-85600): the check says nothing of either root any more, no row of the address before is left, and a pair and an absence of that
+// address which arrive afterwards record nothing, the pair answered with 503 for a new try. About 0.3 s, the stub's tree.
+func (e *env) moved048() {
+	t := e.t
+	t.Helper()
+	const key, nowhere = "rpm-moved", "nowhere"
+	ctx, before := context.Background(), e.srv.URL+"/"
+	e.create(key, 600, "a")
+	if a := e.get(key, repoMD); a.Status != http.StatusOK {
+		t.Fatalf("repomd.xml: %d %.200s", a.Status, a.Body)
+	}
+	e.parsed(key, 3)
+	id := e.number(key, `r.id FROM repositories r JOIN project p ON p.id = r.project_id`)
+	port, ok := e.r.App.FormatHost().FormatData("rpm").(*rpmdata.Store)
+	if !ok {
+		t.Fatal("the replica has no data port of the RPM format")
+	}
+	if err := port.MarkRemoteRootAbsent(ctx, id, before, nowhere); err != nil {
+		t.Fatal(err)
+	}
+	pair, found, err := port.RemoteRoot(ctx, nil, id, rpmstub.Root)
+	if err != nil || !found {
+		t.Fatalf("the stored root: %v %v", found, err)
+	}
+	ask := func(root string) formats.NameQuery {
+		return formats.NameQuery{Remote: formats.RepoRef{ID: id, Format: "rpm"}, Name: "acme-nowhere", ViaSettings: json.RawMessage(`{"paths":["` + root + `"]}`)}
+	}
+	if got := e.st.NameAnswer(e.r, ask(nowhere)); got != testenv.NameNotServed {
+		t.Fatalf("a root the upstream does not serve: %s, want %s", got, testenv.NameNotServed)
+	}
+	e.st.NamesAfterMove(e.r, e.admin, key, ask(rpmstub.Root), testenv.NameNotServed,
+		func() testenv.Answer { return e.get(key, rpmstub.Packages[0].File()) })
+	if err := port.MarkRemoteRootAbsent(ctx, id, before, nowhere); err != nil {
+		t.Fatal(err)
+	}
+	if stored, err := port.PutRemoteRoot(ctx, nil, id, before, pair); stored || errs.KindOf(err) != errs.Unavailable {
+		t.Errorf("a pair of the address before: stored %v, %v; want it refused as unavailable", stored, err)
+	}
+	if got := e.st.NameAnswer(e.r, ask(nowhere)); got != testenv.NameUnknown {
+		t.Errorf("a root the upstream before did not serve: %s, want %s", got, testenv.NameUnknown)
+	}
+	if n := e.st.Number(`SELECT (SELECT count(*) FROM rpm_remote_roots WHERE repo_id = $1) + (SELECT count(*) FROM rpm_remote_absent_roots WHERE repo_id = $1)
+		+ (SELECT count(*) FROM rpm_remote_packages WHERE repo_id = $1)`, id); n != 0 {
+		t.Errorf("%d rows of the address before", n)
+	}
 }
 
 // expiredKeys is R-RPM-017's case of an archive that no longer changes: the stub's repomd.xml with a signature by a key that has expired

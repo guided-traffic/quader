@@ -9527,3 +9527,21 @@ development machine (`darwin/arm64`) [V].
 
 Reading the 16 scripts of the largest real set takes 0.17 ms and 28 KiB; the largest header measured, of 5.0 MB,
 takes 10 ms, the scripts included. No client and no end-to-end case.
+
+## 511. What the drop of the indexes with the upstream address adds (SRF-SHADOWOLDEVIDENCE-1, 2026-12-29)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository`, `internal/formathost`, `internal/cluster/kv` | cases of `TestRemoteURL` and `TestFlightKey`, `TestR_REPO_024_ABackgroundRunNamesTheUpstreamAddressAsItIsStored` | under 0.01 s | none | none measurable |
+| Unit, `internal/repository`, `internal/app` | `TestR_REPO_011_AnUpdateSaysWhetherTheAddressChanged`, `TestR_REPO_011_AnotherAddressDropsTheDocumentsOfAFormatWithANameServer` | under 0.01 s | none | none measurable |
+| Integration, `proxy` | `TestR_REPO_048_AnAnswerOfAnAddressTheRepositoryLeftIsNotStored`: a fill and a renewal whose answer comes after the address changed, of an adapter bound to the address and of one that is not | 2.4 to 7.4 s with the load beside it, most of it the replica's start | documents of 5 bytes | `integration` about 3 s |
+| Integration, `proxy` | `TestR_REPO_028_A404CountsForTheAddressThatAnsweredIt`: a remembered `404` on two replicas, one on its way, one for a stored document | 1.4 to 2.2 s, most of it the start of two replicas | documents of 5 bytes | `integration` about 2 s |
+| Integration, `helmremote`, `apkremote`, `cranremote`, `condaremote` | one subtest each on the index the test stored: another address, then the check's answer, the rows and a stored package file | 0.06 to 0.2 s each | none beyond the index the test holds | `integration` about 0.4 s |
+| Integration, `rpmremote` | one subtest: the roots, the record of a root the upstream lacks, and a pair of the address before | 0.6 s | none beyond the tree the test holds | `integration` about 0.6 s |
+| Integration, `debremote` | one subtest over the records of two suites; two cases of the floor's test changed | 0.4 to 1.8 s | a few rows | `integration` about 1 s |
+| Integration, `virtual` | one subtest of `TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent`, on its replica: the whole path with Helm | 0.6 to 3.2 s | two indexes of one chart | `integration` about 1 to 3 s |
+
+No client and no end-to-end case. A further format with a `NameServer` adds one subtest below a second to its own area; a format without one
+adds nothing. With 25 formats that is about 3 s more in `integration` at most.

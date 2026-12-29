@@ -116,7 +116,7 @@ func TestR_RPM_016_AMetadataFileThatSendsItsClientsElsewhereIsNotStored(t *testi
 			t.Error("a file whose name carries its digest is examined while it streams, any other by PrepareFill")
 		}
 		// The folder's repomd.xml names the file without a digest; one it does not name is never fetched.
-		if _, err := tw.PutRemoteRoot(context.Background(), nil, h.Ref().ID, rows.RemoteRoot{Root: remoteRoot, FetchedAt: time.Now(), RepoMD: fmt.Appendf(nil,
+		if _, err := tw.PutRemoteRoot(context.Background(), nil, h.Ref().ID, "", rows.RemoteRoot{Root: remoteRoot, FetchedAt: time.Now(), RepoMD: fmt.Appendf(nil,
 			`<repomd xmlns="http://linux.duke.edu/metadata/repo"><data type="primary"><checksum type="sha256">%x</checksum>`+
 				`<location href="repodata/%s"/></data></repomd>`, sum, name)}); err != nil {
 			t.Fatal(err)

@@ -290,7 +290,7 @@ func rolledBackRelease() error {
 }
 
 // upstreamMoved is the 503 of a release fetched from an address the repository has left since: it says nothing of the new address, so it is
-// neither recorded nor stored, and the next request asks the new one (R-DEB-019, Q-DEB-45090).
+// neither recorded nor stored, and the client asks again (R-DEB-019, Q-DEB-45090).
 func upstreamMoved() error {
 	return errs.E(errs.Unavailable, errs.CodeUnavailable,
 		"The address of the repository's upstream changed while its release was fetched from the one before; retry.", errs.WithRetryAfter(time.Second))
@@ -406,8 +406,7 @@ func (a remoteAdapter) OnFill(ctx context.Context, tx formats.Tx, ev formats.Fil
 		}
 		// The document was fetched from the address and checked against the keys its request began with; a change of either may have
 		// committed since. This transaction reads both under a share lock of the repository's row: a release of an address the repository
-		// has left is refused, which leaves a stored copy as it is and not renewed (Q-DEB-45090), and the keys are the ones it is
-		// recorded under (Q-DEB-133).
+		// has left is refused, so nothing of it is stored (Q-DEB-45090), and the keys are the ones it is recorded under (Q-DEB-133).
 		now, err := st.UpstreamNow(ctx, tx, ev.Repo.ID)
 		if err != nil {
 			return formats.FillByFetchTime, err

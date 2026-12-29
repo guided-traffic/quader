@@ -33,8 +33,8 @@ type shadowRefusal struct {
 // 10 s. The asking takes half of what the first run of the write left, and the second run and the answer have the other half, 5 s, for what
 // takes a tenth of a second on an idle machine. Each format waits twice for its asking, 5 s each, so the two run beside each other. What
 // the bound does to each kind of question is the unit test of internal/virtual, what a confirmation covers that of internal/repository,
-// that a cut probe counts toward no circuit the engine's (integration area proxy). A last subtest uses the replica for
-// asksWithStoredSettings.
+// that a cut probe counts toward no circuit the engine's (integration area proxy). The last subtests use the replica for
+// asksWithStoredSettings and asksTheIndexOfTheStoredAddress.
 func TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent(t *testing.T) {
 	silent := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
 	t.Cleanup(silent.Close)
@@ -135,6 +135,47 @@ func TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent(t *testing.T) {
 		st := st.For(t)
 		asksWithStoredSettings(t, st, r, token)
 	})
+	t.Run("R-REPO-048 the names of a remote member are read from the index of the address it has now", func(t *testing.T) {
+		st := st.For(t)
+		asksTheIndexOfTheStoredAddress(t, st, r, token)
+	})
+}
+
+// asksTheIndexOfTheStoredAddress: the remote member's index at its first upstream lists none of the local's two charts, at the second one
+// of them (Q-REPO-85600). Once the second address is stored, the change that puts the remote beside the local again lists that chart.
+// About a second, two indexes of one chart each.
+func asksTheIndexOfTheStoredAddress(t *testing.T, st *testenv.Stack, r *testenv.Replica, token string) {
+	const project = "/api/v1/projects/" + testenv.DefaultProject + "/repositories"
+	type doc = map[string]any
+	upstream := func(chart string) string {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/index.yaml" {
+				http.NotFound(w, r)
+				return
+			}
+			_, _ = w.Write([]byte("apiVersion: v1\nentries:\n  " + chart + ":\n  - apiVersion: v2\n    name: " + chart + "\n    version: 9.0.0\n    urls: [" + chart + "-9.0.0.tgz]\n"))
+		}))
+		t.Cleanup(srv.Close)
+		return srv.URL + "/"
+	}
+	first, second := upstream("elsewhere"), upstream("acme-app")
+	st.CreateRepository(r, token, doc{"key": "helm-moved", "class": "remote", "format": "helm", "remote": doc{"url": first}})
+	st.CreateRepository(r, token, doc{"key": "helm-beside", "class": "virtual", "format": "helm", "virtual": doc{"members": []string{"helm-local"}}})
+	members := func(keys ...string) testenv.Answer {
+		return st.Do(r, http.MethodPatch, project+"/helm-beside", token, doc{"virtual": doc{"members": keys}}, "Content-Type", "application/merge-patch+json", "If-Match", "*")
+	}
+	if a := members("helm-local", "helm-moved"); a.Status != http.StatusOK {
+		t.Fatalf("the remote beside the local, whose charts its upstream does not list: %d %s", a.Status, a.Body)
+	}
+	if a := members("helm-local"); a.Status != http.StatusOK {
+		t.Fatalf("the local alone: %d %s", a.Status, a.Body)
+	}
+	st.MoveUpstream(r, token, "helm-moved", second)
+	var got shadowRefusal
+	if a := members("helm-local", "helm-moved"); a.Status != http.StatusConflict || json.Unmarshal(a.Body, &got) != nil ||
+		!slices.Equal(got.Shadowed, []string{"acme-app"}) || len(got.Unchecked) != 0 {
+		t.Errorf("the remote beside the local once another address is stored: %d %s, want 409 with acme-app shadowed", a.Status, a.Body)
+	}
 }
 
 // npmPublish is the body of a publish of version 1.0.0 of the package.

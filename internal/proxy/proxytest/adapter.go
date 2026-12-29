@@ -77,6 +77,8 @@ type Adapter struct {
 	// RepoDocument, when set, is the path of the repository's one document that names every artifact of every package in place of its
 	// package's document, as a Helm chart repository's index.yaml does (Q-REPO-570).
 	RepoDocument string
+	// Bound binds the stored documents to the repository's upstream address (proxy.AddressBound), as a format with a name server does.
+	Bound bool
 
 	requests, accepts, prepares, fills, inspects, discovers, tokenRequests, revalidations atomic.Int64
 
@@ -91,10 +93,14 @@ var (
 	_ proxy.ExpectedTypes          = (*Adapter)(nil)
 	_ proxy.DocumentNamedArtifacts = (*Adapter)(nil)
 	_ proxy.AppendOnly             = (*Adapter)(nil)
+	_ proxy.AddressBound           = (*Adapter)(nil)
 )
 
 // AppendsOnly is [Adapter.AppendOnly] for every document.
 func (a *Adapter) AppendsOnly(string, string) bool { return a.AppendOnly }
+
+// BoundToAddress is [Adapter.Bound].
+func (a *Adapter) BoundToAddress() bool { return a.Bound }
 
 // UpstreamRequest is a GET of the path below the upstream URL.
 func (a *Adapter) UpstreamRequest(ctx context.Context, b proxy.UpstreamBase, path, _ string) (*http.Request, error) {

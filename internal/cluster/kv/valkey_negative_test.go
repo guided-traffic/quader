@@ -73,7 +73,7 @@ func labelValue(m *dto.Metric, name string) string {
 	return ""
 }
 
-var testNegFlight = NewFlightKey(7, "/does-not-exist", "full")
+var testNegFlight = NewFlightKey(7, "", "/does-not-exist", "full")
 
 func TestNegativeStore(t *testing.T) {
 	sent := time.UnixMilli(1_790_000_000_123)
@@ -100,7 +100,7 @@ func TestNegativeStore(t *testing.T) {
 	t.Run("R-REPO-028 a recorded entry is found, with the status and the time its request was sent", func(t *testing.T) {
 		fx := newNegativeFixture(t)
 		for _, status := range []int{404, 410} {
-			f := NewFlightKey(7, "/p", strconv.Itoa(status))
+			f := NewFlightKey(7, "", "/p", strconv.Itoa(status))
 			if err := fx.store.Record(t.Context(), 7, f, NegativeEntry{Status: status, SentAt: sent}, time.Minute); err != nil {
 				t.Fatal(err)
 			}
@@ -119,7 +119,7 @@ func TestNegativeStore(t *testing.T) {
 		if _, found, err := fx.store.Lookup(t.Context(), 8, testNegFlight); err != nil || found {
 			t.Errorf("other repository: found=%v err=%v", found, err)
 		}
-		other := NewFlightKey(7, "/does-not-exist", "abbreviated")
+		other := NewFlightKey(7, "", "/does-not-exist", "abbreviated")
 		if _, found, err := fx.store.Lookup(t.Context(), 7, other); err != nil || found {
 			t.Errorf("other flight: found=%v err=%v", found, err)
 		}
@@ -198,7 +198,7 @@ func TestNegativeStore(t *testing.T) {
 	})
 	t.Run("R-ARCH-030 the key carries ids and a hash, never a name", func(t *testing.T) {
 		fx := newNegativeFixture(t)
-		_ = fx.store.Record(t.Context(), 7, NewFlightKey(7, "/@scope/does-not-exist", "full"), NegativeEntry{Status: 404, SentAt: sent}, time.Minute)
+		_ = fx.store.Record(t.Context(), 7, NewFlightKey(7, "", "/@scope/does-not-exist", "full"), NegativeEntry{Status: 404, SentAt: sent}, time.Minute)
 		fx.srv.mu.Lock()
 		defer fx.srv.mu.Unlock()
 		for k := range fx.srv.data {

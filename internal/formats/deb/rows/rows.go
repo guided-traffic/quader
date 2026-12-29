@@ -286,6 +286,9 @@ type Release struct {
 	ByHash      bool
 	VerifiedBy  string
 	StoredAt    time.Time
+	// Upstream is the address the document was fetched from, or whose upstream has no such suite; "" when the record names none. Set by the
+	// read of several directories (RemoteStore.Releases).
+	Upstream string
 	// Stored is set by the read of one directory's release (RemoteStore.Release) when the document's cache entry is stored: the cache
 	// cleanup removes the entry and keeps the record (storage.md R-STOR-045, Q-STOR-788), and
 	// the parse fetches the release again before it reads the indexes a record without its document names.
@@ -401,6 +404,8 @@ type NameScope struct {
 	Architectures []string
 	// KeysSet says that the remote has deb.upstreamKeys: only a verified release settles a suite.
 	KeysSet bool
+	// Upstream is the address the remote has now: only a release or an 'absent' record of it settles a suite.
+	Upstream string
 	// NotFoundTTL is the remote's not-found period: an 'absent' record older than it counts as unknown (Q-DEB-41). Zero: no limit.
 	NotFoundTTL time.Duration
 }

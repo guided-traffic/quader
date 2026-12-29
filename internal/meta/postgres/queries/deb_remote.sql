@@ -22,7 +22,7 @@ SELECT document, COALESCE(sha256, ''::bytea)::bytea AS sha256,
 SELECT dir, document, COALESCE(sha256, ''::bytea)::bytea AS sha256,
        (release_date IS NOT NULL)::boolean AS has_date, to_char(COALESCE(release_date, 'epoch'::timestamptz) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS release_date,
        COALESCE(by_hash, false)::boolean AS by_hash, COALESCE(verified_by, '')::text AS verified_by,
-       to_char(stored_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS stored_at
+       to_char(stored_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')::text AS stored_at, COALESCE(upstream, '')::text AS upstream
   FROM deb_remote_releases
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = ANY(sqlc.arg(dirs)::text[])
  ORDER BY dir, document;
@@ -76,10 +76,17 @@ ON CONFLICT (repo_id, dir, document) DO UPDATE
        verified_by = EXCLUDED.verified_by, upstream = EXCLUDED.upstream, stored_at = now();
 
 -- name: DebRemoteUpsertAbsent :exec
--- The upstream has no such suite (Q-DEB-41).
-INSERT INTO deb_remote_releases (repo_id, dir, document, stored_at)
-VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(dir)::text, 'absent', now())
-ON CONFLICT (repo_id, dir, document) DO UPDATE SET stored_at = now();
+-- The upstream at the address has no such suite (Q-DEB-41).
+INSERT INTO deb_remote_releases (repo_id, dir, document, upstream, stored_at)
+VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(dir)::text, 'absent', NULLIF(sqlc.arg(upstream)::text, ''), now())
+ON CONFLICT (repo_id, dir, document) DO UPDATE SET upstream = EXCLUDED.upstream, stored_at = now();
+
+-- name: DebRemoteDeleteOtherReleases :exec
+-- A release of the address the repository has now is recorded for the directory: the records of the documents of another address go, so
+-- that one address's documents name the directory's indexes (Q-DEB-41, Q-DEB-45090).
+DELETE FROM deb_remote_releases
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text
+   AND upstream IS DISTINCT FROM NULLIF(sqlc.arg(upstream)::text, '');
 
 -- name: DebRemoteDeleteAbsent :exec
 DELETE FROM deb_remote_releases WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text AND document = 'absent';

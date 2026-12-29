@@ -65,16 +65,24 @@ SELECT COALESCE(md5(string_agg(id::text || ':' || claims_version::text, ',' ORDE
 
 -- name: RpmRemoteAbsent :exec
 -- Records that a remote's upstream has no repomd.xml in a root (Q-RPM-70): the shadowing lookup counts the root as serving nothing until
--- the remote's period of a missing file has passed, at least 60 s.
+-- the remote's period of a missing file has passed, at least 60 s. Nothing is recorded where the repository has left the address that was
+-- asked: the statement before it shared the lock of the repository's settings (cluster.LockSettings), so a change of the address that has
+-- not committed was waited for (R-RPM-018).
 INSERT INTO rpm_remote_absent_roots (repo_id, root, checked_at, recheck_at)
 SELECT r.id, sqlc.arg(root)::text, now(),
        now() + make_interval(secs => GREATEST(COALESCE((r.config -> 'remote' -> 'cache' ->> 'notFoundTtlSeconds')::int, 0), 60)::double precision)
-  FROM repositories r WHERE r.id = sqlc.arg(repo_id)::bigint
+  FROM repositories r
+ WHERE r.id = sqlc.arg(repo_id)::bigint AND COALESCE(r.config -> 'remote' ->> 'url', '') = sqlc.arg(upstream)::text
+   FOR KEY SHARE
 ON CONFLICT (repo_id, root) DO UPDATE SET checked_at = EXCLUDED.checked_at, recheck_at = EXCLUDED.recheck_at;
 
 -- name: RpmRemoteClearAbsent :exec
 -- A root whose snapshot is stored is served by the upstream.
 DELETE FROM rpm_remote_absent_roots WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = sqlc.arg(root)::text;
+
+-- name: RpmRemoteDropAbsent :exec
+-- Another upstream address: what the one before does not serve says nothing about it (R-RPM-018).
+DELETE FROM rpm_remote_absent_roots WHERE repo_id = sqlc.arg(repo_id)::bigint;
 
 -- name: RpmMembersCacheState :many
 -- What remote members cache of a root, as two numbers per member that change whenever a package file below the root enters or leaves its

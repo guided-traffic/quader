@@ -21,7 +21,8 @@ with the path and the stored bytes' SHA-256 and counts the mismatch, the event `
 (R-REPO-041, ADR-636). The format refuses the request itself; the call never fails.
 
 `FillEvent.Upstream` is the `remote.url` the document's request was built from. The repository's may be another by the time the fill commits; a
-format that records facts of its upstream compares the two in the fill's transaction (Debian's release, Q-DEB-45090, ADR-937).
+format that records facts of its upstream compares the two in the fill's transaction (Debian's release, Q-DEB-45090, ADR-937). For a format
+with a `NameServer` the engine compares them itself (`AddressBound` below).
 
 `FillEvent.Held`, `DropFiles` and `RecordReplaced` let the fill of a document take a file the upstream replaced (generic R-GENERIC-021, ADR-920):
 `HeldArtifacts` in [held.go](../../internal/proxy/held.go) reads the entries' blobs and recorded validators by a plain read in the fill's
@@ -35,7 +36,8 @@ Capabilities only some formats have are optional interfaces of the adapter, read
 
 | Interface | The format says | The engine does |
 |---|---|---|
-| `catalog.Facts.UpstreamEvidence` (through `proxy.SettingsChecked`) | the settings its documents are checked with (Hex's keys) | `fillLink` in [metadata.go](../../internal/proxy/metadata.go) shares the lock of the repository's settings (`cluster.LockSettings`) and takes its row `FOR KEY SHARE` before the entry, so an update of those settings, which drops the documents, and a fill wait for each other in one order (Q-REPO-722) |
+| `catalog.Facts.UpstreamEvidence` (through `proxy.SettingsChecked`) | the settings its documents are checked with (Hex's keys) | `holdRepository` in [metadata.go](../../internal/proxy/metadata.go) shares the lock of the repository's settings (`cluster.LockSettings`) and takes its row `FOR KEY SHARE` before the entry, so an update of those settings, which drops the documents, and a fill wait for each other in one order (Q-REPO-722) |
+| `formats.NameServer` (through `proxy.AddressBound`) | names from its stored indexes, for the shadowing check | `holdRepository` takes the same lock and row in a fill, in the renewal after a `304` and before a `404` marks a stored document gone (`markGone`, `versionsDeleted`), and refuses an answer of another address than the row's `remote.url`: `503` with `Retry-After`, cause `errAddressLeft`, nothing stored, no stale copy ([Q-REPO-85600](../spec/repositories-and-proxy.md#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now)) |
 | `formats.Discoverer` | `DiscoveryDocument()` names a metadata document (NuGet's service index); `ParseDiscovery` parses it | `fetcher.discover` resolves it with `Engine.Metadata` before the fetch takes its slot (also for a `HEAD` and a probe), `Adapter.Discover` returns the adapter bound to the parsed data, and every call of the fetch gets it as `RemoteContext.Discovery`; the request for the document itself has none |
 | `formats.FillInspector` | `InspectsFill(p)` declares the hook for a path; `InspectFill` reads the spooled artifact | no stream for the leader's client unless the path streams (`FillStreamer` below); the hook runs after the digest check and before the commit; its result is `CommitSpec.Payload`, which `formathost` turns into `CommitEvent.Inspection`, and the digests the check held the body to are `CommitSpec.Verified`, the hook's `CommitEvent.Verified` (Q-ARCH-1381); its error is the answer of every request of the flight, 502, and nothing is stored |
 | `formats.FillStreamer` | `StreamsFill(p)`: the hooked artifact may be large (a Debian package file, a Go module zip, a Maven main JAR, a `.vsix`) | the leader's client is streamed to as without a hook (`proxy.StreamedFill`, `inspectedHeld` in [artifact.go](../../internal/proxy/artifact.go)); the hook runs before the withheld tail goes out, and its refusal aborts that client's response as a digest mismatch does |
@@ -345,6 +347,8 @@ the caller:
   be done.
 - A negative entry for which `NegativeValid` is false is ignored like a malformed one (R-REPO-028). The
   entry is not deleted from Valkey.
+- `Remote.flightKey` names the flight, its lock and the negative entry of a path, with the request's `remote.url` in it: what one address
+  answered is found by no request of another (Q-REPO-85600).
 - A request for the cache view (`<key>~cache`) and `Cache-Control: only-if-cached` ignore expiry and
   negative entries (R-REPO-032), so they do not ask the matcher.
 - An artifact is never invalidated; do not ask for one.
@@ -491,7 +495,7 @@ flowchart TD
 
 | File | Responsibility |
 |---|---|
-| [types.go](../../internal/proxy/types.go) | `Request`, `Remote`, `Document`, `Adapter`, `SettingsChecked`, `Populate`, the URL builder `UpstreamBase` (every segment encoded again) |
+| [types.go](../../internal/proxy/types.go) | `Request`, `Remote`, `Document`, `Adapter`, `SettingsChecked`, `AddressBound`, `Populate`, the URL builder `UpstreamBase` (every segment encoded again) |
 | [engine.go](../../internal/proxy/engine.go) | `Options`, `New`, `Drain`/`Quiesce`, the cheap steps (offline, fill check), the gone-package gate, `EntryState`, `CachedArtifacts` |
 | [metadata.go](../../internal/proxy/metadata.go) | `Metadata`, `EnsureCurrent`, freshness, the document answer, the metadata fill transaction and the URL map |
 | [artifact.go](../../internal/proxy/artifact.go) | `Artifact`, `Cached`, `HEAD`, the artifact fetch, the entry written in the item commit (`entryWriter`), the immutability checks |

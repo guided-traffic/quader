@@ -65,6 +65,7 @@ var settingsReaders = map[string][]reading{
 	"live_item()":               {{serving, "GetLiveItem"}},
 
 	// The remote's cache, delivery and downloads.
+	"ProxyRepositoryKeyShare":         {{afterLock, "fetcher.holdRepository, Store.PutRemoteRoot"}},
 	"RemoteCacheRetention":            {{afterLock, "Cleaner.batch"}, {job, "remote-cache-cleanup"}},
 	"DeliveryRulesRaiseRevisionMode":  {{rowShare, "SwitchTx, AllowStoredTx"}},
 	"RemoteCacheDeletable":            {{rowShare, "remotecache.Deleter.Delete"}},
@@ -81,8 +82,8 @@ var settingsReaders = map[string][]reading{
 	"DebRemoteRepoMeta":          {{job, "deb-index, deb-remote-parse"}, {serving, "ServesName, a mirror's pass and a read of an index"}},
 	"RpmLockDepth":               {{heldByFormat, "rpm"}},
 	"RpmIndexRepository":         {{job, "rpm-index"}},
-	"RpmRemoteAbsent":            {{job, "rpm-index, rpm-remote-parse"}},
-	"HexRemoteSettings":          {{afterLock, "fetcher.fillLink"}},
+	"RpmRemoteAbsent":            {{afterLock, "Store.MarkRemoteRootAbsent"}},
+	"HexRemoteSettings":          {{afterLock, "fetcher.holdRepository"}},
 	"GomodSumServed":             {{serving, "ServeCheck and the check before a fetch"}},
 	"NPMRemoteTarballFacts":      {{serving, "the serving of a tarball"}},
 	"NPMViewStoredRemote":        {{serving, "the package page"}},

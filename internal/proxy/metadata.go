@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"maps"
 	"net/http"
@@ -300,6 +301,9 @@ func (e *Engine) metadataAnswer(ctx context.Context, rq Request, st *reqState, h
 		AttemptLogOf(ctx).unrenewed(offlineStale(rem))
 		e.m.lookup(rem.Repo.Name.String(), Metadata, resultStale)
 		return held.doc(servedStale()), nil
+	case errors.Is(res.err, errAddressLeft):
+		// The held copy is of the address the repository has left, and the update dropped it: the client asks again (Q-REPO-85600).
+		return nil, withStatus(res.err, failedStatus(res.err, res.status))
 	case errors.Is(res.err, errs.ErrUpstreamMoved):
 		// The upstream answered, and what it said is that the document lies elsewhere: the copy stored before the move is no answer to
 		// it, whatever maxStaleSeconds says (R-REPO-029).
@@ -589,6 +593,9 @@ func (f *fetcher) notModified(ctx context.Context, resp *http.Response) flightRe
 		if err != nil {
 			return err
 		}
+		if err := f.holdRepository(ctx, tx, qs); err != nil {
+			return err
+		}
 		rows, err := qs.ProxyMetadataRenew(ctx, q.ProxyMetadataRenewParams{
 			RepoID: rem.id, Path: rq.Path, Variant: rq.Variant, TtlSeconds: ttl, UpstreamEtag: resp.Header.Get("ETag"),
 		})
@@ -758,6 +765,37 @@ func (f *fetcher) bodyFailure(ctx context.Context, err error, idle *atomic.Bool)
 	return f.transportFailure(ctx, err, false)
 }
 
+// errAddressLeft is the cause of a fetch whose answer came from an address the repository has left since (Q-REPO-85600). It is an
+// [upstream.ErrVersionNotStored]: a background run reads its repository again (Q-REPO-8400).
+var errAddressLeft = fmt.Errorf("proxy: the upstream address of the repository changed while the document was fetched: %w", upstream.ErrVersionNotStored)
+
+// holdRepository shares the lock of the repository's settings and takes its row FOR KEY SHARE, before the entry, for an adapter that is
+// [SettingsChecked] or [AddressBound]: an update of the settings takes that lock exclusively and then drops the entries. For an adapter
+// bound to the address it refuses a document that was fetched from another one than the row has now.
+func (f *fetcher) holdRepository(ctx context.Context, tx meta.Tx, qs *q.Queries) error {
+	sc, ok := f.rq.Adapter.(SettingsChecked)
+	checked := ok && sc.ChecksWithSettings()
+	ab, ok := f.rq.Adapter.(AddressBound)
+	bound := ok && ab.BoundToAddress()
+	if !checked && !bound {
+		return nil
+	}
+	rem := f.rq.Remote
+	if err := cluster.LockSettings(ctx, tx, []int64{rem.id}, false, "The settings of the repository are being changed"); err != nil {
+		return err
+	}
+	rows, err := qs.ProxyRepositoryKeyShare(ctx, rem.id)
+	if err != nil {
+		return err
+	}
+	if bound && len(rows) > 0 && rows[0].Url != f.cl.Settings().URL {
+		return errs.E(errs.Unavailable, errs.CodeUnavailable,
+			"The configuration of the repository "+rem.Repo.Name.String()+" changed while the request ran; send the request again.",
+			errs.WithRetryAfter(time.Second), errs.WithCause(errAddressLeft))
+	}
+	return nil
+}
+
 // fillLink is the link function of the blob commit: it runs in the cache-fill
 // transaction (R-REPO-026 step 5). It locks the entry, lets the format write its
 // rows, upserts the entry keeping the newer document, records the URL map, signals
@@ -775,13 +813,8 @@ func (f *fetcher) fillLink(resp *http.Response, sp *items.Spooled, prepared Prep
 		if err != nil {
 			return err
 		}
-		if sc, ok := rq.Adapter.(SettingsChecked); ok && sc.ChecksWithSettings() {
-			if err := cluster.LockSettings(ctx, tx, []int64{rem.id}, false, "The settings of the repository are being changed"); err != nil {
-				return err
-			}
-			if _, err := qs.ProxyRepositoryKeyShare(ctx, rem.id); err != nil {
-				return err
-			}
+		if err := f.holdRepository(ctx, tx, qs); err != nil {
+			return err
 		}
 		locked, err := qs.ProxyEntryLock(ctx, q.ProxyEntryLockParams{RepoID: rem.id, Path: rq.Path, Variant: rq.Variant})
 		if err != nil {

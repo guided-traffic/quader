@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/cache"
-	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/internal/proxy/upstream"
@@ -106,7 +105,7 @@ func TestR_REPO_026_AFetchWhoseClientsLeftBeforeItsSlotGivesItsPlaceUp(t *testin
 
 // flightKeyOf is the key of the flight of a request.
 func flightKeyOf(rq Request) string {
-	return kv.NewFlightKey(rq.Remote.id, rq.Path, rq.Variant).String()
+	return rq.Remote.flightKey(rq.Path, rq.Variant).String()
 }
 
 // allowLoopbackOutbound is an outbound configuration that may reach the loopback addresses.

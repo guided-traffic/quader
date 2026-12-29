@@ -82,8 +82,9 @@ type RemoteStore interface {
 	// RemoteRoot reads the snapshot of a root; found is false for a root the remote never served.
 	RemoteRoot(ctx context.Context, tx formats.Tx, repoID int64, root string) (r rows.RemoteRoot, found bool, err error)
 	// PutRemoteRoot stores a verified pair as the root's snapshot and, when its repomd.xml is not the one the rows were parsed of,
-	// enqueues the parse, both in tx. stored is false when the stored pair was fetched later, which stays (R-REPO-026).
-	PutRemoteRoot(ctx context.Context, tx formats.Tx, repoID int64, r rows.RemoteRoot) (stored bool, err error)
+	// enqueues the parse, both in tx. stored is false when the stored pair was fetched later, which stays (R-REPO-026). upstream is the
+	// address the pair was fetched from: one the repository has left since is refused with 503 for a new try (R-RPM-018).
+	PutRemoteRoot(ctx context.Context, tx formats.Tx, repoID int64, upstream string, r rows.RemoteRoot) (stored bool, err error)
 	// RefuseRemoteRoot records why the last fetched pair of a root was not taken; the stored pair stays (R-RPM-017).
 	RefuseRemoteRoot(ctx context.Context, repoID int64, root string, why rows.Refusal) error
 	// ClearRemoteRootRefusal takes the refusal back: the upstream answers the stored pair, whose repomd.xml has the SHA-256 repomd, again.
@@ -92,6 +93,8 @@ type RemoteStore interface {
 	SetRemoteRootKeys(ctx context.Context, repoID int64, root string, repomd, keys [32]byte, signedBy string) error
 	// DropRemoteRoots drops the snapshots of roots and their rows in tx (R-STOR-045).
 	DropRemoteRoots(ctx context.Context, tx formats.Tx, repoID int64, roots []string) error
+	// DropRemoteTree drops every snapshot of the remote with its rows, and every record of a root its upstream does not serve, in tx.
+	DropRemoteTree(ctx context.Context, tx formats.Tx, repoID int64) error
 	// RemotePackageAt reads the rows that name a path, at most one per root.
 	RemotePackageAt(ctx context.Context, tx formats.Tx, repoID int64, path string) ([]rows.RemotePackage, error)
 	// RemoteNameRows reads at most limit rows of a name, of the roots named, of every root when none is named.

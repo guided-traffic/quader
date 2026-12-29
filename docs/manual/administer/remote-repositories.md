@@ -42,17 +42,18 @@ The group **Upstream** of the creation form and the settings page:
 
 A pressed registry brings its further hosts (Docker Hub `auth.docker.io`, GitLab `gitlab.com`, both receiving the credential). Cache
 periods start at the format's values. A registry whose provider attaches terms shows a red **!** that names and links them.
-Saving such an address (or one on `repo.anaconda.com`) asks you to confirm them, audited. Packagist asks for a
+Saving such an address (or one on `repo.anaconda.com`) asks to confirm them, audited. Packagist asks for a
 contact: an administrator [sets one](outbound-proxies.md#a-contact-address-for-registries-that-ask).
 
-**The password is write-only.** Sealed when saved, never shown again: leave the field empty to keep it, replace it, or
+**The password is write-only.** Sealed when saved: leave the field empty to keep it or
 tick **Remove the stored password**. A new URL or receiving host needs it typed again; a new URL or further host, a recent sign-in.
-A change of the URL, the hosts or the credential discards the cached metadata and remembered misses; stored files stay.
+A changed URL, host or credential discards cached metadata and remembered misses, not stored files.
 **Invalidate cache** (section **Cache**, `manage`) does this by hand, narrowed in **Advanced** to a path prefix, metadata or misses
-([refused files](../operate/troubleshooting.md#a-remotes-file-is-refused) too).
+([refused files](../operate/troubleshooting.md#a-remotes-file-is-refused) too). After a new URL, a Helm, CRAN, Debian, RPM, Alpine or
+Conda remote serves no index until the upstream answers.
 
-**Who sees the address.** A fetched file's **Origin** names it to everyone for a well-known registry, else only to readers of the
-configuration and managers.
+**Who sees the address.** A fetched file's **Origin** names it to everyone for a well-known registry, else only to configuration
+readers and managers.
 
 **A password from a mounted file.** Through the API, a holder of `repositories:write-config` may name a mounted file,
 `{"secretRef": {"file": "partner.example/token"}}` *(example)*. It goes only to `partner.example` and hosts
@@ -97,7 +98,7 @@ The reason names the root the format expects:
 | RubyGems | `https://rubygems.org/` |
 | VS Code extensions | `https://open-vsx.org/` |
 
-Allow a token service's host only if it is the registry's.
+Allow only the registry's own token service.
 
 ## Mirror
 
@@ -118,7 +119,7 @@ rules and these bounds admit:
 | **Paused** | off | no pass starts |
 
 A mirror of a well-known registry's address needs a bound: patterns that each start with a literal part (`@types/*`, not `*` or
-`@*/*`), or a storage limit. The server refuses it otherwise; any other upstream saves with a warning. An Owner without
+`@*/*`), or a storage limit. Otherwise the server refuses it; other upstreams save with a warning. An Owner without
 `repositories:write-config` may only pause a mirror or turn it off.
 
 ### The status of a mirror

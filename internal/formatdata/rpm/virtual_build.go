@@ -388,7 +388,7 @@ func (vb *virtualBuild) repoMD(ctx context.Context, m VirtualMember, root string
 		case err == nil:
 			return md, up, true, nil
 		case errs.IsUpstreamNotFound(err):
-			return nil, nil, false, x.Store.MarkRemoteRootAbsent(ctx, m.ID, root)
+			return nil, nil, false, x.Store.MarkRemoteRootAbsent(ctx, m.ID, up.Base().String(), root)
 		case errs.KindOf(err) == errs.NotFound:
 			return nil, nil, false, nil // an offline remote that stores no snapshot of the root contributes nothing (Q-RPM-202)
 		case errors.Is(err, repodata.ErrInvalid):

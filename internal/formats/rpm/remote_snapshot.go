@@ -92,7 +92,8 @@ func (f *Format) snapshot(ctx context.Context, rq *formats.Request, root string)
 	if err != nil {
 		return rows.RemoteRoot{}, "", err
 	}
-	return takeSnapshot(ctx, st, rq.RepoRef().ID, root, keys, func(ctx context.Context) (fetchedPair, error) {
+	settings, _ := rq.Repo.Remote()
+	return takeSnapshot(ctx, st, rq.RepoRef().ID, settings.URL, root, keys, func(ctx context.Context) (fetchedPair, error) {
 		return fetchPair(ctx, rq, root)
 	})
 }
@@ -104,15 +105,16 @@ func backgroundSnapshot(ctx context.Context, st RemoteStore, u discover.Upstream
 	if err != nil {
 		return rows.RemoteRoot{}, err
 	}
-	snap, _, err := takeSnapshot(ctx, st, repoID, root, keys, func(ctx context.Context) (fetchedPair, error) {
+	snap, _, err := takeSnapshot(ctx, st, repoID, u.Base().String(), root, keys, func(ctx context.Context) (fetchedPair, error) {
 		return fetchPairBackground(ctx, u, root)
 	})
 	return snap, err
 }
 
-// takeSnapshot decides which pair a root serves: the stored one, or the fetched one once it verifies (see the top of the file).
+// takeSnapshot decides which pair a root serves: the stored one, or the fetched one once it verifies (see the top of the file). upstream
+// is the address fetch asks.
 func takeSnapshot(
-	ctx context.Context, st RemoteStore, repoID int64, root string, keys upstreamKeys,
+	ctx context.Context, st RemoteStore, repoID int64, upstream, root string, keys upstreamKeys,
 	fetch func(context.Context) (fetchedPair, error),
 ) (rows.RemoteRoot, string, error) {
 	pair, ferr := fetch(ctx)
@@ -133,7 +135,7 @@ func takeSnapshot(
 	}
 	cand, verr := checkPair(root, pair, keys)
 	if verr == nil {
-		return storeSnapshot(ctx, st, repoID, cand, pair.cacheStatus)
+		return storeSnapshot(ctx, st, repoID, upstream, cand, pair.cacheStatus)
 	}
 	if !found {
 		return rows.RemoteRoot{}, "", verr
@@ -173,8 +175,8 @@ func underKeys(ctx context.Context, st RemoteStore, repoID int64, stored rows.Re
 }
 
 // storeSnapshot stores a verified pair as the root's snapshot, unless a request that read a later pair stored that first.
-func storeSnapshot(ctx context.Context, st RemoteStore, repoID int64, cand rows.RemoteRoot, cacheStatus string) (rows.RemoteRoot, string, error) {
-	taken, err := st.PutRemoteRoot(ctx, nil, repoID, cand)
+func storeSnapshot(ctx context.Context, st RemoteStore, repoID int64, upstream string, cand rows.RemoteRoot, cacheStatus string) (rows.RemoteRoot, string, error) {
+	taken, err := st.PutRemoteRoot(ctx, nil, repoID, upstream, cand)
 	if err != nil || taken {
 		return cand, cacheStatus, err
 	}

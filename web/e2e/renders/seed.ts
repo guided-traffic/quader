@@ -862,7 +862,8 @@ export async function publicRemotesOnline(admin: Api): Promise<void> {
 
 /**
  * Points a remote of `publicRemotes` at `url`, a repository of this installation, online, while `fetch` fills its cache through it, then
- * back at its upstream, offline. What it stored stays: a change of the upstream makes a document stale and keeps it (R-REPO-011).
+ * back at its upstream, offline. The files it stored stay. A document it stored stays as a stale one, except in a format whose stored
+ * indexes the shadowing check reads, which drops them with the address (R-REPO-011, Q-REPO-85600).
  */
 export async function filledFrom(admin: Api, project: string, key: string, url: string, fetch: () => Promise<void>): Promise<void> {
   const remote = `/api/v1/projects/${project}/repositories/${key}`;

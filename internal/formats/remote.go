@@ -689,9 +689,10 @@ type RemovedDocuments struct {
 	Documents []RemovedDocument
 	Packages  PackageWriter
 	Data      any
-	// Evidence is true when the documents went because a setting of [catalog.Facts.UpstreamEvidence] changed (R-REPO-011, Q-REPO-720):
-	// every metadata document of the remote went, and the format drops as well what it keeps of the upstream beside them that was
-	// checked with the old value (Hex's key lists). False for the cleanup, which keeps such rows.
+	// Evidence is true when the documents went because a setting of [catalog.Facts.UpstreamEvidence] changed (R-REPO-011, Q-REPO-720) or,
+	// for a format with a [NameServer], the upstream address (Q-REPO-85600): every metadata document of the remote went, and the format
+	// drops as well what it keeps of the upstream beside them that is of the old value (Hex's key lists, the roots an RPM upstream does
+	// not serve). False for the cleanup, which keeps such rows.
 	Evidence bool
 }
 

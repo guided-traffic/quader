@@ -3,6 +3,7 @@
 package debremote
 
 import (
+	"encoding/hex"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -129,45 +130,47 @@ func TestR_DEB_019_TheRollbackFloorBelongsToTheAddressItWasVerifiedFrom(t *testi
 		}
 	})
 
-	// The key that verified the stored release leaves the keys as the address changes: the job verifies the release of the address before
-	// again with the other key, from its stored bytes, and it says nothing of the new address.
-	t.Run("a stored release of the address before sets no floor for the new one", func(t *testing.T) {
+	// The record of the release stays when its document goes with the address (Q-REPO-85600): a verification of it that ends afterwards is
+	// recorded, and says nothing of the new address.
+	t.Run("a recorded release of the address before sets no floor for the new one", func(t *testing.T) {
 		e := e.at(t)
-		both := []string{"a", "b"}
-		mode(t, debstub.Mode{SignWith: both})
-		ring, err := e.stub.Keyring(both...)
+		first := newer(t)
+		e.createRemote("fl-recorded", e.keyA, 300)
+		served(e, "fl-recorded")
+		floor := e.floorOf("fl-recorded")
+		second := older(t)
+		e.patch("fl-recorded", map[string]any{"remote": map[string]any{"url": addrB}})
+		port, ok := e.r.App.FormatHost().FormatData(debformat.ID).(*debdata.Store)
+		if !ok {
+			t.Fatal("the replica has no data port of the Debian format")
+		}
+		digest, err := hex.DecodeString(first)
 		if err != nil {
 			t.Fatal(err)
 		}
-		e.createRemote("fl-rekeyed", string(ring), 300)
-		served(e, "fl-rekeyed")
-		left, floor := "b", e.floorOf("fl-rekeyed")
-		if e.verifiedBy("fl-rekeyed") == e.fingerprint("b") {
-			left = "a"
+		dec, err := port.RecordVerified(t.Context(), rows.ReleaseRecord{
+			RepoID: e.repoID("fl-recorded"), Dir: "dists/stable", Document: rows.DocInRelease, SHA256: [32]byte(digest), ReleaseDate: time.Now(),
+			Upstream: addrB, KeysSet: true, VerifiedBy: e.fingerprint("a"),
+		})
+		if err != nil || !dec.Stored {
+			t.Errorf("the recorded release verified again: %+v %v", dec, err)
 		}
-		keep, err := e.stub.Keyring(left)
-		if err != nil {
-			t.Fatal(err)
-		}
-		second := mode(t, debstub.Mode{SignWith: both, Date: debstub.DateOlder})
-		e.patch("fl-rekeyed", map[string]any{"remote": map[string]any{"url": addrB}, "deb": map[string]any{"upstreamKeys": string(keep)}})
-		eventually(t, 30*time.Second, "the job to verify the stored release again", func() bool { return e.verifiedBy("fl-rekeyed") == e.fingerprint(left) })
-		if got := e.floorOf("fl-rekeyed"); got != floor {
+		if got := e.floorOf("fl-recorded"); got != floor {
 			t.Errorf("the release of the address before moved the floor from %q to %q", floor, got)
 		}
-		becomes(e, "fl-rekeyed", second, "the older release of the new address")
-		if got, want := e.floorOf("fl-rekeyed"), e.verifiedFloor("fl-rekeyed", addrB); got != want {
+		becomes(e, "fl-recorded", second, "the older release of the new address")
+		if got, want := e.floorOf("fl-recorded"), e.verifiedFloor("fl-recorded", addrB); got != want {
 			t.Errorf("the floor is %q, want %q", got, want)
 		}
 	})
 
-	// The stub holds the answer of the address before while the address changes: what arrives is not recorded, and the copy the remote
-	// holds is served and not taken for one of the new address.
+	// The stub holds the answer of the address before while the address changes: what arrives is neither recorded nor stored, and the client
+	// is told to ask again (Q-REPO-85600).
 	t.Run("a fetch that spans the change of the address", func(t *testing.T) {
 		e := e.at(t)
 		older(t)
 		e.createRemote("fl-spans", e.keyA, 300)
-		held := served(e, "fl-spans")
+		served(e, "fl-spans")
 		floor := e.floorOf("fl-spans")
 		newer(t)
 		e.expire("fl-spans")
@@ -182,8 +185,8 @@ func TestR_DEB_019_TheRollbackFloorBelongsToTheAddressItWasVerifiedFrom(t *testi
 		if e.stub.Inflight().Open == 0 {
 			t.Fatal("the stub had answered the release before the address changed: the fetch did not span the change")
 		}
-		if a := <-answer; a.Status != http.StatusOK || sum(a.Body) != held {
-			t.Errorf("the answer of the fetch = %d, want the stored release", a.Status)
+		if a := <-answer; a.Status != http.StatusServiceUnavailable || a.Header.Get("Retry-After") != "1" {
+			t.Errorf("the answer of the fetch = %d with Retry-After %q, want 503 with 1", a.Status, a.Header.Get("Retry-After"))
 		}
 		if got := e.floorOf("fl-spans"); got != floor {
 			t.Errorf("a release of the address before moved the floor from %q to %q", floor, got)

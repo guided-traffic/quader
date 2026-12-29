@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -87,6 +88,13 @@ func NewRemote(repo repository.Repository) (Remote, error) {
 // ID is the numeric repository id: the id of the cache entries, the invalidations
 // and the negative keys.
 func (r Remote) ID() int64 { return r.id }
+
+// flightKey names the flight of one path at the upstream address of these
+// settings: its lock, its outcome and the "not found" remembered of it
+// (R-REPO-026, R-REPO-028). A request with another address has another key.
+func (r Remote) flightKey(path, variant string) kv.FlightKey {
+	return kv.NewFlightKey(r.id, r.Settings.URL, path, variant)
+}
 
 // Digests are the digests the upstream announced for an artifact (R-REPO-041). An
 // absent digest is nil. MD5 is the one an upstream announces that knows no other (a CRAN
@@ -423,6 +431,14 @@ type FillEvent struct {
 // and a fill that read the settings before the update committed has either stored before the drop or reads the new ones in OnFill.
 type SettingsChecked interface {
 	ChecksWithSettings() bool
+}
+
+// AddressBound is an optional interface of an [Adapter] whose stored documents are what the upstream at the repository's address serves:
+// the shadowing check reads names from them (repositories-and-proxy.md R-REPO-048, Q-REPO-85600), and an update of the address drops them.
+// Where BoundToAddress is true, a fill and a renewal share the lock of the settings and take the repository's row as the fills of
+// [SettingsChecked] do, and one that was fetched from an address the repository has left since stores nothing and answers 503 for a new try.
+type AddressBound interface {
+	BoundToAddress() bool
 }
 
 // Adapter is what the engine needs from a format. internal/formathost adapts a

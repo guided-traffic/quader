@@ -513,6 +513,14 @@ func TestR_CONDA_012_ARemoteServesAnUpstreamChannel(t *testing.T) {
 			t.Errorf("the check asked the upstream %d times", n)
 		}
 	})
+
+	t.Run("R-REPO-048 another upstream address drops the stored indexes with the update", func(t *testing.T) {
+		e := e.at(t)
+		shardIndex(t, e.get("conda-fresh", "noarch/repodata_shards.msgpack.zst"))
+		e.st.NamesAfterMove(e.r, e.admin, "conda-fresh", formats.NameQuery{
+			Remote: formats.RepoRef{ID: e.repoID("conda-fresh"), Format: conda.ID}, Name: hello10.Name, Path: file(hello10),
+		}, testenv.NameServed, func() testenv.Answer { return e.get("conda-fresh", file(tool)) })
+	})
 }
 
 // narrowed is the tokens of two users who may read only the names of the repositories that match include, by one grant (R-AUTHZ-005).
