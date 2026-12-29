@@ -4,9 +4,11 @@ import (
 	"cmp"
 	"context"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"io"
+	"maps"
 	"slices"
 	"strconv"
 	"time"
@@ -119,6 +121,8 @@ type vview struct {
 	c      *vchoice
 	// partial says that a member was left out: the choice is kept for no one and the answers carry the partial Cache-Status.
 	partial bool
+	// moved says that the merge read rows of a local member at another revision than the view's (mergeMembers).
+	moved bool
 }
 
 // vchoice is the choice of a subdir's names, as it is kept.
@@ -126,6 +130,9 @@ type vchoice struct {
 	key [32]byte
 	// picks are every name the members hold in the subdir or in noarch, each with its member.
 	picks map[string]vpick
+	// names are the picks' names, sorted, and digest is what the picks give a caller who reads every member whole (seen).
+	names  []string
+	digest [32]byte
 	// byHash finds a listed name by its shard's hash.
 	byHash map[[32]byte]string
 	// shards says that every member's index of the subdir and of noarch is a shard index, so that the virtual repository serves one.
@@ -159,7 +166,7 @@ type decision struct {
 // states and the claim decisions are those it was made under, else a new one, kept unless a member was left out. The plan decides the
 // members' read and fill anywhere in each (the index's PathInfo.NameFiltered, Q-CONDA-74), and the members' requests fetch so
 // (formats.Request.WithRepositoryFill, Q-CONDA-68): a caller whose grants name packages uses a member as it would directly, and is shown
-// that member's names as its own indexes show them (vview.show).
+// that member's names as its own indexes show them (vview.reads).
 func (f *Format) virtualView(ctx context.Context, rq *formats.Request, subdir string) (*vview, error) {
 	rq = rq.WithRepositoryFill()
 	p := formats.Path{Path: subdir + "/" + FileShardIndex}
@@ -414,6 +421,9 @@ func choice(ctx context.Context, st Store, v *vview, key [32]byte, most int, kee
 	if c.picks, err = pick(all.names, parts, away); err != nil {
 		return nil, err
 	}
+	c.names = slices.AppendSeq(make([]string, 0, len(c.picks)), maps.Keys(c.picks))
+	slices.Sort(c.names)
+	c.digest = c.digestOf(nil)
 	c.byHash = map[[32]byte]string{}
 	for name, p := range c.picks {
 		if p.inSub && p.hash != ([32]byte{}) {
@@ -565,6 +575,52 @@ func classicNames(ctx context.Context, x vheld, subdir string, set *rules.Set, a
 		}
 		seen[fn.Name] = true
 	}
+}
+
+// seen is the digest of what the choice gives a caller, which every validator and key of an answer made from the choice takes beside the
+// choice's key (vview.source): each name show lets pass (nil: every name) with its member, whether the subdir lists it and its shard's
+// hash, and the time of the members' states. The key does not say it: a claim moves a pick and no member's state. A name the caller is not
+// shown is no part of it (Q-CONDA-60750).
+func (c *vchoice) seen(show func(member int, name string) bool) [32]byte {
+	if show == nil {
+		return c.digest
+	}
+	return c.digestOf(show)
+}
+
+func (c *vchoice) digestOf(show func(member int, name string) bool) [32]byte {
+	h := sha256.New()
+	hashText(h, c.changed.UTC().Format(time.RFC3339Nano))
+	for _, name := range c.names {
+		p := c.picks[name]
+		if show != nil && !show(p.member, name) {
+			continue
+		}
+		hashText(h, name)
+		hashText(h, strconv.Itoa(p.member)+" "+strconv.FormatBool(p.inSub))
+		_, _ = h.Write(p.hash[:])
+	}
+	return [32]byte(h.Sum(nil))
+}
+
+// source names what an answer is made from: the kind of the answer, the choice's key, what the choice gives the caller (seen) and the
+// digests of the documents read beside them.
+func (v *vview) source(kind string, seen [32]byte, docs ...[32]byte) [32]byte {
+	h := sha256.New()
+	hashText(h, kind)
+	for _, d := range append([][32]byte{v.c.key, seen}, docs...) {
+		_, _ = h.Write(d[:])
+	}
+	return [32]byte(h.Sum(nil))
+}
+
+// hashText writes s to h with its length before it, so that no two lists of texts are one input: a name of an upstream's index may hold any
+// character.
+func hashText(h io.Writer, s string) {
+	var n [8]byte
+	binary.BigEndian.PutUint64(n[:], uint64(len(s)))
+	_, _ = h.Write(n[:])
+	_, _ = io.WriteString(h, s)
 }
 
 // index writes the subdir's shard index of the names a caller sees (R-CONDA-006, R-CONDA-017): each name its member lists in the subdir,

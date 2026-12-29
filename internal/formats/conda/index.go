@@ -123,7 +123,8 @@ func (f *Format) openIndex(ctx context.Context, rq *formats.Request, w http.Resp
 		Settings: strconv.FormatInt(rq.Repo.Version, 10), RenderVersion: RenderVersion,
 	}}
 	if !all {
-		x.filter, err = callerFilter(ctx, rq, st, cp.subdir)
+		names, err := callerFilter(ctx, rq, st, cp.subdir)
+		x.filter = names.reads
 		return x, err
 	}
 	rev, err := st.Revision(ctx, x.key.Repo.ID)

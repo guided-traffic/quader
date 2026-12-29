@@ -10,7 +10,6 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/formats/conda/condapkg"
 	"github.com/guided-traffic/quader/internal/formats/conda/rows"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 )
@@ -100,15 +99,11 @@ func subsequence(a, b []int64) bool {
 }
 
 // serveBuild answers a request of a subdir's classic index from its build: the .zst as it is stored and repodata.json decompressed while
-// it is sent, with a validator of the build; through keep, for a caller of a virtual repository whose read depends on the name, filtered
-// while it is sent and without a validator.
-func serveBuild(ctx context.Context, rq *formats.Request, w http.ResponseWriter, b rows.Build, cp condaPath, keep func(condapkg.FileName) bool) error {
+// it is sent, with a validator of the build. A caller whose read depends on the name gets it filtered (filteredBuild).
+func serveBuild(ctx context.Context, rq *formats.Request, w http.ResponseWriter, b rows.Build, cp condaPath) error {
 	st, err := hostPort(rq.Host)
 	if err != nil {
 		return err
-	}
-	if keep != nil {
-		return filteredBuild(st, b, cp, keep).stream(ctx, rq.Method, w, "")
 	}
 	wantZst := cp.kind == kindRepodataZst
 	form := "-built-json"

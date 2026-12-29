@@ -15,8 +15,9 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/conda/rows"
 )
 
-// The classic index a caller whose read depends on the package gets of a remote (R-CONDA-015, Q-CONDA-36150): the stored index, or the build
-// under delivery rules, filtered by what the caller reads. With a read set it is kept for every caller of that set:
+// The classic index a caller whose read depends on the package gets (R-CONDA-015, R-CONDA-018, Q-CONDA-36150, Q-CONDA-60750): a remote's
+// stored index, or a build, filtered by what the caller reads; and a virtual repository's merge of a request the build does not serve. With a
+// read set it is kept for every caller of that set:
 //
 //	key ─ If-None-Match names it? 304, nothing opened
 //	    ├ a kept rendering?      ─▶ sent with its length
@@ -27,31 +28,38 @@ import (
 //
 // Without one it is streamed for its caller, without a validator.
 
-// filteredIndex is a classic index filtered by the package, in the form it is sent in.
+// filteredIndex is a classic index filtered by the package, in the form it is sent in: the merge of its members, of which a remote's index
+// and a build have one.
 type filteredIndex struct {
 	subdir  string
-	open    func(context.Context) (io.ReadCloser, error) // the index it is filtered from, decompressed
-	keep    func(condapkg.FileName) bool
+	members []repodata.Member
 	zst     bool
 	changed time.Time
+	// moved says after a write that a member's rows were of a later state than the key names; nil for members no write can find so.
+	moved func() bool
+}
+
+// filtered is the one member of an index filtered from the index open opens, decompressed.
+func filtered(open func(context.Context) (io.ReadCloser, error), keep func(condapkg.FileName) bool) []repodata.Member {
+	return []repodata.Member{{Open: open, Keep: keep}}
 }
 
 // filteredDoc is the stored classic index doc of a remote, filtered.
 func filteredDoc(doc *formats.RemoteDocument, storedZst bool, cp condaPath, keep func(condapkg.FileName) bool) filteredIndex {
 	return filteredIndex{
-		subdir: cp.subdir, keep: keep, zst: cp.kind == kindRepodataZst, changed: doc.FetchedAt,
-		open: func(ctx context.Context) (io.ReadCloser, error) { return openDoc(ctx, doc, storedZst) },
+		subdir: cp.subdir, zst: cp.kind == kindRepodataZst, changed: doc.FetchedAt,
+		members: filtered(func(ctx context.Context) (io.ReadCloser, error) { return openDoc(ctx, doc, storedZst) }, keep),
 	}
 }
 
 // filteredBuild is the build b, filtered.
 func filteredBuild(st Store, b rows.Build, cp condaPath, keep func(condapkg.FileName) bool) filteredIndex {
-	return filteredIndex{subdir: cp.subdir, open: storedOpener(st, b.Doc, true), keep: keep, zst: cp.kind == kindRepodataZst, changed: b.BuiltAt}
+	return filteredIndex{subdir: cp.subdir, members: filtered(storedOpener(st, b.Doc, true), keep), zst: cp.kind == kindRepodataZst, changed: b.BuiltAt}
 }
 
-// write writes the records keep lets pass as the source has them, compressed for a .zst. The source is read twice (repodata.Merge).
+// write writes the records the members keep as their sources have them, compressed for a .zst. A source is read twice (repodata.Merge).
 func (x filteredIndex) write(ctx context.Context, w io.Writer) error {
-	_, err := writeMerged(ctx, w, x.subdir, []repodata.Member{{Open: x.open, Keep: x.keep}}, x.zst)
+	_, err := writeMerged(ctx, w, x.subdir, x.members, x.zst)
 	return err
 }
 
@@ -71,13 +79,13 @@ func (x filteredIndex) stream(ctx context.Context, method string, w http.Respons
 	return x.write(ctx, w)
 }
 
-// serve answers the request of a remote's classic index at cp from the source of the digest: kept under the caller's read set, or
-// streamed for the caller alone.
-func (x filteredIndex) serve(ctx context.Context, rq *formats.Request, w http.ResponseWriter, cp condaPath, source [32]byte, v *callerView, limit int) error {
-	key, ok := v.key(rq, formats.RenditionKey{
+// serve answers the request of the classic index at cp from the source of the digest: kept under the caller's read set, or, with "" for
+// none, streamed for the caller alone.
+func (x filteredIndex) serve(ctx context.Context, rq *formats.Request, w http.ResponseWriter, cp condaPath, source [32]byte, readSet string, limit int) error {
+	key, ok := filteredKey(rq, formats.RenditionKey{
 		Repo: rq.RepoRef(), Variant: cp.path() + "@" + hex.EncodeToString(source[:]) + "#merge" + strconv.Itoa(buildRenderVersion),
 		Encoding: "identity", RenderVersion: RenderVersion,
-	})
+	}, readSet)
 	if !ok {
 		return x.stream(ctx, rq.Method, w, "")
 	}
@@ -96,7 +104,7 @@ func (x filteredIndex) serve(ctx context.Context, rq *formats.Request, w http.Re
 		defer func() { release() }() // the hold stays charged until the answer that made it ends
 		var err error
 		// The stored index is read by the request that renders: what that request alone is refused is no answer for those who wait
-		// (Q-CONDA-44240), and nothing here renders after a Load that failed.
+		// (Q-CONDA-44240), and nothing here renders after a Load that failed for another reason than its size or a commit.
 		body, err = renditions.Load(ctx, key, func(ctx context.Context) ([]byte, error) {
 			h, err := x.hold(ctx, limit)
 			if err != nil {
@@ -107,6 +115,8 @@ func (x filteredIndex) serve(ctx context.Context, rq *formats.Request, w http.Re
 		})
 		if errors.Is(err, errNotHeld) {
 			renditions.Put(tooLarge, []byte{1})
+		}
+		if errors.Is(err, errNotHeld) || errors.Is(err, errMoved) {
 			return x.stream(ctx, rq.Method, w, etag)
 		}
 		if err != nil {
@@ -119,8 +129,13 @@ func (x filteredIndex) serve(ctx context.Context, rq *formats.Request, w http.Re
 // errNotHeld ends a rendering that is not held whole: each request of it streams its own, so none waits for another's client.
 var errNotHeld = errors.New("conda: the rendering is not held")
 
+// errMoved ends a rendering a commit to a member came into: it is of no one state, so it is not kept. Each request of it streams its own, as
+// a local repository's does (indexAnswer.writeClassic): the validator is one no later request finds current.
+var errMoved = errors.New("conda: a member changed while the index was rendered")
+
 // hold renders the index into a hold of at most limit bytes, which the caller releases; errNotHeld says that the index passes the limit
-// or that the memory guard has no room for it. Held and streamed go through one compressor path, so the bytes of a key are the same.
+// or that the memory guard has no room for it, errMoved that a member changed meanwhile. Held and streamed go through one compressor path,
+// so the bytes of a key are the same.
 func (x filteredIndex) hold(ctx context.Context, limit int) (*held, error) {
 	past, refused, done := false, false, false
 	h := newHeld(ctx, limit, func() (io.Writer, error) {
@@ -141,6 +156,8 @@ func (x filteredIndex) hold(ctx context.Context, limit int) (*held, error) {
 		refused = h.work.Err() != nil
 	}
 	switch {
+	case err == nil && x.moved != nil && x.moved():
+		return nil, errMoved
 	case err == nil:
 		done = true
 		return h, nil

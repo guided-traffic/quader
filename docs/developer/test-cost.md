@@ -9191,3 +9191,15 @@ A copy and a move into a local Conda repository ([conda.md](../spec/formats/cond
 | Integration, `condaremote` | two cases more: a copy of a stored file, and of one an upload is refused for | 0.2 s | two packages of under a kilobyte | `integration` that much |
 
 No client and no end-to-end case. With 25 formats nothing grows: the copy engine is tested once, and a format adds its own copier's cases.
+
+## 488. What keeping a virtual Conda repository's indexes per caller adds (GAP-53b, 2026-12-29)
+
+A virtual repository keeps the indexes it makes for a caller under the caller's reads of its members (conda.md Q-CONDA-60750). Measured on the
+development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conda` | seven tests of `virtual_kept_test.go`: the three roads per caller, a claim, a changed classic index, a commit during the merge, a partial view, two callers at once, the bound | 0.33 to 0.37 s in all, 1.7 to 2.5 s with the race detector | six packages of a few hundred bytes | none measurable |
+| Integration, `condavirtual` | nine requests more in the test of the caller who reads some names | about 0.1 s, within the spread of 0.5 to 0.7 s of its case | none more | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows.

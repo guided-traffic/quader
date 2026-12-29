@@ -190,7 +190,8 @@ To keep a bad version from callers, an operator uses what decides a version: a t
   repository it does not reach reads as nothing, and so does a member whose first place in the resolution order lies in a nested virtual
   repository the caller may not read (Q-AUTHZ-168, [Q-AUTHZ-25210](../spec/authorization.md#q-authz-25210--a-read-scope-states-the-gate-of-every-nested-virtual-repository),
   `TestR_AUTHZ_009_AReadScopeThroughAVirtualRepositoryAgreesWithTheDecisionPoint`).
-- A document filtered by the names a caller reads (a Conda remote's indexes) is kept for the callers of one read set only: its key carries
+- A document filtered by the names a caller reads (the indexes of a Conda remote; those of a Conda virtual repository, whose key carries the
+  caller's read of each member, a local member's by the names the caller reads there) is kept for the callers of one read set only: its key carries
   the fingerprint of the caller's compiled decision on the repository, and the evaluation of that same decision filters the document. Two
   callers share it only when their own renders would give the same bytes. The fingerprint is made at each request from the subject and the
   current grants, never read from the request, so a removed grant ends the sharing when it ends every other read; a `304` confirms only a

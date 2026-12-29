@@ -842,7 +842,8 @@ body, err := rq.Host.Renditions().Load(ctx, key, func(context.Context) ([]byte, 
 | Put the fingerprint in the key and hash the key; never hash a pattern, a grant or a name the caller is not shown into a validator | The fingerprint is keyed ([Q-ARCH-88660](../spec/architecture.md#q-arch-88660--the-fingerprint-of-a-read-set-is-made-with-a-key-of-the-installation)); a hash of your own is not |
 | Past the bound of a held document: stream with the same `ETag` | A `304` needs no kept bytes; the writer must give held and streamed the same bytes |
 
-Conda's remote is the first user ([conda.md](conda.md), `kept.go`).
+A document made of several members' names holds one mark per member in `ReadSet`: the member's fingerprint, or a mark of the format's own for a
+member read whole or not at all. Conda is the first user, a remote and a virtual repository ([conda.md](conda.md), `kept.go`, `vreads`).
 
 ## Conformance kit
 

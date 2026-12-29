@@ -134,9 +134,8 @@ func TestR_CONDA_010_TheCompressorOfAStreamedIndexIsCharged(t *testing.T) {
 			return filteredDoc(doc, true, condaPath{subdir: noarch, kind: k}, every).stream(ctx, method, w, "")
 		}},
 		{"a virtual's index merged for the caller", stream, func(ctx context.Context, method string, zst bool, w http.ResponseWriter) error {
-			v := &vview{subdir: noarch, c: &vchoice{}}
 			open := func(ctx context.Context) (io.ReadCloser, error) { return openDoc(ctx, doc, true) }
-			return v.serveMerged(ctx, method, w, `"etag"`, []repodata.Member{{Open: open}}, zst)
+			return filteredIndex{subdir: noarch, members: []repodata.Member{{Open: open}}, zst: zst}.stream(ctx, method, w, `"etag"`)
 		}},
 		{"a build filtered for the caller", stream, func(ctx context.Context, method string, zst bool, w http.ResponseWriter) error {
 			h, tw := newHost(t)
@@ -150,7 +149,11 @@ func TestR_CONDA_010_TheCompressorOfAStreamedIndexIsCharged(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			return serveBuild(ctx, rq, w, rows.Build{Doc: docs[0]}, condaPath{subdir: noarch, kind: k}, every)
+			st, err := hostPort(rq.Host)
+			if err != nil {
+				return err
+			}
+			return filteredBuild(st, rows.Build{Doc: docs[0]}, condaPath{subdir: noarch, kind: k}, every).stream(ctx, method, w, "")
 		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {

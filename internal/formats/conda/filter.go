@@ -2,6 +2,10 @@ package conda
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"maps"
+	"slices"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -37,15 +41,32 @@ func readAccess(ctx context.Context, rq *formats.Request, path string) (all bool
 	return false, nil, notFound(path)
 }
 
+// namesRead are the names of a subdir of a local repository, each with whether the caller may read every live file of it (callerFilter).
+type namesRead map[string]bool
+
+func (n namesRead) reads(name string) bool { return n[name] }
+
+// fingerprint names the set in the key of a virtual repository's filtered index (vreads.fingerprint) by the names the caller reads. They are what the
+// repository's own index lists the caller; a name it leaves out is not told by the digest either (Q-CONDA-60750).
+func (n namesRead) fingerprint() string {
+	h := sha256.New()
+	for _, name := range slices.Sorted(maps.Keys(n)) {
+		if n[name] {
+			hashText(h, name)
+		}
+	}
+	return "names " + hex.EncodeToString(h.Sum(nil))
+}
+
 // callerFilter is the filter of a caller whose read depends on the package (Q-CONDA-37): a name passes when the subdir holds a live file
 // of it and the caller may read every one of them. A shard lists every file of its name and is one set of bytes for every caller, named by
 // its hash, so a name is shown whole or not at all; a name whose files the caller reads only in part is left out, never cut.
-func callerFilter(ctx context.Context, rq *formats.Request, st Store, subdir string) (nameFilter, error) {
+func callerFilter(ctx context.Context, rq *formats.Request, st Store, subdir string) (namesRead, error) {
 	listed, err := st.Listing(ctx, rq.RepoRef().ID, subdir)
 	if err != nil {
 		return nil, err
 	}
-	allowed := map[string]bool{}
+	allowed := namesRead{}
 	for start := 0; start < len(listed); start += filterBatch {
 		batch := listed[start:min(start+filterBatch, len(listed))]
 		paths := make([]string, len(batch))
@@ -61,7 +82,7 @@ func callerFilter(ctx context.Context, rq *formats.Request, st Store, subdir str
 			allowed[l.Name] = ok[i] && (prev || !seen)
 		}
 	}
-	return func(name string) bool { return allowed[name] }, nil
+	return allowed, nil
 }
 
 // callerView is what a caller whose read depends on the package reads of a remote: the one value its indexes are filtered by and its
@@ -74,11 +95,21 @@ type callerView struct {
 // key is k as the key of a document filtered through the view; ok is false for a view without a read set, whose document is kept for no
 // one (Q-ARCH-80570).
 func (v *callerView) key(rq *formats.Request, k formats.RenditionKey) (formats.RenditionKey, bool) {
+	return filteredKey(rq, k, v.fingerprint())
+}
+
+// fingerprint is the view's read set in a key, "" for a view without one. It is asked for a keyed answer alone (R-BAS-081).
+func (v *callerView) fingerprint() string {
 	if v.set == nil {
-		return formats.RenditionKey{}, false
+		return ""
 	}
-	k.ReadSet, k.Endpoint, k.Exposure = v.set.Fingerprint(), rq.Endpoint.Name, rq.Endpoint.ExposureFingerprint
-	return k, k.ReadSet != ""
+	return v.set.Fingerprint()
+}
+
+// filteredKey is k as the key of a document filtered for the callers of the read set; ok is false without one.
+func filteredKey(rq *formats.Request, k formats.RenditionKey, readSet string) (formats.RenditionKey, bool) {
+	k.ReadSet, k.Endpoint, k.Exposure = readSet, rq.Endpoint.Name, rq.Endpoint.ExposureFingerprint
+	return k, readSet != ""
 }
 
 // remoteFilter decides a caller's read of a remote's index or shard (R-CONDA-015, Q-CONDA-47): nil for a caller who reads every package

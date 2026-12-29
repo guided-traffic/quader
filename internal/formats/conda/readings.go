@@ -31,10 +31,10 @@ func readingKey(kind, variant string, digest [32]byte) formats.ReadingKey {
 const (
 	readingBytes      = 256 // a reading's own fields
 	indexNameBytes    = 128 // a name of a shard index: its place in the map with the hash
-	choiceNameBytes   = 224 // a name of a choice: its places in the picks and by its shard's hash
+	choiceNameBytes   = 240 // a name of a choice: its places in the picks, by its shard's hash and in the sorted names
 	decisionBytes     = 48  // an answer of the claims
 	choosingPartBytes = 128 // a name of a member while a choice is made
-	choosingNameBytes = 448 // a name of the choice while it is made: the set and the list of names, the pick, the shard index written of them
+	choosingNameBytes = 464 // a name of the choice while it is made: the set and the lists of names, the pick, the shard index written of them
 )
 
 // bytes is what a kept shard index holds.

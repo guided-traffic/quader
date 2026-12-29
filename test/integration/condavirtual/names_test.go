@@ -25,7 +25,8 @@ import (
 //     no part and asks its upstream nothing.
 //   - narrow, who reads acme-hello and acme-other in both members: the classic index and the shard index list acme-hello from the local
 //     member and acme-other from the remote member, which fetches its upstream's indexes for narrow (Q-CONDA-68); their shards come from
-//     those members; acme-tool, which narrow may not read, is listed nowhere and its shard and file are 404.
+//     those members; acme-tool, which narrow may not read, is listed nowhere and its shard and file are 404. Each index
+//     has a validator of its own, and a revalidation is 304 and asks the upstream nothing.
 //
 // Integration, area condavirtual, eight packages of 600 to 900 bytes, about two seconds with the stack's start.
 func TestR_CONDA_017_ACallerWhoReadsSomeNamesIsServedThoseNamesOfEveryMember(t *testing.T) {
@@ -97,6 +98,21 @@ func TestR_CONDA_017_ACallerWhoReadsSomeNamesIsServedThoseNamesOfEveryMember(t *
 			if a := as(e.narrow, p); a.Status != http.StatusNotFound {
 				t.Errorf("%s of acme-tool, which narrow may not read: %d, want 404", p, a.Status)
 			}
+		}
+		// The indexes are kept under narrow's read sets of the members: a revalidation is 304 and asks no upstream.
+		e.stub.Reset()
+		for _, name := range []string{"repodata_shards.msgpack.zst", "repodata.json", "repodata.json.zst"} {
+			a := as(e.narrow, "noarch/"+name)
+			etag := a.Header.Get("ETag")
+			if a.Status != http.StatusOK || etag == "" || etag == e.get(all, "noarch/"+name).Header.Get("ETag") {
+				t.Errorf("%s: %d with the ETag %q, want one that is not the whole index's", name, a.Status, etag)
+			}
+			if a := e.do(http.MethodGet, all, "noarch/"+name, e.narrow, nil, http.Header{"If-None-Match": {etag}}); a.Status != http.StatusNotModified {
+				t.Errorf("%s revalidated: %d, want 304", name, a.Status)
+			}
+		}
+		if n := e.stub.Counts().Total(); n != 0 {
+			t.Errorf("the kept indexes asked the upstream %d times", n)
 		}
 	})
 }
