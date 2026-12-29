@@ -2268,10 +2268,13 @@ sequenceDiagram
   decide. A name is not served where every set its path names is stored or missing upstream and no row lists it; it is unchecked where one
   of them was not settled, and late where that set was waited for or the replica holds it in doubt. An index that is found is stored through
   R as the system's fill, also where the change is then not confirmed.
-- R is asked for index sets as it is stored, switched on: with its stored address, credentials and format settings. A remote
-  member whose `remote` section, format settings or credentials the same write changes, or that the write creates, is not asked;
-  its open names are unchecked, and the answer's `detail` says to store those settings first and send the rest of the change again. One
-  that is stored disabled is asked only by the write that enables it.
+- R is asked as it is stored, switched on: with its stored address, credentials and format settings, for a package's document, for the
+  index a name server reads and for index sets alike ([Q-REPO-8370](#q-repo-8370--a-configuration-change-asks-a-remote-member-as-it-is-stored-or-not-at-all)).
+  A remote member whose `remote` section or format settings the same write changes, or for which it writes a credential (a value the write
+  carries counts, also one equal to the stored value; in a batch, an earlier entry's write counts), is not asked, and nothing it stores is
+  read: its names are unchecked, and the answer's `detail` says to store those settings first and send the rest of the change again without
+  them. A remote member the write creates is not asked either; its names are unchecked. One that is stored disabled is asked only by the
+  write that enables it.
 - A change with names that shadow or are unchecked answers `409 shadowing_unconfirmed`, stores nothing, and lists them in
   `shadowed` and `unchecked` (every name, each list sorted), `uncheckedLate`, how many of the unchecked names are late, and
   `confirmation`, one opaque string. Sent again with
@@ -4715,7 +4718,9 @@ Priority: **MVP** · Covers: RMT-005, RMT-006, IAM-045
 
   The write gives a new value or none. Where the stored `remote` section does not load, nothing can be compared and every kept value is
   refused. A session that moves the url or adds a host needs a recent sign-in besides
-  ([Q-AUTHZ-1300](authorization.md#q-authz-1300--a-repository-write-that-widens-asks-for-a-recent-sign-in-inside-the-write)). A reference stays bound to its domain instead (Q-REPO-493). The product's writes in the project `upstream` keep the host rule
+  ([Q-AUTHZ-1300](authorization.md#q-authz-1300--a-repository-write-that-widens-asks-for-a-recent-sign-in-inside-the-write)). The
+  shadowing check of a configuration change asks a remote with its stored settings alone
+  ([Q-REPO-8370](#q-repo-8370--a-configuration-change-asks-a-remote-member-as-it-is-stored-or-not-at-all)). A reference stays bound to its domain instead (Q-REPO-493). The product's writes in the project `upstream` keep the host rule
   of R-REPO-069.
 - The write and the unsaved upstream test of an Owner without `repositories:write-config` ([authorization.md](authorization.md)
   R-AUTHZ-026) give a secret as a value: a `secretRef` is refused (422 `secret_value_required`), except the reference the repository
@@ -17993,12 +17998,46 @@ asked about.
   write changes, or that the write creates, is not asked for index sets; its open names are unchecked. In a batch, what an earlier entry
   changes counts as changed. A remote member somebody disabled beside the change is not asked either, and its names are unchecked without
   another word. So every request, and every index stored, comes from a configuration that was stored, and nothing is sent for a disabled
-  repository before somebody who may enable it asked to.
+  repository before somebody who may enable it asked to. Since
+  [Q-REPO-8370](#q-repo-8370--a-configuration-change-asks-a-remote-member-as-it-is-stored-or-not-at-all) the remote member is asked as it is
+  stored for every question of the change, and the stored indexes of a member that is not asked are not read either.
 - **Each set asked is one of the change's 50 probes.** A set that is not settled leaves the names whose path names it unchecked, late where
   the set was waited for or the replica holds it in doubt (Q-REPO-8240). A name nothing got to in time is not late.
 
 **Applied in the spec:** R-REPO-048 "Configuration changes", Q-REPO-45760, H-10; [formats/alpine.md](formats/alpine.md) R-APK-019, H-4036;
 [formats/conda.md](formats/conda.md) R-CONDA-016, H-4110; [storage.md](storage.md) Q-STOR-8240.
+
+### Q-REPO-8370 · A configuration change asks a remote member as it is stored, or not at all
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-SHADOWCONFIGSTORED-1) — selected from the options below; it stands
+until the owner objects. **Built:** `shadowQuestions` of [shadow_config.go](../../internal/virtual/shadow_config.go), `asStored` of
+[shadowing.go](../../internal/repository/shadowing.go). Tests:
+`TestR_REPO_048_AConfigurationChangeAsksARemoteMemberAsItIsStoredOrNotAtAll`, `TestR_REPO_048_ARemoteMemberIsAskedAsItIsStored`,
+`TestR_REPO_048_ACredentialValueOfAChangeCountsAsChanged` (unit), the subtest of stored settings in `virtual` and the subtest of an
+enabled remote in `apkvirtual` (integration).
+
+Context: since [Q-REPO-8360](#q-repo-8360--a-configuration-change-has-the-directories-of-the-held-names-read-with-the-remotes-stored-settings)
+a remote member's index sets are asked for with its stored settings. A write can change a remote's upstream settings and its routing at once
+(one request that enables it and gives it another address; a batch). The check runs before anything is stored, so the settings such a write brings
+are not stored when it asks. The upstream test keeps the two apart: a saved repository is tested with what is stored, an unsaved section with
+what the request itself carries (R-REPO-024).
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every question asks the remote member as it is stored, switched on; a member whose `remote` section, format settings or credentials the same write changes, or that the write creates, is not asked, and its names are unchecked (chosen) | One rule for every format: the check asks an upstream only with settings of the remote that were stored, and keeps nothing that was read with settings of the remote nobody stored | A write that changes upstream settings and routing together gets its names listed as not checked, and so does one that carries a credential value with a routing change; no screen sends either, and the Terraform provider sends a value only with a new version of it, a new destination or where none is stored (R-TFP-008) |
+| (b) Asked with the write's settings, without the stored credentials | A public upstream answers | A private one answers nothing; a request goes to an address nobody stored |
+| (c) Asked with the write's settings and the credentials the write brings, through a client of its own | The comparison in one request | Defined only where the write brings every credential; a second way to probe; the held names reach an address before it is stored |
+| (d) Such a write is refused | No list | A second refusal for what the confirmation carries; a client that sends whole documents cannot make the change |
+
+**Choice:** (a). A member that is not asked is not read either: what it stores was read with the settings it had. A credential value the
+write carries counts as a change, also where it equals the stored value: whether the two are equal plays no part in the check, and the
+write itself seals a carried value again and moves the configuration version either way. To have a remote member asked, its upstream
+settings are stored in a request of their own; a later request that enables or lists it and carries none of them asks it as it is
+stored then. The virtual repository of a question is the one the change would make: a format that takes its scope from the virtual
+repository's settings (Debian's suites, components and architectures) has the stored remote read that scope, and what is read stays,
+also where the change is then not confirmed.
+
+**Applied in the spec:** R-REPO-048 "Configuration changes", Q-REPO-8360, R-REPO-033, H-10.
 
 ### Q-REPO-8390 · A virtual repository that is switched on is asked about as one created with its members
 
@@ -18125,9 +18164,10 @@ remains, live with the MVP:
   until the caller confirms it, and each confirmed name is audited; so do switching on a well-known repository, removing or
   narrowing a claim, and deleting the repository that holds it ([Q-REPO-530](#q-repo-530--the-delete-of-a-repository-whose-claims-decided-names-asks-first)).
   What stays, confirmed unchecked: names beyond the 50 probes of an asking, an Alpine or Conda name also where the directories of other
-  names came first; names no remote member answered, or Quader did not get to, within the check's time; names of an Alpine or Conda remote
-  member whose upstream settings the same change changes; a name such a member's stored indexes do not list and of which the local member
-  holds no file, or whose first file is no package file; and every name on a replica without the remote engine. A removed prefix claim, or
+  names came first; names no remote member answered, or Quader did not get to, within the check's time; names of a remote
+  member whose upstream settings the same change changes or for which it writes a credential value; a name an Alpine or Conda member's
+  stored indexes do not list and of which the local member holds no file, or whose first file is no package file; and every name on a
+  replica without the remote engine. A removed prefix claim, or
   the claims of a deleted repository, list only the names another local member holds, so a name under them that nobody else holds (an
   `@acme/` name not yet published, or one only the deleted repository held) reaches the remote members unasked.
 - **Unclaimed past the limit.** The first publish of a name into a repository that holds 10,000 automatic claims claims nothing, so a
@@ -18141,8 +18181,9 @@ remains, live with the MVP:
   well-known repository that is not switched on
   ([H-1026](../security/repository-model.md#h-1026--switching-a-well-known-repository-on-widens-every-virtual-repository-that-lists-it)) or
   the replay of a restore closed it (R-REPO-061), and its upstream gets no request while it is disabled. A name published beside it
-  meanwhile is asked about by the change that enables it (Q-REPO-502), within that check's bounds; a format
-  whose indexes stand beside the packages has the directories of the held names read then, with the remote's stored settings
+  meanwhile is asked about by the change that enables it (Q-REPO-502), within that check's bounds and with the remote's stored settings
+  ([Q-REPO-8370](#q-repo-8370--a-configuration-change-asks-a-remote-member-as-it-is-stored-or-not-at-all)); a format whose indexes stand
+  beside the packages has the directories of the held names read then
   ([Q-REPO-8360](#q-repo-8360--a-configuration-change-has-the-directories-of-the-held-names-read-with-the-remotes-stored-settings)). What
   that check cannot ask is confirmed unchecked.
 - **A disabled virtual repository is asked about when it is switched on.** A virtual repository that is disabled is in no exposure set,

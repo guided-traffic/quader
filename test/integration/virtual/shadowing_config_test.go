@@ -5,7 +5,10 @@ package virtual
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -15,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/virtual"
 	vt "github.com/guided-traffic/quader/internal/virtual/virtualtest"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // shadowEvents keeps the repository.remote_package_shadowed events the repository service records.
@@ -340,4 +344,115 @@ func TestR_REPO_048_ConfigurationChangesThatShadowAskFirst(t *testing.T) {
 			t.Fatalf("claimedBy %v", evs[0])
 		}
 	})
+}
+
+// upstreamCall is a request a stub got: the stub's name, the package, and what a remote's settings put into it.
+type upstreamCall struct{ stub, pkg, account, team string }
+
+// upstreamCalls keeps the requests of several stubs, each of which serves version 2.0.0 of every npm package.
+type upstreamCalls struct {
+	mu    sync.Mutex
+	calls []upstreamCall
+}
+
+func (u *upstreamCalls) stub(t *testing.T, name string) string {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, password, _ := r.BasicAuth()
+		pkg := strings.TrimPrefix(r.URL.Path, "/")
+		u.mu.Lock()
+		u.calls = append(u.calls, upstreamCall{name, pkg, user + ":" + password, r.Header.Get("X-Team")})
+		u.mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"name":"` + pkg + `","dist-tags":{"latest":"2.0.0"},"versions":{"2.0.0":{"name":"` + pkg + `","version":"2.0.0",` +
+			`"dist":{"tarball":"http://` + r.Host + `/` + pkg + `/-/` + pkg + `-2.0.0.tgz","shasum":"da39a3ee5e6b4b0d3255bfef95601890afd80709"}}}}`))
+	}))
+	t.Cleanup(srv.Close)
+	return srv.URL
+}
+
+// take returns the requests since the last take.
+func (u *upstreamCalls) take() []upstreamCall {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	out := u.calls
+	u.calls = nil
+	return out
+}
+
+// asksWithStoredSettings enables a remote member beside a local one that holds a name, over the management API. A change that brings an
+// address, a header, a proxy or a password (the stored one too) as well, in the same request or in an earlier entry of its batch, sends
+// nothing to any upstream and lists the name as not checked, with what to store first. The enabling alone asks the stored address with the
+// stored account and header, and once another address is stored, that one (Q-REPO-8370). About a second; one npm package of about 200
+// bytes, two upstreams and a proxy that count.
+func asksWithStoredSettings(t *testing.T, st *testenv.Stack, r *testenv.Replica, token string) {
+	const name, project = "acme-tool", "/api/v1/projects/" + testenv.DefaultProject + "/repositories"
+	type doc = map[string]any
+	var up upstreamCalls
+	first, second, proxy := up.stub(t, "first"), up.stub(t, "second"), up.stub(t, "proxy")
+	ok := func(what string, a testenv.Answer) {
+		t.Helper()
+		if a.Status != http.StatusOK && a.Status != http.StatusCreated {
+			t.Fatalf("%s: %d %s", what, a.Status, a.Body)
+		}
+	}
+	patch := func(repo string, change doc) testenv.Answer {
+		t.Helper()
+		return st.Do(r, http.MethodPatch, project+"/"+repo, token, change, "Content-Type", "application/merge-patch+json", "If-Match", "*")
+	}
+	members := func(keys ...string) doc { return doc{"virtual": doc{"members": keys}} }
+	account := func(password string) doc { return doc{"value": password} }
+	header := func(team string) []doc { return []doc{{"name": "X-Team", "value": team}} }
+
+	ok("define the proxy", st.Do(r, http.MethodPost, "/api/v1/system/outbound-proxies", token, doc{"name": "egress", "proxyUrl": proxy}))
+	st.CreateRepository(r, token, doc{"key": "own", "class": "local", "format": "npm", "local": doc{"autoClaim": false}})
+	st.CreateRepository(r, token, doc{"key": "up", "class": "remote", "format": "npm", "disabled": true, "remote": doc{
+		"url": first + "/", "authMode": "basic", "username": "reader", "password": account("stored"), "headers": header("stored"),
+		"outboundProxy": doc{"mode": "direct"},
+	}})
+	st.CreateRepository(r, token, doc{"key": "both", "class": "virtual", "format": "npm", "virtual": doc{"members": []string{"own", "up"}}})
+	ok("publish", st.Do(r, http.MethodPut, "/api/npm/"+testenv.DefaultProject+"/own/"+name, token, npmPublish(t, name), "Content-Type", "application/json"))
+
+	refused := func(what string, a testenv.Answer, shadowed, unchecked []string, want ...upstreamCall) {
+		t.Helper()
+		var got struct {
+			shadowRefusal
+			Detail string `json:"detail"`
+		}
+		if err := json.Unmarshal(a.Body, &got); err != nil {
+			t.Fatal(err)
+		}
+		if a.Status != http.StatusConflict || got.Code != "shadowing_unconfirmed" || !slices.Equal(got.Shadowed, shadowed) || !slices.Equal(got.Unchecked, unchecked) ||
+			strings.Contains(got.Detail, "Store those settings first") != (len(unchecked) > 0) {
+			t.Errorf("%s: %d %s, want 409 shadowing_unconfirmed with %v shadowed, %v unchecked and what to store first for those", what, a.Status, a.Body, shadowed, unchecked)
+		}
+		if calls := up.take(); !slices.Equal(calls, want) {
+			t.Errorf("%s: the upstreams got %+v, want %+v", what, calls, want)
+		}
+	}
+	held, none := []string{name}, []string{}
+	elsewhere := doc{"url": second + "/", "password": account("another")}
+	for what, change := range map[string]doc{
+		"another address":                elsewhere,
+		"another header":                 {"headers": header("another")},
+		"another password":               {"password": account("another")},
+		"the stored password sent again": {"password": account("stored")},
+		"a proxy in front of it":         {"outboundProxy": doc{"mode": "named", "name": "egress"}},
+	} {
+		refused("enabled with "+what, patch("up", doc{"disabled": false, "remote": change}), none, held)
+	}
+	// In a batch the entry before the asking one brings the address.
+	ok("take the remote out of the virtual repository", patch("both", members("own")))
+	ok("enable it there", patch("up", doc{"disabled": false}))
+	refused("another address and the member in one batch", st.Do(r, http.MethodPost, project+"/batch-update", token, doc{"updates": []doc{
+		{"key": "up", "ifMatch": "*", "patch": doc{"remote": elsewhere}}, {"key": "both", "ifMatch": "*", "patch": members("own", "up")},
+	}}), none, held)
+	ok("disable it again", patch("up", doc{"disabled": true}))
+	ok("make it a member again", patch("both", members("own", "up")))
+
+	refused("enabled alone", patch("up", doc{"disabled": false}), held, none, upstreamCall{"first", name, "reader:stored", "stored"})
+	ok("store another address", patch("up", doc{"remote": elsewhere}))
+	if calls := up.take(); len(calls) != 0 {
+		t.Errorf("storing the address of a disabled remote sent %+v", calls)
+	}
+	refused("enabled after its address was stored", patch("up", doc{"disabled": false}), held, none, upstreamCall{"second", name, "reader:another", "stored"})
 }

@@ -275,6 +275,12 @@ func hasSecretWrites(pending []pendingSecret) bool {
 	return false
 }
 
+// carriesCredentialValue reports whether a write carries a value for a credential, whatever field it is for. The shadowing check of a
+// configuration change does not ask a remote member for which the write carries one, equal to the stored one or not (Q-REPO-8370).
+func carriesCredentialValue(pending []pendingSecret) bool {
+	return slices.ContainsFunc(pending, func(p pendingSecret) bool { return p.op == secretSeal })
+}
+
 // ResealResult counts a run of ResealSecrets.
 type ResealResult struct {
 	// Resealed values were sealed under another key and now are under the active one.

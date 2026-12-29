@@ -417,7 +417,7 @@ what it needs of its neighbours it declares as interfaces ([Q-REPO-111](../spec/
 | [metadata.go](../../internal/virtual/metadata.go) | `Metadata`: strategy, cache lookup and validation, `build` (one goroutine per member), `mergeFingerprint`, `firstMatch` |
 | [mcache.go](../../internal/virtual/mcache.go) | the registered cache `merged_metadata`: key, entry, `weigh`, `onMergedChange`, the payload of `metadata_changed` |
 | [shadow.go](../../internal/virtual/shadow.go) | `ShadowCheck`, `ShadowOutcome` and its error |
-| [shadow_config.go](../../internal/virtual/shadow_config.go) | `ShadowAnswers`: the questions of a configuration change and their bounds; a pair of a format whose indexes stand beside the packages asks the upstream for the index sets of the held names' first files (`hold`, `askHeld`, Q-REPO-8360) |
+| [shadow_config.go](../../internal/virtual/shadow_config.go) | `ShadowAnswers`: the questions of a configuration change, each of which holds the remote as it is stored, and their bounds; a pair of a format whose indexes stand beside the packages asks the upstream for the index sets of the held names' first files (`hold`, `askHeld`, Q-REPO-8360) |
 | [explain.go](../../internal/virtual/explain.go) | `Explain` and the `Explanation` of the API; a member of `upstream` as `upstream/<key>`, named to every caller, a placeholder with `upstreamState` |
 | [metrics.go](../../internal/virtual/metrics.go) | `quader_virtual_resolutions_total`, `quader_shadow_checks_total` |
 | [virtualtest](../../internal/virtual/virtualtest/) | the fakes and fixtures: repositories with members, `Rows` (package rows), `Merger` (a test format), `Remote` (a programmable remote engine), `Artifacts` (tiers), `Router`, `NewDecider` (the real decision point over a few grants) |
@@ -604,9 +604,10 @@ stored state first, at most `ConfigShadowProbes` probes), outside every transact
 `shadowAskEnd`: 10 s after the first question, at most half of what `Options.RequestCut` (`httpserver.BoundDeadline`) leaves. The engine
 asks under a context cancelled at that end (`askUntil`) and answers what is open then `ShadowLate` where a remote member was waited for on
 the name's account, else `ShadowUnread`; only the request's own end is an error. The names of a format with a `NameServer` are asked per
-pair: read without waiting while the index is read, else one wait for all of them (Q-REPO-45760). A remote member is asked for index sets
-as its stored row, switched on (`asStored`, read after the write rolled back); one the write changes in its upstream settings is not
-asked, nor one that is stored disabled and that the write does not enable. A batch with a refused entry asks nothing (`batchFailure.add`).
+pair: read without waiting while the index is read, else one wait for all of them (Q-REPO-45760). A remote member is asked as its
+stored row, switched on, on every road (`asStored`, read after the write rolled back; Q-REPO-8370); one whose upstream settings the
+write changes, or for which it carries a credential value (the mark of `remoteUpdated`), is neither asked nor read, nor is one that is
+stored disabled and that the write does not enable. A batch with a refused entry asks nothing (`batchFailure.add`).
 A change that shadows answers 409 `shadowing_unconfirmed` with every name, unless `Caller.ConfirmShadowing` covers each of them:
 `confirmShadowing` ([shadow_confirmation.go](../../internal/repository/shadow_confirmation.go), Q-REPO-53370) compares the value with
 the run's lists and makes the next one, which carries on what the sent one covered. The same check runs around two writes that are no configuration

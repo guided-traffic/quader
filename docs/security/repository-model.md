@@ -226,11 +226,14 @@ The routing above is the same for everybody; the engine ([virtual.md](../develop
   settled are held in doubt by the replica for the time the answer named, a minute at most: the hold refuses a `deploy` holder without a
   request and admits nothing
   ([Q-REPO-8240](../spec/repositories-and-proxy.md#q-repo-8240--a-directory-the-check-could-not-settle-is-not-asked-for-again-for-the-time-its-answer-named)).
+  A configuration change asks a remote member with its stored settings and credentials alone, whatever its format; a member whose upstream
+  settings the same change changes, or for which it writes a credential value, is not asked and not read, and its names are
+  confirmed unchecked ([Q-REPO-8370](../spec/repositories-and-proxy.md#q-repo-8370--a-configuration-change-asks-a-remote-member-as-it-is-stored-or-not-at-all)).
 - **A remote nobody has used yet is asked too.** Where a format's indexes stand beside the packages and the remote stored none of a
   directory the format names for the publish, the upstream is asked for it: apk names the upload's directory and the directories the remote
   names, Conda `noarch`, the platforms Quader knows and the upload's subdir. A configuration change asks the same for each name a local
-  member holds, from its first file, and asks a remote member as it is stored: with no setting of the change itself, and never a member
-  that stays disabled ([Q-REPO-8360](../spec/repositories-and-proxy.md#q-repo-8360--a-configuration-change-has-the-directories-of-the-held-names-read-with-the-remotes-stored-settings)).
+  member holds, from its first file, and asks a disabled member only for the write that enables it
+  ([Q-REPO-8360](../spec/repositories-and-proxy.md#q-repo-8360--a-configuration-change-has-the-directories-of-the-held-names-read-with-the-remotes-stored-settings)).
   Each index found is verified, bounded and stored by the
   system, never on the publisher's behalf and whatever `cacheFillAction` says
   ([ADR-945](../decisions.md#adr-945--a-name-server-names-every-index-set-a-publish-has-to-have-read)). It stays stored also where the
@@ -298,7 +301,7 @@ The gaps of the spec pages whose mechanism this page describes:
   ([Q-REPO-45760](../spec/repositories-and-proxy.md#q-repo-45760--the-asking-of-a-configuration-change-ends-at-one-bound-and-what-is-late-is-confirmed-unchecked)):
   a name listed as not checked may be one a remote member serves, and who confirms it decides without knowing.
   A remote member that is disabled is not asked; the change that enables it asks for the names published beside it meanwhile,
-  an Alpine or Conda member with its stored settings.
+  every member with its stored settings.
 - [H-4036](../spec/formats/alpine.md#h-4036--a-name-the-upstream-lists-only-in-a-directory-quader-does-not-ask-for-is-not-found-by-the-shadowing-check):
   an Alpine name the upstream lists only in a directory Quader does not ask for is not found by the shadowing check.
 - [H-4110](../spec/formats/conda.md#h-4110--a-name-the-upstream-lists-only-in-a-subdir-quader-does-not-ask-for-is-not-found-by-the-shadowing-check):

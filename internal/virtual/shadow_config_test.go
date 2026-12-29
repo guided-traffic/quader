@@ -1,6 +1,7 @@
 package virtual_test
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -15,6 +16,15 @@ import (
 	"github.com/guided-traffic/quader/internal/virtual"
 	vt "github.com/guided-traffic/quader/internal/virtual/virtualtest"
 )
+
+// asStored gives each remote member as its own stored row, as a change that leaves it alone does.
+func asStored(rems ...repository.Repository) map[int64]repository.AskedAs {
+	out := map[int64]repository.AskedAs{}
+	for _, r := range rems {
+		out[r.NumericID()] = repository.AskedAs{Row: &r}
+	}
+	return out
+}
 
 // TestR_REPO_048_ConfigurationChangeReadsStoredStateFirstAndBoundsItsProbes holds the bounds of the shadowing check of a
 // configuration change (Q-REPO-502): a name the remote member stores is answered without a probe, at most ConfigShadowProbes names
@@ -33,9 +43,9 @@ func TestR_REPO_048_ConfigurationChangeReadsStoredStateFirstAndBoundsItsProbes(t
 	}
 	v := vt.VirtualRepo(5, "npm-all", 7200, nil, local, remote)
 	extra := 10
-	cands := []repository.ShadowCandidate{{Virtual: v, Local: local, Name: "stored", Remotes: []repository.Repository{remote}}}
+	cands := []repository.ShadowCandidate{{Virtual: v, Local: local, Name: "stored", Remotes: []repository.Repository{remote}, AsStored: asStored(remote)}}
 	for i := range virtual.ConfigShadowProbes + extra {
-		cands = append(cands, repository.ShadowCandidate{Virtual: v, Local: local, Name: fmt.Sprintf("n-%03d", i), Remotes: []repository.Repository{remote}})
+		cands = append(cands, repository.ShadowCandidate{Virtual: v, Local: local, Name: fmt.Sprintf("n-%03d", i), Remotes: []repository.Repository{remote}, AsStored: asStored(remote)})
 	}
 	answers, err := r.ShadowAnswers(t.Context(), cands, time.Now().Add(time.Minute))
 	if err != nil {
@@ -96,6 +106,8 @@ type indexServer struct {
 	asked int
 	// waited counts the questions that waited for the index.
 	waited int
+	// of are the pairs the questions named.
+	of []virtual.Exposure
 }
 
 func (*indexServer) Directories(string) bool { return false }
@@ -104,9 +116,10 @@ func (*indexServer) Held(context.Context, virtual.Exposure, []virtual.HeldName) 
 	panic("a format without directories has no question of held names")
 }
 
-func (s *indexServer) ServesName(ctx context.Context, _ virtual.Caller, _ virtual.Exposure, name string, end time.Time) (virtual.ProbeResult, error) {
+func (s *indexServer) ServesName(ctx context.Context, _ virtual.Caller, x virtual.Exposure, name string, end time.Time) (virtual.ProbeResult, error) {
 	s.mu.Lock()
 	s.asked++
+	s.of = append(s.of, x)
 	unread := time.Now().Before(s.readAt)
 	if unread && time.Now().Before(end) {
 		s.waited++
@@ -164,7 +177,7 @@ func shadowQuestions(ctx context.Context, t *testing.T, remotes virtual.Remotes,
 	v := vt.VirtualRepo(5, "npm-all", 7200, nil, local, remote)
 	var cands []repository.ShadowCandidate
 	for i := range n {
-		cands = append(cands, repository.ShadowCandidate{Virtual: v, Local: local, Name: fmt.Sprintf("n-%03d", i), Remotes: []repository.Repository{remote}})
+		cands = append(cands, repository.ShadowCandidate{Virtual: v, Local: local, Name: fmt.Sprintf("n-%03d", i), Remotes: []repository.Repository{remote}, AsStored: asStored(remote)})
 	}
 	answers, err := r.ShadowAnswers(ctx, cands, end)
 	out := map[string]repository.ShadowAnswer{}
@@ -308,26 +321,32 @@ func TestR_REPO_048_AReadIndexAnswersEveryNameOfAConfigurationChange(t *testing.
 	}
 }
 
-// heldServer is a name server of the format apk, whose indexes stand beside its packages: each pair needs sets index sets, whatever its
+// heldServer is a name server of one format, whose indexes stand beside its packages: each pair needs sets index sets, whatever its
 // names, and its stored indexes list the names of listed.
 type heldServer struct {
-	sets   int
-	listed map[string]bool
+	// directories is the format, apk where it is empty.
+	directories string
+	sets        int
+	listed      map[string]bool
 	// answer is what the pair answers for a held name, given how many sets it may ask.
 	answer func(n virtual.HeldName, most int) virtual.HeldAnswer
 
-	mu    sync.Mutex
-	asked []virtual.Exposure
-	names []virtual.HeldName
-	most  int
+	mu sync.Mutex
+	// read are the pairs whose stored indexes were read, asked those of the questions of held names.
+	read, asked []virtual.Exposure
+	names       []virtual.HeldName
+	most        int
 }
 
-func (*heldServer) Directories(format string) bool { return format == "apk" }
+func (s *heldServer) Directories(format string) bool { return format == cmp.Or(s.directories, "apk") }
 
-func (s *heldServer) ServesName(_ context.Context, c virtual.Caller, _ virtual.Exposure, name string, _ time.Time) (virtual.ProbeResult, error) {
+func (s *heldServer) ServesName(_ context.Context, c virtual.Caller, x virtual.Exposure, name string, _ time.Time) (virtual.ProbeResult, error) {
 	if c.Publish != "" {
 		panic("the stored indexes are read with a path")
 	}
+	s.mu.Lock()
+	s.read = append(s.read, x)
+	s.mu.Unlock()
 	if s.listed[name] {
 		return virtual.ProbeResult{Outcome: virtual.Served}, nil
 	}
@@ -360,7 +379,8 @@ func (p heldPair) Ask(_ context.Context, most int, _ time.Time) []virtual.HeldAn
 // TestR_REPO_048_AConfigurationChangeCountsADirectorysListsAmongItsProbes: for a format whose indexes stand beside its packages the stored
 // indexes answer first, and what they leave open is asked once per pair, each name with the first file of every local member that holds it
 // and the remote member as it is stored; the index sets and the probes of a format with a document per package stay together at
-// ConfigShadowProbes, and a remote member that is not asked leaves its names unsaved (Q-REPO-8360). Milliseconds, no data.
+// ConfigShadowProbes (Q-REPO-8360), and a remote member that is not asked is not read either: its names get the answer that says why, and
+// the plain unchecked one where nothing does (Q-REPO-8370). Milliseconds, no data.
 func TestR_REPO_048_AConfigurationChangeCountsADirectorysListsAmongItsProbes(t *testing.T) {
 	apk := func(id int, key string, class repository.Class) repository.Repository {
 		return repository.Repository{ID: fmt.Sprint(id), Name: qr(key), Class: class, Format: "apk"}
@@ -446,10 +466,10 @@ func TestR_REPO_048_AConfigurationChangeCountsADirectorysListsAmongItsProbes(t *
 		}}
 		var cands []repository.ShadowCandidate
 		for i := range 5 {
-			cands = append(cands, repository.ShadowCandidate{Virtual: npm, Local: local, Name: fmt.Sprintf("n-%d", i), Remotes: []repository.Repository{remote}})
+			cands = append(cands, repository.ShadowCandidate{Virtual: npm, Local: local, Name: fmt.Sprintf("n-%d", i), Remotes: []repository.Repository{remote}, AsStored: asStored(remote)})
 		}
 		cands = append(cands, cand(first, mine, "tool", &stored), cand(second, mine, "tool", &stored),
-			repository.ShadowCandidate{Virtual: npm, Local: local, Name: "beyond", Remotes: []repository.Repository{remote}})
+			repository.ShadowCandidate{Virtual: npm, Local: local, Name: "beyond", Remotes: []repository.Repository{remote}, AsStored: asStored(remote)})
 		answers, _, rem := run(t, s, cands)
 		if probes := rem.Count("probe:"); probes != 5 || s.most != virtual.ConfigShadowProbes-5 {
 			t.Errorf("%d probes and %d sets, want %d together", probes, s.most, virtual.ConfigShadowProbes)
@@ -462,12 +482,111 @@ func TestR_REPO_048_AConfigurationChangeCountsADirectorysListsAmongItsProbes(t *
 	})
 	t.Run("a remote that is not asked", func(t *testing.T) {
 		s := &heldServer{sets: 1, listed: map[string]bool{"listed": true}}
-		answers, rows, _ := run(t, s, []repository.ShadowCandidate{cand(first, mine, "listed", nil), cand(first, mine, "tool", nil)})
-		if answers[of(first, "listed")] != repository.ShadowServed || answers[of(first, "tool")] != repository.ShadowUnsaved {
-			t.Errorf("%v, want the listed name served and the other unsaved", answers)
+		disabled, unknown := cand(first, mine, "disabled", nil), cand(first, mine, "unknown", nil)
+		disabled.AsStored = map[int64]repository.AskedAs{23: {Unasked: repository.ShadowUnchecked}} // disabled beside the change
+		unknown.AsStored = nil
+		answers, rows, _ := run(t, s, []repository.ShadowCandidate{cand(first, mine, "listed", nil), cand(first, mine, "tool", nil), disabled, unknown})
+		for name, want := range map[string]repository.ShadowAnswer{
+			"listed": repository.ShadowUnsaved, "tool": repository.ShadowUnsaved,
+			"disabled": repository.ShadowUnchecked, "unknown": repository.ShadowUnchecked,
+		} {
+			if got := answers[of(first, name)]; got != want {
+				t.Errorf("%s answered %v, want %v", name, got, want)
+			}
 		}
-		if len(s.asked) != 0 || len(rows.FirstAsked) != 0 {
-			t.Errorf("asked %v and read the files of %v, want neither", s.asked, rows.FirstAsked)
+		if len(s.read) != 0 || len(s.asked) != 0 || len(rows.FirstAsked) != 0 {
+			t.Errorf("read indexes %d times, asked %d questions and read the files of %v, want none", len(s.read), len(s.asked), rows.FirstAsked)
 		}
 	})
+}
+
+// TestR_REPO_048_AConfigurationChangeAsksARemoteMemberAsItIsStoredOrNotAtAll: on every road of the check, a package's document, the index a
+// name server reads and the indexes beside the packages, a remote member is asked as its stored row and never as the change leaves it. One
+// without such a row is neither asked nor read, whatever it stores, and its name is unsaved; a format that asks nothing shadows nothing
+// either way (Q-REPO-8370). Milliseconds, no data.
+func TestR_REPO_048_AConfigurationChangeAsksARemoteMemberAsItIsStoredOrNotAtAll(t *testing.T) {
+	const name = "acme-app"
+	stored := remote
+	stored.Version, stored.Config = 3, []byte(`{"remote":{"url":"https://stored.example.test/"}}`)
+	after := remote
+	after.Version, after.Config = 4, []byte(`{"remote":{"url":"https://unsaved.example.test/"}}`)
+	v := vt.VirtualRepo(5, "npm-all", 7200, nil, local, after)
+	v.Version = 9
+	// A road asks for the name and returns the calls that name no remote member's row, and the pairs of those that do.
+	type road func(t *testing.T, as repository.AskedAs) (got repository.ShadowAnswer, calls []string, pairs []virtual.Exposure)
+	ask := func(t *testing.T, as repository.AskedAs, rem *vt.Remote, names virtual.NameServers, path string, asks bool) repository.ShadowAnswer {
+		t.Helper()
+		r, err := virtual.New(virtual.Options{
+			Router: &vt.Router{}, Decider: vt.NewDecider(t, specs("read"), grants()), Locals: vt.NewRows(), Remotes: rem, Names: names,
+			Documents: func(string, string) (string, bool) { return path, asks },
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		answers, err := r.ShadowAnswers(t.Context(), []repository.ShadowCandidate{{
+			Virtual: v, Local: local, Name: name, Remotes: []repository.Repository{after}, AsStored: map[int64]repository.AskedAs{idRemote: as},
+		}}, time.Now().Add(time.Minute))
+		if err != nil || len(answers) != 1 {
+			t.Fatalf("%v %v", answers, err)
+		}
+		return answers[repository.ShadowKey{Virtual: v.Name, Remote: idRemote, Name: name}]
+	}
+	document := func(held bool) road {
+		return func(t *testing.T, as repository.AskedAs) (repository.ShadowAnswer, []string, []virtual.Exposure) {
+			rem, pairs := vt.NewRemote(), []virtual.Exposure(nil)
+			rem.Register(remote)
+			rem.SetProbe("npm-remote", virtual.ProbeResult{Outcome: virtual.Served})
+			rem.SetPathState("npm-remote", name, virtual.EntryState{Stored: held})
+			rem.OnProbe = func(rc virtual.RemoteCall) {
+				pairs = append(pairs, virtual.Exposure{Virtual: rc.Addressed, Remote: rc.Remote})
+			}
+			got := ask(t, as, rem, nil, name, true)
+			return got, rem.Calls(), pairs
+		}
+	}
+	beside := func(listed bool) road {
+		return func(t *testing.T, as repository.AskedAs) (repository.ShadowAnswer, []string, []virtual.Exposure) {
+			s := &heldServer{directories: vt.Format, sets: 1, listed: map[string]bool{name: listed}, answer: func(virtual.HeldName, int) virtual.HeldAnswer {
+				return virtual.HeldAnswer{Outcome: virtual.Served}
+			}}
+			return ask(t, as, vt.NewRemote(), s, "", true), nil, append(s.read, s.asked...)
+		}
+	}
+	for _, c := range []struct {
+		name string
+		ask  road
+		want repository.ShadowAnswer // of the stored row
+		// calls and pairs are how many there are for the stored row; one that is not asked has none.
+		calls, pairs int
+		unasked      repository.ShadowAnswer
+	}{
+		{"a document that is probed", document(false), repository.ShadowServed, 3, 1, repository.ShadowUnsaved},
+		{"a document the remote stores", document(true), repository.ShadowServed, 1, 0, repository.ShadowUnsaved},
+		{"an index a name server reads", func(t *testing.T, as repository.AskedAs) (repository.ShadowAnswer, []string, []virtual.Exposure) {
+			s := &indexServer{served: func(string) bool { return false }}
+			return ask(t, as, vt.NewRemote(), s, "", true), nil, s.of
+		}, repository.ShadowNotServed, 0, 1, repository.ShadowUnsaved},
+		{"indexes beside the packages, one stored that lists the name", beside(true), repository.ShadowServed, 0, 1, repository.ShadowUnsaved},
+		{"indexes beside the packages, none stored that does", beside(false), repository.ShadowServed, 0, 2, repository.ShadowUnsaved},
+		{"a format that asks nothing", func(t *testing.T, as repository.AskedAs) (repository.ShadowAnswer, []string, []virtual.Exposure) {
+			rem := vt.NewRemote()
+			return ask(t, as, rem, nil, "", false), rem.Calls(), nil
+		}, repository.ShadowNotServed, 0, 0, repository.ShadowNotServed},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			got, calls, pairs := c.ask(t, repository.AskedAs{Row: &stored})
+			if got != c.want || len(calls) != c.calls || len(pairs) != c.pairs {
+				t.Errorf("stored: answered %v after the calls %v for %d pairs, want %v after %d for %d", got, calls, len(pairs), c.want, c.calls, c.pairs)
+			}
+			for _, x := range pairs {
+				if x.Remote.Version != stored.Version || string(x.Remote.Config) != string(stored.Config) || x.Virtual.Version != v.Version {
+					t.Errorf("asked version %d with %s in version %d of the virtual repository, want the stored row in the changed one",
+						x.Remote.Version, x.Remote.Config, x.Virtual.Version)
+				}
+			}
+			if got, calls, pairs := c.ask(t, repository.AskedAs{Unasked: repository.ShadowUnsaved}); got != c.unasked || len(calls) != 0 || len(pairs) != 0 {
+				t.Errorf("not stored: answered %v after the calls %v for %d pairs, want %v and no call", got, calls, len(pairs), c.unasked)
+			}
+		})
+	}
 }

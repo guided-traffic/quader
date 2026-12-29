@@ -9407,3 +9407,16 @@ A saved retention holds for the next removal of a run (architecture.md Q-ARCH-11
 | Integration, `cleanup` | one case in the installation of `TestR_REPO_046_TheCacheCleanupRemovesTheDocumentsNoClientUsed` | 0.3 s | three files and three entries of one byte, as rows | `integration` that much |
 
 No client and no end-to-end case. With 25 formats nothing grows: only a run that removes by a retention of its own has a case.
+
+## 503. What asking a remote member as it is stored adds (SRF-SHADOWCONFIGSTORED-1, 2026-12-29)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/virtual` | `TestR_REPO_048_AConfigurationChangeAsksARemoteMemberAsItIsStoredOrNotAtAll`; two names more in `TestR_REPO_048_AConfigurationChangeCountsADirectorysListsAmongItsProbes`, of a remote member disabled beside the change and of one without an entry | milliseconds | none | none measurable |
+| Unit, `internal/repository` | three rows more in `TestR_REPO_048_ARemoteMemberIsAskedAsItIsStored`; `TestR_REPO_048_ACredentialValueOfAChangeCountsAsChanged`; `TestR_REPO_048_AVirtualRepositorySwitchedOnIsAskedAsOneCreated` goes through `shadowCandidates` itself | under 0.01 s | none | none measurable |
+| Integration, `virtual` | one subtest of `TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent`, on its replica: a remote member enabled with another address, header, password or proxy or with the stored password sent again in the same request, with another address in an earlier entry of its batch, and alone | 1.0 to 2.5 s | one npm package of about 200 bytes, two upstreams and a proxy that count | `integration` about 1 to 2 s |
+| Integration, `repository` | two subtests of `TestR_REPO_048_FirstPublishMeetsAConfigurationChange`: a first publish during and before the enabling of a virtual repository | 0.3 s | two package rows | `integration` about 0.3 s |
+
+No client and no end-to-end case. With 25 formats nothing grows.

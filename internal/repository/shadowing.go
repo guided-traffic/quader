@@ -48,22 +48,22 @@ type ShadowCandidate struct {
 	// ClaimedBy are the repositories whose claim decided the name in the virtual repository and no longer does: the local
 	// repository's own, more specific claim outranks it, or it was removed or narrowed. No question to ask, the claim decided.
 	ClaimedBy []qname.Repo
-	// AsStored are the remote members by ID as their upstreams may be asked for package lists (Q-REPO-8360).
+	// AsStored are the remote members by ID as they may be asked, whatever the format asks them for (Q-REPO-8370).
 	AsStored map[int64]AskedAs
 
 	// change is the repository whose change the candidate is due to: the event's change.
 	change qname.Repo
 }
 
-// AskedAs is a remote member as its upstream may be asked for package lists: its stored row, switched on. Row is nil for one that is not
-// asked, and Unasked then the answer of its names: ShadowUnsaved where what its requests are made from is not stored, ShadowUnchecked where
-// it is disabled.
+// AskedAs is a remote member as it may be asked: its stored row, switched on. Row is nil for one that is neither asked nor read, and
+// Unasked then the answer of its names: ShadowUnsaved where what its requests are made from is not stored, ShadowUnchecked where it is
+// disabled.
 type AskedAs struct {
 	Row     *Repository
 	Unasked ShadowAnswer
 }
 
-// StoredAs is the remote member r of the candidate as its upstream may be asked for package lists.
+// StoredAs is the remote member r of the candidate as it may be asked.
 func (c ShadowCandidate) StoredAs(r Repository) AskedAs { return c.AsStored[r.NumericID()] }
 
 // ShadowKey names one question of the guard: whether the remote member serves the name in the virtual repository. The virtual
@@ -82,7 +82,7 @@ type ShadowAnswer uint8
 // remote engine) or that the bound of the probes left unasked: it counts like a served name, so the change needs the
 // confirmation. ShadowLate is an unchecked name whose remote member did not answer within the time of the asking; ShadowUnread one that
 // nothing got to in that time: Quader's own reading ended before it, or its probe was not started; ShadowUnsaved one whose remote member is not
-// asked because the change itself changes what its upstream is asked with (Q-REPO-8360).
+// asked because the change itself changes what its upstream is asked with (Q-REPO-8370).
 const (
 	ShadowNotServed ShadowAnswer = iota + 1
 	ShadowServed
@@ -111,7 +111,8 @@ func (s *Service) BindShadowGuard(g ShadowGuard) {
 // outside it and runs the write again (Service.WithShadowing). It is no errs.Error, so an Idempotency-Key stores nothing for it.
 type shadowAsk struct {
 	cands []ShadowCandidate
-	// secrets are the remote members among them of which the run replaced a stored credential, enabled those it switched on.
+	// secrets are the remote members among them of which the run replaced or removed a stored credential or carried a value for one,
+	// enabled those it switched on.
 	secrets, enabled map[int64]bool
 }
 
@@ -155,9 +156,8 @@ func (s *Service) WithShadowing(ctx context.Context, c Caller, write func(Caller
 	}
 }
 
-// asStored reads, after the write rolled back, how the upstream of each remote member of the candidates may be asked for package lists
-// (Q-REPO-8360). It reads the stored rows and not the routing the write saw before it: an entry of a batch sees what the entries before
-// it wrote.
+// asStored reads, after the write rolled back, how each remote member of the candidates may be asked (Q-REPO-8370). It reads the stored
+// rows and not the routing the write saw before it: an entry of a batch sees what the entries before it wrote.
 func (s *Service) asStored(ctx context.Context, ask *shadowAsk) error {
 	if !slices.ContainsFunc(ask.cands, func(c ShadowCandidate) bool { return len(c.Remotes) > 0 }) {
 		return nil
@@ -181,7 +181,7 @@ func (s *Service) asStored(ctx context.Context, ask *shadowAsk) error {
 }
 
 // askedAsStored is the stored row was of a remote member of a change, r after it, switched on. It is not asked where kept is false (no row
-// is stored, or the change replaces a credential of it) and where the change moves what else a request to the upstream is made from or its
+// is stored, or the change writes a credential of it) and where the change moves what else a request to the upstream is made from or its
 // answer verified with: the section remote or the member of the format's settings. A row that is stored disabled is asked only where the
 // change is what switches it on (enables): one that was disabled beside the change stays unasked, and has no settings to store first.
 func askedAsStored(was, r Repository, kept, enables bool) AskedAs {
@@ -201,7 +201,8 @@ func sameMember(a, b Repository, member string) bool {
 	return json.Unmarshal(a.Config, &da) == nil && json.Unmarshal(b.Config, &db) == nil && reflect.DeepEqual(da[member], db[member])
 }
 
-// credentialReplacedKey keys, in a transaction, a repository of which a write replaced or removed a stored credential.
+// credentialReplacedKey keys, in a transaction, a repository of which a write replaced or removed a stored credential, or carried a value
+// for one.
 type credentialReplacedKey struct{ rid int64 }
 
 // enabledKey keys, in a transaction, a remote repository that a write switched on.
@@ -694,7 +695,7 @@ func shadowLists(findings []*shadowFinding) (shadowed, unchecked []string, why u
 // shadowed and every name whose remote members could not be asked (the bounds of ShadowGuard leave the rest unchecked, never
 // unlisted), how many of those a remote member did not answer in time, and the confirmation that covers the names (confirmShadowing).
 // Where names are among them that nothing got to in time, it says so and offers no other try, and where unsaved names are, what to store
-// first (Q-REPO-8360).
+// first (Q-REPO-8370).
 // Its sentence says what answers for the names instead, by the cause of the change; it names no remote member but the well-known repositories the caller switches on, which the request names itself.
 func shadowingUnconfirmed(sc shadowScope, after *snapshot, shadowed, unchecked []string, why uncheckedWhy, confirmation string) error {
 	detail := shadowSentence(sc, after)
@@ -707,9 +708,9 @@ func shadowingUnconfirmed(sc shadowScope, after *snapshot, shadowed, unchecked [
 			"and the change can be confirmed with them."
 	}
 	if why.unsaved {
-		detail += " Some of the names that are not checked belong to a remote member whose upstream settings this change changes: its " +
-			"upstream is asked with stored settings alone. Store those settings first, then send the rest of the change again, and the names " +
-			"are checked."
+		detail += " Some of the names that are not checked belong to a remote member that was not asked: this change changes its upstream " +
+			"settings or writes a credential value for it, and an upstream is asked with stored settings alone. Store those settings first, " +
+			`then send the rest of the change again without them, a stored credential value as {"set": true}.`
 	}
 	return errs.E(errs.Conflict, errs.CodeShadowingUnconfirmed, detail,
 		errs.WithExtension("shadowed", shadowed), errs.WithExtension("unchecked", unchecked), errs.WithExtension("uncheckedLate", why.late),

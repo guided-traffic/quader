@@ -433,6 +433,29 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 		asked(t, meets(t, "cfg-rw-local", "cfg-rw-pkg", patch("cfg-rw-remote", `{"disabled":false}`)), "cfg-rw-pkg")
 	})
 
+	// A virtual repository that is off is in no exposure set, yet the publish holds its row too (VirtualsAbove): the change that enables it
+	// meets the publish or refuses it, as a change of one that is on does.
+	t.Run("R-REPO-048 a first publish into a member of a virtual repository that is switched on before the commit is refused", func(t *testing.T) {
+		e := e.at(t)
+		a := a.at(t)
+		a.mustCreate("cfg-on-local", "local", "pkgfmt", `"local":{"autoClaim":false}`)
+		a.mustCreate("cfg-on-remote", "remote", "pkgfmt", "")
+		a.mustCreate("cfg-on-v", "virtual", "pkgfmt", `"disabled":true,"virtual":{"members":["cfg-on-local","cfg-on-remote"]}`)
+		a.settled(e, "cfg-on-local", "cfg-on-remote", "cfg-on-v")
+		h := during(t, "cfg-on-local", "cfg-on-pkg", patch("cfg-on-v", `{"disabled":false}`))
+		refused(t, h, "cfg-on-local", "cfg-on-pkg")
+	})
+
+	t.Run("R-REPO-048 a switch-on of a virtual repository that meets a first publish in its pre-commit step waits for the commit and asks to confirm the shadowing of the name", func(t *testing.T) {
+		e := e.at(t)
+		a := a.at(t)
+		a.mustCreate("cfg-onw-local", "local", "pkgfmt", `"local":{"autoClaim":false}`)
+		a.mustCreate("cfg-onw-remote", "remote", "pkgfmt", "")
+		a.mustCreate("cfg-onw-v", "virtual", "pkgfmt", `"disabled":true,"virtual":{"members":["cfg-onw-local","cfg-onw-remote"]}`)
+		a.settled(e, "cfg-onw-local", "cfg-onw-remote", "cfg-onw-v")
+		asked(t, meets(t, "cfg-onw-local", "cfg-onw-pkg", patch("cfg-onw-v", `{"disabled":false}`)), "cfg-onw-pkg")
+	})
+
 	t.Run("R-REPO-048 a first publish of a name the repository's own claim covers is refused when the claim is removed before the commit, and commits with local.autoClaim off while it stays", func(t *testing.T) {
 		e := e.at(t)
 		a := a.at(t)

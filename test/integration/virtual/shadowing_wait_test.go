@@ -33,7 +33,7 @@ type shadowRefusal struct {
 // 200 bytes, four waits of 2.5 s. The asking takes half of what the first run of the write left, and the second run needs its time
 // again: 5 s leaves each run 1.6 s, and on a machine that builds beside the test a run took 0.9 s. What the bound does to each kind of
 // question is the unit test of internal/virtual, what a confirmation covers that of internal/repository, that a cut probe counts toward
-// no circuit the engine's (integration area proxy).
+// no circuit the engine's (integration area proxy). A last subtest uses the replica for asksWithStoredSettings.
 func TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent(t *testing.T) {
 	silent := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
 	t.Cleanup(silent.Close)
@@ -124,6 +124,10 @@ func TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent(t *testing.T) {
 				t.Errorf("%d events name %s under %s, want 1", n, name, member)
 			}
 		}
+	})
+	t.Run("R-REPO-048 a remote member is asked with its stored settings, never with those the same change brings", func(t *testing.T) {
+		st := st.For(t)
+		asksWithStoredSettings(t, st, r, token)
 	})
 }
 

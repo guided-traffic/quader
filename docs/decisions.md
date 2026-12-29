@@ -23483,10 +23483,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-432 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+433 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 432 questions</summary>
+<summary>Q-REPO: 433 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23883,6 +23883,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-8240](spec/repositories-and-proxy.md#q-repo-8240--a-directory-the-check-could-not-settle-is-not-asked-for-again-for-the-time-its-answer-named) | A directory the check could not settle is not asked for again for the time its answer named | Decided by the development agent on 2026-12-29 (package SRF-SHADOWDOUBT-1) | (a) The replica holds a directory that was asked for and not settled in doubt, in its memory, for the time the answer named, 10 s to a minute; a question that needs it meanwhile is undetermined without a request | [ADR-945](#adr-945--a-name-server-names-every-index-set-a-publish-has-to-have-read) |
 | [Q-REPO-8300](spec/repositories-and-proxy.md#q-repo-8300--a-restored-list-of-an-alpine-remotes-directories-closes-the-remote-only-where-a-mirror-would-keep-a-directory-taken-off-and-is-reported-otherwise) | A restored list of an Alpine remote's directories closes the remote only where a mirror would keep a directory taken off, and is reported otherwise | Decided by the development agent on 2026-12-29 (package SRF-SHADOWHELDMEMBER-1) | (d) Journaled in either mode; closed where the remote is a mirror and its restored list holds a directory the journaled one lacks; reported in the entry's note otherwise | — |
 | [Q-REPO-8360](spec/repositories-and-proxy.md#q-repo-8360--a-configuration-change-has-the-directories-of-the-held-names-read-with-the-remotes-stored-settings) | A configuration change has the directories of the held names read, with the remote's stored settings | Decided by the development agent on 2026-12-29 (package SRF-SHADOWCONFIGSETS-1) | (a), and the index is stored. | — |
+| [Q-REPO-8370](spec/repositories-and-proxy.md#q-repo-8370--a-configuration-change-asks-a-remote-member-as-it-is-stored-or-not-at-all) | A configuration change asks a remote member as it is stored, or not at all | Decided by the development agent on 2026-12-29 (package SRF-SHADOWCONFIGSTORED-1) | (a) Every question asks the remote member as it is stored, switched on; a member whose `remote` section, format settings or credentials the same write changes, or that the write creates, is not asked, and its names are unchecked | — |
 | [Q-REPO-8390](spec/repositories-and-proxy.md#q-repo-8390--a-virtual-repository-that-is-switched-on-is-asked-about-as-one-created-with-its-members) | A virtual repository that is switched on is asked about as one created with its members | Decided by the development agent on 2026-12-29 (package SRF-SHADOWVIRTUALENABLE-1) | (a) It had none: switching it on is checked as its creation with its members, each held name of a local member that a remote member resolves beside it or that another repository's claim decided | — |
 | [Q-REPO-8410](spec/repositories-and-proxy.md#q-repo-8410--a-remotes-upstream-requests-are-held-to-a-pace-per-minute-before-they-are-sent) | A remote's upstream requests are held to a pace per minute, before they are sent | Decided by the development agent on 2026-12-25 | (a). | [ADR-099](#adr-099--valkey-client-valkey-go-against-valkey-90-and-later-sentinel-in-production) |
 | [Q-REPO-8411](spec/repositories-and-proxy.md#q-repo-8411--the-pace-counts-the-exchanges-with-the-upstreams-host-and-its-remotes-share-it) | The pace counts the exchanges with the upstream's host, and its remotes share it | Decided by the development agent on 2026-12-25 | (a). | — |

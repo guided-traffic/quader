@@ -33,16 +33,16 @@ var _ repository.ShadowGuard = (*Resolver)(nil)
 
 // shadowQuestion is one question of a configuration change: whether the remote member of the pair serves the name. A format with
 // a package document asks each remote member once per name, however many virtual repositories contain it; a format whose
-// remote members answer by a name server asks per pair, in the scope of the virtual repository (Q-REPO-270).
+// remote members answer by a name server asks per pair, in the scope of the virtual repository (Q-REPO-270). x holds the remote
+// member as it is stored, never as the change leaves it (repository.ShadowCandidate.AsStored, Q-REPO-8370), and the virtual repository
+// as the change would make it. A question to a remote member that is not asked is answered from the start: nothing is read for it.
 type shadowQuestion struct {
 	x       Exposure
 	name    string
 	docPath string
 	keys    []repository.ShadowKey
-	// locals are the local members of the virtual repository that hold the name, and stored is the remote member as its upstream may be asked
-	// for index sets (repository.ShadowCandidate.AsStored).
+	// locals are the local members of the virtual repository that hold the name.
 	locals []repository.Repository
-	stored repository.AskedAs
 	// answer is 0 while the question is open.
 	answer repository.ShadowAnswer
 }
@@ -204,16 +204,8 @@ func (r *Resolver) askStored(asking context.Context, qs []*shadowQuestion) ([]*s
 }
 
 // hold makes the question of a pair whose format's indexes stand beside its packages, for the names the stored indexes left open: each with
-// the first file every local member of the virtual repository holds of it (Q-REPO-8360). A remote member that is not asked leaves them with
-// the answer that says why.
+// the first file every local member of the virtual repository holds of it (Q-REPO-8360).
 func (r *Resolver) hold(asking context.Context, t *shadowTask) error {
-	x := t.qs[0].x
-	if t.qs[0].stored.Row == nil {
-		t.settle(max(t.qs[0].stored.Unasked, repository.ShadowUnchecked))
-		t.qs = nil
-		return nil
-	}
-	x.Remote = *t.qs[0].stored.Row
 	var locals []repository.Repository
 	names := map[int64][]string{}
 	for _, q := range t.qs {
@@ -242,7 +234,7 @@ func (r *Resolver) hold(asking context.Context, t *shadowTask) error {
 			held, t.of = append(held, HeldName{Name: q.name, Path: first[repoID(l)][q.name]}), append(t.of, q)
 		}
 	}
-	t.held = r.o.Names.Held(asking, x, held)
+	t.held = r.o.Names.Held(asking, t.qs[0].x, held)
 	return nil
 }
 
@@ -317,12 +309,17 @@ func (r *Resolver) shadowQuestions(cands []repository.ShadowCandidate) []*shadow
 			}
 			q, ok := at[id]
 			if !ok {
-				q = &shadowQuestion{x: Exposure{Virtual: cd.Virtual, Remote: rem}, name: cd.Name, docPath: path, stored: cd.StoredAs(rem)}
+				as := cd.StoredAs(rem)
+				q = &shadowQuestion{x: Exposure{Virtual: cd.Virtual}, name: cd.Name, docPath: path}
 				switch {
 				case r.o.Documents == nil:
 					q.answer = repository.ShadowUnchecked
 				case !asks:
 					q.answer = repository.ShadowNotServed // a format with neither a document nor a name server shadows nothing
+				case as.Row == nil:
+					q.answer = max(as.Unasked, repository.ShadowUnchecked) // not asked, with the answer that says why
+				default:
+					q.x.Remote = *as.Row
 				}
 				at[id] = q
 				out = append(out, q)

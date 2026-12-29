@@ -9,6 +9,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -98,7 +100,7 @@ func TestR_REPO_048_TheRefusalCountsTheNamesNoRemoteAnsweredInTime(t *testing.T)
 
 // TestR_REPO_048_TheRefusalSaysWhyANameIsUnchecked: each reason has a sentence of its own, given only where a name has it: a remote member
 // that did not answer in time, with another try; a name Quader did not get to in time, which counts as no late one and is offered no other
-// try; settings to store first (Q-REPO-45760, Q-REPO-8360). Microseconds, no data.
+// try; settings to store first (Q-REPO-45760, Q-REPO-8370). Microseconds, no data.
 func TestR_REPO_048_TheRefusalSaysWhyANameIsUnchecked(t *testing.T) {
 	v, r := qname.Repo{Project: "it", Key: "all"}, Repository{rid: 1}
 	sentences := map[ShadowAnswer]string{
@@ -124,7 +126,7 @@ func TestR_REPO_048_TheRefusalSaysWhyANameIsUnchecked(t *testing.T) {
 // TestR_REPO_048_ARemoteMemberIsAskedAsItIsStored: the upstream of a remote member is asked with the row that is stored, switched on, and
 // not at all where the change moves its section remote, its format's settings or a credential, where it stores the member first, or where the
 // member is stored disabled and the change does not enable it, which alone leaves its names unchecked without settings to store first
-// (Q-REPO-8360). Microseconds, no data.
+// (Q-REPO-8370). Microseconds, no data.
 func TestR_REPO_048_ARemoteMemberIsAskedAsItIsStored(t *testing.T) {
 	const url, settings = `{"url":"https://upstream.example.org/","authMode":"none"}`, `{"mirror":{"directories":["v3.25/main/x86_64"]}}`
 	row := func(version int64, disabled, remote, apk, more string) Repository {
@@ -142,12 +144,17 @@ func TestR_REPO_048_ARemoteMemberIsAskedAsItIsStored(t *testing.T) {
 		kept, enables bool
 		unasked       ShadowAnswer // 0: asked
 	}{
-		"switched on alone":                             {off, row(4, "false", url, settings, ""), true, true, 0},
-		"switched on with a setting no request reads":   {off, row(4, "false", url, settings, `,"description":"Alpine"`), true, true, 0},
-		"a remote the change does not touch":            {on, on, true, false, 0},
-		"a remote disabled beside the change":           {off, on, true, false, ShadowUnchecked},
-		"the same settings written in another order":    {off, row(4, "false", `{"authMode":"none","url":"https://upstream.example.org/"}`, settings, ""), true, true, 0},
-		"switched on with another address":              {off, row(4, "false", `{"url":"https://elsewhere.example.org/","authMode":"none"}`, settings, ""), true, true, ShadowUnsaved},
+		"switched on alone":                           {off, row(4, "false", url, settings, ""), true, true, 0},
+		"switched on with a setting no request reads": {off, row(4, "false", url, settings, `,"description":"Alpine"`), true, true, 0},
+		"a remote the change does not touch":          {on, on, true, false, 0},
+		"a remote disabled beside the change":         {off, on, true, false, ShadowUnchecked},
+		"the same settings written in another order":  {off, row(4, "false", `{"authMode":"none","url":"https://upstream.example.org/"}`, settings, ""), true, true, 0},
+		"switched on with another address":            {off, row(4, "false", `{"url":"https://elsewhere.example.org/","authMode":"none"}`, settings, ""), true, true, ShadowUnsaved},
+		"switched on with another header": {off, row(4, "false", `{"url":"https://upstream.example.org/","authMode":"none",`+
+			`"headers":[{"name":"X-Team","value":"a","sensitive":false}]}`, settings, ""), true, true, ShadowUnsaved},
+		"switched on with another proxy": {off, row(4, "false", `{"url":"https://upstream.example.org/","authMode":"none",`+
+			`"outboundProxy":{"mode":"named","name":"egress"}}`, settings, ""), true, true, ShadowUnsaved},
+		"the change of a description alone":             {on, row(4, "false", url, settings, `,"description":"Alpine"`), true, false, 0},
 		"switched on with other settings of its format": {off, row(4, "false", url, `{}`, ""), true, true, ShadowUnsaved},
 		"a credential replaced, or a member not stored": {off, row(4, "false", url, settings, ""), false, true, ShadowUnsaved},
 	} {
@@ -161,6 +168,34 @@ func TestR_REPO_048_ARemoteMemberIsAskedAsItIsStored(t *testing.T) {
 	}
 	if !off.Disabled {
 		t.Error("the stored row itself was switched on")
+	}
+}
+
+// TestR_REPO_048_ACredentialValueOfAChangeCountsAsChanged: a remote member for which the write carries a credential value, whatever field
+// it is for, is not asked by the shadowing check; the marker that keeps a stored value and a reference alone do not count
+// (Q-REPO-8370). Microseconds, no data.
+func TestR_REPO_048_ACredentialValueOfAChangeCountsAsChanged(t *testing.T) {
+	header := HeaderField("X-Api-Key")
+	kept := []pendingSecret{{field: fieldRemotePassword, op: secretKeep}, {field: header, op: secretKeep}, {field: FieldSourcesS3Secret, op: secretKeep}}
+	reference := pendingSecret{field: fieldRemotePassword, op: secretReference, ref: SecretRef{File: "example.org/password"}}
+	for what, pending := range map[string][]pendingSecret{
+		"no credential":                nil,
+		"a kept marker":                kept[:1],
+		"kept markers alone":           kept,
+		"a reference":                  {reference},
+		"a reference beside kept ones": {reference, kept[1], kept[2]},
+	} {
+		if carriesCredentialValue(pending) {
+			t.Errorf("%s counts as a credential value", what)
+		}
+	}
+	for i, field := range []string{fieldRemotePassword, header, FieldSourcesS3Secret} {
+		value := pendingSecret{field: field, op: secretSeal, value: "sent"}
+		beside := slices.Clone(kept)
+		beside[i] = value
+		if !carriesCredentialValue([]pendingSecret{value}) || !carriesCredentialValue(beside) {
+			t.Errorf("a value for %s, alone or beside kept ones, does not count", field)
+		}
 	}
 }
 
@@ -192,7 +227,8 @@ func shadowRows(off []int64, pins ...relPin) *snapshot {
 }
 
 // R-REPO-048, Q-REPO-8390: a virtual repository that was disabled before a change had no routing then, so switching it on asks about the
-// names its local members hold as its creation with those members does; one that was on asks nothing where nothing else changed.
+// names its local members hold as its creation with those members does; one that was on asks nothing where nothing else changed. The
+// candidates are those of shadowCandidates itself, over a database that answers the names each local repository holds.
 func TestR_REPO_048_AVirtualRepositorySwitchedOnIsAskedAsOneCreated(t *testing.T) {
 	on := []int64{}
 	pinned := relPin{patterns: []string{"left-pad"}, members: []relRef{{rowLocal, "team-local"}}}
@@ -214,22 +250,17 @@ func TestR_REPO_048_AVirtualRepositorySwitchedOnIsAskedAsOneCreated(t *testing.T
 		t.Run("R-REPO-048 "+c.name, func(t *testing.T) {
 			s := &Service{cat: npmCatalog()}
 			idx := buildClaimIndex(c.claims, slog.New(slog.DiscardHandler))
-			local, _ := c.after.byID(rowLocal)
+			cands, err := s.shadowCandidates(t.Context(), q.New(heldNames{names: []string{"left-pad"}}), &shadowBase{before: c.before}, c.after, idx, shadowScope{changed: []int64{rowInner}})
+			if err != nil {
+				t.Fatal(err)
+			}
 			var got []string
-			vs, _ := shadowVirtuals(c.after, shadowScope{changed: []int64{rowInner}})
-			for _, v := range vs {
-				if v.Disabled { // as shadowCandidates does
-					continue
-				}
-				cd, ok := s.candidate(idx, idx, c.before, c.after, v, routedBefore(c.before, v.rid), local, "left-pad")
-				if !ok {
-					continue
-				}
+			for _, cd := range cands {
 				keys := make([]string, len(cd.Remotes))
 				for i, r := range cd.Remotes {
 					keys[i] = r.Name.Key
 				}
-				got = append(got, v.Name.Key+": "+strings.Join(keys, " "))
+				got = append(got, cd.Virtual.Name.Key+": "+strings.Join(keys, " "))
 			}
 			if !slices.Equal(got, c.want) {
 				t.Fatalf("asked %q, want %q", got, c.want)
@@ -237,6 +268,30 @@ func TestR_REPO_048_AVirtualRepositorySwitchedOnIsAskedAsOneCreated(t *testing.T
 		})
 	}
 }
+
+// heldNames is a database whose one query answers the names a repository holds.
+type (
+	heldNames struct {
+		q.DBTX
+		names []string
+	}
+	heldNameRows struct {
+		pgx.Rows
+		left []string
+	}
+)
+
+func (h heldNames) Query(context.Context, string, ...any) (pgx.Rows, error) {
+	return &heldNameRows{left: h.names}, nil
+}
+
+func (r *heldNameRows) Next() bool { return len(r.left) > 0 }
+func (r *heldNameRows) Scan(dest ...any) error {
+	*dest[0].(*string), r.left = r.left[0], r.left[1:]
+	return nil
+}
+func (*heldNameRows) Err() error { return nil }
+func (*heldNameRows) Close()     {}
 
 // R-REPO-048: the basis of a first publish holds a virtual repository that is disabled, so a publish that was checked before the
 // virtual repository was switched on is not confirmed after it.
