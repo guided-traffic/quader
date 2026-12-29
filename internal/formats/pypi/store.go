@@ -74,9 +74,9 @@ type Store interface {
 	// a live source distribution. found is false for a version without such a file, a replica without the blob store, and a file that
 	// cannot be read.
 	CoreMetadata(ctx context.Context, versionID int64) (raw []byte, found bool, err error)
-	// ReadableCoreMetadata says which of the given versions hold a file CoreMetadata reads, without reading it: whether a version's page
-	// has a README to show. A version without one is absent.
-	ReadableCoreMetadata(ctx context.Context, versionIDs []int64) (map[int64]bool, error)
+	// VersionFiles says what the live files of the given versions are, without reading one: whether a version's page has a README to show
+	// (a file CoreMetadata reads) and what an install of it runs (R-UI-221). A version without a live file is absent.
+	VersionFiles(ctx context.Context, versionIDs []int64) (map[int64]rows.VersionFiles, error)
 }
 
 // portOf asserts the data port a hook or a handler was handed.

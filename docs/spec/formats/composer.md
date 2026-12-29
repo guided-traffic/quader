@@ -1056,6 +1056,9 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
   the archive has one (wiki content, [authorization.md](../authorization.md) R-AUTHZ-034), and **Download** of the archive; an abandoned package carries the deprecation mark with its replacement (R-API-085), a held version
   R-REPO-079's mark, a dev version its branch. `reference` and `shasum` stand in the version's details with a copy action, never as a
   column or a title (R-UI-283).
+- **A plugin's code** runs inside Composer in every project that allows the plugin; the page says so under the links
+  ([api-and-ui.md](../api-and-ui.md) R-UI-221). A plugin is a package of the type `composer-plugin`, or `composer-installer` as Composer 1
+  named it, in any case.
 - **The README** is the file `composer.json`'s `readme` names below the package's directory, else `README.md` there in any case, at most
   64 KiB of it, whatever the archive's size. The page reads the version's row alone.
 - Package lists, the search and the suggestions find packages by name and by description (R-API-062).

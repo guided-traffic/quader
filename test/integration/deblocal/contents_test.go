@@ -114,7 +114,7 @@ func TestR_DEB_038_039_AnUploadedPackageShowsWhatItTellsAboutItself(t *testing.T
 	}
 
 	// The maintainer scripts of the control archive, in the order a page names them (R-DEB-3980): the text in the contents, the names in the
-	// version's metadata; a package without one says so in both.
+	// version's metadata and in what it runs (R-UI-221); a package without one says so in all three.
 	scripts := `{"items":[{"bidi":1,"controls":0,"kind":"text","lines":2,"name":"postinst","size":24,"text":"#!/bin/sh\necho ready\n"},` +
 		`{"bidi":0,"controls":0,"kind":"text","lines":1,"name":"prerm","size":10,"text":"#!/bin/sh\n"}],"state":"read"}`
 	if got := jsonOf(t, c["maintainerScripts"]); got != scripts {
@@ -123,7 +123,18 @@ func TestR_DEB_038_039_AnUploadedPackageShowsWhatItTellsAboutItself(t *testing.T
 	scriptNames := func(pkg, version string) string {
 		v := e.st.Do(apiRep, "GET", "/api/v1/packages/"+url.PathEscape(view.ID("deb", pkg))+"/versions/"+version, e.tokA, nil).JSON(t)
 		md, _ := v["metadata"].(map[string]any)
-		return jsonOf(t, md["maintainerScripts"])
+		names, want := jsonOf(t, md["maintainerScripts"]), "null"
+		switch names {
+		case "null":
+		case "[]":
+			want = "[]"
+		default:
+			want = `[{"kind":"maintainer-scripts","names":` + names + `}]`
+		}
+		if runs := jsonOf(t, v["runs"]); runs != want {
+			t.Errorf("%s %s runs %s, want %s", pkg, version, runs, want)
+		}
+		return names
 	}
 	if got := scriptNames("quader-docs", "1.2.0-1"); got != `["postinst","prerm"]` {
 		t.Errorf("the names of the scripts %s", got)

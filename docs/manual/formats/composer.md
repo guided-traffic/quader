@@ -75,6 +75,8 @@ Quader. **Off** answers none.
 | **Dependencies** | `require` and `require-dev`, each with its constraint, platform packages (`php`, `ext-…`) apart, a package this repository holds linked |
 | **Provides and replaces**, **Conflicts**, **Suggests** | where `composer.json` names any |
 
+A Composer plugin says in [the line under the links](../use/packages.md#a-versions-page) that its code runs inside Composer in every project that allows it.
+
 An abandoned package carries **Abandoned** and the package to use instead; Composer warns at every install of it and `composer audit`
 fails. **Mark as abandoned** in a version's menu sets it for the whole package, **Undo abandonment** takes it away.
 

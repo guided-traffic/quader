@@ -263,8 +263,18 @@ func describeManifest(d rows.ViewDetail, visible func(string) bool) (formats.Vie
 		md["bugsUrl"] = s
 	}
 	addFacts(md, m, d)
+	data.Runs = runsOf(d)
 	data.Deprecation = deprecationOf(d.Deprecated)
 	return data, nil
+}
+
+// runsOf is what the version runs when it is installed (R-UI-221): the install script its tarball has or, for a remote's version, its
+// upstream's document names (R-NPM-007).
+func runsOf(d rows.ViewDetail) []formats.Run {
+	if !d.HasInstallScript {
+		return []formats.Run{}
+	}
+	return []formats.Run{{Kind: formats.RunInstallScript}}
 }
 
 // deprecationOf is a version's deprecation message as the screens take it (R-API-085); nil for none.

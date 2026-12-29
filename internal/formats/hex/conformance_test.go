@@ -150,6 +150,7 @@ func conformance() formattest.Fixture {
 				{Range: "^1.0", Version: "1.0.0", Want: formats.RangeUnknown},
 				{Range: "~> 1.0", Version: "latest", Want: formats.RangeUnknown},
 			},
+			Runs: runCases(),
 			Seed: func(h *formattest.Host) error {
 				for _, v := range versions {
 					if err := seedRelease("acme_tiny", v)(h); err != nil {

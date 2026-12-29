@@ -438,6 +438,7 @@ func conformance() formattest.Fixture {
 			NoVersionLine: "the format reads no release line: a cleanup rule names no condition over one (formats/vsx.md R-VSX-003)",
 			NoDependencies: "a dependency and a pack name extensions without a range; the version's page shows them with their decisions, " +
 				"and no Used by is built (formats/vsx.md R-VSX-025, H-4582)",
+			RunsNothing: "nothing at the installation: an extension is the code the editor runs",
 			Seed: func(h *formattest.Host) error {
 				for _, v := range viewVersions {
 					s := kitSpec(v, "")

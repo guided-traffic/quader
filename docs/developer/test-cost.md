@@ -9288,3 +9288,22 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `virtual` | one subtest of `TestR_REPO_048_ConfigurationChangesThatShadowAskFirst`: a virtual repository created disabled, switched on, off and on again | 1.0 s | none beyond the names the test holds | `integration` about 1 s |
 
 No client and no end-to-end case. With 25 formats nothing grows.
+
+## 495. What saying what a version runs adds (SRF-INSTALLSCRIPTS-1, 2026-12-29)
+
+A version's answer has the member `runs`, and kit check 11 asks every format for it (api-and-ui.md R-UI-221). Measured on the development
+machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, every format's conformance test | the `Runs` cases of the fixture in check 11 (npm, NuGet, Debian, PyPI, CRAN, Composer, Hex, Conan: two to six each), or the reason why the format's packages run nothing | under 0.01 s a format | one row in memory a case | none measurable |
+| Unit, `internal/formats/formattest` | `TestR_UI_221_Check11Runs`: ten fixtures the check passes or refuses | 0.06 s | rows in memory | none measurable |
+| Unit, `internal/formats/all` | `TestR_UI_221_TheFormatsWhosePackagesCodeIsNotReadYet` | 0.33 s | none | none measurable |
+| Unit, `internal/packages/view` | a copy's answer for a version that does not know its own | under 0.01 s | none | none measurable |
+| Unit, `internal/api/v1` | the contract's kinds against the API's; not known and nothing apart | 0.08 s | none | none measurable |
+| Unit, web | two tests of `version-metadata.spec.ts`; the cases of `package-version.spec.ts` read the answer's member instead of the file list | under 0.05 s | none | none measurable |
+| Integration, `npm`, `nuget`, `deblocal`, `debremote`, `pypilocal` | an assertion more in cases that exist, in `pypilocal` with one request more | under 0.05 s in all | none more | none measurable |
+| Renders | one screen more, a Composer plugin, as the plain user | about 8 s of one page | one package of a few hundred bytes | one render leg about 8 s |
+
+No client and no end-to-end case. With 25 formats a further format adds the two to six cases of its fixture, each a call of `Describe` over one row
+in memory, or one sentence.

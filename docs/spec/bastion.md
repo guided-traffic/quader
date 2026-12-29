@@ -8413,7 +8413,8 @@ The priority is the one of R-BAS-101 to R-BAS-120.
   renders every document again (W-35's D1). A package's fingerprint reads the documentation built for each version (its generator, its
   entries and its bytes), so a rebuild that changes the search words renders the package again; a Terraform version's documentation
   unit reads its provider's set (source, pages, listed and ignored pages, licence and build) and its module's views (Q-BAS-586). The
-  builder's revision is `catalogue/9`.
+  builder's revision is `catalogue/10`; it rose when a version's document got `runs` ([api-and-ui.md](api-and-ui.md) R-UI-221), which no
+  stored fact shows.
 
 *Built on 2026-11-26 (W-35's P11):* `publicWiki`, `withoutWiki`, `TreeWithSearchWords` and `SearchWords` of
 [builder.go](../../internal/bastionmain/catalogue/builder.go), `DocSearchWords` of [store.go](../../internal/bastionmain/catalogue/store.go),

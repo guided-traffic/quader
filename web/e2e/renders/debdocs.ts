@@ -434,10 +434,13 @@ export async function* debScriptStates(page: Page): AsyncGenerator<string> {
   );
   await page.route(/\/api\/v1\/packages\/[^/]+\/versions\/[^/?]+$/, (route) =>
     amend<'PackageVersion'>(route, (version) => {
-      // The names stand in the metadata once every file is read.
+      // The names stand in the metadata and in what the version runs once every file is read.
       const { maintainerScripts: _, ...metadata } = version.metadata ?? {};
-      const read = now.scripts.state === 'read' && { maintainerScripts: now.scripts.items.map((i) => i.name) };
-      return { ...version, metadata: { ...metadata, ...read } };
+      const { runs: __, ...rest } = version;
+      if (now.scripts.state !== 'read') return { ...rest, metadata };
+      const names = now.scripts.items.map((i) => i.name);
+      const runs = names.length > 0 ? [{ kind: 'maintainer-scripts' as const, names }] : [];
+      return { ...rest, runs, metadata: { ...metadata, maintainerScripts: names } };
     }),
   );
   for (now of states) {

@@ -66,11 +66,23 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 	for id, v := range got {
 		d := formats.ViewData{Description: v.Description, Licenses: v.Licenses}
 		if want.Has(formats.ViewDetails) {
-			d.Metadata = metadataOf(v)
+			d.Metadata, d.Runs = metadataOf(v), runsOf(v)
 		}
 		out[formats.VersionID(id)] = d
 	}
 	return out, nil
+}
+
+// runsOf is what the version runs on the machine that installs it (R-UI-221): its maintainer scripts by name, nil until those of every
+// file are read (R-DEB-3980).
+func runsOf(v rows.VersionView) []formats.Run {
+	switch {
+	case !v.ScriptsRead:
+		return nil
+	case len(v.Scripts) == 0:
+		return []formats.Run{}
+	}
+	return []formats.Run{{Kind: formats.RunMaintainerScripts, Names: v.Scripts}}
 }
 
 // metadataOf is the `metadata` object of a version's details: the architectures, the coordinates and the control fields of R-DEB-030,

@@ -282,6 +282,7 @@ function version(
       fileCount: 12,
       publisher: 'ada',
     },
+    runs: [{ kind: 'install-script', names: [] }],
     repositories: [
       { key: 'web/npm-local', class: 'local', publishedAt: '2026-10-20T09:12:44.512Z', arrivedBy: 'upload', available: true, badge: false },
       { key: 'web/npm-all', class: 'virtual', publishedAt: '2026-10-20T09:12:44.512Z', arrivedBy: 'upload', available: true, badge: false },
@@ -762,7 +763,7 @@ export function debFixture(fake: FakePackagesApi): void {
         { text: 'It also lists:' },
         { text: ' * a greeting\n * a farewell', verbatim: true },
       ],
-    }),
+    }, { runs: [{ kind: 'maintainer-scripts', names: ['postinst'] }] }),
   );
   fake.contentsFixtures.set(`${DEB_PACKAGE.id}@2.10-3`, {
     state: 'available',

@@ -501,6 +501,11 @@ type ViewFixture struct {
 	// cannot leave the question open, and a new format's cost is these few lines and a method over its range parser.
 	Ranges         []RangeCase
 	NoDependencies string
+	// Runs are versions as the format's store holds them and what the version's page must say they run on the machine that installs or
+	// builds them (formats.ViewData.Runs, api-and-ui.md R-UI-221), at least one of them running something; RunsNothing says why the
+	// packages of the format run nothing there. Exactly one of the two is set: a new format answers the question in its fixture.
+	Runs        []RunCase
+	RunsNothing string
 }
 
 // WikiSearchFixture seeds a package whose versions' wiki content a text matches (check 15, R-API-029, R-AUTHZ-034).
@@ -519,6 +524,21 @@ type RangeCase struct {
 	Range, Version string
 	Want           formats.RangeVerdict
 }
+
+// RunCase is one case of ViewFixture.Runs: Describe of Version, read through Ports, answers Want in ViewData.Runs. Want is nil for a
+// version whose facts are not known yet and empty for one that runs nothing.
+type RunCase struct {
+	Name    string
+	Ports   formats.DataPorts
+	Version formats.ViewVersion
+	Want    []formats.Run
+}
+
+// Port is a data port a fixture hands to the format it belongs to, whatever the format's id: the rows of a [RunCase].
+type Port struct{ Data any }
+
+// FormatData implements [formats.DataPorts].
+func (p Port) FormatData(formats.ID) any { return p.Data }
 
 // Line is a version's line as formats.VersionLiner reads it; the zero value is a version that is in no line (ok false).
 type Line struct {

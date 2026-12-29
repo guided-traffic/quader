@@ -137,6 +137,7 @@ func conformance() formattest.Fixture {
 				{Range: "", Version: "v1.0.0", Want: formats.RangeUnknown},
 				{Range: "v1.0", Version: "v1.0.0", Want: formats.RangeUnknown},
 			},
+			RunsNothing: "the go command downloads and compiles a module and runs no script of it",
 			Seed: func(h *formattest.Host) error {
 				for _, v := range versions {
 					if err := publish(lib, v)(h); err != nil {

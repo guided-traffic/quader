@@ -78,8 +78,9 @@ func TestR_DEB_037_ACachedPackageFileIsDescribedByItsControlParagraph(t *testing
 			jsonText(t, a.JSON(t)["maintainerScripts"]) == `{"items":[{"bidi":0,"controls":0,"kind":"text","lines":2,"name":"postinst","size":19,`+
 				`"text":"#!/bin/sh\nldconfig\n"}],"state":"read"}`
 	})
-	if v := e.st.Do(apiRep, "GET", "/api/v1/packages/"+id+"/versions/"+url.PathEscape(version), e.admin, nil).JSON(t); jsonText(t, v["metadata"].(map[string]any)["maintainerScripts"]) != `["postinst"]` {
-		t.Errorf("the version's scripts: %v", v["metadata"])
+	if v := e.st.Do(apiRep, "GET", "/api/v1/packages/"+id+"/versions/"+url.PathEscape(version), e.admin, nil).JSON(t); jsonText(t, v["metadata"].(map[string]any)["maintainerScripts"]) != `["postinst"]` ||
+		jsonText(t, v["runs"]) != `[{"kind":"maintainer-scripts","names":["postinst"]}]` {
+		t.Errorf("the version's scripts: %v, what it runs: %v", v["metadata"], v["runs"])
 	}
 	// The version names the release its suite is the codename of, from the data the source eol stored (Q-VULN-16610).
 	e.st.Exec(`INSERT INTO runtime_eol_line (product, line, release_date, eol_from, latest, codename) VALUES

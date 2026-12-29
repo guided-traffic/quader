@@ -105,14 +105,15 @@ For a private CA, pak needs `options(async_http_cainfo = "<CA file>")`.
 
 ### A package's page
 
-**Current** is what `install.packages` installs: a local's highest version, or what a remote's upstream lists now. A local's others are
-**Archived**, installed by version. Two Current marks name their repositories. **Files** names binaries by platform and R version.
+**Current** is what `install.packages` installs: a local's highest version, or what a remote's upstream lists. A local's others are
+**Archived**, installed by version. Two Current marks name their repositories. **Files** names binaries by platform and R version,
+the head [what installing runs](../use/packages.md#a-versions-page).
 
 ## Use CRAN through Quader
 
 Create a **Remote**; **CRAN** (`https://cloud.r-project.org/`) is filled in, Bioconductor's three repositories
 for R 4.6 are one click away, or an administrator switches on `upstream/cran` in
-[Upstream registries](../administer/upstream-registries.md). Another repository is entered by its root, with `src/contrib/` below it.
+[Upstream registries](../administer/upstream-registries.md). Another repository is entered by its root, with `src/contrib/` below.
 Then name it in R:
 
 ```r

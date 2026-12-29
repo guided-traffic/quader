@@ -141,7 +141,7 @@ const readTimeout = 20 * time.Second
 // CoreMetadata implements the port: the core metadata stored beside a live wheel of the version, read whole; else the PKG-INFO of a
 // live source distribution in tar.gz, read through the format's reader within the default bounds of untrusted archives and readTimeout.
 // A wheel of a remote whose .metadata no client fetched is no source, and neither is a zip source distribution, which would need ranged
-// reads (the query's condition, the one ReadableCoreMetadata asks). A file that cannot be read is skipped.
+// reads (the query's condition, the one VersionFiles asks). A file that cannot be read is skipped.
 func (s *Store) CoreMetadata(ctx context.Context, versionID int64) ([]byte, bool, error) {
 	if s.o.Blobs == nil {
 		return nil, false, nil
@@ -171,18 +171,17 @@ func (s *Store) CoreMetadata(ctx context.Context, versionID int64) ([]byte, bool
 	return nil, false, nil
 }
 
-// ReadableCoreMetadata implements the port: the versions whose live files hold a source CoreMetadata reads, none on a replica without the
-// blob store.
-func (s *Store) ReadableCoreMetadata(ctx context.Context, versionIDs []int64) (map[int64]bool, error) {
-	out := make(map[int64]bool, len(versionIDs))
-	if s.o.Blobs == nil || len(versionIDs) == 0 {
+// VersionFiles implements the port; on a replica without the blob store no file is one CoreMetadata reads.
+func (s *Store) VersionFiles(ctx context.Context, versionIDs []int64) (map[int64]rows.VersionFiles, error) {
+	out := make(map[int64]rows.VersionFiles, len(versionIDs))
+	if len(versionIDs) == 0 {
 		return out, nil
 	}
 	err := s.run(ctx, nil, func(qs *q.Queries) error {
 		clear(out)
-		ids, err := qs.PyPIReadableCoreMetadata(ctx, q.PyPIReadableCoreMetadataParams{Ids: versionIDs, MaxMetadata: dist.MaxMetadataBytes})
-		for _, id := range ids {
-			out[id] = true
+		held, err := qs.PyPIVersionFiles(ctx, q.PyPIVersionFilesParams{Ids: versionIDs, MaxMetadata: dist.MaxMetadataBytes})
+		for _, v := range held {
+			out[v.ID] = rows.VersionFiles{Wheel: v.Wheel, Sdist: v.Sdist, Readable: v.Readable && s.o.Blobs != nil}
 		}
 		return err
 	})

@@ -385,6 +385,7 @@ func conformance() formattest.Fixture {
 			NoPrereleases:  "a commit is no pre-release",
 			NoVersionLine:  "a commit has no major and no minor: it is a git commit's SHA-1",
 			NoDependencies: "a model names no other model as a dependency the format reads",
+			RunsNothing:    "nothing at the download: what a weight file runs when it is loaded is the model check's (R-MAL-044)",
 			Seed:           seedLocal(testModel, keptCommit, otherCommit, refusedCommit),
 		},
 		OtherPackage: &formattest.OtherPackage{Name: otherModel, Seed: func(h *formattest.Host) error {

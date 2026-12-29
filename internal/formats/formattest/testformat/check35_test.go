@@ -58,7 +58,7 @@ func exposedFixture() formattest.Fixture {
 		}
 		return nil
 	}
-	fx.View = &formattest.ViewFixture{Versions: []string{"1.0.0", "2.0.0"}, Package: "left-pad", Seed: both}
+	fx.View = &formattest.ViewFixture{Versions: []string{"1.0.0", "2.0.0"}, Package: "left-pad", RunsNothing: "the test format's packages have no code", Seed: both}
 	fx.Exposure = &formattest.ExposureFixture{
 		Ranges:    []formattest.ExposureRange{{Range: ">=2", In: []string{"2.0.0"}, Out: []string{"1.0.0"}}},
 		Refused:   []string{"", "2", "<=2"},

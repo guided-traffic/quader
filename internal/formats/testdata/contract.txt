@@ -861,6 +861,9 @@ formats.RouteKind: method String() string
 formats.RouteKind: method Valid() bool
 formats.RouteKind: method WrapsContent() bool
 formats.RouteKind: type uint8
+formats.Run: field Kind RunKind
+formats.Run: field Names []string
+formats.RunKind: type string
 formats.ScreenPublisher: method ScreenPublish() (string, string)
 formats.ServeDebRemoteFacts: alias servefacts.DebRemoteFacts
 formats.ServeFacts: alias servefacts.Facts
@@ -1097,6 +1100,7 @@ formats.ViewData: field ReadmeBase string
 formats.ViewData: field ReadmeFile string
 formats.ViewData: field ReadmeHTML bool
 formats.ViewData: field ReadmeText bool
+formats.ViewData: field Runs []Run
 formats.ViewData: field Unlisted bool
 formats.ViewData: field WikiMetadata []string
 formats.ViewData: field Yanked *Yank
@@ -1201,6 +1205,7 @@ formats.RemoteCapabilities: func(ID) RemoteCaps
 formats.RepositoryAllowed: func(context.Context, RepoRef) error
 formats.RequiredGuideTopics: func() []string
 formats.RouteOf: func(*http.Request) (*Route, bool)
+formats.RunKinds: func() []RunKind
 formats.ServeConstant: func(http.ResponseWriter, *http.Request, *Route, func(string) string) error
 formats.ServeRoute: func(Format, http.ResponseWriter, *Request, bool)
 formats.SetupFuncs: func() template.FuncMap
@@ -1318,6 +1323,19 @@ formats.ResolvedUpstream: value ResolutionSource = "upstream"
 formats.Revalidated: value = (repeated, place 1 of its group)
 formats.RotationAnnounce: value KeyRotation = "announce"
 formats.RotationCoSign: value KeyRotation = "co-sign"
+formats.RunAnalyzers: value RunKind = "analyzers"
+formats.RunBuildFile: value RunKind = "build-file"
+formats.RunBuildLogic: value RunKind = "build-logic"
+formats.RunChocolateyScripts: value RunKind = "chocolatey-scripts"
+formats.RunCompiledCode: value = "compiled code"
+formats.RunInstallScript: value RunKind = "install-script"
+formats.RunMaintainerScripts: value RunKind = "maintainer-scripts"
+formats.RunPlugin: value RunKind = "plugin"
+formats.RunPowerShellScripts: value RunKind = "powershell-scripts"
+formats.RunRecipe: value RunKind = "recipe"
+formats.RunSourceFallback: value RunKind = "source-fallback"
+formats.RunSourceInstall: value RunKind = "source-install"
+formats.RunSourceOnly: value RunKind = "source-only"
 formats.ServeDebRemote: value = servefacts.DebRemote
 formats.ServeIndexUnit: value = servefacts.IndexUnit
 formats.ServeMayRevalidate: value = (repeated, place 1 of its group)

@@ -1916,6 +1916,10 @@ remain as their owners define them.)
   README is the file the `.nuspec` names, read out of the stored package (Q-NUGET-48).
   Debian's `metadata` has the control fields and relations of [formats/debian.md](formats/debian.md) R-DEB-030 and R-DEB-038, and
   `maintainerScripts`, the names of the scripts the package runs as root (R-DEB-3980).
+- `runs` of the version details says what code of the package runs on the machine that installs the version or builds a project with it
+  (R-UI-221): `[{"kind", "names"}]`, `kind` a word of the closed list `PackageRunKind`, `names` the files, scripts or tools the kind is about,
+  `[]` for none. An empty `runs` says that nothing runs; the member is absent while Quader does not know it yet and for a format that says
+  nothing of it.
 - `sizeBytes` of a version, in the list and in the details, is the sum of the sizes of the version's files unless the format
   has the optional `ViewSizer` ([ADR-177](../decisions.md#adr-177--the-format-contract-gains-the-optional-viewsizer-for-the-size-of-a-version-that-is-not-the-sum-of-its-files)),
   which reports the size of its versions: an OCI tag's file is the manifest document, so its `sizeBytes` is the image's (R-OCI-031,
@@ -12988,7 +12992,7 @@ section **Package details**.
 
 *Built*: [version-facts.ts](../../web/src/app/views/packages/version-facts.ts) (the blocks),
 [version-metadata.ts](../../web/src/app/views/packages/version-metadata.ts) (what each format feeds them),
-[package-version-view.html](../../web/src/app/views/packages/package-version-view.html); the server's members of R-API-029 (`keywords`, npm's
+[package-version-view.html](../../web/src/app/views/packages/package-version-view.html); the server's members of R-API-029 (`keywords`, `runs`, npm's
 `fileCount`, `unpackedSize`, `hasInstallScript`, `types`, `publisher`, `bundleDependencies`, `optionalPeers`).
 
 | Property | Where it stands | npm | NuGet | OCI | Debian | Ansible Galaxy |
@@ -12996,7 +13000,7 @@ section **Package details**.
 | Description | the head, under the name; Debian's long description first in Details | yes | yes | annotations, labels | short and long | yes |
 | Licence | the facts line; its address the licence's link | yes | expression; `licenseUrl` the link; a licence file a link to its text (R-NUGET-038) | annotation, label | the copyright file's | yes |
 | Links | one row under the facts line ([Q-UI-1313](#q-ui-1313--a-versions-links-are-one-row-under-its-facts-in-every-format)) | homepage, source, issues | homepage, source, branch, commit (R-NUGET-038) | url, documentation, source | homepage | homepage, docs site, source, issues |
-| Install script | a note under the links, where a person decides to install ([Q-UI-1363](#q-ui-1363--what-a-build-a-compile-or-an-install-runs-is-said-in-the-note-of-an-install-script)) | `hasInstallScript` | build logic, analyzers, PowerShell scripts, with their files ([formats/nuget.md](formats/nuget.md) R-NUGET-039) | none | the maintainer scripts by name and when they run ([formats/debian.md](formats/debian.md) R-DEB-3980) | none: an install runs nothing |
+| What it runs | a note under the links, where a person decides to install ([Q-UI-1363](#q-ui-1363--what-a-build-a-compile-or-an-install-runs-is-said-in-the-note-of-an-install-script), [Q-UI-8410](#q-ui-8410--what-a-version-runs-is-one-member-of-its-answer)); every format in the table below | the install script | build logic, analyzers, scripts, with their files ([formats/nuget.md](formats/nuget.md) R-NUGET-039) | nothing | the maintainer scripts by name and when they run ([formats/debian.md](formats/debian.md) R-DEB-3980) | nothing |
 | Unencrypted source | a note under the links with the warning badge **Fetched unencrypted** and its sentence, naming the repositories whose copy it is ([Q-UI-2184](#q-ui-2184--a-module-fetched-without-encryption-is-marked-under-its-facts-with-a-warning-pill-and-its-sentence)) | none | none | none | none | none; a Terraform module a remote fetched over HTTP ([formats/terraform.md](formats/terraform.md) Q-TF-109) |
 | Keywords | Details, first: chips to the packages of the format with the keyword ([Q-UI-1312](#q-ui-1312--keywords-and-tags-are-one-block-of-chips-that-open-the-package-list)) | `keywords` | `tags` | none | none (the source package groups) | `tags` |
 | Dependencies | Details, after the keywords: one block ([Q-UI-1311](#q-ui-1311--every-formats-dependencies-are-one-block-a-group-per-kind-in-the-formats-words)) | five fields | per target framework | a chart's | nine relation fields | one list |
@@ -13025,13 +13029,44 @@ section **Package details**.
 - **The links** stand in one row under the facts line in every format (homepage, documentation or the docs site, source repository, issue
   tracker), each opening the other site; an address that is not http or https is its label and the text. A licence's address is no
   link of the row: the licence on the facts line is its link.
-- **An install script** (npm's `hasInstallScript`, what Quader read of the tarball, R-NPM-007) is said under the links: "Runs a script
-  of the package when it is installed", and in npm's Package details. Debian's note has a sentence by which scripts the version has
-  ([Q-UI-7500](#q-ui-7500--a-debian-packages-scripts-are-one-note-and-a-closed-row-each)); NuGet and Ansible Galaxy: see the table.
+- **What a version runs** where it is installed or built is said under the links, one note per kind, from the member `runs` (R-API-029): the
+  kind's sentence and the files, scripts or tools it is about, as text. The server says it from what it holds of the version and runs
+  none of it. A version whose files are not read yet has no `runs`, no note and no word that it runs nothing. Debian's note has a sentence by which scripts the version
+  has ([Q-UI-7500](#q-ui-7500--a-debian-packages-scripts-are-one-note-and-a-closed-row-each)); npm's stands in its Package details as well.
 - Every value of a package's metadata is text; an address becomes a link only when it is http or https (R-UI-007).
+
+What a version runs, by format. Kit check 11 asks every format for its row ([architecture.md](architecture.md) R-ARCH-010); the versions of
+a format with "nothing" have no member `runs`:
+
+| Format | Kind of `runs` | When, or why nothing runs |
+|---|---|---|
+| npm | `install-script` | the tarball has a script npm runs at the installation (R-NPM-007) |
+| NuGet | `build-logic`, `analyzers`, `powershell-scripts`, `chocolatey-scripts` | the package holds such files (R-NUGET-039, R-NUGET-049) |
+| Debian | `maintainer-scripts` | the control archive holds scripts (R-DEB-3980) |
+| PyPI | `source-only`, `source-fallback` | the version has a source distribution, without a wheel or beside one (R-PYPI-021) |
+| CRAN | `source-install` | the version has a source package; the name `compiled code` where its sources are compiled (R-CRAN-025) |
+| Composer | `plugin` | the package's type is a plugin's (R-COMPOSER-025) |
+| Hex | `build-file` | always: a package is compiled where it is used (R-HEX-024) |
+| Conan | `recipe` | always: a version is a recipe (R-CONAN-027) |
+| Alpine, Cargo, Conda, RPM, RubyGems | not read yet | the version has no `runs` |
+| Go | nothing | a module is source code without a script for its installation |
+| Maven | nothing | a dependency is put on the class path; a build plugin runs because a project names it |
+| OCI | nothing | an image runs when a container is started from it, not when it is pulled |
+| Helm | nothing | nothing on the installing machine: a chart's hooks are workloads of its release in the cluster |
+| Ansible Galaxy | nothing | an installation unpacks the content |
+| Terraform | nothing | nothing at the installation: a provider is the program Terraform runs, a module is configuration |
+| Hugging Face | nothing | nothing at the download; what a weight file runs when it is loaded is the model check's ([malware-scanning.md](malware-scanning.md) R-MAL-044) |
+| Ollama | nothing | a model is weights and a template |
+| VS Code extensions | nothing | nothing at the installation: an extension is the code the editor runs |
+| pub | nothing | nothing at `pub get` |
+| generic | nothing is said | Quader does not know what the file is |
 
 Acceptance criteria:
 
+- Unit (Go): the kit's check 11 over every format's fixture (`TestR_UI_221_Check11Runs` for its defects), the API's kinds against the
+  contract's (`TestR_UI_221_TheAPIKnowsEveryKindOfWhatAPackageRuns`), the formats not read yet
+  (`TestR_UI_221_TheFormatsWhosePackagesCodeIsNotReadYet`); web ([version-metadata.spec.ts](../../web/src/app/views/packages/version-metadata.spec.ts)):
+  a sentence for every kind, and none for a version without `runs`.
 - Unit ([package-version.spec.ts](../../web/src/app/features/packages/package-version.spec.ts), milliseconds): an npm version shows its
   keywords as chips to `…/packages?format=npm&keyword=…`, its dependencies in the groups of its fields with an optional peer marked, a
   held dependency as a link, its links in the row under the facts, the install script's note and its Package details; a NuGet version
@@ -49281,7 +49316,7 @@ Context: the explanation has the decision `not-allowed`
 ### Q-UI-7500 · A Debian package's scripts are one note and a closed row each
 
 Status: **Decided by the development agent on 2026-12-26** (package GAP-98) — selected from the options below; it stands until the owner
-objects. **Built:** `debRuns` of
+objects. **Built:** `runNotes` of
 [version-metadata.ts](../../web/src/app/views/packages/version-metadata.ts),
 [deb-scripts.html](../../web/src/app/views/packages/deb-scripts.html).
 
@@ -49304,6 +49339,41 @@ the form of a long text.
 **Choice:** (a). Each script is a closed row **Maintainer script** with its name in the code font and when it runs; opened, its lines and
 size, the copy action and the text. A version of several architectures has a choice of the architecture above the rows. **Applied in the
 spec:** R-UI-221.
+
+### Q-UI-8410 · What a version runs is one member of its answer
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-INSTALLSCRIPTS-1) — selected from the options below; it stands
+until the owner objects. **Built:** `ViewData.Runs` of [view.go](../../internal/formats/view.go), `runNotes` of
+[version-metadata.ts](../../web/src/app/views/packages/version-metadata.ts)
+([ADR-948](../decisions.md#adr-948--a-version-says-what-it-runs-where-it-is-installed-or-built)).
+
+Context: npm, NuGet and Debian each had members of their own for the code a package runs, and the page read them by the format. Five more
+formats have the fact.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) One member `runs` of kinds and names; the page has one sentence for each kind (chosen)** | One block with the same words at the same place (R-UI-221). The kit can ask every format for it, and a client of the API reads one member | The three formats that had it move to the server |
+| (b) Members per format, read by the page | Nothing moves | The page grows with every format, and nothing makes a new one say it |
+
+A package's code that runs at a build of its user counts as well as an installer's (NuGet's build logic since Q-UI-1363, Hex's build file): it
+runs on the developer's machine without a step of its own.
+
+**Choice:** (a). **Applied in the spec:** R-UI-221, R-API-029.
+
+### Q-UI-8411 · A fact that holds for every package of a format is said on every page
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-INSTALLSCRIPTS-1) — selected from the options below; it stands
+until the owner objects. **Built:** `Describe` of [conan/view.go](../../internal/formats/conan/view.go) and
+[hex/view.go](../../internal/formats/hex/view.go).
+
+Context: every Conan version is a recipe the client runs, and every Hex package is compiled where it is used.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The note on every such page (chosen)** | A person who comes from a format where an installation runs nothing reads it where they decide; one muted line | The same line on every page of the format |
+| (b) Only this page's table and the manual | A quieter page | Who needs it does not read them |
+
+**Choice:** (a). **Applied in the spec:** R-UI-221.
 
 ### Q-API-640 · A search text holds at most 256 characters in every list
 

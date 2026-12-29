@@ -22743,6 +22743,12 @@ export interface components {
             } & {
                 [key: string]: unknown;
             };
+            /**
+             * @description What code of the package runs on the machine that installs the version or builds a project with it (R-UI-221), one entry per
+             *     kind, from what the repository the details describe holds. Empty when nothing runs; absent while Quader has not read what
+             *     says it (a Debian package file's scripts, a NuGet package's file list) and for a format that says nothing of it.
+             */
+            runs?: components["schemas"]["PackageRun"][];
             repositories: components["schemas"]["PackageVersionRepository"][];
             files: components["schemas"]["PackageFile"][];
             /** @description The version's malware state, decided by its worst part (R-MAL-039); absent while the scanning is off. */
@@ -22775,6 +22781,28 @@ export interface components {
              */
             distributionReleases?: components["schemas"]["VulnerabilityRuntime"][];
         };
+        /** @description One kind of code of a package that runs when a version is installed or built. */
+        PackageRun: {
+            kind: components["schemas"]["PackageRunKind"];
+            /**
+             * @description The files, scripts or tools the kind is about, as the package writes them, which is text of a publisher: a NuGet package's
+             *     files (at most 20 a kind), a Debian package's maintainer scripts, a Hex package's build tools; for `source-install`,
+             *     `compiled code` where the install compiles the package's sources. Empty for a kind that names none.
+             */
+            names: string[];
+        };
+        /**
+         * @description What runs, by format. npm: `install-script`, a script of the package at its installation. NuGet: `build-logic`, files MSBuild
+         *     imports into every build of a project that references the package; `analyzers`, assemblies the compiler loads;
+         *     `powershell-scripts`, which Visual Studio runs for a packages.config project; `chocolatey-scripts`, which the Chocolatey CLI runs.
+         *     Debian: `maintainer-scripts`, run as root at the installation, an upgrade or the removal. PyPI: `source-only`, a release without
+         *     a wheel, whose source distribution every install builds; `source-fallback`, one with a source distribution, built where no
+         *     wheel fits (also of a remote repository that holds the source distribution alone, whose upstream may have a wheel). CRAN:
+         *     `source-install`, a source package's R code. Composer: `plugin`, code that runs inside Composer in every project that allows it.
+         *     Hex: `build-file`, the package's build file, where it is compiled. Conan: `recipe`, the Python file the client runs.
+         * @enum {string}
+         */
+        PackageRunKind: "install-script" | "build-logic" | "analyzers" | "powershell-scripts" | "chocolatey-scripts" | "maintainer-scripts" | "source-only" | "source-fallback" | "source-install" | "plugin" | "build-file" | "recipe";
         PackageReadme: {
             /**
              * @description The type of the source: `text/markdown` is rendered, `text/html` is an upstream's HTML (an Ansible role's README, R-ANS-039,

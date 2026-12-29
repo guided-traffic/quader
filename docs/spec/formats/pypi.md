@@ -906,7 +906,9 @@ creation flows of the three classes, the README as text (Q-PYPI-36); web units `
 | The description, at most 64 KiB | the stored core metadata: a live wheel's `.metadata`, else the `PKG-INFO` of a live `.tar.gz` sdist | the README |
 
 The attributes hold each text at most 1,024 bytes and each list at most 500 entries, and never the description: a version list reads the
-attributes of every version of a project. A remote stores a wheel's `.metadata` only when a client asks for it, so a version whose one
+attributes of every version of a project. What an installation runs (`runs`, [api-and-ui.md](../api-and-ui.md) R-UI-221) is said by the kinds
+of the version's live files, `runsOf` of [view.go](../../../internal/formats/pypi/view.go)
+([Q-PYPI-8410](#q-pypi-8410--the-page-says-by-the-files-that-an-installation-builds)). A remote stores a wheel's `.metadata` only when a client asks for it, so a version whose one
 file is such a wheel has no README to show until then (`hasReadme` false), never an empty README block.
 
 By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
@@ -2198,6 +2200,28 @@ page that was not renewed no `.metadata` is fetched, since the release is refuse
 
 **Applied in the spec:** R-PYPI-012, Q-PYPI-64, [storage.md](../storage.md) R-STOR-019.
 
+### Q-PYPI-8410 · The page says by the files that an installation builds
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-INSTALLSCRIPTS-1) — selected from the options below; it stands
+until the owner objects. **Built:** `runsOf` of [view.go](../../../internal/formats/pypi/view.go), `PyPIVersionFiles` of
+[pypi.sql](../../../internal/meta/postgres/queries/pypi.sql). Test: the kit's cases of
+[runs_test.go](../../../internal/formats/pypi/runs_test.go).
+
+Context: installing a source distribution runs the package's build code; a wheel is unpacked.
+
+| The version's live files | Local | Remote |
+|---|---|---|
+| wheels alone | nothing | nothing |
+| a source distribution and a wheel | `source-fallback` | `source-fallback` |
+| a source distribution alone | `source-only` | `source-fallback`: the upstream may have a wheel no client has asked for |
+
+| Option | For | Against |
+|---|---|---|
+| **(a) By the kinds of the files (chosen)** | Known for every version, from one statement the page ran already | It does not say what the build does |
+| (b) Read `setup.py` or the build backend's name | Says more | Proves nothing: any backend runs code. Quader reads no build script (H-3253) |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-021.
+
 ## What this does not cover
 
 ### H-3250 · A remote's file whose upstream page has no SHA-256 is stored unverified
@@ -2237,7 +2261,7 @@ project name someone registered upstream. A manual claim of the name (R-REPO-023
 
 Component: the local and remote classes. Subject: the client that installs an sdist, whose build backend runs code from the archive.
 Live for every sdist. Quader scans the archive for malware (R-MAL-013) and serves it; what `setup.py` or a build backend
-does on the client is outside what any index checks. What makes it real: a malicious sdist that the scanner's signatures do not know.
+does on the client is outside what any index checks. The version's page says that installing it may build it (R-PYPI-021). What makes it real: a malicious sdist that the scanner's signatures do not know.
 
 ### H-3261 · The project list of a local repository reads every live file's row
 

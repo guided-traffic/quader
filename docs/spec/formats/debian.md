@@ -2009,7 +2009,7 @@ Built (2026-12-26, package GAP-98): [scripts.go](../../../internal/formats/deb/d
 [contents.go](../../../internal/formatdata/deb/contents.go) (the rows),
 [deb_contents.go](../../../internal/api/v1/deb_contents.go) (the operation), migration
 [00370_deb_scripts.sql](../../../internal/meta/postgres/migrations/00370_deb_scripts.sql),
-[deb-scripts.html](../../../web/src/app/views/packages/deb-scripts.html) and `debRuns` of
+[deb-scripts.html](../../../web/src/app/views/packages/deb-scripts.html) and `runNotes` of
 [version-metadata.ts](../../../web/src/app/views/packages/version-metadata.ts) (the page).
 
 A Debian package runs up to five members of its control archive as root on the machine that installs it. By the owner's decision of

@@ -41,6 +41,7 @@ func (r *run) view() {
 	r.viewPrerelease(a, v)
 	r.viewLines(a, v)
 	r.viewRanges(v)
+	r.viewRuns(a, v)
 	r.viewEmpty(a)
 	if v.Seed == nil {
 		r.failf("the View fixture has no Seed: Stored cannot be checked over a package")
@@ -262,6 +263,92 @@ func (r *run) viewRanges(v *ViewFixture) {
 	}
 }
 
+// runFields is what the version's page asks for.
+const runFields = formats.ViewSummary | formats.ViewDetails | formats.ViewFacts
+
+// viewRuns checks that the format says what its packages run on the machine that installs or builds them (api-and-ui.md R-UI-221): the
+// fixture names cases, one of which runs something, or why the format's packages run nothing, never both; Describe answers each case
+// exactly, with kinds the contract knows, each named once. A format that runs nothing is held to it over the seeded package (viewStored).
+func (r *run) viewRuns(a formats.ViewAdapter, v *ViewFixture) {
+	switch {
+	case v.RunsNothing == "" && len(v.Runs) == 0:
+		r.failf("the View fixture says neither what the format's packages run when they are installed or built (Runs) nor why they run nothing (RunsNothing)")
+		return
+	case v.RunsNothing != "" && len(v.Runs) > 0:
+		r.failf("the View fixture names Runs and a reason the format's packages run nothing")
+		return
+	case v.RunsNothing != "":
+		return
+	}
+	runs := false
+	for _, c := range v.Runs {
+		runs = runs || len(c.Want) > 0
+		got, err := a.Describe(context.Background(), c.Ports, []formats.ViewVersion{c.Version}, runFields, func(string) bool { return true })
+		if err != nil {
+			r.failf("Describe of the case %q: %v", c.Name, err)
+			continue
+		}
+		r.runKinds(c.Name, got[c.Version.ID].Runs)
+		if !sameRuns(got[c.Version.ID].Runs, c.Want) {
+			r.failf("Describe of the case %q says it runs %+v; the fixture says %+v", c.Name, got[c.Version.ID].Runs, c.Want)
+		}
+	}
+	if !runs {
+		r.failf("no case of the View fixture's Runs runs anything: a format whose packages run nothing says why (RunsNothing)")
+	}
+}
+
+// runKinds checks that every kind is one of the contract's and named once: the page has one sentence for each.
+func (r *run) runKinds(name string, runs []formats.Run) {
+	seen := map[formats.RunKind]bool{}
+	for _, x := range runs {
+		if !slices.Contains(formats.RunKinds(), x.Kind) {
+			r.failf("%s: the kind %q is not one of formats.RunKinds", name, x.Kind)
+		}
+		if seen[x.Kind] {
+			r.failf("%s: the kind %q is named twice", name, x.Kind)
+		}
+		seen[x.Kind] = true
+		if slices.Contains(x.Names, "") {
+			r.failf("%s: a name of the kind %q is empty", name, x.Kind)
+		}
+	}
+}
+
+// sameRuns compares two answers; not known (nil) and nothing (empty) are two answers.
+func sameRuns(a, b []formats.Run) bool {
+	return (a == nil) == (b == nil) && slices.EqualFunc(a, b, func(x, y formats.Run) bool {
+		return x.Kind == y.Kind && slices.Equal(x.Names, y.Names)
+	})
+}
+
+// viewRunsNothing holds a format that names a reason its packages run nothing to it over the seeded package: no version says it runs
+// something.
+func (r *run) viewRunsNothing(a formats.ViewAdapter, h *Host, v *ViewFixture) {
+	if v.RunsNothing == "" {
+		return
+	}
+	stored, _, err := h.Packages().Versions(context.Background(), h.Ref(), v.Package)
+	if err != nil {
+		r.failf("the versions of the seeded package could not be read for what they run: %v", err)
+		return
+	}
+	vs := make([]formats.ViewVersion, 0, len(stored))
+	for _, s := range stored {
+		vs = append(vs, formats.ViewVersion{ID: s.ID, Repo: h.Ref(), Package: v.Package, Version: s.Version})
+	}
+	got, err := a.Describe(context.Background(), h, vs, runFields, func(string) bool { return true })
+	if err != nil {
+		r.failf("Describe of the seeded package: %v", err)
+		return
+	}
+	for id, d := range got {
+		if len(d.Runs) > 0 {
+			r.failf("the version id %d says it runs %+v, and the View fixture says the format's packages run nothing", id, d.Runs)
+		}
+	}
+}
+
 // decimal reports whether s is decimal digits without a leading zero.
 func decimal(s string) bool {
 	if s == "" || (len(s) > 1 && s[0] == '0') {
@@ -378,6 +465,7 @@ func (r *run) viewStored(a formats.ViewAdapter, v *ViewFixture) {
 	}
 	r.viewSizes(h, v)
 	r.viewLatest(h, v)
+	r.viewRunsNothing(a, h, v)
 }
 
 // viewLatest checks the optional ViewLatestNamer of a format that has one (ADR-370): over the seeded package it answers in one call,

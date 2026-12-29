@@ -177,6 +177,7 @@ func conformance() formattest.Fixture {
 				{Range: "[>=1.2", Version: "1.2", Want: formats.RangeUnknown},
 				{Range: "[>=1.2 <2]", Version: "1.2 beta", Want: formats.RangeUnknown},
 			},
+			Runs: runCases(),
 			Seed: func(h *formattest.Host) error {
 				for _, v := range versions {
 					if err := uploaded(conantest.Recipe("acme-core/"+v, "one"))(h); err != nil {

@@ -152,6 +152,7 @@ func conformance() formattest.Fixture {
 				{Range: "", Version: "1.2rc1", Want: formats.RangeOutside},
 				{Range: "@ https://files.example/six-1.17.0.tar.gz", Version: "1.2", Want: formats.RangeUnknown},
 			},
+			Runs: runCases(),
 			Seed: func(h *formattest.Host) error {
 				for _, v := range versions {
 					if err := wheel("six", v)(h); err != nil {

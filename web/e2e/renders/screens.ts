@@ -143,7 +143,7 @@ import { goDeprecated, goModule, goPrefix, goRepos, moduleZip } from './go';
 import { mavenArtifact, mavenMoney, mavenMoved, mavenRepos } from './maven';
 import { cargoCrate, cargoRepos } from './cargo';
 import { gemFile, rubygemsGem, rubygemsRails, rubygemsRepos, rubygemsTeamGem, rubygemsUpload } from './rubygems';
-import { composerAbandoned, composerPackage, composerRepos, composerUploadArchive } from './composer';
+import { composerAbandoned, composerPackage, composerPlugin, composerRepos, composerUploadArchive } from './composer';
 import { conanCachedPackage, conanChannel, conanDeleteWalk, conanDeprecated, conanGone, conanLocalPackage, conanNativeRepos, conanRecipe, conanRepos, conanRevisionsWalk, conanTrash, conanUnchecked } from './conan';
 import { hexCached, hexPackage, hexRepos, hexUpload, hexUploadBytes } from './hex';
 import { pubArchive, pubDiscontinued, pubLongName, pubPackage, pubPath, pubRepos, pubUpload } from './pub';
@@ -7883,6 +7883,8 @@ export const screens: readonly Screen[] = [
   // what it provides, five conflicts and what it suggests; the package's versions.
   { id: 'package-version-composer', path: ver(O, composerPackage, composerPackage.version), kinds: ['plain'], de: true },
   { id: 'package-version-composer-details', path: `${ver(O, composerPackage, composerPackage.version)}?tab=details`, kinds: ['plain'], de: true },
+  // A Composer plugin: the note under the links says that its code runs inside Composer (R-UI-221).
+  { id: 'package-version-composer-plugin', path: ver(O, composerPlugin, composerPlugin.version), kinds: ['plain'], de: true },
   { id: 'package-composer-versions', path: pkg(O, composerPackage), kinds: ['plain'], de: true, tables: versionList },
   // An abandoned Composer package (formats/composer.md R-COMPOSER-012, R-COMPOSER-025): the banner in Composer's word with the package to use
   // instead; for one who may write, the menu's Change abandonment and Undo abandonment.

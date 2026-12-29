@@ -216,11 +216,27 @@ func describe(v formats.ViewVersion, r rows.ViewVersion, want formats.ViewFields
 		return d
 	}
 	d.Licenses, d.HasReadme = fx.Licenses, r.HasReadme
-	d.Metadata = metadataOf(v, r, fx)
+	d.Metadata, d.Runs = metadataOf(v, r, fx), runsOf(fx.Type)
 	if want.Has(formats.ViewReadme) && r.HasReadme {
 		d.Readme, d.ReadmeFile, d.ReadmeText = string(r.Readme.Text), r.Readme.File, !markdownFile(r.Readme.File)
 	}
 	return d
+}
+
+// The types of a package whose code runs inside Composer: a plugin, and Composer 1's name for one, which Composer still loads.
+const (
+	typePlugin    = "composer-plugin"
+	typeInstaller = "composer-installer"
+)
+
+// runsOf is what the version runs on the machine that installs it (R-UI-221): a plugin's code, by the package's type, which Composer
+// reads in any case. Composer runs no script of any other package.
+func runsOf(packageType string) []formats.Run {
+	switch strings.ToLower(packageType) {
+	case typePlugin, typeInstaller:
+		return []formats.Run{{Kind: formats.RunPlugin}}
+	}
+	return []formats.Run{}
 }
 
 // metadataOf is the format's metadata of a version (the table at the top of this file).

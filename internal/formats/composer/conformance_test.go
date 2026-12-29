@@ -146,6 +146,7 @@ func conformance() formattest.Fixture {
 				{Range: ">=", Version: "1.0.0", Want: formats.RangeUnknown},
 				{Range: "^1.0", Version: "not-a-version", Want: formats.RangeUnknown},
 			},
+			Runs: runCases(),
 			Seed: func(h *formattest.Host) error {
 				for _, v := range versions {
 					if err := stored(hello, v)(h); err != nil {

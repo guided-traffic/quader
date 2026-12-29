@@ -899,7 +899,7 @@ func versionOf(base string, d view.VersionDetail) gen.PackageVersion {
 		PublishedAt: d.PublishedAt, ArrivedBy: gen.VersionArrival(d.ArrivedBy), Licenses: d.Licenses, Keywords: d.Keywords, SizeBytes: d.SizeBytes, SizePartial: d.SizePartial, DownloadCount: d.DownloadCount,
 		LastDownloadedAt: d.LastDownloadedAt, HasReadme: d.HasReadme, Metadata: metadataOf(d.Metadata),
 		Deprecation: deprecationRep(d.Deprecation), Unlisted: unlistedRep(d.Unlisted), Yanked: yankRep(d.Yanked),
-		UpstreamGone: upstreamGoneRep(d.UpstreamGoneAt),
+		UpstreamGone: upstreamGoneRep(d.UpstreamGoneAt), Runs: runsRep(d.Runs),
 		Repositories: make([]gen.PackageVersionRepository, 0, len(d.Repositories)),
 		Files:        make([]gen.PackageFile, 0, len(d.Files)),
 	}
@@ -921,6 +921,19 @@ func versionOf(base string, d view.VersionDetail) gen.PackageVersion {
 		})
 	}
 	return out
+}
+
+// runsRep is what a version runs when it is installed or built (R-UI-221), nil while it is not known: the member is absent then, and an
+// empty list where nothing runs.
+func runsRep(runs []view.Run) *[]gen.PackageRun {
+	if runs == nil {
+		return nil
+	}
+	out := make([]gen.PackageRun, len(runs))
+	for i, r := range runs {
+		out[i] = gen.PackageRun{Kind: gen.PackageRunKind(r.Kind), Names: append([]string{}, r.Names...)}
+	}
+	return &out
 }
 
 // upstreamGoneRep is the mark that the upstream no longer offers a version (R-REPO-079), nil while it does: the member is absent.

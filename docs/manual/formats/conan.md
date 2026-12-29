@@ -131,7 +131,7 @@ A revision a remote member lists is skipped by `conan upload` as "already in ser
 ## The version's page
 
 A version's page shows what its newest recipe revision says, read from `conanfile.py` without running it. Its tab **Revisions** lists
-every recipe revision by its time, the newest marked **Latest**; **Show** picks the one whose files and binaries stand below:
+every recipe revision by time, the newest marked **Latest**; **Show** picks the one whose files and binaries stand below:
 
 | Part | What it shows |
 |---|---|
@@ -143,7 +143,7 @@ every recipe revision by its time, the newest marked **Latest**; **Show** picks 
 | Binaries | one row per binary, named by its configuration: `Linux · x86_64 · gcc 13 · Release · shared`, options only where they differ from the defaults, with its files' downloads. The package ID and every setting stand in its details |
 | Unfinished uploads | an upload that stopped before its manifest, linked to its folder, where you delete it; after seven days it goes to the trash can |
 
-A binary a remote fetched too large to check is marked **Not checked**. A recipe Quader cannot read shows no facts and is still accepted.
+A binary a remote fetched too large to check is marked **Not checked**. A recipe Quader cannot read is accepted without facts. Installing [runs the recipe](../use/packages.md#a-versions-page).
 
 ## Remove, restore, copy and move
 

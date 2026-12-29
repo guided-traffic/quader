@@ -6796,6 +6796,54 @@ func (e PackageReadmeContentType) Valid() bool {
 	}
 }
 
+// Defines values for PackageRunKind.
+const (
+	PackageRunKindAnalyzers         PackageRunKind = "analyzers"
+	PackageRunKindBuildFile         PackageRunKind = "build-file"
+	PackageRunKindBuildLogic        PackageRunKind = "build-logic"
+	PackageRunKindChocolateyScripts PackageRunKind = "chocolatey-scripts"
+	PackageRunKindInstallScript     PackageRunKind = "install-script"
+	PackageRunKindMaintainerScripts PackageRunKind = "maintainer-scripts"
+	PackageRunKindPlugin            PackageRunKind = "plugin"
+	PackageRunKindPowershellScripts PackageRunKind = "powershell-scripts"
+	PackageRunKindRecipe            PackageRunKind = "recipe"
+	PackageRunKindSourceFallback    PackageRunKind = "source-fallback"
+	PackageRunKindSourceInstall     PackageRunKind = "source-install"
+	PackageRunKindSourceOnly        PackageRunKind = "source-only"
+)
+
+// Valid indicates whether the value is a known member of the PackageRunKind enum.
+func (e PackageRunKind) Valid() bool {
+	switch e {
+	case PackageRunKindAnalyzers:
+		return true
+	case PackageRunKindBuildFile:
+		return true
+	case PackageRunKindBuildLogic:
+		return true
+	case PackageRunKindChocolateyScripts:
+		return true
+	case PackageRunKindInstallScript:
+		return true
+	case PackageRunKindMaintainerScripts:
+		return true
+	case PackageRunKindPlugin:
+		return true
+	case PackageRunKindPowershellScripts:
+		return true
+	case PackageRunKindRecipe:
+		return true
+	case PackageRunKindSourceFallback:
+		return true
+	case PackageRunKindSourceInstall:
+		return true
+	case PackageRunKindSourceOnly:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PackageSummaryModelPackaging.
 const (
 	PackageSummaryModelPackagingDocker    PackageSummaryModelPackaging = "docker"
@@ -25590,6 +25638,34 @@ type PackageReservation struct {
 	Repository string `json:"repository"`
 }
 
+// PackageRun One kind of code of a package that runs when a version is installed or built.
+type PackageRun struct {
+	// Kind What runs, by format. npm: `install-script`, a script of the package at its installation. NuGet: `build-logic`, files MSBuild
+	// imports into every build of a project that references the package; `analyzers`, assemblies the compiler loads;
+	// `powershell-scripts`, which Visual Studio runs for a packages.config project; `chocolatey-scripts`, which the Chocolatey CLI runs.
+	// Debian: `maintainer-scripts`, run as root at the installation, an upgrade or the removal. PyPI: `source-only`, a release without
+	// a wheel, whose source distribution every install builds; `source-fallback`, one with a source distribution, built where no
+	// wheel fits (also of a remote repository that holds the source distribution alone, whose upstream may have a wheel). CRAN:
+	// `source-install`, a source package's R code. Composer: `plugin`, code that runs inside Composer in every project that allows it.
+	// Hex: `build-file`, the package's build file, where it is compiled. Conan: `recipe`, the Python file the client runs.
+	Kind PackageRunKind `json:"kind"`
+
+	// Names The files, scripts or tools the kind is about, as the package writes them, which is text of a publisher: a NuGet package's
+	// files (at most 20 a kind), a Debian package's maintainer scripts, a Hex package's build tools; for `source-install`,
+	// `compiled code` where the install compiles the package's sources. Empty for a kind that names none.
+	Names []string `json:"names"`
+}
+
+// PackageRunKind What runs, by format. npm: `install-script`, a script of the package at its installation. NuGet: `build-logic`, files MSBuild
+// imports into every build of a project that references the package; `analyzers`, assemblies the compiler loads;
+// `powershell-scripts`, which Visual Studio runs for a packages.config project; `chocolatey-scripts`, which the Chocolatey CLI runs.
+// Debian: `maintainer-scripts`, run as root at the installation, an upgrade or the removal. PyPI: `source-only`, a release without
+// a wheel, whose source distribution every install builds; `source-fallback`, one with a source distribution, built where no
+// wheel fits (also of a remote repository that holds the source distribution alone, whose upstream may have a wheel). CRAN:
+// `source-install`, a source package's R code. Composer: `plugin`, code that runs inside Composer in every project that allows it.
+// Hex: `build-file`, the package's build file, where it is compiled. Conan: `recipe`, the Python file the client runs.
+type PackageRunKind string
+
 // PackageSuggestion defines model for PackageSuggestion.
 type PackageSuggestion struct {
 	// Deprecated `true` when the package's latest version in `repository` is deprecated (R-API-085), for a repository the caller reads whole;
@@ -25833,6 +25909,11 @@ type PackageVersion struct {
 	// caller read the version (repositories-and-proxy.md Q-REPO-625): the screen reads the version again until it is absent.
 	Refreshing   *bool                      `json:"refreshing,omitempty"`
 	Repositories []PackageVersionRepository `json:"repositories"`
+
+	// Runs What code of the package runs on the machine that installs the version or builds a project with it (R-UI-221), one entry per
+	// kind, from what the repository the details describe holds. Empty when nothing runs; absent while Quader has not read what
+	// says it (a Debian package file's scripts, a NuGet package's file list) and for a format that says nothing of it.
+	Runs *[]PackageRun `json:"runs,omitempty"`
 
 	// Signatures The member `signatures` of a stored file and of a version (R-SIG-034): the badge. A version's is computed over the
 	// signatures of its files and, for an OCI tag, of its manifest and its platforms' manifests in the repository the version was

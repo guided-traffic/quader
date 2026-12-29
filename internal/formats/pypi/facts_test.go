@@ -14,6 +14,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/pypi/dist"
+	"github.com/guided-traffic/quader/internal/formats/pypi/rows"
 )
 
 // The twin's part of the version's facts (Store.PutVersionFacts, VersionAttributes, CoreMetadata): it records what the hook wrote and
@@ -53,8 +54,8 @@ func (t *twin) VersionAttributes(context.Context, []int64) (map[int64][]byte, er
 
 func (t *twin) CoreMetadata(context.Context, int64) ([]byte, bool, error) { return nil, false, nil }
 
-func (t *twin) ReadableCoreMetadata(context.Context, []int64) (map[int64]bool, error) {
-	return map[int64]bool{}, nil
+func (t *twin) VersionFiles(context.Context, []int64) (map[int64]rows.VersionFiles, error) {
+	return map[int64]rows.VersionFiles{}, nil
 }
 
 // viewTwin is the twin with the stored attributes and core metadata of versions: a version in meta holds a file its core metadata is read
@@ -80,11 +81,11 @@ func (v viewTwin) CoreMetadata(_ context.Context, id int64) ([]byte, bool, error
 	return m, ok, nil
 }
 
-func (v viewTwin) ReadableCoreMetadata(_ context.Context, ids []int64) (map[int64]bool, error) {
-	out := map[int64]bool{}
+func (v viewTwin) VersionFiles(_ context.Context, ids []int64) (map[int64]rows.VersionFiles, error) {
+	out := map[int64]rows.VersionFiles{}
 	for _, id := range ids {
 		if _, ok := v.meta[id]; ok {
-			out[id] = true
+			out[id] = rows.VersionFiles{Wheel: true, Readable: true}
 		}
 	}
 	return out, nil

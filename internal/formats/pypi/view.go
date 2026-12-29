@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/pypi/dist"
 	"github.com/guided-traffic/quader/internal/formats/pypi/pep440"
+	"github.com/guided-traffic/quader/internal/formats/pypi/rows"
 )
 
 // View is the format's part of the package screens (R-PYPI-004, R-PYPI-021): a version row is keyed by its canonical form and ordered by
@@ -56,8 +57,8 @@ func (viewAdapter) Find(context.Context, formats.DataPorts, formats.ViewFind, in
 
 // Describe reads what the screens show of a version beyond the generic rows (R-PYPI-021) from its attributes: the summary and the
 // keywords always; with ViewDetails the license, the metadata (Requires-Python, the dependencies and the extras as written, the project
-// links, author and maintainer, the README's media type) and whether a README exists: a description, and a stored file to read it from
-// (Store.ReadableCoreMetadata); with ViewReadme the README, the description of the stored core metadata (Store.CoreMetadata), at most
+// links, author and maintainer, the README's media type), whether a README exists: a description, and a stored file to read it from, and
+// what an install runs, both by the version's live files (Store.VersionFiles); with ViewReadme the README, the description of the stored core metadata (Store.CoreMetadata), at most
 // maxReadme bytes. A version's yank is given whatever fields are asked, so every
 // list and the details mark it (R-PYPI-012, R-API-085). Attributes that do not parse describe nothing but the yank.
 func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion, want formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
@@ -81,14 +82,14 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 	if err != nil {
 		return nil, err
 	}
-	readable := map[int64]bool{}
+	files := map[int64]rows.VersionFiles{}
 	if want.Has(formats.ViewDetails) {
-		if readable, err = st.ReadableCoreMetadata(ctx, ids); err != nil {
+		if files, err = st.VersionFiles(ctx, ids); err != nil {
 			return nil, err
 		}
 	}
 	for _, v := range vs {
-		d, described, err := describeVersion(ctx, st, v.ID, attrs[int64(v.ID)], want, readable[int64(v.ID)])
+		d, described, err := describeVersion(ctx, st, v.ID, attrs[int64(v.ID)], want, files[int64(v.ID)].Readable)
 		if err != nil {
 			return nil, err
 		}
@@ -96,11 +97,28 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 			d.Yanked = &formats.Yank{Reason: reason}
 			described = true
 		}
+		if held, ok := files[int64(v.ID)]; ok {
+			d.Runs, described = runsOf(held, v.Repo.Class), true
+		}
 		if described {
 			out[v.ID] = d
 		}
 	}
 	return out, nil
+}
+
+// runsOf is what an install of the version runs (R-UI-221), by the kinds of its files: installing a source distribution builds it, which
+// runs the package's build code; a wheel is unpacked. A local repository holds every file of its release, so without a wheel every
+// install builds. A remote holds the files its clients asked for, and its upstream may have a wheel: of its source distribution alone it
+// says what it says of both, that it is built where no wheel fits.
+func runsOf(held rows.VersionFiles, class formats.Class) []formats.Run {
+	switch {
+	case !held.Sdist:
+		return []formats.Run{}
+	case held.Wheel || class == formats.Remote:
+		return []formats.Run{{Kind: formats.RunSourceFallback}}
+	}
+	return []formats.Run{{Kind: formats.RunSourceOnly}}
 }
 
 // describeVersion reads a version's facts from its attributes; readable says that a stored file holds its core metadata. described is

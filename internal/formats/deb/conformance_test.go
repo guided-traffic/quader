@@ -275,6 +275,7 @@ func conformance(t testing.TB) formattest.Fixture {
 				{Range: ">= 1.0", Version: "", Want: formats.RangeOutside},
 				{Range: "2.0", Version: "2.0", Want: formats.RangeUnknown},
 			},
+			Runs: runCases(),
 			Seed: func(h *formattest.Host) error {
 				for _, v := range versions {
 					if err := upload(v, "stable")(h); err != nil {

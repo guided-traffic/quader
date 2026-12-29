@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/packages/view"
@@ -121,6 +122,13 @@ func TestR_PYPI_006_TheReadsTheDeleteAndTheYank(t *testing.T) {
 		}
 		if err := json.Unmarshal(d.Body, &details); err != nil || d.Status != http.StatusOK || details.Yanked == nil || details.Yanked.Reason != "broken build" {
 			t.Fatalf("the version's details: %d %s", d.Status, d.Body)
+		}
+		// Both files of 1.17 are held, a wheel alone of 1.18 (R-UI-221).
+		if want := `"runs":[{"kind":"source-fallback","names":[]}]`; !strings.Contains(string(d.Body), want) {
+			t.Errorf("version 1.17 lacks %s: %s", want, d.Body)
+		}
+		if d := e.st.Do(e.r, http.MethodGet, "/api/v1/packages/"+view.ID("pypi", "six")+"/versions/1.18", e.tokC, nil); !strings.Contains(string(d.Body), `"runs":[]`) {
+			t.Errorf("version 1.18: %d %s, want that nothing runs", d.Status, d.Body)
 		}
 		if a := e.st.Do(e.r, http.MethodDelete, yankPath+"?version=1.17", e.tokA, nil); a.Status != http.StatusNoContent {
 			t.Fatalf("the unyank: %d %s", a.Status, a.Body)

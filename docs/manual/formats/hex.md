@@ -189,8 +189,8 @@ reason, any other `other`.
 
 ## Look at a package
 
-The release's page shows its README, requirements, links, documentation and the lines for `mix.exs` and `rebar.config`; the checksums
-stand in its files' details. `mix hex.info acme_billing [1.2.0]` prints the same for your token.
+The release's page shows its README, requirements, links, [build tools](../use/packages.md#a-versions-page), documentation and
+the lines for `mix.exs` and `rebar.config`; the checksums stand in its files' details. `mix hex.info acme_billing [1.2.0]` prints the same for your token.
 
 ## Advisories
 

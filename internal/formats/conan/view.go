@@ -268,6 +268,8 @@ func describe(v formats.ViewVersion, r rows.ViewVersion, want formats.ViewFields
 		return d
 	}
 	d.Licenses = facts.License
+	// Every version is a recipe, which the client loads and runs, also where it takes a built binary (R-UI-221).
+	d.Runs = []formats.Run{{Kind: formats.RunRecipe}}
 	ref, _ := refs.ParseVersionText(v.Package, v.Version)
 	md := map[string]any{
 		memberKind: kindRecipe,

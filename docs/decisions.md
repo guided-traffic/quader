@@ -17769,6 +17769,29 @@ format hashing its marks itself, which binds the `ETag` only where a mark is a f
 
 **Spec:** [architecture.md](spec/architecture.md) Q-ARCH-80570, Q-ARCH-88660; [formats/conda.md](spec/formats/conda.md) Q-CONDA-60750.
 
+### ADR-948 · A version says what it runs where it is installed or built
+
+**Status:** Decided by the development agent on 2026-12-29, building package SRF-INSTALLSCRIPTS-1
+([Q-UI-8410](spec/api-and-ui.md#q-ui-8410--what-a-version-runs-is-one-member-of-its-answer)); it stands until the owner objects. An
+addition: `ContractVersion` stays 40.
+
+**Context.** The version's page said for npm, NuGet and Debian that a package runs code when it is installed or built, each from members of
+its own that the web read by the format. No other format said it, and nothing made a new format answer the question.
+
+**Decision.** `ViewData` gains `Runs`, a list of `Run`: a `RunKind` of the closed list `RunKinds` and the names of the files, scripts or
+tools it is about. A format sets it with the details, from what Quader holds of the version. `nil` says that it is not known, an empty list
+that nothing runs. Kit check 11 asks every format's fixture for `Runs`, versions with what each must answer, or for `RunsNothing`, the
+reason why its packages run nothing.
+
+**Consequences.** The API's version has the member `runs` and the page one note over it. npm, NuGet, Debian, PyPI, CRAN, Composer, Hex and
+Conan set it. A further kind is a constant, a word of the API's enum and a sentence of the page, and a unit test holds the first two equal.
+`internal/formats/testdata/contract.txt` records the names.
+
+**Alternatives considered.** Members of `Metadata` per format, as before: the page's code grows with every format and an API consumer must
+know each format's members. A free text per run: no translation, and nothing to test.
+
+**Spec:** [api-and-ui.md](spec/api-and-ui.md) R-UI-221, R-API-029; [architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-010.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -23340,10 +23363,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PYPI
 
-53 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
+54 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
 
 <details>
-<summary>Q-PYPI: 53 questions</summary>
+<summary>Q-PYPI: 54 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23400,6 +23423,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PYPI-112](spec/formats/pypi.md#q-pypi-112--a-deploy-through-files-is-decided-on-its-file-name-before-its-body-is-taken) | A deploy through `/files/` is decided on its file name before its body is taken | Decided by the development agent on 2026-12-24 | (a) The gate of [Q-PYPI-111](spec/formats/pypi.md#q-pypi-111--an-upload-is-decided-before-its-file-when-the-form-names-it-first) decides on the parsed name before the body | — |
 | [Q-PYPI-380](spec/formats/pypi.md#q-pypi-380--a-distribution-holds-at-most-150000-entries) | A distribution holds at most 150,000 entries | Decided by the development agent on 2026-12-25 | (b) 150,000 for a wheel and a source distribution, a bound of the pass as conda's ([Q-CONDA-86](spec/formats/conda.md#q-conda-86--what-info-holds-is-bounded-as-a-pass-that-keeps-nothing-in-both-forms)) | — |
 | [Q-PYPI-7170](spec/formats/pypi.md#q-pypi-7170--a-copy-says-why-the-page-was-not-renewed-through-the-one-classification-and-the-refusal-is-a-conflict) | A copy says why the page was not renewed through the one classification, and the refusal is a conflict | Decided by the development agent on 2026-12-27 | (a) The background upstream gets `Renew`, which returns why the page was not renewed, classified and worded by the functions of a file's failed fetch; PyPI puts it under its refusal as the cause, and the host reads it there | [ADR-580](#adr-580--a-copy-out-of-a-pypi-remote-asks-the-remotes-upstream-for-what-the-copy-needs-and-the-remote-lacks) |
+| [Q-PYPI-8410](spec/formats/pypi.md#q-pypi-8410--the-page-says-by-the-files-that-an-installation-builds) | The page says by the files that an installation builds | Decided by the development agent on 2026-12-29 (package SRF-INSTALLSCRIPTS-1) | (a). | — |
 
 </details>
 
@@ -24948,10 +24972,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1307 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1309 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1307 questions</summary>
+<summary>Q-UI: 1309 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -26247,6 +26271,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-8320](spec/api-and-ui.md#q-ui-8320--the-side-bar-slides-when-the-viewer-opens-or-closes-it-and-stands-at-once-when-it-comes-with-the-page) | The side bar slides when the viewer opens or closes it, and stands at once when it comes with the page | Decided by the development agent on 2026-12-29 (package SRF-RELOADSETTLE-1) | (a). | — |
 | [Q-UI-8321](spec/api-and-ui.md#q-ui-8321--a-load-that-animates-a-size-or-a-place-fails-its-screen-and-a-walk-needs-no-wait-for-it) | A load that animates a size or a place fails its screen, and a walk needs no wait for it | Decided by the development agent on 2026-12-29 (package SRF-RELOADSETTLE-1) | (a). | — |
 | [Q-UI-8322](spec/api-and-ui.md#q-ui-8322--a-fold-slides-from-the-viewers-first-act-on-it-and-is-drawn-as-it-stands-before) | A fold slides from the viewer's first act on it, and is drawn as it stands before | Decided by the development agent on 2026-12-29 (package SRF-RELOADSETTLE-1) | (a). | — |
+| [Q-UI-8410](spec/api-and-ui.md#q-ui-8410--what-a-version-runs-is-one-member-of-its-answer) | What a version runs is one member of its answer | Decided by the development agent on 2026-12-29 (package SRF-INSTALLSCRIPTS-1) | (a). | [ADR-948](#adr-948--a-version-says-what-it-runs-where-it-is-installed-or-built) |
+| [Q-UI-8411](spec/api-and-ui.md#q-ui-8411--a-fact-that-holds-for-every-package-of-a-format-is-said-on-every-page) | A fact that holds for every package of a format is said on every page | Decided by the development agent on 2026-12-29 (package SRF-INSTALLSCRIPTS-1) | (a). | — |
 | [Q-UI-13410](spec/api-and-ui.md#q-ui-13410--every-suggestion-that-only-resembles-the-text-says-similar-name) | Every suggestion that only resembles the text says Similar name | Decided by the development agent on 2026-12-27 | (a). | — |
 | [Q-UI-20610](spec/api-and-ui.md#q-ui-20610--a-lookup-names-the-levels-it-left-out-and-the-tab-reads-a-root-or-directory-it-does-not-list) | A lookup names the levels it left out, and the tab reads a root or directory it does not list | Decided by the development agent on 2026-12-27 | — | [ADR-931](#adr-931--a-miss-names-every-level-whose-index-is-not-read-and-the-format-contract-rises-to-38) |
 | [Q-UI-28100](spec/api-and-ui.md#q-ui-28100--an-rpm-remotes-folders-show-a-refusal-in-their-state) | An RPM remote's folders show a refusal in their state | Decided by the development agent on 2026-12-28 (package GAP-31) | (a) Columns of their own: **Folder**, **Revision**, **Last change**, **State** | — |

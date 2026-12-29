@@ -221,10 +221,17 @@
         <span class="material-icons inline" aria-hidden="true">cloud</span>{{ note }}
       </p>
     }
-    <!-- A version that runs a script of its own when it is installed says so where a person decides to install it (R-UI-221). -->
-    @if (installScript(); as note) {
-      <p class="version-note install-script" data-testid="install-script">
-        <span class="material-icons inline" aria-hidden="true">terminal</span>{{ note }}
+    <!-- What the version runs on the machine that installs it or builds with it, where a person decides to install it (R-UI-221): one note
+         per kind, the kind's sentence and the files, scripts or tools it is about, as text. -->
+    @for (r of runs(); track r.kind) {
+      <p class="version-note install-script" [attr.data-testid]="'runs-' + r.kind">
+        <span class="material-icons inline" aria-hidden="true">{{ r.icon }}</span>{{ r.text }}
+        @if (r.files) {
+          &ngsp;<span class="runs-files" translate="no">{{ r.files }}</span>
+        }
+        @if (r.after) {
+          &ngsp;<span>{{ r.after }}</span>
+        }
       </p>
     }
     <!-- A copy of the version a remote fetched over HTTP without TLS (formats/terraform.md Q-TF-109, Q-UI-2184): a warning pill and the
@@ -251,18 +258,6 @@
          sentence its title holds, when Quader learned it and that the stored copy stays served, readable without a pointer. -->
     @if (upstreamGone(); as g) {
       <p class="version-note" data-testid="upstream-gone-note"><quader-deprecation-mark [format]="format()" [upstreamGone]="g.gone" />&ngsp;<span>{{ g.text }}</span></p>
-    }
-    <!-- What runs when a project uses a NuGet package (R-NUGET-039) and what a Debian package runs as root (R-DEB-3980): the same note in
-         the same place, the format's own sentence and the files, as text. -->
-    @for (r of runs(); track r.kind) {
-      <p class="version-note install-script" [attr.data-testid]="'runs-' + r.kind">
-        <span class="material-icons inline" aria-hidden="true">{{ r.icon }}</span>{{ r.text }}&ngsp;<span class="runs-files" translate="no">{{
-          r.files
-        }}</span>
-        @if (r.after) {
-          &ngsp;<span>{{ r.after }}</span>
-        }
-      </p>
     }
     <!-- Why no client can install the version, where the head has no button (Q-UI-1260, Q-UI-965, Q-UI-898, Q-UI-899), and why a version of the
          ClamAV definitions has no command (R-UI-194): muted, under the facts. -->

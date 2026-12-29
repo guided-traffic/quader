@@ -53,7 +53,8 @@ func TestR_NUGET_038_TheFactsAndTheEmbeddedFilesOnAReplicaOfTheRoleAPI(t *testin
 
 	t.Run("R-NUGET-038 R-NUGET-039 the details name the frameworks, what runs, the licence file, the icon and the revision", func(t *testing.T) {
 		e := e.at(t)
-		md, _ := e.st.Do(m, "GET", rich, e.tokReader, nil).JSON(t)["metadata"].(map[string]any)
+		a := e.st.Do(m, "GET", rich, e.tokReader, nil)
+		md, _ := a.JSON(t)["metadata"].(map[string]any)
 		strs := func(k string) []string {
 			var out []string
 			for _, v := range md[k].([]any) {
@@ -67,6 +68,10 @@ func TestR_NUGET_038_TheFactsAndTheEmbeddedFilesOnAReplicaOfTheRoleAPI(t *testin
 		if !slices.Equal(strs("buildFiles"), []string{"build/Acme.Rich.targets"}) || !slices.Equal(strs("analyzers"), []string{"analyzers/dotnet/cs/Acme.Rich.Generators.dll"}) ||
 			!slices.Equal(strs("scripts"), []string{"tools/install.ps1"}) {
 			t.Errorf("what runs: %v %v %v", md["buildFiles"], md["analyzers"], md["scripts"])
+		}
+		if want := `"runs":[{"kind":"build-logic","names":["build/Acme.Rich.targets"]},{"kind":"analyzers","names":["analyzers/dotnet/cs/Acme.Rich.Generators.dll"]},` +
+			`{"kind":"powershell-scripts","names":["tools/install.ps1"]}]`; !strings.Contains(string(a.Body), want) {
+			t.Errorf("the version lacks %s: %s", want, a.Body)
 		}
 		if md["licenseFile"] != "LICENSE.txt" || md["hasIcon"] != true || md["repositoryCommit"] != "0123456789abcdef" || md["repositoryBranch"] != "refs/heads/main" ||
 			md["releaseNotes"] != "One\nTwo" {

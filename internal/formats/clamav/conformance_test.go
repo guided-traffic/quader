@@ -70,6 +70,7 @@ func conformance() formattest.Fixture {
 			NoPrereleases:  "a definitions database's version is the number of its build (api-and-ui.md Q-API-434)",
 			NoVersionLine:  "a definitions database's version is the number of its build, and the system repository takes no cleanup rule (R-MAL-034)",
 			NoDependencies: "a definitions database depends on no other database",
+			RunsNothing:    "a definitions database is data the scanner reads",
 			Seed:           func(h *formattest.Host) error { return seedInUse("daily", false, 9, 28189, 28190)(h) },
 		},
 		Skip: map[formattest.Check]string{

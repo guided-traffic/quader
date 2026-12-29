@@ -314,6 +314,7 @@ func conformance() formattest.Fixture {
 				{Range: "latest", Version: "latest", Want: formats.RangeUnknown},
 				{Range: "", Version: "1.2.0", Want: formats.RangeUnknown},
 			},
+			RunsNothing: "an image runs when a container is started from it, not when it is pulled",
 			Seed: func(h *formattest.Host) error {
 				bind(h)
 				h.PutItem(BlobPath("app", sha(seedConfig)), "application/octet-stream", seedConfig)

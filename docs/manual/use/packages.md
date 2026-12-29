@@ -57,24 +57,24 @@ reservation's owners and who may start a new name.
 ![An npm version's page: the head with its facts and links, the tabs, the README](../shots/package-version.light.webp)
 
 The head holds the version switch and **Install** or **Pull**, or why no client can. Below stand
-the facts (grade, published, size, last download, licences) and declared links, then
-**Runs a script of the package when it is installed** (npm), **Deprecated.**, **Blocked in** a repository, or **Malware found in** a
-file, each with its reason. Its menu offers **Copy to…**: a version you could download, into another repository you may
-deploy to ([formats with **Copy and move**](../reference/formats.md#packages-and-versions)). A copied Go module may carry
+the facts (grade, published, size, last download, licences) and declared links. Then come
+the code the package runs when installed or built (nothing is said for Alpine, Cargo, Conda, RPM and RubyGems), **Deprecated.**,
+**Blocked in** a repository, or **Malware found in** a file, each with its reason. Its menu offers
+**Copy to…**: a version you could download, into a repository you may deploy to ([formats with **Copy and move**](../reference/formats.md#packages-and-versions)). A copied Go module may carry
 [a note](../formats/go-modules.md#a-versions-page). Copying out of a remote
 hides no other version; [publishing your own](#your-own-version-of-a-copied-package) does. A refused copy says why and whether
 repeating helps.
 
 | Tab | Shows |
 |---|---|
-| **README** | The version's README without anything runnable or invisible direction marks; images only from allowed sites; long ones shortened |
+| **README** | The README without anything runnable or invisible direction marks; images only from allowed sites; long ones shortened |
 | **Vulnerabilities** | Per repository, the grade card and the open findings, worst first ([Vulnerabilities](../security/vulnerabilities.md)) |
 | **Files** | Each file with its size, its SHA-256 and SHA-1 behind the fingerprint button, malware scan state and **Download**. **Show files** opens an image's uncompressed tar layer; most are compressed |
 | **Signatures** | Its signatures and whether they verify ([Signatures](../security/signatures.md)) |
-| **Details** | Description, keywords, dependencies, **Used by**, an image's platforms, the format's own facts, authors, and the repositories that hold it |
+| **Details** | Description, keywords, dependencies, **Used by**, an image's platforms, the format's own facts, authors, and its repositories |
 
-**Used by** ([which formats](../reference/formats.md#packages-and-versions)) lists the packages you may read that depend on the package, each by its newest version
-whose range includes the version on the page. Others carry a mark, whose tooltip compares both. **other version**: none of its versions uses this one.
+**Used by** ([which formats](../reference/formats.md#packages-and-versions)) lists the packages you may read that depend on it, each by its newest version
+whose range includes this version. Others carry a mark, whose tooltip compares both. **other version**: none of its versions uses this one.
 **range not read**: the client reads no range, such as npm's `latest`.
 
 ## Your own version of a copied package

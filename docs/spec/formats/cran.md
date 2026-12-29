@@ -1050,6 +1050,9 @@ flowchart LR
   constraint; `R` is the R requirement, not a package; the base packages R ships (`base`, `compiler`, `datasets`, `graphics`,
   `grDevices`, `grid`, `methods`, `parallel`, `splines`, `stats`, `stats4`, `tcltk`, `tools`, `utils`) are named and never looked up.
   `DependencyRanges` answers `RangeHolds` for a candidate every condition admits and `RangeOutside` for one it does not (R-CRAN-003).
+- **What an installation runs** ([api-and-ui.md](../api-and-ui.md) R-UI-221): R code of a source package runs when it is installed, and its
+  sources are compiled where `NeedsCompilation` is `yes`. A version with a source package says so; one with binaries alone runs nothing.
+  Whether the package has a `configure` script is not read.
 - **Advisories** (Q-CRAN-31): the format's `VulnerabilityAdapter` names the ecosystem `CRAN`, the package as written (R names are
   case-sensitive and OSV's records write them as R does [V-live]) and R's order of R-CRAN-003; the default `public_upstreams` gains
   `cran: [cloud.r-project.org, cran.r-project.org]` (R-VULN-010), so a remote of CRAN is matched by default and a remote of another

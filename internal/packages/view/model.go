@@ -205,8 +205,11 @@ type Data struct {
 	ContentPaths    []string
 	// OutsideMetadata replaces members of Metadata for a caller who is not told who uploaded (formats.ViewData.OutsideMetadata).
 	OutsideMetadata map[string]any
-	Readme          string
-	ReadmeFile      string
+	// Runs is what code of the package runs when the version is installed or built (formats.ViewData.Runs): nil for not known or a format
+	// that says nothing of it, empty for none.
+	Runs       []Run
+	Readme     string
+	ReadmeFile string
 	// ReadmeHTML: Readme is an upstream's HTML, sanitized and not rendered (R-ANS-039).
 	ReadmeHTML bool
 	// ReadmeText: Readme is text shown as it is, never rendered as Markdown (formats.ViewData.ReadmeText).
@@ -218,6 +221,13 @@ type Data struct {
 	// Incomplete: the copy lacks what its kind of copy shows, which another copy of the same ContentKey may hold
 	// (formats.ViewData.Incomplete).
 	Incomplete bool
+}
+
+// Run is one kind of code of a package that runs when a version is installed or built (formats.Run), with the files, scripts or tools it
+// is about.
+type Run struct {
+	Kind  string
+	Names []string
 }
 
 // Deprecation is a version's or a package's deprecation (R-API-085, formats.Deprecation): Package says that the whole package is
@@ -460,6 +470,8 @@ type VersionDetail struct {
 	LastDownloadedAt *time.Time
 	HasReadme        bool
 	Metadata         map[string]any
+	// Runs is as in Data, of the copy the details describe or, while that is incomplete, of the copy it is filled from.
+	Runs []Run
 	// Aliases are the other versions that name the version's content (an image's other tags), in the order of the versions, at most
 	// 100, for a format whose version is fetched as its document; AliasesMore says the content has more. Nil for any other format.
 	Aliases     []string

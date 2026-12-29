@@ -1044,6 +1044,8 @@ Status: **Built** (CONAN-2: the recipe reader, [recipe.go](../../../internal/for
   does not (R-CONAN-004): a range in brackets by its conditions and its own `include_prerelease`, a version by its text, a requirement and a
   candidate of one user and channel. A row keeps the version or the range with `@user/channel` and without the revision. The rows are
   written when the newest recipe revision of a version may change: its completion, a remote's fill, a removal, a restore and a copy.
+- **What an installation runs** ([api-and-ui.md](../api-and-ui.md) R-UI-221): a version is a recipe, which runs at its installation, also where a
+  binary is installed. The page of every version says so.
 - **Deprecation**: `deprecated = True` or a replacement's name marks the version deprecated (R-API-085), read-only: the recipe says it.
 - **Cleanup rules** read R-CONAN-004's order; `VersionLiner` gives major, minor and patch, the first three items of the main part that are
   numbers (`1.2` is `1.2.0`; `1.2.x` is major 1, minor 2), and a version with user and channel is a line of its own per user and channel

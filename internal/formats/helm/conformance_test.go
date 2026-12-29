@@ -149,6 +149,7 @@ func conformance() formattest.Fixture {
 				{Range: "latest", Version: "1.0.0", Want: formats.RangeUnknown},
 				{Range: "", Version: "1.0.0", Want: formats.RangeUnknown},
 			},
+			RunsNothing: "nothing on the installing machine: a chart's hooks are workloads of its release in the cluster",
 			Seed: func(h *formattest.Host) error {
 				for _, v := range versions {
 					if err := push("nginx", v)(h); err != nil {

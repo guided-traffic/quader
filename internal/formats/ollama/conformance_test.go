@@ -127,6 +127,7 @@ func conformance() formattest.Fixture {
 			NoPrereleases:  "no tag of a model is a ranked version (Q-OLL-17), so none is a pre-release",
 			NoVersionLine:  "a tag names a size and a quantization (70b-instruct-q4_K_M), not a major and a minor",
 			NoDependencies: "a model names no other model",
+			RunsNothing:    "a model is weights and a template",
 			Seed:           seed(tags...),
 		},
 		Remote:    remoteFixture(),

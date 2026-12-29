@@ -263,6 +263,10 @@ type ViewData struct {
 	// Q-SIG-2240): each replaces the member of the same name for a caller who is not internal at the main installation's own door, and a
 	// nil value leaves the member out.
 	OutsideMetadata map[string]any
+	// Runs says what code of the package runs on the machine that installs the version or builds a project with it (R-UI-221), read with
+	// ViewDetails from what this copy's repository holds. nil says that it is not known, or that the format says nothing of it; an empty
+	// list that nothing runs.
+	Runs []Run
 	// Readme and ReadmeFile are the README source and the name of its file; set
 	// only with ViewReadme.
 	Readme     string

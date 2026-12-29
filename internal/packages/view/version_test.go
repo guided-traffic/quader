@@ -215,3 +215,19 @@ func TestR_API_029_AnIncompleteCopyIsDescribedByACompleteCopyOfTheSameContent(t 
 		t.Errorf("a held copy filled with content: %v", held.Metadata)
 	}
 }
+
+// TestR_UI_221_AVersionThatDoesNotKnowWhatItRunsTakesACopysAnswer: a copy that does not know yet what it runs takes the answer of the copy
+// that describes it; one that knows, nothing included, keeps its own. In memory, microseconds.
+func TestR_UI_221_AVersionThatDoesNotKnowWhatItRunsTakesACopysAnswer(t *testing.T) {
+	lender := []Run{{Kind: "install-script"}}
+	for _, c := range []struct {
+		name      string
+		own, want []Run
+	}{{"not known", nil, lender}, {"nothing", []Run{}, []Run{}}} {
+		d := VersionDetail{Runs: c.own}
+		fillFromCopy(&d, true, Data{Runs: lender}, nil)
+		if (d.Runs == nil) != (c.want == nil) || len(d.Runs) != len(c.want) {
+			t.Errorf("%s: the version says %+v, want %+v", c.name, d.Runs, c.want)
+		}
+	}
+}

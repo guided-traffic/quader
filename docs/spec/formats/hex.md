@@ -949,6 +949,8 @@ flowchart LR
 
 - **Dependencies** (R-API-086): a release's requirements, `optional` ones as a kind of their own; `RangeHolds` answers for a candidate by the
   order alone, as Mix's solver does ([Q-HEX-80](#q-hex-80--a-range-is-read-by-the-order-alone-as-mixs-solver-reads-it)).
+- **What a build runs** ([api-and-ui.md](../api-and-ui.md) R-UI-221): a release is compiled on the machine that uses it, by its build file
+  (`mix.exs`, `rebar.config`, a Makefile). Its page says so with the build tools its metadata names.
 - **The search** finds a release by its description (R-API-062, H-4650).
 - **Cleanup**: `VersionLiner` gives major, minor and patch, one line per package, a pre-release in the numbers of its release; a rule removes a
   release with its documentation. Quotas count the tarball and the documentation.

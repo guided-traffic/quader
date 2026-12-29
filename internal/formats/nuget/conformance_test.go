@@ -292,6 +292,7 @@ func conformance(f *Format) formattest.Fixture {
 				{Range: "", Version: "1.0.0", Want: formats.RangeHolds},
 				{Range: "1.*", Version: "1.0.0", Want: formats.RangeUnknown},
 			},
+			Runs: runCases(),
 			Seed: seedVersions("view.sample", "1.0.0", "1.10.0", "1.2.0", "2.0.0-beta.1", "2.0.0"),
 		},
 		OptionNames: []string{"--password", "--store-password-in-clear-text", "-Password", "ClearTextPassword", " password: ", "QUADER_TOKEN"},

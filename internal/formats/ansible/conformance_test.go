@@ -156,7 +156,8 @@ func conformance(t testing.TB) formattest.Fixture {
 				{Range: "", Version: "1.0.0", Want: formats.RangeUnknown},
 				{Range: ">= 1.0", Version: "1.0.0", Want: formats.RangeUnknown},
 			},
-			Seed: func(h *formattest.Host) error { return seed(versions...)(h) },
+			RunsNothing: "ansible-galaxy unpacks a collection and runs nothing of it",
+			Seed:        func(h *formattest.Host) error { return seed(versions...)(h) },
 		},
 	}
 }

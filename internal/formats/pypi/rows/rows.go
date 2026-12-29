@@ -40,6 +40,10 @@ type File struct {
 	UploadedAt time.Time
 }
 
+// VersionFiles is what the live files of a version are, for its page (R-PYPI-021): whether a wheel and whether a source distribution is
+// among them, and whether one of them is a source Store.CoreMetadata reads.
+type VersionFiles struct{ Wheel, Sdist, Readable bool }
+
 // LiveFile is a live file of a repository as the project list reads it: its project and its name.
 type LiveFile struct{ Project, Filename string }
 

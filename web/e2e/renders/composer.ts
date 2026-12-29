@@ -14,6 +14,7 @@ import { expectStatus, patient } from './seed';
  *   symfony/string v7.2.0   the dependency symfony/console names in this repository, so its name links
  *   acme/billing 1.2.0 and 1.3.0, acme/http-client 2.0.1   the platform team's own packages, a composer.json and one class each;
  *                           acme/http-client abandoned for acme/billing (R-COMPOSER-012)
+ *   acme/composer-licences 1.0.0  a Composer plugin, whose page says that its code runs inside Composer (R-UI-221)
  *
  * A dev version is a remote's alone (a local holds tagged versions, Q-COMPOSER-13), and the remote fetches nothing in the profile: no render
  * shows one.
@@ -27,6 +28,9 @@ export const composerPackage = { format: 'composer', name: 'symfony/console', re
 
 /** The abandoned package, with the package to use instead (R-COMPOSER-012). */
 export const composerAbandoned = { format: 'composer', name: 'acme/http-client', repo: composerRepos.local, version: '2.0.1', replacement: 'acme/billing' } as const;
+
+/** The plugin, whose version says what it runs (R-UI-221). */
+export const composerPlugin = { format: 'composer', name: 'acme/composer-licences', repo: composerRepos.local, version: '1.0.0' } as const;
 
 interface PackageSpec {
   readonly name: string;
@@ -128,6 +132,7 @@ const ACME = [
   { name: 'acme/billing', version: '1.2.0', description: 'Invoices and payment runs of the platform team.' },
   { name: 'acme/billing', version: '1.3.0', description: 'Invoices and payment runs of the platform team.' },
   { name: 'acme/http-client', version: '2.0.1', description: 'The HTTP client the platform services share.' },
+  { name: composerPlugin.name, version: composerPlugin.version, description: 'Writes the licences of the installed packages into one file.', type: 'composer-plugin' },
 ] as const;
 
 /**
@@ -147,9 +152,9 @@ function acmeArchive(p: (typeof ACME)[number]): Buffer {
   const composerJson = {
     name: p.name,
     description: p.description,
-    type: 'library',
+    type: 'type' in p ? p.type : 'library',
     license: 'MIT',
-    require: { php: '>=8.2' },
+    require: { php: '>=8.2', ...('type' in p ? { 'composer-plugin-api': '^2.6' } : {}) },
     autoload: { 'psr-4': { 'Acme\\': 'src/' } },
   };
   return zipArchive([

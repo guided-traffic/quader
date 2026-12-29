@@ -104,6 +104,10 @@ func TestR_NPM_050_ACachedVersionIsDescribedByItsEntryInTheStoredDocument(t *tes
 	if got["hasReadme"] != true {
 		t.Errorf("hasReadme %v, want true: the cached tarball holds README.md", got["hasReadme"])
 	}
+	// The described tarball runs no script when it is installed: said as an empty list, which a version without its row leaves out (R-UI-221).
+	if runs, ok := got["runs"].([]any); !ok || len(runs) != 0 {
+		t.Errorf("runs %v, want the empty list", got["runs"])
+	}
 	readme := r.st.Do(rep, http.MethodGet, detail+"/readme", ops, nil)
 	if readme.Status != http.StatusOK || !strings.Contains(string(readme.Body), "Version "+v.Version+" of a synthetic package.") {
 		t.Errorf("the README: %d %.300s", readme.Status, readme.Body)

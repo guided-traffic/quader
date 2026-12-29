@@ -254,7 +254,7 @@ describe('The page of a version (R-UI-111)', () => {
     const home = [...r.root.querySelectorAll<HTMLAnchorElement>('quader-version-links a')].find((a) => a.href === 'https://example.com/team-a/ui')!;
     expect(text(home)).toContain('Homepage');
     expect(home.getAttribute('rel')).toBe('nofollow noopener noreferrer');
-    expect(text(r.root.querySelector('[data-testid="install-script"]')!)).toContain('Runs a script of the package when it is installed');
+    expect(text(r.root.querySelector('[data-testid="runs-install-script"]')!)).toContain('Runs a script of the package when it is installed');
     const repos = [...r.root.querySelectorAll('.version-tabs quader-data-table tbody tr')];
     expect(repos.map((tr) => text(tr))).toEqual([expect.stringContaining('web/npm-localLocal'), expect.stringContaining('web/npm-allVirtual')]);
     expect(repos[0]?.querySelector('a')?.getAttribute('href')).toBe('/projects/web/repositories/npm-local');
@@ -878,10 +878,11 @@ describe('The page of a version (R-UI-111)', () => {
     });
 
     /** Gives version 2.3.1 of the fake the members the server sends for what it read of the package. */
-    const withFacts = (extra: Record<string, unknown>, files: string[] = []) => (fake: FakePackagesApi) => {
+    const withFacts = (extra: Record<string, unknown>, files: string[] = [], runs?: PackageVersion['runs']) => (fake: FakePackagesApi) => {
       for (const v of fake.versionList) {
         if (v.version !== '2.3.1') continue;
         v.metadata = { ...v.metadata, ...extra };
+        if (runs) v.runs = runs;
         for (const path of files) v.files = [...v.files, { ...v.files[0]!, path }];
       }
     };
@@ -972,17 +973,16 @@ describe('The page of a version (R-UI-111)', () => {
     it('R-NUGET-039 the page says what runs when a project uses the package, under the links, with the files', async () => {
       const r = await nuget(
         {},
-        withFacts({
-          buildFiles: ['build/Contoso.Logging.targets', 'buildTransitive/Contoso.Logging.props'],
-          analyzers: ['analyzers/dotnet/cs/Contoso.Logging.Generators.dll'],
-          scripts: ['tools/install.ps1'],
-        }),
+        withFacts({}, [], [
+          { kind: 'build-logic', names: ['build/Contoso.Logging.targets', 'buildTransitive/Contoso.Logging.props'] },
+          { kind: 'analyzers', names: ['analyzers/dotnet/cs/Contoso.Logging.Generators.dll'] },
+          { kind: 'powershell-scripts', names: ['tools/install.ps1'] },
+        ]),
       );
-      expect(text(r.root.querySelector('[data-testid="runs-build"]')!)).toContain(
+      expect(text(r.root.querySelector('[data-testid="runs-build-logic"]')!)).toContain(
         'Adds build logic that runs in every build of a project that references it: build/Contoso.Logging.targets, buildTransitive/Contoso.Logging.props',
       );
-      expect(text(r.root.querySelector('[data-testid="runs-analyzers"]')!)).toContain('analyzers/dotnet/cs/Contoso.Logging.Generators.dll');
-      expect(text(r.root.querySelector('[data-testid="runs-scripts"]')!)).toContain('PowerShell scripts');
+      expect([...r.root.querySelectorAll('[data-testid^="runs-"]')].map((n) => n.getAttribute('data-testid'))).toEqual(['runs-build-logic', 'runs-analyzers', 'runs-powershell-scripts']);
       const plain = await nuget();
       expect(plain.root.querySelector('[data-testid^="runs-"]')).toBeNull();
     });
@@ -990,15 +990,18 @@ describe('The page of a version (R-UI-111)', () => {
     it('R-NUGET-049 a Chocolatey package links its five addresses, says what its scripts run and offers choco alone', async () => {
       const r = await nuget(
         {},
-        withFacts({
-          kind: 'chocolatey',
-          packageSourceUrl: 'https://github.com/contoso/chocolatey-packages/tree/main/contoso-logging',
-          projectSourceUrl: 'https://github.com/contoso/logging',
-          docsUrl: 'https://docs.contoso.example/logging',
-          bugTrackerUrl: 'https://github.com/contoso/logging/issues',
-          mailingListUrl: 'javascript:alert(1)',
-          chocolateyScripts: ['tools/chocolateyInstall.ps1', 'tools/chocolateyUninstall.ps1'],
-        }),
+        withFacts(
+          {
+            kind: 'chocolatey',
+            packageSourceUrl: 'https://github.com/contoso/chocolatey-packages/tree/main/contoso-logging',
+            projectSourceUrl: 'https://github.com/contoso/logging',
+            docsUrl: 'https://docs.contoso.example/logging',
+            bugTrackerUrl: 'https://github.com/contoso/logging/issues',
+            mailingListUrl: 'javascript:alert(1)',
+          },
+          [],
+          [{ kind: 'chocolatey-scripts', names: ['tools/chocolateyInstall.ps1', 'tools/chocolateyUninstall.ps1'] }],
+        ),
       );
       const links = [...r.root.querySelectorAll<HTMLAnchorElement>('quader-version-links a')].map((a) => [text(a), a.getAttribute('href')]);
       expect(links).toEqual(
@@ -1012,7 +1015,7 @@ describe('The page of a version (R-UI-111)', () => {
       // An address that is no http or https address stays text.
       expect(links.map(([, href]) => href)).not.toContain('javascript:alert(1)');
       expect(text(r.root.querySelector('quader-version-links')!)).toContain('Mailing list');
-      const runs = text(r.root.querySelector('[data-testid="runs-chocolatey"]')!);
+      const runs = text(r.root.querySelector('[data-testid="runs-chocolatey-scripts"]')!);
       expect(runs).toContain('Runs PowerShell scripts when Chocolatey installs, upgrades or uninstalls it: tools/chocolateyInstall.ps1, tools/chocolateyUninstall.ps1');
       expect(runs).toContain('those downloads do not pass through Quader.');
       expect((await command(r))?.trim()).toBe('choco install Contoso.Logging --version 2.3.1 --source quader -y');

@@ -3076,6 +3076,36 @@ type Yank struct {
 	Reason string
 }
 
+// Run is one kind of code of a package that runs on the machine that installs the version or builds a project with it (api-and-ui.md
+// R-UI-221): its kind and the files, scripts or tools it is about. ViewData.Runs carries it with the details, from what Quader holds of
+// the version; Quader runs none of it. RunKinds is the closed list of the kinds, each of which the screens have a sentence for; kit
+// check 11 holds a format to its fixture's Runs, or a format whose packages run nothing to RunsNothing.
+type Run struct {
+	Kind  RunKind
+	Names []string
+}
+type RunKind string
+
+const (
+	RunInstallScript     RunKind = "install-script"     // npm
+	RunBuildLogic        RunKind = "build-logic"        // NuGet
+	RunAnalyzers         RunKind = "analyzers"          // NuGet
+	RunPowerShellScripts RunKind = "powershell-scripts" // NuGet
+	RunChocolateyScripts RunKind = "chocolatey-scripts" // NuGet
+	RunMaintainerScripts RunKind = "maintainer-scripts" // Debian
+	RunSourceOnly        RunKind = "source-only"        // PyPI
+	RunSourceFallback    RunKind = "source-fallback"    // PyPI
+	RunSourceInstall     RunKind = "source-install"     // CRAN
+	RunPlugin            RunKind = "plugin"             // Composer
+	RunBuildFile         RunKind = "build-file"         // Hex
+	RunRecipe            RunKind = "recipe"             // Conan
+)
+
+// RunCompiledCode is the name of a RunSourceInstall whose sources are compiled.
+const RunCompiledCode = "compiled code"
+
+func RunKinds() []RunKind
+
 // MaxYankReason bounds a yank's reason, in characters; the management operation refuses a longer one before it asks the format.
 const MaxYankReason = 512
 
@@ -3576,6 +3606,7 @@ type (
 		// core drops the members for a caller who may not read every path (R-API-058, formats/oci.md R-OCI-040, ADR-284)
 		ContentMetadata []string
 		ContentPaths    []string
+		Runs        []Run // what runs on the machine that installs or builds with the version, with the details (R-UI-221, ADR-948); nil for not known, empty for nothing
 		OutsideMetadata map[string]any // members of Metadata that name who uploaded, without the name, nil for none; each replaces its member for a caller who is not internal (signatures.md Q-SIG-2251)
 		Metadata    map[string]any
 		Readme      string

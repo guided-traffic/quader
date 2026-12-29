@@ -292,27 +292,6 @@ export function nugetFrameworks(m: Record<string, unknown>): { readonly folders:
 }
 
 /**
- * What runs when a project uses a NuGet package (R-NUGET-039): the files of each kind, by their package paths, as the server read them;
- * Chocolatey's scripts, which its CLI runs (R-NUGET-049).
- */
-export interface NugetRuns {
-  readonly build: readonly string[];
-  readonly analyzers: readonly string[];
-  readonly scripts: readonly string[];
-  readonly chocolatey: readonly string[];
-}
-
-export function nugetRuns(m: Record<string, unknown>): NugetRuns | null {
-  const runs = {
-    build: strings(m['buildFiles']),
-    analyzers: strings(m['analyzers']),
-    scripts: strings(m['scripts']),
-    chocolatey: strings(m['chocolateyScripts']),
-  };
-  return runs.build.length + runs.analyzers.length + runs.scripts.length + runs.chocolatey.length > 0 ? runs : null;
-}
-
-/**
  * The five addresses of a Chocolatey package's `.nuspec` (formats/nuget.md R-NUGET-049) as entries of the version's row of links: the
  * package's source, the software's source, its documentation, its issue tracker and its mailing list; a value that is no http or https
  * address stays text.
@@ -554,17 +533,89 @@ export function debScripts(m: Record<string, unknown>): string[] | null {
   return Array.isArray(m['maintainerScripts']) ? strings(m['maintainerScripts']) : null;
 }
 
-/**
- * What a Debian version runs as root on the machine that installs it (R-DEB-3980): the sentence by when its scripts run, and their names;
- * null for a version without a script and while they are not known. The scripts of a removal run at an upgrade as well.
- */
-export function debRuns(m: Record<string, unknown>): { readonly text: string; readonly scripts: readonly string[] } | null {
-  const scripts = debScripts(m) ?? [];
-  if (scripts.length === 0) return null;
+/** When a Debian version's scripts run as root (R-DEB-3980): by which it has, since those of a removal run at an upgrade as well. */
+function debRunsText(scripts: readonly string[]): string {
   const removal = scripts.filter((s) => s === 'prerm' || s === 'postrm').length;
-  if (removal === 0) return { scripts, text: $localize`:@@pkg.runs.deb-install:Runs scripts of the package as root when it is installed or upgraded:` };
-  if (removal === scripts.length) return { scripts, text: $localize`:@@pkg.runs.deb-remove:Runs scripts of the package as root when it is removed or upgraded:` };
-  return { scripts, text: $localize`:@@pkg.runs.deb-both:Runs scripts of the package as root when it is installed, upgraded or removed:` };
+  if (removal === 0) return $localize`:@@pkg.runs.deb-install:Runs scripts of the package as root when it is installed or upgraded:`;
+  if (removal === scripts.length) return $localize`:@@pkg.runs.deb-remove:Runs scripts of the package as root when it is removed or upgraded:`;
+  return $localize`:@@pkg.runs.deb-both:Runs scripts of the package as root when it is installed, upgraded or removed:`;
+}
+
+type PackageRun = NonNullable<PackageVersion['runs']>[number];
+
+/** The words of one kind of code a version runs. */
+interface RunWords {
+  readonly icon: string;
+  readonly text: string;
+  /** The names are said in the sentence and not listed after it. */
+  readonly named?: boolean;
+  /** A sentence after the names. */
+  readonly after?: string;
+}
+
+/** The note of one kind of code a version runs: its sentence, the names after it ("" for none) and what follows them. */
+export interface RunNote {
+  readonly kind: PackageRun['kind'];
+  readonly icon: string;
+  readonly text: string;
+  readonly files: string;
+  readonly after?: string;
+}
+
+/** The sentence of every kind of `runs` (R-UI-221, Q-UI-8410), by the names it comes with. */
+const RUNS: Readonly<Record<PackageRun['kind'], (names: readonly string[]) => RunWords>> = {
+  'install-script': () => ({ icon: 'terminal', text: installScriptText() }),
+  'build-logic': () => ({ icon: 'build', text: $localize`:@@pkg.runs.build:Adds build logic that runs in every build of a project that references it:` }),
+  analyzers: () => ({ icon: 'code', text: $localize`:@@pkg.runs.analyzers:Adds analyzers or source generators that run in the compiler:` }),
+  'powershell-scripts': () => ({
+    icon: 'terminal',
+    text: $localize`:@@pkg.runs.scripts:Runs PowerShell scripts when Visual Studio installs it into a packages.config project:`,
+  }),
+  // The scripts may download past Quader (R-NUGET-049, Q-NUGET-226).
+  'chocolatey-scripts': () => ({
+    icon: 'terminal',
+    text: $localize`:@@pkg.runs.chocolatey:Runs PowerShell scripts when Chocolatey installs, upgrades or uninstalls it:`,
+    after: $localize`:@@pkg.runs.chocolatey-downloads:A script may download further files from addresses it names; those downloads do not pass through Quader.`,
+  }),
+  'maintainer-scripts': (names) => ({ icon: 'terminal', text: debRunsText(names) }),
+  'source-only': () => ({
+    icon: 'build',
+    text: $localize`:@@pkg.runs.source-only:Has no wheel: installing it builds the source distribution, which runs the package's build code on the machine that installs it.`,
+  }),
+  'source-fallback': () => ({
+    icon: 'build',
+    text: $localize`:@@pkg.runs.source-fallback:Has a source distribution: where none of its wheels fits, installing builds it, which runs the package's build code.`,
+  }),
+  'source-install': (names) => ({
+    icon: 'terminal',
+    named: true,
+    text: names.includes('compiled code')
+      ? $localize`:@@pkg.runs.source-install-compiled:Has a source package: installing it runs R code of the package and compiles its sources.`
+      : $localize`:@@pkg.runs.source-install:Has a source package: installing it runs R code of the package.`,
+  }),
+  plugin: () => ({ icon: 'code', text: $localize`:@@pkg.runs.plugin:A Composer plugin: its code runs inside Composer in every project that allows it.` }),
+  'build-file': (names) => ({
+    icon: 'build',
+    text:
+      names.length > 0
+        ? $localize`:@@pkg.runs.build-file-tools:Compiled on the machine that uses it; the package's build file decides what runs:`
+        : $localize`:@@pkg.runs.build-file:Compiled on the machine that uses it; the package's build file decides what runs.`,
+  }),
+  recipe: () => ({ icon: 'code', text: $localize`:@@pkg.runs.recipe:Its recipe is a Python file the Conan client runs when it installs the package.` }),
+};
+
+/**
+ * What a version runs on the machine that installs it or builds with it, as the notes under its links (R-UI-221): one per kind, in the
+ * server's order. None for a version that runs nothing and for one Quader does not know it of. A Bastion's page may read the document of a
+ * newer main installation: a kind without a sentence here has no note.
+ */
+export function runNotes(runs: PackageVersion['runs']): RunNote[] {
+  return (runs ?? [])
+    .filter((r) => Object.hasOwn(RUNS, r.kind))
+    .map((r) => {
+      const { named, ...words } = RUNS[r.kind](r.names);
+      return { kind: r.kind, ...words, files: named ? '' : r.names.join(', ') };
+    });
 }
 
 /** The relation fields in the order `apt show` lists them, with their labels. */

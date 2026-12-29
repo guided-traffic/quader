@@ -346,8 +346,8 @@ func (b viewBridge) Describe(ctx context.Context, vs []view.Version, want view.F
 			Description: d.Description, Keywords: d.Keywords, Deprecation: deprecationOf(d.Deprecation), Unlisted: d.Unlisted, Yanked: yankOf(d.Yanked),
 			Licenses: d.Licenses, HasReadme: d.HasReadme,
 			Metadata: d.Metadata, WikiMetadata: d.WikiMetadata, ContentMetadata: d.ContentMetadata, ContentPaths: d.ContentPaths,
-			OutsideMetadata: d.OutsideMetadata,
-			Readme:          d.Readme, ReadmeFile: d.ReadmeFile, ReadmeHTML: d.ReadmeHTML, ReadmeText: d.ReadmeText, ReadmeBase: d.ReadmeBase,
+			OutsideMetadata: d.OutsideMetadata, Runs: runsOf(d.Runs),
+			Readme: d.Readme, ReadmeFile: d.ReadmeFile, ReadmeHTML: d.ReadmeHTML, ReadmeText: d.ReadmeText, ReadmeBase: d.ReadmeBase,
 			ContentKey: d.ContentKey, Incomplete: d.Incomplete,
 		}
 	}
@@ -402,6 +402,18 @@ func yankOf(y *formats.Yank) *view.Yank {
 		return nil
 	}
 	return &view.Yank{Reason: y.Reason}
+}
+
+// runsOf is what a format says a version runs in the terms of the read model; nil, which says that it is not known, stays nil.
+func runsOf(runs []formats.Run) []view.Run {
+	if runs == nil {
+		return nil
+	}
+	out := make([]view.Run, len(runs))
+	for i, r := range runs {
+		out[i] = view.Run{Kind: string(r.Kind), Names: r.Names}
+	}
+	return out
 }
 
 // viewVersions are the read model's versions in the terms of the format contract.

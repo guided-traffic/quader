@@ -143,6 +143,7 @@ func conformance() formattest.Fixture {
 				{Range: ">0.9*", Version: "1.0", Want: formats.RangeUnknown},
 				{Range: "", Version: "0.9", Want: formats.RangeHolds},
 			},
+			RunsNothing: "not read yet (SRF-INSTALLSCRIPTS-5)",
 			Seed: func(h *formattest.Host) error {
 				for _, v := range versions {
 					if err := uploaded(condatest.Spec{Name: "acme-hello", Version: v, Build: "py_0", Noarch: "python"})(h); err != nil {

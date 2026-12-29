@@ -249,8 +249,8 @@ tr.expansion td {
   border-radius: var(--quader-radius-s);
 }
 
-// The files of what runs when a project uses a NuGet package (R-NUGET-039): package paths in the code font, breaking anywhere rather than
-// pushing the line out of the screen.
+// The files, scripts and tools of what a version runs (R-UI-221): in the code font, breaking anywhere rather than pushing the line out of
+// the screen.
 .runs-files {
   font-family: var(--quader-font-mono);
   font-size: 0.8125rem;

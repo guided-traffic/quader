@@ -2017,6 +2017,7 @@ func (s *Service) Version(ctx context.Context, sc Scope, format, name, version s
 		// the version was read from; the artifacts level alone does not give them (R-AUTHZ-034, R-API-058).
 		wiki := sc.MayReadWiki(sc.topo.Name(pri.RepoID), name, version)
 		d.HasReadme = data.HasReadme && wiki
+		d.Runs = data.Runs
 		if data.Licenses != nil {
 			d.Licenses = data.Licenses
 		}
@@ -2291,7 +2292,8 @@ func firstLender(rows []q.PackageViewVersionsRow, got map[int64]Data, described 
 }
 
 // fillFromCopy adds to a version's details what the copy they borrow from (src) gives and the described copy lacks (Q-UI-2411,
-// ADR-805): its README, the licences and the keywords where the details have none, and every member of the metadata they do not hold.
+// ADR-805): its README, the licences and the keywords where the details have none, what the version runs where it is not known, and every
+// member of the metadata they do not hold.
 // Where the described copy is incomplete, a member the copy read from its files' content (ContentMetadata) replaces the described one's,
 // which was read from fewer of the same files, unless the described copy's content is held (MemberContentHeld): the page does not show
 // the content the described repository withholds. md is the copy's metadata as the caller may read it (readableMetadata of the copy's
@@ -2303,6 +2305,9 @@ func fillFromCopy(d *VersionDetail, incomplete bool, src Data, md map[string]any
 	}
 	if len(d.Keywords) == 0 && len(src.Keywords) > 0 {
 		d.Keywords = src.Keywords
+	}
+	if d.Runs == nil {
+		d.Runs = src.Runs
 	}
 	_, held := d.Metadata[MemberContentHeld]
 	var filled map[string]any

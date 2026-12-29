@@ -1,7 +1,6 @@
 import {
   ansibleDependencies,
   debFacts,
-  debRuns,
   dependencyNames,
   licenseLink,
   npmDependencies,
@@ -11,10 +10,14 @@ import {
   rpmChangelog,
   rpmDependencies,
   rpmFacts,
+  runNotes,
   terraformFacts,
   terraformPlatforms,
 } from './version-metadata';
+import { PackageVersion } from '../../api/packages-api';
 import { formatSize } from '../../features/packages/format-size';
+
+type Kind = NonNullable<PackageVersion['runs']>[number]['kind'];
 
 /*
  * What each format feeds the blocks of a version's general properties (R-UI-221): the dependency groups in the format's words, the facts
@@ -91,16 +94,52 @@ describe('The facts of a version, per format (R-UI-221)', () => {
   });
 
   it('R-DEB-3980 a Debian version says when its scripts run as root by which it has, and "none" only once they are read', () => {
-    expect(debRuns({ maintainerScripts: ['config', 'postinst'] })).toEqual({
-      text: 'Runs scripts of the package as root when it is installed or upgraded:',
-      scripts: ['config', 'postinst'],
-    });
-    expect(debRuns({ maintainerScripts: ['postrm'] })?.text).toBe('Runs scripts of the package as root when it is removed or upgraded:');
-    expect(debRuns({ maintainerScripts: ['postinst', 'prerm'] })?.text).toBe('Runs scripts of the package as root when it is installed, upgraded or removed:');
-    const none = (m: Record<string, unknown>) => [debRuns(m), Object.fromEntries(debFacts(m))['Maintainer scripts']];
-    expect(none({ maintainerScripts: [] })).toEqual([null, 'none']);
-    expect(none({})).toEqual([null, undefined]);
-    expect(none({ maintainerScripts: ['postinst'] })[1]).toBeUndefined();
+    const says = (...names: string[]) => runNotes([{ kind: 'maintainer-scripts', names }]).map((n) => `${n.text} ${n.files}`);
+    expect(says('config', 'postinst')).toEqual(['Runs scripts of the package as root when it is installed or upgraded: config, postinst']);
+    expect(says('postrm')).toEqual(['Runs scripts of the package as root when it is removed or upgraded: postrm']);
+    expect(says('postinst', 'prerm')).toEqual(['Runs scripts of the package as root when it is installed, upgraded or removed: postinst, prerm']);
+    const none = (m: Record<string, unknown>) => Object.fromEntries(debFacts(m))['Maintainer scripts'];
+    expect([none({ maintainerScripts: [] }), none({}), none({ maintainerScripts: ['postinst'] })]).toEqual(['none', undefined, undefined]);
+  });
+
+  it('R-UI-221 every kind of what a version runs has its sentence, with the files after it only where the kind names some', () => {
+    const says = (kind: Kind, ...names: string[]) =>
+      runNotes([{ kind, names }]).map((n) => [n.text, n.files, n.after].filter((x) => x).join(' | '));
+    const sentences: Record<Kind, [names: string[], sentence: string][]> = {
+      'install-script': [[[], 'Runs a script of the package when it is installed']],
+      'build-logic': [[['build/A.targets', 'build/B.props'], 'Adds build logic that runs in every build of a project that references it: | build/A.targets, build/B.props']],
+      analyzers: [[['analyzers/A.dll'], 'Adds analyzers or source generators that run in the compiler: | analyzers/A.dll']],
+      'powershell-scripts': [[['tools/install.ps1'], 'Runs PowerShell scripts when Visual Studio installs it into a packages.config project: | tools/install.ps1']],
+      'chocolatey-scripts': [
+        [
+          ['tools/chocolateyInstall.ps1'],
+          'Runs PowerShell scripts when Chocolatey installs, upgrades or uninstalls it: | tools/chocolateyInstall.ps1 | ' +
+            'A script may download further files from addresses it names; those downloads do not pass through Quader.',
+        ],
+      ],
+      'maintainer-scripts': [[['preinst'], 'Runs scripts of the package as root when it is installed or upgraded: | preinst']],
+      'source-only': [[[], "Has no wheel: installing it builds the source distribution, which runs the package's build code on the machine that installs it."]],
+      'source-fallback': [[[], "Has a source distribution: where none of its wheels fits, installing builds it, which runs the package's build code."]],
+      'source-install': [
+        [[], 'Has a source package: installing it runs R code of the package.'],
+        [['compiled code'], 'Has a source package: installing it runs R code of the package and compiles its sources.'],
+      ],
+      plugin: [[[], 'A Composer plugin: its code runs inside Composer in every project that allows it.']],
+      'build-file': [
+        [['mix', 'make'], "Compiled on the machine that uses it; the package's build file decides what runs: | mix, make"],
+        [[], "Compiled on the machine that uses it; the package's build file decides what runs."],
+      ],
+      recipe: [[[], 'Its recipe is a Python file the Conan client runs when it installs the package.']],
+    };
+    for (const [kind, cases] of Object.entries(sentences) as [Kind, [string[], string][]][]) {
+      for (const [names, sentence] of cases) expect(says(kind, ...names)).toEqual([sentence]);
+    }
+  });
+
+  it('R-UI-221 a version that runs nothing, one Quader does not know it of and a kind of a newer server have no note', () => {
+    expect(runNotes([])).toEqual([]);
+    expect(runNotes(undefined)).toEqual([]);
+    expect(runNotes([{ kind: 'toString' as Kind, names: [] }, { kind: 'recipe', names: [] }]).map((n) => n.kind)).toEqual(['recipe']);
   });
 
   it('R-TF-013 Terraform: a provider names its protocols and the key ID of its signature, and its platforms with both hashes; a module none', () => {

@@ -38,6 +38,8 @@ A remote's **Test connection** says when the address is a website and not an ind
 
 ![Files of a PyPI version: seven wheels for Linux, macOS and Windows and the source distribution, one wheel and the sdist with the badge of their attestation](../shots/pypi-files.light.webp)
 
+A version with a source distribution says so in [the line under the links](../use/packages.md#a-versions-page): where no wheel fits, or the version has none, installing it runs the package's build code.
+
 A yanked version carries **Yanked** and its reason: pip and uv install it only when a project pins exactly that version. **Yank version** in the version's menu sets or changes the reason.
 
 A remote repository marks a version its upstream yanked the same way; its page says **Yanked upstream**, and the mark follows the upstream each time the remote reads the project's page again. Opening the project or one of its versions

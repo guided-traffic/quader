@@ -65,14 +65,12 @@ import {
   rpmDependencies,
   rpmFacts,
   debRelations,
-  debRuns,
   debScripts,
   debSource,
   deprecationReasonText,
   dependencyNames,
   heldNames,
   imageFacts,
-  installScriptText,
   licenseLink,
   chocolateyLinks,
   metadataLinks,
@@ -86,7 +84,7 @@ import {
   nugetFrameworks,
   nugetRepository,
   revisionLinks,
-  nugetRuns,
+  runNotes,
   releaseNotes,
   strings,
   terraformFacts,
@@ -967,8 +965,6 @@ export class PackageVersionView {
     return $localize`:@@pkg.meta.copy-fact:Copy ${label}:fact:`;
   }
   protected readonly packageFactsId = computed(() => (this.format() === 'oci' ? 'image-facts' : `${this.format()}-facts`));
-  /** The version runs a script of its own when it is installed (npm, R-NPM-007): said under the facts, where a person decides. */
-  protected readonly installScript = computed(() => (this.metadata()['hasInstallScript'] === true ? installScriptText() : null));
   /**
    * A copy of the version a remote fetched from its source over HTTP without TLS (formats/terraform.md R-TF-017, Q-TF-109, Q-UI-2184):
    * said under the facts with a warning pill and the repositories whose copy it is, where a person decides whether to trust the version.
@@ -1240,39 +1236,8 @@ export class PackageVersionView {
   private readonly pageOrigin = inject(DOCUMENT).location.origin;
   /** The release notes of a NuGet version (R-NUGET-038): a section of their own, their line breaks kept, as text. */
   protected readonly releaseNotes = computed(() => (this.format() === 'nuget' ? releaseNotes(this.metadata()) : ''));
-  /**
-   * What runs when a package is used, said under the links where npm's install script is said. A Debian package's maintainer scripts, which
-   * run as root (R-DEB-3980). And what runs when a project uses a NuGet package (R-NUGET-039, Q-UI-1363): the build logic MSBuild imports into every build, the analyzers
-   * the compiler loads, the PowerShell scripts Visual Studio runs for a packages.config project, the scripts the Chocolatey CLI runs and
-   * that may download past Quader (R-NUGET-049, Q-NUGET-226). Each with the files, as text.
-   */
-  protected readonly runs = computed(() => {
-    const deb = this.format() === 'deb' ? debRuns(this.metadata()) : null;
-    if (deb) return [{ kind: 'maintainer-scripts', icon: 'terminal', text: deb.text, files: deb.scripts.join(', ') }];
-    const r = this.format() === 'nuget' ? nugetRuns(this.metadata()) : null;
-    if (!r) return [];
-    const list = (files: readonly string[]) => files.join(', ');
-    const out: { readonly kind: string; readonly icon: string; readonly text: string; readonly files: string; readonly after?: string }[] = [];
-    if (r.build.length > 0) {
-      out.push({ kind: 'build', icon: 'build', text: $localize`:@@pkg.runs.build:Adds build logic that runs in every build of a project that references it:`, files: list(r.build) });
-    }
-    if (r.analyzers.length > 0) {
-      out.push({ kind: 'analyzers', icon: 'code', text: $localize`:@@pkg.runs.analyzers:Adds analyzers or source generators that run in the compiler:`, files: list(r.analyzers) });
-    }
-    if (r.scripts.length > 0) {
-      out.push({ kind: 'scripts', icon: 'terminal', text: $localize`:@@pkg.runs.scripts:Runs PowerShell scripts when Visual Studio installs it into a packages.config project:`, files: list(r.scripts) });
-    }
-    if (r.chocolatey.length > 0) {
-      out.push({
-        kind: 'chocolatey',
-        icon: 'terminal',
-        text: $localize`:@@pkg.runs.chocolatey:Runs PowerShell scripts when Chocolatey installs, upgrades or uninstalls it:`,
-        files: list(r.chocolatey),
-        after: $localize`:@@pkg.runs.chocolatey-downloads:A script may download further files from addresses it names; those downloads do not pass through Quader.`,
-      });
-    }
-    return out;
-  });
+  /** What the version runs where it is installed or built, said under the links where a person decides to install it (R-UI-221). */
+  protected readonly runs = computed(() => runNotes(this.detail()?.runs));
   /**
    * The word of the date the version arrived, by how it came to the repository that holds it longest (Q-UI-1314, Q-UI-2140): an image's
    * Pushed, Copied or Fetched; every other format's Published.

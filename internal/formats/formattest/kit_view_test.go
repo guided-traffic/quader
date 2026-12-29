@@ -20,6 +20,7 @@ import (
 type memView struct {
 	arrived []string
 	flags   map[string]bool
+	runs    []formats.Run // what every version runs
 }
 
 func num(v string) int {
@@ -80,8 +81,12 @@ func (m *memView) Prerelease(v string) bool {
 	return v == "1"
 }
 
-func (m *memView) Describe(context.Context, formats.DataPorts, []formats.ViewVersion, formats.ViewFields, func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
-	return nil, nil
+func (m *memView) Describe(_ context.Context, _ formats.DataPorts, vs []formats.ViewVersion, _ formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
+	out := map[formats.VersionID]formats.ViewData{}
+	for _, v := range vs {
+		out[v.ID] = formats.ViewData{Runs: m.runs}
+	}
+	return out, nil
 }
 
 func (m *memView) Find(context.Context, formats.DataPorts, formats.ViewFind, int) ([]formats.VersionID, error) {
@@ -150,6 +155,7 @@ func viewFixture(a *memView, versions ...string) formattest.Fixture {
 	fx.View = &formattest.ViewFixture{
 		Versions: versions, Package: "view-sample", Prereleases: []string{"1"}, NoVersionLine: "the test format has no version line",
 		NoDependencies: "the test format's versions name no dependencies",
+		RunsNothing:    "the test format's packages have no code",
 		Seed: func(*formattest.Host) error {
 			a.arrived = slices.Clone(versions)
 			return nil
@@ -546,6 +552,53 @@ func TestR_API_029_Check11HoldsTheStoredPrereleaseFlag(t *testing.T) {
 		t.Run("R-API-029 "+c.name+" fails check 11", func(t *testing.T) {
 			if got := run(c.flag, c.flagged, c.seed...); !strings.Contains(got, c.want) {
 				t.Fatalf("%q does not say %q", got, c.want)
+			}
+		})
+	}
+}
+
+// TestR_UI_221_Check11Runs: check 11 holds a format to what its packages run on the machine that installs or builds them: it names cases
+// Describe answers exactly, one of which runs something, or why they run nothing, which the seeded package's versions must bear out; each
+// defect fails the check. Unit, milliseconds.
+func TestR_UI_221_Check11Runs(t *testing.T) {
+	code := []formats.Run{{Kind: formats.RunBuildFile, Names: []string{"mix"}}}
+	of := func(want []formats.Run) formattest.RunCase {
+		return formattest.RunCase{Name: "the case", Version: formats.ViewVersion{ID: 1, Package: "view-sample", Version: "1"}, Want: want}
+	}
+	// run checks an adapter whose versions run runs against a fixture with the cases and the reason.
+	run := func(runs []formats.Run, cases []formattest.RunCase, nothing string) string {
+		a := &memView{flags: map[string]bool{}, runs: runs}
+		fx := viewFixture(a, "2.0.0", "1", "2.1.0")
+		fx.View.Runs, fx.View.RunsNothing = cases, nothing
+		seed := fx.View.Seed
+		fx.View.Seed = func(h *formattest.Host) error {
+			return errors.Join(seed(h), testformat.Publish(context.Background(), h, "view-sample", "2.0.0"))
+		}
+		return checkMessages(viewFormat{Format: testformat.New(), a: a}, fx, formattest.CheckView)
+	}
+	const reason = "the test format's packages have no code"
+	for _, c := range []struct {
+		name    string
+		runs    []formats.Run
+		cases   []formattest.RunCase
+		nothing string
+		want    string // "" for a format that conforms
+	}{
+		{"a case answered as the fixture says", code, []formattest.RunCase{of(code)}, "", ""},
+		{"a format whose packages run nothing", nil, nil, reason, ""},
+		{"neither cases nor a reason", nil, nil, "", "neither what the format's packages run"},
+		{"cases and a reason", code, []formattest.RunCase{of(code)}, reason, "and a reason"},
+		{"another answer than the fixture's", code, []formattest.RunCase{of([]formats.Run{{Kind: formats.RunBuildFile}})}, "", "the fixture says"},
+		{"nothing where the fixture says not known", []formats.Run{}, []formattest.RunCase{of(nil)}, "", "the fixture says"},
+		{"no case that runs anything", nil, []formattest.RunCase{of(nil)}, "", "runs anything"},
+		{"a kind the contract does not know", []formats.Run{{Kind: "magic"}}, []formattest.RunCase{of([]formats.Run{{Kind: "magic"}})}, "", "not one of formats.RunKinds"},
+		{"a kind named twice", append(code, code...), []formattest.RunCase{of(append(code, code...))}, "", "named twice"},
+		{"a reason the stored versions contradict", code, nil, reason, "run nothing"},
+	} {
+		t.Run("R-UI-221 "+c.name, func(t *testing.T) {
+			got := run(c.runs, c.cases, c.nothing)
+			if c.want == "" && got != "" || !strings.Contains(got, c.want) {
+				t.Fatalf("check 11 says %q, want %q", got, c.want)
 			}
 		})
 	}

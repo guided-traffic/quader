@@ -287,7 +287,7 @@ func describeMetadata(d rows.ViewDetail) (formats.ViewData, error) {
 	}
 	repositoryFacts(md, m.Repository)
 	offeredFiles(md, d.Metadata, m.Within != nil)
-	contentFacts(md, m.Contents, m.Groups)
+	data.Runs = contentFacts(md, m.Contents, m.Groups)
 	if a := authorList(m.Authors); len(a) > 0 {
 		md["authors"] = a
 	}
@@ -432,12 +432,12 @@ func offeredFiles(md map[string]any, metadata []byte, checked bool) {
 }
 
 // contentFacts sends what the file list of the package says (R-NUGET-038, R-NUGET-039): its target frameworks, the frameworks of its
-// dependency groups that its folders do not name, and the files that run code when a project uses it. A version whose file list was
-// never read sends none of them, and so no word that it has none.
-func contentFacts(md map[string]any, raw, groups json.RawMessage) {
+// dependency groups that its folders do not name, and the files that run code when a project uses it, which it returns by their kinds
+// too (R-UI-221). A version whose file list was never read sends none of them, and so no word that it has none.
+func contentFacts(md map[string]any, raw, groups json.RawMessage) []formats.Run {
 	var c rows.Contents
 	if len(raw) == 0 || json.Unmarshal(raw, &c) != nil || string(raw) == "null" {
-		return
+		return nil
 	}
 	md["frameworks"] = nonNil(c.Frameworks)
 	var other []string
@@ -457,6 +457,18 @@ func contentFacts(md map[string]any, raw, groups json.RawMessage) {
 	if c.More > 0 {
 		md["contentsMore"] = c.More
 	}
+	runs := []formats.Run{}
+	for _, r := range []formats.Run{
+		{Kind: formats.RunBuildLogic, Names: c.Build},
+		{Kind: formats.RunAnalyzers, Names: c.Analyzers},
+		{Kind: formats.RunPowerShellScripts, Names: c.Scripts},
+		{Kind: formats.RunChocolateyScripts, Names: c.ChocolateyScripts},
+	} {
+		if len(r.Names) > 0 {
+			runs = append(runs, r)
+		}
+	}
+	return runs
 }
 
 func nonNil(s []string) []string {

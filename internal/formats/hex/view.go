@@ -176,6 +176,8 @@ func describe(r rows.ViewVersion, want formats.ViewFields) formats.ViewData {
 	if d.HasReadme && want.Has(formats.ViewReadme) {
 		d.Readme, d.ReadmeFile, d.ReadmeText = strings.ToValidUTF8(string(r.Readme.Text), ""), r.Readme.Name, !markdownName(r.Readme.Name)
 	}
+	// Every package is compiled where it is used, by its own build file (R-UI-221).
+	d.Runs = []formats.Run{{Kind: formats.RunBuildFile, Names: r.Meta.BuildTools}}
 	outer := hex.EncodeToString(r.OuterChecksum[:])
 	d.ContentKey = "sha256 " + outer
 	deps := make([]rows.Requirement, len(r.Requirements))

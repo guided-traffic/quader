@@ -317,9 +317,23 @@ func describe(lead rows.ViewFile, files []rows.ViewFile, want formats.ViewFields
 		binaries = append(binaries, v)
 	}
 	md[memberBinaries] = binaries
+	d.Runs = runsOf(files, req.NeedsCompilation)
 	d.ContentKey = contentKey(files)
 	d.Metadata = md
 	return d
+}
+
+// runsOf is what the version runs on the machine that installs it (R-UI-221): a source package's R code, and the compilation of its
+// sources where its DESCRIPTION says that it needs one. A binary package is installed as it was built.
+func runsOf(files []rows.ViewFile, needsCompilation *bool) []formats.Run {
+	if !slices.ContainsFunc(files, func(f rows.ViewFile) bool { return fileEntryOf(f.File).Platform == "" }) {
+		return []formats.Run{}
+	}
+	r := formats.Run{Kind: formats.RunSourceInstall}
+	if needsCompilation != nil && *needsCompilation {
+		r.Names = []string{formats.RunCompiledCode}
+	}
+	return []formats.Run{r}
 }
 
 func ptr[T any](v T) *T { return &v }
