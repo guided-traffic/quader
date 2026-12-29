@@ -331,13 +331,13 @@ func (q *Queries) ListRepositories(ctx context.Context) ([]Repository, error) {
 	return items, nil
 }
 
-const lockRepositoriesForWrite = `-- name: LockRepositoriesForWrite :exec
+const lockRepositoriesForWrite = `-- name: LockRepositoriesForWrite :many
 SELECT r.id
   FROM repositories r
   JOIN project p ON p.id = r.project_id
  WHERE p.key = $1::text AND r.key = ANY($2::text[])
  ORDER BY r.id
-   FOR UPDATE OF r
+   FOR NO KEY UPDATE OF r
 `
 
 type LockRepositoriesForWriteParams struct {
@@ -346,12 +346,27 @@ type LockRepositoriesForWriteParams struct {
 }
 
 // The rows of the repositories of a project that one transaction writes several of (a bulk operation of the project upstream, the
-// reconcile), FOR UPDATE in id order before the first write: the pre-commit step of a first publish takes remote members FOR KEY
-// SHARE in id order (HoldExposureRowsForPublish), so the two never wait for each other in a cycle (Q-ARCH-1118). The caller holds
+// reconcile), in id order before the first write and after the exclusive locks of their settings, which a first publish's pre-commit
+// step shares in id order too (Q-ARCH-1118, Q-ARCH-97070). FOR NO KEY UPDATE as LockRepositoryForSave. The caller holds
 // the project FOR SHARE first, as every update does (lockForUpdate). Each write locks its row again, which it then holds already.
-func (q *Queries) LockRepositoriesForWrite(ctx context.Context, arg LockRepositoriesForWriteParams) error {
-	_, err := q.db.Exec(ctx, lockRepositoriesForWrite, arg.Project, arg.Keys)
-	return err
+func (q *Queries) LockRepositoriesForWrite(ctx context.Context, arg LockRepositoriesForWriteParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, lockRepositoriesForWrite, arg.Project, arg.Keys)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const lockRepositoryByName = `-- name: LockRepositoryByName :many
@@ -367,12 +382,67 @@ type LockRepositoryByNameParams struct {
 	Key     string
 }
 
-// The row lock serialises the writers of one repository; a reader needs none. It is also the exclusive side of the key share that a
-// first publish (HoldRepositoryForPublish, HoldExposureRowsForPublish; Q-ARCH-1118, Q-REPO-624) and a fill (ProxyRepositoryKeyShare,
-// Q-REPO-720) hold to their commit on the settings they decided by. FOR NO KEY UPDATE would let a save pass both, so the lock is not
-// weakened without another order for them (Q-ARCH-41250). A caller takes it through lockRow, which words a wait that ran out.
+// The row of a repository FOR UPDATE, which also waits for every open transaction that stores a row naming the repository: for a delete
+// that removes the row in its own transaction, and for the update of a repository whose writes read a setting in their body and hold the
+// row FOR KEY SHARE on it (catalog.Facts.WritesHoldSettings). A caller takes it through lockRow.
 func (q *Queries) LockRepositoryByName(ctx context.Context, arg LockRepositoryByNameParams) ([]Repository, error) {
 	rows, err := q.db.Query(ctx, lockRepositoryByName, arg.Project, arg.Key)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Repository{}
+	for rows.Next() {
+		var i Repository
+		if err := rows.Scan(
+			&i.ID,
+			&i.Key,
+			&i.Format,
+			&i.Class,
+			&i.Config,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Lifecycle,
+			&i.ConfigVersion,
+			&i.CreatedBy,
+			&i.UpdatedBy,
+			&i.LastActivityAt,
+			&i.ClaimsVersion,
+			&i.ProjectID,
+			&i.VisibilityArtifacts,
+			&i.VisibilityWiki,
+			&i.DeliveryRulesRevision,
+			&i.ServingVersion,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockRepositoryForSave = `-- name: LockRepositoryForSave :many
+SELECT r.id, r.key, r.format, r.class, r.config, r.created_at, r.updated_at, r.lifecycle, r.config_version, r.created_by, r.updated_by, r.last_activity_at, r.claims_version, r.project_id, r.visibility_artifacts, r.visibility_wiki, r.delivery_rules_revision, r.serving_version
+  FROM repositories r
+  JOIN project p ON p.id = r.project_id
+ WHERE p.key = $1::text AND r.key = $2::text
+   FOR NO KEY UPDATE OF r
+`
+
+type LockRepositoryForSaveParams struct {
+	Project string
+	Key     string
+}
+
+// The row of a repository a transaction writes, after the exclusive lock of its settings (cluster.LockSettings), which orders the write
+// with the first publishes and the fills that decided by the settings (Q-ARCH-97070). FOR NO KEY UPDATE serialises the writers of the
+// row and does not wait for the transactions that store a row naming the repository, which hold it FOR KEY SHARE. A caller takes it
+// through lockRow, which words a wait that ran out.
+func (q *Queries) LockRepositoryForSave(ctx context.Context, arg LockRepositoryForSaveParams) ([]Repository, error) {
+	rows, err := q.db.Query(ctx, lockRepositoryForSave, arg.Project, arg.Key)
 	if err != nil {
 		return nil, err
 	}
@@ -503,6 +573,46 @@ func (q *Queries) RepositoriesOfProjectByKeys(ctx context.Context, arg Repositor
 			&i.Format,
 			&i.Lifecycle,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const repositoryLockKeys = `-- name: RepositoryLockKeys :many
+SELECT r.id, r.class, r.format
+  FROM repositories r
+  JOIN project p ON p.id = r.project_id
+ WHERE p.key = $1::text AND r.key = $2::text
+`
+
+type RepositoryLockKeysParams struct {
+	Project string
+	Key     string
+}
+
+type RepositoryLockKeysRow struct {
+	ID     int64
+	Class  string
+	Format string
+}
+
+// What a save or a delete of a repository chooses its locks by, read without one: the id is the key of the settings' lock
+// (cluster.LockSettings). A repository keeps its id, class and format as long as its row lives.
+func (q *Queries) RepositoryLockKeys(ctx context.Context, arg RepositoryLockKeysParams) ([]RepositoryLockKeysRow, error) {
+	rows, err := q.db.Query(ctx, repositoryLockKeys, arg.Project, arg.Key)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RepositoryLockKeysRow{}
+	for rows.Next() {
+		var i RepositoryLockKeysRow
+		if err := rows.Scan(&i.ID, &i.Class, &i.Format); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

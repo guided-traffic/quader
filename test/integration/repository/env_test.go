@@ -236,6 +236,8 @@ type replicaOpts struct {
 	maxMembers int
 	// batchLimit is repositories.batch_limit; zero is the default.
 	batchLimit int
+	// metrics counts what the replica's database does; nil counts nothing.
+	metrics *postgres.Metrics
 }
 
 // replica is one in-process replica with pools and components of its own.
@@ -287,7 +289,7 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	var err error
-	r.db, err = postgres.Open(ctx, e.cfg, name, o.role, quiet)
+	r.db, err = postgres.Open(ctx, e.cfg, name, o.role, quiet, postgres.WithMetrics(o.metrics))
 	if err != nil {
 		t.Fatalf("Open(%s): %v", name, err)
 	}

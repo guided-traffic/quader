@@ -97,7 +97,8 @@ flowchart LR
 
 **Locks.** An upload or a document write reads the depth in its transaction under `FOR KEY SHARE` of the repository's row, which the
 claims' updates of the row do not block; `DepthChanged` takes the row `FOR UPDATE`, so it waits for those writes and the next ones see the
-new depth. Each batch of the move and a restore from the trash hold the same `FOR KEY SHARE`, so a second change of the depth waits for one
+new depth. The update of a local RPM repository takes the row so from its start, whatever it changes (`WritesHoldSettings` of the
+format's facts, [database.md](database.md#what-a-save-of-a-repository-waits-for)). Each batch of the move and a restore from the trash hold the same `FOR KEY SHARE`, so a second change of the depth waits for one
 batch and an upload waits for none but the batch that writes its root. A `FOR SHARE` there deadlocked fifty parallel uploads with the
 auto-claim's update of the same row.
 

@@ -428,7 +428,8 @@ export interface paths {
          * The coordination locks held or awaited
          * @description The PostgreSQL advisory locks of Quader's categories (R-OPS-026): the leases of the worker replicas, the migration lock
          *     of the migration Job, a restore or a backup run in its database phase, the configuration locks of one transaction, and
-         *     the repository locks a first publish shares and a save of a virtual repository takes (key = the repository's id).
+         *     the locks a first publish shares: of a repository, which a save of a virtual repository takes, and of a repository's
+         *     settings, which its own save and delete take (key = the repository's id).
          *     Each item names its key, the replica and connection class from the session's `application_name`, the backend PID,
          *     whether it is granted, `waitStart` for a waiter and `heldSince` for a held lease (from the replica registry). Read from
          *     `pg_locks` with `pg_stat_activity` in one transaction on the request pool, so one answer covers the whole cluster and no
@@ -4720,8 +4721,10 @@ export interface paths {
          *     read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half
          *     the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
          *     counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`.
-         *     The write waits for uploads and downloads that are being stored in the repository; when they do not end in time, the answer is
-         *     `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-41250).
+         *     The write waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
+         *     other changes of it, and not for uploads that are being stored, except in a local RPM or Debian repository, whose update waits
+         *     for every write open in it; when they do not end in time, the answer is `503 repository_busy` with `Retry-After`, and nothing is
+         *     stored (R-REPO-011, Q-ARCH-97070).
          *     A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
          */
         put: operations["replaceRepository"];
@@ -4744,8 +4747,9 @@ export interface paths {
          *     that removes them would. The delete of a virtual repository that others list asks the same way, since the claims of its
          *     members reach them through it. The confirmed delete is a request of its own: its query differs, so the
          *     `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
-         *     The delete waits for uploads and downloads that are being stored in the repository; when they do not end in time, the answer is
-         *     `503 repository_busy` with `Retry-After`, and nothing is deleted (R-REPO-013, Q-ARCH-41250).
+         *     The delete waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
+         *     other changes of it, a virtual repository's delete also for whatever is being stored in it; when they do not end in time, the
+         *     answer is `503 repository_busy` with `Retry-After`, and nothing is deleted (R-REPO-013, Q-ARCH-97070).
          *     A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
          */
         delete: operations["deleteRepository"];
@@ -4770,8 +4774,10 @@ export interface paths {
          *     read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half
          *     the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
          *     counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`.
-         *     The write waits for uploads and downloads that are being stored in the repository; when they do not end in time, the answer is
-         *     `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-41250).
+         *     The write waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
+         *     other changes of it, and not for uploads that are being stored, except in a local RPM or Debian repository, whose update waits
+         *     for every write open in it; when they do not end in time, the answer is `503 repository_busy` with `Retry-After`, and nothing is
+         *     stored (R-REPO-011, Q-ARCH-97070).
          *     A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
          */
         patch: operations["updateRepository"];
@@ -15239,8 +15245,8 @@ export interface components {
         };
         Lock: {
             /** @enum {string} */
-            category: "lease" | "migration" | "config" | "repository" | "deb_remote_coordinates" | "deb_remote_directory" | "go_module_fold";
-            /** @description The lease's registered name, the configuration object's name, the repository's id of a repository lock and of a Debian remote's coordinates, `<repository id>:<name>` of a Debian remote's release directory or a Go module path's fold, or the migration lock's key (`0`); an unregistered number, or a name whose row is not committed yet (its first lock) or gone, as its digits. */
+            category: "lease" | "migration" | "config" | "repository" | "deb_remote_coordinates" | "deb_remote_directory" | "go_module_fold" | "repository_settings";
+            /** @description The lease's registered name, the configuration object's name, the repository's id of a repository lock, of the lock of a repository's settings and of a Debian remote's coordinates, `<repository id>:<name>` of a Debian remote's release directory or a Go module path's fold, or the migration lock's key (`0`); an unregistered number, or a name whose row is not committed yet (its first lock) or gone, as its digits. */
             key: string;
             /** @description The replica or Job pod from the session's `application_name`; `null` for a session that does not name itself as Quader's. */
             replica: string | null;
@@ -33850,7 +33856,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Only the locks of one category. */
-                category?: "lease" | "migration" | "config" | "repository" | "deb_remote_coordinates" | "deb_remote_directory" | "go_module_fold";
+                category?: "lease" | "migration" | "config" | "repository" | "deb_remote_coordinates" | "deb_remote_directory" | "go_module_fold" | "repository_settings";
             };
             header?: never;
             path?: never;

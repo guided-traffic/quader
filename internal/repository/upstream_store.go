@@ -225,7 +225,7 @@ func (u *upstreamStore) Retire(ctx context.Context, key string) error {
 	if err != nil {
 		return err
 	}
-	rows, err := lockRow(ctx, qs, upstreamName(key))
+	rows, err := lockRow(ctx, u.tx, qs, upstreamName(key), nil)
 	if err != nil {
 		return err
 	}
@@ -277,7 +277,7 @@ func (u *upstreamStore) Remove(ctx context.Context, key string) error {
 	if err != nil {
 		return err
 	}
-	rows, err := lockRow(ctx, qs, upstreamName(key))
+	rows, err := lockRow(ctx, u.tx, qs, upstreamName(key), nil)
 	if err != nil {
 		return err
 	}
@@ -302,7 +302,7 @@ func (u *upstreamStore) Unretire(ctx context.Context, key string) error {
 	if err != nil {
 		return err
 	}
-	rows, err := lockRow(ctx, qs, upstreamName(key))
+	rows, err := lockRow(ctx, u.tx, qs, upstreamName(key), nil)
 	if err != nil {
 		return err
 	}

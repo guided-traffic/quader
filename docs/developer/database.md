@@ -602,13 +602,14 @@ Rules that hold for them:
   A step that finds a decision of the body overtaken returns `meta.ErrConcurrentChange`; `meta.InTx` runs the transaction again.
   The step of every first publish takes the configuration lock `(4, 5)` shared, the repository locks (category 5) of its repository
   and of the virtual repositories above it shared (those of the format above a member it writes an auto claim into exclusively,
-  `lockFirstPublish`), and its repository's row `FOR KEY SHARE` (`HoldRepositoryForPublish`), and
-  confirms under them what its shadowing check read (`confirmExposure`): the rows of the remote
-  members and of the repositories whose claims it read `FOR KEY SHARE`, in one statement in id order (`HoldExposureRowsForPublish`),
-  which an update or a delete of one of them waits for.
+  `lockFirstPublish`), the lock of its repository's settings shared and its row `FOR KEY SHARE` (`holdSettings`), and
+  confirms under them what its shadowing check read (`confirmExposure`): the settings of the remote
+  members and of the repositories whose claims it read shared, then their rows `FOR KEY SHARE`, each in one statement in id order
+  (`readRemotes`), which an update or a delete of one of them waits for.
 - **Several repository rows, id order.** A transaction that writes several repositories of the project `upstream` (**Switch all on**,
-  the level of all, the reconcile and the accounts of `quader migrate`) takes their rows `FOR UPDATE` in id order before its first write
-  (`LockRepositoriesForWrite`, `lockUpstreamRows`), the order of the step's key share: in key order it could hold a member the step
+  the level of all, the reconcile and the accounts of `quader migrate`) takes the locks of their settings exclusively and then their rows
+  `FOR NO KEY UPDATE`, each in id order, before its first write (`lockRows`, `lockUpstreamRows`), the order of the step's shared locks: in
+  key order it could hold a member the step
   waits for while waiting for one the step holds, a cycle PostgreSQL ends only after `deadlock_timeout` by aborting one side. The
   cascade of a lowered project (`ProjectLowerRepositories`) takes its rows in id order and `FOR NO KEY UPDATE`, the lock its update
   takes, which the step's key share never waits for; it holds the project `FOR UPDATE`, and a delete takes the project `FOR SHARE`
@@ -620,40 +621,68 @@ edits a migration of another work package. Query files by owner: `proxy.sql`, `i
 
 ## What a save of a repository waits for
 
-A save of a repository's settings and its deletion take the row of `repositories` `FOR UPDATE` and so wait for the writes open in the
-repository, on purpose ([Q-ARCH-41250](../spec/architecture.md#q-arch-41250--a-save-or-a-delete-keeps-waiting-for-the-writes-open-in-its-repository-and-says-so-when-the-wait-runs-out)):
+A repository's settings have a lock of their own, the advisory lock `(9, id)`
+([Q-ARCH-97070](../spec/architecture.md#q-arch-97070--the-settings-of-a-repository-have-a-lock-of-their-own)): **who decided by them shares
+it to the commit, who changes them or deletes the repository takes it exclusively, before the row.** The save then takes the row
+`FOR NO KEY UPDATE`, which no key share holds back, so it does not wait for a transaction only because that stored a row naming the
+repository. The table says who still holds the row against it.
+
+```mermaid
+sequenceDiagram
+  participant P as First publish
+  participant DB as PostgreSQL
+  participant S as Save
+  P->>DB: body: rows naming the repository (key share)
+  S->>DB: (9, id) exclusive, the row FOR NO KEY UPDATE: granted beside the body
+  S->>DB: COMMIT
+  P->>DB: pre-commit step: (9, id) shared, then reads the settings as the save left them
+  S->>DB: another save: (9, id) exclusive waits
+  P->>DB: COMMIT
+  DB-->>S: granted, before every step that asked later
+```
+
+The locks of the row of `repositories`:
 
 | Lock on the row | Taken by | Waits for |
 |---|---|---|
 | `FOR KEY SHARE`, by the foreign key | every transaction that stores a row naming the repository: a publish, a fill, an index build, a job | the holders of the last line only |
-| `FOR KEY SHARE`, on purpose | a first publish's pre-commit step (`HoldRepositoryForPublish`, `HoldExposureRowsForPublish`), a fill of a format with checked settings (`ProxyRepositoryKeyShare`), RPM's folder depth (`RpmLockDepth`: an upload, a restore, a batch of the move after a change of the depth), an addressed upload (`UploadLockAddressed`), the usage fold (`FoldUpsertRepositoryUsage`) | the holders of the last line only |
-| `FOR SHARE` | a binding (`AuthzBindRepository`), an identity's repository (`IdentityRepositoryShare`), the members of a virtual save (`LockRepositoriesByKeys`), the remote cache's cleanup (`RemoteCacheDeletable`), Debian's upstream keys (`DebRemoteUpstreamKeysShared`) | every update of the row |
-| `FOR NO KEY UPDATE` | claims, their replay, a remote download, the repository's keys, an upload, the cascade of a lowered project | every update and share, no key share |
-| `FOR UPDATE` | the update, the delete, the writes of the well-known repositories (`LockRepositoryByName`, `LockRepositoriesForWrite`), the replay, a move, RPM's change of depth (inside the update, which holds the row already), a single lowered repository, the virtual repositories a delete detaches | all of them |
+| `FOR KEY SHARE`, after `(9, id)` shared | a first publish's pre-commit step (`HoldRepositoryForPublish`, `HoldExposureRowsForPublish`), a fill of a format with checked settings (`ProxyRepositoryKeyShare`) | the holders of the last line only |
+| `FOR KEY SHARE`, alone | RPM's folder depth (`RpmLockDepth`: an upload, a restore, a batch of the move after a change of the depth), an addressed upload (`UploadLockAddressed`), the usage fold (`FoldUpsertRepositoryUsage`) | the holders of the last line only |
+| `FOR SHARE` | a binding (`AuthzBindRepository`), an identity's repository (`IdentityRepositoryShare`), the members of a virtual save (`LockRepositoriesByKeys`), the remote cache's cleanup (`RemoteCacheDeletable`), Debian's upstream keys (`DebRemoteUpstreamShared`) | every update of the row |
+| `FOR NO KEY UPDATE`, after `(9, id)` exclusive | the update, the delete that marks the repository, the writes of the well-known repositories (`LockRepositoryForSave`, `LockRepositoriesForWrite`) | every update and share, no key share |
+| `FOR NO KEY UPDATE`, alone | claims, their replay, a remote download, the repository's keys, an upload, the cascade of a lowered project | every update and share, no key share |
+| `FOR UPDATE` | the delete of a virtual repository, after `(9, id)` exclusive, and an update of a local RPM or Debian repository, without it (`LockRepositoryByName`); the replay, a move, RPM's change of depth (inside the update, which holds the row already), a single lowered repository, the virtual repositories a delete detaches | all of them |
 
-- On a request the wait ends at `database.request_statement_timeout` (5 s by default), or earlier when the wait for one holder reaches
-  `database.session.lock_timeout`, and answers `503 repository_busy`. A job keeps the session's bounds and the database's error.
+- **Order.** `(9, id)` comes after `(4, 1)`, `(4, 5)` and the repository locks (5), and before any lock of the same repository's row
+  stronger than `FOR KEY SHARE`. Several are taken in one call in id order. A transaction that already holds the row more strongly must
+  not ask for it: a save that holds the lock and waits for the row would close the cycle.
+- **Two calls of a step.** The step of a first publish takes the settings' locks in two calls, its own repository's and then those of the
+  remote members and the claims' repositories; the order of the queue is promised for each call. Where two steps each wait in the second
+  call behind a save, and each save waits for the other step, PostgreSQL's deadlock check decides after `deadlock_timeout`: it lets a step
+  pass a save, or it ends one transaction, which the runner runs again.
+- **A batch** of updates or deletes (R-REPO-014) runs its entries in the order of the request, and each entry takes its locks when it runs:
+  across the entries of one batch this order is not kept. Where a batch and another writer then wait for each other, PostgreSQL ends one of
+  the two after `deadlock_timeout` and the runner runs it again, up to three times
+  ([R-ARCH-019](../spec/architecture.md#r-arch-019--database-access-connection-naming-and-budget)).
+- **Its own statement.** The settings are read in the statement after the lock. A read in the statement that waited returns the row as it
+  was before the save committed.
+- **A new writer** that decides by a repository's settings takes `cluster.LockSettings` shared and then its key share, in a pre-commit step.
+  One that has to hold a setting to its commit without that lock sets `WritesHoldSettings` in its format's facts (RPM, Debian): an update
+  of a local repository of the format then takes the row `FOR UPDATE` and waits for every open write in it.
+- On a request a wait ends at `database.request_statement_timeout` (5 s by default), or earlier when the wait for one holder reaches
+  `database.session.lock_timeout`, and answers `503 repository_busy`, also to a writer that waited for a save. A job keeps the session's
+  bounds and the database's error: a download the queue's job runs records `database_timeout` where a request's download records
+  `repository_busy`.
 - **The rule for every lock of an order** ([Q-ARCH-48850](../spec/architecture.md#q-arch-48850--a-change-that-waits-too-long-for-another-one-says-so-in-one-of-two-codes)):
   a statement that only takes a lock runs through `LockWait.Take` or `postgres.TakeRows`
   ([lockwait.go](../../internal/meta/postgres/lockwait.go)), with `RepositoryWait`, `ProjectWait` or `ChangeWait` and a clause that says
   what is being changed. A statement that also works does not: its end is `database_timeout`. The clause names nothing the caller may not
   read. The repository's locks are in [busy.go](../../internal/repository/busy.go); the advisory locks word their own
   ([coordination.md](coordination.md#leases-and-lock-categories)).
-- `FOR NO KEY UPDATE` is all the update's own columns need, and it would let the save pass the deliberate key shares:
-  `TestR_REPO_048_FirstPublishMeetsAConfigurationChange` fails with it.
+- `TestR_REPO_048_FirstPublishMeetsAConfigurationChange` fails when a save takes the weaker row lock without `(9, id)`.
 
-Measured once on 2026-12-27, on the development machine (`darwin/arm64`) with other work beside it (load 24 to 54), through two replicas:
-50 saves of a repository's description per row, 0.6 s apart, the bound at its default of 5 s [V].
-
-| Beside the saves | Save, median | Save, 90th percentile | What it says |
-|---|---|---|---|
-| nothing | 54 ms | 406 ms | the save itself; its row alone takes 2 ms |
-| fills of a remote, light to heavy load | 36 to 236 ms | 62 to 743 ms | a fill holds the row briefly: one save of 150 met the bound |
-| first publishes into a local repository, light load | 151 ms | 436 ms | one save of 50 met the bound |
-| first publishes into a local repository, heavy load | the bound | the bound | a save can reach its bound and answer `repository_busy` |
-
-So a save rarely notices the wait; beside a heavy load of first publishes it may have to be sent again in a quieter moment. A gate for
-the deliberate sharers alone would end that (option (d) of Q-ARCH-41250).
+A save beside a heavy load waits for the steps it meets, which commit one after the other; the publishes that come after it wait for
+it in turn.
 
 ## Table registry
 

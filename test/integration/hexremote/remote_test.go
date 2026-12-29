@@ -17,6 +17,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/guided-traffic/quader/internal/app"
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/backup/fixup"
@@ -262,6 +264,32 @@ func TestR_HEX_016_And_R_HEX_017_ARemoteReadsAHexRepository(t *testing.T) {
 		}
 	})
 
+	t.Run("R-REPO-011 a file whose fill meets a change of the keys waits for the change, is held to the new keys and not stored", func(t *testing.T) {
+		e := e.at(t)
+		const name = "acme_meets"
+		e.stub.Add("main", release(name, "1.0.0"))
+		id := e.repoID(remote)
+		stored := func() int64 {
+			return e.st.Number(`SELECT count(*) FROM remote_cache_entries WHERE repo_id = $1 AND path = $2`, id, "packages/"+name)
+		}
+		// The change as a save makes it: the lock of the settings, then the row. It is taken back below, before any replica hears of it.
+		commit := e.changing(id, `UPDATE quader.repositories SET config = jsonb_set(config, '{hex,upstreamRepositoryName}', '"other"') WHERE id = $1`)
+		answer := make(chan testenv.Answer, 1)
+		go func() { answer <- e.get(remote, "packages/"+name) }()
+		testenv.WaitFor(t, "the fill waiting for the change of the settings", 20*time.Second, func() bool {
+			return e.st.Number(`SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND classid::bigint = 9 AND objid::bigint = $1
+				AND mode = 'ShareLock' AND NOT granted`, id) == 1
+		})
+		commit()
+		if a := <-answer; a.Status != http.StatusServiceUnavailable || !strings.Contains(string(a.Body), "The keys this remote checks its upstream with changed") || stored() != 0 {
+			t.Errorf("the file that met the change: %d %.300s, %d stored; want 503 that says the keys changed and none", a.Status, a.Body, stored())
+		}
+		e.st.Exec(`UPDATE repositories SET config = config #- '{hex,upstreamRepositoryName}' WHERE id = $1`, id)
+		if e.pkg(remote, name); stored() != 1 {
+			t.Errorf("%d entries of the file asked after the change, want one", stored())
+		}
+	})
+
 	catalogueCases(t, e)
 
 	t.Run("the purge of a restore leaves the key lists alone and the remote reads anew", func(t *testing.T) {
@@ -337,6 +365,32 @@ func TestR_HEX_016_And_R_HEX_017_ARemoteReadsAHexRepository(t *testing.T) {
 			t.Errorf("the restored document says %q, want it disabled without the key", c)
 		}
 	})
+}
+
+// changing opens a transaction on a connection of its own that holds the settings of the repository id as a save does and makes the
+// change; the function it returns commits it.
+func (e *env) changing(id int64, change string) (commit func()) {
+	e.t.Helper()
+	ctx := e.t.Context()
+	conn, err := pgx.Connect(ctx, testenv.PgDSN(e.t, e.st.Database()))
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	e.t.Cleanup(func() { _ = conn.Close(context.Background()) })
+	tx, err := conn.Begin(ctx)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	for _, sql := range []string{`SELECT pg_advisory_xact_lock(9, $1::int)`, change} {
+		if _, err := tx.Exec(ctx, sql, id); err != nil {
+			e.t.Fatal(err)
+		}
+	}
+	return func() {
+		if err := tx.Commit(ctx); err != nil {
+			e.t.Fatal(err)
+		}
+	}
 }
 
 // replayKeyRemoved applies the journal entry of an update that took a key out of a remote, with the hooks the commands of a restore bind

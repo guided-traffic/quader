@@ -291,6 +291,7 @@ Leases are session-level advisory locks on a connection of the lease pool (`db.L
 | 6 | `cluster.LockDebRemoteCoordinates` | Transaction-scoped, second key = the repository's id; `cluster.LockRepositoryKey`: a Debian remote's fill shares it before it records a cached file's suites and components, the swap of a parsed index takes it exclusively before it writes the same records (R-DEB-025) | `RecordCoordinates` ([describe.go](../../internal/formatdata/deb/describe.go)), `swap` ([remote_parse_generation.go](../../internal/formatdata/deb/remote_parse_generation.go)) |
 | 7 | `cluster.LockDebRemoteDirectory` | Transaction-scoped, exclusive, second key = the id of the release directory's row of `lock_names`; `cluster.LockRepositoryName`: the fill and the re-verification of a release, the swap of a parse and the drop of an index it lists | `lockDir` ([local_store.go](../../internal/formatdata/deb/local_store.go)) from `record` ([remote_store.go](../../internal/formatdata/deb/remote_store.go)), `swap` ([remote_parse_generation.go](../../internal/formatdata/deb/remote_parse_generation.go)) and `dropIndex` ([remote_parse.go](../../internal/formatdata/deb/remote_parse.go)) |
 | 8 | `cluster.LockGoModuleFold` | Transaction-scoped, exclusive, second key = the id of the fold's row of `lock_names`; `cluster.LockRepositoryName`: the commits of the module paths of one fold in a Go repository | `LockFolded` ([store.go](../../internal/formatdata/go/store.go)) from `OnCommit` and `OnItemsCopied` |
+| 9 | `cluster.LockRepositorySettings` | Transaction-scoped, second key = the repository's id; `cluster.LockSettings`, which takes a set in ascending id order: who decided by a repository's settings shares it to the commit, who changes them or deletes the repository takes it exclusively before the row ([database.md](database.md#what-a-save-of-a-repository-waits-for)) | shared: `holdSettings` and `readRemotes` ([routing.go](../../internal/repository/routing.go)), `fillLink` ([metadata.go](../../internal/proxy/metadata.go)); exclusive: `lockRow` and `lockRows` ([busy.go](../../internal/repository/busy.go)) |
 
 [locks_scan_test.go](../../internal/cluster/locks_scan_test.go) scans every Go source and query under `internal/` and `cmd/` and fails on a
 one-argument form, an ad-hoc first argument, category 2, a second argument that is not a placeholder, an integer or a column (a hashed
@@ -300,7 +301,7 @@ is read whole; a call whose parenthesis does not close in the source fails.
 
 A new object type of `LockConfig`, or a new category, brings the words of its wait: a clause in `configObjects`
 ([lock_list.go](../../internal/cluster/lock_list.go)) or a `postgres.LockWait` in `locks.go`. On a request a wait that runs out is
-`503 repository_busy` for the repository locks and `503 change_in_progress` for every other
+`503 repository_busy` for the locks of a repository and of its settings and `503 change_in_progress` for every other
 ([Q-ARCH-48850](../spec/architecture.md#q-arch-48850--a-change-that-waits-too-long-for-another-one-says-so-in-one-of-two-codes));
 `TestR_ARCH_019_EveryAdvisoryLockWordsItsWait` holds each to it.
 

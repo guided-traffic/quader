@@ -704,7 +704,8 @@ type RepositoryIDsByKeysParams struct {
 }
 
 // The ids of the repositories a virtual document names, read without a lock before the save takes their repository locks
-// (Q-REPO-624): keys of the own project and keys of the project upstream, as LockRepositoriesByKeys resolves them afterwards.
+// (Q-REPO-624): keys of the own project and keys of the project upstream, as LockRepositoriesByKeys resolves them afterwards. A write of
+// several repositories of one project reads the keys of their settings' locks by it (lockRows).
 func (q *Queries) RepositoryIDsByKeys(ctx context.Context, arg RepositoryIDsByKeysParams) ([]int64, error) {
 	rows, err := q.db.Query(ctx, repositoryIDsByKeys,
 		arg.Project,

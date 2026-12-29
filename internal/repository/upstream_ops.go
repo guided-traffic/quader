@@ -12,7 +12,6 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/meta"
-	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/openpgp"
 	"github.com/guided-traffic/quader/internal/wellknown"
@@ -627,10 +626,10 @@ func (s *Service) SwitchOnAllUpstreamTx(ctx context.Context, tx meta.Tx, c Calle
 	return out, c.product.bulkID, nil
 }
 
-// lockUpstreamRows takes the rows of the repositories of the project upstream that keys name, FOR UPDATE in id order after the
-// project FOR SHARE, before a transaction writes several of them (a bulk operation, the reconcile): the pre-commit step of a first
-// publish takes the remote members FOR KEY SHARE in id order (HoldExposureRowsForPublish), and writes that took them in key order
-// could hold one the step waits for while waiting for one it holds (Q-ARCH-1118). Each write takes its row again, held by then.
+// lockUpstreamRows locks the repositories of the project upstream that keys name, their settings and then their rows in id order
+// (lockRows), after the project FOR SHARE, before a transaction writes several of them (a bulk operation, the reconcile): the pre-commit
+// step of a first publish shares the settings of the remote members in id order, and writes that took them in key order could hold one
+// the step waits for while waiting for one it holds (Q-ARCH-1118). Each write takes its locks again, held by then.
 func lockUpstreamRows(ctx context.Context, tx meta.Tx, keys []string) error {
 	if len(keys) < 2 {
 		return nil
@@ -642,9 +641,7 @@ func lockUpstreamRows(ctx context.Context, tx meta.Tx, keys []string) error {
 	if _, err := shareProject(ctx, qs, wellknown.ProjectKey); err != nil {
 		return err
 	}
-	return postgres.RepositoryWait("A repository of the project "+wellknown.ProjectKey+" is being written to").Take(ctx, func() error {
-		return qs.LockRepositoriesForWrite(ctx, q.LockRepositoriesForWriteParams{Project: wellknown.ProjectKey, Keys: keys})
-	})
+	return lockRows(ctx, tx, qs, wellknown.ProjectKey, keys)
 }
 
 // upstreamPresets lists the keys of the preset repositories whose facts keep, in key order.

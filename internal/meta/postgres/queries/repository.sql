@@ -30,28 +30,46 @@ SELECT r.*
   JOIN project p ON p.id = r.project_id
  WHERE p.key = sqlc.arg(project)::text AND r.key = sqlc.arg(key)::text;
 
+-- name: RepositoryLockKeys :many
+-- What a save or a delete of a repository chooses its locks by, read without one: the id is the key of the settings' lock
+-- (cluster.LockSettings). A repository keeps its id, class and format as long as its row lives.
+SELECT r.id, r.class, r.format
+  FROM repositories r
+  JOIN project p ON p.id = r.project_id
+ WHERE p.key = sqlc.arg(project)::text AND r.key = sqlc.arg(key)::text;
+
+-- name: LockRepositoryForSave :many
+-- The row of a repository a transaction writes, after the exclusive lock of its settings (cluster.LockSettings), which orders the write
+-- with the first publishes and the fills that decided by the settings (Q-ARCH-97070). FOR NO KEY UPDATE serialises the writers of the
+-- row and does not wait for the transactions that store a row naming the repository, which hold it FOR KEY SHARE. A caller takes it
+-- through lockRow, which words a wait that ran out.
+SELECT r.*
+  FROM repositories r
+  JOIN project p ON p.id = r.project_id
+ WHERE p.key = sqlc.arg(project)::text AND r.key = sqlc.arg(key)::text
+   FOR NO KEY UPDATE OF r;
+
 -- name: LockRepositoryByName :many
--- The row lock serialises the writers of one repository; a reader needs none. It is also the exclusive side of the key share that a
--- first publish (HoldRepositoryForPublish, HoldExposureRowsForPublish; Q-ARCH-1118, Q-REPO-624) and a fill (ProxyRepositoryKeyShare,
--- Q-REPO-720) hold to their commit on the settings they decided by. FOR NO KEY UPDATE would let a save pass both, so the lock is not
--- weakened without another order for them (Q-ARCH-41250). A caller takes it through lockRow, which words a wait that ran out.
+-- The row of a repository FOR UPDATE, which also waits for every open transaction that stores a row naming the repository: for a delete
+-- that removes the row in its own transaction, and for the update of a repository whose writes read a setting in their body and hold the
+-- row FOR KEY SHARE on it (catalog.Facts.WritesHoldSettings). A caller takes it through lockRow.
 SELECT r.*
   FROM repositories r
   JOIN project p ON p.id = r.project_id
  WHERE p.key = sqlc.arg(project)::text AND r.key = sqlc.arg(key)::text
    FOR UPDATE OF r;
 
--- name: LockRepositoriesForWrite :exec
+-- name: LockRepositoriesForWrite :many
 -- The rows of the repositories of a project that one transaction writes several of (a bulk operation of the project upstream, the
--- reconcile), FOR UPDATE in id order before the first write: the pre-commit step of a first publish takes remote members FOR KEY
--- SHARE in id order (HoldExposureRowsForPublish), so the two never wait for each other in a cycle (Q-ARCH-1118). The caller holds
+-- reconcile), in id order before the first write and after the exclusive locks of their settings, which a first publish's pre-commit
+-- step shares in id order too (Q-ARCH-1118, Q-ARCH-97070). FOR NO KEY UPDATE as LockRepositoryForSave. The caller holds
 -- the project FOR SHARE first, as every update does (lockForUpdate). Each write locks its row again, which it then holds already.
 SELECT r.id
   FROM repositories r
   JOIN project p ON p.id = r.project_id
  WHERE p.key = sqlc.arg(project)::text AND r.key = ANY(sqlc.arg(keys)::text[])
  ORDER BY r.id
-   FOR UPDATE OF r;
+   FOR NO KEY UPDATE OF r;
 
 -- name: GetRepositoryByID :many
 SELECT *

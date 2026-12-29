@@ -165,11 +165,11 @@ SELECT v.id AS virtual_id, v.config_version AS virtual_version,
  ORDER BY v.id;
 
 -- name: HoldRepositoryForPublish :one
--- The row of a repository a first publish goes to, FOR KEY SHARE, in the publish's pre-commit step after the configuration locks
--- (4, 1) and (4, 5), with its configuration version, its claims version and the number of its automatic claims: the FOR UPDATE of its own
--- update and of its delete waits for it, and nothing else does, so the first publishes into one repository do not wait for each other
--- here (Q-REPO-624). A change of a virtual repository's member list and a write of claims are ordered by the configuration locks,
--- which they take exclusively. The count includes the claims this transaction inserted before. Nothing is written.
+-- The row of a repository a first publish goes to, in the publish's pre-commit step after the configuration locks and the shared lock of
+-- its settings (cluster.LockSettings), which its own update and delete take exclusively, with its configuration version, its claims
+-- version and the number of its automatic claims. FOR KEY SHARE orders the step with what takes the row FOR UPDATE: a move, the row's
+-- removal, the update of a repository of a format with WritesHoldSettings. The first publishes into one repository do not wait for each
+-- other here (Q-REPO-624, Q-ARCH-97070). The count includes the claims this transaction inserted before. Nothing is written.
 SELECT r.id, r.config_version, r.claims_version,
        (SELECT count(*) FROM namespace_claims c WHERE c.repo_id = r.id AND c.source = 'auto')::bigint AS auto_claims
   FROM repositories r
@@ -178,12 +178,12 @@ SELECT r.id, r.config_version, r.claims_version,
 
 -- name: HoldExposureRowsForPublish :many
 -- The rows of the remote members of the virtual repositories that list a repository a first publish goes to, and of the repositories
--- whose claims kept the name from them when the publish's shadowing check read it, FOR KEY SHARE and in id order, with their
--- configuration versions and lifecycles, in the publish's pre-commit step after the repository's own: an update of a remote member
--- (its patterns, its switch, R-REPO-068) and the delete of a claim's repository (R-REPO-013) take the row FOR UPDATE, so they committed
--- before and the versions or the lifecycle show it, or they wait for the publish's commit and their own shadowing check sees the
--- package (R-REPO-048, Q-ARCH-1118, Q-REPO-530). Cache fills, publishes and other publishes' steps take the rows FOR KEY SHARE as well
--- and do not wait.
+-- whose claims kept the name from them when the publish's shadowing check read it, in id order, with their configuration versions and
+-- lifecycles, in the publish's pre-commit step after the repository's own and after the shared locks of their settings
+-- (cluster.LockSettings): an update of a remote member (its patterns, its switch, R-REPO-068) and the delete of a claim's repository
+-- (R-REPO-013) take those exclusively, so they committed before and the versions or the lifecycle show it, or they wait for the
+-- publish's commit and their own shadowing check sees the package (R-REPO-048, Q-ARCH-1118, Q-REPO-530, Q-ARCH-97070). FOR KEY SHARE as
+-- HoldRepositoryForPublish.
 SELECT id, config_version, lifecycle FROM repositories WHERE id = ANY(sqlc.arg(ids)::bigint[]) ORDER BY id FOR KEY SHARE;
 
 -- name: ClaimsStillHeld :many

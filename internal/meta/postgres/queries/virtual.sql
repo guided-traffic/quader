@@ -117,7 +117,8 @@ SELECT d.virtual_id, d.id AS member_id
 
 -- name: RepositoryIDsByKeys :many
 -- The ids of the repositories a virtual document names, read without a lock before the save takes their repository locks
--- (Q-REPO-624): keys of the own project and keys of the project upstream, as LockRepositoriesByKeys resolves them afterwards.
+-- (Q-REPO-624): keys of the own project and keys of the project upstream, as LockRepositoriesByKeys resolves them afterwards. A write of
+-- several repositories of one project reads the keys of their settings' locks by it (lockRows).
 SELECT r.id
   FROM repositories r
   JOIN project p ON p.id = r.project_id

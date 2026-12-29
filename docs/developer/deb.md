@@ -175,7 +175,8 @@ nothing) and are written once, when the step holds the suites' rows; a writer th
 the same refusals before anything is stored, without a lock: the upload asks it before its commit, the copy per file.
 
 A change of a local repository's `architectures`, `compression`, `origin` or `label` raises its suites (`IndexSettingsChanged`, called by
-`debRepositoryHook`). `PUT …/deb/coordinates`
+`debRepositoryHook`). The update of a local Debian repository takes the row `FOR UPDATE` from its start (`WritesHoldSettings` of the
+format's facts): it waits for every open upload, so the recount sees every suite, also one an upload has just created. `PUT …/deb/coordinates`
 ([deb_coordinates.go](../../internal/api/v1/deb_coordinates.go)) resolves the repository and the caller; `debCoordinates` in the composition root
 ([wire_deb_api.go](../../internal/app/wire_deb_api.go)) decides deploy and delete per side, enforces ownership and writes in one transaction, because
 the API layer imports no format (Q-DEB-48). Every change (this one, a second

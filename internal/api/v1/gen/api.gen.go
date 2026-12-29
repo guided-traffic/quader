@@ -5338,6 +5338,7 @@ const (
 	LockCategoryLease                LockCategory = "lease"
 	LockCategoryMigration            LockCategory = "migration"
 	LockCategoryRepository           LockCategory = "repository"
+	LockCategoryRepositorySettings   LockCategory = "repository_settings"
 )
 
 // Valid indicates whether the value is a known member of the LockCategory enum.
@@ -5356,6 +5357,8 @@ func (e LockCategory) Valid() bool {
 	case LockCategoryMigration:
 		return true
 	case LockCategoryRepository:
+		return true
+	case LockCategoryRepositorySettings:
 		return true
 	default:
 		return false
@@ -14917,6 +14920,7 @@ const (
 	ListSystemLocksCategoryLease                ListSystemLocksParamsCategory = "lease"
 	ListSystemLocksCategoryMigration            ListSystemLocksParamsCategory = "migration"
 	ListSystemLocksCategoryRepository           ListSystemLocksParamsCategory = "repository"
+	ListSystemLocksCategoryRepositorySettings   ListSystemLocksParamsCategory = "repository_settings"
 )
 
 // Valid indicates whether the value is a known member of the ListSystemLocksParamsCategory enum.
@@ -14935,6 +14939,8 @@ func (e ListSystemLocksParamsCategory) Valid() bool {
 	case ListSystemLocksCategoryMigration:
 		return true
 	case ListSystemLocksCategoryRepository:
+		return true
+	case ListSystemLocksCategoryRepositorySettings:
 		return true
 	default:
 		return false
@@ -23087,7 +23093,7 @@ type Lock struct {
 	// HeldSince When the holding replica acquired the lease, from the replica registry; `null` for every other lock.
 	HeldSince *time.Time `json:"heldSince"`
 
-	// Key The lease's registered name, the configuration object's name, the repository's id of a repository lock and of a Debian remote's coordinates, `<repository id>:<name>` of a Debian remote's release directory or a Go module path's fold, or the migration lock's key (`0`); an unregistered number, or a name whose row is not committed yet (its first lock) or gone, as its digits.
+	// Key The lease's registered name, the configuration object's name, the repository's id of a repository lock, of the lock of a repository's settings and of a Debian remote's coordinates, `<repository id>:<name>` of a Debian remote's release directory or a Go module path's fold, or the migration lock's key (`0`); an unregistered number, or a name whose row is not committed yet (its first lock) or gone, as its digits.
 	Key string `json:"key"`
 
 	// Pid The backend PID; `0` for a lock of a prepared transaction.

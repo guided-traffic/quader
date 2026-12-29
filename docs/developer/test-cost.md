@@ -8236,8 +8236,7 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/repository` | `TestR_REPO_011_OnlyALockWaitThatRanOutIsRepositoryBusy` | under 0.01 s | none | none measurable |
 | Unit, `web/` | one case more in `problem-messages.spec.ts` | under 0.01 s | none | none measurable |
 
-No client and no end-to-end case. With 25 formats nothing grows: the lock is the repository's, whatever its format. The measurement of
-[database.md](database.md#what-a-save-of-a-repository-waits-for) was run once and is no test.
+No client and no end-to-end case. With 25 formats nothing grows: the lock is the repository's, whatever its format.
 
 ## 419. What telling the wait for a key's row from the operation's own adds (2026-12-28)
 
@@ -9353,3 +9352,19 @@ machine (`darwin/arm64`) with other work running beside it [V].
 | Integration, `backup` | one anchor and one entry more in `TestR_SIG_041_WhatNarrowedTrustIsReplayedIntoARestore` | under 0.1 s of its 0.3 s | two public keys of about 180 bytes | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: an anchor and its replay know no format.
+
+## 499. What the lock of a repository's settings adds (SRF-REPOSAVEGATE-1, 2026-12-29)
+
+A save of a repository waits for who decided by its settings alone (architecture.md Q-ARCH-97070). Measured on the development machine
+(`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/cluster` | `TestR_ARCH_017_TheSettingsLocksAreTakenInOneOrder`; the category in the tests of the lock list and of the source scan | under 0.01 s | numbers | none measurable |
+| Unit, `internal/proxy`; web unit | one case more in `TestR_CUR_011_TheFailureOfAnExchangeInPreciseWords`; one sentence more | under 0.01 s | none | none measurable |
+| Integration, `repository` | `TestR_REPO_011_AChangeWaitsOnlyForWhoDecidedByTheSettings` (five cases, in place of the test of the wait that ran out, 2.1 s), `TestR_REPO_011_WritersAndSavesOfARepositoryNeverWaitInACycle` (publishes, upload starts and saves side by side for 2 s) and the rows of a bulk operation in `TestR_REPO_048_FirstPublishMeetsAConfigurationChange` | 2.4 s, 2.6 s and 0.1 s | a dozen repositories, rows without content | `integration` about 3 s |
+| Integration, `hexremote` | one case: a fill that meets a change of the keys | 0.4 s | one release of under a kilobyte | `integration` that much |
+| Integration, `rpmlocal` | an open upload beside the change of the depth, in a test that exists | under 0.1 s | one row | none measurable |
+| Integration, `deblocal` | an open upload into a new suite beside the change of the architectures, in `TestR_DEB_009_ASuitesArchitecturesAreBounded` | under 1 s | three rows | `integration` under 1 s |
+
+No client and no end-to-end case. With 25 formats nothing grows: the lock is the repository's, whatever its format.

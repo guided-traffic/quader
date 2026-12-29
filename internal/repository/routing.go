@@ -725,9 +725,10 @@ func membershipsOf(rels map[int64]*virtualRel, rows []q.Repository) map[int64]ma
 }
 
 // committedExposure is what the pre-commit step of a first publish reads under the configuration locks and the local repository's
-// row: the row's configuration version and the memberships; the versions of the remote members and the lifecycles of the
-// repositories whose claims the bases record (owners) are read once, under their row locks, when a basis needs them.
+// settings: the row's configuration version and the memberships; the versions of the remote members and the lifecycles of the
+// repositories whose claims the bases record (owners) are read once, under the locks of their settings, when a basis needs them.
 type committedExposure struct {
+	tx          meta.Tx
 	qs          *q.Queries
 	local       int64
 	own         int64
@@ -786,15 +787,19 @@ func (c *committedExposure) confirms(ctx context.Context, b ShadowBasis) (bool, 
 	return c.claimsHeld(ctx, b.claims)
 }
 
-// readRemotes takes the rows of the remote members and of the claims' repositories FOR KEY SHARE, in one statement in id order,
-// once per step, and keeps their versions and whether each is active (HoldExposureRowsForPublish).
+// readRemotes shares the settings of the remote members and of the claims' repositories, in id order and once per step, then reads their
+// rows and keeps their versions and whether each is active (HoldExposureRowsForPublish).
 func (c *committedExposure) readRemotes(ctx context.Context, ids []int64) error {
 	if c.remotes != nil {
 		return nil
 	}
 	ids = append(slices.Clone(ids), c.owners...) // Compact clears the tail, and the caller compares every id it passed
 	slices.Sort(ids)
-	rows, err := c.qs.HoldExposureRowsForPublish(ctx, slices.Compact(ids))
+	ids = slices.Compact(ids)
+	if err := cluster.LockSettings(ctx, c.tx, ids, false, settingsChanging); err != nil {
+		return err
+	}
+	rows, err := c.qs.HoldExposureRowsForPublish(ctx, ids)
 	if err != nil {
 		return err
 	}
@@ -807,7 +812,7 @@ func (c *committedExposure) readRemotes(ctx context.Context, ids []int64) error 
 }
 
 // claimsHeld reports whether every claim that decided the name when the check read it is still stored with the same scope, by a
-// repository that is not being deleted: the delete of that repository takes its row FOR UPDATE, which the step holds FOR KEY SHARE
+// repository that is not being deleted: the delete of that repository takes its settings exclusively, which the step shares
 // (readRemotes), and its own check counts the claims as gone (Q-REPO-530). The caller holds the configuration lock (4, 5), shared or
 // exclusive, which every write of manual claims takes exclusively first.
 func (c *committedExposure) claimsHeld(ctx context.Context, claims []basisClaim) (bool, error) {
@@ -1199,9 +1204,20 @@ type autoClaimCheck struct {
 	checked ShadowBasis
 }
 
+// holdSettings shares the settings of the repository a first publish goes to, to the commit, and then reads its row: an update or a delete
+// of the repository committed before and is read here, or waits for the publish (Q-ARCH-97070). The lock is a statement of its own,
+// because a statement that waited for it would read the row as it was before the change it waited for. It is taken before any lock of
+// the row but the key share the publish's inserts hold.
+func holdSettings(ctx context.Context, tx meta.Tx, qs *q.Queries, rid int64) (q.HoldRepositoryForPublishRow, error) {
+	if err := cluster.LockSettings(ctx, tx, []int64{rid}, false, settingsChanging); err != nil {
+		return q.HoldRepositoryForPublishRow{}, err
+	}
+	return qs.HoldRepositoryForPublish(ctx, rid)
+}
+
 // writeAutoClaim is the pre-commit step of an auto claim that AutoClaim decided to create (Q-ARCH-1118, Q-REPO-285, Q-REPO-624). It
-// takes the configuration locks (lockFirstPublish), the repository's row FOR KEY SHARE, which only the repository's own update and
-// delete wait for, and then reads what the decision and the publish's shadowing check read: the membership and the versions, which
+// takes the configuration locks (lockFirstPublish), the repository's settings shared (holdSettings), which only the repository's own
+// update and delete wait for, and then reads what the decision and the publish's shadowing check read: the membership and the versions, which
 // refuse the publish when they moved (committedExposure.confirms, errExposureChanged), the other repositories' claims when the
 // repository is a member of a virtual repository, and, when the claims version is no longer the one the decision read, the
 // repository's own claims. A decision that no longer holds is meta.ErrConcurrentChange, and the runner runs the publish again. A
@@ -1220,7 +1236,7 @@ func (rt *Routing) writeAutoClaim(ctx context.Context, tx meta.Tx, local Reposit
 	if err := lockFirstPublish(ctx, tx); err != nil {
 		return err
 	}
-	held, err := qs.HoldRepositoryForPublish(ctx, local.rid)
+	held, err := holdSettings(ctx, tx, qs, local.rid)
 	if err != nil {
 		return err
 	}
@@ -1229,7 +1245,7 @@ func (rt *Routing) writeAutoClaim(ctx context.Context, tx meta.Tx, local Reposit
 		return err
 	}
 	committed := &committedExposure{
-		qs: qs, local: local.rid, own: held.ConfigVersion, memberships: memberships, owners: claimOwners(chk.checked),
+		tx: tx, qs: qs, local: local.rid, own: held.ConfigVersion, memberships: memberships, owners: claimOwners(chk.checked),
 	}
 	if ok, err := committed.confirms(ctx, chk.checked); err != nil || !ok {
 		if err == nil {
@@ -1383,9 +1399,9 @@ type exposureCheck struct {
 // confirmExposure confirms, in the publish's pre-commit step, what the shadowing check of a first publish read whose auto claim
 // writes nothing (R-REPO-048, Q-ARCH-1118, Q-REPO-624). The step takes the configuration locks (lockFirstPublish): a change of a
 // virtual repository (it takes (4, 1) exclusively first) and a write of claims (it takes (4, 5) exclusively first) wait for the commit
-// or have committed before. It then takes the repository's row FOR KEY SHARE (HoldRepositoryForPublish), which its own update and
-// delete (FOR UPDATE) wait for, reads the memberships and the versions, and takes the rows of the remote members and of the claims'
-// repositories FOR KEY SHARE in id order, which their updates and deletes wait for. What moved refuses the publish
+// or have committed before. It then shares the repository's settings (holdSettings), which its own update and delete take exclusively,
+// reads the memberships and the versions, and shares the settings of the remote members and of the claims' repositories in id order,
+// which their updates and deletes wait for (Q-ARCH-97070). What moved refuses the publish
 // (errExposureChanged), unless a claim of the repository covers the name now: that claim keeps every remote member from the name,
 // and a write that removes it waits for the commit. Nothing is written, so no ETag moves, and no first publish into the repository
 // waits for another here. The step runs once per transaction and repository, for all its names.
@@ -1413,7 +1429,7 @@ func confirmChecks(ctx context.Context, tx meta.Tx, local Repository, ec *exposu
 	if err := lockFirstPublish(ctx, tx); err != nil {
 		return err
 	}
-	held, err := qs.HoldRepositoryForPublish(ctx, local.rid)
+	held, err := holdSettings(ctx, tx, qs, local.rid)
 	if err != nil {
 		return err
 	}
@@ -1426,7 +1442,7 @@ func confirmChecks(ctx context.Context, tx meta.Tx, local Repository, ec *exposu
 		bases[i] = c.basis
 	}
 	committed := &committedExposure{
-		qs: qs, local: local.rid, own: held.ConfigVersion, memberships: memberships, owners: claimOwners(bases...),
+		tx: tx, qs: qs, local: local.rid, own: held.ConfigVersion, memberships: memberships, owners: claimOwners(bases...),
 	}
 	var own *patSet[struct{}]
 	for _, c := range ec.checks {

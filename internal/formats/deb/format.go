@@ -184,6 +184,9 @@ func (f *Format) Descriptor() formats.Descriptor {
 			// A package is answered from the remote engine's answer; the parse reads an index at its plain path when its by-hash file is
 			// not stored, so the remote can pass packages through (R-REPO-044, Q-DEB-168).
 			PassThrough: slices.Contains(f.classes, formats.Remote),
+			// An upload counts a suite's architectures against deb.architectures in its pre-commit step (R-DEB-009) while its rows hold the
+			// repository's row FOR KEY SHARE: the update of a local repository waits for it, so a new suite and a shorter list cannot both commit.
+			WritesHoldSettings: true,
 		},
 		ContractVersion: formats.ContractVersion,
 		VersionFetch:    formats.FetchAnyFile, // the package file of each architecture is the whole version (R-API-079)

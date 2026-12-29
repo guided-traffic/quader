@@ -103,7 +103,7 @@ func (s *Service) DeleteTx(ctx context.Context, tx meta.Tx, c Caller, name qname
 	if err != nil {
 		return DeleteResult{}, err
 	}
-	rows, err := lockRow(ctx, qs, name)
+	rows, err := lockRow(ctx, tx, qs, name, lockForDeletion)
 	if err != nil {
 		return DeleteResult{}, err
 	}

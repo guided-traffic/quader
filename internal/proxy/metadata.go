@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/object"
+	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -772,6 +773,9 @@ func (f *fetcher) fillLink(resp *http.Response, sp *items.Spooled, prepared Prep
 			return err
 		}
 		if sc, ok := rq.Adapter.(SettingsChecked); ok && sc.ChecksWithSettings() {
+			if err := cluster.LockSettings(ctx, tx, []int64{rem.id}, false, "The settings of the repository are being changed"); err != nil {
+				return err
+			}
 			if _, err := qs.ProxyRepositoryKeyShare(ctx, rem.id); err != nil {
 				return err
 			}

@@ -451,8 +451,8 @@ rows the format read from them, in the transaction of the update (R-REPO-011,
 [Q-REPO-720](../spec/repositories-and-proxy.md#q-repo-720--a-format-declares-the-settings-its-remotes-documents-are-checked-with-their-change-drops-the-documents)):
 Hex's `upstreamRootKeys`, `upstreamPublicKey` and `upstreamRepositoryName`, the settings its descriptor names as `UpstreamEvidence`. A
 failing upstream then answers its failure instead of a stale answer the old key checked; the cached artifacts stay. A fill checked with the
-old keys that commits after the update is refused: its transaction takes the repository's row before the entry and reads the keys again
-([Q-REPO-722](../spec/repositories-and-proxy.md#q-repo-722--the-fill-of-such-a-format-takes-the-repositorys-row-before-the-entry)). The
+old keys that commits after the update is refused: its transaction shares the lock of the repository's settings, which the update takes exclusively, before the entry and reads
+the keys again ([Q-REPO-722](../spec/repositories-and-proxy.md#q-repo-722--the-fill-of-such-a-format-takes-the-repositorys-row-before-the-entry)). The
 catalogue keeps its pages under the keys' values, so its search misses after the change too. Debian's, RPM's and apk's keys check every
 stored index again instead ([Q-REPO-721](../spec/repositories-and-proxy.md#q-repo-721--only-hex-declares-settings-its-documents-are-checked-with)).
 
@@ -624,6 +624,8 @@ freshness without a body or makes the engine fetch ([Q-OCI-81](../spec/formats/o
   slot and the upstream connection until it has its answer, within its caller's part of the slots.
 - [H-5150](../spec/repositories-and-proxy.md#h-5150--a-callers-part-of-the-fetch-slots-is-each-replicas-own): a caller's part of the fetch slots is each
   replica's own, and several callers together fill a repository's share.
+- [H-5218](#h-5218--a-download-that-asked-the-old-upstream-is-stored-after-the-upstreams-address-changed): a download that asked the old
+  upstream is stored after the address changed.
 
 ### H-610 · A hostile upstream can direct the credential to every `sendCredentials` host
 
@@ -844,3 +846,16 @@ nothing and the client keeps the part; a client that joins it with parts of a la
 
 What makes it real: an upstream whose file is refused and later served with other bytes, and a client that does not check the joined file.
 A client that checks it against the file's digest refuses it.
+
+### H-5218 · A download that asked the old upstream is stored after the upstream's address changed
+
+Component: the fill of a remote repository's cache beside an update of `remote.url` (R-REPO-011, R-CUR-011). Subject: the readers of the
+repository. Live today, for every document and file but a Debian remote's release, whose fill holds the row and refuses an answer of an
+address the repository has left. A document of a format whose settings check it (Hex,
+[Q-REPO-720](../spec/repositories-and-proxy.md#q-repo-720--a-format-declares-the-settings-its-remotes-documents-are-checked-with-their-change-drops-the-documents))
+is held to the keys now in force and not to the address. The update records an invalidation of the repository's cache; an entry counts as
+current when it was validated after it. A fill that asked the upstream before the update and stores its answer after it is validated after
+the invalidation, so the answer of the old address is served as current until `metadataTtlSeconds` ends, and a file it stored stays. What
+makes it real: a download that is under way in the moment of the change. What helps: an invalidation of the repository's cache after the
+change, and for a file its removal. What would end it: a fill that stores nothing once the upstream it asked is no longer the
+repository's.

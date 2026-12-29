@@ -37,9 +37,9 @@ SELECT r.version, r.outer_checksum, ((sqlc.arg(outer_checksums)::bytea[])[i])::b
    FOR UPDATE OF r;
 
 -- name: HexRemoteSettings :one
--- The hex member of a remote's settings, read in a fill's transaction (Q-HEX-110). The engine took the repository's row FOR KEY SHARE
--- before the entry (proxy.SettingsChecked): an update of the settings, which locks the row FOR UPDATE, committed before and is read here,
--- or waits for the fill and then drops what it recorded.
+-- The hex member of a remote's settings, read in a fill's transaction (Q-HEX-110). The fill shares the lock of the repository's settings,
+-- which an update takes exclusively, and reads the keys in the statement after it (proxy.SettingsChecked): an update committed before and
+-- is read here, or waits for the fill and then drops what it recorded.
 SELECT COALESCE(config -> 'hex', '{}'::jsonb)::text AS hex
   FROM repositories
  WHERE id = sqlc.arg(repo_id)::bigint;

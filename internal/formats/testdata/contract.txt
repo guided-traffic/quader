@@ -1522,6 +1522,7 @@ catalog.Facts: field UpstreamEvidence []string
 catalog.Facts: field UpstreamPresets []UpstreamPreset
 catalog.Facts: field WholeIndex bool
 catalog.Facts: field Wiki bool
+catalog.Facts: field WritesHoldSettings bool
 catalog.Facts: method BoundPrefixes() []string
 catalog.Facts: method DefaultPreset() (UpstreamPreset, bool)
 catalog.Facts: method PresetAnonymousCeiling(string) int

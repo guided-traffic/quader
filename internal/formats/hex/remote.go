@@ -310,9 +310,10 @@ func (remoteAdapter) OnFill(ctx context.Context, tx formats.Tx, ev formats.FillE
 	return formats.FillByFetchTime, nil
 }
 
-// sameKeys refuses a file checked with other keys than the repository holds now (Q-HEX-110). The engine took the repository's row before
-// the entry (proxy.SettingsChecked, the descriptor's UpstreamEvidence): an update of the keys committed before and is read here, or it
-// waits for this fill and then drops what the fill stored.
+// sameKeys refuses a file checked with other keys than the repository holds now (Q-HEX-110). The fill shares the lock of
+// the repository's settings, which an update takes exclusively, and reads the keys in the statement after it (proxy.SettingsChecked, the
+// descriptor's UpstreamEvidence): an update of the keys committed before and is read here, or it waits for this fill and then drops what
+// the fill stored.
 func sameKeys(ctx context.Context, tx formats.Tx, st Store, repoID int64, used Settings, path string) error {
 	raw, err := st.RemoteSettings(ctx, tx, repoID)
 	if err != nil {

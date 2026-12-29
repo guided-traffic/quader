@@ -56,6 +56,13 @@ const (
 	// confusion): a path and a path that differs from it in case only are checked one after the other. Second key = the id of the
 	// fold's row of lock_names. Taken by LockRepositoryName only.
 	LockGoModuleFold int32 = 8
+	// LockRepositorySettings orders who decides by a repository's settings with who changes them: the pre-commit step of a first
+	// publish (its repository, then the remote members and the claims' repositories its check read) and the fill of a remote whose
+	// documents are checked with settings share it to their commit, a save and a delete of the repository take it exclusively before the
+	// repository's row (R-REPO-011, R-REPO-048, Q-ARCH-97070). A shared request that comes while an exclusive one waits queues behind it, so a save
+	// waits only for the holders it met. Second key = the repository's id. Taken by LockSettings only, and never after a lock of the
+	// same repository's row in FOR SHARE or a stronger mode.
+	LockRepositorySettings int32 = 9
 )
 
 // Object types of LockConfig. A new one gets its name, which the lock diagnostics show, and the words of a wait for it in configObjects
@@ -159,6 +166,43 @@ func LockRepositories(ctx context.Context, tx meta.Tx, locks []RepositoryLock, b
 		}
 		return nil
 	})
+}
+
+// LockSettings takes the lock of the settings (LockRepositorySettings) of the repositories ids, each once and in ascending id order,
+// shared or exclusive, to the end of the transaction. What the caller decides by is read in a later statement: a statement that waited
+// for the lock reads as of its start, before the change it waited for committed. It works through a transaction-mode pooler. busy is the
+// clause a wait that runs out is answered with (postgres.RepositoryWait).
+func LockSettings(ctx context.Context, tx meta.Tx, ids []int64, exclusive bool, busy string) error {
+	keys, err := settingsKeys(ids)
+	if err != nil || len(keys) == 0 {
+		return err
+	}
+	ptx, ok := postgres.Unwrap(tx)
+	if !ok {
+		return errors.New("cluster: the transaction does not come from the PostgreSQL store")
+	}
+	// unnest returns the array's elements in their order, and the lock is taken row by row.
+	stmt := "SELECT pg_advisory_xact_lock_shared($1::int, id) FROM unnest($2::int[]) AS id"
+	if exclusive {
+		stmt = "SELECT pg_advisory_xact_lock($1::int, id) FROM unnest($2::int[]) AS id"
+	}
+	return postgres.RepositoryWait(busy).Take(ctx, func() error {
+		_, err := ptx.Exec(ctx, stmt, LockRepositorySettings, keys)
+		return err
+	})
+}
+
+// settingsKeys are the second keys of the settings' locks of ids: each once, ascending.
+func settingsKeys(ids []int64) ([]int32, error) {
+	keys := make([]int32, 0, len(ids))
+	for _, id := range ids {
+		if id < 1 || id > math.MaxInt32 {
+			return nil, fmt.Errorf("cluster: repository id %d is outside the int4 range of the settings' locks", id)
+		}
+		keys = append(keys, int32(id))
+	}
+	slices.Sort(keys)
+	return slices.Compact(keys), nil
 }
 
 // The waits for the locks keyed by a repository's id or by a name in it. A name's lock may insert the name's row first, whose foreign key

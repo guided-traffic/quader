@@ -604,7 +604,7 @@ func (s *Service) updateTx(ctx context.Context, tx meta.Tx, c Caller, name qname
 	if err != nil {
 		return Stored{}, err
 	}
-	row, projectLevel, err := lockForWrite(ctx, tx, qs, name, pre)
+	row, projectLevel, err := s.lockForWrite(ctx, tx, qs, name, pre)
 	if err != nil {
 		return Stored{}, err
 	}
@@ -724,12 +724,12 @@ func (s *Service) updatedHooks(ctx context.Context, tx meta.Tx, qs *q.Queries, c
 // SHARE before the repository, as a create does and as the lowering of a project's level orders its locks: a repository is never
 // written above a level that is being lowered (R-AUTHZ-033 rule 3, Q-AUTHZ-282). A repository being deleted answers 409, and a
 // version precondition that does not hold answers stale.
-func lockForUpdate(ctx context.Context, qs *q.Queries, name qname.Repo, pre Precondition) (q.Repository, string, error) {
+func (s *Service) lockForUpdate(ctx context.Context, tx meta.Tx, qs *q.Queries, name qname.Repo, pre Precondition) (q.Repository, string, error) {
 	shares, err := shareProject(ctx, qs, name.Project)
 	if err != nil {
 		return q.Repository{}, "", err
 	}
-	rows, err := lockRow(ctx, qs, name)
+	rows, err := lockRow(ctx, tx, qs, name, s.lockForUpdating)
 	if err != nil {
 		return q.Repository{}, "", err
 	}

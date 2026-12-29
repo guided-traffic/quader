@@ -17,6 +17,8 @@ import (
 	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/project"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/test/integration/testenv"
@@ -205,8 +207,8 @@ func TestR_REPO_013_ADeleteWaitsForTheFirstPublishesBelowWhatItChanges(t *testin
 	})
 }
 
-// writeOpen opens a transaction on a connection of its own that stores a package row in the repository and leaves it uncommitted, as a
-// publish holds its repository's row until its commit. The function it returns commits it; the cleanup does when a failure left it open.
+// writeOpen opens a transaction on a connection of its own that stores a package row in the repository and leaves it uncommitted, as an
+// upload holds the repository's row until its commit. The function it returns commits it; the cleanup does when a failure left it open.
 func (e *env) writeOpen(t *testing.T, repoKey string) (commit func()) {
 	t.Helper()
 	ctx := context.Background()
@@ -229,14 +231,24 @@ func (e *env) writeOpen(t *testing.T, repoKey string) (commit func()) {
 	return commit
 }
 
-// TestR_REPO_011_AChangeThatCannotTakeItsRepositoryInTimeSaysSo: the save and the delete of a repository wait for the writes open in it
-// (Q-ARCH-41250), and one that cannot take the repository within the request's statement bound answers 503 repository_busy with
-// Retry-After, never database_timeout, and stores nothing. The bound is 500 ms where the wait is to end; no pause decides an order.
-// Integration tier, about 2 s, a few rows.
-func TestR_REPO_011_AChangeThatCannotTakeItsRepositoryInTimeSaysSo(t *testing.T) {
+// settingsLocks counts the sessions that hold the lock of the repository's settings in the mode (ShareLock, ExclusiveLock), or wait for it.
+func (e *env) settingsLocks(repoKey, mode string, granted bool) int64 {
+	e.t.Helper()
+	return e.scalar(`SELECT count(*) FROM pg_locks l JOIN repositories r ON r.id = l.objid::bigint
+	                  WHERE l.locktype = 'advisory' AND l.classid::bigint = 9 AND l.objsubid = 2
+	                    AND l.database = (SELECT oid FROM pg_database WHERE datname = current_database())
+	                    AND r.key = $1 AND l.mode = $2 AND l.granted = $3`, repoKey, mode, granted)
+}
+
+// TestR_REPO_011_AChangeWaitsOnlyForWhoDecidedByTheSettings: the save and the delete of a repository do not wait for a write that is open in
+// it, wait for a first publish that decided by its settings, go before the first publishes that come after them, and answer 503
+// repository_busy with Retry-After, never database_timeout, when their wait outlasts the request's statement bound (Q-ARCH-97070). The
+// bound is 500 ms where a wait would show; no pause decides an order. Integration tier, about 2 s, a few rows.
+func TestR_REPO_011_AChangeWaitsOnlyForWhoDecidedByTheSettings(t *testing.T) {
 	e := newEnv(t)
 	a := e.newReplica("busy-repository", replicaOpts{poll: 300 * time.Millisecond, catalog: pkgCatalog()})
 	bounded := meta.WithStatementTimeout(context.Background(), 500*time.Millisecond)
+	patient := meta.WithStatementTimeout(context.Background(), 10*time.Second)
 	describe := func(ctx context.Context, key, text string) error {
 		_, err := a.svc.Patch(ctx, caller, qr(key), repository.MatchAny(), mergePatch(`{"description":"`+text+`"}`))
 		return err
@@ -255,64 +267,127 @@ func TestR_REPO_011_AChangeThatCannotTakeItsRepositoryInTimeSaysSo(t *testing.T)
 		}
 	}
 
-	t.Run("R-REPO-011 a save waits for a write that is open in the repository and is stored once the write ends", func(t *testing.T) {
+	t.Run("R-REPO-011 a save and a delete are stored while a write is open in the repository", func(t *testing.T) {
 		a := a.at(t)
 		e := e.at(t)
-		a.mustCreate("busy-wait", "local", "pkgfmt", "")
-		commit := e.writeOpen(t, "busy-wait")
+		a.mustCreate("busy-open", "local", "pkgfmt", "")
+		commit := e.writeOpen(t, "busy-open")
+		if err := describe(bounded, "busy-open", "saved"); err != nil {
+			t.Fatalf("the save beside an open write: %v", err)
+		}
+		if _, err := a.svc.Delete(bounded, caller, qr("busy-open"), false); err != nil {
+			t.Fatalf("the delete beside an open write: %v", err)
+		}
+		if stored(e, "busy-open", `lifecycle = 'deleting' AND config->>'description' = 'saved'`) != 1 {
+			t.Fatal("the save and the delete answered without an error and are not stored")
+		}
+		commit()
+	})
+
+	t.Run("R-REPO-011 a save goes before the first publishes that reach their step after it and is stored once the one it met commits", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
+		a.mustCreate("busy-queue", "local", "pkgfmt", "")
+		first, commit := a.stepHeld(t, "busy-queue", "queue-first")
 		save := make(chan error, 1)
-		go func() {
-			save <- describe(meta.WithStatementTimeout(context.Background(), 5*time.Second), "busy-wait", "saved")
-		}()
-		waitFor(t, "the save waiting for the repository's row", 4*time.Second, func() bool {
-			return e.scalar(`SELECT count(*) FROM pg_locks l JOIN pg_stat_activity s USING (pid) WHERE s.datname = current_database() AND NOT l.granted`) > 0
+		go func() { save <- describe(patient, "busy-queue", "saved") }()
+		waitFor(t, "the save waiting for the publish that decided by the settings", 4*time.Second, func() bool {
+			return e.settingsLocks("busy-queue", "ExclusiveLock", false) == 1
+		})
+		open := make(chan struct{})
+		close(open)
+		second := a.holdPublish("busy-queue", "queue-second", open, nil)
+		waitFor(t, "the second publish waiting behind the save", 4*time.Second, func() bool {
+			select {
+			case <-second.done:
+				t.Fatalf("the second publish passed the waiting save (%v)", second.err)
+			default:
+			}
+			return e.settingsLocks("busy-queue", "ShareLock", false) == 1
 		})
 		commit()
+		<-second.done
+		if stored(e, "busy-queue", `config->>'description' = 'saved'`) != 1 {
+			t.Fatal("the second publish committed before the save that waited longer")
+		}
 		if err := <-save; err != nil {
-			t.Fatalf("the save after the write ended: %v", err)
+			t.Fatalf("the save after the publish it met: %v", err)
 		}
-		if stored(e, "busy-wait", `config->>'description' = 'saved'`) != 1 {
-			t.Fatal("the save answered without an error and the description is not stored")
-		}
-	})
-
-	t.Run("R-REPO-011 a save whose repository stays held, by one write after another, answers repository_busy and stores nothing", func(t *testing.T) {
-		a := a.at(t)
-		e := e.at(t)
-		a.mustCreate("busy-save", "local", "pkgfmt", "")
-		first := e.writeOpen(t, "busy-save")
-		e.writeOpen(t, "busy-save")
-		save := make(chan error, 1)
-		go func() { save <- describe(bounded, "busy-save", "lost") }()
-		// The save waits for the open writes one after the other, each a wait of its own for the database: the bound is of them all.
-		waitFor(t, "the save waiting for the first write", 4*time.Second, func() bool { return e.lockWaits() > 0 || len(save) > 0 })
-		first()
-		wantBusy(t, <-save)
-		if stored(e, "busy-save", `config_version = 1 AND config->>'description' IS DISTINCT FROM 'lost'`) != 1 {
-			t.Fatal("the refused save changed the repository")
+		<-first.done
+		if first.err != nil || second.err != nil {
+			t.Fatalf("the publishes: %v, %v", first.err, second.err)
 		}
 	})
 
-	t.Run("R-REPO-013 a delete whose repository stays held answers repository_busy after one attempt and deletes nothing", func(t *testing.T) {
+	t.Run("R-REPO-013 a save and a delete whose repository stays held answer repository_busy after one attempt and store nothing", func(t *testing.T) {
 		a := a.at(t)
 		e := e.at(t)
-		a.mustCreate("busy-delete", "local", "pkgfmt", "")
-		commit := e.writeOpen(t, "busy-delete")
+		a.mustCreate("busy-held", "local", "pkgfmt", "")
+		held, commit := a.stepHeld(t, "busy-held", "held-pkg")
+		wantBusy(t, describe(bounded, "busy-held", "lost"))
 		attempts := 0
 		remove := func() error {
 			return a.db.InTx(bounded, func(tx meta.Tx) error {
 				attempts++
-				_, err := a.svc.DeleteTx(bounded, tx, caller, qr("busy-delete"), false, nil)
+				_, err := a.svc.DeleteTx(bounded, tx, caller, qr("busy-held"), false, nil)
 				return err
 			})
 		}
 		wantBusy(t, remove())
-		if attempts != 1 || stored(e, "busy-delete", `lifecycle = 'active'`) != 1 {
-			t.Fatalf("%d attempts: want one, and the repository active", attempts)
+		if attempts != 1 || stored(e, "busy-held", `lifecycle = 'active' AND config_version = 1 AND config->>'description' IS DISTINCT FROM 'lost'`) != 1 {
+			t.Fatalf("%d attempts: want one, and the repository as it was", attempts)
 		}
 		commit()
+		<-held.done
+		if held.err != nil {
+			t.Fatalf("the held publish: %v", held.err)
+		}
 		if err := remove(); err != nil {
-			t.Fatalf("the delete after the write ended: %v", err)
+			t.Fatalf("the delete after the publish ended: %v", err)
+		}
+	})
+
+	t.Run("R-REPO-013 a delete that waited while the repository was deleted and created again deletes the new one", func(t *testing.T) {
+		a := a.at(t)
+		e := e.at(t)
+		a.mustCreate("busy-again", "local", "pkgfmt", "")
+		old := e.scalar(`SELECT id FROM repositories WHERE key = 'busy-again'`)
+		tx, err := admin(t, e.db).Begin(patient)
+		if err != nil {
+			t.Fatal(err)
+		}
+		replaced := sync.OnceValue(func() error { return tx.Commit(patient) })
+		t.Cleanup(func() { _ = replaced() })
+		if _, err := tx.Exec(patient, `SELECT pg_advisory_xact_lock(9, $1::int)`, old); err != nil {
+			t.Fatal(err)
+		}
+		attempts := 0
+		done := make(chan error, 1)
+		go func() {
+			done <- a.db.InTx(patient, func(tx meta.Tx) error {
+				attempts++
+				_, err := a.svc.DeleteTx(patient, tx, caller, qr("busy-again"), false, nil)
+				return err
+			})
+		}()
+		waitFor(t, "the delete waiting for the settings", 4*time.Second, func() bool {
+			return e.settingsLocks("busy-again", "ExclusiveLock", false) == 1
+		})
+		if _, err := tx.Exec(patient, `DELETE FROM quader.repositories WHERE id = $1`, old); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tx.Exec(patient, `INSERT INTO quader.repositories (key, format, class, config, project_id)
+			SELECT 'busy-again', 'pkgfmt', 'local', '{}', id FROM quader.project WHERE key = 'it'`); err != nil {
+			t.Fatal(err)
+		}
+		if err := replaced(); err != nil {
+			t.Fatal(err)
+		}
+		if err := <-done; err != nil {
+			t.Fatalf("the delete of the repository created again: %v", err)
+		}
+		if n := stored(e, "busy-again", fmt.Sprintf(`lifecycle = 'deleting' AND id <> %d`, old)); attempts != 2 || n != 1 {
+			t.Fatalf("%d attempts, %d of the new repository marked: want two attempts and the new one marked", attempts, n)
 		}
 	})
 
@@ -328,6 +403,98 @@ func TestR_REPO_011_AChangeThatCannotTakeItsRepositoryInTimeSaysSo(t *testing.T)
 			t.Fatalf("the held publish: %v", held.err)
 		}
 	})
+}
+
+// TestR_REPO_011_WritersAndSavesOfARepositoryNeverWaitInACycle: for 2 s, first publishes with automatic claims into two members of a virtual
+// repository, upload starts and saves of one member and of the virtual repository run side by side, and beside them first publishes into the
+// local member of a second virtual repository and saves of its remote member, whose settings their step shares in its second call. Every one
+// is stored, but a publish whose shadowing check read the remote member before a save is refused, and no transaction is run again for a
+// deadlock or a serialization failure. It holds the order of Q-ARCH-97070: the lock of a repository's settings before its row. Integration
+// tier, about 2.5 s, a few hundred rows.
+func TestR_REPO_011_WritersAndSavesOfARepositoryNeverWaitInACycle(t *testing.T) {
+	e := newEnv(t)
+	m := observability.NewMetrics(meta.RoleWeb)
+	a := e.newReplica("side-by-side", replicaOpts{poll: 300 * time.Millisecond, catalog: pkgCatalog(), metrics: postgres.NewMetrics(m)})
+	ctx := context.Background()
+	a.mustCreate("side-a", "local", "pkgfmt", "")
+	a.mustCreate("side-b", "local", "pkgfmt", "")
+	a.mustCreate("side-v", "virtual", "pkgfmt", `"virtual":{"members":["side-a","side-b"]}`)
+	a.mustCreate("side-c", "local", "pkgfmt", "")
+	a.mustCreate("side-r", "remote", "pkgfmt", "")
+	a.mustCreate("side-w", "virtual", "pkgfmt", `"virtual":{"members":["side-c","side-r"]}`)
+	a.settled(e, "side-a", "side-b", "side-v", "side-c", "side-r", "side-w")
+	id := e.scalar(`SELECT id FROM repositories WHERE key = 'side-a'`)
+
+	end := time.Now().Add(2 * time.Second)
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	done := map[string]int{}
+	loop := func(kind string, step func(n int) error) {
+		wg.Go(func() {
+			for n := 0; time.Now().Before(end); n++ {
+				if err := step(n); err != nil {
+					t.Errorf("%s %d: %v", kind, n, err)
+					return
+				}
+				mu.Lock()
+				done[kind]++
+				mu.Unlock()
+			}
+		})
+	}
+	open := make(chan struct{})
+	close(open)
+	for w, key := range []string{"side-a", "side-a", "side-b"} {
+		loop("publish", func(n int) error {
+			h := a.holdPublish(key, fmt.Sprintf("side-%d-%d", w, n), open, nil)
+			<-h.done
+			return h.err
+		})
+	}
+	loop("publish beside a remote member", func(n int) error {
+		h := a.holdPublish("side-c", fmt.Sprintf("side-c-%d", n), open, nil)
+		<-h.done
+		if ee, ok := errs.As(h.err); ok && ee.Code == errs.CodeShadowCheckUnavailable {
+			return nil // the step took its locks and read a save that committed after the check
+		}
+		return h.err
+	})
+	loop("upload start", func(n int) error {
+		return a.db.InTx(ctx, func(tx meta.Tx) error {
+			ptx, _ := postgres.Unwrap(tx)
+			if err := q.New(ptx).UploadLockRepository(ctx, id); err != nil {
+				return err
+			}
+			_, err := ptx.Exec(ctx, `INSERT INTO packages (repo_id, name, display_name) VALUES ($1, $2, $2)`, id, fmt.Sprintf("upload-%d", n))
+			return err
+		})
+	})
+	for _, key := range []string{"side-a", "side-r", "side-v"} {
+		loop("save of "+key, func(n int) error {
+			_, err := a.svc.Patch(ctx, caller, qr(key), repository.MatchAny(), mergePatch(fmt.Sprintf(`{"description":"save %d"}`, n)))
+			return err
+		})
+	}
+	wg.Wait()
+	for _, kind := range []string{"publish", "publish beside a remote member", "upload start", "save of side-a", "save of side-r", "save of side-v"} {
+		if done[kind] == 0 {
+			t.Errorf("no %s ended in 2 s: %v", kind, done)
+		}
+	}
+	fams, err := m.Registry().Gather()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range fams {
+		if f.GetName() != "quader_db_retries_total" {
+			continue
+		}
+		for _, s := range f.GetMetric() {
+			if l := s.GetLabel(); len(l) == 1 && l[0].GetValue() == "serialization" && s.GetCounter().GetValue() > 0 {
+				t.Errorf("%v transactions ran again for a deadlock or a serialization failure: want none (%v)", s.GetCounter().GetValue(), done)
+			}
+		}
+	}
 }
 
 // TestR_ARCH_019_AWaitForAnotherChangeSaysWhatItWaitedFor: a change that cannot take a lock of Quader's own order within the request's

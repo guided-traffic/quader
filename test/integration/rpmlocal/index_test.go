@@ -112,6 +112,43 @@ func (e *env) holdRow(path string) (release func()) {
 	return release
 }
 
+// besideAnOpenUpload makes a change of the folder depth while another transaction has stored a row in the repository, as an upload that read
+// the old depth: the change waits for it, and does not hold the lock of the repository's settings meanwhile, which a first publish takes
+// before its commit; the two would wait for each other (architecture.md Q-ARCH-97070).
+func (e *env) besideAnOpenUpload(change func() testenv.Answer) testenv.Answer {
+	e.t.Helper()
+	ctx := e.t.Context()
+	conn, err := pgx.Connect(ctx, testenv.PgDSN(e.t, e.st.Database()))
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	e.t.Cleanup(func() { _ = conn.Close(context.Background()) })
+	id := e.st.Number(`SELECT id FROM repositories WHERE key = $1`, repo)
+	tx, err := conn.Begin(ctx)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO quader.packages (repo_id, name, display_name) VALUES ($1, 'open', 'open')`, id); err != nil {
+		e.t.Fatal(err)
+	}
+	answer := make(chan testenv.Answer, 1)
+	go func() { answer <- change() }()
+	testenv.WaitFor(e.t, "the change of the depth waiting for the open upload", 20*time.Second, func() bool {
+		return e.st.Number(`SELECT count(*) FROM pg_locks WHERE NOT granted AND locktype IN ('transactionid', 'tuple')`) > 0
+	})
+	var free bool
+	if err := tx.QueryRow(ctx, `SELECT pg_try_advisory_xact_lock_shared(9, $1::int)`, id).Scan(&free); err != nil {
+		e.t.Fatal(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		e.t.Fatal(err)
+	}
+	if !free {
+		e.t.Error("the change of the depth holds the lock of the settings while it waits for an open upload, whose commit takes it")
+	}
+	return <-answer
+}
+
 // moveWaits waits until the job that moves the packages after a change of the folder depth stands at a row holdRow locked.
 func (e *env) moveWaits() {
 	e.t.Helper()
@@ -543,7 +580,8 @@ func TestR_RPM_012_BuildsUnderLoadAndAStoppedBuild(t *testing.T) {
 }
 
 // TestR_RPM_002_AChangeOfTheFolderDepth: a depth above which a package lies is refused naming how many; a depth that every package
-// allows is saved while the move of the packages waits behind another transaction. Until the move has ended the old root's metadata stand
+// allows is saved, after an upload that read the old one has committed, while the move of the packages waits behind another transaction.
+// Until the move has ended the old root's metadata stand
 // and no build publishes the new root; an upload and a restore go to the new root, and a <NEVRA> that has not moved yet is refused there.
 // Then the new root lists every package, and the old root's files stay until rpm.metadata_keep has passed. A move that fails publishes
 // nothing and says so on the new root, and the next build goes on with it (R-RPM-002, R-RPM-010, R-RPM-012, R-RPM-013). One installation,
@@ -571,7 +609,7 @@ func TestR_RPM_002_AChangeOfTheFolderDepth(t *testing.T) {
 		t.Fatalf("depth 3 = %d %s", a.Status, a.Body)
 	}
 	release := e.holdRow(root + "/hello-1.0-1.noarch.rpm")
-	if a := depth(1); a.Status != http.StatusOK {
+	if a := e.besideAnOpenUpload(func() testenv.Answer { return depth(1) }); a.Status != http.StatusOK {
 		t.Fatalf("depth 1 = %d %s", a.Status, a.Body)
 	}
 	e.moveWaits()

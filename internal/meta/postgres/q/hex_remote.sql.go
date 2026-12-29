@@ -365,9 +365,9 @@ SELECT COALESCE(config -> 'hex', '{}'::jsonb)::text AS hex
  WHERE id = $1::bigint
 `
 
-// The hex member of a remote's settings, read in a fill's transaction (Q-HEX-110). The engine took the repository's row FOR KEY SHARE
-// before the entry (proxy.SettingsChecked): an update of the settings, which locks the row FOR UPDATE, committed before and is read here,
-// or waits for the fill and then drops what it recorded.
+// The hex member of a remote's settings, read in a fill's transaction (Q-HEX-110). The fill shares the lock of the repository's settings,
+// which an update takes exclusively, and reads the keys in the statement after it (proxy.SettingsChecked): an update committed before and
+// is read here, or waits for the fill and then drops what it recorded.
 func (q *Queries) HexRemoteSettings(ctx context.Context, repoID int64) (string, error) {
 	row := q.db.QueryRow(ctx, hexRemoteSettings, repoID)
 	var hex string

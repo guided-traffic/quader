@@ -587,7 +587,7 @@ export function limitSentence(code: string): string | null {
   }
 }
 
-/** Quader's own state: offline, a full spool, a pre-empted run, the database. */
+/** Quader's own state: offline, a full spool, a pre-empted run, the database, a change of the settings. */
 export function serviceSentence(code: string): string | null {
   switch (code) {
     case 'not_cached_offline':
@@ -600,6 +600,8 @@ export function serviceSentence(code: string): string | null {
       return $localize`:@@downloads.why.preempted:A client's fetch took the repository's place for downloads ahead; the download goes on with its next attempt.`;
     case 'database_timeout':
       return $localize`:@@downloads.why.database:The database answered too slowly. A later attempt may succeed.`;
+    case 'repository_busy':
+      return $localize`:@@downloads.why.repository-busy:Quader was busy with the repository at that moment, so the file was not stored. Nothing is wrong with the upstream; a later attempt may succeed.`;
     default:
       return null;
   }

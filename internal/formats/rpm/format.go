@@ -126,6 +126,8 @@ func (f *Format) Descriptor() formats.Descriptor {
 			// (R-RPM-001).
 			OwnershipDefault: catalog.OwnershipEnforce,
 			SettingsSchema:   settingsSchema,
+			// An upload holds the folder depth its root was cut with from its body to its commit (Q-RPM-45).
+			WritesHoldSettings: true,
 		},
 		ContractVersion: formats.ContractVersion,
 		Names:           names{},

@@ -279,6 +279,11 @@ type Facts struct {
 	// its settings, or that holds a stored document to the value now in force itself (Debian's, RPM's and apk's keys, Q-REPO-721).
 	// Register refuses a name that is no member of SettingsSchema, and the list on a format without the class remote.
 	UpstreamEvidence []string
+	// WritesHoldSettings is true for a format whose writes into a local repository read a setting of it in their own transaction, in the
+	// body or in a pre-commit step, and hold the repository's row FOR KEY SHARE on it to their commit (RPM's folder depth, formats/rpm.md
+	// Q-RPM-45; Debian's architectures, formats/debian.md R-DEB-009). An update of such a repository takes the row FOR UPDATE and so waits
+	// for every open write, where another waits only for those that decided by its settings (architecture.md Q-ARCH-97070).
+	WritesHoldSettings bool
 	// RefusedKeys are the repository keys the format's clients read as a part of its protocol, so that a repository of the format
 	// cannot carry one: Conda's subdirs ("noarch", "linux-64"), which conda strips from the end of a channel URL (formats/conda.md
 	// Q-CONDA-18). A repository of the format is not created with one: 422 reserved_name with RefusedKeysReason (R-REPO-002).

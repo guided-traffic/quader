@@ -2,7 +2,12 @@ package repository
 
 import (
 	"context"
+	"slices"
+	"time"
 
+	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -26,11 +31,102 @@ func changing(name qname.Repo) postgres.LockWait {
 	return postgres.RepositoryWait("The repository " + name.String() + " is being changed")
 }
 
-// lockRow locks the row of the repository name FOR UPDATE for its save or its delete; no row when it does not exist.
-func lockRow(ctx context.Context, qs *q.Queries, name qname.Repo) ([]q.Repository, error) {
-	return postgres.TakeRows(ctx, postgres.RepositoryWait("The repository "+name.String()+" is being written to"), func() ([]q.Repository, error) {
+// settingsChanging words the wait of a first publish's step for the settings it decides by, which a save or a delete holds.
+const settingsChanging = "The settings of the repository, or of one served together with it, are being changed"
+
+// rowLock is how a write locks its repository.
+type rowLock int
+
+const (
+	// lockToSave takes the lock of the settings exclusively, then the row FOR NO KEY UPDATE: the write waits for the first publishes'
+	// steps and the fills that decided by the settings, goes before those that come after it, and waits for nobody who only stores
+	// something in the repository.
+	lockToSave rowLock = iota
+	// lockToRemove takes the lock of the settings, then the row FOR UPDATE, which the removal of the row in this transaction needs.
+	lockToRemove
+	// lockWhole takes the row FOR UPDATE and not the lock of the settings: the write waits for every open transaction that stores a row
+	// naming the repository. Who shares the lock of the settings holds the row FOR KEY SHARE too, so the row alone orders the two.
+	lockWhole
+)
+
+// lockRow locks the repository name for a write of its row, in the locks as chooses by its class and format; nil chooses lockToSave. The
+// settings come before the row in every transaction that takes both (Q-ARCH-97070). No row when the repository does not exist.
+func lockRow(ctx context.Context, tx meta.Tx, qs *q.Queries, name qname.Repo, as func(class Class, format string) rowLock) ([]q.Repository, error) {
+	keys, err := qs.RepositoryLockKeys(ctx, q.RepositoryLockKeysParams{Project: name.Project, Key: name.Key})
+	if err != nil || len(keys) == 0 {
+		return nil, err
+	}
+	mode := lockToSave
+	if as != nil {
+		mode = as(Class(keys[0].Class), keys[0].Format)
+	}
+	busy := "The repository " + name.String() + " is being written to"
+	if mode != lockWhole {
+		if err := cluster.LockSettings(ctx, tx, []int64{keys[0].ID}, true, busy); err != nil {
+			return nil, err
+		}
+	}
+	rows, err := postgres.TakeRows(ctx, postgres.RepositoryWait(busy), func() ([]q.Repository, error) {
+		if mode == lockToSave {
+			return qs.LockRepositoryForSave(ctx, q.LockRepositoryForSaveParams{Project: name.Project, Key: name.Key})
+		}
 		return qs.LockRepositoryByName(ctx, q.LockRepositoryByNameParams{Project: name.Project, Key: name.Key})
 	})
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) > 0 && rows[0].ID != keys[0].ID {
+		return nil, errReplaced()
+	}
+	return rows, nil
+}
+
+// lockForDeletion is how a delete locks its repository: a virtual one's row goes in the same transaction, every other delete only marks
+// the row.
+func lockForDeletion(class Class, _ string) rowLock {
+	if class == Virtual {
+		return lockToRemove
+	}
+	return lockToSave
+}
+
+// lockForUpdating is how an update locks its repository: a local one of a format whose writes hold a setting they read in their body
+// (catalog.Facts.WritesHoldSettings) as a whole, because a change of that setting waits for every open write. Such a write shares the
+// lock of the settings only at its commit, so an update that held that lock while it waits for the write would close a cycle.
+func (s *Service) lockForUpdating(class Class, format string) rowLock {
+	if info, ok := s.cat.Lookup(format); ok && info.WritesHoldSettings && class == Local {
+		return lockWhole
+	}
+	return lockToSave
+}
+
+// lockRows locks the repositories of a project that keys name to save them, all their settings and then all their rows in id order.
+func lockRows(ctx context.Context, tx meta.Tx, qs *q.Queries, project string, keys []string) error {
+	ids, err := qs.RepositoryIDsByKeys(ctx, q.RepositoryIDsByKeysParams{Project: project, Keys: keys, UpstreamKeys: []string{}})
+	if err != nil {
+		return err
+	}
+	busy := "A repository of the project " + project + " is being written to"
+	if err := cluster.LockSettings(ctx, tx, ids, true, busy); err != nil {
+		return err
+	}
+	locked, err := postgres.TakeRows(ctx, postgres.RepositoryWait(busy), func() ([]int64, error) {
+		return qs.LockRepositoriesForWrite(ctx, q.LockRepositoriesForWriteParams{Project: project, Keys: keys})
+	})
+	if err != nil {
+		return err
+	}
+	if !slices.Equal(ids, locked) {
+		return errReplaced()
+	}
+	return nil
+}
+
+// errReplaced is a write whose repository was deleted, or created again, between the read of its id and the lock of its row: the
+// settings' lock it holds is another repository's, and the runner runs the write again (meta.ErrConcurrentChange).
+func errReplaced() error {
+	return errs.E(errs.Unavailable, errs.CodeUnavailable, "The repository was deleted or created again while this change locked it; try again.",
+		errs.WithRetryAfter(time.Second), errs.WithCause(meta.ErrConcurrentChange))
 }
 
 // lockReferencing locks the rows of the virtual repositories that list the repository id, called name, and returns them.

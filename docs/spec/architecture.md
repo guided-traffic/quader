@@ -5978,9 +5978,10 @@ connections (Q-ARCH-14).
 | 6 | `deb_remote_coordinates` | the repository's id, as category 5 | Transaction-scoped: the fill of a Debian remote shares it before it records the suites and components a cached file is listed in, the parse of an index takes it exclusively before it writes the same records, so whichever commits second reads the other's rows ([formats/debian.md](formats/debian.md) R-DEB-025); works through a transaction-mode pooler |
 | 7 | `deb_remote_directory` | the id of the directory's row of `lock_names` | Transaction-scoped, exclusive: the writers of one release directory of a Debian remote (the fill of its release documents, their re-verification, the parse and the drop of an index the release lists) run one after the other ([formats/debian.md](formats/debian.md) R-DEB-020, R-DEB-023); works through a transaction-mode pooler |
 | 8 | `go_module_fold` | the id of the fold's row of `lock_names` | Transaction-scoped, exclusive: the commits of the module paths of one fold in a Go repository (a path and one that differs from it in case only) are checked one after the other ([formats/go.md](formats/go.md) R-GO-003, case confusion); works through a transaction-mode pooler |
+| 9 | `repository_settings` | the repository's id, as category 5 | Transaction-scoped, taken in ascending id order in one call (`cluster.LockSettings`) (a batch of R-REPO-014 takes them entry by entry, in the order of the request), before any lock of the repository's row that is stronger than `FOR KEY SHARE`: whoever decided by the settings shares it to the commit (the pre-commit step of a first publish, a fill of a format whose documents are checked with settings), a save and a deletion take it exclusively ([Q-ARCH-97070](#q-arch-97070--the-settings-of-a-repository-have-a-lock-of-their-own)); works through a transaction-mode pooler |
 
 - No category hashes its `objid`: a key that does not fit the `int4` range is bounded where it is
-  made, as the identity of `repositories.id` is for categories 5 and 6. A lock whose subject is a
+  made, as the identity of `repositories.id` is for categories 5, 6 and 9. A lock whose subject is a
   name within a repository (categories 7 and 8) takes the id of the name's row of `lock_names`,
   which the first lock of the name inserts in its transaction (`cluster.LockRepositoryName`,
   [Q-ARCH-1314](#q-arch-1314--a-lock-whose-subject-is-a-name-is-keyed-by-the-id-of-the-names-row)).
@@ -17088,7 +17089,7 @@ sequenceDiagram
   P->>DB: body: package, version, item, format rows
   P->>DB: body: auto claim decided on the committed claims (no lock)
   Note over P,DB: pre-commit step, stage by stage (revised 2026-12-16, Q-REPO-624)
-  P->>DB: work: (4,1) shared, (4,5) shared (exclusive for an auto claim into a virtual member), the repository FOR KEY SHARE
+  P->>DB: work: (4,1) shared, (4,5) shared (exclusive for an auto claim into a virtual member), the lock of its settings shared, the repository FOR KEY SHARE
   P->>DB: work: read memberships and versions, take the remote members FOR KEY SHARE, read the claims that decided the name
   P->>DB: work: what the shadowing check read moved and no claim of the repository covers the name: refuse (503)
   P->>DB: work: an auto claim reads the other claims (a member) and its own (version moved), checks, inserts the claim
@@ -17141,6 +17142,12 @@ answer of an idempotent request that carries the epoch, R-AUTHZ-032). Within a s
 own are done. A row of a later stage is so never held while the transaction waits for one of an earlier stage, and none is held
 across another step's work.
 
+**Revised on 2026-12-29, the settings have a lock of their own
+([Q-ARCH-97070](#q-arch-97070--the-settings-of-a-repository-have-a-lock-of-their-own)).** Where this block orders an update, a delete or a
+bulk write of repositories with the step by the row `FOR UPDATE` against the step's `FOR KEY SHARE`, the lock of the repository's settings
+orders them now: the step shares it before each of those key shares, the change takes it exclusively and then the row `FOR NO KEY UPDATE`,
+several in ascending id order as before.
+
 **Applied in the spec:** R-ARCH-019 (the transactions), R-REPO-023 (the serialisation bullet) and Q-REPO-285, R-DEB-010 ("The job"),
 R-MAL-004 ("At commit"). Code: `meta.ErrConcurrentChange` and `meta.Stage` in [meta.go](../../internal/meta/meta.go), the stages in
 [txstate.go](../../internal/meta/txstate.go), its retry in
@@ -17181,25 +17188,27 @@ carry, a wait that ended as a lock's read as the first request still running.
 | (c) The weak lock for a change that moves no routing, the strong one otherwise | A description never waits | The harmless save is fast | What the change is, is known only under the lock, and raising the lock inside the transaction closes a cycle with a publish that raises the claims version |
 | (d) A gate of its own for the deliberate sharers, the row then `FOR NO KEY UPDATE` | An advisory lock per repository | Ends the incidental wait and keeps the order | Six takers and every lock order proven again: a change of its own, which the measurement speaks for |
 
+**Revised on 2026-12-29:** (d) is built
+([Q-ARCH-97070](#q-arch-97070--the-settings-of-a-repository-have-a-lock-of-their-own)). Of (a) the code and its wording stay, for the wait
+that is left.
+
 **Choice:** (a). The code is a 503, not a 409: nothing is wrong with the request and nothing has to be confirmed, so a client that
 repeats a 503 keeps working.
 
 **Rationale:** PostgreSQL has one key share, so the wait nobody asked for and the one three decisions rest on are the same lock, and
-that order is worth more than a save that never waits. The measurement
-([database.md](../developer/database.md#what-a-save-of-a-repository-waits-for)) shows what is left: beside fills a save hardly waits,
-beside a heavy load of first publishes it can reach its bound. (d) is the remedy for that, and until it is built the answer says what is
-going on and what helps.
+that order is worth more than a save that never waits. Measured on 2026-12-27: beside fills a save hardly waits, beside a heavy load of
+first publishes it can reach its bound. (d) is the remedy for that.
 
 **Built:** on a request, a lock of the write that the database ends by `lock_timeout` or by the request's statement bound
 (`database.request_statement_timeout`) is `repository_busy`. Both ends count: PostgreSQL waits for the holders of a row one after the
 other and `lock_timeout` bounds each of these waits alone, so the wait for several ends at the statement's bound. A job keeps the
-session's bounds and the database's error. It holds for the row of an update, a delete and the writes of the well-known repositories
-(`LockRepositoryByName`, `LockRepositoriesForWrite`), and for the repository locks a virtual repository's save and a delete take before
-it (`lockVirtualSaves`), where such a write meets a first publish into a member; more waits for a change follow it since
+session's bounds and the database's error. It holds for the settings' lock and the row of an update, a delete and the writes of the
+well-known repositories (`lockRow`, `lockRows`), and for the repository locks a virtual repository's save and a delete take before
+them (`lockVirtualSaves`), where such a write meets a first publish into a member; more waits for a change follow it since
 [Q-ARCH-48850](#q-arch-48850--a-change-that-waits-too-long-for-another-one-says-so-in-one-of-two-codes). Code:
 `lockRow` in [busy.go](../../internal/repository/busy.go), `LockWait` in [lockwait.go](../../internal/meta/postgres/lockwait.go).
 **Applied in the spec:** R-ARCH-019, R-REPO-011, R-REPO-013, R-API-009. Tests:
-`TestR_REPO_011_AChangeThatCannotTakeItsRepositoryInTimeSaysSo` (area `repository`), `TestR_ARCH_019_OnlyALockWaitThatRanOutIsBusy` (unit).
+`TestR_REPO_011_AChangeWaitsOnlyForWhoDecidedByTheSettings` (area `repository`), `TestR_ARCH_019_OnlyALockWaitThatRanOutIsBusy` (unit).
 
 ### Q-ARCH-48850 · A change that waits too long for another one says so, in one of two codes
 
@@ -17243,7 +17252,7 @@ the project's or the account's row in a change of it.
 
 | Code | `waitedFor` | What was waited for |
 |---|---|---|
-| `repository_busy` | none | a repository's row (a save, a delete, a move, a change of claims, the virtual repositories a delete detaches, a grant or an account that names the repository), and the repository locks of what is served together with it |
+| `repository_busy` | none | the lock of a repository's settings (Q-ARCH-97070), its row (a save, a delete, a move, a change of claims, the virtual repositories a delete detaches, a grant or an account that names the repository), and the repository locks of what is served together with it |
 | `change_in_progress` | `project` | a change or the deletion of the project |
 | `change_in_progress` | `endpoint_rules` | another write of the endpoint's exposure rules |
 | `change_in_progress` | `virtual_membership`, `auto_claims`, `config_documents`, `bastion_registrations` | the configuration lock of that name |
@@ -17257,6 +17266,84 @@ R-REPO-009, R-REPO-011, R-REPO-013, R-REPO-018, R-REPO-023, R-REPO-060, R-EP-016
 `TestR_ARCH_019_EveryAdvisoryLockWordsItsWait` (unit); `TestR_ARCH_019_AWaitForAnotherChangeSaysWhatItWaitedFor` (area `repository`),
 `TestR_ARCH_019_AGrantThatWaitsForAChangeOfWhatItNamesSaysSo` (area `authz`), a case of `TestR_EP_016_EndpointAndExposureAPI` (area
 `endpoints`); `problem-messages.spec.ts`.
+
+### Q-ARCH-97070 · The settings of a repository have a lock of their own
+
+Status: **Decided by the development agent on 2026-12-29** — selected from the options below; it stands until the owner objects. It
+builds option (d) of [Q-ARCH-41250](#q-arch-41250--a-save-or-a-delete-keeps-waiting-for-the-writes-open-in-its-repository-and-says-so-when-the-wait-runs-out).
+
+Context: a save took the repository's row `FOR UPDATE` and so waited for every transaction that had stored a row in the repository, where
+only two kinds had decided by its settings: a first publish in its pre-commit step and a fill whose documents are checked with settings.
+PostgreSQL has one key share per row, so the wait three decisions rest on and the wait nobody asked for were one lock. The row also has no
+queue, so beside a heavy load of first publishes a save could reach its bound and answer `repository_busy`.
+
+**1. Build it, or leave the wait worded.**
+
+| Option | For | Against |
+|---|---|---|
+| (a) A lock of the settings' own (chosen) | A repository's settings can be changed, and it can be deleted, while much is written to it, when that is needed most | The lock order of a publish is proven again |
+| (b) Leave the answer `repository_busy` | Nothing changes | The wait nobody asked for stays |
+| (c) A longer bound, or a save the UI repeats | Small | The same wait, only longer |
+
+**2. Which lock.**
+
+| Option | For | Against |
+|---|---|---|
+| (a) A new category, (9, the repository's id) (chosen) | Each deliberate key share becomes "the shared lock, then the key share", each `FOR UPDATE` of a save "the exclusive lock, then the row": the orders proven before stand. An advisory lock is granted in the order of its requests, so a save goes before every sharer that asks after it | One statement more in the step of a first publish, a second one below a virtual repository with a remote member, one more in a fill whose documents are checked with settings |
+| (b) The repository lock (5, id) | The step shares its own repository's already | The save of a virtual repository holds it for every member it adds: that member's fills would wait for it; and the step would take the exposure's locks after its own, out of the ascending order |
+| (c) The row, `FOR SHARE` for the sharers | No new lock | Two first publishes that hold the share and then raise the claims version wait for each other; and a row has no queue |
+
+**3. A format whose writes hold a setting to their commit.** An RPM upload reads the folder depth in its body and holds the row `FOR KEY
+SHARE` to its commit ([formats/rpm.md](formats/rpm.md) Q-RPM-45); a change of the depth takes the row `FOR UPDATE`. A Debian upload counts
+a suite's architectures against `deb.architectures` in its pre-commit step ([formats/debian.md](formats/debian.md) R-DEB-009); a suite it
+creates is in no row the save reads.
+
+| Option | For | Against |
+|---|---|---|
+| (a) An update of a local repository of such a format (`WritesHoldSettings` of its facts, [ADR-950](../decisions.md#adr-950--a-format-says-that-its-writes-hold-a-setting-of-the-repository-from-their-body-on)) takes the row `FOR UPDATE` alone, as before (chosen) | One lock, one order; every sharer still holds the key share, so the row orders them all | A save of a local RPM or Debian repository still waits for its open uploads |
+| (b) The settings' lock, then the row raised when the depth changes | A description passes | An upload that is a first publish asks for the settings' lock in its step while the update holds it and waits for that upload's key share: a cycle |
+| (c) The upload shares the settings' lock from its body on | The queue holds for RPM too | The upload would hold it before `(4, 5)` and the repository locks, the reverse of a delete that detaches: an order of its own to prove |
+
+**Choice:** (a) in each: a lock of the settings' own, keyed by the repository's id, and RPM's and Debian's local updates as before.
+
+| Transaction | Takes, in this order |
+|---|---|
+| Pre-commit step of a first publish | `(4, 5)`, the repository locks (5), **its repository's settings shared**, the row `FOR KEY SHARE`; **the settings of the remote members and of the claims' repositories shared**, their rows `FOR KEY SHARE`; in the next stage the row by the raise of the claims version |
+| Fill whose documents are checked with settings | **the settings shared**, the row `FOR KEY SHARE`, the entry |
+| Update, delete of a local or remote repository, retiring a well-known one | the project; for a virtual repository `(4, 1)` and the repository locks (5); **the settings exclusively**; the row `FOR NO KEY UPDATE` |
+| Several repositories of the project `upstream` | the project, **the settings of all exclusively**, their rows `FOR NO KEY UPDATE`, each in id order |
+| Delete of a virtual repository | as an update, the row `FOR UPDATE`: it removes the row, for which every key share has to end |
+| Update of a local RPM or Debian repository | the project, the row `FOR UPDATE` |
+| A batch of updates or deletes (R-REPO-014) | the project; then each entry in the order of the request, with the locks of an update or a delete of its own. Across entries nothing is in id order; a cycle with another writer ends by PostgreSQL's deadlock check and a second run ([R-ARCH-019](#r-arch-019--database-access-connection-naming-and-budget)) |
+
+The delete of a local RPM or Debian repository marks it as every other does: the removal of the row waits for every write.
+
+**Rationale:** nothing that worked before takes a lock it did not take, except where it says "I decided by these settings".
+
+- The lock of the settings comes before any lock of the same row stronger than `FOR KEY SHARE`, in every transaction that takes both.
+- The step of a first publish takes the settings' locks in two calls, its own repository's and then those of the remote members and the
+  claims' repositories; the order of the queue is promised for each call. Where two steps each wait in the second call behind a save, and
+  each save waits for the other step, PostgreSQL's deadlock check decides after `deadlock_timeout`: it lets a step pass a save, or it ends
+  one transaction, which the runner runs again.
+- It is a statement of its own and the settings are read in the next one: under `READ COMMITTED` a statement that waited reads the row as
+  it was when the statement began.
+- The sharers keep their key share, so a move, a replay, a change of RPM's depth and the removal of a row stay ordered with them.
+- A sharer that comes while a save waits or runs, waits for it: for the moment a save takes. One whose wait runs out answers
+  `repository_busy`; a remote's download names it as Quader's own and tries again (R-CUR-011). A download the queue's job runs carries no
+  request's bound: its wait ends at `database.session.lock_timeout` and is recorded as `database_timeout`, Quader's own and tried again
+  alike.
+- An update finds the repository's id by its name before it can lock it. A row that carries another id then (deleted and created again in
+  between) runs the transaction again.
+
+**Applied in the spec:** R-ARCH-017, R-REPO-011, R-REPO-013, R-REPO-023, R-OPS-026, Q-ARCH-1118, Q-REPO-624, Q-REPO-722. Code:
+`LockSettings` in [locks.go](../../internal/cluster/locks.go); `lockRow` and `lockRows` in [busy.go](../../internal/repository/busy.go);
+`holdSettings` and `readRemotes` in [routing.go](../../internal/repository/routing.go); `fillLink` in
+[metadata.go](../../internal/proxy/metadata.go). Tests: `TestR_REPO_011_AChangeWaitsOnlyForWhoDecidedByTheSettings`,
+`TestR_REPO_011_WritersAndSavesOfARepositoryNeverWaitInACycle` and `TestR_REPO_048_FirstPublishMeetsAConfigurationChange` (area
+`repository`), a fill against a change of the keys (area `hexremote`), `TestR_RPM_002_AChangeOfTheFolderDepth` (area `rpmlocal`),
+`TestR_DEB_009_ASuitesArchitecturesAreBounded` (area `deblocal`),
+`TestR_ARCH_017_TheSettingsLocksAreTakenInOneOrder` (unit). What a save waits for:
+[database.md](../developer/database.md#what-a-save-of-a-repository-waits-for).
 
 ### Q-ARCH-1129 · The Terraform provider builds its own HTTP client
 

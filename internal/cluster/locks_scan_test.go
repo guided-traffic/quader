@@ -92,8 +92,8 @@ type lockViolation struct{ file, call, why string }
 // database half of its snapshot, internal/meta/postgres/backup_snapshot.go
 // (Q-BAK-23), and in the transaction-scoped shared locks of locks.go, which the
 // pre-commit step of a first publish takes (LockConfigObjectShared,
-// LockRepositories, Q-REPO-624) and a Debian remote's fill takes
-// (LockRepositoryKey).
+// LockRepositories, LockSettings, Q-REPO-624), a Debian remote's fill
+// (LockRepositoryKey) and a fill checked with settings (LockSettings) take.
 func checkAdvisoryCalls(file string, src string) []lockViolation {
 	var out []lockViolation
 	for _, c := range advisoryCalls(src) {
@@ -117,7 +117,7 @@ func checkAdvisoryCalls(file string, src string) []lockViolation {
 		case categoryLiteral.MatchString(first):
 			n, _ := strconv.Atoi(first)
 			switch int32(n) {
-			case LockLease, LockMigration, LockConfig, LockRepository, LockDebRemoteCoordinates, LockDebRemoteDirectory, LockGoModuleFold:
+			case LockLease, LockMigration, LockConfig, LockRepository, LockDebRemoteCoordinates, LockDebRemoteDirectory, LockGoModuleFold, LockRepositorySettings:
 			case LockFetchRetired:
 				bad("category 2 is retired and never reused")
 			default:
@@ -207,6 +207,7 @@ func TestAdvisoryLockCategories(t *testing.T) {
 			"SELECT pg_advisory_xact_lock($1::int, id)::text FROM lock_names WHERE name = 'it''s'",
 			"SELECT pg_advisory_xact_lock(6, sqlc.arg(repo_id)::int)",
 			"SELECT pg_advisory_xact_lock(8, l.id)",
+			"SELECT pg_advisory_xact_lock($1::int, id) FROM unnest($2::int[]) AS id",
 		}
 		for _, src := range good {
 			if v := checkAdvisoryCalls("internal/x/x.go", src); len(v) != 0 {
@@ -294,8 +295,8 @@ func isBackupExportCode(file string) bool {
 	return strings.HasPrefix(file, "internal/backup/") || file == "internal/meta/postgres/backup_snapshot.go"
 }
 
-// isSharedConfigLock reports whether call is a transaction-scoped shared lock of locks.go: LockConfigObjectShared's and
-// LockRepositories'.
+// isSharedConfigLock reports whether call is a transaction-scoped shared lock of locks.go: LockConfigObjectShared's,
+// LockRepositories', LockRepositoryKey's and LockSettings'.
 func isSharedConfigLock(file, call string) bool {
 	return strings.HasSuffix(file, "internal/cluster/locks.go") && strings.HasPrefix(strings.ToLower(call), "pg_advisory_xact_lock_shared(")
 }

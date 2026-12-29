@@ -17816,6 +17816,30 @@ behind each format's data port: a table, a statement and a backup class per form
 **Spec:** [api-and-ui.md](spec/api-and-ui.md) R-UI-221, R-API-029; [architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-010;
 [formats/debian.md](spec/formats/debian.md) R-DEB-3980.
 
+### ADR-950 · A format says that its writes hold a setting of the repository from their body on
+
+**Status:** Decided by the development agent on 2026-12-29, building package SRF-REPOSAVEGATE-1
+([Q-ARCH-97070](spec/architecture.md#q-arch-97070--the-settings-of-a-repository-have-a-lock-of-their-own)); it stands until the owner
+objects. An addition: `ContractVersion` stays 40.
+
+**Context.** An update of a repository takes the lock of its settings and does not wait for the writes open in the repository. An RPM
+upload reads the folder depth in its body and holds the repository's row to its commit, so a change of the depth has to wait for it; an
+update that held the lock of the settings meanwhile would wait for an upload that waits for it. A Debian upload counts the architectures
+of a suite against `deb.architectures` in its pre-commit step, while its rows hold the row to the commit; a suite it creates has no row a
+save could wait on.
+
+**Decision.** `catalog.Facts` gains `WritesHoldSettings`. An update of a local repository of a format that sets it takes the row
+`FOR UPDATE` alone and waits for every open write.
+
+**Consequences.** RPM and Debian set it; no other format's own code reads a setting inside its write's transaction after it holds the row.
+The evaluation for vulnerabilities, which every format's write runs, reads settings there
+([H-5213](security/vulnerability-scanning.md#h-5213--a-version-stored-while-the-repositorys-scanning-settings-change-keeps-its-evaluation-under-the-old-ones)).
+`internal/formats/testdata/contract.txt` records the field. Not chosen: the name of the format in `internal/repository`; the lock raised by
+the format's hook, which closes the cycle.
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-017; [repositories-and-proxy.md](spec/repositories-and-proxy.md)
+R-REPO-011; [formats/rpm.md](spec/formats/rpm.md) Q-RPM-45; [formats/debian.md](spec/formats/debian.md) R-DEB-009.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -18493,10 +18517,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-524 questions on [spec/architecture.md](spec/architecture.md).
+525 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 524 questions</summary>
+<summary>Q-ARCH: 525 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19024,6 +19048,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-72520](spec/architecture.md#q-arch-72520--the-readings-have-a-budget-of-their-own-of-128-mib) | The readings have a budget of their own of 128 MiB | Decided by the development agent on 2026-12-28 | (a). | — |
 | [Q-ARCH-80570](spec/architecture.md#q-arch-80570--a-callers-read-of-a-repository-is-a-value-a-rendition-key-can-carry) | A caller's read of a repository is a value a rendition key can carry | Decided by the development agent on 2026-12-28 | (a). | [ADR-944](#adr-944--a-read-scope-states-a-callers-read-of-a-repository-as-a-value), [ADR-947](#adr-947--a-read-scope-seals-the-marks-a-format-makes-of-its-own) |
 | [Q-ARCH-88660](spec/architecture.md#q-arch-88660--the-fingerprint-of-a-read-set-is-made-with-a-key-of-the-installation) | The fingerprint of a read set is made with a key of the installation | Decided by the development agent on 2026-12-28 | (a). | [ADR-944](#adr-944--a-read-scope-states-a-callers-read-of-a-repository-as-a-value), [ADR-947](#adr-947--a-read-scope-seals-the-marks-a-format-makes-of-its-own) |
+| [Q-ARCH-97070](spec/architecture.md#q-arch-97070--the-settings-of-a-repository-have-a-lock-of-their-own) | The settings of a repository have a lock of their own | Decided by the development agent on 2026-12-29 | (a) in each: a lock of the settings' own, keyed by the repository's id, and RPM's and Debian's local updates as before. | [ADR-950](#adr-950--a-format-says-that-its-writes-hold-a-setting-of-the-repository-from-their-body-on) |
 
 </details>
 
@@ -23971,7 +23996,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-42](spec/formats/rpm.md#q-rpm-42--a-package-is-uploaded-under-rpms-file-name) | A package is uploaded under rpm's file name | Decided by the development agent on 2026-12-17 while building RPM-4 | (a) The file name must be `<name>-<version>-<release>.<arch>.rpm` of the header; any other `422 rpm_file_name` naming the right one | — |
 | [Q-RPM-43](spec/formats/rpm.md#q-rpm-43--a-row-goes-with-its-item-triggers-mark-its-root) | A row goes with its item; triggers mark its root | Decided by the development agent on 2026-12-17 while building RPM-4 | (a), as `apk_packages` keeps its rows with its items (Q-APK-25). | — |
 | [Q-RPM-44](spec/formats/rpm.md#q-rpm-44--an-attached-document-is-a-row-of-its-root-read-as-metadata) | An attached document is a row of its root, read as metadata | Decided by the development agent on 2026-12-17 while building RPM-5 | (a) A row of `rpm_root_files` per root and name with its bytes (at most 16 MiB), its SHA-256 and its upload time; a trigger marks the root; `GET` and `HEAD` are a `Metadata` route of every class, `PUT` an `Upload` and `DELETE` a `Delete` of the local class | — |
-| [Q-RPM-45](spec/formats/rpm.md#q-rpm-45--a-change-of-the-folder-depth-is-checked-and-applied-in-the-repositorys-update) | A change of the folder depth is checked and applied in the repository's update | Decided by the development agent on 2026-12-17 while building RPM-5 | (a) A repository hook in the update's transaction takes the repository's row `FOR UPDATE`, refuses with `409 rpm_depth_conflict` (a package above the depth, two live packages of one `<NEVRA>` in a new root, an attached document), or moves every row to its new root with its `primary` entry's location rewritten and enqueues the build; an upload's commit takes the row `FOR KEY SHARE` and refuses with `409 rpm_depth_conflict` when the depth it read is not the row's | — |
+| [Q-RPM-45](spec/formats/rpm.md#q-rpm-45--a-change-of-the-folder-depth-is-checked-and-applied-in-the-repositorys-update) | A change of the folder depth is checked and applied in the repository's update | Decided by the development agent on 2026-12-17 while building RPM-5 | (a) A repository hook in the update's transaction takes the repository's row `FOR UPDATE`, refuses with `409 rpm_depth_conflict` (a package above the depth, two live packages of one `<NEVRA>` in a new root, an attached document), or moves every row to its new root with its `primary` entry's location rewritten and enqueues the build; an upload's commit takes the row `FOR KEY SHARE` and refuses with `409 rpm_depth_conflict` when the depth it read is not the row's | [ADR-950](#adr-950--a-format-says-that-its-writes-hold-a-setting-of-the-repository-from-their-body-on) |
 | [Q-RPM-46](spec/formats/rpm.md#q-rpm-46--a-root-that-a-change-of-the-depth-left-is-retired-then-dropped) | A root that a change of the depth left is retired, then dropped | Decided by the development agent on 2026-12-17 while building RPM-5 | (a) The build marks the old root retired and keeps its last generation served for `rpm.metadata_keep`; then one publication removes its files and its row; the index state lists only the roots at the depth | — |
 | [Q-RPM-47](spec/formats/rpm.md#q-rpm-47--a-build-publishes-each-root-in-a-snapshot-and-a-transaction-of-its-own) | A build publishes each root in a snapshot and a transaction of its own | Decided by the development agent on 2026-12-17 while building RPM-5 | (a) The build lists the due roots, then reads, renders, signs and publishes each root in a snapshot and a transaction of its own | — |
 | [Q-RPM-48](spec/formats/rpm.md#q-rpm-48--modulesyaml-takes-module-translations-as-well) | `modules.yaml` takes module translations as well | Decided by the development agent on 2026-12-17 while building RPM-5 | (a) `modulemd`, `modulemd-defaults`, `modulemd-obsoletes` and `modulemd-translations` | — |

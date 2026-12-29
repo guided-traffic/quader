@@ -27,13 +27,14 @@ const (
 	LockCategoryDebRemoteCoordinates = "deb_remote_coordinates"
 	LockCategoryDebRemoteDirectory   = "deb_remote_directory"
 	LockCategoryGoModuleFold         = "go_module_fold"
+	LockCategoryRepositorySettings   = "repository_settings"
 )
 
 // LockCategories are the names of the categories the diagnostics show, in the order of their numbers.
 func LockCategories() []string {
 	return []string{
 		LockCategoryLease, LockCategoryMigration, LockCategoryConfig, LockCategoryRepository, LockCategoryDebRemoteCoordinates,
-		LockCategoryDebRemoteDirectory, LockCategoryGoModuleFold,
+		LockCategoryDebRemoteDirectory, LockCategoryGoModuleFold, LockCategoryRepositorySettings,
 	}
 }
 
@@ -68,8 +69,8 @@ var configObjects = map[int32]configObject{
 // LockItem is one held or awaited advisory lock.
 type LockItem struct {
 	Category string
-	// Key is the lease's registered name, the configuration object's name, the repository's id of a repository lock and of a Debian
-	// remote's coordinates, "<repository id>:<name>" of the lock of a name (a Debian remote's release directory, a Go module path's
+	// Key is the lease's registered name, the configuration object's name, the repository's id of a repository lock, of the lock of
+	// a repository's settings and of a Debian remote's coordinates, "<repository id>:<name>" of the lock of a name (a Debian remote's release directory, a Go module path's
 	// fold), or the migration lock's second key (the step, "0"); an unregistered number, or a name whose row is not committed yet (its
 	// first lock) or gone, is shown as its digits.
 	Key string
@@ -176,6 +177,8 @@ func lockItemOf(r q.ListAdvisoryLocksRow) (LockItem, bool) {
 		it.Category = LockCategoryRepository
 	case LockDebRemoteCoordinates:
 		it.Category = LockCategoryDebRemoteCoordinates
+	case LockRepositorySettings:
+		it.Category = LockCategoryRepositorySettings
 	case LockDebRemoteDirectory, LockGoModuleFold:
 		it.Category = LockCategoryDebRemoteDirectory
 		if category == LockGoModuleFold {

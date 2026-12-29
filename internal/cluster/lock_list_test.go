@@ -10,7 +10,7 @@ import (
 )
 
 // TestR_OPS_026_ALockIsNamedWithItsReplicaAndClass holds how a row of pg_locks becomes an item of the lock diagnostics: the category
-// and key by name (a repository lock's key is the repository's id, a name's lock is keyed by its repository's id and name, or its number when
+// and key by name (the key of a repository's lock and of its settings' lock is the repository's id, a name's lock is keyed by its repository's id and name, or its number when
 // the row of lock_names is gone), the replica and class from application_name, the wait's start only for a waiter, the retired fetch category
 // and an unknown one not shown, and a lease's heldSince found under a replica name application_name cut. Unit tier, milliseconds, no data.
 func TestR_OPS_026_ALockIsNamedWithItsReplicaAndClass(t *testing.T) {
@@ -63,6 +63,11 @@ func TestR_OPS_026_ALockIsNamedWithItsReplicaAndClass(t *testing.T) {
 		{
 			q.ListAdvisoryLocksRow{Category: 8, Object: 5, Pid: 15, Granted: true},
 			LockItem{Category: "go_module_fold", Key: "5", PID: 15, Granted: true},
+			true,
+		},
+		{
+			q.ListAdvisoryLocksRow{Category: 9, Object: 4711, Pid: 16, WaitStart: wait, ApplicationName: "quader:quader-web-1:main"},
+			LockItem{Category: "repository_settings", Key: "4711", Replica: "quader-web-1", Class: "main", PID: 16, WaitStart: wait.Time},
 			true,
 		},
 		{q.ListAdvisoryLocksRow{Category: 2, Object: 5, Granted: true}, LockItem{}, false},

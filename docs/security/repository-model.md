@@ -256,10 +256,10 @@ The routing above is the same for everybody; the engine ([virtual.md](../develop
   |---|---|---|
   | A member list that lists L, before or after the change | the members of each virtual repository with a remote member | the change takes the repository locks of the virtual repository, of those above it and of the members it adds exclusively; the step shares those of L and of the virtual repositories above L (Q-REPO-624) |
   | A virtual repository's patterns, pin rules or switch | its `config_version` | the same: every update of a virtual repository takes its own repository lock and those above it exclusively |
-  | L's own patterns | L's `config_version` | the update takes L `FOR UPDATE` |
-  | A remote member switched on (R-REPO-068, or `disabled` cleared) | the member's `config_version` | the update takes the member `FOR UPDATE`; the step takes it `FOR KEY SHARE` |
+  | L's own patterns | L's `config_version` | the update takes the lock of L's settings exclusively; the step shares it (Q-ARCH-97070) |
+  | A remote member switched on (R-REPO-068, or `disabled` cleared) | the member's `config_version` | the same lock of the member |
   | A claim of another repository that decided the name, removed or narrowed | its pattern and scope | `PutClaims` and the replay of claims take `(4, 5)` exclusively first; the step shares it, before L's row |
-  | The repository whose claim decided the name, deleted | that it is not being deleted | the delete takes the repository `FOR UPDATE`; the step takes it `FOR KEY SHARE`, with the remote members in id order |
+  | The repository whose claim decided the name, deleted | that it is not being deleted | the same lock of that repository; the step shares it with the remote members' in id order |
   | L's own claim that covered the name, removed | L's claims, when nothing else holds | `PutClaims` takes L `FOR NO KEY UPDATE` |
 
   A version moves with every write of a configuration, also one that leaves the routing as it was, and a replica's snapshot follows a

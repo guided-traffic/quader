@@ -2333,7 +2333,8 @@ repository hooks inside it. An upload reads the depth when it starts and commits
 | (c) Refuse a change of the depth while the repository holds packages | No move at all | A repository grown at depth 0 cannot split by release and architecture without re-uploading every package |
 
 **Choice:** (a). The attached documents are refused rather than moved, because a group file of `el10/x86_64` is not the group file of
-`el10`. **Applied in the spec:** R-RPM-002, R-RPM-009.
+`el10`. An update of a local RPM repository takes the row `FOR UPDATE` from its start, where another format's waits for less
+([Q-ARCH-97070](../architecture.md#q-arch-97070--the-settings-of-a-repository-have-a-lock-of-their-own)). **Applied in the spec:** R-RPM-002, R-RPM-009.
 
 ### Q-RPM-46 · A root that a change of the depth left is retired, then dropped
 

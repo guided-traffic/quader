@@ -335,7 +335,7 @@ func lockForCreate(ctx context.Context, tx meta.Tx, qs *q.Queries, project strin
 // repository locks of lockVirtualSave when it is a virtual one (Q-REPO-583, Q-REPO-624). The class is read without a lock: it never
 // changes, and a repository deleted and created again as a virtual one between this read and the row's lock takes the locks once the
 // row is locked.
-func lockForWrite(ctx context.Context, tx meta.Tx, qs *q.Queries, name qname.Repo, pre Precondition) (q.Repository, string, error) {
+func (s *Service) lockForWrite(ctx context.Context, tx meta.Tx, qs *q.Queries, name qname.Repo, pre Precondition) (q.Repository, string, error) {
 	ids, err := qs.VirtualRepositoryID(ctx, q.VirtualRepositoryIDParams{Project: name.Project, Key: name.Key})
 	if err != nil {
 		return q.Repository{}, "", err
@@ -349,7 +349,7 @@ func lockForWrite(ctx context.Context, tx meta.Tx, qs *q.Queries, name qname.Rep
 			return q.Repository{}, "", err
 		}
 	}
-	row, level, err := lockForUpdate(ctx, qs, name, pre)
+	row, level, err := s.lockForUpdate(ctx, tx, qs, name, pre)
 	if err != nil || virtual && row.ID == ids[0] || Class(row.Class) != Virtual {
 		return row, level, err
 	}

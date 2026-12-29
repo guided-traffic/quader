@@ -200,6 +200,7 @@ func TestR_CUR_011_TheFailureOfAnExchangeInPreciseWords(t *testing.T) {
 			{"populate", errs.E(errs.Forbidden, errs.CodePopulateNotPermitted, "x"), want{remotecuration.ClassGateRefused, remotecuration.StepGate, errs.CodePopulateNotPermitted, 0}},
 			{"not found", errs.E(errs.NotFound, errs.CodeNotFound, "x"), want{remotecuration.ClassUpstreamNotFound, remotecuration.StepStatus, errs.CodeNotFound, 0}},
 			{"object store", errs.E(errs.Unavailable, errs.CodeObjectStoreUnavail, "x"), want{remotecuration.ClassStorage, remotecuration.StepStore, errs.CodeObjectStoreUnavail, 0}},
+			{"change of the settings", errs.E(errs.Unavailable, errs.CodeRepositoryBusy, "x"), want{remotecuration.ClassStorage, remotecuration.StepStore, errs.CodeRepositoryBusy, 0}},
 			{"offline", errs.E(errs.NotFound, errs.CodeNotCachedOffline, "x"), want{remotecuration.ClassCircuitOpen, remotecuration.StepRequest, errs.CodeNotCachedOffline, 0}},
 			{"circuit", circuitWait(5 * time.Second), want{remotecuration.ClassCircuitOpen, remotecuration.StepRequest, "circuit_open", 0}},
 			{"spool", &BackgroundWait{Reason: WaitSpoolBusy, After: time.Second}, want{remotecuration.ClassStorage, remotecuration.StepStore, "spool_busy", 0}},

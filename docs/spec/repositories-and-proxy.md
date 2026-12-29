@@ -658,7 +658,7 @@ Priority: **MVP** · Covers: REPO-054, RMT-002, API-054
 |---|---|
 | Request | `PATCH /api/v1/projects/{projectKey}/repositories/{repoKey}` with `Content-Type: application/merge-patch+json` ([RFC 7396](https://www.rfc-editor.org/rfc/rfc7396)); or `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}` with a complete document (omitted settings revert to defaults). `If-Match: "<config_version>"` required (428 without it; `If-Match: *` for a deliberate blind write). |
 | Success | 200, new `ETag`, body: the stored document plus `warnings` |
-| Errors | 400; 401; 403; 404; 409 managed by configuration as code ([R-OPS-029](operations-and-observability.md)); 409 `shadowing_unconfirmed` without the confirmation of its names in `confirmShadowing` (R-REPO-048 "Configuration changes"); 412 `precondition_failed` with `currentEtag` ([api-and-ui.md](api-and-ui.md) R-API-009); 422 (R-REPO-008); 428 `precondition_required`; 503 `repository_busy` with `Retry-After` when the writes open in the repository did not end in time ([Q-ARCH-41250](architecture.md#q-arch-41250--a-save-or-a-delete-keeps-waiting-for-the-writes-open-in-its-repository-and-says-so-when-the-wait-runs-out)), 503 `change_in_progress` when a change of the project or of another virtual repository did not ([Q-ARCH-48850](architecture.md#q-arch-48850--a-change-that-waits-too-long-for-another-one-says-so-in-one-of-two-codes)) |
+| Errors | 400; 401; 403; 404; 409 managed by configuration as code ([R-OPS-029](operations-and-observability.md)); 409 `shadowing_unconfirmed` without the confirmation of its names in `confirmShadowing` (R-REPO-048 "Configuration changes"); 412 `precondition_failed` with `currentEtag` ([api-and-ui.md](api-and-ui.md) R-API-009); 422 (R-REPO-008); 428 `precondition_required`; 503 `repository_busy` with `Retry-After` when the writes that decided by the settings did not commit in time ([Q-ARCH-97070](architecture.md#q-arch-97070--the-settings-of-a-repository-have-a-lock-of-their-own)), 503 `change_in_progress` when a change of the project or of another virtual repository did not ([Q-ARCH-48850](architecture.md#q-arch-48850--a-change-that-waits-too-long-for-another-one-says-so-in-one-of-two-codes)) |
 | Permission | as create (R-REPO-009); the authorization members (`cacheFillAction`, `packageOwnership`, `ownershipDomain`, `hideExistence`) per [R-AUTHZ-012](authorization.md); a session's write that raises a level or widens needs a recent sign-in, 401 `reauthentication_required` ([Q-AUTHZ-1300](authorization.md#q-authz-1300--a-repository-write-that-widens-asks-for-a-recent-sign-in-inside-the-write)) |
 
 - Merge-patch semantics: arrays (members, patterns, headers, pin rules) are replaced as a whole;
@@ -691,9 +691,16 @@ Priority: **MVP** · Covers: REPO-054, RMT-002, API-054
   [formats/debian.md](formats/debian.md) R-DEB-026, [formats/rpm.md](formats/rpm.md) R-RPM-021,
   [formats/conda.md](formats/conda.md) R-CONDA-018). A member of the document counts as one that alters what is served unless it
   is proven not to.
-- An update and a delete wait for the writes that are open in the repository (a publish, a fill), whose checks rest on its settings.
-  One that cannot take the repository within `database.request_statement_timeout` MUST answer 503 `repository_busy` with
-  `Retry-After` and store nothing (Q-ARCH-41250).
+- An update and a delete wait for the writes that decided by the repository's settings and are about to commit: a first publish in its
+  pre-commit step (R-REPO-048), a fill whose documents are checked with settings (Q-REPO-720). They go before every such write that
+  comes after them. They do not wait for a transaction only because it stores something in the repository (Q-ARCH-97070). They still
+  wait for a transaction that holds the repository's row for a reason of its own, among them: a grant or an account being written, a change of its
+  claims or keys, the save of a virtual repository that lists it, the start of an upload, a row of the download queue, the clean-up of
+  a remote's cache, a Debian remote's fill while it records a release. Two wait for every write open in the repository: the update of a
+  local repository whose uploads hold a setting to their commit (RPM's folder depth, [formats/rpm.md](formats/rpm.md) Q-RPM-45;
+  Debian's architectures, [formats/debian.md](formats/debian.md) R-DEB-009) and the delete of a virtual repository, which removes its
+  row. One whose wait passes `database.request_statement_timeout` MUST answer 503
+  `repository_busy` with `Retry-After` and store nothing (Q-ARCH-41250).
 - `PUT` never creates a repository; a missing key answers 404.
 - A repository of the project `upstream` takes a merge patch of the members an administrator sets (R-REPO-069) and answers 422
   with the reason `managed` at every other member it changes; its `PUT` answers 409 `managed_by_product`.
@@ -793,7 +800,7 @@ Priority: **MVP** · Covers: REPO-063, RMT-002, API-063
 - The delete of a virtual repository, and the delete with `detach=true` of a repository that virtual repositories list, take the
   locks of the saves they stand for before the repository's row, as a save does: the lock of virtual membership, then the
   repository locks of the deleted virtual repository, or of every virtual repository that lists the deleted one, and of the virtual
-  repositories above it, exclusively. A first publish below what the delete changes commits before the delete reads, or waits for
+  repositories above it, exclusively. The lock of the repository's own settings follows, as in an update (R-REPO-011). A first publish below what the delete changes commits before the delete reads, or waits for
   its commit
   ([Q-REPO-624](#q-repo-624--the-first-publishes-into-one-repository-share-their-checks-and-raise-the-claims-version-last)).
 - **The names its claims kept.** A local repository whose claims decide names in virtual repositories (a `global` claim in every
@@ -1744,7 +1751,7 @@ patterns.
   automatic claims, never their list.
   In the publish's pre-commit step the claim takes the configuration lock of the auto claims (`(4, 5)`, R-ARCH-017) shared,
   the repository locks (category 5) of the repository shared and of the virtual repositories of its format above it
-  exclusively, and the repository's row `FOR KEY SHARE`; under them it reads again what a commit changed since the decision,
+  exclusively, the lock of the repository's settings (category 9) shared and the repository's row `FOR KEY SHARE`; under them it reads again what a commit changed since the decision,
   the repository's membership included, and inserts the claim. The repository's `claims_version` is raised after that, in the stage of the pre-commit step that takes
   the rows every write into the repository takes, last before the change log; there the automatic claims are counted again when other
   first publishes raised the version since the step read it and the limit could be passed. A decision that such a commit
@@ -15001,8 +15008,10 @@ under the row the last.
 **Rationale:** the queue was the row, and each guarantee it carried now has the lock made for it. A change of a virtual repository
 takes `(4, 1)` exclusively before any row, so it committed before a step that shares it or waits for the commit. A write of claims
 takes `(4, 5)` exclusively first, so no claim of any repository changes between a step's read and its commit; an auto claim into a
-virtual member takes it exclusively as before, so two of one name see each other. The repository's update and delete take its row
-`FOR UPDATE`, which the step's key share orders. The limit is checked on the count the step reads with its version; between that
+virtual member takes it exclusively as before, so two of one name see each other. The repository's update and delete take the lock of
+its settings exclusively, which the step shares (since 2026-12-29,
+[Q-ARCH-97070](architecture.md#q-arch-97070--the-settings-of-a-repository-have-a-lock-of-their-own); before, the row `FOR UPDATE` against
+the step's key share). The limit is checked on the count the step reads with its version; between that
 read and the raise only other first publishes add claims, one per raise of the version, so the raise counts the claims again only when
 those could pass the limit, and a count above it runs the publish again. A pre-commit step now names its stage (R-ARCH-019,
 [Q-ARCH-1118](architecture.md#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there)):
@@ -16042,7 +16051,8 @@ Context: the update locks the repository's row and then deletes the entries; a f
 | (b) The update skips locked entries | No new lock | A fill that is then refused leaves the old document in place |
 | (c) Every fill of every format | Uniform | A statement per fill where nothing needs it |
 
-**Choice:** (a). **Applied in the spec:** R-REPO-011.
+**Choice:** (a). Since 2026-12-29 the fill shares the lock of the repository's settings before that key share, and the update takes it
+exclusively ([Q-ARCH-97070](architecture.md#q-arch-97070--the-settings-of-a-repository-have-a-lock-of-their-own)). **Applied in the spec:** R-REPO-011.
 
 ### Q-REPO-723 · A constant answer reads no credential
 

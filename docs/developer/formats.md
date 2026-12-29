@@ -368,7 +368,7 @@ when the format has one (storage.md R-STOR-045, Q-STOR-787). A Debian index stor
 `OnItemsRemoved` of the file part ([deb/remote_rows.go](../../internal/formats/deb/remote_rows.go)). An update that changes a setting the
 format names in `Facts.UpstreamEvidence` reaches it too, through `remotecache.DropDocuments` in the update's transaction, with every
 document of the remote and `RemovedDocuments.Evidence` set: the format drops as well what it keeps beside the documents that the old value
-checked (Hex's key lists), and the fills of such a format take the repository's row before the entry (`proxy.SettingsChecked`,
+checked (Hex's key lists), and the fills of such a format share the lock of the repository's settings and take its row before the entry (`proxy.SettingsChecked`,
 repositories-and-proxy.md Q-REPO-720, Q-REPO-722).
 
 ```mermaid

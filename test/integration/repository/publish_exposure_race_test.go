@@ -18,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/wellknown"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // heldPublish is a first publish of a name whose transaction stays open: its body writes the package with one live version
@@ -389,8 +390,7 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 		a.mustCreate("cfg-own-remote", "remote", "pkgfmt", "")
 		a.mustCreate("cfg-own-v", "virtual", "pkgfmt", `"virtual":{"members":["cfg-own-local","cfg-own-remote"]}`)
 		a.settled(e, "cfg-own-local", "cfg-own-remote", "cfg-own-v")
-		// The change commits between the check and the transaction: once the body runs, the update waits for the row the body
-		// holds FOR KEY SHARE. The body here is the publish's without the hold.
+		// The change commits between the check and the transaction. The body here is the publish's without the hold.
 		repo, err := a.reader.ByName(ctx, qr("cfg-own-local"))
 		must(t, err)
 		checked := a.publishChecked(repo, "cfg-own-pkg")
@@ -604,11 +604,11 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 		asked(t, meets(t, "cfg-onew-local", "cfg-onew-pkg", switchOn("cfg-onew")), "cfg-onew-pkg")
 	})
 
-	// The pre-commit step of a first publish takes the remote members FOR KEY SHARE in id order. A bulk operation over the presets
-	// that took them FOR UPDATE in key order could hold one the step wants while waiting for one the step holds, a cycle PostgreSQL
-	// breaks only after its deadlock timeout by aborting one side. Held at the preset of the lower id, the bulk holds no other row
+	// The pre-commit step of a first publish shares the settings of the remote members in id order. A bulk operation over the presets
+	// that took them exclusively in key order could hold one the step wants while waiting for one the step holds, a cycle PostgreSQL
+	// breaks only after its deadlock timeout by aborting one side. Held at the preset of the lower id, the bulk holds no other lock
 	// of the pair, whose key comes first.
-	t.Run("R-REPO-048 the bulk operations of the project upstream take their rows in the order of a first publish's pre-commit step", func(t *testing.T) {
+	t.Run("R-REPO-048 the bulk operations of the project upstream take the locks of the settings in the order of a first publish's pre-commit step", func(t *testing.T) {
 		a := a.at(t)
 		e := e.at(t)
 		a.preset("cfg-lock-b")
@@ -617,31 +617,53 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 			return e.scalar(`SELECT r.id FROM repositories r JOIN project p ON p.id = r.project_id WHERE p.key = $1 AND r.key = $2`, wellknown.ProjectKey, key)
 		}
 		low, high := id("cfg-lock-b"), id("cfg-lock-a")
-		for name, bulk := range map[string]func() error{
-			"Switch all on": a.switchAllOn,
-			"Set the level of all": func() error {
+		level := func(level string) func() error {
+			return func() error {
 				return a.db.InTx(ctx, func(tx meta.Tx) error {
-					_, _, err := a.svc.SetAllUpstreamVisibilityTx(ctx, tx, caller, "private")
+					_, _, err := a.svc.SetAllUpstreamVisibilityTx(ctx, tx, caller, level)
 					return err
 				})
-			},
-		} {
-			release := a.holdRow(low, "FOR KEY SHARE") // as the step of a publish whose basis holds that member
+			}
+		}
+		for name, bulk := range map[string]func() error{"Switch all on": a.switchAllOn, "Set the level of all": level("private")} {
+			// as the step of a publish whose basis holds that member
+			release := testenv.HoldLocks(t, e.db, `SELECT pg_advisory_xact_lock_shared(9, $1::int)`, low)
 			answer := make(chan error, 1)
 			go func() { answer <- bulk() }()
-			waitFor(t, name+" waiting for the held row", 10*time.Second, func() bool {
+			waitFor(t, name+" waiting for the held settings", 10*time.Second, func() bool {
 				return e.scalar(`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`) > 0
 			})
-			taken := a.db.InTx(ctx, func(tx meta.Tx) error {
-				ptx, _ := postgres.Unwrap(tx)
-				_, err := ptx.Exec(ctx, `SELECT id FROM repositories WHERE id = $1 FOR UPDATE NOWAIT`, high)
-				return err
-			})
+			free := e.scalar(`SELECT pg_try_advisory_xact_lock_shared(9, $1::int)::int`, high)
 			release()
 			<-answer // what the bulk answers is the other subtests'; the order of its locks is this one's
-			if taken != nil {
-				t.Fatalf("%s holds the preset of the higher id while it waits for the one of the lower id: %v", name, taken)
+			if free != 1 {
+				t.Fatalf("%s holds the settings of the preset of the higher id while it waits for those of the lower id", name)
 			}
+		}
+
+		// Then the rows, in id order as well and after the settings of both.
+		release := testenv.HoldLocks(t, e.db, `SELECT 1 FROM quader.repositories WHERE id = $1 FOR SHARE`, low)
+		answer := make(chan error, 1)
+		go func() { answer <- level("internal")() }()
+		waitFor(t, "the bulk waiting for the held row", 10*time.Second, func() bool {
+			return e.scalar(`SELECT count(*) FROM pg_locks WHERE NOT granted AND locktype IN ('transactionid', 'tuple')`) > 0
+		})
+		settings := e.settingsLocks("cfg-lock-a", "ExclusiveLock", true) + e.settingsLocks("cfg-lock-b", "ExclusiveLock", true)
+		free := a.db.InTx(ctx, func(tx meta.Tx) error {
+			ptx, _ := postgres.Unwrap(tx)
+			_, err := ptx.Exec(ctx, `SELECT id FROM repositories WHERE id = $1 FOR SHARE NOWAIT`, high)
+			return err
+		})
+		release()
+		err := <-answer
+		if free != nil {
+			t.Fatalf("the bulk holds the row of the preset of the higher id while it waits for that of the lower id: %v", free)
+		}
+		if settings != 2 {
+			t.Fatalf("the bulk holds the settings of %d of 2 presets while it waits for a row", settings)
+		}
+		if err != nil {
+			t.Fatalf("the bulk after the held row was released: %v", err)
 		}
 	})
 
