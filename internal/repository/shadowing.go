@@ -20,12 +20,12 @@ import (
 // The shadowing check of a configuration change (R-REPO-048 "Configuration changes", Q-REPO-502). The check of a first publish
 // runs in the virtual engine; a configuration change can make the same shadowing without a publish: a local repository added to a
 // virtual repository with remote members, a remote member added or switched on beside a local one (a well-known repository of the
-// project upstream too), the patterns of a virtual or local repository widened, a local repository whose exact claims join a
-// virtual repository in which another repository's claim decided those names, and a claim removed or narrowed that kept a name to
-// its repository, also by the delete of that repository (Q-REPO-530). The write computes, in its own transaction, the names of the local members that the change lets another member
-// serve beside them or lets them serve in front of what served them; whether a remote member serves a name is asked outside every
-// transaction (ShadowGuard), and the write then runs again with the answers. It goes through only with the caller's
-// confirmation, and each confirmed name is audited.
+// project upstream too), a virtual repository switched on, the patterns of a virtual or local repository widened, a local repository
+// whose exact claims join a virtual repository in which another repository's claim decided those names, and a claim removed or
+// narrowed that kept a name to its repository, also by the delete of that repository (Q-REPO-530). The write computes, in its own
+// transaction, the names of the local members that the change lets another member serve beside them or lets them serve in front of what
+// served them; whether a remote member serves a name is asked outside every transaction (ShadowGuard), and the write then runs again
+// with the answers. It goes through only with the caller's confirmation, and each confirmed name is audited.
 
 // maxShadowRounds bounds the runs of a write: a run that finds a question the answers lack (a name another write added while the
 // guard asked) asks again, and the last run asks nothing and counts what is open as unchecked. A question is asked once per change;
@@ -409,14 +409,7 @@ func (s *Service) shadowCandidates(ctx context.Context, qs *q.Queries, base *sha
 		if !ok || !info.PinsAndClaims || !info.PackageNames || v.virt == nil || v.Disabled || v.Lifecycle != Active {
 			continue
 		}
-		// The virtual repository as it was, also while it was switched off: switching it on again restores the routing its
-		// members had, which was decided then.
-		var prev *Repository
-		if before != nil {
-			if b, ok := before.byID(v.rid); ok && b.virt != nil {
-				prev = &b
-			}
-		}
+		prev := routedBefore(before, v.rid)
 		for _, l := range v.virt.members {
 			if l.Class != Local || l.takesNoPart() {
 				continue
@@ -441,6 +434,19 @@ func (s *Service) shadowCandidates(ctx context.Context, qs *q.Queries, base *sha
 		}
 	}
 	return out, nil
+}
+
+// routedBefore is the virtual repository id as the snapshot before the change holds it, nil where it had no routing then: a create, and
+// one that took no part. A virtual repository that is off is in no exposure set and no change of it asks, so it displaced nothing, and
+// switching it on is checked as its creation with its members is (Q-REPO-8390).
+func routedBefore(before *snapshot, id int64) *Repository {
+	if before == nil {
+		return nil
+	}
+	if b, ok := before.byID(id); ok && b.virt != nil && b.TakesPart() {
+		return &b
+	}
+	return nil
 }
 
 // shadowVirtuals lists the virtual repositories of sc once each, in order, with the changed repository that brought each in.

@@ -2045,6 +2045,11 @@ any upstream request.
 A remote member that is disabled is in no pair, whoever disabled it: an administrator, the switch of a well-known repository (R-REPO-072) or
 the replay of a restore (R-REPO-061). A first publish beside it is not compared with it, and the change that enables it asks for the names
 published meanwhile (Configuration changes, H-10).
+A virtual repository that is disabled is in no pair either, whoever disabled it: an administrator or the replay of a restore (R-REPO-061).
+While it is off, a first publish into one of its members is not compared for it, and a change of its members, patterns, pin rules or claims
+asks nothing for it; the change that switches it on asks for each name a local member holds in front of a remote member, or of a repository
+whose claim would decide the name without that member, as its creation with those members would
+([Q-REPO-8390](#q-repo-8390--a-virtual-repository-that-is-switched-on-is-asked-about-as-one-created-with-its-members)).
 
 **Whether R serves n.** Decided without regard to the caller and without the cache-fill check
 (R-AUTHZ-008), on the canonical path of n's package document, which the format registers
@@ -2194,7 +2199,7 @@ members of a virtual repository hold when the change can move that virtual repos
 
 | Change | What it shadows |
 |---|---|
-| A local repository added to a virtual repository with remote members, or a virtual repository created with both | Each held name that a remote member serves |
+| A local repository added to a virtual repository with remote members, a virtual repository created with both, or one that lists both switched on | Each held name that a remote member serves |
 | A remote member added, or switched on again, also a well-known repository of the project `upstream`; the patterns or pin rules of the virtual repository, or a local member's patterns, widened | Each held name that a remote member now serves beside the local one |
 | A local repository whose exact claim of a name joins a virtual repository where another repository's claim covers it | The name: the more specific claim now decides it (no question to a remote member) |
 | A claim removed, or narrowed from `global` to `members` (`PUT …/claims`, R-REPO-023) | Each held name it covered that a remote member now serves beside the local one; each name another local member now serves where the claim decided it (no question) |
@@ -2221,8 +2226,9 @@ sequenceDiagram
   would resolve it from without that member: a remote member (also one the member's own exact claim now leaves out, the usual case
   with `autoClaim`), or another repository whose claim decides it there. What the member displaced before the change was decided
   then, by the check of its publish or an earlier change, and is not asked again, unless a remote member serves the name beside it
-  now and did not before (a claim that kept it out is gone). Switching a virtual repository itself on again restores routing it had
-  and asks nothing.
+  now and did not before (a claim that kept it out is gone). A virtual repository that was disabled before the change displaced nothing
+  then: switching it on is checked as its creation with its members is, also for names that were confirmed before it was switched off
+  ([Q-REPO-8390](#q-repo-8390--a-virtual-repository-that-is-switched-on-is-asked-about-as-one-created-with-its-members)).
 - A write of claims looks at the virtual repositories that list the repository and, where the lost claim was `global`, at every
   virtual repository of the format, and only at the names a lost pattern covers; a delete looks at the same, for all the repository's
   claims, and at the virtual repositories its detach takes it out of. **Switch all on** asks once, over the names of every
@@ -17975,6 +17981,29 @@ asked about.
 **Applied in the spec:** R-REPO-048 "Configuration changes", Q-REPO-45760, H-10; [formats/alpine.md](formats/alpine.md) R-APK-019, H-4036;
 [formats/conda.md](formats/conda.md) R-CONDA-016, H-4110; [storage.md](storage.md) Q-STOR-8240.
 
+### Q-REPO-8390 · A virtual repository that is switched on is asked about as one created with its members
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-SHADOWVIRTUALENABLE-1) — selected from the options below; it stands
+until the owner objects. **Built:** `routedBefore` of [shadowing.go](../../internal/repository/shadowing.go). Tests:
+`TestR_REPO_048_AVirtualRepositorySwitchedOnIsAskedAsOneCreated` and
+`TestR_REPO_048_TheBasisOfAFirstPublishHoldsADisabledVirtualRepository` (unit), the subtest of a virtual repository switched on in
+`TestR_REPO_048_ConfigurationChangesThatShadowAskFirst` (integration).
+
+Context: the check of a configuration change compares the routing before the change with the routing after it (Q-REPO-502). A virtual
+repository that is disabled serves nobody and is in no exposure set (R-REPO-048), so nothing asks for it while it is off, but it keeps its
+members and rules. What counts as its routing before the change that switches it on decides what that change asks.
+
+| Option | For | Against |
+|---|---|---|
+| (a) It had none: switching it on is checked as its creation with its members, each held name of a local member that a remote member resolves beside it or that another repository's claim decided (chosen) | One rule for whatever is switched on; nothing to store; the bounds, the list and the confirmation that exist | Names confirmed before it was switched off are listed again; a large local member's names beyond the probe bound are confirmed unchecked at every enabling |
+| (b) A disabled virtual repository stays in the exposure set, and its changes ask while it is off | Enabling asks nothing | First publishes are refused, and upstreams asked, for a repository that serves nobody, for as long as it stays off; a virtual repository the replay of a restore closed is compared with a member list that awaits a look |
+| (c) Ask only for what came after it was switched off | Only new names are listed | A record of what was confirmed, or a time that a change of members made meanwhile does not have; a table |
+| (d) Ask nothing at the enabling and say so | Nothing to build | A change that shadows without the decision of Q-REPO-502 |
+
+**Choice:** (a). A virtual repository that was disabled before the write has no routing before it. An update that leaves it disabled, and
+switching it off, ask nothing. A nested virtual repository that is switched on is asked about for itself and for those above it. **Applied
+in the spec:** R-REPO-048 "Exposure set" and "Configuration changes", H-10.
+
 ## What this does not cover
 
 ### H-4 · Malicious content from a legitimate upstream
@@ -18069,6 +18098,11 @@ remains, live with the MVP:
   whose indexes stand beside the packages has the directories of the held names read then, with the remote's stored settings
   ([Q-REPO-8360](#q-repo-8360--a-configuration-change-has-the-directories-of-the-held-names-read-with-the-remotes-stored-settings)). What
   that check cannot ask is confirmed unchecked.
+- **A disabled virtual repository is asked about when it is switched on.** A virtual repository that is disabled is in no exposure set,
+  whether an administrator disabled it or the replay of a restore closed it (R-REPO-061), and a change of its members, patterns, pin rules
+  or claims asks nothing while it is off. The change that switches it on asks for every name its local members hold in front of its remote
+  members, as its creation would ([Q-REPO-8390](#q-repo-8390--a-virtual-repository-that-is-switched-on-is-asked-about-as-one-created-with-its-members)),
+  within that check's bounds. What that check cannot ask is confirmed unchecked.
 - **Existence oracle.** The 403 `shadows_remote_package` tells a `deploy` holder that some remote
   member of a containing virtual repository serves a name, also when it cannot read that remote (a
   private partner registry, for example). Names leak; contents and remote keys do not, as in H-7.

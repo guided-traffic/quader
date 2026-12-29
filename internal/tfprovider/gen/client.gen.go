@@ -5624,7 +5624,7 @@ type ClientInterface interface {
 	// `remote.url`, a further extra host, a weaker `signatures`, `malware` or `vulnerabilities`, a further Bastion. It is asked when every
 	// other rule has passed, and nothing is stored (R-AUTHZ-033, Q-AUTHZ-1300).
 	// A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
-	// claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
+	// claim (a local repository added beside remote members, a remote member added or switched on, a virtual repository switched on, patterns widened, a local
 	// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
 	// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
 	// read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half
@@ -5652,7 +5652,7 @@ type ClientInterface interface {
 	// `remote.url`, a further extra host, a weaker `signatures`, `malware` or `vulnerabilities`, a further Bastion. It is asked when every
 	// other rule has passed, and nothing is stored (R-AUTHZ-033, Q-AUTHZ-1300).
 	// A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
-	// claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
+	// claim (a local repository added beside remote members, a remote member added or switched on, a virtual repository switched on, patterns widened, a local
 	// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
 	// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
 	// read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half
@@ -6682,7 +6682,7 @@ func (c *Client) GetRepository(ctx context.Context, projectKey ProjectKey, repoK
 // `remote.url`, a further extra host, a weaker `signatures`, `malware` or `vulnerabilities`, a further Bastion. It is asked when every
 // other rule has passed, and nothing is stored (R-AUTHZ-033, Q-AUTHZ-1300).
 // A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
-// claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
+// claim (a local repository added beside remote members, a remote member added or switched on, a virtual repository switched on, patterns widened, a local
 // repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
 // stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
 // read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half
@@ -6720,7 +6720,7 @@ func (c *Client) UpdateRepositoryWithBody(ctx context.Context, projectKey Projec
 // `remote.url`, a further extra host, a weaker `signatures`, `malware` or `vulnerabilities`, a further Bastion. It is asked when every
 // other rule has passed, and nothing is stored (R-AUTHZ-033, Q-AUTHZ-1300).
 // A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
-// claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
+// claim (a local repository added beside remote members, a remote member added or switched on, a virtual repository switched on, patterns widened, a local
 // repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
 // stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
 // read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half
@@ -9500,7 +9500,7 @@ type ClientWithResponsesInterface interface {
 	// `remote.url`, a further extra host, a weaker `signatures`, `malware` or `vulnerabilities`, a further Bastion. It is asked when every
 	// other rule has passed, and nothing is stored (R-AUTHZ-033, Q-AUTHZ-1300).
 	// A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
-	// claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
+	// claim (a local repository added beside remote members, a remote member added or switched on, a virtual repository switched on, patterns widened, a local
 	// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
 	// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
 	// read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half
@@ -9528,7 +9528,7 @@ type ClientWithResponsesInterface interface {
 	// `remote.url`, a further extra host, a weaker `signatures`, `malware` or `vulnerabilities`, a further Bastion. It is asked when every
 	// other rule has passed, and nothing is stored (R-AUTHZ-033, Q-AUTHZ-1300).
 	// A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
-	// claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
+	// claim (a local repository added beside remote members, a remote member added or switched on, a virtual repository switched on, patterns widened, a local
 	// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
 	// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
 	// read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half
@@ -14885,7 +14885,7 @@ func (c *ClientWithResponses) GetRepositoryWithResponse(ctx context.Context, pro
 // `remote.url`, a further extra host, a weaker `signatures`, `malware` or `vulnerabilities`, a further Bastion. It is asked when every
 // other rule has passed, and nothing is stored (R-AUTHZ-033, Q-AUTHZ-1300).
 // A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
-// claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
+// claim (a local repository added beside remote members, a remote member added or switched on, a virtual repository switched on, patterns widened, a local
 // repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
 // stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
 // read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half
@@ -14919,7 +14919,7 @@ func (c *ClientWithResponses) UpdateRepositoryWithBodyWithResponse(ctx context.C
 // `remote.url`, a further extra host, a weaker `signatures`, `malware` or `vulnerabilities`, a further Bastion. It is asked when every
 // other rule has passed, and nothing is stored (R-AUTHZ-033, Q-AUTHZ-1300).
 // A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
-// claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
+// claim (a local repository added beside remote members, a remote member added or switched on, a virtual repository switched on, patterns widened, a local
 // repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
 // stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
 // read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half

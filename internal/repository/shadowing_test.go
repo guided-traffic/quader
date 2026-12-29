@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"log/slog"
 	"slices"
 	"strings"
 	"testing"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -159,5 +161,94 @@ func TestR_REPO_048_ARemoteMemberIsAskedAsItIsStored(t *testing.T) {
 	}
 	if !off.Disabled {
 		t.Error("the stored row itself was switched on")
+	}
+}
+
+// The repositories of shadowRows: outer lists inner, a virtual repository over a local and a remote member, and a remote member of its own.
+const (
+	rowLocal, rowRemote, rowOther, rowInner, rowOuter int64 = 1, 2, 3, 10, 11
+)
+
+// shadowRows is a snapshot of those repositories with the virtual repositories of off switched off and the pin rules of inner.
+func shadowRows(off []int64, pins ...relPin) *snapshot {
+	sr := snapshotRows{projects: map[string]string{"": "it"}, rels: map[int64]*virtualRel{
+		rowInner: {members: []relRef{{rowLocal, "team-local"}, {rowRemote, "upstream"}}, pins: pins},
+		rowOuter: {members: []relRef{{rowInner, "inner"}, {rowOther, "other"}}},
+	}}
+	add := func(id int64, key string, class Class) {
+		cfg := "{}"
+		if slices.Contains(off, id) {
+			cfg = `{"disabled":true}`
+		}
+		sr.rows = append(sr.rows, q.Repository{ID: id, Key: key, Format: "npmlike", Class: string(class), Config: []byte(cfg), Lifecycle: string(Active), ConfigVersion: 7})
+	}
+	add(rowLocal, "team-local", Local)
+	add(rowRemote, "upstream", Remote)
+	add(rowOther, "other", Remote)
+	add(rowInner, "inner", Virtual)
+	add(rowOuter, "outer", Virtual)
+	snap, _ := buildSnapshot(sr, npmCatalog(), slog.New(slog.DiscardHandler))
+	return snap
+}
+
+// R-REPO-048, Q-REPO-8390: a virtual repository that was disabled before a change had no routing then, so switching it on asks about the
+// names its local members hold as its creation with those members does; one that was on asks nothing where nothing else changed.
+func TestR_REPO_048_AVirtualRepositorySwitchedOnIsAskedAsOneCreated(t *testing.T) {
+	on := []int64{}
+	pinned := relPin{patterns: []string{"left-pad"}, members: []relRef{{rowLocal, "team-local"}}}
+	claimed := []q.ListNamespaceClaimsRow{{RepoID: rowLocal, Format: "npmlike", Pattern: "left-pad", Source: SourceManual, Scope: ScopeMembers}}
+	const inner, outer = "inner: upstream", "outer: upstream other"
+	for _, c := range []struct {
+		name          string
+		before, after *snapshot
+		claims        []q.ListNamespaceClaimsRow
+		want          []string
+	}{
+		{"created", nil, shadowRows([]int64{rowOuter}), nil, []string{inner}},
+		{"switched on", shadowRows([]int64{rowInner, rowOuter}), shadowRows([]int64{rowOuter}), nil, []string{inner}},
+		{"on before and after", shadowRows(on), shadowRows(on), nil, nil},
+		{"a nested one switched on asks for itself and for the one above it", shadowRows([]int64{rowInner}), shadowRows(on), nil, []string{inner, outer}},
+		{"switched on, a claim of the local member covers the name", shadowRows([]int64{rowInner, rowOuter}), shadowRows([]int64{rowOuter}), claimed, []string{inner}},
+		{"switched on, a pin rule names the local member alone", shadowRows([]int64{rowInner, rowOuter}, pinned), shadowRows([]int64{rowOuter}, pinned), nil, nil},
+	} {
+		t.Run("R-REPO-048 "+c.name, func(t *testing.T) {
+			s := &Service{cat: npmCatalog()}
+			idx := buildClaimIndex(c.claims, slog.New(slog.DiscardHandler))
+			local, _ := c.after.byID(rowLocal)
+			var got []string
+			vs, _ := shadowVirtuals(c.after, shadowScope{changed: []int64{rowInner}})
+			for _, v := range vs {
+				if v.Disabled { // as shadowCandidates does
+					continue
+				}
+				cd, ok := s.candidate(idx, idx, c.before, c.after, v, routedBefore(c.before, v.rid), local, "left-pad")
+				if !ok {
+					continue
+				}
+				keys := make([]string, len(cd.Remotes))
+				for i, r := range cd.Remotes {
+					keys[i] = r.Name.Key
+				}
+				got = append(got, v.Name.Key+": "+strings.Join(keys, " "))
+			}
+			if !slices.Equal(got, c.want) {
+				t.Fatalf("asked %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+// R-REPO-048: the basis of a first publish holds a virtual repository that is disabled, so a publish that was checked before the
+// virtual repository was switched on is not confirmed after it.
+func TestR_REPO_048_TheBasisOfAFirstPublishHoldsADisabledVirtualRepository(t *testing.T) {
+	b := shadowBasisOf(shadowRows([]int64{rowInner, rowOuter}), rowLocal)
+	if !b.versionIs(rowInner, 7) {
+		t.Fatalf("the basis lacks the disabled virtual repository: %+v", b)
+	}
+	c := committedExposure{local: rowLocal, own: 7, memberships: []q.MembershipsOfMemberRow{
+		{VirtualID: rowInner, VirtualVersion: 8, Members: []int64{rowLocal, rowRemote}, HasRemote: true, Remotes: []int64{rowRemote}},
+	}}
+	if ok, err := c.confirms(context.Background(), b); ok || err != nil {
+		t.Fatalf("a publish checked before the switch is confirmed after it: %v %v", ok, err)
 	}
 }

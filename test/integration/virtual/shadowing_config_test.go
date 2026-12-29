@@ -255,6 +255,40 @@ func TestR_REPO_048_ConfigurationChangesThatShadowAskFirst(t *testing.T) {
 		}
 	})
 
+	t.Run("R-REPO-048 a virtual repository switched on asks as one created with its members", func(t *testing.T) {
+		a := a.at(t)
+		rec.take()
+		probes := remote.Count("probe:")
+		a.create("all5", "virtual", `"disabled":true,"virtual":{"members":["team-local","upstream"]}`)
+		if got := remote.Count("probe:") - probes; got != 0 || len(rec.take()) != 0 {
+			t.Fatalf("a virtual repository created disabled sent %d probes or audited", got)
+		}
+		off, on := func(d map[string]any) { d["disabled"] = true }, func(d map[string]any) { d["disabled"] = false }
+		asks := func(when string) {
+			t.Helper()
+			if shadowed, unchecked := unconfirmed(t, a.patchDoc("all5", "", on)); !slices.Equal(shadowed, []string{"left-pad", "lodash"}) || len(unchecked) != 0 {
+				t.Fatalf("%s: shadowed %v unchecked %v", when, shadowed, unchecked)
+			}
+			if st, err := a.svc.Get(context.Background(), qr("all5")); err != nil || !st.Document.Disabled || len(rec.take()) != 0 {
+				t.Fatalf("%s: the refused change was stored or audited: %v", when, err)
+			}
+		}
+		asks("switched on")
+		if err := a.confirmPatch("all5", on); err != nil {
+			t.Fatal(err)
+		}
+		if evs := rec.take(); len(evs) != 2 || evs[0]["change"] != "it/all5" || evs[1]["change"] != "it/all5" {
+			t.Fatalf("events %v", evs)
+		}
+		if err := a.patchDoc("all5", "", off); err != nil {
+			t.Fatalf("switching off: %v", err)
+		}
+		if err := a.patchDoc("all5", "", setMembers("upstream", "team-local")); err != nil {
+			t.Fatalf("a change that leaves it off: %v", err)
+		}
+		asks("switched on again")
+	})
+
 	t.Run("R-REPO-048 an upstream that cannot be asked leaves the name unchecked, which the change confirms too", func(t *testing.T) {
 		a := a.at(t)
 		a.create("third-local", "local", `"local":{"autoClaim":false}`)

@@ -9277,3 +9277,14 @@ No client and no end-to-end case. With 25 formats nothing grows.
 The reading costs seven to eight statements a name, eight names at a time. A change over a local member of several thousand names can end at
 the time bound before every name was read; those names are then listed as not checked. A question to a format for many names at once would
 need a change of its contract.
+
+## 494. What asking at the enabling of a virtual repository adds (SRF-SHADOWVIRTUALENABLE-1, 2026-12-29)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository` | `TestR_REPO_048_AVirtualRepositorySwitchedOnIsAskedAsOneCreated`, `TestR_REPO_048_TheBasisOfAFirstPublishHoldsADisabledVirtualRepository` | under 0.01 s | none | none measurable |
+| Integration, `virtual` | one subtest of `TestR_REPO_048_ConfigurationChangesThatShadowAskFirst`: a virtual repository created disabled, switched on, off and on again | 1.0 s | none beyond the names the test holds | `integration` about 1 s |
+
+No client and no end-to-end case. With 25 formats nothing grows.

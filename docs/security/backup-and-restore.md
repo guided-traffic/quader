@@ -607,7 +607,9 @@ The mechanisms of this page add:
   a first publish beside a remote member the replay closed is not compared with it; the change that enables the member asks for the names
   published meanwhile, for Alpine and Conda from the package lists it then reads with the member's stored settings
   ([H-4036](../spec/formats/alpine.md#h-4036--a-name-the-upstream-lists-only-in-a-directory-quader-does-not-ask-for-is-not-found-by-the-shadowing-check),
-  [H-4110](../spec/formats/conda.md#h-4110--a-name-the-upstream-lists-only-in-a-subdir-quader-does-not-ask-for-is-not-found-by-the-shadowing-check)).
+  [H-4110](../spec/formats/conda.md#h-4110--a-name-the-upstream-lists-only-in-a-subdir-quader-does-not-ask-for-is-not-found-by-the-shadowing-check));
+  the change that enables a virtual repository the replay disabled asks for every name its local members hold in front of its remote members
+  ([Q-REPO-8390](../spec/repositories-and-proxy.md#q-repo-8390--a-virtual-repository-that-is-switched-on-is-asked-about-as-one-created-with-its-members)).
 - [H-50](../spec/formats/nuget.md#h-50--a-restore-revives-nuget-versions-deleted-after-the-backups-snapshot-and-can-free-lost-version-numbers): a restore that misses the journal's entry serves a deleted NuGet version again and frees a lost version number.
 - [H-51](../spec/formats/npm.md#h-51--a-restore-loses-the-npm-versions-newer-than-the-backup-and-the-acts-its-journal-does-not-hold): a restore loses the npm versions newer than the backup and the acts its journal does not hold.
 - [H-553](../spec/backup-and-restore.md#h-553--a-journal-object-can-be-overwritten-with-the-runtime-credential): a journal object can be overwritten or deleted with the runtime credential; a forged one is never replayed.

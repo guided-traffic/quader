@@ -597,7 +597,8 @@ confirms it (above).
 
 **A configuration change** (Q-REPO-502) runs the same question from the other side. `repository.Service` compares, in the write's
 transaction, the routing before and after the write (`shadowCandidates` of [repository/shadowing.go](../../internal/repository/shadowing.go):
-every held name of each local member of the virtual repositories the write can move). Questions to remote members roll the transaction
+every held name of each local member of the virtual repositories the write can move). A virtual repository that was disabled before the write
+has no routing before it (`routedBefore`), so its enabling is checked as its create is (Q-REPO-8390). Questions to remote members roll the transaction
 back (`shadowAsk`); `WithShadowing` asks the bound `ShadowGuard`, the engine's `ShadowAnswers` ([shadow_config.go](../../internal/virtual/shadow_config.go):
 stored state first, at most `ConfigShadowProbes` probes), outside every transaction and runs the write again. All rounds share one end,
 `shadowAskEnd`: 10 s after the first question, at most half of what `Options.RequestCut` (`httpserver.BoundDeadline`) leaves. The engine
