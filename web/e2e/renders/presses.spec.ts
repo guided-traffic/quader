@@ -128,3 +128,72 @@ test('the answer of a call the click itself began is not judged: Load more goes 
   await page.evaluate(() => (window as unknown as { shown: Promise<void> }).shown);
   expect(await presses()).toEqual([]);
 });
+
+// The check `load-moved` (Q-UI-8321): what a page animates before the first act in it. Each animation runs for a minute, so no timing of the
+// machine decides whether it still runs when it is looked at; one of a millisecond is over by then and is found all the same.
+const page2 = (body: string): string => `<!doctype html><html><head><style>
+  @keyframes grow { from { inline-size: 0 } }
+  @keyframes fade { from { opacity: 0 } }
+  @keyframes slide { from { transform: translateX(100px) } }
+  @keyframes settle { to { block-size: 40px } }
+  @keyframes turn { to { inline-size: 40px } }
+  aside, p { inline-size: 200px; block-size: 32px; margin: 0; overflow: hidden }
+</style></head><body style="margin:0;display:flex">${body}<button id="next">Next</button></body></html>`;
+const SIDE = '<aside class="side" style="animation: grow 60s steps(1, end)">Side</aside>';
+
+/** The page once the animations of its load have named their start: its frames after the load, two for an engine that names them a frame late. */
+async function openLoad(context: BrowserContext, body: string): Promise<{ page: Page; presses: Awaited<ReturnType<typeof watchPresses>> }> {
+  const page = await context.newPage();
+  const presses = await watchPresses(page, () => 1024);
+  // answer-untyped: the fixture's page, no answer of the API
+  await page.route('https://fixture.test/', (route) => route.fulfill({ contentType: 'text/html', body: page2(body) }));
+  await page.goto('https://fixture.test/');
+  await started(page);
+  return { page, presses };
+}
+/** A marker's own animation, begun now, has named its start: so have those that began before it. */
+const started = (page: Page): Promise<void> =>
+  page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        const marker = document.createElement('i');
+        marker.addEventListener('animationstart', () => done());
+        marker.style.animation = 'fade 60s';
+        document.body.append(marker);
+      }),
+  );
+
+test('a side bar that grows when the page loads is found, also where its animation was over before it was looked at', async ({ context }) => {
+  const { presses } = await openLoad(context, `${SIDE}<aside class="short" style="animation: grow 1ms">Short</aside>`);
+  const found = await presses();
+  expect(found.map((f) => `${f.check} ${f.what} ${f.text} ${f.width}`)).toEqual(['load-moved aside.side Side 1024', 'load-moved aside.short Short 1024']);
+  for (const f of found) expect(f.detail).toMatch(/^animates (inline-size|width) when the page loads, before any act: what stands beside it moves under a press$/);
+});
+
+test('a side bar that grows when it is opened by a press passes', async ({ context }) => {
+  const { page, presses } = await openLoad(context, '');
+  await page.evaluate((side) => document.getElementById('next')!.addEventListener('click', (e) => (e.target as Element).insertAdjacentHTML('beforebegin', side)), SIDE);
+  await page.mouse.click(5, 5);
+  await expect(page.locator('aside')).toBeAttached();
+  await started(page);
+  expect(await presses()).toEqual([]);
+});
+
+test('a load that fades, moves an element alone, settles in no time or turns without an end passes', async ({ context }) => {
+  const { presses } = await openLoad(
+    context,
+    '<p style="animation: fade 60s">fades</p><p style="animation: slide 60s">slides</p><p style="animation: settle 0s 1ms forwards">settles</p><p style="animation: turn 60s infinite">turns</p>',
+  );
+  expect(await presses()).toEqual([]);
+});
+
+test('a side bar that folds because the window was made narrower passes: a resize is an act', async ({ context }) => {
+  const { page, presses } = await openLoad(
+    context,
+    '<style>#fold { transition: inline-size 60s steps(1, end) } @media (max-width: 800px) { #fold { inline-size: 0 } }</style><aside id="fold">Side</aside>',
+  );
+  await page.setViewportSize({ width: 600, height: 700 });
+  await expect.poll(() => page.evaluate(() => document.getElementById('fold')!.getAnimations().length)).toBe(1);
+  await started(page);
+  expect(await presses()).toEqual([]);
+});

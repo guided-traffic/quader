@@ -162,8 +162,8 @@
     <aside
       id="sidebar"
       class="sidebar"
-      animate.enter="sidebar-in"
-      animate.leave="sidebar-out"
+      [animate.enter]="sidebarSlides() ? 'sidebar-in' : ''"
+      [animate.leave]="sidebarSlides() ? 'sidebar-out' : ''"
       [class.drawer]="!layout.pinned()"
       [cdkTrapFocus]="!layout.pinned()"
       [cdkTrapFocusAutoCapture]="!layout.pinned()"

@@ -4879,7 +4879,9 @@ Priority: **MVP** · Covers: UI-001, UI-004
 - Layout and density (Q-UI-2, Q-UI-68, Q-UI-127): the navigation is a left side bar below the top bar, on the
   same fill, and the content is a panel set into them; the side bar is visible at viewport widths of 1024 CSS px and
   more, and a drawer opened from a menu button in the top bar below that width. Where it is pinned, "Collapse sidebar"
-  at its foot hides it and the menu button of the top bar brings it back. The group that holds the current page starts open, every
+  at its foot hides it and the menu button of the top bar brings it back. The side bar slides in and out when the viewer opens or closes
+  it; when it comes or goes with the page (a load, a sign-in or a sign-out, the window's width) it stands or is gone at once
+  ([Q-UI-8320](#q-ui-8320--the-side-bar-slides-when-the-viewer-opens-or-closes-it-and-stands-at-once-when-it-comes-with-the-page)). The group that holds the current page starts open, every
   other group folded, so the side bar's navigation does not scroll by itself (R-UI-215,
   [Q-UI-2228](#q-ui-2228--the-side-bar-opens-only-the-group-of-the-current-page-so-its-navigation-does-not-scroll-by-itself)); **Recently opened** is folded until the viewer opens it (R-UI-167). A group the viewer opened
   or folded stays so. The collapsed state and the
@@ -4956,6 +4958,7 @@ Acceptance criteria:
   heading.
 - At 1280 CSS px the side bar is visible without interaction; at 800 CSS px it is hidden and the
   header's menu button opens it as a drawer that traps focus until closed.
+- The side bar slides when the viewer opens or closes it, and comes and goes with the page at once (`app.spec.ts`).
 - Compacting the side bar at 1280 CSS px leaves only icons, every entry still has its label as
   accessible name, and the choice is still in force after a reload for the same user.
 - On `/admin/users/alice` the trail reads "Admin area / Users / alice" and "Users" links to
@@ -21537,6 +21540,27 @@ Context: the project's settings were a card of keys and values with an **Edit pr
 **Choice:** (a). The page is the display name and the description with **Save changes** (disabled until something changed; `PUT` with `If-Match`, a 412 opens the conflict dialog), the key as a read-only field, then **Details** with the facts and **Advanced** with the deletion, both closed. A global `[hidden] { display: none !important; }` closes the class of defect the sidebar had. Menus and dialogs are not folding elements and keep their behaviour. **Rationale:** a state that folds is one concept, so it has one implementation. Not verified: the animation of `<details>` where the browser has no `::details-content` (it opens at once there) and every folding element by hand; the sidebar group and the settings sections were measured in Chromium.
 
 **Applied in the spec:** R-UI-041. Code: `SettingsSection`, `ProjectSettings`, the section "Opening and closing" of `_controls.scss`.
+
+### Q-UI-8320 · The side bar slides when the viewer opens or closes it, and stands at once when it comes with the page
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-RELOADSETTLE-1) — selected from the options below; it stands
+until the owner objects. Built: `sidebarSlides` of [app.ts](../../web/src/app/app.ts), read by
+[app.html](../../web/src/app/app.html). Tests: `app.spec.ts`, the walk of the screen `sidebar-admin`, the render check `load-moved`.
+
+Context: `animate.enter` ran on every creation of the side bar, so it also slid in at every load of a page at 1,024 px and wider, and
+squeezed the content for 200 ms: a control stood up to 240 px beside its place, where a press made blind missed it. The owner's rule
+([Q-UI-215](#q-ui-215--settings-are-fields-in-one-column-and-everything-that-folds-is-animated)) animates the acts of opening and
+closing; a load is none.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) It slides when the viewer opens or closes it; with the page it stands or is gone at once (chosen)** | What the owner's rule says; the motion ends where it begins, for people and for every walk; the content is laid out once | The shell appears whole instead of growing |
+| (b) Nothing that folds takes time until the viewer's first press or key on a page | One rule for every fold | A rule by a state nobody sees: after the first press a fold that data opens still moves, and the sign-in form still slides the side bar in |
+| (c) The product stays, the walks of the renders wait | No change a person sees | The motion nobody asked for stays, and each new walk must know of it |
+
+**Choice:** (a). The viewer's acts are the top bar's menu button, **Collapse sidebar**, and what closes the drawer (its backdrop, Escape, a
+link in it). It comes or goes with the page at a load, between a screen that stands alone and the shell, with a session read anew, and
+where the window's width crosses 1,024 px. **Applied in the spec:** R-UI-002.
 
 ### Q-UI-216 · A project opens on its repositories, and a repository opens on what it holds
 
@@ -48367,7 +48391,8 @@ Measured over one pass of every screen in each language [V], the English one bef
 | English, 1,530 screens and kinds of user | 9,051 on 875 | 207 on 68 | 93 widths and controls on 35 |
 | German, 1,070, once the walks were fixed | 6,595 on 663 | 74 on 29 | none |
 
-The control was pressed while a section folded (79 of the 93), while a row opened or closed (12), or while the side bar slid in (2).
+The control was pressed while a section folded (79 of the 93), while a row opened or closed (12), or while the side bar slid in (2; since [Q-UI-8321](#q-ui-8321--a-load-that-animates-a-size-or-a-place-fails-its-screen-and-a-walk-needs-no-wait-for-it) no load
+moves it).
 
 | Option | For | Against |
 |---|---|---|
@@ -48377,6 +48402,46 @@ The control was pressed while a section folded (79 of the 93), while a row opene
 
 **Choice:** (a). The walks of the 35 screens wait with `settleAct` where they acted too early; each then passed.
 **Applied in the spec:** none; [web-ui.md](../developer/web-ui.md#renders-of-every-screen).
+
+### Q-UI-8321 · A load that animates a size or a place fails its screen, and a walk needs no wait for it
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-RELOADSETTLE-1) — selected from the options below; it stands
+until the owner objects. Built: the check `load-moved` of [presses.ts](../../web/e2e/renders/presses.ts). Tests: four cases of
+`presses.spec.ts` (`make ui-layout-test`).
+
+Context: a walk's own loads (about 350 in 74 files) are settled by nobody, and many walks press right after one. With the motion stepped
+so that it lasts, `press-moved` named presses on 19 screens, each while the side bar slid in, at the two widths where it is pinned.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) No wait: the product has no such motion ([Q-UI-8320](#q-ui-8320--the-side-bar-slides-when-the-viewer-opens-or-closes-it-and-stands-at-once-when-it-comes-with-the-page)), and a check fails the screen whose load animates a size or a place (chosen)** | A load's motion is found on every screen that has it, whether or not a walk presses then; a new walk has no rule to remember; no second on any leg | A listener in every document |
+| (b) Every load of a walk goes through one helper that settles, held by a lint | `press-moved` stays sharp for what moves later | Some 350 places rewritten, a wait at each; the motion at the load is never judged |
+| (c) `settleAct` where a stepped pass names a press | Few places | The next walk presses after its load as these did |
+| (d) The run waits before every press | Every walk safe | `press-moved` could find nothing any more ([Q-UI-2519](#q-ui-2519--a-walk-acts-on-what-stands-still), [Q-UI-2584](#q-ui-2584--a-walks-click-whose-target-moves-between-its-press-and-its-release-fails-its-screen)) |
+| (e) The renders turn the motion off at a load | No wait | Hides what a person still gets |
+
+**Choice:** (a). Judged from a document's start to the first act in it: a press, a key, a click, an input or a
+resize of the window, also one a walk makes in the page without a pointer.
+
+| An animation or a transition that starts then | |
+|---|---|
+| changes a width, a height, a margin, a padding, an inset, a grid's tracks, a flex basis, a gap, a font size, a line height or a border's width | a finding, named when it starts, so the machine's speed decides nothing |
+| changes only a `transform` or the paint, never ends, or takes no time | none: nothing beside it moves |
+
+One pass of every screen (English, three widths, 1,559 screens and kinds of user) named no side bar that slides, and 25 of them, 23
+screens, for a region that is rendered closed and opens itself once an answer or the address says so:
+
+| Region | What opens it after its first render | Screens |
+|---|---|---|
+| A section (`<quader-disclosure>`) of a user's page, of a Bastion's card and of the authentication settings | its data (tokens held, accounts connected, replicas or keys that need a look) | 16 |
+| **Delivery** and **Vulnerabilities** of a repository's settings | the address's fragment (`#delivery`) | 3 |
+| A Bastion's card | the choice the viewer left it with | 1 |
+| The side bar's group **Settings** | the answer that the malware scanning is on, whose entry is the current page | 3 |
+
+A load that moves a control without an animation (an answer's rows, a notice) is
+[H-4701](#h-4701--a-load-that-moves-a-walks-target-without-an-animation-is-judged-only-when-the-pass-asks-for-it)'s, unchanged.
+A native `<details>` animates without an event of the engines, so neither check sees it; only rendered Markdown has one, and only the
+viewer opens it. **Applied in the spec:** none; [web-ui.md](../developer/web-ui.md#renders-of-every-screen).
 
 ### Q-UI-51540 · The walk of a Debian version's maintainer scripts opens each script once the screen stands still
 

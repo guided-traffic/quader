@@ -634,7 +634,7 @@
     </unit>
     <unit id="shell.scheme.to-light">
       <notes>
-        <note category="location">src/app/app.ts:220</note>
+        <note category="location">src/app/app.ts:229</note>
       </notes>
       <segment>
         <source>Switch to light mode temporarily (not saved)</source>
@@ -643,7 +643,7 @@
     </unit>
     <unit id="shell.scheme.to-dark">
       <notes>
-        <note category="location">src/app/app.ts:221</note>
+        <note category="location">src/app/app.ts:230</note>
       </notes>
       <segment>
         <source>Switch to dark mode temporarily (not saved)</source>

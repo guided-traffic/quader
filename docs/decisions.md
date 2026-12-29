@@ -24946,10 +24946,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1304 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1306 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1304 questions</summary>
+<summary>Q-UI: 1306 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -26242,6 +26242,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-3433](spec/api-and-ui.md#q-ui-3433--a-file-of-the-ui-or-the-documentation-opened-by-itself-runs-nothing) | A file of the UI or the documentation opened by itself runs nothing | Decided by the development agent on 2026-12-25 (package SRL-CSP-1, SR-193) | (a). | — |
 | [Q-UI-3550](spec/api-and-ui.md#q-ui-3550--explain-a-path-says-when-a-members-delivery-rules-refuse) | Explain a path says when a member's delivery rules refuse | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-UI-7500](spec/api-and-ui.md#q-ui-7500--a-debian-packages-scripts-are-one-note-and-a-closed-row-each) | A Debian package's scripts are one note and a closed row each | Decided by the development agent on 2026-12-26 | (a) Its first 40 lines (4,000 characters), then **Show the whole script (212 lines)** in place | — |
+| [Q-UI-8320](spec/api-and-ui.md#q-ui-8320--the-side-bar-slides-when-the-viewer-opens-or-closes-it-and-stands-at-once-when-it-comes-with-the-page) | The side bar slides when the viewer opens or closes it, and stands at once when it comes with the page | Decided by the development agent on 2026-12-29 (package SRF-RELOADSETTLE-1) | (a). | — |
+| [Q-UI-8321](spec/api-and-ui.md#q-ui-8321--a-load-that-animates-a-size-or-a-place-fails-its-screen-and-a-walk-needs-no-wait-for-it) | A load that animates a size or a place fails its screen, and a walk needs no wait for it | Decided by the development agent on 2026-12-29 (package SRF-RELOADSETTLE-1) | (a). | — |
 | [Q-UI-13410](spec/api-and-ui.md#q-ui-13410--every-suggestion-that-only-resembles-the-text-says-similar-name) | Every suggestion that only resembles the text says Similar name | Decided by the development agent on 2026-12-27 | (a). | — |
 | [Q-UI-20610](spec/api-and-ui.md#q-ui-20610--a-lookup-names-the-levels-it-left-out-and-the-tab-reads-a-root-or-directory-it-does-not-list) | A lookup names the levels it left out, and the tab reads a root or directory it does not list | Decided by the development agent on 2026-12-27 | — | [ADR-931](#adr-931--a-miss-names-every-level-whose-index-is-not-read-and-the-format-contract-rises-to-38) |
 | [Q-UI-28100](spec/api-and-ui.md#q-ui-28100--an-rpm-remotes-folders-show-a-refusal-in-their-state) | An RPM remote's folders show a refusal in their state | Decided by the development agent on 2026-12-28 (package GAP-31) | (a) Columns of their own: **Folder**, **Revision**, **Last change**, **State** | — |

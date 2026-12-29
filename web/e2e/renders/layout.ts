@@ -14,7 +14,7 @@ export interface LayoutFinding {
    * `inner-scroll`, `heading-broken`, `overlay-out`, `cut`, `separator-start`, `legal-apart`, `loading-place`, `loading-scroll`,
    * `name-over`, `column-lines`, `column-side`, `switch-apart`, `facts-apart`, `facts-lines`, `copy-apart`, `field-apart`, `box-apart`, `hash-primary`,
    * `sidebar-scroll`, `header-word`,
-   * `contrast` (contrast.ts), `press-moved` (presses.ts).
+   * `contrast` (contrast.ts), `press-moved` and `load-moved` (presses.ts).
    */
   readonly check: string;
   /** The element, as a path of up to four tags with their first two classes. */

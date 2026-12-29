@@ -2262,7 +2262,20 @@ async function openSidebar(page: Page): Promise<void> {
 
 /** The admin area with its side bar shown, pinned or in the drawer: no entry Projects and none Repositories (Q-UI-1040). */
 async function* adminSidebarShown(page: Page): AsyncGenerator<string> {
+  const drawer = (page.viewportSize()?.width ?? 1440) < 1024;
+  // The names of the animations that start, not a look at a class that is gone 200 ms later.
+  if (drawer) {
+    await page.evaluate(() => {
+      const names = ((window as unknown as { __started: string[] }).__started = []) as string[];
+      addEventListener('animationstart', (e) => names.push(e.animationName), { capture: true });
+    });
+  }
   await openSidebar(page);
+  if (drawer) {
+    // The viewer's act slides the drawer in; what comes with a page does not (Q-UI-8320, held by `load-moved`).
+    await settleAct(page);
+    expect(await page.evaluate(() => (window as unknown as { __started: string[] }).__started)).toContain('quader-sidebar-in');
+  }
   const nav = page.getByRole('navigation', { name: ui('shell.nav', locale) });
   await expect(nav.getByRole('link', { name: 'Dashboard', exact: true })).toBeVisible();
   await expect(nav.getByRole('link', { name: ui('nav.repositories', locale), exact: true })).toHaveCount(0);

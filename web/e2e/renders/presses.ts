@@ -17,6 +17,11 @@ import { Watched } from './requests';
  * itself took from the page is not judged. The renders ask this only with UI_RENDERS_PRESS_CALLS=1 (`calls`): its passes named 21
  * screens, whose walks wait since; H-4701 says what turns it on.
  *
+ * The check `load-moved` (Q-UI-8321): from a document's start to the first act in it (a press, a key, a click, an input, a resize of the
+ * window), an animation or a transition that changes a size or a place in the flow. What stands beside it moves while a person or a walk
+ * may already press; what comes with a page is rendered in its state, and only the viewer's act animates (Q-UI-8320). It is named when it
+ * starts: nothing is waited for or measured.
+ *
  * In the page (an init script) on every document of the screen; each finding reaches the test through a binding, so a walk's later load
  * keeps the findings of the document before. `watchPresses` answers a function that waits for the checks still open and hands over the
  * findings of the screen, each with the width it was pressed at.
@@ -25,7 +30,7 @@ export async function watchPresses(page: Page, width: () => number, calls = true
   const found = new Map<string, PressFinding>();
   await page.exposeBinding('__quaderPressMoved', (_source, f: LayoutFinding) => {
     const at = width();
-    const key = `${at} ${f.what}`;
+    const key = `${at} ${f.check} ${f.what}`;
     const known = found.get(key);
     if (known) known.count++;
     else found.set(key, { ...f, width: at, count: 1 });
@@ -38,7 +43,7 @@ export async function watchPresses(page: Page, width: () => number, calls = true
   };
 }
 
-/** A finding of `press-moved`, with the width of the window it was pressed in. */
+/** A finding of `press-moved` or `load-moved`, with the width of the window it was found in. */
 export interface PressFinding extends LayoutFinding {
   readonly width: number;
   count: number;
@@ -60,11 +65,11 @@ function pressWatch({ bound, judged }: { bound: number; judged: boolean }): void
   const PAINT =
     /^(opacity|color|background(-color|-image|-position)?|border(-(top|right|bottom|left|block|inline)(-start|-end)?)?-color|outline(-color|-offset|-width|-style)?|box-shadow|fill|stroke|filter|backdrop-filter|text-decoration-color|caret-color|accent-color|visibility|clip-path)$/;
   type Report = (f: { check: string; what: string; text: string; detail: string; count: number }) => void;
-  const report = (control: Element, detail: string): void => {
+  const report = (control: Element, detail: string, check = 'press-moved'): void => {
     const send = (window as unknown as { __quaderPressMoved?: Report }).__quaderPressMoved;
     if (!send) return;
     const text = (control.textContent ?? control.getAttribute('aria-label') ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
-    void Promise.resolve(send({ check: 'press-moved', what: pathOf(control), text, detail, count: 1 })).catch(() => undefined);
+    void Promise.resolve(send({ check, what: pathOf(control), text, detail, count: 1 })).catch(() => undefined);
   };
   function pathOf(el: Element): string {
     const parts: string[] = [];
@@ -140,6 +145,64 @@ function pressWatch({ bound, judged }: { bound: number; judged: boolean }): void
       };
     }
   };
+  /** Properties whose change moves what stands beside or below the element, in the logical and the physical spelling. */
+  const FLOW =
+    /^((min-|max-)?(width|height|inline-size|block-size)|(margin|padding|inset)(-.+)?|top|right|bottom|left|grid-template(-rows|-columns)?|flex-basis|(row-|column-)?gap|font-size|line-height|border-(.+-)?width)$/;
+  /** The properties a `@keyframes` rule sets, read from the page's styles. */
+  const keyframes = (name: string): string[] => {
+    const found = new Set<string>();
+    const walk = (rules: CSSRuleList): void => {
+      for (const rule of Array.from(rules)) {
+        if (rule instanceof CSSKeyframesRule) {
+          if (rule.name === name) for (const k of Array.from(rule.cssRules)) for (const p of Array.from((k as CSSKeyframeRule).style)) found.add(p);
+        } else if ('cssRules' in rule) walk(rule.cssRules as CSSRuleList);
+      }
+    };
+    for (const sheet of [...Array.from(document.styleSheets), ...document.adoptedStyleSheets]) {
+      try {
+        walk(sheet.cssRules);
+      } catch {
+        // A sheet of another origin does not show its rules.
+      }
+    }
+    return [...found];
+  };
+  /**
+   * What an animation changes and whether it takes time, when it starts. One that ended within the frame that names its start (a long
+   * task of the load) is no longer among the element's animations: its rule and the element's style say the same.
+   */
+  const started = (e: AnimationEvent | TransitionEvent, target: Element): { props: string[]; lasts: boolean } => {
+    const name = e instanceof TransitionEvent ? e.propertyName : e.animationName;
+    const a = target.getAnimations({ subtree: true }).find((r) => {
+      const effect = r.effect as KeyframeEffect | null;
+      const known = r as Animation & { transitionProperty?: string; animationName?: string };
+      return effect?.target === target && (effect.pseudoElement ?? '') === e.pseudoElement && (known.transitionProperty ?? known.animationName) === name;
+    });
+    if (a) {
+      const timing = a.effect!.getComputedTiming();
+      return { props: properties(a), lasts: timing.iterations !== Infinity && Number(timing.duration) > 0 };
+    }
+    if (e instanceof TransitionEvent) return { props: [name], lasts: true };
+    const style = getComputedStyle(target, e.pseudoElement || null);
+    const at = style.animationName.split(', ').indexOf(name);
+    const durations = style.animationDuration.split(', ');
+    return { props: keyframes(name), lasts: at >= 0 && parseFloat(durations[at % durations.length]!) > 0 };
+  };
+  let untouched = true;
+  // An act ends the load. A walk's `click()` in the page, `fill` and `selectOption` come without a press or a key, the first and the
+  // last untrusted: a click and an input count from anywhere. The window's width is the viewer's too, and the run's between two widths.
+  for (const act of ['pointerdown', 'keydown', 'click', 'input', 'resize']) {
+    addEventListener(act, (e) => (untouched &&= !e.isTrusted && (act === 'pointerdown' || act === 'keydown')), { capture: true });
+  }
+  const judgeLoad = (e: AnimationEvent | TransitionEvent): void => {
+    if (!untouched || !(e.target instanceof Element)) return;
+    const { props, lasts } = started(e, e.target);
+    const flow = props.filter((p) => FLOW.test(p));
+    if (!lasts || flow.length === 0) return;
+    report(e.target, `animates ${flow.join(', ')} when the page loads, before any act: what stands beside it moves under a press`, 'load-moved');
+  };
+  addEventListener('animationstart', judgeLoad, { capture: true });
+  addEventListener('transitionstart', judgeLoad, { capture: true });
   addEventListener(
     'pointerdown',
     (e) => {

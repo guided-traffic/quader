@@ -9244,3 +9244,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Renders | one state more, `expired` of `bastion-files-file-signatures`, 6 pictures and 6 in German; the state `expired` of `package-version-signatures-oci` reads a seeded signature in place of a changed answer; three signatures more in the seed | about 2 s | three rows | `ui-layout`: about 2 s in one part |
 
 No client and no end-to-end case. With 25 formats nothing grows: the reason is computed once, whatever the format.
+
+## 492. What the check of what moves at a load adds (SRF-RELOADSETTLE-1, 2026-12-29)
+
+A load animates no size and no place, and the renders hold it (api-and-ui.md Q-UI-8320, Q-UI-8321). Measured on the development machine
+(`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `web/src/app/app.spec.ts` | one case `R-UI-002`: the side bar over the viewer's acts, a bare screen, a session read anew and the pinned width | 0.12 s | the spec's own session | none measurable |
+| Layout fixtures, Chromium, Firefox and WebKit | four cases of `load-moved` in `presses.spec.ts` | 0.1 to 0.3 s each, 2.5 s in all | fixture pages of a few hundred bytes | `ui-layout-fixtures`: about 2.5 s of its workers' time |
+| Renders | `load-moved` in every document: listeners, nothing waited for | none measurable | none | none measurable |
+| Renders | one `settleAct` more in the walk of `sidebar-admin`, at 390 px | about 0.1 s | none | none measurable |
+
+The reach was measured once, in one English pass of every screen at three widths: 1 h 15 min on three workers. With 25 formats nothing grows: a format's walks need no line and no wait of their own after a load.

@@ -9,6 +9,7 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
@@ -185,6 +186,14 @@ export class App {
   protected readonly sidebarOpen = computed(() =>
     this.layout.pinned() ? !this.navState.collapsed() : this.drawerOpen(),
   );
+  /**
+   * The viewer opened or closed the side bar, so it slides (Q-UI-8320). Read when it enters or leaves the page; false again once the
+   * shell, the session or the pinned width changes, since what comes or goes with those stands or is gone at once.
+   */
+  protected readonly sidebarSlides = linkedSignal({
+    source: () => [this.shell(), this.showNav(), this.layout.pinned()],
+    computation: () => false,
+  });
   private readonly url = toSignal(
     this.router.events.pipe(
       filter((e): e is NavigationEnd => e instanceof NavigationEnd),
@@ -383,19 +392,23 @@ export class App {
   }
 
   protected openSidebar(): void {
+    this.sidebarSlides.set(true);
     if (this.layout.pinned()) this.navState.setCollapsed(false);
     else this.drawerOpen.set(true);
   }
 
   /** "Collapse sidebar": collapses the pinned sidebar (stored), closes the drawer. */
   protected closeSidebar(): void {
+    this.sidebarSlides.set(true);
     if (this.layout.pinned()) this.navState.setCollapsed(true);
     else this.drawerOpen.set(false);
   }
 
   /** A link in the drawer, or Escape in it, closes it; the pinned sidebar stays. */
   protected closeDrawer(): void {
-    if (!this.layout.pinned()) this.drawerOpen.set(false);
+    if (this.layout.pinned() || !this.drawerOpen()) return;
+    this.sidebarSlides.set(true);
+    this.drawerOpen.set(false);
   }
 
   protected go(url: string): void {

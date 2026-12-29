@@ -108,7 +108,7 @@ for (const screen of (locale === 'de' ? screens.filter((s) => s.de) : screens).f
       // A walk or a tab that throws stops the screen: what it took so far is recorded with the reason, so failures.txt names it.
       let width = 0;
       // A walk's click whose target moved between its press and its release (presses.ts, Q-UI-2584); by a call's answer
-      // too with UI_RENDERS_PRESS_CALLS=1 (Q-UI-2612, H-4701).
+      // too with UI_RENDERS_PRESS_CALLS=1 (Q-UI-2612, H-4701). And a load that animates a size or a place in the flow (Q-UI-8321).
       const presses = await watchPresses(page, () => width, process.env['UI_RENDERS_PRESS_CALLS'] === '1');
       try {
         for (width of [...widths.filter((w) => !screen.only || screen.only.includes(w)), ...(screen.widths ?? [])]) {
@@ -179,7 +179,7 @@ for (const screen of (locale === 'de' ? screens.filter((s) => s.de) : screens).f
       }
       const moved = await presses();
       const defects = judge(screen.id, moved).defects;
-      failures.notices.push(...moved.filter((f) => defects.includes(f)).map((f) => findingLine(f, `${f.width} px, a walk's click`)));
+      failures.notices.push(...moved.filter((f) => defects.includes(f)).map((f) => findingLine(f, `${f.width} px, ${f.check === 'load-moved' ? 'a load' : "a walk's click"}`)));
       failures.notices.push(...(await writes()));
       const failed = await failures.list();
       record(kind, screen, shots, failed);

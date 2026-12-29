@@ -357,6 +357,8 @@ existing ones are moved over ([What does not follow this page yet](#what-does-no
 
 The button has `aria-expanded` and `aria-controls`. A closed region is `visibility: hidden`, so nothing in it can be focused. Its folding box clips with `overflow: clip`, never `hidden`: a hidden box can be scrolled, so a control focused or scrolled into view while the region opens jumped under the pointer as the region grew ([disclosure.states.spec.ts](../../web/src/app/shared/ui/disclosure.states.spec.ts)). `prefers-reduced-motion` sets the duration to 0 in one place. Dialogs and CDK menus are not folding elements.
 
+**The viewer's act is animated, a load is not** ([Q-UI-8320](../spec/api-and-ui.md#q-ui-8320--the-side-bar-slides-when-the-viewer-opens-or-closes-it-and-stands-at-once-when-it-comes-with-the-page)). What comes with a page is rendered in its state: a region that is open when its page loads has `open` at its first render, and the side bar gets `sidebar-in` and `sidebar-out` only from its buttons. The render check `load-moved` fails a screen that animates a size or a place at its load.
+
 ## Forms
 
 - The label is above the field, at weight 600, always visible. A placeholder is an example, never the label.

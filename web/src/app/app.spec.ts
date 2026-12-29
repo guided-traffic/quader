@@ -1,5 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
-import { getDebugNode, signal } from '@angular/core';
+import { WritableSignal, getDebugNode, signal } from '@angular/core';
 import { CdkMenuTrigger } from '@angular/cdk/menu';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
@@ -12,7 +12,7 @@ import { FakePreferencesApi, FakeSessionApi, FakeSystemApi, provideFakeApis } fr
 import { PreferencesApi } from './api/preferences-api';
 import { SystemApi } from './api/system-api';
 import { ApiError } from './api/problem';
-import { SessionApi } from './api/session-api';
+import { SessionApi, Whoami } from './api/session-api';
 import { BannerStore } from './core/banner-store';
 import { Layout } from './core/layout';
 import { NavState } from './core/nav-state';
@@ -305,6 +305,47 @@ describe('App shell', () => {
     drawer.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await fixture.whenStable();
     expect(root.querySelector('aside.sidebar')).toBeNull();
+  });
+
+  it('R-UI-002 the side bar slides when the viewer opens or closes it, and comes and goes with the page at once', async () => {
+    const { fixture, root } = await render('/admin/users', undefined, true);
+    const router = TestBed.inject(Router);
+    const pinned = TestBed.inject(Layout).pinned as unknown as WritableSignal<boolean>;
+    const bar = () => root.querySelector<HTMLElement>('aside.sidebar');
+    // What the template binds: jsdom has no animations, so the class itself never shows here.
+    const slides = () => (fixture.componentInstance as unknown as { sidebarSlides(): boolean }).sidebarSlides();
+    const menu = () => root.querySelector<HTMLButtonElement>('header button[aria-label="Open navigation"]')!;
+    const collapse = () => [...bar()!.querySelectorAll('button')].find((b) => b.textContent?.includes('Collapse sidebar'))!;
+    /** Whether the side bar stands after an act, and whether it slid there. */
+    const after = async (act: () => unknown): Promise<[boolean, boolean]> => {
+      await act();
+      await settle(fixture);
+      return [bar() !== null, slides()];
+    };
+    // With the page: the first navigation, a screen that stands alone and back, the session read anew.
+    expect([bar() !== null, slides()]).toEqual([true, false]);
+    // The viewer's acts, then the page again: an act before does not make the page's change slide.
+    expect(await after(() => collapse().click())).toEqual([false, true]);
+    expect(await after(() => menu().click())).toEqual([true, true]);
+    expect(await after(() => router.navigateByUrl('/logged-out'))).toEqual([false, false]);
+    expect(await after(() => router.navigateByUrl('/admin/users'))).toEqual([true, false]);
+    await after(() => collapse().click());
+    expect(await after(() => menu().click())).toEqual([true, true]);
+    const api = TestBed.inject(SessionApi) as FakeSessionApi;
+    const me = api.whoamiResult as Whoami;
+    let answer!: (me: Whoami) => void;
+    api.whoami = () => new Promise((done) => (answer = done));
+    expect(await after(() => void TestBed.inject(SessionStore).reload())).toEqual([false, false]);
+    expect(await after(() => answer(me))).toEqual([true, false]);
+    // The window's width crosses the pinned width, right after an act.
+    await after(() => collapse().click());
+    expect(await after(() => menu().click())).toEqual([true, true]);
+    expect(await after(() => pinned.set(false))).toEqual([false, false]);
+    // The drawer: opened from the top bar, closed by Escape; Escape again closes nothing.
+    expect(await after(() => menu().click())).toEqual([true, true]);
+    expect(await after(() => bar()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))).toEqual([false, true]);
+    expect(await after(() => pinned.set(true))).toEqual([true, false]);
+    expect(await after(() => bar()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))).toEqual([true, false]);
   });
 
   it('R-UI-002 the breadcrumb trail names the area and the screen and marks the current page', async () => {
