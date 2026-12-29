@@ -39,7 +39,7 @@ type scriptRow struct {
 	scripts []scripttext.Script
 }
 
-// SetScripts implements [formats.PackageWriter] over the maps, with the refusals of the production writer (internal/packages/scripts).
+// SetScripts implements [formats.PackageWriter] over the maps, by the rules of the production writer (scripttext.Kept).
 func (w *writer) SetScripts(_ context.Context, it formats.ItemRef, read bool, scripts []scripttext.Script) error {
 	w.h.mu.Lock()
 	defer w.h.mu.Unlock()
@@ -47,12 +47,10 @@ func (w *writer) SetScripts(_ context.Context, it formats.ItemRef, read bool, sc
 	if !ok {
 		return errs.E(errs.Internal, errs.CodeInternal, "formattest: the scripts of an item that does not exist")
 	}
-	fits := len(scripts) <= scripttext.MaxScripts && !slices.ContainsFunc(scripts, func(s scripttext.Script) bool {
-		return s.Name == "" || len(s.Name) > scripttext.MaxName || len(s.Interpreter) > scripttext.MaxInterpreter
-	})
+	kept, fits := scripttext.Kept(scripts)
 	row := scriptRow{sha256: string(rec.digests.SHA256), read: read && fits}
 	if row.read {
-		row.scripts = slices.Clone(scripts)
+		row.scripts = kept
 	}
 	old, had := w.h.scripts[it.ID]
 	w.h.scripts[it.ID] = row
@@ -76,6 +74,18 @@ func (h *Host) scriptsOf(rec *itemRec) (state string, scripts []scripttext.Scrip
 		return scripttext.Unread, nil
 	}
 	return scripttext.Read, row.scripts
+}
+
+// ItemScripts are the state of the reading of an item's scripts and the scripts, as the host's rows have them: what the in-memory twin of a
+// format's data port answers its names and files from.
+func (h *Host) ItemScripts(itemID int64) (state string, scripts []scripttext.Script) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	rec, ok := h.byID[itemID]
+	if !ok {
+		return scripttext.Pending, nil
+	}
+	return h.scriptsOf(rec)
 }
 
 // VersionScripts answers the scripts of a version's package file as the API does (formats.PickScriptFile): of the file at path, or the

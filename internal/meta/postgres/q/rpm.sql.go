@@ -370,6 +370,59 @@ func (q *Queries) RpmRootSumsMoving(ctx context.Context, arg RpmRootSumsMovingPa
 	return i, err
 }
 
+const rpmScriptFiles = `-- name: RpmScriptFiles :many
+SELECT i.path::text AS path, COALESCE(p.arch, d.arch, '')::text AS arch, COALESCE(p.source, d.source, false)::boolean AS source,
+       (COALESCE(sr.state = 'read', false) AND NOT EXISTS (SELECT 1 FROM item_scripts s WHERE s.item_id = i.id))::boolean AS no_scripts
+  FROM packages k
+  JOIN package_versions v ON v.package_id = k.id AND v.version = $1::text AND v.trashed_at IS NULL
+  JOIN items i ON i.version_id = v.id AND i.trashed_at IS NULL AND i.kind = 'file'
+  LEFT JOIN rpm_packages p ON p.item_id = i.id
+  LEFT JOIN rpm_remote_descriptions d ON d.item_id = i.id AND d.sha256 = i.blob_sha256
+  LEFT JOIN item_script_reads sr ON sr.item_id = i.id AND sr.sha256 IS NOT DISTINCT FROM i.blob_sha256
+ WHERE k.repo_id = $2::bigint AND k.name = $3::text
+ ORDER BY i.path
+`
+
+type RpmScriptFilesParams struct {
+	Version string
+	RepoID  int64
+	Package string
+}
+
+type RpmScriptFilesRow struct {
+	Path      string
+	Arch      string
+	Source    bool
+	NoScripts bool
+}
+
+// The live package files of a version of a local or a remote repository by their path, with the architecture the header of each says, empty
+// for a cached file whose header is not described, and whether its scripts are read and it has none (R-RPM-8530).
+func (q *Queries) RpmScriptFiles(ctx context.Context, arg RpmScriptFilesParams) ([]RpmScriptFilesRow, error) {
+	rows, err := q.db.Query(ctx, rpmScriptFiles, arg.Version, arg.RepoID, arg.Package)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RpmScriptFilesRow{}
+	for rows.Next() {
+		var i RpmScriptFilesRow
+		if err := rows.Scan(
+			&i.Path,
+			&i.Arch,
+			&i.Source,
+			&i.NoScripts,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const rpmSetState = `-- name: RpmSetState :many
 UPDATE rpm_packages
    SET state = $1::text

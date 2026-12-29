@@ -9508,3 +9508,22 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `repository` | three loops of batches more in `TestR_REPO_011_WritersAndSavesOfARepositoryNeverWaitInACycle`, in its 2 s | none more | rows alone | none |
 
 No client and no end-to-end case. With 25 formats nothing grows: no format's code is on the road.
+
+## 510. What naming the scripts of an RPM package adds (SRF-INSTALLSCRIPTS-3, 2026-12-29)
+
+A version's page names the scriptlets and triggers of an RPM package and shows their text (formats/rpm.md R-RPM-8530). Measured on the
+development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rpm/rpmfile` | four tests: every kind of script, also of a header marked as a source package; those of the two fixtures rpmbuild made; entries that do not fit together, a trigger's moments and the sum of the kept texts among them; a long list of watched names | 0.02 s together, the sum a few milliseconds of it | headers of under 3 KiB made by `rpmtest`, two of about 320 KiB in memory for the sum | none measurable |
+| Unit, `internal/formats/rpm`, `internal/formatdata/rpm` | four tests: when "none" is said, the labels and which source package is left out, which file is the first, `runs` with up to 32 names and with more; kit checks 11 and 40, which were skipped; the job's answers in a test that exists, three of them for an architecture no upload could have | under 0.01 s each | headers of under 3 KiB | none measurable |
+| Unit, `internal/formats/scripttext`, `internal/bastionmain/catalogue` | a file's scripts whole or not at all; an RPM package's scripts in the contents document | under 0.01 s, 0.05 s | texts of up to 512 KiB in memory; one row | none measurable |
+| Unit, `internal/formats`, `internal/archtest` | a case more in the test of the file answered; `TestR_UI_221_OnlyTheFacilityWritesAFilesScripts`, a fixture and the tree, on the package's one typed load of the tree | under 0.01 s; 0.05 s for the fixture | three labels; a fixture of five small packages | none measurable |
+| Unit, web | three cases in `package-scripts.spec.ts`, three in `package-version.spec.ts`, more assertions in `version-metadata.spec.ts` | under 1 s | none | none measurable |
+| Integration, `postgres` | `TestR_UI_221_AReadingWaitsForAReplacedContent`, `TestR_UI_221_AJobHoldsTheItemBeforeItsRows` | 0.3 s each | one row of a few bytes each | `integration` under 1 s |
+| Integration, `rpmlocal`, `rpmremote` | cases that exist upload one architecture more and ask for the scripts | under 0.5 s in all | one package of under 3 KiB | none measurable |
+| Renders | two screens, `package-version-rpm-scripts` and `-no-scripts`, and the opened rows of `package-version-rpm-details` | 11 s of one worker | the seed's packages of a few KiB | `ui-layout` 11 s of one worker over its shards |
+
+Reading the 16 scripts of the largest real set takes 0.17 ms and 28 KiB; the largest header measured, of 5.0 MB,
+takes 10 ms, the scripts included. No client and no end-to-end case.

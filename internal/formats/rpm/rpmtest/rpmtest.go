@@ -10,6 +10,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"slices"
+	"strings"
 )
 
 // The data types of an index entry.
@@ -44,6 +45,21 @@ type Change struct {
 	Name, Text string
 }
 
+// Scriptlet is a script the package runs by itself: its name in a spec file (%post), the program that runs it with the program's
+// arguments, and its text. A scriptlet without a text names its program alone, as "%post -p /sbin/ldconfig" does.
+type Scriptlet struct {
+	Name    string
+	Program []string
+	Body    string
+}
+
+// Trigger is a script the package runs for others: its name in a spec file (%triggerin, %filetriggerin), its program, its text and the
+// packages (with their versions) or the folders it watches.
+type Trigger struct {
+	Name, Program, Body string
+	Watches             []Dependency
+}
+
 // Spec is the package to write. Zero fields are left out of the header; Name, Version, Release and Arch default to a noarch
 // package "quader-tiny-1.0-1".
 type Spec struct {
@@ -59,6 +75,9 @@ type Spec struct {
 	Files                                                    []File
 	// Changelog is the changelog, the newest entry first as rpm writes it.
 	Changelog []Change
+	// Scriptlets and Triggers are the scripts the package runs.
+	Scriptlets []Scriptlet
+	Triggers   []Trigger
 	// Payload follows the header; a few bytes by default. PayloadDigest writes its SHA-256 as PAYLOADSHA256, as rpm 4.14 and later do.
 	Payload       []byte
 	PayloadDigest bool
@@ -272,6 +291,60 @@ func (s Spec) entries() []Entry {
 			times, names, texts = append(times, c.Time), append(names, c.Name), append(texts, c.Text)
 		}
 		e = append(e, Int32(1080, times...), Strings(1081, names...), Strings(1082, texts...))
+	}
+	return append(e, scripts(s.Scriptlets, s.Triggers)...)
+}
+
+// scriptletTags are the tags of a scriptlet's text and program.
+func scriptletTags(name string) [2]uint32 {
+	return map[string][2]uint32{
+		"%pre": {1023, 1085}, "%post": {1024, 1086}, "%preun": {1025, 1087}, "%postun": {1026, 1088}, "%verifyscript": {1079, 1091},
+		"%pretrans": {1151, 1153}, "%posttrans": {1152, 1154}, "%preuntrans": {5103, 5105}, "%postuntrans": {5104, 5106},
+	}[name]
+}
+
+// scripts are the entries of the scriptlets and the triggers. A program with arguments is a list, one without a string, as rpmbuild
+// writes them; the triggers of one kind are one list each of texts, programs and what they watch, an entry of which names its script.
+func scripts(ss []Scriptlet, ts []Trigger) []Entry {
+	var e []Entry
+	for _, s := range ss {
+		tags := scriptletTags(s.Name)
+		if s.Body != "" {
+			e = append(e, String(tags[0], s.Body))
+		}
+		switch len(s.Program) {
+		case 0:
+		case 1:
+			e = append(e, String(tags[1], s.Program[0]))
+		default:
+			e = append(e, Strings(tags[1], s.Program...))
+		}
+	}
+	for _, kind := range []struct {
+		prefix                                   string
+		body, prog, name, index, version, moment uint32
+	}{
+		{"%trigger", 1065, 1092, 1066, 1069, 1067, 1068},
+		{"%filetrigger", 5066, 5067, 5069, 5070, 5071, 5072},
+		{"%transfiletrigger", 5076, 5077, 5079, 5080, 5081, 5082},
+	} {
+		var bodies, progs, names, versions []string
+		var index, flags []uint32
+		for _, t := range ts {
+			moment := map[string]uint32{"prein": 1 << 25, "in": 1 << 16, "un": 1 << 17, "postun": 1 << 18}[strings.TrimPrefix(t.Name, kind.prefix)]
+			if moment == 0 {
+				continue
+			}
+			for _, w := range t.Watches {
+				names, versions = append(names, w.Name), append(versions, w.Version)
+				flags, index = append(flags, w.Flags|moment), append(index, uint32(len(bodies))) //nolint:gosec // G115: test data
+			}
+			bodies, progs = append(bodies, t.Body), append(progs, t.Program)
+		}
+		if len(bodies) > 0 {
+			e = append(e, Strings(kind.body, bodies...), Strings(kind.prog, progs...), Strings(kind.name, names...), Int32(kind.index, index...),
+				Strings(kind.version, versions...), Int32(kind.moment, flags...))
+		}
 	}
 	return e
 }

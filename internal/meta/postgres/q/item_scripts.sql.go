@@ -160,13 +160,41 @@ func (q *Queries) ItemScriptsClear(ctx context.Context, itemID int64) error {
 	return err
 }
 
-const itemScriptsMark = `-- name: ItemScriptsMark :execrows
+const itemScriptsHold = `-- name: ItemScriptsHold :execrows
 
+SELECT i.id
+  FROM items i
+ WHERE i.id = $1::bigint AND i.kind = 'file'
+   AND ($2::bytea IS NULL OR i.blob_sha256 = $2::bytea)
+   FOR SHARE OF i
+`
+
+type ItemScriptsHoldParams struct {
+	ItemID int64
+	Sha256 []byte
+}
+
+// The scripts a package file carries (migration 00400, api-and-ui.md R-UI-221), one set of statements for every format
+// (internal/packages/scripts). The row of item_script_reads is the lock of a file's scripts and is written first.
+// Holds a stored file with the content sha256, or whatever it holds for null, until the transaction ends: a job takes it before the
+// format's own row of the file, so that it waits for a fill or a delete of the file here and nowhere else (docs/developer/database.md). It
+// counts no row for a file that holds other bytes or is gone.
+// trash: a file in the trash can is held too, as ItemScriptsMark writes its row.
+func (q *Queries) ItemScriptsHold(ctx context.Context, arg ItemScriptsHoldParams) (int64, error) {
+	result, err := q.db.Exec(ctx, itemScriptsHold, arg.ItemID, arg.Sha256)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const itemScriptsMark = `-- name: ItemScriptsMark :execrows
 INSERT INTO item_script_reads (item_id, sha256, state)
 SELECT i.id, i.blob_sha256, $1::text
   FROM items i
  WHERE i.id = $2::bigint AND i.kind = 'file'
    AND ($3::bytea IS NULL OR i.blob_sha256 = $3::bytea)
+   FOR SHARE OF i
 ON CONFLICT (item_id) DO UPDATE SET sha256 = EXCLUDED.sha256, state = EXCLUDED.state
 `
 
@@ -176,10 +204,10 @@ type ItemScriptsMarkParams struct {
 	Sha256 []byte
 }
 
-// The scripts a package file carries (migration 00400, api-and-ui.md R-UI-221), one set of statements for every format
-// (internal/packages/scripts). The row of item_script_reads is the lock of a file's scripts and is written first.
 // Says whether the scripts of a stored file are known, and locks the row until the transaction ends. sha256 is the content they were read
-// from: a file that holds other bytes meanwhile, or is gone, gets no row; null takes the content the item holds now.
+// from: a file that holds other bytes meanwhile, or is gone, gets no row; null takes the content the item holds now. The share lock waits
+// for a transaction that replaces the item's content and reads the item again after it, so that no mark names the content before; it holds
+// the content until this transaction ends.
 // trash: a file in the trash can keeps what was read of it, so that a restore shows its scripts.
 func (q *Queries) ItemScriptsMark(ctx context.Context, arg ItemScriptsMarkParams) (int64, error) {
 	result, err := q.db.Exec(ctx, itemScriptsMark, arg.State, arg.ItemID, arg.Sha256)

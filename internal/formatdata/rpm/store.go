@@ -22,9 +22,11 @@ import (
 	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
 	"github.com/guided-traffic/quader/internal/formats/rpm/build"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rpmfile"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/packages/scripts"
 	"github.com/guided-traffic/quader/internal/repokeys"
 )
 
@@ -311,6 +313,29 @@ func (s *Store) Describe(ctx context.Context, versionIDs []int64) ([]rows.Packag
 			}
 			copy(p.SHA256[:], r.Sha256)
 			out = append(out, p)
+		}
+		return err
+	})
+	return out, err
+}
+
+// ScriptNames implements the port.
+func (s *Store) ScriptNames(ctx context.Context, versionIDs []int64) (map[int64][]string, error) {
+	var out map[int64][]string
+	err := s.run(ctx, nil, func(qs *q.Queries) (err error) {
+		out, err = scripts.Names(ctx, qs, rpmfile.ScriptOrder(), versionIDs)
+		return err
+	})
+	return out, err
+}
+
+// ScriptFiles implements the port.
+func (s *Store) ScriptFiles(ctx context.Context, repoID int64, name, version string) ([]rows.ScriptFile, error) {
+	var out []rows.ScriptFile
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		rs, err := qs.RpmScriptFiles(ctx, q.RpmScriptFilesParams{RepoID: repoID, Package: name, Version: version})
+		for _, r := range rs {
+			out = append(out, rows.ScriptFile{Path: r.Path, Arch: r.Arch, Source: r.Source, NoScripts: r.NoScripts})
 		}
 		return err
 	})

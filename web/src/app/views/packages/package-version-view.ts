@@ -940,7 +940,7 @@ export class PackageVersionView {
       case 'apk':
         return apkFacts(d.metadata);
       case 'rpm':
-        return rpmFacts(d.metadata);
+        return rpmFacts(d.metadata, d.runs);
       case 'maven':
         return mavenFacts(d.metadata);
       default:
@@ -2174,6 +2174,8 @@ export class PackageVersionView {
     const signaturePending = (s: SignatureStatus | undefined): boolean => s?.state === 'not_checked' || s?.refusedReason === 'pending';
     if (signaturePending(d.signatures)) return true;
     if (this.debReading()) return true;
+    // The job that reads a cached RPM package's header has not run yet: it writes the version's facts and its scripts at once (R-RPM-8530).
+    if (d.format === 'rpm' && this.scriptNames() === null && !d.metadata['describedArch']) return true;
     if (d.files.some((f) => f.malware?.waiting === 'queued' || signaturePending(f.signatures))) return true;
     if (this.parts().some((p) => p.configuration?.state === 'not-read')) return true;
     if (this.downloading()) return true;

@@ -1179,8 +1179,8 @@ func (r *run) version(ctx context.Context, e entry, f format, version string, re
 	if _, err := add(at(iface.CatalogueSignatures), vt+"/signatures"); err != nil {
 		return nil, nil, err
 	}
-	if f.Name == "deb" {
-		if err := r.contents(ctx, at(iface.CatalogueContents), vt, times, &omitted, &out); err != nil {
+	if f.Name == "deb" || f.Name == "rpm" && mayRunScripts(vd.body) {
+		if err := r.contents(ctx, f.Name, at(iface.CatalogueContents), vt, times, &omitted, &out); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -1209,16 +1209,20 @@ func (r *run) version(ctx context.Context, e entry, f format, version string, re
 	return out, holders, nil
 }
 
-// contents renders a Debian package's contents: the file list and the scripts of its package file always, the changelog and the
-// copyright only while the documentation is on (the plan's section C). The scripts are the member scripts, the main installation's answer
-// of the first package file (api-and-ui.md R-UI-221); with them above the bound of a document they are left out and named in the state.
-func (r *run) contents(ctx context.Context, p iface.CataloguePath, vt string, times map[string]any, omitted *[]string, out *[]rendered) error {
-	d, err := r.doc(ctx, p, vt+"/contents", times, omitted)
-	if err != nil || d == nil {
-		return err
+// contents renders a package's contents: of a Debian package the file list and the scripts of its package file always, the changelog and the
+// copyright only while the documentation is on (the plan's section C); of an RPM package, whose contents the main installation does not
+// read, the scripts alone. The scripts are the member scripts, the main installation's answer of the first package file (api-and-ui.md
+// R-UI-221); with them above the bound of a document they are left out and named in the state.
+func (r *run) contents(ctx context.Context, format string, p iface.CataloguePath, vt string, times map[string]any, omitted *[]string, out *[]rendered) error {
+	d := &rendered{path: p.String(), body: []byte("{}")}
+	if format == "deb" {
+		var err error
+		if d, err = r.doc(ctx, p, vt+"/contents", times, omitted); err != nil || d == nil {
+			return err
+		}
 	}
 	scripts, err := r.doc(ctx, p, vt+"/scripts", nil, omitted)
-	if err != nil {
+	if err != nil || scripts == nil && format != "deb" {
 		return err
 	}
 	var m map[string]json.RawMessage
@@ -1240,6 +1244,15 @@ func (r *run) contents(ctx context.Context, p iface.CataloguePath, vt string, ti
 	}
 	*out = append(*out, *d)
 	return nil
+}
+
+// mayRunScripts reports whether a version's document says that it runs something, or that this is not known: a page asks for no script of
+// a version that runs nothing.
+func mayRunScripts(version []byte) bool {
+	var v struct {
+		Runs []json.RawMessage `json:"runs"`
+	}
+	return json.Unmarshal(version, &v) != nil || v.Runs == nil || len(v.Runs) > 0
 }
 
 // docs renders a version's documentation tree, every entry that has documentation and every file of it (the README and the

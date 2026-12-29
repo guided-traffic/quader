@@ -3535,6 +3535,14 @@ export const allowed: readonly {
     why: "the button that confirms Anaconda's, Chocolatey's or Ollama's terms names the confirmation, longer than a phone's line (terms-dialog.ts)",
   },
   {
+    // The toggle of a script a package file carries (R-RPM-8530): an RPM trigger's name says which packages or folders it watches.
+    check: 'broken',
+    screen: /^package-version-rpm-/,
+    what: /quader-disclosure\.script\.inline > div\.disclosure > button\.inline-toggle\.named$/,
+    detail: /^a button in [2-6] lines, \d+ px wide$/,
+    why: "a trigger's row is named by the packages or folders it watches, a list of up to 128 bytes, which wraps as a heading does (disclosure.ts)",
+  },
+  {
     check: 'sideways',
     what: /^pre\.code-block/,
     atMost: CODE_BLOCK_SCROLL,

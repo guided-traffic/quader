@@ -4,6 +4,7 @@ import { amend, answer, answerAs, read, Schema } from './answer';
 import { TestResult, exchange, failedTest, passedTest, stage, testStream } from './upstream-test';
 import { locale } from './paths';
 import { expectStatus, otherProject, patient } from './seed';
+import { openScripts } from './debdocs';
 import { changeReal } from './deb-member-dates';
 import { answerUploadToken } from './upload-token';
 import { ui } from '../texts';
@@ -20,6 +21,9 @@ import { settleAct } from './settle';
  *   el10/x86_64/debug     acme-collector-debuginfo 1.3.0-1.el10, below the depth: the root el10/x86_64 lists it
  *   el10/aarch64          acme-collector 1.3.0-1.el10
  *   el10/src              acme-collector 1.3.0-1.el10, the source package
+ *
+ * The binary packages of acme-collector run scriptlets and triggers as root (R-RPM-8530, collectorScripts); its debuginfo and its source
+ * package run none.
  *
  * The virtual repository serves no root of the remote (`rpm.paths` empty): a root of the remote would make its index job ask Rocky
  * Linux's mirror, and a pass of the renders asks no host outside the machine (Q-UI-2149).
@@ -136,6 +140,43 @@ interface RpmSpec {
   readonly arch: string;
 }
 
+/** The moments of a trigger as the header keeps them (rpmds.h). */
+const TRIGGER_IN = 1 << 16;
+const TRIGGER_UN = 1 << 17;
+
+/**
+ * The scripts of the collector (R-RPM-8530), as a service's package has them: a Lua script before the transaction, the user and the unit in
+ * shell, a program that runs alone, a trigger on two other packages and one on the files below two folders.
+ */
+function collectorScripts(): Entry[] {
+  return [
+    str(1151, 'if posix.stat("/etc/acme-collector.conf") then\n  os.rename("/etc/acme-collector.conf", "/etc/acme-collector.conf.rpmsave")\nend'),
+    str(1153, '<lua>'),
+    str(
+      1023,
+      'getent group acme-collector >/dev/null || groupadd -r acme-collector\ngetent passwd acme-collector >/dev/null || \\\n    useradd -r -g acme-collector -d /var/lib/acme-collector -s /sbin/nologin \\\n    -c "Acme Collector" acme-collector\nexit 0',
+    ),
+    str(1085, '/bin/sh'),
+    str(1024, 'if [ $1 -eq 1 ] && [ -x /usr/lib/systemd/systemd-update-helper ]; then\n    # Initial installation\n    /usr/lib/systemd/systemd-update-helper install-system-units acme-collector.service || :\nfi'),
+    str(1086, '/bin/sh'),
+    str(1025, 'if [ $1 -eq 0 ]; then\n    systemctl --no-reload disable --now acme-collector.service || :\nfi'),
+    str(1087, '/bin/sh'),
+    str(1088, '/sbin/ldconfig'),
+    strs(1065, ['systemctl try-restart acme-collector.service || :', 'rm -f /var/lib/acme-collector/openssl.cache']),
+    strs(1092, ['/bin/sh', '/bin/sh']),
+    strs(1066, ['systemd', 'openssl-libs', 'openssl-libs']),
+    strs(1067, ['250', '', '']),
+    int32(1068, [TRIGGER_IN | GREATER | EQUAL, TRIGGER_IN, TRIGGER_UN]),
+    int32(1069, [0, 0, 1]),
+    strs(5076, ['/usr/bin/acme-collector plugins --refresh']),
+    strs(5077, ['/bin/sh']),
+    strs(5079, ['/usr/share/acme-collector/plugins', '/usr/local/share/acme-collector/plugins']),
+    strs(5081, ['', '']),
+    int32(5082, [TRIGGER_IN, TRIGGER_IN]),
+    int32(5080, [0, 0]),
+  ];
+}
+
 const DAY = 86_400;
 /** The dates of the changelog's entries and of the builds, fixed so that a second seed writes the same bytes. */
 const T = { v120: 1_780_000_000, v130: 1_786_000_000 } as const;
@@ -210,6 +251,7 @@ export function rpm(spec: RpmSpec): Buffer {
   ];
   if (source) entries.push(int32(1106, [1]));
   else entries.push(str(1044, `acme-collector-${evr}.src.rpm`));
+  if (!source && !debug) entries.push(...collectorScripts());
   const requires: [string, number, string][] = source
     ? [
         ['golang', GREATER | EQUAL, '1.24'],
@@ -360,6 +402,36 @@ export async function seedRpm(
 }
 
 // ---- Walks ----
+
+/** Details with its scriptlets closed, then every one open (R-RPM-8530). */
+export async function* rpmScripts(page: Page): AsyncGenerator<string> {
+  await expect(page.locator('main quader-package-scripts quader-disclosure').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  yield '';
+  await openScripts(page);
+  yield 'scripts';
+}
+
+/**
+ * The states of the scriptlets that no seeded file stays in (R-RPM-8530), answered in the browser: a cached package whose header is not
+ * read yet, which has no description either, and one whose scripts could not be read.
+ */
+export async function* rpmScriptStates(page: Page): AsyncGenerator<string> {
+  const states = [
+    { state: 'pending', shown: 'quader-loading' },
+    { state: 'unread', shown: 'p.note.warn' },
+  ] as const;
+  let now: (typeof states)[number] = states[0];
+  await page.route('**/api/v1/packages/*/versions/*/scripts', (route) => amend<'PackageVersionScripts'>(route, (file) => ({ ...file, state: now.state, items: [] })));
+  await page.route(/\/api\/v1\/packages\/[^/]+\/versions\/[^/?]+$/, (route) =>
+    amend<'PackageVersion'>(route, ({ runs: _, ...version }) => (now.state === 'pending' ? { ...version, metadata: { architectures: ['x86_64'] } } : version)),
+  );
+  for (now of states) {
+    await page.reload();
+    await expect(page.locator(`main quader-package-scripts ${now.shown}`).first()).toBeVisible();
+    yield now.state;
+  }
+}
 
 /**
  * The setup page of the local repository (R-RPM-025): as it opens, with the folder published last in the field, then with another folder

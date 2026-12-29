@@ -61,8 +61,9 @@ func (viewAdapter) Find(context.Context, formats.DataPorts, formats.ViewFind, in
 const viewChanges = 5
 
 // Describe describes the versions of a local or a remote repository from the entries of their files (R-RPM-026): the summary in every
-// list, and on the details the licence and the metadata. A version is described by its first binary package by architecture (a source
-// package only when it has no other); a version without a file whose header was read and a frame that does not read add nothing.
+// list, and on the details the licence, the metadata and the scripts it runs (R-RPM-8530). A version is described by its first
+// binary package by architecture (a source package only when it has no other); a version without a file whose header was read and a frame
+// that does not read add no description.
 func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion, want formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
 	out := make(map[formats.VersionID]formats.ViewData, len(vs))
 	ids := make([]int64, 0, len(vs))
@@ -85,6 +86,16 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 	for _, p := range pkgs {
 		byVersion[p.VersionID] = append(byVersion[p.VersionID], p)
 	}
+	if want.Has(formats.ViewDetails) {
+		scripts, err := st.ScriptNames(ctx, ids)
+		if err != nil {
+			return nil, err
+		}
+		for _, v := range vs {
+			names, known := scripts[int64(v.ID)]
+			out[v.ID] = formats.ViewData{Runs: runsOf(names, known)}
+		}
+	}
 	for id, files := range byVersion {
 		lead := files[0]
 		if i := slices.IndexFunc(files, func(p rows.Package) bool { return !p.Source }); i >= 0 {
@@ -98,7 +109,8 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 		if err != nil {
 			continue
 		}
-		data := formats.ViewData{Description: d.Summary}
+		data := out[formats.VersionID(id)]
+		data.Description = d.Summary
 		if want.Has(formats.ViewDetails) {
 			if d.License != "" {
 				data.Licenses = []string{d.License}

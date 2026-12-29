@@ -74,9 +74,9 @@ describe('The scripts of a package file', () => {
   it('R-DEB-3980 a script without text is named with the reason, and what was left out of a text is counted', async () => {
     const r = await open(
       answer([
-        { name: 'config', interpreter: '', kind: 'not_file', size: 0 },
-        { name: 'preinst', interpreter: '', kind: 'binary', size: 2048 },
-        { name: 'postinst', interpreter: '', kind: 'too_large', size: 1_468_006 },
+        { name: 'config', interpreter: '', kind: 'not_file', size: 0, bidi: 0, controls: 0 },
+        { name: 'preinst', interpreter: '', kind: 'binary', size: 2048, bidi: 0, controls: 0 },
+        { name: 'postinst', interpreter: '', kind: 'too_large', size: 1_468_006, bidi: 0, controls: 0 },
         script('prerm', ''),
         script('postrm', 'exit 0\n', { bidi: 3, controls: 1 }),
       ]),
@@ -140,6 +140,65 @@ describe('The scripts of a package file', () => {
     expect(rows.map((d) => text(d.querySelector('button[aria-expanded]')!).replace('chevron_right', ''))).toEqual(['Scriptlet post', 'Scriptlet post']);
     expect(rows.map((d) => text(d.querySelector('.hint')!))).toEqual(['when post', 'when post']);
     expect(rows.map((d) => text(d.querySelector('.body')!).startsWith('Run by /usr/bin/lua.'))).toEqual([true, false]);
+  });
+
+  it('R-RPM-8530 a scriptlet says when it runs by the first word of its name, and which program runs it unless it is the shell', async () => {
+    const r = await open(
+      answer([
+        script('%pre', 'echo a\n', { interpreter: '/bin/sh' }),
+        script('%post', 'print(1)\n', { interpreter: '<lua>' }),
+        script('%postun', '', { interpreter: '/sbin/ldconfig' }),
+        script('%triggerin -- systemd >= 250', 'echo b\n', { interpreter: '/bin/sh' }),
+        script('%transfiletriggerpostun -- /usr/share/icons', '', { interpreter: '/usr/bin/gtk-update-icon-cache /usr/share/icons' }),
+        script('%verifyscript', '', { interpreter: '' }),
+      ]),
+      { words: scriptWords('rpm')! },
+    );
+    const rows = [...r.root.querySelectorAll('quader-disclosure')].map((d) => [
+      text(d.querySelector('button[aria-expanded]')!).replace('chevron_right', ''),
+      text(d.querySelector('.hint')!),
+      d.querySelector('.body p.note') ? text(d.querySelector('.body p.note')!) : '',
+    ]);
+    expect(rows).toEqual([
+      ['Scriptlet %pre', "before the package's files are installed", ''],
+      ['Scriptlet %post', "after the package's files are installed", 'Run by <lua>.'],
+      ['Scriptlet %postun', 'after the package is removed', 'Runs the program /sbin/ldconfig alone, without a script.'],
+      ['Scriptlet %triggerin -- systemd >= 250', 'after a named package is installed', ''],
+      [
+        'Scriptlet %transfiletriggerpostun -- /usr/share/icons',
+        'after a transaction that removes files below a named folder',
+        'Runs the program /usr/bin/gtk-update-icon-cache /usr/share/icons alone, without a script.',
+      ],
+      ['Scriptlet %verifyscript', 'when rpm verifies the package', '%verifyscript is empty.'],
+    ]);
+    await expectAccessible(r.root);
+  });
+
+  it('R-RPM-8530 every name of a scriptlet or trigger says when it runs, and a name Quader does not know says nothing', () => {
+    const { when } = scriptWords('rpm')!;
+    const names = ['pretrans', 'pre', 'post', 'posttrans', 'preuntrans', 'preun', 'postun', 'postuntrans', 'verifyscript'];
+    const triggers = ['prein', 'in', 'un', 'postun'].map((t) => `trigger${t}`);
+    const files = ['in', 'un', 'postun'].flatMap((t) => [`filetrigger${t}`, `transfiletrigger${t}`]);
+    const said = [...names, ...triggers, ...files].map((n) => when(`%${n}`));
+    expect(said).not.toContain('');
+    expect(new Set(said).size).toBe(19);
+    expect(when('%other')).toBe('');
+  });
+
+  it('R-UI-221 what was left out of a name or a program is counted where the script has no text', async () => {
+    const r = await open(
+      answer([
+        script('%post', '', { interpreter: '/sbin/ldconfig', bidi: 1 }),
+        { name: '%preun', interpreter: '/bin/sh', kind: 'binary', size: 2048, bidi: 0, controls: 2 },
+        { name: '%postun', interpreter: '/bin/sh', kind: 'too_large', size: 1_468_006, bidi: 2, controls: 0 },
+      ]),
+      { words: scriptWords('rpm')! },
+    );
+    const bodies = [...r.root.querySelectorAll('quader-disclosure .body')].map((b) => text(b));
+    expect(bodies[0]).toContain('1 character that changes the reading direction was left out.');
+    expect(bodies[0]).not.toContain('order of its bytes');
+    expect(bodies[1]).toContain('2 control characters were left out.');
+    expect(bodies[2]).toContain('2 characters that change the reading direction were left out.');
   });
 
   it('R-UI-221 the texts are read once their tab is opened, and kept', async () => {

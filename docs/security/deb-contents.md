@@ -46,14 +46,16 @@ archive's bounds, which the upload and this reader apply, are on [deb-index.md](
 
 A package runs up to five members of its control archive as root where it is installed: `config`, `preinst`, `postinst`, `prerm` and
 `postrm`. Quader never runs one; it names them and keeps their text. Steps 2 to 4 are one function for the scripts of every format,
-[scripttext](../../internal/formats/scripttext/scripttext.go); a format that reads scripts hands it the bytes and shows no text of its own.
+[scripttext](../../internal/formats/scripttext/scripttext.go); a format that reads scripts hands it the bytes and shows no text of its own. RPM's scripts come from the package's header, within the bounds of
+[R-RPM-003](../spec/formats/rpm.md#r-rpm-003--an-rpm-file-and-what-quader-reads-of-it) ([R-RPM-8530](../spec/formats/rpm.md#r-rpm-8530--the-scripts-a-package-runs-as-root-are-named-on-its-versions-page-and-shown-as-text)).
 
 | Step | What is decided | Bound | On crossing it |
 |---|---|---|---|
 | 1 | The control archive is inflated and walked as a stream, nothing is written | R-DEB-034: 64 MiB, 1,000 entries, a ratio of 100:1 | the scripts are `unread`; the page says so and never "none" |
 | 2 | A script is kept whole or named with its size | 128 KiB each | `too_large`, no text |
 | 3 | A file with a NUL byte and an entry that is no regular file are named, without text | — | `binary`, `not_file` |
-| 4 | The text keeps the order of its bytes: the characters that change the reading direction and the other control characters but the tab and the line feed are left out and counted | — | the opened row says how many |
+| 4 | The text keeps the order of its bytes: the characters that change the reading direction and the other control characters but the tab and the line feed are left out and counted; a script's name and the program that runs it follow the same rule | — | the opened row says how many |
+| 5 | The scripts of one file are kept whole or not at all ([Q-UI-76560](../spec/api-and-ui.md#q-ui-76560--a-scripts-name-and-program-follow-the-rule-of-its-text-and-the-texts-of-a-file-have-one-bound)) | 64 scripts, 512 KiB of kept text together | `unread` |
 
 A refused data archive does not hide the scripts, and unread scripts do not hide the rest.
 

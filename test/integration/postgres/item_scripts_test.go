@@ -3,11 +3,15 @@
 package postgres
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/guided-traffic/quader/internal/formats/scripttext"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -85,6 +89,117 @@ func TestR_UI_221_AFilesScriptsAreReplacedWhole(t *testing.T) {
 		t.Errorf("%d rows outlive the file", n)
 	}
 	put(nil, true, post)
+}
+
+// TestR_UI_221_AReadingWaitsForAReplacedContent: a reading that begins while a transaction replaces the file's bytes waits for it and then
+// speaks of the bytes the file holds: one of the bytes before keeps nothing, one of the bytes now names them. Two transactions at a time
+// on a clone, about 0.5 s.
+func TestR_UI_221_AReadingWaitsForAReplacedContent(t *testing.T) {
+	st := getStack(t)
+	cfg, name, admin := migrated(t, st)
+	db, err := postgres.Open(ctxT(t, 30*time.Second), cfg, "it-item-scripts-lock", meta.RoleWeb, quiet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(db.Close)
+	f := newM2Fixture(t, admin)
+	watch := st.admin(t, name)
+	was, now := f.blob(), f.blob()
+	for _, c := range []struct {
+		what string
+		read []byte
+		want string
+	}{
+		{"a reading of the bytes before", was, ""},
+		{"a reading of the bytes the file holds", nil, "read|t"},
+	} {
+		item := f.item(f.repo("scripts-"+strings.ReplaceAll(c.what, " ", "-"), "deb", "local"), "a.deb", was)
+		tx, err := admin.Begin(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tx.Exec(t.Context(), `UPDATE quader.items SET blob_sha256 = $1 WHERE id = $2`, now, item); err != nil {
+			t.Fatal(err)
+		}
+		done := make(chan error, 1)
+		go func() {
+			done <- db.InTx(t.Context(), func(tx meta.Tx) error {
+				qs, err := scripts.Queries(tx)
+				if err != nil {
+					return err
+				}
+				return scripts.Put(t.Context(), qs, item, c.read, true, nil)
+			})
+		}()
+		waits := false
+		for deadline := time.Now().Add(20 * time.Second); !waits && len(done) == 0 && time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+			waits = scalar[bool](t, watch, `SELECT EXISTS (SELECT FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock')`)
+		}
+		if !waits {
+			t.Errorf("%s does not wait for the transaction that replaces them", c.what)
+		}
+		if err := tx.Commit(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+		if got := scalar[string](t, admin, `SELECT coalesce((SELECT concat_ws('|', r.state, r.sha256 = i.blob_sha256) FROM quader.item_script_reads r
+			JOIN quader.items i ON i.id = r.item_id WHERE r.item_id = $1), '')`, item); got != c.want {
+			t.Errorf("%s is kept as %q, want %q", c.what, got, c.want)
+		}
+	}
+}
+
+// TestR_UI_221_AJobHoldsTheItemBeforeItsRows: what a job writes beside a file's scripts is written while the file is held with the bytes the
+// job read, so a fill or a delete of it waits at the file; for other bytes neither is written, and no script is where the job wrote no row.
+// One file of a few bytes on a clone, about 0.2 s.
+func TestR_UI_221_AJobHoldsTheItemBeforeItsRows(t *testing.T) {
+	st := getStack(t)
+	cfg, name, admin := migrated(t, st)
+	db, err := postgres.Open(ctxT(t, 30*time.Second), cfg, "it-item-scripts-job", meta.RoleWeb, quiet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(db.Close)
+	f := newM2Fixture(t, admin)
+	other := st.admin(t, name)
+	was, now := f.blob(), f.blob()
+	item := f.item(f.repo("scripts-job", "deb", "local"), "a.deb", was)
+	for _, c := range []struct {
+		what    string
+		read    []byte
+		written bool
+		called  bool
+		rows    int
+	}{
+		{"other bytes than the file's", now, true, false, 0},
+		{"a job that writes no row of its own", was, false, true, 0},
+		{"the bytes of the file", was, true, true, 1},
+		{"whatever the file holds", nil, true, true, 1},
+	} {
+		called := false
+		if err := db.InTx(t.Context(), func(tx meta.Tx) error {
+			qs, err := scripts.Queries(tx)
+			if err != nil {
+				return err
+			}
+			return scripts.Beside(t.Context(), qs, item, c.read, func() (bool, error) {
+				called = true
+				var id int64
+				err := other.QueryRow(t.Context(), `SELECT id FROM quader.items WHERE id = $1 FOR UPDATE NOWAIT`, item).Scan(&id)
+				if pgErr, ok := errors.AsType[*pgconn.PgError](err); !ok || pgErr.Code != "55P03" { // lock_not_available
+					t.Errorf("%s: the file is not held while the job writes its row: %v", c.what, err)
+				}
+				return c.written, nil
+			}, true, nil)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if n := f.count("item_script_reads", "true"); called != c.called || n != c.rows {
+			t.Errorf("%s: the job's own row was asked for: %t, want %t; %d files read, want %d", c.what, called, c.called, n, c.rows)
+		}
+	}
 }
 
 // TestR_DEB_3980_TheMigrationKeepsTheScriptsOfDebian: step 00400 moves what the Debian reader kept, in the order of the page, and says

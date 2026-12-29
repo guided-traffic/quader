@@ -118,6 +118,11 @@ describe('The facts of a version, per format (R-UI-221)', () => {
         ],
       ],
       'maintainer-scripts': [[['preinst'], 'Runs scripts of the package as root when it is installed or upgraded: | preinst']],
+      scriptlets: [
+        [['%post'], 'Runs scripts of the package as root when it is installed, upgraded or removed: | %post'],
+        [['%post', '%triggerin'], 'Runs scripts of the package as root when it is installed, upgraded or removed: | %post, %triggerin'],
+        [['%triggerin', '%transfiletriggerin'], 'Runs scripts of the package as root when other packages are installed or removed: | %triggerin, %transfiletriggerin'],
+      ],
       'source-only': [[[], "Has no wheel: installing it builds the source distribution, which runs the package's build code on the machine that installs it."]],
       'source-fallback': [[[], "Has a source distribution: where none of its wheels fits, installing builds it, which runs the package's build code."]],
       'source-install': [
@@ -219,6 +224,9 @@ describe('The facts of a version, per format (R-UI-221)', () => {
       'Installed size',
     ]);
     expect(rpmFacts(m)[3]![1]).toBe(formatSize(2048));
+    // R-RPM-8530: "none" only once every file's header is read; the scriptlets a version has stand below the facts.
+    const scripts = (runs?: PackageVersion['runs']) => Object.fromEntries(rpmFacts(m, runs))['Scriptlets'];
+    expect([scripts([]), scripts(), scripts([{ kind: 'scriptlets', names: ['%post'] }])]).toEqual(['none', undefined, undefined]);
     expect(lines(rpmDependencies(m))).toEqual([
       ['Requires (x86_64)', 'bash >= 4.0', '/bin/sh'],
       ['Provides (x86_64)', 'hello = 1.0-1.el10'],

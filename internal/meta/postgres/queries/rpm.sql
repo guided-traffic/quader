@@ -107,6 +107,20 @@ SELECT i.version_id, i.path::text, ''::text, d.arch, d.source, d.sha256, COALESC
  WHERE i.version_id = ANY(sqlc.arg(version_ids)::bigint[]) AND i.trashed_at IS NULL
  ORDER BY version_id, arch, path;
 
+-- name: RpmScriptFiles :many
+-- The live package files of a version of a local or a remote repository by their path, with the architecture the header of each says, empty
+-- for a cached file whose header is not described, and whether its scripts are read and it has none (R-RPM-8530).
+SELECT i.path::text AS path, COALESCE(p.arch, d.arch, '')::text AS arch, COALESCE(p.source, d.source, false)::boolean AS source,
+       (COALESCE(sr.state = 'read', false) AND NOT EXISTS (SELECT 1 FROM item_scripts s WHERE s.item_id = i.id))::boolean AS no_scripts
+  FROM packages k
+  JOIN package_versions v ON v.package_id = k.id AND v.version = sqlc.arg(version)::text AND v.trashed_at IS NULL
+  JOIN items i ON i.version_id = v.id AND i.trashed_at IS NULL AND i.kind = 'file'
+  LEFT JOIN rpm_packages p ON p.item_id = i.id
+  LEFT JOIN rpm_remote_descriptions d ON d.item_id = i.id AND d.sha256 = i.blob_sha256
+  LEFT JOIN item_script_reads sr ON sr.item_id = i.id AND sr.sha256 IS NOT DISTINCT FROM i.blob_sha256
+ WHERE k.repo_id = sqlc.arg(repo_id)::bigint AND k.name = sqlc.arg(package)::text
+ ORDER BY i.path;
+
 -- name: RpmRaiseChangeSeq :exec
 -- Marks every root of a repository changed: its keys changed, so the next build signs with the keys now in force (R-RPM-007).
 UPDATE rpm_roots SET change_seq = change_seq + 1, dirty_since = COALESCE(dirty_since, now()) WHERE repo_id = sqlc.arg(repo_id)::bigint;

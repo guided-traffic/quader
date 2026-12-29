@@ -1,4 +1,4 @@
-import { DecimalPipe } from '@angular/common';
+import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, input, linkedSignal, resource } from '@angular/core';
 import { PackageReads } from '../../api/package-reads';
 import { PackageVersionScripts } from '../../api/packages-api';
@@ -14,6 +14,9 @@ import { ScriptWords } from './script-words';
 /** What a long script shows before "Show the whole script": the page stays short, and what it shows is no scroll box (R-UI-215). */
 const SCRIPT_LINES = 40;
 const SCRIPT_CHARS = 4_000;
+
+/** The program that runs a script unless the package names another. */
+const SHELL = '/bin/sh';
 
 /** The beginning of a long script, whole lines first and never half a character; null for one that is shown whole. */
 function beginning(text: string): string | null {
@@ -44,7 +47,7 @@ interface Wanted {
  */
 @Component({
   selector: 'quader-package-scripts',
-  imports: [CopyButton, DecimalPipe, Disclosure, ErrorNotice, Loading],
+  imports: [CopyButton, DecimalPipe, Disclosure, ErrorNotice, Loading, NgTemplateOutlet],
   templateUrl: './package-scripts.html',
   styleUrl: './package-scripts.scss',
 })
@@ -94,11 +97,15 @@ export class PackageScripts {
       const begin = beginning(text);
       const key = `${this.key()}\n${this.file()}\n${i} ${script.name}`;
       const open = this.whole().has(key);
+      const alone = script.kind === 'text' && text === '' ? script.interpreter : '';
       return {
         key,
         script,
         text,
         when: words.when(script.name),
+        // The shell is what a reader expects; a program without a text is said in the text's place.
+        runner: alone !== '' || script.interpreter === SHELL ? '' : script.interpreter,
+        alone,
         long: begin !== null,
         open,
         shown: begin === null || open ? text : begin,

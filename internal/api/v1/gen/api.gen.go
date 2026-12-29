@@ -6742,6 +6742,7 @@ const (
 	PackageRunKindPowershellScripts  PackageRunKind = "powershell-scripts"
 	PackageRunKindProcMacro          PackageRunKind = "proc-macro"
 	PackageRunKindRecipe             PackageRunKind = "recipe"
+	PackageRunKindScriptlets         PackageRunKind = "scriptlets"
 	PackageRunKindSourceFallback     PackageRunKind = "source-fallback"
 	PackageRunKindSourceInstall      PackageRunKind = "source-install"
 	PackageRunKindSourceOnly         PackageRunKind = "source-only"
@@ -6775,6 +6776,8 @@ func (e PackageRunKind) Valid() bool {
 	case PackageRunKindProcMacro:
 		return true
 	case PackageRunKindRecipe:
+		return true
+	case PackageRunKindScriptlets:
 		return true
 	case PackageRunKindSourceFallback:
 		return true
@@ -25588,45 +25591,48 @@ type PackageRun struct {
 	// Kind What runs, by format. npm: `install-script`, a script of the package at its installation. NuGet: `build-logic`, files MSBuild
 	// imports into every build of a project that references the package; `analyzers`, assemblies the compiler loads;
 	// `powershell-scripts`, which Visual Studio runs for a packages.config project; `chocolatey-scripts`, which the Chocolatey CLI runs.
-	// Debian: `maintainer-scripts`, run as root at the installation, an upgrade or the removal. PyPI: `source-only`, a release without
-	// a wheel, whose source distribution every install builds; `source-fallback`, one with a source distribution, built where no
-	// wheel fits (also of a remote repository that holds the source distribution alone, whose upstream may have a wheel). CRAN:
-	// `source-install`, a source package's R code. Composer: `plugin`, code that runs inside Composer in every project that allows it.
-	// Hex: `build-file`, the package's build file, where it is compiled. Conan: `recipe`, the Python file the client runs.
-	// RubyGems: `extensions`, native extensions every install builds; `extensions-fallback`, extensions built where the version has no
-	// ready-built gem for the machine (also of a remote repository, whose upstream may have one). Cargo: `build-script`, compiled and
-	// run at every build of a project that depends on the crate; `proc-macro`, a crate that runs in the compiler of such a project.
+	// Debian: `maintainer-scripts`, run as root at the installation, an upgrade or the removal. RPM: `scriptlets`, the package's
+	// scriptlets and triggers, run as root. PyPI: `source-only`, a release without a wheel, whose source distribution every install
+	// builds; `source-fallback`, one with a source distribution, built where no wheel fits (also of a remote repository that holds the
+	// source distribution alone, whose upstream may have a wheel). CRAN: `source-install`, a source package's R code. Composer: `plugin`,
+	// code that runs inside Composer in every project that allows it. Hex: `build-file`, the package's build file, where it is compiled.
+	// Conan: `recipe`, the Python file the client runs. RubyGems: `extensions`, native extensions every install builds;
+	// `extensions-fallback`, extensions built where the version has no ready-built gem for the machine (also of a remote repository, whose
+	// upstream may have one). Cargo: `build-script`, compiled and run at every build of a project that depends on the crate; `proc-macro`,
+	// a crate that runs in the compiler of such a project.
 	Kind PackageRunKind `json:"kind"`
 
 	// Names The files, scripts or tools the kind is about, as the package writes them, which is text of a publisher: a NuGet package's
-	// files (at most 20 a kind), a Debian package's maintainer scripts, a Hex package's build tools, the files that build a gem's
-	// extensions, a crate's build script; for `source-install`, `compiled code` where the install compiles the package's sources.
-	// Empty for a kind that names none.
+	// files (at most 20 a kind), a Debian package's maintainer scripts, an RPM package's scriptlets and triggers (a trigger's with
+	// what it watches), a Hex package's build tools, the files that build a gem's extensions, a crate's build script; for
+	// `source-install`, `compiled code` where the install compiles the package's sources. Empty for a kind that names none.
 	Names []string `json:"names"`
 }
 
 // PackageRunKind What runs, by format. npm: `install-script`, a script of the package at its installation. NuGet: `build-logic`, files MSBuild
 // imports into every build of a project that references the package; `analyzers`, assemblies the compiler loads;
 // `powershell-scripts`, which Visual Studio runs for a packages.config project; `chocolatey-scripts`, which the Chocolatey CLI runs.
-// Debian: `maintainer-scripts`, run as root at the installation, an upgrade or the removal. PyPI: `source-only`, a release without
-// a wheel, whose source distribution every install builds; `source-fallback`, one with a source distribution, built where no
-// wheel fits (also of a remote repository that holds the source distribution alone, whose upstream may have a wheel). CRAN:
-// `source-install`, a source package's R code. Composer: `plugin`, code that runs inside Composer in every project that allows it.
-// Hex: `build-file`, the package's build file, where it is compiled. Conan: `recipe`, the Python file the client runs.
-// RubyGems: `extensions`, native extensions every install builds; `extensions-fallback`, extensions built where the version has no
-// ready-built gem for the machine (also of a remote repository, whose upstream may have one). Cargo: `build-script`, compiled and
-// run at every build of a project that depends on the crate; `proc-macro`, a crate that runs in the compiler of such a project.
+// Debian: `maintainer-scripts`, run as root at the installation, an upgrade or the removal. RPM: `scriptlets`, the package's
+// scriptlets and triggers, run as root. PyPI: `source-only`, a release without a wheel, whose source distribution every install
+// builds; `source-fallback`, one with a source distribution, built where no wheel fits (also of a remote repository that holds the
+// source distribution alone, whose upstream may have a wheel). CRAN: `source-install`, a source package's R code. Composer: `plugin`,
+// code that runs inside Composer in every project that allows it. Hex: `build-file`, the package's build file, where it is compiled.
+// Conan: `recipe`, the Python file the client runs. RubyGems: `extensions`, native extensions every install builds;
+// `extensions-fallback`, extensions built where the version has no ready-built gem for the machine (also of a remote repository, whose
+// upstream may have one). Cargo: `build-script`, compiled and run at every build of a project that depends on the crate; `proc-macro`,
+// a crate that runs in the compiler of such a project.
 type PackageRunKind string
 
 // PackageScript defines model for PackageScript.
 type PackageScript struct {
-	// Bidi The number of characters that change the reading direction that were left out of `text`; set with it.
-	Bidi *int32 `json:"bidi,omitempty"`
+	// Bidi The number of characters that change the reading direction that were left out of `name`, `interpreter` and `text`.
+	Bidi int32 `json:"bidi"`
 
-	// Controls The number of other control characters that were left out of `text`; set with it.
-	Controls *int32 `json:"controls,omitempty"`
+	// Controls The number of other control characters that were left out of `name`, `interpreter` and `text`.
+	Controls int32 `json:"controls"`
 
-	// Interpreter The program the package names to run the script; empty where the format names none beside the text.
+	// Interpreter The program the package names to run the script, with its arguments; empty where the format or the package names none beside the
+	// text. A program without a text is a script of the kind `text` with an empty one.
 	Interpreter string `json:"interpreter"`
 
 	// Kind `text`: the script is in `text`. The others are named without it: `too_large` is longer than the 128 KiB Quader keeps, `binary`
@@ -25637,6 +25643,8 @@ type PackageScript struct {
 	Lines *int32 `json:"lines,omitempty"`
 
 	// Name The format's name of the script. Debian: `config`, `preinst`, `postinst`, `prerm` or `postrm` (formats/debian.md R-DEB-3980).
+	// RPM: the name of the spec file such as `%post`, a trigger's with what it watches (`%triggerin -- glibc < 2.40`; formats/rpm.md
+	// R-RPM-8530). Without the characters `bidi` and `controls` count, as the interpreter is.
 	Name string `json:"name"`
 
 	// Size The size in bytes the package file declares.
@@ -25653,7 +25661,7 @@ type PackageScriptKind string
 
 // PackageScriptFile defines model for PackageScriptFile.
 type PackageScriptFile struct {
-	// Label What tells the file from the version's others (a Debian package's architecture).
+	// Label What tells the file from the version's others (the architecture of a Debian or an RPM package).
 	Label string `json:"label"`
 
 	// Path The path of the package file in the repository.
@@ -26195,7 +26203,7 @@ type PackageVersionScripts struct {
 	// File The path of the package file answered.
 	File string `json:"file"`
 
-	// Files The version's package files in the repository, by their label.
+	// Files The version's package files in the repository, by their label, a source package after the others.
 	Files []PackageScriptFile `json:"files"`
 
 	// Items The scripts in the format's order; empty unless `read`.

@@ -30,6 +30,7 @@ let nextDisclosureId = 1;
       <button
         [class.toggle]="!inline()"
         [class.inline-toggle]="inline()"
+        [class.named]="name() !== ''"
         type="button"
         [attr.aria-expanded]="expanded()"
         [attr.aria-controls]="bodyId"
@@ -108,6 +109,20 @@ let nextDisclosureId = 1;
       font-weight: 600;
       /* A button's label stays on one line (R-UI-171): in a narrow cell (a replica's Valkey state) "Technical details" broke in two. */
       white-space: nowrap;
+    }
+    /* A name is as long as its package says (an RPM trigger's folders): it goes on in the heading's line and wraps inside the page, the
+       chevron on the middle of the first line. */
+    .named {
+      align-items: flex-start;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .named code {
+      display: inline;
+    }
+    .named > .chevron,
+    :host(.inline) .named > .chevron {
+      margin-block: calc((var(--quader-line) - 1.25rem) / 2);
     }
     .toggle:focus-visible,
     .inline-toggle:focus-visible {

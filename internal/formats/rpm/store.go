@@ -53,6 +53,12 @@ type Store interface {
 	// Describe reads the live files of package versions with their primary and other frames, by version and then architecture and path:
 	// what the version screens show (R-RPM-026). A remote's file has them once QueueDescribe's job read its header.
 	Describe(ctx context.Context, versionIDs []int64) ([]rows.Package, error)
+	// ScriptNames are the names of the scripts over the files of each version, in the order of rpmfile.ScriptOrder, for a version whose
+	// every live file is read; any other version is absent (R-RPM-8530).
+	ScriptNames(ctx context.Context, versionIDs []int64) (map[int64][]string, error)
+	// ScriptFiles lists the live package files of a version, each with its architecture as its header says it, empty where no header of
+	// the file is read.
+	ScriptFiles(ctx context.Context, repoID int64, name, version string) ([]rows.ScriptFile, error)
 	// RecordPublished records package.published of a publish in tx.
 	RecordPublished(ctx context.Context, tx formats.Tx, p rows.Published) error
 	// RootSeq hands got the change_seq a root holds at the commit of tx, read in its pre-commit step: what an upload answers and a client

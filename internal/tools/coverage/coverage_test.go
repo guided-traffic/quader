@@ -379,8 +379,9 @@ func TestRealDocsReproduceTheMeasuredNumbers(t *testing.T) {
 		// 2108 since an entry of Ansible's documentation takes over the fragments of other collections (R-ANS-063, P1).
 		// 2109 since a Maven repository computes its archetype catalogue (R-MVN-4900, P2), the first to cover PKG-MAVEN-039.
 		// 2110 since an installation has a contact address for the registries that ask for one (R-REPO-11280, P1).
-		if len(m.Reqs) != 2110 || count[prioMVP] != 755 || count[prioP1] != 859 || count[prioP2] != 495 {
-			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 2110 (755, 859, 495)",
+		// 2111 since an RPM version names and shows the scripts it runs as root (R-RPM-8530, P1).
+		if len(m.Reqs) != 2111 || count[prioMVP] != 755 || count[prioP1] != 860 || count[prioP2] != 495 {
+			t.Errorf("requirements: got %d (MVP %d, P1 %d, P2 %d), want 2111 (755, 860, 495)",
 				len(m.Reqs), count[prioMVP], count[prioP1], count[prioP2])
 		}
 	})

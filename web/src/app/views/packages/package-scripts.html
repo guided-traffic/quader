@@ -23,27 +23,23 @@
     @case ('read') {
       @for (r of rows(); track r.key) {
         <quader-disclosure class="script" [inline]="true" [heading]="words().heading" [name]="r.script.name" [hint]="r.when">
-          @if (r.script.interpreter; as program) {
+          @if (r.runner; as program) {
             <p class="note" i18n="@@pkg.scripts.interpreter">Run by <span class="with-stop"><code translate="no">{{ program }}</code>.</span></p>
           }
           @switch (r.script.kind) {
             @case ('text') {
-              @if (r.text === '') {
+              @if (r.alone; as program) {
+                <p class="note" i18n="@@pkg.scripts.program-alone">Runs the program <code translate="no">{{ program }}</code> alone, without a script.</p>
+                <ng-container [ngTemplateOutlet]="leftOut" [ngTemplateOutletContext]="{ r }" />
+              } @else if (r.text === '') {
                 <p class="note" i18n="@@pkg.scripts.empty"><code translate="no">{{ r.script.name }}</code> is empty.</p>
+                <ng-container [ngTemplateOutlet]="leftOut" [ngTemplateOutletContext]="{ r }" />
               } @else {
                 <div class="head">
                   <span><ng-container i18n="@@pkg.scripts.lines">{r.script.lines, plural, =1 {1&nbsp;line} other {{{ r.script.lines | number }}&nbsp;lines}}</ng-container>, {{ size(r.script.size) }}</span>
                   <quader-copy-button [value]="r.text" [label]="r.copy" />
                 </div>
-                @if (r.script.bidi; as n) {
-                  <p class="banner-warning" role="note">
-                    <span class="material-icons inline warn" aria-hidden="true">warning</span>
-                    <span><span i18n="@@pkg.scripts.bidi">{n, plural, =1 {1&nbsp;character that changes the reading direction was left out.} other {{{ n | number }}&nbsp;characters that change the reading direction were left out.}}</span>&ngsp;<span i18n="@@pkg.scripts.byte-order">The text is shown in the order of its bytes.</span></span>
-                  </p>
-                }
-                @if (r.script.controls; as n) {
-                  <p class="note" i18n="@@pkg.scripts.controls">{n, plural, =1 {1&nbsp;control character was left out.} other {{{ n | number }}&nbsp;control characters were left out.}}</p>
-                }
+                <ng-container [ngTemplateOutlet]="leftOut" [ngTemplateOutletContext]="{ r }" />
                 <pre class="text" dir="ltr" translate="no" [attr.data-testid]="'package-script-' + r.script.name">{{ r.shown }}</pre>
                 @if (r.long) {
                   <p class="more">
@@ -60,9 +56,11 @@
             }
             @case ('too_large') {
               <p class="note" i18n="@@pkg.scripts.too-large"><code translate="no">{{ r.script.name }}</code> has {{ size(r.script.size) }}. Quader shows a script up to 128&nbsp;KiB; download the package to read it.</p>
+              <ng-container [ngTemplateOutlet]="leftOut" [ngTemplateOutletContext]="{ r }" />
             }
             @case ('binary') {
               <p class="note" i18n="@@pkg.scripts.binary"><code translate="no">{{ r.script.name }}</code> is not a text ({{ size(r.script.size) }}).</p>
+              <ng-container [ngTemplateOutlet]="leftOut" [ngTemplateOutletContext]="{ r }" />
             }
             @case ('not_file') {
               <p class="note"><code translate="no">{{ r.script.name }}</code> {{ words().notFile }}</p>
@@ -80,3 +78,18 @@
 } @else {
   <quader-loading>{{ words().loading }}</quader-loading>
 }
+<!-- What the reader left out of the name, the program and the text of a script. -->
+<ng-template #leftOut let-r="r">
+  @if (r.script.bidi; as n) {
+    <p class="banner-warning" role="note">
+      <span class="material-icons inline warn" aria-hidden="true">warning</span>
+      <span><span i18n="@@pkg.scripts.bidi">{n, plural, =1 {1&nbsp;character that changes the reading direction was left out.} other {{{ n | number }}&nbsp;characters that change the reading direction were left out.}}</span>
+        @if (r.text !== '') {
+          &ngsp;<span i18n="@@pkg.scripts.byte-order">The text is shown in the order of its bytes.</span>
+        }</span>
+    </p>
+  }
+  @if (r.script.controls; as n) {
+    <p class="note" i18n="@@pkg.scripts.controls">{n, plural, =1 {1&nbsp;control character was left out.} other {{{ n | number }}&nbsp;control characters were left out.}}</p>
+  }
+</ng-template>

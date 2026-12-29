@@ -12,6 +12,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/bastionmain/catalogue"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -23,7 +24,7 @@ func (e *env) descriptions(repo, where string) int64 {
 
 // described: the versions a remote cached are described from their stored files as an upload's are, both architectures of one version, the
 // summary, the licence, the requirements and the changes (R-RPM-026); a file whose header does not read keeps a row without entries, so that
-// it is read once; and the task describe describes again what lost its row, without the upstream, which the Bastion's catalogue notices
+// it is read once; the scripts of each file are kept with its description, unread where the header does not read (R-RPM-8530); and the task describe describes again what lost its row, without the upstream, which the Bastion's catalogue notices
 // (R-BAS-105).
 func (e *env) described(repo string) {
 	e.t.Helper()
@@ -34,6 +35,10 @@ func (e *env) described(repo string) {
 	}
 	var v struct {
 		Licenses []string
+		Runs     []struct {
+			Kind  string
+			Names []string
+		}
 		Metadata struct {
 			Architectures []string
 			Requires      []struct{ Name, Op, Version string }
@@ -60,6 +65,30 @@ func (e *env) described(repo string) {
 	testenv.WaitFor(e.t, "a row of each file, the one without entries included", 20*time.Second, func() bool {
 		return e.descriptions(repo, "") == 4 && e.descriptions(repo, " AND t.primary_xml IS NULL") == 1
 	})
+	if len(v.Runs) != 1 || v.Runs[0].Kind != "scriptlets" || !slices.Equal(v.Runs[0].Names, []string{"%post"}) {
+		e.t.Errorf("the version runs %+v", v.Runs)
+	}
+	for at, want := range map[string]string{
+		page: `aarch64 x86_64 read [{"bidi":0,"controls":0,"interpreter":"/bin/sh","kind":"text","lines":1,"name":"%post","size":11,"text":"echo ready\n"}]`,
+		"/api/v1/packages/" + url.PathEscape(view.ID("rpm", "quader-broken")) + "/versions/1.0-1": "noarch unread []",
+	} {
+		var s struct {
+			Files []struct{ Label string }
+			State string
+			Items json.RawMessage
+		}
+		a := e.api(http.MethodGet, at+"/scripts", nil)
+		if a.Status != http.StatusOK || json.Unmarshal(a.Body, &s) != nil {
+			e.t.Fatalf("the scripts: %d %s", a.Status, a.Body)
+		}
+		got := ""
+		for _, f := range s.Files {
+			got += f.Label + " "
+		}
+		if got += s.State + " " + string(s.Items); got != want {
+			e.t.Errorf("the scripts of %s are %s, want %s", at, got, want)
+		}
+	}
 
 	db, err := postgres.Open(context.Background(), e.st.DatabaseConfig(), "rpmremote", "worker", testenv.Quiet())
 	if err != nil {

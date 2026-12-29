@@ -68,6 +68,14 @@ const (
 	MaxLocationBytes = 1024
 )
 
+// IsArch reports whether s is an architecture a package may have, uploaded (R-RPM-004) or described from a remote (R-RPM-026): letters,
+// digits and underscores, 1 to [MaxArchBytes] of them.
+func IsArch(s string) bool {
+	return s != "" && len(s) <= MaxArchBytes && !strings.ContainsFunc(s, func(r rune) bool {
+		return r != '_' && (r < '0' || r > '9') && (r < 'a' || r > 'z') && (r < 'A' || r > 'Z')
+	})
+}
+
 // DefaultLimits are the bounds of R-RPM-016 and R-RPM-020: a file of 256 MiB as stored (Fedora's Everything: 16 MB), 2,000,000 elements,
 // 4 GiB decompressed, an element of 64 MiB, a token of 256 KiB, a value of 64 KiB, 64 levels; of primary a location of 1,024 bytes and 256 MiB of rows, some 640,000 packages at
 // Fedora's lengths; of a modules file a document of 4 MiB and 100,000 indicators, where the largest of CentOS Stream 8 has 57 KB and

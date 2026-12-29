@@ -41,12 +41,50 @@ func TestR_DEB_3980_WhatIsKeptOfAScript(t *testing.T) {
 	}
 }
 
-// TestR_DEB_3980_TheNamesOfAVersionsScripts: the names over several files stand once each in the format's order, a name outside it last.
-// Unit, microseconds.
+// TestR_UI_221_AFilesScriptsAreKeptWholeOrNotAtAll: a script's name and interpreter are the package's own strings and get the rule of the
+// text, what is left out of them counted with what was left out of it; more scripts than the bound, texts over the bound of them all, a
+// name or an interpreter over its bound and a script without a name leave the file unread, never a part of its scripts. Unit,
+// milliseconds, 512 KiB at the bound of the texts.
+func TestR_UI_221_AFilesScriptsAreKeptWholeOrNotAtAll(t *testing.T) {
+	one := func(name, interpreter string) []Script {
+		return []Script{{Name: name, Interpreter: interpreter, Kind: NotFile}}
+	}
+	in := []Script{{Name: "po\u202est\x00\n", Interpreter: "/bin/\x1bsh\t-e\u2066", Kind: Text, Size: 9, Lines: 1, Text: "echo\n", Bidi: 1, Controls: 1}, one("J\xf6rg", "")[0]}
+	want := []Script{{Name: "post", Interpreter: "/bin/sh-e", Kind: Text, Size: 9, Lines: 1, Text: "echo\n", Bidi: 3, Controls: 5}, one("Jörg", "")[0]}
+	if got, fits := Kept(in); !fits || !slices.Equal(got, want) {
+		t.Errorf("the scripts are kept as %+v, %t; want %+v", got, fits, want)
+	}
+	if got, fits := Kept(nil); !fits || len(got) != 0 {
+		t.Errorf("no script: %+v, %t; want it kept as none", got, fits)
+	}
+	texts := slices.Repeat([]Script{{Name: "post", Kind: Text, Size: Max, Lines: 1, Text: strings.Repeat("a", Max)}}, MaxTexts/Max)
+	if got, fits := Kept(texts); !fits || len(got) != len(texts) {
+		t.Errorf("texts at the bound of them all: %d scripts, %t; want all of them", len(got), fits)
+	}
+	for what, in := range map[string][]Script{
+		"too many":                       slices.Repeat(one("post", ""), MaxScripts+1),
+		"texts over the bound of all":    append(texts, Script{Name: "pre", Kind: Text, Size: 1, Lines: 1, Text: "a"}),
+		"no name":                        one("", ""),
+		"a name of nothing that is kept": one("\u202e\x00", ""),
+		"a name over the bound":          one(strings.Repeat("n", MaxName+1), ""),
+		"an interpreter over it":         one("post", strings.Repeat("i", MaxInterpreter+1)),
+		"a name the decoding grows":      one(strings.Repeat("\xf6", MaxName), ""),
+	} {
+		if got, fits := Kept(in); fits || got != nil {
+			t.Errorf("%s: %d scripts, %t; want the file unread", what, len(got), fits)
+		}
+	}
+}
+
+// TestR_DEB_3980_TheNamesOfAVersionsScripts: the names over several files stand once each in the format's order, a name outside it last; a
+// name of several words stands where its first one does. Unit, microseconds.
 func TestR_DEB_3980_TheNamesOfAVersionsScripts(t *testing.T) {
 	order := []string{"config", "preinst", "postinst"}
 	if got := Names(order, []string{"postinst", "b"}, []string{"a", "postinst", "config"}); !slices.Equal(got, []string{"config", "postinst", "a", "b"}) {
 		t.Errorf("the names are %q", got)
+	}
+	if got := Names([]string{"%post", "%triggerin"}, []string{"%triggerin -- b", "%other", "%triggerin -- a", "%post"}); !slices.Equal(got, []string{"%post", "%triggerin -- a", "%triggerin -- b", "%other"}) {
+		t.Errorf("the names of several words are %q", got)
 	}
 	if got := Names(order, nil, nil); len(got) != 0 {
 		t.Errorf("no script has the names %q", got)

@@ -372,8 +372,8 @@ export const debRelationLookups = [
   },
 ];
 
-/** Opens every maintainer script of Details, each once the screen stands still: a script that opens moves the ones below it down (Q-UI-51540). */
-async function openScripts(page: Page): Promise<void> {
+/** Opens every script of Details (R-UI-221), each once the screen stands still: a script that opens moves the ones below it down (Q-UI-51540). */
+export async function openScripts(page: Page): Promise<void> {
   const rows = page.locator('main quader-package-scripts quader-disclosure button.inline-toggle');
   for (const row of await rows.all()) {
     await settleAct(page);
@@ -418,7 +418,7 @@ export async function* debScriptStates(page: Page): AsyncGenerator<string> {
       scripts: {
         state: 'read',
         items: [
-          { name: 'config', interpreter: '', kind: 'not_file', size: 0 },
+          { name: 'config', interpreter: '', kind: 'not_file', size: 0, bidi: 0, controls: 0 },
           { name: 'postinst', interpreter: '', kind: 'text', size: 0, lines: 0, bidi: 0, controls: 0, text: '' },
         ],
       },

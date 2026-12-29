@@ -440,10 +440,10 @@ export function debFacts(m: Record<string, unknown>, releases: readonly Vulnerab
 
 /**
  * The facts of an RPM version (formats/rpm.md R-RPM-026): the architectures of its files, when it was built, its source package, the
- * installed size and who made it, from the package the server describes it by. Its requirements and provides are lists of their own
+ * installed size and who made it, from the package the server describes it by, and that it runs no script. Its requirements and provides are lists of their own
  * ({@link rpmDependencies}), its newest changelog entries a section ({@link rpmChangelog}); its files stand in the tab Files by their paths.
  */
-export function rpmFacts(m: Record<string, unknown>): [string, string][] {
+export function rpmFacts(m: Record<string, unknown>, runs?: PackageVersion['runs']): [string, string][] {
   const installed =
     typeof m['installedSize'] === 'number' && m['installedSize'] > 0
       ? formatSize(m['installedSize'])
@@ -459,6 +459,8 @@ export function rpmFacts(m: Record<string, unknown>): [string, string][] {
     [$localize`:@@pkg.meta.rpm-vendor:Vendor`, text(m['vendor'])],
     [$localize`:@@pkg.meta.rpm-packager:Packager`, text(m['packager'])],
     [$localize`:@@pkg.meta.rpm-group:Group`, text(m['group'])],
+    // Said only once every file's header is read (R-RPM-8530); the scriptlets a version has stand below the facts.
+    [$localize`:@@pkg.meta.rpm-scripts:Scriptlets`, runs?.length === 0 ? $localize`:@@pkg.meta.rpm-scripts-none:none` : ''],
   ];
   return entries.filter((e) => e[1] !== '');
 }
@@ -562,6 +564,13 @@ export interface RunNote {
   readonly after?: string;
 }
 
+/** When an RPM version's scripts run as root (R-RPM-8530): one with triggers alone runs them for other packages. */
+function rpmRunsText(scripts: readonly string[]): string {
+  return scripts.every((s) => /^%(trans)?(file)?trigger/.test(s))
+    ? $localize`:@@pkg.runs.rpm-triggers:Runs scripts of the package as root when other packages are installed or removed:`
+    : $localize`:@@pkg.runs.rpm:Runs scripts of the package as root when it is installed, upgraded or removed:`;
+}
+
 /** The sentence of every kind of `runs` (R-UI-221, Q-UI-8410), by the names it comes with. */
 const RUNS: Readonly<Record<PackageRun['kind'], (names: readonly string[]) => RunWords>> = {
   'install-script': () => ({ icon: 'terminal', text: installScriptText() }),
@@ -578,6 +587,7 @@ const RUNS: Readonly<Record<PackageRun['kind'], (names: readonly string[]) => Ru
     after: $localize`:@@pkg.runs.chocolatey-downloads:A script may download further files from addresses it names; those downloads do not pass through Quader.`,
   }),
   'maintainer-scripts': (names) => ({ icon: 'terminal', text: debRunsText(names) }),
+  scriptlets: (names) => ({ icon: 'terminal', text: rpmRunsText(names) }),
   'source-only': () => ({
     icon: 'build',
     text: $localize`:@@pkg.runs.source-only:Has no wheel: installing it builds the source distribution, which runs the package's build code on the machine that installs it.`,

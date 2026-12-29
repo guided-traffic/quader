@@ -132,20 +132,19 @@ func (s *Store) ReadContents(ctx context.Context, repoID int64, pkg string) erro
 }
 
 // putContents writes the row of a package file and its scripts, read from the content sha256, in tx: a page never sees the row of one
-// reading with the scripts of another.
+// reading with the scripts of another. A file that holds other bytes meanwhile, or is gone, gets neither.
 func putContents(ctx context.Context, tx meta.Tx, row q.DebPutContentsParams, sha256 []byte, scriptsRead bool, list []scripttext.Script) error {
 	qs, err := txQueries(tx)
 	if err != nil {
 		return err
 	}
-	n, err := qs.DebPutContents(ctx, row)
-	if err != nil || n == 0 {
-		return err
-	}
 	if len(sha256) == 0 {
 		sha256 = nil // a file without content
 	}
-	return scripts.Put(ctx, qs, row.ItemID, sha256, scriptsRead, list)
+	return scripts.Beside(ctx, qs, row.ItemID, sha256, func() (bool, error) {
+		n, err := qs.DebPutContents(ctx, row)
+		return n > 0, err
+	}, scriptsRead, list)
 }
 
 // fill copies what the reader kept into the row. The file list is a JSON array whatever it holds: a package that installs nothing but

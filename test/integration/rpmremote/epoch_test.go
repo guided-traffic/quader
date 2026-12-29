@@ -23,8 +23,9 @@ func (e *env) headerVersions() {
 	build := func(name, arch string) []byte {
 		return rpmtest.Build(rpmtest.Spec{
 			Name: name, Version: "1.0", Release: "1.el10", Arch: arch, Epoch: 2, HasEpoch: true, Summary: "Reads an epoch", License: "MIT",
-			Requires:  []rpmtest.Dependency{{Name: "libc.so.6", Flags: 0x08 | 0x04, Version: "2.39"}},
-			Changelog: []rpmtest.Change{{Time: 1765000000, Name: "Quader <quader@example.invalid> - 2:1.0-1", Text: "- The first release"}},
+			Scriptlets: []rpmtest.Scriptlet{{Name: "%post", Program: []string{"/bin/sh"}, Body: "echo ready\n"}},
+			Requires:   []rpmtest.Dependency{{Name: "libc.so.6", Flags: 0x08 | 0x04, Version: "2.39"}},
+			Changelog:  []rpmtest.Change{{Time: 1765000000, Name: "Quader <quader@example.invalid> - 2:1.0-1", Text: "- The first release"}},
 		})
 	}
 	tree, err := rpmtree.Build([]rpmtree.Package{

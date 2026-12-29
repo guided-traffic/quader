@@ -1377,9 +1377,79 @@ By "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-use
   fingerprint stand in the details with a copy action ([R-UI-283](../api-and-ui.md#r-ui-283--a-hash-is-a-detail)).
 - **A remote's version** shows the same from the packages it fetched, seconds after the first fetch (Q-RPM-43190). A package whose
   header Quader does not read adds nothing.
+- The scripts a version runs as root are named under its links and shown in Details (R-RPM-8530).
 - The upload asks for the directory and shows the depth and the roots that exist; a file above the depth is refused before it is sent.
 - Every screen is rendered before it lands, in both schemes, wide and narrow, with a repository of two roots, a package of three
   architectures and a source package, a virtual over a local and a remote, and a key announced for rotation (hard rule 11).
+
+### R-RPM-8530 · The scripts a package runs as root are named on its version's page and shown as text
+Priority: **P1** · Covers: quader-only
+
+Built (2026-12-29, package SRF-INSTALLSCRIPTS-3): [rpmfile/scripts.go](../../../internal/formats/rpm/rpmfile/scripts.go) (the reader),
+[scripts.go](../../../internal/formats/rpm/scripts.go) (the files and the names), `commitPackage` of
+[hooks.go](../../../internal/formats/rpm/hooks.go) (an upload), [describe.go](../../../internal/formatdata/rpm/describe.go) (a cached
+package), RPM's words in [script-words.ts](../../../web/src/app/views/packages/script-words.ts). The text's rules, the rows, the operation
+and the page's rows are the host's ([api-and-ui.md](../api-and-ui.md) R-UI-221).
+
+The header of an RPM package holds the scripts rpm runs as root on the machine that installs it. A version's page names them where a person
+decides to install and shows their text in Details; the same for a local package, a cached one and what a virtual repository shows of its
+members.
+
+| Script | When rpm runs it |
+|---|---|
+| `%pretrans`, `%posttrans` | before and after the transaction that installs the package |
+| `%pre`, `%post` | before and after the package's files are installed |
+| `%preun`, `%postun` | before and after the package is removed |
+| `%preuntrans`, `%postuntrans` | before and after the transaction that removes the package |
+| `%verifyscript` | when rpm verifies the package |
+| `%triggerprein`, `%triggerin`, `%triggerun`, `%triggerpostun` | before and after a named package is installed, before and after it is removed |
+| `%filetriggerin`, `%filetriggerun`, `%filetriggerpostun` | after a package installs files below a named folder, before and after they are removed |
+| `%transfiletriggerin`, `%transfiletriggerun`, `%transfiletriggerpostun` | the same, once for the whole transaction |
+
+- **What is read**: each script's text and the program that runs it (`/bin/sh`, `<lua>`, any other with its arguments). A script that is a
+  program alone, as `%post -p /sbin/ldconfig` writes it, has no text. A trigger is named with what it watches, `%triggerin -- systemd >= 250`
+  (Q-RPM-51710). A trigger's entry names one moment of its kind; an entry with none, with several or with another does not fit together. Of
+  the host's kinds an RPM script has `text` alone: a header's string ends at its first NUL and has at most 64 KiB (R-RPM-003), under the
+  128 KiB a text is kept to. A script's flags are not read: the row shows the text as the header holds it and does not say whether rpm
+  expands macros or query formats in it before it runs it.
+- **The state** of a file's scripts is `read`, `unread` (the header could not be read, its script entries do not fit together, or they
+  pass the host's bounds, Q-RPM-51700) or `pending` (not read yet). A header whose scripts are unread is no reason to refuse the package.
+  What is said of a file's scripts comes from the script entries of its header alone, whatever kind of package the header says it is: "none"
+  is said only of a header that holds none. A source package as `rpmbuild` writes it holds none, so it is read with none and keeps no
+  version waiting.
+- **Where**: an upload's scripts are stored in its commit, a cached package's by the job that describes it (Q-RPM-51690, Q-RPM-51720).
+- **The API** ([api-and-ui.md](../api-and-ui.md) R-API-029). `runs` has the kind `scriptlets` with the names over the version's files in the
+  table's order, without the versions a trigger asks for; more than 32 such names are answered as their kinds, each once and without what it
+  watches (`%triggerin`), so the list is whole for any number of files and triggers; `[]` when there is none, absent until every file is
+  read. `…/scripts` answers those of one file; its label is the architecture, with the folder where two files have the same. A source
+  package is left out of the files of a version that has a binary package, unless it holds a script or its scripts are not read; it then
+  stands after the others, so what a page and a Bastion show first is a package a machine installs. A cached
+  file's architecture is its header's where an upload could have it (letters, digits and `_`, at most 64 bytes); a header with another is
+  described as one Quader does not read (R-RPM-026), its scripts are read all the same, and the file is labelled by the architecture of its
+  file name.
+- **The page.** The note under the links reads "Runs scripts of the package as root when it is installed, upgraded or removed:", for a
+  package with triggers alone "… when other packages are installed or removed:". Details has a closed row per script with when it runs, the
+  program unless it is `/bin/sh`, and the text; a version without one has the fact "Scriptlets: none".
+
+Acceptance criteria (unit unless another tier is named):
+
+- Every script of a package rpmbuild made, and each kind with its program and text (`TestR_RPM_8530_TheScriptsOfAPackageRpmbuildMade`,
+  `TestR_RPM_8530_TheScriptsOfAPackage`, which also reads a header marked as a source package); entries that do not fit together, a trigger
+  of several moments or of one its kind has not, and texts past the sum as they are kept (`TestR_RPM_8530_ScriptsThatDoNotFitTogether`); a
+  long list of watched names (`TestR_RPM_8530_ATriggersNameFitsTheFacility`).
+- "None" is said only of a header without scripts (`TestR_RPM_8530_NoneIsSaidOnlyOfAHeaderWithoutScripts`), the labels and which source
+  package is left out (`TestR_RPM_8530_AFilesLabel`), a source package never the first file
+  (`TestR_RPM_8530_ASourcePackageIsNeverTheFirstFile`), `runs` with up to 32 names and with more
+  (`TestR_RPM_8530_TheDetailsSayWhatAVersionRuns`), kit checks 11 and 40.
+- A cached header whose architecture no upload could have is described without entries, with its scripts
+  (`TestR_RPM_026_ACachedFileIsDescribedByItsHeader`); the job holds the file's item before it writes a row of it
+  (`TestR_UI_221_AJobHoldsTheItemBeforeItsRows`, integration, area `postgres`), and no job writes scripts another way
+  (`TestR_UI_221_OnlyTheFacilityWritesAFilesScripts`).
+- An uploaded version of two architectures and a source package answers its scripts
+  (`TestR_RPM_025_R_RPM_026_TheSetupsFoldersAndAVersionsFacts`, integration, area `rpmlocal`); a cached one the same after its job, and a
+  file whose header does not read answers `unread` (area `rpmremote`).
+- The page: `package-scripts.spec.ts`, `version-metadata.spec.ts` and `package-version.spec.ts` (web unit), the renders
+  `package-version-rpm-details`, `-scripts` and `-no-scripts`.
 
 ## Scanning, exposure, signatures and the Bastion
 
@@ -4640,6 +4710,62 @@ flowchart LR
 
 **Applied in the spec:** R-RPM-026, Q-RPM-74.
 
+### Q-RPM-51690 · A cached package's scripts are read by the job that describes it
+
+Status: **Decided by the development agent on 2026-12-29** (package SRF-INSTALLSCRIPTS-3) — selected from the options below; it stands
+until the owner objects. **Built:** `DescribeCached` of [describe.go](../../../internal/formatdata/rpm/describe.go).
+
+Context: an upstream's metadata list no script, so the header of the stored file is the only source.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The fill reads the header of every package | The scripts are there with the first view | A read of up to 32 MiB before every answer, which Q-RPM-20090 and Q-RPM-43190 rejected, and a second reader of the same header beside the job's |
+| **(b) The job `rpm-remote-describe` keeps them with the description (chosen)** | It reads that header already, once per file; the client waits for nothing; the scripts and the description are written in one transaction | The page says for seconds that the scripts are being read |
+| (c) Local packages only | Nothing for a remote | Most packages an installation serves are a remote's |
+
+**Choice:** (b). `DescribeReader` rises to 2, so the task `describe` has every package cached before read again. **Applied in the spec:**
+R-RPM-8530.
+
+### Q-RPM-51700 · A package whose scripts pass a bound has unread scripts
+
+Status: **Decided by the development agent on 2026-12-29** (package SRF-INSTALLSCRIPTS-3) — selected from the options below; it stands
+until the owner objects. **Built:** `readScripts` of [rpmfile/scripts.go](../../../internal/formats/rpm/rpmfile/scripts.go), `Kept` of
+[scripttext.go](../../../internal/formats/scripttext/scripttext.go).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The first 64 are kept, with the count of the others | The page says as much as it can | A count of its own in the rows, the answer and the page for a case no real package has: the most scripts in one of 563 packages of four distributions are 16 [V]; the names in the note would still read as all of them |
+| **(b) The file's scripts are `unread` (chosen)** | One rule for every format ([Q-UI-68050](../api-and-ui.md#q-ui-68050--the-scripts-a-package-file-carries-are-one-facility-of-the-host)): a part never reads as the whole | The page names none of them |
+| (c) The package is refused | Nothing unread is stored | A display's bound would decide what may be installed |
+
+**Choice:** (b). **Applied in the spec:** R-RPM-8530.
+
+### Q-RPM-51710 · A trigger is named with what it watches
+
+Status: **Decided by the development agent on 2026-12-29** (package SRF-INSTALLSCRIPTS-3) — selected from the options below; it stands
+until the owner objects. **Built:** `watched` and `WithoutVersions` of [rpmfile/scripts.go](../../../internal/formats/rpm/rpmfile/scripts.go).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The kind alone, `%triggerin` | Short | Several triggers of one package cannot be told apart, and the page does not say for which package one runs |
+| **(b) As a spec file writes it, `%triggerin -- systemd >= 250`; the note under the links leaves the version out (chosen)** | The package or folder is what a reader needs first; the condition stands in the script's row | Long names wrap on a phone; what a trigger watches is listed in at most 101 bytes and a longer list ends in "…", so that the whole name stays within the host's 128 |
+| (c) A member of its own in the rows and the answer | The parts are apart | A column and a member that one format fills |
+
+**Choice:** (b). **Applied in the spec:** R-RPM-8530.
+
+### Q-RPM-51720 · A package uploaded before its scripts were read stays pending
+
+Status: **Decided by the development agent on 2026-12-29** (package SRF-INSTALLSCRIPTS-3) — selected from the options below; it stands
+until the owner objects.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) An upload's scripts are read at the upload alone (chosen)** | No job for a local package | A package stored before this change says that its scripts are being read until it is uploaded again |
+| (b) A task reads every stored package again | Every page is complete | A job kind and a second read of every file for installations that do not exist: Quader has no release yet |
+
+**Choice:** (a). A restore needs no second read: a backup carries the scripts
+([Q-UI-68060](../api-and-ui.md#q-ui-68060--a-backup-carries-the-scripts-of-the-package-files)). **Applied in the spec:** R-RPM-8530.
+
 ## What this does not cover
 
 ### H-4001 · Fedora's and EPEL's metadata are unsigned; their remotes trust TLS
@@ -4791,6 +4917,18 @@ cut's `repomd.xml` is signed with the key that signs the whole tree on an endpoi
 other; the signature binds the metadata to the repository, not to the endpoint. Live since RPM-EP. What makes it real: an interception
 TLS does not stop that hands a client the other endpoint's metadata; a client then lists packages the endpoint does not serve (their
 download answers `404`) or misses some it does. What would end it: a key per endpoint, named by that endpoint's setup.
+
+### H-5220 · A package whose header is not read shows no scripts
+
+Component: R-RPM-003, R-RPM-8530, R-RPM-030. Subject: an RPM package whose header Quader's reader refuses. Two of its refusals meet packages
+that current distributions publish: a header that holds one tag in two index entries, also where both hold the same value, and a header with
+a string of more than 64 KiB, which the text of a script can be. Live. An upload of such a package answers `422` `rpm_malformed` and nothing
+is stored. A remote serves it as its upstream does, held to the checksum of the upstream's metadata (R-RPM-016); the page of its version has
+no description and says that its scripts could not be read, `runs` is absent, and the check of its header signature ends as malformed, since
+the content is no package Quader reads. What makes it real: a repository of such a distribution's packages, where a person decides to install
+without the page naming what the package runs. What helps: `rpm -qp --scripts --triggers --filetriggers <file>` on a machine that holds the
+file prints them. What would end it: a reader that takes a second entry of a tag whose type, count and data are the first's, and the text of a
+script at any length the header's own bound allows.
 
 ### H-4177 · A record of Rocky Linux that names its CVEs in `related` only carries no KEV or EPSS flag
 

@@ -27,6 +27,8 @@ const (
 	RunChocolateyScripts RunKind = "chocolatey-scripts"
 	// RunMaintainerScripts: dpkg runs the named scripts of a Debian package as root (R-DEB-3980).
 	RunMaintainerScripts RunKind = "maintainer-scripts"
+	// RunScriptlets: rpm runs the named scriptlets and triggers of an RPM package as root (R-RPM-8530).
+	RunScriptlets RunKind = "scriptlets"
 	// RunSourceOnly: a PyPI release of a local repository has a source distribution and no wheel, so installing it builds it;
 	// RunSourceFallback: it has both, or a remote holds its source distribution, so installing builds it where no wheel fits (R-PYPI-021).
 	RunSourceOnly     RunKind = "source-only"
@@ -58,7 +60,7 @@ const RunCompiledCode = "compiled code"
 func RunKinds() []RunKind {
 	return []RunKind{
 		RunInstallScript, RunBuildLogic, RunAnalyzers, RunPowerShellScripts, RunChocolateyScripts, RunMaintainerScripts,
-		RunSourceOnly, RunSourceFallback, RunSourceInstall, RunPlugin, RunBuildFile, RunRecipe,
+		RunScriptlets, RunSourceOnly, RunSourceFallback, RunSourceInstall, RunPlugin, RunBuildFile, RunRecipe,
 		RunExtensions, RunExtensionsFallback, RunBuildScript, RunProcMacro,
 	}
 }

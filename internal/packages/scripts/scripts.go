@@ -1,7 +1,7 @@
 // Package scripts keeps the scripts package files carry, which run on the machine that installs a package or builds with it (api-and-ui.md
 // R-UI-221): the tables item_scripts and item_script_reads (migration 00400), one pair for every format. A format hands [Put] the scripts
 // it read of a stored file, each made by internal/formats/scripttext, in the transaction that stores the file (formats.PackageWriter's
-// SetScripts) or in that of the job that read it. [Files] and [Of] are what the API answers, [Names] what a version runs.
+// SetScripts) or, by [Beside], in that of the job that read it. [Files] and [Of] are what the API answers, [Names] what a version runs.
 package scripts
 
 import (
@@ -12,7 +12,6 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
-	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
 // Queries returns the statements of the transaction tx.
@@ -27,9 +26,10 @@ func Queries(tx meta.Tx) (*q.Queries, error) {
 // Put replaces what is known of the scripts of a stored file, in the transaction of qs. read is false for a package file that could not be
 // read to the end of its scripts: then nothing is kept of them. sha256 is the content they were read from, so that a file whose bytes
 // changed meanwhile keeps no script of the bytes before; nil says that they are the bytes the item holds in this transaction. A file that
-// is gone writes nothing. The mark is written first, which holds every other writer of the file until the transaction ends.
+// is gone writes nothing. The mark is written first: it holds the item's content and every other writer of the file until the transaction
+// ends. A file of a kind that carries no scripts is written as read with none, since [Names] waits for every live file of a version.
 func Put(ctx context.Context, qs *q.Queries, itemID int64, sha256 []byte, read bool, list []scripttext.Script) error {
-	list, fits := storable(list)
+	list, fits := scripttext.Kept(list)
 	state := scripttext.Read
 	if !read || !fits {
 		state, list = scripttext.Unread, nil
@@ -51,21 +51,18 @@ func Put(ctx context.Context, qs *q.Queries, itemID int64, sha256 []byte, read b
 	return qs.ItemScriptsPut(ctx, p)
 }
 
-// storable are the scripts with names the table takes. fits is false for a file of more than [scripttext.MaxScripts] scripts or with a
-// name or an interpreter over its bound: a part of them would read as if it were all, so the file counts as unread.
-func storable(in []scripttext.Script) (out []scripttext.Script, fits bool) {
-	if len(in) > scripttext.MaxScripts {
-		return nil, false
+// Beside writes what a job read of a stored file, in the transaction of qs: the format's own row of the file, by own, and its scripts, by
+// [Put]. The item is held first, with the content sha256 the job read (nil: whatever it holds), then own writes, then the scripts: the
+// lock order of every writer of a file's scripts (docs/developer/database.md). A file that holds other bytes meanwhile, or is
+// gone, gets neither, and own is not called; where own reports that it wrote no row, the scripts are not written either.
+func Beside(ctx context.Context, qs *q.Queries, itemID int64, sha256 []byte, own func() (written bool, err error), read bool, list []scripttext.Script) error {
+	if n, err := qs.ItemScriptsHold(ctx, q.ItemScriptsHoldParams{ItemID: itemID, Sha256: sha256}); err != nil || n == 0 {
+		return err
 	}
-	out = make([]scripttext.Script, 0, len(in))
-	for _, x := range in {
-		x.Name, x.Interpreter = storedtext.Clean(x.Name), storedtext.Clean(x.Interpreter)
-		if x.Name == "" || len(x.Name) > scripttext.MaxName || len(x.Interpreter) > scripttext.MaxInterpreter {
-			return nil, false
-		}
-		out = append(out, x)
+	if written, err := own(); err != nil || !written {
+		return err
 	}
-	return out, true
+	return Put(ctx, qs, itemID, sha256, read, list)
 }
 
 // File is a live file of a version with the state of the reading of its scripts (scripttext.Pending, Read or Unread).

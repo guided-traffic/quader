@@ -15,7 +15,9 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rpmfile"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmtest"
+	"github.com/guided-traffic/quader/internal/formats/scripttext"
 )
 
 // twin is the in-memory twin of the data port: the rows of rpm_packages by item in the order of their uploads, the change_seq of every
@@ -28,7 +30,11 @@ type twin struct {
 	docs      map[string]rows.Document
 	published []rows.Published
 	keys      []byte
-	depth     int
+	// scripts are the names of the scripts of each version whose every file is read. itemScripts are those of a file as the kit's host keeps
+	// them (Host.ItemScripts): with it the names and the files are answered from the host's rows, as the port answers them.
+	scripts     map[int64][]string
+	itemScripts func(itemID int64) (state string, list []scripttext.Script)
+	depth       int
 	// remote is the remote class's part (remote_mem_test.go).
 	remote remoteTwin
 	// exposed is the part an endpoint with exposure rules reads (exposed_mem_test.go).
@@ -221,6 +227,46 @@ func (t *twin) Describe(_ context.Context, versionIDs []int64) ([]rows.Package, 
 	slices.SortFunc(out, func(a, b rows.Package) int {
 		return cmp.Or(cmp.Compare(a.VersionID, b.VersionID), cmp.Compare(a.Arch, b.Arch), cmp.Compare(a.Path, b.Path))
 	})
+	return out, nil
+}
+
+func (t *twin) ScriptNames(context.Context, []int64) (map[int64][]string, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.itemScripts == nil {
+		return t.scripts, nil
+	}
+	files, unknown := map[int64][]string{}, map[int64]bool{}
+	for id, p := range t.rows {
+		state, list := t.itemScripts(id)
+		unknown[p.VersionID] = unknown[p.VersionID] || state != scripttext.Read
+		for _, s := range list {
+			files[p.VersionID] = append(files[p.VersionID], s.Name)
+		}
+	}
+	out := map[int64][]string{}
+	for id, not := range unknown {
+		if !not {
+			out[id] = scripttext.Names(rpmfile.ScriptOrder(), files[id])
+		}
+	}
+	return out, nil
+}
+
+func (t *twin) ScriptFiles(_ context.Context, repoID int64, name, version string) ([]rows.ScriptFile, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []rows.ScriptFile
+	for _, p := range t.rows {
+		if p.RepoID == repoID && p.Name == name && p.EVR == version && p.State == rows.StateLive {
+			f := rows.ScriptFile{Path: p.Path, Arch: p.Arch, Source: p.Source}
+			if t.itemScripts != nil {
+				state, list := t.itemScripts(p.ItemID)
+				f.NoScripts = state == scripttext.Read && len(list) == 0
+			}
+			out = append(out, f)
+		}
+	}
 	return out, nil
 }
 

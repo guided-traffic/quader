@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,208 catalog features on 58 pages: 1,076 specified, 1,132 open. 2,110 spec
-requirements: 1,258 cover catalog features, 852 cover none (`quader-only`, [listed at the
+**Totals.** 2,208 catalog features on 58 pages: 1,076 specified, 1,132 open. 2,111 spec
+requirements: 1,258 cover catalog features, 853 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -2922,7 +2922,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>852 requirements</summary>
+<summary>853 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3493,6 +3493,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-RPM-018 | Remote: presets, the connection test, the probe, shadowing | P2 | [formats/rpm.md](../spec/formats/rpm.md) |
 | R-RPM-022 | Virtual: uploads go to the deploy target | P2 | [formats/rpm.md](../spec/formats/rpm.md) |
 | R-RPM-026 | The screens of an RPM repository | P2 | [formats/rpm.md](../spec/formats/rpm.md) |
+| R-RPM-8530 | The scripts a package runs as root are named on its version's page and shown as text | P1 | [formats/rpm.md](../spec/formats/rpm.md) |
 | R-RPM-027 | Advisories | P2 | [formats/rpm.md](../spec/formats/rpm.md) |
 | R-RPM-028 | Malware, quotas, cleanup and dependencies | P2 | [formats/rpm.md](../spec/formats/rpm.md) |
 | R-RPM-029 | Endpoint exposure | P2 | [formats/rpm.md](../spec/formats/rpm.md) |

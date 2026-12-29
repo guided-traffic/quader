@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -276,7 +275,7 @@ func checkVersion(pkg *rpmfile.Package) error {
 				"The file is not an RPM package Quader reads: rpm package: header: the "+f.tag+" "+strconv.Quote(f.v)+" is empty, starts with a dot or holds a hyphen or a slash.")
 		}
 	}
-	if slices.ContainsFunc([]byte(pkg.Arch), func(b byte) bool { return !alnum(b) && b != '_' }) {
+	if !repodata.IsArch(pkg.Arch) {
 		return errs.E(errs.Unprocessable, errs.CodeRPMMalformed,
 			"The file is not an RPM package Quader reads: rpm package: header: the ARCH "+strconv.Quote(pkg.Arch)+
 				" holds a character other than a letter, a digit or an underscore.")

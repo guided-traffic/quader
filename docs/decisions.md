@@ -23953,10 +23953,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-138 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+142 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 138 questions</summary>
+<summary>Q-RPM: 142 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24098,6 +24098,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-35380](spec/formats/rpm.md#q-rpm-35380--a-change-of-the-folder-depth-is-checked-at-once-and-the-index-job-moves-the-packages) | A change of the folder depth is checked at once, and the index job moves the packages | Decided by the development agent on 2026-12-28 (package GAP-56) | (a) The update checks, creates the new roots and enqueues the repository's index job, which moves the rows, 500 a transaction, before it builds | — |
 | [Q-RPM-35381](spec/formats/rpm.md#q-rpm-35381--a-replica-runs-at-most-three-cuts-at-a-time) | A replica runs at most three cuts at a time | Decided by the development agent on 2026-12-28 (package GAP-56) | (a) Three cuts at a time per replica; a further one waits as long as its request does | [ADR-725](#adr-725--the-rendition-cache-renders-a-key-once-while-in-flight) |
 | [Q-RPM-43190](spec/formats/rpm.md#q-rpm-43190--a-cached-package-is-described-from-its-own-header-by-a-job) | A cached package is described from its own header, by a job | Decided by the development agent on 2026-12-28 | (c) A job the fill queues reads the header of the stored file | — |
+| [Q-RPM-51690](spec/formats/rpm.md#q-rpm-51690--a-cached-packages-scripts-are-read-by-the-job-that-describes-it) | A cached package's scripts are read by the job that describes it | Decided by the development agent on 2026-12-29 | (b). | — |
+| [Q-RPM-51700](spec/formats/rpm.md#q-rpm-51700--a-package-whose-scripts-pass-a-bound-has-unread-scripts) | A package whose scripts pass a bound has unread scripts | Decided by the development agent on 2026-12-29 | (b). | — |
+| [Q-RPM-51710](spec/formats/rpm.md#q-rpm-51710--a-trigger-is-named-with-what-it-watches) | A trigger is named with what it watches | Decided by the development agent on 2026-12-29 | (b). | — |
+| [Q-RPM-51720](spec/formats/rpm.md#q-rpm-51720--a-package-uploaded-before-its-scripts-were-read-stays-pending) | A package uploaded before its scripts were read stays pending | Decided by the development agent on 2026-12-29 | (a). | — |
 
 </details>
 
@@ -25034,10 +25038,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1311 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1312 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1311 questions</summary>
+<summary>Q-UI: 1312 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -26352,6 +26356,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-59601](spec/api-and-ui.md#q-ui-59601--an-interpolation-after-a-templates-label-is-a-count-until-the-template-says-otherwise) | An interpolation after a template's label is a count until the template says otherwise | Decided by the development agent on 2026-12-28 (package GAP-80) | (a). | — |
 | [Q-UI-68050](spec/api-and-ui.md#q-ui-68050--the-scripts-a-package-file-carries-are-one-facility-of-the-host) | The scripts a package file carries are one facility of the host | Decided by the development agent on 2026-12-29 (package SRF-INSTALLSCRIPTS-2) | (a). | [ADR-949](#adr-949--the-format-contract-gains-the-scripts-of-a-package-file) |
 | [Q-UI-68060](spec/api-and-ui.md#q-ui-68060--a-backup-carries-the-scripts-of-the-package-files) | A backup carries the scripts of the package files | Decided by the development agent on 2026-12-29 (package SRF-INSTALLSCRIPTS-2) | (a). | — |
+| [Q-UI-76560](spec/api-and-ui.md#q-ui-76560--a-scripts-name-and-program-follow-the-rule-of-its-text-and-the-texts-of-a-file-have-one-bound) | A script's name and program follow the rule of its text, and the texts of a file have one bound | Decided by the development agent on 2026-12-29 (package SRF-INSTALLSCRIPTS-3) | (a). | — |
 
 </details>
 

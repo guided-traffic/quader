@@ -27,6 +27,11 @@ const (
 	MaxInterpreter = 256
 )
 
+// MaxTexts bounds the kept texts of one package file together, in bytes of the text as it is kept: what one answer of the API carries. Of
+// 563 installed packages of Fedora 45, AlmaLinux 10, CentOS Stream 10 and Rocky Linux 9, counted on 2026-12-29, the scripts of one take
+// 258,243 bytes and those of every other at most 7,010; the most scripts one has are 16.
+const MaxTexts = 512 << 10
+
 // The kinds of a script.
 const (
 	// Text is a regular file of at most [Max] bytes without a NUL byte: its text is kept.
@@ -55,7 +60,7 @@ type Script struct {
 	Name, Interpreter, Kind string
 	Size                    int64
 	// Text is the script of the kind [Text] as a page shows it, with Lines lines; Bidi and Controls count the bidirectional controls and
-	// the other control characters that were left out of it.
+	// the other control characters that were left out of it, of the name and of the interpreter.
 	Text                  string
 	Lines, Bidi, Controls int
 }
@@ -95,9 +100,18 @@ func Of(name string, regular bool, size int64, content io.Reader) (Script, error
 // shown is a script as a page shows it, in the order of its bytes: a line that is not UTF-8 is read as ISO-8859-1, CR LF is a line feed,
 // and the bidirectional controls and the other control characters but the tab and the line feed are left out and counted.
 func shown(b []byte) (out string, bidirectional, controls int) {
+	return without(strings.ReplaceAll(Decode(b), "\r\n", "\n"), "\t\n")
+}
+
+// Label is a package's own string as one line of a page, the name of a script or its interpreter: decoded as a text is, without the
+// bidirectional controls and without any other control character, both counted.
+func Label(s string) (out string, bidirectional, controls int) { return without(Decode([]byte(s)), "") }
+
+// without leaves the bidirectional controls and the other control characters but those of keep out of s and counts them.
+func without(s, keep string) (out string, bidirectional, controls int) {
 	out = strings.Map(func(r rune) rune {
 		switch {
-		case r == '\t' || r == '\n':
+		case strings.ContainsRune(keep, r):
 			return r
 		case bidi.IsControl(r):
 			bidirectional++
@@ -107,8 +121,32 @@ func shown(b []byte) (out string, bidirectional, controls int) {
 			return -1
 		}
 		return r
-	}, strings.ReplaceAll(Decode(b), "\r\n", "\n"))
+	}, s)
 	return out, bidirectional, controls
+}
+
+// Kept are the scripts of one package file as the host stores them: the name and the interpreter of each as a [Label], what was left out
+// of them counted with what was left out of the text. fits is false for a file of more than [MaxScripts] scripts, with texts of more than
+// [MaxTexts] bytes together, or with a script that has no name or whose name or interpreter is over its bound: a part of them would read
+// as if it were all, so the file counts as unread.
+func Kept(in []Script) (out []Script, fits bool) {
+	if len(in) > MaxScripts {
+		return nil, false
+	}
+	out = make([]Script, 0, len(in))
+	texts := 0
+	for _, x := range in {
+		for _, label := range []*string{&x.Name, &x.Interpreter} {
+			shown, bidirectional, controls := Label(*label)
+			*label, x.Bidi, x.Controls = shown, x.Bidi+bidirectional, x.Controls+controls
+		}
+		texts += len(x.Text)
+		if x.Name == "" || len(x.Name) > MaxName || len(x.Interpreter) > MaxInterpreter || texts > MaxTexts {
+			return nil, false
+		}
+		out = append(out, x)
+	}
+	return out, true
 }
 
 // IsControl reports whether r is a control character: C0, DEL or C1.
@@ -134,7 +172,8 @@ func Decode(b []byte) string {
 	return sb.String()
 }
 
-// Names are the names of the scripts of several files, each once, in the order given; a name outside it follows, by its bytes.
+// Names are the names of the scripts of several files, each once, in the order given, which ranks a name by its first word (an RPM trigger's
+// name says what it watches after it); names of one rank stand by their bytes, and so do those outside the order, which follow.
 func Names(order []string, files ...[]string) []string {
 	out := slices.Concat(files...)
 	slices.SortFunc(out, func(a, b string) int {
@@ -144,7 +183,8 @@ func Names(order []string, files ...[]string) []string {
 }
 
 func rank(order []string, name string) int {
-	if i := slices.Index(order, name); i >= 0 {
+	first, _, _ := strings.Cut(name, " ")
+	if i := slices.Index(order, first); i >= 0 {
 		return i
 	}
 	return len(order)

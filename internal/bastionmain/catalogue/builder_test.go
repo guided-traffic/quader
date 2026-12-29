@@ -52,6 +52,9 @@ type fakeAPI struct {
 	oci bool
 	// deb makes the package a Debian one, whose package file's contents and scripts are read (R-UI-221).
 	deb bool
+	// rpm makes the package an RPM one, of which the main installation reads the scripts alone; runs is what its version says it runs.
+	rpm  bool
+	runs string
 	// second gives the generic repository a second file, in a folder, checked once at a time no rescan moves.
 	second bool
 	// described counts the reads of a generic file's description by its path, reported those of its report of its signatures.
@@ -101,6 +104,11 @@ func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 	format, deb := "npm", ""
 	if f.oci {
 		format = "oci"
+	}
+	runs := ""
+	if f.rpm {
+		format, deb = "rpm", `{"name":"rpm","displayName":"RPM","clients":[],"upstreamPresets":[]},`
+		runs = `"runs":` + f.runs + `,`
 	}
 	if f.deb {
 		format, deb = "deb", `{"name":"deb","displayName":"Debian","clients":[],"upstreamPresets":[]},`
@@ -152,7 +160,7 @@ func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 	case "/api/v1/packages/" + pkgID + "/versions":
 		return `{"items":[{"version":"1.0.0","downloadCount":3,"lastDownloadedAt":"` + f.now + `","malware":` + unit + `}]}`, true
 	case v:
-		return `{"version":"1.0.0","repositories":[{"key":"acme/npm-local","class":"local"}],
+		return `{"version":"1.0.0",` + runs + `"repositories":[{"key":"acme/npm-local","class":"local"}],
 			"metadata":{"publisher":"sa:release-bot","earlierBuilds":[{"number":2,"uploader":"carol"}]},
 			"files":[{"path":"left-pad/-/left-pad-1.0.0.tgz","downloadUrl":"` + base + `/api/npm/acme/npm-local/left-pad/-/left-pad-1.0.0.tgz",
 			"contentUrl":"/api/v1/projects/acme/repositories/npm-local/content/left-pad/-/left-pad-1.0.0.tgz",
@@ -166,7 +174,7 @@ func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 	case v + "/contents":
 		return `{"state":"available","changelog":"c","copyright":"c","files":{"items":[]}}`, f.deb
 	case v + "/scripts":
-		return `{"file":"pool/l/left-pad.deb","state":"read","items":[{"name":"postinst","kind":"text","text":"echo x"}]}`, f.deb
+		return `{"file":"pool/l/left-pad.deb","state":"read","items":[{"name":"postinst","kind":"text","text":"echo x"}]}`, f.deb || f.rpm
 	case v + "/readme":
 		return `{"html":"<p>See <a href=\"` + otherBase + `/api/v1/packages\">the API</a></p>"}`, true
 	case v + "/vulnerabilities":
@@ -913,6 +921,20 @@ func TestR_BAS_106_ThePackageFilesScriptsTravelInItsContents(t *testing.T) {
 		}
 		if len(got.Scripts.Items) != 1 || got.Scripts.Items[0].Text != "echo x" || (got.Changelog != nil) != docs || (got.Copyright != nil) != docs {
 			t.Errorf("docs %t: %s", docs, raw)
+		}
+	}
+}
+
+// TestR_BAS_106_AnRPMPackagesScriptsAreItsContents: an RPM version whose package runs something, or may, has a document of the scripts
+// alone, and one that runs nothing has none. Unit, milliseconds, bytes.
+func TestR_BAS_106_AnRPMPackagesScriptsAreItsContents(t *testing.T) {
+	const scripts = `{"scripts":{"file":"pool/l/left-pad.deb","items":[{"kind":"text","name":"postinst","text":"echo x"}],"state":"read"}}`
+	for runs, want := range map[string]string{`[{"kind":"scriptlets","names":["%post"]}]`: scripts, `null`: scripts, `[]`: ""} {
+		store, api := cataloguetest.New(), newFake()
+		api.rpm, api.runs = true, runs
+		run(t, builder(store, api), reg(true, true))
+		if got := string(store.Raw(regID)["packages/"+pkgID+"/versions/1.0.0/contents"]); got != want {
+			t.Errorf("a version that runs %s has the contents %s, want %s", runs, got, want)
 		}
 	}
 }

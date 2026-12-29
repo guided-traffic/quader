@@ -20,6 +20,7 @@ flowchart LR
   publish -- "spool, Commit" --> hook["hooks.go OnCommit<br/>under the package's lock"]
   hook --> row[("rpm_packages<br/>row with its three entries")]
   hook --> ver[("packages, versions,<br/>item properties")]
+  hook -- "SetScripts" --> scr[("item_scripts")]
   row -- "triggers" --> roots[("rpm_roots<br/>change_seq")]
   keys["custody of the signing keys"] -- "KeysChanged" --> roots
   del["delete, purge, restore<br/>of the platform"] --> rm["OnItemsRemoved,<br/>OnItemsRestored"]
@@ -44,6 +45,7 @@ flowchart LR
 | [store.go](../../internal/formats/rpm/store.go) | The data port `Store` and `KeyStore`, implemented by [formatdata/rpm](../../internal/formatdata/rpm/store.go) over [rpm.sql](../../internal/meta/postgres/queries/rpm.sql); its row types in [rows](../../internal/formats/rpm/rows/rows.go) |
 | [signatures.go](../../internal/formats/rpm/signatures.go) | The signature adapter: the header signatures of a stored package, `Gate`, `AttestationSubjects`, the property `rpm.signatureKey` ([below](#package-signatures)) |
 | [view.go](../../internal/formats/rpm/view.go) | The version screens' order (rpmvercmp, its sort key) and `Describe`, a version's facts ([below](#setup-and-screens)) |
+| [rpmfile/scripts.go](../../internal/formats/rpm/rpmfile/scripts.go), [scripts.go](../../internal/formats/rpm/scripts.go) | The scriptlets and triggers of a header under the names a spec file writes (`Package.Scripts`; `ScriptsRead` false where they do not fit together or pass a bound), a version's files by architecture (`ScriptFiles`) and its `runs` (R-RPM-8530, [formats.md](formats.md#the-scripts-of-a-package-file)) |
 | [errors.go](../../internal/formats/rpm/errors.go) | One line `<code>: <message>` of `text/plain`; a `401` with `Basic realm="quader"` (R-RPM-014, R-RPM-024) |
 
 **The tables** ([00299_rpm.sql](../../internal/meta/postgres/migrations/00299_rpm.sql)). `rpm_packages` holds one row per stored package
@@ -126,7 +128,7 @@ flowchart LR
   eng -- "no row names it" --> hd["InspectFill: name and EVR<br/>of its header"]
   eng -- "a row names it" --> fill["commitFill: the EVR of the row,<br/>else the header, else the file name"]
   hd --> fill
-  fill -- "rpm-remote-describe" --> desc[("rpm_remote_descriptions<br/>primary and other entries")]
+  fill -- "rpm-remote-describe" --> desc[("rpm_remote_descriptions<br/>primary and other entries,<br/>item_scripts")]
 ```
 
 | File | Responsibility |
@@ -145,7 +147,7 @@ flowchart LR
 | [remote_unchecked.go](../../internal/formats/rpm/remote_unchecked.go) | The settings page's notice and the setup's comment: the roots whose stored `repomd.xml.asc` a key could check while the remote holds none (Q-UI-2379) |
 | [probe_hint.go](../../internal/formats/rpm/probe_hint.go), [remote_probe.go](../../internal/formats/rpm/remote_probe.go) | The connection test: the hint on the URL (`rpm_root_expected`, `rpm_root_absent`) and the stage Signature, `repomd.xml` and `repomd.xml.asc` verified with `rpm.upstreamKeys` as the snapshot verifies them (Q-RPM-63); without keys, a signing upstream fails it and `repomd.xml.key` is offered ([below](#a-remote-without-keys)). `Facts.ProbeInFolders` lets the test ask in a folder of the tree (Q-RPM-27630) |
 | [formatdata/rpm/remote.go](../../internal/formatdata/rpm/remote.go), [remote_parse.go](../../internal/formatdata/rpm/remote_parse.go) | The statements of [rpm_remote.sql](../../internal/meta/postgres/queries/rpm_remote.sql); the job `rpm-remote-parse` (key `parse:<repository id>`, the indexer's `Remote`; `Check` names roots parsed in a read of the index whose stored mismatches it removes), `ReadRemoteRoot`, the parse of a read of the index in its run (`parsePrimary`, shared with the job), `PurgeRemoteCaches` for a restore without the remote caches |
-| [formatdata/rpm/describe.go](../../internal/formatdata/rpm/describe.go) | The job `rpm-remote-describe` (Q-RPM-43190): the header of a stored file with ranged reads, one at a time per replica, its two entries by `repodata.RenderDescribed` into `rpm_remote_descriptions`; `QueueUndescribed` for the task `describe`. Raise `DescribeReader` when `rpmfile` reads more: the task has every cached file read again |
+| [formatdata/rpm/describe.go](../../internal/formatdata/rpm/describe.go) | The job `rpm-remote-describe` (Q-RPM-43190): the header of a stored file with ranged reads, one at a time per replica, its two entries by `repodata.RenderDescribed` into `rpm_remote_descriptions` and its scripts by `packages/scripts.Beside`, in one transaction; `QueueUndescribed` for the task `describe`. Raise `DescribeReader` when `rpmfile` reads more: the task has every cached file read again |
 | [app/wire_rpm_index.go](../../internal/app/wire_rpm_index.go) | The job's runtime: the background upstream, the format's `FetchRoot` and `ReadRootFile`, the item store that removes a refused package |
 
 **The tables** ([00304_rpm_remote.sql](../../internal/meta/postgres/migrations/00304_rpm_remote.sql)). `rpm_remote_roots` holds one row per
@@ -338,7 +340,7 @@ flowchart LR
 | [client-setup.ts](../../web/src/app/features/setup/client-setup.ts) | The field Folder of any format whose answer holds `roots` (Q-UI-2359) |
 | [format-settings.ts](../../web/src/app/features/repositories/format-settings.ts) `only`, `omit` | `rpm.paths` under Members once a remote member is chosen (Q-UI-2360) |
 | [repository-signing-keys.ts](../../web/src/app/features/repositories/repository-signing-keys.ts) `keyRefetchCommand` | The command that fetches the key file again while a next key is announced (Q-RPM-75) |
-| [version-metadata.ts](../../web/src/app/views/packages/version-metadata.ts) | `rpmFacts`, `rpmDependencies`, `rpmChangelog`: the version page's blocks |
+| [version-metadata.ts](../../web/src/app/views/packages/version-metadata.ts) | `rpmFacts`, `rpmDependencies`, `rpmChangelog`: the version page's blocks; RPM's words for its scripts are in [script-words.ts](../../web/src/app/views/packages/script-words.ts) |
 | [rpm.ts](../../web/e2e/renders/rpm.ts) | The renders' seed (a local of depth 2, a remote of Rocky Linux, a virtual over both; a package written by `rpm()`) and the walks |
 
 ## Endpoint exposure and the cut for a caller who may not fill

@@ -12,7 +12,15 @@
   margin-block-start: var(--quader-space-3);
 
   select {
-    inline-size: 8rem;
+    // An architecture, with its folder where two files have the same.
+    inline-size: auto;
+    min-inline-size: 8rem;
+    max-inline-size: 100%;
+  }
+
+  // The state of the file picked stands apart from the choice, as its first script does.
+  + .note {
+    margin-block-start: var(--quader-space-3);
   }
 }
 

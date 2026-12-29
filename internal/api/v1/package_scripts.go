@@ -97,10 +97,13 @@ func scriptsOf(repo string, file formats.ScriptFile, files []formats.ScriptFile,
 		out.Files = append(out.Files, gen.PackageScriptFile{Path: f.Path, Label: f.Label})
 	}
 	for _, x := range scripts {
-		e := gen.PackageScript{Name: x.Name, Interpreter: x.Interpreter, Kind: gen.PackageScriptKind(x.Kind), Size: x.Size}
+		//nolint:gosec // counts of bounded texts (scripttext.Max, MaxName, MaxInterpreter)
+		lines, bidi, controls := int32(x.Lines), int32(x.Bidi), int32(x.Controls)
+		e := gen.PackageScript{
+			Name: x.Name, Interpreter: x.Interpreter, Kind: gen.PackageScriptKind(x.Kind), Size: x.Size, Bidi: bidi, Controls: controls,
+		}
 		if x.Kind == scripttext.Text {
-			lines, bidi, controls := int32(x.Lines), int32(x.Bidi), int32(x.Controls) //nolint:gosec // counts of a bounded text (scripttext.Max)
-			e.Text, e.Lines, e.Bidi, e.Controls = &x.Text, &lines, &bidi, &controls
+			e.Text, e.Lines = &x.Text, &lines
 		}
 		out.Items = append(out.Items, e)
 	}

@@ -176,6 +176,7 @@ func conformance() formattest.Fixture {
 			Path: file("1.0", "x86_64"), Taken: pkg(lib, "1.0", "1.el10", "x86_64"), Unread: []byte("no package"),
 			Rows: func(h *formattest.Host) any { return len(twinOf(h).rows) },
 		},
+		Scripts:    scriptsFixture(), // check 40
 		Signatures: signatureCases(),
 		GateCases: []formattest.GateCase{
 			{Name: "a package is an artifact", Seed: held, Path: file("1.0", "x86_64"), Want: formats.GateArtifact, Attested: true},
@@ -197,7 +198,7 @@ func conformance() formattest.Fixture {
 				"1.0^git1-1": {Major: "1", Minor: "0", Patch: "0"}, "1:0.1-1": {Major: "0", Minor: "1", Patch: "0", Line: "1"},
 			},
 			NoDependencies: "a requirement names a capability (a file, a library, a provide), not a package of the format (formats/rpm.md R-RPM-026)",
-			RunsNothing:    "not read yet (SRF-INSTALLSCRIPTS-3)",
+			Runs:           runCases(),
 			Seed: func(h *formattest.Host) error {
 				for i, v := range versions {
 					e := evrParts(v)

@@ -128,7 +128,7 @@ export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
     'package-version-cran-details',
     'cleanup-editor-cran',
   ],
-  rpm: ['new-rpm-local', 'new-rpm-virtual', 'setup-rpm', 'repository-settings-rpm', 'repository-settings-rpm-keys', 'repository-rpm-upload', 'package-rpm', 'package-version-rpm-details'],
+  rpm: ['new-rpm-local', 'new-rpm-virtual', 'setup-rpm', 'repository-settings-rpm', 'repository-settings-rpm-keys', 'repository-rpm-upload', 'package-rpm', 'package-version-rpm-details', 'package-version-rpm-no-scripts', 'package-version-rpm-scripts'],
   cargo: [
     'new-cargo-local',
     'new-cargo-remote',

@@ -59003,7 +59003,7 @@
         <note category="location">src/app/views/packages/maven-facts.ts:99</note>
         <note category="location">src/app/views/packages/pub-facts.ts:90</note>
         <note category="location">src/app/views/packages/rubygems-facts.ts:103</note>
-        <note category="location">src/app/views/packages/version-metadata.ts:827</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:837</note>
         <note category="location">src/app/views/packages/vsx-facts.ts:120</note>
       </notes>
       <segment>
@@ -59013,7 +59013,7 @@
     <unit id="pkg.meta.docs-site">
       <notes>
         <note category="location">src/app/features/repositories/upstream/upstream-docs.ts:34</note>
-        <note category="location">src/app/views/packages/version-metadata.ts:829</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:839</note>
       </notes>
       <segment>
         <source>Docs site</source>
@@ -59029,7 +59029,7 @@
         <note category="location">src/app/views/packages/pub-facts.ts:92</note>
         <note category="location">src/app/views/packages/rubygems-facts.ts:106</note>
         <note category="location">src/app/views/packages/version-metadata.ts:303</note>
-        <note category="location">src/app/views/packages/version-metadata.ts:829</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:839</note>
       </notes>
       <segment>
         <source>Documentation</source>
@@ -59045,7 +59045,7 @@
         <note category="location">src/app/views/packages/maven-facts.ts:100</note>
         <note category="location">src/app/views/packages/pub-facts.ts:91</note>
         <note category="location">src/app/views/packages/rubygems-facts.ts:104</note>
-        <note category="location">src/app/views/packages/version-metadata.ts:830</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:840</note>
         <note category="location">src/app/views/packages/vsx-facts.ts:121</note>
       </notes>
       <segment>
@@ -59058,7 +59058,7 @@
         <note category="location">src/app/views/packages/pub-facts.ts:93</note>
         <note category="location">src/app/views/packages/rubygems-facts.ts:107</note>
         <note category="location">src/app/views/packages/version-metadata.ts:304</note>
-        <note category="location">src/app/views/packages/version-metadata.ts:831</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:841</note>
         <note category="location">src/app/views/packages/vsx-facts.ts:122</note>
       </notes>
       <segment>
@@ -103484,9 +103484,17 @@
         <source>Run by <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ program }}"/></pc>.</pc></source>
       </segment>
     </unit>
-    <unit id="pkg.scripts.empty">
+    <unit id="pkg.scripts.program-alone">
       <notes>
         <note category="location">src/app/views/packages/package-scripts.html:32,33</note>
+      </notes>
+      <segment>
+        <source>Runs the program <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ program }}"/></pc> alone, without a script.</source>
+      </segment>
+    </unit>
+    <unit id="pkg.scripts.empty">
+      <notes>
+        <note category="location">src/app/views/packages/package-scripts.html:35,36</note>
       </notes>
       <segment>
         <source><pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ r.script.name }}"/></pc> is empty.</source>
@@ -103494,39 +103502,15 @@
     </unit>
     <unit id="pkg.scripts.lines">
       <notes>
-        <note category="location">src/app/views/packages/package-scripts.html:35</note>
+        <note category="location">src/app/views/packages/package-scripts.html:39</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 line} other {<ph id="0" equiv="INTERPOLATION"/> lines}}</source>
       </segment>
     </unit>
-    <unit id="pkg.scripts.bidi">
-      <notes>
-        <note category="location">src/app/views/packages/package-scripts.html:41</note>
-      </notes>
-      <segment>
-        <source>{VAR_PLURAL, plural, =1 {1 character that changes the reading direction was left out.} other {<ph id="0" equiv="INTERPOLATION"/> characters that change the reading direction were left out.}}</source>
-      </segment>
-    </unit>
-    <unit id="pkg.scripts.byte-order">
-      <notes>
-        <note category="location">src/app/views/packages/package-scripts.html:41,42</note>
-      </notes>
-      <segment>
-        <source>The text is shown in the order of its bytes.</source>
-      </segment>
-    </unit>
-    <unit id="pkg.scripts.controls">
-      <notes>
-        <note category="location">src/app/views/packages/package-scripts.html:45,47</note>
-      </notes>
-      <segment>
-        <source>{VAR_PLURAL, plural, =1 {1 control character was left out.} other {<ph id="0" equiv="INTERPOLATION"/> control characters were left out.}}</source>
-      </segment>
-    </unit>
     <unit id="pkg.scripts.less">
       <notes>
-        <note category="location">src/app/views/packages/package-scripts.html:52,53</note>
+        <note category="location">src/app/views/packages/package-scripts.html:48,49</note>
       </notes>
       <segment>
         <source>Show less</source>
@@ -103534,7 +103518,7 @@
     </unit>
     <unit id="pkg.scripts.whole">
       <notes>
-        <note category="location">src/app/views/packages/package-scripts.html:54</note>
+        <note category="location">src/app/views/packages/package-scripts.html:50</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {Show the whole script (1 line)} other {Show the whole script (<ph id="0" equiv="INTERPOLATION"/> lines)}}</source>
@@ -103542,7 +103526,7 @@
     </unit>
     <unit id="pkg.scripts.too-large">
       <notes>
-        <note category="location">src/app/views/packages/package-scripts.html:62,63</note>
+        <note category="location">src/app/views/packages/package-scripts.html:58,59</note>
       </notes>
       <segment>
         <source><pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ r.script.name }}"/></pc> has <ph id="2" equiv="INTERPOLATION_1" disp="{{ size(r.script.size) }}"/>. Quader shows a script up to 128 KiB; download the package to read it.</source>
@@ -103550,15 +103534,39 @@
     </unit>
     <unit id="pkg.scripts.binary">
       <notes>
-        <note category="location">src/app/views/packages/package-scripts.html:65,67</note>
+        <note category="location">src/app/views/packages/package-scripts.html:62,63</note>
       </notes>
       <segment>
         <source><pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ r.script.name }}"/></pc> is not a text (<ph id="2" equiv="INTERPOLATION_1" disp="{{ size(r.script.size) }}"/>).</source>
       </segment>
     </unit>
+    <unit id="pkg.scripts.bidi">
+      <notes>
+        <note category="location">src/app/views/packages/package-scripts.html:86,87</note>
+      </notes>
+      <segment>
+        <source>{VAR_PLURAL, plural, =1 {1 character that changes the reading direction was left out.} other {<ph id="0" equiv="INTERPOLATION"/> characters that change the reading direction were left out.}}</source>
+      </segment>
+    </unit>
+    <unit id="pkg.scripts.byte-order">
+      <notes>
+        <note category="location">src/app/views/packages/package-scripts.html:88,91</note>
+      </notes>
+      <segment>
+        <source>The text is shown in the order of its bytes.</source>
+      </segment>
+    </unit>
+    <unit id="pkg.scripts.controls">
+      <notes>
+        <note category="location">src/app/views/packages/package-scripts.html:93,96</note>
+      </notes>
+      <segment>
+        <source>{VAR_PLURAL, plural, =1 {1 control character was left out.} other {<ph id="0" equiv="INTERPOLATION"/> control characters were left out.}}</source>
+      </segment>
+    </unit>
     <unit id="pkg.scripts.copy">
       <notes>
-        <note category="location">src/app/views/packages/package-scripts.ts:105</note>
+        <note category="location">src/app/views/packages/package-scripts.ts:112</note>
       </notes>
       <segment>
         <source>Copy <ph id="0" equiv="script" disp="script.name"/></source>
@@ -105968,9 +105976,161 @@
         <source>after the package is removed</source>
       </segment>
     </unit>
+    <unit id="rpm.scripts.when.pretrans">
+      <notes>
+        <note category="location">src/app/views/packages/script-words.ts:40</note>
+      </notes>
+      <segment>
+        <source>before the transaction that installs the package</source>
+      </segment>
+    </unit>
+    <unit id="rpm.scripts.when.pre">
+      <notes>
+        <note category="location">src/app/views/packages/script-words.ts:42</note>
+      </notes>
+      <segment>
+        <source>before the package&apos;s files are installed</source>
+      </segment>
+    </unit>
+    <unit id="rpm.scripts.when.post">
+      <notes>
+        <note category="location">src/app/views/packages/script-words.ts:44</note>
+      </notes>
+      <segment>
+        <source>after the package&apos;s files are installed</source>
+      </segment>
+    </unit>
+    <unit id="rpm.scripts.when.posttrans">
+      <notes>
+        <note category="location">src/app/views/packages/script-words.ts:46</note>
+      </notes>
+      <segment>
+        <source>after the transaction that installs the package</source>
+      </segment>
+    </unit>
+    <unit id="rpm.scripts.when.preuntrans">
+      <notes>
+        <note category="location">src/app/views/packages/script-words.ts:48</note>
+      </notes>
+      <segment>
+        <source>before the transaction that removes the package</source>
+      </segment>
+    </unit>
+    <unit id="rpm.scripts.when.preun">
+      <notes>
+        <note category="location">src/app/views/packages/script-words.ts:50</note>
+      </notes>
+      <segment>
+        <source>before the package is removed</source>
+      </segment>
+    </unit>
+    <unit id="rpm.scripts.when.postun">
+      <notes>
+        <note category="location">src/app/views/packages/script-words.ts:52</note>
+      </notes>
+      <segment>
+        <source>after the package is removed</source>
+      </segment>
+    </unit>
+    <unit id="rpm.scripts.when.postuntrans">
+      <notes>
+        <note category="location">src/app/views/packages/script-words.ts:54</note>
+      </notes>
+      <segment>
+        <source>after the transaction that removes the package</source>
+      </segment>
+    </unit>
+    <unit id="rpm.scripts.when.verifyscript">
+      <notes>
+        <note category="location">src/app/views/packages/script-words.ts:56</note>
+      </notes>
+      <segment>
+        <source>when rpm verifies the package</source>
+      </segment>
+    </unit>
+    <unit id="rpm.scripts.when.triggerprein">
+      <notes>
+        <note category="location">src/app/views/packages/script-words.ts:58</note>
+      </notes>
+      <segment>
+        <source>before a named package is installed</source>
+      </segment>
+    </unit>
+    <unit id="rpm.scripts.when.triggerin">
+      <notes>
+        <note category="location">src/app/views/packages/script-words.ts:60</note>
+      </notes>
+      <segment>
+        <source>after a named package is installed</source>
+      </segment>
+    </unit>
+    <unit id="rpm.scripts.when.triggerun">
+      <notes>
+        <note category="location">src/app/views/packages/script-words.ts:62</note>
+      </notes>
+      <segment>
+        <source>before a named package is removed</source>
+      </segment>
+    </unit>
+    <unit id="rpm.scripts.when.triggerpostun">
+      <notes>
+        <note category="location">src/app/views/packages/script-words.ts:64</note>
+      </notes>
+      <segment>
+        <source>after a named package is removed</source>
+      </segment>
+    </unit>
+    <unit id="rpm.scripts.when.filetriggerin">
+      <notes>
+        <note category="location">src/app/views/packages/script-words.ts:66</note>
+      </notes>
+      <segment>
+        <source>after a package installs files below a named folder</source>
+      </segment>
+    </unit>
+    <unit id="rpm.scripts.when.filetriggerun">
+      <notes>
+        <note category="location">src/app/views/packages/script-words.ts:68</note>
+      </notes>
+      <segment>
+        <source>before a package&apos;s files below a named folder are removed</source>
+      </segment>
+    </unit>
+    <unit id="rpm.scripts.when.filetriggerpostun">
+      <notes>
+        <note category="location">src/app/views/packages/script-words.ts:70</note>
+      </notes>
+      <segment>
+        <source>after a package&apos;s files below a named folder are removed</source>
+      </segment>
+    </unit>
+    <unit id="rpm.scripts.when.transfiletriggerin">
+      <notes>
+        <note category="location">src/app/views/packages/script-words.ts:72</note>
+      </notes>
+      <segment>
+        <source>after a transaction that installs files below a named folder</source>
+      </segment>
+    </unit>
+    <unit id="rpm.scripts.when.transfiletriggerun">
+      <notes>
+        <note category="location">src/app/views/packages/script-words.ts:74</note>
+      </notes>
+      <segment>
+        <source>before a transaction that removes files below a named folder</source>
+      </segment>
+    </unit>
+    <unit id="rpm.scripts.when.transfiletriggerpostun">
+      <notes>
+        <note category="location">src/app/views/packages/script-words.ts:76</note>
+      </notes>
+      <segment>
+        <source>after a transaction that removes files below a named folder</source>
+      </segment>
+    </unit>
     <unit id="deb.scripts.heading">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:41</note>
+        <note category="location">src/app/views/packages/script-words.ts:86</note>
       </notes>
       <segment>
         <source>Maintainer script</source>
@@ -105978,7 +106138,7 @@
     </unit>
     <unit id="deb.scripts.architecture">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:43</note>
+        <note category="location">src/app/views/packages/script-words.ts:88</note>
       </notes>
       <segment>
         <source>Maintainer scripts for the architecture</source>
@@ -105986,7 +106146,7 @@
     </unit>
     <unit id="deb.scripts.not-file">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:44</note>
+        <note category="location">src/app/views/packages/script-words.ts:89</note>
       </notes>
       <segment>
         <source>is not a regular file in the package&apos;s control archive.</source>
@@ -105994,7 +106154,7 @@
     </unit>
     <unit id="deb.scripts.none">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:45</note>
+        <note category="location">src/app/views/packages/script-words.ts:90</note>
       </notes>
       <segment>
         <source>The file for <ph id="0" equiv="label" disp="label"/> has no maintainer script.</source>
@@ -106002,10 +106162,42 @@
     </unit>
     <unit id="deb.scripts.loading">
       <notes>
-        <note category="location">src/app/views/packages/script-words.ts:46</note>
+        <note category="location">src/app/views/packages/script-words.ts:91</note>
       </notes>
       <segment>
         <source>Loading the maintainer scripts.</source>
+      </segment>
+    </unit>
+    <unit id="rpm.scripts.heading">
+      <notes>
+        <note category="location">src/app/views/packages/script-words.ts:96</note>
+      </notes>
+      <segment>
+        <source>Scriptlet</source>
+      </segment>
+    </unit>
+    <unit id="rpm.scripts.architecture">
+      <notes>
+        <note category="location">src/app/views/packages/script-words.ts:98</note>
+      </notes>
+      <segment>
+        <source>Scriptlets for the architecture</source>
+      </segment>
+    </unit>
+    <unit id="rpm.scripts.none">
+      <notes>
+        <note category="location">src/app/views/packages/script-words.ts:100</note>
+      </notes>
+      <segment>
+        <source>The file for <ph id="0" equiv="label" disp="label"/> has no scriptlet.</source>
+      </segment>
+    </unit>
+    <unit id="rpm.scripts.loading">
+      <notes>
+        <note category="location">src/app/views/packages/script-words.ts:101</note>
+      </notes>
+      <segment>
+        <source>Loading the scriptlets.</source>
       </segment>
     </unit>
     <unit id="pkg.status-badges.button">
@@ -107093,9 +107285,25 @@
         <source>Group</source>
       </segment>
     </unit>
+    <unit id="pkg.meta.rpm-scripts">
+      <notes>
+        <note category="location">src/app/views/packages/version-metadata.ts:463</note>
+      </notes>
+      <segment>
+        <source>Scriptlets</source>
+      </segment>
+    </unit>
+    <unit id="pkg.meta.rpm-scripts-none">
+      <notes>
+        <note category="location">src/app/views/packages/version-metadata.ts:463</note>
+      </notes>
+      <segment>
+        <source>none</source>
+      </segment>
+    </unit>
     <unit id="pkg.meta.rpm-requires">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:477</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:479</note>
       </notes>
       <segment>
         <source>Requires</source>
@@ -107103,7 +107311,7 @@
     </unit>
     <unit id="pkg.meta.rpm-requires-of">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:478</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:480</note>
       </notes>
       <segment>
         <source>Requires (<ph id="0" equiv="arch" disp="arch"/>)</source>
@@ -107111,7 +107319,7 @@
     </unit>
     <unit id="pkg.meta.rpm-provides">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:483</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:485</note>
       </notes>
       <segment>
         <source>Provides</source>
@@ -107119,7 +107327,7 @@
     </unit>
     <unit id="pkg.meta.rpm-provides-of">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:484</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:486</note>
       </notes>
       <segment>
         <source>Provides (<ph id="0" equiv="arch" disp="arch"/>)</source>
@@ -107127,7 +107335,7 @@
     </unit>
     <unit id="pkg.runs.deb-install">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:539</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:541</note>
       </notes>
       <segment>
         <source>Runs scripts of the package as root when it is installed or upgraded:</source>
@@ -107135,7 +107343,7 @@
     </unit>
     <unit id="pkg.runs.deb-remove">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:540</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:542</note>
       </notes>
       <segment>
         <source>Runs scripts of the package as root when it is removed or upgraded:</source>
@@ -107143,7 +107351,23 @@
     </unit>
     <unit id="pkg.runs.deb-both">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:541</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:543</note>
+      </notes>
+      <segment>
+        <source>Runs scripts of the package as root when it is installed, upgraded or removed:</source>
+      </segment>
+    </unit>
+    <unit id="pkg.runs.rpm-triggers">
+      <notes>
+        <note category="location">src/app/views/packages/version-metadata.ts:570</note>
+      </notes>
+      <segment>
+        <source>Runs scripts of the package as root when other packages are installed or removed:</source>
+      </segment>
+    </unit>
+    <unit id="pkg.runs.rpm">
+      <notes>
+        <note category="location">src/app/views/packages/version-metadata.ts:571</note>
       </notes>
       <segment>
         <source>Runs scripts of the package as root when it is installed, upgraded or removed:</source>
@@ -107151,7 +107375,7 @@
     </unit>
     <unit id="pkg.runs.build">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:568</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:577</note>
       </notes>
       <segment>
         <source>Adds build logic that runs in every build of a project that references it:</source>
@@ -107159,7 +107383,7 @@
     </unit>
     <unit id="pkg.runs.analyzers">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:569</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:578</note>
       </notes>
       <segment>
         <source>Adds analyzers or source generators that run in the compiler:</source>
@@ -107167,7 +107391,7 @@
     </unit>
     <unit id="pkg.runs.scripts">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:572</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:581</note>
       </notes>
       <segment>
         <source>Runs PowerShell scripts when Visual Studio installs it into a packages.config project:</source>
@@ -107175,7 +107399,7 @@
     </unit>
     <unit id="pkg.runs.chocolatey">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:577</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:586</note>
       </notes>
       <segment>
         <source>Runs PowerShell scripts when Chocolatey installs, upgrades or uninstalls it:</source>
@@ -107183,7 +107407,7 @@
     </unit>
     <unit id="pkg.runs.chocolatey-downloads">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:578</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:587</note>
       </notes>
       <segment>
         <source>A script may download further files from addresses it names; those downloads do not pass through Quader.</source>
@@ -107191,7 +107415,7 @@
     </unit>
     <unit id="pkg.runs.source-only">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:583</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:593</note>
       </notes>
       <segment>
         <source>Has no wheel: installing it builds the source distribution, which runs the package&apos;s build code on the machine that installs it.</source>
@@ -107199,7 +107423,7 @@
     </unit>
     <unit id="pkg.runs.source-fallback">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:587</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:597</note>
       </notes>
       <segment>
         <source>Has a source distribution: where none of its wheels fits, installing builds it, which runs the package&apos;s build code.</source>
@@ -107207,7 +107431,7 @@
     </unit>
     <unit id="pkg.runs.source-install-compiled">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:593</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:603</note>
       </notes>
       <segment>
         <source>Has a source package: installing it runs R code of the package and compiles its sources.</source>
@@ -107215,7 +107439,7 @@
     </unit>
     <unit id="pkg.runs.source-install">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:594</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:604</note>
       </notes>
       <segment>
         <source>Has a source package: installing it runs R code of the package.</source>
@@ -107223,7 +107447,7 @@
     </unit>
     <unit id="pkg.runs.plugin">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:596</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:606</note>
       </notes>
       <segment>
         <source>A Composer plugin: its code runs inside Composer in every project that allows it.</source>
@@ -107231,7 +107455,7 @@
     </unit>
     <unit id="pkg.runs.build-file-tools">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:601</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:611</note>
       </notes>
       <segment>
         <source>Compiled on the machine that uses it; the package&apos;s build file decides what runs:</source>
@@ -107239,7 +107463,7 @@
     </unit>
     <unit id="pkg.runs.build-file">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:602</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:612</note>
       </notes>
       <segment>
         <source>Compiled on the machine that uses it; the package&apos;s build file decides what runs.</source>
@@ -107247,7 +107471,7 @@
     </unit>
     <unit id="pkg.runs.recipe">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:604</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:614</note>
       </notes>
       <segment>
         <source>Its recipe is a Python file the Conan client runs when it installs the package.</source>
@@ -107255,7 +107479,7 @@
     </unit>
     <unit id="pkg.runs.extensions">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:605</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:615</note>
       </notes>
       <segment>
         <source>Builds a native extension on the machine that installs it, which runs:</source>
@@ -107263,7 +107487,7 @@
     </unit>
     <unit id="pkg.runs.extensions-fallback">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:608</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:618</note>
       </notes>
       <segment>
         <source>Where the version has no ready-built gem for the machine, installing it builds a native extension, which runs:</source>
@@ -107271,7 +107495,7 @@
     </unit>
     <unit id="pkg.runs.build-script">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:612</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:622</note>
       </notes>
       <segment>
         <source>Has a build script that is compiled and run at every build of a project that depends on it:</source>
@@ -107279,7 +107503,7 @@
     </unit>
     <unit id="pkg.runs.proc-macro">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:616</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:626</note>
       </notes>
       <segment>
         <source>A procedural macro: its code runs in the compiler of a project that depends on it.</source>
@@ -107287,7 +107511,7 @@
     </unit>
     <unit id="pkg.meta.deb-pre-depends">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:642</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:652</note>
       </notes>
       <segment>
         <source>Pre-Depends</source>
@@ -107295,7 +107519,7 @@
     </unit>
     <unit id="pkg.meta.deb-depends">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:643</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:653</note>
       </notes>
       <segment>
         <source>Depends</source>
@@ -107303,7 +107527,7 @@
     </unit>
     <unit id="pkg.meta.deb-recommends">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:644</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:654</note>
       </notes>
       <segment>
         <source>Recommends</source>
@@ -107311,7 +107535,7 @@
     </unit>
     <unit id="pkg.meta.deb-suggests">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:645</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:655</note>
       </notes>
       <segment>
         <source>Suggests</source>
@@ -107319,7 +107543,7 @@
     </unit>
     <unit id="pkg.meta.deb-enhances">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:646</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:656</note>
       </notes>
       <segment>
         <source>Enhances</source>
@@ -107327,7 +107551,7 @@
     </unit>
     <unit id="pkg.meta.deb-breaks">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:647</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:657</note>
       </notes>
       <segment>
         <source>Breaks</source>
@@ -107335,7 +107559,7 @@
     </unit>
     <unit id="pkg.meta.deb-conflicts">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:648</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:658</note>
       </notes>
       <segment>
         <source>Conflicts</source>
@@ -107343,7 +107567,7 @@
     </unit>
     <unit id="pkg.meta.deb-replaces">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:649</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:659</note>
       </notes>
       <segment>
         <source>Replaces</source>
@@ -107351,7 +107575,7 @@
     </unit>
     <unit id="pkg.meta.deb-provides">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:650</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:660</note>
       </notes>
       <segment>
         <source>Provides</source>
@@ -107359,7 +107583,7 @@
     </unit>
     <unit id="pkg.meta.ansible-requires">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:778</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:788</note>
       </notes>
       <segment>
         <source>Requires Ansible</source>
@@ -107367,7 +107591,7 @@
     </unit>
     <unit id="pkg.role.min-ansible">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:779</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:789</note>
       </notes>
       <segment>
         <source>Minimum Ansible version</source>
@@ -107375,7 +107599,7 @@
     </unit>
     <unit id="pkg.meta.terraform-protocols">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:791</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:801</note>
       </notes>
       <segment>
         <source>Plugin protocols</source>
@@ -107383,7 +107607,7 @@
     </unit>
     <unit id="pkg.meta.terraform-signed">
       <notes>
-        <note category="location">src/app/views/packages/version-metadata.ts:792</note>
+        <note category="location">src/app/views/packages/version-metadata.ts:802</note>
       </notes>
       <segment>
         <source>Signed by key ID</source>

@@ -12,6 +12,13 @@ const (
 	StateTrashed = "trashed"
 )
 
+// ScriptFile is a live package file of a version with its architecture as its header says it, empty where no header of the file is read,
+// whether it is a source package, and whether its scripts are read and it has none (R-RPM-8530).
+type ScriptFile struct {
+	Path, Arch        string
+	Source, NoScripts bool
+}
+
 // Package is a row of rpm_packages: one package file of a local repository (R-RPM-009). What a root's metadata list of the package come
 // from here and never from the file (R-RPM-005, R-RPM-012): the three entries are rendered once, at the upload, and stored as one zstd
 // frame each.

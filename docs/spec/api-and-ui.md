@@ -1921,15 +1921,15 @@ remain as their owners define them.)
   `[]` for none. An empty `runs` says that nothing runs; the member is absent while Quader does not know it yet and for a format that says
   nothing of it.
 - `GET /api/v1/packages/{packageId}/versions/{version}/scripts` answers the scripts one package file of the version carries, for every format
-  whose scripts Quader keeps (today Debian): `{"repository", "file", "files", "state", "items"}`.
+  whose scripts Quader keeps (today Debian and RPM): `{"repository", "file", "files", "state", "items"}`.
   - `files` are the version's package files in the repository, each `{"path", "label"}`; `label` tells one from the others (a Debian
-    package's architecture). `file` is the one answered: the first by its label, or the one the parameter `file` names by its path. The
+    or an RPM package's architecture). `file` is the one answered: the first by its label, a source package (`src`) after the others, or the one the parameter `file` names by its path. The
     repository is chosen as the documentation's (`repository=`, else local before remote).
   - `state` is `pending` (not read yet), `read` or `unread` (the package file could not be read to the end of its scripts). Only `read`
     with no item says that there is none.
   - An item is `{"name", "interpreter", "kind", "size", "lines", "bidi", "controls", "text"}`: `interpreter` the program the package names
-    beside the script, `""` for none; `kind` one of `text`, `too_large` (over 128 KiB), `binary`, `not_file`; `text`, with `lines` and the
-    counts `bidi` and `controls` of the characters left out of it, for the kind `text` alone.
+    beside the script, `""` for none; `kind` one of `text`, `too_large` (over 128 KiB), `binary`, `not_file`; `bidi` and
+    `controls` the counts of the characters left out of the name, the interpreter and the text; `text`, with `lines`, for the kind `text` alone.
   - Who reads the version reads its scripts: they are a fact of the artifact, not wiki content. A version without a package file here, and
     every other format, answers `404` ([Q-API-60450](#q-api-60450--the-scripts-of-a-package-file-have-an-operation-of-their-own)).
 - `sizeBytes` of a version, in the list and in the details, is the sum of the sizes of the version's files unless the format
@@ -13050,8 +13050,10 @@ section **Package details**.
   kept text, stores it, answers it (`…/scripts`, R-API-029) and shows it: in Details, under Package details, a closed row per script with
   its name, when it runs in the format's words, the program that runs it where the package names one, its text and a copy action. A script
   over 40 lines or 4,000 characters shows its beginning until **Show the whole script**. A script is never cut in what Quader keeps; what
-  was left out of the text is counted beside it. The names in `runs` are those over all the version's files, and `runs` is absent until
-  every file is read.
+  was left out of a script's name, program and text is counted beside it
+  ([Q-UI-76560](#q-ui-76560--a-scripts-name-and-program-follow-the-rule-of-its-text-and-the-texts-of-a-file-have-one-bound)). A script that is a program
+  alone says so in the place of its text. The names in `runs` are those over all the version's files, and `runs` is absent until every file is
+  read.
 - Every value of a package's metadata is text; an address becomes a link only when it is http or https (R-UI-007).
 
 What a version runs, by format. Kit check 11 asks every format for its row ([architecture.md](architecture.md) R-ARCH-010); the versions of
@@ -13062,6 +13064,7 @@ a format with "nothing" have no member `runs`:
 | npm | `install-script` | the tarball has a script npm runs at the installation (R-NPM-007) |
 | NuGet | `build-logic`, `analyzers`, `powershell-scripts`, `chocolatey-scripts` | the package holds such files (R-NUGET-039, R-NUGET-049) |
 | Debian | `maintainer-scripts` | the control archive holds scripts (R-DEB-3980) |
+| RPM | `scriptlets` | the header holds scriptlets or triggers (R-RPM-8530) |
 | PyPI | `source-only`, `source-fallback` | the version has a source distribution, without a wheel or beside one (R-PYPI-021) |
 | CRAN | `source-install` | the version has a source package; the name `compiled code` where its sources are compiled (R-CRAN-025) |
 | Composer | `plugin` | the package's type is a plugin's (R-COMPOSER-025) |
@@ -13069,7 +13072,7 @@ a format with "nothing" have no member `runs`:
 | Conan | `recipe` | always: a version is a recipe (R-CONAN-027) |
 | Cargo | `build-script`, `proc-macro` | the crate has a build script; its library is a procedural macro (R-CARGO-007) |
 | RubyGems | `extensions`, `extensions-fallback` | the specification lists native extensions to build: in every gem of the version, or not in every one (R-GEMS-024) |
-| Alpine, Conda, RPM | not read yet | the version has no `runs` |
+| Alpine, Conda | not read yet | the version has no `runs` |
 | Go | nothing | a module is source code without a script for its installation |
 | Maven | nothing | a dependency is put on the class path; a build plugin runs because a project names it |
 | OCI | nothing | an image runs when a container is started from it, not when it is pulled |
@@ -13090,7 +13093,9 @@ Acceptance criteria:
   a sentence for every kind, and none for a version without `runs`.
 - The scripts of a package file: what is kept of a text (`TestR_DEB_3980_WhatIsKeptOfAScript`, unit), the choice of the file
   (`TestR_UI_221_TheFileWhoseScriptsAreAnswered`, unit), kit check 40 for a format that carries any (`TestR_UI_221_KitCheck40` for its
-  defects), the one writer (`TestR_UI_221_AFilesScriptsAreReplacedWhole`, integration, area `postgres`), a restore that brings them back
+  defects), a file's scripts whole or not at all (`TestR_UI_221_AFilesScriptsAreKeptWholeOrNotAtAll`, unit), the one writer
+  (`TestR_UI_221_AFilesScriptsAreReplacedWhole`, `TestR_UI_221_AReadingWaitsForAReplacedContent`,
+  `TestR_UI_221_AJobHoldsTheItemBeforeItsRows`, integration, area `postgres`; `TestR_UI_221_OnlyTheFacilityWritesAFilesScripts`, unit), a restore that brings them back
   (`TestR_BAK_021_RestoreEndToEnd`, area `backup`), the rows and their words ([package-scripts.spec.ts](../../web/src/app/views/packages/package-scripts.spec.ts)).
 - Unit ([package-version.spec.ts](../../web/src/app/features/packages/package-version.spec.ts), milliseconds): an npm version shows its
   keywords as chips to `…/packages?format=npm&keyword=…`, its dependencies in the groups of its fields with an optional peer marked, a
@@ -49437,6 +49442,27 @@ files as they are stored has no such task.
 | (c) They are left out | Nothing to do | Without a task a restored version would say so for ever |
 
 **Choice:** (a). **Applied in the spec:** R-UI-221.
+
+### Q-UI-76560 · A script's name and program follow the rule of its text, and the texts of a file have one bound
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-INSTALLSCRIPTS-3) — selected from the options below; it stands
+until the owner objects. **Built:** `Label` and `Kept` of [scripttext.go](../../internal/formats/scripttext/scripttext.go), called by the one
+writer [packages/scripts](../../internal/packages/scripts/scripts.go) and by the kit.
+
+Context: a Debian script's name is one of five. An RPM trigger's name and the program that runs a script are the package's own words. And 64
+scripts of 128 KiB each would be one answer of 8 MiB.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The writer applies the text's rule to both and counts what it leaves out with the text's; the texts of one file have at most 512 KiB together (chosen)** | One place for every format; a page says what it left out wherever it stood | A file past the bound names none of its scripts |
+| (b) Each format cleans its own names | Nothing changes for Debian | The rule stands once per format |
+| (c) No bound on the sum | No file is unread for it | One answer of the operation could carry 8 MiB of text |
+
+**Choice:** (a). Of 563 installed packages of Fedora 45, AlmaLinux 10, CentOS Stream 10 and Rocky Linux 9 the scripts of one take 258,243
+bytes together and those of every other at most 7,010 [V]. The sum is of the texts as they are kept, decoded and without what was left out:
+the bytes one answer carries. A file past the sum reads as `unread`, as one with more than 64 scripts does.
+The writer also locks the file's row while it compares the content the scripts were read from, so a reading of the bytes before a
+replacement never counts for the new ones. **Applied in the spec:** R-UI-221, R-API-029.
 
 ### Q-API-60450 · The scripts of a package file have an operation of their own
 

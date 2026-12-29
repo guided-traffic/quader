@@ -2544,10 +2544,21 @@ for every format ([api-and-ui.md](../spec/api-and-ui.md) R-UI-221,
 | Table | Rows |
 |---|---|
 | `item_script_reads` | a stored file whose scripts were read: `state` is `read`, or `unread` for a file that could not be read to the end of them; `sha256` is the content they were read from, and a row of other bytes than the file's counts as none. No row: not read yet |
-| `item_scripts` | a script by its `position` in the file (1 to 64, the format's order): name, `interpreter`, kind, size, the text of the kind `text`, its lines and the counts of what was left out of it |
+| `item_scripts` | a script by its `position` in the file (1 to 64, the format's order): name, `interpreter`, kind, size, the text of the kind `text`, its lines, and in `bidi` and `controls` the counts of what was left out of the text, the name and the interpreter |
 
 Both rows go with the item (`ON DELETE CASCADE`) and are export class `data`: a format that reads its files as they are stored keeps the
 scripts nowhere else ([Q-UI-68060](../spec/api-and-ui.md#q-ui-68060--a-backup-carries-the-scripts-of-the-package-files)). The statements are in
 [item_scripts.sql](../../internal/meta/postgres/queries/item_scripts.sql), run by [packages/scripts](../../internal/packages/scripts/scripts.go)
 alone. The step copies what the Debian reader kept, leaves out a file whose row an older reader wrote (the job reads it again), and drops
 `deb_scripts` and `deb_contents.scripts_read` in the same file, since no release has to run beside the one before it.
+
+**Lock order: the item, then the rows that hang on it.** A job that writes the scripts of a stored file holds the file's row of `items`
+first, then writes the format's own row of the file (`rpm_remote_descriptions`, `deb_contents`), then `item_script_reads`, then
+`item_scripts`. An upload's commit holds the item by its own write and writes the scripts before its own row (`rpm_packages`). The
+transaction that links or deletes the file holds the item by its own write too. The job takes it `FOR SHARE`, with the content it read,
+before its first write ([`scripts.Beside`](../../internal/packages/scripts/scripts.go)): it waits for a fill or a delete of the file at the
+item and nowhere else, and it writes nothing of bytes the file no longer holds. `ItemScriptsMark` takes the same share lock again, for a
+writer that did not come this way. `CheckScriptWrites` of [internal/archtest](../../internal/archtest/scriptwrites.go) refuses a direct call
+of `scripts.Put` outside `internal/packages`. Debian's job `deb-remote-describe` writes no scripts and takes no item first: it deletes the
+`deb_binaries` rows of other files of the same package, version and architecture, each with its row of `deb_contents` by the cascade, then
+writes the file's own `deb_binaries` row and the version's relations.

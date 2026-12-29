@@ -7486,8 +7486,8 @@ export interface paths {
         /**
          * Read the scripts a version's package file carries
          * @description The scripts one package file of a visible version carries, which run on the machine that installs the package or builds with it
-         *     (R-UI-221), with their text, for a format whose package files carry any (Debian, formats/debian.md R-DEB-3980). They are a fact
-         *     of the artifact and no wiki content: whoever reads the version reads them. Until the file is read the state is `pending`, and a
+         *     (R-UI-221), with their text, for a format whose package files carry any (Debian, formats/debian.md R-DEB-3980; RPM,
+         *     formats/rpm.md R-RPM-8530). They are a fact of the artifact and no wiki content: whoever reads the version reads them. Until the file is read the state is `pending`, and a
          *     page reads the operation again (R-UI-213). `repository` selects the repository (`<projectKey>/<repoKey>`); without it the first
          *     repository the caller may read that holds the version is used, local before remote; a virtual repository is resolved to its first
          *     member that holds it. `file` selects the package file by its path, one of `files`; without it the first of them. A version of a
@@ -22827,9 +22827,9 @@ export interface components {
             kind: components["schemas"]["PackageRunKind"];
             /**
              * @description The files, scripts or tools the kind is about, as the package writes them, which is text of a publisher: a NuGet package's
-             *     files (at most 20 a kind), a Debian package's maintainer scripts, a Hex package's build tools, the files that build a gem's
-             *     extensions, a crate's build script; for `source-install`, `compiled code` where the install compiles the package's sources.
-             *     Empty for a kind that names none.
+             *     files (at most 20 a kind), a Debian package's maintainer scripts, an RPM package's scriptlets and triggers (a trigger's with
+             *     what it watches), a Hex package's build tools, the files that build a gem's extensions, a crate's build script; for
+             *     `source-install`, `compiled code` where the install compiles the package's sources. Empty for a kind that names none.
              */
             names: string[];
         };
@@ -22837,17 +22837,18 @@ export interface components {
          * @description What runs, by format. npm: `install-script`, a script of the package at its installation. NuGet: `build-logic`, files MSBuild
          *     imports into every build of a project that references the package; `analyzers`, assemblies the compiler loads;
          *     `powershell-scripts`, which Visual Studio runs for a packages.config project; `chocolatey-scripts`, which the Chocolatey CLI runs.
-         *     Debian: `maintainer-scripts`, run as root at the installation, an upgrade or the removal. PyPI: `source-only`, a release without
-         *     a wheel, whose source distribution every install builds; `source-fallback`, one with a source distribution, built where no
-         *     wheel fits (also of a remote repository that holds the source distribution alone, whose upstream may have a wheel). CRAN:
-         *     `source-install`, a source package's R code. Composer: `plugin`, code that runs inside Composer in every project that allows it.
-         *     Hex: `build-file`, the package's build file, where it is compiled. Conan: `recipe`, the Python file the client runs.
-         *     RubyGems: `extensions`, native extensions every install builds; `extensions-fallback`, extensions built where the version has no
-         *     ready-built gem for the machine (also of a remote repository, whose upstream may have one). Cargo: `build-script`, compiled and
-         *     run at every build of a project that depends on the crate; `proc-macro`, a crate that runs in the compiler of such a project.
+         *     Debian: `maintainer-scripts`, run as root at the installation, an upgrade or the removal. RPM: `scriptlets`, the package's
+         *     scriptlets and triggers, run as root. PyPI: `source-only`, a release without a wheel, whose source distribution every install
+         *     builds; `source-fallback`, one with a source distribution, built where no wheel fits (also of a remote repository that holds the
+         *     source distribution alone, whose upstream may have a wheel). CRAN: `source-install`, a source package's R code. Composer: `plugin`,
+         *     code that runs inside Composer in every project that allows it. Hex: `build-file`, the package's build file, where it is compiled.
+         *     Conan: `recipe`, the Python file the client runs. RubyGems: `extensions`, native extensions every install builds;
+         *     `extensions-fallback`, extensions built where the version has no ready-built gem for the machine (also of a remote repository, whose
+         *     upstream may have one). Cargo: `build-script`, compiled and run at every build of a project that depends on the crate; `proc-macro`,
+         *     a crate that runs in the compiler of such a project.
          * @enum {string}
          */
-        PackageRunKind: "install-script" | "build-logic" | "analyzers" | "powershell-scripts" | "chocolatey-scripts" | "maintainer-scripts" | "source-only" | "source-fallback" | "source-install" | "plugin" | "build-file" | "recipe" | "extensions" | "extensions-fallback" | "build-script" | "proc-macro";
+        PackageRunKind: "install-script" | "build-logic" | "analyzers" | "powershell-scripts" | "chocolatey-scripts" | "maintainer-scripts" | "scriptlets" | "source-only" | "source-fallback" | "source-install" | "plugin" | "build-file" | "recipe" | "extensions" | "extensions-fallback" | "build-script" | "proc-macro";
         PackageReadme: {
             /**
              * @description The type of the source: `text/markdown` is rendered, `text/html` is an upstream's HTML (an Ansible role's README, R-ANS-039,
@@ -22945,7 +22946,7 @@ export interface components {
             repository: string;
             /** @description The path of the package file answered. */
             file: string;
-            /** @description The version's package files in the repository, by their label. */
+            /** @description The version's package files in the repository, by their label, a source package after the others. */
             files: components["schemas"]["PackageScriptFile"][];
             /**
              * @description `pending`: the scripts are not read yet. `read`: `items` holds every script, none when the file has none. `unread`: the package
@@ -22959,13 +22960,20 @@ export interface components {
         PackageScriptFile: {
             /** @description The path of the package file in the repository. */
             path: string;
-            /** @description What tells the file from the version's others (a Debian package's architecture). */
+            /** @description What tells the file from the version's others (the architecture of a Debian or an RPM package). */
             label: string;
         };
         PackageScript: {
-            /** @description The format's name of the script. Debian: `config`, `preinst`, `postinst`, `prerm` or `postrm` (formats/debian.md R-DEB-3980). */
+            /**
+             * @description The format's name of the script. Debian: `config`, `preinst`, `postinst`, `prerm` or `postrm` (formats/debian.md R-DEB-3980).
+             *     RPM: the name of the spec file such as `%post`, a trigger's with what it watches (`%triggerin -- glibc < 2.40`; formats/rpm.md
+             *     R-RPM-8530). Without the characters `bidi` and `controls` count, as the interpreter is.
+             */
             name: string;
-            /** @description The program the package names to run the script; empty where the format names none beside the text. */
+            /**
+             * @description The program the package names to run the script, with its arguments; empty where the format or the package names none beside the
+             *     text. A program without a text is a script of the kind `text` with an empty one.
+             */
             interpreter: string;
             /**
              * @description `text`: the script is in `text`. The others are named without it: `too_large` is longer than the 128 KiB Quader keeps, `binary`
@@ -22985,14 +22993,14 @@ export interface components {
             lines?: number;
             /**
              * Format: int32
-             * @description The number of characters that change the reading direction that were left out of `text`; set with it.
+             * @description The number of characters that change the reading direction that were left out of `name`, `interpreter` and `text`.
              */
-            bidi?: number;
+            bidi: number;
             /**
              * Format: int32
-             * @description The number of other control characters that were left out of `text`; set with it.
+             * @description The number of other control characters that were left out of `name`, `interpreter` and `text`.
              */
-            controls?: number;
+            controls: number;
             /**
              * @description The whole script as plain text, in the order of its bytes; the client shows it as text and never as markup. A line that is not
              *     UTF-8 is read as ISO-8859-1, and CR LF is a line feed. Set for the kind `text`.

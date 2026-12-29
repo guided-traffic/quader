@@ -33,6 +33,51 @@ function debWhen(name: string): string {
   return '';
 }
 
+/** By its first word: a trigger's name says after it what it watches. */
+function rpmWhen(name: string): string {
+  switch (name.split(' ', 1)[0]) {
+    case '%pretrans':
+      return $localize`:@@rpm.scripts.when.pretrans:before the transaction that installs the package`;
+    case '%pre':
+      return $localize`:@@rpm.scripts.when.pre:before the package's files are installed`;
+    case '%post':
+      return $localize`:@@rpm.scripts.when.post:after the package's files are installed`;
+    case '%posttrans':
+      return $localize`:@@rpm.scripts.when.posttrans:after the transaction that installs the package`;
+    case '%preuntrans':
+      return $localize`:@@rpm.scripts.when.preuntrans:before the transaction that removes the package`;
+    case '%preun':
+      return $localize`:@@rpm.scripts.when.preun:before the package is removed`;
+    case '%postun':
+      return $localize`:@@rpm.scripts.when.postun:after the package is removed`;
+    case '%postuntrans':
+      return $localize`:@@rpm.scripts.when.postuntrans:after the transaction that removes the package`;
+    case '%verifyscript':
+      return $localize`:@@rpm.scripts.when.verifyscript:when rpm verifies the package`;
+    case '%triggerprein':
+      return $localize`:@@rpm.scripts.when.triggerprein:before a named package is installed`;
+    case '%triggerin':
+      return $localize`:@@rpm.scripts.when.triggerin:after a named package is installed`;
+    case '%triggerun':
+      return $localize`:@@rpm.scripts.when.triggerun:before a named package is removed`;
+    case '%triggerpostun':
+      return $localize`:@@rpm.scripts.when.triggerpostun:after a named package is removed`;
+    case '%filetriggerin':
+      return $localize`:@@rpm.scripts.when.filetriggerin:after a package installs files below a named folder`;
+    case '%filetriggerun':
+      return $localize`:@@rpm.scripts.when.filetriggerun:before a package's files below a named folder are removed`;
+    case '%filetriggerpostun':
+      return $localize`:@@rpm.scripts.when.filetriggerpostun:after a package's files below a named folder are removed`;
+    case '%transfiletriggerin':
+      return $localize`:@@rpm.scripts.when.transfiletriggerin:after a transaction that installs files below a named folder`;
+    case '%transfiletriggerun':
+      return $localize`:@@rpm.scripts.when.transfiletriggerun:before a transaction that removes files below a named folder`;
+    case '%transfiletriggerpostun':
+      return $localize`:@@rpm.scripts.when.transfiletriggerpostun:after a transaction that removes files below a named folder`;
+  }
+  return '';
+}
+
 /** The words of each format whose scripts Quader keeps. */
 const WORDS: Readonly<Record<string, () => ScriptWords>> = {
   // formats/debian.md R-DEB-3980
@@ -44,6 +89,16 @@ const WORDS: Readonly<Record<string, () => ScriptWords>> = {
     notFile: $localize`:@@deb.scripts.not-file:is not a regular file in the package's control archive.`,
     none: (label) => $localize`:@@deb.scripts.none:The file for ${label}:label: has no maintainer script.`,
     loading: $localize`:@@deb.scripts.loading:Loading the maintainer scripts.`,
+  }),
+  // formats/rpm.md R-RPM-8530; a header holds no entry that is no file.
+  rpm: () => ({
+    run: 'scriptlets',
+    heading: $localize`:@@rpm.scripts.heading:Scriptlet`,
+    when: rpmWhen,
+    files: $localize`:@@rpm.scripts.architecture:Scriptlets for the architecture`,
+    notFile: '',
+    none: (label) => $localize`:@@rpm.scripts.none:The file for ${label}:label: has no scriptlet.`,
+    loading: $localize`:@@rpm.scripts.loading:Loading the scriptlets.`,
   }),
 };
 

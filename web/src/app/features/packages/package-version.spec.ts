@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { PackageVersion, PackagesApi } from '../../api/packages-api';
+import { PackageVersion, PackageVersionScripts, PackagesApi } from '../../api/packages-api';
 import { PropertiesApi } from '../../api/properties-api';
 import { FakePropertiesApi } from '../../api/testing/fakes-properties';
 import { DEB_PACKAGE, FakePackagesApi, OCI_PACKAGE, ansibleFixture, datasetFixture, debFixture, modelFixture, ociFixture, ollamaFixture, pypiFixture, terraformModuleFixture, terraformProviderDocsFixture, terraformProviderFixture } from '../../api/testing/fakes-packages';
@@ -1649,6 +1649,58 @@ describe('The page of a version (R-UI-111)', () => {
       const unknown = await deb({ tab: 'changelog' }, linked);
       expect(unknown.root.querySelector('quader-deb-changelog a')).toBeNull();
       expect(text(unknown.root.querySelector('quader-deb-changelog')!)).toContain('documentation is that of libc6');
+    });
+  });
+
+  describe('RPM', () => {
+    const versionOf = (fake: FakePackagesApi) => fake.versionList.find((v) => v.packageId === DEB_PACKAGE.id && v.version === '2.10-3')!;
+    const rpm = (runs: PackageVersion['runs'], metadata: Record<string, unknown>, scripts?: Partial<PackageVersionScripts>) =>
+      open({ format: 'rpm', version: '2.10-3', tab: 'details' }, (fake) => {
+        debFixture(fake);
+        fake.packages.find((p) => p.id === DEB_PACKAGE.id)!.format = 'rpm';
+        fake.versionList = fake.versionList.map((v) => (v.packageId === DEB_PACKAGE.id ? { ...v, format: 'rpm', runs, metadata } : v));
+        const id = `${DEB_PACKAGE.id}@2.10-3`;
+        fake.scriptFixtures.set(id, { ...fake.scriptFixtures.get(id)!, ...scripts });
+      }, 'hello');
+    const facts = (r: Opened) => [...r.root.querySelectorAll('dl dt')].map((dt) => `${text(dt)}: ${text(dt.nextElementSibling!)}`);
+
+    it('R-RPM-8530 the scriptlets that run as root are named under the links, and each is a closed row of Details', async () => {
+      const items = ['%post', '%triggerin -- systemd'].map((name) => ({ name, interpreter: '/bin/sh', kind: 'text' as const, size: 5, lines: 1, bidi: 0, controls: 0, text: 'true\n' }));
+      const r = await rpm([{ kind: 'scriptlets', names: ['%post', '%triggerin'] }], { describedArch: 'x86_64' }, { items });
+      expect(text(r.root.querySelector('[data-testid="runs-scriptlets"]')!)).toBe(
+        'terminalRuns scripts of the package as root when it is installed, upgraded or removed: %post, %triggerin',
+      );
+      const rows = [...r.root.querySelectorAll('quader-package-scripts .script button[aria-expanded]')];
+      expect(rows.map((b) => [text(b).replace('chevron_right', ''), b.getAttribute('aria-expanded')])).toEqual([
+        ['Scriptlet %post', 'false'],
+        ['Scriptlet %triggerin -- systemd', 'false'],
+      ]);
+      expect(facts(r)).not.toContain('Scriptlets: none');
+      await expectAccessible(r.root);
+    });
+
+    it('R-RPM-8530 a version without a scriptlet says so once its header is read, and a header that could not be read is said', async () => {
+      const none = await rpm([], { describedArch: 'x86_64' });
+      expect(facts(none)).toContain('Scriptlets: none');
+      expect(text(none.root.querySelector('quader-package-scripts')!)).toBe('');
+      expect(none.fake.scriptCalls).toEqual([]);
+      const unread = await rpm(undefined, { describedArch: 'x86_64' }, { state: 'unread', items: [] });
+      expect(facts(unread)).not.toContain('Scriptlets: none');
+      expect(text(unread.root.querySelector('quader-package-scripts')!)).toContain('The scripts of this file could not be read.');
+    });
+
+    it('R-RPM-8530 R-UI-213 a cached version whose header is not read yet is read again until it is', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const r = await rpm(undefined, {}, { state: 'pending', items: [] });
+        expect(text(r.root.querySelector('quader-package-scripts')!)).toContain('The scripts of this file are being read.');
+        Object.assign(versionOf(r.fake), { runs: [{ kind: 'scriptlets', names: ['%post'] }], metadata: { describedArch: 'x86_64' } });
+        vi.advanceTimersByTime(LIVE_FAST_MS);
+        await settle(r.fixture);
+        expect(text(r.root.querySelector('[data-testid="runs-scriptlets"]')!)).toContain('%post');
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 

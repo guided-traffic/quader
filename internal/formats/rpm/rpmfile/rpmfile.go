@@ -1,8 +1,8 @@
 // Package rpmfile reads an RPM package file (formats/rpm.md R-RPM-003): the lead, the signature header and the header, within declared
 // bounds, never the payload. It returns what the repository metadata and the format need of a package: its identity, its descriptive
-// fields, its sizes, its dependencies, its files, its newest changelog entries, the header's byte range and the signature header's
-// digests and signatures. Untrusted bytes: a size or count is checked against its bound before anything is allocated from it. It is a
-// leaf: the format, its data port and the metadata renderer read a package one way.
+// fields, its sizes, its dependencies, its files, its newest changelog entries, the scripts it runs, the header's byte range and the
+// signature header's digests and signatures. Untrusted bytes: a size or count is checked against its bound before anything is allocated
+// from it. It is a leaf: the format, its data port and the metadata renderer read a package one way.
 package rpmfile
 
 import (
@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/guided-traffic/quader/internal/formats/scripttext"
 	"github.com/guided-traffic/quader/internal/workmem"
 )
 
@@ -245,6 +246,11 @@ type Package struct {
 	Changelog       []ChangelogEntry
 	ModularityLabel string
 
+	// Scripts are what the package runs when it is installed, upgraded, removed or verified and for other packages and files, in the order
+	// of ScriptOrder. ScriptsRead is false when the header's tags of them do not fit together or pass a bound: nothing is known of them then.
+	Scripts     []scripttext.Script
+	ScriptsRead bool
+
 	// HeaderStart and HeaderEnd are the header's byte range in the file (the header-range of primary); the payload is the rest of the file.
 	HeaderStart, HeaderEnd int64
 	// PayloadDigests are the payload's digests the header names; none in a package of rpm before 4.14.
@@ -278,7 +284,7 @@ func Read(ctx context.Context, r io.Reader) (*Package, error) {
 	for _, step := range []func(*Package, *header, *header) error{
 		readIdentity, readText, readSizes, readDependencies,
 		func(p *Package, h, _ *header) error { return readFiles(p, h, charge) },
-		readChangelog, readPayloadDigests, readSignatures,
+		readChangelog, readPayloadDigests, readSignatures, readScripts,
 	} {
 		if err := step(p, hdr, sig); err != nil {
 			return nil, err

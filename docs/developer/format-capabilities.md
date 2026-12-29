@@ -168,7 +168,7 @@ Names for a mirror: `discover.Lister.MirrorReach`, what the lines of its scope r
 | `oci` | yes, under another name too | – | yes | – | yes | – | yes | – | yes | – |
 | `ollama` | yes, under another name too | – | – | – | – | – | – | – | yes | – |
 | `pypi` | yes | – | – | yes | yes | – | yes | – | – | – |
-| `rpm` | – | – | – | – | yes | – | – | – | – | – |
+| `rpm` | – | – | – | – | yes | – | – | yes | – | – |
 | `rubygems` | yes | – | – | yes | yes | – | yes | – | – | – |
 | `terraform` | yes | – | – | – | yes | – | – | – | – | – |
 | `vsx` | yes | – | – | – | – | – | – | – | – | yes |
