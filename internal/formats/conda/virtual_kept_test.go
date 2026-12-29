@@ -255,7 +255,11 @@ func (r viewRenditions) Put(k formats.RenditionKey, doc []byte) {
 
 // ask sends a GET of the path as the caller of the name, revalidating etag where it is not "".
 func (x *viewFixture) ask(caller, path, etag string) (*httptest.ResponseRecorder, error) {
-	rq, err := x.h.NewRequest(x.t.Context(), http.MethodGet, path, nil)
+	return x.send(http.MethodGet, caller, path, etag)
+}
+
+func (x *viewFixture) send(method, caller, path, etag string) (*httptest.ResponseRecorder, error) {
+	rq, err := x.h.NewRequest(x.t.Context(), method, path, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -585,53 +589,90 @@ func TestR_CONDA_018_AMergePastTheBoundIsStreamed(t *testing.T) {
 	}
 }
 
-// TestR_CONDA_018_TheBuildIsServedOnlyToACallerWhoReadsEveryMemberWhole: a caller who reads a member by name gets the classic index merged from
-// the members, a name's files from the member the request takes the name from, whatever member the stored build took it from; its request
-// asks for no build and waits for none. Unit tier, six packages of a few hundred bytes, milliseconds.
+// TestR_CONDA_018_TheBuildIsServedOnlyToACallerWhoReadsEveryMemberWhole: a caller who reads a member by name gets each form of the classic
+// index merged from the members, a name's files from the member the request takes the name from, whatever member the stored build took it
+// from; its request asks for no build and waits for none. A caller who reads every member whole gets the stored build. A HEAD is answered as
+// the GET, without the bytes. Unit tier, six packages of a few hundred bytes, milliseconds.
 func TestR_CONDA_018_TheBuildIsServedOnlyToACallerWhoReadsEveryMemberWhole(t *testing.T) {
-	x := newViewFixture(t, heldIndexBytes)
-	x.caller = viewCaller{local: among("acme-tool"), remote: among("acme-hello"), set: "hello"}
 	file := func(name, version string) string {
 		return condatest.FileName(condatest.Spec{Name: name, Version: version, Build: "py_0", Noarch: "python"})
 	}
-	check := func(when string, want ...string) {
-		t.Helper()
-		body := x.get(FileRepodata, "", http.StatusOK).Body.Bytes()
-		for _, f := range []string{file("acme-tool", "1.0"), file("acme-hello", "1.0"), file("acme-hello", "2.0"), file("acme-lib", "1.0")} {
-			if got := bytes.Contains(body, []byte(f)); got != slices.Contains(want, f) {
-				t.Fatalf("%s: the index lists %s: %v", when, f, got)
+	tool, own, theirs, lib := file("acme-tool", "1.0"), file("acme-hello", "1.0"), file("acme-hello", "2.0"), file("acme-lib", "1.0")
+	for _, name := range []string{FileRepodata, FileRepodataZst} {
+		t.Run(name, func(t *testing.T) {
+			x := newViewFixture(t, heldIndexBytes)
+			byName := viewCaller{local: among("acme-tool"), remote: among("acme-hello"), set: "hello"}
+			check := func(when string, want ...string) (etag string) {
+				t.Helper()
+				// The HEAD comes first: it is answered by its own road, not by what the GET left kept.
+				head, err := x.send(http.MethodHead, "", noarch+"/"+name, "")
+				if err != nil || head.Code != http.StatusOK || head.Body.Len() != 0 {
+					t.Fatalf("%s: HEAD: %d, %v, %d bytes", when, head.Code, err, head.Body.Len())
+				}
+				get := x.get(name, "", http.StatusOK)
+				etag = get.Header().Get("ETag")
+				if got := head.Header().Get("ETag"); etag == "" || got != etag {
+					t.Errorf("%s: HEAD has the validator %q, GET %q", when, got, etag)
+				}
+				body := plainOf(t, name, get.Body.Bytes())
+				for _, f := range []string{tool, own, theirs, lib} {
+					if got := bytes.Contains(body, []byte(f)); got != slices.Contains(want, f) {
+						t.Errorf("%s: the index lists %s: %v", when, f, got)
+					}
+				}
+				return etag
 			}
-		}
-	}
-	check("the name is the local member's, where the caller does not read it", file("acme-tool", "1.0"))
-	x.away = map[qname.Repo]string{viewLocal: "acme-hello"}
-	check("a claim makes it the remote member's", file("acme-tool", "1.0"), file("acme-hello", "2.0"))
+			x.caller = byName
+			check("the name is the local member's, where the caller does not read it", tool)
+			x.away = map[qname.Repo]string{viewLocal: "acme-hello"}
+			merged := check("a claim makes it the remote member's", tool, theirs)
 
-	x.tw.builds, x.tw.onRequest = nil, nil
-	x.h.ForgetRenditions()
-	asked := x.tw.requested
-	check("no build is stored", file("acme-tool", "1.0"), file("acme-hello", "2.0"))
-	if x.tw.requested != asked {
-		t.Errorf("the request asked for %d builds", x.tw.requested-asked)
+			// The build was made before the claim, so its records of the name tell it from a merge.
+			x.caller = viewCaller{}
+			if built := check("a caller who reads every member whole", tool, own, lib); built == merged {
+				t.Error("the build has the validator of the merge")
+			}
+
+			x.caller = byName
+			x.tw.builds, x.tw.onRequest = nil, nil
+			x.h.ForgetRenditions()
+			asked := x.tw.requested
+			check("no build is stored", tool, theirs)
+			if x.tw.requested != asked {
+				t.Errorf("the request asked for %d builds", x.tw.requested-asked)
+			}
+		})
 	}
 }
 
 // TestR_CONDA_017_AnIndexMadeForOneRequestIsNamedByItsBytes: the shard index of a caller without a read set is made at each request and named
-// by its bytes: a name the remote member gains and the caller is not shown leaves it current. Unit tier, milliseconds.
+// by its bytes: a name the remote member gains leaves it current when the caller is not shown the name, and changes it when it is. Unit
+// tier, milliseconds.
 func TestR_CONDA_017_AnIndexMadeForOneRequestIsNamedByItsBytes(t *testing.T) {
 	x := newViewFixture(t, heldIndexBytes)
-	x.caller = viewCaller{remote: among("acme-other")}
+	x.caller = viewCaller{remote: among("acme-other", "acme-shown")}
 	etag := x.get(FileShardIndex, "", http.StatusOK).Header().Get("ETag")
-	path := noarch + "/" + FileShardIndex
-	ix, err := repodata.ReadShardIndex(x.up.Docs[path], shardLimits())
-	if err != nil {
-		t.Fatal(err)
+	for _, c := range []struct {
+		gained string
+		want   int
+	}{{"acme-hidden", http.StatusNotModified}, {"acme-shown", http.StatusOK}} {
+		path := noarch + "/" + FileShardIndex
+		ix, err := repodata.ReadShardIndex(x.up.Docs[path], shardLimits())
+		if err != nil {
+			t.Fatal(err)
+		}
+		ix.Shards[c.gained] = x.unnamed
+		if x.up.Docs[path], err = repodata.WriteShardIndex(ix); err != nil {
+			t.Fatal(err)
+		}
+		w := x.get(FileShardIndex, etag, c.want)
+		if c.want != http.StatusOK {
+			continue
+		}
+		if got := listed(t, FileShardIndex, w.Body.Bytes()); !slices.Contains(got, c.gained) || w.Header().Get("ETag") == etag {
+			t.Errorf("the index lists %v under the validator %s, before %s", got, w.Header().Get("ETag"), etag)
+		}
 	}
-	ix.Shards["acme-more"] = x.unnamed
-	if x.up.Docs[path], err = repodata.WriteShardIndex(ix); err != nil {
-		t.Fatal(err)
-	}
-	x.get(FileShardIndex, etag, http.StatusNotModified)
 }
 
 // TestR_CONDA_017_NothingIsKeptWhereTheHostSealsNothing: a caller with read sets on a host without the key gets its names, made for its request

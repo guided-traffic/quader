@@ -449,8 +449,10 @@ type RenditionKey struct {
 	// "" in mode all.
 	Endpoint string
 	Exposure string
-	// ReadSet is the [ReadSet].Fingerprint of the callers a document filtered by the package was rendered for; "" is a rendition that
-	// every caller of the endpoint shares, so a filtered document without a fingerprint is not kept (Q-ARCH-80570).
+	// ReadSet names the reads of the callers a document filtered by the package was rendered for: their [ReadSet].Fingerprint, or, for a
+	// document made from the reads of several repositories, the format's marks of them sealed by [ReadScope].Seal, never a hash of the
+	// format's own. "" is a rendition that every caller of the endpoint shares, so a filtered document without either is not kept
+	// (Q-ARCH-80570, Q-ARCH-88660).
 	ReadSet string
 	// Settings is config_version of the serving repository plus the format's
 	// byte-changing quader.yaml keys.
