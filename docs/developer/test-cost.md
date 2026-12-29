@@ -9437,3 +9437,19 @@ Measured on the development machine (`darwin/arm64`) [V].
 No client and no end-to-end case. With 25 formats nothing grows: no format's code is on the road.
 
 A build of a client costs one statement, also for a remote without a secret; a request that finds a kept client costs none.
+
+## 505. What the question of another upstream address adds (SRF-SHADOWADDRESSCHANGE-1, 2026-12-29)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository` | `TestR_REPO_048_AnotherAddressOfARemoteMemberAsksForTheNamesInFrontOfIt`, `TestR_REPO_048_AnAnswerCountsForTheRemoteAsItWasAsked`, `TestR_REPO_048_AConfirmationOfAnotherAddressCountsForThatAddressAlone`; more rows in `TestR_REPO_048_TheRefusalSaysWhyANameIsUnchecked` | under 0.01 s | none | none measurable |
+| Unit, web | one case of the shadowing dialog's test | milliseconds | none | none measurable |
+| Dialog states, web | two states: another address with a few names and with many | about 1.6 s each in a language | none | `ui-layout-fixtures` about 3 s a language |
+| Integration, `virtual` | one subtest of `TestR_REPO_048_ConfigurationChangesThatShadowAskFirst`: another address of a remote member refused and confirmed, the first address's confirmation refused for a third, and another timeout, which asks nothing | 0.5 s | none beyond the names the test holds | `integration` about 0.5 s |
+
+No client and no end-to-end case. With 25 formats nothing grows.
+
+No test holds a local member of many names in front of the remote: the names of such a change are listed and audited as those of a
+remote member added beside the local one, and nothing about their number is asserted.

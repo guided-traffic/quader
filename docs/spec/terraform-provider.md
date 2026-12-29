@@ -309,7 +309,8 @@ Built (TFP-4, 2026-12-10): [repository.go](../../internal/tfprovider/repository.
 - a write's `warnings` (R-REPO-008) become warnings of the apply;
 - `confirm_shadowing`: when an update answers `409 shadowing_unconfirmed`, the diagnostic names the confirmation value; set as this
   argument, the next apply sends it. A later diagnostic lists names not confirmed yet, and its value also covers those confirmed
-  before (R-REPO-048);
+  before (R-REPO-048). The provider sends the configured value with every write of the resource, so a value left in the configuration
+  confirms the names it covers at a later change too; another upstream address asks with a value of its own (R-REPO-048);
 - destroy deletes the repository and waits for its job within `timeouts.delete`, default 20 minutes (R-TFP-004); `detach = true`
   sends `?detach=true`.
 

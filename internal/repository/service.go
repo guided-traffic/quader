@@ -652,7 +652,7 @@ func (s *Service) updateTx(ctx context.Context, tx meta.Tx, c Caller, name qname
 		return s.stored(ctx, qs, row, name.Project, v.warnings) // nothing to write: same version, no event
 	}
 	// The shadowing check compares the routing before the write with the routing after it (R-REPO-048, Q-REPO-502).
-	shadowBase, err := s.shadowBaseline(ctx, qs, c, before.Class, changes, row.ID)
+	shadowBase, err := s.shadowBaseline(ctx, qs, c, before.Class, changes, row.ID, !nd.Disabled && anotherAddress(&cur, &nd))
 	if err != nil {
 		return Stored{}, err
 	}

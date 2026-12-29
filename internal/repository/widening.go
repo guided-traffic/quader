@@ -17,9 +17,20 @@ func widens(cur, nd *Document) bool {
 		len(weakenedVulnerabilities(cur, nd)) > 0 || namesFurtherBastion(cur.Bastions, nd.Bastions)
 }
 
-// upstreamWidens reports whether a remote reaches a host the stored one does not. A section that does not load compares with nothing,
-// so it counts as widening.
+// upstreamWidens reports whether a remote reaches a host the stored one does not.
 func upstreamWidens(cur, nd *Document) bool {
+	return remoteDiffers(cur, nd, pathHostsWiden)
+}
+
+// anotherAddress reports whether an update of cur to nd gives a remote another upstream address: remote.url, a path on the same origin and
+// the scheme included (R-REPO-048, Q-REPO-8380). No other member counts.
+func anotherAddress(cur, nd *Document) bool {
+	return remoteDiffers(cur, nd, func(stored, next RemoteSettings) bool { return next.URL != stored.URL })
+}
+
+// remoteDiffers compares the section remote of a remote's stored document cur and of nd with differs. A section that does not load compares
+// with nothing, so it counts as different.
+func remoteDiffers(cur, nd *Document, differs func(stored, next RemoteSettings) bool) bool {
 	if nd.Class != Remote {
 		return false
 	}
@@ -28,7 +39,7 @@ func upstreamWidens(cur, nd *Document) bool {
 		return true
 	}
 	stored, err := parseStoredRemote(cur.Remote)
-	return err != nil || pathHostsWiden(*stored, *next)
+	return err != nil || differs(*stored, *next)
 }
 
 func namesFurtherBastion(cur, nd []BastionRef) bool {

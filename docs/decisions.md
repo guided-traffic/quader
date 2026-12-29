@@ -23483,10 +23483,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-434 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+435 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 434 questions</summary>
+<summary>Q-REPO: 435 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23884,6 +23884,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-8300](spec/repositories-and-proxy.md#q-repo-8300--a-restored-list-of-an-alpine-remotes-directories-closes-the-remote-only-where-a-mirror-would-keep-a-directory-taken-off-and-is-reported-otherwise) | A restored list of an Alpine remote's directories closes the remote only where a mirror would keep a directory taken off, and is reported otherwise | Decided by the development agent on 2026-12-29 (package SRF-SHADOWHELDMEMBER-1) | (d) Journaled in either mode; closed where the remote is a mirror and its restored list holds a directory the journaled one lacks; reported in the entry's note otherwise | — |
 | [Q-REPO-8360](spec/repositories-and-proxy.md#q-repo-8360--a-configuration-change-has-the-directories-of-the-held-names-read-with-the-remotes-stored-settings) | A configuration change has the directories of the held names read, with the remote's stored settings | Decided by the development agent on 2026-12-29 (package SRF-SHADOWCONFIGSETS-1) | (a), and the index is stored. | — |
 | [Q-REPO-8370](spec/repositories-and-proxy.md#q-repo-8370--a-configuration-change-asks-a-remote-member-as-it-is-stored-or-not-at-all) | A configuration change asks a remote member as it is stored, or not at all | Decided by the development agent on 2026-12-29 (package SRF-SHADOWCONFIGSTORED-1) | (a) Every question asks the remote member as it is stored, switched on; a member whose `remote` section, format settings or credentials the same write changes, or that the write creates, is not asked, and its names are unchecked | — |
+| [Q-REPO-8380](spec/repositories-and-proxy.md#q-repo-8380--another-upstream-address-of-a-remote-member-asks-first-and-the-new-upstream-is-not-asked-before-the-address-is-stored) | Another upstream address of a remote member asks first, and the new upstream is not asked before the address is stored | Decided by the development agent on 2026-12-29 (package SRF-SHADOWADDRESSCHANGE-1) | (a), for `remote.url`. | — |
 | [Q-REPO-8390](spec/repositories-and-proxy.md#q-repo-8390--a-virtual-repository-that-is-switched-on-is-asked-about-as-one-created-with-its-members) | A virtual repository that is switched on is asked about as one created with its members | Decided by the development agent on 2026-12-29 (package SRF-SHADOWVIRTUALENABLE-1) | (a) It had none: switching it on is checked as its creation with its members, each held name of a local member that a remote member resolves beside it or that another repository's claim decided | — |
 | [Q-REPO-8400](spec/repositories-and-proxy.md#q-repo-8400--a-client-of-a-remote-repository-is-built-only-for-the-configuration-version-that-is-stored) | A client of a remote repository is built only for the configuration version that is stored | Decided by the development agent on 2026-12-29 (package SRF-CLIENTCREDVERSION-1) | (a) The version is read with the secrets in one statement at every build; a build for another version than the stored one is refused | — |
 | [Q-REPO-8410](spec/repositories-and-proxy.md#q-repo-8410--a-remotes-upstream-requests-are-held-to-a-pace-per-minute-before-they-are-sent) | A remote's upstream requests are held to a pace per minute, before they are sent | Decided by the development agent on 2026-12-25 | (a). | [ADR-099](#adr-099--valkey-client-valkey-go-against-valkey-90-and-later-sentinel-in-production) |

@@ -223,7 +223,7 @@ func (s *Service) deleteVirtualBaseline(ctx context.Context, qs *q.Queries, c Ca
 	if err != nil || !member {
 		return nil, shadowScope{}, err
 	}
-	base, err := s.shadowBaseline(ctx, qs, c, Virtual, []string{"virtual"}, row.ID)
+	base, err := s.shadowBaseline(ctx, qs, c, Virtual, []string{"virtual"}, row.ID, false)
 	if err != nil || base == nil {
 		return nil, shadowScope{}, err
 	}

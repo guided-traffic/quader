@@ -55859,7 +55859,7 @@
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:1914</note>
         <note category="location">src/app/features/repositories/repository-list.ts:561</note>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:112,114</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:122,124</note>
       </notes>
       <segment>
         <source>Delete repository</source>
@@ -60619,7 +60619,7 @@
     </unit>
     <unit id="shadowing.delete.title">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:61,63</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:68,70</note>
       </notes>
       <segment>
         <source>Let other members answer for these names?</source>
@@ -60628,7 +60628,7 @@
     </unit>
     <unit id="shadowing.title">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:63,65</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:70,72</note>
       </notes>
       <segment>
         <source>Replace packages in the virtual repository?</source>
@@ -60637,7 +60637,7 @@
     </unit>
     <unit id="shadowing.changed">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:67,69</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:74,76</note>
       </notes>
       <segment>
         <source>The names changed since you were asked. Check them again.</source>
@@ -60646,7 +60646,7 @@
     </unit>
     <unit id="shadowing.delete.what">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:72,74</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:79,81</note>
       </notes>
       <segment>
         <source>After the delete, the other members of the virtual repositories answer for these names, which this repository&apos;s claims kept to it until now.</source>
@@ -60655,7 +60655,7 @@
     </unit>
     <unit id="shadowing.what">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:74,76</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:81,83</note>
       </notes>
       <segment>
         <source>After this change, a local package answers for these names in place of what clients receive today.</source>
@@ -60664,7 +60664,7 @@
     </unit>
     <unit id="shadowing.switch-on.unchecked">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:89,91</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:96,98</note>
       </notes>
       <segment>
         <source>Quader could not find out whether a registry serves these; it may serve them as well.</source>
@@ -60673,7 +60673,7 @@
     </unit>
     <unit id="shadowing.unchecked">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:91,93</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:98,100</note>
       </notes>
       <segment>
         <source>Quader could not find out whether a remote repository serves these; they may be replaced as well.</source>
@@ -60682,16 +60682,25 @@
     </unit>
     <unit id="shadowing.unchecked-late">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:94,96</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:101,104</note>
       </notes>
       <segment>
         <source>A remote repository did not answer in time. Cancel and try again in a moment: these names may be checked then.</source>
         <target>Ein Remote-Repository hat nicht rechtzeitig geantwortet. Brechen Sie ab und versuchen Sie es gleich erneut: Dann lassen sich diese Namen vielleicht prüfen.</target>
       </segment>
     </unit>
-    <unit id="shadowing.hint">
+    <unit id="shadowing.unchecked-unsaved">
       <notes>
         <note category="location">src/app/features/repositories/shadowing-dialog.ts:104,106</note>
+      </notes>
+      <segment>
+        <source>This save changes the repository&apos;s upstream settings, and an upstream is asked only with settings that are stored. To have these names asked about first: cancel, disable the repository, save, then enable it.</source>
+        <target>Dieses Speichern ändert die Upstream-Einstellungen des Repositorys, und ein Upstream wird nur mit gespeicherten Einstellungen gefragt. Damit vorher nach diesen Namen gefragt wird: Brechen Sie ab, deaktivieren Sie das Repository, speichern Sie und aktivieren Sie es dann.</target>
+      </segment>
+    </unit>
+    <unit id="shadowing.hint">
+      <notes>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:114,116</note>
       </notes>
       <segment>
         <source>The audit log records each name.</source>
@@ -60700,7 +60709,7 @@
     </unit>
     <unit id="confirm.cancel">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:107,108</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:117,118</note>
         <note category="location">src/app/features/repositories/terms-dialog.ts:53,54</note>
         <note category="location">src/app/features/upstream/account-again-dialog.ts:63,64</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:119,120</note>
@@ -60714,7 +60723,7 @@
     </unit>
     <unit id="shadowing.confirm-switch-on">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:110,111</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:120,121</note>
       </notes>
       <segment>
         <source>Switch on</source>
@@ -60723,7 +60732,7 @@
     </unit>
     <unit id="shadowing.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:114,116</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:124,126</note>
       </notes>
       <segment>
         <source>Save and replace</source>
@@ -60732,7 +60741,7 @@
     </unit>
     <unit id="shadowing.switch-on.title-one">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:169</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:182</note>
       </notes>
       <segment>
         <source>Switch on <ph id="0" equiv="name" disp="name"/> beside local packages?</source>
@@ -60741,7 +60750,7 @@
     </unit>
     <unit id="shadowing.switch-on.title-many">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:170</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:183</note>
       </notes>
       <segment>
         <source>Switch on the registries beside local packages?</source>
@@ -60750,7 +60759,7 @@
     </unit>
     <unit id="shadowing.switch-on.what-one">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:176</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:189</note>
       </notes>
       <segment>
         <source>After switching on, <ph id="0" equiv="name" disp="name"/> answers for these names in every virtual repository that lists it, beside the local packages clients receive today.</source>
@@ -60759,7 +60768,7 @@
     </unit>
     <unit id="shadowing.switch-on.what-many">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:177</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:190</note>
       </notes>
       <segment>
         <source>After switching on, the registries answer for these names in every virtual repository that lists them, beside the local packages clients receive today.</source>
@@ -60768,7 +60777,7 @@
     </unit>
     <unit id="shadowing.switch-on.served-one">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:184</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:197</note>
       </notes>
       <segment>
         <source>1 name served from upstream as well</source>
@@ -60777,7 +60786,7 @@
     </unit>
     <unit id="shadowing.switch-on.served-many">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:185</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:198</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="groupedCount(n)"/> names served from upstream as well</source>
@@ -60786,7 +60795,7 @@
     </unit>
     <unit id="shadowing.shadowed-one">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:188</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:201</note>
       </notes>
       <segment>
         <source>1 name replaced</source>
@@ -60795,7 +60804,7 @@
     </unit>
     <unit id="shadowing.shadowed-many">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:189</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:202</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="groupedCount(n)"/> names replaced</source>
@@ -60804,7 +60813,7 @@
     </unit>
     <unit id="shadowing.unchecked-one">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:195</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:208</note>
       </notes>
       <segment>
         <source>1 name not checked</source>
@@ -60813,7 +60822,7 @@
     </unit>
     <unit id="shadowing.unchecked-many">
       <notes>
-        <note category="location">src/app/features/repositories/shadowing-dialog.ts:196</note>
+        <note category="location">src/app/features/repositories/shadowing-dialog.ts:209</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="groupedCount(n)"/> names not checked</source>

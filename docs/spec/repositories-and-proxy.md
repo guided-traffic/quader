@@ -2202,12 +2202,13 @@ repository's configuration, of its claims or of a well-known repository's switch
 Create, replace and update of a repository, the switch-on of a well-known repository (R-REPO-073: one or **Switch all on**), a
 write of claims that removes or narrows one, and the delete of a local repository with claims or of a virtual repository that
 others list (R-REPO-013, [Q-REPO-530](#q-repo-530--the-delete-of-a-repository-whose-claims-decided-names-asks-first)) run the check on the names the local
-members of a virtual repository hold when the change can move that virtual repository's routing:
+members of a virtual repository hold when the change can move that virtual repository's routing or puts another upstream behind them:
 
 | Change | What it shadows |
 |---|---|
 | A local repository added to a virtual repository with remote members, a virtual repository created with both, or one that lists both switched on | Each held name that a remote member serves |
 | A remote member added, or switched on again, also a well-known repository of the project `upstream`; the patterns or pin rules of the virtual repository, or a local member's patterns, widened | Each held name that a remote member now serves beside the local one |
+| A remote member that takes part is given another upstream address (`remote.url`) ([Q-REPO-8380](#q-repo-8380--another-upstream-address-of-a-remote-member-asks-first-and-the-new-upstream-is-not-asked-before-the-address-is-stored)) | Each held name a local member serves in front of it. The new upstream is asked only once its address is stored, so each is unchecked |
 | A local repository whose exact claim of a name joins a virtual repository where another repository's claim covers it | The name: the more specific claim now decides it (no question to a remote member) |
 | A claim removed, or narrowed from `global` to `members` (`PUT …/claims`, R-REPO-023) | Each held name it covered that a remote member now serves beside the local one; each name another local member now serves where the claim decided it (no question) |
 | The delete of a local repository with claims (`DELETE …/repositories/{repoKey}`, R-REPO-013) | Each name another local member now serves where one of the repository's claims decided it (no question): its `global` claims in every virtual repository of the format, its `members` claims in those that listed it |
@@ -2275,10 +2276,16 @@ sequenceDiagram
   read: its names are unchecked, and the answer's `detail` says to store those settings first and send the rest of the change again without
   them. A remote member the write creates is not asked either; its names are unchecked. One that is stored disabled is asked only by the
   write that enables it.
+- Another address counts the remote as new: every name a local member serves in front of it is asked about again, whatever decided it
+  before, and a value made for another change or another address does not cover it: the confirmation of such a change counts for that
+  repository at that address alone.
+  In a batch an answer counts for the remote as it was asked; an entry that changes a remote an earlier entry was asked about asks
+  for itself. A disabled remote takes no part, so its address is stored without a question; the change that enables it asks with the stored
+  address.
 - A change with names that shadow or are unchecked answers `409 shadowing_unconfirmed`, stores nothing, and lists them in
-  `shadowed` and `unchecked` (every name, each list sorted), `uncheckedLate`, how many of the unchecked names are late, and
-  `confirmation`, one opaque string. Sent again with
-  `confirmShadowing=<confirmation>` it is stored, and each name records `repository.remote_package_shadowed` in its transaction, with the
+  `shadowed` and `unchecked` (every name, each list sorted), `uncheckedLate`, how many of the unchecked names are late,
+  `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes its upstream settings or writes a
+  credential value for it, and `confirmation`, one opaque string. Sent again with `confirmShadowing=<confirmation>` it is stored, and each name records `repository.remote_package_shadowed` in its transaction, with the
   pairs and `change`, the repository whose configuration or claims changed, or the well-known repository switched on. The decision is
   the caller's, who may make the change: `repositories:write-config`, which a project's Owner holds there
   ([authorization.md](authorization.md)), or for a claim of scope `members` `manage` on its repository, the same decision as the
@@ -2292,17 +2299,28 @@ sequenceDiagram
   | Was not listed before | 409 again, nothing stored; the new confirmation covers it and all confirmed before |
   | Any, where the two lists differ from the answer's and a package came or went among the names the check looks at | 409 again with both lists; the new confirmation covers them |
 
-  A name that was listed and needs no confirmation any more asks nothing. The audit records what the storing request's own check
+  A name that was listed and needs no confirmation any more asks nothing. A value covers names, whatever change lists them: sent again
+  with a later change it confirms the names it covers there too. Another upstream address is the exception
+  ([Q-REPO-8380](#q-repo-8380--another-upstream-address-of-a-remote-member-asks-first-and-the-new-upstream-is-not-asked-before-the-address-is-stored)):
+  its confirmation holds the repository and the address, so a value made for another change or another address does not cover it. The audit
+  records what the storing request's own check
   found. The dialog of the screens lists every name of both lists, each in a bounded box that
   scrolls (R-UI-215), with the count in its heading; where names are late it adds "A remote repository did not answer in time. Cancel and
-  try again in a moment: these names may be checked then." The answer's `detail` and the dialog say what answers for the names instead,
+  try again in a moment: these names may be checked then." Where names are unchecked for unsaved upstream settings it adds "This save
+  changes the repository's upstream settings, and an upstream is asked only with settings that are stored. To have these names asked about
+  first: cancel, disable the repository, save, then enable it." The answer's `detail` and the dialog say what answers for the names instead,
   by the cause: local packages in place of what serves them (a configuration change), the switched-on registry beside the local
   packages (R-UI-187, its button **Switch on**), or the virtual repositories' other members where the claim kept the names (a
-  claim removed or narrowed; the delete of its repository, the button **Delete repository**). No screen removes a claim: the API
+  claim removed or narrowed; the delete of its repository, the button **Delete repository**). For another upstream address `detail` says
+  that local packages answer for the names in front of an upstream that was not asked; where the same write also enables the remote,
+  `detail` is the sentence of a configuration change. The dialog keeps the title, the first sentence
+  and the button of a configuration change and adds its sentence on unsaved upstream settings. No screen removes a claim: the API
   asks.
-- Not checked: a write of the product (the reconcile, R-REPO-067), switching off, a claim added (the warning `claim_overlaps`
-  marks one that overlaps), and a change of a remote's delivery rules: a name whose block is lifted is offered beside the local one
-  where no claim covers it (H-10).
+- Not checked: a write of the product (the reconcile, R-REPO-067, and the address of a well-known repository set or reset under
+  R-REPO-069), switching off, a claim added (the warning `claim_overlaps` marks one that overlaps), every member of a remote member's
+  `remote` section but `url`, and its format settings (another credential, header, client certificate or format setting can open other
+  names of the same upstream; another outbound proxy or source network is another way to the same address), and a change of a remote's
+  delivery rules: a name whose block is lifted is offered beside the local one where no claim covers it (H-10).
 
 Acceptance criteria (`npm-all` = [`npm-local`, `npm-remote`], `nuget-all` = [`nuget-local`,
 `nuget-remote`], counting stub upstreams; `ci-bot` holds `deploy` but not `manage` on the local
@@ -13575,12 +13593,17 @@ confirmed was asked for again.
 - **A name shown as unchecked and found shadowed at the resend asks no second question:** confirming it was the choice not to wait for
   the answer.
 - **No signature:** who may confirm may make the change, and what is stored and audited is the server's own check of that moment.
+- **Another upstream address** (2026-12-29,
+  [Q-REPO-8380](#q-repo-8380--another-upstream-address-of-a-remote-member-asks-first-and-the-new-upstream-is-not-asked-before-the-address-is-stored)):
+  for a write that gives a remote member another address, both hashes begin with that repository's name and the address the write gives
+  it. A value made for another change or another address does not cover such a write.
 
 **Applied in the spec:** R-REPO-048 "Configuration changes", R-TFP-007; the API's `confirmShadowing`. Code: `confirmShadowing` of
 [repository/shadow_confirmation.go](../../internal/repository/shadow_confirmation.go), the one place of every endpoint. Tests:
 `TestR_REPO_048_AConfirmationCoversTheNamesItsSenderWasShown`, `TestR_REPO_048_TheQuestionsOfAChangeEnd`,
 `TestR_REPO_048_AConfirmationOfOtherCandidatesCoversItsListsOnly`, `TestR_REPO_048_AValueThatIsNoConfirmationConfirmsNothing`,
-`TestR_REPO_048_TheLengthOfAConfirmationIsBounded` (unit), `TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent` (integration
+`TestR_REPO_048_TheLengthOfAConfirmationIsBounded`, `TestR_REPO_048_AConfirmationOfAnotherAddressCountsForThatAddressAlone` (unit),
+`TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent` (integration
 `virtual`).
 
 ### Q-REPO-61150 · A setting tightened after the backup disables its repository after a restore until an administrator has looked at it
@@ -18048,6 +18071,51 @@ also where the change is then not confirmed.
 
 **Applied in the spec:** R-REPO-048 "Configuration changes", Q-REPO-8360, R-REPO-033, H-10.
 
+### Q-REPO-8380 · Another upstream address of a remote member asks first, and the new upstream is not asked before the address is stored
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-SHADOWADDRESSCHANGE-1) — selected from the options below; it stands
+until the owner objects. **Built:** `shadowBaseline` and `ShadowKey` of [shadowing.go](../../internal/repository/shadowing.go), the dialog
+of [shadowing-dialog.ts](../../web/src/app/features/repositories/shadowing-dialog.ts). Tests:
+`TestR_REPO_048_AnotherAddressOfARemoteMemberAsksForTheNamesInFrontOfIt`, `TestR_REPO_048_AnAnswerCountsForTheRemoteAsItWasAsked`,
+`TestR_REPO_048_AConfirmationOfAnotherAddressCountsForThatAddressAlone` (unit), the dialog's case, the subtest of another address in `virtual` (integration).
+
+Context: a remote member with another `remote.url` serves another upstream's names behind the local members of its virtual repositories.
+What the old upstream said is no evidence about the new one (R-REPO-011), and the first publish of a name was compared with the old one. An
+upstream is asked only with settings that were stored
+([Q-REPO-8370](#q-repo-8370--a-configuration-change-asks-a-remote-member-as-it-is-stored-or-not-at-all)), and the new address is not stored
+when the change is checked.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The change asks for every name a local member serves in front of the remote; the new upstream is not asked, the names are confirmed unchecked, and the answer says how to have them asked about first (chosen) | The change of the table's kind that asked nobody asks; no request before the address is stored; no state, no outage; a client that declares documents confirms | Nothing is compared in the one request |
+| (b) The new upstream is asked before the address is stored, with the settings and credentials the write brings | The comparison in one request | A second way to probe, outside the remote's circuit, slots and pace; the held names reach an address before it is stored (Q-REPO-8370) |
+| (c) The address is refused while the remote takes part: disable it first | One rule | An outage for a corrected URL; three requests; no declared document can do it |
+| (d) The remote is taken out of delivery until a comparison ran | Nothing is served unchecked | A state beside `disabled` |
+| (e) Stored at once, compared in a job | No question | The packages stand in front of the new upstream before anyone reads the result (Q-REPO-502) |
+
+| What counts as another address | For | Against |
+|---|---|---|
+| `remote.url`, a path on the same origin and a scheme included (chosen) | What R-REPO-033 asks the credential again for first | No other member of `remote` and no format setting asks: another credential or format setting can open other names of the same upstream, another outbound proxy or source network is another way to the same address (H-10) |
+| Every member after which R-REPO-011 invalidates | Complete | Every rotation of a password lists every local name |
+
+| What the confirmation of such a change counts for | For | Against |
+|---|---|---|
+| That repository at that address (chosen) | An earlier confirmation was about the old upstream, like an earlier publish; a client that keeps a value is asked as the screens ask | The one change whose confirmation holds more than names |
+| The names alone, as for every other change | One rule | A value kept from an earlier change stores every later address without the question |
+| For every change, the names in front of the members it was given for | One rule, and the stricter one | A change of Q-REPO-53370's value on every endpoint; not decided here |
+
+**Choice:** (a), for `remote.url`. The names are those a local member serves in front of the remote after the change, also where a publish
+or an earlier change decided them: the routing before counts the remote as not taking part. In a batch an answer counts for the remote as
+it was asked: a later entry that changes the remote asks for itself. The confirmation of such a change counts for that repository at that
+address alone ([Q-REPO-53370](#q-repo-53370--a-confirmation-covers-the-names-its-sender-was-shown-in-whichever-list-and-answer)): a
+value given before, for another change or another address, covers none of its names. A remote that is disabled takes no part, so its address is stored
+without a question, and the change that enables it asks about the names in front of it with what is stored
+([Q-REPO-502](#q-repo-502--a-configuration-change-that-would-shadow-asks-first),
+[Q-REPO-8370](#q-repo-8370--a-configuration-change-asks-a-remote-member-as-it-is-stored-or-not-at-all)).
+
+**Applied in the spec:** R-REPO-048 "Configuration changes", H-10; [repository-model.md](../security/repository-model.md)
+H-1026; the API's `uncheckedUnsaved`.
+
 ### Q-REPO-8390 · A virtual repository that is switched on is asked about as one created with its members
 
 Status: **Decided by the development agent** on 2026-12-29 (package SRF-SHADOWVIRTUALENABLE-1) — selected from the options below; it stands
@@ -18208,13 +18276,18 @@ remains, live with the MVP:
   change that lets a local member serve names in front of a remote member or another repository's claim answers 409 with those names
   until the caller confirms it, and each confirmed name is audited; so do switching on a well-known repository, removing or
   narrowing a claim, and deleting the repository that holds it ([Q-REPO-530](#q-repo-530--the-delete-of-a-repository-whose-claims-decided-names-asks-first)).
+  Another upstream address of a remote member asks too ([Q-REPO-8380](#q-repo-8380--another-upstream-address-of-a-remote-member-asks-first-and-the-new-upstream-is-not-asked-before-the-address-is-stored)).
   What stays, confirmed unchecked: names beyond the 50 probes of an asking, an Alpine or Conda name also where the directories of other
   names came first; names no remote member answered, or Quader did not get to, within the check's time; names of a remote
-  member whose upstream settings the same change changes or for which it writes a credential value; a name an Alpine or Conda member's
+  member whose upstream settings the same change changes or for which it writes a credential value; the names in front of a remote
+  member whose address changes, which are never compared in that request; a name an Alpine or Conda member's
   stored indexes do not list and of which the local member holds no file, or whose first file is no package file; and every name on a
   replica without the remote engine. A removed prefix claim, or
   the claims of a deleted repository, list only the names another local member holds, so a name under them that nobody else holds (an
-  `@acme/` name not yet published, or one only the deleted repository held) reaches the remote members unasked.
+  `@acme/` name not yet published, or one only the deleted repository held) reaches the remote members unasked. Every member of a
+  remote member's `remote` section but `url` (a credential, a header, a client certificate, the outbound proxy and the source network
+  among them), its format settings, and the address of a well-known repository changed under **Upstream registries** or by the product,
+  ask nothing.
 - **Unclaimed past the limit.** The first publish of a name into a repository that holds 10,000 automatic claims claims nothing, so a
   public package registered later under that name is offered beside it
   ([H-5045](../security/repository-model.md#h-5045--a-name-first-published-at-the-bound-of-the-automatic-claims-is-not-claimed)). A manual claim of a prefix is always accepted and

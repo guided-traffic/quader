@@ -61,7 +61,7 @@ func TestR_REPO_048_ConfigurationChangeReadsStoredStateFirstAndBoundsItsProbes(t
 	if count[repository.ShadowServed] != virtual.ConfigShadowProbes+1 || count[repository.ShadowUnchecked] != extra || len(answers) != len(cands) {
 		t.Fatalf("answers %v", count)
 	}
-	if a := answers[repository.ShadowKey{Virtual: v.Name, Remote: idRemote, Name: "stored"}]; a != repository.ShadowServed {
+	if a := answers[repository.ShadowKey{Virtual: v.Name, Remote: idRemote, Version: remote.Version, Name: "stored"}]; a != repository.ShadowServed {
 		t.Fatalf("the stored name answered %v", a)
 	}
 	if rem.MaxInflight > 8 {
@@ -420,7 +420,7 @@ func TestR_REPO_048_AConfigurationChangeCountsADirectorysListsAmongItsProbes(t *
 		}
 	}
 	of := func(v repository.Repository, name string) repository.ShadowKey {
-		return repository.ShadowKey{Virtual: v.Name, Remote: 23, Name: name}
+		return repository.ShadowKey{Virtual: v.Name, Remote: 23, Version: up.Version, Name: name}
 	}
 
 	t.Run("a path is read for the names the stored indexes leave open", func(t *testing.T) {
@@ -474,7 +474,7 @@ func TestR_REPO_048_AConfigurationChangeCountsADirectorysListsAmongItsProbes(t *
 		if probes := rem.Count("probe:"); probes != 5 || s.most != virtual.ConfigShadowProbes-5 {
 			t.Errorf("%d probes and %d sets, want %d together", probes, s.most, virtual.ConfigShadowProbes)
 		}
-		beyond := repository.ShadowKey{Virtual: npm.Name, Remote: idRemote, Name: "beyond"}
+		beyond := repository.ShadowKey{Virtual: npm.Name, Remote: idRemote, Version: remote.Version, Name: "beyond"}
 		if answers[of(first, "tool")] != repository.ShadowNotServed || answers[of(second, "tool")] != repository.ShadowUnchecked ||
 			answers[beyond] != repository.ShadowUnchecked {
 			t.Errorf("%v, want the second pair and the last name unchecked", answers)
@@ -529,7 +529,8 @@ func TestR_REPO_048_AConfigurationChangeAsksARemoteMemberAsItIsStoredOrNotAtAll(
 		if err != nil || len(answers) != 1 {
 			t.Fatalf("%v %v", answers, err)
 		}
-		return answers[repository.ShadowKey{Virtual: v.Name, Remote: idRemote, Name: name}]
+		// The key holds the version of the candidate's remote member, never that of its stored row (Q-REPO-8380).
+		return answers[repository.ShadowKey{Virtual: v.Name, Remote: idRemote, Version: after.Version, Name: name}]
 	}
 	document := func(held bool) road {
 		return func(t *testing.T, as repository.AskedAs) (repository.ShadowAnswer, []string, []virtual.Exposure) {

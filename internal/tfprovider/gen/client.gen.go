@@ -4622,12 +4622,14 @@ type CreateProjectRepositoryParams struct {
 	// claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
 	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
 	// extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
-	// member did not answer in time, and `confirmation`, and stores nothing. The value is that `confirmation`, one opaque string: it
+	// member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
+	// its upstream settings or writes a credential value for it, and `confirmation`, and stores nothing. The value is that `confirmation`, one opaque string: it
 	// covers the names of that answer, in whichever of the two lists, and those that the confirmation sent with that request covered
 	// (Q-REPO-53370). Sent with it the change is stored when it covers every name the change lists by then, and each name is audited
 	// (`repository.remote_package_shadowed`); for a name not listed before, the answer is `409` again with the names and a
 	// `confirmation` that covers them too. Where packages came or went beside the change, and over very many names, it covers exactly
-	// the two lists of its answer. A change that shadows nothing ignores it.
+	// the two lists of its answer. The confirmation of another upstream address of a remote member counts for that repository at that
+	// address alone (Q-REPO-8380). A change that shadows nothing ignores it.
 	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
 
 	// TermsAccepted Confirms the terms the provider of an upstream attaches to its use through a proxy (R-REPO-062, Q-REPO-652): the `version`
@@ -4651,12 +4653,14 @@ type DeleteRepositoryParams struct {
 	// claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
 	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
 	// extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
-	// member did not answer in time, and `confirmation`, and stores nothing. The value is that `confirmation`, one opaque string: it
+	// member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
+	// its upstream settings or writes a credential value for it, and `confirmation`, and stores nothing. The value is that `confirmation`, one opaque string: it
 	// covers the names of that answer, in whichever of the two lists, and those that the confirmation sent with that request covered
 	// (Q-REPO-53370). Sent with it the change is stored when it covers every name the change lists by then, and each name is audited
 	// (`repository.remote_package_shadowed`); for a name not listed before, the answer is `409` again with the names and a
 	// `confirmation` that covers them too. Where packages came or went beside the change, and over very many names, it covers exactly
-	// the two lists of its answer. A change that shadows nothing ignores it.
+	// the two lists of its answer. The confirmation of another upstream address of a remote member counts for that repository at that
+	// address alone (Q-REPO-8380). A change that shadows nothing ignores it.
 	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
 
 	// IfMatch The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012).
@@ -4682,12 +4686,14 @@ type UpdateRepositoryParams struct {
 	// claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
 	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
 	// extensions `shadowed` and `unchecked`, every name of each, sorted, `uncheckedLate`, how many of the unchecked names a remote
-	// member did not answer in time, and `confirmation`, and stores nothing. The value is that `confirmation`, one opaque string: it
+	// member did not answer in time, `uncheckedUnsaved`, how many belong to a remote member that was not asked because the change changes
+	// its upstream settings or writes a credential value for it, and `confirmation`, and stores nothing. The value is that `confirmation`, one opaque string: it
 	// covers the names of that answer, in whichever of the two lists, and those that the confirmation sent with that request covered
 	// (Q-REPO-53370). Sent with it the change is stored when it covers every name the change lists by then, and each name is audited
 	// (`repository.remote_package_shadowed`); for a name not listed before, the answer is `409` again with the names and a
 	// `confirmation` that covers them too. Where packages came or went beside the change, and over very many names, it covers exactly
-	// the two lists of its answer. A change that shadows nothing ignores it.
+	// the two lists of its answer. The confirmation of another upstream address of a remote member counts for that repository at that
+	// address alone (Q-REPO-8380). A change that shadows nothing ignores it.
 	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
 
 	// TermsAccepted Confirms the terms the provider of an upstream attaches to its use through a proxy (R-REPO-062, Q-REPO-652): the `version`
@@ -5527,8 +5533,9 @@ type ClientInterface interface {
 	// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
 	// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
 	// read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half
-	// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
-	// counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
+	// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`. `uncheckedLate` counts
+	// the ones without an answer, `uncheckedUnsaved` those of a remote member that was not asked because the change changes its upstream
+	// settings or writes a credential value for it. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
 	// own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 	// A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 	//
@@ -5563,8 +5570,9 @@ type ClientInterface interface {
 	// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
 	// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
 	// read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half
-	// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
-	// counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
+	// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`. `uncheckedLate` counts
+	// the ones without an answer, `uncheckedUnsaved` those of a remote member that was not asked because the change changes its upstream
+	// settings or writes a credential value for it. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
 	// own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 	// A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 	//
@@ -5626,11 +5634,12 @@ type ClientInterface interface {
 	// other rule has passed, and nothing is stored (R-AUTHZ-033, Q-AUTHZ-1300).
 	// A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
 	// claim (a local repository added beside remote members, a remote member added or switched on, a virtual repository switched on, patterns widened, a local
-	// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
-	// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
+	// repository whose exact claims outrank another repository's claim), or that gives a remote member another `remote.url` behind names a
+	// local member serves in front of it, answers `409 shadowing_unconfirmed` with those names and stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
 	// read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half
-	// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
-	// counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`.
+	// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`. `uncheckedLate` counts
+	// the ones without an answer, `uncheckedUnsaved` those of a remote member that was not asked because the change changes its upstream
+	// settings or writes a credential value for it. The resend carries the answer's `confirmation` in `confirmShadowing`.
 	// The write waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
 	// other changes of it, and not for uploads that are being stored, except in a local RPM or Debian repository, whose update waits
 	// for every write open in it; when they do not end in time, the answer is `503 repository_busy` with `Retry-After`, and nothing is
@@ -5656,11 +5665,12 @@ type ClientInterface interface {
 	// other rule has passed, and nothing is stored (R-AUTHZ-033, Q-AUTHZ-1300).
 	// A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
 	// claim (a local repository added beside remote members, a remote member added or switched on, a virtual repository switched on, patterns widened, a local
-	// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
-	// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
+	// repository whose exact claims outrank another repository's claim), or that gives a remote member another `remote.url` behind names a
+	// local member serves in front of it, answers `409 shadowing_unconfirmed` with those names and stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
 	// read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half
-	// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
-	// counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`.
+	// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`. `uncheckedLate` counts
+	// the ones without an answer, `uncheckedUnsaved` those of a remote member that was not asked because the change changes its upstream
+	// settings or writes a credential value for it. The resend carries the answer's `confirmation` in `confirmShadowing`.
 	// The write waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
 	// other changes of it, and not for uploads that are being stored, except in a local RPM or Debian repository, whose update waits
 	// for every write open in it; when they do not end in time, the answer is `503 repository_busy` with `Retry-After`, and nothing is
@@ -6550,8 +6560,9 @@ func (c *Client) PatchProjectPermissionPolicyWithApplicationMergePatchPlusJSONBo
 // repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
 // stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
 // read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half
-// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
-// counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
+// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`. `uncheckedLate` counts
+// the ones without an answer, `uncheckedUnsaved` those of a remote member that was not asked because the change changes its upstream
+// settings or writes a credential value for it. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
 // own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 // A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 //
@@ -6596,8 +6607,9 @@ func (c *Client) CreateProjectRepositoryWithBody(ctx context.Context, projectKey
 // repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
 // stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
 // read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half
-// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
-// counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
+// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`. `uncheckedLate` counts
+// the ones without an answer, `uncheckedUnsaved` those of a remote member that was not asked because the change changes its upstream
+// settings or writes a credential value for it. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
 // own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 // A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 //
@@ -6689,11 +6701,12 @@ func (c *Client) GetRepository(ctx context.Context, projectKey ProjectKey, repoK
 // other rule has passed, and nothing is stored (R-AUTHZ-033, Q-AUTHZ-1300).
 // A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
 // claim (a local repository added beside remote members, a remote member added or switched on, a virtual repository switched on, patterns widened, a local
-// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
-// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
+// repository whose exact claims outrank another repository's claim), or that gives a remote member another `remote.url` behind names a
+// local member serves in front of it, answers `409 shadowing_unconfirmed` with those names and stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
 // read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half
-// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
-// counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`.
+// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`. `uncheckedLate` counts
+// the ones without an answer, `uncheckedUnsaved` those of a remote member that was not asked because the change changes its upstream
+// settings or writes a credential value for it. The resend carries the answer's `confirmation` in `confirmShadowing`.
 // The write waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
 // other changes of it, and not for uploads that are being stored, except in a local RPM or Debian repository, whose update waits
 // for every write open in it; when they do not end in time, the answer is `503 repository_busy` with `Retry-After`, and nothing is
@@ -6729,11 +6742,12 @@ func (c *Client) UpdateRepositoryWithBody(ctx context.Context, projectKey Projec
 // other rule has passed, and nothing is stored (R-AUTHZ-033, Q-AUTHZ-1300).
 // A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
 // claim (a local repository added beside remote members, a remote member added or switched on, a virtual repository switched on, patterns widened, a local
-// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
-// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
+// repository whose exact claims outrank another repository's claim), or that gives a remote member another `remote.url` behind names a
+// local member serves in front of it, answers `409 shadowing_unconfirmed` with those names and stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
 // read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half
-// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
-// counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`.
+// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`. `uncheckedLate` counts
+// the ones without an answer, `uncheckedUnsaved` those of a remote member that was not asked because the change changes its upstream
+// settings or writes a credential value for it. The resend carries the answer's `confirmation` in `confirmShadowing`.
 // The write waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
 // other changes of it, and not for uploads that are being stored, except in a local RPM or Debian repository, whose update waits
 // for every write open in it; when they do not end in time, the answer is `503 repository_busy` with `Retry-After`, and nothing is
@@ -9409,8 +9423,9 @@ type ClientWithResponsesInterface interface {
 	// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
 	// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
 	// read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half
-	// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
-	// counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
+	// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`. `uncheckedLate` counts
+	// the ones without an answer, `uncheckedUnsaved` those of a remote member that was not asked because the change changes its upstream
+	// settings or writes a credential value for it. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
 	// own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 	// A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 	//
@@ -9445,8 +9460,9 @@ type ClientWithResponsesInterface interface {
 	// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
 	// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
 	// read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half
-	// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
-	// counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
+	// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`. `uncheckedLate` counts
+	// the ones without an answer, `uncheckedUnsaved` those of a remote member that was not asked because the change changes its upstream
+	// settings or writes a credential value for it. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
 	// own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 	// A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 	//
@@ -9512,11 +9528,12 @@ type ClientWithResponsesInterface interface {
 	// other rule has passed, and nothing is stored (R-AUTHZ-033, Q-AUTHZ-1300).
 	// A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
 	// claim (a local repository added beside remote members, a remote member added or switched on, a virtual repository switched on, patterns widened, a local
-	// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
-	// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
+	// repository whose exact claims outrank another repository's claim), or that gives a remote member another `remote.url` behind names a
+	// local member serves in front of it, answers `409 shadowing_unconfirmed` with those names and stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
 	// read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half
-	// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
-	// counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`.
+	// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`. `uncheckedLate` counts
+	// the ones without an answer, `uncheckedUnsaved` those of a remote member that was not asked because the change changes its upstream
+	// settings or writes a credential value for it. The resend carries the answer's `confirmation` in `confirmShadowing`.
 	// The write waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
 	// other changes of it, and not for uploads that are being stored, except in a local RPM or Debian repository, whose update waits
 	// for every write open in it; when they do not end in time, the answer is `503 repository_busy` with `Retry-After`, and nothing is
@@ -9542,11 +9559,12 @@ type ClientWithResponsesInterface interface {
 	// other rule has passed, and nothing is stored (R-AUTHZ-033, Q-AUTHZ-1300).
 	// A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
 	// claim (a local repository added beside remote members, a remote member added or switched on, a virtual repository switched on, patterns widened, a local
-	// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
-	// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
+	// repository whose exact claims outrank another repository's claim), or that gives a remote member another `remote.url` behind names a
+	// local member serves in front of it, answers `409 shadowing_unconfirmed` with those names and stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
 	// read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half
-	// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
-	// counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`.
+	// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`. `uncheckedLate` counts
+	// the ones without an answer, `uncheckedUnsaved` those of a remote member that was not asked because the change changes its upstream
+	// settings or writes a credential value for it. The resend carries the answer's `confirmation` in `confirmShadowing`.
 	// The write waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
 	// other changes of it, and not for uploads that are being stored, except in a local RPM or Debian repository, whose update waits
 	// for every write open in it; when they do not end in time, the answer is `503 repository_busy` with `Retry-After`, and nothing is
@@ -14775,8 +14793,9 @@ func (c *ClientWithResponses) PatchProjectPermissionPolicyWithApplicationMergePa
 // repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
 // stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
 // read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half
-// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
-// counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
+// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`. `uncheckedLate` counts
+// the ones without an answer, `uncheckedUnsaved` those of a remote member that was not asked because the change changes its upstream
+// settings or writes a credential value for it. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
 // own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 // A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 //
@@ -14817,8 +14836,9 @@ func (c *ClientWithResponses) CreateProjectRepositoryWithBodyWithResponse(ctx co
 // repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
 // stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
 // read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half
-// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
-// counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
+// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`. `uncheckedLate` counts
+// the ones without an answer, `uncheckedUnsaved` those of a remote member that was not asked because the change changes its upstream
+// settings or writes a credential value for it. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
 // own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 // A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
 //
@@ -14902,11 +14922,12 @@ func (c *ClientWithResponses) GetRepositoryWithResponse(ctx context.Context, pro
 // other rule has passed, and nothing is stored (R-AUTHZ-033, Q-AUTHZ-1300).
 // A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
 // claim (a local repository added beside remote members, a remote member added or switched on, a virtual repository switched on, patterns widened, a local
-// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
-// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
+// repository whose exact claims outrank another repository's claim), or that gives a remote member another `remote.url` behind names a
+// local member serves in front of it, answers `409 shadowing_unconfirmed` with those names and stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
 // read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half
-// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
-// counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`.
+// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`. `uncheckedLate` counts
+// the ones without an answer, `uncheckedUnsaved` those of a remote member that was not asked because the change changes its upstream
+// settings or writes a credential value for it. The resend carries the answer's `confirmation` in `confirmShadowing`.
 // The write waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
 // other changes of it, and not for uploads that are being stored, except in a local RPM or Debian repository, whose update waits
 // for every write open in it; when they do not end in time, the answer is `503 repository_busy` with `Retry-After`, and nothing is
@@ -14938,11 +14959,12 @@ func (c *ClientWithResponses) UpdateRepositoryWithBodyWithResponse(ctx context.C
 // other rule has passed, and nothing is stored (R-AUTHZ-033, Q-AUTHZ-1300).
 // A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
 // claim (a local repository added beside remote members, a remote member added or switched on, a virtual repository switched on, patterns widened, a local
-// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
-// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
+// repository whose exact claims outrank another repository's claim), or that gives a remote member another `remote.url` behind names a
+// local member serves in front of it, answers `409 shadowing_unconfirmed` with those names and stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
 // read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half
-// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`, and `uncheckedLate`
-// counts the ones without an answer. The resend carries the answer's `confirmation` in `confirmShadowing`.
+// the time the request has left); a name left unasked or without an answer by then is listed as `unchecked`. `uncheckedLate` counts
+// the ones without an answer, `uncheckedUnsaved` those of a remote member that was not asked because the change changes its upstream
+// settings or writes a credential value for it. The resend carries the answer's `confirmation` in `confirmShadowing`.
 // The write waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
 // other changes of it, and not for uploads that are being stored, except in a local RPM or Debian repository, whose update waits
 // for every write open in it; when they do not end in time, the answer is `503 repository_busy` with `Retry-After`, and nothing is

@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"slices"
 	"strings"
@@ -27,7 +28,9 @@ func (g *guardStub) ShadowAnswers(_ context.Context, cands []ShadowCandidate, en
 	g.ends = append(g.ends, end)
 	out := map[ShadowKey]ShadowAnswer{}
 	for _, c := range cands {
-		out[ShadowKey{Name: c.Name}] = ShadowLate
+		for _, r := range c.Remotes {
+			out[c.Key(r)] = ShadowLate
+		}
 	}
 	return out, nil
 }
@@ -66,13 +69,14 @@ func TestR_REPO_048_OneBoundForTheAskingOfAConfigurationChange(t *testing.T) {
 // TestR_REPO_048_TheRefusalCountsTheNamesNoRemoteAnsweredInTime: a late name is an unchecked one, uncheckedLate counts them, and the
 // answer says that a remote member did not answer in time only where one did not (Q-REPO-45760). Microseconds, no data.
 func TestR_REPO_048_TheRefusalCountsTheNamesNoRemoteAnsweredInTime(t *testing.T) {
-	v, a, b := qname.Repo{Project: "it", Key: "all"}, Repository{rid: 1}, Repository{rid: 2}
+	v, a, b := qname.Repo{Project: "it", Key: "all"}, Repository{ID: "1", rid: 1}, Repository{ID: "2", rid: 2}
 	refusal := func(answers map[string][2]ShadowAnswer) *errs.Error {
 		var cands []ShadowCandidate
 		got := map[ShadowKey]ShadowAnswer{}
 		for n, as := range answers {
-			cands = append(cands, ShadowCandidate{Virtual: Repository{Name: v}, Name: n, Remotes: []Repository{a, b}})
-			got[ShadowKey{Virtual: v, Remote: a.rid, Name: n}], got[ShadowKey{Virtual: v, Remote: b.rid, Name: n}] = as[0], as[1]
+			cd := ShadowCandidate{Virtual: Repository{Name: v}, Name: n, Remotes: []Repository{a, b}}
+			cands = append(cands, cd)
+			got[cd.Key(a)], got[cd.Key(b)] = as[0], as[1]
 		}
 		shadowed, unchecked, why := shadowLists(shadowFindings(cands, got))
 		e, _ := errs.As(shadowingUnconfirmed(shadowScope{}, nil, shadowed, unchecked, why, "token"))
@@ -100,20 +104,34 @@ func TestR_REPO_048_TheRefusalCountsTheNamesNoRemoteAnsweredInTime(t *testing.T)
 
 // TestR_REPO_048_TheRefusalSaysWhyANameIsUnchecked: each reason has a sentence of its own, given only where a name has it: a remote member
 // that did not answer in time, with another try; a name Quader did not get to in time, which counts as no late one and is offered no other
-// try; settings to store first (Q-REPO-45760, Q-REPO-8370). Microseconds, no data.
+// try; settings to store first, which uncheckedUnsaved counts, 0 included (Q-REPO-45760, Q-REPO-8370). Another address of a remote member
+// says it once, in the sentence of the change (Q-REPO-8380). Microseconds, no data.
 func TestR_REPO_048_TheRefusalSaysWhyANameIsUnchecked(t *testing.T) {
-	v, r := qname.Repo{Project: "it", Key: "all"}, Repository{rid: 1}
+	v, r := qname.Repo{Project: "it", Key: "all"}, Repository{ID: "1", rid: 1}
 	sentences := map[ShadowAnswer]string{
 		ShadowLate:    "did not answer in time for some of the names that are not checked; the change sent again in a moment",
 		ShadowUnread:  "Quader did not get to all of the names in the time a change has for them",
 		ShadowUnsaved: "Store those settings first, then send the rest of the change again",
 	}
 	for _, answer := range []ShadowAnswer{ShadowUnchecked, ShadowLate, ShadowUnread, ShadowUnsaved} {
-		cands := []ShadowCandidate{{Virtual: Repository{Name: v}, Name: "acme-app", Remotes: []Repository{r}}}
-		shadowed, unchecked, why := shadowLists(shadowFindings(cands, map[ShadowKey]ShadowAnswer{{Virtual: v, Remote: r.rid, Name: "acme-app"}: answer}))
+		cd := ShadowCandidate{Virtual: Repository{Name: v}, Name: "acme-app", Remotes: []Repository{r}}
+		shadowed, unchecked, why := shadowLists(shadowFindings([]ShadowCandidate{cd}, map[ShadowKey]ShadowAnswer{cd.Key(r): answer}))
 		e, _ := errs.As(shadowingUnconfirmed(shadowScope{}, nil, shadowed, unchecked, why, "token"))
-		if len(shadowed) != 0 || !slices.Equal(unchecked, []string{"acme-app"}) || (e.Extensions["uncheckedLate"] == 1) != (answer == ShadowLate) {
-			t.Errorf("answer %d: shadowed %v, unchecked %v, %v late; want acme-app unchecked", answer, shadowed, unchecked, e.Extensions["uncheckedLate"])
+		late, unsaved := 0, 0
+		switch answer {
+		case ShadowLate:
+			late = 1
+		case ShadowUnsaved:
+			unsaved = 1
+			address, _ := errs.As(shadowingUnconfirmed(shadowScope{changed: []int64{rowRemote}, cause: causeAddress}, shadowRows(nil), shadowed, unchecked, why, "token"))
+			if address.Extensions["uncheckedUnsaved"] != 1 || strings.Contains(address.Detail, sentences[ShadowUnsaved]) ||
+				strings.Count(address.Detail, "The change gives it/upstream another upstream address.") != 1 || strings.Count(address.Detail, "stored settings alone") != 1 {
+				t.Errorf("another address: %v unsaved, detail %q; want 1 and its own sentence alone", address.Extensions["uncheckedUnsaved"], address.Detail)
+			}
+		}
+		if len(shadowed) != 0 || !slices.Equal(unchecked, []string{"acme-app"}) || e.Extensions["uncheckedLate"] != late || e.Extensions["uncheckedUnsaved"] != unsaved {
+			t.Errorf("answer %d: shadowed %v, unchecked %v, %v late, %v unsaved; want acme-app unchecked, %d and %d",
+				answer, shadowed, unchecked, e.Extensions["uncheckedLate"], e.Extensions["uncheckedUnsaved"], late, unsaved)
 		}
 		for of, sentence := range sentences {
 			if strings.Contains(e.Detail, sentence) != (of == answer) {
@@ -248,24 +266,126 @@ func TestR_REPO_048_AVirtualRepositorySwitchedOnIsAskedAsOneCreated(t *testing.T
 		{"switched on, a pin rule names the local member alone", shadowRows([]int64{rowInner, rowOuter}, pinned), shadowRows([]int64{rowOuter}, pinned), nil, nil},
 	} {
 		t.Run("R-REPO-048 "+c.name, func(t *testing.T) {
-			s := &Service{cat: npmCatalog()}
-			idx := buildClaimIndex(c.claims, slog.New(slog.DiscardHandler))
-			cands, err := s.shadowCandidates(t.Context(), q.New(heldNames{names: []string{"left-pad"}}), &shadowBase{before: c.before}, c.after, idx, shadowScope{changed: []int64{rowInner}})
-			if err != nil {
-				t.Fatal(err)
-			}
-			var got []string
-			for _, cd := range cands {
-				keys := make([]string, len(cd.Remotes))
-				for i, r := range cd.Remotes {
-					keys[i] = r.Name.Key
-				}
-				got = append(got, cd.Virtual.Name.Key+": "+strings.Join(keys, " "))
-			}
-			if !slices.Equal(got, c.want) {
+			if got := leftPadAsked(t, &shadowBase{before: c.before}, c.after, c.claims, rowInner); !slices.Equal(got, c.want) {
 				t.Fatalf("asked %q, want %q", got, c.want)
 			}
 		})
+	}
+}
+
+// leftPadAsked runs shadowCandidates for a change of the repository changed, where each local repository holds left-pad: each virtual
+// repository it asks for, with the remote members.
+func leftPadAsked(t *testing.T, base *shadowBase, after *snapshot, claims []q.ListNamespaceClaimsRow, changed int64) []string {
+	t.Helper()
+	s := &Service{cat: npmCatalog()}
+	idx := buildClaimIndex(claims, slog.New(slog.DiscardHandler))
+	cands, err := s.shadowCandidates(t.Context(), q.New(heldNames{names: []string{"left-pad"}}), base, after, idx, shadowScope{changed: []int64{changed}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, cd := range cands {
+		keys := make([]string, len(cd.Remotes))
+		for i, r := range cd.Remotes {
+			keys[i] = r.Name.Key
+		}
+		got = append(got, cd.Virtual.Name.Key+": "+strings.Join(keys, " "))
+	}
+	return got
+}
+
+// R-REPO-048, Q-REPO-8380: remote.url alone is another address of a remote, and such a change asks about every name a local member serves in
+// front of the remote in an active virtual repository, although the remote stood behind it before.
+func TestR_REPO_048_AnotherAddressOfARemoteMemberAsksForTheNamesInFrontOfIt(t *testing.T) {
+	doc := func(class Class, remote string) *Document {
+		return &Document{Class: class, Remote: json.RawMessage(remote)}
+	}
+	const stored = `{"url":"https://upstream.example.org/npm/","authMode":"none","connectTimeoutMs":4000}`
+	for _, c := range []struct {
+		name    string
+		class   Class
+		cur, nd string
+		want    bool
+	}{
+		{"another host", Remote, stored, `{"url":"https://elsewhere.example.org/npm/","authMode":"none"}`, true},
+		{"another path on the same origin", Remote, stored, `{"url":"https://upstream.example.org/other/","authMode":"none"}`, true},
+		{"http in place of https", Remote, stored, `{"url":"http://upstream.example.org/npm/","authMode":"none"}`, true},
+		{
+			"the same address with another timeout, a header and a further host", Remote, stored,
+			`{"url":"https://upstream.example.org/npm/","authMode":"none","connectTimeoutMs":9000,"headers":[{"name":"X-Team","value":"a","sensitive":false}],"extraHosts":[{"pattern":"cdn.example.org"}]}`, false,
+		},
+		{"a stored section that does not load", Remote, `{"url":7}`, stored, true},
+		{"a local repository", Local, "", "", false},
+	} {
+		if got := anotherAddress(doc(c.class, c.cur), doc(c.class, c.nd)); got != c.want {
+			t.Errorf("%s: another address %v, want %v", c.name, got, c.want)
+		}
+	}
+
+	claim := func(scope string) []q.ListNamespaceClaimsRow {
+		return []q.ListNamespaceClaimsRow{{RepoID: rowLocal, Format: "npmlike", Pattern: "left-pad", Source: SourceManual, Scope: scope}}
+	}
+	pinned := relPin{patterns: []string{"left-pad"}, members: []relRef{{rowLocal, "team-local"}}}
+	on := shadowRows(nil)
+	both := []string{"inner: upstream", "outer: upstream"}
+	for _, c := range []struct {
+		name          string
+		before, after *snapshot
+		apart         int64
+		claims        []q.ListNamespaceClaimsRow
+		want          []string
+	}{
+		{"another address", on, on, rowRemote, nil, both},
+		{"the same address", on, on, 0, nil, nil},
+		{"the remote is disabled after the change", on, shadowRows([]int64{rowRemote}), rowRemote, nil, nil},
+		{"the virtual repositories are disabled", shadowRows([]int64{rowInner, rowOuter}), shadowRows([]int64{rowInner, rowOuter}), rowRemote, nil, nil},
+		{"a claim of the local member decides the name, as at the enabling of the remote", on, on, rowRemote, claim(ScopeMembers), both},
+		{"a global claim keeps the name to the local member", on, on, rowRemote, claim(ScopeGlobal), nil},
+		{"a pin rule names the local member alone", shadowRows(nil, pinned), shadowRows(nil, pinned), rowRemote, nil, nil},
+	} {
+		t.Run("R-REPO-048 "+c.name, func(t *testing.T) {
+			if got := leftPadAsked(t, &shadowBase{before: c.before, apart: c.apart}, c.after, c.claims, rowRemote); !slices.Equal(got, c.want) {
+				t.Fatalf("asked %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+// R-REPO-048, Q-REPO-8380: an answer decides only a candidate whose remote member holds the version it was asked under. One with another
+// version is asked again, and in the last run its name is unchecked without a reason of its own. The answers of a service without a guard
+// are found by the same key.
+func TestR_REPO_048_AnAnswerCountsForTheRemoteAsItWasAsked(t *testing.T) {
+	cand := func(version int64) ShadowCandidate {
+		return ShadowCandidate{Virtual: Repository{Name: qname.Repo{Project: "it", Key: "all"}}, Name: "acme-app", Remotes: []Repository{{ID: "2", rid: 2, Version: version}}}
+	}
+	under := func(version int64, a ShadowAnswer) map[ShadowKey]ShadowAnswer {
+		cd := cand(version)
+		return map[ShadowKey]ShadowAnswer{cd.Key(cd.Remotes[0]): a}
+	}
+	fallback, err := (&Service{}).askGuard(t.Context(), []ShadowCandidate{cand(8)}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name    string
+		answers map[ShadowKey]ShadowAnswer
+		again   bool
+		want    []string // the unchecked names of the last run
+	}{
+		{"the version after the write that enables the remote", under(8, ShadowNotServed), false, []string{}},
+		{"the version before that write", under(7, ShadowNotServed), true, []string{"acme-app"}},
+		{"a remote another write changed since the answer was late", under(7, ShadowLate), true, []string{"acme-app"}},
+		{"a remote another write changed since it was unsaved", under(7, ShadowUnsaved), true, []string{"acme-app"}},
+		{"no guard is bound", fallback, false, []string{"acme-app"}},
+	} {
+		cands := []ShadowCandidate{cand(8)}
+		if again := len(unanswered(cands, c.answers)) > 0; again != c.again {
+			t.Errorf("%s: asked again %v, want %v", c.name, again, c.again)
+		}
+		shadowed, unchecked, why := shadowLists(shadowFindings(cands, c.answers))
+		if len(shadowed) != 0 || !slices.Equal(unchecked, c.want) || why != (uncheckedWhy{}) {
+			t.Errorf("%s: shadowed %v, unchecked %v for %+v; want %v unchecked without a reason", c.name, shadowed, unchecked, why, c.want)
+		}
 	}
 }
 

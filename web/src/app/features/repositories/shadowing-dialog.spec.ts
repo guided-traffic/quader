@@ -104,6 +104,28 @@ describe('Confirming a configuration change that shadows packages (R-REPO-048)',
     expect(sends).toEqual([null, 'd'.repeat(64), 'e'.repeat(64)]);
   });
 
+  it('R-REPO-048 names of an upstream that was not asked because its settings are not stored say how to have them asked about first', async () => {
+    const unsaved = () => document.querySelector('[data-testid="shadowing-unsaved"]')?.textContent?.trim();
+    const answer = (count: object, confirmation: string) =>
+      new ApiError(409, { code: 'shadowing_unconfirmed', detail: 'The change gives…', shadowed: [], unchecked: ['billing-api', 'mail-relay'], ...count, confirmation }, null);
+    const shown = async (count: object, action?: 'save' | 'switch-on' | 'delete') => {
+      const result = TestBed.inject(ShadowingConfirm).run(write([], [answer(count, 'f'.repeat(64))]), action);
+      await until(() => items('shadowing-unchecked').length === 2);
+      const text = unsaved();
+      button('Cancel').click();
+      expect(await result).toBeNull();
+      await until(() => !dialogEl());
+      return text;
+    };
+    expect(await shown({ uncheckedUnsaved: 2 })).toBe(
+      "This save changes the repository's upstream settings, and an upstream is asked only with settings that are stored. To have these names asked about first: cancel, disable the repository, save, then enable it.",
+    );
+    expect(await shown({ uncheckedUnsaved: 0 })).toBeUndefined();
+    expect(await shown({})).toBeUndefined();
+    expect(await shown({ uncheckedUnsaved: 2 }, 'switch-on')).toBeUndefined();
+    expect(await shown({ uncheckedUnsaved: 2 }, 'delete')).toBeUndefined();
+  });
+
   it('R-REPO-048 Cancel sends nothing more and leaves the change unsaved; any other refusal is not this dialog', async () => {
     const sends: (string | null)[] = [];
     const result = TestBed.inject(ShadowingConfirm).run(write(sends, [first]));

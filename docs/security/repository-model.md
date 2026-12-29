@@ -229,6 +229,8 @@ The routing above is the same for everybody; the engine ([virtual.md](../develop
   A configuration change asks a remote member with its stored settings and credentials alone, whatever its format; a member whose upstream
   settings the same change changes, or for which it writes a credential value, is not asked and not read, and its names are
   confirmed unchecked ([Q-REPO-8370](../spec/repositories-and-proxy.md#q-repo-8370--a-configuration-change-asks-a-remote-member-as-it-is-stored-or-not-at-all)).
+  Another upstream address of a remote member asks for every name a local member serves in front of it
+  ([Q-REPO-8380](../spec/repositories-and-proxy.md#q-repo-8380--another-upstream-address-of-a-remote-member-asks-first-and-the-new-upstream-is-not-asked-before-the-address-is-stored)).
 - **A remote nobody has used yet is asked too.** Where a format's indexes stand beside the packages and the remote stored none of a
   directory the format names for the publish, the upstream is asked for it: apk names the upload's directory and the directories the remote
   names, Conda `noarch`, the platforms Quader knows and the upload's subdir. A configuration change asks the same for each name a local
@@ -301,7 +303,8 @@ The gaps of the spec pages whose mechanism this page describes:
   ([Q-REPO-45760](../spec/repositories-and-proxy.md#q-repo-45760--the-asking-of-a-configuration-change-ends-at-one-bound-and-what-is-late-is-confirmed-unchecked)):
   a name listed as not checked may be one a remote member serves, and who confirms it decides without knowing.
   A remote member that is disabled is not asked; the change that enables it asks for the names published beside it meanwhile,
-  every member with its stored settings.
+  every member with its stored settings. Another address of a remote member asks first; its names are confirmed without a comparison. An
+  address stored while the member is disabled asks nothing, and the change that enables the member asks with it.
 - [H-4036](../spec/formats/alpine.md#h-4036--a-name-the-upstream-lists-only-in-a-directory-quader-does-not-ask-for-is-not-found-by-the-shadowing-check):
   an Alpine name the upstream lists only in a directory Quader does not ask for is not found by the shadowing check.
 - [H-4110](../spec/formats/conda.md#h-4110--a-name-the-upstream-lists-only-in-a-subdir-quader-does-not-ask-for-is-not-found-by-the-shadowing-check):
@@ -319,7 +322,8 @@ Subject: the names that the virtual repositories listing it resolve.
   gets the public package of that name: the dependency-confusion case of R-REPO-023, opened by someone outside the team. The first
   publishes made while it was off were not checked against it (the shadowing check skips a placeholder), so a public package of a name
   a team published in that time is shadowed without the check's `manage` decision; the switch itself asks for those names
-  first (Q-REPO-502), and the auto claim keeps them local.
+  first (Q-REPO-502), and the auto claim keeps them local; a new address of a switched-on well-known repository, set under
+  **Upstream registries**, asks nothing.
 - **What protects**: the auto claim of every first publish (on by default), manual claims and pin rules, which hold for the member before
   and after the switch; the warning `dependency_confusion_unprotected` counts a placeholder as a remote member when the list is saved.
 - What makes it real: a virtual repository with `local.autoClaim: false` or without claims for names it means to publish later.

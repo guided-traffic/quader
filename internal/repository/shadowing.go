@@ -20,12 +20,12 @@ import (
 // The shadowing check of a configuration change (R-REPO-048 "Configuration changes", Q-REPO-502). The check of a first publish
 // runs in the virtual engine; a configuration change can make the same shadowing without a publish: a local repository added to a
 // virtual repository with remote members, a remote member added or switched on beside a local one (a well-known repository of the
-// project upstream too), a virtual repository switched on, the patterns of a virtual or local repository widened, a local repository
-// whose exact claims join a virtual repository in which another repository's claim decided those names, and a claim removed or
-// narrowed that kept a name to its repository, also by the delete of that repository (Q-REPO-530). The write computes, in its own
-// transaction, the names of the local members that the change lets another member serve beside them or lets them serve in front of what
-// served them; whether a remote member serves a name is asked outside every transaction (ShadowGuard), and the write then runs again
-// with the answers. It goes through only with the caller's confirmation, and each confirmed name is audited.
+// project upstream too) or given another upstream address, a virtual repository switched on, the patterns of a virtual or local
+// repository widened, a local repository whose exact claims join a virtual repository in which another repository's claim decided those
+// names, and a claim removed or narrowed that kept a name to its repository, also by the delete of that repository (Q-REPO-530). The
+// write computes, in its own transaction, the names of the local members that the change lets another member serve beside them or lets
+// them serve in front of what served them; whether a remote member serves a name is asked outside every transaction (ShadowGuard), and
+// the write then runs again with the answers. It goes through only with the caller's confirmation, and each confirmed name is audited.
 
 // maxShadowRounds bounds the runs of a write: a run that finds a question the answers lack (a name another write added while the
 // guard asked) asks again, and the last run asks nothing and counts what is open as unchecked. A question is asked once per change;
@@ -68,11 +68,19 @@ func (c ShadowCandidate) StoredAs(r Repository) AskedAs { return c.AsStored[r.Nu
 
 // ShadowKey names one question of the guard: whether the remote member serves the name in the virtual repository. The virtual
 // repository is named by its key, not its id: a create that rolled back to ask runs again under a new id (a sequence is not rolled
-// back), and its answers must still be found.
+// back), and its answers must still be found. Version is the configuration version of the remote member as the candidate holds it: an
+// answer decides only a candidate whose remote member holds the version the answer was asked under (Q-REPO-8380).
 type ShadowKey struct {
 	Virtual qname.Repo
 	Remote  int64
+	Version int64
 	Name    string
+}
+
+// Key is the key of the candidate's question to its remote member r, one of Remotes. It is the only place a key is built, so the guard,
+// the look-up of an answer and the findings agree on it.
+func (c ShadowCandidate) Key(r Repository) ShadowKey {
+	return ShadowKey{Virtual: c.Virtual.Name, Remote: r.NumericID(), Version: r.Version, Name: c.Name}
 }
 
 // ShadowAnswer is the guard's answer to one question.
@@ -231,7 +239,7 @@ func (s *Service) askGuard(ctx context.Context, cands []ShadowCandidate, end tim
 	out := map[ShadowKey]ShadowAnswer{}
 	for _, c := range cands {
 		for _, r := range c.Remotes {
-			out[ShadowKey{Virtual: c.Virtual.Name, Remote: r.rid, Name: c.Name}] = ShadowUnchecked
+			out[c.Key(r)] = ShadowUnchecked
 		}
 	}
 	return out, nil
@@ -259,6 +267,23 @@ func shadowRelevant(c Caller, class Class, changes []string, member bool) bool {
 type shadowBase struct {
 	before *snapshot
 	claims *claimIndex
+	// apart is the remote member the write gives another upstream address, 0 for none: it counts as taking no part before the write, so
+	// every name a local member serves in front of it is asked about, whatever decided the name before, and the confirmation counts for
+	// that repository at that address alone (address, Q-REPO-8380).
+	apart int64
+	// cause is the cause of an update's check.
+	cause shadowCause
+}
+
+// address is what the confirmation of the write counts for beside the names: the remote member it gives another upstream address, by its
+// qualified name, and that address, as the snapshot after the write holds them; empty for every other write.
+func (b *shadowBase) address(after *snapshot) string {
+	if b.apart == 0 {
+		return ""
+	}
+	r, _ := after.byID(b.apart)
+	remote, _ := r.Remote()
+	return r.Name.String() + " " + remote.URL
 }
 
 // shadowScope is what a write can move: the virtual repositories of the repositories it changed (each one that is virtual, and
@@ -279,19 +304,23 @@ type shadowScope struct {
 type shadowCause uint8
 
 // The causes: a configuration write, the switch-on of well-known repositories, a write of claims that removes or narrows one, the
-// delete of a repository whose claims decided names, the delete of a virtual repository that others list.
+// delete of a repository whose claims decided names, the delete of a virtual repository that others list, another upstream address of a
+// remote member that the write does not enable.
 const (
 	causeConfig shadowCause = iota
 	causeSwitchOn
 	causeClaims
 	causeDelete
 	causeDeleteVirtual
+	causeAddress
 )
 
 // shadowBaseline reads the routing before an update of a repository of class with these changed members; nil when the update
-// cannot move a virtual repository's routing.
-func (s *Service) shadowBaseline(ctx context.Context, qs *q.Queries, c Caller, class Class, changes []string, id int64) (*shadowBase, error) {
-	relevant := shadowRelevant(c, class, changes, true)
+// cannot move a virtual repository's routing and does not put another upstream behind its local members (readdressed: the update gives a
+// remote that is on after it another address).
+func (s *Service) shadowBaseline(ctx context.Context, qs *q.Queries, c Caller, class Class, changes []string, id int64, readdressed bool) (*shadowBase, error) {
+	readdressed = readdressed && !c.product.on
+	relevant := readdressed || shadowRelevant(c, class, changes, true)
 	if relevant && class != Virtual {
 		member, err := qs.RepositoryIsMember(ctx, id)
 		if err != nil {
@@ -306,7 +335,14 @@ func (s *Service) shadowBaseline(ctx context.Context, qs *q.Queries, c Caller, c
 	if err != nil {
 		return nil, err
 	}
-	return &shadowBase{before: snap}, nil
+	base := &shadowBase{before: snap}
+	if readdressed {
+		base.apart = id
+		if !slices.Contains(changes, "disabled") { // the check of an update that enables the remote is due to the enabling
+			base.cause = causeAddress
+		}
+	}
+	return base, nil
 }
 
 // createBaseline is the baseline of a create: a virtual repository with members has no routing before it.
@@ -322,7 +358,7 @@ func (s *Service) shadowAfter(ctx context.Context, tx meta.Tx, qs *q.Queries, c 
 	if base == nil {
 		return nil
 	}
-	return s.checkShadowing(ctx, tx, qs, c, base, shadowScope{changed: []int64{id}})
+	return s.checkShadowing(ctx, tx, qs, c, base, shadowScope{changed: []int64{id}, cause: base.cause})
 }
 
 // shadowSnapshot reads the snapshot the transaction sees.
@@ -353,16 +389,7 @@ func (s *Service) checkShadowing(ctx context.Context, tx meta.Tx, qs *q.Queries,
 	if err != nil || len(cands) == 0 {
 		return err
 	}
-	var ask []ShadowCandidate
-	for _, cd := range cands {
-		for _, r := range cd.Remotes {
-			if _, ok := c.shadow[ShadowKey{Virtual: cd.Virtual.Name, Remote: r.rid, Name: cd.Name}]; !ok {
-				ask = append(ask, cd)
-				break
-			}
-		}
-	}
-	if len(ask) > 0 && !c.shadowLast {
+	if ask := unanswered(cands, c.shadow); len(ask) > 0 && !c.shadowLast {
 		return &shadowAsk{
 			cands:   ask,
 			secrets: markedIn(tx, ask, func(rid int64) any { return credentialReplacedKey{rid} }),
@@ -374,10 +401,21 @@ func (s *Service) checkShadowing(ctx context.Context, tx meta.Tx, qs *q.Queries,
 		return nil
 	}
 	shadowed, unchecked, why := shadowLists(findings)
-	if ok, next := confirmShadowing(c.ConfirmShadowing, cands, shadowed, unchecked); !ok {
+	if ok, next := confirmShadowing(c.ConfirmShadowing, base.address(after), cands, shadowed, unchecked); !ok {
 		return shadowingUnconfirmed(sc, after, shadowed, unchecked, why, next)
 	}
 	return s.recordShadowed(ctx, tx, c, findings)
+}
+
+// unanswered are the candidates with a question the answers lack.
+func unanswered(cands []ShadowCandidate, answers map[ShadowKey]ShadowAnswer) []ShadowCandidate {
+	var out []ShadowCandidate
+	for _, cd := range cands {
+		if slices.ContainsFunc(cd.Remotes, func(r Repository) bool { _, ok := answers[cd.Key(r)]; return !ok }) {
+			out = append(out, cd)
+		}
+	}
+	return out
 }
 
 // markedIn are the remote members of the candidates that a write of the transaction marked under key: an entry of a batch asks about what
@@ -410,7 +448,7 @@ func (s *Service) shadowCandidates(ctx context.Context, qs *q.Queries, base *sha
 		if !ok || !info.PinsAndClaims || !info.PackageNames || v.virt == nil || v.Disabled || v.Lifecycle != Active {
 			continue
 		}
-		prev := routedBefore(before, v.rid)
+		prev := routedBefore(base, v.rid)
 		for _, l := range v.virt.members {
 			if l.Class != Local || l.takesNoPart() {
 				continue
@@ -439,15 +477,20 @@ func (s *Service) shadowCandidates(ctx context.Context, qs *q.Queries, base *sha
 
 // routedBefore is the virtual repository id as the snapshot before the change holds it, nil where it had no routing then: a create, and
 // one that took no part. A virtual repository that is off is in no exposure set and no change of it asks, so it displaced nothing, and
-// switching it on is checked as its creation with its members is (Q-REPO-8390).
-func routedBefore(before *snapshot, id int64) *Repository {
-	if before == nil {
+// switching it on is checked as its creation with its members is (Q-REPO-8390). A remote member that the change gives another address is
+// left out of it (shadowBase.apart).
+func routedBefore(base *shadowBase, id int64) *Repository {
+	if base.before == nil {
 		return nil
 	}
-	if b, ok := before.byID(id); ok && b.virt != nil && b.TakesPart() {
-		return &b
+	b, ok := base.before.byID(id)
+	if !ok || b.virt == nil || !b.TakesPart() {
+		return nil
 	}
-	return nil
+	if base.apart != 0 {
+		b = withoutMember(b, base.apart)
+	}
+	return &b
 }
 
 // shadowVirtuals lists the virtual repositories of sc once each, in order, with the changed repository that brought each in.
@@ -610,10 +653,11 @@ type shadowFinding struct {
 type shadowPair struct{ virtual, other qname.Repo }
 
 // uncheckedWhy is why names of a change are unchecked, where the refusal says it: how many a remote member did not answer in time
-// (ShadowLate), and whether some were not got to in time (ShadowUnread) or belong to a remote member that was not asked (ShadowUnsaved).
+// (ShadowLate), how many belong to a remote member that was not asked (ShadowUnsaved), and whether some were not got to in time
+// (ShadowUnread).
 type uncheckedWhy struct {
-	late            int
-	unread, unsaved bool
+	late, unsaved int
+	unread        bool
 }
 
 // shadowFindings groups the candidates the answers make shadow by local repository and name, in the order of the candidates.
@@ -637,7 +681,7 @@ func shadowFindings(cands []ShadowCandidate, answers map[ShadowKey]ShadowAnswer)
 	for _, cd := range cands {
 		for _, r := range cd.Remotes {
 			// A question the answers lack (a name published while the guard asked) is unchecked: it is confirmed like a served one.
-			answer, ok := answers[ShadowKey{Virtual: cd.Virtual.Name, Remote: r.rid, Name: cd.Name}]
+			answer, ok := answers[cd.Key(r)]
 			if !ok {
 				answer = ShadowUnchecked
 			}
@@ -664,7 +708,7 @@ func shadowFindings(cands []ShadowCandidate, answers map[ShadowKey]ShadowAnswer)
 // repeats, with the reasons of the second. A name counts as shadowed when one pair serves it or a claim it outranks decides it, else as
 // unchecked.
 func shadowLists(findings []*shadowFinding) (shadowed, unchecked []string, why uncheckedWhy) {
-	isShadowed, isUnchecked, isLate := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	isShadowed, isUnchecked, isLate, isUnsaved := map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, f := range findings {
 		if len(f.served) > 0 || len(f.claimedBy) > 0 {
 			isShadowed[f.name] = true
@@ -676,7 +720,10 @@ func shadowLists(findings []*shadowFinding) (shadowed, unchecked []string, why u
 			if f.late {
 				isLate[f.name] = true
 			}
-			why.unread, why.unsaved = why.unread || f.unread, why.unsaved || f.unsaved
+			if f.unsaved {
+				isUnsaved[f.name] = true
+			}
+			why.unread = why.unread || f.unread
 		}
 	}
 	list := func(set map[string]bool) []string {
@@ -687,15 +734,15 @@ func shadowLists(findings []*shadowFinding) (shadowed, unchecked []string, why u
 		sort.Strings(out)
 		return out
 	}
-	why.late = len(isLate)
+	why.late, why.unsaved = len(isLate), len(isUnsaved)
 	return list(isShadowed), list(isUnchecked), why
 }
 
 // shadowingUnconfirmed is the refusal of a change that shadows, sent without a confirmation that covers it: every name that would be
 // shadowed and every name whose remote members could not be asked (the bounds of ShadowGuard leave the rest unchecked, never
-// unlisted), how many of those a remote member did not answer in time, and the confirmation that covers the names (confirmShadowing).
-// Where names are among them that nothing got to in time, it says so and offers no other try, and where unsaved names are, what to store
-// first (Q-REPO-8370).
+// unlisted), how many of those a remote member did not answer in time and how many belong to one that was not asked, and the confirmation
+// that covers the names (confirmShadowing). Where names are among them that nothing got to in time, it says so and offers no other try,
+// and where unsaved names are, what to store first (Q-REPO-8370); the sentence of another address says that itself (Q-REPO-8380).
 // Its sentence says what answers for the names instead, by the cause of the change; it names no remote member but the well-known repositories the caller switches on, which the request names itself.
 func shadowingUnconfirmed(sc shadowScope, after *snapshot, shadowed, unchecked []string, why uncheckedWhy, confirmation string) error {
 	detail := shadowSentence(sc, after)
@@ -707,19 +754,20 @@ func shadowingUnconfirmed(sc shadowScope, after *snapshot, shadowed, unchecked [
 		detail += " Quader did not get to all of the names in the time a change has for them; those it did not reach are listed as not checked, " +
 			"and the change can be confirmed with them."
 	}
-	if why.unsaved {
+	if why.unsaved > 0 && sc.cause != causeAddress {
 		detail += " Some of the names that are not checked belong to a remote member that was not asked: this change changes its upstream " +
 			"settings or writes a credential value for it, and an upstream is asked with stored settings alone. Store those settings first, " +
 			`then send the rest of the change again without them, a stored credential value as {"set": true}.`
 	}
 	return errs.E(errs.Conflict, errs.CodeShadowingUnconfirmed, detail,
 		errs.WithExtension("shadowed", shadowed), errs.WithExtension("unchecked", unchecked), errs.WithExtension("uncheckedLate", why.late),
-		errs.WithExtension("confirmation", confirmation))
+		errs.WithExtension("uncheckedUnsaved", why.unsaved), errs.WithExtension("confirmation", confirmation))
 }
 
 // shadowSentence is the detail of the refusal by the change's cause: local packages in place of what serves the names today (a
-// configuration change), the switched-on registries beside the local packages, or the virtual repository's other members where
-// the claim, or the claims of the repository deleted, kept the names to its repository.
+// configuration change), the switched-on registries beside the local packages, the virtual repository's other members where
+// the claim, or the claims of the repository deleted, kept the names to its repository, or the local packages in front of an upstream that
+// was not asked (another address of a remote member).
 func shadowSentence(sc shadowScope, after *snapshot) string {
 	const resend = " Nothing was stored; send the request again with confirmShadowing set to the confirmation of this answer to make it."
 	switch sc.cause {
@@ -743,6 +791,11 @@ func shadowSentence(sc shadowScope, after *snapshot) string {
 	case causeDeleteVirtual:
 		return "Deleting the virtual repository would let the other members of the virtual repositories that list it answer for those " +
 			"names in place of its members." + resend
+	case causeAddress:
+		return "The change gives " + after.nameOf(sc.changed[0]).String() + " another upstream address. Local packages answer for those names " +
+			"in front of it in the virtual repositories that list it, and the new upstream was not asked whether it serves them: an upstream is " +
+			"asked with stored settings alone. To have the names asked about first, disable the repository, store the address, then enable it: " +
+			"the enabling asks with the stored address." + resend
 	default:
 		return "The change would let local packages replace, in a virtual repository, what a remote member or another repository's " +
 			"claim serves for those names." + resend

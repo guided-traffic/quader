@@ -293,6 +293,59 @@ func TestR_REPO_048_ConfigurationChangesThatShadowAskFirst(t *testing.T) {
 		asks("switched on again")
 	})
 
+	t.Run("R-REPO-048 another address of a remote member that takes part asks first", func(t *testing.T) {
+		a := a.at(t)
+		a.create("moved-local", "local", `"local":{"autoClaim":false}`)
+		a.create("moved", "remote", "")
+		remote.Register(a.repo("moved"))
+		a.create("moved-all", "virtual", `"virtual":{"members":["moved-local","moved"]}`)
+		a.publish("moved-local", "acme-tool", "1.0.0")
+		rec.take()
+		version := func() int64 {
+			t.Helper()
+			st, err := a.svc.Get(context.Background(), qr("moved"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return st.Repository.Version
+		}
+		before, calls := version(), len(remote.Calls())
+		set := func(member string, value any) func(map[string]any) {
+			return func(d map[string]any) { d["remote"].(map[string]any)[member] = value }
+		}
+		elsewhere := set("url", "https://elsewhere.example.test/npm/")
+		err := a.patchDoc("moved", "", elsewhere)
+		shadowed, unchecked := unconfirmed(t, err)
+		if e, _ := errs.As(err); len(shadowed) != 0 || !slices.Equal(unchecked, []string{"acme-tool"}) || e.Extensions["uncheckedUnsaved"] != 1 {
+			t.Fatalf("shadowed %v unchecked %v, %v of them unsaved", shadowed, unchecked, e.Extensions["uncheckedUnsaved"])
+		}
+		if now := version(); now != before || len(rec.take()) != 0 {
+			t.Fatalf("the refused change moved the version from %d to %d or audited", before, now)
+		}
+		confirmed := errToken(t, err)
+		if err := a.confirmPatch("moved", elsewhere); err != nil {
+			t.Fatal(err)
+		}
+		evs := rec.take()
+		if len(evs) != 1 || evs[0]["package"] != "acme-tool" || evs[0]["repository"] != "it/moved-local" || evs[0]["change"] != "it/moved" {
+			t.Fatalf("events %v", evs)
+		}
+		if pairs, _ := evs[0]["unchecked"].([]any); len(pairs) != 1 || pairs[0].(map[string]any)["remote"] != "it/moved" || pairs[0].(map[string]any)["virtual"] != "it/moved-all" {
+			t.Fatalf("unchecked %v", evs[0]["unchecked"])
+		}
+		before = version()
+		shadowed, unchecked = unconfirmed(t, a.patchDoc("moved", confirmed, set("url", "https://third.example.test/npm/")))
+		if now := version(); len(shadowed) != 0 || !slices.Equal(unchecked, []string{"acme-tool"}) || now != before || len(rec.take()) != 0 {
+			t.Fatalf("a third address with the confirmation of the second: shadowed %v unchecked %v, version %d to %d, or audited", shadowed, unchecked, before, now)
+		}
+		if err := a.patchDoc("moved", "", set("connectTimeoutMs", 4000)); err != nil {
+			t.Fatalf("another timeout asked: %v", err)
+		}
+		if got := remote.Calls(); len(got) != calls || len(rec.take()) != 0 {
+			t.Fatalf("the remote member was asked or read %v, or another timeout audited", got[calls:])
+		}
+	})
+
 	t.Run("R-REPO-048 an upstream that cannot be asked leaves the name unchecked, which the change confirms too", func(t *testing.T) {
 		a := a.at(t)
 		a.create("third-local", "local", `"local":{"autoClaim":false}`)

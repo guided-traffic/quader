@@ -607,10 +607,14 @@ the name's account, else `ShadowUnread`; only the request's own end is an error.
 pair: read without waiting while the index is read, else one wait for all of them (Q-REPO-45760). A remote member is asked as its
 stored row, switched on, on every road (`asStored`, read after the write rolled back; Q-REPO-8370); one whose upstream settings the
 write changes, or for which it carries a credential value (the mark of `remoteUpdated`), is neither asked nor read, nor is one that is
-stored disabled and that the write does not enable. A batch with a refused entry asks nothing (`batchFailure.add`).
+stored disabled and that the write does not enable. A write that gives a remote member another `remote.url` gets a baseline in which the
+remote takes no part (`shadowBase.apart`), so every name in front of it is a candidate; `ShadowKey` holds the remote's configuration
+version, so an answer decides only a candidate whose remote holds the version the answer was asked under (Q-REPO-8380). A batch with a refused entry asks nothing (`batchFailure.add`).
 A change that shadows answers 409 `shadowing_unconfirmed` with every name, unless `Caller.ConfirmShadowing` covers each of them:
 `confirmShadowing` ([shadow_confirmation.go](../../internal/repository/shadow_confirmation.go), Q-REPO-53370) compares the value with
-the run's lists and makes the next one, which carries on what the sent one covered. The same check runs around two writes that are no configuration
+the run's lists and makes the next one, which carries on what the sent one covered. For a write that gives a remote member another
+address the repository's name and that address are part of both hashes (`shadowBase.apart`), so only a value made for that address
+confirms it (Q-REPO-8380). The same check runs around two writes that are no configuration
 update: `shadowSwitchOn` of [upstream_ops.go](../../internal/repository/upstream_ops.go) (the switch-on of well-known repositories,
 one `shadowScope` over all a **Switch all on** changes) and `claimsBaseline` of [claims.go](../../internal/repository/claims.go) (a
 claim removed or narrowed: the claim index before the write in `shadowBase.claims`, the names its patterns cover, and for a `global`

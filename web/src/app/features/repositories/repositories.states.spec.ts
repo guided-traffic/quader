@@ -375,6 +375,21 @@ describe('dialogs of repositories in a browser (R-CUR-005, R-CUR-010, R-CUR-015,
     );
   });
 
+  const notAsked = (unchecked: string[]) =>
+    openDialog(ShadowingDialog, {
+      width: '36rem',
+      data: { shadowed: [], unchecked, uncheckedUnsaved: unchecked.length, confirmation: 'b'.repeat(64) },
+    });
+
+  it('Another upstream address behind three local packages: the names not asked about and how to have them asked first (R-REPO-048)', async () => {
+    await expectState('shadowing-dialog-address', () => notAsked(['billing-api', 'customer-portal', 'invoice-renderer']));
+  });
+
+  it('Another upstream address behind 400 local packages with long names (R-REPO-048)', async () => {
+    const names = Array.from({ length: 400 }, (_, i) => `@platform-engineering/kubernetes-infrastructure-operators-${i}`);
+    await expectState('shadowing-dialog-address-many', () => notAsked(names));
+  });
+
   it('A delete that leaves the names its claims kept to other members: both lists (R-REPO-048)', async () => {
     await expectState('shadowing-dialog-delete', () =>
       openDialog(ShadowingDialog, {

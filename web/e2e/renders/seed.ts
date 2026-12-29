@@ -870,7 +870,15 @@ export async function filledFrom(admin: Api, project: string, key: string, url: 
   await expectStatus(got, [200], `read ${project}/${key}`);
   const upstream = ((await got.json()) as { remote: { url: string } }).remote.url;
   const point = async (at: string, mode: 'online' | 'offline'): Promise<void> => {
-    const res = await admin.patch(remote, { remote: { url: at, availability: { mode } } }, { 'If-Match': '*' });
+    const change = { remote: { url: at, availability: { mode } } };
+    let res = await admin.patch(remote, change, { 'If-Match': '*' });
+    // Another address of a remote behind local packages asks for their names first; the answer's confirmation makes the change (Q-REPO-8380).
+    if (res.status() === 409) {
+      const { code, confirmation } = (await res.json()) as { code?: string; confirmation?: string };
+      if (code === 'shadowing_unconfirmed' && confirmation) {
+        res = await admin.patch(`${remote}?confirmShadowing=${encodeURIComponent(confirmation)}`, change, { 'If-Match': '*' });
+      }
+    }
     await expectStatus(res, [200], `${project}/${key} at ${at}, ${mode}`);
   };
   await point(url, 'online');

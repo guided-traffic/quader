@@ -11,24 +11,32 @@ import (
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
-// confirmedChange is a change whose candidates are the same in every send; each send says what its check found.
+// confirmedChange is a change whose candidates are the same in every send; each send says what its check found. address is what a write
+// that gives a remote member another upstream address is confirmed for, empty for every other change.
 type confirmedChange struct {
-	t     *testing.T
-	cands []ShadowCandidate
+	t       *testing.T
+	cands   []ShadowCandidate
+	address string
 }
 
 func changeOver(t *testing.T, names ...string) confirmedChange {
 	t.Helper()
 	c := confirmedChange{t: t}
 	for _, n := range names {
-		c.cands = append(c.cands, ShadowCandidate{Virtual: Repository{Name: qname.Repo{Project: "it", Key: "all"}}, Name: n, Remotes: []Repository{{rid: 1}}})
+		c.cands = append(c.cands, ShadowCandidate{Virtual: Repository{Name: qname.Repo{Project: "it", Key: "all"}}, Name: n, Remotes: []Repository{{ID: "1", rid: 1}}})
 	}
 	return c
 }
 
 // at is the same change seen from a subtest.
 func (c confirmedChange) at(t *testing.T) confirmedChange {
-	return confirmedChange{t: t, cands: c.cands}
+	return confirmedChange{t: t, cands: c.cands, address: c.address}
+}
+
+// to is the change over the same candidates that gives a remote member this address.
+func (c confirmedChange) to(address string) confirmedChange {
+	c.address = address
+	return c
 }
 
 // send runs the lists of a check over the answers of its remote member (a name without one is free) with the confirmation sent, and
@@ -41,10 +49,10 @@ func (c confirmedChange) send(confirmation string, answers map[string]ShadowAnsw
 		if a == 0 {
 			a = ShadowNotServed
 		}
-		got[ShadowKey{Virtual: cd.Virtual.Name, Remote: 1, Name: cd.Name}] = a
+		got[cd.Key(cd.Remotes[0])] = a
 	}
 	shadowed, unchecked, _ := shadowLists(shadowFindings(c.cands, got))
-	return confirmShadowing(confirmation, c.cands, shadowed, unchecked)
+	return confirmShadowing(confirmation, c.address, c.cands, shadowed, unchecked)
 }
 
 // refused is a send that must be refused: the confirmation of its answer.
@@ -124,6 +132,48 @@ func TestR_REPO_048_AConfirmationOfOtherCandidatesCoversItsListsOnly(t *testing.
 		t.Error("the confirmation of the second answer confirms nothing")
 	}
 	other.refused(next, answers{"aaa-new": ShadowLate})
+}
+
+// TestR_REPO_048_AConfirmationOfAnotherAddressCountsForThatAddressAlone: the confirmation of a write that gives a remote member another
+// upstream address confirms that repository at that address, sent again, and nothing else; no value of another change or another address
+// covers its names (Q-REPO-8380, Q-REPO-53370). Unit tier, microseconds, three names.
+func TestR_REPO_048_AConfirmationOfAnotherAddressCountsForThatAddressAlone(t *testing.T) {
+	names := changeOver(t, "acme-app", "acme-db", "acme-ui")
+	moved := names.to("it/up https://elsewhere.example.org/npm/")
+	shown := answers{"acme-app": ShadowUnchecked, "acme-db": ShadowUnchecked}
+	value := moved.refused("", shown)
+	if stored, _ := moved.send(value, shown); !stored {
+		t.Error("the same change sent again: refused, want stored")
+	}
+
+	others := map[string]confirmedChange{
+		"another address":                        names.to("it/up https://third.example.org/npm/"),
+		"another repository at the same address": names.to("it/other https://elsewhere.example.org/npm/"),
+		"a change without an address":            names,
+	}
+	// One name of the two, in the other list: only the bits of the value could cover it.
+	fewer := answers{"acme-app": ShadowServed}
+	if stored, _ := moved.send(value, fewer); !stored {
+		t.Error("one of the names shown, in the other list: refused, want stored")
+	}
+	for name, other := range others {
+		for lists, now := range map[string]answers{"the same lists": shown, "one of the names": fewer} {
+			if stored, _ := other.send(value, now); stored {
+				t.Errorf("%s, %s: stored with the confirmation of the address", name, lists)
+			}
+			if stored, _ := moved.send(other.refused("", shown), now); stored {
+				t.Errorf("the address, %s: stored with the confirmation of %s", lists, name)
+			}
+		}
+	}
+
+	more := answers{"acme-ui": ShadowUnchecked}
+	next := moved.refused(value, more)
+	for _, now := range []answers{more, shown, {"acme-app": ShadowUnchecked, "acme-db": ShadowUnchecked, "acme-ui": ShadowUnchecked}} {
+		if stored, _ := moved.send(next, now); !stored {
+			t.Errorf("%v at the same address: refused, although each name was shown", now)
+		}
+	}
 }
 
 // TestR_REPO_048_AValueThatIsNoConfirmationConfirmsNothing: a value that is empty, cut, of another encoding, too long or that inflates

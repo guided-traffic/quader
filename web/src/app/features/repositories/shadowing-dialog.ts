@@ -8,13 +8,19 @@ import { groupedCount } from './upstream/upstream-package';
 /**
  * What a refusal `shadowing_unconfirmed` names (R-REPO-048, Q-REPO-502): every name whose local package would replace, in a virtual
  * repository, what a remote member or another repository's claim serves today, every name whose remote members could not be asked,
- * how many of those a remote member did not answer in time, and the confirmation that covers these names and those confirmed before.
+ * how many of those a remote member did not answer in time and how many belong to one that was not asked, and the confirmation that
+ * covers these names and those confirmed before.
  */
 export interface ShadowingData {
   readonly shadowed: readonly string[];
   readonly unchecked: readonly string[];
   /** How many of the unchecked names a remote member did not answer in time: above 0 the dialog says that a later try may check them. */
   readonly uncheckedLate?: number;
+  /**
+   * How many of the unchecked names belong to a remote member that was not asked, because the change changes its upstream settings
+   * (Q-REPO-8370, Q-REPO-8380): above 0 the dialog says how to have them asked about first.
+   */
+  readonly uncheckedUnsaved?: number;
   readonly confirmation: string;
   /** The names changed since the caller confirmed the ones shown before: the dialog says so. */
   readonly changed?: boolean;
@@ -35,11 +41,12 @@ export function shadowingOf(error: ApiError): ShadowingData | null {
   const p = error.problem;
   if (error.status !== 409 || p?.code !== 'shadowing_unconfirmed' || typeof p['confirmation'] !== 'string') return null;
   const names = (v: unknown): readonly string[] => (Array.isArray(v) ? v.filter((n): n is string => typeof n === 'string') : []);
-  const late = p['uncheckedLate'];
+  const count = (v: unknown): number => (typeof v === 'number' ? v : 0);
   return {
     shadowed: names(p['shadowed']),
     unchecked: names(p['unchecked']),
-    uncheckedLate: typeof late === 'number' ? late : 0,
+    uncheckedLate: count(p['uncheckedLate']),
+    uncheckedUnsaved: count(p['uncheckedUnsaved']),
     confirmation: p['confirmation'],
   };
 }
@@ -92,6 +99,9 @@ export function shadowingOf(error: ApiError): ShadowingData | null {
         }
         @if ((data.uncheckedLate ?? 0) > 0) {
           <p class="hint" data-testid="shadowing-late" i18n="@@shadowing.unchecked-late">A remote repository did not answer in time. Cancel and try again in a moment: these names may be checked then.</p>
+        }
+        @if (unsaved) {
+          <p class="hint" data-testid="shadowing-unsaved" i18n="@@shadowing.unchecked-unsaved">This save changes the repository's upstream settings, and an upstream is asked only with settings that are stored. To have these names asked about first: cancel, disable the repository, save, then enable it.</p>
         }
         <div class="names" [class.both]="both()" role="region" tabindex="0" aria-labelledby="shadowing-unchecked-head" data-testid="shadowing-unchecked">
           <ul>
@@ -162,6 +172,9 @@ export class ShadowingDialog {
 
   /** A switch on of a registry: the sentences name the registry, which answers beside the local packages (R-REPO-048). */
   protected readonly switchOn = this.data.action === 'switch-on';
+
+  /** A save that changes a remote's upstream settings; a switch on and a delete change none. */
+  protected readonly unsaved = (this.data.uncheckedUnsaved ?? 0) > 0 && !this.switchOn && this.data.action !== 'delete';
 
   protected readonly switchOnTitle = computed(() => {
     const name = this.data.registry;

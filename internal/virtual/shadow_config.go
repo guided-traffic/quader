@@ -298,7 +298,6 @@ func (r *Resolver) shadowQuestions(cands []repository.ShadowCandidate) []*shadow
 	at := map[string]*shadowQuestion{}
 	for _, cd := range cands {
 		for _, rem := range cd.Remotes {
-			key := repository.ShadowKey{Virtual: cd.Virtual.Name, Remote: repoID(rem), Name: cd.Name}
 			path, asks := "", false
 			if r.o.Documents != nil {
 				path, asks = r.o.Documents(rem.Format, cd.Name)
@@ -324,7 +323,7 @@ func (r *Resolver) shadowQuestions(cands []repository.ShadowCandidate) []*shadow
 				at[id] = q
 				out = append(out, q)
 			}
-			q.keys = append(q.keys, key)
+			q.keys = append(q.keys, cd.Key(rem))
 			if !slices.ContainsFunc(q.locals, func(l repository.Repository) bool { return repoID(l) == repoID(cd.Local) }) {
 				q.locals = append(q.locals, cd.Local)
 			}

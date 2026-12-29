@@ -7,6 +7,8 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
+	"fmt"
+	"hash"
 	"io"
 	"slices"
 	"strings"
@@ -20,6 +22,10 @@ import (
 // request covered. A name's bit is its position among the change's candidates, which every send computes from stored rows, so a name
 // that is listed only next time has its position already. Nothing signs the value: who may confirm may make the change, and what is
 // stored and audited is the check of the storing request.
+//
+// A value covers names, whatever change lists them. Another upstream address of a remote member is the exception (Q-REPO-8380): both
+// hashes begin with that repository's name and the address the write gives it, so the confirmation of such a change counts for that
+// repository at that address alone, and a value made for another change or another address does not cover it.
 
 const (
 	// maxShadowConfirmation bounds the encoded value, which travels in a URL and in a Terraform configuration. It holds the bits of
@@ -32,19 +38,20 @@ const (
 
 // confirmShadowing reports whether the confirmation a request sent covers every name its own check lists, and where it does not, the
 // confirmation of the refusal. Over the candidates it was made for, a value covers the names of its bits; over others (a package came
-// or went beside the change), exactly the two lists of its answer.
-func confirmShadowing(sent string, cands []ShadowCandidate, shadowed, unchecked []string) (bool, string) {
+// or went beside the change), exactly the two lists of its answer. address is the repository and the address of a write that gives
+// a remote member another one (shadowBase.address), empty for every other change: a value counts for the address it was made for.
+func confirmShadowing(sent, address string, cands []ShadowCandidate, shadowed, unchecked []string) (bool, string) {
 	if len(sent) > maxShadowConfirmation {
 		sent = ""
 	}
-	digest := shadowDigest(shadowed, unchecked)
+	digest := shadowDigest(address, shadowed, unchecked)
 	sentDigest, sentCover, _ := strings.Cut(sent, ".")
 	// Compared in constant time, as every presented value is (R-AUTH-023).
 	if subtle.ConstantTimeCompare([]byte(sentDigest), []byte(digest)) == 1 {
 		return true, ""
 	}
 	names := candidateNames(cands)
-	key := candidatesKey(names)
+	key := candidatesKey(address, names)
 	covered := decodeCover(sentCover, key, len(names))
 	all := true
 	for _, list := range [][]string{shadowed, unchecked} {
@@ -64,9 +71,20 @@ func confirmShadowing(sent string, cands []ShadowCandidate, shadowed, unchecked 
 	return false, digest
 }
 
-// shadowDigest is the SHA-256 of the names of the two lists, each list in order, in hex.
-func shadowDigest(shadowed, unchecked []string) string {
+// addressedHash is a SHA-256 that begins with the address a value is made for, and with nothing where there is none. Two NUL bytes and
+// the length stand before it, which no sequence of name records begins with: one of the digest begins with its list's letter, one of the
+// key with a name, and a stored name holds no NUL.
+func addressedHash(address string) hash.Hash {
 	h := sha256.New()
+	if address != "" {
+		_, _ = fmt.Fprintf(h, "\x00\x00%d:%s", len(address), address)
+	}
+	return h
+}
+
+// shadowDigest is the SHA-256 of the names of the two lists, each list in order, in hex, behind the address.
+func shadowDigest(address string, shadowed, unchecked []string) string {
+	h := addressedHash(address)
 	for _, n := range shadowed {
 		_, _ = h.Write([]byte("s\x00" + n + "\x00"))
 	}
@@ -86,9 +104,10 @@ func candidateNames(cands []ShadowCandidate) []string {
 	return slices.Compact(names)
 }
 
-// candidatesKey is the start of the SHA-256 of the candidates' names: a value's bits count only over the names they were made for.
-func candidatesKey(names []string) []byte {
-	h := sha256.New()
+// candidatesKey is the start of the SHA-256 of the candidates' names behind the address: a value's bits count only over the names, and at
+// the address, they were made for.
+func candidatesKey(address string, names []string) []byte {
+	h := addressedHash(address)
 	for _, n := range names {
 		_, _ = h.Write([]byte(n + "\x00"))
 	}
