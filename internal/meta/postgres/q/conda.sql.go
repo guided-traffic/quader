@@ -453,10 +453,10 @@ func (q *Queries) CondaPutBuild(ctx context.Context, arg CondaPutBuildParams) er
 }
 
 const condaPutRecord = `-- name: CondaPutRecord :exec
-INSERT INTO conda_records (item_id, repo_id, subdir, file, name, version, build, build_number, sha256, record)
+INSERT INTO conda_records (item_id, repo_id, subdir, file, name, version, build, build_number, sha256, record, facts)
 VALUES ($1::bigint, $2::bigint, $3::text, $4::text, $5::text,
         $6::text, $7::text, $8::bigint, $9::bytea,
-        $10::bytea)
+        $10::bytea, $11::bytea)
 `
 
 type CondaPutRecordParams struct {
@@ -470,6 +470,7 @@ type CondaPutRecordParams struct {
 	BuildNumber int64
 	Sha256      []byte
 	Record      []byte
+	Facts       []byte
 }
 
 // Records a stored package file as live (R-CONDA-008).
@@ -485,6 +486,7 @@ func (q *Queries) CondaPutRecord(ctx context.Context, arg CondaPutRecordParams) 
 		arg.BuildNumber,
 		arg.Sha256,
 		arg.Record,
+		arg.Facts,
 	)
 	return err
 }
@@ -929,6 +931,43 @@ func (q *Queries) CondaVersionAttributes(ctx context.Context, ids []int64) ([]Co
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const condaVersionFacts = `-- name: CondaVersionFacts :many
+SELECT facts
+FROM conda_records
+WHERE repo_id = $1::bigint AND name = $2::text AND version = $3::text AND state = 'live'
+  AND facts IS NOT NULL
+ORDER BY stored_at DESC, item_id DESC
+LIMIT 1
+`
+
+type CondaVersionFactsParams struct {
+	RepoID  int64
+	Name    string
+	Version string
+}
+
+// The facts a package version has: those of the file stored last among its live files that have any (R-CONDA-023, Q-CONDA-52490). No row
+// for a version without facts.
+func (q *Queries) CondaVersionFacts(ctx context.Context, arg CondaVersionFactsParams) ([][]byte, error) {
+	rows, err := q.db.Query(ctx, condaVersionFacts, arg.RepoID, arg.Name, arg.Version)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := [][]byte{}
+	for rows.Next() {
+		var facts []byte
+		if err := rows.Scan(&facts); err != nil {
+			return nil, err
+		}
+		items = append(items, facts)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

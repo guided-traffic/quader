@@ -92,10 +92,10 @@ func (f *Format) commitFile(ctx context.Context, tx formats.Tx, c formats.Commit
 	if err := c.Packages.SetProperties(ctx, c.Item, p.record.Properties()); err != nil {
 		return err
 	}
-	if err := st.PutRecord(ctx, tx, recordRow(c, p.cp, p.record)); err != nil {
+	if err := st.PutRecord(ctx, tx, recordRow(c, p.cp, p.record, p.about)); err != nil {
 		return err
 	}
-	if err := describeVersion(ctx, tx, st, c, vid, p.record, p.about); err != nil {
+	if err := declareVersion(ctx, tx, st, c.Packages, vid, c.Repo.ID, name, v); err != nil {
 		return err
 	}
 	if err := writeShard(ctx, tx, st, c.Repo.ID, p.cp.subdir, name, rev.ChangedAt, &f.bounds.Shard); err != nil {
@@ -120,16 +120,18 @@ func joinVersion(ctx context.Context, c formats.CommitEvent, pkg formats.Package
 	return c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{Version: v, DisplayVersion: v, LeadItem: &c.Item, CreatedBy: c.Actor})
 }
 
-// describeVersion writes what a version declares once a file of it is recorded, in the commit's transaction: the facts of the file's
-// about.json as the version's attributes, which the screens and the search read (R-CONDA-022, view.go), where the file has any; and the
-// rows of the dependencies and the runtime of the version's live files (R-CONDA-023, Store.PutVersionFacts).
-func describeVersion(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEvent, vid formats.VersionID, rec condapkg.Record, about condapkg.About) error {
-	if a := attributesOf(rec, about); a != nil {
-		if err := c.Packages.SetVersionAttributes(ctx, vid, a); err != nil {
-			return err
-		}
+// declareVersion writes what a version declares, read from its live files in the transaction that stored, removed or restored one of them
+// (R-CONDA-023): its attributes, which the screens and the search read (R-CONDA-022, view.go), as the facts of the file stored last that
+// has any (Q-CONDA-52490), none when no live file has one; and the rows of its dependencies and its runtime (Store.PutVersionFacts).
+func declareVersion(ctx context.Context, tx formats.Tx, st Store, w formats.PackageWriter, vid formats.VersionID, repoID int64, name, v string) error {
+	facts, err := st.VersionFacts(ctx, tx, repoID, name, v)
+	if err != nil {
+		return err
 	}
-	return st.PutVersionFacts(ctx, tx, int64(vid), c.Repo.ID, rec.Index.Name, rec.Index.Version)
+	if err := w.SetVersionAttributes(ctx, vid, facts); err != nil {
+		return err
+	}
+	return st.PutVersionFacts(ctx, tx, int64(vid), repoID, name, v)
 }
 
 // shardCharge is what a commit holds while it writes the shard of a name of files records, bytes together: the records as they are read

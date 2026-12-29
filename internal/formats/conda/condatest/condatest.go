@@ -26,6 +26,8 @@ type Spec struct {
 	Noarch string
 	// Depends are index.json's depends.
 	Depends []string
+	// About is info/about.json; "" stands for a summary naming the package.
+	About string
 	// Data is the content of the one file of the package, share/<name>/data.txt; "" stands for a line naming the package.
 	Data string
 	// Paths writes info/paths.json, which lists that file as conda-build does: rattler (pixi) links no package without it, conda links
@@ -52,6 +54,9 @@ func Build(s Spec) []byte {
 	if s.Data == "" {
 		s.Data = s.Name + " " + s.Version + " " + s.Build + "\n"
 	}
+	if s.About == "" {
+		s.About = `{"summary":"` + s.Name + ` for the tests."}`
+	}
 	ix := map[string]any{
 		"name": s.Name, "version": s.Version, "build": s.Build, "build_number": s.BuildNumber, "subdir": s.Subdir,
 		"depends": append([]string{}, s.Depends...), "license": "MIT", "timestamp": 1765900800000,
@@ -65,7 +70,7 @@ func Build(s Spec) []byte {
 	infos := []file{
 		{"info/index.json", index},
 		{"info/run_exports.json", []byte(`{"weak":["` + s.Name + ` >=` + s.Version + `"]}`)},
-		{"info/about.json", []byte(`{"summary":"` + s.Name + ` for the tests."}`)},
+		{"info/about.json", []byte(s.About)},
 	}
 	if s.Paths {
 		infos = append(infos, file{"info/paths.json", pathsJSON(data)})

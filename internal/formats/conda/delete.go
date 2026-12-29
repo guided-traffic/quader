@@ -140,7 +140,7 @@ func settleVersions(ctx context.Context, tx formats.Tx, st Store, e formats.Item
 			return err
 		}
 		if live > 0 {
-			if err := st.PutVersionFacts(ctx, tx, int64(r.versionID), e.Repo.ID, r.cp.file.Name, r.cp.file.Version); err != nil {
+			if err := declareVersion(ctx, tx, st, e.Packages, r.versionID, e.Repo.ID, r.cp.file.Name, r.cp.file.Version); err != nil {
 				return err
 			}
 			continue
@@ -174,14 +174,14 @@ func rewriteShards(ctx context.Context, tx formats.Tx, st Store, repoID int64, g
 }
 
 // redeclare writes what the versions of restored files declare from their live files again (R-CONDA-023).
-func redeclare(ctx context.Context, tx formats.Tx, st Store, repoID int64, files []removed) error {
+func redeclare(ctx context.Context, tx formats.Tx, st Store, e formats.ItemsEvent, files []removed) error {
 	done := map[formats.VersionID]bool{}
 	for _, r := range files {
 		if r.versionID == 0 || done[r.versionID] {
 			continue
 		}
 		done[r.versionID] = true
-		if err := st.PutVersionFacts(ctx, tx, int64(r.versionID), repoID, r.cp.file.Name, r.cp.file.Version); err != nil {
+		if err := declareVersion(ctx, tx, st, e.Packages, r.versionID, e.Repo.ID, r.cp.file.Name, r.cp.file.Version); err != nil {
 			return err
 		}
 	}
@@ -215,7 +215,7 @@ func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.I
 				return err
 			}
 		}
-		if err := redeclare(ctx, tx, st, e.Repo.ID, groups[n]); err != nil {
+		if err := redeclare(ctx, tx, st, e, groups[n]); err != nil {
 			return err
 		}
 		if _, _, err := e.Packages.BumpRevision(ctx, pkg); err != nil {

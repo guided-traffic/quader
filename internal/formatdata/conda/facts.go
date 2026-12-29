@@ -210,6 +210,19 @@ func (s *Store) PutVersionFacts(ctx context.Context, tx meta.Tx, versionID, repo
 	return dependents.Put(ctx, qs, versionID, Dependencies(recs))
 }
 
+// VersionFacts implements the port.
+func (s *Store) VersionFacts(ctx context.Context, tx meta.Tx, repoID int64, name, ver string) ([]byte, error) {
+	var out []byte
+	err := s.run(ctx, tx, func(qs *q.Queries) error {
+		rs, err := qs.CondaVersionFacts(ctx, q.CondaVersionFactsParams{RepoID: repoID, Name: name, Version: ver})
+		if len(rs) > 0 {
+			out = rs[0]
+		}
+		return err
+	})
+	return out, err
+}
+
 // VersionAttributes implements the port.
 func (s *Store) VersionAttributes(ctx context.Context, versionIDs []int64) (map[int64][]byte, error) {
 	out := make(map[int64][]byte, len(versionIDs))

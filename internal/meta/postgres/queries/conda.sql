@@ -10,10 +10,10 @@ WHERE repo_id = sqlc.arg(repo_id)::bigint AND subdir = sqlc.arg(subdir)::text AN
 
 -- name: CondaPutRecord :exec
 -- Records a stored package file as live (R-CONDA-008).
-INSERT INTO conda_records (item_id, repo_id, subdir, file, name, version, build, build_number, sha256, record)
+INSERT INTO conda_records (item_id, repo_id, subdir, file, name, version, build, build_number, sha256, record, facts)
 VALUES (sqlc.arg(item_id)::bigint, sqlc.arg(repo_id)::bigint, sqlc.arg(subdir)::text, sqlc.arg(file)::text, sqlc.arg(name)::text,
         sqlc.arg(version)::text, sqlc.arg(build)::text, sqlc.arg(build_number)::bigint, sqlc.arg(sha256)::bytea,
-        sqlc.arg(record)::bytea);
+        sqlc.arg(record)::bytea, sqlc.narg(facts)::bytea);
 
 -- name: CondaSetState :many
 -- Moves the record of an item to the trash or back (R-CONDA-011); returns the record it changed.
@@ -197,6 +197,16 @@ SELECT record
 FROM conda_records
 WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text AND state = 'live'
 ORDER BY subdir, file;
+
+-- name: CondaVersionFacts :many
+-- The facts a package version has: those of the file stored last among its live files that have any (R-CONDA-023, Q-CONDA-52490). No row
+-- for a version without facts.
+SELECT facts
+FROM conda_records
+WHERE repo_id = sqlc.arg(repo_id)::bigint AND name = sqlc.arg(name)::text AND version = sqlc.arg(version)::text AND state = 'live'
+  AND facts IS NOT NULL
+ORDER BY stored_at DESC, item_id DESC
+LIMIT 1;
 
 -- name: CondaVersionsRecords :many
 -- The records of the live files of the given package versions, for the task describe's reading of their runtime and dependencies

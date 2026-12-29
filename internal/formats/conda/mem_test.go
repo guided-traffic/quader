@@ -320,6 +320,19 @@ func (t *twin) PutVersionFacts(_ context.Context, _ formats.Tx, versionID, repoI
 	return nil
 }
 
+// VersionFacts reads the records in the order they were put, the last one first.
+func (t *twin) VersionFacts(_ context.Context, _ formats.Tx, repoID int64, name, version string) ([]byte, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, id := range slices.Backward(t.order) {
+		r, ok := t.records[id]
+		if ok && r.RepoID == repoID && r.Name == name && r.Version == version && r.State == rows.StateLive && r.Facts != nil {
+			return r.Facts, nil
+		}
+	}
+	return nil, nil
+}
+
 func (t *twin) VersionAttributes(_ context.Context, versionIDs []int64) (map[int64][]byte, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()

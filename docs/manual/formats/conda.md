@@ -41,6 +41,9 @@ EOF
 None of the three clients uploads to a channel; a publish is a `PUT` of the `.conda` or `.tar.bz2` file. **Upload package** on a local
 repository's page does the same: it asks for the file and its **Subdir** (`noarch`, `linux-64` …: the folder conda-build wrote it into).
 
+A version's summary, license and links are those of the file published last. When that file is deleted, the version shows those of the file
+before it, and the deleted file's again once it is restored from the trash.
+
 ## Create a repository
 
 **New Conda repository** asks the class and the key. A key cannot be one of conda's subdirs (`noarch`, `linux-64` …): conda would read the

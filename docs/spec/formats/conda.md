@@ -314,7 +314,8 @@ Priority: **P2** · Covers: PKG-CONDA-010
 Status: **Built** (CONDA-4: the model, [record.go](../../../internal/formats/conda/condapkg/record.go), unit
 `TestR_CONDA_005_*`; CONDA-6: the row of `conda_records` written at the commit and the properties set on the file,
 [hooks.go](../../../internal/formats/conda/hooks.go); CONDA-11: the facts of `about.json` kept as the version's attributes,
-[about.go](../../../internal/formats/conda/condapkg/about.go), and the dependencies read from the records (R-CONDA-023);
+[about.go](../../../internal/formats/conda/condapkg/about.go), GAP-60: and with the file's row (Q-CONDA-52490), and the dependencies read from
+the records (R-CONDA-023);
 SRF-CONDAPLACE-1: no address at any depth, [address.go](../../../internal/formats/conda/condapkg/address.go)).
 
 The record of a file is what the indexes list for it (CEP-36): the members of `index.json` as the file holds them (`name`, `version`,
@@ -1085,7 +1086,7 @@ CONDA-11: the match spec, [spec.go](../../../internal/formats/conda/version/spec
 (Q-CONDA-60), the extractors of the runtime and the dependencies, [facts.go](../../../internal/formatdata/conda/facts.go), written at a
 commit, a removal that leaves files and a restore, and read again by the task describe; unit `TestR_CONDA_023_*`, `TestR_VULN_038_*` and
 `TestR_API_086_*` of `formatdata/conda`, the kit's check 11. GAP-60: parentheses, the build after a version and a pattern's runtime
-(Q-CONDA-52480).
+(Q-CONDA-52480), a version's facts after a removal and a restore (Q-CONDA-52490), integration `condalocal`.
 
 - **Advisories**: none (Q-CONDA-19). OSV has no ecosystem of conda [V-live]; a conda package of a Python distribution is not that
   distribution's PyPI release (other files, other patches, other builds), so Quader matches no PyPI advisory to it. A version's grade is
@@ -1103,6 +1104,8 @@ commit, a removal that leaves files and a restore, and read again by the task de
   read by conda's match-spec grammar for a version (`>=1.2,<2`, `1.2.*`, `1.2|1.4`, `(<1.20|>=1.26),!=1.27`, a build part ignored);
   `DependencyRanges` answers `RangeHolds` for a candidate inside, `RangeOutside` outside, unknown for a spec that is not read (H-4150). A
   virtual package (`__glibc`) is no dependency; `constrains` name none (Q-CONDA-62).
+- **The facts** of a version (R-CONDA-022) are those of the file stored last among its live files whose `about.json` has any, after a
+  publish, a removal and a restore alike; none when no live file has one (Q-CONDA-52490).
 - **Cleanup rules** read the order of R-CONDA-003; `VersionLiner` gives major, minor, patch from the first three components after the
   epoch, `0` for a missing one or one that starts with a letter; a version with an epoch is in the line `epoch <n>` (Q-CONDA-60). No
   version is protected by the format. Quotas count every stored file and shard row.
@@ -2121,7 +2124,8 @@ Context: pixi reads `.netrc` as conda and mamba do and sent its Basic before any
 ### Q-CONDA-62 · about.json's facts are the version's attributes; its dependencies are the union of its files' depends
 
 Status: **Decided by the development agent** on 2026-12-17 (package CONDA-11) — selected from the options below; it stands until the
-owner objects. Built: `describeVersion` of [hooks.go](../../../internal/formats/conda/hooks.go), `attributesOf` and `describe` of
+owner objects. Which file's facts the version has, and where each file's are kept: Q-CONDA-52490. Built: `declareVersion` of
+[hooks.go](../../../internal/formats/conda/hooks.go), `attributesOf` and `describe` of
 [view.go](../../../internal/formats/conda/view.go), `Dependencies` and `PutVersionFacts` of
 [facts.go](../../../internal/formatdata/conda/facts.go).
 
@@ -2129,13 +2133,13 @@ Context: a version is every file of its name and version (Q-CONDA-33); each file
 
 | Option | For | Against |
 |---|---|---|
-| (a) The facts of a file's `about.json` (summary, description, license, home, `dev_url`, `doc_url`, each bounded, a link only `http` or `https`) are written into the version's `attributes` by the commit of a file that has any, index.json's license before about.json's; the files are read from `conda_records` at the page; the dependencies and the runtime are read from the live files' records at a commit, a removal that leaves files and a restore (chosen) | No migration; the search reads the summary from the attributes as Cargo's reads its description; the rows follow the files the indexes list | A removal leaves the facts of the file that wrote them last (H-4151) |
+| (a) The facts of a file's `about.json` (summary, description, license, home, `dev_url`, `doc_url`, each bounded, a link only `http` or `https`) are written into the version's `attributes`, index.json's license before about.json's; the files are read from `conda_records` at the page; the dependencies and the runtime are read from the live files' records at a commit, a removal that leaves files and a restore (chosen) | No migration; the search reads the summary from the attributes as Cargo's reads its description; the rows follow the files the indexes list | One file speaks for the version |
 | (b) A table of facts per file | Each file's own facts | A migration and a join for every list |
 
 The dependencies are the names and version parts of the files' `depends`, each once; a virtual package (`__glibc`, a name CEP-26 refuses)
 is none, and `constrains` name none: they bound a package another dependency brings.
 
-**Choice:** (a). **Applied in the spec:** R-CONDA-005, R-CONDA-022, R-CONDA-023; H-4151.
+**Choice:** (a). **Applied in the spec:** R-CONDA-005, R-CONDA-022, R-CONDA-023.
 
 ### Q-CONDA-63 · channel_alias is the repository's address cut by the template function `formatbase`
 
@@ -2993,6 +2997,32 @@ The text of a dependency stays as the package writes it, on the screens too. The
 
 **Applied in the spec:** R-CONDA-023, Q-CONDA-59; narrows H-4150.
 
+### Q-CONDA-52490 · A version has the facts of its newest live file that has any, and each file's are kept with its record
+
+Status: **Decided by the development agent on 2026-12-29** (package GAP-60) — selected from the options below; it stands until the owner
+objects. It settles for Q-CONDA-62 which file speaks for the version. **Built:** `declareVersion` of
+[hooks.go](../../../internal/formats/conda/hooks.go), `VersionFacts` of [facts.go](../../../internal/formatdata/conda/facts.go), the column
+`facts` of `conda_records` ([00399_conda_file_facts.sql](../../../internal/meta/postgres/migrations/00399_conda_file_facts.sql)).
+
+Context: the commit of a file with facts wrote them over the version's, and nothing kept a file's own: a removed file's summary, license and
+links stayed on the page and in the search, and a restored file's did not come back.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A column of the file's row; a commit, a removal and a restore write the version's attributes from the live file stored last that has facts (chosen)** | One rule for the three; the lists and the search read the version alone, as before | A file's description, at most 16 KiB, is stored once more per file |
+| (b) The files left are opened again at a removal | Nothing more is stored | A removal of many files reads as many packages from the storage inside its transaction |
+| (c) The facts go into the stored record | No column | The record is what an index lists of the file, and `about.json` is no part of it (CEP-36) |
+
+**Choice:** (a).
+
+| After | The version has the facts of |
+|---|---|
+| A publish or a remote's fill | the file stored, or the one before it when the file has none |
+| A removal, to the trash or for good | the newest of the files left; none when no file left has any |
+| A restore | the restored file, unless a file stored after it has its own |
+
+**Applied in the spec:** R-CONDA-005, R-CONDA-023, Q-CONDA-62; closes the gap of a version's facts after a removal.
+
 ## What this does not cover
 
 ### H-4041 · A client without shards reads a large remote's classic index whole
@@ -3132,13 +3162,6 @@ Component: the match spec (R-CONDA-023, Q-CONDA-52480). Subject: a dependency wh
 that is no `.*` at its end (`>1.12*`, `==2.7.*.*`), a regular expression (`^…$`) or conditions in brackets (`[build_number=">=1"]`). Live.
 Its range answers unknown, so "Used by" cannot say whether a version lies inside it, and a version whose `python` is such a spec declares no
 runtime. What makes it real: a recipe that writes one; a few of conda-forge's do.
-
-### H-4151 · The facts of about.json are those of the last file that had any
-
-Component: the version's attributes (R-CONDA-023, Q-CONDA-62). Subject: a version whose files' `about.json` differ. Live with CONDA-11.
-The commit of a file with facts writes them over the version's; removing that file leaves them, and restoring an older one does not bring
-its own back. What makes it real: builds of one version whose summaries or licences differ; the next publish of the version writes them
-again.
 
 ### H-4955 · A member Quader does not check can keep pixi from a package
 

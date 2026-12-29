@@ -14,8 +14,8 @@ import (
 )
 
 // The package screens of the format (R-CONDA-022): a version row is keyed by its version as written and ordered by conda's order
-// (R-CONDA-003), and described by the facts of its files' about.json, which a commit keeps as the version's attributes, and on its page
-// by its live files.
+// (R-CONDA-003), and described by the facts of a file's about.json, kept as the version's attributes (declareVersion), and on its page by
+// its live files.
 //
 //	summary  about.json's summary
 //	details  + the license (index.json's, else about.json's); kind "conda-package"; home, source and documentation (about.json's home,
@@ -94,12 +94,12 @@ func (viewAdapter) Find(ctx context.Context, ports formats.DataPorts, f formats.
 	return out, err
 }
 
-// attributes are a version's attributes as a commit writes them: the facts of about.json (condapkg.About), the license index.json names
+// attributes are a version's attributes as a file gives them: the facts of about.json (condapkg.About), the license index.json names
 // in place of about.json's.
 type attributes = condapkg.About
 
-// attributesOf are the attributes a file gives its version, nil for a file whose about.json gave no fact: such a file leaves the facts
-// another file of the version gave.
+// attributesOf are the attributes a file gives its version, nil for a file whose about.json gave no fact: the version then has those of
+// another of its files.
 func attributesOf(rec condapkg.Record, about condapkg.About) json.RawMessage {
 	if about.Empty() {
 		return nil

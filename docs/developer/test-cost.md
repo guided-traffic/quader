@@ -8997,7 +8997,7 @@ had before included.
 No integration case, no client and no end-to-end case. With 25 formats nothing grows: the engine labels and compares what it keeps alike for
 every format.
 
-## 473. What the match spec of Conda adds (GAP-60, 2026-12-29)
+## 473. What the match spec and a version's facts of Conda add (GAP-60, 2026-12-29)
 
 Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
 
@@ -9005,6 +9005,7 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 |---|---|---|---|---|
 | Unit, `internal/formats/conda/version` | `TestR_CONDA_023_ASpecIsWrittenWithoutItsParentheses`, twelve rows more in `TestR_CONDA_023_AVersionSpecIsReadAsCondaReadsIt` | under 0.01 s | literals of at most 256 bytes | none measurable |
 | Unit, `internal/formatdata/conda` | five rows more in `TestR_VULN_038_ACondaVersionDeclaresThePythonOfItsFiles` | under 0.01 s | literals | none measurable |
-| Unit, `internal/formats/conda` | `TestR_CONDA_002_NoKeyIsTheStartOfACredential` | under 0.01 s | literals | none measurable |
+| Unit, `internal/formats/conda` | `TestR_CONDA_023_AVersionTellsWhatItsNewestFileWithFactsTells`, `TestR_CONDA_002_NoKeyIsTheStartOfACredential` | 0.01 s together | three packages of under a kilobyte | none measurable |
+| Integration, `condalocal` | one case more: two publishes, a delete, a restore | 0.17 s | two packages of under a kilobyte | none measurable |
 
-No client and no end-to-end case. With 25 formats nothing grows: the match spec is Conda's own.
+No client and no end-to-end case. With 25 formats nothing grows: the match spec and the facts are Conda's own.

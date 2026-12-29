@@ -245,6 +245,31 @@ func TestR_CONDA_002_R_CONDA_008_To_R_CONDA_011_AChannelOfOneRepository(t *testi
 			t.Fatalf("the dependents of zlib-extra 1.3.1: %d %s", d.Status, d.Body)
 		}
 	})
+	t.Run("R_CONDA_023 a version's facts are those of its newest live file, after a removal and a restore too", func(t *testing.T) {
+		e := e.at(t)
+		summary := func(when, want string) {
+			t.Helper()
+			if got := e.st.Text(`SELECT COALESCE(pv.attributes ->> 'summary', '') FROM package_versions pv JOIN packages p ON p.id = pv.package_id
+				JOIN repositories r ON r.id = p.repo_id WHERE r.key = $1 AND p.name = 'acme-facts'`, repo); got != want {
+				t.Errorf("%s: the summary is %q, want %q", when, got, want)
+			}
+		}
+		var last string
+		for i, text := range []string{"Built first.", "Built last."} {
+			s := condatest.Spec{Name: "acme-facts", Version: "1.0", Build: fmt.Sprintf("h%d_0", 1-i), Noarch: "generic", About: `{"summary":"` + text + `"}`}
+			last = "noarch/" + condatest.FileName(s)
+			status(t, e.put(e.tokA, last, condatest.Build(s)), http.StatusCreated, "")
+		}
+		summary("both files", "Built last.")
+		if a := e.st.Do(e.r, http.MethodDelete, items+url.QueryEscape(last), e.tokA, nil); a.Status != http.StatusNoContent {
+			t.Fatalf("the delete: %d %s", a.Status, a.Body)
+		}
+		summary("the last file in the trash", "Built first.")
+		if a := e.st.Do(e.r, http.MethodPost, "/api/v1/trash-can/restorations", e.admin, map[string]any{"operationId": e.operation()}); a.Status != http.StatusOK {
+			t.Fatalf("the restore: %d %s", a.Status, a.Body)
+		}
+		summary("the last file restored", "Built last.")
+	})
 	t.Run("R_REPO_002 the format list names the subdirs a key cannot be, and a create of one is refused with the same reason", func(t *testing.T) {
 		e := e.at(t)
 		l := e.st.Do(e.r, http.MethodGet, "/api/v1/formats", e.tokC, nil)

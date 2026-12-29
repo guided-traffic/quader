@@ -23,7 +23,10 @@ type Record struct {
 	// SHA256 is the file's digest, by which a second upload of the path is told apart (Q-CONDA-6).
 	SHA256 [32]byte
 	// JSON is the record in the form Stored (condapkg.Record.JSON): compact, keys sorted, run_exports included.
-	JSON  []byte
+	JSON []byte
+	// Facts are the attributes the file gives its version, nil for a file whose about.json has no fact (Q-CONDA-52490): written by PutRecord,
+	// read by VersionFacts alone.
+	Facts []byte
 	State string
 }
 

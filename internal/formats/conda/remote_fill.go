@@ -154,8 +154,8 @@ func fillProperties(rec condapkg.Record, unverified bool) map[string]string {
 
 // commitFill records a package file a remote stored (R-CONDA-014), so that the screens, the cleanup and the catalogue see a remote's
 // versions as a local's: the name's package row lock first, the version created or joined (Q-CONDA-33), the file's properties, its
-// record from the stored bytes and the version's facts (describeVersion). A remote claims nothing, publishes nothing and writes no shard: its indexes are its upstream's. A shard
-// becomes an item and nothing else.
+// record from the stored bytes and what its version declares (declareVersion). A remote claims nothing, publishes nothing and writes no
+// shard: its indexes are its upstream's. A shard becomes an item and nothing else.
 func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	cp, ok := parsePath(c.Path.Path)
 	switch {
@@ -191,17 +191,18 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	if err := c.Packages.SetProperties(ctx, c.Item, fillProperties(fp.record, fp.unverified)); err != nil {
 		return err
 	}
-	if err := st.PutRecord(ctx, tx, recordRow(c, fp.cp, fp.record)); err != nil {
+	if err := st.PutRecord(ctx, tx, recordRow(c, fp.cp, fp.record, fp.about)); err != nil {
 		return err
 	}
-	return describeVersion(ctx, tx, st, c, vid, fp.record, fp.about)
+	return declareVersion(ctx, tx, st, c.Packages, vid, c.Repo.ID, name, v)
 }
 
-// recordRow is the data port's row of the file a commit stored.
-func recordRow(c formats.CommitEvent, cp condaPath, rec condapkg.Record) rows.Record {
+// recordRow is the data port's row of the file a commit stored: its record and the facts it gives its version.
+func recordRow(c formats.CommitEvent, cp condaPath, rec condapkg.Record, about condapkg.About) rows.Record {
 	ix := rec.Index
 	return rows.Record{
 		ItemID: c.Item.ID, RepoID: c.Repo.ID, Subdir: cp.subdir, File: cp.file.String(), Name: ix.Name, Version: ix.Version,
-		Build: ix.Build, BuildNumber: ix.BuildNumber, SHA256: rec.SHA256, JSON: rec.JSON(), State: rows.StateLive,
+		Build: ix.Build, BuildNumber: ix.BuildNumber, SHA256: rec.SHA256, JSON: rec.JSON(),
+		Facts: attributesOf(rec, about), State: rows.StateLive,
 	}
 }

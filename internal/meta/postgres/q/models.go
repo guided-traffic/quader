@@ -1144,6 +1144,7 @@ type CondaRecord struct {
 	Record      []byte
 	StoredAt    pgtype.Timestamptz
 	State       string
+	Facts       []byte
 }
 
 type CondaShard struct {

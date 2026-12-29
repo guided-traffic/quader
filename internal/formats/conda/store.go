@@ -61,7 +61,10 @@ type Store interface {
 	// PutVersionFacts writes in tx the rows of what a package version declares, read from the live records of its name and version in
 	// the repository: the packages its files depend on and the Python they need (R-CONDA-023, internal/formatdata/conda facts.go).
 	PutVersionFacts(ctx context.Context, tx formats.Tx, versionID, repoID int64, name, version string) error
-	// VersionAttributes reads the attributes of package versions by their ids: the facts of about.json a commit kept (R-CONDA-022).
+	// VersionFacts reads in tx the facts of the file stored last among the live files of a name and version that have any
+	// (rows.Record.Facts, Q-CONDA-52490); nil for none.
+	VersionFacts(ctx context.Context, tx formats.Tx, repoID int64, name, version string) ([]byte, error)
+	// VersionAttributes reads the attributes of package versions by their ids: the facts the hooks keep of its files (R-CONDA-022).
 	VersionAttributes(ctx context.Context, versionIDs []int64) (map[int64][]byte, error)
 	// ViewFiles reads the live files of package versions for a version's page (R-CONDA-022): by version, subdir and file name, each
 	// with its stored record, when it was stored and whether it is unverified (Q-CONDA-41).

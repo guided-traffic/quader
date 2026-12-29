@@ -131,7 +131,7 @@ func (s *Store) Record(ctx context.Context, tx meta.Tx, repoID int64, subdir, fi
 func (s *Store) PutRecord(ctx context.Context, tx meta.Tx, r rows.Record) error {
 	arg := q.CondaPutRecordParams{
 		ItemID: r.ItemID, RepoID: r.RepoID, Subdir: r.Subdir, File: r.File, Name: r.Name, Version: r.Version, Build: r.Build,
-		BuildNumber: r.BuildNumber, Sha256: r.SHA256[:], Record: r.JSON,
+		BuildNumber: r.BuildNumber, Sha256: r.SHA256[:], Record: r.JSON, Facts: r.Facts,
 	}
 	return s.run(ctx, tx, func(qs *q.Queries) error { return qs.CondaPutRecord(ctx, arg) })
 }
