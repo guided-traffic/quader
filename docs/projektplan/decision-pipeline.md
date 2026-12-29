@@ -36,8 +36,9 @@ Each stage is an agent of its own. None builds.
 2. **The architect judges anew and decides.** It reads the options, weighs the developer's view and gives the verdict:
    the favourite, another option or a form of its own, with the reason in a few sentences. "It depends" is no verdict.
    Its part is kept small: it judges, it does not do the work. It reads in the code only what a verdict turns on, and
-   takes no claim for verified that it rests a verdict on. A round holds no more questions than one short sitting
-   decides; a larger group is cut.
+   takes no claim for verified that it rests a verdict on. Questions that hang together are put to it as one catalogue, also
+   a large one, where deciding them side by side suggests itself or gives the product one consistent answer; questions
+   that share nothing are not heaped into one sitting.
 3. **The senior developer turns the verdict into frames.** For every package to build it writes the frame a builder
    works from: what is built, the rule's text and the page sentences, the tests, what the package comes after, what is
    not verified. Where a verdict cannot be built as given, the question goes back to the architect

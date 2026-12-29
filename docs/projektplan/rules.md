@@ -332,11 +332,18 @@ landed like code (its blocks are inputs of tests). Nothing is landed into the ma
   test, documentation, hardening) is mended before the package lands and is no row. A package leaves nothing behind: what its
   frame names is built, or the frame is cut smaller before the build. A find that rests on reading alone becomes a row only
   after a failing test or a run shows it. A bug or a security find that is shown stays a row, whatever its weight.
+- **Small packages are built together** (the owner, 2026-12-29): no builder's slot, gate and pipeline for one small package
+  alone. A bundle is 10 to 14 hours of building by the packages' sizes, 16 at most, and has at most six members of one
+  subsystem, built one after another in one worktree, each a commit of its own; the slow gates run once, on the last commit. At
+  most one member brings a migration and two change a screen. What must not be built side by side stands in one bundle in its
+  order; what must not land together does not. A member that does not hold is left out.
+- **The repair of a red CI run is a subagent's work** (the owner, 2026-12-30): it reads the logs, finds the cause and mends it.
+  The development agent coordinates.
 - **Nothing binding lives outside git** (the owner, 2026-12-08, before a week away from his office: "Leider haben wir einen Haufen
   lokale Memory-Files die du dir angelegt hast, einen .dev-Ordner der nicht eingecheckt wird und docs/projektplan ist auch nicht
   aufgeräumt. Du musst mir helfen, dass Repo so zu gestalten, dass ich über mein MacBook die Entwicklung fortsetzen kann."): a rule,
   a plan an open item depends on, or a script a gate runs is committed (rules here, plans as spec or plan pages, scripts under
   `hack/`). `.dev/` holds only what may be lost: logs, scratch, stack state.
 - **Report to the owner** in German, short: what was built, how it was verified (runs, tests), the decisions taken (IDs), what
-  is open, what needs him. Asked where things stand, the answer begins with the count of the [gaps plan](plans/gaps-plan.md)
-  (2026-12-27).
+  is open, what needs him. Asked where things stand, the answer begins with the number of packages of the
+  run that are still open (2026-12-29); [open.md](open.md#1--next-in-this-order) begins with it too.

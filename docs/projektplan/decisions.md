@@ -3,7 +3,217 @@
 The owner's words that decide open or recent work and have no decision block of their own in the [spec](../spec/README.md).
 Every other answer of his stands, verbatim and dated, in the decision block of the spec page it decides, with its row in
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
-An entry whose result reaches the spec moves there and is deleted here.
+An entry whose result reaches the spec moves there and is deleted here. What the [decision pipeline](decision-pipeline.md) decided
+without him stands here the same way until its package writes the decision block; those entries say so in their title.
+
+## 2026-12-29 · What the decision pipeline decided: the questions that waited for the owner
+
+The questions that were open on the evening of 2026-12-29 went through the [decision pipeline](decision-pipeline.md), grouped by
+the code they share. The entries down to the one on the renders and the pipeline say what each got; he can reverse any of them.
+What is built stands as a package in [the queue](plans/security-fixes-plan.md#the-order-of-the-follow-ups).
+
+- **Is a clean file refused once its last check has failed?** No where the scanner failed, yes where the stored bytes are at
+  fault: a broken scanner would otherwise stop downloads of files that were found clean (SRF-CLEANFAILED-1).
+- **Does a client's audit name the advisories of versions copied from an upstream?** Yes; the versions the installation
+  published itself stay withheld, which is what his rule of 2026-12-02 protects (SRF-AUDITCOPIED-1).
+- **The bound of the entries of a Maven package:** the one Go modules have, at once, without a measurement; Cargo's and
+  Composer's wait for his contact (SRF-MAVENENTRIES-1).
+- **Does a Go remote keep the checksum database's proofs?** Not built: a build whose `go.sum` is complete asks nothing. H-3385
+  stays and will name what would narrow it.
+- **Does a rule hold a package back for its install scripts?** Not built now: it is a condition of the curation policies he
+  parked, which come with a dry run and a waiver, and a version's page shows the fact already.
+- **Does a screen list a repository's links?** Yes, a closed section "Shared links" on its page (SRF-LINKSOFREPO-1).
+- **Is a name that a person has confirmed asked about again?** Yes, at every enabling, because the upstream may have changed
+  since; the lasting form of "this name is ours" is the claim.
+- **The line a signing library writes past the log:** nothing is built. It is a fixed text without data, the manual describes
+  it, and it goes with the library's release that drops it.
+- **Are the two names of an official image one image?** For a remote of Docker Hub alone, never for a virtual repository as a
+  whole, so a stored pattern keeps its meaning when a member is added (Q-OCI-29060).
+- **May Quader ask a new upstream address for the names of local packages before it is stored?** No, as built: no local name
+  goes to a host nobody confirmed (Q-REPO-8380).
+- **The bound on what the evaluation adds to a publish (V-4):** it stays. A push counts the round trips, which shows a second
+  one at once, and the nightly gates the median; the p99 is written down (SRF-TAILGATES-1).
+- **Does GAP-64 wait for the measurement of the image proxy?** No; H-2497 stays as it is written.
+- **Eight small rows:** closed. A CRAN package with a path too long for its archive waits for a real one; a sync run that ran
+  twice may count twice, and the metric says so; a pickle compressed with zstd stays in H-3062; one platform of a gem alone was
+  decided before (Q-GEMS-12791); the second probe of Hex errs on the safe side; a claim of every name is a rare act; the count
+  of a Conda merge is in the job's log; and a restore into a full Alpine directory ends whole and names the files at the second
+  try.
+- **Failures seen once** go into one bounded table with the documentation pass, and a second occurrence makes a package of it.
+
+## 2026-12-29 · What the decision pipeline decided: the shadowing check
+
+How a first upload and a configuration change compare local names with an upstream's.
+
+- **How old may a stored index be?** One that is due is renewed before the check says that a name is not served, for all six
+  formats in one package, so that no format is weaker than another; between a renewed release and its reading the names read
+  before decide (SRF-SHADOWINDEXAGE-1).
+- **What does a `403` for a folder say?** With a proof that the folder is not there it settles the folder, without one it stays
+  open (SRF-SHADOWFORBIDDEN-1).
+- **What does a confirmation cover?** The names in front of what they were shown in front of, and nothing beyond
+  (SRF-SHADOWCONFIRMCHANGE-1).
+- **Two changes of one virtual repository at the same moment:** checked one after the other, so that the second sees the first
+  (SRF-SHADOWTWOCHANGES-1).
+- **One question for many names:** the names of a Conda index are kept by its digest; the format contract does not change for it
+  (SRF-SHADOWCONFIGBATCH-1).
+- **An upstream that refuses one form of an index:** the other form is read (SRF-INDEXFORMREFUSED-1).
+- **A list that is replaced while the names are read:** nothing is built; the answer was right at a moment inside the check.
+- **A name that was local before the upstream listed it:** nothing is built; the local package keeps its name by design, and
+  H-10 says so.
+- **Whose share do the check's fetches count toward?** Nobody's: they are the installation's own reads, bounded per remote
+  (H-5150).
+
+## 2026-12-29 · What the decision pipeline decided: names, folders and the rules of virtual repositories
+
+What a remote's folders and a repository's patterns mean.
+
+- **Where does an Alpine remote name its tree's folders?** In a setting of its own beside what a mirror keeps whole, because the
+  one list had two meanings; the connection test offers likely ones (SRF-APKDIRSETTING-1).
+- **Does a Conda remote get such a list?** No: a list a person fills can silently shorten what a first upload is compared with.
+- **Do a virtual repository's own patterns apply to its merged lists and its search?** Yes, in the core and for every format
+  (SRF-VIRTEXCLUDETERM-1).
+- **A claim on one name of an official image:** holds for the Docker Hub member under both names, by one lookup for every reader
+  (SRF-SPELLEDCLAIM-1).
+- **A Conda lookup that meets a refused folder** goes on with the next (SRF-CONDALOOKUP-1).
+- **A merged Alpine index that grows too large** is not foreseen at the upload: a sum there would make one repository depend on
+  its neighbours and tell how full they are. The plain index and every package stay served.
+- **The names of Composer's filter lists and of a virtual VS Code repository's own extensions:** an accepted limit; they name no
+  package a caller may not see through.
+
+## 2026-12-29 · What the decision pipeline decided: remotes, mirrors and upstream addresses
+
+What happens around a fetch and a changed address.
+
+- **Who gets a freed fetch slot?** The request that has waited longest and can run (SRF-SLOTQUEUEORDER-1).
+- **A stored document after another upstream address:** it carries the address it was read from, and only that address renews it
+  (SRF-ADDRREVALIDATE-1). The time a document states orders the documents of one address alone; across addresses the time of the
+  fetch decides.
+- **A mirror's pass after another address:** begins anew, whole and at once (SRF-PASSROWHELD-1).
+- **A part far into a file on another replica:** waits for the running fetch as long as that moves (SRF-PARTFOLLOWS-1), after
+  the fetch of a staged file has a pace no client sets (SRF-STAGEDPACE-1).
+- **A download that begins between the last byte of a fetch and its commit:** fetches the file itself, as today; waiting would
+  trade its first byte for a silence.
+- **A mirror restored without its list of folders:** stays enabled and reports the difference (Q-REPO-8300).
+- **Is a stored secret bound to its destination?** No: who writes the database is trusted. It is bound to its repository and
+  field, and a test keeps its opening at two places.
+- **H-4742, a take-over that begins again:** the heading stays; a measured share of the upstream's traffic comes before any
+  change.
+
+## 2026-12-29 · What the decision pipeline decided: repository changes, copies and pass-through
+
+The order of locks, and what a copy asks and records.
+
+- **A change of one well-known repository** holds the repository first and reads then (SRF-SINGLEPATHREADLOCK-1); the two orders
+  of its locks meet in no state a save allows, and a test keeps it so.
+- **Five places that hold a repository's row in share:** all stay; a save may change something under each.
+- **Does a copy fetch a version it refuses?** No, it asks the target first (SRF-COPYFETCHORDER-1). A question that is asked for
+  a screen is recorded as no refusal; the two records of a copy stay, since each decides by the rights of its time.
+- **Which remotes can pass artifacts through?** The seven formats that cannot yet get it; one that cannot do it says why
+  (SRF-PASSTHROUGH-1, SRF-PASSTHROUGH-2). A file a format fetches for itself is nobody's download (SRF-OWNFETCHCOUNT-1).
+- **What does the metric of the shadowing check count?** Checks, not names; its description says so and nothing alerts on it.
+- **Are the rows of deleted versions pruned?** No: they keep a number from coming back with other bytes, which a lock file
+  relies on. The question opens again with a measured package of tens of thousands of such rows.
+- **First publishes into one repository** share their checks and raise the version last; that is built (Q-REPO-624).
+
+## 2026-12-29 · What the decision pipeline decided: signatures and trust
+
+What is trusted, and what says so.
+
+- **A change of a shipped trust anchor** is recorded and journaled as any other (SRF-TRUSTRELEASEEVENT-1), and the event of a
+  changed anchor says whether it narrows trust (SRF-ANCHORFEED-1).
+- **A shipped anchor that was switched off** stays off after a restore (SRF-SHIPPEDOFFREPLAY-1).
+- **A signature's hint** orders the keys; a key that verifies wins, across the installation's and a project's keys
+  (SRF-SIGHINTSAME-1).
+- **The generation of RSA keys** has a bound of half a replica's processors, so that the rest of it goes on (SRF-KEYGENBOUND-1).
+- **A signature that found no key** is checked again when a remote with keys attaches it for the first time (with
+  SRF-UPSTREAMKEYSRECHECK-1).
+- **While public roots are held out of use after a restore,** their refresh is asked for every hour (SRF-TRUSTREFRESHRETRY-1);
+  the hold ends where the held state is reached (SRF-TRUSTFLOORRESTORE-1).
+- **Switching signing off** withdraws no key; the switch says what it leaves behind (SRF-SIGWORDS-1).
+- **A badge after a signature's end date** follows at the next hourly run, which the manual says; gates and lists judge at the
+  date itself.
+- **H-5029, the default of TLS 1.2:** stays, because 1.3 alone would refuse clients Quader supports.
+
+## 2026-12-29 · What the decision pipeline decided: backup and restore
+
+What a restore and its replay do.
+
+- **Which setting decides after two replays?** The last one journaled (SRF-REPLAYAGAIN-1).
+- **An account that was disabled after the backup and is unknown to it** is created disabled, so that its next sign-in makes no
+  active one (SRF-LATEACCOUNT-1).
+- **How does a restore notice missing or replaced backups?** Each completed backup leaves a record in the journal
+  (SRF-BACKUPWITNESS-1).
+- **Does an alert watch the oldest recoverable point?** Yes (SRF-RECOVERABLEPOINT-1). After a recovery under the same cluster
+  name it fires for a bounded time, on purpose.
+- **A credential that is saved again with its old value** replaces nothing and is not journaled (Q-REPO-61150).
+
+## 2026-12-29 · What the decision pipeline decided: the Bastion
+
+What a Bastion learns and shows.
+
+- **A new member of a virtual repository** reaches every Bastion at its next poll (SRF-MEMBERADDEDFEED-1), and so does a rollout
+  that narrows the default endpoint (SRF-CONFIGSHAPEFEED-1).
+- **A script on a Bastion's page** is shown as the package carries it; an address of the main installation is masked
+  (SRF-BASTIONSCRIPTTEXT-1).
+- **Which replica uses which token?** The card says it, and the question before **Invalidate** names a replica that has been
+  silent since the old one (SRF-TOKENREPLICA-1).
+- **A download that would not fit on the disk** is passed through from its first byte instead of being cut (SRF-SPOOLRESERVE-1).
+
+## 2026-12-29 · What the decision pipeline decided: Conda and cached lists
+
+How lists are made, kept and compared.
+
+- **A copy of many versions** writes a package's list once and raises the revision once, right before the commit
+  (SRF-CONDACOPYSHARDS-1); the package rows come first in every copy, restore and large removal (SRF-COPYLOCKORDER-1).
+- **An index made for one caller** has a pace of its own, lists what that caller may read, and answers `404` for a folder that
+  shows nothing (SRF-CONDAMERGEPACE-1).
+- **May a list's `ETag` move with a package the caller is not shown?** One rule says when, for every format
+  (SRF-VALIDATORRULE-1).
+- **The cache of rendered documents** counts the memory a document takes (SRF-RENDITIONWEIGHT-1). It gets no share per
+  repository: most of it would stay unused where one large repository is in front of everything.
+
+## 2026-12-29 · What the decision pipeline decided: formats and records
+
+Single questions of single formats.
+
+- **A chart's provenance file under the policy `require`** is fetched and held to the archive's checksum in the index
+  (SRF-HELMPROVREQUIRE-1).
+- **`info` of a gem whose last version is gone** answers the empty document while the list names it (SRF-GEMEMPTYINFO-1).
+- **A setup snippet that is a part of a file** is copied and not downloaded (SRF-SNIPPETPART-1).
+- **Who confirmed an upstream's terms** is kept as long as the remote exists; nothing of it is sent (SRF-TERMSEVENTKEEP-1).
+- **A mount of an OCI layer** is recorded at its source and not counted, since clients mount as a matter of routine
+  (SRF-MOUNTAUDIT-1).
+- **An RPM upstream that goes back to older metadata** is followed with a warning, since a faulty release may be taken back
+  (SRF-RPMREVISIONBACK-1).
+- **The choice Flutter SDK** sets the two folders the SDK reads, editable (SRF-FLUTTERRULES-1).
+- **Not built:** RPM's and Alpine's documents kept whole in each replica's memory, since the stored rows answer and outlive a
+  restart; `composer search`, which the protocol makes optional (Q-COMPOSER-30); a rule for examples of links in comments; a
+  second look at a cut list of an RPM remote, since no replica serves while a restore's replay runs (Q-HA-157). H-5022 stays as
+  Q-RPM-217 left it.
+
+## 2026-12-29 · What the decision pipeline decided: malware and image checks
+
+What a check opens, and what it says.
+
+- **A sparse entry larger than the scanner may unpack** is judged by its content: the scanner gets that tar as it is
+  (SRF-SPARSECHECK-1). His ceiling of a file inside an archive (Q-MAL-10) is read as one on the bytes of the content; he was
+  told and may object.
+- **Every kind of archive inside a zip** is opened, once a survey shows that no clean archive turns (SRF-ZIPMEMBERKINDS-1).
+- **A model saved by an old joblib** is no find where it lies open, as it is none inside an archive (SRF-OLDJOBLIB-1).
+- **The memory limit of `clamd`'s container** follows the scans at a time on a measured figure, or the page says why not
+  (SRF-CLAMDMEMSLOTS-1).
+- **An image without packages** has no best grade; it says that there was nothing to check (SRF-NOPACKAGES-1).
+
+## 2026-12-29 · What the decision pipeline decided: the renders and the pipeline
+
+Tests and runs.
+
+- **The shift of a first visit's page and the reloads of the render walks:** one package, one helper, one wait
+  (SRF-LOADSTILL-1).
+- **Is the nightly fuzzing's corpus kept?** No: each night starts from the committed examples, and an input that breaks a reader
+  becomes one (Q-ARCH-33440).
+- **The chart's Gateway and the drain under load:** nothing is built; the nightly's edge set and the rule of Q-HA-572 hold them.
+- **The p99 of a failover (P-13, P-14)** stays asserted in the nightly's set, which no push starts.
 
 ## 2026-12-29 · Open questions are decided by the decision pipeline
 

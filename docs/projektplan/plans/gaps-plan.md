@@ -148,7 +148,7 @@ H-4591 and adds H-5204, H-5208 and H-5210, which left 1,156; chain 64 removes H-
 each with a new title, H-4130, H-4537 and H-4238, rewords H-4048, H-4100, H-4110, H-5156 and H-5208 and adds H-5207, which left
 1,156; chain 65 removes and adds none, narrows H-10, H-4036 and H-4110 and rewords H-1026, H-1175 and H-5204, which left 1,156;
 chain 66 removes none, extends H-3253 and adds H-5213, H-5214 and H-5218, which left 1,159; chain 67 removes none, amends H-10
-and H-1026 and adds H-5217 and H-5221, which leaves 1,161.
+and H-1026 and adds H-5217 and H-5221, which left 1,161; chain 68 removes H-791 and adds H-5219 and H-5220, which leaves 1,162.
 
 **The packages:** other work has finished none of them. GAP-47 was taken over by SRF-RANGEWAIT-1, which landed with chain 38;
 its rest went into SRF-RANGESTAGED-1, which landed with chain 61, and SRF-RANGEOTHERREPLICA-1 with SRF-HOLDERPACE-1, which
@@ -175,12 +175,14 @@ lane, with this plan's packages alone:
 
 | Lane | Order |
 |---|---|
-| CI and tests | GAP-64: its two tests are in work, its two measurements wait |
+| CI and tests | GAP-64: its two tests land with chain 68, its measurement at the public registries waits |
 | Malware, models, images, advisories | GAP-43b, a measurement that needs a quiet host |
 
-**In work:** GAP-64a, the two tests of GAP-64 (the alert of the Sentinels in the nightly run, and Podman through a mirror with a
-path in the OCI set). GAP-43 counts as landed only with the measurement GAP-43b, which waits for a quiet host. GAP-64 counts as
-landed with both its parts: GAP-64b, the two measurements, waits for a quiet host too, and the one at the public registries for
+**In work:** GAP-64. Its first part, GAP-64a, lands with chain 68: two tests, the alert of the Sentinels in the nightly run and
+Podman through a mirror with a path in the OCI set. They are built, and first shown by the OCI leg of the push and the set
+`alerts` of the next nightly. GAP-43 counts as landed only with the measurement GAP-43b, which waits for a quiet host. GAP-64
+counts as landed with both its parts. Of GAP-64b's two measurements the one of the image proxy holds it back no longer, by
+decision of 2026-12-29, and H-2497 stays as it is written; the one at the public registries waits for a quiet host and for
 [the owner's contact](../open.md#4--waiting-for-the-owner). GAP-22b was started on 2026-12-27 and is not built, by the deciding
 agent's decision of that day ([its row](#decided-by-the-development-agent)).
 
