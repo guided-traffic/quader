@@ -32,16 +32,22 @@ func (s *Store) KeptTUFRoot(ctx context.Context) ([]byte, error) {
 // signature.trust_root.updated recorded, the anchors marked narrowed whose material the refresh took something from (R-SIG-066,
 // Q-SIG-431), and the invalid verdicts made due again that the material of the shipped anchors sigstore-public and npmjs may have decided
 // (a log entry or a timestamp the previous root refuted, an npm key it replaced; R-SIG-016, Q-SIG-430). Every refresh, newer or not,
-// clears the last failure and records that the root in use was confirmed current (Q-SIG-536), and keeps the TUF root, the snapshot, the
+// clears the last failure, records that the root in use was confirmed current (Q-SIG-536) and ends the hold of a restore (Q-SIG-8430: the
+// epoch rises and the verdicts made without the held root are due again), and keeps the TUF root, the snapshot, the
 // targets metadata and npm's role it verified where their version rose. A refresh that verified an older version of a role than an earlier
 // one or than the release ships is a *shipped.RollbackError and changes nothing, the last failure included. A kept or shipped document that
 // does not verify under the refreshed metadata any more holds nothing back (shipped.Floors): what the refresh verified replaces it, the two
-// targets with it, whatever their number, and the event names the version let go. It reports whether it stored.
+// targets with it, whatever their number, and the event names the version let go. A refresh that takes something away or lets a
+// version go is journaled ([TrustRootEntry]). It reports whether it stored.
 func (s *Store) StoreTrustRoot(ctx context.Context, r shipped.Refreshed) (bool, error) {
 	stored := false
 	err := s.in(ctx, func(qs *q.Queries, tx meta.Tx) error {
 		// The settings row is the lock of two refreshes (R-SIG-012), so it is taken before the comparison; a refusal rolls it back, the
 		// success it records included.
+		held, err := lockHold(ctx, qs)
+		if err != nil {
+			return err
+		}
 		if err := qs.SignatureTrustRootSucceeded(ctx); err != nil {
 			return err
 		}
@@ -58,7 +64,10 @@ func (s *Store) StoreTrustRoot(ctx context.Context, r shipped.Refreshed) (bool, 
 			return err
 		}
 		if floor == kept.Versions() && !newTargets(targetsVersion(have), r.TUFVersion, rel.TUFVersion, relFloor.Snapshot) {
-			return nil
+			if !held.active() {
+				return nil
+			}
+			return s.rootsChanged(ctx, qs, tx, false, false)
 		}
 		inUse, _ := documentsInUse(have)
 		for name, doc := range map[string][]byte{shipped.TargetTrustedRoot: r.TrustedRoot, shipped.TargetNPMKeys: r.NPMKeys} {
@@ -66,27 +75,40 @@ func (s *Store) StoreTrustRoot(ctx context.Context, r shipped.Refreshed) (bool, 
 				return err
 			}
 		}
-		if err := s.o.Audit.RecordTx(ctx, tx, audit.Event{
+		root := shipped.TrustedRootNarrows(inUse.TrustedRoot, r.TrustedRoot)
+		npm := shipped.NPMKeysNarrow(inUse.NPMKeys, r.NPMKeys)
+		ev := audit.Event{
 			Type: audit.EventSignatureTrustRootUpdated, Actor: SystemActor(), Outcome: audit.Success,
 			Details: details(rootUpdated{
 				TUFVersion: r.TUFVersion, Targets: []string{shipped.TargetTrustedRoot, shipped.TargetNPMKeys}, LetGo: letGo,
+				Narrowed: narrowedTargets(root, npm),
 			}),
-		}); err != nil {
+		}
+		if root || npm || len(letGo) > 0 {
+			ev.Journal = details(TrustRootEntry{
+				TUFVersion: r.TUFVersion, TrustedRoot: trustRootFile(r.TrustedRoot, root), NPMKeys: trustRootFile(r.NPMKeys, npm), LetGo: len(letGo) > 0,
+			})
+		}
+		if err := s.o.Audit.RecordTx(ctx, tx, ev); err != nil {
 			return err
 		}
 		stored = true
-		epoch, err := s.changed(ctx, qs, tx)
-		if err != nil {
-			return err
-		}
-		root := shipped.TrustedRootNarrows(inUse.TrustedRoot, r.TrustedRoot)
-		npm := shipped.NPMKeysNarrow(inUse.NPMKeys, r.NPMKeys)
-		if err := markRootNarrowed(ctx, qs, epoch, root, npm); err != nil {
-			return err
-		}
-		return s.recheckInvalid(ctx, qs, tx)
+		return s.rootsChanged(ctx, qs, tx, root, npm)
 	})
 	return stored && err == nil, err
+}
+
+// rootsChanged makes a change of the documents in use count: the epoch rises and wakes the trust job, the anchors that read a document that
+// narrowed carry it, and the invalid verdicts the documents may have decided are due again.
+func (s *Store) rootsChanged(ctx context.Context, qs *q.Queries, tx meta.Tx, root, npm bool) error {
+	epoch, err := s.changed(ctx, qs, tx)
+	if err != nil {
+		return err
+	}
+	if err := markRootNarrowed(ctx, qs, epoch, root, npm); err != nil {
+		return err
+	}
+	return s.recheckInvalid(ctx, qs, tx)
 }
 
 // rootUpdated is the details of signature.trust_root.updated.
@@ -94,6 +116,19 @@ type rootUpdated struct {
 	TUFVersion int64           `json:"tufVersion"`
 	Targets    []string        `json:"targets"`
 	LetGo      []shipped.LetGo `json:"letGo,omitempty"`
+	// Narrowed are the targets the refresh took something from; the Bastion's feed reads it (R-SIG-075).
+	Narrowed []string `json:"narrowed,omitempty"`
+}
+
+func narrowedTargets(root, npm bool) []string {
+	var out []string
+	if root {
+		out = append(out, shipped.TargetTrustedRoot)
+	}
+	if npm {
+		out = append(out, shipped.TargetNPMKeys)
+	}
+	return out
 }
 
 // newTargets reports whether a refresh at the snapshot version got, which no floor refuses, brings other targets than those in use: stored
@@ -163,9 +198,14 @@ func documentsInUse(have map[string]StoredRoot) (docs shipped.Snapshot, stored b
 // narrows as a refresh does what the documents in use before lose by it (R-SIG-017, R-SIG-066, Q-SIG-433): an upgrade whose
 // snapshot dropped a log or an npm key holds back the rows of the previous documents until the trust job computed them again. Replicas
 // of the previous release read the recorded documents from the commit on, since they are newer than their own snapshot, so during a
-// rollout every trust job computes with the same root. A release older than what is stored changes nothing.
+// rollout every trust job computes with the same root. A release older than what is stored changes no document. The hold of a restore ends
+// for a document whose version in use reached the one it is held for ([rootsHold.after], Q-SIG-8430).
 func (s *Store) ApplyRelease(ctx context.Context, tx meta.Tx, rel shipped.Snapshot) error {
 	qs, err := queries(tx)
+	if err != nil {
+		return err
+	}
+	held, err := lockHold(ctx, qs)
 	if err != nil {
 		return err
 	}
@@ -174,9 +214,25 @@ func (s *Store) ApplyRelease(ctx context.Context, tx meta.Tx, rel shipped.Snapsh
 		return err
 	}
 	step := releaseStepOf(have, rel)
-	if !step.record {
+	if step.record {
+		if err := recordRelease(ctx, qs, rolesKept(have), rel); err != nil {
+			return err
+		}
+	}
+	left := held.after(usedRoots(have, rel))
+	if left != held {
+		if err := storeHold(ctx, qs, left); err != nil {
+			return err
+		}
+	}
+	if !step.changed && left == held {
 		return nil
 	}
+	return s.rootsChanged(ctx, qs, tx, step.root, step.npm)
+}
+
+// recordRelease stores the release's two targets and the metadata they were verified through, where it is newer than the kept.
+func recordRelease(ctx context.Context, qs *q.Queries, kept shipped.Roles, rel shipped.Snapshot) error {
 	for name, doc := range map[string][]byte{shipped.TargetTrustedRoot: rel.TrustedRoot, shipped.TargetNPMKeys: rel.NPMKeys} {
 		if err := qs.SignatureStoreReleaseRoot(ctx, q.SignatureStoreReleaseRootParams{
 			Name: name, Document: doc, TufVersionNumber: rel.TUFVersion, BuiltAt: rfc3339(rel.BuiltAt),
@@ -184,21 +240,7 @@ func (s *Store) ApplyRelease(ctx context.Context, tx meta.Tx, rel shipped.Snapsh
 			return fmt.Errorf("record the release's %s: %w", name, err)
 		}
 	}
-	kept := rolesKept(have)
-	if err := keepMetadata(ctx, qs, kept, rel.Floors(kept), rel.Metadata); err != nil {
-		return err
-	}
-	if !step.changed {
-		return nil
-	}
-	epoch, err := s.changed(ctx, qs, tx)
-	if err != nil {
-		return err
-	}
-	if err := markRootNarrowed(ctx, qs, epoch, step.root, step.npm); err != nil {
-		return err
-	}
-	return s.recheckInvalid(ctx, qs, tx)
+	return keepMetadata(ctx, qs, kept, rel.Floors(kept), rel.Metadata)
 }
 
 // releaseStep is what quader migrate does with the release's snapshot: record it, raise the anchor epoch because a document in use

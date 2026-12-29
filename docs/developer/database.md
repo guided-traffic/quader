@@ -2182,6 +2182,21 @@ by the unit tests of [units_test.go](../../internal/fills/units_test.go) and the
 ([Q-SIG-536](../spec/signatures.md#q-sig-536--the-roots-age-counts-from-the-last-refresh-that-confirmed-it)). The table stays `data`. Tested by
 `TestR_SIG_039_EveryRefreshThatSucceedsConfirmsTheRoot` ([epoch_test.go](../../test/integration/signatures/epoch_test.go)).
 
+## The hold of the public trust roots after a restore (00401)
+
+[00401_signature_roots_held](../../internal/meta/postgres/migrations/00401_signature_roots_held.sql) adds three columns to
+`signature_settings`, written by the journal's replay and cleared by a refresh that succeeds or a release that ships that state
+([Q-SIG-8430](../spec/signatures.md#q-sig-8430--after-a-restore-a-public-root-that-a-later-refresh-narrowed-is-out-of-use-until-a-refresh-succeeds)):
+
+| Column | Value |
+|---|---|
+| `trusted_root_held_for`, `npm_keys_held_for` | The TUF version the document is out of use for, 0 while it is in use. Numbers of the update repository, so no revision columns |
+| `roots_let_go_at` | When the last replayed refresh that let a kept version go ran, NULL for none: numbers before and after it do not order |
+
+`SignatureSettings` and `SignatureEpoch` read the first two, `SignatureRootsHeldLock` all three; `SignaturePublicProvenance` answers nothing while the
+root is held. Tested by `TestR_SIG_041_ARestoreHoldsAPublicRootThatARefreshNarrowed`
+([trust_root_restore_test.go](../../test/integration/signatures/trust_root_restore_test.go)).
+
 ## A Debian index's rows have generations (00334)
 
 An expand migration (R-DEB-023, Q-DEB-175 to Q-DEB-177): a parse writes its rows beside the live ones and swaps them in.

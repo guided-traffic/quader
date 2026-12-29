@@ -32,6 +32,10 @@ type TrustRootState struct {
 	// CheckedAt is the task's last success, which confirmed the root in use as current, a newer one or not (Q-SIG-536); zero before
 	// its first.
 	CheckedAt time.Time
+	// RootHeldFor and NPMKeysHeldFor are the TUF versions the public Sigstore root and npm's keys are out of use for since a restore, 0
+	// while they are in use (Q-SIG-8430).
+	RootHeldFor    int64
+	NPMKeysHeldFor int64
 	// LastError and LastErrorAt are the last failure of the task, "" for none since the last success.
 	LastError   string
 	LastErrorAt time.Time

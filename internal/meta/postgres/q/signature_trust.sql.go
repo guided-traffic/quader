@@ -686,19 +686,26 @@ func (q *Queries) SignatureDueRows(ctx context.Context, arg SignatureDueRowsPara
 }
 
 const signatureEpoch = `-- name: SignatureEpoch :one
-SELECT anchor_epoch, project_anchors FROM signature_settings WHERE id
+SELECT anchor_epoch, project_anchors, trusted_root_held_for, npm_keys_held_for FROM signature_settings WHERE id
 `
 
 type SignatureEpochRow struct {
-	AnchorEpoch    int64
-	ProjectAnchors bool
+	AnchorEpoch        int64
+	ProjectAnchors     bool
+	TrustedRootHeldFor int64
+	NpmKeysHeldFor     int64
 }
 
-// The anchor epoch and the switch, as a run of the job reads them once.
+// The anchor epoch, the switch and the hold of the public root and npm's keys (Q-SIG-8430), as a run of the job reads them once.
 func (q *Queries) SignatureEpoch(ctx context.Context) (SignatureEpochRow, error) {
 	row := q.db.QueryRow(ctx, signatureEpoch)
 	var i SignatureEpochRow
-	err := row.Scan(&i.AnchorEpoch, &i.ProjectAnchors)
+	err := row.Scan(
+		&i.AnchorEpoch,
+		&i.ProjectAnchors,
+		&i.TrustedRootHeldFor,
+		&i.NpmKeysHeldFor,
+	)
 	return i, err
 }
 
@@ -1209,6 +1216,7 @@ SELECT a.location::text AS path, COALESCE(s.predicate_type, '')::text AS predica
   FROM signature_attachments a
   JOIN signatures s ON s.id = a.signature_id
   JOIN signature_anchors an ON an.scope = 'shipped' AND an.key = 'sigstore-public' AND an.enabled
+  JOIN signature_settings st ON st.id AND st.trusted_root_held_for = 0
  WHERE a.repo_id = $1::bigint AND a.location = ANY($2::text[])
    AND ((s.state = 'valid'
          AND EXISTS (SELECT 1 FROM signature_trust t
@@ -1236,6 +1244,7 @@ type SignaturePublicProvenanceRow struct {
 // sigstore-public is switched on: a signature attached at the path that is valid with an installation trust row that names that anchor
 // and is not blocked, or that is invalid by publisher_mismatch alone with the job's record that the public root verified its bundle
 // (held, R-SIG-084, Q-SIG-455). A held one has no trust row: it comes with its signer and key IDs, which the caller matches with the blocks.
+// None while the public root itself is out of use after a restore (Q-SIG-8430).
 func (q *Queries) SignaturePublicProvenance(ctx context.Context, arg SignaturePublicProvenanceParams) ([]SignaturePublicProvenanceRow, error) {
 	rows, err := q.db.Query(ctx, signaturePublicProvenance, arg.RepoID, arg.Paths)
 	if err != nil {
@@ -1388,6 +1397,44 @@ func (q *Queries) SignatureRetryFailed(ctx context.Context) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const signatureRootsHeldLock = `-- name: SignatureRootsHeldLock :one
+SELECT trusted_root_held_for, npm_keys_held_for, roots_let_go_at FROM signature_settings WHERE id FOR UPDATE
+`
+
+type SignatureRootsHeldLockRow struct {
+	TrustedRootHeldFor int64
+	NpmKeysHeldFor     int64
+	RootsLetGoAt       pgtype.Timestamptz
+}
+
+// The hold of the public root and npm's keys after a restore (Q-SIG-8430), with the settings row locked: the first statement of the
+// transactions that set or end it.
+func (q *Queries) SignatureRootsHeldLock(ctx context.Context) (SignatureRootsHeldLockRow, error) {
+	row := q.db.QueryRow(ctx, signatureRootsHeldLock)
+	var i SignatureRootsHeldLockRow
+	err := row.Scan(&i.TrustedRootHeldFor, &i.NpmKeysHeldFor, &i.RootsLetGoAt)
+	return i, err
+}
+
+const signatureRootsHold = `-- name: SignatureRootsHold :exec
+UPDATE signature_settings
+   SET trusted_root_held_for = $1::bigint, npm_keys_held_for = $2::bigint,
+       roots_let_go_at = NULLIF($3::text, '')::timestamptz
+ WHERE id
+`
+
+type SignatureRootsHoldParams struct {
+	TrustedRootHeldFor int64
+	NpmKeysHeldFor     int64
+	LetGoAt            string
+}
+
+// Sets the hold; 0 ends one (” for no time).
+func (q *Queries) SignatureRootsHold(ctx context.Context, arg SignatureRootsHoldParams) error {
+	_, err := q.db.Exec(ctx, signatureRootsHold, arg.TrustedRootHeldFor, arg.NpmKeysHeldFor, arg.LetGoAt)
+	return err
+}
+
 const signatureSetDiscovery = `-- name: SignatureSetDiscovery :exec
 UPDATE signature_settings
    SET discovery_after = $1::bigint,
@@ -1462,7 +1509,7 @@ SELECT st.project_anchors, st.anchor_epoch, st.version, st.updated_at,
        COALESCE(CASE p.kind WHEN 'ci_mapping' THEN 'ci' ELSE p.kind END || ':' || p.name, '')::text AS updated_by_name,
        COALESCE(st.trust_root_error, '')::text AS trust_root_error, st.trust_root_error_at,
        (tr.name IS NOT NULL)::boolean AS root_stored, COALESCE(tr.tuf_version_number, 0)::bigint AS root_tuf_version,
-       tr.fetched_at AS root_fetched_at, st.trust_root_checked_at AS root_checked_at,
+       tr.fetched_at AS root_fetched_at, st.trust_root_checked_at AS root_checked_at, st.trusted_root_held_for, st.npm_keys_held_for,
        (SELECT count(*) FROM signatures s WHERE s.due OR s.state = 'pending')::bigint AS pending,
        (SELECT count(*) FROM signature_trust t WHERE t.anchor_epoch < st.anchor_epoch)::bigint AS stale
   FROM signature_settings st
@@ -1472,19 +1519,21 @@ SELECT st.project_anchors, st.anchor_epoch, st.version, st.updated_at,
 `
 
 type SignatureSettingsRow struct {
-	ProjectAnchors   bool
-	AnchorEpoch      int64
-	Version          int64
-	UpdatedAt        pgtype.Timestamptz
-	UpdatedByName    string
-	TrustRootError   string
-	TrustRootErrorAt pgtype.Timestamptz
-	RootStored       bool
-	RootTufVersion   int64
-	RootFetchedAt    pgtype.Timestamptz
-	RootCheckedAt    pgtype.Timestamptz
-	Pending          int64
-	Stale            int64
+	ProjectAnchors     bool
+	AnchorEpoch        int64
+	Version            int64
+	UpdatedAt          pgtype.Timestamptz
+	UpdatedByName      string
+	TrustRootError     string
+	TrustRootErrorAt   pgtype.Timestamptz
+	RootStored         bool
+	RootTufVersion     int64
+	RootFetchedAt      pgtype.Timestamptz
+	RootCheckedAt      pgtype.Timestamptz
+	TrustedRootHeldFor int64
+	NpmKeysHeldFor     int64
+	Pending            int64
+	Stale              int64
 }
 
 // The statements of the verification, the trust step and the management of signatures on artifacts (signatures.md R-SIG-008,
@@ -1509,6 +1558,8 @@ func (q *Queries) SignatureSettings(ctx context.Context) (SignatureSettingsRow, 
 		&i.RootTufVersion,
 		&i.RootFetchedAt,
 		&i.RootCheckedAt,
+		&i.TrustedRootHeldFor,
+		&i.NpmKeysHeldFor,
 		&i.Pending,
 		&i.Stale,
 	)
@@ -1842,11 +1893,14 @@ func (q *Queries) SignatureTrustRootFailed(ctx context.Context, detail string) (
 }
 
 const signatureTrustRootSucceeded = `-- name: SignatureTrustRootSucceeded :exec
-UPDATE signature_settings SET trust_root_error = NULL, trust_root_error_at = NULL, trust_root_checked_at = now() WHERE id
+UPDATE signature_settings
+   SET trust_root_error = NULL, trust_root_error_at = NULL, trust_root_checked_at = now(),
+       trusted_root_held_for = 0, npm_keys_held_for = 0, roots_let_go_at = NULL
+ WHERE id
 `
 
-// A run of the task that succeeded, a newer root or not, clears the last failure and records that the root in use was confirmed current
-// (R-SIG-039, Q-SIG-536).
+// A run of the task that succeeded, a newer root or not, clears the last failure, records that the root in use was confirmed current
+// (R-SIG-039, Q-SIG-536) and ends a hold after a restore (Q-SIG-8430).
 func (q *Queries) SignatureTrustRootSucceeded(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, signatureTrustRootSucceeded)
 	return err

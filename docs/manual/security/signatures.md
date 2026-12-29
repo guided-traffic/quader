@@ -133,9 +133,9 @@ otherwise nothing. Set it in the Helm values (`signing.identity.existingSecret`,
 announced 10 minutes before it signs. **Retire** a previous identity whose key you believe taken ([runbook](../operate/runbook.md#a-signing-key-believed-taken)).
 Configuration keys: [`signatures`](../reference/configuration.md#signatures), [`signing`](../reference/configuration.md#signing).
 
-The public Sigstore root and npm's keys refresh daily (**Checked** shows the last success), or come from the release's snapshot without
-internet; `signatures.trust_root.url` names a mirror. A **Last failure** about older metadata means the mirror lags; the root in
-use stays.
+The public Sigstore root and npm's keys refresh daily (**Checked**: last success); offline the release's snapshot holds.
+`signatures.trust_root.url` names a mirror. **Last failure** about older metadata: the mirror lags, the root stays.
+**Out of use since a restore**: [what ends it](../operate/limitations.md#trust-anchors-after-a-restore).
 
 ## Signatures of a remote's content
 

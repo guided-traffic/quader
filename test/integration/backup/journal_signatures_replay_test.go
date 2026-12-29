@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/signatures/anchors"
+	"github.com/guided-traffic/quader/internal/signatures/shipped"
 	sigstore "github.com/guided-traffic/quader/internal/signatures/store" // the replay handlers of the signatures
 )
 
@@ -45,7 +46,8 @@ func publicKeyEntry(t *testing.T) anchors.PublicKeyEntry {
 
 // TestR_SIG_041_WhatNarrowedTrustIsReplayedIntoARestore: a database restored to a point before an anchor was removed, another one lost a
 // key, a signer was blocked, project anchors were switched off and a release of a repository's gate was withdrawn gets all five again from
-// the revocation journal. The anchor epoch rises so that the trust job recomputes, and the narrowed anchor and the block carry the epoch of
+// the revocation journal; the public Sigstore root that a refresh narrowed since is out of use, and the refresh is queued; a refresh
+// that only let a kept version go is in effect with a note (Q-SIG-8430). The anchor epoch rises so that the trust job recomputes, and the narrowed anchor and the block carry the epoch of
 // their write, by which the gate leaves older trust rows out (R-SIG-066). A second replay changes nothing, and the replay writes no audit
 // event (R-SIG-041, R-SIG-076, Q-SIG-42, R-HA-054). Integration, about 2 s, rows and two public keys.
 func TestR_SIG_041_WhatNarrowedTrustIsReplayedIntoARestore(t *testing.T) {
@@ -82,15 +84,33 @@ func TestR_SIG_041_WhatNarrowedTrustIsReplayedIntoARestore(t *testing.T) {
 			RepoID: repo, Repository: "web/files-internal", SHA256: strings.Repeat("cd", 32),
 		})),
 	}
+	newest := shipped.Release().TUFVersion + 1
+	refreshed := handWritten(t, store, audit.EventSignatureTrustRootUpdated, sigEntry(t, sigstore.TrustRootEntry{
+		TUFVersion: newest, TrustedRoot: sigstore.TrustRootFile{Narrowed: true, SHA256: strings.Repeat("ab", 32)},
+	}))
+	letGo := handWritten(t, store, audit.EventSignatureTrustRootUpdated, sigEntry(t, sigstore.TrustRootEntry{TUFVersion: newest, LetGo: true}))
 	sum, printed := db.replay(store, time.Now().Add(-time.Minute), nil)
-	outcome := map[string]journal.Outcome{}
+	outcome, note := map[string]journal.Outcome{}, map[string]string{}
 	for _, r := range sum.Results {
-		outcome[r.ID] = r.Outcome
+		outcome[r.ID], note[r.ID] = r.Outcome, r.Note
 	}
 	for what, id := range ids {
 		if outcome[id] != journal.Applied {
 			t.Errorf("%s: %s, want applied\n%s", what, outcome[id], printed)
 		}
+	}
+	if outcome[refreshed] != journal.Suspended {
+		t.Errorf("the refresh: %s, want suspended\n%s", outcome[refreshed], printed)
+	}
+	if outcome[letGo] != journal.AlreadyInEffect || sum.Counts[journal.Skipped] != 0 ||
+		note[letGo] != "The refresh let a kept version go and took nothing from the root or the keys." {
+		t.Errorf("the refresh that only let a version go: %s, note %q, %d skipped\n%s", outcome[letGo], note[letGo], sum.Counts[journal.Skipped], printed)
+	}
+	if n := db.number(`SELECT trusted_root_held_for FROM signature_settings WHERE npm_keys_held_for = 0`); n != newest {
+		t.Errorf("the public root is held for version %d, want %d", n, newest)
+	}
+	if n := db.number(`SELECT count(*) FROM job WHERE kind = $1`, sigstore.KindTrustRoot); n != 1 {
+		t.Errorf("%d refreshes queued, want one", n)
 	}
 	if n := db.number(`SELECT count(*) FROM signature_anchors WHERE key = 'release-key'`); n != 0 {
 		t.Errorf("the removed anchor is back: %d", n)
@@ -120,8 +140,8 @@ func TestR_SIG_041_WhatNarrowedTrustIsReplayedIntoARestore(t *testing.T) {
 	raised := db.number(`SELECT anchor_epoch FROM signature_settings`)
 	again, _ := db.replay(store, time.Now().Add(-time.Minute), nil)
 	for _, r := range again.Results {
-		if r.Outcome == journal.Applied {
-			t.Errorf("second pass applied %s", r.Line())
+		if r.Outcome == journal.Applied || r.Outcome == journal.Suspended {
+			t.Errorf("second pass changed %s", r.Line())
 		}
 	}
 	if after := db.number(`SELECT anchor_epoch FROM signature_settings`); after != raised {

@@ -21,6 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/signatures/anchors"
 	"github.com/guided-traffic/quader/internal/signatures/scheme"
 	"github.com/guided-traffic/quader/internal/signatures/scheme/all"
+	"github.com/guided-traffic/quader/internal/signatures/scheme/sigstore"
 	"github.com/guided-traffic/quader/internal/signatures/store"
 )
 
@@ -32,6 +33,11 @@ const (
 
 // noPublisher is the detail of an upload whose credential names no publisher (R-SIG-082).
 const noPublisher = "the upload names no publisher: attestations are taken from the upload of a GitHub or GitLab CI job"
+
+// publicRootHeld follows the detail of a certificate no root in use issued while a restore holds the public root (Q-SIG-8430): the
+// uploader learns that the attestation need not be at fault, not that a restore happened.
+const publicRootHeld = "; the public Sigstore root is out of use in this installation until its refresh succeeds, " +
+	"which an administrator sees in the signature settings"
 
 // DefaultTimeout is the deadline of one upload's check, all its attestations together (signatures.check_timeout's default).
 const DefaultTimeout = 5 * time.Second
@@ -117,8 +123,10 @@ type Checker struct {
 }
 
 // scopes are the roots of the scopes under one epoch: the installation's (the public root in use and the installation's anchors'
-// own) and, while project anchors are on, each project's anchors' own by project ID.
+// own) and, while project anchors are on, each project's anchors' own by project ID; held says that a restore holds the public root out
+// of use.
 type scopes struct {
+	held         bool
 	installation []scheme.SigstoreRoot
 	projects     map[string][]scheme.SigstoreRoot
 }
@@ -182,7 +190,7 @@ func (c *Checker) check(ctx context.Context, r Request) (Answer, error) {
 		}
 		return ans, nil
 	}
-	roots, err := c.roots(ctx, r.ProjectID)
+	roots, held, err := c.roots(ctx, r.ProjectID)
 	if err != nil {
 		return Answer{}, err
 	}
@@ -194,7 +202,11 @@ func (c *Checker) check(ctx context.Context, r Request) (Answer, error) {
 		if err != nil {
 			return Answer{}, fmt.Errorf("upload: attestation %d: %w", i+1, err)
 		}
-		ans.Verdicts[i] = verdictOf(out.Result)
+		v := verdictOf(out.Result)
+		if held && v.Detail == sigstore.NoRootDetail {
+			v.Detail += publicRootHeld
+		}
+		ans.Verdicts[i] = v
 	}
 	return ans, nil
 }
@@ -239,12 +251,13 @@ func verdictOf(res signatures.Result) Verdict {
 	return Verdict{Reason: reason, Detail: detail, Identity: s.Identity}
 }
 
-// roots answers the roots of a repository's scope: the installation's, and its project's anchors' own while project anchors are on.
+// roots answers the roots of a repository's scope: the installation's, and its project's anchors' own while project anchors are on; held
+// says that the public root is left out since a restore.
 // The material is read again when the anchor epoch moved since it was read.
-func (c *Checker) roots(ctx context.Context, projectID string) ([]scheme.SigstoreRoot, error) {
+func (c *Checker) roots(ctx context.Context, projectID string) (roots []scheme.SigstoreRoot, held bool, err error) {
 	epoch, err := c.o.Source.Epoch(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("upload: the anchor epoch: %w", err)
+		return nil, false, fmt.Errorf("upload: the anchor epoch: %w", err)
 	}
 	c.mu.Lock()
 	sc, fresh := c.scopes, c.loaded && c.epoch == epoch
@@ -252,7 +265,7 @@ func (c *Checker) roots(ctx context.Context, projectID string) ([]scheme.Sigstor
 	if !fresh {
 		m, err := c.o.Source.TrustMaterial(ctx)
 		if err != nil {
-			return nil, fmt.Errorf("upload: the trust roots: %w", err)
+			return nil, false, fmt.Errorf("upload: the trust roots: %w", err)
 		}
 		sc = scopesOf(m)
 		c.mu.Lock()
@@ -260,13 +273,13 @@ func (c *Checker) roots(ctx context.Context, projectID string) ([]scheme.Sigstor
 		c.mu.Unlock()
 	}
 	out := append([]scheme.SigstoreRoot(nil), sc.installation...)
-	return append(out, sc.projects[projectID]...), nil
+	return append(out, sc.projects[projectID]...), sc.held, nil
 }
 
 // scopesOf takes the Sigstore roots of the material: the public root in use, and each enabled Sigstore identity anchor's own root in the
 // installation's scope or its project's. An anchor whose material does not parse is skipped, as the worker skips it.
 func scopesOf(m store.TrustMaterial) scopes {
-	sc := scopes{projects: map[string][]scheme.SigstoreRoot{}}
+	sc := scopes{held: m.PublicRootHeld, projects: map[string][]scheme.SigstoreRoot{}}
 	if len(m.PublicRoot) > 0 {
 		sc.installation = append(sc.installation, scheme.SigstoreRoot{TrustedRoot: m.PublicRoot})
 	}

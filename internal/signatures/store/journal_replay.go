@@ -7,11 +7,13 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signatures/anchors"
+	"github.com/guided-traffic/quader/internal/signatures/shipped"
 )
 
 // The replay of what narrowed trust (R-SIG-041, Q-SIG-42). A restore to t brings the anchors, the blocks and the switch back as they
@@ -22,7 +24,9 @@ import (
 //     compared ([decideAnchor]); it adds no certificate, no key and no looser restriction;
 //   - signature.signer.blocked blocks the signer again;
 //   - signature.settings.changed that turned the switch off turns it off again;
-//   - signature.release.withdrawn withdraws the release of the repository's gate again (stage 3, R-SIG-076).
+//   - signature.release.withdrawn withdraws the release of the repository's gate again (stage 3, R-SIG-076);
+//   - signature.trust_root.updated puts the public Sigstore root or npm's keys out of use where the restored ones are older than what the
+//     refresh stored, and queues a refresh ([decideRoots], Q-SIG-8430).
 //
 // An anchor added after t is lost, which narrows, and so is a release granted after t. The trust rows are transient: the trust job recomputes every one after the restore
 // (R-SIG-041). A platform restore keeps them, so an anchor the replay wrote and a block it added carry the epoch of that write, by which
@@ -34,6 +38,7 @@ func init() {
 	journal.Register(journal.Handler{Domain: "signatures", Events: []string{audit.EventSignatureSignerBlocked}, Apply: replayBlock})
 	journal.Register(journal.Handler{Domain: "signatures", Events: []string{audit.EventSignatureSettingsChanged}, Apply: replaySwitchOff})
 	journal.Register(journal.Handler{Domain: "signatures", Events: []string{audit.EventSignatureReleaseWithdrawn}, Apply: replayReleaseWithdrawn})
+	journal.Register(journal.Handler{Domain: "signatures", Events: []string{audit.EventSignatureTrustRootUpdated}, Apply: replayTrustRoot})
 }
 
 // replayed raises the anchor epoch and announces the change area after a replay changed something; it answers the epoch.
@@ -185,6 +190,94 @@ func replayReleaseWithdrawn(ctx context.Context, tx meta.Tx, _ journal.Env, o jo
 		return o.Result(journal.AlreadyInEffect, subject), nil
 	}
 	return o.Result(journal.Applied, subject), nil
+}
+
+// The subjects of a replayed refresh, one line each (Q-SIG-8430).
+const (
+	subjectPublicRoot = "public Sigstore root"
+	subjectNPMKeys    = "npm registry signing keys"
+)
+
+// noteRootsHeld says what ends a hold.
+const noteRootsHeld = "It is out of use until a refresh succeeds, which is queued, or a release of Quader that ships that state is installed."
+
+// noteRootsLetGo is the note of an entry that narrowed neither document.
+const noteRootsLetGo = "The refresh let a kept version go and took nothing from the root or the keys."
+
+// replayTrustRoot holds the documents a refresh narrowed where the restored ones are older ([decideRoots]), and queues the refresh that
+// ends the hold in the same transaction.
+func replayTrustRoot(ctx context.Context, tx meta.Tx, env journal.Env, o journal.Object) (journal.Result, error) {
+	var e TrustRootEntry
+	if !o.Into(&e) || e.TUFVersion <= 0 {
+		return o.Malformed("is not a signature.trust_root.updated entry"), nil
+	}
+	qs, err := queries(tx)
+	if err != nil {
+		return journal.Result{}, err
+	}
+	held, err := lockHold(ctx, qs)
+	if err != nil {
+		return journal.Result{}, err
+	}
+	have, err := trustRoots(ctx, qs)
+	if err != nil {
+		return journal.Result{}, err
+	}
+	d := decideRoots(e, o.At, usedRoots(have, shipped.Release()), held)
+	if d.changed {
+		if err := storeHold(ctx, qs, d.hold); err != nil {
+			return journal.Result{}, err
+		}
+	}
+	root, npm := d.root == journal.Suspended, d.npm == journal.Suspended
+	if root || npm {
+		if err := holdRoots(ctx, qs, tx, env, root, npm); err != nil {
+			return journal.Result{}, err
+		}
+	}
+	return rootsResult(o, e, d), nil
+}
+
+// holdRoots makes a new hold count: the epoch rises, the anchors that read a held document are narrowed at it (R-SIG-066), and the refresh
+// is queued.
+func holdRoots(ctx context.Context, qs *q.Queries, tx meta.Tx, env journal.Env, root, npm bool) error {
+	epoch, err := replayed(ctx, qs, tx, env)
+	if err != nil {
+		return err
+	}
+	if err := markRootNarrowed(ctx, qs, epoch, root, npm); err != nil {
+		return err
+	}
+	_, err = jobs.EnqueueTx(ctx, tx, TrustRootKind, jobs.EnqueueSpec{DedupKey: KindTrustRoot})
+	return err
+}
+
+// rootsResult is the line of each document the entry concerns. An entry that concerns none is journaled for the version it let go, which
+// decideRoots remembers: it is in effect.
+func rootsResult(o journal.Object, e TrustRootEntry, d rootsReplay) journal.Result {
+	var out []journal.Result
+	for _, l := range []struct {
+		subject string
+		outcome journal.Outcome
+	}{{subjectPublicRoot, d.root}, {subjectNPMKeys, d.npm}} {
+		if l.outcome == "" {
+			continue
+		}
+		r := o.Result(l.outcome, l.subject)
+		if l.outcome == journal.Suspended {
+			r.Detail, r.Note = details(map[string]int64{"tufVersion": e.TUFVersion}), noteRootsHeld
+		}
+		out = append(out, r)
+	}
+	if len(out) == 0 {
+		r := o.Result(journal.AlreadyInEffect, subjectPublicRoot)
+		if e.LetGo {
+			r.Note = noteRootsLetGo
+		}
+		return r
+	}
+	out[0].Also = out[1:]
+	return out[0]
 }
 
 // blockInput is a journaled block as the checks of a new one read it.

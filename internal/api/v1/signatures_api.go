@@ -95,9 +95,18 @@ func signatureSettingsRep(sv SignatureServices, st signatures.Settings) gen.Sign
 			Source: source, TufVersion: st.TrustRoot.TUFVersion,
 			FetchedAt: optionalTime(st.TrustRoot.FetchedAt), CheckedAt: optionalTime(st.TrustRoot.CheckedAt),
 			LastError: optionalText(st.TrustRoot.LastError), LastErrorAt: optionalTime(st.TrustRoot.LastErrorAt),
+			HeldRootVersion: heldVersion(st.TrustRoot.RootHeldFor), HeldNpmKeysVersion: heldVersion(st.TrustRoot.NPMKeysHeldFor),
 		},
 		Backlog: gen.SignatureBacklog{Pending: st.Backlog.Pending, Stale: st.Backlog.Stale},
 	}
+}
+
+// heldVersion is the version a document of the public root is out of use for since a restore, null while it is in use.
+func heldVersion(v int64) *int64 {
+	if v == 0 {
+		return nil
+	}
+	return &v
 }
 
 // UpdateSignatureSettings implements PATCH /api/v1/signatures/settings (merge patch, R-API-013). The recent authentication of

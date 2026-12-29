@@ -151,8 +151,15 @@
       </quader-data-table>
     </quader-disclosure>
 
-    <quader-disclosure [heading]="rootHeading" [hint]="rootHint">
+    <quader-disclosure [heading]="rootHeading" [hint]="rootHint" [note]="rootHeld() ? rootNote : ''" noteTone="warn">
       @let root = s.trustRoot;
+      @if (rootHeld(); as held) {
+        <!-- A restore brought back a document a refresh had taken something from (R-SIG-017): out of use until a newer one is there. -->
+        <p class="banner-warning" role="note" data-testid="signature-root-held">
+          <span class="material-icons inline warn" aria-hidden="true">warning</span>
+          <span>{{ held }}</span>
+        </p>
+      }
       <dl class="facts" data-testid="signature-root">
         <dt i18n="@@sig.root.source">Source</dt>
         <dd>
@@ -189,7 +196,11 @@
             @if (root.lastErrorAt; as at) {
               &ngsp;<span class="muted"><quader-time-ago [at]="at" absolute="title" /></span>
             }
-            <span class="root-failure" i18n="@@sig.root.failed-sentence">The last refresh of the public root failed; the root in use stays until a refresh succeeds.</span>
+            @if (rootHeld()) {
+              <span class="root-failure" i18n="@@sig.root.failed-held">The last refresh of the public root failed.</span>
+            } @else {
+              <span class="root-failure" i18n="@@sig.root.failed-sentence">The last refresh of the public root failed; the root in use stays until a refresh succeeds.</span>
+            }
             <quader-technical-details [text]="err" />
           } @else {
             <span class="muted" i18n="@@sig.root.no-failure">None since the last refresh</span>

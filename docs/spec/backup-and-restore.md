@@ -1805,6 +1805,9 @@ be weaker than a PITR restore.
   [Q-HA-416](ha-and-helm.md#q-ha-416--a-destruction-of-storage-keys-is-journaled-and-replayed-after-a-restore)). With
   `--skip-revocation-journal`, or with entries a lifecycle rule removed, they stay, and the output says to run
   `quader admin storage keys destroy` again.
+- **The public trust roots.** Where a refresh after the snapshot took something from the public Sigstore root or npm's keys, the replay
+  holds the backup's document out of use and queues the refresh that ends it ([signatures.md](signatures.md) R-SIG-041,
+  [Q-SIG-8430](signatures.md#q-sig-8430--after-a-restore-a-public-root-that-a-later-refresh-narrowed-is-out-of-use-until-a-refresh-succeeds)).
 - Replay is idempotent (R-HA-054), so a resumed restore may replay again.
 - **What the values file declares wins.** The replay revokes declared objects as it revokes others, and the upgrade that turns
   `restore.enabled` off runs `quader migrate`, which writes every declaration again over what the replay left; no mark holds one back

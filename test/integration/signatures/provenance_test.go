@@ -18,7 +18,7 @@ import (
 // TestR_SIG_084_AProvenanceHeldToAnotherRepositoryIsStillOfferedToNpm: npm's attestations endpoint of a local repository reads the
 // Sigstore steps' outcome, not the state (Q-SIG-455). A bundle invalid by publisher_mismatch with the job's record that the public root
 // verified it is listed as a valid one is; without the record, by another reason, once a block matches its signer and while
-// sigstore-public is off it is not. Integration in process, no replica, under a second, rows written by the test.
+// sigstore-public is off, or a restore holds the public root (R-SIG-041), it is not. Integration in process, no replica, under a second, rows written by the test.
 func TestR_SIG_084_AProvenanceHeldToAnotherRepositoryIsStillOfferedToNpm(t *testing.T) {
 	ctx := context.Background()
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "sigheld"})
@@ -88,6 +88,14 @@ func TestR_SIG_084_AProvenanceHeldToAnotherRepositoryIsStillOfferedToNpm(t *test
 		defer st.Exec(`UPDATE signature_anchors SET enabled = true WHERE scope = 'shipped' AND key = 'sigstore-public'`)
 		if offered() {
 			t.Fatal("a bundle is offered while sigstore-public is off")
+		}
+	})
+	t.Run("the public root held since a restore", func(t *testing.T) {
+		st := st.For(t)
+		st.Exec(`UPDATE signature_settings SET trusted_root_held_for = 15`)
+		defer st.Exec(`UPDATE signature_settings SET trusted_root_held_for = 0`)
+		if offered() {
+			t.Fatal("a bundle is offered while the public root that verified it is held")
 		}
 	})
 	if !offered() {

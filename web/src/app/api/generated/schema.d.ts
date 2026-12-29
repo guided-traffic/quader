@@ -27186,6 +27186,16 @@ export interface components {
             checkedAt: string | null;
             /** Format: int64 */
             tufVersion: number;
+            /**
+             * Format: int64
+             * @description Set while the public Sigstore root is out of use since a restore (R-SIG-017): the version of the refresh that took something from it after the backup. It ends when a refresh succeeds, or with a release that ships that state; null while the root is in use.
+             */
+            heldRootVersion: number | null;
+            /**
+             * Format: int64
+             * @description As `heldRootVersion`, for npm's registry signing keys.
+             */
+            heldNpmKeysVersion: number | null;
             /** @description The last failure of the task since its last success. */
             lastError: string | null;
             /** Format: date-time */

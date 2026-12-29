@@ -10,7 +10,8 @@ import (
 )
 
 // TestR_SIG_075_TheGatesNarrowingsAreContentEntries: a withdrawn release is the content of its repository (and the virtual ones above it);
-// a removed anchor, a block, an anchor switched off or losing a fingerprint and project anchors switched off are the content of every
+// a removed anchor, a block, an anchor switched off or losing a fingerprint, project anchors switched off and a refresh of the public trust
+// roots that took something away, or whose details do not read, are the content of every
 // repository whose gate is on when the feed is read; a change of an anchor that only widens or renames and switching project anchors on
 // yield none; with no gated repository the entry is dropped (R-SIG-075, Q-SIG-94). Unit, milliseconds.
 func TestR_SIG_075_TheGatesNarrowingsAreContentEntries(t *testing.T) {
@@ -35,6 +36,10 @@ func TestR_SIG_075_TheGatesNarrowingsAreContentEntries(t *testing.T) {
 		{"an anchor's change that does not read", audit.EventSignatureAnchorUpdated, `{"before":7}`, gated},
 		{"project anchors off", audit.EventSignatureSettingsChanged, `{"before":{"projectAnchors":true},"after":{"projectAnchors":false}}`, gated},
 		{"project anchors on", audit.EventSignatureSettingsChanged, `{"before":{"projectAnchors":false},"after":{"projectAnchors":true}}`, nil},
+		{"a refresh that took a log from the public root", audit.EventSignatureTrustRootUpdated, `{"tufVersion":13,"targets":["trusted_root.json"],"narrowed":["trusted_root.json"]}`, gated},
+		{"a refresh that only added", audit.EventSignatureTrustRootUpdated, `{"tufVersion":13,"targets":["trusted_root.json"]}`, nil},
+		{"a refresh whose narrowed is no list", audit.EventSignatureTrustRootUpdated, `{"narrowed":"trusted_root.json"}`, gated},
+		{"a refresh without details", audit.EventSignatureTrustRootUpdated, ``, gated},
 	} {
 		if got := mapEvent(FeedEvent{Action: c.action, Details: []byte(c.details)}, "default"); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s = %+v", c.name, got)

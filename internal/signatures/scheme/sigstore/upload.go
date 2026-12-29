@@ -64,6 +64,9 @@ func checkUpload(ctx context.Context, in scheme.Input, o *object, rd *reading) e
 	return checkPublisher(o, in.Publisher)
 }
 
+// NoRootDetail is the detail of a certificate no root of the repository's scope issued.
+const NoRootDetail = "no Sigstore trust root of this repository's scope issued the certificate"
+
 // anchored holds the leaf to the roots of the scope: one of them issued it (chain_broken otherwise), and a log entry of that same root
 // signs a time at which the leaf and its chain were valid (log_entry_invalid otherwise). An entry with an inclusion proof and no promise
 // signs no time (sigstore-go trusts no integrated time without one), so it does not count.
@@ -90,7 +93,7 @@ func anchored(o *object, trusted []*root.TrustedRoot) error {
 		}
 	}
 	if !issued {
-		return invalid(signatures.ReasonChainBroken, "no Sigstore trust root of this repository's scope issued the certificate")
+		return invalid(signatures.ReasonChainBroken, NoRootDetail)
 	}
 	return invalid(signatures.ReasonLogEntryInvalid,
 		"no transparency log entry of the root that issued the certificate signs a time at which the certificate was valid")

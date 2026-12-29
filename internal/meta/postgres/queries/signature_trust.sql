@@ -11,7 +11,7 @@ SELECT st.project_anchors, st.anchor_epoch, st.version, st.updated_at,
        COALESCE(CASE p.kind WHEN 'ci_mapping' THEN 'ci' ELSE p.kind END || ':' || p.name, '')::text AS updated_by_name,
        COALESCE(st.trust_root_error, '')::text AS trust_root_error, st.trust_root_error_at,
        (tr.name IS NOT NULL)::boolean AS root_stored, COALESCE(tr.tuf_version_number, 0)::bigint AS root_tuf_version,
-       tr.fetched_at AS root_fetched_at, st.trust_root_checked_at AS root_checked_at,
+       tr.fetched_at AS root_fetched_at, st.trust_root_checked_at AS root_checked_at, st.trusted_root_held_for, st.npm_keys_held_for,
        (SELECT count(*) FROM signatures s WHERE s.due OR s.state = 'pending')::bigint AS pending,
        (SELECT count(*) FROM signature_trust t WHERE t.anchor_epoch < st.anchor_epoch)::bigint AS stale
   FROM signature_settings st
@@ -35,8 +35,8 @@ UPDATE signature_settings
 UPDATE signature_settings SET anchor_epoch = anchor_epoch + 1 WHERE id RETURNING anchor_epoch;
 
 -- name: SignatureEpoch :one
--- The anchor epoch and the switch, as a run of the job reads them once.
-SELECT anchor_epoch, project_anchors FROM signature_settings WHERE id;
+-- The anchor epoch, the switch and the hold of the public root and npm's keys (Q-SIG-8430), as a run of the job reads them once.
+SELECT anchor_epoch, project_anchors, trusted_root_held_for, npm_keys_held_for FROM signature_settings WHERE id;
 
 -- name: SignatureHoldEpoch :one
 -- The anchor epoch, held until the transaction ends (R-SIG-012): a write that raises it waits for the transaction, and the transaction
@@ -531,10 +531,25 @@ VALUES (sqlc.arg(name)::text, sqlc.arg(document)::bytea, sqlc.arg(tuf_version_nu
         COALESCE(NULLIF(sqlc.arg(built_at)::text, '')::timestamptz, now()))
 ON CONFLICT (name) DO UPDATE SET document = EXCLUDED.document, tuf_version_number = EXCLUDED.tuf_version_number, fetched_at = EXCLUDED.fetched_at;
 
+-- name: SignatureRootsHeldLock :one
+-- The hold of the public root and npm's keys after a restore (Q-SIG-8430), with the settings row locked: the first statement of the
+-- transactions that set or end it.
+SELECT trusted_root_held_for, npm_keys_held_for, roots_let_go_at FROM signature_settings WHERE id FOR UPDATE;
+
+-- name: SignatureRootsHold :exec
+-- Sets the hold; 0 ends one ('' for no time).
+UPDATE signature_settings
+   SET trusted_root_held_for = sqlc.arg(trusted_root_held_for)::bigint, npm_keys_held_for = sqlc.arg(npm_keys_held_for)::bigint,
+       roots_let_go_at = NULLIF(sqlc.arg(let_go_at)::text, '')::timestamptz
+ WHERE id;
+
 -- name: SignatureTrustRootSucceeded :exec
--- A run of the task that succeeded, a newer root or not, clears the last failure and records that the root in use was confirmed current
--- (R-SIG-039, Q-SIG-536).
-UPDATE signature_settings SET trust_root_error = NULL, trust_root_error_at = NULL, trust_root_checked_at = now() WHERE id;
+-- A run of the task that succeeded, a newer root or not, clears the last failure, records that the root in use was confirmed current
+-- (R-SIG-039, Q-SIG-536) and ends a hold after a restore (Q-SIG-8430).
+UPDATE signature_settings
+   SET trust_root_error = NULL, trust_root_error_at = NULL, trust_root_checked_at = now(),
+       trusted_root_held_for = 0, npm_keys_held_for = 0, roots_let_go_at = NULL
+ WHERE id;
 
 -- name: SignatureTrustRootFailed :one
 -- A run of the task that failed: the failure is kept, and report says whether the event signature.trust_root.failed is due (at most
@@ -568,11 +583,13 @@ DELETE FROM signature_anchors
 -- sigstore-public is switched on: a signature attached at the path that is valid with an installation trust row that names that anchor
 -- and is not blocked, or that is invalid by publisher_mismatch alone with the job's record that the public root verified its bundle
 -- (held, R-SIG-084, Q-SIG-455). A held one has no trust row: it comes with its signer and key IDs, which the caller matches with the blocks.
+-- None while the public root itself is out of use after a restore (Q-SIG-8430).
 SELECT a.location::text AS path, COALESCE(s.predicate_type, '')::text AS predicate_type, (s.state = 'invalid')::boolean AS held,
        COALESCE(s.signer ->> 'oidcIssuer', '')::text AS issuer, COALESCE(s.signer ->> 'identity', '')::text AS identity, s.key_ids
   FROM signature_attachments a
   JOIN signatures s ON s.id = a.signature_id
   JOIN signature_anchors an ON an.scope = 'shipped' AND an.key = 'sigstore-public' AND an.enabled
+  JOIN signature_settings st ON st.id AND st.trusted_root_held_for = 0
  WHERE a.repo_id = sqlc.arg(repo_id)::bigint AND a.location = ANY(sqlc.arg(paths)::text[])
    AND ((s.state = 'valid'
          AND EXISTS (SELECT 1 FROM signature_trust t

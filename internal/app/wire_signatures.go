@@ -184,13 +184,13 @@ func (a *App) registerSignatureJobs(r *jobs.Registry) {
 	}{
 		{job.VerifyKind, func(j *job.Job, ctx context.Context, r *jobs.Run) error { return j.RunVerify(ctx, r) }},
 		{job.TrustKind, func(j *job.Job, ctx context.Context, r *jobs.Run) error { return j.RunTrust(ctx, r) }},
-		{job.TrustRootKind, func(j *job.Job, ctx context.Context, r *jobs.Run) error { return j.RunTrustRoot(ctx, r) }},
+		{sigstore.TrustRootKind, func(j *job.Job, ctx context.Context, r *jobs.Run) error { return j.RunTrustRoot(ctx, r) }},
 	} {
 		r.Register(k.kind, handler(k.run))
 	}
 	on := a.cfg.Signatures.Enabled
 	for _, t := range []struct{ kind, schedule string }{
-		{job.KindVerify, signatureVerifySchedule}, {job.KindTrustRoot, signatureTrustRootSchedule},
+		{job.KindVerify, signatureVerifySchedule}, {sigstore.KindTrustRoot, signatureTrustRootSchedule},
 	} {
 		task := jobs.TaskSpec{Schedule: t.schedule, Disabled: !on}
 		if c, ok := a.cfg.Maintenance.Tasks[t.kind]; ok && c.Schedule != "" {

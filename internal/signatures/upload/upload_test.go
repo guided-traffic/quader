@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"os"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -373,6 +374,20 @@ func TestR_SIG_081_TheRootsAreReadAgainWhenTheAnchorEpochMoves(t *testing.T) {
 	wantVerdict(t, f.check(request(att)), 0, signatures.ReasonChainBroken)
 	if f.src.materials != 2 {
 		t.Fatalf("the material was read %d times after the epoch moved", f.src.materials)
+	}
+}
+
+func TestR_SIG_041_ARefusalSaysThatThePublicRootIsOutOfUse(t *testing.T) {
+	f := newFixture(t)
+	digest := sha256.Sum256(wheelBytes)
+	good := f.attestation(sigstoretest.GitHub("acme/tools", "release.yml", "push"), wheel, digest[:])
+	foreign := newFixture(t).attestation(sigstoretest.GitHub("acme/tools", "release.yml", "push"), wheel, digest[:])
+	f.src.material.PublicRoot, f.src.material.PublicRootHeld = nil, true
+	ans := f.check(request(good, foreign))
+	wantVerdict(t, ans, 0, "") // the root of an own anchor stays in use
+	wantVerdict(t, ans, 1, signatures.ReasonChainBroken)
+	if !strings.Contains(ans.Verdicts[1].Detail, "; the public Sigstore root is out of use in this installation until its refresh succeeds, ") {
+		t.Fatalf("detail %q", ans.Verdicts[1].Detail)
 	}
 }
 

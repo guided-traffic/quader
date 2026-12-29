@@ -97,6 +97,15 @@ gate at once, also after a platform restore that kept older trust rows (R-SIG-06
 until the next `quader migrate`, which writes the declared material over it and switches it on
 ([declared.go](../../internal/signatures/store/declared.go), `applyDeclaration`): a restore runs with the values in force.
 
+The public Sigstore root and npm's keys come back as the backup held them. Where a refresh since took something from one of them, the replay
+puts that document out of use ([Q-SIG-8430](../spec/signatures.md#q-sig-8430--after-a-restore-a-public-root-that-a-later-refresh-narrowed-is-out-of-use-until-a-refresh-succeeds),
+[roots_hold.go](../../internal/signatures/store/roots_hold.go)): `TrustMaterial` gives none to the trust step and the check of an
+upload's attestations, with no fallback to the release's snapshot, and npm's attestations endpoint answers nothing that rests on the root
+(`SignaturePublicProvenance` of [signature_trust.sql](../../internal/meta/postgres/queries/signature_trust.sql)). The hold ends when a refresh
+succeeds, which the replay queues, whatever version it brought
+([H-5219](#h-5219--a-refresh-that-succeeds-ends-a-restores-hold-also-where-its-source-is-behind-the-withdrawal)), or with a release that
+ships that state; no switch ends it. The admin page's section **Public Sigstore root** shows it.
+
 ## What a verdict rests on
 
 - **The integrity check is a fact of bytes**, made once per signature object and subject and shown in every repository that carries an
@@ -385,6 +394,13 @@ time since the last refresh that succeeded, [Q-SIG-536](../spec/signatures.md#q-
 **Checked** and **Last failure**.
 What makes it real: a withdrawal by the Sigstore project in an installation that follows no release for weeks.
 
+The same holds after a restore whose replay could not run (`--skip-revocation-journal`, a journal that cannot be read), and after a restore
+of a backup made before an upgrade that is run with the release of before it: the journal names what a refresh took away, not what a
+release shipped (R-SIG-041). Such a restore brings back the backup's root and npm's keys without a hold. Subject: that installation. Dormant
+until such a restore. What makes it real: a withdrawal between the backup and the restore, by a refresh in the first case, by the newer
+release in the second. What shows it: the restore's warning in the first case; **Version** and **Checked** on the admin page in both. What
+ends it: the next refresh that brings the state of after the withdrawal, or the upgrade to a release that ships it.
+
 ### H-5089 · After a partial change of a role's keys, its version is held by the snapshot's signature alone until the next refresh
 
 Component: the versions a refresh of the public root may not go back behind (R-SIG-017,
@@ -393,6 +409,22 @@ Component: the versions a refresh of the public root may not go back behind (R-S
 kept can stop verifying and then no longer counts, while an older one may still verify. Until the next refresh stores the role's new
 version, only the snapshot's signature says which version is the current one. What makes it real: the update repository's current online key
 in other hands at that time. What ends it: the first refresh after the change, whose version counts again.
+
+### H-5219 · A refresh that succeeds ends a restore's hold also where its source is behind the withdrawal
+
+Component: the hold of the public Sigstore root and npm's keys after a restore (R-SIG-041,
+[Q-SIG-8430](../spec/signatures.md#q-sig-8430--after-a-restore-a-public-root-that-a-later-refresh-narrowed-is-out-of-use-until-a-refresh-succeeds),
+[roots.go](../../internal/signatures/store/roots.go), `StoreTrustRoot`). Subject: an installation restored from a backup made before a
+refresh that took something from one of the two documents, whose refresh source then serves metadata older than that refresh. Dormant until
+such a restore. Every refresh that passes verification ends the hold of both documents. Quader refuses metadata that has expired, that the
+roles do not sign, or whose version is below the one the backup kept or the release ships (R-SIG-017); it does not compare the version with
+the one a document is held for. Where the source serves a version between the two, the document in use afterwards is the backup's or that
+older one, with the entry the later refresh had taken away. What shows it: **Version** in the admin page's section **Public Sigstore root** is
+below the version the restore printed with `suspended`, while the note **Out of use since a restore** is gone and **Checked** is new. What
+makes it real: a mirror named by `signatures.trust_root.url` that was last synchronised before the withdrawal, or a source in other hands
+that serves such a copy, while its metadata has not expired. What helps: a mirror that is kept current, and comparing **Version** with the
+printed one after a restore. What ends it: the first refresh from a source that serves the current metadata, or a release that ships that
+state.
 
 ### H-1171 · A verified signature says who signed, not that the content is safe
 

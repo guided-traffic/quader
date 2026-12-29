@@ -132,7 +132,7 @@ describe('Admin area › Settings › Signatures (R-SIG-036)', () => {
 
   it('R-SIG-017 shows where the public root comes from, its last confirmation and its last failure', async () => {
     const { root } = await render(ADMIN, (fake) => {
-      fake.current = signatureSettings({ trustRoot: { source: 'refreshed', fetchedAt: '2026-11-21T04:17:00Z', checkedAt: '2026-12-20T04:17:00Z', tufVersion: 14, lastError: 'tuf: timeout', lastErrorAt: '2026-12-21T04:18:00Z' } });
+      fake.current = signatureSettings({ trustRoot: { source: 'refreshed', fetchedAt: '2026-11-21T04:17:00Z', checkedAt: '2026-12-20T04:17:00Z', tufVersion: 14, heldRootVersion: null, heldNpmKeysVersion: null, lastError: 'tuf: timeout', lastErrorAt: '2026-12-21T04:18:00Z' } });
     });
     const facts = text(root.querySelector('[data-testid="signature-root"]')!);
     expect(facts).toContain('Refreshed from the Sigstore update repository');
@@ -145,6 +145,25 @@ describe('Admin area › Settings › Signatures (R-SIG-036)', () => {
     expect(failure.textContent).toContain('The last refresh of the public root failed');
     expect(failure.previousElementSibling?.querySelector('quader-time-ago')).not.toBeNull();
     expect(text(root.querySelector('[data-testid="signature-root"] [data-testid="technical-details"]')!)).toBe('tuf: timeout');
+  });
+
+  it('R-SIG-017 says which document a restore holds out of use, for which version, and what ends it', async () => {
+    for (const [heldRootVersion, heldNpmKeysVersion, says] of [
+      [173, null, /^The public Sigstore root is out of use since a restore: .*version 173.* until a refresh succeeds or a release of Quader is installed that ships that state/],
+      [null, 174, /^npm's registry keys are out of use since a restore: .*version 174.* until a refresh succeeds or a release of Quader is installed that ships that state/],
+      [173, 174, /^The public Sigstore root and npm's registry keys are out of use since a restore: .*up to version 174.* until a refresh succeeds or a release of Quader is installed that ships that state/],
+    ] as const) {
+      const { root } = await render(ADMIN, (fake) => {
+        const base = signatureSettings();
+        fake.current = { ...base, trustRoot: { ...base.trustRoot, heldRootVersion, heldNpmKeysVersion } };
+      });
+      expect(text(root.querySelector('[data-testid="signature-root-held"] span:last-child')!)).toMatch(says);
+      // The closed section says it too.
+      expect(text(root)).toContain('Out of use since a restore');
+    }
+    const { root } = await render(ADMIN);
+    expect(root.querySelector('[data-testid="signature-root-held"]')).toBeNull();
+    expect(text(root)).not.toContain('Out of use since a restore');
   });
 
   it('R-SIG-036 the side bar offers the page to the holder of settings:read', async () => {

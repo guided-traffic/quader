@@ -12,7 +12,7 @@ import (
 // whose signature npm itself would verify (signatures.md R-SIG-028, Q-SIG-35), while the shipped anchor sigstore-public is switched on:
 // valid, not blocked and known in the installation's scope by that anchor; or invalid by publisher_mismatch alone after the public root
 // verified its bundle, and matched by no block (R-SIG-084, Q-SIG-455: what npm's clients get does not change when Quader holds a
-// provenance to its package's repository). A path absent from the answer is not served to npm. It reads the stored verdicts only.
+// provenance to its package's repository). None while a restore holds the public root out of use (Q-SIG-8430). A path absent from the answer is not served to npm. It reads the stored verdicts only.
 func (s *Store) PublicProvenance(ctx context.Context, repoID int64, paths []string) (map[string]string, error) {
 	out := map[string]string{}
 	if len(paths) == 0 || repoID == 0 {

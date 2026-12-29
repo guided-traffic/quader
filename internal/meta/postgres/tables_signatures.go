@@ -13,7 +13,8 @@ import (
 //     items the backup had no attachment for (R-SIG-011).
 //   - signature_settings, signature_anchors, signature_blocks, signature_trust_roots: data. The switch, the anchors and the blocks are
 //     security decisions (Q-SIG-39); a stored public root is what the installation trusted when the backup was made. The journal
-//     re-applies what narrowed after the restore point (R-SIG-041, Q-SIG-42).
+//     re-applies what narrowed after the restore point (R-SIG-041, Q-SIG-42), and holds a public root a later refresh narrowed
+//     (Q-SIG-8430).
 //   - signature_trust: transient. Every row is computed from the restored fields alone: after a restore no signature has a trust row,
 //     and the trust job computes them all again, reading no artifact (R-SIG-012).
 func init() {

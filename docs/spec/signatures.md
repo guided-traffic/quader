@@ -1071,6 +1071,11 @@ together with their preset; no general list of public code-signing CAs; every sh
   A row is written whenever its role's version rose, also when the snapshot is not newer. A row that no longer verifies, because the project
   replaced its key, is let go: the refresh writes what it verified over it and stores the two targets, whatever number stood there, and
   `signature.trust_root.updated` names in `letGo` each role and version above what the refresh verified.
+- **After a restore** the public root, npm's keys or both are out of use where a refresh after the backup took something from them, until a
+  refresh succeeds or a release ships that state (R-SIG-041, [Q-SIG-8430](#q-sig-8430--after-a-restore-a-public-root-that-a-later-refresh-narrowed-is-out-of-use-until-a-refresh-succeeds)).
+  While the root is held a signature that needs it reads **Signed · signer not trusted**, an upload whose attestation needs it is refused,
+  and npm is offered no provenance the root verified; while npm's keys are held the anchor `npmjs` holds none. Anchors with a root or keys of
+  their own are not touched. The admin page and the settings' `trustRoot.heldRootVersion` and `heldNpmKeysVersion` say so.
 - **At an upgrade.** `quader migrate` records the release's two targets in `signature_trust_roots` with the release's TUF version and build
   time, and the metadata they were verified through, when that version is newer than every stored one, or when the release's snapshot verifies
   under the newest root known and the kept one does not (Q-SIG-4040), and narrows what they take from the documents stored before as a refresh does
@@ -1902,7 +1907,7 @@ The operations, in `api/openapi.yaml` under the tag `signatures` ([Q-SIG-44](#q-
 | GET | `/api/v1/packages/{packageId}/versions/{version}/signatures` (`?repository=`) | Per readable repository holding the version: `state` (the badge), `stale`, and every signature of its files and, for OCI, of its image and platforms: `role`, `scheme`, `state`, `reason`, `trust` (`public`, `internal`, `untrusted`, `blocked`, `expired`) with the anchors' titles, `signer`, `issuer`, `identity`, `ci` (a CI job's claims from the certificate), `keyIds`, `claimedAt`, `provenAt`, `timeProof`, `receivedAt`, `certificateNotAfter`, `log` (index, integrated time), `predicateType`, `source`, `location`, `original` (a link to download the object); `attestations` (OCI); `covering` (Debian); `origin` (R-SIG-010) | `read` on a repository that holds it, or `content:metadata-read` |
 | GET | `/api/v1/projects/{projectKey}/repositories/{repoKey}/signatures?path={path}` | The same for one stored file | as the item (R-STOR-016) |
 | GET | `/api/v1/signatures/objects/{sha256}` | The original bytes of a signature object, with its media type | `read` on a repository that holds an attachment of it, or `content:metadata-read`; `404` otherwise |
-| GET, PATCH | `/api/v1/signatures/settings` | `{"projectAnchors", "anchorEpoch", "version", "updatedAt", "updatedBy", "trustRoot": {"source", "fetchedAt", "tufVersion", "lastError"}, "backlog": {"pending", "stale"}}`; `PATCH {"projectAnchors": true}` with `If-Match` | read `settings:read`; write `security-settings:write` and a recent authentication |
+| GET, PATCH | `/api/v1/signatures/settings` | `{"projectAnchors", "anchorEpoch", "version", "updatedAt", "updatedBy", "trustRoot": {"source", "fetchedAt", "checkedAt", "tufVersion", "heldRootVersion", "heldNpmKeysVersion", "lastError", "lastErrorAt"}, "backlog": {"pending", "stale"}}`; `PATCH {"projectAnchors": true}` with `If-Match` | read `settings:read`; write `security-settings:write` and a recent authentication |
 | GET, POST | `/api/v1/signatures/anchors` (`?scope=shipped\|configuration\|installation\|project`) | List and create anchors of the installation; a create names `key`, `title`, `kind` and the kind's member (R-SIG-015) | read `settings:read`; create `security-settings:write` |
 | GET, PATCH, DELETE | `/api/v1/signatures/anchors/{id}` | One anchor; `PATCH` changes `title`, `note`, the material and `enabled` (only `enabled` for a shipped one); `409 anchor_managed` for a shipped or configuration anchor's other members | as above |
 | GET, POST | `/api/v1/projects/{projectKey}/signatures/anchors` | A project's anchors, each with `applied`; a create while the switch is off answers `403 project_anchors_disabled` | read: the project's members; write: its Owner, `security-settings:write` |
@@ -2029,7 +2034,8 @@ Priority: **P1** · Covers: quader-only
   3. **Blocked signers**, closed: the blocks with their reason; **Block signer** asks for the kind, the value and a reason.
   4. **Public Sigstore root**, closed: where the root comes from (refreshed, or the release's snapshot), when it was **Fetched**, when a
      refresh last **Checked** that it is current (Q-SIG-536), its version, and the **Last failure**; the title of each time says in a
-     sentence what it is.
+     sentence what it is. While a restore holds the root or npm's keys out of use (R-SIG-017) the closed section says so, and opened it names
+     the version and what ends it; the page reads that state again by itself (R-UI-213).
 - Under the title stands: "A signature tells who signed an artifact and whether a trust anchor knows the signer. It does not tell that the
   content is safe; the malware scan and the vulnerability scanning check that."
 - Stage 2 adds the section **Signing identity** before the four (R-SIG-056).
@@ -2133,7 +2139,8 @@ Priority: **P1** · Covers: quader-only
 
 **Audit events** ([operations-and-observability.md](operations-and-observability.md) R-OPS-016; the journal flags are
 [Q-SIG-42](#q-sig-42--what-the-journal-carries-of-signatures)'s, an anchor's change
-[Q-SIG-8420](#q-sig-8420--an-anchors-change-is-journaled-unless-it-only-adds-and-the-replay-cuts-the-anchor)'s):
+[Q-SIG-8420](#q-sig-8420--an-anchors-change-is-journaled-unless-it-only-adds-and-the-replay-cuts-the-anchor)'s, a refresh's
+[Q-SIG-8430](#q-sig-8430--after-a-restore-a-public-root-that-a-later-refresh-narrowed-is-out-of-use-until-a-refresh-succeeds)'s):
 
 | Event | Mode | Journal | Recorded when | Key fields in `details` |
 |---|---|---|---|---|
@@ -2144,7 +2151,7 @@ Priority: **P1** · Covers: quader-only
 | `signature.settings.changed` | T | when switched off | the switch changed | `before`, `after` |
 | `signature.signer.blocked` | T | yes | a block was added | `id`, `kind`, `value`, `reason` |
 | `signature.signer.unblocked` | T | — | a block was lifted | `id`, `kind`, `value` |
-| `signature.trust_root.updated` | T | — | the task stored a newer public root | `tufVersion`, `targets`, `letGo` (the versions that no longer held the refresh back) |
+| `signature.trust_root.updated` | T | when it takes something away (below) | the task stored a newer public root | `tufVersion`, `targets`, `letGo` (the versions that no longer held the refresh back), `narrowed` (the targets the refresh took something from) |
 | `signature.trust_root.failed` | A | — | the task failed, at most once a day | `code`, `detail` |
 | `signature.attestation_refused` | A | — | an upload was refused for an attestation (R-SIG-081, R-SIG-083, built) | `repository`, `path`, `attestation`, `reason`, `publisher`, `identity` |
 | `ansible.signature.added` | T | — | a signature was posted for a local Ansible version (R-SIG-031, built) | `name`, `version`, `fingerprint`, `replaced` |
@@ -2155,6 +2162,10 @@ on or off: it is switched on, a certificate or key is added, a restriction loose
 the note changes. Every other change carries an entry with the state after it: a switch-off, a certificate or key removed, replaced or with
 other content, a restriction set, tightened or changed, an earlier expiry, another Sigstore member, and material that does not read on
 either side.
+
+**A refresh of the public root is journaled** when the stored root or npm's keys lost or changed an entry (R-SIG-066), or when it let a kept
+version go (R-SIG-017). The entry holds the TUF version, `letGo`, and for each of the two documents its SHA-256 and whether it was narrowed;
+no document and no key.
 
 The actor of the job's and the task's events is `system:signatures`; of the Helm anchors `system:configuration`; of the two Ansible events
 the caller of the operation; of `signature.attestation_refused` the uploader (PY-P5). The two Ansible events are the format's (`internal/audit/events_ansible.go`) and built with stage 1's package 3
@@ -2272,6 +2283,35 @@ Priority: **P1** · Covers: quader-only
   An `applied` line warns with the fingerprint of a certificate or key that was taken away although the journaled state holds it under the same
   fingerprint, with other content or another `keyid`. A second pass writes nothing: it reports `already in effect` for what the first
   applied and `suspended` again for what it suspended.
+- **The replay of a refresh holds the document it narrowed** ([Q-SIG-8430](#q-sig-8430--after-a-restore-a-public-root-that-a-later-refresh-narrowed-is-out-of-use-until-a-refresh-succeeds)):
+  the public root, npm's keys or both, until a newer state is there. It never writes a document. `signature_settings` keeps the version each
+  is held for (`trusted_root_held_for`, `npm_keys_held_for`).
+
+  | The restored installation | Outcome |
+  |---|---|
+  | uses the entry's document, one of the entry's version or a later one, or a release built after the refresh | `already in effect` |
+  | uses an older document | `suspended`: the document is held, the anchors that read it are narrowed (R-SIG-066), the epoch rises and the task `signature-trust-root` is queued |
+  | holds the document already | `already in effect`; the hold takes a later entry's version |
+  | any, and the refresh let a kept version go without narrowing a document | `already in effect`, with a note that says so |
+
+  After a refresh that let a kept version go the numbers before and after it do not order (Q-SIG-4040): then only the same document or a
+  release built later counts as reached (`roots_let_go_at`).
+
+  A refresh that succeeds ends the hold of both documents whatever version it brought: it is held to the versions the backup kept and the
+  release ships (R-SIG-017), not to the one a document is held for
+  ([H-5219](../security/artifact-signatures.md#h-5219--a-refresh-that-succeeds-ends-a-restores-hold-also-where-its-source-is-behind-the-withdrawal)).
+  A release's migration records no entry: what a release took away is held by no replay
+  ([H-1170](../security/artifact-signatures.md#h-1170--without-internet-the-public-sigstore-root-is-the-releases-snapshot)).
+
+  ```mermaid
+  stateDiagram-v2
+    direction LR
+    use: In use
+    held: Out of use
+    use --> held: the replay finds a later refresh that narrowed it
+    held --> use: a refresh succeeds, with a newer document or not
+    held --> use: quader migrate of a release that ships that state
+  ```
 - **What the replay writes carries its epoch:** the anchor's `narrowed_epoch` and a replayed block's `anchor_epoch` are the epoch the write
   raised, so a trust row a platform restore kept counts for neither until the trust job wrote it again (R-SIG-066).
 - **Replicas.** The jobs run once in the installation (`coalesce`, `exclusive`); every replica reads anchors, blocks and the switch from a
@@ -2284,7 +2324,10 @@ installation, keeps the three and recomputes the trust rows; a block recorded af
 (`TestR_SIG_041_AnAnchorIsCutToWhatBothStatesHold`, `TestR_SIG_041_ASwitchedOffAnchorKeepsNoRemovedKey`); over every pair of materials the
 writer and the replay agree (`TestR_SIG_041_TheWriterAndTheReplayAgree`); the cut knows every member of the material
 (`TestR_SIG_041_TheCutKnowsEveryMemberOfTheMaterial`). Integration (area `backup`, `TestR_SIG_041_WhatNarrowedTrustIsReplayedIntoARestore`,
-under a second): the replay's writes into a restored database with their epochs.
+under a second): the replay's writes into a restored database with their epochs. The held root: unit
+(`TestR_SIG_041_WhatTheReplayHoldsOfAJournaledRefresh`, `TestR_SIG_017_WhatAReleaseEndsOfAHold`, `TestR_SIG_041_ARefusalSaysThatThePublicRootIsOutOfUse`,
+milliseconds); integration (area `signatures`, `TestR_SIG_041_ARestoreHoldsAPublicRootThatARefreshNarrowed`, about 1 s): what a refresh journals, the
+hold over the backup's documents, and its end by a refresh and by a release.
 
 ### R-SIG-042 · The tests and what they cost
 Priority: **P1** · Covers: quader-only
@@ -4548,8 +4591,8 @@ must alarm is that clients get `503` because the checks do not keep up:
 **The Bastion's feed** ([bastion.md](bastion.md) R-BAS-015;
 [Q-SIG-94](#q-sig-94--the-bastion-learns-a-narrowing-as-content-entries-for-the-gated-repositories)): `signature.release.withdrawn` yields
 `content` for its repository and its virtual repositories; stage 1's `signature.anchor.removed`, `signature.anchor.updated` that switched an
-anchor off or took a fingerprint from it, `signature.settings.changed` with the journal flag, and `signature.signer.blocked`, yield `content` for
-every repository whose gate is on when the feed is read, and their virtual repositories; a gate switched on is a `repository.narrowed`, which yields `content` already.
+anchor off or took a fingerprint from it, `signature.settings.changed` with the journal flag, `signature.signer.blocked`, and
+`signature.trust_root.updated` whose `narrowed` names a document (Q-SIG-8430), yield `content` for every repository whose gate is on when the feed is read, and their virtual repositories; a gate switched on is a `repository.narrowed`, which yields `content` already.
 
 Built (package 1): `signature.download_refused` (asynchronous, deduplicated a minute per repository, path and client address; a pending
 answer is recorded with the reason `pending` as the malware gate records its own,
@@ -4809,7 +4852,7 @@ integration `TestR_PYPI_026_AnUploadsAttestationsAreCheckedBeforeTheFileIsStored
   R-SIG-013 and a deadline of 5 s, run in the replica that serves the upload; the worker checks the stored signature again as every one
   (R-SIG-011), with the same verdict unless the roots changed meanwhile.
 - **Offline** (Q-SIG-453): the trust roots are the public root in use (a stored refresh newer than the release's snapshot, else the
-  snapshot: `TrustMaterial` of [trust.go](../../internal/signatures/store/trust.go) [V]) and the own roots of the Sigstore identity anchors of
+  snapshot; none while a restore holds it, R-SIG-017; the refusal then says that the public root is out of use, not why: `TrustMaterial` of [trust.go](../../internal/signatures/store/trust.go) [V]) and the own roots of the Sigstore identity anchors of
   the repository's scope (R-SIG-016), read again when the anchor epoch moves. The check asks nothing of Fulcio, Rekor, a timestamp
   authority or a TUF repository; the task `signature-trust-root` keeps the root current (R-SIG-017).
 - **What must verify:** the chain to a Fulcio authority of one of those roots; the signature over the DSSE envelope; at least one
@@ -4949,7 +4992,7 @@ Unit `TestR_SIG_084_*` (`internal/formats/npm`, its `manifest`, `internal/signat
   checks no repository [I] and a withheld bundle would change its answer. To keep that rule `PublicProvenance` reads the Sigstore steps'
   outcome, not the state: for a bundle refused by `publisher_mismatch` alone the job keeps the evidence and records `publicRoot: true`
   when the public root verifies it with any identity, and the query takes a bundle `valid` with an installation trust row of
-  `sigstore-public`, or `invalid` by `publisher_mismatch` with that record, while `sigstore-public` is on and no block matches the signer.
+  `sigstore-public`, or `invalid` by `publisher_mismatch` with that record, while `sigstore-public` is on, no restore holds the public root (R-SIG-017) and no block matches the signer.
   A change of a root or an anchor makes such a verdict due again. Quader's screens and a gate (R-SIG-062) read the verdict
   ([H-3313](../security/artifact-signatures.md#h-3313--a-local-npm-version-whose-provenance-names-another-repository-is-still-offered-to-npm)).
 
@@ -5517,7 +5560,8 @@ Status: **Decided by the development agent** — selected from the options below
 | (b) Nothing | | Simple | A restore revives a withdrawn anchor |
 
 **Choice:** (a), the rule of [authorization.md](authorization.md) R-AUTHZ-031. Which changes of an anchor narrow is
-[Q-SIG-8420](#q-sig-8420--an-anchors-change-is-journaled-unless-it-only-adds-and-the-replay-cuts-the-anchor)'s. **Applied in the spec:** R-SIG-039, R-SIG-041.
+[Q-SIG-8420](#q-sig-8420--an-anchors-change-is-journaled-unless-it-only-adds-and-the-replay-cuts-the-anchor)'s, what of a refresh of the
+public root [Q-SIG-8430](#q-sig-8430--after-a-restore-a-public-root-that-a-later-refresh-narrowed-is-out-of-use-until-a-refresh-succeeds)'s. **Applied in the spec:** R-SIG-039, R-SIG-041.
 
 ### Q-SIG-43 · The contract gains a signature method every format implements, at version 8
 
@@ -9881,6 +9925,37 @@ being a set of independent pieces.
 
 **Applied in the spec:** R-SIG-015, R-SIG-039, R-SIG-041, R-SIG-066; R-HA-054 ([ha-and-helm.md](ha-and-helm.md)). Code:
 [journal_anchor.go](../../internal/signatures/store/journal_anchor.go), [journal_replay.go](../../internal/signatures/store/journal_replay.go).
+
+### Q-SIG-8430 · After a restore a public root that a later refresh narrowed is out of use until a refresh succeeds
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: the public Sigstore root and npm's keys are data, so a restore brings the backup's back. A refresh that took an entry from them
+after the backup is a narrowing of trust as an anchor's is (Q-SIG-42), and the replay may add nothing.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Journal the refresh that takes something away, by version and digest; the replay holds the narrowed document out of use until a refresh succeeds or a release ships that state (chosen) | Costs nothing where nothing was taken away: a restore of a recent backup and an installation without internet see no difference; the refresh is queued with the hold | While the hold lasts, what needs the root reads as not trusted |
+| (b) Journal the removed entries and cut them out of the restored document | What the cut leaves stays trusted | A document no authority signed, which cannot stand beside the metadata it is verified through; it needs a store and a comparison per document format of its own |
+| (c) Every restore holds both documents until a refresh succeeds | No journal entry | Every restore pays, also where nothing changed; an installation without internet needs an administrator's word each time |
+| (d) The trust roots are not restored | No journal entry | The release's snapshot is older than what the backup held, and the kept versions of Q-SIG-2200 are gone too |
+
+**Choice:** (a). Where two states cannot be ordered by their version (a refresh let a kept version go) the hold stays until a refresh
+succeeds, the same document is found or a release built later is installed. There is no switch that ends a hold: it would add trust.
+What ends it is a refresh that succeeds, also from a mirror (`signatures.trust_root.url`), or a release; a restore with
+`--skip-revocation-journal` sets none ([H-1170](../security/artifact-signatures.md#h-1170--without-internet-the-public-sigstore-root-is-the-releases-snapshot)).
+A refresh ends a hold also where its source is behind the version held for; the refresh is not held to that version
+([H-5219](../security/artifact-signatures.md#h-5219--a-refresh-that-succeeds-ends-a-restores-hold-also-where-its-source-is-behind-the-withdrawal)).
+
+**Rationale:** it is the rule of Q-SIG-8420 for a document Quader does not write itself: what cannot be compared piece by piece is put out of
+use, and here the renewal is a request Quader can make alone. The development agent would revisit this if installations restored often
+without reaching an update repository.
+
+The feed of the Bastions reads the event too: a refresh that took something away is a narrowing of the gates (Q-SIG-94).
+
+**Applied in the spec:** R-SIG-017, R-SIG-034, R-SIG-036, R-SIG-039, R-SIG-041, R-SIG-075, R-SIG-081, R-SIG-084; R-BAS-015 ([bastion.md](bastion.md)); R-HA-054 ([ha-and-helm.md](ha-and-helm.md)),
+R-BAK-024 ([backup-and-restore.md](backup-and-restore.md)). Code: [roots_hold.go](../../internal/signatures/store/roots_hold.go),
+[roots.go](../../internal/signatures/store/roots.go), [journal_replay.go](../../internal/signatures/store/journal_replay.go).
 
 ### Q-SIG-8750 · A Sigstore signature is verified with the hash its signer used
 

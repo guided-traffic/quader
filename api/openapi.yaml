@@ -54951,7 +54951,7 @@ components:
     SignatureTrustRoot:
       type: object
       additionalProperties: false
-      required: [source, fetchedAt, checkedAt, tufVersion, lastError, lastErrorAt]
+      required: [source, fetchedAt, checkedAt, tufVersion, heldRootVersion, heldNpmKeysVersion, lastError, lastErrorAt]
       description: Where the public Sigstore root and npm's keys in use come from (R-SIG-017).
       properties:
         source:
@@ -54969,6 +54969,17 @@ components:
         tufVersion:
           type: integer
           format: int64
+        heldRootVersion:
+          type: [integer, "null"]
+          format: int64
+          description: >-
+            Set while the public Sigstore root is out of use since a restore (R-SIG-017): the version of the refresh that took something
+            from it after the backup. It ends when a refresh succeeds, or with a release that ships that state; null while the root is
+            in use.
+        heldNpmKeysVersion:
+          type: [integer, "null"]
+          format: int64
+          description: As `heldRootVersion`, for npm's registry signing keys.
         lastError:
           type: [string, "null"]
           description: The last failure of the task since its last success.

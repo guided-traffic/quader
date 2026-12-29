@@ -2,7 +2,8 @@ package audit
 
 // The event types of signatures on artifacts (signatures.md R-SIG-039; the journal flags are Q-SIG-42's). What narrows trust after a
 // restore point is journaled, so that a restore re-applies it (R-SIG-041): an anchor removed, a change of an anchor that does more than
-// add, a block, and the switch for project Owners turned off. An anchor added after the restore point is lost, which narrows.
+// add, a block, the switch for project Owners turned off, and a refresh of the public trust roots that took something away. An anchor
+// added after the restore point is lost, which narrows.
 //
 // The actor of the job's and the task's events is system:signatures; of the anchors of the Helm values system:configuration.
 const (
@@ -95,11 +96,12 @@ func init() {
 			`"required":["id","kind","value"],"additionalProperties":false}`,
 	})
 	Register(EventType{
-		Name: EventSignatureTrustRootUpdated, Category: CategorySystem, Mode: Transactional,
+		Name: EventSignatureTrustRootUpdated, Category: CategorySystem, Mode: Transactional, Journal: JournalRevocation, Entry: EntryOptional,
 		Schema: `{"type":"object","properties":{"tufVersion":{"type":"integer"},` +
 			`"targets":{"type":"array","maxItems":8,"items":{"type":"string"}},` +
 			`"letGo":{"type":"array","maxItems":6,"items":{"type":"object","properties":{"role":{"type":"string"},"version":{"type":"integer"}},` +
-			`"required":["role","version"],"additionalProperties":false}}},` +
+			`"required":["role","version"],"additionalProperties":false}},` +
+			`"narrowed":{"type":"array","maxItems":2,"items":{"type":"string"}}},` +
 			`"required":["tufVersion","targets"],"additionalProperties":false}`,
 	})
 	Register(EventType{

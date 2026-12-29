@@ -65,7 +65,7 @@ func feedActions() []string {
 		audit.EventVulnFindingStatusChanged, audit.EventVulnFindingReopened,
 		audit.EventMalwareFound, audit.EventMalwareReleaseWithdrawn,
 		audit.EventSignatureReleaseWithdrawn, audit.EventSignatureAnchorRemoved, audit.EventSignatureAnchorUpdated,
-		audit.EventSignatureSettingsChanged, audit.EventSignatureSignerBlocked,
+		audit.EventSignatureSettingsChanged, audit.EventSignatureSignerBlocked, audit.EventSignatureTrustRootUpdated,
 		audit.EventBastionConfigurationChanged, audit.EventBastionDisabled, audit.EventBastionEnabled, audit.EventTimeFormatChanged,
 		audit.EventThemeChanged, audit.EventBastionDeploymentsChanged,
 		// What a Bastion may distribute (R-BAS-134, Q-BAS-521).
@@ -278,6 +278,7 @@ var mappers = sync.OnceValue(func() map[string]mapper {
 		audit.EventSignatureSignerBlocked:    mapGated,
 		audit.EventSignatureAnchorUpdated:    mapAnchorUpdated,
 		audit.EventSignatureSettingsChanged:  mapProjectAnchorsOff,
+		audit.EventSignatureTrustRootUpdated: mapTrustRootUpdated,
 		// What a Bastion may distribute (R-BAS-134, Q-BAS-521): a widening asks every Bastion for the handshake again (its anonymousReads
 		// may rise); a narrowing also drops every permission answer, as a lowered level does, since a kept answer for a repository that
 		// left the distribution would serve on for the answers' period.
@@ -552,6 +553,26 @@ func mapAnchorUpdated(ev FeedEvent, d *detailsDoc, endpoint string) []rawEntry {
 		}
 	}
 	return nil
+}
+
+// mapTrustRootUpdated: a refresh that took something from the public Sigstore root or npm's keys narrows the gates as an anchor's change
+// does (R-SIG-066); one that only added names no document in narrowed and yields none. Details that do not read, or whose narrowed is no
+// list of names, are read as a narrowing.
+func mapTrustRootUpdated(ev FeedEvent, d *detailsDoc, endpoint string) []rawEntry {
+	var doc *struct {
+		Narrowed json.RawMessage `json:"narrowed"`
+	}
+	if json.Unmarshal(ev.Details, &doc) != nil || doc == nil {
+		return mapGated(ev, d, endpoint)
+	}
+	if doc.Narrowed == nil {
+		return nil
+	}
+	var names []string
+	if json.Unmarshal(doc.Narrowed, &names) == nil && names != nil && len(names) == 0 {
+		return nil
+	}
+	return mapGated(ev, d, endpoint)
 }
 
 // mapProjectAnchorsOff: switching project anchors off narrows the gates (R-SIG-019); switching them on widens. A pair that does not read

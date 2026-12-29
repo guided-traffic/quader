@@ -362,7 +362,10 @@ export async function* advisorySourceFailures(page: Page): AsyncGenerator<string
   await page.unroute(sources);
 }
 
-/** **Settings › Signatures**, the public root's last refresh failed: the screen's sentence, the task's text folded (R-SIG-036). */
+/**
+ * **Settings › Signatures**, the public root's last refresh failed: the screen's sentence, the task's text folded (R-SIG-036); then the
+ * root and npm's keys out of use since a restore (R-SIG-017).
+ */
 export async function* signatureRootFailure(page: Page): AsyncGenerator<string> {
   const settings = '**/api/v1/signatures/settings';
   await reloadWith<'SignatureSettings'>(page, settings, (b) => ({
@@ -372,6 +375,8 @@ export async function* signatureRootFailure(page: Page): AsyncGenerator<string> 
       fetchedAt: at(-3 * 1440),
       checkedAt: at(-26 * 60),
       tufVersion: 171,
+      heldRootVersion: null,
+      heldNpmKeysVersion: null,
       lastError: 'tuf: fetching timestamp.json from https://tuf-repo-cdn.sigstore.dev: dial tcp: i/o timeout',
       lastErrorAt: at(-120),
     },
@@ -384,6 +389,26 @@ export async function* signatureRootFailure(page: Page): AsyncGenerator<string> 
   await settleAct(page);
   await openDetails(page, section.locator('[data-testid="signature-root"]'));
   yield 'failed';
+  // After a restore whose backup is from before the refreshes 172 and 173: both documents out of use, the section closed, then open.
+  await reloadWith<'SignatureSettings'>(page, settings, (b) => ({
+    ...b,
+    trustRoot: {
+      source: 'refreshed',
+      fetchedAt: at(-3 * 1440),
+      checkedAt: at(-26 * 60),
+      tufVersion: 171,
+      heldRootVersion: 173,
+      heldNpmKeysVersion: 172,
+      lastError: null,
+      lastErrorAt: null,
+    },
+  }));
+  await toggle.scrollIntoViewIfNeeded();
+  yield 'held-closed';
+  await toggle.click();
+  await expect(section.locator('[data-testid="signature-root-held"]')).toBeVisible();
+  await settleAct(page);
+  yield 'held';
   await page.unroute(settings);
 }
 

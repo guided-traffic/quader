@@ -7,6 +7,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiError } from '../../api/problem';
 import { LoadedSignatureSettings, SignatureAnchor, SignatureBlock, SignatureSettings, SignaturesApi } from '../../api/signatures-api';
+import { LIVE_SLOW_MS, live } from '../../core/live-refresh';
 import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
 import { Needs } from '../../shared/access/needs';
@@ -43,8 +44,8 @@ import { agentFill, flag } from '../../shared/agent-fill-map';
  * switch, one of the Helm values with nothing, an administrator's with its switch and **Remove**, and **Add trust anchor**, with the
  * backlog of checks under it; **Project trust anchors** (open), the switch for project Owners with what it means and every project's
  * anchors with **Remove**; **Blocked signers** (closed), the blocks with their reasons, **Block signer** and **Lift block**; **Public
- * Sigstore root** (closed), where the root and npm's keys in use come from, when they were fetched and the last failure. Before the
- * four stands stage 2's section **Signing identity** (R-SIG-056, `SigningIdentitySection`).
+ * Sigstore root** (closed), where the root and npm's keys in use come from, when they were fetched, the last failure, and what a restore
+ * holds out of use. Before the four stands stage 2's section **Signing identity** (R-SIG-056, `SigningIdentitySection`).
  */
 @Component({
   selector: 'quader-signature-settings',
@@ -165,6 +166,25 @@ export class SignatureSettingsPage {
   protected readonly rootHeading = $localize`:@@sig.settings.root:Public Sigstore root`;
   protected readonly rootHint = $localize`:@@sig.settings.root-hint:Where the public Sigstore root and npm's registry keys in use come from.`;
 
+  protected readonly rootNote = $localize`:@@sig.root.held-note:Out of use since a restore`;
+  /** What a restore holds out of use, for which version, and what ends it (R-SIG-017); null while both documents are in use. */
+  protected readonly rootHeld = computed<string | null>(() => {
+    const held = this.settings()?.trustRoot;
+    if (!held) return null;
+    const { heldRootVersion: root, heldNpmKeysVersion: npm } = held;
+    if (root !== null && npm !== null) {
+      const version = Math.max(root, npm);
+      return $localize`:@@sig.root.held-both:The public Sigstore root and npm's registry keys are out of use since a restore: the backup is from before the refreshes up to version ${version}:version:, which took something from them. Signatures that need them read as not trusted until a refresh succeeds or a release of Quader is installed that ships that state.`;
+    }
+    if (root !== null) {
+      return $localize`:@@sig.root.held-root:The public Sigstore root is out of use since a restore: the backup is from before the refresh to version ${root}:version:, which took something from it. Signatures that need it read as not trusted until a refresh succeeds or a release of Quader is installed that ships that state.`;
+    }
+    if (npm !== null) {
+      return $localize`:@@sig.root.held-npm:npm's registry keys are out of use since a restore: the backup is from before the refresh to version ${npm}:version:, which took something from them. Signatures that need them read as not trusted until a refresh succeeds or a release of Quader is installed that ships that state.`;
+    }
+    return null;
+  });
+
   /** The title of the root's fetch: a time alone does not say what it is (Q-SIG-536). */
   protected fetchedTitle(source: SignatureSettings['trustRoot']['source'], at: string): string {
     const time = formatTime(at);
@@ -194,6 +214,15 @@ export class SignatureSettingsPage {
 
   constructor() {
     void this.load().then(() => this.restoreAnchor());
+    // The refresh that ends a hold is no act of the viewer (R-UI-213). Only its facts are read again: the switch keeps what the person
+    // set, and the version it is saved against.
+    live({
+      every: () => (this.rootHeld() ? LIVE_SLOW_MS : null),
+      reload: async () => {
+        const { trustRoot, backlog } = (await this.api.settings()).settings;
+        this.loaded.update((l) => (l ? { ...l, settings: { ...l.settings, trustRoot, backlog } } : l));
+      },
+    });
     // An anchor's switch, an anchor's Remove and a block's Lift stand in their rows (R-AGENT-011).
     const forms = inject(AgentForms);
     const destroyed = inject(DestroyRef);

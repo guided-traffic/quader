@@ -58,14 +58,15 @@ This page lists what a user meets; the open gaps with their causes end each page
 ### Trust anchors after a restore
 
 A restore takes from a [trust anchor](../security/signatures.md#trust-anchors) what was removed or tightened since the backup, and adds
-nothing to it. Two lines of the [replay's output](backup-and-restore.md#access-removed-after-the-restore-point) ask for a look:
+nothing to it. Three lines of the [replay's output](backup-and-restore.md#access-removed-after-the-restore-point) ask for a look:
 
 | Line | The anchor | Do |
 |---|---|---|
 | `applied` with a warning | Lost the named certificate or key, which the journaled state of that change holds in another form | Compare the two; add it again if it belongs there |
 | `suspended` | Is off and still holds the backup's certificates, keys and restrictions | Compare it with the printed state, and switch it on only if what it holds is what you trust today; else remove it and add it anew. A project's anchor has no switch on the page |
+| `suspended` for the public Sigstore root or npm's registry signing keys | Out of use, because a refresh after the backup had taken something away: what needs it reads **Signed · signer not trusted**, and a gate refuses it | Nothing where the queued refresh succeeds: **Admin area › Settings › Signatures › Public Sigstore root** shows it, and **Version** is then the printed one or a later one; a lower one means that the refresh's source lags. Without internet name a mirror (`signatures.trust_root.url`) or install a release that ships that state. With `signatures.trust_root.refresh: false` no refresh runs: switch it on, or install such a release |
 
-An anchor of the Helm values needs neither: the next upgrade stores it as declared and switches it on. An anchor shipped with Quader
+An anchor of the Helm values needs nothing: the next upgrade stores it as declared and switches it on. An anchor shipped with Quader
 cannot be removed: the next upgrade stores the release's material again and leaves it off until you switch it on.
 
 ## Upgrades and high availability

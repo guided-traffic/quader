@@ -9478,3 +9478,20 @@ The removal of a repository runs a hook after the row has gone (authorization.md
 | Integration, `deblocal` | one case more in `TestR_AUTHZ_018_OwnershipHoldsForUploadAndCoordinates`, on its replica | under 0.1 s | none more | `integration` that much |
 
 No client and no end-to-end case. With 25 formats nothing grows: the hook and the lock are the repository's, whatever its format.
+
+## 508. What the hold of the public trust roots after a restore adds (SRF-TRUSTROOTRESTORE-1, 2026-12-29)
+
+A refresh that takes something away is journaled, and the replay holds the restored root or npm's keys out of use (signatures.md Q-SIG-8430).
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/signatures/store` | two tests of `roots_hold_test.go`: what the replay makes of an entry with a second pass, what a release ends | under 0.01 s | literals | none measurable |
+| Unit, `internal/signatures/upload` | `TestR_SIG_041_ARefusalSaysThatThePublicRootIsOutOfUse` | 0.01 s, 0.04 s with the race detector | two attestations of a few kilobytes made by the test | none measurable |
+| Unit, `internal/api/v1` | one assertion more in the case of the settings | none | none | none |
+| Unit, `internal/bastionmain` | four cases of the feed's table for `signature.trust_root.updated`: with and without something taken away, a `narrowed` that is no list, no details | none | literals | none |
+| Vitest, `web/` | one case of `signature-settings.spec.ts`: the sentence for the root, npm's keys and both, and none without a hold | 0.1 s | four settings answers | none measurable |
+| Integration, `signatures` | `TestR_SIG_041_ARestoreHoldsAPublicRootThatARefreshNarrowed`, in process without a replica: what is journaled, the replay with a second pass, the end by a refresh and by a release; one case more of npm's provenance | 1.1 s with its database, 0.01 s | the shipped documents (about 9 KB) with an entry removed | the shard of `signatures`: about 1 s |
+| Integration, `backup` | two entries more in `TestR_SIG_041_WhatNarrowedTrustIsReplayedIntoARestore`: a refresh that narrowed the root, one that only let a version go | under 0.1 s | two entries of about 200 bytes | none measurable |
+
+No client and no end-to-end case; the render walk of the section **Public Sigstore root** shows two states more. With 25 formats nothing grows.

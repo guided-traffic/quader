@@ -199,6 +199,7 @@ func TestR_SIG_034_TheSwitch(t *testing.T) {
 	t.Run("R-SIG-034 the settings carry the switch, the epoch, the trust root and the backlog with an ETag", func(t *testing.T) {
 		st := newFakeSigStore()
 		st.settings.Backlog = signatures.Backlog{Pending: 5, Stale: 2}
+		st.settings.TrustRoot.RootHeldFor = 14
 		st.settings.TrustRoot.LastError, st.settings.TrustRoot.LastErrorAt = "tuf: signature threshold not met", sigT0()
 		w := env.setup(t, st, admin).get("/api/v1/signatures/settings")
 		var got map[string]any
@@ -207,6 +208,9 @@ func TestR_SIG_034_TheSwitch(t *testing.T) {
 			t.Fatalf("%d %s %s", w.Code, w.Header().Get("ETag"), w.Body.String())
 		}
 		tr := got["trustRoot"].(map[string]any)
+		if v, ok := tr["heldNpmKeysVersion"]; tr["heldRootVersion"] != 14.0 || !ok || v != nil {
+			t.Fatalf("the root held since a restore reads %v", tr)
+		}
 		if tr["source"] != "release" || tr["tufVersion"] != 12.0 || tr["lastError"] != "tuf: signature threshold not met" {
 			t.Fatalf("%v", tr)
 		}

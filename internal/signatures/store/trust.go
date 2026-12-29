@@ -29,13 +29,15 @@ type ScopedAnchor struct {
 
 // TrustMaterial is what the job builds its scopes from once per run (R-SIG-008, R-SIG-016, R-SIG-017): the anchor epoch and the switch
 // it read them under, every enabled anchor (the project anchors only while the switch is on), the blocks, and the public Sigstore root in
-// use (the stored trusted_root.json when the task stored one newer than the release's snapshot, else the snapshot's).
+// use (the stored trusted_root.json when the task stored one newer than the release's snapshot, else the snapshot's). While a restore holds
+// the public root (PublicRootHeld), PublicRoot is empty; while it holds npm's keys, the anchor npmjs is left out (Q-SIG-8430).
 type TrustMaterial struct {
 	Epoch          int64
 	ProjectAnchors bool
 	Anchors        []ScopedAnchor
 	Blocks         []trust.Block
 	PublicRoot     []byte
+	PublicRootHeld bool
 }
 
 // HoldEpoch answers the anchor epoch in tx and holds it until tx ends (R-SIG-012): a write of anchors, blocks or the switch waits for tx,
@@ -80,7 +82,8 @@ func (s *Store) SetHeldEpoch(ctx context.Context, tx meta.Tx, epoch int64) (bool
 }
 
 // TrustMaterial reads the material of the scopes in one transaction. The shipped anchor npmjs takes its keys from the stored
-// registry.npmjs.org/keys.json while the stored targets are in use rather than the release's (documentsInUse, R-SIG-017).
+// registry.npmjs.org/keys.json while the stored targets are in use rather than the release's (documentsInUse, R-SIG-017). A document a
+// restore holds out of use is left out, the release's own too (Q-SIG-8430).
 func (s *Store) TrustMaterial(ctx context.Context) (TrustMaterial, error) {
 	var out TrustMaterial
 	err := s.in(ctx, func(qs *q.Queries, _ meta.Tx) error {
@@ -94,7 +97,9 @@ func (s *Store) TrustMaterial(ctx context.Context) (TrustMaterial, error) {
 			return err
 		}
 		inUse, stored := documentsInUse(roots)
-		out.PublicRoot = inUse.TrustedRoot
+		if out.PublicRootHeld = st.TrustedRootHeldFor > 0; !out.PublicRootHeld {
+			out.PublicRoot = inUse.TrustedRoot
+		}
 		var npm *anchors.PublicKeyMaterial
 		if stored {
 			if m, err := shipped.NPMKeys(inUse.NPMKeys); err == nil {
@@ -109,8 +114,12 @@ func (s *Store) TrustMaterial(ctx context.Context) (TrustMaterial, error) {
 			if r.Scope == anchors.ScopeProject && !st.ProjectAnchors {
 				continue
 			}
+			npmjs := r.Scope == anchors.ScopeShipped && r.Key == shipped.KeyNPMJS
+			if npmjs && st.NpmKeysHeldFor > 0 {
+				continue
+			}
 			m := storedMaterial(r.Material)
-			if r.Scope == anchors.ScopeShipped && r.Key == shipped.KeyNPMJS && npm != nil {
+			if npmjs && npm != nil {
 				m = anchors.Material{PublicKey: npm}
 			}
 			a := ScopedAnchor{

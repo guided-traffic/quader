@@ -3090,6 +3090,9 @@ type SignatureSetting struct {
 	UpdatedBy           pgtype.UUID
 	HeldEpoch           int64
 	TrustRootCheckedAt  pgtype.Timestamptz
+	TrustedRootHeldFor  int64
+	NpmKeysHeldFor      int64
+	RootsLetGoAt        pgtype.Timestamptz
 }
 
 type SignatureTrust struct {

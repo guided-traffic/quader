@@ -106,6 +106,8 @@ var sharedTypes = map[string]bool{
 	// Of signatures on artifacts, a change of an anchor is journaled unless it only adds (Q-SIG-8420) and the switch for project
 	// Owners when it is turned off (Q-SIG-42).
 	"signature.anchor.updated": true, "signature.settings.changed": true,
+	// A refresh of the public trust roots is journaled when it takes something away or lets a kept version go (Q-SIG-8430).
+	"signature.trust_root.updated": true,
 	// The switch of the signed links of the object store is journaled when it is switched off and not when it is switched on
 	// (storage.md R-STOR-014).
 	"storage.download_links.changed": true,
