@@ -1474,7 +1474,9 @@ the members' caches once per period (Q-RPM-99), and each entry is rendered once 
 [architecture.md](../architecture.md) Q-ARCH-1360); unit `TestR_RPM_029_AnEndpointThatDoesNotFillListsARemoteMembersPackageOnlyWhenItsCacheHoldsIt`,
 `TestR_ARCH_012_ARenditionInFlightIsRenderedOnce`. Built (2026-12-28, package GAP-56): a replica runs at most three cuts at a time, and a
 further one waits ([Q-RPM-35381](#q-rpm-35381--a-replica-runs-at-most-three-cuts-at-a-time)); unit
-`TestR_RPM_029_AReplicaRunsABoundedNumberOfCutsAtOnce`. A client cannot tell an endpoint's cut from the whole tree by its signature
+`TestR_RPM_029_AReplicaRunsABoundedNumberOfCutsAtOnce`. Built (2026-12-29, package SRF-READINGWAITER-1): a cut file is kept under
+its name and the remote members its caller may not fill (Q-RPM-98, Q-RPM-99); unit
+`TestR_RPM_029_ACutFileIsKeptForCallersOfOneFillRight`, `TestR_RPM_019_TheFillRightOfARootIsDecidedOnItsRepomd`. A client cannot tell an endpoint's cut from the whole tree by its signature
 (H-4178); a cut file above the cache's bound is cut again (Q-RPM-35381).
 
 ```mermaid
@@ -1504,7 +1506,10 @@ flowchart LR
   further endpoint, R-EP-019). A virtual's cut lists such a member's package only where the member caches the file at its member path,
   with the SHA-256 the package element names, so every package it lists can be downloaded there (R-EP-018, Q-RPM-96, Q-RPM-98); a local
   member's packages are listed as on any endpoint. A package that enters the member's cache through another endpoint is listed, one that a
-  cleanup takes out leaves it, once the virtual's `virtual.mergedMetadataTtlSeconds` passed (Q-RPM-99).
+  cleanup takes out leaves it, once the virtual's `virtual.mergedMetadataTtlSeconds` passed (Q-RPM-99). A replica keeps each file of such a
+  cut for at most an hour, under the file's name and the set of members its caller may not fill. A request for a cut file is answered from
+  there for a caller of the same endpoint and the same set; any other is answered from its own cut of a generation the retention keeps, or
+  `404`.
 - **Remote.** A remote is exposed whole or not at all: its metadata are its upstream's, signed by the upstream's key, so a rule on it
   narrows nothing (Q-RPM-92); a subset of a remote is exposed through a virtual over it.
 - **Keys.** `signing-key.asc` and `repomd.xml.key` serve the same repository key on the endpoint, so the setup's `gpgkey` (R-RPM-025)
@@ -3135,8 +3140,10 @@ who may not fill any remote member (Q-DEB-148).
 
 **Choice:** (a). Without rules no package is hidden by a rule, so `comps`, `updateinfo` and `modules` are named as published and served
 from the published files; an advisory or a module may then name a package the cut leaves out, which dnf reads as not installable, as it
-reads one of another repository. A remote member the plan does not hold for the path counts as not filled. The fill right is decided on
-the root's path, not per package. **Applied in the spec:** R-RPM-019, R-RPM-029; [endpoints.md](../endpoints.md) R-EP-018.
+reads one of another repository. A remote member the plan does not hold for the path counts as not filled. The members a caller
+may not fill are decided once per root, on the path of the root's `repomd.xml`, also for a request of its signature or of a file it names,
+and not per package. That set is part of every key of the cut: of `repomd.xml` and of a generation's list together with what those
+members cache (Q-RPM-99), of a cut file together with the file's name. **Applied in the spec:** R-RPM-019, R-RPM-029; [endpoints.md](../endpoints.md) R-EP-018.
 
 ### Q-RPM-99 · The cut follows the members' caches once per period, the virtual's merged-metadata period
 
@@ -3156,8 +3163,14 @@ check, every `virtual.mergedMetadataTtlSeconds` (7,200 s by default), and builds
 | (b) `rpm.virtual_index_interval` (60 s), the period of RPM's build | RPM's own setting | An installation-wide interval of the build, not of what a virtual shows; up to 60 cuts an hour per root and set |
 | (c) At every request, as before | A fill is listed at once | A statement per request of `repomd.xml`, a cut and a signature per change of a cache |
 
-**Choice:** (a). Periods counted from the epoch end at the same instant on every replica, so replicas move to a new state together.
+**Choice:** (a). Periods counted from the epoch end at the same instant on every replica; each replica reads the state at its
+first request of a period, so two replicas can show two states within one.
 **Applied in the spec:** R-RPM-029.
+
+**What a client meets after a change of the caches.** A cut file's name is its digest, so a change of the members' caches gives the files of
+the cut new names, and the cut of the state before is not made again. A client that read `repomd.xml` before the change is answered the
+files it names from the replica's kept copy: for at most an hour, never for a file above an eighth of `cache.rendition_bytes`, and not by a
+replica that did not make that cut. Otherwise the file is `404`, and the present `repomd.xml` names the present files.
 
 ### Q-RPM-97 · openSUSE's preset carries SUSE's and openSUSE's Backports keys
 

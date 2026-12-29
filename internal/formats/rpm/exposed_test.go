@@ -498,6 +498,141 @@ func TestR_RPM_019_ACallerWhoMayNotFillARemoteMemberReadsWhatItCaches(t *testing
 	})
 }
 
+// planned is the plan of the caller at hand.
+type planned struct {
+	proceedResolver
+	now *fillPlan
+}
+
+func (p planned) Plan(ctx context.Context, rq *formats.Request, at formats.Path, info formats.PathInfo) (*formats.VirtualPlan, error) {
+	return p.now.Plan(ctx, rq, at, info)
+}
+
+// TestR_RPM_029_ACutFileIsKeptForCallersOfOneFillRight: a metadata file of a cut is served to a caller whose own cut has it, whatever the
+// replica keeps for callers of other fill rights. A caller who read its repomd.xml before the member's cache changed still finds the files
+// it names. Milliseconds; three packages of a few hundred bytes.
+func TestR_RPM_029_ACutFileIsKeptForCallersOfOneFillRight(t *testing.T) {
+	const root = "el10"
+	local := repository.Repository{ID: "2", Name: qname.Repo{Project: "it", Key: "rpm-local"}, Class: repository.Local, Format: string(ID), Lifecycle: repository.Active}
+	remote := repository.Repository{ID: "3", Name: qname.Repo{Project: "it", Key: "rpm-remote"}, Class: repository.Remote, Format: string(ID), Lifecycle: repository.Active}
+	file := func(name string) string { return "Packages/" + name + "-1.0-1.noarch.rpm" }
+	body := func(name string) []byte {
+		return rpmtest.Build(rpmtest.Spec{Name: name, Version: "1.0", Release: "1", Arch: "noarch", Summary: "a test package"})
+	}
+	who := &fillPlan{member: formats.RepoRef{ID: 3, Name: remote.Name, Class: formats.Remote, Format: ID}}
+	o := hostOptions()
+	o.Class, o.RepoKey, o.Resolver = formats.Virtual, "all", planned{now: who}
+	h := formattest.NewHost(New(), o)
+	*h.Repo() = repository.Assemble(*h.Repo(), []repository.Repository{local, remote}, nil, 60)
+	names, hrefs, specs := []string{"quader-a", "quader-b", "quader-c"}, []string{}, []rpmtest.Spec{}
+	for i, n := range names {
+		hrefs = append(hrefs, []string{"members/rpm-local/", "members/rpm-remote/", "members/rpm-remote/"}[i]+file(n))
+		specs = append(specs, rpmtest.Spec{Name: n, Version: "1.0", Release: "1"})
+	}
+	if err := published(root, time.Unix(1_700_000_000, 0), hrefs, specs...)(h); err != nil {
+		t.Fatal(err)
+	}
+	h.UseEndpoint(t, formats.EndpointFacts{Name: "customers", Rules: true, CacheFill: true, ExposureFingerprint: "fp"}, rangeRules("none", ">=0")...)
+	tw := twinOf(h)
+	tw.cache(3, root+"/"+file("quader-b"), body("quader-b"))
+	clock := time.Unix(1_800_000_000, 0)
+	exposedNow = func() time.Time { return clock }
+	t.Cleanup(func() { exposedNow = time.Now })
+	get := func(mayFill bool, p string) *formattest.Response {
+		t.Helper()
+		who.mayFill = mayFill
+		r, err := h.Serve(t.Context(), http.MethodGet, root+"/"+p, nil, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	named := func(mayFill bool) (primary, filelists string) {
+		t.Helper()
+		md, err := repodata.ReadRepoMD(get(mayFill, "repodata/"+RepoMD).Body.Bytes(), untrusted.Limits{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, _ := md.Find("primary")
+		f, _ := md.Find("filelists")
+		return p.Location, f.Location
+	}
+	whole, _ := named(true)
+	mine, myFilelists := named(false)
+	if whole == mine {
+		t.Fatalf("both callers are named %s", whole)
+	}
+	for mayFill, p := range map[bool]string{true: whole, false: mine} {
+		if r := get(mayFill, p); r.Code != http.StatusOK {
+			t.Fatalf("the primary its own repomd.xml names, may fill %t: %d", mayFill, r.Code)
+		}
+	}
+	for mayFill, p := range map[bool]string{false: whole, true: mine} {
+		if r := get(mayFill, p); r.Code != http.StatusNotFound {
+			t.Errorf("a file the caller's own cut does not have, may fill %t: %d, want 404", mayFill, r.Code)
+		}
+	}
+	tw.cache(3, root+"/"+file("quader-c"), body("quader-c"))
+	clock = clock.Add(61 * time.Second)
+	for _, p := range []string{mine, myFilelists} {
+		if r := get(false, p); r.Code != http.StatusOK {
+			t.Errorf("%s of a repomd.xml read before the member's cache changed: %d, want it", p, r.Code)
+		}
+	}
+	if now, _ := named(false); now == mine {
+		t.Errorf("repomd.xml still names %s after the member's cache changed", now)
+	}
+}
+
+// repomdPlan plans the remote member with the fill right at every path but a root's repomd.xml.
+type repomdPlan struct{ fillPlan }
+
+func (p repomdPlan) Plan(ctx context.Context, rq *formats.Request, at formats.Path, info formats.PathInfo) (*formats.VirtualPlan, error) {
+	p.mayFill = !strings.HasSuffix(at.Path, "/"+DirRepodata+"/"+RepoMD)
+	return p.fillPlan.Plan(ctx, rq, at, info)
+}
+
+// TestR_RPM_019_TheFillRightOfARootIsDecidedOnItsRepomd: whether a caller may fill a member is decided once per root, on the path of its
+// repomd.xml, so a caller is served the files its repomd.xml names also where the right at their own paths is another. Milliseconds; two
+// packages of a few hundred bytes.
+func TestR_RPM_019_TheFillRightOfARootIsDecidedOnItsRepomd(t *testing.T) {
+	const root = "el10"
+	remote := repository.Repository{ID: "3", Name: qname.Repo{Project: "it", Key: "rpm-remote"}, Class: repository.Remote, Format: string(ID), Lifecycle: repository.Active}
+	o := hostOptions()
+	o.Class, o.RepoKey, o.Endpoint = formats.Virtual, "all", formats.EndpointFacts{Name: "default", CacheFill: true}
+	o.Resolver = repomdPlan{fillPlan{member: formats.RepoRef{ID: 3, Name: remote.Name, Class: formats.Remote, Format: ID}}}
+	h := formattest.NewHost(New(), o)
+	*h.Repo() = repository.Assemble(*h.Repo(), []repository.Repository{remote}, nil, 60)
+	hrefs, specs := []string{}, []rpmtest.Spec{}
+	for _, n := range []string{"quader-a", "quader-b"} {
+		hrefs = append(hrefs, "members/rpm-remote/Packages/"+n+"-1.0-1.noarch.rpm")
+		specs = append(specs, rpmtest.Spec{Name: n, Version: "1.0", Release: "1"})
+	}
+	if err := published(root, time.Unix(1_700_000_000, 0), hrefs, specs...)(h); err != nil {
+		t.Fatal(err)
+	}
+	twinOf(h).cache(3, root+"/Packages/quader-a-1.0-1.noarch.rpm", rpmtest.Build(rpmtest.Spec{Name: "quader-a", Version: "1.0", Release: "1", Arch: "noarch", Summary: "a test package"}))
+	get := func(p string) *formattest.Response {
+		t.Helper()
+		r, err := h.Serve(t.Context(), http.MethodGet, root+"/"+p, nil, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	md, err := repodata.ReadRepoMD(get("repodata/"+RepoMD).Body.Bytes(), untrusted.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, _ := md.Find("primary")
+	if whole := wholeFileAt(t, h, root, "primary"); d.Location == whole {
+		t.Fatalf("repomd.xml names the published %s, want a cut", whole)
+	}
+	if r := get(d.Location); r.Code != http.StatusOK {
+		t.Errorf("the primary the caller's repomd.xml names: %d, want it", r.Code)
+	}
+}
+
 // wholeFileAt is the location the published repomd.xml of a root names for a type.
 func wholeFileAt(t *testing.T, h *formattest.Host, root, typ string) string {
 	t.Helper()

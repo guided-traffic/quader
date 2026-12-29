@@ -33,15 +33,16 @@ import (
 //     whose remote.cacheFillAction the caller does not hold (R-AUTHZ-008). Without rules the attached documents pass through. A caller
 //     who may fill every remote member of an endpoint without rules reads the published generation: no cut, no statement.
 //
-// The keys are the published files' digests, the endpoint and its exposure fingerprint, and the members not filled with what they cache
-// of the root, observed once per period (Q-RPM-99): a build, a change of the rules or of the caller's fill right, and a key change, which
-// starts a build (R-RPM-007), each give new entries; nothing is stored, and no job runs. Each entry is rendered once while in flight
-// (formats.RenditionCache.Load, Q-ARCH-1360); each cut file is kept on its own, under its path, which names its digest, and one above the
-// cache's bound for one entry (an eighth of cache.rendition_bytes) is cut again at the next request of it. At most maxCuts cuts run at once
-// on a replica; a further one waits for its turn (Q-RPM-35381).
+// The keys are the published files' digests, the endpoint and its exposure fingerprint, and the members not filled, decided once per root on
+// the path of its repomd.xml (Q-RPM-98), with what they cache of the root, observed once per period (Q-RPM-99): a build, a change of the
+// rules or of the caller's fill right, and a key change, which starts a build (R-RPM-007), each give new entries; nothing is stored, and no
+// job runs. Each entry is rendered once while in flight (formats.RenditionCache.Load, Q-ARCH-1360); each cut file is kept on its own, under
+// its path, which names its digest, and the members not filled, without what they cache (fileKey), and one above the cache's bound for one
+// entry (an eighth of cache.rendition_bytes) is cut again at the next request of it. At most maxCuts cuts run at once on a replica; a
+// further one waits for its turn (Q-RPM-35381).
 //
 //	repomd.xml, .asc     ─▶ the published repomd.xml ─▶ the cut of its three files ─▶ ExposedRepoMD ─▶ SignRepoMD   (key tree/<sha>[/cached-<members, state>])
-//	<sha>-<type>.xml.zst ─▶ the cut file kept under its path                                                        (key file/<path>)
+//	<sha>-<type>.xml.zst ─▶ the cut file kept under its path                                                        (key file/<path>[/without-<members>])
 //	                     ─▶ else the cut of each generation the retention keeps, the newest first (R-RPM-012)       (key files/<shas>[/cached-…])
 //	what is cached       ─▶ CacheState of the members not filled, once per period                                   (key cache-state/<ids>/<period>)
 
@@ -63,14 +64,16 @@ var exposedNow = time.Now
 
 // serveCut answers a root's repomd.xml, its signature or one of its metadata files cut to what the caller can be shown, after the read
 // check of the path (serveGenerated); served is false where nothing cuts: an endpoint without rules and a caller who may fill every remote
-// member, or a local repository there. A file of no generation the retention keeps, an attached document's on an endpoint with rules
-// included, is a 404.
+// member, or a local repository there. What the caller may fill is decided on the root's repomd.xml for every file of the root, so a file
+// is cut as the repomd.xml that names it. A kept file answers the callers of its endpoint who may fill the same members; a file of no
+// generation the retention keeps, an attached document's on an endpoint with rules included, is a 404.
 func (f *Format) serveCut(ctx context.Context, rq *formats.Request, w http.ResponseWriter, rp rpmPath) (served bool, err error) {
 	xs, ok := rq.Host.FormatData(ID).(ExposedStore)
 	if !ok {
 		return false, errs.E(errs.Internal, errs.CodeInternal, "The RPM data port has no part for a cut of the metadata.")
 	}
-	x, err := newExposer(ctx, rq, xs, rp.root, f.Classify(rq.Path))
+	repomd := formats.Path{Path: build.Under(rp.root, build.RepoMD)}
+	x, err := newExposer(ctx, rq, xs, rp.root, repomd, f.Classify(repomd))
 	if err != nil || !x.cuts() {
 		return false, err
 	}
@@ -87,7 +90,7 @@ func (f *Format) serveCut(ctx context.Context, rq *formats.Request, w http.Respo
 		return true, errs.NotFoundBecause("an endpoint with exposure rules serves no " + rq.Path.Path)
 	}
 	path := DirRepodata + "/" + rp.file
-	b, err := rq.Host.Renditions().Load(ctx, x.key("file/"+path), func(ctx context.Context) ([]byte, error) {
+	b, err := rq.Host.Renditions().Load(ctx, x.fileKey(path), func(ctx context.Context) ([]byte, error) {
 		b, ok, err := x.retained(ctx, path)
 		if err == nil && !ok {
 			err = errs.NotFoundBecause("no generation the retention keeps names " + rq.Path.Path + " on this endpoint")
@@ -124,7 +127,7 @@ type exposer struct {
 	// remotes are a virtual repository's active remote members the caller may not fill, by key (Q-RPM-96, Q-RPM-98); nil where every
 	// member's package is listed whether or not it is cached.
 	remotes map[string]int64
-	// state names the members not filled and what they cache of the root, a suffix of the keys of the cut (observe); held is the files
+	// state names the members not filled and what they cache of the root, a suffix of the keys tree/ and files/ (observe); held is the files
 	// they cache by member key, each path with its SHA-256, read at the first cut of the request.
 	state string
 	held  map[string]map[string]string
@@ -134,8 +137,9 @@ type exposer struct {
 
 // newExposer is the exposer of a root for the request's caller on its endpoint: the endpoint's view, and of a virtual repository the
 // active remote members the caller may not fill. On an endpoint that does not fill that is every one; on one that fills, the plan of
-// R-REPO-019 for the path says which (MayFill, R-AUTHZ-008), decided in process; a remote member the plan does not hold is not filled.
-func newExposer(ctx context.Context, rq *formats.Request, xs ExposedStore, root string, info formats.PathInfo) (*exposer, error) {
+// R-REPO-019 for repomd, the path of the root's repomd.xml, says which (MayFill, R-AUTHZ-008), decided in process; a remote member the
+// plan does not hold is not filled.
+func newExposer(ctx context.Context, rq *formats.Request, xs ExposedStore, root string, repomd formats.Path, info formats.PathInfo) (*exposer, error) {
 	x := &exposer{rq: rq, xs: xs, root: root, view: rq.Endpoint.Exposure}
 	if rq.Repo.Class != formats.Virtual {
 		return x, nil
@@ -152,7 +156,7 @@ func newExposer(ctx context.Context, rq *formats.Request, xs ExposedStore, root 
 		remotes[m.Name.Key] = mrq.RepoRef().ID
 	}
 	if len(remotes) > 0 && rq.Endpoint.CacheFill {
-		plan, err := rq.Host.Resolver().Plan(ctx, rq, rq.Path, info)
+		plan, err := rq.Host.Resolver().Plan(ctx, rq, repomd, info)
 		if err != nil {
 			return nil, err
 		}
@@ -202,13 +206,8 @@ func (x *exposer) observe(ctx context.Context) error {
 	if len(x.remotes) == 0 || x.state != "" {
 		return nil
 	}
-	ids := x.memberIDs()
-	members := make([]string, len(ids))
-	for i, id := range ids {
-		members[i] = strconv.FormatInt(id, 10)
-	}
-	set := strings.Join(members, ",")
-	st, err := x.cacheState(ctx, ids, set)
+	set := x.memberSet()
+	st, err := x.cacheState(ctx, x.memberIDs(), set)
 	if err != nil {
 		return err
 	}
@@ -264,6 +263,25 @@ func (x *exposer) memberIDs() []int64 {
 	}
 	slices.Sort(ids)
 	return ids
+}
+
+// memberSet names the remote members the caller may not fill, "" for none.
+func (x *exposer) memberSet() string {
+	ids := x.memberIDs()
+	members := make([]string, len(ids))
+	for i, id := range ids {
+		members[i] = strconv.FormatInt(id, 10)
+	}
+	return strings.Join(members, ",")
+}
+
+// fileKey is the key of a cut file: its path, which names its digest, and the members the caller may not fill. What those cache is not in
+// it, so that a client that read repomd.xml before their caches changed still finds the files it names.
+func (x *exposer) fileKey(path string) formats.RenditionKey {
+	if set := x.memberSet(); set != "" {
+		path += "/without-" + set
+	}
+	return x.key("file/" + path)
 }
 
 // key is the rendition cache's key of an entry of the endpoint.
@@ -396,8 +414,9 @@ func (x *exposer) retained(ctx context.Context, path string) ([]byte, bool, erro
 }
 
 // cut is the endpoint's cut of a generation's three files, named by their paths below the root and their digests, rendered once while in
-// flight. The cache keeps each cut file under its path and the paths under the generation's digests, with the bytes of a file it did not
-// keep, so that requests in flight share a file above the bound too; a file the cache let go of while its list stayed is cut again.
+// flight. The cache keeps each cut file under its path and the members not filled (fileKey), and the paths under the generation's digests,
+// with the bytes of a file it did not keep, so that requests in flight share a file above the bound too; a file the cache let go of while
+// its list stayed is cut again.
 func (x *exposer) cut(ctx context.Context, gen [3]string, sums map[string]string) ([]build.File, error) {
 	rc := x.rq.Host.Renditions()
 	var made []build.File
@@ -409,7 +428,7 @@ func (x *exposer) cut(ctx context.Context, gen [3]string, sums map[string]string
 		made = files
 		var list []byte
 		for _, f := range files {
-			rc.Put(x.key("file/"+f.Path), f.Body)
+			rc.Put(x.fileKey(f.Path), f.Body)
 			list = x.appendCutFile(list, f)
 		}
 		return list, nil
@@ -445,7 +464,7 @@ func (x *exposer) expose(ctx context.Context, gen [3]string) ([]build.File, erro
 // none where it did.
 func (x *exposer) appendCutFile(list []byte, f build.File) []byte {
 	var body []byte
-	if _, kept := x.rq.Host.Renditions().Get(x.key("file/" + f.Path)); !kept {
+	if _, kept := x.rq.Host.Renditions().Get(x.fileKey(f.Path)); !kept {
 		body = f.Body
 	}
 	list = append(list, f.Path+" "+strconv.Itoa(len(body))+"\n"...)
@@ -465,7 +484,7 @@ func (x *exposer) cached(list []byte) ([]build.File, bool) {
 		body := rest[:n]
 		list = rest[n:]
 		if n == 0 {
-			if body, ok = x.rq.Host.Renditions().Get(x.key("file/" + path)); !ok {
+			if body, ok = x.rq.Host.Renditions().Get(x.fileKey(path)); !ok {
 				return nil, false
 			}
 		}

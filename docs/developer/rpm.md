@@ -359,7 +359,7 @@ flowchart LR
   sx --> cut["build.Expose: primary rows kept,<br/>filelists and other by pkgid"]
   cut --> md["build.ExposedRepoMD<br/>revision of the source; attached<br/>documents passed without rules"]
   md --> sign["ExposedStore.SignRepoMD<br/>(data port, custody's Signers)"]
-  f["GET repodata/&lt;sha&gt;-&lt;type&gt;.xml.zst"] -- "the published file, else file/&lt;path&gt;,<br/>else the cut of each retained generation" --> rc
+  f["GET repodata/&lt;sha&gt;-&lt;type&gt;.xml.zst"] -- "the published file, else file/&lt;path&gt;[/without-&lt;members&gt;],<br/>else the cut of each retained generation" --> rc
 ```
 
 | Who | What `repomd.xml` they read |
@@ -384,18 +384,20 @@ Q-EP-115). Every path without a package must therefore be cut, a key, or a `404`
 keeps that.
 
 **Members not filled.** `newExposer` takes every active remote member on an endpoint that does not fill, and on one that fills those the
-plan of the request's path holds without `MayFill`, decided in process. The cut keeps such a member's package element only where the
+plan of the root's `repomd.xml`, for every request of the root, holds without `MayFill`, decided in process. The cut keeps such a member's package element only where the
 member caches the file at its member path (`parsePath` of `members/<key>/<href>` below the root) with the element's SHA-256. A fill
 through another endpoint or a cleanup changes the cache while the published generation stays, so `observe` hashes the members' ids and
 their `CacheState` (per member the count of its live `.rpm` files below the root and the sum of their ids) into the `tree/` and `files/`
 keys; `cacheState` reads it once per `virtual.mergedMetadataTtlSeconds`, in periods counted from the epoch (key `cache-state/<ids>/…`);
-`readHeld` reads the files themselves once per cut. A cut file's `file/<path>` key needs neither, since its path names its digest.
+`readHeld` reads the files themselves once per cut. A cut file's key is `file/<path>` with the set,
+`/without-<ids>`, and without the state: its path names its digest, and a client that read `repomd.xml` before the caches changed finds its
+files while they are kept.
 
 **Cost.** The first request of a cut per replica reads the published `primary`, `filelists` and `other`, renders the cut and signs it:
 4.4 to 12.1 s and 1.1 to 2.3 GB allocated in total, at most about 150 MiB held at once (EPEL), for every package of a root of 1,887 to
 26,820 packages (measured, [Q-RPM-35381](../spec/formats/rpm.md#q-rpm-35381--a-replica-runs-at-most-three-cuts-at-a-time)).
 Concurrent requests of one key wait for it. A replica runs at most `maxCuts` (3) at a time: `expose` takes a slot of the `Format` value under
-the request's context. Each cut file is kept under its path; the list of a generation carries the bytes of a file
+the request's context. Each cut file is kept under its path and the set of members not filled; the list of a generation carries the bytes of a file
 the cache did not keep (above an eighth of `cache.rendition_bytes`), so requests in flight share it and a later one cuts again. A build,
 a rule change, a key change, another set of members not filled and a change of their caches (at most once per period) give new keys;
 every entry lives at most an hour.
