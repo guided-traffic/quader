@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { expectAccessible, settle } from '../../testing/screen';
@@ -50,6 +50,19 @@ class NoteHost {}
 })
 class RememberedHost {
   opened = false;
+}
+
+@Component({
+  imports: [Disclosure],
+  template: `
+    <quader-disclosure heading="Replicas" [(expanded)]="open"><p class="inside">Two replicas.</p></quader-disclosure>
+    <quader-disclosure #other heading="Tokens" [(expanded)]="otherOpen"><p class="inside">Two tokens.</p></quader-disclosure>
+    <button class="opener" type="button" (click)="other.movedByViewer(); otherOpen.set(true)">Show the tokens</button>
+  `,
+})
+class OpenedHost {
+  readonly open = signal(false);
+  readonly otherOpen = signal(false);
 }
 
 /** The store of the open Details of one viewer, in memory (Q-UI-967). */
@@ -144,6 +157,28 @@ describe('Disclosure', () => {
     toggle.click();
     await settle(fixture);
     expect(memory.open.size).toBe(0);
+  });
+
+  it('R-UI-067 a fold that its data opens stands open without a motion; from the viewer\'s first act on it, or on a control that opens it, it slides', async () => {
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({ imports: [OpenedHost] }).compileComponents();
+    const fixture = TestBed.createComponent(OpenedHost);
+    await settle(fixture);
+    const root = fixture.nativeElement as HTMLElement;
+    const folds = [...root.querySelectorAll('quader-disclosure')];
+    const state = () => folds.map((f) => ['.collapse-region', '.chevron'].map((s) => f.querySelector(s)!.classList.contains('still')));
+    fixture.componentInstance.open.set(true);
+    await settle(fixture);
+    expect(folds[0]!.querySelector('.collapse-region')!.classList).toContain('open');
+    expect(state()).toEqual([[true, true], [true, true]]);
+    folds[0]!.querySelector<HTMLButtonElement>('.toggle')!.click();
+    await settle(fixture);
+    expect(folds[0]!.querySelector('.collapse-region')!.classList).not.toContain('open');
+    expect(state()).toEqual([[false, false], [true, true]]);
+    root.querySelector<HTMLButtonElement>('.opener')!.click();
+    await settle(fixture);
+    expect(folds[1]!.querySelector('.collapse-region')!.classList).toContain('open');
+    expect(state()).toEqual([[false, false], [false, false]]);
   });
 
   it('R-UI-067 the open Details are kept per signed-in viewer in the browser, and a page works when the storage is blocked', async () => {

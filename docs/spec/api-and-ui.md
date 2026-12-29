@@ -4884,7 +4884,8 @@ Priority: **MVP** · Covers: UI-001, UI-004
   ([Q-UI-8320](#q-ui-8320--the-side-bar-slides-when-the-viewer-opens-or-closes-it-and-stands-at-once-when-it-comes-with-the-page)). The group that holds the current page starts open, every
   other group folded, so the side bar's navigation does not scroll by itself (R-UI-215,
   [Q-UI-2228](#q-ui-2228--the-side-bar-opens-only-the-group-of-the-current-page-so-its-navigation-does-not-scroll-by-itself)); **Recently opened** is folded until the viewer opens it (R-UI-167). A group the viewer opened
-  or folded stays so. The collapsed state and the
+  or folded stays so, and slides from that act on; until then a group is drawn as it stands
+  ([Q-UI-8322](#q-ui-8322--a-fold-slides-from-the-viewers-first-act-on-it-and-is-drawn-as-it-stands-before)). The collapsed state and the
   folded and opened groups are kept in browser storage per signed-in principal (non-secret, R-UI-043) and are
   a convenience only. The active entry is marked by a tinted pill, a bar in the accent colour (blue, Q-UI-96)
   and bold text, never by colour alone. Tables, lists and form fields use compact density (the 32 px
@@ -4958,7 +4959,8 @@ Acceptance criteria:
   heading.
 - At 1280 CSS px the side bar is visible without interaction; at 800 CSS px it is hidden and the
   header's menu button opens it as a drawer that traps focus until closed.
-- The side bar slides when the viewer opens or closes it, and comes and goes with the page at once (`app.spec.ts`).
+- The side bar slides when the viewer opens or closes it, and comes and goes with the page at once; a group slides
+  from the viewer's first act on it (`app.spec.ts`).
 - Compacting the side bar at 1280 CSS px leaves only icons, every entry still has its label as
   accessible name, and the choice is still in force after a reload for the same user.
 - On `/admin/users/alice` the trail reads "Admin area / Users / alice" and "Users" links to
@@ -8762,7 +8764,9 @@ the guides) the highest kind of the caller's memberships counts.
 - **Details behind one disclosure.** What only power users and administrators need (configuration facts, statistics, owners and
   claims, internal names) is not in the main view: it sits in one closed section **Details** at the end of the screen's main view,
   the same quiet disclosure on every screen (Q-UI-322), which remembers per user and screen whether it was opened
-  ([Q-UI-319](#q-ui-319--the-details-are-one-closed-section-per-screen-that-remembers-whether-the-user-opened-it)). Changes stay on
+  ([Q-UI-319](#q-ui-319--the-details-are-one-closed-section-per-screen-that-remembers-whether-the-user-opened-it)). A section that is
+  open when its page loads stands open at once; it slides when the viewer opens or closes it
+  ([Q-UI-8322](#q-ui-8322--a-fold-slides-from-the-viewers-first-act-on-it-and-is-drawn-as-it-stands-before)). Changes stay on
   the screen's **Settings**, which is offered only to who may change (R-UI-005).
 - **Nothing in the way.** The plain user is not offered a read-only copy of a settings page, a sidebar entry of an administration
   screen, or a disabled control of an administrator's action
@@ -48403,10 +48407,34 @@ moves it).
 **Choice:** (a). The walks of the 35 screens wait with `settleAct` where they acted too early; each then passed.
 **Applied in the spec:** none; [web-ui.md](../developer/web-ui.md#renders-of-every-screen).
 
+### Q-UI-8322 · A fold slides from the viewer's first act on it, and is drawn as it stands before
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-RELOADSETTLE-1) — selected from the options below; it stands
+until the owner objects. Built: the class `still` of [_controls.scss](../../web/src/styles/_controls.scss), set by
+[disclosure.ts](../../web/src/app/shared/ui/disclosure.ts), the side bar's groups
+([nav-state.ts](../../web/src/app/core/nav-state.ts)) and [bastion-card.ts](../../web/src/app/features/bastions/bastion-card.ts). Tests:
+`disclosure.spec.ts`, `disclosure.states.spec.ts` (in the browser: no motion when data opens it, a slide at the viewer's press),
+`app.spec.ts`, `bastions.spec.ts`, the render check `load-moved`.
+
+Context: a section that its data, the address or the viewer's kept choice opens was rendered closed first and then slid open, so what
+stood below it moved down for 200 ms while the page loaded: on 23 screens. The owner's rule
+([Q-UI-215](#q-ui-215--settings-are-fields-in-one-column-and-everything-that-folds-is-animated)) animates the acts of opening and closing.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A fold slides once the viewer has opened or closed it; until then it is drawn as it stands (chosen)** | One rule in the shared pieces; a new section has it without a line; the page is laid out once more, not for 200 ms | A section that another act of the viewer opens (a refused save) stands open at once too, unless its opener says so |
+| (b) The screens stay, listed as exceptions of the check | No change | What the viewer sees stays |
+| (c) Each screen renders its section only once its data is there | No state in the fold | 23 places and every later one; a section missing until its data comes moves the page as well |
+
+**Choice:** (a). The fold and its chevron carry `still` until the viewer's first act on them; a group of the side bar and a Bastion's card
+count by themselves. A control elsewhere whose press opens a fold tells it with `movedByViewer()`: the connection test's **Enter the keys
+yourself** and its offer of a key, in the creation form and in the settings. What the answer to a save, a kept draft or the assistant's
+fill opens stands open at once. **Applied in the spec:** R-UI-067, R-UI-002.
+
 ### Q-UI-8321 · A load that animates a size or a place fails its screen, and a walk needs no wait for it
 
 Status: **Decided by the development agent** on 2026-12-29 (package SRF-RELOADSETTLE-1) — selected from the options below; it stands
-until the owner objects. Built: the check `load-moved` of [presses.ts](../../web/e2e/renders/presses.ts). Tests: four cases of
+until the owner objects. Built: the check `load-moved` of [presses.ts](../../web/e2e/renders/presses.ts). Tests: five cases of
 `presses.spec.ts` (`make ui-layout-test`).
 
 Context: a walk's own loads (about 350 in 74 files) are settled by nobody, and many walks press right after one. With the motion stepped
@@ -48428,10 +48456,11 @@ resize of the window, also one a walk makes in the page without a pointer.
 | changes a width, a height, a margin, a padding, an inset, a grid's tracks, a flex basis, a gap, a font size, a line height or a border's width | a finding, named when it starts, so the machine's speed decides nothing |
 | changes only a `transform` or the paint, never ends, or takes no time | none: nothing beside it moves |
 
-One pass of every screen (English, three widths, 1,559 screens and kinds of user) named no side bar that slides, and 25 of them, 23
-screens, for a region that is rendered closed and opens itself once an answer or the address says so:
+The first pass of every screen (English, three widths, 1,559 screens and kinds of user) named no side bar that slides, and 23 screens for a
+region that was rendered closed and opened itself once an answer or the address said so. Since
+[Q-UI-8322](#q-ui-8322--a-fold-slides-from-the-viewers-first-act-on-it-and-is-drawn-as-it-stands-before) such a region stands open at once, and the pass names none:
 
-| Region | What opens it after its first render | Screens |
+| Region | What opens it after its first render | Screens named before |
 |---|---|---|
 | A section (`<quader-disclosure>`) of a user's page, of a Bastion's card and of the authentication settings | its data (tokens held, accounts connected, replicas or keys that need a look) | 16 |
 | **Delivery** and **Vulnerabilities** of a repository's settings | the address's fragment (`#delivery`) | 3 |

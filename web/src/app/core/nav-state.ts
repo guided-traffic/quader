@@ -31,6 +31,9 @@ export class NavState {
   private readonly session = inject(SessionStore);
   private readonly state = signal<StoredNavState>(EMPTY);
 
+  /** The groups the viewer folded or opened since the page loaded: only these slide (Q-UI-8322). */
+  private readonly movedGroups = signal<ReadonlySet<string>>(new Set());
+
   private readonly key = computed(() => {
     const name = this.session.whoami()?.principal?.name;
     return name ? `quader.nav.${name}` : null;
@@ -61,7 +64,13 @@ export class NavState {
     return openByDefault;
   }
 
+  /** Whether the viewer folded or opened the group: until then it is drawn as it stands, also when an answer adds the current page to it. */
+  moved(groupId: string): boolean {
+    return this.movedGroups().has(groupId);
+  }
+
   toggleGroup(groupId: string, openByDefault: boolean): void {
+    this.movedGroups.update((ids) => new Set(ids).add(groupId));
     const s = this.state();
     const open = !this.isOpen(groupId, openByDefault);
     const closed = s.closed.filter((id) => id !== groupId);

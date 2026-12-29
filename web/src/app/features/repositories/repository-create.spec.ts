@@ -590,7 +590,8 @@ describe('The creation form of a repository', () => {
     expect(r.root.querySelector('[data-testid="upstream-use-offer"]')).toBeNull();
     $<HTMLButtonElement>(r, '[data-testid="upstream-open-setting"]').click();
     await settle(r.fixture);
-    expect(r.root.querySelector('.advanced-settings .collapse-region.open')).not.toBeNull();
+    // The viewer's press opens it, so it slides as at its own toggle (Q-UI-8322).
+    expect(r.root.querySelector('.advanced-settings .collapse-region.open:not(.still)')).not.toBeNull();
     expect(document.activeElement?.id).toBe('f-rpm-upstreamKeys');
 
     r.fake.upstreamTestResult = rpmUpstreamTest(url, 'unsigned');

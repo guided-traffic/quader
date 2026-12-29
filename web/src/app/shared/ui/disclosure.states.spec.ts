@@ -45,4 +45,31 @@ describe('a fold while it opens (R-UI-067)', () => {
     await quiet();
     expect(offset(), 'the box moved in its region while the region opened').toBeCloseTo(before, 0);
   });
+
+  it('R-UI-067 a region its data opens has its whole height at once, and the viewer\'s press on the toggle slides it', async () => {
+    const fixture = await openInPage(DisclosureOpening);
+    const host = fixture.nativeElement as HTMLElement;
+    const region = host.querySelector<HTMLElement>('.collapse-region')!;
+    // What runs on the region, its content's settle and the chevron.
+    const running = () => [region, region.firstElementChild!, host.querySelector('.chevron')!].flatMap((e) => e.getAnimations()).map((a) => (a as CSSTransition).transitionProperty);
+    fixture.componentInstance.open.set(true);
+    fixture.detectChanges();
+    expect(running(), 'a motion the viewer did not ask for').toEqual([]);
+    const whole = region.offsetHeight;
+    expect(whole).toBeGreaterThan(50);
+    expect(getComputedStyle(region.firstElementChild!).overflow).toBe('visible');
+    const toggle = host.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
+    toggle.click();
+    fixture.detectChanges();
+    expect(running()).toEqual(expect.arrayContaining(['grid-template-rows', 'transform']));
+    expect(region.offsetHeight, 'the closing region starts at its whole height').toBeGreaterThan(whole / 2);
+    await quiet();
+    expect(region.offsetHeight).toBe(0);
+    toggle.click();
+    fixture.detectChanges();
+    expect(running()).toEqual(expect.arrayContaining(['grid-template-rows', 'transform']));
+    expect(region.offsetHeight, 'the opening region starts closed').toBeLessThan(whole / 2);
+    await quiet();
+    expect(region.offsetHeight).toBe(whole);
+  });
 });

@@ -100,7 +100,7 @@ export function stateBadge(state: Bastion['state']): StateBadge {
                named by the Bastion alone (Q-UI-1640, Q-UI-1641). -->
           <h2>
             <button class="fold" type="button" [attr.aria-expanded]="open()" [attr.aria-controls]="bodyId()" (click)="toggle()">
-              <span class="material-icons chevron" aria-hidden="true">chevron_right</span
+              <span class="material-icons chevron" [class.still]="!moved()" aria-hidden="true">chevron_right</span
               ><span [id]="nameId()" translate="no" data-testid="bastion-name">{{ bastion().name }}</span>
             </button>
             @if (hosts().length > 0) {
@@ -192,7 +192,7 @@ export function stateBadge(state: Bastion['state']): StateBadge {
         <quader-token-secret [value]="s.token" [description]="secretNote(s)" (closed)="secret.set(null)" />
       }
 
-      <div class="collapse-region" [class.open]="open()" [id]="bodyId()">
+      <div class="collapse-region" [class.still]="!moved()" [class.open]="open()" [id]="bodyId()">
         <div>
           @if (bastion().description) {
             <!-- What the administrator wrote, in their language: never translated (R-UI-214). -->
@@ -442,6 +442,9 @@ export function stateBadge(state: Bastion['state']): StateBadge {
     .chevron {
       font-size: 1.25rem;
       transition: transform var(--quader-motion-duration) var(--quader-motion-easing);
+    }
+    .chevron.still {
+      transition: none;
     }
     [aria-expanded='true'] > .chevron {
       transform: rotate(90deg);
@@ -767,6 +770,8 @@ export class BastionCard {
    * just created is kept open by the page). Only the viewer changes it: a live read and a change into a warning leave it as it is.
    */
   protected readonly open = linkedSignal(() => this.fold.choice(this.name()) ?? false);
+  /** The card was folded or opened here: from then on it slides; one the viewer had left open stands open at once (Q-UI-8322). */
+  protected readonly moved = signal(false);
   /** The fields the assistant set on this card (R-AGENT-014), marked in its limits and their details. */
   protected readonly marks = new AgentMarks();
   private readonly limits = viewChild(BastionLimits);
@@ -867,6 +872,7 @@ export class BastionCard {
 
   /** The viewer folds or opens the card; the choice is kept for the next visit (Q-UI-1640). */
   protected toggle(): void {
+    this.moved.set(true);
     const open = !this.open();
     this.open.set(open);
     this.fold.set(this.bastion().name, open);

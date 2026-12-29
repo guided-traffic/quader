@@ -450,6 +450,7 @@ describe('Repository edit form', () => {
     button(notice, 'Enter the keys yourself').click();
     await settle(r.fixture);
     expect(document.activeElement?.id).toBe('f-rpm-upstreamKeys');
+    expect(document.activeElement?.closest('quader-disclosure')?.querySelector('.collapse-region.open')?.classList).not.toContain('still');
     // Test the connection runs the test, whose stage Signature offers the upstream's key (Q-RPM-95).
     button(notice, 'Test the connection').click();
     await settle(r.fixture);

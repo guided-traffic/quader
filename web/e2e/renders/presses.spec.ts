@@ -170,6 +170,18 @@ test('a side bar that grows when the page loads is found, also where its animati
   for (const f of found) expect(f.detail).toMatch(/^animates (inline-size|width) when the page loads, before any act: what stands beside it moves under a press$/);
 });
 
+test('a section that an answer opens after its first render is found; one drawn open at once passes', async ({ context }) => {
+  const section = (name: string, transition: string): string =>
+    `<section class="${name}" style="display:grid;grid-template-rows:0fr;transition:${transition}"><div style="min-block-size:0;overflow:clip">Room</div></section>`;
+  const { page, presses } = await openLoad(context, section('slides', 'grid-template-rows 60s') + section('stands', 'none'));
+  await page.evaluate(() => {
+    for (const s of Array.from(document.querySelectorAll('section'))) s.style.gridTemplateRows = '1fr';
+  });
+  // A transition names its start a frame after the style changed.
+  const found = async (): Promise<string[]> => (await presses()).map((f) => `${f.check} ${f.what} ${f.detail.split(' when ')[0]}`);
+  await expect.poll(found).toEqual(['load-moved section.slides animates grid-template-rows']);
+});
+
 test('a side bar that grows when it is opened by a press passes', async ({ context }) => {
   const { page, presses } = await openLoad(context, '');
   await page.evaluate((side) => document.getElementById('next')!.addEventListener('click', (e) => (e.target as Element).insertAdjacentHTML('beforebegin', side)), SIDE);

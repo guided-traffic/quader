@@ -871,6 +871,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
 
   /** The closed sections a fill opens, so that the person sees every value the assistant set (R-AGENT-014). */
   protected readonly formatOpen = signal(false);
+  protected readonly formatFold = viewChild<Disclosure>('formatFold');
   protected readonly accessOpen = signal(false);
   protected readonly notesOpen = signal(false);
   /** The fields the assistant set in the settings (R-AGENT-014); a section's save clears its own. */

@@ -147,7 +147,7 @@
           [virtualLink]="newVirtualLink()"
           [virtualQuery]="newVirtualQuery"
           [formatFields]="formatNodes().length > 0"
-          (reveal)="reveal($event)"
+          (reveal)="advanced.movedByViewer(); reveal($event)"
         />
         <quader-agent-mark [on]="marks.any('remote.url', 'remote.username')" [fields]="markedLabels('remote.url', 'remote.username')" />
       </div>
@@ -205,6 +205,7 @@
     }
 
     <quader-disclosure
+      #advanced
       class="advanced-settings"
       i18n-heading="@@repo.create.advanced"
       heading="Advanced settings"

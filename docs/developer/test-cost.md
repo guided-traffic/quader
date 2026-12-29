@@ -9247,13 +9247,15 @@ No client and no end-to-end case. With 25 formats nothing grows: the reason is c
 
 ## 492. What the check of what moves at a load adds (SRF-RELOADSETTLE-1, 2026-12-29)
 
-A load animates no size and no place, and the renders hold it (api-and-ui.md Q-UI-8320, Q-UI-8321). Measured on the development machine
+A load animates no size and no place, and the renders hold it (api-and-ui.md Q-UI-8320 to Q-UI-8322). Measured on the development machine
 (`darwin/arm64`) with other work running beside it [V].
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Unit, `web/src/app/app.spec.ts` | one case `R-UI-002`: the side bar over the viewer's acts, a bare screen, a session read anew and the pinned width | 0.12 s | the spec's own session | none measurable |
-| Layout fixtures, Chromium, Firefox and WebKit | four cases of `load-moved` in `presses.spec.ts` | 0.1 to 0.3 s each, 2.5 s in all | fixture pages of a few hundred bytes | `ui-layout-fixtures`: about 2.5 s of its workers' time |
+| Unit, `disclosure.spec.ts` | one case `R-UI-067`: a fold its data opens, the viewer's toggle, a control elsewhere that opens it; the nav groups, the Bastion's card and the two openers are lines in cases that were there | 0.01 s | two fixture folds | none measurable |
+| States in the browser, `disclosure.states.spec.ts` | one case `R-UI-067`: whole height at once when data opens it, a slide at each press | 0.6 s in each language, 1.2 s in all, most of it the 200 ms of motion waited for twice | a fixture section | `ui-layout-fixtures`: about 1.2 s of its workers' time |
+| Layout fixtures, Chromium, Firefox and WebKit | five cases of `load-moved` in `presses.spec.ts` | 0.1 to 0.4 s each, 3.5 s in all | fixture pages of a few hundred bytes | `ui-layout-fixtures`: about 3.5 s of its workers' time |
 | Renders | `load-moved` in every document: listeners, nothing waited for | none measurable | none | none measurable |
 | Renders | one `settleAct` more in the walk of `sidebar-admin`, at 390 px | about 0.1 s | none | none measurable |
 

@@ -1735,8 +1735,12 @@ describe('Several Bastions, each a card that folds (R-UI-240)', () => {
     // The next visit opens partners as the viewer left it.
     const { fixture, root, get } = await renderScreen(BastionList);
     expect(fold(root, 'partners').getAttribute('aria-expanded')).toBe('true');
+    // It stands open without a motion, and slides from the viewer's act on (Q-UI-8322).
+    const still = () => ['.fold .chevron', ':scope > .collapse-region'].map((s) => fold(root, 'partners').closest('.card')!.querySelector(s)!.classList.contains('still'));
+    expect(still()).toEqual([true, true]);
     fold(root, 'partners').click();
     await settle(fixture);
+    expect(still()).toEqual([false, false]);
     expect(JSON.parse(browserStorage.entries('local').find(([k]) => k.startsWith('quader.admin.bastions.open.'))![1])).toEqual({ partners: false });
     // partners turns into a warning (a replica on another version): the card stays folded, and its head names the warning.
     const api = get(BastionsApi) as FakeBastionsApi;

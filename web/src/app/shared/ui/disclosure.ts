@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, Injector, effect, inject, input, model, untracked } from '@angular/core';
+import { Component, Injector, effect, inject, input, model, signal, untracked } from '@angular/core';
 import { DisclosureMemory } from '../../core/disclosure-memory';
 import { Count, CountPill } from './figure';
 import { Help } from './help';
@@ -14,6 +14,10 @@ let nextDisclosureId = 1;
  * `inline` is the same toggle without the section around it: no heading element, no rule above it, no room above and below. It
  * folds a detail inside a section or a table cell (a pattern syntax, a request body, a certificate, the messages of a row). The
  * app has no bare details element (a lint rule refuses one): every fold is this component, so every fold has the one chevron.
+ *
+ * A fold slides from the viewer's first act on it (Q-UI-8322). Until then it is drawn as it stands, without a motion: open when its data
+ * arrives, when the address names it, when the viewer had left it open. A control elsewhere that opens it for the viewer says so with
+ * `movedByViewer()`.
  *
  * `remember` names a **Details** section by its screen (`file.details`): it opens as the viewer left it (R-UI-067, Q-UI-319,
  * Q-UI-967), kept in the browser per user by `DisclosureMemory`.
@@ -31,7 +35,7 @@ let nextDisclosureId = 1;
         [attr.aria-controls]="bodyId"
         (click)="flip()"
       >
-        <span class="material-icons chevron" aria-hidden="true">chevron_right</span>
+        <span class="material-icons chevron" [class.still]="!moved()" aria-hidden="true">chevron_right</span>
         <span>{{ heading() }}@if (name()) {&ngsp;<code translate="no">{{ name() }}</code>}</span>
         <!-- The space is the heard one between the heading and its number ("System repositories 2"); a flex row gives it no room. -->
         @if (count(); as c) {
@@ -55,7 +59,7 @@ let nextDisclosureId = 1;
       @if (hint()) {
         <p class="hint">{{ hint() }}</p>
       }
-      <div class="collapse-region" [class.open]="expanded()" [id]="bodyId">
+      <div class="collapse-region" [class.still]="!moved()" [class.open]="expanded()" [id]="bodyId">
         <!-- The padding is the inner element's: the element the region folds takes no room when closed, a padding of it would. -->
         <div><div class="body"><ng-content /></div></div>
       </div>
@@ -113,6 +117,9 @@ let nextDisclosureId = 1;
     .chevron {
       font-size: 1.25rem;
       transition: transform var(--quader-motion-duration) var(--quader-motion-easing);
+    }
+    .chevron.still {
+      transition: none;
     }
     /* The chevron (20 px) takes 16 px of the line: in a table cell, whose line is 16 px, it is centred on it and adds nothing to
        the row; beside a paragraph's taller line the toggle is that line's height. */
@@ -191,6 +198,8 @@ export class Disclosure {
   readonly remember = input('');
 
   protected readonly bodyId = `quader-disclosure-${nextDisclosureId++}`;
+  /** The viewer has opened or closed the fold: from then on it slides (Q-UI-8322). */
+  protected readonly moved = signal(false);
   private readonly injector = inject(Injector);
 
   constructor() {
@@ -204,7 +213,13 @@ export class Disclosure {
     });
   }
 
+  /** The viewer's act on another control (the offer of a connection test) is about to open the fold: it slides as at its own toggle. */
+  movedByViewer(): void {
+    this.moved.set(true);
+  }
+
   protected flip(): void {
+    this.moved.set(true);
     const open = !this.expanded();
     this.expanded.set(open);
     const id = this.remember();

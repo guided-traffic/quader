@@ -250,13 +250,19 @@ describe('App shell', () => {
     const { fixture, root } = await render('/admin/users');
     const toggles = () => [...root.querySelectorAll<HTMLButtonElement>('nav button.group-toggle')];
     const expanded = () => toggles().map((b) => b.getAttribute('aria-expanded'));
+    // The page opened Identity: it stands open without a motion. A group slides from the viewer's first act on it (Q-UI-8322).
+    const slides = () => toggles().map((b) => [b.querySelector('.chevron')!, root.querySelector(`#${b.getAttribute('aria-controls')}`)!].map((e) => !e.classList.contains('still')));
+    const none = [false, false];
     expect(expanded()).toEqual(['true', 'false', 'false', 'false']);
+    expect(slides()).toEqual([none, none, none, none]);
     toggles()[2]!.click();
     await fixture.whenStable();
+    expect(slides()).toEqual([none, none, [true, true], none]);
     await TestBed.inject(Router).navigateByUrl('/admin/settings/assistant');
     await fixture.whenStable();
     // Settings holds the page now; System stays open as the viewer left it; Identity no longer holds the page and folds.
     expect(expanded()).toEqual(['false', 'false', 'true', 'true']);
+    expect(slides()).toEqual([none, none, [true, true], none]);
   });
 
   it('R-UI-002 a folded group stays folded for the same viewer and not for another', async () => {

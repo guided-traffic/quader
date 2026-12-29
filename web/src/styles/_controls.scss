@@ -750,6 +750,9 @@ input[type='checkbox'][aria-disabled='true'] {
 //   <button [attr.aria-expanded]="open()" aria-controls="x">…<span class="material-icons expand-chevron">expand_more</span></button>
 //   <div id="x" class="collapse-region" [class.open]="open()"><div>the content</div></div>
 //
+// A region that something other than the viewer may open (its data, the address, a kept choice) carries `still`, on the region and on its
+// chevron, until the viewer's first act on it: it is drawn as it stands, without a motion (Q-UI-8322).
+//
 // A closed region is `visibility: hidden`, so its content is out of the tab order and out of the accessibility tree. An
 // element that a screen adds and removes with @if takes animate.enter="collapse-in" animate.leave="collapse-out" and the
 // class collapse-animated, and a native <details> animates by itself. --quader-motion-duration is 0 for prefers-reduced-motion.
@@ -797,6 +800,15 @@ input[type='checkbox'][aria-disabled='true'] {
   }
 }
 
+.collapse-region.still {
+  transition: none;
+
+  &.open > * {
+    overflow: visible;
+    animation: none;
+  }
+}
+
 @keyframes quader-collapse-settle {
   to {
     overflow: visible;
@@ -805,6 +817,10 @@ input[type='checkbox'][aria-disabled='true'] {
 
 .expand-chevron {
   transition: transform var(--quader-motion-duration) var(--quader-motion-easing);
+
+  &.still {
+    transition: none;
+  }
 }
 
 [aria-expanded='true'] > .expand-chevron {

@@ -212,9 +212,9 @@
                       >
                         <span class="material-icons nav-icon" aria-hidden="true">{{ entry.icon }}</span>
                         <span class="nav-label">{{ entry.label }}</span>
-                        <span class="material-icons chevron expand-chevron" aria-hidden="true">expand_more</span>
+                        <span class="material-icons chevron expand-chevron" [class.still]="!navState.moved(entry.id)" aria-hidden="true">expand_more</span>
                       </button>
-                      <div class="collapse-region" [class.open]="navState.isOpen(entry.id, groupActive(entry))" [id]="'nav-group-' + entry.id">
+                      <div class="collapse-region" [class.still]="!navState.moved(entry.id)" [class.open]="navState.isOpen(entry.id, groupActive(entry))" [id]="'nav-group-' + entry.id">
                       <ul class="nav-list nested">
                         @for (item of entry.items; track item.route) {
                           <li>
@@ -248,9 +248,9 @@
                     >
                       <span class="material-icons nav-icon" aria-hidden="true">history</span>
                       <span class="nav-label" i18n="@@nav.recent">Recently opened</span>
-                      <span class="material-icons chevron expand-chevron" aria-hidden="true">expand_more</span>
+                      <span class="material-icons chevron expand-chevron" [class.still]="!navState.moved(recentGroup)" aria-hidden="true">expand_more</span>
                     </button>
-                    <div class="collapse-region" [class.open]="navState.isOpen(recentGroup, false)" [id]="'nav-group-' + recentGroup">
+                    <div class="collapse-region" [class.still]="!navState.moved(recentGroup)" [class.open]="navState.isOpen(recentGroup, false)" [id]="'nav-group-' + recentGroup">
                       <ul class="nav-list nested">
                         @for (r of recent.entries(); track r.ref) {
                           <li>
