@@ -35024,7 +35024,7 @@
     <unit id="signing.draft-restored">
       <notes>
         <note category="location">src/app/features/projects/project-signature-anchors.ts:150</note>
-        <note category="location">src/app/features/settings/signature-settings.ts:251</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:254</note>
         <note category="location">src/app/features/settings/signing-identity.ts:269</note>
         <note category="location">src/app/features/settings/signing-identity.ts:272</note>
         <note category="location">src/app/shared/section-draft.ts:26</note>
@@ -35036,7 +35036,7 @@
     <unit id="sig.anchor.remove-title">
       <notes>
         <note category="location">src/app/features/projects/project-signature-anchors.ts:178</note>
-        <note category="location">src/app/features/settings/signature-settings.ts:299</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:302</note>
       </notes>
       <segment>
         <source>Remove the trust anchor <ph id="0" equiv="title" disp="title"/>?</source>
@@ -35045,7 +35045,7 @@
     <unit id="sig.anchor.remove-text">
       <notes>
         <note category="location">src/app/features/projects/project-signature-anchors.ts:179</note>
-        <note category="location">src/app/features/settings/signature-settings.ts:301</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:304</note>
       </notes>
       <segment>
         <source>The signatures it knows read &quot;Signed · signer not trusted&quot; unless another anchor knows their signer.</source>
@@ -35054,7 +35054,7 @@
     <unit id="sig.anchor.remove-confirm">
       <notes>
         <note category="location">src/app/features/projects/project-signature-anchors.ts:180</note>
-        <note category="location">src/app/features/settings/signature-settings.ts:303</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:306</note>
       </notes>
       <segment>
         <source>Remove trust anchor</source>
@@ -35063,7 +35063,7 @@
     <unit id="sig.anchor.removed">
       <notes>
         <note category="location">src/app/features/projects/project-signature-anchors.ts:191</note>
-        <note category="location">src/app/features/settings/signature-settings.ts:314</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:317</note>
       </notes>
       <segment>
         <source>Trust anchor removed.</source>
@@ -51814,7 +51814,7 @@
     </unit>
     <unit id="signing-keys.key-file">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:422</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:426</note>
       </notes>
       <segment>
         <source>Key file</source>
@@ -51822,7 +51822,7 @@
     </unit>
     <unit id="signing-keys.copy-key-file">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:422</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:426</note>
       </notes>
       <segment>
         <source>Copy the key file&apos;s address</source>
@@ -51830,7 +51830,7 @@
     </unit>
     <unit id="signing-keys.key-file.public-key">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:426</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:430</note>
       </notes>
       <segment>
         <source>Public key file</source>
@@ -51838,7 +51838,7 @@
     </unit>
     <unit id="signing-keys.copy-key-file.public-key">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:426</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:430</note>
       </notes>
       <segment>
         <source>Copy the public key file&apos;s address</source>
@@ -51846,7 +51846,7 @@
     </unit>
     <unit id="signing-keys.key-file.primary">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:433</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:437</note>
       </notes>
       <segment>
         <source>Key file of the primary key</source>
@@ -51854,7 +51854,7 @@
     </unit>
     <unit id="signing-keys.copy-key-file.primary">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:433</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:437</note>
       </notes>
       <segment>
         <source>Copy the address of the primary key&apos;s file</source>
@@ -51862,7 +51862,7 @@
     </unit>
     <unit id="signing-keys.key-file.next">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:434</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:438</note>
       </notes>
       <segment>
         <source>Key file of the next key</source>
@@ -51870,7 +51870,7 @@
     </unit>
     <unit id="signing-keys.copy-key-file.next">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:434</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:438</note>
       </notes>
       <segment>
         <source>Copy the address of the next key&apos;s file</source>
@@ -51878,7 +51878,7 @@
     </unit>
     <unit id="signing-keys.import.key">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:437</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:441</note>
       </notes>
       <segment>
         <source>Armored secret key</source>
@@ -51886,7 +51886,7 @@
     </unit>
     <unit id="signing-keys.import.key.pem">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:438</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:442</note>
       </notes>
       <segment>
         <source>PEM private key</source>
@@ -51894,7 +51894,7 @@
     </unit>
     <unit id="signing-keys.public-key">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:459</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:463</note>
       </notes>
       <segment>
         <source>Public key</source>
@@ -51902,7 +51902,7 @@
     </unit>
     <unit id="signing-keys.certificate">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:459</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:463</note>
       </notes>
       <segment>
         <source>Public certificate</source>
@@ -51910,7 +51910,7 @@
     </unit>
     <unit id="signing-keys.copy-public-key">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:463</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:467</note>
       </notes>
       <segment>
         <source>Copy public key</source>
@@ -51918,7 +51918,7 @@
     </unit>
     <unit id="signing-keys.copy-certificate">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:464</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:468</note>
       </notes>
       <segment>
         <source>Copy public certificate</source>
@@ -51926,7 +51926,7 @@
     </unit>
     <unit id="signing-keys.origin.imported">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:470</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:474</note>
       </notes>
       <segment>
         <source>Imported</source>
@@ -51934,7 +51934,7 @@
     </unit>
     <unit id="signing-keys.origin.generated">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:471</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:475</note>
       </notes>
       <segment>
         <source>Generated</source>
@@ -51942,7 +51942,7 @@
     </unit>
     <unit id="signing-keys.caption">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:472</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:476</note>
       </notes>
       <segment>
         <source>Signing keys of this repository</source>
@@ -51950,7 +51950,7 @@
     </unit>
     <unit id="signing-keys.col.created">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:474</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:478</note>
       </notes>
       <segment>
         <source>Key created</source>
@@ -51958,7 +51958,7 @@
     </unit>
     <unit id="signing-keys.col.state">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:475</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:479</note>
       </notes>
       <segment>
         <source>State</source>
@@ -51966,7 +51966,7 @@
     </unit>
     <unit id="signing-keys.col.type">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:476</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:480</note>
       </notes>
       <segment>
         <source>Type</source>
@@ -51974,7 +51974,7 @@
     </unit>
     <unit id="signing-keys.col.origin">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:477</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:481</note>
       </notes>
       <segment>
         <source>Origin</source>
@@ -51982,7 +51982,7 @@
     </unit>
     <unit id="signing-keys.col.since">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:478</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:482</note>
       </notes>
       <segment>
         <source>In this state since</source>
@@ -51990,7 +51990,7 @@
     </unit>
     <unit id="signing-keys.col.actions">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:480</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:484</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -51998,7 +51998,7 @@
     </unit>
     <unit id="signing-keys.actions-of">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:533</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:537</note>
       </notes>
       <segment>
         <source>Actions for the key created <ph id="0" equiv="date" disp="keyDate(k)"/></source>
@@ -52006,7 +52006,7 @@
     </unit>
     <unit id="hash.mix-fingerprint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:544</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:548</note>
       </notes>
       <segment>
         <source>Fingerprint in Mix</source>
@@ -52014,7 +52014,7 @@
     </unit>
     <unit id="signing-keys.fingerprints-of">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:551</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:555</note>
       </notes>
       <segment>
         <source>Fingerprint of the key created <ph id="0" equiv="date" disp="keyDate(k)"/></source>
@@ -52022,7 +52022,7 @@
     </unit>
     <unit id="signing-keys.done.created">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:609</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:613</note>
       </notes>
       <segment>
         <source>The next key was created. Both keys sign from the next build.</source>
@@ -52030,7 +52030,7 @@
     </unit>
     <unit id="signing-keys.done.created.announce">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:610</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:614</note>
       </notes>
       <segment>
         <source>The next key was created. The key file announces it from the next build.</source>
@@ -52038,7 +52038,7 @@
     </unit>
     <unit id="signing-keys.done.imported">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:637</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:641</note>
       </notes>
       <segment>
         <source>The key was imported as the next key. Both keys sign from the next build.</source>
@@ -52046,7 +52046,7 @@
     </unit>
     <unit id="signing-keys.done.imported.announce">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:638</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:642</note>
       </notes>
       <segment>
         <source>The key was imported as the next key. The key file announces it from the next build.</source>
@@ -52054,7 +52054,7 @@
     </unit>
     <unit id="signing-keys.promote.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:650</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:654</note>
       </notes>
       <segment>
         <source>Promote the next key</source>
@@ -52062,7 +52062,7 @@
     </unit>
     <unit id="signing-keys.promote.line1">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:652</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:656</note>
       </notes>
       <segment>
         <source>The next key, created <ph id="0" equiv="date" disp="keyDate(k)"/>, becomes the primary key. The old primary key is retired: it stops signing, leaves the key file clients fetch and its private key is erased.</source>
@@ -52070,7 +52070,7 @@
     </unit>
     <unit id="signing-keys.promote.line2">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:654</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:658</note>
       </notes>
       <segment>
         <source>A client that never replaced its key file fails to update from then on.</source>
@@ -52078,7 +52078,7 @@
     </unit>
     <unit id="signing-keys.promote.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:656</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:660</note>
       </notes>
       <segment>
         <source>Promote</source>
@@ -52086,7 +52086,7 @@
     </unit>
     <unit id="signing-keys.done.promoted">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:661</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:665</note>
       </notes>
       <segment>
         <source>The key was promoted.</source>
@@ -52094,7 +52094,7 @@
     </unit>
     <unit id="signing-keys.confirm.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:671</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:675</note>
       </notes>
       <segment>
         <source>Confirm the retirement of the key</source>
@@ -52102,7 +52102,7 @@
     </unit>
     <unit id="signing-keys.remove.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:672</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:676</note>
       </notes>
       <segment>
         <source>Remove the next key</source>
@@ -52110,7 +52110,7 @@
     </unit>
     <unit id="signing-keys.confirm.line1">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:675</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:679</note>
       </notes>
       <segment>
         <source>The key created <ph id="0" equiv="date" disp="keyDate(k)"/> is retired and its private key is erased. This cannot be undone.</source>
@@ -52118,7 +52118,7 @@
     </unit>
     <unit id="signing-keys.remove.line1">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:676</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:680</note>
       </notes>
       <segment>
         <source>The next key, created <ph id="0" equiv="date" disp="keyDate(k)"/>, stops signing and leaves the key file clients fetch. Its private key is erased and the key cannot be imported again.</source>
@@ -52126,7 +52126,7 @@
     </unit>
     <unit id="signing-keys.confirm.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:679</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:683</note>
       </notes>
       <segment>
         <source>Retire the key</source>
@@ -52134,7 +52134,7 @@
     </unit>
     <unit id="signing-keys.remove.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:680</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:684</note>
       </notes>
       <segment>
         <source>Remove the key</source>
@@ -52142,7 +52142,7 @@
     </unit>
     <unit id="signing-keys.done.retired">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:685</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:689</note>
       </notes>
       <segment>
         <source>The key was retired.</source>
@@ -52150,7 +52150,7 @@
     </unit>
     <unit id="signing-keys.done.reinstated">
       <notes>
-        <note category="location">src/app/features/repositories/repository-signing-keys.ts:693</note>
+        <note category="location">src/app/features/repositories/repository-signing-keys.ts:697</note>
       </notes>
       <segment>
         <source>The key was reinstated.</source>
@@ -65929,8 +65929,8 @@
     <unit id="malware.settings.only-checked">
       <notes>
         <note category="location">src/app/features/settings/malware-settings.html:28,29</note>
-        <note category="location">src/app/features/settings/malware-settings.ts:224</note>
-        <note category="location">src/app/features/settings/malware-settings.ts:386</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:227</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:389</note>
       </notes>
       <segment>
         <source>Only checked artifacts can be downloaded</source>
@@ -65971,7 +65971,7 @@
     <unit id="malware.settings.scanning">
       <notes>
         <note category="location">src/app/features/settings/malware-settings.html:63</note>
-        <note category="location">src/app/features/settings/malware-settings.ts:227</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:230</note>
       </notes>
       <segment>
         <source>Scanning</source>
@@ -66021,7 +66021,7 @@
     <unit id="malware.rescan.confirm">
       <notes>
         <note category="location">src/app/features/settings/malware-settings.html:106,109</note>
-        <note category="location">src/app/features/settings/malware-settings.ts:412</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:415</note>
       </notes>
       <segment>
         <source>Scan everything again</source>
@@ -66198,7 +66198,7 @@
     </unit>
     <unit id="malware.settings.only-checked-note">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:225</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:228</note>
       </notes>
       <segment>
         <source>Artifacts that are not checked yet wait for their scan; artifacts that could not be checked are refused until an instance auditor releases them under Security audit › Malware.</source>
@@ -66206,7 +66206,7 @@
     </unit>
     <unit id="malware.settings.backlog-note">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:228</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:231</note>
       </notes>
       <segment>
         <source>Under the switch, an artifact without a verdict waits for its scan when it is downloaded; one that could not be checked is refused.</source>
@@ -66214,7 +66214,7 @@
     </unit>
     <unit id="malware.settings.backlog-uncounted">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:319</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:322</note>
       </notes>
       <segment>
         <source>Quader has not counted yet how many artifacts have no verdict or could not be checked. They will wait or be refused until they are scanned or released.</source>
@@ -66222,7 +66222,7 @@
     </unit>
     <unit id="malware.settings.backlog-unchecked-one">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:328</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:331</note>
       </notes>
       <segment>
         <source>1 artifact has no verdict yet</source>
@@ -66230,7 +66230,7 @@
     </unit>
     <unit id="malware.settings.backlog-unchecked">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:329</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:332</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> artifacts have no verdict yet</source>
@@ -66238,7 +66238,7 @@
     </unit>
     <unit id="malware.settings.backlog-not-checkable-one">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:332</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:335</note>
       </notes>
       <segment>
         <source>1 could not be checked</source>
@@ -66246,7 +66246,7 @@
     </unit>
     <unit id="malware.settings.backlog-not-checkable">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:333</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:336</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="m"/> could not be checked</source>
@@ -66254,7 +66254,7 @@
     </unit>
     <unit id="malware.settings.backlog-question">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:334</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:337</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="unchecked" disp="first"/> and <ph id="1" equiv="notCheckable" disp="second"/>. They will wait or be refused until they are scanned or released.</source>
@@ -66262,7 +66262,7 @@
     </unit>
     <unit id="malware.settings.confirm-title">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:345</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:348</note>
       </notes>
       <segment>
         <source>Let only checked artifacts be downloaded?</source>
@@ -66270,7 +66270,7 @@
     </unit>
     <unit id="malware.settings.confirm">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:347</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:350</note>
       </notes>
       <segment>
         <source>Switch on</source>
@@ -66278,7 +66278,7 @@
     </unit>
     <unit id="malware.settings.saved-on">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:358</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:361</note>
       </notes>
       <segment>
         <source>Only checked artifacts can be downloaded now.</source>
@@ -66286,7 +66286,7 @@
     </unit>
     <unit id="malware.settings.saved-off">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:359</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:362</note>
       </notes>
       <segment>
         <source>Artifacts that are not checked can be downloaded again.</source>
@@ -66294,7 +66294,7 @@
     </unit>
     <unit id="malware.rescan.title">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:408</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:411</note>
       </notes>
       <segment>
         <source>Scan every artifact again?</source>
@@ -66302,7 +66302,7 @@
     </unit>
     <unit id="malware.rescan.text">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:410</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:413</note>
       </notes>
       <segment>
         <source>Every verdict is scanned again with the signature database in use, after the work that waits. Each verdict stays in force until its new scan.</source>
@@ -66310,7 +66310,7 @@
     </unit>
     <unit id="malware.rescan.done-one">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:422</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:425</note>
       </notes>
       <segment>
         <source>1 verdict is marked to be scanned again.</source>
@@ -66318,7 +66318,7 @@
     </unit>
     <unit id="malware.rescan.done">
       <notes>
-        <note category="location">src/app/features/settings/malware-settings.ts:423</note>
+        <note category="location">src/app/features/settings/malware-settings.ts:426</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> verdicts are marked to be scanned again.</source>
@@ -67266,8 +67266,8 @@
     <unit id="sig.settings.switch">
       <notes>
         <note category="location">src/app/features/settings/signature-settings.html:71,72</note>
-        <note category="location">src/app/features/settings/signature-settings.ts:152</note>
-        <note category="location">src/app/features/settings/signature-settings.ts:384</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:155</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:387</note>
       </notes>
       <segment>
         <source>Project owners may add trust anchors for their project</source>
@@ -67444,7 +67444,7 @@
     </unit>
     <unit id="sig.settings.switch-note">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:153</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:156</note>
       </notes>
       <segment>
         <source>Project anchors apply only to the repositories of their project. A project cannot switch off an anchor of the installation.</source>
@@ -67452,7 +67452,7 @@
     </unit>
     <unit id="sig.settings.anchors-caption">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:156</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:159</note>
       </notes>
       <segment>
         <source>Trust anchors of the installation</source>
@@ -67460,7 +67460,7 @@
     </unit>
     <unit id="sig.settings.project-caption">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:157</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:160</note>
       </notes>
       <segment>
         <source>Trust anchors of the projects</source>
@@ -67468,7 +67468,7 @@
     </unit>
     <unit id="sig.settings.project-empty">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:158</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:161</note>
       </notes>
       <segment>
         <source>No project has a trust anchor of its own.</source>
@@ -67476,7 +67476,7 @@
     </unit>
     <unit id="sig.settings.blocks-caption">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:159</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:162</note>
       </notes>
       <segment>
         <source>Blocked signers</source>
@@ -67484,7 +67484,7 @@
     </unit>
     <unit id="sig.settings.blocks-empty">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:160</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:163</note>
       </notes>
       <segment>
         <source>No signer is blocked.</source>
@@ -67492,7 +67492,7 @@
     </unit>
     <unit id="sig.settings.blocks-hint">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:161</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:164</note>
       </notes>
       <segment>
         <source>Signers whose signatures read as not trusted, whatever anchor knows them.</source>
@@ -67500,7 +67500,7 @@
     </unit>
     <unit id="sig.settings.root">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:162</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:165</note>
       </notes>
       <segment>
         <source>Public Sigstore root</source>
@@ -67508,7 +67508,7 @@
     </unit>
     <unit id="sig.settings.root-hint">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:163</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:166</note>
       </notes>
       <segment>
         <source>Where the public Sigstore root and npm&apos;s registry keys in use come from.</source>
@@ -67516,7 +67516,7 @@
     </unit>
     <unit id="sig.root.fetched-title">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:169</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:172</note>
       </notes>
       <segment>
         <source>The root in use was fetched from the update repository on <ph id="0" equiv="time" disp="time"/></source>
@@ -67524,7 +67524,7 @@
     </unit>
     <unit id="sig.root.built-title">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:170</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:173</note>
       </notes>
       <segment>
         <source>The release&apos;s snapshot was read from the update repository on <ph id="0" equiv="time" disp="time"/></source>
@@ -67532,7 +67532,7 @@
     </unit>
     <unit id="sig.root.checked-title">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:176</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:179</note>
       </notes>
       <segment>
         <source>A refresh last confirmed on <ph id="0" equiv="time" disp="time"/> that the root in use is current</source>
@@ -67540,7 +67540,7 @@
     </unit>
     <unit id="sig.block.col.signer">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:179</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:182</note>
       </notes>
       <segment>
         <source>Signer</source>
@@ -67548,7 +67548,7 @@
     </unit>
     <unit id="sig.anchor.col.signatures">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:180</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:183</note>
         <note category="location">src/app/shared/signatures/anchor-table.ts:187</note>
       </notes>
       <segment>
@@ -67557,7 +67557,7 @@
     </unit>
     <unit id="sig.block.col.blocked">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:181</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:184</note>
       </notes>
       <segment>
         <source>Blocked</source>
@@ -67565,7 +67565,7 @@
     </unit>
     <unit id="sig.anchor.col.actions">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:182</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:185</note>
         <note category="location">src/app/shared/signatures/anchor-table.ts:197</note>
       </notes>
       <segment>
@@ -67574,7 +67574,7 @@
     </unit>
     <unit id="sig.anchor.off-title">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:269</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:272</note>
       </notes>
       <segment>
         <source>Switch off the trust anchor <ph id="0" equiv="title" disp="title"/>?</source>
@@ -67582,7 +67582,7 @@
     </unit>
     <unit id="sig.anchor.off-confirm">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:270</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:273</note>
       </notes>
       <segment>
         <source>Switch off</source>
@@ -67590,7 +67590,7 @@
     </unit>
     <unit id="sig.anchor.switched-on">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:282</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:285</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="title" disp="title"/> applies again. Its signatures are judged again in the background.</source>
@@ -67598,7 +67598,7 @@
     </unit>
     <unit id="sig.anchor.switched-off">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:283</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:286</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="title" disp="title"/> no longer applies. Its signatures are judged again in the background.</source>
@@ -67606,7 +67606,7 @@
     </unit>
     <unit id="sig.switch.off-title">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:333</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:336</note>
       </notes>
       <segment>
         <source>Switch project trust anchors off?</source>
@@ -67614,7 +67614,7 @@
     </unit>
     <unit id="sig.switch.off-confirm">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:334</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:337</note>
       </notes>
       <segment>
         <source>Switch off</source>
@@ -67622,7 +67622,7 @@
     </unit>
     <unit id="sig.switch.off-text-one">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:342</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:345</note>
       </notes>
       <segment>
         <source>1 project anchor stays stored and stops applying. The signatures only it knows read &quot;Signed · signer not trusted&quot;.</source>
@@ -67630,7 +67630,7 @@
     </unit>
     <unit id="sig.switch.off-text">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:343</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:346</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> project anchors stay stored and stop applying. The signatures only they know read &quot;Signed · signer not trusted&quot;.</source>
@@ -67638,7 +67638,7 @@
     </unit>
     <unit id="sig.switch.saved-on">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:357</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:360</note>
       </notes>
       <segment>
         <source>Project owners may add trust anchors for their project now.</source>
@@ -67646,7 +67646,7 @@
     </unit>
     <unit id="sig.switch.saved-off">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:358</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:361</note>
       </notes>
       <segment>
         <source>Project trust anchors are switched off.</source>
@@ -67654,7 +67654,7 @@
     </unit>
     <unit id="sig.block.lift-title">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:407</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:410</note>
       </notes>
       <segment>
         <source>Lift this block?</source>
@@ -67662,7 +67662,7 @@
     </unit>
     <unit id="sig.block.lift-text">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:408</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:411</note>
       </notes>
       <segment>
         <source>The signer&apos;s signatures are judged by the trust anchors again.</source>
@@ -67670,7 +67670,7 @@
     </unit>
     <unit id="sig.block.lift-confirm">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:409</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:412</note>
       </notes>
       <segment>
         <source>Lift block</source>
@@ -67678,7 +67678,7 @@
     </unit>
     <unit id="sig.block.lifted">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:417</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:420</note>
       </notes>
       <segment>
         <source>Block lifted.</source>
@@ -67686,7 +67686,7 @@
     </unit>
     <unit id="sig.settings.blocks-count-one">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:431</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:434</note>
       </notes>
       <segment>
         <source>1 blocked signer</source>
@@ -67694,7 +67694,7 @@
     </unit>
     <unit id="sig.settings.blocks-count">
       <notes>
-        <note category="location">src/app/features/settings/signature-settings.ts:431</note>
+        <note category="location">src/app/features/settings/signature-settings.ts:434</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(n)"/> blocked signers</source>

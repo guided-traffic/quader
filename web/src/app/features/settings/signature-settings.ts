@@ -58,6 +58,9 @@ import { agentFill, flag } from '../../shared/agent-fill-map';
     .settings dl.facts {
       max-inline-size: var(--quader-settings-measure);
     }
+    quader-anchor-table + dl.facts {
+      margin-block-start: var(--quader-space-3);
+    }
     .promise {
       margin-block: 0 var(--quader-space-4);
     }

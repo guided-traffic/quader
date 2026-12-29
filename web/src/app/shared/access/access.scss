@@ -32,6 +32,11 @@
   margin-block-end: var(--quader-space-3);
 }
 
+// A form that adds to the list above it (a member, a group, a binding) stands apart from the list's last line.
+form.toolbar {
+  margin-block-start: var(--quader-space-3);
+}
+
 .card {
   margin-block: var(--quader-space-4);
   padding: var(--quader-space-4);

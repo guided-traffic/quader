@@ -33,6 +33,11 @@ h3 {
   margin-block-end: var(--quader-space-2);
 }
 
+// Under a framed sentence (what became of the connection) the switch stands as far as an action under a box does.
+.hint + .view-switch {
+  margin-block-start: var(--quader-space-3);
+}
+
 .block-label {
   display: block;
   margin-block: var(--quader-space-2) var(--quader-space-1);

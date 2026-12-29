@@ -68,6 +68,7 @@
 
 // The excerpt is read whole: it wraps inside itself instead of scrolling sideways at 390 px.
 .excerpt {
+  margin-block-end: var(--quader-space-2);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

@@ -334,6 +334,10 @@ export function keyErrorText(error: ApiError, kind: KeyKind = 'openpgp'): string
     .keys {
       margin-block-end: var(--quader-space-6);
     }
+    .keys quader-code-window {
+      display: block;
+      margin-block-end: var(--quader-space-3);
+    }
     /* The fingerprint's button follows the time on its line (R-UI-175). */
     .key-name quader-hash-details {
       margin-inline-start: var(--quader-space-1);

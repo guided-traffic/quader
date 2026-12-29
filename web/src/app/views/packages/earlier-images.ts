@@ -153,7 +153,7 @@ export function earlierImagesOf(m: Readonly<Record<string, unknown>>): EarlierIm
       font-size: var(--quader-text-muted-size);
     }
     .more {
-      margin: var(--quader-space-2) 0 0;
+      margin: var(--quader-space-3) 0 0;
     }
     .replaced {
       font-weight: normal;

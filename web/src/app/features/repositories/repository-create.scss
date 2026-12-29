@@ -1,6 +1,12 @@
 // One column of at most the settings measure (R-UI-080); every field takes its own width class (R-UI-085).
 .create {
   max-inline-size: var(--quader-settings-measure);
+
+  // A refused creation's notice keeps the same room before the form's first choice.
+  > quader-error-notice {
+    display: block;
+    margin-block-end: var(--quader-space-3);
+  }
 }
 
 .field {

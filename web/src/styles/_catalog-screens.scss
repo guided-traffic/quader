@@ -248,6 +248,14 @@ p > .material-icons {
   }
 }
 
+// A page's own error notice (a failed load, a refused save) keeps the room under it that one in a dialog has (_dialog.scss): what the
+// page shows next stood against its border (R-UI-176, Q-UI-59600). A page is what `main` or an outlet holds. Without weight of its own
+// (`:where`), so a page that spaces its notice itself keeps its rule; a notice that ends its page has nothing to stand apart from.
+:where(main > *, router-outlet + *) > :where(quader-error-notice:not([hidden], :last-child)) {
+  display: block;
+  margin-block-end: var(--quader-space-3);
+}
+
 .empty {
   margin-block: var(--quader-space-6);
   color: var(--quader-text-muted);

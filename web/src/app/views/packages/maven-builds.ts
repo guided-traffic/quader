@@ -85,7 +85,7 @@ import { VersionSize } from './version-size';
       font-size: var(--quader-text-muted-size);
     }
     .more {
-      margin: var(--quader-space-2) 0 0;
+      margin: var(--quader-space-3) 0 0;
     }
     .build {
       font-weight: 600;

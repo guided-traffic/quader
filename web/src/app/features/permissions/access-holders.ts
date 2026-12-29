@@ -126,7 +126,7 @@ export function holderActions(p: EffectivePrincipal): string {
       margin-block: calc((var(--quader-line) - 24px) / 2);
     }
     .more {
-      margin: var(--quader-space-2) 0 0;
+      margin: var(--quader-space-3) 0 0;
     }
     .hint {
       margin: var(--quader-space-2) 0 0;

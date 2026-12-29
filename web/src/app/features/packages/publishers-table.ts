@@ -82,7 +82,7 @@ import { PUBLISHERS_SHOWN, choiceOfPrincipal, coversText, publisherRows, publish
       color: var(--quader-text-muted);
     }
     .more {
-      margin: var(--quader-space-2) 0 0;
+      margin: var(--quader-space-3) 0 0;
     }
     .hint {
       margin: var(--quader-space-2) 0 0;

@@ -49809,7 +49809,9 @@ no check knew which blocks must keep a space ([Q-UI-2358](#q-ui-2358--which-of-t
 | A line of text | 4 px, `--quader-space-1` | `.hint`, the note of a list |
 
 A control `on-line` (R-UI-175) is measured from the line it stands on, not from its box, which reaches over that line. A paragraph's 14 px
-pass; the check does not ask for them, since the shared styles themselves keep 12. A section's rule
+pass; the check does not ask for them, since the shared styles themselves keep 12. What the shared styles can know they space: a page's own
+error notice has the room under it that one in a dialog has, and a section under a list of cards the cards' gap; the rest is spaced where a
+screen puts it ([ui-style-guide.md](../developer/ui-style-guide.md)). A section's rule
 (`<quader-disclosure>`) is one line with the last line of a table and is passed over there; under cards or **Load more** it keeps the 12 px
 ([Q-UI-2395](#q-ui-2395--an-images-commit-tags-stand-behind-a-button-or-a-disclosure-and-a-thing-they-alone-name-reads-commit-tag)). **Applied in the spec:** R-UI-176.
 
