@@ -409,8 +409,9 @@ func TestR_REPO_011_AChangeWaitsOnlyForWhoDecidedByTheSettings(t *testing.T) {
 // repository, upload starts and saves of one member and of the virtual repository run side by side, and beside them first publishes into the
 // local member of a second virtual repository and saves of its remote member, whose settings their step shares in its second call. Every one
 // is stored, but a publish whose shadowing check read the remote member before a save is refused, and no transaction is run again for a
-// deadlock or a serialization failure. It holds the order of Q-ARCH-97070: the lock of a repository's settings before its row. Integration
-// tier, about 2.5 s, a few hundred rows.
+// deadlock or a serialization failure. It holds the order of Q-ARCH-97070: the lock of a repository's settings before its row. Batches of
+// updates that name the virtual repository and a member, and the two members, in either order keep it too (R-REPO-014). Integration tier,
+// about 2.5 s, a few hundred rows.
 func TestR_REPO_011_WritersAndSavesOfARepositoryNeverWaitInACycle(t *testing.T) {
 	e := newEnv(t)
 	m := observability.NewMetrics(meta.RoleWeb)
@@ -475,8 +476,23 @@ func TestR_REPO_011_WritersAndSavesOfARepositoryNeverWaitInACycle(t *testing.T) 
 			return err
 		})
 	}
+	for _, keys := range [][]string{{"side-v", "side-a"}, {"side-a", "side-v"}, {"side-b", "side-a"}} {
+		loop("batch of "+keys[0]+" and "+keys[1], func(n int) error {
+			updates := make([]repository.BatchUpdate, len(keys))
+			for i, key := range keys {
+				updates[i] = repository.BatchUpdate{Key: key, Pre: repository.MatchAny(), Apply: mergePatch(fmt.Sprintf(`{"description":"batch %d"}`, n))}
+			}
+			return a.db.InTx(ctx, func(tx meta.Tx) error {
+				_, err := a.svc.BatchUpdateTx(ctx, tx, caller, "it", updates, repository.BatchConfirm{})
+				return err
+			})
+		})
+	}
 	wg.Wait()
-	for _, kind := range []string{"publish", "publish beside a remote member", "upload start", "save of side-a", "save of side-r", "save of side-v"} {
+	for _, kind := range []string{
+		"publish", "publish beside a remote member", "upload start", "save of side-a", "save of side-r", "save of side-v",
+		"batch of side-v and side-a", "batch of side-a and side-v", "batch of side-b and side-a",
+	} {
 		if done[kind] == 0 {
 			t.Errorf("no %s ended in 2 s: %v", kind, done)
 		}

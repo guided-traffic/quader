@@ -346,7 +346,7 @@ type LockRepositoriesForWriteParams struct {
 }
 
 // The rows of the repositories of a project that one transaction writes several of (a bulk operation of the project upstream, the
-// reconcile), in id order before the first write and after the exclusive locks of their settings, which a first publish's pre-commit
+// reconcile, a batch of updates or deletes), in id order before the first write and after the exclusive locks of their settings, which a first publish's pre-commit
 // step shares in id order too (Q-ARCH-1118, Q-ARCH-97070). FOR NO KEY UPDATE as LockRepositoryForSave. The caller holds
 // the project FOR SHARE first, as every update does (lockForUpdate). Each write locks its row again, which it then holds already.
 func (q *Queries) LockRepositoriesForWrite(ctx context.Context, arg LockRepositoriesForWriteParams) ([]int64, error) {

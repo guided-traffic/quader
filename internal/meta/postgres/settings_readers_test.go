@@ -41,7 +41,7 @@ var settingsReaders = map[string][]reading{
 	"LockRepositoryForSave":          {{save, "lockRow"}},
 	"LockRepositoryByName":           {{save, "lockRow"}},
 	"GetRepositoryByID":              {{save, "detachReferences, finishDelete, the write of a well-known repository's address"}},
-	"GetRepositoryByName":            {{serving, "the reads of the management API; a write takes the row's id, format and class from it"}},
+	"GetRepositoryByName":            {{serving, "the reads of the management API; a write takes the row's id, format and class from it"}, {save, "a batch's lock pass learns the members an update adds from it, under the lock of virtual membership; updateTx reads the row again under its lock"}},
 	"ListRepositories":               {{serving, "the replicas' snapshot"}, {save, "checkShadowing"}},
 	"ListProjectRepositories":        {{serving, "the lists of the well-known repositories"}, {save, "the writes of the project upstream choose their repositories by it; the reconcile and ApplyUpstreamAccounts read it again under lockUpstreamRows, updateTx reads each row again under its lock"}},
 	"LockRepositoriesByKeys":         {{rowShare, "lockMembers"}},

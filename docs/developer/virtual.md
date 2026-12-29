@@ -69,7 +69,7 @@ publish shares the locks of its repository and of the virtual repositories above
 publish below none of them waits for nothing the save holds (Q-REPO-624). A delete takes the same locks before the repository's row
 (`lockForDelete`): a virtual repository's delete those of its save, the delete with detach of a repository that virtual repositories
 list those of a save of each of them (`ReferencingVirtualIDs`, read without a lock; `lockedDelete.check` runs the delete again when the
-row shows one it did not lock). Under the
+row shows one it did not lock). A batch takes these locks for all its entries first ([batch_locks.go](../../internal/repository/batch_locks.go)). Under the
 lock, `checkNesting` reads the stored members below each new virtual member (`ListVirtualEdgesBelow`) and the chains above the saved
 repository (`ListVirtualEdgesAbove`), both recursive queries of [virtual.sql](../../internal/meta/postgres/queries/virtual.sql), and
 refuses a member that reaches the saved repository (`virtual_cycle`) or makes a chain longer than `max_virtual_depth`

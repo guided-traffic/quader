@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -36,13 +35,14 @@ import (
 // project (Q-AUTHZ-206, amended by Q-REPO-371). cur is the stored document of an
 // update, nil on a create: a member of upstream it lists that has been retired
 // since stays (R-REPO-071). Before the members' rows, the repository locks of the
-// members the save adds are taken exclusively (lockAddedMembers, Q-REPO-624).
-func (s *Service) resolveVirtual(ctx context.Context, tx meta.Tx, qs *q.Queries, v *validation, project string, id int64, d *Document, cur *Document) (*virtualRel, error) {
+// members the save adds are taken exclusively (lockAddedMembers, Q-REPO-624); held
+// has them for an entry of a batch.
+func (s *Service) resolveVirtual(ctx context.Context, tx meta.Tx, qs *q.Queries, held *heldLocks, v *validation, project string, id int64, d *Document, cur *Document) (*virtualRel, error) {
 	if d.Class != Virtual || d.Virtual == nil {
 		return nil, nil
 	}
 	vs := d.Virtual
-	added, err := lockAddedMembers(ctx, tx, qs, project, d, cur)
+	added, err := lockAddedMembers(ctx, tx, qs, held, project, d, cur)
 	if err != nil {
 		return nil, err
 	}
@@ -123,7 +123,16 @@ type addedMembers struct {
 // before the save's check reads its package, or waits for the save's commit and reads the new membership. The ids are read without
 // a lock; held checks them against the rows lockMembers locked. A deploy target and a pin member are members as well, so the members
 // cover them.
-func lockAddedMembers(ctx context.Context, tx meta.Tx, qs *q.Queries, project string, d, cur *Document) (addedMembers, error) {
+func lockAddedMembers(ctx context.Context, tx meta.Tx, qs *q.Queries, held *heldLocks, project string, d, cur *Document) (addedMembers, error) {
+	a, err := readAddedMembers(ctx, qs, project, d, cur)
+	if err != nil {
+		return a, err
+	}
+	return a, held.lockRepositories(ctx, tx, a.locked, "A repository this change adds as a member, or one served together with it, is being written to")
+}
+
+// readAddedMembers reads the members of lockAddedMembers and their ids without a lock.
+func readAddedMembers(ctx context.Context, qs *q.Queries, project string, d, cur *Document) (addedMembers, error) {
 	var listed []string
 	if cur != nil && cur.Virtual != nil {
 		listed = cur.Virtual.Members
@@ -141,15 +150,8 @@ func lockAddedMembers(ctx context.Context, tx meta.Tx, qs *q.Queries, project st
 	ids, err := qs.RepositoryIDsByKeys(ctx, q.RepositoryIDsByKeysParams{
 		Project: project, Keys: keys, UpstreamProject: wellknown.ProjectKey, UpstreamKeys: upstreamKeys,
 	})
-	if err != nil {
-		return a, err
-	}
-	locks := make([]cluster.RepositoryLock, len(ids))
-	for i, id := range ids {
-		locks[i] = cluster.RepositoryLock{ID: id, Exclusive: true}
-	}
 	a.locked = ids
-	return a, cluster.LockRepositories(ctx, tx, locks, "A repository this change adds as a member, or one served together with it, is being written to")
+	return a, err
 }
 
 // held reports a member the save adds whose row lockMembers locked under another id than the one whose repository lock it took: the
@@ -157,8 +159,7 @@ func lockAddedMembers(ctx context.Context, tx meta.Tx, qs *q.Queries, project st
 func (a addedMembers) held(byRef map[string]q.LockRepositoriesByKeysRow) error {
 	for _, k := range a.refs {
 		if row, ok := byRef[k]; ok && !slices.Contains(a.locked, row.ID) {
-			return errs.E(errs.Unavailable, errs.CodeUnavailable, "A member of the virtual repository was deleted and created again while it was saved; try again.",
-				errs.WithRetryAfter(time.Second), errs.WithCause(meta.ErrConcurrentChange))
+			return errConcurrent("A member of the virtual repository was deleted and created again while it was saved; try again.")
 		}
 	}
 	return nil

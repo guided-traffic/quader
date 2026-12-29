@@ -398,7 +398,7 @@ func (s *Service) createTx(ctx context.Context, tx meta.Tx, c Caller, project st
 		return Stored{}, err
 	}
 	// >>> M2 virtual
-	rel, err := s.resolveVirtual(ctx, tx, qs, v, project, 0, &d, nil)
+	rel, err := s.resolveVirtual(ctx, tx, qs, nil, v, project, 0, &d, nil)
 	if err != nil {
 		return Stored{}, err
 	}
@@ -616,6 +616,13 @@ func (s *Service) update(ctx context.Context, c Caller, name qname.Repo, pre Pre
 func (s *Service) updateTx(ctx context.Context, tx meta.Tx, c Caller, name qname.Repo, pre Precondition,
 	build func(cur Document) (Document, error),
 ) (Stored, error) {
+	return s.updateHeldTx(ctx, tx, nil, c, name, pre, build)
+}
+
+// updateHeldTx is updateTx; held has the locks for an entry of a batch.
+func (s *Service) updateHeldTx(ctx context.Context, tx meta.Tx, held *heldLocks, c Caller, name qname.Repo, pre Precondition,
+	build func(cur Document) (Document, error),
+) (Stored, error) {
 	if !pre.Any && pre.Version < 1 {
 		return Stored{}, errors.New("repository: an update needs a precondition")
 	}
@@ -623,7 +630,7 @@ func (s *Service) updateTx(ctx context.Context, tx meta.Tx, c Caller, name qname
 	if err != nil {
 		return Stored{}, err
 	}
-	row, projectLevel, err := s.lockForWrite(ctx, tx, qs, name, pre)
+	row, projectLevel, err := s.lockForWrite(ctx, tx, qs, held, name, pre)
 	if err != nil {
 		return Stored{}, err
 	}
@@ -632,7 +639,7 @@ func (s *Service) updateTx(ctx context.Context, tx meta.Tx, c Caller, name qname
 		return Stored{}, fmt.Errorf("repository: stored document of %q: %w", name, err)
 	}
 	before, _ := toRepository(row, name.Project, s.cat)
-	nd, v, rel, err := s.updatedDocument(ctx, tx, qs, c, row.ID, name.Project, projectLevel, &cur, build)
+	nd, v, rel, err := s.updatedDocument(ctx, tx, qs, held, c, row.ID, name.Project, projectLevel, &cur, build)
 	if err != nil {
 		return Stored{}, err
 	}
@@ -743,12 +750,12 @@ func (s *Service) updatedHooks(ctx context.Context, tx meta.Tx, qs *q.Queries, c
 // SHARE before the repository, as a create does and as the lowering of a project's level orders its locks: a repository is never
 // written above a level that is being lowered (R-AUTHZ-033 rule 3, Q-AUTHZ-282). A repository being deleted answers 409, and a
 // version precondition that does not hold answers stale.
-func (s *Service) lockForUpdate(ctx context.Context, tx meta.Tx, qs *q.Queries, name qname.Repo, pre Precondition) (q.Repository, string, error) {
+func (s *Service) lockForUpdate(ctx context.Context, tx meta.Tx, qs *q.Queries, held *heldLocks, name qname.Repo, pre Precondition) (q.Repository, string, error) {
 	shares, err := shareProject(ctx, qs, name.Project)
 	if err != nil {
 		return q.Repository{}, "", err
 	}
-	rows, err := lockRow(ctx, tx, qs, name, s.lockForUpdating)
+	rows, err := lockRow(ctx, tx, qs, held, name, s.lockForUpdating)
 	if err != nil {
 		return q.Repository{}, "", err
 	}
@@ -769,7 +776,7 @@ func (s *Service) lockForUpdate(ctx context.Context, tx meta.Tx, qs *q.Queries, 
 // the levels are resolved against the project's level (R-AUTHZ-033), the rules of a restricted caller hold, and the rows of a
 // virtual repository are resolved. It returns the document, the validation with its warnings and those rows, nil for another
 // class; a document that does not validate answers the validation's error.
-func (s *Service) updatedDocument(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, id int64, project, projectLevel string, cur *Document,
+func (s *Service) updatedDocument(ctx context.Context, tx meta.Tx, qs *q.Queries, held *heldLocks, c Caller, id int64, project, projectLevel string, cur *Document,
 	build func(cur Document) (Document, error),
 ) (Document, *validation, *virtualRel, error) {
 	nd, err := build(*cur)
@@ -796,7 +803,7 @@ func (s *Service) updatedDocument(ctx context.Context, tx meta.Tx, qs *q.Queries
 		return Document{}, nil, nil, err
 	}
 	// >>> M2 virtual
-	rel, err := s.resolveVirtual(ctx, tx, qs, v, project, id, &nd, cur)
+	rel, err := s.resolveVirtual(ctx, tx, qs, held, v, project, id, &nd, cur)
 	if err != nil {
 		return Document{}, nil, nil, err
 	}

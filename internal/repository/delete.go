@@ -87,6 +87,11 @@ func (s *Service) Delete(ctx context.Context, c Caller, name qname.Repo, detach 
 // order, and the detach below takes virtual repositories in key order, so without the
 // project first the two could each hold a row the other waits for (Q-AUTHZ-282).
 func (s *Service) DeleteTx(ctx context.Context, tx meta.Tx, c Caller, name qname.Repo, detach bool, pre *Precondition) (DeleteResult, error) {
+	return s.deleteTx(ctx, tx, nil, c, name, detach, pre)
+}
+
+// deleteTx is DeleteTx; held has the locks for an entry of a batch.
+func (s *Service) deleteTx(ctx context.Context, tx meta.Tx, held *heldLocks, c Caller, name qname.Repo, detach bool, pre *Precondition) (DeleteResult, error) {
 	if wellknown.IsProject(name.Project) {
 		// A well-known repository is never deleted (R-REPO-066, R-REPO-069); the catalog retires one it no longer declares.
 		return DeleteResult{}, managedByProduct("A repository of the project upstream is never deleted: it is the product's. An administrator switches it off.")
@@ -95,7 +100,7 @@ func (s *Service) DeleteTx(ctx context.Context, tx meta.Tx, c Caller, name qname
 	if err != nil {
 		return DeleteResult{}, err
 	}
-	locked, err := lockForDelete(ctx, tx, qs, name)
+	locked, err := lockForDelete(ctx, tx, qs, held, name)
 	if err != nil {
 		return DeleteResult{}, err
 	}
@@ -103,7 +108,7 @@ func (s *Service) DeleteTx(ctx context.Context, tx meta.Tx, c Caller, name qname
 	if err != nil {
 		return DeleteResult{}, err
 	}
-	rows, err := lockRow(ctx, tx, qs, name, lockForDeletion)
+	rows, err := lockRow(ctx, tx, qs, held, name, lockForDeletion)
 	if err != nil {
 		return DeleteResult{}, err
 	}

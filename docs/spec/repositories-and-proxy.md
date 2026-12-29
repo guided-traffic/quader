@@ -1108,6 +1108,13 @@ flowchart LR
 - **Every entry is its single call** ([Q-REPO-574](#q-repo-574--the-entries-of-a-batch-run-in-savepoints-of-one-transaction)): the
   same checks, audit event and change-log row, each in a savepoint of the batch's one transaction. The local and remote repositories
   of a batch-create are created before its virtual ones. A batch-delete bypasses the trash can as the single delete does (R-REPO-013).
+- **A batch of updates or deletes takes the locks of all its entries before the first one runs**
+  ([Q-REPO-102370](#q-repo-102370--a-batch-takes-the-locks-of-all-its-entries-before-the-first-one-runs)), in this order: the lock of
+  virtual membership, the repository locks, the project, the settings' locks, the rows in id order. An entry that would need a lock the
+  batch did not take (a repository deleted and created again, a virtual repository that came to list it meanwhile) runs the batch again,
+  up to three times (R-ARCH-019); then the answer is 503 `unavailable` with `Retry-After`, and nothing is stored. An entry takes a few
+  rows when its turn comes (the row of a local RPM or Debian repository it updates, the members' rows of a virtual repository); where a
+  batch and another writer then wait for each other, PostgreSQL ends one after `deadlock_timeout` and the runner runs it again.
 - Every `batch-update` entry MUST carry `ifMatch` ([api-and-ui.md](api-and-ui.md) R-API-012): the
   `config_version` the caller read (digits, or the `ETag` of its read; batch-get returns it under `configVersions`), or `*` to
   overwrite whatever is stored, so a blind write is an explicit choice. An entry without it fails the batch with 428
@@ -18202,6 +18209,51 @@ had read goes on ([H-5217](../security/remote-repositories.md#h-5217--a-mirror-g
 
 **Applied in the spec:** R-REPO-033, R-REPO-049, R-REPO-053; [remote-repositories.md](../security/remote-repositories.md),
 [data-and-secret-flow.md](../security/data-and-secret-flow.md).
+
+### Q-REPO-102370 · A batch takes the locks of all its entries before the first one runs
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-BATCHLOCKORDER-1) — selected from the options below; it stands
+until the owner objects. **Built:** `lockBatch` and `heldLocks` of [batch_locks.go](../../internal/repository/batch_locks.go), called by
+`BatchUpdateTx` and `BatchDeleteTx` of [batch.go](../../internal/repository/batch.go). Tests: `TestR_REPO_014_TheLockPassOfABatch` (unit),
+`TestR_REPO_014_ABatchTakesItsLocksBeforeItsFirstEntry`, `TestR_REPO_011_WritersAndSavesOfARepositoryNeverWaitInACycle` and
+`TestR_ARCH_019_ABatchInACycleOfWaitsRunsAgainByItself` (integration).
+
+Context: a batch is one transaction (R-REPO-014) and keeps the locks of every entry to its end. Every other writer takes several locks of
+a category in one ascending order ([architecture.md](architecture.md) R-ARCH-017).
+
+| Option | For | Against |
+|---|---|---|
+| (a) One pass over the entries takes their locks before the first savepoint (chosen) | The order of R-ARCH-017 holds for a batch as for a single change; an entry that is refused releases nothing the others need | The patch of a virtual repository is applied once more, to learn the members it adds |
+| (b) The entries run sorted by id | Small | An entry decides on what the ones before it stored, so the request's order has a meaning; a virtual entry still takes repository locks after another entry's settings |
+| (c) Each entry takes its locks when it runs | Nothing is read before | Across the entries the order of R-ARCH-017 is not kept |
+
+**Choice:** (a).
+
+```mermaid
+flowchart LR
+  R[ids and classes, without a lock] --> M["(4, 1), where an entry is virtual or a delete of a listed one"]
+  M --> G["repository locks (5): those, the ones above them, the members the updates add"]
+  G --> P[project, shared] --> S["settings (9) of the entries"] --> W[rows, in id order] --> E[the entries, in request order]
+```
+
+- **What an entry stores** it builds from the row it holds, as a single update does; the pass keeps nothing of the document it read.
+- **An entry takes no lock of virtual membership, of a repository or of settings that the pass did not take**: it would stand out of the
+  order. The transaction runs again, and the next pass takes the lock. Member lists change under `(4, 1)` alone, so only what is read before it can
+  differ: whether a repository is virtual or listed, and which one a key names. After three more runs the caller reads 503 `unavailable`,
+  and nothing is stored.
+- **An update of a local RPM or Debian repository is the exception** (`WritesHoldSettings`, [architecture.md](architecture.md)
+  Q-ARCH-97070): it takes its row `FOR UPDATE` when its turn comes, and not the lock of the settings. Its row waits for the open writes in
+  the repository, and no place in the pass orders it with all of them. A delete of such a repository marks it as every delete does and is
+  in the pass.
+- **Rows an entry takes in its turn beside its own:** those of the members of a virtual repository it updates, `FOR SHARE`, and those of the
+  virtual repositories a detach rewrites, `FOR UPDATE`. The row of a virtual repository it deletes, which the pass holds, it raises to
+  `FOR UPDATE`.
+- **A cycle of waits stays possible** where a row is taken in its turn, with a batch over the same repositories or a first publish into one of
+  them, and with a first publish whose step shares the settings of two entries, because it takes them in two calls
+  ([database.md](../developer/database.md#what-a-save-of-a-repository-waits-for)). PostgreSQL ends one of the two after `deadlock_timeout`, and
+  the runner runs it again by itself (R-ARCH-019).
+
+**Applied in the spec:** R-REPO-014, R-ARCH-017, Q-ARCH-97070.
 
 ## What this does not cover
 

@@ -650,7 +650,7 @@ The locks of the row of `repositories`:
 | `FOR KEY SHARE`, after `(9, id)` shared | a first publish's pre-commit step (`HoldRepositoryForPublish`, `HoldExposureRowsForPublish`), a fill of a format with checked settings (`ProxyRepositoryKeyShare`) | the holders of the last line only |
 | `FOR KEY SHARE`, alone | RPM's folder depth (`RpmLockDepth`: an upload, a restore, a batch of the move after a change of the depth), an addressed upload (`UploadLockAddressed`), the usage fold (`FoldUpsertRepositoryUsage`), a change of a Debian file's coordinates (`RepositoryKeyShare`) | the holders of the last line only |
 | `FOR SHARE` | a binding (`AuthzBindRepository`), an identity's repository (`IdentityRepositoryShare`), the members of a virtual save (`LockRepositoriesByKeys`), the remote cache's cleanup (`RemoteCacheDeletable`), Debian's upstream keys (`DebRemoteUpstreamShared`) | every update of the row |
-| `FOR NO KEY UPDATE`, after `(9, id)` exclusive | the update, the delete that marks the repository, the writes of the well-known repositories (`LockRepositoryForSave`, `LockRepositoriesForWrite`) | every update and share, no key share |
+| `FOR NO KEY UPDATE`, after `(9, id)` exclusive | the update, the delete that marks the repository, the writes of the well-known repositories, a batch for its entries (`LockRepositoryForSave`, `LockRepositoriesForWrite`) | every update and share, no key share |
 | `FOR NO KEY UPDATE`, alone | claims, their replay, a remote download, the repository's keys, an upload, the cascade of a lowered project | every update and share, no key share |
 | `FOR UPDATE` | the delete of a virtual repository, after `(9, id)` exclusive, and an update of a local RPM or Debian repository, without it (`LockRepositoryByName`); the replay, a move, RPM's change of depth (inside the update, which holds the row already), a single lowered repository, the virtual repositories a delete detaches | all of them |
 
@@ -674,10 +674,19 @@ The locks of the row of `repositories`:
   remote members and the claims' repositories; the order of the queue is promised for each call. Where two steps each wait in the second
   call behind a save, and each save waits for the other step, PostgreSQL's deadlock check decides after `deadlock_timeout`: it lets a step
   pass a save, or it ends one transaction, which the runner runs again.
-- **A batch** of updates or deletes (R-REPO-014) runs its entries in the order of the request, and each entry takes its locks when it runs:
-  across the entries of one batch this order is not kept. Where a batch and another writer then wait for each other, PostgreSQL ends one of
-  the two after `deadlock_timeout` and the runner runs it again, up to three times
-  ([R-ARCH-019](../spec/architecture.md#r-arch-019--database-access-connection-naming-and-budget)).
+- **A batch** of updates or deletes (R-REPO-014) takes the locks of all its entries before the first one runs, in this order: the lock of
+  virtual membership, the repository locks, the project, the settings' locks, the rows in id order (`lockBatch` of
+  [batch_locks.go](../../internal/repository/batch_locks.go),
+  [Q-REPO-102370](../spec/repositories-and-proxy.md#q-repo-102370--a-batch-takes-the-locks-of-all-its-entries-before-the-first-one-runs)).
+  - An entry that would need a lock the batch did not take (a repository deleted and created again, a virtual repository that came to
+    list it meanwhile) runs the batch again, up to three times
+    ([R-ARCH-019](../spec/architecture.md#r-arch-019--database-access-connection-naming-and-budget)); then the answer is 503 `unavailable`
+    with `Retry-After`, and nothing is stored.
+  - An entry takes these rows when its turn comes: that of a local RPM or Debian repository it updates, those of the members of a virtual
+    repository it updates (`lockMembers`), those of the virtual repositories a detach rewrites (`lockReferencing`).
+  - Where a batch and another writer then wait for each other (a batch over the same repositories, a first publish into one of them, a
+    step in its second call), PostgreSQL ends one after `deadlock_timeout` and the runner runs it again
+    (`TestR_ARCH_019_ABatchInACycleOfWaitsRunsAgainByItself`).
 - **Its own statement.** The settings are read in the statement after the lock. A read in the statement that waited returns the row as it
   was before the save committed.
 - **A new writer** that decides by a repository's settings takes `cluster.LockSettings` shared and then its key share, in a pre-commit step.
@@ -723,6 +732,8 @@ a statement can have several kinds.
   of the migrations, listed as `name()`; who calls such a function reads the setting too.
 - **What it does not hold.** The test holds the list of queries, not their callers: a query that reads a setting for an answer must not be
   called from a write's transaction. Such a write may take the repository's id, class and format from it, which never change.
+- **A batch's lock pass** reads the document of a virtual repository under the lock of virtual membership to learn the members an update
+  adds; the update reads the row again under its lock and stores what it builds from that.
 
 ## Table registry
 

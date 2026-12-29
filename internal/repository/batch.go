@@ -46,7 +46,8 @@ type BatchCreate struct {
 }
 
 // BatchUpdate is one entry of batch-update: the bare key of the path's project, its precondition (the zero value is the missing
-// ifMatch: 428), its merge patch, or the refusal the caller found in the entry before.
+// ifMatch: 428), its merge patch, or the refusal the caller found in the entry before. Apply may run more than once (the lock pass, the
+// entry, a second run of the transaction): it is a function of its input alone.
 type BatchUpdate struct {
 	Key   string
 	Pre   Precondition
@@ -135,38 +136,36 @@ func createOrder(docs []Document) []int {
 
 // BatchUpdateTx applies the merge patches of updates to repositories of project in tx, in request order and all or nothing
 // (R-REPO-014). An entry without a precondition answers 428 and one that names a key twice 422; a batch in the project upstream
-// fails every entry with 409 managed_by_product (R-REPO-069), although an administrator patches such a repository one at a time.
+// fails every entry with 409 managed_by_product (R-REPO-069), although an administrator patches such a repository one at a time. The locks
+// of the entries that are not refused before are taken first (lockBatch).
 func (s *Service) BatchUpdateTx(ctx context.Context, tx meta.Tx, c Caller, project string, updates []BatchUpdate, confirm BatchConfirm) ([]Stored, error) {
 	if err := s.CheckBatchSize("updates", len(updates)); err != nil {
 		return nil, err
 	}
+	refused := refusedUpdates(project, updates)
+	var entries []batchEntry
+	for i, u := range updates {
+		if refused[i] == nil {
+			entries = append(entries, batchEntry{key: u.Key, apply: u.Apply})
+		}
+	}
+	held, err := s.lockEntries(ctx, tx, project, entries)
+	if err != nil {
+		return nil, err
+	}
 	fail := batchFailure{member: "updates", total: len(updates), verb: "changed"}
-	seen := make(map[string]bool, len(updates))
 	out := make([]Stored, len(updates))
 	for i, u := range updates {
-		var err error
-		switch {
-		case u.Err != nil:
-			err = u.Err
-		case wellknown.IsProject(project):
-			err = managedByProduct("A batch changes no repository of the project upstream: change one at a time with a merge patch.")
-		case seen[u.Key]:
-			err = errs.E(errs.Invalid, errs.CodeValidation, "The batch names the key twice.",
-				errs.WithFields(errs.Duplicate("/key", "the batch names the key twice")))
-		case !u.Pre.Any && u.Pre.Version < 1:
-			err = errs.E(errs.PreconditionRequired, errs.CodePreconditionRequired,
-				"Every entry of a batch-update needs ifMatch: the config_version you loaded, or * to overwrite deliberately.",
-				errs.WithFields(errs.Required("/ifMatch", "the entry needs ifMatch")))
-		default:
+		err := refused[i]
+		if err == nil {
 			ec := confirm.of(c, u.Key)
 			err = inEntry(ctx, tx, func() error {
 				var err error
-				out[i], err = s.updateTx(ctx, tx, ec, qname.Repo{Project: project, Key: u.Key}, u.Pre,
+				out[i], err = s.updateHeldTx(ctx, tx, held, ec, qname.Repo{Project: project, Key: u.Key}, u.Pre,
 					func(cur Document) (Document, error) { return patchedDocument(cur, u.Apply) })
 				return err
 			})
 		}
-		seen[u.Key] = true
 		if err := fail.add(i, err); err != nil {
 			return nil, err
 		}
@@ -175,6 +174,29 @@ func (s *Service) BatchUpdateTx(ctx context.Context, tx meta.Tx, c Caller, proje
 		return nil, err
 	}
 	return out, nil
+}
+
+// refusedUpdates are the refusals of the entries of a batch-update that the request alone decides, by index: nil for an entry that is run.
+func refusedUpdates(project string, updates []BatchUpdate) []error {
+	out := make([]error, len(updates))
+	seen := make(map[string]bool, len(updates))
+	for i, u := range updates {
+		switch {
+		case u.Err != nil:
+			out[i] = u.Err
+		case wellknown.IsProject(project):
+			out[i] = managedByProduct("A batch changes no repository of the project upstream: change one at a time with a merge patch.")
+		case seen[u.Key]:
+			out[i] = errs.E(errs.Invalid, errs.CodeValidation, "The batch names the key twice.",
+				errs.WithFields(errs.Duplicate("/key", "the batch names the key twice")))
+		case !u.Pre.Any && u.Pre.Version < 1:
+			out[i] = errs.E(errs.PreconditionRequired, errs.CodePreconditionRequired,
+				"Every entry of a batch-update needs ifMatch: the config_version you loaded, or * to overwrite deliberately.",
+				errs.WithFields(errs.Required("/ifMatch", "the entry needs ifMatch")))
+		}
+		seen[u.Key] = true
+	}
+	return out
 }
 
 // BatchGet reads the repositories of project that keys name, in one transaction (R-REPO-010 per key). A key without a repository
@@ -220,9 +242,21 @@ func (s *Service) BatchGet(ctx context.Context, project string, keys []string) (
 // BatchDeleteTx deletes the repositories of project that keys name, in request order and best effort (R-REPO-014): each key is the
 // single delete (DeleteTx, without If-Match) in a savepoint of tx, and a refused key is rolled back alone and reported with its
 // refusal. As the single delete, it bypasses the trash can: the deletion job removes the items for good (R-REPO-013). An error
-// that is no refusal of the key (the database, the shadowing check's question) fails the whole batch.
+// that is no refusal of the key (the database, the shadowing check's question) fails the whole batch. The locks of all keys are taken
+// first (lockBatch).
 func (s *Service) BatchDeleteTx(ctx context.Context, tx meta.Tx, c Caller, project string, keys []string, detach bool, confirm map[string]string) ([]BatchDeleted, error) {
 	if err := s.CheckBatchSize("keys", len(keys)); err != nil {
+		return nil, err
+	}
+	var entries []batchEntry
+	if !wellknown.IsProject(project) { // whose repositories are never deleted: every key is refused
+		entries = make([]batchEntry, len(keys))
+		for i, k := range keys {
+			entries[i].key = k
+		}
+	}
+	held, err := s.lockEntries(ctx, tx, project, entries)
+	if err != nil {
 		return nil, err
 	}
 	out := make([]BatchDeleted, len(keys))
@@ -232,7 +266,7 @@ func (s *Service) BatchDeleteTx(ctx context.Context, tx meta.Tx, c Caller, proje
 		out[i].Key = k
 		err := inEntry(ctx, tx, func() error {
 			var err error
-			out[i].Result, err = s.DeleteTx(ctx, tx, ec, qname.Repo{Project: project, Key: k}, detach, nil)
+			out[i].Result, err = s.deleteTx(ctx, tx, held, ec, qname.Repo{Project: project, Key: k}, detach, nil)
 			return err
 		})
 		if err == nil {

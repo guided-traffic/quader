@@ -9495,3 +9495,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `backup` | two entries more in `TestR_SIG_041_WhatNarrowedTrustIsReplayedIntoARestore`: a refresh that narrowed the root, one that only let a version go | under 0.1 s | two entries of about 200 bytes | none measurable |
 
 No client and no end-to-end case; the render walk of the section **Public Sigstore root** shows two states more. With 25 formats nothing grows.
+
+## 509. What the lock pass of a batch adds (SRF-BATCHLOCKORDER-1, 2026-12-29)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository` | `TestR_REPO_014_TheLockPassOfABatch`: the locks of eleven batches in their order, and what an entry is granted | under 0.01 s | none | none measurable |
+| Integration, `repository` | `TestR_REPO_014_ABatchTakesItsLocksBeforeItsFirstEntry`, six cases on one replica | 1.0 s | eleven repositories, rows alone | `integration` about 1 s |
+| Integration, `repository` | `TestR_ARCH_019_ABatchInACycleOfWaitsRunsAgainByItself`, three cases on one replica, with the database's `deadlock_timeout` at 50 ms | 1.0 s | nine repositories, rows alone | `integration` about 1 s |
+| Integration, `repository` | three loops of batches more in `TestR_REPO_011_WritersAndSavesOfARepositoryNeverWaitInACycle`, in its 2 s | none more | rows alone | none |
+
+No client and no end-to-end case. With 25 formats nothing grows: no format's code is on the road.

@@ -642,7 +642,8 @@ func lockUpstreamRows(ctx context.Context, tx meta.Tx, keys []string) error {
 	if _, err := shareProject(ctx, qs, wellknown.ProjectKey); err != nil {
 		return err
 	}
-	return lockRows(ctx, tx, qs, wellknown.ProjectKey, keys)
+	_, err = lockRows(ctx, tx, qs, wellknown.ProjectKey, keys)
+	return err
 }
 
 // upstreamPresets lists the keys of the preset repositories whose facts keep, in key order.

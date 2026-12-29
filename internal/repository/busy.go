@@ -50,8 +50,9 @@ const (
 )
 
 // lockRow locks the repository name for a write of its row, in the locks as chooses by its class and format; nil chooses lockToSave. The
-// settings come before the row in every transaction that takes both (Q-ARCH-97070). No row when the repository does not exist.
-func lockRow(ctx context.Context, tx meta.Tx, qs *q.Queries, name qname.Repo, as func(class Class, format string) rowLock) ([]q.Repository, error) {
+// settings come before the row in every transaction that takes both (Q-ARCH-97070); held has them for an entry of a batch. No row when the
+// repository does not exist.
+func lockRow(ctx context.Context, tx meta.Tx, qs *q.Queries, held *heldLocks, name qname.Repo, as func(class Class, format string) rowLock) ([]q.Repository, error) {
 	keys, err := qs.RepositoryLockKeys(ctx, q.RepositoryLockKeysParams{Project: name.Project, Key: name.Key})
 	if err != nil || len(keys) == 0 {
 		return nil, err
@@ -62,7 +63,7 @@ func lockRow(ctx context.Context, tx meta.Tx, qs *q.Queries, name qname.Repo, as
 	}
 	busy := "The repository " + name.String() + " is being written to"
 	if mode != lockWhole {
-		if err := cluster.LockSettings(ctx, tx, []int64{keys[0].ID}, true, busy); err != nil {
+		if err := held.lockSettings(ctx, tx, keys[0].ID, busy); err != nil {
 			return nil, err
 		}
 	}
@@ -101,33 +102,39 @@ func (s *Service) lockForUpdating(class Class, format string) rowLock {
 	return lockToSave
 }
 
-// lockRows locks the repositories of a project that keys name to save them, all their settings and then all their rows in id order.
-func lockRows(ctx context.Context, tx meta.Tx, qs *q.Queries, project string, keys []string) error {
+// lockRows locks the repositories of a project that keys name to save them, all their settings and then all their rows in id order, and
+// returns their ids.
+func lockRows(ctx context.Context, tx meta.Tx, qs *q.Queries, project string, keys []string) ([]int64, error) {
 	ids, err := qs.RepositoryIDsByKeys(ctx, q.RepositoryIDsByKeysParams{Project: project, Keys: keys, UpstreamKeys: []string{}})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	busy := "A repository of the project " + project + " is being written to"
 	if err := cluster.LockSettings(ctx, tx, ids, true, busy); err != nil {
-		return err
+		return nil, err
 	}
 	locked, err := postgres.TakeRows(ctx, postgres.RepositoryWait(busy), func() ([]int64, error) {
 		return qs.LockRepositoriesForWrite(ctx, q.LockRepositoriesForWriteParams{Project: project, Keys: keys})
 	})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !slices.Equal(ids, locked) {
-		return errReplaced()
+		return nil, errReplaced()
 	}
-	return nil
+	return locked, nil
 }
 
 // errReplaced is a write whose repository was deleted, or created again, between the read of its id and the lock of its row: the
 // settings' lock it holds is another repository's, and the runner runs the write again (meta.ErrConcurrentChange).
 func errReplaced() error {
-	return errs.E(errs.Unavailable, errs.CodeUnavailable, "The repository was deleted or created again while this change locked it; try again.",
-		errs.WithRetryAfter(time.Second), errs.WithCause(meta.ErrConcurrentChange))
+	return errConcurrent("The repository was deleted or created again while this change locked it; try again.")
+}
+
+// errConcurrent is a write that found what it locked changed: the runner runs it again (meta.ErrConcurrentChange), up to its bound, and
+// then the caller reads detail.
+func errConcurrent(detail string) error {
+	return errs.E(errs.Unavailable, errs.CodeUnavailable, detail, errs.WithRetryAfter(time.Second), errs.WithCause(meta.ErrConcurrentChange))
 }
 
 // lockReferencing locks the rows of the virtual repositories that list the repository id, called name, and returns them.

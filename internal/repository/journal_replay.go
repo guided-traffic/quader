@@ -140,7 +140,7 @@ func (r *replayer) lockNarrowing(id int64) error {
 	if err := lockMembership(r.ctx, r.tx); err != nil {
 		return err
 	}
-	return lockVirtualSave(r.ctx, r.tx, r.qs, id, repositoriesInUse)
+	return lockVirtualSave(r.ctx, r.tx, r.qs, nil, id, repositoriesInUse)
 }
 
 // opened reads the locked row of the entry's repository.

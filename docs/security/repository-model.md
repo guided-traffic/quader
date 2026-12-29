@@ -386,12 +386,23 @@ each, up to 1,000.
 
 ### H-3555 · A batch holds the locks of its entries until its last entry
 
-Component: batch-create, batch-update and batch-delete (R-REPO-014, Q-REPO-574). Subject: the writes of the project the batch names.
-Live with RS-7. Every entry locks what its single call locks (the project `FOR SHARE`, the repository's row, a virtual repository a
-detach changes), and the batch's one transaction holds them all until its last entry, up to `repositories.batch_limit` entries. While
-it runs, a change of the project's level and every write of a locked repository waits. Each statement is bounded by the statement
-timeout, the transaction as a whole is not. What makes it real: a holder of `repositories:write-config` or an Owner of the project
-who sends large batches back to back; the waits stay inside that caller's own project and the repositories it may write.
+Component: batch-create, batch-update and batch-delete (R-REPO-014, Q-REPO-574, Q-REPO-102370).
+
+Subject: the changes other callers make while a batch runs, in the batch's project and outside it. Live. A batch is one transaction and
+holds the locks of its entries to its end; a batch of updates or deletes takes most of them before its first entry.
+
+| What waits for the batch | Where | When |
+|---|---|---|
+| A change of the project (its level, its members, its deletion, a move into or out of it); a change of a repository the batch changes or that a virtual repository it creates or changes lists, and the start of an upload or a download in such a member, its claims and its keys; a first publish into a repository the batch changes or below a virtual one | The batch's project | Every batch |
+| The create, the change and the delete of a virtual repository, and the delete of a repository a virtual one lists | **Every project**: the lock of virtual membership is one for the installation | The batch creates, changes or deletes a virtual repository, or deletes a repository a virtual one lists |
+| A change of a well-known repository, the start of a download queued in it | The project `upstream` | The batch creates or changes a virtual repository that lists it |
+
+Bounded by: `repositories.batch_limit` entries, and `database.request_statement_timeout` for each statement of the batch; the transaction as
+a whole has no bound. A request that waits ends at its own `database.request_statement_timeout`, or at `database.session.lock_timeout`, with
+503 `change_in_progress` or `repository_busy`, and stores nothing.
+
+What makes it real: a holder of `repositories:write-config` or an Owner of one project who sends large batches with a virtual repository
+back to back.
 
 ### H-3556 · A batch-get looks up as many unknown keys as it names
 

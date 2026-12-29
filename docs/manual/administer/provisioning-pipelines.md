@@ -104,6 +104,9 @@ its single call with the same permission and audit event. At most `repositories.
 | `POST …/repositories/batch-delete` | Each key on its own: a deletion job, gone at once (virtual), or the reason it was refused. Final, as a single delete |
 | `POST …/repositories/quick-setup` | A local, a remote and a virtual repository over both, of one format, all or nothing. Every part is optional: `{"format":"npm"}` creates `npm-local`, `npm-remote` of npmjs.com and `npm-virtual`. A refusal points into its part (`/remote/remote/url`) |
 
+A `batch-update` or `batch-delete` answers `503 unavailable` with `Retry-After` when its repositories kept being created, deleted or
+listed by virtual repositories while it locked them. Nothing was stored: send it again.
+
 ## What the token may do
 
 | | With **All configuration** | With **Only these projects** |
