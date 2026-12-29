@@ -8,7 +8,8 @@ import "context"
 // Charger is what charges a request's work memory: the request's ticket of the memory guard (httpserver.Ticket).
 type Charger interface {
 	// ChargeWork charges n bytes until release is called, waiting for room while the replica's memory is taken; it
-	// returns the refusal of the request when no room comes in time, or the context's error.
+	// returns the refusal of the request when no room comes in time, or the context's error. Where there is room it
+	// charges without looking at the context, which ChargeNow relies on.
 	ChargeWork(ctx context.Context, n int64) (release func(), err error)
 }
 
@@ -38,6 +39,15 @@ func Charge(ctx context.Context, n int64) (release func(), err error) {
 		return c.ChargeWork(ctx, n)
 	}
 	return func() {}, nil
+}
+
+// ChargeNow is Charge for work that must not wait, a transaction's: it takes n bytes when there is room now, and ok is false when there
+// is none. A charger tries before it looks at its context, so the charge is asked with one that has ended already.
+func ChargeNow(ctx context.Context, n int64) (release func(), ok bool) {
+	ended, cancel := context.WithCancel(ctx)
+	cancel()
+	release, err := Charge(ended, n)
+	return release, err == nil
 }
 
 // ChargeFor is Charge in the name of holder, whose charges hold at most a share of the replica's work memory together: for reads one

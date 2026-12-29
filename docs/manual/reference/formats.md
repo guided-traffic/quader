@@ -77,7 +77,7 @@ The actions of a package's page ([Packages](../use/packages.md)), and whether a 
 | Cargo | yes | – | yes | yes | yes |
 | Composer | yes | the whole package | – | yes | yes |
 | Conan | yes | – | – | yes | yes |
-| Conda | – | – | – | yes | yes |
+| Conda | yes | – | – | yes | yes |
 | CRAN | yes | – | – | yes | yes |
 | Dart and Flutter (pub) | yes | the whole package | yes | yes | yes |
 | Debian (APT) | yes | – | – | yes | – |

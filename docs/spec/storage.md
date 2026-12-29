@@ -2924,8 +2924,8 @@ runs them in one transaction, each in a savepoint, rolled back whole for `dryRun
   reason `move`, without an `artifact.deleted` event, and its storage hooks' cascades follow that reason (Q-STOR-744, ADR-481).
 - A copy from generic or another format into a format's repository answers `422 not_a_package`; no raw deploy is run
   ([Q-STOR-751](#q-stor-751--a-copy-into-a-formats-repository-takes-only-that-formats-items)).
-- npm, OCI, NuGet, Maven, PyPI, Helm, Go, Debian, Ansible, Terraform, Ollama, Cargo, Composer, RubyGems, pub, Conan and the contract's test
-  format have `OnItemsCopied`; every other format with package names declares `NoCopy` and answers `422 copy_not_supported`.
+- npm, OCI, NuGet, Maven, PyPI, Helm, Go, Debian, Ansible, Terraform, Ollama, Cargo, Composer, RubyGems, pub, Conan, CRAN, Hex, VS Code
+  extensions, Conda and the contract's test format have `OnItemsCopied`; every other format with package names declares `NoCopy` and answers `422 copy_not_supported`.
 
 Built (package M8-2): the shadowing check, in `shadowUnits` of [files/copy.go](../../internal/files/copy.go) through
 `FilesSeam.CopyShadowCheck` of [formathost/copy.go](../../internal/formathost/copy.go), which runs the publish's own check
@@ -17141,7 +17141,7 @@ What a copy hands on:
 
 | Option | For | Against |
 |---|---|---|
-| (a) The target path of the first file of the name's first unit, the same way (chosen) | One rule for both; a format with such indexes that starts to take copies is asked as for an upload | No such format takes a copy today |
+| (a) The target path of the first file of the name's first unit, the same way (chosen) | One rule for both; a format with such indexes that starts to take copies is asked as for an upload | No such format took a copy on the day of the decision; Conda does since GAP-60 ([Q-CONDA-60770](formats/conda.md#q-conda-60770--a-copy-is-an-upload-by-another-road-the-files-rows-are-copied-in-the-database-and-its-shards-memory-is-taken-at-once-or-not-at-all)) |
 | (b) No path until a format needs it | Less to read now | What a copy is compared with then differs from a publish until somebody notices |
 
 **Choice:** both (a). A configuration change has no path and reads stored indexes alone. **Applied in the spec:** R-STOR-023, R-STOR-019;
@@ -17163,8 +17163,9 @@ another batch, so the entries of one name could get different answers within one
 | (b) Asked again per batch, and said so | Nothing to build | One restore skips an entry of a name and brings back another |
 | (c) Every answer is kept, a pass too | Once per name, literally | A pass kept past a batch that failed is an answer of another moment; a name that passed is live after its batch and asks nothing more |
 
-**Choice:** (a). A copy's job asks per batch: the question of every format that takes a copy is the same in each. **Applied in the spec:**
-R-STOR-023, R-STOR-019.
+**Choice:** (a). A copy's job asks per batch. The question is the same in each, but for Conda, whose versions of one name may have their
+first file in different subdirs: one copy can then refuse a version of a name and take another. **Applied in the spec:** R-STOR-023,
+R-STOR-019.
 
 ### H-4810 · A file that a copy adds to a held PyPI file or gem is stored and not named
 

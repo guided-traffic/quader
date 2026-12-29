@@ -38,7 +38,7 @@ func fileTrashed(path string) error {
 		"The channel has "+path+" in the trash; restore it, or delete it for good before publishing it again.")
 }
 
-// nameFull is the 409 of an upload or a restore that would take the shard of name in subdir past what Quader reads of one (R-CONDA-008,
+// nameFull is the 409 of an upload, a copy or a restore that would take the shard of name in subdir past what Quader reads of one (R-CONDA-008,
 // R-CONDA-011, Q-CONDA-1591).
 func nameFull(name, subdir string, full *repodata.ShardFull) error {
 	limit := strconv.FormatInt(full.Limit, 10) + " bytes"

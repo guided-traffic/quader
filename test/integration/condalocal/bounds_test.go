@@ -124,7 +124,7 @@ func TestR_CONDA_007_R_CONDA_010_AnIndexPastWhatARequestHolds(t *testing.T) {
 		for _, r := range recs {
 			size += int64(len(r.JSON))
 		}
-		if files, b, err := st.NameSize(context.Background(), id, "linux-64", name); err != nil || files != int64(n) || b != size {
+		if files, b, err := st.NameSize(context.Background(), nil, id, "linux-64", name); err != nil || files != int64(n) || b != size {
 			t.Errorf("%s has %d files of %d bytes, %v; want %d of %d", name, files, b, err, n, size)
 		}
 	}

@@ -100,6 +100,27 @@ func TestR_ARCH_005_WorkMemoryIsChargedToTheGuard(t *testing.T) {
 		}
 	})
 
+	t.Run("work that must not wait gets the room there is and is refused at once where there is none", func(t *testing.T) {
+		var heap atomic.Uint64
+		g := workGuard(&heap, time.Hour)
+		_, releaseA, _ := g.Admit()
+		defer releaseA()
+		b, releaseB, _ := g.Admit()
+		defer releaseB()
+		ctx := workmem.With(t.Context(), b)
+		if release, ok := workmem.ChargeNow(ctx, 79<<20); ok || release != nil || g.used.Load() != 2<<20 {
+			t.Fatalf("a charge above the free room: taken %v, %d bytes charged", ok, g.used.Load())
+		}
+		release, ok := workmem.ChargeNow(ctx, 70<<20)
+		if !ok || g.used.Load() != 2<<20+70<<20 {
+			t.Fatalf("a charge there is room for: taken %v, %d bytes charged", ok, g.used.Load())
+		}
+		release()
+		if g.used.Load() != 2<<20 {
+			t.Fatalf("%d bytes charged after the work", g.used.Load())
+		}
+	})
+
 	t.Run("a request alone gets a charge above the budget, as at the door", func(t *testing.T) {
 		var heap atomic.Uint64
 		g := workGuard(&heap, time.Hour)

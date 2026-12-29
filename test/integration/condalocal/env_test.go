@@ -4,7 +4,7 @@
 // through the dispatcher, the publish by PUT and through /files/ with Basic and Bearer credentials and the grants (R-CONDA-008,
 // R-CONDA-020), a file published once (R-CONDA-009), the indexes rendered from PostgreSQL's rows at once after a commit, a name's old
 // shard served by its hash after the name changed, the caller's filter (R-CONDA-010), and the delete and the restore from the trash can
-// (R-CONDA-011), and a version's view, runtime and dependencies read from PostgreSQL's rows (R-CONDA-023). The readers, the codecs and
+// (R-CONDA-011), a copy and a move of a version into another channel (R-CONDA-001), and a version's view, runtime and dependencies read from PostgreSQL's rows (R-CONDA-023). The readers, the codecs and
 // the rules that need no database are the unit tests' and the kit's. Packages of 600 to 900 bytes built in the test.
 package condalocal
 
@@ -32,12 +32,14 @@ func TestMain(m *testing.M) { os.Exit(testenv.Main(m)) }
 const (
 	project = testenv.DefaultProject
 	repo    = "conda-local"
+	// release is the channel a version of repo is copied and moved into.
+	release = "conda-release"
 	base    = "/api/conda/" + project + "/" + repo + "/"
 	files   = "/files/" + project + "/" + repo + "/"
 )
 
-// env is one installation with a private local Conda repository and four people: alice may read, deploy and delete, carol may only
-// read, dave may read the packages acme-* alone, ops administers the instance and restores from the trash can.
+// env is one installation with two private local Conda repositories and four people: alice may read, deploy and delete in both, carol may
+// only read the first, dave may read its packages acme-* alone, ops administers the instance and restores from the trash can.
 type env struct {
 	t  *testing.T
 	st *testenv.Stack
@@ -61,7 +63,8 @@ func newEnvWithin(t *testing.T, b conda.Bounds) *env {
 	e := &env{t: t, st: st}
 	alice, carol, dave, ops := st.User("alice"), st.User("carol"), st.User("dave"), st.User("ops")
 	st.Repository(repo, "local", "conda", "")
-	st.Policy("conda-writers", []string{"read", "deploy", "delete"}, []string{repo}, alice)
+	st.Repository(release, "local", "conda", "")
+	st.Policy("conda-writers", []string{"read", "deploy", "delete"}, []string{repo, release}, alice)
 	st.Policy("conda-readers", []string{"read"}, []string{repo}, carol)
 	st.Policy("conda-acme-readers", []string{"read"}, []string{repo}, dave)
 	st.Exec(`INSERT INTO authz_policy_pattern (policy_id, dimension, mode, pattern)

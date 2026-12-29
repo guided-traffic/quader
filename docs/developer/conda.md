@@ -22,6 +22,10 @@ flowchart LR
   rm --> rec
   rm --> shard
   rm --> rev
+  cp["copy, move<br/>of the platform"] --> copier["copy.go<br/>OnItemsCopied"]
+  copier --> rec
+  copier --> shard
+  copier --> rev
   get["GET shard index,<br/>repodata.json[.zst]"] --> idx["index.go<br/>rendered per revision"]
   rec --> idx
   shard --> idx
@@ -30,11 +34,12 @@ flowchart LR
 
 | File | Responsibility |
 |---|---|
-| [format.go](../../internal/formats/conda/format.go) | The descriptor of the class `local` (R-CONDA-001): `FetchAnyFile` and the file properties (Q-CONDA-33), the refused keys (Q-CONDA-18), `NoCopy` (Q-CONDA-38); `Inspect` for the platform's checks; the name rule of patterns |
+| [format.go](../../internal/formats/conda/format.go) | The descriptor of the class `local` (R-CONDA-001): `FetchAnyFile` and the file properties (Q-CONDA-33), the refused keys (Q-CONDA-18); `Inspect` for the platform's checks; the name rule of patterns |
 | [routes.go](../../internal/formats/conda/routes.go) | The layout `<subdir>/<file>`, `parsePath`, `Match`, `Classify` (an index and a shard `NameFiltered`, Q-CONDA-75) and the five routes of R-CONDA-002 |
 | [upload.go](../../internal/formats/conda/upload.go) | `PUT` and `RawDeploy`: the file read while it spools (`condapkg.Read`), its record with Quader's digests, a file once per path (Q-CONDA-6), the claim and the shadowing check, the charge of what the commit holds (`chargeShard`, before the transaction, Q-CONDA-20050), the answer `201` or `200` |
 | [hooks.go](../../internal/formats/conda/hooks.go) | `OnCommit`: the name's package row, then the repository's revision row (H-4100); the version, the properties, the record, `declareVersion` (the facts of the newest live file that has any into the version's attributes, `VersionFacts`, Q-CONDA-52490; the runtime and dependency rows through `PutVersionFacts`, Q-CONDA-62), the name's shard (`writeShard`, held to what Quader reads of one, Q-CONDA-1591), the removal of shards replaced seven days before (Q-CONDA-36), `package.published` |
 | [delete.go](../../internal/formats/conda/delete.go) | `LockRemoval`, `OnItemsRemoved`, `OnItemsRestored`: the records to the trash and back, the versions settled and what they declare read again from the files left (`declareVersion`), every touched name's shard written again; a restore is held to the bound of an upload, a removal and a replayed restore to none |
+| [copy.go](../../internal/formats/conda/copy.go) | `OnItemsCopied`, the target's side of a copy and a move (Q-CONDA-60770): each file held to an upload's rule (`admit`), the claim, the version, the rows by one statement of the port (`CopyRecords`, facts included, in the source's order), `declareVersion`, each touched subdir's shard once (`copyShards`, charged without waiting by `chargeCopy`), `package.published` with the source |
 | [facts.go](../../internal/formatdata/conda/facts.go) (formatdata) | `Runtimes` (each alternative of each live file's `python` a PEP 440 need, Q-CONDA-59, Q-CONDA-52480) and `Dependencies` (the files' `depends`, each once); `PutVersionFacts`, and `RuntimeSource` and `DependencySource` of the task describe ([wire_remote_describe.go](../../internal/app/wire_remote_describe.go)) |
 | [index.go](../../internal/formats/conda/index.go) | The shard index and `repodata.json[.zst]`: rendered from rows, kept in the rendition cache under the revision for a caller who reads the whole repository, `ETag`, `304`, `Last-Modified` |
 | `Bounds` of [format.go](../../internal/formats/conda/format.go) | What a request holds of a classic index and what a name's shard holds; no setting: `SetBounds` lets a test cross them with a few bytes |
@@ -55,13 +60,15 @@ The migration [00298_conda.sql](../../internal/meta/postgres/migrations/00298_co
 |---|---|---|
 | `conda_records` | the item, removed with it | one row per package file: subdir, file, name, version, build, build number, SHA-256, the stored record, the facts the file gives its version (`facts`, 00399); `state` live or trashed |
 | `conda_shards` | repository, subdir, SHA-256 | a name's shard bytes; at most one current per name (`replaced_at` null); a replaced one is served by its hash for seven days |
-| `conda_index_revisions` | the repository | the revision every commit, removal and restore raises, and its time (a shard index's `created_at`) |
+| `conda_index_revisions` | the repository | the revision every commit, copy, removal and restore raises, and its time (a shard index's `created_at`) |
 
 `conda_shards` and `conda_index_revisions` are named in `upstream_repository_purge`, which the migration recreates; `conda_records` goes
 with the items.
 
-**What CONDA-13 attaches to.** `OnCommit` refuses a commit without an upload of the format, the seam of a remote's fill and of a copy
-(H-4102).
+**The ways into a local repository** are the upload (`OnCommit`) and the copy (`OnItemsCopied`); `OnCommit` refuses a commit without an
+upload of the format, whose file no index would list. A rule an upload is held to in `commitFile` belongs in `OnItemsCopied` too. A name
+that holds only copies of a remote's versions is not the repository's own yet: `publish` and `commitFile` count `formats.OwnVersions` for
+the shadowing check and the auto claim, and every live version for the ownership.
 
 ## The remote class
 

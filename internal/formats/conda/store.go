@@ -18,6 +18,9 @@ type Store interface {
 	Record(ctx context.Context, tx formats.Tx, repoID int64, subdir, file string) (r rows.Record, found bool, err error)
 	// PutRecord records a stored package file as live in tx.
 	PutRecord(ctx context.Context, tx formats.Tx, r rows.Record) error
+	// CopyRecords records in tx the files a copy linked into the repository to as the live records of the repository from describe them, their
+	// facts included, in the order the source stored them; missing are those from has no live record of with the path and the bytes.
+	CopyRecords(ctx context.Context, tx formats.Tx, from, to int64, files []rows.Copied) (missing []rows.Copied, err error)
 	// TrashRecord marks the record of an item whose file went to the trash in tx; RestoreRecord makes it live again. Each returns the
 	// record it changed; found is false for an item without one.
 	TrashRecord(ctx context.Context, tx formats.Tx, repoID, itemID int64) (r rows.Record, found bool, err error)
@@ -30,8 +33,9 @@ type Store interface {
 	Files(ctx context.Context, tx formats.Tx, repoID int64, name, version string) (live, trashed int, err error)
 	// NameRecords reads the live records of a name in a subdir in tx: what the name's shard lists (R-CONDA-010).
 	NameRecords(ctx context.Context, tx formats.Tx, repoID int64, subdir, name string) ([]rows.Record, error)
-	// NameSize counts the live records of a name in a subdir and their bytes: what a commit of the name is charged for before it starts.
-	NameSize(ctx context.Context, repoID int64, subdir, name string) (files, bytes int64, err error)
+	// NameSize counts the live records of a name in a subdir and their bytes: what a commit of the name is charged for before it starts,
+	// and a copy in its transaction.
+	NameSize(ctx context.Context, tx formats.Tx, repoID int64, subdir, name string) (files, bytes int64, err error)
 	// RaiseRevision raises the repository's index revision in tx and returns it (R-CONDA-010). The row it writes is the one every
 	// commit of the repository waits on in turn, so whatever runs after it in tx runs alone among the repository's commits.
 	RaiseRevision(ctx context.Context, tx formats.Tx, repoID int64) (rows.Revision, error)

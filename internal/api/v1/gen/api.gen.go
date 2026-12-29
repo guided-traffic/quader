@@ -2364,6 +2364,8 @@ const (
 	CopyCodeComposerVersionExists     CopyCode = "composer_version_exists"
 	CopyCodeConanNotCached            CopyCode = "conan_not_cached"
 	CopyCodeConanRecipeMissing        CopyCode = "conan_recipe_missing"
+	CopyCodeCondaFileExists           CopyCode = "conda_file_exists"
+	CopyCodeCondaNameFull             CopyCode = "conda_name_full"
 	CopyCodeConflict                  CopyCode = "conflict"
 	CopyCodeCopyNotSupported          CopyCode = "copy_not_supported"
 	CopyCodeCranNameTaken             CopyCode = "cran_name_taken"
@@ -2461,6 +2463,10 @@ func (e CopyCode) Valid() bool {
 	case CopyCodeConanNotCached:
 		return true
 	case CopyCodeConanRecipeMissing:
+		return true
+	case CopyCodeCondaFileExists:
+		return true
+	case CopyCodeCondaNameFull:
 		return true
 	case CopyCodeConflict:
 		return true

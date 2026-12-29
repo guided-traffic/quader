@@ -196,6 +196,59 @@ func (q *Queries) CondaClassicPage(ctx context.Context, arg CondaClassicPagePara
 	return items, nil
 }
 
+const condaCopyRecords = `-- name: CondaCopyRecords :many
+INSERT INTO conda_records (item_id, repo_id, subdir, file, name, version, build, build_number, sha256, record, facts, stored_at)
+SELECT t.target, $1::bigint, c.subdir, c.file, c.name, c.version, c.build, c.build_number, c.sha256, c.record, c.facts,
+       now() + (row_number() OVER (ORDER BY c.stored_at, c.item_id) - 1) * interval '1 microsecond'
+FROM (SELECT unnest($2::bigint[]) AS source, unnest($3::bigint[]) AS target,
+             unnest($4::text[]) AS subdir, unnest($5::text[]) AS file, unnest($6::bytea[]) AS sha256) t
+JOIN conda_records c ON c.item_id = t.source
+WHERE c.repo_id = $7::bigint AND c.state = 'live' AND c.subdir = t.subdir AND c.file = t.file AND c.sha256 = t.sha256
+RETURNING item_id
+`
+
+type CondaCopyRecordsParams struct {
+	TargetRepoID int64
+	SourceItems  []int64
+	TargetItems  []int64
+	Subdirs      []string
+	Files        []string
+	Sha256s      [][]byte
+	SourceRepoID int64
+}
+
+// Records the files a copy linked into a repository as the source's live records describe them, facts included (R-CONDA-001): each target
+// item from the source item beside it in the lists, where the source's record names the file at the target's path with the same bytes. It
+// returns the items it recorded; one missing among them had no such record. All are stored now, a microsecond apart in the order the source
+// stored them, so that the file stored last is the same one in both repositories (CondaVersionFacts).
+func (q *Queries) CondaCopyRecords(ctx context.Context, arg CondaCopyRecordsParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, condaCopyRecords,
+		arg.TargetRepoID,
+		arg.SourceItems,
+		arg.TargetItems,
+		arg.Subdirs,
+		arg.Files,
+		arg.Sha256s,
+		arg.SourceRepoID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var item_id int64
+		if err := rows.Scan(&item_id); err != nil {
+			return nil, err
+		}
+		items = append(items, item_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const condaFailBuild = `-- name: CondaFailBuild :exec
 INSERT INTO conda_builds (repo_id, subdir, failed_fingerprint, failure)
 VALUES ($1::bigint, $2::text, $3::text, left($4::text, 1024))

@@ -49,6 +49,19 @@ Whichever subdir the file goes to, these lists are read: `noarch`, the platforms
 `linux-ppc64le`, `osx-64`, `osx-arm64`, `win-64`) and the upload's own subdir. A list such a remote has not stored yet is fetched from its
 upstream first, so the very first upload can take a few seconds. A stored list counts at whatever age.
 
+### Copy or move a version to another channel
+
+**Copy to…** in a version's menu copies it into another local Conda repository, with every subdir and build.
+**Move to…** on a file or folder of the [raw files](files.md) takes it out of the source.
+
+| A file of the version | What happens |
+|---|---|
+| the target has already | stays; with other content, or in the trash, refuses the version (`conda_file_exists`) |
+| you may not read | refuses the version |
+| marked **Not checked** | keeps the mark |
+
+`server_busy` (503): the replica had no memory left; try again.
+
 ## Create a repository
 
 **New Conda repository** asks the class and the key. A key cannot be one of conda's subdirs (`noarch`, `linux-64` …): conda would read the

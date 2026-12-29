@@ -15,6 +15,20 @@ VALUES (sqlc.arg(item_id)::bigint, sqlc.arg(repo_id)::bigint, sqlc.arg(subdir)::
         sqlc.arg(version)::text, sqlc.arg(build)::text, sqlc.arg(build_number)::bigint, sqlc.arg(sha256)::bytea,
         sqlc.arg(record)::bytea, sqlc.narg(facts)::bytea);
 
+-- name: CondaCopyRecords :many
+-- Records the files a copy linked into a repository as the source's live records describe them, facts included (R-CONDA-001): each target
+-- item from the source item beside it in the lists, where the source's record names the file at the target's path with the same bytes. It
+-- returns the items it recorded; one missing among them had no such record. All are stored now, a microsecond apart in the order the source
+-- stored them, so that the file stored last is the same one in both repositories (CondaVersionFacts).
+INSERT INTO conda_records (item_id, repo_id, subdir, file, name, version, build, build_number, sha256, record, facts, stored_at)
+SELECT t.target, sqlc.arg(target_repo_id)::bigint, c.subdir, c.file, c.name, c.version, c.build, c.build_number, c.sha256, c.record, c.facts,
+       now() + (row_number() OVER (ORDER BY c.stored_at, c.item_id) - 1) * interval '1 microsecond'
+FROM (SELECT unnest(sqlc.arg(source_items)::bigint[]) AS source, unnest(sqlc.arg(target_items)::bigint[]) AS target,
+             unnest(sqlc.arg(subdirs)::text[]) AS subdir, unnest(sqlc.arg(files)::text[]) AS file, unnest(sqlc.arg(sha256s)::bytea[]) AS sha256) t
+JOIN conda_records c ON c.item_id = t.source
+WHERE c.repo_id = sqlc.arg(source_repo_id)::bigint AND c.state = 'live' AND c.subdir = t.subdir AND c.file = t.file AND c.sha256 = t.sha256
+RETURNING item_id;
+
 -- name: CondaSetState :many
 -- Moves the record of an item to the trash or back (R-CONDA-011); returns the record it changed.
 UPDATE conda_records

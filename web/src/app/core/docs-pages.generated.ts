@@ -231,6 +231,7 @@ export interface DocPages {
   'formats/conda':
     | 'a-versions-page'
     | 'configure-the-client'
+    | 'copy-or-move-a-version-to-another-channel'
     | 'create-a-repository'
     | 'the-memory-for-package-lists';
   'formats/rubygems':

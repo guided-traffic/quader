@@ -106,7 +106,7 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, declared form
 	if err := rq.Host.CheckOwnership(ctx, rq, target, formats.OwnershipWrite{Publish: true, FirstVersion: len(live) == 0}); err != nil {
 		return outcome{}, err
 	}
-	shadow, skipped, err := shadowCheck(ctx, rq, name, len(live))
+	shadow, skipped, err := shadowCheck(ctx, rq, name, formats.OwnVersions(live))
 	if err != nil {
 		return outcome{}, err
 	}
@@ -141,7 +141,7 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, declared form
 // chargeShard charges what the commit of rec holds of its name's records to the replica's memory guard (Q-CONDA-20050): here, before the
 // commit's transaction, which must not wait for memory while it holds a connection and the repository's lock.
 func chargeShard(ctx context.Context, st Store, repoID int64, cp condaPath, rec condapkg.Record) (release func(), err error) {
-	files, size, err := st.NameSize(ctx, repoID, cp.subdir, cp.file.Name)
+	files, size, err := st.NameSize(ctx, nil, repoID, cp.subdir, cp.file.Name)
 	if err != nil {
 		return nil, err
 	}
@@ -196,10 +196,11 @@ type shadowing struct {
 	shadowed     []rows.ShadowPair
 }
 
-// shadowCheck is the shadowing check of a name's first version (R-REPO-048, R-CONDA-017). It runs with no transaction open. skipped says
-// that the repository held a live version, so nothing was asked: the commit must not find the publish to be the first one then.
-func shadowCheck(ctx context.Context, rq *formats.Request, name string, live int) (found shadowing, skipped bool, err error) {
-	if live > 0 {
+// shadowCheck is the shadowing check of a name's first own version (R-REPO-048, R-CONDA-017), whatever copies of an upstream's
+// versions the repository holds of it ([formats.OwnVersions]). It runs with no transaction open. skipped says that the repository held a
+// live version of its own, so nothing was asked: the commit must not find the publish to be the first one then.
+func shadowCheck(ctx context.Context, rq *formats.Request, name string, own int) (found shadowing, skipped bool, err error) {
+	if own > 0 {
 		return shadowing{}, true, nil
 	}
 	out, err := rq.Host.Resolver().ShadowCheck(ctx, rq, name)

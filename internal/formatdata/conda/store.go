@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"slices"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
@@ -136,6 +137,25 @@ func (s *Store) PutRecord(ctx context.Context, tx meta.Tx, r rows.Record) error 
 	return s.run(ctx, tx, func(qs *q.Queries) error { return qs.CondaPutRecord(ctx, arg) })
 }
 
+// CopyRecords implements the port.
+func (s *Store) CopyRecords(ctx context.Context, tx meta.Tx, from, to int64, files []rows.Copied) (missing []rows.Copied, err error) {
+	arg := q.CondaCopyRecordsParams{SourceRepoID: from, TargetRepoID: to}
+	for i := range files {
+		c := &files[i]
+		arg.SourceItems, arg.TargetItems = append(arg.SourceItems, c.Source), append(arg.TargetItems, c.Target)
+		arg.Subdirs, arg.Files, arg.Sha256s = append(arg.Subdirs, c.Subdir), append(arg.Files, c.File), append(arg.Sha256s, c.SHA256[:])
+	}
+	var recorded []int64
+	err = s.run(ctx, tx, func(qs *q.Queries) (err error) {
+		recorded, err = qs.CondaCopyRecords(ctx, arg)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(slices.Clone(files), func(c rows.Copied) bool { return slices.Contains(recorded, c.Target) }), nil
+}
+
 func (s *Store) setState(ctx context.Context, tx meta.Tx, repoID, itemID int64, state string) (rows.Record, bool, error) {
 	var rs []q.CondaSetStateRow
 	err := s.run(ctx, tx, func(qs *q.Queries) (err error) {
@@ -194,8 +214,8 @@ func (s *Store) NameRecords(ctx context.Context, tx meta.Tx, repoID int64, subdi
 }
 
 // NameSize implements the port.
-func (s *Store) NameSize(ctx context.Context, repoID int64, subdir, name string) (files, bytes int64, err error) {
-	err = s.run(ctx, nil, func(qs *q.Queries) error {
+func (s *Store) NameSize(ctx context.Context, tx meta.Tx, repoID int64, subdir, name string) (files, bytes int64, err error) {
+	err = s.run(ctx, tx, func(qs *q.Queries) error {
 		r, err := qs.CondaNameSize(ctx, q.CondaNameSizeParams{RepoID: repoID, Subdir: subdir, Name: name})
 		files, bytes = r.Files, r.Bytes
 		return err
@@ -353,9 +373,9 @@ func (s *Store) StoredVersions(ctx context.Context, repoID int64, name string, l
 	return out, err
 }
 
-// RecordPublished writes package.published of an uploaded package file, with the guards of a first version (audit.PublishGuards: the
+// RecordPublished writes package.published of an uploaded or a copied package file, with the guards of a first version (audit.PublishGuards: the
 // auto claim's outcome, an undetermined shadowing check), and repository.remote_package_shadowed when the version shadows a remote
-// member's package on the strength of manage (R-REPO-048), in the transaction of the upload.
+// member's package on the strength of manage (R-REPO-048), in the transaction of the write.
 func (s *Store) RecordPublished(ctx context.Context, tx meta.Tx, in rows.Published) error {
 	if s.o.Recorder == nil {
 		return nil
@@ -364,7 +384,7 @@ func (s *Store) RecordPublished(ctx context.Context, tx meta.Tx, in rows.Publish
 		Package: in.Name, Version: in.Version, Files: []audit.PublishedFile{audit.File(in.Path, in.SHA256, in.Size)},
 		// The package is the unit its files' events name, so that the audit log shows a version's files of several subdirs and builds
 		// as one row (R-OPS-056).
-		Format: "conda", Unit: in.Name,
+		Format: "conda", Unit: in.Name, CopiedFrom: in.CopiedFrom,
 	}
 	details.Guards(in.Claim, in.ShadowUndetermined)
 	raw, err := details.Data()

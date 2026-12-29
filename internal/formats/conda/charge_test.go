@@ -25,10 +25,15 @@ import (
 type chargeLog struct {
 	charges      []int64
 	held, refuse int64
+	// waiting counts the charges whose context would have let them wait for room.
+	waiting int
 }
 
-func (l *chargeLog) ChargeWork(_ context.Context, n int64) (func(), error) {
+func (l *chargeLog) ChargeWork(ctx context.Context, n int64) (func(), error) {
 	l.charges = append(l.charges, n)
+	if ctx.Err() == nil {
+		l.waiting++
+	}
 	if n == l.refuse {
 		return nil, errs.E(errs.Unavailable, errs.CodeServerBusy, "full")
 	}
@@ -61,7 +66,7 @@ func TestR_CONDA_008_ACommitsShardIsCharged(t *testing.T) {
 		if code := upload(build, &l); code != http.StatusCreated {
 			t.Fatalf("the upload of %s: %d", build, code)
 		}
-		files, size, err := tw.NameSize(t.Context(), h.Ref().ID, "linux-64", "acme-a")
+		files, size, err := tw.NameSize(t.Context(), nil, h.Ref().ID, "linux-64", "acme-a")
 		if err != nil || files != int64(i+1) {
 			t.Fatalf("%d files, %v", files, err)
 		}
@@ -71,12 +76,12 @@ func TestR_CONDA_008_ACommitsShardIsCharged(t *testing.T) {
 		}
 	}
 	tw.now = nil
-	_, stored, _ := tw.NameSize(t.Context(), h.Ref().ID, "linux-64", "acme-a")
+	_, stored, _ := tw.NameSize(t.Context(), nil, h.Ref().ID, "linux-64", "acme-a")
 	full := chargeLog{refuse: shardCharge(3, stored+stored/2)} // every record is as long as the others
 	if code := upload("h2_0", &full); code != http.StatusServiceUnavailable {
 		t.Errorf("a replica without room answered %d", code)
 	}
-	if n, _, _ := tw.NameSize(t.Context(), h.Ref().ID, "linux-64", "acme-a"); n != 2 || full.held != 0 {
+	if n, _, _ := tw.NameSize(t.Context(), nil, h.Ref().ID, "linux-64", "acme-a"); n != 2 || full.held != 0 {
 		t.Errorf("%d files after the refused upload, %d bytes held", n, full.held)
 	}
 }

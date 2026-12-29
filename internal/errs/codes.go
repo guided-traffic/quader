@@ -1280,10 +1280,10 @@ const (
 	// CodeCondaInvalidPackage: conda_invalid_package (Invalid), a file name, a .conda or a .tar.bz2, or its info/index.json, that
 	// CEP-26, CEP-35 or Quader's bounds refuse (R-CONDA-003, R-CONDA-004).
 	CodeCondaInvalidPackage = "conda_invalid_package"
-	// CodeCondaFileExists: conda_file_exists (Conflict), a publish to a path the channel holds with other bytes or has in the trash
+	// CodeCondaFileExists: conda_file_exists (Conflict), a publish or a copy to a path the channel holds with other bytes or has in the trash
 	// (R-CONDA-009, Q-CONDA-6).
 	CodeCondaFileExists = "conda_file_exists"
-	// CodeCondaNameFull: conda_name_full (Conflict), an upload or a restore of a file whose name's shard in the subdir would hold more
+	// CodeCondaNameFull: conda_name_full (Conflict), an upload, a copy or a restore of a file whose name's shard in the subdir would hold more
 	// than Quader reads of one shard (R-CONDA-008, R-CONDA-011).
 	CodeCondaNameFull = "conda_name_full"
 )

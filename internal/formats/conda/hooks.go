@@ -26,8 +26,9 @@ func (f *Format) shardsSince() time.Time { return f.now().Add(-shardKeep) }
 // once (Q-CONDA-6) and the name's first version (another publish may have taken it meanwhile). It creates the version, or joins it when
 // the version holds a file of another subdir or build (Q-CONDA-33), sets the file's properties, records the file's record, writes the
 // name's shard again, removes the repository's shards replaced more than seven days ago (Q-CONDA-36) and records package.published.
-// A remote's fill is commitFill's (remote_fill.go). Anything else is refused: a file enters a local Conda repository through its upload,
-// the deploy through /files/ included; a file that reached it any other way would be one no index lists.
+// A remote's fill is commitFill's (remote_fill.go), a copy OnItemsCopied's (copy.go), which is no commit. Anything else is refused: a file
+// enters a local Conda repository through its upload, the deploy through /files/ included, or a copy; a file that reached it any other way
+// would be one no index lists.
 func (f *Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	if c.Origin == formats.OriginFill {
 		return f.commitFill(ctx, tx, c)
@@ -68,9 +69,9 @@ func (f *Format) commitFile(ctx context.Context, tx formats.Tx, c formats.Commit
 	if err != nil {
 		return err
 	}
-	first := len(live) == 0
-	if first && p.shadowSkipped {
-		// The last version went away between the shadowing check and this commit: R-REPO-048 has not been asked.
+	first, ownFirst := len(live) == 0, formats.OwnVersions(live) == 0
+	if ownFirst && p.shadowSkipped {
+		// The last own version went away between the shadowing check and this commit: R-REPO-048 has not been asked.
 		return retryLater(name)
 	}
 	target := formats.Target{Package: name, Version: v, Path: c.Path.Path, Actions: []formats.Action{formats.ActionDeploy}}
@@ -78,7 +79,7 @@ func (f *Format) commitFile(ctx context.Context, tx formats.Tx, c formats.Commit
 		return err
 	}
 	claim := ""
-	if first {
+	if ownFirst {
 		res, err := c.Packages.AutoClaim(ctx, name)
 		if err != nil {
 			return err
@@ -105,7 +106,7 @@ func (f *Format) commitFile(ctx context.Context, tx formats.Tx, c formats.Commit
 		return err
 	}
 	pub := rows.Published{RepoKey: p.repoKey, Name: name, Version: v, Path: c.Path.Path, SHA256: sum, Size: c.Size, Actor: c.Actor}
-	if first {
+	if ownFirst {
 		pub.Claim, pub.ShadowUndetermined, pub.Shadowed = claim, p.shadowing.undetermined, p.shadowing.shadowed
 	}
 	return st.RecordPublished(ctx, tx, pub)
@@ -114,10 +115,15 @@ func (f *Format) commitFile(ctx context.Context, tx formats.Tx, c formats.Commit
 // joinVersion links the file to its version (Q-CONDA-33): a name and version are one version of the package however many subdirs and
 // builds hold a file of it; the first file creates the version and leads it. It returns the version.
 func joinVersion(ctx context.Context, c formats.CommitEvent, pkg formats.PackageRef, live []formats.VersionRow, v string) (formats.VersionID, error) {
+	return linkVersion(ctx, c.Packages, pkg, live, v, c.Item, c.Actor)
+}
+
+// linkVersion links item to the live version v, or creates v with it as its lead, and returns the version.
+func linkVersion(ctx context.Context, w formats.PackageWriter, pkg formats.PackageRef, live []formats.VersionRow, v string, item formats.ItemRef, actor string) (formats.VersionID, error) {
 	if i := slices.IndexFunc(live, func(r formats.VersionRow) bool { return r.Version == v }); i >= 0 {
-		return live[i].ID, c.Packages.LinkItem(ctx, c.Item, live[i].ID, false)
+		return live[i].ID, w.LinkItem(ctx, item, live[i].ID, false)
 	}
-	return c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{Version: v, DisplayVersion: v, LeadItem: &c.Item, CreatedBy: c.Actor})
+	return w.InsertVersion(ctx, pkg, formats.NewVersion{Version: v, DisplayVersion: v, LeadItem: &item, CreatedBy: actor})
 }
 
 // declareVersion writes what a version declares, read from its live files in the transaction that stored, removed or restored one of them

@@ -9,11 +9,12 @@
 //	                    GET <repo>/<subdir>/repodata.json[.zst]         ─▶ the classic index, rendered (R-CONDA-007)
 //	                    GET <repo>/<subdir>/<file>                      ─▶ the stored item
 //	items API, /files/ ─▶ DELETE of a file or a subdir                 ─▶ its record to the trash, its name's shard rewritten (R-CONDA-011)
+//	copy, move         ─▶ a version from another Conda repository      ─▶ its records and its name's shards, as its upload's (copy.go)
 //	remote             ─▶ the upstream's indexes stored, its shards and files fetched once and checked (R-CONDA-012 to R-CONDA-014)
 //	virtual            ─▶ each name of a subdir from one member, its shards and files from that member (R-CONDA-017)
 //
 // The leaves version, condapkg and repodata order a version, read a package file and write the indexes. This package holds the routes,
-// the publish, the storage hooks (hooks.go, delete.go) over the data port (store.go) that internal/formatdata/conda implements, the
+// the publish, the storage hooks (hooks.go, delete.go, copy.go) over the data port (store.go) that internal/formatdata/conda implements, the
 // indexes of a local repository (index.go, index_classic.go), the caller's filter (filter.go), the remote class (remote.go, remote_fill.go,
 // handlers_remote.go) and the virtual class (virtual.go, handlers_virtual.go).
 package conda
@@ -124,8 +125,6 @@ func (f *Format) Descriptor() formats.Descriptor {
 		// Any package file of a version: each is the whole version for its subdir and build (Q-CONDA-33).
 		VersionFetch: formats.FetchAnyFile,
 		DataPort:     reflect.TypeFor[Store](),
-		// A copy places a file into another channel, whose record and name's shard it then needs: not in this phase (Q-CONDA-38).
-		NoCopy: "a copy of a conda file needs its record and its name's shard in the target channel, which are not written by a copy yet (formats/conda.md Q-CONDA-38)",
 	}
 	remoteFacts(&d)
 	virtualFacts(&d)

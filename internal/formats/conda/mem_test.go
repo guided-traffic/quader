@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
@@ -94,6 +95,29 @@ func (t *twin) PutRecord(ctx context.Context, tx formats.Tx, r rows.Record) erro
 	return nil
 }
 
+// CopyRecords puts the records in the order the source's were put.
+func (t *twin) CopyRecords(ctx context.Context, tx formats.Tx, from, to int64, files []rows.Copied) (missing []rows.Copied, err error) {
+	t.mu.Lock()
+	order, records := slices.Clone(t.order), maps.Clone(t.records)
+	t.mu.Unlock()
+	missing = slices.Clone(files)
+	for _, id := range order {
+		r, ok := records[id]
+		i := slices.IndexFunc(missing, func(c rows.Copied) bool {
+			return c.Source == id && c.Subdir == r.Subdir && c.File == r.File && c.SHA256 == r.SHA256
+		})
+		if !ok || i < 0 || r.RepoID != from || r.State != rows.StateLive {
+			continue
+		}
+		r.ItemID, r.RepoID = missing[i].Target, to
+		if err := t.PutRecord(ctx, tx, r); err != nil {
+			return nil, err
+		}
+		missing = slices.Delete(missing, i, i+1)
+	}
+	return missing, nil
+}
+
 func (t *twin) setState(repoID, itemID int64, state string) (rows.Record, bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -159,7 +183,7 @@ func (t *twin) NameRecords(_ context.Context, _ formats.Tx, repoID int64, subdir
 	return t.live(repoID, subdir, func(r rows.Record) bool { return r.Name == name }), nil
 }
 
-func (t *twin) NameSize(ctx context.Context, repoID int64, subdir, name string) (files, bytes int64, err error) {
+func (t *twin) NameSize(ctx context.Context, _ formats.Tx, repoID int64, subdir, name string) (files, bytes int64, err error) {
 	recs, err := t.NameRecords(ctx, nil, repoID, subdir, name)
 	for _, r := range recs {
 		files, bytes = files+1, bytes+int64(len(r.JSON))

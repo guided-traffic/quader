@@ -1,0 +1,249 @@
+package conda
+
+import (
+	"context"
+	"crypto/sha256"
+	"net/http"
+	"slices"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/conda/condatest"
+	"github.com/guided-traffic/quader/internal/formats/conda/rows"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/workmem"
+)
+
+// copyHosts are two channels of an installation on one twin of the data port: src holds what the specs upload, dst nothing.
+func copyHosts(t *testing.T, specs ...condatest.Spec) (src, dst *formattest.Host, f *Format, tw *twin) {
+	t.Helper()
+	f, tw = New(), newTwin()
+	f.now = tw.clock
+	src = formattest.NewHost(f, formattest.HostOptions{Data: tw, Resolver: proceedResolver{}, Class: formats.Local})
+	dst = formattest.NewHost(f, formattest.HostOptions{
+		Data: tw, Resolver: proceedResolver{}, Class: formats.Local, RepoKey: "conda-release", RepoID: 2, FirstID: 1 << 20,
+	})
+	for _, s := range specs {
+		if err := uploaded(s)(src); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return src, dst, f, tw
+}
+
+// copyVersion copies a version of acme-lib from src into dst as the platform does: each file of the version linked into dst on the same
+// bytes, one dst holds with them already unchanged, then the target's copier in dst's transaction.
+func copyVersion(ctx context.Context, t *testing.T, src, dst *formattest.Host, tw *twin, version string) error {
+	t.Helper()
+	copier := formats.CapabilitiesOf(src.Format()).ItemsCopier
+	if copier == nil {
+		t.Fatalf("a Conda repository takes no copy: %s", src.Format().Descriptor().NoCopy)
+	}
+	sp, sv, ok := src.VersionRows("acme-lib", version)
+	if !ok {
+		t.Fatalf("the source holds no version %s", version)
+	}
+	ev := formats.CopyEvent{
+		Source: src.Ref(), Target: dst.Ref(), Package: "acme-lib", Version: version, TargetPackage: "acme-lib", TargetVersion: version,
+		SourceVersion: sv, SourcePackage: sp, Data: tw,
+	}
+	held := dst.LiveItems("")
+	paths := src.LiveVersionFiles(sv.ID)
+	slices.Sort(paths)
+	for _, p := range paths {
+		it, _, err := src.Items().Stat(ctx, src.Ref(), formats.Path{Path: p})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, err := get(src, p)
+		must(t, r, err, http.StatusOK)
+		sum := sha256.Sum256(r.Body.Bytes())
+		ci := formats.CopiedItem{Source: it.Ref, Version: sv.ID, SHA256: sum[:], Size: int64(r.Body.Len())}
+		if have, ok := held[p]; ok && have == sum {
+			cur, _, _ := dst.Items().Stat(ctx, dst.Ref(), formats.Path{Path: p})
+			ci.Target, ci.Unchanged = cur.Ref, true
+		} else {
+			ci.Target = dst.PutItem(p, MediaType, r.Body.Bytes())
+		}
+		ev.Items = append(ev.Items, ci)
+	}
+	rq, err := dst.NewRequest(ctx, http.MethodPut, noarch+"/acme-lib-1.0-h0_0.conda", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dst.WriteCopy(ctx, rq, func(tx formats.Tx, w formats.PackageWriter) error {
+		ev.Packages = w
+		return copier.OnItemsCopied(ctx, tx, ev)
+	})
+}
+
+// lib is a build of acme-lib; each has its own facts.
+func lib(version, build, subdir string) condatest.Spec {
+	return condatest.Spec{Name: "acme-lib", Version: version, Build: build, Subdir: subdir, About: `{"summary":"` + build + ` of ` + subdir + `"}`}
+}
+
+func pathOf(s condatest.Spec) string { return s.Subdir + "/" + condatest.FileName(s) }
+
+// TestR_CONDA_001_ACopyIsListedAsItsUploadWouldBe: a version of two subdirs copied into an empty channel is listed there at once, by the
+// same shards as the source's; the target's version leads with the copy of the source's lead and tells what the source's newest file
+// tells; one package.published per file names the source, the name's claim once; the copy raises the target's index revision once. The
+// same copy again changes nothing, and a copy after a further build adds that build alone. Unit tier, the twin, three packages of under
+// a kilobyte, milliseconds.
+func TestR_CONDA_001_ACopyIsListedAsItsUploadWouldBe(t *testing.T) {
+	linux, arm := lib("1.0", "h1_0", "linux-64"), lib("1.0", "h1_0", "osx-arm64")
+	src, dst, _, tw := copyHosts(t, linux, arm, lib("2.0", "h0_0", "linux-64"))
+	if err := copyVersion(t.Context(), t, src, dst, tw, "1.0"); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := shardIndex(t, dst, "osx-arm64").Shards, shardIndex(t, src, "osx-arm64").Shards; len(got) != 1 || got["acme-lib"] != want["acme-lib"] {
+		t.Errorf("the target's shards of osx-arm64 are %x, the source's %x", got, want)
+	}
+	if recs, _ := tw.NameRecords(t.Context(), nil, 2, "linux-64", "acme-lib"); len(recs) != 1 || recs[0].File != condatest.FileName(linux) {
+		t.Errorf("the target lists %+v in linux-64, want the copied build alone", recs)
+	}
+	sv := versionNamed(src, "1.0")
+	if v := dst.StoredVersions(); len(v) != 1 || v[0].Version != "1.0" || v[0].LeadPath != pathOf(linux) || string(v[0].Attributes) != string(sv.Attributes) {
+		t.Errorf("the target's versions are %+v, want the source's %+v", v, sv)
+	}
+	published := func() (out []rows.Published) {
+		for _, p := range tw.published {
+			if p.CopiedFrom != "" {
+				out = append(out, p)
+			}
+		}
+		return out
+	}
+	pubs := published()
+	if len(pubs) != 2 || pubs[0].Claim == "" || pubs[1].Claim != "" {
+		t.Fatalf("the copy published %+v, want its two files with one claim", pubs)
+	}
+	for _, p := range pubs {
+		if p.CopiedFrom != src.Ref().Name.String() || p.RepoKey != dst.Ref().Name.String() || p.Name != "acme-lib" || p.Version != "1.0" || p.Size == 0 {
+			t.Errorf("package.published of the copy is %+v", p)
+		}
+	}
+
+	if err := copyVersion(t.Context(), t, src, dst, tw, "1.0"); err != nil {
+		t.Fatal(err)
+	}
+	if rev := tw.revs[2].Revision; rev != 1 || len(published()) != 2 {
+		t.Errorf("the same copy again: revision %d and %d events, want 1 and 2", rev, len(published()))
+	}
+	if err := uploaded(lib("1.0", "h2_0", "linux-64"))(src); err != nil {
+		t.Fatal(err)
+	}
+	if err := copyVersion(t.Context(), t, src, dst, tw, "1.0"); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(published()); got != 3 || len(dst.StoredVersions()) != 1 || dst.StoredVersions()[0].LeadPath != pathOf(linux) {
+		t.Errorf("after a further build: %d events, versions %+v", got, dst.StoredVersions())
+	}
+}
+
+// versionNamed is the live version of a host.
+func versionNamed(h *formattest.Host, version string) formattest.StoredVersion {
+	for _, v := range h.StoredVersions() {
+		if v.Version == version {
+			return v
+		}
+	}
+	return formattest.StoredVersion{}
+}
+
+// TestR_CONDA_009_ACopyIsRefusedWhereAnUploadIs: a copy onto a file the target holds with other bytes or has in the trash is 409
+// conda_file_exists, one into a full name 409 conda_name_full, one of a file the source keeps no live record of 409 conflict, and one on
+// a replica without room for the name's records 503 server_busy; each leaves the target without a record, a version, an event or a new
+// shard of the unit. Unit tier, the twin, packages of under a kilobyte, milliseconds.
+func TestR_CONDA_009_ACopyIsRefusedWhereAnUploadIs(t *testing.T) {
+	one, two := lib("1.0", "h1_0", "linux-64"), lib("1.0", "h2_0", "linux-64")
+	other := two
+	other.Data = "other bytes\n"
+	for _, c := range []struct {
+		name, code string
+		prepare    func(t *testing.T, dst *formattest.Host, f *Format, tw *twin) context.Context
+	}{
+		{"other bytes at the path of the second file", errs.CodeCondaFileExists, func(t *testing.T, dst *formattest.Host, _ *Format, _ *twin) context.Context {
+			if err := uploaded(other)(dst); err != nil {
+				t.Fatal(err)
+			}
+			return t.Context()
+		}},
+		{"the second file in the trash", errs.CodeCondaFileExists, func(t *testing.T, dst *formattest.Host, _ *Format, _ *twin) context.Context {
+			if err := uploaded(two)(dst); err != nil {
+				t.Fatal(err)
+			}
+			rq, err := dst.NewRequest(t.Context(), http.MethodGet, pathOf(two), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := dst.Remove(t.Context(), rq, "trash", pathOf(two)); err != nil {
+				t.Fatal(err)
+			}
+			return t.Context()
+		}},
+		{"a full name", errs.CodeCondaNameFull, func(t *testing.T, _ *formattest.Host, f *Format, _ *twin) context.Context {
+			f.bounds.Shard = untrusted.Limits{DocumentBytes: 450} // one build fits, two do not
+			return t.Context()
+		}},
+		{"a file without a live record in the source", errs.CodeConflict, func(t *testing.T, _ *formattest.Host, _ *Format, tw *twin) context.Context {
+			for id, r := range tw.records {
+				if r.RepoID == 1 && r.File == condatest.FileName(two) {
+					_, _, _ = tw.TrashRecord(t.Context(), nil, 1, id)
+				}
+			}
+			return t.Context()
+		}},
+		{"no room for the name's records", errs.CodeServerBusy, func(t *testing.T, _ *formattest.Host, _ *Format, tw *twin) context.Context {
+			files, size, err := tw.NameSize(t.Context(), nil, 1, "linux-64", "acme-lib")
+			if err != nil {
+				t.Fatal(err)
+			}
+			return workmem.With(t.Context(), &chargeLog{refuse: shardCharge(files, size)})
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			src, dst, f, tw := copyHosts(t, one, two)
+			ctx := c.prepare(t, dst, f, tw)
+			records := func() (n int) {
+				for _, r := range tw.records {
+					if r.RepoID == 2 {
+						n++
+					}
+				}
+				return n
+			}
+			had, versions, events := records(), len(dst.StoredVersions()), len(tw.published)
+			err := copyVersion(ctx, t, src, dst, tw, "1.0")
+			if e, ok := errs.As(err); !ok || e.Code != c.code {
+				t.Fatalf("the copy answers %v, want %s", err, c.code)
+			}
+			if records() != had || len(dst.StoredVersions()) != versions || len(tw.published) != events {
+				t.Errorf("the refused copy left %d records, %d versions, %d events; before it %d, %d, %d", records(), len(dst.StoredVersions()),
+					len(tw.published), had, versions, events)
+			}
+		})
+	}
+}
+
+// TestR_CONDA_008_ACopysShardIsCharged: a copy charges what it holds of the name's records for each subdir's shard, one after the other,
+// without waiting for room while it holds the transaction, and gives each back. Unit tier, the twin, two packages, milliseconds.
+func TestR_CONDA_008_ACopysShardIsCharged(t *testing.T) {
+	src, dst, _, tw := copyHosts(t, lib("1.0", "h1_0", "linux-64"), lib("1.0", "h1_0", "osx-arm64"))
+	var l chargeLog
+	if err := copyVersion(workmem.With(t.Context(), &l), t, src, dst, tw, "1.0"); err != nil {
+		t.Fatal(err)
+	}
+	var want []int64
+	for _, sub := range []string{"linux-64", "osx-arm64"} {
+		files, size, err := tw.NameSize(t.Context(), nil, 2, sub, "acme-lib")
+		if err != nil || files != 1 {
+			t.Fatalf("%d files, %v", files, err)
+		}
+		want = append(want, shardCharge(files, size))
+	}
+	if !slices.Equal(l.charges, want) || l.held != 0 || l.waiting != 0 {
+		t.Errorf("charged %v, %d with a context that waits, %d still held; want %v", l.charges, l.waiting, l.held, want)
+	}
+}

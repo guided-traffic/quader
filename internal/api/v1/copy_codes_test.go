@@ -19,14 +19,15 @@ import (
 // the code: every code a format's copier names in its copy.go, or in a function of its package that copy.go calls (three calls deep),
 // and every code constant of the item store's copy, is an entry of the enum. The copy dialog has a sentence for each entry (its
 // Record over the generated type), so a copier's new code fails here until it is listed, and the web build until it is said. A code of
-// the kind internal ends the copy with a 500 and is no item's. A code another package returns (an npm name's npm_invalid_name) is
+// the kind internal ends the copy with a 500 and is no item's, nor is server_busy, a replica without memory for a copier's work, which
+// ends it with a 503 (items.Store.copied refuses a unit for neither kind). A code another package returns (an npm name's npm_invalid_name) is
 // listed by hand. Source files only, milliseconds.
 func TestR_STOR_019_EveryCodeACopierRefusesWithIsInTheAPIsList(t *testing.T) {
 	listed := schemaEnum(t, "CopyCode")
 	values := errsCodeValues(t)
 	var want []string
 	add := func(code, where string) {
-		if code == "internal" || code == "" {
+		if code == errs.CodeInternal || code == errs.CodeServerBusy || code == "" {
 			return
 		}
 		if !slices.Contains(listed, code) {

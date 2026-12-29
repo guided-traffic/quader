@@ -91,12 +91,22 @@ type Published struct {
 	SHA256  [32]byte
 	Size    int64
 	Actor   string
-	// Claim is the outcome of the name's auto claim, "" when the publish is not the name's first version.
+	// Claim is the outcome of the name's auto claim, "" when the publish is not the name's first own version.
 	Claim string
 	// ShadowUndetermined says that the shadowing check of the first version could not determine its answer; Shadowed are the pairs of a
 	// virtual repository and its remote member whose package the publish shadows (R-REPO-048).
 	ShadowUndetermined bool
 	Shadowed           []ShadowPair
+	// CopiedFrom is the source repository of a copied file, "<project>/<key>"; "" for an upload.
+	CopiedFrom string
+}
+
+// Copied is one file of a copy (R-CONDA-001): the source's item, the target's item linked to the same bytes, and the path and the digest
+// both have.
+type Copied struct {
+	Source, Target int64
+	Subdir, File   string
+	SHA256         [32]byte
 }
 
 // ShadowPair names a virtual repository and its remote member, both "<project>/<key>".

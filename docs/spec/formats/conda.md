@@ -135,8 +135,10 @@ bound, catalogue and version canon, [remote.go](../../../internal/formats/conda/
 [catalogue.go](../../../internal/formats/conda/catalogue.go) (Q-CONDA-39). CONDA-8: the presets, [presets.go](../../../internal/formats/conda/presets.go). CONDA-10: the class `virtual`,
 [virtual.go](../../../internal/formats/conda/virtual.go) and [handlers_virtual.go](../../../internal/formats/conda/handlers_virtual.go).
 CONDA-11: the clients, `VersionLiner` and `DependencyRanges`, [setup.go](../../../internal/formats/conda/setup.go),
-[cleanup.go](../../../internal/formats/conda/cleanup.go), [dependencies.go](../../../internal/formats/conda/dependencies.go). A copy
-into a Conda repository is refused by `NoCopy`, as the table says (Q-CONDA-38, H-4102)).
+[cleanup.go](../../../internal/formats/conda/cleanup.go), [dependencies.go](../../../internal/formats/conda/dependencies.go). GAP-60: a copy
+and a move into a local repository, [copy.go](../../../internal/formats/conda/copy.go) (Q-CONDA-60770); unit
+`TestR_CONDA_001_ACopyIsListedAsItsUploadWouldBe`, `TestR_CONDA_009_ACopyIsRefusedWhereAnUploadIs`, integration `condalocal` and
+`condaremote`).
 
 The format `conda` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V]). Its package is
 `internal/formats/conda`, its data port `internal/formatdata/conda` (Q-CONDA-1), and its rule libraries the leaves
@@ -161,16 +163,26 @@ leaf `internal/formats/conda/repodata` (Q-CONDA-28). Its descriptor:
 | `Catalogue` | `Lookup`, `Search`, no levels; the hint `condaIndex` | R-CONDA-016, Q-CONDA-45 |
 | `VersionFetch` | `FetchAnyFile`, every package file linked to the version | a version is one name and version, with a file per subdir and build (Q-CONDA-33); reading an index is no fetch |
 | `FileProperties` | `conda.subdir`, `conda.build`, `conda.buildNumber`, `conda.noarch` | the properties that differ between the files of one version (Q-CONDA-33) |
-| `NoCopy` | "a copy of a conda file needs its record and its name's shard in the target channel" | Q-CONDA-38, H-4102 |
 | `DownloadUnit` | `DownloadUnitVersion` | one file is one download |
 | `Probes` | a `HEAD` of a package file (`conda.file.get`, *file*) | R-REPO-065 asks every remote format for one; a `HEAD` names one file of a version, and no client sends one [V-run] (Q-CONDA-45) |
 | `RefusedKeys` | every subdir conda knows (`noarch`, `linux-64`, … 19 names) | Q-CONDA-18; the platform's check is built (CONDA-2, R-REPO-002, Q-REPO-650) |
 | Bastion facts | error shape `problem`; no route read with a body but the upload | R-CONDA-024 |
 
-- The format implements, of R-ARCH-008's tables, `ItemsRestorer`, `RemovalLocker`, `RawDeployer`, `ScreenPublisher`, `VersionLiner` and
+- The format implements, of R-ARCH-008's tables, `ItemsCopier`, `ItemsRestorer`, `RemovalLocker`, `RawDeployer`, `ScreenPublisher`, `VersionLiner` and
   `DependencyRanges`; on its remote adapter `FillInspector`, `Catalogue` and `ProbeHinter`. It implements no `VulnerabilityAdapter`
   (Q-CONDA-19), no `Exposure` (the Deferred table), no `Deprecator`, no `Yanker` and no `MirrorLister` (a remote of conda-forge holds what
   its clients fetched, never the channel).
+- **A copy and a move** (R-STOR-019, R-STOR-119) take a version whole, its files of every subdir and build, into a local repository, out of
+  a local or a remote one. The target treats each file as an upload of it (Q-CONDA-60770):
+
+  | What | In the target |
+  |---|---|
+  | The path | the source's; one the target holds with the same bytes stays as it is, with other bytes or in the trash refuses the version (R-CONDA-009) |
+  | The claim, the ownership, the shadowing check, the quota | an upload's, asked once for the version; the first upload into a name that holds only copies of a remote's versions is checked as a new name's (R-CONDA-017) |
+  | The record and the facts | the source's row of the file; the version tells what its files in the target tell (R-CONDA-023) |
+  | The shard of the name in each subdir | written once, within the bound of an upload (R-CONDA-008); the next index lists every file |
+  | **Not checked** | stays on a file a remote stored unverified (R-CONDA-014) |
+  | The audit log | `package.published` per file, with the source repository as `copiedFrom` |
 - `internal/archtest` keeps the platform free of the format: no package outside `internal/formats/conda`, `internal/formatdata/conda` and
   the composition root names it ([imports.go](../../../internal/archtest/imports.go) [V]).
 
@@ -178,6 +190,10 @@ Acceptance criteria:
 
 - Unit (`formats/all`): the descriptor registers; `TestR_API_079_…` holds `FetchAnyFile`; the kit runs over the format
   (`TestR_CONDA_001_R_CONDA_002_Conformance`).
+- Unit (`conda`): a copied version is listed by the source's shards, once however often it is copied; each refusal of an upload refuses
+  the copy and leaves nothing of it. Integration (`condalocal`): a version of two subdirs copied into another channel and one moved; the
+  target's indexes list them, the source's no longer the moved one. Integration (`condaremote`): a remote's unverified file copied into a
+  local channel keeps its mark, and no name is claimed for it.
 
 ### R-CONDA-002 · The channel URL and its routes
 Priority: **P2** · Covers: PKG-CONDA-002, PKG-CONDA-015
@@ -260,9 +276,9 @@ Status: **Built** (CONDA-4: the readers, their bounds and checks and the refusal
 [remote_fill.go](../../../internal/formats/conda/remote_fill.go), unit `TestR_CONDA_014_*`; SRF-CONDAZSTD-1: the files of
 conda-package-handling before 2.0.2 and the charge; SRF-CONDAINFO-1: a large `info/`; SRF-CONDAWINDOW-1: one that
 repeats content from far back; SRF-READERDEADLINE-1: the refusal that names the time; SRF-CONDASIZE-1 and SRF-ZIPDESCRIPTOR-1: one size and one method for a member, unit `TestR_ARCH_028_AZipMemberHasOneSize`,
-`TestR_ARCH_028_AZipMembersHeadersAgree`. A copy is refused, R-CONDA-001).
+`TestR_ARCH_028_AZipMembersHeadersAgree`).
 
-Quader reads a package file it stores (an upload, a remote's fill, a copy) with the bounded readers of R-ARCH-028
+Quader reads a package file it stores (an upload, a remote's fill; a copy's was read when its source stored it) with the bounded readers of R-ARCH-028
 (`internal/formats/untrusted` [V]), each within the deadline of its limits:
 
 | File | What is read | Bounds |
@@ -466,7 +482,8 @@ Status: **Built** (CONDA-6): [upload.go](../../../internal/formats/conda/upload.
 [hooks.go](../../../internal/formats/conda/hooks.go), [formatdata/conda](../../../internal/formatdata/conda/store.go); integration
 `condalocal`, unit `TestR_CONDA_006_R_CONDA_010_TheIndexesOfALocalRepository`. SRF-CONDARENDER-1: a full name, `nameFull` of
 [errors.go](../../../internal/formats/conda/errors.go), unit and integration `TestR_CONDA_008_R_CONDA_011_AFullName`; SRF-CONDASHARDCHARGE-1: `chargeShard`, unit
-`TestR_CONDA_008_ACommitsShardIsCharged`. The second check of the acceptance criteria, a
+`TestR_CONDA_008_ACommitsShardIsCharged`. GAP-60: a copy, `copyShards` of [copy.go](../../../internal/formats/conda/copy.go), unit
+`TestR_CONDA_008_ACopysShardIsCharged`. The second check of the acceptance criteria, a
 `noarch: python` file in `linux-64`, is the reader's unit case of R-CONDA-004, not repeated.
 
 A file is published by `PUT <repo>/<subdir>/<file>` with the file as the body (Q-CONDA-4), with `curl -T` or any tool that uploads by a
@@ -480,7 +497,8 @@ holds `write` on the name (R-AUTHZ-005). Quader:
    record (R-CONDA-005), the name's new shard (R-CONDA-010) and the repository's revision; a shard that would hold more than Quader reads of
    one, 64 MiB decompressed or 2,000,000 values, refuses the upload with `409 conda_name_full`, the `name`, the `subdir` and the `limit`, and
    nothing is stored (Q-CONDA-1591). What the transaction holds of the name's records is charged to the replica's memory before it begins, so
-   a replica without room answers `503 server_busy` (Q-CONDA-20050);
+   a replica without room answers `503 server_busy` (Q-CONDA-20050); a copy's is charged in its transaction, which does not wait for room
+   (Q-CONDA-60770);
 4. answers `201` with no body.
 
 A `.conda` and a `.tar.bz2` of the same `<name>-<version>-<build>` are two files; both are listed (CEP-36), and conda takes the `.conda`.
@@ -520,14 +538,14 @@ Status: **Built** (CONDA-6): [hooks.go](../../../internal/formats/conda/hooks.go
 
 A local repository's indexes come from its rows at the request, as Helm's (Q-HELM-5, Q-ARCH-12 option d; Q-CONDA-7):
 
-- **A shard is written at the commit**: the commit of a file, a delete and a restore write the name's shard again from the name's records in
+- **A shard is written at the commit**: the commit of a file, a copy, a delete and a restore write the name's shard again from the name's records in
   the same transaction, as a row of `conda_shards` (repository, subdir, name, SHA-256, the bytes; at most what Quader reads of one,
   R-CONDA-008), and mark the row it replaces old. An old
   shard stays served by its hash for seven days, as CEP-16 asks; the repository's next commit after them removes it (Q-CONDA-36, H-4058).
   A commit takes the name's package row, then the repository's revision row (H-4100).
 - **The shard index** is rendered from the current rows' names and hashes at the request, kept in the rendition cache (R-ARCH-012,
   `RenditionKey` of [host.go](../../../internal/formats/host.go) [V]) under the repository's revision (`conda_index_revisions.revision`,
-  raised by every commit, removal and restore, as `helm_index_revisions` [V]).
+  raised by every commit, copy, removal and restore, as `helm_index_revisions` [V]).
 - **The classic index** is rendered from the records by the streaming writer and kept the same way, `.zst` compressed from it; a rendering
   above an eighth of `cache.rendition_bytes` is not kept and is rendered again
   ([H-3303](helm.md#h-3303--a-large-local-index-is-rendered-whole-after-every-change-on-every-replica)). The records are read a page at a time, and no
@@ -1249,7 +1267,7 @@ list of what a version declares and R-SIG-044's row (CONDA-11, made).
   the repository large, and whoever may `read` then starts a render; what each holds is bounded and charged to the replica's memory.
 - **A name's shard is bounded where it is written** (R-CONDA-008): the shard is written again at every upload of the name, so whoever may
   `deploy` decides how much. What Quader could not read back is refused; a deletion of builds ends it. An upload charges what its commit
-  holds to the replica's memory; a deletion and a restore do not (H-5188).
+  holds to the replica's memory, and so does a copy a request runs; a deletion, a restore (H-5188) and a copy's job (H-5207) do not.
 - **Credentials stay out of URLs**: the setup writes `.netrc` and pixi's credential store; conda's `/t/<token>/` path is no route, so a
   token never lands in an access log or a shell history through it (Q-CONDA-16).
 - **One document to every reader.** What an upload or an upstream writes into an index Quader builds is refused where two parsers would
@@ -1779,16 +1797,18 @@ may not read be left out, never refused as a whole.
 ### Q-CONDA-38 · A copy or a move into a Conda repository is refused in this phase
 
 Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
+**Superseded on 2026-12-29 by [Q-CONDA-60770](#q-conda-60770--a-copy-is-an-upload-by-another-road-the-files-rows-are-copied-in-the-database-and-its-shards-memory-is-taken-at-once-or-not-at-all)**: a copy
+and a move work.
 
 Context: a copy (R-STOR-019) places an item into another repository without the format's publish; a conda file in a channel needs its
 record and its name's shard written in that channel's commit, which `OnCommit` writes from the upload's read of the file.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The descriptor declares `NoCopy` with the reason, and `OnCommit` refuses a commit that carries no upload of the format (chosen) | No file in a channel without its record; the refusal names the reason | No copy between channels until the copy reads the file (H-4102) |
+| (a) The descriptor declares `NoCopy` with the reason, and `OnCommit` refuses a commit that carries no upload of the format (chosen) | No file in a channel without its record; the refusal names the reason | No copy between channels |
 | (b) The copy reads the file again in `OnCommit` | Copies work | A read of the blob inside the commit's transaction; the reader's deadline inside a database lock |
 
-**Choice:** (a). **Applied in the spec:** R-CONDA-001's descriptor table; H-4102.
+**Choice:** (a). **Applied in the spec:** R-CONDA-001's descriptor table, until Q-CONDA-60770.
 
 ### Q-CONDA-39 · The remote's catalogue, its delivery rules and its probe land with its read path
 
@@ -3151,6 +3171,41 @@ The decision is about what Quader sends by itself. The headers a person writes o
 
 **Applied in the spec:** R-CONDA-016, H-4048.
 
+### Q-CONDA-60770 · A copy is an upload by another road: the files' rows are copied in the database, and its shards' memory is taken at once or not at all
+
+Status: **Decided by the development agent on 2026-12-29** (package GAP-60) — selected from the options below; it stands until the owner
+objects. It supersedes Q-CONDA-38. **Built:** `OnItemsCopied` of [copy.go](../../../internal/formats/conda/copy.go), `CondaCopyRecords` of
+[conda.sql](../../../internal/meta/postgres/queries/conda.sql), `ChargeNow` of [workmem.go](../../../internal/workmem/workmem.go).
+
+Context: the platform links a copy's files to the stored content and runs the target's copier in the copy's transaction (R-STOR-019,
+[Q-STOR-741](../storage.md#q-stor-741--a-copied-items-format-rows-are-written-by-the-targets-format-from-the-sources-rows-decided-there-as-a-publish)).
+A conda file needs its record and its name's shard there. Since Q-CONDA-52490 the source's row holds all that was read of the file, so
+Q-CONDA-38's reason, a read of the content inside the transaction, is gone. The shard's memory remains: an upload charges it before its
+transaction (Q-CONDA-20050), and a copier runs only inside one.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The copier copies the rows by one statement, writes each shard once, and takes the shard's charge without waiting: without room the copy answers `503 server_busy` (chosen)** | No byte read, no record held in the replica but the name's own for its shard; the guard sees the memory; no transaction waits for it | A copy on a replica at its limit is refused at once, where an upload waits a moment for room |
+| (b) The charge waits inside the transaction | Fewer refusals | A connection and the target's revision row are held meanwhile, which every commit of the repository waits for (Q-CONDA-20050) |
+| (c) The platform asks the format for the charge before the transaction | A copy waits as an upload does | A new hook of the contract for one format, answered from rows that may have changed when the transaction begins |
+| (d) No charge, as a deletion | Nothing to build | A copy of a version of many subdirs writes many shards unseen by the guard |
+
+**Choice:** (a).
+
+- **The version tells what the source's tells.** The rows are stored in the order the source stored them, a microsecond apart, so the file
+  whose facts speak for the version (Q-CONDA-52490) is the same one. The attributes come from the target's own rows, never from the source's
+  version, so a file the copy left out tells nothing.
+- **A file without a live record in the source**, or one of other bytes, refuses the version (`409 conflict`): what an index would list of
+  it is not known.
+- **The mark `conda.unverified` stays** (Q-CONDA-41). The platform carries a file's `conda.*` properties to the target; nothing checked the
+  file since its remote stored it.
+- **An overwrite changes no file.** A copy that asks to replace what the target holds is refused as an upload of other bytes is (Q-CONDA-6).
+- **A refusal says why in the reader's words.** `conda_file_exists` and `conda_name_full` are codes of the API's list of a copy's refusals
+  (`CopyCode`), each with a sentence of the copy dialog; `server_busy` ends the whole copy and refuses no single version.
+- **A job charges nothing** (H-5207): it has no request.
+
+**Applied in the spec:** R-CONDA-001, R-CONDA-004, R-CONDA-008, R-CONDA-010, Q-CONDA-38; closes the gap of the refused copy; H-5207.
+
 ### Q-CONDA-60790 · Four members of a record are checked by their content at the upload, and a form Quader does not read whole passes
 
 Status: **Decided by the development agent on 2026-12-29** (package GAP-95) — selected from the options below; it stands until the owner
@@ -3264,12 +3319,6 @@ Live with CONDA-6. Each commit raises the repository's row of `conda_index_revis
 end of its transaction, so two commits of one repository run one after the other for that part; commits of one name already did. What
 makes it real: a pipeline that publishes many files to one channel at once; each commit's transaction holds the row for milliseconds [I].
 
-### H-4102 · A copy or a move into a Conda repository is refused
-
-Component: the descriptor's `NoCopy` (Q-CONDA-38). Subject: a user who copies a file from one channel to another, or promotes it. Live
-with CONDA-6. The copy is refused with the reason; the file is published to the target by `PUT` instead. What makes it real: a promotion
-flow from a staging channel to a release channel.
-
 ### H-4103 · A channel whose classic index names a `base_url` is not served to a client without shards
 
 Component: the remote's classic index and shards (R-CONDA-012, R-CONDA-013, Q-CONDA-43, Q-CONDA-80). Subject: an upstream whose
@@ -3282,8 +3331,8 @@ wheels, or one on another server that passes on such a member of an uploaded pac
 
 ### H-4110 · A name the upstream lists only in a subdir Quader does not ask for is not found by the shadowing check
 
-Component: the shadowing check (R-CONDA-016, Q-CONDA-8170). Subject: a local member's first publish of a name, or a restore from the trash
-can that gives it its first version again (compared as a publish of its first file,
+Component: the shadowing check (R-CONDA-016, Q-CONDA-8170). Subject: a local member's first publish of a name, or a copy or a restore from
+the trash can that gives it its first version (compared as a publish of its first file,
 [Q-STOR-8240](../storage.md#q-stor-8240--a-restore-and-a-copy-hand-the-shadowing-check-the-path-they-store)), where a remote member's
 upstream lists the name only in a subdir other than `noarch`, the six platforms of the catalogue and the upload's own and the remote has not
 stored that subdir's index; and a configuration change that puts a local member in front of a remote one (Q-REPO-502), the change that
@@ -3296,12 +3345,12 @@ no client through the remote yet; or a remote that was disabled while it had sto
 
 ### H-5208 · A channel whose host answers `401` or `403` for a subdir it lacks leaves every first publish of a name undetermined
 
-Component: the shadowing check (R-CONDA-016, Q-CONDA-8240). Subject: a first publish of a name, or a restore from the trash can of its first
-version, by a caller with `deploy` and without `manage` into a local member that stands beside a remote member whose upstream answers `401`
+Component: the shadowing check (R-CONDA-016, Q-CONDA-8240). Subject: a first publish of a name, or a copy or a restore from the trash can of
+its first version, by a caller with `deploy` and without `manage` into a local member that stands beside a remote member whose upstream answers `401`
 or `403`, not `404`, for the indexes of one of `noarch`, the six platforms of the catalogue or the upload's own subdir. Live with CONDA-10,
 which lets a virtual repository list Conda members. The subdir stays undetermined: the publish of a name that no stored index lists and that
-the remote's delivery rules deliver is `503 shadow_check_unavailable` at every try, and a restore is skipped with the same code and stays in
-the trash can. The package is not stored, and no name the remote delivers passes uncompared. A holder of `manage` uploads the name, or
+the remote's delivery rules deliver is `503 shadow_check_unavailable` at every try; a copy is refused with the same code, and a restore is
+skipped with it and stays in the trash can. The package is not stored, and no name the remote delivers passes uncompared. A holder of `manage` uploads the name, or
 claims it, and later versions of a name the repository holds ask nothing. What makes it real: a channel whose host answers a missing file
 with `403` and that does not build for all six platforms. What would end it: a remote that names the subdirs of its channel.
 
@@ -3394,3 +3443,11 @@ repository; each touched name's shard is written again in its transaction, one a
 **Dormant**: the heap gate sees the memory one garbage collection late, and the names of public channels are small. What makes it real:
 whoever may delete files of several names near the bound does so at once. The hook runs inside the item store's
 transaction, where a wait for memory would hold a connection.
+
+### H-5207 · A copy that runs as a job writes its shards outside the memory guard
+
+Component: `chargeCopy` of [copy.go](../../../internal/formats/conda/copy.go) (R-CONDA-001, Q-CONDA-60770). Subject: a copy or a move of more
+files than `storage.delete.max_sync_items`, or one out of a remote a worker has to ask, which runs as the job `items-copy` or `items-move`.
+**Dormant**: a job has no request whose memory the guard counts; its versions are written one after the other, each shard at most what
+R-CONDA-008 lets a name hold, so one job holds one shard at a time. What makes it real: several such jobs at once of names near the bound on
+one worker.

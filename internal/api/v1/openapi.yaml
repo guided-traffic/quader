@@ -38582,6 +38582,8 @@ components:
             - composer_version_exists
             - conan_not_cached
             - conan_recipe_missing
+            - conda_file_exists
+            - conda_name_full
             - cran_name_taken
             - cran_version_exists
             - deb_distribution_required

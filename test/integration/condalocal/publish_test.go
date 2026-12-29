@@ -270,6 +270,10 @@ func TestR_CONDA_002_R_CONDA_008_To_R_CONDA_011_AChannelOfOneRepository(t *testi
 		}
 		summary("the last file restored", "Built last.")
 	})
+	t.Run("R_CONDA_001 a version is copied and moved into another channel", func(t *testing.T) {
+		e := e.at(t)
+		copyAndMove(t, e)
+	})
 	t.Run("R_REPO_002 the format list names the subdirs a key cannot be, and a create of one is refused with the same reason", func(t *testing.T) {
 		e := e.at(t)
 		l := e.st.Do(e.r, http.MethodGet, "/api/v1/formats", e.tokC, nil)

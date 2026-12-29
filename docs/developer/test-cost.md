@@ -9177,3 +9177,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/formats/conda` | `TestR_CONDA_005_TheContentOfAMemberIsCheckedAtTheUploadAlone` | 0.01 s with the race detector | one package of under 1 KB | none measurable |
 
 No integration, client or end-to-end case; the run over the public indexes was a measurement and is no test. With 25 formats nothing grows.
+
+## 487. What the copy of a Conda version adds (GAP-60, 2026-12-29)
+
+A copy and a move into a local Conda repository ([conda.md](../spec/formats/conda.md) Q-CONDA-60770). Measured on the development machine
+(`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conda` | `TestR_CONDA_001_ACopyIsListedAsItsUploadWouldBe`, `TestR_CONDA_009_ACopyIsRefusedWhereAnUploadIs` (five cases), `TestR_CONDA_008_ACopysShardIsCharged`; the kit's check 31, no longer skipped | 0.02 s together, 0.1 s with the race detector | at most four packages of under a kilobyte a case | none measurable |
+| Unit, `internal/httpserver` | one case more in `TestR_ARCH_005_WorkMemoryIsChargedToTheGuard` | under 0.01 s | numbers | none measurable |
+| Integration, `condalocal` | one case more: three publishes, a copy, a move | 0.5 s | three packages of under a kilobyte | `integration` that much |
+| Integration, `condaremote` | one case more: a copy of a stored file | 0.1 s | one package of under a kilobyte | `integration` that much |
+
+No client and no end-to-end case. With 25 formats nothing grows: the copy engine is tested once, and a format adds its own copier's cases.

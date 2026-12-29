@@ -113,8 +113,8 @@ func plainDoc(t *testing.T, name string, body []byte) []byte {
 }
 
 // Integration, area condaremote: one installation, six remotes over the stub (a channel with shards and its bases on a CDN host, the same
-// again under delivery rules and once unread, one without shards, one without a .zst, one that names another channel), twelve packages of
-// 600 to 900 bytes (R-CONDA-012 to R-CONDA-015). The stub's counts show each document and shard asked once, a revalidation with the
+// again under delivery rules and once unread, one without shards, one without a .zst, one that names another channel) and a local channel for a copy, twelve
+// packages of 600 to 900 bytes (R-CONDA-012 to R-CONDA-015). The stub's counts show each document and shard asked once, a revalidation with the
 // stored ETag, and nothing asked for a refused file; the items show what a refusal leaves unstored. A caller who may read one name gets
 // that name's indexes and shards only (R-CONDA-015), and the shadowing check reads the stored indexes without asking the upstream
 // (R-CONDA-016).
@@ -133,6 +133,7 @@ func TestR_CONDA_012_ARemoteServesAnUpstreamChannel(t *testing.T) {
 	e.repo("conda-related", "related", nil)
 	e.repo("conda-rules", "main", nil)
 	e.repo("conda-fresh", "main", nil)
+	e.st.Repository("conda-kept", "local", "conda", "")
 	e.st.DeliveryRule("conda-rules", testenv.VersionRule(hello10.Name, hello10.Version, "block"))
 	e.st.DeliveryRule("conda-rules", testenv.PackageRule(tool.Name, "block"))
 	narrow, sameGrant := e.narrowed(hello10.Name, "conda-remote", "conda-fresh", "conda-related")
@@ -233,6 +234,25 @@ func TestR_CONDA_012_ARemoteServesAnUpstreamChannel(t *testing.T) {
 		if v := e.st.Text(`SELECT p.value FROM item_properties p JOIN items i ON i.id = p.item_id
 			WHERE i.repo_id = $1 AND i.path = $2 AND p.key = 'conda.unverified'`, e.repoID("conda-remote"), file(loose)); v != "true" {
 			t.Errorf("the unlisted file's mark is %q, want true", v)
+		}
+	})
+
+	t.Run("R_CONDA_001 a copy into a local channel keeps the mark and claims no name", func(t *testing.T) {
+		e := e.at(t)
+		a := e.st.Do(e.r, http.MethodPost, "/api/v1/projects/"+project+"/repositories/conda-remote/packages/"+loose.Name+"/versions/"+loose.Version+"/copy",
+			e.admin, map[string]any{"target": project + "/conda-kept"})
+		if a.Status != http.StatusOK {
+			t.Fatalf("the copy: %d %s", a.Status, snippet(a.Body))
+		}
+		if got := classicFiles(t, e.get("conda-kept", strings.Split(file(loose), "/")[0]+"/repodata.json")); !slices.Equal(got, []string{condatest.FileName(loose)}) {
+			t.Errorf("the local channel lists %v", got)
+		}
+		if n := e.st.Number(`SELECT count(*) FROM item_properties p JOIN items i ON i.id = p.item_id
+			WHERE i.repo_id = $1 AND i.path = $2 AND p.key = 'conda.unverified' AND p.value = 'true'`, e.repoID("conda-kept"), file(loose)); n != 1 {
+			t.Errorf("%d marks on the copied file, want 1", n)
+		}
+		if n := e.st.Number(`SELECT claims_version FROM repositories WHERE id = $1`, e.repoID("conda-kept")); n != 1 {
+			t.Errorf("the copy of an upstream's version changed the target's claims: version %d, want a new repository's 1", n)
 		}
 	})
 
