@@ -5,6 +5,15 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-29 · A remote does not tell Anaconda that its terms were accepted
+
+The question was whether a remote of Anaconda's channels, whose terms somebody confirmed in Quader, sends Anaconda the header
+that says they were accepted (GAP-79b of [the gaps plan](plans/gaps-plan.md#gap-79--preset-headers)). The options put to him:
+(1) nothing is sent; (2) every such remote sends it, and the confirmation is stored with the repository; (3) the same, only
+where an administrator switches it on in the remote's advanced settings. The owner: "Option 1 · Nichts senden". Nothing is
+built, and [H-4048](../spec/formats/conda.md#h-4048--anacondas-acceptance-header-does-not-reach-anaconda-through-a-remote) stays
+with that said. If Anaconda comes to require the header, (3) is what is built. The pages follow with the next chain.
+
 ## 2026-12-27 · Every view is released until 2027-01-04
 
 The renders of two packages waited for his look (GAP-100 and SRF-ANCHOREXPIRY-1). The owner: "Alle UI-Ansichten freigeben bis
