@@ -9559,3 +9559,15 @@ the change log, not a measurement [J].
 | Integration, `identity`, `bastionreg` | an assertion more in the tests of a declared SCIM token, a declared Bastion token and a key registered again: a value refused before it was stored is accepted afterwards | estimated: at most one poll of the change log (1 s by default) for each value a waiting assertion covers | none | `integration` a few seconds at most, estimated |
 
 No client and no end-to-end case. With 25 formats nothing grows.
+
+## 513. What reading the other index of a folder adds (SRF-INDEXFORMREFUSED-1, 2026-12-29)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conda`, `internal/formats/apk`, `internal/formats` | a form of the index refused: the gate, a client's request, a virtual's member, the catalogue, the note and its end; a refused folder beside a read one, for a name asked for and for a mirror pass | 0.7 s | one to six packages of under a kilobyte | none measurable |
+| Unit, `internal/proxy`, `internal/formathost` | the mark of a `403`, through `Metadata` and the catalogue's `Document`; a refused subdir beside a read one; the one request for a stale copy, seventeen cases of two formats | 0.5 s | indexes of under 200 bytes | none measurable |
+| Integration, `condaremote` | two subtests: a channel that answers `403` for the indexes it does not have, and a search of it once the stored index is past its period | 0.4 s | two packages of under a kilobyte | `integration` about 0.4 s |
+
+No client and no end-to-end case. With 25 formats the same: Alpine has no integration case, since the engine's part is shown once.

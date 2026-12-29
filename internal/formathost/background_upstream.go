@@ -238,6 +238,17 @@ func (b *backgroundUpstream) Document(ctx context.Context, path, variant string)
 	return doc, found, err
 }
 
+var _ discover.Dated = (*backgroundUpstream)(nil)
+
+// DatedDocument implements [discover.Dated] through the window.
+func (b *backgroundUpstream) DatedDocument(ctx context.Context, path, variant string) (doc []byte, found, current bool, err error) {
+	err = b.do(ctx, false, func(c context.Context, u *passUpstream) (e error) {
+		doc, found, current, e = u.DatedDocument(c, path, variant)
+		return e
+	})
+	return doc, found, current, err
+}
+
 // Artifact implements [discover.Upstream] through the window.
 func (b *backgroundUpstream) Artifact(ctx context.Context, path string, max int64) (body []byte, found bool, err error) {
 	err = b.do(ctx, false, func(c context.Context, u *passUpstream) (e error) {
@@ -305,11 +316,11 @@ func (b *backgroundUpstream) DetectedDocument(ctx context.Context, path, variant
 // DetectStored reads the stored document with no request and outside the run's window, and detects it again: the run of a remote
 // whose fetch is switched off asks the upstream nothing and still attaches what a client's read stored.
 func (b *backgroundUpstream) DetectStored(ctx context.Context, path, variant string) ([]byte, bool, error) {
-	doc, body, found, err := b.now().storedDocument(ctx, path, variant)
-	if err != nil || !found {
+	d, err := b.now().storedDocument(ctx, path, variant)
+	if err != nil || !d.found {
 		return nil, false, err
 	}
-	return body, true, b.now().detectAgain(ctx, path, variant, doc, body)
+	return d.body, true, b.now().detectAgain(ctx, path, variant, d.doc, d.body)
 }
 
 // detectAgain records what a stored document carries, as its fill's hook did (adapter.DocumentStored), in a transaction of its own: a

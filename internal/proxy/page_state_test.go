@@ -53,6 +53,11 @@ func TestR_REPO_027_ThePageStateSaysWhetherAScreenRenewsThePage(t *testing.T) {
 			if stored != c.stored || current != c.current {
 				t.Fatalf("stored, current = %v, %v; want %v, %v", stored, current, c.stored, c.current)
 			}
+			if c.stored {
+				if d := e.viewedDocument(Request{Remote: Remote{id: 7}, Path: "simple/six", Mode: CacheView}, time.Time{}, c.en); d.Outdated == c.current {
+					t.Errorf("answered from storage alone it is outdated %t, want %t", d.Outdated, !c.current)
+				}
+			}
 		})
 	}
 	// Through the store: a page no entry holds is not stored, and the read asks nobody.

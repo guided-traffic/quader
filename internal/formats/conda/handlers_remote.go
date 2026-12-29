@@ -49,7 +49,7 @@ func (f *Format) handleRemoteShardIndex(ctx context.Context, rq *formats.Request
 	if err != nil {
 		return err
 	}
-	s, err := indexDoc(ctx, rq, cp.subdir)
+	s, err := f.indexDoc(ctx, rq, cp.subdir)
 	if err != nil {
 		return err
 	}
@@ -121,7 +121,7 @@ func (s served) absent() bool { return s.doc.Status.Negative || s.doc.Bytes == n
 // servedIndex is a remote's shard index of a subdir as it serves it to a caller who reads every package (R-CONDA-012, R-CONDA-015): the
 // stored upstream document (indexDoc) and its rendition (indexBody).
 func (f *Format) servedIndex(ctx context.Context, rq *formats.Request, subdir string) (served, error) {
-	s, err := indexDoc(ctx, rq, subdir)
+	s, err := f.indexDoc(ctx, rq, subdir)
 	if err != nil || s.absent() {
 		return s, err
 	}
@@ -130,9 +130,9 @@ func (f *Format) servedIndex(ctx context.Context, rq *formats.Request, subdir st
 }
 
 // indexDoc is the stored upstream shard index of a subdir and the key of its rendition: the document's digest and the rules' fingerprint.
-func indexDoc(ctx context.Context, rq *formats.Request, subdir string) (served, error) {
+func (f *Format) indexDoc(ctx context.Context, rq *formats.Request, subdir string) (served, error) {
 	p := subdir + "/" + FileShardIndex
-	doc, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: p}, "")
+	doc, err := f.shardIndexDoc(ctx, rq, subdir, needCurrent)
 	if err != nil {
 		return served{}, err
 	}
@@ -184,7 +184,8 @@ func filterIndex(body []byte, filter nameFilter) ([]byte, error) {
 
 // handleRemoteRepodata is GET and HEAD of `<subdir>/repodata.json` and `.json.zst` of a remote (R-CONDA-013, Q-CONDA-9): the upstream's
 // repodata.json.zst stored once, `.zst` served as stored and repodata.json decompressed while it is sent, never whole in memory. An
-// upstream without a .zst is asked for repodata.json, which is served as stored; its .zst is then 404. An upstream without either is 404.
+// upstream without a .zst is asked for repodata.json, which is served as stored; its .zst is then 404, as is one it refuses while another
+// index of the subdir is read (classicDoc). An upstream without either is 404.
 // An index that names other channels is served without that member (serveClassic). Under delivery rules the remote's build is served
 // (R-CONDA-018, handlers_built.go). A caller whose read depends on the package gets either filtered (kept.go).
 func (f *Format) handleRemoteRepodata(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
@@ -197,7 +198,7 @@ func (f *Format) handleRemoteRepodata(ctx context.Context, rq *formats.Request, 
 		return err
 	}
 	wantZst := cp.kind == kindRepodataZst
-	doc, storedZst, err := classicDoc(ctx, rq, cp.subdir, wantZst)
+	doc, storedZst, err := f.classicDoc(ctx, rq, cp.subdir, wantZst)
 	if err != nil {
 		return err
 	}

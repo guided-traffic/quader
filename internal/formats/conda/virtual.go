@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/conda/rows"
 	"github.com/guided-traffic/quader/internal/formats/searchguard"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	"github.com/guided-traffic/quader/internal/workmem"
@@ -80,7 +81,8 @@ const (
 	heldShards uint8 = iota + 1
 	// heldClassic: a remote whose upstream has the subdir's classic index and no shard index.
 	heldClassic
-	// heldNone: a remote whose upstream has neither, an empty subdir; or a remote member that was left out.
+	// heldNone: a remote whose upstream has neither, an empty subdir, or refuses both beside a subdir it serves; or a remote member that
+	// was left out.
 	heldNone
 )
 
@@ -247,28 +249,44 @@ func (f *Format) virtualMembers(ctx context.Context, rq *formats.Request, plan *
 
 // readHeld reads what a remote member holds of the subdir and of noarch through its engine (fresh, revalidated or fetched for a caller who
 // may fill it, what it stored for another). A member whose upstream fails with nothing stored is left out; a caller who may not fill it
-// sees what it stored, and nothing where it stored nothing.
+// sees what it stored, and nothing where it stored nothing. A subdir whose every index the upstream refuses is empty where the other one is
+// read (discover.Folders, Q-CONDA-69390); else the refusal is the member's failure.
 func (f *Format) readHeld(ctx context.Context, m *vmember, subdir string) error {
 	subs := []string{subdir}
 	if subdir != noarch {
 		subs = append(subs, noarch)
 	}
+	leave := func(err error) error {
+		if ctx.Err() != nil || !errs.IsMemberFailure(err) {
+			return err
+		}
+		m.failure, m.sub, m.arch = err, vheld{how: heldNone}, vheld{}
+		return nil
+	}
+	var read discover.Folders
 	for i, s := range subs {
 		h, err := f.held(ctx, m.mrq, s)
 		switch {
-		case err != nil && ctx.Err() == nil && errs.IsMemberFailure(err):
-			m.failure, m.sub, m.arch = err, vheld{how: heldNone}, vheld{}
-			return nil
+		case read.Hold(err):
+			h = vheld{how: heldNone}
 		case err != nil:
-			return err
-		case i == 0:
+			return leave(err)
+		}
+		read.Read(h.current())
+		if i == 0 {
 			m.sub = h
-		default:
+		} else {
 			m.arch = h
 		}
 	}
+	if err := read.Err(); err != nil {
+		return leave(err)
+	}
 	return nil
 }
+
+// current reports whether an index the member holds of the subdir is the upstream's within its period.
+func (h vheld) current() bool { return h.index.doc.Current() || h.classic.Current() }
 
 // held is what a remote holds of one subdir: its shard index, else its classic index, else nothing.
 func (f *Format) held(ctx context.Context, mrq *formats.Request, subdir string) (vheld, error) {
@@ -279,7 +297,7 @@ func (f *Format) held(ctx context.Context, mrq *formats.Request, subdir string) 
 	if s.doc != nil && !s.doc.Status.Negative && s.body != nil {
 		return vheld{how: heldShards, index: s}, nil
 	}
-	doc, zst, err := classicDoc(ctx, mrq, subdir, false)
+	doc, zst, err := f.classicDoc(ctx, mrq, subdir, false)
 	if err := noFill(err); err != nil {
 		return vheld{}, err
 	}

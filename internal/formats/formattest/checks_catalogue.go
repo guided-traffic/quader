@@ -48,6 +48,8 @@ type CatalogueCase struct {
 	// 404. Documents are the repository's metadata documents by path, or by path, NUL and variant; a path not in the map is not there.
 	Answers   map[string]CannedAnswer
 	Documents map[string][]byte
+	// Refused are the errors a document's path answers in place of its document, as the engine answers an upstream's refusal.
+	Refused map[string]error
 	// Search is the text of the search case, Level the path of the level case ([] for the root), Package the name the lookup reads (at
 	// least two versions) and Absent a name the upstream does not have. Malformed is a name of no shape the lookup reads, "" for none
 	// (R-CUR-029).
@@ -92,6 +94,7 @@ type fakeCatalogueUpstream struct {
 	settings json.RawMessage
 	answers  map[string]CannedAnswer
 	docs     map[string][]byte
+	refused  map[string]error
 	repoID   int64
 	// bound is the largest body it hands over; a larger one fails with catalogue_answer_too_large, as the catalogue's upstream does.
 	bound int64
@@ -105,6 +108,7 @@ var (
 	_ discover.Upstream       = (*fakeCatalogueUpstream)(nil)
 	_ discover.Header         = (*fakeCatalogueUpstream)(nil)
 	_ discover.RepositoryIDer = (*fakeCatalogueUpstream)(nil)
+	_ discover.Dated          = (*fakeCatalogueUpstream)(nil)
 )
 
 func (u *fakeCatalogueUpstream) Base() *url.URL            { b := *u.base; return &b }
@@ -155,6 +159,9 @@ func (u *fakeCatalogueUpstream) Document(_ context.Context, path, variant string
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	u.reads++
+	if err := u.refused[path]; err != nil {
+		return nil, false, err
+	}
 	d, ok := u.docs[path+"\x00"+variant]
 	if !ok {
 		d, ok = u.docs[path]
@@ -166,6 +173,12 @@ func (u *fakeCatalogueUpstream) Document(_ context.Context, path, variant string
 		return nil, false, u.tooLarge()
 	}
 	return d, true, nil
+}
+
+// DatedDocument implements [discover.Dated]: a document is the upstream's answer to this read.
+func (u *fakeCatalogueUpstream) DatedDocument(ctx context.Context, path, variant string) ([]byte, bool, bool, error) {
+	doc, found, err := u.Document(ctx, path, variant)
+	return doc, found, found, err
 }
 
 func (*fakeCatalogueUpstream) Artifact(context.Context, string, int64) ([]byte, bool, error) {
@@ -208,7 +221,7 @@ func (r *run) newCatalogueUpstream(c CatalogueCase, bound int64) (*fakeCatalogue
 	if err != nil || base.Host == "" {
 		return nil, fmt.Errorf("the base %q is no URL", c.Base)
 	}
-	return &fakeCatalogueUpstream{base: base, settings: c.Settings, answers: c.Answers, docs: c.Documents, repoID: 1, bound: bound}, nil
+	return &fakeCatalogueUpstream{base: base, settings: c.Settings, answers: c.Answers, docs: c.Documents, refused: c.Refused, repoID: 1, bound: bound}, nil
 }
 
 // catalogueCase runs the calls of one case.

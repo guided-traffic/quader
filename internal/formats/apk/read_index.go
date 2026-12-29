@@ -1,6 +1,7 @@
 package apk
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"net/url"
@@ -21,7 +22,7 @@ import (
 //
 //	IndexLevel(["latest-stable","main","x86_64"]) or (["latest-stable/main/x86_64"]) ─▶ "latest-stable/main/x86_64"
 //	IndexLevel(["x86_64"]) ─▶ "x86_64", of a remote whose address ends at a repository
-//	ReadIndex(subject) ─▶ APKINDEX.tar.gz, else Packages.adb, else packages.adb: the first the upstream has, verified and parsed by the fill
+//	ReadIndex(subject) ─▶ APKINDEX.tar.gz, else Packages.adb, else packages.adb: the first the upstream serves, verified and parsed by the fill
 //	unreadIndexes ─▶ Alpine: latest-stable/main/x86_64, latest-stable/community/x86_64, each until it is stored
 
 var _ formats.IndexReader = remoteAdapter{}
@@ -56,12 +57,17 @@ func (a remoteAdapter) ReadIndex(ctx context.Context, u discover.Upstream, subje
 	if err != nil {
 		return 0, 0, 0, err
 	}
+	var refusal error
 	for _, ix := range directoryIndexes(dir) {
 		before, had, err := st.RemoteIndex(ctx, nil, repoID, ix)
 		if err != nil {
 			return 0, 0, 0, err
 		}
 		doc, found, err := u.Document(ctx, ix, "")
+		if errs.IsUpstreamForbidden(err) {
+			refusal = cmp.Or(refusal, err)
+			continue
+		}
 		if err != nil {
 			return 0, 0, 0, err
 		}
@@ -76,6 +82,9 @@ func (a remoteAdapter) ReadIndex(ctx context.Context, u discover.Upstream, subje
 			return 1, 1, int64(len(doc)), nil
 		}
 		return 1, 0, 0, nil
+	}
+	if refusal != nil {
+		return 0, 0, 0, refusal
 	}
 	return 0, 0, 0, errs.E(errs.NotFound, errs.CodeNotFound, "The upstream has no index in "+dir+": neither "+IndexV2+", "+IndexV3+" nor "+
 		IndexOpenWrt+".")

@@ -256,6 +256,7 @@ const FACTS: Readonly<Record<string, string>> = {
   leftOut: $localize`:@@conntest.fact.left-out:Entries left out`,
   packageFile: $localize`:@@conntest.fact.package-file:Package file asked`,
   shardIndex: $localize`:@@conntest.fact.shard-index:Shard index`,
+  shardIndexStatus: $localize`:@@conntest.fact.shard-index-status:Answer for the shard index`,
   shardsHost: $localize`:@@conntest.fact.shards-host:Package lists on`,
   filesHost: $localize`:@@conntest.fact.files-host:Package files on`,
   fileHost: $localize`:@@conntest.fact.file-host:File served from`,

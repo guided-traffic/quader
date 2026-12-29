@@ -107,6 +107,14 @@ func TestR_CONDA_013_AStoredDocumentIsReadAsAStream(t *testing.T) {
 		}
 	})
 
+	t.Run("the document has the upstream's validators of the stored copy", func(t *testing.T) {
+		dated := en
+		dated.ETag, dated.LastModified = `"1"`, time.Unix(1, 0)
+		if d := newEngine(&generatedBlobs{size: size}).document(dated, CacheStatus{}); d.ETag != dated.ETag || !d.LastModified.Equal(dated.LastModified) {
+			t.Errorf("ETag %q, Last-Modified %v", d.ETag, d.LastModified)
+		}
+	})
+
 	t.Run("a read that breaks after the first byte fails with the stored object's error", func(t *testing.T) {
 		e := newEngine(&generatedBlobs{size: size, fail: blob.ErrCorrupt})
 		rc, err := e.document(en, CacheStatus{}).Open(context.Background())

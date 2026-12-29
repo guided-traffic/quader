@@ -42,6 +42,8 @@ type Format struct {
 	routes []formats.Route
 	// port is the data port the composition root bound (Bind): the catalogue and the mirror are handed an upstream and no Host.
 	port atomic.Pointer[portBox]
+	// refused are the indexes of a directory the upstreams refuse while they serve another (remote.go, Q-APK-61900).
+	refused formats.RefusedForms
 }
 
 var _ formats.Format = (*Format)(nil)

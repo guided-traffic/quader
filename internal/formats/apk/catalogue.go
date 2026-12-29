@@ -1,6 +1,7 @@
 package apk
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"strings"
@@ -51,39 +52,54 @@ func (a remoteAdapter) passPort(u discover.Upstream) (Store, int64, error) {
 }
 
 // readDirectories reads the indexes of apk.mirror.directories through u, so that their fills write the rows; an index the upstream
-// does not have is skipped. It returns the directories, none when the settings name none.
-func readDirectories(ctx context.Context, u discover.Upstream) ([]string, error) {
-	dirs := SettingsOf(u.Settings()).MirrorDirectories
+// does not have or refuses is skipped, and so is a directory whose every index it refuses, where another directory was read
+// (discover.Folders); else the refusal is the answer. It returns the directories, none when the settings name none, and the refusal of a
+// skipped one: the answer of a mirror pass, and of a question about one name the others do not list.
+func readDirectories(ctx context.Context, u discover.Upstream) (dirs []string, refusal, err error) {
+	dirs = SettingsOf(u.Settings()).MirrorDirectories
+	var read discover.Folders
 	for _, d := range dirs {
+		var ofDir error
+		has := false
 		for _, ix := range directoryIndexes(d) {
-			if _, _, err := u.Document(ctx, ix, ""); err != nil && !isNotFound(err) {
-				return nil, err
+			_, found, err := read.Document(ctx, u, ix)
+			switch {
+			case errs.IsUpstreamForbidden(err):
+				ofDir = cmp.Or(ofDir, err)
+			case err != nil && !isNotFound(err):
+				return nil, nil, err
 			}
+			has = has || found
+		}
+		if !has {
+			read.Hold(ofDir)
 		}
 	}
-	return dirs, nil
+	if err := read.Settle(ctx, u); err != nil {
+		return nil, nil, err
+	}
+	return dirs, read.Refusal(), nil
 }
 
 // nameRows reads the rows of a name, newest first: of the configured directories when the settings name some, of every stored index
-// otherwise.
-func (a remoteAdapter) nameRows(ctx context.Context, u discover.Upstream, name string) ([]rows.RemoteEntry, error) {
+// otherwise; refusal is that of a directory skipped (readDirectories).
+func (a remoteAdapter) nameRows(ctx context.Context, u discover.Upstream, name string) (es []rows.RemoteEntry, refusal, err error) {
 	if !apkfile.ValidName(name) {
-		return nil, nil
+		return nil, nil, nil
 	}
 	st, repoID, err := a.passPort(u)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	dirs, err := readDirectories(ctx, u)
+	dirs, refusal, err := readDirectories(ctx, u)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	es, err := st.RemoteNameEntries(ctx, repoID, name, dirs)
-	if err != nil {
-		return nil, err
+	if es, err = st.RemoteNameEntries(ctx, repoID, name, dirs); err != nil {
+		return nil, nil, err
 	}
 	sortedByVersion(es)
-	return es, nil
+	return es, refusal, nil
 }
 
 // CatalogueCaps implements [discover.Catalogue]: the directories are the one level (Q-UI-2394), each listing the names of its index.
@@ -113,7 +129,7 @@ func (a remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discov
 		return discover.SearchPage{}, err
 	}
 	if dirs == nil {
-		if dirs, err = readDirectories(ctx, u); err != nil {
+		if dirs, _, err = readDirectories(ctx, u); err != nil {
 			return discover.SearchPage{}, err
 		}
 	}
@@ -204,9 +220,9 @@ func (a remoteAdapter) Children(ctx context.Context, u discover.Upstream, rq dis
 // Package implements [discover.Catalogue]: the versions the stored indexes list of the name, newest first by apk's order (R-APK-005),
 // each once with the size of its file in the first directory that lists it.
 func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name string, rq discover.VersionsRequest) (discover.PackageInfo, error) {
-	es, err := a.nameRows(ctx, u, strings.TrimSpace(name))
-	if err != nil {
-		return discover.PackageInfo{}, err
+	es, refusal, err := a.nameRows(ctx, u, strings.TrimSpace(name))
+	if err != nil || len(es) == 0 && refusal != nil {
+		return discover.PackageInfo{}, cmp.Or(err, refusal)
 	}
 	if len(es) == 0 {
 		// A repository looks no name up: the answer is what the stored indexes list, says whether there are any (Q-CUR-287), and names
@@ -229,7 +245,7 @@ func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name st
 // VersionProbe implements [formats.VersionProber] (remote-curation.md R-CUR-011): the version's file in every directory whose index
 // lists it, one per architecture. A version no stored index lists is not there.
 func (a remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, name, v string) (formats.Probe, bool, error) {
-	es, err := a.nameRows(ctx, u, name)
+	es, refusal, err := a.nameRows(ctx, u, name)
 	if err != nil {
 		return formats.Probe{}, false, err
 	}
@@ -239,5 +255,8 @@ func (a remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, na
 			p.Files = append(p.Files, formats.Path{Path: e.Dir + "/" + FileName(name, v)})
 		}
 	}
-	return p, len(p.Files) > 0, nil
+	if len(p.Files) == 0 {
+		return p, false, refusal
+	}
+	return p, true, nil
 }

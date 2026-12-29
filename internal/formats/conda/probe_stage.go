@@ -24,6 +24,7 @@ import (
 // fill does and holds both places to that rule; it asks a shard where they lie on another host. The other subdirs' indexes are not read.
 //
 //	no shard index (404, 410)                       ─▶ passes: clients read the classic index, whose files lie beside it
+//	refused (403 without Retry-After)               ─▶ passes: the test read noarch/repodata.json with the same credential just before
 //	another answer, or an index conda does not read ─▶ ReasonShardIndexUnreadable
 //	shards or files on a host not allowed           ─▶ ReasonHostNotAllowed, which names the host
 //	shards on a further host                        ─▶ one of them is asked; no 2xx ─▶ ReasonShardAbsent
@@ -64,6 +65,10 @@ func (remoteAdapter) ProbeStage(ctx context.Context, name string, r formats.Prob
 		return formats.ProbeVerdict{Err: err}
 	case a.Status == http.StatusNotFound || a.Status == http.StatusGone:
 		return formats.ProbeVerdict{Facts: []formats.ProbeFact{{Name: "shardIndex", Value: "none"}}}
+	case errs.ForbidsPath(a.Status, a.Header):
+		return formats.ProbeVerdict{Facts: []formats.ProbeFact{
+			{Name: "shardIndex", Value: "none"}, {Name: "shardIndexStatus", Value: strconv.Itoa(a.Status)},
+		}}
 	case a.Status < http.StatusOK || a.Status >= http.StatusMultipleChoices:
 		return formats.ProbeVerdict{Code: ReasonShardIndexUnreadable, Message: a.Address + " answered " + strconv.Itoa(a.Status) +
 			". The remote reads the shard index before every package file, so every download would fail."}

@@ -152,7 +152,7 @@ func (f *Format) filteredShard(ctx context.Context, rq *formats.Request, cp cond
 	if body, ok := rq.Host.Renditions().Get(filteredShardKey(rq, cp.subdir, cp.hash, set)); ok {
 		return body, true, nil
 	}
-	doc, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: cp.subdir + "/" + FileShardIndex}, "")
+	doc, err := f.shardIndexDoc(ctx, rq, cp.subdir, needCurrent)
 	if err != nil {
 		return nil, false, err
 	}

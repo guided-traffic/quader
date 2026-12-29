@@ -22,11 +22,12 @@ import (
 )
 
 // The upstream the catalogue is lent for one call (remote-curation.md R-CUR-008, Q-CUR-13): a discover.Upstream over the remote's client
-// that answers a document from the repository's stored copy (fresh or stale, never revalidated) or reads it from the upstream without
-// storing it (proxy.Engine.Peruse), answers the stored copy alone where a format asks for no more (Held), refuses an artifact, and
-// reaches only the upstream, its extraHosts, the mirror's hosts of the format and the preset's catalogue hosts, the last two without a
-// credential. Every request to the network first spends a unit of the
-// catalogue's budget (Spend), so a stored document costs nothing; a document read twice within the call is read once. A document a
+// that answers a document from the repository's stored copy (fresh or stale, never renewed) or reads it from the upstream without
+// storing it (proxy.Engine.Peruse), asks the upstream once whether it still serves a stale copy where a reading of several folders was
+// refused one (Confirm, formats/conda.md Q-CONDA-69390), answers the stored copy alone where a format asks for no more (Held), refuses an
+// artifact, and reaches only the upstream, its extraHosts, the mirror's hosts of the format and the preset's catalogue hosts, the last
+// two without a credential. Every request to the network first spends a unit of the catalogue's budget (Spend), so a stored document
+// costs nothing; a document read twice within the call is read once. A document a
 // format keeps parsed (discover.Keeping, Q-CUR-296) is read through the engine's keeper, conditionally with the validators of the form
 // kept of it; a list a format gathers page by page (discover.Gathering, Q-CUR-299) is kept there too.
 
@@ -123,8 +124,11 @@ type catalogueUpstream struct {
 }
 
 type memoDocument struct {
-	doc   []byte
-	found bool
+	doc            []byte
+	found, current bool
+	// past says that doc is a stored copy past its period, or invalidated, that the upstream did not delete; validators are the upstream's of it.
+	past       bool
+	validators discover.Validators
 }
 
 var (
@@ -134,6 +138,8 @@ var (
 	_ discover.Keeping        = (*catalogueUpstream)(nil)
 	_ discover.Holding        = (*catalogueUpstream)(nil)
 	_ discover.Gathering      = (*catalogueUpstream)(nil)
+	_ discover.Dated          = (*catalogueUpstream)(nil)
+	_ discover.Confirming     = (*catalogueUpstream)(nil)
 )
 
 // Base implements [discover.Upstream].
@@ -186,40 +192,79 @@ func (c *catalogueUpstream) Head(ctx context.Context, target *url.URL, accept st
 // Document implements [discover.Upstream]: the stored copy, whatever its age, else the upstream's answer, which is not stored. found
 // is false when neither has the document (the upstream answered 404 or 410).
 func (c *catalogueUpstream) Document(ctx context.Context, path, variant string) ([]byte, bool, error) {
+	doc, found, _, err := c.DatedDocument(ctx, path, variant)
+	return doc, found, err
+}
+
+// DatedDocument implements [discover.Dated]: a stored copy past its period, or covered by an invalidation, is served without asking the
+// upstream, so it is not current.
+func (c *catalogueUpstream) DatedDocument(ctx context.Context, path, variant string) (doc []byte, found, current bool, err error) {
 	key := path + "\x00" + variant
 	c.mu.Lock()
 	if d, ok := c.memo[key]; ok {
 		c.mu.Unlock()
-		return d.doc, d.found, nil
+		return d.doc, d.found, d.current, nil
 	}
 	c.mu.Unlock()
 	ctx = context.WithValue(ctx, catalogueFlow{}, true)
-	doc, found, err := c.Held(ctx, path, variant)
+	d, err := c.held(ctx, path, variant)
 	if err != nil {
-		return nil, false, err
+		return nil, false, false, err
 	}
-	if !found {
-		if doc, found, err = c.read(ctx, path, variant); err != nil {
-			return nil, false, err
+	if !d.found {
+		if d.doc, d.found, err = c.read(ctx, path, variant); err != nil {
+			return nil, false, false, err
 		}
+		d.current = d.found
 	}
 	c.mu.Lock()
-	c.memo[key] = memoDocument{doc: doc, found: found}
+	c.memo[key] = d
 	c.mu.Unlock()
-	return doc, found, nil
+	return d.doc, d.found, d.current, nil
+}
+
+// Confirm implements [discover.Confirming]: one request, paid for, with the validators of the smallest copy past its period that this
+// call answered at paths. A copy the upstream deleted is none. The body of a 200 is not read and the stored copy stays what is shown.
+func (c *catalogueUpstream) Confirm(ctx context.Context, paths []string) (bool, error) {
+	var path string
+	var smallest memoDocument
+	c.mu.Lock()
+	for _, p := range paths {
+		if d := c.memo[p+"\x00"]; d.past && (!smallest.past || len(d.doc) < len(smallest.doc)) {
+			path, smallest = p, d
+		}
+	}
+	c.mu.Unlock()
+	if !smallest.past {
+		return false, nil
+	}
+	a, err := c.ask(context.WithValue(ctx, catalogueFlow{}, true), path, "", smallest.validators, true)
+	if errs.IsUpstreamForbidden(err) {
+		return false, nil
+	}
+	return a.Found, err
 }
 
 // Held implements [discover.Holding]: the repository's stored copy, whatever its age, within the catalogue's bound; no request, so it
 // costs nothing and the search guard refuses nothing of it (Q-CUR-280).
 func (c *catalogueUpstream) Held(ctx context.Context, path, variant string) ([]byte, bool, error) {
-	doc, found, err := c.pu.stored(context.WithValue(ctx, catalogueFlow{}, true), path, variant)
+	d, err := c.held(ctx, path, variant)
+	return d.doc, d.found, err
+}
+
+// held is Held with whether the stored copy is within its period and not invalidated, and its validators.
+func (c *catalogueUpstream) held(ctx context.Context, path, variant string) (memoDocument, error) {
+	d, err := c.pu.storedDocument(context.WithValue(ctx, catalogueFlow{}, true), path, variant)
 	switch {
 	case err != nil:
-		return nil, false, catalogueError(c.pu.repo, err)
-	case found && int64(len(doc)) > c.max:
-		return nil, false, tooLargeForCatalogue(c.max)
+		return memoDocument{}, catalogueError(c.pu.repo, err)
+	case !d.found:
+		return memoDocument{}, nil
+	case int64(len(d.body)) > c.max:
+		return memoDocument{}, tooLargeForCatalogue(c.max)
 	}
-	return doc, found, nil
+	current := d.doc.Current() && !d.outdated
+	return memoDocument{doc: d.body, found: true, current: current, past: !current && d.doc.GoneAt.IsZero(), validators: d.validators}, nil
 }
 
 // read reads a document from the upstream without storing it.
@@ -268,6 +313,11 @@ func (c *catalogueUpstream) Gathered(ctx context.Context, key string, step disco
 
 // readIf reads a document from the upstream without storing it, conditionally when v names a validator: a 304 answers Unchanged.
 func (c *catalogueUpstream) readIf(ctx context.Context, path, variant string, v discover.Validators) (discover.KeepAnswer, error) {
+	return c.ask(ctx, path, variant, v, false)
+}
+
+// ask is readIf; with statusOnly the answer has no document.
+func (c *catalogueUpstream) ask(ctx context.Context, path, variant string, v discover.Validators, statusOnly bool) (discover.KeepAnswer, error) {
 	pe, ok := c.pu.m.e.(perusor)
 	if !ok {
 		return discover.KeepAnswer{}, errs.E(errs.NotImplemented, errs.CodeNotImplemented, "This process's remote engine cannot read a document without storing it.")
@@ -284,8 +334,9 @@ func (c *catalogueUpstream) readIf(ctx context.Context, path, variant string, v 
 	caps := formats.RemoteCapabilities(formats.ID(c.pu.repo.Format))
 	res, err := pe.Peruse(ctx, preq, proxy.Get{
 		Max: c.max, MirrorHosts: c.pu.hosts, Ceiling: c.pu.pass.Ceiling, IfNoneMatch: v.ETag, IfModifiedSince: v.LastModified,
-		Auth:     handshakeOf(caps, &c.pu.repo, c.pu.settings, nil, c.pu.data()),
-		Exchange: exchangerOf(caps, &c.pu.repo, c.pu.settings),
+		StatusOnly: statusOnly,
+		Auth:       handshakeOf(caps, &c.pu.repo, c.pu.settings, nil, c.pu.data()),
+		Exchange:   exchangerOf(caps, &c.pu.repo, c.pu.settings),
 	}, c.Document)
 	if err != nil {
 		return discover.KeepAnswer{}, catalogueError(c.pu.repo, err)
@@ -303,7 +354,10 @@ func (c *catalogueUpstream) readIf(ctx context.Context, path, variant string, v 
 		return discover.KeepAnswer{}, nil
 	}
 	var opts []errs.Option
-	if res.Status == http.StatusUnauthorized || res.Status == http.StatusForbidden {
+	switch {
+	case errs.ForbidsPath(res.Status, res.Header):
+		opts = append(opts, errs.WithCause(errors.Join(discover.ErrDocumentRefused, errs.ErrUpstreamForbidden)))
+	case res.Status == http.StatusUnauthorized, res.Status == http.StatusForbidden:
 		opts = append(opts, errs.WithCause(discover.ErrDocumentRefused))
 	}
 	return discover.KeepAnswer{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError,

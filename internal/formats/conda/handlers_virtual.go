@@ -448,7 +448,7 @@ func (f *Format) handleVirtualRepodata(ctx context.Context, rq *formats.Request,
 // it is sent, with a validator for a caller who reads its members whole and none for any other.
 func (f *Format) serveMerged(ctx context.Context, rq *formats.Request, w http.ResponseWriter, cp condaPath, v *vview, reads vreads) error {
 	show := reads.show()
-	members, docs, err := v.classicMembers(ctx, rq, show)
+	members, docs, err := f.classicMembers(ctx, rq, v, show)
 	if err != nil {
 		return err
 	}
@@ -474,7 +474,7 @@ func (f *Format) serveMerged(ctx context.Context, rq *formats.Request, w http.Re
 // classicMembers are the members of the request's merge of the view's subdir: a remote member's classic index looked up through its engine,
 // for this request alone and before any render callers share. docs is the digest of the indexes found, each in its member's place: the names
 // may be chosen by a member's shard index, so the choice's key names no classic index.
-func (v *vview) classicMembers(ctx context.Context, rq *formats.Request, show func(int, string) bool) (ms []repodata.Member, docs [32]byte, err error) {
+func (f *Format) classicMembers(ctx context.Context, rq *formats.Request, v *vview, show func(int, string) bool) (ms []repodata.Member, docs [32]byte, err error) {
 	st, err := hostPort(rq.Host)
 	if err != nil {
 		return nil, docs, err
@@ -484,8 +484,8 @@ func (v *vview) classicMembers(ctx context.Context, rq *formats.Request, show fu
 		var doc *formats.RemoteDocument
 		var zst bool
 		var err error
-		if m.failure == nil { // a member that failed is left out of the merge, as of the shard index
-			doc, zst, err = classicDoc(ctx, m.mrq, v.subdir, false)
+		if m.sub.how != heldNone { // a member that failed, or holds nothing of the subdir, adds nothing, as to the shard index
+			doc, zst, err = f.classicDoc(ctx, m.mrq, v.subdir, false)
 		}
 		if err := noFill(err); err != nil {
 			return nil, err

@@ -70,12 +70,19 @@ func (r *remote) Metadata(ctx context.Context, rq *formats.Request, p formats.Pa
 // MetadataSince implements [formats.RemoteFetcher]: Metadata by the engine's restore bound (Q-NPM-13). The discovery of a pass takes the
 // start of its attempt for it.
 func (r *remote) MetadataSince(ctx context.Context, rq *formats.Request, p formats.Path, variant string, since time.Time) (*formats.RemoteDocument, error) {
+	doc, _, err := r.since(ctx, rq, p, variant, since)
+	return doc, err
+}
+
+// since is MetadataSince with the engine's document, which has the upstream's validators.
+func (r *remote) since(ctx context.Context, rq *formats.Request, p formats.Path, variant string, since time.Time) (*formats.RemoteDocument, *proxy.Document, error) {
 	preq, err := r.request(ctx, rq, p, variant, proxy.Metadata)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	d, _, err := r.e.EnsureCurrent(ctx, preq, since)
-	return r.document(rq, d, err)
+	doc, err := r.document(rq, d, err)
+	return doc, d, err
 }
 
 // artifactFlow marks the context of an artifact's request: the documents the format's gate reads for it are not refused by the delivery

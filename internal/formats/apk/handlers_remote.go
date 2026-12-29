@@ -21,7 +21,7 @@ import (
 // apk_upstream_signature_invalid when the keys do not verify what the upstream serves either. A detached `.adb.asc` is passed through as it
 // came.
 func (f *Format) serveRemoteIndex(ctx context.Context, rq *formats.Request, w http.ResponseWriter, ap apkPath) error {
-	doc, err := rq.Host.Remote().Metadata(ctx, rq, rq.Path, "")
+	doc, err := f.indexForm(ctx, rq, rq.Path)
 	if err == nil && doc.Status.Negative {
 		err = errs.NotFoundBecause("the upstream has no such index", errs.WithHeader("Cache-Status", doc.Status.Header))
 	}

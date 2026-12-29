@@ -17840,6 +17840,28 @@ the format's hook, which closes the cycle.
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-017; [repositories-and-proxy.md](spec/repositories-and-proxy.md)
 R-REPO-011; [formats/rpm.md](spec/formats/rpm.md) Q-RPM-45; [formats/debian.md](spec/formats/debian.md) R-DEB-009.
 
+### ADR-951 · The forms of an index an upstream refuses are noted in one type of the contract
+
+**Status:** Decided by the development agent on 2026-12-29, building package SRF-INDEXFORMREFUSED-1
+([Q-CONDA-69390](spec/formats/conda.md#q-conda-69390--a-refused-form-of-a-subdirs-index-is-passed-over-and-is-missing-only-with-a-proof));
+it stands until the owner objects. An addition: `ContractVersion` stays 40.
+
+**Context.** A Conda subdir and an Alpine directory have an index in more than one form, each at a path of its own. Where the upstream
+refuses one form, both formats read another, answer for the refused one by one rule and must not ask for it at every package file.
+
+**Decision.** `internal/formats` gains the type `RefusedForms` with `Document`, `EachFound` and `Refused`, and `RemoteDocument` the methods
+`Found` and `Current`. A format holds one `RefusedForms`; it reaches the engine through the request's `Host` alone. For a reading of several
+folders `internal/mirror/discover` gains the type `Folders` and two optional interfaces of the upstreams the engine lends: `Dated` says
+whether a document is current, `Confirming` of the catalogue's asks the upstream once whether it still serves a stored copy past its period.
+
+**Consequences.** No interface of the contract changes and no other format is touched. The notes are bounded plain memory of the replica
+(R-ARCH-032), since the `Host` lends a format no cache for facts that are no reading of a stored document.
+`internal/formats/testdata/contract.txt` records the addition. Not chosen: the rule once per format; a memory of every `403` in the engine,
+which would keep a repaired credential refused.
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-032; [formats/conda.md](spec/formats/conda.md) R-CONDA-012, R-CONDA-013,
+R-CONDA-016, R-CONDA-017; [formats/alpine.md](spec/formats/alpine.md) R-APK-015, R-APK-017.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -18406,10 +18428,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-APK
 
-99 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
+100 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
 
 <details>
-<summary>Q-APK: 99 questions</summary>
+<summary>Q-APK: 100 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18512,6 +18534,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-45341](spec/formats/alpine.md#q-apk-45341--the-copies-of-a-merge-are-charged-by-their-sizes-before-they-are-made) | The copies of a merge are charged by their sizes, before they are made | Decided by the development agent on 2026-12-28 | (a). | — |
 | [Q-APK-45390](spec/formats/alpine.md#q-apk-45390--one-table-dates-the-merged-and-the-cut-indexes-for-every-replica) | One table dates the merged and the cut indexes for every replica | Decided by the development agent on 2026-12-28 | (a). | — |
 | [Q-APK-53340](spec/formats/alpine.md#q-apk-53340--a-first-publish-asks-the-upstream-for-its-directorys-index-where-the-remote-stored-none) | A first publish asks the upstream for its directory's index where the remote stored none | Decided by the development agent on 2026-12-28 (package GAP-20) | (a) Where no index of the upload's directory is stored, a probe of each of the directory's indexes (Q-APK-38) in turn; the first that is there is fetched through the remote and stored, and its rows decide | [ADR-940](#adr-940--a-name-server-names-the-indexes-beside-a-published-path), [ADR-945](#adr-945--a-name-server-names-every-index-set-a-publish-has-to-have-read) |
+| [Q-APK-61900](spec/formats/alpine.md#q-apk-61900--a-refused-index-of-a-directory-is-passed-over-and-is-missing-only-with-a-proof) | A refused index of a directory is passed over, and is missing only with a proof | Decided by the development agent on 2026-12-29 (package SRF-INDEXFORMREFUSED-1) | (a) of that decision. | — |
 
 </details>
 
@@ -20553,10 +20576,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONDA
 
-104 questions on [spec/formats/conda.md](spec/formats/conda.md).
+105 questions on [spec/formats/conda.md](spec/formats/conda.md).
 
 <details>
-<summary>Q-CONDA: 104 questions</summary>
+<summary>Q-CONDA: 105 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20664,6 +20687,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-60770](spec/formats/conda.md#q-conda-60770--a-copy-is-an-upload-by-another-road-the-files-rows-are-copied-in-the-database-and-its-shards-memory-is-taken-at-once-or-not-at-all) | A copy is an upload by another road: the files' rows are copied in the database, and its shards' memory is taken at once or not at all | Decided by the development agent on 2026-12-29 | (a). | — |
 | [Q-CONDA-60790](spec/formats/conda.md#q-conda-60790--four-members-of-a-record-are-checked-by-their-content-at-the-upload-and-a-form-quader-does-not-read-whole-passes) | Four members of a record are checked by their content at the upload, and a form Quader does not read whole passes | Decided by the development agent on 2026-12-29 | (a). | — |
 | [Q-CONDA-60830](spec/formats/conda.md#q-conda-60830--a-remote-does-not-tell-anaconda-that-its-terms-were-accepted) | A remote does not tell Anaconda that its terms were accepted | Decided by the owner on 2026-12-29 | (a) Nothing is sent | — |
+| [Q-CONDA-69390](spec/formats/conda.md#q-conda-69390--a-refused-form-of-a-subdirs-index-is-passed-over-and-is-missing-only-with-a-proof) | A refused form of a subdir's index is passed over, and is missing only with a proof | Decided by the development agent on 2026-12-29 (package SRF-INDEXFORMREFUSED-1), selected from the options below | (a) Go on to the subdir's next form after a refusal; a client's request for the refused form is `404` only with the proof that another form of the subdir is read | [ADR-951](#adr-951--the-forms-of-an-index-an-upstream-refuses-are-noted-in-one-type-of-the-contract) |
 
 </details>
 

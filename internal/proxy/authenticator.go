@@ -487,6 +487,12 @@ func (e *Engine) rememberTokenFailure(key tokenKey, err error) {
 // and never the circuit.
 func tokenFailure(treq *http.Request, f failure) *handshakeError {
 	f.host = treq.URL.Hostname()
+	if f.err != nil && errs.IsUpstreamForbidden(f.err) {
+		// The service refused the credential, not the path the client asked the upstream for.
+		c := *f.err
+		c.Err = nil
+		f.err = &c
+	}
 	return &handshakeError{err: f.err, fail: &f}
 }
 

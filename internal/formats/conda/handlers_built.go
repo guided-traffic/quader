@@ -165,7 +165,7 @@ func (f *Format) virtualBuilt(ctx context.Context, rq *formats.Request, v *vview
 			subs = append(subs, noarch)
 		}
 		for _, s := range subs {
-			if _, _, err := classicDoc(ctx, m.mrq, s, false); noFill(err) != nil && !errs.IsMemberFailure(err) {
+			if _, _, err := f.classicDoc(ctx, m.mrq, s, false); noFill(err) != nil && !errs.IsMemberFailure(err) {
 				return rows.Build{}, false, err
 			}
 		}

@@ -607,7 +607,9 @@ Status: **Built** (CONDA-7): [remote.go](../../../internal/formats/conda/remote.
 [remote_fill.go](../../../internal/formats/conda/remote_fill.go), [handlers_remote.go](../../../internal/formats/conda/handlers_remote.go),
 the rewrite of the bases CONDA-5's `RewriteIndexBases` ([shards.go](../../../internal/formats/conda/repodata/shards.go)); the counting stub
 [test/condastub](../../../test/condastub/stub.go) over the channel of [condatest](../../../internal/formats/conda/condatest/channel.go);
-integration `condaremote`, unit `TestR_CONDA_012_*`, the kit's remote checks.
+integration `condaremote`, unit `TestR_CONDA_012_*`, the kit's remote checks. A refused form (SRF-INDEXFORMREFUSED-1): `shardIndexDoc` and
+`classicDoc` of [remote.go](../../../internal/formats/conda/remote.go) over
+[refused_forms.go](../../../internal/formats/refused_forms.go).
 
 A remote's upstream URL is a channel (`https://conda.anaconda.org/conda-forge/`). The remote asks it:
 
@@ -615,7 +617,7 @@ A remote's upstream URL is a channel (`https://conda.anaconda.org/conda-forge/`)
 |---|---|---|
 | `<subdir>/repodata_shards.msgpack.zst` | the same | a metadata document, period R-CONDA-013 |
 | `<subdir>/<hex>.msgpack.zst` | `<shards base><hex>.msgpack.zst` | an item, immutable, its SHA-256 checked to be `<hex>` (`502` and nothing stored otherwise) |
-| `<subdir>/repodata.json` or `.json.zst` | `<subdir>/repodata.json.zst`, after its `404` `<subdir>/repodata.json` | a metadata document (R-CONDA-013) |
+| `<subdir>/repodata.json` or `.json.zst` | `<subdir>/repodata.json.zst`, after its `404` or its refusal `<subdir>/repodata.json` | a metadata document (R-CONDA-013) |
 | `<subdir>/<file>` | `<base><file>` | an item, immutable, checked against its record (R-CONDA-014) |
 | `terms.json` | the same | a metadata document |
 
@@ -633,13 +635,18 @@ A remote's upstream URL is a channel (`https://conda.anaconda.org/conda-forge/`)
   names an address for a file (Q-CONDA-80): its bytes cannot be changed.
 - **One read of the index per replica**: the gate reads the stored shard index once per change and hands the file's base, its shard's
   name and its record to the fetch it lets through (Q-CONDA-40).
+- **A refused form of the index**: where the upstream answers `403` without `Retry-After` for one of a subdir's indexes
+  (`repodata_shards.msgpack.zst`, `repodata.json.zst`), the remote reads the subdir's next one, as after a `404`
+  ([Q-CONDA-69390](#q-conda-69390--a-refused-form-of-a-subdirs-index-is-passed-over-and-is-missing-only-with-a-proof)). A package file is
+  held to the record of the index that was read. The refusal is the answer only if the remote reads none of them.
 - **Package files** never change once stored (R-REPO-041): conda-forge's `max-age=1200` on a file [V-live] is no reason to ask again.
 
 Acceptance criteria:
 
 - Integration (`condaremote`, the counting stub `test/condastub`): two clients' requests for one shard index ask the upstream once; a shard
   whose bytes do not hash to its name `502`, nothing stored; an upstream index with an absolute `base_url` is served with `""` and the
-  file is fetched from the base; a shard fetched once is served after the upstream dropped it.
+  file is fetched from the base; a shard fetched once is served after the upstream dropped it; of a channel that answers `403` for the
+  indexes it does not have, two files are served, each refused index is asked for once, and a client's request for it is `404`.
 - Unit (`conda`, `conda/repodata`): a shard index whose `info` names other channels, as an object or as a value of another kind, is served
   without them, also where both bases are empty already; one that names none is served as stored.
 
@@ -677,7 +684,11 @@ without channel relations (SRF-CONDARELATIONS-1): [relations.go](../../../intern
   `max-age` conda-forge sends [V-live]), then revalidated with the upstream's `ETag` (R-REPO-027); the upstream's `404` is remembered for
   `notFoundTtlSeconds` (default `600`, R-REPO-028); a stored index stays served while the upstream fails (R-REPO-029).
 - **Absence**: the upstream's `404` of a platform subdir's documents is the remote's `404`, an empty subdir; its `404` of
-  `noarch/repodata.json` is the remote's `404` too, which tells conda the URL is no channel, the truth.
+  `noarch/repodata.json` is the remote's `404` too, which tells conda the URL is no channel, the truth. A shard index and
+  `repodata.json.zst` the upstream refuses with `403`, and a shard of a subdir whose shard index it refuses, are the remote's `404` only
+  while another index of the same subdir is stored within its period or was fetched for this request. Else the answer is
+  `502 upstream_auth_failed`. `repodata.json` refused is always that, and so is a refused shard its index names. What was refused with this proof is not asked for again for
+  `notFoundTtlSeconds`, per replica and for the remote's configuration as it stands (Q-CONDA-69390).
 - **What the remote does not ask**: `current_repodata.json`, `.bz2`, `.jlap`, `channeldata.json` and `notices.json` are no routes
   (Q-CONDA-3), so no request for them reaches the upstream. `terms.json` passes through so that conda's terms plugin still sees an
   upstream's terms (Q-CONDA-13).
@@ -696,6 +707,8 @@ Acceptance criteria:
 - Unit (`proxy`): a stored document of 3 MB streams to its digest without being held whole, a read that breaks after its first byte
   fails with the stored object's error, a lost object is `503 content_unavailable` before the first byte
   (`TestR_CONDA_013_AStoredDocumentIsReadAsAStream`).
+- Unit (`conda`): a refused index is `404` while another of the subdir is current, `502` while that one is stale or refused too, and is
+  asked for once per period (`TestR_CONDA_013_ARefusedIndex*`).
 
 ### R-CONDA-014 · Remote: what Quader checks of a file
 Priority: **P2** · Covers: PKG-CONDA-011
@@ -809,8 +822,8 @@ repository, integration `condavirtual` (CONDA-10)).
   `conda_anaconda_terms` for a refusal (`4xx`) of `repo.anaconda.com`, naming Anaconda's terms (Q-CONDA-13); `conda_channel_expected` for
   a web page or another body where a channel's index belongs. A preset's URL gets none: a hint fails the test.
 - **Its stage `index`** (`ProbeStager`, Q-CONDA-20060) then reads `noarch/repodata_shards.msgpack.zst` as a fill does and holds the
-  places the index names (R-CONDA-012) to the remote's hosts. Its facts: `packages`, `shardIndex` (`none`), and `shardsHost` and
-  `filesHost` where they are another host than the channel's.
+  places the index names (R-CONDA-012) to the remote's hosts. Its facts: `packages`, `shardIndex` (`none`), `shardIndexStatus`
+  (the `403` of a refused one), and `shardsHost` and `filesHost` where they are another host than the channel's.
 
   | The upstream | The stage |
   |---|---|
@@ -818,10 +831,12 @@ repository, integration `condavirtual` (CONDA-10)).
   | names no other host | passes |
   | names a host for its shards or its files that is not in `extraHosts` | fails with `conda_host_not_allowed`, naming the host |
   | names a host of `extraHosts` for its shards | asks one shard there; without a `2xx` it fails with `conda_shard_absent` or the request's reason |
+  | answers `403` without `Retry-After` | passes: the test read `noarch/repodata.json` with the same credential, so clients read the classic index; the fact `shardIndexStatus` names the `403` (Q-CONDA-69390) |
   | answers otherwise, or with an index conda does not read | fails with `conda_shard_index_unreadable` |
 - **The catalogue** (`Catalogue`, Q-CONDA-45): a remote's names are the names of the shard indexes of `noarch` and the six platforms
-  conda-forge builds for, its versions of a name those of the name's shards, newest first by conda's order; a subdir without shards is
-  read from its classic index. The search finds the names that hold the text; its hint is `condaIndex`.
+  conda-forge builds for, its versions of a name those of the name's shards, newest first by conda's order; a subdir without shards, or
+  whose shard index the upstream refuses, is read from its classic index. A subdir whose every index the upstream refuses is skipped where another subdir was read, else the
+  refusal is the answer; where the others are stored copies past their period, one request asks whether the upstream still serves one (Q-CONDA-69390). The search finds the names that hold the text; its hint is `condaIndex`.
 - **The shadowing check** (R-REPO-048, Q-CONDA-49) of a local publish asks a remote member whether it holds a version of the name or one of
   its stored indexes names it: of each subdir the shard index, or the classic index where the remote stores no shard index of it, there
   by a file name, whether its record reads or not. At a name's first publish the remote has to have read `noarch`, the six platforms of the catalogue (`linux-64`, `linux-aarch64`,
@@ -846,7 +861,7 @@ repository, integration `condavirtual` (CONDA-10)).
 
 Acceptance criteria:
 
-- Unit (`conda`, `proxy/upstream`): the hint's cases; the stage `index` over each row of its table; the check over stored indexes, and open while a subdir it has to have read has none. Kit checks 19 and 22. Integration (`condaremote`): the catalogue lists
+- Unit (`conda`, `proxy/upstream`): the hint's cases; the stage `index` over each row of its table; a refused subdir skipped beside a read one, and the refusal without one (`TestR_CONDA_016_ARefusedSubdir*`, `formathost` and `conda`); a name or a version no read subdir has (`TestR_CONDA_016_ARefusedSubdirShortens*`); the one request for a stale or an invalidated copy, its answers and its budget (`TestR_CONDA_016_TheCatalogueAsksOnce*`, `formathost`), and that it renews nothing (integration `condaremote`); the check over stored indexes, and open while a subdir it has to have read has none. Kit checks 19 and 22. Integration (`condaremote`): the catalogue lists
   the stub's names; the check names a name the remote's stored index lists, and not one it does not, without a request upstream.
   Integration (`condavirtual`): a deployer's first publish through a virtual repository of a name the remote serves is refused with
   `403 shadows_remote_package`, of a name no member serves taken. A deployer's first publish of a name the upstream lists in `noarch` is
@@ -870,7 +885,8 @@ choice's digest; unit `TestR_CONDA_017_AFilteredIndexIsKeptPerReadSetsOfTheMembe
 `TestR_CONDA_017_NothingIsKeptOfAPartialView`, `TestR_CONDA_017_AFetchOfAMemberIsItsCallersOwn`. SRF-CONDABUILTCHOICE-1, Q-CONDA-8280: the
 classic index of a caller who reads by name is the request's merge; unit
 `TestR_CONDA_018_TheBuildIsServedOnlyToACallerWhoReadsEveryMemberWhole`, `TestR_CONDA_017_NothingIsKeptWhereTheHostSealsNothing`,
-`TestR_CONDA_017_AnIndexMadeForOneRequestIsNamedByItsBytes`.
+`TestR_CONDA_017_AnIndexMadeForOneRequestIsNamedByItsBytes`. SRF-INDEXFORMREFUSED-1, Q-CONDA-69390: a refused subdir of a remote member;
+unit `TestR_CONDA_017_AMemberKeepsItsPackagesWhenAnIndexIsRefused`, `TestR_CONDA_017_AMemberStaysWithoutARefusedSubdir`.
 
 A virtual repository takes each package name whole from one member (Q-CONDA-14): after the claims (R-REPO-023, a member's claim of a name
 keeps every other member away from it, a claimed prefix not the name beside it, [Q-CUR-2660](../remote-curation.md#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself)), the first member in the resolution order (R-REPO-019) that has the name. A member has a name in a
@@ -892,7 +908,8 @@ flowchart LR
   digests of their stored indexes, their rules and whether the caller may fill them), and under the claims it asked, which every reuse
   asks again (Q-CONDA-51, Q-CONDA-28080); it reads no shard. The names of all its members count toward the bound of names of R-CONDA-018's
   merge; past it the answer is `503` with the reason. What the making holds is charged to the replica's memory guard (Q-CONDA-28090). A name is listed in the subdir's index when its member has it there; one its member has only
-  in `noarch` is listed in `noarch` alone.
+  in `noarch` is listed in `noarch` alone. A remote member whose upstream refuses the subdir or `noarch` stays with the other one, once
+  that one is read (Q-CONDA-69390).
 - **The shard index** of a virtual lists each name with the hash of the chosen member's shard. A virtual serves a shard index when every
   member has one of the subdir; otherwise `404`, and clients read the classic index (R-CONDA-018).
 - **The caller's read**: the choice is the same for every caller; a caller whose read of a member depends on the name sees, of the names
@@ -3208,6 +3225,56 @@ names would state to Anaconda that they were accepted. The question was whether 
 The decision is about what Quader sends by itself. The headers a person writes on a remote of their own (R-REPO-036) stay as they are.
 
 **Applied in the spec:** R-CONDA-016, H-4048.
+
+### Q-CONDA-69390 · A refused form of a subdir's index is passed over, and is missing only with a proof
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-INDEXFORMREFUSED-1), selected from the options below; it stands
+until the owner objects.
+
+Context: a subdir has up to three indexes, of which a channel needs one. A host may answer `403`, not `404`, for a path it does not have.
+The engine reads a `403` as the refusal of the remote's credential (R-REPO-029); this decides what it says of one form among several.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Go on to the subdir's next form after a refusal; a client's request for the refused form is `404` only with the proof that another form of the subdir is read (chosen) | A channel whose index reads well delivers its packages; a credential the upstream refuses still shows as itself, since then no form is read | One more request for the subdir's other form at the first refusal |
+| (b) The format reads a `403` as missing (`RefusalReader`) | Smallest | A refused credential would read as an empty channel, and the absence would be remembered in the shared negative entry |
+| (c) The refusal of a form is the answer for the subdir | Nothing to tell apart | A form a channel need not have decides over one it has |
+
+**Choice:** (a). The proof is an index of the same subdir: fetched now, or a copy stored within its period, read with the remote's
+credential when it was stored. An upstream that stops accepting the credential therefore reads as a missing optional index for at most that
+period (`metadataTtlSeconds`), then as the refusal; a package file not yet stored shows the refusal at once.
+
+| Who reads | After a refusal of a form | The refusal is the answer |
+|---|---|---|
+| the gate of a package file, the catalogue; the classic index for a client's `repodata.json` or a virtual repository's merge | the next form, a stale copy included | when no form asked is found |
+| a client's request for a shard index, a shard or `repodata.json.zst`; the shard index of a virtual repository's member | absent, while another form is stored and within its period or was fetched now | when the others are stale, refused or missing |
+| a client's request for `repodata.json`, the form every client falls back to, itself refused | nothing | always |
+
+- A *refusal* is a `403` without `Retry-After`. A `401`, a `403` with it, every other failure and a form the remote itself refuses end the
+  reading.
+- **A reading of several subdirs** (the catalogue's seven; the subdir and `noarch` of a virtual repository's remote member) skips a subdir
+  whose every form is refused, as one the upstream does not have, if another subdir was read in the same reading: one form of its index
+  was answered by the upstream now, or is stored within its period. A copy past its period, one an invalidation covers (R-REPO-045) or one
+  the upstream deleted is alone no such proof. The reading ends first (`discover.Folders`); where no subdir was read, the first refusal is the answer of the catalogue and
+  leaves the member out of the view. Nothing is noted of it, and the answer does not name the skipped subdir.
+- **A skipped subdir shortens a lookup's or a download's answer and never empties it.** Where the read subdirs have nothing of the name a lookup asks for, or of
+  the version a download asks for, the refusal is the answer and not "not found". A search answers what it read.
+- **A search or a lookup asks once** where subdirs were refused and the others are stored copies past their period or invalidated, since it
+  renews none: one request for the smallest copy the upstream did not delete, conditional where the copy has a validator, within the
+  catalogue's budget (`discover.Confirming`). `200` or `304` is the proof; `403`, `404` or `410` is none, and the refusal stays the answer; any other error ends the reading. It stores nothing, and the
+  stored copy is what is shown.
+- **What a refusal costs.** A search or a lookup asks every subdir in every form: at most 21 requests of the catalogue's budget,
+  three forms of seven subdirs. A stored form costs none, and the one request for a stale copy takes its place. A subdir refused in
+  every form is asked again by every call the catalogue's cache does not answer, three requests each, since nothing is noted of it;
+  a lookup of a name the read subdirs do not have is the refusal each time and is not kept.
+- A form passed over is noted in the replica's memory for `notFoundTtlSeconds`, for the remote's `config_version` (`formats.RefusedForms`,
+  at most 4,096 notes): the engine keeps no memory of a `403`, and each package file would cost a request for the refused form. The proof
+  is asked for each time, which costs no request while the other form is within its period. A noted form without a proof is asked for again.
+  An answer of the upstream ends the note; a cache view, a failure and a stale copy do not.
+
+**Applied in the spec:** R-CONDA-012, R-CONDA-013, R-CONDA-016, R-CONDA-017; [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-029;
+[architecture.md](../architecture.md) R-ARCH-008, R-ARCH-032
+([ADR-951](../../decisions.md#adr-951--the-forms-of-an-index-an-upstream-refuses-are-noted-in-one-type-of-the-contract)).
 
 ### Q-CONDA-60770 · A copy is an upload by another road: the files' rows are copied in the database, and its shards' memory is taken at once or not at all
 

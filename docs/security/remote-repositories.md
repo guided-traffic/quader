@@ -141,7 +141,14 @@ asks again after a `502` would make Quader transfer the whole file each time, at
 account. For 5 minutes the replica answers with its refusal instead: at once after one of its own rules or bounds, after the second
 refusal of the same bytes where the cause may be a damaged transfer. A note can only refuse, it stands in the replica's memory where
 nobody else can write one, and it ends with a changed setting, another announced digest, cleared misses and a restart. An upstream's
-`401` or `403` is never remembered.
+`401` or `403` of a file is not remembered.
+
+**What a replica notes of a `403`.** A Conda or an Alpine remote notes that the upstream refused one form of a folder's index while it
+served another ([refused_forms.go](../../internal/formats/refused_forms.go),
+[Q-CONDA-69390](../spec/formats/conda.md#q-conda-69390--a-refused-form-of-a-subdirs-index-is-passed-over-and-is-missing-only-with-a-proof)):
+per replica, for at most `notFoundTtlSeconds`, at most 4,096 notes a format. The 4,096 are shared by the format's remotes on the
+replica; a remote whose note is pushed out asks its upstream for that form once more. A note can only make Quader read the folder's
+other index.
 
 **The head of an answer.** 256 KiB of it are read, a constant for every outbound request
 ([Q-ARCH-1594](../spec/architecture.md#q-arch-1594--the-head-of-an-answer-is-read-up-to-256-kib)). What is kept of it is cut in one place

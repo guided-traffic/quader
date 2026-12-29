@@ -355,6 +355,19 @@ func UpstreamElsewhere() *Error {
 // IsUpstreamElsewhere reports whether err says that this replica contacts no upstream ([ErrUpstreamElsewhere]).
 func IsUpstreamElsewhere(err error) bool { return errors.Is(err, ErrUpstreamElsewhere) }
 
+// ErrUpstreamForbidden is the cause of the 502 for an upstream's 403 to one path ([ForbidsPath]): the credential, or the path alone. A
+// format that knows another path with the same content may read it (formats/conda.md R-CONDA-012, formats/alpine.md R-APK-015).
+var ErrUpstreamForbidden = errors.New("the upstream refused the path")
+
+// IsUpstreamForbidden reports whether err says that the upstream refused the path ([ErrUpstreamForbidden]).
+func IsUpstreamForbidden(err error) bool { return errors.Is(err, ErrUpstreamForbidden) }
+
+// ForbidsPath reports whether an upstream's answer refuses the path asked for: a 403 without a Retry-After, whatever that says. A 401
+// asks for a credential and a 403 with a Retry-After for patience, so neither says anything of the path (R-REPO-029).
+func ForbidsPath(status int, header http.Header) bool {
+	return status == http.StatusForbidden && len(header.Values("Retry-After")) == 0
+}
+
 // NotFoundBecause is the 404 of an item a caller may read and that is not there: the one answer of a missing or hidden resource, code
 // and detail (R-AUTHZ-016), so that a caller cannot tell why an item is missing, nor a missing item from a hidden one. why is the
 // cause, which the log keeps for an operator.

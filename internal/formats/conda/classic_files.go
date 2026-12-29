@@ -140,7 +140,7 @@ func eachRecord(r io.Reader, visit func(repodata.Entry) bool) (repodata.Unread, 
 // classicRecord is a file's record in the stored classic index of its subdir (R-CONDA-014): the .zst, else the plain document; a subdir
 // without either, or a file it does not list, leaves the file unlisted.
 func (f *Format) classicRecord(ctx context.Context, rq *formats.Request, cp condaPath) (fileRecord, error) {
-	doc, zst, err := classicDoc(ctx, rq, cp.subdir, false)
+	doc, zst, err := f.classicDoc(ctx, rq, cp.subdir, false)
 	if err != nil || doc.Status.Negative || doc.Open == nil {
 		return fileRecord{}, err
 	}

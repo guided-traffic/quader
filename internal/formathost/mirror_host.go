@@ -621,6 +621,14 @@ func (u *passUpstream) Document(ctx context.Context, path, variant string) ([]by
 	return b, found, err
 }
 
+var _ discover.Dated = (*passUpstream)(nil)
+
+// DatedDocument implements [discover.Dated]: a copy served because its revalidation failed is not current.
+func (u *passUpstream) DatedDocument(ctx context.Context, path, variant string) ([]byte, bool, bool, error) {
+	d, b, found, err := u.document(ctx, path, variant)
+	return b, found, found && d.Current(), err
+}
+
 // document is Document with the facts of the stored document: its digest, its media type and whether this call stored it.
 func (u *passUpstream) document(ctx context.Context, path, variant string) (*formats.RemoteDocument, []byte, bool, error) {
 	ctx = withBackground(ctx, u.facts())
@@ -635,17 +643,34 @@ func (u *passUpstream) document(ctx context.Context, path, variant string) (*for
 // upstream deleted is stored and served, so it is found (R-REPO-029, Q-REPO-494). A job
 // that judges what is stored (the Debian remote's re-verification of its releases after a change of keys, R-DEB-020) reads it so.
 func (u *passUpstream) stored(ctx context.Context, path, variant string) ([]byte, bool, error) {
-	_, b, found, err := u.storedDocument(ctx, path, variant)
-	return b, found, err
+	d, err := u.storedDocument(ctx, path, variant)
+	return d.body, d.found, err
+}
+
+// storedDocument is a stored document: its bytes, its facts and the upstream's validators of it.
+type storedDocument struct {
+	doc        *formats.RemoteDocument
+	body       []byte
+	found      bool
+	outdated   bool // proxy.Document.Outdated
+	validators discover.Validators
 }
 
 // storedDocument is stored with the facts of the stored document.
-func (u *passUpstream) storedDocument(ctx context.Context, path, variant string) (*formats.RemoteDocument, []byte, bool, error) {
+func (u *passUpstream) storedDocument(ctx context.Context, path, variant string) (storedDocument, error) {
 	p := formats.Path{Path: path}
 	rq := u.m.request(ctx, u.repo, p)
 	rq.CacheView = true
-	doc, err := (&remote{h: u.m.h, e: u.m.e}).MetadataSince(ctx, rq, p, variant, time.Time{})
-	return readDocument(ctx, doc, err, true)
+	doc, engine, err := (&remote{h: u.m.h, e: u.m.e}).since(ctx, rq, p, variant, time.Time{})
+	out := storedDocument{}
+	if out.doc, out.body, out.found, err = readDocument(ctx, doc, err, true); err != nil || !out.found {
+		return storedDocument{}, err
+	}
+	out.outdated, out.validators.ETag = engine.Outdated, engine.ETag
+	if !engine.LastModified.IsZero() {
+		out.validators.LastModified = engine.LastModified.UTC().Format(http.TimeFormat)
+	}
+	return out, nil
 }
 
 // readDocument reads the bytes of a document the engine answered: a not_found, a negative entry and, unless gone counts, a document

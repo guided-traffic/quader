@@ -67,6 +67,8 @@ type Options struct {
 	Relations json.RawMessage
 	// Forbidden are subdirs whose indexes are answered 403, as a host answers for a file it does not have.
 	Forbidden []string
+	// ForbidMissing answers 403 in place of 404 for every path the channel does not have.
+	ForbidMissing bool
 	// Terms is the body of terms.json; nil answers 404.
 	Terms []byte
 }
@@ -203,6 +205,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	body, found := s.lookup(c, built, host, kind, rest)
+	if !found && c.o.ForbidMissing {
+		http.Error(w, "Access Denied", http.StatusForbidden)
+		return
+	}
 	if !found {
 		http.NotFound(w, r)
 		return

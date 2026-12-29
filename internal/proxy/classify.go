@@ -57,8 +57,12 @@ func classifyStatusSniffed(rem Remote, resp *http.Response, sniffed []byte) fail
 	}
 	switch s := resp.StatusCode; s {
 	case http.StatusUnauthorized, http.StatusForbidden:
+		var opts []errs.Option
+		if errs.ForbidsPath(s, resp.Header) {
+			opts = append(opts, errs.WithCause(errs.ErrUpstreamForbidden))
+		}
 		f.err = errs.E(errs.UpstreamFailed, errs.CodeUpstreamAuthFailed,
-			"The upstream of "+rem.Repo.Name.String()+" refused the repository's credentials.")
+			"The upstream of "+rem.Repo.Name.String()+" refused the repository's credentials.", opts...)
 	case http.StatusTooManyRequests:
 		f.count = true
 		f.retryAfter = retryAfterOf(resp.Header, time.Duration(rem.Settings.Availability.CircuitOpenSeconds)*time.Second)

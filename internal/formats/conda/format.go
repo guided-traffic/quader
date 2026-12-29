@@ -58,6 +58,8 @@ type Format struct {
 	relations *relationsCache
 	// pending is what the gate of a remote read for the fetches it let through (remote.go).
 	pending *pendingFetches
+	// refused are the forms of a subdir's index the upstreams refuse while they serve another (remote.go, Q-CONDA-69390).
+	refused formats.RefusedForms
 	// bounds are the bounds of a local repository's indexes ([Format.SetBounds]).
 	bounds Bounds
 	// maxListed bounds the files of one reading of a classic index (maxListedFiles), maxNames the names of one choice of a virtual

@@ -479,7 +479,7 @@ func (vm *vmerge) file(ctx context.Context, m *vmember, path string) (vfile, err
 		cv.CacheView = true
 		mrq = &cv
 	}
-	doc, err := h.Remote().Metadata(ctx, mrq, p, "")
+	doc, err := vm.f.indexForm(ctx, mrq, p)
 	switch {
 	case isNotFound(err) || (err == nil && doc.Status.Negative):
 		return vf, nil

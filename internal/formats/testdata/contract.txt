@@ -674,6 +674,9 @@ formats.Refusal: field Format ID
 formats.Refusal: field Name qname.Repo
 formats.Refusal: method Registry() string
 formats.RefusalReader: method ReadRefusal(Path, int, http.Header) UpstreamRefusal
+formats.RefusedForms: method Document(context.Context, *Request, string, func(context.Context) (bool, error)) (*RemoteDocument, error)
+formats.RefusedForms: method EachFound(context.Context, *Request, []string, func(*RemoteDocument) (bool, error)) (bool, error)
+formats.RefusedForms: method Refused(*Request, string) bool
 formats.RemoteAdapter: method AcceptResponse(Path, *http.Response) error
 formats.RemoteAdapter: method BeforeArtifact(context.Context, Host, *Request, Path) (Digests, error)
 formats.RemoteAdapter: method ExpectsType(Path, string) bool
@@ -744,6 +747,8 @@ formats.RemoteDocument: field Size int64
 formats.RemoteDocument: field Stale bool
 formats.RemoteDocument: field Status CacheStatus
 formats.RemoteDocument: field ValidatedAt time.Time
+formats.RemoteDocument: method Current() bool
+formats.RemoteDocument: method Found() bool
 formats.RemoteFetcher: method Artifact(context.Context, *Request, Path, Digests, http.ResponseWriter) error
 formats.RemoteFetcher: method Cached(context.Context, *Request, Path) (Item, bool, error)
 formats.RemoteFetcher: method EnsureCurrent(context.Context, *Request, Path, string) (*RemoteDocument, Currency, error)
@@ -1790,10 +1795,12 @@ discover.Command: field Last bool
 discover.Command: field Valued []string
 discover.Command: field VersionFlag string
 discover.Command: field Words string
+discover.Confirming: method Confirm(context.Context, []string) (bool, error)
 discover.Copied: field Commands []Command
 discover.Copied: field Pages []SitePage
 discover.Copied: method Read(string) Typed
 discover.Cursor: alias json.RawMessage
+discover.Dated: method DatedDocument(context.Context, string, string) ([]byte, bool, bool, error)
 discover.Delivering: method Delivers(string, string) bool
 discover.Dependency: field Group string
 discover.Dependency: field Name string
@@ -1803,6 +1810,12 @@ discover.Deprecation: field AlternateRange string
 discover.Deprecation: field Message string
 discover.Deprecation: field Reasons []string
 discover.Documented: method Readme(context.Context, Upstream, string, string) (Readme, error)
+discover.Folders: method Document(context.Context, Upstream, string) ([]byte, bool, error)
+discover.Folders: method Err() error
+discover.Folders: method Hold(error) bool
+discover.Folders: method Read(bool)
+discover.Folders: method Refusal() error
+discover.Folders: method Settle(context.Context, Upstream) error
 discover.GatherStep: type func(context.Context, any) (Gathered, error)
 discover.Gathered: field Found bool
 discover.Gathered: field Size int64

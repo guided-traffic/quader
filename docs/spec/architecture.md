@@ -555,6 +555,7 @@ connection through an edge proxy that balances per request.
 | Metadata-bytes cache, keyed by blob digest ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-025) | Until evicted | Self-validating: which digest a request serves is always read from PostgreSQL, and the key is the content address, so every replica serves the same bytes. |
 | Negative cache of unknown repository names, a project key with a repository key (R-ARCH-011 step 2) | Until evicted, at most `SafetyTTL` | A copy of a PostgreSQL miss. Every `repo_config` change evicts it on every replica within the bound of R-ARCH-018, so a new repository answers `404` on a replica only if that replica missed the name shortly before the creation, and for at most that bound ([api-and-ui.md](api-and-ui.md) R-API-052). |
 | Negative-cache L1 (R-ARCH-030) | At most the checked lifetime of the Valkey entry it copies | A copy of an upstream `404` or `410`, not of PostgreSQL state. Any replica may answer from such an entry or ask the upstream within `notFoundTtlSeconds` ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-028), so both answers are the same contract; an invalidation applies to the L1 as to Valkey. |
+| The forms of a folder's index an upstream refuses while it serves another, of Conda and Alpine remotes (`formats.RefusedForms`, [formats/conda.md](formats/conda.md) Q-CONDA-69390), at most 4,096 a format | At most the remote's `notFoundTtlSeconds`, for its `config_version` | The replica's own observation, of an upstream's `403` and not of PostgreSQL state. Any replica may answer from its note or ask the upstream, and each answer needs the other form read, so both are the same contract. |
 | Caches of external documents: OIDC discovery and JWKS of the login providers ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-004) | Until their refresh | A copy of what the provider publishes. An unknown `kid` makes the replica refetch, at most once per provider and replica per 60 s, so right after a provider signs with a new key, one replica may reject a login that another accepts, for at most that throttle. A provider that publishes a key before signing with it never opens this window. The GitLab issuer keys live in PostgreSQL and are a registered cache above ([ci-federation.md](ci-federation.md) R-CI-003). On an unknown `kid`, a CI issuer re-reads its `ci_issuer_keys` row at most once per issuer and replica per `cluster.epoch_poll_interval`, then refetches under the same kind of per-replica throttle (`ci.signing_keys.unknown_kid_refresh_interval`). A key that any replica has stored is accepted on every replica within one poll interval, and a forged `kid` costs no PostgreSQL query of its own ([ci-federation.md](ci-federation.md) R-CI-003, Q-CI-12). |
 | The tokens of upstream handshakes and the last challenge of each repository, the registered caches `proxy_upstream_tokens` and `proxy_upstream_challenges` ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-033, [formats/oci.md](formats/oci.md) R-OCI-021, [Q-ARCH-350](#q-arch-350--the-tokens-of-upstream-handshakes-are-a-registered-per-replica-cache-never-stored)) | A token until 10 s before the lifetime the token service named (60 s when it named none), at most one hour; a challenge 5 minutes, or until evicted or invalidated | The token authenticates the repository's request to its upstream; any replica may use its own or ask the token service for another, so both answers meet the same contract. The key carries the repository's configuration version, a digest of the token service and of the credential in effect, and a change of `repo_config` drops the entries of the older versions. A challenge is a hint and never the answer: it is learned from the origin only, after its token was accepted, and forgotten when it fails. Both caches are shared by the repositories of the replica, bounded by count ([H-613](../security/remote-repositories.md#h-613--one-upstream-can-evict-the-tokens-of-other-repositories-from-a-replicas-cache)). Neither is written to PostgreSQL or Valkey. |
 | Pass-through answers of remote repositories, the registered cache `proxy_query_results` (R-ARCH-013 step 6, Q-ARCH-270): the forwarded NuGet search results ([formats/nuget.md](formats/nuget.md) R-NUGET-016) | At most the period the format asks (`nuget.search.remote_result_ttl`), and never more than one hour | A copy of an upstream answer, stored unfiltered; patterns, claims and permissions are applied on every use. Any replica may answer from its copy or ask the upstream within the period, so both answers meet the same contract. |
@@ -4345,6 +4346,15 @@ func LoadReading[V any](ctx context.Context, c ReadingCache, k ReadingKey, read 
 func ReadingsOf(lent any) ReadingCache // the cache of code that is lent an upstream or the data ports in place of a Host
 func NoReadings() ReadingCache         // keeps nothing
 
+// RefusedForms is what the upstreams of a format's remotes refused this replica of a folder's index while they served another form of it
+// (R-ARCH-032, formats/conda.md Q-CONDA-69390, ADR-951): Document answers for one form, EachFound reads the forms in turn. A format holds
+// one; the zero value is ready. RemoteDocument.Found and Current say what a form proves.
+type RefusedForms struct { /* … */ }
+
+func (*RefusedForms) Document(ctx context.Context, rq *Request, path string, other func(context.Context) (bool, error)) (*RemoteDocument, error)
+func (*RefusedForms) EachFound(ctx context.Context, rq *Request, paths []string, visit func(*RemoteDocument) (bool, error)) (bool, error)
+func (*RefusedForms) Refused(rq *Request, path string) bool
+
 // MemberRules is the delivery rule set of a remote member of the request's virtual repository, which a format's merge filters that
 // member's part by (remote-curation.md R-CUR-003); MemberDelivery finds it, MemberRules.Refusal names the member in the refusal of a
 // merge its rules left empty.
@@ -4479,7 +4489,13 @@ type UploadSession struct {
 // implemented by the catalogue's Upstream: an upstream's document the repository does not store, in the form parse makes of it, kept per
 // replica by the engine and revalidated with its validators (discover.Kept reads it; Document parsed at every call for an Upstream without
 // it; remote-curation.md Q-CUR-296). discover.Opening, Open(ctx, path) (StoredArtifact, found bool, err error), gives an artifact as
-// a stream of its stored bytes (OpenArtifact reads it; Artifact's body for an Upstream without it; Q-ARCH-1483, ADR-893).
+// a stream of its stored bytes (OpenArtifact reads it; Artifact's body for an Upstream without it; Q-ARCH-1483, ADR-893). discover.Dated,
+// DatedDocument(ctx, path, variant string) (doc []byte, found, current bool, err error), is Document with whether the document is the
+// upstream's as it is: answered now or stored within its period. discover.Folders is one reading of several folders of a remote: Document
+// and Read note a folder that was read, Hold keeps a folder's refusal, Err is the first refusal where no folder was read (an Upstream
+// without Dated reads none by it; formats/conda.md Q-CONDA-69390, ADR-951). Settle(ctx, u) is Err after the one request of
+// discover.Confirming, Confirm(ctx, paths []string) (there bool, err error), which the catalogue's Upstream has: whether the upstream still
+// serves the smallest of the stored copies past their period. Refusal is the first refusal, skipped or not.
 //
 // discover.IndexLister extends the Lister of a format that reads its names out of indexes (an APT archive): MirrorIndexes lists them,
 // MirrorReadIndex reads one, MirrorIndexNames and MirrorIndexPlan give the packages of one that is read. The engine reads the indexes

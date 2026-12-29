@@ -291,6 +291,12 @@ type Document struct {
 	FetchedAt, ValidatedAt, ExpiresAt time.Time
 	// GoneAt is when the document was marked gone; zero when it is not.
 	GoneAt time.Time
+	// ETag and LastModified are the upstream's of the stored copy, for a conditional request; "" and zero for none.
+	ETag         string
+	LastModified time.Time
+	// Outdated says that the document was answered from storage alone although a read that may ask the upstream would renew it: it is past
+	// its period, or an invalidation covers it (R-REPO-045).
+	Outdated bool
 	// Stale says the document is served beyond its period.
 	Stale  bool
 	Status CacheStatus

@@ -119,7 +119,9 @@ who can make Quader download how much, and what is kept of content that no clien
   whoever may look a package up fills it, every page paid from their budget and the repository's, and a part is never cached as a page
   nor taken for the whole list by a bulk or an allow's check.
 - A catalogue call stores nothing in the repository's cache, its rows or the negative cache: browsing never populates, so the rule that a
-  session cookie never fills a cache (R-AUTHZ-008) holds for it unchanged.
+  session cookie never fills a cache (R-AUTHZ-008) holds for it unchanged. The one request that asks whether an upstream which refused a
+  folder still serves a stale copy of another stores nothing either
+  ([Q-CONDA-69390](../spec/formats/conda.md#q-conda-69390--a-refused-form-of-a-subdirs-index-is-passed-over-and-is-missing-only-with-a-proof)).
 - A failure's excerpt in the download queue is the first 512 bytes of the upstream's answer as printable text with known secret shapes
   scrubbed (`observability.Scrub`), and the address is kept without its query, because a CDN's signed address carries a credential in it
   (R-CUR-011). The tab **Downloads** shows them as text (Angular's interpolation into a `pre` and a `code`), never as markup, so an

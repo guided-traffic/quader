@@ -788,7 +788,9 @@ Priority: **P1** · Covers: ART-044
 
 - **Nothing is stored.** A catalogue call never writes the repository's cache, its format rows or a negative entry: the `discover.Upstream`
   the catalogue lends a format answers `Document` from the stored copy when the repository holds one (fresh or stale, with its age),
-  else fetches it without storing, and refuses `Artifact`. Browsing therefore never populates, and the session cookie's rule of R-AUTHZ-008
+  else fetches it without storing, and refuses `Artifact`. A Conda or an Alpine remote refused a whole folder asks once whether the
+  upstream still serves a stale copy of another, which stores nothing either
+  ([Q-CONDA-69390](formats/conda.md#q-conda-69390--a-refused-form-of-a-subdirs-index-is-passed-over-and-is-missing-only-with-a-proof)). Browsing therefore never populates, and the session cookie's rule of R-AUTHZ-008
   needs no exception for it (Q-CUR-13). A lookup on a remote whose indexes Quader reads names the next level to read and reads nothing
   itself; the read is the screen's `POST …/downloads` of the level `index`, a row of the download queue charged to the person
   ([Q-CUR-297](#q-cur-297--a-first-lookup-on-a-remote-whose-indexes-quader-reads-reads-the-index-it-needs)).

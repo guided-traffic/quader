@@ -113,9 +113,9 @@ func plainDoc(t *testing.T, name string, body []byte) []byte {
 	return out
 }
 
-// Integration, area condaremote: one installation, six remotes over the stub (a channel with shards and its bases on a CDN host, the same
-// again under delivery rules and once unread, one without shards, one without a .zst, one that names another channel) and a local channel
-// for a copy, thirteen packages of 600 to 900 bytes (R-CONDA-012 to R-CONDA-015). The stub's counts show each document and shard asked
+// Integration, area condaremote: one installation, seven remotes over the stub (a channel with shards and its bases on a CDN host, the same
+// again under delivery rules and once unread, one without shards, one that refuses what it does not have, one without a .zst, one that names
+// another channel) and a local channel for a copy, thirteen packages of 600 to 900 bytes (R-CONDA-012 to R-CONDA-015). The stub's counts show each document and shard asked
 // once, a revalidation with the stored ETag, and nothing asked for a refused file; the items show what a refusal leaves unstored. A caller
 // who may read one name gets that name's indexes and shards only (R-CONDA-015), and the shadowing check reads the stored indexes without
 // asking the upstream (R-CONDA-016).
@@ -126,10 +126,12 @@ func TestR_CONDA_012_ARemoteServesAnUpstreamChannel(t *testing.T) {
 		Tampered: []string{file(tamper)}, Unlisted: []string{file(loose)}, Terms: []byte(`{"name":"Acme terms"}`),
 	}, hello10, hello11, tool, badsh, foreign, tamper, written, loose)
 	e.stub.SetChannel("classic", condastub.Options{NoShards: true}, hello10, hello11)
+	e.stub.SetChannel("forbids", condastub.Options{NoShards: true, NoZst: true, ForbidMissing: true}, hello10, hello11)
 	e.stub.SetChannel("plain", condastub.Options{NoZst: true}, hello10)
 	e.stub.SetChannel("related", condastub.Options{Relations: json.RawMessage(`{"base":"../conda-plain"}`)}, hello10)
 	e.repo("conda-remote", "main", nil)
 	e.repo("conda-classic", "classic", nil)
+	e.repo("conda-forbids", "forbids", nil)
 	e.repo("conda-plain", "plain", nil)
 	e.repo("conda-related", "related", nil)
 	e.repo("conda-rules", "main", nil)
@@ -338,6 +340,49 @@ func TestR_CONDA_012_ARemoteServesAnUpstreamChannel(t *testing.T) {
 		if v := e.st.Text(`SELECT coalesce(max(p.value), '') FROM item_properties p JOIN items i ON i.id = p.item_id
 			WHERE i.repo_id = $1 AND i.path = $2 AND p.key = 'conda.unverified'`, e.repoID("conda-classic"), file(hello10)); v != "" {
 			t.Errorf("a file its classic record names is marked unverified")
+		}
+	})
+
+	t.Run("a channel that answers 403 for the indexes it does not have is read from the one it has", func(t *testing.T) {
+		e := e.at(t)
+		for _, f := range []string{file(hello10), file(hello11)} {
+			if a := e.get("conda-forbids", f); a.Status != http.StatusOK {
+				t.Fatalf("%s: %d %s", f, a.Status, snippet(a.Body))
+			}
+		}
+		for _, ix := range []string{conda.FileShardIndex, conda.FileRepodataZst} {
+			if a := e.get("conda-forbids", "noarch/"+ix); a.Status != http.StatusNotFound {
+				t.Errorf("a client's %s: %d %s, want 404", ix, a.Status, snippet(a.Body))
+			}
+		}
+		for kind, suffix := range map[string]string{
+			condastub.KindShardIndex: "forbids/noarch/" + conda.FileShardIndex, condastub.KindRepodata: "forbids/noarch/" + conda.FileRepodataZst,
+		} {
+			if n := e.requests(kind, suffix); n != 1 {
+				t.Errorf("the refused %s was asked for %d times, want once", suffix, n)
+			}
+		}
+		if a := e.get("conda-forbids", file(other)); a.Status != http.StatusBadGateway {
+			t.Errorf("a file the channel refuses: %d %s, want 502", a.Status, snippet(a.Body))
+		}
+	})
+
+	t.Run("R_CONDA_016 a search beside refused platforms asks once for the stale index the remote stored and renews nothing", func(t *testing.T) {
+		e := e.at(t)
+		e.expire("conda-forbids")
+		e.stub.Reset()
+		a := e.st.Do(e.r, http.MethodGet, "/api/v1/projects/"+project+"/repositories/conda-forbids/upstream/search?q="+hello10.Name, e.admin, nil)
+		if a.Status != http.StatusOK || !strings.Contains(string(a.Body), `"`+hello10.Name+`"`) {
+			t.Errorf("the search: %d %s", a.Status, snippet(a.Body))
+		}
+		if n := e.stub.Counts().Sum(func(en stubkit.Entry) bool {
+			return strings.HasSuffix(en.Path, "/noarch/"+conda.FileRepodata) && en.Statuses["304"] == en.Count
+		}); n != 1 {
+			t.Errorf("the stored index was asked for with its ETag %d times, want once: %+v", n, e.stub.Counts().Entries)
+		}
+		if n := e.st.Number(`SELECT count(*) FROM remote_cache_entries WHERE repo_id = $1 AND kind = 'metadata' AND expires_at > now()
+			AND path = $2`, e.repoID("conda-forbids"), "noarch/"+conda.FileRepodata); n != 0 {
+			t.Error("the search renewed the stored index")
 		}
 	})
 

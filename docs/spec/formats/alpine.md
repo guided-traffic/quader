@@ -630,12 +630,18 @@ flowchart LR
 
   After a refusal the stored copy, if any, keeps being served until it expires. What the reading holds is charged to the replica's memory
   guard while it is held (Q-APK-83), and so is what a fetched v3 package decodes to (Q-APK-45340).
+
+  An index the upstream refuses with `403` without `Retry-After` is the remote's `404`, and absent from a virtual repository's merge, only
+  while the remote reads another index of the same directory, stored and within its period or fetched for this request; else
+  `502 upstream_auth_failed` (Q-APK-61900).
 - **OpenWrt's detached `packages.adb.asc`** is passed through as a document beside its index; Quader does not check it (apk does not read
   it [V-docker]).
 - **Packages** are content: stored only when the identity of the bytes equals the one the stored index of the directory names for that
   file name (`FillInspector`; `502` `apk_identity_mismatch` otherwise, nothing stored); a package no stored index names makes the remote
   read the directory's `APKINDEX.tar.gz`, then its `Packages.adb`, then OpenWrt's `packages.adb` (Q-APK-52), and is refused with `404`
-  when none lists it (Q-APK-38). A client that asks for a package before its index therefore triggers the index's fill. The package's
+  when none lists it (Q-APK-38). An index the upstream refuses with `403` without `Retry-After` is passed over as one it does not have
+  ([Q-APK-61900](#q-apk-61900--a-refused-index-of-a-directory-is-passed-over-and-is-missing-only-with-a-proof)); the refusal is the answer
+  only if the remote reads none of the three. A client that asks for a package before its index therefore triggers the index's fill. The package's
   architecture is not held to its directory, whose name the upstream chooses (OpenWrt's `base`, Q-APK-51); a `noarch` package of such a
   feed is recorded as `noarch`, one of Alpine's under its directory's architecture (Q-APK-37452). A fetched package gets a row
   in `apk_packages` and its version, as an upload does, without a claim and without a mark of its directory, whose indexes are the
@@ -671,7 +677,8 @@ Acceptance criteria:
   `TestR_APK_015_AnIndexIsReadWithoutItsTextInMemory` and `TestR_APK_015_AnIndexIsChargedWhileItsEntriesAreUsed` (unit), the
   sizes and no ratio in `TestR_APK_015_AnIndexIsHeldToItsSizesAlone` (`apkindex`, `adb`), the
   `pkgname-spec` in `TestR_APK_015_AnIndexThatSendsApkElsewhereIsRefused` and `TestR_APK_015_APkgnameSpecStaysBelowItsDirectory` (unit), OpenWrt's feed
-  in `TestR_APK_015_AnOpenWrtFeedPassesThroughARemote` (unit), the mark, the row and the advisories' key of a package an upload would refuse
+  in `TestR_APK_015_AnOpenWrtFeedPassesThroughARemote` (unit), a refused index in
+  `TestR_APK_015_AFileIsReadFromTheIndexTheUpstreamServes` and `TestR_APK_015_ARefusedIndexIsMissingOnlyWhileAnotherIsCurrent` (unit), the mark, the row and the advisories' key of a package an upload would refuse
   for its entry in `TestR_APK_015_APackageAnUploadWouldRefuseForItsEntryIsMarked` (unit), an entry that does not read, from the fill to a virtual's merge, in
   `TestR_APK_015_R_APK_018_AnUnreadableEntryCostsOnlyItself` (unit), the delivery rules, the pass-through and the rows in the kit's checks 4,
   23, 24, 28, 32 and 34.
@@ -751,11 +758,14 @@ leaves [alpinekeys](../../../internal/formats/apk/alpinekeys/alpinekeys.go) and 
   the replica's memory guard until the test ends; without room the stage fails with `server_busy`, which says nothing about the upstream (Q-REPO-69060).
 - **The probe** of a remote (R-REPO-065) is a `HEAD` of a package file.
 - **Mirror** (R-REPO-050 to R-REPO-052): an apk tree lists neither its directories nor its changes, so a mirror lists the packages of
-  the indexes of the directories `apk.mirror.directories` names (method `listing`), or the exact names of its include patterns (method
+  the indexes of the directories `apk.mirror.directories` names (method `listing`; a pass ends with the refusal of a named directory whose
+  every index the upstream refuses, Q-APK-61900), or the exact names of its include patterns (method
   `names`) (Q-APK-41); a mirror of a preset's URL without include patterns and without `maxBytes` answers 422 `mirror_unbounded`
   (Alpine's `v3.25/main/x86_64` alone lists 6,118 packages).
 - **The upstream catalogue** (remote-curation.md R-CUR-007): a package is looked up by its exact name and searched by the words of its
-  name over the rows of the indexes the remote has stored and those of `apk.mirror.directories`, hint `apkIndex` (Q-APK-43). Its one
+  name over the rows of the indexes the remote has stored and those of `apk.mirror.directories`, hint `apkIndex` (Q-APK-43). Of these a
+  directory whose every index the upstream refuses is skipped where another was read, else the refusal is the answer, as for a name the read ones do not list; where the others
+  are stored copies past their period, one request asks whether the upstream still serves one (Q-APK-61900). Its one
   level is a directory: those the remote names, then those it stored an index of, each with whether it is read; a directory lists its packages
   (Q-APK-77). A directory is one to seven names, the last the architecture's: `x86_64` alone where the remote's address ends at a repository
   ([Q-APK-8260](#q-apk-8260--a-directory-a-remote-names-has-one-to-seven-segments-for-the-mirror-the-lookup-and-the-comparison-alike)). The
@@ -777,7 +787,8 @@ Built: `TestR_APK_017_AlpinesKeysArePinned` (`alpinekeys`), `TestR_APK_017_OpenW
 `TestR_APK_017_AConnectionTestsIndexIsChargedToTheTest` (unit),
 `TestR_APK_017_TheUnsavedTestCarriesTheFormatsMember` (`repository`), `TestR_REPO_024_AFormatsSignatureStageVerifiesTheWholeAnswer`
 (`proxy/upstream`), `TestR_APK_017_TheConnectionTestVerifiesTheIndexWithTheKeys` (`apkremote`); the catalogue and the plan in the kit's
-checks 22 and 28.
+checks 22 and 28, a refused directory in `TestR_APK_017_ARefusedDirectoryIsSkippedBesideAReadOne` (unit), beside stale copies
+in `TestR_CONDA_016_TheCatalogueAsksOnceForAStaleCopyBesideARefusedFolder` (unit, `formathost`).
 
 ## The virtual class
 
@@ -3006,6 +3017,20 @@ its budget pays nothing. A stored index of any age counts as read, as a stored p
 configuration asks as a publish of the first file the local member holds of each name
 ([Q-REPO-8360](../repositories-and-proxy.md#q-repo-8360--a-configuration-change-has-the-directories-of-the-held-names-read-with-the-remotes-stored-settings); until 2026-12-29 it read stored rows alone). **Applied in the spec:** R-APK-019; R-REPO-048
 ([ADR-940](../../decisions.md#adr-940--a-name-server-names-the-indexes-beside-a-published-path), [ADR-945](../../decisions.md#adr-945--a-name-server-names-every-index-set-a-publish-has-to-have-read)).
+
+### Q-APK-61900 · A refused index of a directory is passed over, and is missing only with a proof
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-INDEXFORMREFUSED-1); it stands until the owner objects.
+
+A directory's three indexes (Q-APK-38) are read by the rule of
+[Q-CONDA-69390](conda.md#q-conda-69390--a-refused-form-of-a-subdirs-index-is-passed-over-and-is-missing-only-with-a-proof), whose options
+and reasons hold here.
+**Choice:** (a) of that decision. None of the three is a form every client falls back to, so each may be absent with the proof;
+`packages.adb.asc` is no index, and its refusal stays the answer. The catalogue reads the directories of `apk.mirror.directories` as Conda's
+reads its subdirs: a refused one is skipped beside a read one, and beside stored copies past their period after the one request for the
+smallest of them. A name, or a version a download asks for, that the read ones do not list is answered with the refusal. A search or a
+lookup spends at most three requests of the catalogue's budget a named directory before the refusal is its answer: 192 for the 64 a remote
+may name, as far as the budget reaches. A mirror pass skips none: it would keep less than its directories name, so the refusal ends it. **Applied in the spec:** R-APK-015, R-APK-017.
 
 ## What this does not cover
 

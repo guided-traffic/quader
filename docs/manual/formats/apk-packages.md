@@ -10,7 +10,7 @@ Install and upload apk packages for Alpine Linux and OpenWrt, cache their distri
 
 ## Configure the client
 
-**Set up client** has two tabs, **Alpine** (apk 2.14 and 3.0, Alpine 3.22 to 3.25) and **OpenWrt** (apk 3.0). Every snippet runs as
+**Set up client** has two tabs, **Alpine** (apk 2.14 and 3.0, Alpine 3.22 to 3.25) and **OpenWrt** (apk 3.0). Each runs as
 root, installs every key file `-/keys/` lists into `/etc/apk/keys/` (not for a remote), adds the repository's lines and runs
 `apk update`. Nothing turns verification off.
 
@@ -38,13 +38,13 @@ The lines name the directories your packages stand in; of a virtual repository t
 
 | Your packages stand in | The line on a host |
 |---|---|
-| nothing yet, or a release (`v3.24/main`, `v3.25/main`) | the directory of the host's own release: `v3.25/main` on Alpine 3.25, `25.12/main` on OpenWrt 25.12 |
+| nothing yet, or a release (`v3.24/main`, `v3.25/main`) | the host's own release: `v3.25/main` on Alpine 3.25, `25.12/main` on OpenWrt 25.12 |
 | `edge/testing` | as it is, on Alpine |
 | a layout of your own (`platform/tools`) | as it is |
 
 Publish for every release your hosts run: a release without packages has no index. For a remote or virtual repository the snippet points the
 lines of Alpine's mirrors, or OpenWrt's `distfeeds.list`, to it. A **Public** repository's snippets carry no token. Without the key, apk 3
-stops `apk update` with `UNTRUSTED signature`; apk 2.14 (Alpine 3.22) only warns and skips the repository.
+stops `apk update` with `UNTRUSTED signature`; apk 2.14 warns and skips the repository.
 
 ## Upload and install
 
@@ -63,20 +63,20 @@ apk add hello=1.0-r0
   be longer.
 - An upload to a virtual repository goes to its **Deployment target**.
 - A name's first upload, into whichever directory, is compared with every package list the remote members stored, and with those of its own
-  directory and of the directories a remote names ([table](#create-a-repository)). A missing list is fetched first, which can take seconds.
-  A stored list counts at any age.
+  directory and of the directories a remote names ([table](#create-a-repository)). A missing list is fetched first, which can take seconds;
+  a stored one counts at any age.
 - To compare another directory (another architecture's, `edge/testing`), a holder of `repositories:write-config` adds it to the remote's
   **Mirror › Directories**, or in the mode **Pull-through** to `apk.mirror.directories` through the API; a project's Owner cannot. The list
   replaces the table's, and a mirror keeps every package of its directories.
 - A remote of another tree (its address ends at a release or repository, or is a vendor's) has neither default directory. Until its
-  directories are named, a first upload is compared with nothing but its own directory and the lists the remote stored.
+  directories are named, a first upload is compared with its own directory and the lists the remote stored alone.
 - A virtual repository whose members together list more than one `Packages.adb` holds (256 MiB) answers `409 apk_directory_full` for that
   file alone: delete packages or take a member out.
 
 | Code | Means |
 |---|---|
-| `shadows_remote_package` | a remote member serves this name: one who may manage the repository uploads it first |
-| `shadow_check_unavailable` | Quader could not learn whether a remote member serves this name: its upstream did not answer within 10 seconds, failed, or sent an index that does not verify. No package was stored. Upload again after the answer's `Retry-After`, or have a manager upload it. A named directory that keeps failing fails every try: a holder of `repositories:write-config` removes it, adds its key to **Upstream keys**, or names the tree's directories |
+| `shadows_remote_package` | a remote member serves this name: a manager of the repository uploads it first |
+| `shadow_check_unavailable` | Quader could not learn whether a remote member serves this name: its upstream did not answer within 10 seconds, failed, or sent an index that does not verify. Nothing was stored. Upload again after the answer's `Retry-After`, or have a manager upload it. A named directory that keeps failing fails every try: a holder of `repositories:write-config` removes it, adds its key to **Upstream keys**, or names the tree's directories |
 
 **Upload package** on a local repository's page asks for the `.apk`, the **Directory**, what your hosts' line names after the repository's
 address (`v3.25/main`), and the **Architecture**; both hold your last upload's. A `noarch` package is uploaded into each architecture's
@@ -85,10 +85,11 @@ directory.
 ## Create a repository
 
 **New Alpine (apk) repository** asks the class and the key. A local repository's key is generated with it. A remote offers **Alpine Linux**
-and **OpenWrt** with one click; their keys come with the choice and stand under **Advanced settings** as **Upstream keys**, which an
+and **OpenWrt** with one click; their keys come with it and stand under **Advanced settings** as **Upstream keys**, which an
 upstream of another address needs. **Test connection** ends with the check of the index's signature. An index that sends apk to another
-server is refused. An entry Quader cannot read costs only that package: it answers `404`, and no virtual repository lists it. An index is
-read up to 64 MiB, as sent and uncompressed. A virtual asks its **Members** and **Deployment target**.
+server is refused. A package whose entry Quader cannot read answers `404`, and no virtual repository lists it. An index is
+read up to 64 MiB, as sent and uncompressed. Some hosts answer `403` for a file they do not have. Quader then reads the directory's other
+package list; once it read one directory, a search skips those without. A virtual asks its **Members** and **Deployment target**.
 
 The tab **Upstream** of a remote lists its directories, each with **Read the index** while Quader has not read it. A lookup you type
 reads them in turn until one lists the package, charged to you; one opened from a link offers the read as a button:
@@ -99,15 +100,15 @@ reads them in turn until one lists the package, charged to you; one opened from 
 | Alpine Linux, another address | `latest-stable/main/x86_64`, `latest-stable/community/x86_64` |
 | OpenWrt | the feeds `base`, `luci`, `packages`, `routing`, `telephony`, `video` of `releases/25.12.6/packages/x86_64`, then `releases/25.12.6/targets/x86/64/packages` |
 
-A directory that cannot be read is left out and named with the reason; **Try again** reads it. **Read another directory** reads one not
-listed, such as `edge/testing/x86_64`; the tab lists it then.
+A directory that cannot be read is named with the reason; **Try again** reads it. **Read another directory** adds one, such as
+`edge/testing/x86_64`.
 
 ## The repository's settings
 
-**Signing keys** lists the key with the address of its key file and **Copy**; during a rotation, which needs a recent sign-in, the next
-key's file too. The fingerprint and the key id `apk adbdump` prints stand behind the key's button. **Indexes** lists the architecture
-directories with package counts and states; **Rebuild all indexes** builds them. A virtual repository merges at each request and has
-none.
+**Signing keys** lists the key with its key file's address and **Copy**; during a rotation, which needs a recent sign-in, the next one
+too. The fingerprint and the key id `apk adbdump` prints stand behind the key's button. **Indexes** lists the architecture
+directories with package counts and states; **Rebuild all indexes** builds them. A virtual repository has none: it merges at each
+request.
 
 After a restore, a directory that lost a package since answers `503` until its indexes are rebuilt. `apk` says so and upgrades nothing;
 repeat the command ([Requests answered 503](../operate/troubleshooting.md#requests-answered-503)).
@@ -119,7 +120,7 @@ repeat the command ([Requests answered 503](../operate/troubleshooting.md#reques
 | **Details** | **Origin**, the architecture directories, maintainer, installed size, build time, URL and licence, per architecture where the files differ (`aarch64: 4.4 MiB · x86_64: 4.6 MiB`); the relations as apk writes them (`depends`, `provides`, `install_if`, `replaces`), a `!` marked as a conflict, none linked, those of one architecture in a group of their own |
 | **Files** | one `.apk` per architecture directory; its checksums button shows the SHA-256, the index checksum (`Q1…`, `Q2…`) and a v2 package's data hash, to copy |
 
-The search finds a package by origin and by a word of its description.
+The search finds a package by origin and words of its description.
 
 A remote also serves a package whose description or lists are longer than an upload may have, without keeping them. The version's page then
 shows the file, its sizes and checksums and, where it is a package's name, the origin. The file's **Details** say so under

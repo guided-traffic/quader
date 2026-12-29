@@ -383,7 +383,7 @@ func directoryIndexes(dir string) []string {
 // through the engine (fresh, revalidated or fetched and verified), which writes their rows. A file no index of its directory lists is
 // 404, and so is one whose entry does not read (Q-APK-8170); a client that asks for a package before its index triggers the index's fill.
 // The identity is checked by InspectFill. The cache view never contacts the upstream.
-func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *formats.Request, p formats.Path) (formats.Digests, error) {
+func (a remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *formats.Request, p formats.Path) (formats.Digests, error) {
 	ap, ok := parsePath(p.Path)
 	if !ok || ap.kind != kindPackage || rq.CacheView {
 		return formats.Digests{}, nil
@@ -391,7 +391,7 @@ func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *for
 	if _, found, err := h.Remote().Cached(ctx, rq, p); err != nil || found {
 		return formats.Digests{}, err
 	}
-	listed, err := listedFile(ctx, h, rq, ap)
+	listed, err := a.f.listedFile(ctx, h, rq, ap)
 	if err != nil || listed {
 		return formats.Digests{}, err
 	}
@@ -400,8 +400,8 @@ func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *for
 }
 
 // listedFile reports whether a row of the directory's stored indexes names the file, reading the indexes through the engine until one
-// does.
-func listedFile(ctx context.Context, h formats.Host, rq *formats.Request, ap apkPath) (bool, error) {
+// does. An index the upstream refuses is passed over as one it does not have, unless it has none of the others (Q-APK-61900).
+func (f *Format) listedFile(ctx context.Context, h formats.Host, rq *formats.Request, ap apkPath) (bool, error) {
 	if ap.name == "" {
 		return false, nil
 	}
@@ -410,22 +410,35 @@ func listedFile(ctx context.Context, h formats.Host, rq *formats.Request, ap apk
 		return false, err
 	}
 	repoID := rq.RepoRef().ID
-	if es, err := st.RemoteFileEntries(ctx, nil, repoID, ap.dir, ap.name, ap.version); err != nil || len(es) > 0 {
+	listed := func() (bool, error) {
+		es, err := st.RemoteFileEntries(ctx, nil, repoID, ap.dir, ap.name, ap.version)
 		return len(es) > 0, err
 	}
-	for _, ix := range directoryIndexes(ap.dir) {
-		doc, err := h.Remote().Metadata(ctx, rq, formats.Path{Path: ix}, "")
-		switch {
-		case isNotFound(err) || (err == nil && doc.Status.Negative):
-			continue
-		case err != nil:
-			return false, err
-		}
-		if es, err := st.RemoteFileEntries(ctx, nil, repoID, ap.dir, ap.name, ap.version); err != nil || len(es) > 0 {
-			return len(es) > 0, err
-		}
+	if ok, err := listed(); err != nil || ok {
+		return ok, err
 	}
-	return false, nil
+	return f.refused.EachFound(ctx, rq, directoryIndexes(ap.dir), func(*formats.RemoteDocument) (bool, error) { return listed() })
+}
+
+// indexForm reads the index at p of a remote through the engine. One the upstream refuses is absent, a negative document, only while
+// another index of its directory is current: that proves that the upstream refused the path and not the credential (Q-APK-61900). A
+// detached `.adb.asc` is no index and is read as it is.
+func (f *Format) indexForm(ctx context.Context, rq *formats.Request, p formats.Path) (*formats.RemoteDocument, error) {
+	ap, _, ok := remoteIndex(p)
+	if !ok {
+		return rq.Host.Remote().Metadata(ctx, rq, p, "")
+	}
+	return f.refused.Document(ctx, rq, p.Path, func(ctx context.Context) (bool, error) {
+		for _, ix := range directoryIndexes(ap.dir) {
+			if ix == p.Path || f.refused.Refused(rq, ix) {
+				continue
+			}
+			if doc, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: ix}, ""); err == nil && doc.Current() {
+				return true, nil
+			}
+		}
+		return false, nil
+	})
 }
 
 func isNotFound(err error) bool {

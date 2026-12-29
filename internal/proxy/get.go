@@ -34,6 +34,8 @@ type Get struct {
 	IfNoneMatch, IfModifiedSince string
 	// Max bounds the body; 0 is [DiscoveryDocumentMaxBytes].
 	Max int64
+	// StatusOnly leaves the body of a 200 unread, for a caller that asks only whether the upstream serves the document.
+	StatusOnly bool
 	// MirrorHosts are the hosts besides the upstream's and the extraHosts entries that the request may reach, and that never
 	// receive a credential.
 	MirrorHosts []string
@@ -114,6 +116,29 @@ func (e *Engine) Get(ctx context.Context, g Get) (*GetResult, error) {
 	return res, err
 }
 
+// request is the HTTP request of g, without a credential.
+func (g Get) request(ctx context.Context) (*http.Request, error) {
+	method := http.MethodGet
+	if g.Method == http.MethodHead {
+		method = http.MethodHead
+	}
+	req, err := http.NewRequestWithContext(ctx, method, g.URL.String(), nil)
+	if err != nil {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "", errs.WithCause(err))
+	}
+	if g.Accept != "" {
+		req.Header.Set("Accept", g.Accept)
+	}
+	if g.IfNoneMatch != "" {
+		req.Header.Set("If-None-Match", g.IfNoneMatch)
+	}
+	if g.IfModifiedSince != "" {
+		req.Header.Set("If-Modified-Since", g.IfModifiedSince)
+	}
+	req.Header.Set("Accept-Encoding", "identity")
+	return req, nil
+}
+
 func (e *Engine) get(ctx context.Context, g Get, cl *upstream.Client, viaMirror bool, slotWait time.Duration) (*GetResult, error) {
 	rem := g.Remote
 	// The epoch of the global offline switch ends the request and its body wherever they are (Q-REPO-606).
@@ -144,24 +169,10 @@ func (e *Engine) get(ctx context.Context, g Get, cl *upstream.Client, viaMirror 
 		call.PaceWait = outbound.NewSlotWait(0)
 	}
 	rctx = outbound.WithCall(rctx, call)
-	method := http.MethodGet
-	if g.Method == http.MethodHead {
-		method = http.MethodHead
-	}
-	req, err := http.NewRequestWithContext(rctx, method, g.URL.String(), nil)
+	req, err := g.request(rctx)
 	if err != nil {
-		return nil, errs.E(errs.Internal, errs.CodeInternal, "", errs.WithCause(err))
+		return nil, err
 	}
-	if g.Accept != "" {
-		req.Header.Set("Accept", g.Accept)
-	}
-	if g.IfNoneMatch != "" {
-		req.Header.Set("If-None-Match", g.IfNoneMatch)
-	}
-	if g.IfModifiedSince != "" {
-		req.Header.Set("If-Modified-Since", g.IfModifiedSince)
-	}
-	req.Header.Set("Accept-Encoding", "identity")
 	f := &fetcher{
 		e: e, rq: Request{Remote: rem, Path: g.URL.Path, Priority: PriorityBackground, JobID: g.JobID}, st: &reqState{role: role},
 		fl: &flight{done: make(chan struct{})}, cl: cl, target: g.URL, cut: cut,
@@ -225,11 +236,14 @@ func (e *Engine) get(ctx context.Context, g Get, cl *upstream.Client, viaMirror 
 	}
 	idle := new(atomic.Bool)
 	keepHead(resp)
-	resp.Body = recordAnswer(ctx, method, g.URL, resp, start) // the attempt's record of what it saw (R-CUR-034)
+	resp.Body = recordAnswer(ctx, req.Method, g.URL, resp, start) // the attempt's record of what it saw (R-CUR-034)
 	body := newIdleBody(resp.Body, time.Duration(rem.Settings.ReadTimeoutMs)*time.Millisecond, rcancel, idle, func() {
 		e.m.upstreamDur.WithLabelValues(rem.Repo.Name.String()).Observe(time.Since(start).Seconds())
 	})
 	defer func() { _ = body.Close() }()
+	if g.StatusOnly && resp.StatusCode == http.StatusOK {
+		return &GetResult{Status: resp.StatusCode, Header: resp.Header}, nil
+	}
 	limit := g.Max
 	if limit <= 0 {
 		limit = DiscoveryDocumentMaxBytes

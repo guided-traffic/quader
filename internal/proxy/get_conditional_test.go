@@ -87,9 +87,14 @@ func TestR_CUR_008_ADiscoveryRequestCarriesTheValidatorsOfAKeptDocument(t *testi
 	if err != nil || res.Status != http.StatusNotModified || len(res.Body) != 0 {
 		t.Fatalf("the conditional read: %+v, %v; want 304 without a body", res, err)
 	}
+	// A caller that asks only whether the upstream serves the document gets no body, whatever its size.
+	res, err = e.Get(context.Background(), Get{Remote: rem, URL: target, Max: 1, StatusOnly: true})
+	if err != nil || res.Status != http.StatusOK || len(res.Body) != 0 {
+		t.Fatalf("the read of the status alone: %+v, %v; want 200 without the document", res, err)
+	}
 	mu.Lock()
 	defer mu.Unlock()
-	if len(seen) != 2 || seen[0] != [2]string{} || seen[1] != [2]string{etag, modified} {
+	if len(seen) != 3 || seen[0] != [2]string{} || seen[1] != [2]string{etag, modified} {
 		t.Fatalf("the upstream saw the validators %q; want none, then both", seen)
 	}
 }

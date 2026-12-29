@@ -103,7 +103,7 @@ func (e *Engine) metadata(ctx context.Context, rq Request, restoredAt time.Time)
 	case CacheView, OnlyIfCached:
 		if found {
 			e.m.lookup(rem.Repo.Name.String(), Metadata, resultStale)
-			return e.storedDocument(rq, restoredAt, en, e.storedStatus(en)), nil
+			return e.viewedDocument(rq, restoredAt, en), nil
 		}
 		e.m.lookup(rem.Repo.Name.String(), Metadata, resultMiss)
 		return nil, lostOr(ctx, rq, damage, "this request is answered from the cache alone", notStored(rq.Mode))
@@ -413,13 +413,21 @@ func (e *Engine) storedStatus(en entry) CacheStatus {
 	return servedStale()
 }
 
+// viewedDocument is the Document of a stored entry that a read answers from storage alone.
+func (e *Engine) viewedDocument(rq Request, restoredAt time.Time, en entry) *Document {
+	d := e.storedDocument(rq, restoredAt, en, e.storedStatus(en))
+	_, current := e.pageState(rq.Remote, rq.Path, en, true)
+	d.Outdated = !current
+	return d
+}
+
 // document builds the Document of a stored entry. An object that turns out to be
 // missing is 503 content_unavailable; the read marked its blob, so the next request
 // fills the entry again (Q-REPO-202).
 func (e *Engine) document(en entry, cs CacheStatus) *Document {
 	d := &Document{
 		Digest: en.Digest, Size: en.Size, MediaType: en.MediaType, FetchedAt: en.FetchedAt, ValidatedAt: en.ValidatedAt,
-		ExpiresAt: en.ExpiresAt, GoneAt: en.GoneAt, Stale: cs.Stale, Status: cs,
+		ExpiresAt: en.ExpiresAt, GoneAt: en.GoneAt, ETag: en.ETag, LastModified: en.LastModified, Stale: cs.Stale, Status: cs,
 	}
 	digest, size := en.Digest, en.Size
 	d.Bytes = func(ctx context.Context) ([]byte, error) { return e.bytesOf(ctx, digest, size) }

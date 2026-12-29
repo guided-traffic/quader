@@ -399,6 +399,25 @@ func TestClassification(t *testing.T) {
 			}
 		})
 	}
+	t.Run("R-REPO-029 only a 403 without Retry-After is marked as a refusal of the path", func(t *testing.T) {
+		for _, c := range []struct {
+			status int
+			header []string
+			want   bool
+		}{{403, nil, true}, {401, nil, false}, {403, []string{"Retry-After", "5"}, false}, {403, []string{"Retry-After", "soon"}, false}} {
+			f := classify(c.status, c.header...)
+			if got := errs.IsUpstreamForbidden(f.err); got != c.want || f.err.Code != errs.CodeUpstreamAuthFailed {
+				t.Errorf("%d %v: marked %t with %s, want %t", c.status, c.header, got, f.err.Code, c.want)
+			}
+		}
+		// A token service that refuses the credential says nothing of the path.
+		treq := &http.Request{URL: must(url.Parse("https://token.example/t"))}
+		r := resp(403)
+		defer func() { _ = r.Body.Close() }()
+		if he := tokenFailure(treq, classifyStatus(rem, r)); errs.IsUpstreamForbidden(he.err) || errs.IsUpstreamForbidden(he.fail.err) {
+			t.Error("the token service's 403 is marked")
+		}
+	})
 	t.Run("R-REPO-029 a 429 opens the circuit for its Retry-After, capped at the period", func(t *testing.T) {
 		if f := classify(429, "Retry-After", "7"); f.retryAfter != 7*time.Second {
 			t.Fatalf("%s", f.retryAfter)

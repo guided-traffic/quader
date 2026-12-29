@@ -528,10 +528,37 @@ func (ix *remoteIndex) owners(sum [32]byte) []string {
 	return out
 }
 
-// storedIndex reads a subdir's shard index through the engine (fresh, revalidated or fetched); found is false when the upstream has
-// none.
-func (*Format) storedIndex(ctx context.Context, rq *formats.Request, subdir string) (*remoteIndex, bool, error) {
-	doc, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: subdir + "/" + FileShardIndex}, "")
+// indexNeed is what a reader of a shard index the upstream refuses needs of the subdir's classic index to go on without the shards.
+type indexNeed uint8
+
+const (
+	// needCurrent: the index is stored and within its period, or was fetched now. Who is told that the subdir has no shard index needs it: it
+	// proves that the upstream refused the path and not the credential.
+	needCurrent indexNeed = iota
+	// needFound: any classic index, a stale one included, as a package file's record is read from it.
+	needFound
+)
+
+// shardIndexDoc reads a subdir's shard index through the engine (fresh, revalidated or fetched); a negative document when the upstream
+// has none, or refuses it and serves the classic index as need says (Q-CONDA-69390). Every reader of the index takes it from here.
+func (f *Format) shardIndexDoc(ctx context.Context, rq *formats.Request, subdir string, need indexNeed) (*formats.RemoteDocument, error) {
+	return f.refused.Document(ctx, rq, subdir+"/"+FileShardIndex, func(ctx context.Context) (bool, error) {
+		doc, _, err := f.classicDoc(ctx, rq, subdir, false)
+		if need == needFound {
+			return doc.Found(), err
+		}
+		return err == nil && doc.Current(), nil
+	})
+}
+
+// storedIndex is a subdir's stored shard index; found is false when the subdir is read without one (shardIndexDoc).
+func (f *Format) storedIndex(ctx context.Context, rq *formats.Request, subdir string) (*remoteIndex, bool, error) {
+	return f.indexFor(ctx, rq, subdir, needCurrent)
+}
+
+// indexFor is storedIndex for a reader with the need given.
+func (f *Format) indexFor(ctx context.Context, rq *formats.Request, subdir string, need indexNeed) (*remoteIndex, bool, error) {
+	doc, err := f.shardIndexDoc(ctx, rq, subdir, need)
 	if err != nil {
 		return nil, false, err
 	}
@@ -568,7 +595,11 @@ func keptIndex(ctx context.Context, c formats.ReadingCache, subdir string, diges
 // from the classic index, and the bases to fetch from.
 func (f *Format) fetchFor(ctx context.Context, rq *formats.Request, cp condaPath) (fetch, error) {
 	var out fetch
-	ix, found, err := f.storedIndex(ctx, rq, cp.subdir)
+	need := needFound
+	if cp.kind == kindShard {
+		need = needCurrent // without a shard index the shard is the client's 404
+	}
+	ix, found, err := f.indexFor(ctx, rq, cp.subdir, need)
 	switch {
 	case err != nil:
 		return fetch{}, err
@@ -703,21 +734,47 @@ func (c *capture) Write(b []byte) (int, error) {
 	return len(b), nil
 }
 
-// classicDoc reads the stored classic index of a subdir through the engine (R-CONDA-013): repodata.json.zst first; after its 404, unless
-// zstOnly, repodata.json. doc is the negative document of the last asked when the upstream has neither, nil only on an error.
-func classicDoc(ctx context.Context, rq *formats.Request, subdir string, zstOnly bool) (doc *formats.RemoteDocument, zst bool, err error) {
-	doc, err = rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: subdir + "/" + FileRepodataZst}, "")
-	if err != nil {
-		return nil, false, err
+// classicDoc reads the stored classic index of a subdir through the engine (R-CONDA-013): repodata.json.zst first; after its 404 or its
+// refusal, unless zstOnly, repodata.json. doc is the negative document of the last asked when the upstream has neither, nil only on an
+// error. With zstOnly a refused .zst is absent only while another index of the subdir is current (Q-CONDA-69390).
+func (f *Format) classicDoc(ctx context.Context, rq *formats.Request, subdir string, zstOnly bool) (doc *formats.RemoteDocument, zst bool, err error) {
+	read := func(ctx context.Context, name string) (*formats.RemoteDocument, error) {
+		return rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: subdir + "/" + name}, "")
 	}
-	if !doc.Status.Negative || zstOnly {
+	var plain *formats.RemoteDocument
+	doc, err = f.refused.Document(ctx, rq, subdir+"/"+FileRepodataZst, func(ctx context.Context) (bool, error) {
+		if zstOnly {
+			return f.otherCurrent(ctx, rq, subdir, read), nil
+		}
+		var err error
+		plain, err = read(ctx, FileRepodata)
+		return plain.Found(), err
+	})
+	switch {
+	case err != nil:
+		return nil, false, err
+	case !doc.Status.Negative || zstOnly:
 		return doc, !doc.Status.Negative, nil
+	case plain != nil:
+		return plain, false, nil
 	}
-	doc, err = rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: subdir + "/" + FileRepodata}, "")
-	if err != nil {
+	if plain, err = read(ctx, FileRepodata); err != nil {
 		return nil, false, err
 	}
-	return doc, false, nil
+	return plain, false, nil
+}
+
+// otherCurrent reports whether an index of the subdir beside repodata.json.zst is current: repodata.json, else the shard index. They are
+// read with the engine's call alone, since the shard index's own reading asks classicDoc.
+func (f *Format) otherCurrent(ctx context.Context, rq *formats.Request, subdir string, read func(context.Context, string) (*formats.RemoteDocument, error)) bool {
+	if doc, err := read(ctx, FileRepodata); err == nil && doc.Current() {
+		return true
+	}
+	if f.refused.Refused(rq, subdir+"/"+FileShardIndex) {
+		return false
+	}
+	doc, err := read(ctx, FileShardIndex)
+	return err == nil && doc.Current()
 }
 
 // openDoc opens a stored classic index decompressed; nil for a negative document.

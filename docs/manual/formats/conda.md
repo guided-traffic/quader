@@ -18,7 +18,7 @@ published once and never changes.
 `default_channels: []` drops Anaconda's. An administrator may switch on the preset repository of conda-forge or bioconda in the project
 upstream. While one is on, the setup sends that name there (`custom_channels`; for mamba `mirrored_channels` of conda-forge, for pixi
 `[mirrors]`), so `-c conda-forge` and an environment file's `channels:` reach Quader without edits. While a preset is off, as on a new
-installation, the setup names it nowhere and the client reads that channel from conda.anaconda.org, as it would without Quader.
+installation, the setup names it nowhere and the client reads that channel from conda.anaconda.org, as without Quader.
 
 ![Set up client of a virtual Conda repository: the token in ~/.netrc, the repository as the one channel, no preset of the project upstream switched on](../shots/setup-conda.light.webp)
 
@@ -42,12 +42,12 @@ None of the three clients uploads to a channel; a publish is a `PUT` of the `.co
 repository's page does the same: it asks for the file and its **Subdir** (`noarch`, `linux-64` …: the folder conda-build wrote it into).
 
 A version's summary, license and links are those of the file published last. When that file is deleted, the version shows those of the file
-before it, and the deleted file's again once it is restored from the trash.
+before it, until it is restored from the trash.
 
 The first upload of a name is compared with the package lists of the remote members that stand beside the repository in a virtual one.
 Whichever subdir the file goes to, these lists are read: `noarch`, the platforms Quader knows (`linux-64`, `linux-aarch64`,
 `linux-ppc64le`, `osx-64`, `osx-arm64`, `win-64`) and the upload's own subdir. A list such a remote has not stored yet is fetched from its
-upstream first, so the very first upload can take a few seconds. A stored list counts at whatever age.
+upstream first, so the first upload can take seconds. A stored list counts at whatever age.
 
 ### Copy or move a version to another channel
 
@@ -70,14 +70,17 @@ address as that subdir of the channel before it, and the form says so as the key
 A remote offers **conda-forge** in the field and **bioconda**, **Anaconda main**, **Anaconda R** and **Anaconda MSYS2** with one click. An
 organization of more than 200 people needs a paid plan for Anaconda's channels: with one of them pressed, a red **!** beside **Well-known
 registries** says so when pointed at and opens their terms, and the repository is created only once they are accepted. Quader records that
-in its audit log only and does not tell Anaconda: accepting the terms towards Anaconda is yours to do. **Test connection**
+in its audit log only; accepting the terms towards Anaconda is yours to do. **Test connection**
 says when the address is a channel's web page rather than the channel. A virtual asks its **Members** and its **Deployment target**.
 
-A channel built on another one, such as bioconda or robostack on conda-forge, needs that one beside it, and Quader does not pass on what
+A channel built on another one, such as bioconda or robostack on conda-forge, needs that one beside it; Quader does not pass on what
 the channel says of it. Best create a virtual repository with conda-forge as its first member.
 
-A remote of a channel on prefix.dev needs `shards.prefix.dev` under **Further hosts**, where its package lists lie. **Test connection**
-fails without it at **Index** and names the host.
+A remote of a channel on prefix.dev needs `shards.prefix.dev` under **Further hosts**, where its package lists lie. Without it
+**Test connection** fails at **Index** and names it.
+
+Some hosts answer `403` for a file they do not have. Quader then reads the channel's other package list; once it read one
+platform, a search skips those without.
 
 **Indexes** in the settings offers **Rebuild all indexes** to whoever may manage the repository, with the state of the last build. A
 virtual repository builds its channel's index again from its members; a local one writes every package's shard again from its records.
@@ -88,9 +91,9 @@ first.
 
 ### The memory for package lists
 
-A pod keeps what it read of the package lists of Conda and CRAN repositories within `config.cache.reading_bytes` (128 MiB). A list that
-does not fit is read again when a client needs it. With remotes for many platforms, raise the key together with the pods' memory limit:
-the chart refuses a limit that is too small for the caches and names the least one that passes.
+A pod keeps what it read of Conda's and CRAN's package lists within `config.cache.reading_bytes` (128 MiB). What does not fit is
+read again when needed. With remotes for many platforms, raise the key together with the pods' memory limit:
+the chart refuses one too small for the caches and names the least that passes.
 
 ## A version's page
 
