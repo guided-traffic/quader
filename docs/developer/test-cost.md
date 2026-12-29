@@ -8982,3 +8982,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/bastion/engine` | `TestR_BAS_025_ADocumentServedFromMemoryHoldsNoOtherCallerOfItsKey`; one assertion more in `TestR_BAS_021_AHeadMissOfAnArtifactIsForwardedAsHeadAndKeepsAnswersOnly` | under 0.01 s | a few bytes | none measurable |
 
 No integration case, no client and no end-to-end case. With 25 formats nothing grows: the engine passes the bytes of every format alike.
+
+## 472. What the label of a kept answer adds (SRF-BASTIONLABEL-1, 2026-12-29)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V]. The times are each test's whole time, the cases it
+had before included.
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastion/engine` | `TestR_BAS_057_WhatAnAnswerLeavesIsKeptForTheRepositoryItNames`, seven cases | 0.02 s, 0.06 s under the race detector | one blob of 4 KiB, documents of a few bytes | none measurable |
+| Unit, `internal/bastion/engine` | two cases more in `TestR_BAS_057_AMovedBindingFollowsNoFillOfTheOldRepository`, the anonymous caller in `TestR_BAS_057_AMovedBindingAnswersWithNoRefusalAndNoCopyOfTheOldRepository`, one case more in `TestR_BAS_139_ASecondReadOfALinkFollowsItsRunningFill` | 0.04 s together, 0.08 s under the race detector | 4 KiB a fill | none measurable |
+| Unit, `internal/bastion/engine` | four cases more in `TestR_BAS_025_APassThroughHoldsNoOtherCallerOfItsKey`; `TestR_BAS_025_AKeyThatWasPassedThroughIsKeptAgain`, `TestR_BAS_025_ALeaderThatKeepsNothingLeavesItsWaiterAFetchOfItsOwn`, `TestR_BAS_024_ACallerThatWaitedIsAnsweredFromTheNegativeEntry` | 0.03 s together, 0.09 s under the race detector | 4 KiB an answer, documents of a few bytes | none measurable |
+
+No integration case, no client and no end-to-end case. With 25 formats nothing grows: the engine labels and compares what it keeps alike for
+every format.

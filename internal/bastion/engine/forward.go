@@ -356,6 +356,16 @@ func renewed(ent cache.Entry, q *rq, m iface.Marking, sent time.Time) cache.Entr
 	return ent
 }
 
+// decidedFor is the repository the main installation decided an answer for, which everything the Bastion keeps of the answer carries
+// (Q-BAS-580): the one its marking names. A marking names none only on a pass answer that addresses no repository; the refusal kept of
+// it is kept for the request's repository.
+func decidedFor(q *rq, m iface.Marking) string {
+	if m.Repository != "" {
+		return m.Repository
+	}
+	return q.repo
+}
+
 // entryPackage is the package of the entry a 200 or a 304 writes or renews (R-BAS-084): the marking's, when the marking is
 // of the request's repository, and none otherwise, so a marking without a package clears it.
 func entryPackage(q *rq, m iface.Marking) string {
@@ -365,9 +375,10 @@ func entryPackage(q *rq, m iface.Marking) string {
 	return m.Package
 }
 
-// putURL keeps the URL answer v of this credential and cache key: allowed, with the bytes a document's answer confirmed, or the
-// refusal; none for a credential whose answers are not kept (credential.keeps) and none from an answer for another caller.
-func (e *engine) putURL(q *rq, sent time.Time, v answerVal) {
+// putURL keeps the URL answer v of this credential and cache key, for the repository the answer with the marking m was decided for
+// (decidedFor): allowed, with the bytes a document's answer confirmed, or the refusal; none for a credential whose answers are not
+// kept (credential.keeps) and none from an answer for another caller.
+func (e *engine) putURL(q *rq, m iface.Marking, sent time.Time, v answerVal) {
 	if !q.cred.keeps() || q.otherCaller {
 		return
 	}
@@ -375,7 +386,7 @@ func (e *engine) putURL(q *rq, sent time.Time, v answerVal) {
 	if q.cred.anonymous {
 		sub = iface.Subject{Kind: iface.SubjectAnonymous}
 	}
-	v.Answer = answerBase(answers.URL, sent, sub, q.repo)
+	v.Answer = answerBase(answers.URL, sent, sub, decidedFor(q, m))
 	e.answers.put(q.ctx(), answers.URL, urlKey(q.cred.key, q.cacheKey), &v)
 }
 
@@ -473,7 +484,7 @@ func (e *engine) onPass(q *rq, resp *mainclient.Response, sent time.Time, bl *ba
 		if whole {
 			h := replayHeader(resp.Header, q.facts.ReplayHeaders)
 			h.Del("Content-Length")
-			e.putURL(q, sent, answerVal{Refusal: &refusal{Status: resp.Status, Header: h, Body: body}})
+			e.putURL(q, resp.Marking, sent, answerVal{Refusal: &refusal{Status: resp.Status, Header: h, Body: body}})
 		}
 		e.passThroughRest(q, resp, body, rest, metrics.ClassPass)
 		return
@@ -546,7 +557,8 @@ func (e *engine) onPrivate(q *rq, resp *mainclient.Response, sent time.Time, bl 
 		_ = resp.Body.Close()
 		d := *bl.priv
 		if !q.otherCaller {
-			d.ObtainedAt, d.Repository = sent, q.repo // confirmed for the request's repository, as an entry is (renewed, Q-BAS-580)
+			// Confirmed for the repository the marking names, as an entry is (renewed, Q-BAS-580).
+			d.ObtainedAt, d.Repository = sent, decidedFor(q, resp.Marking)
 			e.privPut(q.cred.key, q.cacheKey, &d)
 			if newer := e.pairUp(q, half{priv: &d}); newer != nil && e.serveHalf(q, newer, metrics.ResultChecked) {
 				return
@@ -566,7 +578,7 @@ func (e *engine) onPrivate(q *rq, resp *mainclient.Response, sent time.Time, bl 
 		// virtual repository over one, is partial (Q-BAS-531).
 		_ = resp.Body.Close()
 		if q.cred.anonymous {
-			e.putURL(q, sent, answerVal{Allowed: true, SHA256: bl.ent.SHA256})
+			e.putURL(q, resp.Marking, sent, answerVal{Allowed: true, SHA256: bl.ent.SHA256})
 			if newer := e.pairUp(q, half{ent: bl.ent}); newer != nil && e.serveHalf(q, newer, metrics.ResultChecked) {
 				return
 			}
@@ -595,7 +607,7 @@ func (e *engine) onPrivate(q *rq, resp *mainclient.Response, sent time.Time, bl 
 		return
 	}
 	if kept {
-		d := &privDoc{Answer: answerBase(answers.URL, sent, sub, q.repo), Status: resp.Status, Header: replayHeader(resp.Header, q.facts.ReplayHeaders), Body: body, ETag: resp.Header.Get("Etag")}
+		d := &privDoc{Answer: answerBase(answers.URL, sent, sub, decidedFor(q, resp.Marking)), Status: resp.Status, Header: replayHeader(resp.Header, q.facts.ReplayHeaders), Body: body, ETag: resp.Header.Get("Etag")}
 		e.privPut(q.cred.key, q.cacheKey, d)
 		_ = resp.Body.Close() // the slot is free for the other half
 		if newer := e.pairUp(q, half{priv: d}); newer != nil && e.serveHalf(q, newer, metrics.ResultMiss) {

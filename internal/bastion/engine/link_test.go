@@ -244,33 +244,59 @@ func TestR_BAS_139_ALinkIsServedAndKeptLikeAToken(t *testing.T) {
 
 // TestR_BAS_139_ASecondReadOfALinkFollowsItsRunningFill: a link names its repository only in the main installation's marking, so a
 // second read of the same link, sent while the first one's fill runs, is served from the fill on the link's own kept answer, without
-// a request. Over the double of the main installation, the fill's body held; payload 4 KiB.
+// a request. Once a token entry of the feed dropped that answer, the second read is the conditional request, and a revoked link is
+// the route's 404. Over the double of the main installation, the fill's body held; payload 4 KiB.
 func TestR_BAS_139_ASecondReadOfALinkFollowsItsRunningFill(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		h, site := newLinkHarness(t)
-		file := payload(4 << 10)
-		path := "/files/-/" + site.add(t, "l-1", "report.bin", string(file)) + "/report.bin"
-		body := newGatedBody(file, 1<<10)
-		answer := h.main.doFn
-		h.main.doFn = func(f mainclient.Forward) (*mainclient.Response, error) {
-			r, err := answer(f)
-			if err == nil && r.Status == http.StatusOK {
-				r.Body = body
-			}
-			return r, err
+	for name, revoked := range map[string]bool{"a link whose answer is kept": false, "a link revoked while its fill runs": true} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) { secondReadOfALink(t, revoked) })
+		})
+	}
+}
+
+func secondReadOfALink(t *testing.T, revoked bool) {
+	h, site := newLinkHarness(t)
+	file := payload(4 << 10)
+	secret := site.add(t, "l-1", "report.bin", string(file))
+	path := "/files/-/" + secret + "/report.bin"
+	body := newGatedBody(file, 1<<10)
+	answer := h.main.doFn
+	h.main.doFn = func(f mainclient.Forward) (*mainclient.Response, error) {
+		r, err := answer(f)
+		if err == nil && r.Status == http.StatusOK {
+			r.Body = body
 		}
-		_, first := serveAsync(h, path)
-		synctest.Wait()
-		w, second := serveAsync(h, path)
-		synctest.Wait()
-		close(body.gate)
-		if waitDone(t, first) || waitDone(t, second) {
-			t.Fatal("a read of the link was cut")
-		}
-		if status, got := w.got(); status != http.StatusOK || !bytes.Equal(got, file) || h.main.count() != 1 {
+		return r, err
+	}
+	first, firstDone := serveAsync(h, path)
+	synctest.Wait()
+	if revoked {
+		site.revoke(secret)
+		revokeInFeed(h, "l-1")
+	}
+	w, second := serveAsync(h, path)
+	synctest.Wait()
+	reqs := h.main.requests()
+	close(body.gate)
+	if waitDone(t, firstDone) || waitDone(t, second) {
+		t.Fatal("a read of the link was cut")
+	}
+	if status, got := first.got(); status != http.StatusOK || !bytes.Equal(got, file) {
+		t.Fatalf("the first read: %d with %d bytes", status, len(got))
+	}
+	status, got := w.got()
+	if !revoked {
+		if status != http.StatusOK || !bytes.Equal(got, file) || h.main.count() != 1 {
 			t.Fatalf("the second read: %d with %d bytes, %d requests to the main installation, want 1", status, len(got), h.main.count())
 		}
-	})
+		return
+	}
+	if _, refusal := mainRefusal(); status != http.StatusNotFound || string(got) != refusal {
+		t.Errorf("the second read of a revoked link: %d %s, want the route's 404", status, got)
+	}
+	if len(reqs) != 2 || reqs[1].Kind != mainclient.KindConditional || reqs[1].INM != `"`+sha(file)+`"` {
+		t.Errorf("the main installation received %+v, want the conditional request with the fill's validator", reqs)
+	}
 }
 
 // TestR_BAS_139_AKeptLinkIsServedWhileTheMainInstallationIsUnreachable: a link whose answer the Bastion holds is served while the main

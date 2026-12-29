@@ -24,10 +24,10 @@ func (e *engine) onArtifact(q *rq, resp *mainclient.Response, sent time.Time, bl
 	switch resp.Status {
 	case http.StatusNotModified:
 		_ = resp.Body.Close() // the slot is free while the cached bytes are served
-		e.putURL(q, sent, answerVal{Allowed: true})
+		e.putURL(q, resp.Marking, sent, answerVal{Allowed: true})
 		if bl != nil && bl.run != nil {
 			q.finish(metrics.ClassArtifact, metrics.ResultChecked)
-			e.serveFill(q, bl.run, metrics.SourceCache, true)
+			e.serveFill(q, bl.run, decidedFor(q, resp.Marking), metrics.SourceCache, true)
 			return
 		}
 		if bl != nil && bl.ent != nil {
@@ -42,7 +42,7 @@ func (e *engine) onArtifact(q *rq, resp *mainclient.Response, sent time.Time, bl
 		}
 		e.passThrough(q, resp, nil, metrics.ClassArtifact, metrics.ResultMiss)
 	case http.StatusOK:
-		e.putURL(q, sent, answerVal{Allowed: true})
+		e.putURL(q, resp.Marking, sent, answerVal{Allowed: true})
 		e.onArtifactBody(q, resp, sent)
 	default:
 		e.passThrough(q, resp, nil, metrics.ClassArtifact, metrics.ResultMiss)
@@ -353,7 +353,7 @@ func (e *engine) runFill(q *rq, r *fillRun, body io.ReadCloser, end func()) {
 		r.run(body, end, flightDone) // the engine drains: the fill runs in the request, which releases its reference
 	}
 	q.finish(class, metrics.ResultMiss)
-	e.serveFill(q, r, metrics.SourceMain, false)
+	e.serveFill(q, r, r.ent.Repository, metrics.SourceMain, false)
 }
 
 // pacingRef holds the pacing of a fill's current source, which the continuation of a direct read replaces (R-BAS-075) while the
@@ -383,12 +383,8 @@ func (e *engine) spoolEntry(q *rq, resp *mainclient.Response, sha string, size i
 	if h.Get("Etag") == "" {
 		h.Set("Etag", `"`+sha+`"`)
 	}
-	repo := resp.Marking.Repository
-	if repo == "" {
-		repo = q.repo
-	}
 	return cache.Entry{
-		Kind: kind, SHA256: sha, Size: size, Header: h, Repository: repo, Status: http.StatusOK, ValidatedAt: sent,
+		Kind: kind, SHA256: sha, Size: size, Header: h, Repository: decidedFor(q, resp.Marking), Status: http.StatusOK, ValidatedAt: sent,
 		Counted: resp.Marking.Counted, Package: entryPackage(q, resp.Marking),
 	}
 }
@@ -396,8 +392,9 @@ func (e *engine) spoolEntry(q *rq, resp *mainclient.Response, sha string, size i
 // serveFill answers a caller from a running or committed fill (R-BAS-054): the conditionals and Range of the caller
 // decided at once from the answer's validator, date and length, then the bytes of the range from the spool as it
 // grows. fromCache is set for a caller that follows the fill of another request: its bytes are served from the
-// Bastion, and a serve of a counted answer is reported as a download (R-BAS-059).
-func (e *engine) serveFill(q *rq, r *fillRun, label string, fromCache bool) {
+// Bastion, and a serve of a counted answer is reported as a download (R-BAS-059) of repo, the repository the caller's permission was
+// decided for.
+func (e *engine) serveFill(q *rq, r *fillRun, repo, label string, fromCache bool) {
 	if q.xorb != nil {
 		e.serveXorbFill(q, r, label, fromCache)
 		return
@@ -431,9 +428,9 @@ func (e *engine) serveFill(q *rq, r *fillRun, label string, fromCache bool) {
 	}
 	q.out.source = label
 	if e.streamFill(q, r, p.start, p.end) && fromCache && r.counted {
-		// The repository the caller's permission is for: the fill's, or on a bound host that moved the one the main installation's 304
-		// has just decided for (R-BAS-057).
-		e.downloadEvent(q, q.repo, r.sha)
+		// repo is the fill's for a caller its kept answers allow, and the one the 304's marking names for a caller the main
+		// installation has just decided, which on a bound host that moves can be another (R-BAS-057).
+		e.downloadEvent(q, repo, r.sha)
 	}
 }
 
@@ -517,7 +514,7 @@ func (e *engine) followFill(q *rq, r *fillRun) (again bool) {
 	switch {
 	case e.allowed(q, r.ent, shape, url):
 		q.finish(class, metrics.ResultHit)
-		e.serveFill(q, r, metrics.SourceCache, true)
+		e.serveFill(q, r, r.ent.Repository, metrics.SourceCache, true)
 		return false
 	case r.kind == cache.EntryDocument:
 		return true

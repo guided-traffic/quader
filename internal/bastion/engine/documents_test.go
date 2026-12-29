@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/bastion/cache"
@@ -306,6 +307,23 @@ func TestR_BAS_024_ANegativeEntryLastsTheNegativePeriodAndIsBounded(t *testing.T
 	if n := s.e.neg.len(); n > 3 {
 		t.Fatalf("%d negative entries, at most 3", n)
 	}
+}
+
+// TestR_BAS_024_ACallerThatWaitedIsAnsweredFromTheNegativeEntry: the 404 marked absent is kept before its flight ends, so a full reader
+// that waited for it is answered from the negative entry, without a request of its own and while the leader's client takes nothing.
+// Over the double of the main installation; payloads are bytes.
+func TestR_BAS_024_ACallerThatWaitedIsAnsweredFromTheNegativeEntry(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := newSiteHarness(t, options{})
+		caller, leader, read := besideAStuckLeader(t, s, "/api/npm/web/npm-all/missing")
+		if status, _ := caller.got(); status != http.StatusNotFound || s.main.count() != 1 {
+			t.Errorf("the caller that waited: %d with %d requests, want the kept 404 with 1", status, s.main.count())
+		}
+		read()
+		if status, _ := leader.got(); status != http.StatusNotFound {
+			t.Errorf("the leader: %d", status)
+		}
+	})
 }
 
 // TestR_BAS_024_ACallerWithoutAnAnswerIsForwardedBeforeANegativeEntryIsReplayed: a full reader the Bastion holds no shape answer

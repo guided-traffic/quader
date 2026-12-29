@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"testing"
@@ -394,12 +395,93 @@ func TestR_BAS_057_AMovedBindingFollowsNoFillOfTheOldRepository(t *testing.T) {
 			})
 		})
 	}
+	t.Run("a document of the old repository", func(t *testing.T) { synctest.Test(t, waitsForTheOldDocument) })
+	t.Run("a caller the same repository refused", func(t *testing.T) { synctest.Test(t, refusedAtTheRunningFill) })
+}
+
+// waitsForTheOldDocument: a document above the memory bound is filled for the old repository when the binding moves. A full reader of
+// the new one gets no byte of it: it waits for the fill's end and is then decided by the main installation, which answers its own.
+func waitsForTheOldDocument(t *testing.T) {
+	h := newHarness(t, options{})
+	h.e.docMemory = 512
+	leader, caller := newToken(t, "pat"), newToken(t, "pat")
+	docs := map[string][]byte{"team/old": payload(4 << 10), "team/new": []byte(`{"new":1}`)}
+	const path = "/v2/library/alpine/manifests/3"
+	bound, body := "team/old", newGatedBody(docs["team/old"], 1<<10)
+	h.main.doFn = func(f mainclient.Forward) (*mainclient.Response, error) {
+		id := "leader"
+		if f.Request.Header.Get("Authorization") == bearer(caller) {
+			id = "caller"
+		}
+		r := resp(http.StatusOK, marking(iface.ClassShared, iface.ReadFull, bound, tokenSubject(id, nil)),
+			http.Header{"Etag": {`"sha256:` + sha(docs[bound]) + `"`}}, string(docs[bound]))
+		if bound == "team/old" {
+			r.Body = body
+		}
+		return r, nil
+	}
+	h.bind(bound, "oci")
+	_, leaderDone := serveAsync(h, path, "Authorization", bearer(leader))
+	synctest.Wait() // the fill runs and waits for the rest of its body
+	bound = "team/new"
+	h.bind(bound, "oci")
+	if w := h.get("/v2/library/busybox/manifests/1", "Authorization", bearer(caller)); w.Code != http.StatusOK {
+		t.Fatalf("another path of the new repository: %d", w.Code)
+	}
+	before := h.main.count()
+	w, done := serveAsync(h, path, "Authorization", bearer(caller))
+	synctest.Wait()
+	if _, got := w.got(); ended(done) || len(got) != 0 || h.main.count() != before {
+		t.Errorf("the caller holds %d bytes after %d requests while the fill runs, want it to wait for the fill's end", len(got), h.main.count()-before)
+	}
+	close(body.gate)
+	if waitDone(t, leaderDone) || waitDone(t, done) {
+		t.Fatal("a transfer was cut")
+	}
+	reqs := h.main.requests()[before:]
+	if status, got := w.got(); status != http.StatusOK || !bytes.Equal(got, docs["team/new"]) || len(reqs) != 1 || reqs[0].Kind != mainclient.KindConditional {
+		t.Errorf("the read of the new repository: %d with %d bytes after %+v, want its own document after one conditional request", status, len(got), reqs)
+	}
+}
+
+// refusedAtTheRunningFill: without a move, a caller that waits for the leader's answer and was refused the blob meanwhile is answered
+// that refusal when the fill starts, without a request.
+func refusedAtTheRunningFill(t *testing.T) {
+	m := newMovingHost(t, "team/none")
+	m.serves = "team/old"
+	m.bind(m.serves, "oci")
+	held, first := newGatedBody(m.blob, 1<<10), make(chan struct{})
+	m.body = held
+	m.main.doFn = func(f mainclient.Forward) (*mainclient.Response, error) {
+		if f.Request.Header.Get("Authorization") == bearer(m.full) {
+			<-first
+		}
+		return m.answer(f)
+	}
+	_, leader := serveAsync(m.harness, m.blobPath(), "Authorization", bearer(m.full))
+	synctest.Wait()
+	w, caller := serveAsync(m.harness, m.blobPath(), "Authorization", bearer(m.part))
+	synctest.Wait()
+	if ended(caller) || m.asked() != 1 {
+		t.Fatalf("%d requests to the main installation, want the caller to wait for the first", m.asked())
+	}
+	m.e.markVolatile(credentialKey(m.part) + "|" + m.blobPath()) // its next request does not wait for the leader
+	m.read("the refused read", m.part, m.blobPath(), http.StatusForbidden, "", 1)
+	close(first)
+	synctest.Wait()
+	if status, _ := w.got(); !ended(caller) || status != http.StatusForbidden || m.asked() != 2 {
+		t.Errorf("the caller that waited: %d after %d requests, want the kept refusal while the fill runs", status, m.asked())
+	}
+	close(held.gate)
+	if waitDone(t, leader) {
+		t.Fatal("the fill's own caller was cut")
+	}
 }
 
 // TestR_BAS_057_AMovedBindingAnswersWithNoRefusalAndNoCopyOfTheOldRepository: a refusal the old repository gave the caller is not
 // replayed for the new one's read, which the main installation decides; the caller's copy of a filtered document of the old
-// repository is not served while the main installation is unreachable, and is once the main installation confirmed it for the new
-// repository. Over the double of the main installation; payloads are bytes.
+// repository is not served while the main installation is unreachable, nor the anonymous caller's without a request, and each is once
+// the main installation confirmed it for the new repository. Over the double of the main installation; payloads are bytes.
 func TestR_BAS_057_AMovedBindingAnswersWithNoRefusalAndNoCopyOfTheOldRepository(t *testing.T) {
 	const refused, filtered = "/v2/library/alpine/manifests/3", "/v2/library/alpine/tags/list"
 	const list = `{"name":"library/alpine","tags":["3"]}`
@@ -408,6 +490,9 @@ func TestR_BAS_057_AMovedBindingAnswersWithNoRefusalAndNoCopyOfTheOldRepository(
 	bound := "team/old"
 	h.main.doFn = func(f mainclient.Forward) (*mainclient.Response, error) {
 		sub := tokenSubject("part", nil)
+		if f.Request.Header.Get("Authorization") == "" {
+			sub = iface.Subject{Kind: iface.SubjectAnonymous}
+		}
 		hdr := http.Header{"Etag": {`"p1"`}, "Content-Type": {"application/json"}}
 		switch {
 		case f.Request.URL.Path == refused && bound == "team/old":
@@ -417,13 +502,17 @@ func TestR_BAS_057_AMovedBindingAnswersWithNoRefusalAndNoCopyOfTheOldRepository(
 		}
 		return resp(http.StatusOK, marking(iface.ClassPrivate, iface.ReadPartial, bound, sub), hdr, list), nil
 	}
-	read := func(path string, status, requests int) {
+	readAs := func(path string, status, requests int, hdr ...string) {
 		t.Helper()
 		before := h.main.count()
-		w := h.get(path, "Authorization", bearer(part))
+		w := h.get(path, hdr...)
 		if n := h.main.count() - before; w.Code != status || n != requests {
 			t.Errorf("bound to %s, %s: %d with %d requests, want %d with %d", bound, path, w.Code, n, status, requests)
 		}
+	}
+	read := func(path string, status, requests int) {
+		t.Helper()
+		readAs(path, status, requests, "Authorization", bearer(part))
 	}
 	h.bind(bound, "oci")
 	read(refused, http.StatusForbidden, 1)
@@ -432,9 +521,13 @@ func TestR_BAS_057_AMovedBindingAnswersWithNoRefusalAndNoCopyOfTheOldRepository(
 	h.setUnreachable(true)
 	read(filtered, http.StatusOK, 0)
 	h.setUnreachable(false)
+	readAs(filtered, http.StatusOK, 1)
+	readAs(filtered, http.StatusOK, 0)
 
 	bound = "team/new"
 	h.bind(bound, "oci")
+	readAs(filtered, http.StatusOK, 1)
+	readAs(filtered, http.StatusOK, 0)
 	read(refused, http.StatusOK, 1)
 	h.setUnreachable(true)
 	read(filtered, http.StatusServiceUnavailable, 0)
@@ -442,4 +535,203 @@ func TestR_BAS_057_AMovedBindingAnswersWithNoRefusalAndNoCopyOfTheOldRepository(
 	read(filtered, http.StatusOK, 1)
 	h.setUnreachable(true)
 	read(filtered, http.StatusOK, 0)
+}
+
+// movingHost is a bound host whose binding at the Bastion (bind) and at the replica of the main installation that answers (serves)
+// are set apart, as they can be while the host moves.
+type movingHost struct {
+	*harness
+	// serves is the repository the answering replica reads the host as; none in the marking when it is empty.
+	serves string
+	// blob is held by every repository; allowed is the one the partial reader may read it in.
+	blob    []byte
+	allowed string
+	// docs is the document of each repository, filtered for its caller; body, when set, is the next whole answer to a read of the blob.
+	docs map[string]string
+	body io.ReadCloser
+
+	full, part string
+}
+
+const movingDoc = "/v2/library/alpine/tags/list"
+
+func newMovingHost(t *testing.T, allowed string) *movingHost {
+	t.Helper()
+	m := &movingHost{harness: newHarness(t, options{}), blob: payload(4 << 10), allowed: allowed, full: newToken(t, "pat"), part: newToken(t, "pat")}
+	m.docs = map[string]string{"team/old": `{"tags":["1"]}`, "team/new": `{"tags":["2","3"]}`}
+	m.main.doFn = m.answer
+	// The check of a caller whose answer named another repository than the binding asks for the binding's by name.
+	m.main.checkFn = func(req iface.CheckRequest) (iface.CheckAnswer, error) {
+		out := iface.CheckAnswer{Subject: iface.Subject{Kind: iface.SubjectAnonymous}, Repositories: map[string]iface.RepositoryRead{}}
+		if req.Credential != nil {
+			out.Subject = tokenSubject("part", nil)
+		}
+		for _, r := range req.Repositories {
+			out.Repositories[r] = iface.RepositoryRead{Read: iface.ReadPartial}
+		}
+		return out, nil
+	}
+	return m
+}
+
+func (m *movingHost) blobPath() string { return "/v2/library/alpine/blobs/sha256:" + sha(m.blob) }
+func (m *movingHost) blobETag() string { return `"sha256:` + sha(m.blob) + `"` }
+
+// answer is the answering replica's.
+func (m *movingHost) answer(f mainclient.Forward) (*mainclient.Response, error) {
+	sub, read := iface.Subject{Kind: iface.SubjectAnonymous}, iface.ReadPartial
+	switch f.Request.Header.Get("Authorization") {
+	case bearer(m.full):
+		sub, read = tokenSubject("full", nil), iface.ReadFull
+	case bearer(m.part):
+		sub = tokenSubject("part", nil)
+	}
+	class, content, hdr := iface.ClassPrivate, m.docs[m.serves], http.Header{"Etag": {`"` + sha([]byte(m.docs[m.serves])) + `"`}}
+	if f.Request.URL.Path == m.blobPath() {
+		if read != iface.ReadFull && m.serves != m.allowed {
+			return resp(http.StatusForbidden, marking(iface.ClassPass, read, m.serves, sub), nil, `{"code":"forbidden"}`), nil
+		}
+		class, content, hdr = iface.ClassArtifact, string(m.blob), http.Header{"Etag": {m.blobETag()}}
+	}
+	mk := marking(class, read, m.serves, sub)
+	if f.IfNoneMatch == hdr.Get("Etag") {
+		return resp(http.StatusNotModified, mk, hdr, ""), nil
+	}
+	mk.Counted = class == iface.ClassArtifact
+	r := resp(http.StatusOK, mk, hdr, content)
+	if mk.Counted && m.body != nil {
+		r.Body, m.body = m.body, nil
+	}
+	return r, nil
+}
+
+// asked counts the reads the main installation received; a check in the background is none.
+func (m *movingHost) asked() int {
+	return m.main.count(mainclient.KindForward, mainclient.KindConditional)
+}
+
+// read reads the path as the token's caller, the anonymous one for none, and expects the status, the body and the requests it cost.
+func (m *movingHost) read(what, tok, path string, status int, body string, requests int) {
+	m.t.Helper()
+	var hdr []string
+	if tok != "" {
+		hdr = []string{"Authorization", bearer(tok)}
+	}
+	before := m.asked()
+	w := m.get(path, hdr...)
+	synctest.Wait() // a check in the background has ended
+	if n := m.asked() - before; w.Code != status || (status == http.StatusOK && w.Body.String() != body) || n != requests {
+		m.t.Errorf("%s: %d with %d bytes and %d requests, want %d with %d bytes and %d", what, w.Code, w.Body.Len(), n, status, len(body), requests)
+	}
+}
+
+// labelled expects the repository the partial reader's URL answer for the blob was kept for.
+func (m *movingHost) labelled(repo string) {
+	m.t.Helper()
+	if a := m.e.answers.url(m.t.Context(), credentialKey(m.part), m.blobPath()); a == nil || a.Repository != repo {
+		m.t.Errorf("the kept URL answer: %+v, want one of %s", a, repo)
+	}
+}
+
+// TestR_BAS_057_WhatAnAnswerLeavesIsKeptForTheRepositoryItNames: while a bound host moves, the Bastion's binding and the replica of
+// the main installation that answers can name different repositories. What the answer leaves, an allowance, a refusal, a copy of a
+// document and the download of a caller that follows a running fill, is the repository's the answer names: it answers no read of the
+// other one without a request. An answer that names no repository leaves its refusal for the request's. Every wait is for a state of the
+// bubble (synctest). Over the double of the main installation; payloads are bytes, the blob 4 KiB.
+func TestR_BAS_057_WhatAnAnswerLeavesIsKeptForTheRepositoryItNames(t *testing.T) {
+	// allowance: an answer that allows the blob in the other repository than the binding's is kept for that one, and the main
+	// installation decides the caller's next read.
+	allowance := func(t *testing.T, binding, other string) {
+		m := newMovingHost(t, other)
+		blob := string(m.blob)
+		m.bind(binding, "oci")
+		m.serves = other
+		m.read("the allowed read", m.part, m.blobPath(), http.StatusOK, blob, 1)
+		m.labelled(other)
+		m.serves = binding
+		m.read("a full reader of the binding's repository", m.full, m.blobPath(), http.StatusOK, blob, 1)
+		m.read("the same caller's next read", m.part, m.blobPath(), http.StatusForbidden, "", 1)
+	}
+	for name, run := range map[string]func(t *testing.T){
+		"an allowance":                        func(t *testing.T) { allowance(t, "team/new", "team/old") },
+		"an allowance in the other direction": func(t *testing.T) { allowance(t, "team/old", "team/new") },
+		"a refusal": func(t *testing.T) {
+			m := newMovingHost(t, "team/new")
+			m.bind("team/new", "oci")
+			m.serves = "team/old"
+			m.read("the refused read", m.part, m.blobPath(), http.StatusForbidden, "", 1)
+			m.serves = "team/new"
+			m.read("the next read", m.part, m.blobPath(), http.StatusOK, string(m.blob), 1)
+		},
+		"the anonymous caller's copy of a document": func(t *testing.T) {
+			m := newMovingHost(t, "")
+			m.bind("team/new", "oci")
+			m.serves = "team/old"
+			m.read("the first read", "", movingDoc, http.StatusOK, m.docs["team/old"], 1)
+			m.serves = "team/new"
+			m.read("the next read", "", movingDoc, http.StatusOK, m.docs["team/new"], 1)
+			m.read("the read after it", "", movingDoc, http.StatusOK, m.docs["team/new"], 0)
+		},
+		"a copy confirmed by a 304": func(t *testing.T) {
+			m := newMovingHost(t, "")
+			m.docs["team/old"] = m.docs["team/new"]
+			m.bind("team/new", "oci")
+			m.serves = "team/new"
+			m.read("the first read", m.part, movingDoc, http.StatusOK, m.docs["team/new"], 1)
+			m.serves = "team/old"
+			m.read("the confirming read", m.part, movingDoc, http.StatusOK, m.docs["team/new"], 1)
+			m.setUnreachable(true)
+			m.read("a read while the main installation is unreachable", m.part, movingDoc, http.StatusServiceUnavailable, "", 0)
+		},
+		"a caller that follows a running fill": followsForTheNamedRepository,
+		"a refusal of an answer that names no repository": func(t *testing.T) {
+			m := newMovingHost(t, "team/new")
+			m.bind("team/new", "oci")
+			m.read("the refused read", m.part, m.blobPath(), http.StatusForbidden, "", 1)
+			m.labelled("team/new")
+			m.read("the next read", m.part, m.blobPath(), http.StatusForbidden, "", 0)
+		},
+	} {
+		t.Run(name, func(t *testing.T) { synctest.Test(t, run) })
+	}
+}
+
+// followsForTheNamedRepository: the partial reader, allowed the blob in the old repository before the move, meets the fill of the new
+// one. Its conditional request is answered 304 by a replica that still serves the old one: it is served from the spool, and the one
+// download is the old repository's.
+func followsForTheNamedRepository(t *testing.T) {
+	m := newMovingHost(t, "team/old")
+	m.bind("team/old", "oci")
+	m.serves = "team/old"
+	// A HEAD leaves the caller's URL answer and no entry.
+	if w := m.do(http.MethodHead, m.blobPath(), nil, "Authorization", bearer(m.part)); w.Code != http.StatusOK {
+		t.Fatalf("the read before the move: %d", w.Code)
+	}
+	m.labelled("team/old")
+
+	m.bind("team/new", "oci")
+	m.serves = "team/new"
+	held := newGatedBody(m.blob, 1<<10)
+	m.body = held
+	_, leader := serveAsync(m.harness, m.blobPath(), "Authorization", bearer(m.full))
+	synctest.Wait() // the fill runs and waits for the rest of its body
+
+	m.serves = "team/old"
+	before := m.main.count()
+	w, follower := serveAsync(m.harness, m.blobPath(), "Authorization", bearer(m.part))
+	synctest.Wait() // the caller is decided while the fill still runs
+	reqs := m.main.requests()[before:]
+	close(held.gate)
+	if waitDone(t, leader) || waitDone(t, follower) {
+		t.Fatal("a transfer was cut")
+	}
+	if status, got := w.got(); status != http.StatusOK || !bytes.Equal(got, m.blob) {
+		t.Errorf("the caller that follows: %d with %d bytes", status, len(got))
+	}
+	if len(reqs) != 1 || reqs[0].Kind != mainclient.KindConditional || reqs[0].INM != m.blobETag() {
+		t.Errorf("the main installation received %+v, want the one conditional request with the fill's validator", reqs)
+	}
+	if ev := m.dl.list(); len(ev) != 1 || ev[0].Repository != "team/old" || ev[0].TokenID != "part" {
+		t.Errorf("download events %+v, want the caller's one download of the repository its answer names", ev)
+	}
 }

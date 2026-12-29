@@ -94,7 +94,8 @@ func (e *engine) rangeNotSatisfiable(q *rq, size int64) {
 
 // serveSource answers the request from a source: If-None-Match, If-Modified-Since, Range with If-Range, HEAD (RFC
 // 9110). It returns false, with nothing written, when the bytes cannot be opened, so the caller treats the entry as
-// gone. A request that led a fetch has kept its document by now: its flight ends before its client takes a byte (R-BAS-025).
+// gone. A request that led a fetch has kept its document by now, or could not keep it: its flight ends before its client takes a
+// byte, and a waiter that finds nothing kept fetches for itself (R-BAS-025).
 func (e *engine) serveSource(q *rq, src *source) bool {
 	q.flight.done()
 	hdr := http.Header{}

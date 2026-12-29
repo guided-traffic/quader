@@ -1483,7 +1483,9 @@ An answer is what the main installation said about a caller (owner,
 | Package (R-BAS-084) | credential key, repository, package | `full` or `partial` | the check's `packages`, or `Quader-Bastion-Package-Read` of a marked response whose `Quader-Bastion-Repository` is the request's repository; recorded only while the caller's shape on the repository is not `full` |
 
 A repository in an answer's key, in a cache entry and in a feed entry is the qualified name `<projectKey>/<repoKey>` of the
-address (R-BAS-018); the key of a read-shape answer is `<credential key>|<projectKey>/<repoKey>`, and its Valkey record is
+address (R-BAS-018). What is kept of an answer carries the repository the answer's marking names. Off a bound host that is the address's,
+except on a route whose file another repository serves (npm's `-/external/<remote>/<path>`: the marking names the remote, the request
+the virtual repository; Q-BAS-580). The key of a read-shape answer is `<credential key>|<projectKey>/<repoKey>`, and its Valkey record is
 `ans:v1:shape:<sha256 of that key>` (R-BAS-034). Two repositories of the same key in two projects never share an answer. The key of a
 package answer is `<credential key>|<projectKey>/<repoKey>|<package>`, and its Valkey record is `ans:v1:package:<sha256 of that key>`.
 
@@ -1902,9 +1904,12 @@ Acceptance criteria:
 - Three connections that take a cold tarball one socket buffer at a time hold no slot: an unrelated anonymous request is
   served at once, and a second caller of the same cold key is served from the committed entry
   (`TestR_BAS_025_ClientsThatReadSlowlyDoNotHoldTheBudgetSlots`, `TestR_BAS_025_AWaiterOfACollapsedFetchIsNotHeldByTheLeadersClient`).
-- While one client reads an artifact, a document or a xorb that is passed through, another caller of its key is answered by a request
-  of its own (`TestR_BAS_025_APassThroughHoldsNoOtherCallerOfItsKey`); while one takes a kept document, another is served from the
-  entry (`TestR_BAS_025_ADocumentServedFromMemoryHoldsNoOtherCallerOfItsKey`).
+- While one client reads an artifact, a document or a xorb that is passed through, for every reason an artifact is not kept, another
+  caller of its key is answered by a request of its own (`TestR_BAS_025_APassThroughHoldsNoOtherCallerOfItsKey`), and the file is kept once
+  an answer allows it (`TestR_BAS_025_AKeyThatWasPassedThroughIsKeptAgain`). While one takes a kept document, another is served from the
+  entry (`TestR_BAS_025_ADocumentServedFromMemoryHoldsNoOtherCallerOfItsKey`), while one takes a document the cache could not store,
+  another fetches it (`TestR_BAS_025_ALeaderThatKeepsNothingLeavesItsWaiterAFetchOfItsOwn`), and while one takes a `404` marked absent,
+  a caller whose full read shape is kept is answered from the negative entry (`TestR_BAS_024_ACallerThatWaitedIsAnsweredFromTheNegativeEntry`).
 
 ### R-BAS-026 · Applying the revocation feed
 Priority: **MVP** · Covers: quader-only
@@ -4361,11 +4366,13 @@ Priority: **MVP** · Covers: quader-only
   ([Q-BAS-580](#q-bas-580--what-a-bastion-kept-under-a-key-serves-only-the-repository-it-was-kept-for)). During the main installation's
   rolling update that handshake can reach a replica that still runs the old `host_roots`: the Bastion then keeps the old binding until its
   next handshake, at most `bastion.main.handshake_interval` (1 minute) after the last old replica answered one, and serves what it kept for
-  the old repository to that repository's readers only. The main installation's own replicas disagree for the same time. The main
-  installation reads the binding of the Bastion's host from the response base URL its re-derivation of a recognized Bastion request resolved
-  to (the Bastion's address in its registration's `egress`, Q-BAS-430): the default endpoint without a host set binds by the request's own
-  host, which for a forward is the main installation's (`bastionForwarded` in [wire_bastion.go](../../internal/app/wire_bastion.go); found
-  by `TestR_BAS_057_ABoundHostThroughABastion` and fixed with the Bastion's side).
+  the old repository to that repository's readers only. The main installation's own replicas disagree for the same time. What an answer of
+  that time leaves is kept for the repository the answer names, whichever binding the Bastion had when it asked, so it answers a read only
+  once the Bastion names that repository too; until then each such read is decided by the main installation. The main installation reads the
+  binding of the Bastion's host from the response base URL its re-derivation of a recognized Bastion request resolved to (the Bastion's
+  address in its registration's `egress`, Q-BAS-430): the default endpoint without a host set binds by the request's own host, which for a
+  forward is the main installation's (`bastionForwarded` in [wire_bastion.go](../../internal/app/wire_bastion.go); found by
+  `TestR_BAS_057_ABoundHostThroughABastion` and fixed with the Bastion's side).
 - **A download grant** ([endpoints.md](endpoints.md) R-EP-021, R-EP-023) in the query of a request without `Authorization` is a credential
   of its own on every family, as at the main installation, and never the anonymous caller ([Q-BAS-563](#q-bas-563--a-bastion-serves-a-bound-host-of-every-format-and-reads-a-signed-token-request-and-a-download-grant-as-credentials-it-passes-on)). The Bastion reads its
   form and its expiry (`iface.DownloadGrantExpiry`), refuses another form and an expired one `401 invalid_grant` without a request or a
@@ -4431,7 +4438,7 @@ sequenceDiagram
   | 1 | a replica of the main installation starts with other `host_roots` of the default endpoint than the database recorded | `RecordBoundHosts` of [binding.go](../../internal/bastionmain/binding.go) records them (`system_state` key `bound_hosts`) and `endpoint.host_roots.changed` in one transaction, the row locked ([Q-BAS-579](#q-bas-579--a-change-of-host_roots-is-recorded-at-a-replicas-start-and-reaches-every-bastion-as-a-settings-entry)) |
   | 2 | the feed | a `settings` entry (R-BAS-015) |
   | 3 | every Bastion replica, within one poll | the handshake it asks for names the new `boundRepository`; the request flow classifies the host's paths by it |
-  | 4 | a read of a path whose key holds what the old repository's read kept, or whose fill for it still runs | not served from the caller's answers: the conditional request, whose `304` renews the entry as the new repository's (`keptFor` of [readflow.go](../../internal/bastion/engine/readflow.go), `renewed` of [forward.go](../../internal/bastion/engine/forward.go), [Q-BAS-580](#q-bas-580--what-a-bastion-kept-under-a-key-serves-only-the-repository-it-was-kept-for)) |
+  | 4 | a read of a path whose key holds what the old repository's read kept, or whose fill for it still runs | not served from the caller's answers: the main installation decides, by a conditional request where the key holds an entry, the caller's copy of a document or a running fill, by a plain forward where it holds only a kept refusal or a negative entry. The `304` renews a stored entry as the repository its marking names. For a running fill it serves the caller from the spool and renews nothing: the fill writes its entry as the repository it began for, and the next read costs one more conditional request, which renews it (`keptFor` of [readflow.go](../../internal/bastion/engine/readflow.go), `renewed` of [forward.go](../../internal/bastion/engine/forward.go), [Q-BAS-580](#q-bas-580--what-a-bastion-kept-under-a-key-serves-only-the-repository-it-was-kept-for)) |
 
   *Found while building:* the cache key of a bound path is the path, and a read was served from an entry of another repository on the
   caller's full shape of the request's repository: after the binding moved and the Bastion's next handshake, a reader of the new repository
@@ -4474,7 +4481,9 @@ Acceptance criteria:
   the old repository's entry serves the new repository's read only after the conditional request, other bytes replace it and the same
   bytes are renewed as the new repository's (`TestR_BAS_057_AMovedBindingServesNothingKeptForTheOldRepository`); a running fill of the old
   repository is followed only after that request (`TestR_BAS_057_AMovedBindingFollowsNoFillOfTheOldRepository`), and neither the old
-  repository's refusal nor the caller's copy of its document answers (`TestR_BAS_057_AMovedBindingAnswersWithNoRefusalAndNoCopyOfTheOldRepository`).
+  repository's refusal nor the caller's copy of its document answers (`TestR_BAS_057_AMovedBindingAnswersWithNoRefusalAndNoCopyOfTheOldRepository`);
+  while the Bastion's binding and the answering replica differ, an allowance, a refusal, a copy and a followed fill's download carry the
+  repository the answer names (`TestR_BAS_057_WhatAnAnswerLeavesIsKeptForTheRepositoryItNames`).
 - Integration (area `bastioniface`, *built by LO-84*): a first start without a binding, a new binding, two replicas that move it
   together and a start with the recorded binding put one, one, one and no `settings` entry in the feed
   (`TestR_BAS_057_AMovedBindingPutsOneSettingsEntryInTheFeed`); a composed replica's start records its `host_roots`
@@ -11433,8 +11442,9 @@ Status: **Decided by the development agent** — selected from the options below
 **Choice:** (a). A fetch whose result is not shareable (a `private` document, a `pass` answer, a refusal, an oversized document, an artifact
 that cannot be kept) marks its cache key for one minute; requests for a marked key are not collapsed, so no waiter pays a second round trip for
 nothing (R-BAS-025). An artifact cannot be kept when it is above `bastion.cache.max_object_bytes`, has no length or no content address, varies by what
-cannot be keyed, or finds no room in the spool; its `HEAD` marks nothing, since the `GET` after it may be kept. A waiter whose leader left a
-shareable result decides again with it and does not wait twice.
+cannot be keyed, or when its fill cannot be started (the spool's file cannot be created); its `HEAD` marks nothing, since the `GET` after it
+may be kept. A fill that has started and whose spool takes no more bytes is cut, not passed through, and marks nothing (Q-BAS-123). A waiter
+whose leader left a shareable result decides again with it and does not wait twice.
 
 **Rationale:** collapsing is for results every caller can use; for the others it only serialises callers. The development agent would revisit (a) if
 restarts of replicas with a large document set show as a burst of fetches. That a format names every header it chooses a form by is kit
@@ -12287,7 +12297,7 @@ and after a grace period of 30 s it must have averaged 64 KiB per second, or the
 a deployment needs another floor, and the pass-through at the floor is the gap H-471. A spool that cannot take the bytes now cuts the transfer instead of passing them on unverified, which closes
 the gap H-459 of the first build.
 
-**Applied in the spec:** R-BAS-021, R-BAS-025; code: `engine.fillRun`, `engine.fillArtifact`, `engine.follow`, `engine.waitLeader`, `engine.passThrough`, `engine.handle`, `engine.mainHold`;
+**Applied in the spec:** R-BAS-021, R-BAS-025; code: `engine.fillRun`, `engine.fillSpool`, `engine.serveFill`, `engine.waitLeader`, `engine.passThrough`, `engine.handle`, `engine.mainHold`;
 `TestR_BAS_025_ClientsThatReadSlowlyDoNotHoldTheBudgetSlots`, `TestR_BAS_025_AWaiterOfACollapsedFetchIsNotHeldByTheLeadersClient`, `TestR_BAS_021_R_BAS_025_TheFillOutlivesTheClientThatStartedIt`,
 `TestR_BAS_025_AWaiterThatWaitsTooLongForTheLeaderAnswers503WithRetryAfter`, `TestR_BAS_025_APassThroughBodyDoesNotHoldItsSlotForAClientThatDoesNotTakeIt`,
 `TestR_BAS_025_TheFloorOfAPassThroughStartsAfterTheGracePeriodAndIsAnAverage`, `TestR_BAS_025_APassThroughHoldsNoOtherCallerOfItsKey`.
@@ -19274,16 +19284,30 @@ was kept for.
 | (b) The Bastion drops what it kept for a bound host when the binding changes | A sweep per handshake | No comparison per read | The keys of a shared bucket are not listed by repository; a replica that missed the handshake still serves |
 | (c) Key a bound path by the bound repository | The key changes | No comparison | A change of the cache key's layout, and the entries of the old binding stay unreachable instead of being renewed |
 
-**Choice:** (a). **Applied in the spec:** R-BAS-054, R-BAS-057, H-1248 (closed). Code: `keptFor` of
-[readflow.go](../../internal/bastion/engine/readflow.go), asked wherever a kept thing answers a read:
+**Choice:** (a). What a Bastion keeps of an answer is kept for the repository the answer's marking names (`Quader-Bastion-Repository`),
+the repository the main installation decided the read for: an entry and the fill that writes it, a URL answer, a caller's copy of a document
+and a negative entry. A marking names none only on a `pass` answer that addresses no repository; the refusal such an answer leaves is kept
+for the request's repository. Off a bound host the two are the address's repository, except on a route whose file another repository serves
+(npm's `-/external/`): there what is kept is that repository's, and a read by the route's address asks the main installation.
+**Applied in the spec:** R-BAS-020, R-BAS-054, R-BAS-057, H-1248 (closed). Code: `decidedFor` of [forward.go](../../internal/bastion/engine/forward.go) names the repository of what an
+answer leaves, and `keptFor` of [readflow.go](../../internal/bastion/engine/readflow.go) is asked where a kept thing answers a read without
+a request:
 
-| Kept thing | Asked in |
-|---|---|
-| an entry, and the running fill that writes one | `allowed`, which `followFill` of [fill.go](../../internal/bastion/engine/fill.go) shares |
-| a URL answer that allows, and one that refuses (a kept `403`) | `allowed`; `refuses` of [answerstore.go](../../internal/bastion/engine/answerstore.go), in `attempt` and `followFill` |
-| a caller's copy of a document, also while the main installation is unreachable | `fromAnonymousCopy`, `fromEntry`, `fromPrivateOrMiss` |
+| Kept thing | Labelled in | Asked in |
+|---|---|---|
+| an entry, and the running fill that writes one | `spoolEntry`, `storeDocument`; `renewed` on a `304` | `allowed`, which `fromEntry`, `held` of [pair.go](../../internal/bastion/engine/pair.go) and `followFill` of [fill.go](../../internal/bastion/engine/fill.go) share |
+| a URL answer that allows, and one that refuses (a kept `403`) | `putURL` | `allowed`; `refuses` of [answerstore.go](../../internal/bastion/engine/answerstore.go), in `attempt` and `followFill` |
+| a caller's copy of a document, also while the main installation is unreachable | `onPrivate`, for a `200` and for the `304` that confirms it | `fromAnonymousCopy`, `fromEntry`, `fromPrivateOrMiss`, `held` |
+| a negative entry | `onAbsent` | `fromNegative`, by its own comparison |
 
-A `304` makes an entry (`renewed`) and a copy (`onPrivate` of [forward.go](../../internal/bastion/engine/forward.go)) the request's repository's.
+A shape and a package answer are keyed by their repository and kept from a marking only when it names the request's; a shape answer is
+also kept from a check, for the repository the check asked for by name (`recordCheck` of
+[background.go](../../internal/bastion/engine/background.go)). The entry of a link is
+not asked: its key holds the link's SHA-256, no bound path lies below `/files/-/`, and only that link's own URL answer reaches it
+(R-BAS-139).
+
+A `304` makes an entry (`renewed`) and a copy (`onPrivate`) the repository's that its marking names. A caller it lets follow a running fill
+is reported as a download of that repository (`serveFill`).
 
 ### Q-BAS-581 · A find names the repositories whose trash holds the blob too
 
