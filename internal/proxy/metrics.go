@@ -125,7 +125,7 @@ func newMetrics(reg prometheus.Registerer) *metrics {
 		}),
 		stagedWindow: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "quader_remote_staged_window_readers_total",
-			Help: "Requests for a file that arrived staged in the object store, by outcome: read from the window its fetch keeps in the spool (read), begun there and ended from the stored file (continued), or passed by the window before their first byte and left to the stored file (stored); none counts the fills the spool had no room for a window for (R-STOR-118).",
+			Help: "Requests for a file that arrived staged in the object store, by outcome: served by the window its fetch keeps in the spool for as long as the fetch ran (read), or let go by the window before the file was stored, after their first byte (continued) or before it (stored); none counts the fills the spool had no room for a window for (R-STOR-118).",
 		}, []string{"outcome"}),
 		takeovers: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "quader_remote_takeovers_total",
@@ -184,13 +184,14 @@ const (
 	windowNone      = "none"
 )
 
-// windowReader counts an answer from a window that came to its end, or that the window had passed before its first byte.
+// windowReader counts an answer from a window that came to its end, or that the window let go before its first byte: by whether the window
+// let the reader go before the file was stored. One without a byte when the window ended with the stored file is an ordinary stored answer.
 func (m *metrics) windowReader(r *arrivingReader) {
 	switch {
-	case r.failed && r.passed:
+	case r.failed && r.lagged:
 		m.stagedWindow.WithLabelValues(windowStored).Inc()
 	case r.broke != nil || r.off == 0 || r.off < r.end:
-	case r.passed:
+	case r.lagged:
 		m.stagedWindow.WithLabelValues(windowContinued).Inc()
 	default:
 		m.stagedWindow.WithLabelValues(windowRead).Inc()

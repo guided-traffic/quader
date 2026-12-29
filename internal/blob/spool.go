@@ -200,7 +200,8 @@ func (s *Spool) Share() int64 { return s.share }
 
 // reserve takes n bytes of the budget for a body of caller (empty: no caller's) that holds own bytes already, or fails with
 // ErrSpoolFull when the budget or the free space of the volume cannot cover it, with ErrSpoolShare when the caller's share cannot. Before
-// it fails it takes back the room of the windows (window.go), which only spare a reader a wait.
+// it fails it takes back the room of the windows (window.go), which only spare a reader a wait: for the budget and the volume from
+// everybody, for the caller's share from the caller alone.
 func (s *Spool) reserve(n int64, caller string, own int64) error {
 	for {
 		no := s.take(n, caller, own)
@@ -252,8 +253,9 @@ func (s *Spool) take(n int64, caller string, own int64) *noRoom {
 	return nil
 }
 
-// yield drops windows until what a body of caller is short of is free, the oldest first, for the caller's share only those that count on
-// it; none when all of them would not make the room.
+// yield takes windows back until what a body of caller is short of is free, the oldest first: whole for the budget and the volume; for
+// the caller's share those that count on it, from the caller alone. It takes none when all of them would not make the room, and holds no
+// lock while it calls a window: a window's mu comes before the spool's.
 func (s *Spool) yield(no *noRoom, caller string) bool {
 	s.mu.Lock()
 	windows := slices.Clone(s.windows)
@@ -265,7 +267,11 @@ func (s *Spool) yield(no *noRoom, caller string) bool {
 		}
 		if short -= w.room; short <= 0 {
 			for _, w := range windows[:i+1] {
-				w.drop(caller, no.reason == noShare)
+				if no.reason == noShare {
+					w.leave(caller)
+				} else {
+					w.drop()
+				}
 			}
 			return true
 		}

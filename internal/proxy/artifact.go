@@ -604,6 +604,9 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 	}
 	f.settled()
 	stored := &Delivered{Item: committed.Item, Stored: true}
+	// The window ends before the last bytes are released: a reader that waits for them wakes then, and gets them from the stored file
+	// whichever of the two goroutines runs first.
+	window.End()
 	f.arriving.release(sp.SHA256, false)
 	f.arriving.settle(stored)
 	if f.finishTail(tee, early) { // the leader's client has the whole body: a download of the stored item (Q-REPO-331)

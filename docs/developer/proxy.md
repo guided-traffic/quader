@@ -631,7 +631,7 @@ gate or a signature gate, set by the host; a provisional vulnerability verdict, 
 | The fill | The leader | A follower | Who paces the fetch |
 |---|---|---|---|
 | spooled | reads the arriving file (below) | the same | the upstream, within the caller's figure |
-| staged (`fetcher.stages`) | the fetch writes to it (`fetcher.tees`, `stream`); one that asked for a part, or leads a continued fill, reads the window | reads the window (`fetcher.offerWindow`), or waits for the stored entry where that has passed it | the leader's client ([H-5145](../spec/repositories-and-proxy.md#h-5145--the-first-client-of-a-staged-fill-paces-it)) |
+| staged (`fetcher.stages`) | the fetch writes to it (`fetcher.tees`, `stream`); one that asked for a part, or leads a continued fill, reads the window | reads the window (`fetcher.offerWindow`), or waits for the stored entry where that has let it go | the leader's client ([H-5145](../spec/repositories-and-proxy.md#h-5145--the-first-client-of-a-staged-fill-paces-it)) |
 
 A pass-through ([passthrough.go](../../internal/proxy/passthrough.go)) writes to its one client through the same `stream`, at that client's pace, or, once it
 lies whole in the spool, without a fetch slot (`passSpooled`, as `replay` does where the object store is down). What a client paces is bounded by its
@@ -660,10 +660,10 @@ sequenceDiagram
   F->>A: bytes, as the spool writes them
   A-->>R: every byte before the last 64 KiB
   alt checked and stored (or tailFree before the commit)
-    F->>A: release
+    F->>A: Window.End once stored, then release
     R->>R: its own BodyGate
     A-->>R: the last 64 KiB
-    opt the window passed the reader (ErrPassed)
+    opt the window let the reader go (ErrPassed) or ended (ErrEnded)
       R->>R: settled, then Blobs.Open(digest, range)
     end
   else refused, failed, lost
@@ -680,8 +680,11 @@ sequenceDiagram
 `offers` says no for a background fetch, a held fill and the refill of a lost item. A staged fill offers a `blob.Window`
 ([window.go](../../internal/blob/window.go)), a ring of `proxy.staged_fills.read_window` bytes that the body reaches before the leader's
 stream (`bodySink`). It starts behind the staged bytes of a continued fill, and there is none where the spool gives no room. A reader it has
-passed gets `blob.ErrPassed`: before its first byte it falls back to the flight's result, after it `goOn` lets the window go, waits for
-`settle` (not for `release`, which can come before the commit) and reads the blob of the fetch's own digest. A
+let go gets `blob.ErrPassed`: before its first byte it falls back to the flight's result, after it `goOn` lets the window go, waits for
+`settle` (not for `release`, which can come before the commit) and reads the blob of the fetch's own digest. `artifactBody` ends the window
+once the file is stored, and a reader inside it goes the same way with `blob.ErrEnded`, which `windowReader` counts as `read`. `End` stands
+before `release`: a reader that waits for the last 64 KiB wakes on `release`, and would else have them from the window or the blob as the
+goroutines run. A file that is released and not stored keeps its window for the readers inside. A
 reader that has written nothing falls back to the flight's result, so a short fill shows no change; so does one whose share of the spool
 the file would pass (Q-STOR-21380). A fetch refused for its caller's share ends as step 9a's refusal does: `reqState.share` for its
 leader, an outcome of the leader's own for the flight, so whoever joined fetches for itself (`fetcher.shareHeld`). `release` and `end` are the only two
@@ -907,7 +910,7 @@ virtual request records its allowed populate event with the grant reason of the 
 | unit | [verified_test.go](../../internal/proxy/verified_test.go) | R-REPO-041, Q-ARCH-1381: a fill's commit carries the digests the body was held to (`heldTo`): the announced ones where they bind, none where the policy ignores them or none were announced |
 | unit | [held_test.go](../../internal/proxy/held_test.go) | R-REPO-041, Q-NUGET-86: `fillHeld`, a body within the withheld tail is answered from the stored entry and not streamed, a longer one streams unless the format inspects it or the host holds the fill |
 | unit | [arriving_test.go](../../internal/proxy/arriving_test.go) | R-REPO-026, R-REPO-041, R-REPO-078, R-MAL-013, R-LIM-006, R-STOR-036: readers of a file whose second half the upstream holds back: parts and wholes, the tail, a refusal, a lost race, the gate, a stalled reader, the bytes charged, what waits, an object store that is down; a first client that takes nothing, leaves, or asks for what only the stored file answers; the next request of a client that was cut. 256 KiB bodies, 0.7 s |
-| unit | [staged_window_test.go](../../internal/proxy/staged_window_test.go) | R-REPO-026, R-STOR-118: readers of a staged file: a part, a second client, a reader the window passed before and after its first byte (stored, refused, not stored), no window, a continued fill. `Engine.stageFill` takes the stager's place, since only `internal/uploads` makes a `Fill`. 256 KiB bodies, 0.1 s |
+| unit | [staged_window_test.go](../../internal/proxy/staged_window_test.go) | R-REPO-026, R-STOR-118: readers of a staged file: a part, a second client, a reader the window passed before and after its first byte (stored, refused, not stored), one that still reads when the file is stored, a caller whose own body needs its share, no window, a continued fill. `Engine.stageFill` takes the stager's place, since only `internal/uploads` makes a `Fill`. 256 KiB bodies, 0.1 s |
 | unit | [slowclient_test.go](../../internal/proxy/slowclient_test.go) | R-REPO-025, R-REPO-029: a staged transfer that breaks off after it waited for its client is not counted, one its client did not slow is, on a clock of the test. 256 KiB bodies, 0.05 s |
 | unit | [spool_share_test.go](../../internal/proxy/spool_share_test.go) | R-STOR-004: a fetch beyond its caller's share is refused and who joined it fetches on its own; a reader beyond its share is answered from the store; a background fetch counts on nobody; a document falls back to its stored copy. 256 KiB bodies, 0.1 s |
 | unit | [edge/arriving_test.go](../../internal/api/edge/arriving_test.go) | R-REPO-026: which requests an arriving file answers, and that it answers them as a stored one |

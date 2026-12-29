@@ -83,8 +83,8 @@ func (a *Arrival) Release(caller string) error {
 
 // ReadAt reads into p from offset off and waits until at least one byte is there. It returns fewer bytes than p holds when fewer have
 // arrived, io.EOF at the end of the body, the error the body ended with once it has, whatever arrived before, and the error of ctx when
-// that ends first. The caller holds the body ([Arrival.Retain]).
-func (a *Arrival) ReadAt(ctx context.Context, p []byte, off int64) (int, error) {
+// that ends first. The reader holds the body ([Arrival.Retain]); whose it is makes no difference, unlike in a [Window].
+func (a *Arrival) ReadAt(ctx context.Context, _ string, p []byte, off int64) (int, error) {
 	if off >= a.length {
 		return 0, io.EOF
 	}

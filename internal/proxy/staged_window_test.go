@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"strconv"
 	"testing"
 	"time"
@@ -145,11 +146,11 @@ func TestR_REPO_026_APartOfAStagedFileIsReadWhileItArrives(t *testing.T) {
 	close(w.items.gate)
 	w.whole(t, "a part that ends in the last 64 KiB", across, 206, early-500, arrivingSize)
 	w.whole(t, "a part of the last 64 KiB", inside, 206, arrivingSize-100, arrivingSize)
-	if *leader.fromStore || *follower.fromStore || *ahead.fromStore || *across.fromStore || *inside.fromStore {
-		t.Fatal("an answer was read from the store")
+	if *leader.fromStore || *follower.fromStore || *ahead.fromStore || *across.fromStore || !*inside.fromStore {
+		t.Fatal("want the part that had no byte at the commit, and no other, answered with the stored file")
 	}
 	w.idle(t)
-	w.counted(t, map[string]float64{windowRead: 5})
+	w.counted(t, map[string]float64{windowRead: 4})
 }
 
 func TestR_REPO_026_ASecondClientOfAStagedFileReadsAlong(t *testing.T) {
@@ -172,6 +173,72 @@ func TestR_REPO_026_ASecondClientOfAStagedFileReadsAlong(t *testing.T) {
 	}
 	w.idle(t)
 	w.counted(t, map[string]float64{windowRead: 1})
+}
+
+// The spool holds nothing of a stored file's window, whatever its readers do: one that takes nothing until then has its rest from the blob.
+func TestR_STOR_118_TheWindowOfAStoredFileIsGoneWithTheCommit(t *testing.T) {
+	w := newWindowWorld(t, arrivingSize, nil)
+	first := w.get(nil)
+	first.streams(t, arrivingHalf-withheldTail)
+	gates, slow := 0, &taker{takes: make(chan struct{})}
+	second := w.ask(context.Background(), slow, func(rq *Request) {
+		rq.BodyGate = func(context.Context, [32]byte) error { gates++; return nil }
+	})
+	waitFor(t, slow.asked.Load)
+	if n := w.items.spool.Reserved(); n != arrivingSize {
+		t.Fatalf("the spool holds %d bytes while the file arrives, want the window's %d", n, arrivingSize)
+	}
+	close(w.rest)
+	within(t, "the commit", 3*time.Second, w.items.committing)
+	close(w.items.gate)
+	w.whole(t, "the first client", first, 200, 0, arrivingSize)
+	waitFor(t, func() bool { return w.flightOf("pkg/a.bin") == nil })
+	left, err := os.ReadDir(w.items.spool.Dir())
+	if n := w.items.spool.Reserved(); n != 0 || err != nil || len(left) != 0 {
+		t.Fatalf("the file is stored and the spool holds %d bytes and %d files for a reader, %v", n, len(left), err)
+	}
+	close(slow.takes)
+	w.whole(t, "the second client", second, 200, 0, arrivingSize)
+	if *second.fromStore || gates != 1 {
+		t.Fatalf("answered anew with the stored file: %v; the gate was asked %d times", *second.fromStore, gates)
+	}
+	w.counted(t, map[string]float64{windowRead: 1})
+}
+
+// A body of alice's that needs her share takes the window from her reader alone: bob, who leads, reads on.
+func TestR_STOR_118_ACallerShortOfItsShareLeavesTheWindowToTheOthers(t *testing.T) {
+	const from, to, begun = 100000, 180000, arrivingHalf - 100000
+	w := newWindowWorld(t, 128<<10, nil)
+	sp, err := blob.NewSpool(config.StorageSpool{Dir: t.TempDir(), MaxBytes: 4 * arrivingSize, MaxPrincipalPercent: 50, MemoryThreshold: 4 << 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.items.spool, w.e.o.Spool = sp, sp
+	part := []string{"Range", "bytes=" + strconv.Itoa(from) + "-" + strconv.Itoa(to-1)}
+	bob := w.get(by("bob", "pkg/a.bin"), part...)
+	bob.holds(t, "bob's part", begun)
+	alice := w.get(by("alice", "pkg/a.bin"), part...)
+	alice.holds(t, "alice's part", begun)
+
+	const n = 2*arrivingSize - 64<<10 // her share is twice the file's size, of which the window holds 128 KiB
+	body, err := sp.Ingest(context.Background(), bytes.NewReader(make([]byte, n)), blob.IngestOptions{ContentLength: n, Caller: "alice"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	close(w.rest)
+	within(t, "the commit", 3*time.Second, w.items.committing)
+	w.whole(t, "bob's part, before the file is stored", bob, 206, from, to)
+	if _, got := alice.has(); got != begun {
+		t.Fatalf("alice has %d bytes before the file is stored, want the %d she had", got, begun)
+	}
+	close(w.items.gate)
+	w.whole(t, "alice's part", alice, 206, from, to)
+	if *alice.fromStore {
+		t.Fatal("alice's part was answered anew with the stored file")
+	}
+	_ = body.Close()
+	w.idle(t)
+	w.counted(t, map[string]float64{windowRead: 1, windowContinued: 1})
 }
 
 // resumes lets the reader take what it was sent, and returns how many bytes that are once it waits for more: with them in its client's

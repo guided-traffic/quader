@@ -205,8 +205,8 @@ whole or with one range ([artifact.go](../../internal/proxy/artifact.go) `artifa
 complete answer of unchecked bytes, of the same standing as the head of a whole answer
 ([H-5111](#h-5111--parts-of-a-refused-fetch-and-of-a-later-one-can-meet-in-one-client),
 [Q-REPO-13410](../spec/repositories-and-proxy.md#q-repo-13410--everything-but-a-files-last-64-kib-may-leave-before-the-checks-to-a-part-as-to-the-whole)).
-A reader the window of a staged file has passed goes on from the blob of the digest its own fetch computed, once that is committed and the
-gate of the body's digest has let it pass
+A reader the window of a staged file has let go, or that was in it when the file was stored, goes on from the blob of the digest its own
+fetch computed, once that is committed and the gate of the body's digest has let it pass
 ([Q-REPO-77140](../spec/repositories-and-proxy.md#q-repo-77140--a-staged-file-is-read-from-a-window-of-the-spool-and-from-the-stored-file-where-the-fetch-passed-the-reader)).
 The requests that wait are served from the stored item, through the format's serve check and the gates.
 
@@ -246,8 +246,8 @@ A client that reads slowly keeps the spooled file. How much one caller keeps, as
 uploads by its share of the replica's spool: beyond it a fetch answers `503` with `Retry-After`, and a reader waits for the stored file
 ([Q-STOR-21380](../spec/storage.md#q-stor-21380--a-callers-share-of-the-spool-covers-what-it-uploads-fetches-and-reads-while-it-arrives)).
 A file above one part is bounded by its caller's share of the staged fills instead ([upload-sessions.md](upload-sessions.md#a-remotes-fill));
-the window the spool keeps of it, `proxy.staged_fills.read_window`, counts on the shares of the callers that fetch and read it, and gives
-way to a body that finds no room
+the window the spool keeps of it, `proxy.staged_fills.read_window`, counts on the shares of the callers that fetch and read it until the
+file is stored; it gives way to a body that finds no room, and to a caller's own body for that caller alone
 ([Q-REPO-77150](../spec/repositories-and-proxy.md#q-repo-77150--the-window-of-a-staged-file-holds-its-newest-256-mib-and-gives-way-where-the-spool-is-short)).
 
 <details>

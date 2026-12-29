@@ -37,7 +37,7 @@ func readTo(t *testing.T, a *Arrival, off, n int64) []byte {
 	out := make([]byte, 0, n)
 	for int64(len(out)) < n {
 		p := make([]byte, n-int64(len(out)))
-		m, err := a.ReadAt(context.Background(), p, off+int64(len(out)))
+		m, err := a.ReadAt(context.Background(), "", p, off+int64(len(out)))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -77,7 +77,7 @@ func TestR_STOR_004_ABodyIsReadWhileItArrives(t *testing.T) {
 			if res.err != nil {
 				t.Fatal(res.err)
 			}
-			if _, err := a.ReadAt(context.Background(), make([]byte, 1), size); !errors.Is(err, io.EOF) {
+			if _, err := a.ReadAt(context.Background(), "", make([]byte, 1), size); !errors.Is(err, io.EOF) {
 				t.Fatalf("a read at the end: %v, want io.EOF", err)
 			}
 
@@ -119,7 +119,7 @@ func TestR_STOR_004_AReaderOfABodyThatFailsGetsItsError(t *testing.T) {
 			}
 			waits := make(chan error, 1)
 			go func() {
-				_, err := a.ReadAt(context.Background(), make([]byte, 1), half)
+				_, err := a.ReadAt(context.Background(), "", make([]byte, 1), half)
 				waits <- err
 			}()
 			_ = pw.CloseWithError(cut)
@@ -142,7 +142,7 @@ func TestR_STOR_004_AReaderOfABodyThatFailsGetsItsError(t *testing.T) {
 		a, done := arriving(t, newSpool(t, nil), pr, size)
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
-		if _, err := a.ReadAt(ctx, make([]byte, 1), 0); !errors.Is(err, context.Canceled) {
+		if _, err := a.ReadAt(ctx, "", make([]byte, 1), 0); !errors.Is(err, context.Canceled) {
 			t.Fatalf("%v, want %v", err, context.Canceled)
 		}
 		_ = pw.CloseWithError(cut)

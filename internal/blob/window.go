@@ -10,8 +10,11 @@ import (
 	"github.com/guided-traffic/quader/internal/syncwrite"
 )
 
-// ErrPassed ends a read of a [Window] at an offset it holds no more, or never held.
+// ErrPassed ends a read of a [Window] at an offset it holds no more, or never held, and every read of a caller it has let go.
 var ErrPassed = errors.New("blob: the window has passed the offset")
+
+// ErrEnded ends a read of a [Window] at an offset it held until its owner ended it ([Window.End]): the body is stored elsewhere.
+var ErrEnded = errors.New("blob: the window has ended with its stored body")
 
 // Window is the newest bytes of a body the spool does not hold whole: a remote's fill that is staged in the object store (storage.md
 // R-STOR-118). Any number of readers take them from one spool file, used as a ring, while the body arrives.
@@ -19,9 +22,10 @@ var ErrPassed = errors.New("blob: the window has passed the offset")
 //	body ──Write──▶ [low, arrived) in the ring ──ReadAt──▶ reader, reader, …
 //	                 └ the writer waits for nobody: a reader behind low gets ErrPassed
 //
-// The ring counts against the spool's budget from its creation until its last holder lets go, and against the share of its owner and of
-// each caller that reads it, as a spooled body does ([Arrival]). It is the first to go when the spool runs short: a body that finds no
-// room takes a window's ([Spool.reserve]), whose readers are passed then.
+// The ring counts against the spool's budget from its creation, and against the share of its owner and of each caller that reads it, as a
+// spooled body does ([Arrival]). Its room is given back when the body is stored elsewhere ([Window.End]), else when its last holder lets
+// go, and before that to a body the spool is short of room for ([Spool.reserve]): the budget and the volume take the window from
+// everybody ([Window.drop]), a caller's share from that caller alone ([Window.leave]).
 type Window struct {
 	length, base, room int64
 	owner              string
@@ -39,7 +43,10 @@ type Window struct {
 	holders int           // the owner and every reader
 	closed  bool          // the owner has let go
 	dropped bool          // nothing is held any more and the room is given back
-	payers  map[string]int
+	stored  bool          // dropped by End, when the ring held the offsets from kept on
+	kept    int64
+	payers  map[string]int  // how often each caller holds the window, itself counted once on its share
+	gone    map[string]bool // the callers let go for their own share, which count on it no more, until their last hold ends
 }
 
 // ring writes the file of a window at the offset at, which the window sets.
@@ -74,7 +81,7 @@ func (s *Spool) Window(length, base, capacity int64, owner string) (*Window, err
 	}
 	w := &Window{
 		length: length, base: base, room: room, owner: owner, spool: s, file: f, ring: &ring{file: f},
-		low: base, arrived: base, more: make(chan struct{}), holders: 1, payers: map[string]int{owner: 1},
+		low: base, arrived: base, more: make(chan struct{}), holders: 1, payers: map[string]int{owner: 1}, gone: map[string]bool{},
 	}
 	var file syncwrite.File = w.ring
 	if s.wrapFile != nil {
@@ -97,11 +104,17 @@ func (w *Window) Arrived() int64 {
 	return w.arrived
 }
 
-// passed says that off cannot be read any more.
-func (w *Window) passed(off int64) bool {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	return off < w.low
+// lost is why a reader of caller gets nothing at off, nil while the window has the offset or will. The caller holds mu.
+func (w *Window) lost(caller string, off int64) error {
+	switch {
+	case w.gone[caller]:
+		return ErrPassed
+	case w.stored && off >= w.kept:
+		return ErrEnded
+	case off < w.low:
+		return ErrPassed
+	}
+	return nil
 }
 
 // Write takes the next bytes of the body. It waits for no reader and never fails: a file the volume refuses ends the window, and the body
@@ -114,7 +127,7 @@ func (w *Window) Write(p []byte) (int, error) {
 			break
 		}
 		if _, err := w.out.Write(p[:k]); err != nil {
-			w.drop("", false)
+			w.drop()
 			break
 		}
 		w.advance(k)
@@ -169,27 +182,33 @@ func (w *Window) wake() {
 }
 
 // ReadAt reads into p from offset off and waits until at least one byte is there. It returns fewer bytes than p holds when fewer are
-// there, ErrPassed for an offset the window holds no more, io.EOF at the end of the body, the error the body ended with once it has, and
-// the error of ctx when that ends first. The caller holds the window ([Window.Retain]).
-func (w *Window) ReadAt(ctx context.Context, p []byte, off int64) (int, error) {
+// there, ErrPassed or ErrEnded for an offset the window holds no more for caller, io.EOF at the end of the body, the error the body ended
+// with once it has, and the error of ctx when that ends first. The reader is caller's and holds the window ([Window.Retain]).
+func (w *Window) ReadAt(ctx context.Context, caller string, p []byte, off int64) (int, error) {
 	if off >= w.length {
 		return 0, io.EOF
 	}
 	for {
 		w.mu.Lock()
-		low, arrived, ended, err, more := w.low, w.arrived, w.ended, w.err, w.more
+		lost, arrived, ended, err, more := w.lost(caller, off), w.arrived, w.ended, w.err, w.more
 		w.mu.Unlock()
 		switch {
 		case err != nil:
 			return 0, err
-		case off < low:
-			return 0, ErrPassed
+		case lost != nil:
+			return 0, lost
 		case off < arrived:
 			at := (off - w.base) % w.room
 			n, err := w.file.ReadAt(p[:min(int64(len(p)), arrived-off, w.room-at)], at)
 			// The writer raises low before it overwrites: bytes read while they were replaced lie below it now. The stored file has
 			// what the volume does not give back, too.
-			if err != nil || w.passed(off) {
+			w.mu.Lock()
+			lost = w.lost(caller, off)
+			w.mu.Unlock()
+			switch {
+			case lost != nil:
+				return 0, lost
+			case err != nil:
 				return 0, ErrPassed
 			}
 			return n, nil
@@ -205,11 +224,12 @@ func (w *Window) ReadAt(ctx context.Context, p []byte, off int64) (int, error) {
 }
 
 // Retain holds the window for a reader until its Release and counts it on the share of caller, whose reader it is (empty: nobody's). It
-// reports false when there is nothing to read any more, and when the caller's share cannot take it.
+// reports false when there is nothing to read any more, when the caller's share cannot take it, and while a reader the window has let go
+// for that share still holds it.
 func (w *Window) Retain(caller string) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if w.holders == 0 || w.dropped || w.payers[caller] == 0 && !w.spool.charge(w.room, caller) {
+	if w.holders == 0 || w.dropped || w.gone[caller] || w.payers[caller] == 0 && !w.spool.charge(w.room, caller) {
 		return false
 	}
 	w.payers[caller]++
@@ -217,14 +237,22 @@ func (w *Window) Retain(caller string) bool {
 	return true
 }
 
-// Release ends a Retain of caller; the last holder removes the file and gives its room back.
+// Release ends a Retain of caller; the last holder removes the file and gives its room back, as does the last that counts on a share when
+// the window has let the others go.
 func (w *Window) Release(caller string) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if w.payers[caller]--; w.payers[caller] == 0 && !w.dropped {
-		w.spool.discharge(w.room, caller)
+	if w.payers[caller]--; w.payers[caller] == 0 {
+		if !w.dropped && !w.gone[caller] {
+			w.spool.discharge(w.room, caller)
+		}
+		delete(w.payers, caller)
+		delete(w.gone, caller)
 	}
 	if w.holders--; w.holders > 0 {
+		if !w.dropped && !w.paid() {
+			w.empty()
+		}
 		return nil
 	}
 	if w.dropped {
@@ -250,17 +278,52 @@ func (w *Window) Close() error {
 	return w.Release(w.owner)
 }
 
-// drop gives the room of the window back before its readers let go, who are passed then: every window's, or with ofCaller only one that
-// counts on the share of caller. It reports whether the window had room to give.
-func (w *Window) drop(caller string, ofCaller bool) bool {
+// End is the owner's, once the body is stored elsewhere: the room goes back at once, whatever the readers still do, who go on from there
+// ([ErrEnded]). It is safe to call more than once and on nil.
+func (w *Window) End() {
+	if w == nil {
+		return
+	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if w.dropped || w.holders == 0 || ofCaller && w.payers[caller] == 0 {
-		return false
+	if w.dropped || w.holders == 0 {
+		return
 	}
+	w.stored, w.kept = true, w.low
+	w.empty()
+}
+
+// drop gives the room of the window back before its readers let go, who are passed then.
+func (w *Window) drop() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if !w.dropped && w.holders > 0 {
+		w.empty()
+	}
+}
+
+// leave takes the window from caller alone, whose share needs the room: its readers are passed and the others read on. A window nobody
+// else holds is dropped.
+func (w *Window) leave(caller string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if !w.counts(caller) {
+		return
+	}
+	w.gone[caller] = true
+	w.spool.discharge(w.room, caller)
+	if !w.paid() {
+		w.empty()
+		return
+	}
+	w.wake()
+}
+
+// empty gives the room and every share back, removes the file and wakes the readers. The caller holds mu, and the window has room.
+func (w *Window) empty() {
 	w.dropped, w.low = true, w.length
-	for c, n := range w.payers {
-		if n > 0 {
+	for c := range w.payers {
+		if !w.gone[c] {
 			w.spool.discharge(w.room, c)
 		}
 	}
@@ -268,12 +331,26 @@ func (w *Window) drop(caller string, ofCaller bool) bool {
 	_ = w.file.Truncate(0) // its readers hold the file open
 	w.spool.forget(w)
 	w.wake()
-	return true
 }
 
-// pays says that the window counts on the share of caller.
+// paid says that the window counts on somebody's share, or is held by who counts on nobody's. The caller holds mu.
+func (w *Window) paid() bool {
+	for c := range w.payers {
+		if !w.gone[c] {
+			return true
+		}
+	}
+	return false
+}
+
+// counts says that the window has room and counts it on the share of caller. The caller holds mu.
+func (w *Window) counts(caller string) bool {
+	return !w.dropped && w.payers[caller] > 0 && !w.gone[caller]
+}
+
+// pays is counts for who does not hold mu.
 func (w *Window) pays(caller string) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	return w.payers[caller] > 0
+	return w.counts(caller)
 }

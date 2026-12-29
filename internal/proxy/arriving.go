@@ -52,8 +52,12 @@ type ArrivingFile struct {
 //
 //	upstream ──▶ window ──▶ stage ──checked and stored──▶ stored file
 //	               ├──▶ reader inside it: the bytes as they come             │
-//	               └──▶ passed: not begun ─▶ the stored file answers ◀───────┤
+//	               └──▶ let go: not begun ─▶ the stored file answers ◀───────┤
 //	                            begun ─▶ goes on from the blob of that fetch ┘
+//
+// The window lets a reader go that the fetch has passed, everybody when the spool needs its room, and the readers of one caller when a
+// body of that caller needs its share. It ends when the file is stored: who still reads it goes on from the blob. Where the last bytes
+// are released and the file is not stored it stays for the readers inside it, who have no other source.
 //
 // The first client's whole answer goes through the tee ([stream]), with the same withheld tail, and the fetch goes at that client's pace
 // (H-5145).
@@ -97,7 +101,8 @@ var errWithheld = errors.New("proxy: the end of the file is withheld")
 type arrivingBody interface {
 	Length() int64
 	Arrived() int64
-	ReadAt(ctx context.Context, p []byte, off int64) (int, error)
+	// ReadAt, Retain and Release name the caller whose reader it is ([CallerFacts].SpoolKey).
+	ReadAt(ctx context.Context, caller string, p []byte, off int64) (int, error)
 	Retain(caller string) bool
 	Release(caller string) error
 }
@@ -364,9 +369,10 @@ type arrivingReader struct {
 	broke    error // what ended the body before its end, once it had begun
 	let      bool  // the spooled file was let go
 	passed   bool  // the window holds the reader's offset no more
+	lagged   bool  // passed, and before the file was stored: not for the window's end
 
 	blobs  BlobStore
-	stored io.ReadCloser // the rest of the answer once the window has passed a reader that had begun ([arrivingReader.goOn])
+	stored io.ReadCloser // the rest of the answer once the window has let a reader go that had begun ([arrivingReader.goOn])
 }
 
 // release lets the spooled file go, once.
@@ -407,8 +413,9 @@ func (r *arrivingReader) next(p []byte) (int, error) {
 	if !r.free {
 		limit = min(limit, tail)
 	}
-	n, err := r.a.body.ReadAt(r.ctx, p[:min(int64(len(p)), limit-r.off)], r.off)
-	r.passed = errors.Is(err, blob.ErrPassed)
+	n, err := r.a.body.ReadAt(r.ctx, r.rq.Caller.SpoolKey, p[:min(int64(len(p)), limit-r.off)], r.off)
+	r.lagged = errors.Is(err, blob.ErrPassed)
+	r.passed = r.lagged || errors.Is(err, blob.ErrEnded)
 	return n, err
 }
 
@@ -456,7 +463,7 @@ func (r *arrivingReader) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// goOn reads on from the stored file for a reader the window has passed, once the fetch has stored it: the blob of the digest the fetch
+// goOn reads on from the stored file for a reader the window has let go, once the fetch has stored it: the blob of the digest the fetch
 // computed over the bytes the window was fed with, so the answer is one file (Q-REPO-77140). A file that was refused, lost or not stored
 // cuts the answer, as does the gate of its body.
 func (r *arrivingReader) goOn(p []byte) (int, error) {

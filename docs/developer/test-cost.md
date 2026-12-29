@@ -8864,3 +8864,15 @@ machine (`darwin/arm64`) with other work running beside it [V].
 | Integration, `proxy` | `TestR_REPO_026_AStagedFileIsReadFromItsWindowAndFromTheStore`: the real stager, commit and store | 1.1 s | one body of 5 MiB and 1 KiB, the least S3 takes as two parts | `integration`: 1.1 s |
 
 No client and no end-to-end case. With 25 formats nothing grows: the engine reads for all of them.
+
+## 463. What the end of a staged file's window adds (SRF-WINDOWSHARE-1, 2026-12-28)
+
+A window ends when its file is stored, and a caller's own body takes it from that caller alone (repositories-and-proxy.md Q-REPO-77150).
+Measured on the development machine (`darwin/arm64`) with the race detector and other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/blob` | two tests of `window_test.go`, one of four cases, and a second round of the reader beside a writer | 0.1 s in all | at most 100 KiB | none measurable |
+| Unit, `internal/proxy` | two tests of `staged_window_test.go` | 0.06 s in all | 256 KiB a request, one body of 448 KiB | none measurable |
+
+Nothing in the integration tier, no client and no end-to-end case. With 25 formats nothing grows: the spool and the engine are tested once.

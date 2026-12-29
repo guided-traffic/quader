@@ -3924,7 +3924,7 @@ PostgreSQL advisory lock. The protocol:
     C -- passed --> T[the last 64 KiB leave]
     C -- "refused, failed, lost" --> X["begun: cut<br/>not begun: the reason,<br/>or the stored entry"]
     T --> R
-    S -- "the window has passed the reader" --> P["begun: goes on from the stored file<br/>not begun: the stored entry"]
+    S -- "the window lets the reader go" --> P["begun: goes on from the stored file<br/>not begun: the stored entry"]
     C -- passed --> P
   ```
 
@@ -3936,10 +3936,12 @@ PostgreSQL advisory lock. The protocol:
     ends before them is complete earlier ([Q-REPO-13410](#q-repo-13410--everything-but-a-files-last-64-kib-may-leave-before-the-checks-to-a-part-as-to-the-whole)).
   - A reader pays cached bytes, the leader the upstream request and the uncached ones (R-LIM-006), its own whole answer counted once. An answer from the first byte on
     counts as a download once the file is stored.
-  - A reader the window has passed goes on, once the file is stored, from the blob its own fetch committed; a file that is refused, lost to
-    another fetch or not stored cuts it, as every reader that has begun.
-  - A reader keeps the spooled file until it ends, and its length, or the window's, counts on its caller's share of the spool
-    ([storage.md](storage.md) R-STOR-004). One that does not take 256 KiB within a minute is dropped
+  - A reader the window lets go (the fetch has passed it, the spool took the room back, or the file is stored and the window ends) goes on,
+    once the file is stored, from the blob its own fetch committed. A file that is refused or lost to another fetch cuts every reader that
+    has begun. Where the last bytes are released and the file is not stored (the object store did not take it, or the address fixes the
+    digest and the commit failed), a reader still in the window gets the rest from there, and one the window has let go is cut.
+  - A reader keeps the spooled file until it ends, and a window until its file is stored; the file's length, or the window's, counts on its
+    caller's share of the spool from the moment it joins ([storage.md](storage.md) R-STOR-004). One that does not take 256 KiB within a minute is dropped
     ([Q-REPO-13420](#q-repo-13420--a-reader-holds-the-spooled-file-until-it-ends-each-write-within-a-minute)).
 
   These wait for the stored file, as before:
@@ -3949,7 +3951,7 @@ PostgreSQL advisory lock. The protocol:
   | a request on another replica ([H-2927](#h-2927--a-client-waits-without-a-byte-for-an-artifact-another-client-is-fetching-or-any-fetch-is-committing)) | the file arrives elsewhere |
   | a staged fill whose window has passed the reader's place, a continued one before its first fetched byte, one without an announced length ([H-2928](#h-2928--a-range-of-an-artifact-that-is-not-stored-waits-for-the-whole-artifact)) | the replica does not hold those bytes |
   | a fill held from its clients: `HoldFill`, a hook that does not stream, a body of at most 64 KiB (R-REPO-041) | nothing may leave before the checks |
-  | a reader whose caller's share of the spool the file would pass ([Q-STOR-21380](storage.md#q-stor-21380--a-callers-share-of-the-spool-covers-what-it-uploads-fetches-and-reads-while-it-arrives)) | how much one caller holds is bounded |
+  | a reader whose caller's share of the spool the file would pass, or whose caller's own body needs the share while it reads a window ([Q-STOR-21380](storage.md#q-stor-21380--a-callers-share-of-the-spool-covers-what-it-uploads-fetches-and-reads-while-it-arrives)) | how much one caller holds is bounded |
   | `HEAD`, several ranges, a condition by date, a condition by tag without a SHA-256 that binds the fetch; the leader waits for such a request too ([Q-REPO-31360](#q-repo-31360--a-spooled-fill-writes-to-no-client-whatever-its-first-client-asked-with)) | only the stored file answers it |
   | a client of a background fetch | it takes it over, or waits (R-REPO-078 rule 1) |
 - **Who paces a fetch** ([Q-REPO-31350](#q-repo-31350--a-spooled-file-is-fetched-at-the-upstreams-pace-and-every-client-reads-it-from-the-spool)).
@@ -17109,7 +17111,7 @@ Context: a reader slower than the upstream still reads the spooled file when the
 | (a) The file stays until its last reader ended (chosen) | One source from the first byte to the last; one file per fetch however many read it | A slow reader holds its share of the spool's budget after the commit |
 | (b) At the commit a reader moves to the stored entry | The spool is free with the fetch | Two sources in one answer, and the entry can hold another fetch's bytes |
 
-A reader the window of a staged file has passed does change its source: to the blob of the digest its own fetch computed, never to the
+A reader the window of a staged file has let go, or that still reads it when the file is stored, does change its source: to the blob of the digest its own fetch computed, never to the
 entry ([Q-REPO-77140](#q-repo-77140--a-staged-file-is-read-from-a-window-of-the-spool-and-from-the-stored-file-where-the-fetch-passed-the-reader)).
 
 **Choice:** (a). A write carries at most 256 KiB, and a client that does not take it within a minute is dropped, the first client as
@@ -17608,8 +17610,8 @@ Which requests carry it:
 
 ### Q-REPO-77140 · A staged file is read from a window of the spool, and from the stored file where the fetch passed the reader
 
-Status: **Decided by the development agent on 2026-12-28** (package SRF-RANGESTAGED-1) — selected from the options below; it stands
-until the owner objects. **Built:** `Window` of [blob/window.go](../../internal/blob/window.go), `offerWindow` of
+Status: **Decided by the development agent on 2026-12-28** (packages SRF-RANGESTAGED-1, SRF-WINDOWSHARE-1) — selected from the options
+below; it stands until the owner objects. **Built:** `Window` of [blob/window.go](../../internal/blob/window.go), `offerWindow` of
 [proxy/staged.go](../../internal/proxy/staged.go), `arrivingReader.goOn` of [proxy/arriving.go](../../internal/proxy/arriving.go). Tests:
 the acceptance criteria of [storage.md](storage.md) R-STOR-118.
 
@@ -17632,18 +17634,20 @@ the first client's whole `GET` waited for the commit.
 
 **Choice:** (a) and (a). The two sources are one file by construction: the window is fed with the bytes the fetch hashes, and the blob is
 opened by the digest it computed, after the commit. Where the address fixes the digest the last 64 KiB leave before the commit (R-REPO-078
-rule 2); a passed reader waits for the commit there too, since the blob exists only then. A commit that lost to other bytes, a refused file
-and a store that took nothing cut it. The first client keeps its stream (Q-REPO-31380).
+rule 2); a passed reader waits for the commit there too, since the blob exists only then. When the file is stored the window ends: who still
+reads goes on from the blob, who has no byte yet is answered by the stored entry. Where the last bytes are released and the file is not
+stored, a reader in the window ends there. A commit that lost to other bytes and a refused file cut every reader that has begun; a store
+that took nothing cuts a reader the window has let go. The first client keeps its stream (Q-REPO-31380).
 
 **Applied in the spec:** R-REPO-026, R-REPO-041, Q-REPO-13420, H-2927, H-2928, H-5145; [storage.md](storage.md) R-STOR-004, R-STOR-118,
 H-4632.
 
 ### Q-REPO-77150 · The window of a staged file holds its newest 256 MiB, and gives way where the spool is short
 
-Status: **Decided by the development agent on 2026-12-28** (package SRF-RANGESTAGED-1) — selected from the options below; it stands
-until the owner objects. **Built:** `proxy.staged_fills.read_window` of [outbound.go](../../internal/config/outbound.go), `Spool.Window`
-and `Spool.yield` of `internal/blob`. Tests: `TestR_STOR_118_AWindowGivesItsRoomToABodyThatFindsNone`,
-`TestR_STOR_118_AFillWithoutAWindowIsAsBefore`.
+Status: **Decided by the development agent on 2026-12-28** (packages SRF-RANGESTAGED-1, SRF-WINDOWSHARE-1) — selected from the options
+below; it stands until the owner objects. **Built:** `proxy.staged_fills.read_window` of [outbound.go](../../internal/config/outbound.go),
+`Spool.Window` and `Spool.yield` of [spool.go](../../internal/blob/spool.go), `Window.End` and `Window.leave` of
+[window.go](../../internal/blob/window.go). Tests: the acceptance criteria of [storage.md](storage.md) R-STOR-118.
 
 Context: the window takes room from the spool that uploads and spooled files use.
 
@@ -17653,11 +17657,31 @@ Context: the window takes room from the spool that uploads and spooled files use
 | (b) The same, and a window keeps its room | A reader is never passed early | An upload or a spooled file could be refused for a gain others can do without |
 | (c) A budget of its own | Uploads never notice | A second figure to size for the same volume |
 
-**Choice:** (a). `0` turns the window off; a value below 1 MiB is refused at the start. A fill that gets no window is staged without one.
-`quader_remote_staged_window_readers_total` sizes the setting: many `continued` and `stored` beside few `read` ask for more, `none` for a
-larger spool.
+| Whose window goes when one caller's own bodies need its share | That caller | The other readers of the window |
+|---|---|---|
+| (a) That caller's alone; a window nobody else counts on goes whole (chosen) | Its body is taken; its reader of the file goes on from the stored file | Read on |
+| (b) Only a window nobody else counts on; else the body is refused | A body it could send without the window is refused | Read on |
+| (c) Everybody's, as for the budget and the volume | Its body is taken | Wait for the stored file |
 
-**Applied in the spec:** [storage.md](storage.md) R-STOR-004, R-STOR-118.
+| How long a window stays | A reader inside it when the file is stored | A later large file | A file that is not stored |
+|---|---|---|---|
+| (a) Until its fetch has stored the file; where the last bytes were released without that, until its last reader ends (chosen) | Goes on from the blob at its place, or is answered by the stored entry | Finds the room | Its readers end in the window |
+| (b) Until its last reader ends, or a new window needs the room | Reads on until then | Gets its window by ending another | Its readers would be cut for a window that only spares others a wait |
+| (c) Both | As (a) | As (a) | As (b) |
+
+**Choice:** (a) of each table: 256 MiB until the file is stored, given back to a body that finds no room, and to a caller's own body by that
+caller alone. A caller that is short loses only its own early bytes: the other callers that count on the window read on; a window nobody
+else counts on goes whole, and a caller that asks afterwards waits for the stored file. No body is refused that would be taken without the
+window. For the budget and the volume the room is missing for the replica, so a window goes for everybody. The room of a window is its
+fetch's: once the file is stored every reader has the object store as its source, where it would have read the whole file
+without the window. A file that was released and not stored has no other source, so its window stays for the readers inside it; a body still
+takes the room back.
+
+`0` turns the window off; a value below 1 MiB is refused at the start. A fill that gets no window is staged without one.
+`quader_remote_staged_window_readers_total` sizes the setting: many `continued` and `stored` beside few `read` ask for more, `none` for a
+larger spool; a reader that was in the window when its file was stored counts `read`.
+
+**Applied in the spec:** R-REPO-026, H-2927; [storage.md](storage.md) R-STOR-004, R-STOR-118.
 
 ## What this does not cover
 
@@ -17826,7 +17850,7 @@ every format:
 |---|---|
 | asks another replica than the one that fetches | for the stored entry, at most `proxy.fetch_wait_timeout_seconds` (120 s), then fetches the whole artifact again; not beside a background fetch whose lock says that it knows of the client (Q-REPO-734) |
 | asks for a file that is staged, at a place the fetch has passed by more than `proxy.staged_fills.read_window` (256 MiB), or before the first byte a continued fill fetches itself; or for one announced without a length | for the commit; a reader that had begun is silent until then and goes on from the stored file |
-| asks for a staged file whose window the spool had no room for, or took back | for the commit |
+| asks for a staged file whose window the spool had no room for or took back for a body, or reads one while its caller's own bodies need the caller's share | for the commit |
 | of a fill held from its clients (R-REPO-041) | for the checks and the commit |
 | of a background fetch past its exchange, or held anyway (R-REPO-078 rule 1) | for the commit |
 | has all but the last 64 KiB | for the checks, and for the commit unless the address fixes the digest (R-REPO-078 rule 2) |
