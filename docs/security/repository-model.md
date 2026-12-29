@@ -166,6 +166,8 @@ and the deploy target the grant index uses for the virtual gate (R-AUTHZ-009) ar
   another repository's claim covers the name. A setting of the upstream, of uploads or of the format that was tightened after the
   restore point disables the repository until an administrator has looked at it
   ([Q-REPO-61150](../spec/repositories-and-proxy.md#q-repo-61150--a-setting-tightened-after-the-backup-disables-its-repository-after-a-restore-until-an-administrator-has-looked-at-it)).
+  An Alpine remote's list of directories that changed since is reported and closes only a mirror that would keep a directory taken off
+  ([Q-REPO-8300](../spec/repositories-and-proxy.md#q-repo-8300--a-restored-list-of-an-alpine-remotes-directories-closes-the-remote-only-where-a-mirror-would-keep-a-directory-taken-off-and-is-reported-otherwise)).
 
 ### For whom a prefix is reserved is shown to who manages the repository or reads its configuration
 
@@ -291,6 +293,7 @@ The gaps of the spec pages whose mechanism this page describes:
   A configuration change that would shadow asks first, and its check ends after 10 s
   ([Q-REPO-45760](../spec/repositories-and-proxy.md#q-repo-45760--the-asking-of-a-configuration-change-ends-at-one-bound-and-what-is-late-is-confirmed-unchecked)):
   a name listed as not checked may be one a remote member serves, and who confirms it decides without knowing.
+  A remote member that is disabled is not asked; the change that enables it asks for the names published beside it meanwhile.
 
 ### H-1026 · Switching a well-known repository on widens every virtual repository that lists it
 

@@ -315,8 +315,56 @@ func TestR_AUTHZ_016_ARestoreJobWhoseRepositoryIsHiddenByNowNamesItNot(t *testin
 		return &rights{access: &access{}, hidden: "held"}, nil
 	}
 	a := TrashJobArgs{Request: TrashRestoreRequest{Selection: items.TrashSelection{IDs: []int64{60}}}}
-	_, err := svc.runRestoreJob(t.Context(), &jobs.Run{}, a, anna, begin, &standings{})
+	_, err := svc.runRestoreJob(t.Context(), "job", &progressed{}, a, anna, begin, &standings{})
 	if errs.KindOf(err) != errs.NotFound || !jobs.IsPermanent(err) || len(st.ran) != 0 {
 		t.Errorf("%v, permanent %v, ran %+v", err, jobs.IsPermanent(err), st.ran)
+	}
+}
+
+// progressed counts the files a job's attempt says it is done with.
+type progressed struct{ done, total int64 }
+
+func (p *progressed) SaveProgress(_ context.Context, done, total int64, _ jobs.Unit) error {
+	p.done, p.total = done, total
+	return nil
+}
+
+// TestR_STOR_023_ARestoreJobKeepsARefusedNameRefused: an attempt of the job asks the shadowing check once for a name it refuses, whose
+// entries are in two batches, and skips the later entry with the first answer (Q-STOR-8300); the other name comes back. Unit tier,
+// thirteen files in memory, milliseconds.
+func TestR_STOR_023_ARestoreJobKeepsARefusedNameRefused(t *testing.T) {
+	unit := func(key, pkg string, files int, dir string) items.TrashUnit {
+		u := items.TrashUnit{Key: key, Repo: items.RepoRef{ID: 2, Name: qr("open"), Class: "local"}, Operation: "op", Package: pkg}
+		for i := range files {
+			u.Files = append(u.Files, items.TrashFile{ID: int64(i + 1), Path: fmt.Sprintf("%s/%s-%d", dir, pkg, i+1), OwnVersion: true})
+		}
+		return u
+	}
+	seam := &shadowSeam{asked: map[string]int{}}
+	st := &trashFake{units: []items.TrashUnit{unit("1", "lodash", 6, "a"), unit("2", "lodash", 6, "c"), unit("3", "vue", 1, "c")}}
+	svc, _ := heldSource(t, items.Item{ID: 1}, nil, func(r *repository.Repository) { r.Format = "claims" }, false,
+		func(o *Options) { o.Items, o.Formats = st, seam })
+	begin := func(context.Context, authz.Subject, ...qname.Repo) (Access, error) {
+		return &rights{access: &access{}}, nil
+	}
+	var p progressed
+	res, err := svc.runRestoreJob(t.Context(), "job", &p, TrashJobArgs{Request: TrashRestoreRequest{Selection: items.TrashSelection{Operation: "op"}}},
+		anna, begin, &standings{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"a/lodash-1", "c/vue-1"}; !slices.Equal(seam.paths, want) {
+		t.Errorf("the check was handed %q, want %q: a name it refused is not asked about again", seam.paths, want)
+	}
+	if len(st.ran) != 1 || st.ran[0].Package != "vue" || res.Restored != 1 || res.Skipped != 12 {
+		t.Errorf("restored %+v, %d files skipped, want vue alone and the twelve files of lodash", st.ran, res.Skipped)
+	}
+	for _, m := range res.Messages {
+		if m.Code != errs.CodeShadowsRemotePackage {
+			t.Errorf("%s was skipped with %q, want the first answer's %q", m.Path, m.Code, errs.CodeShadowsRemotePackage)
+		}
+	}
+	if p.done != 13 || p.total != 13 {
+		t.Errorf("the attempt ended at %d of %d files, want 13 of 13", p.done, p.total)
 	}
 }

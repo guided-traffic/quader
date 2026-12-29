@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -293,7 +294,7 @@ func (s *Service) RestoreTrash(ctx context.Context, c Caller, req TrashRestoreRe
 		job, err := s.enqueueRestore(ctx, c, store, req, plan)
 		return TrashOutcome{Job: job}, err
 	}
-	res, err := s.runRestore(ctx, c, store, req, plan.Units, nil, "")
+	res, err := s.runRestore(ctx, c, store, req, plan.Units, nil, "", nil)
 	if errs.IsUpstreamElsewhere(err) {
 		job, err := s.enqueueRestore(ctx, c, store, req, plan)
 		return TrashOutcome{Job: job}, err
@@ -444,19 +445,20 @@ func (s *Service) seesTrashed(ctx context.Context, c Caller, ref trashRef) (bool
 	return err == nil, err
 }
 
-// runRestore admits the units and restores them in one transaction; hold, when set, runs first in it (a job's credential).
+// runRestore admits the units and restores them in one transaction; hold, when set, runs first in it (a job's credential). refused are the
+// names the shadowing check refused earlier in the attempt of a job (shadowTrash), nil for a request.
 func (s *Service) runRestore(ctx context.Context, c Caller, store TrashStore, req TrashRestoreRequest, units []items.TrashUnit,
-	hold func(context.Context, meta.Tx) error, job string,
+	hold func(context.Context, meta.Tx) error, job string, refused map[nameOf]ShadowResult,
 ) (items.RestoreResult, error) {
 	allowed, msgs, err := s.admitTrash(ctx, units)
 	if err != nil {
 		return items.RestoreResult{}, err
 	}
-	allowed, shadow, refused, err := s.shadowTrash(ctx, c, store, allowed)
+	allowed, shadow, shadowed, err := s.shadowTrash(ctx, c, store, allowed, refused)
 	if err != nil {
 		return items.RestoreResult{}, err
 	}
-	msgs = append(msgs, refused...)
+	msgs = append(msgs, shadowed...)
 	res := items.RestoreResult{Messages: []items.CopyMessage{}}
 	for _, m := range msgs {
 		res.Messages = append(res.Messages, m)
@@ -521,7 +523,9 @@ func (s *Service) admitTrash(ctx context.Context, units []items.TrashUnit) ([]it
 // first version of a package name again, or the first one that is the repository's own while it holds none but an upstream's
 // (R-STOR-023), once per name and origin, with the caller in the publisher's place and the path of the first file of the name's first unit
 // (Q-STOR-8240): a name the check refuses skips its units; a unit that passes carries what the restore records.
-func (s *Service) shadowTrash(ctx context.Context, c Caller, store TrashStore, units []items.TrashUnit) (
+// refused keeps the names the check refused for the later batches of a job's attempt, which skip their units with the first answer and ask
+// nothing (Q-STOR-8300); nil for a request, whose units are all here.
+func (s *Service) shadowTrash(ctx context.Context, c Caller, store TrashStore, units []items.TrashUnit, refused map[nameOf]ShadowResult) (
 	[]items.TrashUnit, map[string]items.ShadowNote, []items.CopyMessage, error,
 ) {
 	names := map[int64][]string{}
@@ -557,6 +561,7 @@ func (s *Service) shadowTrash(ctx context.Context, c Caller, store TrashStore, u
 		live[id] = l
 	}
 	checked := map[nameOf]ShadowResult{}
+	maps.Copy(checked, refused)
 	shadow := map[string]items.ShadowNote{}
 	var allowed []items.TrashUnit
 	var msgs []items.CopyMessage
@@ -575,6 +580,9 @@ func (s *Service) shadowTrash(ctx context.Context, c Caller, store TrashStore, u
 				return nil, nil, nil, err
 			}
 			checked[key] = res
+			if !res.Proceed && refused != nil {
+				refused[key] = res
+			}
 		}
 		if !res.Proceed {
 			code, text := errs.CodeShadowCheckUnavailable, "Whether a remote repository serves "+u.Package+" could not be determined; retry later."
@@ -723,7 +731,7 @@ func (s *Service) RestoreJob(begin TrashJobAccess, st Standings) jobs.Handler {
 		if len(a.Subject) == 0 || json.Unmarshal(a.Subject, &j) != nil {
 			return jobs.Permanent(errors.New("trash-restore: the job names no subject that asked for it; it restores nothing"))
 		}
-		res, err := s.runRestoreJob(ctx, run, a, j, begin, st)
+		res, err := s.runRestoreJob(ctx, run.ID, run, a, j, begin, st)
 		if err != nil {
 			if endsRestore(err) {
 				return jobs.Permanent(err)
@@ -743,9 +751,18 @@ func endsRestore(err error) bool {
 	return false
 }
 
+// progressWriter is the part of a job's run handle an attempt writes its progress to. *jobs.Run implements it.
+type progressWriter interface {
+	SaveProgress(ctx context.Context, done, total int64, unit jobs.Unit) error
+}
+
+var _ progressWriter = (*jobs.Run)(nil)
+
 // runRestoreJob is one attempt of the job. The units of a batch that fails are restored one by one, so that a unit that cannot come back
-// stays alone; the attempt goes on and fails at its end, and the next one tries what is left.
-func (s *Service) runRestoreJob(ctx context.Context, run *jobs.Run, a TrashJobArgs, j authz.JobSubject, begin TrashJobAccess, st Standings) (items.RestoreResult, error) {
+// stays alone; the attempt goes on and fails at its end, and the next one tries what is left. A name the shadowing check refused stays
+// refused for the attempt: its entries in later batches are skipped with the first answer (Q-STOR-8300).
+func (s *Service) runRestoreJob(ctx context.Context, job string, run progressWriter, a TrashJobArgs, j authz.JobSubject, begin TrashJobAccess, st Standings,
+) (items.RestoreResult, error) {
 	store, err := s.trashStore()
 	if err != nil {
 		return items.RestoreResult{}, jobs.Permanent(err)
@@ -775,7 +792,7 @@ func (s *Service) runRestoreJob(ctx context.Context, run *jobs.Run, a TrashJobAr
 	hold := func(ctx context.Context, tx meta.Tx) error { return st.Hold(ctx, tx, j) }
 	res := items.RestoreResult{Messages: []items.CopyMessage{}}
 	batch, done, alone := store.BatchSize(), 0, 0 // the units before alone are restored one by one
-	seen := false
+	seen, refused := false, map[nameOf]ShadowResult{}
 	var failed jobs.Failures
 	for i := 0; i < len(plan.Units); {
 		if err := ctx.Err(); err != nil {
@@ -795,7 +812,7 @@ func (s *Service) runRestoreJob(ctx context.Context, run *jobs.Run, a TrashJobAr
 			continue
 		}
 		seen = true
-		out, err := s.runRestore(ctx, c, store, a.Request, part, hold, run.ID)
+		out, err := s.runRestore(ctx, c, store, a.Request, part, hold, job, refused)
 		if err != nil && len(part) > 1 && ctx.Err() == nil && !endsRestore(err) {
 			alone = end
 			continue

@@ -5,7 +5,7 @@ Create, edit or delete a repository, and order a virtual one's members.
 ## Where repositories are
 
 **Your work › Repositories** lists the repositories of every project you see, filtered by project, format, class or
-**Disabled only**; the admin area has none. A project's **Repositories** shows its own and offers **New repository**.
+**Disabled only**. A project's **Repositories** shows its own.
 The badge **System** marks the two repositories Quader keeps for its scanners ([Upstream registries](upstream-registries.md#where-the-system-repositories-show)).
 
 Classes, keys and addresses: [Repositories](../use/repositories.md). A remote's upstream, cache and mirror:
@@ -50,7 +50,7 @@ pattern for `nginx` or `library/nginx` covers both only on its Docker Hub member
 policy names ([Permissions](permissions.md)). A new repository starts at the lower of the installation's default and the project's
 level; a level above the project's is disabled. An Owner may keep, not newly choose, a level restricted to administrators.
 
-Where the format has a README or documentation, **Wiki visibility** gives it a lower level; it opens by itself when the two differ.
+Where the format has a README or documentation, **Wiki visibility** gives it a lower level.
 
 ### Format settings
 
@@ -114,11 +114,12 @@ Pin rules, package ownership and these members have no field: change the **Store
 
 ## After a restore
 
-A restore re-applies what narrowed a repository since the restore point: patterns, pin rules, claims, removed members and
+A restore re-applies what narrowed a repository since the backup: patterns, pin rules, claims, removed members and
 upstream keys, stricter ownership, security, delivery and download-link settings.
 A repository that could serve more, or whose upstream, upload or format settings were tightened, is disabled and listed
 `suspended` with the change. Set it again, replaced credentials included, and enable it
 ([Backup and restore](../operate/backup-and-restore.md)).
+Changed Alpine directories close only a mirror that would keep one taken off; otherwise a warning names them.
 
 ## Edit, disable or delete
 
@@ -130,7 +131,7 @@ upstream address or host, and a looser malware, signature or vulnerability setti
 A disabled remote keeps its cache: **Delete cache** there empties it in a background job and needs `delete`
 ([Permissions](permissions.md#actions)); without the right to change the settings, **Advanced** shows it alone, as on a well-known registry.
 Deleting is final and asks for the key and a recent sign-in. A member or target of a virtual repository is refused; **Delete** in
-the list's row menu then offers **Also remove it from the virtual repositories that include it**. A local or remote repository's
+the list's row menu offers **Also remove it from the virtual repositories that include it**. A local or remote repository's
 content goes in a background job.
 
 ## File operations

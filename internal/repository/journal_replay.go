@@ -93,6 +93,7 @@ type replayer struct {
 	touched   bool     // the document or the rows were written
 	changed   []string // the parts that changed the repository
 	suspended []string // the parts that disabled it
+	notes     []string // what a part found and only reports (Q-REPO-8300)
 }
 
 // open locks the repository of the entry and reads it. A repository that is missing or being deleted is unknown; a stored
@@ -722,26 +723,36 @@ func (r *replayer) clientsOff(off bool) error {
 }
 
 // finish writes the document when a part touched it or the rows, tells the change areas, and builds the result: suspended
-// when a part disabled the repository, applied when a part changed it, already in effect otherwise.
+// when a part disabled the repository, applied when a part changed it, skipped when a setting was reported and nothing else was done, already
+// in effect otherwise. What was reported is the note of the result (Q-REPO-8300).
 func (r *replayer) finish(parts []string) (journal.Result, error) {
 	if r.touched {
 		if err := r.writeConfig(); err != nil {
 			return journal.Result{}, err
 		}
 	}
+	res := r.outcome(parts)
+	res.Note = strings.Join(r.notes, " ")
+	return res, nil
+}
+
+// outcome is the result of the entry by what its parts did.
+func (r *replayer) outcome(parts []string) journal.Result {
 	switch {
 	case len(r.suspended) > 0:
 		res := r.o.Result(journal.Suspended, r.subject)
 		res.Detail, _ = json.Marshal(map[string]any{
 			"repository": r.subject, "parts": parts, "suspendedBy": strings.Join(r.suspended, ", "), "entry": r.o.Entry,
 		})
-		return res, nil
+		return res
 	case len(r.changed) > 0:
 		res := r.o.Result(journal.Applied, r.subject)
 		res.Detail, _ = json.Marshal(map[string]any{"repository": r.subject, "parts": r.changed})
-		return res, nil
+		return res
+	case len(r.notes) > 0:
+		return r.o.Result(journal.Skipped, r.subject)
 	}
-	return r.o.Result(journal.AlreadyInEffect, r.subject), nil
+	return r.o.Result(journal.AlreadyInEffect, r.subject)
 }
 
 // writeConfig stores the document, which raises config_version, and tells the areas repo_config and authz as the replay of a

@@ -1011,14 +1011,19 @@ administrator enables it again.
 9. `settingsTightened`, judged on the restored document before step 8 changes it: where a restored setting is looser than the journaled
    value by the setting's rule, or a restored credential is older than the journaled write, the repository is disabled. No setting is
    written; the printed entry names each with its value ([Q-REPO-61150](#q-repo-61150--a-setting-tightened-after-the-backup-disables-its-repository-after-a-restore-until-an-administrator-has-looked-at-it)).
+   A setting whose rule closes nothing for the difference found is reported: the entry's note names the repository and the journaled value, and
+   the repository stays as restored
+   ([Q-REPO-8300](#q-repo-8300--a-restored-list-of-an-alpine-remotes-directories-closes-the-remote-only-where-a-mirror-would-keep-a-directory-taken-off-and-is-reported-otherwise):
+   an apk remote's directories, but on a mirror that would keep a directory taken off since).
 
 A pattern that steps 1, 2 and 6 write is checked as an update checks it (the format's pattern rules, R-REPO-008); an entry with a
 pattern that fails the check, with an ID that is no ID, with a list longer than an update can write (100 patterns, the members a
 virtual repository can hold, the pin patterns it can hold, 32 keys), with a key that is no key's name, with a setting that no update
 journals or a value it cannot hold, or with no part at all is skipped as malformed, before anything is written. A changed repository raises `config_version` and is told to the change
 areas `repo_config` and `authz`, as the replay of a setting is; the replay writes no audit event. The outcome is `suspended` when a
-part disabled the repository, `applied` when a part changed it, and `already in effect` otherwise; a repository that is disabled
-already stays as it is and a part that fails closed there reports nothing, so a second replay finds every entry `already in effect`.
+part disabled the repository, `applied` when a part changed it, `skipped` when a setting was reported and nothing else was done, and
+`already in effect` otherwise; a repository that is disabled already stays as it is and a part that fails closed there reports nothing, so a
+second replay finds every entry `already in effect`, but for a reported setting, which it reports again until the setting is set again.
 The detail names the parts and, for a suspension, prints the entry, so an administrator can review it and re-apply what it says.
 
 **Replay of `repository.claims_changed`**, on the local repository of the entry's ID (a repository of another class or of a
@@ -1058,6 +1063,9 @@ Acceptance criteria (project `web`: `npm-internal` local with `local.autoClaim: 
 - After *t*, `forwardAuthOnRedirect` is switched off, `integrity.checksumPolicy` set to `require` or the password replaced on `npmjs`.
   After the restore `npmjs` is disabled, the entry is `suspended` and printed with the settings. A setting loosened after *t* disables
   nothing.
+- After *t*, a directory is added to `apk.mirror.directories` of a pull-through remote. After the restore the remote is enabled, its list
+  is the backup's, and the entry is `skipped` with a warning that names the newer list. The same change on a mirror whose list lost a
+  directory closes the mirror (`suspended`).
 - After *t*, one of two keys leaves `apk.upstreamKeys` of a remote. After the restore the remote holds the other key alone and serves.
 - Hand-written entries: a `repository.narrowed` whose `include` shares no pattern with the restored list disables the
   repository (`suspended`); a manual claim that overlaps a claim of another member of `npm-all` is created and its repository is
@@ -2033,6 +2041,9 @@ selects n, it names both L and R; and no claim in effect in V covers n (where on
 members are not consulted for n, so nothing remote is shadowed). An empty exposure set (L is in no
 virtual repository, or no remote member would be consulted for n) lets the publish proceed without
 any upstream request.
+A remote member that is disabled is in no pair, whoever disabled it: an administrator, the switch of a well-known repository (R-REPO-072) or
+the replay of a restore (R-REPO-061). A first publish beside it is not compared with it, and the change that enables it asks for the names
+published meanwhile (Configuration changes, H-10).
 
 **Whether R serves n.** Decided without regard to the caller and without the cache-fill check
 (R-AUTHZ-008), on the canonical path of n's package document, which the format registers
@@ -13523,7 +13534,8 @@ confirmed was asked for again.
 Status: **Decided by the development agent** on 2026-12-28 (package GAP-1a) — selected from the options below; it stands until the owner
 objects. Supersedes the rows `remote`, `storage` and format members of
 [Q-REPO-246](#q-repo-246--patterns-auto-claims-virtual-members-pin-rules-and-the-vulnerabilities-member-are-journaled-upstream-storage-and-format-settings-are-not).
-The row of `/apk/mirror/directories`: package SRF-APKSHADOWDIR-2, 2026-12-29.
+The row of `/apk/mirror/directories`: packages SRF-APKSHADOWDIR-2 and SRF-SHADOWHELDMEMBER-1, 2026-12-29
+([Q-REPO-8300](#q-repo-8300--a-restored-list-of-an-alpine-remotes-directories-closes-the-remote-only-where-a-mirror-would-keep-a-directory-taken-off-and-is-reported-otherwise)).
 
 Context: a restore brought back the upstream address, the hosts that get the credential, the credential itself, the integrity policy,
 the offline mode, the upload limit and the formats' own switches as they were at the backup, whatever an administrator had closed since.
@@ -13546,20 +13558,27 @@ the offline mode, the upload limit and the formats' own switches as they were at
 | `/remote/integrity/checksumPolicy`, `/remote/availability/mode`, `/remote/mode` | towards `require`, `offline`, `pullThrough` |
 | `/remote/limits/maxArtifactBytes`, `/remote/limits/maxMetadataBytes`, `/remote/mirror/maxVersionsPerPackage`, `/remote/mirror/maxBytes`, `/storage/maxUploadSize`, `/npm/audit/maxBodySize` | lowered, or set where there was none |
 | `/remote/integrity/allowedContentTypes`, `/remote/mirror/include`, `/remote/sources/ssh/knownHosts`, `/remote/sources/ssh/allowedRepositories`, `/remote/sources/s3/allowedBuckets`, `/remote/sources/gcs/allowedBuckets`, `/go/privatePaths`, `/vsx/minimumReleaseAgeExceptions`, `/deb/mirror/suites`, `/deb/mirror/components`, `/deb/mirror/architectures`, `/deb/mirror/translations`, `/oci/mirror/tags` | an entry is gone; `/oci/mirror/excludeTags`: one is added |
-| `/apk/mirror/directories` | an entry is gone or added, in either mode |
+| `/apk/mirror/directories` | an entry is gone or added, in either mode; it closes only a mirror whose restored list holds an entry the journaled one lacks, and is reported otherwise ([Q-REPO-8300](#q-repo-8300--a-restored-list-of-an-alpine-remotes-directories-closes-the-remote-only-where-a-mirror-would-keep-a-directory-taken-off-and-is-reported-otherwise)) |
 | `/npm/audit/mode`, `/nuget/vulnerabilityInfo` | away from `forward`, `upstream` |
 | `/maven/versionPolicy`, `/go/checksumDatabase`, `/vsx/minimumReleaseAge` | another policy than both kinds; another database; a longer age |
 | `/deb/upstreamKeys`, `/rpm/upstreamKeys`, `/vsx/upstreamKeys` | keys where there were none |
 
-- **A `mirror` setting counts only on a mirror.** A mirror switched to pull-through is `/remote/mode`. `/apk/mirror/directories` is no such
-  setting: its entries are what a mirror keeps and what a name's first publish beside the remote is compared with
-  ([formats/alpine.md](formats/alpine.md) R-APK-019), so a restored list with other entries is neither the stricter nor the looser one, and
-  the repository is closed for a look.
+- **A `mirror` setting counts only on a mirror.** A mirror switched to pull-through is `/remote/mode`. `/apk/mirror/directories` is
+  journaled in either mode, since its entries are also what a name's first publish beside the remote is compared with
+  ([formats/alpine.md](formats/alpine.md) R-APK-019). Closing a remote does not bring that comparison back, so the replay closes only a
+  mirror that would keep a directory taken off since, and reports the list otherwise
+  ([Q-REPO-8300](#q-repo-8300--a-restored-list-of-an-alpine-remotes-directories-closes-the-remote-only-where-a-mirror-would-keep-a-directory-taken-off-and-is-reported-otherwise)).
+- **Closed means disabled**, the state an administrator sets (`disabled: true`): the repository serves nothing and takes no part in a
+  virtual repository, so a first publish beside a closed remote member is not compared with it (R-REPO-048, the exposure set). The change
+  that enables it asks for the names published meanwhile ([Q-REPO-502](#q-repo-502--a-configuration-change-that-would-shadow-asks-first),
+  H-10).
 - **A credential is journaled by its field and the time of its write**, never by its value: password, sensitive header, key of a module
   source. The restored row is compared by its own time. A write that sends the stored value again replaces nothing and records nothing, so
   a client that repeats its whole configuration writes no entry.
 - **What the binary's catalog or a declared account writes is left out**: `quader migrate` writes it again before a replica serves.
-- **A second replay** closes a repository again only while a restored setting is still the looser one.
+- **A second replay** closes a repository again only while one of its settings is looser than a value an entry since the backup carries, by
+  that setting's rule. Each entry is compared on its own, so a setting changed more than once since the backup is compared with each of its
+  values.
 
 **Applied in the spec:** R-REPO-061; [ha-and-helm.md](ha-and-helm.md) R-HA-054. Code:
 [tightened.go](../../internal/repository/tightened.go) (`settingRules`, one row per setting, read by the writer and the replay),
@@ -17868,6 +17887,31 @@ least. `notFoundTtlSeconds: 0` keeps no note of an absence (Q-REPO-8170), and th
 upload. **Applied in the spec:** R-REPO-048; [formats/alpine.md](formats/alpine.md) R-APK-019, [formats/conda.md](formats/conda.md)
 R-CONDA-016.
 
+### Q-REPO-8300 · A restored list of an Alpine remote's directories closes the remote only where a mirror would keep a directory taken off, and is reported otherwise
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-SHADOWHELDMEMBER-1) — selected from the options below; it stands
+until the owner objects. **Built:** `closes` of `settingRules` in [tightened.go](../../internal/repository/tightened.go),
+`settingsTightened` of [journal_replay_settings.go](../../internal/repository/journal_replay_settings.go), `finish` of
+[journal_replay.go](../../internal/repository/journal_replay.go). Tests: `TestR_REPO_061_ALooserRestoredSettingClosesTheRepository`,
+`TestR_REPO_061_AReportedSettingIsTheEntrysNote` (unit).
+
+Context: the directories an apk remote names are what a mirror keeps and, in either mode, what a name's first publish beside the remote is
+compared with ([formats/alpine.md](formats/alpine.md) R-APK-019). A restore brings back the list of the backup. A closed repository is
+disabled: it takes no part in a virtual repository (R-REPO-019 step 2) and is in no exposure set (R-REPO-048), so a first publish beside it
+is compared with nothing of it while it is closed.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Closed whenever the restored entries differ, in either mode | One rule | Closing takes the remote out of the comparison the list is for, and from every reader, for a list that in pull-through changes nothing a reader gets |
+| (b) Journaled on a mirror alone, where an entry is gone | As every `mirror` setting | The list of a pull-through remote returns unseen |
+| (c) The replay writes the journaled list | The newest list holds at once | A list of another day beside a restored address and mode; on a mirror it widens what is kept |
+| (d) Journaled in either mode; closed where the remote is a mirror and its restored list holds a directory the journaled one lacks; reported in the entry's note otherwise (chosen) | The mirror fetches nothing an administrator took off; the remote stays compared and served; the administrator reads which list to set again | Until then the comparison uses the backup's list |
+| (e) A closed member counts as undetermined for the check | First publishes beside it are refused until it is enabled | A state of its own beside `disabled`, which a member an administrator disabled and a placeholder (R-REPO-072) must not have |
+
+**Choice:** (d). The note names the repository and the journaled list; an entry with nothing else to do is `skipped`, as an entry whose
+reason is its note is elsewhere ([ha-and-helm.md](ha-and-helm.md) R-HA-054). **Applied in the spec:** R-REPO-061, Q-REPO-61150;
+[formats/alpine.md](formats/alpine.md) H-4036.
+
 ## What this does not cover
 
 ### H-4 · Malicious content from a legitimate upstream
@@ -17953,6 +17997,13 @@ remains, live with the MVP:
 - **Offline remotes count as not serving.** A remote in offline mode (R-REPO-030, R-REPO-031) that
   holds no stored document of a name does not count. A name published while it is offline shadows
   that remote's package once it is back online.
+- **Disabled remotes are not asked.** A remote member that is disabled is in no exposure set, whether an administrator disabled it, it is a
+  well-known repository that is not switched on
+  ([H-1026](../security/repository-model.md#h-1026--switching-a-well-known-repository-on-widens-every-virtual-repository-that-lists-it)) or
+  the replay of a restore closed it (R-REPO-061). A name published beside it meanwhile is asked about by the change that enables it
+  (Q-REPO-502), within that check's bounds. For a format whose indexes stand beside the packages that check reads stored indexes alone
+  ([H-4036](formats/alpine.md#h-4036--a-name-the-upstream-lists-only-in-a-directory-quader-does-not-ask-for-is-not-found-by-the-shadowing-check),
+  [H-4110](formats/conda.md#h-4110--a-name-the-upstream-lists-only-in-a-subdir-quader-does-not-ask-for-is-not-found-by-the-shadowing-check)).
 - **Existence oracle.** The 403 `shadows_remote_package` tells a `deploy` holder that some remote
   member of a containing virtual repository serves a name, also when it cannot read that remote (a
   private partner registry, for example). Names leak; contents and remote keys do not, as in H-7.

@@ -3111,8 +3111,8 @@ Content-Type: application/json
   check of [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-048 runs after the item's
   permission checks and before the operation's transaction, with the caller in the publisher's
   place. For a background job it runs before each batch transaction.
-  - It runs once per (L, n) and operation, and its outcome applies to every item of n in the
-    operation. The check is handed the target path of the first file of n's first unit
+  - It runs once per (L, n) and operation, in a background job once per batch, and its outcome applies to every item of n in the
+    operation or the batch. The check is handed the target path of the first file of n's first unit
     ([Q-STOR-8240](#q-stor-8240--a-restore-and-a-copy-hand-the-shadowing-check-the-path-they-store)). Its probes hold no transaction open
     and store nothing.
   - A refused item is reported per item with `shadows_remote_package` or `shadow_check_unavailable`
@@ -3585,6 +3585,9 @@ flowchart LR
   checks and before the restore transaction, with the caller in the publisher's place. The check is handed the path of the first file of
   n's first entry, so a format that asks an upstream by directory asks as for an upload of that file
   ([Q-STOR-8240](#q-stor-8240--a-restore-and-a-copy-hand-the-shadowing-check-the-path-they-store)).
+  It runs once per n and request. The job `trash-restore` asks per batch and keeps a name the check refused refused for the rest of its
+  attempt: every entry of n is skipped with the first answer, whichever batch it is in
+  ([Q-STOR-8300](#q-stor-8300--a-restores-job-keeps-a-name-the-shadowing-check-refused-refused-for-its-attempt)).
   - A refused entry is reported in `messages` with `shadows_remote_package` or
     `shadow_check_unavailable`, counted as `skipped`, and stays in the trash can.
   - A caller holding `manage` on the coordinate in L, or `content:bypass`, proceeds as R-REPO-048
@@ -17143,6 +17146,25 @@ What a copy hands on:
 
 **Choice:** both (a). A configuration change has no path and reads stored indexes alone. **Applied in the spec:** R-STOR-023, R-STOR-019;
 R-REPO-048; [formats/conda.md](formats/conda.md) H-4110, [formats/alpine.md](formats/alpine.md) H-4036.
+
+### Q-STOR-8300 · A restore's job keeps a name the shadowing check refused refused for its attempt
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-SHADOWHELDMEMBER-1) — selected from the options below; it stands
+until the owner objects. **Built:** `shadowTrash` and `runRestoreJob` of [trash.go](../../internal/files/trash.go). Test:
+`TestR_STOR_023_ARestoreJobKeepsARefusedNameRefused` (unit).
+
+Context: the job of a restore decides every batch again and asked the check again for each. The check is handed the first file of the name's
+first entry ([Q-STOR-8240](#q-stor-8240--a-restore-and-a-copy-hand-the-shadowing-check-the-path-they-store)), which is another file in
+another batch, so the entries of one name could get different answers within one restore.
+
+| Option | For | Against |
+|---|---|---|
+| (a) An attempt keeps the names the check refused and skips their later entries with the first answer (chosen) | One restore, one answer per name; a name that could not be decided is asked once | A name left undetermined early stays skipped for the attempt; its entries stay in the trash can and are restored again |
+| (b) Asked again per batch, and said so | Nothing to build | One restore skips an entry of a name and brings back another |
+| (c) Every answer is kept, a pass too | Once per name, literally | A pass kept past a batch that failed is an answer of another moment; a name that passed is live after its batch and asks nothing more |
+
+**Choice:** (a). A copy's job asks per batch: the question of every format that takes a copy is the same in each. **Applied in the spec:**
+R-STOR-023, R-STOR-019.
 
 ### H-4810 · A file that a copy adds to a held PyPI file or gem is stored and not named
 

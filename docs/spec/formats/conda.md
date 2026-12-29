@@ -3204,23 +3204,28 @@ wheels, or one on another server that passes on such a member of an uploaded pac
 
 ### H-4110 · A name the upstream lists only in a subdir Quader does not ask for is not found by the shadowing check
 
-Component: the shadowing check (R-CONDA-016, Q-CONDA-8170). Subject: a local member's first publish of a name that a remote member's
-upstream lists only in a subdir other than `noarch`, the six platforms of the catalogue and the upload's own, where the remote has not
-stored that subdir's index; and a configuration change that puts a local member in front of a remote one (Q-REPO-502). Live with CONDA-10,
-which lets a virtual repository list Conda members. The name is not found and the publish passes without the confirmation; the check runs at
-a name's first version (R-REPO-048), so a later upload of the name is not compared, whichever subdir it goes to. A configuration change
-names no subdir and reads stored indexes alone. What makes it real: an upstream that builds a package for a platform outside the six alone
-(`win-arm64`, `linux-s390x`), read by no client through the remote yet.
+Component: the shadowing check (R-CONDA-016, Q-CONDA-8170). Subject: a local member's first publish of a name, or a restore from the trash
+can that gives it its first version again (compared as a publish of its first file,
+[Q-STOR-8240](../storage.md#q-stor-8240--a-restore-and-a-copy-hand-the-shadowing-check-the-path-they-store)), where a remote member's
+upstream lists the name only in a subdir other than `noarch`, the six platforms of the catalogue and the upload's own and the remote has not
+stored that subdir's index; and a configuration change that puts a local member in front of a remote one (Q-REPO-502), the change that
+enables a disabled remote member included, also one the replay of a restore closed (R-REPO-061). Live with CONDA-10, which lets a virtual
+repository list Conda members. The name is not found and the publish passes without the confirmation; the check runs at a name's first
+version (R-REPO-048), so a later upload of the name is not compared, whichever subdir it goes to. A configuration change names no subdir and
+reads stored indexes alone, so a name published beside a remote while it was disabled is listed at its enabling only where a stored index
+lists it. What makes it real: an upstream that builds a package for a platform outside the six alone (`win-arm64`, `linux-s390x`), read by
+no client through the remote yet; or a remote that was disabled while it had stored no index of the subdir that lists the name.
 
 ### H-5208 · A channel whose host answers `401` or `403` for a subdir it lacks leaves every first publish of a name undetermined
 
-Component: the shadowing check (R-CONDA-016, Q-CONDA-8240). Subject: a first publish of a name by a caller with `deploy` and without `manage`
-into a local member that stands beside a remote member whose upstream answers `401` or `403`, not `404`, for the indexes of one of `noarch`,
-the six platforms of the catalogue or the upload's own subdir. Live with CONDA-10, which lets a virtual repository list Conda members. The
-subdir stays undetermined: the publish is `503 shadow_check_unavailable` at every try and nothing is stored; no name passes uncompared. A
-holder of `manage` uploads the name, or claims it, and later versions of a name the repository holds ask nothing. What makes it real: a
-channel whose host answers a missing file with `403` and that does not build for all six platforms. What would end it: a remote that names
-the subdirs of its channel.
+Component: the shadowing check (R-CONDA-016, Q-CONDA-8240). Subject: a first publish of a name, or a restore from the trash can of its first
+version, by a caller with `deploy` and without `manage` into a local member that stands beside a remote member whose upstream answers `401`
+or `403`, not `404`, for the indexes of one of `noarch`, the six platforms of the catalogue or the upload's own subdir. Live with CONDA-10,
+which lets a virtual repository list Conda members. The subdir stays undetermined: the publish of a name that no stored index lists and that
+the remote's delivery rules deliver is `503 shadow_check_unavailable` at every try, and a restore is skipped with the same code and stays in
+the trash can. The package is not stored, and no name the remote delivers passes uncompared. A holder of `manage` uploads the name, or
+claims it, and later versions of a name the repository holds ask nothing. What makes it real: a channel whose host answers a missing file
+with `403` and that does not build for all six platforms. What would end it: a remote that names the subdirs of its channel.
 
 ### H-4166 · A caller with `read` of some names and `deploy` of others fills a frozen Conda remote's indexes
 

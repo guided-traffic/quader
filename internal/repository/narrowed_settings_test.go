@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -89,6 +90,10 @@ func TestR_REPO_061_ATightenedSettingIsAPartOfTheEntry(t *testing.T) {
 		{
 			"apk: a directory more, on a remote that is no mirror", Remote, "apk", `"apk":{"mirror":{"directories":["v3.25/main/x86_64"]}}`,
 			`"apk":{"mirror":{"directories":["v3.25/main/x86_64","v3.25/community/x86_64"]}}`, true,
+		},
+		{
+			"apk: a directory less, on a mirror", Remote, "apk", `"remote":{"mode":"mirror"},"apk":{"mirror":{"directories":["a/x86_64","b/x86_64"]}}`,
+			`"remote":{"mode":"mirror"},"apk":{"mirror":{"directories":["a/x86_64"]}}`, true,
 		},
 		{"apk: the first directory", Remote, "apk", ``, `"apk":{"mirror":{"directories":["x86_64"]}}`, true},
 	} {
@@ -172,11 +177,13 @@ func replayOf(t *testing.T, class Class, format, members string) *replayer {
 	if !ok {
 		t.Fatalf("%s does not read", members)
 	}
-	return &replayer{id: 9, name: qname.Repo{Project: "web", Key: "r"}, class: class, format: format, doc: d, set: set}
+	return &replayer{id: 9, name: qname.Repo{Project: "web", Key: "r"}, subject: "web/r", class: class, format: format, doc: d, set: set}
 }
 
 // TestR_REPO_061_ALooserRestoredSettingClosesTheRepository: the replay compares the restored value with the journaled one by the rule that
-// wrote it. A restored value as strict or stricter leaves the entry in effect; a looser one disables the repository.
+// wrote it. A restored value as strict or stricter leaves the entry in effect; a looser one disables the repository, but for a setting that
+// closing would not take back: the directories of an Alpine remote close only a mirror that would keep one taken off since, and are
+// reported in the entry's note otherwise (Q-REPO-8300).
 func TestR_REPO_061_ALooserRestoredSettingClosesTheRepository(t *testing.T) {
 	entry := func(pointer, value string) *tightenedSettings {
 		return &tightenedSettings{Values: map[string]json.RawMessage{pointer: json.RawMessage(value)}}
@@ -184,25 +191,39 @@ func TestR_REPO_061_ALooserRestoredSettingClosesTheRepository(t *testing.T) {
 	for _, c := range []struct {
 		name, restored string
 		part           *tightenedSettings
-		closed         bool
+		closed, noted  bool
 	}{
-		{"online again", `"remote":{"availability":{"mode":"online"}}`, entry("/remote/availability/mode", `"offline"`), true},
-		{"offline already", `"remote":{"availability":{"mode":"offline"}}`, entry("/remote/availability/mode", `"offline"`), false},
-		{"a stricter policy", `"remote":{"integrity":{"checksumPolicy":"require"}}`, entry("/remote/integrity/checksumPolicy", `"verify-if-available"`), false},
-		{"the old upstream", `"remote":{"url":"https://a.test/"}`, entry("/remote/url", `"https://b.test/"`), true},
-		{"no bound", ``, entry("/storage/maxUploadSize", `1000`), true},
-		{"a lower bound", `"storage":{"maxUploadSize":10}`, entry("/storage/maxUploadSize", `1000`), false},
-		{"without its first key", `"vsx":{}`, entry("/vsx/upstreamKeys", `"set"`), true},
-		{"with a key", `"vsx":{"upstreamKeys":"a key"}`, entry("/vsx/upstreamKeys", `"set"`), false},
-		{"a pause of what is no mirror", `"remote":{"mode":"pullThrough"}`, entry("/remote/mirror/paused", `true`), false},
+		{"online again", `"remote":{"availability":{"mode":"online"}}`, entry("/remote/availability/mode", `"offline"`), true, false},
+		{"offline already", `"remote":{"availability":{"mode":"offline"}}`, entry("/remote/availability/mode", `"offline"`), false, false},
+		{"a stricter policy", `"remote":{"integrity":{"checksumPolicy":"require"}}`, entry("/remote/integrity/checksumPolicy", `"verify-if-available"`), false, false},
+		{"the old upstream", `"remote":{"url":"https://a.test/"}`, entry("/remote/url", `"https://b.test/"`), true, false},
+		{"no bound", ``, entry("/storage/maxUploadSize", `1000`), true, false},
+		{"a lower bound", `"storage":{"maxUploadSize":10}`, entry("/storage/maxUploadSize", `1000`), false, false},
+		{"without its first key", `"vsx":{}`, entry("/vsx/upstreamKeys", `"set"`), true, false},
+		{"with a key", `"vsx":{"upstreamKeys":"a key"}`, entry("/vsx/upstreamKeys", `"set"`), false, false},
+		{"a pause of what is no mirror", `"remote":{"mode":"pullThrough"}`, entry("/remote/mirror/paused", `true`), false, false},
 		{
-			"the directories before one was added", `"apk":{"mirror":{"directories":["a/x86_64"]}}`,
-			entry("/apk/mirror/directories", `["a/x86_64","b/x86_64"]`), true,
+			"apk in pull-through: the list before a directory was added", `"apk":{"mirror":{"directories":["a/x86_64"]}}`,
+			entry("/apk/mirror/directories", `["a/x86_64","b/x86_64"]`), false, true,
 		},
 		{
-			"the same directories in another order", `"apk":{"mirror":{"directories":["b/x86_64","a/x86_64"]}}`,
-			entry("/apk/mirror/directories", `["a/x86_64","b/x86_64"]`), false,
+			"apk in pull-through: the list before a directory was taken off", `"apk":{"mirror":{"directories":["a/x86_64","b/x86_64"]}}`,
+			entry("/apk/mirror/directories", `["a/x86_64"]`), false, true,
 		},
+		{
+			"apk, a mirror: the list before a directory was taken off",
+			`"remote":{"mode":"mirror"},"apk":{"mirror":{"directories":["a/x86_64","b/x86_64"]}}`,
+			entry("/apk/mirror/directories", `["a/x86_64"]`), true, false,
+		},
+		{
+			"apk, a mirror: the list before a directory was added", `"remote":{"mode":"mirror"},"apk":{"mirror":{"directories":["a/x86_64"]}}`,
+			entry("/apk/mirror/directories", `["a/x86_64","b/x86_64"]`), false, true,
+		},
+		{
+			"apk: the same directories in another order", `"apk":{"mirror":{"directories":["b/x86_64","a/x86_64"]}}`,
+			entry("/apk/mirror/directories", `["a/x86_64","b/x86_64"]`), false, false,
+		},
+		{"apk: a list that does not read", `"apk":{"mirror":{"directories":["a/x86_64"]}}`, entry("/apk/mirror/directories", `"x"`), true, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r := replayOf(t, Remote, "vsx", c.restored)
@@ -212,7 +233,51 @@ func TestR_REPO_061_ALooserRestoredSettingClosesTheRepository(t *testing.T) {
 			if r.disabled != c.closed {
 				t.Errorf("disabled %v, want %v", r.disabled, c.closed)
 			}
+			if !c.noted {
+				if len(r.notes) != 0 {
+					t.Errorf("notes %q, want none", r.notes)
+				}
+				return
+			}
+			if list := string(c.part.Values["/apk/mirror/directories"]); len(r.notes) != 1 || !strings.Contains(r.notes[0], "web/r") || !strings.Contains(r.notes[0], list) {
+				t.Errorf("notes %q, want one that names web/r and %s", r.notes, list)
+			}
 		})
+	}
+}
+
+// TestR_REPO_061_AReportedSettingIsTheEntrysNote: an entry of which a setting is reported and nothing else was done is skipped with the
+// note, and the document is not written (Q-REPO-8300); beside a part that changed the repository the entry is applied, with the same
+// note. A long list is cut in the note.
+func TestR_REPO_061_AReportedSettingIsTheEntrysNote(t *testing.T) {
+	report := func(list string) *replayer {
+		r := replayOf(t, Remote, "apk", `"apk":{"mirror":{"directories":["a/x86_64"]}}`)
+		if err := r.settingsTightened(&tightenedSettings{Values: map[string]json.RawMessage{"/apk/mirror/directories": json.RawMessage(list)}}); err != nil {
+			t.Fatal(err)
+		}
+		if r.touched || len(r.notes) == 0 {
+			t.Fatalf("the document is to be written: %v, notes %q; want a note alone", r.touched, r.notes)
+		}
+		return r
+	}
+	const list = `["a/x86_64","b/x86_64"]`
+	for _, c := range []struct {
+		name    string
+		outcome journal.Outcome
+		changed string
+	}{{"alone", journal.Skipped, ""}, {"beside a part that applied", journal.Applied, partExcludeAdded}} {
+		r := report(list)
+		if c.changed != "" {
+			r.applied(c.changed)
+		}
+		res, err := r.finish([]string{partSettingsTightened})
+		if err != nil || r.touched || res.Outcome != c.outcome || !strings.HasPrefix(res.Note, "web/r: ") || !strings.Contains(res.Note, list) {
+			t.Errorf("%s: %+v, %v, written %v; want %s with a note that names the list", c.name, res, err, r.touched, c.outcome)
+		}
+	}
+	long := `["` + strings.Repeat("a", 600) + `"]`
+	if r := report(long); len(r.notes) != 1 || strings.Contains(r.notes[0], strings.Repeat("a", 513)) || !strings.Contains(r.notes[0], "…") {
+		t.Errorf("notes %q, want the list cut", r.notes)
 	}
 }
 

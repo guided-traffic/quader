@@ -336,8 +336,10 @@ one that is signed and does not say what the source did: only a holder of the ke
   - *How a repository reaches its upstream and what it takes* ([Q-REPO-61150](../spec/repositories-and-proxy.md#q-repo-61150--a-setting-tightened-after-the-backup-disables-its-repository-after-a-restore-until-an-administrator-has-looked-at-it)).
     The restored sealed credential, the address it goes to and the rules of what is accepted are those of the backup. Where an
     administrator tightened one since, the replay disables the repository, so it asks no withdrawn upstream, sends no replaced credential and
-    accepts no refused upload before somebody has looked at it. The entry holds the new values and, for a credential, its field and the
-    time only. An upstream key taken out since is taken out again
+    accepts no refused upload before somebody has looked at it. An Alpine remote's list of directories that changed since is reported and closes
+    only a mirror that would keep a directory taken off
+    ([Q-REPO-8300](../spec/repositories-and-proxy.md#q-repo-8300--a-restored-list-of-an-alpine-remotes-directories-closes-the-remote-only-where-a-mirror-would-keep-a-directory-taken-off-and-is-reported-otherwise)).
+    The entry holds the new values and, for a credential, its field and the time only. An upstream key taken out since is taken out again
     ([Q-REPO-61180](../spec/repositories-and-proxy.md#q-repo-61180--the-upstream-keys-of-every-format-are-one-part-and-a-remote-left-with-weaker-keys-is-disabled)). A setting
     loosened since comes back tight.
   - *Tests.* Through the replayer against a restored copy, with hand-written entries and a second pass:

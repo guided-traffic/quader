@@ -9152,3 +9152,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/repository` | two cases more in `TestR_REPO_061_ATightenedSettingIsAPartOfTheEntry`, two in `TestR_REPO_061_ALooserRestoredSettingClosesTheRepository` | under 0.01 s | none | none measurable |
 
 No integration case, no client and no end-to-end case. With 25 formats nothing grows.
+
+## 485. What a reported list of directories after a restore and the memory of a restore job add (SRF-SHADOWHELDMEMBER-1, 2026-12-29)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository` | four cases more in `TestR_REPO_061_ALooserRestoredSettingClosesTheRepository`, one in `TestR_REPO_061_ATightenedSettingIsAPartOfTheEntry`, `TestR_REPO_061_AReportedSettingIsTheEntrysNote` | under 0.01 s | none | none measurable |
+| Unit, `internal/files` | `TestR_STOR_023_ARestoreJobKeepsARefusedNameRefused` | under 0.01 s | thirteen rows in memory | none measurable |
+| Unit, `internal/formats/apk` | `TestR_APK_017_TheSettingsSchemaTakesTheDirectoriesTheLevelTakes` | under 0.01 s | none | none measurable |
+| Integration, `condavirtual` | two assertions changed in one subtest | nothing added | none | none |
+
+No client and no end-to-end case. With 25 formats nothing grows.

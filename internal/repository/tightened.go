@@ -2,6 +2,7 @@ package repository
 
 import (
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"slices"
 	"strconv"
@@ -12,7 +13,7 @@ import (
 // The settings whose tightening a restore must not undo unseen (R-REPO-061, Q-REPO-61150): how a repository reaches its upstream and what
 // it takes from an upstream or a client. An update that tightens one writes the part settingsTightened with the value it set; the replay
 // compares the restored value with it by the same rule and disables the repository for an administrator's review where the restored one
-// is the looser (journal_replay_settings.go).
+// is the looser, or reports it where closing would not take it back (Q-REPO-8300, journal_replay_settings.go).
 
 // tightenedSettings is the part settingsTightened of an entry.
 type tightenedSettings struct {
@@ -50,6 +51,12 @@ type settingRule struct {
 	tightens func(before, after any) bool
 	// mirror is set for a setting that takes effect on a mirror only: a change of it on another remote tightens nothing.
 	mirror bool
+	// closes is set for a setting whose looser restored value a closed repository does not take back, with whether the restored
+	// repository is a mirror: where it answers false the replay closes nothing and says what it found in the entry's note (Q-REPO-8300).
+	// nil closes always.
+	closes func(mirror bool, restored, journaled any) bool
+	// reported is that note, set beside closes: the repository and the journaled value go in.
+	reported string
 }
 
 const (
@@ -127,7 +134,7 @@ func formatSettingRules() []settingRule {
 		{pointer: "/deb/mirror/sources", kind: kindSwitch, absent: false, tightens: switchedOff, mirror: true},
 		{pointer: "/rpm/upstreamKeys", kind: kindSet, absent: false, tightens: switchedOn},
 		{pointer: "/rpm/acceptExpiredKeys", kind: kindSwitch, absent: false, tightens: switchedOff},
-		{pointer: "/apk/mirror/directories", kind: kindList, tightens: entriesDiffer},
+		{pointer: "/apk/mirror/directories", kind: kindList, tightens: entriesDiffer, closes: mirrorKeepsMore, reported: directoriesReported},
 		{pointer: "/oci/mirror/tags", kind: kindList, absent: []string{"latest"}, tightens: entryLost, mirror: true},
 		{pointer: "/oci/mirror/excludeTags", kind: kindList, tightens: entryGained, mirror: true},
 		{pointer: "/vsx/upstreamKeys", kind: kindSet, absent: false, tightens: switchedOn},
@@ -190,11 +197,21 @@ func entryLost(before, after any) bool {
 
 func entryGained(before, after any) bool { return entryLost(after, before) }
 
-// entriesDiffer: a list of which an entry more and an entry less each narrow something: an apk remote's directories are what a mirror
-// keeps and what a name's first publish beside the remote is compared with (formats/alpine.md R-APK-019), in either mode.
+// entriesDiffer: a list that is journaled in either direction and mode. An apk remote's directories are what a mirror keeps, and also what
+// a name's first publish beside the remote is compared with (formats/alpine.md R-APK-019); whether a difference closes the remote is
+// mirrorKeepsMore's.
 func entriesDiffer(before, after any) bool {
 	return entryLost(before, after) || entryGained(before, after)
 }
+
+// mirrorKeepsMore: a mirror whose restored list holds a directory the journaled one lacks would keep its packages again.
+func mirrorKeepsMore(mirror bool, restored, journaled any) bool {
+	return mirror && entryLost(restored, journaled)
+}
+
+// directoriesReported is the note of an apk remote that stays open with the backup's directories.
+const directoriesReported = "%s: the directories it names (apk.mirror.directories) are the backup's, and a change after the backup set %s. " +
+	"Until they are set again, a first upload beside it is compared with the backup's directories, and a mirror keeps the backup's."
 
 // scopeNarrowed: a list whose emptiness means everything lost a pattern that no pattern of the new one covers.
 func scopeNarrowed(before, after any) bool {
@@ -330,11 +347,8 @@ func tightenings(cur, nd map[string]json.RawMessage) map[string]json.RawMessage 
 // tightened reports whether the value after is stricter than the one members hold. A value that does not read cannot be compared and
 // counts as stricter, the careful side.
 func (r settingRule) tightened(members map[string]json.RawMessage, after json.RawMessage) bool {
-	if r.mirror {
-		var mode string
-		if json.Unmarshal(settingAt(members, pointerMode), &mode) != nil || mode != ModeMirror {
-			return false
-		}
+	if r.mirror && !isMirror(members) {
+		return false
 	}
 	before := settingAt(members, r.pointer)
 	if len(before) > 0 && sameJSON(before, after) {
@@ -343,6 +357,35 @@ func (r settingRule) tightened(members map[string]json.RawMessage, after json.Ra
 	b, okB := r.read(before)
 	a, okA := r.read(after)
 	return !okA || !okB || r.tightens(b, a)
+}
+
+// isMirror reports whether the members are those of a mirror (remote.mode).
+func isMirror(members map[string]json.RawMessage) bool {
+	var mode string
+	return json.Unmarshal(settingAt(members, pointerMode), &mode) == nil && mode == ModeMirror
+}
+
+// closesAt reports whether a replay closes the repository with the restored members, whose setting is looser than the journaled value
+// after. A value that does not read closes it, the careful side.
+func (r settingRule) closesAt(members map[string]json.RawMessage, after json.RawMessage) bool {
+	if r.closes == nil {
+		return true
+	}
+	b, okB := r.read(settingAt(members, r.pointer))
+	a, okA := r.read(after)
+	return !okA || !okB || r.closes(isMirror(members), b, a)
+}
+
+// maxReportedValue is how many characters of a journaled value a note holds.
+const maxReportedValue = 512
+
+// note is what the replay of an entry says of a setting it reports: the repository and the journaled value as the entry holds it.
+func (r settingRule) note(repo string, after json.RawMessage) string {
+	value := []rune(string(after))
+	if len(value) > maxReportedValue {
+		value = append(value[:maxReportedValue], '…')
+	}
+	return fmt.Sprintf(r.reported, repo, string(value))
 }
 
 // tightenedPart is the part of an update, nil when it tightens no setting. Both documents were read or written by the update, so their

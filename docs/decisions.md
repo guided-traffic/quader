@@ -23379,10 +23379,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-428 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+429 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 428 questions</summary>
+<summary>Q-REPO: 429 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23777,6 +23777,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-5380](spec/repositories-and-proxy.md#q-repo-5380--a-copy-of-a-fetched-version-claims-no-name) | A copy of a fetched version claims no name | Decided by the owner | (A). | [ADR-918](#adr-918--the-format-contract-gains-the-mark-of-an-upstreams-version-and-the-count-of-own-versions) |
 | [Q-REPO-8170](spec/repositories-and-proxy.md#q-repo-8170--the-check-asks-for-a-directorys-indexes-once-shares-the-requests-and-remembers-a-directory-the-upstream-lacks) | The check asks for a directory's indexes once, shares the requests and remembers a directory the upstream lacks | Decided by the development agent on 2026-12-29 (package GAP-20) | (a) The replica notes, in its memory, that the upstream had none of a set's indexes, for the remote's `notFoundTtlSeconds`; publishes that need the same set at the same time share its requests | [ADR-945](#adr-945--a-name-server-names-every-index-set-a-publish-has-to-have-read) |
 | [Q-REPO-8240](spec/repositories-and-proxy.md#q-repo-8240--a-directory-the-check-could-not-settle-is-not-asked-for-again-for-the-time-its-answer-named) | A directory the check could not settle is not asked for again for the time its answer named | Decided by the development agent on 2026-12-29 (package SRF-SHADOWDOUBT-1) | (a) The replica holds a directory that was asked for and not settled in doubt, in its memory, for the time the answer named, 10 s to a minute; a question that needs it meanwhile is undetermined without a request | [ADR-945](#adr-945--a-name-server-names-every-index-set-a-publish-has-to-have-read) |
+| [Q-REPO-8300](spec/repositories-and-proxy.md#q-repo-8300--a-restored-list-of-an-alpine-remotes-directories-closes-the-remote-only-where-a-mirror-would-keep-a-directory-taken-off-and-is-reported-otherwise) | A restored list of an Alpine remote's directories closes the remote only where a mirror would keep a directory taken off, and is reported otherwise | Decided by the development agent on 2026-12-29 (package SRF-SHADOWHELDMEMBER-1) | (d) Journaled in either mode; closed where the remote is a mirror and its restored list holds a directory the journaled one lacks; reported in the entry's note otherwise | — |
 | [Q-REPO-8410](spec/repositories-and-proxy.md#q-repo-8410--a-remotes-upstream-requests-are-held-to-a-pace-per-minute-before-they-are-sent) | A remote's upstream requests are held to a pace per minute, before they are sent | Decided by the development agent on 2026-12-25 | (a). | [ADR-099](#adr-099--valkey-client-valkey-go-against-valkey-90-and-later-sentinel-in-production) |
 | [Q-REPO-8411](spec/repositories-and-proxy.md#q-repo-8411--the-pace-counts-the-exchanges-with-the-upstreams-host-and-its-remotes-share-it) | The pace counts the exchanges with the upstream's host, and its remotes share it | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-REPO-8412](spec/repositories-and-proxy.md#q-repo-8412--a-third-of-a-pace-may-start-at-once-and-the-rest-is-spread-over-the-minute) | A third of a pace may start at once, and the rest is spread over the minute | Decided by the development agent on 2026-12-25 | (b). | — |
@@ -24316,10 +24317,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-426 questions on [spec/storage.md](spec/storage.md).
+427 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 426 questions</summary>
+<summary>Q-STOR: 427 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24727,6 +24728,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-2210](spec/storage.md#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it) | A remote marks a file an upload would refuse, and no copy takes it | Decided by the development agent on 2026-12-25 | (a) The remote marks the file where it reads it already; the platform refuses a marked file once for every format | — |
 | [Q-STOR-3800](spec/storage.md#q-stor-3800--a-copy-or-a-move-whose-target-no-request-could-name-is-refused-whole) | A copy or a move whose target no request could name is refused whole | Decided by the development agent on 2026-12-25 (SRF-LONGPATH-1, SRF-COPYPATH-1) | (a) The plan refuses the whole copy or move and names the first source concerned | — |
 | [Q-STOR-8240](spec/storage.md#q-stor-8240--a-restore-and-a-copy-hand-the-shadowing-check-the-path-they-store) | A restore and a copy hand the shadowing check the path they store | Decided by the development agent on 2026-12-29 (package SRF-SHADOWRESTORE-1) | both (a). | — |
+| [Q-STOR-8300](spec/storage.md#q-stor-8300--a-restores-job-keeps-a-name-the-shadowing-check-refused-refused-for-its-attempt) | A restore's job keeps a name the shadowing check refused refused for its attempt | Decided by the development agent on 2026-12-29 (package SRF-SHADOWHELDMEMBER-1) | (a) An attempt keeps the names the check refused and skips their later entries with the first answer | — |
 | [Q-STOR-8750](spec/storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed) | A marked file is read again once per release, and after its limits changed | Decided by the development agent on 2026-12-26 | (a) An entry of the task `describe` per format that marks; (i) The running release and a fingerprint of the reader's limits, compared with the stamp `<prefix>unreadBy` | — |
 | [Q-STOR-8790](spec/storage.md#q-stor-8790--an-anonymous-callers-upload-sessions-belong-to-its-address) | An anonymous caller's upload sessions belong to its address | Decided by the development agent on 2026-12-26 | (a) The sessions are recorded with a key of the caller's address as the rate limiter counts it, IPv4 whole and IPv6 by its `/64` (R-LIM-002) | — |
 | [Q-STOR-9110](spec/storage.md#q-stor-9110--a-post-restore-switches-the-links-off-unless-it-found-every-copy) | A post-restore switches the links off unless it found every copy | Decided by the development agent on 2026-12-26 | (a). "Found every copy" is no missing copy, none of another size and none not checked; a check that failed counts as not found, also a missing copy of a blob that another connection still serves, since the link may name either. | — |

@@ -44,7 +44,8 @@ func allOf[T any](list []T, ok func(T) bool) bool {
 }
 
 // settingsTightened replays the part settingsTightened: where a restored setting is looser than the one the update wrote, or a restored
-// credential is older than the write that replaced or removed it, the repository is disabled. The entry names the settings and their
+// credential is older than the write that replaced or removed it, the repository is disabled. A setting that closing would not take back
+// is reported in the entry's note instead, and the repository stays open (Q-REPO-8300). The entry names the settings and their
 // values, so an administrator sets them again and enables it. Nothing is written into the settings themselves: a URL, a credential or a
 // host list of another day may not fit the rest of the restored section.
 func (r *replayer) settingsTightened(t *tightenedSettings) error {
@@ -52,10 +53,15 @@ func (r *replayer) settingsTightened(t *tightenedSettings) error {
 		return nil
 	}
 	for _, rule := range settingRules() {
-		if after, ok := t.Values[rule.pointer]; ok && rule.tightened(r.doc, after) {
+		after, ok := t.Values[rule.pointer]
+		if !ok || !rule.tightened(r.doc, after) {
+			continue
+		}
+		if rule.closesAt(r.doc, after) {
 			r.suspend(partSettingsTightened)
 			return nil
 		}
+		r.notes = append(r.notes, rule.note(r.subject, after))
 	}
 	if len(t.Credentials) == 0 {
 		return nil
