@@ -66,7 +66,7 @@ func (e *engine) attempt(q *rq) (again bool) {
 		return false
 	}
 	url := e.answers.url(ctx, q.cred.key, q.cacheKey)
-	if url != nil && url.Refusal != nil {
+	if url.refuses(q) {
 		q.finish(metrics.ClassPass, metrics.ResultHit)
 		e.writeRefusal(q, url.Refusal, metrics.SourceCache)
 		return false
@@ -141,7 +141,8 @@ func (e *engine) fromEntry(q *rq, ent cache.Entry, shape, url *answerVal) (done,
 	return e.conditional(q, &ent, e.privGet(q.cred.key, q.cacheKey)), false
 }
 
-// allowed is step 2 of fromEntry: the caller may read the entry's bytes.
+// allowed is step 2 of fromEntry: the caller may read the entry's bytes. A running fill is judged by the entry it writes
+// (followFill).
 func (e *engine) allowed(q *rq, ent cache.Entry, shape, url *answerVal) bool {
 	if !keptFor(q, ent.Repository) {
 		return false
@@ -211,7 +212,7 @@ func (e *engine) fromPrivateOrMiss(q *rq) (again bool) {
 	}
 	if priv := e.privGet(q.cred.key, q.cacheKey); priv != nil {
 		if !e.d.Link.Reachable() {
-			if e.privUsable(priv) {
+			if keptFor(q, priv.Repository) && e.privUsable(priv) {
 				e.servePrivate(q, priv, metrics.ResultHit)
 			} else {
 				e.unreachable(q)

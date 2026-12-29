@@ -8960,3 +8960,14 @@ machine (`darwin/arm64`) with other work running beside it [V].
 | Unit, `internal/authz` | `TestR_AUTHZ_009_AReadScopeStatesTheNestedGateOnlyWhereItIsAsked` | under 0.01 s | none | none measurable |
 
 No integration test, no client and no end-to-end case. With 25 formats nothing grows: the decision is the same for every format.
+
+## 470. What a moved binding's running fill, refusal and copy add (SRF-BASTIONKEPTFOR-1, 2026-12-29)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastion/engine` | `TestR_BAS_057_AMovedBindingFollowsNoFillOfTheOldRepository`, three cases | 0.01 s, 0.03 s under the race detector | one blob of 4 KiB | none measurable |
+| Unit, `internal/bastion/engine` | `TestR_BAS_057_AMovedBindingAnswersWithNoRefusalAndNoCopyOfTheOldRepository`, `TestR_BAS_139_ASecondReadOfALinkFollowsItsRunningFill` | under 0.01 s each | a few bytes, one file of 4 KiB | none measurable |
+
+No integration case, no client and no end-to-end case. With 25 formats nothing grows: the engine judges what it kept alike for every format.

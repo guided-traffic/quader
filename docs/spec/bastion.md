@@ -4147,7 +4147,7 @@ address, committed, the last 64 KiB of every transfer withheld until then. Three
   ([Q-BAS-197](#q-bas-197--a-range-shorter-than-the-withheld-tail-is-served-after-the-commit)). The caller's `If-None-Match`,
   `If-Modified-Since` and `If-Range` are decided at once from the answer's validator, date and length.
 - **A second caller follows the running fill.** A caller of a cache key whose artifact fill runs on its replica gets its own permission
-  first (a usable `full` answer, or a conditional request naming the fill's content address answered `304`; a refusal is replayed) and
+  first (a usable `full` answer on the repository the fill is kept for, [Q-BAS-580](#q-bas-580--what-a-bastion-kept-under-a-key-serves-only-the-repository-it-was-kept-for), or a conditional request naming the fill's content address answered `304`; a refusal is replayed) and
   is then served from the spool like the leader's client, instead of waiting 30 s and being answered `503 busy`. A registry-token
   caller of a layer that fifty pods ask for at once therefore costs one transfer and fifty conditional requests. *Amended on 2026-11-22,
   built on 2026-11-23 (R-BAS-085):* a usable `full` answer also means a package answer `full` on the fill's package, which the leader's
@@ -4427,7 +4427,7 @@ sequenceDiagram
   | 1 | a replica of the main installation starts with other `host_roots` of the default endpoint than the database recorded | `RecordBoundHosts` of [binding.go](../../internal/bastionmain/binding.go) records them (`system_state` key `bound_hosts`) and `endpoint.host_roots.changed` in one transaction, the row locked ([Q-BAS-579](#q-bas-579--a-change-of-host_roots-is-recorded-at-a-replicas-start-and-reaches-every-bastion-as-a-settings-entry)) |
   | 2 | the feed | a `settings` entry (R-BAS-015) |
   | 3 | every Bastion replica, within one poll | the handshake it asks for names the new `boundRepository`; the request flow classifies the host's paths by it |
-  | 4 | a read of a path whose key holds what the old repository's read kept | not served from the caller's answers: the conditional request, whose `304` renews the entry as the new repository's (`keptFor` of [readflow.go](../../internal/bastion/engine/readflow.go), `renewed` of [forward.go](../../internal/bastion/engine/forward.go), [Q-BAS-580](#q-bas-580--what-a-bastion-kept-under-a-key-serves-only-the-repository-it-was-kept-for)) |
+  | 4 | a read of a path whose key holds what the old repository's read kept, or whose fill for it still runs | not served from the caller's answers: the conditional request, whose `304` renews the entry as the new repository's (`keptFor` of [readflow.go](../../internal/bastion/engine/readflow.go), `renewed` of [forward.go](../../internal/bastion/engine/forward.go), [Q-BAS-580](#q-bas-580--what-a-bastion-kept-under-a-key-serves-only-the-repository-it-was-kept-for)) |
 
   *Found while building:* the cache key of a bound path is the path, and a read was served from an entry of another repository on the
   caller's full shape of the request's repository: after the binding moved and the Bastion's next handshake, a reader of the new repository
@@ -4468,7 +4468,9 @@ Acceptance criteria:
 - Unit (*built by LO-84*): `endpoint.host_roots.changed` maps to `settings` (`TestR_BAS_015_TheMappingTableOfTheFeed`); a settings entry
   brings a moved and a removed binding within the feed's time (`TestR_BAS_057_TheHandshakeCarriesTheFormatTable`); after the binding moved,
   the old repository's entry serves the new repository's read only after the conditional request, other bytes replace it and the same
-  bytes are renewed as the new repository's (`TestR_BAS_057_AMovedBindingServesNothingKeptForTheOldRepository`).
+  bytes are renewed as the new repository's (`TestR_BAS_057_AMovedBindingServesNothingKeptForTheOldRepository`); a running fill of the old
+  repository is followed only after that request (`TestR_BAS_057_AMovedBindingFollowsNoFillOfTheOldRepository`), and neither the old
+  repository's refusal nor the caller's copy of its document answers (`TestR_BAS_057_AMovedBindingAnswersWithNoRefusalAndNoCopyOfTheOldRepository`).
 - Integration (area `bastioniface`, *built by LO-84*): a first start without a binding, a new binding, two replicas that move it
   together and a start with the recorded binding put one, one, one and no `settings` entry in the feed
   (`TestR_BAS_057_AMovedBindingPutsOneSettingsEntryInTheFeed`); a composed replica's start records its `host_roots`
@@ -19265,8 +19267,16 @@ was kept for.
 | (b) The Bastion drops what it kept for a bound host when the binding changes | A sweep per handshake | No comparison per read | The keys of a shared bucket are not listed by repository; a replica that missed the handshake still serves |
 | (c) Key a bound path by the bound repository | The key changes | No comparison | A change of the cache key's layout, and the entries of the old binding stay unreachable instead of being renewed |
 
-**Choice:** (a). **Applied in the spec:** R-BAS-057, H-1248 (closed). Code: `keptFor` of
-[readflow.go](../../internal/bastion/engine/readflow.go), `renewed` of [forward.go](../../internal/bastion/engine/forward.go).
+**Choice:** (a). **Applied in the spec:** R-BAS-054, R-BAS-057, H-1248 (closed). Code: `keptFor` of
+[readflow.go](../../internal/bastion/engine/readflow.go), asked wherever a kept thing answers a read:
+
+| Kept thing | Asked in |
+|---|---|
+| an entry, and the running fill that writes one | `allowed`, which `followFill` of [fill.go](../../internal/bastion/engine/fill.go) shares |
+| a URL answer that allows, and one that refuses (a kept `403`) | `allowed`; `refuses` of [answerstore.go](../../internal/bastion/engine/answerstore.go), in `attempt` and `followFill` |
+| a caller's copy of a document, also while the main installation is unreachable | `fromAnonymousCopy`, `fromEntry`, `fromPrivateOrMiss` |
+
+A `304` makes an entry (`renewed`) and a copy (`onPrivate` of [forward.go](../../internal/bastion/engine/forward.go)) the request's repository's.
 
 ### Q-BAS-581 · A find names the repositories whose trash holds the blob too
 

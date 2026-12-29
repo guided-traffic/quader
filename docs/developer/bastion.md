@@ -659,7 +659,8 @@ credential's answer again and a rejected one is refused as in step 4d, in the li
 stored status; kept URL refusal → replayed; cache entry → `fromEntry`; negative entry → `fromNegative`; the anonymous caller's copy, while
 `freshFor` holds it as it holds a cache entry → served (`fromAnonymousCopy`, R-BAS-094, also from `fromEntry` for a caller the entry does not
 allow); the caller's private copy → conditional request; else `miss`. `fromEntry` (steps 2 to 6 of R-BAS-085) serves without a request when the entry was kept for the request's repository (`keptFor`: on a bound
-host the key is the path, so after the binding moved it can hold the old repository's entry, Q-BAS-580) and the caller is allowed (shape `full`, a
+host the key is the path, so after the binding moved it can hold the old repository's entry, Q-BAS-580; a kept refusal, a caller's copy and a
+running fill are asked the same, the fill by the entry it writes: `followFill` shares `allowed`) and the caller is allowed (shape `full`, a
 package answer `full` on the entry's package, or a URL answer `allowed` for the same repository) and the entry is fresh
 (`fresh`: the period of the kind and the feed log, no `content` or `grants` entry that names the repository after `validatedAt − 15 s`) or the main installation is
 unreachable, and in both cases only if no `content` entry for the repository was received after `validatedAt − 15 s` (`withdrawn`, Q-BAS-122); and

@@ -58,6 +58,12 @@ func (v *answerVal) allows(kind cache.EntryKind, sha string) bool {
 	return v.SHA256 != "" && v.SHA256 == sha
 }
 
+// refuses reports whether a URL answer (nil for none) is a refusal that answers the request: one the main installation gave for the
+// request's repository (keptFor).
+func (v *answerVal) refuses(q *rq) bool {
+	return v != nil && v.Refusal != nil && keptFor(q, v.Repository)
+}
+
 // answerStore keeps the answers: in the replica's memory, least recently used first (R-BAS-020), and with
 // Valkey also as signed records in the shared answer store (R-BAS-034).
 type answerStore struct {

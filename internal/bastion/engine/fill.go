@@ -89,8 +89,8 @@ type fillRun struct {
 	sha  string
 	size int64
 	// key and ent are the cache key and the entry written after a successful commit; key is empty when the
-	// response must not be kept (it varies by something the Bastion cannot key on). base is the key without the values of
-	// the Vary headers (saveEntry).
+	// response must not be kept (it varies by something the Bastion cannot key on), and then nobody follows the fill. The entry's
+	// repository and package decide who may follow it (allowed). base is the key without the values of the Vary headers (saveEntry).
 	base, key string
 	ent       cache.Entry
 	// hdr, etag and lastModified are what a caller served from the spool receives and is answered by: the headers the
@@ -100,9 +100,6 @@ type fillRun struct {
 	etag         string
 	lastModified string
 	counted      bool
-	// repo and pkg are the repository and the package of the leader's marking (R-BAS-084): a follower whose package answer
-	// on pkg is full follows the fill like a full reader (R-BAS-085, Q-BAS-200).
-	repo, pkg string
 	// direct is the direct read of a handover that is the fill's source (R-BAS-074), nil for a fill from the main
 	// installation. Everything else of the fill is the same for both sources.
 	direct *directFill
@@ -327,7 +324,7 @@ func (e *engine) newFillRun(q *rq, resp *mainclient.Response, fill *cache.Fill, 
 	r := &fillRun{
 		e: e, fill: fill, kind: kind, sha: sha, size: size, notify: make(chan struct{}), refs: 2,
 		hdr: hdr, etag: resp.Header.Get("Etag"), lastModified: resp.Header.Get("Last-Modified"), counted: resp.Marking.Counted,
-		repo: q.repo, pkg: entryPackage(q, resp.Marking), class: string(e.budgetClass(q)),
+		class: string(e.budgetClass(q)),
 	}
 	if _, keep := varyNames(resp.Header); keep {
 		r.base, r.key, r.ent = q.baseKey, q.cacheKey, e.spoolEntry(q, resp, sha, size, sent, kind)
@@ -429,7 +426,9 @@ func (e *engine) serveFill(q *rq, r *fillRun, label string, fromCache bool) {
 	}
 	q.out.source = label
 	if e.streamFill(q, r, p.start, p.end) && fromCache && r.counted {
-		e.downloadEvent(q, r.ent.Repository, r.sha)
+		// The repository the caller's permission is for: the fill's, or on a bound host that moved the one the main installation's 304
+		// has just decided for (R-BAS-057).
+		e.downloadEvent(q, q.repo, r.sha)
 	}
 }
 
@@ -479,9 +478,10 @@ func (e *engine) streamFill(q *rq, r *fillRun, start, end int64) bool {
 }
 
 // followFill serves a caller of a cache key whose fill runs on this replica from its spool (R-BAS-054, Q-BAS-172),
-// after it has its own permission: a usable full answer, a package answer full on the fill's package (the leader's
-// marking named it, R-BAS-085), a URL answer, or for an artifact a conditional request with the caller's credential naming
-// the fill's validator, answered 304; a refusal is replayed. A caller without a usable shape answer is asked no check: its
+// after it has its own permission: the one that would serve it the entry the fill writes (allowed: a fill kept for the request's
+// repository, and a usable full answer, a package answer full on the fill's package or a URL answer), or for an artifact a
+// conditional request with the caller's credential naming the fill's validator, answered 304; a refusal of the request's
+// repository is replayed. A caller without a usable shape answer is asked no check: its
 // conditional request costs what the forward of an uncached path costs (Q-BAS-544). It reports true when the fill is
 // gone or the caller may not follow it (a document for a reader without a full shape or package answer), and the request
 // is decided again once the flight ended.
@@ -491,25 +491,26 @@ func (e *engine) followFill(q *rq, r *fillRun) (again bool) {
 	}
 	defer r.release()
 	ctx := q.ctx()
+	if q.fam == familyLink {
+		q.repo = r.ent.Repository // a link names its repository only through what was kept for it (attemptLink)
+	}
 	shape := e.answers.shape(ctx, q.cred.key, q.repo)
 	if shape != nil && shape.Read == iface.ReadNone {
 		e.refuseNone(q, shape)
 		return false
 	}
 	url := e.answers.url(ctx, q.cred.key, q.cacheKey)
-	if url != nil && url.Refusal != nil {
+	if url.refuses(q) {
 		q.finish(metrics.ClassPass, metrics.ResultHit)
 		e.writeRefusal(q, url.Refusal, metrics.SourceCache)
 		return false
 	}
-	pkg := e.packageAnswer(ctx, q, r.repo, r.pkg, shape)
-	allowed := isFull(shape) || isFull(pkg) || url.allows(r.kind, r.sha)
 	class := metrics.ClassArtifact
 	if r.kind == cache.EntryDocument {
 		class = metrics.ClassShared
 	}
 	switch {
-	case allowed:
+	case e.allowed(q, r.ent, shape, url):
 		q.finish(class, metrics.ResultHit)
 		e.serveFill(q, r, metrics.SourceCache, true)
 		return false

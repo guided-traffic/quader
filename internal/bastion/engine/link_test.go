@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -8,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/bastion/answers"
@@ -237,6 +239,37 @@ func TestR_BAS_139_ALinkIsServedAndKeptLikeAToken(t *testing.T) {
 			t.Fatalf("%d %s", w.Code, w.Body)
 		}
 		assertLinkHeaders(t, "a PUT", w)
+	})
+}
+
+// TestR_BAS_139_ASecondReadOfALinkFollowsItsRunningFill: a link names its repository only in the main installation's marking, so a
+// second read of the same link, sent while the first one's fill runs, is served from the fill on the link's own kept answer, without
+// a request. Over the double of the main installation, the fill's body held; payload 4 KiB.
+func TestR_BAS_139_ASecondReadOfALinkFollowsItsRunningFill(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h, site := newLinkHarness(t)
+		file := payload(4 << 10)
+		path := "/files/-/" + site.add(t, "l-1", "report.bin", string(file)) + "/report.bin"
+		body := newGatedBody(file, 1<<10)
+		answer := h.main.doFn
+		h.main.doFn = func(f mainclient.Forward) (*mainclient.Response, error) {
+			r, err := answer(f)
+			if err == nil && r.Status == http.StatusOK {
+				r.Body = body
+			}
+			return r, err
+		}
+		_, first := serveAsync(h, path)
+		synctest.Wait()
+		w, second := serveAsync(h, path)
+		synctest.Wait()
+		close(body.gate)
+		if waitDone(t, first) || waitDone(t, second) {
+			t.Fatal("a read of the link was cut")
+		}
+		if status, got := w.got(); status != http.StatusOK || !bytes.Equal(got, file) || h.main.count() != 1 {
+			t.Fatalf("the second read: %d with %d bytes, %d requests to the main installation, want 1", status, len(got), h.main.count())
+		}
 	})
 }
 

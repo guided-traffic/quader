@@ -543,7 +543,7 @@ func (e *engine) onPrivate(q *rq, resp *mainclient.Response, sent time.Time, bl 
 		_ = resp.Body.Close()
 		d := *bl.priv
 		if !q.otherCaller {
-			d.ObtainedAt = sent
+			d.ObtainedAt, d.Repository = sent, q.repo // confirmed for the request's repository, as an entry is (renewed, Q-BAS-580)
 			e.privPut(q.cred.key, q.cacheKey, &d)
 			if newer := e.pairUp(q, half{priv: &d}); newer != nil && e.serveHalf(q, newer, metrics.ResultChecked) {
 				return
