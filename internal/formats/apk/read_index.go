@@ -20,25 +20,28 @@ import (
 // through the row's upstream, as a client's apk update reads it, and the fill writes its rows.
 //
 //	IndexLevel(["latest-stable","main","x86_64"]) or (["latest-stable/main/x86_64"]) ─▶ "latest-stable/main/x86_64"
+//	IndexLevel(["x86_64"]) ─▶ "x86_64", of a remote whose address ends at a repository
 //	ReadIndex(subject) ─▶ APKINDEX.tar.gz, else Packages.adb, else packages.adb: the first the upstream has, verified and parsed by the fill
 //	unreadIndexes ─▶ Alpine: latest-stable/main/x86_64, latest-stable/community/x86_64, each until it is stored
 
 var _ formats.IndexReader = remoteAdapter{}
 
-// IndexLevel implements [formats.IndexReader]: an architecture directory of the tree, its directories as the level's parts (at least
-// two: the path and the architecture, R-APK-002) or as one part with slashes, as the tab lists a directory (Q-UI-2394); the subject is
-// the directory's path.
+// IndexLevel implements [formats.IndexReader]: an architecture directory of the tree, one to seven directory names, the last the
+// architecture's, as the level's parts or as one part with slashes, as the tab lists a directory (Q-UI-2394); the subject is the
+// directory's path.
 func (remoteAdapter) IndexLevel(path []string) (string, bool) {
-	parts := strings.Split(strings.Join(path, "/"), "/")
-	if len(parts) < 2 || slices.ContainsFunc(parts, func(p string) bool { return !validDir(p) }) {
-		return "", false
-	}
-	dir := strings.Join(parts, "/")
-	ap, ok := parsePath(dir + "/" + IndexV2)
-	if !ok || ap.kind != kindIndex || ap.dir != dir {
+	dir := strings.Join(path, "/")
+	if !indexDir(dir) {
 		return "", false
 	}
 	return dir, true
+}
+
+// indexDir reports whether d is a directory of the tree that holds an index (R-APK-002): one to seven directory names, the last the
+// architecture's. It is one rule for the catalogue's level, the directories a remote names and the settings schema (Q-APK-8260).
+func indexDir(d string) bool {
+	ap, ok := parsePath(d + "/" + IndexV2)
+	return ok && ap.kind == kindIndex && ap.dir == d
 }
 
 // ReadIndex implements [formats.IndexReader]: the directory's indexes in the order of directoryIndexes, read through u, the run's
@@ -109,8 +112,8 @@ func namedDirs(u discover.Upstream) []string { return namedDirsOf(u.Settings(), 
 func namedDirsOf(settings json.RawMessage, base *url.URL) []string {
 	var dirs []string
 	for _, d := range SettingsOf(settings).MirrorDirectories {
-		if s, ok := (remoteAdapter{}).IndexLevel([]string{d}); ok && !slices.Contains(dirs, s) {
-			dirs = append(dirs, s)
+		if indexDir(d) && !slices.Contains(dirs, d) {
+			dirs = append(dirs, d)
 		}
 	}
 	if len(dirs) > 0 {

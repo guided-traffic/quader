@@ -53,6 +53,7 @@ func TestR_CUR_007_AnApkLookupBeforeAnyIndexIsReadSaysSo(t *testing.T) {
 		{"https://cdn.alpinelinux.org/", "", []string{"latest-stable", "main", "x86_64"}},
 		{"https://downloads.openwrt.org/", "", []string{"releases", "25.12.6", "packages", "x86_64", "base"}},
 		{"https://cdn.alpinelinux.org/", `{"mirror":{"directories":["v3.21/community/aarch64"]}}`, []string{"v3.21", "community", "aarch64"}},
+		{"https://apk.upstream.test/v3.25/main/", `{"mirror":{"directories":["x86_64"]}}`, []string{"x86_64"}},
 	} {
 		var settings json.RawMessage
 		if c.settings != "" {
@@ -71,17 +72,21 @@ func TestR_CUR_007_AnApkLookupBeforeAnyIndexIsReadSaysSo(t *testing.T) {
 	}
 }
 
-// TestR_CUR_007_AReadOfAnApkIndexNamesOneDirectory: the level of a read of the index is an architecture directory of the tree, at least
-// its path and its architecture, as parts or as one part with slashes, as the tab lists a directory (Q-UI-2394); the subject is the
-// directory's path; a level of one directory, or of a part that is no directory's name, is no level (Q-CUR-297). Unit, microseconds, no
-// data.
+// TestR_CUR_007_AReadOfAnApkIndexNamesOneDirectory: the level of a read of the index is an architecture directory of the tree, one to
+// seven directory names, the last the architecture's (Q-APK-8260), as parts or as one part with slashes, as the tab lists a directory
+// (Q-UI-2394); the subject is the directory's path; a level of eight names, or of a part that is no directory's name, is no level
+// (Q-CUR-297). Unit, microseconds, no data.
 func TestR_CUR_007_AReadOfAnApkIndexNamesOneDirectory(t *testing.T) {
-	for _, path := range [][]string{{"latest-stable", "main", "x86_64"}, {"releases", "25.12.6", "packages", "x86_64", "base"}, {"v3.21/main", "x86_64"}} {
+	for _, path := range [][]string{
+		{"latest-stable", "main", "x86_64"}, {"releases", "25.12.6", "packages", "x86_64", "base"}, {"v3.21/main", "x86_64"}, {"x86_64"},
+	} {
 		if s, ok := (remoteAdapter{}).IndexLevel(path); !ok || s != strings.Join(path, "/") {
 			t.Errorf("IndexLevel(%q) = %q, %v; want the directory", path, s, ok)
 		}
 	}
-	for _, path := range [][]string{nil, {"x86_64"}, {"..", "x86_64"}, {"-", "keys"}, {"main", ""}, {"main//x86_64"}} {
+	for _, path := range [][]string{
+		nil, {"a", "b", "c", "d", "e", "f", "g", "x86_64"}, {"..", "x86_64"}, {"-", "keys"}, {"main", ""}, {"main//x86_64"},
+	} {
 		if s, ok := (remoteAdapter{}).IndexLevel(path); ok {
 			t.Errorf("IndexLevel(%q) = %q; want no level", path, s)
 		}

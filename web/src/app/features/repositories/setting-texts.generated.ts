@@ -34,7 +34,7 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
     },
     '/apk/mirror/directories': {
       title: $localize`:@@format-setting.apk.mirror.directories.title:Directories`,
-      description: $localize`:@@format-setting.apk.mirror.directories.description:The directories of the upstream tree this remote names, one per release, branch and architecture, such as v3.25/main/aarch64: a mirror keeps their packages, the upstream lookup reads them, and the first upload of a package name beside this remote is compared with their package lists. Without them a mirror keeps only the packages its include patterns name exactly, and the lookup and the comparison read the preset's directories.`,
+      description: $localize`:@@format-setting.apk.mirror.directories.description:The directories of the upstream tree this remote names, one per release, branch and architecture, such as v3.25/main/aarch64: a mirror keeps their packages, the upstream lookup reads them, and the first upload of a package name beside this remote is compared with their package lists. Without them a mirror keeps only the packages its include patterns name exactly, and the lookup and the comparison read the preset's directories, or main and community of latest-stable for x86-64 at an address of no preset; for a tree that has neither, name its directories.`,
     },
     '/apk/upstreamKeys': {
       title: $localize`:@@format-setting.apk.upstreamKeys.title:Upstream keys`,

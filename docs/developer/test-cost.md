@@ -9141,3 +9141,14 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No client and no end-to-end case. With 25 formats nothing grows: the files layer hands the path on for every format, and which directories it
 names is the format's unit case.
+
+## 484. What a named directory of one segment and the restore's rule for an Alpine remote's directories add (SRF-APKSHADOWDIR-2, 2026-12-29)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/apk` | four cases more in `TestR_APK_019_AFirstPublishHasTheNamedDirectoriesRead`, two in `TestR_CUR_007_AReadOfAnApkIndexNamesOneDirectory`, one in `TestR_CUR_007_AnApkLookupBeforeAnyIndexIsReadSaysSo` | under 0.01 s | none | none measurable |
+| Unit, `internal/repository` | two cases more in `TestR_REPO_061_ATightenedSettingIsAPartOfTheEntry`, two in `TestR_REPO_061_ALooserRestoredSettingClosesTheRepository` | under 0.01 s | none | none measurable |
+
+No integration case, no client and no end-to-end case. With 25 formats nothing grows.

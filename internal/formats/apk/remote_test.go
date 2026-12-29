@@ -430,6 +430,9 @@ func TestR_APK_019_AFirstPublishHasTheNamedDirectoriesRead(t *testing.T) {
 		}
 	}
 	two := json.RawMessage(`{"mirror":{"directories":["v3.25/main/aarch64","edge/testing/x86_64"]}}`)
+	const repository = "https://apk.example.org/v3.25/main/"
+	one := json.RawMessage(`{"mirror":{"directories":["x86_64"]}}`)
+	none := json.RawMessage(`{"mirror":{"directories":["../x","a//b","-/keys"]}}`)
 	openwrt := []string{
 		own, "releases/25.12.6/packages/x86_64/base", "releases/25.12.6/packages/x86_64/luci", "releases/25.12.6/packages/x86_64/packages",
 		"releases/25.12.6/packages/x86_64/routing", "releases/25.12.6/packages/x86_64/telephony", "releases/25.12.6/packages/x86_64/video",
@@ -449,6 +452,14 @@ func TestR_APK_019_AFirstPublishHasTheNamedDirectoriesRead(t *testing.T) {
 		"a remote that is offline":           {formats.NameQuery{Upstream: alpine, Path: upload, Offline: true}, true, nil},
 		"a configuration change, of no path": {formats.NameQuery{Upstream: alpine}, true, nil},
 		"a path that is no package file's":   {formats.NameQuery{Upstream: alpine, Path: "-/keys/a.rsa.pub"}, false, nil},
+		"a directory of one segment":         {formats.NameQuery{Upstream: repository, RemoteSettings: one, Path: "acme/x86_64/mine-1.0-r0.apk"}, false, []string{"acme/x86_64", "x86_64"}},
+		"an upload into it":                  {formats.NameQuery{Upstream: repository, RemoteSettings: one, Path: "x86_64/mine-1.0-r0.apk"}, false, []string{"x86_64"}},
+		"a list no entry of which is a directory": {
+			formats.NameQuery{Upstream: other, RemoteSettings: none, Path: upload}, false, []string{own, main, community},
+		},
+		"an own directory of seven names, as written": {
+			formats.NameQuery{Upstream: alpine, Path: "A/b/C/d/E/f/x86_64/mine-1.0-r0.apk"}, false, []string{"A/b/C/d/E/f/x86_64", main, community},
+		},
 	} {
 		t.Run(what, func(t *testing.T) { check(t, newHost(t), c.q, c.known, c.dirs...) })
 	}

@@ -91,7 +91,7 @@ Read-Only:
 
 Read-Only:
 
-- `directories` (List of String) The architecture directories the remote names, such as `v3.25/main/x86_64`. A mirror keeps their packages: their indexes are read on every pass and each package they list is planned. The upstream lookup reads them, and the first upload of a package name beside the remote is compared with their indexes, in both modes. Without them a mirror keeps the packages its include patterns name exactly, and the lookup and the comparison read the preset's directories.
+- `directories` (List of String) The architecture directories the remote names, such as `v3.25/main/x86_64`, or `x86_64` where the remote's address ends at a repository. A mirror keeps their packages: their indexes are read on every pass and each package they list is planned. The upstream lookup reads them, and the first upload of a package name beside the remote is compared with their indexes, in both modes. Without them a mirror keeps the packages its include patterns name exactly, and the lookup and the comparison read the preset's directories, or `latest-stable/main/x86_64` and `latest-stable/community/x86_64` at an address of no preset; a tree that has neither names its directories here.
 
 
 

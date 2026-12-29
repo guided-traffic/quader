@@ -127,7 +127,7 @@ func formatSettingRules() []settingRule {
 		{pointer: "/deb/mirror/sources", kind: kindSwitch, absent: false, tightens: switchedOff, mirror: true},
 		{pointer: "/rpm/upstreamKeys", kind: kindSet, absent: false, tightens: switchedOn},
 		{pointer: "/rpm/acceptExpiredKeys", kind: kindSwitch, absent: false, tightens: switchedOff},
-		{pointer: "/apk/mirror/directories", kind: kindList, tightens: entryLost, mirror: true},
+		{pointer: "/apk/mirror/directories", kind: kindList, tightens: entriesDiffer},
 		{pointer: "/oci/mirror/tags", kind: kindList, absent: []string{"latest"}, tightens: entryLost, mirror: true},
 		{pointer: "/oci/mirror/excludeTags", kind: kindList, tightens: entryGained, mirror: true},
 		{pointer: "/vsx/upstreamKeys", kind: kindSet, absent: false, tightens: switchedOn},
@@ -189,6 +189,12 @@ func entryLost(before, after any) bool {
 }
 
 func entryGained(before, after any) bool { return entryLost(after, before) }
+
+// entriesDiffer: a list of which an entry more and an entry less each narrow something: an apk remote's directories are what a mirror
+// keeps and what a name's first publish beside the remote is compared with (formats/alpine.md R-APK-019), in either mode.
+func entriesDiffer(before, after any) bool {
+	return entryLost(before, after) || entryGained(before, after)
+}
 
 // scopeNarrowed: a list whose emptiness means everything lost a pattern that no pattern of the new one covers.
 func scopeNarrowed(before, after any) bool {

@@ -18315,10 +18315,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-APK
 
-98 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
+99 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
 
 <details>
-<summary>Q-APK: 98 questions</summary>
+<summary>Q-APK: 99 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18406,6 +18406,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-4663](spec/formats/alpine.md#q-apk-4663--the-names-in-a-v2-packages-data-member-are-not-checked) | The names in a v2 package's data member are not checked | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-APK-8170](spec/formats/alpine.md#q-apk-8170--an-entry-of-an-upstreams-index-that-does-not-read-costs-only-itself) | An entry of an upstream's index that does not read costs only itself | Decided by the development agent on 2026-12-26 | (a). | — |
 | [Q-APK-8190](spec/formats/alpine.md#q-apk-8190--a-names-first-publish-has-the-directories-the-remote-names-and-its-own-read) | A name's first publish has the directories the remote names and its own read | Decided by the development agent on 2026-12-29 | (a). | [ADR-946](#adr-946--a-name-servers-question-carries-the-remotes-own-settings-and-its-upstreams-address) |
+| [Q-APK-8260](spec/formats/alpine.md#q-apk-8260--a-directory-a-remote-names-has-one-to-seven-segments-for-the-mirror-the-lookup-and-the-comparison-alike) | A directory a remote names has one to seven segments, for the mirror, the lookup and the comparison alike | Decided by the development agent on 2026-12-29 | (a). | — |
 | [Q-APK-11840](spec/formats/alpine.md#q-apk-11840--a-directory-names-a-release-only-where-alpines-data-has-an-entry-of-its-branch) | A directory names a release only where Alpine's data has an entry of its branch | Decided by the development agent on 2026-12-26 | (b). | — |
 | [Q-APK-11880](spec/formats/alpine.md#q-apk-11880--a-package-whose-index-row-names-no-origin-is-judged-by-its-stored-file-before-the-first-byte) | A package whose index row names no origin is judged by its stored file before the first byte | Decided by the development agent on 2026-12-26 | (a). | — |
 | [Q-APK-16630](spec/formats/alpine.md#q-apk-16630--an-index-is-read-by-its-sizes-whoever-wrote-it) | An index is read by its sizes, whoever wrote it | Decided by the development agent on 2026-12-26 | (a). | — |

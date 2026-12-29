@@ -86,6 +86,11 @@ func TestR_REPO_061_ATightenedSettingIsAPartOfTheEntry(t *testing.T) {
 		{"maven: releases only", Local, "maven", ``, `"maven":{"versionPolicy":"releases"}`, false},
 		{"go: a path is checked", Remote, "go", `"go":{"privatePaths":"a.test,b.test"}`, `"go":{"privatePaths":"b.test"}`, false},
 		{"rpm: the first key", Remote, "rpm", ``, `"rpm":{"upstreamKeys":"a key"}`, false},
+		{
+			"apk: a directory more, on a remote that is no mirror", Remote, "apk", `"apk":{"mirror":{"directories":["v3.25/main/x86_64"]}}`,
+			`"apk":{"mirror":{"directories":["v3.25/main/x86_64","v3.25/community/x86_64"]}}`, true,
+		},
+		{"apk: the first directory", Remote, "apk", ``, `"apk":{"mirror":{"directories":["x86_64"]}}`, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			cur, nd := docOf(t, c.class, c.format, c.before), docOf(t, c.class, c.format, c.after)
@@ -190,6 +195,14 @@ func TestR_REPO_061_ALooserRestoredSettingClosesTheRepository(t *testing.T) {
 		{"without its first key", `"vsx":{}`, entry("/vsx/upstreamKeys", `"set"`), true},
 		{"with a key", `"vsx":{"upstreamKeys":"a key"}`, entry("/vsx/upstreamKeys", `"set"`), false},
 		{"a pause of what is no mirror", `"remote":{"mode":"pullThrough"}`, entry("/remote/mirror/paused", `true`), false},
+		{
+			"the directories before one was added", `"apk":{"mirror":{"directories":["a/x86_64"]}}`,
+			entry("/apk/mirror/directories", `["a/x86_64","b/x86_64"]`), true,
+		},
+		{
+			"the same directories in another order", `"apk":{"mirror":{"directories":["b/x86_64","a/x86_64"]}}`,
+			entry("/apk/mirror/directories", `["a/x86_64","b/x86_64"]`), false,
+		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r := replayOf(t, Remote, "vsx", c.restored)

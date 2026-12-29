@@ -13523,6 +13523,7 @@ confirmed was asked for again.
 Status: **Decided by the development agent** on 2026-12-28 (package GAP-1a) — selected from the options below; it stands until the owner
 objects. Supersedes the rows `remote`, `storage` and format members of
 [Q-REPO-246](#q-repo-246--patterns-auto-claims-virtual-members-pin-rules-and-the-vulnerabilities-member-are-journaled-upstream-storage-and-format-settings-are-not).
+The row of `/apk/mirror/directories`: package SRF-APKSHADOWDIR-2, 2026-12-29.
 
 Context: a restore brought back the upstream address, the hosts that get the credential, the credential itself, the integrity policy,
 the offline mode, the upload limit and the formats' own switches as they were at the backup, whatever an administrator had closed since.
@@ -13544,12 +13545,16 @@ the offline mode, the upload limit and the formats' own switches as they were at
 | `/remote/integrity/blockUnexpectedContentTypes`, `/remote/mirror/paused`, `/npm/latestGuard` | switched on |
 | `/remote/integrity/checksumPolicy`, `/remote/availability/mode`, `/remote/mode` | towards `require`, `offline`, `pullThrough` |
 | `/remote/limits/maxArtifactBytes`, `/remote/limits/maxMetadataBytes`, `/remote/mirror/maxVersionsPerPackage`, `/remote/mirror/maxBytes`, `/storage/maxUploadSize`, `/npm/audit/maxBodySize` | lowered, or set where there was none |
-| `/remote/integrity/allowedContentTypes`, `/remote/mirror/include`, `/remote/sources/ssh/knownHosts`, `/remote/sources/ssh/allowedRepositories`, `/remote/sources/s3/allowedBuckets`, `/remote/sources/gcs/allowedBuckets`, `/go/privatePaths`, `/vsx/minimumReleaseAgeExceptions`, `/deb/mirror/suites`, `/deb/mirror/components`, `/deb/mirror/architectures`, `/deb/mirror/translations`, `/apk/mirror/directories`, `/oci/mirror/tags` | an entry is gone; `/oci/mirror/excludeTags`: one is added |
+| `/remote/integrity/allowedContentTypes`, `/remote/mirror/include`, `/remote/sources/ssh/knownHosts`, `/remote/sources/ssh/allowedRepositories`, `/remote/sources/s3/allowedBuckets`, `/remote/sources/gcs/allowedBuckets`, `/go/privatePaths`, `/vsx/minimumReleaseAgeExceptions`, `/deb/mirror/suites`, `/deb/mirror/components`, `/deb/mirror/architectures`, `/deb/mirror/translations`, `/oci/mirror/tags` | an entry is gone; `/oci/mirror/excludeTags`: one is added |
+| `/apk/mirror/directories` | an entry is gone or added, in either mode |
 | `/npm/audit/mode`, `/nuget/vulnerabilityInfo` | away from `forward`, `upstream` |
 | `/maven/versionPolicy`, `/go/checksumDatabase`, `/vsx/minimumReleaseAge` | another policy than both kinds; another database; a longer age |
 | `/deb/upstreamKeys`, `/rpm/upstreamKeys`, `/vsx/upstreamKeys` | keys where there were none |
 
-- **A `mirror` setting counts only on a mirror.** A mirror switched to pull-through is `/remote/mode`.
+- **A `mirror` setting counts only on a mirror.** A mirror switched to pull-through is `/remote/mode`. `/apk/mirror/directories` is no such
+  setting: its entries are what a mirror keeps and what a name's first publish beside the remote is compared with
+  ([formats/alpine.md](formats/alpine.md) R-APK-019), so a restored list with other entries is neither the stricter nor the looser one, and
+  the repository is closed for a look.
 - **A credential is journaled by its field and the time of its write**, never by its value: password, sensitive header, key of a module
   source. The restored row is compared by its own time. A write that sends the stored value again replaces nothing and records nothing, so
   a client that repeats its whole configuration writes no entry.
