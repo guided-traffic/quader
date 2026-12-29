@@ -5,6 +5,51 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-29 · Open questions are decided by the decision pipeline
+
+The owner, in the evening: "Alles was noch offen entschieden werden muss, muss automatisch im Sinne des Produktes entschiedenen
+werden." A little later he had the procedure written down as a standing instruction, in the repository. He added that the
+architect's part is to be kept small, and that everything else, the building of a verdict included, is the developer's and the
+builders' work. The stages, his yardstick for security beside the core functions, what follows a verdict, and what happens when
+the work meets a fact the verdict did not consider stand on one page: [decision-pipeline.md](decision-pipeline.md).
+
+The development agent reads it so: it covers open questions only. What he decided or parked stands, and his own acts stay his:
+the contact address in the environment, a report to a publisher, the branches on the remote.
+
+## 2026-12-29 · What becomes a row of the queue
+
+The queue of the follow-ups grew faster than it was worked off: over the chains 59 to 66 every landed package brought 2.9 new
+rows. The rules put to him: small finds are mended in their package; a package leaves nothing behind; a find from reading alone
+needs a failing test first; and, as a further one, only a bug or a security find of medium weight or more becomes a row. The
+owner: "Option 2: Kleines wird im Paket mitgefixt. Ein Paket lässt nichts liegen. Ein nur gelesener Fund braucht erst einen
+roten Test."
+
+So a small find in a package's own files (words, a test, documentation, hardening) is no row. A shown bug or security find stays
+one, whatever its weight, since he did not take the further rule. He was told that the queue may still not empty: by the plan's
+estimate 0.6 to 1.2 new rows for each landed package. The rate is counted again after two days and told to him. The rows written
+before that evening stay. The rule stands in [rules.md](rules.md#7--pace-nights-and-plan-upkeep), and it narrows
+[his word of 2026-12-25](#2026-12-25--everything-found-on-the-way-is-planned-and-built-the-whole-list-first) for what is found
+from now on.
+
+## 2026-12-29 · The gaps run ends with the follow-up queue; then the documentation, then W-42
+
+The owner ordered what follows the gaps run: subagents bring all documentation up to date, and closed security findings are
+removed from it everywhere, so that it becomes smaller and clearer. "Dokumentation vergangener Zustände erfolgt über Git, nicht
+die Doku." After that the W-42 run may be prepared, and the prompt for its start is given to him; it starts on his word alone.
+
+Asked what ends the gaps run, the 100 packages of [its plan](plans/gaps-plan.md) or the queue of the follow-ups too, he
+answered: "Auch die Folge-Queue leer, selbstverständlich. Dazu hätte ich aber erstmal gerne eine Zustandsanalyse wieviel Arbeit
+da auf uns wartet." He ordered a plan that gathers everything, cuts it into packages and lays the scope open to him. He got it
+the same evening; its figures stand in [open.md](open.md#1--next-in-this-order).
+
+## 2026-12-29 · Switching on an Alpine or Conda remote may fetch its package lists before the confirmation
+
+The change that turns such a remote on compares the names held beside it with the registry's lists, and it fetches the lists it
+does not have. The options put to him: (a) they are fetched before the confirmation and stay stored, also where the
+administrator cancels; (b) they are fetched and thrown away; (c) nothing is asked before the confirmation, and every name is
+listed as not checked. The owner: "Option a". That is how it was built, with chain 65
+([Q-REPO-8360](../spec/repositories-and-proxy.md#q-repo-8360--a-configuration-change-has-the-directories-of-the-held-names-read-with-the-remotes-stored-settings)).
+
 ## 2026-12-29 · A mended test is pushed at once when only a test is red on `main`
 
 The question had stood open since 2026-12-26: chain 38 released nothing because two tests were red, and its content waited for

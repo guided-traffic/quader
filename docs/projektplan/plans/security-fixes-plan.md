@@ -49,34 +49,35 @@ SRF-SPELLEDMEMBER-1, SRF-SPELLEDGUARD-1, SRF-ROWSNESTEDGATE-1, SRF-BASTIONKEPTFO
 SRF-BASTIONLABEL-1, SRF-READINGWAITER-1, SRF-RANGEOTHERREPLICA-1, SRF-HOLDERPACE-1, SRF-COVERFLAKE-1, SRF-SHADOWSUBDIR-1,
 SRF-SHADOWDOUBT-1, SRF-APKSHADOWDIR-1, SRF-SHADOWRESTORE-1, SRF-APKSHADOWDIR-2, SRF-SHADOWHELDMEMBER-1, SRF-CONDABUILTCHOICE-1,
 SRF-BADGEEXPIRED-1, SRF-RELOADSETTLE-1, SRF-SHADOWCONFIGSETS-1, SRF-SHADOWVIRTUALENABLE-1, SRF-TYPEAHEADPROMPT-1,
-SRF-INSTALLSCRIPTS-1, SRF-INSTALLSCRIPTS-6, SRF-INSTALLSCRIPTS-2, SRF-ANCHORJOURNAL-1 and SRF-REPOSAVEGATE-1, and of the Low
-findings' packages SRL-AVATAR-1, SRL-PROJECTREAD-1, SRL-RENOVATE-1, SRL-GEMNAMES-1, SRL-CLILOGIN-1, SRL-CONNECT-1,
-SRL-OIDCEMAIL-1, SRL-THROTTLE-1, SRL-EXPLAINHIDDEN-1, SRL-WIKIGATE-1, SRL-SLOWREADS-1, SRL-CONDACACHE-1, SRL-CLAIMOWNERS-1,
-SRL-REPOFILTER-1, SRL-BASTIONBODY-1, SRL-GLOB-1, SRL-CONANPARSE-1, SRL-ANALYSIS-1, SRL-SUGGEST-1, SRL-STATUSBADGE-1,
-SRL-FINDS-1, SRL-NUGETSYM-1, SRL-ROUTES-1, SRL-FILEJOBS-1, SRL-SNIPPET-1, SRL-AGENT-1, SRL-CLEANQUEUE-1, SRL-LISTTEXT-1,
-SRL-UPSTREAMADDR-1, SRL-ACTORNAMES-1, SRL-FILEDETAIL-1, SRL-AUTOCLAIM-1, SRL-PGP-1, SRL-SIGSTORE-1, SRL-CHARTKEYS-1, SRL-PINS-1,
-SRL-RELEASEJOBS-1, SRL-IDLINK-1, SRL-BAKTABLE-1, SRL-BAKENC-1, SRL-IMPORT-1, SRL-LOG-1, SRL-CITEMPLATE-1, SRL-CRYPTODOC-1,
-SRL-ROWTEXT-1, SRL-TFUPLOAD-1, SRL-PYPIFORM-1, SRL-NPMVER-1, SRL-HEXMEM-1, SRL-PATTERNFOLD-1, SRL-VISDEFAULT-1, SRL-ANSSIG-1,
-SRL-SECRETREF-1, SRL-FORMS-1, SRL-LIMITRULES-1, SRL-LIMITVIEW-1, SRL-CLEANVIEW-1, SRL-HFBOUNDS-1, SRL-MOUNT-1, SRL-QUAYCURSOR-1,
-SRL-UPLOADSESS-1, SRL-STORE-1, SRL-RPMFILES-1, SRL-SCIM-1, SRL-TFKEY-1, SRL-CONNTEST-1, SRL-PUBLISHPROBE-1, SRL-BASTIONREG-1,
-SRL-SSH-1, SRL-GROUPGUARD-1, SRL-OWNERORACLE-1, SRL-CREDHOST-1, SRL-NUGETDEPS-1, SRL-POLICYCOUNT-1, SRL-VSXPAGE-1,
-SRL-JSONMEMBERS-1, SRL-READMEBIDI-1, SRL-CSP-1, SRL-TERMINAL-1, SRL-RECENTTRUST-1, SRL-RECENTREPO-1, SRL-RECENTSET-1,
-SRL-MAVENPOLICY-1, SRL-COPYMARK-1, SRL-COPYREAD-1, SRL-HELMFILL-1, SRL-CURSOR-1, SRL-SEARCHGUARD-1, SRL-TUF-1, SRL-SIGNKEY-1,
-SRL-ORIGIN-1 and SRL-ORIGIN-2, and of the Info findings' packages SRI-AUTH-1, SRI-AUTH-2, SRI-SCRUBJSON-1, SRI-RAWDEPLOY-1,
-SRI-CIREPLAY-1, SRI-OSVLIMIT-1, SRI-AGENTTOOLS-1, SRI-SHELLTEXT-1, SRI-PENDINGLINK-1, SRI-CHECKSUM-1, SRI-AUTHZ-1,
-SRI-BASTIONINTAKE-1, SRI-BODYTEXT-1, SRI-PUBLISTING-1, SRI-CURATION-1, SRI-ITEMPATH-1, SRI-HFCOMMIT-1, SRI-GOSUMDB-1, SRI-JWK-1,
-SRI-BLOBWRITE-1, SRI-SQLTEXT-1, SRI-HASHKEY-1, SRI-COMPRESS-1, SRI-SIGREAD-1, SRI-OWNERS-1, SRI-IDEMPOTENCY-1, SRI-CIPIN-1,
-SRI-ACCOUNTS-1, SRI-OUTBOUND-1, SRI-RESOLUTION-1, SRI-SIGVIEW-1 and SRI-DOCUMENT-1. This plan cuts the 58 Medium findings of
-[SECURITY_REPORT.md](../SECURITY_REPORT.md) into 49 packages (10 S, 31 M, 8 L, about 52 builder-days) that also close 39 Low and
-11 Info findings lying in the same code; the builders' reports added the follow-ups at the end of [the queue](#the-queue). The
-options of every package still in the queue are [decided](#the-decisions); none of them waits for an answer of the owner
-([below](#for-the-owner)). The 154 Low findings no package took were assessed and decided on 2026-12-23; their 92 packages have
-landed ([below](#the-low-findings)), and the three questions that reading left for the owner are answered. The 59 Info findings
-that were still open were decided on 2026-12-24: 45 get a fix in 31 packages, 11 ride with a package of the plan and 3 are
-closed by documentation ([below](#the-info-findings)). A UI change of a package of this plan is rendered and looked at by the
-development agent and lands without waiting for the owner's look, by his word of 2026-12-24 ("Alles freigegeben, jetzt und in
-Zukunft für das Security Audit. Bitte alle was du unterwegs findest bearbeiten aber auch präsentieren."): what is found on the
-way is worked on, and he is shown it.
+SRF-INSTALLSCRIPTS-1, SRF-INSTALLSCRIPTS-6, SRF-INSTALLSCRIPTS-2, SRF-ANCHORJOURNAL-1, SRF-REPOSAVEGATE-1,
+SRF-SETTINGSREADERS-1, SRF-RECONCILEPLANLOCK-1, SRF-SWEEPRETENTIONREAD-1, SRF-SHADOWCONFIGSTORED-1, SRF-CLIENTCREDVERSION-1 and
+SRF-SHADOWADDRESSCHANGE-1, and of the Low findings' packages SRL-AVATAR-1, SRL-PROJECTREAD-1, SRL-RENOVATE-1, SRL-GEMNAMES-1,
+SRL-CLILOGIN-1, SRL-CONNECT-1, SRL-OIDCEMAIL-1, SRL-THROTTLE-1, SRL-EXPLAINHIDDEN-1, SRL-WIKIGATE-1, SRL-SLOWREADS-1,
+SRL-CONDACACHE-1, SRL-CLAIMOWNERS-1, SRL-REPOFILTER-1, SRL-BASTIONBODY-1, SRL-GLOB-1, SRL-CONANPARSE-1, SRL-ANALYSIS-1,
+SRL-SUGGEST-1, SRL-STATUSBADGE-1, SRL-FINDS-1, SRL-NUGETSYM-1, SRL-ROUTES-1, SRL-FILEJOBS-1, SRL-SNIPPET-1, SRL-AGENT-1,
+SRL-CLEANQUEUE-1, SRL-LISTTEXT-1, SRL-UPSTREAMADDR-1, SRL-ACTORNAMES-1, SRL-FILEDETAIL-1, SRL-AUTOCLAIM-1, SRL-PGP-1,
+SRL-SIGSTORE-1, SRL-CHARTKEYS-1, SRL-PINS-1, SRL-RELEASEJOBS-1, SRL-IDLINK-1, SRL-BAKTABLE-1, SRL-BAKENC-1, SRL-IMPORT-1,
+SRL-LOG-1, SRL-CITEMPLATE-1, SRL-CRYPTODOC-1, SRL-ROWTEXT-1, SRL-TFUPLOAD-1, SRL-PYPIFORM-1, SRL-NPMVER-1, SRL-HEXMEM-1,
+SRL-PATTERNFOLD-1, SRL-VISDEFAULT-1, SRL-ANSSIG-1, SRL-SECRETREF-1, SRL-FORMS-1, SRL-LIMITRULES-1, SRL-LIMITVIEW-1,
+SRL-CLEANVIEW-1, SRL-HFBOUNDS-1, SRL-MOUNT-1, SRL-QUAYCURSOR-1, SRL-UPLOADSESS-1, SRL-STORE-1, SRL-RPMFILES-1, SRL-SCIM-1,
+SRL-TFKEY-1, SRL-CONNTEST-1, SRL-PUBLISHPROBE-1, SRL-BASTIONREG-1, SRL-SSH-1, SRL-GROUPGUARD-1, SRL-OWNERORACLE-1,
+SRL-CREDHOST-1, SRL-NUGETDEPS-1, SRL-POLICYCOUNT-1, SRL-VSXPAGE-1, SRL-JSONMEMBERS-1, SRL-READMEBIDI-1, SRL-CSP-1,
+SRL-TERMINAL-1, SRL-RECENTTRUST-1, SRL-RECENTREPO-1, SRL-RECENTSET-1, SRL-MAVENPOLICY-1, SRL-COPYMARK-1, SRL-COPYREAD-1,
+SRL-HELMFILL-1, SRL-CURSOR-1, SRL-SEARCHGUARD-1, SRL-TUF-1, SRL-SIGNKEY-1, SRL-ORIGIN-1 and SRL-ORIGIN-2, and of the Info
+findings' packages SRI-AUTH-1, SRI-AUTH-2, SRI-SCRUBJSON-1, SRI-RAWDEPLOY-1, SRI-CIREPLAY-1, SRI-OSVLIMIT-1, SRI-AGENTTOOLS-1,
+SRI-SHELLTEXT-1, SRI-PENDINGLINK-1, SRI-CHECKSUM-1, SRI-AUTHZ-1, SRI-BASTIONINTAKE-1, SRI-BODYTEXT-1, SRI-PUBLISTING-1,
+SRI-CURATION-1, SRI-ITEMPATH-1, SRI-HFCOMMIT-1, SRI-GOSUMDB-1, SRI-JWK-1, SRI-BLOBWRITE-1, SRI-SQLTEXT-1, SRI-HASHKEY-1,
+SRI-COMPRESS-1, SRI-SIGREAD-1, SRI-OWNERS-1, SRI-IDEMPOTENCY-1, SRI-CIPIN-1, SRI-ACCOUNTS-1, SRI-OUTBOUND-1, SRI-RESOLUTION-1,
+SRI-SIGVIEW-1 and SRI-DOCUMENT-1. This plan cuts the 58 Medium findings of [SECURITY_REPORT.md](../SECURITY_REPORT.md) into 49
+packages (10 S, 31 M, 8 L, about 52 builder-days) that also close 39 Low and 11 Info findings lying in the same code; the
+builders' reports added the follow-ups at the end of [the queue](#the-queue). The options of every package still in the queue
+are [decided](#the-decisions); none of them waits for an answer of the owner ([below](#for-the-owner)). The 154 Low findings no
+package took were assessed and decided on 2026-12-23; their 92 packages have landed ([below](#the-low-findings)), and the three
+questions that reading left for the owner are answered. The 59 Info findings that were still open were decided on 2026-12-24: 45
+get a fix in 31 packages, 11 ride with a package of the plan and 3 are closed by documentation ([below](#the-info-findings)). A
+UI change of a package of this plan is rendered and looked at by the development agent and lands without waiting for the owner's
+look, by his word of 2026-12-24 ("Alles freigegeben, jetzt und in Zukunft für das Security Audit. Bitte alle was du unterwegs
+findest bearbeiten aber auch präsentieren."): what is found on the way is worked on, and he is shown it.
 
 By the owner's word of 2026-12-23 ("Lass uns gleich die nächsten Finding-fixes planen") ten planners read the findings in ten
 groups at `089f8c4ae3`, traced each in the code and cut the packages; no code was changed, built or run. A package's frame, its
@@ -85,24 +86,21 @@ decisions with their options, its tests with tier, data and run time, its gate a
 ## In work
 
 A free slot takes the next package of [the queue](#the-queue); its builder runs at effort high on the model the owner named. A
-package's row leaves this table and the queue at its landing. The gap identifiers used so far end at `H-5218`, `H-5180`,
-`H-5198`, `H-5203`, `H-5204`, `H-5207`, `H-5208`, `H-5210`, `H-5213` and `H-5214` among them; `H-5130` to `H-5139`, `H-5141`,
-`H-5143`, `H-5144`, `H-5146` to `H-5149`, `H-5151` to `H-5155`, `H-5157` to `H-5165`, `H-5167` to `H-5169`, `H-5171` to
-`H-5173`, `H-5178`, `H-5181`, `H-5184`, `H-5189`, `H-5191`, `H-5192`, `H-5193`, `H-5194`, `H-5195`, `H-5196`, `H-5197`,
-`H-5199`, `H-5200`, `H-5201`, `H-5202`, `H-5205`, `H-5206`, `H-5209`, `H-5211`, `H-5212`, `H-5215` and `H-5216` are free,
-`H-5217` is reserved for SRF-CLIENTCREDVERSION-1, `H-5219` for SRF-TRUSTROOTRESTORE-1 and `H-5220` for SRF-INSTALLSCRIPTS-3, and
-the next one is `H-5221`; a number handed out is checked against the built commits that have not landed as well as against
-`main`.
+package's row leaves this table and the queue at its landing. The gap identifiers used so far end at `H-5221`, `H-5180`,
+`H-5198`, `H-5203`, `H-5204`, `H-5207`, `H-5208`, `H-5210`, `H-5213`, `H-5214`, `H-5217` and `H-5218` among them; `H-5130` to
+`H-5139`, `H-5141`, `H-5143`, `H-5144`, `H-5146` to `H-5149`, `H-5151` to `H-5155`, `H-5157` to `H-5165`, `H-5167` to `H-5169`,
+`H-5171` to `H-5173`, `H-5178`, `H-5181`, `H-5184`, `H-5189`, `H-5191`, `H-5192`, `H-5193`, `H-5194`, `H-5195`, `H-5196`,
+`H-5197`, `H-5199`, `H-5200`, `H-5201`, `H-5202`, `H-5205`, `H-5206`, `H-5209`, `H-5211`, `H-5212`, `H-5215`, `H-5216` and
+`H-5222` are free, `H-5219` is reserved for SRF-TRUSTROOTRESTORE-1, `H-5220` for SRF-INSTALLSCRIPTS-3, `H-5223` for
+SRF-SHADOWOLDEVIDENCE-1 and `H-5224` for SRF-BATCHLOCKORDER-1, and the next one is `H-5225`; a number handed out is checked
+against the built commits that have not landed as well as against `main`.
 
 | Package | Started | Identifiers |
 |---|---|---|
-| SRF-SETTINGSREADERS-1 | 2026-12-29 | built, waiting; on SRF-REPOSAVEGATE-1 |
-| SRF-DELETELATEOWNER-1 | 2026-12-29 | in work, on SRF-REPOSAVEGATE-1 |
-| SRF-TRUSTROOTRESTORE-1 | 2026-12-29 | in work, on SRF-ANCHORJOURNAL-1; `H-5219`, a migration |
-| SRF-INSTALLSCRIPTS-3 | 2026-12-29 | in work, on SRF-INSTALLSCRIPTS-2; `H-5220` |
-| SRF-SHADOWCONFIGSTORED-1 | 2026-12-29 | built, waiting |
-| SRF-CLIENTCREDVERSION-1 | 2026-12-29 | built, waiting; on SRF-SHADOWCONFIGSTORED-1 |
-| SRF-SHADOWADDRESSCHANGE-1 | 2026-12-29 | built, waiting; on SRF-SHADOWCONFIGSTORED-1 |
+| SRF-DELETELATEOWNER-1 | 2026-12-29 | built, waiting; on SRF-REPOSAVEGATE-1 |
+| SRF-TRUSTROOTRESTORE-1 | 2026-12-29 | built, waiting; on SRF-ANCHORJOURNAL-1; `H-5219`, a migration |
+| SRF-INSTALLSCRIPTS-3 | 2026-12-29 | built, and being completed; on SRF-INSTALLSCRIPTS-2; `H-5220` |
+| SRF-SHADOWOLDEVIDENCE-1 | 2026-12-29 | in work, on SRF-SHADOWADDRESSCHANGE-1; `H-5223` |
 
 Every package that closes a finding of the report has landed. What the gates and runs showed stands in
 [section 3](../open.md#3--findings-of-tests-and-ci). Chain 50 landed on 2026-12-28, with seventeen commits, released as
@@ -136,13 +134,16 @@ SRF-COVERFLAKE-1, and of that plan GAP-80 and the part GAP-20b with SRF-SHADOWSU
 SRF-SHADOWRESTORE-1, SRF-APKSHADOWDIR-2 and SRF-SHADOWHELDMEMBER-1, with which GAP-20 is whole; with GAP-20b the row
 SRF-CONDANAMESOWN-1 is built. Chain 64 landed the same day, with ten commits, released as v0.424.0. It holds of that plan
 GAP-54, GAP-95 and the parts GAP-53b, with SRF-CONDABUILTCHOICE-1, GAP-60a and GAP-79b, with which GAP-53, GAP-60 and GAP-79 are
-whole. Chain 65 landed the same day, with six commits, released as v0.424.1, and the owner's installation ran it when this was
-written. It holds SRF-BADGEEXPIRED-1, SRF-RELOADSETTLE-1 and SRF-SHADOWCONFIGSETS-1 with SRF-SHADOWVIRTUALENABLE-1. Chain 66
-stands on chain 65, with seven commits, and lands SRF-TYPEAHEADPROMPT-1, SRF-INSTALLSCRIPTS-1 with SRF-INSTALLSCRIPTS-6 and
-SRF-INSTALLSCRIPTS-2, SRF-ANCHORJOURNAL-1, and SRF-REPOSAVEGATE-1, the last row of those decided on 2026-12-28. Then come what
-the table calls built and in work, the rows decided on 2026-12-29 behind them, and SRF-INSTALLSCRIPTS-4 and SRF-INSTALLSCRIPTS-5
-behind SRF-INSTALLSCRIPTS-3; then the next bundle of that order and the lanes of [gaps-plan.md](gaps-plan.md).
-SRF-ENTRIESMEASURE-1, a measurement, waits for [an act of the owner](../open.md#4--waiting-for-the-owner).
+whole. Chain 65 landed the same day, with six commits, released as v0.424.1. It holds SRF-BADGEEXPIRED-1, SRF-RELOADSETTLE-1 and
+SRF-SHADOWCONFIGSETS-1 with SRF-SHADOWVIRTUALENABLE-1. Chain 66 landed the same day, with seven commits, released as v0.425.0,
+and the owner's installation ran it when this was written. It holds SRF-TYPEAHEADPROMPT-1, SRF-INSTALLSCRIPTS-1 with
+SRF-INSTALLSCRIPTS-6 and SRF-INSTALLSCRIPTS-2, SRF-ANCHORJOURNAL-1, and SRF-REPOSAVEGATE-1, the last row of those decided on
+2026-12-28. Chain 67 stands on chain 66, with seven commits, and lands SRF-SETTINGSREADERS-1, SRF-RECONCILEPLANLOCK-1,
+SRF-SWEEPRETENTIONREAD-1, and SRF-SHADOWCONFIGSTORED-1 with SRF-CLIENTCREDVERSION-1 and SRF-SHADOWADDRESSCHANGE-1. Then come
+what the table calls built and in work, the rows decided on 2026-12-29 behind them, and SRF-INSTALLSCRIPTS-4 and
+SRF-INSTALLSCRIPTS-5 behind SRF-INSTALLSCRIPTS-3; then the next bundle of that order and the lanes of
+[gaps-plan.md](gaps-plan.md). SRF-ENTRIESMEASURE-1, a measurement, waits for
+[an act of the owner](../open.md#4--waiting-for-the-owner).
 
 Free again, unused by the builders: `R-AUTHZ-047`, `R-AUTH-051`, `Q-AUTHZ-471`, `H-4760` to `H-4764` (SR-001, SRF-SCOPE-1);
 `R-MAL-048`, `Q-MAL-171`, `H-4777` to `H-4779` (SR-003-004); `Q-BAK-149` to `154`, `H-4767` to `H-4774` (SR-002); `R-BAS-142`,
@@ -537,8 +538,8 @@ table](#the-order-of-the-follow-ups).
 | 514 | SRF-BASTIONSIMILAR-1 | A Bastion's searches find a misspelled name too | reported by GAP-67a's builder | | M |  |
 | 516 | SRF-SPARSECHECK-1 | What becomes of published tarballs and images whose sparse entries pass a bound of the malware check is decided | found by the deciding round of 2026-12-26, from reading only | | S | its decision |
 | 517 | SRF-AUTOCLAIMEVAL-1 | An automatic claim has the findings of its name evaluated again | found by the deciding round of 2026-12-26, from reading only | | S |  |
-| 518 | SRF-CLEANFAILED-1 | What a download answers under the strict switch when the last check of a file that was clean has failed | found by the deciding round of 2026-12-26, from reading only | | S | the owner's answer |
-| 519 | SRF-AUDITCOPIED-1 | Whether a client's audit names the advisories of versions that were copied from an upstream | found by the deciding round of 2026-12-26, from reading only | | S | the owner's answer |
+| 518 | SRF-CLEANFAILED-1 | What a download answers under the strict switch when the last check of a file that was clean has failed | found by the deciding round of 2026-12-26, from reading only | | S | its decision |
+| 519 | SRF-AUDITCOPIED-1 | Whether a client's audit names the advisories of versions that were copied from an upstream | found by the deciding round of 2026-12-26, from reading only | | S | its decision |
 | 520 | SRF-DEBARCHIVECHOICE-1 | An archive of a Debian distribution is a one-click choice of a new remote | found by the deciding round of 2026-12-26, from reading only | | S |  |
 | 521 | SRF-MAVENPROCESSORS-1 | The page of a Maven version says that its JAR holds an annotation processor | found by the deciding round of 2026-12-26, from reading only | | S |  |
 | 522 | SRF-TFPROVISIONERS-1 | The page of a Terraform module says that it has provisioners | found by the deciding round of 2026-12-26, from reading only | | S |  |
@@ -798,8 +799,6 @@ table](#the-order-of-the-follow-ups).
 | 827 | SRF-BOUNDENDPOLL-1 | A fetch that waits for the writer of a stage holds no fetch slot | found beside SRF-HOLDERPACE-1, from reading only | | S |  |
 | 828 | SRF-FLIGHTREADS-1 | What a replica reads of another one's lock is read once | found beside SRF-HOLDERPACE-1, from reading only | | S |  |
 | 829 | SRF-TROUBLESHOOTSPLIT-1 | The manual's page on troubleshooting is split | left by SRF-HOLDERPACE-1 | | S |  |
-| 831 | SRF-SHADOWCONFIGSTORED-1 | The probe of a package document by a configuration change asks with stored settings | found while SRF-SHADOWCONFIGSETS-1 was decided, from reading only | | M |  |
-| 832 | SRF-SHADOWADDRESSCHANGE-1 | A new upstream address of an enabled remote member asks for the names held beside it | found while SRF-SHADOWCONFIGSETS-1 was decided, from reading only | | M | SRF-SHADOWCONFIGSTORED-1 |
 | 833 | SRF-CONDANAMEDSUBDIRS-1 | A Conda remote names the folders of its channel | left by SRF-SHADOWDOUBT-1 | | S | its decision |
 | 834 | SRF-APKUNKNOWNTREE-1 | A new Alpine remote of another tree gets the tree's folders where the upstream is entered | left by SRF-APKSHADOWDIR-2 | | M | its decision |
 | 835 | SRF-SHADOWABSENTSETTLE-1 | A first upload settles also beside a slowed remote that names many folders its upstream lacks | left by SRF-APKSHADOWDIR-2, from reading only | | S | its decision |
@@ -832,8 +831,8 @@ table](#the-order-of-the-follow-ups).
 | 863 | SRF-GEMMEMBERTESTS-1 | The tests and the page hold what a changed member list does to a RubyGems virtual repository's build | left by GAP-54 | | S |  |
 | 864 | SRF-SHADOWCONFIGBATCH-1 | A configuration change asks a format for many held names with one question | left by SRF-SHADOWCONFIGSETS-1 | | M | its decision |
 | 866 | SRF-SHADOWCHECKAUDIT-1 | The audit names the change for which package lists were fetched | found beside SRF-SHADOWCONFIGSETS-1, from reading only | | S |  |
-| 867 | SRF-SHADOWOLDEVIDENCE-1 | After a new upstream address the check does not go by what the old upstream sent | found while SRF-SHADOWADDRESSCHANGE-1 was decided, from reading only | | M | SRF-SHADOWADDRESSCHANGE-1 |
-| 868 | SRF-SHADOWADDRESSUPSTREAM-1 | The address operations of the well-known registries ask for the names held beside them | found while SRF-SHADOWADDRESSCHANGE-1 was decided, from reading only | | S | SRF-SHADOWADDRESSCHANGE-1 |
+| 867 | SRF-SHADOWOLDEVIDENCE-1 | After a new upstream address the check does not go by what the old upstream sent | found while SRF-SHADOWADDRESSCHANGE-1 was decided, from reading only | | M |  |
+| 868 | SRF-SHADOWADDRESSUPSTREAM-1 | The address operations of the well-known registries ask for the names held beside them | found while SRF-SHADOWADDRESSCHANGE-1 was decided, from reading only | | S |  |
 | 869 | SRF-SHADOWBATCHROUNDS-1 | Every entry of a batch that needs a confirmation gets its question | found while SRF-SHADOWVIRTUALENABLE-1 was decided, from reading only | | S |  |
 | 870 | SRF-SHADOWDECIDED-1 | A record of the names a person has confirmed | found while SRF-SHADOWVIRTUALENABLE-1 was decided | | M |  |
 | 871 | SRF-LIMITNOTESLANG-1 | The notes of the built-in download limits are read in the reader's language | seen in a render of chain 63 | | S |  |
@@ -842,19 +841,17 @@ table](#the-order-of-the-follow-ups).
 | 874 | SRF-BLOCKEDUNKNOWNKEY-1 | A blocked signature whose key is not known does not say that it matches the content | found beside SRF-BADGEEXPIRED-1 | | S |  |
 | 875 | SRF-BADGEENDDATE-1 | A status badge and a Bastion say that a signature has expired as soon as it has | left by SRF-BADGEEXPIRED-1 | | S | its decision |
 | 876 | SRF-SHADOWSERVEDNOBODY-1 | The answer and the dialog of the shadowing check have words for a virtual repository that was switched off | left by SRF-SHADOWVIRTUALENABLE-1 | | S |  |
-| 877 | SRF-CLIENTCREDVERSION-1 | A client for an upstream is built for the stored configuration alone | found beside SRF-SHADOWCONFIGSTORED-1, from reading only | | M | SRF-SHADOWCONFIGSTORED-1 |
 | 878 | SRF-SHADOWFILLDISABLED-1 | Enabling a disabled Helm, CRAN, Debian or RPM remote reads its index before the confirmation | cut from SRF-SHADOWOLDEVIDENCE-1 | | M | SRF-SHADOWOLDEVIDENCE-1 |
-| 879 | SRF-SETTINGSREADERS-1 | Every query that reads a repository's settings says how it is ordered with a save | found while SRF-REPOSAVEGATE-1 was built | | S | SRF-REPOSAVEGATE-1 |
 | 880 | SRF-DELETELATEOWNER-1 | A removed repository leaves no ownership row behind | found while SRF-REPOSAVEGATE-1 was built | | S | SRF-REPOSAVEGATE-1 |
 | 881 | SRF-OWNERADDLATE-1 | An owner is not added to a repository that has gone | found by SRF-DELETELATEOWNER-1's builder | | S | SRF-DELETELATEOWNER-1 |
-| 882 | SRF-BATCHLOCKORDER-1 | A batch of updates or deletes takes the locks of all its entries before the first, in the order of every other writer | found while SRF-REPOSAVEGATE-1 was built | | M | SRF-SHADOWADDRESSCHANGE-1 |
+| 882 | SRF-BATCHLOCKORDER-1 | A batch of updates or deletes takes the locks of all its entries before the first, in the order of every other writer | found while SRF-REPOSAVEGATE-1 was built | | M |  |
 | 883 | SRF-TRUSTROOTRESTORE-1 | A restore does not use older public trust roots than the ones before it | found beside SRF-ANCHORJOURNAL-1, from reading only | | M | SRF-ANCHORJOURNAL-1 |
-| 884 | SRF-TRUSTFLOORRESTORE-1 | A restore does not lower the version a refresh of the trust roots may not go back behind | found while SRF-TRUSTROOTRESTORE-1 was decided, from reading only | | S | its decision |
-| 885 | SRF-TRUSTREFRESHRETRY-1 | A refresh of the trust roots that fails is tried again before the next day's run | found while SRF-TRUSTROOTRESTORE-1 was decided, from reading only | | S | its decision |
+| 884 | SRF-TRUSTFLOORRESTORE-1 | A restore does not lower the version a refresh of the trust roots may not go back behind | found while SRF-TRUSTROOTRESTORE-1 was decided, from reading only | | M | SRF-TRUSTROOTRESTORE-1 |
+| 885 | SRF-TRUSTREFRESHRETRY-1 | A refresh of the trust roots that fails is tried again before the next day's run | found while SRF-TRUSTROOTRESTORE-1 was decided, from reading only | | S to M | its decision |
 | 886 | SRF-ANCHORDECLAREDTEST-1 | A test holds what is journaled of a trust anchor that the configuration declares | left by SRF-ANCHORJOURNAL-1 | | S |  |
 | 887 | SRF-ANCHORREPLAYSCOPE-1 | A line of the replay names the project of its trust anchor | left by SRF-ANCHORJOURNAL-1 | | S |  |
 | 888 | SRF-ANCHORSIZEFORM-1 | The size of a trust anchor is checked in one form | left by SRF-ANCHORJOURNAL-1 | | S |  |
-| 889 | SRF-SHADOWCREATEDREMOTE-1 | A batch that creates a remote and a virtual repository listing it runs once, and says that the names were not checked | found while SRF-SHADOWCONFIGSTORED-1 was built | | S | SRF-SHADOWADDRESSCHANGE-1 |
+| 889 | SRF-SHADOWCREATEDREMOTE-1 | A batch that creates a remote and a virtual repository listing it runs once, and says that the names were not checked | found while SRF-SHADOWCONFIGSTORED-1 was built | | S |  |
 | 890 | SRF-SHADOWTWOCHANGES-1 | Two changes of two members of one virtual repository that are stored at the same moment are checked with each other | found while SRF-SHADOWADDRESSCHANGE-1 was decided, from reading only | | M | its decision |
 | 891 | SRF-SHADOWCONFIRMCHANGE-1 | A confirmation says which change it was given for | found while SRF-SHADOWADDRESSCHANGE-1 was built | | S | its decision |
 | 892 | SRF-ADDRREVALIDATE-1 | A stored document is not asked for with the validators of the upstream before | found while SRF-SHADOWOLDEVIDENCE-1 was decided, from reading only | | S | its decision |
@@ -863,9 +860,9 @@ table](#the-order-of-the-follow-ups).
 | 895 | SRF-SHADOWFILLOUTCOME-1 | The confirmation dialog says why an index could not be read | found while SRF-SHADOWFILLDISABLED-1 was decided | | S | its decision |
 | 896 | SRF-PASSROWHELD-1 | A mirror pass does not carry the place it had reached at the former address | found while SRF-CLIENTCREDVERSION-1 was decided, from reading only | | S | its decision |
 | 897 | SRF-SEALDESTINATION-1 | A stored upstream credential is bound to the host it was entered for | found while SRF-CLIENTCREDVERSION-1 was decided, from reading only | | M | its decision |
-| 898 | SRF-FLIGHTFOLLOWERBUSY-1 | A download that joined another one does not end with the other's answer when the settings were saved meanwhile | left by SRF-CLIENTCREDVERSION-1 | | S | SRF-CLIENTCREDVERSION-1 |
+| 898 | SRF-FLIGHTFOLLOWERBUSY-1 | A download that joined another one does not end with the other's answer when the settings were saved meanwhile | left by SRF-CLIENTCREDVERSION-1 | | S |  |
 | 899 | SRF-CREDTIMESREAD-1 | A change that is refused does the same work whatever its credential | found beside SRF-SHADOWCONFIGSTORED-1, from reading only | | S |  |
-| 900 | SRF-ADDRESSFORMKEPT-1 | The settings form keeps a typed address after **Cancel** and after **Disable** | not checked by SRF-SHADOWADDRESSCHANGE-1's builder | | S | SRF-SHADOWADDRESSCHANGE-1 |
+| 900 | SRF-ADDRESSFORMKEPT-1 | The settings form keeps a typed address after **Cancel** and after **Disable** | not checked by SRF-SHADOWADDRESSCHANGE-1's builder | | S |  |
 | 901 | SRF-FILLUPSTREAMMOVED-1 | A download stores nothing once the upstream it asked is no longer the repository's | found while SRF-REPOSAVEGATE-1 was built | | S | SRF-RETIRELATEFILL-1 |
 | 902 | SRF-RETIRELATEFILL-1 | What a late download stores into a well-known repository that is being retired, or whose cache was switched off, is read | found while SRF-REPOSAVEGATE-1 was built, from reading only | | S |  |
 | 903 | SRF-QUEUEBUSYWORDS-1 | A download the queue runs says that the repository was busy, as a request's download does | found while SRF-REPOSAVEGATE-1 was built | | S | SRF-FILLUPSTREAMMOVED-1 |
@@ -875,20 +872,29 @@ table](#the-order-of-the-follow-ups).
 | 907 | SRF-SHAREHOLDERS-1 | A save of a repository's settings does not wait for a grant or for the clean-up of a remote's cache | found while SRF-REPOSAVEGATE-1 was built | | S | its decision |
 | 908 | SRF-IMAGESCOPEREAD-1 | The detection of an image reads its scope again when it applies a scan | found while SRF-REPOSAVEGATE-1 was built, from reading only | | S |  |
 | 909 | SRF-EXPOSURELATERULE-1 | An exposure rule is not created for a repository that is being removed | found by SRF-DELETELATEOWNER-1's builder, from reading only | | S |  |
-| 910 | SRF-SWEEPRETENTIONREAD-1 | The clean-ups of Maven and of OCI repositories read the retention again before they delete | found by SRF-SETTINGSREADERS-1's builder, from reading only | | M | SRF-BATCHLOCKORDER-1 |
-| 911 | SRF-RECONCILEPLANLOCK-1 | The update of the well-known repositories plans under the lock it writes with | found by SRF-SETTINGSREADERS-1's builder, from reading only | | S |  |
 | 912 | SRF-UPSTREAMKEYSRECHECK-1 | A change of a remote's signing keys asks for a new check of what was checked with the old ones | found by SRF-SETTINGSREADERS-1's builder, from reading only | | M | SRF-TRUSTROOTRESTORE-1 |
-| 913 | SRF-EXAMINEDRETENTIONREAD-1 | The clean-up of examined versions reads the retention and the delivery rules again before it removes | found while SRF-SWEEPRETENTIONREAD-1 was decided, from reading only | | S | SRF-SWEEPRETENTIONREAD-1 |
-| 914 | SRF-OCIRETENTIONFIRSTSET-1 | The first change of the installation-wide retention of untagged images is ordered with a running clean-up | found while SRF-SWEEPRETENTIONREAD-1 was decided, from reading only | | S | SRF-SWEEPRETENTIONREAD-1 |
-| 915 | SRF-PURGEUNRETIRE-1 | What the removal of a retired well-known repository does beside an update that brings it back is read | found while SRF-RECONCILEPLANLOCK-1 was decided, from reading only | | S | SRF-RECONCILEPLANLOCK-1 |
-| 916 | SRF-SWITCHONRETIRED-1 | Switching on a well-known repository reads under its lock whether it is retired | found while SRF-RECONCILEPLANLOCK-1 was decided, from reading only | | S | SRF-RECONCILEPLANLOCK-1 |
-| 917 | SRF-ADDRESSDECLAREDACCOUNT-1 | A new address of a well-known repository reads the declared account under its lock | found while SRF-RECONCILEPLANLOCK-1 was decided, from reading only | | S | SRF-RECONCILEPLANLOCK-1 |
+| 913 | SRF-EXAMINEDRETENTIONREAD-1 | The clean-up of examined versions reads the retention and the delivery rules again before it removes | found while SRF-SWEEPRETENTIONREAD-1 was decided, from reading only | | S |  |
+| 914 | SRF-OCIRETENTIONFIRSTSET-1 | The first change of the installation-wide retention of untagged images is ordered with a running clean-up | found while SRF-SWEEPRETENTIONREAD-1 was decided, from reading only | | S |  |
+| 915 | SRF-PURGEUNRETIRE-1 | What the removal of a retired well-known repository does beside an update that brings it back is read | found while SRF-RECONCILEPLANLOCK-1 was decided, from reading only | | S |  |
+| 916 | SRF-SWITCHONRETIRED-1 | Switching on a well-known repository reads under its lock whether it is retired | found while SRF-RECONCILEPLANLOCK-1 was decided, from reading only | | S |  |
+| 917 | SRF-ADDRESSDECLAREDACCOUNT-1 | A new address of a well-known repository reads the declared account under its lock | found while SRF-RECONCILEPLANLOCK-1 was decided, from reading only | | S |  |
 | 918 | SRF-ATTACHKEYSRECHECK-1 | A signature that found no key is checked again when a remote that holds the key stores the same file | found while SRF-UPSTREAMKEYSRECHECK-1 was decided, from reading only | | S | its decision |
 | 919 | SRF-STOREDKEYSRECHECK-1 | Whether a refreshed document of keys makes the signatures it could decide due is read | found while SRF-UPSTREAMKEYSRECHECK-1 was decided, from reading only | | S | SRF-UPSTREAMKEYSRECHECK-1 |
 | 920 | SRF-BASTIONSCRIPTLABEL-1 | A Bastion's page says which architecture's file its scripts are of | left by SRF-INSTALLSCRIPTS-2 | | S |  |
 | 921 | SRF-BASTIONSCRIPTTEXT-1 | A Bastion shows a script as the package carries it | left by SRF-INSTALLSCRIPTS-2 | | S | its decision |
 | 922 | SRF-SCRIPTSREADTESTS-1 | The operation that reads a version's scripts is tested for a caller without access | left by SRF-INSTALLSCRIPTS-2 | | S |  |
 | 923 | SRF-CIRUNNUMBERS-1 | No comment and no page of the end-to-end tests cites the number of a CI run | found by SRF-TYPEAHEADPROMPT-1's builder | | S |  |
+| 924 | SRF-RPMHEADERREAL-1 | An RPM package whose header repeats an entry unchanged, or carries a long script, is read | found while SRF-INSTALLSCRIPTS-3 was built | | S | SRF-INSTALLSCRIPTS-3 |
+| 925 | SRF-RPMSCRIPTFLAGS-1 | The page of an RPM package says where a script's text is expanded before it runs | found while SRF-INSTALLSCRIPTS-3 was built | | S | SRF-RPMHEADERREAL-1 |
+| 926 | SRF-RPMVERSIONFILES-1 | What the details of an RPM version read has a bound over its files | found while SRF-INSTALLSCRIPTS-3 was built, from reading only | | S |  |
+| 927 | SRF-DEBFORGETORDER-1 | The clean-up of a Debian remote's rows takes its locks in the order of every other writer | found while SRF-INSTALLSCRIPTS-3 was built, from reading only | | S | SRF-INSTALLSCRIPTS-3 |
+| 928 | SRF-WRITEHOLDSREPO-1 | A format's write holds the repository's row from its start | found while SRF-DELETELATEOWNER-1 was decided, from reading only | | M | SRF-OWNERADDLATE-1 |
+| 929 | SRF-RULESCHANGEVERSION-1 | A change of a remote's delivery rules does not refuse a client of the stored version | found while SRF-CLIENTCREDVERSION-1 was built, from reading only | | S | its decision |
+| 930 | SRF-TRUSTRELEASEEVENT-1 | A release that takes something from the public trust roots is recorded as a refresh that does so is | left by SRF-TRUSTROOTRESTORE-1 | | S | SRF-TRUSTROOTRESTORE-1 |
+| 931 | SRF-REPLAYEVENTTABLE-1 | The table of R-HA-054 names every event of signatures the replay reads | left by SRF-TRUSTROOTRESTORE-1 | | S |  |
+| 932 | SRF-SCANNERFIXEDSTORED-1 | An update leaves a well-known scanner repository alone where nothing about it changed | found while SRF-RECONCILEPLANLOCK-1 was built | | S |  |
+| 933 | SRF-SINGLEPATHREADLOCK-1 | A change of one well-known repository decides by what it reads under its lock | found beside SRF-RECONCILEPLANLOCK-1, from reading only | | S | its decision |
+| 934 | SRF-OCISETTINGWAITWORDS-1 | A save of the installation's retention of untagged images says that it waited for a removal | left by SRF-SWEEPRETENTIONREAD-1 | | S |  |
 
 ### The order of the follow-ups
 
@@ -899,8 +905,9 @@ open row on that day: 240 of them, 180 to build in 44 bundles, 51 to decide firs
 the image build a twelfth group. All twelve groups are decided since the same day, and nothing in them waits for him; what he is
 told of each stands in its frame. On the same day he released all of it until W-42 starts: "Alles bis W42 freigegeben"
 ([decisions.md](../decisions.md#2026-12-25--everything-until-the-start-of-w-42-is-released)). Ten of the bundles have landed
-since, the last of them CONDA with chain 59. The queue holds 649 rows now: 136 in the 34 bundles below, 33 that were decided,
-and 480 found since or beside them.
+since, the last of them CONDA with chain 59. The queue holds 654 rows now: 136 in the 34 bundles below, 33 that were decided,
+and 485 found since or beside them. What becomes a row from 2026-12-29 on stands in
+[rules.md](../rules.md#7--pace-nights-and-plan-upkeep).
 
 A bundle goes to one builder, with a commit for each row and one gate for all. A row that needs another first says so in the
 queue's column "After"; the column here says the same of whole bundles. Bundles that change the same files do not run side by
@@ -954,7 +961,7 @@ the order below. SRF-ENTRIESMEASURE-1 waits for the owner's contact. SRF-CONANWA
 since SRF-RANGEWAIT-1 has landed, SRF-FIRSTREFUSAL-1 are free to start too; SRF-DEBBUILDMEM-1, SRF-RPMBUILDSTREAM-1 and
 SRF-VIRTSHARED-1 follow one another.
 
-**Found since, in no bundle yet** (468): SRF-ADDRESSAUDIT-1, SRF-ADDRESSDECLAREDACCOUNT-1, SRF-ADDRESSFORMKEPT-1,
+**Found since, in no bundle yet** (473): SRF-ADDRESSAUDIT-1, SRF-ADDRESSDECLAREDACCOUNT-1, SRF-ADDRESSFORMKEPT-1,
 SRF-ADDRESSLATEFILL-1, SRF-ADDRESSREADRETRY-1, SRF-ADDRESSVALIDATORS-1, SRF-ADDRREVALIDATE-1, SRF-AGENTREPLYSIZE-1,
 SRF-ANALYSERREVISION-1, SRF-ANCHORDECLAREDTEST-1, SRF-ANCHORDUE-1, SRF-ANCHORFEED-1, SRF-ANCHORLINE-1, SRF-ANCHORMARK-1,
 SRF-ANCHORREPLAYSCOPE-1, SRF-ANCHORSHIPPED-1, SRF-ANCHORSIZEFORM-1, SRF-ANSIBLEROLENAME-1, SRF-APKADBPAIR-1,
@@ -969,100 +976,102 @@ SRF-BATCHLOCKORDER-1, SRF-BESIDEWHOLESTAGE-1, SRF-BLOBWINDOW-1, SRF-BLOCKEDUNKNO
 SRF-BOUNDVALIDATOR-1, SRF-BUILDKITPIN-1, SRF-BUILDRERUNTAGS-1, SRF-BUSYCAUSE-1, SRF-BUSYSENTENCES-1, SRF-CACHEBUDGETS-1,
 SRF-CALLERSHAREKEY-1, SRF-CATALOGUECANON-1, SRF-CATREVOKEOPEN-1, SRF-CATSINGLEREAD-1, SRF-CHARGEADMIN-1, SRF-CHARGENOWSHED-1,
 SRF-CHARTDURATIONKEY-1, SRF-CHARTFETCHDEPTH-1, SRF-CHECKSUMREADAUDIT-1, SRF-CIOWNERVERDICT-1, SRF-CIRCUITREASON-1,
-SRF-CIREADSET-1, SRF-CIRUNNUMBERS-1, SRF-CLAIMLISTINDEX-1, SRF-CLAMDMEMSLOTS-1, SRF-CLIENTBUILDPANIC-1, SRF-CLIENTCREDVERSION-1,
-SRF-CLOSEDWORDS-1, SRF-COLLAPSEDSTATUS-1, SRF-COLLAPSETIMEOUT-1, SRF-COLLECTIONROLEDOC-1, SRF-COMMITWORD-1, SRF-COMPOSEMEM-1,
-SRF-COMPOSESECRET-1, SRF-CONANPINCHECK-1, SRF-CONANRATIOWORDS-1, SRF-CONANREVBADGE-1, SRF-CONANRULEFORM-1,
-SRF-CONDACHECKCLASSIC-1, SRF-CONDACOPYMARK-1, SRF-CONDACOPYORDER-1, SRF-CONDACOPYREADS-1, SRF-CONDACOPYSHARDS-1,
-SRF-CONDADEPENDSCHECK-1, SRF-CONDADEPTH-1, SRF-CONDAFILTERREV-1, SRF-CONDAFROZENGAP-1, SRF-CONDALOSTREAD-1,
-SRF-CONDAMERGECOUNT-1, SRF-CONDAMERGEPACE-1, SRF-CONDAMERGETESTS-1, SRF-CONDANAMEDSUBDIRS-1, SRF-CONDANAMESBOUND-1,
-SRF-CONDAREADCHARGE-1, SRF-CONDAREQUESTETAG-1, SRF-CONDASKIPPEDSHOWN-1, SRF-CONDASTREAMSTATUS-1, SRF-CONDASUBDIR404-1,
-SRF-CONDASUBDIRS-1, SRF-CONFIGBACKUPLINE-1, SRF-CONFIGKEYREADER-1, SRF-COPIERLIST-1, SRF-COPYALLHELD-1, SRF-COPYAUDITTWICE-1,
-SRF-COPYFETCHDETAILS-1, SRF-COPYFETCHORDER-1, SRF-COPYREFUSALWORDS-1, SRF-COPYSHADOWPATH-1, SRF-COPYSHADOWSAY-1,
-SRF-COUNTTARGZ-1, SRF-CRANLONGPATH-1, SRF-CRANMANUALTABLE-1, SRF-CRANSHADOWBIN-1, SRF-CRANSTATUSLINE-1, SRF-CRANWAITERBUSY-1,
-SRF-CREDTIMESREAD-1, SRF-DEADLINEANSWER-1, SRF-DEBARCHIVECHOICE-1, SRF-DEBCONTENTSPAGE-1, SRF-DEBDESCRIBEBOUND-1,
-SRF-DEBDESCRIBELOST-1, SRF-DEBEOLHEADER-1, SRF-DEBEXPIREDOFF-1, SRF-DEBKEYCHECK-1, SRF-DEBKEYSORDER-1, SRF-DEBMIRRORNOTE-1,
-SRF-DEBOFFLINEPARSE-1, SRF-DEBREMOTEFIELDS-1, SRF-DEBREMOVELOCK-1, SRF-DEBSTEPSETTINGS-1, SRF-DEBSUITECOUNT-1,
-SRF-DEBTESTWRONGKEY-1, SRF-DEBTEXTCONTROLS-1, SRF-DEBTRASHCOORD-1, SRF-DEBUNREADVER-1, SRF-DEBVIRTFLOOR-1,
-SRF-DELETELATEOWNER-1, SRF-DETACHHOOKS-1, SRF-DIGESTTOLD-1, SRF-DISCLOSUREPRESS-1, SRF-DOCSIMAGESCAN-1, SRF-ENDEDFLIGHT-1,
-SRF-ENDPOINTPAGEADDR-1, SRF-ENTRYBOUNDNAME-1, SRF-EPOCHMEASURE-1, SRF-EVALTIMEOUT-1, SRF-EVENTTIMETEXT-1,
-SRF-EXAMINEDRETENTIONREAD-1, SRF-EXPIREDWALKS-1, SRF-EXPOSURELATERULE-1, SRF-EXPOSUREPATTERNCODE-1, SRF-EXTRACTORTABLE-1,
-SRF-FAKESCOMMENT-1, SRF-FEEDSCRUB-1, SRF-FETCHOFFWARN-1, SRF-FETCHQUEUEALERT-1, SRF-FILESRULENAME-1, SRF-FILLUPSTREAMMOVED-1,
-SRF-FILTEREDTAGS-1, SRF-FINDBEFOREBOUND-1, SRF-FIRSTKEYTX-1, SRF-FIXEDSHAPESYSTEM-1, SRF-FLIGHTFOLLOWERBUSY-1,
-SRF-FLIGHTREADS-1, SRF-FLUTTERLINE-1, SRF-FLUTTERRULES-1, SRF-FOLDSTRIP-1, SRF-FORMATSCPU-1, SRF-FULLWORDS-1, SRF-FUZZCORPUS-1,
-SRF-FUZZREST-1, SRF-FUZZSHRINK-1, SRF-GCOWNCLAIMS-1, SRF-GEMBUILDBURST-1, SRF-GEMCOPYBUILDS-1, SRF-GEMMEMBERTESTS-1,
-SRF-GEMREMOTEFILTER-1, SRF-GEMREMOTESPELLING-1, SRF-GEMSFETCHMISSING-1, SRF-GEMSREADWHOLE-1, SRF-GEMUNREADSPELLING-1,
-SRF-GEMYANKEDFILE-1, SRF-GENERIC502ROW-1, SRF-GENERICGUIDEKEEP-1, SRF-GENERICHEADREDIRECT-1, SRF-GOCOPYOWNERNOTE-1,
-SRF-GOPUBLISHLINE-1, SRF-GOSUMLONGKEY-1, SRF-GOSUMPAGE-1, SRF-GOSUMSAMENAME-1, SRF-GOTOOLCHAINRECORD-1, SRF-HANDLERCUTLOG-1,
-SRF-HEADHELD-1, SRF-HELDFOLDS-1, SRF-HELMPROVREQUIRE-1, SRF-HELMPROVRETRY-1, SRF-HELMSETUPTIMEOUT-1, SRF-HEXPROBETWICE-1,
-SRF-HFGITHASH-1, SRF-HFMOVEDREFS-1, SRF-HFMOVEDSHOWN-1, SRF-HFPATHSINFO-1, SRF-HFREFBIDI-1, SRF-HOSTSLABELSPAN-1,
-SRF-ICONFONTSHIFT-1, SRF-IDEMPOTENTCLEANUP-1, SRF-IDEMPOTENTEXPIRED-1, SRF-IMAGEGOPROCS-1, SRF-IMAGENPMRETRY-1,
-SRF-IMAGESCOPEREAD-1, SRF-ISSUERUSERINFO-1, SRF-ITSHARDSHARE-1, SRF-JOBBOUNDS-2, SRF-JOBLIBFOREST-1, SRF-JOURNALREADERS-1,
-SRF-KEPTFINDLIMITS-1, SRF-KEYEXPIRYSOON-1, SRF-KEYGENBOUND-1, SRF-KITFORMS-1, SRF-LASTWEEKTWICE-1, SRF-LATEACCOUNT-1,
-SRF-LEADREMOVED-1, SRF-LIMITNOTESLANG-1, SRF-LINKDELETEDORDER-1, SRF-LINKEXAMPLEWORDS-1, SRF-LINKREPLACEDTEXT-1,
-SRF-LINKSOFREPO-1, SRF-LINKTARGETFORM-1, SRF-LOADERBACKFAIL-1, SRF-LOCKWAITREST-1, SRF-LOGEVENTLINE-1, SRF-MALMETRICNAMES-1,
+SRF-CIREADSET-1, SRF-CIRUNNUMBERS-1, SRF-CLAIMLISTINDEX-1, SRF-CLAMDMEMSLOTS-1, SRF-CLIENTBUILDPANIC-1, SRF-CLOSEDWORDS-1,
+SRF-COLLAPSEDSTATUS-1, SRF-COLLAPSETIMEOUT-1, SRF-COLLECTIONROLEDOC-1, SRF-COMMITWORD-1, SRF-COMPOSEMEM-1, SRF-COMPOSESECRET-1,
+SRF-CONANPINCHECK-1, SRF-CONANRATIOWORDS-1, SRF-CONANREVBADGE-1, SRF-CONANRULEFORM-1, SRF-CONDACHECKCLASSIC-1,
+SRF-CONDACOPYMARK-1, SRF-CONDACOPYORDER-1, SRF-CONDACOPYREADS-1, SRF-CONDACOPYSHARDS-1, SRF-CONDADEPENDSCHECK-1,
+SRF-CONDADEPTH-1, SRF-CONDAFILTERREV-1, SRF-CONDAFROZENGAP-1, SRF-CONDALOSTREAD-1, SRF-CONDAMERGECOUNT-1, SRF-CONDAMERGEPACE-1,
+SRF-CONDAMERGETESTS-1, SRF-CONDANAMEDSUBDIRS-1, SRF-CONDANAMESBOUND-1, SRF-CONDAREADCHARGE-1, SRF-CONDAREQUESTETAG-1,
+SRF-CONDASKIPPEDSHOWN-1, SRF-CONDASTREAMSTATUS-1, SRF-CONDASUBDIR404-1, SRF-CONDASUBDIRS-1, SRF-CONFIGBACKUPLINE-1,
+SRF-CONFIGKEYREADER-1, SRF-COPIERLIST-1, SRF-COPYALLHELD-1, SRF-COPYAUDITTWICE-1, SRF-COPYFETCHDETAILS-1, SRF-COPYFETCHORDER-1,
+SRF-COPYREFUSALWORDS-1, SRF-COPYSHADOWPATH-1, SRF-COPYSHADOWSAY-1, SRF-COUNTTARGZ-1, SRF-CRANLONGPATH-1, SRF-CRANMANUALTABLE-1,
+SRF-CRANSHADOWBIN-1, SRF-CRANSTATUSLINE-1, SRF-CRANWAITERBUSY-1, SRF-CREDTIMESREAD-1, SRF-DEADLINEANSWER-1,
+SRF-DEBARCHIVECHOICE-1, SRF-DEBCONTENTSPAGE-1, SRF-DEBDESCRIBEBOUND-1, SRF-DEBDESCRIBELOST-1, SRF-DEBEOLHEADER-1,
+SRF-DEBEXPIREDOFF-1, SRF-DEBFORGETORDER-1, SRF-DEBKEYCHECK-1, SRF-DEBKEYSORDER-1, SRF-DEBMIRRORNOTE-1, SRF-DEBOFFLINEPARSE-1,
+SRF-DEBREMOTEFIELDS-1, SRF-DEBREMOVELOCK-1, SRF-DEBSTEPSETTINGS-1, SRF-DEBSUITECOUNT-1, SRF-DEBTESTWRONGKEY-1,
+SRF-DEBTEXTCONTROLS-1, SRF-DEBTRASHCOORD-1, SRF-DEBUNREADVER-1, SRF-DEBVIRTFLOOR-1, SRF-DELETELATEOWNER-1, SRF-DETACHHOOKS-1,
+SRF-DIGESTTOLD-1, SRF-DISCLOSUREPRESS-1, SRF-DOCSIMAGESCAN-1, SRF-ENDEDFLIGHT-1, SRF-ENDPOINTPAGEADDR-1, SRF-ENTRYBOUNDNAME-1,
+SRF-EPOCHMEASURE-1, SRF-EVALTIMEOUT-1, SRF-EVENTTIMETEXT-1, SRF-EXAMINEDRETENTIONREAD-1, SRF-EXPIREDWALKS-1,
+SRF-EXPOSURELATERULE-1, SRF-EXPOSUREPATTERNCODE-1, SRF-EXTRACTORTABLE-1, SRF-FAKESCOMMENT-1, SRF-FEEDSCRUB-1,
+SRF-FETCHOFFWARN-1, SRF-FETCHQUEUEALERT-1, SRF-FILESRULENAME-1, SRF-FILLUPSTREAMMOVED-1, SRF-FILTEREDTAGS-1,
+SRF-FINDBEFOREBOUND-1, SRF-FIRSTKEYTX-1, SRF-FIXEDSHAPESYSTEM-1, SRF-FLIGHTFOLLOWERBUSY-1, SRF-FLIGHTREADS-1, SRF-FLUTTERLINE-1,
+SRF-FLUTTERRULES-1, SRF-FOLDSTRIP-1, SRF-FORMATSCPU-1, SRF-FULLWORDS-1, SRF-FUZZCORPUS-1, SRF-FUZZREST-1, SRF-FUZZSHRINK-1,
+SRF-GCOWNCLAIMS-1, SRF-GEMBUILDBURST-1, SRF-GEMCOPYBUILDS-1, SRF-GEMMEMBERTESTS-1, SRF-GEMREMOTEFILTER-1,
+SRF-GEMREMOTESPELLING-1, SRF-GEMSFETCHMISSING-1, SRF-GEMSREADWHOLE-1, SRF-GEMUNREADSPELLING-1, SRF-GEMYANKEDFILE-1,
+SRF-GENERIC502ROW-1, SRF-GENERICGUIDEKEEP-1, SRF-GENERICHEADREDIRECT-1, SRF-GOCOPYOWNERNOTE-1, SRF-GOPUBLISHLINE-1,
+SRF-GOSUMLONGKEY-1, SRF-GOSUMPAGE-1, SRF-GOSUMSAMENAME-1, SRF-GOTOOLCHAINRECORD-1, SRF-HANDLERCUTLOG-1, SRF-HEADHELD-1,
+SRF-HELDFOLDS-1, SRF-HELMPROVREQUIRE-1, SRF-HELMPROVRETRY-1, SRF-HELMSETUPTIMEOUT-1, SRF-HEXPROBETWICE-1, SRF-HFGITHASH-1,
+SRF-HFMOVEDREFS-1, SRF-HFMOVEDSHOWN-1, SRF-HFPATHSINFO-1, SRF-HFREFBIDI-1, SRF-HOSTSLABELSPAN-1, SRF-ICONFONTSHIFT-1,
+SRF-IDEMPOTENTCLEANUP-1, SRF-IDEMPOTENTEXPIRED-1, SRF-IMAGEGOPROCS-1, SRF-IMAGENPMRETRY-1, SRF-IMAGESCOPEREAD-1,
+SRF-ISSUERUSERINFO-1, SRF-ITSHARDSHARE-1, SRF-JOBBOUNDS-2, SRF-JOBLIBFOREST-1, SRF-JOURNALREADERS-1, SRF-KEPTFINDLIMITS-1,
+SRF-KEYEXPIRYSOON-1, SRF-KEYGENBOUND-1, SRF-KITFORMS-1, SRF-LASTWEEKTWICE-1, SRF-LATEACCOUNT-1, SRF-LEADREMOVED-1,
+SRF-LIMITNOTESLANG-1, SRF-LINKDELETEDORDER-1, SRF-LINKEXAMPLEWORDS-1, SRF-LINKREPLACEDTEXT-1, SRF-LINKSOFREPO-1,
+SRF-LINKTARGETFORM-1, SRF-LOADERBACKFAIL-1, SRF-LOCKWAITREST-1, SRF-LOGEVENTLINE-1, SRF-MALMETRICNAMES-1,
 SRF-MALWARELIMITTEXT-1, SRF-MANUALLIMITS-1, SRF-MANUALROOM-1, SRF-MAPPINGPOLICYPLAN-1, SRF-MARKENDEVAL-1, SRF-MARKSJOURNAL-1,
 SRF-MAVENPROCESSORS-1, SRF-MEMBERADDEDFEED-1, SRF-MEMBERSNOTICE-1, SRF-MIRRORNOLIST-1, SRF-MIRRORSTOREDGATE-1,
 SRF-MODELMEASURE-1, SRF-NESTEDKEYCHAIN-1, SRF-NESTEDSHARE-1, SRF-NETRCMANUAL-1, SRF-NIGHTLYIMAGES-1, SRF-NIGHTTRACE-1,
 SRF-NONEWORD-1, SRF-NPMALLOWSCRIPTS-1, SRF-NPMPLAINTARUI-1, SRF-NPMUNPACKEDNOTE-1, SRF-NUGETOPENLIMITS-1, SRF-NUGETREGID-1,
 SRF-NUGETSTALELINES-1, SRF-NUGETSYMBOLTWICE-1, SRF-NUGETSYMBOLWHY-1, SRF-NUGETVULNPREPARE-1, SRF-NUPKGSIZE-1,
-SRF-OCIRETENTIONFIRSTSET-1, SRF-OLDARTIFACTCONFIG-1, SRF-OLDJOBLIB-1, SRF-OLLAMAPATHWRITE-1, SRF-ONEFILELAYER-1,
-SRF-OWNERADDLATE-1, SRF-PACEWAITSHOWN-1, SRF-PARALLELMEASURE-1, SRF-PARTFOLLOWS-1, SRF-PASSROWHELD-1, SRF-PATCHNULLLIMIT-1,
-SRF-PATHWORDS-1, SRF-PERSONFIELDROOM-1, SRF-PINREADERS-1, SRF-PREEMPTEDWORDS-1, SRF-PRESETKEYHOOK-1, SRF-PUBHOOKS-1,
-SRF-PUBLISHPATHDOC-1, SRF-PUBNAMEGONE-1, SRF-PUBPINREMIND-1, SRF-PUBUNREAD-1, SRF-PUBYAMLFLOW-1, SRF-PURGEUNRETIRE-1,
-SRF-PYPIDEADLINE-1, SRF-QUEUEBUSYWORDS-1, SRF-RANGEBACKGROUND-1, SRF-RATELIMIT503-1, SRF-RATELIMITCLASSES-1,
-SRF-RATELIMITHOST-1, SRF-REACHKEYSETTINGS-1, SRF-READBOUNDSETUP-1, SRF-READINGTESTS-1, SRF-READSETKEY-1,
-SRF-RECONCILEPLANLOCK-1, SRF-RECOVERABLEPOINT-1, SRF-REFILLLIMIT-1, SRF-REFUSEDBADGE-1, SRF-REINDEXSTATUSWORDS-1,
-SRF-REJECTEDHELP-1, SRF-RELOADIDLE-1, SRF-RELOADLOGORDER-1, SRF-REMOTELEFTOVERKIT-1, SRF-RENDERKEYS-1, SRF-RENDERPASSSIGNIN-1,
-SRF-RENDERSELECT-1, SRF-RENDERSELECTDE-1, SRF-RENDERTABNAME-1, SRF-RENDITIONKEY-1, SRF-RENDITIONMIDDLE-1, SRF-RENDITIONSHARE-1,
-SRF-RENDITIONWEIGHT-1, SRF-RENEWEDCOUNT-1, SRF-RENEWWORDS-1, SRF-REPLAYAGAIN-1, SRF-REPLAYNOTIFY-1, SRF-REPLAYOVERLAP-1,
-SRF-REPLAYSETTINGLAST-1, SRF-REPLAYWORDS-1, SRF-REPOIMAGEORDER-1, SRF-RESTOREJOBTESTS-1, SRF-RETIRELATEFILL-1, SRF-RETRYSPENT-1,
-SRF-ROLLOUTSCANNER-1, SRF-ROTATEHINT-1, SRF-ROWSINTX-1, SRF-RPMBUILDRETRY-1, SRF-RPMDISTRONAME-1, SRF-RPMKEPTCUT-1,
-SRF-RPMMOVEMEASURE-1, SRF-RPMREVISIONBACK-1, SRF-RPMROOTTEXT-1, SRF-RPMSHA224ROW-1, SRF-RPMSHADOWLEFTOUT-1,
-SRF-RPMUNLISTEDRULE-1, SRF-RPMVIRTNEGATIVE-1, SRF-RSAANCHORMAX-1, SRF-RUSTSECLICENSE-1, SRF-SAMECREDENTIAL-1,
-SRF-SAVEGATETESTS-1, SRF-SCANMISSINGCALL-1, SRF-SCANNERLINE-1, SRF-SCANNERSTOP-1, SRF-SCANSECONDREADAFTERLIMIT-1,
-SRF-SCANSPENTWORDS-1, SRF-SCANTIMEVALUE-1, SRF-SCOUTTOKEN-1, SRF-SCRIPTSREADTESTS-1, SRF-SCRUBMEMBERNAMES-1, SRF-SCRUBTOKEN-1,
-SRF-SEALDESTINATION-1, SRF-SEARCHKINDSHAPE-1, SRF-SERVEREADS-1, SRF-SERVINGDEFAULTS-1, SRF-SETCREATEERROR-1,
-SRF-SETTINGSREADERS-1, SRF-SETUPHOST-1, SRF-SHADOWABSENTSETTLE-1, SRF-SHADOWADDRESSCHANGE-1, SRF-SHADOWADDRESSUPSTREAM-1,
-SRF-SHADOWBATCHFIRSTPASS-1, SRF-SHADOWBATCHROUNDS-1, SRF-SHADOWCHECKAUDIT-1, SRF-SHADOWCHECKWORDS-1, SRF-SHADOWCONFIGBATCH-1,
-SRF-SHADOWCONFIGSTORED-1, SRF-SHADOWCONFIRMCHANGE-1, SRF-SHADOWCOUNT-1, SRF-SHADOWCREATEDREMOTE-1, SRF-SHADOWCREDEVIDENCE-1,
-SRF-SHADOWDECIDED-1, SRF-SHADOWEDWORDS-1, SRF-SHADOWFILLDISABLED-1, SRF-SHADOWFILLOUTCOME-1, SRF-SHADOWFILLSHARE-1,
-SRF-SHADOWFORBIDDEN-1, SRF-SHADOWINDEXAGE-1, SRF-SHADOWLATEINDEX-1, SRF-SHADOWLOSTINDEX-1, SRF-SHADOWOLDEVIDENCE-1,
-SRF-SHADOWSERVEDNOBODY-1, SRF-SHADOWSETSVERSION-1, SRF-SHADOWSTALEINDEX-1, SRF-SHADOWTWOCHANGES-1, SRF-SHAREDREFERENCE-1,
-SRF-SHAREHOLDERS-1, SRF-SIGFETCHLONGPATH-1, SRF-SIGHINTSAME-1, SRF-SIGNOFFKEYS-1, SRF-SIGRECHECK-1, SRF-SIGSTOREANCHORNAME-1,
-SRF-SIMILARTABS-1, SRF-SPECTYPES-1, SRF-SPECVALUESDRIFT-1, SRF-SPELLEDCLAIM-1, SRF-SPELLEDTESTS-1, SRF-SPLITATTEMPT-1,
-SRF-SPOOLRESERVE-1, SRF-SPOOLSHAREFIRST-1, SRF-SPOOLWHO-1, SRF-STAGEBINARY-1, SRF-STAGEDDEADLINE-1, SRF-STAGEDENCODED-1,
-SRF-STAGEDPACE-1, SRF-STAGEDPARTS-1, SRF-STAGEDREFUSAL-1, SRF-STAGEDSETTLE-1, SRF-STARCLAIMCOST-1, SRF-STOREDKEYSRECHECK-1,
-SRF-STREAMDEADLINE-1, SRF-STUBLENGTH-1, SRF-SWEEPRETENTIONREAD-1, SRF-SWITCHONRETIRED-1, SRF-TERMSEVENTKEEP-1,
-SRF-TESTOFFERKEY-1, SRF-TESTSUMMARYWRAP-1, SRF-TESTWAITS-2, SRF-TFBACKGROUNDREASK-1, SRF-TFDOCSFILL-1, SRF-TFLOGINFOLD-1,
-SRF-TFNOPACE-1, SRF-TFPROVISIONERS-1, SRF-TFSHADOWLATE-1, SRF-TFSTOREDGRANT-1, SRF-TOKENHASHDUP-1, SRF-TOKENREPLICA-1,
-SRF-TOKENTYPESEMPTY-1, SRF-TRASHFILESLINE-1, SRF-TROUBLESHOOTSPLIT-1, SRF-TRUSTFLOORRESTORE-1, SRF-TRUSTREFRESHRETRY-1,
-SRF-TRUSTROOTRESTORE-1, SRF-TXEOFRETRY-1, SRF-UPLOADBRIEFLY-1, SRF-UPSTREAMKEYSRECHECK-1, SRF-V2FEEDPAGES-1,
-SRF-VALIDATORRULE-1, SRF-VERIFIERNOTEDE-1, SRF-VIRTDELETEWORDS-1, SRF-VIRTEXCLUDETERM-1, SRF-VIRTUALDIGESTHELD-1,
-SRF-VIRTUALNAMES-1, SRF-VIRTUALQUEUE-1, SRF-VSXVERSIONSSHAPE-1, SRF-VULNCLAIM-1, SRF-WAITONTESTS-1, SRF-WEBAUDIT-1,
-SRF-WRITECLASSFORMATS-1, SRF-WRITEWATCHRACE-1, SRF-YAMLDIRECT-1, SRF-ZIPOPENDEADLINE-1 and SRF-ZIPREADONCE-1. Each joins the
-bundle or the package whose files it changes. SRF-APKRESTORERACE-1 is read again before anything is built; SRF-GOSUMPROOFS-1,
-SRF-SCRIPTRULE-1, SRF-LINKSOFREPO-1 and SRF-SHADOWDECIDED-1 are features, his to ask for. SRF-COPYDEPLOY-1, SRF-COPYCONFIRM-1
-and SRF-RESTORECLAIM-1 are free to start, since SRF-COPYFIRSTPUBLISH-1 has landed; SRF-MAVENENTRIES-1 follows
-SRF-ENTRIESMEASURE-1; SRF-SPARSECHECK-1, SRF-GEMEMPTYINFO-1, SRF-SLOTQUEUEORDER-1, SRF-MOUNTAUDIT-1, SRF-RPMREVISIONBACK-1,
-SRF-VIRTUALNAMES-1, SRF-TOKENREPLICA-1, SRF-SIGNOFFKEYS-1, SRF-KEYGENBOUND-1, SRF-SAMECREDENTIAL-1, SRF-REPLAYAGAIN-1,
-SRF-RECOVERABLEPOINT-1, SRF-LATEACCOUNT-1, SRF-FLUTTERRULES-1, SRF-TERMSEVENTKEEP-1, SRF-SHADOWFILLSHARE-1,
-SRF-MEMBERADDEDFEED-1, SRF-RENDITIONWEIGHT-1, SRF-RENDITIONMIDDLE-1, SRF-RELOADIDLE-1, SRF-ICONFONTSHIFT-1, SRF-RPMKEPTCUT-1,
-SRF-SPELLEDCLAIM-1, SRF-VIRTEXCLUDETERM-1, SRF-SHADOWLATEINDEX-1, SRF-SPOOLRESERVE-1, SRF-PARTFOLLOWS-1, SRF-BESIDEWHOLESTAGE-1,
-SRF-CONDANAMEDSUBDIRS-1, SRF-APKUNKNOWNTREE-1, SRF-SHADOWABSENTSETTLE-1, SRF-SHADOWSETSVERSION-1, SRF-REPLAYSETTINGLAST-1,
-SRF-MIRRORNOLIST-1, SRF-RENDITIONSHARE-1, SRF-CONDAFILTERREV-1, SRF-CONDASUBDIR404-1, SRF-CONDAMERGEPACE-1,
-SRF-CONDACOPYSHARDS-1, SRF-CONDACOPYORDER-1, SRF-VALIDATORRULE-1, SRF-SHADOWCONFIGBATCH-1, SRF-BADGEENDDATE-1,
-SRF-TRUSTFLOORRESTORE-1, SRF-TRUSTREFRESHRETRY-1, SRF-SHADOWTWOCHANGES-1, SRF-SHADOWCONFIRMCHANGE-1, SRF-ADDRREVALIDATE-1,
-SRF-SHADOWCREDEVIDENCE-1, SRF-SHADOWINDEXAGE-1, SRF-SHADOWFILLOUTCOME-1, SRF-PASSROWHELD-1, SRF-SEALDESTINATION-1,
-SRF-SHAREHOLDERS-1, SRF-ATTACHKEYSRECHECK-1 and SRF-BASTIONSCRIPTTEXT-1 are decided first, and SRF-ZIPMEMBERKINDS-1 follows the
-first of them; SRF-ZSTDPICKLE-1 is left until a real tool writes such a file, SRF-CRANLONGPATH-1 until a real package has such a
-path, SRF-GEMUNYANKONE-1 until somebody needs it, and SRF-SYNCRUNTWICE-1, SRF-HEXPROBETWICE-1, SRF-STARCLAIMCOST-1 and
-SRF-CONDAMERGECOUNT-1 are left; and SRF-CLEANFAILED-1 and SRF-AUDITCOPIED-1 wait for his answer. The sizes of the rows 499 to
-923 are estimates of the development agent.
+SRF-OCIRETENTIONFIRSTSET-1, SRF-OCISETTINGWAITWORDS-1, SRF-OLDARTIFACTCONFIG-1, SRF-OLDJOBLIB-1, SRF-OLLAMAPATHWRITE-1,
+SRF-ONEFILELAYER-1, SRF-OWNERADDLATE-1, SRF-PACEWAITSHOWN-1, SRF-PARALLELMEASURE-1, SRF-PARTFOLLOWS-1, SRF-PASSROWHELD-1,
+SRF-PATCHNULLLIMIT-1, SRF-PATHWORDS-1, SRF-PERSONFIELDROOM-1, SRF-PINREADERS-1, SRF-PREEMPTEDWORDS-1, SRF-PRESETKEYHOOK-1,
+SRF-PUBHOOKS-1, SRF-PUBLISHPATHDOC-1, SRF-PUBNAMEGONE-1, SRF-PUBPINREMIND-1, SRF-PUBUNREAD-1, SRF-PUBYAMLFLOW-1,
+SRF-PURGEUNRETIRE-1, SRF-PYPIDEADLINE-1, SRF-QUEUEBUSYWORDS-1, SRF-RANGEBACKGROUND-1, SRF-RATELIMIT503-1,
+SRF-RATELIMITCLASSES-1, SRF-RATELIMITHOST-1, SRF-REACHKEYSETTINGS-1, SRF-READBOUNDSETUP-1, SRF-READINGTESTS-1, SRF-READSETKEY-1,
+SRF-RECOVERABLEPOINT-1, SRF-REFILLLIMIT-1, SRF-REFUSEDBADGE-1, SRF-REINDEXSTATUSWORDS-1, SRF-REJECTEDHELP-1, SRF-RELOADIDLE-1,
+SRF-RELOADLOGORDER-1, SRF-REMOTELEFTOVERKIT-1, SRF-RENDERKEYS-1, SRF-RENDERPASSSIGNIN-1, SRF-RENDERSELECT-1,
+SRF-RENDERSELECTDE-1, SRF-RENDERTABNAME-1, SRF-RENDITIONKEY-1, SRF-RENDITIONMIDDLE-1, SRF-RENDITIONSHARE-1,
+SRF-RENDITIONWEIGHT-1, SRF-RENEWEDCOUNT-1, SRF-RENEWWORDS-1, SRF-REPLAYAGAIN-1, SRF-REPLAYEVENTTABLE-1, SRF-REPLAYNOTIFY-1,
+SRF-REPLAYOVERLAP-1, SRF-REPLAYSETTINGLAST-1, SRF-REPLAYWORDS-1, SRF-REPOIMAGEORDER-1, SRF-RESTOREJOBTESTS-1,
+SRF-RETIRELATEFILL-1, SRF-RETRYSPENT-1, SRF-ROLLOUTSCANNER-1, SRF-ROTATEHINT-1, SRF-ROWSINTX-1, SRF-RPMBUILDRETRY-1,
+SRF-RPMDISTRONAME-1, SRF-RPMHEADERREAL-1, SRF-RPMKEPTCUT-1, SRF-RPMMOVEMEASURE-1, SRF-RPMREVISIONBACK-1, SRF-RPMROOTTEXT-1,
+SRF-RPMSCRIPTFLAGS-1, SRF-RPMSHA224ROW-1, SRF-RPMSHADOWLEFTOUT-1, SRF-RPMUNLISTEDRULE-1, SRF-RPMVERSIONFILES-1,
+SRF-RPMVIRTNEGATIVE-1, SRF-RSAANCHORMAX-1, SRF-RULESCHANGEVERSION-1, SRF-RUSTSECLICENSE-1, SRF-SAMECREDENTIAL-1,
+SRF-SAVEGATETESTS-1, SRF-SCANMISSINGCALL-1, SRF-SCANNERFIXEDSTORED-1, SRF-SCANNERLINE-1, SRF-SCANNERSTOP-1,
+SRF-SCANSECONDREADAFTERLIMIT-1, SRF-SCANSPENTWORDS-1, SRF-SCANTIMEVALUE-1, SRF-SCOUTTOKEN-1, SRF-SCRIPTSREADTESTS-1,
+SRF-SCRUBMEMBERNAMES-1, SRF-SCRUBTOKEN-1, SRF-SEALDESTINATION-1, SRF-SEARCHKINDSHAPE-1, SRF-SERVEREADS-1, SRF-SERVINGDEFAULTS-1,
+SRF-SETCREATEERROR-1, SRF-SETUPHOST-1, SRF-SHADOWABSENTSETTLE-1, SRF-SHADOWADDRESSUPSTREAM-1, SRF-SHADOWBATCHFIRSTPASS-1,
+SRF-SHADOWBATCHROUNDS-1, SRF-SHADOWCHECKAUDIT-1, SRF-SHADOWCHECKWORDS-1, SRF-SHADOWCONFIGBATCH-1, SRF-SHADOWCONFIRMCHANGE-1,
+SRF-SHADOWCOUNT-1, SRF-SHADOWCREATEDREMOTE-1, SRF-SHADOWCREDEVIDENCE-1, SRF-SHADOWDECIDED-1, SRF-SHADOWEDWORDS-1,
+SRF-SHADOWFILLDISABLED-1, SRF-SHADOWFILLOUTCOME-1, SRF-SHADOWFILLSHARE-1, SRF-SHADOWFORBIDDEN-1, SRF-SHADOWINDEXAGE-1,
+SRF-SHADOWLATEINDEX-1, SRF-SHADOWLOSTINDEX-1, SRF-SHADOWOLDEVIDENCE-1, SRF-SHADOWSERVEDNOBODY-1, SRF-SHADOWSETSVERSION-1,
+SRF-SHADOWSTALEINDEX-1, SRF-SHADOWTWOCHANGES-1, SRF-SHAREDREFERENCE-1, SRF-SHAREHOLDERS-1, SRF-SIGFETCHLONGPATH-1,
+SRF-SIGHINTSAME-1, SRF-SIGNOFFKEYS-1, SRF-SIGRECHECK-1, SRF-SIGSTOREANCHORNAME-1, SRF-SIMILARTABS-1, SRF-SINGLEPATHREADLOCK-1,
+SRF-SPECTYPES-1, SRF-SPECVALUESDRIFT-1, SRF-SPELLEDCLAIM-1, SRF-SPELLEDTESTS-1, SRF-SPLITATTEMPT-1, SRF-SPOOLRESERVE-1,
+SRF-SPOOLSHAREFIRST-1, SRF-SPOOLWHO-1, SRF-STAGEBINARY-1, SRF-STAGEDDEADLINE-1, SRF-STAGEDENCODED-1, SRF-STAGEDPACE-1,
+SRF-STAGEDPARTS-1, SRF-STAGEDREFUSAL-1, SRF-STAGEDSETTLE-1, SRF-STARCLAIMCOST-1, SRF-STOREDKEYSRECHECK-1, SRF-STREAMDEADLINE-1,
+SRF-STUBLENGTH-1, SRF-SWITCHONRETIRED-1, SRF-TERMSEVENTKEEP-1, SRF-TESTOFFERKEY-1, SRF-TESTSUMMARYWRAP-1, SRF-TESTWAITS-2,
+SRF-TFBACKGROUNDREASK-1, SRF-TFDOCSFILL-1, SRF-TFLOGINFOLD-1, SRF-TFNOPACE-1, SRF-TFPROVISIONERS-1, SRF-TFSHADOWLATE-1,
+SRF-TFSTOREDGRANT-1, SRF-TOKENHASHDUP-1, SRF-TOKENREPLICA-1, SRF-TOKENTYPESEMPTY-1, SRF-TRASHFILESLINE-1,
+SRF-TROUBLESHOOTSPLIT-1, SRF-TRUSTFLOORRESTORE-1, SRF-TRUSTREFRESHRETRY-1, SRF-TRUSTRELEASEEVENT-1, SRF-TRUSTROOTRESTORE-1,
+SRF-TXEOFRETRY-1, SRF-UPLOADBRIEFLY-1, SRF-UPSTREAMKEYSRECHECK-1, SRF-V2FEEDPAGES-1, SRF-VALIDATORRULE-1, SRF-VERIFIERNOTEDE-1,
+SRF-VIRTDELETEWORDS-1, SRF-VIRTEXCLUDETERM-1, SRF-VIRTUALDIGESTHELD-1, SRF-VIRTUALNAMES-1, SRF-VIRTUALQUEUE-1,
+SRF-VSXVERSIONSSHAPE-1, SRF-VULNCLAIM-1, SRF-WAITONTESTS-1, SRF-WEBAUDIT-1, SRF-WRITECLASSFORMATS-1, SRF-WRITEHOLDSREPO-1,
+SRF-WRITEWATCHRACE-1, SRF-YAMLDIRECT-1, SRF-ZIPOPENDEADLINE-1 and SRF-ZIPREADONCE-1. Each joins the bundle or the package whose
+files it changes. SRF-APKRESTORERACE-1 is read again before anything is built; SRF-GOSUMPROOFS-1, SRF-SCRIPTRULE-1,
+SRF-LINKSOFREPO-1 and SRF-SHADOWDECIDED-1 are features; whether each is built is decided by the
+[decision pipeline](../decision-pipeline.md). SRF-COPYDEPLOY-1, SRF-COPYCONFIRM-1 and SRF-RESTORECLAIM-1 are free to start,
+since SRF-COPYFIRSTPUBLISH-1 has landed; SRF-MAVENENTRIES-1 follows SRF-ENTRIESMEASURE-1; SRF-SPARSECHECK-1, SRF-GEMEMPTYINFO-1,
+SRF-SLOTQUEUEORDER-1, SRF-MOUNTAUDIT-1, SRF-RPMREVISIONBACK-1, SRF-VIRTUALNAMES-1, SRF-TOKENREPLICA-1, SRF-SIGNOFFKEYS-1,
+SRF-KEYGENBOUND-1, SRF-SAMECREDENTIAL-1, SRF-REPLAYAGAIN-1, SRF-RECOVERABLEPOINT-1, SRF-LATEACCOUNT-1, SRF-FLUTTERRULES-1,
+SRF-TERMSEVENTKEEP-1, SRF-SHADOWFILLSHARE-1, SRF-MEMBERADDEDFEED-1, SRF-RENDITIONWEIGHT-1, SRF-RENDITIONMIDDLE-1,
+SRF-RELOADIDLE-1, SRF-ICONFONTSHIFT-1, SRF-RPMKEPTCUT-1, SRF-SPELLEDCLAIM-1, SRF-VIRTEXCLUDETERM-1, SRF-SHADOWLATEINDEX-1,
+SRF-SPOOLRESERVE-1, SRF-PARTFOLLOWS-1, SRF-BESIDEWHOLESTAGE-1, SRF-CONDANAMEDSUBDIRS-1, SRF-APKUNKNOWNTREE-1,
+SRF-SHADOWABSENTSETTLE-1, SRF-SHADOWSETSVERSION-1, SRF-REPLAYSETTINGLAST-1, SRF-MIRRORNOLIST-1, SRF-RENDITIONSHARE-1,
+SRF-CONDAFILTERREV-1, SRF-CONDASUBDIR404-1, SRF-CONDAMERGEPACE-1, SRF-CONDACOPYSHARDS-1, SRF-CONDACOPYORDER-1,
+SRF-VALIDATORRULE-1, SRF-SHADOWCONFIGBATCH-1, SRF-BADGEENDDATE-1, SRF-TRUSTREFRESHRETRY-1, SRF-SHADOWTWOCHANGES-1,
+SRF-SHADOWCONFIRMCHANGE-1, SRF-ADDRREVALIDATE-1, SRF-SHADOWCREDEVIDENCE-1, SRF-SHADOWINDEXAGE-1, SRF-SHADOWFILLOUTCOME-1,
+SRF-PASSROWHELD-1, SRF-SEALDESTINATION-1, SRF-SHAREHOLDERS-1, SRF-ATTACHKEYSRECHECK-1, SRF-BASTIONSCRIPTTEXT-1,
+SRF-RULESCHANGEVERSION-1 and SRF-SINGLEPATHREADLOCK-1 are decided first, and SRF-ZIPMEMBERKINDS-1 follows the first of them;
+SRF-ZSTDPICKLE-1 is left until a real tool writes such a file, SRF-CRANLONGPATH-1 until a real package has such a path,
+SRF-GEMUNYANKONE-1 until somebody needs it, and SRF-SYNCRUNTWICE-1, SRF-HEXPROBETWICE-1, SRF-STARCLAIMCOST-1 and
+SRF-CONDAMERGECOUNT-1 are left; and SRF-CLEANFAILED-1 and SRF-AUDITCOPIED-1 are decided by the
+[decision pipeline](../decision-pipeline.md). The sizes of the rows 499 to 934 are estimates of the development agent.
 
 **The deciding round of 2026-12-26 is through.** Its 17 rows became packages with a frame, some of them one package together,
 and one test from a sample that was found; no question of it holds a package back. Ten of them landed with chain 41, five with
 chain 42, SRF-GOCOPYLOOKUP-1 with chain 43 and SRF-ARRIVINGHOLD-1 with chain 44. SRF-INSTALLSCRIPTS-1, SRF-INSTALLSCRIPTS-6 and
-SRF-INSTALLSCRIPTS-2 land with chain 66, SRF-INSTALLSCRIPTS-3 is in work, then come SRF-INSTALLSCRIPTS-4 and
+SRF-INSTALLSCRIPTS-2 landed with chain 66, SRF-INSTALLSCRIPTS-3 is built and being completed, then come SRF-INSTALLSCRIPTS-4 and
 SRF-INSTALLSCRIPTS-5. The migration of a package gets its number at its landing. The 30 headings of open gaps that nobody had
 triaged [were read on 2026-12-26](gaps-plan.md#the-30-headings-triaged-on-2026-12-26); no question for the owner came of them.
 GAP-53 was decided on 2026-12-28, in two parts; the first landed with chain 61 and the second with chain 64.
@@ -1070,12 +1079,12 @@ GAP-53 was decided on 2026-12-28, in two parts; the first landed with chain 61 a
 **Decided on 2026-12-28.** Nine more rows have a frame, and no question of them waits for the owner. SRF-IDEMPOTENTLOCKWAIT-1
 landed with chain 51. SRF-DEBFLOORURL-1, SRF-CANCELCAUSECIRCUIT-1, SRF-SHADOWTOKENRETRY-1, SRF-FLUSHORDER-2, SRF-LOCKWAITWORDS-1
 with SRF-TIMEOUTSENTENCES-1, and SRF-FEEDLOOKBACK-1 landed with chain 52. SRF-BADGEEXPIRED-1 landed with chain 65, and
-SRF-REPOSAVEGATE-1, the last of them, lands with chain 66. Five rows of the bundle CLAIMS got theirs the same day and landed
+SRF-REPOSAVEGATE-1, the last of them, landed with chain 66. Five rows of the bundle CLAIMS got theirs the same day and landed
 with chain 57: SRF-CLAIMSCAN-1, SRF-CLAIMREPLAY-1, in which SRF-CLAIMESCAPE-1 is built, SRF-CLAIMREMOVE-1 and SRF-REPLAY-1.
 SRF-REPLAY-1 is wider than it was reported, since the first replay too can switch an object off that was narrowed twice shortly
 before the restore point. The update rule of the journal has a new outcome for it: an object that already holds nothing beyond
 the recorded state is `already in effect`, and a trust anchor counts by the material it stores (R-HA-054, R-SIG-041).
-SRF-ANCHORJOURNAL-1 got its frame that day too and lands with chain 66. SRF-NODESETUPHANG-1, found in chain 56's push run, was
+SRF-ANCHORJOURNAL-1 got its frame that day too and landed with chain 66. SRF-NODESETUPHANG-1, found in chain 56's push run, was
 decided the same day as a package of its own before SRF-JOBBOUNDS-2, and landed with chain 58: the npm cache is restored in a
 step of its own, which has a bound and cannot end the job (Q-ARCH-72460). SRF-RANGESTAGED-1 and SRF-RANGEOTHERREPLICA-1, the
 rest of GAP-47, got theirs that day as well; the first landed with chain 61, together with SRF-WINDOWSHARE-1, which ends the
@@ -1088,10 +1097,12 @@ decided, which landed with chain 62; SRF-COVERFLAKE-1 and, on GAP-20b and one af
 SRF-SHADOWDOUBT-1, SRF-APKSHADOWDIR-1, SRF-SHADOWRESTORE-1, SRF-APKSHADOWDIR-2 and SRF-SHADOWHELDMEMBER-1, which landed with
 chain 63; SRF-CONDABUILTCHOICE-1, which landed with GAP-53b, with chain 64; SRF-RELOADSETTLE-1, SRF-SHADOWCONFIGSETS-1 and, on
 the latter, SRF-SHADOWVIRTUALENABLE-1, which landed with chain 65; and, on these, SRF-SHADOWCONFIGSTORED-1,
-SRF-CLIENTCREDVERSION-1 and SRF-SHADOWADDRESSCHANGE-1, which are built and wait, then SRF-SHADOWOLDEVIDENCE-1 and
-SRF-SHADOWFILLDISABLED-1, one after the other. The same day SRF-SETTINGSREADERS-1, SRF-DELETELATEOWNER-1 with SRF-OWNERADDLATE-1
-behind it, SRF-BATCHLOCKORDER-1, SRF-RECONCILEPLANLOCK-1, SRF-SWEEPRETENTIONREAD-1 and SRF-UPSTREAMKEYSRECHECK-1 were decided
-beside SRF-REPOSAVEGATE-1, and SRF-TRUSTROOTRESTORE-1 beside SRF-ANCHORJOURNAL-1.
+SRF-CLIENTCREDVERSION-1 and SRF-SHADOWADDRESSCHANGE-1, which land with chain 67, then SRF-SHADOWOLDEVIDENCE-1, which is in work,
+and SRF-SHADOWFILLDISABLED-1 behind it. The same day SRF-SETTINGSREADERS-1, SRF-DELETELATEOWNER-1 with SRF-OWNERADDLATE-1 behind
+it, SRF-BATCHLOCKORDER-1, SRF-RECONCILEPLANLOCK-1, SRF-SWEEPRETENTIONREAD-1 and SRF-UPSTREAMKEYSRECHECK-1 were decided beside
+SRF-REPOSAVEGATE-1, and SRF-TRUSTROOTRESTORE-1 with SRF-TRUSTFLOORRESTORE-1 beside SRF-ANCHORJOURNAL-1. Of these
+SRF-SETTINGSREADERS-1, SRF-RECONCILEPLANLOCK-1 and SRF-SWEEPRETENTIONREAD-1 land with chain 67. SRF-RPMHEADERREAL-1 was decided
+that day too, behind SRF-INSTALLSCRIPTS-3.
 
 **Eight remarks need no work.** The replaced list of a Conda package stays stored for seven days, which the channel protocol
 asks for (Q-CONDA-36). A failed build of a virtual Conda index is run again, which is the job's retry. Old release dates in the
@@ -1809,7 +1820,7 @@ H-486 says what that tells. A row whose column "After" says "its decision" waits
 | SRF-CACHEBUDGETS-1 | Three registered caches of 32 MiB are in the guard's count and in neither of the two (Q-HA-508). SRF-FORMATCACHE-1 added its own budget to both and left these three. |
 | SRF-AGENTREPLYSIZE-1 | An answer with many tool results and an action of the interface may pass what the browser may send back. Traced first. |
 | SRF-COUNTTARGZ-1 | Code without a caller. |
-| SRF-GOSUMPROOFS-1 | A feature, not a defect: the owner's to ask for. |
+| SRF-GOSUMPROOFS-1 | A feature, not a defect: whether it is built is decided by the [decision pipeline](../decision-pipeline.md). |
 | SRF-HEXSENTENCE-1 | `internal/formats/hex/fill.go` joins the bound's sentence and the next one, and a full stop can be missing between them. |
 | SRF-ROLEDASH-1 | The role's display name, `internal/formats/ansible`. |
 | SRF-LOGINSTAMP-1 | `CLILoginEnd` of `login.sql` sets `now()` and takes `created_at` as the two beside it do (Q-AUTH-701; no effect on security was seen). |
@@ -1902,13 +1913,13 @@ H-486 says what that tells. A row whose column "After" says "its decision" waits
 | SRF-LINKREPLACEDTEXT-1 | Docs only. The stored file goes, and a link to it with it. That is accepted; the page names it. |
 | SRF-HFMOVEDREFS-1 | The answer may show the upstream's refusal instead (Q-HF-7510). |
 | SRF-HFMOVEDSHOWN-1 | UI. The page of a package stored before its rename does not say that it moved, and a bulk download started by a former name ends each row with the sentence on the move. Rendered and looked at. |
-| SRF-INSTALLSCRIPTS-3 | Decided by the deciding agent on 2026-12-26. The third of the six. Its builder reads the numbers of the tags in the format's own documentation or in a real header. The third, the fourth and the fifth land one after another. A UI change. It also completes the shared part that SRF-INSTALLSCRIPTS-2 built, before a format hands it names of the package's own: a script's name and interpreter follow the rule of its text for bidirectional and control characters, the scripts of one file have a bound together, with the count of what was left out, a copy sets the rows when it is stored, and a version says that it runs code only once each of its files was read. In work. |
+| SRF-INSTALLSCRIPTS-3 | Decided by the deciding agent on 2026-12-26. The third of the six. Its builder reads the numbers of the tags in the format's own documentation or in a real header. The third, the fourth and the fifth land one after another. A UI change. It also completes the shared part that SRF-INSTALLSCRIPTS-2 built, before a format hands it names of the package's own: a script's name and interpreter follow the rule of its text for bidirectional and control characters, the scripts of one file have a bound together, with the count of what was left out, a copy sets the rows when it is stored, and a version says that it runs code only once each of its files was read. Built, and being completed. |
 | SRF-INSTALLSCRIPTS-4 | Decided by the deciding agent on 2026-12-26. The fourth of the six, size S to M. They are read when a file comes in, and not kept. A UI change. |
 | SRF-INSTALLSCRIPTS-5 | Decided by the deciding agent on 2026-12-26. The fifth of the six, size M to L. How many real packages have them was not measured. A UI change. |
 | SRF-DEBTEXTCONTROLS-1 | Both keep the controls that GAP-98 leaves out of a script's text. The same rule is used for them. |
 | SRF-DEBDESCRIBEBOUND-1 | The task `deb-remote-describe` reads with the shared default of 10,000 entries, not with the format's 1,000. |
 | SRF-DEBCONTENTSPAGE-1 | The answer on a file's contents carries them with each page. |
-| SRF-SCRIPTRULE-1 | A feature, not a defect: the owner's to ask for. |
+| SRF-SCRIPTRULE-1 | A feature, not a defect: whether it is built is decided by the [decision pipeline](../decision-pipeline.md). |
 | SRF-ENTRIESMEASURE-1 | Decided by the owner on 2026-12-26 ([decisions.md](../decisions.md#2026-12-26--a-contact-address-may-go-with-every-measurement-at-a-public-registry)): a measurement at a public registry may send a contact address. A few read requests that the brief names, never an install. It is run once and its numbers are written down; they set the bounds of the three formats, and SRF-MAVENENTRIES-1 follows it. It waits until the owner has set the contact in the environment variable `QUADER_MEASURE_CONTACT`. |
 | SRF-CONANPINCHECK-1 | Tiny. `test/e2e/conanclients/check-pins.mjs` looks for `--require-hashes` anywhere in the Dockerfile, so a comment that names it is enough; the check of the Ansible images looks at the `pip install` line. |
 | SRF-MANUALLIMITS-1 | Docs only, with the bundle MANUAL. `docs/manual/formats/apt-packages.md` and `docs/manual/formats/npm.md` stand at their 1,500 words and `docs/manual/use/packages.md` at its limit. Each is shortened or split, and no rule is loosened. Two facts go back: what the result of a Debian upload shows, and what the page of an image does with an image of commit tags alone. It holds what was reported as SRF-APTMANUAL-1. The page on malware scanning is at its bound too, so SRF-SCANZIPLOCAL-1 added no sentence to it. With chain 37 the pages `docs/manual/formats/rpm.md` and `docs/manual/security/signatures.md` stand at their bounds as well, and with chain 41 `docs/manual/operate/troubleshooting.md` and `docs/manual/administer/repositories.md`: the first is split before another package adds a row to it. |
@@ -1937,8 +1948,8 @@ H-486 says what that tells. A row whose column "After" says "its decision" waits
 | SRF-BASTIONSIMILAR-1 | GAP-67a gave every search of the main installation the similar names; the searches a Bastion answers by itself were left as they are. It takes the rule as GAP-67b left it: a word one edit away, or with two letters swapped, is similar too ([Q-API-13410](../../spec/api-and-ui.md#q-api-13410--a-word-one-edit-away-is-found-by-an-edit-distance-beside-the-trigrams)). |
 | SRF-SPARSECHECK-1 | To be decided first. Some are not checkable today, also where what passes the bound is harmless test data (seen again in SRF-SCANBROKENINNER-1's measurement). It is a bound (R-MAL-008), and the limits are the owner's (Q-MAL-10): what can be done within them is read first, and a wider one is his to choose. SRF-ZIPMEMBERKINDS-1 waits for the answer. |
 | SRF-AUTOCLAIMEVAL-1 | A claim somebody sets queues the evaluation, one that a first publish sets does not. A test shows the state first. Not beside SRF-MARKENDEVAL-1, which queues the same evaluation. GAP-91 landed without it (chain 57), and its statements are the ones to use. With it: `docs/security/vulnerability-scanning.md` says of every claim that is added what holds only for one somebody sets. |
-| SRF-CLEANFAILED-1 | A question for the owner (Q-MAL-15, [open.md](../open.md#4--waiting-for-the-owner)); nothing is built before his answer. It is another case than SRF-FAILEDOVERINFECTED-1's. |
-| SRF-AUDITCOPIED-1 | A question for the owner, who decided the rule of the audits (Q-VULN-301, [open.md](../open.md#4--waiting-for-the-owner)). SRF-COPYFINDINGS-1, landed with chain 41, changed the findings and left the audits as they are. |
+| SRF-CLEANFAILED-1 | An open question (Q-MAL-15, [open.md](../open.md#4--waiting-for-the-owner)), decided by the [decision pipeline](../decision-pipeline.md); nothing is built before the verdict. It is another case than SRF-FAILEDOVERINFECTED-1's. |
+| SRF-AUDITCOPIED-1 | An open question beside the rule of the audits the owner decided (Q-VULN-301, [open.md](../open.md#4--waiting-for-the-owner)), decided by the [decision pipeline](../decision-pipeline.md). SRF-COPYFINDINGS-1, landed with chain 41, changed the findings and left the audits as they are. |
 | SRF-DEBARCHIVECHOICE-1 | It sets what such a remote needs: the address, the keys and the two settings for expired keys and expired releases, which both exist since SRF-DEBVALIDUNTIL-1. With it: the connection test asks for a suite's release also at an archive's own address, for example the first of `deb.mirror.suites`; today it does so only with the presets that name a suite, so for an archive the administrator learns of the setting from the first refused fetch (found by SRF-DEBVALIDUNTIL-1's builder). A UI change. |
 | SRF-MAVENPROCESSORS-1 | Such a processor runs while a project that depends on it is built. Not traced; the form is that of SRF-INSTALLSCRIPTS-1. A UI change. |
 | SRF-TFPROVISIONERS-1 | They run commands when the module is applied. Not traced; the form is that of SRF-INSTALLSCRIPTS-1. A UI change. |
@@ -2091,7 +2102,7 @@ H-486 says what that tells. A row whose column "After" says "its decision" waits
 | SRF-LINKEXAMPLEWORDS-1 | Texts and a test row only: Q-NPM-55, a comment in `internal/formats/ansible/collection/archive.go` and a row of `module_links_test.go`. Whether they change is settled first. |
 | SRF-LINKTARGETFORM-1 | Reading first: which spellings of a target count as absolute (Q-ARCH-56650). No package of the census holds one. |
 | SRF-LASTWEEKTWICE-1 | In English the label and the relative time together read "last last week". Both languages are read, rendered and looked at. |
-| SRF-LINKSOFREPO-1 | The API lists them; no screen does. A feature, his to ask for. |
+| SRF-LINKSOFREPO-1 | The API lists them; no screen does. A feature: whether it is built is decided by the [decision pipeline](../decision-pipeline.md). |
 | SRF-LINKDELETEDORDER-1 | A link whose file went without the hooks of a deletion shows "File deleted" and is sorted with the links nobody revoked. |
 | SRF-RETRYSPENT-1 | An OCI push answers `500` there, where a `503` a client repeats fits. Read in the code, not run. The other writes through the same helper are read with it. |
 | SRF-CONDAMERGECOUNT-1 | The job that builds an index logs them since the bundle CONDA (chain 59, R-CONDA-018). A merge at a request logs nothing, by choice: every such request would write the line. Left unless a metric is wanted. |
@@ -2198,8 +2209,6 @@ H-486 says what that tells. A row whose column "After" says "its decision" waits
 | SRF-BOUNDENDPOLL-1 | A part's own fetch at the end of the wait takes its slot first and then waits for the writer (R-STOR-118). |
 | SRF-FLIGHTREADS-1 | The marks of the lock are read with two reads. With it, looked at: a request can wait through several fetches whose first requests are each refused for themselves. |
 | SRF-TROUBLESHOOTSPLIT-1 | It stands at its word bound. The sentence that an answer Quader repeats says how long that lasts gave way and comes back with it. |
-| SRF-SHADOWCONFIGSTORED-1 | Decided on 2026-12-29. Every road of the check asks a remote as it is stored and switched on, or not at all; what a remote that is not asked has stored is not read either. Today the formats with a package document are asked with the settings the change is about to store and the secrets that are stored. It changes `H-10`. It also brings the tests of a first upload beside a virtual repository that is being switched on, and of the answer for a remote that is not asked. No migration, no screen. Built, waiting. |
-| SRF-SHADOWADDRESSCHANGE-1 | Decided on 2026-12-29. Another address of a remote that takes part in a virtual repository asks for the confirmation of every name held in front of it, each listed as not checked. Today such a change asks nothing. No migration; one sentence of the dialog, rendered and looked at. One question to it stands in [open.md](../open.md#4--waiting-for-the-owner) and holds nothing back. A confirmation holds for the address it was given for. Built, waiting. |
 | SRF-CONDANAMEDSUBDIRS-1 | A first upload is then compared with those. It would end `H-5208`, and it narrows `H-4110`. |
 | SRF-APKUNKNOWNTREE-1 | The connection test says that neither default folder exists there, takes the tree's folders and reads the first of them (`H-4036`). |
 | SRF-SHADOWABSENTSETTLE-1 | A unit test on the host's fake clock comes first; it shows what the notes of Q-REPO-8170 and Q-REPO-8240 leave to do. |
@@ -2232,25 +2241,23 @@ H-486 says what that tells. A row whose column "After" says "its decision" waits
 | SRF-GEMMEMBERTESTS-1 | Not held by a test: a member whose lifecycle is not active, a member that joins and is appended, and a build that fails after a member left. No page says that every caller stays filtered, and the files of the full index stay `404`, for as long as that build fails. |
 | SRF-SHADOWCONFIGBATCH-1 | Today the format is asked name by name, within the time the change has. One question for many names changes the format contract. |
 | SRF-SHADOWCHECKAUDIT-1 | A fetch that the check of a configuration change asks for is recorded as the mirror's own, and nothing in the record names the change. |
-| SRF-SHADOWOLDEVIDENCE-1 | Decided on 2026-12-29. After such a change the check first reads what was stored from the upstream before. Another upstream address drops the stored indexes of the six formats that read an upstream's names from an index, and a fetch that was sent to the address before stores nothing. No migration, no screen. |
+| SRF-SHADOWOLDEVIDENCE-1 | Decided on 2026-12-29. After such a change the check first reads what was stored from the upstream before. Another upstream address drops the stored indexes of the six formats that read an upstream's names from an index, and a fetch that was sent to the address before stores nothing. No migration, no screen. In work. |
 | SRF-SHADOWADDRESSUPSTREAM-1 | Today they ask nothing. Their confirmation holds for the address it was given for, as that of SRF-SHADOWADDRESSCHANGE-1 does. |
 | SRF-SHADOWBATCHROUNDS-1 | When three entries of one batch need a confirmation, the third is never asked about. |
-| SRF-SHADOWDECIDED-1 | Only if the owner wants fewer questions: a name confirmed once would not be asked about again. |
+| SRF-SHADOWDECIDED-1 | A name confirmed once would not be asked about again. A feature: whether it is built is decided by the [decision pipeline](../decision-pipeline.md). |
 | SRF-LIMITNOTESLANG-1 | The migrations store them in English, so they read English in the German UI. |
 | SRF-RENDERPASSSIGNIN-1 | A pass over every screen runs on one sign-in. A screen that asks for a fresh one is answered `401` when it comes late in the pass, and renders when it is taken alone. Test tooling alone. |
 | SRF-SHADOWBATCHFIRSTPASS-1 | A batch that a later entry refuses has asked for the entry before it by then, and stored the lists it found. A first pass over the refusals that need no question would come before the asking, and no confirmation would be asked for in front of a refused entry. |
 | SRF-BLOCKEDUNKNOWNKEY-1 | Its details say so, though no key has checked it. A text of the UI, rendered and looked at. |
 | SRF-BADGEENDDATE-1 | A kept status badge and a Bastion's catalogue say it from their next hourly run (Q-SIG-8370), and the manual says so of the badge. It is weighed first whether it has to be sooner. |
 | SRF-SHADOWSERVEDNOBODY-1 | They speak of names other members answer for than today, which fits neither a virtual repository that was switched off, which answered nobody, nor a new upstream address, for which the dialog's title, its first sentence and its button have no words of their own. Texts of the error catalogue and of the UI, rendered and looked at. Not beside SRF-SHADOWCHECKWORDS-1, which changes another text of the same check. |
-| SRF-CLIENTCREDVERSION-1 | Decided on 2026-12-29. The address, the settings and the credentials a client is built from belong to one version of the remote's configuration, and a build for another version is refused. A download in the moment the settings are saved can answer 503 once and is sent again; a mirror pass goes on with the stored settings. No migration, no screen. Built, waiting. |
 | SRF-SHADOWFILLDISABLED-1 | Decided on 2026-12-29. The index is read by a job, and a job may not fetch for a disabled remote, so each try says that the names were not checked in time. The change that enables the remote lets the job run for the stored configuration, for a bounded time. One table that no backup holds. |
-| SRF-SETTINGSREADERS-1 | Decided on 2026-12-29. A unit test holds the list of these queries, each with its kind, and fails for one that is not in it. Built, waiting. |
-| SRF-DELETELATEOWNER-1 | Decided on 2026-12-29. The rows are inert. They are cleared after the repository's row is gone, when every write into the repository has ended. In work. |
-| SRF-OWNERADDLATE-1 | Decided on 2026-12-29. Adding an owner holds the repository's row first, and answers as where there is no ownership when the row is gone. A comment that names the former lock goes with it. |
-| SRF-BATCHLOCKORDER-1 | Decided on 2026-12-29. One pass over the entries takes the locks in id order. An update of a local RPM or Debian repository stays outside it and takes its row in its turn. |
-| SRF-TRUSTROOTRESTORE-1 | Decided on 2026-12-29. A refresh that takes something away is journaled, and the replay holds the restored root out of use until a refresh has succeeded or a release ships that state. A migration of two columns and one line on a page of the admin area. In work. |
-| SRF-TRUSTFLOORRESTORE-1 | The backup's version numbers come back with it. Whether the journaled version becomes the lower bound is settled first. |
-| SRF-TRUSTREFRESHRETRY-1 | It waits for its next slot today. Whether a root that is held out of use is refreshed on the job's own backoff is settled first. |
+| SRF-DELETELATEOWNER-1 | Decided on 2026-12-29. The rows are inert. They are cleared after the repository's row is gone, when every write into the repository has ended. Built, waiting. |
+| SRF-OWNERADDLATE-1 | Decided on 2026-12-29. Adding an owner and removing one hold the repository's row first, by the hold a write takes, and answer as where there is no ownership when the row is gone. A comment that names the former lock goes with it. |
+| SRF-BATCHLOCKORDER-1 | Decided on 2026-12-29. One pass over the entries takes the locks in id order. An update of a local RPM or Debian repository stays outside it and takes its row in its turn. An entry takes no lock the pass did not take; where a change beside it moved what it needs, the batch is run again, three times at most, and then answers 503 with nothing stored. |
+| SRF-TRUSTROOTRESTORE-1 | Decided on 2026-12-29. A refresh that takes something away is journaled, and the replay holds the restored root out of use until a refresh has succeeded or a release ships that state. A migration of two columns and one line on a page of the admin area. Built, waiting. |
+| SRF-TRUSTFLOORRESTORE-1 | Decided on 2026-12-29. The backup's version numbers come back with it. After a restore a refresh ends the hold only where what it leaves in use has reached the held state, and an entry of the journal that is older than the last successful refresh is already in effect. Not beside SRF-TRUSTRELEASEEVENT-1 or SRF-TRUSTREFRESHRETRY-1. |
+| SRF-TRUSTREFRESHRETRY-1 | It waits for its next slot today. Whether a root that is held out of use is refreshed on the job's own backoff is settled first, also where the backup itself held it so. With it: the page says that the refresh is switched off. |
 | SRF-ANCHORDECLAREDTEST-1 | The road from the Helm values to the store has no test of its own. |
 | SRF-ANCHORREPLAYSCOPE-1 | It names the anchor by its key alone, and two projects can use one key. Beside SRF-ANCHORLINE-1, which shortens the same line. |
 | SRF-ANCHORSIZEFORM-1 | The check at the save and the database's own may measure two forms of the same material. To read first. |
@@ -2261,8 +2268,8 @@ H-486 says what that tells. A row whose column "After" says "its decision" waits
 | SRF-SHADOWCREDEVIDENCE-1 | It needs a way to tell a credential that changed from one that was written again. |
 | SRF-SHADOWINDEXAGE-1 | A stored index answers however old it is. Whether a change of the configuration renews an expired one within the check's time is settled first. |
 | SRF-SHADOWFILLOUTCOME-1 | It says that the names were not checked in time, also where the upstream refused or the index could not be read. A UI change. |
-| SRF-PASSROWHELD-1 | A run keeps the patterns and limits it started with, and a pass keeps its cursor and the names it had read. Whether a changed address ends a pass at every step, and what it has to clear, is settled first. After SRF-CLIENTCREDVERSION-1, which writes the gap `H-5217`. |
-| SRF-SEALDESTINATION-1 | Its encryption would carry the host, so that it opens for no other. To weigh; not urgent once SRF-CLIENTCREDVERSION-1 has landed. |
+| SRF-PASSROWHELD-1 | A run keeps the patterns and limits it started with, and a pass keeps its cursor and the names it had read. Whether a changed address ends a pass at every step, and what it has to clear, is settled first. With no pass in progress, the next incremental pass begins at the place the last one had reached at the former address. Ends H-5217. |
+| SRF-SEALDESTINATION-1 | Its encryption would carry the host, so that it opens for no other. To weigh; not urgent since SRF-CLIENTCREDVERSION-1. |
 | SRF-FLIGHTFOLLOWERBUSY-1 | It answers 503 once, though it holds the stored version itself. |
 | SRF-CREDTIMESREAD-1 | Older. To read first. |
 | SRF-ADDRESSFORMKEPT-1 | Looked at first, since the dialog of that package tells the administrator to do these steps one after the other. |
@@ -2274,12 +2281,10 @@ H-486 says what that tells. A row whose column "After" says "its decision" waits
 | SRF-SAVEGATETESTS-1 | Three cases of the area `repository`, under two seconds together. |
 | SRF-SHAREHOLDERS-1 | Five transactions still hold the repository's row in a mode a save waits for. Whether each needs it is settled first. Beside SRF-LOCKWAITREST-1, which words such waits. |
 | SRF-IMAGESCOPEREAD-1 | Or H-5213 says that it does not. Older. |
-| SRF-EXPOSURELATERULE-1 | The rule goes with the repository, and the audit log misses the event of its deletion. Older. |
-| SRF-SWEEPRETENTIONREAD-1 | Decided on 2026-12-29. So does the clean-up of a remote's cache. Each transaction that removes shares the lock of the settings and reads the retention in its next statement; a run that finds it changed removes nothing more of that repository. No migration, no screen. |
-| SRF-RECONCILEPLANLOCK-1 | Decided on 2026-12-29. It plans, takes the locks of the rows in the plan, reads and plans again, and applies the second plan to the rows it holds. No migration, no screen. Not beside SRF-QUEUEBUSYWORDS-1. |
+| SRF-EXPOSURELATERULE-1 | The rule goes with the repository, and the audit log misses the event of its deletion, with its entry of the journal. Older. |
 | SRF-UPSTREAMKEYSRECHECK-1 | Decided on 2026-12-29. The signatures of that remote that found no key or did not match are due again, and the write of a verdict shares the lock of the settings. It replaces a sentence of Q-SIG-515 and narrows H-4580. No migration, no screen. Not beside SRF-SHADOWOLDEVIDENCE-1. |
 | SRF-EXAMINEDRETENTIONREAD-1 | It decides by what the run read at its start. |
-| SRF-OCIRETENTIONFIRSTSET-1 | The setting has no row until it is set for the first time, so there is nothing to lock. |
+| SRF-OCIRETENTIONFIRSTSET-1 | The setting has no row until it is set for the first time, so there is nothing to lock. Ends H-5221. |
 | SRF-PURGEUNRETIRE-1 | To read first. |
 | SRF-SWITCHONRETIRED-1 | It reads it before the lock today. |
 | SRF-ADDRESSDECLAREDACCOUNT-1 | It reads it before the lock today. |
@@ -2289,6 +2294,17 @@ H-486 says what that tells. A row whose column "After" says "its decision" waits
 | SRF-BASTIONSCRIPTTEXT-1 | The catalogue rewrites addresses to its own, in the text of a script too. Whether the text is left out of that is settled first. |
 | SRF-SCRIPTSREADTESTS-1 | It decides as the read of the version does. With it: the bound of `file` in the API description is applied by the handler too, and scripts that did not fit a Bastion's document are named as such in its state. |
 | SRF-CIRUNNUMBERS-1 | Two files of `test/e2e/typeahead` and a passage of `docs/developer/e2e.md`. Older. |
+| SRF-RPMHEADERREAL-1 | Decided on 2026-12-29. An entry that repeats another of the same type, count and data is read once; one that differs stays refused. A script's text has the bound of the header and none of its own, and a page names one that is too long to be shown. Today an upload of such a package is refused as `rpm_malformed`. Not beside SRF-RPMSCRIPTFLAGS-1. |
+| SRF-RPMSCRIPTFLAGS-1 | The header marks such a script, and the reader does not read the mark. |
+| SRF-RPMVERSIONFILES-1 | It grows with the number of the version's files. To read first. |
+| SRF-DEBFORGETORDER-1 | To read first. |
+| SRF-WRITEHOLDSREPO-1 | Today the upload of a Debian file and the removal of its repository take two rows in opposite orders; PostgreSQL ends such a cycle, and the write is run again. With it: the repository a write holds and the one its ownership names are read from two sources and not compared, which is read first. Older. |
+| SRF-RULESCHANGEVERSION-1 | Such a change names no version of the configuration, so a build of the stored version is refused too: a download can answer 503 once, and a run reads again. The event could carry the version. |
+| SRF-TRUSTRELEASEEVENT-1 | The event is written with its entry of the journal, and a Bastion's feed carries it. Not beside SRF-TRUSTFLOORRESTORE-1 or SRF-TRUSTREFRESHRETRY-1. |
+| SRF-REPLAYEVENTTABLE-1 | It has no rows for the events beside those of the trust anchors and the public roots. Documentation. |
+| SRF-SCANNERFIXEDSTORED-1 | Every update plans a write for it that changes nothing, takes its row and logs its key as written. |
+| SRF-SINGLEPATHREADLOCK-1 | Beyond SRF-SWITCHONRETIRED-1 and SRF-ADDRESSDECLAREDACCOUNT-1: the level, the clients, the account, and the address of a key the configuration does not declare. |
+| SRF-OCISETTINGWAITWORDS-1 | It can wait for one removal, and where the wait runs out it answers as a slow database does, not with the words of a change in progress. |
 
 Left as they are: the avatar removal without the role-holder guard (cosmetic, SR-001's builder); the links and memberships of
 the local administrator from before the fix, which have no effect any more; the NuGet symbol packages indexed before GAP-93,
@@ -2743,7 +2759,7 @@ What the landed builders leave to packages still in the queue; each goes into th
   SRF-DECODE-2 built.
 - **A test that bounds bytes or time** is run once as `make test` runs it, with the race detector and coverage: a bound
   SRF-NUGET-1's builder had measured without the race detector failed the lander's gate.
-- **A package that adds a section to `docs/developer/test-cost.md`:** the last one is section 499 (SRF-REPOSAVEGATE-1).
+- **A package that adds a section to `docs/developer/test-cost.md`:** the last one is section 505 (SRF-SHADOWADDRESSCHANGE-1).
 - **Every package that reads an upstream's document in `PrepareFill`:** it charges through the meter (`workmem.NewMeter`, `Add`,
   `Release`); since SRF-MEM-1 a fill's flight holds a ticket (`MemoryGuard.Flight`), so the charge counts. `rpmfile.Read`
   already uses the meter.
@@ -2835,10 +2851,11 @@ The four variants:
 
 ## For the owner
 
-No question holds a package of this plan back; five that came up on the way stand in
-[open.md](../open.md#4--waiting-for-the-owner) and are put to him one at a time. No preview waits for him: on 2026-12-27 he
-released every view until 2027-01-04 ([decisions.md](../decisions.md#2026-12-27--every-view-is-released-until-2027-01-04)). He
-answered the question on the contact address on 2026-12-26
+No question holds a package of this plan back. What comes up on the way is decided by the
+[decision pipeline](../decision-pipeline.md) since 2026-12-29 and reported to him; what only he can do or reverse stands in
+[open.md](../open.md#4--waiting-for-the-owner). No preview waits for him: on 2026-12-27 he released every view until 2027-01-04
+([decisions.md](../decisions.md#2026-12-27--every-view-is-released-until-2027-01-04)). He answered the question on the contact
+address on 2026-12-26
 ([decisions.md](../decisions.md#2026-12-26--a-contact-address-may-go-with-every-measurement-at-a-public-registry)). What was
 decided without him in the nights of 2026-12-25 and 2026-12-26 and since, and what he can reverse, stands in
 [open.md](../open.md#4--waiting-for-the-owner). By his word of 2026-12-24 ("Alles freigegeben, jetzt und in Zukunft für das

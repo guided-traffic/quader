@@ -17952,7 +17952,8 @@ note is elsewhere ([ha-and-helm.md](ha-and-helm.md) R-HA-054). **Applied in the 
 ### Q-REPO-8360 · A configuration change has the directories of the held names read, with the remote's stored settings
 
 Status: **Decided by the development agent** on 2026-12-29 (package SRF-SHADOWCONFIGSETS-1) — selected from the options below; it stands
-until the owner objects. **Built:** `ShadowAnswers` of [shadow_config.go](../../internal/virtual/shadow_config.go), `Held` of
+until the owner objects. That the index the check fetched is stored, also where the change is then not confirmed, was **decided by the
+owner** on 2026-12-29 ("Option a"). **Built:** `ShadowAnswers` of [shadow_config.go](../../internal/virtual/shadow_config.go), `Held` of
 [name_servers.go](../../internal/formathost/name_servers.go), `asStored` of [shadowing.go](../../internal/repository/shadowing.go). Tests:
 `TestR_REPO_048_AConfigurationChangeHasTheDirectoriesOfHeldNamesRead`,
 `TestR_REPO_048_AConfigurationChangeCountsADirectorysListsAmongItsProbes`, `TestR_REPO_048_ARemoteMemberIsAskedAsItIsStored`,

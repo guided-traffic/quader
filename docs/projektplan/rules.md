@@ -53,6 +53,8 @@ These go into every subagent's brief.
    `docs/security/`; the checklist of [formats.md](../developer/formats.md) names them), and a format a user can create has its manual
    page from its first package (the owner, 2026-12-20: "Es ist eine Pflichtaufgabe in jedem Feature oder Fix auch den docs-ordner und
    natürlich auch die docs ebenfalls zu aktualisieren. Sonst läuft und das alles aus einandern."; `TestR_UI_050` holds the page).
+   Documentation says what is, not what was: a closed finding or gap does not stay on a page, and git keeps the past (the owner,
+   2026-12-29: "Dokumentation vergangener Zustände erfolgt über Git, nicht die Doku.").
 7. **No shortcuts to green.** Never skip, disable or weaken a test or a check, never `--no-verify`. A red CI job may be re-run up
    to three times (`gh run rerun <run-id> --failed`, the owner, 2026-11-09); the red runs of a job that turned green are a
    finding in [open.md](open.md). A job still red after the third re-run is fixed at its cause. Local runs are not repeated until
@@ -215,19 +217,22 @@ landed like code (its blocks are inputs of tests). Nothing is landed into the ma
 
 ## 5 · Decisions and the owner's answers
 
-- **Open questions are decided by the development agent** (the owner, 2026-11-22: "Dokumentiere einfach alle Fragen und die von
-  dir gewählte Antwort als deine Antwort. Ändern tun wir es erst wenn mir etwas negativ auffällt."). The answer is the option the
-  agent holds best, not what is already built (the same evening: "Du hast bei allen deinen Fragen deinen Favoriten gewählt
-  richtig? Also nicht 'was schon gebaut wurde' sondern was du als beste option gewählt hättest wollen wir umsetzen."). It is
-  recorded as a decision block in the owning spec page (status "Decided by the development agent", options table, choice,
-  rationale, "it stands until the owner objects") with its row in [decisions.md](../decisions.md).
+- **Open questions are decided by the [decision pipeline](decision-pipeline.md)** and reported to him (the owner, 2026-12-29:
+  "Alles was noch offen entschieden werden muss, muss automatisch im Sinne des Produktes entschiedenen werden."). When he says
+  "Entscheidungspipeline", that page is meant: its stages, the yardstick and what follows a verdict. He changes an answer when
+  something strikes him (2026-11-22: "Dokumentiere einfach alle Fragen und die von dir gewählte Antwort als deine Antwort.
+  Ändern tun wir es erst wenn mir etwas negativ auffällt."). The answer is the best option for the product, not what is already
+  built (the same evening: "Du hast bei allen deinen Fragen deinen Favoriten gewählt richtig? Also nicht 'was schon gebaut
+  wurde' sondern was du als beste option gewählt hättest wollen wir umsetzen."). It is recorded as a decision block in the
+  owning spec page (status "Decided by the development agent", options table, choice, rationale, "it stands until the owner
+  objects") with its row in [decisions.md](../decisions.md).
 - **What he hears** (2026-11-22: "Ohh man, also diese zwei Sachen hätte ich sehr gerne gewusst, nicht die 24 anderen völlig
   irrelevanten."): an answer that changes what he chose or what is built, a correction of something he was told, what needs an act
   of his, and a deferral at the time it is taken. A question whose answer follows from the product's purpose or a rule he gave is
   never put to him (2026-12-02: "A, und wehe ich bekomme so ein KACK Frage nochmal die meine Zeit verschwendet").
-- **When a decision does go to him**, it is one at a time (his review of 2026-11-06): the options researched against `main`,
-  weighed, the recommendation marked with its reason; what depends on it is not built before the answer. A topic of many linked
-  decisions is worked out as an interactive page he answers in; "bitte auslesen" means read his answers back from it (2026-11-19).
+- **What only he can do or reverse still goes to him**, one at a time (his review of 2026-11-06): the options researched against
+  `main`, weighed, the recommendation marked with its reason; what depends on it is not built before the answer. "Bitte
+  auslesen" means that his answers are read back from the interactive page he gave them in (2026-11-19).
 - **His rule is built exactly as written** (the owner, 2026-11-29: "newUsersExternal ist eine absolute Schwachsinnsoption … Es
   wird genau so gebaut wie ich es damals geschrieben habe."): no setting, default or override he did not ask for. When a decision
   changes what an existing setting does, the setting stays and its default changes (2026-12-03: "Es gibt schon eine Option und du
@@ -240,7 +245,7 @@ landed like code (its blocks are inputs of tests). Nothing is landed into the ma
   today.
 - **A decision at one format holds for every format** (the owner, 2026-11-19: "Alles was wir hier für OCI besprechen gilt auch
   für alle anderen Registries die bereits gebaut sind und für zukünftige Registries."): it is specified for the format contract
-  and built for every format; a protocol that cannot do it comes back to him as a decision of its own.
+  and built for every format; a protocol that cannot do it is an open question of its own.
 - **Parked is not decided** (the owner, 2026-11-02: "das hier ist aber keine Bestätigung, dass das Feature auch umgesetzt werden
   soll."): an idea parked in [FULL.md](FULL.md) is a topic to discuss, at ⚪, never planned or built before he has discussed it.
 - **Check a claimed benefit against his constraints** (the owner, 2026-11-04: "Welchen Sinn macht diese Rolle? Hört sich künstlich
@@ -316,10 +321,17 @@ landed like code (its blocks are inputs of tests). Nothing is landed into the ma
   history). The next formats of [FULL.md](FULL.md) are planned and built in its order, each a phase of its own (its spec page
   written from [its catalog page](../features/formats/README.md), FULL.md 🟡 at start and 🟢 with evidence).
 - **The plan is kept current, always** (the owner, 2026-11-20: "halte bitte immer die docs/projektplan/promt.md auf Stand", that
-  file's open work now in [open.md](open.md); [promt.md](promt.md) is again the start of a session, references only): every decision of his, every landing, every start and end of a builder's work and every finding
-  goes into [open.md](open.md) in the same step, and what no longer holds is taken out in that step; closed items are deleted, not
-  collected ("Abgeschlossenes kann gelöscht werden", 2026-12-08). Anything untested or to refactor is one line there too; listing
-  starts nothing.
+  file's open work now in [open.md](open.md); [promt.md](promt.md) is again the start of a session, references only): every
+  decision of his, every landing, every start and end of a builder's work and every finding goes into [open.md](open.md) in the
+  same step, and what no longer holds is taken out in that step; closed items are deleted, not collected ("Abgeschlossenes kann
+  gelöscht werden", 2026-12-08). Anything untested or to refactor that is not mended in its package is one line there too;
+  listing starts nothing.
+- **What becomes a row of the queue** (the owner, 2026-12-29: "Option 2: Kleines wird im Paket mitgefixt. Ein Paket lässt nichts
+  liegen. Ein nur gelesener Fund braucht erst einen roten Test.",
+  [decisions.md](decisions.md#2026-12-29--what-becomes-a-row-of-the-queue)): a small find in a package's own files (words, a
+  test, documentation, hardening) is mended before the package lands and is no row. A package leaves nothing behind: what its
+  frame names is built, or the frame is cut smaller before the build. A find that rests on reading alone becomes a row only
+  after a failing test or a run shows it. A bug or a security find that is shown stays a row, whatever its weight.
 - **Nothing binding lives outside git** (the owner, 2026-12-08, before a week away from his office: "Leider haben wir einen Haufen
   lokale Memory-Files die du dir angelegt hast, einen .dev-Ordner der nicht eingecheckt wird und docs/projektplan ist auch nicht
   aufgeräumt. Du musst mir helfen, dass Repo so zu gestalten, dass ich über mein MacBook die Entwicklung fortsetzen kann."): a rule,

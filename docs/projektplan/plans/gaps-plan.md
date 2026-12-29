@@ -147,7 +147,8 @@ and H-5203, which left 1,155; chain 63 removes H-4143 and H-4144, narrows H-4036
 H-4591 and adds H-5204, H-5208 and H-5210, which left 1,156; chain 64 removes H-4102, narrows H-4044, H-4113 and H-4955 and,
 each with a new title, H-4130, H-4537 and H-4238, rewords H-4048, H-4100, H-4110, H-5156 and H-5208 and adds H-5207, which left
 1,156; chain 65 removes and adds none, narrows H-10, H-4036 and H-4110 and rewords H-1026, H-1175 and H-5204, which left 1,156;
-chain 66 removes none, extends H-3253 and adds H-5213, H-5214 and H-5218, which leaves 1,159.
+chain 66 removes none, extends H-3253 and adds H-5213, H-5214 and H-5218, which left 1,159; chain 67 removes none, amends H-10
+and H-1026 and adds H-5217 and H-5221, which leaves 1,161.
 
 **The packages:** other work has finished none of them. GAP-47 was taken over by SRF-RANGEWAIT-1, which landed with chain 38;
 its rest went into SRF-RANGESTAGED-1, which landed with chain 61, and SRF-RANGEOTHERREPLICA-1 with SRF-HOLDERPACE-1, which
@@ -174,12 +175,14 @@ lane, with this plan's packages alone:
 
 | Lane | Order |
 |---|---|
-| CI and tests | GAP-64, free to start |
+| CI and tests | GAP-64: its two tests are in work, its two measurements wait |
 | Malware, models, images, advisories | GAP-43b, a measurement that needs a quiet host |
 
-**In work:** none. GAP-43 counts as landed only with the measurement GAP-43b, which waits for a quiet host. GAP-64 waits for
-nothing. GAP-22b was started on 2026-12-27 and is not built, by the deciding agent's decision of that day
-([its row](#decided-by-the-development-agent)).
+**In work:** GAP-64a, the two tests of GAP-64 (the alert of the Sentinels in the nightly run, and Podman through a mirror with a
+path in the OCI set). GAP-43 counts as landed only with the measurement GAP-43b, which waits for a quiet host. GAP-64 counts as
+landed with both its parts: GAP-64b, the two measurements, waits for a quiet host too, and the one at the public registries for
+[the owner's contact](../open.md#4--waiting-for-the-owner). GAP-22b was started on 2026-12-27 and is not built, by the deciding
+agent's decision of that day ([its row](#decided-by-the-development-agent)).
 
 **Decided by the deciding agent on 2026-12-28:** the frames of GAP-91, GAP-92, GAP-93, GAP-94 and GAP-97; what each of those
 left says stands in [its section](#f--from-the-triage-of-2026-12-26), and no question of them waits for the owner. GAP-93
