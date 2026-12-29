@@ -22103,7 +22103,7 @@ export interface components {
             distTags: components["schemas"]["ExposureCheckTag"][];
             /** @description SHA-256 over the mode and the ID, revision and state of every stored rule of the endpoint for the repository; empty for an endpoint in mode `all` (R-EP-018). */
             exposureFingerprint: string;
-            /** @description `endpoint_not_in_rules_mode`, `stored_versions_not_listed` or `stored_versions_truncated`. */
+            /** @description `endpoint_not_in_rules_mode`, `stored_versions_not_listed`, `stored_versions_truncated`, or, for a virtual repository with a Docker Hub member (Q-OCI-29060), `official_image_only` (exposed as the official image, hidden in another member) or `official_image_hidden` (hidden as the official image, exposed in another member). */
             warnings: string[];
         };
         /** @description The packages that depend on a package (R-API-086), at most 50, and how many there are. */

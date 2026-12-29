@@ -36070,7 +36070,7 @@ large remote got `400`, and the time of a list grew with the versions it could n
 | A path glob (`*` within a segment, `**` as whole segments, `?`, escape) | SQL: over `/` and the path of the package's document from the format's rewrite rules; the format's case fold of paths as `lower()` |
 | A path glob of a format that states no rules for its documents' paths | Go, with the bound (every format of the product states them) |
 | A path pattern on a format whose packages have no document | SQL: fails closed as in Go (no path) |
-| Both spellings of an official Docker Hub image | SQL: the other spelling from the format's rules; Go where a format states none |
+| Both spellings of an official Docker Hub image | SQL: the other spelling from the format's rules, for the rows of the Docker Hub remote alone, read directly or through a virtual repository ([formats/oci.md](formats/oci.md#q-oci-29060--a-rule-of-a-virtual-repository-is-read-in-the-names-of-the-member-it-decides) Q-OCI-29060); Go where a format states none |
 | An exposure rule's version include and exclude globs | SQL, over the stored version |
 | An exposure rule with a version range, or one that does not admit pre-releases | Go, with the bound: the format's version order decides them |
 | A repository's include/exclude patterns whose subject is the path | Go, with the bound |

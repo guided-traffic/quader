@@ -21181,7 +21181,7 @@
     <unit id="ep.rule.delete.title">
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:199</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:523</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:527</note>
       </notes>
       <segment>
         <source>Delete rule <ph id="0" equiv="name" disp="rule.name"/>?</source>
@@ -21190,7 +21190,7 @@
     <unit id="ep.rule.delete.text">
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:201</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:525</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:529</note>
       </notes>
       <segment>
         <source>Content that only this rule exposes stops being retrievable on this endpoint.</source>
@@ -21199,7 +21199,7 @@
     <unit id="ep.rule.delete.confirm">
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:203</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:527</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:531</note>
       </notes>
       <segment>
         <source>Delete rule</source>
@@ -21208,7 +21208,7 @@
     <unit id="ep.rule.deleted">
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:209</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:533</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:537</note>
       </notes>
       <segment>
         <source>Rule <ph id="0" equiv="name" disp="rule.name"/> deleted.</source>
@@ -21374,7 +21374,7 @@
         <note category="location">src/app/features/endpoints/endpoint-model.ts:113</note>
         <note category="location">src/app/features/endpoints/exposure-rule-editor.html:342,343</note>
         <note category="location">src/app/features/endpoints/exposure-rule-editor.html:349</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:121</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:125</note>
       </notes>
       <segment>
         <source>Paths</source>
@@ -21384,7 +21384,7 @@
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-model.ts:115</note>
         <note category="location">src/app/features/endpoints/exposure-rule-editor.html:145,147</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:96</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:100</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -21403,7 +21403,7 @@
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-model.ts:123</note>
         <note category="location">src/app/features/endpoints/exposure-rule-editor.html:242,244</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:99</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:103</note>
       </notes>
       <segment>
         <source>Version range</source>
@@ -21485,7 +21485,7 @@
     <unit id="ep.field.name">
       <notes>
         <note category="location">src/app/features/endpoints/exposure-rule-editor.html:49,50</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:94</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:98</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -21510,7 +21510,7 @@
     <unit id="ep.field.repository">
       <notes>
         <note category="location">src/app/features/endpoints/exposure-rule-editor.html:83,85</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:95</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:99</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -21995,9 +21995,25 @@
         <source>The package has more stored versions than one check judges; the first 1000 are shown. Name the versions to test.</source>
       </segment>
     </unit>
+    <unit id="ep.warning.official-image-only">
+      <notes>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:88</note>
+      </notes>
+      <segment>
+        <source>Exposed only as the official image of the Docker Hub member. An image of this name in another member stays hidden: add the other spelling to expose it.</source>
+      </segment>
+    </unit>
+    <unit id="ep.warning.official-image-hidden">
+      <notes>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:90</note>
+      </notes>
+      <segment>
+        <source>Hidden as the official image of the Docker Hub member, because a rule excludes its other spelling. An image of this name in another member is exposed.</source>
+      </segment>
+    </unit>
     <unit id="ep.field.packages">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:97</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:101</note>
       </notes>
       <segment>
         <source>Package patterns</source>
@@ -22005,7 +22021,7 @@
     </unit>
     <unit id="ep.field.paths">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:98</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:102</note>
       </notes>
       <segment>
         <source>Path patterns</source>
@@ -22013,7 +22029,7 @@
     </unit>
     <unit id="ep.field.versions">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:100</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:104</note>
       </notes>
       <segment>
         <source>Versions</source>
@@ -22021,7 +22037,7 @@
     </unit>
     <unit id="ep.field.tags">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:101</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:105</note>
       </notes>
       <segment>
         <source>Tags</source>
@@ -22029,7 +22045,7 @@
     </unit>
     <unit id="ep.paths-help">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:120</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:124</note>
       </notes>
       <segment>
         <source>A path pattern names a package or a folder, never a version or a file of one. A pattern the format places inside a package is refused.</source>
@@ -22037,7 +22053,7 @@
     </unit>
     <unit id="ep.paths.refused">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:387</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:391</note>
       </notes>
       <segment>
         <source>A path pattern cannot narrow <ph id="0" equiv="repository" disp="repository"/>: its packages have no path of their own. A rule exposes it whole, so leave the paths empty.</source>
@@ -22045,7 +22061,7 @@
     </unit>
     <unit id="ep.save.diff.title">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:437</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:441</note>
       </notes>
       <segment>
         <source>Save changes to rule <ph id="0" equiv="name" disp="form.name"/>?</source>
@@ -22053,7 +22069,7 @@
     </unit>
     <unit id="ep.save.confirm">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:441</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:445</note>
       </notes>
       <segment>
         <source>Save</source>
@@ -22061,7 +22077,7 @@
     </unit>
     <unit id="ep.save.created">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:451</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:455</note>
       </notes>
       <segment>
         <source>Rule <ph id="0" equiv="name" disp="created.value.name"/> created.</source>
@@ -22069,8 +22085,8 @@
     </unit>
     <unit id="ep.save.saved">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:473</note>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:494</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:477</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:498</note>
       </notes>
       <segment>
         <source>Rule saved.</source>
@@ -22078,7 +22094,7 @@
     </unit>
     <unit id="ep.copy-address">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:540</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:544</note>
       </notes>
       <segment>
         <source>Copy client address</source>
@@ -22086,7 +22102,7 @@
     </unit>
     <unit id="ep.editor.address">
       <notes>
-        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:541</note>
+        <note category="location">src/app/features/endpoints/exposure-rule-editor.ts:545</note>
       </notes>
       <segment>
         <source>Client address on this endpoint</source>

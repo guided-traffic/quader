@@ -503,8 +503,9 @@ read handlers of the local class hand a request addressed to a remote repository
 - **Docker Hub.** The default extra host is `auth.docker.io` (a credential host). The blob host Docker Hub answered with on 2026-11-08
   (`production.cloudfront.docker.com`) is not listed: `extraHosts` do not gate redirects (Q-OCI-125). `libraryName` maps only a URL without a namespace prefix. `gateRemote` and
   `readable` decide a read once, on `library/<n>`; `NameSpellings` gives the catalog the two spellings, which the decision point, the repository model and the
-  registry match a rule on (Q-OCI-279); `SourceSpellings` gives a mount's source the other path to look up (Q-OCI-129). A virtual repository with such a
-  member has its spellings, and `virtualName` gives the one name it decides a read on (Q-OCI-29060).
+  registry match a rule on (Q-OCI-279); `SourceSpellings` gives a mount's source the other path to look up (Q-OCI-129). A virtual repository decides
+  the typed name, and each of its rules in the names of the member it is about (Q-OCI-29060): `namesIn` of
+  [index.go](../../internal/authz/index.go), `AdmitsFor` of [repository.go](../../internal/repository/repository.go).
 
 Tests: [remote_test.go](../../internal/formats/oci/remote_test.go) (the adapter and the handlers over the kit's in-memory engine) and
 [test/integration/ociremote](../../test/integration/ociremote) (the whole application against the stub registry, below).

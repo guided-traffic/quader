@@ -33,15 +33,16 @@ are reserved.
 |---|---|---|
 | **Description** | empty | For every reader, at most 2,000 characters |
 | **Icon** | the format's icon | A picture, set like [your avatar](../get-started/sign-in-and-find-your-way.md#your-avatar); lists show the format on its corner |
-| **Administrator notes** | empty | Only for the project's Owner and holders of `repositories:read-config`, at most 8,000 characters |
+| **Administrator notes** | empty | Only the project's Owner and holders of `repositories:read-config`, at most 8,000 characters |
 | **Include patterns**, **Exclude patterns** | empty: everything | What a local or virtual repository admits; an exclude wins. Up to 100 each; **Pattern syntax** explains `*`, `**`, `?` and `\` |
 | **Hide existence from callers without access** | the installation's setting | `404` instead of `403` to a refused read |
 | **Names** (local, not generic) | none | Claimed names and prefixes; only managers and those **Reserved for** names (hidden from plain readers) start new ones. First publishes claim up to 10,000 names, fetched copies none; then a prefix protects new ones |
 | **Download links** | on | Off streams every download through Quader ([Download links](download-links.md#a-repositorys-opt-out)) |
 | **Disable repository**, in **Advanced** | off | Serves and accepts nothing, keeps its content; virtual repositories skip it |
 
-A pattern matches paths of generic files and package or image names elsewhere (`@acme/*`, `team/*`). A remote repository has none: its
-[delivery rules](remote-repositories.md#delivery-of-a-remote-repository) decide.
+A pattern matches generic files' paths and package or image names elsewhere (`@acme/*`, `team/*`). A remote has none: its
+[delivery rules](remote-repositories.md#delivery-of-a-remote-repository) decide. A virtual repository's
+pattern for `nginx` or `library/nginx` covers both only on its Docker Hub member.
 
 ### Visibility
 
@@ -53,7 +54,7 @@ Where the format has a README or documentation, **Wiki visibility** gives it a l
 
 ### Format settings
 
-Own settings, under **Advanced settings**: [npm](../formats/npm.md#settings), [NuGet](../formats/nuget.md#settings), [OCI](../formats/container-images.md#settings),
+Under **Advanced settings**: [npm](../formats/npm.md#settings), [NuGet](../formats/nuget.md#settings), [OCI](../formats/container-images.md#settings),
 [Debian](../formats/apt-packages.md#settings), [Ansible](../formats/ansible-collections.md#settings),
 [Alpine](../formats/apk-packages.md#the-repositorys-settings), [Generic](../formats/files.md#settings), [Go](../formats/go-modules.md),
 [Maven](../formats/maven.md), [RPM](../formats/rpm.md), [Composer](../formats/composer.md), [Hugging Face](../formats/hugging-face.md).
@@ -96,14 +97,14 @@ local members beside it hide its findings, except on copies from a remote.
 ## Settings that are set through the API
 
 Pin rules, package ownership and these members have no field: change the **Stored document** of
-the closed section **API** with `PATCH` and `If-Match` ([Management API](../reference/api.md#repositories)).
+the section **API** with `PATCH` and `If-Match` ([Management API](../reference/api.md#repositories)).
 
 | Member | What it sets |
 |---|---|
 | `local.packageOwnership` | `enforce` (default with package names): after the first publish only owners, `manage` holders and administrators change a name |
 | `local.autoClaim` | Whether a first publish claims the name; on with package names |
 | `priorityMember` | A local or remote member asked first in every virtual repository |
-| `virtual.mergedMetadataTtlSeconds` | How long merged documents are kept |
+| `virtual.mergedMetadataTtlSeconds` | Lifetime of merged documents |
 | `remote.connectTimeoutMs`, `readTimeoutMs` | Upstream request timeouts |
 | `remote.cacheFillAction` | What filling the cache needs besides `read`: nothing, or `deploy` |
 | `remote.cache.maxStaleSeconds`, `availability.failureThreshold`, `circuitOpenSeconds` | Expired metadata served while the upstream fails; when it counts as down |
@@ -119,7 +120,7 @@ A repository that could serve more, or whose upstream, upload or format settings
 
 ## Edit, disable or delete
 
-Each section of the settings page has its own **Save changes**. If someone saved in between, **Changed by someone else since you
+Each settings section has its own **Save changes**. **Changed by someone else since you
 opened it** offers **Copy my changes**, **Reload (discard mine)** and **Overwrite**. A higher visibility level, a further Bastion, another
 upstream address or host, and a looser malware, signature or vulnerability setting ask for a recent sign-in.
 

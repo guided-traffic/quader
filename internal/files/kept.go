@@ -115,7 +115,7 @@ func (k *kept) loadExposure(ctx context.Context) {
 	if k.via != nil {
 		addressed = k.via.Name
 	}
-	k.exposure = k.s.exposure(ctx, k.c.Access.Index(), k.c.Subject.Endpoint, addressed)
+	k.exposure = k.s.exposure(ctx, k.c.Access.Index(), k.c.Subject.Endpoint, addressed, k.repo.Name)
 }
 
 // manages reports whether the caller holds manage on the repository, decided once.

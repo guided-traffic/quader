@@ -236,11 +236,30 @@ type exposureItem struct {
 	// altPkg and altPath are the other spelling of the package and of the path in it, "" for a package with one (repoInfo.otherSpelling,
 	// formats/oci.md Q-OCI-279): a rule written for either spelling decides the item.
 	altPkg, altPath string
+	// orTyped: the item is also decided as if its package had the one spelling it is given in, and the better of the two decisions
+	// counts: the item of a virtual repository some members of which know the package under one name and some under two.
+	orTyped bool
 }
 
-// spelled is the item with the other spelling of its package in the repository r.
+// spelled is the item in the names of the repository r: with the other spelling of its package there. In a virtual repository, where no
+// member is chosen yet, it is the item every member that takes part could decide (memberNames), so a rule admits what it admits for one
+// of them.
 func (it exposureItem) spelled(r *repoInfo) exposureItem {
-	it.altPkg, it.altPath = r.otherSpelling(it.pkg, it.path)
+	if r == nil {
+		return it
+	}
+	if r.Class != repository.Virtual {
+		it.altPkg, it.altPath = r.otherSpelling(it.pkg, it.path)
+		return it
+	}
+	it.altPkg, it.altPath = respelled(r.via.spell, it.pkg, it.path)
+	it.orTyped = r.via.plain && it.altPkg != ""
+	return it
+}
+
+// typed is the item under the one spelling it is given in.
+func (it exposureItem) typed() exposureItem {
+	it.altPkg, it.altPath, it.orTyped = "", "", false
 	return it
 }
 
@@ -283,6 +302,12 @@ func reasonOfStage(s int) string {
 // with a version needs the format's versioning; without it the version cannot be
 // judged and the rule refuses (fail closed).
 func (r *compiledRule) evaluate(it exposureItem, v catalog.Versioning) int {
+	if it.orTyped {
+		// Two whole evaluations, so an exclude keeps its place in each.
+		typed := r.evaluate(it.typed(), v)
+		it.orTyped = false
+		return max(typed, r.evaluate(it, v))
+	}
 	if it.pkg == "" && it.path == "" {
 		return stageExposed
 	}
@@ -320,7 +345,7 @@ func (r *compiledRule) evaluate(it exposureItem, v catalog.Versioning) int {
 	return stageExposed
 }
 
-// itemOf is the item a coordinate of the repository r is decided on. A path without a package of a format that cuts its documents
+// itemOf is the item a coordinate is decided on, in the names of the repository r (repoInfo.namesIn). A path without a package of a format that cuts its documents
 // to the endpoint's view (catalog.Exposure.Documents: an RPM root's metadata, its keys) is decided on the repository, as a
 // coordinate of the repository is: an enabled rule of it exposes the path, and the document lists what the rules expose
 // (endpoints.md Q-EP-115). So is a path the format answers for the repository as a whole, which names nothing it holds
@@ -394,7 +419,7 @@ func (ec *ExposureCeiling) explainAt(x *Index, endpoint string, c Coordinate, a 
 	if ee := x.exposure[endpoint]; ee != nil && f.Exposable {
 		rules = ee.byRepo[r.ID]
 	}
-	_, rule, reason = explainItem(rules, itemOf(c, r, f), f.Versioning)
+	_, rule, reason = explainItem(rules, itemOf(c, r.namesIn(x.repo(c.Repository)), f), f.Versioning)
 	return rule, reason
 }
 
@@ -491,11 +516,12 @@ func (e *ExposureCeiling) Admits(x *Index, endpoint string, c Coordinate, a Acti
 	if ee := x.exposure[endpoint]; ee != nil {
 		rules = ee.byRepo[r.ID]
 	}
-	return admitsRead(rules, r, e.exposure(r.Format), c)
+	return admitsRead(rules, r.namesIn(x.repo(c.Repository)), e.exposure(r.Format), c)
 }
 
-// admitsRead decides a read of the coordinate on the rules of the addressed repository r of an endpoint with rules: a format that is not
-// exposable hides it, else an enabled rule that admits its item (itemOf) exposes it. [ExposureCeiling.Admits] and
+// admitsRead decides a read of the coordinate on the rules of the addressed repository of an endpoint with rules, read in the names of the
+// repository r the decision is about (repoInfo.namesIn): a format that is not exposable hides it, else an enabled rule that admits its
+// item (itemOf) exposes it. [ExposureCeiling.Admits] and
 // [RepositoryExposure.Admits] decide with it, so the format contract's kit cannot admit what the decision point hides.
 func admitsRead(rules []*compiledRule, r *repoInfo, f catalog.Exposure, c Coordinate) CeilingVerdict {
 	if f.Exposable && admitsItem(rules, itemOf(c, r, f), f.Versioning) {
@@ -532,13 +558,27 @@ type ExposureView struct {
 	// package, its versions and its tags on it, as the ceiling decides the protocol's document
 	// and a listing row (Q-AUTHZ-251). Nil: no path, which a rule with path patterns refuses.
 	doc func(name string) string
-	// repo is the addressed repository, whose spellings of a name the view decides on; nil for none.
-	repo *repoInfo
+	// repo is the addressed repository the rules are of, nil for none; names is the repository in whose names the view decides, repo or a
+	// member of it (ForMember), and find the repository of a name, nil for one the view does not know.
+	repo, names *repoInfo
+	find        func(qname.Repo) *repoInfo
+}
+
+// ForMember is the view of the same rules in the names of a member of the repository, which the documents of the member are filtered with
+// (R-EP-018, formats/oci.md Q-OCI-29060): on a remote of Docker Hub `nginx` and `library/nginx` are one image, in every other member two. The
+// rules and so the exposure fingerprint are the same.
+func (v *ExposureView) ForMember(member qname.Repo) *ExposureView {
+	if v == nil || v.repo == nil {
+		return v
+	}
+	m := *v
+	m.names = v.repo.namesIn(v.find(member))
+	return &m
 }
 
 // item is the item of a package of the view, on its document's path and with its other spelling.
 func (v *ExposureView) item(name string) exposureItem {
-	return exposureItem{pkg: name, path: v.docPath(name)}.spelled(v.repo)
+	return exposureItem{pkg: name, path: v.docPath(name)}.spelled(v.names)
 }
 
 // docPath is the path the view decides a package on.
@@ -567,12 +607,12 @@ func (e *ExposureCeiling) View(x *Index, endpoint string, repoKey qname.Repo) *E
 	if ee := x.exposure[endpoint]; ee != nil {
 		rules = ee.byRepo[r.ID]
 	}
-	return viewOf(e.reg, rules, r)
+	return viewOf(e.reg, rules, r, x.repo)
 }
 
-// viewOf is the view the rules of the addressed repository r give it: none for a format that is not exposable. [ExposureCeiling.View]
-// and [RepositoryExposure.View] build it.
-func viewOf(reg *catalog.Registry, rules []*compiledRule, r *repoInfo) *ExposureView {
+// viewOf is the view the rules of the addressed repository r give it: none for a format that is not exposable. find knows its members.
+// [ExposureCeiling.View] and [RepositoryExposure.View] build it.
+func viewOf(reg *catalog.Registry, rules []*compiledRule, r *repoInfo, find func(qname.Repo) *repoInfo) *ExposureView {
 	en, _ := reg.Lookup(r.Format)
 	f := en.Exposure
 	if !f.Exposable {
@@ -580,7 +620,7 @@ func viewOf(reg *catalog.Registry, rules []*compiledRule, r *repoInfo) *Exposure
 	}
 	format := r.Format
 	return &ExposureView{
-		rules: rules, v: f.Versioning, repo: r,
+		rules: rules, v: f.Versioning, repo: r, names: r, find: find,
 		doc: func(name string) string { return documentPathIn(reg, format, name) },
 	}
 }

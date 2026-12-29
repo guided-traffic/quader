@@ -2649,7 +2649,8 @@ type ExposureDimensions struct {
 }
 
 // ExposureView is what the endpoint exposes of the addressed repository. A format whose rules also narrow tags reads them
-// from the same value through an interface of its own, because what a tag is belongs to the format.
+// from the same value through an interface of its own, because what a tag is belongs to the format. Request.Member gives a member's
+// request the decision point's view read in the member's names (formats/oci.md Q-OCI-29060), and any other view as it is.
 type ExposureView interface {
 	Package(name string) bool
 	Version(name, version string) bool

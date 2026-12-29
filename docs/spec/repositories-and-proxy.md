@@ -347,9 +347,10 @@ Priority: **MVP** · Covers: REPO-011, RMT-034
   repositories.
 - A path or package is admitted when it matches at least one include pattern (an empty include list
   admits everything) and no exclude pattern.
-- A package whose name has two spellings in the repository (an official image of Docker Hub, through a virtual repository with that
-  remote among its members) is admitted by an include of either and refused by an exclude of either
-  ([formats/oci.md](formats/oci.md) Q-OCI-29060).
+- A pattern is read in the names of the repository whose content it decides. For a member that is a remote of Docker Hub a virtual
+  repository's patterns read `nginx` and `library/nginx` as one image: an include of either admits it, an exclude of either refuses
+  it. For every other member a pattern means the name as written. Before a member is chosen the virtual repository admits a name
+  some member could admit ([formats/oci.md](formats/oci.md#q-oci-29060--a-rule-of-a-virtual-repository-is-read-in-the-names-of-the-member-it-decides) Q-OCI-29060).
 - The subject of the patterns is declared by the format (R-REPO-003):
   - `name` (npm, NuGet): patterns are name patterns (see Terms) matched against the normalized
     package name of the request. A routing name the format derives for a package-less artifact
@@ -1405,7 +1406,8 @@ For a request to virtual repository V with descriptor d (R-REPO-003) by caller c
    additionally needs `read` on every member, otherwise 401. Answer 404 if V is disabled or V's
    patterns do not admit d.
 2. Take V's effective member list in order; drop members that are disabled, being deleted, or whose
-   patterns (or those of a virtual repository on their chain) do not admit d. A member of the project `upstream` that is not
+   patterns (or V's, or those of a virtual repository on their chain, each read in the member's names, R-REPO-005) do not admit d. A
+   member of the project `upstream` that is not
    switched on is disabled and dropped here: a placeholder (R-REPO-072).
 3. Apply pin rules and namespace claims (R-REPO-023). They depend on the package name and on stored
    configuration only, never on c's permissions. A name the format's name rule cannot fold is no name of the

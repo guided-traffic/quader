@@ -159,6 +159,9 @@ func (p *memberResolver) plan(path formats.Path, info formats.PathInfo) *formats
 		return out
 	}
 	for i, m := range p.h.opts.members {
+		if p.h.ceilingAt(m.ref.Name, t) != nil {
+			continue
+		}
 		pm := formats.PlannedMember{Member: m.ref, Tier: formats.TierLocal, Position: i}
 		if m.ref.Class == formats.Remote {
 			pm.Tier, pm.MayFill = formats.TierRemote, true

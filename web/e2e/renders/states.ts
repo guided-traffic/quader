@@ -1139,3 +1139,53 @@ export async function* ruleRefused(page: Page): AsyncGenerator<string> {
   yield 'refused';
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 }
+
+/**
+ * A new exposure rule of a virtual repository with a local and a Docker Hub member, its preview answered as on an endpoint in mode
+ * `rules` (the seed's is in mode `all`, R-EP-016): `library/postgres` included, then excluded, and `postgres` tested, each with the
+ * sentence that says for which member the answer holds.
+ */
+export async function* ruleOfOneMember(page: Page): AsyncGenerator<string> {
+  yield '';
+  let warning = 'official_image_only';
+  await page.route('**/api/v1/endpoints/default', (route) =>
+    amend<'Endpoint'>(route, (body) => ({ ...body, configuration: body.configuration && { ...body.configuration, exposure: 'rules' } })),
+  );
+  await page.route('**/api/v1/endpoints/default/check-exposure', (route) =>
+    answer<'ExposureCheck'>(route, {
+      endpoint: 'default',
+      repository: `${otherProject}/containers`,
+      mode: 'rules',
+      package: 'postgres',
+      packageExposed: true,
+      rule: 'official-images',
+      reason: 'exposed',
+      versions: ['17.2', '17.2-alpine'].map((version) => ({ version, exposed: true, rule: 'official-images', reason: 'exposed' })),
+      paths: [],
+      distTags: [],
+      exposureFingerprint: '',
+      warnings: [warning],
+    }),
+  );
+  await page.reload();
+  const form = page.locator('main form');
+  await form.locator('#f-name').fill('official-images');
+  await form.locator('#f-repository').selectOption(`${otherProject}/containers`);
+  const preview = page.locator('main section.preview');
+  await preview.locator('#t-package').fill('postgres');
+  await preview.locator('#t-versions').fill('17.2\n17.2-alpine');
+  const checked = async (field: string, other: string): Promise<void> => {
+    await form.locator(other).fill('');
+    const answered = page.waitForResponse((r) => r.url().endsWith('/check-exposure') && (r.request().postData() ?? '').includes('library/postgres'));
+    await form.locator(field).fill('library/postgres');
+    await answered;
+    await expect(preview.locator('table')).toBeVisible();
+    await preview.scrollIntoViewIfNeeded();
+  };
+  await checked('#f-packages-include', '#f-packages-exclude');
+  yield 'one-member-exposed';
+  warning = 'official_image_hidden';
+  await checked('#f-packages-exclude', '#f-packages-include');
+  yield 'one-member-hidden';
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+}

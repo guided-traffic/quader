@@ -592,7 +592,7 @@ func (h *Host) Authorize(_ context.Context, rq *formats.Request, t formats.Targe
 	if refuse != nil && refuse(rq.Route.Name, t) || t.Part == authz.PartWiki && h.wikiDenied(rq) {
 		err = refusal(t)
 	} else {
-		err = h.authorize(t)
+		err = h.authorizeAt(rq.Repo.Name, t)
 	}
 	h.noteDecision(Decision{Via: "Authorize", Package: t.Package, Version: t.Version, Path: t.Path, Allowed: err == nil})
 	if err == nil {
@@ -612,8 +612,11 @@ func refusal(t formats.Target) error {
 	return authz.NotFound()
 }
 
-func (h *Host) authorize(t formats.Target) error {
-	if err := h.ceiling(t); err != nil {
+// authorize decides a target of the Host's own repository, authorizeAt one of the repository: the Host's own or a member of it.
+func (h *Host) authorize(t formats.Target) error { return h.authorizeAt(h.repo.Name, t) }
+
+func (h *Host) authorizeAt(repo qname.Repo, t formats.Target) error {
+	if err := h.ceilingAt(repo, t); err != nil {
 		return err
 	}
 	if h.opts.Allow != nil {
@@ -651,9 +654,14 @@ func (h *Host) SetEndpoint(e formats.EndpointFacts, rules ...authz.ExposureRuleI
 		repo.UpstreamURL = rs.URL
 	}
 	for _, m := range h.repo.Members() {
-		if rs, ok := m.Remote(); ok && m.Format == h.repo.Format {
-			repo.MemberUpstreams = append(repo.MemberUpstreams, rs.URL)
+		if !m.TakesPart() {
+			continue
 		}
+		member := authz.ExposedRepository{Name: m.Name, Class: m.Class, Format: m.Format}
+		if rs, ok := m.Remote(); ok {
+			member.UpstreamURL = rs.URL
+		}
+		repo.Members = append(repo.Members, member)
 	}
 	x, err := authz.NewRepositoryExposure(cat, repo, named)
 	if err != nil {
@@ -691,17 +699,17 @@ func (h *Host) requestEndpoint(rq *formats.Request) {
 		own.Name, own.Rules))
 }
 
-// ceiling is the endpoint's exposure as the decision point applies it to every action of a target before any grant (R-EP-013): on an
+// ceilingAt is the endpoint's exposure as the decision point applies it to every action of a target before any grant (R-EP-013): on an
 // endpoint with rules, authz.RepositoryExposure decides the target on the Host's rules with the decision point's own code, a write
 // 403 endpoint_read_only and a read the 404 of a missing resource unless an enabled rule exposes it. A path without a package of a
 // format with package names is hidden by every rule unless the format cuts its documents (catalog.Exposure.Documents, endpoints.md
 // Q-EP-115), and path patterns, versions, pre-releases and the class a format exposes whole decide as on the server. Without rules it
-// admits everything.
-func (h *Host) ceiling(t formats.Target) error {
+// admits everything. A target of a member of the Host's virtual repository is decided on the same rules, read in the member's names.
+func (h *Host) ceilingAt(repo qname.Repo, t formats.Target) error {
 	if h.exposure == nil {
 		return nil
 	}
-	return h.exposure.Refusal(authz.Coordinate{Repository: h.repo.Name, Path: t.Path, Package: t.Package, Version: t.Version, Actions: t.Actions, Part: t.Part})
+	return h.exposure.Refusal(authz.Coordinate{Repository: repo, Path: t.Path, Package: t.Package, Version: t.Version, Actions: t.Actions, Part: t.Part})
 }
 
 // wikiDenied reports whether the options close the wiki of the repository rq reads from; a nil rq reads from the Host's own.
@@ -719,7 +727,7 @@ func (h *Host) WikiReadable(_ context.Context, rq *formats.Request, t formats.Ta
 	ok := !h.wikiDenied(rq)
 	if ok {
 		t.Part, t.Actions = authz.PartWiki, []formats.Action{formats.ActionRead}
-		ok = h.ceiling(t) == nil && (h.opts.Allow == nil || h.opts.Allow(t) == nil)
+		ok = h.authorizeAt(repoOf(h, rq), t) == nil
 	}
 	h.noteDecision(Decision{Via: "WikiReadable", Package: t.Package, Version: t.Version, Path: t.Path, Allowed: ok})
 	return ok
@@ -753,8 +761,8 @@ func (h *Host) ReadableAnonymously(_ context.Context, rq *formats.Request) bool 
 // PathsAllowed implements formats.Host: the Allow function of the options decides each path with the coordinate the format's Classify
 // gives it, and nothing is recorded as an Authorize call (the listing form writes no audit event). Each path is one of the request's
 // decisions, in the package Classify places it in (check 21).
-func (h *Host) PathsAllowed(_ context.Context, _ *formats.Request, a formats.Action, paths []string) ([]bool, error) {
-	out := h.allowedPaths(a, paths)
+func (h *Host) PathsAllowed(_ context.Context, rq *formats.Request, a formats.Action, paths []string) ([]bool, error) {
+	out := h.allowedPaths(repoOf(h, rq), a, paths)
 	for i, p := range paths {
 		info := h.f.Classify(formats.Path{Path: p})
 		h.noteDecision(Decision{Via: "PathsAllowed", Package: info.Package, Version: info.Version, Path: p, Allowed: out[i]})
@@ -762,12 +770,20 @@ func (h *Host) PathsAllowed(_ context.Context, _ *formats.Request, a formats.Act
 	return out, nil
 }
 
-func (h *Host) allowedPaths(a formats.Action, paths []string) []bool {
+// repoOf is the repository a question of the request is about: the member's or the Host's own, which a nil request stands for.
+func repoOf(h *Host, rq *formats.Request) qname.Repo {
+	if rq == nil || rq.Repo == nil {
+		return h.repo.Name
+	}
+	return rq.Repo.Name
+}
+
+func (h *Host) allowedPaths(repo qname.Repo, a formats.Action, paths []string) []bool {
 	out := make([]bool, len(paths))
 	for i, p := range paths {
 		info := h.f.Classify(formats.Path{Path: p})
 		t := formats.Target{Package: info.Package, Version: info.Version, Path: p, Actions: []formats.Action{a}}
-		out[i] = h.ceiling(t) == nil && (h.opts.Allow == nil || h.opts.Allow(t) == nil)
+		out[i] = h.authorizeAt(repo, t) == nil
 	}
 	return out
 }
@@ -1023,12 +1039,12 @@ func (r kitReadSet) Fingerprint() string {
 
 func (r kitReadSet) Reads(name string) bool { return r.scope.MayRead(r.repo, name, "") }
 
-func (s kitScope) mayRead(_ qname.Repo, pkg, version string) bool {
+func (s kitScope) mayRead(repo qname.Repo, pkg, version string) bool {
 	if s.reader != nil {
 		return s.reader.Reads == nil || s.reader.Reads(pkg)
 	}
 	read := []formats.Action{formats.ActionRead}
-	if s.h.exposure != nil && s.h.ceiling(formats.Target{Package: pkg, Version: version, Path: s.h.exposure.DocumentPath(pkg), Actions: read}) != nil {
+	if s.h.exposure != nil && s.h.ceilingAt(repo, formats.Target{Package: pkg, Version: version, Path: s.h.exposure.DocumentPath(pkg), Actions: read}) != nil {
 		return false
 	}
 	allow := s.h.opts.Allow

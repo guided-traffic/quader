@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/qname"
@@ -106,6 +107,42 @@ func TestR_BAS_081_TheResponsesPackageIsTheOnePackageEveryDecisionNamed(t *testi
 		t.Fatal("no record names no package")
 	}
 	NotePackage(t.Context(), "x") // no record on the context: a no-op
+}
+
+// TestR_BAS_081_EitherSpellingOfADockerHubMemberIsThePackageTyped: a decision under one of two spellings (NotePackageEither, "a|b" here)
+// is one of whichever name another decision gives, in either order, and names no package by itself; a third name and another pair clear the
+// record for good. In process, microseconds.
+func TestR_BAS_081_EitherSpellingOfADockerHubMemberIsThePackageTyped(t *testing.T) {
+	const either = "library/nginx|nginx"
+	for _, c := range []struct {
+		name  string
+		notes []string
+		want  string
+	}{
+		{"the short name, then either", []string{"nginx", either, either}, "nginx"},
+		{"the full name, then either", []string{"library/nginx", either}, "library/nginx"},
+		{"either, then the short name", []string{either, either, "nginx", either}, "nginx"},
+		{"either, then a third name", []string{either, "team/app"}, ""},
+		{"a third name, then either", []string{"team/app", either}, ""},
+		{"either alone", []string{either}, ""},
+		{"either, then no package", []string{either, "", "nginx"}, ""},
+		{"either after two names", []string{"nginx", "library/nginx", either, "nginx"}, ""},
+		{"both names after either", []string{either, "nginx", "library/nginx"}, ""},
+		{"another pair", []string{either, "library/redis|redis", "nginx"}, ""},
+	} {
+		ctx, a := WithAbsence(t.Context())
+		for _, p := range c.notes {
+			if canonical, other, two := strings.Cut(p, "|"); two {
+				NotePackageEither(ctx, canonical, other)
+			} else {
+				NotePackage(ctx, p)
+			}
+		}
+		if got := a.Package(); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+	NotePackageEither(t.Context(), "library/nginx", "nginx") // no record on the context: a no-op
 }
 
 // TestR_BAS_012_ShapeResolverMapsReachToTheWire: full and partial carry no status, none carries the status a

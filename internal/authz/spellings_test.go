@@ -84,7 +84,8 @@ func TestR_AUTHZ_005_APatternOfEitherSpellingOfAnOfficialImageMatchesIt(t *testi
 }
 
 // spelledVirtuals holds the virtual repositories of an official image: all has a local member and the remote whose names have two
-// spellings, outer reaches both through all, and one has only the remote whose names have one.
+// spellings, outer reaches both through all, one has a local member and a remote whose names have one, and pure has only the remote with
+// two. Every endpoint of memberRules has its rule on each of them.
 func spelledVirtuals() *fixture {
 	f := newFixture().
 		repo("own", "local", "img", "").
@@ -92,15 +93,50 @@ func spelledVirtuals() *fixture {
 		repo("ghcr", "remote", "img", `{"remote":{"url":"https://ghcr.test"}}`).
 		repo("all", "virtual", "img", `{"virtual": {"members": ["own", "hub"]}}`).
 		repo("outer", "virtual", "img", `{"virtual": {"members": ["all"]}}`).
-		repo("one", "virtual", "img", `{"virtual": {"members": ["own", "ghcr"]}}`)
+		repo("one", "virtual", "img", `{"virtual": {"members": ["own", "ghcr"]}}`).
+		repo("pure", "virtual", "img", `{"virtual": {"members": ["hub"]}}`)
+	virtuals := []string{"all", "outer", "one", "pure"}
 	f.policy(policyDef{name: "bot", selectors: []string{"@any"}, entries: map[string][]string{idBot: {"read"}}})
-	f.policy(policyDef{name: "around", selectors: []string{"hub", "ghcr", "all", "outer", "one"}, entries: map[string][]string{idAlice: {"read"}, idBob: {"read"}}})
+	f.policy(policyDef{name: "around", selectors: append([]string{"hub", "ghcr"}, virtuals...), entries: map[string][]string{idAlice: {"read"}, idBob: {"read"}}})
 	f.policy(policyDef{name: "full name", selectors: []string{"own"}, pkgInc: []string{"library/busybox"}, entries: map[string][]string{idAlice: {"read"}}})
 	f.policy(policyDef{name: "both names", selectors: []string{"own"}, pkgInc: []string{"busybox", "library/busybox"}, entries: map[string][]string{idBob: {"read"}}})
-	for _, v := range []string{"all", "outer", "one"} {
-		f.exposure(ruleDef{endpoint: "customers", name: "short-" + v, repo: v, dims: ruleDims{Packages: PatternLists{Include: []string{"busybox"}}}})
+	for _, r := range memberRules {
+		for _, v := range virtuals {
+			f.exposure(ruleDef{endpoint: r.name(), name: v, repo: v, dims: ruleDims{Packages: r.list}})
+		}
 	}
 	return f
+}
+
+// memberRule is one rule of a virtual repository and what it decides of the names of ruleNames, one digit each: for a member whose names
+// have one spelling and for the Docker Hub member.
+type memberRule struct {
+	list       PatternLists
+	plain, hub string
+}
+
+func (r memberRule) name() string {
+	return "include " + strings.Join(r.list.Include, ",") + " exclude " + strings.Join(r.list.Exclude, ",")
+}
+
+var ruleNames = []string{"busybox", "library/busybox", "billing"}
+
+var memberRules = []memberRule{
+	{PatternLists{Include: []string{"busybox"}}, "100", "110"},
+	{PatternLists{Include: []string{"library/busybox"}}, "010", "110"},
+	{PatternLists{Include: []string{"library/*"}}, "010", "111"},
+	{PatternLists{Exclude: []string{"busybox"}}, "011", "001"},
+	{PatternLists{Exclude: []string{"library/busybox"}}, "101", "001"},
+	{PatternLists{Exclude: []string{"library/*"}}, "101", "000"},
+}
+
+// either is what one of two members admits.
+func either(a, b string) string {
+	out := []byte(a)
+	for i := range out {
+		out[i] = max(a[i], b[i])
+	}
+	return string(out)
 }
 
 func spelledEngine(t *testing.T) *Engine {
@@ -108,163 +144,257 @@ func spelledEngine(t *testing.T) *Engine {
 	reg := spellingRegistry()
 	return newTestEngine(t, spelledVirtuals(), func(o *Options) {
 		o.Formats = reg
-		o.Ceiling = NewExposureCeiling(map[string]string{"default": ExposureModeAll, "customers": ExposureModeRules}, reg)
+		o.Ceiling = NewExposureCeiling(map[string]string{"default": ExposureModeAll}, reg)
 	})
 }
 
-// TestR_AUTHZ_005_ARuleOfAVirtualRepositoryDecidesAnOfficialImageInEitherSpelling (Q-OCI-279): a token scope and an exposure rule that
-// name a virtual repository with a Docker Hub member decide an official image in both spellings, on the virtual repository and on the
-// member that serves it, also through a nested one; a virtual repository without such a member keeps one spelling. Fakes, no data,
-// milliseconds.
-func TestR_AUTHZ_005_ARuleOfAVirtualRepositoryDecidesAnOfficialImageInEitherSpelling(t *testing.T) {
-	e := spelledEngine(t)
-	through := func(repo, via, name string) Coordinate {
+// decidedNames is what the engine decides of ruleNames in the repository as a read through the virtual one, one digit each.
+func decidedNames(t *testing.T, e *Engine, sub Subject, repo, via string) string {
+	t.Helper()
+	out := ""
+	for _, name := range ruleNames {
 		c := read(repo, name, name+"/_tags/1.36")
 		c.Addressed = qr(via)
-		return c
+		if e.Decide(t.Context(), sub, c).Outcome == Allow {
+			out += "1"
+		} else {
+			out += "0"
+		}
 	}
-	scoped := func(via string, p scope.Patterns) Subject {
-		return tokenScop(botSub, scope.Scope{Repositories: []scope.Grant{{Repositories: []string{"it/" + via}, Packages: p, Actions: []string{"read"}}}})
-	}
-	short, not := scope.Patterns{Include: []string{"busybox"}}, scope.Patterns{Exclude: []string{"busybox"}}
-	n := 0
-	cases := []authzCase{
-		{"a virtual repository without the member keeps one spelling", onEP(botSub, "customers"), through("ghcr", "one", "library/busybox"), DenyHidden, ReasonExposure, Read},
-	}
-	for _, via := range []string{"all", "outer"} {
-		cases = append(cases,
-			authzCase{via + ": the rule exposes the canonical name", onEP(botSub, "customers"), through(via, via, "library/busybox"), Allow, ReasonAllowGrant, ""},
-			authzCase{via + ": the rule exposes the image in the member", onEP(botSub, "customers"), through("hub", via, "library/busybox"), Allow, ReasonAllowGrant, ""},
-			authzCase{via + ": the rule exposes no other image", onEP(botSub, "customers"), through("hub", via, "library/alpine"), DenyHidden, ReasonExposure, Read},
-			authzCase{via + ": the scope admits the image in the member", scoped(via, short), through("hub", via, "library/busybox"), Allow, ReasonAllowGrant, ""},
-			authzCase{via + ": the scope admits no other image", scoped(via, short), through("hub", via, "library/alpine"), DenyHidden, ReasonScope, Read},
-			authzCase{via + ": the scope's exclude refuses the image in the member", scoped(via, not), through("hub", via, "library/busybox"), DenyHidden, ReasonScope, Read},
-		)
-	}
-	runAuthzCases(t, e, cases, &n)
-	if n != 13 {
-		t.Fatalf("%d cases", n)
-	}
+	return out
 }
 
-// TestR_API_029_TheCompiledRowsThroughAVirtualRepositoryDecideBothSpellings: the compiled rows of every member of a virtual repository
-// whose names have two spellings agree with the decision point, the local member's too, whose own names have one. Fakes, no data.
-func TestR_API_029_TheCompiledRowsThroughAVirtualRepositoryDecideBothSpellings(t *testing.T) {
-	scoped := func(p scope.Patterns) Subject {
-		return tokenScop(botSub, scope.Scope{Repositories: []scope.Grant{{Repositories: []string{"it/all"}, Packages: p, Actions: []string{"read"}}}})
-	}
+// scopedTo is the bot with a token whose scope reads the names of the virtual repository.
+func scopedTo(via string, p PatternLists) Subject {
+	return tokenScop(botSub, scope.Scope{Repositories: []scope.Grant{{
+		Repositories: []string{"it/" + via}, Packages: scope.Patterns{Include: p.Include, Exclude: p.Exclude}, Actions: []string{"read"},
+	}}})
+}
+
+// TestR_AUTHZ_005_ARuleOfAVirtualRepositoryIsReadInTheMembersNames (Q-OCI-279): an exposure rule and a token scope that name a virtual
+// repository decide the Docker Hub member's image in either spelling and every other member's under the name as written, also through a
+// nested virtual repository. Fakes, no data, milliseconds.
+func TestR_AUTHZ_005_ARuleOfAVirtualRepositoryIsReadInTheMembersNames(t *testing.T) {
 	e := spelledEngine(t)
-	subjects := map[string]Subject{
-		"bot": botSub, "alice": aliceSub, "bob": bobSub,
-		"scoped": scoped(scope.Patterns{Include: []string{"busybox"}}), "not": scoped(scope.Patterns{Exclude: []string{"library/busybox"}}),
-	}
-	pkgs := []string{"busybox", "library/busybox", "library/alpine", "acme/tool"}
-	keys := []string{"own", "hub", "ghcr"}
-	for name, base := range subjects {
-		for _, ep := range []string{"default", "customers"} {
-			for _, via := range []string{"", "all", "outer", "one"} {
-				sub := onEP(base, ep)
-				idx, err := e.Begin(t.Context(), sub, qrs(keys)...)
-				if err != nil {
-					t.Fatal(err)
-				}
-				rs, err := e.ReadScopeOn(t.Context(), idx, sub, qr(via), qrs(keys))
-				if err != nil {
-					t.Fatal(err)
-				}
-				for _, k := range keys {
-					filter, ok := rs.(RowCompiler).CompileRows(qr(k))
-					if !ok {
-						t.Fatalf("%s on %s through %q: the rows of %s are not compiled", name, ep, via, k)
-					}
-					eval := filter.Evaluator()
-					for _, p := range pkgs {
-						if got, want := eval.Allows(p, ""), rs.MayRead(qr(k), p, ""); got != want {
-							t.Errorf("%s on %s through %q: the row %s of %s is %v compiled and %v decided", name, ep, via, p, k, got, want)
-						}
-					}
-				}
+	for _, r := range memberRules {
+		for _, c := range []struct{ member, via, want string }{
+			{"own", "all", r.plain},
+			{"own", "outer", r.plain},
+			{"own", "one", r.plain},
+			{"ghcr", "one", r.plain},
+			{"hub", "all", r.hub},
+			{"hub", "outer", r.hub},
+			{"hub", "pure", r.hub},
+		} {
+			if got := decidedNames(t, e, onEP(botSub, r.name()), c.member, c.via); got != c.want {
+				t.Errorf("the exposure rule %s of %s decides %v in %s as %s, want %s", r.name(), c.via, ruleNames, c.member, got, c.want)
+			}
+			if got := decidedNames(t, e, scopedTo(c.via, r.list), c.member, c.via); got != c.want {
+				t.Errorf("the scope %s on %s decides %v in %s as %s, want %s", r.name(), c.via, ruleNames, c.member, got, c.want)
 			}
 		}
 	}
 }
 
-// TestR_BAS_080_APackageWithTwoSpellingsIsFullOnBoth (R-BAS-081): a response through a virtual repository with a Docker Hub member names
-// an official image `library/busybox` whichever name was typed, so the package is full only for a caller who reads what every member
-// holds under either name: a local member holds them as two images. Fakes, no data.
-func TestR_BAS_080_APackageWithTwoSpellingsIsFullOnBoth(t *testing.T) {
+// TestR_EP_013_AVirtualRepositoryAdmitsWhatAMemberCouldAdmit: before a member is chosen a virtual repository admits a name one of its
+// members could admit, so no member's decision is cut short, and one without a Docker Hub member decides the name as written. Fakes, no
+// data, milliseconds.
+func TestR_EP_013_AVirtualRepositoryAdmitsWhatAMemberCouldAdmit(t *testing.T) {
 	e := spelledEngine(t)
+	for _, r := range memberRules {
+		for _, c := range []struct{ repo, via, want string }{
+			{"all", "all", either(r.plain, r.hub)},
+			{"outer", "outer", either(r.plain, r.hub)},
+			{"all", "outer", either(r.plain, r.hub)},
+			{"one", "one", r.plain},
+			{"pure", "pure", r.hub},
+		} {
+			if got := decidedNames(t, e, onEP(botSub, r.name()), c.repo, c.via); got != c.want {
+				t.Errorf("the rule %s of %s decides %v at %s as %s, want %s", r.name(), c.via, ruleNames, c.repo, got, c.want)
+			}
+		}
+	}
+}
+
+// TestR_API_029_TheCompiledRowsThroughAVirtualRepositoryAreSpelledByTheMember: a compiled set of a rule or a scope of a virtual repository
+// is spelled for the Docker Hub member's rows and for no other member's, and the rows agree with the decision point; a virtual repository
+// itself holds no rows and is never compiled. Fakes, no data, milliseconds.
+func TestR_API_029_TheCompiledRowsThroughAVirtualRepositoryAreSpelledByTheMember(t *testing.T) {
+	e := spelledEngine(t)
+	keys := []string{"own", "hub", "ghcr"}
+	stored := map[string][]string{
+		"own": {"busybox", "library/busybox", "billing", "acme/tool"}, "ghcr": {"busybox", "library/busybox", "acme/tool"},
+		"hub": {"library/busybox", "library/billing", "acme/tool"},
+	}
+	sets := 0
+	for _, via := range []string{"", "all", "outer", "one", "pure"} {
+		subjects := []Subject{botSub, aliceSub, bobSub}
+		for _, r := range memberRules {
+			subjects = append(subjects, onEP(botSub, r.name()), onEP(aliceSub, r.name()))
+			if via != "" {
+				subjects = append(subjects, scopedTo(via, r.list))
+			}
+		}
+		for i, sub := range subjects {
+			idx, err := e.Begin(t.Context(), sub, qrs(keys)...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rs, err := e.ReadScopeOn(t.Context(), idx, sub, qr(via), qrs(append(keys, "all")))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, ok := rs.(RowCompiler).CompileRows(qr("all")); ok && (via == "" || via == "all" || via == "outer") {
+				t.Errorf("subject %d through %q: a virtual repository's rows are compiled", i, via)
+			}
+			for _, k := range keys {
+				filter, ok := rs.(RowCompiler).CompileRows(qr(k))
+				if !ok {
+					t.Fatalf("subject %d through %q: the rows of %s are not compiled", i, via, k)
+				}
+				for _, a := range filter.Alts {
+					for _, f := range a {
+						for _, s := range f {
+							sets++
+							if s.Spelled != (k == "hub") {
+								t.Errorf("subject %d through %q: a set of %s has Spelled %v", i, via, k, s.Spelled)
+							}
+						}
+					}
+				}
+				eval := filter.Evaluator()
+				for _, p := range stored[k] {
+					if got, want := eval.Allows(p, ""), rs.MayRead(qr(k), p, ""); got != want {
+						t.Errorf("subject %d through %q: the row %s of %s is %v compiled and %v decided", i, via, p, k, got, want)
+					}
+				}
+			}
+		}
+	}
+	if sets < 100 {
+		t.Fatalf("%d sets were compiled: the table holds too little", sets)
+	}
+}
+
+// TestR_BAS_080_APackageThroughAVirtualRepositoryIsFullOnTheTypedName (R-BAS-081): a package through a virtual repository is full for a
+// caller who reads the name typed in every member, whatever they read of its other spelling, and a Docker Hub member answers for both
+// with a scope of either. Fakes, no data, milliseconds.
+func TestR_BAS_080_APackageThroughAVirtualRepositoryIsFullOnTheTypedName(t *testing.T) {
+	e := spelledEngine(t)
+	fullName := PatternLists{Include: []string{"library/busybox"}}
 	for _, c := range []struct {
-		name string
-		sub  Subject
-		via  string
-		want Reach
+		name        string
+		sub         Subject
+		via         string
+		short, full Reach
 	}{
-		{"one of the two names in the local member", aliceSub, "all", ReachPartial},
-		{"one of the two names, nested", aliceSub, "outer", ReachPartial},
-		{"both names in the local member", bobSub, "all", ReachFull},
-		{"both names, nested", bobSub, "outer", ReachFull},
-		{"a virtual repository whose names have one spelling", aliceSub, "one", ReachFull},
+		{"the full name in the local member", aliceSub, "all", ReachPartial, ReachFull},
+		{"the full name in the local member, nested", aliceSub, "outer", ReachPartial, ReachFull},
+		{"the full name, no member with two spellings", aliceSub, "one", ReachPartial, ReachFull},
+		{"both names in the local member", bobSub, "all", ReachFull, ReachFull},
+		{"both names in the local member, nested", bobSub, "outer", ReachFull, ReachFull},
+		{"a scope of the full name", scopedTo("all", fullName), "all", ReachPartial, ReachFull},
+		{"a scope of the full name, the Docker Hub member alone", scopedTo("pure", fullName), "pure", ReachFull, ReachFull},
 	} {
 		idx, err := e.Begin(t.Context(), c.sub, qr(c.via))
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, p := range []string{"library/busybox", "busybox"} {
-			if p == "busybox" && c.via == "one" {
-				continue // another image there, which the caller does not read in the local member
-			}
-			got, err := e.PackageReachOn(t.Context(), idx, c.sub, qr(c.via), []string{p})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got[p] != c.want {
-				t.Errorf("%s: %s is %s, want %s", c.name, p, got[p], c.want)
-			}
+		got, err := e.PackageReachOn(t.Context(), idx, c.sub, qr(c.via), []string{"busybox", "library/busybox"})
+		if err != nil {
+			t.Fatal(err)
 		}
-		want := map[string]string{"one": "busybox"}[c.via]
-		if want == "" {
-			want = "library/busybox"
+		if got["busybox"] != c.short || got["library/busybox"] != c.full {
+			t.Errorf("%s: %v, want busybox %s and library/busybox %s", c.name, got, c.short, c.full)
 		}
-		if got := idx.PackageName(qr(c.via), "busybox"); got != want {
-			t.Errorf("%s: the package of busybox is %s, want %s", c.name, got, want)
-		}
-	}
-	var none *Index
-	if got := none.PackageName(qr("all"), "busybox"); got != "busybox" {
-		t.Errorf("without an index the package is %s", got)
 	}
 }
 
-// TestR_EP_016_ACheckOfAVirtualRepositoryJudgesAnOfficialImageInEitherSpelling (Q-OCI-279): the dry run of an endpoint's rules on a
-// virtual repository answers what the ceiling decides, for both spellings of an official image where a member has two, and for the typed
-// one where none has. Fakes, no data, milliseconds.
-func TestR_EP_016_ACheckOfAVirtualRepositoryJudgesAnOfficialImageInEitherSpelling(t *testing.T) {
-	e := spelledEngine(t)
-	reg, x := spellingRegistry(), e.Index()
-	cl := NewExposureCeiling(map[string]string{"customers": ExposureModeRules}, reg)
+// TestR_EP_016_TheCheckOfAVirtualRepositorySaysWhenMembersDiffer: the dry run of a rule on a virtual repository answers what the ceiling
+// decides before a member is chosen, and warns when the rule exposes the name in one kind of member only. Fakes, no data, milliseconds.
+func TestR_EP_016_TheCheckOfAVirtualRepositorySaysWhenMembersDiffer(t *testing.T) {
+	x := spelledEngine(t).Index()
+	reg := spellingRegistry()
+	cl := NewExposureCeiling(map[string]string{"customers": ExposureModeRules, "default": ExposureModeAll}, reg)
 	es := NewExposureService(ExposureServiceOptions{Ceiling: cl})
-	rule, err := compileRule("r1", "short", 1, true, ruleDims{Packages: PatternLists{Include: []string{"busybox"}}}, ruleFormatIn(reg, "img"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	rules := []*compiledRule{rule}
+	include, exclude := PatternLists{Include: []string{"library/busybox"}}, PatternLists{Exclude: []string{"library/busybox"}}
 	for _, c := range []struct {
-		repo, pkg string
-		want      bool
+		endpoint, repo, pkg string
+		list                PatternLists
+		exposed             bool
+		warning             string
 	}{
-		{"all", "busybox", true},
-		{"all", "library/busybox", true},
-		{"all", "library/alpine", false},
-		{"outer", "library/busybox", true},
-		{"one", "busybox", true},
-		{"one", "library/busybox", false},
+		{"customers", "all", "busybox", include, true, WarnOfficialImageOnly},
+		{"customers", "outer", "busybox", include, true, WarnOfficialImageOnly},
+		{"customers", "all", "library/busybox", include, true, ""},
+		{"customers", "all", "library/alpine", include, false, ""},
+		{"customers", "all", "busybox", exclude, true, WarnOfficialImageHidden},
+		{"customers", "all", "library/busybox", exclude, false, ""},
+		{"customers", "all", "library/alpine", exclude, true, ""},
+		{"customers", "all", "acme/tool", exclude, true, ""},
+		{"customers", "one", "busybox", include, false, ""},
+		{"customers", "one", "busybox", exclude, true, ""},
+		{"customers", "pure", "busybox", include, true, ""},
+		{"customers", "pure", "busybox", exclude, false, ""},
+		{"default", "all", "busybox", include, true, WarnEndpointNotInRulesMode},
 	} {
+		rule, err := compileRule("r1", "rule", 1, true, ruleDims{Packages: c.list}, ruleFormatIn(reg, "img"))
+		if err != nil {
+			t.Fatal(err)
+		}
 		repo := q.EndpointsRepositoryByNameRow{ID: 1, ProjectKey: "it", Key: c.repo, Format: "img", Class: "virtual", Config: []byte(`{}`)}
 		res := ExposureCheckResult{}
-		es.judged("customers", repo, cl.exposure("img"), cl.names("img"), rules, rules, ExposureCheckInput{Repository: "it/" + c.repo, Package: c.pkg, Index: x}, &res)
-		if res.Exposed != c.want {
-			t.Errorf("%s %s: exposed %v (%s), want %v", c.repo, c.pkg, res.Exposed, res.Reason, c.want)
+		rules := []*compiledRule{rule}
+		es.judged(c.endpoint, repo, cl.exposure("img"), cl.names("img"), rules, rules, ExposureCheckInput{Repository: "it/" + c.repo, Package: c.pkg, Index: x}, &res)
+		if res.Exposed != c.exposed || strings.Join(res.Warnings, " ") != c.warning {
+			t.Errorf("%s of %s under %v on %s: exposed %v (%s) %v, want %v and %q", c.pkg, c.repo, c.list, c.endpoint, res.Exposed, res.Reason, res.Warnings, c.exposed, c.warning)
 		}
+	}
+}
+
+// TestR_EP_018_AMembersViewIsReadInItsNames: the view of a virtual repository's rules, asked for a member, decides a package, a version and
+// a tag in the member's names, in the index's view and in the one the format contract's kit builds without an index alike; the zero view
+// stays closed. Fakes, no data, milliseconds.
+func TestR_EP_018_AMembersViewIsReadInItsNames(t *testing.T) {
+	x, reg := spelledEngine(t).Index(), spellingRegistry()
+	cl := NewExposureCeiling(nil, reg)
+	hub := ExposedRepository{Name: qr("hub"), Class: "remote", Format: "img", UpstreamURL: "https://hub.test"}
+	own := ExposedRepository{Name: qr("own"), Class: "local", Format: "img"}
+	decided := func(v *ExposureView) string {
+		out := ""
+		for _, n := range ruleNames {
+			switch p := v.Package(n); {
+			case v.Version(n, "1.36") != p || v.Tag(n, "1.36", "1.36") != p:
+				out += "?"
+			case p:
+				out += "1"
+			default:
+				out += "0"
+			}
+		}
+		return out
+	}
+	for _, r := range memberRules {
+		kit, err := NewRepositoryExposure(reg, ExposedRepository{Name: qr("all"), Class: "virtual", Format: "img", Members: []ExposedRepository{own, hub}},
+			[]ExposureRuleInput{{Name: "rule", Enabled: true, Packages: r.list}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for from, v := range map[string]*ExposureView{"the index": cl.View(x, r.name(), qr("all")), "the kit": kit.View()} {
+			for name, c := range map[string]struct {
+				view *ExposureView
+				want string
+			}{
+				"the virtual repository": {v, either(r.plain, r.hub)}, "the local member": {v.ForMember(qr("own")), r.plain},
+				"the Docker Hub member": {v.ForMember(qr("hub")), r.hub},
+			} {
+				if got := decided(c.view); got != c.want {
+					t.Errorf("%s, %s: %v is %s to %s, want %s", r.name(), from, ruleNames, got, name, c.want)
+				}
+			}
+		}
+	}
+	if got := decided((&ExposureView{}).ForMember(qr("hub"))); got != "000" {
+		t.Errorf("the view that exposes nothing answers %s for a member", got)
 	}
 }

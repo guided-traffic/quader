@@ -122,13 +122,43 @@ type repoInfo struct {
 	// nil for a repository distributed through none.
 	bastions []string
 	// spell is the format's spellings of a name bound to the upstream of a remote repository (repository.SpellingsOn), nil for one
-	// whose names have one spelling (otherSpelling); a virtual repository has those of its effective members (linkSpellings).
+	// whose names have one spelling (otherSpelling) and for a virtual repository, whose members each keep their own (via).
 	spell func(name string) (canonical, other string)
 	// spellRules is spell as the rules a statement of the database applies (repository.SpellingsOn), nil where spell is nil or
 	// the format states no rules (CompileRows then leaves a row a spelling decides to Go).
 	spellRules []catalog.Rewrite
+	// via says how the members of a virtual repository name a package (linkMemberNames), the zero value for another class.
+	via memberNames
 	// repoPaths is the format's catalog.Exposure.RepositoryPaths, nil where it declares none (ofRepository).
 	repoPaths func(path string) bool
+}
+
+// memberNames says how the members of a virtual repository that take part name a package (formats/oci.md Q-OCI-29060). Only a decision at
+// the virtual repository itself, before a member is chosen, reads it: a decision about a member reads that member's own spellings.
+type memberNames struct {
+	// spell is the spellings of the first member of the repository's format whose names have two, nil for none.
+	spell func(name string) (canonical, other string)
+	// plain: some member's names have one spelling.
+	plain bool
+}
+
+// add counts a member of a virtual repository of the format.
+func (n *memberNames) add(format string, m *repoInfo) {
+	switch {
+	case m.spell == nil || m.Format != format:
+		n.plain = true
+	case n.spell == nil:
+		n.spell = m.spell
+	}
+}
+
+// namesIn is the repository in whose names a rule of the repository v is read for a decision about the repository r: r, a member of v or v
+// itself. A member of another format, which only a virtual repository of files takes, is decided on the paths v's format gives.
+func (v *repoInfo) namesIn(r *repoInfo) *repoInfo {
+	if r == nil || r.Format != v.Format {
+		return v
+	}
+	return r
 }
 
 // ofRepository reports whether a coordinate without a package names a path its format answers for the repository as a whole and that
@@ -148,31 +178,23 @@ func spellingOf(reg *catalog.Registry, format string, class repository.Class, up
 	return repository.SpellingsOn(e, upstreamURL)
 }
 
-// PackageName is the one name of a package in the repository, as Coordinate.Package carries it: the canonical spelling of a name with
-// two there, `library/nginx` for `nginx` on an OCI remote of Docker Hub and on a virtual repository with such a member
-// (formats/oci.md Q-OCI-279), else the name. It is the package a response of a request addressed to the repository belongs to, whichever
-// member decided it (bastion.md R-BAS-081). A nil index and a repository it does not hold leave the name.
-func (idx *Index) PackageName(repo qname.Repo, pkg string) string {
-	if idx == nil || pkg == "" {
-		return pkg
-	}
-	r := idx.repo(repo)
-	if r == nil || r.spell == nil {
-		return pkg
-	}
-	canonical, _ := r.spell(pkg)
-	return canonical
-}
-
 // otherSpelling returns the other spelling of a coordinate's package in the repository and the path in it, "" and "" when the package
 // has one: on an OCI remote of Docker Hub without a namespace prefix `nginx` and `library/nginx` are one image (formats/oci.md
 // Q-OCI-279), and a pattern of a grant, a token scope or an exposure rule written for either spelling matches it. A path inside the
 // package carries the package's name as its first segments; any other path has no other spelling.
 func (r *repoInfo) otherSpelling(pkg, path string) (altPkg, altPath string) {
-	if r == nil || r.spell == nil || pkg == "" {
+	if r == nil {
 		return "", ""
 	}
-	canonical, other := r.spell(pkg)
+	return respelled(r.spell, pkg, path)
+}
+
+// respelled is otherSpelling for a function of spellings, nil for one spelling.
+func respelled(spell func(string) (string, string), pkg, path string) (altPkg, altPath string) {
+	if spell == nil || pkg == "" {
+		return "", ""
+	}
+	canonical, other := spell(pkg)
 	switch {
 	case other == "":
 		return "", ""
@@ -379,7 +401,7 @@ func BuildIndex(s *Snapshot, reg *catalog.Registry, log *slog.Logger) *Index {
 	b.addProjects(s.Projects, s.ProjectMembers)
 	b.addRepositories(s.Repositories, s.VirtualMembers, s.DeployTargets)
 	b.linkChains()
-	b.linkSpellings()
+	b.linkMemberNames()
 	b.x.byID = b.byID
 	b.x.ciActive = activeCIMappings(s.CIMappings)
 	b.x.exposure = buildExposure(s.Exposure, b.byID, b.reg, log)
@@ -561,42 +583,33 @@ func (b *builder) linkChains() {
 	}
 }
 
-// linkSpellings gives every virtual repository the spellings of the first of its effective members of its format whose names have two
-// (repository.Repository.Spellings decides the same): the names of a package are one package there too, so a rule and a scope that name
-// the virtual repository decide an official image in either spelling (formats/oci.md Q-OCI-279).
-func (b *builder) linkSpellings() {
+// linkMemberNames computes how the members of every virtual repository name a package (memberNames), over the local and remote
+// repositories of its walk (linkChains): depth-first through the nested virtual repositories that are not disabled, each repository once. A
+// disabled member takes no part and says nothing; one that is being deleted is not in the index. repository.virtualState.link computes the
+// same two facts of the repository model.
+func (b *builder) linkMemberNames() {
 	for _, v := range b.list {
 		if v.Class != repository.Virtual {
 			continue
 		}
-		if e, known := catalog.Or(b.reg).Lookup(v.Format); !known || e.Spellings == nil {
-			continue
-		}
-		v.spell, v.spellRules = b.memberSpelling(v, v.Format, map[qname.Repo]bool{v.Name: true})
-	}
-}
-
-// memberSpelling is the spelling of the first repository of the format below v whose names have two, depth-first in member order through
-// the nested virtual repositories that are not disabled, each entered once as linkChains enters them.
-func (b *builder) memberSpelling(v *repoInfo, format string, seen map[qname.Repo]bool) (func(string) (string, string), []catalog.Rewrite) {
-	for _, k := range v.members {
-		m := b.x.repos[k]
-		if m == nil || seen[k] {
-			continue
-		}
-		seen[k] = true
-		switch {
-		case m.Class != repository.Virtual:
-			if m.Format == format && m.spell != nil {
-				return m.spell, m.spellRules
-			}
-		case !m.disabled:
-			if spell, rules := b.memberSpelling(m, format, seen); spell != nil {
-				return spell, rules
+		seen := map[qname.Repo]bool{v.Name: true}
+		var walk func(r *repoInfo)
+		walk = func(r *repoInfo) {
+			for _, k := range r.members {
+				m := b.x.repos[k]
+				if m == nil || m.disabled || seen[k] {
+					continue
+				}
+				seen[k] = true
+				if m.Class == repository.Virtual {
+					walk(m)
+					continue
+				}
+				v.via.add(v.Format, m)
 			}
 		}
+		walk(v)
 	}
-	return nil, nil
 }
 
 // addAccountGrants reads the actions of the repositories' service accounts (R-AUTHZ-039). A row whose repository the snapshot

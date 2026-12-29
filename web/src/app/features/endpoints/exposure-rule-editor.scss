@@ -66,6 +66,13 @@
     gap: var(--quader-space-1);
     margin-block-end: var(--quader-space-3);
   }
+
+  // On a phone the cells give their room to a version, a verdict and a rule's name, which stay on one line.
+  @container content (max-width: 30rem) {
+    table.data :is(th, td) {
+      padding-inline: 0 var(--quader-space-2);
+    }
+  }
 }
 
 .syntax {

@@ -512,7 +512,7 @@
             }
             <span>{{ verdictText(p) }}</span>
           </p>
-          @for (w of previewWarnings(p); track w) {
+          @for (w of previewWarnings(p); track $index) {
             <p class="hint">{{ warningText(w) }}</p>
           }
           @if (p.paths.length > 0) {

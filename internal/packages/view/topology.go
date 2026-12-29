@@ -219,3 +219,11 @@ func (t Topology) Admits(id int64, name string) bool {
 	r, ok := t.repos[id]
 	return ok && r.Admits(name, false)
 }
+
+// AdmitsFor applies the patterns of a virtual repository to a package name of one of its members, in the member's names
+// (repository.Repository.AdmitsFor).
+func (t Topology) AdmitsFor(virtual, member int64, name string) bool {
+	v, ok := t.repos[virtual]
+	m, known := t.repos[member]
+	return ok && known && v.AdmitsFor(m, name)
+}

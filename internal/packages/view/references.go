@@ -156,12 +156,12 @@ func (sc Scope) ownPlaces(reader ReferenceReader, format, path string) []place {
 	if repo.Class != repository.Virtual {
 		return []place{{id, storedName(reader, repo, parts[2])}}
 	}
-	if !sc.virtualReadable[id] || !sc.topo.Admits(id, parts[2]) {
+	if !sc.virtualReadable[id] {
 		return nil
 	}
 	var out []place
 	for _, m := range sc.topo.Members(id) {
-		if member, ok := sc.topo.Repository(m); ok {
+		if member, ok := sc.topo.Repository(m); ok && sc.topo.AdmitsFor(id, m, parts[2]) {
 			out = append(out, place{m, storedName(reader, member, parts[2])})
 		}
 	}

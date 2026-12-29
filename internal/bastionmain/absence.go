@@ -48,6 +48,8 @@ type Absence struct {
 	pkgMu sync.Mutex
 	pkg   string
 	named packageState
+	// either are the two spellings of the package while named is packageEither.
+	either [2]string
 
 	// handover is the encoded value of a handover (iface.EncodeHandover), "" for none. It holds a bearer link for its life and,
 	// from package 4, a data key: it lives in the request's memory only and the marking writes it into one header.
@@ -70,7 +72,8 @@ type packageState uint8
 
 const (
 	packageNone    packageState = iota // no decision named a package yet
-	packageOne                         // every decision so far named Absence.pkg
+	packageEither                      // every decision so far named the package of two spellings, Absence.either, and none the one typed
+	packageOne                         // every decision so far named Absence.pkg, or two spellings one of which it is
 	packageCleared                     // a decision named no package, or another one: the response belongs to none
 )
 
@@ -108,7 +111,7 @@ func (a *Absence) volatileRoute() bool {
 func (a *Absence) Counted() bool { return a != nil && a.counted.Load() && !a.unstored.Load() }
 
 // Package returns the package of the response (R-BAS-081): P exactly when at least one decision of the request named P,
-// every decision named P, and none named no package; "" otherwise. The marking reads it at the status line, so a decision
+// every other named P or two spellings one of which is P, and none named no package; "" otherwise. The marking reads it at the status line, so a decision
 // after it changes nothing on the wire; kit check 21 holds every format to making none.
 func (a *Absence) Package() string {
 	if a == nil {
@@ -131,9 +134,25 @@ func (a *Absence) notePackage(pkg string) {
 	case a.named == packageCleared:
 	case pkg == "":
 		a.named, a.pkg = packageCleared, ""
-	case a.named == packageNone:
+	case a.named == packageNone, a.named == packageEither && (pkg == a.either[0] || pkg == a.either[1]):
 		a.named, a.pkg = packageOne, pkg
-	case a.pkg != pkg:
+	case a.pkg != pkg: // while packageEither a.pkg is ""
+		a.named, a.pkg = packageCleared, ""
+	}
+}
+
+// notePackageEither folds a decision about one package with two spellings into the record: it agrees with either name and never says
+// which one the client typed.
+func (a *Absence) notePackageEither(canonical, other string) {
+	a.pkgMu.Lock()
+	defer a.pkgMu.Unlock()
+	pair := [2]string{canonical, other}
+	switch {
+	case a.named == packageNone:
+		a.named, a.either = packageEither, pair
+	case a.named == packageEither && a.either == pair:
+	case a.named == packageOne && (a.pkg == canonical || a.pkg == other):
+	default:
 		a.named, a.pkg = packageCleared, ""
 	}
 }
@@ -173,6 +192,15 @@ func NoteUnknown(ctx context.Context) {
 func NotePackage(ctx context.Context, pkg string) {
 	if a := absenceFrom(ctx); a != nil {
 		a.notePackage(pkg)
+	}
+}
+
+// NotePackageEither records a rights decision about a package that has two spellings in the repository decided, a member of the virtual
+// repository the client addressed: it is a decision of whichever of the two the client typed, which a decision under one name says
+// (NotePackage), and alone it gives the response no package (R-BAS-081). A no-op like NotePackage.
+func NotePackageEither(ctx context.Context, canonical, other string) {
+	if a := absenceFrom(ctx); a != nil {
+		a.notePackageEither(canonical, other)
 	}
 }
 

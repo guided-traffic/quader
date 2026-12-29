@@ -304,6 +304,12 @@ func (e *Engine) capabilities(idx *Index, sub Subject) capSet {
 // (R-AUTHZ-013): inherit admits everything; otherwise an element must match the
 // coordinate and list the action. A malformed element admits nothing.
 func (e *Engine) scopeAdmits(sc *scope.Scope, a Action, r *repoInfo, repoLevel bool, pkg, path string) bool {
+	return e.scopeAdmitsIn(sc, a, r, r, repoLevel, pkg, path)
+}
+
+// scopeAdmitsIn is scopeAdmits with the repository in whose names the elements' patterns are read: r, or the member of the virtual
+// repository r the decision is about (repoInfo.namesIn).
+func (e *Engine) scopeAdmitsIn(sc *scope.Scope, a Action, r, names *repoInfo, repoLevel bool, pkg, path string) bool {
 	if sc == nil || sc.Inherit {
 		return true
 	}
@@ -323,7 +329,7 @@ func (e *Engine) scopeAdmits(sc *scope.Scope, a Action, r *repoInfo, repoLevel b
 		if err != nil {
 			continue
 		}
-		if (resourceSet{packages: pkgs, paths: paths}).matchesIn(r, repoLevel, pkg, path) {
+		if (resourceSet{packages: pkgs, paths: paths}).matchesIn(names, repoLevel, pkg, path) {
 			return true
 		}
 	}
@@ -504,7 +510,8 @@ func (idx *Index) publicThroughout(r *repoInfo, bastion string, depth int) bool 
 // scopeAdmitsThrough is the one extension of the token scope that names a virtual
 // repository (Q-AUTHZ-163): the read of a member that resolution consults on behalf
 // of the virtual repository the client addressed is admitted when the scope admits
-// read on that virtual repository, named by its exact key, for the same package and path. The member is not
+// read on that virtual repository, named by its exact key, for the same package and path, its patterns read in the member's names
+// (formats/oci.md Q-OCI-29060). The member is not
 // readable for the token in any other way, so a scope on a virtual repository does
 // not open its members to a request that addresses them directly, and the grants of
 // the subject still decide first: this only lifts the ceiling, it grants nothing.
@@ -530,7 +537,7 @@ func (e *Engine) scopeAdmitsThrough(st *evalState, a Action, r *repoInfo, repoLe
 			exact.Repositories = append(exact.Repositories, el)
 		}
 	}
-	return e.scopeAdmits(exact, Read, v, repoLevel, c.Package, c.Path)
+	return e.scopeAdmitsIn(exact, Read, v, v.namesIn(r), repoLevel, c.Package, c.Path)
 }
 
 // reaches reports whether the virtual repository v resolves through the repository

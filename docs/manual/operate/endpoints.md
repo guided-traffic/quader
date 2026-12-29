@@ -88,11 +88,11 @@ endpoints:
       tlsPassthrough: true                       # default false
 ```
 
-- Passthrough works with HAProxy Ingress and with ingress-nginx run with `--enable-ssl-passthrough`; Traefik is refused. Without an Ingress,
-  `service.type: LoadBalancer` gives the endpoint an address of its own.
+- Passthrough works with HAProxy Ingress and ingress-nginx run with `--enable-ssl-passthrough`; Traefik is refused. Without an Ingress,
+  `service.type: LoadBalancer` gives the endpoint its own address.
 - Every valid certificate of a CA in `clientCaSecret` is admitted: name the ClamAV hosts' CA, or
   [narrow it](tls-and-certificates.md#client-certificates-mutual-tls).
-- A certificate reads only `upstream/clamav` and writes nothing; its subject is the caller in the request log and the usage store.
+- A certificate reads only `upstream/clamav` and writes nothing; its subject is the caller in the request log and usage store.
 
 ## Accepted credentials
 
@@ -143,7 +143,7 @@ A change reaches every replica within about 2 seconds, also without Valkey; a re
 **Who:** `endpoints:read` (admin, security-admin, auditor, repository-admin) reads; `endpoints:write` (admin, security-admin) changes rules
 **Where:** **Admin area › Endpoints**
 
-Changing a rule needs a recent sign-in.
+Changes need a recent sign-in.
 
 ![An endpoint's page: its read-only Helm configuration and its exposure rules](../shots/endpoint-detail.light.webp)
 
@@ -151,21 +151,22 @@ A rule's copy button copies the repository's client address on this endpoint. A 
 marked **Not configured**.
 
 1. Select **New rule**, or a rule's **Edit**.
-2. Choose the **Repository**, enter a **Name**, and fill in the patterns the repository's format offers.
+2. Choose the **Repository**, enter a **Name**, and fill in the patterns its format offers.
 3. Watch the **Preview**: it judges a package and its stored versions, or the paths you enter, against the form and the endpoint's other
    rules, and names the deciding rule.
-4. Select **Create rule**, or **Review and save**, which shows the difference to the stored rule first.
+4. Select **Create rule**, or **Review and save**, which first shows the difference.
+
+On a virtual repository, `nginx` or `library/nginx` covers both only on its Docker Hub member; the preview says where members differ.
 
 Patterns: `*` any characters but `/`, `**` any including `/`, `?` one character. A path pattern names a package or a folder, never a
-version or a file of one: `tool/-/tool-2.0.0.tgz` is refused, hide a version with **Versions**. ClamAV's
-definitions take no path pattern. Versions are compared in their canonical form, a crate's as published (`0.1.0+zstd.1.5.6`); a range
-takes the format's syntax (`>=2.0.0` for npm, `[2.0,4.0)` for NuGet and Maven, `^1.2` for Composer).
+version or a file of one: `tool/-/tool-2.0.0.tgz` is refused, hide a version with **Versions**. Versions compare in
+their canonical form, a crate's as published (`0.1.0+zstd.1.5.6`); a range takes the format's syntax (`>=2.0.0` for npm, `[2.0,4.0)` for NuGet and Maven, `^1.2` for Composer).
 
 ## npm through a customer endpoint
 
 - A package document lists only exposed versions; a tag on a hidden version disappears, and `latest` moves to the highest exposed release.
 - Every URL uses the endpoint's host. A hidden version or tarball answers `404`.
-- Publishing answers `403 endpoint_read_only`; `npm audit` answers `501`.
+- Publishing answers `403 endpoint_read_only`, `npm audit` `501`.
 - Without cache fill a remote serves only what its cache holds, otherwise `403 populate_not_permitted`: fill it through the default endpoint.
 - No `Quader-Resolved-From` or `Cache-Status` header reveals members or cache state; package times stay real.
 
@@ -174,9 +175,9 @@ takes the format's syntax (`>=2.0.0` for npm, `[2.0,4.0)` for NuGet and Maven, `
 - Version lists, registrations and search list only exposed versions; counts and pages follow the filtered list.
 - A hidden version answers `404`, which the client reports as `NU1102`. Dependencies are not filtered: check a dependency's ID in the
   **Preview** first.
-- The service index lists no publish resource; a push sent directly answers `403 endpoint_read_only`.
+- The service index lists no publish resource; a direct push answers `403 endpoint_read_only`.
 - Pre-releases stay hidden unless a rule exposes them, whatever the client asks.
 
 > [!WARNING]
-> A request that reaches port 8080 has the default endpoint's rules, which expose everything the caller may read. Route each external host
-> only to its endpoint's Service and restrict port 8080 with `networkPolicy.ingress.http.from`.
+> A request that reaches port 8080 has the default endpoint's rules, which expose everything the caller may read. Route external hosts
+> only to their endpoint's Service and restrict port 8080 with `networkPolicy.ingress.http.from`.

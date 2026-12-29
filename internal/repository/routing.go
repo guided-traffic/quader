@@ -247,7 +247,7 @@ func routeOf(cat *catalog.Registry, idx *claimIndex, refusal bool, nameOf func(i
 		chain := virtual.virt.chainOf(m.Name)
 		why := ""
 		switch {
-		case !admits(m, info, req), unfoldable && m.Class == Remote, !chainAdmits(chain, info, req):
+		case !admits(m, info, req), unfoldable && m.Class == Remote, !admitsFor(virtual, m, info, req), !chainAdmits(chain, m, info, req):
 			why = DropNotAdmitted
 		case pinned && !pin.names(MemberRef(virtual.Name.Project, nextOnChain(chain, m))) && !pin.names(MemberRef(virtual.Name.Project, m.Name)):
 			why = DropPinnedOut
@@ -267,14 +267,15 @@ func routeOf(cat *catalog.Registry, idx *claimIndex, refusal bool, nameOf func(i
 }
 
 // A member reached through nested virtual repositories (R-REPO-018) takes part only if each of them does (Q-REPO-588): a nested one
-// that is disabled or being deleted is not expanded at all (virtualState.link), each one's patterns admit the request, and the pin
+// that is disabled or being deleted is not expanded at all (virtualState.link), each one's patterns admit the request, in the member's
+// names as the requested one's do (Repository.AdmitsFor), and the pin
 // rule each one has for the name, if any, lists the next repository on the chain or the member itself. A pin rule restricts the
 // subtree of its own virtual repository only; the claims are those in effect in the requested one, over its effective members.
 
-// chainAdmits reports whether the patterns of every virtual repository on a member's chain admit the request.
-func chainAdmits(chain []Repository, info catalog.Entry, req RouteRequest) bool {
+// chainAdmits reports whether the patterns of every virtual repository on a member's chain admit the request for the member.
+func chainAdmits(chain []Repository, m Repository, info catalog.Entry, req RouteRequest) bool {
 	for _, c := range chain {
-		if !admits(c, info, req) {
+		if !admitsFor(c, m, info, req) {
 			return false
 		}
 	}
@@ -339,7 +340,7 @@ func routeAnyFormat(cat *catalog.Registry, idx *claimIndex, refusal bool, info c
 		chain := virtual.virt.chainOf(m.Name)
 		why := ""
 		switch name := req.Members[m.Format].Name; {
-		case !memberAdmits(cat, m, req) || !chainAdmits(chain, info, req):
+		case !memberAdmits(cat, m, req) || !chainAdmits(chain, m, info, req):
 			why = DropNotAdmitted
 		case refusal && m.Class == Remote && name != "" && remoteRefused(cat, idx, m, name, &virtual):
 			why = DropRefusedClaimed
@@ -401,6 +402,14 @@ func admits(r Repository, info catalog.Entry, req RouteRequest) bool {
 		return req.Name == "" || r.admitsName(req.Name)
 	}
 	return req.Path == "" || r.adm.Admits(req.Path)
+}
+
+// admitsFor applies the patterns of a virtual repository to a request for one of its members, as admits does and in the member's names.
+func admitsFor(v, m Repository, info catalog.Entry, req RouteRequest) bool {
+	if info.PatternSubject == SubjectName {
+		return req.Name == "" || v.AdmitsFor(m, req.Name)
+	}
+	return req.Path == "" || v.adm.Admits(req.Path)
 }
 
 // RemoteRefused reports whether a remote repository must answer 404 for a name

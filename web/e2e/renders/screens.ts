@@ -292,6 +292,7 @@ import {
   virtualOnlyPolicy,
   delegateStates,
   managerNamed,
+  ruleOfOneMember,
   ruleRefused,
   securityFinding,
   shellMenus,
@@ -9095,7 +9096,15 @@ export const screens: readonly Screen[] = [
   // The endpoint every installation has (R-EP-001).
   { id: 'admin-endpoint', path: '/ui/admin/endpoints/default', kinds: admins, walk: endpointWithoutPageLinks },
   { id: 'admin-endpoint-menu', path: '/ui/admin/endpoints/default', kinds: ['admin'], walk: rowMenuOpen },
-  { id: 'admin-endpoint-rule-new', path: '/ui/admin/endpoints/default/rules/new', kinds: admins },
+  // Then a rule whose check says that it holds for one kind of member of a virtual repository only, in German too (R-EP-016).
+  {
+    id: 'admin-endpoint-rule-new',
+    path: '/ui/admin/endpoints/default/rules/new',
+    kinds: admins,
+    walk: ruleOfOneMember,
+    states: { 'one-member-exposed': { widths: [1440, 390] }, 'one-member-hidden': { widths: [1440, 390] } },
+    de: true,
+  },
   // With a change the server refuses: the summary of its problems above the form (states.ts).
   {
     id: 'admin-endpoint-rule',

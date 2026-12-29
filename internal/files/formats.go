@@ -57,8 +57,9 @@ type ExposureView interface {
 	Version(name, version string) bool
 }
 
-// ExposureReader reads the exposure of the addressed repository on the endpoint of a request, on the index the request decides on.
-type ExposureReader func(ctx context.Context, x *authz.Index, endpoint string, addressed qname.Repo) Exposure
+// ExposureReader reads the exposure of the addressed repository on the endpoint of a request, on the index the request decides on, with
+// its view in the names of repo: the addressed repository, or the member of it that holds the items (authz.ExposureView.ForMember).
+type ExposureReader func(ctx context.Context, x *authz.Index, endpoint string, addressed, repo qname.Repo) Exposure
 
 // Formats is the seam to the formats from the generic layer: /files/ is the raw
 // view of every repository, npm's included, so a format keeps a say about its own

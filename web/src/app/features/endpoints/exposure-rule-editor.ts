@@ -84,6 +84,10 @@ function warningText(code: string): string {
       return $localize`:@@ep.warning.stored-not-listed:This repository cannot list what it stores of the package, because a virtual repository stores nothing of its own. Name the versions to test, or check one of its member repositories.`;
     case 'stored_versions_truncated':
       return $localize`:@@ep.warning.stored-truncated:The package has more stored versions than one check judges; the first 1000 are shown. Name the versions to test.`;
+    case 'official_image_only':
+      return $localize`:@@ep.warning.official-image-only:Exposed only as the official image of the Docker Hub member. An image of this name in another member stays hidden: add the other spelling to expose it.`;
+    case 'official_image_hidden':
+      return $localize`:@@ep.warning.official-image-hidden:Hidden as the official image of the Docker Hub member, because a rule excludes its other spelling. An image of this name in another member is exposed.`;
     default:
       return code;
   }

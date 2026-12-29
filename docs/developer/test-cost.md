@@ -8918,17 +8918,31 @@ No integration, client or end-to-end case. With 25 formats nothing grows: the in
 
 ## 467. What one package of an official image through a virtual repository and the capped RateLimit wait add (GAP-43a, 2026-12-28)
 
-A virtual repository with a Docker Hub remote among its members has that remote's two spellings (formats/oci.md Q-OCI-29060), and the
-download limits' RateLimit field keeps the format's longest wait (usage-and-limits.md R-LIM-020). Measured on the development machine
-(`darwin/arm64`) with other work running beside it [V].
+The download limits' RateLimit field keeps the format's longest wait (usage-and-limits.md R-LIM-020), and the package of a response
+through a virtual repository has cases of its own (bastion.md R-BAS-081). Measured on the development machine (`darwin/arm64`) with other
+work running beside it [V].
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Unit, `internal/api/v1` | `TestR_LIM_020_TheRateLimitFieldKeepsTheLongestWaitOfThePathsFormat`: four paths, a fixed clock, counters in memory | under 0.01 s | none | none measurable |
-| Unit, `internal/repository` | `TestR_OCI_025_AVirtualRepositoryHasTheSpellingsOfItsDockerHubMember` | under 0.01 s | none | none measurable |
-| Unit, `internal/authz` | four tests of `spellings_test.go`: the rules, the compiled rows, the package's shape, the dry run of an endpoint's rules | under 0.01 s each | none | none measurable |
-| Unit, `internal/formats/oci` | `TestR_OCI_027_AVirtualRepositoryDecidesAnOfficialImageOnItsOnePackage` | 0.01 s | one manifest of the kit | none measurable |
-| Unit, `internal/api/bastionmark` | three cases more in `TestR_BAS_081_TheImageTheHandlersAuthorizeIsTheEnforcementPointsImage` | 0.03 s | the image that stood | none measurable |
+| Unit, `internal/api/bastionmark` | the cases of a virtual repository in `TestR_BAS_081_TheImageTheHandlersAuthorizeIsTheEnforcementPointsImage` | 0.03 s | the image that stood | none measurable |
 | Integration, `ociremote` | a virtual repository and its token scopes in `TestR_OCI_025_APatternOfEitherSpellingDecidesAnOfficialImage`, which stood | 0.3 s (4.2 s against 3.9 s) | none of its own | `integration`: about 0.3 s |
 
 No client and no end-to-end case. With 25 formats nothing grows: OCI alone has names with two spellings.
+
+## 468. What a rule of a virtual repository read in the member's names adds (Q-OCI-29060, 2026-12-28)
+
+A rule of a virtual repository is read in the names of the member it decides (formats/oci.md Q-OCI-29060). Measured on the development
+machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/authz` | six tests of `spellings_test.go`: six rules of four virtual repositories for each kind of member, before a member is chosen, the compiled rows, the package's shape, the check, a member's view | under 0.01 s each | none | none measurable |
+| Unit, `internal/repository` | `TestR_REPO_005_AVirtualRepositorysPatternsDecideEachMemberInItsNames` | under 0.01 s | none | none measurable |
+| Unit, `internal/formats/oci` | `TestR_OCI_027_AnOfficialImageAndALocalImageOfTheSameNameThroughAVirtualRepository`: five rules, three images, every read of a pull | 0.02 s | manifests and layers of bytes | none measurable |
+| Unit, `internal/formathost` | three tests of `virtual_spellings_test.go`: both models over eight topologies, a mount, a write | 0.01 s | none | none measurable |
+| Unit, `internal/bastionmain`, `internal/formats` | one test each: the package typed, the view of a member's request | under 0.01 s each | none | none measurable |
+| Web, Vitest | two cases of the rule editor | under 0.1 s each | none | none measurable |
+| Renders | two states of `admin-endpoint-rule-new`, and its German pass | 8.5 s the whole screen in English, 21 s in German | two answers made in the browser | `ui-layout`: less than those times, in one of its parts |
+
+No integration test, no client and no end-to-end case. With 25 formats nothing grows: OCI alone has names with two spellings.

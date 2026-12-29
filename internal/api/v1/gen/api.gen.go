@@ -21364,7 +21364,7 @@ type ExposureCheck struct {
 	Rule           *string                `json:"rule"`
 	Versions       []ExposureCheckVersion `json:"versions"`
 
-	// Warnings `endpoint_not_in_rules_mode`, `stored_versions_not_listed` or `stored_versions_truncated`.
+	// Warnings `endpoint_not_in_rules_mode`, `stored_versions_not_listed`, `stored_versions_truncated`, or, for a virtual repository with a Docker Hub member (Q-OCI-29060), `official_image_only` (exposed as the official image, hidden in another member) or `official_image_hidden` (hidden as the official image, exposed in another member).
 	Warnings []string `json:"warnings"`
 }
 

@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -8,82 +9,103 @@ import (
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
-// TestR_OCI_025_AVirtualRepositoryHasTheSpellingsOfItsDockerHubMember (R-REPO-005, R-REPO-018, Q-OCI-279): a virtual repository whose
-// effective members hold a remote with two spellings of an official image names that image once, `library/<n>`, and its own patterns
-// decide it in either spelling; without such a member, or where the member is of another format, every name keeps one spelling. The
-// members are linked as the snapshot links them, no database, microseconds.
-func TestR_OCI_025_AVirtualRepositoryHasTheSpellingsOfItsDockerHubMember(t *testing.T) {
+// TestR_REPO_005_AVirtualRepositorysPatternsDecideEachMemberInItsNames (R-REPO-018, R-REPO-019, formats/oci.md Q-OCI-29060): the patterns
+// of a virtual repository, and of a nested one on the way, decide the Docker Hub member's image in either spelling and every other
+// member's under the name as written; the repository itself admits what one of its members could be asked for, and has no spellings of its
+// own. The members are linked as the snapshot links them, no database, milliseconds.
+func TestR_REPO_005_AVirtualRepositorysPatternsDecideEachMemberInItsNames(t *testing.T) {
 	reg := catalog.NewRegistry()
-	for _, id := range []catalog.ID{"img", "any"} {
-		reg.Register(catalog.Entry{
-			Facts: catalog.Facts{ID: id, Classes: []catalog.Class{catalog.Local, catalog.Remote, catalog.Virtual}, Layout: "img", PatternSubject: catalog.SubjectName, PackageNames: true},
-			Names: lower{},
-			Spellings: func(up, name string) (string, string) {
-				rest, full := strings.CutPrefix(name, "library/")
-				switch {
-				case up != "https://hub.test" || strings.Contains(rest, "/"):
-					return name, ""
-				case full:
-					return name, rest
-				}
-				return "library/" + name, name
-			},
-			SpellingRewrite: func(up string) []catalog.Rewrite {
-				if up != "https://hub.test" {
-					return []catalog.Rewrite{}
-				}
-				return []catalog.Rewrite{{Pattern: `(?s)^([^/]+)$`, Replacement: `library/\1`}, {Pattern: `(?s)^library/([^/]+)$`, Replacement: `\1`}}
-			},
-		})
-	}
+	reg.Register(catalog.Entry{
+		Facts: catalog.Facts{ID: "img", Classes: []catalog.Class{catalog.Local, catalog.Remote, catalog.Virtual}, Layout: "img", PatternSubject: catalog.SubjectName, PackageNames: true},
+		Names: lower{},
+		Spellings: func(up, name string) (string, string) {
+			rest, full := strings.CutPrefix(name, "library/")
+			switch {
+			case up != "https://hub.test" || strings.Contains(rest, "/"):
+				return name, ""
+			case full:
+				return name, rest
+			}
+			return "library/" + name, name
+		},
+	})
 	id := int64(0)
-	build := func(key string, class Class, format, doc string) Repository {
+	build := func(key string, class Class, doc string) Repository {
 		t.Helper()
 		id++
-		r, err := Build(id, 1, qname.Repo{Project: "web", Key: key}, class, format, []byte(doc), reg)
+		r, err := Build(id, 1, qname.Repo{Project: "web", Key: key}, class, "img", []byte(doc), reg)
 		if err != nil {
 			t.Fatal(err)
 		}
 		r.Lifecycle = Active
 		return r
 	}
-	local := build("own", Local, "img", `{}`)
-	hub := build("hub", Remote, "img", `{"remote":{"url":"https://hub.test"}}`)
-	other := build("other", Remote, "img", `{"remote":{"url":"https://other.test"}}`)
-	foreign := build("foreign", Remote, "any", `{"remote":{"url":"https://hub.test"}}`)
-	virtual := func(key, doc string, members ...Repository) Repository {
-		return Assemble(build(key, Virtual, "img", doc), members, nil, 0)
-	}
-	inner := virtual("inner", `{}`, other, hub)
-	for _, c := range []struct {
-		name, canonical, other string
-		repo                   Repository
-		typed                  string
-	}{
-		{"a direct member", "library/busybox", "busybox", virtual("v1", `{}`, local, hub), "busybox"},
-		{"typed in full", "library/busybox", "busybox", virtual("v2", `{}`, local, hub), "library/busybox"},
-		{"a member of a nested virtual repository", "library/busybox", "busybox", virtual("v3", `{}`, local, inner), "busybox"},
-		{"a name below a namespace", "acme/app", "", virtual("v4", `{}`, local, hub), "acme/app"},
-		{"no member with two spellings", "busybox", "", virtual("v5", `{}`, local, other), "busybox"},
-		{"a member of another format", "busybox", "", virtual("v6", `{}`, foreign), "busybox"},
-	} {
-		if canonical, second := c.repo.Spellings(c.typed); canonical != c.canonical || second != c.other {
-			t.Errorf("%s: %s is %q and %q, want %q and %q", c.name, c.typed, canonical, second, c.canonical, c.other)
-		}
-	}
-	include := virtual("inc", `{"includePatterns":["busybox"]}`, local, hub)
-	exclude := virtual("exc", `{"excludePatterns":["busybox"]}`, local, hub)
-	for _, n := range []string{"busybox", "library/busybox"} {
-		if !include.Admits(n, false) || exclude.Admits(n, false) {
-			t.Errorf("%s: an include of the short spelling admits it %v, an exclude of it admits it %v", n, include.Admits(n, false), exclude.Admits(n, false))
-		}
-	}
-	if include.Admits("library/alpine", false) || !exclude.Admits("library/alpine", false) {
-		t.Error("a pattern of one image decides another")
-	}
-	// The plan of a pull asks the same patterns.
+	own := build("own", Local, `{}`)
+	hub := build("hub", Remote, `{"remote":{"url":"https://hub.test"}}`)
+	ghcr := build("ghcr", Remote, `{"remote":{"url":"https://ghcr.test"}}`)
+	off := build("off", Remote, `{"disabled":true,"remote":{"url":"https://hub.test"}}`)
 	info, _ := reg.Lookup("img")
-	if !admits(include, info, RouteRequest{Name: "library/busybox"}) || admits(exclude, info, RouteRequest{Name: "library/busybox"}) {
-		t.Error("the plan decides an official image on the typed spelling alone")
+	names := []string{"busybox", "library/busybox", "billing"}
+	virtual := func(doc string, members ...Repository) Repository {
+		return Assemble(build("v", Virtual, doc), members, nil, 0)
+	}
+	// Each row says for each of names the members that are asked, own (o), hub (h) and ghcr (g).
+	for _, c := range []struct{ name, patterns, asked string }{
+		{"an include of the short name", `{"includePatterns":["busybox"]}`, "ohg h -"},
+		{"an include of the full name", `{"includePatterns":["library/busybox"]}`, "h ohg -"},
+		{"an include of the namespace", `{"includePatterns":["library/*"]}`, "h ohg h"},
+		{"an exclude of the short name", `{"excludePatterns":["busybox"]}`, "- og ohg"},
+		{"an exclude of the full name", `{"excludePatterns":["library/busybox"]}`, "og - ohg"},
+		{"an exclude of the namespace", `{"excludePatterns":["library/*"]}`, "og - og"},
+		{"no pattern", `{}`, "ohg ohg ohg"},
+	} {
+		want := strings.Fields(c.asked)
+		inner := Assemble(build("inner", Virtual, c.patterns), []Repository{own, hub, ghcr}, nil, 0)
+		for form, v := range map[string]Repository{
+			"its own patterns": virtual(c.patterns, own, hub, ghcr), "a nested repository's patterns": virtual(`{}`, inner),
+			"a disabled member counts for nothing": virtual(c.patterns, off, own, hub, ghcr),
+		} {
+			for i, n := range names {
+				r := routeOf(reg, buildClaimIndex(nil, nil), false, nil, v, RouteRequest{Name: n})
+				got := "-"
+				if len(r.Members) > 0 {
+					got = ""
+				}
+				for _, m := range r.Members {
+					got += m.Name.Key[:1]
+				}
+				if got != want[i] {
+					t.Errorf("%s, %s: %s asks %s, want %s", c.name, form, n, got, want[i])
+				}
+				if form != "a nested repository's patterns" && (r.Admitted != (want[i] != "-") || v.Admits(n, false) != r.Admitted) {
+					t.Errorf("%s, %s: %s is admitted %v and %v, and asks %s", c.name, form, n, r.Admitted, v.Admits(n, false), want[i])
+				}
+				if canonical, other := v.Spellings(n); canonical != n || other != "" {
+					t.Errorf("%s: the virtual repository spells %s as %q and %q", form, n, canonical, other)
+				}
+			}
+		}
+	}
+	// Without a member that takes part and has two spellings the names are as written, with that member alone they are its own.
+	exclude := `{"excludePatterns":["busybox"]}`
+	for _, c := range []struct {
+		name string
+		v    Repository
+		want []bool
+	}{
+		{"no such member", virtual(exclude, own, ghcr), []bool{false, true, true}},
+		{"such a member that is disabled", virtual(exclude, own, off), []bool{false, true, true}},
+		{"such a member alone", virtual(exclude, hub), []bool{false, false, true}},
+	} {
+		got := []bool{}
+		for _, n := range names {
+			got = append(got, c.v.Admits(n, false))
+			if admits(c.v, info, RouteRequest{Name: n}) != got[len(got)-1] {
+				t.Errorf("%s: the plan and the repository differ on %s", c.name, n)
+			}
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v is admitted %v, want %v", c.name, names, got, c.want)
+		}
 	}
 }

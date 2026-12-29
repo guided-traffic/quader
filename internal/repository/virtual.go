@@ -131,9 +131,11 @@ type virtualState struct {
 	chains    map[qname.Repo][]Repository
 	target    *Repository
 	pins      *pinIndex
-	// spell is the spellings of a name (Repository.Spellings) of the first effective member of the repository's format whose names have
-	// two, a disabled one included, so that a switch renames nothing; nil without one.
+	// spell and plain say how the effective members that take part name a package (formats/oci.md Q-OCI-29060): spell is the spellings of
+	// the first one of the repository's format whose names have two, nil for none, and plain that some member's names have one. Only
+	// what is decided before a member is chosen reads them (Repository.Admits); authz.memberNames holds the same two facts of the grant index.
 	spell func(name string) (canonical, other string)
+	plain bool
 }
 
 // link expands the direct members into the effective members and their chains (R-REPO-018), the way memberGraph.expand does from
@@ -143,7 +145,7 @@ type virtualState struct {
 // of that subtree the list reaches elsewhere is an effective member there (Q-REPO-588). A nested virtual repository's direct
 // members are read through its own state, which the snapshot links before any expansion (linkVirtual).
 func (st *virtualState) link(self qname.Repo, format string) {
-	st.members, st.memberIDs, st.chains, st.spell = nil, map[int64]bool{}, nil, nil
+	st.members, st.memberIDs, st.chains, st.spell, st.plain = nil, map[int64]bool{}, nil, nil, false
 	seen := map[qname.Repo]bool{self: true}
 	var walk func(direct []Repository, chain []Repository)
 	walk = func(direct []Repository, chain []Repository) {
@@ -160,7 +162,11 @@ func (st *virtualState) link(self qname.Repo, format string) {
 			}
 			st.members = append(st.members, m)
 			st.memberIDs[m.rid] = true
-			if st.spell == nil && m.Format == format {
+			switch {
+			case !m.TakesPart():
+			case m.spell == nil || m.Format != format:
+				st.plain = true
+			case st.spell == nil:
 				st.spell = m.spell
 			}
 			if len(chain) > 0 {

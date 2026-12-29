@@ -337,7 +337,7 @@ func (h *Host) WikiReadable(ctx context.Context, rq *formats.Request, t formats.
 		bastionmain.NoteUnknown(ctx) // a refusal is never a negative entry (R-BAS-013)
 		return false
 	}
-	if subject, ok := h.patternSubject(rq, t); ok && !rq.Repo.Admits(subject, false) {
+	if !h.admits(rq, t) {
 		bastionmain.NoteUnknown(ctx)
 		return false
 	}
@@ -372,7 +372,7 @@ func (h *Host) Authorize(ctx context.Context, rq *formats.Request, t formats.Tar
 		bastionmain.NoteUnknown(ctx) // a refusal is never a negative entry (R-BAS-013)
 		return d.Err()
 	}
-	if subject, ok := h.patternSubject(rq, t); ok && !rq.Repo.Admits(subject, false) {
+	if !h.admits(rq, t) {
 		bastionmain.NoteUnknown(ctx)
 		if writes(t.Actions) {
 			return errs.E(errs.Forbidden, errs.CodeNotAdmitted, "The package is not admitted by the include and exclude patterns of the repository.")
@@ -427,13 +427,20 @@ func (h *Host) PathsAllowed(ctx context.Context, rq *formats.Request, a formats.
 	return out, nil
 }
 
-// notePackage notes the package a decision of the request names, under its one name in the repository the client addressed: a member of a
-// virtual repository that decides `library/nginx` and one that decides `nginx` name the same package where the virtual repository says
-// so (authz.Index.PackageName, formats/oci.md Q-OCI-279).
+// notePackage notes the package a decision of the request names. A member of a virtual repository whose names have two spellings decides
+// its own one name of an image, `library/nginx`, for a client that typed either: its decision is noted as one of either, and the package
+// is the name the client typed, whatever members the repository has (bastion.md R-BAS-081, formats/oci.md Q-OCI-29060).
 func notePackage(ctx context.Context, rq *formats.Request, pkg string) {
-	if bastionmain.NotesPackages(ctx) {
-		bastionmain.NotePackage(ctx, rq.Index.PackageName(rq.Addressed(), pkg))
+	if !bastionmain.NotesPackages(ctx) {
+		return
 	}
+	if rq.Addressed() != rq.Repo.Name {
+		if canonical, other := rq.Repo.Spellings(pkg); other != "" {
+			bastionmain.NotePackageEither(ctx, canonical, other)
+			return
+		}
+	}
+	bastionmain.NotePackage(ctx, pkg)
 }
 
 // notePaths notes each path of a listing decision as a decision of the response's package, in the package classify places it in,
@@ -464,7 +471,7 @@ func (h *Host) rules(ctx context.Context, rq *formats.Request, a formats.Action,
 		if classify != nil {
 			t.Package, _ = classify(p)
 		}
-		if subject, ok := h.patternSubject(rq, t); ok && !rq.Repo.Admits(subject, false) {
+		if !h.admits(rq, t) {
 			out[i] = false
 			continue
 		}
@@ -531,6 +538,21 @@ func (h *Host) patternSubject(rq *formats.Request, t formats.Target) (string, bo
 		return t.Package, t.Package != ""
 	}
 	return t.Path, t.Path != ""
+}
+
+// admits applies the repository's include and exclude patterns (R-REPO-005) to a target; one without the subject they match is admitted. A
+// write to a virtual repository is one of its deployment target, so the patterns read the name as the target does.
+func (h *Host) admits(rq *formats.Request, t formats.Target) bool {
+	subject, ok := h.patternSubject(rq, t)
+	if !ok {
+		return true
+	}
+	if writes(t.Actions) {
+		if target, ok := rq.Repo.DeployTarget(); ok {
+			return rq.Repo.AdmitsFor(target, subject)
+		}
+	}
+	return rq.Repo.Admits(subject, false)
 }
 
 // claimedName is the name the refusal of a globally claimed name (R-REPO-023) is asked about for a target: its package, or for a target

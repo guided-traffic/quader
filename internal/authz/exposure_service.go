@@ -107,6 +107,12 @@ const (
 	WarnStoredVersionsNotListed = "stored_versions_not_listed"
 	// WarnStoredVersionsTruncated: the package has more than MaxCheckStored versions or tags.
 	WarnStoredVersionsTruncated = "stored_versions_truncated"
+	// WarnOfficialImageOnly: a rule of a virtual repository exposes the package in a member that is a remote of Docker Hub, where it is an
+	// official image with two spellings, and not under the name asked in the other members (formats/oci.md Q-OCI-29060).
+	WarnOfficialImageOnly = "official_image_only"
+	// WarnOfficialImageHidden: the other members expose the package under the name asked and that remote does not, because a rule
+	// excludes the image's other spelling.
+	WarnOfficialImageHidden = "official_image_hidden"
 )
 
 // ExposureService is the domain API of exposure rules (R-EP-012, R-EP-016): the
@@ -884,8 +890,8 @@ type ExposureCheckInput struct {
 	// hold (Q-EP-62). Nil admits nothing: the answer is "listed" with no versions and
 	// no tags, so a caller without a read scope learns nothing (fail closed, Q-EP-66).
 	MayRead MayRead
-	// Index is the request's grant index: a virtual repository's spellings of a name are its members' there (Q-OCI-279). Nil judges a
-	// virtual repository's package in the spelling the request names.
+	// Index is the request's grant index, which knows how the members of a virtual repository name a package (Q-OCI-29060). Nil judges a
+	// virtual repository's package under the name the request gives.
 	Index *Index
 }
 
@@ -1016,7 +1022,8 @@ func (s *ExposureService) judged(endpoint string, repo q.EndpointsRepositoryByNa
 	// An inert endpoint name is mode rules: what it would expose if configured.
 	res.Mode = s.Mode(endpoint)
 	res.Fingerprint = fingerprint(res.Mode, stored)
-	// A package with two spellings in the repository is judged on both, as the ceiling decides it (Q-OCI-279).
+	// A package is judged as the ceiling decides it: on both spellings of an official image in a remote of Docker Hub (Q-OCI-279), and in a
+	// virtual repository as exposed where a rule exposes it in one of the members (Q-OCI-29060).
 	cfg, _ := parseRepoConfig(repo.Config)
 	spelled := &repoInfo{}
 	spelled.spell, _ = spellingOf(s.o.Ceiling.reg, repo.Format, repository.Class(repo.Class), cfg.Remote.URL)
@@ -1039,12 +1046,32 @@ func (s *ExposureService) judged(endpoint string, repo q.EndpointsRepositoryByNa
 	// (Q-AUTHZ-251); a path the request names is judged on that path.
 	doc := documentPathIn(s.o.Ceiling.reg, repo.Format, in.Package)
 	res.Exposed, res.Rule, res.Reason = judge(exposureItem{pkg: in.Package, path: doc})
+	if w := membersDiffer(rules, exposureItem{pkg: in.Package, path: doc}.spelled(spelled), f.Versioning); w != "" && mode != ExposureModeAll {
+		res.Warnings = append(res.Warnings, w)
+	}
 	res.Paths = make([]ExposureCheckItem, 0, len(in.Paths))
 	for _, p := range in.Paths {
 		ok, rule, reason := judge(exposureItem{pkg: in.Package, path: p})
 		res.Paths = append(res.Paths, ExposureCheckItem{Value: p, Exposed: ok, Rule: rule, Reason: reason})
 	}
 	return checkHeld{repo: repo, f: f, names: names, rules: rules, judge: judge, doc: doc, spelled: spelled}
+}
+
+// membersDiffer is the warning of an item of a virtual repository that the rules expose in one kind of its members only: those that know it
+// under the one name asked, or the one with two spellings of it. "" when they agree and for an item with one kind of member.
+func membersDiffer(rules []*compiledRule, it exposureItem, v catalog.Versioning) string {
+	if !it.orTyped {
+		return ""
+	}
+	named := admitsItem(rules, it.typed(), v)
+	it.orTyped = false
+	switch official := admitsItem(rules, it, v); {
+	case official && !named:
+		return WarnOfficialImageOnly
+	case named && !official:
+		return WarnOfficialImageHidden
+	}
+	return ""
 }
 
 // checkStored is the part of a check that asks the source: it fills the tag verdicts and the
@@ -1105,7 +1132,7 @@ type checkHeld struct {
 	judge func(exposureItem) (bool, string, string)
 	// doc is the path of the package's document, "" for a check without a package.
 	doc string
-	// spelled holds the repository's spellings of a name (repoInfo.otherSpelling).
+	// spelled is the repository in whose names the package is judged (exposureItem.spelled).
 	spelled *repoInfo
 }
 

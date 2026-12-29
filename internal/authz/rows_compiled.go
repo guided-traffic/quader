@@ -120,7 +120,7 @@ func (c rowCompiler) ceiling() (factor, bool) {
 				// The format's version order decides a range and a pre-release (catalog.Versioning): Go decides the rows.
 				return factor{}, false
 			}
-			set := setOf(resourceSet{packages: rule.packages, paths: rule.paths}, ra)
+			set := setOf(resourceSet{packages: rule.packages, paths: rule.paths}, ra.namesIn(c.r))
 			if rule.constrainsVersions && x.Versioning == nil {
 				// A version cannot be judged without the format's versioning, so the rule refuses every version (compiledRule.evaluate).
 				set.VersionInclude = "(?s)^$"
@@ -179,7 +179,7 @@ func (c rowCompiler) scope() factor {
 		return factorAlways
 	}
 	f := factor{}
-	f.sets = c.scopeSets(sc.Repositories, c.r)
+	f.sets = c.scopeSets(sc.Repositories, c.r, c.r)
 	addressed := c.s.addressed
 	if addressed.IsZero() || addressed == c.r.Name {
 		return f
@@ -195,12 +195,13 @@ func (c rowCompiler) scope() factor {
 			exact = append(exact, el)
 		}
 	}
-	f.sets = append(f.sets, c.scopeSets(exact, v)...)
+	f.sets = append(f.sets, c.scopeSets(exact, v, v.namesIn(c.r))...)
 	return f
 }
 
-// scopeSets are the sets of the elements of a token scope that admit a read on the repository r (scopeAdmits).
-func (c rowCompiler) scopeSets(elements []scope.Grant, r *repoInfo) []rowfilter.Set {
+// scopeSets are the sets of the elements of a token scope that admit a read on the repository r, in the names of the repository names
+// (scopeAdmitsIn).
+func (c rowCompiler) scopeSets(elements []scope.Grant, r, names *repoInfo) []rowfilter.Set {
 	e := c.s.e
 	var out []rowfilter.Set
 	for _, el := range elements {
@@ -216,7 +217,7 @@ func (c rowCompiler) scopeSets(elements []scope.Grant, r *repoInfo) []rowfilter.
 		if err != nil {
 			continue
 		}
-		out = append(out, setOf(resourceSet{packages: pkgs, paths: paths}, r))
+		out = append(out, setOf(resourceSet{packages: pkgs, paths: paths}, names))
 	}
 	return out
 }
@@ -251,12 +252,7 @@ func (c rowCompiler) finish(out rowfilter.Repo) (rowfilter.Repo, bool) {
 		out.Document = en.DocumentRewrite
 	}
 	if spelled {
-		// A set of the addressed virtual repository may be spelled where the member's names have one spelling.
-		out.Spelling = c.r.spellRules
-		if v := c.s.idx.repo(c.s.addressed); out.Spelling == nil && v != nil {
-			out.Spelling = v.spellRules
-		}
-		if out.Spelling == nil {
+		if out.Spelling = c.r.spellRules; out.Spelling == nil {
 			return rowfilter.Repo{}, false
 		}
 	}

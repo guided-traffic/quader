@@ -3652,8 +3652,8 @@ Bastion its package answers for every official image (H-752, H-1395).
 
 **Consequences.** One package per answer, so a Bastion's package answer covers an official image whichever spelling is typed, for a
 registry token too. A rule row written in the short spelling before is read under the canonical one; nothing is rewritten. Since
-2026-12-28 a virtual repository with such a remote among its members has the two spellings too
-([Q-OCI-29060](spec/formats/oci.md#q-oci-29060--a-virtual-repository-has-the-spellings-of-its-docker-hub-member)).
+2026-12-28 a rule that names a virtual repository matches both spellings for the Docker Hub member and the name as written for every other
+([Q-OCI-29060](spec/formats/oci.md#q-oci-29060--a-rule-of-a-virtual-repository-is-read-in-the-names-of-the-member-it-decides)).
 
 **Alternatives considered.** Adding the other spelling to every include while still deciding twice (two packages stay); rewriting every
 rule's pattern into the canonical spelling when it is written (a pattern such as `busy*` has none); canonicalizing the image in the
@@ -22925,7 +22925,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-5740](spec/formats/oci.md#q-oci-5740--a-config-takes-a-manifest-out-of-the-image-scan-by-its-bytes-not-by-its-type) | A config takes a manifest out of the image scan by its bytes, not by its type | Decided by the development agent on 2026-12-25 in building package SRF-EXEMPTCONFIG-1 | (a) The bytes decide; a config not stored yet counts as an image until it is read | — |
 | [Q-OCI-13060](spec/formats/oci.md#q-oci-13060--a-charts-dependency-in-oci-is-the-image-name-its-address-leads-to-on-this-installation) | A chart's dependency in OCI is the image name its address leads to on this installation | Decided by the development agent on 2026-12-27 | (a) The address is read when the tag is written, against the addresses of every endpoint, and the row holds the image name | — |
 | [Q-OCI-21020](spec/formats/oci.md#q-oci-21020--the-files-of-a-tar-layer-are-read-from-the-stored-layer-page-by-page) | The files of a tar layer are read from the stored layer, page by page | Decided by the development agent on 2026-12-28 | (a) Each page is read from the stored layer when it is asked for | — |
-| [Q-OCI-29060](spec/formats/oci.md#q-oci-29060--a-virtual-repository-has-the-spellings-of-its-docker-hub-member) | A virtual repository has the spellings of its Docker Hub member | Decided by the development agent on 2026-12-28 | (a) The virtual repository has the spellings of its first effective member whose names have two | [ADR-327](#adr-327--a-package-name-may-have-two-spellings-in-a-remote-and-every-rule-matches-both) |
+| [Q-OCI-29060](spec/formats/oci.md#q-oci-29060--a-rule-of-a-virtual-repository-is-read-in-the-names-of-the-member-it-decides) | A rule of a virtual repository is read in the names of the member it decides | Decided by the development agent on 2026-12-28 | (a) Per member, in the member's names | [ADR-327](#adr-327--a-package-name-may-have-two-spellings-in-a-remote-and-every-rule-matches-both) |
 
 </details>
 

@@ -423,7 +423,7 @@ func TestR_EP_014_EveryRoadHidesWhatIsKept(t *testing.T) {
 		w.AddPaths("@acme/app", "1.0.0", []string{keptFile})
 		return map[int64]rc.Withheld{1: w}, nil
 	}
-	exposure := func(_ context.Context, _ *authz.Index, endpoint string, addressed qname.Repo) Exposure {
+	exposure := func(_ context.Context, _ *authz.Index, endpoint string, addressed, _ qname.Repo) Exposure {
 		return Exposure{Endpoint: endpoint, Fingerprint: "f1", Addressed: addressed, View: exposesAll{}}
 	}
 	never := func(keptRoad) bool { return false }
@@ -482,12 +482,14 @@ func TestR_REPO_023_APinRuleServesAClaimedNameThroughItsVirtualRepository(t *tes
 }
 
 // TestR_EP_014_TheExposureIsAskedForTheAddressedRepository: a member of a virtual repository of its own format is asked with the rules of
-// the virtual one; one of another format, whose rules name paths, is not asked, and neither is a repository on an endpoint without rules.
+// the virtual one, read in the member's own names; one of another format, whose rules name paths, is not asked, and neither is a repository on an endpoint without rules.
 func TestR_EP_014_TheExposureIsAskedForTheAddressedRepository(t *testing.T) {
-	view := func(_ context.Context, _ *authz.Index, endpoint string, addressed qname.Repo) Exposure {
+	var names qname.Repo
+	view := func(_ context.Context, _ *authz.Index, endpoint string, addressed, repo qname.Repo) Exposure {
+		names = repo
 		return Exposure{Endpoint: endpoint, Fingerprint: "f1", Addressed: addressed, View: exposesAll{}}
 	}
-	none := func(context.Context, *authz.Index, string, qname.Repo) Exposure { return Exposure{} }
+	none := func(context.Context, *authz.Index, string, qname.Repo, qname.Repo) Exposure { return Exposure{} }
 	for _, tc := range []struct {
 		name, repo, want string
 		read             ExposureReader
@@ -511,6 +513,9 @@ func TestR_EP_014_TheExposureIsAskedForTheAddressedRepository(t *testing.T) {
 			}
 			if len(seam.asked) != 1 || seam.asked[0].Addressed != qr(tc.want) || seam.asked[0].Endpoint != "customers" || seam.asked[0].Fingerprint != "f1" {
 				t.Fatalf("asked %+v, want once for %s", seam.asked, tc.want)
+			}
+			if names != qr("pkg-remote") {
+				t.Errorf("the rules are read in the names of %s, want those of the repository that holds the file", names)
 			}
 		})
 	}

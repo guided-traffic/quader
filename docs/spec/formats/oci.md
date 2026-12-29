@@ -1102,7 +1102,7 @@ Priority: **P1** · Covers: PKG-DOCKER-034, PKG-DOCKER-035
   `…/docker-hub/library/nginx` resolve to one cached copy (Q-OCI-14). No other upstream gets the mapping, and neither does a Docker Hub URL with a
   namespace prefix (`https://registry-1.docker.io/bitnami`: `nginx` is `bitnami/nginx`) ([Q-OCI-129](#q-oci-129--the-library-mapping-is-for-docker-hub-itself-and-a-read-is-decided-on-both-spellings-of-the-name)).
 - **One package.** `library/<n>` is the image's name everywhere: every decision of a read, the package rows, a delivery rule, a
-  registry token's grant and the package a Bastion's answer names, through a virtual repository too. A rule written for either spelling applies to it: a pattern or an
+  registry token's grant and the package a Bastion's answer names; through a virtual repository that package is the name the client typed. A rule written for either spelling applies to it: a pattern or an
   exclude of a grant, a token scope or an exposure rule, a claim, a delivery rule and the mirror's scope
   ([Q-OCI-279](#q-oci-279--an-official-image-of-docker-hub-is-one-package-and-a-rule-of-either-spelling-applies-to-it)).
 - **Rate limits.** An upstream `429` reaches clients as R-REPO-029 says (the stored copy while it lasts, else 503 with
@@ -1178,8 +1178,8 @@ Virtual resolution follows R-REPO-019 with these format rules (Q-OCI-18):
   [Q-OCI-162](#q-oci-162--a-miss-goes-on-to-the-next-member-a-failure-is-the-answer-only-when-nothing-serves)). The request is decided on the virtual
   repository first (grants, the endpoint's exposure, the repository's patterns), then planned for the image name as the client typed it; every
   member answers through the handler a direct request meets, on a request made for the member, so the addressed repository of each decision stays the
-  virtual one. An official image is decided on the virtual repository as `library/<n>` where a member is a Docker Hub remote
-  ([Q-OCI-29060](#q-oci-29060--a-virtual-repository-has-the-spellings-of-its-docker-hub-member)). The walk goes on only at an answer it names ([Q-OCI-245](#q-oci-245--the-walk-goes-on-only-at-a-miss-or-a-failure-it-names)).
+  virtual one. A rule of the virtual repository is read in the names of the member it decides: `nginx` and `library/nginx` are one image
+  for a Docker Hub remote and two for every other member ([Q-OCI-29060](#q-oci-29060--a-rule-of-a-virtual-repository-is-read-in-the-names-of-the-member-it-decides)). The walk goes on only at an answer it names ([Q-OCI-245](#q-oci-245--the-walk-goes-on-only-at-a-miss-or-a-failure-it-names)).
   A member that does not have the item (`404`), that the caller may not read in (`403 forbidden`), or whose cache the caller may not fill
   (`403 populate_not_permitted`), is a miss and the walk goes on; a member that cannot be asked (`502`, `504`, `503` with
   `upstream_assumed_offline`, `upstream_rate_limited` or `unavailable`) or whose stored object is lost (`content_unavailable`) is
@@ -5674,8 +5674,8 @@ packages, so a Bastion kept no package answer and asked the main installation on
 | The registry's token service and enforcement point | A grant entry names the canonical spelling; a request is compared on it, the challenge keeps the name the client typed |
 
 A rule row written as `busybox` before this change is read under `library/busybox` when the rule set compiles; no row is rewritten
-(pre-alpha, no migration). A virtual repository with such a remote among its members has the same two spellings
-([Q-OCI-29060](#q-oci-29060--a-virtual-repository-has-the-spellings-of-its-docker-hub-member)).
+(pre-alpha, no migration). Through a virtual repository the same holds for its Docker Hub member and for no other
+([Q-OCI-29060](#q-oci-29060--a-rule-of-a-virtual-repository-is-read-in-the-names-of-the-member-it-decides)).
 
 **Applied in the spec:** [R-OCI-025](#r-oci-025--remote-repository-docker-hub); [bastion.md](../bastion.md) R-BAS-081;
 [remote-curation.md](../remote-curation.md) R-CUR-006. Code: `NameSpellings`, `gateRemote`, `readable` in
@@ -7383,50 +7383,63 @@ flowchart LR
 
 **Applied in the spec:** R-OCI-041, R-OCI-049.
 
-### Q-OCI-29060 · A virtual repository has the spellings of its Docker Hub member
+### Q-OCI-29060 · A rule of a virtual repository is read in the names of the member it decides
 
-Status: **Decided by the development agent on 2026-12-28** (package GAP-43) — selected from the options below; it stands until the owner
-objects. Closes the gap H-2544 and extends [Q-OCI-279](#q-oci-279--an-official-image-of-docker-hub-is-one-package-and-a-rule-of-either-spelling-applies-to-it).
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until the owner objects. Extends
+[Q-OCI-279](#q-oci-279--an-official-image-of-docker-hub-is-one-package-and-a-rule-of-either-spelling-applies-to-it).
 
-Context: a virtual repository decided `nginx` under the typed name and its Docker Hub member decided `library/nginx`. Two things followed. A
-Bastion's answer named two packages and so carried none. A rule that names the virtual repository saw one spelling: a token scope
-that excludes `nginx` there still served `library/nginx`, and one that includes `library/*` refused `nginx`; an exposure rule and the
-repository's own patterns did the same.
+Context: on a remote of Docker Hub `nginx` and `library/nginx` are one image; in every other repository they are two. A virtual repository
+has members of both kinds, and an exposure rule, a token's scope or the repository's own patterns name it, not the member.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The virtual repository has the spellings of its first effective member whose names have two (chosen) | One package per answer; every rule that names the virtual repository meets both spellings, as at the remote | A local member's `nginx` and `library/nginx`, two stored images, are one package on the virtual repository |
-| (b) Only the answer is named canonically; the decisions stay on the typed name | Smallest change | The rules keep missing the other spelling |
-| (c) The virtual repository rewrites the name before the walk | One name everywhere | A local member's `nginx` is no longer found |
+| (a) Per member, in the member's names (chosen) | The rule means for the Docker Hub member what it means on that remote and for every other member the name as written | An exclude of one name leaves another member's image of the other name (H-5198) |
+| (b) Both spellings for every member | One reading of a name | A Docker Hub member changes what `library/*` and every one-word pattern mean for all other members |
+| (c) Both spellings only where every member has them | No mixed case | The usual virtual repository, a local and a Docker Hub member, gets nothing |
+| (d) The name as written for every member | No new rule | An include of `nginx` never serves the official image, and an exclude of it does not cover `library/nginx` |
+| (e) An include per member, an exclude in both spellings for every member | An exclude covers both names everywhere | Two readings of one rule; "all but the official images" cannot be written |
 
 **Choice:** (a).
 
-| Place | What it does |
+```mermaid
+flowchart LR
+  R["rule of the virtual repository"] --> V{"a member chosen?"}
+  V -- "no" --> U["admits what one member that takes part could admit"]
+  V -- "Docker Hub remote" --> E["nginx and library/nginx: one image"]
+  V -- "any other member" --> W["the name as written"]
+```
+
+| Rule of the virtual repository | Docker Hub member, `nginx` or `library/nginx` typed | Another member's `nginx` | Another member's `library/nginx` |
+|---|---|---|---|
+| include `nginx` | served | served | hidden |
+| include `library/nginx` | served | hidden | served |
+| exclude `nginx` | refused | refused | served |
+| exclude `library/nginx` | refused | served | refused |
+
+| Place | What decides |
 |---|---|
-| The repository model | `Repository.Spellings` answers for the virtual repository; its include and exclude patterns match either spelling |
-| The decision point | A token scope and an exposure rule that name the virtual repository match either spelling (`linkSpellings`); the dry run of an endpoint's rules answers the same |
-| OCI's handlers | Manifest, digest, tags list and referrers are decided on the virtual repository as `library/<n>` (`virtualName`); the walk, each member and the answer keep the typed name |
-| The package of a response | `Index.PackageName` at the addressed repository, so a pull of either spelling names `library/<n>` |
+| An exposure rule, a token's scope (Q-AUTHZ-163), the member's exposure view, the compiled rows of a list | The member's names (`namesIn`, `Request.Member`) |
+| The include and exclude patterns of the virtual repository and of a nested one on the way | The names of the member at the end of the chain (`AdmitsFor`); a write is read in the names of the deployment target |
+| The virtual repository itself, before a member is chosen; the check of an exposure rule | A name is admitted where a member that takes part could admit it (`memberNames`, `virtualState`). A disabled member takes no part. The check warns when the members differ (R-EP-016) |
+| The package of a response (R-BAS-081) | The name the client typed, whatever members the repository has: a response for `nginx` and one for `library/nginx` each belong to one package |
 
-- A local member stores and decides the typed name, and pins and namespace claims apply to the typed name (R-OCI-027).
-- A push through the virtual repository is decided and stored under the typed name (R-OCI-028).
-- A disabled Docker Hub member still counts, so switching it off renames no package. A member added or removed is an entry of the
-  repository in a Bastion's feed.
+One upstream has names with two spellings, Docker Hub without a namespace prefix. The decision before the walk uses the spellings of
+the first member that has two; a second such upstream would need them of each.
 
-**Rationale:** the rule of Q-OCI-279 is that no rule is silently missed; it holds only if it holds where the client is configured, and that is
-the virtual repository.
+**Rationale:** a rule keeps the meaning it has in the repository whose content it decides, and adding a member changes no rule for the
+others. The refusal before the walk stays, since a name no member could admit is refused there.
 
 **Applied in the spec:** [R-OCI-025](#r-oci-025--remote-repository-docker-hub), [R-OCI-027](#r-oci-027--virtual-repository-resolution),
-[bastion.md](../bastion.md) R-BAS-080 and R-BAS-081. Code: `SpellingsOn` of [repository.go](../../../internal/repository/repository.go),
-`link` of [virtual.go](../../../internal/repository/virtual.go), `linkSpellings` and `PackageName` of
-[index.go](../../../internal/authz/index.go), `virtualName` of [virtual_read.go](../../../internal/formats/oci/virtual_read.go),
-`notePackage` of [host.go](../../../internal/formathost/host.go). Tests:
-`TestR_OCI_025_AVirtualRepositoryHasTheSpellingsOfItsDockerHubMember`,
-`TestR_AUTHZ_005_ARuleOfAVirtualRepositoryDecidesAnOfficialImageInEitherSpelling`,
-`TestR_API_029_TheCompiledRowsThroughAVirtualRepositoryDecideBothSpellings`, `TestR_BAS_080_APackageWithTwoSpellingsIsFullOnBoth`,
-`TestR_EP_016_ACheckOfAVirtualRepositoryJudgesAnOfficialImageInEitherSpelling`,
-`TestR_OCI_027_AVirtualRepositoryDecidesAnOfficialImageOnItsOnePackage`,
-`TestR_BAS_081_TheImageTheHandlersAuthorizeIsTheEnforcementPointsImage`, and through the stack
+[repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-005 and R-REPO-019, [endpoints.md](../endpoints.md) R-EP-013, R-EP-016 and
+R-EP-018, [authorization.md](../authorization.md) R-AUTHZ-009, [bastion.md](../bastion.md) R-BAS-080 and R-BAS-081. The gap:
+[H-5198](../../security/oci-virtual.md#h-5198--a-rule-of-a-virtual-repository-joins-nginx-and-librarynginx-only-for-its-docker-hub-member).
+Code: [index.go](../../../internal/authz/index.go), [exposure.go](../../../internal/authz/exposure.go),
+[repository.go](../../../internal/repository/repository.go), [routing.go](../../../internal/repository/routing.go),
+[absence.go](../../../internal/bastionmain/absence.go). Tests: `TestR_AUTHZ_005_ARuleOfAVirtualRepositoryIsReadInTheMembersNames`,
+`TestR_EP_013_AVirtualRepositoryAdmitsWhatAMemberCouldAdmit`, `TestR_EP_018_AMembersViewIsReadInItsNames`,
+`TestR_REPO_005_AVirtualRepositorysPatternsDecideEachMemberInItsNames`,
+`TestR_OCI_027_AnOfficialImageAndALocalImageOfTheSameNameThroughAVirtualRepository`,
+`TestR_OCI_027_BothModelsAgreeOnAVirtualRepositorysMembersWithTwoSpellings`, and through the stack
 `TestR_OCI_025_APatternOfEitherSpellingDecidesAnOfficialImage`.
 
 ### H-5166 · A chart's dependency on a chart of the other kind of repository is not under Used by

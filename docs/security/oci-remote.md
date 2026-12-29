@@ -49,7 +49,7 @@ On a repository whose upstream is Docker Hub itself (no namespace prefix) a one-
 | An exclude of any of them | refuses the image, whichever spelling the client types, cached or not |
 | A global claim | refuses the image at the remote |
 | A delivery rule (package, version or section) or the mirror's scope | decides the image |
-| A token scope, an exposure rule or a pattern of a virtual repository with such a remote among its members | decides the image through the virtual repository ([Q-OCI-29060](../spec/formats/oci.md#q-oci-29060--a-virtual-repository-has-the-spellings-of-its-docker-hub-member)) |
+| A token scope, an exposure rule or a pattern of a virtual repository with such a remote among its members | decides the image of this member in either spelling, and every other member's under the name as written ([Q-OCI-29060](../spec/formats/oci.md#q-oci-29060--a-rule-of-a-virtual-repository-is-read-in-the-names-of-the-member-it-decides)) |
 
 A registry token's grant names `library/nginx`; the enforcement point compares a request for `nginx` on it, and its challenge names the spelling the
 client typed, so it tells a caller without a grant nothing about the repository's upstream. A cross-repository mount whose source is a Docker Hub remote's cache is decided the same way for the source

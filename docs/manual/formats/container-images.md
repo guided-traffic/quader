@@ -50,13 +50,13 @@ docker pull quader.example.com/web/docker/myapp@sha256:<hex>          # by diges
 
 Quader stores a manifest as sent: Docker schema 2 manifests and lists, OCI manifests and indexes, each at most 4 MiB; schema 1 is refused. Podman without `--all` sends only the index, refused with `MANIFEST_BLOB_UNKNOWN`. One tag per push request.
 
-Signing tools push their signatures, attestations and SBOMs as referrers or cosign's `.sig`, `.att` and `.sbom` tags; they belong to the image and leave with it. Sign by digest with a token that may deploy ([Signatures](../security/signatures.md)).
+Signing tools push signatures, attestations and SBOMs as referrers or cosign's `.sig`, `.att` and `.sbom` tags, which leave with the image. Sign by digest with a token that may deploy ([Signatures](../security/signatures.md)).
 
 | Class | What a client meets |
 |---|---|
 | Local | What you push |
-| Remote | The upstream's images under their upstream names (`nginx` is `library/nginx` on Docker Hub and listed so; a permission or rule for either applies to both); a tag is asked again after the metadata period. No push or delete (`405 UNSUPPORTED`) |
-| Virtual | A tag from the first local member that has it, then from the remote members in order; a digest wherever its bytes are; tags and referrers merged. `Quader-Resolved-From` names the member. A push goes to the deployment target (`405 UNSUPPORTED` without one), no delete (`405`) |
+| Remote | The images under their upstream names (`nginx` is `library/nginx` on Docker Hub and listed so; a permission or rule for either applies to both, through a virtual repository on this member only); a tag is asked again after the metadata period. No push or delete (`405 UNSUPPORTED`) |
+| Virtual | A tag from the first local member with it, then from the remotes in order; a digest wherever its bytes are; tags and referrers merged. `Quader-Resolved-From` names the member. Pushes go to the deployment target (`405 UNSUPPORTED` without one), no delete (`405`) |
 
 A remote lists a tag once pulled; a `HEAD` is no pull. A multi-platform image's size counts fetched platforms, marked **≥**. The tab **Upstream** lists no `sha256-…` attachment tag; on Docker Hub (its 500 newest tags) and Quay its image's tag shows **Signature**, **Attestation**, **SBOM** or **Attachment**. Thousands of tags load in place. A tag of 7–64 hex digits, alone or after `sha-`, stands under **Commit tags**, also on the image's page; an image only it names reads **Commit tag** with its date, also as **Latest**.
 

@@ -11,14 +11,21 @@ import (
 )
 
 // ExposedRepository is the repository a [RepositoryExposure] decides on: the addressed repository of an endpoint's requests. UpstreamURL
-// is a remote's remote.url, which binds the format's spellings of a name as the grant index binds them; MemberUpstreams are those of a
-// virtual repository's effective members of its format, in member order.
+// is a remote's remote.url, which binds the format's spellings of a name as the grant index binds them; Members are the effective members
+// of a virtual repository that take part, in member order, whose own Members are not read.
 type ExposedRepository struct {
-	Name            qname.Repo
-	Class           repository.Class
-	Format          string
-	UpstreamURL     string
-	MemberUpstreams []string
+	Name        qname.Repo
+	Class       repository.Class
+	Format      string
+	UpstreamURL string
+	Members     []ExposedRepository
+}
+
+// info is the repository as the grant index knows it, as far as a rule reads it.
+func (r ExposedRepository) info(reg *catalog.Registry) *repoInfo {
+	out := &repoInfo{repoView: repoView{Name: r.Name, Class: r.Class, Format: r.Format}}
+	out.spell, out.spellRules = spellingOf(reg, r.Format, r.Class, r.UpstreamURL)
+	return out
 }
 
 // RepositoryExposure is what one endpoint with exposure rules exposes of one addressed repository, without an index: the rules checked
@@ -26,9 +33,10 @@ type ExposedRepository struct {
 // ([admitsRead], [viewOf]). The format contract's kit decides its requests on an endpoint with rules with it (endpoints.md R-EP-013,
 // architecture.md Q-ARCH-1359), so a format's kit cannot admit what the server hides.
 type RepositoryExposure struct {
-	rules []*compiledRule
-	repo  *repoInfo
-	reg   *catalog.Registry
+	rules   []*compiledRule
+	repo    *repoInfo
+	members map[qname.Repo]*repoInfo
+	reg     *catalog.Registry
 }
 
 // NewRepositoryExposure checks and compiles the rules of one endpoint for the repository; nil reg means catalog.Default. A rule names
@@ -37,12 +45,11 @@ type RepositoryExposure struct {
 func NewRepositoryExposure(reg *catalog.Registry, repo ExposedRepository, rules []ExposureRuleInput) (*RepositoryExposure, error) {
 	reg = catalog.Or(reg)
 	svc := pureExposureService(reg)
-	x := &RepositoryExposure{reg: reg, repo: &repoInfo{repoView: repoView{Name: repo.Name, Class: repo.Class, Format: repo.Format}}}
-	x.repo.spell, _ = spellingOf(reg, repo.Format, repo.Class, repo.UpstreamURL)
-	for _, up := range repo.MemberUpstreams {
-		if x.repo.spell == nil {
-			x.repo.spell, _ = spellingOf(reg, repo.Format, repository.Remote, up)
-		}
+	x := &RepositoryExposure{reg: reg, repo: repo.info(reg), members: map[qname.Repo]*repoInfo{}}
+	for _, m := range repo.Members {
+		info := m.info(reg)
+		x.members[m.Name] = info
+		x.repo.via.add(repo.Format, info)
 	}
 	names := map[string]bool{}
 	for i, in := range rules {
@@ -72,18 +79,22 @@ func NewRepositoryExposure(reg *catalog.Registry, repo ExposedRepository, rules 
 	return x, nil
 }
 
-// Admits decides an action on the coordinate as [ExposureCeiling.Admits] decides it on an endpoint with rules for the addressed
-// repository: every action but a read is read-only, a read is admitted when an enabled rule exposes the coordinate's item.
+// find is the member of the name, nil for every other repository, the addressed one among them.
+func (x *RepositoryExposure) find(name qname.Repo) *repoInfo { return x.members[name] }
+
+// Admits decides an action on the coordinate, of the repository or of a member read through it, as [ExposureCeiling.Admits] decides it on
+// an endpoint with rules for the addressed repository: every action but a read is read-only, a read is admitted when an enabled rule
+// exposes the coordinate's item in the names of the repository the coordinate names.
 func (x *RepositoryExposure) Admits(c Coordinate, a Action) CeilingVerdict {
 	if a != Read {
 		return CeilingReadOnly
 	}
 	en, _ := x.reg.Lookup(x.repo.Format)
-	return admitsRead(x.rules, x.repo, en.Exposure, c)
+	return admitsRead(x.rules, x.repo.namesIn(x.find(c.Repository)), en.Exposure, c)
 }
 
 // View is the view a format filters its documents with on the endpoint, as [ExposureCeiling.View] builds it.
-func (x *RepositoryExposure) View() *ExposureView { return viewOf(x.reg, x.rules, x.repo) }
+func (x *RepositoryExposure) View() *ExposureView { return viewOf(x.reg, x.rules, x.repo, x.find) }
 
 // DocumentPath is the path of a package's document in the repository's format, on which the decision point decides a question about
 // the package as a whole (Q-AUTHZ-250); "" for a format without package documents.

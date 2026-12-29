@@ -5543,9 +5543,9 @@ Priority: **P1** · Covers: quader-only
     is decided on the package's path (Q-AUTHZ-255), a file on its own path, and without a path pattern both decisions come from the
     package patterns alone.
   - **R virtual:** `full` when the gate read of R is allowed for metadata and for artifacts, and every member, recursively (depth 16, as
-    `reachVirtual`), is `full` on P with R as the addressed repository. Otherwise `partial`. Where P has two spellings in R
-    ([Q-OCI-29060](formats/oci.md#q-oci-29060--a-virtual-repository-has-the-spellings-of-its-docker-hub-member)), every member must be
-    `full` on both: a local member stores each under its own name.
+    `reachVirtual`), is `full` on P with R as the addressed repository. Otherwise `partial`. P is the name
+    the client typed in every member; a Docker Hub member answers for both spellings of it
+    ([Q-OCI-29060](formats/oci.md#q-oci-29060--a-rule-of-a-virtual-repository-is-read-in-the-names-of-the-member-it-decides)).
   - **A credential with a registry grant:** `full` only where the grant allows pull on (R, P) (`Grant.Allows`); applied by the marking
     and the check (R-BAS-082, R-BAS-083), since `authz.Subject` holds no grant.
 - **Whom it serves:** every caller whose shape on the repository is `partial`: registry tokens; personal, service-account and CI tokens
@@ -5597,7 +5597,8 @@ Priority: **P1** · Covers: quader-only
   ([architecture.md](architecture.md#q-arch-80570--a-callers-read-of-a-repository-is-a-value-a-rendition-key-can-carry) Q-ARCH-80570) is such
   a row; its fingerprint stands for every name and is a decision that names no package.
 - **The response's package is P** exactly when at least one decision named P, every decision named P, and none named no package. The record
-  is read at the status line, as `absent` and `counted` are.
+  is read at the status line, as `absent` and `counted` are. A decision of a Docker Hub member of the addressed virtual repository names
+  either spelling of the image (`NotePackageEither`): it agrees with a P that is one of the two, and alone it names no package.
 - **What a format owes** is kit check 21 (R-BAS-086): every decision of a content route before its status line; a response that draws on
   packages other than the one it was decided for also decides a package-less read (`Host.Authorize` with a target that names no package, as
   npm's audit and signature handlers do), so that it carries no package; a reader of only the response's package receives the same status,
@@ -5625,9 +5626,10 @@ Bastion request, `bastionmain.NotesPackages`) and the read scope's `MayRead` (li
 the package: the serve-time signature gate's write question on the served path (`mayWrite`; the kit's host has no signature gate). OCI's
 remote handlers decide an official image of a Docker Hub remote without a namespace prefix once, on `library/<n>` (H-1395 closed on
 2026-12-03 by [formats/oci.md](formats/oci.md#q-oci-279--an-official-image-of-docker-hub-is-one-package-and-a-rule-of-either-spelling-applies-to-it)
-Q-OCI-279), and so do the handlers of a virtual repository with such a remote among its members, on the virtual repository as on the member
-([Q-OCI-29060](formats/oci.md#q-oci-29060--a-virtual-repository-has-the-spellings-of-its-docker-hub-member)): the host notes each
-decision under the package's one name at the addressed repository (`Index.PackageName`). The tests:
+Q-OCI-279). Through a virtual repository the package is the name the client typed, whatever members the repository has
+([Q-OCI-29060](formats/oci.md#q-oci-29060--a-rule-of-a-virtual-repository-is-read-in-the-names-of-the-member-it-decides)): the tests for
+it are `TestR_BAS_081_EitherSpellingOfADockerHubMemberIsThePackageTyped` (`internal/bastionmain`) and the cases of a virtual repository in
+the last of the tests below. The tests:
 `TestR_BAS_081_TheResponsesPackageIsTheOnePackageEveryDecisionNamed` (`internal/bastionmain`),
 `TestR_BAS_081_TheHostNotesThePackageOfEveryDecision` (`internal/formathost`, the six cases of the criterion and their opposites), and
 `TestR_BAS_081_TheImageTheHandlersAuthorizeIsTheEnforcementPointsImage` (`internal/api/bastionmark`): through `registry.Register`, the real

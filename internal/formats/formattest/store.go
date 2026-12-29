@@ -688,7 +688,7 @@ func (w *writer) removeCovered(ctx context.Context, paths []string, reason, acto
 	ev.Packages = &writer{h: w.h, tx: w.tx, prefix: w.prefix}
 	ev.Cascade = func(ctx context.Context, cascaded ...string) error {
 		if guarded {
-			for i, ok := range w.h.allowedPaths(formats.ActionDelete, cascaded) {
+			for i, ok := range w.h.allowedPaths(w.h.repo.Name, formats.ActionDelete, cascaded) {
 				if !ok {
 					return errs.E(errs.Forbidden, errs.CodeForbidden, "The removal would also take "+cascaded[i]+", which the caller may not delete.")
 				}

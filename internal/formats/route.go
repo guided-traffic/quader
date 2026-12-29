@@ -650,7 +650,9 @@ func (rq *Request) Addressed() qname.Repo {
 // Member returns a copy of the request made for a member of the repository the request
 // acts on: Repo is the member, and the addressed repository stays the outermost one the
 // client named. A repository that is not a member of rq.Repo is refused, so a request can
-// never be given the standing of a virtual repository it does not belong to.
+// never be given the standing of a virtual repository it does not belong to. The endpoint's
+// exposure is that of the same rules in the member's names (R-EP-018), where the view is the
+// decision point's; any other view is passed on as it is.
 func (rq *Request) Member(m *repository.Repository) (*Request, error) {
 	if m == nil || !slices.ContainsFunc(rq.Repo.Members(), func(x repository.Repository) bool { return x.Name == m.Name }) {
 		var key qname.Repo
@@ -663,6 +665,9 @@ func (rq *Request) Member(m *repository.Repository) (*Request, error) {
 	c := *rq
 	c.Repo = m
 	c.via = rq.Addressed()
+	if v, ok := rq.Endpoint.Exposure.(*authz.ExposureView); ok {
+		c.Endpoint.Exposure = v.ForMember(m.Name)
+	}
 	return &c, nil
 }
 

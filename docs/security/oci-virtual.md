@@ -8,7 +8,8 @@ upstream can make Quader store on [oci-remote.md](oci-remote.md), and the upload
 
 A virtual repository holds nothing of its own: every answer is built from members, so on every road the question is which members take part for this caller and
 which repository's rules apply. The rules are those of the repository the client addressed, the virtual one (`rq.Addressed()`), for exposure and for the scope of a
-token; the member decides the grants. The requirements are R-OCI-027 and R-OCI-028 in [spec/formats/oci.md](../spec/formats/oci.md) and R-AUTHZ-009 in
+token, each read in the names of the member it decides ([Q-OCI-29060](../spec/formats/oci.md#q-oci-29060--a-rule-of-a-virtual-repository-is-read-in-the-names-of-the-member-it-decides));
+the member decides the grants. The requirements are R-OCI-027 and R-OCI-028 in [spec/formats/oci.md](../spec/formats/oci.md) and R-AUTHZ-009 in
 [spec/authorization.md](../spec/authorization.md); the code is [virtual.go](../../internal/formats/oci/virtual.go),
 [virtual_read.go](../../internal/formats/oci/virtual_read.go) and [virtual_write.go](../../internal/formats/oci/virtual_write.go).
 
@@ -17,8 +18,8 @@ token; the member decides the grants. The requirements are R-OCI-027 and R-OCI-0
 | Step | What is decided | On which repository | Where | Answer |
 |---|---|---|---|---|
 | 1 | `read` on the virtual repository itself (the gate), before any member is consulted | the virtual repository | the dispatcher's route-level decision | 404 as for a missing repository; 401 for an anonymous caller who cannot read every member |
-| 2 | The image name and the path under the endpoint's exposure rules, then the repository's own include and exclude patterns. `read` is not asked again with them: on a virtual repository it is the gate of step 1, decided without image name or path (`evaluate` of [decide.go](../../internal/authz/decide.go): the gate at line 613, the read skipped at line 645), so a grant's package or path patterns on the virtual repository narrow nothing; the members' own grants decide the content (step 3, Q-AUTHZ-452) | the virtual repository | `Authorize` at the top of each handler of `virtual_read.go` (`Host.Authorize`: the decision, then `Repo.Admits`) | 404 `MANIFEST_UNKNOWN`/`NAME_UNKNOWN` |
-| 3 | The members that take part: the routing (patterns, claims, pin rules) for the image name as the client typed it, then `read` and the right to fill per member | each member, decided as a read through the virtual repository | `Resolver.Plan` → `members` | a member the caller may not read takes no part, silently (R-AUTHZ-009 rule 2) |
+| 2 | The image name and the path under the endpoint's exposure rules, then the repository's own include and exclude patterns: refused is what no member that takes part could admit. `read` is not asked again with them: on a virtual repository it is the gate of step 1, decided without image name or path (`evaluate` of [decide.go](../../internal/authz/decide.go) asks the gate and skips the read of the addressed virtual repository), so a grant's package or path patterns on the virtual repository narrow nothing; the members' own grants decide the content (step 3, Q-AUTHZ-452) | the virtual repository | `Authorize` at the top of each handler of `virtual_read.go` (`Host.Authorize`: the decision, then `Repo.Admits`) | 404 `MANIFEST_UNKNOWN`/`NAME_UNKNOWN` |
+| 3 | The members that take part: the routing (the patterns of the virtual repository and of the member, claims, pin rules) for the image name as the client typed it, then the exposure rules, `read` and the right to fill per member | each member, decided as a read through the virtual repository | `Resolver.Plan` → `members` | a member the caller may not read takes no part, silently (R-AUTHZ-009 rule 2) |
 | 4 | The path of the item in each member: a local member's tag or digest, a remote member's cache or upstream, the other spelling of a Docker Hub name | each member, on a request made for the member (`Request.Member`) | the handler of a direct request | a member that refuses the caller is a miss |
 | 5 | Every tag and every referrer of a list, once in its member and once on the virtual repository | member, then virtual repository | `PathsAllowed` (the listing form, no audit event per entry) | the entry is not listed and never named in a `Link` |
 | 6 | A remote member the caller may not fill contributes only the tags whose manifest it stored (R-OCI-027, Q-EP-97) | the member | `remoteMemberTags` (`HeldTags`), `Merge` (`Restricted`) | a tag the caller could not pull is not listed, and the list does not show what the member's upstream publishes beyond the cache |
@@ -95,3 +96,11 @@ What keeps the refusal honest are two unit tests: `TestWritesAreServedByLocalAnd
 route reaches the handler for a virtual repository, and `TestADeleteThroughAVirtualRepositoryAnswers405` ([virtual_test.go](../../internal/formats/oci/virtual_test.go)) that the handler refuses each
 delete with 405. No test drives the suite's delete sequence at a virtual address, so a change that let a delete through (to the target or to a member) would be caught by these two and by nothing that
 exercises the other specifications of the category. Live today.
+
+### H-5198 · A rule of a virtual repository joins `nginx` and `library/nginx` only for its Docker Hub member
+
+A rule that names a virtual repository (an exposure rule, a token's scope, the repository's include and exclude patterns) reads `nginx` and `library/nginx` as one image
+for a member that is a remote of Docker Hub. For every other member they are two images, as they are in that repository addressed by itself. An exclude of `nginx`
+therefore does not cover an image a local member stores as `library/nginx`, and an exclude of `library/nginx` not one stored as `nginx`. Who may publish to a local member
+can store an image under either name. An author who means both names in every member writes both; the check of an exposure rule says when a name is exposed in one kind of
+member only.

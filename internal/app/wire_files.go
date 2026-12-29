@@ -198,11 +198,11 @@ func jobPrincipal(sub authz.Subject) caller.Principal {
 
 // exposureReader reads what the endpoint of a request exposes of a repository, as the dispatcher hands it to a format (edge.ExposureOf).
 func exposureReader(ceiling edge.Ceiling) files.ExposureReader {
-	return func(ctx context.Context, x *authz.Index, endpoint string, addressed qname.Repo) files.Exposure {
+	return func(ctx context.Context, x *authz.Index, endpoint string, addressed, repo qname.Repo) files.Exposure {
 		out := files.Exposure{Endpoint: endpoint, Addressed: addressed}
 		view, fingerprint := edge.ExposureOf(ctx, ceiling, x, endpoint, addressed)
 		if out.Fingerprint = fingerprint; view != nil {
-			out.View = view // a nil view stays a nil interface
+			out.View = view.ForMember(repo) // a nil view stays a nil interface
 		}
 		return out
 	}

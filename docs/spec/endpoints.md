@@ -1220,7 +1220,9 @@ Priority: **MVP** · Covers: IAM-032
 - **Placement** ([authorization.md](authorization.md) R-AUTHZ-015). `Allowed` checks the ceiling
   first, before `content:bypass`, for the endpoint the subject carries (`Subject.Endpoint`, set by
   the one conversion from the listener's endpoint, Q-EP-20) and against the addressed repository of
-  the coordinate, which `WithRepo` does not change (Q-EP-11):
+  the coordinate, which `WithRepo` does not change (Q-EP-11). The addressed repository says which rules apply; the names they are
+  matched against are those of the repository decided, and a virtual repository admits, before a member is chosen, what one of its
+  members could admit ([formats/oci.md](formats/oci.md#q-oci-29060--a-rule-of-a-virtual-repository-is-read-in-the-names-of-the-member-it-decides) Q-OCI-29060):
 
 ```go
 func Allowed(sub Subject, idx *Index, a Action, c Coordinate) bool {
@@ -1415,6 +1417,13 @@ Priority: **MVP** · Covers: quader-only
   hold, and a version, or a tag that points to one, the caller may not read is left out (Q-EP-62).
   The newest 1,000 versions and the first 1,000 tags are judged (Q-EP-63). Reasons: `exposed`, `no_rule`, `rule_disabled`, `package_excluded`,
   `path_excluded`, `version_excluded`, `out_of_range`, `prerelease`, `tag_excluded`.
+- **A virtual repository with a Docker Hub member** is judged as before a member is chosen (R-EP-013). Where its members differ on the
+  name, a warning says which one the answer holds for ([formats/oci.md](formats/oci.md#q-oci-29060--a-rule-of-a-virtual-repository-is-read-in-the-names-of-the-member-it-decides) Q-OCI-29060):
+
+  | Warning | The name is exposed |
+  |---|---|
+  | `official_image_only` | as the official image of the Docker Hub member, not in another member |
+  | `official_image_hidden` | in another member, not as the official image: a rule excludes its other spelling |
 - **Capabilities.** `endpoints:read` and `endpoints:write` join the capability table of
   [authorization.md](authorization.md) R-AUTHZ-010: `admin` and `security-admin` hold both,
   `auditor` and `repository-admin` hold `endpoints:read`. Exposure and grants are separate keys: a
@@ -1550,7 +1559,8 @@ type ExposureView interface {
   scanner's pull of a digest is not hidden. It answers with the matching of the ceiling
   (`authz.ExposureView`): `Package` and `Version` as `Admits` would, and `Tag` true when a rule that
   admits the package admits the tag name and the version is exposed
-  ([Q-EP-55](#q-ep-55--where-a-format-gets-the-exposure-view-of-a-request)).
+  ([Q-EP-55](#q-ep-55--where-a-format-gets-the-exposure-view-of-a-request)). The request made for a member of a virtual repository
+  carries the same rules read in the member's names (`Request.Member`, `ExposureView.ForMember`).
 
   A format without the adapter is not exposable: on an endpoint with `exposure: rules` every read
   route answers the `404` of a missing resource and every write the `403` `endpoint_read_only` of

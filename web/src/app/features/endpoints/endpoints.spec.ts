@@ -358,6 +358,33 @@ describe('Exposure rule editor', () => {
     }
   });
 
+  for (const [warning, sentence] of [
+    ['official_image_only', 'Exposed only as the official image of the Docker Hub member.'],
+    ['official_image_hidden', 'Hidden as the official image of the Docker Hub member'],
+  ] as const) {
+    it(`R-EP-016 the preview says in a sentence for which member the answer holds: ${warning}`, async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const r = await create((endpoints, repos) => {
+          repos.formatsResult = [GENERIC_FORMAT, PACKAGE_FORMAT];
+          repos.repositories.push({ key: 'containers', project: 'web', class: 'virtual', format: 'npm' });
+          endpoints.checkResult = { ...(endpoints.checkResult as object), package: 'postgres', warnings: [warning] } as never;
+        });
+        type(r.root.querySelector<HTMLSelectElement>('#f-repository')!, 'web/containers');
+        await settle(r.fixture);
+        type(r.root.querySelector<HTMLInputElement>('#t-package')!, 'postgres');
+        await settle(r.fixture);
+        vi.advanceTimersByTime(PREVIEW_DEBOUNCE_MS);
+        await settle(r.fixture);
+        const t = text(r.root);
+        expect(t).toContain(sentence);
+        expect(t).not.toContain(warning);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  }
+
   it('R-EP-017 saving an existing rule shows a diff against the loaded revision, then sends PUT with If-Match', async () => {
     const r = await edit();
     type(r.root.querySelector<HTMLTextAreaElement>('#f-paths-include')!, 'releases/**\nextra/**');
