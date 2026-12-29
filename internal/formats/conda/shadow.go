@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/conda/condapkg"
 	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
@@ -129,17 +130,18 @@ func indexesToRead(docs []rows.StoredDocument) []rows.StoredDocument {
 }
 
 // documentNames reports whether a stored index lists name: a shard index by its names, read once per replica and kept for the remote's
-// requests as well (keptIndex); a classic index by a streaming scan of its file names, one whose record does not read among them, which
-// stops at the first of the name.
+// requests as well (keptIndex), whose waiters an error of opening or reading the stored bytes here does not answer (errs.Own); a classic
+// index by a streaming scan of its file names, one whose record does not read among them, which stops at the first of the name.
 func documentNames(ctx context.Context, c formats.ReadingCache, st Store, d rows.StoredDocument, name string) (bool, error) {
 	if subdir, ok := strings.CutSuffix(d.Path, "/"+FileShardIndex); ok {
 		ix, err := keptIndex(ctx, c, subdir, d.SHA256, d.Size, func(ctx context.Context) ([]byte, error) {
 			rc, err := st.OpenDocument(ctx, d)
 			if err != nil {
-				return nil, err
+				return nil, errs.Own(err)
 			}
 			defer rc.Close()
-			return readBounded(rc, MaxDocumentBytes, "shard index")
+			b, err := readBounded(rc, MaxDocumentBytes, "shard index")
+			return b, errs.Own(err)
 		})
 		if err != nil {
 			return false, err

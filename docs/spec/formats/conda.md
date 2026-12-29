@@ -3061,8 +3061,10 @@ and a `deploy` holder's first upload of a public name passed. Alpine asks the up
 **Choice:** (a). The fill is the system's, `system:mirror`: the publisher needs no cache-fill right, and its budget pays nothing. A stored
 index of any age counts as read. A change of the configuration names no subdir and reads stored indexes alone.
 The names of a shard index come from the reading a client's request keeps (`shard-index`, Q-CONDA-28080): while the replica keeps that reading a further check
-decodes nothing; a classic index is scanned at every check. A channel whose index the remote refuses (H-4103) leaves the name open: a
-holder of `manage` uploads it, or claims it.
+decodes nothing; a classic index is scanned at every check. An error of opening or reading a stored shard index in the check is that check's
+own: a request that waited for the same reading reads for itself
+([Q-ARCH-1360](../architecture.md#q-arch-1360--the-rendition-cache-renders-a-key-once-while-in-flight-and-keeps-its-bound-of-an-eighth)).
+A channel whose index the remote refuses (H-4103) leaves the name open: a holder of `manage` uploads it, or claims it.
 
 **Applied in the spec:** R-CONDA-016, R-REPO-048; H-4110.
 

@@ -9095,7 +9095,7 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Unit, `internal/formathost` | `TestR_REPO_048_EverySetAFormatNamesIsAskedOnce`, nine cases, those that pass time on a fake clock; three rows more in `TestR_REPO_019_TheMembersRulesAnswerBeforeItsCacheIsRead` | 0.01 s | none | none measurable |
-| Unit, `internal/formats/conda` | `TestR_CONDA_016_AFirstPublishHasEverySubdirRead` (in place of `TestR_CONDA_016_AnUploadsSubdirWithoutAStoredIndexIsUnread`), `TestR_CONDA_016_AReadThatFailsLeavesTheNameOpen`, `TestR_CONDA_016_TheCheckAndAClientShareAReading` | 0.01 s together | indexes of under a kilobyte in memory | none measurable |
+| Unit, `internal/formats/conda` | `TestR_CONDA_016_AFirstPublishHasEverySubdirRead` (in place of `TestR_CONDA_016_AnUploadsSubdirWithoutAStoredIndexIsUnread`), `TestR_CONDA_016_AReadThatFailsLeavesTheNameOpen`, `TestR_CONDA_016_TheCheckAndAClientShareAReading`, `TestR_CONDA_016_AFailedReadOfAStoredIndexIsTheChecksOwn` | 0.01 s together | indexes of under a kilobyte in memory | none measurable |
 | Integration, `condavirtual` | the subtest of [section 479](#479-what-asking-the-upstream-at-a-first-conda-publish-adds-gap-20-2026-12-29), rewritten: four uploads | 0.5 s | four packages of 600 to 900 bytes | `integration`: under 1 s |
 
 No client and no end-to-end case. With 25 formats nothing grows: the host is tested once with a format of the test's own, and a format with

@@ -7,7 +7,9 @@ import (
 	"io"
 	"slices"
 	"testing"
+	"testing/iotest"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/conda/condapkg"
 	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
@@ -187,10 +189,11 @@ func without(subdirs []string, one string) []string {
 	return slices.DeleteFunc(slices.Clone(subdirs), func(sd string) bool { return sd == one })
 }
 
-// failingStore is the data port of which one read fails.
+// failingStore is the data port of which one read fails; body, where it is set, is what every opened document reads.
 type failingStore struct {
 	*twin
 	versions, indexes, open error
+	body                    io.Reader
 }
 
 func (s failingStore) StoredVersions(ctx context.Context, repoID int64, name string, limit int) ([]string, error) {
@@ -210,6 +213,9 @@ func (s failingStore) RemoteIndexes(ctx context.Context, repoID int64) ([]rows.S
 func (s failingStore) OpenDocument(ctx context.Context, d rows.StoredDocument) (io.ReadCloser, error) {
 	if s.open != nil {
 		return nil, s.open
+	}
+	if s.body != nil {
+		return io.NopCloser(s.body), nil
 	}
 	return s.twin.OpenDocument(ctx, d)
 }
@@ -231,6 +237,38 @@ func TestR_CONDA_016_AReadThatFailsLeavesTheNameOpen(t *testing.T) {
 			if !errors.Is(err, failed) || served || known {
 				t.Errorf("%s, offline %v: served %v, known %v, %v; want the error and nothing settled", what, offline, served, known, err)
 			}
+		}
+	}
+}
+
+// TestR_CONDA_016_AFailedReadOfAStoredIndexIsTheChecksOwn: an error of opening or reading a stored shard index in the shadowing check is
+// marked as that check's own, so a client's request that waited for the same reading reads for itself; an index that does not parse is the
+// bytes' and answers everyone. Each leaves the name open (R-CONDA-016, Q-ARCH-1360). Milliseconds, one index of under a kilobyte.
+func TestR_CONDA_016_AFailedReadOfAStoredIndexIsTheChecksOwn(t *testing.T) {
+	const repo = int64(7)
+	storing := func(doc []byte) *twin {
+		tw := newTwin()
+		tw.storeDocument(repo, "noarch/"+FileShardIndex, doc)
+		return tw
+	}
+	doc, failed := shardIndexOf(t, noarch, "acme-lib"), errors.New("the object does not read")
+	for what, c := range map[string]struct {
+		st    failingStore
+		cause error
+		own   bool
+	}{
+		"the open":  {failingStore{twin: storing(doc), open: failed}, failed, true},
+		"the read":  {failingStore{twin: storing(doc), body: iotest.ErrReader(failed)}, failed, true},
+		"the parse": {failingStore{twin: storing([]byte("no index"))}, nil, false},
+	} {
+		served, known, err := remoteAdapter{}.ServesName(t.Context(), &portHost{st: c.st}, formats.NameQuery{
+			Remote: formats.RepoRef{ID: repo}, Name: "acme-lib",
+		})
+		if err == nil || served || known || (c.cause != nil && !errors.Is(err, c.cause)) {
+			t.Errorf("%s: served %v, known %v, %v; want the error and nothing settled", what, served, known, err)
+		}
+		if errs.IsOwn(err) != c.own {
+			t.Errorf("%s: %v is the check's own: %v, want %v", what, err, !c.own, c.own)
 		}
 	}
 }
