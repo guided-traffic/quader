@@ -467,7 +467,8 @@ type RenditionCache interface {
 	// it: one render per key in flight on the replica, whose result every concurrent
 	// Load of the key waits for and shares, a document above the bound included, which
 	// is then not stored (architecture.md Q-ARCH-1360). An error is shared and not
-	// stored; a caller whose wait ended with the first caller's cancelled context
-	// renders itself. The document is shared: no caller changes it.
+	// stored; a caller whose wait ended with the first caller's cancelled context, or
+	// with an error that is that caller's own (errs.Own), renders itself. The document
+	// is shared: no caller changes it.
 	Load(ctx context.Context, k RenditionKey, render func(context.Context) ([]byte, error)) ([]byte, error)
 }

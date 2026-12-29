@@ -4246,7 +4246,7 @@ type Host interface {
 	Remote() RemoteFetcher       // remote engine (repositories-and-proxy.md); Exchange sends one request through a remote's upstream client outside the cache (Q-NPM-62); Query passes a Volatile request through with a registered per-replica cache (Q-ARCH-270); Gate runs the artifact gate without fetching (Q-ARCH-272); IntegrityMismatch writes the security event of a stored artifact the format refuses (ADR-636)
 	Resolver() Resolver          // virtual resolution (repositories-and-proxy.md); Plan, KeepsAway and ReadScope serve a format that fans a request out over the members (Q-ARCH-271); Check decides the checks of the first stored hit without serving it (Q-SIG-241, ADR-256)
 	Links(rq *Request) LinkBuilder // absolute URLs on the response base URL of rq's endpoint and host (R-ARCH-006); Page links a screen of the web interface on the origin that serves it (ADR-642); RepositoryAt reads the repository a registry's address names (endpoints.md Q-EP-3280)
-	Renditions() RenditionCache  // rendered documents (R-ARCH-012), keyed by a struct the core hashes; Load renders a key once while in flight (Q-ARCH-1360)
+	Renditions() RenditionCache  // rendered documents (R-ARCH-012), keyed by a struct the core hashes; Load renders a key once while in flight and shares its error, except the rendering request's own (Q-ARCH-1360)
 	Readings() ReadingCache      // what a format keeps parsed of stored documents, keyed by their content and weighed in bytes (R-ARCH-032, Q-ARCH-72510, ADR-942); a format keeps nothing parsed of its own
 	FormatData(id ID) any        // the data port bound to a format (Q-ARCH-193); nil without Descriptor.DataPort
 	RestoredAt(ctx context.Context) (time.Time, error) // system_state restored_at; zero until a restore ran
@@ -4268,7 +4268,7 @@ type Host interface {
 // ReadingCache is what Host.Readings lends (Q-ARCH-72510): the replica's cache of what the formats keep parsed of stored documents. The
 // reader returns the value with the bytes it holds; one read per key runs at a time.
 type ReadingCache interface {
-	Load(ctx context.Context, k ReadingKey, read func(context.Context) (v any, bytes int64, err error)) (any, error)
+	Load(ctx context.Context, k ReadingKey, read func(context.Context) (v any, bytes int64, err error)) (any, error) // an error is shared with those who wait, except the reading request's own (Q-ARCH-1360)
 	Put(k ReadingKey, v any, bytes int64) // in place of what is there: for a reading that depends on something no key can name
 }
 
@@ -18534,7 +18534,10 @@ Status: **Decided by the development agent** on 2026-12-18 (package RPM-CUT) —
 objects. Built: `RenditionCache.Load` ([host.go](../../internal/formats/host.go)), `flights` of
 [renditions.go](../../internal/formathost/renditions.go), the stand-ins of [stubs.go](../../internal/formathost/stubs.go) and the kit's
 [host.go](../../internal/formats/formattest/host.go); RPM's cut ([formats/rpm.md](formats/rpm.md) R-RPM-029). Tests:
-`TestR_ARCH_012_ARenditionInFlightIsRenderedOnce` (unit, milliseconds, documents of a few bytes to 1,100 bytes). The kit's Host joins
+`TestR_ARCH_012_ARenditionInFlightIsRenderedOnce` (unit, milliseconds, documents of a few bytes to 1,100 bytes). An error that is the
+loading request's own is built since 2026-12-29 (package SRF-READINGWAITER-1): `leadersOwn` of
+[flights.go](../../internal/formathost/flights.go), the marker `errs.Own` of [own.go](../../internal/errs/own.go); test
+`TestR_ARCH_012_ACallerThatWaitedIsNotAnsweredWithAnothersRefusal`. The kit's Host joins
 renders in flight as well, and `Host.RenderWaiters` lets a format's test hold its cut to one render of a key (APK-EP,
 [formats/alpine.md](formats/alpine.md) Q-APK-74, `TestR_APK_025_ConcurrentFirstRequestsOfACutAreCutAndSignedOnce`).
 
@@ -18544,12 +18547,31 @@ or a rule change render it many times. RPM's cut of a root's metadata takes seco
 
 | Option | For | Against |
 |---|---|---|
-| (a) `Load(ctx, key, render)` on the contract's `RenditionCache`: a hit, else the render in flight for the key, else a render of its own that concurrent `Load`s of the key wait for and share, a document above the bound included; an error shared, not stored (chosen) | Every format can use it, for one call where it calls `Get` and `Put`; the join is per key, so nested renders of other keys do not wait on each other | A method of the contract; a format that keeps `Get` and `Put` joins nothing |
+| (a) `Load(ctx, key, render)` on the contract's `RenditionCache`: a hit, else the render in flight for the key, else a render of its own that concurrent `Load`s of the key wait for and share, a document above the bound included; an error shared, not stored, except the loading request's own (chosen) | Every format can use it, for one call where it calls `Get` and `Put`; the join is per key, so nested renders of other keys do not wait on each other | A method of the contract; a format that keeps `Get` and `Put` joins nothing |
 | (b) A join of its own in RPM's cut | No contract change | Each format that renders something dear repeats it |
 | (c) No join | Nothing to build | Concurrent first requests each render |
 
 **Choice:** (a). A waiter whose leader's context ended renders under its own, since a client that went away says nothing about the
-document; a render that panics fails its waiters and panics in its leader's request. A cache of no budget joins as well. The bound of
+document; a render that panics fails its waiters and panics in its leader's request. A cache of no budget joins as well.
+
+An error is shared and not stored, except one that is the loading request's own: it answers that request alone, and a caller that waited
+loads for itself, one after the other, each at most once. The rule holds for every load this join serves, the readings of
+[Q-ARCH-72510](#q-arch-72510--what-a-format-keeps-parsed-of-a-stored-document-lives-in-one-cache-of-the-core) included.
+
+| Where the rule lives | For | Against |
+|---|---|---|
+| **The join: a waiter whose leader ended with an own error loads itself (chosen)** | One place for every joined load; a format author remembers nothing; a hit and a load that succeeds cost nothing more | The engine says which errors are own; the waiters of one key run one after the other while each is refused |
+| Each format opens the document before the joined load | No new concept | A read of the storage per request at every site; damage found in the middle of a read is still shared |
+| A `Get` of the reading cache, and opening only on a miss | Cheaper on a hit | A method more in the contract; every caller of a cold key opens; the middle of a read as above |
+
+An error is own by where it arises, not by its code: the remote engine marks what a read of a stored document answers when the object is
+lost or damaged, since the request's mode, fill right, budget and repository decided it
+([Q-REPO-203](repositories-and-proxy.md#q-repo-203--a-document-found-lost-when-its-bytes-are-read-is-filled-again-once-and-served-only-with-the-digest-the-request-read)).
+A list of codes would grow with every refusal of the request path. Shared as before, where it arises outside
+that fill: a format's refusal of the bytes, `server_busy`, an object store or database that does not answer, a panic. Inside the engine's
+fill of a lost document every error is the reading request's own.
+
+The bound of
 one entry stays an eighth of the budget: the largest cut file measured, 17.6 MB of a root of 26,820 packages, lies below it at the
 default budget, and a larger bound would let one root's file push out a fifth or more of every other format's documents; an installation
 that serves larger roots raises `cache.rendition_bytes` (Q-RPM-35381). The method is an addition, recorded in
@@ -22676,7 +22698,8 @@ How it works:
   their pages: [Q-CRAN-13290](formats/cran.md#q-cran-13290--a-kept-reading-weighs-what-its-reader-charged),
   [Q-CONDA-28080](formats/conda.md#q-conda-28080--what-a-kept-reading-of-a-conda-index-is-keyed-by-and-weighs).
 - **One read per key runs at a time.** Who asks meanwhile waits and takes its answer. When the request that reads ends first, one of those
-  who wait reads in its place. The error of a read is shared and not kept.
+  who wait reads in its place. The error of a read is not kept, and is shared unless it is the reading request's own
+  ([Q-ARCH-1360](#q-arch-1360--the-rendition-cache-renders-a-key-once-while-in-flight-and-keeps-its-bound-of-an-eighth)).
 - **A reading above the budget is not kept,** and is read for every request that needs it, charged to that request's work memory.
 
 **Applied in the spec:** R-ARCH-009, R-ARCH-018, R-ARCH-032. Code: [readings.go](../../internal/formats/readings.go) (the contract,
@@ -22731,7 +22754,8 @@ decision point already states a caller's read of a repository as data, the compi
 | The fingerprint comes from the subject's decision on the request's own index, never from the request | `ReadScope.ReadSet` is the one place that makes one |
 | The fingerprint is made with a key of the installation's key ring and names the repository: a validator made from it stands for one read set of one repository, and every replica makes the same one ([Q-ARCH-88660](#q-arch-88660--the-fingerprint-of-a-read-set-is-made-with-a-key-of-the-installation)) | `readSet.Fingerprint`; `TestR_ARCH_012_AReadSetsFingerprintIsKeyed` |
 | Where the rows are not compiled (a CI identity, an exposure rule with a version range) there is no fingerprint, and nothing is kept | `TestR_ARCH_012_TheReadSetOfACallerIsAValue` |
-| What a document needs of the upstream is fetched for each caller before the render the callers share, and an error of a fetch or of a read of the storage in that render answers only the caller that made it | the format; `TestR_CONDA_015_AFetchIsItsCallersOwn`, `TestR_CONDA_015_AReadOfTheStoredIndexIsItsCallersOwn` |
+| What a document needs of the upstream is fetched for each caller before the render the callers share | the format; `TestR_CONDA_015_AFetchIsItsCallersOwn` |
+| An error of a read of the storage in that render that is the rendering request's own answers only that request | the join (Q-ARCH-1360); `TestR_CONDA_015_AReadOfTheStoredIndexIsItsCallersOwn` |
 | A filtered document is never put under a key without a read set | the format, as [developer/formats.md](../developer/formats.md#keeping-a-document-filtered-for-its-caller) says |
 
 A removed grant changes the key when it changes every other decision of the replica (R-AUTHZ-028). The kept documents share

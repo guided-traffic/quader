@@ -174,13 +174,14 @@ func lostOr(ctx context.Context, rq Request, damage, why string, miss error) err
 }
 
 // storedObjectError maps an error of reading a stored document's object as for a file (items.Store.Open): a missing object is
-// [items.Missing], one whose every copy the read tried is damaged [items.Unreadable]. Any other error stays.
+// [items.Missing], one whose every copy the read tried is damaged [items.Unreadable], each the reading request's own ([errs.Own]): its
+// sentence names the request, and another request may fill the document again. Any other error stays.
 func storedObjectError(ctx context.Context, err error) error {
 	switch {
 	case errors.Is(err, object.ErrNotFound):
-		return items.Missing(ctx, err)
+		return errs.Own(items.Missing(ctx, err))
 	case errors.Is(err, blob.ErrCorrupt):
-		return items.Unreadable(ctx, err)
+		return errs.Own(items.Unreadable(ctx, err))
 	}
 	return err
 }
@@ -191,10 +192,10 @@ func storedObjectError(ctx context.Context, err error) error {
 // other error is [storedObjectError]'s.
 func storedBytesError(ctx context.Context, err error) error {
 	if errors.Is(err, blob.ErrCorrupt) {
-		return errs.E(errs.Unavailable, errs.CodeContentUnavailable,
+		return errs.Own(errs.E(errs.Unavailable, errs.CodeContentUnavailable,
 			"A stored copy of this file turned out damaged in Quader's storage while it was read, through no fault of the client or of "+
 				"an upstream; retry, the next read takes another copy or fetches it again"+items.RequestRef(ctx)+".",
-			errs.WithRetryAfter(lostRetry), errs.WithCause(err))
+			errs.WithRetryAfter(lostRetry), errs.WithCause(err)))
 	}
 	return storedObjectError(ctx, err)
 }
@@ -315,19 +316,20 @@ func (e *Engine) refillArtifact(ctx context.Context, rq Request, w http.Response
 // stay one document); a copy with another digest is stored, and the request is answered 503 with a Retry-After of a second, after
 // which the next request reads the new document. A request that cannot fill it gets the 503 of [lostContent]. The caller reads the
 // document under the context refill returns, whose mark keeps that read from filling it again. damage is the content state the
-// read found (damageOf).
+// read found (damageOf). What refill answers is the request's own ([errs.Own]): its mode, its fill right, its budget and the state of its
+// repository decided it, and a format may read the document for others who wait (architecture.md Q-ARCH-1360).
 func (e *Engine) refill(ctx context.Context, rq Request, restoredAt time.Time, want [32]byte, damage string) (context.Context, *Document, error) {
 	ctx = context.WithValue(ctx, refillKey{}, want)
 	doc, err := e.metadata(ctx, rq, restoredAt)
 	switch {
 	case err != nil:
-		return ctx, nil, err
+		return ctx, nil, errs.Own(err)
 	case doc == nil || doc.Status.Negative || doc.Bytes == nil || doc.Open == nil || !doc.GoneAt.IsZero():
-		return ctx, nil, lostContent(ctx, damage, "the upstream no longer has it", nil)
+		return ctx, nil, errs.Own(lostContent(ctx, damage, "the upstream no longer has it", nil))
 	case doc.Digest != want:
-		return ctx, nil, errs.E(errs.Unavailable, errs.CodeContentUnavailable,
+		return ctx, nil, errs.Own(errs.E(errs.Unavailable, errs.CodeContentUnavailable,
 			"The stored copy of this document could not be read from Quader's storage; the upstream's copy, which is stored now, differs from it; retry"+
-				items.RequestRef(ctx)+".", errs.WithRetryAfter(changedRetry))
+				items.RequestRef(ctx)+".", errs.WithRetryAfter(changedRetry)))
 	}
 	return ctx, doc, nil
 }

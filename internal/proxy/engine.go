@@ -518,7 +518,7 @@ func assumedOffline(retry time.Duration) *errs.Error {
 }
 
 // withStatus adds the Cache-Status header to the answer of an error (R-REPO-047:
-// every response of a remote repository carries it).
+// every response of a remote repository carries it). A refusal of step 9a stays one ([isBudget]).
 func withStatus(err error, cs CacheStatus) error {
 	ee, ok := errs.As(err)
 	if !ok {
@@ -530,6 +530,9 @@ func withStatus(err error, cs CacheStatus) error {
 		c.Headers = map[string]string{}
 	}
 	c.Headers["Cache-Status"] = cs.Header()
+	if isBudget(err) {
+		return &limits.BudgetError{Err: &c}
+	}
 	return &c
 }
 

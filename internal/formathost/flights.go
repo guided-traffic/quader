@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+
+	"github.com/guided-traffic/quader/internal/errs"
 )
 
 // flights joins what makes the value of one key in flight (Q-ARCH-1360): many clients that ask a document nobody rendered yet, after a
@@ -24,9 +26,16 @@ type flight[V any] struct {
 	waiters int
 }
 
+// leadersOwn reports whether the call, which ended, failed for a reason of the request that made it alone.
+func (fl *flight[V]) leadersOwn() bool {
+	return fl.err != nil &&
+		(fl.ended || errs.IsOwn(fl.err) || errors.Is(fl.err, context.Canceled) || errors.Is(fl.err, context.DeadlineExceeded))
+}
+
 // load is Load over get and put: a hit, else the result of the call in flight for k, else a call of its own that every load of k
-// meanwhile waits for. A waiter whose leader's context ended calls again under its own, since the leader's cancellation says nothing
-// about the value. what names the value in the error of a call that panics.
+// meanwhile waits for. A waiter calls again under its own context when the leader's says nothing about the value: the leader's context
+// ended, or its error is its request's own ([errs.Own]). Each caller calls at most once and one call of a key runs at a time. what names
+// the value in the error of a call that panics.
 func (f *flights[K, V]) load(ctx context.Context, what string, k K, get func(K) (V, bool), put func(K, V),
 	call func(context.Context) (V, error),
 ) (V, error) {
@@ -41,8 +50,7 @@ func (f *flights[K, V]) load(ctx context.Context, what string, k K, get func(K) 
 			case <-ctx.Done():
 				return none, ctx.Err()
 			}
-			if fl.err != nil && ctx.Err() == nil &&
-				(fl.ended || errors.Is(fl.err, context.Canceled) || errors.Is(fl.err, context.DeadlineExceeded)) {
+			if ctx.Err() == nil && fl.leadersOwn() {
 				continue
 			}
 			return fl.v, fl.err

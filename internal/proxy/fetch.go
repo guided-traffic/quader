@@ -197,8 +197,12 @@ func (f *fetcher) run(ctx context.Context) flightResult {
 		}
 	}
 	if err := f.discover(ctx); err != nil {
-		if ownShare(err) {
+		switch {
+		case ownShare(err):
 			return f.shareHeld(err)
+		case isBudget(err): // step 9a refused the discovery document's fetch: the leader's own, as below
+			f.st.budget = err
+			return flightResult{own: err}
 		}
 		return resultOf(err)
 	}

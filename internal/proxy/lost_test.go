@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/blob"
@@ -189,4 +190,78 @@ func TestR_REPO_025_ALostItemIsAMissAndItsAnswerIs503(t *testing.T) {
 			t.Fatalf("an outage: %v", err)
 		}
 	})
+}
+
+// lostAndAway is lostBlobs behind an object store that takes nothing: what is fetched again is answered and not stored.
+type lostAndAway struct{ *lostBlobs }
+
+func (lostAndAway) Commit(ctx context.Context, sp *blob.Spooled, link blob.LinkFunc) (blob.CommitResult, error) {
+	return storeAway{}.Commit(ctx, sp, link)
+}
+
+// noFill is a populate check that refuses every fill.
+type noFill struct{ mayPopulate }
+
+func (noFill) May(context.Context) bool { return false }
+
+// TestR_REPO_025_AReadOfALostDocumentAnswersItsOwnRequest: what a read of a stored document answers when its object is lost is marked as
+// the reading request's own (errs.IsOwn), whichever step of that request answered it, and reads as it did without the mark. An error of
+// the object store that is no loss is not marked: it is anyone's. A loopback upstream, bodies of bytes; milliseconds.
+func TestR_REPO_025_AReadOfALostDocumentAnswersItsOwnRequest(t *testing.T) {
+	w := newRefusedWorld(t)
+	w.body = []byte("{}")
+	bs := &lostBlobs{err: object.ErrNotFound}
+	w.e.o.Blobs = lostAndAway{bs}
+	en := entry{Digest: [32]byte{7}, Size: 2}
+	ctx := context.Background()
+	request := func(set func(*Request)) Request {
+		rq := w.artifact("pkg/index.json")
+		rq.Kind, rq.Adapter = Metadata, refusingAdapter{}
+		if set != nil {
+			set(&rq)
+		}
+		return rq
+	}
+	reads := map[string]func(*Document) error{
+		"Bytes": func(d *Document) error { _, err := d.Bytes(ctx); return err },
+		"Open":  func(d *Document) error { _, err := d.Open(ctx); return err },
+		"OpenRange": func(d *Document) error {
+			_, err := d.OpenRange(ctx, 0, 1)
+			return err
+		},
+	}
+	for _, c := range []struct {
+		name   string
+		rq     Request
+		err    error
+		status int
+		code   string
+		retry  time.Duration
+		shared bool
+	}{
+		{"a request answered from the cache alone", request(func(rq *Request) { rq.Mode = OnlyIfCached }), object.ErrNotFound, 503, errs.CodeContentUnavailable, lostRetry, false},
+		{"one that finds every copy damaged", request(func(rq *Request) { rq.Mode = CacheView }), blob.ErrCorrupt, 500, errs.CodeBlobUnreadable, 0, false},
+		{"a caller who may not fill", request(func(rq *Request) { rq.Populate = noFill{} }), object.ErrNotFound, 403, errs.CodePopulateNotPermitted, 0, false},
+		{"an upstream that serves another document now", request(nil), object.ErrNotFound, 503, errs.CodeContentUnavailable, changedRetry, false},
+		{"an object store that does not answer", request(nil), errs.E(errs.Unavailable, errs.CodeObjectStoreUnavail, "outage", errs.WithRetryAfter(time.Second)), 503, errs.CodeObjectStoreUnavail, time.Second, true},
+	} {
+		for how, read := range reads {
+			bs.err = c.err
+			err := read(w.e.storedDocument(c.rq, time.Time{}, en, CacheStatus{}))
+			if ee, ok := errs.As(err); !ok || ee.Status() != c.status || ee.Code != c.code || ee.RetryAfter != c.retry {
+				t.Errorf("%s, %s: %v, want %d %s after %s", c.name, how, err, c.status, c.code, c.retry)
+			}
+			if errs.IsOwn(err) == c.shared {
+				t.Errorf("%s, %s: own %t", c.name, how, errs.IsOwn(err))
+			}
+		}
+	}
+
+	// A copy found damaged while it is read; the end of a whole one is no error of anybody.
+	for at, own := range map[error]bool{blob.ErrCorrupt: true, io.EOF: false, errs.E(errs.Unavailable, errs.CodeObjectStoreUnavail, "outage"): false} {
+		s := &storedStream{ctx: ctx, rc: io.NopCloser(iotest.ErrReader(at))}
+		if _, err := s.Read(make([]byte, 1)); errs.IsOwn(err) != own || !errors.Is(err, at) || at == io.EOF && err != io.EOF { //nolint:errorlint // a reader ends with io.EOF itself
+			t.Errorf("a stream that ends with %v: %v, own %t", at, err, errs.IsOwn(err))
+		}
+	}
 }

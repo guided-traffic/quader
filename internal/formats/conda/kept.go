@@ -21,7 +21,7 @@ import (
 //	key ─ If-None-Match names it? 304, nothing opened
 //	    ├ a kept rendering?      ─▶ sent with its length
 //	    ├ marked as too large?   ─▶ streamed while it is written, with the key's ETag
-//	    └ else the caller opens the source for itself, and it is rendered once per key in flight into a hold
+//	    └ else rendered once per key in flight into a hold
 //	        ├ fits ─▶ kept and sent
 //	        └ passes the bound, or no room for the hold ─▶ marked, streamed
 //
@@ -92,10 +92,19 @@ func (x filteredIndex) serve(ctx context.Context, rq *formats.Request, w http.Re
 		if _, marked := renditions.Get(tooLarge); marked || rq.Method == http.MethodHead {
 			return x.stream(ctx, rq.Method, w, etag)
 		}
-		var release func()
+		release := func() {}
+		defer func() { release() }() // the hold stays charged until the answer that made it ends
 		var err error
-		body, release, err = x.shared(ctx, renditions, key, limit)
-		defer release() // the hold stays charged until the answer that made it ends
+		// The stored index is read by the request that renders: what that request alone is refused is no answer for those who wait
+		// (Q-CONDA-44240), and nothing here renders after a Load that failed.
+		body, err = renditions.Load(ctx, key, func(ctx context.Context) ([]byte, error) {
+			h, err := x.hold(ctx, limit)
+			if err != nil {
+				return nil, err
+			}
+			release = h.release
+			return h.buf, nil
+		})
 		if errors.Is(err, errNotHeld) {
 			renditions.Put(tooLarge, []byte{1})
 			return x.stream(ctx, rq.Method, w, etag)
@@ -105,37 +114,6 @@ func (x filteredIndex) serve(ctx context.Context, rq *formats.Request, w http.Re
 		}
 	}
 	return writeIndex(w, rq.Method, classicMedia(x.zst), body, etag, x.changed)
-}
-
-// shared is the index rendered once for the callers who ask for the key at the same time, with the release of the hold this caller made.
-// Each caller opens the source for itself first: a stored index whose object is lost is fetched again then, by the caller's own request
-// (Q-REPO-203). When the render another caller made fails all the same, this one renders for itself, so an error is always its caller's own
-// (Q-CONDA-44240).
-func (x filteredIndex) shared(ctx context.Context, renditions formats.RenditionCache, key formats.RenditionKey, limit int) ([]byte, func(), error) {
-	release, own := func() {}, false
-	rc, err := x.open(ctx)
-	if err != nil {
-		return nil, release, err
-	}
-	if rc != nil {
-		_ = rc.Close()
-	}
-	render := func(ctx context.Context) ([]byte, error) {
-		own = true
-		h, err := x.hold(ctx, limit)
-		if err != nil {
-			return nil, err
-		}
-		release = h.release
-		return h.buf, nil
-	}
-	body, err := renditions.Load(ctx, key, render)
-	if err != nil && !own && !errors.Is(err, errNotHeld) && ctx.Err() == nil {
-		if body, err = render(ctx); err == nil {
-			renditions.Put(key, body)
-		}
-	}
-	return body, release, err
 }
 
 // errNotHeld ends a rendering that is not held whole: each request of it streams its own, so none waits for another's client.

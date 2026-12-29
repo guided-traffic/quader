@@ -22,8 +22,9 @@ type ReadingKey struct {
 type ReadingCache interface {
 	// Load is the reading under k, read by read where the cache does not hold it. read returns the value and the bytes it holds, which are
 	// its weight; one above the budget is shared with those who wait and not kept. One read per key runs at a time: who asks meanwhile
-	// waits and takes its answer, also its error, which is not kept; when the request that reads ends first, one of those who wait reads
-	// in its place. The value is shared: no caller changes it.
+	// waits and takes its answer, also its error, which is not kept. When the request that reads ends first, or its error is its own
+	// (errs.Own: the remote engine marks what a read of a stored document answered that request alone), one of those who wait reads in
+	// its place, each at most once. The value is shared: no caller changes it.
 	Load(ctx context.Context, k ReadingKey, read func(context.Context) (v any, bytes int64, err error)) (any, error)
 	// Put keeps v, which holds bytes, under k in place of what is there: for a reading that depends on something no key can name and that
 	// its format made again (a virtual Conda repository's choice under changed claims).

@@ -229,11 +229,7 @@ func TestR_CONDA_015_CallersOfOneReadSetShareARender(t *testing.T) {
 			h.ForgetRenditions()
 			r, err := get(h, noarch+"/"+name)
 			must(t, r, err, http.StatusOK)
-			want := reads.Load() - both // what one caller reads
-			if name != FileShardIndex {
-				want++ // the second caller opens the stored index for itself before it waits
-			}
-			if both != want {
+			if want := reads.Load() - both; both != want { // what one caller reads
 				t.Errorf("two callers read the stored index %d times, want %d", both, want)
 			}
 		})
@@ -294,24 +290,32 @@ func TestR_CONDA_015_AFetchIsItsCallersOwn(t *testing.T) {
 	}
 }
 
-// TestR_CONDA_015_AReadOfTheStoredIndexIsItsCallersOwn: two callers of one read set ask a classic index whose stored bytes the first one
-// cannot read, before the render the two share or within it; the first gets that answer, and the second, who can, gets its index. Unit
-// tier, the kit's upstream of two packages, milliseconds.
+// TestR_CONDA_015_AReadOfTheStoredIndexIsItsCallersOwn: two callers of one read set ask a classic index, and the first one's render cannot
+// read its stored bytes. An error that is that request's own answers the first alone, and the second, who can read them, gets its index
+// from its own render; any other error answers both, from one render. Unit tier, the kit's upstream of two packages, milliseconds.
 func TestR_CONDA_015_AReadOfTheStoredIndexIsItsCallersOwn(t *testing.T) {
+	lost := errs.E(errs.Unavailable, errs.CodeContentUnavailable, "not read")
 	for _, name := range indexNames[1:] {
-		for when, lost := range map[string]int64{"before the shared render": 1, "within the shared render": 2} {
-			t.Run(name+" "+when, func(t *testing.T) {
+		for _, c := range []struct {
+			what   string
+			err    error
+			second int
+		}{
+			{"the request's own error", errs.Own(lost), http.StatusOK},
+			{"an error of anyone's read", lost, http.StatusServiceUnavailable},
+		} {
+			t.Run(name+" "+c.what, func(t *testing.T) {
 				who := formattest.Reader{Reads: only(kitPackage), Set: "kit"}
 				h, remote := viewHost(t, false, heldIndexBytes, &who)
 				var reads atomic.Int64
 				started, release := make(chan struct{}), make(chan struct{})
 				remote.read = func() error {
-					if reads.Add(1) != lost {
+					if reads.Add(1) != 1 {
 						return nil
 					}
 					close(started)
 					<-release
-					return errs.E(errs.Unavailable, errs.CodeContentUnavailable, "not this caller")
+					return c.err
 				}
 				type answer struct {
 					r   *formattest.Response
@@ -325,16 +329,23 @@ func TestR_CONDA_015_AReadOfTheStoredIndexIsItsCallersOwn(t *testing.T) {
 				first := ask()
 				<-started
 				second := ask()
-				for end := time.Now().Add(10 * time.Second); len(second) == 0 && h.RenderWaiters() == 0; time.Sleep(time.Millisecond) {
+				for end := time.Now().Add(10 * time.Second); h.RenderWaiters() == 0; time.Sleep(time.Millisecond) {
 					if time.Now().After(end) {
-						t.Error("the second request neither ended nor waited")
+						t.Error("the second request did not wait for the render in flight")
 						break
 					}
 				}
 				close(release)
 				a, b := <-first, <-second
 				must(t, a.r, a.err, http.StatusServiceUnavailable)
-				if got := listed(t, name, must(t, b.r, b.err, http.StatusOK).Body.Bytes()); !slices.Equal(got, []string{kitPackage}) {
+				got := must(t, b.r, b.err, c.second)
+				if c.second != http.StatusOK {
+					if n := reads.Load(); n != 1 {
+						t.Errorf("the stored index was read %d times, want once for both", n)
+					}
+					return
+				}
+				if got := listed(t, name, got.Body.Bytes()); !slices.Equal(got, []string{kitPackage}) {
 					t.Errorf("the second caller's index lists %v", got)
 				}
 			})

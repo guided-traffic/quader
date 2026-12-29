@@ -9009,3 +9009,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `condalocal` | one case more: two publishes, a delete, a restore | 0.17 s | two packages of under a kilobyte | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: the match spec and the facts are Conda's own.
+
+## 474. What a refusal that stays with its own request adds (SRF-READINGWAITER-1, 2026-12-29)
+
+Measured on the development machine (`darwin/arm64`) under the race detector, with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/errs` | `TestR_ARCH_023_AnErrorOfOneRequestIsMarkedAndReadsAsBefore` | under 0.01 s | none | none measurable |
+| Unit, `internal/formathost` | `TestR_ARCH_012_ACallerThatWaitedIsNotAnsweredWithAnothersRefusal`: a reading and a rendition, with and without a budget | under 0.01 s | none | none measurable |
+| Unit, `internal/proxy` | `TestR_LIM_022_ABudgetMetAtTheDiscoveryDocumentIsItsCallersOwn`, `TestR_REPO_025_AReadOfALostDocumentAnswersItsOwnRequest`, against a loopback upstream | 0.05 s together | bodies of bytes | none measurable |
+| Unit, `internal/formats/conda` | `TestR_CONDA_015_AReadOfTheStoredIndexIsItsCallersOwn`, adapted | 0.06 s | two packages of under a kilobyte | none measurable |
+
+No integration, client or end-to-end case. With 25 formats nothing grows: the join is the host's, and a format tests nothing of it.

@@ -2897,8 +2897,8 @@ the shared filtering (Q-CONDA-44240).
 ### Q-CONDA-44240 · What a filtered index needs of the upstream is fetched by each caller for itself
 
 Status: **Decided by the development agent on 2026-12-28** (package SRF-READSETVALIDATOR-1) — selected from the options below; it stands
-until the owner objects. **Built:** `viewedIndex` of [handlers_remote.go](../../../internal/formats/conda/handlers_remote.go), `shared` of
-[kept.go](../../../internal/formats/conda/kept.go).
+until the owner objects. **Built:** `viewedIndex` of [handlers_remote.go](../../../internal/formats/conda/handlers_remote.go), `serve` of
+[kept.go](../../../internal/formats/conda/kept.go). The classic index follows the join's rule since 2026-12-29 (package SRF-READINGWAITER-1).
 
 Context: callers of one read set share one filtering (Q-CONDA-36150). Under a rule that decides a version, the shard index it filters needs
 shards the remote may not have stored; a stored classic index whose object is lost is fetched again when it is opened. Whether a fetch is
@@ -2907,19 +2907,20 @@ allowed is decided for the caller that makes it (R-AUTHZ-008).
 | Option | For | Against |
 |---|---|---|
 | **(a) Each caller reads and fetches the remote's rendition for itself; the callers share the filtering alone (chosen)** | An answer to a fetch is its caller's by construction; a rule every format can follow | Callers who ask at the same moment render the remote's rendition once each, until the first has kept it, as callers who read every name do |
-| (b) The rendition cache gives a waiter no error of the render it waited for | Holds for every key | Every format's failing render would run once per waiter |
+| (b) The rendition cache gives a waiter no error of the render it waited for | Holds for every key | Every format's failing render would run once per waiter. Built since, for an error that is the rendering request's own ([Q-ARCH-1360](../architecture.md#q-arch-1360--the-rendition-cache-renders-a-key-once-while-in-flight-and-keeps-its-bound-of-an-eighth)) |
 
-**Choice:** (a), for both indexes, so no caller is answered with another caller's refusal or error of a fetch the format makes for the index.
+**Choice:** (a) for the fetches the format makes; the join's rule for a read of the stored index. No caller is answered with another caller's
+refusal.
 
 | | Each caller for itself | Shared by the callers of a read set |
 |---|---|---|
 | The shard index | The key's `ETag`, a `304`, a kept index; else the remote's rendition, with its fetches | The filtering of those bytes |
-| The classic index | The key's `ETag`, a `304`, a kept index; else the stored index, or the build under rules, is looked up and opened. One whose object is lost is fetched again then ([Q-REPO-203](../repositories-and-proxy.md#q-repo-203--a-document-found-lost-when-its-bytes-are-read-is-filled-again-once-and-served-only-with-the-digest-the-request-read)) | The filtering while it is read from the storage |
+| The classic index | The key's `ETag`, a `304`, a kept index; else the stored index, or the build under rules, is looked up | The filtering while it is read from the storage, by the request that renders |
 
-The render of a classic index opens the stored bytes itself, twice, as it is read in two passes. An object lost between a caller's own
-opening and these is fetched again within the render, by the request that renders. When that succeeds, the callers who wait share the
-index, whose bytes are those of the digest in the key. When a render fails, its error answers only the request that rendered: each
-caller who waited renders for itself.
+The render of a classic index opens the stored bytes twice, as it is read in two passes. A lost object is fetched again there, by the
+request that renders ([Q-REPO-203](../repositories-and-proxy.md#q-repo-203--a-document-found-lost-when-its-bytes-are-read-is-filled-again-once-and-served-only-with-the-digest-the-request-read)),
+and the callers who wait share the index, whose bytes are those of the digest in the key. An error that is that request's own answers it
+alone, and the next caller renders (Q-ARCH-1360). An error of the bytes answers everyone.
 
 **Applied in the spec:** R-CONDA-015.
 

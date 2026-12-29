@@ -3838,7 +3838,8 @@ PostgreSQL advisory lock. The protocol:
    (Q-ARCH-7).
 2. **In-process.** Requests on one replica join one flight
    ([singleflight](https://pkg.go.dev/golang.org/x/sync/singleflight)). The leader runs steps 3 to 6;
-   followers read the file while it arrives (below), or wait for its result and then read the stored entry, or receive its error.
+   followers read the file while it arrives (below), or wait for its result and then read the stored entry, or receive its error, unless
+   that is the leader's own ([Q-REPO-149](#q-repo-149--a-background-requests-own-outcomes-stay-with-the-request-that-led-the-flight)).
 3. **Cross-replica lock.** The leader calls `FlightLock.Acquire` and never talks to Valkey itself.
    `Acquire` tries once: `SET quader:<ks>:lock:fetch:v1:<f> <token> NX PX 30000`, with the TTL
    `cluster.flight_lock_ttl` (30 s by default) and a token unique to this acquisition
@@ -9434,6 +9435,10 @@ client as its answer.
 **Choice:** (a). A background request that joins a client's flight gets that flight's result as it is, with the client
 classification of R-REPO-029; the pass treats it as a failure of the item.
 
+A client's own outcomes travel the same way: a refusal of R-REPO-025 step 9a and of the caller's part of the fetch slots. Step 9a's is the
+leader's own also when it met the discovery document the fetch needs first; whoever joined fetches under its own budget
+(`TestR_LIM_022_ABudgetMetAtTheDiscoveryDocumentIsItsCallersOwn`).
+
 **Rationale:** the flight is the cluster's one fetch of an item (R-REPO-026); keeping the pass's private outcomes out of it is what
 lets a pre-emption release the flight with `failed` at once so that a waiter fetches for itself. The development agent would
 revisit the joined case if passes are seen to lose rate-limit hints that way: a client's flight that met a `429` opens the circuit
@@ -10595,6 +10600,11 @@ documents, NuGet's registrations, the merged documents of a virtual repository).
 a second time; a document the flight reads besides (a discovery document, whose object can be lost too) is filled as usual. A
 document that a flight produced (a fill, a `304`, the entry another replica wrote while this one waited) does not fill its bytes: its
 loss is the `503`, and the read has marked it for the next request.
+
+What a read answers on this road is the reading request's own and is marked so (`errs.Own`): a format that reads the document for others
+who wait shares the document and not the refusal
+([architecture.md](architecture.md#q-arch-1360--the-rendition-cache-renders-a-key-once-while-in-flight-and-keeps-its-bound-of-an-eighth) Q-ARCH-1360).
+Test: `TestR_REPO_025_AReadOfALostDocumentAnswersItsOwnRequest`.
 
 **Rationale:** the validator of a document is its digest, and npm and NuGet clients retry a `503` that carries `Retry-After`. The
 development agent would revisit (b) with a revision that does not reuse the digest if the `503` of a changed document is seen to

@@ -808,6 +808,7 @@ ix, err := formats.LoadReading(ctx, rq.Host.Readings(),
 | Invalidation | None: a changed document has another digest. The old reading goes with the budget, after one hour, or with the installation-wide flush |
 | A value no key can name whole | `Put` replaces it: a virtual Conda repository's choice under changed claims |
 | Code that has no `Host` | `formats.ReadingsOf(x)` of the upstream it is lent (`discover.Upstream`: the catalogue, the mirror) or of the data ports; what has no cache keeps nothing |
+| An error | Read the stored document inside the function. An error is shared with those who wait and not kept; one that is the reading request's own (`errs.Own`, which the remote engine sets on a read of a lost or damaged document) answers it alone, and the next caller reads. Never retry around `Load` ([Q-ARCH-1360](../spec/architecture.md#q-arch-1360--the-rendition-cache-renders-a-key-once-while-in-flight-and-keeps-its-bound-of-an-eighth)) |
 | The charge | `Load` does not charge: the reader does, for as long as it builds. A reading above the budget is not kept and is read for every request |
 
 | Format | Kinds | Page |
@@ -836,8 +837,8 @@ body, err := rq.Host.Renditions().Load(ctx, key, func(context.Context) ([]byte, 
 | `set.Reads` filters, never `MayRead` beside the fingerprint | One fingerprint is one filter only when that filter is what renders |
 | Ask `Fingerprint` only for an answer that is keyed | It is a decision without a package (R-BAS-081); a request of one package asks `Reads` alone |
 | No read set, nothing kept | There is no key that says for whom else the document holds |
-| Fetch before `Load`: the function passed to it filters what the request holds, as Conda's shard index does, and asks the remote engine nothing | A fetch is decided for the caller that makes it; its refusal is that caller's (Q-CONDA-44240; a fetch the format makes for the document: a reading the formats' cache joins is shared with its outcome) |
-| A document too large to hold is read within `Load`: open it once before, and when another caller's render fails, render for the request itself, as Conda's classic index does (`shared` of `kept.go`) | `RemoteDocument.Open` fetches a lost object again by the request it came with (Q-REPO-203) |
+| A fetch the format makes stands before `Load`, as for Conda's shard index | It is decided for the caller that makes it, and its refusal is not marked as that caller's (Q-CONDA-44240) |
+| A read of a stored document may stand within `Load`, as for Conda's classic index | What the read answers one request alone is marked, and the next caller renders (Q-ARCH-1360) |
 | Put the fingerprint in the key and hash the key; never hash a pattern, a grant or a name the caller is not shown into a validator | The fingerprint is keyed ([Q-ARCH-88660](../spec/architecture.md#q-arch-88660--the-fingerprint-of-a-read-set-is-made-with-a-key-of-the-installation)); a hash of your own is not |
 | Past the bound of a held document: stream with the same `ETag` | A `304` needs no kept bytes; the writer must give held and streamed the same bytes |
 

@@ -1246,23 +1246,34 @@ type flight struct {
 }
 
 // Load renders a document the Host does not hold and keeps it, one render per key in flight: a concurrent Load of the key waits for it
-// and shares its document or its error, as formathost's cache does (Q-ARCH-1360). A waiter whose context ends returns its error.
+// and shares its document or its error, as formathost's cache does (Q-ARCH-1360); an error that is the rendering request's own
+// ([errs.Own]) is not shared, and one that waited renders for itself. A waiter whose context ends returns its error.
 func (r renditions) Load(ctx context.Context, k formats.RenditionKey, render func(context.Context) ([]byte, error)) ([]byte, error) {
-	r.h.mu.Lock()
-	if b, ok := r.h.renders[k]; ok {
-		r.h.mu.Unlock()
-		return b, nil
-	}
-	if f, ok := r.h.flights[k]; ok {
+	for {
+		r.h.mu.Lock()
+		if b, ok := r.h.renders[k]; ok {
+			r.h.mu.Unlock()
+			return b, nil
+		}
+		f, ok := r.h.flights[k]
+		if !ok {
+			return r.lead(ctx, k, render)
+		}
 		f.waiters++
 		r.h.mu.Unlock()
 		select {
 		case <-f.done:
-			return f.doc, f.err
+			if !errs.IsOwn(f.err) {
+				return f.doc, f.err
+			}
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		}
 	}
+}
+
+// lead renders for everyone who asks for the key meanwhile. The caller holds mu, which lead gives back.
+func (r renditions) lead(ctx context.Context, k formats.RenditionKey, render func(context.Context) ([]byte, error)) ([]byte, error) {
 	f := &flight{done: make(chan struct{})}
 	r.h.flights[k] = f
 	r.h.mu.Unlock()

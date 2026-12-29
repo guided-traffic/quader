@@ -336,7 +336,10 @@ Concurrent misses of one entry cause one upstream fetch per cluster ([flight.go]
   ([above](#what-the-first-client-receives-before-the-checks-end)); it never receives the leader's stream. Its answer carries `collapsed` in `Cache-Status`.
 - **What it never receives.** An outcome that only a mirror's background request understands (a pre-emption, a wait for the circuit or the
   spool, a rate limit) is carried apart (`flightResult.own`): a client that joined such a flight finds the result empty and fetches for itself,
-  at most three rounds, then outside any flight (`collapse`, `fetchDirect`).
+  at most three rounds, then outside any flight (`collapse`, `fetchDirect`). So is a refusal that is the leader's own, of its upstream budget
+  or its part of the fetch slots, also where it met the discovery document. The loads the formats join, parsed documents and renderings,
+  follow the same rule: a caller that waited is not answered with a refusal the engine marks as another request's own; any other
+  error is shared (`leadersOwn` of [flights.go](../../internal/formathost/flights.go), [Q-ARCH-1360](../spec/architecture.md#q-arch-1360--the-rendition-cache-renders-a-key-once-while-in-flight-and-keeps-its-bound-of-an-eighth)).
 - **Cancellation.** The fetch runs detached from the client that started it: a client that goes away stops receiving and does not stop a fetch
   others wait for (`detached`). Until it holds its slot, a fetch whose last waiter lost its client gives its place up, sends nothing and
   gives its upstream request back (`flight.leave`, `commit`): the fetches that queue are bounded by the clients that wait, which
@@ -412,7 +415,9 @@ flowchart LR
   On --> T["upstream test: offline, nothing sent"]
 ```
 - **Lost content.** A cached item whose object is missing or damaged is a miss that is filled again; a request that cannot fill it gets
-  `503 content_unavailable`, never the `404` of an uncached item (Q-REPO-202 to Q-REPO-205, [lost.go](../../internal/proxy/lost.go)).
+  `503 content_unavailable`, never the `404` of an uncached item (Q-REPO-202 to Q-REPO-205, [lost.go](../../internal/proxy/lost.go)). Where
+  a format reads the document for others who wait, the answer is that request's alone (`errs.Own`); a loss of the discovery document
+  inside a fetch, and a loss a format reads from a local object, are shared with those who wait.
 
 ## What fills the cache, and what removes from it
 
