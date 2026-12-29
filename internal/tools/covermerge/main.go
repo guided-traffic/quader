@@ -7,8 +7,8 @@
 //	go run ./internal/tools/covermerge -o .out/coverage/unit.out .out/coverage/unit.out
 //	go run ./internal/tools/covermerge -o <profile> -pods <dir> <profile>
 //
-// -pods reads a directory of coverage data in Go's binary form, which the integration tier's binaries write through
-// test/coverage/exec.sh -pods instead of a text profile each, as one more input (`go tool covdata textfmt`).
+// -pods reads the coverage data in Go's binary form that the integration tier's binaries write through test/coverage/exec.sh -pods
+// instead of a text profile each, every binary into a directory of its own below <dir>, as one more input (`go tool covdata textfmt`).
 //
 // A block's count is the largest count any input recorded, its statements the same in every input; the output is sorted. The
 // inputs must share one mode line. The output may be one of the inputs: it is written beside it and renamed over it at the end.
@@ -32,7 +32,7 @@ import (
 
 func main() {
 	out := flag.String("o", "", "the merged profile to write")
-	pods := flag.String("pods", "", "a directory of coverage data in Go's binary form (test/coverage/exec.sh -pods), merged as one more profile")
+	pods := flag.String("pods", "", "a directory of directories of coverage data in Go's binary form, one per test binary (test/coverage/exec.sh -pods), merged as one more profile")
 	flag.Parse()
 	if *out == "" || flag.NArg() == 0 && *pods == "" {
 		fmt.Fprintln(os.Stderr, "usage: covermerge -o <merged profile> [-pods <directory>] <profile>...")
@@ -44,13 +44,14 @@ func main() {
 	}
 }
 
-// mergeWithPods merges the profiles ins and, when pods is set, the coverage data in that directory into out. A directory without
-// a meta-data file (no binary ran) adds nothing.
+// mergeWithPods merges the profiles ins and, when pods is set, the coverage data in the directories below it into out: one per test
+// binary, those of binaries with the same meta-data hash read as one. A directory without a meta-data file (its binary did not reach
+// its end) adds nothing.
 func mergeWithPods(out, pods string, ins []string) error {
 	if pods == "" {
 		return mergeFiles(out, ins)
 	}
-	metas, err := filepath.Glob(filepath.Join(pods, "covmeta.*"))
+	metas, err := filepath.Glob(filepath.Join(pods, "*", "covmeta.*"))
 	if err != nil {
 		return err
 	}
@@ -60,16 +61,22 @@ func mergeWithPods(out, pods string, ins []string) error {
 		}
 		return mergeFiles(out, ins)
 	}
+	dirs := make([]string, len(metas))
+	for i, meta := range metas {
+		dirs[i] = filepath.Dir(meta)
+	}
+	slices.Sort(dirs)
+	input := strings.Join(slices.Compact(dirs), ",")
 	text, err := os.CreateTemp(filepath.Dir(out), filepath.Base(out)+".pods-*")
 	if err != nil {
 		return err
 	}
 	_ = text.Close()
 	defer os.Remove(text.Name())
-	cmd := exec.CommandContext(context.Background(), "go", "tool", "covdata", "textfmt", "-i="+pods, "-o="+text.Name()) //nolint:gosec // G204: fixed program, paths of this run
+	cmd := exec.CommandContext(context.Background(), "go", "tool", "covdata", "textfmt", "-i="+input, "-o="+text.Name()) //nolint:gosec // G204: fixed program, paths of this run
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("go tool covdata textfmt -i=%s: %w", pods, err)
+		return fmt.Errorf("go tool covdata textfmt -i=%s: %w", input, err)
 	}
 	return mergeFiles(out, append(slices.Clone(ins), text.Name()))
 }

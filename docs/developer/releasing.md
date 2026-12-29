@@ -664,10 +664,12 @@ block of the module and `go test` concatenates them; the unit tier runs its bina
 [exec.sh](../../test/coverage/exec.sh), so that each writes the blocks of the packages it links, and the target merges its profile
 where it is made with [covermerge](../../internal/tools/covermerge/main.go): one line per block, the largest count. An integration
 binary links most of the module, so the integration tier runs its binaries through `exec.sh -pods <dir>`: each writes its coverage
-data in Go's binary form into that directory and no text, and `covermerge -pods <dir>` turns the directory into blocks once
-(`go tool covdata textfmt`) and merges them with `go test`'s own profile, which then holds only the packages without tests.
-[`pods_test.go`](../../internal/tools/covermerge/pods_test.go) holds that both ways give the same blocks and covered statements, in
-about 3 s of `make test`.
+data in Go's binary form and no text, into a directory of its own, `<dir>/<process id>`, and `covermerge -pods <dir>` turns them all
+into blocks once (`go tool covdata textfmt`) and merges these with `go test`'s own profile, which then holds only the packages without
+tests. The directories are separate because Go names a binary's temporary meta-data file by the hash of the packages it covers and the
+clock alone: two binaries of one hash that end at one clock reading would share the file, and one would end without its counters.
+[`pods_test.go`](../../internal/tools/covermerge/pods_test.go) holds that both ways give the same blocks and covered statements, and
+that two such binaries keep their blocks, in about 6 s of `make test`.
 
 | Unit profile, measured | Before the merge | Merged | Merge |
 |---|---|---|---|

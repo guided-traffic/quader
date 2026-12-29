@@ -1,7 +1,10 @@
 package main
 
 import (
+	"bufio"
+	"bytes"
 	"fmt"
+	"io"
 	"io/fs"
 	"maps"
 	"os"
@@ -79,6 +82,115 @@ func TestThePodsOfTheIntegrationTierHoldTheBlocksOfItsTextProfiles(t *testing.T)
 	sameBlocks(t, "the combined report", readProfile(t, combinedText), readProfile(t, combinedPods))
 	if got := files(t, readProfile(t, combinedPods)); !slices.Contains(got, "example.test/pods/alone/alone.go") {
 		t.Errorf("the combined report names %v, without the package no binary links", got)
+	}
+}
+
+// Two test programs of one meta-data hash that end at the same clock reading, through test/coverage/exec.sh -pods: the toolchain names
+// a program's temporary meta-data file by hash and clock alone, so in one directory both would write one file, and the program whose
+// file the other has renamed ends before it writes its counters. Each program has a directory of its own, and the merged profile holds
+// the blocks of both. The fixture's two integration binaries share their hash (each links only lib of the covered packages) and write
+// their data once; testdata/ending.sh then stands in for each and ends as the toolchain does with the clock standing still, both past
+// the opening of their file before either renames it.
+func TestTwoProgramsOfOneHashThatEndAtOneClockReadingKeepTheirCoverage(t *testing.T) {
+	t.Parallel()
+	dir := copyFixture(t, filepath.Join("testdata", "pods"))
+	out := t.TempDir()
+	bins := filepath.Join(out, "bin")
+	flags := []string{"-tags", "integration", "-covermode=atomic", "-coverpkg=./..."}
+	build := exec.Command("go", slices.Concat([]string{"test", "-c", "-o", bins + "/"}, flags, raceFlags, []string{"./it/area", "./it/other"})...)
+	build.Dir = dir
+	build.Env = append(os.Environ(), "GOWORK=off")
+	if b, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("go test -c: %v\n%s", err, b)
+	}
+	names := []string{"area", "other"}
+	var metas, texts []string
+	for _, name := range names {
+		data, text := filepath.Join(out, name), filepath.Join(out, name+".out")
+		if err := os.Mkdir(data, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		run := exec.Command(filepath.Join(bins, name+".test"), "-test.gocoverdir="+data, "-test.coverprofile="+text)
+		run.Env = append(os.Environ(), "GORACE=atexit_sleep_ms=0") // no second's wait at a race binary's end
+		if b, err := run.CombinedOutput(); err != nil {
+			t.Fatalf("%s.test: %v\n%s", name, err, b)
+		}
+		meta, err := filepath.Glob(filepath.Join(data, "covmeta.*"))
+		if err != nil || len(meta) != 1 {
+			t.Fatalf("%s.test wrote the meta-data files %v (%v), want one", name, meta, err)
+		}
+		metas, texts = append(metas, filepath.Base(meta[0])), append(texts, text)
+	}
+	if metas[0] != metas[1] {
+		t.Fatalf("the fixture's binaries write %v: they no longer share a hash, so this test shows nothing", metas)
+	}
+
+	pods := filepath.Join(out, "pods")
+	if err := os.Mkdir(pods, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	area, other := startEnding(t, pods, filepath.Join(out, "area")), startEnding(t, pods, filepath.Join(out, "other"))
+	if area.dir == other.dir || filepath.Dir(area.dir) != pods || filepath.Dir(other.dir) != pods {
+		t.Errorf("the programs write into %s and %s, want a directory each below %s", area.dir, other.dir, pods)
+	}
+	area.end(t)
+	other.end(t)
+
+	want, got := filepath.Join(out, "want.out"), filepath.Join(out, "got.out")
+	if err := mergeWithPods(want, "", texts); err != nil {
+		t.Fatal(err)
+	}
+	if err := mergeWithPods(got, pods, nil); err != nil {
+		t.Fatal(err)
+	}
+	sameBlocks(t, "the profile of both programs", readProfile(t, want), readProfile(t, got))
+}
+
+// ending is testdata/ending.sh started through exec.sh -pods; it has opened its meta-data file in dir and waits for a line.
+type ending struct {
+	cmd    *exec.Cmd
+	stdin  io.WriteCloser
+	stderr *bytes.Buffer
+	dir    string
+}
+
+// startEnding starts a program that ends with the coverage data in data, and returns once its meta-data file is open.
+func startEnding(t *testing.T, pods, data string) *ending {
+	t.Helper()
+	cmd := exec.Command(filepath.Join("..", "..", "..", "test", "coverage", "exec.sh"), "-pods", pods, //nolint:gosec // G204: the repository's own script
+		filepath.Join("testdata", "ending.sh"), "-test.gocoverdir="+t.TempDir())
+	cmd.Env = append(os.Environ(), "DATA="+data)
+	e := &ending{cmd: cmd, stderr: &bytes.Buffer{}}
+	cmd.Stderr = e.stderr
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.stdin = stdin
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	line, err := bufio.NewReader(stdout).ReadString('\n')
+	if err != nil {
+		_ = stdin.Close()
+		t.Fatalf("the program opened no meta-data file: %v, %v\n%s", err, cmd.Wait(), e.stderr)
+	}
+	e.dir = strings.TrimSuffix(line, "\n")
+	return e
+}
+
+// end lets the program write its data and waits for it.
+func (e *ending) end(t *testing.T) {
+	t.Helper()
+	if _, err := io.WriteString(e.stdin, "end\n"); err != nil {
+		t.Error(err)
+	}
+	if err := e.cmd.Wait(); err != nil {
+		t.Errorf("a program that ends at the clock reading of another: %v\n%s", err, e.stderr)
 	}
 }
 

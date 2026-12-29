@@ -9050,3 +9050,14 @@ Only a whole download follows the mark of a client's fetch on another replica; e
 | Integration, `proxy` | the test of section 475, its second file staged now | 2.9 to 5.5 s in place of 3.5 s | 256 KiB and 5 MiB, each fetched twice | `integration (proxy)`: at most 2 s |
 
 No client and no end-to-end case. With 25 formats nothing grows: the engine is tested once.
+
+## 477. What a coverage directory per test binary adds (SRF-COVERFLAKE-1, 2026-12-29)
+
+Measured on the development machine (`darwin/arm64`) with the race detector and other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/tools/covermerge` | `TestTwoProgramsOfOneHashThatEndAtOneClockReadingKeepTheirCoverage`: one build of the fixture's two binaries, a run of each, two shell stubs | 1.1 s, in parallel with the package's other test of 4.7 s | a few KB | none measurable |
+
+A run of the integration tier makes one directory a binary and one meta-data file more for each binary that shares another's hash. No
+integration, client or end-to-end case. With 25 formats the test does not grow: its fixture is a module of its own.

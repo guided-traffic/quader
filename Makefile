@@ -820,10 +820,10 @@ integration-bin: ## Build the integration test binaries of SHARD and the quader 
 	$(if $(filter ./test/integration/... %/tfprovider,$(INTEGRATION_PKGS)),@$(MAKE) --no-print-directory terraform)
 
 # The coverage profile of a run is integration[-<shard>].out, so the profiles of the shards merge into one report; covermerge leaves
-# one line per block in it. Each test binary writes its coverage
-# data into one directory in Go's binary form and no text profile (test/coverage/exec.sh -pods), which covermerge -pods turns into
-# the profile's blocks once; go test's own profile holds the packages without tests. -p 1 runs one package at a time; the binaries
-# are linked in parallel first (integration-bin).
+# one line per block in it. Each test binary writes its coverage data in Go's binary form and no text profile, into a directory of its
+# own below pods-integration[-<shard>] (test/coverage/exec.sh -pods), and covermerge -pods turns them into the profile's blocks once;
+# go test's own profile holds the packages without tests. -p 1 runs one package at a time; the binaries are linked in parallel first
+# (integration-bin).
 .PHONY: test-integration
 test-integration: integration-bin ## Integration tests against the running stack (make integration-up; INSTANCE=<n> another instance, without its lock: locked.sh make test-integration takes a free one), SHARD=a|b|c|d for one quarter; .out/test-integration[-<shard>].json and .out/coverage/integration[-<shard>].out
 	@test -f $(INTEGRATION_ENV) || { echo "$(INTEGRATION_ENV) is missing: run 'make integration-up INSTANCE=$(INSTANCE)' first"; exit 1; }
