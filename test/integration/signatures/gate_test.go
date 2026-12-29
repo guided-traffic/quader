@@ -208,7 +208,7 @@ func TestR_SIG_064_TheGateAtTheServePointOfFiles(t *testing.T) {
 		}
 		until(time.Now().UTC().Add(time.Hour).Format(time.RFC3339))
 		wantStatus(t, e.download(e.r, "GET", "files-internal/tools/signed.bin"), 200, "")
-		if r := report(); !strings.Contains(r, `"state":"verified_internal"`) || strings.Contains(r, `"expired"`) {
+		if r := report(); !strings.Contains(r, `"state":"verified_internal"`) || strings.Contains(r, `"expired"`) || strings.Contains(r, "untrustedReason") {
 			t.Fatalf("before the end date: %s", r)
 		}
 		until(time.Now().UTC().Add(-time.Second).Format(time.RFC3339Nano))
@@ -217,7 +217,8 @@ func TestR_SIG_064_TheGateAtTheServePointOfFiles(t *testing.T) {
 		if p := a.JSON(t); p["reason"] != "untrusted" || !strings.Contains(p["detail"].(string), "past the end date its signer set") {
 			t.Fatalf("past the end date: %v", p)
 		}
-		if r := report(); !strings.Contains(r, `"state":"untrusted"`) || !strings.Contains(r, `"state":"expired"`) || !strings.Contains(r, `"Release key"`) {
+		if r := report(); !strings.Contains(r, `"state":"untrusted"`) || !strings.Contains(r, `"untrustedReason":"expired"`) ||
+			!strings.Contains(r, `"state":"expired"`) || !strings.Contains(r, `"Release key"`) {
 			t.Fatalf("past the end date the entry reads expired and names the anchor that knows the signer: %s", r)
 		}
 		if got := e.st.Text(installationTrust, "files-internal", "tools/signed.bin"); got != "internal" {

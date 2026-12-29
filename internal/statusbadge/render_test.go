@@ -16,7 +16,8 @@ import (
 
 // approved are the states of the sheet the owner approved on 2026-12-01 (badge-b-gen.mjs), by the sheet's names. "v-na-outline" is the
 // white N/A crest he chose ("NA weiß") with the sheet's sample words of a state the installation tells only who signs in; the sheet's
-// "v-na-token" (the token's grey crest) was not chosen and is not drawn.
+// "v-na-token" (the token's grey crest) was not chosen and is not drawn. "s-blocked" and "s-expired" came later (signatures.md
+// Q-SIG-8370): the picture of "s-untrusted" with the reason's words.
 var approved = map[string]State{
 	"v-s":            Vulnerabilities(Grade{Letter: "S", State: "checked"}),
 	"v-a":            Vulnerabilities(Grade{Letter: "A", Open: Counts{Low: 4}, State: "checked"}),
@@ -34,16 +35,18 @@ var approved = map[string]State{
 	"m-notcheckable": MalwareScan(Malware{State: "failed", Files: 1}),
 	"m-released":     MalwareScan(Malware{State: "infected", Files: 1, Released: true}),
 	"m-notfound":     NotFound(CheckMalware),
-	"s-public":       Signature("verified_public"),
-	"s-internal":     Signature("verified_internal"),
-	"s-untrusted":    Signature("untrusted"),
-	"s-invalid":      Signature("invalid"),
-	"s-none":         Signature(""),
+	"s-public":       Signature("verified_public", ""),
+	"s-internal":     Signature("verified_internal", ""),
+	"s-untrusted":    Signature("untrusted", "signer_unknown"),
+	"s-blocked":      Signature("untrusted", "signer_blocked"),
+	"s-expired":      Signature("untrusted", "expired"),
+	"s-invalid":      Signature("invalid", ""),
+	"s-none":         Signature("", ""),
 }
 
 // TestR_VULN_055_ThePicturesAreTheApprovedSheets: every state the owner approved renders the approved sheet's bytes exactly (the
 // drawing ported from its script to Go: the outlines placed with opentype.js's arithmetic, the numbers written as it wrote them).
-// Microseconds per picture, the sheet's 21 pictures of about 1 to 2.5 KB.
+// Microseconds per picture, the sheet's 23 pictures of about 1 to 2.5 KB.
 func TestR_VULN_055_ThePicturesAreTheApprovedSheets(t *testing.T) {
 	raw, err := os.ReadFile("testdata/approved-sheet.json")
 	if err != nil {
@@ -98,7 +101,7 @@ func everyState() []State {
 		out = append(out, State{Check: CheckMalware, Glyph: r.Glyph, Tone: r.Tone, Words: r.Words})
 	}
 	for _, r := range looks.Signature {
-		out = append(out, Signature(r.State))
+		out = append(out, Signature(r.State, ""))
 	}
 	return out
 }

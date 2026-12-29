@@ -7371,7 +7371,7 @@ A document of the catalogue is named by a path of this grammar (`iface.Catalogue
 | `formats` | the main installation's formats (`iface.CatalogueFormatsDocument`): every format of `GET /api/v1/formats` in its order with its key, name, classes, clients (id and name), pattern subject, package names, system only, namespaces, signature kinds, whether it is scanned and whether it has a wiki; nothing else of that answer (interface version 30, [Q-BAS-590](#q-bas-590--the-main-installation-publishes-its-formats-in-the-catalogue-and-the-bastions-table-goes)) |
 | `setup/<project>/<repo>/<client>[/<id>[/<v>]]` | the client set-up of a repository, of a package without a version (an image's, the pull by digest; R-BAS-130), or of a package's version (by the package's catalogue ID) |
 | `files/<project>/<repo>/folder[/<path...>]` | a folder's listing of a generic repository (the root without a path) |
-| `files/<project>/<repo>/file/<path...>` | a generic file's description |
+| `files/<project>/<repo>/file/<path...>` | a generic file's description; its member `signatures`, as a version's, says why a signature is untrusted ([Q-SIG-8370](signatures.md#q-sig-8370--every-answer-with-the-badges-state-says-why-it-is-untrusted)) |
 | `files/<project>/<repo>/setup/<client>/<path...>` | a generic file's set-up per client |
 | `files/<project>/<repo>/signatures/<path...>` | a signed generic file's report of its signatures: signer, anchor, time proof, origin (interface version 23) |
 | `signatures/objects/<sha256>` | a signature's original (64 lowercase hex) |
@@ -8413,7 +8413,7 @@ The priority is the one of R-BAS-101 to R-BAS-120.
   renders every document again (W-35's D1). A package's fingerprint reads the documentation built for each version (its generator, its
   entries and its bytes), so a rebuild that changes the search words renders the package again; a Terraform version's documentation
   unit reads its provider's set (source, pages, listed and ignored pages, licence and build) and its module's views (Q-BAS-586). The
-  builder's revision is `catalogue/8`.
+  builder's revision is `catalogue/9`.
 
 *Built on 2026-11-26 (W-35's P11):* `publicWiki`, `withoutWiki`, `TreeWithSearchWords` and `SearchWords` of
 [builder.go](../../internal/bastionmain/catalogue/builder.go), `DocSearchWords` of [store.go](../../internal/bastionmain/catalogue/store.go),

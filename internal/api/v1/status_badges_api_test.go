@@ -125,7 +125,7 @@ func newBadgeFixture(t *testing.T) *badgeFixture {
 	kept, _ := badgestore.Render([]statusbadge.State{
 		statusbadge.Vulnerabilities(statusbadge.Grade{Letter: "C", Open: statusbadge.Counts{High: 3}, State: "checked"}),
 		statusbadge.MalwareScan(statusbadge.Malware{State: "clean", Files: 1, Age: statusbadge.AgeCurrent}),
-		statusbadge.Signature("verified_public"),
+		statusbadge.Signature("verified_public", ""),
 	})
 	store := &countingStore{rows: map[badgestore.Key]badgestore.Pictures{
 		{RepoID: 11, Subject: "left-pad"}: kept,
@@ -161,7 +161,7 @@ func newBadgeFixture(t *testing.T) *badgeFixture {
 		}
 		return []statusbadge.State{
 			statusbadge.Vulnerabilities(statusbadge.Grade{Letter: "S", State: "checked"}),
-			statusbadge.MalwareScan(statusbadge.Malware{State: "pending", Files: 1}), statusbadge.Signature("none"),
+			statusbadge.MalwareScan(statusbadge.Malware{State: "pending", Files: 1}), statusbadge.Signature("none", ""),
 		}, nil
 	}
 	srv.Register(router)

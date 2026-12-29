@@ -13,7 +13,7 @@ import { hasSignatureBadge, signatureStateWord } from '../signatures/signature-w
   imports: [SignatureBadge],
   template: `
     @if (badged()) {
-      <quader-signature-badge [state]="status().state" [stale]="status().stale" />
+      <quader-signature-badge [state]="status().state" [reason]="status().untrustedReason" [stale]="status().stale" />
     } @else {
       <span class="muted" data-testid="conan-signature" [attr.data-state]="status().state">{{ word() }}</span>
     }
@@ -36,5 +36,5 @@ export class ConanSignatureMark {
   readonly schemes = input<readonly string[]>([]);
 
   protected readonly badged = computed(() => hasSignatureBadge(this.status()));
-  protected readonly word = computed(() => signatureStateWord(this.status().state));
+  protected readonly word = computed(() => signatureStateWord(this.status().state, this.status().untrustedReason));
 }

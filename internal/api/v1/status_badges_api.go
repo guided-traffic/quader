@@ -454,11 +454,14 @@ func (s *Server) liveStates(r *http.Request, repo qname.Repo, a badgeAddr) ([]st
 			m.Age = string(*out.Malware.Age)
 		}
 	}
-	sig := ""
+	sig, why := "", ""
 	if out.Signatures != nil {
 		sig = string(out.Signatures.State)
+		if out.Signatures.UntrustedReason != nil {
+			why = string(*out.Signatures.UntrustedReason)
+		}
 	}
-	return []statusbadge.State{statusbadge.Vulnerabilities(grade), statusbadge.MalwareScan(m), statusbadge.Signature(sig)}, nil
+	return []statusbadge.State{statusbadge.Vulnerabilities(grade), statusbadge.MalwareScan(m), statusbadge.Signature(sig, why)}, nil
 }
 
 // badgeScope is the package view's scope of the anonymous caller over the one repository the address names (its members, for a virtual
@@ -596,12 +599,12 @@ func (s *Server) fileStates(r *http.Request, repo qname.Repo, path string) ([]st
 			m.Age = string(*mv.Age)
 		}
 	}
-	sig := ""
+	sig, why := "", ""
 	if sv != nil {
-		sig = sv.State
+		sig, why = sv.State, sv.UntrustedReason
 	}
 	return []statusbadge.State{
-		statusbadge.Vulnerabilities(statusbadge.Grade{Letter: "N/A", State: "format_not_scanned"}), statusbadge.MalwareScan(m), statusbadge.Signature(sig),
+		statusbadge.Vulnerabilities(statusbadge.Grade{Letter: "N/A", State: "format_not_scanned"}), statusbadge.MalwareScan(m), statusbadge.Signature(sig, why),
 	}, nil
 }
 

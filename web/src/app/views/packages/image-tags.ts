@@ -64,7 +64,7 @@ export function shownTags(aliases: readonly string[], more: boolean, limit: numb
         <span class="other more" [attr.tabindex]="moreTip() ? 0 : null" [quaderTooltip]="moreTip()">{{ m }}</span>
       }
     </span>
-    <quader-signature-badge [state]="signatures()?.state" [stale]="signatures()?.stale ?? false" />
+    <quader-signature-badge [state]="signatures()?.state" [reason]="signatures()?.untrustedReason" [stale]="signatures()?.stale ?? false" />
   `,
   styles: `
     /* The tags and the badge after them, wrapping as a whole; "signer not trusted" after an untrusted signer's Signed is the cell's

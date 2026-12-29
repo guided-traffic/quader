@@ -140,7 +140,7 @@ const SIBLING_SUFFIXES = ['.sigstore.json', '.jws.sig', '.cose.sig', '.asc', '.s
                 ><span class="muted">{{ reasonWord(sig.refusedReason) }}</span></span
               >
             } @else if (badged(sig)) {
-              <quader-signature-badge [state]="sig.state" [stale]="sig.stale" />
+              <quader-signature-badge [state]="sig.state" [reason]="sig.untrustedReason" [stale]="sig.stale" />
             } @else if (registryFact(); as r) {
               <!-- Only a registry's signature: whose it is and what its check found, never "no signature" above it (Q-UI-2582). -->
               <span class="gate-fact" data-testid="signature-registry"
@@ -321,10 +321,10 @@ export class FileView {
   protected readonly factWord = computed(() => {
     const state = this.item().signatures?.state ?? 'none';
     if (state === 'none') return noPublisherSignature().word;
-    if (state !== 'unsupported') return signatureStateWord(state);
+    if (state !== 'unsupported') return signatureStateWord(state, null);
     const report = valueOf(this.signatureReport);
     if (report) return unsupportedWords(report.signatures).word;
-    return this.signatureReport.isLoading() ? null : signatureStateWord(state);
+    return this.signatureReport.isLoading() ? null : signatureStateWord(state, null);
   });
   protected signaturesHint(state: SignatureBadgeState): string {
     return state === 'none'

@@ -92,6 +92,8 @@ func TestR_VULN_055_EveryWordIsTheApplications(t *testing.T) {
 		"sig.badge.verified-public":        rowNamed(looks.Signature, "verified_public").Words,
 		"sig.badge.verified-internal":      rowNamed(looks.Signature, "verified_internal").Words,
 		"sig.badge.untrusted":              rowNamed(looks.Signature, "untrusted").Words,
+		"sig.badge.blocked":                rowNamed(looks.Signature, "untrusted-signer_blocked").Words,
+		"sig.badge.expired":                rowNamed(looks.Signature, "untrusted-expired").Words,
 		"sig.badge.invalid":                rowNamed(looks.Signature, "invalid").Words,
 	}
 	for id, w := range want {

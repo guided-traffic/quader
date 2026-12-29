@@ -18,6 +18,7 @@ import { pypiRepos } from './pypi';
 import { cargoRepos } from './cargo';
 import { composerRepos } from './composer';
 import { rubygemsRepos } from './rubygems';
+import { expiredDownload } from './signatures';
 import type { Screen } from './screens';
 
 /**
@@ -191,13 +192,21 @@ async function* repositoryOpened(page: Page): AsyncGenerator<string> {
  * the German pass walks it.
  */
 async function* fileSignatures(page: Page): AsyncGenerator<string> {
+  await openSignatures(page);
+  yield '';
+  // The Bastion's own badge says why a signature is not verified, in the main installation's words (R-SIG-079, Q-SIG-8370).
+  await page.goto(`${downloads}/files/${expiredDownload}`);
+  await openSignatures(page);
+  yield 'expired';
+}
+
+async function openSignatures(page: Page): Promise<void> {
   await expect(page.locator('main [data-testid="signature-fact"] [data-testid="signature-badge"]')).toBeVisible();
   const toggle = page.locator('main quader-file-view quader-disclosure').first().locator('.toggle');
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expect(page.locator('main [data-testid="signature-entry"]').first()).toBeVisible();
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
-  yield '';
 }
 
 async function* clamavDatabases(page: Page): AsyncGenerator<string> {

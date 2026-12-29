@@ -3,7 +3,7 @@ import gradeTable from './vulnerability/grade-text.cases.json';
 import { MalwareAge, MalwareState } from '../api/malware-api';
 import { malwareSummary } from '../api/testing/fakes-malware';
 import { sampleEndOfLife, sampleGrade } from '../api/testing/fakes-vulnerabilities';
-import { SignatureBadgeState } from '../api/signatures-api';
+import { SignatureBadgeState, SignatureUntrustedReason } from '../api/signatures-api';
 import { VulnerabilityGrade, VulnerabilitySeverityCounts } from '../api/vulnerabilities-api';
 import { signatureBadge } from '../views/signatures/signature-words';
 import { malwareMarkLook } from './malware/malware-mark';
@@ -72,7 +72,9 @@ describe('The status badges speak as the web does (R-VULN-055)', () => {
   });
 
   it.each(looks.signature.map((r) => [r.state, r] as const))('R-SIG-079 R-SIG-009 the signature in the state %s', (_, r) => {
-    const badge = signatureBadge(r.state === 'none' ? null : (r.state as SignatureBadgeState));
+    // A row of an untrusted state with a reason of its own is named by both (state.go signatureKey, Q-SIG-8370).
+    const [state, reason] = r.state.split('-') as [SignatureBadgeState, SignatureUntrustedReason?];
+    const badge = signatureBadge(state === 'none' ? null : state, reason);
     if (r.state === 'none') {
       expect(badge).toBeNull();
       expect(r.glyph).toBe('');

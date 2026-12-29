@@ -33,7 +33,7 @@
     <!-- The badge of the version's signatures (R-SIG-035): it opens the tab with the details; nothing for a state without a badge. -->
     @if (signatureBadged(); as sig) {
       <a class="facts-signature" [routerLink]="[]" [queryParams]="{ tab: 'signatures' }" queryParamsHandling="merge"
-        ><quader-signature-badge [state]="sig.state" [stale]="sig.stale"
+        ><quader-signature-badge [state]="sig.state" [reason]="sig.untrustedReason" [stale]="sig.stale"
       /></a>
     }
     <!-- A cleanup rule scheduled the row the page describes for deletion (storage.md R-STOR-041): the time, the rule's link and Keep,
@@ -673,7 +673,7 @@
                               ></span
                             >&ngsp;<span class="secondary block">{{ reasonWord(r.file!.signatures!.refusedReason) }}</span>
                           } @else if (badged(r.file?.signatures); as sig) {
-                            <quader-signature-badge [state]="sig.state" [stale]="sig.stale" />
+                            <quader-signature-badge [state]="sig.state" [reason]="sig.untrustedReason" [stale]="sig.stale" />
                           } @else {
                             <quader-no-value />
                           }
@@ -741,7 +741,7 @@
                               ></span
                             >&ngsp;<span class="secondary block">{{ reasonWord(r.file.signatures.refusedReason) }}</span>
                           } @else if (badged(r.file.signatures); as sig) {
-                            <quader-signature-badge [state]="sig.state" [stale]="sig.stale" />
+                            <quader-signature-badge [state]="sig.state" [reason]="sig.untrustedReason" [stale]="sig.stale" />
                           } @else {
                             <quader-no-value />
                           }
@@ -801,7 +801,7 @@
                               ></span
                             >&ngsp;<span class="secondary block">{{ reasonWord(r.file!.signatures!.refusedReason) }}</span>
                           } @else if (badged(r.file?.signatures); as sig) {
-                            <quader-signature-badge [state]="sig.state" [stale]="sig.stale" />
+                            <quader-signature-badge [state]="sig.state" [reason]="sig.untrustedReason" [stale]="sig.stale" />
                           } @else {
                             <quader-no-value />
                           }
@@ -859,7 +859,7 @@
                               ></span
                             >&ngsp;<span class="secondary block">{{ reasonWord(r.file!.signatures!.refusedReason) }}</span>
                           } @else if (badged(r.file?.signatures); as sig) {
-                            <quader-signature-badge [state]="sig.state" [stale]="sig.stale" />
+                            <quader-signature-badge [state]="sig.state" [reason]="sig.untrustedReason" [stale]="sig.stale" />
                           } @else {
                             <quader-no-value />
                           }
@@ -961,7 +961,7 @@
                               ></span
                             >&ngsp;<span class="secondary block">{{ reasonWord(r.file.signatures!.refusedReason) }}</span>
                           } @else if (badged(r.file.signatures); as sig) {
-                            <quader-signature-badge [state]="sig.state" [stale]="sig.stale" />
+                            <quader-signature-badge [state]="sig.state" [reason]="sig.untrustedReason" [stale]="sig.stale" />
                           } @else {
                             <quader-no-value />
                           }
@@ -1124,7 +1124,7 @@
                               ></span
                             >&ngsp;<span class="secondary block">{{ reasonWord(f.signatures.refusedReason) }}</span>
                           } @else if (badged(f.signatures); as sig) {
-                            <quader-signature-badge [state]="sig.state" [stale]="sig.stale" />
+                            <quader-signature-badge [state]="sig.state" [reason]="sig.untrustedReason" [stale]="sig.stale" />
                           } @else {
                             <quader-no-value />
                           }
@@ -1688,7 +1688,7 @@
                         it.</ng-container
                       >
                     }@if (p.state; as sig) {&ngsp;<a [routerLink]="[]" [queryParams]="{ tab: 'signatures' }" queryParamsHandling="merge"
-                        ><quader-signature-badge [state]="sig.state" [stale]="sig.stale"
+                        ><quader-signature-badge [state]="sig.state" [reason]="sig.untrustedReason" [stale]="sig.stale"
                       /></a>
                     }
                   </p>

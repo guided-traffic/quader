@@ -1,15 +1,16 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { SignatureBadgeState } from '../../api/signatures-api';
+import { SignatureBadgeState, SignatureUntrustedReason } from '../../api/signatures-api';
 import { signatureBadge } from './signature-words';
 
 /**
  * The badge of an artifact's signatures (R-SIG-009, R-SIG-035, Q-SIG-1): a shield of the icon font and the words **Verified · public**,
- * **Verified · internal**, **Signed** (with "signer not trusted" after it) or **Invalid signature**, a pill as every status of the design language.
- * Green for the two verified states only (Q-UI-96), neutral for a signer no anchor knows, red for an invalid signature; the state is
+ * **Verified · internal**, **Signed** (with "signer not trusted", "signer blocked" or "expired" after it) or **Invalid signature**, a pill as
+ * every status of the design language.
+ * Green for the two verified states only (Q-UI-96), neutral for an untrusted one, red for an invalid signature; the state is
  * always its words, never its colour alone. The four states without a badge (not checked yet, not checkable, scheme not supported, no signature)
  * draw nothing: the details say which. `stale` adds that the trust is being recomputed after a change of anchors (R-SIG-012), as
- * the badge's title and for assistive technology. The untrusted state's badge says **Signed** and the words "signer not trusted" follow
- * it as muted text (Q-UI-1076): as one pill, its German words were wider than a file's cell at 390 px, and a badge does not break
+ * the badge's title and for assistive technology. The untrusted state's badge says **Signed** and why it is not verified follows
+ * it as muted text (Q-UI-1076, Q-SIG-8370): as one pill, the widest German words were wider than a file's cell at 390 px, and a badge does not break
  * (R-UI-171). In a list's cell the words are the cell's second line (`.secondary`, as a refused file's reason under **Refused here**;
  * in a version's cell of the list of versions, which shows the host as `display: contents`, the line under the version),
  * elsewhere (a header's facts, a fact, the details) they follow the badge on its line; either way they wrap between their words.
@@ -63,10 +64,13 @@ export class SignatureBadge {
   readonly sentence = input(false);
   /** A verified state's scope after the pill, not on it (Q-UI-2106): a version's cell of the list of versions. */
   readonly parted = input(false);
-  /** An untrusted state whose signature is past the end date its signer set (R-SIG-007): "expired" in place of "signer not trusted". */
-  readonly expired = input(false);
+  /**
+   * Why the state is untrusted, as the answer that carries the state says it (`untrustedReason`, Q-SIG-8370). Required, so that a place
+   * that shows a badge without its reason does not compile; null where the state can only be a verified one (a list of packages).
+   */
+  readonly reason = input.required<SignatureUntrustedReason | null | undefined>();
 
-  protected readonly look = computed(() => signatureBadge(this.state(), this.parted(), this.expired()));
+  protected readonly look = computed(() => signatureBadge(this.state(), this.reason(), this.parted()));
   protected readonly staleText = $localize`:@@sig.badge.stale:Trust is being recomputed after a change of trust anchors.`;
   protected readonly title = computed(() => (this.stale() ? this.staleText : null));
 }

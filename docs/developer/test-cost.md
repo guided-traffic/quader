@@ -9229,3 +9229,18 @@ the development machine (`darwin/arm64`) with other work running beside it [V].
 | Integration, `rubygemsremote`, `rubygemsvirtual`, `cranlocal` | ten requests more in cases that exist | under 0.2 s in all | none more | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows.
+
+## 491. What the reason of an untrusted badge adds (SRF-BADGEEXPIRED-1, 2026-12-29)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/signatures` | `TestR_SIG_009_AnUntrustedBadgeSaysWhy`, the rule over one and several signatures | under 0.01 s | none | none measurable |
+| Unit, `internal/api/v1` | `TestR_SIG_034_EveryAnswerWithTheBadgesStateSaysWhyItIsUntrusted`, seven answers in four trust states | under 0.01 s | rows in memory | none measurable |
+| Unit, `internal/statusbadge`, `internal/bastion/gui` | two pictures more in the sheet; `TestR_SIG_079_ABastionsBadgeSaysWhyASignatureIsNotTrusted` | under 0.01 s | two pictures of about 1 KB | none measurable |
+| Unit, `web` | cases more in `signatures.spec.ts` and `status-badge-looks.spec.ts` | under 0.1 s | none | none measurable |
+| Integration, `signatures` | assertions more in three tests: the reason in the badge's reads, a refused file's report, and an Alpine package past its end date in four answers | three requests and three statements; their share is not measured apart, the Alpine test takes 5.9 s with them | the package already there, 1,268 bytes | `integration`: under 1 s |
+| Renders | one state more, `expired` of `bastion-files-file-signatures`, 6 pictures and 6 in German; the state `expired` of `package-version-signatures-oci` reads a seeded signature in place of a changed answer; three signatures more in the seed | about 2 s | three rows | `ui-layout`: about 2 s in one part |
+
+No client and no end-to-end case. With 25 formats nothing grows: the reason is computed once, whatever the format.

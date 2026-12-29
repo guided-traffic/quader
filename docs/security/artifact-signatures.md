@@ -434,7 +434,7 @@ takes "Signed" for "signed by someone, unchanged since".
 
 Component: the trust job (R-SIG-012). Subject: readers after an anchor was removed, switched off or a signer blocked. Live from stage 1. Until
 the job reaches a row, the screens show the trust computed under the previous anchors, marked `stale` in the API; with a million signatures
-that can be minutes. Stage 1 refuses nothing, so the lag misleads a reader and lets nothing through; a gate of stage 3 has to decide on stale
+that can be minutes. The badge's reason comes from the same rows. Stage 1 refuses nothing, so the lag misleads a reader and lets nothing through; a gate of stage 3 has to decide on stale
 rows itself (R-SIG-043). What makes it real: a block of a stolen key, read by someone in the minutes after.
 
 ### H-1187 · A holder of the signing key can make clients believe anything was received here

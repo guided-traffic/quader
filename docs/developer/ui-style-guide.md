@@ -99,7 +99,7 @@ side bar (**Tokens**). The description is one sentence, the header's `descriptio
   one element that never breaks, its word with a capital (**Succeeded**, **Denied**). `ok` is green and means a positive status only.
   A status whose words are too long for a pill in a narrow cell puts its verdict on the badge and the rest after it as muted text
   that wraps between its words, in a list's cell as the cell's second line (`.secondary`, as a refused file's reason under
-  **Refused here**): the signatures' **Signed** with "signer not trusted" after it
+  **Refused here**): the signatures' **Signed** with "signer not trusted", "signer blocked" or "expired" after it
   ([Q-UI-1076](../spec/api-and-ui.md#q-ui-1076--a-status-too-long-for-a-pill-puts-its-verdict-on-the-badge-and-the-rest-after-it)).
 - **A list of facts** is `<dl class="facts">`: the terms in a column as wide as the longest, each value beside its term. Below 36 rem
   of content (a phone) each term stands above its value, so a value has the whole line and breaks inside itself only where it is

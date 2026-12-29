@@ -39,6 +39,8 @@
   {"state": "verified_public", "words": "Verified · public", "glyph": "gpp_good", "tone": "ok"},
   {"state": "verified_internal", "words": "Verified · internal", "glyph": "gpp_good", "tone": "ok"},
   {"state": "untrusted", "words": "Signed · signer not trusted", "glyph": "shield", "tone": "text"},
+  {"state": "untrusted-signer_blocked", "words": "Signed · signer blocked", "glyph": "shield", "tone": "text"},
+  {"state": "untrusted-expired", "words": "Signed · expired", "glyph": "shield", "tone": "text"},
   {"state": "invalid", "words": "Invalid signature", "glyph": "gpp_bad", "tone": "bad"},
   {"state": "none", "words": "No signature", "glyph": "", "tone": "text"}
  ]

@@ -80,7 +80,7 @@ import { threeRoles } from './role-replicas';
 import { workerLoad } from './worker-load';
 import { gradeDetailsWaiting, vulnScanningSettings } from './vuln-scanning';
 import { attestedFiles, signedFile, signedImage, signedVersions, weakGem } from './signatures';
-import { expiredImage, issuedFile, issuedImage, issuedVersion, pendingReceiptFile } from './receipts';
+import { issuedFile, issuedImage, issuedVersion, pendingReceiptFile } from './receipts';
 import { signingAnswer } from './signing';
 import { withVerify } from './verify';
 import { boundRepository, boundSetup, ciSnippetTerraform, fetchedProviderDocs, keyRotation, storedSourceKeys, upstreamSignature } from './terraform';
@@ -5657,9 +5657,9 @@ async function* signatureCheckFailed(page: Page): AsyncGenerator<string> {
 
 /**
  * The image's tab **Signatures** (R-SIG-024): its signatures and, apart, its attestations and SBOMs; with Quader's receipt standing as
- * its referrer (R-SIG-056); as if its only signature were past the end date its signer set (R-SIG-007); then the image no anchor knows,
- * whose older cosign signature tag puts its receipt behind the API, as the page says (R-SIG-054). The receipts and the end date are the
- * real answers changed in the browser (renders/receipts.ts).
+ * its referrer (R-SIG-056); an older tag whose signature is past the end date its signer set (R-SIG-007, Q-SIG-8370); then the image no
+ * anchor knows, whose older cosign signature tag puts its receipt behind the API, as the page says (R-SIG-054). The receipts are the real
+ * answers changed in the browser (renders/receipts.ts).
  */
 async function* signatureImages(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main .sig-attestations table')).toBeVisible();
@@ -5670,12 +5670,10 @@ async function* signatureImages(page: Page): AsyncGenerator<string> {
   await answerWith<'SignatureVersionReport'>(page, image, issuedImage('referrer'));
   await expect(page.locator('main [data-testid="signature-receipt-served"]')).toContainText(ui('sig.receipt.served-referrer', locale));
   yield 'receipt';
-  const details = `**/api/v1/packages/*/versions/${signedImage.tag}`;
-  await routeWith<'PackageVersion'>(page, details, (body) => ({ ...body, signatures: { state: 'untrusted', stale: false } }));
-  await answerWith<'SignatureVersionReport'>(page, image, expiredImage);
+  await page.unroute(image);
+  await page.goto(`${ver(P, ociPackage, signedImage.expired)}?tab=signatures`);
   await expect(page.locator('main [data-testid="signature-entry"]')).toHaveCount(1);
   yield 'expired';
-  await page.unroute(details);
   await routeWith<'SignatureVersionReport'>(page, image, issuedImage('hides_signature'));
   await page.goto(`${ver(P, { format: 'oci', name: signedImage.untrusted }, '1.4.0')}?tab=signatures`);
   await expect(page.locator('main [data-testid="signature-entry"]').first()).toBeVisible();
@@ -8426,7 +8424,7 @@ export const screens: readonly Screen[] = [
     de: true,
   },
   { id: 'package-version-signatures-files', path: `${ver(P, manyVersionsPackage, signedVersions.public)}?tab=files`, kinds: ['plain'], tables: 'quader-data-table.version-files' },
-  // The widest signature state in the files' table, **Signed** with "signer not trusted" after it (a blocked signer), beside the malware
+  // One of the widest signature states in the files' table, **Signed** with "signer blocked" after it, beside the malware
   // scan's state and the download: the table keeps its form at 1,024 px (Q-UI-969, Q-UI-1002), and in German at 390 px the words
   // stay inside the cell (Q-UI-1076).
   {

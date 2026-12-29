@@ -2871,7 +2871,7 @@ stage 3's gate (R-SIG-074; Q-SIG-223 to Q-SIG-232, [developer/signatures.md](sig
 |---|---|
 | The words of every state, role, scheme, reason, anchor and origin, one place for every screen | [shared/signatures/signature-words.ts](../../web/src/app/views/signatures/signature-words.ts) |
 | A publisher statement in words (R-SIG-083): **Published from** with its repository's link, the sentence of each verdict, the state of a publisher not compared | [publisher-words.ts](../../web/src/app/views/signatures/publisher-words.ts) |
-| The badge `<quader-signature-badge [state] [stale]>`: draws the four states of R-SIG-009 (green only for the verified ones), nothing for the other four, which the details say in words (Q-SIG-36110) | [signature-badge.ts](../../web/src/app/views/signatures/signature-badge.ts) |
+| The badge `<quader-signature-badge [state] [reason] [stale]>`: draws the four states of R-SIG-009 (green only for the verified ones), an untrusted one with its reason, a required input (Q-SIG-8370), nothing for the other four, which the details say in words (Q-SIG-36110) | [signature-badge.ts](../../web/src/app/views/signatures/signature-badge.ts) |
 | The details `<quader-signature-report [report] [format] [level]>` of a version's repository or a file: the state's sentence, the origin, each signature with **Published from** where a publisher statement holds it and a fold **Technical details**, Debian's covering releases, an image's **Attestations and SBOMs**, and what this installation signed itself (stage 2: its npm signature, its receipt as a block under **Attestations**); the kinds a format knows come from `signatureKinds` of the format descriptor | [signature-report.ts](../../web/src/app/views/signatures/signature-report.ts), `.html`, `.scss` |
 | The version list's badge (the row's member `signatures`; an image's row in both lists by content, `<quader-image-tags>`), the version page's header badge, its column **Signature** of Files (PyPI's table of files too, R-PYPI-030) and its tab **Signatures** | [package-detail-view.html](../../web/src/app/views/packages/package-detail-view.html), [package-version.ts](../../web/src/app/features/packages/package-version.ts), [version-signatures.ts](../../web/src/app/views/packages/version-signatures.ts) |
 | A file's fact **Signature**, its section **Signatures** read on opening, a generic signature file's **Signature of** | [repository-file.ts](../../web/src/app/features/repositories/content/repository-file.ts) |
@@ -2905,11 +2905,14 @@ the gate off with the profile's real preview. They add 31 states, 186 pictures, 
 at its three workers. Quader's own signatures at an artifact (stage 2, R-SIG-056's second half, Q-SIG-237): the profile signs nothing, so
 [renders/receipts.ts](../../web/e2e/renders/receipts.ts) changes the real signatures answers in the browser: the state `issued` of
 `package-version-signatures` (the local npm version with npmjs's signature replaced by Quader's and its receipt beside the provenance, the
-receipt's fold opened), the state `receipt` of `package-version-signatures-oci` (a referrer), its state `expired` (the image as if its only
-signature were past the end date its signer set, 6 pictures and 6 in German), its state `untrusted` (the image with an older
+receipt's fold opened), the state `receipt` of `package-version-signatures-oci` (a referrer), its state `untrusted` (the image with an older
 cosign signature, whose receipt is served through the API with the reason), and the state `details` of `files-signatures` (the receipt beside
 the three signature files); the section's backlog line is in the states `upload` (busy) and `helm` (idle) of `admin-settings-signing`. Two
 states, 12 pictures, more.
+Why a signature is not verified (Q-SIG-8370) stands on the seed's own rows, not on a changed answer: `portal/web` 1.3.1 is past the end
+date its signer set and 1.3.0 is signed by the blocked identity, in the rows of `package-oci` and `repository-oci-signed`; the state
+`expired` of `package-version-signatures-oci` is 1.3.1's page, that of `bastion-files-file-signatures` a public file's, and
+`package-version-signatures-untrusted-files` is a blocked version's files.
 
 **Tests** (Vitest, about 2.5 s for the four spec files of stage 1 together, about 0.3 s for the section's and about 0.4 s for the gate's, data
 of the fakes): [repository-signature-gate.spec.ts](../../web/src/app/features/repositories/repository-signature-gate.spec.ts), [signatures.spec.ts](../../web/src/app/shared/signatures/signatures.spec.ts),

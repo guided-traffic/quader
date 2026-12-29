@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
@@ -397,6 +398,50 @@ func TestR_SIG_034_TheMemberSignatures(t *testing.T) {
 			t.Fatalf("%+v", o)
 		}
 	})
+}
+
+// TestR_SIG_034_EveryAnswerWithTheBadgesStateSaysWhyItIsUntrusted: a stored file's member, a version's and its file's, a row of the
+// version list, the two reports and a covering document carry untrustedReason beside untrusted and leave it out beside any other state
+// (Q-SIG-8370). The rule itself is internal/signatures' table. Unit, milliseconds.
+func TestR_SIG_034_EveryAnswerWithTheBadgesStateSaysWhyItIsUntrusted(t *testing.T) {
+	for trust, want := range map[string]string{
+		signatures.TrustUntrusted: `"signer_unknown"`, signatures.TrustBlocked: `"signer_blocked"`, signatures.TrustExpired: `"expired"`, signatures.TrustPublic: "",
+	} {
+		st, in, tgz := sigFixture()
+		st.views = []signatures.View{sigViewFor(1, tgz, signatures.RolePublisher, signatures.StateValid, &signatures.Trust{State: trust, ComputedAt: sigT0()}, 1)}
+		st.versionBlobs = []signatures.VersionBlob{{Version: "1.0.0", RepoID: 1, Blob: tgz}}
+		sv := SignatureServices{Store: st, Enabled: true, Repos: sigRepos(), Coverage: func(context.Context, int64, qname.Repo, string, string, string, [32]byte) ([]SignatureCoveringDocument, error) {
+			return []SignatureCoveringDocument{{Path: "dists/bookworm/InRelease", SHA256: tgz, Name: "bookworm"}}, nil
+		}}
+		s, ctx := &Server{o: Options{Signatures: sv}}, context.Background()
+		local := qname.Repo{Project: "web", Key: "npm-local"}
+		file := items.Item{ID: 71, Kind: items.KindFile, Digest: tgz, Path: "ui/-/ui-1.0.0.tgz", CreatedAt: sigT0()}
+
+		member, err := s.signatureMember(ctx, local, file)
+		version := versionOf("https://quader.example.com", in.detail)
+		rows, err2 := s.versionListSignatures(ctx, "ui", []view.VersionSummary{{Version: "1.0.0", Repositories: []qname.Repo{local}}})
+		report, err3 := s.versionSignatureReport(ctx, sv, in, &local, sigReads{})
+		fileReport, err4 := s.fileSignatureReport(ctx, sv, local, file)
+		if err := errors.Join(err, s.addSignatureStatus(ctx, in.detail, &version), err2, err3, err4); err != nil {
+			t.Fatal(err)
+		}
+		if len(report.Repositories) != 1 || len(report.Repositories[0].Covering) != 1 || len(fileReport.Covering) != 1 {
+			t.Fatalf("the fixture: %+v", report)
+		}
+		for name, v := range map[string]any{
+			"the file's member": member, "the version": version.Signatures, "the version's file": version.Files[0].Signatures, "the version list": rows["1.0.0"],
+			"the version's report": report.Repositories[0], "its covering document": report.Repositories[0].Covering[0], "the file's report": fileReport,
+		} {
+			var got struct {
+				State           string
+				UntrustedReason json.RawMessage
+			}
+			b, _ := json.Marshal(v)
+			if err := json.Unmarshal(b, &got); err != nil || (got.State == signatures.BadgeUntrusted) != (want != "") || string(got.UntrustedReason) != want {
+				t.Errorf("%s, trust %s: state %s, reason %s, want %s", name, trust, got.State, got.UntrustedReason, want)
+			}
+		}
+	}
 }
 
 // TestR_SIG_080_AnEntryShowsThePublisherStatementItsCheckHeldItTo: the signer's statement is the entry's publisher as the format keeps

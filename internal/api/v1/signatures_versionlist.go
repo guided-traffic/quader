@@ -58,8 +58,7 @@ func (s *Server) versionListSignatures(ctx context.Context, name string, rows []
 	}
 	out := make(map[string]*gen.SignatureStatus, len(rows))
 	for _, v := range rows {
-		state, stale := signatures.Badge(perVersion[v.Version])
-		out[v.Version] = &gen.SignatureStatus{State: gen.SignatureBadgeState(state), Stale: stale}
+		out[v.Version] = signatureStatusOf(signatures.Badge(perVersion[v.Version]))
 	}
 	return out, s.versionListGates(ctx, sv, ids, blobs, out)
 }

@@ -2,7 +2,7 @@
 <div class="sig-report fact-groups">
   <p class="sig-state" data-testid="signature-state">
     @if (r.state === 'verified_public' || r.state === 'verified_internal' || r.state === 'untrusted' || r.state === 'invalid') {
-      <quader-signature-badge [state]="r.state" [stale]="r.stale" [expired]="expired()" [sentence]="true" />&ngsp;
+      <quader-signature-badge [state]="r.state" [reason]="r.untrustedReason" [stale]="r.stale" [sentence]="true" />&ngsp;
     } @else {
       <strong>{{ stateWord() }}.</strong>&ngsp;
     }
@@ -79,7 +79,7 @@
           @if (c.date; as d) {
             &ngsp;<span class="muted"><time [attr.datetime]="d">{{ d | time: 'date' }}</time></span>
           }
-          &ngsp;<quader-signature-badge [state]="c.state" />
+          &ngsp;<quader-signature-badge [state]="c.state" [reason]="c.untrustedReason" />
           @if (c.state === 'not_checked' || c.state === 'check_failed' || c.state === 'unsupported') {
             <span class="muted">{{ coveringWord(c) }}</span>
           }
@@ -104,7 +104,7 @@
           <!-- A registry's signature: what its check found, in the words of the file's fact (Q-UI-2590). -->
           &ngsp;<span [class]="m.tone" data-testid="signature-registry-entry"><span class="material-icons" aria-hidden="true">{{ m.icon }}</span>{{ m.word }}</span>
         } @else if (badgeOf(e); as b) {
-          &ngsp;<quader-signature-badge [state]="b" [stale]="e.trust?.stale ?? false" [expired]="e.trust?.state === 'expired'" />
+          &ngsp;<quader-signature-badge [state]="b" [reason]="reasonOf(e)" [stale]="e.trust?.stale ?? false" />
         }
       </p>
       @if (e.trust?.block; as block) {

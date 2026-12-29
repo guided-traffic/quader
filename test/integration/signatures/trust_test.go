@@ -146,17 +146,18 @@ func repoAndPath(args []any) (repo, path string, ok bool) {
 	return repo, path, ok
 }
 
-// badge answers the state of a stored file's signatures as a caller reads them (R-SIG-034).
+// badge answers the state of a stored file's signatures as a caller reads them (R-SIG-034), with the reason after an untrusted one.
 func (e *trustEnv) badge(token, project, repo, path string) string {
 	e.t.Helper()
 	a := e.call("GET", "/api/v1/projects/"+project+"/repositories/"+repo+"/signatures?path="+path, token, nil, http.StatusOK)
 	var rep struct {
-		State string `json:"state"`
+		State           string `json:"state"`
+		UntrustedReason string `json:"untrustedReason"`
 	}
 	if err := json.Unmarshal(a.Body, &rep); err != nil {
 		e.t.Fatal(err)
 	}
-	return rep.State
+	return strings.TrimSpace(rep.State + " " + rep.UntrustedReason)
 }
 
 // releaseKey is a release key made by the test (Ed25519, milliseconds): its armored public certificate, its fingerprint and a detached
@@ -198,7 +199,7 @@ const installationTrust = `SELECT t.state FROM signature_trust t JOIN signatures
 
 // TestR_SIG_011_TheJobChecksASignatureAndTrustFollowsTheAnchors: a signature the hooks recorded is checked by the job on the worker
 // (no_key without an anchor); an OpenPGP anchor added through the API makes it valid and internal within one run of the trust job, a
-// block of its fingerprint blocked and the badge "signer not trusted", the block lifted internal again (R-SIG-011, R-SIG-012, R-SIG-020);
+// block of its fingerprint blocked and the badge "signer blocked", the block lifted internal again (R-SIG-011, R-SIG-012, R-SIG-020);
 // a row removed is found again by discovery; a file replaced by other bytes makes its signature invalid, which the security dashboard's
 // list shows (R-SIG-038). Integration, about 4 s, files of a kilobyte.
 func TestR_SIG_011_TheJobChecksASignatureAndTrustFollowsTheAnchors(t *testing.T) {
@@ -208,8 +209,8 @@ func TestR_SIG_011_TheJobChecksASignatureAndTrustFollowsTheAnchors(t *testing.T)
 	e.put(e.tokRita, "web/files-internal/tools/tool.tar.gz", file)
 	e.put(e.tokRita, "web/files-internal/tools/tool.tar.gz.asc", k.sign(t, file))
 	e.waitFor("the check without an anchor", stateOf, "no_key", "files-internal", "tools/tool.tar.gz")
-	if got := e.badge(e.tokRita, "web", "files-internal", "tools/tool.tar.gz"); got != "untrusted" {
-		t.Fatalf("badge without an anchor = %s, want untrusted", got)
+	if got := e.badge(e.tokRita, "web", "files-internal", "tools/tool.tar.gz"); got != "untrusted signer_unknown" {
+		t.Fatalf("badge without an anchor = %s, want untrusted signer_unknown", got)
 	}
 
 	a := e.call("POST", "/api/v1/signatures/anchors", e.tokRita, map[string]any{
@@ -236,8 +237,12 @@ func TestR_SIG_011_TheJobChecksASignatureAndTrustFollowsTheAnchors(t *testing.T)
 			"kind": "fingerprint", "value": k.fp, "reason": "the key left the build machine",
 		}, http.StatusCreated)
 		e.waitFor("the block", installationTrust, "blocked", "files-internal", "tools/tool.tar.gz")
-		if got := e.badge(e.tokRita, "web", "files-internal", "tools/tool.tar.gz"); got != "untrusted" {
-			t.Fatalf("badge of a blocked signer = %s, want untrusted", got)
+		if got := e.badge(e.tokRita, "web", "files-internal", "tools/tool.tar.gz"); got != "untrusted signer_blocked" {
+			t.Fatalf("badge of a blocked signer = %s, want untrusted signer_blocked", got)
+		}
+		item := e.call("GET", "/api/v1/projects/web/repositories/files-internal/items?path=tools/tool.tar.gz", e.tokRita, nil, http.StatusOK)
+		if !strings.Contains(string(item.Body), `"untrustedReason":"signer_blocked"`) {
+			t.Fatalf("the file's description does not say why: %s", item.Body)
 		}
 		var block struct {
 			ID int64 `json:"id"`
@@ -332,7 +337,7 @@ func TestR_SIG_019_ProjectAnchorsApplyInTheirProjectOnly(t *testing.T) {
 	if got := e.badge(e.tokOwen, "web", "files-internal", "tool.bin"); got != "verified_internal" {
 		t.Fatalf("badge in web = %s, want verified_internal", got)
 	}
-	if got := e.badge(e.tokRita, "ops", "files", "tool.bin"); got != "untrusted" {
+	if got := e.badge(e.tokRita, "ops", "files", "tool.bin"); got != "untrusted signer_unknown" {
 		t.Fatalf("badge in ops = %s, want untrusted", got)
 	}
 	if l := e.call("GET", "/api/v1/signatures/anchors?scope=project", e.tokRita, nil, http.StatusOK); !strings.Contains(string(l.Body), `"release-key"`) {
@@ -380,7 +385,7 @@ func TestR_SIG_019_ProjectAnchorsApplyInTheirProjectOnly(t *testing.T) {
 	settings = e.call("GET", "/api/v1/signatures/settings", e.tokRita, nil, http.StatusOK)
 	e.call("PATCH", "/api/v1/signatures/settings", e.tokRita, map[string]bool{"projectAnchors": false}, http.StatusOK, "If-Match", settings.Header.Get("ETag"))
 	e.waitFor("the project's rows dropped", `SELECT count(*) FROM signature_trust WHERE project_id IS NOT NULL`, "0")
-	if got := e.badge(e.tokOwen, "web", "files-internal", "tool.bin"); got != "untrusted" {
+	if got := e.badge(e.tokOwen, "web", "files-internal", "tool.bin"); got != "untrusted signer_unknown" {
 		t.Fatalf("badge in web with the switch off = %s, want untrusted", got)
 	}
 	l := e.call("GET", "/api/v1/projects/web/signatures/anchors", e.tokOwen, nil, http.StatusOK)

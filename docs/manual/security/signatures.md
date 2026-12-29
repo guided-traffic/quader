@@ -15,7 +15,7 @@ A signed version carries a badge beside its number and in its page's head, a fil
 |---|---|
 | **Verified · public** | The signature matches, and an anchor Quader ships knows the signer: public Sigstore, npm, nuget.org, Debian, Ubuntu, Alpine, Rocky Linux, AlmaLinux, CentOS Stream, openSUSE, SUSE |
 | **Verified · internal** | The signature matches, and your installation's or project's anchor knows the signer |
-| **Signed** | No anchor knows the signer or its key, or an administrator blocked it (**Signed · signer not trusted**), or it has expired (**Signed · expired**) |
+| **Signed** | No anchor knows the signer or its key (**signer not trusted**), an administrator blocked it (**signer blocked**), or the signature has **expired** |
 | **Invalid signature** | The only signatures do not match the content or the named publisher |
 
 Without one the details say **Not checked yet**, **Could not be checked** (retried daily), **Scheme not supported** (or its key, see **Verifier's note**),
@@ -117,7 +117,7 @@ cosign 3 with your CA's certificate writes a format neither `cosign verify` nor 
 
 **Project owners may add trust anchors for their project** (off by default) lets Owners do so under
 **Settings › Trust anchors**, at most 32. **Block signer** (fingerprint, issuer and serial, key ID or identity; with a reason) makes its signatures
-**Signed · signer not trusted**. **Withdraw these releases** covers its artifacts. Removing an anchor, blocking a signer or switching project anchors off first counts the refusals.
+**Signed · signer blocked**. **Withdraw these releases** covers its artifacts. Removing an anchor, blocking a signer or switching project anchors off first counts the refusals.
 
 ## Signing identity
 

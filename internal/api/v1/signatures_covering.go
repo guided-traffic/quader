@@ -74,8 +74,8 @@ func (s *Server) coveringEntry(ctx context.Context, sv SignatureServices, repoID
 	for i := range counted {
 		counted[i].Role = signatures.RolePublisher
 	}
-	state, _ := signatures.Badge(counted)
-	c.State = gen.SignatureBadgeState(state)
+	badge := signatures.Badge(counted)
+	c.State, c.UntrustedReason = gen.SignatureBadgeState(badge.State), untrustedReasonOf(badge)
 	var ss sigSubjects
 	ss.add(d.SHA256, d.Path, "")
 	sigs, atts := sigEntries(views, ss, func(int64) string { return repo.String() })

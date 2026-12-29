@@ -283,7 +283,7 @@ What the handlers decide and what they leave to the store:
   format's and so the uploader's.
 - **The member `signatures`** (`signatureMember` for the item, `addSignatureStatus` for a version and its files): one `Store.Counts` per
   answer over the repository the file or the version was read from, absent for a folder, while `signatures.enabled` is false and without
-  a store. The version list carries it per row (`versionListSignatures`, [signatures_versionlist.go](../../internal/api/v1/signatures_versionlist.go)):
+  a store. `untrustedReason` stands beside `untrusted` alone (`untrustedReasonOf`, Q-SIG-8370). The version list carries it per row (`versionListSignatures`, [signatures_versionlist.go](../../internal/api/v1/signatures_versionlist.go)):
   one `Store.VersionBlobs` for the page's files in the rows' repositories (and a remote's tag documents, Q-SIG-219) and one `Store.Counts`
   per project of those repositories, none per row; a version's state is the best of its files' signatures in every repository that holds it
   for the caller.

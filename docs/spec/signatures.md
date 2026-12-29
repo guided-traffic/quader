@@ -532,8 +532,8 @@ CREATE TABLE signature_trust (
   | `public` | a shipped anchor knows the signer (R-SIG-017) | **Verified · public** |
   | `internal` | an anchor of the Helm values, of the administrator or of the project knows it | **Verified · internal** |
   | `untrusted` | no anchor of the scope knows it, or the signature is `no_key` | **Signed · signer not trusted** |
-  | `blocked` | a block of R-SIG-020 matches one of its `key_ids` or its identity, whatever anchors know it | **Signed · signer not trusted**, the details say "blocked by an administrator" (Q-SIG-24) |
-  | `expired` | a `valid` signature is past the end date its signer set (R-SIG-007), whatever anchors know it; a block goes first | **Signed · signer not trusted**, the details say **Signed · expired** |
+  | `blocked` | a block of R-SIG-020 matches one of its `key_ids` or its identity, whatever anchors know it | **Signed · signer blocked**, the details say "blocked by an administrator" (Q-SIG-24) |
+  | `expired` | a `valid` signature is past the end date its signer set (R-SIG-007), whatever anchors know it; a block goes first | **Signed · expired** |
 
   `expired` is never stored: the row keeps what the anchors say, and the read adds the date (Q-SIG-28240).
 
@@ -575,7 +575,9 @@ four visible states, and the icon stands for what proves the publisher's origin.
   order, over the counting signatures in the reader's scope:
   1. one `internal`: **Verified · internal**;
   2. one `public`: **Verified · public**;
-  3. one `untrusted`, `blocked` or `expired`: **Signed · signer not trusted**;
+  3. one `untrusted`, `blocked` or `expired`: **Signed**, with the reason beside it
+     ([Q-SIG-8370](#q-sig-8370--every-answer-with-the-badges-state-says-why-it-is-untrusted)):
+     **expired** where every one of them is `expired`, **signer blocked** where every one is `blocked` or `expired`, else **signer not trusted**;
   4. one `invalid`: **Invalid signature**;
   5. otherwise no icon, and the details say which: **Not checked yet** (`pending`), **Could not be checked** (`failed`,
      [Q-SIG-36110](#q-sig-36110--a-check-that-failed-is-a-state-of-its-own-without-a-badge)), **Scheme not supported** (`unsupported`,
@@ -1187,7 +1189,7 @@ identity), which acts at once on all its signatures.
   characters, `created_at`, `created_by`), through `POST`, `GET` and `DELETE /api/v1/signatures/blocks` (`security-settings:write` to
   write, `settings:read` to read).
 - It raises the anchor epoch; the trust job sets `blocked` on every trust row of a matching signature in every scope, whatever anchors know
-  it (R-SIG-012); the badge falls to **Signed · signer not trusted** and the details say "Blocked by an administrator on <date>: <reason>".
+  it (R-SIG-012); the badge falls to **Signed · signer blocked** and the details say "Blocked by an administrator on <date>: <reason>".
 - A block holds in every scope: no project anchor lifts it. Lifting a block recomputes.
 - Blocked signatures stand on the page Signatures under Security audit (R-SIG-038).
 
@@ -1922,7 +1924,10 @@ The operations, in `api/openapi.yaml` under the tag `signatures` ([Q-SIG-44](#q-
   switch is off answers `403 project_anchors_disabled`; an administrator removes one whatever the switch says.
 - **The member `signatures` of a stored file and of a version** (the items API, a version's files, a version's summary in the package
   views and the rows of the version list): `{"state", "stale"}` with `state` one of `verified_public`, `verified_internal`, `untrusted`, `invalid`, `not_checked`,
-  `check_failed`, `unsupported`, `none`, absent for a folder and while `signatures.enabled` is false; the version list carries it per version for the badge.
+  `check_failed`, `unsupported`, `none`, and `untrustedReason` (`signer_unknown`, `signer_blocked`, `expired`) exactly beside `untrusted`,
+  as in the reports and a covering document
+  ([Q-SIG-8370](#q-sig-8370--every-answer-with-the-badges-state-says-why-it-is-untrusted));
+  absent for a folder and while `signatures.enabled` is false; the version list carries it per version for the badge.
   Stage 3 adds `refused` and `refusedReason` while a gate applies (R-SIG-073).
 - Every text a signature carries (a subject, a user ID, an identity, a predicate) is shown as text and never as markup.
 - **The format descriptor** of `GET /api/v1/formats` carries `signatureKinds` (`name`, `role`): the kinds of the format's declaration
@@ -1941,11 +1946,13 @@ The owner's request: signed artifacts carry an icon, and time, issuer and every 
 default, details on demand" ([CLAUDE.md](../../CLAUDE.md)): the plain user sees one badge and one sentence; the details are one click away.
 
 - **The badge** stands beside the version in the version list, in the version page's header and beside a file on its page and in the Files
-  tab: a shield mark with the words **Verified · public**, **Verified · internal**, **Signed · signer not trusted** or **Invalid signature**
+  tab: a shield mark with the words **Verified · public**, **Verified · internal**, **Signed** with the reason or **Invalid signature**
   ([Q-SIG-44](#q-sig-44--the-api-and-the-screens)). Green is used only for the two verified states (the owner's rule: green only for a
-  positive status); "Signed · signer not trusted" is neutral; "Invalid signature" is red. Without a badge nothing is drawn. The untrusted
-  state's badge says **Signed** and "signer not trusted" follows it as muted text (in a list's cell on the cell's second line) that wraps
-  between its words, since its words as one pill were
+  positive status); **Signed** is neutral; "Invalid signature" is red. Without a badge nothing is drawn. The untrusted
+  state's badge says **Signed** and "signer not trusted", "signer blocked" or "expired" follows it as muted text (in a list's cell on the
+  cell's second line), the same wherever the badge stands
+  ([Q-SIG-8370](#q-sig-8370--every-answer-with-the-badges-state-says-why-it-is-untrusted));
+  it wraps between its words, since the longest as one pill was
   wider than a file's cell at 390 px in German and a badge does not break
   ([Q-UI-1076](api-and-ui.md#q-ui-1076--a-status-too-long-for-a-pill-puts-its-verdict-on-the-badge-and-the-rest-after-it)). In a
   version's cell of the version list a verified state's badge says **Verified** and its scope ("public", "internal") follows as the line
@@ -2097,7 +2104,9 @@ reads (R-SIG-034), in the badge's words, glyph and tone of R-SIG-035, offered in
 |---|---|---|---|
 | `verified_public` | **Verified · public** | `gpp_good` | ok |
 | `verified_internal` | **Verified · internal** | `gpp_good` | ok |
-| `untrusted` | **Signed · signer not trusted** | `shield` | text |
+| `untrusted`, `signer_unknown` | **Signed · signer not trusted** | `shield` | text |
+| `untrusted`, `signer_blocked` | **Signed · signer blocked** | `shield` | text |
+| `untrusted`, `expired` | **Signed · expired** | `shield` | text |
 | `invalid` | **Invalid signature** | `gpp_bad` | bad |
 | `none`, `not_checked`, `check_failed`, `unsupported`, signatures off, Debian | **No signature** | none | text |
 | an address that names nothing public | **not found** | none | text |
@@ -3524,8 +3533,8 @@ Priority: **P1** · Covers: BEYOND-019
   | trust `internal` (**Verified · internal**) | passes | passes when an anchor of its row is chosen | `not_chosen` |
   | trust `public` (**Verified · public**) | passes | passes when an anchor of its row is chosen | `not_chosen` |
   | trust `untrusted`, or integrity `no_key` (**Signed · signer not trusted**) | does not pass | does not pass | `untrusted` |
-  | trust `blocked` (**Signed · signer not trusted**, blocked) | does not pass | does not pass | `blocked` |
-  | trust `expired`: past the end date its signer set (R-SIG-007) | does not pass, whatever anchor knows the signer | does not pass | `untrusted` |
+  | trust `blocked` (**Signed · signer blocked**) | does not pass | does not pass | `blocked` |
+  | trust `expired` (**Signed · expired**): past the end date its signer set (R-SIG-007) | does not pass, whatever anchor knows the signer | does not pass | `untrusted` |
   | integrity `invalid` (**Invalid signature**) | does not pass | does not pass | `invalid` |
   | integrity `unsupported`, `malformed` (**Scheme not supported**, **Weak signature algorithm**), or `failed` | does not pass | does not pass | `not_checked` |
   | integrity `pending`, or `valid` without a trust row of the scope yet (**Not checked yet**) | pending | pending | — (R-SIG-067) |
@@ -5234,6 +5243,9 @@ Status: **Decided by the development agent** — selected from the options below
 **Choice:** (a). The integrity check uses an upstream's announced key (npm's keys, Debian's upstream keys) to establish the match without
 making it trusted. **Applied in the spec:** R-SIG-003, R-SIG-006, R-SIG-008, R-SIG-020;
 [H-1174](../security/artifact-signatures.md#h-1174--signed--signer-not-trusted-can-stand-for-a-signature-whose-match-was-not-checked).
+**Amended on 2026-12-29** by
+[Q-SIG-8370](#q-sig-8370--every-answer-with-the-badges-state-says-why-it-is-untrusted): the
+four states stay, and a blocked signer's badge reads **Signed · signer blocked**; `no_key` keeps "signer not trusted".
 
 ### Q-SIG-25 · An artifact's state is the best of its signatures, and an invalid one alone shows "Invalid"
 
@@ -9769,6 +9781,29 @@ Context: an RSA key below 2048 bits answered `public_key` or `certificate` in a 
 **Choice:** (a) of both. A key above the largest size an apk remote takes keeps `public_key`: it is not weak. **Applied in the spec:**
 R-SIG-003, R-SIG-015, R-SIG-035, [formats/alpine.md](formats/alpine.md) R-APK-016.
 
+### Q-SIG-8370 · Every answer with the badge's state says why it is untrusted
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: only a version's tab **Signatures** could say that a signature had expired or its signer was blocked, from data only the tab
+reads. The head of the same page, the lists, a status badge and a Bastion said "signer not trusted" of a signer an anchor knows, and an
+API client could not tell the cases apart.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The web reads the signatures' report wherever a badge is `untrusted` | No change of the API | A request per row of a list; a status badge, a Bastion and an API client still cannot say it |
+| (b) `expired` and `blocked` become states of the badge | One member | Six states for the owner's four (Q-SIG-16); every reader that switches on the state gets two cases that look and rank as `untrusted` |
+| (c) A boolean `expired` | Smallest | A block needs a second one, and two can contradict each other |
+| (d) A member `untrustedReason` beside `untrusted` alone: `signer_unknown`, `signer_blocked`, `expired` (chosen) | The state is the pill, the member its note; one rule in one function for the API, the web, the status badge and a Bastion | One member more in four schemas |
+
+**Choice:** (d). Of several signatures one whose signer nobody knows keeps "signer not trusted", because that is the one a person can act
+on: a project's Owner can add an anchor. A block, which only an administrator lifts, reads "signer blocked"; the details already named it
+to the same reader. The web derives nothing: its badge takes the reason as a required input, so a place that forgets it does not compile.
+An end date passes without a write, so a kept status badge and a Bastion's catalogue say it from their next hourly run.
+**Applied in the spec:** R-SIG-008, R-SIG-009, R-SIG-020, R-SIG-034, R-SIG-035, R-SIG-079; amends Q-SIG-24. Code:
+[badge.go](../../internal/signatures/badge.go) `Badge`, [state.go](../../internal/statusbadge/state.go) `Signature`,
+[signature-words.ts](../../web/src/app/views/signatures/signature-words.ts) `signatureBadge`.
+
 ### Q-SIG-8750 · A Sigstore signature is verified with the hash its signer used
 
 Status: **Decided by the development agent on 2026-12-25** (package SRF-SIGSTOREP384-1) — selected from the options below; it stands until
@@ -9902,13 +9937,14 @@ gate. The date passes without a write, so nothing wakes a job at that moment.
 
 | Option | For | Against |
 |---|---|---|
-| (a) Every statement that reads a trust row for a verdict compares the signed date with the database's clock; the API's trust state `expired`, the badge's and the gate's words of an untrusted signer (chosen) | Exact to the second on every replica; no row is written, no job runs; the row keeps what the anchors say | One comparison per signature read; a statement added later must call the same function |
+| (a) Every statement that reads a trust row for a verdict compares the signed date with the database's clock; the API's trust state `expired`, the badge's state and the gate's words of an untrusted signer (chosen) | Exact to the second on every replica; no row is written, no job runs; the row keeps what the anchors say | One comparison per signature read; a statement added later must call the same function |
 | (b) A stored state `expired` a job writes | A read stays as it was | A gate serves until the job has run; one more job, or one more duty of the installation's one trust job |
 | (c) The integrity verdict `invalid` | No new state | The bytes match, so the word is wrong; **Invalid signature** raises an alarm and an event for a planned end |
 | (d) A gate reason of its own | The refusal names the cause alone | A seventh reason in the preview's counts, the metric, the audit event, the API and every client text for one scheme's option |
 
 **Choice:** (a). The SQL function `signature_expired(signer)` is the one rule, of migration 00389. A block goes before it, because an
-administrator's act says more. The gate keeps the reason `untrusted`, whose sentence names both causes. **Applied in the spec:** R-SIG-007,
+administrator's act says more. The gate keeps the reason `untrusted`, whose sentence names both causes. The badge says **Signed ·
+expired** wherever it stands ([Q-SIG-8370](#q-sig-8370--every-answer-with-the-badges-state-says-why-it-is-untrusted)). **Applied in the spec:** R-SIG-007,
 R-SIG-008, R-SIG-009, R-SIG-035, R-SIG-062, R-SIG-068. Code: [signature_gate.sql](../../internal/meta/postgres/queries/signature_gate.sql),
 [views.go](../../internal/signatures/store/views.go) `trustStateOf`, [decide.go](../../internal/signatures/gate/decide.go) `judgeRow`.
 

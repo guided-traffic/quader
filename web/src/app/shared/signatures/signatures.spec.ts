@@ -1,7 +1,7 @@
 import german from '../../../locale/messages.de.xlf' with { loader: 'text' };
 import { clearTranslations, loadTranslations } from '@angular/localize';
 import { Component, signal } from '@angular/core';
-import { SignatureBadgeState, SignatureEntry, SignatureOrigin } from '../../api/signatures-api';
+import { SignatureBadgeState, SignatureEntry, SignatureOrigin, SignatureUntrustedReason } from '../../api/signatures-api';
 import { FakeRepositoriesApi, GENERIC_FORMAT, OCI_FORMAT } from '../../api/testing/fakes-catalog';
 import { FormatDescriptor, RepositoriesApi } from '../../api/repositories-api';
 import { issuedNpmEntry, issuedReceiptEntry, repositoryReport, sigstoreEntry } from '../../api/testing/fakes-signatures';
@@ -26,10 +26,11 @@ import {
 @Component({
   selector: 'quader-badge-host',
   imports: [SignatureBadge],
-  template: `<quader-signature-badge [state]="state()" [stale]="stale()" />`,
+  template: `<quader-signature-badge [state]="state()" [reason]="reason()" [stale]="stale()" />`,
 })
 class BadgeHost {
   readonly state = signal<SignatureBadgeState | null>(null);
+  readonly reason = signal<SignatureUntrustedReason | undefined>(undefined);
   readonly stale = signal(false);
 }
 
@@ -43,9 +44,10 @@ class ReportHost {
   readonly format = signal('oci');
 }
 
-async function badge(state: SignatureBadgeState | null, stale = false) {
+async function badge(state: SignatureBadgeState | null, stale = false, reason?: SignatureUntrustedReason) {
   const r = await renderScreen(BadgeHost);
   r.fixture.componentInstance.state.set(state);
+  r.fixture.componentInstance.reason.set(reason);
   r.fixture.componentInstance.stale.set(stale);
   r.fixture.detectChanges();
   return r.root.querySelector<HTMLElement>('[data-testid="signature-badge"]');
@@ -67,14 +69,16 @@ async function report(view: SignatureReportView, format = 'oci', formats: readon
 
 describe('The badge of the signatures (R-SIG-009, R-SIG-035)', () => {
   it('R-SIG-035 each of the four states renders its words and its shield; green only for the verified ones, red for an invalid one', async () => {
-    const cases: [SignatureBadgeState, string, string | null, string, string][] = [
-      ['verified_public', 'Verified · public', null, 'gpp_good', 'badge ok'],
-      ['verified_internal', 'Verified · internal', null, 'gpp_good', 'badge ok'],
-      ['untrusted', 'Signed', 'signer not trusted', 'shield', 'badge'],
-      ['invalid', 'Invalid signature', null, 'gpp_bad', 'badge bad'],
+    const cases: [SignatureBadgeState, SignatureUntrustedReason | undefined, string, string | null, string, string][] = [
+      ['verified_public', undefined, 'Verified · public', null, 'gpp_good', 'badge ok'],
+      ['verified_internal', undefined, 'Verified · internal', null, 'gpp_good', 'badge ok'],
+      ['untrusted', 'signer_unknown', 'Signed', 'signer not trusted', 'shield', 'badge'],
+      ['untrusted', 'signer_blocked', 'Signed', 'signer blocked', 'shield', 'badge'],
+      ['untrusted', 'expired', 'Signed', 'expired', 'shield', 'badge'],
+      ['invalid', undefined, 'Invalid signature', null, 'gpp_bad', 'badge bad'],
     ];
-    for (const [state, word, note, icon, cls] of cases) {
-      const b = await badge(state);
+    for (const [state, reason, word, note, icon, cls] of cases) {
+      const b = await badge(state, false, reason);
       expect(text(b!)).toBe(`${icon}${word}`);
       expect([...b!.classList].sort().join(' ')).toBe(cls.split(' ').sort().join(' '));
       expect(b!.getAttribute('data-state')).toBe(state);
@@ -84,20 +88,22 @@ describe('The badge of the signatures (R-SIG-009, R-SIG-035)', () => {
   });
 
   it('R-SIG-035 R-UI-171 the untrusted state keeps its badge short and says the rest after it, as text that may wrap; a fact says the whole words', () => {
-    const look = signatureBadge('untrusted')!;
+    const look = signatureBadge('untrusted', 'signer_unknown')!;
     expect(look.word).toBe('Signed');
     expect(look.note).toBe('signer not trusted');
     expect(look.words).toBe('Signed · signer not trusted');
-    expect(signatureStateWord('untrusted')).toBe('Signed · signer not trusted');
-    expect(signatureStateWord('verified_public')).toBe('Verified · public');
+    expect(signatureStateWord('untrusted', 'signer_unknown')).toBe('Signed · signer not trusted');
+    expect(signatureStateWord('untrusted', 'signer_blocked')).toBe('Signed · signer blocked');
+    expect(signatureStateWord('untrusted', 'expired')).toBe('Signed · expired');
+    expect(signatureStateWord('verified_public', null)).toBe('Verified · public');
   });
 
   it('R-SIG-035 R-UI-110 parted, a verified state puts its verdict on the badge and its scope after it; its whole words stay the fact', () => {
-    expect(signatureBadge('verified_public', true)).toEqual({ word: 'Verified', note: 'public', words: 'Verified · public', icon: 'gpp_good', tone: 'ok' });
-    expect(signatureBadge('verified_internal', true)).toMatchObject({ word: 'Verified', note: 'internal', words: 'Verified · internal' });
+    expect(signatureBadge('verified_public', null, true)).toEqual({ word: 'Verified', note: 'public', words: 'Verified · public', icon: 'gpp_good', tone: 'ok' });
+    expect(signatureBadge('verified_internal', null, true)).toMatchObject({ word: 'Verified', note: 'internal', words: 'Verified · internal' });
     // Only a verified state parts: the others keep their badge.
-    expect(signatureBadge('invalid', true)).toEqual(signatureBadge('invalid'));
-    expect(signatureBadge('untrusted', true)).toEqual(signatureBadge('untrusted'));
+    expect(signatureBadge('invalid', null, true)).toEqual(signatureBadge('invalid', null));
+    expect(signatureBadge('untrusted', 'expired', true)).toEqual(signatureBadge('untrusted', 'expired'));
   });
 
   it('R-SIG-009 the four states without a badge draw nothing', async () => {
@@ -108,9 +114,9 @@ describe('The badge of the signatures (R-SIG-009, R-SIG-035)', () => {
   });
 
   it('R-SIG-009 a signature whose check failed is said to have failed, not to wait for its check', () => {
-    expect(signatureStateWord('not_checked')).toBe('Not checked yet');
-    expect(signatureStateWord('check_failed')).toBe('Could not be checked');
-    expect(signatureStateSentence('check_failed')).toBe('A signature was found, but its check failed. Quader tries again every day.');
+    expect(signatureStateWord('not_checked', null)).toBe('Not checked yet');
+    expect(signatureStateWord('check_failed', null)).toBe('Could not be checked');
+    expect(signatureStateSentence('check_failed', null)).toBe('A signature was found, but its check failed. Quader tries again every day.');
     const entry = (state: 'pending' | 'failed') => entrySentence(sigstoreEntry({ state, trust: null }));
     expect(entry('pending')).toBe('Not checked yet.');
     expect(entry('failed')).toBe('The check of this signature failed. Quader tries again every day.');
@@ -262,23 +268,28 @@ describe('The details of the signatures (R-SIG-035)', () => {
     const blocked = sigstoreEntry({
       trust: { state: 'blocked', anchors: [], block: { id: 3, kind: 'fingerprint', reason: 'The key was copied.', createdAt: '2026-11-21T09:30:00Z' }, computedAt: '2026-11-21T09:31:00Z', stale: false },
     });
-    const root = await report(repositoryReport({ state: 'untrusted', signatures: [blocked] }));
+    const root = await report(repositoryReport({ state: 'untrusted', untrustedReason: 'signer_blocked', signatures: [blocked] }));
     expect(text(root.querySelector('[data-testid="signature-block"]')!)).toContain('Blocked by an administrator on 21.11.2026 (Sat.): The key was copied.');
     expect(text(root.querySelector('[data-testid="signature-entry"] [data-testid="signature-badge"]')!)).toContain('Signed');
-    expect(text(root.querySelector('[data-testid="signature-entry"] [data-testid="signature-note"]')!)).toBe('signer not trusted');
+    expect(text(root.querySelector('[data-testid="signature-entry"] [data-testid="signature-note"]')!)).toBe('signer blocked');
     // The badge's sentence names the block that decides it, not that no anchor knows the signer; the words after the badge end with a
     // full stop before it.
     const state = text(root.querySelector('[data-testid="signature-state"]')!);
-    expect(text(root.querySelector('[data-testid="signature-state"] [data-testid="signature-note"]')!)).toBe('signer not trusted.');
+    expect(text(root.querySelector('[data-testid="signature-state"] [data-testid="signature-note"]')!)).toBe('signer blocked.');
     expect(state).toContain('The signature matches the content, but an administrator blocked its signer on 21.11.2026 (Sat.): The key was copied.');
     expect(state).not.toContain('No trust anchor knows this signer');
+    // The block was lifted and the trust not computed again: no date, and still no word of an unknown signer.
+    const lifted = sigstoreEntry({ trust: { ...blocked.trust!, block: null } });
+    const after = await report(repositoryReport({ state: 'untrusted', untrustedReason: 'signer_blocked', signatures: [lifted] }));
+    expect(text(after.querySelector('[data-testid="signature-state"]')!)).toContain('An administrator blocked this signer.');
+    expect(text(after.querySelector('.sig-sentence')!)).toBe('An administrator blocked this signer.');
   });
 
   it('R-SIG-007 a signature past the end date its signer set reads expired, whichever anchor knows its signer', async () => {
     const block = { id: 3, kind: 'fingerprint' as const, reason: 'The key was copied.', createdAt: '2026-11-21T09:30:00Z' };
     const trust = { anchors: [{ id: 7, title: 'Company CA', scope: 'installation' as const }], computedAt: '2026-11-21T09:31:00Z', stale: false };
     const expired = sigstoreEntry({ scheme: 'notation-jws', expiry: '2026-11-22T08:00:00Z', trust: { ...trust, state: 'expired', block: null } });
-    const root = await report(repositoryReport({ state: 'untrusted', signatures: [expired] }));
+    const root = await report(repositoryReport({ state: 'untrusted', untrustedReason: 'expired', signatures: [expired] }));
     const sentence = 'The signature matches the content but has expired: it is past the end date its signer set.';
     const state = text(root.querySelector('[data-testid="signature-state"]')!);
     expect(state).toContain('expired.');
@@ -291,10 +302,10 @@ describe('The details of the signatures (R-SIG-035)', () => {
     expect(text(entry.querySelector('[data-testid="signature-expiry"]')!)).toContain('set by the signer');
     // Beside a signer no anchor knows, the badge says that; beside a blocked one, the block decides.
     const unknown = sigstoreEntry({ id: 12, trust: { ...trust, anchors: [], state: 'untrusted', block: null } });
-    const beside = await report(repositoryReport({ state: 'untrusted', signatures: [expired, unknown] }));
+    const beside = await report(repositoryReport({ state: 'untrusted', untrustedReason: 'signer_unknown', signatures: [expired, unknown] }));
     expect(text(beside.querySelector('[data-testid="signature-state"]')!)).toContain('No trust anchor knows this signer.');
     const blocked = sigstoreEntry({ id: 13, trust: { ...trust, state: 'blocked', block } });
-    const both = await report(repositoryReport({ state: 'untrusted', signatures: [expired, blocked] }));
+    const both = await report(repositoryReport({ state: 'untrusted', untrustedReason: 'signer_blocked', signatures: [expired, blocked] }));
     expect(text(both.querySelector('[data-testid="signature-blocked-sentence"]')!)).toContain('The key was copied.');
   });
 
@@ -308,7 +319,7 @@ describe('The details of the signatures (R-SIG-035)', () => {
     const block = { id: 3, kind: 'fingerprint' as const, reason: 'The key was copied.', createdAt: '2026-11-21T09:30:00Z' };
     const blocked = sigstoreEntry({ trust: { state: 'blocked', anchors: [], block, computedAt: '2026-11-21T09:31:00Z', stale: false } });
     const unknown = sigstoreEntry({ id: 12, trust: { state: 'untrusted', anchors: [], block: null, computedAt: '2026-11-21T09:31:00Z', stale: false } });
-    const root = await report(repositoryReport({ state: 'untrusted', signatures: [blocked, unknown] }));
+    const root = await report(repositoryReport({ state: 'untrusted', untrustedReason: 'signer_unknown', signatures: [blocked, unknown] }));
     expect(root.querySelector('[data-testid="signature-blocked-sentence"]')).toBeNull();
     expect(text(root.querySelector('[data-testid="signature-state"]')!)).toContain('No trust anchor knows this signer.');
   });
@@ -475,7 +486,7 @@ describe('The details of the signatures (R-SIG-035)', () => {
     let root = await report(repositoryReport({ repository: 'os/alpine-local', state: 'verified_public', signatures: [signed] }), 'apk');
     expect(text(root.querySelector('[data-testid="signature-apk"]')!)).toBe(sentence);
     expect(text(root)).toContain('apk package signature');
-    root = await report(repositoryReport({ repository: 'os/alpine-remote', class: 'remote', state: 'untrusted', signatures: [signed] }), 'apk');
+    root = await report(repositoryReport({ repository: 'os/alpine-remote', class: 'remote', state: 'untrusted', untrustedReason: 'signer_unknown', signatures: [signed] }), 'apk');
     expect(root.querySelector('[data-testid="signature-apk"]')).toBeNull();
   });
 
@@ -512,10 +523,10 @@ describe('The details of the signatures (R-SIG-035)', () => {
 
 describe('The words of the signatures (R-SIG-009, R-SIG-010, R-SIG-035)', () => {
   it('R-SIG-009 only the four states carry a badge', () => {
-    expect(signatureBadge('verified_public')?.tone).toBe('ok');
-    expect(signatureBadge('untrusted')?.tone).toBe('neutral');
-    expect(signatureBadge('invalid')?.tone).toBe('bad');
-    expect(signatureBadge('none')).toBeNull();
+    expect(signatureBadge('verified_public', null)?.tone).toBe('ok');
+    expect(signatureBadge('untrusted', 'signer_blocked')?.tone).toBe('neutral');
+    expect(signatureBadge('invalid', null)?.tone).toBe('bad');
+    expect(signatureBadge('none', null)).toBeNull();
   });
 
   it('R-SIG-008 a signature\'s own verdict follows its integrity state and its trust', () => {

@@ -11,6 +11,7 @@ import { Schema } from './types';
 export type SignatureBadgeState = Schema<'SignatureBadgeState'>;
 /** The member `signatures` of a stored file, a version's file, a version and a row of the version list (R-SIG-034). */
 export type SignatureStatus = Schema<'SignatureStatus'>;
+export type SignatureUntrustedReason = Schema<'SignatureUntrustedReason'>;
 export type SignatureEntry = Schema<'SignatureEntry'>;
 /** What Quader's receipt attestation says, decoded from its statement (R-SIG-051, R-SIG-055). */
 export type SignatureReceipt = Schema<'SignatureReceipt'>;

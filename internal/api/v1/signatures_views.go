@@ -600,8 +600,8 @@ func (s *Server) repositorySignatures(ctx context.Context, sv SignatureServices,
 			return rep, err
 		}
 	}
-	state, stale := signatures.Badge(countedOf(views))
-	rep.State, rep.Stale = gen.SignatureBadgeState(state), stale
+	badge := signatures.Badge(countedOf(views))
+	rep.State, rep.UntrustedReason, rep.Stale = gen.SignatureBadgeState(badge.State), untrustedReasonOf(badge), badge.Stale
 	rep.Signatures, rep.Attestations = sigEntries(views, ss, names)
 	pending, err := sv.Store.ReceiptPending(ctx, ss.items)
 	if err != nil {
@@ -825,8 +825,8 @@ func (s *Server) fileSignatureReport(ctx context.Context, sv SignatureServices, 
 	if err != nil {
 		return out, err
 	}
-	state, stale := signatures.Badge(countedOf(views))
-	out.State, out.Stale = gen.SignatureBadgeState(state), stale
+	badge := signatures.Badge(countedOf(views))
+	out.State, out.UntrustedReason, out.Stale = gen.SignatureBadgeState(badge.State), untrustedReasonOf(badge), badge.Stale
 	out.Signatures, out.Attestations = sigEntries(views, ss, func(int64) string { return repoKey.String() })
 	if out.ReceiptPending, err = sv.Store.ReceiptPending(ctx, []int64{it.ID}); err != nil {
 		return out, err
@@ -967,6 +967,20 @@ func (s *Server) signatureCounts(ctx context.Context, repoKey qname.Repo, subjec
 	return counts, nil
 }
 
+// signatureStatusOf renders the member of a version or of one of its files.
+func signatureStatusOf(b signatures.Verdict) *gen.SignatureStatus {
+	return &gen.SignatureStatus{State: gen.SignatureBadgeState(b.State), UntrustedReason: untrustedReasonOf(b), Stale: b.Stale}
+}
+
+// untrustedReasonOf is the member untrustedReason, which stands beside the state untrusted alone (Q-SIG-8370).
+func untrustedReasonOf(b signatures.Verdict) *gen.SignatureUntrustedReason {
+	if b.UntrustedReason == "" {
+		return nil
+	}
+	r := gen.SignatureUntrustedReason(b.UntrustedReason)
+	return &r
+}
+
 // signatureMember renders the member of one file of the repository key; nil for a folder and without the member.
 func (s *Server) signatureMember(ctx context.Context, repoKey qname.Repo, it items.Item) (*edge.SignatureView, error) {
 	if it.Kind != items.KindFile {
@@ -976,8 +990,8 @@ func (s *Server) signatureMember(ctx context.Context, repoKey qname.Repo, it ite
 	if err != nil || counts == nil {
 		return nil, err
 	}
-	state, stale := signatures.Badge(counts[it.Digest])
-	out := &edge.SignatureView{State: state, Stale: stale}
+	badge := signatures.Badge(counts[it.Digest])
+	out := &edge.SignatureView{State: badge.State, UntrustedReason: badge.UntrustedReason, Stale: badge.Stale}
 	if repo, ok := repositoryOf(ctx, s.o.Signatures, repoKey); ok && repo.Class != repository.Virtual {
 		out.Refused, out.RefusedReason, err = gateMemberOf(ctx, s.o.Signatures, repo, nil, []gateFile{{holder: repo, path: it.Path, blob: it.Digest}})
 	}
@@ -1011,15 +1025,13 @@ func (s *Server) addSignatureStatus(ctx context.Context, d view.VersionDetail, o
 	for _, sub := range ss.list {
 		all = append(all, counts[sub.digest]...)
 	}
-	state, stale := signatures.Badge(all)
-	out.Signatures = &gen.SignatureStatus{State: gen.SignatureBadgeState(state), Stale: stale}
+	out.Signatures = signatureStatusOf(signatures.Badge(all))
 	for i, f := range d.Files {
 		if i >= len(out.Files) {
 			break
 		}
 		if dg, ok := blob.ParseDigest(f.SHA256); ok {
-			fs, fstale := signatures.Badge(counts[dg])
-			out.Files[i].Signatures = &gen.SignatureStatus{State: gen.SignatureBadgeState(fs), Stale: fstale}
+			out.Files[i].Signatures = signatureStatusOf(signatures.Badge(counts[dg]))
 		}
 	}
 	return s.addGateStatus(ctx, d, out)

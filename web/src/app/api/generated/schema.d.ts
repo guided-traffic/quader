@@ -10377,7 +10377,7 @@ export interface paths {
          *     key's), `serial` (the issuer's distinguished name and the serial in `value` as a signature's key IDs carry them,
          *     `<issuer DN>|<serial>`), `keyid` (npm's or a raw key's, or the SHA-256 of a raw key) or `identity` (a Sigstore `issuer`, required,
          *     and an identity pattern in `value`, matched anchored), with a `reason` of 1 to 1000 characters; only an identity names an
-         *     `issuer`. Its signatures read **Signed · signer not trusted** once the trust job reached them. `409 block_exists` for a block of
+         *     `issuer`. Its signatures read **Signed · signer blocked** once the trust job reached them. `409 block_exists` for a block of
          *     the same signer. Records `signature.signer.blocked` with the journal flag (Q-SIG-42). A block withdraws no release by itself:
          *     `withdrawReleases` names the releases its author chose to withdraw in the same act (the ones the impact lists, Q-SIG-424), each
          *     withdrawn in the block's transaction and recorded as `signature.release.withdrawn` with `cause` and `block`; one withdrawn
@@ -26626,15 +26626,21 @@ export interface components {
         };
         /**
          * @description The state of an artifact (R-SIG-009, Q-SIG-25), the best of its signatures of the roles `publisher` and `provenance` in the
-         *     reader's scope: `verified_internal` **Verified · internal**, `verified_public` **Verified · public**, `untrusted` **Signed ·
-         *     signer not trusted** (no anchor knows the signer, no key of it is known, it is blocked, or the signature is past the end date
-         *     its signer set), `invalid` **Invalid signature**
-         *     (only invalid signatures); without a badge `not_checked` (the check has not run yet), `check_failed` (the check
-         *     failed; it runs again once a day), `unsupported` (a scheme Quader does not read, an algorithm it does not accept, or an object
+         *     reader's scope: `verified_internal` **Verified · internal**, `verified_public` **Verified · public**, `untrusted` **Signed**,
+         *     with the member `untrustedReason` beside it that says why, `invalid` **Invalid signature** (only invalid signatures); without a
+         *     badge `not_checked` (the check has not run yet), `check_failed` (the check failed; it runs again once a day), `unsupported` (a scheme Quader does not read, an algorithm it does not accept, or an object
          *     that could not be read) and `none` (no signature).
          * @enum {string}
          */
         SignatureBadgeState: "verified_internal" | "verified_public" | "untrusted" | "invalid" | "not_checked" | "check_failed" | "unsupported" | "none";
+        /**
+         * @description Why the state is `untrusted` (R-SIG-009, Q-SIG-8370); present exactly beside that state. `signer_unknown` **Signed · signer not
+         *     trusted**: no trust anchor knows a signer, or no key of it is known. `signer_blocked` **Signed · signer blocked**: an administrator
+         *     blocked the signer. `expired` **Signed · expired**: the signature is past the end date its signer set. Of several signatures one
+         *     with an unknown signer decides, then a blocked one.
+         * @enum {string}
+         */
+        SignatureUntrustedReason: "signer_unknown" | "signer_blocked" | "expired";
         /**
          * @description The member `signatures` of a stored file and of a version (R-SIG-034): the badge. A version's is computed over the
          *     signatures of its files and, for an OCI tag, of its manifest and its platforms' manifests in the repository the version was
@@ -26646,6 +26652,7 @@ export interface components {
          */
         SignatureStatus: {
             state: components["schemas"]["SignatureBadgeState"];
+            untrustedReason?: components["schemas"]["SignatureUntrustedReason"];
             /** @description A trust row that decides the badge was computed before the last change of anchors, blocks or the switch; the trust job has not reached it yet (R-SIG-012). */
             stale: boolean;
             /** @description The repository's gate refuses it now (R-SIG-073); false while it passes or is pending. */
@@ -26670,7 +26677,7 @@ export interface components {
         /** @enum {string} */
         SignatureScheme: "sigstore-bundle" | "cosign-legacy" | "notation-jws" | "notation-cose" | "nuget-cms" | "openpgp" | "npm-registry" | "public-key" | "pep740" | "apk-rsa" | "gem-x509" | "openvsx-ed25519" | "unknown";
         /**
-         * @description The trust of a valid signature in the reader's scope (R-SIG-008); `expired` is a signature past the end date its signer set (the member `expiry` of its details), whatever anchors know the signer (Q-SIG-28240), and reads **Signed · signer not trusted** as `blocked` does, which adds the block's date and reason (Q-SIG-24).
+         * @description The trust of a valid signature in the reader's scope (R-SIG-008); `expired` is a signature past the end date its signer set (the member `expiry` of its details), whatever anchors know the signer (Q-SIG-28240), and reads **Signed · expired**; `blocked` reads **Signed · signer blocked** and adds the block's date and reason (Q-SIG-24).
          * @enum {string}
          */
         SignatureTrustState: "public" | "internal" | "untrusted" | "blocked" | "expired";
@@ -26984,6 +26991,7 @@ export interface components {
             /** Format: date-time */
             date?: string;
             state: components["schemas"]["SignatureBadgeState"];
+            untrustedReason?: components["schemas"]["SignatureUntrustedReason"];
             signatures: components["schemas"]["SignatureEntry"][];
         };
         /** @description The normalised identity of the CI job that uploaded (R-CI-031), as the token's issuance recorded it (R-SIG-010); never an e-mail address. */
@@ -27035,6 +27043,7 @@ export interface components {
             /** @enum {string} */
             class: "local" | "remote" | "virtual";
             state: components["schemas"]["SignatureBadgeState"];
+            untrustedReason?: components["schemas"]["SignatureUntrustedReason"];
             stale: boolean;
             /** @description For a virtual repository, the members that hold the version and that the caller may read; the attachments listed are those of every member the caller reads the version through (R-SIG-027). Empty otherwise. */
             members: string[];
@@ -27063,6 +27072,7 @@ export interface components {
             path: string;
             sha256: string;
             state: components["schemas"]["SignatureBadgeState"];
+            untrustedReason?: components["schemas"]["SignatureUntrustedReason"];
             stale: boolean;
             signatures: components["schemas"]["SignatureEntry"][];
             attestations: components["schemas"]["SignatureEntry"][];

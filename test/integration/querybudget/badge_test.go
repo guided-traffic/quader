@@ -164,7 +164,7 @@ func (e *env) longestBadgeSubject(t *testing.T) {
 	key := badgestore.Key{Endpoint: "default", RepoID: e.st.Number("SELECT id FROM repositories WHERE key = $1", rBadgeFiles), Subject: "/" + path}
 	other := key
 	other.Subject = key.Subject[:len(key.Subject)-1] + "-"
-	was := []statusbadge.State{statusbadge.Signature("none")}
+	was := []statusbadge.State{statusbadge.Signature("none", "")}
 	now := []statusbadge.State{statusbadge.NotFound(statusbadge.CheckSignature)}
 	reads := func(step string, k badgestore.Key, want []statusbadge.State) {
 		t.Helper()

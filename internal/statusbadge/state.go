@@ -169,10 +169,19 @@ func malwareKey(m Malware) string {
 	return "unchecked"
 }
 
-// Signature is the badge of a version's signature state (SignatureStatus.state): the badge words, glyph and tone of signature-words.ts
-// signatureBadge, and No signature without a symbol where the product draws none.
-func Signature(state string) State {
-	return lookOf(CheckSignature, looks.Signature, state)
+// Signature is the badge of a version's signature state and, for untrusted, its reason (SignatureStatus.state and untrustedReason): the
+// badge words, glyph and tone of signature-words.ts signatureBadge, and No signature without a symbol where the product draws none.
+func Signature(state, untrustedReason string) State {
+	return lookOf(CheckSignature, looks.Signature, signatureKey(state, untrustedReason))
+}
+
+// signatureKey is the row of looks.json a signature state reads as: a blocked signer and an expired signature have one of their own
+// (Q-SIG-8370).
+func signatureKey(state, untrustedReason string) string {
+	if state == "untrusted" && (untrustedReason == "signer_blocked" || untrustedReason == "expired") {
+		return state + "-" + untrustedReason
+	}
+	return state
 }
 
 // lookOf is the row of a state, the last row (no symbol) for a state the table does not name.

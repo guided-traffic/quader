@@ -3,7 +3,7 @@ import { formatTime } from '../../shared/time-format';
 import { TimePipe } from '../../shared/time-pipe';
 import { ChangeDetectionStrategy, Component, LOCALE_ID, computed, inject, input, resource } from '@angular/core';
 import { SignatureReads } from '../../api/signature-reads';
-import { SignatureBadgeState, SignatureCovering, SignatureEntry, SignatureOrigin } from '../../api/signatures-api';
+import { SignatureBadgeState, SignatureCovering, SignatureEntry, SignatureOrigin, SignatureUntrustedReason } from '../../api/signatures-api';
 import { FormatCatalog } from '../../core/format-names';
 import { Schema } from '../../api/types';
 import { formatSize } from '../../features/packages/format-size';
@@ -24,7 +24,7 @@ import {
   entryBadgeState,
   entryKind,
   entrySentence,
-  expiredSentence,
+  entryUntrustedReason,
   isReceipt,
   knownKindsSentence,
   noPublisherSignature,
@@ -48,6 +48,8 @@ type SignatureReceiptSignature = Schema<'SignatureReceiptSignature'>;
 /** What a version's repository and a stored file answer alike (R-SIG-034): the badge, the signatures, the attestations, the origin. */
 export interface SignatureReportView {
   readonly state: SignatureBadgeState;
+  /** Why the state is untrusted, present beside that state alone (Q-SIG-8370). */
+  readonly untrustedReason?: SignatureUntrustedReason;
   readonly stale: boolean;
   readonly signatures: readonly SignatureEntry[];
   readonly attestations: readonly SignatureEntry[];
@@ -144,24 +146,14 @@ export class SignatureReport {
     const r = this.report();
     return r.state === 'unsupported' ? unsupportedWords(r.signatures) : null;
   });
-  protected readonly sentence = computed(() => this.refined()?.sentence ?? (this.expired() ? expiredSentence() : signatureStateSentence(this.report().state)));
-  /**
-   * The signatures that make an untrusted badge, where each fell for a reason of its own, a block (R-SIG-020) or the end date its signer
-   * set (R-SIG-007); empty where one of them has a signer no anchor knows, which is what the badge's own sentence says.
-   */
-  private readonly fallen = computed(() => {
+  protected readonly sentence = computed(() => this.refined()?.sentence ?? signatureStateSentence(this.report().state, this.report().untrustedReason));
+  /** The block of an untrusted badge whose reason is a blocked signer: its sentence names the block's date and reason (R-SIG-020). */
+  protected readonly blockedBy = computed(() => {
     const r = this.report();
-    if (r.state !== 'untrusted') return [];
-    const counting = r.signatures.filter(
-      (e) => (e.role === 'publisher' || e.role === 'provenance') && (e.state === 'valid' || e.state === 'no_key'),
-    );
-    return counting.every((e) => e.trust?.state === 'blocked' || e.trust?.state === 'expired') ? counting : [];
+    if (r.untrustedReason !== 'signer_blocked') return null;
+    return r.signatures.find((e) => (e.role === 'publisher' || e.role === 'provenance') && e.trust?.block)?.trust?.block ?? null;
   });
-  /** The block that decides an untrusted badge: its sentence names the block instead of saying that no anchor knows the signer. */
-  protected readonly blockedBy = computed(() => this.fallen().find((e) => e.trust?.block)?.trust?.block ?? null);
-  /** Every signature that makes the untrusted badge is past the end date its signer set. */
-  protected readonly expired = computed(() => this.fallen().length > 0 && this.fallen().every((e) => e.trust?.state === 'expired'));
-  protected readonly stateWord = computed(() => this.refined()?.word ?? signatureStateWord(this.report().state));
+  protected readonly stateWord = computed(() => this.refined()?.word ?? signatureStateWord(this.report().state, this.report().untrustedReason));
 
   /** The kinds the format declares that count for the badge (R-SIG-009), read only for an artifact without a signature. */
   private readonly formats = resource({
@@ -183,6 +175,7 @@ export class SignatureReport {
   protected readonly externalRel = EXTERNAL_REL;
   protected readonly entrySentence = entrySentence;
   protected readonly badgeOf = entryBadgeState;
+  protected readonly reasonOf = entryUntrustedReason;
   protected readonly registryMark = registryEntryMark;
   protected readonly time = signatureTime;
   protected readonly proof = timeProofWords;
@@ -210,7 +203,7 @@ export class SignatureReport {
 
   /** The state of a covering release without a badge, by why its signatures were not accepted, as the artifact's own (Q-SIG-542). */
   protected coveringWord(c: SignatureCovering): string {
-    return c.state === 'unsupported' ? unsupportedWords(c.signatures).word : signatureStateWord(c.state);
+    return c.state === 'unsupported' ? unsupportedWords(c.signatures).word : signatureStateWord(c.state, c.untrustedReason);
   }
   protected readonly malwareWords = receiptMalwareWords;
   protected readonly vulnerabilityWords = receiptVulnerabilityWords;

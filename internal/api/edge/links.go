@@ -113,14 +113,16 @@ type ItemPackage struct {
 }
 
 // SignatureView is the member signatures of an answer that describes a stored file (R-SIG-034, R-SIG-009): the badge's state
-// (verified_internal, verified_public, untrusted, invalid, not_checked, check_failed, unsupported, none) and whether a trust row that
+// (verified_internal, verified_public, untrusted, invalid, not_checked, check_failed, unsupported, none), why it is untrusted
+// (signer_unknown, signer_blocked, expired; absent for any other state, Q-SIG-8370) and whether a trust row that
 // decides it lags the last change of anchors (R-SIG-012). Refused and RefusedReason say whether the repository's gate refuses the file now (stage 3,
 // R-SIG-073): nil while no gate applies; the reason is null while the file passes and "pending" while it waits for a check.
 type SignatureView struct {
-	State         string  `json:"state"`
-	Stale         bool    `json:"stale"`
-	Refused       *bool   `json:"refused,omitempty"`
-	RefusedReason *string `json:"refusedReason,omitempty"`
+	State           string  `json:"state"`
+	UntrustedReason string  `json:"untrustedReason,omitempty"`
+	Stale           bool    `json:"stale"`
+	Refused         *bool   `json:"refused,omitempty"`
+	RefusedReason   *string `json:"refusedReason,omitempty"`
 }
 
 func nonEmpty(s string) *string {

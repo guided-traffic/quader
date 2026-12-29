@@ -342,9 +342,10 @@ type badgeMalware struct {
 	DatabaseBuiltAt string `json:"databaseBuiltAt"`
 }
 
-// badgeSigState is a SignatureStatus: its state.
+// badgeSigState is a SignatureStatus: its state and why it is untrusted.
 type badgeSigState struct {
-	State string `json:"state"`
+	State           string `json:"state"`
+	UntrustedReason string `json:"untrustedReason"`
 }
 
 // versionBadge reads the states of a package's version in a repository: the newest's grade and malware member with its check's facts
@@ -513,7 +514,7 @@ func malwareOf(m *badgeMalware, today *statusbadge.Today) statusbadge.Malware {
 // signatureOf is a signature member's state as the renderer takes it; No signature without one.
 func signatureOf(s *badgeSigState) statusbadge.State {
 	if s == nil {
-		return statusbadge.Signature("")
+		return statusbadge.Signature("", "")
 	}
-	return statusbadge.Signature(s.State)
+	return statusbadge.Signature(s.State, s.UntrustedReason)
 }

@@ -254,7 +254,7 @@ export async function* upstreamSignature(page: Page): AsyncGenerator<string> {
     size: 566,
     original: `/api/v1/signatures/objects/${'5d'.repeat(32)}`,
   };
-  const covering: Schema<'SignatureCovering'> = { release: location, suite: sums, state: 'untrusted', signatures: [signature] };
+  const covering: Schema<'SignatureCovering'> = { release: location, suite: sums, state: 'untrusted', untrustedReason: 'signer_unknown', signatures: [signature] };
   await page.route(report, (route) =>
     route.request().method() === 'GET'
       ? amend<'SignatureVersionReport'>(route, (b) => ({ ...b, repositories: b.repositories.map((r, i) => (i === 0 ? { ...r, covering: [covering] } : r)) }))

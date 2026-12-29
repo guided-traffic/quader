@@ -54,7 +54,7 @@ func newest() map[statusbadge.Check]statusbadge.State {
 	return map[statusbadge.Check]statusbadge.State{
 		statusbadge.CheckVulnerabilities: statusbadge.Vulnerabilities(statusbadge.Grade{Letter: "B", State: "checked", Open: statusbadge.Counts{Medium: 4, Low: 1}}),
 		statusbadge.CheckMalware:         statusbadge.MalwareScan(statusbadge.Malware{State: "clean", Files: 1, Age: statusbadge.AgeCurrent}),
-		statusbadge.CheckSignature:       statusbadge.Signature("verified_public"),
+		statusbadge.CheckSignature:       statusbadge.Signature("verified_public", ""),
 	}
 }
 
@@ -143,6 +143,28 @@ func TestR_API_087_ABastionReadsAPinnedVersionAndAFile(t *testing.T) {
 	}
 	if got := statusbadge.MalwareScan(statusbadge.Malware{State: "clean", Files: 1, Age: statusbadge.AgeDue}); got.Tone != statusbadge.ToneOK {
 		t.Errorf("a due check is %s, the web's green", got.Tone)
+	}
+}
+
+// TestR_SIG_079_ABastionsBadgeSaysWhyASignatureIsNotTrusted: a version's and a file's document carry the reason beside the state
+// untrusted, and the badge says it in the main installation's words (R-SIG-079, Q-SIG-8370). Microseconds, documents of 100 bytes.
+func TestR_SIG_079_ABastionsBadgeSaysWhyASignatureIsNotTrusted(t *testing.T) {
+	for reason, words := range map[string]string{
+		"signer_unknown": "Signed · signer not trusted", "signer_blocked": "Signed · signer blocked", "expired": "Signed · expired",
+	} {
+		r := badgeReader()
+		member := `"signatures":{"state":"untrusted","untrustedReason":"` + reason + `","stale":false}`
+		r.docs["packages/"+pkgID+"/versions/1.0.0"] = []byte(`{"version":"1.0.0",` + member + `}`)
+		r.docs["files/tools/downloads/file/tools/agent.tar.gz"] = []byte(`{"path":"tools/agent.tar.gz","kind":"file",` + member + `}`)
+		h := newGUI(t, r, nil)
+		for _, path := range []string{
+			badgeAt + "signature.json?package=@acme/ui&version=1.0.0",
+			"/ui/data/v1/projects/tools/repositories/downloads/badges/signature.json?path=tools/agent.tar.gz",
+		} {
+			if rec := do(h, http.MethodGet, path); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"`+words+`"`) {
+				t.Errorf("%s for %s: %d %s, want %q", path, reason, rec.Code, rec.Body, words)
+			}
+		}
 	}
 }
 
@@ -245,7 +267,7 @@ func TestR_API_087_AStaleBastionShowsNoGreenItCannotVouchFor(t *testing.T) {
 	for path, want := range map[string]statusbadge.State{
 		badgeAt + "malware.svg?package=@acme/ui":                       statusbadge.MalwareScan(statusbadge.Malware{State: "clean", Files: 1}),
 		badgeAt + "vulnerabilities.svg?package=@acme/ui":               statusbadge.Vulnerabilities(statusbadge.Grade{Letter: "N/A", State: "not_checked"}),
-		badgeAt + "signature.svg?package=@acme/ui":                     statusbadge.Signature("verified_public"),
+		badgeAt + "signature.svg?package=@acme/ui":                     statusbadge.Signature("verified_public", ""),
 		badgeAt + "vulnerabilities.svg?package=@acme/ui&version=1.0.0": statusbadge.Vulnerabilities(statusbadge.Grade{Letter: "D", State: "checked", Open: statusbadge.Counts{Critical: 2, High: 1}}),
 		badgeAt + "malware.svg?package=@acme/ui&version=1.0.0":         statusbadge.MalwareScan(statusbadge.Malware{State: "clean", Files: 1, Age: statusbadge.AgeOverdue}),
 	} {

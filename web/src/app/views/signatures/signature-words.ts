@@ -7,6 +7,7 @@ import {
   SignatureOrigin,
   SignatureReceipt,
   SignatureStatus,
+  SignatureUntrustedReason,
 } from '../../api/signatures-api';
 import { malwareStateWord } from '../../shared/malware/malware-words';
 import { publisherSentence, unknownPublisherState } from './publisher-words';
@@ -41,37 +42,47 @@ export function signaturePromise(): string {
 /**
  * The badge of a state, or null for the four states that carry none (R-SIG-009). `parted` puts only the verdict of a verified state on
  * the pill and its scope after it as the note (Q-UI-2106): in a version's cell of the list of versions, where "Verifiziert · öffentlich"
- * as one pill was the column's least width and stacked the German table at 1,024 px. `expired` says of an untrusted state that the
- * signature is past the end date its signer set (R-SIG-007), whoever the signer is: only the details know it.
+ * as one pill was the column's least width and stacked the German table at 1,024 px. `reason` is the server's word on why a state is
+ * untrusted (`untrustedReason`, Q-SIG-8370), the note after **Signed**; every caller hands it, so none can forget it.
  */
-export function signatureBadge(state: SignatureBadgeState | null | undefined, parted = false, expired = false): SignatureBadgeLook | null {
+export function signatureBadge(
+  state: SignatureBadgeState | null | undefined,
+  reason: SignatureUntrustedReason | null | undefined,
+  parted = false,
+): SignatureBadgeLook | null {
   switch (state) {
     case 'verified_public':
       return verified($localize`:@@sig.badge.verified-public:Verified · public`, $localize`:@@sig.badge.public-note:public`, parted);
     case 'verified_internal':
       return verified($localize`:@@sig.badge.verified-internal:Verified · internal`, $localize`:@@sig.badge.internal-note:internal`, parted);
     case 'untrusted':
-      if (expired) {
-        return {
-          word: $localize`:@@sig.badge.untrusted-word:Signed`,
-          note: $localize`:@@sig.badge.expired-note:expired`,
-          words: $localize`:@@sig.badge.expired:Signed · expired`,
-          icon: 'shield',
-          tone: 'neutral',
-        };
-      }
-      // "Signiert · Signierer nicht vertrauenswürdig" is 269 px as one pill, wider than a file's cell at 390 px (Q-UI-1076).
-      return {
-        word: $localize`:@@sig.badge.untrusted-word:Signed`,
-        note: $localize`:@@sig.badge.untrusted-note:signer not trusted`,
-        words: $localize`:@@sig.badge.untrusted:Signed · signer not trusted`,
-        icon: 'shield',
-        tone: 'neutral',
-      };
+      return untrusted(reason);
     case 'invalid':
       return whole($localize`:@@sig.badge.invalid:Invalid signature`, 'gpp_bad', 'bad');
     default:
       return null;
+  }
+}
+
+/**
+ * The untrusted state's badge: **Signed**, and why it is not verified after it. "Signiert · Signierer nicht vertrauenswürdig" is 269 px
+ * as one pill, wider than a file's cell at 390 px (Q-UI-1076).
+ */
+function untrusted(reason: SignatureUntrustedReason | null | undefined): SignatureBadgeLook {
+  const look = (note: string, words: string): SignatureBadgeLook => ({
+    word: $localize`:@@sig.badge.untrusted-word:Signed`,
+    note,
+    words,
+    icon: 'shield',
+    tone: 'neutral',
+  });
+  switch (reason) {
+    case 'expired':
+      return look($localize`:@@sig.badge.expired-note:expired`, $localize`:@@sig.badge.expired:Signed · expired`);
+    case 'signer_blocked':
+      return look($localize`:@@sig.badge.blocked-note:signer blocked`, $localize`:@@sig.badge.blocked:Signed · signer blocked`);
+    default:
+      return look($localize`:@@sig.badge.untrusted-note:signer not trusted`, $localize`:@@sig.badge.untrusted:Signed · signer not trusted`);
   }
 }
 
@@ -88,12 +99,12 @@ function whole(word: string, icon: string, tone: SignatureTone): SignatureBadgeL
 
 /** Whether a member `signatures` carries a badge. */
 export function hasSignatureBadge(status: SignatureStatus | null | undefined): status is SignatureStatus {
-  return signatureBadge(status?.state) !== null;
+  return signatureBadge(status?.state, status?.untrustedReason) !== null;
 }
 
-/** The word of a state without a badge, as the details and a file's fact say it (R-SIG-009 rule 5). */
-export function signatureStateWord(state: SignatureBadgeState): string {
-  const badge = signatureBadge(state);
+/** The word of a state without a badge, as the details and a file's fact say it (R-SIG-009 rule 5); a badge's whole words for the others. */
+export function signatureStateWord(state: SignatureBadgeState, reason: SignatureUntrustedReason | null | undefined): string {
+  const badge = signatureBadge(state, reason);
   if (badge) return badge.words;
   switch (state) {
     case 'not_checked':
@@ -107,14 +118,16 @@ export function signatureStateWord(state: SignatureBadgeState): string {
   }
 }
 
-/** The sentence of an artifact's state in its details (R-SIG-035). */
-export function signatureStateSentence(state: SignatureBadgeState): string {
+/** The sentence of an artifact's state in its details (R-SIG-035), in accord with the badge's note for an untrusted one (Q-SIG-8370). */
+export function signatureStateSentence(state: SignatureBadgeState, reason: SignatureUntrustedReason | null | undefined): string {
   switch (state) {
     case 'verified_internal':
       return $localize`:@@sig.sentence.verified-internal:The signature matches the content, and a trust anchor of this installation or of this project knows the signer.`;
     case 'verified_public':
       return $localize`:@@sig.sentence.verified-public:The signature matches the content, and a public trust anchor shipped with Quader knows the signer.`;
     case 'untrusted':
+      if (reason === 'expired') return expiredSentence();
+      if (reason === 'signer_blocked') return blockedSentence();
       return $localize`:@@sig.sentence.untrusted:The signature matches the content or cannot be matched without a key. No trust anchor knows this signer.`;
     case 'invalid':
       return $localize`:@@sig.sentence.invalid:The signature does not match the content.`;
@@ -165,7 +178,7 @@ export function unsupportedWords(signatures: readonly Pick<SignatureEntry, 'role
       sentence: $localize`:@@sig.sentence.uncovered:The artifact holds files its signature does not cover, so it carries no badge.`,
     };
   }
-  return { word: signatureStateWord('unsupported'), sentence: signatureStateSentence('unsupported') };
+  return { word: signatureStateWord('unsupported', null), sentence: signatureStateSentence('unsupported', null) };
 }
 
 /** The mark of a registry's signature (role `registry`, R-SIG-001): what its check found, in a word, its icon and its tone. */
@@ -493,12 +506,18 @@ export function expiredSentence(): string {
   return $localize`:@@sig.entry.expired:The signature matches the content but has expired: it is past the end date its signer set.`;
 }
 
+/** What a blocked signer's signature reads as while the block's own line is not at hand: it was lifted and the trust not computed again. */
+function blockedSentence(): string {
+  return $localize`:@@sig.sentence.signer-blocked:An administrator blocked this signer.`;
+}
+
 /**
  * The sentence of one signature's state in the details (R-SIG-035); a blocked signer's is the block's own line. A signature held to its
  * publisher's statement says what the statement decided (R-SIG-083).
  */
 export function entrySentence(e: SignatureEntry): string {
   if (e.issuedBy) return issuedSentence(e);
+  if (e.trust?.state === 'blocked') return blockedSentence();
   const held = publisherSentence(e);
   if (held !== null) return held;
   switch (e.state) {
@@ -551,6 +570,18 @@ export function entryBadgeState(e: Pick<SignatureEntry, 'state' | 'trust' | 'iss
       return 'verified_internal';
     default:
       return 'untrusted';
+  }
+}
+
+/** Why one signature's own verdict is untrusted, by its trust state (R-SIG-008): the note of its badge in the details. */
+export function entryUntrustedReason(e: Pick<SignatureEntry, 'trust'>): SignatureUntrustedReason {
+  switch (e.trust?.state) {
+    case 'expired':
+      return 'expired';
+    case 'blocked':
+      return 'signer_blocked';
+    default:
+      return 'signer_unknown';
   }
 }
 

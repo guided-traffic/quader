@@ -10896,7 +10896,7 @@ audit log's project broke into "Platfor" / "m enginee" / "ring" beside a target 
 column (an identifier, a path, a hash) may still break where it must (Q-UI-425). A status whose words are too long for a pill in a
 narrow cell puts its verdict on the badge and the rest after it as muted text that wraps between its words, in a list's cell as
 the cell's second line (the signatures' **Signed**
-with "signer not trusted", Q-UI-1076). A list of facts (`dl.facts`) puts each term above its value below 36 rem of content, so a
+with its reason after it, Q-UI-1076). A list of facts (`dl.facts`) puts each term above its value below 36 rem of content, so a
 value has the whole line and breaks inside itself only where it is longer than that line (Q-UI-1077).
 
 A list of identifiers in a list's cell (an endpoint's surface, a policy's repositories and actions, a delegation's IDs and actions, a
@@ -32406,6 +32406,9 @@ its words end with a full stop before the sentence. The badge carries `data-stat
 renders finds the state in every language. **Rationale:** the verdict is what a reader looks for in a column of badges, and the
 qualifier is a short sentence about it; a pill that never breaks keeps every list's rows on one line. The development agent revisits
 it if a verified state's words grow (a third scope), and then splits them the same way.
+
+**Amended on 2026-12-29** by [Q-SIG-8370](signatures.md#q-sig-8370--every-answer-with-the-badges-state-says-why-it-is-untrusted):
+the words after **Signed** are the reason, "signer not trusted", "signer blocked" or "expired".
 
 **Applied in the spec:** R-UI-171, R-SIG-035 ([signatures.md](signatures.md)). Code:
 [signature-words.ts](../../web/src/app/views/signatures/signature-words.ts) (`note`, `words`),

@@ -206,7 +206,7 @@ const whereColumn: TableColumn = { id: 'where', label: $localize`:@@search.col.w
                   <span class="name-line">
                     <quader-package-name [format]="row.format" [name]="row.name" [key]="row.key" [link]="packageLink(row)" />
                     <quader-deprecation-mark [format]="row.format" [deprecation]="row.deprecation" />
-                    <quader-signature-badge [state]="row.signature" />
+                    <quader-signature-badge [state]="row.signature" [reason]="null" />
                     <!-- The format after the name, the time under the version: no columns Format and Updated, as in a project's list
                          (the owner's "Paketliste bei 1024 px: Option e"). -->
                     <quader-format-word [format]="row.format" [label]="formatLabel(row.format)" />

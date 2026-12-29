@@ -21,7 +21,9 @@ import { anchorMaterial } from './signature-material';
  */
 
 /** The image with the signatures, its attestations and an SBOM, and the one signed with a key no anchor holds. */
-export const signedImage = { name: 'portal/web', tag: '1.4.0', untrusted: 'portal/api' } as const;
+export const signedImage = { name: 'portal/web', tag: '1.4.0', expired: '1.3.1', blocked: '1.3.0', untrusted: 'portal/api' } as const;
+/** A public file whose signature is past the end date its signer set (R-SIG-079): the profile's Bastion shows it. */
+export const expiredDownload = 'agent/2.0.0/agent-linux-amd64.tar.gz';
 /** The versions of {@link manyVersionsPackage} in each state (R-SIG-009). */
 export const signedVersions = {
   public: '3.9.0',
@@ -385,7 +387,7 @@ const signatures: readonly Seeded[] = [
     location: `chart-render-kit/-/chart-render-kit-${signedVersions.internal}.sigstore`,
     trust: { state: 'internal', anchors: ['company-sigstore'] },
   },
-  // npm: a provenance of a retired branch whose identity an administrator blocked (Signed · signer not trusted, with the block).
+  // npm: a provenance of a retired branch whose identity an administrator blocked (Signed · signer blocked, with the block).
   {
     name: 'npm-provenance-blocked',
     ...npmVendor,
@@ -513,6 +515,39 @@ const signatures: readonly Seeded[] = [
     location: `${signedImage.name}/_manifests/sha256:8fc05162738495a6b7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4`,
     trust: { state: 'internal', anchors: ['company-sigstore'] },
   },
+  // OCI: two older tags of the image, one past the end date its Notation signature names (Signed · expired), one signed by the blocked
+  // identity (Signed · signer blocked): with 1.4.0 the image's list has three states in three rows (Q-SIG-8370).
+  {
+    name: 'oci-notation-expired',
+    ...images,
+    subjectPath: manifestOf(signedImage.name, signedImage.expired),
+    role: 'publisher',
+    scheme: 'notation-jws',
+    mediaType: 'application/jose+json',
+    state: 'valid',
+    signer: { ...notationLeaf('Portal release signing', 90 * 24), expiry: iso(at(9 * 24)) },
+    keyIds: ['b1f3a6c9e2d5f8a1b4c7e0d3f6a9c2e5b8d1f4a7c0e3b6d9f2a5c8e1b4d7f0a3'],
+    timeProof: 'timestamp',
+    hoursAgo: 90 * 24,
+    source: 'referrer',
+    location: `${signedImage.name}/_manifests/sha256:91d06273849aa5b6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4`,
+    trust: { state: 'internal', anchors: ['example-code-signing'] },
+  },
+  {
+    name: 'oci-sigstore-blocked',
+    ...images,
+    subjectPath: manifestOf(signedImage.name, signedImage.blocked),
+    role: 'publisher',
+    scheme: 'sigstore-bundle',
+    mediaType: 'application/vnd.dev.sigstore.bundle.v0.3+json',
+    state: 'valid',
+    signer: gitlabJob('web/chart-render-kit', 'legacy-build', '79544', 110 * 24),
+    timeProof: 'log',
+    hoursAgo: 110 * 24,
+    source: 'referrer',
+    location: `${signedImage.name}/_manifests/sha256:a2e17384950bb6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5`,
+    trust: { state: 'blocked', anchors: ['company-sigstore'], block: true },
+  },
   // OCI: an image signed by cosign with a key no anchor holds (Signed · signer not trusted).
   {
     name: 'oci-cosign-key',
@@ -630,6 +665,24 @@ const signatures: readonly Seeded[] = [
     source: 'sibling',
     location: `${publicDownloads.file}.sigstore.json`,
     trust: { state: 'internal', anchors: ['company-sigstore'] },
+  },
+  // Another of its files, its Notation signature past the end date the signer set (Signed · expired).
+  {
+    name: 'downloads-notation-expired',
+    project: otherProject,
+    repo: publicDownloads.repo,
+    subjectPath: expiredDownload,
+    role: 'publisher',
+    scheme: 'notation-jws',
+    mediaType: 'application/jose+json',
+    state: 'valid',
+    signer: { ...notationLeaf('Agent release signing', 60 * 24), expiry: iso(at(2 * 24)) },
+    keyIds: ['e4a7b0d3f6c9e2a5b8d1f4c7e0a3b6d9f2c5e8a1b4d7f0c3e6a9b2d5f8c1e4a7'],
+    timeProof: 'timestamp',
+    hoursAgo: 60 * 24,
+    source: 'sibling',
+    location: `${expiredDownload}.jws.sig`,
+    trust: { state: 'internal', anchors: ['example-code-signing'] },
   },
   // RubyGems (R-GEMS-027): the team's gem signed over SHA-1, as RubyGems before 2.7 signed: Weak signature algorithm, without a badge.
   {

@@ -68,7 +68,7 @@ import { versionCommandReads } from './version-command';
               />
               <quader-deprecation-mark [format]="row.format" [deprecation]="row.deprecation" />
               <quader-kind-mark [format]="row.format" [kind]="row.kind" />
-              <quader-signature-badge [state]="row.signature" />
+              <quader-signature-badge [state]="row.signature" [reason]="null" />
               <quader-format-word [format]="row.format" [label]="formatLabel()(row.format)" />
             </span>
             @if (row.description) {

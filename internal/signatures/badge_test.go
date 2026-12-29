@@ -4,9 +4,7 @@ import "testing"
 
 // TestR_SIG_009_TheBadgeIsTheBestCountingSignature: the rule of R-SIG-009 as a table of signature sets to the badge (Q-SIG-25).
 func TestR_SIG_009_TheBadgeIsTheBestCountingSignature(t *testing.T) {
-	pub := func(state State, trust string) Counted {
-		return Counted{Role: RolePublisher, State: state, Trust: trust}
-	}
+	pub := signedBy
 	cases := []struct {
 		name  string
 		sigs  []Counted
@@ -36,9 +34,43 @@ func TestR_SIG_009_TheBadgeIsTheBestCountingSignature(t *testing.T) {
 		{"a stale row that does not decide", []Counted{pub(StateValid, TrustInternal), {Role: RolePublisher, State: StateValid, Trust: TrustPublic, Stale: true}}, BadgeVerifiedInternal, false},
 	}
 	for _, c := range cases {
-		got, stale := Badge(c.sigs)
-		if got != c.want || stale != c.stale {
-			t.Errorf("%s: Badge = %s, stale %v; want %s, stale %v", c.name, got, stale, c.want, c.stale)
+		got := Badge(c.sigs)
+		if got.State != c.want || got.Stale != c.stale {
+			t.Errorf("%s: Badge = %s, stale %v; want %s, stale %v", c.name, got.State, got.Stale, c.want, c.stale)
 		}
 	}
+}
+
+// TestR_SIG_009_AnUntrustedBadgeSaysWhy: the reason beside untrusted as a table, and none beside any other state (Q-SIG-8370).
+func TestR_SIG_009_AnUntrustedBadgeSaysWhy(t *testing.T) {
+	expired, blocked := signedBy(StateValid, TrustExpired), signedBy(StateValid, TrustBlocked)
+	unknown := signedBy(StateValid, TrustUntrusted)
+	for _, c := range []struct {
+		name string
+		sigs []Counted
+		want string
+	}{
+		{"one expired", []Counted{expired}, UntrustedExpired},
+		{"one blocked", []Counted{blocked}, UntrustedSignerBlocked},
+		{"one blocked without a key", []Counted{signedBy(StateNoKey, TrustBlocked)}, UntrustedSignerBlocked},
+		{"a blocked one beside an expired one", []Counted{expired, blocked}, UntrustedSignerBlocked},
+		{"an unknown one beside an expired one", []Counted{expired, unknown}, UntrustedSignerUnknown},
+		{"an unknown one beside a blocked one", []Counted{unknown, blocked}, UntrustedSignerUnknown},
+		{"no key", []Counted{signedBy(StateNoKey, "")}, UntrustedSignerUnknown},
+		{"no trust row yet", []Counted{signedBy(StateValid, "")}, UntrustedSignerUnknown},
+		{"an invalid one beside an expired one", []Counted{signedBy(StateInvalid, ""), expired}, UntrustedExpired},
+		{"a registry's of an unknown key beside an expired one", []Counted{{Role: RoleRegistry, State: StateNoKey}, expired}, UntrustedExpired},
+		{"a verified one beside an expired one", []Counted{expired, signedBy(StateValid, TrustPublic)}, ""},
+		{"one invalid", []Counted{signedBy(StateInvalid, "")}, ""},
+		{"none", nil, ""},
+	} {
+		if got := Badge(c.sigs).UntrustedReason; got != c.want {
+			t.Errorf("%s: the reason is %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+// signedBy is a publisher's signature in an integrity state under a trust state.
+func signedBy(state State, trust string) Counted {
+	return Counted{Role: RolePublisher, State: state, Trust: trust}
 }

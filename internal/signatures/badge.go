@@ -12,6 +12,13 @@ const (
 	BadgeNone             = "none"
 )
 
+// Why a badge is untrusted (R-SIG-009, Q-SIG-8370): the note beside **Signed**.
+const (
+	UntrustedSignerUnknown = "signer_unknown"
+	UntrustedSignerBlocked = "signer_blocked"
+	UntrustedExpired       = "expired"
+)
+
 // The states of a trust row (R-SIG-008), as internal/signatures/trust names them.
 const (
 	TrustPublic    = "public"
@@ -32,26 +39,61 @@ type Counted struct {
 	Stale bool
 }
 
-// Badge is the state of an artifact (R-SIG-009, Q-SIG-25): over the signatures of the roles publisher and provenance, in this order,
+// Verdict is what the badge says of an artifact: its state, why it is untrusted ("" for every other state) and whether a trust row
+// that decides it lags a change of anchors (H-1175).
+type Verdict struct {
+	State           string
+	UntrustedReason string
+	Stale           bool
+}
+
+// Badge is the verdict on an artifact (R-SIG-009, Q-SIG-25): over the signatures of the roles publisher and provenance, in this order,
 // one internal is verified_internal, one public verified_public, one untrusted, expired, blocked or no_key untrusted, one invalid invalid;
 // otherwise not_checked (pending), check_failed (failed, Q-SIG-36110), unsupported (unsupported, malformed) or none. A registry signature and an attestation never
-// decide it. A valid signature whose trust row is not computed yet reads untrusted. stale says a deciding trust row lags a change of
-// anchors (H-1175).
-func Badge(sigs []Counted) (state string, stale bool) {
-	best, bestStale := BadgeNone, false
+// decide it. A valid signature whose trust row is not computed yet reads untrusted.
+func Badge(sigs []Counted) Verdict {
+	v := Verdict{State: BadgeNone}
+	var fell []Counted
 	for _, c := range sigs {
 		if c.Role != RolePublisher && c.Role != RoleProvenance {
 			continue
 		}
 		s := badgeOf(c)
+		if s == BadgeUntrusted {
+			fell = append(fell, c)
+		}
 		switch r := badgeRank(s); {
-		case r < badgeRank(best):
-			best, bestStale = s, c.Stale
-		case r == badgeRank(best):
-			bestStale = bestStale || c.Stale
+		case r < badgeRank(v.State):
+			v.State, v.Stale = s, c.Stale
+		case r == badgeRank(v.State):
+			v.Stale = v.Stale || c.Stale
 		}
 	}
-	return best, bestStale && (best == BadgeVerifiedInternal || best == BadgeVerifiedPublic || best == BadgeUntrusted)
+	switch v.State {
+	case BadgeVerifiedInternal, BadgeVerifiedPublic:
+	case BadgeUntrusted:
+		v.UntrustedReason = untrustedReason(fell)
+	default:
+		v.Stale = false
+	}
+	return v
+}
+
+// untrustedReason is why the signatures that make an untrusted badge do not verify it (Q-SIG-8370): expired when each is past the end
+// date its signer set, signer_blocked when a block took at least one of them and the date the rest, else signer_unknown: one signer
+// nobody knows is what a person can act on.
+func untrustedReason(fell []Counted) string {
+	reason := UntrustedExpired
+	for _, c := range fell {
+		switch c.Trust {
+		case TrustExpired:
+		case TrustBlocked:
+			reason = UntrustedSignerBlocked
+		default:
+			return UntrustedSignerUnknown
+		}
+	}
+	return reason
 }
 
 // badgeRank orders the states of the rule of R-SIG-009: the lower wins.

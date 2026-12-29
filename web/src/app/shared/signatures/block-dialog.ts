@@ -23,7 +23,7 @@ export const BLOCK_RELEASES_SHOWN = 5;
 /**
  * **Block signer** (R-SIG-020): the kind (a certificate's or an OpenPGP key's fingerprint, an issuer and a serial, npm's or a raw key's
  * ID, a Sigstore identity with its issuer), the value and a reason. A block acts at once on every signature of the signer in every
- * scope: their badge falls to **Signed · signer not trusted** and the details say who blocked it, when and why. Its impact (R-SIG-071)
+ * scope: their badge falls to **Signed · signer blocked** and the details say who blocked it, when and why. Its impact (R-SIG-071)
  * lists apart the artifacts of the signer that releases keep serving, with **Withdraw these releases** offered and not chosen for the
  * holder of the triage right: a block withdraws no release by itself (Q-SIG-424).
  */
@@ -292,10 +292,10 @@ export class BlockDialog {
       });
       this.notifier.status(
         released.length === 1
-          ? $localize`:@@sig.block.created-withdrawn-one:Signer blocked and 1\u00a0release withdrawn. Its signatures read "Signed · signer not trusted" once the trust is recomputed.`
+          ? $localize`:@@sig.block.created-withdrawn-one:Signer blocked and 1\u00a0release withdrawn. Its signatures read "Signed · signer blocked" once the trust is recomputed.`
           : released.length > 0
-          ? $localize`:@@sig.block.created-withdrawn:Signer blocked and ${released.length}:count:\u00a0releases withdrawn. Its signatures read "Signed · signer not trusted" once the trust is recomputed.`
-          : $localize`:@@sig.block.created:Signer blocked. Its signatures read "Signed · signer not trusted" once the trust is recomputed.`,
+          ? $localize`:@@sig.block.created-withdrawn:Signer blocked and ${released.length}:count:\u00a0releases withdrawn. Its signatures read "Signed · signer blocked" once the trust is recomputed.`
+          : $localize`:@@sig.block.created:Signer blocked. Its signatures read "Signed · signer blocked" once the trust is recomputed.`,
       );
       this.ref.close(created);
     } catch (e) {
