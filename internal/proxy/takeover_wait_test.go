@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -17,6 +18,9 @@ import (
 	dto "github.com/prometheus/client_model/go"
 
 	"github.com/guided-traffic/quader/internal/cluster/kv"
+	"github.com/guided-traffic/quader/internal/limits"
+	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/uploads"
 )
 
 // A client that asks for a file whose background fetch is almost done waits for it, at most two seconds (R-REPO-078 rule 1, Q-REPO-731),
@@ -316,5 +320,70 @@ func TestR_REPO_078_ATakeOverIsAPreEmption(t *testing.T) {
 		if !errors.Is(err, ErrPreempted) || !backgroundOutcome(err) {
 			t.Errorf("%v is no pre-emption", err)
 		}
+	}
+}
+
+// The time a replica learns from the last byte of a file to its commit is its own work: a fetch that wrote to its client's stream, or that
+// its caller's rate paced, teaches nothing (Q-REPO-731). Three staged files of 8 MiB, the least that teaches; each is stored in one second
+// of the test's clock.
+func TestR_REPO_078_TheTimeToStoreIsLearnedWhereNoClientPacesTheFetch(t *testing.T) {
+	const class = "/staged"
+	paced := func() context.Context {
+		var f limits.Figures
+		f[limits.UncachedBytesPerSecond] = 1 << 40 // a rate the test never waits for
+		x := limits.NewIndex(limits.Snapshot{
+			Profiles: []limits.Profile{{ID: "p", Key: "p", Name: "p", Figures: f}},
+			Rules:    []limits.Rule{{ID: "r-users", Place: limits.InstancePlace(), WhoKind: limits.WhoEvery, WhoRef: limits.EveryUser, Profile: "p"}},
+			Settings: limits.Settings{Mode: limits.ModeEnforce, BlockSeconds: 900, Version: 1},
+		})
+		le := limits.NewEngine(limits.Options{Store: kv.NewMemoryLimits(), Index: func() *limits.Index { return x }, Replica: "r1", Share: func() int { return 1 }})
+		return limits.WithCharge(context.Background(), le.Begin(limits.Caller{Kind: limits.CallerUser, PrincipalID: "u", TokenID: "tok"}, qname.Repo{Project: "it", Key: "r"}))
+	}
+	for _, c := range []struct {
+		name    string
+		ctx     context.Context
+		hdr     []string
+		learned bool
+	}{
+		{"a file its first client reads as it is staged teaches nothing", context.Background(), nil, false},
+		{"one its caller's rate paces teaches nothing", paced(), []string{"Range", "bytes=0-9"}, false},
+		{"one a part is asked of teaches it", context.Background(), []string{"Range", "bytes=0-9"}, true},
+	} {
+		t.Run("R-REPO-078 "+c.name, func(t *testing.T) {
+			w := newWindowWorld(t, 0, nil)
+			w.body = make([]byte, settleFrom)
+			clk, held := newFakeClock(), make(chan kv.Outcome)
+			close(held) // nobody holds the lock
+			w.e.o.Now, w.e.o.Flights = clk.now, &otherReplica{released: held}
+			w.e.releaseHold = func(*kv.FlightHold, kv.Outcome) {}
+			w.e.shortenHold = func(*kv.FlightHold, time.Duration) {}
+			w.answers = func(rw http.ResponseWriter, _ *http.Request) {
+				rw.Header().Set("Content-Length", strconv.Itoa(len(w.body)))
+				_, _ = rw.Write(w.body)
+			}
+			stage := w.e.stageFill
+			w.e.stageFill = func(ctx context.Context, body io.Reader, o uploads.FillOptions) (stagedFill, error) {
+				fill, err := stage(ctx, body, o)
+				clk.advance(time.Second)
+				return fill, err
+			}
+			close(w.items.gate)
+			before := w.e.settling.whole(class, settleFrom)
+			tk := &taker{wrote: func(n int) {
+				if n == settleFrom-withheldTail {
+					clk.advance(time.Minute)
+				}
+			}}
+			if out := within(t, "the answer", 10*time.Second, w.ask(c.ctx, tk, nil, c.hdr...).done); out.err != nil || out.cut {
+				t.Fatalf("the answer: %+v", out)
+			}
+			want := before
+			if c.learned {
+				want = time.Second
+			}
+			if got := w.e.settling.whole(class, settleFrom); got != want {
+				t.Errorf("a file of the class is taken to store in %v, want %v", got, want)
+			}
+		})
 	}
 }

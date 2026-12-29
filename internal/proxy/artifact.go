@@ -602,7 +602,9 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 		}
 		return flightResult{err: err}
 	}
-	f.settled()
+	if tee == nil && !f.paced {
+		f.settled() // no client's write and no caller's rate lies between the last byte and here
+	}
 	stored := &Delivered{Item: committed.Item, Stored: true}
 	// The window ends before the last bytes are released: a reader that waits for them wakes then, and gets them from the stored file
 	// whichever of the two goroutines runs first.

@@ -409,6 +409,25 @@ func TestR_REPO_026_TheMarkOfAShortenedLockIsReadForEveryHolder(t *testing.T) {
 	}
 }
 
+// A look at a fetch that fires after its flight has given the lock back shortens nothing: no write, and no call that blocks.
+func TestR_REPO_026_AReleasedLockIsNotShortened(t *testing.T) {
+	fx := newFlightFixture(t, 30*time.Second, fixturePoll)
+	h, ok, err := fx.lock.Acquire(t.Context(), testFlight)
+	if err != nil || !ok {
+		t.Fatalf("Acquire = %v, %v", ok, err)
+	}
+	if err := h.Release(t.Context(), OutcomeStored, ""); err != nil {
+		t.Fatal(err)
+	}
+	sets, returned := fx.srv.count("SET"), make(chan struct{})
+	go func() { defer close(returned); h.Shorten(900 * time.Millisecond) }()
+	closedWithin(t, "the return of Shorten", returned)
+	fx.clk.Advance(time.Second)
+	if token, found := fx.srv.value(lockKeyName(testFlight)); found || fx.srv.count("SET") != sets {
+		t.Fatalf("a released lock was written again (%q, %v)", token, found)
+	}
+}
+
 // A hold whose end crosses the call that shortens and marks its lock gives the lock back under either token (Q-REPO-734): the server
 // applied the SET, and its reply comes after the hold gave up on it.
 func TestR_REPO_078_AReleaseThatCrossesTheMarkOfAShortenedLockLeavesNoLock(t *testing.T) {

@@ -123,6 +123,8 @@ type taker struct {
 	stalls bool
 	// takes, when set, lets no write return before it is closed: a client that reads nothing yet.
 	takes chan struct{}
+	// wrote, when set, is told how much the client has after a write.
+	wrote func(n int)
 	// asked says that a write waits for takes.
 	asked atomic.Bool
 }
@@ -145,7 +147,11 @@ func (w *taker) Write(p []byte) (int, error) {
 	if w.stalls {
 		return 0, os.ErrDeadlineExceeded
 	}
-	return w.written.Write(p)
+	n, err := w.written.Write(p)
+	if w.wrote != nil {
+		w.wrote(w.written.Len())
+	}
+	return n, err
 }
 
 func (w *taker) Flush() {

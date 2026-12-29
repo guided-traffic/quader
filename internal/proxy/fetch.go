@@ -115,6 +115,8 @@ type fetcher struct {
 	tagDropped bool
 	// transfer is the progress of the artifact (takeover.go); nil before the answer and for a fetch that is not measured.
 	transfer *transfer
+	// paced says that the rate of the caller that leads the fetch paces its body (R-LIM-023); set by bodyReader.
+	paced bool
 	// arriving is the file the fetch spools or keeps a window of, for the requests that read it meanwhile; nil when it is offered to none (arriving.go).
 	arriving *arriving
 	// leaderReads: the request that leads the fetch reads that file, and nothing else writes to its client.
@@ -939,6 +941,7 @@ func asUpstreamError(err error) error {
 // file or waits for it (R-LIM-023). A tee paces it as well: its client's writes (H-5145). The caller ends the pace with done.
 func (f *fetcher) bodyReader(ctx context.Context, resp *http.Response, tee io.Writer) (r io.Reader, done func()) {
 	counted := f.charge.Reader(ctx, &limitReader{r: resp.Body, max: f.limit()})
+	f.paced = counted.Paced() // asked now: the pace ends with the body
 	r = counted
 	if tee != nil {
 		r = io.TeeReader(r, tee)

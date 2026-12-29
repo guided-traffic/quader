@@ -3,16 +3,19 @@ package proxy
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/uploads"
 )
 
-// A client's fetch that outlasts the wait of another replica says so on its lock, and a flight there follows it (R-REPO-026,
+// A client's fetch that outlasts the wait of another replica says so on its lock, and a whole download there fetches beside it (R-REPO-026,
 // Q-REPO-85320), at the unit tier: the holder's side on a clock and a timer the test moves, the waiter's in the large-file world with a
 // stand-in for the other replica's lock. Bodies of 80 KiB; no case waits for a time to pass.
 
@@ -161,6 +164,10 @@ func (o *otherReplica) Acquire(context.Context, kv.FlightKey) (*kv.FlightHold, b
 	default:
 		return nil, false, nil
 	}
+}
+
+func (o *otherReplica) AcquireBackground(ctx context.Context, f kv.FlightKey) (*kv.FlightHold, bool, error) {
+	return o.Acquire(ctx, f)
 }
 
 func (o *otherReplica) Wait(ctx context.Context, _ kv.FlightKey) (kv.Outcome, error) {
@@ -338,6 +345,41 @@ func TestR_REPO_026_AWholeDownloadFetchesBesideAHolderThatGoesOn(t *testing.T) {
 		}
 		w.ends(t, 0, "")
 	})
+	// Another fill of the item runs and renews its claim. Its stage could be continued as far as the look-up can tell.
+	staged := func(w *besideWorld) *oneStage {
+		st := uploads.Stage{Received: 1, Claimed: 20 * time.Second, Facts: uploads.StageFacts{
+			Source: sourceKey(w.rem.Settings, &url.URL{Scheme: "http", Host: strings.TrimSuffix(strings.TrimPrefix(w.rem.Settings.URL, "http://"), "/"), Path: "/file"}),
+			ETag:   `"v1"`, Length: waitSize,
+		}}
+		renewed := st
+		renewed.Claimed++
+		s := &oneStage{found: []uploads.Stage{st, renewed}}
+		w.e.o.Stager = s
+		return s
+	}
+	t.Run("R-REPO-026 it looks for no stage of the fill that runs", func(t *testing.T) {
+		w := newBesideWorld(t)
+		s := staged(w)
+		w.other.marked.Store(true)
+		_, results := w.client(w.artifact("file"))
+		isStored(t, "the client's answer", results)
+		w.ends(t, 1, bypassHolderLong)
+		if n := s.asked.Load(); n != 0 {
+			t.Errorf("the stager was asked %d times for a stage", n)
+		}
+	})
+	t.Run("R-STOR-118 a fetch at the bound's end does look for one", func(t *testing.T) {
+		w := newBesideWorld(t)
+		s := staged(w)
+		s.found[0].Facts.Source = "another address" // which decides at the first look
+		part := w.part(context.Background())
+		w.reachesBound(t)
+		isStored(t, "the part's answer", part)
+		w.ends(t, 1, bypassWaitTimeout)
+		if n := s.asked.Load(); n != 1 {
+			t.Errorf("the stager was asked %d times for a stage, want once", n)
+		}
+	})
 	t.Run("R-REPO-026 not beside a background fetch, which knows of the client", func(t *testing.T) {
 		w := newBesideWorld(t)
 		w.other.marked.Store(true)
@@ -361,42 +403,57 @@ func (w *besideWorld) flight() *flight {
 	return w.e.flights[flightKeyOf(w.artifact("file"))]
 }
 
-func TestR_REPO_026_APartWaitsForAHolderThatGoesOn(t *testing.T) {
-	// start begins a request for a part whose wait has reached its bound once.
-	start := func(t *testing.T, marked bool) (*besideWorld, <-chan flightResult) {
-		t.Helper()
-		w := newBesideWorld(t)
-		w.other.marked.Store(marked)
-		results := w.part(context.Background())
-		w.reachesBound(t)
-		return w, results
+// asking are the requests that get nothing of a fetch beside the holder: each starts one for "file".
+var asking = []struct {
+	name string
+	ask  func(*testing.T, *besideWorld) <-chan flightResult
+}{
+	{"a part", func(_ *testing.T, w *besideWorld) <-chan flightResult { return w.part(context.Background()) }},
+	{"a client held until the file is stored", func(_ *testing.T, w *besideWorld) <-chan flightResult {
+		rq := w.artifact("file")
+		rq.HoldFill = true
+		_, results := w.client(rq)
+		return results
+	}},
+	{"a background fetch", func(t *testing.T, w *besideWorld) <-chan flightResult {
+		_, results := w.background(t, "file")
+		return results
+	}},
+}
+
+// A client's holder that says that it goes on lengthens no wait: whoever does not fetch beside it fetches when the bound ends. Only a
+// background fetch that lets a client wait is waited for longer (Q-REPO-734), with a look at the entry each time the bound ends.
+func TestR_REPO_026_APartKeepsTheBoundBesideAHolderThatGoesOn(t *testing.T) {
+	for _, c := range asking {
+		t.Run("R-REPO-026 "+c.name+" fetches for itself when the bound ends", func(t *testing.T) {
+			w := newBesideWorld(t)
+			w.other.marked.Store(true)
+			results := c.ask(t, w)
+			w.reachesBound(t)
+			isStored(t, "the answer", results)
+			w.ends(t, 1, bypassWaitTimeout)
+		})
 	}
-	t.Run("R-REPO-026 past the bound while the mark stands, and is answered from what the holder stored", func(t *testing.T) {
-		w, results := start(t, true)
-		w.reachesBound(t)
-		w.waiting(t, 3)
+	t.Run("R-REPO-026 what the holder stores before the bound ends is served, and nothing is fetched", func(t *testing.T) {
+		w := newBesideWorld(t)
+		w.other.marked.Store(true)
+		results := w.part(context.Background())
+		w.waiting(t, 1)
 		w.storesElsewhere(t)
 		w.other.released <- kv.OutcomeStored
-		if res := within(t, "the part's answer", 5*time.Second, results); !res.negative {
-			t.Fatalf("the part's answer: %+v, want what the holder left", res)
-		}
-		w.ends(t, 0, "")
-	})
-	t.Run("R-REPO-026 a holder that failed lets it take the lock and fetch", func(t *testing.T) {
-		w, results := start(t, true)
-		w.waiting(t, 2)
-		w.other.released <- kv.OutcomeFailed
-		isStored(t, "the part's answer", results)
-		w.ends(t, 1, "")
+		w.servedFromTheHolder(t, results)
 	})
 	t.Run("R-REPO-026 without the mark the bound holds", func(t *testing.T) {
-		w, results := start(t, false)
+		w := newBesideWorld(t)
+		results := w.part(context.Background())
+		w.reachesBound(t)
 		isStored(t, "the part's answer", results)
 		w.ends(t, 1, bypassWaitTimeout)
 	})
 	t.Run("R-REPO-026 a mark on a document's lock delays its refresh no longer than the bound", func(t *testing.T) {
 		w := newBesideWorld(t)
 		w.other.marked.Store(true)
+		w.other.background.Store(true)
 		rq := w.artifact("file")
 		rq.Kind = Metadata
 		done := make(chan struct{})
@@ -408,4 +465,52 @@ func TestR_REPO_026_APartWaitsForAHolderThatGoesOn(t *testing.T) {
 		within(t, "the document's fetch", 5*time.Second, done)
 		w.ends(t, 1, bypassWaitTimeout)
 	})
+
+	// behind begins a client's request for a part, or for the whole file, behind a background fetch that knows of the client.
+	behind := func(t *testing.T, whole bool) (*besideWorld, <-chan flightResult) {
+		t.Helper()
+		w := newBesideWorld(t)
+		w.other.marked.Store(true)
+		w.other.background.Store(true)
+		if whole {
+			_, results := w.client(w.artifact("file"))
+			return w, results
+		}
+		return w, w.part(context.Background())
+	}
+	for name, whole := range map[string]bool{"a part": false, "a whole download": true} {
+		t.Run("R-REPO-078 "+name+" waits past the bound for a background fetch that lets it wait", func(t *testing.T) {
+			w, results := behind(t, whole)
+			w.reachesBound(t)
+			w.reachesBound(t)
+			w.waiting(t, 3)
+			w.storesElsewhere(t)
+			w.other.released <- kv.OutcomeStored
+			w.servedFromTheHolder(t, results)
+		})
+	}
+	t.Run("R-REPO-078 what was stored while that lock stands is served when the bound ends", func(t *testing.T) {
+		w, results := behind(t, false)
+		w.waiting(t, 1)
+		w.storesElsewhere(t)
+		w.reachesBound(t)
+		w.servedFromTheHolder(t, results)
+	})
+	t.Run("R-REPO-078 a background holder that failed past the bound lets it take the lock and fetch", func(t *testing.T) {
+		w, results := behind(t, false)
+		w.reachesBound(t)
+		w.waiting(t, 2)
+		w.other.released <- kv.OutcomeFailed
+		isStored(t, "the part's answer", results)
+		w.ends(t, 1, "")
+	})
+}
+
+// servedFromTheHolder checks that a request got what the other replica left, and that nothing was fetched.
+func (w *besideWorld) servedFromTheHolder(t *testing.T, results <-chan flightResult) {
+	t.Helper()
+	if res := within(t, "the answer", 5*time.Second, results); !res.negative {
+		t.Fatalf("the answer: %+v, want what the holder left", res)
+	}
+	w.ends(t, 0, "")
 }

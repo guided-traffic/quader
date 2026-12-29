@@ -191,6 +191,9 @@ type CountingReader struct {
 	pace *Pace
 }
 
+// Paced reports whether the caller's rate paces the reads; it no longer does once the body has ended.
+func (cr *CountingReader) Paced() bool { return cr != nil && cr.pace != nil }
+
 func (cr *CountingReader) Read(p []byte) (int, error) {
 	if cr.pace != nil && len(p) > PaceChunk {
 		p = p[:PaceChunk]

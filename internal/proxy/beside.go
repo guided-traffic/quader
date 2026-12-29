@@ -8,7 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cluster/kv"
 )
 
-// A client's fetch that will outlast the wait of another replica says so on its flight lock, and a flight there follows it
+// A client's fetch that will outlast the wait of another replica says so on its flight lock, and a whole download there fetches beside it
 // (R-REPO-026, Q-REPO-85320). The fetching process alone knows how far it is and how fast; no byte passes between replicas.
 //
 //	holder: rest at its pace + settling > proxy.fetch_wait_timeout_seconds, or the upstream fell silent ──▶ marks its lock, once
@@ -16,13 +16,13 @@ import (
 //	waiter: lock marked? ──no──▶ waits, at most proxy.fetch_wait_timeout_seconds
 //	             │yes
 //	             ├── a client asks for the whole file and would read it as it comes ──▶ fetches beside the holder
-//	             └── every other ──▶ waits for the holder as long as the mark stands
+//	             └── every other ──▶ as without the mark: waits at most the bound, then fetches
 
 // errBeside ends the wait for a holder that goes on, where a client streams a fetch of its own.
 var errBeside = errors.New("proxy: the holder's fetch goes on, and a client reads one beside it as it comes")
 
 // announceLong asks, from [paceFloor] on and every half [paceWindow], whether the fetch of a client's flight outlasts the wait of another
-// replica, and marks the flight's lock when it does. The mark is not taken back: a fetch that speeds up is waited for all the same.
+// replica, and marks the flight's lock when it does. The mark is not taken back: a fetch that speeds up has one beside it all the same.
 func (e *Engine) announceLong(fl *flight, t *transfer) {
 	fl.mu.Lock()
 	defer fl.mu.Unlock()

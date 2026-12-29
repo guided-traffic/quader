@@ -9027,13 +9027,26 @@ No integration, client or end-to-end case. With 25 formats nothing grows: the jo
 
 ## 475. What a second replica's following of a fetch adds (SRF-RANGEOTHERREPLICA-1, 2026-12-29)
 
-A replica whose fetch outlasts the wait of another says so on its flight lock, and the other follows it (repositories-and-proxy.md
-Q-REPO-85320). Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+A replica whose fetch outlasts the wait of another says so on its flight lock, and a whole download there fetches beside it
+(repositories-and-proxy.md Q-REPO-85320). Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Unit, `internal/proxy` | three tests of `beside_test.go`, on a clock and a timer of the test | 0.2 s in all | at most 80 KiB a body | none measurable |
 | Unit, `internal/cluster/kv` | one test of `valkey_flight_test.go`, on the manual clock | 0.1 s | none | none measurable |
 | Integration, `proxy` | one test of `largefiles_test.go`: two replicas, a wait bound of 1 s | 3.5 s | two files of 256 KiB, one fetched twice | `integration (proxy)` that much |
+
+No client and no end-to-end case. With 25 formats nothing grows: the engine is tested once.
+
+## 476. What keeping the wait bound beside a fetch that goes on adds (SRF-HOLDERPACE-1, 2026-12-29)
+
+Only a whole download follows the mark of a client's fetch on another replica; every other request keeps the wait bound
+(repositories-and-proxy.md Q-REPO-85320). Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/proxy` | eight cases more in `beside_test.go`, and one test of three cases in `takeover_wait_test.go` | 0.2 s in all, 0.5 s with the race detector | at most 80 KiB a body, three staged bodies of 8 MiB in memory | none measurable |
+| Unit, `internal/cluster/kv` | one test of `valkey_flight_test.go`, on the manual clock | 0.03 s | none | none measurable |
+| Integration, `proxy` | the test of section 475, its second file staged now | 2.9 to 5.5 s in place of 3.5 s | 256 KiB and 5 MiB, each fetched twice | `integration (proxy)`: at most 2 s |
 
 No client and no end-to-end case. With 25 formats nothing grows: the engine is tested once.

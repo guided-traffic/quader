@@ -91,13 +91,13 @@ and through a virtual repository the member that stores the artifact decides.
 
 A `502` can be Quader's own: the upstream's file breaks a rule of its format, is above a limit or does not match its digest. The
 message says which, and the tab **Downloads** lists the fetch with the origin **Client** ([Downloads into a remote's
-cache](../administer/remote-downloads.md#the-tab-downloads)). Clients ask again, so Quader repeats the answer for five minutes without
-a new download, and says how long that lasts. A file whose digest did not match is downloaded twice first.
+cache](../administer/remote-downloads.md#the-tab-downloads)). Quader repeats the answer for five minutes without a new
+download. A file whose digest did not match is downloaded twice first.
 
 | To ask the upstream sooner | Who |
 |---|---|
-| **Retry** at the row of the tab **Downloads** | Whoever could fetch the version; Maintainers and Owners |
-| Change the setting that refused it, such as **Largest file in bytes** | The project's Owner, holders of `repositories:write-config` |
+| **Retry** at its row in **Downloads** | Whoever could fetch the version; Maintainers and Owners |
+| Change the refusing setting, such as **Largest file in bytes** | The project's Owner, holders of `repositories:write-config` |
 | **Invalidate cache** with the misses | Holders of `manage` on the repository |
 
 ## A first download waits
@@ -106,7 +106,8 @@ Clients receive a file while a remote fetches it, its end after the checks. They
 
 - up to 64 KiB, or behind a strict malware or signature gate;
 - above 16 MiB, in most formats, and asked for 256 MiB behind the fetch;
-- a part, or short, and fetched by another replica.
+- being fetched by another replica, up to 2 minutes (`proxy.fetch_wait_timeout_seconds`): then this replica fetches too. Whole
+  downloads do not wait for a longer fetch.
 
 ## Raise a log level for a while
 

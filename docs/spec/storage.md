@@ -899,7 +899,8 @@ flowchart LR
 - **A cut fill is continued** ([Q-STOR-851](#q-stor-851--a-cut-staged-fill-keeps-its-stage-and-the-next-fill-of-its-item-continues-it),
   [ADR-894](../decisions.md#adr-894--a-cut-staged-fill-keeps-its-stage-and-the-next-fill-continues-it)). A drain, a killed replica, a
   pre-emption, the end of an attempt's time and a broken connection cost at most the part in flight, 16 MiB by default. The next fill of
-  the item on any replica, a client's, the download queue's or a mirror pass's, goes on behind the last recorded part:
+  the item on any replica, a client's, the download queue's or a mirror pass's, goes on behind the last recorded part; a fetch beside a
+  running one ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-026 step 4) starts at the first byte and continues none:
 
   ```mermaid
   flowchart LR

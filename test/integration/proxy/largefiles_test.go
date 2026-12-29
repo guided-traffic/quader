@@ -5,6 +5,7 @@ package proxy
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"errors"
 	"io"
@@ -245,23 +246,30 @@ func TestR_REPO_078_ARangeOfAFileAWorkerDownloadsWaitsForTheDownload(t *testing.
 	}
 }
 
-// R-REPO-026 across two replicas (Q-REPO-85320): replica a fetches two files for its clients, and the upstream holds the second half of
-// each. a says on both flight locks that it goes on. On replica b a request for a part of the first file waits past
-// proxy.fetch_wait_timeout_seconds (1 s here) and is served from the store, with one download; one for the whole second file is answered
-// from b's own fetch while a's is still held. As above, a lock not renewed for a second costs one download more, and the test says so.
-// Twice 256 KiB, about 2 s.
+// R-REPO-026 across two replicas (Q-REPO-85320): replica a fetches two files for its clients, a spooled one of 256 KiB and one of a part
+// and 1 KiB that it stages, and the upstream holds the end of each. a says on both flight locks that it goes on. On replica b, while a's
+// fetches are held, a request for a part of the first file is answered from b's own fetch once proxy.fetch_wait_timeout_seconds (1 s here)
+// has ended, and one for the whole second file from b's own fetch beside a's, without a look at the stage a fills: that would last until a
+// renews its claim or gives it back. Both fills of the staged file end, with one item and nothing staged.
 func TestR_REPO_026_AnotherReplicaFollowsAFetchThatGoesOn(t *testing.T) {
+	const (
+		ranged, whole = "pkg/goeson/-/goeson-1.tgz", "pkg/goeson/-/goeson-2.tgz"
+		atOnce        = 10 * time.Second // a look at the stage lasts longer
+	)
 	e := newEnv(t)
 	up := e.upstream()
-	const ranged, whole = "pkg/goeson/-/goeson-1.tgz", "pkg/goeson/-/goeson-2.tgz"
-	body := bytes.Repeat([]byte("0123456789abcdef"), 16*1024)
+	body := make([]byte, stagedPart+1<<10)
+	_, _ = rand.Read(body)
+	bodies := map[string][]byte{ranged: body[:256<<10], whole: body}
 	rest := make(chan struct{})
-	for _, path := range []string{ranged, whole} {
+	for path, sent := range map[string]int{ranged: 128 << 10, whole: stagedPart + 512} {
 		var asked atomic.Int64
+		file := bodies[path]
 		up.Set("/"+path, proxytest.Route{Handler: func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+			w.Header().Set("Content-Length", strconv.Itoa(len(file)))
+			w.Header().Set("ETag", `"v1"`) // without one no fill goes on behind a stage, and none looks at it for long
 			first := asked.Add(1) == 1
-			_, _ = w.Write(body[:len(body)/2])
+			_, _ = w.Write(file[:sent])
 			if first {
 				w.(http.Flusher).Flush()
 				select {
@@ -270,66 +278,79 @@ func TestR_REPO_026_AnotherReplicaFollowsAFetchThatGoesOn(t *testing.T) {
 					return
 				}
 			}
-			_, _ = w.Write(body[len(body)/2:])
+			_, _ = w.Write(file[sent:])
 		}})
 	}
-	rem := e.remote("goeson", up)
+	rem := e.remote("goeson", up, fiftyGB)
 	bound := func(p *config.Proxy) { p.FetchWaitTimeoutSeconds = 1 }
 	flights := &watchedFlights{}
-	a := e.newReplica("a", replicaOpts{proxy: bound})
-	b := e.newReplica("b", replicaOpts{proxy: bound, flights: func(l kv.FlightLock) kv.FlightLock { flights.FlightLock = l; return flights }})
-	check := func(who string, s served) {
+	a := e.newReplica("a", replicaOpts{stager: true, storage: staging, proxy: bound})
+	b := e.newReplica("b", replicaOpts{stager: true, storage: staging, proxy: bound, flights: func(l kv.FlightLock) kv.FlightLock {
+		flights.FlightLock = l
+		return flights
+	}})
+	check := func(who string, s served, status int, want []byte) {
 		t.Helper()
-		if s.err != nil || s.status != http.StatusOK || !bytes.Equal(s.body, body) {
-			t.Fatalf("%s: %v, %d, %d bytes", who, s.err, s.status, len(s.body))
+		if s.err != nil || s.status != status || !bytes.Equal(s.body, want) {
+			t.Fatalf("%s: %v, %d, %d of %d bytes", who, s.err, s.status, len(s.body), len(want))
 		}
 	}
-	held := make(chan served, 2)
-	admin := e.valkeyAdmin(a)
-	for _, path := range []string{ranged, whole} {
-		go func() { held <- a.artifact(rem, path) }()
+	type answer struct {
+		path string
+		served
 	}
-	for _, path := range []string{ranged, whole} {
+	held := make(chan answer, 2)
+	admin := e.valkeyAdmin(a)
+	for path := range bodies {
+		go func() { held <- answer{path, a.artifact(rem, path)} }()
+	}
+	for path := range bodies {
 		waitFor(t, "replica a to say that its fetch goes on", slotsBound, func() bool {
 			token, ok := getKey(t, admin, e.lockKey(rem, path, ""))
 			return ok && strings.HasSuffix(token, ".watched")
 		})
 	}
+	waitFor(t, "replica a's first part to be staged", slotsBound, func() bool { _, received := e.stages(); return received == stagedPart })
 
 	part := make(chan served, 1)
 	go func() { part <- b.artifactWith(rem, http.MethodGet, ranged, http.Header{"Range": {"bytes=16-31"}}) }()
-	waitFor(t, "the part's wait to go on past the bound", slotsBound, func() bool { return flights.n.Load() > 0 })
-	check("the whole file on replica b, while replica a's fetch is held", b.artifact(rem, whole))
-	if n := b.metric("quader_flight_lock_bypass_total", "reason", "holder_long"); n != 1 {
-		t.Fatalf("%v fetches began beside replica a's, want one (%s)", n, bypasses(b))
+	began := time.Now()
+	check("the whole file on replica b, while replica a's fetch is held", b.artifact(rem, whole), http.StatusOK, body)
+	if took := time.Since(began); took > atOnce {
+		t.Fatalf("the whole file on replica b took %s, want less than %s (%s)", took, atOnce, bypasses(b))
+	} else {
+		t.Logf("the whole file on replica b took %s", took)
 	}
-	most := 1
+	check("the part on replica b, while replica a's fetch is held", <-part, http.StatusPartialContent, body[16:32])
 	if flights.taken.Load() > 0 || b.metric("quader_flight_lock_bypass_total", "reason", "valkey_unavailable") > 0 {
-		most = 2
+		// A lock that was not renewed for a second, or a call given up on: b fetched with the lock, or without asking for it.
 		t.Logf("replica b took a flight %d times; %s", flights.taken.Load(), bypasses(b))
-	}
-	if most == 1 {
-		select {
-		case s := <-part:
-			t.Fatalf("the part was answered %d with %d bytes before the file was stored", s.status, len(s.body))
-		default:
+	} else {
+		for _, reason := range []string{"holder_long", "wait_timeout"} {
+			if n := b.metric("quader_flight_lock_bypass_total", "reason", reason); n != 1 {
+				t.Errorf("replica b fetched %v times for %s, want once (%s)", n, reason, bypasses(b))
+			}
 		}
 	}
+	select {
+	case s := <-held:
+		t.Fatalf("a client of replica a was answered %d with %d bytes of %s while the upstream held the file", s.status, len(s.body), s.path)
+	default:
+	}
 	close(rest)
-	for range 2 {
-		check("a client of replica a", <-held)
+	for range bodies {
+		s := <-held
+		check("replica a's client of "+s.path, s.served, http.StatusOK, bodies[s.path])
 	}
-	// The rig's serve point answers the stored item whole; the range is cut out of it by the host's (internal/api/edge).
-	check("the part", <-part)
-	if flights.taken.Load() > 0 {
-		most = 2
+	for path := range bodies {
+		if n := up.Count("GET", "/"+path); n != 2 {
+			t.Errorf("the upstream saw %d downloads of %s, want one for each replica (%s)", n, path, bypasses(b))
+		}
 	}
-	if n := up.Count("GET", "/"+ranged); n > most {
-		t.Fatalf("the upstream saw %d downloads of the file a part was asked of, want replica a's alone (%s)", n, bypasses(b))
+	if n := e.number("SELECT count(*) FROM items WHERE kind = 'file'"); n != 2 {
+		t.Errorf("%d items are stored, want one of each file", n)
 	}
-	if n := up.Count("GET", "/"+whole); n != 2 {
-		t.Fatalf("the upstream saw %d downloads of the file both replicas were asked for whole, want two", n)
-	}
+	e.nothingStaged(t)
 }
 
 // A client that waits for a worker's almost finished download is not held by the worker's death (Q-REPO-732): the worker shortened its

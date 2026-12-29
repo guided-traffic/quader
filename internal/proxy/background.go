@@ -276,9 +276,18 @@ func (e *Engine) raiseTakeover(ctx context.Context, f kv.FlightKey, rq Request, 
 	}
 }
 
-// watched says that the holder of a flight answers for a client's wait: a background fetch let the client wait and goes on while it moves
-// (Q-REPO-734), or a client's fetch said that it goes on ([Engine.announceLong]). The wait then goes on past
-// proxy.fetch_wait_timeout_seconds, which would fetch the whole file beside it.
+// waitsOn says that the holder of a flight answers for a client's wait: a background fetch that let the client wait and goes on while it
+// moves (Q-REPO-734). The wait then goes on past proxy.fetch_wait_timeout_seconds, which would fetch the whole file beside it. A client's
+// holder never lengthens a wait: [Engine.lookBeside] reads its mark.
+func (e *Engine) waitsOn(ctx context.Context, f kv.FlightKey) bool {
+	if !e.watched(ctx, f) {
+		return false
+	}
+	bg, err := e.o.Flights.HeldInBackground(ctx, f)
+	return err == nil && bg
+}
+
+// watched says that the lock of a flight carries its holder's mark, a background fetch's or a client's.
 func (e *Engine) watched(ctx context.Context, f kv.FlightKey) bool {
 	ok, err := e.o.Flights.Watched(ctx, f)
 	return err == nil && ok

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -18,12 +19,14 @@ type oneStage struct {
 	Stager
 	found             []uploads.Stage
 	dropped, released int
+	asked             atomic.Int64
 }
 
 func (*oneStage) PartSize() int64            { return minPart }
 func (*oneStage) StageMaxAge() time.Duration { return 20 * time.Hour }
 
 func (s *oneStage) FindStages(context.Context, int64, string) ([]uploads.Stage, error) {
+	s.asked.Add(1)
 	st := s.found[0]
 	if len(s.found) > 1 {
 		s.found = s.found[1:]

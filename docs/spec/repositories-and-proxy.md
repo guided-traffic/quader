@@ -3866,32 +3866,38 @@ PostgreSQL advisory lock. The protocol:
    again (the holder failed, or its lock expired). Without the negative-entry check, every waiting
    replica would ask the upstream once more, one after another, for a path the holder just found
    missing. With `notFoundTtlSeconds: 0` nothing records the miss, and that is what happens.
-   - Waiting is bounded by `proxy.fetch_wait_timeout_seconds`, unless the holder says that it goes on (below). When the bound ends without a valid
+   - Waiting is bounded by `proxy.fetch_wait_timeout_seconds`. Two waits end otherwise: a request for the whole artifact fetches earlier,
+     beside a holder that says that it goes on (below); and a client that a background fetch lets wait waits on while that fetch's lock
+     carries its marks (R-REPO-078 rule 1, Q-REPO-734), looking at the entry each time the bound ends. When the bound ends without a valid
      entry, the leader fetches without the cross-replica lock instead of failing, counted in
      `quader_flight_lock_bypass_total{reason="wait_timeout"}`. Before it does, and before it fetches because Valkey gave the wait
      up, it repeats the checks once more: the holder may have stored the entry and released the flight in the moment the wait ended,
      and then the entry is served and no bypass is counted
      (`TestR_REPO_026_AWaitThatEndsAsTheHolderStoresFetchesNothing`, `internal/proxy`).
-   - **The holder says that it goes on** ([Q-REPO-85320](#q-repo-85320--the-holder-of-a-flight-says-when-its-fetch-outlasts-the-wait-and-a-waiter-follows-it)).
+   - **The holder says that it goes on** ([Q-REPO-85320](#q-repo-85320--the-holder-of-a-flight-says-when-its-fetch-outlasts-the-wait-and-a-whole-download-on-another-replica-fetches-beside-it)).
      A client's fetch of an artifact marks its lock, once and for good, when what is left at the pace of its last second and the time to
      store the file exceed `proxy.fetch_wait_timeout_seconds`, or when its upstream has sent nothing for a second. A file without an
-     announced length is never marked. No byte passes between replicas.
-   - **The waiter follows it.** It reads the mark when it begins to wait and every 2 s:
+     announced length is never marked. No byte passes between replicas. The pace is the fetch's as it runs, which for a staged file is also
+     its first client's ([H-5145](#h-5145--the-first-client-of-a-staged-fill-paces-it)); the mark lengthens no wait.
+   - **A whole download fetches beside it.** A waiting flight with a client that asks for the whole artifact and would read it as it arrives
+     reads the mark when it begins to wait and every 2 s:
 
-     | The waiting flight | While the holder's mark stands |
+     | The waiting flight | Beside a client's holder whose mark stands |
      |---|---|
-     | has a client that asks for the whole artifact and would read it as it arrives | repeats the checks and fetches beside the holder, without the lock (`reason="holder_long"`) |
-     | has only others: a part, a client held until the file is stored, a background fetch | waits past the bound, until the holder releases the lock or the lock expires, 1 s after its last renewal |
-     | is for a document | keeps the bound |
+     | has a client that asks for the whole artifact and would read it as it arrives | repeats the checks and fetches the artifact from its first byte, without the lock (`reason="holder_long"`). It continues no stage ([storage.md](storage.md) R-STOR-118): the holder's fill is running |
+     | has only others: a part, a client held until the file is stored, a background fetch; or is for a document | keeps the bound, and fetches when it ends (`wait_timeout`); for a staged file that fetch first waits for the stage's writer, as every later fill of a stage does ([storage.md](storage.md) R-STOR-118) |
    - For expired metadata, the refresh timeout of R-REPO-027 ends the client's wait earlier: the
      client is served the stale entry. The flight keeps waiting, detached like a fetch, until
      `proxy.fetch_wait_timeout_seconds`, and then refreshes without the lock (`wait_timeout`). A
      slow refresh that another replica holds is therefore not duplicated within that bound, and a
      held lock cannot keep a document stale beyond it.
    - A lock that is held too long, or written by someone else ([architecture.md](architecture.md)
-     H-49), can therefore delay a fetch or a refresh by at most `proxy.fetch_wait_timeout_seconds`,
-     never fail a request. A lock that carries the holder's mark is waited for as long as it stands, by a request for an artifact that
-     would gain nothing from a fetch of its own.
+     H-49), can therefore delay a fetch or a refresh, by at most `proxy.fetch_wait_timeout_seconds`, and answers none with an error. The
+     one wait past the bound is for a lock whose value carries the marks of a background fetch that lets a client wait (Q-REPO-734): a
+     request for an artifact waits for it while the key stands with that value. It ends with the holder's release, with the key, with
+     another holder's lock, with what the checks answer at the bound's next end (a stored entry, a negative entry, a remembered refusal,
+     an open circuit), with a Valkey that cannot be asked (the request then fetches), with the replica's drain and with the flight's last
+     client. A document keeps the bound.
 5. **Commit and release.** The blob is committed through [storage.md](storage.md); the entry upsert
    runs in one short transaction, the cache-fill transaction, which also writes the populate audit
    event (below). The upsert keeps an entry with a later `fetched_at` unless the format's `OnFill`
@@ -4077,10 +4083,11 @@ Acceptance criteria (two replicas, counting stub upstream that delays every resp
   file is fetched and stored and the slot is given back; the first client then gets the whole file.
 - Integration (`proxy`, `TestR_REPO_026_AFileIsReadThroughTheHostWhileItArrives`): through the format host, a part and a second, whole
   request are answered while the upstream's body is open; the upstream is asked once and one item is stored.
-- Integration (`proxy`, `TestR_REPO_026_AnotherReplicaFollowsAFetchThatGoesOn`): one replica fetches two files whose upstream stands still.
-  On another, a part of the first is unanswered past the bound and is then served from the store, with one upstream `GET`; a request for
-  the whole second file is answered from a fetch of its own before the bound, with two. Unit: `TestR_REPO_026_AHolderSaysWhenItsFetchOutlastsTheWait`,
-  `TestR_REPO_026_AWholeDownloadFetchesBesideAHolderThatGoesOn`, `TestR_REPO_026_APartWaitsForAHolderThatGoesOn` (`internal/proxy`),
+- Integration (`proxy`, `TestR_REPO_026_AnotherReplicaFollowsAFetchThatGoesOn`): one replica fetches two files whose upstream stands still,
+  one of them staged. On another, a part of the first is answered from that replica's own fetch once the bound has ended, with two upstream
+  `GET`s; a request for the whole second file is answered from a fetch of its own while the first is held, with two, and nothing stays
+  staged. Unit: `TestR_REPO_026_AHolderSaysWhenItsFetchOutlastsTheWait`, `TestR_REPO_026_AWholeDownloadFetchesBesideAHolderThatGoesOn`,
+  `TestR_REPO_026_APartKeepsTheBoundBesideAHolderThatGoesOn` (`internal/proxy`),
   `TestR_REPO_026_TheMarkOfAShortenedLockIsReadForEveryHolder` (`internal/cluster/kv`).
 - A test over `internal/proxy` fails on an import of the Valkey client and on any `pg_advisory*` or
   `pg_try_advisory*` call; the proxy reaches the lock only through `kv.FlightLock`.
@@ -7065,7 +7072,8 @@ Rules:
 
 - **Valkey grants nothing.** This page reads two kinds of value from Valkey: negative entries, which
   can only make a remote path answer 404 for their checked lifetime, and flight locks, which can
-  only delay a fetch or a refresh, by at most `proxy.fetch_wait_timeout_seconds` unless the lock carries its holder's mark; a client that
+  only delay a fetch or a refresh: by at most `proxy.fetch_wait_timeout_seconds`, or an artifact's for as long as the lock carries the marks of
+  a background fetch that lets a client wait (R-REPO-026 step 4); a client that
   asked for expired metadata is served the stale copy meanwhile (R-REPO-026 step 4). No value read from
   Valkey admits a write, grants access or is served to a client (R-ARCH-030); R-REPO-048 therefore
   ignores negative entries.
@@ -7525,7 +7533,7 @@ MVP and P1 entries of the covered catalog pages that this page does not specify:
 - **Valkey grants nothing on this page.** The proxy reads negative entries and flight locks from
   Valkey. A negative entry can only make a remote path answer 404, and a flight lock can only delay
   a fetch or a metadata refresh until `proxy.fetch_wait_timeout_seconds`, after which the replica
-  fetches without it, or an artifact's as long as the lock carries its holder's mark; meanwhile expired metadata is served stale, so a held lock cannot freeze a
+  fetches without it, or an artifact's for as long as the lock carries the marks of a background fetch that lets a client wait; meanwhile expired metadata is served stale, so a held lock cannot freeze a
   package list (R-REPO-026, R-REPO-028). Cache entries, stale copies and merged documents come from PostgreSQL,
   S3 or the replica's own memory. The shadowing check ignores negative entries, so a forged entry
   cannot let a `deploy` holder shadow a public package (R-REPO-048). What remains is the denial of
@@ -16168,7 +16176,8 @@ transfer of 100 s would be kept in its last 2 %.
   timeout, 10 s. 5 s would keep 100 MiB in half of its moments instead of none at 40 MiB/s, and leave half of that timeout.
 - **The pace** is that of the last half to whole second, the request's wait for its answer included, and never read over less than 250 ms:
   an answer begins with a burst.
-- **The time to store** is learned per format on each replica from files of 8 MiB and more; 40 MiB/s is assumed before the first.
+- **The time to store** is learned per format on each replica from files of 8 MiB and more whose fetch wrote to no client's stream and was not
+  paced by its caller's rate; 40 MiB/s is assumed before the first.
 - No setting: nobody can tell a better number than the timeouts of the clients.
 
 **Applied in the spec:** R-REPO-078 rule 1, R-REPO-026.
@@ -16256,8 +16265,9 @@ How a waiter learns that it may go on waiting:
 | (f) No bound for a held client | Nothing to read | A lost signal makes a client wait for a fetch that nobody watches |
 
 **Choice:** (a) and (d). A payload that is no key of a flight of the process, marked or not, does nothing. Neither does a batch without
-payloads: no replica raises one, and it used to cut every background fetch of the process. The mark of (d) is read for a client's holder
-too, which sets it unasked ([Q-REPO-85320](#q-repo-85320--the-holder-of-a-flight-says-when-its-fetch-outlasts-the-wait-and-a-waiter-follows-it)).
+payloads: no replica raises one, and it used to cut every background fetch of the process. A client's holder sets the same mark
+unasked ([Q-REPO-85320](#q-repo-85320--the-holder-of-a-flight-says-when-its-fetch-outlasts-the-wait-and-a-whole-download-on-another-replica-fetches-beside-it));
+a waiter reads it there to fetch earlier, never to wait on.
 **Applied in the spec:** R-REPO-078 rule 1;
 [architecture.md](architecture.md) R-ARCH-018, R-ARCH-033; [isolation-and-coordination.md](../security/isolation-and-coordination.md).
 
@@ -17720,12 +17730,13 @@ larger spool; a reader that was in the window when its file was stored counts `r
 
 **Applied in the spec:** R-REPO-026, H-2927; [storage.md](storage.md) R-STOR-004, R-STOR-118.
 
-### Q-REPO-85320 · The holder of a flight says when its fetch outlasts the wait, and a waiter follows it
+### Q-REPO-85320 · The holder of a flight says when its fetch outlasts the wait, and a whole download on another replica fetches beside it
 
 Status: **Decided by the development agent on 2026-12-29** (package SRF-RANGEOTHERREPLICA-1) — selected from the options below; it stands
-until the owner objects. **Built:** `announceLong` and `lookBeside` of [beside.go](../../internal/proxy/beside.go), `lead` and `waitOnce`
-of [flight.go](../../internal/proxy/flight.go), `Watched` of [valkey_flight.go](../../internal/cluster/kv/valkey_flight.go). Tests: the
-acceptance criteria of R-REPO-026.
+until the owner objects. Narrowed the same day (package SRF-HOLDERPACE-1): a request that is not a whole download keeps the bound.
+**Built:** `announceLong` and `lookBeside` of [beside.go](../../internal/proxy/beside.go), `lead` and `waitOnce` of
+[flight.go](../../internal/proxy/flight.go), `resume` of [resume.go](../../internal/proxy/resume.go), `Watched` of
+[valkey_flight.go](../../internal/cluster/kv/valkey_flight.go). Tests: the acceptance criteria of R-REPO-026.
 
 Context: a request that reaches another replica than the one that fetches waited until `proxy.fetch_wait_timeout_seconds` ended and then
 fetched the whole file again. For a short transfer the wait is right. For a long one it ended in a second transfer anyway.
@@ -17738,7 +17749,7 @@ What a request on another replica does:
 | (b) It asks the first replica for the stream | Everything the first replica's own clients get | Replicas never talk to each other ([architecture.md](architecture.md) R-ARCH-002, [ADR-153](../decisions.md#adr-153--quader-is-cut-into-task-areas-roles-of-one-binary-network-seams-only-at-trust-or-load-boundaries)): it needs addresses, an identity per replica and a protocol between versions |
 | (c) It always fetches at once | Bytes at once | Ends the collapse across replicas, also where the wait is short |
 | (d) It is redirected to the first replica | One transfer | There is no address to send it to |
-| (e) The holder says that its fetch goes on; a whole download then fetches beside it, every other request waits for it (chosen) | A whole download starts at once; a part starts no second transfer; short transfers stay as they were | A part gets no byte before the file is stored (H-2928) |
+| (e) The holder says that its fetch goes on, and a whole download then fetches beside it (chosen) | A whole download starts at once; short transfers stay as they were | A part still starts a second transfer when the bound ends (H-2927) |
 
 Which request fetches beside:
 
@@ -17748,11 +17759,19 @@ Which request fetches beside:
 | (b) Every request that reads a file while it arrives, a part included | One rule with the take-over's | A part far into the file starts a transfer that reaches it no sooner |
 | (c) By the part's first byte against the holder's progress | Exact | The holder has to learn every waiter's range and answer it |
 
+What every other request does beside a holder that goes on:
+
+| Option | For | Against |
+|---|---|---|
+| (a) It keeps the bound and then fetches for itself (chosen) | The wait has Quader's bound whatever paces the holder's fetch | A second whole transfer where the holder would have stored the file first |
+| (b) It waits for the holder as long as the mark stands | No second transfer | A staged file's fetch runs at its first client's pace (H-5145), and any fetch at its caller's rate ([usage-and-limits.md](usage-and-limits.md) R-LIM-023): the wait would have no bound of Quader's |
+| (c) It waits where the holder says that nothing of its own request paces the fetch | No second transfer where the wait is as good as a fetch | A second mark, and a holder that judges its own pace; weighed again once a staged fill no longer waits for its first client |
+
 When the holder says so:
 
 | Option | For | Against |
 |---|---|---|
-| (a) When the rest and the storing outlast `proxy.fetch_wait_timeout_seconds` (chosen) | A second fetch starts only where the wait would have ended in one; one setting | A transfer that ends within the bound is waited for without a byte |
+| (a) When the rest at the fetch's present pace and the storing outlast `proxy.fetch_wait_timeout_seconds`, or the upstream is silent for a second (chosen) | The bound stays the one setting; a transfer that ends within it is waited for | The estimate is an early one and is not taken back: a fetch that speeds up has a second one beside it all the same |
 | (b) When they outlast the 2 s of Q-REPO-731 | No long wait | Only small files would be collapsed across replicas |
 | (c) After a bound of its own | Tunable | A second setting for one question |
 
@@ -17766,12 +17785,14 @@ How the waiter learns it:
 
 **Choice:** (e), and (a) of each other table. The holder alone knows how far its fetch is and how fast.
 
-- **The mark is not taken back.** A fetch that speeds up is waited for all the same, or has one beside it.
+- **The mark is not taken back.** A fetch that speeds up has one beside it all the same.
 - **A background holder** is taken over or waited for as before (R-REPO-078 rule 1): nothing is fetched beside it.
 - **A document** keeps the bound: its client has the stale copy, and the refresh is short.
-- **A client that leaves** takes its wish along: a flight left with parts alone waits again.
+- **A client that leaves** takes its wish along: a flight left with parts alone keeps the bound.
+- **A fetch beside the holder continues no stage** ([storage.md](storage.md) R-STOR-118): its client is to read the file from the first byte,
+  and the lock says that the other fill runs.
 
-**Applied in the spec:** R-REPO-026, R-REPO-047, Q-REPO-92, Q-REPO-734, H-2927, H-2928; [architecture.md](architecture.md) R-ARCH-033, H-49;
+**Applied in the spec:** R-REPO-026, R-REPO-047, Q-REPO-92, Q-REPO-731, Q-REPO-734, H-2927, H-5145; [storage.md](storage.md) R-STOR-118; [architecture.md](architecture.md) R-ARCH-033, H-49;
 [operations-and-observability.md](operations-and-observability.md) R-OPS-008, R-OPS-011.
 
 ## What this does not cover
@@ -17939,7 +17960,7 @@ every format:
 
 | The client | Waits |
 |---|---|
-| asks another replica than the one that fetches | for the stored entry. No byte of the fetch reaches another replica: replicas share no connection ([architecture.md](architecture.md) R-ARCH-002), and the arriving bytes lie in the fetching replica's spool or in parts that cannot be read back. It waits at most `proxy.fetch_wait_timeout_seconds` (120 s) and then fetches the whole artifact again, where the holder says nothing. Where the holder says that its fetch goes on (Q-REPO-85320), a request for the whole file fetches it at once beside the first, and every other waits for the holder as long as it runs. Not beside a background fetch whose lock says that it knows of the client (Q-REPO-734) |
+| asks another replica than the one that fetches | for the stored entry. No byte of the fetch reaches another replica: replicas share no connection ([architecture.md](architecture.md) R-ARCH-002), and the arriving bytes lie in the fetching replica's spool or in parts that cannot be read back. It waits at most `proxy.fetch_wait_timeout_seconds` (120 s) and then fetches the whole artifact again. A request for the whole file does so earlier, at its next look at the lock, beside a holder that says that its fetch goes on (Q-REPO-85320). A client that a background fetch lets wait waits on while that fetch's lock says that it knows of the client (Q-REPO-734) |
 | asks for a file that is staged, at a place the fetch has passed by more than `proxy.staged_fills.read_window` (256 MiB), or before the first byte a continued fill fetches itself; or for one announced without a length | for the commit; a reader that had begun is silent until then and goes on from the stored file |
 | asks for a staged file whose window the spool had no room for or took back for a body, or reads one while its caller's own bodies need the caller's share | for the commit |
 | of a fill held from its clients (R-REPO-041) | for the checks and the commit |
@@ -17957,7 +17978,7 @@ Component: the remote request path (R-REPO-025). Subject: a request with `Range`
 file cannot be read while it arrives ([Q-REPO-13400](#q-repo-13400--a-file-is-read-while-it-arrives-by-every-request-of-the-replica-that-fetches-it)).
 Live for every format: a file above one part (`storage.uploads.part_size`, 16 MiB by default) that is staged, for a part the fetch has
 passed by more than the window (`proxy.staged_fills.read_window`) or that begins before a continued fill's first byte (a part that begins
-ahead waits until the fetch reaches it); one without an announced length; a fetch on another replica, which a part waits for until the file is stored; several ranges, or a condition only
+ahead waits until the fetch reaches it); one without an announced length; a fetch on another replica; several ranges, or a condition only
 the stored file answers. The client receives no byte for the whole transfer and the commit. What makes it real: the resume of a large file
 after a fill failed or was cut. R-REPO-078 leaves it as it is: the request waits for a background fetch as long as it moves (rule 1),
 else for its own whole transfer and commit.
@@ -18003,6 +18024,9 @@ it is staged ([storage.md](storage.md) R-STOR-118), and the fetch writes it to i
 | a fetch slot of the replica and one of the repository's share (R-REPO-040), and the upstream connection | the caller's part of both ([H-5150](#h-5150--a-callers-part-of-the-fetch-slots-is-each-replicas-own)); a client that takes no write within a minute is dropped, and the fetch goes on without it |
 | the fill's room among the staged fills (R-STOR-118) | the caller's share of that room |
 | everyone else who asks for the file where the window does not serve them, until its commit ([H-2927](#h-2927--a-client-waits-without-a-byte-for-an-artifact-another-client-is-fetching-or-any-fetch-is-committing)) | the caller's parallel transfers ([usage-and-limits.md](usage-and-limits.md) R-LIM-024) |
+
+A request on another replica waits for such a fetch no longer than `proxy.fetch_wait_timeout_seconds` and then fetches for itself (R-REPO-026
+step 4).
 
 An upstream may end a transfer that slow: the fetch then fails for those who wait, does not count toward the circuit
 ([Q-REPO-31370](#q-repo-31370--a-transfer-its-own-client-slowed-does-not-count-toward-the-circuit)), and the next one continues the stage.

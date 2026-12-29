@@ -70,8 +70,11 @@ func (f *fetcher) mayStage() bool {
 
 // resume looks for the stage of the item, waits for one whose filler may have died, claims it and makes req the request of the rest. A
 // failure of the look-up fetches the whole file: a stage only ever saves work. An error is the end of the fetch's context.
+//
+// A fetch beside another replica's looks for none: the lock says that the other fill runs, and the client reads this one from its first
+// byte, which no continued fill can send it (Q-STOR-856).
 func (f *fetcher) resume(ctx context.Context, req *http.Request) error {
-	if !f.mayStage() {
+	if !f.mayStage() || f.st.beside {
 		return nil
 	}
 	st, ok, err := f.freeStage(ctx, req)
@@ -103,7 +106,8 @@ func (f *fetcher) resume(ctx context.Context, req *http.Request) error {
 
 // freeStage is the item's stage with the most bytes once no fill holds it. A claim that only runs out belongs to a fill whose replica
 // died: the fetch waits for the end of its lease (storage.uploads.writer_lease), never less. A claim that is renewed belongs to a fill
-// that runs, which happens where the flight lock could not be asked: ok is false, and the file is fetched without the stage.
+// that runs, which happens where the flight lock could not be asked or the wait for its holder reached its bound: ok is false, and the
+// file is fetched without the stage.
 func (f *fetcher) freeStage(ctx context.Context, req *http.Request) (st uploads.Stage, ok bool, err error) {
 	left := time.Duration(-1)
 	for {

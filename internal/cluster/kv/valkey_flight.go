@@ -91,7 +91,8 @@ type FlightLock interface {
 	// HeldInBackground reports whether the holder of the flight took it with AcquireBackground; false when nobody holds it.
 	HeldInBackground(ctx context.Context, f FlightKey) (bool, error)
 	// Watched reports whether the holder of the flight shortened its lock ([FlightHold.Shorten]): a background holder that knows of the
-	// client that waits, or a client's whose fetch goes on. It lives as long as the mark is there. False when nobody holds it.
+	// client that waits, or a client's whose fetch goes on. The mark says that its writer renews the key, for a hold of this package that
+	// its process and its Valkey client live; it does not say that the fetch moves. False when nobody holds it.
 	Watched(ctx context.Context, f FlightKey) (bool, error)
 	// Wait returns when the holder publishes an outcome, when the lock is
 	// gone, or when ctx ends. The caller then repeats the proxy's checks and

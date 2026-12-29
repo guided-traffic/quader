@@ -4382,7 +4382,7 @@
         },
         "fetch_wait_timeout_seconds": {
           "default": 120,
-          "description": "How long a request waits for another replica's fetch of the same path before it fetches without the cross-replica lock. A replica whose fetch of a file will take longer says so: a request for the whole file then fetches it at once, any other waits for that replica (R-REPO-026).",
+          "description": "How long a request waits for another replica's fetch of the same path before it fetches without the cross-replica lock. A replica whose fetch of a file will take longer says so, and a request for the whole file then fetches it without waiting for the rest of this time (R-REPO-026).",
           "maximum": 3600,
           "minimum": 1,
           "type": "integer",

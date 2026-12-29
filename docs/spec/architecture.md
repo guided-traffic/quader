@@ -6721,7 +6721,8 @@ func (h *FlightHold) Lost() bool
   extending, counts `quader_flight_lock_lost_total`, and never deletes the other holder's key. A holder that lets a client wait for
   it shortens the TTL to 1 s, renewed every third of it (`Shorten`; [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-732),
   and marks its token with `.watched`, which tells the waiter that its holder knows of it (`Watched`, Q-REPO-734). A client's fetch that
-  outlasts the wait bound does the same unasked (Q-REPO-85320).
+  outlasts the wait bound does the same unasked (Q-REPO-85320): there the mark lets a request for the whole artifact fetch beside it and
+  lengthens no wait.
 - **Release.** After the entry has committed, after an upstream `404` or `410` has been recorded
   as a negative entry, or after the fetch has failed, the hold runs `DELIFEQ <key> <token>` and then
   `PUBLISH quader:<ks>:fill:v1:<f> <stored|failed>`, in that order, so a woken waiter finds the lock gone. A recorded
@@ -22912,8 +22913,10 @@ An attacker who can write under the prefix can:
   entry's checked lifetime ends (`notFoundTtlSeconds`, 30 minutes by default) or an invalidation
   covers it. Repeated writes keep it hidden;
 - hold flight locks, so that collapsed requests wait up to `proxy.fetch_wait_timeout_seconds`
-  before the proxy goes on without the lock. Where the value carries a holder's mark, a request for a whole artifact fetches at once and
-  any other request for an artifact waits as long as the lock stands. For expired metadata the client is served the stale
+  before the proxy goes on without the lock. A value that carries the mark of a client's holder makes a request
+  for the whole artifact that would read it as it arrives fetch without the lock at once, one fetch per replica and artifact. A value that
+  carries the marks of a background holder that lets a client wait is waited for by every request for that artifact while the lock stands;
+  the waiter looks at the entry each time the bound ends. For expired metadata the client is served the stale
   copy meanwhile, and the refresh follows without the lock, so a held lock cannot keep a document
   stale beyond `proxy.fetch_wait_timeout_seconds`
   ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-026 step 4);

@@ -389,7 +389,8 @@ func (b measuredBody) Read(p []byte) (int, error) {
 }
 
 // settling is how long a file takes from its last byte to its commit on this replica, by format and by whether it was staged: the
-// digests, the format's reading of the file and the upload of a spooled one. The zero value is ready.
+// digests, the format's reading of the file and the upload of a spooled one. A fetch that wrote to its client's stream or that its
+// caller's rate paced teaches nothing. The zero value is ready.
 type settling struct {
 	mu      sync.Mutex
 	perByte map[string]float64 // seconds a byte
@@ -457,7 +458,8 @@ func (f *fetcher) measure(resp *http.Response) io.ReadCloser {
 	return measuredBody{ReadCloser: body, t: f.transfer}
 }
 
-// settled records how long the stored file of a measured fetch took from its last byte to now.
+// settled records how long the stored file of a measured fetch took from its last byte to now. Only for a fetch nothing of its leader's
+// paced ([settling]).
 func (f *fetcher) settled() {
 	if _, last := f.transfer.received(); !last.IsZero() {
 		f.e.settling.learn(f.transfer.class, f.transfer.size, f.e.now().Sub(last))

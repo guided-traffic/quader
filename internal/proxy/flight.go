@@ -205,6 +205,9 @@ type reqState struct {
 	// holdsStale says that the client's request has a stored document it may be served when the refresh finds no turn of the remote's pace
 	// (pace.go): the refresh does not wait for one.
 	holdsStale bool
+	// beside says that this request's own fetch runs beside another replica's, whose lock says that it goes on: it looks for no stage
+	// ([fetcher.resume]). Written before the fetch, on the flight's goroutine.
+	beside bool
 }
 
 // fromOthers says that the answer comes from another request's fetch alone: a request that joined a flight and led a later round fetched
@@ -510,8 +513,16 @@ loop:
 		if decided {
 			return res
 		}
-		if stop == bypassWaitTimeout && rq.Kind == Artifact && e.watched(ctx, f) {
-			waitUntil = time.Now().Add(e.o.Config.FetchWaitTimeout()) // the holder answers for the wait; ask it again
+		if stop == bypassWaitTimeout && rq.Kind == Artifact && e.waitsOn(ctx, f) {
+			// The background holder answers for the wait, so it is asked again. The entry is looked at first: another fetch may have
+			// stored it while the lock stands, and the wait itself sees the lock and its outcome alone.
+			if res, ok, err := e.recheck(ctx, rq, st); err != nil {
+				return flightResult{err: err}
+			} else if ok {
+				st.collapsed = true
+				return res
+			}
+			waitUntil = time.Now().Add(e.o.Config.FetchWaitTimeout())
 			continue
 		}
 		if stop != "" {
@@ -542,6 +553,7 @@ loop:
 	if hold == nil {
 		e.m.bypass.WithLabelValues(bypass).Inc()
 	}
+	st.beside = bypass == bypassHolderLong
 	res := e.contained(func() flightResult { return e.fetch(ctx, rq, st, fl) }) // a panic releases the lock as failed
 	if res.stored || res.doc != nil || res.negative || res.unrepaired {
 		outcome = kv.OutcomeStored
