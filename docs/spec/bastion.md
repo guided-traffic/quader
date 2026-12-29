@@ -7361,7 +7361,7 @@ A document of the catalogue is named by a path of this grammar (`iface.Catalogue
 | `packages/<id>/vulnerabilities` | its open findings per version: each version's grade and counts (R-BAS-128) |
 | `packages/<id>/images` | an image's list by content: one entry per manifest, led by its highest tag, the other tags as `aliases` (R-BAS-130) |
 | `packages/<id>/versions/<v>` | a version |
-| `packages/<id>/versions/<v>/readme`, `…/vulnerabilities`, `…/signatures`, `…/contents`, `…/docs` | the version's README, open findings, signatures, contents and docs tree |
+| `packages/<id>/versions/<v>/readme`, `…/vulnerabilities`, `…/signatures`, `…/contents`, `…/docs` | the version's README, open findings, signatures, contents (with the scripts of the package file) and docs tree |
 | `packages/<id>/versions/<v>/docs/entries/<type>/<name>` | an entry of the docs tree |
 | `packages/<id>/versions/<v>/docs/files/<file...>` | a file of the docs tree |
 | `packages/<id>/versions/<v>/provider-docs`, `…/provider-docs/<kind>/<slug>` | a Terraform provider version's documentation index and one of its pages ([formats/terraform.md](formats/terraform.md) R-TF-023; interface version 29, [Q-BAS-584](#q-bas-584--a-terraform-versions-documentation-travels-in-the-catalogue-as-an-ansible-collections-does)) |
@@ -7676,8 +7676,10 @@ The main installation gives the builder, which reads as a caller without a crede
 ([Q-CUR-344](remote-curation.md#q-cur-344--the-address-a-file-was-fetched-from-follows-the-configurations-consumer-view)); the
 row of `upstreamUrl` judges the host of what is left.
 
-The members of a document are written in name order. A Debian package's contents carry no changelog or copyright while `docs` is off; its
-maintainer scripts stay ([formats/debian.md](formats/debian.md) R-DEB-3980).
+The members of a document are written in name order. A Debian package's contents carry no changelog or copyright while `docs` is off. The
+scripts of its package file (`…/scripts` of the main installation, [api-and-ui.md](api-and-ui.md) R-API-029) are the document's member
+`scripts` and stay; a document they would take above its bound is kept without them and named in the version's state. The Bastion's page
+offers the one package file the document is about.
 
 *Built on 2026-11-26 (W-35's P6):* [prepare.go](../../internal/bastionmain/catalogue/prepare.go).
 
@@ -8413,8 +8415,8 @@ The priority is the one of R-BAS-101 to R-BAS-120.
   renders every document again (W-35's D1). A package's fingerprint reads the documentation built for each version (its generator, its
   entries and its bytes), so a rebuild that changes the search words renders the package again; a Terraform version's documentation
   unit reads its provider's set (source, pages, listed and ignored pages, licence and build) and its module's views (Q-BAS-586). The
-  builder's revision is `catalogue/10`; it rose when a version's document got `runs` ([api-and-ui.md](api-and-ui.md) R-UI-221), which no
-  stored fact shows.
+  builder's revision is `catalogue/10`; it rose when a version's document got `runs` ([api-and-ui.md](api-and-ui.md) R-UI-221) and a
+  Debian package's contents got `scripts` in place of `maintainerScripts` (R-BAS-106), which no stored fact shows.
 
 *Built on 2026-11-26 (W-35's P11):* `publicWiki`, `withoutWiki`, `TreeWithSearchWords` and `SearchWords` of
 [builder.go](../../internal/bastionmain/catalogue/builder.go), `DocSearchWords` of [store.go](../../internal/bastionmain/catalogue/store.go),

@@ -76,6 +76,7 @@ formats.Capabilities: field Remote RemoteCaps
 formats.Capabilities: field RemovalLocker RemovalLocker
 formats.Capabilities: field RepositoryEcosystems RepositoryEcosystems
 formats.Capabilities: field ScreenPublisher ScreenPublisher
+formats.Capabilities: field Scripts ScriptCarrier
 formats.Capabilities: field ServeFacts ServeFactsKeyer
 formats.Capabilities: field SetupFacter SetupFacter
 formats.Capabilities: field SignatureCarriers SignatureCarriers
@@ -561,6 +562,7 @@ formats.PackageWriter: method Notify(string, any) error
 formats.PackageWriter: method SetDisplayName(context.Context, RepoRef, string, string) (bool, error)
 formats.PackageWriter: method SetPackageAttributes(context.Context, PackageRef, json.RawMessage) error
 formats.PackageWriter: method SetProperties(context.Context, ItemRef, map[string]string) error
+formats.PackageWriter: method SetScripts(context.Context, ItemRef, bool, []scripttext.Script) error
 formats.PackageWriter: method SetVersionAttributes(context.Context, VersionID, json.RawMessage) error
 formats.PackageWriter: method TrashOrDeleteVersion(context.Context, VersionID, bool) error
 formats.PackageWriter: method Versions(context.Context, PackageRef) ([]VersionRow, error)
@@ -865,6 +867,11 @@ formats.Run: field Kind RunKind
 formats.Run: field Names []string
 formats.RunKind: type string
 formats.ScreenPublisher: method ScreenPublish() (string, string)
+formats.ScriptCarrier: method ScriptFiles(context.Context, DataPorts, ViewVersion) (map[string]string, error)
+formats.ScriptFile: field ItemID int64
+formats.ScriptFile: field Label string
+formats.ScriptFile: field Path string
+formats.ScriptFile: field State string
 formats.ServeDebRemoteFacts: alias servefacts.DebRemoteFacts
 formats.ServeFacts: alias servefacts.Facts
 formats.ServeFactsKeyer: method ServeFactsKey(RepoRef, Path) ServeKey
@@ -1193,6 +1200,7 @@ formats.NoUploadGrants: func() UploadGrants
 formats.NoVulnerabilityData: func() VulnerabilityData
 formats.NoXetTokens: func() XetTokens
 formats.OwnVersions: func([]VersionRow) int
+formats.PickScriptFile: func([]ScriptFile, map[string]string, string) (ScriptFile, []ScriptFile, bool)
 formats.PrereleaseRuleOf: func(string) discover.PrereleaseRule
 formats.ProbeFiles: func(Probe) []discover.Item
 formats.ProbeFromPlan: func(discover.Plan, string) (Probe, bool)
@@ -1206,6 +1214,7 @@ formats.RepositoryAllowed: func(context.Context, RepoRef) error
 formats.RequiredGuideTopics: func() []string
 formats.RouteOf: func(*http.Request) (*Route, bool)
 formats.RunKinds: func() []RunKind
+formats.ScriptRuns: func(RunKind, []string, bool) []Run
 formats.ServeConstant: func(http.ResponseWriter, *http.Request, *Route, func(string) string) error
 formats.ServeRoute: func(Format, http.ResponseWriter, *Request, bool)
 formats.SetupFuncs: func() template.FuncMap

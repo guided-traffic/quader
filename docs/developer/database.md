@@ -1651,7 +1651,7 @@ a restore the task `describe` reads the files again. Expand phase only: a file s
 [00370_deb_scripts](../../internal/meta/postgres/migrations/00370_deb_scripts.sql) adds the maintainer scripts of the control archive
 (R-DEB-3980): `deb_scripts`, a row per file and script with its kind, size and text, goes with the row of `deb_contents` and is `transient`
 too; `deb_contents.scripts_read` says whether the control archive could be read. It fills nothing: the reader's version went to 2, so the
-task reads every file again.
+task reads every file again. Step [00400](#the-scripts-of-every-formats-package-files-00400) moved both to the tables of every format.
 
 ## A range of versions in a package's allow (00131)
 
@@ -2439,3 +2439,20 @@ version a mirror's plan left out, with `reason` (a check holds the three of `dis
 The primary key is the order and the cursor of `MirrorSkippedList`; `skipped_at` is never before the pass's start, so the end of a full pass
 tells its own rows from older ones. The purge of a retired well-known remote removes the rows (`upstream_repository_purge`, replaced in the
 same file). Export class `transient` (R-BAK-004). Expand phase only, nothing is filled.
+
+## The scripts of every format's package files (00400)
+
+[00400_item_scripts](../../internal/meta/postgres/migrations/00400_item_scripts.sql) adds the scripts package files carry, one pair of tables
+for every format ([api-and-ui.md](../spec/api-and-ui.md) R-UI-221,
+[Q-UI-68050](../spec/api-and-ui.md#q-ui-68050--the-scripts-a-package-file-carries-are-one-facility-of-the-host)):
+
+| Table | Rows |
+|---|---|
+| `item_script_reads` | a stored file whose scripts were read: `state` is `read`, or `unread` for a file that could not be read to the end of them; `sha256` is the content they were read from, and a row of other bytes than the file's counts as none. No row: not read yet |
+| `item_scripts` | a script by its `position` in the file (1 to 64, the format's order): name, `interpreter`, kind, size, the text of the kind `text`, its lines and the counts of what was left out of it |
+
+Both rows go with the item (`ON DELETE CASCADE`) and are export class `data`: a format that reads its files as they are stored keeps the
+scripts nowhere else ([Q-UI-68060](../spec/api-and-ui.md#q-ui-68060--a-backup-carries-the-scripts-of-the-package-files)). The statements are in
+[item_scripts.sql](../../internal/meta/postgres/queries/item_scripts.sql), run by [packages/scripts](../../internal/packages/scripts/scripts.go)
+alone. The step copies what the Debian reader kept, leaves out a file whose row an older reader wrote (the job reads it again), and drops
+`deb_scripts` and `deb_contents.scripts_read` in the same file, since no release has to run beside the one before it.

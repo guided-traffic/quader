@@ -1567,17 +1567,50 @@ describe('The page of a version (R-UI-111)', () => {
       expect(text(r.root.querySelector('[data-testid="runs-maintainer-scripts"]')!)).toBe(
         'terminalRuns scripts of the package as root when it is installed or upgraded: postinst',
       );
-      const row = r.root.querySelector('quader-deb-scripts .deb-script button')!;
+      const row = r.root.querySelector('quader-package-scripts .script button')!;
       expect(text(row)).toContain('Maintainer script postinst');
       expect(row.getAttribute('aria-expanded')).toBe('false');
-      expect(r.root.querySelector('[data-testid="deb-script-postinst"]')?.textContent).toBe('#!/bin/sh\nset -e\nupdate-greeting --install\n');
+      expect(r.root.querySelector('[data-testid="package-script-postinst"]')?.textContent).toBe('#!/bin/sh\nset -e\nupdate-greeting --install\n');
       await expectAccessible(r.root);
 
       // Not read yet: no note, no "none".
       const pending = await deb({ tab: 'details', version: '2.9-1' });
       expect(pending.root.querySelector('[data-testid="runs-maintainer-scripts"]')).toBeNull();
       expect(facts(pending)['Maintainer scripts']).toBeUndefined();
-      expect(text(pending.root.querySelector('quader-deb-scripts')!)).toContain('The scripts of this file are being read.');
+      expect(text(pending.root.querySelector('quader-package-scripts')!)).toContain('The scripts of this file are being read.');
+    });
+
+    it('R-DEB-3980 R-UI-213 the names appear once the file is read, and a version whose scripts stay unknown is read once more, not for ever', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const r = await deb({ tab: 'files', version: '2.9-1' });
+        const id = `${DEB_PACKAGE.id}@2.9-1`;
+        const tick = async (ms: number) => {
+          vi.advanceTimersByTime(ms);
+          await settle(r.fixture);
+        };
+        const reads = () => r.fake.contentsCalls.filter((c) => c === id).length;
+        r.fake.contentsFixtures.set(id, { state: 'available', repository: 'web/deb-local', architecture: 'amd64', architectures: ['amd64'] });
+        await tick(LIVE_FAST_MS);
+        // The version's answer was on its way before the file was read: it is read again, and says what it says.
+        await tick(LIVE_FAST_MS);
+        const settled = reads();
+        await tick(LIVE_FAST_MS * 3);
+        expect(reads()).toBe(settled);
+        expect(r.root.querySelector('[data-testid="runs-maintainer-scripts"]')).toBeNull();
+
+        const named = await deb({ tab: 'files', version: '2.9-1' });
+        const v = named.fake.versionList.find((x) => x.version === '2.9-1')!;
+        named.fake.contentsFixtures.set(id, { state: 'available', repository: 'web/deb-local', architecture: 'amd64', architectures: ['amd64'] });
+        v.runs = [{ kind: 'maintainer-scripts', names: ['postinst'] }];
+        vi.advanceTimersByTime(LIVE_FAST_MS);
+        await settle(named.fixture);
+        expect(text(named.root.querySelector('[data-testid="runs-maintainer-scripts"]')!)).toContain('postinst');
+        // The texts are read once Details is opened.
+        expect(named.fake.scriptCalls).toEqual([]);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('R-DEB-039 a version Quader has not read yet says so, and one it could not read says why in its own words', async () => {
@@ -1591,7 +1624,6 @@ describe('The page of a version (R-UI-111)', () => {
           repository: 'web/deb-local',
           architecture: 'amd64',
           architectures: ['amd64'],
-          maintainerScripts: { state: 'read', items: [] },
         });
       });
       expect(text(refused.root.querySelector('quader-deb-changelog .deb-note')!)).toContain('larger than Quader reads');
@@ -1605,7 +1637,6 @@ describe('The page of a version (R-UI-111)', () => {
           repository: 'web/deb-local',
           architecture: 'amd64',
           architectures: ['amd64'],
-          maintainerScripts: { state: 'read', items: [] },
         });
       const held = await deb({ tab: 'changelog' }, (fake) => {
         linked(fake);

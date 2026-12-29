@@ -53,7 +53,7 @@ var kitChecks = [...]Check{
 	CheckRevision, CheckNames, CheckView, CheckShared, CheckAuthzPaths, CheckWiki, CheckAdmission, CheckMalware, CheckSignatures,
 	CheckBastion, CheckLinks, CheckPackageShape, CheckCatalogue, CheckDelivery, CheckUpstreamDeleted, CheckAbsent, CheckSidecars,
 	CheckWriteRefusals, CheckVersionPlan, CheckExposure, CheckHidden, CheckCopy, CheckPassThrough, CheckFileProperties, CheckDocumentRows,
-	CheckExposedDocuments, CheckTrashTwice, CheckIdentity, CheckCaller, CheckReread,
+	CheckExposedDocuments, CheckTrashTwice, CheckIdentity, CheckCaller, CheckReread, CheckScripts,
 }
 
 // checkNames are the short names of the checks, by number.
@@ -96,6 +96,7 @@ var checkNames = [...]string{
 	CheckIdentity:         "login routes",
 	CheckCaller:           "caller's answers",
 	CheckReread:           "second read",
+	CheckScripts:          "package scripts",
 }
 
 // name is the short name of the check.
@@ -267,6 +268,9 @@ type Fixture struct {
 	// Reread is the fixture of check 39: a file the format's remote marks unread, required of a format that declares
 	// Descriptor.MarksUnread (storage.md Q-STOR-8750).
 	Reread *RereadFixture
+	// Scripts is the fixture of check 40: a package file and the scripts it carries, required of a format that implements
+	// formats.ScriptCarrier (R-UI-221).
+	Scripts *ScriptsFixture
 	// Skip lists the checks that do not apply to the format, each with the reason.
 	// A skip without a reason fails the check, and so does a skip the format
 	// contradicts (a skipped check 1 on a format that has routes).
@@ -675,6 +679,7 @@ func checkRun(c Check) func(*run) {
 		CheckIdentity:         (*run).identity,
 		CheckCaller:           (*run).caller,
 		CheckReread:           (*run).reread,
+		CheckScripts:          (*run).scriptsCheck,
 	}[c]
 }
 
@@ -825,6 +830,8 @@ func (r *run) declarationContradicts(c Check, reason string) string {
 		return fmt.Sprintf("%s is skipped (%s) and the format has local repositories, whose files are deleted and restored", c, reason)
 	case c == CheckReread && r.d.MarksUnread:
 		return fmt.Sprintf("%s is skipped (%s) and the format declares Descriptor.MarksUnread", c, reason)
+	case c == CheckScripts && formats.CapabilitiesOf(r.f).Scripts != nil:
+		return fmt.Sprintf("%s is skipped (%s) and the format implements formats.ScriptCarrier", c, reason)
 	case c == CheckDocumentRows && r.d.DocumentRows:
 		return fmt.Sprintf("%s is skipped (%s) and the format states Descriptor.DocumentRows", c, reason)
 	}

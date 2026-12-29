@@ -50,6 +50,8 @@ type fakeAPI struct {
 	daily int
 	// oci makes the package an image, whose versions are also listed by content (R-BAS-130).
 	oci bool
+	// deb makes the package a Debian one, whose package file's contents and scripts are read (R-UI-221).
+	deb bool
 	// second gives the generic repository a second file, in a folder, checked once at a time no rescan moves.
 	second bool
 	// described counts the reads of a generic file's description by its path, reported those of its report of its signatures.
@@ -96,9 +98,12 @@ func (f *fakeAPI) Get(_ context.Context, bastion, base, target string) (catalogu
 
 func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 	v := "/api/v1/packages/" + pkgID + "/versions/1.0.0"
-	format := "npm"
+	format, deb := "npm", ""
 	if f.oci {
 		format = "oci"
+	}
+	if f.deb {
+		format, deb = "deb", `{"name":"deb","displayName":"Debian","clients":[],"upstreamPresets":[]},`
 	}
 	// A malware member as the main installation answers it, of a unit (files) or of a file.
 	check := `"state":"clean","scannedAt":"` + f.now + `","database":"27001","databaseBuiltAt":"2026-11-26T07:58:00Z","engine":"1.5.5",
@@ -119,7 +124,7 @@ func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 				"upstreamPresets":[{"url":"https://registry.npmjs.org"}],"defaultMetadataTtlSeconds":600,"settingsSchema":{"type":"object"},
 				"namespaces":{"kind":"scope","separator":"/","marker":"@","nested":false},"signatureKinds":[{"name":"registry signature","role":"registry"}]},
 			{"name":"oci","displayName":"OCI (Docker)","clients":[{"id":"docker","displayName":"Docker CLI"}],"upstreamPresets":[]},
-			{"name":"generic","displayName":"Generic","patternSubject":"path","clients":[{"id":"curl","displayName":"curl"}],"upstreamPresets":[]}],
+			` + deb + `{"name":"generic","displayName":"Generic","patternSubject":"path","clients":[{"id":"curl","displayName":"curl"}],"upstreamPresets":[]}],
 			"baseUrl":"` + mainOrigin + `"}`, true
 	case "/api/v1/projects":
 		return `{"items":[{"key":"acme","displayName":"Acme platform","description":"See ` + mainOrigin + `/ui/en/projects/acme",
@@ -158,6 +163,10 @@ func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 			"malware":{"state":"clean","scannedAt":"` + f.now + `","database":"27001","databaseBuiltAt":"` + f.now + `","files":1,"currentFiles":1,
 				"decidedBy":{"sha256":"aa","path":"left-pad/-/left-pad-1.0.0.tgz"},"engine":"1.5.5","age":"current","pressure":3,"due":false},
 			"homepage":"` + mainOrigin + `/ui/en/projects/acme"}`, true
+	case v + "/contents":
+		return `{"state":"available","changelog":"c","copyright":"c","files":{"items":[]}}`, f.deb
+	case v + "/scripts":
+		return `{"file":"pool/l/left-pad.deb","state":"read","items":[{"name":"postinst","kind":"text","text":"echo x"}]}`, f.deb
 	case v + "/readme":
 		return `{"html":"<p>See <a href=\"` + otherBase + `/api/v1/packages\">the API</a></p>"}`, true
 	case v + "/vulnerabilities":
@@ -883,6 +892,28 @@ func TestR_BAS_102_TheSwitchesDecideWhatIsBuilt(t *testing.T) {
 	st, ok, _ := store.State(context.Background(), regID)
 	if len(rep.Stopped) != 1 || !ok || st.Stopped != catalogue.CodeBaseURLUnknown {
 		t.Fatalf("no base URL: %+v %+v", rep, st)
+	}
+}
+
+// TestR_BAS_106_ThePackageFilesScriptsTravelInItsContents: a Debian version's contents carry the main installation's answer of its
+// scripts, with the documentation on and off; the changelog and the copyright only while it is on. Unit, milliseconds, bytes.
+func TestR_BAS_106_ThePackageFilesScriptsTravelInItsContents(t *testing.T) {
+	store, api := cataloguetest.New(), newFake()
+	api.deb = true
+	b := builder(store, api)
+	for _, docs := range []bool{true, false} {
+		run(t, b, reg(true, docs))
+		var got struct {
+			Changelog, Copyright *string
+			Scripts              struct{ Items []struct{ Name, Text string } }
+		}
+		raw := store.Raw(regID)["packages/"+pkgID+"/versions/1.0.0/contents"]
+		if err := json.Unmarshal(raw, &got); err != nil {
+			t.Fatalf("docs %t: %v: %s", docs, err, raw)
+		}
+		if len(got.Scripts.Items) != 1 || got.Scripts.Items[0].Text != "echo x" || (got.Changelog != nil) != docs || (got.Copyright != nil) != docs {
+			t.Errorf("docs %t: %s", docs, raw)
+		}
 	}
 }
 

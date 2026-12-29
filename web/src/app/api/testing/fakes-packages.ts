@@ -1,6 +1,7 @@
 import { Injectable, Provider } from '@angular/core';
 import {
   ContentsQuery,
+  ScriptsQuery,
   LayerFilesQuery,
   DocsQuery,
   PackageDocEntry,
@@ -21,6 +22,7 @@ import {
   PackageSummary,
   PackageVersion,
   PackageVersionContents,
+  PackageVersionScripts,
   PackageVersionSummary,
   PackageYank,
   PackageYankInput,
@@ -777,10 +779,6 @@ export function debFixture(fake: FakePackagesApi): void {
       truncated: true,
     },
     copyright: { text: 'Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/\n', truncated: false, licenses: ['GPL-3+'] },
-    maintainerScripts: {
-      state: 'read',
-      items: [{ name: 'postinst', kind: 'text', size: 43, lines: 3, bidi: 0, controls: 0, text: '#!/bin/sh\nset -e\nupdate-greeting --install\n' }],
-    },
     files: {
       total: 3,
       kept: 3,
@@ -792,6 +790,16 @@ export function debFixture(fake: FakePackagesApi): void {
         { path: '/usr/share/doc/hello/changelog.Debian.gz', size: 512, kind: 'file' },
       ],
     },
+  });
+  const files = ['amd64', 'arm64'].map((label) => ({ path: `pool/main/h/hello/hello_2.10-3_${label}.deb`, label }));
+  fake.scriptFixtures.set(`${DEB_PACKAGE.id}@2.10-3`, {
+    repository: 'web/deb-local',
+    file: files[0]!.path,
+    files,
+    state: 'read',
+    items: [
+      { name: 'postinst', interpreter: '', kind: 'text', size: 43, lines: 3, bidi: 0, controls: 0, text: '#!/bin/sh\nset -e\nupdate-greeting --install\n' },
+    ],
   });
 }
 
@@ -1326,6 +1334,10 @@ export class FakePackagesApi extends PackagesApi {
   /** What the reader of a Debian data archive kept, by `<packageId>@<version>`; a version without one is `pending` (R-DEB-039). */
   contentsFixtures = new Map<string, PackageVersionContents>();
   contentsCalls: string[] = [];
+  /** The scripts of a version's first package file by `<packageId>@<version>`; a version without an entry is `pending` (R-UI-221). */
+  scriptFixtures = new Map<string, PackageVersionScripts>();
+  /** Each call of `scripts`: `<packageId>@<version>`, with the file asked for. */
+  scriptCalls: string[] = [];
   /** Each call of the three documentation operations: `tree`, `tree?q=…`, `entry:<type>/<name>`, `file:<name>`. */
   docCalls: string[] = [];
   /** The refusal the next call of a documentation operation throws once. */
@@ -1568,13 +1580,19 @@ export class FakePackagesApi extends PackagesApi {
   override async contents(packageId: string, v: string, query: ContentsQuery = {}): Promise<PackageVersionContents> {
     this.contentsCalls.push(`${packageId}@${v}${query.q ? `?q=${query.q}` : ''}`);
     const fx = this.contentsFixtures.get(`${packageId}@${v}`);
-    if (!fx) return { state: 'pending', repository: 'web/deb-local', architecture: 'amd64', architectures: ['amd64'], maintainerScripts: { state: 'pending', items: [] } };
+    if (!fx) return { state: 'pending', repository: 'web/deb-local', architecture: 'amd64', architectures: ['amd64'] };
     if (!fx.files) return fx;
     const q = (query.q ?? '').toLowerCase();
     const matching = fx.files.items.filter((f) => q === '' || f.path.toLowerCase().includes(q));
     const offset = query.offset ?? 0;
     const items = matching.slice(offset, offset + (query.limit ?? 200));
     return { ...fx, files: { ...fx.files, matched: q === '' ? fx.files.kept : matching.length, offset, items } };
+  }
+
+  override async scripts(packageId: string, v: string, query: ScriptsQuery = {}): Promise<PackageVersionScripts> {
+    this.scriptCalls.push(`${packageId}@${v}${query.file ? ` ${query.file}` : ''}`);
+    const file = { path: 'pool/main/h/hello/hello.deb', label: 'amd64' };
+    return this.scriptFixtures.get(`${packageId}@${v}`) ?? { repository: 'web/deb-local', file: file.path, files: [file], state: 'pending', items: [] };
   }
 
   override async setDeprecation(repository: string, name: string, input: PackageDeprecationInput): Promise<PackageDeprecation> {

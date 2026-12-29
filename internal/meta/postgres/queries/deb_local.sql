@@ -116,11 +116,8 @@ UPDATE deb_suites SET change_seq = change_seq + 1
 
 -- name: DebViewRows :many
 -- What the package screens show of versions: the files of each, with their control paragraph, the licences of the copyright file the
--- reader of the package file kept (R-DEB-039; none before it read the file) and the names of its maintainer scripts, with the version of
--- the reader and whether it read them (R-DEB-3980).
-SELECT i.version_id, b.architecture, b.control, b.source, COALESCE(c.licenses, '{}')::text[] AS licenses,
-       COALESCE(c.reader, 0)::int AS reader, COALESCE(c.scripts_read, false)::boolean AS scripts_read,
-       ARRAY(SELECT s.name FROM deb_scripts s WHERE s.item_id = b.item_id)::text[] AS scripts
+-- reader of the package file kept (R-DEB-039; none before it read the file).
+SELECT i.version_id, b.architecture, b.control, b.source, COALESCE(c.licenses, '{}')::text[] AS licenses
   FROM deb_binaries b
   JOIN items i ON i.id = b.item_id
   LEFT JOIN deb_contents c ON c.item_id = b.item_id

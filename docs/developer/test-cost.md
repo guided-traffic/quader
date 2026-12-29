@@ -9323,3 +9323,20 @@ Q-GEMS-8430, cargo.md Q-CARGO-8430). Measured on the development machine (`darwi
 | Renders | two screens more, a gem with an extension and a procedural macro, as the plain user | about 8 s of one page each | two packages of a few hundred bytes | one render leg about 8 s each |
 
 No integration, client or end-to-end case. With 25 formats nothing grows.
+
+## 497. What keeping the scripts of a package file in one place adds (SRF-INSTALLSCRIPTS-2, 2026-12-29)
+
+The scripts of a package file are kept in two tables of the host for every format, with one operation and one part of the page (api-and-ui.md
+R-UI-221, Q-UI-68050). Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/scripttext`, `internal/packages/scripts`, `internal/formats` | five tests: what is kept of a script, the names, a file whole or not at all, a version's scripts over its files, which file is answered; two of them moved there from Debian's packages | under 0.01 s each | texts in memory, the longest just over 128 KiB | none measurable |
+| Unit, `internal/formats/formattest` | kit check 40 for a format that declares scripts (today Debian and the kit's own), a skip with its reason for the others; checks 36 and 39 compare the kept scripts too | under 0.05 s a format | one package file of under a kilobyte | none measurable |
+| Unit, `internal/formats/formattest/testformat` | `TestR_UI_221_KitCheck40`: a format the check passes and one it refuses | 0.06 s | rows in memory | none measurable |
+| Unit, `internal/bastionmain/catalogue` | the scripts travel in the document of a file's contents | 0.02 s | one row | none measurable |
+| Unit, web | `package-scripts.spec.ts` in place of `deb-scripts.spec.ts` with two cases more, one test more in `package-version.spec.ts` | under 0.1 s | none | none measurable |
+| Integration, `postgres` | a file's scripts are replaced whole; the migration keeps Debian's scripts, in a database of its own | 0.2 s and 2.6 s | three rows of a few bytes | `integration` about 3 s |
+| Integration, `deblocal`, `debremote`, `backup` | cases that exist ask the new operation; one assertion more after the restore | under 0.05 s in all | two rows more in the backup | none measurable |
+
+No client and no end-to-end case. With 25 formats a further format that keeps scripts adds the fixture of check 40: one small package file.

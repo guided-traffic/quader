@@ -1,0 +1,151 @@
+// Package scripttext holds the one set of rules for the scripts a package file carries, which run on the machine that installs the package
+// or builds with it (api-and-ui.md R-UI-221): which text is kept, how it is decoded, what is left out of it and counted. A format hands
+// it each script it finds in its package file; what comes back is what the host stores and a page shows. The text is untrusted: it is
+// kept to be shown as text and never run.
+package scripttext
+
+import (
+	"bytes"
+	"cmp"
+	"io"
+	"slices"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/guided-traffic/quader/internal/bidi"
+)
+
+// Max is the longest script whose text is kept, in bytes. In a sample of 59 Debian packages of a public mirror, those most likely to
+// carry long scripts, counted on 2026-12-26, the longest of 241 scripts has 53,743 bytes. A script above the bound is named with its size
+// and never cut: one cut in the middle reads as if it ended there.
+const Max = 128 << 10
+
+// The bounds of what is stored of one package file: the scripts, and the bytes of a script's name and of its interpreter.
+const (
+	MaxScripts     = 64
+	MaxName        = 128
+	MaxInterpreter = 256
+)
+
+// The kinds of a script.
+const (
+	// Text is a regular file of at most [Max] bytes without a NUL byte: its text is kept.
+	Text = "text"
+	// TooLarge is a regular file of more than [Max] bytes, Binary one with a NUL byte, NotFile an entry that is no regular file: each is
+	// named and has no text.
+	TooLarge = "too_large"
+	Binary   = "binary"
+	NotFile  = "not_file"
+)
+
+// The states of the reading of a package file's scripts.
+const (
+	// Pending is a file whose scripts nothing has read yet.
+	Pending = "pending"
+	// Read is a file whose scripts are known, none among them.
+	Read = "read"
+	// Unread is a file whose scripts could not be read: nothing is known of them, and none is not the answer.
+	Unread = "unread"
+)
+
+// Script is one script of a package file.
+type Script struct {
+	// Name is the format's name of the script, Interpreter the program the package names to run it, empty where the format has none
+	// beside the text, Kind one of the kinds above and Size the size the package file declares.
+	Name, Interpreter, Kind string
+	Size                    int64
+	// Text is the script of the kind [Text] as a page shows it, with Lines lines; Bidi and Controls count the bidirectional controls and
+	// the other control characters that were left out of it.
+	Text                  string
+	Lines, Bidi, Controls int
+}
+
+// Of reads one script: regular says that the entry is a regular file, size is what the package file declares, and content is read only
+// for a script whose text may be kept, never past [Max].
+func Of(name string, regular bool, size int64, content io.Reader) (Script, error) {
+	s := Script{Name: name, Size: max(size, 0)}
+	if !regular {
+		s.Kind = NotFile
+		return s, nil
+	}
+	if size > Max {
+		s.Kind = TooLarge
+		return s, nil
+	}
+	b, err := io.ReadAll(io.LimitReader(content, Max+1))
+	switch {
+	case err != nil:
+		return s, err
+	case len(b) > Max:
+		s.Kind, s.Size = TooLarge, max(s.Size, int64(len(b)))
+		return s, nil
+	case bytes.IndexByte(b, 0) >= 0:
+		s.Kind = Binary
+		return s, nil
+	}
+	s.Kind = Text
+	s.Text, s.Bidi, s.Controls = shown(b)
+	s.Lines = strings.Count(s.Text, "\n")
+	if s.Text != "" && !strings.HasSuffix(s.Text, "\n") {
+		s.Lines++
+	}
+	return s, nil
+}
+
+// shown is a script as a page shows it, in the order of its bytes: a line that is not UTF-8 is read as ISO-8859-1, CR LF is a line feed,
+// and the bidirectional controls and the other control characters but the tab and the line feed are left out and counted.
+func shown(b []byte) (out string, bidirectional, controls int) {
+	out = strings.Map(func(r rune) rune {
+		switch {
+		case r == '\t' || r == '\n':
+			return r
+		case bidi.IsControl(r):
+			bidirectional++
+			return -1
+		case IsControl(r):
+			controls++
+			return -1
+		}
+		return r
+	}, strings.ReplaceAll(Decode(b), "\r\n", "\n"))
+	return out, bidirectional, controls
+}
+
+// IsControl reports whether r is a control character: C0, DEL or C1.
+func IsControl(r rune) bool { return r < 0x20 || r >= 0x7F && r < 0xA0 }
+
+// Decode reads b as text: a line that is valid UTF-8 stays as it is, any other is read as ISO-8859-1, the encoding of older packages, so
+// a mixed file keeps its UTF-8 lines. Another legacy encoding shows wrong letters, not U+FFFD.
+func Decode(b []byte) string {
+	if utf8.Valid(b) {
+		return string(b)
+	}
+	var sb strings.Builder
+	sb.Grow(len(b) + len(b)/8)
+	for line := range bytes.Lines(b) {
+		if utf8.Valid(line) {
+			sb.Write(line)
+			continue
+		}
+		for _, c := range line {
+			sb.WriteRune(rune(c))
+		}
+	}
+	return sb.String()
+}
+
+// Names are the names of the scripts of several files, each once, in the order given; a name outside it follows, by its bytes.
+func Names(order []string, files ...[]string) []string {
+	out := slices.Concat(files...)
+	slices.SortFunc(out, func(a, b string) int {
+		return cmp.Or(cmp.Compare(rank(order, a), rank(order, b)), strings.Compare(a, b))
+	})
+	return slices.Compact(out)
+}
+
+func rank(order []string, name string) int {
+	if i := slices.Index(order, name); i >= 0 {
+		return i
+	}
+	return len(order)
+}

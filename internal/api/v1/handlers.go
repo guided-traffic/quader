@@ -407,6 +407,9 @@ type Options struct {
 	// DebContents is the Debian data port's reads of what the reader of a package file's data archive kept (deb_contents.go,
 	// R-DEB-039); nil answers the operation with 503.
 	DebContents DebContentsStore
+	// PackageScripts reads the scripts the package files of a version carry (package_scripts.go, R-UI-221); nil answers the operation with
+	// 503.
+	PackageScripts PackageScriptReader
 	// Reindexers are the formats with a job-built index by format ID (reindex.go); a format not listed answers the reindex with 405.
 	Reindexers map[string]Reindexer
 	// PackageState holds what the deprecation of a version or a package and the yank of a version need (deprecation_api.go,

@@ -17792,6 +17792,30 @@ know each format's members. A free text per run: no translation, and nothing to 
 
 **Spec:** [api-and-ui.md](spec/api-and-ui.md) R-UI-221, R-API-029; [architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-010.
 
+### ADR-949 · The format contract gains the scripts of a package file
+
+**Status:** Decided by the development agent on 2026-12-29, building package SRF-INSTALLSCRIPTS-2
+([Q-UI-68050](spec/api-and-ui.md#q-ui-68050--the-scripts-a-package-file-carries-are-one-facility-of-the-host)); it stands until the owner
+objects. An addition: `ContractVersion` stays 40.
+
+**Context.** Debian's maintainer scripts had a reader, two places in the database, an operation's member and a component of their own. Other
+formats' package files carry scripts as well, and each would have repeated all of it, the rules of the text included.
+
+**Decision.** The host keeps the scripts of a package file. `internal/formats/scripttext` makes a kept script of the bytes of a package,
+the one place of the text's rules. A format hands the scripts it read to `PackageWriter.SetScripts` in its commit hook, or its job writes
+them with `internal/packages/scripts`; the tables, the operation and the page are the host's. The optional interface `ScriptCarrier` names
+the package files of a version and what tells them apart, and `ScriptRuns` makes the version's `Runs` of the names. Kit check 40 holds a
+format with the interface to its fixture's scripts.
+
+**Consequences.** A further format adds a reader, `ScriptFiles` and its sentences. Debian's rows move to the host's tables.
+`internal/formats/testdata/contract.txt` records the names.
+
+**Alternatives considered.** A member of `ViewData`: the texts of up to half a megabyte would travel with every details answer. The rows
+behind each format's data port: a table, a statement and a backup class per format for the same rows.
+
+**Spec:** [api-and-ui.md](spec/api-and-ui.md) R-UI-221, R-API-029; [architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-010;
+[formats/debian.md](spec/formats/debian.md) R-DEB-3980.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -18051,10 +18075,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-294 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
+295 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-API: 294 questions</summary>
+<summary>Q-API: 295 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18352,6 +18376,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-44100](spec/api-and-ui.md#q-api-44100--a-projects-members-are-a-paged-list-with-a-search-the-best-match-first) | A project's members are a paged list with a search, the best match first | Decided by the development agent on 2026-12-28 (package GAP-69) | (a) The cursor list of R-API-010 with `q` | — |
 | [Q-API-51940](spec/api-and-ui.md#q-api-51940--the-list-by-content-takes-a-text-one-of-its-tags-holds) | The list by content takes a text one of its tags holds | Decided by the development agent on 2026-12-28 (package GAP-70) | (a) `q` on the list by content, asked per image of the tags the caller may read | — |
 | [Q-API-52000](spec/api-and-ui.md#q-api-52000--the-projects-list-filters-by-level-and-leaves-the-built-in-project-out) | The projects list filters by level and leaves the built-in project out | Decided by the development agent on 2026-12-28 (package GAP-66) | (a) `visibility=` as the repositories take it; the built-in project `upstream` matches no level | — |
+| [Q-API-60450](spec/api-and-ui.md#q-api-60450--the-scripts-of-a-package-file-have-an-operation-of-their-own) | The scripts of a package file have an operation of their own | Decided by the development agent on 2026-12-29 (package SRF-INSTALLSCRIPTS-2) | (a). | — |
 
 </details>
 
@@ -24974,10 +24999,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1309 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1311 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1309 questions</summary>
+<summary>Q-UI: 1311 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -26290,6 +26315,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-51540](spec/api-and-ui.md#q-ui-51540--the-walk-of-a-debian-versions-maintainer-scripts-opens-each-script-once-the-screen-stands-still) | The walk of a Debian version's maintainer scripts opens each script once the screen stands still | Decided by the development agent on 2026-12-28 | (a). | — |
 | [Q-UI-59600](spec/api-and-ui.md#q-ui-59600--box-apart-measures-the-space-under-a-box-that-draws-its-edge) | box-apart measures the space under a box that draws its edge | Decided by the development agent on 2026-12-28 (package GAP-80) | (a). | — |
 | [Q-UI-59601](spec/api-and-ui.md#q-ui-59601--an-interpolation-after-a-templates-label-is-a-count-until-the-template-says-otherwise) | An interpolation after a template's label is a count until the template says otherwise | Decided by the development agent on 2026-12-28 (package GAP-80) | (a). | — |
+| [Q-UI-68050](spec/api-and-ui.md#q-ui-68050--the-scripts-a-package-file-carries-are-one-facility-of-the-host) | The scripts a package file carries are one facility of the host | Decided by the development agent on 2026-12-29 (package SRF-INSTALLSCRIPTS-2) | (a). | [ADR-949](#adr-949--the-format-contract-gains-the-scripts-of-a-package-file) |
+| [Q-UI-68060](spec/api-and-ui.md#q-ui-68060--a-backup-carries-the-scripts-of-the-package-files) | A backup carries the scripts of the package files | Decided by the development agent on 2026-12-29 (package SRF-INSTALLSCRIPTS-2) | (a). | — |
 
 </details>
 

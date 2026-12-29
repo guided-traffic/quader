@@ -2839,6 +2839,7 @@ type Capabilities struct {
 	ViewLatest    ViewLatestNamer      // nil for a format whose latest version is the last by its order (formats/huggingface.md R-HF-014, ADR-370)
 	ViewHolderMarks ViewHolderMarker   // nil for a format whose copies of a version carry no mark (formats/terraform.md Q-TF-109, api-and-ui.md Q-UI-2184)
 	FileNames     FileNamer            // nil for a format none of whose files its upstream names by a content address (formats/rubygems.md R-GEMS-024, R-UI-283)
+	Scripts       ScriptCarrier        // nil for a format whose package files carry no scripts the host keeps (api-and-ui.md R-UI-221, ADR-949)
 	ViewCurrent   ViewCurrenter        // nil for a format whose version list says no version is current (formats/cran.md R-CRAN-024, Q-CRAN-120)
 	SourceSpeller SourceSpeller        // nil for a format whose items have one spelling (Q-OCI-129)
 	NameSpeller   NameSpeller          // nil for a format whose package names have one spelling (formats/oci.md Q-OCI-279, ADR-327)
@@ -3148,6 +3149,20 @@ type RankedVersion struct {
 // keeps a version only while the caller may read its wiki, and ranks it below every other match (Q-API-568).
 type ViewWikiFinder interface {
 	FindWiki(ctx context.Context, ports DataPorts, f ViewFind, limit int) ([]VersionID, error)
+}
+
+// ScriptCarrier is the optional interface of a Format whose package files carry scripts that run on the machine that installs the package or
+// builds with it (api-and-ui.md R-UI-221, ADR-949): the format reads them, each through internal/formats/scripttext, and hands them to
+// PackageWriter.SetScripts, or its job writes them the same way; the host keeps, answers and shows them. ScriptFiles names the package files
+// of a stored version by path, each with the words that tell it from the version's others. Kit check 40 judges it.
+type ScriptCarrier interface {
+	ScriptFiles(ctx context.Context, ports DataPorts, v ViewVersion) (map[string]string, error)
+}
+
+// ScriptFile is one package file of a version with the state of the reading of its scripts (pending, read, unread).
+type ScriptFile struct {
+	ItemID             int64
+	Path, Label, State string
 }
 
 // ViewLatestNamer is the optional interface of a Format whose package's latest version is not the last by the order of its versions
@@ -4040,7 +4055,8 @@ spellings of the token reference in the order the API looks for them; `HostVaria
 from and `SetupFuncs` gives it to the templates as `hostvar` (ADR-346), `HostPort` as `hostport` (ADR-351) and the address without its trailing slash as `trimslash` (Q-ARCH-1445); `SetupTemplatesOf`
 are the setup templates of a format for a class (ADR-351); `SubjectName` and `SubjectPath` are the catalog's
 pattern subjects and `KindArtifact`, `KindMetadata`, `KindSearch`, `KindWrite` and `KindOther` its request kinds, under
-the names a format spells; `TierLocal`, `TierRemoteCached` and `TierRemote` are the tiers of a merge part; `Current`,
+the names a format spells; `PickScriptFile` chooses the package file whose scripts are answered among a `ScriptCarrier`'s and `ScriptRuns` makes a
+version's `Runs` of the scripts' names; `TierLocal`, `TierRemoteCached` and `TierRemote` are the tiers of a merge part; `Current`,
 `Revalidated` and `Unknown` are the values of `Currency`.
 
 **The freeze.** The contract is frozen since the end of M3 (E3.3,
@@ -4059,7 +4075,7 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 82: 42 on the format and 40 on its remote adapter, the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 83: 43 on the format and 40 on its remote adapter, the
 fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from eleven of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
@@ -4092,6 +4108,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `ViewLatestNamer` | `ViewLatest` | a package's latest version where the order of the versions does not name it (a model's default branch) | R-HF-014, [ADR-370](../decisions.md#adr-370--the-format-contract-gains-the-formats-own-choice-of-a-packages-latest-version) |
 | `ViewHolderMarker` | `ViewHolderMarks` | the marks of each repository's copy of a version on its entry of the details (a module fetched over HTTP without TLS) | Q-TF-109, [Q-UI-2184](api-and-ui.md#q-ui-2184--a-module-fetched-without-encryption-is-marked-under-its-facts-with-a-warning-pill-and-its-sentence) |
 | `FileNamer` | `FileNames` | the words that name a file its upstream names by a content address, the member `label` of the answers that list files (a gem built for one Ruby) | R-GEMS-024, [Q-UI-2625](api-and-ui.md#q-ui-2625--a-file-its-upstream-names-by-a-content-address-is-named-by-what-it-is-built-for) |
+| `ScriptCarrier` | `Scripts` | the package files of a version whose scripts the host keeps, each with its label (a Debian package's maintainer scripts) | R-UI-221, [ADR-949](../decisions.md#adr-949--the-format-contract-gains-the-scripts-of-a-package-file) |
 | `ViewCurrenter` | `ViewCurrent` | the version of a package each remote's stored index lists as current, for the mark on the version list (an R package) | R-CRAN-024, [Q-CRAN-120](formats/cran.md#q-cran-120--a-version-is-current-by-its-copies-a-remotes-by-the-index-the-remote-stores) |
 | `SignatureCoverage` | `SignatureCoverage` | the signed documents (an index) that name a stored file | R-SIG-030 |
 | `SignaturePublishers` | `SignaturePublishers` | the publisher statement of a detector's candidates, read from the format's rows in the record's transaction | R-SIG-084, [ADR-445](../decisions.md#adr-445--a-format-reads-a-candidates-publisher-statement-from-its-own-rows) |
@@ -4558,6 +4575,9 @@ type PackageWriter interface {
 	SetVersionAttributes(ctx context.Context, v VersionID, attrs json.RawMessage) error
 	LinkItem(ctx context.Context, it ItemRef, v VersionID, lead bool) error
 	SetProperties(ctx context.Context, it ItemRef, props map[string]string) error // below PropertyPrefix only
+	// SetScripts replaces the scripts the package file carries (api-and-ui.md R-UI-221, ADR-949), each made by internal/formats/scripttext;
+	// read is false for a file that could not be read to the end of its scripts.
+	SetScripts(ctx context.Context, it ItemRef, read bool, scripts []scripttext.Script) error
 	// BumpRevision raises rev_seq (once per transaction) and returns it with clock_timestamp() read after
 	// the row lock. It is for a change that writes only the format's side rows.
 	BumpRevision(ctx context.Context, pkg PackageRef) (RevSeq, time.Time, error)
@@ -5055,9 +5075,17 @@ built in [checks_reread.go](../../internal/formats/formattest/checks_reread.go))
 
 39. Second read, for a format that declares `Descriptor.MarksUnread`: a file stored with the mark is read again as the job `remote-reread`
     reads it. One the reader takes ends as a first fetch of the same bytes ends, held to a digest or not: the same items, versions,
-    attributes, properties, facts of the package page and rows of the format (`Fixture.Reread`). One it refuses keeps what it had and gets
+    attributes, properties, scripts, facts of the package page and rows of the format (`Fixture.Reread`). One it refuses keeps what it had and gets
     the stamp, and a second run changes nothing. The in-memory host refuses the mark of a format that does not declare it. Skipped by a
     format without the declaration. In process, a few hundred bytes, milliseconds.
+
+Check 40 is specified with the scripts of a package file ([Q-UI-68050](api-and-ui.md#q-ui-68050--the-scripts-a-package-file-carries-are-one-facility-of-the-host),
+built in [checks_scripts.go](../../internal/formats/formattest/checks_scripts.go)):
+
+40. Package scripts, for a format with the interface `ScriptCarrier`: the fixture's package file (`Fixture.Scripts`) yields exactly the scripts
+    it names, as the host keeps them, each text one that `scripttext` makes, and is the file the API answers for its version, under its
+    label. A format that reads its files in a job hands the job's reader; until it ran the file is pending. Skipped by a format without the
+    interface. In process, one package file of a few kilobytes, milliseconds.
 
 A check that cannot apply to a format is skipped in the format's test with a stated reason (generic
 has no routes, no clients and no package names); a skip without a reason fails the check, so a
@@ -5068,7 +5096,7 @@ answers `FirstMatch` for every path), check 6 with an `Upload` route, check 8 wi
 package names or a route that writes, check 10 with package names, check 11 with a view adapter, check 14 with a
 vulnerability adapter, check 15 with wiki content, checks 16 and 17 with a `Download` route, check 26 on a format that declares
 `ChecksumSidecars`, check 27 on one with package names and a route that writes or `PinsAndClaims`, check 34 on one that states
-`DocumentRows`, check 39 on one that states `MarksUnread`. Checks 2, 18, 29 and 35 are never
+`DocumentRows`, check 39 on one that states `MarksUnread`, check 40 on one with the interface `ScriptCarrier`. Checks 2, 18, 29 and 35 are never
 skipped. A check with nothing to run over (an empty fixture) fails unless it
 is skipped. npm and NuGet skip no check (`TestR_ARCH_010_NoCheckIsSkipped`); what a check of theirs does not look at
 is an entry of `NoRevision` or `NoContent`, each with its reason, in the format's `conformance_test.go`.

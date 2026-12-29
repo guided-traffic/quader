@@ -752,6 +752,7 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `GET /api/v1/packages/{packageId}/versions/{version}/icon` | `getPackageVersionIcon` | public; as above; a PNG or a JPEG by its bytes, `private, no-cache` (R-NUGET-038) |
 | `GET /api/v1/packages/{packageId}/versions/{version}/license` | `getPackageVersionLicense` | public; as above; UTF-8 text, never markup (R-NUGET-038) |
 | `GET /api/v1/packages/{packageId}/versions/{version}/contents` | `getPackageVersionContents` | public; read what Quader read from a version's package file |
+| `GET /api/v1/packages/{packageId}/versions/{version}/scripts` | `getPackageVersionScripts` | public; read the scripts a package file of a version carries (R-UI-221) |
 | `GET /api/v1/packages/{packageId}/versions/{version}/docs` | `getPackageVersionDocs` | public; read the documentation tree of a version |
 | `GET /api/v1/packages/{packageId}/versions/{version}/docs/entries/{type}/{name}` | `getPackageVersionDocEntry` | public; read the documentation page of one module, plugin or role |
 | `GET /api/v1/packages/{packageId}/versions/{version}/docs/files/{file}` | `getPackageVersionDocFile` | public; read the README, a Markdown file or the changelog of the documentation of a version |

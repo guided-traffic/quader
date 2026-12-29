@@ -28,7 +28,9 @@ import { AnsibleDocs } from './ansible-docs';
 import { TerraformDocs } from './terraform-docs';
 import { TerraformInterface } from './terraform-interface';
 import { TerraformModuleViews } from './terraform-module-views';
-import { DebChangelog, DebCopyright, DebFiles, DebScripts } from './deb-contents';
+import { DebChangelog, DebCopyright, DebFiles } from './deb-contents';
+import { PackageScripts } from './package-scripts';
+import { scriptWords } from './script-words';
 import { AnsibleRoleFacts, AnsibleRoleReadmeNote, platformReleases, roleFacts, rolePlatforms, roleRemote } from './ansible-role';
 import { DeliveryNote } from './delivery-note';
 import { vsxDependencies, vsxExtension, vsxLinks, vsxNamed } from './vsx-facts';
@@ -65,7 +67,6 @@ import {
   rpmDependencies,
   rpmFacts,
   debRelations,
-  debScripts,
   debSource,
   deprecationReasonText,
   dependencyNames,
@@ -387,7 +388,7 @@ interface TabEntry {
     NgComponentOutlet,
     DebChangelog,
     DebCopyright,
-    DebScripts,
+    PackageScripts,
     DebFiles,
     PackageVulnerabilities,
     GradeLabel,
@@ -702,17 +703,22 @@ export class PackageVersionView {
   });
   protected readonly debContentsValue = computed(() => valueOf(this.debContents) ?? null);
   protected readonly debContentsFailure = failureOf(this.debContents);
-  /** The names of a Debian version's maintainer scripts, null while they are not known (R-DEB-3980). */
-  protected readonly debScripts = computed(() => (this.format() === 'deb' ? debScripts(this.metadata()) : null));
+  /** What the format says of the scripts of its package files (R-UI-221), null for one whose scripts Quader does not keep. */
+  protected readonly scriptWords = computed(() => scriptWords(this.format()));
+  /** The names of the version's scripts, null while they are not known. */
+  protected readonly scriptNames = computed(() => {
+    const runs = this.detail()?.runs;
+    return runs ? (runs.find((r) => r.kind === this.scriptWords()?.run)?.names ?? []) : null;
+  });
+  /** The version that was read again after its contents were there. */
+  private readonly debRead = signal('');
   /**
-   * The reader of a Debian package file has not run yet, or the version was read before the scripts of its one file were: the note under
-   * the links and the facts name them from the version's own answer.
+   * The reader of a Debian package file has not run yet, or the version was read before it ran: the note under the links and the facts
+   * name its scripts from the version's own answer, which is read once more. Names still missing then are of a file it could not read.
    */
   private readonly debReading = computed(() => {
     const c = this.debContentsValue();
-    if (!c) return false;
-    const scripts = c.maintainerScripts.state;
-    return c.state === 'pending' || scripts === 'pending' || (scripts === 'read' && c.architectures.length === 1 && this.debScripts() === null);
+    return !!c && (c.state === 'pending' || (this.scriptNames() === null && this.debRead() !== this.shownVersion()));
   });
 
   protected readonly tabs = computed<readonly TabEntry[]>(() =>
@@ -2189,6 +2195,8 @@ export class PackageVersionView {
         const id = valueOf(this.summary)?.id;
         const version = this.shown();
         if (!id || !version) return;
+        const contents = this.debContentsValue();
+        const shown = this.shownVersion();
         await Promise.all([
           refreshResource(this.details, () => this.api.version(id, version)),
           this.switchVersions.hasValue()
@@ -2202,6 +2210,7 @@ export class PackageVersionView {
             ? refreshResource(this.debContents, () => this.api.contents(id, version, { limit: 100 }))
             : Promise.resolve(),
         ]);
+        if (contents && contents.state !== 'pending') this.debRead.set(shown);
       },
       // Fast while something has just started, slower while it waits long (a scan in a long queue), the idle cadence after ten
       // minutes (R-UI-213).

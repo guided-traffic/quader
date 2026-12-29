@@ -1973,8 +1973,8 @@ they are shown wherever they are present. This revises R-DEB-007, which never re
 - **The operation.** `GET /api/v1/packages/{packageId}/versions/{version}/contents` answers, for one package file of a visible version
   (the first architecture, or `architecture=`), the state (`available`, `pending`, `unavailable`), the architectures, the changelog, the
   copyright with its licences, the target of a linked documentation directory, and a page of the file list (`q` filters the paths
-  without case, `offset`, `limit` of at most 1,000) with the total, the number kept and the number that match, and in every state the
-  maintainer scripts (R-DEB-3980). The repository is chosen
+  without case, `offset`, `limit` of at most 1,000) with the total, the number kept and the number that match. The maintainer scripts have
+  an operation of their own (R-DEB-3980). The repository is chosen
   as the documentation operations choose it (`repository=`; else local before remote; a virtual repository by its members). The
   reason of a refusal is told only to a caller who reads the repository's configuration.
 - **Wiki content.** The changelog and the copyright are the uploader's or the upstream's text: wiki content (R-AUTHZ-034), absent for a
@@ -2006,10 +2006,9 @@ Acceptance criteria:
 Priority: **P1** · Covers: quader-only
 
 Built (2026-12-26, package GAP-98): [scripts.go](../../../internal/formats/deb/debfile/scripts.go) (the reader),
-[contents.go](../../../internal/formatdata/deb/contents.go) (the rows),
-[deb_contents.go](../../../internal/api/v1/deb_contents.go) (the operation), migration
-[00370_deb_scripts.sql](../../../internal/meta/postgres/migrations/00370_deb_scripts.sql),
-[deb-scripts.html](../../../web/src/app/views/packages/deb-scripts.html) and `runNotes` of
+[contents.go](../../../internal/formatdata/deb/contents.go) (the job). Since 2026-12-29 (package SRF-INSTALLSCRIPTS-2) the text's rules, the
+rows, the operation and the page's rows are the host's ([api-and-ui.md](../api-and-ui.md) R-UI-221); Debian's words are in
+[script-words.ts](../../../web/src/app/views/packages/script-words.ts) and `runNotes` of
 [version-metadata.ts](../../../web/src/app/views/packages/version-metadata.ts) (the page).
 
 A Debian package runs up to five members of its control archive as root on the machine that installs it. By the owner's decision of
@@ -2027,8 +2026,9 @@ cached one and what a virtual repository shows of its members.
 - **Where they are read.** The job `deb-contents` (R-DEB-039) reads the control archive in the same pass over the stored file, under the
   bounds of R-DEB-034. Neither archive decides for the other: a refused data archive keeps the scripts, and a control archive that cannot
   be read to its end keeps the changelog, the copyright and the file list.
-- **What is kept** of each script, in rows of `deb_scripts` beside the file's row of `deb_contents`: the name, the declared size and one
-  of four kinds.
+- **What is kept** of each script, in the host's rows of the file (`item_scripts`,
+  [Q-UI-68050](../api-and-ui.md#q-ui-68050--the-scripts-a-package-file-carries-are-one-facility-of-the-host)): the name, the declared size
+  and one of four kinds.
 
   | Kind | What it is | The page |
   |---|---|---|
@@ -2043,9 +2043,9 @@ cached one and what a virtual repository shows of its members.
 - **The state** of a file's scripts is `pending` (the current reader has not read the file), `read`, or `unread` (its control archive could
   not be read). Only `read` without a script means that there is none.
 - **The API** ([api-and-ui.md](../api-and-ui.md) R-API-029). The version's `metadata.maintainerScripts` lists the names over its files in the
-  table's order; empty when it has none, absent until the scripts of every file are read. `GET …/versions/{version}/contents` answers
-  `maintainerScripts: {state, items}` for one file in every state of its data archive. The scripts are facts of the artifact and no wiki
-  content: who reads the version reads them.
+  table's order; empty when it has none, absent until the scripts of every file are read. `GET …/versions/{version}/scripts` answers those
+  of one file, whatever became of its data archive; the label of a file is its architecture. The scripts are facts of the artifact and no
+  wiki content: who reads the version reads them.
 - **The page.** A note under the links names the scripts and says when they run ([api-and-ui.md](../api-and-ui.md) R-UI-221). **Details ›
   Package details** has a closed row per script with its text and a copy action, a long one from its first 40 lines or 4,000 characters
   on by **Show the whole script**; a version without one has the fact "Maintainer scripts: none".
@@ -2058,11 +2058,13 @@ Acceptance criteria:
   with its scripts and an unread control archive with its file list (`TestR_DEB_3980_NeitherArchiveDecidesForTheOther`), unit.
 - A version's names are those of all its files, and are not told while one is not read
   (`TestR_DEB_3980_AVersionsScriptsAreThoseOfEveryFile`, `TestR_DEB_3980_TheMetadataNamesTheScriptsOnceTheyAreRead`), unit.
-- An uploaded package's scripts are in the contents, for a reader without the wiki too, and in the metadata; a row of an older reader
+- An uploaded package's scripts are answered, to a reader without the wiki too, and named in the metadata; a file an older reader read
   answers `pending` until the task has read the file again (`TestR_DEB_038_039_AnUploadedPackageShowsWhatItTellsAboutItself`, integration,
   area `deblocal`); a cached file's are read by the same job
   (`TestR_DEB_037_ACachedPackageFileIsDescribedByItsControlParagraph`, area `debremote`).
-- The page: `deb-scripts.spec.ts`, `version-metadata.spec.ts` and `package-version.spec.ts` (web unit).
+- The migration to the host's tables keeps what was read (`TestR_DEB_3980_TheMigrationKeepsTheScriptsOfDebian`, integration, area
+  `postgres`); kit check 40 reads a package file with two scripts ([scripts_test.go](../../../internal/formats/deb/scripts_test.go), unit).
+- The page: `package-scripts.spec.ts`, `version-metadata.spec.ts` and `package-version.spec.ts` (web unit).
 
 ### R-DEB-031 · Debian on n replicas, without Valkey and during a drain
 Priority: **P2** · Covers: quader-only
@@ -5878,8 +5880,7 @@ reads only `control` of the archive that holds them, and a cached file has no up
 ### Q-DEB-6671 · A script is kept whole up to 128 KiB, and above it only named
 
 Status: **Decided by the development agent on 2026-12-26** (package GAP-98) — selected from the options below; it stands until the owner
-objects. **Built:** `MaxScript` of
-[scripts.go](../../../internal/formats/deb/debfile/scripts.go).
+objects. **Built:** `Max` of [scripttext.go](../../../internal/formats/scripttext/scripttext.go), the bound of every format's scripts.
 
 Context: the bound was counted. Of a sample of a public mirror on 2026-12-26, 60 packages picked as those most likely to carry long scripts,
 59 could be measured; they hold 241 scripts:
@@ -5903,9 +5904,9 @@ Context: the bound was counted. Of a sample of a public mirror on 2026-12-26, 60
 
 ### Q-DEB-6672 · The scripts are a member of the contents, their names one of the version's metadata
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-98) — selected from the options below; it stands until the owner
-objects. **Built:** `PackageMaintainerScripts` of the API
-description.
+Status: **Decided by the development agent on 2026-12-26** (package GAP-98) — selected from the options below; the names in `metadata`
+stand until the owner objects. The member of the contents is superseded by an operation for every format,
+[Q-API-60450](../api-and-ui.md#q-api-60450--the-scripts-of-a-package-file-have-an-operation-of-their-own) (2026-12-29).
 
 | Option | For | Against |
 |---|---|---|
@@ -5957,8 +5958,7 @@ objects.
 ### Q-DEB-6676 · A script is shown as plain text in the order of its bytes, and what was left out is counted
 
 Status: **Decided by the development agent on 2026-12-26** (package GAP-98) — selected from the options below; it stands until the owner
-objects. **Built:** `scriptText` of
-[scripts.go](../../../internal/formats/deb/debfile/scripts.go).
+objects. **Built:** `Of` of [scripttext.go](../../../internal/formats/scripttext/scripttext.go), for every format.
 
 | Question | Choice | Why |
 |---|---|---|

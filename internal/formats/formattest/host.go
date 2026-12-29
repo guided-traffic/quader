@@ -188,6 +188,7 @@ type Host struct {
 	pkgByID   map[formats.PackageID]*pkgRec
 	vers      map[formats.VersionID]*verRec
 	props     map[int64]map[string]string
+	scripts   map[int64]scriptRow
 	renders   map[formats.RenditionKey][]byte
 	readings  Readings
 	flights   map[formats.RenditionKey]*flight // the renders in flight, joined as formathost's cache joins them (Q-ARCH-1360)
@@ -401,6 +402,7 @@ func NewHost(f formats.Format, o HostOptions) *Host {
 		pkgByID: map[formats.PackageID]*pkgRec{},
 		vers:    map[formats.VersionID]*verRec{},
 		props:   map[int64]map[string]string{},
+		scripts: map[int64]scriptRow{},
 		renders: map[formats.RenditionKey][]byte{},
 		flights: map[formats.RenditionKey]*flight{},
 	}

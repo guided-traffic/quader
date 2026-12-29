@@ -74,10 +74,13 @@ func TestR_DEB_037_ACachedPackageFileIsDescribedByItsControlParagraph(t *testing
 	// The job that wrote the row queued the reading of the cached file's data archive (R-DEB-039): the file list answers.
 	eventually(t, 30*time.Second, "the data archive read", func() bool {
 		a := e.st.Do(apiRep, "GET", "/api/v1/packages/"+id+"/versions/"+url.PathEscape(version)+"/contents", e.admin, nil)
-		return a.Status == http.StatusOK && strings.Contains(string(a.Body), `"path":"/usr/bin/quader-hello"`) &&
-			jsonText(t, a.JSON(t)["maintainerScripts"]) == `{"items":[{"bidi":0,"controls":0,"kind":"text","lines":2,"name":"postinst","size":19,`+
-				`"text":"#!/bin/sh\nldconfig\n"}],"state":"read"}`
+		return a.Status == http.StatusOK && strings.Contains(string(a.Body), `"path":"/usr/bin/quader-hello"`)
 	})
+	// The same job read its scripts, in the same transaction (R-DEB-3980).
+	if a := e.st.Do(apiRep, "GET", "/api/v1/packages/"+id+"/versions/"+url.PathEscape(version)+"/scripts", e.admin, nil).JSON(t); a["state"] != "read" ||
+		jsonText(t, a["items"]) != `[{"bidi":0,"controls":0,"interpreter":"","kind":"text","lines":2,"name":"postinst","size":19,"text":"#!/bin/sh\nldconfig\n"}]` {
+		t.Errorf("the scripts of the cached file: %s", jsonText(t, a))
+	}
 	if v := e.st.Do(apiRep, "GET", "/api/v1/packages/"+id+"/versions/"+url.PathEscape(version), e.admin, nil).JSON(t); jsonText(t, v["metadata"].(map[string]any)["maintainerScripts"]) != `["postinst"]` ||
 		jsonText(t, v["runs"]) != `[{"kind":"maintainer-scripts","names":["postinst"]}]` {
 		t.Errorf("the version's scripts: %v, what it runs: %v", v["metadata"], v["runs"])

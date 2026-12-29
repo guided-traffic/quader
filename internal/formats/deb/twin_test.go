@@ -379,6 +379,16 @@ func (t *twinStore) Stored(_ context.Context, repoID int64, pkg string, limit in
 	return out, nil
 }
 
+// ScriptFiles names the package files of a version by their rows, as the SQL does.
+func (t *twinStore) ScriptFiles(ctx context.Context, repoID int64, pkg, version string) (map[string]string, error) {
+	files, err := t.CopyFiles(ctx, repoID, pkg, version)
+	out := map[string]string{}
+	for _, f := range files {
+		out[f.Path] = f.Architecture
+	}
+	return out, err
+}
+
 func (t *twinStore) Describe(context.Context, []int64) (map[int64]rows.VersionView, error) {
 	return map[int64]rows.VersionView{}, nil
 }

@@ -45,7 +45,8 @@ export type PackageDeprecationInput = Schema<'PackageDeprecationInput'>;
 export type PackageYank = Schema<'PackageYank'>;
 export type PackageYankInput = Schema<'PackageYankInput'>;
 export type PackageVersionContents = Schema<'PackageVersionContents'>;
-export type PackageMaintainerScript = Schema<'PackageMaintainerScript'>;
+export type PackageVersionScripts = Schema<'PackageVersionScripts'>;
+export type PackageScript = Schema<'PackageScript'>;
 export type PackageFileEntry = Schema<'PackageFileEntry'>;
 export type ClientSetup = Schema<'ClientSetup'>;
 export type ClientSnippet = Schema<'ClientSnippet'>;
@@ -122,6 +123,12 @@ export interface ContentsQuery {
   readonly q?: string;
   readonly offset?: number;
   readonly limit?: number;
+}
+
+/** The query of `GET …/scripts` (R-UI-221): a package file of the version in a repository; without one the first. */
+export interface ScriptsQuery {
+  readonly file?: string;
+  readonly repository?: string;
 }
 
 /** The query of `GET …/layers/{digest}/files` (formats/oci.md R-OCI-041): a page of a layer's files. */
@@ -288,6 +295,14 @@ export class HttpPackagesApi extends PackagesApi {
   override async contents(packageId: string, version: string, query: ContentsQuery = {}): Promise<PackageVersionContents> {
     return (
       await this.client.getJson<PackageVersionContents>(`${packageUrl(packageId)}/versions/${seg(version)}/contents`, {
+        params: cleanQuery(query),
+      })
+    ).body;
+  }
+
+  override async scripts(packageId: string, version: string, query: ScriptsQuery = {}): Promise<PackageVersionScripts> {
+    return (
+      await this.client.getJson<PackageVersionScripts>(`${packageUrl(packageId)}/versions/${seg(version)}/scripts`, {
         params: cleanQuery(query),
       })
     ).body;

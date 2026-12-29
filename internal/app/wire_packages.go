@@ -73,6 +73,15 @@ func (a *App) fileNames() v1.FileNamer {
 	return v
 }
 
+// packageScripts reads the scripts the package files of the registered formats carry (R-UI-221), nil in a role without their ports.
+func (a *App) packageScripts() v1.PackageScriptReader {
+	p := part[formatPortsArea](a.parts).scripts
+	if p == nil {
+		return nil // no interface around a nil pointer
+	}
+	return p
+}
+
 // upstreamRefresh renews a remote's stale pages of a package a screen reads (repositories-and-proxy.md Q-REPO-625) through the mirror
 // host, which every role has and which is built on its first use (wire_mirror_host.go): in role all the engine of the client path, in
 // role api its own engine for background requests.

@@ -1,0 +1,82 @@
+@if (files().length > 1 && names()?.length !== 0) {
+  <label class="file">
+    <span>{{ words().files }}</span>
+    <select class="select-input" [value]="file()" (change)="onFile($any($event.target).value)">
+      @for (f of files(); track f.path) {
+        <option [value]="f.path" translate="no">{{ f.label }}</option>
+      }
+    </select>
+  </label>
+}
+@if (names()?.length === 0) {
+  <!-- The page's facts say that there is none. -->
+} @else if (failure(); as e) {
+  <quader-error-notice [error]="e" (retry)="failure.retry()" />
+} @else if (scripts(); as s) {
+  @switch (s.state) {
+    @case ('pending') {
+      <quader-loading class="note" i18n="@@pkg.scripts.pending">The scripts of this file are being read.</quader-loading>
+    }
+    @case ('unread') {
+      <p class="note warn" i18n="@@pkg.scripts.unread">The scripts of this file could not be read.</p>
+    }
+    @case ('read') {
+      @for (r of rows(); track r.key) {
+        <quader-disclosure class="script" [inline]="true" [heading]="words().heading" [name]="r.script.name" [hint]="r.when">
+          @if (r.script.interpreter; as program) {
+            <p class="note" i18n="@@pkg.scripts.interpreter">Run by <span class="with-stop"><code translate="no">{{ program }}</code>.</span></p>
+          }
+          @switch (r.script.kind) {
+            @case ('text') {
+              @if (r.text === '') {
+                <p class="note" i18n="@@pkg.scripts.empty"><code translate="no">{{ r.script.name }}</code> is empty.</p>
+              } @else {
+                <div class="head">
+                  <span><ng-container i18n="@@pkg.scripts.lines">{r.script.lines, plural, =1 {1&nbsp;line} other {{{ r.script.lines | number }}&nbsp;lines}}</ng-container>, {{ size(r.script.size) }}</span>
+                  <quader-copy-button [value]="r.text" [label]="r.copy" />
+                </div>
+                @if (r.script.bidi; as n) {
+                  <p class="banner-warning" role="note">
+                    <span class="material-icons inline warn" aria-hidden="true">warning</span>
+                    <span><span i18n="@@pkg.scripts.bidi">{n, plural, =1 {1&nbsp;character that changes the reading direction was left out.} other {{{ n | number }}&nbsp;characters that change the reading direction were left out.}}</span>&ngsp;<span i18n="@@pkg.scripts.byte-order">The text is shown in the order of its bytes.</span></span>
+                  </p>
+                }
+                @if (r.script.controls; as n) {
+                  <p class="note" i18n="@@pkg.scripts.controls">{n, plural, =1 {1&nbsp;control character was left out.} other {{{ n | number }}&nbsp;control characters were left out.}}</p>
+                }
+                <pre class="text" dir="ltr" translate="no" [attr.data-testid]="'package-script-' + r.script.name">{{ r.shown }}</pre>
+                @if (r.long) {
+                  <p class="more">
+                    <button class="btn btn-default" type="button" [attr.aria-expanded]="r.open" (click)="toggle(r.key)">
+                      @if (r.open) {
+                        <ng-container i18n="@@pkg.scripts.less">Show less</ng-container>
+                      } @else {
+                        <ng-container i18n="@@pkg.scripts.whole">{r.script.lines, plural, =1 {Show the whole script (1&nbsp;line)} other {Show the whole script ({{ r.script.lines | number }}&nbsp;lines)}}</ng-container>
+                      }
+                    </button>
+                  </p>
+                }
+              }
+            }
+            @case ('too_large') {
+              <p class="note" i18n="@@pkg.scripts.too-large"><code translate="no">{{ r.script.name }}</code> has {{ size(r.script.size) }}. Quader shows a script up to 128&nbsp;KiB; download the package to read it.</p>
+            }
+            @case ('binary') {
+              <p class="note" i18n="@@pkg.scripts.binary"><code translate="no">{{ r.script.name }}</code> is not a text ({{ size(r.script.size) }}).</p>
+            }
+            @case ('not_file') {
+              <p class="note"><code translate="no">{{ r.script.name }}</code> {{ words().notFile }}</p>
+            }
+          }
+        </quader-disclosure>
+      } @empty {
+        <!-- One file of several without a script: the note under the links speaks of the version. -->
+        @if (files().length > 1 || names()) {
+          <p class="note">{{ words().none(label()) }}</p>
+        }
+      }
+    }
+  }
+} @else {
+  <quader-loading>{{ words().loading }}</quader-loading>
+}

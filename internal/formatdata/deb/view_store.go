@@ -2,12 +2,13 @@ package deb
 
 import (
 	"context"
-	"slices"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats/deb/control"
+	"github.com/guided-traffic/quader/internal/formats/deb/debfile"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/packages/scripts"
 	"github.com/guided-traffic/quader/internal/textfold"
 )
 
@@ -28,6 +29,10 @@ func (s viewStore) Describe(ctx context.Context, versionIDs []int64) (map[int64]
 		if err != nil {
 			return err
 		}
+		names, err := scripts.Names(ctx, qs, debfile.ScriptNames[:], versionIDs)
+		if err != nil {
+			return err
+		}
 		for _, f := range files {
 			if !f.VersionID.Valid {
 				continue
@@ -43,9 +48,9 @@ func (s viewStore) Describe(ctx context.Context, versionIDs []int64) (map[int64]
 						}
 					}
 				}
-				v.Licenses, v.ScriptsRead = f.Licenses, true
+				v.Licenses = f.Licenses
+				v.Scripts, v.ScriptsRead = names[f.VersionID.Int64]
 			}
-			v.Scripts, v.ScriptsRead = addScripts(v, f)
 			v.Architectures = append(v.Architectures, f.Architecture)
 			out[f.VersionID.Int64] = v
 		}
@@ -73,17 +78,6 @@ func (s viewStore) Describe(ctx context.Context, versionIDs []int64) (map[int64]
 		return nil
 	})
 	return out, err
-}
-
-// addScripts are the scripts of a version with those of its file f (R-DEB-3980): each name once in the order of debfile.ScriptNames, and
-// known only while the scripts of every file are.
-func addScripts(v rows.VersionView, f q.DebViewRowsRow) (names []string, read bool) {
-	if !v.ScriptsRead || scriptsState(f.Reader, f.ScriptsRead) != rows.ScriptsRead {
-		return nil, false
-	}
-	names = append(slices.Clone(v.Scripts), f.Scripts...)
-	slices.SortFunc(names, scriptOrder)
-	return slices.Compact(names), true
 }
 
 // viewFields are the control fields a package screen shows (R-DEB-030, R-DEB-038).

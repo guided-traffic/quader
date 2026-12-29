@@ -1,29 +1,30 @@
 package deb
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"strconv"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/formats/deb/debfile"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
+	"github.com/guided-traffic/quader/internal/formats/scripttext"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/packages/scripts"
 	"github.com/guided-traffic/quader/internal/textfold"
 )
 
 // The reading of a stored package file (R-DEB-039, Q-DEB-140, R-DEB-3980): the job deb-contents reads, for every live package file of a
 // package in a repository that the current reader has not read, the maintainer scripts of the stored file's control archive and its data
 // archive as a stream (debfile.ReadContents, with its bounds) and writes the row of deb_contents (the newest part of the changelog, the
-// copyright file and its licences, the file list, or why the reader refused the data archive) with the scripts in deb_scripts. The upload of a local file queues it in the upload's transaction, and the description of a file
-// a remote cached queues it when it wrote the file's row; the task describe queues it for every file stored before. It holds no
-// transaction while it reads a blob, and a refusal is a row, never a failed upload or fill.
+// copyright file and its licences, the file list, or why the reader refused the data archive) with the scripts in the host's rows
+// (internal/packages/scripts). The upload of a local file queues it in the upload's transaction, and the description of a file a remote
+// cached queues it when it wrote the file's row; the task describe queues it for every file stored before. It holds no transaction while
+// it reads a blob, and a refusal is a row, never a failed upload or fill.
 
 // ContentsJobKind is the job that reads the data archives of one package of a repository (queue contents, coalesce, key
 // "deb-contents:<repository id>:<package>", see [ContentsKey]). The queue of the contents reads (Q-ARCH-1079): a read of a large package
@@ -104,7 +105,8 @@ func (s *Store) ReadContents(ctx context.Context, repoID int64, pkg string) erro
 	}
 	for _, f := range files {
 		row := q.DebPutContentsParams{ItemID: f.ItemID, Reader: ContentsReader, Licenses: []string{}, Files: json.RawMessage("[]")}
-		var scripts []debfile.Script
+		var list []scripttext.Script
+		scriptsRead := false
 		if len(f.Sha256) != 32 {
 			row.State, row.Reason, row.Detail = rows.ContentsRefused, debfile.ReasonNoContent, "The stored file has no content."
 		} else {
@@ -120,17 +122,18 @@ func (s *Store) ReadContents(ctx context.Context, repoID int64, pkg string) erro
 					return err
 				}
 			}
-			row.ScriptsRead, scripts = c.ScriptsRead, c.Scripts
+			scriptsRead, list = c.ScriptsRead, c.Scripts
 		}
-		if err := s.o.DB.InTx(ctx, func(tx meta.Tx) error { return putContents(ctx, tx, row, scripts) }); err != nil {
+		if err := s.o.DB.InTx(ctx, func(tx meta.Tx) error { return putContents(ctx, tx, row, f.Sha256, scriptsRead, list) }); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// putContents writes the row of a package file and its scripts in tx: a page never sees the row of one reading with the scripts of another.
-func putContents(ctx context.Context, tx meta.Tx, row q.DebPutContentsParams, scripts []debfile.Script) error {
+// putContents writes the row of a package file and its scripts, read from the content sha256, in tx: a page never sees the row of one
+// reading with the scripts of another.
+func putContents(ctx context.Context, tx meta.Tx, row q.DebPutContentsParams, sha256 []byte, scriptsRead bool, list []scripttext.Script) error {
 	qs, err := txQueries(tx)
 	if err != nil {
 		return err
@@ -139,29 +142,10 @@ func putContents(ctx context.Context, tx meta.Tx, row q.DebPutContentsParams, sc
 	if err != nil || n == 0 {
 		return err
 	}
-	if err := qs.DebDeleteScripts(ctx, row.ItemID); err != nil || len(scripts) == 0 {
-		return err
+	if len(sha256) == 0 {
+		sha256 = nil // a file without content
 	}
-	p := q.DebPutScriptsParams{ItemID: row.ItemID}
-	for _, x := range scripts {
-		p.Names, p.Kinds, p.Bodies = append(p.Names, x.Name), append(p.Kinds, x.Kind), append(p.Bodies, x.Text)
-		p.Sizes = append(p.Sizes, x.Size)
-		//nolint:gosec // each counts characters of a text of at most debfile.MaxScript bytes
-		p.LineCounts, p.Bidis, p.ControlCounts = append(p.LineCounts, int32(x.Lines)), append(p.Bidis, int32(x.Bidi)), append(p.ControlCounts, int32(x.Controls))
-	}
-	return qs.DebPutScripts(ctx, p)
-}
-
-// scriptsState is the state of the reading of a file's scripts, by the version of the reader that wrote its row (0: none) and whether that
-// reader walked the control archive to its end.
-func scriptsState(reader int32, read bool) string {
-	switch {
-	case reader < ContentsReader:
-		return rows.ScriptsPending
-	case !read:
-		return rows.ScriptsUnread
-	}
-	return rows.ScriptsRead
+	return scripts.Put(ctx, qs, row.ItemID, sha256, scriptsRead, list)
 }
 
 // fill copies what the reader kept into the row. The file list is a JSON array whatever it holds: a package that installs nothing but
@@ -196,7 +180,7 @@ func (s viewStore) VersionContents(ctx context.Context, repoID int64, pkg, versi
 				Architecture: r.Architecture, ItemID: r.ItemID, State: r.State, Reason: r.Reason, Detail: r.Detail,
 				Changelog: r.Changelog, ChangelogFile: r.ChangelogFile, ChangelogTruncated: r.ChangelogTruncated,
 				Copyright: r.Copyright, CopyrightTruncated: r.CopyrightTruncated, Licenses: r.Licenses, DocLink: r.DocLink,
-				FilesKept: int(r.FilesKept), FileCount: int(r.FileCount), Scripts: scriptsState(r.Reader, r.ScriptsRead),
+				FilesKept: int(r.FilesKept), FileCount: int(r.FileCount),
 			}
 			if r.ReadAt.Valid {
 				h.ReadAt = r.ReadAt.Time
@@ -233,25 +217,17 @@ func (s viewStore) ContentsFiles(ctx context.Context, itemID int64, needle strin
 	return out, err
 }
 
-// ContentsScripts reads the maintainer scripts the reader kept of a package file, in the order of debfile.ScriptNames (R-DEB-3980).
-func (s viewStore) ContentsScripts(ctx context.Context, itemID int64) ([]rows.Script, error) {
-	var out []rows.Script
+// ScriptFiles names the package files of a version in a repository, each path with its architecture (R-DEB-3980).
+func (s viewStore) ScriptFiles(ctx context.Context, repoID int64, pkg, version string) (map[string]string, error) {
+	out := map[string]string{}
 	err := s.read(ctx, nil, func(qs *q.Queries) error {
-		list, err := qs.DebFileScripts(ctx, itemID)
+		list, err := qs.DebScriptFiles(ctx, q.DebScriptFilesParams{RepoID: repoID, Package: pkg, Version: version})
 		for _, r := range list {
-			out = append(out, rows.Script{
-				Name: r.Name, Kind: r.Kind, Size: r.Size, Text: r.Body, Lines: int(r.Lines), Bidi: int(r.Bidi), Controls: int(r.Controls),
-			})
+			out[r.Path] = r.Architecture
 		}
 		return err
 	})
-	slices.SortFunc(out, func(a, b rows.Script) int { return scriptOrder(a.Name, b.Name) })
 	return out, err
-}
-
-// scriptOrder compares two script names by the order of debfile.ScriptNames.
-func scriptOrder(a, b string) int {
-	return cmp.Compare(slices.Index(debfile.ScriptNames[:], a), slices.Index(debfile.ScriptNames[:], b))
 }
 
 // ContentsPort is the Debian part of the task describe for the data archives (R-DEB-039): the packages of local and remote

@@ -99,7 +99,7 @@ Migrations [00060_deb](../../internal/meta/postgres/migrations/00060_deb.sql), [
 [00062_deb_remote](../../internal/meta/postgres/migrations/00062_deb_remote.sql), [00063_deb_binaries_detached](../../internal/meta/postgres/migrations/00063_deb_binaries_detached.sql),
 [00064_deb_remote_files](../../internal/meta/postgres/migrations/00064_deb_remote_files.sql) and [00065_deb_suites_dirty_since](../../internal/meta/postgres/migrations/00065_deb_suites_dirty_since.sql)
 are expand steps; every table is export class `data` ([tables_deb.go](../../internal/formatdata/deb/tables_deb.go)) except `deb_contents`
-([00132_deb_contents](../../internal/meta/postgres/migrations/00132_deb_contents.sql)) and `deb_scripts`, which are derived from the stored files and `transient`.
+([00132_deb_contents](../../internal/meta/postgres/migrations/00132_deb_contents.sql)), which is derived from the stored files and `transient`.
 
 | Table | Rows |
 |---|---|
@@ -108,7 +108,6 @@ are expand steps; every table is export class `data` ([tables_deb.go](../../inte
 | `deb_index_sums` | the number and the bytes of the paragraphs the files of an architecture add to a suite's component, the trash included ([00362](../../internal/meta/postgres/migrations/00362_deb_index_sums.sql), Q-DEB-2720) |
 | `deb_generations` | the published and the retained generations of a suite, with the SHA-256 of every index file and the fingerprints that signed it |
 | `deb_contents` | what the reader of a package file's data archive kept (R-DEB-039): the changelog's newest 64 KiB, the copyright and its licences, the target of a linked documentation directory, the file list as a JSON array, or the reason of a refusal; `reader` is the reader's version (`deb.ContentsReader`); the row goes with the file's row of `deb_binaries` by its foreign key |
-| `deb_scripts` | the maintainer scripts of the file (R-DEB-3980, [00370](../../internal/meta/postgres/migrations/00370_deb_scripts.sql)): name, kind, size, text and what was left out of it; goes with the row of `deb_contents`, whose `scripts_read` says whether the control archive could be read |
 | `deb_remote_releases`, `deb_remote_files`, `deb_remote_indexes`, `deb_remote_entries` | a remote's cache rows: the stored release of a directory with `verified_by`, the files it lists, the parsed indexes with their live `generation` and their entries |
 | `deb_remote_floors` | the rollback floor of a remote's release directory ([00386](../../internal/meta/postgres/migrations/00386_deb_remote_floors.sql), R-DEB-019, Q-DEB-37510) and the address it belongs to ([00392](../../internal/meta/postgres/migrations/00392_deb_remote_floor_upstream.sql), Q-DEB-45090): no cache row, so the purge below leaves it |
 | `deb_remote_index_generations` | the generations of a parsed index that are not live: the one a parse writes, with its cursor and its `writer`, and those whose rows are still to be deleted (Q-DEB-175 to Q-DEB-180) |
@@ -470,7 +469,8 @@ the blob store is returned and the job tries again. The job is `deb-contents` (`
 wrote a cached file's rows. The task `describe` has a third entry, `ContentsPort`, that queues it for every package with a live file whose row an
 older reader wrote or that has none (`DebUnreadPackages`). The scripts of the control archive
 (R-DEB-3980, [scripts.go](../../internal/formats/deb/debfile/scripts.go)) are read in the same pass and stand in the result beside a refusal of
-the data archive; `putContents` writes both tables in one transaction. Raise `ContentsReader` when the reader keeps something new: every file is
+the data archive; `putContents` writes the row and, through [packages/scripts](../../internal/packages/scripts/scripts.go), the scripts in one
+transaction ([formats.md](formats.md#the-scripts-of-a-package-file)); `ScriptFiles` of the format names each file by its architecture. Raise `ContentsReader` when the reader keeps something new: every file is
 read again. The
 operation is `GetPackageVersionContents` ([deb_contents.go](../../internal/api/v1/deb_contents.go)) over `VersionContents` and `ContentsFiles` of the view
 group; it chooses the repository as the documentation operations do (`docsCandidates`). The relations and the long description are parsed by

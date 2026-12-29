@@ -8,6 +8,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/qname"
 
+	"github.com/guided-traffic/quader/internal/formats/scripttext"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/servefacts"
@@ -359,6 +360,11 @@ type PackageWriter interface {
 	// SetProperties replaces the namespaced properties of an item; only keys below
 	// Descriptor.PropertyPrefix are accepted.
 	SetProperties(ctx context.Context, it ItemRef, props map[string]string) error
+	// SetScripts replaces what is known of the scripts the package file it carries (R-UI-221), each made by internal/formats/scripttext,
+	// for a format that reads them as it stores the file ([ScriptCarrier]). read is false for a file that could not be read to the end
+	// of its scripts: nothing is then said of them, never that there are none. The scripts belong to the content the item holds in this
+	// transaction; content that replaces it has none until they are set again.
+	SetScripts(ctx context.Context, it ItemRef, read bool, scripts []scripttext.Script) error
 	// BumpRevision raises rev_seq of the package (idempotent within the
 	// transaction) and returns it with clock_timestamp() read after the row lock
 	// (R-NPM-012: times come from PostgreSQL after the lock).

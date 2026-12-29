@@ -1,0 +1,59 @@
+// The scripts a package file carries (R-UI-221): one closed row under the other, the copy action at the end of the line that says how
+// long a script is. A script is text as written, wrapped at the page's width and never scrolled on its own (R-UI-215).
+:host {
+  display: block;
+}
+
+.file {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--quader-space-2);
+  margin-block-start: var(--quader-space-3);
+
+  select {
+    inline-size: 8rem;
+  }
+}
+
+.script {
+  display: block;
+  margin-block-start: var(--quader-space-3);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--quader-space-3);
+  margin-block-end: var(--quader-space-2);
+
+  > span {
+    color: var(--quader-text-muted);
+    font-size: var(--quader-text-muted-size);
+  }
+}
+
+.text {
+  margin: 0;
+  padding: var(--quader-space-3);
+  border: 1px solid var(--quader-border);
+  border-radius: var(--quader-radius-m);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  margin: 0 0 var(--quader-space-3);
+  color: var(--quader-text-muted);
+
+  &.warn {
+    color: var(--quader-text);
+  }
+}
+
+.more {
+  margin-block-start: var(--quader-space-3);
+}

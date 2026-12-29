@@ -9,8 +9,10 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/scripttext"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/packages/scripts"
 	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
@@ -395,6 +397,12 @@ func (w *Writer) SetProperties(ctx context.Context, item int64, props map[string
 		}
 	}
 	return nil
+}
+
+// SetScripts replaces what is known of the scripts of a package file the transaction stored (R-UI-221): read is false for a file that
+// could not be read to the end of them.
+func (w *Writer) SetScripts(ctx context.Context, item int64, read bool, list []scripttext.Script) error {
+	return scripts.Put(ctx, w.qs, item, nil, read, list)
 }
 
 // BumpRevision raises the revision of the package (once per transaction) and

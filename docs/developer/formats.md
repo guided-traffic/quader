@@ -14,7 +14,7 @@ their own sections below: [Conformance kit](#conformance-kit) and [Untrusted con
 - **A format is a Go package that implements `formats.Format` and imports almost nothing.** The archtest allowlist
   ([imports.go](../../internal/archtest/imports.go), `formatAllowed`) lets a format import the contract, `formats/catalog`, `errs`, `config`,
   `observability` and the shared leaves that list names, each with the requirement that justifies it (`formats/untrusted`,
-  `formats/versionkey`, `formats/indexbuild`, `formats/indexhold`, `formats/docstamp`, `formats/searchguard`, `formats/yamlscan`, `workmem`, `upstreamurl` and more). Core types reach it as aliases of the contract (`formats.Action`, `formats.Path`, `formats.Tx`) and
+  `formats/versionkey`, `formats/indexbuild`, `formats/indexhold`, `formats/docstamp`, `formats/searchguard`, `formats/yamlscan`, `formats/scripttext`, `workmem`, `upstreamurl` and more). Core types reach it as aliases of the contract (`formats.Action`, `formats.Path`, `formats.Tx`) and
   as fields of the request (`rq.Subject`, `rq.Index`, `rq.Repo`), so it never names `authz`, `repository` or `meta`.
 
 **Memory of a read.** A format that builds more than a small, bounded structure from bytes it did not write charges it before it
@@ -78,6 +78,7 @@ only writer is `Member` (Q-ARCH-252, [Q-AUTHZ-165](../spec/authorization.md)).
 | [trusted_publishing.go](../../internal/formats/trusted_publishing.go) | `TrustedPublishing` (`Audience`, `Admit`, `Exchange`: a client's native trusted publishing over the CI exchange, which the composition root builds), `TrustedExchange` (the format, the package, the repository it binds or none, the ID token, the lifetime), `TrustedToken` and `NoTrustedPublishing`; npm's and ovsx's exchange routes use it (R-NPM-022, R-VSX-027, ADR-909) |
 | [handover.go](../../internal/formats/handover.go) | `FileHandover` (`Remote` is the upstream URL of a remote of the request's project the hand-over serves; `ServeFile` answers the request with a file of a `/files/` format's remote or virtual repository, decided for the caller there), `NoFileHandover`, `CleanPath` (a path built for another route, checked as that route will) and `CheckPath` (a decoded name from a body, checked before it is stored as a request's path is); the dispatcher implements it ([dispatch/handover.go](../../internal/api/dispatch/handover.go), R-NPM-034) |
 | [hooks.go](../../internal/formats/hooks.go) | The storage-hook types: `RepoRef`, `ItemRef`, `CommitEvent` (`Reread` says that the file was stored before and is read again, Q-STOR-8750), `ItemsEvent`, `Inspection`, `PackageWriter`, `OwnershipWrite` |
+| [scripts.go](../../internal/formats/scripts.go) | `ScriptCarrier`, `ScriptFile`, `PickScriptFile` and `ScriptRuns`: the scripts of a package file (ADR-949, [below](#the-scripts-of-a-package-file)) |
 | [remote.go](../../internal/formats/remote.go) | `RemoteAdapter`, `RemoteFetcher` and their types, among them `RemoteDocument`, read whole by `Bytes` or as a stream by `Open` (Q-REPO-649), `Exchange` and `ErrOffline` for a request outside the cache (Q-NPM-62), `Query`/`QueryResult` for the pass-through of a `Volatile` request with the engine's cached answer (`RemoteAdapter.UpstreamQuery` builds the request; Q-ARCH-270) `Gate`, the artifact gate as a method of the fetcher (Q-ARCH-272), and `IntegrityMismatch`, the security event of a stored artifact the format found contradicted (ADR-636), and `MayAsk` with `FillEvent.Held` and `RecordReplaced` for a stored file the upstream replaced (ADR-920), and `MetadataSince` for a stored document a changed setting refuses (ADR-925) (the engine is internal/proxy, bridged by [internal/formathost/remote.go](../../internal/formathost/remote.go)); `DocumentRowsDropper` with `RemovedDocuments`: the rows a fill parsed from the documents `remote-cache-cleanup` removes, dropped in its transaction, stated by `Descriptor.DocumentRows` (Q-STOR-787) |
 | [virtual.go](../../internal/formats/virtual.go) | `VirtualAdapter` (with `ArtifactPrefix`, Q-ARCH-272), `MemberDocument`, `Resolver` (with `Plan`, `KeepsAway` and `ReadScope` for a format that fans out over the members, Q-ARCH-271) and their types; `ReadSet`, a caller's read of a repository as a value (Q-ARCH-80570), and `ReadScope.Seal` for a format's own marks (Q-ARCH-88660) |
 | [exposure.go](../../internal/formats/exposure.go) | `ExposureAdapter` (the version syntax and the dimensions), `ExposureView` (`Package`, `Version`) |
@@ -97,7 +98,8 @@ only writer is `Member` (Q-ARCH-252, [Q-AUTHZ-165](../spec/authorization.md)).
 | [internal/formats/catalog](../../internal/formats/catalog/) | The facts of every format, the name rule, the exposure facts and the compiled settings schema with `Entry.ValidateSettings` (a leaf layer); `Register` fills it. [bastion.go](../../internal/formats/catalog/bastion.go): `BastionFacts`, the core's `RepresentationHeaders` and `PerRequestHeaders` and the rules `Register` applies to them ([What a Bastion needs of a format](#what-a-bastion-needs-of-a-format)); [bound.go](../../internal/formats/catalog/bound.go): `Facts.BoundPrefixes`, `WellKnownPrefix` and the rules of `Facts.BoundPaths` ([A path at the root of a bound host](#a-path-at-the-root-of-a-bound-host)); [refused.go](../../internal/formats/catalog/refused.go): `Facts.RefusesKey` and the rules of `Facts.RefusedKeys` |
 | [internal/formats/untrusted](../../internal/formats/untrusted/) | `Limits`, `DefaultLimits`, `Tighten`, and the bounded readers of R-ARCH-028 (see [Untrusted content](#untrusted-content)) |
 | [internal/formats/yamlscan](../../internal/formats/yamlscan/) | `Indicators` and `TreeCost`: the count that bounds a YAML document's node tree before `go.yaml.in/yaml/v3` builds it, and the tree's cost a reader charges to the memory guard (RubyGems, pub; Q-GEMS-34); Ansible's documentation uses the count (Q-ANS-174) |
-| [internal/formats/formattest](../../internal/formats/formattest/) | The conformance kit: the in-memory `Host`, the checks (1 to 13 and 15 to 37), the fuzz helpers (see [Conformance kit](#conformance-kit)); `crafted/` generates the hostile inputs, `testformat/` is the kit's own format with one named defect per check |
+| [internal/formats/scripttext](../../internal/formats/scripttext/) | `Of`: the kept text of a script of a package file, with its four kinds, its bound and the counts of what was left out; `Names`: the scripts over a version's files ([below](#the-scripts-of-a-package-file)) |
+| [internal/formats/formattest](../../internal/formats/formattest/) | The conformance kit: the in-memory `Host`, the checks (1 to 13 and 15 to 40), the fuzz helpers (see [Conformance kit](#conformance-kit)); `crafted/` generates the hostile inputs, `testformat/` is the kit's own format with one named defect per check |
 | [internal/formats/generic](../../internal/formats/generic/) | The generic format: the route `generic.get` of its remote class ([remote.go](../../internal/formats/generic/remote.go), [names.go](../../internal/formats/generic/names.go), [revisit.go](../../internal/formats/generic/revisit.go), which follows a file the upstream replaced, [checksum.go](../../internal/formats/generic/checksum.go)) and its virtual class ([virtual.go](../../internal/formats/generic/virtual.go)), `Classify`, a paths-only exposure adapter, the curl setup templates ([setup.go](../../internal/formats/generic/setup.go)) and the guide of curl ([guide.go](../../internal/formats/generic/guide.go), [guide/](../../internal/formats/generic/guide/)) |
 | [internal/formats/all](../../internal/formats/all/all.go) | Registers every format at compile time (R-ARCH-010) |
 | [internal/httpserver/content](../../internal/httpserver/content/content.go) | The content-header wrapper (`File`, `Index`, `Document`); `caller.ContentWriterFor` is the request-aware call |
@@ -251,7 +253,7 @@ the remote adapter's part, `RemoteCaps`, with `RemoteCapabilities(id)`): every o
 [the tables of R-ARCH-008](../spec/architecture.md#r-arch-008--format-plug-in-contract) list with their fields and what each is for. From seven
 of them `Register` derives a fact of `catalog.Entry`: `Ecosystem`, `ImageEcosystem`, `Spellings`, `SpellingRewrite`, `DocumentRewrite`, `Mirror`
 and `Hint`. The host's view bridge (`formathost.NewViewAdapters`) takes `Deprecations`, `ViewRanker`, `ViewWikiFinder` (the package search over wiki text, Q-API-568), `ViewEmbedder` (the management API's
-`…/icon` and `…/license`), `DependencyRanges`, `ViewLatest`, `ViewHolderMarks` (the marks of each repository's copy of a version, Q-UI-2184), `FileNames` (the words for a file named by a content address, the member `label`, Q-UI-2625) and `ViewCurrent` (the version each remote's stored index lists as current, Q-CRAN-120); `createUploadToken` answers from `ScreenPublisher`; a file's `downloadUrl` takes the path `DownloadPather` answers, and the explanation of a virtual repository reads a client's path as the path `StoredPather` answers ([resolution_api.go](../../internal/api/v1/resolution_api.go), Q-REPO-689)
+`…/icon` and `…/license`), `DependencyRanges`, `ViewLatest`, `ViewHolderMarks` (the marks of each repository's copy of a version, Q-UI-2184), `FileNames` (the words for a file named by a content address, the member `label`, Q-UI-2625) and `ViewCurrent` (the version each remote's stored index lists as current, Q-CRAN-120); `createUploadToken` answers from `ScreenPublisher`; a file's `downloadUrl` takes the path `DownloadPather` answers, and the explanation of a virtual repository reads a client's path as the path `StoredPather` answers ([resolution_api.go](../../internal/api/v1/resolution_api.go), Q-REPO-689); `formathost.NewPackageScripts` takes `Scripts`
 ([packages_api.go](../../internal/api/v1/packages_api.go)); the files handler
 ([handler.go](../../internal/api/rawfiles/handler.go)) hands a `PUT` into a repository of a `RawDeployer` to the format dispatcher's route
 ([files.go](../../internal/api/dispatch/files.go)). A format
@@ -910,9 +912,10 @@ The fixture ([kit.go](../../internal/formats/formattest/kit.go)) holds what only
 | `Exposure` | 29 | For a format whose exposure adapter narrows versions: `Ranges` of its syntax, each with versions `In` and `Out`, and `Refused` texts; none for any other format |
 | `Again` | 36 | `First` and `Second`: the same coordinates stored through the format's own publish with different content (a file at a path, a tag, a version). Required of a format that takes the coordinates of a deleted file again |
 | `Reread` | 39 | For a format that declares `MarksUnread`: the `Path` of a remote's file, `Taken`, bytes the reader takes, `Unread`, bytes it marks at the same path, a `Seed` for what the fill needs, and `Rows`, what the format wrote for the file, which the check compares |
+| `Scripts` | 40 | For a format that implements `ScriptCarrier`: a `Seed` that stores a package file of `Package` and `Version`, the file's `Label`, the scripts it must yield (`Want`) and, for a format that reads its files in a job, the job's reader (`Read`) |
 | `Skip` | all | The checks that do not apply, each with the reason |
 
-### The checks (1 to 13, 15 and 17 to 39; check 14, the vulnerability corpus, runs in the vulnerability tests; check 16 is in [usage-and-limits.md](usage-and-limits.md))
+### The checks (1 to 13, 15 and 17 to 40; check 14, the vulnerability corpus, runs in the vulnerability tests; check 16 is in [usage-and-limits.md](usage-and-limits.md))
 
 | # | The kit does | Fails when |
 |---|---|---|
@@ -953,6 +956,37 @@ The fixture ([kit.go](../../internal/formats/formattest/kit.go)) holds what only
 | 37 ([Q-ARCH-14990](../spec/architecture.md#q-arch-14990--a-login-route-decides-the-repository-for-the-credential-the-login-presents)) | Every route that declares `Identity`, by its content cases or its examples and without a credential: on the seeded repository with its record and at a name no repository has ([checks_identity.go](../../internal/formats/formattest/checks_identity.go)) | The two answers differ in status, headers or body, or in the members of a JSON body with random values (`testformat.TellsLoginNames`). A format without such a route is skipped with that reason |
 | 38 ([R-BAS-013](../spec/bastion.md)) | The routes check 12 leaves out, a login and every `Volatile` one, served to two signed-in callers who may both read the whole repository ([checks_caller.go](../../internal/formats/formattest/checks_caller.go)) | An answer that depends on who asks comes from a route that is not `Volatile`, so a Bastion could keep one caller's answer for another. A format that answers both alike is skipped with that reason |
 | 39 ([R-STOR-019](../spec/storage.md#r-stor-019--copy-and-move), [Q-STOR-8750](../spec/storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed)) | A format that declares `MarksUnread`, over `Fixture.Reread` ([checks_reread.go](../../internal/formats/formattest/checks_reread.go)): a file the reader takes, filled, then marked as an older release would have left it, and read again; the same file read twice; a file the reader refuses, read again | The rows, the version, the facts or the properties differ from a fresh fill's; a file refused still changes more than its stamp; the hook claims a name, publishes or fetches (`testformat.RereadKeepsFacts`, `testformat.RereadDropsVersion`). A hook that writes the mark without the declaration fails wherever it writes it (`testformat.MarkUndeclared`) |
+| 40 ([R-UI-221](../spec/api-and-ui.md#r-ui-221--a-versions-general-properties-read-the-same-in-every-format)) | A format that implements `ScriptCarrier`, over `Fixture.Scripts` ([checks_scripts.go](../../internal/formats/formattest/checks_scripts.go)): the package file stored, read by the job's reader where the format has one, and answered as the API does | The file answered has another label, says something before the job ran, or yields other scripts than the fixture's (`testformat.CutsScripts`); a text `scripttext` does not make; the interface without the fixture, or the fixture without the interface |
+
+#### The scripts of a package file
+
+A format whose package files carry scripts that run on the machine that installs or builds
+([R-UI-221](../spec/api-and-ui.md#r-ui-221--a-versions-general-properties-read-the-same-in-every-format)) adds a reader and its words; the
+rest is the host's:
+
+```mermaid
+flowchart LR
+  file[package file] --> reader[the format's reader]
+  reader -->|each script| of[scripttext.Of]
+  of --> hook[commit hook: PackageWriter.SetScripts]
+  of --> job[job: packages/scripts.Put]
+  hook --> rows[(item_scripts, item_script_reads)]
+  job --> rows
+  rows --> op["GET …/versions/{version}/scripts"] --> page["&lt;quader-package-scripts&gt;"]
+  rows --> runs[runs of the version]
+```
+
+| The format | Where |
+|---|---|
+| reads the scripts of its package file within its bounds and makes each with `scripttext.Of`; it never cuts or cleans a text itself | its reader; Debian's: [debfile/scripts.go](../../internal/formats/deb/debfile/scripts.go) |
+| hands them over in the format's order, with `read` false for a file it could not read to the end | `SetScripts` in `OnCommit`, or `packages/scripts.Put` in its job's transaction with the SHA-256 it read |
+| implements `ScriptCarrier`: the package files of a version, each with its label | its `view.go` |
+| says what the version runs: `scripts.Names` in its data port, `formats.ScriptRuns` in `Describe` | nothing is said until every file is read |
+| adds its words: when each script runs, what it calls them | [script-words.ts](../../web/src/app/views/packages/script-words.ts); the note under the links is `RUNS` of [version-metadata.ts](../../web/src/app/views/packages/version-metadata.ts) |
+| fills `Fixture.Scripts` of its kit | check 40 |
+
+A copy of a version writes no scripts for the new file: Debian's job reads it again, and a format that reads at the commit sets them in its
+`OnItemsCopied`.
 
 #### The second read of an unread file
 

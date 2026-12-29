@@ -530,24 +530,6 @@ type ContentsHead struct {
 	// FilesKept is the length of the kept list, FileCount every entry of the archive that is not a directory.
 	FilesKept, FileCount int
 	ReadAt               time.Time
-	// Scripts is the state of the reading of the file's maintainer scripts (R-DEB-3980).
-	Scripts string
-}
-
-// The states of the reading of a package file's maintainer scripts (R-DEB-3980): not read by the current reader yet, read, or not known
-// because the control archive could not be read.
-const (
-	ScriptsPending = "pending"
-	ScriptsRead    = "read"
-	ScriptsUnread  = "unread"
-)
-
-// Script is one maintainer script the reader kept of a package file (R-DEB-3980; the fields are debfile.Script's).
-type Script struct {
-	Name, Kind            string
-	Size                  int64
-	Text                  string
-	Lines, Bidi, Controls int
 }
 
 // ContentsFile is one entry of a kept file list: the path, the declared size of a regular file, the kind ("" for a regular file,

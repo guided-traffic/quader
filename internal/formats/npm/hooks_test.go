@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/npm/name"
 	"github.com/guided-traffic/quader/internal/formats/npm/rows"
 	"github.com/guided-traffic/quader/internal/formats/npm/tarball"
+	"github.com/guided-traffic/quader/internal/formats/scripttext"
 )
 
 // fakeWriter records the calls a hook makes on the package writer, in order.
@@ -79,6 +80,11 @@ func (w *fakeWriter) LinkItem(_ context.Context, _ formats.ItemRef, v formats.Ve
 func (w *fakeWriter) SetProperties(_ context.Context, _ formats.ItemRef, p map[string]string) error {
 	w.note("SetProperties")
 	w.props = p
+	return nil
+}
+
+func (w *fakeWriter) SetScripts(context.Context, formats.ItemRef, bool, []scripttext.Script) error {
+	w.note("SetScripts")
 	return nil
 }
 

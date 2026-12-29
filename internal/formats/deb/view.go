@@ -15,7 +15,7 @@ import (
 // viewAdapter is the format's part of the package screens (R-DEB-030): the versions in dpkg order and, from the rows of the stored
 // files, the first line of the Description, the architectures, the coordinates, the control fields with the relations parsed (R-DEB-038),
 // the licences of the copyright file (R-DEB-039) and the names of the maintainer scripts (R-DEB-3980). There is no README; the changelog,
-// the copyright, the file list and the scripts' text are read by their own operation (R-DEB-039). It runs no SQL: the data port answers.
+// the copyright and the file list are read by an operation of their own (R-DEB-039), and so is the scripts' text. It runs no SQL: the data port answers.
 type viewAdapter struct{}
 
 var _ formats.ViewAdapter = viewAdapter{}
@@ -76,13 +76,19 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 // runsOf is what the version runs on the machine that installs it (R-UI-221): its maintainer scripts by name, nil until those of every
 // file are read (R-DEB-3980).
 func runsOf(v rows.VersionView) []formats.Run {
-	switch {
-	case !v.ScriptsRead:
-		return nil
-	case len(v.Scripts) == 0:
-		return []formats.Run{}
+	return formats.ScriptRuns(formats.RunMaintainerScripts, v.Scripts, v.ScriptsRead)
+}
+
+var _ formats.ScriptCarrier = (*Format)(nil)
+
+// ScriptFiles implements [formats.ScriptCarrier] (R-DEB-3980): a version's package files, told apart by their architecture. The job
+// deb-contents reads the scripts of each after it is stored.
+func (*Format) ScriptFiles(ctx context.Context, ports formats.DataPorts, v formats.ViewVersion) (map[string]string, error) {
+	st, err := viewStoreOf(ports)
+	if err != nil {
+		return nil, err
 	}
-	return []formats.Run{{Kind: formats.RunMaintainerScripts, Names: v.Scripts}}
+	return st.ScriptFiles(ctx, v.Repo.ID, v.Package, v.Version)
 }
 
 // metadataOf is the `metadata` object of a version's details: the architectures, the coordinates and the control fields of R-DEB-030,

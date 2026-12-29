@@ -1180,7 +1180,7 @@ func (r *run) version(ctx context.Context, e entry, f format, version string, re
 		return nil, nil, err
 	}
 	if f.Name == "deb" {
-		if err := r.contents(ctx, at(iface.CatalogueContents), vt+"/contents", times, &omitted, &out); err != nil {
+		if err := r.contents(ctx, at(iface.CatalogueContents), vt, times, &omitted, &out); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -1209,24 +1209,33 @@ func (r *run) version(ctx context.Context, e entry, f format, version string, re
 	return out, holders, nil
 }
 
-// contents renders a Debian package's contents: the file list always, the changelog and the copyright only while the documentation
-// is on (the plan's section C).
-func (r *run) contents(ctx context.Context, p iface.CataloguePath, target string, times map[string]any, omitted *[]string, out *[]rendered) error {
-	d, err := r.doc(ctx, p, target, times, omitted)
+// contents renders a Debian package's contents: the file list and the scripts of its package file always, the changelog and the
+// copyright only while the documentation is on (the plan's section C). The scripts are the member scripts, the main installation's answer
+// of the first package file (api-and-ui.md R-UI-221); with them above the bound of a document they are left out and named in the state.
+func (r *run) contents(ctx context.Context, p iface.CataloguePath, vt string, times map[string]any, omitted *[]string, out *[]rendered) error {
+	d, err := r.doc(ctx, p, vt+"/contents", times, omitted)
 	if err != nil || d == nil {
 		return err
 	}
-	if !r.reg.Docs {
-		var m map[string]any
-		dec := json.NewDecoder(bytes.NewReader(d.body))
-		dec.UseNumber()
-		if dec.Decode(&m) == nil {
+	scripts, err := r.doc(ctx, p, vt+"/scripts", nil, omitted)
+	if err != nil {
+		return err
+	}
+	var m map[string]json.RawMessage
+	if json.Unmarshal(d.body, &m) == nil {
+		if !r.reg.Docs {
 			for _, k := range []string{"changelog", "changelogFile", "changelogTruncated", "copyright", "copyrightTruncated"} {
 				delete(m, k)
 			}
-			if b, err := json.Marshal(m); err == nil {
-				d.body = b
-			}
+		}
+		if scripts != nil && len(d.body)+len(scripts.body)+len(`,"scripts":`) > cataloguebounds.DocumentMaxBytes {
+			*omitted, scripts = append(*omitted, string(p.Kind)), nil
+		}
+		if scripts != nil {
+			m["scripts"] = scripts.body
+		}
+		if b, err := json.Marshal(m); err == nil {
+			d.body = b
 		}
 	}
 	*out = append(*out, *d)

@@ -90,8 +90,14 @@ func seedAPK(s *testenv.Stack) {
 		SELECT id, 'v3.25/main/x86_64', 1, 300, 1200, 400, 1100 FROM repositories WHERE key = 'apk-local'`)
 }
 
+// seedScripts gives the installation a file whose scripts were read as it was stored, which nothing reads again (R-UI-221).
+func seedScripts(s *testenv.Stack) {
+	s.Exec(`INSERT INTO item_script_reads (item_id, sha256, state) SELECT min(id), (array_agg(blob_sha256 ORDER BY id))[1], 'read' FROM items`)
+	s.Exec(`INSERT INTO item_scripts (item_id, position, name, interpreter, kind, size, lines, body) SELECT min(id), 1, 'post', '/bin/sh', 'text', 7, 1, E'exit 0\n' FROM items`)
+}
+
 func TestR_BAK_021_RestoreEndToEnd(t *testing.T) {
-	src := newSource(t, 40, seedRPM, seedAPK)
+	src := newSource(t, 40, seedRPM, seedAPK, seedScripts)
 	// What the source says before the restore, for the comparisons.
 	oldKeyspace := src.stack.Text("SELECT value #>> '{}' FROM system_state WHERE key = 'keyspace_id'")
 	oldIncarnation := src.stack.Text("SELECT value #>> '{}' FROM system_state WHERE key = 'incarnation'")
@@ -143,6 +149,14 @@ func TestR_BAK_021_RestoreEndToEnd(t *testing.T) {
 			if pick(fingerprint(s, nil), part) != pick(sourcePrint, part) {
 				t.Errorf("%s differs: restored %s, source %s", part, pick(fingerprint(s, nil), part), pick(sourcePrint, part))
 			}
+		}
+	})
+
+	t.Run("R-UI-221 a file's scripts come back, still known as those of its bytes", func(t *testing.T) {
+		s := s.For(t)
+		if got := s.Text(`SELECT concat_ws('|', r.state, x.name, x.interpreter, x.body) FROM items i JOIN item_script_reads r ON r.item_id = i.id AND r.sha256 = i.blob_sha256
+			JOIN item_scripts x ON x.item_id = i.id`); got != "read|post|/bin/sh|exit 0\n" {
+			t.Errorf("the scripts restored: %q", got)
 		}
 	})
 

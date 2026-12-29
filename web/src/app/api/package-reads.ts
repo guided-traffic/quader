@@ -4,6 +4,7 @@ import {
   ClientSetup,
   ClientSetupQuery,
   ContentsQuery,
+  ScriptsQuery,
   DocsQuery,
   LayerFilesQuery,
   PackageDeliveryDecision,
@@ -20,6 +21,7 @@ import {
   PackageSummary,
   PackageVersion,
   PackageVersionContents,
+  PackageVersionScripts,
   PackageVersionSummary,
   TerraformProviderDocIndex,
   TerraformModuleView,
@@ -90,6 +92,8 @@ export abstract class PackageReads {
    * that it reads them still or could not read them.
    */
   abstract contents(packageId: string, version: string, query?: ContentsQuery): Promise<PackageVersionContents>;
+  /** The scripts a package file of the version carries (R-UI-221), or that they are not read yet or could not be read. */
+  abstract scripts(packageId: string, version: string, query?: ScriptsQuery): Promise<PackageVersionScripts>;
   /**
    * The packages that depend on a package, in the repositories the caller may read (R-API-086), each by its newest version whose range
    * holds `version`, every relation marked whether it does (Q-API-490): at most 50, with how many there are; in `project` only that

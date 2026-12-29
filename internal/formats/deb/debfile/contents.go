@@ -15,6 +15,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/guided-traffic/quader/internal/formats/scripttext"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
@@ -56,9 +57,8 @@ var bounds = struct {
 	timeout    time.Duration
 	changelog  int
 	dictionary int64
-	script     int
 	control    untrusted.Limits
-}{MaxInflated, MaxEntries, MaxFiles, ReadTimeout, MaxChangelog, MaxDictionary, MaxScript, ControlLimits()}
+}{MaxInflated, MaxEntries, MaxFiles, ReadTimeout, MaxChangelog, MaxDictionary, ControlLimits()}
 
 // The reasons a data archive is not read (the column deb_contents.reason).
 const (
@@ -97,7 +97,7 @@ type File struct {
 type Contents struct {
 	// Scripts are the maintainer scripts of the control archive (R-DEB-3980), in the order of ScriptNames. ScriptsRead is false when the
 	// archive could not be read to its end: then nothing is known of its scripts, and none is not the answer.
-	Scripts     []Script
+	Scripts     []scripttext.Script
 	ScriptsRead bool
 	// Changelog is the newest part of the changelog, at most MaxChangelog bytes ending at an entry or a line; ChangelogFile is its
 	// name below /usr/share/doc/<package>/ ("changelog.Debian.gz" or, for a native package, "changelog.gz"). Empty when there is none.
@@ -325,7 +325,7 @@ func text(s string, maxBytes int) string {
 		if r == '\t' || r == '\n' {
 			return r
 		}
-		if isControl(r) {
+		if scripttext.IsControl(r) {
 			return -1
 		}
 		return r
@@ -340,9 +340,6 @@ func text(s string, maxBytes int) string {
 	return s
 }
 
-// isControl reports whether r is a control character: C0, DEL or C1.
-func isControl(r rune) bool { return r < 0x20 || r >= 0x7F && r < 0xA0 }
-
 // readText reads at most maxBytes of the current entry and reports whether it holds more.
 func readText(r io.Reader, maxBytes int) (string, bool) {
 	b, err := io.ReadAll(io.LimitReader(r, int64(maxBytes)+1))
@@ -356,27 +353,7 @@ func readText(r io.Reader, maxBytes int) (string, bool) {
 			b = b[:i+1]
 		}
 	}
-	return text(strings.ReplaceAll(decodeLines(b), "\r\n", "\n"), maxBytes), truncated
-}
-
-// decodeLines reads b as text: a line that is valid UTF-8 stays as it is, any other is read as ISO-8859-1, the encoding of older
-// changelogs and copyright files, so a mixed file keeps its UTF-8 lines. Another legacy encoding shows wrong letters, not U+FFFD.
-func decodeLines(b []byte) string {
-	if utf8.Valid(b) {
-		return string(b)
-	}
-	var sb strings.Builder
-	sb.Grow(len(b) + len(b)/8)
-	for line := range bytes.Lines(b) {
-		if utf8.Valid(line) {
-			sb.Write(line)
-			continue
-		}
-		for _, c := range line {
-			sb.WriteRune(rune(c))
-		}
-	}
-	return sb.String()
+	return text(strings.ReplaceAll(scripttext.Decode(b), "\r\n", "\n"), maxBytes), truncated
 }
 
 // trailer is the line that ends an entry of a Debian changelog (deb-changelog(5)).
@@ -395,7 +372,7 @@ func readChangelog(r io.Reader) (string, bool) {
 		return "", false
 	}
 	if len(b) <= bounds.changelog {
-		return text(decodeLines(b), bounds.changelog), false
+		return text(scripttext.Decode(b), bounds.changelog), false
 	}
 	b = b[:bounds.changelog]
 	if loc := trailer.FindAllIndex(b, -1); len(loc) > 0 {
@@ -403,7 +380,7 @@ func readChangelog(r io.Reader) (string, bool) {
 	} else if i := bytes.LastIndexByte(b, '\n'); i > 0 {
 		b = b[:i+1]
 	}
-	return text(decodeLines(b), bounds.changelog), true
+	return text(scripttext.Decode(b), bounds.changelog), true
 }
 
 // Licenses reads the short names of the License fields of a copyright file in the machine-readable format (DEP-5): the file's first

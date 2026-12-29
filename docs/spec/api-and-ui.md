@@ -1920,6 +1920,18 @@ remain as their owners define them.)
   (R-UI-221): `[{"kind", "names"}]`, `kind` a word of the closed list `PackageRunKind`, `names` the files, scripts or tools the kind is about,
   `[]` for none. An empty `runs` says that nothing runs; the member is absent while Quader does not know it yet and for a format that says
   nothing of it.
+- `GET /api/v1/packages/{packageId}/versions/{version}/scripts` answers the scripts one package file of the version carries, for every format
+  whose scripts Quader keeps (today Debian): `{"repository", "file", "files", "state", "items"}`.
+  - `files` are the version's package files in the repository, each `{"path", "label"}`; `label` tells one from the others (a Debian
+    package's architecture). `file` is the one answered: the first by its label, or the one the parameter `file` names by its path. The
+    repository is chosen as the documentation's (`repository=`, else local before remote).
+  - `state` is `pending` (not read yet), `read` or `unread` (the package file could not be read to the end of its scripts). Only `read`
+    with no item says that there is none.
+  - An item is `{"name", "interpreter", "kind", "size", "lines", "bidi", "controls", "text"}`: `interpreter` the program the package names
+    beside the script, `""` for none; `kind` one of `text`, `too_large` (over 128 KiB), `binary`, `not_file`; `text`, with `lines` and the
+    counts `bidi` and `controls` of the characters left out of it, for the kind `text` alone.
+  - Who reads the version reads its scripts: they are a fact of the artifact, not wiki content. A version without a package file here, and
+    every other format, answers `404` ([Q-API-60450](#q-api-60450--the-scripts-of-a-package-file-have-an-operation-of-their-own)).
 - `sizeBytes` of a version, in the list and in the details, is the sum of the sizes of the version's files unless the format
   has the optional `ViewSizer` ([ADR-177](../decisions.md#adr-177--the-format-contract-gains-the-optional-viewsizer-for-the-size-of-a-version-that-is-not-the-sum-of-its-files)),
   which reports the size of its versions: an OCI tag's file is the manifest document, so its `sizeBytes` is the image's (R-OCI-031,
@@ -13033,6 +13045,13 @@ section **Package details**.
   kind's sentence and the files, scripts or tools it is about, as text. The server says it from what it holds of the version and runs
   none of it. A version whose files are not read yet has no `runs`, no note and no word that it runs nothing. Debian's note has a sentence by which scripts the version
   has ([Q-UI-7500](#q-ui-7500--a-debian-packages-scripts-are-one-note-and-a-closed-row-each)); npm's stands in its Package details as well.
+- **The scripts a package file carries** are one facility for every format
+  ([Q-UI-68050](#q-ui-68050--the-scripts-a-package-file-carries-are-one-facility-of-the-host)). The format reads them; the host makes the
+  kept text, stores it, answers it (`…/scripts`, R-API-029) and shows it: in Details, under Package details, a closed row per script with
+  its name, when it runs in the format's words, the program that runs it where the package names one, its text and a copy action. A script
+  over 40 lines or 4,000 characters shows its beginning until **Show the whole script**. A script is never cut in what Quader keeps; what
+  was left out of the text is counted beside it. The names in `runs` are those over all the version's files, and `runs` is absent until
+  every file is read.
 - Every value of a package's metadata is text; an address becomes a link only when it is http or https (R-UI-007).
 
 What a version runs, by format. Kit check 11 asks every format for its row ([architecture.md](architecture.md) R-ARCH-010); the versions of
@@ -13069,6 +13088,10 @@ Acceptance criteria:
   contract's (`TestR_UI_221_TheAPIKnowsEveryKindOfWhatAPackageRuns`), the formats not read yet
   (`TestR_UI_221_TheFormatsWhosePackagesCodeIsNotReadYet`); web ([version-metadata.spec.ts](../../web/src/app/views/packages/version-metadata.spec.ts)):
   a sentence for every kind, and none for a version without `runs`.
+- The scripts of a package file: what is kept of a text (`TestR_DEB_3980_WhatIsKeptOfAScript`, unit), the choice of the file
+  (`TestR_UI_221_TheFileWhoseScriptsAreAnswered`, unit), kit check 40 for a format that carries any (`TestR_UI_221_KitCheck40` for its
+  defects), the one writer (`TestR_UI_221_AFilesScriptsAreReplacedWhole`, integration, area `postgres`), a restore that brings them back
+  (`TestR_BAK_021_RestoreEndToEnd`, area `backup`), the rows and their words ([package-scripts.spec.ts](../../web/src/app/views/packages/package-scripts.spec.ts)).
 - Unit ([package-version.spec.ts](../../web/src/app/features/packages/package-version.spec.ts), milliseconds): an npm version shows its
   keywords as chips to `…/packages?format=npm&keyword=…`, its dependencies in the groups of its fields with an optional peer marked, a
   held dependency as a link, its links in the row under the facts, the install script's note and its Package details; a NuGet version
@@ -49320,7 +49343,7 @@ Context: the explanation has the decision `not-allowed`
 Status: **Decided by the development agent on 2026-12-26** (package GAP-98) — selected from the options below; it stands until the owner
 objects. **Built:** `runNotes` of
 [version-metadata.ts](../../web/src/app/views/packages/version-metadata.ts),
-[deb-scripts.html](../../web/src/app/views/packages/deb-scripts.html).
+[package-scripts.html](../../web/src/app/views/packages/package-scripts.html).
 
 Context: the owner chose the note above and the text in Details ([formats/debian.md](formats/debian.md) R-DEB-3980). Open were the words and
 the form of a long text.
@@ -49376,6 +49399,58 @@ Context: every Conan version is a recipe the client runs, and every Hex package 
 | (b) Only this page's table and the manual | A quieter page | Who needs it does not read them |
 
 **Choice:** (a). **Applied in the spec:** R-UI-221.
+
+### Q-UI-68050 · The scripts a package file carries are one facility of the host
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-INSTALLSCRIPTS-2) — selected from the options below; it stands
+until the owner objects. **Built:** [scripttext](../../internal/formats/scripttext/scripttext.go),
+[packages/scripts](../../internal/packages/scripts/scripts.go), [formats/scripts.go](../../internal/formats/scripts.go),
+[package_scripts.go](../../internal/api/v1/package_scripts.go), [package-scripts.ts](../../web/src/app/views/packages/package-scripts.ts)
+([ADR-949](../decisions.md#adr-949--the-format-contract-gains-the-scripts-of-a-package-file)).
+
+Context: only Debian's scripts were read, with tables, an answer and a component named for Debian. RPM, Alpine and Conda packages carry
+scripts too.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) One facility of the host, and Debian moves onto it (chosen)** | The rules of a text that is shown to a person stand once, and a fix reaches every format; a further format adds a reader and its sentences | Debian's rows, answer and component change without a visible gain |
+| (b) One facility for the new formats, Debian as it is | Nothing of Debian moves | Two of everything, and the rules of the text drift apart |
+| (c) A copy per format, as Debian's | No shared code | Four tables, answers and components for one thing |
+
+**Choice:** (a). A file's rows name the content they were read from: a file replaced in place reads as not read yet, never with the scripts
+of the bytes before. More than 64 scripts, or a name over 128 bytes, count as a file that could not be read, because a part would read as
+the whole. **Applied in the spec:** R-UI-221, R-API-029, [formats/debian.md](formats/debian.md) R-DEB-3980,
+[architecture.md](architecture.md) R-ARCH-008, R-ARCH-010.
+
+### Q-UI-68060 · A backup carries the scripts of the package files
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-INSTALLSCRIPTS-2) — selected from the options below; it stands
+until the owner objects. **Built:** [tables_scripts.go](../../internal/meta/postgres/tables_scripts.go).
+
+Context: Debian's rows were left out of a backup, because a task reads its files again after a restore. A format that reads its package
+files as they are stored has no such task.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Both tables are exported (chosen)** | A restored version says what it runs at once, whatever its format | The texts are in the dump: a few KiB for a package that has any |
+| (b) They are left out, and every format gets a task that reads its files again | A smaller dump | A task, a job and a second read of every file per format; until it ran, every page says that the scripts are being read |
+| (c) They are left out | Nothing to do | Without a task a restored version would say so for ever |
+
+**Choice:** (a). **Applied in the spec:** R-UI-221.
+
+### Q-API-60450 · The scripts of a package file have an operation of their own
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-INSTALLSCRIPTS-2) — selected from the options below; it stands
+until the owner objects. It replaces the member `maintainerScripts` of `…/contents` ([formats/debian.md](formats/debian.md) Q-DEB-6672).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `GET …/versions/{version}/scripts` for every format (chosen)** | The page asks for up to half a megabyte of text once Details are opened; one answer whatever the format | One operation more |
+| (b) A member of the version's answer | No request more | Every reader of a version pays for the texts |
+| (c) A member of `…/contents` | As it was | That answer is Debian's, about a changelog and a file list; every page of the list carried the texts |
+
+**Choice:** (a). A Bastion keeps the answer inside the version's contents document, for the file that document is about
+([bastion.md](bastion.md) R-BAS-106): the interface between the installations stays as it is. **Applied in the spec:** R-API-029.
 
 ### Q-API-640 · A search text holds at most 256 characters in every list
 

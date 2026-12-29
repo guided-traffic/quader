@@ -6637,78 +6637,6 @@ func (e PackageFileEntryKind) Valid() bool {
 	}
 }
 
-// Defines values for PackageMaintainerScriptKind.
-const (
-	PackageMaintainerScriptKindBinary   PackageMaintainerScriptKind = "binary"
-	PackageMaintainerScriptKindNotFile  PackageMaintainerScriptKind = "not_file"
-	PackageMaintainerScriptKindText     PackageMaintainerScriptKind = "text"
-	PackageMaintainerScriptKindTooLarge PackageMaintainerScriptKind = "too_large"
-)
-
-// Valid indicates whether the value is a known member of the PackageMaintainerScriptKind enum.
-func (e PackageMaintainerScriptKind) Valid() bool {
-	switch e {
-	case PackageMaintainerScriptKindBinary:
-		return true
-	case PackageMaintainerScriptKindNotFile:
-		return true
-	case PackageMaintainerScriptKindText:
-		return true
-	case PackageMaintainerScriptKindTooLarge:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for PackageMaintainerScriptName.
-const (
-	PackageMaintainerScriptNameConfig   PackageMaintainerScriptName = "config"
-	PackageMaintainerScriptNamePostinst PackageMaintainerScriptName = "postinst"
-	PackageMaintainerScriptNamePostrm   PackageMaintainerScriptName = "postrm"
-	PackageMaintainerScriptNamePreinst  PackageMaintainerScriptName = "preinst"
-	PackageMaintainerScriptNamePrerm    PackageMaintainerScriptName = "prerm"
-)
-
-// Valid indicates whether the value is a known member of the PackageMaintainerScriptName enum.
-func (e PackageMaintainerScriptName) Valid() bool {
-	switch e {
-	case PackageMaintainerScriptNameConfig:
-		return true
-	case PackageMaintainerScriptNamePostinst:
-		return true
-	case PackageMaintainerScriptNamePostrm:
-		return true
-	case PackageMaintainerScriptNamePreinst:
-		return true
-	case PackageMaintainerScriptNamePrerm:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for PackageMaintainerScriptsState.
-const (
-	PackageMaintainerScriptsStatePending PackageMaintainerScriptsState = "pending"
-	PackageMaintainerScriptsStateRead    PackageMaintainerScriptsState = "read"
-	PackageMaintainerScriptsStateUnread  PackageMaintainerScriptsState = "unread"
-)
-
-// Valid indicates whether the value is a known member of the PackageMaintainerScriptsState enum.
-func (e PackageMaintainerScriptsState) Valid() bool {
-	switch e {
-	case PackageMaintainerScriptsStatePending:
-		return true
-	case PackageMaintainerScriptsStateRead:
-		return true
-	case PackageMaintainerScriptsStateUnread:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for PackageNamespaceKind.
 const (
 	PackageNamespaceKindNamespace PackageNamespaceKind = "namespace"
@@ -6850,6 +6778,30 @@ func (e PackageRunKind) Valid() bool {
 	case PackageRunKindSourceInstall:
 		return true
 	case PackageRunKindSourceOnly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PackageScriptKind.
+const (
+	PackageScriptKindBinary   PackageScriptKind = "binary"
+	PackageScriptKindNotFile  PackageScriptKind = "not_file"
+	PackageScriptKindText     PackageScriptKind = "text"
+	PackageScriptKindTooLarge PackageScriptKind = "too_large"
+)
+
+// Valid indicates whether the value is a known member of the PackageScriptKind enum.
+func (e PackageScriptKind) Valid() bool {
+	switch e {
+	case PackageScriptKindBinary:
+		return true
+	case PackageScriptKindNotFile:
+		return true
+	case PackageScriptKindText:
+		return true
+	case PackageScriptKindTooLarge:
 		return true
 	default:
 		return false
@@ -7084,6 +7036,27 @@ func (e PackageVersionRepositoryUnavailableReason) Valid() bool {
 	case PackageVersionRepositoryUnavailableReasonNotAllowed:
 		return true
 	case PackageVersionRepositoryUnavailableReasonOutsideRange:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PackageVersionScriptsState.
+const (
+	PackageVersionScriptsStatePending PackageVersionScriptsState = "pending"
+	PackageVersionScriptsStateRead    PackageVersionScriptsState = "read"
+	PackageVersionScriptsStateUnread  PackageVersionScriptsState = "unread"
+)
+
+// Valid indicates whether the value is a known member of the PackageVersionScriptsState enum.
+func (e PackageVersionScriptsState) Valid() bool {
+	switch e {
+	case PackageVersionScriptsStatePending:
+		return true
+	case PackageVersionScriptsStateRead:
+		return true
+	case PackageVersionScriptsStateUnread:
 		return true
 	default:
 		return false
@@ -10656,16 +10629,16 @@ func (e SystemInfoAnsweredByRole) Valid() bool {
 
 // Defines values for SystemInfoBaseUrlSource.
 const (
-	SystemInfoBaseUrlSourceConfig  SystemInfoBaseUrlSource = "config"
-	SystemInfoBaseUrlSourceRequest SystemInfoBaseUrlSource = "request"
+	Config  SystemInfoBaseUrlSource = "config"
+	Request SystemInfoBaseUrlSource = "request"
 )
 
 // Valid indicates whether the value is a known member of the SystemInfoBaseUrlSource enum.
 func (e SystemInfoBaseUrlSource) Valid() bool {
 	switch e {
-	case SystemInfoBaseUrlSourceConfig:
+	case Config:
 		return true
-	case SystemInfoBaseUrlSourceRequest:
+	case Request:
 		return true
 	default:
 		return false
@@ -25504,52 +25477,6 @@ type PackageList struct {
 	NextCursor *string          `json:"nextCursor"`
 }
 
-// PackageMaintainerScript defines model for PackageMaintainerScript.
-type PackageMaintainerScript struct {
-	// Bidi The number of characters that change the reading direction that were left out of `text`; set with it.
-	Bidi *int32 `json:"bidi,omitempty"`
-
-	// Controls The number of other control characters that were left out of `text`; set with it.
-	Controls *int32 `json:"controls,omitempty"`
-
-	// Kind `text`: the script is in `text`. The others are named without it: `too_large` is longer than the 128 KiB Quader keeps, `binary`
-	// holds a NUL byte, `not_file` is no regular file.
-	Kind PackageMaintainerScriptKind `json:"kind"`
-
-	// Lines The number of lines of `text`; set with it.
-	Lines *int32                      `json:"lines,omitempty"`
-	Name  PackageMaintainerScriptName `json:"name"`
-
-	// Size The size in bytes the archive declares.
-	Size int64 `json:"size"`
-
-	// Text The whole script as plain text, in the order of its bytes; the client shows it as text and never as markup. A line that is not
-	// UTF-8 is read as ISO-8859-1, and CR LF is a line feed. Set for the kind `text`.
-	Text *string `json:"text,omitempty"`
-}
-
-// PackageMaintainerScriptKind `text`: the script is in `text`. The others are named without it: `too_large` is longer than the 128 KiB Quader keeps, `binary`
-// holds a NUL byte, `not_file` is no regular file.
-type PackageMaintainerScriptKind string
-
-// PackageMaintainerScriptName defines model for PackageMaintainerScript.Name.
-type PackageMaintainerScriptName string
-
-// PackageMaintainerScripts The scripts of the package file's control archive that run as root on the machine that installs, upgrades or removes the package
-// (formats/debian.md R-DEB-3980). A fact of the artifact, no wiki content.
-type PackageMaintainerScripts struct {
-	// Items The scripts in the order `config`, `preinst`, `postinst`, `prerm`, `postrm`; empty unless `read`.
-	Items []PackageMaintainerScript `json:"items"`
-
-	// State `pending`: the scripts are not read yet. `read`: `items` holds every script, none when the package has none. `unread`: the
-	// control archive could not be read, so whether the package has scripts is not known.
-	State PackageMaintainerScriptsState `json:"state"`
-}
-
-// PackageMaintainerScriptsState `pending`: the scripts are not read yet. `read`: `items` holds every script, none when the package has none. `unread`: the
-// control archive could not be read, so whether the package has scripts is not known.
-type PackageMaintainerScriptsState string
-
 // PackageNamespace defines model for PackageNamespace.
 type PackageNamespace struct {
 	Format     string               `json:"format"`
@@ -25684,6 +25611,48 @@ type PackageRun struct {
 // ready-built gem for the machine (also of a remote repository, whose upstream may have one). Cargo: `build-script`, compiled and
 // run at every build of a project that depends on the crate; `proc-macro`, a crate that runs in the compiler of such a project.
 type PackageRunKind string
+
+// PackageScript defines model for PackageScript.
+type PackageScript struct {
+	// Bidi The number of characters that change the reading direction that were left out of `text`; set with it.
+	Bidi *int32 `json:"bidi,omitempty"`
+
+	// Controls The number of other control characters that were left out of `text`; set with it.
+	Controls *int32 `json:"controls,omitempty"`
+
+	// Interpreter The program the package names to run the script; empty where the format names none beside the text.
+	Interpreter string `json:"interpreter"`
+
+	// Kind `text`: the script is in `text`. The others are named without it: `too_large` is longer than the 128 KiB Quader keeps, `binary`
+	// holds a NUL byte, `not_file` is no regular file.
+	Kind PackageScriptKind `json:"kind"`
+
+	// Lines The number of lines of `text`; set with it.
+	Lines *int32 `json:"lines,omitempty"`
+
+	// Name The format's name of the script. Debian: `config`, `preinst`, `postinst`, `prerm` or `postrm` (formats/debian.md R-DEB-3980).
+	Name string `json:"name"`
+
+	// Size The size in bytes the package file declares.
+	Size int64 `json:"size"`
+
+	// Text The whole script as plain text, in the order of its bytes; the client shows it as text and never as markup. A line that is not
+	// UTF-8 is read as ISO-8859-1, and CR LF is a line feed. Set for the kind `text`.
+	Text *string `json:"text,omitempty"`
+}
+
+// PackageScriptKind `text`: the script is in `text`. The others are named without it: `too_large` is longer than the 128 KiB Quader keeps, `binary`
+// holds a NUL byte, `not_file` is no regular file.
+type PackageScriptKind string
+
+// PackageScriptFile defines model for PackageScriptFile.
+type PackageScriptFile struct {
+	// Label What tells the file from the version's others (a Debian package's architecture).
+	Label string `json:"label"`
+
+	// Path The path of the package file in the repository.
+	Path string `json:"path"`
+}
 
 // PackageSuggestion defines model for PackageSuggestion.
 type PackageSuggestion struct {
@@ -25890,7 +25859,7 @@ type PackageVersion struct {
 	//   `name`, `arch`, `op`, `version`, `architectures`, `profiles`), `relationsText` (a field the server could not parse) and
 	//   `maintainerScripts` (R-DEB-3980: the names of the scripts that run as root when the package is installed, upgraded or
 	//   removed, over the version's files, of `config`, `preinst`, `postinst`, `prerm` and `postrm` in this order; empty for
-	//   a version without one, absent until the scripts of every file were read; their text is in `…/contents`).
+	//   a version without one, absent until the scripts of every file were read; their text is in `…/scripts`).
 	// - Ansible Galaxy (formats/ansible.md R-ANS-026, R-ANS-056): `sha256`, `requiresAnsible`, `dependencies` (collection to
 	//   range), `authors`, `repositoryUrl`, `homepage`, `documentationUrl`, `bugsUrl`, `docs` (the documentation's announcement,
 	//   wiki content, absent for a caller who may not read the wiki of the repository, R-ANS-036, Q-API-263), and a role's
@@ -25986,7 +25955,7 @@ type PackageVersion struct {
 //     `name`, `arch`, `op`, `version`, `architectures`, `profiles`), `relationsText` (a field the server could not parse) and
 //     `maintainerScripts` (R-DEB-3980: the names of the scripts that run as root when the package is installed, upgraded or
 //     removed, over the version's files, of `config`, `preinst`, `postinst`, `prerm` and `postrm` in this order; empty for
-//     a version without one, absent until the scripts of every file were read; their text is in `…/contents`).
+//     a version without one, absent until the scripts of every file were read; their text is in `…/scripts`).
 //   - Ansible Galaxy (formats/ansible.md R-ANS-026, R-ANS-056): `sha256`, `requiresAnsible`, `dependencies` (collection to
 //     range), `authors`, `repositoryUrl`, `homepage`, `documentationUrl`, `bugsUrl`, `docs` (the documentation's announcement,
 //     wiki content, absent for a caller who may not read the wiki of the repository, R-ANS-036, Q-API-263), and a role's
@@ -26029,9 +25998,9 @@ type PackageVersion_Metadata struct {
 	AdditionalProperties map[string]interface{}    `json:"-"`
 }
 
-// PackageVersionContents What the reader of a package file kept of its data archive (formats/debian.md R-DEB-039) and of the scripts of its control archive
-// (R-DEB-3980). For the states `pending` and `unavailable` only the state, the repository, the architectures, `maintainerScripts` and,
-// for a caller who reads the configuration, `reason` and `detail` are present.
+// PackageVersionContents What the reader of a package file kept of its data archive (formats/debian.md R-DEB-039). For the states `pending` and
+// `unavailable` only the state, the repository, the architectures and, for a caller who reads the configuration, `reason` and
+// `detail` are present.
 type PackageVersionContents struct {
 	// Architecture The architecture of the package file answered.
 	Architecture string `json:"architecture"`
@@ -26054,27 +26023,21 @@ type PackageVersionContents struct {
 
 	// Files The files the package installs, in the archive's order, without directories: Quader keeps the first 10,000 (and at most 1 MiB of
 	// names); `total` counts every one.
-	Files *PackageFileList `json:"files,omitempty"`
-
-	// MaintainerScripts The scripts of the package file's control archive that run as root on the machine that installs, upgrades or removes the package
-	// (formats/debian.md R-DEB-3980). A fact of the artifact, no wiki content.
-	MaintainerScripts PackageMaintainerScripts `json:"maintainerScripts"`
-	ReadAt            *time.Time               `json:"readAt,omitempty"`
+	Files  *PackageFileList `json:"files,omitempty"`
+	ReadAt *time.Time       `json:"readAt,omitempty"`
 
 	// Reason Why the reader refused the archive; set with `unavailable`, for a caller who reads the configuration only.
 	Reason *PackageVersionContentsReason `json:"reason,omitempty"`
 
 	// Repository The repository the file was read from, `<projectKey>/<repoKey>`.
-	Repository string `json:"repository"`
-
-	// State The state of the data archive; `maintainerScripts` has its own.
-	State PackageVersionContentsState `json:"state"`
+	Repository string                      `json:"repository"`
+	State      PackageVersionContentsState `json:"state"`
 }
 
 // PackageVersionContentsReason Why the reader refused the archive; set with `unavailable`, for a caller who reads the configuration only.
 type PackageVersionContentsReason string
 
-// PackageVersionContentsState The state of the data archive; `maintainerScripts` has its own.
+// PackageVersionContentsState defines model for PackageVersionContents.State.
 type PackageVersionContentsState string
 
 // PackageVersionDocs The announcement of the documentation of a version, `metadata.docs` of the version details for the format Ansible Galaxy
@@ -26219,6 +26182,30 @@ type PackageVersionRepositoryMarks string
 // allow (R-CUR-026). Absent where the repository delivers it or `available` is false
 // for another reason.
 type PackageVersionRepositoryUnavailableReason string
+
+// PackageVersionScripts The scripts one package file of a version carries, which run on the machine that installs the package or builds with it (R-UI-221).
+// A fact of the artifact, no wiki content.
+type PackageVersionScripts struct {
+	// File The path of the package file answered.
+	File string `json:"file"`
+
+	// Files The version's package files in the repository, by their label.
+	Files []PackageScriptFile `json:"files"`
+
+	// Items The scripts in the format's order; empty unless `read`.
+	Items []PackageScript `json:"items"`
+
+	// Repository The repository the file is in, `<projectKey>/<repoKey>`.
+	Repository string `json:"repository"`
+
+	// State `pending`: the scripts are not read yet. `read`: `items` holds every script, none when the file has none. `unread`: the package
+	// file could not be read to the end of its scripts, so whether it has any is not known.
+	State PackageVersionScriptsState `json:"state"`
+}
+
+// PackageVersionScriptsState `pending`: the scripts are not read yet. `read`: `items` holds every script, none when the file has none. `unread`: the package
+// file could not be read to the end of its scripts, so whether it has any is not known.
+type PackageVersionScriptsState string
 
 // PackageVersionSummary defines model for PackageVersionSummary.
 type PackageVersionSummary struct {
@@ -36964,6 +36951,20 @@ type GetPackageVersionReadmeParams struct {
 	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
 }
 
+// GetPackageVersionScriptsParams defines parameters for GetPackageVersionScripts.
+type GetPackageVersionScriptsParams struct {
+	// Repository The repository to read the documentation from, `<projectKey>/<repoKey>` (R-ANS-036). Without it, the first repository the caller may
+	// read that holds the version with a state other than `none` is used (local before remote). A virtual repository is resolved to the
+	// member that serves the version document.
+	Repository *DocRepository `form:"repository,omitempty" json:"repository,omitempty"`
+
+	// File The path of the package file in the repository, as `files` names it.
+	File *string `form:"file,omitempty" json:"file,omitempty"`
+
+	// IfNoneMatch An ETag the client holds; a match answers `304` (R-API-012).
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+}
+
 // GetPackageVersionSignaturesParams defines parameters for GetPackageVersionSignatures.
 type GetPackageVersionSignaturesParams struct {
 	// Repository One repository `<project>/<key>`, whose entry alone is answered, judged in its project's scope.
@@ -42044,6 +42045,9 @@ type ServerInterface interface {
 	// GetPackageVersionReadme Read the rendered README of a version
 	// (GET /api/v1/packages/{packageId}/versions/{version}/readme)
 	GetPackageVersionReadme(w http.ResponseWriter, r *http.Request, packageId PackageId, version PackageVersionPath, params GetPackageVersionReadmeParams)
+	// GetPackageVersionScripts Read the scripts a version's package file carries
+	// (GET /api/v1/packages/{packageId}/versions/{version}/scripts)
+	GetPackageVersionScripts(w http.ResponseWriter, r *http.Request, packageId PackageId, version PackageVersionPath, params GetPackageVersionScriptsParams)
 	// GetPackageVersionSignatures The signatures of one version, per repository
 	// (GET /api/v1/packages/{packageId}/versions/{version}/signatures)
 	GetPackageVersionSignatures(w http.ResponseWriter, r *http.Request, packageId PackageId, version PackageVersionPath, params GetPackageVersionSignaturesParams)
@@ -52329,6 +52333,91 @@ func (siw *ServerInterfaceWrapper) GetPackageVersionReadme(w http.ResponseWriter
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetPackageVersionReadme(w, r, packageId, version, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPackageVersionScripts operation middleware
+func (siw *ServerInterfaceWrapper) GetPackageVersionScripts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "packageId" -------------
+	var packageId PackageId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "packageId", r.PathValue("packageId"), &packageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "packageId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "version" -------------
+	var version PackageVersionPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "version", r.PathValue("version"), &version, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetPackageVersionScriptsParams
+
+	// ------------- Optional query parameter "repository" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "repository", r.URL.Query(), &params.Repository, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "repository"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repository", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "file" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "file", r.URL.Query(), &params.File, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "file"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "file", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPackageVersionScripts(w, r, packageId, version, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -75017,6 +75106,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}/versions/{version}/icon", wrapper.GetPackageVersionIcon)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}/versions/{version}/license", wrapper.GetPackageVersionLicense)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}/versions/{version}/contents", wrapper.GetPackageVersionContents)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}/versions/{version}/scripts", wrapper.GetPackageVersionScripts)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}/versions/{version}/docs", wrapper.GetPackageVersionDocs)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}/versions/{version}/docs/entries/{type}/{name}", wrapper.GetPackageVersionDocEntry)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/packages/{packageId}/versions/{version}/docs/files/{file}", wrapper.GetPackageVersionDocFile)

@@ -1966,12 +1966,13 @@
                   <h2 i18n="@@pkg.meta.terraform-platforms">Platforms</h2>
                   <quader-terraform-platforms [platforms]="terraformPlatforms()" />
                 }
+                <!-- The scripts the package files carry, each a closed row (R-UI-221). -->
+                @if (scriptWords(); as words) {
+                  <quader-package-scripts [packageId]="d.packageId" [version]="d.version" [words]="words" [names]="scriptNames()" [active]="activeTab() === 'details'" />
+                }
                 @if (d.format === 'deb') {
-                  <!-- What the package runs as root, each script a closed row (R-DEB-3980). -->
                   @if (debContentsFailure(); as f) {
                     <quader-error-notice [error]="f" (retry)="debContentsFailure.retry()" />
-                  } @else {
-                    <quader-deb-scripts [packageId]="d.packageId" [version]="d.version" [contents]="debContentsValue()" [names]="debScripts()" />
                   }
                   <!-- The copyright file is a detail on demand (Q-UI-1272): closed, the licence stands on the facts line. -->
                   <quader-disclosure class="deb-copyright-fold" [inline]="true" [heading]="copyrightHeading">

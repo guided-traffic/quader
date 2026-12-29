@@ -12,6 +12,8 @@ type ViewStore interface {
 	// architectures, the coordinates, the description and the control fields of R-DEB-030. A version that is not a stored package
 	// file of a local repository (or a parsed row of a remote's cached file) is absent.
 	Describe(ctx context.Context, versionIDs []int64) (map[int64]rows.VersionView, error)
+	// ScriptFiles names the live package files of a version in a repository, each path with its architecture (R-DEB-3980).
+	ScriptFiles(ctx context.Context, repoID int64, pkg, version string) (map[string]string, error)
 	// Stored lists the versions of a package a repository holds, newest first by the order of the caller's choosing, at most limit.
 	Stored(ctx context.Context, repoID int64, pkg string, limit int) ([]string, error)
 	// Find returns the ids of at most limit versions of the repositories (by "<project>/<repository>") whose control data contains the

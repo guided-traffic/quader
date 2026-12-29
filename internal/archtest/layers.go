@@ -139,6 +139,7 @@ func layerTable() []layerRule {
 		// The scan that bounds a YAML document's node tree before the YAML module builds it, and the tree's cost (formats/rubygems.md
 		// Q-GEMS-34): the standard library alone, a leaf so that RubyGems' specification and pub's pubspec are bounded by one count.
 		{"internal/formats/yamlscan", layerLeaf},
+		{"internal/formats/scripttext", layerLeaf},
 		// The NuGet rule libraries import only errs, the standard library and each other. They are leaves so that
 		// the format (edge), its data port (domain) and the jobs that reindex can all use one parser (R-NUGET-003, R-NUGET-005).
 		{"internal/formats/nuget/id", layerLeaf},

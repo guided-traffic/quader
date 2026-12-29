@@ -134,6 +134,7 @@ type keyRingArea struct{}
 type formatPortsArea struct {
 	bindings *formathost.Bindings
 	views    *formathost.ViewAdapters
+	scripts  *formathost.PackageScripts
 	// oci is the OCI data port, which holds the installation's retention of untagged manifests (GET and PUT /api/v1/settings/oci).
 	oci *ocidata.Store
 	// keys is the custody of the repositories' signing keys (R-REPO-080).

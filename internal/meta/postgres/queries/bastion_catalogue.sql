@@ -212,7 +212,7 @@ SELECT r.format, p.name,
   LEFT JOIN LATERAL (
     SELECT string_agg(encode(i.blob_sha256, 'hex') || ' ' || COALESCE(ms.state, '') || ' ' || COALESCE(ms.signature, '') || ' '
                       || (mr.sha256 IS NOT NULL)::text || ' ' || COALESCE(dc.state, '') || ' ' || COALESCE(dc.reader, 0)::text || ' '
-                      || COALESCE(dc.scripts_read, false)::text
+                      || COALESCE(sr.state, '')
                       || CASE WHEN rd.primary_xml IS NULL THEN '' ELSE ' described ' || rd.reader::text END, ',' ORDER BY i.id) AS files,
            string_agg(COALESCE(extract(epoch FROM ms.scanned_at)::text, '') || ' ' || COALESCE(ms.db_version, '') || ' '
                       || COALESCE(extract(epoch FROM ms.db_built_at)::text, ''), ',' ORDER BY i.id) AS checks
@@ -221,6 +221,7 @@ SELECT r.format, p.name,
       LEFT JOIN malware_scan ms ON ms.sha256 = i.blob_sha256
       LEFT JOIN malware_release mr ON mr.sha256 = i.blob_sha256
       LEFT JOIN deb_contents dc ON dc.item_id = i.id
+      LEFT JOIN item_script_reads sr ON sr.item_id = i.id AND sr.sha256 IS NOT DISTINCT FROM i.blob_sha256
       LEFT JOIN rpm_remote_descriptions rd ON rd.item_id = i.id AND rd.sha256 = i.blob_sha256
      WHERE pv.package_id = p.id) fl ON true
  GROUP BY r.format, p.name;

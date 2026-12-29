@@ -374,7 +374,7 @@ export const debRelationLookups = [
 
 /** Opens every maintainer script of Details, each once the screen stands still: a script that opens moves the ones below it down (Q-UI-51540). */
 async function openScripts(page: Page): Promise<void> {
-  const rows = page.locator('main quader-deb-scripts quader-disclosure button.inline-toggle');
+  const rows = page.locator('main quader-package-scripts quader-disclosure button.inline-toggle');
   for (const row of await rows.all()) {
     await settleAct(page);
     await row.click();
@@ -384,12 +384,12 @@ async function openScripts(page: Page): Promise<void> {
 
 /** Details with its maintainer scripts closed, then every one open, then a long one shown whole (R-DEB-3980). */
 export async function* debScripts(page: Page): AsyncGenerator<string> {
-  await expect(page.locator('main quader-deb-scripts quader-disclosure').first()).toBeVisible();
+  await expect(page.locator('main quader-package-scripts quader-disclosure').first()).toBeVisible();
   await page.waitForLoadState('networkidle');
   yield '';
   await openScripts(page);
   yield 'scripts';
-  const whole = page.locator('main quader-deb-scripts .deb-files-more button');
+  const whole = page.locator('main quader-package-scripts .more button');
   if ((await whole.count()) > 0) {
     await whole.first().click();
     yield 'script-whole';
@@ -400,7 +400,7 @@ export async function* debScripts(page: Page): AsyncGenerator<string> {
 export async function* debRefused(page: Page): AsyncGenerator<string> {
   yield '';
   await page.goto(page.url().replace('tab=changelog', 'tab=details'));
-  await expect(page.locator('main quader-deb-scripts quader-disclosure').first()).toBeVisible();
+  await expect(page.locator('main quader-package-scripts quader-disclosure').first()).toBeVisible();
   await openScripts(page);
   yield 'scripts';
 }
@@ -410,16 +410,16 @@ export async function* debRefused(page: Page): AsyncGenerator<string> {
  * one whose control archive could not be read, and one with an entry that is no regular file beside an empty script.
  */
 export async function* debScriptStates(page: Page): AsyncGenerator<string> {
-  const states: readonly { name: string; scripts: Schema<'PackageMaintainerScripts'>; shown: string }[] = [
+  const states: readonly { name: string; scripts: Pick<Schema<'PackageVersionScripts'>, 'state' | 'items'>; shown: string }[] = [
     { name: 'pending', scripts: { state: 'pending', items: [] }, shown: 'quader-loading' },
-    { name: 'unread', scripts: { state: 'unread', items: [] }, shown: 'p.deb-note.warn' },
+    { name: 'unread', scripts: { state: 'unread', items: [] }, shown: 'p.note.warn' },
     {
       name: 'not-file',
       scripts: {
         state: 'read',
         items: [
-          { name: 'config', kind: 'not_file', size: 0 },
-          { name: 'postinst', kind: 'text', size: 0, lines: 0, bidi: 0, controls: 0, text: '' },
+          { name: 'config', interpreter: '', kind: 'not_file', size: 0 },
+          { name: 'postinst', interpreter: '', kind: 'text', size: 0, lines: 0, bidi: 0, controls: 0, text: '' },
         ],
       },
       shown: 'quader-disclosure',
@@ -428,10 +428,11 @@ export async function* debScriptStates(page: Page): AsyncGenerator<string> {
   let now = states[0]!;
   await page.route('**/api/v1/packages/*/versions/*/contents?**', (route) =>
     amend<'PackageVersionContents'>(route, ({ repository, architecture, architectures, ...rest }) => {
-      const file = { repository, architecture, architectures, maintainerScripts: now.scripts };
+      const file = { repository, architecture, architectures };
       return now.scripts.state === 'pending' ? { state: 'pending', ...file } : { ...rest, ...file };
     }),
   );
+  await page.route('**/api/v1/packages/*/versions/*/scripts', (route) => amend<'PackageVersionScripts'>(route, (file) => ({ ...file, ...now.scripts })));
   await page.route(/\/api\/v1\/packages\/[^/]+\/versions\/[^/?]+$/, (route) =>
     amend<'PackageVersion'>(route, (version) => {
       // The names stand in the metadata and in what the version runs once every file is read.
@@ -445,7 +446,7 @@ export async function* debScriptStates(page: Page): AsyncGenerator<string> {
   );
   for (now of states) {
     await page.reload();
-    await expect(page.locator(`main quader-deb-scripts ${now.shown}`).first()).toBeVisible();
+    await expect(page.locator(`main quader-package-scripts ${now.shown}`).first()).toBeVisible();
     if (now.scripts.state === 'read') await openScripts(page);
     yield now.name;
   }

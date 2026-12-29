@@ -264,6 +264,9 @@ func formatAllowed() []string {
 		// The scan that bounds a YAML document's node tree before it is built, a leaf: a format's reader of YAML refuses and charges by
 		// its count (formats/rubygems.md Q-GEMS-34).
 		"internal/formats/yamlscan",
+		// The rules for the scripts a package file carries, a leaf: every format that reads them keeps their text alike
+		// (api-and-ui.md R-UI-221).
+		"internal/formats/scripttext",
 	}
 }
 

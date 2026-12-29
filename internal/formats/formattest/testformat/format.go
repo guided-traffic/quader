@@ -1194,6 +1194,9 @@ func (f Format) OnCommit(ctx context.Context, _ formats.Tx, c formats.CommitEven
 	if err := c.Packages.SetProperties(ctx, c.Item, c.Inspection.Properties); err != nil {
 		return err
 	}
+	if err := f.setScripts(ctx, c); err != nil {
+		return err
+	}
 	if created {
 		c.Data.(Store).SetTag(pkg.Name, "latest", c.Inspection.Version)
 	}

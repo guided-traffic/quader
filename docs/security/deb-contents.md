@@ -45,7 +45,8 @@ archive's bounds, which the upload and this reader apply, are on [deb-index.md](
 ## What the reader keeps of the scripts
 
 A package runs up to five members of its control archive as root where it is installed: `config`, `preinst`, `postinst`, `prerm` and
-`postrm`. Quader never runs one; it names them and keeps their text.
+`postrm`. Quader never runs one; it names them and keeps their text. Steps 2 to 4 are one function for the scripts of every format,
+[scripttext](../../internal/formats/scripttext/scripttext.go); a format that reads scripts hands it the bytes and shows no text of its own.
 
 | Step | What is decided | Bound | On crossing it |
 |---|---|---|---|
@@ -64,8 +65,8 @@ read buffer, per running job. The bombs of the unit tests are files of kilobytes
 | Text | Path | Control |
 |---|---|---|
 | The changelog, the copyright | the operation `GET …/versions/{version}/contents`, members `changelog` and `copyright` | Plain text in JSON. The screen binds it as text in a `<pre>`: no Markdown, no HTML, no address made a link |
-| A maintainer script | the same operation, `maintainerScripts` | Plain text in JSON, bound as text in a `<pre dir="ltr">`: no markup, no link. Its copy action copies the kept text, without the characters left out |
-| A file's path, a link's target | the same operation, `files.items` | Text |
+| A maintainer script, as any format's script | the operation `GET …/versions/{version}/scripts` ([api-and-ui.md](../spec/api-and-ui.md) R-API-029) | Plain text in JSON, bound as text in a `<pre dir="ltr">`: no markup, no link. Its copy action copies the kept text, without the characters left out |
+| A file's path, a link's target | the operation `…/contents`, `files.items` | Text |
 | The licences | the copyright's `License` lines, also the version's `licenses` | Text, at most 32 of at most 200 bytes |
 | The reason of a refusal | `reason`, `detail` | Only for a caller who reads the repository's configuration (`repositories:read-config`, or an Owner of the project); the sentence is Quader's, with numbers and the compression's name, never the archive's text |
 

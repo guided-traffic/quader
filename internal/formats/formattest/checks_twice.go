@@ -313,7 +313,9 @@ func (t *twice) state() string {
 			continue
 		}
 		props, _ := json.Marshal(h.props[id]) //nolint:errchkjson // a map of strings
-		out = append(out, fmt.Sprintf("item %s %s, %x, version %s, properties %s", rec.ref.Path, where(rec.removed), rec.digests.SHA256[:4], name(rec.version), props))
+		scripts, texts := h.scriptsOf(rec)
+		out = append(out, fmt.Sprintf("item %s %s, %x, version %s, properties %s, scripts %s %+v", rec.ref.Path, where(rec.removed), rec.digests.SHA256[:4],
+			name(rec.version), props, scripts, texts))
 	}
 	for id, v := range h.vers {
 		if v.deleted {

@@ -583,6 +583,9 @@ type Capabilities struct {
 	// FileNames names a file its upstream names by a content address (formats/rubygems.md R-GEMS-024, R-UI-283); nil for a format none of
 	// whose files is.
 	FileNames FileNamer
+	// Scripts names the package files of a version whose scripts the host keeps (R-UI-221); nil for a format whose package files carry
+	// none, or that does not read them.
+	Scripts ScriptCarrier
 	// ViewCurrent names the version of a package a remote's stored upstream index lists as current (formats/cran.md Q-CRAN-120); nil for a
 	// format whose version list says no version is current.
 	ViewCurrent ViewCurrenter
@@ -700,6 +703,7 @@ func CapabilitiesOf(f Format) Capabilities {
 	}
 	c.ViewHolderMarks, _ = f.(ViewHolderMarker)
 	c.FileNames, _ = f.(FileNamer)
+	c.Scripts, _ = f.(ScriptCarrier)
 	c.ViewCurrent, _ = f.(ViewCurrenter)
 	if sc, ok := f.(SignatureCoverage); ok {
 		c.SignatureCoverage = sc

@@ -113,11 +113,15 @@ func TestR_DEB_038_039_AnUploadedPackageShowsWhatItTellsAboutItself(t *testing.T
 		t.Errorf("the version's licences %v", lic)
 	}
 
-	// The maintainer scripts of the control archive, in the order a page names them (R-DEB-3980): the text in the contents, the names in the
+	// The maintainer scripts of the control archive, in the order a page names them (R-DEB-3980): the text in the scripts' own answer, the names in the
 	// version's metadata and in what it runs (R-UI-221); a package without one says so in all three.
-	scripts := `{"items":[{"bidi":1,"controls":0,"kind":"text","lines":2,"name":"postinst","size":24,"text":"#!/bin/sh\necho ready\n"},` +
-		`{"bidi":0,"controls":0,"kind":"text","lines":1,"name":"prerm","size":10,"text":"#!/bin/sh\n"}],"state":"read"}`
-	if got := jsonOf(t, c["maintainerScripts"]); got != scripts {
+	scriptsOf := func(token, pkg, version string) string {
+		a := e.st.Do(apiRep, "GET", "/api/v1/packages/"+url.PathEscape(view.ID("deb", pkg))+"/versions/"+version+"/scripts", token, nil).JSON(t)
+		return jsonOf(t, map[string]any{"items": a["items"], "state": a["state"]})
+	}
+	scripts := `{"items":[{"bidi":1,"controls":0,"interpreter":"","kind":"text","lines":2,"name":"postinst","size":24,"text":"#!/bin/sh\necho ready\n"},` +
+		`{"bidi":0,"controls":0,"interpreter":"","kind":"text","lines":1,"name":"prerm","size":10,"text":"#!/bin/sh\n"}],"state":"read"}`
+	if got := scriptsOf(e.tokA, "quader-docs", "1.2.0-1"); got != scripts {
 		t.Errorf("the scripts %s, want %s", got, scripts)
 	}
 	scriptNames := func(pkg, version string) string {
@@ -144,7 +148,7 @@ func TestR_DEB_038_039_AnUploadedPackageShowsWhatItTellsAboutItself(t *testing.T
 	outsider := e.st.Token(e.st.User("outsider"), scope.Default())
 	o := e.st.Do(apiRep, "GET", path, outsider, nil)
 	if o.Status != http.StatusOK || strings.Contains(string(o.Body), `"changelog":`) || strings.Contains(string(o.Body), `"copyright":`) ||
-		!strings.Contains(string(o.Body), "/usr/bin/quader-docs") || jsonOf(t, o.JSON(t)["maintainerScripts"]) != scripts {
+		!strings.Contains(string(o.Body), "/usr/bin/quader-docs") || scriptsOf(outsider, "quader-docs", "1.2.0-1") != scripts {
 		t.Errorf("a reader without the wiki: %d %s", o.Status, o.Body)
 	}
 
@@ -161,7 +165,7 @@ func TestR_DEB_038_039_AnUploadedPackageShowsWhatItTellsAboutItself(t *testing.T
 		return e.st.Do(apiRep, "GET", brokenPath, e.tokA, nil).JSON(t)["state"] == "unavailable"
 	})
 	if b := e.st.Do(apiRep, "GET", brokenPath, e.tokAdmin, nil).JSON(t); b["reason"] != "invalid_archive" || b["detail"] == nil ||
-		!strings.Contains(jsonOf(t, b["maintainerScripts"]), `"name":"postrm"`) || scriptNames("quader-broken", "1.0") != `["postrm"]` {
+		!strings.Contains(scriptsOf(e.tokAdmin, "quader-broken", "1.0"), `"name":"postrm"`) || scriptNames("quader-broken", "1.0") != `["postrm"]` {
 		t.Errorf("the reason to an administrator: %v", b)
 	}
 	if b := e.st.Do(apiRep, "GET", brokenPath, e.tokA, nil).JSON(t); b["reason"] != nil {
@@ -179,13 +183,14 @@ func TestR_DEB_038_039_AnUploadedPackageShowsWhatItTellsAboutItself(t *testing.T
 	})
 	e.st.Exec(`DELETE FROM deb_contents WHERE item_id NOT IN (SELECT item_id FROM deb_binaries WHERE package = 'quader-docs')`)
 	// The row of a reader that knew no script: what it kept stays shown, and nothing is said of the scripts, never that there are none.
-	e.st.Exec(`DELETE FROM deb_scripts`)
-	e.st.Exec(`UPDATE deb_contents SET reader = 1, scripts_read = false`)
+	e.st.Exec(`DELETE FROM item_scripts`)
+	e.st.Exec(`DELETE FROM item_script_reads`)
+	e.st.Exec(`UPDATE deb_contents SET reader = 1`)
 	const unknown = `{"items":[],"state":"pending"}`
-	if a := e.st.Do(apiRep, "GET", path, e.tokA, nil).JSON(t); a["state"] != "available" || jsonOf(t, a["maintainerScripts"]) != unknown || scriptNames("quader-docs", "1.2.0-1") != "null" {
-		t.Errorf("with the row of an older reader: %v, scripts %s", a["state"], jsonOf(t, a["maintainerScripts"]))
+	if a := e.st.Do(apiRep, "GET", path, e.tokA, nil).JSON(t); a["state"] != "available" || scriptsOf(e.tokA, "quader-docs", "1.2.0-1") != unknown || scriptNames("quader-docs", "1.2.0-1") != "null" {
+		t.Errorf("with the row of an older reader: %v, scripts %s", a["state"], scriptsOf(e.tokA, "quader-docs", "1.2.0-1"))
 	}
-	if a := e.st.Do(apiRep, "GET", brokenPath, e.tokA, nil).JSON(t); a["state"] != "pending" || jsonOf(t, a["maintainerScripts"]) != unknown {
+	if a := e.st.Do(apiRep, "GET", brokenPath, e.tokA, nil).JSON(t); a["state"] != "pending" || scriptsOf(e.tokA, "quader-broken", "1.0") != unknown {
 		t.Errorf("without its row: %v", a)
 	}
 	// The daily slot can queue a run meanwhile, which answers the operator's with 409; either run reads the files.
@@ -195,7 +200,7 @@ func TestR_DEB_038_039_AnUploadedPackageShowsWhatItTellsAboutItself(t *testing.T
 	}
 	// Three files: quader-docs, quader-broken and quader-viewer.
 	eventually(t, 60*time.Second, "the files read again", func() bool {
-		return e.st.Number(`SELECT count(*) FROM deb_contents WHERE reader = 2 AND scripts_read`) == 3 && scriptNames("quader-docs", "1.2.0-1") == `["postinst","prerm"]`
+		return e.st.Number(`SELECT count(*) FROM deb_contents JOIN item_script_reads USING (item_id) WHERE reader = 2 AND item_script_reads.state = 'read'`) == 3 && scriptNames("quader-docs", "1.2.0-1") == `["postinst","prerm"]`
 	})
 }
 

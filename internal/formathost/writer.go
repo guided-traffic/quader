@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/formats/scripttext"
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -208,6 +209,10 @@ func (w *writer) LinkItem(ctx context.Context, it formats.ItemRef, v formats.Ver
 
 func (w *writer) SetProperties(ctx context.Context, it formats.ItemRef, props map[string]string) error {
 	return w.w.SetProperties(ctx, it.ID, props)
+}
+
+func (w *writer) SetScripts(ctx context.Context, it formats.ItemRef, read bool, list []scripttext.Script) error {
+	return w.w.SetScripts(ctx, it.ID, read, list)
 }
 
 func (w *writer) BumpRevision(ctx context.Context, pkg formats.PackageRef) (formats.RevSeq, time.Time, error) {

@@ -7443,17 +7443,49 @@ export interface paths {
         /**
          * Read what Quader read from a version's package file
          * @description What the reader of a Debian package file's data archive kept (formats/debian.md R-DEB-039): the newest part of the changelog, the
-         *     copyright file with the licences of its machine-readable fields, and the list of the files the package installs, with the
-         *     maintainer scripts of its control archive (R-DEB-3980), for one package file of a visible version, one architecture. The reader runs in a job after the file is stored; until it has run the state is
-         *     `pending`, and a page reads the operation again (R-UI-213). A file whose archive the reader refused is `unavailable`; why
+         *     copyright file with the licences of its machine-readable fields, and the list of the files the package installs, for one package
+         *     file of a visible version, one architecture; the scripts it carries are the operation `…/scripts`. The reader runs in a job after
+         *     the file is stored; until it has run the state is `pending`, and a page reads the operation again (R-UI-213). A file whose archive the reader refused is `unavailable`; why
          *     (`reason`, `detail`) is told only to a caller who reads the configuration of the repository (`repositories:read-config`, or an
          *     Owner of the project). The changelog and the copyright are wiki content (R-AUTHZ-034): they are absent for a caller who may not
-         *     read the wiki of the repository; the scripts are not. `repository` selects the repository (`<projectKey>/<repoKey>`); without it
+         *     read the wiki of the repository. `repository` selects the repository (`<projectKey>/<repoKey>`); without it
          *     the first repository the caller may read that holds the version is used, local before remote; a virtual repository is resolved
          *     to its first member that holds it. `architecture` selects the file; without it the first architecture in name order. A version of another format, and
          *     a version that is not visible, are `404`. A read never queries an upstream. The `ETag` is a strong tag over the representation.
          */
         get: operations["getPackageVersionContents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/packages/{packageId}/versions/{version}/scripts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The server-generated package identifier (R-API-029). */
+                packageId: components["parameters"]["PackageId"];
+                /** @description The version string, percent-encoded. */
+                version: components["parameters"]["PackageVersionPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read the scripts a version's package file carries
+         * @description The scripts one package file of a visible version carries, which run on the machine that installs the package or builds with it
+         *     (R-UI-221), with their text, for a format whose package files carry any (Debian, formats/debian.md R-DEB-3980). They are a fact
+         *     of the artifact and no wiki content: whoever reads the version reads them. Until the file is read the state is `pending`, and a
+         *     page reads the operation again (R-UI-213). `repository` selects the repository (`<projectKey>/<repoKey>`); without it the first
+         *     repository the caller may read that holds the version is used, local before remote; a virtual repository is resolved to its first
+         *     member that holds it. `file` selects the package file by its path, one of `files`; without it the first of them. A version of a
+         *     format whose package files carry no script, a version that is not visible and a path that is none of its package files are `404`.
+         *     A read never queries an upstream. The `ETag` is a strong tag over the representation.
+         */
+        get: operations["getPackageVersionScripts"];
         put?: never;
         post?: never;
         delete?: never;
@@ -22708,7 +22740,7 @@ export interface components {
              *       `name`, `arch`, `op`, `version`, `architectures`, `profiles`), `relationsText` (a field the server could not parse) and
              *       `maintainerScripts` (R-DEB-3980: the names of the scripts that run as root when the package is installed, upgraded or
              *       removed, over the version's files, of `config`, `preinst`, `postinst`, `prerm` and `postrm` in this order; empty for
-             *       a version without one, absent until the scripts of every file were read; their text is in `…/contents`).
+             *       a version without one, absent until the scripts of every file were read; their text is in `…/scripts`).
              *     - Ansible Galaxy (formats/ansible.md R-ANS-026, R-ANS-056): `sha256`, `requiresAnsible`, `dependencies` (collection to
              *       range), `authors`, `repositoryUrl`, `homepage`, `documentationUrl`, `bugsUrl`, `docs` (the documentation's announcement,
              *       wiki content, absent for a caller who may not read the wiki of the repository, R-ANS-036, Q-API-263), and a role's
@@ -22864,15 +22896,12 @@ export interface components {
             listed: number;
         };
         /**
-         * @description What the reader of a package file kept of its data archive (formats/debian.md R-DEB-039) and of the scripts of its control archive
-         *     (R-DEB-3980). For the states `pending` and `unavailable` only the state, the repository, the architectures, `maintainerScripts` and,
-         *     for a caller who reads the configuration, `reason` and `detail` are present.
+         * @description What the reader of a package file kept of its data archive (formats/debian.md R-DEB-039). For the states `pending` and
+         *     `unavailable` only the state, the repository, the architectures and, for a caller who reads the configuration, `reason` and
+         *     `detail` are present.
          */
         PackageVersionContents: {
-            /**
-             * @description The state of the data archive; `maintainerScripts` has its own.
-             * @enum {string}
-             */
+            /** @enum {string} */
             state: "available" | "pending" | "unavailable";
             /**
              * @description Why the reader refused the archive; set with `unavailable`, for a caller who reads the configuration only.
@@ -22897,25 +22926,38 @@ export interface components {
              */
             docLink?: string;
             files?: components["schemas"]["PackageFileList"];
-            maintainerScripts: components["schemas"]["PackageMaintainerScripts"];
         };
         /**
-         * @description The scripts of the package file's control archive that run as root on the machine that installs, upgrades or removes the package
-         *     (formats/debian.md R-DEB-3980). A fact of the artifact, no wiki content.
+         * @description The scripts one package file of a version carries, which run on the machine that installs the package or builds with it (R-UI-221).
+         *     A fact of the artifact, no wiki content.
          */
-        PackageMaintainerScripts: {
+        PackageVersionScripts: {
+            /** @description The repository the file is in, `<projectKey>/<repoKey>`. */
+            repository: string;
+            /** @description The path of the package file answered. */
+            file: string;
+            /** @description The version's package files in the repository, by their label. */
+            files: components["schemas"]["PackageScriptFile"][];
             /**
-             * @description `pending`: the scripts are not read yet. `read`: `items` holds every script, none when the package has none. `unread`: the
-             *     control archive could not be read, so whether the package has scripts is not known.
+             * @description `pending`: the scripts are not read yet. `read`: `items` holds every script, none when the file has none. `unread`: the package
+             *     file could not be read to the end of its scripts, so whether it has any is not known.
              * @enum {string}
              */
             state: "pending" | "read" | "unread";
-            /** @description The scripts in the order `config`, `preinst`, `postinst`, `prerm`, `postrm`; empty unless `read`. */
-            items: components["schemas"]["PackageMaintainerScript"][];
+            /** @description The scripts in the format's order; empty unless `read`. */
+            items: components["schemas"]["PackageScript"][];
         };
-        PackageMaintainerScript: {
-            /** @enum {string} */
-            name: "config" | "preinst" | "postinst" | "prerm" | "postrm";
+        PackageScriptFile: {
+            /** @description The path of the package file in the repository. */
+            path: string;
+            /** @description What tells the file from the version's others (a Debian package's architecture). */
+            label: string;
+        };
+        PackageScript: {
+            /** @description The format's name of the script. Debian: `config`, `preinst`, `postinst`, `prerm` or `postrm` (formats/debian.md R-DEB-3980). */
+            name: string;
+            /** @description The program the package names to run the script; empty where the format names none beside the text. */
+            interpreter: string;
             /**
              * @description `text`: the script is in `text`. The others are named without it: `too_large` is longer than the 128 KiB Quader keeps, `binary`
              *     holds a NUL byte, `not_file` is no regular file.
@@ -22924,7 +22966,7 @@ export interface components {
             kind: "text" | "too_large" | "binary" | "not_file";
             /**
              * Format: int64
-             * @description The size in bytes the archive declares.
+             * @description The size in bytes the package file declares.
              */
             size: number;
             /**
@@ -48982,20 +49024,6 @@ export interface operations {
                      *             "target": "hello"
                      *           }
                      *         ]
-                     *       },
-                     *       "maintainerScripts": {
-                     *         "state": "read",
-                     *         "items": [
-                     *           {
-                     *             "name": "postinst",
-                     *             "kind": "text",
-                     *             "size": 43,
-                     *             "lines": 3,
-                     *             "bidi": 0,
-                     *             "controls": 0,
-                     *             "text": "#!/bin/sh\nset -e\nupdate-greeting --install\n"
-                     *           }
-                     *         ]
                      *       }
                      *     }
                      */
@@ -49007,6 +49035,80 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getPackageVersionScripts: {
+        parameters: {
+            query?: {
+                /**
+                 * @description The repository to read the documentation from, `<projectKey>/<repoKey>` (R-ANS-036). Without it, the first repository the caller may
+                 *     read that holds the version with a state other than `none` is used (local before remote). A virtual repository is resolved to the
+                 *     member that serves the version document.
+                 */
+                repository?: components["parameters"]["DocRepository"];
+                /** @description The path of the package file in the repository, as `files` names it. */
+                file?: string;
+            };
+            header?: {
+                /** @description An ETag the client holds; a match answers `304` (R-API-012). */
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
+            path: {
+                /** @description The server-generated package identifier (R-API-029). */
+                packageId: components["parameters"]["PackageId"];
+                /** @description The version string, percent-encoded. */
+                version: components["parameters"]["PackageVersionPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The scripts of the package file. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "repository": "web/deb-local",
+                     *       "file": "pool/h/hello/hello_2.10-3_amd64.deb",
+                     *       "files": [
+                     *         {
+                     *           "path": "pool/h/hello/hello_2.10-3_amd64.deb",
+                     *           "label": "amd64"
+                     *         },
+                     *         {
+                     *           "path": "pool/h/hello/hello_2.10-3_arm64.deb",
+                     *           "label": "arm64"
+                     *         }
+                     *       ],
+                     *       "state": "read",
+                     *       "items": [
+                     *         {
+                     *           "name": "postinst",
+                     *           "interpreter": "",
+                     *           "kind": "text",
+                     *           "size": 43,
+                     *           "lines": 3,
+                     *           "bidi": 0,
+                     *           "controls": 0,
+                     *           "text": "#!/bin/sh\nset -e\nupdate-greeting --install\n"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PackageVersionScripts"];
+                };
+            };
+            304: components["responses"]["NotModified"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

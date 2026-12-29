@@ -18,6 +18,7 @@ import {
   PackageSummary,
   PackageVersion,
   PackageVersionContents,
+  PackageVersionScripts,
   PackageVersionSummary,
   TerraformModuleView,
   TerraformModuleViewKind,
@@ -208,6 +209,16 @@ export class BastionPackageReads extends PackageReads {
 
   override contents(packageId: string, version: string): Promise<PackageVersionContents> {
     return this.times.with(packageId, version, 'contents', this.data.get<PackageVersionContents>(`${versionPath(packageId, version)}/contents`));
+  }
+
+  /**
+   * The scripts of the version's package file, a member of the contents the catalogue holds (bastion.md R-BAS-106): of the one file it
+   * was built from, so no other is offered.
+   */
+  override async scripts(packageId: string, version: string): Promise<PackageVersionScripts> {
+    const held = await this.data.get<{ readonly scripts?: PackageVersionScripts }>(`${versionPath(packageId, version)}/contents`);
+    if (!held.scripts) throw notHeld();
+    return { ...held.scripts, files: held.scripts.files.filter((f) => f.path === held.scripts?.file) };
   }
 
   override async dependents(): Promise<PackageDependents> {

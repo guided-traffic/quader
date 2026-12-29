@@ -984,7 +984,7 @@ The configured endpoints and the exposure rules that decide what an endpoint wit
 Packages across repositories, their versions, files and rendered READMEs; the client setup snippets of a repository are in the repositories tag.
 
 <details>
-<summary>25 operations</summary>
+<summary>26 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -1001,6 +1001,7 @@ Packages across repositories, their versions, files and rendered READMEs; the cl
 | Read the icon a version's package embeds | `GET` `/api/v1/packages/{packageId}/versions/{version}/icon` | Anyone |
 | Read the licence file a version's package embeds | `GET` `/api/v1/packages/{packageId}/versions/{version}/license` | Anyone |
 | Read what Quader read from a version's package file | `GET` `/api/v1/packages/{packageId}/versions/{version}/contents` | Anyone |
+| Read the scripts a version's package file carries | `GET` `/api/v1/packages/{packageId}/versions/{version}/scripts` | Anyone |
 | Read the documentation tree of a version | `GET` `/api/v1/packages/{packageId}/versions/{version}/docs` | Anyone |
 | Read the documentation page of one module, plugin or role | `GET` `/api/v1/packages/{packageId}/versions/{version}/docs/entries/{type}/{name}` | Anyone |
 | Read the README, a Markdown file or the changelog of the documentation of a version | `GET` `/api/v1/packages/{packageId}/versions/{version}/docs/files/{file}` | Anyone |
