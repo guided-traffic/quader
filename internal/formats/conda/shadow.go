@@ -78,7 +78,7 @@ func indexesToRead(docs []rows.StoredDocument) []rows.StoredDocument {
 }
 
 // documentNames reports whether a stored index lists name: a shard index by its names, read within the bounds of a remote's read of it;
-// a classic index by a streaming scan of its file names, which stops at the first of the name.
+// a classic index by a streaming scan of its file names, one whose record does not read among them, which stops at the first of the name.
 func documentNames(ctx context.Context, st Store, d rows.StoredDocument, name string) (bool, error) {
 	rc, err := st.OpenDocument(ctx, d)
 	if err != nil {
@@ -103,7 +103,7 @@ func documentNames(ctx context.Context, st Store, d rows.StoredDocument, name st
 		if err := ctx.Err(); err != nil {
 			return false, err
 		}
-		e, err := cr.Next()
+		e, err := cr.NextAny()
 		if errors.Is(err, io.EOF) {
 			return false, nil
 		}

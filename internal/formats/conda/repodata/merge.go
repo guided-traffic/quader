@@ -54,23 +54,37 @@ type Rows struct {
 type MergeStats struct {
 	// Written is the records written.
 	Written int
-	// Unreadable is the records left out because their file name is no conda file name or names the other section's type, or because their
-	// members name another package file or an address of their own (recordIdentity).
+	// Unreadable is the records left out because they do not read ([Reader]), because their file name is no conda file name or names the
+	// other section's type, or because their members name another package file or an address of their own (recordIdentity).
 	Unreadable int
+	// First is why the first of these was left out, "" for none.
+	First string
 	// Duplicate is the records left out because the index already lists their file name.
 	Duplicate int
+}
+
+// leave counts e as left out, for its own reason where it does not read, else for why, a format of its file name.
+func (s *MergeStats) leave(e Entry, why string) {
+	if s.Unreadable == 0 {
+		s.First = fmt.Sprintf(why, shorten(e.File))
+		if e.Unread != nil {
+			s.First = e.Unread.Error()
+		}
+	}
+	s.Unreadable++
 }
 
 // Merge writes the classic index of a virtual, or of a remote with rules, from its members' classic indexes (R-CONDA-018, Q-CONDA-30).
 // Each name comes whole from one member: the member claimed(name) names, when it names one, else the first member, in order, whose
 // subdir or noarch holds a record of the name it keeps. A member's records are written as its index holds them, compacted; a file
-// name the index already lists is written once, the first time, and a record that is not of its file (recordIdentity) not at all.
+// name the index already lists is written once, the first time, and a record that does not read or is not of its file (recordIdentity) not
+// at all: its file name still counts for the names, so no later member's files stand in for it.
 //
 // The merge streams: the first pass over each member, in order, learns its names and writes its .tar.bz2 records, the second writes
 // its .conda records, so a member's index is read twice and never held; what the merge holds is a name's first member and the hashes
-// of the file names written, within MaxMergedNames and MaxMergedRecords. A member's index is read by [Reader] within l; its refusal or
-// failure ends the merge. A member's Rows are read once, a section per pass, and only their names are held. The counts are one of each
-// member, in the members' order. The caller closes w.
+// of the file names written, within MaxMergedNames and MaxMergedRecords. A member's index is read by [Reader] within l; its refusal of the
+// document, or its failure, ends the merge. A member's Rows are read once, a section per pass, and only their names are held. The counts
+// are one of each member, in the members' order. The caller closes w.
 func Merge(ctx context.Context, w *Writer, members []Member, claimed func(name string) (int, bool), l untrusted.Limits) ([]MergeStats, error) {
 	m := &merge{
 		w: w, members: members, claimed: claimed, first: map[string]int{}, written: map[[16]byte]bool{}, l: l, stats: make([]MergeStats, len(members)),
@@ -152,7 +166,7 @@ func (m *merge) read(ctx context.Context, i int, t condapkg.Type, learn bool) er
 	defer func() { _ = rc.Close() }()
 	r := NewReader(untrusted.WithContext(ctx, rc), m.l)
 	for {
-		e, err := r.Next()
+		e, err := r.NextAny()
 		if errors.Is(err, io.EOF) {
 			return nil
 		}
@@ -170,7 +184,7 @@ func (m *merge) entry(i int, t condapkg.Type, learn bool, e Entry) error {
 	f, err := condapkg.ParseFileName(e.File)
 	if err != nil || f.Type != e.Type {
 		if e.Type == t {
-			m.stats[i].Unreadable++
+			m.stats[i].leave(e, "%q is no file name of its section")
 		}
 		return nil
 	}
@@ -186,7 +200,7 @@ func (m *merge) entry(i int, t condapkg.Type, learn bool, e Entry) error {
 		return nil
 	}
 	if !recordIdentity(e, f, m.w.subdir) {
-		m.stats[i].Unreadable++
+		m.stats[i].leave(e, "the record of %q is of another file or names an address of its own")
 		return nil
 	}
 	h := sha256.Sum256([]byte(e.File))
@@ -218,8 +232,12 @@ func (m *merge) meet(name string, i int) error {
 // recordIdentity is whether a record is of the file it stands under: its name, version and build are the file name's, and its subdir and
 // fn, where it has them, the index's and the file's. A client takes these from the members of these exact names, not from the file name,
 // and every decision about a record (the member its name comes from, the rules, a caller's read) is taken on the file name (Q-CONDA-77).
-// A record with a url or urls of its own (Q-CONDA-80) is not of the file either: a client would fetch that address.
+// A record with a url or urls of its own (Q-CONDA-80) is not of the file either: a client would fetch that address. Nor is one that does
+// not read (Entry.Unread), whose members say nothing.
 func recordIdentity(e Entry, f condapkg.FileName, subdir string) bool {
+	if e.Unread != nil {
+		return false
+	}
 	members, err := untrusted.JSONObject(e.Record, untrusted.Limits{})
 	if err != nil {
 		return false

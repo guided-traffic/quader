@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/conda/condapkg"
 	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/workmem"
 )
 
@@ -59,6 +60,8 @@ type listedFiles struct {
 	files []listedFile // by name
 	// bad is the refusal the reader ended with, nil where it read the document to its end: files holds the records before it.
 	bad error
+	// unread are the records left out up to there (Q-CONDA-36220).
+	unread repodata.Unread
 	// over is set, and files empty, where the index, or the part of it, lists more files than one reading holds.
 	over bool
 }
@@ -85,7 +88,7 @@ func partOf(h [16]byte) int { return int(h[0]) % classicParts }
 func readListed(r io.Reader, part, max int, work *workmem.Meter) (*listedFiles, error) {
 	out := &listedFiles{}
 	var busy error
-	err := eachRecord(r, func(e repodata.Entry) bool {
+	unread, err := eachRecord(r, func(e repodata.Entry) bool {
 		h := fileHash(e.Type, e.File)
 		if part != wholeIndex && partOf(h) != part {
 			return true
@@ -109,6 +112,7 @@ func readListed(r io.Reader, part, max int, work *workmem.Meter) (*listedFiles, 
 	case err != nil: // the read of the store, or the request's end
 		return nil, err
 	}
+	out.unread = unread
 	byName := func(a, b listedFile) int { return bytes.Compare(a.name[:], b.name[:]) }
 	slices.SortStableFunc(out.files, byName)
 	// The first record of a name stands, as for a reader that stops at it. The clone lets go of what append reserved.
@@ -116,19 +120,19 @@ func readListed(r io.Reader, part, max int, work *workmem.Meter) (*listedFiles, 
 	return out, nil
 }
 
-// eachRecord hands the records of the classic index r to visit until it returns false.
-func eachRecord(r io.Reader, visit func(repodata.Entry) bool) error {
+// eachRecord hands the records of the classic index r to visit until it returns false, and returns those the reader left out up to there.
+func eachRecord(r io.Reader, visit func(repodata.Entry) bool) (repodata.Unread, error) {
 	rd := repodata.NewReader(r, untrusted.DefaultLimits())
 	for {
 		e, err := rd.Next()
 		if errors.Is(err, io.EOF) {
-			return nil
+			return rd.Unread(), nil
 		}
 		if err != nil {
-			return err
+			return rd.Unread(), err
 		}
 		if !visit(e) {
-			return nil
+			return rd.Unread(), nil
 		}
 	}
 }
@@ -141,7 +145,7 @@ func (f *Format) classicRecord(ctx context.Context, rq *formats.Request, cp cond
 		return fileRecord{}, err
 	}
 	load := func(part int) (*listedFiles, error) {
-		return f.listedFiles(ctx, rq.Host.Readings(), cp.subdir, doc, zst, part)
+		return f.listedFiles(ctx, rq, cp.subdir, doc, zst, part)
 	}
 	all, err := load(wholeIndex)
 	if err == nil && all.over {
@@ -156,16 +160,18 @@ func (f *Format) classicRecord(ctx context.Context, rq *formats.Request, cp cond
 	return all.record(cp.file)
 }
 
-// listedFiles is the replica's reading of a part of the stored classic index doc, or of all of it (wholeIndex).
-func (f *Format) listedFiles(ctx context.Context, c formats.ReadingCache, subdir string, doc *formats.RemoteDocument, zst bool, part int) (*listedFiles, error) {
-	variant := subdir + "/" + FileRepodata
+// listedFiles is the replica's reading of a part of the stored classic index doc, or of all of it (wholeIndex). The read that makes it
+// names in the log what the index lost.
+func (f *Format) listedFiles(ctx context.Context, rq *formats.Request, subdir string, doc *formats.RemoteDocument, zst bool, part int) (*listedFiles, error) {
+	path := subdir + "/" + FileRepodata
 	if zst {
-		variant = subdir + "/" + FileRepodataZst
+		path = subdir + "/" + FileRepodataZst
 	}
+	variant := path
 	if part != wholeIndex {
 		variant += "#" + strconv.Itoa(part)
 	}
-	return formats.LoadReading(ctx, c, readingKey(readingClassicFiles, variant, doc.Digest), func(ctx context.Context) (*listedFiles, int64, error) {
+	return formats.LoadReading(ctx, rq.Host.Readings(), readingKey(readingClassicFiles, variant, doc.Digest), func(ctx context.Context) (*listedFiles, int64, error) {
 		rc, err := openDoc(ctx, doc, zst)
 		if err != nil {
 			return nil, 0, err
@@ -176,6 +182,11 @@ func (f *Format) listedFiles(ctx context.Context, c formats.ReadingCache, subdir
 		l, err := readListed(untrusted.WithContext(ctx, rc), part, f.maxListed, work)
 		if err != nil {
 			return nil, 0, err
+		}
+		if l.unread.Count > 0 {
+			observability.LoggerFrom(ctx).Warn("an upstream's classic index has records Quader does not read: a file they name is stored "+
+				"unchecked, the others are held to theirs",
+				"repository", rq.Repo.Name.String(), "path", path, "records", l.unread.Count, "first", l.unread.First.Error())
 		}
 		return l, l.bytes(), nil
 	})
@@ -190,7 +201,7 @@ func scanClassic(ctx context.Context, doc *formats.RemoteDocument, zst bool, fil
 	defer rc.Close()
 	var out fileRecord
 	name := file.String()
-	err = eachRecord(untrusted.WithContext(ctx, rc), func(e repodata.Entry) bool {
+	_, err = eachRecord(untrusted.WithContext(ctx, rc), func(e repodata.Entry) bool {
 		if e.File != name || e.Type != file.Type {
 			return true
 		}

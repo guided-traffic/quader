@@ -61,8 +61,9 @@ fails without it at **Index** and names the host.
 **Indexes** in the settings offers **Rebuild all indexes** to whoever may manage the repository, with the state of the last build. A
 virtual repository builds its channel's index again from its members; a local one writes every package's shard again from its records.
 
-A build leaves out an entry of an upstream's index that names another package than its file, or an address of its own: a client that
-reads the whole list does not find that file. The log says how many entries, of which member and subdir.
+A build leaves out an entry of an upstream's index that Quader cannot read, that names another package than its file, or an address of its
+own: a client that reads the whole list does not find that file. The log says how many entries, of which member and subdir, and why the
+first.
 
 ### The memory for package lists
 
@@ -81,7 +82,8 @@ the chart refuses a limit that is too small for the caches and names the least o
 A client without shards reads a channel's whole list. Of a very large local channel, whoever may read only some of its packages downloads
 that list again each time; whoever may read all of them only after a change.
 
-A remote's file that its upstream's index does not list, such as one moved to a label, is stored without a record to check it against. It
+A remote's file that its upstream's index does not list, such as one moved to a label, or whose entry there Quader cannot read, is stored
+without a record to check it against. It
 carries **Not checked**; a client that pinned its checksum checks it.
 
 Quader answers a refusal with a problem document; the clients print the status and a line of their own. The guide's **Troubleshooting**

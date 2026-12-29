@@ -86,7 +86,7 @@ func TestR_CONDA_018_TheMergeOfMembersByName(t *testing.T) {
 	if !slices.Equal(files, want) || info.Subdir != "linux-64" {
 		t.Fatalf("merged\n%v\nwant\n%v", files, want)
 	}
-	if want := []repodata.MergeStats{{Written: 2}, {Written: 3, Unreadable: 1}, {Written: 3, Duplicate: 1}, {}}; !slices.Equal(stats, want) {
+	if want := []repodata.MergeStats{{Written: 2}, {Written: 3, Unreadable: 1, First: `"Not_A_File.conda" is no file name of its section`}, {Written: 3, Duplicate: 1}, {}}; !slices.Equal(stats, want) {
 		t.Fatalf("the members' counts %+v, want %+v", stats, want)
 	}
 	if local.opened != 2 || forge.opened != 2 || bio.opened != 2 {
@@ -110,13 +110,12 @@ func TestR_CONDA_018_TheMergeOfMembersByName(t *testing.T) {
 
 // TestR_CONDA_018_ARecordIsHeldToItsFileName: a client takes a record's name, version and build from its members, by their exact names,
 // so a merge takes a record only where these say what the file name says, and subdir and fn where the record has them, and where it names no
-// address of its own; another is left out and counted. A record that two readers read differently refuses the member's index: of a name used twice conda and mamba take the
-// first, conda's classic solver the last [V-run]. Unit tier, documents of about 200 bytes, microseconds.
+// address of its own; another is left out and counted, and so is one that two readers read differently (Q-ARCH-1593). Unit tier, documents
+// of about 200 bytes, microseconds.
 func TestR_CONDA_018_ARecordIsHeldToItsFileName(t *testing.T) {
 	for _, c := range []struct {
 		name, record        string
 		written, unreadable int
-		refused             bool
 	}{
 		{name: "the file name's", record: `{"name":"a","version":"1","build":"0"}`, written: 1},
 		{name: "with subdir and fn", record: `{"name":"a","version":"1","build":"0","subdir":"noarch","fn":"a-1-0.conda"}`, written: 1},
@@ -132,15 +131,15 @@ func TestR_CONDA_018_ARecordIsHeldToItsFileName(t *testing.T) {
 		{name: "a url", record: `{"name":"a","version":"1","build":"0","url":"https://cdn.example.test/a-1-0.conda"}`, unreadable: 1},
 		{name: "urls", record: `{"name":"a","version":"1","build":"0","urls":["https://cdn.example.test/a-1-0.conda"]}`, unreadable: 1},
 		{name: "a name that is no text", record: `{"name":["a"],"version":"1","build":"0"}`, unreadable: 1},
-		{name: "name twice, the last the file name's", record: `{"name":"b","name":"a","version":"1","build":"0"}`, refused: true},
-		{name: "name twice, the first the file name's", record: `{"name":"a","\u006eame":"b","version":"1","build":"0"}`, refused: true},
-		{name: "a byte that is no UTF-8", record: "{\"name\":\"a\",\"version\":\"1\",\"build\":\"0\",\"x\":\"\xff\"}", refused: true},
-		{name: "half a surrogate pair", record: `{"name":"a","version":"1","build":"0","x":{"y":"\udc00"}}`, refused: true},
+		{name: "name twice, the last the file name's", record: `{"name":"b","name":"a","version":"1","build":"0"}`, unreadable: 1},
+		{name: "name twice, the first the file name's", record: `{"name":"a","\u006eame":"b","version":"1","build":"0"}`, unreadable: 1},
+		{name: "a byte that is no UTF-8", record: "{\"name\":\"a\",\"version\":\"1\",\"build\":\"0\",\"x\":\"\xff\"}", unreadable: 1},
+		{name: "half a surrogate pair", record: `{"name":"a","version":"1","build":"0","x":{"y":"\udc00"}}`, unreadable: 1},
 	} {
-		doc := &opener{doc: []byte(`{"packages.conda":{"a-1-0.conda":` + c.record + `}}`)}
+		doc := &opener{doc: []byte(`{"packages.conda":{"a-1-0.conda":` + c.record + `,"z-1-0.conda":` + rec("z", "1") + `}}`)}
 		w := repodata.NewWriter(io.Discard, "noarch")
 		stats, err := repodata.Merge(context.Background(), w, []repodata.Member{{Open: doc.open}}, nil, untrusted.Limits{})
-		if c.refused != untrusted.IsRefused(err) || !c.refused && err != nil || !slices.Equal(stats, []repodata.MergeStats{{Written: c.written, Unreadable: c.unreadable}}) {
+		if err != nil || stats[0].Written != c.written+1 || stats[0].Unreadable != c.unreadable || (stats[0].First != "") != (c.unreadable > 0) {
 			t.Errorf("%s: %+v, %v", c.name, stats, err)
 		}
 	}

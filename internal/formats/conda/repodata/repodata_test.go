@@ -129,10 +129,9 @@ func TestR_CONDA_007_TheClassicIndexWrittenAndRead(t *testing.T) {
 }
 
 // TestR_CONDA_007_TheClassicReaderRefuses: the reader holds a document to its bounds and its form without ever holding the document:
-// a record past its bound, nesting past the bound, a stream past its bound, a section named twice, data after the end, a record that
-// is no object, a document cut short. Unit tier, documents of a few hundred bytes to 300 KB, milliseconds.
+// nesting past the bound, a stream past its bound, a section named twice, data after the end, a document cut short, one whose only record is
+// no object. Unit tier, documents of a few hundred bytes to 70 KB, milliseconds.
 func TestR_CONDA_007_TheClassicReaderRefuses(t *testing.T) {
-	big := `{"packages":{"a-1-0.tar.bz2":{"x":"` + strings.Repeat("y", repodata.MaxRawRecordBytes) + `"}}}`
 	deep := `{"packages":{"a-1-0.tar.bz2":` + strings.Repeat("[", 10) + strings.Repeat("]", 10) + `}}`
 	skippedDeep := `{"other":` + strings.Repeat("[", 10) + strings.Repeat("]", 10) + `}`
 	for name, c := range map[string]struct {
@@ -140,7 +139,6 @@ func TestR_CONDA_007_TheClassicReaderRefuses(t *testing.T) {
 		l       untrusted.Limits
 		tooLong bool
 	}{
-		"a record past its bound":         {big, untrusted.Limits{}, true},
 		"a record nested too deep":        {deep, untrusted.Limits{JSONDepth: 5}, true},
 		"a member passed over too deep":   {skippedDeep, untrusted.Limits{JSONDepth: 5}, true},
 		"a stream past its bound":         {`{"packages":{}}   `, untrusted.Limits{StreamBytes: 10}, true},

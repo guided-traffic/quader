@@ -8904,3 +8904,14 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No integration, client or end-to-end case: `condaremote`'s second user of one grant shows that the key reaches a replica's host. With 25
 formats nothing grows: the fingerprint is made and tested once.
+
+## 466. What an unreadable record of a Conda index adds (GAP-51b, 2026-12-29)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conda/repodata` | [unread_test.go](../../internal/formats/conda/repodata/unread_test.go), two tests; one case of `TestR_CONDA_007_TheClassicReaderRefuses` went | 0.01 s together, 0.33 s under the race detector | documents of a few hundred bytes, six built in the test around a record at or just above its bound of 256 KiB | none measurable |
+| Unit, `internal/formats/conda` | `TestR_CONDA_014_ARecordThatDoesNotReadCostsOnlyItself` | under 0.01 s | one index of about 300 bytes | none measurable |
+
+No integration, client or end-to-end case. With 25 formats nothing grows: the index is Conda's own.

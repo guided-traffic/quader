@@ -425,10 +425,10 @@ conda before 26.5.0, mamba and pixi with shards switched off, and tools that rea
 - **Written by a streaming writer**: no tree of the document is built; a local's records sorted by file name, keys sorted within a
   record; every `.tar.bz2` record before the first `.conda` one.
 - **Read by a streaming reader** (Q-CONDA-32): a remote's stored index and a member's index in a build are read one record at a time,
-  never whole: at most R-ARCH-028's `StreamBytes`, a record at most 256 KiB as written (H-4055), nested no deeper than `JSONDepth`, each
-  record compacted on the way so that only JSON every parser reads alike leaves the reader (Q-ARCH-1593: a document with another record is
-  refused whole); members other than `info`, `packages` and `packages.conda` are
-  passed over. conda-forge's noarch `repodata.json` of 2026-12-17 (202,459,665 bytes, 406,250 records, the largest 4,959 bytes compact)
+  never whole: at most R-ARCH-028's `StreamBytes`, nested no deeper than `JSONDepth`, a record at most 256 KiB as written, each compacted
+  on the way so that only JSON every parser reads alike leaves the reader (Q-ARCH-1593). A record that does not read is left out, alone,
+  and counted ([Q-CONDA-36220](#q-conda-36220--a-record-of-a-classic-index-that-does-not-read-costs-only-itself)). Members other than
+  `info`, `packages` and `packages.conda` are passed over. conda-forge's noarch `repodata.json` of 2026-12-17 (202,459,665 bytes, 406,250 records, the largest 4,959 bytes compact)
   read in 1.5 s, measured once on one core of the development machine.
 - **Headers**: `Content-Type: application/json` (`application/zstd` for `.zst`), `Cache-Control: private, max-age=0, must-revalidate`, a
   strong `ETag`, `304`, and `Last-Modified`. An index a request does not hold whole (R-CONDA-010) has no length, and for a caller whose read
@@ -437,7 +437,8 @@ conda before 26.5.0, mamba and pixi with shards switched off, and tools that rea
 Acceptance criteria:
 
 - Unit (`conda/repodata`): the writer's output parses as CEP-36's schema; an empty `noarch`; the reader reads it back and an indented
-  document with `info` last, and refuses a document past each bound or out of form.
+  document with `info` last, and refuses a document past each bound or out of form; one record of three that does not read is left out
+  (`TestR_CONDA_007_ARecordThatDoesNotReadCostsOnlyItself`).
 - Integration (`condalocal`): an empty repository's `noarch/repodata.json` `200` with no packages and `linux-64/repodata.json` `404`.
 
 ## The local class
@@ -630,7 +631,8 @@ without channel relations (SRF-CONDARELATIONS-1): [relations.go](../../../intern
   records 0.7 s, measured on the development machine.
 - **An index names no address of its own** (Q-CONDA-79, Q-CONDA-80): before a changed index is stored it is read to its end, and one with a
   `base_url`, `url` or `urls` that is not empty, at any depth, or with a second `info` or section, is refused: `502 upstream_error` says
-  which member and where, and a stored copy stays served (R-REPO-029, H-4103). A `304` reads nothing. conda-forge's `linux-64` of 2026-12-24
+  which member and where, and a stored copy stays served (R-REPO-029, H-4103). A single record past its bound, or that is no object, is no
+  reason to refuse it: the index is stored and served as it came (Q-CONDA-36220). A `304` reads nothing. conda-forge's `linux-64` of 2026-12-24
   (62,698,494 bytes, 486,760,666 inflated, 842,566 records) took 2.0 s of one core and 25 MB of the whole process, its `noarch` 0.9 s,
   measured on the development machine.
 - **Periods** (Q-CONDA-12): a shard index, a classic index and `terms.json` are fresh for `remote.metadataTtlSeconds` (default `1200`, the
@@ -671,7 +673,8 @@ Status: **Built** (CONDA-7): [remote_fill.go](../../../internal/formats/conda/re
   (`Digests`, `VerifyAnnouncedDigests`, R-REPO-041): a file whose bytes differ answers `502`, is not stored, and is the security event of
   an integrity mismatch.
 - **A file its upstream does not list** (a file conda-forge moved to a label, a lock file's URL of a file since removed) is fetched and
-  stored unverified, marked by the item property `conda.unverified` (Q-CONDA-41, H-4042): the client that pinned its hash checks it.
+  stored unverified, marked by the item property `conda.unverified` (Q-CONDA-41, H-4042): the client that pinned its hash checks it. So is
+  a file whose record in the classic index does not read; the replica's read of the index says in the log how many there are (Q-CONDA-36220).
 - **Read once**: the remote reads the stored file as R-CONDA-004 says and keeps the record from the bytes, as a local does, for the view,
   the catalogue and the dependencies; it never changes the record the upstream's index serves.
 
@@ -682,7 +685,8 @@ Acceptance criteria:
 - Unit (`conda`): listed and unlisted files of one stored classic index open it once, also ten asked for at once and when the request that
   reads it ends; a changed one is opened again; an index past the bound of one reading is kept in parts, and one whose part passes it is
   opened per file and still finds its record; a read the memory guard refuses is `503` and is not kept
-  (`TestR_CONDA_014_AnIndexPastOneReadingIsKeptInParts`).
+  (`TestR_CONDA_014_AnIndexPastOneReadingIsKeptInParts`); a record that does not read costs its own file the check and no other
+  (`TestR_CONDA_014_ARecordThatDoesNotReadCostsOnlyItself`).
 
 ### R-CONDA-015 · Remote: delivery rules and the caller's read
 Priority: **P2** · Covers: PKG-CONDA-011
@@ -779,7 +783,8 @@ the hint, [probe_hint.go](../../../internal/formats/conda/probe_hint.go), unit `
   conda-forge builds for, its versions of a name those of the name's shards, newest first by conda's order; a subdir without shards is
   read from its classic index. The search finds the names that hold the text; its hint is `condaIndex`.
 - **The shadowing check** (R-REPO-048, Q-CONDA-49) of a local publish asks a remote member whether it holds a version of the name or its
-  stored shard index (or classic index, where a subdir has no shard index) names the name; it asks the upstream nothing, so its answer is
+  stored shard index (or classic index, where a subdir has no shard index) names the name, there by a file name, whether its record reads
+  or not; it asks the upstream nothing, so its answer is
   always known (H-4110).
 
 Acceptance criteria:
@@ -900,8 +905,8 @@ sequenceDiagram
   (R-CONDA-003), or whose `name`, `version` or `build`, or `subdir` or `fn` where it has them, is not the file name's and the index's, or that
   has a `url` or `urls` that is not empty (Q-CONDA-80), is left out (Q-CONDA-77): a client takes all of these from the members of these exact
   names, so such a record would bring a name in from a member it does not come from, a version the rules refuse, or a file past Quader.
-  A client of the build does not see its file; the job logs, per member of a build that left records out, how many, with the repository, the
-  subdir and the member. A merge at the request (H-4130) logs nothing.
+  So is a record that does not read (Q-CONDA-36220). A client of the build does not see its file; the job logs, per member of a build that
+  left records out, how many and why the first, with the repository, the subdir and the member. A merge at the request (H-4130) logs nothing.
   The merge holds the names met and a 128-bit hash of each file name written, never a record, within 500,000 names and 2,000,000 records
   [I] (conda-forge's noarch: 24,416 and 406,250 [V-live]); a merge past either fails, and the old build stays served.
 - **A local member** is read from its rows, a section per pass, never as a document (Q-CONDA-1590): its records are its uploads', each held
@@ -913,7 +918,7 @@ sequenceDiagram
   `60s`; 10 s to 1 h). So the first request after a change still reads the old build (Q-CONDA-15), and a file just published is found by a
   client without shards only once a later one stands; a client that reads shards finds a local member's file at once. With no build the
   request asks for one and waits for it up to 50 s [I], below conda's read timeout of 60 s [V-doc], then answers `503` with `Retry-After`;
-  a state whose build failed answers `503` with the reason at once (H-4055).
+  a state whose build failed answers `503` with the reason at once.
 - **Who gets the build** (Q-CONDA-57): a caller whose members are the build's. A caller whose read of a member depends on the name gets it
   filtered while it is sent, as that member's indexes show the names (Q-CONDA-53). A caller who may not read a member, a request a member
   was left out of, and a read of Quader's own get the members' indexes merged at the request (H-4130).
@@ -927,7 +932,8 @@ Acceptance criteria:
 - Integration (`condavirtual`): two first requests wait for one build and answer its bytes; the built index holds a name's records from
   one member; after a publish the old build is served while the next waits for the interval; after the interval a request builds again;
   the remote's classic index under a rule is its build. Unit (`conda/repodata`): the streaming merge over three members of a few records,
-  a name in `noarch` of the first, a claim, a member's rule, a file name twice, a record Quader cannot read; a record with `name` twice,
+  a name in `noarch` of the first, a claim, a member's rule, a file name twice, a record Quader cannot read, whose name stays its
+  member's (`TestR_CONDA_018_AMergeLeavesOutWhatDoesNotRead`); a record with `name` twice,
   `Name` beside `name`, another `version`, `build`, `subdir` or `fn`, a `url`, `urls`; a member read from its rows gives the bytes its
   document gave. Unit (`conda`): the build's
   choice over a local and a remote member's stored indexes; a local repository's reindex.
@@ -2369,8 +2375,8 @@ record's members. The merge compared the name alone and read it without regard t
 | (a) `name`, `version` and `build`, and `subdir` and `fn` where present, are compared by their exact names; a record that differs is left out and counted (chosen) | The rule of a file name that does not read, widened; one bad record costs itself | Only the log of the job that builds the index shows it (`logLeftOut` of [build.go](../../../internal/formats/conda/build.go)) |
 | (b) The member's index is refused | Loud | One bad record of an upstream takes a whole channel away |
 
-**Choice:** (a). `Name` beside `name` is another member and is not refused: no client reads it. A record that names a member twice refuses the
-document (Q-ARCH-1593), since conda's two solvers take different ones [V-run]. A shard is held to its name whole (Q-CONDA-42), because its
+**Choice:** (a). `Name` beside `name` is another member and is not refused: no client reads it. A record that names a member twice does not
+read (Q-ARCH-1593), since conda's two solvers take different ones [V-run], and is left out as well (Q-CONDA-36220). A shard is held to its name whole (Q-CONDA-42), because its
 bytes cannot be changed. **Applied in the spec:** R-CONDA-018.
 
 ### Q-CONDA-79 · A remote reads a changed classic index to its end before it stores it
@@ -2912,6 +2918,49 @@ caller who waited renders for itself.
 
 **Applied in the spec:** R-CONDA-015.
 
+### Q-CONDA-36220 · A record of a classic index that does not read costs only itself
+
+Status: **Decided by the development agent on 2026-12-29** (package GAP-51b) — selected from the options below; it stands until the owner
+objects. **Built:** `Reader` of [repodata.go](../../../internal/formats/conda/repodata/repodata.go), `Unread` and `form` of
+[unread.go](../../../internal/formats/conda/repodata/unread.go), `Merge` of [merge.go](../../../internal/formats/conda/repodata/merge.go),
+`listedFiles` of [classic_files.go](../../../internal/formats/conda/classic_files.go), `logLeftOut` of
+[build.go](../../../internal/formats/conda/build.go).
+
+Context: one record above 256 KiB, one that names a member twice or one that is no object refused the whole index: a build failed and the
+old one stayed, and a remote without shards answered `502` for every file whose record came later. Alpine's and RPM's lists lose only
+the entry ([Q-APK-8170](alpine.md#q-apk-8170--an-entry-of-an-upstreams-index-that-does-not-read-costs-only-itself),
+[Q-RPM-9710](rpm.md#q-rpm-9710--an-entry-of-an-upstreams-lists-that-does-not-read-costs-only-itself)).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The record is left out of what Quader reads and writes, and counted in the log; a remote without rules passes its upstream's index on with it (chosen)** | Every other file is listed and held to its record; the stored bytes stay the upstream's (Q-CONDA-9) | The upstream's index names a file Quader does not check |
+| (b) The index is refused whole | Quader lists all or nothing of an index | One bad record costs the channel |
+| (c) A larger bound of a record | No new rule | Every reader holds more, and the next larger record is the same gap |
+
+**Choice:** (a). The bounds of the document are checked before a record counts as left out:
+
+| Whose fault | What |
+|---|---|
+| The record's | Above 256 KiB as written, a name used twice, a text that is no UTF-8, no object, a file name above 1 KiB |
+| The document's | `StreamBytes`, `JSONDepth`, 2,000,000 records and 500,000 names of a merge, the memory of a read, an end inside a record, what is not JSON, an address of its own (Q-CONDA-80), `info` or a section twice, an index with records of which none reads |
+
+- **A record above its bound** is passed over without being held, and its brackets, commas and texts are held to JSON meanwhile, so that it
+  ends where it ends and takes no record behind it with it.
+- **Its file name still counts** for the names a member holds, as with Q-CONDA-77: a virtual repository serves no other member's files
+  of that name in its place, and the shadowing check finds it.
+- **What a client sees**: an index Quader writes (a virtual repository's, a remote's under rules or for a caller who reads some names)
+  does not list the file. A remote's index without rules is the upstream's, the record included. The file itself, asked for by its
+  path, is stored and marked `conda.unverified` (Q-CONDA-41, H-4042).
+- **The log** names the count and the first reason: a warning of the read that keeps a remote's files (Q-CONDA-85), once per changed index and
+  replica, once more a part for an index kept in parts, and of the job that builds an index. No screen shows it, and neither do a merge at
+  the request (H-4130), the catalogue or the fill.
+
+Three `current_repodata.json` of conda-forge on disk (`linux-64`, `noarch`, `osx-arm64`; 263,943 records) read to the same records as before,
+none left out, in about the same time (1.00 s after 0.95 s) [V, measured once on 2026-12-29].
+
+**Applied in the spec:** R-CONDA-007, R-CONDA-013, R-CONDA-014, R-CONDA-016, R-CONDA-018, Q-CONDA-77, H-4042; closes the gap of one record
+above 256 KiB.
+
 ## What this does not cover
 
 ### H-4040 · A project with the key `t` cannot carry a channel conda reads
@@ -2928,7 +2977,8 @@ a team.
 
 ### H-4042 · A remote stores a file its upstream's index does not list without checking it
 
-Component: the remote's fill (R-CONDA-014). Subject: a file outside the index, such as one conda-forge moved to its `broken` label.
+Component: the remote's fill (R-CONDA-014). Subject: a file outside the index, such as one conda-forge moved to its `broken` label, or one
+whose record in a classic index does not read (Q-CONDA-36220).
 Live with CONDA-7. Stored as its upstream sent it and marked `conda.unverified` (Q-CONDA-41). What makes it real: an upstream that serves bytes its index does
 not describe; a lock file's own `sha256` still catches it at the client.
 
@@ -2980,14 +3030,6 @@ scanner reads the whole content of both forms (R-CONDA-023).
 
 What makes it real: a publisher whose own files disagree (his name and claim are already his), or an upstream that serves such a file; a rule
 of Quader's that judged a package by what its extraction yields would make it matter.
-
-### H-4055 · One record past 256 KiB fails the build of a classic index
-
-Component: the streaming reader of R-CONDA-007 (Q-CONDA-32). Subject: a member's index with one record larger than the reader's bound.
-Live with CONDA-7 for a remote's reads of its stored classic index (a file's record, the catalogue, the index under rules), which then
-fail, and with CONDA-9 for the build. The reader refuses the document, the build fails, and the old build stays served until the
-record is gone. What makes it real: an upstream record with a very long `depends`; conda-forge's noarch's largest is 4,959 bytes,
-measured once on 2026-12-17.
 
 ### H-4058 · A repository without a later commit keeps its replaced shards
 

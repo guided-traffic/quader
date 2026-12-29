@@ -101,6 +101,9 @@ type Entry struct {
 	Type   condapkg.Type
 	File   string
 	Record []byte
+	// Unread is why the record does not read, of an entry [Reader.NextAny] returned: it has no Record, and no File where that is what does
+	// not read.
+	Unread error
 }
 
 // Info is what the reader keeps of a classic index's info: the subdir and the base_url of CEP-15.
@@ -111,10 +114,13 @@ type Info struct {
 
 // Reader reads a classic repodata.json as a stream (R-CONDA-007, Q-CONDA-32): one record at a time, never the document. It reads at
 // most l.StreamBytes of the stream; a member's name is at most 1 KiB, the info at most 64 KiB, a record at most MaxRawRecordBytes as
-// written and nested no deeper than l.JSONDepth. Members other than info, packages and packages.conda are passed over without being
-// kept. A record is a JSON object, compacted on the way (untrusted.CompactJSON), so a record that is no valid JSON, or that two parsers
-// read differently, never leaves the reader. A document that is not such JSON, or names info, packages or packages.conda twice, is
-// Refused; a bound crossed is TooLarge; a failure of the stream passes through.
+// written. Members other than info, packages and packages.conda are passed over without being kept. A record is a JSON object, compacted
+// on the way (untrusted.CompactJSON), so one that two parsers read differently never leaves the reader.
+//
+// A record past its bound, one two parsers read differently, one that is no object and one whose file name is past its bound cost only
+// themselves: they are left out and counted (Unread, Q-CONDA-36220). The rest is the document's fault: one that is not JSON, wherever, that
+// names info, packages or packages.conda twice, or none of whose records reads is Refused; one past l.StreamBytes or nested deeper than
+// l.JSONDepth is TooLarge; a failure of the stream passes through.
 type Reader struct {
 	br      *bufio.Reader
 	lim     untrusted.Limits
@@ -126,6 +132,8 @@ type Reader struct {
 	started bool
 	done    bool
 	address *addressScan // set by CheckAddresses, which reads for addresses and yields no record
+	unread  Unread
+	read    int // the records that read
 }
 
 // NewReader returns a reader of the classic index r.
@@ -140,7 +148,8 @@ func (r *Reader) Info() Info { return r.info }
 
 // CheckAddresses reads the document to its end, in place of Next: an *AddressError where a member of it, at any depth, names a place of its
 // own for the files (Q-CONDA-79), a refusal where the document is out of form as Next refuses it. It keeps no record and does not check one
-// further than its texts end, so it costs a fraction of Next, and a record Next would refuse passes.
+// further than its texts end, so it costs a fraction of Next, and of the records Next leaves out it counts those past a bound and those
+// that are no object.
 func (r *Reader) CheckAddresses() error {
 	r.address = &addressScan{}
 	for {
@@ -152,17 +161,32 @@ func (r *Reader) CheckAddresses() error {
 	}
 }
 
-// addressIn reads the value of the member key for addresses; place and key say where it stands.
-func (r *Reader) addressIn(place, key string) error {
+// addressIn reads the value of the member key for addresses; place and key say where it stands, and seen is told of each piece.
+func (r *Reader) addressIn(place, key string, seen func([]byte)) error {
 	*r.address = addressScan{text: r.address.text[:0]}
 	if condapkg.AddressMember(key) && place == placeMember {
 		r.address.member, r.address.value = key, valueNext
 	}
-	return inPlace(r.scan(r.address.feed), place, key)
+	return inPlace(r.scan(func(p []byte) error {
+		seen(p)
+		return r.address.feed(p)
+	}), place, key)
 }
 
-// Next returns the next record, or io.EOF after the document's end.
+// Unread are the records left out so far.
+func (r *Reader) Unread() Unread { return r.unread }
+
+// Next returns the next record that reads, or io.EOF after the document's end.
 func (r *Reader) Next() (Entry, error) {
+	for {
+		if e, err := r.NextAny(); err != nil || e.Unread == nil {
+			return e, err
+		}
+	}
+}
+
+// NextAny is Next for a caller that goes by the file names: it also returns the records that are left out, with Unread set.
+func (r *Reader) NextAny() (Entry, error) {
 	if r.done {
 		return Entry{}, io.EOF
 	}
@@ -244,7 +268,7 @@ func (r *Reader) topMember() error {
 	if r.address == nil {
 		return r.skip()
 	}
-	return r.addressIn(placeMember, key)
+	return r.addressIn(placeMember, key, func([]byte) {})
 }
 
 // readInfo reads the info's subdir and base_url by their exact names, as the clients do; an info that two parsers read differently (a
@@ -282,37 +306,90 @@ func (r *Reader) readInfo(raw []byte) error {
 
 // record reads one member of the open section.
 func (r *Reader) record() (Entry, error) {
-	file, err := r.key()
-	if err != nil {
+	e := Entry{Type: r.section}
+	var long bool
+	var err error
+	if e.File, long, err = r.fileName(); err != nil {
 		return Entry{}, err
 	}
 	if r.address != nil {
-		if c, err := r.peek(); err != nil {
-			return Entry{}, err
-		} else if c != '{' {
-			return Entry{}, notAnObject(file)
-		}
-		return Entry{}, r.addressIn(placeRecord, file)
+		e.Unread, err = r.addressRecord(e.File)
+	} else {
+		e.Record, e.Unread, err = r.recordOf(e.File)
 	}
-	raw, err := r.value(MaxRawRecordBytes)
 	if err != nil {
 		return Entry{}, err
 	}
-	rec, err := untrusted.CompactJSON(raw, r.lim)
-	if err != nil {
-		if e, ok := errs.As(err); ok && untrusted.IsRefused(err) {
-			return Entry{}, untrusted.Refused(fmt.Sprintf("the record of %q in the classic index: %s", file, e.Detail), errs.WithCause(err))
-		}
-		return Entry{}, err
+	if long {
+		e.Record, e.Unread = nil, errLongName
 	}
-	if rec[0] != '{' {
-		return Entry{}, notAnObject(file)
+	if e.Unread != nil {
+		r.unread.add(e.Unread)
+	} else {
+		r.read++
 	}
-	return Entry{Type: r.section, File: file, Record: rec}, nil
+	return e, nil
 }
 
-func notAnObject(file string) error {
-	return untrusted.Refused(fmt.Sprintf("the record of %q in the classic index is not a JSON object", file))
+// fileName reads the name of a record's file and its ':'; long is set, and the name empty, for one past maxKeyBytes.
+func (r *Reader) fileName() (name string, long bool, err error) {
+	if err := r.atName(); err != nil {
+		return "", false, err
+	}
+	raw, long, err := r.valueOrPass(maxKeyBytes)
+	if err != nil {
+		return "", false, err
+	}
+	if long {
+		return "", true, r.expect(':')
+	}
+	name, err = r.nameOf(raw)
+	return name, false, err
+}
+
+// recordOf reads the record of file: unread is why it is left out, err what ends the reading of the document.
+func (r *Reader) recordOf(file string) (rec []byte, unread, err error) {
+	raw, long, err := r.valueOrPass(MaxRawRecordBytes)
+	switch {
+	case err != nil:
+		return nil, nil, err
+	case long:
+		return nil, errLongRecord(file), nil
+	}
+	rec, err = untrusted.CompactJSON(raw, r.lim)
+	if err != nil {
+		e, ok := errs.As(err)
+		switch {
+		case !ok:
+			return nil, nil, err
+		case !json.Valid(raw): // the document is no JSON either
+			return nil, nil, untrusted.Refused(fmt.Sprintf("the record of %q in the classic index: %s", shorten(file), e.Detail), errs.WithCause(err))
+		}
+		return nil, fmt.Errorf("the record of %q does not read: %s", shorten(file), e.Detail), nil
+	}
+	if rec[0] != '{' {
+		return nil, errNoObject(file), nil
+	}
+	return rec, nil, nil
+}
+
+// addressRecord reads the record of file for addresses. It says that a record is left out as far as it can tell without keeping it.
+func (r *Reader) addressRecord(file string) (unread, err error) {
+	c, err := r.peek()
+	if err != nil {
+		return nil, err
+	}
+	size := 0
+	err = r.addressIn(placeRecord, file, func(p []byte) { size += len(p) })
+	switch {
+	case err != nil:
+		return nil, err
+	case c != '{':
+		return errNoObject(file), nil
+	case size > MaxRawRecordBytes:
+		return errLongRecord(file), nil
+	}
+	return nil, nil
 }
 
 // end reads past the document's '}': only white space may follow.
@@ -320,6 +397,9 @@ func (r *Reader) end() error {
 	for {
 		c, err := r.br.ReadByte()
 		if errors.Is(err, io.EOF) {
+			if err := r.unread.refusal(r.read); err != nil {
+				return err
+			}
 			r.done = true
 			return io.EOF
 		}
@@ -334,17 +414,27 @@ func (r *Reader) end() error {
 
 // key reads a member's name and its ':'.
 func (r *Reader) key() (string, error) {
-	c, err := r.peek()
-	if err != nil {
+	if err := r.atName(); err != nil {
 		return "", err
-	}
-	if c != '"' {
-		return "", syntax("a member's name")
 	}
 	raw, err := r.value(maxKeyBytes)
 	if err != nil {
 		return "", err
 	}
+	return r.nameOf(raw)
+}
+
+// atName is an error where no text begins next.
+func (r *Reader) atName() error {
+	c, err := r.peek()
+	if err == nil && c != '"' {
+		err = syntax("a member's name")
+	}
+	return err
+}
+
+// nameOf is the name raw spells, whose ':' it reads.
+func (r *Reader) nameOf(raw []byte) (string, error) {
 	var s string
 	if json.Unmarshal(raw, &s) != nil {
 		return "", syntax("a member's name")
@@ -398,6 +488,26 @@ func (r *Reader) value(max int) ([]byte, error) {
 		return nil
 	})
 	return out, err
+}
+
+// valueOrPass is value, but one past max is read to its end, held to JSON's form, and dropped: over is then set.
+func (r *Reader) valueOrPass(max int) (out []byte, over bool, err error) {
+	var f form
+	err = r.scan(func(p []byte) error {
+		if !over && len(out)+len(p) <= max {
+			out = append(out, p...)
+			return nil
+		}
+		if !over {
+			over = true
+			if err := f.feed(out); err != nil {
+				return err
+			}
+			out = nil
+		}
+		return f.feed(p)
+	})
+	return out, over, err
 }
 
 func (r *Reader) skip() error { return r.scan(func([]byte) error { return nil }) }

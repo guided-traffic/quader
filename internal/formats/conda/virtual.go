@@ -539,7 +539,7 @@ func (v *vview) part(ctx context.Context, st Store, m *vmember, all *choosing) (
 }
 
 // classicNames calls add once with each name a remote's stored classic index lists of the versions its rules deliver, by a streaming scan
-// that add's error ends.
+// that add's error ends. The file names count, as in a merge: a record that does not read leaves its name with the member (Q-CONDA-36220).
 func classicNames(ctx context.Context, x vheld, subdir string, set *rules.Set, add func(string) error) error {
 	rc, err := openDoc(ctx, x.classic, x.zst)
 	if err != nil || rc == nil {
@@ -549,7 +549,7 @@ func classicNames(ctx context.Context, x vheld, subdir string, set *rules.Set, a
 	r := repodata.NewReader(untrusted.WithContext(ctx, rc), untrusted.DefaultLimits())
 	seen := map[string]bool{}
 	for {
-		e, err := r.Next()
+		e, err := r.NextAny()
 		if errors.Is(err, io.EOF) {
 			return nil
 		}

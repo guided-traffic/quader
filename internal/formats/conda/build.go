@@ -33,7 +33,7 @@ import (
 // one function (fingerprint) names their state.
 
 // buildRenderVersion is part of a build's fingerprint: a change of what a build writes, or of what the fingerprint takes, raises it.
-const buildRenderVersion = 3
+const buildRenderVersion = 4
 
 // buildWait is how long a request without a build waits for the first one: below conda's read timeout of 60 s [V-doc].
 const buildWait = 50 * time.Second
@@ -262,16 +262,17 @@ func buildSubdir(ctx context.Context, st Store, r BuildRepo, subdir string, rein
 // buildWriter writes a build and returns the merge's counts of each member of the build, in their order.
 type buildWriter func(io.Writer) ([]repodata.MergeStats, error)
 
-// logLeftOut says of each member how many records of its index a stored build left out (Q-CONDA-77), which no answer to a client does.
+// logLeftOut says of each member how many records of its index a stored build left out (Q-CONDA-77, Q-CONDA-36220), and why the first that
+// was not a duplicate, which no answer to a client does.
 func logLeftOut(ctx context.Context, repo formats.RepoRef, subdir string, members []BuildMember, stats []repodata.MergeStats) {
 	for i, s := range stats {
 		if s.Unreadable+s.Duplicate == 0 {
 			continue
 		}
-		observability.LoggerFrom(ctx).Info("the built classic index of a Conda repository left out records of a member's index: unreadable are "+
-			"those that are not of the file they stand under or name an address of their own, duplicate those of a file listed before",
+		observability.LoggerFrom(ctx).Warn("the built classic index of a Conda repository left out records of a member's index: unreadable are "+
+			"those that do not read, are not of the file they stand under or name an address of their own, duplicate those of a file listed before",
 			"repository", repo.Name.String(), "subdir", subdir, "member", members[i].Ref.Name.String(),
-			"unreadable", s.Unreadable, "duplicate", s.Duplicate)
+			"unreadable", s.Unreadable, "duplicate", s.Duplicate, "first", s.First)
 	}
 }
 

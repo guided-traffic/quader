@@ -220,7 +220,8 @@ func TestR_CONDA_018_TheBuildLogsWhatItLeftOut(t *testing.T) {
 			t.Fatalf("the build of %s logged %v, want one line", repo, got)
 		}
 		l := got[0]
-		if l["repository"] != repo || l["member"] != "it/remote" || l["subdir"] != noarch || l["unreadable"] != 1.0 || l["duplicate"] != 0.0 {
+		if l["repository"] != repo || l["member"] != "it/remote" || l["subdir"] != noarch || l["unreadable"] != 1.0 || l["duplicate"] != 0.0 ||
+			l["first"] != `the record of "`+condatest.FileName(hello)+`" is of another file or names an address of its own` {
 			t.Errorf("the build of %s logged %v", repo, l)
 		}
 	}

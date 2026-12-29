@@ -153,11 +153,11 @@ func TestR_CONDA_014_TheReadOfAClassicIndexIsCharged(t *testing.T) {
 }
 
 // TestR_CONDA_014_AClassicIndexAnswersAsAScanOfIt: of two records of a file the first counts, one in the other type's section is not its
-// record, and a document that is refused past a record still answers for it and for no other file.
+// record, and a document whose fault stands past a record still answers for it and for no other file.
 func TestR_CONDA_014_AClassicIndexAnswersAsAScanOfIt(t *testing.T) {
 	rec := func(file, sum string) string { return `"` + file + `":{"sha256":"` + sumOf(sum) + `"}` }
 	doc := `{"packages":{` + rec("b-1-0.conda", "b") + `},"packages.conda":{` + rec("a-1-0.conda", "a") + `,` + rec("a-1-0.conda", "z") +
-		`,"c-1-0.conda":[],` + rec("d-1-0.conda", "d") + `}}`
+		`,"c-1-0.conda":{"x":tru},` + rec("d-1-0.conda", "d") + `}}`
 	for _, max := range []int{10, 1} { // read whole, and in parts
 		f, h := New(), newClassicHost(doc)
 		f.maxListed = max
