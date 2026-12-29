@@ -131,7 +131,7 @@ flowchart LR
 | File | Responsibility |
 |---|---|
 | [virtual.go](../../internal/formats/conda/virtual.go) | The class's descriptor rows and `VirtualAdapter` (`FirstMatch`, no core merge); the view of a subdir: the members in resolution order, planned anywhere in each (`Classify`'s `NameFiltered`, Q-CONDA-74, Q-CONDA-75) and fetched for by requests marked `WithRepositoryFill`, a local's names from its rows, a remote's from the index it serves (else its classic index, and then no shard index); the key of the members' states; `pick`; the choice kept in the reading cache, reused while the claims it asked answer the same and put anew when one differs (Q-CONDA-51); what it gives a caller, for every key and validator made from it (`seen`, `source`, Q-CONDA-60750); bounded in names and charged while it is made (Q-CONDA-28090) |
-| [handlers_virtual.go](../../internal/formats/conda/handlers_virtual.go) | The shard index (`404` when a member has none of the subdir), a shard by its hash from the name's member, a file from the name's member when the name's plan admits it, the classic index from the build, merged for a request the build does not serve (`serveMerged`, Q-CONDA-57, H-4130); a caller's reads of the members, as their own indexes show the names, the one value that filters, names the key and decides a shard (`vreads`, Q-CONDA-53, Q-CONDA-60750); `Quader-Resolved-From` |
+| [handlers_virtual.go](../../internal/formats/conda/handlers_virtual.go) | The shard index (`404` when a member has none of the subdir), a shard by its hash from the name's member, a file from the name's member when the name's plan admits it, the classic index from the build for a caller who reads every member whole, merged for every other request (`serveMerged`, Q-CONDA-57, Q-CONDA-8280, H-4130); a caller's reads of the members, as their own indexes show the names, the one value that filters, names the key, sealed by the host, and decides a shard (`vreads`, Q-CONDA-53, Q-CONDA-60750); `Quader-Resolved-From` |
 
 ## The built classic index
 
@@ -139,7 +139,8 @@ A virtual repository and a remote with delivery rules serve `repodata.json[.zst]
 kind `conda-index` in the queue `index` on the key `index:<repository id>`, the subdirs it builds in its arguments (Q-CONDA-54). The build
 is a blob named by a row of `conda_builds` (transient for the backup, purged with a remote's caches, Q-CONDA-55). It makes the choice of
 the shard index with the same code (`choice`, `mergeMembers` of [virtual.go](../../internal/formats/conda/virtual.go) and
-[handlers_virtual.go](../../internal/formats/conda/handlers_virtual.go)) over the members' stored states, never a caller's (Q-CONDA-56).
+[handlers_virtual.go](../../internal/formats/conda/handlers_virtual.go)) over the members' stored states, never a caller's (Q-CONDA-56). A virtual's
+build is served to a caller who reads every member whole (Q-CONDA-8280):
 
 ```mermaid
 sequenceDiagram
@@ -165,7 +166,7 @@ sequenceDiagram
 | File | Responsibility |
 |---|---|
 | [build.go](../../internal/formats/conda/build.go) | `RunIndex`: per subdir the fingerprint of the members' states (with their `Serving`, R-REPO-011), the claims and the rules; a build only when it changed and the interval passed; a virtual's build through `choice` and `mergeMembers`, a remote's through `classicKeep`; a failure recorded with its fingerprint; `logLeftOut`, one line per member whose records a build left out (Q-CONDA-77, Q-CONDA-36220); a local's reindex writes every name's shard again under a new revision |
-| [handlers_built.go](../../internal/formats/conda/handlers_built.go) | `built`: the build when it has the request's states, the old one while a new one is asked for, the first request's wait (`503` with `Retry-After` after 50 s or at once on a recorded failure); `serveBuild` with its `ETag` and `304`; a caller's narrower read gets it filtered (`filteredBuild` of `kept.go`) |
+| [handlers_built.go](../../internal/formats/conda/handlers_built.go) | `built`: the build when it has the request's states, the old one while a new one is asked for, the first request's wait (`503` with `Retry-After` after 50 s or at once on a recorded failure); `virtualBuilt`: the build only for a caller who reads every member whole; `serveBuild` with its `ETag` and `304`; a remote's build under rules is filtered for a caller's narrower read (`filteredBuild` of `kept.go`) |
 | [build.go](../../internal/formatdata/conda/build.go) (formatdata) | The job's kind and spec (queue `index`, coalesce), `RequestBuild` (the delay from `built_at` and the interval, the subdirs merged into a waiting job), the blob and the row (`PutBuild`, `FailBuild`), `Reindex` and `KeepsIndex` of R-REPO-016 (Q-REPO-668, Q-REPO-681) |
 | [wire_conda_index.go](../../internal/app/wire_conda_index.go) | The job's handler, the data port's queue, blobs and interval (`conda.virtual_index_interval`, default 60 s), `BuildRepository`: a repository's rules, a virtual's direct members in resolution order and its claims |
 

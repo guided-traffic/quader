@@ -155,7 +155,7 @@ is the one whose signatures outlive a rotation in a bucket: `secret_key_canary.j
 newest entry it signed. The cursors of the lists are sealed under `quader list cursor v1` and `quader list cursor nonce v1`
 ([cursor.go](../../internal/api/edge/cursor.go)); a cursor ends with its key. The fingerprint of a caller's read set is made under
 `quader read set v1` ([formathost/virtual.go](../../internal/formathost/virtual.go), [Q-ARCH-88660](../spec/architecture.md#q-arch-88660--the-fingerprint-of-a-read-set-is-made-with-a-key-of-the-installation))
-with the active key's derivation alone: nothing made with it is stored, and after a rotation each client downloads each filtered document
+with the active key's derivation alone, which also seals the marks a format makes of its own (`ReadScope.Seal`): nothing made with it is stored, and after a rotation each client downloads each filtered document
 once more. A new purpose whose signatures are stored needs such a rule too, or its data is lost with the key file.
 
 ## What is deliberately not here

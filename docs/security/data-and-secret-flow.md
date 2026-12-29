@@ -263,7 +263,7 @@ A key ring holds the keys with which the database's sealed columns are encrypted
   what that protects is on [api-edge.md](api-edge.md#the-cursors-of-the-lists).
 - **Read sets.** The fingerprint of what a caller reads of a repository, from which the `ETag` of a filtered document is made, is an
   HMAC-SHA-256 under a key derived in the same way, info `quader read set v1` ([virtual.go](../../internal/formathost/virtual.go),
-  `readSet.Fingerprint`). Nothing made with it is stored. What it stands for is on [permissions.md](permissions.md).
+  `readSet.Fingerprint`). The same key seals the marks a format makes of its own (`ReadScope.Seal`). Nothing made with it is stored. What it stands for is on [permissions.md](permissions.md).
 - **Canary.** `SealCanary` and `CheckCanary` seal and open a known text in the `secret_key_canary` row of a key. Every role checks
   them at start, before it serves ([wire_api.go](../../internal/app/wire_api.go), `wireKeyRing`, `verifyKeyRingCanaries`): a replica
   refuses to start when sealed rows reference a key ID its ring lacks (`RequireKeys`, which names the missing IDs; the session-bound

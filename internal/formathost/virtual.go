@@ -47,7 +47,8 @@ type VirtualEngine interface {
 
 var _ VirtualEngine = (*virtual.Resolver)(nil)
 
-// ReadSetKeyInfo is the purpose under which the key ring derives the key of a read set's fingerprint (KeyRing.Derive, R-ARCH-021).
+// ReadSetKeyInfo is the purpose under which the key ring derives the key of a read set's fingerprint and of a format's sealed marks
+// (KeyRing.Derive, R-ARCH-021).
 const ReadSetKeyInfo = "quader read set v1"
 
 // ReadSetKeySize is the size of that key.
@@ -83,7 +84,7 @@ type resolver struct {
 	find   func(id string) (formats.Format, bool)
 	// caps are the remote capabilities a format registered (formats.RemoteCapabilities).
 	caps func(formats.ID) formats.RemoteCaps
-	// readSetKey makes the read sets' fingerprints; empty hands out no read set.
+	// readSetKey makes the read sets' fingerprints and seals; empty hands out no read set and seals nothing.
 	readSetKey []byte
 }
 
@@ -299,7 +300,7 @@ type readScope struct {
 	rs    authz.ReadScope
 	ctx   context.Context
 	notes bool
-	// key makes the read sets' fingerprints (resolver.readSetKey); names finds a repository's format and its name rule (resolver.namesOf).
+	// key makes the read sets' fingerprints and seals (resolver.readSetKey); names finds a repository's format and its name rule (resolver.namesOf).
 	key   []byte
 	names func(repo qname.Repo) (string, catalog.Names, bool)
 }
@@ -352,6 +353,17 @@ func (s readScope) ReadSet(repo qname.Repo) (formats.ReadSet, bool) {
 		return nil, false
 	}
 	return readSet{scope: s, repo: repo, format: format, filter: filter, names: names, evaluator: sync.OnceValue(filter.Evaluator)}, true
+}
+
+// Seal implements [formats.ReadScope]: an HMAC over the text under the key of the read sets' fingerprints, whose input begins with a prefix of
+// its own, so neither is ever the other (Q-ARCH-88660).
+func (s readScope) Seal(text string) (string, bool) {
+	if len(s.key) == 0 {
+		return "", false
+	}
+	m := hmac.New(sha256.New, s.key)
+	m.Write([]byte("read marks 1\x00" + text))
+	return hex.EncodeToString(m.Sum(nil)), true
 }
 
 // readSet is a caller's read of one repository: what it answers is the evaluation of filter and nothing else, so two of one fingerprint

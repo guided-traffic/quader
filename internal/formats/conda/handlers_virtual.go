@@ -104,17 +104,24 @@ func (v *vview) shardIndex(ctx context.Context, rq *formats.Request, cp condaPat
 			return body, etag, err
 		}
 	}
-	sum := v.c.sum
-	if body = v.c.body; show != nil {
+	if show == nil {
+		body, etag = v.c.body, choiceETag(source, v.c.sum[:])
+	} else {
 		if body, err = v.c.index(cp.subdir, show); err != nil {
 			return nil, "", err
 		}
-		sum = sha256.Sum256(body)
+		etag = contentETag(body)
 	}
-	if etag = choiceETag(source, sum[:]); ifNoneMatch(ifNone, etag) {
+	if ifNoneMatch(ifNone, etag) {
 		return nil, etag, nil
 	}
 	return body, etag, nil
+}
+
+// contentETag is the strong validator of an answer made for one request: a hash of its bytes alone.
+func contentETag(body []byte) string {
+	sum := sha256.Sum256(body)
+	return `"` + hex.EncodeToString(sum[:16]) + `"`
 }
 
 // choiceETag is the strong validator of an answer of a choice that is not kept: a hash of its source and of what distinguishes the answer.
@@ -135,7 +142,11 @@ type memberRead struct {
 
 // vreads is what the caller reads of a view's members, each in its place. It is the one value the view's indexes are filtered by, their
 // keys are made from and a shard is decided by, so no index lists a name whose shard the caller is refused.
-type vreads []memberRead
+type vreads struct {
+	members []memberRead
+	// seal is the read scope's: what the members' marks stand in a key as (Q-ARCH-88660).
+	seal func(text string) (string, bool)
+}
 
 // reads is the caller's read of the view's members: a name of a member passes when the caller may read it there as the member's own
 // indexes decide it (callerFilter; remoteFilter's read set, else its question).
@@ -146,10 +157,10 @@ func (v *vview) reads(ctx context.Context, rq *formats.Request) (vreads, error) 
 	}
 	scope, err := rq.Host.Resolver().ReadScope(ctx, rq, names)
 	if err != nil {
-		return nil, err
+		return vreads{}, err
 	}
 	is := func(mark string) func() string { return func() string { return mark } }
-	out := make(vreads, len(v.ms))
+	out := make([]memberRead, len(v.ms))
 	for i, m := range v.ms {
 		repo := m.pm.Member.Name
 		switch shape := scope.Shape(repo); {
@@ -160,11 +171,11 @@ func (v *vview) reads(ctx context.Context, rq *formats.Request) (vreads, error) 
 		case m.local():
 			st, err := hostPort(rq.Host)
 			if err != nil {
-				return nil, err
+				return vreads{}, err
 			}
 			read, err := callerFilter(ctx, m.mrq, st, v.subdir)
 			if err != nil {
-				return nil, err
+				return vreads{}, err
 			}
 			out[i] = memberRead{names: read.reads, mark: read.fingerprint}
 		default:
@@ -175,34 +186,38 @@ func (v *vview) reads(ctx context.Context, rq *formats.Request) (vreads, error) 
 			}
 		}
 	}
-	return out, nil
+	return vreads{members: out, seal: scope.Seal}, nil
 }
 
 // shows says whether the caller sees a name chosen from the member.
 func (r vreads) shows(member int, name string) bool {
-	return r[member].names == nil || r[member].names(name)
+	return r.members[member].names == nil || r.members[member].names(name)
 }
 
 // show is shows for an index, nil for a caller who reads every member whole.
 func (r vreads) show() func(member int, name string) bool {
-	if slices.ContainsFunc(r, func(m memberRead) bool { return m.names != nil }) {
+	if slices.ContainsFunc(r.members, func(m memberRead) bool { return m.names != nil }) {
 		return r.shows
 	}
 	return nil
 }
 
-// readSet names the caller's read sets of the view's members in the key of an index made for the caller (Q-CONDA-60750); "" for one that is
-// kept for no one: a member's read has no read set, a member was left out of the view, or the read is Quader's own.
+// readSet names the caller's reads of the view's members in the key of an index made for the caller, sealed by the host (Q-CONDA-60750); ""
+// for one that is kept for no one: a member's read has no read set, a member was left out of the view, the read is Quader's own, or the
+// host seals nothing.
 func (v *vview) readSet(rq *formats.Request, reads vreads) string {
-	if v.partial || formats.SystemRead(rq) || slices.ContainsFunc(reads, func(m memberRead) bool { return m.mark == nil }) {
+	if v.partial || formats.SystemRead(rq) || slices.ContainsFunc(reads.members, func(m memberRead) bool { return m.mark == nil }) {
 		return ""
 	}
 	h := sha256.New()
-	for i, m := range reads {
+	for i, m := range reads.members {
 		hashText(h, strconv.FormatInt(v.ms[i].pm.Member.ID, 10))
 		hashText(h, m.mark())
 	}
-	return hex.EncodeToString(h.Sum(nil))
+	if sealed, ok := reads.seal(hex.EncodeToString(h.Sum(nil))); ok {
+		return sealed
+	}
+	return ""
 }
 
 // handleVirtualShard is GET and HEAD of `<subdir>/<hex>.msgpack.zst` of a virtual repository (R-CONDA-017): the shard of a name from the
@@ -397,11 +412,11 @@ func (f *Format) serveMemberFile(ctx context.Context, rq *formats.Request, w htt
 	return nil
 }
 
-// handleVirtualRepodata is GET and HEAD of `<subdir>/repodata.json` and `.json.zst` of a virtual repository (R-CONDA-017, R-CONDA-018):
-// the build of the members' classic indexes (handlers_built.go), each record kept from the member its name is chosen from and, for a
-// caller whose read depends on the name, shown as that member's indexes show it. A request whose members are not the build's, or that a
-// member was left out of, gets the members' indexes merged for it (serveMerged). What is made for a caller is kept under its read sets of
-// the members (kept.go, Q-CONDA-60750). A platform subdir no member lists a name in is 404.
+// handleVirtualRepodata is GET and HEAD of `<subdir>/repodata.json` and `.json.zst` of a virtual repository (R-CONDA-017, R-CONDA-018): the
+// build of the members' classic indexes (handlers_built.go) for a caller who reads every member whole. Any other request (a caller whose
+// read of a member depends on the name, members that are not the build's, a member left out) gets the members' indexes merged for it, each
+// record from the member its name is chosen from, shown as that member's indexes show it (serveMerged, Q-CONDA-8280). A platform subdir no
+// member lists a name in is 404.
 func (f *Format) handleVirtualRepodata(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	cp, ok := parsePath(rq.Path.Path)
 	if !ok {
@@ -418,30 +433,14 @@ func (f *Format) handleVirtualRepodata(ctx context.Context, rq *formats.Request,
 	if err != nil {
 		return err
 	}
-	b, ok, err := f.virtualBuilt(ctx, rq, v)
+	b, ok, err := f.virtualBuilt(ctx, rq, v, reads)
 	if err != nil {
 		return err
 	}
 	if !ok {
 		return f.serveMerged(ctx, rq, w, cp, v, reads)
 	}
-	show := reads.show()
-	if show == nil {
-		return serveBuild(ctx, rq, w, b, cp)
-	}
-	st, err := hostPort(rq.Host)
-	if err != nil {
-		return err
-	}
-	x := filteredBuild(st, b, cp, func(fn condapkg.FileName) bool {
-		p, ok := v.c.picks[fn.Name]
-		return ok && show(p.member, fn.Name)
-	})
-	set := v.readSet(rq, reads)
-	if set == "" {
-		return x.stream(ctx, rq.Method, w, "")
-	}
-	return x.serve(ctx, rq, w, cp, v.source("build", v.c.seen(show), b.Doc.SHA256), set, f.bounds.HeldIndex)
+	return serveBuild(ctx, rq, w, b, cp)
 }
 
 // serveMerged answers with the merge of the members' classic indexes of the view's subdir for a request the build does not serve

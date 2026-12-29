@@ -15,9 +15,10 @@ import (
 )
 
 // What a client reads of a built classic index (R-CONDA-018, Q-CONDA-57): the build of the request's members, as stored, the `.json`
-// decompressed while it is sent; a caller whose read depends on the name gets it filtered, as the member each name is taken from shows it
-// (kept.go). A request whose members are not the build's (a caller who may not read one of them, or members changed since the
-// build) is served by the merge of the request (handlers_virtual.go, H-4130).
+// decompressed while it is sent. A virtual repository's build is for a caller who reads every member whole; any other request, and one
+// whose members are not the build's (a caller who may not read one of them, or members changed since the build), is served by the merge of
+// the request (handlers_virtual.go, Q-CONDA-8280, H-4130). A remote's build under delivery rules is filtered for a caller whose read depends
+// on the name (kept.go).
 
 // buildRetry is the Retry-After of a request that found no build in time, or one whose build failed.
 const buildRetry = 10 * time.Second
@@ -99,7 +100,7 @@ func subsequence(a, b []int64) bool {
 }
 
 // serveBuild answers a request of a subdir's classic index from its build: the .zst as it is stored and repodata.json decompressed while
-// it is sent, with a validator of the build. A caller whose read depends on the name gets it filtered (filteredBuild).
+// it is sent, with a validator of the build. A remote's is filtered for a caller whose read depends on the name (filteredBuild).
 func serveBuild(ctx context.Context, rq *formats.Request, w http.ResponseWriter, b rows.Build, cp condaPath) error {
 	st, err := hostPort(rq.Host)
 	if err != nil {
@@ -141,11 +142,12 @@ func serveBuild(ctx context.Context, rq *formats.Request, w http.ResponseWriter,
 }
 
 // virtualBuilt is the build a request of a virtual repository's classic index is served from (Q-CONDA-57): not for a view a member was
-// left out of, nor for a read of Quader's own, which no delivery rule refuses. The remote members' classic indexes of the subdir (and of
-// noarch, whose names their rules decide from it) are read through their engines first, so that the state the build is asked for is
-// current.
-func (f *Format) virtualBuilt(ctx context.Context, rq *formats.Request, v *vview) (rows.Build, bool, error) {
-	if v.partial || formats.SystemRead(rq) {
+// left out of, nor for a read of Quader's own, which no delivery rule refuses. The build is for a caller who reads every member whole
+// (Q-CONDA-57, Q-CONDA-8280): a record of the build does not say which member it is of, so no caller's filter is applied to it. The remote
+// members' classic indexes of the subdir (and of noarch, whose names their rules decide from it) are read through their engines first, so
+// that the state the build is asked for is current.
+func (f *Format) virtualBuilt(ctx context.Context, rq *formats.Request, v *vview, reads vreads) (rows.Build, bool, error) {
+	if v.partial || formats.SystemRead(rq) || reads.show() != nil {
 		return rows.Build{}, false, nil
 	}
 	st, err := hostPort(rq.Host)

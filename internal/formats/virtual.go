@@ -226,6 +226,11 @@ type ReadScope interface {
 	// for every caller who reads the same ([RenditionKey].ReadSet, architecture.md Q-ARCH-80570); ok is false where CompileRows is, and
 	// such a caller's document is made at its request and kept for no one.
 	ReadSet(repo qname.Repo) (ReadSet, bool)
+	// Seal makes the text a format names a caller's reads by into what stands in a rendition key's ReadSet, with the key the read sets'
+	// fingerprints are made with: for a document made from the caller's reads of several repositories (a virtual repository's index, one
+	// mark per member), whose marks are not all fingerprints. The same text gives the same value on every replica of one key ring, and a
+	// rotation of the active key changes it once. ok is false where the host has no key: such a document is kept for no one.
+	Seal(text string) (sealed string, ok bool)
 }
 
 // ReadSet is what a caller reads of the packages of one repository, as a value.
@@ -240,8 +245,12 @@ type ReadSet interface {
 	Reads(name string) bool
 }
 
-// NoCompiledRows is the CompileRows and the ReadSet of a ReadScope whose rows are always decided by MayRead.
+// NoCompiledRows is the CompileRows, the ReadSet and the Seal of a ReadScope whose rows are always decided by MayRead: it has no key, so
+// nothing filtered is kept.
 type NoCompiledRows struct{}
+
+// Seal implements [ReadScope]: nothing is sealed.
+func (NoCompiledRows) Seal(string) (string, bool) { return "", false }
 
 // ReadSet implements [ReadScope]: never stated.
 func (NoCompiledRows) ReadSet(qname.Repo) (ReadSet, bool) { return nil, false }

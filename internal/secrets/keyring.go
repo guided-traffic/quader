@@ -350,7 +350,7 @@ func (d *DerivedKeys) LogValue() slog.Value {
 // followed by the incarnation, the hidden position of a listing's cursor "quader listing cursor v1", the cursor of every list "quader
 // list cursor v1" and its nonce "quader list cursor nonce v1", the flow cookie of a browser sign-in "quader oidc flow v1", the
 // download grants "quader download-grant v1", the entries of the revocation journal "quader revocation journal v1", the fingerprint of a
-// caller's read set "quader read set v1", which uses the active key's derivation alone). The active key's derivation signs; every key's
+// caller's read set and the marks sealed beside it "quader read set v1", which uses the active key's derivation alone). The active key's derivation signs; every key's
 // derivation verifies, so a rotation of the ring needs no new secret for the purpose. info must be non-empty and size between 16 and 64
 // bytes.
 func (r *KeyRing) Derive(info string, size int) (*DerivedKeys, error) {

@@ -23,7 +23,8 @@ import (
 // a remote's under delivery rules, is built by the job conda-index and stored as a blob, not merged or filtered at each request:
 //
 //	request  ─▶ the members' stored states (a local's revision, a remote's stored indexes) ─▶ fingerprint
-//	         ─▶ the stored build of the same members: served, filtered while sent for a caller whose read depends on the name
+//	         ─▶ the stored build of the same members: served, a virtual's to a caller who reads every member whole (Q-CONDA-8280), a
+//	            remote's filtered for a caller whose read depends on the name
 //	            (its fingerprint differs: the build is asked for, after conda.virtual_index_interval since the last)
 //	         ─▶ none yet: the build is asked for, the request waits for it up to buildWait, then 503
 //	job      ─▶ the same stored states ─▶ R-CONDA-017's choice (part, pick) ─▶ repodata.Merge ─▶ repodata.json.zst ─▶ conda_builds

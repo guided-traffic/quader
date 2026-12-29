@@ -9203,3 +9203,16 @@ development machine (`darwin/arm64`) with other work running beside it [V].
 | Integration, `condavirtual` | nine requests more in the test of the caller who reads some names | about 0.1 s, within the spread of 0.5 to 0.7 s of its case | none more | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows.
+
+## 489. What merging a virtual Conda repository's classic index for a caller who reads by name, and sealing its marks, add (SRF-CONDABUILTCHOICE-1, 2026-12-29)
+
+The stored build is served to a caller who reads every member whole (conda.md Q-CONDA-8280), and the host seals the marks of a kept index
+(architecture.md Q-ARCH-88660). Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conda` | three tests more in `virtual_kept_test.go`: who gets the build, an index named by its bytes, a host that seals nothing | 0.03 s in all | the fixture's six packages of a few hundred bytes | none measurable |
+| Unit, `internal/formats/conda` | one caller more in the table of section 1800's first test; the cases that became the same road run once | no more than before | none more | none measurable |
+| Unit, `internal/formathost` | `TestR_ARCH_012_AFormatsMarksAreSealedWithTheKeyOfTheReadSets` | under 0.01 s | none | none measurable |
+
+No integration, client or end-to-end case. With 25 formats nothing grows: the seal is tested once, at the host.

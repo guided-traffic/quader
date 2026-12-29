@@ -531,6 +531,7 @@ formats.NewVersion: field Prerelease bool
 formats.NewVersion: field Version string
 formats.NoCompiledRows: method CompileRows(qname.Repo) (rowfilter.Repo, bool)
 formats.NoCompiledRows: method ReadSet(qname.Repo) (ReadSet, bool)
+formats.NoCompiledRows: method Seal(string) (string, bool)
 formats.Origin: method String() string
 formats.Origin: type uint8
 formats.OwnershipWrite: field FirstVersion bool
@@ -643,6 +644,7 @@ formats.RawDeployer: method RawDeploy(context.Context, *Request, Digests) (Deplo
 formats.ReadScope: method CompileRows(qname.Repo) (rowfilter.Repo, bool)
 formats.ReadScope: method MayRead(qname.Repo, string, string) bool
 formats.ReadScope: method ReadSet(qname.Repo) (ReadSet, bool)
+formats.ReadScope: method Seal(string) (string, bool)
 formats.ReadScope: method Shape(qname.Repo) ReadShape
 formats.ReadSet: method Fingerprint() string
 formats.ReadSet: method Reads(string) bool

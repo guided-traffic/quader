@@ -17750,6 +17750,25 @@ computes the directories: a format's presets and layout in `formathost`.
 **Spec:** [formats/alpine.md](spec/formats/alpine.md) R-APK-019; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-048;
 [architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-947 · A read scope seals the marks a format makes of its own
+
+**Status:** Decided by the development agent on 2026-12-29, building package SRF-CONDABUILTCHOICE-1
+([Q-ARCH-88660](spec/architecture.md#q-arch-88660--the-fingerprint-of-a-read-set-is-made-with-a-key-of-the-installation)); it stands
+until the owner objects. An addition: `ContractVersion` stays 40.
+
+**Context.** A virtual repository's filtered index is kept under one mark per member. Only a remote member's mark is a read set's
+fingerprint, which the host makes with a key of the installation. A member read whole, one not read and a local member have marks of
+the format's own, and the `ETag` is a hash of the key.
+
+**Decision.** `ReadScope.Seal(text)` answers the text sealed with the key the fingerprints are made with, or `false` where the host has
+none. What a format puts into `RenditionKey.ReadSet` is a fingerprint or a sealed text. `NoCompiledRows` answers `false`.
+
+**Consequences.** `internal/formats/testdata/contract.txt` records the two methods. A rotation of the key ring's active key changes the
+`ETag` of a virtual repository's kept index once, as it changes a remote's. The kit's scope seals with a fixed prefix. Not chosen: the
+format hashing its marks itself, which binds the `ETag` only where a mark is a fingerprint; a second derived key.
+
+**Spec:** [architecture.md](spec/architecture.md) Q-ARCH-80570, Q-ARCH-88660; [formats/conda.md](spec/formats/conda.md) Q-CONDA-60750.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -18955,8 +18974,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-72460](spec/architecture.md#q-arch-72460--a-set-up-step-restores-no-cache-and-a-step-that-only-restores-a-cache-cannot-end-its-job) | A set-up step restores no cache, and a step that only restores a cache cannot end its job | Decided by the development agent on 2026-12-28 | (a) for the packages of `web/`, through [npm-cache](../.github/actions/npm-cache/action.yml), which holds the key, the path and the limit of a stalled download in one file. | — |
 | [Q-ARCH-72510](spec/architecture.md#q-arch-72510--what-a-format-keeps-parsed-of-a-stored-document-lives-in-one-cache-of-the-core) | What a format keeps parsed of a stored document lives in one cache of the core | Decided by the development agent on 2026-12-28 | (a). | [ADR-942](#adr-942--the-host-lends-the-formats-one-cache-for-what-they-keep-parsed) |
 | [Q-ARCH-72520](spec/architecture.md#q-arch-72520--the-readings-have-a-budget-of-their-own-of-128-mib) | The readings have a budget of their own of 128 MiB | Decided by the development agent on 2026-12-28 | (a). | — |
-| [Q-ARCH-80570](spec/architecture.md#q-arch-80570--a-callers-read-of-a-repository-is-a-value-a-rendition-key-can-carry) | A caller's read of a repository is a value a rendition key can carry | Decided by the development agent on 2026-12-28 | (a). | [ADR-944](#adr-944--a-read-scope-states-a-callers-read-of-a-repository-as-a-value) |
-| [Q-ARCH-88660](spec/architecture.md#q-arch-88660--the-fingerprint-of-a-read-set-is-made-with-a-key-of-the-installation) | The fingerprint of a read set is made with a key of the installation | Decided by the development agent on 2026-12-28 | (a). | [ADR-944](#adr-944--a-read-scope-states-a-callers-read-of-a-repository-as-a-value) |
+| [Q-ARCH-80570](spec/architecture.md#q-arch-80570--a-callers-read-of-a-repository-is-a-value-a-rendition-key-can-carry) | A caller's read of a repository is a value a rendition key can carry | Decided by the development agent on 2026-12-28 | (a). | [ADR-944](#adr-944--a-read-scope-states-a-callers-read-of-a-repository-as-a-value), [ADR-947](#adr-947--a-read-scope-seals-the-marks-a-format-makes-of-its-own) |
+| [Q-ARCH-88660](spec/architecture.md#q-arch-88660--the-fingerprint-of-a-read-set-is-made-with-a-key-of-the-installation) | The fingerprint of a read set is made with a key of the installation | Decided by the development agent on 2026-12-28 | (a). | [ADR-944](#adr-944--a-read-scope-states-a-callers-read-of-a-repository-as-a-value), [ADR-947](#adr-947--a-read-scope-seals-the-marks-a-format-makes-of-its-own) |
 
 </details>
 
@@ -20455,10 +20474,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONDA
 
-103 questions on [spec/formats/conda.md](spec/formats/conda.md).
+104 questions on [spec/formats/conda.md](spec/formats/conda.md).
 
 <details>
-<summary>Q-CONDA: 103 questions</summary>
+<summary>Q-CONDA: 104 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20518,7 +20537,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-54](spec/formats/conda.md#q-conda-54--one-job-per-repository-builds-the-subdirs-its-requests-named) | One job per repository builds the subdirs its requests named | Decided by the development agent on 2026-12-17 (package CONDA-9) | (a) The key `index:<repository id>`, the subdirs in the arguments; a request merges its subdir into the waiting job | — |
 | [Q-CONDA-55](spec/formats/conda.md#q-conda-55--a-build-is-a-blob-named-by-a-transient-row-not-an-item) | A build is a blob named by a transient row, not an item | Decided by the development agent on 2026-12-17 (package CONDA-9) | (a) A row of `conda_builds` per repository and subdir that names the blob, with the fingerprint and the members it was built from; transient, a restore builds again | — |
 | [Q-CONDA-56](spec/formats/conda.md#q-conda-56--the-build-reads-the-members-stored-states-never-a-callers) | The build reads the members' stored states, never a caller's | Decided by the development agent on 2026-12-17 (package CONDA-9) | (a) The request reads the remote members' indexes through their engines; the job reads what they stored (a local's rows, a remote's stored indexes), the members and claims of the repository model, and makes the choice with the request's code (`choice`, `part`, `pick`); one function names the state both read | — |
-| [Q-CONDA-57](spec/formats/conda.md#q-conda-57--the-build-serves-the-callers-of-its-members-any-other-request-is-merged) | The build serves the callers of its members; any other request is merged | Decided by the development agent on 2026-12-17 (package CONDA-9) | (a) A request whose members are the build's is served the build, filtered while it is sent for a caller whose read depends on the name; any other request (a member it may not read, a member left out, a read of Quader's own) gets the merge of the request | — |
+| [Q-CONDA-57](spec/formats/conda.md#q-conda-57--the-build-serves-the-callers-of-its-members-any-other-request-is-merged) | The build serves the callers of its members; any other request is merged | Decided by the development agent on 2026-12-17 (package CONDA-9) | (a) A request whose members are the build's is served the build; any other request (a member it may not read, a member left out, a read of Quader's own) gets the merge of the request | — |
 | [Q-CONDA-59](spec/formats/conda.md#q-conda-59--a-match-spec-is-read-as-condas-versionspec-and-its-python-as-pep-440-per-alternative) | A match spec is read as conda's VersionSpec, and its python as PEP 440 per alternative | Decided by the development agent on 2026-12-17 (package CONDA-11) | (a) Quader's port of conda's VersionSpec (`,` before `\|`, a bare version exact, `.*` and `=` a prefix, `~=`, a pattern); each alternative of each live file's `python` one need in PEP 440 (`==3.10`, `==3.10.*`, `!=3.10.*`, the comparisons as written); a file without a bounded `python` and a spec that is not read declare nothing for the version | — |
 | [Q-CONDA-60](spec/formats/conda.md#q-conda-60--the-cleanups-line-is-the-first-three-numbers-after-the-epoch-and-an-epoch-is-a-line-of-its-own) | The cleanup's line is the first three numbers after the epoch, and an epoch is a line of its own | Decided by the development agent on 2026-12-17 (package CONDA-11) | (a) Major, minor and patch the leading numbers of the first three components after the epoch, `0` for one missing or one that starts with a letter (`1.0rc1` is 1, 0, 0); a version with an epoch other than 0 in the line `epoch <n>` | — |
 | [Q-CONDA-61](spec/formats/conda.md#q-conda-61--pixis-credential-is-the-same-netrc-line-and-the-publish-by-curl-is-a-snippet-of-each-client) | pixi's credential is the same `.netrc` line, and the publish by curl is a snippet of each client | Decided by the development agent on 2026-12-17 (package CONDA-11) | (a) One `~/.netrc` line for all three, `login quader`, the host without its port (requests, curl and rattler look a line up by the host name alone), written with `printf`; the publish `curl --config -` with the user on standard input, offered under each client | — |
@@ -20549,6 +20568,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-4620](spec/formats/conda.md#q-conda-4620--what-an-uploaded-package-says-of-itself-names-no-place-for-a-file) | What an uploaded package says of itself names no place for a file | Decided by the development agent on 2026-12-25 | (a) `base_url`, `url` and `urls`, by their exact names, are left out at any depth of `index.json` and `run_exports.json` | — |
 | [Q-CONDA-8170](spec/formats/conda.md#q-conda-8170--a-names-first-publish-has-noarch-the-platforms-quader-knows-and-its-own-subdir-read) | A name's first publish has `noarch`, the platforms Quader knows and its own subdir read | Decided by the development agent on 2026-12-29 (package GAP-20) | (a) Whatever the upload's subdir: `noarch`, the six platforms of the catalogue and the upload's own, each where the remote stores no index of it | — |
 | [Q-CONDA-8240](spec/formats/conda.md#q-conda-8240--an-upstreams-401-or-403-for-a-subdirs-indexes-leaves-a-first-publish-undetermined) | An upstream's `401` or `403` for a subdir's indexes leaves a first publish undetermined | Decided by the development agent on 2026-12-29 (package SRF-SHADOWDOUBT-1) | (a) Undetermined, as every answer that is neither "there" nor "missing" | — |
+| [Q-CONDA-8280](spec/formats/conda.md#q-conda-8280--a-caller-whose-read-depends-on-the-name-gets-a-virtuals-classic-index-merged-never-the-build-filtered) | A caller whose read depends on the name gets a virtual's classic index merged, never the build filtered | Decided by the development agent on 2026-12-29 | (a). | — |
 | [Q-CONDA-12060](spec/formats/conda.md#q-conda-12060--the-content-of-a-conda-package-beside-info-stays-unread) | The content of a conda package beside `info/` stays unread | Decided by the development agent on 2026-12-27 (GAP-22b, not built) | (a) It stays a limit; both forms are read as far as `info/` | — |
 | [Q-CONDA-20050](spec/formats/conda.md#q-conda-20050--a-commits-shard-is-charged-before-its-transaction-and-a-streamed-indexs-compressor-before-the-status-line) | A commit's shard is charged before its transaction, and a streamed index's compressor before the status line | Decided by the development agent on 2026-12-28 | (a). | — |
 | [Q-CONDA-20060](spec/formats/conda.md#q-conda-20060--the-connection-test-reads-the-shard-index-and-holds-the-places-it-names-to-the-remotes-hosts) | The connection test reads the shard index and holds the places it names to the remote's hosts | Decided by the development agent on 2026-12-28 | (a) A stage `index` that reads `noarch`'s shard index, judges both bases, and asks one shard where they lie on a further host | [ADR-939](#adr-939--a-connection-tests-verifier-charges-what-it-builds) |
@@ -20561,7 +20581,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-44240](spec/formats/conda.md#q-conda-44240--what-a-filtered-index-needs-of-the-upstream-is-fetched-by-each-caller-for-itself) | What a filtered index needs of the upstream is fetched by each caller for itself | Decided by the development agent on 2026-12-28 | (a) for the fetches the format makes; the join's rule for a read of the stored index. | — |
 | [Q-CONDA-52480](spec/formats/conda.md#q-conda-52480--a-match-spec-is-read-with-its-parentheses-and-its-build-and-a-patterns-python-is-what-its-versions-start-with) | A match spec is read with its parentheses and its build, and a pattern's Python is what its versions start with | Decided by the development agent on 2026-12-29 | (a). | — |
 | [Q-CONDA-52490](spec/formats/conda.md#q-conda-52490--a-version-has-the-facts-of-its-newest-live-file-that-has-any-and-each-files-are-kept-with-its-record) | A version has the facts of its newest live file that has any, and each file's are kept with its record | Decided by the development agent on 2026-12-29 | (a). | — |
-| [Q-CONDA-60750](spec/formats/conda.md#q-conda-60750--a-virtuals-index-is-kept-under-the-callers-reads-of-its-members-and-named-by-what-the-choice-gives-the-caller) | A virtual's index is kept under the caller's reads of its members, and named by what the choice gives the caller | Decided by the development agent on 2026-12-29 | (a) and (a). | — |
+| [Q-CONDA-60750](spec/formats/conda.md#q-conda-60750--a-virtuals-index-is-kept-under-the-callers-reads-of-its-members-and-named-by-what-the-choice-gives-the-caller) | A virtual's index is kept under the caller's reads of its members, and named by what the choice gives the caller | Decided by the development agent on 2026-12-29 | (a) and (a). | [ADR-947](#adr-947--a-read-scope-seals-the-marks-a-format-makes-of-its-own) |
 | [Q-CONDA-60770](spec/formats/conda.md#q-conda-60770--a-copy-is-an-upload-by-another-road-the-files-rows-are-copied-in-the-database-and-its-shards-memory-is-taken-at-once-or-not-at-all) | A copy is an upload by another road: the files' rows are copied in the database, and its shards' memory is taken at once or not at all | Decided by the development agent on 2026-12-29 | (a). | — |
 | [Q-CONDA-60790](spec/formats/conda.md#q-conda-60790--four-members-of-a-record-are-checked-by-their-content-at-the-upload-and-a-form-quader-does-not-read-whole-passes) | Four members of a record are checked by their content at the upload, and a form Quader does not read whole passes | Decided by the development agent on 2026-12-29 | (a). | — |
 | [Q-CONDA-60830](spec/formats/conda.md#q-conda-60830--a-remote-does-not-tell-anaconda-that-its-terms-were-accepted) | A remote does not tell Anaconda that its terms were accepted | Decided by the owner on 2026-12-29 | (a) Nothing is sent | — |

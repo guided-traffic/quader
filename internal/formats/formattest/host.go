@@ -1027,6 +1027,9 @@ func (s kitScope) ReadSet(repo qname.Repo) (formats.ReadSet, bool) {
 	return kitReadSet{scope: s, repo: repo}, true
 }
 
+// Seal implements formats.ReadScope with a fixed prefix.
+func (kitScope) Seal(text string) (string, bool) { return "sealed " + text, true }
+
 type kitReadSet struct {
 	scope kitScope
 	repo  qname.Repo

@@ -3967,8 +3967,10 @@ document's path (Q-AUTHZ-255), so a format's document filters versions by the en
 [api-and-ui.md](api-and-ui.md) Q-API-489), and `ReadSet` the same as a value for a document filtered by the package: a `ReadSet` has the
 `Fingerprint` that `RenditionKey.ReadSet` carries and `Reads(name)`, the filter it stands for
 ([Q-ARCH-80570](#q-arch-80570--a-callers-read-of-a-repository-is-a-value-a-rendition-key-can-carry),
-[ADR-944](../decisions.md#adr-944--a-read-scope-states-a-callers-read-of-a-repository-as-a-value)); `NoCompiledRows` answers both for a
-scope that has neither.
+[ADR-944](../decisions.md#adr-944--a-read-scope-states-a-callers-read-of-a-repository-as-a-value)). `Seal(text)` makes the marks a format
+names a caller's reads of several repositories by into what stands in `RenditionKey.ReadSet`, with the same key (Q-ARCH-88660,
+[ADR-947](../decisions.md#adr-947--a-read-scope-seals-the-marks-a-format-makes-of-its-own)); `NoCompiledRows` answers all three for a
+scope that has none.
 
 The delivery rules of a remote repository are the contract's own service over the snapshot ([remote-curation.md](remote-curation.md)
 R-CUR-003, ADR-277): `Delivery` returns the compiled rule set of the request's repository (`*rules.Set` of
@@ -7174,7 +7176,8 @@ the assistant's model endpoint (`agent_settings.api_key`, [agent.md](agent.md) R
 - List cursors: sealed with AES-256-GCM under keys derived in the same way, with info `quader list cursor v1` and, for the nonce,
   `quader list cursor nonce v1` ([Q-API-2110](api-and-ui.md#q-api-2110--the-cursor-of-every-list-is-sealed-with-the-installations-key)).
 - Read sets: the fingerprint of what a caller reads of a repository is an HMAC-SHA-256 under a key derived in the same way, with info
-  `quader read set v1`; the active key alone makes it, and nothing made with it is stored
+  `quader read set v1`, which also seals the marks a format makes of its own (`ReadScope.Seal`); the active key alone makes it, and nothing
+  made with it is stored
   ([Q-ARCH-88660](#q-arch-88660--the-fingerprint-of-a-read-set-is-made-with-a-key-of-the-installation)).
 - Rotation. Every replica must be able to decrypt with a key before any replica seals with it.
   Rotation therefore takes two roll-outs before the re-encryption; the chart side is in
@@ -22740,8 +22743,8 @@ small budgets.
 ### Q-ARCH-80570 · A caller's read of a repository is a value a rendition key can carry
 
 Status: **Decided by the development agent on 2026-12-28** (package GAP-53a) — selected from the options below; it stands until the owner
-objects. **Built:** `Repo.Fingerprint` of [rowfilter.go](../../internal/rowfilter/rowfilter.go), `ReadSet` of
-[virtual.go](../../internal/formats/virtual.go) and its one implementation in [formathost/virtual.go](../../internal/formathost/virtual.go),
+objects. **Built:** `Repo.Fingerprint` of [rowfilter.go](../../internal/rowfilter/rowfilter.go), `ReadSet` and
+`ReadScope.Seal` of [virtual.go](../../internal/formats/virtual.go) and their one implementation in [formathost/virtual.go](../../internal/formathost/virtual.go),
 `RenditionKey.ReadSet` of [host.go](../../internal/formats/host.go).
 
 Context: a document filtered by the packages a caller reads was made for each request, because no key could say for whom else it holds. The
@@ -22762,6 +22765,7 @@ decision point already states a caller's read of a repository as data, the compi
 | The canonical form sorts what is joined by "or" and by "and" and keeps the rewrite rules in their order | `TestR_API_029_AFingerprintNamesWhatAFilterDecides` |
 | The fingerprint comes from the subject's decision on the request's own index, never from the request | `ReadScope.ReadSet` is the one place that makes one |
 | The fingerprint is made with a key of the installation's key ring and names the repository: a validator made from it stands for one read set of one repository, and every replica makes the same one ([Q-ARCH-88660](#q-arch-88660--the-fingerprint-of-a-read-set-is-made-with-a-key-of-the-installation)) | `readSet.Fingerprint`; `TestR_ARCH_012_AReadSetsFingerprintIsKeyed` |
+| The marks a format makes of its own for a document of several repositories are sealed by the host with the same key, and stand in a key in no other form | `readScope.Seal`; `TestR_ARCH_012_AFormatsMarksAreSealedWithTheKeyOfTheReadSets` |
 | Where the rows are not compiled (a CI identity, an exposure rule with a version range) there is no fingerprint, and nothing is kept | `TestR_ARCH_012_TheReadSetOfACallerIsAValue` |
 | What a document needs of the upstream is fetched for each caller before the render the callers share | the format; `TestR_CONDA_015_AFetchIsItsCallersOwn` |
 | An error of a read of the storage in that render that is the rendering request's own answers only that request | the join (Q-ARCH-1360); `TestR_CONDA_015_AReadOfTheStoredIndexIsItsCallersOwn` |
@@ -22803,6 +22807,18 @@ without the key hands out no read set, and nothing is kept.
 Nothing made with the key is stored. After a rotation each client downloads each filtered document once more; while the roll-out runs, a
 client that reaches old and new replicas in turn is answered in full. A validator of an older key of the ring is not recognised: that would
 save one download per client and rotation, and cost every format a second comparison.
+
+**Marks of a format's own** (extended on 2026-12-29, package SRF-CONDABUILTCHOICE-1). A document made from a caller's reads of several
+repositories, a virtual repository's index, is named by one mark per member, of which only a remote member's is a fingerprint.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The host seals the marks, `ReadScope.Seal`, with the same key (chosen)** | Every `ETag` of a kept filtered document is bound to the installation's key, whatever its marks are made of; one function for every format; no new key | One method more on the contract ([ADR-947](../decisions.md#adr-947--a-read-scope-seals-the-marks-a-format-makes-of-its-own)) |
+| (b) The format hashes its marks itself | No contract change | The `ETag` is bound to the key only where one mark is a fingerprint; each format repeats the rule |
+| (c) A second derived key | Two purposes | Wiring for no gain: the two inputs cannot be taken for one another |
+
+**Choice:** (a). `Seal` is `hex( HMAC-SHA-256( key, "read marks 1" 0 text ) )`. The text is the format's: Conda's is the digest of each
+member's ID and mark in the resolution order (formats/conda.md Q-CONDA-60750). A host without the key seals nothing, and nothing is kept.
 
 **Applied in the spec:** R-ARCH-021, Q-ARCH-80570.
 

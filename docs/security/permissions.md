@@ -190,17 +190,23 @@ To keep a bad version from callers, an operator uses what decides a version: a t
   repository it does not reach reads as nothing, and so does a member whose first place in the resolution order lies in a nested virtual
   repository the caller may not read (Q-AUTHZ-168, [Q-AUTHZ-25210](../spec/authorization.md#q-authz-25210--a-read-scope-states-the-gate-of-every-nested-virtual-repository),
   `TestR_AUTHZ_009_AReadScopeThroughAVirtualRepositoryAgreesWithTheDecisionPoint`).
-- A document filtered by the names a caller reads (the indexes of a Conda remote; those of a Conda virtual repository, whose key carries the
-  caller's read of each member, a local member's by the names the caller reads there) is kept for the callers of one read set only: its key carries
-  the fingerprint of the caller's compiled decision on the repository, and the evaluation of that same decision filters the document. Two
+- A document filtered by the names a caller reads (the indexes of a Conda remote or virtual repository) is kept for the callers of one read set only: its
+  key carries the fingerprint of the caller's compiled decision on the repository, and the evaluation of that same decision filters the document. Two
   callers share it only when their own renders would give the same bytes. The fingerprint is made at each request from the subject and the
   current grants, never read from the request, so a removed grant ends the sharing when it ends every other read; a `304` confirms only a
   copy of the caller's present key. The fingerprint is made with a key of the installation's key ring and names
-  the repository, and every replica makes the same one. A rotation of the ring's active key changes every such `ETag` once: each client downloads
+  the repository, and every replica makes the same one. A virtual repository's key holds one mark per member: a remote member's is that
+  fingerprint, a local member's a digest of the names the caller reads there, and a member read whole or not at all has a mark of its own.
+  The host seals the marks together with the same key, so the `ETag` of a virtual repository's kept index is bound to the installation's key
+  as a remote's is. Its classic index is merged for such a caller from the members as the request finds them, each record from the member the
+  name is taken from; the stored build is served only to a caller who reads every member whole
+  ([Q-CONDA-8280](../spec/formats/conda.md#q-conda-8280--a-caller-whose-read-depends-on-the-name-gets-a-virtuals-classic-index-merged-never-the-build-filtered)).
+  A merge for callers who read their members whole is shared by those callers. A rotation of the ring's active key changes every such `ETag` once: each client downloads
   the document once more ([Q-ARCH-88660](../spec/architecture.md#q-arch-88660--the-fingerprint-of-a-read-set-is-made-with-a-key-of-the-installation)). A caller whose decision is not compiled, a CI identity among them, gets a document of its own, of which
   nothing is kept ([Q-ARCH-80570](../spec/architecture.md#q-arch-80570--a-callers-read-of-a-repository-is-a-value-a-rendition-key-can-carry),
   `TestR_CONDA_015_AFilteredIndexIsKeptPerReadSet`, `TestR_ARCH_012_TheReadSetOfACallerIsAValue`,
-  `TestR_ARCH_012_AReadSetsFingerprintIsKeyed`).
+  `TestR_ARCH_012_AReadSetsFingerprintIsKeyed`, `TestR_ARCH_012_AFormatsMarksAreSealedWithTheKeyOfTheReadSets`,
+  `TestR_CONDA_018_TheBuildIsServedOnlyToACallerWhoReadsEveryMemberWhole`).
 - The repositories of one project (`GET /api/v1/projects/{projectKey}/repositories`) answer an empty page only to a caller that sees
   the project: a holder of `projects:read` or `repositories:read-config`, a member (within its token's scope), or a caller that reads
   one of its repositories whatever the filters. To anyone else a project that exists and one that does not both answer 404 with the

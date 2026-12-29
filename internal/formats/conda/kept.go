@@ -16,8 +16,8 @@ import (
 )
 
 // The classic index a caller whose read depends on the package gets (R-CONDA-015, R-CONDA-018, Q-CONDA-36150, Q-CONDA-60750): a remote's
-// stored index, or a build, filtered by what the caller reads; and a virtual repository's merge of a request the build does not serve. With a
-// read set it is kept for every caller of that set:
+// stored index, or its build under rules, filtered by what the caller reads; and a virtual repository's merge of a request. With a read set
+// it is kept for every caller of that set:
 //
 //	key ─ If-None-Match names it? 304, nothing opened
 //	    ├ a kept rendering?      ─▶ sent with its length
@@ -29,7 +29,7 @@ import (
 // Without one it is streamed for its caller, without a validator.
 
 // filteredIndex is a classic index filtered by the package, in the form it is sent in: the merge of its members, of which a remote's index
-// and a build have one.
+// and its build have one.
 type filteredIndex struct {
 	subdir  string
 	members []repodata.Member
@@ -52,7 +52,7 @@ func filteredDoc(doc *formats.RemoteDocument, storedZst bool, cp condaPath, keep
 	}
 }
 
-// filteredBuild is the build b, filtered.
+// filteredBuild is a remote's build b under delivery rules, filtered.
 func filteredBuild(st Store, b rows.Build, cp condaPath, keep func(condapkg.FileName) bool) filteredIndex {
 	return filteredIndex{subdir: cp.subdir, members: filtered(storedOpener(st, b.Doc, true), keep), zst: cp.kind == kindRepodataZst, changed: b.BuiltAt}
 }

@@ -34,6 +34,8 @@ type viewCaller struct {
 	lacks bool
 	// system says that the read is Quader's own.
 	system bool
+	// unsealed says that the host has no key to seal its marks with.
+	unsealed bool
 }
 
 // The names of the members of viewFixture.
@@ -52,8 +54,8 @@ type viewFixture struct {
 	tw     *twin
 	up     *sourceRemote
 	caller viewCaller
-	// away names the package a claim of the local member keeps from the remote one.
-	away string
+	// away names, per member, the package a claim keeps from it.
+	away map[qname.Repo]string
 	// refuse, when set, answers a request to the engine of the remote member for the caller of the name before the upstream does.
 	refuse func(caller, path string) error
 	// unnamed is the hash of the shard of the empty name.
@@ -149,7 +151,7 @@ type viewResolver struct {
 func (r viewResolver) Plan(_ context.Context, rq *formats.Request, _ formats.Path, info formats.PathInfo) (*formats.VirtualPlan, error) {
 	out := &formats.VirtualPlan{Admitted: true}
 	for i, m := range rq.Repo.Members() {
-		away := m.Name == viewRemote && r.x.away != "" && r.x.away == cmp.Or(info.Package, info.RoutingName)
+		away := r.x.away[m.Name] != "" && r.x.away[m.Name] == cmp.Or(info.Package, info.RoutingName)
 		if away || m.Name == viewThird && r.x.caller.lacks {
 			continue
 		}
@@ -167,7 +169,7 @@ func (r viewResolver) Plan(_ context.Context, rq *formats.Request, _ formats.Pat
 }
 
 func (r viewResolver) KeepsAway(_ context.Context, _ *formats.Request, m formats.RepoRef, name string) (bool, error) {
-	return m.Name == viewRemote && name != "" && name == r.x.away, nil
+	return name != "" && name == r.x.away[m.Name], nil
 }
 
 func (r viewResolver) ReadScope(context.Context, *formats.Request, []qname.Repo) (formats.ReadScope, error) {
@@ -206,6 +208,8 @@ func (s viewScope) ReadSet(repo qname.Repo) (formats.ReadSet, bool) {
 	return viewSet{s, repo}, repo == viewRemote && s.caller.set != ""
 }
 
+func (s viewScope) Seal(text string) (string, bool) { return "sealed " + text, !s.caller.unsealed }
+
 type viewSet struct {
 	scope viewScope
 	repo  qname.Repo
@@ -230,6 +234,9 @@ type viewRenditions struct {
 }
 
 func (r viewRenditions) Load(ctx context.Context, k formats.RenditionKey, render func(context.Context) ([]byte, error)) ([]byte, error) {
+	if k.Repo.ID == 30 && !strings.HasPrefix(k.ReadSet, "sealed ") {
+		r.x.t.Errorf("an index of the virtual repository is kept under the marks %q, which the host did not seal", k.ReadSet)
+	}
 	return r.RenditionCache.Load(ctx, k, func(ctx context.Context) ([]byte, error) {
 		r.x.renders.Add(1)
 		r.x.rendering.Add(1)
@@ -284,8 +291,10 @@ func (x *viewFixture) get(name, etag string, want int) *httptest.ResponseRecorde
 
 // indexed is an index of the virtual repository on one of its roads.
 type indexed struct {
-	name  string
-	lacks bool // the build is not of the caller's members, so the request merges
+	name string
+	// lacks says that the build is not of the caller's members, so the request of a caller who reads its members whole merges; one of a
+	// caller who reads by name merges without it.
+	lacks bool
 }
 
 func (i indexed) String() string {
@@ -301,9 +310,9 @@ func among(names ...string) func(string) bool {
 }
 
 // TestR_CONDA_017_AFilteredIndexIsKeptPerReadSetsOfTheMembers: a caller whose read of a member depends on the name gets a virtual
-// repository's shard index and classic index, from the build and from the request's merge, with a validator; a second caller of the same
-// read sets gets the same bytes without another render, and a 304 without one. A caller filtered on the local member, on the remote one and
-// on both gets its own names under its own validator; so does, for the merge, one who reads its members whole. A caller whose scope states
+// repository's shard index and classic index, the request's merge, with a validator; a second caller of the same
+// read sets gets the same bytes without another render, and a 304 without one. A caller filtered on the local member, to one name or another, on
+// the remote one and on both gets its own names under its own validator; so does, for the merge, one who reads its members whole. A caller whose scope states
 // no read set of a member gets its names and leaves nothing kept. No shared render asks the remote member's engine, and an entry without a
 // name is neither listed nor served to a caller with a read set. Unit tier, six packages of a few hundred bytes, milliseconds.
 func TestR_CONDA_017_AFilteredIndexIsKeptPerReadSetsOfTheMembers(t *testing.T) {
@@ -317,6 +326,7 @@ func TestR_CONDA_017_AFilteredIndexIsKeptPerReadSetsOfTheMembers(t *testing.T) {
 				want   []string
 			}{
 				{"filtered on the local member", viewCaller{local: among("acme-hello")}, []string{"acme-hello", "acme-lib", "acme-other"}},
+				{"filtered on the local member to another name", viewCaller{local: among("acme-tool")}, []string{"acme-lib", "acme-other", "acme-tool"}},
 				{"filtered on the remote member", viewCaller{remote: among("acme-other"), set: "other"}, []string{"acme-hello", "acme-other", "acme-tool"}},
 				{"filtered on both", viewCaller{local: among("acme-hello"), remote: among("acme-other"), set: "other"}, []string{"acme-hello", "acme-other"}},
 				{"filtered to nothing", viewCaller{local: among(), remote: among(), set: "none"}, nil},
@@ -324,8 +334,8 @@ func TestR_CONDA_017_AFilteredIndexIsKeptPerReadSetsOfTheMembers(t *testing.T) {
 			} {
 				x.caller, x.caller.lacks = c.caller, ix.lacks
 				whole := c.caller.local == nil && c.caller.remote == nil
-				if whole && !ix.lacks {
-					continue // the choice holds that shard index, and the build is sent as stored
+				if whole != ix.lacks {
+					continue // whole: the choice holds that shard index, and the build is sent as stored; by name: the same merge
 				}
 				names := func(w *httptest.ResponseRecorder) []string {
 					// The channel's index has an entry without a name, which a caller who reads the remote member whole is passed.
@@ -388,16 +398,19 @@ func TestR_CONDA_017_AClaimMovesEveryValidatorOfAChoice(t *testing.T) {
 			if !ix.lacks && who == "whole" && ix.name != FileShardIndex {
 				continue // the stored build: its bytes' digest
 			}
+			if ix.lacks && who != "whole" {
+				continue // the same merge
+			}
 			t.Run(ix.String()+" "+who, func(t *testing.T) {
 				x := newViewFixture(t, heldIndexBytes)
 				x.caller, x.caller.lacks = c, ix.lacks
 				before := x.get(ix.name, "", http.StatusOK)
 				etag := before.Header().Get("ETag")
-				x.away = "acme-lib"
+				x.away = map[qname.Repo]string{viewRemote: "acme-lib"}
 				if who != "whole" {
 					x.get(ix.name, etag, http.StatusNotModified)
 				}
-				x.away = "acme-other"
+				x.away = map[qname.Repo]string{viewRemote: "acme-other"}
 				after := x.get(ix.name, etag, http.StatusOK)
 				if got := listed(t, ix.name, after.Body.Bytes()); slices.Contains(got, "acme-other") {
 					t.Errorf("the index lists %v after the claim", got)
@@ -443,6 +456,9 @@ func TestR_CONDA_018_AMergeACommitCameIntoIsNotKept(t *testing.T) {
 func TestR_CONDA_017_NothingIsKeptOfAPartialView(t *testing.T) {
 	for _, ix := range viewIndexes {
 		for who, c := range map[string]viewCaller{"whole": {}, "some names": {remote: among("acme-other"), set: "other"}} {
+			if ix.lacks && who != "whole" {
+				continue // the same merge
+			}
 			t.Run(ix.String()+" "+who, func(t *testing.T) {
 				x := newViewFixture(t, heldIndexBytes)
 				x.caller, x.caller.lacks = c, ix.lacks
@@ -481,8 +497,7 @@ func TestR_CONDA_017_AFetchOfAMemberIsItsCallersOwn(t *testing.T) {
 	}{
 		{viewIndexes[0], "a refusal", limited, nil},
 		{viewIndexes[1], "a refusal", limited, nil},
-		{viewIndexes[3], "a refusal", limited, nil},
-		{viewIndexes[3], "a document it may not fetch", mayNot, []string{"acme-hello", "acme-tool"}},
+		{viewIndexes[1], "a document it may not fetch", mayNot, []string{"acme-hello", "acme-tool"}},
 	} {
 		t.Run(c.String()+" "+c.what, func(t *testing.T) {
 			x := newViewFixture(t, heldIndexBytes)
@@ -567,5 +582,74 @@ func TestR_CONDA_018_AMergePastTheBoundIsStreamed(t *testing.T) {
 			t.Errorf("%s: %d renders, want the held one and the one past the bound", name, n)
 		}
 		x.get(name, held.Header().Get("ETag"), http.StatusNotModified)
+	}
+}
+
+// TestR_CONDA_018_TheBuildIsServedOnlyToACallerWhoReadsEveryMemberWhole: a caller who reads a member by name gets the classic index merged from
+// the members, a name's files from the member the request takes the name from, whatever member the stored build took it from; its request
+// asks for no build and waits for none. Unit tier, six packages of a few hundred bytes, milliseconds.
+func TestR_CONDA_018_TheBuildIsServedOnlyToACallerWhoReadsEveryMemberWhole(t *testing.T) {
+	x := newViewFixture(t, heldIndexBytes)
+	x.caller = viewCaller{local: among("acme-tool"), remote: among("acme-hello"), set: "hello"}
+	file := func(name, version string) string {
+		return condatest.FileName(condatest.Spec{Name: name, Version: version, Build: "py_0", Noarch: "python"})
+	}
+	check := func(when string, want ...string) {
+		t.Helper()
+		body := x.get(FileRepodata, "", http.StatusOK).Body.Bytes()
+		for _, f := range []string{file("acme-tool", "1.0"), file("acme-hello", "1.0"), file("acme-hello", "2.0"), file("acme-lib", "1.0")} {
+			if got := bytes.Contains(body, []byte(f)); got != slices.Contains(want, f) {
+				t.Fatalf("%s: the index lists %s: %v", when, f, got)
+			}
+		}
+	}
+	check("the name is the local member's, where the caller does not read it", file("acme-tool", "1.0"))
+	x.away = map[qname.Repo]string{viewLocal: "acme-hello"}
+	check("a claim makes it the remote member's", file("acme-tool", "1.0"), file("acme-hello", "2.0"))
+
+	x.tw.builds, x.tw.onRequest = nil, nil
+	x.h.ForgetRenditions()
+	asked := x.tw.requested
+	check("no build is stored", file("acme-tool", "1.0"), file("acme-hello", "2.0"))
+	if x.tw.requested != asked {
+		t.Errorf("the request asked for %d builds", x.tw.requested-asked)
+	}
+}
+
+// TestR_CONDA_017_AnIndexMadeForOneRequestIsNamedByItsBytes: the shard index of a caller without a read set is made at each request and named
+// by its bytes: a name the remote member gains and the caller is not shown leaves it current. Unit tier, milliseconds.
+func TestR_CONDA_017_AnIndexMadeForOneRequestIsNamedByItsBytes(t *testing.T) {
+	x := newViewFixture(t, heldIndexBytes)
+	x.caller = viewCaller{remote: among("acme-other")}
+	etag := x.get(FileShardIndex, "", http.StatusOK).Header().Get("ETag")
+	path := noarch + "/" + FileShardIndex
+	ix, err := repodata.ReadShardIndex(x.up.Docs[path], shardLimits())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ix.Shards["acme-more"] = x.unnamed
+	if x.up.Docs[path], err = repodata.WriteShardIndex(ix); err != nil {
+		t.Fatal(err)
+	}
+	x.get(FileShardIndex, etag, http.StatusNotModified)
+}
+
+// TestR_CONDA_017_NothingIsKeptWhereTheHostSealsNothing: a caller with read sets on a host without the key gets its names, made for its request
+// alone, and no validator of the classic index. Unit tier, milliseconds.
+func TestR_CONDA_017_NothingIsKeptWhereTheHostSealsNothing(t *testing.T) {
+	x := newViewFixture(t, heldIndexBytes)
+	x.caller = viewCaller{remote: among("acme-other"), set: "other", unsealed: true}
+	x.renders.Store(0)
+	for _, name := range indexNames {
+		w := x.get(name, "", http.StatusOK)
+		if got := listed(t, name, w.Body.Bytes()); !slices.Equal(got, []string{"acme-hello", "acme-other", "acme-tool"}) {
+			t.Errorf("%s lists %v", name, got)
+		}
+		if etag := w.Header().Get("ETag"); (etag != "") != (name == FileShardIndex) {
+			t.Errorf("%s: the validator %q", name, etag)
+		}
+	}
+	if n := x.renders.Load(); n != 0 {
+		t.Errorf("%d renders to keep", n)
 	}
 }

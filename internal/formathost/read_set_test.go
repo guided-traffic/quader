@@ -3,6 +3,7 @@ package formathost
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
 	"testing"
 	"time"
@@ -221,5 +222,39 @@ func TestR_BAS_081_ReadSetsAreNotedAsTheRowsTheyStandFor(t *testing.T) {
 				t.Errorf("absent %v, want %v", got, c.absent)
 			}
 		})
+	}
+}
+
+// TestR_ARCH_012_AFormatsMarksAreSealedWithTheKeyOfTheReadSets: the marks a format makes of its own are sealed under the installation's key: one
+// text under one key is one written-down value, another text or key another, and without a key nothing is sealed.
+func TestR_ARCH_012_AFormatsMarksAreSealedWithTheKeyOfTheReadSets(t *testing.T) {
+	seal := func(keys ReadSetKeys, text string) (string, bool) {
+		t.Helper()
+		res, err := NewResolver(struct{ VirtualEngine }{}, rowScoper{}, nil, keys)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, err := res.ReadScope(t.Context(), testRequest(formats.Metadata), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s.Seal(text)
+	}
+	const want = "03ff92562094df8671da319a49f9f09d6283e38931079692acb99301a5f92dbb"
+	got, ok := seal(readSetKey(1), "marks")
+	if !ok || got != want {
+		t.Errorf("the seal is %q, %v; want %q", got, ok, want)
+	}
+	if plain := sha256.Sum256([]byte("marks")); got == hex.EncodeToString(plain[:]) {
+		t.Error("the seal is the text's plain digest")
+	}
+	if other, _ := seal(readSetKey(2), "marks"); other == got {
+		t.Error("another key makes the same seal")
+	}
+	if other, _ := seal(readSetKey(1), "other marks"); other == got {
+		t.Error("another text has the same seal")
+	}
+	if s, ok := seal(nil, "marks"); ok || s != "" {
+		t.Errorf("a host without the key sealed %q", s)
 	}
 }

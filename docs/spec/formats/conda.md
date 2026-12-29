@@ -865,7 +865,10 @@ members of a caller whose read depends on the name, `Classify`'s `NameFiltered` 
 integration `TestR_CONDA_017_ACallerWhoReadsSomeNamesIsServedThoseNamesOfEveryMember`; the resolution explanation of such a path, Q-CONDA-75,
 unit `TestR_REPO_019_TheResolutionExplanationDescribesAPathAsTheRequestPlansIt`. GAP-53b, Q-CONDA-60750: the caller's kept indexes and the
 choice's digest; unit `TestR_CONDA_017_AFilteredIndexIsKeptPerReadSetsOfTheMembers`, `TestR_CONDA_017_AClaimMovesEveryValidatorOfAChoice`,
-`TestR_CONDA_017_NothingIsKeptOfAPartialView`, `TestR_CONDA_017_AFetchOfAMemberIsItsCallersOwn`.
+`TestR_CONDA_017_NothingIsKeptOfAPartialView`, `TestR_CONDA_017_AFetchOfAMemberIsItsCallersOwn`. SRF-CONDABUILTCHOICE-1, Q-CONDA-8280: the
+classic index of a caller who reads by name is the request's merge; unit
+`TestR_CONDA_018_TheBuildIsServedOnlyToACallerWhoReadsEveryMemberWhole`, `TestR_CONDA_017_NothingIsKeptWhereTheHostSealsNothing`,
+`TestR_CONDA_017_AnIndexMadeForOneRequestIsNamedByItsBytes`.
 
 A virtual repository takes each package name whole from one member (Q-CONDA-14): after the claims (R-REPO-023, a member's claim of a name
 keeps every other member away from it, a claimed prefix not the name beside it, [Q-CUR-2660](../remote-curation.md#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself)), the first member in the resolution order (R-REPO-019) that has the name. A member has a name in a
@@ -894,10 +897,12 @@ flowchart LR
   chosen from that member, those the member's own indexes show it (Q-CONDA-37, Q-CONDA-47), and no other member's builds take their place
   (Q-CONDA-53). Which members take part is decided anywhere in each member, not on the index's path, which no grant by name covers: such
   a caller uses every member it reads a name of, and makes a remote member fetch what it has not stored, as the member would directly
-  (Q-CONDA-74, Q-CONDA-68). A member it reads nothing of takes no part and is not asked. Such a caller's indexes are kept for every caller
-  with the same reads of the members, and an unchanged one is `304` (Q-CONDA-60750).
+  (Q-CONDA-74, Q-CONDA-68). A member it reads nothing of takes no part and is not asked. Such a caller's indexes are kept, within the cache's
+  bound, for every caller with the same reads of the members where each read has a read set (H-4113), and one whose members have not changed
+  is then `304` (Q-CONDA-60750). Its classic index is the request's merge (Q-CONDA-8280).
 - **The validator** of an index made from the choice covers what the choice gives the caller: each name the caller is shown, its member and
-  its shard's hash. So a changed claim that moves such a name changes the `ETag` at the next request (Q-CONDA-60750).
+  its shard's hash. So a changed claim that moves such a name changes the `ETag` and the index at the next request (Q-CONDA-60750). The
+  stored build, which a caller who reads every member whole is served, follows with its next build (R-CONDA-018).
 - **A shard** `<hex>` is served from the member that holds a shard of that hash whose name the virtual takes from that member; any other
   hash answers `404`. A local member finds it among its rows of the last seven days, a remote member among what it stored or can fetch.
 - **A file** `<subdir>/<file>` is served from the member the virtual takes the file's name from, when the name's own plan (its claims and
@@ -914,7 +919,8 @@ Acceptance criteria:
   index once; their shards come from those members, a third name's shard and file `404`; each index asked again with its `ETag` is `304`,
   the stub not asked. A caller who reads nothing of the remote: the local's names, the stub not asked. Unit (`conda`): a claim of the second member wins over the first, the claims asked for the members
   that hold the name alone; two callers with the same reads of the members share one rendering of each index; a claim that moves a name
-  changes every `ETag` made from the choice.
+  changes every `ETag` made from the choice; a caller who reads a member by name is listed a name's files from the member the request takes
+  it from, whatever the stored build holds.
 
 ### R-CONDA-018 · The built classic index of a virtual and of a filtered remote
 Priority: **P2** · Covers: PKG-CONDA-006, PKG-CONDA-007, PKG-CONDA-012
@@ -927,7 +933,8 @@ Status: **Built** (CONDA-5: the merge, [merge.go](../../../internal/formats/cond
 `TestR_CONDA_018_TheBuildLogsWhatItLeftOut`, `TestR_CONDA_018_AReindexWritesALocalRepositorysShardsAgain`, kit check 23 over a remote's build; integration `condavirtual`
 `TestR_CONDA_018_TheBuiltClassicIndex`, `condaremote`. GAP-53b: the kept merge of a request, unit
 `TestR_CONDA_018_AMergeIsNamedByTheIndexesItReads`, `TestR_CONDA_018_AMergeACommitCameIntoIsNotKept`,
-`TestR_CONDA_018_AMergePastTheBoundIsStreamed`).
+`TestR_CONDA_018_AMergePastTheBoundIsStreamed`. SRF-CONDABUILTCHOICE-1: who gets the build, unit
+`TestR_CONDA_018_TheBuildIsServedOnlyToACallerWhoReadsEveryMemberWhole`).
 
 A virtual over a remote of conda-forge would render half a gigabyte of JSON at a request; a remote with rules would filter as much. This is
 Q-ARCH-12's exception (option d): the index misses the bound of a request at its reference size, so it is built by a job (Q-CONDA-15):
@@ -984,11 +991,12 @@ sequenceDiagram
   client without shards only once a later one stands; a client that reads shards finds a local member's file at once. With no build the
   request asks for one and waits for it up to 50 s [I], below conda's read timeout of 60 s [V-doc], then answers `503` with `Retry-After`;
   a state whose build failed answers `503` with the reason at once.
-- **Who gets the build** (Q-CONDA-57): a caller whose members are the build's. A caller whose read of a member depends on the name gets it
-  filtered, as that member's indexes show the names (Q-CONDA-53). A caller who may not read a member, a request a member
-  was left out of, and a read of Quader's own get the members' indexes merged at the request (H-4130). The filtered build and the merge
-  are kept within the cache's bound for the callers with the same reads of the members, with an `ETag` (Q-CONDA-60750); nothing is kept of a
-  request a member was left out of or of a read of Quader's own.
+- **Who gets the build** (Q-CONDA-57, Q-CONDA-8280): a caller whose members are the build's and who reads each of them whole. A caller whose
+  read of a member depends on the name, a caller who may not read a member, a request a member was left out of, and a read of Quader's own
+  get the members' indexes merged at the request (H-4130): each record from the member the request's choice takes its name from, a name
+  shown as that member's indexes show it (Q-CONDA-53). The merge is kept within the cache's bound for the callers with the same reads of the
+  members, with an `ETag` (Q-CONDA-60750). Nothing is kept of a request a member was left out of, of a read of Quader's own, or for a caller
+  whose read of a member has no read set (H-4113); of these, a caller whose read depends on the name gets no `ETag`.
 - **Reindex**: R-REPO-016's `POST …/reindex` of a virtual Conda repository builds every subdir it has a build of again; of a local one, it
   writes every name's shard again from its records (R-CONDA-010). The repository's settings offer it to a holder of `manage` in the
   section **Indexes** with the last build's state ([api-and-ui.md](../api-and-ui.md) R-UI-291, Q-UI-2407; rendered
@@ -2139,12 +2147,13 @@ Context: a caller's plan drops a member the caller may not read (R-REPO-019 step
 
 | Option | For | Against |
 |---|---|---|
-| (a) A request whose members are the build's is served the build, filtered while it is sent for a caller whose read depends on the name; any other request (a member it may not read, a member left out, a read of Quader's own) gets the merge of the request (chosen) | No caller sees a record of a member it may not read; the build is one per state, not per caller | Such requests pay the merge per request (H-4130) |
+| (a) A request whose members are the build's is served the build; any other request (a member it may not read, a member left out, a read of Quader's own) gets the merge of the request (chosen) | No caller sees a record of a member it may not read; the build is one per state, not per caller | Such requests pay the merge per request (H-4130) |
 | (b) A build per set of members | Every caller is served a build | Builds multiply with the groups of callers |
 | (c) The build served to every caller, without the records of a member the caller may not read | One build | A name the build takes from that member stays taken from it, so the caller gets no later member's builds of it, which its own choice gives it |
 
-**Choice:** (a). **Applied in the spec:** R-CONDA-018; H-4130. Since GAP-53b the filtered build and the merge of a request are kept within the
-cache's bound, each with an `ETag` (Q-CONDA-60750).
+**Choice:** (a). **Applied in the spec:** R-CONDA-018; H-4130. Since Q-CONDA-8280 the build is filtered for no one: a caller whose read of a
+member depends on the name gets the merge of the request too, and the build is served to a caller who reads every member whole. The merge of
+a request is kept within the cache's bound, with an `ETag` (Q-CONDA-60750).
 
 ### Q-CONDA-59 · A match spec is read as conda's VersionSpec, and its python as PEP 440 per alternative
 
@@ -3277,10 +3286,13 @@ objects. **Built:** `vview.reads`, `readSet` and `serveMerged` of [handlers_virt
 
 Context: a caller whose read of a member depends on the name got each index of a virtual made at each request, the classic one without an
 `ETag`; so did, for the classic one, a caller the build does not serve (Q-CONDA-57). The choice's key names the members' states. The claims, and
-the classic index of a member that serves shards, are no part of it, so an index made from the choice has to name what it takes from them.
+the classic index of a member that serves shards, are no part of it, so an index made from the choice has to name what it takes from them. Since Q-CONDA-8280 a caller
+whose read depends on the name is such a caller.
 
 The key holds one mark per member, in the resolution order: read whole, nothing of it, a remote member's read set as Q-CONDA-36150 has it, and
-for a local member:
+for a local member the first of the options below. The host seals the marks together with the key the read sets' fingerprints are made with
+([Q-ARCH-88660](../architecture.md#q-arch-88660--the-fingerprint-of-a-read-set-is-made-with-a-key-of-the-installation)); a host without that
+key keeps nothing.
 
 | What names a caller's read of a local member | For | Against |
 |---|---|---|
@@ -3299,17 +3311,53 @@ for a local member:
 | Index | Named by, beside the choice's key, the caller's marks and what the choice gives the caller | Before the shared rendering, by each request for itself |
 |---|---|---|
 | The shard index | nothing more | the view, the choice, the caller's reads |
-| The classic index from the build | the build's digest | the same, and the build's row |
 | The request's merge | the digests of the remote members' classic indexes it reads | the same, and each of those indexes through its member's engine |
 
-What the choice gives the caller is each name the caller is shown, with its member, whether the subdir lists it and its shard's hash; a name
-the caller is not shown is no part of a key or an `ETag`. The rendering filters and merges what is stored; it asks no remote member's engine
-for a document.
+What the choice gives the caller is each name the caller is shown, with its member, whether the subdir lists it and its shard's hash. A name
+the caller is not shown is hashed by itself into no key and no `ETag`; it is part of them only inside the digest of a member's whole stored
+index and behind a local member's revision, and the sealed marks keep such an `ETag` from being made outside the installation. The choice's
+key names the members' states whole: a change of a member moves the validator and the date of every caller's index, also where it changes no
+name the caller is shown, and the caller downloads its index once more. The rendering filters and merges what is stored. It looks up no
+document through a remote member's engine; it opens the stored ones, and a stored index whose object is lost is filled again for the request
+that renders
+([Q-REPO-203](../repositories-and-proxy.md#q-repo-203--a-document-found-lost-when-its-bytes-are-read-is-filled-again-once-and-served-only-with-the-digest-the-request-read)),
+whose refusal is its own (Q-CONDA-44240).
 
 Nothing is kept, and the answer is made for its request, where a member was left out of the view, for a read of Quader's own, where a
-member's read has no read set (H-4113), and where a commit to a local member came into the merge.
+member's read has no read set (H-4113), and where a commit to a local member came into the merge. Such a shard index has the `ETag` of its
+bytes, such a classic index none for a caller whose read depends on the name.
 
 **Applied in the spec:** R-CONDA-017, R-CONDA-018, Q-CONDA-51, Q-CONDA-52, Q-CONDA-57; H-4044, H-4113, H-4130.
+
+### Q-CONDA-8280 · A caller whose read depends on the name gets a virtual's classic index merged, never the build filtered
+
+Status: **Decided by the development agent on 2026-12-29** (package SRF-CONDABUILTCHOICE-1) — selected from the options below; it stands
+until the owner objects. **Built:** `virtualBuilt` of [handlers_built.go](../../../internal/formats/conda/handlers_built.go),
+`handleVirtualRepodata` and `serveMerged` of [handlers_virtual.go](../../../internal/formats/conda/handlers_virtual.go).
+
+Context: the build keeps each name's records from the member its own choice took the name from, and a record does not say which member
+that was. A caller whose read of a member depends on the name was served the build filtered by the request's choice. The two choices are
+not one: the build may be of an older state, and under rules it takes a remote member's names from its classic index where the request
+takes them from its shard index (Q-CONDA-56). A local member's filter decides the files a name has at the request (Q-CONDA-37), not those
+it had at the build.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Such a caller gets the request's merge, kept as Q-CONDA-60750 keeps it; the build is served only to a caller who reads every member whole (chosen)** | Each record is read from the member the request's own choice takes its name from, which is the member the caller's read is asked of; one validator per state; the index is of the members' present state, with no wait for a first build | A changed index costs such a caller one merge: every remote member's classic index read twice and a local member's records paged from its rows, where the build was read twice; past the cache's bound at each download (H-4130) |
+| (b) The build filtered only while its fingerprint is the request's | The build's blob is read where it is current | One state has two choices under rules (Q-CONDA-56), and two validators: the merge's until the build stands, the build's after, so a client downloads one index twice |
+| (c) The build stores each name's member, and the filter asks the caller's read of that member | The build serves such a caller at any age | A stored list per build and a migration; a local member's files at the build's state are not those its filter decides |
+| (d) The build filtered by the request's choice, as before | Nothing to build | A record of the build is of the member the build's choice took its name from, which the request does not know |
+
+**Choice:** (a). A remote's own build under rules (R-CONDA-015) stays filtered for such a caller: it has one member, and the filter is a
+function of the name.
+
+| Caller of a virtual's classic index | Served |
+|---|---|
+| Reads every member of the build whole | the build, as stored |
+| Reads a member by name, or nothing of one | the request's merge, kept under its reads of the members |
+| May not read a member; a member was left out; a read of Quader's own | the request's merge (Q-CONDA-57) |
+
+**Applied in the spec:** R-CONDA-017, R-CONDA-018, Q-CONDA-57, Q-CONDA-60750; H-4044, H-4130.
 
 ## What this does not cover
 
@@ -3329,9 +3377,10 @@ not describe; a lock file's own `sha256` still catches it at the client.
 ### H-4044 · A filtered classic index the cache does not keep is filtered at each download
 
 Component: R-CONDA-015, R-CONDA-017. Subject: a caller granted some names of a remote or virtual of conda-forge's size, reading the classic
-index. Live with CONDA-8, narrowed on 2026-12-28 for a remote (Q-CONDA-36150) and on 2026-12-29 for a virtual (Q-CONDA-60750). An unchanged
-index is `304`, and one within the bound is kept; one past it is filtered at each download of a changed index, seconds of CPU [I]. What
-makes it real: name-scoped grants on a large remote together with clients that read no shards.
+index. Live with CONDA-8, narrowed on 2026-12-28 for a remote (Q-CONDA-36150) and on 2026-12-29 for a virtual (Q-CONDA-60750). An index
+whose source has not changed is `304` (a virtual's while no member's state changed), and one within the bound is kept; one past it is
+filtered, a virtual's merged (H-4130), at each download of a changed index, seconds of CPU [I]. What makes it real: name-scoped grants on a
+large remote together with clients that read no shards.
 
 ### H-4046 · Conda packages get no advisories
 
@@ -3451,13 +3500,14 @@ makes it real: such callers of a remote of conda-forge's size. What would close 
 
 ### H-4130 · A virtual's classic index merged for a caller who may not read every member is kept only within the cache's bound
 
-Component: the built classic index of a virtual (R-CONDA-018, Q-CONDA-57). Subject: a caller whose plan of a virtual of conda-forge's size
-lacks a member, a request a remote member was left out of (R-REPO-020), and a read of Quader's own. Live with CONDA-9, narrowed on
-2026-12-29 (Q-CONDA-60750). The build is of the members the routing takes; such a request is not one of its members and gets the members'
-indexes merged, seconds of CPU for linux-64 [I]. The caller's merge is kept within the cache's bound, and an unchanged one is `304`; past the
-bound it is merged at each download of a changed index. The merge of the other two is kept for no one. What makes it real: a virtual whose
-members are readable by different groups, read by clients without shards; a read grant of the virtual's every member puts such callers on
-the build.
+Component: the built classic index of a virtual (R-CONDA-018, Q-CONDA-57, Q-CONDA-8280). Subject: a caller whose plan of a virtual of
+conda-forge's size lacks a member, a caller whose read of a member depends on the name, a request a remote member was left out of
+(R-REPO-020), and a read of Quader's own. Live with CONDA-9, narrowed on 2026-12-29 (Q-CONDA-60750). The build is of the members the routing
+takes and is served to a caller who reads each of them whole; any other request gets the members' indexes merged, seconds of CPU for
+linux-64 [I]. The merge of the first two is kept within the cache's bound where each of the caller's reads has a read set (H-4113), and one
+whose members have not changed is `304`; past the bound it is merged at each download of a changed index. The merge of the other two is kept
+for no one. What makes it real: a virtual whose members are readable by different groups, or by name, read by clients without shards; a read
+grant of the virtual's every member puts such callers on the build.
 
 ### H-4121 · A name a member holds only in a platform subdir lets a later member's noarch builds of it through
 
