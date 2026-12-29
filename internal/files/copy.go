@@ -41,11 +41,13 @@ type Copiers interface {
 // CopyShadowing is an optional interface of [Formats]: the shadowing check of repositories-and-proxy.md R-REPO-048 for a copy into a
 // local repository of a format with claims (R-STOR-019, Q-STOR-761), the same check a publish of the format runs, with the caller in
 // the publisher's place. origin says whether the version that arrives is the target's own or an upstream's under its name, which decides
-// what the target must hold already for the check to let it pass unasked (R-REPO-048). A replica that contacts no upstream answers
+// what the target must hold already for the check to let it pass unasked (R-REPO-048). path is the path in the target that the write
+// stores, the first file's of the unit, "" for none: a format whose indexes stand beside its packages has the upstream asked for the
+// directories a publish of that path is compared with (Q-STOR-8240). A replica that contacts no upstream answers
 // errs.UpstreamElsewhere for a name only an upstream can answer, and the operation becomes its job (Q-ARCH-33160). A target with claims on
 // a seam without it refuses the copy (fail closed).
 type CopyShadowing interface {
-	CopyShadowCheck(ctx context.Context, target repository.Repository, idx *authz.Index, sub authz.Subject, name string, origin repository.NameOrigin) (ShadowResult, error)
+	CopyShadowCheck(ctx context.Context, target repository.Repository, idx *authz.Index, sub authz.Subject, name, path string, origin repository.NameOrigin) (ShadowResult, error)
 }
 
 // CopyFetching is an optional interface of [Formats]: the files a copy of versions out of a remote repository fetches through the remote
@@ -451,7 +453,7 @@ func (s *Service) shadowUnits(ctx context.Context, c Caller, op copyOp, units []
 		res, ok := checked[key]
 		if !ok {
 			var err error
-			if res, err = seam.CopyShadowCheck(ctx, op.target, c.Access.Index(), c.Subject, name, key.origin); err != nil {
+			if res, err = seam.CopyShadowCheck(ctx, op.target, c.Access.Index(), c.Subject, name, firstTarget(u), key.origin); err != nil {
 				return nil, nil, err
 			}
 			checked[key] = res
@@ -470,6 +472,14 @@ func (s *Service) shadowUnits(ctx context.Context, c Caller, op copyOp, units []
 		allowed = append(allowed, u)
 	}
 	return allowed, msgs, nil
+}
+
+// firstTarget is the path the unit's first file takes in the target, "" for a unit of none: what the shadowing check is handed.
+func firstTarget(u items.CopyUnit) string {
+	if len(u.Files) == 0 {
+		return ""
+	}
+	return u.Files[0].Target
 }
 
 // nameOf is a package name with the origin of the version that arrives under it: one question of the shadowing check.

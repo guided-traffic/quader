@@ -341,7 +341,8 @@ flowchart TD
   subject, actor, source and the check's basis per name) travels through `CopySpec.Binding` to the host, whose `copyWriter` decides
   `Claim` and `AutoClaim` for the caller (Q-STOR-762; no claim for a version a remote fetched, Q-REPO-5380) and which asks `Claim` itself where the format's hook did not and a file arrived
   (Q-STOR-861), and `AutoClaim` where the unit brought the name's first own version (Q-REPO-8610). `shadowUnits` and `shadowTrash` ask the
-  check with the unit's origin (`CopyVersion.IsUpstreams`, `TrashUnit.RestoresOwn`).
+  check with the unit's origin (`CopyVersion.IsUpstreams`, `TrashUnit.RestoresOwn`) and the path of the first file of the name's first unit, a
+  copy's in the target: a format whose indexes stand beside its packages has the upstream asked by it (Q-STOR-8240).
 - `inUnit` of items/copy.go marks the transaction's hooks and values at each unit's savepoint (`TxState.Mark`) and discards back to the
   mark when the unit is refused, so a refused unit's claim, audit record or notification never runs at the commit (Q-STOR-763); a value
   changed in place that a kept hook holds rewinds through `meta.Rewindable` (Q-STOR-776).

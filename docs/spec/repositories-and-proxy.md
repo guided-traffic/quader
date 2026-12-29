@@ -2009,7 +2009,8 @@ Public advisories follow the same line: under a claim L's own versions are inter
 Item operations report a refusal per item (`shadows_remote_package`, `shadow_check_unavailable`)
 and leave that item unchanged. Without them, a `deploy` holder could publish a name into a
 repository that no virtual repository contains, where nothing is exposed, and copy it into L
-afterwards.
+afterwards. A restore and a copy hand the check the path they store, as a publish does
+([storage.md](storage.md) Q-STOR-8240).
 
 The check is never skipped for lack of the engine: a replica without the virtual engine does not start, and a Host built
 without one refuses the publish (Q-ARCH-230).

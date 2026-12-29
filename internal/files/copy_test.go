@@ -105,13 +105,14 @@ func TestR_STOR_019_ARefusedItemRefusesItsWholeUnit(t *testing.T) {
 type shadowSeam struct {
 	copySeam
 	asked map[string]int
-	// kinds are the origins asked about, in order.
+	// kinds are the origins asked about, and paths the paths handed over, in order.
 	kinds []repository.NameOrigin
+	paths []string
 }
 
-func (s *shadowSeam) CopyShadowCheck(_ context.Context, _ repository.Repository, _ *authz.Index, _ authz.Subject, name string, origin repository.NameOrigin) (ShadowResult, error) {
+func (s *shadowSeam) CopyShadowCheck(_ context.Context, _ repository.Repository, _ *authz.Index, _ authz.Subject, name, path string, origin repository.NameOrigin) (ShadowResult, error) {
 	s.asked[name]++
-	s.kinds = append(s.kinds, origin)
+	s.kinds, s.paths = append(s.kinds, origin), append(s.paths, path)
 	switch name {
 	case "lodash":
 		return ShadowResult{Refusal: errs.E(errs.Forbidden, errs.CodeShadowsRemotePackage, "shadows")}, nil
@@ -123,14 +124,15 @@ func (s *shadowSeam) CopyShadowCheck(_ context.Context, _ repository.Repository,
 
 // TestR_STOR_019_TheShadowingCheckRunsOncePerNameAndRefusesItsUnits: a copy into a format with claims asks the shadowing check once
 // per package name of the operation; a name it refuses refuses every unit of the name, per item with the check's code, and a unit that
-// passes carries what the copy records; a file that is no version is not asked about. Microseconds, no data.
+// passes carries what the copy records; a file that is no version is not asked about. The check is handed the path the first file of the
+// name's first unit takes in the target (Q-STOR-8240). Microseconds, no data.
 func TestR_STOR_019_TheShadowingCheckRunsOncePerNameAndRefusesItsUnits(t *testing.T) {
 	seam := &shadowSeam{asked: map[string]int{}}
 	s := &Service{formats: seam}
 	unit := func(pkg, version string, files ...string) items.CopyUnit {
 		u := items.CopyUnit{Version: &items.CopyVersion{Package: pkg, Version: version, TargetPackage: pkg, TargetVersion: version}}
 		for _, f := range files {
-			u.Files = append(u.Files, items.CopyFile{Source: f, Target: f})
+			u.Files = append(u.Files, items.CopyFile{Source: "from/" + f, Target: f})
 		}
 		return u
 	}
@@ -150,7 +152,10 @@ func TestR_STOR_019_TheShadowingCheckRunsOncePerNameAndRefusesItsUnits(t *testin
 	if seam.asked["lodash"] != 1 || seam.asked["@acme/ui"] != 1 || len(seam.asked) != 2 {
 		t.Errorf("checks asked: %v", seam.asked)
 	}
-	if len(msgs) != 2 || msgs[0].Code != errs.CodeShadowsRemotePackage || msgs[1].Path != "lodash/-/lodash-4.17.20.tgz" {
+	if want := []string{"lodash/-/lodash-4.17.21.tgz", "@acme/ui/-/ui-1.4.0.tgz"}; !slices.Equal(seam.paths, want) {
+		t.Errorf("the check was handed %q, want the first target path of each name, %q", seam.paths, want)
+	}
+	if len(msgs) != 2 || msgs[0].Code != errs.CodeShadowsRemotePackage || msgs[1].Path != "from/lodash/-/lodash-4.17.20.tgz" {
 		t.Errorf("messages: %+v", msgs)
 	}
 	if len(allowed) != 3 || allowed[0].Shadow.Package != "@acme/ui" || len(allowed[0].Shadow.Shadowed) != 1 || allowed[2].Version != nil {

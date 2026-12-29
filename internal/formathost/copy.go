@@ -310,9 +310,10 @@ func (w *copyWriter) AutoClaim(ctx context.Context, name string) (formats.AutoCl
 }
 
 // CopyShadowCheck implements [files.CopyShadowing]: the shadowing check a publish of the target's format runs (resolver.shadowCheck,
-// R-REPO-048), for the caller of a copy (Q-STOR-761); origin says whose version the copy brings. A replica without the virtual engine
-// cannot check and refuses the copy; one that contacts no upstream answers errs.UpstreamElsewhere for a name only an upstream can answer.
-func (s *FilesSeam) CopyShadowCheck(ctx context.Context, target repository.Repository, idx *authz.Index, sub authz.Subject, name string, origin repository.NameOrigin) (files.ShadowResult, error) {
+// R-REPO-048), for the caller of a copy (Q-STOR-761) or of a restore from the trash (R-STOR-023) and the path it stores (Q-STOR-8240);
+// origin says whose version the copy brings. A replica without the virtual engine cannot check and refuses the copy; one that contacts no
+// upstream answers errs.UpstreamElsewhere for a name only an upstream can answer.
+func (s *FilesSeam) CopyShadowCheck(ctx context.Context, target repository.Repository, idx *authz.Index, sub authz.Subject, name, path string, origin repository.NameOrigin) (files.ShadowResult, error) {
 	unwired := errs.E(errs.Internal, errs.CodeInternal, "The shadowing check of a copy is not wired on this replica; the copy is refused.")
 	h, err := s.host()
 	if err != nil {
@@ -325,7 +326,7 @@ func (s *FilesSeam) CopyShadowCheck(ctx context.Context, target repository.Repos
 	if !ok {
 		return files.ShadowResult{}, unwired
 	}
-	_, out, err := r.shadowCheck(ctx, virtual.Caller{Subject: sub, Index: idx}, target, name, origin)
+	_, out, err := r.shadowCheck(ctx, virtual.Caller{Subject: sub, Index: idx, Publish: path}, target, name, origin)
 	switch {
 	case err != nil:
 		return files.ShadowResult{}, err

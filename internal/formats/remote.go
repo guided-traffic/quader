@@ -508,7 +508,7 @@ type NameIndexer interface {
 // directories the remote names (apk, formats/alpine.md R-APK-019), the virtual repository through which it would serve the name (its
 // reference and its format settings, from which the format reads the suites, components and architectures it serves) and the normalized
 // name. Offline says that the remote may not contact its upstream now: its offline mode or the global switch (R-REPO-030, R-REPO-031).
-// Path is the path the publish stores, "" for a question without one: a configuration change, a copy.
+// Path is the path the write stores, a publish's, a copy's or a restore's, "" for a configuration change, which has none.
 type NameQuery struct {
 	Remote         RepoRef
 	RemoteSettings json.RawMessage

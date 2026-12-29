@@ -65,8 +65,11 @@ func TestR_ARCH_001_TheSeamOfAHostWithoutAnEngineSaysThatAnotherReplicaAsks(t *t
 		t.Errorf("the fetch: %v after %d routes", err, matched)
 	}
 	target := repository.Repository{ID: "2", Name: qr("named-local"), Class: repository.Local, Format: "named"}
-	if _, err := s.CopyShadowCheck(context.Background(), target, nil, authz.Subject{}, "a", repository.OwnName); !errs.IsUpstreamElsewhere(err) {
+	if _, err := s.CopyShadowCheck(context.Background(), target, nil, authz.Subject{}, "a", "a/1", repository.OwnName); !errs.IsUpstreamElsewhere(err) {
 		t.Errorf("the check: %v", err)
+	}
+	if eng.caller.Publish != "a/1" {
+		t.Errorf("the check was handed the path %q, want the one the write stores", eng.caller.Publish)
 	}
 	if asks, err := seam(plainEngine{}).AsksUpstream(); !asks || err != nil {
 		t.Errorf("a host with an engine asks: %v, %v", asks, err)

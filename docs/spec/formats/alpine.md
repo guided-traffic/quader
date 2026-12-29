@@ -910,6 +910,9 @@ Acceptance criteria:
   index lists is `403 shadows_remote_package`, another name of the directory is stored. A name a directory the remote names lists is `403`
   when it is uploaded into a directory the upstream lacks, while nobody has read the named one; the next first upload of another name there
   is stored and sends no request.
+- Integration (`apkvirtual`): a restore of two files of one name from the trash can is compared with the upstream's index of the first file's
+  directory: where that lists the name, both are skipped with `shadows_remote_package` and stay in the trash can; the second file's
+  directory is not asked for ([storage.md](../storage.md) Q-STOR-8240).
 - Unit (`internal/formats/apk`, milliseconds): `TestR_APK_019_APackageIsServedFromAMemberTheCallerMayReadItIn`,
   `TestR_APK_019_APackageTheCallerMayNotReadAnswersAsOneThatIsMissing`, `TestR_APK_019_AVersionTheCallerMayNotFetchAnswersAsMissing`,
   `TestR_APK_019_ACallerWhoMayNotReadTheIndexMakesNoMemberFetchIt`, `TestR_APK_019_TheShadowingCheckReadsWhatARemoteMemberHolds`,
@@ -3056,13 +3059,12 @@ remote refuses the index; whether apk accepts such a key was not checked. What m
 
 Component: the shadowing check (R-APK-019, Q-APK-8190). Subject: a local member's first publish of a name that a remote member's upstream
 lists only in directories other than the upload's own and those the remote names (`apk.mirror.directories`, else its preset's), where the
-remote has not stored such a directory's index; a configuration change that puts a local member in front of a remote one (Q-REPO-502); and a
-restore from the trash that gives the local member its first version of the name again (R-STOR-023). Live with APK-5. apk names no list of a
-tree's directories. The name is not found and the publish passes without the confirmation; the check runs at a name's first version in the
-repository (R-REPO-048), so a later upload of the name is not compared, whichever directory it goes to. A configuration change and a restore
-name no directory and read stored rows alone. What makes it real: a name Alpine builds for another architecture than `x86_64` alone, or one
-of `edge/testing` or of an older branch, in a directory no client has read through the remote yet. A host that reads that directory and the
-local package's then gets the local package where it may have meant the upstream's.
+remote has not stored such a directory's index; and a configuration change that puts a local member in front of a remote one (Q-REPO-502).
+Live with APK-5. apk names no list of a tree's directories. The name is not found and the publish passes without the confirmation; the check
+runs at a name's first version in the repository (R-REPO-048), so a later upload of the name is not compared, whichever directory it goes
+to. A configuration change names no directory and reads stored rows alone. What makes it real: a name Alpine builds for another architecture
+than `x86_64` alone, or one of `edge/testing` or of an older branch, in a directory no client has read through the remote yet. A host that
+reads that directory and the local package's then gets the local package where it may have meant the upstream's.
 
 ### H-5185 · A caller whose view of a virtual directory changes may keep the index of the earlier view
 

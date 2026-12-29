@@ -519,8 +519,8 @@ func (s *Service) admitTrash(ctx context.Context, units []items.TrashUnit) ([]it
 
 // shadowTrash runs the shadowing check of R-REPO-048 for every unit that gives its local repository, whose format holds claims, the
 // first version of a package name again, or the first one that is the repository's own while it holds none but an upstream's
-// (R-STOR-023), once per name and origin, with the caller in the publisher's place: a name the check refuses skips its units; a unit that
-// passes carries what the restore records.
+// (R-STOR-023), once per name and origin, with the caller in the publisher's place and the path of the first file of the name's first unit
+// (Q-STOR-8240): a name the check refuses skips its units; a unit that passes carries what the restore records.
 func (s *Service) shadowTrash(ctx context.Context, c Caller, store TrashStore, units []items.TrashUnit) (
 	[]items.TrashUnit, map[string]items.ShadowNote, []items.CopyMessage, error,
 ) {
@@ -571,7 +571,7 @@ func (s *Service) shadowTrash(ctx context.Context, c Caller, store TrashStore, u
 		res, ok := checked[key]
 		if !ok {
 			var err error
-			if res, err = seam.CopyShadowCheck(ctx, repo, c.Access.Index(), c.Subject, u.Package, key.origin); err != nil {
+			if res, err = seam.CopyShadowCheck(ctx, repo, c.Access.Index(), c.Subject, u.Package, u.Files[0].Path, key.origin); err != nil {
 				return nil, nil, nil, err
 			}
 			checked[key] = res

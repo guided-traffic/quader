@@ -20,7 +20,7 @@ import (
 // beside each archive, and the shadowing check of "ui" is unasked; any other name is stored and clear.
 type elsewhereSeam struct{ fetchSeam }
 
-func (s *elsewhereSeam) CopyShadowCheck(_ context.Context, _ repository.Repository, _ *authz.Index, _ authz.Subject, name string, _ repository.NameOrigin) (ShadowResult, error) {
+func (s *elsewhereSeam) CopyShadowCheck(_ context.Context, _ repository.Repository, _ *authz.Index, _ authz.Subject, name, _ string, _ repository.NameOrigin) (ShadowResult, error) {
 	if name == "ui" && s.asksNone {
 		return ShadowResult{}, errs.UpstreamElsewhere()
 	}
@@ -128,6 +128,35 @@ func TestR_STOR_023_ARestoreThatHasToAskAnUpstreamElsewhereBecomesItsJob(t *test
 		if handed := out.Job.JobID != "" && len(st.queued) == 1 && st.queued[0].Kind == items.TrashJobKind && len(st.ran) == 0; handed == asks || asks && len(st.ran) != 1 {
 			t.Errorf("a replica that asks %v: %+v, %d jobs, ran %+v", asks, out, len(st.queued), st.ran)
 		}
+	}
+}
+
+// TestR_STOR_023_ARestoreHandsTheShadowingCheckItsFirstFilesPath: a restore asks the shadowing check once per name and hands it the path
+// of the first file of the name's first unit (Q-STOR-8240); a name it refuses skips every unit of the name with all their files. Unit
+// tier, three units of four files, microseconds.
+func TestR_STOR_023_ARestoreHandsTheShadowingCheckItsFirstFilesPath(t *testing.T) {
+	unit := func(op, pkg string, paths ...string) items.TrashUnit {
+		u := items.TrashUnit{Key: op + "/" + pkg, Repo: items.RepoRef{ID: 2, Name: qr("open"), Class: "local"}, Operation: "op", Package: pkg}
+		for _, p := range paths {
+			u.Files = append(u.Files, items.TrashFile{ID: int64(len(u.Files) + 1), Path: p, OwnVersion: true})
+		}
+		return u
+	}
+	seam := &shadowSeam{asked: map[string]int{}}
+	st := &trashFake{sync: 100, units: []items.TrashUnit{
+		unit("1", "lodash", "a/lodash-1", "b/lodash-1"), unit("2", "lodash", "c/lodash-2"), unit("3", "vue", "c/vue-3"),
+	}}
+	svc, _ := heldSource(t, items.Item{ID: 1}, nil, func(r *repository.Repository) { r.Format = "claims" }, false,
+		func(o *Options) { o.Items, o.Formats = st, seam })
+	out, err := svc.RestoreTrash(t.Context(), askerOf(anna, &rights{}), TrashRestoreRequest{Selection: items.TrashSelection{Operation: "op"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"a/lodash-1", "c/vue-3"}; !slices.Equal(seam.paths, want) {
+		t.Errorf("the check was handed %q, want the first file of each name, %q", seam.paths, want)
+	}
+	if len(st.ran) != 1 || st.ran[0].Package != "vue" || out.Result.Skipped != 3 {
+		t.Errorf("restored %+v, %d files skipped, want vue alone and the three files of lodash", st.ran, out.Result.Skipped)
 	}
 }
 

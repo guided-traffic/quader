@@ -9128,3 +9128,16 @@ took 1.4 s, and the next one sent no request.
 
 No client and no end-to-end case. With 25 formats nothing grows: the two fields of the question are tested once in the host, and a format
 that reads them adds one unit case.
+
+## 483. What comparing a restore from the trash as an upload adds (SRF-SHADOWRESTORE-1, 2026-12-29)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/files` | `TestR_STOR_023_ARestoreHandsTheShadowingCheckItsFirstFilesPath`; an assertion more in `TestR_STOR_019_TheShadowingCheckRunsOncePerNameAndRefusesItsUnits` | under 0.01 s | none | none measurable |
+| Unit, `internal/formathost` | an assertion more in `TestR_ARCH_001_TheSeamOfAHostWithoutAnEngineSaysThatAnotherReplicaAsks` | none measurable | none | none measurable |
+| Integration, `apkvirtual` | one subtest: two uploads, a deletion, a restore, two changes of a setting | 0.4 s | three packages of about 600 bytes | `integration`: under 1 s |
+
+No client and no end-to-end case. With 25 formats nothing grows: the files layer hands the path on for every format, and which directories it
+names is the format's unit case.

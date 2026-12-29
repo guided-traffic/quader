@@ -59,6 +59,8 @@ type env struct {
 	virtualAlone string
 	// publisher is a token of dave, who may read and deploy at the local member and manages nothing.
 	publisher string
+	// keeper is a token of erin, who may read, deploy and delete at the local member and manages nothing.
+	keeper string
 	// localKey and virtualKey are the members' and the virtual repository's signing keys, imported.
 	localKey, virtualKey *rsa.PrivateKey
 }
@@ -106,6 +108,9 @@ func newEnv(t *testing.T, settings ...string) *env {
 	dave := e.st.User("dave")
 	e.st.Policy("apk-publishes", []string{"read", "deploy"}, []string{local}, dave)
 	e.publisher = e.st.Token(dave, scope.Default())
+	erin := e.st.User("erin")
+	e.st.Policy("apk-keeps", []string{"read", "deploy", "delete"}, []string{local}, erin)
+	e.keeper = e.st.Token(erin, scope.Default())
 	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "all-1", Role: "all", Endpoints: customersEndpoint})
 	e.localKey, e.virtualKey = e.importKey(local), e.importKey(virtual)
 	return e

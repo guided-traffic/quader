@@ -86,8 +86,8 @@ func (e *env) stubKey() *rsa.PublicKey {
 // the local lacks is its index signed again, its index member byte for byte; on an endpoint whose rule exposes libfoo, tool and tool-doc and that fills no cache, the merge lists libfoo 1.0-r0 and the remote's stored tool 2.0-r0, not
 // tool-doc 2.0-r0, which its index lists but it never stored, signed with the virtual repository's key (R-APK-025); the virtual
 // repository's index state and reindex answer 422 not_applicable (Q-REPO-682); a second replica serves the merge with the first's bytes
-// and date (Q-APK-45390). One installation,
-// the stub's four packages and three of about 600 bytes built here, two keys of 2048 bits.
+// and date (Q-APK-45390). A first upload and a restore from the trash can are compared with the upstream's indexes (R-REPO-048, Q-STOR-8240).
+// One installation, the stub's four packages and those of about 600 bytes built here, two keys of 2048 bits.
 func TestR_APK_018_R_APK_019_AVirtualRepositoryMergesSignsAndServesItsMembers(t *testing.T) {
 	e := newEnv(t)
 	dir := apkstub.MainDir
@@ -315,6 +315,51 @@ func TestR_APK_018_R_APK_019_AVirtualRepositoryMergesSignsAndServesItsMembers(t 
 		}
 		if n := e.stub.Counts(); n.Total() != 0 {
 			t.Errorf("%+v, want no request once the directories are settled", n.Entries)
+		}
+	})
+
+	t.Run("R-STOR-023 R-REPO-048 a restore is compared with the upstream's index of its first file's directory", func(t *testing.T) {
+		e := e.at(t)
+		const first, second = "kept/a/x86_64", "kept/b/x86_64"
+		// No directory the upstream lacks is remembered: the stub gains one between the upload and the restore.
+		absence := func(seconds int) {
+			t.Helper()
+			if a := e.st.Do(e.r, http.MethodPatch, "/api/v1/projects/"+project+"/repositories/"+remote, e.admin,
+				map[string]any{"remote": map[string]any{"cache": map[string]any{"notFoundTtlSeconds": seconds}}},
+				"Content-Type", "application/merge-patch+json", "If-Match", "*"); a.Status != http.StatusOK {
+				t.Fatalf("remember an absence for %d s: %d %s", seconds, a.Status, a.Body)
+			}
+		}
+		absence(0)
+		defer absence(300)
+		for _, dir := range []string{second, first} {
+			if a := e.put(local, dir+"/spare-2.0-r0.apk", apktest.Package("spare", "2.0-r0", "x86_64")); a.Status != http.StatusCreated {
+				t.Fatalf("the upload into %s: %d %s", dir, a.Status, a.Body)
+			}
+		}
+		if a := e.st.Do(e.r, http.MethodDelete, "/files/"+project+"/"+local+"/kept", e.keeper, nil); a.Status != http.StatusNoContent {
+			t.Fatalf("the deletion of both files: %d %s", a.Status, a.Body)
+		}
+		if err := e.stub.Add(apkstub.Package{Dir: first, Name: "spare", Version: "1.0-r0"}, apktest.Package("spare", "1.0-r0", "x86_64"), false); err != nil {
+			t.Fatal(err)
+		}
+		op := e.st.Text(`SELECT min(trash_operation::text) FROM items WHERE path LIKE 'kept/%.apk' AND trashed_at IS NOT NULL`)
+		e.stub.ResetCounts()
+		a := e.st.Do(e.r, http.MethodPost, "/api/v1/trash-can/restorations", e.keeper, map[string]any{"operationId": op})
+		var res struct {
+			Restored, Skipped int
+			Messages          []struct{ Path, Code string }
+		}
+		if err := json.Unmarshal(a.Body, &res); err != nil || a.Status != http.StatusOK || res.Restored != 0 || res.Skipped != 2 || len(res.Messages) != 2 ||
+			res.Messages[0].Path != first+"/spare-2.0-r0.apk" || res.Messages[0].Code != "shadows_remote_package" {
+			t.Errorf("the restore: %d %s, want both files skipped with shadows_remote_package", a.Status, a.Body)
+		}
+		if n := e.st.Number(`SELECT count(*) FROM items WHERE path LIKE 'kept/%.apk' AND trashed_at IS NOT NULL`); n != 2 {
+			t.Errorf("%d files lie in the trash can, want both", n)
+		}
+		asked := func(dir string) int { return e.stub.Counts().Requests(http.MethodGet, "/"+dir+"/APKINDEX.tar.gz") }
+		if asked(first) != 2 || asked(second) != 0 {
+			t.Errorf("%d requests for the first file's directory and %d for the second's, want a probe and a fetch, and none", asked(first), asked(second))
 		}
 	})
 

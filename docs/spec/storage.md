@@ -3112,7 +3112,9 @@ Content-Type: application/json
   permission checks and before the operation's transaction, with the caller in the publisher's
   place. For a background job it runs before each batch transaction.
   - It runs once per (L, n) and operation, and its outcome applies to every item of n in the
-    operation. Its probes hold no transaction open and store nothing.
+    operation. The check is handed the target path of the first file of n's first unit
+    ([Q-STOR-8240](#q-stor-8240--a-restore-and-a-copy-hand-the-shadowing-check-the-path-they-store)). Its probes hold no transaction open
+    and store nothing.
   - A refused item is reported per item with `shadows_remote_package` or `shadow_check_unavailable`
     and left unchanged, like any other per-item error under `stopOnError`.
   - A configuration change between the check and the commit that moves what L is exposed to (the members of a virtual repository, a member's
@@ -3529,9 +3531,11 @@ PyPI, Helm, Go, Maven, Ansible, OCI and Ollama; every
 format's removal and restore the item store journals, and their replay withholds and lifts through the trash can ([Q-STOR-792](#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can),
 [journal.go](../../internal/items/journal.go)). Tests: unit
 `TestR_STOR_023_ARestoreTakesWholeUnits`, `TestR_STOR_023_ARemovalsFilesAreCutIntoEntriesOnTheLastFileOfEachSlice`,
-`TestR_STOR_023_AQueuedRestoreIsOneJobPerRequestAndCaller`, `TestR_AUTHZ_016_ATrashRequestTellsNothingOfAHiddenRepository`; the format contract's
+`TestR_STOR_023_AQueuedRestoreIsOneJobPerRequestAndCaller`, `TestR_STOR_023_ARestoreHandsTheShadowingCheckItsFirstFilesPath`,
+`TestR_AUTHZ_016_ATrashRequestTellsNothingOfAHiddenRepository`; the format contract's
 kit, check 9, replays a removal's entry and its restore for every format (milliseconds a format, no client); integration `TestR_STOR_023_RestoreAndPermanentRemoval` (`files`, about 2.3 s, eleven files of at most
 five bytes), `TestR_STOR_023_ARestoredNpmVersionIsListedAgain` (`npm`, about 3.5 s with the replica's start, two publishes),
+a subtest of `TestR_APK_018_R_APK_019_AVirtualRepositoryMergesSignsAndServesItsMembers` (`apkvirtual`, 0.4 s, three packages of about 600 bytes),
 `TestR_NPM_047_APostRestoreShowsEveryVersionAsTheSourceDid` (`npm`, about 10 s, 14 tarballs of a few hundred bytes) and
 `TestR_STOR_023_ARestoredPackageFileStaysServedAfterABackupsReplay` (`deblocal`, about 2.5 s, one package).
 
@@ -3578,7 +3582,9 @@ flowchart LR
   (`pinsAndClaims`), its first version of a package name n outside L's claims (a claim removed while
   the version was in the trash): the first of its own, or of all where every version of the unit is an upstream's (R-REPO-048). For each such entry, the shadowing check of
   [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-048 runs after the permission
-  checks and before the restore transaction, with the caller in the publisher's place.
+  checks and before the restore transaction, with the caller in the publisher's place. The check is handed the path of the first file of
+  n's first entry, so a format that asks an upstream by directory asks as for an upload of that file
+  ([Q-STOR-8240](#q-stor-8240--a-restore-and-a-copy-hand-the-shadowing-check-the-path-they-store)).
   - A refused entry is reported in `messages` with `shadows_remote_package` or
     `shadow_check_unavailable`, counted as `skipped`, and stays in the trash can.
   - A caller holding `manage` on the coordinate in L, or `content:bypass`, proceeds as R-REPO-048
@@ -17108,6 +17114,35 @@ owner objects. Built: `PropertiesReach` of [files/properties.go](../../internal/
 tells nothing of items the caller may not read. Past `storage.properties.max_recursive_items` the answer says so with `tooMany` and the
 bound, not with the exact number, which only a count of the whole folder gives. The number is of the moment: the change counts again.
 **Applied in the spec:** R-STOR-020.
+
+### Q-STOR-8240 · A restore and a copy hand the shadowing check the path they store
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-SHADOWRESTORE-1) — selected from the options below; it stands until
+the owner objects. **Built:** `shadowTrash` of [trash.go](../../internal/files/trash.go), `shadowUnits` of
+[copy.go](../../internal/files/copy.go), `CopyShadowCheck` of [formathost/copy.go](../../internal/formathost/copy.go). Tests:
+`TestR_STOR_023_ARestoreHandsTheShadowingCheckItsFirstFilesPath` and `TestR_STOR_019_TheShadowingCheckRunsOncePerNameAndRefusesItsUnits`
+(unit), the subtest of a restore in `apkvirtual`.
+
+Context: a format whose indexes stand beside the packages names, from the published path, the directories whose indexes the check has to
+have read (R-REPO-048). A restore and a copy asked without a path, so such a format answered from what the remote had stored alone.
+
+What a restore hands on:
+
+| Option | For | Against |
+|---|---|---|
+| (a) The path of the first file of the name's first entry, once per name and origin (chosen) | The format names its directories as for an upload of that file, of which a name's first alone is compared as well | A name whose files lie in several directories outside the format's fixed ones is compared with the first one's alone, as a series of uploads is |
+| (b) Every file's path, a question per directory | Every directory of the name | More than an upload gets; several questions for one name |
+| (c) No path | Nothing to build | A restore is compared with less than an upload of the same file |
+
+What a copy hands on:
+
+| Option | For | Against |
+|---|---|---|
+| (a) The target path of the first file of the name's first unit, the same way (chosen) | One rule for both; a format with such indexes that starts to take copies is asked as for an upload | No such format takes a copy today |
+| (b) No path until a format needs it | Less to read now | What a copy is compared with then differs from a publish until somebody notices |
+
+**Choice:** both (a). A configuration change has no path and reads stored indexes alone. **Applied in the spec:** R-STOR-023, R-STOR-019;
+R-REPO-048; [formats/conda.md](formats/conda.md) H-4110, [formats/alpine.md](formats/alpine.md) H-4036.
 
 ### H-4810 · A file that a copy adds to a held PyPI file or gem is stored and not named
 

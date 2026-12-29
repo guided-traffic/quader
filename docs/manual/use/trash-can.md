@@ -24,8 +24,8 @@ repository have none. Deleting asks first and says which of the two happens.
 | **Delete permanently** | In the row's menu; asks, then removes the deletion for good |
 
 A restore that cannot bring every file back says which and why in the row: another file at the path, a version published again, the
-repository's patterns, its storage quota, or a remote repository beside it that serves the name. A Hugging Face model or dataset stays in the trash can when it was created again since, or
-would then have too many branches and tags.
+repository's patterns, its storage quota, or a remote repository beside it that serves the name. Where the remote could not be asked, restore again later. A Hugging Face model or
+dataset stays in the trash can when it was created again since, or would then have too many branches and tags.
 
 ## Settings and the whole installation
 

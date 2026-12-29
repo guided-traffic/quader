@@ -2296,8 +2296,8 @@ type NameIndexer interface {
 // NameQuery names the remote member, with its format settings and its upstream's address, from which a format reads the directories the
 // remote names, the virtual repository through which it would serve the name (its reference and its format settings, from which the
 // format reads the suites, components and architectures it serves), the normalized name, whether the remote may not contact its upstream
-// now (its offline mode or the global switch), and the path the publish stores, "" for a question without one: a configuration change,
-// a copy.
+// now (its offline mode or the global switch), and the path the write stores, a publish's, a copy's or a restore's, "" for a
+// configuration change, which has none.
 type NameQuery struct {
 	Remote         RepoRef
 	RemoteSettings json.RawMessage

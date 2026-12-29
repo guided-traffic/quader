@@ -3059,7 +3059,7 @@ and a `deploy` holder's first upload of a public name passed. Alpine asks the up
 | (c) Every subdir | Finds a name anywhere, also for an upload to `noarch` | A fetch per platform at one upload |
 
 **Choice:** (a). The fill is the system's, `system:mirror`: the publisher needs no cache-fill right, and its budget pays nothing. A stored
-index of any age counts as read. A change of the configuration and a restore from the trash name no subdir and read stored indexes alone.
+index of any age counts as read. A change of the configuration names no subdir and reads stored indexes alone.
 The names of a shard index come from the reading a client's request keeps (`shard-index`, Q-CONDA-28080): while the replica keeps that reading a further check
 decodes nothing; a classic index is scanned at every check. A channel whose index the remote refuses (H-4103) leaves the name open: a
 holder of `manage` uploads it, or claims it.
@@ -3202,13 +3202,12 @@ wheels, or one on another server that passes on such a member of an uploaded pac
 
 ### H-4110 · A name the upstream lists only in a subdir Quader does not ask for is not found by the shadowing check
 
-Component: the shadowing check (R-CONDA-016, Q-CONDA-8170). Subject: a local member's first publish of a name that a remote member's upstream
-lists only in a subdir other than `noarch`, the six platforms of the catalogue and the upload's own, where the remote has not stored that
-subdir's index; a configuration change that puts a local member in front of a remote one (Q-REPO-502); and a restore from the trash that
-gives the local member its first version of the name again ([storage.md](../storage.md) R-STOR-023). Live with CONDA-10, which lets a
-virtual repository list Conda members. The name is not found and the publish passes without the confirmation; the check runs at a name's
-first version (R-REPO-048), so a later upload of the name is not compared, whichever subdir it goes to. A configuration change and a restore
-name no subdir and read stored indexes alone. What makes it real: an upstream that builds a package for a platform outside the six alone
+Component: the shadowing check (R-CONDA-016, Q-CONDA-8170). Subject: a local member's first publish of a name that a remote member's
+upstream lists only in a subdir other than `noarch`, the six platforms of the catalogue and the upload's own, where the remote has not
+stored that subdir's index; and a configuration change that puts a local member in front of a remote one (Q-REPO-502). Live with CONDA-10,
+which lets a virtual repository list Conda members. The name is not found and the publish passes without the confirmation; the check runs at
+a name's first version (R-REPO-048), so a later upload of the name is not compared, whichever subdir it goes to. A configuration change
+names no subdir and reads stored indexes alone. What makes it real: an upstream that builds a package for a platform outside the six alone
 (`win-arm64`, `linux-s390x`), read by no client through the remote yet.
 
 ### H-5208 · A channel whose host answers `401` or `403` for a subdir it lacks leaves every first publish of a name undetermined
