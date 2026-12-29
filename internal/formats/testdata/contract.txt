@@ -1,4 +1,4 @@
-contract version 39
+contract version 40
 formats.AWSKey: field ID string
 formats.AWSKey: field Secret string
 formats.AWSKey: field Token string
@@ -509,7 +509,7 @@ formats.ModuleLayout: method Version(string) ([]byte, bool, bool)
 formats.ModuleLayout: method VersionLine(string) (string, string, string, string, bool)
 formats.ModuleLayouter: method ModuleLayout(json.RawMessage) ModuleLayout
 formats.MoveKeeper: method KeptByMove(context.Context, Tx, DataPorts, RepoRef, []string) ([]string, error)
-formats.NameIndexer: method NameIndexes(Path) []Path
+formats.NameIndexer: method NameIndexes(context.Context, Host, NameQuery) ([][]Path, error)
 formats.NameQuery: field Name string
 formats.NameQuery: field Offline bool
 formats.NameQuery: field Path string
@@ -1229,7 +1229,7 @@ formats.AuthSchemeNone: value AuthScheme = ""
 formats.AuthSchemeToken: value AuthScheme = "token"
 formats.Computed: value = (repeated, place 2 of its group)
 formats.Content: value PathKind = iota + 1 (place 0 of its group)
-formats.ContractVersion: value = 39
+formats.ContractVersion: value = 40
 formats.Current: value Currency = iota + 1 (place 0 of its group)
 formats.Delete: value = (repeated, place 4 of its group)
 formats.DeprecatePackage: value DeprecationSubject = "package"

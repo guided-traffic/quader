@@ -30,28 +30,27 @@ func (ra remoteAdapter) ServesName(ctx context.Context, h formats.Host, q format
 	if err != nil || len(stored) > 0 {
 		return len(stored) > 0, true, err
 	}
-	indexes := ra.NameIndexes(formats.Path{Path: q.Path})
-	if q.Offline || len(indexes) == 0 {
-		return false, true, nil
-	}
-	for _, p := range indexes {
-		if _, found, err := st.RemoteIndex(ctx, nil, q.Remote.ID, p.Path); err != nil || found {
-			return false, found, err
-		}
-	}
-	return false, false, nil
+	unread, err := ra.NameIndexes(ctx, h, q)
+	return false, err == nil && len(unread) == 0, err
 }
 
 // NameIndexes implements [formats.NameIndexer]: the indexes of the directory a package is published to, in the order a package file's
-// fetch reads them (Q-APK-38); none for a path that is no package's.
-func (remoteAdapter) NameIndexes(p formats.Path) []formats.Path {
-	ap, ok := parsePath(p.Path)
-	if !ok || p.Folder || ap.kind != kindPackage {
-		return nil
+// fetch reads them (Q-APK-38), where the remote stores none of them; none for a path that is no package's and for an offline remote.
+func (remoteAdapter) NameIndexes(ctx context.Context, h formats.Host, q formats.NameQuery) ([][]formats.Path, error) {
+	ap, ok := parsePath(q.Path)
+	if q.Offline || !ok || ap.kind != kindPackage {
+		return nil, nil
 	}
-	var out []formats.Path
+	st, err := hostPort(h)
+	if err != nil {
+		return nil, err
+	}
+	var set []formats.Path
 	for _, ix := range directoryIndexes(ap.dir) {
-		out = append(out, formats.Path{Path: ix})
+		if _, found, err := st.RemoteIndex(ctx, nil, q.Remote.ID, ix); err != nil || found {
+			return nil, err
+		}
+		set = append(set, formats.Path{Path: ix})
 	}
-	return out
+	return [][]formats.Path{set}, nil
 }

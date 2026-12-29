@@ -392,8 +392,9 @@ func TestR_APK_017_TheConnectionTestVerifiesTheProbesIndex(t *testing.T) {
 }
 
 // TestR_APK_019_AnUploadsDirectoryWithoutAStoredIndexIsUnread: the shadowing check of an upload leaves a name open while the remote stores
-// no index of the upload's directory, and names the directory's indexes to ask for; any one of them settles it, as do a stored name, an
-// offline remote and a question that names no path (R-APK-019, R-REPO-048). Milliseconds, two rows.
+// no index of the upload's directory, and names the directory's indexes, one set, to ask for; any one of them settles it and is asked for
+// no more, as do an offline remote and a question that names no path; a stored name is served (R-APK-019, R-REPO-048). Milliseconds, two
+// rows.
 func TestR_APK_019_AnUploadsDirectoryWithoutAStoredIndexIsUnread(t *testing.T) {
 	h, ra := newHost(t), remoteAdapter{}
 	upload := testDir + "/mine-1.0-r0.apk"
@@ -405,6 +406,15 @@ func TestR_APK_019_AnUploadsDirectoryWithoutAStoredIndexIsUnread(t *testing.T) {
 			t.Fatal(err)
 		}
 		return served, known
+	}
+	unread := func(q formats.NameQuery) [][]formats.Path {
+		t.Helper()
+		q.Remote = formats.RepoRef{ID: 1}
+		sets, err := ra.NameIndexes(context.Background(), h, q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return sets
 	}
 	store := func(dir, file string) {
 		t.Helper()
@@ -428,13 +438,20 @@ func TestR_APK_019_AnUploadsDirectoryWithoutAStoredIndexIsUnread(t *testing.T) {
 		}
 	}
 	want := []formats.Path{{Path: testDir + "/" + IndexV2}, {Path: testDir + "/" + IndexV3}, {Path: testDir + "/" + IndexOpenWrt}}
-	if got := ra.NameIndexes(formats.Path{Path: upload}); !slices.Equal(got, want) {
-		t.Errorf("the indexes beside %s: %v, want %v", upload, got, want)
+	if got := unread(formats.NameQuery{Name: "mine", Path: upload}); len(got) != 1 || !slices.Equal(got[0], want) {
+		t.Errorf("the unread indexes of %s: %v, want the set %v", upload, got, want)
 	}
-	if got := ra.NameIndexes(formats.Path{Path: "-/keys/a.rsa.pub"}); len(got) != 0 {
-		t.Errorf("the indexes beside a key: %v, want none", got)
+	for what, q := range map[string]formats.NameQuery{
+		"a key": {Path: "-/keys/a.rsa.pub"}, "no path": {}, "an offline remote": {Path: upload, Offline: true},
+	} {
+		if got := unread(q); len(got) != 0 {
+			t.Errorf("the unread indexes of %s: %v, want none", what, got)
+		}
 	}
 	store(testDir, IndexV3)
+	if got := unread(formats.NameQuery{Name: "mine", Path: upload}); len(got) != 0 {
+		t.Errorf("with one index of the directory stored: %v, want none", got)
+	}
 	if served, known := ask(formats.NameQuery{Name: "mine", Path: upload}); served || !known {
 		t.Errorf("with one index of the directory stored: served %v, known %v; want not served and known", served, known)
 	}

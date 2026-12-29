@@ -109,8 +109,10 @@ import (
 // Version 39 is the copy that asks the upstream which files a version has (storage.md Q-STOR-36070, ADR-933): [CopyFetcher.CopyFetches]
 // takes the data ports and the repository, answers a [CopyFetch] for each file, which may be optional or a listing to read first, and is
 // asked again once the listings are read. [ClosureItem].Document is an addition.
+// Version 40 is the index sets of a name server (repositories-and-proxy.md Q-REPO-8170, ADR-945): [NameIndexer.NameIndexes] takes the
+// question and the host and answers every set the remote has not stored, several for one publish.
 // A format declares the literal it was written against in [Descriptor.ContractVersion], and Register panics on a mismatch.
-const ContractVersion = 39
+const ContractVersion = 40
 
 // The types of other packages under the names a format spells them: one type
 // each, no mirrors (Q-ARCH-188, Q-ARCH-189). A format imports this package and

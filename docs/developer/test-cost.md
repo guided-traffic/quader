@@ -9087,3 +9087,14 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No client and no end-to-end case. With 25 formats nothing grows: the fetch of an index beside a published path is tested once
 ([section 455](#455-what-asking-the-upstream-at-a-first-alpine-and-cargo-publish-adds-gap-20-2026-12-28)); a format adds the paths it names.
+
+## 480. What naming every index set of a first publish adds (GAP-20, 2026-12-29)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formathost` | `TestR_REPO_048_EverySetAFormatNamesIsAskedOnce`, nine cases, those that pass time on a fake clock | 0.01 s | none | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows: the host is tested once with a format of the test's own, and a format with
+indexes beside its packages adds the sets it names.

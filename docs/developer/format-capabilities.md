@@ -117,13 +117,13 @@ Names for a mirror: `discover.Lister.MirrorReach`, what the lines of its scope r
 
 | Format | What says that a remote member serves a name |
 |---|---|
-| `apk` | the rows of the remote's indexes; with no index of the written directory stored, the upstream's (`NameIndexer`) |
+| `apk` | the rows of the remote's indexes; a directory the format names of which none is stored is fetched from the upstream first (`NameIndexer`) |
 | `ansible` | the status of the package document |
 | `cargo` | a probe document of its own (`ShadowProber`); each spelling of the name |
 | `clamav` | – |
 | `composer` | the status of the package document |
 | `conan` | a probe document of its own (`ShadowProber`) |
-| `conda` | the rows of the remote's indexes; with no index of the written directory stored, the upstream's (`NameIndexer`) |
+| `conda` | the rows of the remote's indexes; a directory the format names of which none is stored is fetched from the upstream first (`NameIndexer`) |
 | `cran` | the rows of the remote's indexes |
 | `pub` | the status of the package document |
 | `deb` | the rows of the remote's indexes |

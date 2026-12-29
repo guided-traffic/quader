@@ -26,7 +26,7 @@ var (
 // Q-CONDA-36240). Another subdir the remote never read is not asked (H-4110). An offline remote serves what it stores, and a question
 // without a path names no subdir. A name is compared as written (R-CONDA-003). The view settings of the virtual repository name no scope:
 // a conda client reads every subdir of its platform and noarch.
-func (a remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.NameQuery) (served, known bool, err error) {
+func (remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.NameQuery) (served, known bool, err error) {
 	st, err := portOf(h.FormatData(ID))
 	if err != nil {
 		return false, false, err
@@ -45,26 +45,39 @@ func (a remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats
 			return found, err == nil, err
 		}
 	}
-	return false, q.Offline || !unread(docs, a.NameIndexes(formats.Path{Path: q.Path})), nil
+	return false, q.Offline || len(unread(docs, q.Path)) == 0, nil
 }
 
 // NameIndexes implements [formats.NameIndexer]: the indexes of the subdir a package file is published to, in the order a file's fetch
-// reads them (fetchFor); none for a path that is no package file's.
-func (remoteAdapter) NameIndexes(p formats.Path) []formats.Path {
-	cp, ok := parsePath(p.Path)
-	if !ok || p.Folder || cp.kind != kindFile {
-		return nil
+// reads them (fetchFor), where the remote stores none of them; none for a path that is no package file's and for an offline remote.
+func (remoteAdapter) NameIndexes(ctx context.Context, h formats.Host, q formats.NameQuery) ([][]formats.Path, error) {
+	if q.Offline || q.Path == "" {
+		return nil, nil
 	}
-	return []formats.Path{
-		{Path: cp.subdir + "/" + FileShardIndex}, {Path: cp.subdir + "/" + FileRepodataZst}, {Path: cp.subdir + "/" + FileRepodata},
+	st, err := portOf(h.FormatData(ID))
+	if err != nil {
+		return nil, err
 	}
+	docs, err := st.RemoteIndexes(ctx, q.Remote.ID)
+	if err != nil {
+		return nil, err
+	}
+	return unread(docs, q.Path), nil
 }
 
-// unread reports whether the stored indexes docs hold none of indexes; false where there is none to hold.
-func unread(docs []rows.StoredDocument, indexes []formats.Path) bool {
-	return len(indexes) > 0 && !slices.ContainsFunc(docs, func(d rows.StoredDocument) bool {
-		return slices.Contains(indexes, formats.Path{Path: d.Path})
-	})
+// unread are the indexes of the subdir of a package file's path of which docs hold none; none for a path that is no package file's.
+func unread(docs []rows.StoredDocument, path string) [][]formats.Path {
+	cp, ok := parsePath(path)
+	if !ok || cp.kind != kindFile {
+		return nil
+	}
+	set := []formats.Path{
+		{Path: cp.subdir + "/" + FileShardIndex}, {Path: cp.subdir + "/" + FileRepodataZst}, {Path: cp.subdir + "/" + FileRepodata},
+	}
+	if slices.ContainsFunc(docs, func(d rows.StoredDocument) bool { return slices.Contains(set, formats.Path{Path: d.Path}) }) {
+		return nil
+	}
+	return [][]formats.Path{set}
 }
 
 // indexesToRead picks of a remote's stored indexes the one per subdir the check reads: the shard index, else the classic .zst, else the

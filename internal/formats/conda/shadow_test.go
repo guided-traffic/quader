@@ -130,15 +130,23 @@ func TestR_CONDA_016_AnUploadsSubdirWithoutAStoredIndexIsUnread(t *testing.T) {
 		t.Errorf("%d readings of the one stored shard index are kept, want 1", n)
 	}
 
+	unread := func(p string) [][]formats.Path {
+		t.Helper()
+		sets, err := ra.NameIndexes(t.Context(), h, formats.NameQuery{Remote: formats.RepoRef{ID: repo}, Name: "mine", Path: p})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return sets
+	}
 	want := []formats.Path{{Path: "linux-64/" + FileShardIndex}, {Path: "linux-64/" + FileRepodataZst}, {Path: "linux-64/" + FileRepodata}}
 	for _, p := range []string{upload, "linux-64/mine-1.0-0.tar.bz2"} {
-		if got := ra.NameIndexes(formats.Path{Path: p}); !slices.Equal(got, want) {
-			t.Errorf("the indexes beside %s: %v, want %v", p, got, want)
+		if got := unread(p); len(got) != 1 || !slices.Equal(got[0], want) {
+			t.Errorf("the unread indexes of %s: %v, want the set %v", p, got, want)
 		}
 	}
 	for _, p := range []string{"", FileTerms, "linux-64/" + FileRepodata, "elsewhere/mine-1.0-0.conda"} {
-		if got := ra.NameIndexes(formats.Path{Path: p}); len(got) != 0 {
-			t.Errorf("the indexes beside %q, which is no package file: %v, want none", p, got)
+		if got := unread(p); len(got) != 0 {
+			t.Errorf("the unread indexes of %q, which is no package file: %v, want none", p, got)
 		}
 	}
 

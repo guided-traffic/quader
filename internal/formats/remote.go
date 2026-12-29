@@ -494,12 +494,14 @@ type NameServer interface {
 }
 
 // NameIndexer is the optional interface of a [NameServer] whose indexes stand beside the packages, one set per directory (apk's
-// APKINDEX.tar.gz, formats/alpine.md R-APK-019). NameIndexes names the indexes beside the path a publish stores, in the order they are
-// asked; none for a path without one. Where ServesName answers unknown for a query with a Path, the shadowing check asks the upstream
-// for them in turn, has the remote store the first that is there, as a client's fetch does, and asks ServesName again; where the
-// upstream has none of them, the name is not served (repositories-and-proxy.md R-REPO-048, ADR-940). The format queues no fill.
+// APKINDEX.tar.gz, formats/alpine.md R-APK-019; Conda's subdirs, formats/conda.md R-CONDA-016). NameIndexes answers the index sets the
+// remote has to have read before a publish at q.Path is decided and of which it stores none: each set the indexes of one directory in
+// the order they are asked; none where nothing is left to read, and for a query without a Path. ServesName answers unknown while
+// NameIndexes names a set. The shadowing check then asks the upstream for the indexes of each set in turn, has the remote store the first
+// that is there, as a client's fetch does, and reads the rows once more; a set of which the upstream has no index adds nothing to
+// compare (repositories-and-proxy.md R-REPO-048, ADR-945). The format queues no fill, and the check waits for none.
 type NameIndexer interface {
-	NameIndexes(p Path) []Path
+	NameIndexes(ctx context.Context, h Host, q NameQuery) ([][]Path, error)
 }
 
 // NameQuery names the remote member, the virtual repository through which it would serve the name (its reference and its format
@@ -606,8 +608,8 @@ type RemoteCaps struct {
 	// Names answers the shadowing check of a format without a package document from the rows of the remote's indexes (Q-DEB-37);
 	// nil for a format whose upstream has a document per package.
 	Names NameServer
-	// NameIndexes names the indexes beside a published path, which the shadowing check has the remote fetch where it stored none
-	// (ADR-940); nil for a format whose Names queues its own fill, or needs none.
+	// NameIndexes names the index sets a publish has to have read and of which the remote stores none, which the shadowing check has it
+	// fetch (ADR-945); nil for a format whose Names queues its own fill, or needs none.
 	NameIndexes NameIndexer
 	// Folder names the package documents that are folders, whose stored entries below them count as the document in the shadowing
 	// check (ADR-581); nil for an adapter whose documents are stored at their own paths.

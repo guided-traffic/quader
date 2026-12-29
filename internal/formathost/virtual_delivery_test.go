@@ -6,6 +6,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/conda"
 	"github.com/guided-traffic/quader/internal/formats/generic"
 	"github.com/guided-traffic/quader/internal/formats/npm"
 	"github.com/guided-traffic/quader/internal/items"
@@ -49,23 +50,28 @@ func blocking(t *testing.T, format string, r rules.Rule, c rules.Canon) reposito
 
 // TestR_REPO_019_TheMembersRulesAnswerBeforeItsCacheIsRead: the explanation's question whether a remote member stores a path is
 // answered with the refusal of the member's delivery rules, and its stored state is not read; what the rules deliver is asked as
-// before. Unit tier, no data, microseconds.
+// before. A call for an index is decided by the package it names. Unit tier, no data, microseconds.
 func TestR_REPO_019_TheMembersRulesAnswerBeforeItsCacheIsRead(t *testing.T) {
-	byFormat := map[string]formats.Format{"npm": npm.New(), "generic": generic.Format{}}
+	byFormat := map[string]formats.Format{"npm": npm.New(), "generic": generic.Format{}, "conda": conda.New()}
 	version := blocking(t, "npm", rules.Rule{Kind: remotecuration.KindVersion, Name: "@acme/ui", Version: "2.4.0"}, rules.Canon{})
 	whole := blocking(t, "npm", rules.Rule{Kind: remotecuration.KindSection, Pattern: "@acme/*"}, rules.Canon{})
 	path := blocking(t, "generic", rules.Rule{Kind: remotecuration.KindSection, Pattern: "nightly/*"}, rules.Canon{Paths: true})
+	channel := blocking(t, "conda", rules.Rule{Kind: remotecuration.KindSection, Pattern: "acme-*"}, rules.Canon{})
 	for _, c := range []struct {
 		what, path string
 		repo       repository.Repository
 		refused    bool
+		pkg        string // the call names the package: a question of the shadowing check for an index (R-REPO-048)
 	}{
-		{"the tarball of a blocked version", "@acme/ui/-/ui-2.4.0.tgz", version, true},
-		{"another version of the package", "@acme/ui/-/ui-2.5.0.tgz", version, false},
-		{"the document of a package with one blocked version", "@acme/ui", version, false},
-		{"the document of a blocked package", "@acme/ui", whole, true},
-		{"a file of a blocked folder", "nightly/tool.tar.gz", path, true},
-		{"a file of another folder", "stable/tool.tar.gz", path, false},
+		{what: "the tarball of a blocked version", path: "@acme/ui/-/ui-2.4.0.tgz", repo: version, refused: true},
+		{what: "another version of the package", path: "@acme/ui/-/ui-2.5.0.tgz", repo: version},
+		{what: "the document of a package with one blocked version", path: "@acme/ui", repo: version},
+		{what: "the document of a blocked package", path: "@acme/ui", repo: whole, refused: true},
+		{what: "a file of a blocked folder", path: "nightly/tool.tar.gz", repo: path, refused: true},
+		{what: "a file of another folder", path: "stable/tool.tar.gz", repo: path},
+		{what: "an index", path: "noarch/repodata_shards.msgpack.zst", repo: channel},
+		{what: "an index for a blocked package", path: "noarch/repodata_shards.msgpack.zst", repo: channel, pkg: "acme-tool", refused: true},
+		{what: "an index for another package", path: "noarch/repodata_shards.msgpack.zst", repo: channel, pkg: "tool"},
 	} {
 		t.Run(c.what, func(t *testing.T) {
 			eng := &fullEngine{}
@@ -76,7 +82,7 @@ func TestR_REPO_019_TheMembersRulesAnswerBeforeItsCacheIsRead(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			stored, err := r.Cached(t.Context(), virtual.RemoteCall{Remote: c.repo, Path: c.path})
+			stored, err := r.Cached(t.Context(), virtual.RemoteCall{Remote: c.repo, Path: c.path, Package: c.pkg})
 			if c.refused {
 				if !errs.IsRuleRefusal(err) || stored || eng.asked != 0 {
 					t.Fatalf("stored %v, err %v after %d reads, want the rules' refusal after none", stored, err, eng.asked)

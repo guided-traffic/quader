@@ -8,7 +8,8 @@ import (
 // ReadingKey identifies what a format keeps parsed of a stored document by its content: the format, what is kept (Kind), what the reading
 // depends on besides the document's bytes (Variant, "" for nothing), and the stored document's digest. The repository is left out where
 // the reading does not depend on it, so the remotes of one upstream share one reading (architecture.md Q-ARCH-72510). Whoever loads a
-// reading takes the digest from a document its own repository stores and it was let read, so a shared reading shows nobody anything.
+// reading takes the digest from a document its own repository stores and it was let read, or is the shadowing check, which reads a remote
+// member's stored index and answers its caller with a yes or a no alone; so a shared reading shows nobody anything.
 type ReadingKey struct {
 	Format  ID
 	Kind    string

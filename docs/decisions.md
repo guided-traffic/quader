@@ -17577,7 +17577,8 @@ would have to give its charge back and tell a refusal from a verdict itself.
 
 **Status:** Decided by the development agent on 2026-12-28, building package GAP-20
 ([Q-APK-53340](spec/formats/alpine.md#q-apk-53340--a-first-publish-asks-the-upstream-for-its-directorys-index-where-the-remote-stored-none));
-it stands until the owner objects. An addition: `ContractVersion` stays 39.
+it stands until the owner objects. An addition: `ContractVersion` stays 39. Amended by
+[ADR-945](#adr-945--a-name-server-names-every-index-set-a-publish-has-to-have-read).
 
 **Context.** The shadowing check asks a format without a package document through its `NameServer`, which reads stored rows. Where a remote's
 one index is unread, Helm and CRAN queue a job and answer unknown. apk has an index per directory and no list of the directories, and the
@@ -17592,7 +17593,7 @@ question named no directory: its remote answered "not served" for whatever nobod
 
 **Consequences.** A format states the documents and decides by its rows; it needs no job, no table and no polling. The probe keeps
 R-ARCH-030: no negative entry admits a write. A fetch that outlasts the check ends on its own, and the next attempt finds its rows.
-`internal/formats/testdata/contract.txt` records the members. A format whose indexes stand per directory takes the interface as it is.
+`internal/formats/testdata/contract.txt` records the members.
 
 **Alternatives considered.** A job per directory, as Helm's and CRAN's index has (a job kind, and a table for the directories an upstream
 lacks). The format fetching through its data port (it holds no engine). A document path of the index (`PackageDocumentPath` takes a name,
@@ -17693,6 +17694,36 @@ grants: every change of any grant would drop every filtered document.
 
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-012, R-ARCH-021; [formats/conda.md](spec/formats/conda.md)
 Q-CONDA-36150.
+
+### ADR-945 · A name server names every index set a publish has to have read
+
+**Status:** Decided by the development agent on 2026-12-29, building package GAP-20
+([Q-REPO-8170](spec/repositories-and-proxy.md#q-repo-8170--the-check-asks-for-a-directorys-indexes-once-shares-the-requests-and-remembers-a-directory-the-upstream-lacks));
+it stands until the owner objects. A changed signature: `ContractVersion` rises to 40.
+
+**Context.** `NameIndexer.NameIndexes` named one set of indexes, those beside the published path. What a publish is compared with was
+therefore the choice of its path, and a format whose clients read several directories at once had no way to name them. The host asked the
+upstream again for a directory it lacks at every first publish, and polled the rows although such a format queues no fill.
+
+**Decision.**
+
+- `NameIndexes(ctx, h, q)` answers every index set the publish has to have read and of which the remote stores none; `ServesName` answers
+  unknown while it names one.
+- The host reads the sets and the rows, asks the upstream once for the sets that are left, four at a time within the check's 10 s, and reads
+  both once more. What is unread then is undetermined at once.
+- A set the upstream lacks is noted by the replica for the remote's `notFoundTtlSeconds`, and publishes that need one set at the same time
+  share its requests.
+- Whether the remote delivers the name is decided first and apart, so the probe of a set names no package and its answer holds for every name.
+
+**Consequences.** A format that reads several directories states them and decides by its rows. The host asks for nothing that is stored, and
+for nothing twice within the period. `internal/formats/testdata/contract.txt` records the signature.
+
+**Alternatives considered.** The method keeps the path alone and the host leaves out what the engine's entries say is stored: a point read for
+every index, and an entry marked gone counts there as stored while the format's rows leave it out. A second optional interface beside
+`NameIndexer`: two interfaces for one thing.
+
+**Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-048; [formats/alpine.md](spec/formats/alpine.md) R-APK-019;
+[formats/conda.md](spec/formats/conda.md) R-CONDA-016; [architecture.md](spec/architecture.md) R-ARCH-008.
 
 ## Decisions by the development agent
 
@@ -18362,7 +18393,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-45340](spec/formats/alpine.md#q-apk-45340--what-a-v3-package-decodes-to-is-charged-until-its-request-ends) | What a v3 package decodes to is charged until its request ends | Decided by the development agent on 2026-12-28 | (a). | — |
 | [Q-APK-45341](spec/formats/alpine.md#q-apk-45341--the-copies-of-a-merge-are-charged-by-their-sizes-before-they-are-made) | The copies of a merge are charged by their sizes, before they are made | Decided by the development agent on 2026-12-28 | (a). | — |
 | [Q-APK-45390](spec/formats/alpine.md#q-apk-45390--one-table-dates-the-merged-and-the-cut-indexes-for-every-replica) | One table dates the merged and the cut indexes for every replica | Decided by the development agent on 2026-12-28 | (a). | — |
-| [Q-APK-53340](spec/formats/alpine.md#q-apk-53340--a-first-publish-asks-the-upstream-for-its-directorys-index-where-the-remote-stored-none) | A first publish asks the upstream for its directory's index where the remote stored none | Decided by the development agent on 2026-12-28 (package GAP-20) | (a) Where no index of the upload's directory is stored, a probe of each of the directory's indexes (Q-APK-38) in turn; the first that is there is fetched through the remote and stored, and its rows decide | [ADR-940](#adr-940--a-name-server-names-the-indexes-beside-a-published-path) |
+| [Q-APK-53340](spec/formats/alpine.md#q-apk-53340--a-first-publish-asks-the-upstream-for-its-directorys-index-where-the-remote-stored-none) | A first publish asks the upstream for its directory's index where the remote stored none | Decided by the development agent on 2026-12-28 (package GAP-20) | (a) Where no index of the upload's directory is stored, a probe of each of the directory's indexes (Q-APK-38) in turn; the first that is there is fetched through the remote and stored, and its rows decide | [ADR-940](#adr-940--a-name-server-names-the-indexes-beside-a-published-path), [ADR-945](#adr-945--a-name-server-names-every-index-set-a-publish-has-to-have-read) |
 
 </details>
 
@@ -23319,10 +23350,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-426 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+427 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 426 questions</summary>
+<summary>Q-REPO: 427 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23715,6 +23746,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-2271](spec/repositories-and-proxy.md#q-repo-2271--a-remote-members-delivery-rules-answer-before-its-cache-is-read) | A remote member's delivery rules answer before its cache is read | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-REPO-5220](spec/repositories-and-proxy.md#q-repo-5220--a-change-of-claims-is-recorded-whatever-its-size-in-as-many-events-as-it-needs) | A change of claims is recorded whatever its size, in as many events as it needs | Decided by the development agent on 2026-12-25 | (a) in each: several events, each with an entry applied alone, the owners complete and by pattern. | — |
 | [Q-REPO-5380](spec/repositories-and-proxy.md#q-repo-5380--a-copy-of-a-fetched-version-claims-no-name) | A copy of a fetched version claims no name | Decided by the owner | (A). | [ADR-918](#adr-918--the-format-contract-gains-the-mark-of-an-upstreams-version-and-the-count-of-own-versions) |
+| [Q-REPO-8170](spec/repositories-and-proxy.md#q-repo-8170--the-check-asks-for-a-directorys-indexes-once-shares-the-requests-and-remembers-a-directory-the-upstream-lacks) | The check asks for a directory's indexes once, shares the requests and remembers a directory the upstream lacks | Decided by the development agent on 2026-12-29 (package GAP-20) | (a) The replica notes, in its memory, that the upstream had none of a set's indexes, for the remote's `notFoundTtlSeconds`; publishes that need the same set at the same time share its requests | [ADR-945](#adr-945--a-name-server-names-every-index-set-a-publish-has-to-have-read) |
 | [Q-REPO-8410](spec/repositories-and-proxy.md#q-repo-8410--a-remotes-upstream-requests-are-held-to-a-pace-per-minute-before-they-are-sent) | A remote's upstream requests are held to a pace per minute, before they are sent | Decided by the development agent on 2026-12-25 | (a). | [ADR-099](#adr-099--valkey-client-valkey-go-against-valkey-90-and-later-sentinel-in-production) |
 | [Q-REPO-8411](spec/repositories-and-proxy.md#q-repo-8411--the-pace-counts-the-exchanges-with-the-upstreams-host-and-its-remotes-share-it) | The pace counts the exchanges with the upstream's host, and its remotes share it | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-REPO-8412](spec/repositories-and-proxy.md#q-repo-8412--a-third-of-a-pace-may-start-at-once-and-the-rest-is-spread-over-the-minute) | A third of a pace may start at once, and the rest is spread over the minute | Decided by the development agent on 2026-12-25 | (b). | — |

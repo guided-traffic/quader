@@ -2057,9 +2057,10 @@ R-NUGET-015):
    answers "not found" before any request, as a Terraform remote does for a local provider's name, or for a module when its
    upstream names no modules.v1): not served, no
    request ([Q-REPO-538](#q-repo-538--a-path-without-an-upstream-address-is-not-served)). Probe outcomes count toward R's circuit like any
-   other upstream request (R-REPO-029). The probe stores nothing, neither an entry nor a negative entry: under
-   `cacheFillAction: deploy` a stored document would advertise versions on behalf of a publisher
-   who need not hold that action.
+   other upstream request (R-REPO-029). The probe stores nothing, neither an entry nor a negative entry: a stored package document
+   would list a name's versions to R's readers because a publisher named the package, and under `cacheFillAction: deploy` that
+   publisher need not hold the action. An index a format names for the check (below) is another matter: it is R's document of a
+   whole directory, fetched and stored as the system's fill whatever `cacheFillAction` says.
 
 A format whose upstream answers the package document's request with a status that says nothing of the name (a NuGet v2 feed answers
 200 for any ID, an empty feed for one it does not have) names the document step 5 asks in its place and reads the answer itself
@@ -2092,11 +2093,18 @@ with a package document waits for its one probe. A scope still unread after that
 stores no index is "not served" and queues no fill. Debian and RPM keep a stored index that is not parsed yet undetermined until its
 parse, which needs no upstream ([formats/debian.md](formats/debian.md) Q-DEB-300, [formats/rpm.md](formats/rpm.md) Q-RPM-200).
 
-A format whose indexes stand beside the packages, one set per directory, names those of the published path (`NameIndexer`, apk and Conda,
-[ADR-940](../decisions.md#adr-940--a-name-server-names-the-indexes-beside-a-published-path)). Where R stores none of them the check asks
-the upstream itself, within the same 10 s: step 5's probe of each in turn, which stores nothing and reads no negative entry; the first that
-is there is fetched and stored through R as the system's fill, with R's verification, bounds and charges, and the rows are read again. Not
-served when the upstream has none of them; undetermined with `Retry-After: 10` for every other outcome.
+A format whose indexes stand beside the packages, one set per directory, names the sets a publish has to have read and of which R stores
+none (`NameIndexer`, [ADR-945](../decisions.md#adr-945--a-name-server-names-every-index-set-a-publish-has-to-have-read), which amends
+ADR-940): apk and Conda the set of the published path's directory. The check asks the upstream for each such set itself, within the same
+10 s and four sets at a time: step 5's probe of each index of the set in turn, which names no package, stores nothing and reads no negative
+entry; the first that is there is fetched and stored through R as the system's fill, with R's verification, bounds and charges. Then the
+rows are read once more, and they decide. A set of which the upstream has no index adds nothing to compare; the replica that asked
+remembers it for R's `notFoundTtlSeconds`, in its own memory and for R's configuration as it stands, and first publishes that need the same
+set at the same time share its requests
+([Q-REPO-8170](#q-repo-8170--the-check-asks-for-a-directorys-indexes-once-shares-the-requests-and-remembers-a-directory-the-upstream-lacks)).
+A name R's delivery rules do not deliver is not served and asks nobody (step 3). Every other outcome is undetermined with `Retry-After: 10`,
+also an index that was fetched and that R's rows still do not hold: such a format queues no fill, so the check waits for none. A stored index
+is not renewed ([H-5204](#h-5204--the-shadowing-check-does-not-renew-an-index-a-remote-has-stored)).
 
 The probes of one publish run concurrently. They run after the format has read the declared
 identity and fine-grained authorization has passed (R-ARCH-014 steps 4 and 5), because the outcome
@@ -17795,6 +17803,27 @@ How the waiter learns it:
 **Applied in the spec:** R-REPO-026, R-REPO-047, Q-REPO-92, Q-REPO-731, Q-REPO-734, H-2927, H-5145; [storage.md](storage.md) R-STOR-118; [architecture.md](architecture.md) R-ARCH-033, H-49;
 [operations-and-observability.md](operations-and-observability.md) R-OPS-008, R-OPS-011.
 
+### Q-REPO-8170 · The check asks for a directory's indexes once, shares the requests and remembers a directory the upstream lacks
+
+Status: **Decided by the development agent** on 2026-12-29 (package GAP-20) — selected from the options below; it stands until the owner
+objects. **Built:** [name_indexes.go](../../internal/formathost/name_indexes.go). Test: `TestR_REPO_048_EverySetAFormatNamesIsAskedOnce`
+(unit).
+
+Context: the shadowing check asks a remote's upstream for the indexes of a directory the remote has none of (R-REPO-048). Where the upstream
+lacks the directory nothing is stored, so the next first publish of any name asked again.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The replica notes, in its memory, that the upstream had none of a set's indexes, for the remote's `notFoundTtlSeconds`; publishes that need the same set at the same time share its requests (chosen) | A directory the upstream lacks is asked for once per replica and period, not per name and pair; the administrator's own period for a `404`; the key holds the configuration's version, so a changed upstream starts anew | Per replica; a restart asks again; a directory the upstream gains is seen after the period |
+| (b) The engine's negative entry | Exists | It lives in Valkey, which may refuse and never admit (R-ARCH-030) |
+| (c) A table of absent directories | Shared by the replicas, survives a restart | A migration and a table for what is a cache |
+| (d) No note | Nothing to build | The upstream is asked for a directory it lacks at every first publish of a name |
+
+**Choice:** (a). The note is the replica's own observation, kept in its memory (`name_index_absent`, 4,096 entries), keyed by the remote, its
+configuration's version and the directory, written only while the remote is online; a value from Valkey admits nothing (R-ARCH-030).
+`notFoundTtlSeconds: 0` keeps no note. The name's delivery is decided before the directory is asked and is no part of the note. **Applied in
+the spec:** R-REPO-048; [formats/alpine.md](formats/alpine.md) R-APK-019, [formats/conda.md](formats/conda.md) R-CONDA-016.
+
 ## What this does not cover
 
 ### H-4 · Malicious content from a legitimate upstream
@@ -18051,3 +18080,12 @@ a remote. Live for every remote; one caller is bounded, and this stays:
 What makes it real: many callers that fetch large files not yet cached at once.
 `quader_remote_fetch_slot_refusals_total{bound="repository"}` shows it. What would end the first and the fourth: a count over all replicas,
 which would need Valkey for every fetch; the last ends with H-5145.
+
+### H-5204 · The shadowing check does not renew an index a remote has stored
+
+Component: the shadowing check of a format whose indexes stand beside the packages (R-REPO-048, `NameIndexer`: apk, Conda). Subject: a first
+publish of a name that the upstream lists since the remote last fetched that directory's index. Live with APK-5 and CONDA-10. A stored index
+counts as read whatever its age: the check asks the upstream only for a directory of which the remote stores no index. The name is not found
+and the publish passes without the confirmation. What makes it real: a directory no client reads through the remote, whose index a first
+publish stored, or a remote nobody reads for a while; a client's read of the directory renews its index once the remote's period is over
+(`metadataTtlSeconds`).

@@ -3,13 +3,17 @@ package formathost
 import (
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
+	"path"
 	"slices"
-	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/limits"
@@ -103,47 +107,161 @@ func TestR_REPO_048_TheCheckWaitsForTheFillOfAnUnreadIndex(t *testing.T) {
 	})
 }
 
-// dirNameServer is a format whose indexes stand beside its packages: a question with a path is open until the remote stored an index.
+// dirNameServer is a format whose indexes stand beside its packages: a publish at the path d has to have read the directory d and dirs, and
+// the question is open until the remote stored an index of each. lists says which directory's index names the package.
 type dirNameServer struct {
-	stored atomic.Bool
-	served bool
+	dirs  []string
+	lists map[string]bool
+	// between runs once, after the first read of what is stored.
+	between func()
+	mu      sync.Mutex
+	stored  map[string]bool
 }
 
 func (s *dirNameServer) ServesName(_ context.Context, _ formats.Host, q formats.NameQuery) (served, known bool, err error) {
-	return s.stored.Load() && s.served, s.stored.Load() || q.Path == "", nil
+	defer s.readOnce()
+	sets := s.unread(q)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for d := range s.stored {
+		if s.lists[d] {
+			return true, true, nil
+		}
+	}
+	return false, len(sets) == 0, nil
 }
 
-func (*dirNameServer) NameIndexes(p formats.Path) []formats.Path {
-	return []formats.Path{{Path: p.Path + "/v2"}, {Path: p.Path + "/v3"}}
+func (s *dirNameServer) NameIndexes(_ context.Context, _ formats.Host, q formats.NameQuery) ([][]formats.Path, error) {
+	defer s.readOnce()
+	return s.unread(q), nil
 }
 
-// dirUpstream is the remote member's upstream: has answers the probe of a path, Served where a fetch then stores the index.
+func (s *dirNameServer) readOnce() {
+	if f := s.between; f != nil {
+		s.between = nil
+		f()
+	}
+}
+
+func (s *dirNameServer) unread(q formats.NameQuery) [][]formats.Path {
+	if q.Path == "" {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var sets [][]formats.Path
+	for _, d := range append([]string{q.Path}, s.dirs...) {
+		if !s.stored[d] {
+			sets = append(sets, []formats.Path{{Path: d + "/v2"}, {Path: d + "/v3"}})
+		}
+	}
+	return sets
+}
+
+func (s *dirNameServer) store(dir string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.stored == nil {
+		s.stored = map[string]bool{}
+	}
+	s.stored[dir] = true
+}
+
+// dirUpstream is the remote member's upstream: has answers the probe of a path, Served where a fetch then stores the index; probe runs
+// before that answer. refused are the names the member's delivery rules do not deliver.
 type dirUpstream struct {
 	virtual.Remotes
 	s       *dirNameServer
 	has     map[string]virtual.ProbeOutcome
-	probed  []string
-	fetched []virtual.RemoteCall
-	charge  *limits.Charge
+	retry   map[string]time.Duration
+	refused map[string]bool
 	probe   func(ctx context.Context) error
 	fetch   error
+	// unseen says that the format's rows do not hold what a fetch stored.
+	unseen bool
+
+	mu      sync.Mutex
+	probed  []virtual.RemoteCall
+	fetched []virtual.RemoteCall
+	charge  *limits.Charge
+}
+
+func (u *dirUpstream) Cached(_ context.Context, c virtual.RemoteCall) (bool, error) {
+	if u.refused[c.Package] {
+		return false, errs.E(errs.Forbidden, errs.CodeNotAllowedInRepository, "The repository does not deliver this package.")
+	}
+	return false, nil
 }
 
 func (u *dirUpstream) Probe(ctx context.Context, c virtual.RemoteCall) (virtual.ProbeResult, error) {
-	u.probed = append(u.probed, c.Path+" "+c.Package)
+	u.mu.Lock()
+	u.probed = append(u.probed, c)
+	u.mu.Unlock()
 	if u.probe != nil {
-		return virtual.ProbeResult{}, u.probe(ctx)
+		if err := u.probe(ctx); err != nil {
+			return virtual.ProbeResult{}, err
+		}
 	}
-	return virtual.ProbeResult{Outcome: u.has[c.Path]}, nil
+	return virtual.ProbeResult{Outcome: u.has[c.Path], RetryAfter: u.retry[c.Path]}, nil
 }
 
 func (u *dirUpstream) Metadata(ctx context.Context, c virtual.RemoteCall) (*virtual.RemoteDoc, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
 	u.fetched, u.charge = append(u.fetched, c), limits.FromContext(ctx)
 	if u.fetch != nil {
 		return nil, u.fetch
 	}
-	u.s.stored.Store(true)
+	if !u.unseen {
+		u.s.store(path.Dir(c.Path))
+	}
 	return &virtual.RemoteDoc{}, nil
+}
+
+// asked are the files of the directory dir that were asked so far, in order.
+func (u *dirUpstream) asked(dir string) []string {
+	var out []string
+	for _, p := range u.paths() {
+		if path.Dir(p) == dir {
+			out = append(out, path.Base(p))
+		}
+	}
+	return out
+}
+
+// paths are the paths asked so far, in order.
+func (u *dirUpstream) paths() []string {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	out := make([]string, 0, len(u.probed))
+	for _, c := range u.probed {
+		out = append(out, c.Path)
+	}
+	return out
+}
+
+// dirServers are the name servers over u, which wait 5 s, with a note of their own; offline is the global switch, nil for never.
+func dirServers(t *testing.T, u *dirUpstream, offline func() bool) nameServers {
+	t.Helper()
+	reg, err := cache.NewRegistry(nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := NewNameServers(nil, u, offline, reg, slog.New(slog.DiscardHandler)).(nameServers)
+	n.of, n.indexes = func(formats.ID) formats.NameServer { return u.s }, func(formats.ID) formats.NameIndexer { return u.s }
+	n.wait = 5 * time.Second
+	return n
+}
+
+// dirExposure is a pair of a virtual repository and a remote member whose configuration has the version and the period of a 404.
+func dirExposure(t *testing.T, version int64, notFoundSeconds int) virtual.Exposure {
+	t.Helper()
+	doc := fmt.Sprintf(`{"remote":{"url":"https://upstream.example.org/","cache":{"notFoundTtlSeconds":%d}}}`, notFoundSeconds)
+	r, err := repository.Build(7, version, qr("apk-remote"), repository.Remote, "apk", []byte(doc), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return virtual.Exposure{Virtual: repository.Repository{Format: "apk", Class: repository.Virtual}, Remote: r}
 }
 
 // TestR_REPO_048_AnUnreadDirectoryIsAskedOfTheUpstream: a publish into a directory of which the remote stores no index asks the upstream
@@ -152,16 +270,9 @@ func (u *dirUpstream) Metadata(ctx context.Context, c virtual.RemoteCall) (*virt
 // (R-REPO-048). A question without a path asks no upstream. Milliseconds, no data.
 func TestR_REPO_048_AnUnreadDirectoryIsAskedOfTheUpstream(t *testing.T) {
 	const served, not, open = virtual.Served, virtual.NotServed, virtual.Undetermined
-	x := virtual.Exposure{
-		Virtual: repository.Repository{Format: "apk", Class: repository.Virtual},
-		Remote:  repository.Repository{Format: "apk", Class: repository.Remote},
-	}
-	ask := func(ctx context.Context, u *dirUpstream, path string) (virtual.ProbeResult, error) {
-		n := nameServers{
-			of: func(formats.ID) formats.NameServer { return u.s }, indexes: func(formats.ID) formats.NameIndexer { return u.s },
-			remotes: u, wait: 5 * time.Second,
-		}
-		return n.ServesName(limits.WithCharge(ctx, &limits.Charge{}), virtual.Caller{Publish: path}, x, "mine", time.Time{})
+	ask := func(ctx context.Context, t *testing.T, u *dirUpstream, path string) (virtual.ProbeResult, error) {
+		t.Helper()
+		return dirServers(t, u, nil).ServesName(limits.WithCharge(ctx, &limits.Charge{}), virtual.Caller{Publish: path}, dirExposure(t, 1, 600), "mine", time.Time{})
 	}
 	for name, c := range map[string]struct {
 		has             map[string]virtual.ProbeOutcome
@@ -176,17 +287,17 @@ func TestR_REPO_048_AnUnreadDirectoryIsAskedOfTheUpstream(t *testing.T) {
 		"an answer that says nothing":        {map[string]virtual.ProbeOutcome{"d/v2": open, "d/v3": not}, false, nil, open, 1, 0},
 		"an index that does not verify":      {map[string]virtual.ProbeOutcome{"d/v2": served}, true, errors.New("no key verifies it"), open, 1, 1},
 	} {
-		u := &dirUpstream{s: &dirNameServer{served: c.lists}, has: c.has, fetch: c.fetch}
-		pr, err := ask(t.Context(), u, "d")
+		u := &dirUpstream{s: &dirNameServer{lists: map[string]bool{"d": c.lists}}, has: c.has, fetch: c.fetch}
+		pr, err := ask(t.Context(), t, u, "d")
 		if err != nil || pr.Outcome != c.want || len(u.probed) != c.probed || len(u.fetched) != c.fetched {
-			t.Errorf("%s: %+v %v after the probes %v and %d fetches, want %v after %d and %d", name, pr, err, u.probed, len(u.fetched), c.want, c.probed, c.fetched)
+			t.Errorf("%s: %+v %v after the probes %v and %d fetches, want %v after %d and %d", name, pr, err, u.paths(), len(u.fetched), c.want, c.probed, c.fetched)
 		}
 		if pr.Outcome == open && pr.RetryAfter != nameServersRetry {
 			t.Errorf("%s: Retry-After %s, want %s", name, pr.RetryAfter, nameServersRetry)
 		}
 		for _, p := range u.probed {
-			if !strings.HasSuffix(p, " mine") {
-				t.Errorf("%s: the probe %q does not name the package, whose delivery rules decide before a request", name, p)
+			if p.Package != "" {
+				t.Errorf("%s: the probe of %s names the package %q: its answer would hold for that name alone", name, p.Path, p.Package)
 			}
 		}
 		for _, f := range u.fetched {
@@ -197,13 +308,13 @@ func TestR_REPO_048_AnUnreadDirectoryIsAskedOfTheUpstream(t *testing.T) {
 	}
 	t.Run("a question without a path", func(t *testing.T) {
 		u := &dirUpstream{s: &dirNameServer{}}
-		if pr, err := ask(t.Context(), u, ""); err != nil || pr.Outcome != not || len(u.probed) != 0 {
-			t.Errorf("%+v %v after %v, want the stored rows' answer and no request", pr, err, u.probed)
+		if pr, err := ask(t.Context(), t, u, ""); err != nil || pr.Outcome != not || len(u.probed) != 0 {
+			t.Errorf("%+v %v after %v, want the stored rows' answer and no request", pr, err, u.paths())
 		}
 	})
 	t.Run("a replica without the remote engine", func(t *testing.T) {
 		u := &dirUpstream{s: &dirNameServer{}, probe: func(context.Context) error { return errs.UpstreamElsewhere() }}
-		if _, err := ask(t.Context(), u, "d"); !errs.IsUpstreamElsewhere(err) {
+		if _, err := ask(t.Context(), t, u, "d"); !errs.IsUpstreamElsewhere(err) {
 			t.Errorf("%v, want the error that sends the write to a replica that can ask", err)
 		}
 	})
@@ -211,11 +322,161 @@ func TestR_REPO_048_AnUnreadDirectoryIsAskedOfTheUpstream(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			u := &dirUpstream{s: &dirNameServer{}, probe: func(ctx context.Context) error { <-ctx.Done(); return ctx.Err() }}
 			start := time.Now()
-			pr, err := ask(t.Context(), u, "d")
+			pr, err := ask(t.Context(), t, u, "d")
 			if err != nil || pr.Outcome != open || pr.RetryAfter != nameServersRetry || time.Since(start) != 5*time.Second {
 				t.Errorf("%+v %v after %s, want undetermined when the wait ends", pr, err, time.Since(start))
 			}
 		})
+	})
+}
+
+// TestR_REPO_048_EverySetAFormatNamesIsAskedOnce: a publish whose format names several unread index sets has each asked of the upstream
+// once; a set the upstream lacks is remembered for the remote's period of a 404 and its configuration's version, questions that run at the
+// same time share a set's requests, and an index that was fetched and that the rows still lack is undetermined without a wait
+// (R-REPO-048). Milliseconds on a fake clock, no data.
+func TestR_REPO_048_EverySetAFormatNamesIsAskedOnce(t *testing.T) {
+	const served, not, open = virtual.Served, virtual.NotServed, virtual.Undetermined
+	ask := func(t *testing.T, n nameServers, x virtual.Exposure, name string, want virtual.ProbeOutcome) virtual.ProbeResult {
+		t.Helper()
+		pr, err := n.ServesName(t.Context(), virtual.Caller{Publish: "a"}, x, name, time.Time{})
+		if err != nil || pr.Outcome != want {
+			t.Errorf("%s: %+v %v, want %v", name, pr, err, want)
+		}
+		return pr
+	}
+	// The upstream has the directory a, lacks b, and has the second index of c, which lists the name when lists is set.
+	three := func(lists bool) *dirUpstream {
+		return &dirUpstream{
+			s:   &dirNameServer{dirs: []string{"b", "c"}, lists: map[string]bool{"c": lists}},
+			has: map[string]virtual.ProbeOutcome{"a/v2": served, "b/v2": not, "b/v3": not, "c/v2": not, "c/v3": served},
+		}
+	}
+	t.Run("every set is asked and the rows decide", func(t *testing.T) {
+		for lists, want := range map[bool]virtual.ProbeOutcome{true: served, false: not} {
+			u := three(lists)
+			ask(t, dirServers(t, u, nil), dirExposure(t, 1, 600), "mine", want)
+			for dir, files := range map[string][]string{"a": {"v2"}, "b": {"v2", "v3"}, "c": {"v2", "v3"}} {
+				if got := u.asked(dir); !slices.Equal(got, files) {
+					t.Errorf("lists %v: asked of %s: %v, want %v", lists, dir, got, files)
+				}
+			}
+			if len(u.fetched) != 2 {
+				t.Errorf("lists %v: %d fetches, want one of a and one of c", lists, len(u.fetched))
+			}
+		}
+	})
+	t.Run("the next name asks nothing", func(t *testing.T) {
+		u := three(false)
+		n, x := dirServers(t, u, nil), dirExposure(t, 1, 600)
+		ask(t, n, x, "mine", not)
+		before := len(u.probed)
+		ask(t, n, x, "another", not)
+		if len(u.probed) != before || len(u.fetched) != 2 {
+			t.Errorf("the second question asked %v and fetched %d, want no request", u.paths()[before:], len(u.fetched)-2)
+		}
+	})
+	t.Run("a set in doubt leaves the name open and the other sets settled", func(t *testing.T) {
+		u := three(false)
+		u.has["a/v2"], u.has["c/v2"] = open, open
+		u.retry = map[string]time.Duration{"a/v2": time.Minute, "c/v2": time.Second}
+		n, x := dirServers(t, u, nil), dirExposure(t, 1, 600)
+		for range 2 {
+			if pr := ask(t, n, x, "mine", open); pr.RetryAfter != time.Minute {
+				t.Errorf("Retry-After %s, want the longest, 1m", pr.RetryAfter)
+			}
+		}
+		if got := u.asked("b"); len(got) != 2 {
+			t.Errorf("asked of b: %v, want its two indexes once", got)
+		}
+	})
+	t.Run("an index that was fetched and that the rows lack", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			u := three(false)
+			u.unseen = true
+			start := time.Now()
+			if pr := ask(t, dirServers(t, u, nil), dirExposure(t, 1, 600), "mine", open); pr.RetryAfter != nameServersRetry {
+				t.Errorf("Retry-After %s, want %s", pr.RetryAfter, nameServersRetry)
+			}
+			if took := time.Since(start); took != 0 || len(u.asked("a")) != 1 {
+				t.Errorf("answered after %s and the probes %v of a, want at once after one", took, u.asked("a"))
+			}
+		})
+	})
+	t.Run("a set another publish stores between the two reads", func(t *testing.T) {
+		u := three(true)
+		n, x := dirServers(t, u, nil), dirExposure(t, 1, 600)
+		u.s.lists["c"] = false
+		ask(t, n, x, "mine", not) // b is remembered as absent
+		u.s.stored, u.s.lists["c"] = map[string]bool{"a": true}, true
+		u.s.between = func() { u.s.store("c") }
+		ask(t, n, x, "another", served)
+	})
+	t.Run("a name the remote does not deliver", func(t *testing.T) {
+		u := three(false)
+		u.refused = map[string]bool{"kept-away": true}
+		n, x := dirServers(t, u, nil), dirExposure(t, 1, 600)
+		ask(t, n, x, "kept-away", not)
+		if len(u.probed) != 0 {
+			t.Errorf("asked %v, want no request", u.paths())
+		}
+		ask(t, n, x, "mine", not)
+		if len(u.probed) != 5 {
+			t.Errorf("the next name asked %v, want every set", u.paths())
+		}
+	})
+	t.Run("two questions at once share a set's requests", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			u, answer := three(false), make(chan struct{})
+			u.probe = func(context.Context) error { <-answer; return nil }
+			n, x := dirServers(t, u, nil), dirExposure(t, 1, 0)
+			var wg sync.WaitGroup
+			for _, name := range []string{"mine", "another"} {
+				wg.Go(func() { ask(t, n, x, name, not) })
+			}
+			synctest.Wait()
+			close(answer)
+			wg.Wait()
+			if len(u.probed) != 5 || len(u.fetched) != 2 {
+				t.Errorf("asked %v and fetched %d, want each index once and two fetches", u.paths(), len(u.fetched))
+			}
+		})
+	})
+	t.Run("the note ends", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			u := three(false)
+			n := dirServers(t, u, nil)
+			for i, c := range []struct {
+				after   time.Duration
+				version int64
+				period  int
+				asked   int
+			}{
+				{0, 1, 600, 1},
+				{599 * time.Second, 1, 600, 1},
+				{time.Second, 1, 600, 2}, // its period is over
+				{0, 2, 0, 3},             // another configuration, which keeps no note
+				{0, 2, 0, 4},
+			} {
+				time.Sleep(c.after)
+				ask(t, n, dirExposure(t, c.version, c.period), "mine", not)
+				if got := len(u.asked("b")); got != 2*c.asked {
+					t.Errorf("question %d: b was asked %d times, want %d", i+1, got/2, c.asked)
+				}
+			}
+		})
+	})
+	t.Run("a remote that goes offline meanwhile", func(t *testing.T) {
+		var offline atomic.Bool
+		u := three(false)
+		u.probe = func(context.Context) error { offline.Store(true); return nil }
+		n, x := dirServers(t, u, offline.Load), dirExposure(t, 1, 600)
+		ask(t, n, x, "mine", not)
+		offline.Store(false)
+		u.probe = nil
+		ask(t, n, x, "another", not)
+		if got := u.asked("b"); len(got) != 4 {
+			t.Errorf("asked of b: %v, want it asked again: an answer while offline is no absence", got)
+		}
 	})
 }
 
