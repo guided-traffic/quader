@@ -60,11 +60,20 @@ type debFacts struct {
 	} `json:"release"`
 }
 
-// waitIndex reads the index state with waitFor until the suite published seq (R-DEB-014) and returns the suite's state.
+// waitIndex is waitIndexOf for the repository most tests of the area use.
 func (e *env) waitIndex(suite string, seq int64) suiteState {
 	e.t.Helper()
-	path := "/api/v1/projects/" + project + "/repositories/" + repo + "/index?waitFor=" + suite + ":" + strconv.FormatInt(seq, 10)
-	for i := 0; i < 20; i++ {
+	return e.waitIndexOf(repo, suite, seq)
+}
+
+// waitIndexOf reads a repository's index state with waitFor until the suite published seq (R-DEB-014) and returns the suite's state. After a
+// failed build the read answers at once while the retry is due only after the wait's end (Q-API-28600), so a caller has to pause and ask
+// again until a time of its own has passed: a number of reads is used up before the retry has run.
+func (e *env) waitIndexOf(repository, suite string, seq int64) suiteState {
+	e.t.Helper()
+	const within = 40 * time.Second
+	path := "/api/v1/projects/" + project + "/repositories/" + repository + "/index?waitFor=" + suite + ":" + strconv.FormatInt(seq, 10)
+	for deadline := time.Now().Add(within); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
 		a := e.st.Do(e.r, "GET", path, e.tokA, nil)
 		if a.Status != 200 {
 			e.t.Fatalf("index state = %d %s", a.Status, a.Body)
@@ -92,7 +101,7 @@ func (e *env) waitIndex(suite string, seq int64) suiteState {
 		}
 		return rows.Err()
 	})
-	e.t.Fatalf("suite %s did not publish change %d", suite, seq)
+	e.t.Fatalf("suite %s of %s did not publish change %d within %s", suite, repository, seq, within)
 	return suiteState{}
 }
 

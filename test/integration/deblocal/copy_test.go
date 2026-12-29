@@ -4,7 +4,6 @@ package deblocal
 
 import (
 	"encoding/json"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -58,23 +57,7 @@ func TestR_DEB_006_ACopiedVersionIsPublishedInTheTargetSignedWithItsKey(t *testi
 	}
 
 	// The target publishes the copy under its own key.
-	waitPath := "/api/v1/projects/" + project + "/repositories/" + release + "/index?waitFor=stable:" + strconv.FormatInt(seq, 10)
-	published := false
-	for i := 0; i < 20 && !published; i++ {
-		var st struct {
-			Suites []suiteState `json:"units"`
-		}
-		w := e.st.Do(e.r, "GET", waitPath, e.tokA, nil)
-		if w.Status != 200 || json.Unmarshal(w.Body, &st) != nil {
-			t.Fatalf("the target's index state: %d %s", w.Status, w.Body)
-		}
-		for _, s := range st.Suites {
-			published = published || (s.Distribution == "stable" && s.PublishedSeq >= seq)
-		}
-	}
-	if !published {
-		t.Fatalf("the target's stable did not publish change %d", seq)
-	}
+	e.waitIndexOf(release, "stable", seq)
 	base := "/api/deb/" + project + "/" + release + "/"
 	certsOf := func(prefix string) []openpgp.Certificate {
 		k := e.st.Do(e.r, "GET", prefix+"signing-key.asc", e.tokA, nil)
