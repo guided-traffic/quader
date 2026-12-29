@@ -9382,3 +9382,15 @@ development machine (`darwin/arm64`) [V].
 The test imports every format for the catalog: the package's test binary, built alone, links in 6.8 s instead of 2.9 s (one run each). `make test`
 links every package into every test binary already (`-coverpkg=./...`). No integration, client or end-to-end case. With 25 formats the list
 grows by a few lines a format.
+
+## 501. What the second plan of the reconcile adds (SRF-RECONCILEPLANLOCK-1, 2026-12-29)
+
+`quader migrate` plans the well-known repositories again under the locks of the rows it writes (repositories-and-proxy.md Q-REPO-93830).
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/wellknown` | `TestR_REPO_067_TheReconcilePlansAgainUnderItsLocks` (six cases, a store in memory) | 0.01 s, 0.4 s with the race detector | the declarations of the binary | none measurable |
+| Integration, `upstream` | one case more in `TestR_REPO_073_TheOperationsOfTheWellKnownRepositories`, over the replicas that test has started | 0.2 s | one address and one account | `integration` that much |
+
+No client and no end-to-end case. With 25 formats nothing grows.

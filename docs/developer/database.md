@@ -606,8 +606,9 @@ Rules that hold for them:
   confirms under them what its shadowing check read (`confirmExposure`): the settings of the remote
   members and of the repositories whose claims it read shared, then their rows `FOR KEY SHARE`, each in one statement in id order
   (`readRemotes`), which an update or a delete of one of them waits for.
-- **Several repository rows, id order.** A transaction that writes several repositories of the project `upstream` (**Switch all on**,
-  the level of all, the reconcile and the accounts of `quader migrate`) takes the locks of their settings exclusively and then their rows
+- **Several repository rows, id order.** A transaction that writes one or several repositories of the project `upstream` by a list (**Switch all on**,
+  the level of all, the reconcile and the accounts of `quader migrate`; the last two decide again from what they read under the locks,
+  [Q-REPO-93830](../spec/repositories-and-proxy.md#q-repo-93830--the-reconcile-plans-again-under-the-locks-of-the-rows-it-writes)) takes the locks of their settings exclusively and then their rows
   `FOR NO KEY UPDATE`, each in id order, before its first write (`lockRows`, `lockUpstreamRows`), the order of the step's shared locks: in
   key order it could hold a member the step
   waits for while waiting for one the step holds, a cycle PostgreSQL ends only after `deadlock_timeout` by aborting one side. The

@@ -2466,7 +2466,9 @@ replica writes it, so replicas of two releases during a rolling update never ove
 up`: at installation, at every upgrade, and after a restore, whose final `helm upgrade` renders the migration Job again
 ([backup-and-restore.md](backup-and-restore.md) R-BAK-021). Its writes go through the repository service over the session's
 connection, record their audit events with the actor `system:catalog`, and notify `repo_config` in the transaction (Repository
-management API above). For each declaration of `wellknown.Declared(catalog)`, and for each row of `upstream_repository`:
+management API above). It decides from what is stored when it holds the rows it writes: it plans, locks those rows and plans again
+([Q-REPO-93830](#q-repo-93830--the-reconcile-plans-again-under-the-locks-of-the-rows-it-writes)). For each declaration of
+`wellknown.Declared(catalog)`, and for each row of `upstream_repository`:
 
 1. **Missing**: the repository is created as R-REPO-066 says, with its row (`kind`), and `repository.created` is recorded.
 2. **Present, not retired, and a member the product holds differs from the declaration** (R-REPO-069: the `url`, `extraHosts`, pace and
@@ -2526,6 +2528,10 @@ Acceptance criteria (`TestR_REPO_067_Reconcile`, integration area `upstream`, ag
   removed whether retired or not, left alone while it is being deleted, created again once declared after its row went.
 - A test catalog that declares the key `npmjs` for the format `oci` while `upstream/npmjs` is an npm repository makes the run exit 1
   and changes nothing.
+- An override of `quay`'s address with an account, committed before the run holds the row, stands after a run whose catalog moves that
+  address; while the run holds the row, a save of `quay` answers `repository_busy` (a case of
+  `TestR_REPO_073_TheOperationsOfTheWellKnownRepositories`). The unit test `TestR_REPO_067_TheReconcilePlansAgainUnderItsLocks` holds the
+  rest of Q-REPO-93830.
 
 ### R-REPO-068 · Switching a well-known repository on and off
 Priority: **MVP** · Covers: quader-only
@@ -3605,7 +3611,8 @@ is JSON (`QUADER_REPOSITORIES_UPSTREAM_ACCOUNTS`).
   `auth_mode` `basic` or `bearer`, `username_file` required with `basic` and refused with `bearer`, both paths clean and absolute. A
   file that does not exist stops no role.
 - **`quader migrate` applies it** after the reconcile of R-REPO-067, so a preset the release adds exists, in one transaction with the
-  actor `system:configuration` ([authorization.md](authorization.md) R-AUTHZ-041):
+  actor `system:configuration` ([authorization.md](authorization.md) R-AUTHZ-041), and decides under the locks of the rows it writes
+  ([Q-REPO-93830](#q-repo-93830--the-reconcile-plans-again-under-the-locks-of-the-rows-it-writes)):
   - a declared key: the stored account goes (`authMode: none`, an empty `username`, the secret rows deleted),
     `upstream_repository.account_configured_at` is set, `config_version` rises, the repository's metadata and negative entries are
     invalidated as an account write does (R-REPO-069), and `repository.updated` records `reason: configuration` and
@@ -3614,8 +3621,9 @@ is JSON (`QUADER_REPOSITORIES_UPSTREAM_ACCOUNTS`).
     `reason: configuration_removed` with `authMode: none`;
   - a second run with the same declaration writes nothing; a change of the `authMode` or of the Secret's name alone writes nothing
     either: the configuration's history holds it ([Q-REPO-484](#q-repo-484--the-replicas-configuration-decides-at-use-the-row-is-the-migrations-bookkeeping));
-  - a key that names no remote repository of the project (a typo, `clamav`, which is local, R-REPO-075) fails the run with the key
-    named before any write, so the upgrade stops before a pod rolls.
+  - a key that names no remote repository of the project (a typo, `clamav`, which is local, R-REPO-075) at the first read fails the run
+    with the key named before any write, so the upgrade stops before a pod rolls; one whose repository is gone at the read under the
+    locks is skipped, and the run goes on.
 - **At use the replica's own configuration decides** ([Q-REPO-484](#q-repo-484--the-replicas-configuration-decides-at-use-the-row-is-the-migrations-bookkeeping)), by R-REPO-033's rules for a declared account: the
   account read from its files, with the declaration's `authMode`. During a rolling update a replica without the entry finds no stored
   account (the migration removed it) and sends none.
@@ -18014,6 +18022,34 @@ members and rules. What counts as its routing before the change that switches it
 **Choice:** (a). A virtual repository that was disabled before the write has no routing before it. An update that leaves it disabled, and
 switching it off, ask nothing. A nested virtual repository that is switched on is asked about for itself and for those above it. **Applied
 in the spec:** R-REPO-048 "Exposure set" and "Configuration changes", H-10.
+
+### Q-REPO-93830 · The reconcile plans again under the locks of the rows it writes
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-RECONCILEPLANLOCK-1) — selected from the options below; it stands
+until the owner objects. **Built:** `Reconcile` of [reconcile.go](../../internal/wellknown/reconcile.go), `lockUpstreamRows` of
+[upstream_ops.go](../../internal/repository/upstream_ops.go), `ApplyUpstreamAccounts` of
+[upstream_accounts.go](../../internal/repository/upstream_accounts.go). Tests: the acceptance criteria of R-REPO-067.
+
+Context: the replicas of the release before serve while `quader migrate` runs, and take an administrator's writes of the same
+repositories. The plan names the rows to lock, so one plan has to come before the lock.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Plan, lock the plan's rows, also when it is one, read and plan again, and apply the second plan to the rows held (chosen) | What is written was decided from what the lock protects; no row is locked that no plan names | A step only the second plan has, for a row not held, waits for the next run |
+| (b) Lock every repository of the project, then plan | One plan | Every upgrade takes the settings' lock of every well-known repository exclusively and waits for each first publish and save in them, mostly to write nothing |
+| (c) Compare the row's version in each write | No second read | `address_overridden` is in `upstream_repository`, not under `config_version`; a miss fails the Job, which then runs again as a whole |
+| (d) One plan, before the lock | One read | Not decided under the lock |
+
+**Choice:** (a).
+
+- **A deferred step.** A step of the second plan for a stored repository that is not held is not applied; the run logs the repository's key, and
+  the next run takes the step. Its row is not locked afterwards: several rows are taken in one round in id order
+  ([architecture.md](architecture.md) Q-ARCH-1118), and a second round would leave that order.
+- **A creation** has no row to lock and is applied as the plan made last says. A run whose plan writes no stored repository plans once.
+- **The accounts of the configuration** (R-REPO-077) follow the same order: the first read chooses the repositories the declaration changes,
+  and what is written, recorded and logged is decided from a second read under their locks. A declaration already applied locks nothing.
+
+**Applied in the spec:** R-REPO-067, R-REPO-077.
 
 ## What this does not cover
 

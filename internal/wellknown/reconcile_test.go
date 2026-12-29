@@ -249,18 +249,117 @@ func TestR_REPO_067_ThePlanOfTheReconcile(t *testing.T) {
 	})
 }
 
-// recordingStore records the calls of a reconcile; a create of fail fails.
+// TestR_REPO_067_TheReconcilePlansAgainUnderItsLocks holds what Reconcile does with its two plans: the first names the rows to lock, and
+// what is written is what the second one, made under the locks, says of those rows. Unit tier, no database; the integration area upstream
+// runs one case against PostgreSQL.
+func TestR_REPO_067_TheReconcilePlansAgainUnderItsLocks(t *testing.T) {
+	decls := wellknown.Declared(nil)
+	// The product's address of npmjs moved to another host: the stored one is the release's before.
+	all := make([]wellknown.Stored, 0, len(decls))
+	for _, d := range decls {
+		s := storedAs(d)
+		if d.Key == "npmjs" {
+			s.Address.URL = "https://npm.example.org/"
+		}
+		all = append(all, s)
+	}
+	// run reconciles while change edits the stored repositories when the store locks its rows.
+	run := func(t *testing.T, stored []wellknown.Stored, change map[string]func(*wellknown.Stored)) (*recordingStore, wellknown.Result, error) {
+		t.Helper()
+		rec := &recordingStore{stored: slices.Clone(stored)}
+		rec.onLock = func() {
+			for i := range rec.stored {
+				if c := change[rec.stored[i].Key]; c != nil {
+					c(&rec.stored[i])
+				}
+			}
+		}
+		res, err := wellknown.Reconcile(context.Background(), rec, decls)
+		return rec, res, err
+	}
+	overridden := func(s *wellknown.Stored) {
+		s.Address.URL, s.Overridden, s.HasAccount = "https://mirror.example.com/", true, true
+	}
+
+	t.Run("an override the second plan reads leaves nothing to write", func(t *testing.T) {
+		rec, res, err := run(t, all, map[string]func(*wellknown.Stored){"npmjs": overridden})
+		if err != nil || !slices.Equal(rec.calls, []string{"lock npmjs"}) || len(res.Steps) != 0 || len(res.Deferred) != 0 {
+			t.Fatalf("err %v, calls %v, result %+v", err, rec.calls, res)
+		}
+	})
+	t.Run("a mark the second plan no longer reads: the address is written, and the account's removal follows what is stored then", func(t *testing.T) {
+		stored := slices.Clone(all)
+		for i := range stored {
+			if stored[i].Key == "npmjs" {
+				stored[i] = storedAs(decls[i])
+				stored[i].Overridden = true
+			}
+		}
+		rec, res, err := run(t, stored, map[string]func(*wellknown.Stored){"npmjs": func(s *wellknown.Stored) {
+			s.Address.URL, s.Overridden, s.HasAccount = "https://npm.example.org/", false, true
+		}})
+		if err != nil || !slices.Equal(rec.calls, []string{"lock npmjs", "write npmjs"}) ||
+			!slices.Equal(rec.writes, []wellknown.Write{{Address: true, RemoveAccount: true}}) || !slices.Equal(res.Keys(wellknown.OpWrite), []string{"npmjs"}) {
+			t.Fatalf("err %v, calls %v, writes %+v, result %+v", err, rec.calls, rec.writes, res)
+		}
+	})
+	t.Run("a step of a row that is not held waits for the next run, and its repository is named once", func(t *testing.T) {
+		rec, res, err := run(t, all, map[string]func(*wellknown.Stored){"galaxy": func(s *wellknown.Stored) {
+			s.Retired, s.Address.URL = true, "https://galaxy.example.org/" // two steps: declared again, and the address
+		}})
+		if err != nil || !slices.Equal(rec.calls, []string{"lock npmjs", "write npmjs"}) || !slices.Equal(res.Deferred, []string{"galaxy"}) ||
+			!slices.Equal(stepsOf(res.Steps), []string{"write npmjs"}) {
+			t.Fatalf("err %v, calls %v, result %+v", err, rec.calls, res)
+		}
+	})
+	t.Run("a repository to create needs no lock: it is created with the steps of the rows held", func(t *testing.T) {
+		without := slices.DeleteFunc(slices.Clone(all), func(s wellknown.Stored) bool { return s.Key == "quay" })
+		rec, res, err := run(t, without, nil)
+		slices.Sort(rec.calls)
+		if err != nil || !slices.Equal(rec.calls, []string{"create quay", "lock npmjs", "write npmjs"}) || len(res.Deferred) != 0 {
+			t.Fatalf("err %v, calls %v, result %+v", err, rec.calls, res)
+		}
+	})
+	t.Run("a second plan that cannot be applied writes nothing", func(t *testing.T) {
+		rec, _, err := run(t, all, map[string]func(*wellknown.Stored){"quay": func(s *wellknown.Stored) { s.Format = "npm" }})
+		if err == nil || !strings.Contains(err.Error(), "upstream/quay") || !slices.Equal(rec.calls, []string{"lock npmjs"}) {
+			t.Fatalf("err %v, calls %v", err, rec.calls)
+		}
+	})
+	t.Run("the stored repositories are read a second time only where rows are held", func(t *testing.T) {
+		for _, c := range []struct {
+			name   string
+			stored []wellknown.Stored
+			reads  int
+		}{{"a row to write", all, 2}, {"an empty project", nil, 1}} {
+			if rec, _, err := run(t, c.stored, nil); err != nil || rec.reads != c.reads {
+				t.Errorf("%s: err %v, %d reads, want %d", c.name, err, rec.reads, c.reads)
+			}
+		}
+	})
+}
+
+// recordingStore records the calls of a reconcile; a create of fail fails. onLock runs when rows are locked.
 type recordingStore struct {
 	stored []wellknown.Stored
 	fail   string
+	onLock func()
+	reads  int
 	calls  []string
+	writes []wellknown.Write
 }
 
-func (r *recordingStore) Stored(context.Context) ([]wellknown.Stored, error) { return r.stored, nil }
+func (r *recordingStore) Stored(context.Context) ([]wellknown.Stored, error) {
+	r.reads++
+	return slices.Clone(r.stored), nil
+}
 
 func (r *recordingStore) Lock(_ context.Context, keys []string) error {
 	if len(keys) > 0 {
 		r.calls = append(r.calls, "lock "+strings.Join(keys, ","))
+		if r.onLock != nil {
+			r.onLock()
+		}
 	}
 	return nil
 }
@@ -273,8 +372,9 @@ func (r *recordingStore) Create(_ context.Context, d wellknown.Declaration) erro
 	return nil
 }
 
-func (r *recordingStore) Write(_ context.Context, d wellknown.Declaration, _ wellknown.Write) error {
+func (r *recordingStore) Write(_ context.Context, d wellknown.Declaration, w wellknown.Write) error {
 	r.calls = append(r.calls, "write "+d.Key)
+	r.writes = append(r.writes, w)
 	return nil
 }
 

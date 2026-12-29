@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -150,86 +151,141 @@ type UpstreamAccountsResult struct {
 // change raises config_version, invalidates what the repository cached as an account write does (R-REPO-069) and records
 // repository.updated with the reason configuration or configuration_removed and account {source, authMode}; a second run with the same
 // declaration writes nothing. A key that names no remote repository of the project upstream fails the run with the key named, before any
-// write (R-REPO-077).
+// write (R-REPO-077). It locks the rows it has something to write for and decides from what it reads under the locks (Q-REPO-93830).
 func (s *Service) ApplyUpstreamAccounts(ctx context.Context, tx meta.Tx, c Caller, declared ConfiguredAccounts) (UpstreamAccountsResult, error) {
 	res := UpstreamAccountsResult{Overridden: map[string][]string{}}
 	qs, err := queries(tx)
 	if err != nil {
 		return res, err
 	}
-	rows, err := qs.ListProjectRepositories(ctx, wellknown.ProjectKey)
+	stored, err := readUpstreamAccounts(ctx, qs)
 	if err != nil {
 		return res, err
 	}
-	facts, err := upstreamFactsByID(ctx, qs)
+	written, err := s.accountsToWrite(stored, declared)
 	if err != nil {
 		return res, err
 	}
-	byKey := map[string]q.Repository{}
-	for _, row := range rows {
-		byKey[row.Key] = row
-	}
-	keys := make([]string, 0, len(declared))
-	for k := range declared {
-		keys = append(keys, k)
-	}
-	slices.Sort(keys)
-	for _, k := range keys {
-		row, ok := byKey[k]
-		if !ok || Class(row.Class) != Remote {
-			return res, fmt.Errorf("repositories.upstream_accounts.%s: the project upstream has no remote repository %q; the keys are those of "+
-				"Admin area › Upstream registries, such as docker-hub (R-REPO-077)", k, k)
-		}
-	}
-	// The rows it may write, the declared and those whose declaration is gone, in one order before the first write.
-	written := slices.Clone(keys)
-	for _, row := range rows {
-		if _, still := declared[row.Key]; !still && facts[row.ID].AccountConfiguredAt.Valid {
-			written = append(written, row.Key)
-		}
+	if len(written) == 0 {
+		return res, nil
 	}
 	if err := lockUpstreamRows(ctx, tx, written); err != nil {
 		return res, err
 	}
-	for _, k := range keys {
-		row := byKey[k]
-		f := facts[row.ID]
-		d, err := toDocument(row, s.cat)
-		if err != nil {
-			return res, err
-		}
-		rs, err := parseStoredRemote(d.Remote)
-		if err != nil {
-			return res, err
-		}
-		stored := rs.AuthMode != AuthNone || rs.Password != nil || rs.Username != ""
-		if f.AccountConfiguredAt.Valid && !stored {
-			continue
-		}
-		if err := s.writeConfiguredAccount(ctx, tx, c, k, ReasonConfiguration, declared[k].AuthMode); err != nil {
-			return res, err
-		}
-		if err := qs.SetUpstreamAccountConfigured(ctx, row.ID); err != nil {
-			return res, err
-		}
-		res.Declared = append(res.Declared, k)
-		if f.AddressOverridden {
-			res.Overridden[k] = wellknown.CredentialHosts(storedAddress(rs, d))
-		}
+	if stored, err = readUpstreamAccounts(ctx, qs); err != nil {
+		return res, err
 	}
-	for _, row := range rows {
-		if _, still := declared[row.Key]; still || !facts[row.ID].AccountConfiguredAt.Valid {
-			continue
+	for _, k := range written {
+		row, ok := stored.rows[k]
+		if !ok {
+			continue // removed before its row was locked
 		}
-		if err := s.writeConfiguredAccount(ctx, tx, c, row.Key, ReasonConfigurationRemoved, AuthNone); err != nil {
+		if a, still := declared[k]; still {
+			err = s.applyDeclaredAccount(ctx, tx, qs, c, row, stored.facts[row.ID], a, &res)
+		} else {
+			err = s.applyAccountRemoved(ctx, tx, qs, c, row, stored.facts[row.ID], &res)
+		}
+		if err != nil {
 			return res, err
 		}
-		if err := qs.ClearUpstreamAccountConfigured(ctx, row.ID); err != nil {
-			return res, err
-		}
-		res.Removed = append(res.Removed, row.Key)
 	}
 	return res, nil
+}
+
+// upstreamAccountRows are the repositories of the project upstream by key and their facts by id, as one read saw them.
+type upstreamAccountRows struct {
+	rows  map[string]q.Repository
+	facts map[int64]q.UpstreamRepository
+}
+
+func readUpstreamAccounts(ctx context.Context, qs *q.Queries) (upstreamAccountRows, error) {
+	rows, err := qs.ListProjectRepositories(ctx, wellknown.ProjectKey)
+	if err != nil {
+		return upstreamAccountRows{}, err
+	}
+	out := upstreamAccountRows{rows: make(map[string]q.Repository, len(rows))}
+	for _, row := range rows {
+		out.rows[row.Key] = row
+	}
+	out.facts, err = upstreamFactsByID(ctx, qs)
+	return out, err
+}
+
+// accountsToWrite are the keys of the repositories the declaration changes, as u read them: the declared ones, then those whose
+// declaration is gone, each in key order. A declared key that names no remote repository is an error that names it.
+func (s *Service) accountsToWrite(u upstreamAccountRows, declared ConfiguredAccounts) ([]string, error) {
+	var out []string
+	for _, k := range slices.Sorted(maps.Keys(declared)) {
+		row, ok := u.rows[k]
+		if !ok || Class(row.Class) != Remote {
+			return nil, fmt.Errorf("repositories.upstream_accounts.%s: the project upstream has no remote repository %q; the keys are those of "+
+				"Admin area › Upstream registries, such as docker-hub (R-REPO-077)", k, k)
+		}
+		_, _, applied, err := s.declarationApplied(row, u.facts[row.ID])
+		if err != nil {
+			return nil, err
+		}
+		if !applied {
+			out = append(out, k)
+		}
+	}
+	for _, k := range slices.Sorted(maps.Keys(u.rows)) {
+		if _, still := declared[k]; !still && u.facts[u.rows[k].ID].AccountConfiguredAt.Valid {
+			out = append(out, k)
+		}
+	}
+	return out, nil
+}
+
+// declarationApplied reports whether a declared repository is marked and stores no account, with its document and remote section.
+func (s *Service) declarationApplied(row q.Repository, f q.UpstreamRepository) (Document, *RemoteSettings, bool, error) {
+	d, err := toDocument(row, s.cat)
+	if err != nil {
+		return Document{}, nil, false, err
+	}
+	rs, err := parseStoredRemote(d.Remote)
+	if err != nil {
+		return Document{}, nil, false, err
+	}
+	return d, rs, f.AccountConfiguredAt.Valid && rs.AuthMode == AuthNone && rs.Password == nil && rs.Username == "", nil
+}
+
+// applyDeclaredAccount removes the account a declared repository stores and marks the declaration; nothing where both are so already.
+func (s *Service) applyDeclaredAccount(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, row q.Repository, f q.UpstreamRepository,
+	a ConfiguredAccount, res *UpstreamAccountsResult,
+) error {
+	d, rs, applied, err := s.declarationApplied(row, f)
+	if err != nil || applied {
+		return err
+	}
+	if err := s.writeConfiguredAccount(ctx, tx, c, row.Key, ReasonConfiguration, a.AuthMode); err != nil {
+		return err
+	}
+	if err := qs.SetUpstreamAccountConfigured(ctx, row.ID); err != nil {
+		return err
+	}
+	res.Declared = append(res.Declared, row.Key)
+	if f.AddressOverridden {
+		res.Overridden[row.Key] = wellknown.CredentialHosts(storedAddress(rs, d))
+	}
+	return nil
+}
+
+// applyAccountRemoved clears the mark of a repository whose key is no longer declared.
+func (s *Service) applyAccountRemoved(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, row q.Repository, f q.UpstreamRepository,
+	res *UpstreamAccountsResult,
+) error {
+	if !f.AccountConfiguredAt.Valid {
+		return nil
+	}
+	if err := s.writeConfiguredAccount(ctx, tx, c, row.Key, ReasonConfigurationRemoved, AuthNone); err != nil {
+		return err
+	}
+	if err := qs.ClearUpstreamAccountConfigured(ctx, row.ID); err != nil {
+		return err
+	}
+	res.Removed = append(res.Removed, row.Key)
+	return nil
 }
 
 // writeConfiguredAccount is one write of the apply: the stored account goes (authMode none, no username, no secret), and the write is

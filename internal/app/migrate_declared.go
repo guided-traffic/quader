@@ -133,6 +133,9 @@ func ReconcileUpstream(ctx context.Context, s *postgres.MigrationSession, change
 	log.Info("the well-known repositories of the project upstream reconciled with the catalog",
 		"created", res.Keys(wellknown.OpCreate), "written", res.Keys(wellknown.OpWrite), "retired", res.Keys(wellknown.OpRetire),
 		"removed", res.Keys(wellknown.OpRemove), "declared_again", res.Keys(wellknown.OpUnretire), "override_cleared", res.Keys(wellknown.OpClearOverride))
+	if len(res.Deferred) > 0 {
+		log.Info("well-known repositories changed while the reconcile ran; the next quader migrate brings them in step", "repositories", res.Deferred)
+	}
 	return applyUpstreamAccounts(ctx, s, svc, cfg, log)
 }
 

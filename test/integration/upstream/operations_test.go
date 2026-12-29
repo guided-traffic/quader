@@ -362,6 +362,10 @@ func TestR_REPO_073_TheOperationsOfTheWellKnownRepositories(t *testing.T) {
 		f := f.at(t)
 		startingCeiling(t, f)
 	})
+	t.Run("R-REPO-067 the reconcile plans again under the lock of the row it writes", func(t *testing.T) {
+		f := f.at(t)
+		planUnderLocks(t, f)
+	})
 	t.Run("R-REPO-075 clamav has no state, no address and no account", func(t *testing.T) {
 		f := f.at(t)
 		wantStatus(t, f.do(f.admin, "PUT", items+"/clamav/state", map[string]any{"state": "on"}), 409, "managed_by_product")

@@ -199,7 +199,7 @@ func (u *upstreamStore) Write(ctx context.Context, decl wellknown.Declaration, w
 	return qs.SetUpstreamAccountRemoved(ctx, st.Repository.NumericID())
 }
 
-// Lock implements wellknown.Store: the rows the plan writes, in id order (lockUpstreamRows).
+// Lock implements wellknown.Store: the rows the first plan writes, in id order (lockUpstreamRows).
 func (u *upstreamStore) Lock(ctx context.Context, keys []string) error {
 	return lockUpstreamRows(ctx, u.tx, keys)
 }

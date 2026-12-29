@@ -60,8 +60,24 @@ its key, unless its repositories are removed instead: then a migration marks the
 `app.DeclaredState` ends with `ReconcileUpstream` ([migrate_declared.go](../../internal/app/migrate_declared.go)): after the role bindings
 and the CI issuers, in one transaction of the migration session, a repository service over the session (the actor `system:catalog`),
 the change log, the cache invalidation of a remote whose upstream moved, and the two declared kinds it enqueues with `jobs.EnqueueTx`
-(`migrateJobs`; no registry, no handler). `wellknown.Reconcile` reads
-the project's rows through `Service.UpstreamStore(tx)` ([upstream_store.go](../../internal/repository/upstream_store.go)), plans and writes:
+(`migrateJobs`; no registry, no handler). `wellknown.Reconcile` reads and writes
+the project's rows through `Service.UpstreamStore(tx)` ([upstream_store.go](../../internal/repository/upstream_store.go)), in this order
+([Q-REPO-93830](../spec/repositories-and-proxy.md#q-repo-93830--the-reconcile-plans-again-under-the-locks-of-the-rows-it-writes)):
+
+```mermaid
+flowchart LR
+  A["Stored, Plan"] -->|"rows to write"| B["Lock: those rows,<br/>one or several, in id order"]
+  B --> C["Stored, Plan again"]
+  C -->|"row held, or a creation"| D["apply"]
+  C -->|"row not held"| E["Result.Deferred:<br/>logged, the next run"]
+  A -->|"only creations, or no step"| D
+```
+
+`Lock` is called once: the row of a step only the second plan has is not locked, since `lockRows` takes its rows in one round in id order,
+as a first publish shares them (Q-ARCH-1118), and a second round would leave that order. Beyond
+the held rows `apply` locks what a step's own write takes: a creation what a create does, a removal what a delete does (`lockForDelete`). The
+session's transaction is `READ COMMITTED`, so the second `Stored` reads what
+was committed before the locks were granted. The steps:
 
 | Step | `Plan` | `Store` |
 |---|---|---|
@@ -138,8 +154,9 @@ account takes a value only (`valueOnly`, Q-REPO-487).
 
 **An account from the configuration** (R-REPO-077, [upstream_accounts.go](../../internal/repository/upstream_accounts.go)). `quader migrate`
 runs `applyUpstreamAccounts` ([migrate_declared.go](../../internal/app/migrate_declared.go)) after the reconcile: `ApplyUpstreamAccounts` checks
-every declared key first (a remote repository of the project, or the run fails naming it), then writes each declared repository whose row is
-not marked or that still stores an account, and each marked one whose key is gone, through `updateTx` with `Caller.product.account` set: the
+every declared key first (a remote repository of the project, or the run fails naming it), locks each declared repository whose row is
+not marked or that still stores an account, and each marked one whose key is gone (`accountsToWrite`, `lockUpstreamRows`), reads them again and
+writes those for which that still holds through `updateTx` with `Caller.product.account` set: the
 write raises `config_version`, records `account: {source, authMode}` and calls `OnUpstreamChanged` even where the document stays. The mark is
 `upstream_repository.account_configured_at` (migration 00125). At use the replica's own `ConfiguredAccounts` decide: the item
 (`source: configuration` and the files' state, read with `Options.ReadFile`), the refusals (`declaredAccount`: the replica's entry or the
@@ -174,7 +191,7 @@ decision, so the answer is the same for every caller; `/v2/_catalog` lists nothi
 
 | Test | Tier | Time | Data |
 |---|---|---|---|
-| `TestR_REPO_066_…`, `TestReservedKeysAreTheCatalogs`, `TestR_REPO_068_TheStateIsDerivedFromWhatIsStored`, `TestR_REPO_067_ThePlanOfTheReconcile` ([internal/wellknown](../../internal/wellknown/)) | unit | under 1 s | none |
+| `TestR_REPO_066_…`, `TestReservedKeysAreTheCatalogs`, `TestR_REPO_068_TheStateIsDerivedFromWhatIsStored`, `TestR_REPO_067_ThePlanOfTheReconcile`, `TestR_REPO_067_TheReconcilePlansAgainUnderItsLocks` ([internal/wellknown](../../internal/wellknown/)) | unit | under 1 s | none |
 | `TestR_REPO_062_APresetsIDIsARepositoryKeyOfTheProjectUpstream` ([catalog_test.go](../../internal/formats/catalog/catalog_test.go)) | unit | under 1 s | none |
 | `TestR_REPO_062_TheArchiveKeys` ([archivekeys_test.go](../../internal/formats/deb/archivekeys_test.go)) | unit | under 1 s | the keys in the binary |
 | `TestR_REPO_068_ARepositoryOfUpstreamCarriesItsKindAndState`, `TestR_REPO_069_AMergePatchOfAWellKnownRepositoryChangesOnlyTheNarrowingSettings`, `TestR_REPO_062_ARemoteOfAPresetsURLTakesTheSettingsThePresetCarries`, `TestR_REPO_070_TheCachePeriodOfScannerTrivyIsTheProducts`, `TestR_REPO_073_TheRefusalsOfTheAddressNameTheMembersOfTheBody` ([internal/repository](../../internal/repository/)) | unit | under 1 s | none |

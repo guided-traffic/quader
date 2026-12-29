@@ -626,12 +626,13 @@ func (s *Service) SwitchOnAllUpstreamTx(ctx context.Context, tx meta.Tx, c Calle
 	return out, c.product.bulkID, nil
 }
 
-// lockUpstreamRows locks the repositories of the project upstream that keys name, their settings and then their rows in id order
-// (lockRows), after the project FOR SHARE, before a transaction writes several of them (a bulk operation, the reconcile): the pre-commit
+// lockUpstreamRows locks the repositories of the project upstream that keys name, one or several, their settings and then their rows in id
+// order (lockRows), after the project FOR SHARE. It serves a transaction that writes several of them (a bulk operation): the pre-commit
 // step of a first publish shares the settings of the remote members in id order, and writes that took them in key order could hold one
-// the step waits for while waiting for one it holds (Q-ARCH-1118). Each write takes its locks again, held by then.
+// the step waits for while waiting for one it holds (Q-ARCH-1118). It serves one that decides by what is stored too (the reconcile, the
+// accounts of quader migrate, Q-REPO-93830): what it reads after the call stands to its end. Each write takes its locks again, held by then.
 func lockUpstreamRows(ctx context.Context, tx meta.Tx, keys []string) error {
-	if len(keys) < 2 {
+	if len(keys) == 0 {
 		return nil
 	}
 	qs, err := queries(tx)

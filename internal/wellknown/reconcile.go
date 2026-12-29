@@ -69,8 +69,8 @@ type Write struct {
 type Store interface {
 	// Stored lists the repositories of the project upstream.
 	Stored(ctx context.Context) ([]Stored, error)
-	// Lock takes the stored repositories of keys for writing, in the one order every transaction that writes several repositories
-	// keeps, before the plan's first write (Q-ARCH-1118).
+	// Lock takes the stored repositories of keys for writing, one or several, in the one order every transaction that writes several
+	// repositories keeps (Q-ARCH-1118), before the first write. The caller reads Stored again after it and decides from that.
 	Lock(ctx context.Context, keys []string) error
 	// Create creates a missing repository with its row (step 1) and records repository.created.
 	Create(ctx context.Context, d Declaration) error
@@ -113,6 +113,8 @@ type Step struct {
 // Result is what a reconcile did, by step; the keys in the order of the plan.
 type Result struct {
 	Steps []Step
+	// Deferred names the repositories the plan under the locks has a step for and the run did not lock: the next run takes it.
+	Deferred []string
 }
 
 // Keys returns the keys of the steps of one op.
@@ -126,31 +128,53 @@ func (r Result) Keys(op Op) []string {
 	return out
 }
 
-// Reconcile applies the plan of decls against what s holds. A plan that cannot be applied (step 6) writes nothing.
+// Reconcile brings what s holds in step with decls. It plans, locks the stored repositories the plan writes, reads and plans again under
+// the locks, and applies the second plan to the rows it holds (Q-REPO-93830). A step of the second plan for a stored repository that is
+// not held is left to the next run and named in Result.Deferred: locking it now would take a row out of the order of Lock. A plan that
+// only creates locks nothing and is applied as it is. A plan that cannot be applied (step 6) writes nothing.
 func Reconcile(ctx context.Context, s Store, decls []Declaration) (Result, error) {
-	stored, err := s.Stored(ctx)
+	steps, err := planStored(ctx, s, decls)
 	if err != nil {
 		return Result{}, err
 	}
-	steps, err := Plan(decls, stored)
-	if err != nil {
-		return Result{}, err
-	}
-	var held []string
-	for _, st := range steps {
-		if st.Op != OpCreate && !slices.Contains(held, st.Key) {
-			held = append(held, st.Key)
+	var res Result
+	if held := storedKeys(steps); len(held) > 0 {
+		if err := s.Lock(ctx, held); err != nil {
+			return Result{}, fmt.Errorf("wellknown: lock: %w", err)
 		}
-	}
-	if err := s.Lock(ctx, held); err != nil {
-		return Result{}, fmt.Errorf("wellknown: lock: %w", err)
+		if steps, err = planStored(ctx, s, decls); err != nil {
+			return Result{}, err
+		}
+		res.Deferred = slices.DeleteFunc(storedKeys(steps), func(key string) bool { return slices.Contains(held, key) })
+		steps = slices.DeleteFunc(steps, func(st Step) bool { return slices.Contains(res.Deferred, st.Key) })
 	}
 	for _, st := range steps {
 		if err := apply(ctx, s, st); err != nil {
 			return Result{}, fmt.Errorf("wellknown: %s %s: %w", st.Op, st.Key, err)
 		}
 	}
-	return Result{Steps: steps}, nil
+	res.Steps = steps
+	return res, nil
+}
+
+// planStored plans decls against what s holds now.
+func planStored(ctx context.Context, s Store, decls []Declaration) ([]Step, error) {
+	stored, err := s.Stored(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return Plan(decls, stored)
+}
+
+// storedKeys are the keys of the stored repositories steps write, each once in the order of the plan; a repository to create has no row yet.
+func storedKeys(steps []Step) []string {
+	var out []string
+	for _, st := range steps {
+		if st.Op != OpCreate && !slices.Contains(out, st.Key) {
+			out = append(out, st.Key)
+		}
+	}
+	return out
 }
 
 func apply(ctx context.Context, s Store, st Step) error {
