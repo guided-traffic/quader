@@ -538,13 +538,19 @@ func (*Format) storedIndex(ctx context.Context, rq *formats.Request, subdir stri
 	if doc.Status.Negative || doc.Bytes == nil {
 		return nil, false, nil
 	}
-	ix, err := formats.LoadReading(ctx, rq.Host.Readings(), readingKey(readingShardIndex, subdir, doc.Digest), func(ctx context.Context) (*remoteIndex, int64, error) {
+	ix, err := keptIndex(ctx, rq.Host.Readings(), subdir, doc.Digest, doc.Size, doc.Bytes)
+	return ix, err == nil, err
+}
+
+// keptIndex is the replica's reading of a subdir's stored shard index of the digest, read from its bytes where none is kept.
+func keptIndex(ctx context.Context, c formats.ReadingCache, subdir string, digest [32]byte, size int64, body func(context.Context) ([]byte, error)) (*remoteIndex, error) {
+	return formats.LoadReading(ctx, c, readingKey(readingShardIndex, subdir, digest), func(ctx context.Context) (*remoteIndex, int64, error) {
 		work := workmem.NewMeter(ctx, classicChargeStep)
 		defer work.Release()
-		if err := work.Add(doc.Size); err != nil {
+		if err := work.Add(size); err != nil {
 			return nil, 0, err
 		}
-		b, err := doc.Bytes(ctx)
+		b, err := body(ctx)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -555,10 +561,6 @@ func (*Format) storedIndex(ctx context.Context, rq *formats.Request, subdir stri
 		ix := &remoteIndex{shards: read.Shards, base: read.Info.BaseURL, shardsBase: read.Info.ShardsBaseURL}
 		return ix, ix.bytes(), nil
 	})
-	if err != nil {
-		return nil, false, err
-	}
-	return ix, true, nil
 }
 
 // fetchFor reads what the stored indexes say of a shard or a package file that is not stored (R-CONDA-012, R-CONDA-014): a shard's

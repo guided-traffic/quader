@@ -9075,3 +9075,15 @@ Q-UI-59601). Measured on the development machine (`darwin/arm64`) with other wor
 
 No screen, no picture and no client is added. With 25 formats a picture still costs 0.64 ms; the check grows only with the number of
 pictures, as every layout check does.
+
+## 479. What asking the upstream at a first Conda publish adds (GAP-20, 2026-12-29)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conda` | `TestR_CONDA_016_AnUploadsSubdirWithoutAStoredIndexIsUnread` | under 0.01 s | three indexes of under a kilobyte in memory | none measurable |
+| Integration, `condavirtual` | one subtest of `TestR_CONDA_017_AVirtualRepositoryTakesEachNameFromOneMember`: three uploads | 0.3 s | four packages of 600 to 900 bytes | `integration`: under 1 s |
+
+No client and no end-to-end case. With 25 formats nothing grows: the fetch of an index beside a published path is tested once
+([section 455](#455-what-asking-the-upstream-at-a-first-alpine-and-cargo-publish-adds-gap-20-2026-12-28)); a format adds the paths it names.

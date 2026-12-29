@@ -2768,7 +2768,7 @@ Subject: a local repository that a virtual shares with an online CRAN remote who
 source index. **Live**, accepted: the job `cran-remote-index` fails, the check stays unknown, and the first upload of a name by a member
 without **manage** is `503 shadow_check_unavailable` until the upstream answers; a member with **manage** passes. The upstream may list
 the name the moment it is back, so "not served" would let the upload shadow it, the dependency confusion the check exists to stop
-(R-REPO-048: an unreachable upstream fails closed). conda answers "not served" here (H-4110); CRAN does not. An offline remote is not
+(R-REPO-048: an unreachable upstream fails closed). An offline remote is not
 affected: it serves only what it stores (Q-CRAN-77).
 
 ### H-4571 · The connection test fetches one package file

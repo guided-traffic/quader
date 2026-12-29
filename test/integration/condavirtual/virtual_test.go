@@ -12,6 +12,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats/conda/condatest"
 	"github.com/guided-traffic/quader/test/condastub"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // The packages: what the stub's channel serves, and what the test publishes into the local member through the virtual repository.
@@ -22,6 +23,7 @@ var (
 	upBin     = condatest.Spec{Name: "acme-bin", Version: "1.0", Build: "h0_0", Subdir: "linux-64"}
 	upOther   = condatest.Spec{Name: "acme-other", Version: "1.0", Build: "py_0", Noarch: "python"}
 	upClaimed = condatest.Spec{Name: claimed, Version: "1.0", Build: "py_0", Noarch: "python"}
+	upWin     = condatest.Spec{Name: "acme-win", Version: "1.0", Build: "h0_0", Subdir: "win-64"}
 
 	// hello is the local member's acme-hello 1.0.0, other bytes than the stub's; tool its noarch acme-tool.
 	hello     = condatest.Spec{Name: "acme-hello", Version: "1.0.0", Build: "py_0", Noarch: "python", Data: "the local acme-hello"}
@@ -42,6 +44,8 @@ func path(s condatest.Spec) string {
 // TestR_CONDA_017_AVirtualRepositoryTakesEachNameFromOneMember: one stack, a local member and a remote member of the stub, in steps that
 // build on each other (R-CONDA-017, R-CONDA-019, R-CONDA-016).
 //
+//   - Before anybody read the remote member: dave's first upload of a name its upstream lists in the upload's subdir is refused, the
+//     index fetched for the check; the next upload into that subdir asks nothing; a subdir the upstream lacks costs a request per index.
 //   - Uploads through the virtual repository land in its deploy target, the local member: acme-hello, which the remote serves too, past
 //     the shadowing check of a holder of manage, and a noarch acme-tool, of which the remote serves a linux-64 build (R-CONDA-019).
 //   - The noarch shard index lists acme-hello with the local member's shard and not the remote's, the remote's acme-other, and not
@@ -53,11 +57,40 @@ func path(s condatest.Spec) string {
 //   - dave, who may deploy and holds no manage: his first publish of acme-other through the virtual repository is refused, the remote
 //     serves the name (R-REPO-048, R-CONDA-016); his first publish of a name no member serves is taken and listed by the next index.
 //
-// Integration, area condavirtual, nine packages of 600 to 900 bytes, about three seconds with the stack's start.
+// Integration, area condavirtual, thirteen packages of 600 to 900 bytes, about three seconds with the stack's start.
 func TestR_CONDA_017_AVirtualRepositoryTakesEachNameFromOneMember(t *testing.T) {
 	e := newEnv(t)
-	e.stub.SetChannel(channel, condastub.Options{CDN: true}, upHello10, upHello11, upTool, upBin, upOther, upClaimed)
+	e.stub.SetChannel(channel, condastub.Options{CDN: true}, upHello10, upHello11, upTool, upBin, upOther, upClaimed, upWin)
 	up := e.stub.Channel(channel)
+
+	t.Run("R-CONDA-016 R-REPO-048 a first upload is compared with the upstream's index of its subdir", func(t *testing.T) {
+		e := e.at(t)
+		upload := func(subdir, name string) testenv.Answer {
+			s := condatest.Spec{Name: name, Version: "2.0", Build: "h1_0", Subdir: subdir}
+			return e.send(http.MethodPut, all, path(s), e.dave, condatest.Build(s))
+		}
+		index := func(subdir, file string) int {
+			return e.stub.Counts().Requests(http.MethodGet, "/"+channel+"/"+subdir+"/"+file)
+		}
+		e.stub.Reset()
+		if a := upload("win-64", upWin.Name); a.Status != http.StatusForbidden || a.Code(t) != "shadows_remote_package" {
+			t.Errorf("a name the upstream lists in a subdir nobody read: %d %.300s, want 403 shadows_remote_package", a.Status, a.Body)
+		}
+		if a := upload("win-64", "acme-house"); a.Status != http.StatusCreated {
+			t.Errorf("a name the subdir's index does not list: %d %.300s, want 201", a.Status, a.Body)
+		}
+		if n := index("win-64", "repodata_shards.msgpack.zst"); n != 2 || e.stub.Counts().Total() != 2 {
+			t.Errorf("%d requests for the index of %d in all, want its probe and its fetch, once for both uploads", n, e.stub.Counts().Total())
+		}
+		e.stub.Reset()
+		if a := upload("osx-64", "acme-house-tools"); a.Status != http.StatusCreated {
+			t.Errorf("a name of a subdir the upstream lacks: %d %.300s, want 201", a.Status, a.Body)
+		}
+		if n := e.stub.Counts(); n.Total() != 3 || index("osx-64", "repodata_shards.msgpack.zst") != 1 ||
+			index("osx-64", "repodata.json.zst") != 1 || index("osx-64", "repodata.json") != 1 {
+			t.Errorf("%+v, want one probe of each of the subdir's indexes", n.Entries)
+		}
+	})
 
 	t.Run("R-CONDA-019 an upload through the virtual repository lands in its deploy target", func(t *testing.T) {
 		e := e.at(t)

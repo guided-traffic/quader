@@ -44,6 +44,10 @@ repository's page does the same: it asks for the file and its **Subdir** (`noarc
 A version's summary, license and links are those of the file published last. When that file is deleted, the version shows those of the file
 before it, and the deleted file's again once it is restored from the trash.
 
+The first upload of a name is compared with the package lists of the remote members that stand beside the repository in a virtual one.
+Where such a remote stored no list of the upload's subdir, Quader fetches it from the upstream. A list of another subdir counts only once
+somebody has read it.
+
 ## Create a repository
 
 **New Conda repository** asks the class and the key. A key cannot be one of conda's subdirs (`noarch`, `linux-64` …): conda would read the
@@ -97,6 +101,8 @@ lists every code.
 | `conda_invalid_package` | the file is no conda package, an entry lies below a link, or its `index.json` contradicts its path or holds a member that clients cannot read; or reading it took longer than 30 s, a limit of Quader's own: the same file may pass later. The answer names it |
 | `conda_file_exists` | the channel holds this file name with other bytes: publish a new build number |
 | `conda_name_full` | the package's list in this subdir is as large as Quader reads one: delete builds nobody needs, by hand or with a cleanup rule. The limit is Quader's own |
+| `shadows_remote_package` | a remote member of a virtual repository serves this name: one who may manage the repository uploads it first |
+| `shadow_check_unavailable` | the upstream did not answer within 10 seconds, or Quader refuses its package list: upload again later, or have one who may manage the repository do it |
 | `upstream_error` (502) with "names a place of its own for its files" | the channel's index sends clients to another address for its packages, past Quader, so it is not kept; the answer names the member. A channel that offers wheels by address is one. If the address itself serves a channel, a remote can point there |
 | `unavailable` (503) with "hold more package names or records than Quader merges into one" | the members of a virtual repository hold too many packages in this subdir together: take a member out, or delete packages nobody needs from a local one. The limit is Quader's own |
 | `upstream_integrity_mismatch` | the upstream sent a file whose `sha256` or size is not its record's; nothing was kept |

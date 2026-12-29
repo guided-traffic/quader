@@ -123,7 +123,7 @@ Names for a mirror: `discover.Lister.MirrorReach`, what the lines of its scope r
 | `clamav` | – |
 | `composer` | the status of the package document |
 | `conan` | a probe document of its own (`ShadowProber`) |
-| `conda` | the rows of the remote's indexes |
+| `conda` | the rows of the remote's indexes; with no index of the written directory stored, the upstream's (`NameIndexer`) |
 | `cran` | the rows of the remote's indexes |
 | `pub` | the status of the package document |
 | `deb` | the rows of the remote's indexes |

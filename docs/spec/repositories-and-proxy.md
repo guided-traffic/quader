@@ -2092,7 +2092,7 @@ with a package document waits for its one probe. A scope still unread after that
 stores no index is "not served" and queues no fill. Debian and RPM keep a stored index that is not parsed yet undetermined until its
 parse, which needs no upstream ([formats/debian.md](formats/debian.md) Q-DEB-300, [formats/rpm.md](formats/rpm.md) Q-RPM-200).
 
-A format whose indexes stand beside the packages, one set per directory, names those of the published path (`NameIndexer`, apk,
+A format whose indexes stand beside the packages, one set per directory, names those of the published path (`NameIndexer`, apk and Conda,
 [ADR-940](../decisions.md#adr-940--a-name-server-names-the-indexes-beside-a-published-path)). Where R stores none of them the check asks
 the upstream itself, within the same 10 s: step 5's probe of each in turn, which stores nothing and reads no negative entry; the first that
 is there is fetched and stored through R as the system's fill, with R's verification, bounds and charges, and the rows are read again. Not

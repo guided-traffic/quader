@@ -18,7 +18,8 @@ import (
 
 // TestR_CONDA_017_ACallerWhoReadsSomeNamesIsServedThoseNamesOfEveryMember: a virtual repository serves a caller whose read of its members
 // depends on the name what each member serves that caller directly (R-CONDA-017, R-CONDA-015, R-CONDA-010), on its own stack, whose remote
-// member has stored nothing yet.
+// member has stored nothing yet: the local member claims its two names before their upload, as the upload would, so that the shadowing check
+// asks the remote member for no index (R-REPO-048).
 //
 //   - loner, who reads the local member whole and nothing of the remote member, is served the local member's names; the remote member takes
 //     no part and asks its upstream nothing.
@@ -28,7 +29,12 @@ import (
 //
 // Integration, area condavirtual, eight packages of 600 to 900 bytes, about two seconds with the stack's start.
 func TestR_CONDA_017_ACallerWhoReadsSomeNamesIsServedThoseNamesOfEveryMember(t *testing.T) {
-	e := newEnv(t)
+	e := newEnv(t, func(st *testenv.Stack) {
+		for _, s := range []condatest.Spec{hello, tool} {
+			st.Exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope) SELECT id, $2, 'manual', 'members' FROM repositories WHERE key = $1`,
+				local, s.Name)
+		}
+	})
 	e.stub.SetChannel(channel, condastub.Options{CDN: true}, upHello10, upHello11, upTool, upBin, upOther, upClaimed)
 	up := e.stub.Channel(channel)
 	for _, s := range []condatest.Spec{hello, tool} {
