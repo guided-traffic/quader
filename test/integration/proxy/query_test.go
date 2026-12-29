@@ -388,7 +388,7 @@ func TestR_ARCH_013_QueryMeetsTheCircuitAndClassifiesLikeAFetch(t *testing.T) {
 type bearerSource struct{ ring *secrets.KeyRing }
 
 // newBearer is a bearerSource with a key ring of its own.
-func newBearer(t testing.TB) bearerSource {
+func newBearer(t testing.TB) *bearerSource {
 	t.Helper()
 	p := filepath.Join(t.TempDir(), "k1.key")
 	if err := os.WriteFile(p, []byte(base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{7}, 32))), 0o600); err != nil {
@@ -398,10 +398,10 @@ func newBearer(t testing.TB) bearerSource {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return bearerSource{ring: ring}
+	return &bearerSource{ring: ring}
 }
 
-func (b bearerSource) Secrets(_ context.Context, id int64) ([]repository.StoredSecret, error) {
+func (b *bearerSource) rows(id int64) ([]repository.StoredSecret, error) {
 	sealed, err := repository.SealSecret(b.ring, id, "/remote/password", observability.Secret("s3cret"))
 	if err != nil {
 		return nil, err
@@ -540,8 +540,9 @@ func TestR_ARCH_013_AChangeOfTheRepositoryFlushesItsCopies(t *testing.T) {
 	}
 
 	t.Run("a new configuration version is another key", func(t *testing.T) {
-		next := rem
-		next.Repo.Version++
+		e := e.at(t)
+		e.exec("UPDATE repositories SET config_version = config_version + 1 WHERE key = 'q-flush'")
+		next := e.lookup("q-flush")
 		if got, err := r.query(next, "search", url.Values{"q": {"x"}}, time.Hour); err != nil || got.Cached {
 			t.Fatalf("%+v %v", got, err)
 		}

@@ -67,7 +67,8 @@ func (w *Window) Size() int { return w.th.Window() }
 
 // Do sends one request through the window, as a pass does (pass.call): it waits while a wait is in force and while the window is
 // full, sends the request again after a rate-limit answer (with the window halved), after a *WaitError and, after PreemptRetry,
-// when a client pre-empted it, and returns every other error as it is. A wait longer than LongWait ends the run: Do returns a
+// when a client pre-empted it, and returns every other error as it is; one of [ErrRepositoryChanged] was not sent and counts as no
+// failure. A wait longer than LongWait ends the run: Do returns a
 // *DeferredError, and every later call returns it too.
 func (w *Window) Do(ctx context.Context, fn func(context.Context) error) error {
 	for {
@@ -87,7 +88,7 @@ func (w *Window) Do(ctx context.Context, fn func(context.Context) error) error {
 			w.th.success(tk)
 			return nil
 		}
-		if ctx.Err() != nil || errors.Is(err, ErrShuttingDown) {
+		if ctx.Err() != nil || errors.Is(err, ErrShuttingDown) || errors.Is(err, ErrRepositoryChanged) {
 			w.th.abandoned(tk)
 			return err
 		}

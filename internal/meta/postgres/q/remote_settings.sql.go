@@ -158,6 +158,49 @@ func (q *Queries) RepositorySecretTimes(ctx context.Context, repoID int64) ([]Re
 	return items, nil
 }
 
+const storedRepositorySecrets = `-- name: StoredRepositorySecrets :many
+SELECT r.config_version, COALESCE(s.field, '')::text AS field, COALESCE(s.sealed, '')::text AS sealed,
+       COALESCE(s.secret_ref::text, '')::text AS secret_ref
+  FROM repositories r
+  LEFT JOIN repository_secrets s ON s.repo_id = r.id
+ WHERE r.id = $1::bigint
+ ORDER BY field
+`
+
+type StoredRepositorySecretsRow struct {
+	ConfigVersion int64
+	Field         string
+	Sealed        string
+	SecretRef     string
+}
+
+// The configuration version of a repository with its stored secret fields, in one statement, so that the version says which configuration
+// the fields belong to (R-REPO-033, Q-REPO-8400). A repository without a secret is one row with the empty field; no row is no repository.
+func (q *Queries) StoredRepositorySecrets(ctx context.Context, repoID int64) ([]StoredRepositorySecretsRow, error) {
+	rows, err := q.db.Query(ctx, storedRepositorySecrets, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []StoredRepositorySecretsRow{}
+	for rows.Next() {
+		var i StoredRepositorySecretsRow
+		if err := rows.Scan(
+			&i.ConfigVersion,
+			&i.Field,
+			&i.Sealed,
+			&i.SecretRef,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateSealedRepositorySecret = `-- name: UpdateSealedRepositorySecret :exec
 UPDATE repository_secrets
    SET sealed = $1::text

@@ -278,3 +278,11 @@ func secretUnavailable(repo string, cause error) *errs.Error {
 		"The upstream credential of the repository "+repo+" cannot be unsealed or resolved on this replica.",
 		errs.WithCause(cause))
 }
+
+// versionNotStored is the 503 of a repository that is held in another configuration version than the stored one, or that is not stored any
+// more (Q-REPO-8400): the request sent again reads the repository again.
+func versionNotStored(repo string) *errs.Error {
+	return errs.E(errs.Unavailable, errs.CodeUnavailable,
+		"The configuration of the repository "+repo+" changed while the request ran; send the request again.",
+		errs.WithRetryAfter(time.Second), errs.WithCause(ErrVersionNotStored))
+}

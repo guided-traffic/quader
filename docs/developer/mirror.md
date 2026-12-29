@@ -209,6 +209,7 @@ PostgreSQL through `mirror.Store`.
 | `complete`, `partial` | discovery ended and no name is left to take (`partial`: a package was left after three attempts, or the pending table was full of such names) | cleared; `last_complete_pass_at` is set; the cursor (only if discovery ended), `last_full_pass_at` and the fingerprint advance; failures reset; the bound clears | start + `intervalSeconds`, or now | `mirror.pass_completed` | `complete`, `partial` |
 | `bound_reached` | an artifact would cross `maxBytes`, or the bound still holds at the start | cleared; the pending names stay; the cursor advances only if discovery had ended | as above | `mirror.pass_completed`, `mirror.bound_reached` once per transition | `bound_reached` |
 | `stopped` (pause, disabled) | before a package | kept | now | `mirror.pass_completed` | `stopped` |
+| `stopped` (`reason: configuration_changed`) | the attempt cannot go on with the stored version ([below](#a-repository-that-changes-during-a-run)) | kept | now | `mirror.pass_completed` | `stopped` |
 | `stopped` (mode change) | before a package | cleared, the pending names deleted | now | `mirror.pass_completed` | `stopped` |
 | `offline` | offline mode or the global switch | kept | now + `min(intervalSeconds, 5 min)` | `mirror.pass_completed` | `offline` |
 | deferred | a rate-limit wait over 300 s | kept; `rate_limited_until` | the end of the wait | (`mirror.rate_limited`) | `deferred` |
@@ -267,7 +268,7 @@ The next attempt of a stopped pass runs the step again: no page of names is stor
 - **The job results**: `{"outcome", "kind", "method", "packages", "packagesFailed", "itemsStored", "bytesStored",
   "discoveryComplete", "versionsSkipped"}` for an end (`versionsSkipped`: the versions the attempt's plans named in `Plan.Skipped`, each
   also logged with its `reason` and `detail`), `{"deferred": "rate_limited", "until": <RFC 3339>}` for a long wait,
-  `{"outcome": "stopped", "reason": "fence_lost"}`, `{"skipped": "repository_gone" | "not_mirror" | "paused"}` for a job that
+  `{"outcome": "stopped", "reason": "fence_lost"}`, the fields of an end with `"reason": "configuration_changed"`, `{"skipped": "repository_gone" | "not_mirror" | "paused"}` for a job that
   started nothing (`invalid_document` and `rate_limited` are new); the dispatch's `{"repositories", "enqueued"}`. A failed attempt ends the job with the error
   `mirror pass failed (<code>): <message>`.
 - **The codes of a failure** (`last_error_code`): `discovery_unavailable`, `discovery_failed`, `discovery_stalled`,
@@ -528,6 +529,7 @@ behind it. Specified in R-REPO-054, R-REPO-055 and R-REPO-057; the decisions are
 | `not_cached_offline` (the repository is offline, or the global offline switch cut the item's fetch, Q-REPO-606) | the error as it is | any error while the repository or the installation is offline ends the attempt `offline` (`pass.call`): the package stays pending, no failure is counted |
 | `shutting_down` (the shutdown cancelled the request) | wraps `mirror.ErrShuttingDown` | stops, writes nothing |
 | a pre-emption | wraps `mirror.ErrPreempted` | fetches the item later |
+| `upstream.ErrVersionNotStored`: another version of the repository is stored than the one the request holds | wraps `mirror.ErrRepositoryChanged` | reads the repository again and repeats the request; no failure ([below](#a-repository-that-changes-during-a-run)) |
 | an open circuit, a refused spool admission | `*mirror.WaitError` | waits `After`, repeats |
 | a rate-limit answer (`RateLimitError`, with `HTTPStatus()`) | the error as it is | waits, halves the window |
 | any code whose cause is `errs.ErrUpstreamMoved` (the upstream has it under another name now, R-REPO-039) | `*mirror.PermanentError` | a failure of the item; the package fails |
@@ -535,6 +537,23 @@ behind it. Specified in R-REPO-054, R-REPO-055 and R-REPO-057; the decisions are
 | anything else | the error as it is | a failure of the item; where its class repeats on every attempt (`Failure.Recourse`: a bound, an answer the protocol does not allow, the account refused) the package fails at once, as above (Q-REPO-697) |
 
 A `*mirror.RefusedError` keeps the engine's error as its cause: read it with `errors.As`, not a type assertion.
+
+### A repository that changes during a run
+
+A `passUpstream` is of one version of the repository and never changes. Once that version is not the stored one and the change is applied on
+the replica, `Clients.For` has no client for it and builds none (Q-REPO-8400): the request is refused with `mirror.ErrRepositoryChanged`, and
+its holder reads the repository with `repository.ReadStored`, which asks the database where the replica's copy still has the version held, and
+goes on:
+
+| Holder | Goes on with | Ends |
+|---|---|---|
+| A pass (`pass.call`, `reread`, `applySnapshot`) | the repository, its settings, the admission and the upstream, replaced together; the request is repeated and takes them when it runs | as the snapshot check says (deleted, disabled, paused, offline, another mode); `haltChanged` when the same stored version is refused twice, or when the URL changed during the index step, whose addresses are the former URL's; past the index step the pass goes on with the names, the place and the plan it has (H-5217) |
+| A background run (`backgroundUpstream.do`) | the `passUpstream` of the stored version (`with`); documents the run validated stay current while the URL is the same | `errRunOver` for a repository that is gone, being deleted, disabled or no remote; a queue row is then `skipped` |
+
+A background request that names an address (`Get`, `Head`) is repeated only while the URL is the same. A step that reads addresses and asks
+for them runs in `fromStart`, which starts it again after a change of the URL; a step outside it fails at that request with the `503` and its
+job is retried; the run holds the stored version from then on, so a later request of the same step goes to the new URL (H-5217). A refusal is
+never answered with a stored document for a pass or a run (`metadataAnswer`).
 
 ### Background fetches outside a pass
 

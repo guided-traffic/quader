@@ -9420,3 +9420,20 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `repository` | two subtests of `TestR_REPO_048_FirstPublishMeetsAConfigurationChange`: a first publish during and before the enabling of a virtual repository | 0.3 s | two package rows | `integration` about 0.3 s |
 
 No client and no end-to-end case. With 25 formats nothing grows.
+
+## 504. What building a client only for the stored configuration version adds (SRF-CLIENTCREDVERSION-1, 2026-12-29)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/proxy/upstream` | `TestR_REPO_033_AClientIsBuiltOnlyForTheStoredVersion`: a remote with a stored secret, without one and with a declared account, against a store that answers another version, no row and the version held; the saved test's sentence | 0.04 s | none | none measurable |
+| Unit, `internal/proxy/upstream` | `TestR_REPO_033_ABuildAChangeOvertookIsNotKept`: a change of the repository, of another one, a second application, a deletion and a flush, each applied during a build | 0.01 s | none | none measurable |
+| Unit, `internal/proxy` | `TestR_REPO_033_ARunsRefusedReadIsNotAnsweredFromTheStore`, on `metadataAnswer` with a stored copy | 0.01 s | none | none measurable |
+| Unit, `internal/mirror` | `TestR_REPO_033_APassGoesOnWithTheStoredVersion`, on the fakes of the pass | under 0.01 s | none | none measurable |
+| Unit, `internal/formathost` | `TestR_REPO_033_ARunGoesOnWithTheStoredVersion`, on fakes | under 0.01 s | none | none measurable |
+| Integration, `repository` | `TestR_REPO_033_TheVersionIsReadWithTheSecrets`: the version beside the secrets after a create, a new value and the start of a deletion, and the read of the stored row on a replica that has not taken a change | 0.4 s | one repository, bytes | `integration` about 0.4 s |
+
+No client and no end-to-end case. With 25 formats nothing grows: no format's code is on the road.
+
+A build of a client costs one statement, also for a remote without a secret; a request that finds a kept client costs none.

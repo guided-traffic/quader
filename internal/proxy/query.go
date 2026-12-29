@@ -199,8 +199,9 @@ func (e *Engine) Query(ctx context.Context, rq QueryRequest) (*QueryResponse, er
 		if keep {
 			// Stored without the fill rule of R-ARCH-018: the key holds the configuration version
 			// this request read, so the answer is served only under the configuration it was
-			// fetched with, and a change of the area during the fetch, of this repository or of
-			// another, makes it stale for nobody (Q-NUGET-94).
+			// fetched with. A change of another repository leaves it as it is; an entry of an older
+			// version is not reached once the change is applied here, because a query asks for the
+			// client first, which is built only for the stored version (Q-NUGET-94, Q-REPO-8400).
 			e.queries.Set(key, ent)
 		}
 		return &ent.resp, nil

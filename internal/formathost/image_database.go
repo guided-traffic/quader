@@ -41,7 +41,7 @@ func (m *MirrorHost) ImageDatabaseUpstream(repo repository.Repository, jobID str
 		return nil, err
 	}
 	pu.fill = fillImageDatabase
-	return &backgroundUpstream{passUpstream: pu, win: mirror.NewWindow(nil, nil, share)}, nil
+	return newBackground(pu, mirror.NewWindow(nil, nil, share)), nil
 }
 
 // AdmitsName reports whether the repository's include and exclude patterns, its claims and the format's name rule admit an image name

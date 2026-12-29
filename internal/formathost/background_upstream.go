@@ -3,9 +3,13 @@ package formathost
 import (
 	"bytes"
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/url"
+	"sync"
+	"sync/atomic"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -13,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/mirror"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/proxy"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 type jobKey struct{}
@@ -72,24 +77,142 @@ func (h *Host) newBackgroundUpstream(ctx context.Context, ref formats.RepoRef, i
 	if err != nil {
 		return nil, err
 	}
-	return &backgroundUpstream{passUpstream: pu, win: mirror.NewWindow(nil, nil, share)}, nil
+	return newBackground(pu, mirror.NewWindow(nil, nil, share)), nil
 }
 
-// backgroundUpstream is a pass's upstream whose requests go through a window of the run's own.
+// backgroundUpstream is a pass's upstream whose requests go through a window of the run's own, and which goes on with the stored version of
+// the repository (Q-REPO-8400):
+//
+//	request ──▶ window ──▶ passUpstream of version n ──▶ mirror.ErrRepositoryChanged
+//	   ▲                                                        │ repository.ReadStored
+//	   └── once more, with the passUpstream of version n+1 ◀────┤ a remote that still runs
+//	                              the run's request ends with ◀──┘ gone, being deleted, disabled, no remote any more
+//
+// A request that names an address (Get, Head) is repeated only while the upstream's URL is the same: a caller read the address from the
+// one before. Its error stays mirror.ErrRepositoryChanged, and the caller starts again from the new Base ([backgroundUpstream.fromStart]).
 type backgroundUpstream struct {
-	*passUpstream
 	win *mirror.Window
+	// ends reports a repository the run would not have started with, beside those no run starts with; nil reports none.
+	ends func(repository.Repository) bool
+
+	cur atomic.Pointer[passUpstream]
+	mu  sync.Mutex // held while the repository is read again
+}
+
+func newBackground(u *passUpstream, w *mirror.Window) *backgroundUpstream {
+	b := &backgroundUpstream{win: w}
+	b.cur.Store(u)
+	return b
+}
+
+// now is the upstream of the version of the repository the run goes on with.
+func (b *backgroundUpstream) now() *passUpstream { return b.cur.Load() }
+
+// errRunOver is wrapped by the error of a request whose repository, read again, is one the run would not have started with.
+var errRunOver = errors.New("formathost: the repository of the run runs no more")
+
+// renewed is the upstream of the repository as it is stored now, for a request that was refused with held.
+func (b *backgroundUpstream) renewed(ctx context.Context, held *passUpstream) (*passUpstream, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if u := b.now(); u != held {
+		return u, nil // another request of the run read it already
+	}
+	if held.m.h.o.Repos == nil {
+		return held, nil
+	}
+	repo, err := repository.ReadStored(ctx, held.m.h.o.Repos, held.repo.NumericID(), held.repo.Version)
+	switch {
+	case errs.KindOf(err) == errs.NotFound:
+		return nil, fmt.Errorf("%w: %w", errRunOver, err)
+	case err != nil:
+		return nil, err
+	case repo.Lifecycle == repository.Deleting:
+		return nil, fmt.Errorf("%w: %w", errRunOver, errs.E(errs.NotFound, errs.CodeRepositoryNotFound, "The repository is being deleted."))
+	case repo.Disabled:
+		return nil, fmt.Errorf("%w: %w", errRunOver, errs.E(errs.NotFound, errs.CodeRepositoryDisabled, "The repository is disabled."))
+	case repo.Version == held.repo.Version:
+		return held, nil
+	}
+	u, err := held.with(repo)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", errRunOver, err)
+	}
+	if b.ends != nil && b.ends(repo) {
+		return nil, fmt.Errorf("%w: %w", errRunOver, errs.E(errs.Conflict, errs.CodeConflict, "The settings of the repository no longer allow the run."))
+	}
+	b.cur.Store(u)
+	return u, nil
+}
+
+// do sends one request of the run through the window with the upstream in force, and once more with that of the stored version for each
+// version it was refused for. addressed is a request for an address of the upstream.
+func (b *backgroundUpstream) do(ctx context.Context, addressed bool, fn func(context.Context, *passUpstream) error) error {
+	u, again := b.now(), false
+	for {
+		err := b.win.Do(ctx, func(c context.Context) error { return fn(c, u) })
+		if !errors.Is(err, mirror.ErrRepositoryChanged) || ctx.Err() != nil {
+			return err
+		}
+		n, rerr := b.renewed(ctx, u)
+		switch {
+		case rerr != nil:
+			return rerr
+		case addressed && !n.sameAddress(u):
+			return err
+		case n == u && again:
+			return err // the stored version is the one refused twice: nothing more to read
+		}
+		again, u = n == u, n
+	}
+}
+
+// fromStart runs a step that reads addresses of the upstream and asks for them, and runs it again from its start when the repository's
+// upstream URL was changed meanwhile, so that no step goes on with the addresses of the URL before.
+func (b *backgroundUpstream) fromStart(ctx context.Context, step func() error) error {
+	for {
+		began := b.now()
+		if err := step(); ctx.Err() != nil || b.now().sameAddress(began) {
+			return err
+		}
+	}
 }
 
 var (
-	_ discover.Upstream = (*backgroundUpstream)(nil)
-	_ discover.Bounded  = (*backgroundUpstream)(nil)
+	_ discover.Upstream       = (*backgroundUpstream)(nil)
+	_ discover.Bounded        = (*backgroundUpstream)(nil)
+	_ discover.Hosted         = (*backgroundUpstream)(nil)
+	_ discover.Delivering     = (*backgroundUpstream)(nil)
+	_ discover.RepositoryIDer = (*backgroundUpstream)(nil)
 )
+
+// Base implements [discover.Upstream].
+func (b *backgroundUpstream) Base() *url.URL { return b.now().Base() }
+
+// Settings implements [discover.Upstream].
+func (b *backgroundUpstream) Settings() json.RawMessage { return b.now().Settings() }
+
+// RepositoryID implements [discover.RepositoryIDer].
+func (b *backgroundUpstream) RepositoryID() int64 { return b.now().RepositoryID() }
+
+// Readings is the replica's reading cache ([formats.ReadingsOf]).
+func (b *backgroundUpstream) Readings() formats.ReadingCache { return b.now().Readings() }
+
+// ExtraHosts implements [discover.Hosted].
+func (b *backgroundUpstream) ExtraHosts() []string { return b.now().ExtraHosts() }
+
+// VersionBounds implements [discover.Bounded].
+func (b *backgroundUpstream) VersionBounds() discover.Bounds { return b.now().VersionBounds() }
+
+// Delivers implements [discover.Delivering].
+func (b *backgroundUpstream) Delivers(name, version string) bool {
+	return b.now().Delivers(name, version)
+}
 
 // Get implements [discover.Upstream] through the window.
 func (b *backgroundUpstream) Get(ctx context.Context, target *url.URL, accept string, max int64) (res *discover.Response, err error) {
-	err = b.win.Do(ctx, func(c context.Context) (e error) {
-		res, e = b.passUpstream.Get(c, target, accept, max)
+	err = b.do(ctx, true, func(c context.Context, u *passUpstream) (e error) {
+		res, e = u.Get(c, target, accept, max)
 		return e
 	})
 	return res, err
@@ -99,8 +222,8 @@ var _ discover.Header = (*backgroundUpstream)(nil)
 
 // Head implements [discover.Header] through the window.
 func (b *backgroundUpstream) Head(ctx context.Context, target *url.URL, accept string) (res *discover.Response, err error) {
-	err = b.win.Do(ctx, func(c context.Context) (e error) {
-		res, e = b.passUpstream.Head(c, target, accept)
+	err = b.do(ctx, true, func(c context.Context, u *passUpstream) (e error) {
+		res, e = u.Head(c, target, accept)
 		return e
 	})
 	return res, err
@@ -108,8 +231,8 @@ func (b *backgroundUpstream) Head(ctx context.Context, target *url.URL, accept s
 
 // Document implements [discover.Upstream] through the window.
 func (b *backgroundUpstream) Document(ctx context.Context, path, variant string) (doc []byte, found bool, err error) {
-	err = b.win.Do(ctx, func(c context.Context) (e error) {
-		doc, found, e = b.passUpstream.Document(c, path, variant)
+	err = b.do(ctx, false, func(c context.Context, u *passUpstream) (e error) {
+		doc, found, e = u.Document(c, path, variant)
 		return e
 	})
 	return doc, found, err
@@ -117,8 +240,8 @@ func (b *backgroundUpstream) Document(ctx context.Context, path, variant string)
 
 // Artifact implements [discover.Upstream] through the window.
 func (b *backgroundUpstream) Artifact(ctx context.Context, path string, max int64) (body []byte, found bool, err error) {
-	err = b.win.Do(ctx, func(c context.Context) (e error) {
-		body, found, e = b.passUpstream.Artifact(c, path, max)
+	err = b.do(ctx, false, func(c context.Context, u *passUpstream) (e error) {
+		body, found, e = u.Artifact(c, path, max)
 		return e
 	})
 	return body, found, err
@@ -128,8 +251,8 @@ var _ discover.Opening = (*backgroundUpstream)(nil)
 
 // Open implements [discover.Opening]: the fill goes through the window, the read of the stored bytes is no request.
 func (b *backgroundUpstream) Open(ctx context.Context, path string) (a discover.StoredArtifact, found bool, err error) {
-	err = b.win.Do(ctx, func(c context.Context) (e error) {
-		a, found, e = b.passUpstream.Open(c, path)
+	err = b.do(ctx, false, func(c context.Context, u *passUpstream) (e error) {
+		a, found, e = u.Open(c, path)
 		return e
 	})
 	return a, found, err
@@ -150,7 +273,7 @@ func (m *MirrorHost) BackgroundIgnoringYield(ctx context.Context, repoID int64) 
 // run's window (it takes no part of the upstream's budget). found is false when none is stored. It is an optional capability of the
 // upstream of a background run: a caller asserts it.
 func (b *backgroundUpstream) StoredDocument(ctx context.Context, path, variant string) ([]byte, bool, error) {
-	return b.stored(ctx, path, variant)
+	return b.now().stored(ctx, path, variant)
 }
 
 // The run of the job signature-fetch detects the documents it reads again (signatures.md R-SIG-026, formats/pypi.md R-PYPI-029's
@@ -169,24 +292,24 @@ func (b *backgroundUpstream) DetectedDocument(ctx context.Context, path, variant
 		body  []byte
 		found bool
 	)
-	err := b.win.Do(ctx, func(c context.Context) (e error) {
-		doc, body, found, e = b.document(c, path, variant)
+	err := b.do(ctx, false, func(c context.Context, u *passUpstream) (e error) {
+		doc, body, found, e = u.document(c, path, variant)
 		return e
 	})
 	if err != nil || !found || doc.Status.Stored {
 		return body, found, err
 	}
-	return body, true, b.detectAgain(ctx, path, variant, doc, body)
+	return body, true, b.now().detectAgain(ctx, path, variant, doc, body)
 }
 
 // DetectStored reads the stored document with no request and outside the run's window, and detects it again: the run of a remote
 // whose fetch is switched off asks the upstream nothing and still attaches what a client's read stored.
 func (b *backgroundUpstream) DetectStored(ctx context.Context, path, variant string) ([]byte, bool, error) {
-	doc, body, found, err := b.storedDocument(ctx, path, variant)
+	doc, body, found, err := b.now().storedDocument(ctx, path, variant)
 	if err != nil || !found {
 		return nil, false, err
 	}
-	return body, true, b.detectAgain(ctx, path, variant, doc, body)
+	return body, true, b.now().detectAgain(ctx, path, variant, doc, body)
 }
 
 // detectAgain records what a stored document carries, as its fill's hook did (adapter.DocumentStored), in a transaction of its own: a

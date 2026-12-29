@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net/url"
 	"sync"
 	"time"
 
@@ -30,6 +29,7 @@ const (
 	haltDeferred      // a rate-limit wait longer than LongWait: the job ends, the dispatch continues the pass
 	haltFatal         // an error of the pass itself or a lost fence
 	haltShutdown      // the host says the process is shutting down: the job is released, nothing is written
+	haltChanged       // the repository was changed so that the attempt cannot go on with it: the pass stays and is due at once
 )
 
 // counters are the counters of the pass in progress as the row holds them; skipped, the versions the plans left out, is the
@@ -50,10 +50,8 @@ type pass struct {
 
 	// What the pass uses, set up by prepare.
 	lister      discover.Lister
-	up          discover.Upstream
 	admits      func(string) bool
 	fingerprint []byte
-	host        string
 	th          *throttle
 	ceiling     int
 	bound       *byteBound
@@ -62,6 +60,7 @@ type pass struct {
 	mu         sync.Mutex
 	repo       repository.Repository
 	settings   repository.RemoteSettings
+	up         discover.Upstream // the upstream of repo, rebuilt with the admission
 	state      State
 	c          counters
 	kind       discover.PassKind
@@ -74,7 +73,8 @@ type pass struct {
 	rlEvent    bool
 	usedBytes  int64
 	reached    verdict // the bound that stopped the attempt
-	// admitVersion is the config version of the repository document the admission was built from; a newer snapshot rebuilds it.
+	// admitVersion is the config version of the repository document the admission and the upstream were built from; a newer snapshot
+	// rebuilds both.
 	admitVersion int64
 	// incomplete says that discovery stopped before its end, with the reason in the state's discovery note.
 	incomplete bool
@@ -175,9 +175,6 @@ func (e *Engine) begin(ctx context.Context, jobID string, a PassArgs, res Result
 	}
 	p.log = e.o.Log.With("component", "mirror", "repository", repo.Name, "job", jobID)
 	p.m.touch()
-	if u, err := url.Parse(rs.URL); err == nil {
-		p.host = u.Hostname()
-	}
 	return p, "", nil
 }
 
@@ -213,18 +210,26 @@ func (p *pass) prepare(ctx context.Context) error {
 	if !ok {
 		return &passError{code: CodeNotApplicable, err: fmt.Errorf("the %s format has no discovery", p.repo.Format)}
 	}
-	var err error
-	if p.admits, err = p.e.o.Host.Admits(ctx, p.repo); err != nil {
-		return &passError{code: CodeInternal, err: err}
-	}
 	p.ceiling = p.e.background(p.settings)
-	if p.up, err = p.e.o.Host.Upstream(p.repo, Pass{JobID: p.fence.JobID, Ceiling: p.ceiling}); err != nil {
-		return &passError{code: CodeUpstream, err: err}
+	var err error
+	if p.admits, p.up, err = p.build(ctx, p.repo); err != nil {
+		return err
 	}
 	p.th = newThrottle(p.e.o.Clock, p.e.o.Jitter, p.ceiling, p.m.window)
 	p.bound = newByteBound(p.e.o.Store, p.id, maxBytesOf(p.settings), p.e.o.Bounds, p.repo)
 	p.admitVersion = p.repo.Version
 	return nil
+}
+
+// facts names the attempt to the host.
+func (p *pass) facts() Pass { return Pass{JobID: p.fence.JobID, Ceiling: p.ceiling} }
+
+// upstream returns the upstream of the repository as the pass read it last. A request takes it when it is sent, so that one that is
+// repeated goes to the stored version's (call).
+func (p *pass) upstream() discover.Upstream {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.up
 }
 
 // admitFn returns the current admission check (patterns, claims, name rule).
@@ -244,18 +249,17 @@ func (p *pass) isShutdown() bool {
 	return p.halted == haltShutdown
 }
 
-// rebuildAdmits builds the admission again from a newer document of the repository (R-REPO-051, Q-REPO-188).
-func (p *pass) rebuildAdmits(ctx context.Context, repo repository.Repository) {
+// build builds what the pass takes from one version of the repository: the admission and the upstream.
+func (p *pass) build(ctx context.Context, repo repository.Repository) (func(string) bool, discover.Upstream, error) {
 	admits, err := p.e.o.Host.Admits(ctx, repo)
 	if err != nil {
-		if ctx.Err() == nil {
-			p.fatal(&passError{code: CodeInternal, err: err})
-		}
-		return
+		return nil, nil, &passError{code: CodeInternal, err: err}
 	}
-	p.mu.Lock()
-	p.admits = admits
-	p.mu.Unlock()
+	up, err := p.e.o.Host.Upstream(repo, p.facts())
+	if err != nil {
+		return nil, nil, &passError{code: CodeUpstream, err: err}
+	}
+	return admits, up, nil
 }
 
 // dropRefused deletes the pending rows that the current admission refuses, so that a name discovered under earlier patterns is
@@ -416,6 +420,20 @@ func (p *pass) checkStop(ctx context.Context) bool {
 		return true
 	}
 	repo, err := p.e.o.Repos.ByID(ctx, p.id)
+	p.apply(ctx, repo, err)
+	return p.isHalted()
+}
+
+// reread reads the repository as it is stored now, for a request that was refused because the version held is not (ErrRepositoryChanged),
+// and halts the attempt as checkStop does. moved is false when the version held is still the one that is read.
+func (p *pass) reread(ctx context.Context, held int64) (moved bool) {
+	repo, err := repository.ReadStored(ctx, p.e.o.Repos, p.id, held)
+	p.apply(ctx, repo, err)
+	return err == nil && repo.Version != held
+}
+
+// apply takes the answer of a read of the repository.
+func (p *pass) apply(ctx context.Context, repo repository.Repository, err error) {
 	switch {
 	case err != nil && notFound(err):
 		p.setHalt(haltMode, nil)
@@ -426,7 +444,6 @@ func (p *pass) checkStop(ctx context.Context) bool {
 	default:
 		p.applySnapshot(ctx, repo)
 	}
-	return p.isHalted()
 }
 
 func (p *pass) applySnapshot(ctx context.Context, repo repository.Repository) {
@@ -447,15 +464,21 @@ func (p *pass) applySnapshot(ctx context.Context, repo repository.Repository) {
 		return
 	}
 	p.mu.Lock()
-	rebuild := repo.Version != p.admitVersion
-	p.repo, p.settings = repo, rs
-	if rebuild {
-		p.admitVersion = repo.Version
-	}
+	admits, up, built := p.admits, p.up, p.admitVersion
 	p.mu.Unlock()
-	if rebuild {
-		p.rebuildAdmits(ctx, repo)
+	if repo.Version != built {
+		// A newer document of the repository: the admission and the upstream are built again (R-REPO-051, Q-REPO-188, Q-REPO-8400).
+		var err error
+		if admits, up, err = p.build(ctx, repo); err != nil {
+			if ctx.Err() == nil {
+				p.fatal(err)
+			}
+			return
+		}
 	}
+	p.mu.Lock()
+	p.repo, p.settings, p.admits, p.up, p.admitVersion = repo, rs, admits, up, repo.Version
+	p.mu.Unlock()
 	if p.bound != nil {
 		p.bound.set(maxBytesOf(rs), repo)
 	}

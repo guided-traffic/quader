@@ -639,10 +639,17 @@ func (q *memQueue) count() int {
 	return len(q.specs)
 }
 
-// fakeUpstream is the upstream a pass lends the format; the fake lister does not use it.
-type fakeUpstream struct{}
+// fakeUpstream is the upstream a pass lends the format, of one version of the repository.
+type fakeUpstream struct {
+	repo repository.Repository
+	host *fakeHost
+}
 
-func (fakeUpstream) Base() *url.URL            { u, _ := url.Parse("https://registry.example.org/"); return u }
+func (u fakeUpstream) Base() *url.URL {
+	rs, _ := u.repo.Remote()
+	b, _ := url.Parse(rs.URL)
+	return b
+}
 func (fakeUpstream) Settings() json.RawMessage { return nil }
 
 // Artifact implements discover.Upstream: the fake holds no artifacts.
@@ -654,7 +661,10 @@ func (fakeUpstream) Document(context.Context, string, string) ([]byte, bool, err
 	return nil, false, nil
 }
 
-func (fakeUpstream) Get(context.Context, *url.URL, string, int64) (*discover.Response, error) {
+func (u fakeUpstream) Get(context.Context, *url.URL, string, int64) (*discover.Response, error) {
+	if err := u.host.send("get", u.repo); err != nil {
+		return nil, err
+	}
 	return &discover.Response{Status: http.StatusOK}, nil
 }
 
@@ -680,7 +690,18 @@ type fakeLister struct {
 	planOrder  []string
 }
 
-func (l *fakeLister) MirrorMethods(context.Context, discover.Upstream) ([]discover.Method, error) {
+// sendTo sends a request of the lister to the upstream it was lent (fakeHost.sent).
+func sendTo(up discover.Upstream, what string) error {
+	if u, ok := up.(fakeUpstream); ok {
+		return u.host.send(what, u.repo)
+	}
+	return nil
+}
+
+func (l *fakeLister) MirrorMethods(_ context.Context, up discover.Upstream) ([]discover.Method, error) {
+	if err := sendTo(up, "methods"); err != nil {
+		return nil, err
+	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.methodsCalls++
@@ -692,7 +713,10 @@ func (l *fakeLister) MirrorMethods(context.Context, discover.Upstream) ([]discov
 	return l.methods, l.methodsE
 }
 
-func (l *fakeLister) MirrorNames(_ context.Context, _ discover.Upstream, rq discover.PageRequest) (discover.Page, error) {
+func (l *fakeLister) MirrorNames(_ context.Context, up discover.Upstream, rq discover.PageRequest) (discover.Page, error) {
+	if err := sendTo(up, "names"); err != nil {
+		return discover.Page{}, err
+	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.namesCalls++
@@ -718,7 +742,10 @@ func (l *fakeLister) MirrorNames(_ context.Context, _ discover.Upstream, rq disc
 	return pg, nil
 }
 
-func (l *fakeLister) MirrorPlan(ctx context.Context, _ discover.Upstream, name string) (discover.Plan, error) {
+func (l *fakeLister) MirrorPlan(ctx context.Context, up discover.Upstream, name string) (discover.Plan, error) {
+	if err := sendTo(up, "plan"); err != nil {
+		return discover.Plan{}, err
+	}
 	if l.planHook != nil {
 		l.planHook(ctx, name)
 	}
@@ -754,6 +781,8 @@ type fakeHost struct {
 	admit    func(string) bool
 	// fill returns the result of the n-th fill of a path (from 1); nil stores the item with its size.
 	fill func(item discover.Item, call int) (FillResult, error)
+	// sent runs when a request is sent for a version of the repository (methods, names, plan, get, fill); its error is the request's.
+	sent func(what string, repo repository.Repository) error
 	// store counts the bytes of every stored artifact in the repository's logical bytes; nil counts nothing.
 	store *memStore
 
@@ -763,6 +792,13 @@ type fakeHost struct {
 	have     map[string]bool
 	upstream int
 	ceilings []int
+}
+
+func (h *fakeHost) send(what string, repo repository.Repository) error {
+	if h.sent == nil {
+		return nil
+	}
+	return h.sent(what, repo)
 }
 
 func (h *fakeHost) Ready(context.Context) error { return h.readyErr }
@@ -784,15 +820,18 @@ func (h *fakeHost) Admits(context.Context, repository.Repository) (func(string) 
 	return func(string) bool { return true }, nil
 }
 
-func (h *fakeHost) Upstream(_ repository.Repository, p Pass) (discover.Upstream, error) {
+func (h *fakeHost) Upstream(repo repository.Repository, p Pass) (discover.Upstream, error) {
 	h.mu.Lock()
 	h.upstream++
 	h.ceilings = append(h.ceilings, p.Ceiling)
 	h.mu.Unlock()
-	return fakeUpstream{}, nil
+	return fakeUpstream{repo: repo, host: h}, nil
 }
 
-func (h *fakeHost) Fill(_ context.Context, _ repository.Repository, _ Pass, item discover.Item) (FillResult, error) {
+func (h *fakeHost) Fill(_ context.Context, repo repository.Repository, _ Pass, item discover.Item) (FillResult, error) {
+	if err := h.send("fill", repo); err != nil {
+		return FillResult{}, err
+	}
 	h.mu.Lock()
 	if h.perPath == nil {
 		h.perPath = map[string]int{}

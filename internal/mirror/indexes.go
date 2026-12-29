@@ -42,7 +42,7 @@ func (p *pass) readIndexes(ctx context.Context) error {
 		case <-rctx.Done():
 		}
 	}, nil)
-	up := windowedUpstream{Upstream: p.up, p: p}
+	up := windowedUpstream{Upstream: p.upstream(), p: p}
 	began := p.e.o.Clock.Now()
 	var ix discover.Indexes
 	if err := p.format("the list of a mirror's indexes", func() (e error) { ix, e = l.MirrorIndexes(rctx, up); return e }); err != nil {
@@ -222,7 +222,8 @@ func (f *earlyFill) fill(ctx context.Context, ix discover.Index, name string) {
 		}
 		var res FillResult
 		err := p.call(ctx, func(c context.Context) (e error) {
-			res, e = p.e.o.Host.Fill(c, repo, Pass{JobID: p.fence.JobID, Ceiling: p.ceiling}, item)
+			now, _ := p.current()
+			res, e = p.e.o.Host.Fill(c, now, p.facts(), item)
 			return e
 		})
 		switch {
@@ -237,10 +238,24 @@ func (f *earlyFill) fill(ctx context.Context, ix discover.Index, name string) {
 }
 
 // windowedUpstream is the pass's upstream for calls that are not one request each: every request takes its own place in the window
-// and is repeated on its own, so a call that parses for minutes holds none meanwhile.
+// and is repeated on its own, so a call that parses for minutes holds none meanwhile. A request goes to the upstream of the repository as
+// the pass read it last. The step reads addresses of the URL it began with, the embedded upstream's, so a change of the URL ends the attempt
+// (haltChanged) and the next one makes the step again.
 type windowedUpstream struct {
 	discover.Upstream
 	p *pass
+}
+
+// request sends one request of the step.
+func (u windowedUpstream) request(ctx context.Context, fn func(context.Context, discover.Upstream) error) error {
+	return u.p.callDiscovery(ctx, func(c context.Context) error {
+		up := u.p.upstream()
+		if up.Base().String() != u.Base().String() {
+			u.p.setHalt(haltChanged, nil)
+			return errHalted
+		}
+		return fn(c, up)
+	})
 }
 
 var _ discover.Opening = windowedUpstream{}
@@ -250,8 +265,8 @@ func (u windowedUpstream) RepositoryID() int64 { return u.p.id }
 
 // Get implements [discover.Upstream].
 func (u windowedUpstream) Get(ctx context.Context, target *url.URL, accept string, max int64) (res *discover.Response, err error) {
-	err = u.p.callDiscovery(ctx, func(c context.Context) (e error) {
-		res, e = u.Upstream.Get(c, target, accept, max)
+	err = u.request(ctx, func(c context.Context, up discover.Upstream) (e error) {
+		res, e = up.Get(c, target, accept, max)
 		return e
 	})
 	return res, err
@@ -259,8 +274,8 @@ func (u windowedUpstream) Get(ctx context.Context, target *url.URL, accept strin
 
 // Document implements [discover.Upstream].
 func (u windowedUpstream) Document(ctx context.Context, path, variant string) (doc []byte, found bool, err error) {
-	err = u.p.callDiscovery(ctx, func(c context.Context) (e error) {
-		doc, found, e = u.Upstream.Document(c, path, variant)
+	err = u.request(ctx, func(c context.Context, up discover.Upstream) (e error) {
+		doc, found, e = up.Document(c, path, variant)
 		return e
 	})
 	return doc, found, err
@@ -268,8 +283,8 @@ func (u windowedUpstream) Document(ctx context.Context, path, variant string) (d
 
 // Artifact implements [discover.Upstream].
 func (u windowedUpstream) Artifact(ctx context.Context, path string, max int64) (body []byte, found bool, err error) {
-	err = u.p.callDiscovery(ctx, func(c context.Context) (e error) {
-		body, found, e = u.Upstream.Artifact(c, path, max)
+	err = u.request(ctx, func(c context.Context, up discover.Upstream) (e error) {
+		body, found, e = up.Artifact(c, path, max)
 		return e
 	})
 	return body, found, err
@@ -277,8 +292,8 @@ func (u windowedUpstream) Artifact(ctx context.Context, path string, max int64) 
 
 // Open implements [discover.Opening].
 func (u windowedUpstream) Open(ctx context.Context, path string) (a discover.StoredArtifact, found bool, err error) {
-	err = u.p.callDiscovery(ctx, func(c context.Context) (e error) {
-		a, found, e = discover.OpenArtifact(c, u.Upstream, path, 1<<62)
+	err = u.request(ctx, func(c context.Context, up discover.Upstream) (e error) {
+		a, found, e = discover.OpenArtifact(c, up, path, 1<<62)
 		return e
 	})
 	return a, found, err

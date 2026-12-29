@@ -1527,7 +1527,7 @@ var registry = []CodeInfo{
 	{CodeUnsupported, Unsupported, "Unsupported media type", "The request body has a content type the endpoint does not accept."},
 	{CodeRateLimited, RateLimited, "Too many requests", "Retry after the period in the Retry-After header."},
 	{CodeQuotaExceeded, InsufficientStorage, "Quota exceeded", "A storage limit prevents the write and nothing was stored: a quota, the installation's capacity limit, or an object store that is full. The problem's members name the limit (scope; for a full store the connection and the store's code). Retrying does not help until an administrator frees space or raises the limit."},
-	{CodeUnavailable, Unavailable, "Service unavailable", "A dependency is temporarily unavailable; retry after the Retry-After period."},
+	{CodeUnavailable, Unavailable, "Service unavailable", "A dependency is temporarily unavailable, or a remote repository the request needs was changed or deleted while the request ran; retry after the Retry-After period."},
 	{CodeUpstreamFailed, UpstreamFailed, "Upstream failed", "The upstream registry answered with an error or could not be reached."},
 	{CodeUpstreamTimeout, UpstreamTimeout, "Upstream timeout", "The upstream registry did not answer in time."},
 	{CodeUpstreamBodyShort, UpstreamFailed, "Upstream answer cut short", "The connection ended before the upstream sent the whole body its Content-Length announced. Nothing was stored; a later attempt may succeed."},

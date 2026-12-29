@@ -21,6 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/observability"
+	"github.com/guided-traffic/quader/internal/proxy/upstream"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -288,6 +289,8 @@ func (e *Engine) metadataAnswer(ctx context.Context, rq Request, st *reqState, h
 		return nil, res.own // a background request's own outcome: pre-empted, the circuit is open, the spool is busy, rate-limited
 	case isPaced(res.err) && rq.background():
 		return nil, pacedFlight(rq, res.err)
+	case errors.Is(res.err, upstream.ErrVersionNotStored) && rq.background():
+		return nil, res.err // the run reads its repository again (Q-REPO-8400): the stored copy is no answer to it, whoever led the flight
 	case isPaced(res.err) && held.found && e.mayServeStale(rem, held.en):
 		// The refresh found no turn of the remote's pace: nothing was sent, and the stored copy answers at once (R-REPO-3270).
 		e.m.lookup(rem.Repo.Name.String(), Metadata, resultStale)

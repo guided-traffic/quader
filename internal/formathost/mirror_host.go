@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/mirror"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/proxy"
+	"github.com/guided-traffic/quader/internal/proxy/upstream"
 	"github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -201,10 +202,31 @@ func (m *MirrorHost) newPassUpstream(repo repository.Repository, rem proxy.Remot
 		hosts = hostsOf(base)
 	}
 	return &passUpstream{
-		m: m, repo: repo, rem: rem, pass: pass, base: base, hosts: hosts,
+		m: m, repo: repo, rem: rem, pass: pass, base: base, hosts: hosts, hostsOf: hostsOf,
 		settings: formatSettings(repo.Config, formats.ID(repo.Format)), since: time.Now(),
 	}, nil
 }
+
+// with is the upstream of the same run for the repository as it is stored now: the row the run holds has been replaced (Q-REPO-8400). A
+// document the run validated stays current for it while the upstream is the same.
+func (u *passUpstream) with(repo repository.Repository) (*passUpstream, error) {
+	rem, err := proxy.NewRemote(repo)
+	if err != nil {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "The repository is not a usable remote repository.", errs.WithCause(err))
+	}
+	n, err := u.m.newPassUpstream(repo, rem, u.pass, u.hostsOf)
+	if err != nil {
+		return nil, err
+	}
+	n.charge, n.fill, n.queue = u.charge, u.fill, u.queue
+	if n.sameAddress(u) {
+		n.since = u.since
+	}
+	return n, nil
+}
+
+// sameAddress reports whether both have the same upstream URL.
+func (u *passUpstream) sameAddress(o *passUpstream) bool { return u.base.String() == o.base.String() }
 
 // Fill implements [mirror.Host]: the artifact goes through the format's gate and the remote engine as a background request.
 func (m *MirrorHost) Fill(ctx context.Context, repo repository.Repository, pass mirror.Pass, item discover.Item) (mirror.FillResult, error) {
@@ -249,7 +271,7 @@ func (m *MirrorHost) fillPath(ctx context.Context, repo repository.Repository, p
 	}
 	preq, err := fetch.request(ctx, rq, p, "", proxy.Artifact)
 	if err != nil {
-		return filled{}, err
+		return filled{}, mapBackground(err)
 	}
 	out := filled{ctx: ctx, rq: rq, preq: preq}
 	// A stored artifact costs no upstream request, and no gate: the gate may revalidate the format's document.
@@ -461,7 +483,9 @@ func (p *mirrorPopulate) Record(ctx context.Context, tx meta.Tx) error {
 // Endpoint implements [proxy.Populate]: no endpoint, and one that fills.
 func (*mirrorPopulate) Endpoint() (string, bool) { return "", true }
 
-// passUpstream is the [discover.Upstream] a format is lent for one pass.
+// passUpstream is the [discover.Upstream] a format is lent for one pass. It is of one version of the repository and never changes: a
+// request that a newer stored version refuses fails with mirror.ErrRepositoryChanged, and the holder goes on with the upstream of the
+// stored row.
 type passUpstream struct {
 	m        *MirrorHost
 	repo     repository.Repository
@@ -469,6 +493,7 @@ type passUpstream struct {
 	pass     mirror.Pass
 	base     *url.URL
 	hosts    []string
+	hostsOf  func(*url.URL) []string // what hosts was read from, for the upstream of a newer row (with)
 	settings json.RawMessage
 	// since is when this attempt of the pass began: a stored document that was validated before it is not current for the
 	// pass's discovery, whatever its period says (see Document).
@@ -702,8 +727,9 @@ func (u *passUpstream) Open(ctx context.Context, path string) (discover.StoredAr
 
 // mapBackground turns the outcomes of a background request into the errors the mirror engine reads (mirror.Host): a
 // pre-emption wraps mirror.ErrPreempted, a request the shutdown cancelled wraps mirror.ErrShuttingDown, an open circuit, a pace without a turn, a
-// refused spool admission or a full memory are a *mirror.WaitError, and a rate-limit answer is left as it is (discover.AsRateLimited
-// finds it). Any other error is a failure of the item.
+// refused spool admission or a full memory are a *mirror.WaitError, a request for a version of the repository that is not the stored one
+// (upstream.ErrVersionNotStored, Q-REPO-8400) wraps mirror.ErrRepositoryChanged, and a rate-limit answer is left as it is
+// (discover.AsRateLimited finds it). Any other error is a failure of the item.
 func mapBackground(err error) error {
 	var w *proxy.BackgroundWait
 	switch {
@@ -713,6 +739,10 @@ func mapBackground(err error) error {
 		return fmt.Errorf("%w: %w", mirror.ErrPreempted, err)
 	case errors.As(err, &w):
 		return &mirror.WaitError{After: w.After, Reason: w.Reason}
+	case errors.Is(err, mirror.ErrRepositoryChanged):
+		return err
+	case errors.Is(err, upstream.ErrVersionNotStored):
+		return fmt.Errorf("%w: %w", mirror.ErrRepositoryChanged, err)
 	}
 	if ee, ok := errs.As(err); ok && ee.Code == errs.CodeShuttingDown {
 		return fmt.Errorf("%w: %w", mirror.ErrShuttingDown, err)

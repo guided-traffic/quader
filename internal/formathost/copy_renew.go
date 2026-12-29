@@ -51,10 +51,10 @@ func closurePath(c formats.ClosureItem) items.ClosurePath {
 // capability of the upstream of a background run: a caller asserts it.
 func (b *backgroundUpstream) Renew(ctx context.Context, path, variant string) (found bool, err error) {
 	asked, why := ctx, error(nil)
-	err = b.win.Do(ctx, func(c context.Context) (e error) {
+	err = b.do(ctx, false, func(c context.Context, u *passUpstream) (e error) {
 		asked = proxy.WithAttemptLog(c)
 		log := proxy.AttemptLogOf(asked)
-		_, _, found, e = b.document(asked, path, variant)
+		_, _, found, e = u.document(asked, path, variant)
 		switch {
 		case e == nil:
 			why = log.Unrenewed()
@@ -69,11 +69,11 @@ func (b *backgroundUpstream) Renew(ctx context.Context, path, variant string) (f
 	case errors.Is(ctx.Err(), context.Canceled):
 		return false, ctx.Err()
 	case err != nil && why == nil:
-		why = errs.E(errs.Unavailable, errs.CodeServerBusy, "Other requests to "+b.repo.Name.String()+" ran for as long as a copy waits, and this one was not sent.")
+		why = errs.E(errs.Unavailable, errs.CodeServerBusy, "Other requests to "+b.now().repo.Name.String()+" ran for as long as a copy waits, and this one was not sent.")
 	case why == nil:
 		return found, nil
 	}
-	return false, b.renewFailed(asked, path, ownWait(b.repo.Name.String(), why))
+	return false, b.renewFailed(asked, path, ownWait(b.now().repo.Name.String(), why))
 }
 
 // unanswered is the error of a request that was sent and had no answer when the copy's time was over: the connection's failure, as the
@@ -105,10 +105,11 @@ func ownWait(repo string, err error) error {
 
 // renewFailed classifies and words err, and logs one inside Quader, of which its caller reads nothing else.
 func (b *backgroundUpstream) renewFailed(ctx context.Context, path string, err error) error {
+	u := b.now()
 	d, f := copyFetchFailure(ctx, err)
 	if errs.KindOf(err) == errs.Internal {
-		b.m.h.o.Log.ErrorContext(ctx, "a copy could not renew a document of its source remote",
-			"repository", b.repo.Name.String(), "path", path, "error", observability.Scrub(err.Error()))
+		u.m.h.o.Log.ErrorContext(ctx, "a copy could not renew a document of its source remote",
+			"repository", u.repo.Name.String(), "path", path, "error", observability.Scrub(err.Error()))
 	}
-	return &copyAskFailed{why: copyFetchWords(d, err, b.base.String()) + " " + copyFetchFollows(f), fetch: f, err: err}
+	return &copyAskFailed{why: copyFetchWords(d, err, u.base.String()) + " " + copyFetchFollows(f), fetch: f, err: err}
 }

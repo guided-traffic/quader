@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"slices"
 	"unicode/utf8"
 
@@ -198,30 +199,28 @@ func (p *pass) exactIncludes(repo repository.Repository) []string {
 
 // pageStep asks the format for the next page of names and stores it with its cursor in one statement.
 func (p *pass) pageStep(ctx context.Context, pending int64, cursor json.RawMessage) (added int64, next json.RawMessage, err error) {
-	repo, _ := p.current()
-	include, exclude, perr := patterns(repo)
-	if perr != nil {
-		return 0, cursor, &passError{code: CodeInternal, err: perr}
-	}
 	if _, _, engine := parseEngineCursor(cursor); engine {
 		cursor = nil
 	}
-	admits := p.admitFn()
-	rq := discover.PageRequest{
-		Method: p.method, Kind: p.kind, Cursor: cursor, Limit: int(MaxPending - pending),
-		Scope: discover.Scope{Include: include, Exclude: exclude, Admits: admits},
-	}
+	rq := discover.PageRequest{Method: p.method, Kind: p.kind, Cursor: cursor, Limit: int(MaxPending - pending)}
 	if p.kind == discover.PassIncremental {
 		rq.Since = p.state.FeedCursor
 	}
 	var page discover.Page
 	err = p.callDiscovery(ctx, func(c context.Context) (e error) {
-		page, e = p.lister.MirrorNames(c, p.up, rq)
+		repo, _ := p.current()
+		include, exclude, e := patterns(repo)
+		if e != nil {
+			return &passError{code: CodeInternal, err: e}
+		}
+		rq.Scope = discover.Scope{Include: include, Exclude: exclude, Admits: p.admitFn()}
+		page, e = p.lister.MirrorNames(c, p.upstream(), rq)
 		return e
 	})
 	if err != nil {
 		return 0, cursor, p.discoveryError(err)
 	}
+	admits := p.admitFn()
 	if len(cursor) == 0 {
 		page = p.notedPage(page)
 	}
@@ -284,7 +283,7 @@ func (p *pass) discoveryError(err error) error {
 func (p *pass) chooseMethod(ctx context.Context) error {
 	var offered []discover.Method
 	err := p.callDiscovery(ctx, func(c context.Context) (e error) {
-		offered, e = p.lister.MirrorMethods(c, p.up)
+		offered, e = p.lister.MirrorMethods(c, p.upstream())
 		return e
 	})
 	if err != nil {
@@ -318,7 +317,7 @@ func (p *pass) chooseMethod(ctx context.Context) error {
 // refresh refreshes the documents of a package the upstream reports as deleted and stores nothing (R-REPO-051, Q-REPO-144).
 func (p *pass) refresh(ctx context.Context, name string) {
 	err := p.callDiscovery(ctx, func(c context.Context) error {
-		_, e := p.lister.MirrorPlan(c, p.up, name)
+		_, e := p.lister.MirrorPlan(c, p.upstream(), name)
 		return e
 	})
 	if err != nil && ctx.Err() == nil && !p.isHalted() {
@@ -370,8 +369,9 @@ func (p *pass) eventRateLimited(ctx context.Context, rl discover.RateLimited, wa
 		return
 	}
 	d := map[string]any{"status": rateLimitStatus(rl), "reason": rl.RateLimitReason(), "waitSeconds": wait, "hinted": hinted}
-	if p.host != "" {
-		d["host"] = p.host
+	_, rs := p.current()
+	if u, err := url.Parse(rs.URL); err == nil && u.Hostname() != "" {
+		d["host"] = u.Hostname()
 	}
 	p.record(ctx, audit.EventMirrorRateLimited, audit.Success, "", d)
 }

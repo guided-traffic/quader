@@ -38,11 +38,15 @@ const failureMemory = 5 * time.Second
 // configuration version, a few more while versions change.
 const maxClients = 2048
 
-// SecretSource reads the stored secret fields of a repository.
-// *repository.SecretStore implements it.
+// SecretSource reads the stored configuration version of a repository together with its stored secret fields; a repository that is not
+// stored is an error of the kind errs.NotFound. *repository.SecretStore implements it.
 type SecretSource interface {
-	Secrets(ctx context.Context, repoID int64) ([]repository.StoredSecret, error)
+	Secrets(ctx context.Context, repoID int64) (version int64, rows []repository.StoredSecret, err error)
 }
+
+// ErrVersionNotStored is the cause of the 503 that [Clients.For] answers for a repository held in another configuration version than the
+// stored one, or that is not stored any more (Q-REPO-8400). A request is sent again; a run reads its repository again.
+var ErrVersionNotStored = errors.New("upstream: the configuration version of the repository is not the stored one")
 
 // Options configure [New].
 type Options struct {
@@ -120,10 +124,12 @@ type failure struct {
 	until time.Time
 }
 
+// call is a build in flight. overtaken says that a change of the repository was applied that evicts the version it builds (Clients.mu).
 type call struct {
-	done chan struct{}
-	cl   *Client
-	err  error
+	done      chan struct{}
+	cl        *Client
+	err       error
+	overtaken bool
 }
 
 // New returns the clients of a replica and registers their cache.
@@ -150,25 +156,37 @@ func New(o Options) (*Clients, error) {
 		res:   resolver{dir: o.SecretsDir, readFile: o.ReadFile},
 		calls: map[clientKey]*call{}, failed: map[clientKey]failure{}, latest: map[int64]latestClient{},
 	}
+	// The change log is already followed here: a flush that comes with the registration waits in overtake until c.cache is set.
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	c.cache = cache.Register(o.Caches, CacheClients, cache.Options[clientKey, *Client]{
 		MaxEntries: maxClients, SafetyTTL: o.SafetyTTL, Areas: []string{cluster.AreaRepoConfig},
 		OnChange: func(cc *cache.Cache[clientKey, *Client], _ string, _ int, payload json.RawMessage) {
-			// The key carries config_version, so a stale client is unreachable once the
-			// snapshot has the new version; the eviction keeps the cache small and the
-			// pool of a repository that was deleted from living on. A replica applies a
-			// change twice, at once and again with the change-log poll (R-ARCH-018), so
-			// only the clients of versions below the one the change produced go, and a
+			// Once a change is applied, no client of an older version of its repository is
+			// reached on this replica (Q-REPO-8400): the clients kept go, and the builds in
+			// flight are marked first, so that none of them is kept afterwards (keep). A
+			// replica applies a change twice, at once and again with the change-log poll
+			// (R-ARCH-018), so only the versions below the one the change produced go, and a
 			// client built after the first application survives the second (Q-NUGET-94).
 			// A deletion and a payload without a version drop every client of the
-			// repository; an unreadable payload flushes the cache.
+			// repository; an unreadable payload flushes the cache (OnFlush).
 			id, older, ok := repository.ChangeEviction(payload)
 			if !ok {
 				cc.Flush(cache.ReasonChange)
-				c.retireAll()
 				return
 			}
-			cc.InvalidateFunc(func(k clientKey) bool { return k.repo == id && older(k.version) })
+			gone := func(k clientKey) bool { return k.repo == id && older(k.version) }
+			c.overtake(gone)
+			cc.InvalidateFunc(gone)
 			c.retireRepo(id, older)
+		},
+		// A flush, of an unreadable payload, a gap in the change log or an administrator, covers every client. It has emptied the
+		// cache already: what a build kept before its mark goes too.
+		OnFlush: func(string) {
+			every := func(clientKey) bool { return true }
+			c.overtake(every)
+			c.cache.InvalidateFunc(every)
+			c.retireAll()
 		},
 	})
 	return c, nil
@@ -177,7 +195,10 @@ func New(o Options) (*Clients, error) {
 // For returns the client of a saved remote repository in its current
 // configuration version, building it when no replica-local copy exists. A
 // credential that cannot be unsealed or resolved is 502
-// upstream_secret_unavailable, and other repositories are unaffected.
+// upstream_secret_unavailable, and other repositories are unaffected. A client is
+// built only while r.Version is the stored version: for any other, and for a build
+// that a change of the repository overtook, the answer is 503 unavailable with the
+// cause [ErrVersionNotStored], neither kept nor remembered.
 func (c *Clients) For(ctx context.Context, r repository.Repository, s repository.RemoteSettings) (*Client, error) {
 	id, err := strconv.ParseInt(r.ID, 10, 64)
 	if err != nil {
@@ -196,16 +217,7 @@ func (c *Clients) For(ctx context.Context, r repository.Repository, s repository
 			return cl, nil
 		}
 		cl, err := c.buildSaved(ctx, id, r, s)
-		if err != nil {
-			return nil, err
-		}
-		// Stored without the fill rule of R-ARCH-018 (Cache.Load stores nothing while the
-		// area's epoch moves): the key holds the configuration version this request read, so
-		// the client is reached only under the configuration it was built for, and a change of
-		// the area during the build, of this repository or of another, makes it stale for
-		// nobody. Not storing it would build, and handshake, again on the next request.
-		c.cache.Set(k, cl)
-		return cl, nil
+		return c.keep(k, r.Name.String(), cl, err)
 	})
 	if err != nil {
 		c.remember(k, err)
@@ -213,6 +225,37 @@ func (c *Clients) For(ctx context.Context, r repository.Repository, s repository
 	}
 	c.retire(id, r.Version, cl)
 	return cl, nil
+}
+
+// keep ends the build in flight of k: it keeps the client, or closes it and answers the refusal of a version that is not stored where a
+// change of the repository overtook the build. The mark is read and the client kept under one hold of c.mu, so either the eviction finds
+// the client or the build finds its mark; c.mu is taken before the cache's lock, never after it. The client is kept with Cache.Set and not
+// by the fill rule of R-ARCH-018, which a change of any repository would stop: the next request would build, and handshake, again.
+func (c *Clients) keep(k clientKey, repo string, cl *Client, err error) (*Client, error) {
+	c.mu.Lock()
+	overtaken := c.calls[k].overtaken
+	if !overtaken && err == nil {
+		c.cache.Set(k, cl)
+	}
+	c.mu.Unlock()
+	if !overtaken {
+		return cl, err
+	}
+	if cl != nil {
+		cl.Close()
+	}
+	return nil, versionNotStored(repo)
+}
+
+// overtake marks the builds in flight whose key a change evicts. It comes before the eviction.
+func (c *Clients) overtake(gone func(clientKey) bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for k, b := range c.calls {
+		if gone(k) {
+			b.overtaken = true
+		}
+	}
 }
 
 // once shares one build among the concurrent callers of a key. The build belongs
@@ -360,25 +403,39 @@ func knownHostsOf(s repository.RemoteSettings) string {
 	return s.Sources.SSH.KnownHosts
 }
 
-// buildSaved resolves the secrets of the stored rows and builds the client. A repository of the project upstream whose key the
-// configuration declares an account for sends that account, read from its files (R-REPO-077, Q-REPO-484).
+// storedSecrets reads the secrets of the repository with its stored version, and refuses a repository that is held in another version or
+// not stored any more: the settings of the held row and the secrets are those of one stored version (Q-REPO-8400).
+func (c *Clients) storedSecrets(ctx context.Context, id int64, r repository.Repository) ([]repository.StoredSecret, error) {
+	if c.o.Store == nil {
+		return nil, fmt.Errorf("upstream: no store to read the secrets of repository %q", r.Name)
+	}
+	version, rows, err := c.o.Store.Secrets(ctx, id)
+	if e, ok := errs.As(err); ok && e.Kind == errs.NotFound {
+		return nil, versionNotStored(r.Name.String())
+	}
+	if err != nil {
+		return nil, fmt.Errorf("upstream: read the secrets of repository %q: %w", r.Name, err)
+	}
+	if version != r.Version {
+		return nil, versionNotStored(r.Name.String())
+	}
+	return rows, nil
+}
+
+// buildSaved resolves the secrets of the stored rows and builds the client, for the stored version of the repository alone. A
+// repository of the project upstream whose key the configuration declares an account for sends that account, read from its files
+// (R-REPO-077, Q-REPO-484).
 func (c *Clients) buildSaved(ctx context.Context, id int64, r repository.Repository, s repository.RemoteSettings) (*Client, error) {
 	key := r.Name.String()
-	if a, ok := c.o.Accounts.For(r.Name.Project, r.Name.Key); ok {
-		return c.buildConfigured(ctx, id, r, a, s)
+	rows, err := c.storedSecrets(ctx, id, r)
+	if err != nil {
+		return nil, err
 	}
-	needPassword := s.AuthMode != repository.AuthNone && s.Password != nil
-	var rows []repository.StoredSecret
-	if needPassword || hasSensitiveHeader(s) || hasSources(s) {
-		var err error
-		rows, err = c.o.Store.Secrets(ctx, id)
-		if err != nil {
-			return nil, fmt.Errorf("upstream: read the secrets of repository %q: %w", key, err)
-		}
+	if a, ok := c.o.Accounts.For(r.Name.Project, r.Name.Key); ok {
+		return c.buildConfigured(id, r, a, s, rows)
 	}
 	var sec *secretValue
-	if needPassword {
-		var err error
+	if s.AuthMode != repository.AuthNone && s.Password != nil {
 		sec, err = c.secretOf(id, key, rows, "/remote/password")
 		if err != nil {
 			c.o.Log.Warn("upstream: a secret of the repository cannot be resolved; its fetches fail until it can",
@@ -408,16 +465,6 @@ func (c *Clients) sourcesOf(id int64, key string, s repository.RemoteSettings, r
 	return src, nil
 }
 
-// hasSensitiveHeader reports whether a custom header of the settings is a secret field.
-func hasSensitiveHeader(s repository.RemoteSettings) bool {
-	for _, h := range s.Headers {
-		if h.Sensitive {
-			return true
-		}
-	}
-	return false
-}
-
 // customHeaders are the custom headers of a saved repository (R-REPO-036), a sensitive value unsealed or resolved from its row.
 func (c *Clients) customHeaders(id int64, key string, s repository.RemoteSettings, rows []repository.StoredSecret) ([]customHeader, error) {
 	out := make([]customHeader, 0, len(s.Headers))
@@ -439,8 +486,11 @@ func (c *Clients) customHeaders(id int64, key string, s repository.RemoteSetting
 
 // buildConfigured builds the client of a declared account: the settings' authMode is the declaration's, and the username and the
 // password are files read again after RefreshInterval, so a rotated Secret takes effect without a new configuration version. A file
-// that cannot be read fails the build with 502 upstream_secret_unavailable; the log names the file's path and never its content.
-func (c *Clients) buildConfigured(ctx context.Context, id int64, r repository.Repository, a repository.ConfiguredAccount, s repository.RemoteSettings) (*Client, error) {
+// that cannot be read fails the build with 502 upstream_secret_unavailable; the log names the file's path and never its content. rows are
+// the stored secrets of the headers and the sources.
+func (c *Clients) buildConfigured(id int64, r repository.Repository, a repository.ConfiguredAccount, s repository.RemoteSettings,
+	rows []repository.StoredSecret,
+) (*Client, error) {
 	key := r.Name.String()
 	s.AuthMode, s.Username, s.Password = a.AuthMode, "", nil
 	var user *secretValue
@@ -456,13 +506,6 @@ func (c *Clients) buildConfigured(ctx context.Context, id int64, r repository.Re
 			c.o.Log.Warn("upstream: a file of the account the configuration declares cannot be read; the repository's fetches fail until it can",
 				"repo", key, "error", err)
 			return nil, secretUnavailable(key, err)
-		}
-	}
-	var rows []repository.StoredSecret
-	if hasSensitiveHeader(s) || hasSources(s) {
-		var err error
-		if rows, err = c.o.Store.Secrets(ctx, id); err != nil {
-			return nil, fmt.Errorf("upstream: read the secrets of repository %q: %w", key, err)
 		}
 	}
 	custom, err := c.customHeaders(id, key, s, rows)

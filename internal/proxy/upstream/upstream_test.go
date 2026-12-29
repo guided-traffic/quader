@@ -139,18 +139,45 @@ func keyRing(t *testing.T, active string, ids ...string) *secrets.KeyRing {
 	return r
 }
 
-// store is the stored secrets of the test repositories.
+// store is the stored secrets of the test repositories with their stored versions.
 type store struct {
-	mu   sync.Mutex
-	rows map[int64][]repository.StoredSecret
-	n    atomic.Int64
+	mu       sync.Mutex
+	rows     map[int64][]repository.StoredSecret
+	versions map[int64]int64 // a repository without an entry is stored in version 1; 0 is a repository that is not stored
+	n        atomic.Int64
+	answered func() // runs once an answer is read and before the build goes on with it; nil runs nothing
 }
 
-func (s *store) Secrets(_ context.Context, id int64) ([]repository.StoredSecret, error) {
+func (s *store) Secrets(_ context.Context, id int64) (int64, []repository.StoredSecret, error) {
 	s.n.Add(1)
+	version, rows, err := s.read(id)
+	if s.answered != nil {
+		s.answered()
+	}
+	return version, rows, err
+}
+
+func (s *store) read(id int64) (int64, []repository.StoredSecret, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return append([]repository.StoredSecret(nil), s.rows[id]...), nil
+	v, ok := s.versions[id]
+	switch {
+	case !ok:
+		v = 1
+	case v == 0:
+		return 0, nil, errs.E(errs.NotFound, errs.CodeRepositoryNotFound, "The repository is not stored.")
+	}
+	return v, append([]repository.StoredSecret(nil), s.rows[id]...), nil
+}
+
+// at stores the repository in a version, 0 for a repository that is not stored.
+func (s *store) at(id, version int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.versions == nil {
+		s.versions = map[int64]int64{}
+	}
+	s.versions[id] = version
 }
 
 func (s *store) set(id int64, rows ...repository.StoredSecret) {
@@ -377,8 +404,7 @@ func TestCredentials(t *testing.T) {
 		}
 	})
 
-	t.Run("R-REPO-033 none sends no credentials and reads no secret", func(t *testing.T) {
-		before := f.store.n.Load()
+	t.Run("R-REPO-033 none sends no credentials", func(t *testing.T) {
 		cl, err := f.clients.For(t.Context(), repo(13, "npm-public", 1), settings(srv.URL+"/", repository.AuthNone))
 		if err != nil {
 			t.Fatal(err)
@@ -386,9 +412,6 @@ func TestCredentials(t *testing.T) {
 		mustGet(t, cl, srv.URL+"/-/ping")
 		if r := got.last(t); r.auth != "" {
 			t.Fatalf("Authorization = %q", r.auth)
-		}
-		if f.store.n.Load() != before {
-			t.Fatal("a repository without credentials read the secrets table")
 		}
 	})
 
@@ -491,6 +514,7 @@ func TestSecretRefs(t *testing.T) {
 		}
 		for i, name := range []string{"../outside-secret", "127.0.0.1/../outside-secret", filepath.Join(f.dir, "127.0.0.1/npm-token"), "npm-token", "127.0.0.1/a/b"} {
 			ref(repository.SecretRef{File: name})
+			f.store.at(21, int64(10+i))
 			_, err := f.clients.For(t.Context(), repo(21, "npm-path", int64(10+i)), s)
 			if e, ok := errs.As(err); !ok || e.Code != errs.CodeUpstreamSecretUnavailable {
 				t.Errorf("%q: err = %v", name, err)
@@ -506,7 +530,7 @@ func TestSealedSecrets(t *testing.T) {
 
 	t.Run("R-REPO-033 a sealed value copied to the row of another repository fails with upstream_secret_unavailable", func(t *testing.T) {
 		f.seal(31, "partner-token")
-		rows, _ := f.store.Secrets(t.Context(), 31)
+		_, rows, _ := f.store.Secrets(t.Context(), 31)
 		f.store.set(32, rows...) // the value of repository 31, in the row of repository 32
 		_, err := f.clients.For(t.Context(), repo(32, "npm-other", 1), s)
 		e, ok := errs.As(err)
@@ -597,6 +621,7 @@ func TestHopPolicy(t *testing.T) {
 	f.seal(51, "tok")
 
 	build := func(s repository.RemoteSettings, version int64) *Client {
+		f.store.at(51, version)
 		cl, err := f.clients.For(t.Context(), repo(51, "npm-redirect", version), s)
 		if err != nil {
 			t.Fatal(err)
@@ -670,6 +695,7 @@ func TestR_REPO_033_ReferenceBoundToItsDomain(t *testing.T) {
 	f.writeSecretFile("example.com/token", "partner-value\n")
 	f.store.set(71, repository.StoredSecret{Field: "/remote/password", Ref: &repository.SecretRef{File: "example.com/token"}})
 	build := func(s repository.RemoteSettings, version int64) *Client {
+		f.store.at(71, version)
 		cl, err := f.clients.For(t.Context(), repo(71, "npm-bound", version), s)
 		if err != nil {
 			t.Fatal(err)
@@ -808,6 +834,7 @@ func TestClientCache(t *testing.T) {
 		if b, _ := f.clients.For(t.Context(), repo(71, "npm-cache", 1), s); b != a {
 			t.Fatal("the same version built a second client")
 		}
+		f.store.at(71, 2)
 		c, _ := f.clients.For(t.Context(), repo(71, "npm-cache", 2), s)
 		if c == a {
 			t.Fatal("a new config_version reused the old client")
@@ -843,12 +870,14 @@ func TestClientCache(t *testing.T) {
 		// A replica applies a change at once and again with the change-log poll: the client built
 		// between the two applications is of the version the change produced (Q-NUGET-94).
 		change := json.RawMessage(`{"id":"81","key":"npm-twice","op":"updated","version":3}`)
+		f.store.at(81, 2)
 		old, _ := f.clients.For(t.Context(), repo(81, "npm-twice", 2), s)
 		counted := countClose(old)
 		f.caches.ApplyChange("repo_config", 1, change)
 		if counted.closed() != 1 {
 			t.Fatalf("the client of version 2 was closed %d times by the change that made version 3, want 1", counted.closed())
 		}
+		f.store.at(81, 3)
 		cur, _ := f.clients.For(t.Context(), repo(81, "npm-twice", 3), s)
 		current := countClose(cur)
 		f.caches.ApplyChange("repo_config", 2, change)
@@ -876,6 +905,7 @@ func TestClientCache(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-018 a deletion drops every client of the repository, the others stay", func(t *testing.T) {
+		f.store.at(83, 4)
 		cur, _ := f.clients.For(t.Context(), repo(83, "npm-gone", 4), s)
 		counted := countClose(cur)
 		other, _ := f.clients.For(t.Context(), repo(84, "npm-stays", 1), s)
@@ -897,6 +927,7 @@ func TestClientCache(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-018 a payload without a version drops every client of the repository", func(t *testing.T) {
+		f.store.at(85, 5)
 		cur, _ := f.clients.For(t.Context(), repo(85, "npm-nover", 5), s)
 		f.caches.ApplyChange("repo_config", 1, json.RawMessage(`{"id":"85","key":"npm-nover","op":"updated"}`))
 		if got, _ := f.clients.For(t.Context(), repo(85, "npm-nover", 5), s); got == cur {
@@ -1134,6 +1165,7 @@ func TestUpstreamTest(t *testing.T) {
 		res := f.clients.TestSaved(t.Context(), repo(93, "npm-locked", 1), s, "", nil)
 		wantFailure(t, res, "credential", ReasonCredentialRefused)
 		f.seal(93, "good")
+		f.store.at(93, 2)
 		res = f.clients.TestSaved(t.Context(), repo(93, "npm-locked", 2), s, "", nil)
 		wantPassed(t, res)
 		if c := stageOf(t, res, "credential"); factOf(c, "credential") != repository.AuthBearer {

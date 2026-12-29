@@ -187,6 +187,28 @@ func (r *SnapshotReader) ByID(ctx context.Context, id int64) (Repository, error)
 	if repo, ok := s.byID(id); ok {
 		return repo, nil
 	}
+	if r.poll == nil {
+		return Repository{}, unknownID()
+	}
+	return r.confirmed(ctx, id)
+}
+
+// ByIDAfter returns the repository of an id for a caller that holds it in the version held, which it was told is not the stored one
+// (Q-REPO-8400): the snapshot's when that has another version already, else the one of a snapshot rebuilt after a poll of the change
+// log. [ReadStored] calls it.
+func (r *SnapshotReader) ByIDAfter(ctx context.Context, id, held int64) (Repository, error) {
+	s, err := r.snapshot(ctx)
+	if err != nil {
+		return Repository{}, err
+	}
+	if repo, ok := s.byID(id); ok && repo.Version != held {
+		return repo, nil
+	}
+	return r.confirmed(ctx, id)
+}
+
+// confirmed polls the change log once, rebuilds the snapshot and answers from it.
+func (r *SnapshotReader) confirmed(ctx context.Context, id int64) (Repository, error) {
 	if r.poll != nil {
 		pctx, cancel := context.WithTimeout(ctx, r.wait)
 		err := r.poll.PollNow(pctx)
@@ -196,15 +218,37 @@ func (r *SnapshotReader) ByID(ctx context.Context, id int64) (Repository, error)
 				"this replica could not confirm the repository in time; retry",
 				errs.WithRetryAfter(time.Second), errs.WithCause(err))
 		}
-		r.snap.Flush("lookup")
-		if s, err = r.snapshot(ctx); err != nil {
-			return Repository{}, err
-		}
-		if repo, ok := s.byID(id); ok {
-			return repo, nil
-		}
 	}
-	return Repository{}, errs.E(errs.NotFound, errs.CodeRepositoryNotFound, "no such repository")
+	r.snap.Flush("lookup")
+	s, err := r.snapshot(ctx)
+	if err != nil {
+		return Repository{}, err
+	}
+	if repo, ok := s.byID(id); ok {
+		return repo, nil
+	}
+	return Repository{}, unknownID()
+}
+
+func unknownID() error {
+	return errs.E(errs.NotFound, errs.CodeRepositoryNotFound, "no such repository")
+}
+
+// copyReader is a [Reader] that answers from a copy and can read past it.
+type copyReader interface {
+	ByIDAfter(ctx context.Context, id, held int64) (Repository, error)
+}
+
+var _ copyReader = (*SnapshotReader)(nil)
+
+// ReadStored returns the repository of an id as it is stored now, for a run that holds it in the version held and was refused a client of
+// the upstream for it, because another version is stored (Q-REPO-8400). It is [Reader.ByID] for a reader without a copy of its own; a
+// [SnapshotReader] whose copy still has the version held reads the table again.
+func ReadStored(ctx context.Context, r Reader, id, held int64) (Repository, error) {
+	if c, ok := r.(copyReader); ok {
+		return c.ByIDAfter(ctx, id, held)
+	}
+	return r.ByID(ctx, id)
 }
 
 // List implements [Reader]: every repository of the snapshot, sorted by project key and key.

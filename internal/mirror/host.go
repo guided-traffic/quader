@@ -31,6 +31,9 @@ import (
 //   - a *PermanentError: the artifact came back wrong (a digest that does not match the announced one, none to compare it
 //     with) and a retry of the pass would fetch it wrong again: the item and the package fail at once, with the reason, and the
 //     next pass tries again;
+//   - an error wrapping ErrRepositoryChanged: the request was not sent, because another version of the repository is stored than the
+//     one it was asked for; the engine reads the repository again and repeats the request with the stored one, or stops as the
+//     repository's new state says, and counts no failure;
 //   - an error wrapping ErrShuttingDown: the process is shutting down and cancelled the request; the pass stops as if its
 //     own context had ended and writes nothing (R-REPO-053, drain);
 //   - any other error: a failure of the item (R-REPO-053).
@@ -105,6 +108,10 @@ type FillResult struct {
 // ErrPreempted is wrapped by the error of a background request that a client fetch pre-empted (R-REPO-055): its upstream
 // request was cancelled and nothing was stored.
 var ErrPreempted = errors.New("mirror: the background fetch was pre-empted by a client fetch")
+
+// ErrRepositoryChanged is wrapped by the error of a background request that was not sent because the version of the repository it was
+// asked for is not the stored one (Q-REPO-8400): its holder reads the repository again (repository.ReadStored).
+var ErrRepositoryChanged = errors.New("mirror: the repository was changed; it is read again")
 
 // WaitError says that a background request was not sent and can be repeated after a wait that is neither a failure nor a
 // rate limit: the circuit of the repository is open (R-REPO-054, Q-REPO-139: the pass reads it and never probes), the

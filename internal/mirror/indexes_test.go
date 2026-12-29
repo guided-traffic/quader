@@ -22,6 +22,8 @@ type indexLister struct {
 	notes   []string
 	// read runs when an index is read; its error is the call's.
 	read func(ctx context.Context, ix string) error
+	// gets makes the read of an index send a request to an address of its upstream.
+	gets bool
 
 	mu    sync.Mutex
 	reads []string
@@ -35,7 +37,12 @@ func (l *indexLister) MirrorIndexes(context.Context, discover.Upstream) (discove
 	return out, nil
 }
 
-func (l *indexLister) MirrorReadIndex(ctx context.Context, _ discover.Upstream, ix discover.Index) (string, error) {
+func (l *indexLister) MirrorReadIndex(ctx context.Context, up discover.Upstream, ix discover.Index) (string, error) {
+	if l.gets {
+		if _, err := up.Get(ctx, up.Base().JoinPath(string(ix)), "", 0); err != nil {
+			return "", err
+		}
+	}
 	l.mu.Lock()
 	l.reads = append(l.reads, string(ix))
 	l.mu.Unlock()

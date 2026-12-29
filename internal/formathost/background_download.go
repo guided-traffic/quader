@@ -65,6 +65,10 @@ func (m *MirrorHost) RunDownload(ctx context.Context, row queue.Row, jobID strin
 		if errors.Is(err, mirror.ErrShuttingDown) {
 			return res, err // the replica drains: the run did not fail, another replica's goes on from what this one staged
 		}
+		if errors.Is(err, errRunOver) {
+			res.Outcome = remotecuration.OutcomeSkipped // the repository was changed: a run that starts now has nothing to do either
+			return res, nil
+		}
 		f := proxy.Describe(ctx, err)
 		f.File, f.Attempt, f.At, f.Job = file, row.Attempts, now(), jobID
 		res.Failed, res.Failure = true, &f
@@ -92,6 +96,7 @@ func (m *MirrorHost) RunDownload(ctx context.Context, row queue.Row, jobID strin
 	if err != nil {
 		return fail(err, "")
 	}
+	u.ends = func(r repository.Repository) bool { _, _, runs := m.runs(row, r); return !runs }
 	// The run is one download in the top bar's drawer (R-OPS-049): its unit runs between its files while the run lasts, and the sizes
 	// the content names are its total.
 	hold = m.holdUnit(queueUnit(row.ID, jobID))
@@ -102,13 +107,9 @@ func (m *MirrorHost) RunDownload(ctx context.Context, row queue.Row, jobID strin
 	// A manifest the format reads to find the content is stored as it is read (an OCI index's platforms): counted as stored here,
 	// and as present when the loop below reaches it.
 	read := mirror.WithStoredTally(ctx, func(fr mirror.FillResult) { res.Bytes += fr.Bytes })
-	p, err := m.planOf(read, row, repo, u)
+	p, items, err := m.contentOf(read, row, repo, f, u)
 	if err != nil {
 		return fail(err, "")
-	}
-	items, err := f.Remote().ProbeContent(read, u, p)
-	if err != nil {
-		return fail(mapBackground(err), "")
 	}
 	bound := o.MaxBytes
 	if st.Limits.MaxArtifactBytes != nil {
@@ -136,8 +137,8 @@ func (m *MirrorHost) RunDownload(ctx context.Context, row queue.Row, jobID strin
 		res.Files++
 		proxy.AttemptLogOf(ctx).Begin() // a file's failure is classified by its own exchanges, not the plan's
 		var fr filled
-		err := u.win.Do(ctx, func(c context.Context) (e error) {
-			fr, e = m.fillPath(withBackground(c, u.facts()), repo, u.pass, formats.Path{Path: it.Path})
+		err := u.do(ctx, false, func(c context.Context, pu *passUpstream) (e error) {
+			fr, e = m.fillPath(withBackground(c, pu.facts()), pu.repo, pu.pass, formats.Path{Path: it.Path})
 			return e
 		})
 		var refusal *mirror.RefusedError
@@ -164,7 +165,7 @@ func (m *MirrorHost) RunDownload(ctx context.Context, row queue.Row, jobID strin
 			kept = append(kept, it.Path)
 		}
 	}
-	res.Examination = examinationOf(repo, row, res.Stored, kept)
+	res.Examination = examinationOf(u.now().repo, row, res.Stored, kept)
 	switch {
 	case res.Files > 0 && notFound == res.Files:
 		res.Failed = true // the upstream has none of the files: no attempt changes that
@@ -190,6 +191,19 @@ func ticketOf(row queue.Row) (ticket limits.Ticket, err error) {
 	return ticket, nil
 }
 
+// contentOf reads what the row's version consists of, from the start again where the upstream's URL changed meanwhile.
+func (m *MirrorHost) contentOf(ctx context.Context, row queue.Row, repo repository.Repository, f formats.Format, u *backgroundUpstream,
+) (p formats.Probe, items []discover.Item, err error) {
+	err = u.fromStart(ctx, func() (e error) {
+		if p, e = m.planOf(ctx, row, repo, u); e != nil {
+			return e
+		}
+		items, e = f.Remote().ProbeContent(ctx, u, p)
+		return mapBackground(e)
+	})
+	return p, items, err
+}
+
 // readIndex is the run of a row that reads the upstream's index of a level (Read the index, formats/debian.md R-DEB-036, Q-CUR-270): the
 // format's IndexReader reads and parses the index files through the row's upstream, so the person who started it is charged for them
 // as a client's apt update would be. The row counts the level's index files, those parsed anew as stored, the others as present.
@@ -200,8 +214,12 @@ func (m *MirrorHost) readIndex(ctx context.Context, row queue.Row, repo reposito
 	if ir == nil {
 		return fail(errs.E(errs.NotImplemented, errs.CodeNotImplemented, "The format "+repo.Format+" holds no index of its upstream to read."), "")
 	}
-	files, parsed, bytes, err := ir.ReadIndex(ctx, u, row.Name)
-	if err != nil {
+	var files, parsed int
+	var bytes int64
+	if err := u.fromStart(ctx, func() (e error) {
+		files, parsed, bytes, e = ir.ReadIndex(ctx, u, row.Name)
+		return e
+	}); err != nil {
 		return fail(mapBackground(err), "")
 	}
 	res.Outcome = remotecuration.OutcomeCompleted
@@ -254,20 +272,21 @@ func (m *MirrorHost) downloadable(ctx context.Context, row queue.Row) (repositor
 	if err != nil {
 		return repo, repository.RemoteSettings{}, nil, false, err
 	}
+	st, f, runs := m.runs(row, repo)
+	return repo, st, f, runs, nil
+}
+
+// runs reports whether the repository's settings let the row run; [MirrorHost.downloadable] says which do not.
+func (m *MirrorHost) runs(row queue.Row, repo repository.Repository) (repository.RemoteSettings, formats.Format, bool) {
 	st, ok := repo.Remote()
 	if !ok || repo.Disabled || !st.Cache.StoreArtifacts || (row.Origin == remotecuration.OriginProbe && switchedOff(st, row.Probe != nil && row.Probe.Download)) {
-		return repo, st, nil, false, nil
+		return st, nil, false
 	}
 	f, ok := m.h.o.Formats(repo.Format)
-	if !ok || f.Remote() == nil {
-		return repo, st, nil, false, nil
+	if !ok || f.Remote() == nil || m.Offline(repo) {
+		return st, nil, false
 	}
-	if off, ok := m.e.(interface{ Offline(proxy.Remote) bool }); ok {
-		if rem, err := proxy.NewRemote(repo); err == nil && off.Offline(rem) {
-			return repo, st, nil, false, nil
-		}
-	}
-	return repo, st, f, true, nil
+	return st, f, true
 }
 
 // Offline reports whether the remote engine holds the repository offline (R-REPO-030): a sync starts no run of it (R-CUR-027).
@@ -343,7 +362,7 @@ func (m *MirrorHost) downloadUpstream(repo repository.Repository, jobID string, 
 	pu.charge, pu.fill, pu.queue = charge, fill, queueCause(row, jobID)
 	// A rate limit longer than a few seconds ends the run instead of holding a worker's place through it: the queue holds the
 	// repository's rows until the upstream's time (R-CUR-011, Q-CUR-170, Q-CUR-171).
-	return &backgroundUpstream{passUpstream: pu, win: mirror.NewWindow(nil, nil, share).EndAfter(queue.RunLimitWait)}, nil
+	return newBackground(pu, mirror.NewWindow(nil, nil, share).EndAfter(queue.RunLimitWait)), nil
 }
 
 // queueCause is what a row's run hands the engine for the downloads of its fills (R-OPS-049): the row's origin, id and version, the
@@ -402,9 +421,19 @@ func (m *MirrorHost) Versions(ctx context.Context, repoID int64, name string, se
 	if !ok && sel.Range.Set() {
 		return nil, false, errs.E(errs.NotImplemented, errs.CodeNotImplemented, "The format "+format+" has no order of versions to bound a download by.")
 	}
-	pick := queue.Picker{Selection: sel, Order: o}
-	// The catalogue's flag counts as the catalogue's engine counts it for a preview (architecture.md Q-ARCH-1508).
-	rule := formats.PrereleaseRuleOf(format)
+	var out []queue.PlannedVersion
+	var unlisted bool
+	err = u.fromStart(ctx, func() (e error) {
+		out, unlisted, e = plannedVersions(ctx, cat, u, name, queue.Picker{Selection: sel, Order: o}, formats.PrereleaseRuleOf(format))
+		return e
+	})
+	return out, unlisted, err
+}
+
+// plannedVersions reads the package's pages from the first one and picks the selection's versions. The catalogue's flag counts as the
+// catalogue's engine counts it for a preview (architecture.md Q-ARCH-1508).
+func plannedVersions(ctx context.Context, cat formats.Catalogue, u discover.Upstream, name string, pick queue.Picker, rule discover.PrereleaseRule,
+) ([]queue.PlannedVersion, bool, error) {
 	var out []queue.PlannedVersion
 	var cursor discover.Cursor
 	for {
@@ -461,8 +490,11 @@ func (m *MirrorHost) Packages(ctx context.Context, repoID int64, section, cursor
 	if cursor != "" {
 		cur = discover.Cursor(cursor)
 	}
-	page, err := cat.Children(ctx, u, discover.LevelRequest{Level: level, Cursor: cur, Limit: discover.MaxLevelEntries})
-	if err != nil {
+	var page discover.LevelPage
+	if err := u.fromStart(ctx, func() (e error) {
+		page, e = cat.Children(ctx, u, discover.LevelRequest{Level: level, Cursor: cur, Limit: discover.MaxLevelEntries})
+		return e
+	}); err != nil {
 		return nil, "", false, mapBackground(err)
 	}
 	names := make([]string, 0, len(page.Packages))

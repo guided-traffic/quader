@@ -23483,10 +23483,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-433 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+434 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 433 questions</summary>
+<summary>Q-REPO: 434 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23885,6 +23885,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-8360](spec/repositories-and-proxy.md#q-repo-8360--a-configuration-change-has-the-directories-of-the-held-names-read-with-the-remotes-stored-settings) | A configuration change has the directories of the held names read, with the remote's stored settings | Decided by the development agent on 2026-12-29 (package SRF-SHADOWCONFIGSETS-1) | (a), and the index is stored. | — |
 | [Q-REPO-8370](spec/repositories-and-proxy.md#q-repo-8370--a-configuration-change-asks-a-remote-member-as-it-is-stored-or-not-at-all) | A configuration change asks a remote member as it is stored, or not at all | Decided by the development agent on 2026-12-29 (package SRF-SHADOWCONFIGSTORED-1) | (a) Every question asks the remote member as it is stored, switched on; a member whose `remote` section, format settings or credentials the same write changes, or that the write creates, is not asked, and its names are unchecked | — |
 | [Q-REPO-8390](spec/repositories-and-proxy.md#q-repo-8390--a-virtual-repository-that-is-switched-on-is-asked-about-as-one-created-with-its-members) | A virtual repository that is switched on is asked about as one created with its members | Decided by the development agent on 2026-12-29 (package SRF-SHADOWVIRTUALENABLE-1) | (a) It had none: switching it on is checked as its creation with its members, each held name of a local member that a remote member resolves beside it or that another repository's claim decided | — |
+| [Q-REPO-8400](spec/repositories-and-proxy.md#q-repo-8400--a-client-of-a-remote-repository-is-built-only-for-the-configuration-version-that-is-stored) | A client of a remote repository is built only for the configuration version that is stored | Decided by the development agent on 2026-12-29 (package SRF-CLIENTCREDVERSION-1) | (a) The version is read with the secrets in one statement at every build; a build for another version than the stored one is refused | — |
 | [Q-REPO-8410](spec/repositories-and-proxy.md#q-repo-8410--a-remotes-upstream-requests-are-held-to-a-pace-per-minute-before-they-are-sent) | A remote's upstream requests are held to a pace per minute, before they are sent | Decided by the development agent on 2026-12-25 | (a). | [ADR-099](#adr-099--valkey-client-valkey-go-against-valkey-90-and-later-sentinel-in-production) |
 | [Q-REPO-8411](spec/repositories-and-proxy.md#q-repo-8411--the-pace-counts-the-exchanges-with-the-upstreams-host-and-its-remotes-share-it) | The pace counts the exchanges with the upstream's host, and its remotes share it | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-REPO-8412](spec/repositories-and-proxy.md#q-repo-8412--a-third-of-a-pace-may-start-at-once-and-the-rest-is-spread-over-the-minute) | A third of a pace may start at once, and the rest is spread over the minute | Decided by the development agent on 2026-12-25 | (b). | — |

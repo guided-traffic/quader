@@ -162,7 +162,6 @@ func (p *pass) fillPackage(ctx context.Context, pn PendingName) {
 	if p.checkStop(ctx) {
 		return
 	}
-	repo, rs := p.current()
 	if !p.admitNow(name) {
 		// The patterns or the claims changed after the name was discovered: it is not asked for, not even its document
 		// (R-REPO-051); the row is done.
@@ -177,6 +176,7 @@ func (p *pass) fillPackage(ctx context.Context, pn PendingName) {
 		return
 	}
 	st.planned, st.skipped = true, keptSkips(plan.Skipped)
+	repo, rs := p.current() // read here: the plan may have read the repository again (call)
 	var transient, permanent *remotecuration.Failure
 	stored := map[string]bool{} // the paths this attempt stored or found: an artifact that two versions name is filled once
 	for _, item := range SelectItems(plan.Items, rs.Mirror.IncludePrereleases, rs.Mirror.MaxVersionsPerPackage, deliveredOf(repo, name)) {
@@ -198,7 +198,8 @@ func (p *pass) fillPackage(ctx context.Context, pn PendingName) {
 		}
 		var res FillResult
 		err := p.call(ctx, func(c context.Context) (e error) {
-			res, e = p.e.o.Host.Fill(c, repo, Pass{JobID: p.fence.JobID, Ceiling: p.ceiling}, item)
+			now, _ := p.current()
+			res, e = p.e.o.Host.Fill(c, now, p.facts(), item)
 			return e
 		})
 		var refused *RefusedError
@@ -289,8 +290,12 @@ func keptSkips(in []discover.Skip) []discover.Skip {
 // [ReportStored]. A plan runs in one goroutine, so the tally needs no lock.
 func (p *pass) plan(ctx context.Context, name string, st *pkgState) (plan discover.Plan, err error) {
 	err = p.call(ctx, func(c context.Context) (e error) {
+		if !p.admitNow(name) {
+			plan = discover.Plan{} // the repository read again no longer admits the name: it is not asked for (R-REPO-051)
+			return nil
+		}
 		c = withStoredTally(c, func(res FillResult) { p.count(st, res) })
-		plan, e = p.lister.MirrorPlan(c, p.up, name)
+		plan, e = p.lister.MirrorPlan(c, p.upstream(), name)
 		return e
 	})
 	repo, _ := p.current()

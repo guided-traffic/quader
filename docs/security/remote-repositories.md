@@ -100,7 +100,7 @@ entry, so no fill exists without its event; a request that joined another reques
 
 | Rule | Where | Effect |
 |---|---|---|
-| One client per repository and configuration version, built from the outbound factory with purpose `remote`: the egress address policy at connect time, the trust store, `connectTimeoutMs`, `readTimeoutMs` as the wait for response headers, `proxy.max_redirects`, the hop policy of the credentials | [upstream/clients.go](../../internal/proxy/upstream/clients.go) `build` | a changed configuration or secret is a new client; a credential that cannot be resolved fails the request with `502 upstream_secret_unavailable` before it is sent (`guard`), remembered for 5 s so a flood costs one resolution per interval |
+| One client per repository and configuration version, built from the outbound factory with purpose `remote`: the egress address policy at connect time, the trust store, `connectTimeoutMs`, `readTimeoutMs` as the wait for response headers, `proxy.max_redirects`, the hop policy of the credentials | [upstream/clients.go](../../internal/proxy/upstream/clients.go) `build` | a changed configuration or secret is a new client; a client is built only for the stored configuration version, with the secrets read together with that version, and a request that holds an older one answers `503` to be sent again; a credential that cannot be resolved fails the request with `502 upstream_secret_unavailable` before it is sent (`guard`), remembered for 5 s so a flood costs one resolution per interval |
 | The URL is the repository's URL with every segment percent-encoded again, in every format, through one builder; an empty, `.` or `..` segment or one with a NUL or a backslash is refused | [upstreamurl.go](../../internal/upstreamurl/upstreamurl.go) `Join` | no client path decodes to a dot segment upstream, and a `;` is sent as `%3B`, so a server that drops path parameters before it resolves dot segments cannot be led above the URL's path (`TestR_REPO_025_TheUpstreamURLBuilder`, `TestR_DEB_019_AClientPathCannotClimbAboveTheUpstreamBaseThroughAPathParameter`); a Galaxy's announced API prefixes go through it too |
 | A URL recorded by a document (the URL map) is used only for a path of the package the document was fetched for | [metadata.go](../../internal/proxy/metadata.go) `recordMappings` | a document of package A cannot steer the fetch of package B |
 | The first URL's host is the upstream's or an `extraHosts` entry, and an `https` upstream is never left for `http` | [upstream/client.go](../../internal/proxy/upstream/client.go) `Allowed` | `502 foreign_host_denied`, `502 insecure_redirect`; nothing is sent |
@@ -620,6 +620,8 @@ freshness without a body or makes the engine fetch ([Q-OCI-81](../spec/formats/o
 - [H-5094](#h-5094--a-pace-holds-the-minute-of-the-remotes-that-have-one): a pace holds the minute of the remotes that have one, not the hour.
 - [H-5111](#h-5111--parts-of-a-refused-fetch-and-of-a-later-one-can-meet-in-one-client): a client that joins parts of a refused fetch
   with parts of a later one holds bytes of both.
+- [H-5217](#h-5217--a-mirror-goes-on-with-what-it-had-read-when-its-upstream-address-changes): a mirror whose
+  upstream address changes goes on with the names it had read at the former one.
 - [H-5145](../spec/repositories-and-proxy.md#h-5145--the-first-client-of-a-staged-fill-paces-it): the first client of a staged file paces its fetch and holds a fetch
   slot and the upstream connection until it has its answer, within its caller's part of the slots.
 - [H-5150](../spec/repositories-and-proxy.md#h-5150--a-callers-part-of-the-fetch-slots-is-each-replicas-own): a caller's part of the fetch slots is each
@@ -859,3 +861,36 @@ the invalidation, so the answer of the old address is served as current until `m
 makes it real: a download that is under way in the moment of the change. What helps: an invalidation of the repository's cache after the
 change, and for a file its removal. What would end it: a fill that stores nothing once the upstream it asked is no longer the
 repository's.
+
+### H-5217 · A mirror goes on with what it had read when its upstream address changes
+
+Component: a mirror's pass and the background runs of a remote ([pass.go](../../internal/mirror/pass.go),
+[indexes.go](../../internal/mirror/indexes.go), [background_upstream.go](../../internal/formathost/background_upstream.go); R-REPO-053,
+[Q-REPO-8400](../spec/repositories-and-proxy.md#q-repo-8400--a-client-of-a-remote-repository-is-built-only-for-the-configuration-version-that-is-stored)).
+
+Subject: the upstream a remote is given, and what the repository stores from it. Live for every remote in mode `mirror` and for the
+background runs of a remote, when `remote.url` is changed while a pass is in progress or a run runs, and, with no pass in progress, for
+every mirror whose next pass is incremental. Once the change is applied on a replica, a new request there is sent by a client of the stored
+version, with that version's address, settings and credentials; what crosses the change is what the pass or the run, or the last complete
+pass, had read before it.
+
+| Case | What holds |
+|---|---|
+| The pass is reading the upstream's indexes | The attempt ends `stopped`; the next one, due at once, reads the indexes of the new address |
+| The pass is past them | It goes on: the names it has pending, its place in the upstream's changes and the plan of the package in work were read at the former address and are asked of the new one. What the new upstream serves for them is stored, within the patterns and the delivery rules of the stored version |
+| A pass in progress between two attempts | The same: a change of the address clears neither the pending names nor the place |
+| No pass in progress | The next incremental pass begins at the former address's place: it asks the new address for the changes since the place the last complete pass had reached. A change of the address alone does not make the next pass full |
+| A step of a background run that reads addresses and then asks for them, run as one step | Starts again at the new address |
+| Any other step of a background run | A request for an address the upstream named fails and its job is retried; a document or a file asked for by its path, and a later request of the same step, go to the new address for what was read at the former |
+| The bytes of a file that was fetched in part | Never continued at another address or with another account ([storage.md](../spec/storage.md) R-STOR-118) |
+| The bounds of a pass's attempt or of a run (its ceiling, its window) | Those of its start, until the next one |
+
+What makes it real: an administrator who gives a mirror the address of a public registry in place of one inside the company while names
+are pending; the public registry is then asked for those names, and its packages of those names are stored.
+
+What helps: switching the remote to `pullThrough` before its address changes. Once no job runs the pass, the next dispatch of the mirror drops
+the pass with its pending names and its place; that dispatch must have run before the mirror is switched on again, otherwise the pass goes
+on. After the mirror is on again, a full pass (`full: true`) reads the new address from the start; an incremental one begins at the place
+the last complete pass had reached.
+
+What would end it: a changed address that ends a pass in every step and clears what it had read.

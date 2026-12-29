@@ -66,33 +66,41 @@ type SecretStore struct{ run meta.Runner }
 // NewSecretStore returns the reader over the runner.
 func NewSecretStore(run meta.Runner) *SecretStore { return &SecretStore{run: run} }
 
-// Secrets returns the stored secret fields of a repository, sorted by field.
-func (s *SecretStore) Secrets(ctx context.Context, repoID int64) ([]StoredSecret, error) {
-	var rows []q.ListRepositorySecretsRow
+// Secrets returns the stored configuration version of a repository and its stored secret fields, sorted by field, read together: the
+// fields are those of that version, the Repository.Version of its row (Q-REPO-8400). A repository without a secret has a version and no
+// field; one that is not stored is 404 repository_not_found.
+func (s *SecretStore) Secrets(ctx context.Context, repoID int64) (int64, []StoredSecret, error) {
+	var rows []q.StoredRepositorySecretsRow
 	err := s.run.InTx(ctx, func(tx meta.Tx) error {
 		qs, err := queries(tx)
 		if err != nil {
 			return err
 		}
-		rows, err = qs.ListRepositorySecrets(ctx, repoID)
+		rows, err = qs.StoredRepositorySecrets(ctx, repoID)
 		return err
 	})
 	if err != nil {
-		return nil, err
+		return 0, nil, err
+	}
+	if len(rows) == 0 {
+		return 0, nil, errs.E(errs.NotFound, errs.CodeRepositoryNotFound, "The repository is not stored.")
 	}
 	out := make([]StoredSecret, 0, len(rows))
 	for _, r := range rows {
+		if r.Field == "" {
+			continue // the row of a repository without a secret
+		}
 		st := StoredSecret{Field: r.Field, Sealed: r.Sealed}
 		if r.SecretRef != "" {
 			var ref SecretRef
 			if err := json.Unmarshal([]byte(r.SecretRef), &ref); err != nil {
-				return nil, fmt.Errorf("repository: the reference of %s of repository %d: %w", r.Field, repoID, err)
+				return 0, nil, fmt.Errorf("repository: the reference of %s of repository %d: %w", r.Field, repoID, err)
 			}
 			st.Ref = &ref
 		}
 		out = append(out, st)
 	}
-	return out, nil
+	return rows[0].ConfigVersion, out, nil
 }
 
 // RemoteDeps are what the service needs to store and probe the secrets and the

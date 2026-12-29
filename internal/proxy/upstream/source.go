@@ -139,11 +139,6 @@ func parseServiceAccount(v string) (*serviceAccount, error) {
 	return &serviceAccount{email: k.ClientEmail, keyID: k.PrivateKeyID, key: k.RSA}, nil
 }
 
-// hasSources reports whether the settings hold a secret of remote.sources, whose rows the build reads.
-func hasSources(s repository.RemoteSettings) bool {
-	return s.Sources != nil && (s.Sources.SSH.PrivateKey != nil || s.Sources.S3.SecretAccessKey != nil || s.Sources.GCS.ServiceAccountKey != nil)
-}
-
 // AllowedSource is [Client.Allowed] for the request of a source (formats/terraform.md R-TF-017): an ssh:// address is allowed for a
 // host and port remote.sources.ssh.knownHosts pins, which is the list of the SSH hosts the remote fetches from; an http:// address the
 // format marked Cleartext is allowed on the hosts of [Client.Allowed] although the upstream is reached over https. Every other address

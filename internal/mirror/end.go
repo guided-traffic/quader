@@ -25,6 +25,7 @@ type endOpts struct {
 	resetFails   bool
 	bound        string
 	clearBound   bool
+	reason       string // the job's result says it, "" for none
 }
 
 // finish ends the attempt after the work stopped: execErr is an error of the pass itself, else the reason it halted tells
@@ -50,6 +51,8 @@ func (p *pass) finish(ctx context.Context, execErr error) error {
 		return p.deferredEnd()
 	case haltPause:
 		return p.end(ctx, OutcomeStopped, endOpts{keep: true, next: now})
+	case haltChanged:
+		return p.end(ctx, OutcomeStopped, endOpts{keep: true, next: now, reason: "configuration_changed"})
 	case haltMode:
 		return p.end(ctx, OutcomeStopped, endOpts{clearPending: true, next: now})
 	case haltOffline:
@@ -134,10 +137,14 @@ func (p *pass) end(ctx context.Context, outcome string, o endOpts) error {
 		}
 		p.record(ctx, audit.EventMirrorBoundReached, audit.Success, "", map[string]any{"bound": v.kind, "usedBytes": v.used, "limitBytes": v.limit})
 	}
-	return p.res.SetResult(map[string]any{
+	result := map[string]any{
 		"outcome": outcome, "kind": sum.Kind, "method": method, "packages": sum.Packages, "packagesFailed": sum.PackagesFailed,
 		"itemsStored": sum.ItemsStored, "bytesStored": sum.BytesStored, "discoveryComplete": sum.DiscoveryComplete, "versionsSkipped": skipped,
-	})
+	}
+	if o.reason != "" {
+		result["reason"] = o.reason
+	}
+	return p.res.SetResult(result)
 }
 
 // shutdownEnd ends the attempt of a pass whose requests the process's shutdown cancelled: nothing is written, and the job is

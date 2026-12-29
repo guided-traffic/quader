@@ -110,7 +110,9 @@ makes that repository's client fail with `502 upstream_secret_unavailable` and l
 and when the client reads it (`SecretRef.Valid`): a domain folder and a file name in it, no other path separator, no `..` and no
 leading dot, so the files of the key ring and Quader's own secrets cannot be routed to an upstream whatever a row says.
 
-A sealed value goes only where it went when it was given, and only where the upstream it was given for directs it. Whoever writes, `{"set": true}` is refused (422 `secret_value_required`)
+A sealed value goes only where it went when it was given, and only where the upstream it was given for directs it. The client that sends it
+is built with the address and the secrets of one stored configuration version (`buildSaved`,
+[Q-REPO-8400](../spec/repositories-and-proxy.md#q-repo-8400--a-client-of-a-remote-repository-is-built-only-for-the-configuration-version-that-is-stored)). Whoever writes, `{"set": true}` is refused (422 `secret_value_required`)
 when the update changes where the value goes, so a writer who never reads it cannot carry it to a host of its own choice
 ([Q-REPO-503](../spec/repositories-and-proxy.md#q-repo-503--every-writer-gives-an-upstream-secret-again-where-it-would-go-somewhere-new),
 `remoteWriteRules` in [delegated.go](../../internal/repository/delegated.go)):

@@ -10,6 +10,16 @@ SELECT field, COALESCE(sealed, '')::text AS sealed, COALESCE(secret_ref::text, '
  WHERE repo_id = sqlc.arg(repo_id)::bigint
  ORDER BY field;
 
+-- name: StoredRepositorySecrets :many
+-- The configuration version of a repository with its stored secret fields, in one statement, so that the version says which configuration
+-- the fields belong to (R-REPO-033, Q-REPO-8400). A repository without a secret is one row with the empty field; no row is no repository.
+SELECT r.config_version, COALESCE(s.field, '')::text AS field, COALESCE(s.sealed, '')::text AS sealed,
+       COALESCE(s.secret_ref::text, '')::text AS secret_ref
+  FROM repositories r
+  LEFT JOIN repository_secrets s ON s.repo_id = r.id
+ WHERE r.id = sqlc.arg(repo_id)::bigint
+ ORDER BY field;
+
 -- name: UpsertSealedRepositorySecret :exec
 -- The write of an inline value. The sealed text carries the repository id and the
 -- field in its associated data, so the row cannot be moved without breaking it.

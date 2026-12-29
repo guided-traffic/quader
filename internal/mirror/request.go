@@ -16,13 +16,17 @@ import (
 // is full, repeats the request after a rate-limit answer (with the window halved) and after a *WaitError (without counting
 // anything), and returns every other error. An answer that leaves no more of the upstream's limit than the clients' share makes the
 // next request wait (finished). A pre-emption comes back as ErrPreempted for the caller to defer the item.
-// After the pass stopped taking work it returns errHalted.
+// A request that was not sent because another version of the repository is stored (ErrRepositoryChanged, Q-REPO-8400) makes the pass read
+// its repository again and send the request once more, with the upstream and the settings fn takes when it runs; it is no failure of the
+// item. After the pass stopped taking work it returns errHalted.
 func (p *pass) call(ctx context.Context, fn func(context.Context) error) error {
+	again := false
 	for {
 		tk, err := p.th.acquire(ctx)
 		if err != nil {
 			return err
 		}
+		held, _ := p.current()
 		var quotas quota.Notes
 		// A panic of the request, the format's code under the engine included, is a failure of the request like any other: the
 		// ticket goes back and the item fails (R-ARCH-028).
@@ -50,6 +54,19 @@ func (p *pass) call(ctx context.Context, fn func(context.Context) error) error {
 			p.th.abandoned(tk)
 			p.setHalt(haltOffline, nil)
 			return errHalted
+		}
+		if errors.Is(err, ErrRepositoryChanged) {
+			p.th.abandoned(tk)
+			if !p.reread(ctx, held.Version) {
+				if again {
+					p.setHalt(haltChanged, nil) // refused twice for the version that is read: the next attempt goes on
+				}
+				again = true
+			}
+			if p.isHalted() {
+				return errHalted
+			}
+			continue
 		}
 		var wait *WaitError
 		switch {

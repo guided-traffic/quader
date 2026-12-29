@@ -158,6 +158,7 @@ func TestR_REPO_077_ADeclaredAccountIsReadFromItsFilesAtUse(t *testing.T) {
 				write(tc.file, tc.content)
 			}
 			before := len(got.all())
+			f.store.at(31, int64(10+i))
 			_, err := f.clients.For(t.Context(), upstreamRepo(31, "docker-hub", int64(10+i)), s)
 			e, ok := errs.As(err)
 			if !ok || e.Code != errs.CodeUpstreamSecretUnavailable || e.Status() != 502 {

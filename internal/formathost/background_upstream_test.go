@@ -146,7 +146,7 @@ func TestR_SIG_067_TheUpstreamOfTheSignatureFetchIgnoresTheYield(t *testing.T) {
 			t.Fatalf("%s: the HEAD ignores the yield %v (%v), want %v", tc.name, eng.got.IgnoresYield, err, tc.want)
 		}
 		var preq proxy.Request
-		u.(*backgroundUpstream).facts().apply(t.Context(), &preq, &formats.Request{Repo: &repo}, formats.PathInfo{}, formats.Path{Path: "x"})
+		u.(*backgroundUpstream).now().facts().apply(t.Context(), &preq, &formats.Request{Repo: &repo}, formats.PathInfo{}, formats.Path{Path: "x"})
 		if preq.Priority != proxy.PriorityBackground || preq.IgnoresYield != tc.want {
 			t.Fatalf("%s: a fill's request is of priority %v and ignores the yield %v, want %v", tc.name, preq.Priority, preq.IgnoresYield, tc.want)
 		}

@@ -421,8 +421,8 @@ type replicaOpts struct {
 	ups []*proxytest.Upstream
 	// hooks are the storage hooks of the item store; nil runs none.
 	hooks items.Hooks
-	// secrets gives the clients the credential of a repository; a bearerSource brings the ring it seals under.
-	secrets upstream.SecretSource
+	// secrets gives every repository the credential of the source, sealed under its ring; nil gives the stored ones, which are none.
+	secrets *bearerSource
 	// accounts are the accounts the replica's configuration declares for the project upstream (R-REPO-077).
 	accounts repository.ConfiguredAccounts
 	// downloads sees the replica's downloads from the upstream (R-OPS-049); nil sees none.
@@ -442,12 +442,27 @@ type replicaOpts struct {
 	offline bool
 }
 
-// ringOf is the key ring a secret source seals under: a bearerSource's, nil for any other.
-func ringOf(s upstream.SecretSource) *secrets.KeyRing {
-	if b, ok := s.(bearerSource); ok {
-		return b.ring
+// ringOf is the key ring the source seals under, nil without a source.
+func ringOf(b *bearerSource) *secrets.KeyRing {
+	if b == nil {
+		return nil
 	}
-	return nil
+	return b.ring
+}
+
+// storedSecrets reads a repository's stored version as a replica does, with the source's credential in place of the stored secrets.
+type storedSecrets struct {
+	*repository.SecretStore
+	source *bearerSource
+}
+
+func (s storedSecrets) Secrets(ctx context.Context, id int64) (int64, []repository.StoredSecret, error) {
+	version, rows, err := s.SecretStore.Secrets(ctx, id)
+	if err != nil || s.source == nil {
+		return version, rows, err
+	}
+	rows, err = s.source.rows(id)
+	return version, rows, err
 }
 
 // replica is one in-process web replica.
@@ -573,7 +588,7 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	}
 	clients, err := upstream.New(upstream.Options{
 		Factory: factory, Caches: r.caches, Proxy: pcfg, SafetyTTL: time.Minute, Log: quiet,
-		Store: o.secrets, Ring: ringOf(o.secrets), Accounts: o.accounts,
+		Store: storedSecrets{SecretStore: repository.NewSecretStore(r.db), source: o.secrets}, Ring: ringOf(o.secrets), Accounts: o.accounts,
 	})
 	if err != nil {
 		t.Fatal(err)

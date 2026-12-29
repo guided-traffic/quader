@@ -4718,10 +4718,13 @@ Priority: **MVP** · Covers: RMT-005, RMT-006, IAM-045
 
   The write gives a new value or none. Where the stored `remote` section does not load, nothing can be compared and every kept value is
   refused. A session that moves the url or adds a host needs a recent sign-in besides
-  ([Q-AUTHZ-1300](authorization.md#q-authz-1300--a-repository-write-that-widens-asks-for-a-recent-sign-in-inside-the-write)). The
-  shadowing check of a configuration change asks a remote with its stored settings alone
-  ([Q-REPO-8370](#q-repo-8370--a-configuration-change-asks-a-remote-member-as-it-is-stored-or-not-at-all)). A reference stays bound to its domain instead (Q-REPO-493). The product's writes in the project `upstream` keep the host rule
-  of R-REPO-069.
+  ([Q-AUTHZ-1300](authorization.md#q-authz-1300--a-repository-write-that-widens-asks-for-a-recent-sign-in-inside-the-write)). A client
+  is built only with the secrets of the configuration version it is built for
+  ([Q-REPO-8400](#q-repo-8400--a-client-of-a-remote-repository-is-built-only-for-the-configuration-version-that-is-stored)):
+  the version is read with them, and a request that holds another version of the repository is sent again. The shadowing check of a
+  configuration change keeps to it: it asks a remote with its stored settings alone
+  ([Q-REPO-8370](#q-repo-8370--a-configuration-change-asks-a-remote-member-as-it-is-stored-or-not-at-all)). A reference stays bound to its
+  domain instead (Q-REPO-493). The product's writes in the project `upstream` keep the host rule of R-REPO-069.
 - The write and the unsaved upstream test of an Owner without `repositories:write-config` ([authorization.md](authorization.md)
   R-AUTHZ-026) give a secret as a value: a `secretRef` is refused (422 `secret_value_required`), except the reference the repository
   holds, sent back unchanged, and that reference does not follow the changes of the table above either
@@ -6585,7 +6588,13 @@ Priority: **MVP** · Covers: quader-only
   (R-REPO-030, R-REPO-031) end the attempt with `offline`, without counting a failure; the pass stays and the next attempt is
   due after `min(intervalSeconds, 300 s)` (Q-REPO-161). The snapshot is also read before each page of discovery, so that a
   pause or offline mode that arrives during a long discovery takes effect at once. A stored document that does not load is a pause
-  (Q-REPO-191).
+  (Q-REPO-191). Once the version of the repository a pass holds is not the stored one and the change is applied on its replica, its
+  requests find no client and none is built
+  ([Q-REPO-8400](#q-repo-8400--a-client-of-a-remote-repository-is-built-only-for-the-configuration-version-that-is-stored)):
+  the pass reads the repository again, stops where these rules say so, and otherwise sends the request once more with the stored version,
+  without counting a failure. Where it cannot go on with it (the URL changed while the indexes of the upstream are read) the attempt ends
+  `stopped`, the pass stays and the next attempt is due at once. Past the indexes it goes on with what it had read
+  ([H-5217](../security/remote-repositories.md#h-5217--a-mirror-goes-on-with-what-it-had-read-when-its-upstream-address-changes)).
 - **Drain and restart** ([architecture.md](architecture.md) R-ARCH-024). A process that shuts down while it runs a pass
   cancels the pass's in-flight fetches (nothing partial is stored; the host answers such a request with `ErrShuttingDown`, which
   stops the pass like the end of its own context and writes nothing, Q-ARCH-320) and releases the job with its attempt unchanged; another
@@ -7131,7 +7140,7 @@ it behaves in each of these cases. A new kind needs a row here, and in
 | State | Where | Across replicas | Valkey unavailable | Valkey lost its data | Drain or crash of the replica |
 |---|---|---|---|---|---|
 | Repository snapshot, claims and pin rules, gone packages, circuit state, global offline switch, cache invalidations (R-REPO-008 to R-REPO-023, R-REPO-029, R-REPO-031, R-REPO-045) | In-process copies of PostgreSQL rows | Change areas `repo_config`, `claims`, `upstream_state`, `cache_invalidation` of R-ARCH-018: within 2 s of the commit | Within `cluster.epoch_poll_interval` | As unavailable | Nothing to hand over |
-| Upstream clients with their connection pools (R-REPO-024, R-REPO-033) | In-process cache `proxy_upstream_clients`, one client per repository id and `config_version` (Q-REPO-89) | Change area `repo_config` evicts the repository's clients of older configuration versions (all of them on a deletion), so the second application of a change keeps the client built after the first (Q-NUGET-94); a changed configuration or secret is a new key, so a stale client is not reached | Within `cluster.epoch_poll_interval` | As unavailable | Ends with the process; `secretRef` files are read by each replica itself, 10 s apart |
+| Upstream clients with their connection pools (R-REPO-024, R-REPO-033) | In-process cache `proxy_upstream_clients`, one client per repository id and `config_version` (Q-REPO-89). A client is built only while its version is the stored one (Q-REPO-8400) | Change area `repo_config` evicts the repository's clients of older configuration versions (all of them on a deletion), so the second application of a change keeps the client built after the first (Q-NUGET-94), and a build such a change overtook is refused and not kept (Q-REPO-8400); a changed configuration or secret is a new key, so once the change is applied on a replica no client of an older version is reached there | Within `cluster.epoch_poll_interval` | As unavailable | Ends with the process; `secretRef` files are read by each replica itself, 10 s apart |
 | Cache entries, gone marks, URL mappings, stale copies (R-REPO-025, R-REPO-029, R-REPO-043) | PostgreSQL and S3 | One copy, read by every replica | Unaffected | Unaffected | Unaffected |
 | Negative entries (R-REPO-028) | Valkey, plus a bounded L1 per replica | Shared through Valkey | L1 only: one upstream request per replica, path and period | One more upstream request per path | L1 ends with the process |
 | Flights (R-REPO-026) | In-process single-flight, lock in Valkey | One upstream fetch per entry; waiters re-check entry, circuit and negative entry before they fetch | One fetch per replica and entry | A duplicate fetch | Leads no new flight once draining; releases with `failed` 5 s before the shutdown deadline; after a crash the lock expires within `cluster.flight_lock_ttl` |
@@ -18024,7 +18033,7 @@ what the request itself carries (R-REPO-024).
 
 | Option | For | Against |
 |---|---|---|
-| (a) Every question asks the remote member as it is stored, switched on; a member whose `remote` section, format settings or credentials the same write changes, or that the write creates, is not asked, and its names are unchecked (chosen) | One rule for every format: the check asks an upstream only with settings of the remote that were stored, and keeps nothing that was read with settings of the remote nobody stored | A write that changes upstream settings and routing together gets its names listed as not checked, and so does one that carries a credential value with a routing change; no screen sends either, and the Terraform provider sends a value only with a new version of it, a new destination or where none is stored (R-TFP-008) |
+| (a) Every question asks the remote member as it is stored, switched on; a member whose `remote` section, format settings or credentials the same write changes, or that the write creates, is not asked, and its names are unchecked (chosen) | One rule for every format: the check asks an upstream only with settings of the remote that were stored, so a stored credential goes only where it was stored for (R-REPO-033, [Q-REPO-8400](#q-repo-8400--a-client-of-a-remote-repository-is-built-only-for-the-configuration-version-that-is-stored)), and it keeps nothing that was read with settings of the remote nobody stored | A write that changes upstream settings and routing together gets its names listed as not checked, and so does one that carries a credential value with a routing change; no screen sends either, and the Terraform provider sends a value only with a new version of it, a new destination or where none is stored (R-TFP-008) |
 | (b) Asked with the write's settings, without the stored credentials | A public upstream answers | A private one answers nothing; a request goes to an address nobody stored |
 | (c) Asked with the write's settings and the credentials the write brings, through a client of its own | The comparison in one request | Defined only where the write brings every credential; a second way to probe; the held names reach an address before it is stored |
 | (d) Such a write is refused | No list | A second refusal for what the confirmation carries; a client that sends whole documents cannot make the change |
@@ -18089,6 +18098,42 @@ repositories. The plan names the rows to lock, so one plan has to come before th
   and what is written, recorded and logged is decided from a second read under their locks. A declaration already applied locks nothing.
 
 **Applied in the spec:** R-REPO-067, R-REPO-077.
+
+### Q-REPO-8400 · A client of a remote repository is built only for the configuration version that is stored
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-CLIENTCREDVERSION-1) — selected from the options below; it stands
+until the owner objects. **Built:** `buildSaved` and `keep` of [clients.go](../../internal/proxy/upstream/clients.go), `SecretStore.Secrets` of
+[secrets_store.go](../../internal/repository/secrets_store.go), `ReadStored` of [reader.go](../../internal/repository/reader.go), the pass's
+`reread` of [pass.go](../../internal/mirror/pass.go), `backgroundUpstream` of
+[background_upstream.go](../../internal/formathost/background_upstream.go), `metadataAnswer` of
+[metadata.go](../../internal/proxy/metadata.go). Tests: `TestR_REPO_033_AClientIsBuiltOnlyForTheStoredVersion`,
+`TestR_REPO_033_ABuildAChangeOvertookIsNotKept`, `TestR_REPO_033_ARunsRefusedReadIsNotAnsweredFromTheStore`,
+`TestR_REPO_033_APassGoesOnWithTheStoredVersion`, `TestR_REPO_033_ARunGoesOnWithTheStoredVersion` (unit),
+`TestR_REPO_033_TheVersionIsReadWithTheSecrets` (integration).
+
+Context: a client is kept per repository and configuration version. Its settings come from the repository as the request holds it, its
+stored secrets from the database when it is built. A request, a mirror pass or a check can hold a repository of a version that a change
+has replaced meanwhile.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The version is read with the secrets in one statement at every build; a build for another version than the stored one is refused (chosen) | Address, settings and credentials of a client are those of one stored version; nothing per request, one statement per build; no client is built for a repository that was disabled or deleted meanwhile | A request that holds the older version answers `503` once; a run reads its repository again |
+| (b) Refused only where the upstream settings differ | A change of a description refuses nothing | A second rule of which settings count; no answer for a disabled or deleted repository |
+| (c) The client of the stored version is handed to the older request | No refusal | The request's other parts are still the older version's |
+| (d) A sealed value opens only for the origin it was stored for | Holds for every road | Every stored value is sealed again; a narrowed destination loses its value |
+
+**Choice:** (a). A request answers `503 unavailable` with `Retry-After`; it is counted toward no circuit and no budget, and a client's
+request for a document that is stored is answered from the store where a failed refresh is (R-REPO-029). The shadowing check counts
+the name as unchecked. The test of a saved repository says that the repository was changed and has to be started again. A build that
+a change of its repository overtook is refused the same way, and its client is not kept. A mirror pass or a background run reads the
+repository again and goes on with the stored version: from the database where the replica has not taken the change yet; its refusal
+is never answered from the store. A repository that is gone, being deleted, disabled or no longer a remote ends the run as it would
+have ended had it started then. When the URL changed, a pass that is reading the upstream's indexes ends its attempt, which is due
+again at once, and a step of a background run that reads addresses and then asks for them starts again; what else a pass or a run
+had read goes on ([H-5217](../security/remote-repositories.md#h-5217--a-mirror-goes-on-with-what-it-had-read-when-its-upstream-address-changes)).
+
+**Applied in the spec:** R-REPO-033, R-REPO-049, R-REPO-053; [remote-repositories.md](../security/remote-repositories.md),
+[data-and-secret-flow.md](../security/data-and-secret-flow.md).
 
 ## What this does not cover
 

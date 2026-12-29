@@ -53,6 +53,7 @@ func TestURLMap(t *testing.T) {
 	})
 	t.Run("R-REPO-043 with the host in extraHosts the artifact is fetched from there and served under the quader path", func(t *testing.T) {
 		e := e.at(t)
+		e.exec("UPDATE repositories SET config_version = config_version + 1 WHERE id = $1", rem.ID())
 		allowed := rem
 		allowed.Repo.Version++ // a new configuration version is a new client
 		allowed.Settings.ExtraHosts = []repository.ExtraHost{{Pattern: "127.0.0.1"}}

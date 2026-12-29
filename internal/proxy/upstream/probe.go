@@ -217,11 +217,14 @@ func (c *Clients) offline(s repository.RemoteSettings) (reason, detail string, o
 	return "", "", false
 }
 
-// refusedBuild is the test of a client that could not be built: a credential that cannot be unsealed or resolved on this replica, or
-// an address that is no URL. The error's text is not shown: it may hold the URL with its user information.
+// refusedBuild is the test of a client that could not be built: a credential that cannot be unsealed or resolved on this replica, a
+// repository whose configuration changed since the test read it (Q-REPO-8400), or an address that is no URL. The error's text is not shown: it may hold the URL with its user information.
 func (c *Clients) refusedBuild(s repository.RemoteSettings, stages []string, err error, progress outbound.Progress) outbound.TestResult {
 	if hasCode(err, errs.CodeUpstreamSecretUnavailable) {
 		return c.refused(s, stages, ReasonSecretUnavailable, "the credential of the repository cannot be unsealed or resolved on this replica", progress)
+	}
+	if errors.Is(err, ErrVersionNotStored) {
+		return c.refused(s, stages, outbound.ReasonRequestFailed, "the repository was changed while the test started; start it again", progress)
 	}
 	return c.refused(s, stages, outbound.ReasonRequestFailed, "the upstream URL cannot be used", progress)
 }
