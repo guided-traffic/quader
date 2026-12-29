@@ -270,6 +270,9 @@ func (s *Service) deleteNow(ctx context.Context, tx meta.Tx, qs *q.Queries, c Ca
 	if _, err := qs.DeleteRepositoryRow(ctx, row.ID); err != nil {
 		return err
 	}
+	if err := s.onRemoved(ctx, tx, c, r); err != nil {
+		return err
+	}
 	if err := s.reevaluateReach(ctx, tx, qs, reach); err != nil {
 		return err
 	}
@@ -283,6 +286,14 @@ func (s *Service) onDelete(ctx context.Context, tx meta.Tx, c Caller, r Reposito
 		return nil
 	}
 	return s.hooks.OnDelete(ctx, tx, c, r)
+}
+
+// onRemoved runs the hooks that implement [RemovedHooks], after the removal of the row in its transaction.
+func (s *Service) onRemoved(ctx context.Context, tx meta.Tx, c Caller, r Repository) error {
+	if rh, ok := s.hooks.(RemovedHooks); ok {
+		return rh.OnRemoved(ctx, tx, c, r)
+	}
+	return nil
 }
 
 // RunDeleteJob is the handler of [DeleteJobKind]. It is idempotent and resumable:
@@ -394,6 +405,9 @@ func (s *Service) finishDelete(ctx context.Context, a DeleteArgs) error {
 		}
 		if n == 0 {
 			return errors.New("repository-delete: the row is not marked for deletion")
+		}
+		if err := s.onRemoved(ctx, tx, Caller{Actor: a.Actor}, r); err != nil {
+			return err
 		}
 		// >>> M2 virtual
 		if claims > 0 {

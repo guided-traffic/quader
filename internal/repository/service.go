@@ -71,6 +71,13 @@ type MarkHooks interface {
 	OnMarkedDeleting(ctx context.Context, tx meta.Tx, caller Caller, r Repository) error
 }
 
+// RemovedHooks is an optional part of a [Hooks]: OnRemoved runs in the transaction that removes a repository's row, after the
+// removal, when the writes that name the repository by a foreign key have ended. A hook that clears rows no foreign key removes
+// with the repository clears them here.
+type RemovedHooks interface {
+	OnRemoved(ctx context.Context, tx meta.Tx, caller Caller, r Repository) error
+}
+
 // MultiHooks runs several hooks in order and stops at the first error.
 func MultiHooks(hooks ...Hooks) Hooks { return multiHooks(hooks) }
 
@@ -99,6 +106,18 @@ func (m multiHooks) OnMarkedDeleting(ctx context.Context, tx meta.Tx, c Caller, 
 	for _, h := range m {
 		if mh, ok := h.(MarkHooks); ok {
 			if err := mh.OnMarkedDeleting(ctx, tx, c, r); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// OnRemoved runs the hooks that implement [RemovedHooks].
+func (m multiHooks) OnRemoved(ctx context.Context, tx meta.Tx, c Caller, r Repository) error {
+	for _, h := range m {
+		if rh, ok := h.(RemovedHooks); ok {
+			if err := rh.OnRemoved(ctx, tx, c, r); err != nil {
 				return err
 			}
 		}

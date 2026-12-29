@@ -136,6 +136,24 @@ func lockReferencing(ctx context.Context, qs *q.Queries, id int64, name qname.Re
 		func() ([]q.ListReferencingVirtualsRow, error) { return qs.ListReferencingVirtuals(ctx, id) })
 }
 
+// HoldForWrite takes the row of the repository id FOR KEY SHARE for a write that locks a name's ownership row without holding a row
+// of the repository or of a package: the removal of the repository takes its row first and the ownership rows of its domain last,
+// and so does the write. A repository that has gone is 404.
+func HoldForWrite(ctx context.Context, tx meta.Tx, id int64, name qname.Repo) error {
+	qs, err := queries(tx)
+	if err != nil {
+		return err
+	}
+	rows, err := postgres.TakeRows(ctx, changing(name), func() ([]int64, error) { return qs.RepositoryKeyShare(ctx, id) })
+	if err != nil {
+		return err
+	}
+	if len(rows) == 0 {
+		return notFound(name)
+	}
+	return nil
+}
+
 // shareProject locks the row of the project key FOR SHARE; no row when it does not exist.
 func shareProject(ctx context.Context, qs *q.Queries, key string) ([]q.RepositoryProjectShareRow, error) {
 	return postgres.TakeRows(ctx, postgres.ProjectWait(key), func() ([]q.RepositoryProjectShareRow, error) {

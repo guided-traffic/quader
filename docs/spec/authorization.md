@@ -2258,8 +2258,9 @@ Rules:
 7. **Display.** CI project owners keep `project_path` as a display value, updated on every publish
    (R-CI-015).
 8. **Repository deletion** removes the ownership rows of the repository's domain in the transaction
-   that deletes the repository row ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-013,
-   Q-AUTHZ-156); the domain is text and carries no foreign key.
+   that deletes the repository row, after the row has gone and the writes that name the repository by a
+   foreign key have ended ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-013, Q-AUTHZ-156,
+   Q-AUTHZ-33690); the domain is text and carries no foreign key.
 
 Data model:
 
@@ -5328,7 +5329,7 @@ repository.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) An authorization hook on the repository deletion | `authz.OwnershipHook.OnDelete` deletes the rows of `repo:<id>` in the transaction that removes the row (the last step of the deletion job, or the immediate removal of a virtual repository) | One transaction; the pattern of `PolicyHook` and `ExposureHook` (Q-AUTHZ-132) | The composition root must wire one more hook |
+| (a) An authorization hook on the repository deletion | `authz.OwnershipHook` deletes the rows of `repo:<id>` in the transaction that removes the row (the last step of the deletion job, or the immediate removal of a virtual repository), after the row has gone ([Q-AUTHZ-33690](#q-authz-33690--the-removal-of-a-repository-clears-its-ownership-rows-after-the-row-has-gone)) | One transaction; the pattern of `PolicyHook` and `ExposureHook` (Q-AUTHZ-132) | The composition root must wire one more hook |
 | (b) Leave the rows | Repository IDs are never reused | Nothing to build | Tables and backups keep growing with rows nothing can reach |
 | (c) A periodic cleanup task | A worker task deletes the rows of missing repositories | Decoupled from the deletion | A second mechanism with a window |
 
@@ -9655,6 +9656,34 @@ certificate, link) meets no gate, so its shape is its rule's; the rows of a CI t
 listing asks for. The database learns nothing new: "no row" is a filter its functions evaluate.
 
 **Applied in the spec:** R-AUTHZ-009 rule 2; [api-and-ui.md](api-and-ui.md) R-API-028, R-API-029, Q-API-489.
+
+### Q-AUTHZ-33690 · The removal of a repository clears its ownership rows after the row has gone
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-DELETELATEOWNER-1) — selected from the options below; it stands
+until the owner objects. **Built:** `RemovedHooks` of [service.go](../../internal/repository/service.go), called by `finishDelete` and
+`deleteNow` of [delete.go](../../internal/repository/delete.go); `OwnershipHook.OnRemoved` of
+[ownership.go](../../internal/authz/ownership.go); `HoldForWrite` of [busy.go](../../internal/repository/busy.go), called by
+`debCoordinates.Replace` of [wire_deb_api.go](../../internal/app/wire_deb_api.go). Tests:
+`TestR_AUTHZ_018_TheRemovedHookRunsForTheHooksThatHaveOne` (unit), a subtest of `TestDelete` (integration, area `repository`), a subtest
+of `TestR_AUTHZ_018_OwnershipHoldsForUploadAndCoordinates` (integration, area `deblocal`).
+
+Context: the delete hooks run before the repository's row goes ([Q-AUTHZ-156](#q-authz-156--the-ownership-rows-of-a-deleted-repository-go-in-the-transaction-that-deletes-its-row)),
+and the removal of the row waits for the open writes that name it by a foreign key. A claim such a write
+records is committed after the hooks ran.
+
+| Option | For | Against |
+|---|---|---|
+| (a) An optional hook after the removal of the row, in the form of `MarkHooks`; the ownership rows are cleared there alone (chosen) | It runs when the writes the removal waits for have ended; the deletion holds no ownership row while it waits; a hook with nothing to clear implements nothing | One more optional interface |
+| (b) The rows cleared twice, before the row goes and once more after it | Nothing: both run in one transaction, so nobody sees the first clearing earlier than the second | The deletion would hold the domain's rows while it waits for the repository's row, the reverse of a publish, which holds the repository's row and then locks the row of its name |
+| (c) Every hook after the removal | No new interface | Hooks read rows that the foreign keys have removed by then (exposure rules, selectors, accounts) |
+| (d) A foreign key from `package_ownership` to the repository | The database does it | The table is keyed by a domain on purpose (R-AUTHZ-020), which need not be one repository |
+
+**Choice:** (a). `OnDelete` of the ownership hook does nothing. A write locks a name's row after it holds the repository's row or
+the package's; a change of a Debian file's coordinates, which stores neither first, asks for the repository's row
+(`repository.HoldForWrite`). An owner added through the API (R-AUTHZ-019) names the repository by its domain alone and holds no lock
+on its row, so the removal does not wait for it and does not clear a row it stores afterwards. No decision reads such a row: a
+decision takes the domain from a repository that exists. The list of what an identity owns (`GET /api/v1/package-owners`) returns it
+without a repository, to a caller that holds `policies:read`. **Applied in the spec:** R-AUTHZ-018 (rule 8).
 
 ## What this does not cover
 

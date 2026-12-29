@@ -584,6 +584,32 @@ func (q *Queries) RepositoriesOfProjectByKeys(ctx context.Context, arg Repositor
 	return items, nil
 }
 
+const repositoryKeyShare = `-- name: RepositoryKeyShare :many
+SELECT id FROM repositories WHERE id = $1::bigint FOR KEY SHARE
+`
+
+// The repository's row FOR KEY SHARE, by its id, for a write that is about to lock a row the removal of the repository takes after
+// the row itself (a name's ownership row, Q-AUTHZ-33690): the removal waits for the write. No row: the repository has gone.
+func (q *Queries) RepositoryKeyShare(ctx context.Context, id int64) ([]int64, error) {
+	rows, err := q.db.Query(ctx, repositoryKeyShare, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const repositoryLockKeys = `-- name: RepositoryLockKeys :many
 SELECT r.id, r.class, r.format
   FROM repositories r

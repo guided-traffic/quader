@@ -1297,15 +1297,19 @@ func (o *Ownership) ownIdentity(sub Subject, ref string) bool {
 	return sub.Name != "" && r.Kind == subjectRefKind(sub) && r.Name == sub.Name
 }
 
-// OwnershipHook implements [repository.Hooks]: the ownership rows of a
-// repository's domain carry no foreign key to it (the domain is text, so that
-// shared domains of R-AUTHZ-020 fit the same table), so the deletion of the
-// repository removes them in its own transaction (Q-AUTHZ-156). Repository IDs
-// are never reused, so this keeps the tables and the backups small; it closes no
-// access path.
+// OwnershipHook implements [repository.Hooks] and [repository.RemovedHooks]: the ownership rows of a repository's domain carry no
+// foreign key to it (the domain is text, so that shared domains of R-AUTHZ-020 fit the same table), so the deletion of the
+// repository removes them in its own transaction (Q-AUTHZ-156), after the row has gone (OnRemoved): the removal of the row waits
+// for the writes that name the repository by a foreign key, so a claim such a write made is cleared with the rest. OnDelete
+// does nothing: rows cleared before the removal would stay locked while it waits, in the reverse order of a publish, which
+// holds the repository's row and then locks the row of its name (Q-AUTHZ-33690). Repository IDs are never reused, so this
+// keeps the tables and the backups small; it closes no access path.
 type OwnershipHook struct{}
 
-var _ repository.Hooks = OwnershipHook{}
+var (
+	_ repository.Hooks        = OwnershipHook{}
+	_ repository.RemovedHooks = OwnershipHook{}
+)
 
 // NewOwnershipHook returns the hook.
 func NewOwnershipHook() OwnershipHook { return OwnershipHook{} }
@@ -1315,8 +1319,18 @@ func (OwnershipHook) OnUpdated(context.Context, meta.Tx, repository.Caller, repo
 	return nil
 }
 
-// OnDelete implements [repository.Hooks].
-func (OwnershipHook) OnDelete(ctx context.Context, tx meta.Tx, _ repository.Caller, r repository.Repository) error {
+// OnDelete implements [repository.Hooks]; the rows go in OnRemoved.
+func (OwnershipHook) OnDelete(context.Context, meta.Tx, repository.Caller, repository.Repository) error {
+	return nil
+}
+
+// OnRemoved implements [repository.RemovedHooks].
+func (OwnershipHook) OnRemoved(ctx context.Context, tx meta.Tx, _ repository.Caller, r repository.Repository) error {
+	return deleteOwnership(ctx, tx, r)
+}
+
+// deleteOwnership removes the ownership rows of the repository's domain.
+func deleteOwnership(ctx context.Context, tx meta.Tx, r repository.Repository) error {
 	id, err := strconv.ParseInt(r.ID, 10, 64)
 	if err != nil {
 		return fmt.Errorf("authz: the repository id %q is no number: %w", r.ID, err)

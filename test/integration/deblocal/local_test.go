@@ -255,6 +255,57 @@ func TestR_AUTHZ_018_OwnershipHoldsForUploadAndCoordinates(t *testing.T) {
 	if got := e.coordinates(poolHello); got != "stable/main" {
 		t.Errorf("coordinates = %q", got)
 	}
+	t.Run("R-DEB-009 a change of the coordinates takes the repository's row before the name's", func(t *testing.T) {
+		e := e.at(t)
+		e.coordinatesTakeTheRepositoryFirst()
+	})
+}
+
+// coordinatesTakeTheRepositoryFirst changes the coordinates into a suite the repository does not have while another transaction holds the
+// repository's row: the change waits with the ownership row of its name free, and answers 404 once the repository has gone. It removes
+// the repository.
+func (e *env) coordinatesTakeTheRepositoryFirst() {
+	e.t.Helper()
+	ctx := e.t.Context()
+	conn, err := pgx.Connect(ctx, testenv.PgDSN(e.t, e.st.Database()))
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	e.t.Cleanup(func() { _ = conn.Close(context.Background()) })
+	tx, err := conn.Begin(ctx)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	var id int64
+	if err := tx.QueryRow(ctx, `SELECT id FROM quader.repositories WHERE key = $1 FOR UPDATE`, repo).Scan(&id); err != nil {
+		e.t.Fatal(err)
+	}
+	answer := make(chan testenv.Answer, 1)
+	go func() {
+		answer <- e.setCoordinates(e.tokA, poolHello, [2]string{"stable", "main"}, [2]string{"fresh", "main"})
+	}()
+	// The statement tells the change from a job of the repository that waits for the same row.
+	testenv.WaitFor(e.t, "the change of the coordinates waiting for the repository's row", 20*time.Second, func() bool {
+		return len(answer) > 0 || e.st.Number(`SELECT count(*) FROM pg_locks l JOIN pg_stat_activity a USING (pid)
+			WHERE NOT l.granted AND $1::int = ANY(pg_blocking_pids(l.pid)) AND a.query ~ 'RepositoryKeyShare|DebEnsureSuite'`, conn.PgConn().PID()) > 0
+	})
+	if len(answer) > 0 {
+		a := <-answer
+		e.t.Fatalf("the change did not wait for the repository's row: %d %s", a.Status, a.Body)
+	}
+	if n := e.st.Number(`WITH name AS (SELECT 1 FROM package_ownership WHERE domain = 'repo:' || $1::bigint AND package_name = 'hello' FOR UPDATE NOWAIT)
+		SELECT count(*) FROM name`, id); n != 1 {
+		e.t.Fatalf("%d ownership rows of the package, want 1", n)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM quader.repositories WHERE id = $1`, id); err != nil {
+		e.t.Fatal(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		e.t.Fatal(err)
+	}
+	if a := <-answer; a.Status != 404 || codeOf(e.t, a.Body) != "repository_not_found" {
+		e.t.Errorf("a change whose repository has gone = %d %s", a.Status, a.Body)
+	}
 }
 
 // R-DEB-009: the architectures of a suite are the configured ones and those of its files, at most 32. An upload of one more answers 422

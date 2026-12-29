@@ -82,7 +82,8 @@ SELECT EXISTS (
 
 -- name: OwnershipDeleteDomain :execrows
 -- The rows of a repository's domain, removed in the transaction that deletes the
--- repository row (Q-AUTHZ-156); the owners go with them by the foreign key.
+-- repository row, after the row (Q-AUTHZ-156, Q-AUTHZ-33690); the owners go with
+-- them by the foreign key.
 DELETE FROM package_ownership WHERE domain = sqlc.arg(domain)::text;
 
 -- name: OwnershipOwnedBy :many

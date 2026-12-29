@@ -532,8 +532,8 @@ ask `AuthzServices.Owners` on it. The package name and an owner reference with a
 percent-encoded path segment; the router matches segments escaped, so `@acme%2Ffrontend` arrives as `@acme/frontend`. A 201
 carries `Location` of the owners view, on which a GET shows the new owner.
 
-**Deletion.** `OwnershipHook` (`repository.Hooks`) deletes the rows of `repo:<id>` in the transaction that removes the
-repository row; the owners follow by foreign key (Q-AUTHZ-156).
+**Deletion.** `OwnershipHook` (`repository.Hooks`, `repository.RemovedHooks`) deletes the rows of `repo:<id>` in the transaction
+that removes the repository row, after the row has gone (`OnRemoved`); the owners follow by foreign key (Q-AUTHZ-156, Q-AUTHZ-33690).
 
 **Who asks.** Every format's commit asks through `PackageWriter.Claim` for each package it changes (npm: publish, provenance
 bundle, dist-tag writes, unpublish; kit check 27 refuses an omission, Q-ARCH-1565), under the package row lock of its

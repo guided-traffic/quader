@@ -9,9 +9,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 func (e *stackEnv) addItems(repoKey string, folders, files int) {
@@ -177,6 +180,57 @@ func TestDelete(t *testing.T) {
 		}
 		if e.scalar(`SELECT count(*) FROM repositories WHERE key = 'held'`) != 0 {
 			t.Fatal("the row is still there")
+		}
+	})
+
+	t.Run("R-AUTHZ-018 the removal clears the ownership rows after the writes open in the repository have ended", func(t *testing.T) {
+		e := e.at(t)
+		if _, err := web.svc.Create(ctx, caller, "it", []byte(fmt.Sprintf(genericBody, "owned"))); err != nil {
+			t.Fatal(err)
+		}
+		id := e.scalar(`SELECT id FROM repositories WHERE key = 'owned'`)
+		domain := fmt.Sprintf("repo:%d", id)
+		const claim = `INSERT INTO quader.package_ownership (domain, format, package_name, state) VALUES ($1, 'generic', $2, 'claimed')`
+		e.exec(claim, domain, "first")
+
+		conn, err := pgx.Connect(ctx, testenv.PgDSN(t, e.stack.DatabaseConfig().Name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = conn.Close(ctx) }()
+		write, err := conn.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := write.Exec(ctx, `INSERT INTO quader.packages (repo_id, name, display_name) VALUES ($1, 'second', 'second')`, id); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := write.Exec(ctx, claim, domain, "second"); err != nil {
+			t.Fatal(err)
+		}
+		res, err := web.svc.Delete(ctx, caller, qr("owned"), false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		waitFor(t, "the removal of the row to wait for the open write", 10*time.Second, func() bool {
+			return e.scalar(`SELECT count(*) FROM pg_locks WHERE NOT granted AND locktype = 'transactionid'
+			                    AND $1::int = ANY(pg_blocking_pids(pid))`, conn.PgConn().PID()) == 1
+		})
+		// The removal holds no ownership row while it waits: a publish locks the row of its name after the repository's.
+		if _, err := write.Exec(ctx, `SELECT 1 FROM quader.package_ownership WHERE domain = $1 AND package_name = 'first' FOR UPDATE NOWAIT`, domain); err != nil {
+			t.Fatalf("the ownership row of a name while the removal waits: %v", err)
+		}
+		if err := write.Commit(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if j := e.waitJob(w.App.Queue(), res.JobID); j.State != jobs.StateSucceeded {
+			t.Fatalf("job = %+v", j)
+		}
+		if n := e.scalar(`SELECT count(*) FROM repositories WHERE id = $1`, id); n != 0 {
+			t.Fatal("the row is still there")
+		}
+		if n := e.scalar(`SELECT count(*) FROM package_ownership WHERE domain = $1`, domain); n != 0 {
+			t.Fatalf("%d ownership rows of the repository", n)
 		}
 	})
 

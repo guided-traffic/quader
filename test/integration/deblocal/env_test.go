@@ -51,10 +51,13 @@ func (e *env) at(t *testing.T) *env {
 	return &c
 }
 
-// newEnv is the installation with package ownership off; newOwnedEnv enforces it, so the first upload of a name claims it.
+// newEnv is the installation with package ownership off; newOwnedEnv enforces it, so the first upload of a name claims it, and starts no
+// index build within the test, whose last case removes the repository's row.
 func newEnv(t *testing.T) *env { return newEnvWith(t, "{}") }
 
-func newOwnedEnv(t *testing.T) *env { return newEnvWith(t, `{"local":{"packageOwnership":"enforce"}}`) }
+func newOwnedEnv(t *testing.T) *env {
+	return newEnvOpts(t, envOpts{cfg: `{"local":{"packageOwnership":"enforce"}}`, env: []string{"QUADER_DEB_INDEX_DELAY=60s"}})
+}
 
 func newEnvWith(t *testing.T, cfg string) *env { return newEnvOpts(t, envOpts{cfg: cfg}) }
 

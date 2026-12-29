@@ -24,7 +24,7 @@ virtual class (members, deploy target, pin rules, claims and their routing) is b
 | [key.go](../../internal/repository/key.go), [path.go](../../internal/repository/path.go) | `IsReservedKey` and the key check of a create (the grammar of a key is `qname.ValidKey`, the only source; [qname](../../internal/qname/qname.go) names the pair); `CleanPath` (R-ARCH-005) |
 | [pattern.go](../../internal/repository/pattern.go) | `CompilePattern`, `PatternSubject` (the catalog's), `Pattern.Match`, `Admission` (include and exclude lists, folder admission). Matching allocates nothing for the sizes in use and refuses an input without the pattern's literal lead first ([Q-EP-64](../spec/endpoints.md#q-ep-64--pattern-matching-in-the-decision-path-allocates-nothing-and-a-literal-lead-refuses-before-any-state-is-built)); [pattern_alloc_test.go](../../internal/repository/pattern_alloc_test.go) holds the former matcher as the reference and a fuzz target |
 | [store.go](../../internal/repository/store.go) | rows to `Repository` and `Document`; the sqlc `queries(tx)` seam; fail-closed load of an undecodable row |
-| [service.go](../../internal/repository/service.go) | `Service`: `Create`, `Get`, `Replace`, `Patch`, `List`; `Precondition`, the `Hooks` seam (`OnUpdated`, `OnDelete`, `MultiHooks`); `ChangeEviction`, the reader of a `repo_config` payload for the caches keyed by version; a stale version is `errs.Stale` |
+| [service.go](../../internal/repository/service.go) | `Service`: `Create`, `Get`, `Replace`, `Patch`, `List`; `Precondition`, the `Hooks` seam (`OnUpdated`, `OnDelete`, `MarkHooks`, `RemovedHooks`, `MultiHooks`); `ChangeEviction`, the reader of a `repo_config` payload for the caches keyed by version; a stale version is `errs.Stale` |
 | [serving.go](../../internal/repository/serving.go) | which changes alter what a repository serves (R-REPO-011, Q-REPO-45790): `inertMember`, the members no build reads; `changesServing`, whether an update raises `serving_version`; `ServingChanged(before, after)`, which every `OnUpdated` hook that enqueues an index build asks first |
 | [narrowed.go](../../internal/repository/narrowed.go) | the writer of `repository.narrowed` (R-REPO-061): `Service.narrowing` compares the stored document and rows of an update with the new ones (`includeNarrowed` with `patternCovers`, which keeps a widening include edit out of the journal, `addedPatterns`, `lostRefs`, `pinNarrowings`, the `weakensVulnerabilities` check with its arguments swapped) and `recordNarrowed` records the event beside `repository.updated` in the update's transaction, with the entry (`narrowedEntry`) as the journal entry |
 | [journal_replay.go](../../internal/repository/journal_replay.go) | the replay handler of `repository.narrowed` and `repository.claims_changed` (domain `repository`, registered in `init`): `readNarrowed` and `readClaims` (the strict readers), `replayer` (the locked repository as the restored database holds it) with one method per step of R-REPO-061 (`include`, `excludes`, `autoClaim`, `membersRemoved`, `pinMembersRemoved`, `pinsAdded`, `vulnerabilities`) and `claimReplay` for the claims; the rows are written with `writeVirtual`, the rescan with `jobs.EnqueueTx` |
@@ -106,14 +106,16 @@ Errors are `*errs.Error`: `malformed_request` (400, `invalid_value` with the rea
 (409), `repository_not_found` (404), `precondition_failed` (412, with `*StaleVersion` as the cause carrying the current
 version for `currentEtag`), `repository_busy` and `change_in_progress` (503: [busy.go](../../internal/repository/busy.go) words the lock
 waits of a write that ran out, [database.md](database.md#what-a-save-of-a-repository-waits-for)). An update that changes nothing writes nothing: same version, no event, no change row.
-`Hooks.OnDelete` runs in the transaction that removes the row, just before the row goes (the job's `finishDelete`, and
-`deleteNow` for a virtual repository): `authz.ExposureHook` ([exposure_hook.go](../../internal/authz/exposure_hook.go))
-records the exposure rules the foreign key takes with it (`endpoint.exposure.deleted`, cause `repository_deleted`, Q-EP-25);
-`repository.MultiHooks` composes the hooks, and a hook error fails the deletion. `Hooks.OnUpdated` runs in the update's
-transaction with the repository before and after; the authorization area uses it
-to record `authz.settings.changed` for `cacheFillAction`, `packageOwnership`, `hideExistence` and `unlisted`
-(R-AUTHZ-031): `authz.SettingsHook` ([settings.go](../../internal/authz/settings.go)), which `wireRepository` sets as `Options.Hooks`.
-It records only the settings that changed, before and after, with a journal entry, and nothing for another change.
+
+**Hooks.** Another area writes in the transaction of an update or a deletion through a hook, which `wireRepository` lists in
+`Options.Hooks`; `MultiHooks` runs them in order, and an error of one fails the write.
+
+| Method | Runs | A hook needs it to |
+|---|---|---|
+| `Hooks.OnUpdated` | in the update, with the repository before and after | follow a change of a setting: `authz.SettingsHook` ([settings.go](../../internal/authz/settings.go)) records `authz.settings.changed` for `cacheFillAction`, `packageOwnership`, `hideExistence`, `unlisted` and the levels, those that changed alone, with a journal entry (R-AUTHZ-031) |
+| `MarkHooks.OnMarkedDeleting` (optional) | in the transaction that marks a repository with content deleting | end something before the job runs: the tokens of the repository's service accounts (R-AUTH-046) |
+| `Hooks.OnDelete` | in the transaction that removes the row, before the row goes (`finishDelete` of the job, `deleteNow` for a virtual repository) | read what a foreign key takes with the row: `authz.ExposureHook` ([exposure_hook.go](../../internal/authz/exposure_hook.go)) records `endpoint.exposure.deleted` with the cause `repository_deleted` (Q-EP-25) |
+| `RemovedHooks.OnRemoved` (optional) | in the same transaction, after the row went, when the writes into the repository that the removal waits for have ended | clear rows that name the repository without a foreign key: `authz.OwnershipHook` ([Q-AUTHZ-33690](../spec/authorization.md#q-authz-33690--the-removal-of-a-repository-clears-its-ownership-rows-after-the-row-has-gone)) |
 
 ### The levels of a repository
 

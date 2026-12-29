@@ -14,7 +14,8 @@ DELETE FROM package_ownership WHERE domain = $1::text
 `
 
 // The rows of a repository's domain, removed in the transaction that deletes the
-// repository row (Q-AUTHZ-156); the owners go with them by the foreign key.
+// repository row, after the row (Q-AUTHZ-156, Q-AUTHZ-33690); the owners go with
+// them by the foreign key.
 func (q *Queries) OwnershipDeleteDomain(ctx context.Context, domain string) (int64, error) {
 	result, err := q.db.Exec(ctx, ownershipDeleteDomain, domain)
 	if err != nil {

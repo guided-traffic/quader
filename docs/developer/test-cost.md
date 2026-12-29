@@ -9465,3 +9465,16 @@ location carries a path. The seconds are derived [I], not measured: neither set 
 | End-to-end, set `oci` | one subtest of `TestOCIVirtual`: a login, a `registries.conf`, a `podman pull`, an inspect, on the repositories and the client pod the test has | about 2 s: the six subtests there take 10 s with more commands each | one image of the test upstream, kilobytes | `e2e (oci)` about 2 s, on a push that changes OCI's own paths and in the nightly |
 
 No new set, leg, client image or repository. With 25 formats nothing grows: the alert knows no format, and the mirror is Podman's.
+
+## 507. What clearing a repository's ownership rows after its row adds (SRF-DELETELATEOWNER-1, 2026-12-29)
+
+The removal of a repository runs a hook after the row has gone (authorization.md Q-AUTHZ-33690). Measured on the development machine
+(`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository` | `TestR_AUTHZ_018_TheRemovedHookRunsForTheHooksThatHaveOne` | under 0.01 s | none | none measurable |
+| Integration, `repository` | one case more in `TestDelete`, on its two replicas | 0.2 to 0.4 s | one repository, three rows without content | `integration` that much |
+| Integration, `deblocal` | one case more in `TestR_AUTHZ_018_OwnershipHoldsForUploadAndCoordinates`, on its replica | under 0.1 s | none more | `integration` that much |
+
+No client and no end-to-end case. With 25 formats nothing grows: the hook and the lock are the repository's, whatever its format.

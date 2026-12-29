@@ -77,6 +77,11 @@ SELECT *
   FROM repositories
  WHERE id = sqlc.arg(id)::bigint;
 
+-- name: RepositoryKeyShare :many
+-- The repository's row FOR KEY SHARE, by its id, for a write that is about to lock a row the removal of the repository takes after
+-- the row itself (a name's ownership row, Q-AUTHZ-33690): the removal waits for the write. No row: the repository has gone.
+SELECT id FROM repositories WHERE id = sqlc.arg(id)::bigint FOR KEY SHARE;
+
 -- name: InsertRepository :many
 -- A key that is taken in the project (also by a repository being deleted) conflicts
 -- on the unique constraint repositories_project_key; ON CONFLICT DO NOTHING returns

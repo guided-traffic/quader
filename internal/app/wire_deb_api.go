@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/packages"
+	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/vuln/runtimeeol"
 	vulnstore "github.com/guided-traffic/quader/internal/vuln/store"
 )
@@ -232,7 +233,12 @@ func (d debCoordinates) Replace(ctx context.Context, in v1.DebCoordinateChange) 
 		}
 	}
 	var res *rows.CoordinatesChanged
+	// The repository's row first: the ownership check locks the name's row, and a new suite's row names the repository; the removal of
+	// the repository takes them in this order.
 	err = d.run.InTx(ctx, func(tx meta.Tx) error {
+		if err := repository.HoldForWrite(ctx, tx, in.RepoID, in.Repo); err != nil {
+			return err
+		}
 		if err := in.Own(ctx, tx, b.Package); err != nil {
 			return err
 		}
