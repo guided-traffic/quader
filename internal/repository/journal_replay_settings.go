@@ -59,7 +59,7 @@ func (r *replayer) settingsTightened(t *tightenedSettings) error {
 		}
 		if rule.closesAt(r.doc, after) {
 			r.suspend(partSettingsTightened)
-			return nil
+			continue // a setting after it may have a note
 		}
 		r.notes = append(r.notes, rule.note(r.subject, after))
 	}

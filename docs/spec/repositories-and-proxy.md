@@ -1023,7 +1023,7 @@ journals or a value it cannot hold, or with no part at all is skipped as malform
 areas `repo_config` and `authz`, as the replay of a setting is; the replay writes no audit event. The outcome is `suspended` when a
 part disabled the repository, `applied` when a part changed it, `skipped` when a setting was reported and nothing else was done, and
 `already in effect` otherwise; a repository that is disabled already stays as it is and a part that fails closed there reports nothing, so a
-second replay finds every entry `already in effect`, but for a reported setting, which it reports again until the setting is set again.
+second replay finds every entry `already in effect`, but for a reported setting, which it reports again while the two values differ.
 The detail names the parts and, for a suspension, prints the entry, so an administrator can review it and re-apply what it says.
 
 **Replay of `repository.claims_changed`**, on the local repository of the entry's ID (a repository of another class or of a
@@ -1063,9 +1063,9 @@ Acceptance criteria (project `web`: `npm-internal` local with `local.autoClaim: 
 - After *t*, `forwardAuthOnRedirect` is switched off, `integrity.checksumPolicy` set to `require` or the password replaced on `npmjs`.
   After the restore `npmjs` is disabled, the entry is `suspended` and printed with the settings. A setting loosened after *t* disables
   nothing.
-- After *t*, a directory is added to `apk.mirror.directories` of a pull-through remote. After the restore the remote is enabled, its list
-  is the backup's, and the entry is `skipped` with a warning that names the newer list. The same change on a mirror whose list lost a
-  directory closes the mirror (`suspended`).
+- After *t*, a directory is added to `apk.mirror.directories` of a pull-through remote. After the restore the remote is enabled, its list is
+  the backup's, and the entry is `skipped` with a warning that names the newer list; where the directory was taken off again after *t*, the
+  second entry has no warning. The same change on a mirror whose list lost a directory closes the mirror (`suspended`).
 - After *t*, one of two keys leaves `apk.upstreamKeys` of a remote. After the restore the remote holds the other key alone and serves.
 - Hand-written entries: a `repository.narrowed` whose `include` shares no pattern with the restored list disables the
   repository (`suspended`); a manual claim that overlaps a claim of another member of `npm-all` is created and its repository is
@@ -17905,11 +17905,13 @@ is compared with nothing of it while it is closed.
 | (a) Closed whenever the restored entries differ, in either mode | One rule | Closing takes the remote out of the comparison the list is for, and from every reader, for a list that in pull-through changes nothing a reader gets |
 | (b) Journaled on a mirror alone, where an entry is gone | As every `mirror` setting | The list of a pull-through remote returns unseen |
 | (c) The replay writes the journaled list | The newest list holds at once | A list of another day beside a restored address and mode; on a mirror it widens what is kept |
-| (d) Journaled in either mode; closed where the remote is a mirror and its restored list holds a directory the journaled one lacks; reported in the entry's note otherwise (chosen) | The mirror fetches nothing an administrator took off; the remote stays compared and served; the administrator reads which list to set again | Until then the comparison uses the backup's list |
+| (d) Journaled in either mode; closed where the remote is a mirror and its restored list holds a directory the journaled one lacks; reported in the entry's note otherwise (chosen) | The mirror fetches nothing an administrator took off; the remote stays compared and served; the administrator reads that the list changed and to which | Until then the comparison uses the backup's list |
 | (e) A closed member counts as undetermined for the check | First publishes beside it are refused until it is enabled | A state of its own beside `disabled`, which a member an administrator disabled and a placeholder (R-REPO-072) must not have |
 
-**Choice:** (d). The note names the repository and the journaled list; an entry with nothing else to do is `skipped`, as an entry whose
-reason is its note is elsewhere ([ha-and-helm.md](ha-and-helm.md) R-HA-054). **Applied in the spec:** R-REPO-061, Q-REPO-61150;
+**Choice:** (d). The note names the repository and the journaled list as it reads. Each entry is compared with the remote's list on its own:
+of several notes for one remote the last holds the newest list, and a change to the list the remote has now has none, so the note asks to
+compare the list with the directories the remote should name. An entry with nothing else to do is `skipped`, as an entry whose reason is its
+note is elsewhere ([ha-and-helm.md](ha-and-helm.md) R-HA-054). **Applied in the spec:** R-REPO-061, Q-REPO-61150;
 [formats/alpine.md](formats/alpine.md) H-4036.
 
 ## What this does not cover

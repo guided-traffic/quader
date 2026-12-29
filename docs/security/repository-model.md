@@ -294,6 +294,10 @@ The gaps of the spec pages whose mechanism this page describes:
   ([Q-REPO-45760](../spec/repositories-and-proxy.md#q-repo-45760--the-asking-of-a-configuration-change-ends-at-one-bound-and-what-is-late-is-confirmed-unchecked)):
   a name listed as not checked may be one a remote member serves, and who confirms it decides without knowing.
   A remote member that is disabled is not asked; the change that enables it asks for the names published beside it meanwhile.
+- [H-4036](../spec/formats/alpine.md#h-4036--a-name-the-upstream-lists-only-in-a-directory-quader-does-not-ask-for-is-not-found-by-the-shadowing-check):
+  an Alpine name the upstream lists only in a directory Quader does not ask for is not found by the shadowing check.
+- [H-4110](../spec/formats/conda.md#h-4110--a-name-the-upstream-lists-only-in-a-subdir-quader-does-not-ask-for-is-not-found-by-the-shadowing-check):
+  a Conda name the upstream lists only in a subdir Quader does not ask for is not found by the shadowing check.
 
 ### H-1026 · Switching a well-known repository on widens every virtual repository that lists it
 

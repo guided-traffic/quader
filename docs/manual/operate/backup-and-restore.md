@@ -184,7 +184,7 @@ Here, a name's part that looks like a credential reads `[REDACTED]`.
 | Line | Means | Do |
 |---|---|---|
 | `applied`, `already in effect`, `subject unknown` | The removal holds | Nothing |
-| `skipped` | Added access, a removal not replayed or a setting only reported | Grant it, repeat it or set it again |
+| `skipped` | Added access, a removal not replayed or a setting [only reported](limitations.md#backup-and-restore) | Grant it, repeat it or compare it |
 | `suspended` | Access or a setting would be looser: object disabled | Correct it and enable it ([After a restore](../administer/repositories.md#after-a-restore)) |
 | `unreadable` | The object could not be read | Repeat that removal |
 | `refused` | [Not written by Quader](key-ring.md#objects-quader-did-not-write), not applied | Find out who did |

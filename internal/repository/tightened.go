@@ -55,7 +55,7 @@ type settingRule struct {
 	// repository is a mirror: where it answers false the replay closes nothing and says what it found in the entry's note (Q-REPO-8300).
 	// nil closes always.
 	closes func(mirror bool, restored, journaled any) bool
-	// reported is that note, set beside closes: the repository and the journaled value go in.
+	// reported is that note, set beside closes: the repository and the journaled list go in.
 	reported string
 }
 
@@ -209,9 +209,12 @@ func mirrorKeepsMore(mirror bool, restored, journaled any) bool {
 	return mirror && entryLost(restored, journaled)
 }
 
-// directoriesReported is the note of an apk remote that stays open with the backup's directories.
-const directoriesReported = "%s: the directories it names (apk.mirror.directories) are the backup's, and a change after the backup set %s. " +
-	"Until they are set again, a first upload beside it is compared with the backup's directories, and a mirror keeps the backup's."
+// directoriesReported is the note of an apk remote whose directories are others than the journaled ones. Each entry is compared with the
+// remote's list on its own, at a second replay with the one an administrator set meanwhile, so the note says neither whose list the remote
+// has nor that the entry's is the one to set.
+const directoriesReported = "%s: its directories (apk.mirror.directories) are not the list a journaled change set: %s. " +
+	"Compare them with the directories the remote should name: of several such warnings the last is the newest list, and a change to the " +
+	"list it has now has none."
 
 // scopeNarrowed: a list whose emptiness means everything lost a pattern that no pattern of the new one covers.
 func scopeNarrowed(before, after any) bool {
@@ -376,16 +379,26 @@ func (r settingRule) closesAt(members map[string]json.RawMessage, after json.Raw
 	return !okA || !okB || r.closes(isMirror(members), b, a)
 }
 
-// maxReportedValue is how many characters of a journaled value a note holds.
+// maxReportedValue is how many characters of a journaled list a note holds.
 const maxReportedValue = 512
 
-// note is what the replay of an entry says of a setting it reports: the repository and the journaled value as the entry holds it.
+// note is what the replay of an entry says of a setting it reports: the repository and the journaled list as it reads, in ASCII on one
+// line whatever the entry holds.
 func (r settingRule) note(repo string, after json.RawMessage) string {
-	value := []rune(string(after))
-	if len(value) > maxReportedValue {
-		value = append(value[:maxReportedValue], '…')
+	v, _ := r.read(after) // a value that does not read closes the repository (closesAt)
+	list := toList(v)
+	if len(list) == 0 {
+		return fmt.Sprintf(r.reported, repo, "no directories")
 	}
-	return fmt.Sprintf(r.reported, repo, string(value))
+	quoted := make([]string, len(list))
+	for i, e := range list {
+		quoted[i] = strconv.QuoteToASCII(e)
+	}
+	text := "[" + strings.Join(quoted, ",") + "]"
+	if len(text) > maxReportedValue {
+		text = text[:maxReportedValue] + "…"
+	}
+	return fmt.Sprintf(r.reported, repo, text)
 }
 
 // tightenedPart is the part of an update, nil when it tightens no setting. Both documents were read or written by the update, so their

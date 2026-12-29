@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/elliptic"
@@ -13,8 +14,12 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/guided-traffic/quader/internal/journal"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -177,13 +182,13 @@ func replayOf(t *testing.T, class Class, format, members string) *replayer {
 	if !ok {
 		t.Fatalf("%s does not read", members)
 	}
-	return &replayer{id: 9, name: qname.Repo{Project: "web", Key: "r"}, subject: "web/r", class: class, format: format, doc: d, set: set}
+	return &replayer{id: 9, name: qname.Repo{Project: "web", Key: "r"}, subject: "web/r", class: class, format: format, doc: d, set: set, disabled: set.Disabled}
 }
 
 // TestR_REPO_061_ALooserRestoredSettingClosesTheRepository: the replay compares the restored value with the journaled one by the rule that
 // wrote it. A restored value as strict or stricter leaves the entry in effect; a looser one disables the repository, but for a setting that
 // closing would not take back: the directories of an Alpine remote close only a mirror that would keep one taken off since, and are
-// reported in the entry's note otherwise (Q-REPO-8300).
+// reported in the entry's note otherwise (Q-REPO-8300), also beside a setting that closes it.
 func TestR_REPO_061_ALooserRestoredSettingClosesTheRepository(t *testing.T) {
 	entry := func(pointer, value string) *tightenedSettings {
 		return &tightenedSettings{Values: map[string]json.RawMessage{pointer: json.RawMessage(value)}}
@@ -220,6 +225,16 @@ func TestR_REPO_061_ALooserRestoredSettingClosesTheRepository(t *testing.T) {
 			entry("/apk/mirror/directories", `["a/x86_64","b/x86_64"]`), false, true,
 		},
 		{
+			"apk, a mirror: no list before the first was set", `"remote":{"mode":"mirror"},"apk":{}`,
+			entry("/apk/mirror/directories", `["a/x86_64"]`), false, true,
+		},
+		{
+			"apk: the list beside the old upstream", `"remote":{"url":"https://a.test/"},"apk":{"mirror":{"directories":["a/x86_64"]}}`,
+			&tightenedSettings{Values: map[string]json.RawMessage{
+				"/remote/url": json.RawMessage(`"https://b.test/"`), "/apk/mirror/directories": json.RawMessage(`["b/x86_64"]`),
+			}}, true, true,
+		},
+		{
 			"apk: the same directories in another order", `"apk":{"mirror":{"directories":["b/x86_64","a/x86_64"]}}`,
 			entry("/apk/mirror/directories", `["a/x86_64","b/x86_64"]`), false, false,
 		},
@@ -248,7 +263,8 @@ func TestR_REPO_061_ALooserRestoredSettingClosesTheRepository(t *testing.T) {
 
 // TestR_REPO_061_AReportedSettingIsTheEntrysNote: an entry of which a setting is reported and nothing else was done is skipped with the
 // note, and the document is not written (Q-REPO-8300); beside a part that changed the repository the entry is applied, with the same
-// note. A long list is cut in the note.
+// note, and so is one whose repository a replaced credential of the same entry closes, or that was disabled before. The note holds the list
+// as it reads, not the entry's text, in ASCII on one line, and a long one is cut.
 func TestR_REPO_061_AReportedSettingIsTheEntrysNote(t *testing.T) {
 	report := func(list string) *replayer {
 		r := replayOf(t, Remote, "apk", `"apk":{"mirror":{"directories":["a/x86_64"]}}`)
@@ -275,11 +291,62 @@ func TestR_REPO_061_AReportedSettingIsTheEntrysNote(t *testing.T) {
 			t.Errorf("%s: %+v, %v, written %v; want %s with a note that names the list", c.name, res, err, r.touched, c.outcome)
 		}
 	}
+	for raw, want := range map[string]string{
+		"[\"a/x86_64\",\n\t\"b/x86_64\"]": list, "null": "no directories", "[]": "no directories", "[\"a\\nb\"]": `["a\nb"]`,
+		"[\"a\u202eb\u009bc\"]": `["a\u202eb\u009bc"]`,
+	} {
+		if note := report(raw).notes[0]; !strings.Contains(note, " set: "+want+". ") || strings.ContainsAny(note, "\n\t\u202e\u009b") {
+			t.Errorf("the note of %q is %q, want one line that names %s", raw, note, want)
+		}
+	}
+	parts := []string{partSettingsTightened}
+	r := replayOf(t, Remote, "apk", `"apk":{"mirror":{"directories":["a/x86_64"]}}`)
+	r.ctx, r.qs = t.Context(), q.New(oldPassword{})
+	if err := r.settingsTightened(&tightenedSettings{
+		Values:      map[string]json.RawMessage{"/apk/mirror/directories": json.RawMessage(list)},
+		Credentials: map[string]time.Time{"password": time.UnixMicro(2)},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	r.touched = false // the document is not written here: no database
+	if res, err := r.finish(parts); err != nil || res.Outcome != journal.Suspended || !strings.Contains(res.Note, list) {
+		t.Errorf("closed by a credential of the entry: %+v, %v, want suspended with the note", res, err)
+	}
+	r = replayOf(t, Remote, "apk", `"disabled":true,"apk":{"mirror":{"directories":["a/x86_64"]}}`)
+	if err := r.settingsTightened(&tightenedSettings{Values: map[string]json.RawMessage{"/apk/mirror/directories": json.RawMessage(list)}}); err != nil {
+		t.Fatal(err)
+	}
+	if res, err := r.finish(parts); err != nil || !r.disabled || res.Outcome != journal.Skipped || !strings.Contains(res.Note, list) {
+		t.Errorf("disabled before: %+v, %v, want skipped with the note", res, err)
+	}
 	long := `["` + strings.Repeat("a", 600) + `"]`
 	if r := report(long); len(r.notes) != 1 || strings.Contains(r.notes[0], strings.Repeat("a", 513)) || !strings.Contains(r.notes[0], "…") {
 		t.Errorf("notes %q, want the list cut", r.notes)
 	}
 }
+
+// oldPassword answers the one query of settingsTightened with a password that was written at the first microsecond.
+type (
+	oldPassword    struct{ q.DBTX }
+	oldPasswordRow struct {
+		pgx.Rows
+		read bool
+	}
+)
+
+func (oldPassword) Query(context.Context, string, ...any) (pgx.Rows, error) {
+	return &oldPasswordRow{}, nil
+}
+
+func (r *oldPasswordRow) Next() bool { first := !r.read; r.read = true; return first }
+
+func (r *oldPasswordRow) Scan(dest ...any) error {
+	*dest[0].(*string), *dest[1].(*int64) = "password", 1
+	return nil
+}
+
+func (*oldPasswordRow) Err() error { return nil }
+func (*oldPasswordRow) Close()     {}
 
 // TestR_REPO_061_AReplayTakesTheRemovedKeysOutAndClosesARemoteLeftWeaker: the replay of upstreamKeysRemoved keeps the other keys, and
 // disables a remote that would verify its upstream less strictly without the removed ones.

@@ -9159,7 +9159,7 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
-| Unit, `internal/repository` | four cases more in `TestR_REPO_061_ALooserRestoredSettingClosesTheRepository`, one in `TestR_REPO_061_ATightenedSettingIsAPartOfTheEntry`, `TestR_REPO_061_AReportedSettingIsTheEntrysNote` | under 0.01 s | none | none measurable |
+| Unit, `internal/repository` | six cases more in `TestR_REPO_061_ALooserRestoredSettingClosesTheRepository`, one in `TestR_REPO_061_ATightenedSettingIsAPartOfTheEntry`, `TestR_REPO_061_AReportedSettingIsTheEntrysNote` (the outcome, the list as it reads, the note beside a suspension) | under 0.01 s | none | none measurable |
 | Unit, `internal/files` | `TestR_STOR_023_ARestoreJobKeepsARefusedNameRefused` | under 0.01 s | thirteen rows in memory | none measurable |
 | Unit, `internal/formats/apk` | `TestR_APK_017_TheSettingsSchemaTakesTheDirectoriesTheLevelTakes` | under 0.01 s | none | none measurable |
 | Integration, `condavirtual` | two assertions changed in one subtest | nothing added | none | none |
