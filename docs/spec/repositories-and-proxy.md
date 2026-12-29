@@ -1107,7 +1107,8 @@ flowchart LR
   `precondition_required` naming its index; a stale value fails it with 412.
 - The batch size is limited by `repositories.batch_limit`; larger batches answer 400
   `batch_too_large`. The whole body is bounded by `api.max_configuration_body_bytes`. A refused create or update entry fails the
-  batch with the status and code of the first refused entry, `errors` pointing into every refused entry
+  batch with the status and code of the first refused entry, `errors` pointing into every refused entry up to one whose shadowing check
+  asks a remote member: a batch refused by then ends there, and the entries behind it are not evaluated (R-REPO-048)
   ([api-and-ui.md](api-and-ui.md) Q-API-542).
 - An entry whose change shadows names answers 409 `shadowing_unconfirmed` for that entry at once; `confirmShadowing` takes its
   `confirmation` under the entry's key (R-REPO-048,
@@ -2209,7 +2210,7 @@ sequenceDiagram
   S->>S: write, compare the routing before and after (one transaction)
   S-->>S: questions to remote members: roll back
   S->>G: what is stored first, then at most 50 probes, 10 s in all
-  G-->>S: served, not served, unchecked, late
+  G-->>S: served, not served, unchecked, late, unread
   S->>S: write again; names that shadow?
   S-->>C: 409 shadowing_unconfirmed (names), nothing stored
   C->>S: PATCH again with confirmShadowing=<confirmation>
@@ -2231,19 +2232,33 @@ sequenceDiagram
   configuration change and the exposure set of a first publish decide on what serves the names once the row is gone, so a name the
   deletion leaves to another member is asked at the delete or checked at its publish, never left to the job's end. The auto claim of
   such a publish counts them as gone too (R-REPO-023), so the name stays claimed when the row goes.
-- Whether a remote member serves a name follows "Whether R serves n", outside every transaction, with three bounds per change
+- Whether a remote member serves a name follows "Whether R serves n", outside every transaction, with three bounds, the counts per
+  asking and the time per change; a change asks a second time only where its second run meets questions the first did not have
   ([Q-REPO-45760](#q-repo-45760--the-asking-of-a-configuration-change-ends-at-one-bound-and-what-is-late-is-confirmed-unchecked)):
 
   | Bound | Value | What it leaves |
   |---|---|---|
   | Reads of what Quader stores | 10,000 (remote member, name) pairs: a stored document, or the index a `NameServer` answers from | unchecked |
-  | Probes, 8 at once | 50: one per name of a format with a package document, one per pair (V, R) whose index R has not read, waited for once for all its names | unchecked |
-  | Time of the asking, from the first question, over all runs of the write | 10 s, at most half of what `api.handler_timeout` leaves the request | unchecked and **late** |
+  | Probes, 8 names or pairs (V, R) at once | 50: one per name of a format with a package document, one per pair whose index R has not read, waited for once for all its names, and one per index set a format whose indexes stand beside the packages has asked of an upstream: each index of the set is probed in turn and the first one found is fetched, four sets of a pair at a time | unchecked |
+  | Time of the asking, from the first question, over all runs of the write | 10 s, at most half of what `api.handler_timeout` leaves the request | unchecked, and **late** where a remote member was waited for on the name's account |
 
-  An undetermined probe and a replica without the remote engine (role `api`) are unchecked too. A remote member's silence never fails
-  the change, and a probe the bound ends counts toward no circuit. Each question is asked once per change;
-  the write runs again with the answers, at most three times, and a name another write adds meanwhile is unchecked in the last
-  run, never a refusal of the change.
+  An undetermined probe and a replica without the remote engine (role `api`) are unchecked too. A name nothing got to before the time ended,
+  by Quader's own reading or because its probe was not started, is unchecked and not late, also beside a late one: `detail` says that Quader
+  did not get to all of the names in time, and offers no other try for them. A batch whose earlier entry was refused asks nothing: it
+  answers the refusals so far. A remote member's silence never fails the change, and a probe the bound ends counts toward no circuit. Each
+  question is asked once per change; the write runs again with the answers, at most three times, and a name another write adds meanwhile is
+  unchecked in the last run, never a refusal of the change.
+- A format whose indexes stand beside the packages is asked as at a first publish
+  ([Q-REPO-8360](#q-repo-8360--a-configuration-change-has-the-directories-of-the-held-names-read-with-the-remotes-stored-settings)):
+  each held name with the path of the first file the local member holds of it. What R stores answers first. For the names that
+  leaves open, the index sets their paths name and of which R stores none are asked of R's upstream, once per pair (V, R); then the rows
+  decide. A name is not served where every set its path names is stored or missing upstream and no row lists it; it is unchecked where one
+  of them was not settled, and late where that set was waited for or the replica holds it in doubt. An index that is found is stored through
+  R as the system's fill, also where the change is then not confirmed.
+- R is asked for index sets as it is stored, switched on: with its stored address, credentials and format settings. A remote
+  member whose `remote` section, format settings or credentials the same write changes, or that the write creates, is not asked;
+  its open names are unchecked, and the answer's `detail` says to store those settings first and send the rest of the change again. One
+  that is stored disabled is asked only by the write that enables it.
 - A change with names that shadow or are unchecked answers `409 shadowing_unconfirmed`, stores nothing, and lists them in
   `shadowed` and `unchecked` (every name, each list sorted), `uncheckedLate`, how many of the unchecked names are late, and
   `confirmation`, one opaque string. Sent again with
@@ -13481,9 +13496,13 @@ that could not be asked unchecked, and the caller confirms it.
 | 3 s | A faster answer | Shorter than an ordinary first read of an index |
 | Nine tenths of the request's time | The most answers | Little left for the write itself |
 
-**Choice:** (a) with 10 s. A late name is asked about, not refused: an upstream's silence must not decide in the caller's place. The
-bound opens no remote's circuit: the engine counts no request its caller ended ([Q-REPO-53350](#q-repo-53350--a-request-quader-ended-itself-counts-toward-no-circuit)). A format with a `NameServer` answers a name from the index Quader holds, so such a
-question counts as a stored read, and only an unread index as a probe, waited for once for all its names.
+**Choice:** (a) with 10 s. Late is a name a remote member was asked about in vain; one that nothing got to is unchecked alone, since another
+try may end the same way. A late name is asked about, not refused: an upstream's silence must not decide in the caller's place. The bound
+opens no remote's circuit: the engine counts no request its caller ended
+([Q-REPO-53350](#q-repo-53350--a-request-quader-ended-itself-counts-toward-no-circuit)). A format with a `NameServer` answers a name from
+the index Quader holds, so such a question counts as a stored read, and only an unread index as a probe, waited for once for all its names.
+An index set that a format whose indexes stand beside the packages has asked of the upstream counts as a probe
+([Q-REPO-8360](#q-repo-8360--a-configuration-change-has-the-directories-of-the-held-names-read-with-the-remotes-stored-settings)).
 
 **Applied in the spec:** R-REPO-048 "Configuration changes". Code: `WithShadowing` and `shadowAskEnd` of
 [repository/shadowing.go](../../internal/repository/shadowing.go), `ShadowAnswers` of
@@ -14147,7 +14166,7 @@ runs in the transaction of the request's `Idempotency-Key` (R-API-014).
 
 | Option | For | Against |
 |---|---|---|
-| (a) One transaction, each entry in a savepoint; a refused entry rolls back to its savepoint with its hooks, the next entry runs, any refusal fails the batch (chosen) | Every refused entry is reported; a later entry decides on what the earlier ones stored, so a virtual repository's members may be in the batch; the outcome and the idempotency row commit together | A batch holds its row locks until its last entry ([H-3555](../security/repository-model.md#h-3555--a-batch-holds-the-locks-of-its-entries-until-its-last-entry)) |
+| (a) One transaction, each entry in a savepoint; a refused entry rolls back to its savepoint with its hooks, the next entry runs, any refusal fails the batch (chosen) | The refused entries are reported together, up to one that would ask a remote member (R-REPO-048); a later entry decides on what the earlier ones stored, so a virtual repository's members may be in the batch; the outcome and the idempotency row commit together | A batch holds its row locks until its last entry ([H-3555](../security/repository-model.md#h-3555--a-batch-holds-the-locks-of-its-entries-until-its-last-entry)) |
 | (b) One transaction, stop at the first refusal | Simplest | Names one refused entry, not every one |
 | (c) A transaction per entry | Short locks | Not all or nothing |
 
@@ -17914,6 +17933,48 @@ compare the list with the directories the remote should name. An entry with noth
 note is elsewhere ([ha-and-helm.md](ha-and-helm.md) R-HA-054). **Applied in the spec:** R-REPO-061, Q-REPO-61150;
 [formats/alpine.md](formats/alpine.md) H-4036.
 
+### Q-REPO-8360 · A configuration change has the directories of the held names read, with the remote's stored settings
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-SHADOWCONFIGSETS-1) — selected from the options below; it stands
+until the owner objects. **Built:** `ShadowAnswers` of [shadow_config.go](../../internal/virtual/shadow_config.go), `Held` of
+[name_servers.go](../../internal/formathost/name_servers.go), `asStored` of [shadowing.go](../../internal/repository/shadowing.go). Tests:
+`TestR_REPO_048_AConfigurationChangeHasTheDirectoriesOfHeldNamesRead`,
+`TestR_REPO_048_AConfigurationChangeCountsADirectorysListsAmongItsProbes`, `TestR_REPO_048_ARemoteMemberIsAskedAsItIsStored`,
+`TestR_REPO_048_TheRefusalSaysWhyANameIsUnchecked` (unit), the subtest of an enabled remote in `apkvirtual` (integration).
+
+Context: a format whose indexes stand beside the packages names, from the published path, the index sets a publish has to have read
+(R-REPO-048). A configuration change had no path and read stored indexes alone until 2026-12-29: it listed a name only where a stored index
+listed it. A remote member that is disabled is in no exposure set, so the change that enables it is where the names published beside it are
+asked about.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The change asks the upstream for the index sets of the held names, as a first publish does, within its bounds; what is not settled is confirmed unchecked (chosen) | The comparison a publish gets, for every change of the table; no request to a repository that is off before its enabling is asked for; an upstream's silence never keeps the change from being made | The save waits once for the lists, within its 10 s |
+| (b) A mark on each name first published while a remote member was disabled, listed at its enabling | No request | A table; lists names the upstream never had at every enabling; covers the switch alone |
+| (c) A first publish beside a disabled remote is compared with its upstream anyway | Asked at the publish | Requests to a repository nobody switched on, or whose address or credential was withdrawn; a remote disabled for good refuses first publishes for good |
+| (d) No request before the confirmation: every name no stored index decides is listed unchecked | No wait | After a restore without the remote caches every name is listed at every enabling |
+| (e) Save at once, compare in a job | No wait | The packages are replaced before anyone reads the result (Q-REPO-502) |
+
+| What stays of an index the check fetched | For | Against |
+|---|---|---|
+| It is stored, as at a first publish (chosen) | Verified and bounded as for a client; the next try finds it read; one way to read an index | It stays also where the change is then not confirmed; a disabled remote serves it to nobody |
+| Fetched, compared and thrown away | Nothing stays | A second way to read an index in each such format, and every try fetches again |
+
+**Choice:** (a), and the index is stored. Three rules:
+
+- **The path** of a held name is the first file the local member holds of it, the file stored first among its live versions. Where several
+  local members hold the name, each one's first file counts. The sets of all names of a pair (V, R) are asked together, each once.
+- **The remote is asked as it is stored, switched on.** A remote member whose `remote` section, format settings or credentials the same
+  write changes, or that the write creates, is not asked for index sets; its open names are unchecked. In a batch, what an earlier entry
+  changes counts as changed. A remote member somebody disabled beside the change is not asked either, and its names are unchecked without
+  another word. So every request, and every index stored, comes from a configuration that was stored, and nothing is sent for a disabled
+  repository before somebody who may enable it asked to.
+- **Each set asked is one of the change's 50 probes.** A set that is not settled leaves the names whose path names it unchecked, late where
+  the set was waited for or the replica holds it in doubt (Q-REPO-8240). A name nothing got to in time is not late.
+
+**Applied in the spec:** R-REPO-048 "Configuration changes", Q-REPO-45760, H-10; [formats/alpine.md](formats/alpine.md) R-APK-019, H-4036;
+[formats/conda.md](formats/conda.md) R-CONDA-016, H-4110; [storage.md](storage.md) Q-STOR-8240.
+
 ## What this does not cover
 
 ### H-4 · Malicious content from a legitimate upstream
@@ -17987,11 +18048,12 @@ remains, live with the MVP:
   change that lets a local member serve names in front of a remote member or another repository's claim answers 409 with those names
   until the caller confirms it, and each confirmed name is audited; so do switching on a well-known repository, removing or
   narrowing a claim, and deleting the repository that holds it ([Q-REPO-530](#q-repo-530--the-delete-of-a-repository-whose-claims-decided-names-asks-first)).
-  What stays: names beyond the bound of 50 probes, names no remote member answered within the check's time, and every name on a
-  replica without the remote engine, are confirmed unchecked; a
-  removed prefix claim, or the claims of a deleted repository, list only the names another local member holds, so a name under them
-  that nobody else holds (an `@acme/` name not yet published, or one only the deleted repository held) reaches the remote members
-  unasked.
+  What stays, confirmed unchecked: names beyond the 50 probes of an asking, an Alpine or Conda name also where the directories of other
+  names came first; names no remote member answered, or Quader did not get to, within the check's time; names of an Alpine or Conda remote
+  member whose upstream settings the same change changes; a name such a member's stored indexes do not list and of which the local member
+  holds no file, or whose first file is no package file; and every name on a replica without the remote engine. A removed prefix claim, or
+  the claims of a deleted repository, list only the names another local member holds, so a name under them that nobody else holds (an
+  `@acme/` name not yet published, or one only the deleted repository held) reaches the remote members unasked.
 - **Unclaimed past the limit.** The first publish of a name into a repository that holds 10,000 automatic claims claims nothing, so a
   public package registered later under that name is offered beside it
   ([H-5045](../security/repository-model.md#h-5045--a-name-first-published-at-the-bound-of-the-automatic-claims-is-not-claimed)). A manual claim of a prefix is always accepted and
@@ -18002,10 +18064,11 @@ remains, live with the MVP:
 - **Disabled remotes are not asked.** A remote member that is disabled is in no exposure set, whether an administrator disabled it, it is a
   well-known repository that is not switched on
   ([H-1026](../security/repository-model.md#h-1026--switching-a-well-known-repository-on-widens-every-virtual-repository-that-lists-it)) or
-  the replay of a restore closed it (R-REPO-061). A name published beside it meanwhile is asked about by the change that enables it
-  (Q-REPO-502), within that check's bounds. For a format whose indexes stand beside the packages that check reads stored indexes alone
-  ([H-4036](formats/alpine.md#h-4036--a-name-the-upstream-lists-only-in-a-directory-quader-does-not-ask-for-is-not-found-by-the-shadowing-check),
-  [H-4110](formats/conda.md#h-4110--a-name-the-upstream-lists-only-in-a-subdir-quader-does-not-ask-for-is-not-found-by-the-shadowing-check)).
+  the replay of a restore closed it (R-REPO-061), and its upstream gets no request while it is disabled. A name published beside it
+  meanwhile is asked about by the change that enables it (Q-REPO-502), within that check's bounds; a format
+  whose indexes stand beside the packages has the directories of the held names read then, with the remote's stored settings
+  ([Q-REPO-8360](#q-repo-8360--a-configuration-change-has-the-directories-of-the-held-names-read-with-the-remotes-stored-settings)). What
+  that check cannot ask is confirmed unchecked.
 - **Existence oracle.** The 403 `shadows_remote_package` tells a `deploy` holder that some remote
   member of a containing virtual repository serves a name, also when it cannot read that remote (a
   private partner registry, for example). Names leak; contents and remote keys do not, as in H-7.
@@ -18184,6 +18247,7 @@ Component: the shadowing check of a format whose indexes stand beside the packag
 publish of a name that the upstream lists since the remote last fetched that directory's index. Live with APK-5 and CONDA-10. A stored index
 counts as read whatever its age: the check asks the upstream only for a directory of which the remote stores no index. The name is not found
 and the publish passes without the confirmation. What makes it real: a directory no client reads through the remote, whose index a first
-publish stored, or a remote nobody reads for a while; a client's read of the directory renews its index once the remote's period is over
+publish stored, or a remote nobody reads for a while, a disabled one included: the change
+that enables it reads its stored indexes as they are; a client's read of the directory renews its index once the remote's period is over
 (`metadataTtlSeconds`). Nor is a directory asked for again that the replica remembers as one the upstream lacks, until that note ends
 (`notFoundTtlSeconds`, 24 h at most): a name of a directory the upstream gained meanwhile is not found on that replica.

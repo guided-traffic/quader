@@ -363,6 +363,112 @@ func TestR_APK_018_R_APK_019_AVirtualRepositoryMergesSignsAndServesItsMembers(t 
 		}
 	})
 
+	t.Run("R-REPO-048 enabling a remote member has the directories of the held names read", func(t *testing.T) {
+		e := e.at(t)
+		const extra = "v3.25/extra/x86_64"
+		if err := e.stub.Add(apkstub.Package{Dir: extra, Name: "lamp", Version: "1.0-r0"}, apktest.Package("lamp", "1.0-r0", "x86_64"), false); err != nil {
+			t.Fatal(err)
+		}
+		type doc = map[string]any
+		patch := func(repo, confirmation string, change doc) testenv.Answer {
+			t.Helper()
+			return e.st.Do(e.r, http.MethodPatch, "/api/v1/projects/"+project+"/repositories/"+repo+"?confirmShadowing="+confirmation, e.admin,
+				change, "Content-Type", "application/merge-patch+json", "If-Match", "*")
+		}
+		set := func(disabled bool, confirmation string) testenv.Answer {
+			t.Helper()
+			return patch(remote, confirmation, doc{"disabled": disabled})
+		}
+		var refused struct {
+			Code, Confirmation, Detail string
+			Shadowed, Unchecked        []string
+		}
+		refuses := func(a testenv.Answer) bool {
+			refused.Shadowed, refused.Unchecked = nil, nil
+			return json.Unmarshal(a.Body, &refused) == nil && a.Status == http.StatusConflict && refused.Code == "shadowing_unconfirmed"
+		}
+		e.stub.ResetCounts()
+		if a := set(true, ""); a.Status != http.StatusOK {
+			t.Fatalf("disable the remote: %d %s", a.Status, a.Body)
+		}
+		for _, name := range []string{"lamp", "lantern"} {
+			if a := e.put(local, extra+"/"+name+"-2.0-r0.apk", apktest.Package(name, "2.0-r0", "x86_64")); a.Status != http.StatusCreated {
+				t.Fatalf("the upload of %s: %d %s", name, a.Status, a.Body)
+			}
+		}
+		if n := e.stub.Counts(); n.Total() != 0 {
+			t.Errorf("%+v, want no request to the upstream of a disabled remote", n.Entries)
+		}
+
+		// The address the stub has under another path: a change that brings it is asked nothing with it, and says so.
+		elsewhere := doc{"url": e.st.Text(`SELECT config->'remote'->>'url' FROM repositories WHERE key = $1`, remote) + "elsewhere/"}
+		unasked := func(what string, a testenv.Answer) {
+			t.Helper()
+			if !refuses(a) || !slices.Contains(refused.Unchecked, "lamp") || !slices.Contains(refused.Unchecked, "lantern") ||
+				!strings.Contains(refused.Detail, "asked with stored settings alone") {
+				t.Errorf("%s: %d %s, want 409 with lamp and lantern unchecked and what to store first", what, a.Status, a.Body)
+			}
+			if n := e.stub.Counts(); n.Total() != 0 {
+				t.Errorf("%s: %+v, want no request to the upstream", what, n.Entries)
+			}
+		}
+		unasked("enable the remote with another address", patch(remote, "", doc{"disabled": false, "remote": elsewhere}))
+		// In a batch the entry before the asking one brings the address, or a new password for the account the remote has: it is as little stored.
+		members := func(keys ...string) doc { return doc{"virtual": doc{"members": keys}} }
+		account := func(password string) doc {
+			return doc{"authMode": "basic", "username": "reader", "password": doc{"value": password}}
+		}
+		steps := func(what string, answers ...testenv.Answer) {
+			t.Helper()
+			for _, a := range answers {
+				if a.Status != http.StatusOK {
+					t.Fatalf("%s: %d %s", what, a.Status, a.Body)
+				}
+			}
+		}
+		batch := func(change doc) testenv.Answer {
+			t.Helper()
+			return e.st.Do(e.r, http.MethodPost, "/api/v1/projects/"+project+"/repositories/batch-update", e.admin, doc{"updates": []doc{
+				{"key": remote, "ifMatch": "*", "patch": change}, {"key": virtual, "ifMatch": "*", "patch": members(local, remote)},
+			}})
+		}
+		steps("take the remote out of the virtual repository and enable it", patch(virtual, "", members(local)), set(false, ""))
+		unasked("another address and the member in one batch", batch(doc{"remote": elsewhere}))
+		steps("give the remote an account", patch(remote, "", doc{"remote": account("stored")}))
+		unasked("another password and the member in one batch", batch(doc{"remote": account("another")}))
+		steps("disable the remote and make it a member again", set(true, ""), patch(virtual, "", members(local, remote)))
+		unasked("enable the remote with another password", patch(remote, "", doc{"disabled": false, "remote": account("another")}))
+		steps("take the account away", patch(remote, "", doc{"remote": doc{"authMode": "none", "username": nil, "password": nil}}))
+
+		a := set(false, "")
+		if !refuses(a) || !slices.Contains(refused.Shadowed, "lamp") || slices.Contains(refused.Shadowed, "lantern") || len(refused.Unchecked) != 0 {
+			t.Fatalf("enable the remote: %d %s, want 409 shadowing_unconfirmed with lamp shadowed, lantern in neither list and nothing unchecked", a.Status, a.Body)
+		}
+		if n := e.stub.Counts().Requests(http.MethodGet, "/"+extra+"/APKINDEX.tar.gz"); n != 2 {
+			t.Errorf("%d requests for the directory's index, want one probe and one fetch for both names", n)
+		}
+		if a := set(false, refused.Confirmation); a.Status != http.StatusOK {
+			t.Fatalf("enable the remote, confirmed: %d %s", a.Status, a.Body)
+		}
+		if n := e.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'repository.remote_package_shadowed' AND details->>'package' = 'lamp'`); n != 1 {
+			t.Errorf("%d events of lamp, want one", n)
+		}
+
+		// Enabled by the entry before the asking one, the remote is asked as well: of a directory it has stored nothing of.
+		const more = "v3.25/more/x86_64"
+		if err := e.stub.Add(apkstub.Package{Dir: more, Name: "torch", Version: "1.0-r0"}, apktest.Package("torch", "1.0-r0", "x86_64"), false); err != nil {
+			t.Fatal(err)
+		}
+		steps("disable the remote and take it out of the virtual repository", set(true, ""), patch(virtual, "", members(local)))
+		if a := e.put(local, more+"/torch-2.0-r0.apk", apktest.Package("torch", "2.0-r0", "x86_64")); a.Status != http.StatusCreated {
+			t.Fatalf("the upload of torch: %d %s", a.Status, a.Body)
+		}
+		if a := batch(doc{"disabled": false}); !refuses(a) || !slices.Contains(refused.Shadowed, "torch") || len(refused.Unchecked) != 0 {
+			t.Errorf("the remote enabled and the member in one batch: %d %s, want 409 with torch shadowed and nothing unchecked", a.Status, a.Body)
+		}
+		steps("enable the remote and make it a member again", set(false, ""), patch(virtual, refused.Confirmation, members(local, remote)))
+	})
+
 	t.Run("R-APK-025 an endpoint with rules that does not fill lists what it exposes of what the members hold", func(t *testing.T) {
 		e := e.at(t)
 		sa := e.st.ServiceAccount("customer-acme")

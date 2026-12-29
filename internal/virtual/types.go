@@ -325,6 +325,9 @@ type Locals interface {
 	// HoldsVersion reports whether the member holds a live version of the package, and whether one of them is its own, no version of an
 	// upstream's a copy brought (packages.Version.Upstream).
 	HoldsVersion(ctx context.Context, m repository.Repository, name string) (held, own bool, err error)
+	// FirstFiles returns for each of the names the path of the first file the member holds of it, the file stored first among its live
+	// versions, for the shadowing check of a configuration change (Q-REPO-8360). A name without one is not in the map.
+	FirstFiles(ctx context.Context, m repository.Repository, names []string) (map[string]string, error)
 }
 
 // RemoteCall names one request to the remote engine.

@@ -144,6 +144,26 @@ func (s *Store) Versions(ctx context.Context, repoID int64, name string) (vs []V
 	return vs, rev, err
 }
 
+// FirstFiles returns for each of names the path of the first file the repository holds of the package: of the files of its live versions
+// that were not generated, the one stored first (R-REPO-048, Q-REPO-8360). A name without one is not in the map.
+func (s *Store) FirstFiles(ctx context.Context, repoID int64, names []string) (map[string]string, error) {
+	out := make(map[string]string, len(names))
+	if len(names) == 0 {
+		return out, nil
+	}
+	err := s.read(ctx, func(qs *q.Queries) error {
+		rows, err := qs.FirstFilesOfPackages(ctx, q.FirstFilesOfPackagesParams{RepoID: repoID, Names: names})
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			out[r.Name] = r.Path
+		}
+		return nil
+	})
+	return out, err
+}
+
 // RevSeqs returns packages.rev_seq of a package name per repository id; a
 // repository without the package maps to 0 (R-ARCH-015).
 func (s *Store) RevSeqs(ctx context.Context, repoIDs []int64, name string) (map[int64]int64, error) {

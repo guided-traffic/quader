@@ -885,7 +885,9 @@ Built (2026-12-17, package APK-5): `serveVirtualPackage` of [virtual.go](../../.
   (R-REPO-048): an apk tree has no document per package, so the check reads what a remote member stored of the name, the rows of its stored
   indexes of every directory and its stored packages (Q-APK-50). At a name's first publish the member has to have read the upload's own
   directory and the directories it names, whichever directory the upload goes to: `apk.mirror.directories`, else its preset's, else
-  `latest-stable/main/x86_64` and `latest-stable/community/x86_64`, the list of the upstream catalogue (R-APK-017, Q-APK-77). For each of
+  `latest-stable/main/x86_64` and `latest-stable/community/x86_64`, the list of the upstream catalogue (R-APK-017, Q-APK-77). A
+  configuration change has the same directories read for each name the local member holds, from its first file
+  ([Q-REPO-8360](../repositories-and-proxy.md#q-repo-8360--a-configuration-change-has-the-directories-of-the-held-names-read-with-the-remotes-stored-settings)). For each of
   them of which it stores no index, the check asks the upstream first
   ([Q-APK-8190](#q-apk-8190--a-names-first-publish-has-the-directories-the-remote-names-and-its-own-read),
   [Q-APK-53340](#q-apk-53340--a-first-publish-asks-the-upstream-for-its-directorys-index-where-the-remote-stored-none), H-4036):
@@ -3001,7 +3003,8 @@ Context: by Q-APK-50 the shadowing check read stored rows alone. A remote nobody
 
 **Choice:** (a). The fill is the system's, `system:mirror` as for the other formats' index fills: the publisher needs no cache-fill right, and
 its budget pays nothing. A stored index of any age counts as read, as a stored package document does (R-REPO-048 step 1). A change of the
-configuration names no directory and reads stored rows alone. **Applied in the spec:** R-APK-019; R-REPO-048
+configuration asks as a publish of the first file the local member holds of each name
+([Q-REPO-8360](../repositories-and-proxy.md#q-repo-8360--a-configuration-change-has-the-directories-of-the-held-names-read-with-the-remotes-stored-settings); until 2026-12-29 it read stored rows alone). **Applied in the spec:** R-APK-019; R-REPO-048
 ([ADR-940](../../decisions.md#adr-940--a-name-server-names-the-indexes-beside-a-published-path), [ADR-945](../../decisions.md#adr-945--a-name-server-names-every-index-set-a-publish-has-to-have-read)).
 
 ## What this does not cover
@@ -3086,26 +3089,25 @@ remote refuses the index; whether apk accepts such a key was not checked. What m
 
 ### H-4036 · A name the upstream lists only in a directory Quader does not ask for is not found by the shadowing check
 
-Component: the shadowing check (R-APK-019, Q-APK-8190). Subject: a local member's first publish of a name, or a restore from the trash can
-that gives it its first version again (compared as a publish of its first file,
-[Q-STOR-8240](../storage.md#q-stor-8240--a-restore-and-a-copy-hand-the-shadowing-check-the-path-they-store)), where a remote member's
-upstream lists the name only in directories other than the upload's own and those the remote names (`apk.mirror.directories`, else its
-preset's, else `latest-stable/main/x86_64` and `latest-stable/community/x86_64`) and the remote has not stored such a directory's index; and
-a configuration change that puts a local member in front of a remote one (Q-REPO-502), the change that enables a disabled remote member
-included, also one the replay of a restore closed (R-REPO-061). A remote at another address than a preset's that names no directory and
-whose tree has neither of those two is compared with the upload's own directory alone. Live with APK-5. apk names no list of a tree's
-directories. The name is not found and the publish passes without the confirmation; the check runs at a name's first version in the
-repository (R-REPO-048), so a later upload of the name is not compared, whichever directory it goes to. A configuration change names no
-directory and reads stored rows alone, so a name published beside a remote while it was disabled is listed at its enabling only where a
-stored index lists it. After a restore the directories a remote names are the backup's until they are set again; the replay reports a list
-that changed since
+Component: the shadowing check (R-APK-019, Q-APK-8190). Subject: a local member's first publish of a name; a restore from the trash can that
+gives it its first version again (compared as a publish of its first file,
+[Q-STOR-8240](../storage.md#q-stor-8240--a-restore-and-a-copy-hand-the-shadowing-check-the-path-they-store)); and a configuration change
+that puts a local member in front of a remote one (Q-REPO-502), which compares each held name as a publish of the first file the local
+member holds of it
+([Q-REPO-8360](../repositories-and-proxy.md#q-repo-8360--a-configuration-change-has-the-directories-of-the-held-names-read-with-the-remotes-stored-settings)):
+where a remote member's upstream lists the name only in directories other than that file's own and those the remote names
+(`apk.mirror.directories`, else its preset's, else `latest-stable/main/x86_64` and `latest-stable/community/x86_64`) and the remote has not
+stored such a directory's index. A remote at another address than a preset's that names no directory and whose tree has neither of those two
+is compared with the file's own directory alone. Live with APK-5. apk names no list of a tree's directories. The name is not found, and the
+publish or the change passes without the confirmation; the check runs at a name's first version in the repository (R-REPO-048), so a later
+upload of the name is not compared, whichever directory it goes to. After a restore the directories a remote names are the backup's until
+they are set again; the replay reports a list that changed since
 ([Q-REPO-8300](../repositories-and-proxy.md#q-repo-8300--a-restored-list-of-an-alpine-remotes-directories-closes-the-remote-only-where-a-mirror-would-keep-a-directory-taken-off-and-is-reported-otherwise)).
 What makes it real: a name Alpine builds for another architecture than `x86_64` alone, or one of `edge/testing` or of an older branch, in a
 directory no client has read through the remote yet; or a remote of another tree than Alpine's at its root (an address that ends at a
-release or at a repository, a vendor's tree) that names no directory, before a client has read through it; or a remote that was disabled
-while it had stored no index of the directory that lists the name. A host that reads that directory and the local package's then gets the
-local package where it may have meant the upstream's. What would end it for such a remote: its directories named in
-`apk.mirror.directories`, which a holder of `repositories:write-config` sets.
+release or at a repository, a vendor's tree) that names no directory, before a client has read through it. A host that reads that directory
+and the local package's then gets the local package where it may have meant the upstream's. What would end it for such a remote: its
+directories named in `apk.mirror.directories`, which a holder of `repositories:write-config` sets.
 
 ### H-5210 · A directory an apk remote names that cannot be settled leaves every first publish of a name undetermined
 

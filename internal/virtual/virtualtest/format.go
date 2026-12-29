@@ -24,6 +24,8 @@ type Rows struct {
 	items map[int64]map[string]bool
 	// RevQueries counts the calls of RevSeqs: one per request that finds an entry.
 	RevQueries atomic.Int64
+	// FirstAsked are the names FirstFiles was asked for.
+	FirstAsked []string
 }
 
 type row struct {
@@ -154,6 +156,18 @@ func (r *Rows) HoldsVersion(_ context.Context, m repository.Repository, name str
 	}
 	own = slices.ContainsFunc(p.versions, func(v string) bool { return !p.copies[v] })
 	return len(p.versions) > 0, own, nil
+}
+
+// FirstFiles implements virtual.Locals: a name's path is its own name in the member's key, "<key>/<name>".
+func (r *Rows) FirstFiles(_ context.Context, m repository.Repository, names []string) (map[string]string, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.FirstAsked = append(r.FirstAsked, names...)
+	out := make(map[string]string, len(names))
+	for _, n := range names {
+		out[n] = m.Name.Key + "/" + n
+	}
+	return out, nil
 }
 
 func idOf(m repository.Repository) int64 {

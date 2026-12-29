@@ -98,7 +98,7 @@ its single call with the same permission and audit event. At most `repositories.
 
 | Operation | Outcome |
 |---|---|
-| `POST …/repositories/batch-create` | All or nothing; a virtual repository may name members of the same batch. A refusal points into every refused entry (`/repositories/2/format`) |
+| `POST …/repositories/batch-create` | All or nothing; a virtual repository may name members of the same batch. A refusal points into every refused entry (`/repositories/2/format`), up to one that would ask a remote whether it serves the same names |
 | `POST …/repositories/batch-update` | All or nothing; each entry carries `ifMatch`: the `config_version` you read, or `*` |
 | `POST …/repositories/batch-get` | Each repository you may see, its `config_version`, and the rest under `missing` |
 | `POST …/repositories/batch-delete` | Each key on its own: a deletion job, gone at once (virtual), or the reason it was refused. Final, as a single delete |

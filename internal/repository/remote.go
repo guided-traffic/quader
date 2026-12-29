@@ -646,6 +646,12 @@ func (s *Service) remoteUpdated(ctx context.Context, tx meta.Tx, qs *q.Queries, 
 	if err != nil {
 		return nil, err
 	}
+	if len(fields) > 0 {
+		tx.SetValue(credentialReplacedKey{id}, true)
+	}
+	if before.Disabled && !after.Disabled {
+		tx.SetValue(enabledKey{id}, true)
+	}
 	if err := s.writeSecrets(ctx, tx, id, after.pending); err != nil {
 		return nil, err
 	}

@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -96,6 +98,12 @@ type indexServer struct {
 	waited int
 }
 
+func (*indexServer) Directories(string) bool { return false }
+
+func (*indexServer) Held(context.Context, virtual.Exposure, []virtual.HeldName) virtual.HeldQuestion {
+	panic("a format without directories has no question of held names")
+}
+
 func (s *indexServer) ServesName(ctx context.Context, _ virtual.Caller, _ virtual.Exposure, name string, end time.Time) (virtual.ProbeResult, error) {
 	s.mu.Lock()
 	s.asked++
@@ -120,6 +128,21 @@ func (s *indexServer) ServesName(ctx context.Context, _ virtual.Caller, _ virtua
 		return virtual.ProbeResult{Outcome: virtual.Served}, nil
 	}
 	return virtual.ProbeResult{Outcome: virtual.NotServed}, nil
+}
+
+// slowReads is an indexServer each of whose answers takes time to read.
+type slowReads struct {
+	*indexServer
+	took time.Duration
+}
+
+func (s slowReads) ServesName(ctx context.Context, c virtual.Caller, x virtual.Exposure, name string, end time.Time) (virtual.ProbeResult, error) {
+	select {
+	case <-ctx.Done():
+		return virtual.ProbeResult{Outcome: virtual.Undetermined}, ctx.Err()
+	case <-time.After(s.took):
+	}
+	return s.indexServer.ServesName(ctx, c, x, name, end)
 }
 
 // shadowQuestions asks n names of the local member of one pair, "n-000" on, until end; names is nil for a format with a document per
@@ -152,8 +175,9 @@ func shadowQuestions(ctx context.Context, t *testing.T, remotes virtual.Remotes,
 }
 
 // TestR_REPO_048_TheAskingOfAConfigurationChangeEndsAtItsBound: the check answers at its bound whatever a remote member does
-// (Q-REPO-45760). A name without an answer then is late, one answered before keeps its answer, no question starts afterwards, and the
-// probes end by a cancel, which no circuit counts. The end of the request itself fails the check. On a test clock: no real wait, no data.
+// (Q-REPO-45760). A name without an answer then is late where a remote member was waited for on its account, else unread, also beside a late
+// one; one answered before keeps its answer, no question starts afterwards, and the probes end by a cancel, which no circuit counts. The end
+// of the request itself fails the check. On a test clock: no real wait, no data.
 func TestR_REPO_048_TheAskingOfAConfigurationChangeEndsAtItsBound(t *testing.T) {
 	const bound = 10 * time.Second
 	t.Run("a remote that answers no document", func(t *testing.T) {
@@ -168,8 +192,12 @@ func TestR_REPO_048_TheAskingOfAConfigurationChangeEndsAtItsBound(t *testing.T) 
 			want := map[string]repository.ShadowAnswer{"n-000": repository.ShadowServed, "n-001": repository.ShadowNotServed, "n-002": repository.ShadowUnchecked}
 			for name, a := range answers {
 				w, ok := want[name]
-				if !ok {
-					w = repository.ShadowLate
+				switch {
+				case ok:
+				case name <= "n-010":
+					w = repository.ShadowLate // the eight that were asked in vain
+				default:
+					w = repository.ShadowUnread // their turn did not come
 				}
 				if a != w {
 					t.Errorf("%s answered %v, want %v", name, a, w)
@@ -206,13 +234,31 @@ func TestR_REPO_048_TheAskingOfAConfigurationChangeEndsAtItsBound(t *testing.T) 
 			}
 		})
 	})
-	t.Run("a bound that has passed asks nothing", func(t *testing.T) {
+	t.Run("a bound that has passed asks nothing and blames no remote", func(t *testing.T) {
 		rem := &silentRemote{Remote: vt.NewRemote()}
 		rem.Register(remote)
 		answers, err := shadowQuestions(t.Context(), t, rem, nil, 1, time.Now().Add(-time.Second))
-		if err != nil || answers["n-000"] != repository.ShadowLate || len(rem.Calls()) != 0 || rem.asked != 0 {
-			t.Errorf("%v %v after the calls %v, want late without a call", answers, err, rem.Calls())
+		if err != nil || answers["n-000"] != repository.ShadowUnread || len(rem.Calls()) != 0 || rem.asked != 0 {
+			t.Errorf("%v %v after the calls %v, want unread without a call", answers, err, rem.Calls())
 		}
+	})
+	t.Run("a reading of a read index that takes the time", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			start := time.Now()
+			ns := slowReads{&indexServer{readAt: start, served: func(string) bool { return false }}, 3 * time.Second}
+			answers, err := shadowQuestions(t.Context(), t, vt.NewRemote(), ns, 40, start.Add(bound))
+			if err != nil || time.Since(start) != bound || len(answers) != 40 {
+				t.Fatalf("%d answers and %v after %s, want 40 at the bound of %s", len(answers), err, time.Since(start), bound)
+			}
+			got := map[repository.ShadowAnswer]int{}
+			for _, a := range answers {
+				got[a]++
+			}
+			// The first name alone, then eight at a time: two rounds of 3 s end before the bound.
+			if want := map[repository.ShadowAnswer]int{repository.ShadowNotServed: 17, repository.ShadowUnread: 23}; !maps.Equal(got, want) {
+				t.Errorf("answers %v, want %v and none late", got, want)
+			}
+		})
 	})
 	t.Run("the end of the request fails the check", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
@@ -260,4 +306,168 @@ func TestR_REPO_048_AReadIndexAnswersEveryNameOfAConfigurationChange(t *testing.
 			})
 		})
 	}
+}
+
+// heldServer is a name server of the format apk, whose indexes stand beside its packages: each pair needs sets index sets, whatever its
+// names, and its stored indexes list the names of listed.
+type heldServer struct {
+	sets   int
+	listed map[string]bool
+	// answer is what the pair answers for a held name, given how many sets it may ask.
+	answer func(n virtual.HeldName, most int) virtual.HeldAnswer
+
+	mu    sync.Mutex
+	asked []virtual.Exposure
+	names []virtual.HeldName
+	most  int
+}
+
+func (*heldServer) Directories(format string) bool { return format == "apk" }
+
+func (s *heldServer) ServesName(_ context.Context, c virtual.Caller, _ virtual.Exposure, name string, _ time.Time) (virtual.ProbeResult, error) {
+	if c.Publish != "" {
+		panic("the stored indexes are read with a path")
+	}
+	if s.listed[name] {
+		return virtual.ProbeResult{Outcome: virtual.Served}, nil
+	}
+	return virtual.ProbeResult{Outcome: virtual.NotServed}, nil
+}
+
+func (s *heldServer) Held(_ context.Context, x virtual.Exposure, names []virtual.HeldName) virtual.HeldQuestion {
+	s.asked, s.names = append(s.asked, x), append(s.names, names...)
+	return heldPair{s, names}
+}
+
+type heldPair struct {
+	s     *heldServer
+	names []virtual.HeldName
+}
+
+func (p heldPair) Sets() int { return p.s.sets }
+
+func (p heldPair) Ask(_ context.Context, most int, _ time.Time) []virtual.HeldAnswer {
+	p.s.mu.Lock()
+	p.s.most += most
+	p.s.mu.Unlock()
+	out := make([]virtual.HeldAnswer, len(p.names))
+	for i, n := range p.names {
+		out[i] = p.s.answer(n, most)
+	}
+	return out
+}
+
+// TestR_REPO_048_AConfigurationChangeCountsADirectorysListsAmongItsProbes: for a format whose indexes stand beside its packages the stored
+// indexes answer first, and what they leave open is asked once per pair, each name with the first file of every local member that holds it
+// and the remote member as it is stored; the index sets and the probes of a format with a document per package stay together at
+// ConfigShadowProbes, and a remote member that is not asked leaves its names unsaved (Q-REPO-8360). Milliseconds, no data.
+func TestR_REPO_048_AConfigurationChangeCountsADirectorysListsAmongItsProbes(t *testing.T) {
+	apk := func(id int, key string, class repository.Class) repository.Repository {
+		return repository.Repository{ID: fmt.Sprint(id), Name: qr(key), Class: class, Format: "apk"}
+	}
+	mine, theirs, up := apk(21, "apk-mine", repository.Local), apk(22, "apk-theirs", repository.Local), apk(23, "apk-remote", repository.Remote)
+	first, second := apk(24, "apk-first", repository.Virtual), apk(25, "apk-second", repository.Virtual)
+	stored := up
+	stored.Version = 3
+	npm := vt.VirtualRepo(5, "npm-all", 7200, nil, local, remote)
+	run := func(t *testing.T, s *heldServer, cands []repository.ShadowCandidate) (map[repository.ShadowKey]repository.ShadowAnswer, *vt.Rows, *vt.Remote) {
+		t.Helper()
+		rows, rem := vt.NewRows(), vt.NewRemote()
+		rem.Register(remote)
+		rem.SetProbe("npm-remote", virtual.ProbeResult{Outcome: virtual.NotServed})
+		r, err := virtual.New(virtual.Options{
+			Router: &vt.Router{}, Decider: vt.NewDecider(t, specs("read"), grants()), Locals: rows, Remotes: rem, Names: s,
+			Documents: func(format, name string) (string, bool) {
+				if format == "apk" {
+					return "", true
+				}
+				return name, true
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		answers, err := r.ShadowAnswers(t.Context(), cands, time.Now().Add(time.Minute))
+		if err != nil || len(answers) == 0 {
+			t.Fatalf("%v %v", answers, err)
+		}
+		return answers, rows, rem
+	}
+	cand := func(v, l repository.Repository, name string, as *repository.Repository) repository.ShadowCandidate {
+		return repository.ShadowCandidate{
+			Virtual: v, Local: l, Name: name, Remotes: []repository.Repository{up},
+			AsStored: map[int64]repository.AskedAs{23: {Row: as, Unasked: repository.ShadowUnsaved}},
+		}
+	}
+	of := func(v repository.Repository, name string) repository.ShadowKey {
+		return repository.ShadowKey{Virtual: v.Name, Remote: 23, Name: name}
+	}
+
+	t.Run("a path is read for the names the stored indexes leave open", func(t *testing.T) {
+		s := &heldServer{sets: 1, listed: map[string]bool{"listed": true}, answer: func(n virtual.HeldName, _ int) virtual.HeldAnswer {
+			switch n.Path {
+			case "apk-theirs/both", "apk-mine/served":
+				return virtual.HeldAnswer{Outcome: virtual.Served}
+			case "apk-mine/open":
+				return virtual.HeldAnswer{Outcome: virtual.Undetermined}
+			case "apk-mine/late":
+				return virtual.HeldAnswer{Outcome: virtual.Undetermined, Late: true}
+			case "apk-mine/unread":
+				return virtual.HeldAnswer{Outcome: virtual.Undetermined, Unread: true}
+			}
+			return virtual.HeldAnswer{Outcome: virtual.NotServed}
+		}}
+		var cands []repository.ShadowCandidate
+		for _, n := range []string{"listed", "both", "served", "open", "late", "unread", "clear"} {
+			cands = append(cands, cand(first, mine, n, &stored))
+		}
+		answers, rows, _ := run(t, s, append(cands, cand(first, theirs, "both", &stored), cand(first, theirs, "open", &stored)))
+		for name, want := range map[string]repository.ShadowAnswer{
+			"listed": repository.ShadowServed, "both": repository.ShadowServed, "served": repository.ShadowServed,
+			"open": repository.ShadowUnchecked, "late": repository.ShadowLate, "unread": repository.ShadowUnread, "clear": repository.ShadowNotServed,
+		} {
+			if got := answers[of(first, name)]; got != want {
+				t.Errorf("%s answered %v, want %v", name, got, want)
+			}
+		}
+		if want := []string{"both", "served", "open", "late", "unread", "clear", "both", "open"}; !slices.Equal(rows.FirstAsked, want) {
+			t.Errorf("the first files were read of %v, want %v", rows.FirstAsked, want)
+		}
+		if len(s.asked) != 1 || s.asked[0].Remote.Version != 3 || s.asked[0].Virtual.Name != first.Name || len(s.names) != 8 {
+			t.Errorf("asked %+v of the names %v, want one question to the stored row", s.asked, s.names)
+		}
+	})
+	t.Run("sets and probes share one bound", func(t *testing.T) {
+		s := &heldServer{sets: 30, answer: func(_ virtual.HeldName, most int) virtual.HeldAnswer {
+			if most < 30 {
+				return virtual.HeldAnswer{Outcome: virtual.Undetermined}
+			}
+			return virtual.HeldAnswer{Outcome: virtual.NotServed}
+		}}
+		var cands []repository.ShadowCandidate
+		for i := range 5 {
+			cands = append(cands, repository.ShadowCandidate{Virtual: npm, Local: local, Name: fmt.Sprintf("n-%d", i), Remotes: []repository.Repository{remote}})
+		}
+		cands = append(cands, cand(first, mine, "tool", &stored), cand(second, mine, "tool", &stored),
+			repository.ShadowCandidate{Virtual: npm, Local: local, Name: "beyond", Remotes: []repository.Repository{remote}})
+		answers, _, rem := run(t, s, cands)
+		if probes := rem.Count("probe:"); probes != 5 || s.most != virtual.ConfigShadowProbes-5 {
+			t.Errorf("%d probes and %d sets, want %d together", probes, s.most, virtual.ConfigShadowProbes)
+		}
+		beyond := repository.ShadowKey{Virtual: npm.Name, Remote: idRemote, Name: "beyond"}
+		if answers[of(first, "tool")] != repository.ShadowNotServed || answers[of(second, "tool")] != repository.ShadowUnchecked ||
+			answers[beyond] != repository.ShadowUnchecked {
+			t.Errorf("%v, want the second pair and the last name unchecked", answers)
+		}
+	})
+	t.Run("a remote that is not asked", func(t *testing.T) {
+		s := &heldServer{sets: 1, listed: map[string]bool{"listed": true}}
+		answers, rows, _ := run(t, s, []repository.ShadowCandidate{cand(first, mine, "listed", nil), cand(first, mine, "tool", nil)})
+		if answers[of(first, "listed")] != repository.ShadowServed || answers[of(first, "tool")] != repository.ShadowUnsaved {
+			t.Errorf("%v, want the listed name served and the other unsaved", answers)
+		}
+		if len(s.asked) != 0 || len(rows.FirstAsked) != 0 {
+			t.Errorf("asked %v and read the files of %v, want neither", s.asked, rows.FirstAsked)
+		}
+	})
 }

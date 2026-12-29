@@ -23405,10 +23405,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-429 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+430 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 429 questions</summary>
+<summary>Q-REPO: 430 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23804,6 +23804,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-8170](spec/repositories-and-proxy.md#q-repo-8170--the-check-asks-for-a-directorys-indexes-once-shares-the-requests-and-remembers-a-directory-the-upstream-lacks) | The check asks for a directory's indexes once, shares the requests and remembers a directory the upstream lacks | Decided by the development agent on 2026-12-29 (package GAP-20) | (a) The replica notes, in its memory, that the upstream had none of a set's indexes, for the remote's `notFoundTtlSeconds`; publishes that need the same set at the same time share its requests | [ADR-945](#adr-945--a-name-server-names-every-index-set-a-publish-has-to-have-read) |
 | [Q-REPO-8240](spec/repositories-and-proxy.md#q-repo-8240--a-directory-the-check-could-not-settle-is-not-asked-for-again-for-the-time-its-answer-named) | A directory the check could not settle is not asked for again for the time its answer named | Decided by the development agent on 2026-12-29 (package SRF-SHADOWDOUBT-1) | (a) The replica holds a directory that was asked for and not settled in doubt, in its memory, for the time the answer named, 10 s to a minute; a question that needs it meanwhile is undetermined without a request | [ADR-945](#adr-945--a-name-server-names-every-index-set-a-publish-has-to-have-read) |
 | [Q-REPO-8300](spec/repositories-and-proxy.md#q-repo-8300--a-restored-list-of-an-alpine-remotes-directories-closes-the-remote-only-where-a-mirror-would-keep-a-directory-taken-off-and-is-reported-otherwise) | A restored list of an Alpine remote's directories closes the remote only where a mirror would keep a directory taken off, and is reported otherwise | Decided by the development agent on 2026-12-29 (package SRF-SHADOWHELDMEMBER-1) | (d) Journaled in either mode; closed where the remote is a mirror and its restored list holds a directory the journaled one lacks; reported in the entry's note otherwise | — |
+| [Q-REPO-8360](spec/repositories-and-proxy.md#q-repo-8360--a-configuration-change-has-the-directories-of-the-held-names-read-with-the-remotes-stored-settings) | A configuration change has the directories of the held names read, with the remote's stored settings | Decided by the development agent on 2026-12-29 (package SRF-SHADOWCONFIGSETS-1) | (a), and the index is stored. | — |
 | [Q-REPO-8410](spec/repositories-and-proxy.md#q-repo-8410--a-remotes-upstream-requests-are-held-to-a-pace-per-minute-before-they-are-sent) | A remote's upstream requests are held to a pace per minute, before they are sent | Decided by the development agent on 2026-12-25 | (a). | [ADR-099](#adr-099--valkey-client-valkey-go-against-valkey-90-and-later-sentinel-in-production) |
 | [Q-REPO-8411](spec/repositories-and-proxy.md#q-repo-8411--the-pace-counts-the-exchanges-with-the-upstreams-host-and-its-remotes-share-it) | The pace counts the exchanges with the upstream's host, and its remotes share it | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-REPO-8412](spec/repositories-and-proxy.md#q-repo-8412--a-third-of-a-pace-may-start-at-once-and-the-rest-is-spread-over-the-minute) | A third of a pace may start at once, and the rest is spread over the minute | Decided by the development agent on 2026-12-25 | (b). | — |

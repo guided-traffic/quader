@@ -17,6 +17,8 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/limits"
+	"github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/virtual"
 )
@@ -481,6 +483,185 @@ func TestR_REPO_048_EverySetAFormatNamesIsAskedOnce(t *testing.T) {
 		if got := u.asked("b"); len(got) != 4 {
 			t.Errorf("asked of b: %v, want it asked again: an answer while offline is no absence", got)
 		}
+	})
+}
+
+// folderNames is a dirNameServer asked with whole paths: the directory of a question is the path's, and "" and a path of no package file
+// name none.
+type folderNames struct{ *dirNameServer }
+
+func (f folderNames) in(q formats.NameQuery) (formats.NameQuery, bool) {
+	if q.Offline || path.Ext(q.Path) != ".apk" {
+		return q, false
+	}
+	q.Path = path.Dir(q.Path)
+	return q, true
+}
+
+func (f folderNames) NameIndexes(ctx context.Context, h formats.Host, q formats.NameQuery) ([][]formats.Path, error) {
+	if q, ok := f.in(q); ok {
+		return f.dirNameServer.NameIndexes(ctx, h, q)
+	}
+	return nil, nil
+}
+
+func (f folderNames) ServesName(_ context.Context, _ formats.Host, q formats.NameQuery) (served, known bool, err error) {
+	in, ok := f.in(q)
+	sets := f.unread(in)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for d := range f.stored {
+		if f.lists[d+"/"+q.Name] {
+			return true, true, nil
+		}
+	}
+	return false, q.Offline || q.Path == "" || ok && len(sets) == 0, nil
+}
+
+// stuckNames is folderNames whose rows are not read before the time ends.
+type stuckNames struct{ folderNames }
+
+func (stuckNames) ServesName(ctx context.Context, _ formats.Host, _ formats.NameQuery) (served, known bool, err error) {
+	<-ctx.Done()
+	return false, false, ctx.Err()
+}
+
+// TestR_REPO_048_AConfigurationChangeHasTheDirectoriesOfHeldNamesRead: a configuration change has each index set the first files of the
+// held names need asked of the upstream once for the pair, at most as many as it may, and the rows then decide each name; a set that is not
+// settled leaves the names that need it open, late where the set was waited for or is held in doubt; a name the reading does not reach in
+// time is late for such a set alone, and else unread; a time that has passed, an offline
+// remote, a name without a package file and a name the member does not deliver ask nothing (Q-REPO-8360). Milliseconds on a fake clock, no
+// data.
+func TestR_REPO_048_AConfigurationChangeHasTheDirectoriesOfHeldNamesRead(t *testing.T) {
+	const served, not, open = virtual.Served, virtual.NotServed, virtual.Undetermined
+	late, unread := virtual.HeldAnswer{Outcome: open, Late: true}, virtual.HeldAnswer{Outcome: open, Unread: true}
+	// The upstream has a and c, lacks b; a lists a-7, c lists b-3. Every publish has to have read c as well.
+	upstream := func() *dirUpstream {
+		return &dirUpstream{
+			s:   &dirNameServer{dirs: []string{"c"}, lists: map[string]bool{"a/a-7": true, "c/b-3": true}},
+			has: map[string]virtual.ProbeOutcome{"a/v2": served, "b/v2": not, "b/v3": not, "c/v2": served},
+		}
+	}
+	names := func(paths ...string) []virtual.HeldName {
+		var out []virtual.HeldName
+		for _, p := range paths {
+			out = append(out, virtual.HeldName{Name: path.Base(p), Path: p + "-1.0-r0.apk"})
+		}
+		return out
+	}
+	servers := func(t *testing.T, u *dirUpstream, offline func() bool) nameServers {
+		n := dirServers(t, u, offline)
+		n.of = func(formats.ID) formats.NameServer { return folderNames{u.s} }
+		n.indexes = func(formats.ID) formats.NameIndexer { return folderNames{u.s} }
+		return n
+	}
+	// ask asks for the names with 10 s and at most most sets, and holds the sets wanted, the requests made and the answers.
+	ask := func(t *testing.T, n nameServers, u *dirUpstream, x virtual.Exposure, held []virtual.HeldName, most int, wait time.Duration, sets, probes int, want ...virtual.HeldAnswer) {
+		t.Helper()
+		before := len(u.paths())
+		q := n.Held(t.Context(), x, held)
+		if q.Sets() != sets || len(u.paths()) != before {
+			t.Errorf("%d sets wanted and %d requests before the asking, want %d and none", q.Sets(), len(u.paths())-before, sets)
+		}
+		if got := q.Ask(t.Context(), most, time.Now().Add(wait)); !slices.Equal(got, want) {
+			t.Errorf("%v, want %v", got, want)
+		}
+		if got := u.paths()[before:]; len(got) != probes {
+			t.Errorf("asked %v, want %d requests", got, probes)
+		}
+	}
+	of := func(o virtual.ProbeOutcome) virtual.HeldAnswer { return virtual.HeldAnswer{Outcome: o} }
+	run := func(name string, f func(t *testing.T)) {
+		t.Run(name, func(t *testing.T) { synctest.Test(t, f) })
+	}
+
+	run("forty names in two directories", func(t *testing.T) {
+		u, paths, want := upstream(), []string{}, []virtual.HeldAnswer{}
+		for i := range 20 {
+			paths = append(paths, fmt.Sprintf("a/a-%d", i), fmt.Sprintf("b/b-%d", i))
+			a, b := of(not), of(not)
+			if i == 7 {
+				a = of(served)
+			}
+			if i == 3 {
+				b = of(served)
+			}
+			want = append(want, a, b)
+		}
+		ask(t, servers(t, u, nil), u, dirExposure(t, 1, 0), names(paths...), 50, 10*time.Second, 3, 4, want...)
+		if len(u.fetched) != 2 || u.charge != nil || u.fetched[0].Subject.Name != "mirror" {
+			t.Errorf("the fetches %+v, want the system's own, of a and of c", u.fetched)
+		}
+	})
+	run("a directory that is not settled", func(t *testing.T) {
+		u := upstream()
+		u.has["a/v2"] = open
+		n, x := servers(t, u, nil), dirExposure(t, 1, 600)
+		ask(t, n, u, x, names("a/a-1", "b/b-1", "b/b-3"), 50, 10*time.Second, 3, 4, late, of(not), of(served))
+		ask(t, n, u, x, names("a/a-1", "b/b-1"), 50, 10*time.Second, 0, 0, late, of(not)) // held in doubt
+	})
+	run("a directory without an answer until the end", func(t *testing.T) {
+		u := upstream()
+		u.has["a/v2"], u.s.stored = open, map[string]bool{"c": true}
+		u.probe = func(ctx context.Context) error {
+			if ps := u.paths(); ps[len(ps)-1] != "a/v2" {
+				return nil
+			}
+			<-ctx.Done()
+			return ctx.Err()
+		}
+		n, x, start := servers(t, u, nil), dirExposure(t, 1, 600), time.Now()
+		ask(t, n, u, x, names("b/b-1", "a/a-1"), 1, 10*time.Second, 2, 2, of(not), of(open))
+		ask(t, n, u, x, names("b/b-1", "a/a-1"), 1, 10*time.Second, 1, 1, of(not), late)
+		if took := time.Since(start); took > 10*time.Second {
+			t.Errorf("answered after %s, want within the 10 s", took)
+		}
+	})
+	run("fewer sets than the names need", func(t *testing.T) {
+		u := upstream()
+		u.s.dirs = nil
+		ask(t, servers(t, u, nil), u, dirExposure(t, 1, 600), names("a/a-1", "b/b-1", "c/c-1"), 1, 10*time.Second, 3, 1, of(not), of(open), of(open))
+	})
+	run("a time that has passed", func(t *testing.T) {
+		u := upstream()
+		n, x := servers(t, u, nil), dirExposure(t, 1, 600)
+		ask(t, n, u, x, names("a/a-1"), 50, 0, 2, 0, unread)
+		ask(t, n, u, x, names("a/a-1"), 50, 10*time.Second, 2, 2, of(not)) // nothing was held
+	})
+	run("a reading the time does not reach the end of", func(t *testing.T) {
+		u := upstream()
+		u.has["a/v2"] = open
+		n, x := servers(t, u, nil), dirExposure(t, 1, 600)
+		n.of = func(formats.ID) formats.NameServer { return stuckNames{folderNames{u.s}} }
+		ask(t, n, u, x, names("a/a-1", "b/b-1", "b/b-3"), 50, 10*time.Second, 3, 4, late, unread, unread)
+	})
+	run("an offline remote", func(t *testing.T) {
+		u := upstream()
+		ask(t, servers(t, u, func() bool { return true }), u, dirExposure(t, 1, 600), append(names("a/a-1"), virtual.HeldName{Name: "none"}), 50, 10*time.Second, 0, 0, of(not), of(not))
+	})
+	run("a name without a package file", func(t *testing.T) {
+		u := upstream()
+		u.s.stored = map[string]bool{"a": true, "c": true}
+		held := []virtual.HeldName{{Name: "none"}, {Name: "a-1", Path: "a/APKINDEX.tar.gz"}, {Name: "a-7"}}
+		ask(t, servers(t, u, nil), u, dirExposure(t, 1, 600), held, 50, 10*time.Second, 0, 0, of(open), of(open), of(served))
+	})
+	run("a name the member does not deliver", func(t *testing.T) {
+		u := upstream()
+		u.refused, u.s.stored = map[string]bool{"b-3": true}, map[string]bool{"c": false}
+		u.s.dirs = nil
+		x := dirExposure(t, 1, 600)
+		ruled, err := repository.WithRules(x.Remote, remotecuration.OnlyAllowed, nil, rules.Canon{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		x.Remote = ruled
+		ask(t, servers(t, u, nil), u, x, names("b/b-3", "a/a-1"), 50, 10*time.Second, 1, 1, of(not), of(not))
+	})
+	run("a replica that contacts no upstream", func(t *testing.T) {
+		u := upstream()
+		u.s.dirs, u.s.stored = nil, map[string]bool{"b": true}
+		u.probe = func(context.Context) error { return errs.UpstreamElsewhere() }
+		ask(t, servers(t, u, nil), u, dirExposure(t, 1, 600), names("a/a-1", "b/b-1"), 50, 10*time.Second, 1, 1, of(open), of(not))
 	})
 }
 

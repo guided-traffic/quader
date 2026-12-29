@@ -314,6 +314,53 @@ func (q *Queries) DeleteClaims(ctx context.Context, arg DeleteClaimsParams) erro
 	return err
 }
 
+const firstFilesOfPackages = `-- name: FirstFilesOfPackages :many
+SELECT p.name, f.path
+  FROM packages p
+ CROSS JOIN LATERAL (
+       SELECT (i.path COLLATE "C")::text AS path
+         FROM package_versions pv
+         JOIN items i ON i.version_id = pv.id
+        WHERE pv.package_id = p.id AND pv.trashed_at IS NULL
+          AND i.kind = 'file' AND NOT i.generated AND i.trashed_at IS NULL
+        ORDER BY i.id
+        LIMIT 1) f
+ WHERE p.repo_id = $1::bigint AND p.name = ANY($2::text[])
+`
+
+type FirstFilesOfPackagesParams struct {
+	RepoID int64
+	Names  []string
+}
+
+type FirstFilesOfPackagesRow struct {
+	Name string
+	Path string
+}
+
+// For each of the names, the path of the first file the repository holds of the package: of the files of its live versions that were not
+// generated, the one stored first. The shadowing check of a configuration change compares a held name as a publish at that path
+// (R-REPO-048, Q-REPO-8360). A name without such a file has no row.
+func (q *Queries) FirstFilesOfPackages(ctx context.Context, arg FirstFilesOfPackagesParams) ([]FirstFilesOfPackagesRow, error) {
+	rows, err := q.db.Query(ctx, firstFilesOfPackages, arg.RepoID, arg.Names)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []FirstFilesOfPackagesRow{}
+	for rows.Next() {
+		var i FirstFilesOfPackagesRow
+		if err := rows.Scan(&i.Name, &i.Path); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const holdExposureRowsForPublish = `-- name: HoldExposureRowsForPublish :many
 SELECT id, config_version, lifecycle FROM repositories WHERE id = ANY($1::bigint[]) ORDER BY id FOR KEY SHARE
 `

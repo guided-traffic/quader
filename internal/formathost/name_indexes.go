@@ -52,7 +52,9 @@ type nameIndexes struct {
 	doubt *cache.Cache[setKey, time.Time]
 	// asking joins the questions for one set that run at the same time.
 	asking flights[setKey, setAnswer]
-	log    *slog.Logger
+	// reading bounds how many held names of configuration changes are read at a time (heldAtOnce).
+	reading chan struct{}
+	log     *slog.Logger
 }
 
 // setKey is an index set of a remote as it is configured: the remote, its config_version and the set's first path.
@@ -73,7 +75,7 @@ type setAnswer struct {
 }
 
 func newNameIndexes(remotes virtual.Remotes, offline func(repository.Repository) bool, caches *cache.Registry, log *slog.Logger) *nameIndexes {
-	a := &nameIndexes{remotes: remotes, offline: offline, log: log}
+	a := &nameIndexes{remotes: remotes, offline: offline, reading: make(chan struct{}, heldAtOnce), log: log}
 	if caches != nil {
 		a.absent = cache.Register(caches, NameIndexAbsentCacheName, cache.Options[setKey, time.Time]{
 			MaxEntries: nameIndexAbsentEntries, SafetyTTL: nameIndexAbsentTTL,
@@ -171,35 +173,64 @@ func (a *nameIndexes) ask(ctx context.Context, x virtual.Exposure, name string, 
 	if a.remotes == nil {
 		return open, nil
 	}
-	_, err := a.remotes.Cached(ctx, virtual.RemoteCall{Remote: x.Remote, Addressed: x.Virtual, Path: sets[0][0].Path, Package: name})
+	delivered, err := a.delivers(ctx, x, name, sets[0])
 	switch {
 	case ctx.Err() != nil:
 		return open, ctx.Err()
-	case errs.IsRuleRefusal(err):
-		return virtual.ProbeResult{Outcome: virtual.NotServed}, nil
 	case err != nil:
 		return open, nil //nolint:nilerr // a stored-state read that fails decides nothing: undetermined
+	case !delivered:
+		return virtual.ProbeResult{Outcome: virtual.NotServed}, nil
 	}
-	answers, failed := a.askSets(ctx, x, sets, end)
+	waits, err := a.settle(ctx, x, sets, end, absent)
+	if err != nil {
+		return open, err
+	}
 	var wait time.Duration // the longest of the sets that are not settled
-	for i, set := range sets {
-		switch err := failed[i]; {
-		case ctx.Err() != nil:
-			return open, ctx.Err()
-		case err != nil && !errors.Is(err, context.Canceled):
-			return open, err
-		case err != nil:
-			wait = max(wait, nameServersRetry)
-		case answers[i].outcome == virtual.Undetermined:
-			wait = max(wait, answers[i].retry, time.Second)
-		case answers[i].outcome == virtual.NotServed:
-			absent[keyOfSet(x.Remote, set)] = true
-		}
+	for _, w := range waits {
+		wait = max(wait, w)
 	}
 	if wait > 0 {
 		return virtual.ProbeResult{Outcome: virtual.Undetermined, RetryAfter: (wait + time.Second - 1).Truncate(time.Second)}, nil
 	}
 	return virtual.ProbeResult{Outcome: virtual.Served}, nil
+}
+
+// delivers says whether the remote member's delivery rules deliver a name: no set is asked for the sake of one they do not. set is one the
+// name needs. The error is a stored-state read that failed.
+func (a *nameIndexes) delivers(ctx context.Context, x virtual.Exposure, name string, set []formats.Path) (bool, error) {
+	_, err := a.remotes.Cached(ctx, virtual.RemoteCall{Remote: x.Remote, Addressed: x.Virtual, Path: set[0].Path, Package: name})
+	if errs.IsRuleRefusal(err) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// settle asks the upstream for the sets until end, adds those it lacks to absent and returns those that are not settled, each with the time
+// until it is asked again. The error is the end of ctx, or the first failure that is no answer of the upstream.
+func (a *nameIndexes) settle(ctx context.Context, x virtual.Exposure, sets [][]formats.Path, end time.Time, absent map[setKey]bool) (map[setKey]time.Duration, error) {
+	answers, failed := a.askSets(ctx, x, sets, end)
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	waits := map[setKey]time.Duration{}
+	var first error
+	for i, set := range sets {
+		k := keyOfSet(x.Remote, set)
+		switch err := failed[i]; {
+		case err != nil && !errors.Is(err, context.Canceled):
+			if first == nil {
+				first = err
+			}
+		case err != nil:
+			waits[k] = nameServersRetry
+		case answers[i].outcome == virtual.Undetermined:
+			waits[k] = max(answers[i].retry, time.Second)
+		case answers[i].outcome == virtual.NotServed:
+			absent[k] = true
+		}
+	}
+	return waits, first
 }
 
 // askSets is the answer, or the error, for each of sets, asked nameIndexSetsAtOnce at a time until end. A set whose answer is out at end

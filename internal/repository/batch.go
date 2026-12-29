@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -18,7 +19,8 @@ import (
 // The batch operations on the repositories of one project (R-REPO-014). Every entry is the single call's write, with its
 // validation, its audit event and its change-log row: batch-create and batch-update run their entries in one transaction, all or
 // nothing (Q-REPO-574); batch-delete runs each key in a savepoint of one transaction, best effort (Q-REPO-576). An entry runs in a
-// savepoint of its own, so a refused entry leaves nothing a later entry decides on, and every refused entry is reported.
+// savepoint of its own, so a refused entry leaves nothing a later entry decides on, and the refused entries are reported together
+// ([batchFailure]).
 
 // DefaultBatchLimit is the default of repositories.batch_limit.
 const DefaultBatchLimit = 100
@@ -75,7 +77,8 @@ func (b BatchConfirm) of(c Caller, key string) Caller {
 // BatchCreateTx creates the repositories of entries in project in tx, all or nothing (R-REPO-014). The local and remote repositories
 // are created first and the virtual ones after them, each group in request order, so a virtual repository's members may be
 // repositories of the same batch wherever they stand in it. confirm holds, by key, the confirmations of an entry (R-REPO-048,
-// R-REPO-062). The answer is in request order; a refused entry fails the batch with the refusals of every entry ([batchFailure]).
+// R-REPO-062). The answer is in request order; a refused entry fails the batch with the refusals of the entries, up to one whose
+// shadowing check asks a remote member ([batchFailure.add]).
 func (s *Service) BatchCreateTx(ctx context.Context, tx meta.Tx, c Caller, project string, entries []BatchCreate, confirm BatchConfirm) ([]Stored, error) {
 	if err := s.CheckBatchSize("repositories", len(entries)); err != nil {
 		return nil, err
@@ -309,10 +312,16 @@ func (f *batchFailure) base(i int) string {
 }
 
 // add records err as the refusal of entry i. It returns err itself when err is no refusal of an entry ([entryRefusal]), and the
-// refusal at once when it is shadowing_unconfirmed: its confirmation is the caller's way on, and a merged answer would drop it.
+// refusal at once when it is shadowing_unconfirmed: its confirmation is the caller's way on, and a merged answer would drop it. The
+// question of a shadowing check, asked after an entry was refused, ends the batch with the refusals so far: it cannot succeed, so no
+// remote member is asked for it (R-REPO-048), and the entries behind the asking one are not evaluated.
 func (f *batchFailure) add(i int, err error) error {
 	if err == nil {
 		return nil
+	}
+	var ask *shadowAsk
+	if errors.As(err, &ask) && len(f.byIdx) > 0 {
+		return f.err()
 	}
 	e, ok := entryRefusal(err)
 	if !ok {

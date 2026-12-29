@@ -767,6 +767,10 @@ func (l virtualLocals) HoldsVersion(ctx context.Context, m repository.Repository
 	return len(vs) > 0, formats.OwnVersions(versionRows(vs)) > 0, err
 }
 
+func (l virtualLocals) FirstFiles(ctx context.Context, m repository.Repository, names []string) (map[string]string, error) {
+	return l.pkgs.FirstFiles(ctx, items.RepoOf(m).ID, names)
+}
+
 // ShadowSpellings is the Spellings of the virtual engine (virtual.Options): the further paths of a package document that a remote
 // member's upstream may hold under another spelling of the name (formats.DocumentSpeller, ADR-701); none for a format without them.
 func ShadowSpellings(format, docPath string) []string {

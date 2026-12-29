@@ -86,9 +86,9 @@ export function shadowingOf(error: ApiError): ShadowingData | null {
       @if (data.unchecked.length > 0) {
         <h3 id="shadowing-unchecked-head">{{ uncheckedHead() }}</h3>
         @if (switchOn) {
-          <p class="hint" i18n="@@shadowing.switch-on.unchecked">A registry could not be asked whether it serves these; it may serve them as well.</p>
+          <p class="hint" i18n="@@shadowing.switch-on.unchecked">Quader could not find out whether a registry serves these; it may serve them as well.</p>
         } @else {
-          <p class="hint" i18n="@@shadowing.unchecked">A remote repository could not be asked whether it serves these; they may be replaced as well.</p>
+          <p class="hint" i18n="@@shadowing.unchecked">Quader could not find out whether a remote repository serves these; they may be replaced as well.</p>
         }
         @if ((data.uncheckedLate ?? 0) > 0) {
           <p class="hint" data-testid="shadowing-late" i18n="@@shadowing.unchecked-late">A remote repository did not answer in time. Cancel and try again in a moment: these names may be checked then.</p>

@@ -17144,7 +17144,9 @@ What a copy hands on:
 | (a) The target path of the first file of the name's first unit, the same way (chosen) | One rule for both; a format with such indexes that starts to take copies is asked as for an upload | No such format took a copy on the day of the decision; Conda does since GAP-60 ([Q-CONDA-60770](formats/conda.md#q-conda-60770--a-copy-is-an-upload-by-another-road-the-files-rows-are-copied-in-the-database-and-its-shards-memory-is-taken-at-once-or-not-at-all)) |
 | (b) No path until a format needs it | Less to read now | What a copy is compared with then differs from a publish until somebody notices |
 
-**Choice:** both (a). A configuration change has no path and reads stored indexes alone. **Applied in the spec:** R-STOR-023, R-STOR-019;
+**Choice:** both (a). A configuration change hands on the path of the first file the local member holds of each name
+([Q-REPO-8360](repositories-and-proxy.md#q-repo-8360--a-configuration-change-has-the-directories-of-the-held-names-read-with-the-remotes-stored-settings)).
+**Applied in the spec:** R-STOR-023, R-STOR-019;
 R-REPO-048; [formats/conda.md](formats/conda.md) H-4110, [formats/alpine.md](formats/alpine.md) H-4036.
 
 ### Q-STOR-8300 · A restore's job keeps a name the shadowing check refused refused for its attempt

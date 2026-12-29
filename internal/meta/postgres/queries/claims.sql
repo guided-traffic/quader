@@ -203,6 +203,22 @@ SELECT p.name
    AND EXISTS (SELECT 1 FROM package_versions pv WHERE pv.package_id = p.id AND pv.trashed_at IS NULL)
  ORDER BY p.name COLLATE "C";
 
+-- name: FirstFilesOfPackages :many
+-- For each of the names, the path of the first file the repository holds of the package: of the files of its live versions that were not
+-- generated, the one stored first. The shadowing check of a configuration change compares a held name as a publish at that path
+-- (R-REPO-048, Q-REPO-8360). A name without such a file has no row.
+SELECT p.name, f.path
+  FROM packages p
+ CROSS JOIN LATERAL (
+       SELECT (i.path COLLATE "C")::text AS path
+         FROM package_versions pv
+         JOIN items i ON i.version_id = pv.id
+        WHERE pv.package_id = p.id AND pv.trashed_at IS NULL
+          AND i.kind = 'file' AND NOT i.generated AND i.trashed_at IS NULL
+        ORDER BY i.id
+        LIMIT 1) f
+ WHERE p.repo_id = sqlc.arg(repo_id)::bigint AND p.name = ANY(sqlc.arg(names)::text[]);
+
 -- name: AutoClaimState :one
 -- What the decision of an auto claim reads, in one snapshot and with no lock (R-REPO-023,
 -- Q-ARCH-1118): the claims version, whether a virtual repository of the repository's format

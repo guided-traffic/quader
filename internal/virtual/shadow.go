@@ -84,6 +84,32 @@ func (o ShadowOutcome) Err(pkg string) error {
 // cause errs.ErrUpstreamElsewhere says that this replica cannot.
 type NameServers interface {
 	ServesName(ctx context.Context, c Caller, x Exposure, name string, end time.Time) (ProbeResult, error)
+	// Directories reports whether the indexes of the format stand beside its packages (formats.NameIndexer): a configuration change then
+	// asks a pair by Held, since ServesName without a path reads stored indexes alone.
+	Directories(format string) bool
+	// Held reads, without a request, what the names a local member holds beside the remote member of x still need of its upstream
+	// (Q-REPO-8360). x.Remote is the remote member as it is stored: its settings are what the upstream is asked with.
+	Held(ctx context.Context, x Exposure, names []HeldName) HeldQuestion
+}
+
+// HeldName is a package name a local member holds, with the path of the first file it holds of it, "" for none.
+type HeldName struct{ Name, Path string }
+
+// HeldAnswer is what a remote member answers for a held name. Late says of an undetermined one that an index set it needs was waited for in
+// vain or is held in doubt, so that the question asked again in a moment may be answered; Unread that the end of the asking came before the
+// name was read, while no set of its own was waited for.
+type HeldAnswer struct {
+	Outcome      ProbeOutcome
+	Late, Unread bool
+}
+
+// HeldQuestion is the question of a configuration change to one pair of a virtual repository and a remote member (NameServers.Held).
+type HeldQuestion interface {
+	// Sets is how many index sets the upstream has to be asked for.
+	Sets() int
+	// Ask asks the upstream for the first most of them, together and until end, has the remote store what it finds, and answers each
+	// name, in the order given, from what the remote stores then. After end it asks nothing. ctx is the request's own.
+	Ask(ctx context.Context, most int, end time.Time) []HeldAnswer
 }
 
 // shadowResult is what one remote repository of the exposure set answered.

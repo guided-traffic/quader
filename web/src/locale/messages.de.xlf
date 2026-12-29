@@ -60658,8 +60658,8 @@
         <note category="location">src/app/features/repositories/shadowing-dialog.ts:89,91</note>
       </notes>
       <segment>
-        <source>A registry could not be asked whether it serves these; it may serve them as well.</source>
-        <target>Eine Registry ließ sich nicht fragen, ob sie diese ausliefert; sie kann sie ebenfalls ausliefern.</target>
+        <source>Quader could not find out whether a registry serves these; it may serve them as well.</source>
+        <target>Quader konnte nicht feststellen, ob eine Registry diese ausliefert; sie kann sie ebenfalls ausliefern.</target>
       </segment>
     </unit>
     <unit id="shadowing.unchecked">
@@ -60667,8 +60667,8 @@
         <note category="location">src/app/features/repositories/shadowing-dialog.ts:91,93</note>
       </notes>
       <segment>
-        <source>A remote repository could not be asked whether it serves these; they may be replaced as well.</source>
-        <target>Ein Remote-Repository ließ sich nicht fragen, ob es diese ausliefert; sie können also ebenfalls ersetzt werden.</target>
+        <source>Quader could not find out whether a remote repository serves these; they may be replaced as well.</source>
+        <target>Quader konnte nicht feststellen, ob ein Remote-Repository diese ausliefert; sie können also ebenfalls ersetzt werden.</target>
       </segment>
     </unit>
     <unit id="shadowing.unchecked-late">

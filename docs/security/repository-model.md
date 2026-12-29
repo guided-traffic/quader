@@ -228,9 +228,13 @@ The routing above is the same for everybody; the engine ([virtual.md](../develop
   ([Q-REPO-8240](../spec/repositories-and-proxy.md#q-repo-8240--a-directory-the-check-could-not-settle-is-not-asked-for-again-for-the-time-its-answer-named)).
 - **A remote nobody has used yet is asked too.** Where a format's indexes stand beside the packages and the remote stored none of a
   directory the format names for the publish, the upstream is asked for it: apk names the upload's directory and the directories the remote
-  names, Conda `noarch`, the platforms Quader knows and the upload's subdir. Each index found is verified, bounded and stored by the
+  names, Conda `noarch`, the platforms Quader knows and the upload's subdir. A configuration change asks the same for each name a local
+  member holds, from its first file, and asks a remote member as it is stored: with no setting of the change itself, and never a member
+  that stays disabled ([Q-REPO-8360](../spec/repositories-and-proxy.md#q-repo-8360--a-configuration-change-has-the-directories-of-the-held-names-read-with-the-remotes-stored-settings)).
+  Each index found is verified, bounded and stored by the
   system, never on the publisher's behalf and whatever `cacheFillAction` says
-  ([ADR-945](../decisions.md#adr-945--a-name-server-names-every-index-set-a-publish-has-to-have-read)).
+  ([ADR-945](../decisions.md#adr-945--a-name-server-names-every-index-set-a-publish-has-to-have-read)). It stays stored also where the
+  change is then not confirmed and the remote stays disabled; a disabled remote serves it to nobody.
   The fetch is the remote engine's, which answers a remembered `404` from Valkey with a refusal, never with an admission; that an upstream
   lacks a directory is remembered by the replica that asked, in its memory alone. What is not asked:
   [H-4036](../spec/formats/alpine.md#h-4036--a-name-the-upstream-lists-only-in-a-directory-quader-does-not-ask-for-is-not-found-by-the-shadowing-check),
@@ -293,7 +297,8 @@ The gaps of the spec pages whose mechanism this page describes:
   A configuration change that would shadow asks first, and its check ends after 10 s
   ([Q-REPO-45760](../spec/repositories-and-proxy.md#q-repo-45760--the-asking-of-a-configuration-change-ends-at-one-bound-and-what-is-late-is-confirmed-unchecked)):
   a name listed as not checked may be one a remote member serves, and who confirms it decides without knowing.
-  A remote member that is disabled is not asked; the change that enables it asks for the names published beside it meanwhile.
+  A remote member that is disabled is not asked; the change that enables it asks for the names published beside it meanwhile,
+  an Alpine or Conda member with its stored settings.
 - [H-4036](../spec/formats/alpine.md#h-4036--a-name-the-upstream-lists-only-in-a-directory-quader-does-not-ask-for-is-not-found-by-the-shadowing-check):
   an Alpine name the upstream lists only in a directory Quader does not ask for is not found by the shadowing check.
 - [H-4110](../spec/formats/conda.md#h-4110--a-name-the-upstream-lists-only-in-a-subdir-quader-does-not-ask-for-is-not-found-by-the-shadowing-check):
@@ -310,7 +315,8 @@ Subject: the names that the virtual repositories listing it resolve.
   listed `upstream/npmjs` while it was off, did not claim its internal names and relies on the 404 for a name it has not published yet,
   gets the public package of that name: the dependency-confusion case of R-REPO-023, opened by someone outside the team. The first
   publishes made while it was off were not checked against it (the shadowing check skips a placeholder), so a public package of a name
-  a team published in that time is shadowed without the check's `manage` decision; the auto claim then keeps it local.
+  a team published in that time is shadowed without the check's `manage` decision; the switch itself asks for those names
+  first (Q-REPO-502), and the auto claim keeps them local.
 - **What protects**: the auto claim of every first publish (on by default), manual claims and pin rules, which hold for the member before
   and after the switch; the warning `dependency_confusion_unprotected` counts a placeholder as a remote member when the list is saved.
 - What makes it real: a virtual repository with `local.autoClaim: false` or without claims for names it means to publish later.

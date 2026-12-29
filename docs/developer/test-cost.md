@@ -9260,3 +9260,20 @@ A load animates no size and no place, and the renders hold it (api-and-ui.md Q-U
 | Renders | one `settleAct` more in the walk of `sidebar-admin`, at 390 px | about 0.1 s | none | none measurable |
 
 The reach was measured once, in one English pass of every screen at three widths: 1 h 15 min on three workers. With 25 formats nothing grows: a format's walks need no line and no wait of their own after a load.
+
+## 493. What the directories a configuration change reads add (SRF-SHADOWCONFIGSETS-1, 2026-12-29)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formathost` | `TestR_REPO_048_AConfigurationChangeHasTheDirectoriesOfHeldNamesRead` | milliseconds | none | none measurable |
+| Unit, `internal/virtual` | `TestR_REPO_048_AConfigurationChangeCountsADirectorysListsAmongItsProbes`; a case of `TestR_REPO_048_TheAskingOfAConfigurationChangeEndsAtItsBound` for a reading that takes the time, on a test clock | milliseconds | none | none measurable |
+| Unit, `internal/repository` | `TestR_REPO_048_ARemoteMemberIsAskedAsItIsStored`, `TestR_REPO_048_TheRefusalSaysWhyANameIsUnchecked`; a case of `TestR_REPO_014_BatchRules` for a batch that asks nothing | under 0.01 s | none | none measurable |
+| Integration, `apkvirtual` | one subtest: a remote member enabled beside held names, with stored settings, with an address or a password of the same change and with those of an earlier batch entry, and enabled by an earlier batch entry | 1.9 s | two indexes, three packages, bytes | `integration` about 1.9 s |
+
+No client and no end-to-end case. With 25 formats nothing grows.
+
+The reading costs seven to eight statements a name, eight names at a time. A change over a local member of several thousand names can end at
+the time bound before every name was read; those names are then listed as not checked. A question to a format for many names at once would
+need a change of its contract.
