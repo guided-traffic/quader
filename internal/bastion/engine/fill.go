@@ -51,12 +51,19 @@ func (e *engine) onArtifact(q *rq, resp *mainclient.Response, sent time.Time, bl
 
 // onArtifactBody keeps the bytes of an artifact when it can be verified and is within the limits, and passes
 // everything else through (R-BAS-021): a HEAD, an answer without Content-Length or above max_object_bytes, an
-// ETag that is no content address.
+// ETag that is no content address. What the answer to a GET shows of a file that cannot be kept holds for every caller, so its key is
+// marked: the next callers fetch for themselves instead of waiting for a result nobody shares (R-BAS-025, Q-BAS-86). A HEAD marks
+// nothing, since the GET that follows it may be kept.
 func (e *engine) onArtifactBody(q *rq, resp *mainclient.Response, sent time.Time) {
 	size := contentLength(resp.Header)
 	sha := contentAddress(resp.Header.Get("Etag"))
 	_, keepVary := varyNames(resp.Header)
-	if q.r.Method != http.MethodGet || size < 0 || size > int64(e.cfg.Cache.MaxObjectBytes) || sha == "" || !keepVary {
+	switch {
+	case q.r.Method != http.MethodGet:
+		e.passThrough(q, resp, nil, metrics.ClassArtifact, metrics.ResultMiss)
+		return
+	case size < 0 || size > int64(e.cfg.Cache.MaxObjectBytes) || sha == "" || !keepVary:
+		e.markVolatile(q.cacheKey)
 		e.passThrough(q, resp, nil, metrics.ClassArtifact, metrics.ResultMiss)
 		return
 	}
@@ -277,9 +284,7 @@ func (e *engine) fillSpool(q *rq, resp *mainclient.Response, pre []byte, sha str
 	}
 	fill, err := e.d.Cache.NewFill(kind, size)
 	if err != nil {
-		if kind == cache.EntryDocument {
-			e.markVolatile(q.cacheKey)
-		}
+		e.markVolatile(q.cacheKey)
 		e.passThroughRest(q, resp, pre, resp.Body, class)
 		return
 	}

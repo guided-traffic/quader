@@ -380,9 +380,12 @@ func (e *engine) putURL(q *rq, sent time.Time, v answerVal) {
 }
 
 // passThrough replays the main installation's response to the caller: its status, headers and body, without
-// the headers of the interface (R-BAS-021). pre holds bytes already read from the body.
+// the headers of the interface (R-BAS-021). pre holds bytes already read from the body. What an answer leaves for others (an
+// answer of the caller's, a negative entry, a mark) is written before the call: the flight and the fetch lock end here, so nobody
+// waits for this caller's client (R-BAS-025, Q-BAS-123).
 func (e *engine) passThrough(q *rq, resp *mainclient.Response, pre []byte, class, result string) {
 	q.hold.follow() // a kept answer no fill took ends with the client again
+	q.flight.done()
 	if q.xorb != nil && class == metrics.ClassArtifact && resp.Status == http.StatusOK && q.r.Method == http.MethodGet {
 		// The source of a xorb the cache took no fill of: the xorb is synthesized from the body (Q-BAS-570).
 		e.passXorb(q, resp, pre)

@@ -11,9 +11,12 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastion/mainclient"
 	"github.com/guided-traffic/quader/internal/bastion/shared"
 )
@@ -320,4 +323,199 @@ func TestR_BAS_025_AnArtifactAnswerPassedThroughEndsWithItsClient(t *testing.T) 
 	default:
 		t.Fatal("the body of the pass-through, which holds the budget slot, was not closed")
 	}
+}
+
+// ended reports whether a request of serveAsync has ended, without waiting for it.
+func ended(done <-chan bool) bool {
+	select {
+	case <-done:
+		return true
+	default:
+		return false
+	}
+}
+
+// passedCase is an answer the Bastion passes through without keeping it.
+type passedCase struct {
+	cfg    func(*configT)
+	setup  func(t *testing.T, h *harness)
+	class  iface.Class
+	repo   string
+	status int
+	etag   string
+	// path is the request of the caller n and key the cache key they share.
+	path func(n int) string
+	key  string
+}
+
+// TestR_BAS_025_APassThroughHoldsNoOtherCallerOfItsKey: an answer the Bastion passes through without keeping it ends its flight, and
+// the fetch lock of the other replicas, before its first byte reaches the leader's client. A caller that waited for it is answered
+// while that client still reads, by a request of its own with its own credential; the key is then not collapsed, so of two later callers
+// the second does not wait for the first one's answer. Every wait is for a state of the bubble (synctest), none for a time. Over the
+// double of the main installation, the leader's body held; payloads are 4 KiB.
+func TestR_BAS_025_APassThroughHoldsNoOtherCallerOfItsKey(t *testing.T) {
+	const doc = "/api/clamav/upstream/clamav/daily.cvd"
+	body := payload(4 << 10)
+	address := `"` + sha(body) + `"`
+	same := func(path string) func(int) string { return func(int) string { return path } }
+	file := strings.Repeat("b", 64)
+	for name, c := range map[string]passedCase{
+		"an artifact above the largest object": {
+			cfg:   func(c *configT) { c.Bastion.Cache.MaxObjectBytes = 2048 },
+			class: iface.ClassArtifact, repo: "web/npm-all", status: http.StatusOK, etag: address, path: same(tgz), key: tgz,
+		},
+		"an artifact the spool has no room for": {
+			setup: func(t *testing.T, h *harness) {
+				if err := os.RemoveAll(filepath.Join(h.cache.dir, "tmp")); err != nil {
+					t.Fatal(err)
+				}
+			},
+			class: iface.ClassArtifact, repo: "web/npm-all", status: http.StatusOK, etag: address, path: same(tgz), key: tgz,
+		},
+		"a document above its bound without a content address": {
+			setup: func(_ *testing.T, h *harness) { h.e.docMemory = 512 },
+			class: iface.ClassShared, repo: "upstream/clamav", status: http.StatusOK, etag: `"d1"`, path: same(doc), key: doc,
+		},
+		"the xorbs of a file above the largest object": {
+			class: iface.ClassPass, repo: xetRepo, status: http.StatusPartialContent, key: xorbTarget(xetRepo, file),
+			path: func(n int) string {
+				return xetBase() + "xorbs/" + file + "/" + itoa(n) + "?" + grantQuery(epoch.Add(time.Hour))
+			},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) { passedThroughAlone(t, c, body) })
+		})
+	}
+}
+
+// passedThroughAlone sends four requests of one key: the leader (0), a waiter (1), and once both are decided two later ones (2, 3).
+func passedThroughAlone(t *testing.T, c passedCase, body []byte) {
+	clock := &testClock{t: epoch}
+	st := shared.NewLocal(1, clock.now)
+	st.Shared = func() bool { return true }
+	cfg := []func(*configT){func(c *configT) { c.Bastion.Cache.Backend = "bucket" }}
+	if c.cfg != nil {
+		cfg = append(cfg, c.cfg)
+	}
+	h := newHarness(t, options{clock: clock, state: st, cfg: cfg})
+	if c.setup != nil {
+		c.setup(t, h)
+	}
+	// The answers to the leader and to the third request wait for their gates, and the leader's body after its first KiB.
+	held := newGatedBody(body, 1<<10)
+	first, third := make(chan struct{}), make(chan struct{})
+	open := func(ch chan struct{}) func() { return sync.OnceFunc(func() { close(ch) }) }
+	openFirst, openThird, openBody := open(first), open(third), open(held.gate)
+	defer func() { openFirst(); openThird(); openBody() }()
+	var sent atomic.Int64
+	h.main.doFn = func(mainclient.Forward) (*mainclient.Response, error) {
+		n := sent.Add(1)
+		r := resp(c.status, marking(c.class, iface.ReadFull, c.repo, tokenSubject("t", nil)), http.Header{"Etag": {c.etag}}, string(body))
+		switch n {
+		case 1:
+			<-first
+			r.Body = held
+		case 3:
+			<-third
+		}
+		return r, nil
+	}
+	tokens := [4]string{}
+	ask := func(n int) (*liveWriter, <-chan bool) {
+		if strings.Contains(c.path(n), "?") {
+			return serveAsync(h, c.path(n)) // the grant in the query is the credential
+		}
+		tokens[n] = bearer(newToken(t, "pat"))
+		return serveAsync(h, c.path(n), "Authorization", tokens[n])
+	}
+	whole := func(what string, w *liveWriter) {
+		t.Helper()
+		if status, got := w.got(); status != c.status || !bytes.Equal(got, body) {
+			t.Errorf("%s: %d with %d bytes, want %d with %d", what, status, len(got), c.status, len(body))
+		}
+	}
+
+	leader, leaderDone := ask(0)
+	synctest.Wait()
+	waiter, waiterDone := ask(1)
+	synctest.Wait()
+	if n := h.main.count(); n != 1 || ended(waiterDone) {
+		t.Fatalf("%d requests to the main installation before the first is answered, want the second caller to wait for it", n)
+	}
+	openFirst()
+	synctest.Wait()
+	if _, got := leader.got(); len(got) != 1<<10 || ended(leaderDone) {
+		t.Fatalf("the leader holds %d bytes, want the first KiB of a transfer that goes on", len(got))
+	}
+	if !ended(waiterDone) {
+		t.Fatal("the caller that waited is not answered while the leader's client reads")
+	}
+	whole("the caller that waited", waiter)
+	reqs := h.main.requests()
+	if len(reqs) != 2 || reqs[1].Target != c.path(1) || reqs[1].Header.Get("Authorization") != tokens[1] {
+		t.Fatalf("the main installation received %+v, want a request of the waiter's own", reqs)
+	}
+	if free, release, err := st.Flights.TryAcquire(t.Context(), hashKey(c.key)); err != nil || !free {
+		t.Fatalf("the fetch lock of the key is still held for the other replicas: %v", err)
+	} else {
+		release()
+	}
+
+	_, thirdDone := ask(2)
+	synctest.Wait()
+	fourth, fourthDone := ask(3)
+	synctest.Wait()
+	if ended(thirdDone) || !ended(fourthDone) {
+		t.Fatal("a later caller of the key waits for another one's answer")
+	}
+	whole("the later caller", fourth)
+	openThird()
+	openBody()
+	synctest.Wait()
+	if !ended(leaderDone) || !ended(thirdDone) {
+		t.Fatal("a transfer did not end")
+	}
+	whole("the leader", leader)
+}
+
+// stuckWriter is a client that takes no byte of the body until the gate opens.
+type stuckWriter struct {
+	*liveWriter
+	gate chan struct{}
+}
+
+func (w *stuckWriter) Write(p []byte) (int, error) { <-w.gate; return w.liveWriter.Write(p) }
+
+// TestR_BAS_025_ADocumentServedFromMemoryHoldsNoOtherCallerOfItsKey: a document's flight ends once the document is kept, not when the
+// leader's client has taken it from the Bastion's memory. A caller that waited is served from the entry while that client takes
+// nothing, without a second request. Over the double of the main installation; payloads are bytes.
+func TestR_BAS_025_ADocumentServedFromMemoryHoldsNoOtherCallerOfItsKey(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := newSiteHarness(t, options{})
+		const path, doc = "/api/npm/web/npm-all/left-pad", `{"name":"left-pad"}`
+		s.site.docs[path] = doc
+		answer, viaSite := make(chan struct{}), s.main.doFn
+		s.main.doFn = func(f mainclient.Forward) (*mainclient.Response, error) {
+			<-answer
+			return viaSite(f)
+		}
+		client := &stuckWriter{liveWriter: newLiveWriter(), gate: make(chan struct{})}
+		req := httptest.NewRequest(http.MethodGet, "https://packages.example.com"+path, nil)
+		req.RemoteAddr = "203.0.113.7:4711"
+		req.Header.Set("Authorization", bearer(s.full))
+		go s.e.ServeHTTP(client, req)
+		synctest.Wait()
+		w, done := serveAsync(s.harness, path, "Authorization", bearer(s.full))
+		synctest.Wait()
+		close(answer)
+		synctest.Wait()
+		if !ended(done) {
+			t.Error("the caller that waited is not answered while the leader's client takes nothing")
+		} else if status, got := w.got(); status != http.StatusOK || string(got) != doc || s.main.count() != 1 {
+			t.Errorf("the caller that waited: %d %s with %d requests to the main installation, want 1", status, got, s.main.count())
+		}
+		close(client.gate)
+		synctest.Wait()
+	})
 }

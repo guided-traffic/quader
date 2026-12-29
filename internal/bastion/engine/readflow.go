@@ -345,8 +345,8 @@ func (e *engine) miss(q *rq) (again bool) {
 		return true
 	}
 	held, release := e.remoteLock(q)
-	// The flight ends when the request returns, or, for an artifact fill that outlives the request, when the
-	// fill is committed or lost: the waiters wait for the main installation's speed, never for a client's.
+	// The flight ends when the request begins to answer its client or returns, or, for an artifact fill that outlives the
+	// request, when the fill is committed or lost: the waiters wait for the main installation's speed, never for a client's.
 	q.flight = newHandle(func() {
 		if release != nil {
 			release()
@@ -418,7 +418,7 @@ func (e *engine) waitLeader(q *rq, c *call) (again bool) {
 }
 
 // isVolatileFor reports whether recent fetches of the request's cache key left nothing shareable (a search, a
-// document too large to keep) or nothing shareable for this caller (a private document, a refusal): such a fetch
+// document or an artifact that cannot be kept) or nothing shareable for this caller (a private document, a refusal): such a fetch
 // is not collapsed, so no waiter pays a second round trip for nothing. A mark that depends on the caller is the
 // caller's own and never switches collapsing off for anyone else (Q-BAS-125).
 func (e *engine) isVolatileFor(q *rq) bool {

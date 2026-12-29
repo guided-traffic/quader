@@ -64,8 +64,9 @@ func (g *group) finish(key string, c *call) {
 }
 
 // handle is what a request that leads a fetch holds: the end of the flight, which wakes the waiters and frees the
-// fetch lock of the other replicas. The request ends it when it returns; a fill that outlives the request takes
-// it over ([handle.take]) and ends it at the commit, so the waiters never wait for a client's speed (Q-BAS-123).
+// fetch lock of the other replicas. The request ends it before it writes a body to its client (passThrough, serveSource), at the
+// latest when it returns; a fill that outlives the request takes it over ([handle.take]) and ends it at the commit, so the
+// waiters never wait for a client's speed (Q-BAS-123).
 type handle struct {
 	mu    sync.Mutex
 	end   func()
@@ -77,7 +78,7 @@ func newHandle(end func()) *handle {
 	return &handle{end: func() { once.Do(end) }}
 }
 
-// done ends the flight unless it was taken over.
+// done ends the flight unless it was taken over; a second call changes nothing.
 func (h *handle) done() {
 	if h == nil {
 		return

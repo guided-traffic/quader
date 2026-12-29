@@ -709,7 +709,9 @@ decides who ends the request to the main installation; a hard disable ends it in
 | taken | `take` in `fillSpool` and `onHandover`; `ok == false` (ended already) starts no fill (`abandonFill`) | the fill's `end` |
 
 The body of a **pass-through** (`passThrough`) cannot be spooled and holds its slot at the client's pace: each chunk has a write deadline of 10 s
-and after 30 s the average must reach 64 KiB per second (`tooSlow`), or the transfer is cut (H-471). The bounds are fields of `engine` set from the constants in
+and after 30 s the average must reach 64 KiB per second (`tooSlow`), or the transfer is cut (H-471). It holds no other caller: `passThrough`
+ends the flight and the fetch lock first (`handle.done`), so what an answer leaves for others is written before the call; `serveSource` does
+the same for a document served from memory. The bounds are fields of `engine` set from the constants in
 [engine.go](../../internal/bastion/engine/engine.go) (`collapseWait`, `fillStall`, `paceGrace`, `paceMinRate`, `paceChunk`), so a test shortens them.
 
 **Serving from the cache** ([serve.go](../../internal/bastion/engine/serve.go)): `serveSource` answers `If-None-Match`, `Range` with `If-Range`, `HEAD`
@@ -740,7 +742,7 @@ entry the URL answers of its repositories, not their package answers), and they 
 bucket backend and Valkey `shared.FlightLock` makes the other replicas wait (`waitRemote`, at most 30 s); a lock that cannot be asked
 returns `held` with an error and the replica fetches itself. A waiter of the replica's own flight waits at most `collapseWait` (30 s) and then answers `503 busy` (`waitLeader`). A miss decides on what it read from the cache before it joins, so `miss` closes two windows: a request whose cache key already carries the Vary waits for a flight still led under the plain key (a fetch that began before the replica knew the names and has not stored its entry yet), and a request that becomes the leader of a flight finds the entry the just-ended flight left (`leftEntry`) and decides again instead of fetching a second time (R-BAS-018, R-BAS-025).
 A key whose last fetch left nothing shareable is marked for a minute and not collapsed (Q-BAS-86): a mark that depends on the caller's rights (a refusal, a private document) is the caller's own
-(`markVolatileFor`, keyed by credential and cache key), a mark that does not (a search, a document too large to keep) is the key's (`markVolatile`, Q-BAS-125).
+(`markVolatileFor`, keyed by credential and cache key), a mark that does not (a search, a document or an artifact that cannot be kept) is the key's (`markVolatile`, Q-BAS-125).
 
 **Background**: `Start` runs the janitor (every minute: answers past period and grace, the feed entries no answer can depend on, the negative entries past their period, the registries' expired
 items); a shape answer used in the last fifth of its period is refreshed, and one an answer did not teach is learned (`learnShape`), by one check

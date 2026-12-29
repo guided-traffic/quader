@@ -8971,3 +8971,14 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/bastion/engine` | `TestR_BAS_057_AMovedBindingAnswersWithNoRefusalAndNoCopyOfTheOldRepository`, `TestR_BAS_139_ASecondReadOfALinkFollowsItsRunningFill` | under 0.01 s each | a few bytes, one file of 4 KiB | none measurable |
 
 No integration case, no client and no end-to-end case. With 25 formats nothing grows: the engine judges what it kept alike for every format.
+
+## 471. What a pass-through beside other callers adds (SRF-BASTIONPASSFLIGHT-1, 2026-12-29)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastion/engine` | `TestR_BAS_025_APassThroughHoldsNoOtherCallerOfItsKey`, four cases | 0.01 s, 0.06 s under the race detector | 4 KiB an answer | none measurable |
+| Unit, `internal/bastion/engine` | `TestR_BAS_025_ADocumentServedFromMemoryHoldsNoOtherCallerOfItsKey`; one assertion more in `TestR_BAS_021_AHeadMissOfAnArtifactIsForwardedAsHeadAndKeepsAnswersOnly` | under 0.01 s | a few bytes | none measurable |
+
+No integration case, no client and no end-to-end case. With 25 formats nothing grows: the engine passes the bytes of every format alike.

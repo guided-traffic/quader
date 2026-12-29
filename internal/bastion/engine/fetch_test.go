@@ -263,6 +263,9 @@ func TestR_BAS_021_AHeadMissOfAnArtifactIsForwardedAsHeadAndKeepsAnswersOnly(t *
 	if s.cache.objectCount() != 0 || s.cache.entryCount() != 0 {
 		t.Fatal("a HEAD kept content")
 	}
+	if s.e.isVolatile(tgz) {
+		t.Fatal("a HEAD marked the key as one whose fetches are not collapsed")
+	}
 	if s.e.answers.shape(context.Background(), credentialKey(s.full), "web/npm-all") == nil || s.e.answers.credential(context.Background(), credentialKey(s.full)) == nil {
 		t.Fatal("a HEAD kept no answers")
 	}

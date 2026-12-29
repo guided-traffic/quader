@@ -1876,7 +1876,8 @@ the registration's ÷ `configuration.deployments`, rounded down and at least 1; 
   refused without one, as every use of a rejected credential is
   ([Q-BAS-600](#q-bas-600--one-rejected-credential-is-one-failed-authentication-per-answer-period)). Collapsing never shares a decision. The flight ends
   when the fill is committed, not when the leader's client has taken the bytes, and a waiter that has waited 30 s answers `503
-  busy` with `Retry-After: 1` and makes no request of its own. A waiter of an artifact fill does not wait: it follows the spool
+  busy` with `Retry-After: 1` and makes no request of its own. An answer that is passed through without being kept ends its flight, and
+  the fetch lock, before its first byte goes to the leader's client: each waiter then makes its own request. A waiter of an artifact fill does not wait: it follows the spool
   on its own permission, and across replicas it waits while the holder extends the lock, up to `bastion.cache.fill_wait_max`
   (R-BAS-054, [Q-BAS-172](#q-bas-172--a-ranged-miss-streams-from-the-spool-and-a-caller-of-a-running-fill-follows-it-on-its-own-permission);
   *superseded in place on 2026-11-22 for artifact fills*; a document fill is followed on a `full` shape only,
@@ -1901,6 +1902,9 @@ Acceptance criteria:
 - Three connections that take a cold tarball one socket buffer at a time hold no slot: an unrelated anonymous request is
   served at once, and a second caller of the same cold key is served from the committed entry
   (`TestR_BAS_025_ClientsThatReadSlowlyDoNotHoldTheBudgetSlots`, `TestR_BAS_025_AWaiterOfACollapsedFetchIsNotHeldByTheLeadersClient`).
+- While one client reads an artifact, a document or a xorb that is passed through, another caller of its key is answered by a request
+  of its own (`TestR_BAS_025_APassThroughHoldsNoOtherCallerOfItsKey`); while one takes a kept document, another is served from the
+  entry (`TestR_BAS_025_ADocumentServedFromMemoryHoldsNoOtherCallerOfItsKey`).
 
 ### R-BAS-026 · Applying the revocation feed
 Priority: **MVP** · Covers: quader-only
@@ -11426,15 +11430,18 @@ Status: **Decided by the development agent** — selected from the options below
 | (a) A replica learns the headers a target varies by from the responses it saw, per replica (chosen) | The key is the target as received plus the lower-cased values of those headers, in the order of their names; `Vary: *`, `Authorization` and `Cookie` make a response not kept | No format knowledge, no new shared record | A replica that restarted fetches a target once more to learn it (performance only) |
 | (b) A shared Vary index in the bucket | Learned once | Fewer fetches | A second record type to sign and sweep |
 
-**Choice:** (a). A fetch whose result is not shareable (a `private` document, a `pass` answer, a refusal, an oversized document) marks its cache key
-for one minute; requests for a marked key are not collapsed, so no waiter pays a second round trip for nothing (R-BAS-025). A waiter whose leader
-left a shareable result decides again with it and does not wait twice.
+**Choice:** (a). A fetch whose result is not shareable (a `private` document, a `pass` answer, a refusal, an oversized document, an artifact
+that cannot be kept) marks its cache key for one minute; requests for a marked key are not collapsed, so no waiter pays a second round trip for
+nothing (R-BAS-025). An artifact cannot be kept when it is above `bastion.cache.max_object_bytes`, has no length or no content address, varies by what
+cannot be keyed, or finds no room in the spool; its `HEAD` marks nothing, since the `GET` after it may be kept. A waiter whose leader left a
+shareable result decides again with it and does not wait twice.
 
 **Rationale:** collapsing is for results every caller can use; for the others it only serialises callers. The development agent would revisit (a) if
 restarts of replicas with a large document set show as a burst of fetches. That a format names every header it chooses a form by is kit
 check 12's to hold ([Q-BAS-37530](#q-bas-37530--check-12-asks-for-a-document-again-with-other-values-of-the-forwarded-headers)).
 
-**Applied in the spec:** R-BAS-018, R-BAS-025; code: `engine.computeKey`, `engine.learnVary`, `engine.markVolatile`.
+**Applied in the spec:** R-BAS-018, R-BAS-025; code: `engine.computeKey`, `engine.learnVary`, `engine.markVolatile` (an artifact's in `engine.onArtifactBody`
+and `engine.fillSpool`).
 
 ### Q-BAS-87 · The bytes of documents have a tree of their own
 
@@ -12283,7 +12290,7 @@ the gap H-459 of the first build.
 **Applied in the spec:** R-BAS-021, R-BAS-025; code: `engine.fillRun`, `engine.fillArtifact`, `engine.follow`, `engine.waitLeader`, `engine.passThrough`, `engine.handle`, `engine.mainHold`;
 `TestR_BAS_025_ClientsThatReadSlowlyDoNotHoldTheBudgetSlots`, `TestR_BAS_025_AWaiterOfACollapsedFetchIsNotHeldByTheLeadersClient`, `TestR_BAS_021_R_BAS_025_TheFillOutlivesTheClientThatStartedIt`,
 `TestR_BAS_025_AWaiterThatWaitsTooLongForTheLeaderAnswers503WithRetryAfter`, `TestR_BAS_025_APassThroughBodyDoesNotHoldItsSlotForAClientThatDoesNotTakeIt`,
-`TestR_BAS_025_TheFloorOfAPassThroughStartsAfterTheGracePeriodAndIsAnAverage`.
+`TestR_BAS_025_TheFloorOfAPassThroughStartsAfterTheGracePeriodAndIsAnAverage`, `TestR_BAS_025_APassThroughHoldsNoOtherCallerOfItsKey`.
 
 *Revised on 2026-11-26 by the owner's [Q-BAS-331](#q-bas-331--the-maximum-throughput-is-enforced-at-the-bastion-on-every-byte-it-reads):* a fill reads the main installation at its own speed up to
 the registration's throughput (R-BAS-097), so at the cap a fill holds its slot longer and new misses wait. *Built by E10 (2026-11-26):* the
