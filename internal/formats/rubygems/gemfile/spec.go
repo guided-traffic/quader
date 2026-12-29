@@ -34,6 +34,9 @@ type Spec struct {
 	RequiredRubyGems gemver.Requirement `json:"requiredRubyGems"`
 	// Dependencies are the runtime and development dependencies in the specification's order.
 	Dependencies []Dependency `json:"dependencies"`
+	// Extensions are the files that build the gem's native extensions where it is installed, as the specification lists them; empty for a
+	// gem without one, nil where the field is no list of strings, which refuses no gem, and in a row written before the field was kept.
+	Extensions []string `json:"extensions"`
 
 	// Date is the specification's date, YYYY-MM-DD: RubyGems keeps a day, at midnight UTC.
 	Date string `json:"date"`

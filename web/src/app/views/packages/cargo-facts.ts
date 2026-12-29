@@ -1,5 +1,6 @@
+import { PackageVersion } from '../../api/packages-api';
 import { safeHttpUrl } from '../../features/packages/package-links';
-import { DependencyEntry, DependencyGroup, MetadataLink } from './version-metadata';
+import { DependencyEntry, DependencyGroup, MetadataLink, runNames } from './version-metadata';
 
 /*
  * A crate version's facts as its page shows them (formats/cargo.md R-CARGO-023): the server's metadata of `kind: cargo-crate` (view.go of
@@ -18,6 +19,9 @@ export interface CargoCrate {
   readonly licenseFile: string;
   readonly authors: readonly string[];
   readonly categories: readonly string[];
+  /** The files of its build script, none for a crate without one, and whether it is a procedural macro (`runs`, R-UI-221). */
+  readonly buildScripts: readonly string[];
+  readonly procMacro: boolean;
   /** The SHA-256 of the `.crate` its index line names, "" where the server sent none. */
   readonly checksum: string;
 }
@@ -38,8 +42,8 @@ export function isCrate(m: Record<string, unknown>): boolean {
   return m['kind'] === 'cargo-crate';
 }
 
-/** The block **Crate** of a version's metadata; null for metadata that is no crate's. */
-export function cargoCrate(m: Record<string, unknown>): CargoCrate | null {
+/** The block **Crate** of a version's metadata and what it runs; null for metadata that is no crate's. */
+export function cargoCrate(m: Record<string, unknown>, runs?: PackageVersion['runs']): CargoCrate | null {
   if (!isCrate(m)) return null;
   const c = rec(m['crate']);
   return {
@@ -49,6 +53,8 @@ export function cargoCrate(m: Record<string, unknown>): CargoCrate | null {
     licenseFile: str(c['licenseFile']),
     authors: strs(c['authors']),
     categories: strs(c['categories']),
+    buildScripts: runNames(runs, 'build-script'),
+    procMacro: (runs ?? []).some((r) => r.kind === 'proc-macro'),
     checksum: str(m['checksum']),
   };
 }

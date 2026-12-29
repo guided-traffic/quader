@@ -9,9 +9,11 @@ import { expectStatus, patient, tarEntry } from './seed';
  * are the same on every machine. A version stored already answers 200 with the warning of a repeat, which is kept.
  *
  *   acme-ledger 1.4.0  a README, every fact of the block Crate, twelve dependencies of Cargo's three tables (one of this repository, so
- *                      its name links; a renamed one, one for a target, two optional, one of another registry) and five features
+ *                      its name links; a renamed one, one for a target, two optional, one of another registry), five features and the build
+ *                      script a crate with `links` has
  *   acme-ledger 1.3.0  yanked (R-CARGO-012)
  *   ledger-core 0.9.0  the dependency acme-ledger names in this repository
+ *   ledger-derive 0.4.0  a procedural macro, whose page says that it runs in the compiler (R-UI-221)
  */
 
 /**
@@ -23,6 +25,8 @@ export const cargoRepos = { local: 'crates-local', remote: 'crates-io', virtual:
 
 /** The crate as the screens open it: the package's key is the canonical name (R-CARGO-004). */
 export const cargoCrate = { format: 'cargo', name: 'acme_ledger', crate: 'acme-ledger', repo: cargoRepos.local, version: '1.4.0', yanked: '1.3.0' } as const;
+/** The procedural macro, whose version says what it runs (R-UI-221). */
+export const cargoMacro = { format: 'cargo', name: 'ledger_derive', crate: 'ledger-derive', repo: cargoRepos.local, version: '0.4.0' } as const;
 
 const CRATES_IO = 'https://github.com/rust-lang/crates.io-index';
 /** The repository as a publisher's configuration may name it, at a proxy's address that Quader does not know (Q-CARGO-5751). */
@@ -48,6 +52,7 @@ interface CrateSpec {
   readonly deps?: readonly Dep[];
   readonly features?: Readonly<Record<string, readonly string[]>>;
   readonly full?: boolean;
+  readonly procMacro?: boolean;
 }
 
 const LEDGER_DEPS: readonly Dep[] = [
@@ -94,6 +99,7 @@ const README = [
 
 const CRATES: readonly CrateSpec[] = [
   { name: 'ledger-core', version: '0.9.0', description: 'Accounts, postings and exact decimal amounts.' },
+  { name: cargoMacro.crate, version: cargoMacro.version, description: 'Derives the ledger entry of a struct.', procMacro: true },
   { name: cargoCrate.crate, version: cargoCrate.yanked, description: 'The double-entry ledger of the platform team.', features: { default: [] } },
   { name: cargoCrate.crate, version: cargoCrate.version, description: 'The double-entry ledger of the platform team.', readme: README, deps: LEDGER_DEPS, features: LEDGER_FEATURES, full: true },
 ];
@@ -114,21 +120,23 @@ function dependency(d: Dep): string[] {
  * features of the publish, which Quader compares (Q-CARGO-5750).
  */
 function manifest(c: CrateSpec): string {
-  const lines = ['[package]', `name = "${c.name}"`, `version = "${c.version}"`, 'edition = "2021"'];
+  const lines = ['[package]', `name = "${c.name}"`, `version = "${c.version}"`, 'edition = "2021"', `build = ${c.full ? '"build.rs"' : 'false'}`];
   if (c.full) lines.push('rust-version = "1.74"', 'links = "pq"');
   if (c.features) {
     lines.push('', '[features]', ...Object.entries(c.features).map(([name, enables]) => `${name} = ${JSON.stringify(enables)}`));
   }
+  if (c.procMacro) lines.push('', '[lib]', 'path = "src/lib.rs"', 'proc-macro = true');
   lines.push(...(c.deps ?? []).flatMap(dependency));
   return lines.join('\n') + '\n';
 }
 
-/** The .crate of a version: `<name>-<version>/Cargo.toml` and `src/lib.rs`, a stored tar.gz. */
+/** The .crate of a version: `<name>-<version>/Cargo.toml`, `src/lib.rs` and the build script of one that has it, a stored tar.gz. */
 function crateFile(c: CrateSpec): Buffer {
   const root = `${c.name}-${c.version}/`;
   const entries = [
     tarEntry(`${root}Cargo.toml`, Buffer.from(manifest(c))),
     tarEntry(`${root}src/lib.rs`, Buffer.from(`//! ${c.description}\n`)),
+    ...(c.full ? [tarEntry(`${root}build.rs`, Buffer.from('fn main() {\n    println!("cargo:rustc-link-lib=pq");\n}\n'))] : []),
   ];
   return gzipSync(Buffer.concat([...entries, Buffer.alloc(1024)]), { level: 0 });
 }

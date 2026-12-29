@@ -130,6 +130,12 @@ describe('The facts of a version, per format (R-UI-221)', () => {
         [[], "Compiled on the machine that uses it; the package's build file decides what runs."],
       ],
       recipe: [[[], 'Its recipe is a Python file the Conan client runs when it installs the package.']],
+      extensions: [[['ext/acme/extconf.rb'], 'Builds a native extension on the machine that installs it, which runs: | ext/acme/extconf.rb']],
+      'extensions-fallback': [
+        [['ext/acme/extconf.rb'], 'Where the version has no ready-built gem for the machine, installing it builds a native extension, which runs: | ext/acme/extconf.rb'],
+      ],
+      'build-script': [[['build.rs'], 'Has a build script that is compiled and run at every build of a project that depends on it: | build.rs']],
+      'proc-macro': [[[], 'A procedural macro: its code runs in the compiler of a project that depends on it.']],
     };
     for (const [kind, cases] of Object.entries(sentences) as [Kind, [string[], string][]][]) {
       for (const [names, sentence] of cases) expect(says(kind, ...names)).toEqual([sentence]);

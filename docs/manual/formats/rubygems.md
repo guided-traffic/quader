@@ -89,7 +89,7 @@ the links of the gemspec's `metadata` above its tabs, and **Install** gives the 
 | Tab | What it shows |
 |---|---|
 | **Files** | one `.gem` per platform with **Download**. A file built for one Ruby, whose real name ends in a hash, is named by its platform and Ruby, "arm64-darwin, Ruby 4.0". Its details hold the real file name and the SHA-256, each with a copy button |
-| **Details** | the description, the dependencies grouped as `runtime` and `development`, each with its requirement and the platforms that declare it; **Requires Ruby**, **Requires RubyGems**, the RubyGems that built it and the platforms |
+| **Details** | the description, the dependencies grouped as `runtime` and `development`, each with its requirement and the platforms that declare it; **Requires Ruby**, **Requires RubyGems**, the RubyGems that built it, the files that build its [native extension](../use/packages.md#a-versions-page) and the platforms |
 
 A remote marks what it could not check, in the **Details** of the file under **Set by Quader**: `gem.unchecked` is a `.gem` the upstream
 named no checksum for, `gem.unread` one that breaks the rules Quader reads a gem by. An unread gem is the version its file name says: a block

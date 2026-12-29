@@ -129,6 +129,7 @@ func TestR_CARGO_007_ACrateIsReadWithinItsBounds(t *testing.T) {
 			},
 			Features: map[string][]string{"default": {"dep:serde", "chrono?/serde"}},
 			About:    About{Description: "A crate", Readme: []string{"README.md", "README.txt", "README"}},
+			Code:     Code{BuildScripts: []string{}},
 		}); !reflect.DeepEqual(c.Manifest, want) {
 			t.Errorf("manifest %+v, want %+v", c.Manifest, want)
 		}
@@ -228,6 +229,51 @@ func TestR_CARGO_007_ACrateIsReadWithinItsBounds(t *testing.T) {
 			t.Errorf("err = %v", err)
 		}
 	})
+}
+
+// R-CARGO-007, Q-CARGO-8430: what of a crate runs at the build of a project that depends on it: the build script package.build names, or
+// build.rs at the package's root where the key says nothing, and whether [lib] is a procedural macro, each as Cargo 1.100.1 reads it. A
+// value of another type is left out and refuses nothing. Crates of a few hundred bytes, milliseconds.
+func TestR_CARGO_007_WhatOfACrateRunsAtABuildIsRead(t *testing.T) {
+	const at = "a-1.0.0/"
+	rs := entry{name: at + "build.rs", body: "fn main() {}\n"}
+	none, root := []string{}, []string{"build.rs"}
+	for _, c := range []struct {
+		name, pkg, lib string
+		files          []entry
+		scripts        []string
+		macro          bool
+	}{
+		{name: "nothing", scripts: none},
+		{name: "no key, a build.rs at the root", files: []entry{rs}, scripts: root},
+		{name: "no key, a build.rs in a folder below", files: []entry{{name: at + "sub/build.rs", body: "x"}}, scripts: none},
+		{name: "no key, a folder build.rs", files: []entry{{name: at + "build.rs/"}}, scripts: none},
+		{name: "false beside a build.rs", pkg: "build = false", files: []entry{rs}, scripts: none},
+		{name: "true", pkg: "build = true", files: []entry{rs}, scripts: root},
+		{name: "another file", pkg: `build = "sub/gen.rs"`, files: []entry{rs}, scripts: []string{"sub/gen.rs"}},
+		{name: "several files", pkg: `build = ["a.rs", "b.rs"]`, scripts: []string{"a.rs", "b.rs"}},
+		{name: "a value of another type beside a build.rs", pkg: "build = 3", files: []entry{rs}, scripts: root},
+		{name: "an empty name", pkg: `build = ""`, scripts: none},
+		{name: "a procedural macro", lib: "[lib]\nproc-macro = true", scripts: none, macro: true},
+		{name: "the older spelling", lib: "[lib]\nproc_macro = true", scripts: none, macro: true},
+		{name: "by its crate type", lib: "[lib]\ncrate-type = [\"proc-macro\"]", scripts: none, macro: true},
+		{name: "a crate type beats the flag", lib: "[lib]\nproc-macro = true\ncrate-type = [\"rlib\"]", scripts: none},
+		{name: "the spelling with - beats the older one", lib: "[lib]\nproc-macro = false\nproc_macro = true", scripts: none},
+		{name: "a flag of another type", lib: "[lib]\nproc-macro = \"yes\"", scripts: none},
+		{name: "a lib of another type", pkg: "", lib: "[[lib]]\nproc-macro = true", scripts: none},
+		{name: "both", lib: "[lib]\nproc-macro = true", files: []entry{rs}, scripts: root, macro: true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			doc := "[package]\nname = \"a\"\nversion = \"1.0.0\"\n" + c.pkg + "\n" + c.lib + "\n"
+			got, err := read(t, pack(t, append(c.files, entry{name: at + "Cargo.toml", body: doc})...), Want{Name: "a", Version: "1.0.0"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := (Code{BuildScripts: c.scripts, ProcMacro: c.macro}); !reflect.DeepEqual(got.Manifest.Code, want) {
+				t.Errorf("code %+v, want %+v", got.Manifest.Code, want)
+			}
+		})
+	}
 }
 
 // R-CARGO-007: Cargo.toml is read with BurntSushi/toml after the scan of Q-CARGO-31; what does not read, or is past the scan's bounds,

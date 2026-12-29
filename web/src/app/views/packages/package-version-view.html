@@ -1484,7 +1484,7 @@
                   </dl>
                 }
                 <!-- A crate version (formats/cargo.md R-CARGO-023): its name as published, the Rust it needs, the native library it links,
-                     its licence file, authors and categories, and the .crate's SHA-256, a detail with its copy action (R-UI-283). Its
+                     its build script and whether it is a procedural macro, its licence file, authors and categories, and the .crate's SHA-256, a detail with its copy action (R-UI-283). Its
                      dependencies are the block of dependencies above; its features follow, each with what it enables. -->
                 @if (crate(); as c) {
                   <h2 i18n="@@pkg.cargo.heading">Crate</h2>
@@ -1498,6 +1498,14 @@
                     @if (c.links !== '') {
                       <dt i18n="@@pkg.cargo.links">Native library</dt>
                       <dd><code translate="no">{{ c.links }}</code></dd>
+                    }
+                    @if (c.buildScripts.length > 0) {
+                      <dt i18n="@@pkg.cargo.build-script">Build script</dt>
+                      <dd><code translate="no">{{ c.buildScripts.join(', ') }}</code></dd>
+                    }
+                    @if (c.procMacro) {
+                      <dt i18n="@@pkg.cargo.crate-type">Crate type</dt>
+                      <dd><code translate="no">proc-macro</code></dd>
                     }
                     @if (c.licenseFile !== '') {
                       <dt i18n="@@pkg.cargo.license-file">Licence file</dt>

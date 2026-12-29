@@ -10,6 +10,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -268,6 +269,29 @@ func TestR_GEMS_004_TheOriginalPlatformIsKeptWhereItMapsToTheGems(t *testing.T) 
 		g, err := read(t, gem(t, minimal+c.doc))
 		if err != nil || g.Spec.Platform != c.platform || g.Spec.OriginalPlatform != c.original {
 			t.Errorf("%s: %q, original %q, %v; want %q, %q", c.name, g.Spec.Platform, g.Spec.OriginalPlatform, err, c.platform, c.original)
+		}
+	}
+}
+
+// R-GEMS-004, Q-GEMS-8430: the paths of extensions are kept as written, none as an empty list; a field that is no list of strings is not
+// known and refuses no gem. Gems of a few hundred bytes, milliseconds.
+func TestR_GEMS_004_TheExtensionsOfASpecificationAreKept(t *testing.T) {
+	for _, c := range []struct {
+		name, field string
+		want        []string
+	}{
+		{"two paths", "extensions:\n- ext/acme/extconf.rb\n- ext/other/Rakefile\n", []string{"ext/acme/extconf.rb", "ext/other/Rakefile"}},
+		{"an empty list", "extensions: []\n", []string{}},
+		{"no field", "", []string{}},
+		{"nil", "extensions:\n", []string{}},
+		{"one string", "extensions: ext/acme/extconf.rb\n", nil},
+		{"a mapping", "extensions:\n  ext: acme\n", nil},
+		{"a nil among the paths", "extensions:\n- ext/acme/extconf.rb\n-\n", nil},
+		{"a list among the paths", "extensions:\n- - ext/acme/extconf.rb\n", nil},
+	} {
+		g, err := read(t, gem(t, minimal+c.field))
+		if err != nil || !reflect.DeepEqual(g.Spec.Extensions, c.want) {
+			t.Errorf("%s: %#v, %v, want %#v", c.name, g.Spec.Extensions, err, c.want)
 		}
 	}
 }

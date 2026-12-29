@@ -55,6 +55,9 @@ describe('A gem version shows its dependencies by type, its facts and its links 
       ['Platforms', 'arm64-darwin, ruby, x86_64-linux-gnu'],
     ]);
     expect(facts.some(([, v]) => v.includes('a'.repeat(64)))).toBe(false);
+    // What builds its extensions stands before the platforms.
+    const runs = [{ kind: 'extensions-fallback' as const, names: ['ext/nokogiri/extconf.rb'] }];
+    expect(rubygemsFacts(metadata, runs).slice(-2)[0]).toEqual(['Native extension', 'ext/nokogiri/extconf.rb']);
     // A file per Ruby for one platform, under its content address, names the platform again; it is stated once.
     const perRuby = [...metadata.platforms, { platform: 'arm64-darwin', size: 4096, sha256: 'd'.repeat(64), requiredRuby: '~> 4.0.0' }];
     expect(rubygemsPlatforms({ ...metadata, platforms: perRuby })).toEqual(['arm64-darwin', 'ruby', 'x86_64-linux-gnu']);

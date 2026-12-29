@@ -209,7 +209,7 @@ func TestR_GEMS_012_AYankTakesAVersionOrOnePlatform(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		d := describe(fs, formats.ViewDetails)
+		d := describe(fs, formats.Local, formats.ViewDetails)
 		var marked []string
 		for _, p := range d.Metadata[memberPlatforms].([]platformView) {
 			if p.Yanked {

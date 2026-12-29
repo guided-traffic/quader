@@ -39,6 +39,8 @@ type Spec struct {
 	RequiredRubyGems []string
 	// Deps are the gem's dependencies.
 	Deps []Dep
+	// Extensions are the files that build its extensions; the .gem does not hold them.
+	Extensions []string
 	// Data is the content of data.tar.gz, which nothing unpacks; "" stands for a line naming the gem.
 	Data string
 	// Lib, when not "", makes data.tar.gz a tar of the one file lib/<name>.rb with this content, as `gem build` writes it, so that gem and
@@ -98,7 +100,11 @@ func Metadata(s Spec) string {
 	if summary == "" {
 		summary = "The gem " + s.Name + " of Quader's tests"
 	}
-	b.WriteString("email:\n- dev@example.com\nexecutables: []\nextensions: []\nextra_rdoc_files: []\nfiles:\n- lib/" + s.Name + ".rb\n")
+	extensions := "extensions: []\n"
+	if len(s.Extensions) > 0 {
+		extensions = "extensions:\n- " + strings.Join(s.Extensions, "\n- ") + "\n"
+	}
+	b.WriteString("email:\n- dev@example.com\nexecutables: []\n" + extensions + "extra_rdoc_files: []\nfiles:\n- lib/" + s.Name + ".rb\n")
 	b.WriteString("licenses:\n- MIT\nmetadata: {}\nrdoc_options: []\nrequire_paths:\n- lib\n")
 	b.WriteString("required_ruby_version: !ruby/object:Gem::Requirement\n" + requirement(s.RequiredRuby, "  "))
 	b.WriteString("required_rubygems_version: !ruby/object:Gem::Requirement\n" + requirement(s.RequiredRubyGems, "  "))

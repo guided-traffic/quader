@@ -6798,18 +6798,22 @@ func (e PackageReadmeContentType) Valid() bool {
 
 // Defines values for PackageRunKind.
 const (
-	PackageRunKindAnalyzers         PackageRunKind = "analyzers"
-	PackageRunKindBuildFile         PackageRunKind = "build-file"
-	PackageRunKindBuildLogic        PackageRunKind = "build-logic"
-	PackageRunKindChocolateyScripts PackageRunKind = "chocolatey-scripts"
-	PackageRunKindInstallScript     PackageRunKind = "install-script"
-	PackageRunKindMaintainerScripts PackageRunKind = "maintainer-scripts"
-	PackageRunKindPlugin            PackageRunKind = "plugin"
-	PackageRunKindPowershellScripts PackageRunKind = "powershell-scripts"
-	PackageRunKindRecipe            PackageRunKind = "recipe"
-	PackageRunKindSourceFallback    PackageRunKind = "source-fallback"
-	PackageRunKindSourceInstall     PackageRunKind = "source-install"
-	PackageRunKindSourceOnly        PackageRunKind = "source-only"
+	PackageRunKindAnalyzers          PackageRunKind = "analyzers"
+	PackageRunKindBuildFile          PackageRunKind = "build-file"
+	PackageRunKindBuildLogic         PackageRunKind = "build-logic"
+	PackageRunKindBuildScript        PackageRunKind = "build-script"
+	PackageRunKindChocolateyScripts  PackageRunKind = "chocolatey-scripts"
+	PackageRunKindExtensions         PackageRunKind = "extensions"
+	PackageRunKindExtensionsFallback PackageRunKind = "extensions-fallback"
+	PackageRunKindInstallScript      PackageRunKind = "install-script"
+	PackageRunKindMaintainerScripts  PackageRunKind = "maintainer-scripts"
+	PackageRunKindPlugin             PackageRunKind = "plugin"
+	PackageRunKindPowershellScripts  PackageRunKind = "powershell-scripts"
+	PackageRunKindProcMacro          PackageRunKind = "proc-macro"
+	PackageRunKindRecipe             PackageRunKind = "recipe"
+	PackageRunKindSourceFallback     PackageRunKind = "source-fallback"
+	PackageRunKindSourceInstall      PackageRunKind = "source-install"
+	PackageRunKindSourceOnly         PackageRunKind = "source-only"
 )
 
 // Valid indicates whether the value is a known member of the PackageRunKind enum.
@@ -6821,7 +6825,13 @@ func (e PackageRunKind) Valid() bool {
 		return true
 	case PackageRunKindBuildLogic:
 		return true
+	case PackageRunKindBuildScript:
+		return true
 	case PackageRunKindChocolateyScripts:
+		return true
+	case PackageRunKindExtensions:
+		return true
+	case PackageRunKindExtensionsFallback:
 		return true
 	case PackageRunKindInstallScript:
 		return true
@@ -6830,6 +6840,8 @@ func (e PackageRunKind) Valid() bool {
 	case PackageRunKindPlugin:
 		return true
 	case PackageRunKindPowershellScripts:
+		return true
+	case PackageRunKindProcMacro:
 		return true
 	case PackageRunKindRecipe:
 		return true
@@ -25648,11 +25660,15 @@ type PackageRun struct {
 	// wheel fits (also of a remote repository that holds the source distribution alone, whose upstream may have a wheel). CRAN:
 	// `source-install`, a source package's R code. Composer: `plugin`, code that runs inside Composer in every project that allows it.
 	// Hex: `build-file`, the package's build file, where it is compiled. Conan: `recipe`, the Python file the client runs.
+	// RubyGems: `extensions`, native extensions every install builds; `extensions-fallback`, extensions built where the version has no
+	// ready-built gem for the machine (also of a remote repository, whose upstream may have one). Cargo: `build-script`, compiled and
+	// run at every build of a project that depends on the crate; `proc-macro`, a crate that runs in the compiler of such a project.
 	Kind PackageRunKind `json:"kind"`
 
 	// Names The files, scripts or tools the kind is about, as the package writes them, which is text of a publisher: a NuGet package's
-	// files (at most 20 a kind), a Debian package's maintainer scripts, a Hex package's build tools; for `source-install`,
-	// `compiled code` where the install compiles the package's sources. Empty for a kind that names none.
+	// files (at most 20 a kind), a Debian package's maintainer scripts, a Hex package's build tools, the files that build a gem's
+	// extensions, a crate's build script; for `source-install`, `compiled code` where the install compiles the package's sources.
+	// Empty for a kind that names none.
 	Names []string `json:"names"`
 }
 
@@ -25664,6 +25680,9 @@ type PackageRun struct {
 // wheel fits (also of a remote repository that holds the source distribution alone, whose upstream may have a wheel). CRAN:
 // `source-install`, a source package's R code. Composer: `plugin`, code that runs inside Composer in every project that allows it.
 // Hex: `build-file`, the package's build file, where it is compiled. Conan: `recipe`, the Python file the client runs.
+// RubyGems: `extensions`, native extensions every install builds; `extensions-fallback`, extensions built where the version has no
+// ready-built gem for the machine (also of a remote repository, whose upstream may have one). Cargo: `build-script`, compiled and
+// run at every build of a project that depends on the crate; `proc-macro`, a crate that runs in the compiler of such a project.
 type PackageRunKind string
 
 // PackageSuggestion defines model for PackageSuggestion.

@@ -3087,18 +3087,22 @@ type Run struct {
 type RunKind string
 
 const (
-	RunInstallScript     RunKind = "install-script"     // npm
-	RunBuildLogic        RunKind = "build-logic"        // NuGet
-	RunAnalyzers         RunKind = "analyzers"          // NuGet
-	RunPowerShellScripts RunKind = "powershell-scripts" // NuGet
-	RunChocolateyScripts RunKind = "chocolatey-scripts" // NuGet
-	RunMaintainerScripts RunKind = "maintainer-scripts" // Debian
-	RunSourceOnly        RunKind = "source-only"        // PyPI
-	RunSourceFallback    RunKind = "source-fallback"    // PyPI
-	RunSourceInstall     RunKind = "source-install"     // CRAN
-	RunPlugin            RunKind = "plugin"             // Composer
-	RunBuildFile         RunKind = "build-file"         // Hex
-	RunRecipe            RunKind = "recipe"             // Conan
+	RunInstallScript      RunKind = "install-script"      // npm
+	RunBuildLogic         RunKind = "build-logic"         // NuGet
+	RunAnalyzers          RunKind = "analyzers"           // NuGet
+	RunPowerShellScripts  RunKind = "powershell-scripts"  // NuGet
+	RunChocolateyScripts  RunKind = "chocolatey-scripts"  // NuGet
+	RunMaintainerScripts  RunKind = "maintainer-scripts"  // Debian
+	RunSourceOnly         RunKind = "source-only"         // PyPI
+	RunSourceFallback     RunKind = "source-fallback"     // PyPI
+	RunSourceInstall      RunKind = "source-install"      // CRAN
+	RunPlugin             RunKind = "plugin"              // Composer
+	RunBuildFile          RunKind = "build-file"          // Hex
+	RunRecipe             RunKind = "recipe"              // Conan
+	RunExtensions         RunKind = "extensions"          // RubyGems
+	RunExtensionsFallback RunKind = "extensions-fallback" // RubyGems
+	RunBuildScript        RunKind = "build-script"        // Cargo
+	RunProcMacro          RunKind = "proc-macro"          // Cargo
 )
 
 // RunCompiledCode is the name of a RunSourceInstall whose sources are compiled.

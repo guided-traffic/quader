@@ -48,7 +48,7 @@ func filledRow(t *testing.T, crate, v string, b, line []byte) (rows.Version, map
 }
 
 // TestR_CARGO_015_AFillReadsTheCratesCargoTomlAndItsReadme: a fetched .crate gives its version the description, the license, the links and
-// the README its Cargo.toml and its files hold, while the rust-version and the links stay the index line's; a value of another type is left
+// the README its Cargo.toml and its files hold, and what of it runs at a build, while the rust-version and the links stay the index line's; a value of another type is left
 // out alone; a .crate a publish would refuse is stored with its line's facts and marked with the refusal's code. In process, .crates of
 // about 500 bytes, milliseconds.
 func TestR_CARGO_015_AFillReadsTheCratesCargoTomlAndItsReadme(t *testing.T) {
@@ -60,6 +60,7 @@ func TestR_CARGO_015_AFillReadsTheCratesCargoTomlAndItsReadme(t *testing.T) {
 			`authors = ["Ada <ada@example.test>"]`, `homepage = "https://kit.test"`, `documentation = 7`,
 			`repository = "https://code.example.test/kit"`,
 		},
+		Files: map[string]string{"build.rs": "fn main() {}\n"}, ProcMacro: true,
 	})
 	row, props := filledRow(t, name, v, b, cargotest.Line(name, v, b, false)) // a line of an old crate names no links and no rust_version
 	var got rows.Facts
@@ -69,7 +70,7 @@ func TestR_CARGO_015_AFillReadsTheCratesCargoTomlAndItsReadme(t *testing.T) {
 	want := rows.Facts{
 		Name: name, Version: v, Description: "The kit.", License: "MIT OR Apache-2.0", LicenseFile: "LICENSE", Keywords: []string{"parts", "kit"},
 		Categories: []string{"finance"}, Authors: []string{"Ada <ada@example.test>"}, Homepage: "https://kit.test",
-		Repository: "https://code.example.test/kit", ReadmeFile: "README.md",
+		Repository: "https://code.example.test/kit", ReadmeFile: "README.md", BuildScripts: []string{"build.rs"}, ProcMacro: true,
 	}
 	if !reflect.DeepEqual(got, want) || string(row.Readme.Text) != "# Kit\n" || row.Readme.Cut {
 		t.Errorf("the row's facts are\n%+v\nwant\n%+v\nREADME %q", got, want, row.Readme.Text)

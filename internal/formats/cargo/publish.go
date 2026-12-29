@@ -189,6 +189,7 @@ func (f *Format) read(ctx context.Context, in *incoming, sp formats.Spooled, reg
 		LicenseFile: deref(pub.LicenseFile), Keywords: pub.Keywords, Categories: pub.Categories, Authors: pub.Authors,
 		Homepage: deref(pub.Homepage), Documentation: deref(pub.Documentation), Repository: deref(pub.Repository),
 		RustVersion: deref(pub.RustVersion), Links: deref(pub.Links), ReadmeFile: readmeFileOf(pub.ReadmeFile, in.readme),
+		BuildScripts: c.Manifest.Code.BuildScripts, ProcMacro: c.Manifest.Code.ProcMacro,
 	})
 	return err
 }

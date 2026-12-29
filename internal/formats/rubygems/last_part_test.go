@@ -341,7 +341,7 @@ func TestR_GEMS_024_AVersionsPlatformsAreNoContentAddress(t *testing.T) {
 		{"no pure gem", []rows.ViewFile{a1, a2, win}, "win", "arm64-darwin mswin32 x86_64-linux", "arm64-darwin x86_64-linux"},
 		{"content addresses alone", []rows.ViewFile{a1, a2}, "a1", "arm64-darwin x86_64-linux", ""},
 	} {
-		d := describe(c.files, formats.ViewDetails)
+		d := describe(c.files, formats.Local, formats.ViewDetails)
 		b, err := json.Marshal(d.Metadata)
 		if err != nil {
 			t.Fatal(err)

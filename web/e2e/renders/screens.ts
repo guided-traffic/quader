@@ -141,8 +141,8 @@ import { rpmFinding, rpmKeysAndIndex, rpmPackage, rpmRemoteForm, rpmRemoteIndex,
 import { helmChart, helmChartImages, helmRepos, helmSigned } from './helm';
 import { goDeprecated, goModule, goPrefix, goRepos, moduleZip } from './go';
 import { mavenArtifact, mavenMoney, mavenMoved, mavenRepos } from './maven';
-import { cargoCrate, cargoRepos } from './cargo';
-import { gemFile, rubygemsGem, rubygemsRails, rubygemsRepos, rubygemsTeamGem, rubygemsUpload } from './rubygems';
+import { cargoCrate, cargoMacro, cargoRepos } from './cargo';
+import { gemFile, rubygemsGem, rubygemsRacc, rubygemsRails, rubygemsRepos, rubygemsTeamGem, rubygemsUpload } from './rubygems';
 import { composerAbandoned, composerPackage, composerPlugin, composerRepos, composerUploadArchive } from './composer';
 import { conanCachedPackage, conanChannel, conanDeleteWalk, conanDeprecated, conanGone, conanLocalPackage, conanNativeRepos, conanRecipe, conanRepos, conanRevisionsWalk, conanTrash, conanUnchecked } from './conan';
 import { hexCached, hexPackage, hexRepos, hexUpload, hexUploadBytes } from './hex';
@@ -7803,6 +7803,8 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-cargo', path: ver(O, cargoCrate, cargoCrate.version), kinds: ['plain'], de: true },
   { id: 'package-version-cargo-details', path: `${ver(O, cargoCrate, cargoCrate.version)}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-cargo-yanked', path: ver(O, cargoCrate, cargoCrate.yanked), kinds: ['plain', 'power'], de: true },
+  // A procedural macro: the note under the links says that its code runs in the compiler (R-UI-221).
+  { id: 'package-version-cargo-macro', path: ver(O, cargoMacro, cargoMacro.version), kinds: ['plain'], de: true },
   { id: 'package-cargo-versions', path: pkg(O, cargoCrate), kinds: ['plain'], de: true, tables: versionList },
   // A pub version (formats/pub.md R-PUB-026, pub.ts): the README first, then its tabs with the CHANGELOG; the acts in pub's words, and the
   // sentence that names the repository it is retracted in; the details with the SDKs, twelve dependencies of three kinds, one held here and
@@ -7873,6 +7875,8 @@ export const screens: readonly Screen[] = [
   { id: 'package-rubygems-versions', path: pkg(O, rubygemsGem), kinds: ['plain'], de: true, tables: versionList },
   { id: 'package-version-rubygems', path: ver(O, rubygemsGem, rubygemsGem.version), kinds: ['plain'], de: true },
   { id: 'package-version-rubygems-details', path: `${ver(O, rubygemsGem, rubygemsGem.version)}?tab=details`, kinds: ['plain'], de: true },
+  // A gem without a ready-built one: the note says that installing it builds a native extension (R-UI-221).
+  { id: 'package-version-rubygems-extension', path: ver(O, rubygemsRacc, rubygemsRacc.version), kinds: ['plain'], de: true },
   { id: 'package-version-rubygems-many', path: `${ver(O, rubygemsRails, rubygemsRails.version)}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-rubygems-development', path: `${ver(O, rubygemsTeamGem, rubygemsTeamGem.version)}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-rubygems-yanked', path: ver(O, rubygemsGem, rubygemsGem.yanked), kinds: ['plain'], de: true },

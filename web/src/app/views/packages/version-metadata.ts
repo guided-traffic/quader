@@ -602,6 +602,19 @@ const RUNS: Readonly<Record<PackageRun['kind'], (names: readonly string[]) => Ru
         : $localize`:@@pkg.runs.build-file:Compiled on the machine that uses it; the package's build file decides what runs.`,
   }),
   recipe: () => ({ icon: 'code', text: $localize`:@@pkg.runs.recipe:Its recipe is a Python file the Conan client runs when it installs the package.` }),
+  extensions: () => ({ icon: 'build', text: $localize`:@@pkg.runs.extensions:Builds a native extension on the machine that installs it, which runs:` }),
+  'extensions-fallback': () => ({
+    icon: 'build',
+    text: $localize`:@@pkg.runs.extensions-fallback:Where the version has no ready-built gem for the machine, installing it builds a native extension, which runs:`,
+  }),
+  'build-script': () => ({
+    icon: 'build',
+    text: $localize`:@@pkg.runs.build-script:Has a build script that is compiled and run at every build of a project that depends on it:`,
+  }),
+  'proc-macro': () => ({
+    icon: 'code',
+    text: $localize`:@@pkg.runs.proc-macro:A procedural macro: its code runs in the compiler of a project that depends on it.`,
+  }),
 };
 
 /**
@@ -616,6 +629,11 @@ export function runNotes(runs: PackageVersion['runs']): RunNote[] {
       const { named, ...words } = RUNS[r.kind](r.names);
       return { kind: r.kind, ...words, files: named ? '' : r.names.join(', ') };
     });
+}
+
+/** The names one of the kinds has among what a version runs (R-UI-221), none where none of them does. */
+export function runNames(runs: PackageVersion['runs'], ...kinds: PackageRun['kind'][]): string[] {
+  return (runs ?? []).filter((r) => kinds.includes(r.kind)).flatMap((r) => r.names);
 }
 
 /** The relation fields in the order `apt show` lists them, with their labels. */

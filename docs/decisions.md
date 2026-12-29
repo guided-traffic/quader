@@ -20071,10 +20071,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CARGO
 
-78 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
+79 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
 
 <details>
-<summary>Q-CARGO: 78 questions</summary>
+<summary>Q-CARGO: 79 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20152,6 +20152,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CARGO-5750](spec/formats/cargo.md#q-cargo-5750--the-dependencies-and-features-of-a-publish-are-those-of-its-cargotoml) | The dependencies and features of a publish are those of its `Cargo.toml` | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-CARGO-5751](spec/formats/cargo.md#q-cargo-5751--this-registry-is-the-repository-on-every-endpoint-an-address-quader-does-not-know-is-taken-as-cargo-sends-it) | "This registry" is the repository on every endpoint; an address Quader does not know is taken as Cargo sends it | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-CARGO-5752](spec/formats/cargo.md#q-cargo-5752--a-target-and-a-feature-are-read-in-cargos-grammar-and-what-newer-versions-of-it-may-add) | A target and a feature are read in Cargo's grammar and what newer versions of it may add | Decided by the development agent on 2026-12-25 | (a). | — |
+| [Q-CARGO-8430](spec/formats/cargo.md#q-cargo-8430--a-crates-build-script-is-the-manifests-key-else-the-file-at-its-root) | A crate's build script is the manifest's key, else the file at its root | Decided by the development agent on 2026-12-29 (package SRF-INSTALLSCRIPTS-6) | (a). | — |
 | [Q-CARGO-13020](spec/formats/cargo.md#q-cargo-13020--a-rule-names-a-version-with-its-build-metadata) | A rule names a version with its build metadata | Decided by the development agent on 2026-12-27 | (a). | [ADR-932](#adr-932--a-format-says-in-which-form-its-exposure-rules-name-a-version) |
 | [Q-CARGO-13021](spec/formats/cargo.md#q-cargo-13021--a-rustsec--record-names-the-licence-it-states) | A RUSTSEC- record names the licence it states | Decided by the development agent on 2026-12-27 | (a). | — |
 | [Q-CARGO-20420](spec/formats/cargo.md#q-cargo-20420--a-remotes-crate-is-described-by-its-own-cargotoml-and-readme-read-once-at-the-fill) | A remote's crate is described by its own `Cargo.toml` and README, read once at the fill | Decided by the development agent on 2026-12-27 | (a). | — |
@@ -21197,10 +21198,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GEMS
 
-72 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
+73 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
 
 <details>
-<summary>Q-GEMS: 72 questions</summary>
+<summary>Q-GEMS: 73 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21271,6 +21272,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GEMS-100](spec/formats/rubygems.md#q-gems-100--a-deploy-through-files-is-decided-on-its-path-before-its-body-is-taken) | A deploy through `/files/` is decided on its path before its body is taken | Decided by the development agent on 2026-12-24 | (a) Decide on the name and the version before the body where the path reads as a gem's, on the coordinate the push decides again | — |
 | [Q-GEMS-2010](spec/formats/rubygems.md#q-gems-2010--a-gem-a-remote-does-not-read-is-the-version-its-path-names) | A `.gem` a remote does not read is the version its path names | Decided by the development agent on 2026-12-26 | (a) Record the version of the path with a row that says it was not read, and list the row in no document Quader writes | — |
 | [Q-GEMS-5800](spec/formats/rubygems.md#q-gems-5800--a-push-stores-a-build-for-one-ruby-at-its-content-address) | A push stores a build for one Ruby at its content address | Decided by the development agent on 2026-12-26 (package SRF-GEMLOCAL-1) | (a) One whose specification says so: a platform, one Ruby pinned, and the lower bound on RubyGems that `gem build --content-addressable` writes; (c) A switch of the repository; (a) One whose specification says so: a platform, one Ruby pinned, and the lower bound on RubyGems that `gem build --content-addressable` writes | — |
+| [Q-GEMS-8430](spec/formats/rubygems.md#q-gems-8430--the-page-says-by-the-specifications-that-an-installation-builds-an-extension) | The page says by the specifications that an installation builds an extension | Decided by the development agent on 2026-12-29 (package SRF-INSTALLSCRIPTS-6) | (a). | — |
 | [Q-GEMS-12790](spec/formats/rubygems.md#q-gems-12790--the-connection-test-asks-the-index-host-in-a-stage-of-its-own) | The connection test asks the index host in a stage of its own | Decided by the development agent on 2026-12-27 | (a) A stage `index` after Format: `GET versions` on the index host, its first 64 KiB, held to the line `---` | — |
 | [Q-GEMS-12791](spec/formats/rubygems.md#q-gems-12791--gem-yank---platform-yanks-that-platforms-file-alone) | `gem yank --platform` yanks that platform's file alone | Decided by the development agent on 2026-12-27 | (a) The yank of the files built for the platform; the version is yanked when every file of it is; the screen names the yanked platforms, and **Undo yank** lists every file again | — |
 | [Q-GEMS-19940](spec/formats/rubygems.md#q-gems-19940--a-change-builds-the-virtuals-index-at-once-and-a-read-keeps-the-interval) | A change builds the virtual's index at once, and a read keeps the interval | Decided by the development agent on 2026-12-27 | (a) A change of a local member's list, of a repository's settings, rules or claims and a creation enqueue the builds in their transaction, without delay; a read asks as before, after the interval; the job itself holds no interval | — |

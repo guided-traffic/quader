@@ -13048,7 +13048,9 @@ a format with "nothing" have no member `runs`:
 | Composer | `plugin` | the package's type is a plugin's (R-COMPOSER-025) |
 | Hex | `build-file` | always: a package is compiled where it is used (R-HEX-024) |
 | Conan | `recipe` | always: a version is a recipe (R-CONAN-027) |
-| Alpine, Cargo, Conda, RPM, RubyGems | not read yet | the version has no `runs` |
+| Cargo | `build-script`, `proc-macro` | the crate has a build script; its library is a procedural macro (R-CARGO-007) |
+| RubyGems | `extensions`, `extensions-fallback` | the specification lists native extensions to build: in every gem of the version, or not in every one (R-GEMS-024) |
+| Alpine, Conda, RPM | not read yet | the version has no `runs` |
 | Go | nothing | a module is source code without a script for its installation |
 | Maven | nothing | a dependency is put on the class path; a build plugin runs because a project names it |
 | OCI | nothing | an image runs when a container is started from it, not when it is pulled |

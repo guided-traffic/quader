@@ -23,7 +23,7 @@ import (
 //	         requiredRuby and requiredRubyGems where not ">= 0", rubygemsVersion, email); authors; links (each metadata key ending in
 //	         "_uri" with its URL, in the specification's order); metadata (every other pair); dependencies (runtime and development, each
 //	         with its requirement, and the platforms that declare it where not every file does); platforms (each file's platform, size,
-//	         SHA-256, a detail by R-UI-283, the Ruby it requires, and whether its push kept attestations)
+//	         SHA-256, a detail by R-UI-283, the Ruby it requires, and whether its push kept attestations); what an install runs (runsOf)
 
 // View is the format's part of the package screens.
 func (f *Format) View() formats.ViewAdapter { return viewAdapter{} }
@@ -104,8 +104,9 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 		return nil, err
 	}
 	ids := make([]int64, len(vs))
+	class := make(map[formats.VersionID]formats.Class, len(vs))
 	for i, v := range vs {
-		ids[i] = int64(v.ID)
+		ids[i], class[v.ID] = int64(v.ID), v.Repo.Class
 	}
 	files, err := st.ViewFiles(ctx, ids, want.Has(formats.ViewDetails))
 	if err != nil {
@@ -117,7 +118,7 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 		byVersion[id] = append(byVersion[id], f)
 	}
 	for id, fs := range byVersion {
-		out[id] = describe(fs, want)
+		out[id] = describe(fs, class[id], want)
 	}
 	return out, nil
 }
@@ -209,7 +210,7 @@ func leadOf(fs []rows.ViewFile) int {
 }
 
 // describe is what the screens show of one version from its live files, ordered by platform.
-func describe(fs []rows.ViewFile, want formats.ViewFields) formats.ViewData {
+func describe(fs []rows.ViewFile, class formats.Class, want formats.ViewFields) formats.ViewData {
 	lead := leadOf(fs)
 	l := fs[lead]
 	d := formats.ViewData{Description: l.Summary}
@@ -236,8 +237,44 @@ func describe(fs []rows.ViewFile, want formats.ViewFields) formats.ViewData {
 		md[memberLinks], md[memberMetadata] = metadataOf(s)
 	}
 	md[memberDependencies] = dependenciesOf(files, lead)
-	d.Metadata = md
+	d.Metadata, d.Runs = md, runsOf(files, lead, class)
 	return d
+}
+
+// runsOf is what the install of a version runs (R-GEMS-024, Q-GEMS-8430): the build of the extensions the specifications of its files list,
+// the lead file's first, each path once. Where every file lists some, each install builds them; where one lists none or was not read, or a
+// remote holds the version, whose upstream may have further files, the machine without such a gem does. nil where no file lists any and
+// not every specification says so.
+func runsOf(files []specFile, lead int, class formats.Class) []formats.Run {
+	var paths []string
+	seen := map[string]bool{}
+	add := func(f specFile) {
+		for _, p := range f.spec.Extensions {
+			if !seen[p] {
+				seen[p], paths = true, append(paths, p)
+			}
+		}
+	}
+	add(files[lead])
+	listing, known := 0, 0
+	for _, f := range files {
+		add(f)
+		if f.spec.Extensions != nil {
+			known++
+		}
+		if len(f.spec.Extensions) > 0 {
+			listing++
+		}
+	}
+	switch {
+	case listing == 0 && known < len(files):
+		return nil
+	case listing == 0:
+		return []formats.Run{}
+	case listing < len(files) || class == formats.Remote:
+		return []formats.Run{{Kind: formats.RunExtensionsFallback, Names: paths}}
+	}
+	return []formats.Run{{Kind: formats.RunExtensions, Names: paths}}
 }
 
 // gemOf is the member gem of the lead file's specification.

@@ -63,7 +63,7 @@ func Read(ctx context.Context, r io.Reader, l untrusted.Limits, want Want) (Crat
 	h := sha256.New()
 	counted := &counter{r: io.TeeReader(r, h)}
 	reserved := untrusted.ReservedNames(untrusted.ReserveName(manifestPath(want)))
-	c, manifest, err := walk(ctx, untrusted.NewTarGz(ctx, counted, l, reserved), want)
+	c, manifest, script, err := walk(ctx, untrusted.NewTarGz(ctx, counted, l, reserved), want)
 	if err != nil {
 		return Crate{}, refusal(ctx, err)
 	}
@@ -73,6 +73,7 @@ func Read(ctx context.Context, r io.Reader, l untrusted.Limits, want Want) (Crat
 	if c.Manifest, err = ParseManifest(manifest); err != nil {
 		return Crate{}, err
 	}
+	c.Manifest.Code.atRoot(script)
 	if err := c.Manifest.Check(want); err != nil {
 		return Crate{}, err
 	}
@@ -81,29 +82,30 @@ func Read(ctx context.Context, r io.Reader, l untrusted.Limits, want Want) (Crat
 	return c, nil
 }
 
-func walk(ctx context.Context, tr *untrusted.TarReader, want Want) (Crate, []byte, error) {
+// walk reads the entries to the end: the bytes of Cargo.toml, nil where the .crate holds none, and whether build.rs lies at the root.
+func walk(ctx context.Context, tr *untrusted.TarReader, want Want) (c Crate, manifest []byte, script bool, err error) {
 	root, wanted := folder(want), manifestPath(want)
-	var manifest []byte
 	for {
 		e, err := tr.Next()
 		if errors.Is(err, io.EOF) {
-			return Crate{Entries: tr.Entries()}, manifest, nil
+			return Crate{Entries: tr.Entries()}, manifest, script, nil
 		}
 		if err != nil {
-			return Crate{}, nil, err
+			return Crate{}, nil, false, err
 		}
 		if err := ctx.Err(); err != nil {
-			return Crate{}, nil, err
+			return Crate{}, nil, false, err
 		}
 		name := strings.TrimSuffix(e.Name, "/")
 		if name == root && !e.Dir || name != root && (!strings.HasPrefix(name, root+"/") || path.Clean(name) != name) {
-			return Crate{}, nil, invalidCrate("the entry %q is not below %s/", cut(e.Name), root)
+			return Crate{}, nil, false, invalidCrate("the entry %q is not below %s/", cut(e.Name), root)
 		}
 		if name == wanted && !e.Dir {
 			if manifest, err = tr.ReadEntry(MaxManifestBytes); err != nil {
-				return Crate{}, nil, err
+				return Crate{}, nil, false, err
 			}
 		}
+		script = script || name == root+"/"+buildScript && !e.Dir
 	}
 }
 

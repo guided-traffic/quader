@@ -317,7 +317,9 @@ Priority: **P2** · Covers: PKG-CARGO-006
 Status: **Built** (CARGO-2: the reader, its bounds, `Cargo.toml` and its check,
 [crate.go](../../../internal/formats/cargo/crate/crate.go), [manifest.go](../../../internal/formats/cargo/crate/manifest.go), unit
 `TestR_CARGO_007_*`; CARGO-3: what the publish keeps, [publish.go](../../../internal/formats/cargo/publish.go),
-[hooks.go](../../../internal/formats/cargo/hooks.go)).
+[hooks.go](../../../internal/formats/cargo/hooks.go); SRF-INSTALLSCRIPTS-6: what of it runs at a build,
+[code.go](../../../internal/formats/cargo/crate/code.go), unit `TestR_CARGO_007_WhatOfACrateRunsAtABuildIsRead`,
+`TestR_CARGO_007_APublishKeepsWhatABuildRuns`).
 
 - **The `.crate`** is a gzipped tar, read through `internal/formats/untrusted`'s tar reader (`NewTarGz`,
   [tar.go](../../../internal/formats/untrusted/tar.go) [V]) within R-ARCH-028's bounds: every entry below `<name>-<version>/` of the
@@ -336,7 +338,11 @@ Status: **Built** (CARGO-2: the reader, its bounds, `Cargo.toml` and its check,
 - **Kept**: the item `crates/<name>/<name>-<version>.crate` (`application/gzip`, [content_types.go](../../../internal/items/content_types.go)
   [V]); the line; the properties `cargo.name`, `cargo.version`, `cargo.rustVersion`, `cargo.links`; for the screens the publish's
   `description`, `license`, `license_file`, `keywords`, `categories`, `authors`, `homepage`, `documentation`, `repository` and the
-  `readme` text, cut at 64 KiB and marked.
+  `readme` text, cut at 64 KiB and marked; the crate's build script and whether it is a procedural macro.
+- **The build script and the procedural macro** ([Q-CARGO-8430](#q-cargo-8430--a-crates-build-script-is-the-manifests-key-else-the-file-at-its-root))
+  are read from `Cargo.toml` and the names in the `.crate`: the file `package.build` names, `build.rs` for `true`, none for `false`,
+  and where the key is absent `build.rs` if it lies at the package's root; a library whose `crate-type` is `proc-macro`, or that has no `crate-type` and
+  `proc-macro = true`. A value of another type is left out and refuses nothing.
 - **A `.crate` that reaches a repository by its path** (`Inspect`, which no route of the format reaches: `/files/` answers `409`) is read
   against the path's name and version; its `Cargo.toml` must set neither `links` nor `rust-version`, which only a publish's JSON names,
   else `422 content_refused`.
@@ -345,7 +351,8 @@ Acceptance criteria:
 
 - Unit (`cargo/crate`, `.crate` files of a few hundred bytes built in the test): a valid crate; an entry outside the folder; a link; a
   `cargo.toml` beside `Cargo.toml`; a `Cargo.toml` naming another version; a missing `Cargo.toml`; 10,001 entries declared; a `Cargo.toml` past each bound of the scan, and
-  strings, comments and quoted keys that hold what the scan counts; the dependencies of every table and their forms, a wrong type, targets and
+  strings, comments and quoted keys that hold what the scan counts; each form of `build`, with and without a `build.rs` at the root and
+  in a folder, and of a procedural macro; the dependencies of every table and their forms, a wrong type, targets and
   features in and outside the grammar. Fuzz targets of the reader and of the manifest.
 
 ### R-CARGO-008 · Errors in Cargo's form
@@ -633,7 +640,8 @@ sequenceDiagram
   ([cargo.go](../../../internal/backup/fixup/cargo.go), R-BAK-008).
 - **What a remote reads of a `.crate`** (Q-CARGO-20420): once, at the fill, the `[package]` table of its `Cargo.toml` (`description`,
   `license`, `license-file`, `keywords`, `categories`, `authors`, `homepage`, `documentation`, `repository`) and its README, at most 64 KiB:
-  the file `readme` names, `README.md`, `README.txt` or `README` where it names none, none where it is `false`. The name, the version, the
+  the file `readme` names, `README.md`, `README.txt` or `README` where it names none, none where it is `false`; its build script and
+  whether it is a procedural macro (R-CARGO-007), which the line does not say. The name, the version, the
   Rust version, `links`, the dependencies and the features stay the line's, which Cargo resolves by. The `.crate` streams to its client
   meanwhile, and nothing in it refuses the fill. One a publish would refuse for its archive, its `Cargo.toml` or the name and version
   in it is served, shows what its line tells, and carries `cargo.unread`, so no copy takes it (R-STOR-019).
@@ -945,6 +953,9 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
   `.crate`; a yanked version carries the mark with its reason, a remote's **Yanked upstream.**, a held one R-REPO-079's mark. The `cksum`
   stands in the version's details with a copy action, never as a column or a title (R-UI-283). A crate's page shows its description,
   keywords, categories and its repository, homepage and documentation links.
+- **What a build runs** ([api-and-ui.md](../api-and-ui.md) R-UI-221): a crate with a build script and a procedural macro say so under the
+  links, and **Crate** names the build script's file and the crate type `proc-macro`. A crate whose `.crate` Quader did not read says
+  nothing of it.
 - Package lists, the search and the suggestions find crates by name, by canonical name and by description (R-API-062), a remote's among
   them.
 - **A repository's page** shows, where an upload would stand, `cargo publish --registry <name>` with its copy action to a caller who holds
@@ -2231,6 +2242,23 @@ script, `_`, `-`, `+` and `.`; a value is a feature, `dep:<key>`, `<key>/<featur
 
 **Applied in the spec:** R-CARGO-007. Code: [grammar.go](../../../internal/formats/cargo/crate/grammar.go). Tested by
 `TestR_CARGO_007_APlatformIsWrittenAsCargoWritesIt` and `TestR_CARGO_007_TheDependenciesAreReadAsCargoReadsThem`.
+
+### Q-CARGO-8430 · A crate's build script is the manifest's key, else the file at its root
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-INSTALLSCRIPTS-6) — selected from the options below; it stands
+until the owner objects. **Built:** `codeOf` of
+[code.go](../../../internal/formats/cargo/crate/code.go), `runsOf` of [view.go](../../../internal/formats/cargo/view.go).
+
+Context: a build script runs at every build of a project that depends on the crate, and neither the index line nor the publish's JSON
+names it. The key `package.build` names it or says `false`; a `.crate` may lack the key, and `build.rs` at the package's root is the
+build script then.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The key where it is stated, else the file at the root (chosen)** | Right for both forms; the walk over the `.crate` meets the name anyway | Two sources |
+| (b) The key alone | One line | Says "none" for a crate that has one and lacks the key |
+
+**Choice:** (a). The page names the file and shows nothing of its content. **Applied in the spec:** R-CARGO-007, R-CARGO-015, R-CARGO-023.
 
 ### Q-CARGO-13020 · A rule names a version with its build metadata
 

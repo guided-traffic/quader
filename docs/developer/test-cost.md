@@ -9307,3 +9307,19 @@ machine (`darwin/arm64`) with other work running beside it [V].
 
 No client and no end-to-end case. With 25 formats a further format adds the two to six cases of its fixture, each a call of `Describe` over one row
 in memory, or one sentence.
+
+## 496. What saying it for a gem's extensions and a crate's build script adds (SRF-INSTALLSCRIPTS-6, 2026-12-29)
+
+A gem's version says that its installation builds a native extension, a crate's that it has a build script or is a procedural macro (rubygems.md
+Q-GEMS-8430, cargo.md Q-CARGO-8430). Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/cargo/crate` | `TestR_CARGO_007_WhatOfACrateRunsAtABuildIsRead`: eighteen manifests and archives | 0.01 s | `.crate` files of a few hundred bytes | none measurable |
+| Unit, `internal/formats/rubygems/gemfile` | `TestR_GEMS_004_TheExtensionsOfASpecificationAreKept`: eight specifications | under 0.01 s | gems of a few hundred bytes | none measurable |
+| Unit, `internal/formats/cargo`, `internal/formats/rubygems` | a publish, a push and a fill keep the fact (two tests, and a case that exists) | 0.02 s | two `.crate` files, one gem of 4 KB | none measurable |
+| Unit, the two conformance tests | five and eight `Runs` cases in check 11 instead of a reason | under 0.01 s | one version in memory a case | none measurable |
+| Unit, web | four sentences, a fact and two rows in tests that exist | under 0.01 s | none | none measurable |
+| Renders | two screens more, a gem with an extension and a procedural macro, as the plain user | about 8 s of one page each | two packages of a few hundred bytes | one render leg about 8 s each |
+
+No integration, client or end-to-end case. With 25 formats nothing grows.

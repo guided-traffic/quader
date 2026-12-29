@@ -210,7 +210,7 @@ func conformance() formattest.Fixture {
 				{Range: "^1.0", Version: "1.0", Want: formats.RangeUnknown},
 				{Range: "~> 1.0", Version: "v1.0", Want: formats.RangeUnknown},
 			},
-			RunsNothing: "not read yet (SRF-INSTALLSCRIPTS-6)",
+			Runs: runCases(),
 			Seed: func(h *formattest.Host) error {
 				for _, v := range versions {
 					if err := pushed(gemtest.Spec{Name: "Acme_Tools", Version: v})(h); err != nil {

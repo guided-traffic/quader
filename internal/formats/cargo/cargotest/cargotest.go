@@ -28,6 +28,8 @@ type Spec struct {
 	Description, Readme string
 	// Package are further lines of [package] in Cargo.toml, which the publish's JSON does not repeat.
 	Package []string
+	// ProcMacro makes the library a procedural macro.
+	ProcMacro bool
 	// Keywords are the publish's keywords, Features the crate's features.
 	Keywords []string
 	Features map[string][]string
@@ -85,6 +87,9 @@ func Manifest(s Spec) string {
 	}
 	for _, line := range s.Package {
 		b.WriteString(line + "\n")
+	}
+	if s.ProcMacro {
+		b.WriteString("\n[lib]\npath = \"src/lib.rs\"\nproc-macro = true\n")
 	}
 	if len(s.Features) > 0 {
 		b.WriteString("\n[features]\n")

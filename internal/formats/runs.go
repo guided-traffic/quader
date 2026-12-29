@@ -40,6 +40,15 @@ const (
 	RunBuildFile RunKind = "build-file"
 	// RunRecipe: the Conan client runs the recipe, a Python file (R-CONAN-026).
 	RunRecipe RunKind = "recipe"
+	// RunExtensions: installing a gem builds a native extension by the named files of its specification; RunExtensionsFallback: the version
+	// has a gem that lists none, or a remote holds the version, whose upstream may have one, so installing builds it where no such gem fits
+	// (R-GEMS-004).
+	RunExtensions         RunKind = "extensions"
+	RunExtensionsFallback RunKind = "extensions-fallback"
+	// RunBuildScript: Cargo compiles and runs the named build script of a crate at every build of a project that depends on it;
+	// RunProcMacro: the compiler of such a project loads the crate, a procedural macro (R-CARGO-007).
+	RunBuildScript RunKind = "build-script"
+	RunProcMacro   RunKind = "proc-macro"
 )
 
 // RunCompiledCode is the name a [RunSourceInstall] has for a package whose sources are compiled when it is installed.
@@ -50,5 +59,6 @@ func RunKinds() []RunKind {
 	return []RunKind{
 		RunInstallScript, RunBuildLogic, RunAnalyzers, RunPowerShellScripts, RunChocolateyScripts, RunMaintainerScripts,
 		RunSourceOnly, RunSourceFallback, RunSourceInstall, RunPlugin, RunBuildFile, RunRecipe,
+		RunExtensions, RunExtensionsFallback, RunBuildScript, RunProcMacro,
 	}
 }

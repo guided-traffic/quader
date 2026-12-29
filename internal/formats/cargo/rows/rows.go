@@ -66,7 +66,11 @@ type Facts struct {
 	RustVersion   string   `json:"rustVersion,omitempty"`
 	Links         string   `json:"links,omitempty"`
 	ReadmeFile    string   `json:"readmeFile,omitempty"`
-	Unread        bool     `json:"unread,omitempty"`
+	// BuildScripts are the files of the crate's build script, empty for a crate without one, nil for one whose .crate was not read;
+	// ProcMacro says that it is a procedural macro.
+	BuildScripts []string `json:"buildScripts,omitzero"`
+	ProcMacro    bool     `json:"procMacro,omitempty"`
+	Unread       bool     `json:"unread,omitempty"`
 }
 
 // Line is a live version's line as an index file lists it, in the order of the publishes.

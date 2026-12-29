@@ -32,15 +32,20 @@ const metadata = {
 
 describe('A crate version shows its crate, its dependencies by kind and its features (R-CARGO-023)', () => {
   it('R-CARGO-023 reads the block Crate, the checksum a detail of it', () => {
-    expect(cargoCrate(metadata)).toEqual({
+    const crate = {
       name: 'Acme-Http',
       rustVersion: '1.74',
       links: 'acmehttp',
       licenseFile: '',
       authors: ['Platform team'],
       categories: ['network-programming'],
+      buildScripts: [],
+      procMacro: false,
       checksum: 'a'.repeat(64),
-    });
+    };
+    expect(cargoCrate(metadata)).toEqual(crate);
+    const runs = [{ kind: 'build-script' as const, names: ['build.rs'] }, { kind: 'proc-macro' as const, names: [] }];
+    expect(cargoCrate(metadata, runs)).toEqual({ ...crate, buildScripts: ['build.rs'], procMacro: true });
     expect(cargoCrate({ kind: 'go-module' })).toBeNull();
   });
 

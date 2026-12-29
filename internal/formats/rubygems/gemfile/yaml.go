@@ -440,7 +440,7 @@ func metadata(n *yaml.Node) ([]Pair, error) {
 	return out, nil
 }
 
-// readBuild reads the certificates and what built the gem.
+// readBuild reads the certificates, the extensions to build and what built the gem.
 func readBuild(s *Spec, m map[string]*yaml.Node) error {
 	var err error
 	if s.CertChain, err = strs(m["cert_chain"], "the cert_chain"); err != nil {
@@ -451,6 +451,7 @@ func readBuild(s *Spec, m map[string]*yaml.Node) error {
 			return err
 		}
 	}
+	s.Extensions = extensions(m["extensions"])
 	s.SpecificationVersion = -1 // Gem::Specification::NONEXISTENT_SPECIFICATION_VERSION
 	if n := resolve(m["specification_version"]); !isNull(n) {
 		v, err := strconv.Atoi(n.Value)
@@ -460,6 +461,23 @@ func readBuild(s *Spec, m map[string]*yaml.Node) error {
 		s.SpecificationVersion = v
 	}
 	return nil
+}
+
+// extensions reads the files that build a gem's extensions, an empty list for none. A field that is no list of strings is nil: RubyGems
+// installs no such gem, and none is refused for it.
+func extensions(n *yaml.Node) []string {
+	n = resolve(n)
+	if isNull(n) {
+		return []string{}
+	}
+	if n.Kind != yaml.SequenceNode {
+		return nil
+	}
+	paths, err := strs(n, "extensions")
+	if err != nil {
+		return nil
+	}
+	return paths
 }
 
 // version reads a Gem::Version.

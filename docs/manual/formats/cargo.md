@@ -56,8 +56,11 @@ publish there.
 | Tab | What it shows |
 |---|---|
 | **README** | the README the publish sent, or a remote's crate holds |
-| **Details** | the dependencies grouped as `dependencies`, `build-dependencies` and `dev-dependencies`, each with its requirement, a renamed one with its package, a target, another registry and optional ones marked; **Crate** with the name as published, the Rust it needs, the native library it links, authors, categories and the checksum with a copy button; **Features**, each with what it enables |
+| **Details** | the dependencies grouped as `dependencies`, `build-dependencies` and `dev-dependencies`, each with its requirement, a renamed one with its package, a target, another registry and optional ones marked; **Crate** with the name as published, the Rust it needs, the native library it links, its build script, authors, categories and the checksum with a copy button; **Features**, each with what it enables |
 | **Files** | the `.crate` |
+
+A crate with a build script and a procedural macro say in [the line under the links](../use/packages.md#a-versions-page) that their code runs
+at the build of a project that depends on them.
 
 A yanked version carries **Yanked**; `cargo yank --undo` takes the mark away. A remote's crate shows its description,
 license and README like a published one, as soon as Quader has fetched it.

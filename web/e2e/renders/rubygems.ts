@@ -10,11 +10,11 @@ import { Api, expectStatus, filledFrom, patient, tarEntry } from './seed';
  * YAML as `gem build` writes it), data.tar.gz and checksums.yaml.gz, a few kilobytes at most, with a fixed time in every entry, so its
  * bytes and its checksum are the same on every machine. The same .gem again answers 200, which is kept.
  *
- *   nokogiri 1.18.9      three platforms: the pure gem with mini_portile2 and racc, two native ones with racc alone, of which
+ *   nokogiri 1.18.9      three platforms: the pure gem with a native extension, mini_portile2 and racc, two native ones with racc alone, of which
  *                        arm64-darwin is yanked; the Ruby and the RubyGems it requires, five links and a description longer than its
  *                        summary
  *   nokogiri 1.18.8      the pure gem, yanked (R-GEMS-012)
- *   racc 1.8.1           the dependency nokogiri names in this repository, so its name links
+ *   racc 1.8.1           the dependency nokogiri names in this repository, so its name links; every installation builds its extension
  *   rails 8.0.2          thirteen runtime dependencies, each `= 8.0.2` but bundler's
  *   acme-billing 2.4.0   the team's gem: runtime and development dependencies
  */
@@ -28,6 +28,8 @@ export const rubygemsRepos = { local: 'gems-local', remote: 'rubygems', virtual:
 
 /** The gems as the screens open them: a gem's key is its name as written (R-GEMS-003). */
 export const rubygemsGem = { format: 'rubygems', name: 'nokogiri', repo: rubygemsRepos.local, version: '1.18.9', yanked: '1.18.8' } as const;
+/** A gem with a native extension and no ready-built gem, whose version says what an installation runs (R-UI-221). */
+export const rubygemsRacc = { format: 'rubygems', name: 'racc', repo: rubygemsRepos.local, version: '1.8.1' } as const;
 export const rubygemsRails = { format: 'rubygems', name: 'rails', repo: rubygemsRepos.local, version: '8.0.2' } as const;
 export const rubygemsTeamGem = { format: 'rubygems', name: 'acme-billing', repo: rubygemsRepos.local, version: '2.4.0' } as const;
 
@@ -52,6 +54,7 @@ export interface GemSpec {
   readonly requiredRuby?: readonly string[];
   readonly requiredRubyGems?: readonly string[];
   readonly rubygemsVersion: string;
+  readonly extensions?: readonly string[];
 }
 
 const NOKOGIRI_RUBY = ['>= 3.1', '< 3.5.dev'];
@@ -94,9 +97,9 @@ const RAILS_PARTS = [
 ];
 
 const GEMS: readonly GemSpec[] = [
-  { name: 'racc', version: '1.8.1', summary: 'Racc is an LALR(1) parser generator.', authors: ['Minero Aoki', 'Aaron Patterson'], homepage: 'https://github.com/ruby/racc', licenses: ['Ruby', 'BSD-2-Clause'], requiredRuby: ['>= 2.5'], rubygemsVersion: '3.5.11' },
-  { ...NOKOGIRI, version: rubygemsGem.yanked, deps: [{ name: 'mini_portile2', req: ['~> 2.8.2'] }, { name: 'racc', req: ['~> 1.4'] }] },
-  { ...NOKOGIRI, version: rubygemsGem.version, deps: [{ name: 'mini_portile2', req: ['~> 2.8.2'] }, { name: 'racc', req: ['~> 1.4'] }] },
+  { name: rubygemsRacc.name, version: rubygemsRacc.version, extensions: ['ext/racc/cparse/extconf.rb'], summary: 'Racc is an LALR(1) parser generator.', authors: ['Minero Aoki', 'Aaron Patterson'], homepage: 'https://github.com/ruby/racc', licenses: ['Ruby', 'BSD-2-Clause'], requiredRuby: ['>= 2.5'], rubygemsVersion: '3.5.11' },
+  { ...NOKOGIRI, version: rubygemsGem.yanked, extensions: ['ext/nokogiri/extconf.rb'], deps: [{ name: 'mini_portile2', req: ['~> 2.8.2'] }, { name: 'racc', req: ['~> 1.4'] }] },
+  { ...NOKOGIRI, version: rubygemsGem.version, extensions: ['ext/nokogiri/extconf.rb'], deps: [{ name: 'mini_portile2', req: ['~> 2.8.2'] }, { name: 'racc', req: ['~> 1.4'] }] },
   { ...NOKOGIRI, version: rubygemsGem.version, platform: 'x86_64-linux-gnu', deps: [{ name: 'racc', req: ['~> 1.4'] }] },
   { ...NOKOGIRI, version: rubygemsGem.version, platform: 'arm64-darwin', deps: [{ name: 'racc', req: ['~> 1.4'] }] },
   {
@@ -183,7 +186,8 @@ function specYAML(g: GemSpec): string {
   }
   if (g.description) out += `description: ${q(g.description)}\n`;
   out += 'email:\n' + (g.email ?? []).map((e) => `- ${e}\n`).join('');
-  out += 'executables: []\nextensions: []\nextra_rdoc_files: []\nfiles:\n' + `- lib/${g.name}.rb\n`;
+  out += 'executables: []\n' + (g.extensions ? 'extensions:\n' + g.extensions.map((e) => `- ${e}\n`).join('') : 'extensions: []\n');
+  out += 'extra_rdoc_files: []\nfiles:\n' + `- lib/${g.name}.rb\n`;
   if (g.homepage) out += `homepage: ${g.homepage}\n`;
   out += 'licenses:\n' + g.licenses.map((l) => `- ${l}\n`).join('');
   const meta = Object.entries(g.metadata ?? {});

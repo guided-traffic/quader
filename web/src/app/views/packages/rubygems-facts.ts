@@ -1,10 +1,11 @@
+import { PackageVersion } from '../../api/packages-api';
 import { safeHttpUrl } from '../../features/packages/package-links';
-import { DependencyEntry, DependencyGroup, DescriptionBlock, MetadataLink } from './version-metadata';
+import { DependencyEntry, DependencyGroup, DescriptionBlock, MetadataLink, runNames } from './version-metadata';
 
 /*
  * A gem version's facts as its page shows them (formats/rubygems.md R-GEMS-024, R-GEMS-025): the server's metadata of `kind: rubygems-gem`
  * (view.go of the format) read into the block of dependencies grouped by RubyGems' own types, the facts of **Package details** (the Ruby
- * and the RubyGems it requires, the RubyGems that built it, its platforms and those yanked alone) and the links (the homepage and the specification's `*_uri`
+ * and the RubyGems it requires, the RubyGems that built it, what builds its extensions, its platforms and those yanked alone) and the links (the homepage and the specification's `*_uri`
  * keys). A file's SHA-256 is a detail (R-UI-283): it stands with the version's files, never here.
  */
 
@@ -79,15 +80,17 @@ export function rubygemsYankedPlatforms(m: Record<string, unknown>): string[] {
 
 /**
  * The facts of **Package details**: the Ruby and the RubyGems the gem requires (absent where it runs on any), the RubyGems that built it,
- * the platforms it is listed for and those yanked alone; an absent one is left out.
+ * the files that build its native extensions (`runs`, Q-GEMS-8430), the platforms it is listed for and those yanked alone; an absent one is
+ * left out.
  */
-export function rubygemsFacts(m: Record<string, unknown>): [string, string][] {
+export function rubygemsFacts(m: Record<string, unknown>, runs?: PackageVersion['runs']): [string, string][] {
   if (!isGem(m)) return [];
   const g = rec(m['gem']);
   const entries: [string, string][] = [
     [$localize`:@@pkg.rubygems.required-ruby:Requires Ruby`, str(g['requiredRuby'])],
     [$localize`:@@pkg.rubygems.required-rubygems:Requires RubyGems`, str(g['requiredRubyGems'])],
     [$localize`:@@pkg.rubygems.built-with:Built with RubyGems`, str(g['rubygemsVersion'])],
+    [$localize`:@@pkg.rubygems.extensions:Native extension`, runNames(runs, 'extensions', 'extensions-fallback').join(', ')],
     [$localize`:@@pkg.rubygems.platforms:Platforms`, rubygemsPlatforms(m).join(', ')],
     [$localize`:@@pkg.rubygems.yanked-platforms:Yanked platforms`, rubygemsYankedPlatforms(m).join(', ')],
   ];

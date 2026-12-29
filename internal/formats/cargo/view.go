@@ -21,7 +21,7 @@ import (
 //	         homepage, documentation, repository); dependencies (each as the line names it: name, package of a renamed one, req, kind,
 //	         optional, defaultFeatures, features, target, registry), normal, build and dev alike; features (each name and what it
 //	         enables, by name); checksum (the line's cksum, a detail by R-UI-283); yankedUpstream (a remote's yank, which its upstream
-//	         made); readmeCut; whether there is a README; the content key (the checksum) and, for a remote's crate that was not read, incomplete
+//	         made); readmeCut; what a build of a dependent runs of it (runsOf); whether there is a README; the content key (the checksum) and, for a remote's crate that was not read, incomplete
 //	readme   + the README's text and its file's name
 
 // View is the format's part of the package screens.
@@ -182,6 +182,7 @@ func describe(r rows.ViewVersion, class formats.Class, want formats.ViewFields) 
 	// A remote's crate that was not read is described by its line alone: the README, the license and the rest are another copy's of the same
 	// checksum to give (ADR-805).
 	d.Incomplete = fx.Unread
+	d.Runs = runsOf(fx)
 	if r.Yanked && class == formats.Remote {
 		md[memberYankedUpstream] = true
 	}
@@ -193,6 +194,22 @@ func describe(r rows.ViewVersion, class formats.Class, want formats.ViewFields) 
 		d.Readme, d.ReadmeFile = string(r.Readme.Text), fx.ReadmeFile
 	}
 	return d
+}
+
+// runsOf is what a build of a project that depends on the crate runs of it (R-CARGO-023, Q-CARGO-8430): its build script and, for a
+// procedural macro, the crate itself. nil for a crate that was not read.
+func runsOf(fx rows.Facts) []formats.Run {
+	if fx.BuildScripts == nil {
+		return nil
+	}
+	runs := []formats.Run{}
+	if len(fx.BuildScripts) > 0 {
+		runs = append(runs, formats.Run{Kind: formats.RunBuildScript, Names: fx.BuildScripts})
+	}
+	if fx.ProcMacro {
+		runs = append(runs, formats.Run{Kind: formats.RunProcMacro})
+	}
+	return runs
 }
 
 // contentKey names a crate's content (formats.ViewData.ContentKey, R-CARGO-023): the SHA-256 of its .crate the line names, so a local

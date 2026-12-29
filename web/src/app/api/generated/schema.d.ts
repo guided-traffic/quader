@@ -22786,8 +22786,9 @@ export interface components {
             kind: components["schemas"]["PackageRunKind"];
             /**
              * @description The files, scripts or tools the kind is about, as the package writes them, which is text of a publisher: a NuGet package's
-             *     files (at most 20 a kind), a Debian package's maintainer scripts, a Hex package's build tools; for `source-install`,
-             *     `compiled code` where the install compiles the package's sources. Empty for a kind that names none.
+             *     files (at most 20 a kind), a Debian package's maintainer scripts, a Hex package's build tools, the files that build a gem's
+             *     extensions, a crate's build script; for `source-install`, `compiled code` where the install compiles the package's sources.
+             *     Empty for a kind that names none.
              */
             names: string[];
         };
@@ -22800,9 +22801,12 @@ export interface components {
          *     wheel fits (also of a remote repository that holds the source distribution alone, whose upstream may have a wheel). CRAN:
          *     `source-install`, a source package's R code. Composer: `plugin`, code that runs inside Composer in every project that allows it.
          *     Hex: `build-file`, the package's build file, where it is compiled. Conan: `recipe`, the Python file the client runs.
+         *     RubyGems: `extensions`, native extensions every install builds; `extensions-fallback`, extensions built where the version has no
+         *     ready-built gem for the machine (also of a remote repository, whose upstream may have one). Cargo: `build-script`, compiled and
+         *     run at every build of a project that depends on the crate; `proc-macro`, a crate that runs in the compiler of such a project.
          * @enum {string}
          */
-        PackageRunKind: "install-script" | "build-logic" | "analyzers" | "powershell-scripts" | "chocolatey-scripts" | "maintainer-scripts" | "source-only" | "source-fallback" | "source-install" | "plugin" | "build-file" | "recipe";
+        PackageRunKind: "install-script" | "build-logic" | "analyzers" | "powershell-scripts" | "chocolatey-scripts" | "maintainer-scripts" | "source-only" | "source-fallback" | "source-install" | "plugin" | "build-file" | "recipe" | "extensions" | "extensions-fallback" | "build-script" | "proc-macro";
         PackageReadme: {
             /**
              * @description The type of the source: `text/markdown` is rendered, `text/html` is an upstream's HTML (an Ansible role's README, R-ANS-039,

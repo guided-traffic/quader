@@ -28,10 +28,11 @@ var (
 // propUnread marks a remote's .crate that Quader did not read, with the code a publish of it is refused with (formats.PropertyUnread).
 const propUnread = "cargo." + formats.PropertyUnread
 
-// filledCrate is the payload of a fetched .crate's inspection: what its Cargo.toml says of the crate and its README, or the code of the
+// filledCrate is the payload of a fetched .crate's inspection: what its Cargo.toml says of the crate, what of it runs at a build, and its README, or the code of the
 // publish's refusal for one that is not read.
 type filledCrate struct {
 	about  crate.About
+	code   crate.Code
 	readme crate.Readme
 	unread string
 }
@@ -90,7 +91,7 @@ func readFilled(ctx context.Context, sp formats.Spooled, l untrusted.Limits, wan
 	}
 	defer func() { _ = again.Close() }()
 	readme, _, err := crate.ReadReadme(ctx, again, l, want, c.Manifest.About.Readme, maxReadme)
-	return &filledCrate{about: c.Manifest.About, readme: readme}, err
+	return &filledCrate{about: c.Manifest.About, code: c.Manifest.Code, readme: readme}, err
 }
 
 // filled is what the fill read of a .crate; one without a .crate read says nothing of it.
@@ -110,6 +111,7 @@ func (fc *filledCrate) facts(line rows.Facts) (facts []byte, readme rows.Readme,
 	line.Description, line.License, line.LicenseFile, line.Keywords = a.Description, a.License, a.LicenseFile, a.Keywords
 	line.Categories, line.Authors, line.Homepage = a.Categories, a.Authors, a.Homepage
 	line.Documentation, line.Repository = a.Documentation, a.Repository
+	line.BuildScripts, line.ProcMacro = fc.code.BuildScripts, fc.code.ProcMacro
 	if fc.readme.Text != "" {
 		readme = rows.Readme{Text: []byte(fc.readme.Text), Cut: fc.readme.Cut}
 		line.ReadmeFile = readmeFileOf(&fc.readme.File, readme)

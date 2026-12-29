@@ -286,7 +286,8 @@ Status: **Built** (GEMS-3: the reader, its bounds and the specification,
 upload read it, [push.go](../../../internal/formats/rubygems/push.go), [deploy.go](../../../internal/formats/rubygems/deploy.go), the kit's
 crafted gems; GEMS-6: the remote's fill, `InspectFill` of [hooks_remote.go](../../../internal/formats/rubygems/hooks_remote.go);
 SRF-GEMPLATFORM-1: what a remote's file is held to, unit `TestR_GEMS_004_ARemotesFileIsWhatItsNameSays`; SRF-GEMREFUSED-1: `!binary`
-keys, a nil address, the empty platform and one CR LF at the end, `real_forms_test.go` of `gemfile`).
+keys, a nil address, the empty platform and one CR LF at the end, `real_forms_test.go` of `gemfile`; SRF-INSTALLSCRIPTS-6: `extensions`,
+unit `TestR_GEMS_004_TheExtensionsOfASpecificationAreKept`).
 
 A `.gem` is read once, at its commit (a push, a deploy, an upload, a remote's fill), with R-ARCH-028's bounds:
 
@@ -308,8 +309,9 @@ A `.gem` is read once, at its commit (a push, a deploy, an upload, a remote's fi
   that may begin a node, refuses more than 100,000, and charges the tree's memory to the request's guard (Q-GEMS-34).
 - **What is kept** of the specification: `name`, `version`, `platform`, `summary`, `description`, `authors`, `email`, `homepage`,
   `licenses`, `metadata` (string to string, at most 64 pairs), `required_ruby_version`, `required_rubygems_version`, `date`, the runtime and
-  development dependencies with their requirements, `cert_chain`, `rubygems_version` and `specification_version`. These are the fields
-  `_dump` writes (R-GEMS-006) and the facts of the version's page (R-GEMS-024). A nil in the list `email` keeps its place, one in `authors`
+  development dependencies with their requirements, `cert_chain`, `rubygems_version`, `specification_version` and `extensions`. These are the fields
+  `_dump` writes (R-GEMS-006) and the facts of the version's page (R-GEMS-024). `extensions` that is no list of strings
+  is kept as not known and refuses no gem. A nil in the list `email` keeps its place, one in `authors`
   or `licenses` is left out, and one in `cert_chain` refuses the gem
   ([Q-GEMS-66](#q-gems-66--a-nil-among-the-e-mail-addresses-keeps-its-place)).
 - **The platform** is read as `Gem::Specification#platform=` reads it [V-doc]: the legacy
@@ -1154,6 +1156,9 @@ its file name's last part. **Nor does one name a file**: the file's `label` (R-A
 | `dependencies` | runtime and development, each with its requirement and, where not every file declares it, the platforms that do |
 | `platforms` | each file, by its platform: the platform, the size, SHA-256 (a detail, R-UI-283), the Ruby it requires, whether its push kept attestations, and `yanked` where it is yanked beside files that are not |
 
+**What an installation runs** ([api-and-ui.md](../api-and-ui.md) R-UI-221): the page says under the links that installing the version builds
+a native extension and names the files that build it, which stand in **Package details** too
+([Q-GEMS-8430](#q-gems-8430--the-page-says-by-the-specifications-that-an-installation-builds-an-extension)).
 
 - **New RubyGems repository** offers local, remote and virtual (R-UI-067). The remote's plain path is the key, **Upstream URL**
   (`https://rubygems.org/` in the field; **rubygems.org** as the one-click choice), **Authentication** at None and **Test connection** with
@@ -2498,6 +2503,32 @@ bytes alone, so what a file is has to stand in the gem [V-doc].
 reads 8 to 64 [V-doc], and every address read has 8.
 
 **Applied in the spec:** R-GEMS-003, R-GEMS-005, R-GEMS-009, R-GEMS-010, R-GEMS-011.
+
+### Q-GEMS-8430 · The page says by the specifications that an installation builds an extension
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-INSTALLSCRIPTS-6) — selected from the options below; it stands
+until the owner objects. **Built:** `runsOf` of
+[view.go](../../../internal/formats/rubygems/view.go). Tests: the kit's cases of
+[runs_test.go](../../../internal/formats/rubygems/runs_test.go), unit `TestR_GEMS_024_AStoredGemSaysWhatItsInstallationRuns`.
+
+Context: a specification lists under `extensions` the files that build the gem's native extension where it is installed
+[V-doc `ext/builder.rb`]. A version often has a gem that is already built for a platform and lists none beside the one that is built at the
+installation.
+
+| `extensions` of the version's files | Local | Remote |
+|---|---|---|
+| none in any | nothing | nothing |
+| in every file | `extensions` | `extensions-fallback`: the upstream may have a ready-built gem no client has asked for |
+| in some, or a file that was not read beside them | `extensions-fallback` | `extensions-fallback` |
+| none, and a file that was not read | not known | not known |
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The specification's list, with a sentence of its own for a version that also has other gems (chosen)** | Known for every gem from the document Quader reads; true on a machine that gets a ready-built gem | Two sentences |
+| (b) One sentence for both | One line of text | Tells the reader of a version with gems for their platform that it builds there |
+| (c) The files' text too, as Debian's scripts | Says more | They are sources among the gem's others, in the archive Quader does not unpack |
+
+**Choice:** (a). **Applied in the spec:** R-GEMS-004, R-GEMS-024.
 
 ### Q-GEMS-12790 · The connection test asks the index host in a stage of its own
 

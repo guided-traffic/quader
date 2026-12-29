@@ -167,7 +167,7 @@ func conformance() formattest.Fixture {
 				{Range: "~>1.2", Version: "1.2.0", Want: formats.RangeUnknown},
 				{Range: "^1", Version: "v1.0.0", Want: formats.RangeUnknown},
 			},
-			RunsNothing: "not read yet (SRF-INSTALLSCRIPTS-6)",
+			Runs: runCases(),
 			Seed: func(h *formattest.Host) error {
 				for _, v := range versions {
 					if err := published(cargotest.Spec{Name: "Acme_Core", Version: v})(h); err != nil {

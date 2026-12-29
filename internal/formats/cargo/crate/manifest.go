@@ -20,6 +20,8 @@ type Manifest struct {
 	Features map[string][]string
 	// About is what [package] says of the crate for its page.
 	About About
+	// Code is what of the crate runs at the build of a project that depends on it.
+	Code Code
 }
 
 // Table is one table of dependencies: [dependencies], [dev-dependencies] or [build-dependencies], of the crate or of one target.
@@ -66,7 +68,7 @@ func ParseManifest(data []byte) (Manifest, error) {
 	var r reader
 	p := r.table(doc, "package")
 	m := Manifest{Name: r.text(p, "name"), Version: r.text(p, "version"), Links: r.text(p, "links"), RustVersion: r.text(p, "rust-version")}
-	m.About = about(p)
+	m.About, m.Code = about(p), codeOf(doc, p)
 	m.Tables = r.tables(doc, "")
 	targets := r.table(doc, "target")
 	for _, target := range slices.Sorted(maps.Keys(targets)) {

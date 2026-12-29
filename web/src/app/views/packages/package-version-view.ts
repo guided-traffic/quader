@@ -926,7 +926,7 @@ export class PackageVersionView {
       case 'composer':
         return [];
       case 'rubygems':
-        return rubygemsFacts(d.metadata);
+        return rubygemsFacts(d.metadata, d.runs);
       case 'pub':
         return pubFacts(d.metadata);
       case 'conda':
@@ -1280,7 +1280,7 @@ export class PackageVersionView {
    * library it links, its authors and categories, and the `.crate`'s SHA-256, a detail with its copy action (R-UI-283); its dependencies
    * are the block of dependencies.
    */
-  protected readonly crate = computed(() => (this.format() === 'cargo' ? cargoCrate(this.metadata()) : null));
+  protected readonly crate = computed(() => (this.format() === 'cargo' ? cargoCrate(this.metadata(), this.detail()?.runs) : null));
   protected readonly crateFeatures = computed(() => (this.format() === 'cargo' ? cargoFeatures(this.metadata()) : []));
   protected readonly copyCrateChecksum = $localize`:@@pkg.cargo.copy-checksum:Copy the checksum`;
   /**
