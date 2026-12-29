@@ -136,12 +136,15 @@ func (n nameServers) indexer(r repository.Repository) formats.NameIndexer {
 
 // besidePackages is ServesName for a format whose indexes stand beside the packages (R-REPO-048, ADR-945): the rows decide once every
 // index set the publish has to have read is stored, or is one the upstream lacks. The upstream is asked at most once, for the sets that are
-// neither, and then the rows are read once more: a set that is still unread then, or a scope unread for another reason, is undetermined
-// at once, since no fill is queued that a wait could see end. The sets are read before the rows, so that a set another publish stores
-// between the two reads is one the rows are read for.
+// neither, and then sets and rows are read once more: a set that is still unread then, or a scope unread for another reason, is
+// undetermined at once, since no fill is queued that a wait could see end.
+//
+// "Not served" is answered only on a reading that stayed the same. The sets are read before the rows, so that a set another publish stores
+// between the two reads is one the rows are read again for; and once more after the rows where every set they lack is one the upstream
+// lacks, so that a set that was stored or removed meanwhile is seen. A difference is read again once, and is undetermined after that.
 func (n nameServers) besidePackages(ctx context.Context, ns formats.NameServer, ix formats.NameIndexer, x virtual.Exposure, q formats.NameQuery, end time.Time,
 ) (virtual.ProbeResult, error) {
-	open := virtual.ProbeResult{Outcome: virtual.Undetermined, RetryAfter: nameServersRetry}
+	open, not := virtual.ProbeResult{Outcome: virtual.Undetermined, RetryAfter: nameServersRetry}, virtual.ProbeResult{Outcome: virtual.NotServed}
 	absent := map[setKey]bool{}
 	for again := false; ; again = true {
 		sets, err := ix.NameIndexes(ctx, n.h, q)
@@ -154,17 +157,24 @@ func (n nameServers) besidePackages(ctx context.Context, ns formats.NameServer, 
 			return open, err
 		case served:
 			return virtual.ProbeResult{Outcome: virtual.Served}, nil
-		case known:
-			return virtual.ProbeResult{Outcome: virtual.NotServed}, nil
+		case known && len(sets) == 0:
+			return not, nil
 		}
 		left := n.upstream.unsettled(x.Remote, sets, absent)
-		switch {
-		case len(sets) > 0 && len(left) == 0:
-			return virtual.ProbeResult{Outcome: virtual.NotServed}, nil // what is unread the upstream does not have
-		case again:
+		if !known && len(sets) > 0 && len(left) == 0 { // what is unread the upstream does not have
+			after, err := ix.NameIndexes(ctx, n.h, q)
+			if err != nil {
+				return open, err
+			}
+			if sameSets(x.Remote, sets, after) {
+				return not, nil
+			}
+		}
+		if again {
 			return open, nil
-		case len(sets) == 0:
-			continue
+		}
+		if known || len(left) == 0 {
+			continue // what is stored changed while it was read, or the scope is unread for another reason
 		}
 		if pr, err := n.upstream.ask(ctx, x, q.Name, left, end, absent); err != nil || pr.Outcome != virtual.Served {
 			return pr, err

@@ -17709,8 +17709,10 @@ upstream again for a directory it lacks at every first publish, and polled the r
 
 - `NameIndexes(ctx, h, q)` answers every index set the publish has to have read and of which the remote stores none; `ServesName` answers
   unknown while it names one.
-- The host reads the sets and the rows, asks the upstream once for the sets that are left, four at a time within the check's 10 s, and reads
-  both once more. What is unread then is undetermined at once.
+- The host reads the sets, then the rows, asks the upstream once for the sets that are left, four at a time within the check's 10 s, and
+  reads both once more. What is unread then is undetermined at once. It answers "not served" only on a reading that stayed the same: where
+  every unread set is one the upstream lacks, or the format answers although a set was named before its rows were read, the sets are read
+  once more after the rows; a difference is read again once and is undetermined after that.
 - A set the upstream lacks is noted by the replica for the remote's `notFoundTtlSeconds`, a set that could not be settled for the time its
   answer named (Q-REPO-8240), and publishes that need one set at the same time share its requests.
 - Whether the remote delivers the name is decided first and apart, so the probe of a set names no package and its answer holds for every name.

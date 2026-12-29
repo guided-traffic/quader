@@ -143,6 +143,23 @@ func (a *nameIndexes) unsettled(r repository.Repository, sets [][]formats.Path, 
 	return out
 }
 
+// sameSets says that two reads of what r stores none of named the same sets, in whatever order; no two sets share a first path.
+func sameSets(r repository.Repository, a, b [][]formats.Path) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	named := make(map[setKey]bool, len(a))
+	for _, set := range a {
+		named[keyOfSet(r, set)] = true
+	}
+	for _, set := range b {
+		if !named[keyOfSet(r, set)] {
+			return false
+		}
+	}
+	return true
+}
+
 // ask asks the upstream of a remote member for index sets the remote stores none of, for a publish of name (R-REPO-048). A name the
 // member's delivery rules do not deliver is NotServed and asks nobody. Else each set is asked once, those of questions that run at the
 // same time together, and what the upstream lacks is added to absent. Served says that every set is settled, not that one lists the

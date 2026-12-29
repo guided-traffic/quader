@@ -10,6 +10,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/virtual"
 )
 
@@ -196,4 +197,89 @@ func TestR_REPO_048_ASetThatWasNotSettledIsHeld(t *testing.T) {
 			t.Errorf("%d fetches, want one", len(u.fetched))
 		}
 	})
+}
+
+// changingNames is a format whose stored indexes change while the check reads them: sets and rows are the answers to its reads in turn,
+// the last one for every further read.
+type changingNames struct {
+	sets               [][]string // the directories of which no index is stored
+	rows               []rowsAnswer
+	setsErr            int // the read of the sets that fails, 0 for none
+	setsRead, rowsRead int
+}
+
+type rowsAnswer struct{ served, known bool }
+
+func (c *changingNames) NameIndexes(context.Context, formats.Host, formats.NameQuery) ([][]formats.Path, error) {
+	c.setsRead++
+	if c.setsRead == c.setsErr {
+		return nil, errors.New("the rows do not read")
+	}
+	var out [][]formats.Path
+	for _, d := range c.sets[min(c.setsRead, len(c.sets))-1] {
+		out = append(out, []formats.Path{{Path: d + "/v2"}, {Path: d + "/v3"}})
+	}
+	return out, nil
+}
+
+func (c *changingNames) ServesName(context.Context, formats.Host, formats.NameQuery) (served, known bool, err error) {
+	c.rowsRead++
+	a := c.rows[min(c.rowsRead, len(c.rows))-1]
+	return a.served, a.known, nil
+}
+
+// TestR_REPO_048_NotServedNeedsAReadingThatStayedTheSame: the check answers "not served" only where the index sets a format names were the
+// same before and after its rows were read; a difference is read again once and is undetermined after that, without a request
+// (R-REPO-048, ADR-945). Microseconds, no data.
+func TestR_REPO_048_NotServedNeedsAReadingThatStayedTheSame(t *testing.T) {
+	const served, not, open = virtual.Served, virtual.NotServed, virtual.Undetermined
+	unread, lists, listsNot := rowsAnswer{}, rowsAnswer{served: true, known: true}, rowsAnswer{known: true}
+	for name, c := range map[string]struct {
+		format     *changingNames
+		absent     []string // the directories noted as ones the upstream lacks
+		want       virtual.ProbeOutcome
+		fails      bool
+		sets, rows int
+	}{
+		"a set that is gone when the rows are read": {
+			format: &changingNames{sets: [][]string{{"b"}, {"a", "b"}}, rows: []rowsAnswer{unread}}, absent: []string{"b"}, want: open, sets: 3, rows: 2,
+		},
+		"a set stored once the rows were read": {
+			format: &changingNames{sets: [][]string{{"a"}, {}}, rows: []rowsAnswer{unread, lists}}, absent: []string{"a"}, want: served, sets: 3, rows: 2,
+		},
+		"nothing changes": {
+			format: &changingNames{sets: [][]string{{"a", "b"}, {"b", "a"}}, rows: []rowsAnswer{unread}}, absent: []string{"a", "b"}, want: not, sets: 2, rows: 1,
+		},
+		"a set stored while a format reads its rows first": {
+			format: &changingNames{sets: [][]string{{"a"}, {}}, rows: []rowsAnswer{listsNot, lists}}, want: served, sets: 2, rows: 2,
+		},
+		"a format that answers though it names a set": {
+			format: &changingNames{sets: [][]string{{"a"}}, rows: []rowsAnswer{listsNot}}, want: open, sets: 2, rows: 2,
+		},
+		"the sets do not read": {
+			format: &changingNames{sets: [][]string{{"a"}}, rows: []rowsAnswer{unread}, setsErr: 1}, want: open, fails: true, sets: 1, rows: 0,
+		},
+		"the sets do not read after the rows": {
+			format: &changingNames{sets: [][]string{{"a"}}, rows: []rowsAnswer{unread}, setsErr: 2}, absent: []string{"a"}, want: open, fails: true, sets: 2, rows: 1,
+		},
+		"every read of the sets differs": {
+			format: &changingNames{sets: [][]string{{"a"}, {"b"}, {"c"}, {"d"}}, rows: []rowsAnswer{unread}}, absent: []string{"a", "b", "c", "d"}, want: open, sets: 4, rows: 2,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			u := &dirUpstream{s: &dirNameServer{}}
+			n, x := dirServers(t, u, nil), dirExposure(t, 1, 600)
+			n.of, n.indexes = func(formats.ID) formats.NameServer { return c.format }, func(formats.ID) formats.NameIndexer { return c.format }
+			for _, d := range c.absent {
+				n.upstream.absent.Set(keyOfSet(x.Remote, []formats.Path{{Path: d + "/v2"}}), time.Now().Add(time.Minute))
+			}
+			pr, err := n.ServesName(t.Context(), virtual.Caller{Publish: "a"}, x, "mine", time.Time{})
+			if (err != nil) != c.fails || pr.Outcome != c.want || c.want == open && pr.RetryAfter != nameServersRetry {
+				t.Errorf("%+v %v, want %v, an error %v", pr, err, c.want, c.fails)
+			}
+			if c.format.setsRead != c.sets || c.format.rowsRead != c.rows || len(u.probed) != 0 {
+				t.Errorf("%d reads of the sets, %d of the rows and the requests %v, want %d, %d and none", c.format.setsRead, c.format.rowsRead, u.paths(), c.sets, c.rows)
+			}
+		})
+	}
 }
