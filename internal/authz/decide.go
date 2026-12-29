@@ -685,28 +685,44 @@ func (e *Engine) evaluateWith(idx *Index, sub Subject, st *evalState, c Coordina
 // member addressed through it (a Debian index's gate) is refused as at the gate. A repository reached without a nested virtual
 // repository, or not reached at all, is decided as before.
 func (e *Engine) nestedGateRefuses(idx *Index, st *evalState, sub Subject, c Coordinate, epoch int64) (Decision, bool) {
-	if c.Addressed.IsZero() || c.Addressed == c.Repository {
+	n, shut := e.nestedGateShut(idx, st, c.Addressed, c.Repository, c.Kind)
+	if !shut {
 		return Decision{}, false
 	}
-	v := idx.repo(c.Addressed)
-	if v == nil || len(v.chains) == 0 {
-		return Decision{}, false
+	if n != nil {
+		st.trace.gate(ResultDeny, ReasonVirtualGate)
 	}
-	for _, k := range v.chains[c.Repository] {
+	return e.refusal(sub, c, n, ReasonVirtualGate, Read, epoch), true
+}
+
+// nestedGateShut reports whether the gate of a nested virtual repository on the path from the addressed one to the repository key
+// refuses a read of the kind, and the first that does (nil for one the index does not know). The question names no package, version or
+// path, so for one subject the answer is the same for every row of the repository: a read scope states it once (ReadScopeOn, CompileRows).
+func (e *Engine) nestedGateShut(idx *Index, st *evalState, addressed, key qname.Repo, kind RequestKind) (*repoInfo, bool) {
+	if addressed.IsZero() || addressed == key {
+		return nil, false
+	}
+	v := idx.repo(addressed)
+	if v == nil {
+		return nil, false
+	}
+	for _, k := range v.chains[key] {
 		n := idx.repo(k)
 		if n == nil {
-			return e.refusal(sub, c, nil, ReasonVirtualGate, Read, epoch), true
+			return nil, true
 		}
 		st.trace.mute(true)
-		ok, _, _ := e.allowedAction(st, Read, n, Coordinate{Repository: k, Addressed: c.Addressed, Kind: c.Kind})
+		ok, _, _ := e.allowedAction(st, Read, n, Coordinate{Repository: k, Addressed: addressed, Kind: kind})
 		st.trace.mute(false)
 		if !ok {
-			st.trace.gate(ResultDeny, ReasonVirtualGate)
-			return e.refusal(sub, c, n, ReasonVirtualGate, Read, epoch), true
+			return n, true
 		}
 	}
-	return Decision{}, false
+	return nil, false
 }
+
+// fixedSubject reports whether a fixed rule decides the subject alone (decideFixed): no gate, level, scope or grant is asked for it.
+func fixedSubject(sub Subject) bool { return isSystem(sub) || isCertificate(sub) || isLink(sub) }
 
 // decideFixed decides a subject that a fixed rule decides alone, and reports false for every other subject: a system subject by its
 // rule and nothing else, no exposure, level, scope or grant (system.go); the certificate subject (certificate.go) and the link subject

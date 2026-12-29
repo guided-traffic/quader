@@ -19091,10 +19091,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTHZ
 
-212 questions on [spec/authorization.md](spec/authorization.md).
+213 questions on [spec/authorization.md](spec/authorization.md).
 
 <details>
-<summary>Q-AUTHZ: 212 questions</summary>
+<summary>Q-AUTHZ: 213 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19310,6 +19310,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-9100](spec/authorization.md#q-authz-9100--an-owners-id-display-name-and-avatar-are-told-to-whom-a-project-names-its-people) | An owner's ID, display name and avatar are told to whom a project names its people | Decided by the development agent on 2026-12-28 (package GAP-69) | (a) `id`, `displayName` and `avatarUrl` by the rule of [Q-AUTHZ-470](spec/authorization.md#q-authz-470--a-project-names-its-people-to-an-internal-caller-and-to-its-members) | — |
 | [Q-AUTHZ-9160](spec/authorization.md#q-authz-9160--a-lowered-default-level-and-a-restricted-level-are-journaled-and-replayed) | A lowered default level and a restricted level are journaled and replayed | Decided by the development agent on 2026-12-28 (package GAP-1b) | (a) An entry only for what narrows, replayed onto the restored settings | — |
 | [Q-AUTHZ-17000](spec/authorization.md#q-authz-17000--a-ci-mapping-is-an-owner-through-the-ci-projects-its-jobs-can-come-from) | A CI mapping is an owner through the CI projects its jobs can come from | Decided by the development agent on 2026-12-28 (package GAP-66) | (a) `owner` for the mapping with the CI projects named beside it, where the mapping's condition can admit them | — |
+| [Q-AUTHZ-25210](spec/authorization.md#q-authz-25210--a-read-scope-states-the-gate-of-every-nested-virtual-repository) | A read scope states the gate of every nested virtual repository | Decided by the development agent on 2026-12-28 | (a) The shape and the compiled rows state the gate: a shut one is `ReadNone` and "no row" | — |
 
 </details>
 

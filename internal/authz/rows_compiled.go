@@ -12,7 +12,8 @@ import (
 // The row decision of a listing compiled into data a statement applies (api-and-ui.md R-API-029, Q-API-165, H-299): the database
 // returns only the versions the caller may read, so the time of a listing does not grow with the versions the caller cannot read and
 // no bound refuses a reader of a large repository. CompileRows states, for one repository, what readScope.MayRead decides of every
-// stored name and version, as evaluateWith decides a package-level read: the distribution of a Bastion, the endpoint's exposure, the
+// stored name and version, as evaluateWith decides a package-level read: the distribution of a Bastion, the gate of every nested
+// virtual repository between the addressed one and the repository (a shut gate is "no row", Q-AUTHZ-25210), the endpoint's exposure, the
 // level, content:bypass, content:metadata-read, the grants, the role, the repository's account and the token scope, each pattern by
 // repository.Regexp. What it cannot state exactly it leaves to MayRead (ok false): a fixed subject (system, certificate, link), a CI
 // subject, an exposure rule with a version range or without pre-releases on a format with the versions dimension (the format's version
@@ -66,8 +67,10 @@ func (s *readScope) CompileRows(key qname.Repo) (rowfilter.Repo, bool) {
 		return rowfilter.Repo{}, false
 	case sub.Bastion != "" && (!s.idx.distributes(sub.Bastion, key) || (!s.addressed.IsZero() && !s.idx.distributes(sub.Bastion, s.addressed))):
 		return rowfilter.None(), true
-	case isSystem(sub) || isCertificate(sub) || isLink(sub) || s.st.isCI:
+	case fixedSubject(sub) || s.st.isCI:
 		return rowfilter.Repo{}, false
+	case s.nestedGateShut(key):
+		return rowfilter.None(), true
 	}
 	c := rowCompiler{s: s, r: r}
 	ceiling, ok := c.ceiling()

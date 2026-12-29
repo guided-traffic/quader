@@ -138,7 +138,9 @@ Subject (who, groups, credential scope, MinEpoch)  +  Coordinate (repository, pa
   before the grants; an artifact, a write and a coordinate without a kind fall through to the grants. The gate of a virtual
   repository is decided with the request's kind for the same reason. `evalState.metadata` carries the capability; the read
   scope of a listing (`readShape` in [visible.go](../../internal/authz/visible.go)) treats it like `content:bypass` for
-  listing, and `MayRead` decides its rows as metadata reads.
+  listing, and `MayRead` decides its rows as metadata reads. `nestedGateShut` is the one question a single read
+  (`nestedGateRefuses`) and a read scope (its shape and its compiled rows) ask about the gates of nested virtual repositories
+  (Q-AUTHZ-25210).
 - **Token scope** (`scopeAdmits`): `inherit` admits everything; otherwise an element must match the repository selectors
   (key, key pattern, class, format filter), the package and path patterns, and list the action. A malformed element admits
   nothing. A scope never grants: `granted` is evaluated first, so `deny.scope` is reported only when a grant exists.

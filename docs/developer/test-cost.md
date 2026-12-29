@@ -8948,3 +8948,15 @@ machine (`darwin/arm64`) with other work running beside it [V].
 | Renders | two states of `admin-endpoint-rule-new`, and its German pass | 8.5 s the whole screen in English, 21 s in German | two answers made in the browser | `ui-layout`: less than those times, in one of its parts |
 
 No integration test, no client and no end-to-end case. With 25 formats nothing grows: OCI alone has names with two spellings.
+
+## 469. What the gate of a nested virtual repository in a read scope adds (Q-AUTHZ-25210, 2026-12-29)
+
+A listing's read scope states the gates of nested virtual repositories (authorization.md Q-AUTHZ-25210). Measured on the development
+machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/authz` | a third run in `TestR_API_029_ReadScopeAgreesWithTheDecisionPoint`: seven subjects, three endpoints, four addressed repositories, three keys | under 0.01 s | none | none measurable |
+| Unit, `internal/authz` | `TestR_AUTHZ_009_AReadScopeStatesTheNestedGateOnlyWhereItIsAsked` | under 0.01 s | none | none measurable |
+
+No integration test, no client and no end-to-end case. With 25 formats nothing grows: the decision is the same for every format.

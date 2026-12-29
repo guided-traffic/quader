@@ -187,7 +187,9 @@ To keep a bad version from callers, an operator uses what decides a version: a t
   (`TestR_API_029_ReadScopeAgreesWithTheDecisionPoint`). On an endpoint with exposure rules a repository is never classified as read whole.
   A listing that belongs to a request through a virtual repository (NuGet's merged search) names the addressed repository, and every row
   is decided as a read through it: the exposure of the virtual repository and the lift of a token scope that names it apply, and a
-  repository it does not reach reads as nothing (Q-AUTHZ-168, `TestR_AUTHZ_009_AReadScopeThroughAVirtualRepositoryAgreesWithTheDecisionPoint`).
+  repository it does not reach reads as nothing, and so does a member whose first place in the resolution order lies in a nested virtual
+  repository the caller may not read (Q-AUTHZ-168, [Q-AUTHZ-25210](../spec/authorization.md#q-authz-25210--a-read-scope-states-the-gate-of-every-nested-virtual-repository),
+  `TestR_AUTHZ_009_AReadScopeThroughAVirtualRepositoryAgreesWithTheDecisionPoint`).
 - A document filtered by the names a caller reads (a Conda remote's indexes) is kept for the callers of one read set only: its key carries
   the fingerprint of the caller's compiled decision on the repository, and the evaluation of that same decision filters the document. Two
   callers share it only when their own renders would give the same bytes. The fingerprint is made at each request from the subject and the

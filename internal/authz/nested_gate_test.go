@@ -1,6 +1,10 @@
 package authz
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/qname"
+)
 
 // TestR_AUTHZ_009_ANestedVirtualRepositoryAppliesItsGate: rule 2 of R-AUTHZ-009, "nested virtual repositories apply rule 1 at each
 // level" (repositories-and-proxy.md R-REPO-018): a member reached through npm-team is consulted through npm-all only when the subject
@@ -72,4 +76,44 @@ func TestR_AUTHZ_009_TheReachThroughNestedVirtualRepositoriesIsComputedOnce(t *t
 			t.Errorf("npm-all reaches %s: %v, want %v", key, got, want)
 		}
 	}
+}
+
+// TestR_AUTHZ_009_AReadScopeStatesTheNestedGateOnlyWhereItIsAsked: the shape of a member whose rows are decided one by one is none
+// through the virtual repository that reaches it through a nested one the subject may not read, and rows where the member is addressed. A
+// subject that a fixed rule decides (R-AUTHZ-002) meets no gate, so its read scope keeps the shape of its rule there and leaves the rows
+// to Go.
+func TestR_AUTHZ_009_AReadScopeStatesTheNestedGateOnlyWhereItIsAsked(t *testing.T) {
+	scopeOf := func(t *testing.T, e *Engine, sub Subject, addressed string, key qname.Repo) ReadScope {
+		t.Helper()
+		idx, err := e.Begin(t.Context(), sub)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rs, err := e.ReadScopeOn(t.Context(), idx, sub, qr(addressed), []qname.Repo{key})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rs
+	}
+	t.Run("a reader of some names of the member", func(t *testing.T) {
+		e := newTestEngine(t, nestedRowsFixture(), nil)
+		for addressed, want := range map[string]ReadShape{"outer": ReadNone, "npm-x": ReadRows} {
+			if got := scopeOf(t, e, bobSub, addressed, qr("npm-x")).Shape(qr("npm-x")); got != want {
+				t.Errorf("npm-x through %s: shape %v, want %v", addressed, got, want)
+			}
+		}
+	})
+	t.Run("a subject that a fixed rule decides", func(t *testing.T) {
+		f := certificateFixture("internal", true).
+			repo("inner", "virtual", "clamav", `{"virtual":{"members":["clamav"]}}`).
+			repo("outer", "virtual", "clamav", `{"virtual":{"members":["inner"]}}`)
+		e := newTestEngine(t, f, func(o *Options) { o.Formats = certificateRegistry() })
+		rs := scopeOf(t, e, certSub("default"), "outer", upClamav)
+		if rs.Shape(upClamav) != ReadAll || !rs.MayRead(upClamav, "daily", "") {
+			t.Errorf("shape %v, MayRead %v: want the certificate subject's rule", rs.Shape(upClamav), rs.MayRead(upClamav, "daily", ""))
+		}
+		if _, ok := rs.(RowCompiler).CompileRows(upClamav); ok {
+			t.Error("the rows of a subject that a fixed rule decides were compiled")
+		}
+	})
 }

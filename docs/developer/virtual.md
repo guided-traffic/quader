@@ -103,7 +103,9 @@ flowchart LR
   chain --> route["routeOf: chainAdmits, chainPinsOut, remoteRefused"]
   chain --> keeps["keptFromMember: exclude patterns, pin rules"]
   chain --> fmt["npm and NuGet search: patterns on the chain"]
-  idx["authz linkChains"] --> gate["nestedGateRefuses: read on each nested repository"]
+  idx["authz linkChains"] --> gate["nestedGateShut: read on each nested repository"]
+  gate --> one["nestedGateRefuses: a single read"]
+  gate --> list["ReadScopeOn, CompileRows: a listing"]
   idx --> reach["reaches: below, computed once"]
 ```
 
@@ -382,7 +384,7 @@ last transaction notifies `claims` when the repository had any, so every replica
 | [virtual/nested_test.go](../../test/integration/virtual/nested_test.go) | the integration area `virtual`, about 0.8 s, up to six repositories and one published version of a few hundred bytes: R-REPO-018's two acceptance cases, `effectiveMembers` with the chain, `virtual_cycle` at its member, two concurrent saves of two replicas held behind the lock that together close a cycle, exactly one committed; the inner repository's exclude pattern and pin rule through the outer one, and a version reached through it served merged |
 | [virtual/shadowing_delete_test.go](../../test/integration/virtual/shadowing_delete_test.go) | the area `virtual`, about 0.5 s each, up to seven repositories and one-version names: the shadowing check of a delete (Q-REPO-530); the delete of a virtual repository that another lists: refused by name, detached from its list and pin rule, its members' claims asked about |
 | [routing_nested_test.go](../../internal/repository/routing_nested_test.go) | the routing and `KeepsAway` through a nested virtual repository (Q-REPO-588) on the in-memory snapshot, microseconds: the effective order, the inner patterns and pins, outer pins naming the nested repository or a member below, a disabled nested repository not expanded, claims, the remote refusal |
-| [nested_gate_test.go](../../internal/authz/nested_gate_test.go), [e13_test.go](../../test/integration/authz/e13_test.go) | the gate at each level (R-AUTHZ-009 rule 2) and the reach computed once, in memory; the same gate against PostgreSQL in the area `authz` (about 2 s for the whole test) |
+| [nested_gate_test.go](../../internal/authz/nested_gate_test.go), [e13_test.go](../../test/integration/authz/e13_test.go) | the gate at each level (R-AUTHZ-009 rule 2), the fixed rule that meets none in a read scope and the reach computed once, in memory; the same gate against PostgreSQL in the area `authz` (about 2 s for the whole test) |
 | [postgres/nested_virtual_test.go](../../test/integration/postgres/nested_virtual_test.go) | the recursive queries of R-REPO-018's Built line against a nested fixture in one rolled-back transaction, about 1.6 s, no content |
 | [formattest/checks_nested.go](../../internal/formats/formattest/checks_nested.go) | check 5's nested case, every format with a virtual adapter: the flat member list and the same merged answer through a nested repository, milliseconds a format |
 | [virtual_test.go](../../test/integration/repository/virtual_test.go) | members and deploy target against PostgreSQL, order change on two replicas within 2 s without Valkey, detach, pin rules, warnings |
@@ -559,7 +561,7 @@ A format whose request is not a document of one package (NuGet's search, R-NUGET
 |---|---|---|
 | `Plan(rq, path, info)` | the members that take part for this caller, in resolution order, each with tier, position and `MayFill`; `Admitted` false when the virtual repository's patterns refuse the request; of a remote addressed directly itself, and no member where a global claim covers the name (Q-ANS-1360) | `Resolver.Plan`: the route, then the per-member read and populate check; `planRemote` of the bridge, `Resolver.RemoteRefused` |
 | `KeepsAway(rq, member, term)` | whether a claim, pin rule or exclude pattern keeps the term, or the stem of a prefix pattern, away from the member (R-NUGET-016, Q-NUGET-17) | `Router.KeepsAway`, [withheld.go](../../internal/repository/withheld.go): the claim index and the compiled patterns, no query; a pin rule or a claim counts whether or not a pattern refuses the name as well |
-| `ReadScope(rq, repos)` | the unaudited read scope of the caller for a listing: `ReadAll`, `ReadRows` (ask `MayRead` per package) or `ReadNone`, each row decided as a read through `rq.Addressed()`, so the virtual repository's exposure and the lift of a scope that names it apply; a key it does not reach is `ReadNone` (Q-AUTHZ-168); `ReadSet` is the caller's read of one repository as a value with a fingerprint, for a filtered document that is kept (Q-ARCH-80570) | `authz.ReadScoper` (`NewResolver` takes it) |
+| `ReadScope(rq, repos)` | the unaudited read scope of the caller for a listing: `ReadAll`, `ReadRows` (ask `MayRead` per package) or `ReadNone`, each row decided as a read through `rq.Addressed()`, so the virtual repository's exposure and the lift of a scope that names it apply; a key it does not reach, or whose first place in the resolution order lies in a nested virtual repository the caller may not read, is `ReadNone` (Q-AUTHZ-168, Q-AUTHZ-25210); `ReadSet` is the caller's read of one repository as a value with a fingerprint, for a filtered document that is kept (Q-ARCH-80570) | `authz.ReadScoper` (`NewResolver` takes it) |
 
 One exact name is asked of [searchguard.go](../../internal/formats/searchguard/searchguard.go), never of `KeepsAway`, which also holds a protected prefix's stem (Q-CUR-2660):
 

@@ -1787,7 +1787,7 @@ stored copy, in the repository that holds it. A remote repository's files are fo
 | `pathGlob` | Glob over the path, case-sensitive: `*` within a segment, `**` across segments, `?` one character; at most 1024 bytes and 32 star wildcards (`**/`, `**` and `*` count one each), above that `422 validation_failed` with `invalid_value` ([Q-API-631](#q-api-631--a-path-glob-holds-at-most-32-star-wildcards)) |
 | `checksum` | Hexadecimal of 32 (MD5), 40 (SHA-1), 64 (SHA-256) or 128 (SHA-512) characters in either case, `sha256:<hex>`, or an npm integrity `sha512-<base64>` or `sha1-<base64>` |
 | `property` | `key=value`, repeated, at most 10 distinct pairs: a file whose properties (R-STOR-020) hold every pair, the value matched exactly; cut at the first `=`, never split at a comma ([Q-API-559](#q-api-559--a-property-selects-files-by-itself-every-pair-exactly)) |
-| `repository`, `class`, `format` | Restrict the scope; `repository` takes the qualified name `<projectKey>/<repoKey>`, repeated; a virtual repository stands for its members, each file decided as a read through it and shown under the member that holds it; `class` is `local` or `remote` |
+| `repository`, `class`, `format` | Restrict the scope; `repository` takes the qualified name `<projectKey>/<repoKey>`, repeated; a virtual repository stands for its members, each file decided as a read through it, the gates of its nested virtual repositories included ([Q-AUTHZ-25210](authorization.md#q-authz-25210--a-read-scope-states-the-gate-of-every-nested-virtual-repository)), and shown under the member that holds it; `class` is `local` or `remote` |
 | `project` | Restrict the scope to the repositories of one project |
 | `createdFrom`, `createdTo`, `modifiedFrom`, `modifiedTo`, `lastDownloadedFrom`, `lastDownloadedTo` | Date ranges (R-API-011), `[from, to)`; a file never downloaded has no last download |
 | `notDownloadedSince` | Never downloaded, or last downloaded before this time |
@@ -1987,7 +1987,11 @@ remain as their owners define them.)
   count (Q-API-165): a caller who may read only some versions of a package sees a `versionCount`,
   `downloadCount`, `createdAt`, `updatedAt`, `repositories` and `latestVersion` computed from those, in the list, in
   the package summary and in the version list. The patterns of the caller's grants, token scope and endpoint and the
-  repository's own are compiled into the statements, which return only what the caller may read (Q-API-489). Where the
+  repository's own are compiled into the statements, which return only what the caller may read (Q-API-489). A listing that belongs to
+  a request through a virtual repository (a format's search through it, the file search of R-API-028) shows nothing of a member whose
+  first place in the resolution order lies in a nested virtual repository the caller may not read
+  ([Q-AUTHZ-25210](authorization.md#q-authz-25210--a-read-scope-states-the-gate-of-every-nested-virtual-repository)); the package list
+  decides each member on its own. Where the
   decision point decides versions one by one in Go instead (an exposure rule with a version range or without pre-releases on a
   format with the versions dimension, R-EP-012 Q-EP-117, a CI token), a request that would need more than 200 000 of them answers `422` and asks for a narrower filter; it never
   answers a partial set. On an
@@ -36075,6 +36079,7 @@ large remote got `400`, and the time of a list grew with the versions it could n
 | An exposure rule with a version range, or one that does not admit pre-releases | Go, with the bound: the format's version order decides them |
 | A repository's include/exclude patterns whose subject is the path | Go, with the bound |
 | Levels, `content:bypass`, `content:metadata-read`, a role, a repository's account, the distribution of a Bastion | Decided per repository, compiled as alternatives without patterns |
+| The gate of every nested virtual repository between the addressed one and the repository | Decided per repository; a shut gate is "no row" ([Q-AUTHZ-25210](authorization.md#q-authz-25210--a-read-scope-states-the-gate-of-every-nested-virtual-repository)) |
 | A CI token, the system, certificate and link subjects | Go, with the bound |
 
 `TestR_API_029_ReadScopeAgreesWithTheDecisionPoint` checks the compiled form against `DecideOn` over every form above and writes the filters

@@ -1320,6 +1320,8 @@ Priority: **MVP** · Covers: IAM-024, PKG-NPM-042, PKG-NPM-045, PKG-NUGET-027
    path of the member's first occurrence in the expansion (built: `nestedGateRefuses` of [decide.go](../../internal/authz/decide.go)
    over the chains of [index.go](../../internal/authz/index.go);
    [repositories-and-proxy.md](repositories-and-proxy.md#q-repo-588--a-request-passes-every-virtual-repository-on-its-members-chain) Q-REPO-588).
+   A listing's read scope states these gates as a single read does, in its shape and in its compiled rows
+   ([Q-AUTHZ-25210](#q-authz-25210--a-read-scope-states-the-gate-of-every-nested-virtual-repository)).
    A token scope that admits `read` on the virtual repository admits these member reads for the
    request that went through it (R-AUTHZ-013, Q-AUTHZ-163), its package patterns read in the member's names
    ([formats/oci.md](formats/oci.md#q-oci-29060--a-rule-of-a-virtual-repository-is-read-in-the-names-of-the-member-it-decides) Q-OCI-29060). A member of the project `upstream` is decided the same way, on its
@@ -5588,7 +5590,7 @@ Context: the read scope of a listing (`authz.ReadScoper.ReadScopeOn`, [api-and-u
 
 **Choice:** (a). The shape of a key the addressed repository reaches is classified as before: an endpoint with rules or a scope with elements makes it `ReadRows`, so no row is admitted without `MayRead`. A key that is neither the addressed repository nor reached by it (`Index.reaches`) is `ReadNone`, and `MayRead` answers false for it: the listing asked about a read no client made through that repository.
 
-**Rationale:** the addressed repository is a fact of the request (Q-AUTHZ-165), and a listing that belongs to a request must be decided the way the request's documents are. The development agent revisits this when nested virtual repositories arrive: the reach walk then needs the visited set of H-327, and `Addressed` stays the outermost repository.
+**Rationale:** the addressed repository is a fact of the request (Q-AUTHZ-165), and a listing that belongs to a request must be decided the way the request's documents are. The development agent revisits this when nested virtual repositories arrive: the reach walk then needs the visited set of H-327, and `Addressed` stays the outermost repository. They arrived with R-REPO-018; what a read scope states of their gates is [Q-AUTHZ-25210](#q-authz-25210--a-read-scope-states-the-gate-of-every-nested-virtual-repository).
 
 **Applied in the spec:** R-AUTHZ-009 rule 4; [formats/nuget.md](formats/nuget.md) R-NUGET-018 step 1 (Q-NUGET-75). Code: `internal/authz/visible.go` (`ReadScopeOn`, `readScope.MayRead`, `Index.addressedReaches`), `internal/formathost/virtual.go` (`ReadScope`), `internal/api/v1/packages_api.go` and `endpoints_api.go` (pass `""`). Tests: `TestR_AUTHZ_009_AListingThroughAVirtualRepositoryAppliesItsExposure`, `TestR_AUTHZ_009_AListingThroughAVirtualRepositoryLiftsATokenScopeThatNamesIt`, `TestR_AUTHZ_009_ARepositoryTheAddressedOneDoesNotReachIsNotListed`, `TestR_AUTHZ_009_AReadScopeThroughAVirtualRepositoryAgreesWithTheDecisionPoint`, `TestR_API_029_BridgeReadScope`.
 
@@ -9625,6 +9627,34 @@ mapping as `not-owner`, although the jobs of that project publish.
 **Choice:** (a). A condition excludes a project where no job with the project's ID can match it. One that tests the project's path excludes
 nothing, so the row can name a project whose jobs the mapping refuses. A project that reaches the repository only
 through a mapping's groups has no row of its own, as before: the group is listed. **Applied in the spec:** R-AUTHZ-024.
+
+### Q-AUTHZ-25210 · A read scope states the gate of every nested virtual repository
+
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the owner objects.
+**Built:** `Engine.nestedGateShut` of [decide.go](../../internal/authz/decide.go), `ReadScopeOn` of
+[visible.go](../../internal/authz/visible.go), `CompileRows` of [rows_compiled.go](../../internal/authz/rows_compiled.go). Tests:
+`TestR_API_029_ReadScopeAgreesWithTheDecisionPoint` (its run over nested virtual repositories),
+`TestR_AUTHZ_009_AReadScopeStatesTheNestedGateOnlyWhereItIsAsked`.
+
+Context: a read scope (Q-AUTHZ-168) answers a listing in three forms: the shape of a repository, `MayRead` for one row, and the compiled
+rows (Q-API-489). R-AUTHZ-009 rule 2 asks the gate of each nested virtual repository between the addressed one and a member. The question
+names no package, version or path, so for one subject, one addressed repository and one member the answer is the same for every row.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The shape and the compiled rows state the gate: a shut one is `ReadNone` and "no row" (chosen) | Exact, because the gate does not depend on the row; the three forms agree, so a listing may ask whichever it needs | – |
+| (b) `CompileRows` answers "not compiled" for a member behind a nested virtual repository | A smaller change | Every such member loses the compiled statement although its decision is a constant; the shape says nothing of the gate |
+| (c) Each listing asks `MayRead` first, or takes its members from the resolution's plan | The decision point stays | Every listing has to show for itself that it does |
+
+**Choice:** (a). The gate is asked with the kind of a metadata read, as `MayRead` asks it. The member's first place in the resolution
+order decides: one that is listed again after the nested repository is left out as well, as a single read through the addressed
+repository refuses it. A subject that a fixed rule decides (system,
+certificate, link) meets no gate, so its shape is its rule's; the rows of a CI token stay uncompiled, and its shape states the gate.
+
+**Rationale:** the decision point is the one place that knows the gate, and what it hands to a listing must not depend on the form the
+listing asks for. The database learns nothing new: "no row" is a filter its functions evaluate.
+
+**Applied in the spec:** R-AUTHZ-009 rule 2; [api-and-ui.md](api-and-ui.md) R-API-028, R-API-029, Q-API-489.
 
 ## What this does not cover
 

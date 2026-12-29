@@ -53,7 +53,8 @@ type ReadScoper interface {
 	// row is then decided as a read through it (Coordinate.Addressed), so the exposure of
 	// the addressed repository and the lift of a token scope that names it apply
 	// (R-AUTHZ-009 rule 2, Q-EP-11, Q-AUTHZ-163, Q-AUTHZ-168), and a key the addressed
-	// repository does not reach is ReadNone. "" decides each repository on its own, as a
+	// repository does not reach, or reaches first through a nested virtual repository whose
+	// gate refuses the subject (Q-AUTHZ-25210), is ReadNone. "" decides each repository on its own, as a
 	// listing across repositories does. An error is a refusal to decide (503, 412).
 	ReadScopeOn(ctx context.Context, idx *Index, sub Subject, addressed qname.Repo, keys []qname.Repo) (ReadScope, error)
 }
@@ -168,9 +169,24 @@ func (e *Engine) ReadScopeOn(_ context.Context, idx *Index, sub Subject, address
 			rs.shapes[k] = ReadNone
 			continue
 		}
+		if rs.nestedGateShut(k) {
+			// MayRead refuses every row at the gate (R-AUTHZ-009 rule 2).
+			rs.shapes[k] = ReadNone
+			continue
+		}
 		rs.shapes[k] = e.readShape(st, sub, idx.repo(k), allEndpoint)
 	}
 	return rs, nil
+}
+
+// nestedGateShut reports whether the gate of a nested virtual repository between the addressed one and the key refuses every row of the
+// key, asked with the kind MayRead asks (Engine.nestedGateShut). A subject that a fixed rule decides meets no gate.
+func (s *readScope) nestedGateShut(key qname.Repo) bool {
+	if fixedSubject(s.sub) {
+		return false
+	}
+	_, shut := s.e.nestedGateShut(s.idx, s.st, s.addressed, key, KindMetadata)
+	return shut
 }
 
 // addressedReaches reports whether a read of the repository key may be decided as a
@@ -204,7 +220,8 @@ func (e *Engine) exposesEverything(endpoint string) bool {
 // readShape is the classification of one repository. It follows evaluate for a
 // package-level read: the grants of the subject's principal set, its project role,
 // content:bypass, the token scope and the ceiling. It never answers ReadAll where evaluate would
-// refuse some row, and never ReadNone where it would allow one.
+// refuse some row, and never ReadNone where it would allow one. The gates of the nested virtual repositories a listing reaches the
+// repository through are no part of the repository: ReadScopeOn states them before it asks.
 func (e *Engine) readShape(st *evalState, sub Subject, r *repoInfo, allEndpoint bool) ReadShape {
 	return e.readShapeOf(st, sub, r, allEndpoint, PartArtifacts)
 }

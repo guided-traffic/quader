@@ -11,10 +11,11 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/guided-traffic/quader/internal/qname"
-	"github.com/guided-traffic/quader/internal/rowfilter"
-
 	"github.com/guided-traffic/quader/internal/auth/scope"
+	"github.com/guided-traffic/quader/internal/ci/claims"
+	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/rowfilter"
 )
 
 // readScopeFixture has two npm repositories and a virtual one over the first:
@@ -193,6 +194,43 @@ func TestR_API_029_ReadScopeAgreesWithTheDecisionPoint(t *testing.T) {
 			goOnly: func(string, string, string, string) bool { return false },
 		})
 	})
+	t.Run("R-AUTHZ-009 the gate of a nested virtual repository", func(t *testing.T) {
+		e := newTestEngine(t, nestedRowsFixture(), func(o *Options) {
+			o.Ceiling = NewExposureCeiling(map[string]string{"default": ExposureModeAll, "partners": ExposureModeRules}, testRegistry())
+		})
+		ci := ciSubject(frozenOf("101", systemTier("gitlab-internal/none", nil,
+			inline([]string{"it/outer", "it/direct", "it/npm-x"}, nil, "", claims.Read))))
+		agree(t, e, &compiledCases{}, agreement{
+			keys: []string{"npm-x", "npm-y", "inner"},
+			subjects: map[string]Subject{
+				"bot": botSub, "alice": aliceSub, "bob": bobSub, "meta": userSub("user-meta", "meta", "group-auditors"), "ci": ci, "admin": adminSub,
+				"scoped bot": tokenScop(botSub, scope.Scope{Repositories: []scope.Grant{{Repositories: []string{"it/outer"}, Actions: []string{"read"}}}}),
+			},
+			endpoints: []string{"", "default", "partners"},
+			addressed: []string{"", "outer", "inner", "direct"},
+			pkgs:      []string{"@a/x", "plain"}, versions: []string{"", "1.0.0"},
+			goOnly: func(sub, _, _, _ string) bool { return sub == "ci" },
+		})
+	})
+}
+
+// nestedRowsFixture is a virtual repository that reaches a member through a nested one: outer over inner and npm-y, inner over npm-x;
+// direct lists npm-x before inner, so it reaches npm-x without a nested one. bot reads all of them, alice all but inner, bob
+// outer, direct and some names of npm-x; the auditors hold content:metadata-read. The endpoint partners exposes outer.
+func nestedRowsFixture() *fixture {
+	f := newFixture().
+		repo("npm-x", "local", "npm", "").
+		repo("npm-y", "local", "npm", "").
+		repo("inner", "virtual", "npm", `{"virtual": {"members": ["npm-x"]}}`).
+		repo("outer", "virtual", "npm", `{"virtual": {"members": ["inner", "npm-y"]}}`).
+		repo("direct", "virtual", "npm", `{"virtual": {"members": ["npm-x", "inner"]}}`)
+	f.policy(policyDef{name: "bot", selectors: []string{"@any"}, entries: map[string][]string{idBot: {"read"}}})
+	f.policy(policyDef{name: "alice", selectors: []string{"outer", "direct", "npm-x", "npm-y"}, entries: map[string][]string{idAlice: {"read"}}})
+	f.policy(policyDef{name: "bob", selectors: []string{"outer", "direct"}, entries: map[string][]string{idBob: {"read"}}})
+	f.policy(policyDef{name: "bob-x", selectors: []string{"npm-x"}, pkgInc: []string{"@a/*"}, entries: map[string][]string{idBob: {"read"}}})
+	f.bind(RoleAdmin, idOps).bind(RoleAuditor, "group-auditors")
+	f.exposure(ruleDef{endpoint: "partners", name: "outer", repo: "outer", dims: ruleDims{Prereleases: true}})
+	return f
 }
 
 // compiledRowsFixture holds a repository for each form a compiled row decision has to state:
@@ -281,9 +319,10 @@ func agree(t *testing.T, e *Engine, cases *compiledCases, a agreement) {
 					t.Fatal(err)
 				}
 				for _, k := range a.keys {
+					virtual := idx.repo(qr(k)).Class == repository.Virtual
 					filter, ok := rs.(RowCompiler).CompileRows(qr(k))
 					eval := filter.Evaluator()
-					wantGo := k == "npm-v" || a.goOnly(name, ep, via, k)
+					wantGo := virtual || a.goOnly(name, ep, via, k)
 					if ok == wantGo && rs.Shape(qr(k)) != ReadNone {
 						t.Errorf("%s on %q via %q: %s compiles %v", name, ep, via, k, ok)
 					}
@@ -297,7 +336,7 @@ func agree(t *testing.T, e *Engine, cases *compiledCases, a agreement) {
 								t.Errorf("%s on %q via %q reads %s %s@%s: MayRead %v, DecideOn %v", name, ep, via, k, p, v, got, decided)
 							}
 							switch shape := rs.Shape(qr(k)); {
-							case k == "npm-v":
+							case virtual:
 								// A virtual repository holds no rows: ReadNone says so, and its gate allows a read whatever the shape.
 							case shape == ReadAll && !decided:
 								t.Errorf("%s on %q via %q: %s is ReadAll and %s@%s is refused", name, ep, via, k, p, v)
