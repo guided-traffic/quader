@@ -22,9 +22,10 @@ var (
 // ServesName answers the shadowing check of repositories-and-proxy.md R-REPO-048 for a remote member (R-CONDA-016, Q-CONDA-49): a channel
 // has no document per package, so the check reads the versions the remote holds, also those its upstream no longer lists (R-REPO-029,
 // Q-CONDA-46), and the indexes it stores, each subdir's shard index, or its classic index where it stores no shard index. A name none of
-// them names is open while the remote stores no index of the publish's own subdir: the check then has the remote fetch it (NameIndexes,
-// Q-CONDA-36240). Another subdir the remote never read is not asked (H-4110). An offline remote serves what it stores, and a question
-// without a path names no subdir. A name is compared as written (R-CONDA-003). The view settings of the virtual repository name no scope:
+// them names is open while the remote stores no index of a subdir a first publish has to have read, whichever subdir the publish goes to
+// (checkedSubdirs, Q-CONDA-8170): the check then has the remote fetch it (NameIndexes, Q-CONDA-36240). A further subdir is not asked
+// (H-4110), and a stored index is not renewed. An offline remote serves what it stores, and a question without a path names no subdir; a
+// path that is no package file's leaves the name open. A name is compared as written (R-CONDA-003). The view settings of the virtual repository name no scope:
 // a conda client reads every subdir of its platform and noarch.
 func (remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.NameQuery) (served, known bool, err error) {
 	st, err := portOf(h.FormatData(ID))
@@ -45,11 +46,16 @@ func (remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats.N
 			return found, err == nil, err
 		}
 	}
-	return false, q.Offline || len(unread(docs, q.Path)) == 0, nil
+	if q.Offline || q.Path == "" {
+		return false, true, nil
+	}
+	unread, ok := unreadSets(docs, q.Path)
+	return false, ok && len(unread) == 0, nil
 }
 
-// NameIndexes implements [formats.NameIndexer]: the indexes of the subdir a package file is published to, in the order a file's fetch
-// reads them (fetchFor), where the remote stores none of them; none for a path that is no package file's and for an offline remote.
+// NameIndexes implements [formats.NameIndexer]: the indexes of each subdir a first publish has to have read and of which the remote stores
+// none, in the order a file's fetch reads them (fetchFor); none for an offline remote, a question without a path and a path that is no
+// package file's.
 func (remoteAdapter) NameIndexes(ctx context.Context, h formats.Host, q formats.NameQuery) ([][]formats.Path, error) {
 	if q.Offline || q.Path == "" {
 		return nil, nil
@@ -62,22 +68,30 @@ func (remoteAdapter) NameIndexes(ctx context.Context, h formats.Host, q formats.
 	if err != nil {
 		return nil, err
 	}
-	return unread(docs, q.Path), nil
+	sets, _ := unreadSets(docs, q.Path)
+	return sets, nil
 }
 
-// unread are the indexes of the subdir of a package file's path of which docs hold none; none for a path that is no package file's.
-func unread(docs []rows.StoredDocument, path string) [][]formats.Path {
+// checkedSubdirs are the subdirs a name's first publish is compared with: its own, then noarch and the platforms of the catalogue. Only the
+// first publish of a name is compared, and a channel names no small list of its subdirs.
+func checkedSubdirs(own string) []string {
+	return append([]string{own}, slices.DeleteFunc(catalogueSubdirs(), func(sd string) bool { return sd == own })...)
+}
+
+// unreadSets are the indexes of each subdir of checkedSubdirs of which the stored indexes docs hold none, for a package file's path; ok is
+// false for another path, which names no subdir.
+func unreadSets(docs []rows.StoredDocument, path string) (sets [][]formats.Path, ok bool) {
 	cp, ok := parsePath(path)
 	if !ok || cp.kind != kindFile {
-		return nil
+		return nil, false
 	}
-	set := []formats.Path{
-		{Path: cp.subdir + "/" + FileShardIndex}, {Path: cp.subdir + "/" + FileRepodataZst}, {Path: cp.subdir + "/" + FileRepodata},
+	for _, sd := range checkedSubdirs(cp.subdir) {
+		set := []formats.Path{{Path: sd + "/" + FileShardIndex}, {Path: sd + "/" + FileRepodataZst}, {Path: sd + "/" + FileRepodata}}
+		if !slices.ContainsFunc(docs, func(d rows.StoredDocument) bool { return slices.Contains(set, formats.Path{Path: d.Path}) }) {
+			sets = append(sets, set)
+		}
 	}
-	if slices.ContainsFunc(docs, func(d rows.StoredDocument) bool { return slices.Contains(set, formats.Path{Path: d.Path}) }) {
-		return nil
-	}
-	return [][]formats.Path{set}
+	return sets, true
 }
 
 // indexesToRead picks of a remote's stored indexes the one per subdir the check reads: the shard index, else the classic .zst, else the

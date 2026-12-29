@@ -2095,16 +2095,16 @@ parse, which needs no upstream ([formats/debian.md](formats/debian.md) Q-DEB-300
 
 A format whose indexes stand beside the packages, one set per directory, names the sets a publish has to have read and of which R stores
 none (`NameIndexer`, [ADR-945](../decisions.md#adr-945--a-name-server-names-every-index-set-a-publish-has-to-have-read), which amends
-ADR-940): apk and Conda the set of the published path's directory. The check asks the upstream for each such set itself, within the same
-10 s and four sets at a time: step 5's probe of each index of the set in turn, which names no package, stores nothing and reads no negative
-entry; the first that is there is fetched and stored through R as the system's fill, with R's verification, bounds and charges. Then the
-rows are read once more, and they decide. A set of which the upstream has no index adds nothing to compare; the replica that asked
-remembers it for R's `notFoundTtlSeconds`, in its own memory and for R's configuration as it stands, and first publishes that need the same
-set at the same time share its requests
+ADR-940): apk the set of the published path's directory, Conda those of `noarch`, of the platforms Quader knows and of the published path's
+subdir. The check asks the upstream for each such set itself, within the same 10 s and four sets at a time: step 5's probe of each index of
+the set in turn, which names no package, stores nothing and reads no negative entry; the first that is there is fetched and stored through R
+as the system's fill, with R's verification, bounds and charges. Then the rows are read once more, and they decide. A set of which the
+upstream has no index adds nothing to compare; the replica that asked remembers it for R's `notFoundTtlSeconds`, in its own memory and for
+R's configuration as it stands, and first publishes that need the same set at the same time share its requests
 ([Q-REPO-8170](#q-repo-8170--the-check-asks-for-a-directorys-indexes-once-shares-the-requests-and-remembers-a-directory-the-upstream-lacks)).
 A name R's delivery rules do not deliver is not served and asks nobody (step 3). Every other outcome is undetermined with `Retry-After: 10`,
-also an index that was fetched and that R's rows still do not hold: such a format queues no fill, so the check waits for none. A stored index
-is not renewed ([H-5204](#h-5204--the-shadowing-check-does-not-renew-an-index-a-remote-has-stored)).
+also an index that was fetched and that R's rows still do not hold: such a format queues no fill, so the check waits for none. A stored
+index is not renewed ([H-5204](#h-5204--the-shadowing-check-does-not-renew-an-index-a-remote-has-stored)).
 
 The probes of one publish run concurrently. They run after the format has read the declared
 identity and fine-grained authorization has passed (R-ARCH-014 steps 4 and 5), because the outcome

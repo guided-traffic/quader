@@ -20428,10 +20428,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONDA
 
-97 questions on [spec/formats/conda.md](spec/formats/conda.md).
+98 questions on [spec/formats/conda.md](spec/formats/conda.md).
 
 <details>
-<summary>Q-CONDA: 97 questions</summary>
+<summary>Q-CONDA: 98 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20520,6 +20520,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-1590](spec/formats/conda.md#q-conda-1590--a-local-classic-index-is-sent-while-it-is-written-and-a-virtual-reads-a-local-members-rows) | A local classic index is sent while it is written, and a virtual reads a local member's rows | Decided by the development agent on 2026-12-25 | (a) in each. | — |
 | [Q-CONDA-1591](spec/formats/conda.md#q-conda-1591--a-name-whose-shard-quader-could-not-read-back-takes-no-further-build) | A name whose shard Quader could not read back takes no further build | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-CONDA-4620](spec/formats/conda.md#q-conda-4620--what-an-uploaded-package-says-of-itself-names-no-place-for-a-file) | What an uploaded package says of itself names no place for a file | Decided by the development agent on 2026-12-25 | (a) `base_url`, `url` and `urls`, by their exact names, are left out at any depth of `index.json` and `run_exports.json` | — |
+| [Q-CONDA-8170](spec/formats/conda.md#q-conda-8170--a-names-first-publish-has-noarch-the-platforms-quader-knows-and-its-own-subdir-read) | A name's first publish has `noarch`, the platforms Quader knows and its own subdir read | Decided by the development agent on 2026-12-29 (package GAP-20) | (a) Whatever the upload's subdir: `noarch`, the six platforms of the catalogue and the upload's own, each where the remote stores no index of it | — |
 | [Q-CONDA-12060](spec/formats/conda.md#q-conda-12060--the-content-of-a-conda-package-beside-info-stays-unread) | The content of a conda package beside `info/` stays unread | Decided by the development agent on 2026-12-27 (GAP-22b, not built) | (a) It stays a limit; both forms are read as far as `info/` | — |
 | [Q-CONDA-20050](spec/formats/conda.md#q-conda-20050--a-commits-shard-is-charged-before-its-transaction-and-a-streamed-indexs-compressor-before-the-status-line) | A commit's shard is charged before its transaction, and a streamed index's compressor before the status line | Decided by the development agent on 2026-12-28 | (a). | — |
 | [Q-CONDA-20060](spec/formats/conda.md#q-conda-20060--the-connection-test-reads-the-shard-index-and-holds-the-places-it-names-to-the-remotes-hosts) | The connection test reads the shard index and holds the places it names to the remote's hosts | Decided by the development agent on 2026-12-28 | (a) A stage `index` that reads `noarch`'s shard index, judges both bases, and asks one shard where they lie on a further host | [ADR-939](#adr-939--a-connection-tests-verifier-charges-what-it-builds) |

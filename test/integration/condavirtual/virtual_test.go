@@ -12,7 +12,6 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats/conda/condatest"
 	"github.com/guided-traffic/quader/test/condastub"
-	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // The packages: what the stub's channel serves, and what the test publishes into the local member through the virtual repository.
@@ -44,8 +43,9 @@ func path(s condatest.Spec) string {
 // TestR_CONDA_017_AVirtualRepositoryTakesEachNameFromOneMember: one stack, a local member and a remote member of the stub, in steps that
 // build on each other (R-CONDA-017, R-CONDA-019, R-CONDA-016).
 //
-//   - Before anybody read the remote member: dave's first upload of a name its upstream lists in the upload's subdir is refused, the
-//     index fetched for the check; the next upload into that subdir asks nothing; a subdir the upstream lacks costs a request per index.
+//   - Before anybody read the remote member: dave's first upload of a name its upstream lists in another subdir than the upload's is
+//     refused, the index of every subdir of the catalogue fetched for the check; a further first upload asks nothing, but for a subdir
+//     outside the catalogue, once.
 //   - Uploads through the virtual repository land in its deploy target, the local member: acme-hello, which the remote serves too, past
 //     the shadowing check of a holder of manage, and a noarch acme-tool, of which the remote serves a linux-64 build (R-CONDA-019).
 //   - The noarch shard index lists acme-hello with the local member's shard and not the remote's, the remote's acme-other, and not
@@ -63,32 +63,43 @@ func TestR_CONDA_017_AVirtualRepositoryTakesEachNameFromOneMember(t *testing.T) 
 	e.stub.SetChannel(channel, condastub.Options{CDN: true}, upHello10, upHello11, upTool, upBin, upOther, upClaimed, upWin)
 	up := e.stub.Channel(channel)
 
-	t.Run("R-CONDA-016 R-REPO-048 a first upload is compared with the upstream's index of its subdir", func(t *testing.T) {
+	t.Run("R-CONDA-016 R-REPO-048 a first upload is compared with the upstream's indexes of every platform", func(t *testing.T) {
 		e := e.at(t)
-		upload := func(subdir, name string) testenv.Answer {
-			s := condatest.Spec{Name: name, Version: "2.0", Build: "h1_0", Subdir: subdir}
-			return e.send(http.MethodPut, all, path(s), e.dave, condatest.Build(s))
-		}
-		index := func(subdir, file string) int {
-			return e.stub.Counts().Requests(http.MethodGet, "/"+channel+"/"+subdir+"/"+file)
-		}
-		e.stub.Reset()
-		if a := upload("win-64", upWin.Name); a.Status != http.StatusForbidden || a.Code(t) != "shadows_remote_package" {
-			t.Errorf("a name the upstream lists in a subdir nobody read: %d %.300s, want 403 shadows_remote_package", a.Status, a.Body)
-		}
-		if a := upload("win-64", "acme-house"); a.Status != http.StatusCreated {
-			t.Errorf("a name the subdir's index does not list: %d %.300s, want 201", a.Status, a.Body)
-		}
-		if n := index("win-64", "repodata_shards.msgpack.zst"); n != 2 || e.stub.Counts().Total() != 2 {
-			t.Errorf("%d requests for the index of %d in all, want its probe and its fetch, once for both uploads", n, e.stub.Counts().Total())
-		}
-		e.stub.Reset()
-		if a := upload("osx-64", "acme-house-tools"); a.Status != http.StatusCreated {
-			t.Errorf("a name of a subdir the upstream lacks: %d %.300s, want 201", a.Status, a.Body)
-		}
-		if n := e.stub.Counts(); n.Total() != 3 || index("osx-64", "repodata_shards.msgpack.zst") != 1 ||
-			index("osx-64", "repodata.json.zst") != 1 || index("osx-64", "repodata.json") != 1 {
-			t.Errorf("%+v, want one probe of each of the subdir's indexes", n.Entries)
+		indexes := []string{"repodata_shards.msgpack.zst", "repodata.json.zst", "repodata.json"}
+		for _, c := range []struct {
+			what, subdir, name string
+			status             int
+			// asked are the requests for the three indexes of each subdir the upload makes the remote ask for.
+			asked map[string][3]int
+		}{
+			{"a name the upstream lists in noarch, into a subdir it lacks", "linux-aarch64", upOther.Name, http.StatusForbidden, map[string][3]int{
+				"noarch": {2, 0, 0}, "linux-64": {2, 0, 0}, "win-64": {2, 0, 0}, // a probe and a fetch
+				"linux-aarch64": {1, 1, 1}, "linux-ppc64le": {1, 1, 1}, "osx-64": {1, 1, 1}, "osx-arm64": {1, 1, 1},
+			}},
+			{"a name the upstream lists for another platform", "osx-64", upWin.Name, http.StatusForbidden, nil},
+			{"a name the upstream lists nowhere, into a subdir outside the catalogue", "freebsd-64", "acme-house", http.StatusCreated, map[string][3]int{
+				"freebsd-64": {1, 1, 1},
+			}},
+			{"the next name into that subdir", "freebsd-64", "acme-house-tools", http.StatusCreated, nil},
+		} {
+			e.stub.Reset()
+			s := condatest.Spec{Name: c.name, Version: "2.0", Build: "h1_0", Subdir: c.subdir}
+			a := e.send(http.MethodPut, all, path(s), e.dave, condatest.Build(s))
+			if a.Status != c.status || c.status == http.StatusForbidden && a.Code(t) != "shadows_remote_package" {
+				t.Errorf("%s: %d %.300s, want %d", c.what, a.Status, a.Body, c.status)
+			}
+			total := 0
+			for subdir, want := range c.asked {
+				for i, file := range indexes {
+					total += want[i]
+					if n := e.stub.Counts().Requests(http.MethodGet, "/"+channel+"/"+subdir+"/"+file); n != want[i] {
+						t.Errorf("%s: %d requests for %s/%s, want %d", c.what, n, subdir, file, want[i])
+					}
+				}
+			}
+			if n := e.stub.Counts().Total(); n != total {
+				t.Errorf("%s: %d requests in all, want %d", c.what, n, total)
+			}
 		}
 	})
 

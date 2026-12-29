@@ -3,6 +3,8 @@ package conda
 import (
 	"bytes"
 	"context"
+	"errors"
+	"io"
 	"slices"
 	"testing"
 
@@ -11,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
 	"github.com/guided-traffic/quader/internal/formats/conda/rows"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // portHost is the Host the shadowing check hands a NameServer: the data ports, the reading cache and nothing else.
@@ -93,76 +96,177 @@ func TestR_CONDA_016_TheShadowingCheckReadsTheStoredIndexes(t *testing.T) {
 	}
 }
 
-// TestR_CONDA_016_AnUploadsSubdirWithoutAStoredIndexIsUnread: the shadowing check of an upload leaves a name open while the remote stores
-// no index of the upload's subdir, and names the subdir's indexes to ask for in the order a client's request reads them; any one of them
-// settles it, as do a name another subdir lists, an offline remote and a question that names no path (R-CONDA-016, R-REPO-048). A stored
-// shard index is read once for all checks. Milliseconds, indexes of under a kilobyte.
-func TestR_CONDA_016_AnUploadsSubdirWithoutAStoredIndexIsUnread(t *testing.T) {
+// indexSet are the indexes of a subdir in the order they are asked.
+func indexSet(subdir string) []formats.Path {
+	return []formats.Path{{Path: subdir + "/" + FileShardIndex}, {Path: subdir + "/" + FileRepodataZst}, {Path: subdir + "/" + FileRepodata}}
+}
+
+// TestR_CONDA_016_AFirstPublishHasEverySubdirRead: whichever subdir an upload goes to, the shadowing check leaves its name open until the
+// remote stores an index of the upload's subdir, of noarch and of every platform of the catalogue, and names the indexes of those it
+// lacks; a stored index of any subdir that lists the name serves it at once. An offline remote and a question without a path name none
+// and are settled; a path that is no package file's names none and is not (R-CONDA-016, R-REPO-048). A stored shard index is read once for
+// all checks. Milliseconds, indexes of under a kilobyte.
+func TestR_CONDA_016_AFirstPublishHasEverySubdirRead(t *testing.T) {
 	const repo, upload = int64(7), "linux-64/mine-1.0-0.conda"
-	ra := remoteAdapter{}
-	ask := func(t *testing.T, h formats.Host, q formats.NameQuery) (served, known bool) {
-		t.Helper()
-		q.Remote = formats.RepoRef{ID: repo}
-		served, known, err := ra.ServesName(t.Context(), h, q)
-		if err != nil {
-			t.Fatal(err)
+	storing := func(subdirs ...string) *portHost {
+		tw := newTwin()
+		for _, sd := range subdirs {
+			tw.storeDocument(repo, sd+"/"+FileShardIndex, shardIndexOf(t, sd, "acme-"+sd))
 		}
-		return served, known
+		return &portHost{st: tw}
 	}
-	tw := newTwin()
-	tw.storeDocument(repo, "noarch/"+FileShardIndex, shardIndexOf(t, noarch, "acme-lib"))
-	h := &portHost{st: tw}
+	all := catalogueSubdirs()
 	for what, c := range map[string]struct {
+		h             *portHost
 		q             formats.NameQuery
+		unread        []string
 		served, known bool
 	}{
-		"a subdir without an index":          {formats.NameQuery{Name: "mine", Path: upload}, false, false},
-		"a name another subdir lists":        {formats.NameQuery{Name: "acme-lib", Path: upload}, true, true},
-		"a subdir whose index is stored":     {formats.NameQuery{Name: "mine", Path: "noarch/mine-1.0-0.conda"}, false, true},
-		"a remote that is offline":           {formats.NameQuery{Name: "mine", Path: upload, Offline: true}, false, true},
-		"a configuration change, of no path": {formats.NameQuery{Name: "mine"}, false, true},
+		"an upload to a platform": {
+			storing(),
+			formats.NameQuery{Path: upload},
+			[]string{"linux-64", noarch, "linux-aarch64", "linux-ppc64le", "osx-64", "osx-arm64", "win-64"},
+			false, false,
+		},
+		"an upload to noarch": {storing(), formats.NameQuery{Path: "noarch/mine-1.0-0.tar.bz2"}, all, false, false},
+		"an upload to a subdir outside the catalogue": {
+			storing(), formats.NameQuery{Path: "freebsd-64/mine-1.0-0.conda"}, append([]string{"freebsd-64"}, all...), false, false,
+		},
+		"two subdirs stored": {
+			storing(noarch, "linux-64"),
+			formats.NameQuery{Path: upload},
+			[]string{"linux-aarch64", "linux-ppc64le", "osx-64", "osx-arm64", "win-64"},
+			false, false,
+		},
+		"every subdir stored":                   {storing(all...), formats.NameQuery{Path: upload}, nil, false, true},
+		"a name another subdir lists":           {storing("osx-arm64"), formats.NameQuery{Name: "acme-osx-arm64", Path: "osx-arm64/mine-1.0-0.conda"}, without(all, "osx-arm64"), true, true},
+		"a remote that is offline":              {storing(), formats.NameQuery{Path: upload, Offline: true}, nil, false, true},
+		"a name an offline remote's index has":  {storing(noarch), formats.NameQuery{Name: "acme-noarch", Path: upload, Offline: true}, nil, true, true},
+		"a configuration change, of no path":    {storing(), formats.NameQuery{}, nil, false, true},
+		"a path of an index":                    {storing(), formats.NameQuery{Path: "linux-64/" + FileRepodata}, nil, false, false},
+		"a path below what is no subdir's name": {storing(), formats.NameQuery{Path: "elsewhere/mine-1.0-0.conda"}, nil, false, false},
 	} {
-		if served, known := ask(t, h, c.q); served != c.served || known != c.known {
-			t.Errorf("%s: served %v, known %v; want %v, %v", what, served, known, c.served, c.known)
+		c.q.Remote = formats.RepoRef{ID: repo}
+		if c.q.Name == "" {
+			c.q.Name = "mine"
+		}
+		served, known, err := remoteAdapter{}.ServesName(t.Context(), c.h, c.q)
+		if err != nil || served != c.served || known != c.known {
+			t.Errorf("%s: served %v, known %v, %v; want %v, %v", what, served, known, err, c.served, c.known)
+		}
+		var want [][]formats.Path
+		for _, sd := range c.unread {
+			want = append(want, indexSet(sd))
+		}
+		got, err := remoteAdapter{}.NameIndexes(t.Context(), c.h, c.q)
+		if err != nil || !slices.EqualFunc(got, want, slices.Equal[[]formats.Path]) {
+			t.Errorf("%s: the unread index sets %v, %v; want %v", what, got, err, want)
 		}
 	}
-	if n, _ := h.readings.Held(readingShardIndex); n != 1 {
-		t.Errorf("%d readings of the one stored shard index are kept, want 1", n)
-	}
 
-	unread := func(p string) [][]formats.Path {
-		t.Helper()
-		sets, err := ra.NameIndexes(t.Context(), h, formats.NameQuery{Remote: formats.RepoRef{ID: repo}, Name: "mine", Path: p})
-		if err != nil {
+	h := storing(all...)
+	for range 2 {
+		if _, _, err := (remoteAdapter{}).ServesName(t.Context(), h, formats.NameQuery{Remote: formats.RepoRef{ID: repo}, Name: "mine", Path: upload}); err != nil {
 			t.Fatal(err)
 		}
-		return sets
 	}
-	want := []formats.Path{{Path: "linux-64/" + FileShardIndex}, {Path: "linux-64/" + FileRepodataZst}, {Path: "linux-64/" + FileRepodata}}
-	for _, p := range []string{upload, "linux-64/mine-1.0-0.tar.bz2"} {
-		if got := unread(p); len(got) != 1 || !slices.Equal(got[0], want) {
-			t.Errorf("the unread indexes of %s: %v, want the set %v", p, got, want)
+	if n, _ := h.readings.Held(readingShardIndex); n != len(all) {
+		t.Errorf("%d readings of %d stored shard indexes are kept, want one of each", n, len(all))
+	}
+	for _, file := range []string{FileRepodataZst, FileRepodata} {
+		h := storing()
+		h.st.(*twin).storeDocument(repo, "linux-64/"+file, nil)
+		got, err := remoteAdapter{}.NameIndexes(t.Context(), h, formats.NameQuery{Remote: formats.RepoRef{ID: repo}, Name: "mine", Path: upload})
+		if err != nil || len(got) != len(all)-1 || slices.Equal(got[0], indexSet("linux-64")) {
+			t.Errorf("with the %s of linux-64 stored: %v, %v; want the other six subdirs", file, got, err)
 		}
 	}
-	for _, p := range []string{"", FileTerms, "linux-64/" + FileRepodata, "elsewhere/mine-1.0-0.conda"} {
-		if got := unread(p); len(got) != 0 {
-			t.Errorf("the unread indexes of %q, which is no package file: %v, want none", p, got)
-		}
-	}
+}
 
-	for _, ix := range []struct {
-		file string
-		body []byte
-	}{
-		{FileShardIndex, shardIndexOf(t, "linux-64", "acme-tool")},
-		{FileRepodata, []byte(`{"info":{"subdir":"linux-64"},"packages":{},"packages.conda":{"acme-tool-1.0-0.conda":{"name":"acme-tool"}}}`)},
+func without(subdirs []string, one string) []string {
+	return slices.DeleteFunc(slices.Clone(subdirs), func(sd string) bool { return sd == one })
+}
+
+// failingStore is the data port of which one read fails.
+type failingStore struct {
+	*twin
+	versions, indexes, open error
+}
+
+func (s failingStore) StoredVersions(ctx context.Context, repoID int64, name string, limit int) ([]string, error) {
+	if s.versions != nil {
+		return nil, s.versions
+	}
+	return s.twin.StoredVersions(ctx, repoID, name, limit)
+}
+
+func (s failingStore) RemoteIndexes(ctx context.Context, repoID int64) ([]rows.StoredDocument, error) {
+	if s.indexes != nil {
+		return nil, s.indexes
+	}
+	return s.twin.RemoteIndexes(ctx, repoID)
+}
+
+func (s failingStore) OpenDocument(ctx context.Context, d rows.StoredDocument) (io.ReadCloser, error) {
+	if s.open != nil {
+		return nil, s.open
+	}
+	return s.twin.OpenDocument(ctx, d)
+}
+
+// TestR_CONDA_016_AReadThatFailsLeavesTheNameOpen: a read of the shadowing check that fails is the check's error and settles nothing, also
+// for a remote that is offline (R-CONDA-016, R-REPO-048). Milliseconds, one index of under a kilobyte.
+func TestR_CONDA_016_AReadThatFailsLeavesTheNameOpen(t *testing.T) {
+	const repo = int64(7)
+	tw := newTwin()
+	tw.storeDocument(repo, "noarch/"+FileShardIndex, shardIndexOf(t, noarch, "acme-lib"))
+	failed := errors.New("the rows do not read")
+	for what, st := range map[string]failingStore{
+		"the stored versions": {twin: tw, versions: failed}, "the stored indexes": {twin: tw, indexes: failed}, "an index's bytes": {twin: tw, open: failed},
 	} {
-		tw := newTwin()
-		tw.storeDocument(repo, "linux-64/"+ix.file, ix.body)
-		for name, want := range map[string]bool{"mine": false, "acme-tool": true} {
-			if served, known := ask(t, &portHost{st: tw}, formats.NameQuery{Name: name, Path: upload}); served != want || !known {
-				t.Errorf("%s with the subdir's %s stored: served %v, known %v; want %v and known", name, ix.file, served, known, want)
+		for _, offline := range []bool{false, true} {
+			served, known, err := remoteAdapter{}.ServesName(t.Context(), &portHost{st: st}, formats.NameQuery{
+				Remote: formats.RepoRef{ID: repo}, Name: "acme-lib", Path: "linux-64/acme-lib-1.0-0.conda", Offline: offline,
+			})
+			if !errors.Is(err, failed) || served || known {
+				t.Errorf("%s, offline %v: served %v, known %v, %v; want the error and nothing settled", what, offline, served, known, err)
 			}
+		}
+	}
+}
+
+// TestR_CONDA_016_TheCheckAndAClientShareAReading: a client's read of a remote's shard index and the shadowing check's keep one reading of
+// it, whichever comes first (R-CONDA-016, R-CONDA-012). Milliseconds, one index of under a kilobyte.
+func TestR_CONDA_016_TheCheckAndAClientShareAReading(t *testing.T) {
+	const repo = int64(7)
+	doc := shardIndexOf(t, noarch, "acme-lib")
+	for _, checkFirst := range []bool{true, false} {
+		tw := newTwin()
+		tw.storeDocument(repo, "noarch/"+FileShardIndex, doc)
+		h := &portHost{
+			Host: &classicHost{MemRemote: &formattest.MemRemote{Docs: map[string][]byte{"noarch/" + FileShardIndex: doc}, NegativeMisses: true}},
+			st:   tw,
+		}
+		reads := []func() (bool, error){
+			func() (bool, error) {
+				served, _, err := remoteAdapter{}.ServesName(t.Context(), h, formats.NameQuery{Remote: formats.RepoRef{ID: repo}, Name: "acme-lib"})
+				return served, err
+			},
+			func() (bool, error) {
+				_, found, err := New().storedIndex(t.Context(), &formats.Request{Host: h, Repo: &repository.Repository{ID: "7"}}, noarch)
+				return found, err
+			},
+		}
+		if !checkFirst {
+			slices.Reverse(reads)
+		}
+		for i, read := range reads {
+			if found, err := read(); err != nil || !found {
+				t.Fatalf("the check first %v, read %d: found %v, %v", checkFirst, i+1, found, err)
+			}
+		}
+		if n, _ := h.readings.Held(readingShardIndex); n != 1 {
+			t.Errorf("the check first %v: %d readings of the one index are kept, want 1", checkFirst, n)
 		}
 	}
 }

@@ -751,7 +751,7 @@ the hint, [probe_hint.go](../../../internal/formats/conda/probe_hint.go), unit `
 [probe_stage.go](../../../internal/formats/conda/probe_stage.go), unit `TestR_CONDA_016_TheTestReadsWhereAChannelKeepsItsShards` and
 `TestR_CONDA_016_TheStageIndexFailsAsAFillWould`; the shadowing check,
 [shadow.go](../../../internal/formats/conda/shadow.go), unit `TestR_CONDA_016_TheShadowingCheckReadsTheStoredIndexes` and
-`TestR_CONDA_016_AnUploadsSubdirWithoutAStoredIndexIsUnread`, integration `condaremote`; the refusal of a first publish through a virtual
+`TestR_CONDA_016_AFirstPublishHasEverySubdirRead`, integration `condaremote`; the refusal of a first publish through a virtual
 repository, integration `condavirtual` (CONDA-10)).
 
 - **Presets** (R-REPO-062, Q-CONDA-13): `conda-forge` (**conda-forge**, `https://conda.anaconda.org/conda-forge/`, the default) and
@@ -785,24 +785,31 @@ repository, integration `condavirtual` (CONDA-10)).
 - **The catalogue** (`Catalogue`, Q-CONDA-45): a remote's names are the names of the shard indexes of `noarch` and the six platforms
   conda-forge builds for, its versions of a name those of the name's shards, newest first by conda's order; a subdir without shards is
   read from its classic index. The search finds the names that hold the text; its hint is `condaIndex`.
-- **The shadowing check** (R-REPO-048, Q-CONDA-49) of a local publish asks a remote member whether it holds a version of the name or its
-  stored shard index (or classic index, where a subdir has no shard index) names the name, there by a file name, whether its
-  record reads or not. Where the remote stored no index of the upload's subdir, the check asks the upstream for it first
-  ([Q-CONDA-36240](#q-conda-36240--a-first-publish-asks-the-upstream-for-its-subdirs-index-where-the-remote-stored-none), H-4110):
+- **The shadowing check** (R-REPO-048, Q-CONDA-49) of a local publish asks a remote member whether it holds a version of the name or one of
+  its stored indexes names it: of each subdir the shard index, or the classic index where the remote stores no shard index of it, there
+  by a file name, whether its record reads or not. At a name's first publish the remote has to have read `noarch`, the six platforms of the catalogue (`linux-64`, `linux-aarch64`,
+  `linux-ppc64le`, `osx-64`, `osx-arm64`, `win-64`) and the upload's own subdir, whichever subdir the upload goes to: for each of them of
+  which it stores no index, the check asks the upstream first
+  ([Q-CONDA-8170](#q-conda-8170--a-names-first-publish-has-noarch-the-platforms-quader-knows-and-its-own-subdir-read),
+  [Q-CONDA-36240](#q-conda-36240--a-first-publish-asks-the-upstream-for-its-subdirs-index-where-the-remote-stored-none), H-4110):
 
-  | The upstream's answer for `repodata_shards.msgpack.zst`, `repodata.json.zst` and `repodata.json` of the subdir, in this order | The check |
+  | The upstream's answer for `repodata_shards.msgpack.zst`, `repodata.json.zst` and `repodata.json` of a subdir, in this order | The check |
   |---|---|
-  | one is there | the remote fetches, checks and stores it as for a client (R-CONDA-012, R-CONDA-013), then its names decide |
-  | `404` or `410` for all three | not served |
+  | one is there | the remote fetches, checks and stores it as for a client (R-CONDA-012, R-CONDA-013) |
+  | `404` or `410` for all three | the upstream has no such subdir; the replica remembers it for the remote's `notFoundTtlSeconds` ([Q-REPO-8170](../repositories-and-proxy.md#q-repo-8170--the-check-asks-for-a-directorys-indexes-once-shares-the-requests-and-remembers-a-directory-the-upstream-lacks)) |
   | anything else, an index the remote refuses, or no end within 10 s | undetermined: `503 shadow_check_unavailable` without `manage` |
+
+  Once every subdir is settled the names of the stored indexes decide. A stored index is not renewed for the check
+  ([H-5204](../repositories-and-proxy.md#h-5204--the-shadowing-check-does-not-renew-an-index-a-remote-has-stored)).
 
 Acceptance criteria:
 
-- Unit (`conda`, `proxy/upstream`): the hint's cases; the stage `index` over each row of its table; the check over stored indexes, and open for a subdir without one. Kit checks 19 and 22. Integration (`condaremote`): the catalogue lists
+- Unit (`conda`, `proxy/upstream`): the hint's cases; the stage `index` over each row of its table; the check over stored indexes, and open while a subdir it has to have read has none. Kit checks 19 and 22. Integration (`condaremote`): the catalogue lists
   the stub's names; the check names a name the remote's stored index lists, and not one it does not, without a request upstream.
   Integration (`condavirtual`): a deployer's first publish through a virtual repository of a name the remote serves is refused with
-  `403 shadows_remote_package`, of a name no member serves taken; the first of a name the upstream lists in a subdir nobody read is refused,
-  the next into that subdir asks the upstream nothing, and one into a subdir the upstream lacks is taken.
+  `403 shadows_remote_package`, of a name no member serves taken. A deployer's first publish of a name the upstream lists in `noarch` is
+  refused whichever subdir it goes to, one the upstream lacks and one outside the catalogue's included, while nobody has read the remote;
+  the next first publish asks the upstream nothing.
 
 ## The virtual class
 
@@ -3036,7 +3043,7 @@ links stayed on the page and in the search, and a restored file's did not come b
 ### Q-CONDA-36240 · A first publish asks the upstream for its subdir's index where the remote stored none
 
 Status: **Decided by the development agent** on 2026-12-29 (package GAP-20) — selected from the options below; it stands until the owner
-objects. **Built:** `ServesName` and `NameIndexes` of [shadow.go](../../../internal/formats/conda/shadow.go).
+objects. Which subdirs are asked: Q-CONDA-8170. **Built:** `ServesName` and `NameIndexes` of [shadow.go](../../../internal/formats/conda/shadow.go).
 
 Context: by Q-CONDA-49 the shadowing check read stored indexes alone. A remote nobody had used yet answered "not served" for every name,
 and a `deploy` holder's first upload of a public name passed. Alpine asks the upstream for the upload's directory
@@ -3044,16 +3051,39 @@ and a `deploy` holder's first upload of a public name passed. Alpine asks the up
 
 | Option | For | Against |
 |---|---|---|
-| (a) Where no index of the upload's subdir is stored, a probe of each of its indexes in the order a file's fetch reads them; the first that is there is fetched through the remote and stored, and its names decide (chosen) | The rule Alpine has; the shard index comes first, at conda-forge 0.6 MB for `linux-64` and 1 MB for `noarch`; of a subdir the upstream lacks nothing is stored | The first upload into a subdir waits for one fetch, without a shard index for the whole classic index; a name of another subdir is not found (H-4110) |
+| (a) Where no index of the upload's subdir is stored, a probe of each of its indexes in the order a file's fetch reads them; the first that is there is fetched through the remote and stored, and its names decide (chosen) | The rule Alpine has; the shard index comes first, at conda-forge 0.6 MB for `linux-64` and 1 MB for `noarch`; of a subdir the upstream lacks nothing is stored, and the replica remembers the absence (Q-REPO-8170) | The first upload into a subdir waits for one fetch, without a shard index for the whole classic index; a name of another subdir is not found (answered by Q-CONDA-8170) |
 | (b) `noarch` as well for an upload to a platform | A client reads both, and conda-forge lists more names in `noarch` than in `linux-64` | The check stores one index a publish ([ADR-940](../../decisions.md#adr-940--a-name-server-names-the-indexes-beside-a-published-path)): a second needs a change of the format contract; two fetches within the 10 s |
 | (c) Every subdir | Finds a name anywhere, also for an upload to `noarch` | A fetch per platform at one upload |
 
 **Choice:** (a). The fill is the system's, `system:mirror`: the publisher needs no cache-fill right, and its budget pays nothing. A stored
 index of any age counts as read. A change of the configuration names no subdir and reads stored indexes alone. The names of a shard index
-come from the reading a client's request keeps (`shard-index`, Q-CONDA-28080), so the uploads after the first decode nothing. A channel
-whose index the remote refuses (H-4103) leaves the name open: a holder of `manage` uploads it, or claims it.
+come from the reading a client's request keeps (`shard-index`, Q-CONDA-28080): while the replica keeps that reading a further check
+decodes nothing; a classic index is scanned at every check. A channel whose index the remote refuses (H-4103) leaves the name open: a
+holder of `manage` uploads it, or claims it.
 
 **Applied in the spec:** R-CONDA-016, R-REPO-048; H-4110.
+
+### Q-CONDA-8170 · A name's first publish has `noarch`, the platforms Quader knows and its own subdir read
+
+Status: **Decided by the development agent** on 2026-12-29 (package GAP-20) — selected from the options below; it stands until the owner
+objects. **Built:** `checkedSubdirs` and `unreadSets` of [shadow.go](../../../internal/formats/conda/shadow.go).
+
+Context: only a name's first publish is compared with the remote members (R-REPO-048), and a virtual repository then takes the name whole
+from one member (R-CONDA-017), so that comparison has to cover every subdir the upstream serves. A channel names no small list of its
+subdirs: `channeldata.json`, the one document that lists them, is 24,160,860 bytes at conda-forge.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Whatever the upload's subdir: `noarch`, the six platforms of the catalogue and the upload's own, each where the remote stores no index of it (chosen) | The comparison is whole for a name the upstream lists in one of the seven; a constant cost per remote, paid once; one list for the catalogue and the check | The very first upload at a remote waits for all of these indexes; a channel that lacks one of the seven is asked for it again once the replica's note has run out |
+| (b) A name is first per subdir | One fetch per new subdir | A team's first build for a further platform of a name the upstream lists would be refused, against R-REPO-048 |
+| (c) A closed set of subdirs at the upload | No open set to compare | Refuses a subdir outside the set, which CEP-26 allows and a channel may carry |
+| (d) The channel's own list, `channeldata.json` | Every subdir of a channel that has the file | 24 MB at conda-forge, more than the seven shard indexes together; a channel need not have it |
+
+**Choice:** (a). The upload's own subdir is asked too, since a channel may serve a platform outside the catalogue's. Four subdirs are asked at
+a time within the check's 10 s; what a try fetched stays stored.
+
+**Applied in the spec:** R-CONDA-016, R-REPO-048; H-4110. Tests: `TestR_CONDA_016_AFirstPublishHasEverySubdirRead` (unit), `condavirtual`
+(integration).
 
 ## What this does not cover
 
@@ -3148,14 +3178,15 @@ a channel either. What makes it real: a channel served from a CDN that writes `b
 wheels, or one on another server that passes on such a member of an uploaded package; a local repository of Quader's passes on none
 (Q-CONDA-4620).
 
-### H-4110 · The shadowing check asks the upstream for the upload's own subdir alone
+### H-4110 · A name the upstream lists only in a subdir Quader does not ask for is not found by the shadowing check
 
-Component: the shadowing check (R-CONDA-016, Q-CONDA-36240). Subject: a local member's first publish of a name a remote member's upstream
-lists only in another subdir than the upload's, one the remote has not read yet, and a configuration change that puts a local member in
-front of one (Q-REPO-502). Live with CONDA-10, which lets a virtual repository list Conda members. The name is not found and the publish
-passes without the confirmation; a configuration change names no subdir and reads stored indexes alone. What makes it real: a new remote no
-client has read through, or one whose cache a restore purged, and a build for `linux-64` of a name the upstream lists in `noarch`; the first
-client read of each subdir closes it. What would end it: `noarch` asked beside the platform, and the platforms for an upload to `noarch`.
+Component: the shadowing check (R-CONDA-016, Q-CONDA-8170). Subject: a local member's first publish of a name that a remote member's upstream
+lists only in a subdir other than `noarch`, the six platforms of the catalogue and the upload's own, where the remote has not stored that
+subdir's index; and a configuration change that puts a local member in front of a remote one (Q-REPO-502). Live with CONDA-10, which lets a
+virtual repository list Conda members. The name is not found and the publish passes without the confirmation; the check runs at a name's
+first version (R-REPO-048), so a later upload of the name is not compared, whichever subdir it goes to. A configuration change names no
+subdir and reads stored indexes alone. What makes it real: an upstream that builds a package for a platform outside the six alone
+(`win-arm64`, `linux-s390x`), read by no client through the remote yet.
 
 ### H-4166 · A caller with `read` of some names and `deploy` of others fills a frozen Conda remote's indexes
 

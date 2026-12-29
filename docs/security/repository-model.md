@@ -221,15 +221,16 @@ The routing above is the same for everybody; the engine ([virtual.md](../develop
   refuse a `deploy` holder; a `manage` holder proceeds on an undetermined answer and the commit records it. The probe of a package document
   stores nothing and no negative entry is read or written for it, so a forged entry in Valkey cannot admit a write. Each remote repository
   is probed once per publish (Q-REPO-115), for each further document its format names.
-- **A remote nobody has used yet is asked too.** Where a format's indexes stand beside the packages and the remote stored none of a directory
-  the format names for the publish, the upstream is asked for it: apk and Conda name the upload's directory. Each index found is verified,
-  bounded and stored by the system, never on the publisher's behalf and whatever `cacheFillAction` says
-  ([ADR-945](../decisions.md#adr-945--a-name-server-names-every-index-set-a-publish-has-to-have-read)). The fetch is the remote
-  engine's, which answers a remembered `404` from Valkey with a refusal, never with an admission; that an upstream lacks a directory is
-  remembered by the replica that asked, in its memory alone. What is not asked:
+- **A remote nobody has used yet is asked too.** Where a format's indexes stand beside the packages and the remote stored none of a
+  directory the format names for the publish, the upstream is asked for it: apk names the upload's directory, Conda `noarch`, the platforms
+  Quader knows and the upload's subdir. Each index found is verified, bounded and stored by the system, never on the publisher's behalf and
+  whatever `cacheFillAction` says ([ADR-945](../decisions.md#adr-945--a-name-server-names-every-index-set-a-publish-has-to-have-read)).
+  The fetch is the remote engine's, which answers a remembered `404` from Valkey with a refusal, never with an admission; that an upstream
+  lacks a directory is remembered by the replica that asked, in its memory alone. What is not asked:
   [H-4036](../spec/formats/alpine.md#h-4036--the-shadowing-check-asks-the-upstream-for-the-uploads-own-directory-alone),
-  [H-4110](../spec/formats/conda.md#h-4110--the-shadowing-check-asks-the-upstream-for-the-uploads-own-subdir-alone); a stored index is
-  not renewed for the check ([H-5204](../spec/repositories-and-proxy.md#h-5204--the-shadowing-check-does-not-renew-an-index-a-remote-has-stored)).
+  [H-4110](../spec/formats/conda.md#h-4110--a-name-the-upstream-lists-only-in-a-subdir-quader-does-not-ask-for-is-not-found-by-the-shadowing-check);
+  a stored index is not renewed for the check
+  ([H-5204](../spec/repositories-and-proxy.md#h-5204--the-shadowing-check-does-not-renew-an-index-a-remote-has-stored)).
 - **Every remote format can answer the check.** A format whose packages have no document is asked through its `NameServer`, and `Register`
   refuses one with package names and the classes `remote` and `virtual` that has none, so no format lands whose check has nothing to ask
   ([formats.go](../../internal/formats/formats.go) `checkNameServer`;

@@ -9082,7 +9082,7 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
-| Unit, `internal/formats/conda` | `TestR_CONDA_016_AnUploadsSubdirWithoutAStoredIndexIsUnread` | under 0.01 s | three indexes of under a kilobyte in memory | none measurable |
+| Unit, `internal/formats/conda` | `TestR_CONDA_016_AnUploadsSubdirWithoutAStoredIndexIsUnread` (since then another test, [section 480](#480-what-naming-every-index-set-of-a-first-publish-adds-gap-20-2026-12-29)) | under 0.01 s | three indexes of under a kilobyte in memory | none measurable |
 | Integration, `condavirtual` | one subtest of `TestR_CONDA_017_AVirtualRepositoryTakesEachNameFromOneMember`: three uploads | 0.3 s | four packages of 600 to 900 bytes | `integration`: under 1 s |
 
 No client and no end-to-end case. With 25 formats nothing grows: the fetch of an index beside a published path is tested once
@@ -9094,7 +9094,9 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
-| Unit, `internal/formathost` | `TestR_REPO_048_EverySetAFormatNamesIsAskedOnce`, nine cases, those that pass time on a fake clock | 0.01 s | none | none measurable |
+| Unit, `internal/formathost` | `TestR_REPO_048_EverySetAFormatNamesIsAskedOnce`, nine cases, those that pass time on a fake clock; three rows more in `TestR_REPO_019_TheMembersRulesAnswerBeforeItsCacheIsRead` | 0.01 s | none | none measurable |
+| Unit, `internal/formats/conda` | `TestR_CONDA_016_AFirstPublishHasEverySubdirRead` (in place of `TestR_CONDA_016_AnUploadsSubdirWithoutAStoredIndexIsUnread`), `TestR_CONDA_016_AReadThatFailsLeavesTheNameOpen`, `TestR_CONDA_016_TheCheckAndAClientShareAReading` | 0.01 s together | indexes of under a kilobyte in memory | none measurable |
+| Integration, `condavirtual` | the subtest of [section 479](#479-what-asking-the-upstream-at-a-first-conda-publish-adds-gap-20-2026-12-29), rewritten: four uploads | 0.5 s | four packages of 600 to 900 bytes | `integration`: under 1 s |
 
 No client and no end-to-end case. With 25 formats nothing grows: the host is tested once with a format of the test's own, and a format with
 indexes beside its packages adds the sets it names.

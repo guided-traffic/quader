@@ -45,8 +45,9 @@ A version's summary, license and links are those of the file published last. Whe
 before it, and the deleted file's again once it is restored from the trash.
 
 The first upload of a name is compared with the package lists of the remote members that stand beside the repository in a virtual one.
-Where such a remote stored no list of the upload's subdir, Quader fetches it from the upstream. A list of another subdir counts only once
-somebody has read it.
+Whichever subdir the file goes to, these lists are read: `noarch`, the platforms Quader knows (`linux-64`, `linux-aarch64`,
+`linux-ppc64le`, `osx-64`, `osx-arm64`, `win-64`) and the upload's own subdir. A list such a remote has not stored yet is fetched from its
+upstream first, so the very first upload can take a few seconds. A stored list counts at whatever age.
 
 ## Create a repository
 
@@ -102,7 +103,7 @@ lists every code.
 | `conda_file_exists` | the channel holds this file name with other bytes: publish a new build number |
 | `conda_name_full` | the package's list in this subdir is as large as Quader reads one: delete builds nobody needs, by hand or with a cleanup rule. The limit is Quader's own |
 | `shadows_remote_package` | a remote member of a virtual repository serves this name: one who may manage the repository uploads it first |
-| `shadow_check_unavailable` | the upstream did not answer within 10 seconds, or Quader refuses its package list: upload again later, or have one who may manage the repository do it |
+| `shadow_check_unavailable` | Quader could not find out whether a remote member serves this name: its upstream did not answer within 10 seconds or refused, or Quader does not keep its package list (see `upstream_error` below). Upload again later. Where the package list is the reason, a later try ends the same until the channel changes: one who may manage the repository uploads the name, or claims it |
 | `upstream_error` (502) with "names a place of its own for its files" | the channel's index sends clients to another address for its packages, past Quader, so it is not kept; the answer names the member. A channel that offers wheels by address is one. If the address itself serves a channel, a remote can point there |
 | `unavailable` (503) with "hold more package names or records than Quader merges into one" | the members of a virtual repository hold too many packages in this subdir together: take a member out, or delete packages nobody needs from a local one. The limit is Quader's own |
 | `upstream_integrity_mismatch` | the upstream sent a file whose `sha256` or size is not its record's; nothing was kept |
