@@ -763,8 +763,9 @@ repository, integration `condavirtual` (CONDA-10)).
   `…/pkgs/msys2/`), conda's `default_channels` [V-doc conda `base/constants.py`]. Their note: Anaconda's terms of service require a paid
   plan for an organisation of more than 200 employees and forbid a mirror or a proxy without Anaconda's authorization; their link:
   <https://www.anaconda.com/legal/terms/terms-of-service>. Switching one on, or a remote of `repo.anaconda.com`, is confirmed in a dialog and
-  by the API (R-REPO-062). Each preset's probe, `noarch/repodata.json`, answered `206` with `application/json` to one ranged request on
-  2026-12-17 [V-live]; Anaconda's terms are those of 15 July 2025, the version a confirmation names (Q-CONDA-50).
+  by the API (R-REPO-062); Quader does not tell Anaconda of the confirmation (Q-CONDA-60830). Each preset's probe,
+  `noarch/repodata.json`, answered `206` with `application/json` to one ranged request on 2026-12-17 [V-live]; Anaconda's terms
+  are those of 15 July 2025, the version a confirmation names (Q-CONDA-50).
 - **The connection test** (R-UI-288, `internal/outbound/conntest.go` [V]) ends with the format's request: `GET noarch/repodata.json`
   below the URL, read up to the probe's bound and cut (`internal/proxy/upstream/probe.go` [V]); `200` with a body that starts with `{`
   passes. The hint (`ProbeHinter`, Q-CONDA-48), each a code the screen words: `conda_channel_page` for an `anaconda.org/<channel>` page
@@ -3109,6 +3110,33 @@ tell the two apart.
 keeps Quader from asking again at every try; it does not change the answer. A holder of `manage` uploads the name, or claims it. **Applied in
 the spec:** R-CONDA-016; H-5208.
 
+### Q-CONDA-60830 · A remote does not tell Anaconda that its terms were accepted
+
+Status: **Decided by the owner on 2026-12-29**: "Option 1 · Nichts senden" (GAP-79), chosen from the options below. Nothing is
+built for it.
+
+Context: a person confirms Anaconda's terms in Quader before a remote uses Anaconda's channels (R-REPO-062, Q-CONDA-13). The header H-4048
+names would state to Anaconda that they were accepted. The question was whether such a remote sends it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Nothing is sent (chosen) | Quader states nothing to a third party in the operator's name; no request marks the installation; nothing to build | If Anaconda comes to require the header, it refuses a remote that sends none |
+| (b) Every remote whose terms were confirmed in Quader sends it | Works without a further act, should Anaconda require it | The person confirmed the terms in Quader and made no statement to Anaconda; the confirmation has to be stored with the repository, and earlier ones made again |
+| (c) As (b), only where an administrator switches it on in the remote's advanced settings | A person decides on the statement | A setting that is not needed today; the same storage as (b) |
+
+**Choice:** (a). Why:
+
+- **The header is a statement to a third party in the operator's name.** A person should make it, not Quader with every request.
+- **Quader holds less than the header states.** A confirmation is the audit event `repository.upstream_terms.accepted`: who, when, the
+  repository, the preset, the address and date of the terms, and the remote's URL (`recordTerms` of
+  [terms.go](../../../internal/repository/terms.go)). The repository itself keeps nothing of it.
+- **The same header in every request would mark the installation.**
+- **It is not needed today.** If Anaconda comes to require it, (c) is what is built then.
+
+The decision is about what Quader sends by itself. The headers a person writes on a remote of their own (R-REPO-036) stay as they are.
+
+**Applied in the spec:** R-CONDA-016, H-4048.
+
 ## What this does not cover
 
 ### H-4041 · A client without shards reads a large remote's classic index whole
@@ -3147,6 +3175,10 @@ rattler's policy `Require` fails on such a record through Quader. What makes it 
 Component: a remote of `repo.anaconda.com` (Q-CONDA-13). Subject: a team with Anaconda's licence that enters the URL. Live. conda's terms
 plugin sends `Anaconda-ToS-Accept` only to `repo.anaconda.com` [V-doc], so Anaconda sees Quader's requests without it. What makes it real:
 Anaconda refusing requests without the header; Anaconda's channels are presets (Q-CONDA-13), so such remotes are a click away.
+
+It stays by the owner's decision (Q-CONDA-60830): Quader sends no header of its own that states the acceptance of terms. What it holds of a
+confirmation is the audit event `repository.upstream_terms.accepted` (R-REPO-062). What would end it, if Anaconda refuses requests without
+the header: a switch in the remote's advanced settings with which an administrator has the remote send it.
 
 ### H-4050 · A `.tar.bz2` whose `info/` lies at its end is read to the end at its store
 

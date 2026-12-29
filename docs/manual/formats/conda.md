@@ -56,7 +56,8 @@ address as that subdir of the channel before it, and the form says so as the key
 
 A remote offers **conda-forge** in the field and **bioconda**, **Anaconda main**, **Anaconda R** and **Anaconda MSYS2** with one click. An
 organization of more than 200 people needs a paid plan for Anaconda's channels: with one of them pressed, a red **!** beside **Well-known
-registries** says so when pointed at and opens their terms, and the repository is created only once they are accepted. **Test connection**
+registries** says so when pointed at and opens their terms, and the repository is created only once they are accepted. Quader records that
+in its audit log only and does not tell Anaconda: accepting the terms towards Anaconda is yours to do. **Test connection**
 says when the address is a channel's web page rather than the channel. A virtual asks its **Members** and its **Deployment target**.
 
 A channel built on another one, such as bioconda or robostack on conda-forge, needs that one beside it, and Quader does not pass on what
