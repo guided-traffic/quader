@@ -3,12 +3,13 @@ package version
 import (
 	"errors"
 	"regexp"
+	"slices"
 	"strings"
 )
 
 // A version spec is the version part of a conda match spec ("python >=3.10,<3.11.0a0", "numpy 1.26.*"), read as conda's VersionSpec of
-// conda/models/version.py reads it (formats/conda.md R-CONDA-023, Q-CONDA-59): alternatives joined by "|", each the clauses joined by ","
-// that a version meets all of. A clause is
+// conda/models/version.py reads it (formats/conda.md R-CONDA-023, Q-CONDA-59): clauses joined by "|", of which a version meets one, and by
+// ",", of which it meets all; "," binds before "|", and parentheses group. A clause is
 //
 //	*                any version
 //	1.2              exactly 1.2 by VersionOrder (1.2.0 too)
@@ -19,7 +20,9 @@ import (
 //	~=1.2.3          >=1.2.3 and starting with 1.2
 //	1.*.3            a version whose text the pattern matches, each "*" any run of characters
 //
-// A spec with parentheses, an empty clause or a version VersionOrder does not read is refused: the caller reads it as unknown.
+// A build after the version ("1.8.*=cuda*") is left out, and before it a single "=" is no prefix: "=1.8=py_0" is exactly 1.8. A spec with
+// an empty clause or group, a "*" inside a clause that starts with an operator, or a version VersionOrder does not read is refused: the
+// caller reads it as unknown.
 
 // MaxSpecLen bounds a spec read: a dependency's version part is a few dozen characters.
 const MaxSpecLen = 256
@@ -51,9 +54,16 @@ type Clause struct {
 	re   *regexp.Regexp
 }
 
-// Spec is a version spec read by [ParseSpec]. The zero value is no spec.
+// Spec is a version spec read by [ParseSpec]. The zero value is no spec: no version meets it.
 type Spec struct {
-	alts [][]Clause
+	root node
+}
+
+// node is a clause (no kids), or the kids a version meets one of (any) or all of.
+type node struct {
+	clause Clause
+	any    bool
+	kids   []node
 }
 
 var errSpec = errors.New("not a version spec conda reads")
@@ -61,22 +71,81 @@ var errSpec = errors.New("not a version spec conda reads")
 // ParseSpec reads s as a version spec. Spaces are ignored, as conda strips them around "," and "|".
 func ParseSpec(s string) (Spec, error) {
 	s = strings.Join(strings.Fields(strings.ToLower(s)), "")
-	if s == "" || len(s) > MaxSpecLen || strings.ContainsAny(s, "()") {
+	if s == "" || len(s) > MaxSpecLen {
 		return Spec{}, errSpec
 	}
-	var sp Spec
-	for alt := range strings.SplitSeq(s, "|") {
-		var cs []Clause
-		for part := range strings.SplitSeq(alt, ",") {
-			c, err := parseClause(part)
-			if err != nil {
-				return Spec{}, err
-			}
-			cs = append(cs, c)
-		}
-		sp.alts = append(sp.alts, cs)
+	p := parser{rest: cutBuild(s)}
+	root, err := p.group('|')
+	if err != nil || p.rest != "" {
+		return Spec{}, errSpec
 	}
-	return sp, nil
+	return Spec{root: root}, nil
+}
+
+// cutBuild drops the build a spec names after its version and a "=": characters of a build and "*" after the last "=" that is no
+// operator's. A single "=" before the version goes with it, since a version named with its build is exact.
+func cutBuild(s string) string {
+	i := strings.LastIndexByte(s, '=')
+	if i <= 0 || i == len(s)-1 || strings.IndexByte("<>=!~,|(", s[i-1]) >= 0 {
+		return s
+	}
+	for _, c := range []byte(s[i+1:]) {
+		if c != '*' && !allowed(c) {
+			return s
+		}
+	}
+	s = s[:i]
+	if strings.HasPrefix(s, "=") && !strings.ContainsAny(s[1:], "=,|") {
+		return s[1:]
+	}
+	return s
+}
+
+// parser reads a spec from its start. Its depth is bounded by [MaxSpecLen].
+type parser struct{ rest string }
+
+// group reads the operands joined by sep: "|" joins groups of ",", which join clauses and groups in parentheses.
+func (p *parser) group(sep byte) (node, error) {
+	operand := p.operand
+	if sep == '|' {
+		operand = func() (node, error) { return p.group(',') }
+	}
+	out := node{any: sep == '|'}
+	for {
+		n, err := operand()
+		if err != nil {
+			return node{}, err
+		}
+		out.kids = append(out.kids, n)
+		if p.rest == "" || p.rest[0] != sep {
+			break
+		}
+		p.rest = p.rest[1:]
+	}
+	if len(out.kids) == 1 {
+		return out.kids[0], nil
+	}
+	return out, nil
+}
+
+// operand reads a clause, or a group in parentheses.
+func (p *parser) operand() (node, error) {
+	if after, ok := strings.CutPrefix(p.rest, "("); ok {
+		p.rest = after
+		n, err := p.group('|')
+		if err != nil || !strings.HasPrefix(p.rest, ")") {
+			return node{}, errSpec
+		}
+		p.rest = p.rest[1:]
+		return n, nil
+	}
+	end := strings.IndexAny(p.rest, "|,()")
+	if end < 0 {
+		end = len(p.rest)
+	}
+	c, err := parseClause(p.rest[:end])
+	p.rest = p.rest[end:]
+	return node{clause: c}, err
 }
 
 // operators are the operators a clause may start with, the two-character ones first.
@@ -139,6 +208,17 @@ func versionClause(op Op, text string) (Clause, error) {
 	return Clause{Op: op, Text: text, V: v}, nil
 }
 
+// PatternPrefix is the version every version a pattern matches starts with, as the whole components before its first "*" ("3" of
+// "3.1*.2"); "" for a pattern that names none, or one that is no plain release number.
+func (c Clause) PatternPrefix() string {
+	lit, _, _ := strings.Cut(c.Text, "*")
+	i := strings.LastIndexByte(lit, '.')
+	if c.Op != OpPattern || i < 0 || strings.Trim(lit, "0123456789.") != "" || !Valid(lit[:i]) {
+		return ""
+	}
+	return lit[:i]
+}
+
 // patternClause reads a clause with a "*" inside, which conda matches against the version's text.
 func patternClause(s string) (Clause, error) {
 	for i := 0; i < len(s); i++ {
@@ -154,24 +234,60 @@ func patternClause(s string) (Clause, error) {
 	return Clause{Op: OpPattern, Text: s, re: re}, nil
 }
 
-// Alternatives are the spec's alternatives, each its clauses.
-func (s Spec) Alternatives() [][]Clause { return s.alts }
+// Alternatives are the spec without its parentheses: a version meets it when it meets every clause of one alternative. ok is false for a
+// spec of more than limit alternatives, whose number can double with every group.
+func (s Spec) Alternatives(limit int) (alts [][]Clause, ok bool) { return s.root.alternatives(limit) }
 
-// Holds reports whether v meets the spec: all clauses of one alternative.
-func (s Spec) Holds(v Version) bool {
-	for _, alt := range s.alts {
-		all := true
-		for _, c := range alt {
-			if !c.holds(v) {
-				all = false
-				break
-			}
+func (n node) alternatives(limit int) ([][]Clause, bool) {
+	if len(n.kids) == 0 {
+		return [][]Clause{{n.clause}}, limit >= 1
+	}
+	var out [][]Clause
+	for i, k := range n.kids {
+		alts, ok := k.alternatives(limit)
+		switch {
+		case !ok:
+			return nil, false
+		case i == 0:
+			out = alts
+		case n.any:
+			out = append(out, alts...)
+		case len(out)*len(alts) > limit:
+			return nil, false
+		default:
+			out = product(out, alts)
 		}
-		if all {
-			return true
+		if len(out) > limit {
+			return nil, false
 		}
 	}
-	return false
+	return out, true
+}
+
+// product joins every alternative of a with every one of b.
+func product(a, b [][]Clause) [][]Clause {
+	out := make([][]Clause, 0, len(a)*len(b))
+	for _, x := range a {
+		for _, y := range b {
+			out = append(out, slices.Concat(x, y))
+		}
+	}
+	return out
+}
+
+// Holds reports whether v meets the spec.
+func (s Spec) Holds(v Version) bool { return s.root.holds(v) }
+
+func (n node) holds(v Version) bool {
+	if len(n.kids) == 0 {
+		return n.clause.holds(v)
+	}
+	for _, k := range n.kids {
+		if k.holds(v) == n.any {
+			return n.any
+		}
+	}
+	return !n.any
 }
 
 func (c Clause) holds(v Version) bool {

@@ -28,7 +28,8 @@ func fileRecord(t *testing.T, build string, depends ...string) []byte {
 
 // TestR_VULN_038_ACondaVersionDeclaresThePythonOfItsFiles: the runtime a conda version declares is the python its live files depend on,
 // each alternative of each file a PEP 440 need (R-CONDA-023): a range as written, "3.10.*" as "==3.10.*", a bare "3.10" as "==3.10";
-// a file that runs on any Python, a spec conda does not read and a pattern declare nothing for the whole version. Literals, microseconds.
+// parentheses as their alternatives, a pattern as what its versions start with; a file that runs on any Python, a spec that is not read
+// and one the table cannot keep whole declare nothing for the whole version. Literals, microseconds.
 func TestR_VULN_038_ACondaVersionDeclaresThePythonOfItsFiles(t *testing.T) {
 	python := func(ss ...string) []runtimes.Need {
 		var out []runtimes.Need
@@ -54,8 +55,13 @@ func TestR_VULN_038_ACondaVersionDeclaresThePythonOfItsFiles(t *testing.T) {
 		{"any python", [][]string{{"python"}}, nil},
 		{"no python", [][]string{{"numpy >=1.26"}}, nil},
 		{"a file on any python", [][]string{{"python >=3.10"}, {"libgcc"}}, nil},
-		{"a pattern", [][]string{{"python 3.*.1"}}, nil},
-		{"a spec conda does not read", [][]string{{"python (>=3.8)"}}, nil},
+		{"a pattern", [][]string{{"python 3.*.1,!=3.9.1"}}, python("==3.*,!=3.9.1")},
+		{"a pattern without a start", [][]string{{"python *.1"}}, nil},
+		{"parentheses", [][]string{{"python (3.9.*|>=3.11),!=3.12.0"}}, python("==3.9.*,!=3.12.0", ">=3.11,!=3.12.0")},
+		{"more alternatives than the table keeps", [][]string{{"python (3|4),(3|4),(3|4),(3|4),(3|4)"}}, nil},
+		{"an alternative longer than the table keeps", [][]string{{"python " + strings.Repeat("3*,", 60) + "3*"}}, nil},
+		{"a build after the version", [][]string{{"python =3.10.*=*_cpython"}}, python("==3.10.*")},
+		{"a spec that is not read", [][]string{{"python (>=3.8"}}, nil},
 	}
 	for _, c := range cases {
 		var recs [][]byte

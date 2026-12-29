@@ -1,5 +1,4 @@
-{{$cf := and (not .Bastion) (index .UpstreamOn "conda-forge")}}{{$bc := and (not .Bastion) (index .UpstreamOn "bioconda")}}{{if and (eq .Client "conda") (eq .Project "t")}}conda reads `/t/<name>` anywhere in a channel's address as an anaconda.org credential and then reads another channel. This repository lies in the project `t`, so conda cannot use it; mamba and pixi read it as any other. Use a repository of another project for conda.
-{{else}}{{if eq .Client "pixi"}}The workspace's `pixi.toml` names the repository as its channel: `channels = ["{{.RegistryURL}}"]`. pixi reads `noarch` and the platforms of the workspace's `platforms` from it.{{if or $cf $bc}}
+{{$cf := and (not .Bastion) (index .UpstreamOn "conda-forge")}}{{$bc := and (not .Bastion) (index .UpstreamOn "bioconda")}}{{if eq .Client "pixi"}}The workspace's `pixi.toml` names the repository as its channel: `channels = ["{{.RegistryURL}}"]`. pixi reads `noarch` and the platforms of the workspace's `platforms` from it.{{if or $cf $bc}}
 
 `~/.pixi/config.toml` maps the public address of {{if and $cf $bc}}conda-forge and bioconda{{else if $cf}}conda-forge{{else}}bioconda{{end}} to the preset repository of that name in the project upstream (`[mirrors]`), so a manifest that names it reads it through Quader too.{{end}}{{else}}`~/.condarc` makes the repository the one channel:
 
@@ -16,4 +15,3 @@ Left out on purpose:
 
 - **A credential in the channel's address**, as `https://user:secret@…` or conda's `/t/…/`: it would stand in shell histories, logs and lock files. The credential goes into `~/.netrc`.
 - **`--override-channels` in every command**: the configuration already names the one channel.
-{{end}}

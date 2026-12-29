@@ -14,14 +14,14 @@ func TestR_ARCH_028_TheTextOfADeclaredRuntimeIsCleaned(t *testing.T) {
 		{Product: "python", Declared: " >=3.8\x00 "},
 		{Product: "python", Declared: ">=3.8\xff"},
 		{Product: "python", Declared: ">=3.9"},
-		{Product: "python", Declared: strings.Repeat("\x00", maxDeclared)},
-		{Product: "python", Declared: strings.Repeat("\x00", maxDeclared+1)},
+		{Product: "python", Declared: strings.Repeat("\x00", MaxDeclared)},
+		{Product: "python", Declared: strings.Repeat("\x00", MaxDeclared+1)},
 		{Product: "", Declared: ">=3.8"},
 	})
 	want := []Need{
 		{Product: "python", Declared: ">=3.8\uFFFD"},
 		{Product: "python", Declared: ">=3.9"},
-		{Product: "python", Declared: strings.Repeat("\uFFFD", maxDeclared)},
+		{Product: "python", Declared: strings.Repeat("\uFFFD", MaxDeclared)},
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("clean = %q\nwant    %q", got, want)

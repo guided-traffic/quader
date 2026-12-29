@@ -27,13 +27,15 @@ import (
 
 // Reader is the version of the extractors: a version whose runtimes an older one read is read again by the task describe. Raise it when an
 // extractor reads more or other declarations.
-const Reader = 1
+const Reader = 2
 
-// The bounds of a row (the table's checks) and of a version.
+// MaxDeclared is the most characters of a declaration the table keeps: a longer one is no row.
+const MaxDeclared = 256
+
+// The other bounds of a row (the table's checks) and of a version.
 const (
-	maxProduct  = 64
-	maxDeclared = 256
-	maxPerItem  = 20
+	maxProduct = 64
+	maxPerItem = 20
 )
 
 // Need is a runtime a version declares.
@@ -91,7 +93,7 @@ func clean(in []Need) []Need {
 	out := make([]Need, 0, len(in))
 	for _, n := range in {
 		n.Product, n.Declared = strings.TrimSpace(storedtext.Clean(n.Product)), strings.TrimSpace(storedtext.Clean(n.Declared))
-		if n.Product == "" || n.Declared == "" || len(n.Product) > maxProduct || utf8.RuneCountInString(n.Declared) > maxDeclared || seen[n] {
+		if n.Product == "" || n.Declared == "" || len(n.Product) > maxProduct || utf8.RuneCountInString(n.Declared) > MaxDeclared || seen[n] {
 			continue
 		}
 		seen[n] = true

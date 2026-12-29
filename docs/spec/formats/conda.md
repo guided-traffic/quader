@@ -66,7 +66,7 @@ requirement names.
 | conda-libmamba-solver reads `repodata.json` and ignores `current_repodata.json` unless the user sets `repodata_fns`; conda's own fetch falls back from `current_repodata.json` to `repodata.json` after a `404`. conda's documentation calls JLAP deprecated ("jlap and lock no longer supported") | [V-doc] conda-libmamba-solver 26.12.0, conda `core/subdir_data.py`, `base/context.py` | Q-CONDA-3 |
 | Credentials: conda sends Basic from a URL's userinfo, else from `.netrc`; mamba lets curl read `.netrc` and reads `~/.mamba/auth/authentication.json` (Basic, Bearer, an anaconda token); pixi reads what `pixi auth login` stored (keyring or `~/.rattler/credentials.json`; Bearer, Basic, an anaconda token) and `.netrc`. All three sent Basic from `.netrc` on every request, before any `401` | [V-doc] conda `gateways/connection/session.py`, libmamba, rattler_networking; [V-run] | R-CONDA-020 |
 | Without credentials conda ends with "HTTP 401 Unauthorized … The credentials you have provided for this URL are invalid", mamba with "Transfer finalized, status: 401", pixi with "HTTP status client error (401 Unauthorized)" | [V-run] | R-CONDA-020, R-CONDA-025 |
-| conda takes `/t/<token>` anywhere in a channel URL as an anaconda token (`/t/([a-zA-Z0-9-]*)`) and strips a trailing known subdir from a channel URL: `…/api/conda/t/r1` became the channel `…/upstream/q.example/api/conda`, `…/api/conda/p/noarch` the channel `…/api/conda/p` | [V-doc] conda `common/url.py`; [V-run] | R-CONDA-002, Q-CONDA-18, H-4040 |
+| conda takes `/t/<token>` anywhere in a channel URL as an anaconda token (`/t/([a-zA-Z0-9-]*)`) and strips a trailing known subdir from a channel URL: `…/api/conda/t/r1` became the channel `…/upstream/q.example/api/conda`, `…/api/conda/p/noarch` the channel `…/api/conda/p` | [V-doc] conda `common/url.py`; [V-run] | R-CONDA-002, Q-CONDA-18 |
 | A bare channel name is `<channel_alias>/<name>`: with `channel_alias: <quader>/api/conda/upstream`, `conda-forge` is `<quader>/api/conda/upstream/conda-forge` | [V-run] | R-CONDA-021 |
 | Miniforge's `/opt/conda/.condarc` adds the channel `conda-forge` and, for mamba, `mirrored_channels` of conda-forge to two public hosts; a user's `.condarc` with `mirrored_channels: conda-forge: [<url>]` replaces that list for mamba; conda reads no `mirrored_channels` | [V-run] | R-CONDA-021, R-CONDA-025 |
 | mamba 2.9.0 loads every channel `mirrored_channels` names as a channel of its own, beside those of `channels`, also when no `channels` entry names it; a mirror that answers `404` fails the command ("Subdir conda-forge/noarch not loaded!") | [V-run] 2026-12-18 | R-CONDA-021, Q-CONDA-73 |
@@ -209,8 +209,9 @@ format's (R-ARCH-005):
 - **Errors** are the problem document of the management API (`catalog.ShapeProblem`, [bastion.go](../../../internal/formats/catalog/bastion.go)
   [V]); the clients print the status and their own line, never the body [V-run]. A file, a shard or a subdir the repository does not
   hold answers `404`, never `403` or `500`: a platform subdir without packages is an empty one to every client (R-CONDA-007).
-- **The project key `t`** cannot carry a channel conda reads: conda takes `/t/<key>` of the URL as a token (H-4040). The setup screen of a
-  repository in such a project says so and offers no conda snippet.
+- **No project and no repository has the key `t`**, which conda would take for the start of a token (`/t/<key>`): a key has two characters or
+  more ([authorization.md](../authorization.md) R-AUTHZ-026, R-REPO-002), and a create of a shorter one answers `422 validation_failed` with
+  that rule (unit `TestR_CONDA_002_NoKeyIsTheStartOfACredential`).
 
 Acceptance criteria:
 
@@ -1018,15 +1019,13 @@ work on every installation.
   upstream is the installation's.
 - **Publish** (local and virtual), a snippet of each client: `curl --fail-with-body --config - -T <file> <repo>/<subdir>/` with
   `user = "quader:<token>"` read from standard input, so the token stands in no command line.
-- **A project keyed `t`**: conda's snippets are the reason alone (H-4040); mamba's and pixi's stand as for any project.
 - **The guide** says what a channel is, why `noarch` and the platform's subdir are read, which channel names the configuration sends to
   a preset and, while none is on, that it sends none and why, how to check the setup (`conda config --show-sources`,
-  `conda search -c <repo> <name>`), and why a project with the key `t` cannot be used (H-4040).
+  `conda search -c <repo> <name>`).
 
 Acceptance criteria:
 
-- Unit (`conda`): every snippet for the three classes with a host and a key, with both presets on and in each state of the two; the
-  snippet of a project `t` is absent with the reason.
+- Unit (`conda`): every snippet for the three classes with a host and a key, with both presets on and in each state of the two.
 - Unit (API): the client setup and the guide name a preset only while it is on and the snippets' client may read it.
 
 ### R-CONDA-022 · The screens of a Conda repository
@@ -1085,7 +1084,8 @@ Status: **Built**: the malware part's scanner (CONDA-3): a zip blob's stored zst
 CONDA-11: the match spec, [spec.go](../../../internal/formats/conda/version/spec.go) (Q-CONDA-59), `DependencyRanges` and `VersionLiner`
 (Q-CONDA-60), the extractors of the runtime and the dependencies, [facts.go](../../../internal/formatdata/conda/facts.go), written at a
 commit, a removal that leaves files and a restore, and read again by the task describe; unit `TestR_CONDA_023_*`, `TestR_VULN_038_*` and
-`TestR_API_086_*` of `formatdata/conda`, the kit's check 11.
+`TestR_API_086_*` of `formatdata/conda`, the kit's check 11. GAP-60: parentheses, the build after a version and a pattern's runtime
+(Q-CONDA-52480).
 
 - **Advisories**: none (Q-CONDA-19). OSV has no ecosystem of conda [V-live]; a conda package of a Python distribution is not that
   distribution's PyPI release (other files, other patches, other builds), so Quader matches no PyPI advisory to it. A version's grade is
@@ -1094,14 +1094,15 @@ commit, a removal that leaves files and a restore, and read again by the task de
 - **The runtime** (R-VULN-056): a file declares Python by the spec of its `depends` entry `python` (`python >=3.10,<3.11.0a0`,
   `python >=3.9`), read by the format's extractor into `package_runtimes` and judged by the product `python` of
   `internal/vuln/runtimeeol` [V]. A version is all of its live files: each alternative of each file's spec is one need, written in
-  PEP 440 (`3.10.*` as `==3.10.*`, `3.10` as `==3.10`); a file without a bounded `python` (a `noarch: generic` build, `python` alone),
-  a spec conda does not read and a pattern make the version declare nothing (Q-CONDA-59). The format is not graded, so a line's end makes no grade due; the version's page shows it. The format's
+  PEP 440 (`3.10.*` as `==3.10.*`, `3.10` as `==3.10`, the pattern `3.*.1` as `==3.*`); a file without a bounded `python` (a
+  `noarch: generic` build, `python` alone), a spec that is not read and one of more than 20 alternatives make the version declare nothing
+  (Q-CONDA-59, Q-CONDA-52480). The format is not graded, so a line's end makes no grade due; the version's page shows it. The format's
   row of `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed` ([runtimes_test.go](../../../internal/formats/all/runtimes_test.go)
   [V]) is `"conda": {runtimeeol.ProductPython}`.
 - **Dependencies** (R-API-086): the `depends` of the version's live files, each name and version part once, by name with its spec,
-  read by conda's match-spec grammar for a version (`>=1.2,<2`, `1.2.*`, `1.2|1.4`, a build part ignored); `DependencyRanges` answers
-  `RangeHolds` for a candidate inside, `RangeOutside` outside, unknown for a spec the grammar does not read (H-4150). A virtual package
-  (`__glibc`) is no dependency; `constrains` name none (Q-CONDA-62).
+  read by conda's match-spec grammar for a version (`>=1.2,<2`, `1.2.*`, `1.2|1.4`, `(<1.20|>=1.26),!=1.27`, a build part ignored);
+  `DependencyRanges` answers `RangeHolds` for a candidate inside, `RangeOutside` outside, unknown for a spec that is not read (H-4150). A
+  virtual package (`__glibc`) is no dependency; `constrains` name none (Q-CONDA-62).
 - **Cleanup rules** read the order of R-CONDA-003; `VersionLiner` gives major, minor, patch from the first three components after the
   epoch, `0` for a missing one or one that starts with a letter; a version with an epoch is in the line `epoch <n>` (Q-CONDA-60). No
   version is protected by the format. Quotas count every stored file and shard row.
@@ -2073,7 +2074,7 @@ Context: a caller's plan drops a member the caller may not read (R-REPO-019 step
 ### Q-CONDA-59 · A match spec is read as conda's VersionSpec, and its python as PEP 440 per alternative
 
 Status: **Decided by the development agent** on 2026-12-17 (package CONDA-11) — selected from the options below; it stands until the
-owner objects. Built: [spec.go](../../../internal/formats/conda/version/spec.go),
+owner objects. Extended by Q-CONDA-52480. Built: [spec.go](../../../internal/formats/conda/version/spec.go),
 [dependencies.go](../../../internal/formats/conda/dependencies.go), `Runtimes` of
 [facts.go](../../../internal/formatdata/conda/facts.go).
 
@@ -2082,7 +2083,7 @@ Context: a dependency's range and a file's `python` are conda match specs; the e
 
 | Option | For | Against |
 |---|---|---|
-| (a) Quader's port of conda's VersionSpec (`,` before `\|`, a bare version exact, `.*` and `=` a prefix, `~=`, a pattern); each alternative of each live file's `python` one need in PEP 440 (`==3.10`, `==3.10.*`, `!=3.10.*`, the comparisons as written); a file without a bounded `python`, a spec with parentheses and a pattern declare nothing for the version (chosen) | The ranges answer as conda resolves; a version built for several Pythons is at its end only when all of them are; a version is never read narrower than it is, which could grade it ended when it is not | A spec with parentheses or a pattern is unknown (H-4150) |
+| (a) Quader's port of conda's VersionSpec (`,` before `\|`, a bare version exact, `.*` and `=` a prefix, `~=`, a pattern); each alternative of each live file's `python` one need in PEP 440 (`==3.10`, `==3.10.*`, `!=3.10.*`, the comparisons as written); a file without a bounded `python` and a spec that is not read declare nothing for the version (chosen) | The ranges answer as conda resolves; a version built for several Pythons is at its end only when all of them are; a version is never read narrower than it is, which could grade it ended when it is not | A spec outside the grammar is unknown (H-4150) |
 | (b) The spec handed to the PEP 440 reader as written | No translation | `3.10.*` and `3.10` mean other things in PEP 440; `\|` is no PEP 440 |
 | (c) Only the first file's `python` | One need | A version's other builds run on other Pythons |
 
@@ -2961,13 +2962,38 @@ none left out, in about the same time (1.00 s after 0.95 s) [V, measured once on
 **Applied in the spec:** R-CONDA-007, R-CONDA-013, R-CONDA-014, R-CONDA-016, R-CONDA-018, Q-CONDA-77, H-4042; closes the gap of one record
 above 256 KiB.
 
+### Q-CONDA-52480 · A match spec is read with its parentheses and its build, and a pattern's Python is what its versions start with
+
+Status: **Decided by the development agent on 2026-12-29** (package GAP-60) — selected from the options below; it stands until the owner
+objects. It extends Q-CONDA-59. **Built:** `ParseSpec`, `cutBuild`, `Alternatives` and `PatternPrefix` of
+[spec.go](../../../internal/formats/conda/version/spec.go), `pythonNeeds` and `pep440Of` of
+[facts.go](../../../internal/formatdata/conda/facts.go).
+
+Context: a spec with parentheses was read as unknown, and so was one that names its build after a `=` (`=*=cuda*`), a form conda-forge's
+packages use often. A pattern answered for a range, but a version whose `python` was one declared no runtime.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The spec is a tree of `\|` and `,`; a range is asked of the tree, a runtime of its alternatives, 20 at most; the build is left out; a pattern is written for PEP 440 as the whole components before its first `*` (chosen)** | Every form has one reading; the cost is that of the text for a range and bounded for a runtime; a runtime is never read narrower than it is | A pattern's runtime is read wider than it is |
+| (b) Every spec as the list of its alternatives | One form for both | The list can double with every pair of parentheses |
+| (c) A pattern declares no runtime, as before | Nothing is read wider | A version that runs on Python 2 alone (`2.*.18`) is not shown as at its end |
+
+**Choice:** (a).
+
+| Written | Read as |
+|---|---|
+| `(<1.20\|>=1.26),!=1.27` | Below 1.20 or from 1.26 on, and not 1.27; `,` binds before `\|` outside parentheses |
+| `=1.8.*=cuda*`, `1.8.*=cuda*` | `1.8.*`; the build is ignored, as it is after a space |
+| `=1.8=py_0` | Exactly 1.8: a version named with its build is no prefix |
+| `python 3.*.1` | For a range, a version the pattern matches; as a runtime `==3.*` |
+| `python *.1` | As a runtime nothing: the pattern names no start |
+
+The text of a dependency stays as the package writes it, on the screens too. The runtimes stored before are read again by the task describe
+(`Reader` 2 of [runtimes.go](../../../internal/packages/runtimes/runtimes.go)).
+
+**Applied in the spec:** R-CONDA-023, Q-CONDA-59; narrows H-4150.
+
 ## What this does not cover
-
-### H-4040 · A project with the key `t` cannot carry a channel conda reads
-
-Component: the channel URL (R-CONDA-002). Subject: a project keyed `t`. Live. conda takes `/t/<key>` of `/api/conda/t/<key>` as an anaconda
-token and reads another channel [V-run]; mamba and pixi are not affected [I]. What makes it real: a project keyed `t`; the setup says so and
-the project's key cannot be changed for one format.
 
 ### H-4041 · A client without shards reads a large remote's classic index whole
 
@@ -3100,12 +3126,12 @@ later one, since the choice of `noarch` cannot know which platform subdirs a cli
 from two members. What makes it real: a local that builds a package per platform under a name an upstream publishes as `noarch`; a claim of
 the name by the local keeps the later member away in every subdir.
 
-### H-4150 · A match spec with parentheses or a pattern is read as unknown
+### H-4150 · A match spec outside the grammar Quader reads is unknown
 
-Component: the match spec (R-CONDA-023, Q-CONDA-59). Subject: a dependency such as `numpy (>=1.26|<1.20),!=1.25` or `python 3.*.1`. Live
-with CONDA-11. Such a range answers unknown, so "Used by" cannot say whether a version lies inside it, and a version whose `python` is such
-a spec declares no runtime. What makes it real: a recipe that writes parentheses or an inner `*`; conda-forge's recipes write neither in
-the specs read so far [I].
+Component: the match spec (R-CONDA-023, Q-CONDA-52480). Subject: a dependency whose version has a `-` (`>=1.8-5`), a `*` after an operator
+that is no `.*` at its end (`>1.12*`, `==2.7.*.*`), a regular expression (`^…$`) or conditions in brackets (`[build_number=">=1"]`). Live.
+Its range answers unknown, so "Used by" cannot say whether a version lies inside it, and a version whose `python` is such a spec declares no
+runtime. What makes it real: a recipe that writes one; a few of conda-forge's do.
 
 ### H-4151 · The facts of about.json are those of the last file that had any
 

@@ -29,10 +29,6 @@ func optionNames() []string { return []string{"password"} }
 // loginUser is the user name of Basic: Quader reads the token as the password whatever the name (R-AUTH-001, R-CONDA-020).
 const loginUser = "quader"
 
-// tProject is the project key conda reads as the start of an anaconda.org credential in a channel's address (H-4040): conda's
-// snippets of a repository in it are the reason alone, mamba's and pixi's stay.
-const tProject = "t"
-
 // The examples of the snippets, the reader's to replace (R-API-030): a package of the organization's own, and a public one a remote of
 // conda-forge serves; the file a publish uploads and its subdir.
 const (
@@ -87,11 +83,9 @@ func anyPresetOn() string {
 // for a reader who asked for snippets without one; printf is a builtin, so the token stands in no process list, and curl reads its user
 // from the configuration on standard input. The ~/.netrc line names the host without its port: conda (through requests), curl under
 // mamba and rattler under pixi look a line up by the host name alone. A repository open to anonymous readers, and a reader who asked for
-// no credential, get no line. At a Bastion the snippets name the repository alone: the project upstream is the installation's. In a
-// project keyed "t" conda's configuration is the reason it cannot read the channel, and nothing else of conda (H-4040). The API shows
-// the publish only to a caller who may deploy there, and a virtual repository's goes to its deploy target (R-CONDA-019).
+// no credential, get no line. At a Bastion the snippets name the repository alone: the project upstream is the installation's. The API
+// shows the publish only to a caller who may deploy there, and a virtual repository's goes to its deploy target (R-CONDA-019).
 func (f *Format) SetupTemplates() []formats.SetupTemplate {
-	notT := func(s string) string { return `{{if ne .Project "` + tProject + `"}}` + s + "{{end}}" }
 	netrc := `{{if and .RequiresAuth (not .Anonymous)}}touch ~/.netrc && chmod 600 ~/.netrc
 printf 'machine %s login ` + loginUser + ` password %s\n' {{shell (hostname .RegistryURL)}} "` + formats.SetupTokenRef + `" >>~/.netrc
 {{end}}`
@@ -104,11 +98,8 @@ printf 'machine %s login ` + loginUser + ` password %s\n' {{shell (hostname .Reg
 	}
 	custom += "{{end}}"
 	mirrors += "{{end}}"
-	channels := "channels:\n  - {{trimslash .RegistryURL}}\n" + custom + "default_channels: []\n"
-	condarc := `{{if eq .Project "` + tProject + `"}}# conda reads "/` + tProject + `/<name>" in a channel's address as an anaconda.org credential
-# and would read another channel: a repository of the project "` + tProject + `" serves mamba and pixi, not conda.
-{{else}}` + channels + "{{end}}"
-	mambarc := channels + "{{if " + presetOn(forgeChannel) + "}}mirrored_channels:\n  " + forgeChannel + ":\n    - {{formatbase .RegistryURL}}/" +
+	condarc := "channels:\n  - {{trimslash .RegistryURL}}\n" + custom + "default_channels: []\n"
+	mambarc := condarc + "{{if " + presetOn(forgeChannel) + "}}mirrored_channels:\n  " + forgeChannel + ":\n    - {{formatbase .RegistryURL}}/" +
 		upstreamProject + "/" + forgeChannel + "\n{{end}}"
 	manifest := "[workspace]\nchannels = [\"{{trimslash .RegistryURL}}\"]\n"
 	publish := `curl --fail-with-body --config - -T ` + exampleFile + ` {{shell (printf "%s` + exampleSubdir + `/" .RegistryURL)}} <<EOF
@@ -120,20 +111,19 @@ EOF
 	publishExamples := []string{exampleFile, exampleSubdir}
 	var out []formats.SetupTemplate
 	for _, c := range []struct {
-		client, install, condarc, file string
-		wrap                           func(string) string
+		client, install, config, file string
 	}{
-		{ClientConda, "conda install " + formats.SetupPackageRef + "\n", condarc, "~/.condarc", notT},
-		{ClientMamba, "mamba install " + formats.SetupPackageRef + "\n", mambarc, "~/.condarc", func(s string) string { return s }},
-		{ClientPixi, "pixi add " + formats.SetupPackageRef + "\n", manifest, "pixi.toml", func(s string) string { return s }},
+		{ClientConda, "conda install " + formats.SetupPackageRef + "\n", condarc, "~/.condarc"},
+		{ClientMamba, "mamba install " + formats.SetupPackageRef + "\n", mambarc, "~/.condarc"},
+		{ClientPixi, "pixi add " + formats.SetupPackageRef + "\n", manifest, "pixi.toml"},
 	} {
 		lang := "yaml"
 		if c.client == ClientPixi {
 			lang = "ini"
 		}
 		out = append(out,
-			formats.SetupTemplate{ID: c.client + ".netrc.configure", Client: c.client, Section: "configure", Lang: "shell", Template: c.wrap(netrc)},
-			formats.SetupTemplate{ID: c.client + ".channels.configure", Client: c.client, Section: "configure", Lang: lang, File: c.file, Template: c.condarc},
+			formats.SetupTemplate{ID: c.client + ".netrc.configure", Client: c.client, Section: "configure", Lang: "shell", Template: netrc},
+			formats.SetupTemplate{ID: c.client + ".channels.configure", Client: c.client, Section: "configure", Lang: lang, File: c.file, Template: c.config},
 		)
 		if c.client == ClientPixi {
 			out = append(out, formats.SetupTemplate{
@@ -142,15 +132,15 @@ EOF
 		}
 		out = append(out,
 			formats.SetupTemplate{
-				ID: c.client + ".install", Client: c.client, Section: "install", Lang: "shell", Template: c.wrap(c.install),
+				ID: c.client + ".install", Client: c.client, Section: "install", Lang: "shell", Template: c.install,
 				VersionSpec: exact, PackageExample: examplePackage, Classes: writable,
 			},
 			formats.SetupTemplate{
-				ID: c.client + ".remote.install", Client: c.client, Section: "install", Lang: "shell", Template: c.wrap(c.install),
+				ID: c.client + ".remote.install", Client: c.client, Section: "install", Lang: "shell", Template: c.install,
 				VersionSpec: exact, PackageExample: examplePublic, Classes: remote,
 			},
 			formats.SetupTemplate{
-				ID: c.client + ".curl.publish", Client: c.client, Section: "publish", Lang: "shell", Template: c.wrap(publish),
+				ID: c.client + ".curl.publish", Client: c.client, Section: "publish", Lang: "shell", Template: publish,
 				Examples: publishExamples, Classes: writable,
 			},
 		)

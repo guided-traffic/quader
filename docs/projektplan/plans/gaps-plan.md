@@ -612,7 +612,7 @@ CRAN and RubyGems serve the kept filtered rendering with its ETag.
 
 Conda's reserved key, copy, match specs and facts.
 
-- **Closes:** [H-4040](../../spec/formats/conda.md#h-4040--a-project-with-the-key-t-cannot-carry-a-channel-conda-reads), [H-4102](../../spec/formats/conda.md#h-4102--a-copy-or-a-move-into-a-conda-repository-is-refused), [H-4150](../../spec/formats/conda.md#h-4150--a-match-spec-with-parentheses-or-a-pattern-is-read-as-unknown), [H-4151](../../spec/formats/conda.md#h-4151--the-facts-of-aboutjson-are-those-of-the-last-file-that-had-any).
+- **Closes:** H-4040 (no gap: a project's and a repository's key has two characters or more, so none is `t`; its heading left with GAP-60b in chain 62), [H-4102](../../spec/formats/conda.md#h-4102--a-copy-or-a-move-into-a-conda-repository-is-refused), [H-4150](../../spec/formats/conda.md#h-4150--a-match-spec-outside-the-grammar-quader-reads-is-unknown) (narrowed by GAP-60b with chain 62), [H-4151](../../spec/formats/conda.md#h-4151--the-facts-of-aboutjson-are-those-of-the-last-file-that-had-any).
 - **Change:** The project key `t` is reserved. A copy into a channel reads the file before the commit and writes its record. The match spec reads parentheses and an inner `*`. A version's facts are recomputed on a removal and a restore.
 - **Files:** the project key rules, `internal/formats/conda/copy.go`, `version`, `hooks.go`; spec `formats/conda.md`, `api-and-ui.md` (the reserved keys).
 - **Tests:** unit: conda's own match-spec cases as a table, the facts (0.3 s); integration `condalocal`: a copy between channels (about 1 s).

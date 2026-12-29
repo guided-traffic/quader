@@ -11,6 +11,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/wellknown"
 )
 
@@ -113,42 +114,20 @@ func TestR_CONDA_021_TheSnippetsOfEveryClass(t *testing.T) {
 	}
 }
 
-// TestR_CONDA_021_AProjectKeyedTServesNoConda: conda reads "/t/<name>" of a channel's address as an anaconda.org credential (H-4040), so
-// a repository of the project "t" shows conda its reason and no other snippet, mamba and pixi theirs as any other; a Bastion's snippets
-// name the repository alone, without the project upstream; a reader without a credential gets no ~/.netrc. Strings, milliseconds.
-func TestR_CONDA_021_AProjectKeyedTServesNoConda(t *testing.T) {
-	got := snippets(t, formats.Local, setupData("t"))
-	reason := got["conda.channels.configure"]
-	if !strings.Contains(reason, `"/t/<name>"`) || strings.Contains(reason, "channels:") {
-		t.Errorf("conda's configuration of a project t: %q", reason)
+// TestR_CONDA_002_NoKeyIsTheStartOfACredential: conda reads "/t/<name>" of a channel's address as an anaconda.org credential, so no
+// project and no repository has the key "t": a key has two characters or more. Literals, microseconds.
+func TestR_CONDA_002_NoKeyIsTheStartOfACredential(t *testing.T) {
+	if qname.ValidProjectKey("t") || qname.ValidKey("t") {
+		t.Error(`"t" is a key, and conda reads another channel at /api/conda/t/<key>`)
 	}
-	for id := range got {
-		if strings.HasPrefix(id, "conda.") && id != "conda.channels.configure" {
-			t.Errorf("project t: conda's %s is shown", id)
-		}
-	}
-	for _, id := range []string{"mamba.netrc.configure", "mamba.channels.configure", "mamba.install", "pixi.channels.configure", "pixi.curl.publish"} {
-		if _, ok := got[id]; !ok {
-			t.Errorf("project t: %s is missing", id)
-		}
-	}
+}
 
-	for _, client := range []string{ClientConda, ClientMamba} {
-		for _, sec := range New().Guide() {
-			if sec.ID != "conda.configure" {
-				continue
-			}
-			text, err := formats.ExecuteGuide(sec, formats.GuideData{SetupData: setupData("t"), Class: formats.Local, Client: client})
-			if err != nil || strings.Contains(text, "cannot use it") != (client == ClientConda) {
-				t.Errorf("project t, %s's guide: %v\n%s", client, err, text)
-			}
-		}
-	}
-
+// TestR_CONDA_021_TheSnippetsOfABastionAndOfAnAnonymousReader: a Bastion's snippets name the repository alone, without the project
+// upstream; a reader without a credential gets no ~/.netrc. Strings, milliseconds.
+func TestR_CONDA_021_TheSnippetsOfABastionAndOfAnAnonymousReader(t *testing.T) {
 	bastion := setupData("acme")
 	bastion.Bastion = true
-	got = snippets(t, formats.Remote, bastion)
-	for id, s := range got {
+	for id, s := range snippets(t, formats.Remote, bastion) {
 		if strings.Contains(s, "upstream") {
 			t.Errorf("a Bastion's %s names the project upstream: %q", id, s)
 		}

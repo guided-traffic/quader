@@ -139,7 +139,8 @@ func conformance() formattest.Fixture {
 				{Range: "1.0", Version: "1.0.post1", Want: formats.RangeOutside},
 				{Range: "0.9|>=2!0", Version: "2!0.1", Want: formats.RangeHolds},
 				{Range: ">=1.0,<1.1", Version: "1.0rc1", Want: formats.RangeOutside},
-				{Range: "(>=1.0)", Version: "1.0", Want: formats.RangeUnknown},
+				{Range: "(>=1.0|0.9),!=1.1", Version: "1.0", Want: formats.RangeHolds},
+				{Range: ">0.9*", Version: "1.0", Want: formats.RangeUnknown},
 				{Range: "", Version: "0.9", Want: formats.RangeHolds},
 			},
 			Seed: func(h *formattest.Host) error {

@@ -54,9 +54,10 @@ func Dependencies(records [][]byte) []dependents.Dependency {
 // Runtimes reads the Python a version runs on (R-VULN-038, R-CONDA-023, Q-CONDA-59): each alternative of the python its files depend on,
 // written as the PEP 440 specifier set the end-of-life table reads (exactly "3.10" as "==3.10", starting with it as "==3.10.*", not
 // starting with it as "!=3.10.*", the comparisons as written). The version runs on a Python one of the needs admits, so a need per
-// alternative and per file is a union. A version declares nothing when one of its files runs on any Python (no python among its depends,
-// or one without a bound), or when a spec does not read as conda's or holds a pattern: a version read narrower than it is could be
-// graded as at its runtime's end when it is not.
+// alternative and per file is a union. PEP 440 has no pattern, so one is written as what all it matches start with ("3.*.1" as "==3.*").
+// A version declares nothing when one of its files runs on any Python (no python among its depends, or one without a bound), or when a
+// spec does not read as conda's or has more alternatives than the table keeps: a version read narrower than it is could be graded as at
+// its runtime's end when it is not.
 func Runtimes(records [][]byte) []runtimes.Need {
 	var out []runtimes.Need
 	seen := map[runtimes.Need]bool{}
@@ -102,7 +103,11 @@ func pythonNeeds(depends []string) ([]runtimes.Need, bool) {
 		if err != nil {
 			return nil, false
 		}
-		for _, alt := range sp.Alternatives() {
+		alts, ok := sp.Alternatives(maxNeeds)
+		if !ok {
+			return nil, false
+		}
+		for _, alt := range alts {
 			declared, ok := pep440Of(alt)
 			if !ok {
 				return nil, false
@@ -114,7 +119,8 @@ func pythonNeeds(depends []string) ([]runtimes.Need, bool) {
 	return out, bounded
 }
 
-// pep440Of writes the clauses of one alternative as a PEP 440 specifier set; false for an alternative without a bound or with a pattern.
+// pep440Of writes the clauses of one alternative as a PEP 440 specifier set; false for an alternative without a bound, and for one longer
+// than the table keeps, which would leave the need out.
 func pep440Of(alt []version.Clause) (string, bool) {
 	var parts []string
 	for _, c := range alt {
@@ -122,11 +128,15 @@ func pep440Of(alt []version.Clause) (string, bool) {
 		case version.OpAny:
 			continue
 		case version.OpPattern:
-			return "", false
+			if start := c.PatternPrefix(); start != "" {
+				parts = append(parts, "=="+start+".*")
+			}
+			continue
 		}
 		parts = append(parts, pep440Ops()[c.Op]+c.Text+prefixSuffix(c.Op))
 	}
-	return strings.Join(parts, ","), len(parts) > 0
+	set := strings.Join(parts, ",")
+	return set, set != "" && len(set) <= runtimes.MaxDeclared
 }
 
 // pep440Ops are the PEP 440 operators of conda's: a prefix is PEP 440's "==" with ".*", a version without operator its "==".

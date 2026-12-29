@@ -15,8 +15,7 @@ var guideFiles embed.FS
 // Guide is the guide of the conda format (R-CONDA-021, api-and-ui.md R-UI-049): what a local, a remote and a virtual repository is and
 // what a channel and its subdirs are, the configuration of each client with what the plain path leaves out and why, the token in
 // ~/.netrc and in CI, the install and the check of the setup (`conda config --show-sources`, `conda search -c`), the publish by curl,
-// the delete, and what each answer means; the reason a project keyed "t" cannot serve conda (H-4040). Every statement describes Quader
-// as the requirements define it.
+// the delete, and what each answer means. Every statement describes Quader as the requirements define it.
 func (f *Format) Guide() []formats.GuideSection {
 	supported := f.Descriptor().Classes
 	var out []formats.GuideSection
