@@ -2531,9 +2531,11 @@ bits of entropy, a salt or a slow hash adds nothing, and a single indexed lookup
 **Validation steps.** These run in order:
 
 1. Syntax: the prefix is known, the length is 57, the alphabet is base62, and the checksum
-   matches. Failure gives 401 with no database access.
+   matches. Failure gives 401 with no database access and counts nothing in the throttle of R-AUTH-038.
 2. The replica's token cache (below), keyed by the hash. On a miss, or while the freshness gate
-   below bypasses the cache, the failed-credential throttle of R-AUTH-038 is checked first, then
+   below bypasses the cache, the replica's memory of rejected tokens (below) is asked: a token in it
+   gives 401 with no query and no count (a download grant's token was read by its ID before that,
+   R-EP-021). Then the failed-credential throttle of R-AUTH-038 is checked, then
    `SELECT … FROM api_token WHERE secret_sha256 = $1`, joined with the owner's status. A registry
    token (P1, [formats/oci.md](formats/oci.md) R-OCI-005) enters here, once its MAC verified, with the
    hash and the type it carries, so a revocation stops it within the bound below.
@@ -2553,7 +2555,7 @@ bits of entropy, a salt or a slow hash adds nothing, and a single indexed lookup
    so a client that keeps presenting a revoked token causes one write per hour, not one per
    request.
 
-**Caches.** Each replica keeps four registered in-process caches
+**Caches.** Each replica keeps five registered in-process caches
 ([architecture.md](architecture.md) R-ARCH-018):
 
 | Cache | Key | Holds |
@@ -2562,17 +2564,24 @@ bits of entropy, a salt or a slow hash adds nothing, and a single indexed lookup
 | `auth_sessions` | secret hash | the session row and its principal's status (R-AUTH-010) |
 | `auth_principals` | principal ID | status and group memberships |
 | `auth_settings` | — | the row of R-AUTH-040 |
+| `auth_token_rejections` | secret hash and token type | that a lookup found the token unknown, revoked or expired |
 
-- They hold positive results only. `SafetyTTL` is `cache_ttl`, which bounds staleness only if an
+- The first four hold positive results only. Their `SafetyTTL` is `cache_ttl`, which bounds staleness only if an
   invalidation were ever lost through a defect; the revocation bound below does not depend on it.
 - The caches never move to Valkey, the token cache included: no entry is ever read from or written
   to Valkey, and Valkey holds no shared second level of them (Q-AUTH-9). Each replica fills its own
   caches from PostgreSQL. Valkey carries only the change messages of the area `auth` below.
+- `auth_token_rejections` holds rejections only, each for one minute (the window of the failed-credential throttle), at most 4,096 of
+  them, the least recently used leaving first ([Q-AUTH-36551](#q-auth-36551--a-rejected-token-is-remembered-for-a-minute-read-once-and-counted-once)). A disabled owner and a lookup
+  PostgreSQL did not answer are not kept. An entry only refuses: nothing is ever accepted from it. It is asked while the freshness gate is
+  closed as well, since a rejection that is a minute old gives nobody access.
 
 **Invalidation.** Every change that ends, narrows or alters a credential, a principal or a setting
 records itself in the change area `auth` ([architecture.md](architecture.md) R-ARCH-018) in its
 own transaction. That covers revocation, rotation, a session's end, principal disable, enable or
-delete, membership changes and settings changes.
+delete, membership changes and settings changes. A write that makes a value valid that was made outside Quader (an Ollama key that is
+registered, a Bastion or SCIM token the configuration declares) records itself too, which ends the value's remembered rejection on
+each replica that applies the change.
 - The payload names the token ID with the hash of the ended credential, the session ID or the
   principal ID; it never carries a live secret (R-ARCH-018 rules).
 - After commit, the writing replica evicts at once, and Valkey carries the change to the other
@@ -2587,7 +2596,8 @@ delete, membership changes and settings changes.
 **Freshness gate (Q-AUTH-10).** A replica answers from these caches only while its last completed
 change-log poll started less than `auth.revocation_bound` ago
 (`cluster.ChangesFreshWithin(auth.revocation_bound)`, measured on the replica's monotonic clock).
-Otherwise every lookup goes to PostgreSQL as on a miss and is not cached. A lookup that
+Otherwise every lookup goes to PostgreSQL as on a miss and no acceptance is cached; a remembered
+rejection still answers. A lookup that
 PostgreSQL does not answer within the request's retry budget
 ([ha-and-helm.md](ha-and-helm.md) R-HA-009) gives 503 (R-AUTH-001), never an answer from the cache.
 `quader_auth_cache_bypassed_total{reason="changes_stale"}` counts these lookups.
@@ -2598,9 +2608,9 @@ takes a replica out of the Service only once its poll is older than `cluster.epo
 R-HA-008). The caches are bypassed from `auth.revocation_bound` on, so a replica that is still in
 the Service never answers from a cache older than the bound (Q-AUTH-10).
 
-While the gate bypasses the caches, concurrent lookups of one credential on one replica share one
-query, provided that query started less than `auth.revocation_bound` before the joining request
-arrived; the shared result is not cached either. The query then started after every change older
+Concurrent lookups of one token on one replica share one query, and so do those of a session or a principal while the gate bypasses
+the caches, provided that query started less than `auth.revocation_bound` before the joining request
+arrived; while the gate is closed no acceptance is cached, a rejection is remembered. The query then started after every change older
 than the bound, so sharing keeps the revocation bound. While lookups finish within the bound, a
 replica therefore has one lookup per credential in flight, and a gate that trips on every replica
 during a slow PostgreSQL does not multiply the database's load by the request rate.
@@ -3428,7 +3438,7 @@ endpoint routes themselves belong to the format pages.
 - If that token is invalid (unknown, expired, revoked, or its owner disabled), the request gets
   401. It does not fall back to the `Authorization` header (R-AUTH-001).
 - A value, or its part after the last `:`, that begins with `qdr_` but is not well-formed (truncated, mistyped, a wrong checksum) is
-  a damaged token: 401 `invalid_token`, counted by the throttle, no fall-back. A damaged key so never lets another credential of the
+  a damaged token: 401 `invalid_token` without a lookup, no fall-back. A damaged key so never lets another credential of the
   client push in its place.
 - Otherwise, for example the placeholder `az` that some setups pass, the header value is ignored
   and the `Authorization` header applies.
@@ -3980,7 +3990,8 @@ Built (2026-12-12, package OL-P2 of the Ollama plan): steps 1 to 3 in `ollamakey
 The token service (`GET /v2/_token`, an exchange endpoint of R-AUTH-001) reads beside the credentials of R-OCI-004 step 2 Ollama's
 signature, `Authorization: <base64 SSH public key blob>:<base64 ed25519 signature>` without a scheme, and presents the key to the
 authentication stage as a credential of the type `olk`, so every rule of R-AUTH-001 and of the endpoint applies. The checks run in this
-order; each failure answers 401 `UNAUTHORIZED` in the registry's error shape and counts as a failed credential of the address (R-AUTH-038):
+order; each failure answers 401 `UNAUTHORIZED` in the registry's error shape. Only a key the lookup rejects counts as a failed credential
+of the address (R-AUTH-038):
 
 1. The value parses: the first field an `ssh-ed25519` wire blob with a 32-byte key, the second a 64-byte signature.
 2. `ts` is Unix seconds within 300 seconds of the server's clock either way
@@ -4006,7 +4017,7 @@ Acceptance criteria:
 - Unit (`internal/auth/ollamakey`): a request signed with Ollama's algorithm and a fixed key verifies; a changed byte of the query, a `ts`
   301 seconds off, an RSA key and another key's signature each fail before any lookup (`TestR_AUTH_050_TheSignedRequestIsOllamas`).
 - Unit (`internal/auth`): the stage yields the key's owner for Ollama's request; a changed query, a late `ts` and a rewritten host are
-  refused without a lookup and counted against the address; an unknown key's 401 names its fingerprint and the page that adds it; an
+  refused without a lookup and not counted against the address; an unknown key's 401 names its fingerprint and the page that adds it; an
   endpoint without `olk` refuses it; on a repository route the value is no credential; the registry token issued for the key is checked by
   the key's hash; a request signed for a Bastion's host verifies on the main installation's host with the Bastion's base URL; without a
   configured address a request signed for its own `Host` is refused, neither looked up nor counted
@@ -4127,7 +4138,7 @@ the replica's own memory, as `server.max_in_flight` does.
 
 | Limiter | Bucket | Counts | Rate and burst |
 |---|---|---|---|
-| `auth.credential_failures` | client address; an IPv6 address counts as its `/64` ([Q-AUTH-704](#q-auth-704--rejected-credentials-and-ci-token-exchanges-count-an-ipv6-client-per-64)) | rejected credentials (count-only: checked before validation, counted after a rejection) | `failures_per_address` per minute |
+| `auth.credential_failures` | client address; an IPv6 address counts as its `/64` ([Q-AUTH-704](#q-auth-704--rejected-credentials-and-ci-token-exchanges-count-an-ipv6-client-per-64)) | well-formed credentials a lookup rejected, a token once per replica and minute (count-only: checked before validation, counted after a rejection) | `failures_per_address` per minute |
 | `auth.flow_starts` | client address; an IPv6 address counts as its `/64` (Q-AUTH-90) | every request to the endpoints listed below | `starts_per_address` per minute |
 | `auth.token_revocations` | client address, as `auth.flow_starts` | every `POST /api/v1/tokens/revoke` and every npm logout, apart from the sign-in's budget so a flood of revocations from a shared address never blocks its sign-ins | `starts_per_address` per minute |
 | `auth.flow_callbacks` | client address, as `auth.flow_starts` | every `GET /auth/oidc/*/callback` of a known provider, before its flow cookie is opened; apart from the start's budget, so a sign-in whose start was admitted is never refused at its callback by that start's count | `starts_per_address` per minute |
@@ -4173,13 +4184,23 @@ The per-node counting weakness of the catalog's suspension mechanism does not ap
 - More than `failures_per_address` rejected credentials from one client address within the
   limiter's one-minute window, counted on all replicas together, put that address into throttled
   mode until the windowed count falls below the limit.
+- **What counts:** a well-formed credential that a lookup rejected. That is a token that is unknown, revoked or expired, a download grant
+  whose token is one of these or not the one it was signed for, a file link no row holds or whose creator is gone, and a session cookie as below.
+- **What does not:** a credential refused without a lookup, by its form, checksum, MAC, signature, own expiry, or because the endpoint or
+  the route does not take its kind ([Q-AUTH-36550](#q-auth-36550--a-credential-refused-without-a-lookup-is-no-failed-credential)). It is answered as before and
+  counted in `quader_auth_attempts_total` with its reason. A disabled owner and a lookup PostgreSQL did not answer do not count either.
+- A rejected token counts once per replica and minute, also when it is sent in parallel: the replica remembers the rejection
+  (R-AUTH-023) and answers the repeats with 401 from there, in throttled mode too
+  ([Q-AUTH-36551](#q-auth-36551--a-rejected-token-is-remembered-for-a-minute-read-once-and-counted-once)). A repeat is read and
+  counted again when a change of the area `auth` was applied during the token's lookup, whose rejection is then not remembered, or when
+  4,096 other rejected tokens pushed it out of the memory. Different rejected tokens count one each.
 - A credential is a token or a session cookie. A well-formed cookie counts when it names no session at all; one whose session ended or
   expired does not, since a browser keeps presenting it until the person signs in again, and a malformed one costs no lookup
   ([Q-AUTH-20122](#q-auth-20122--a-session-cookie-that-names-no-session-counts-as-a-rejected-credential)). This holds for the
   authentication stage and for the pages below `/ui/`, which read the cookie themselves: there a throttled address is answered as a
   reader without a session, never with 429.
-- The throttle is consulted only for a credential that the replica cannot answer from its caches
-  (R-AUTH-023 step 2). A cache hit costs no Valkey round trip.
+- The throttle is consulted only for a credential that the replica cannot answer from its caches or its memory of rejections
+  (R-AUTH-023 step 2). A hit costs no Valkey round trip.
 - In throttled mode, a request whose credential is neither in this replica's cache nor marked as
   recently validated gets 429 with `Retry-After` and is not validated. A successful validation
   from PostgreSQL marks the credential in Valkey for `recent_token_window`, under a key derived
@@ -4262,6 +4283,15 @@ Acceptance criteria:
   and `quader_ratelimit_fallback{limiter="auth.credential_failures"}` is 1 on each of them.
 - 40 `GET /auth/oidc/corp/start` from one address within a minute, sent one after another, round
   robin over three replicas, get 429 from the 31st on.
+- Unit (`internal/auth`, `internal/auth/token`): a credential refused without a lookup leaves the count as it is
+  (`TestR_AUTH_038_ACredentialRefusedWithoutALookupCountsNothing`, `TestR_AUTH_038_ARegistryTokenRefusedByItsMACCountsNothing`).
+- Unit (`internal/auth/token`): a rejected token sent again and again, or in parallel, costs one read and one count in a window
+  (`TestR_AUTH_038_ARejectedTokenIsReadAndCountedOnceAWindow`,
+  `TestR_AUTH_038_ParallelSendsOfARejectedTokenAreOneReadAndOneCount`); different ones count one each and trip the limit
+  (`TestR_AUTH_038_DifferentRejectedTokensCountOneEach`); an accepted token, a disabled owner and a storage failure are not remembered
+  (`TestR_AUTH_038_OnlyARejectedTokenIsRemembered`); an entry of the memory without a rejection accepts nothing
+  (`TestR_AUTH_038_AnEntryWithoutARejectionAcceptsNothing`); a change that names the token ends its rejection
+  (`TestR_AUTH_023_AChangeThatNamesARejectedTokenEndsItsRejection`).
 
 ## Provisioning
 
@@ -4721,7 +4751,8 @@ list of authentication state; a new kind needs a row here before it ships:
 | npm web login and device login: approval, poll pacing, refused polls (R-AUTH-034, R-AUTH-036) | `cli_login` | nothing | none | unaffected |
 | UI sessions, CSRF hashes, idle deadline (R-AUTH-010) | `ui_session` | cache entries (R-AUTH-023); per session the newest `last_seen_at` it has read, a lower bound of the row that only saves touch statements | change messages only | revocation bound kept by the change-log poll |
 | Tokens, principal status, memberships, runtime settings | PostgreSQL | cache entries (R-AUTH-023) | change messages only | same |
-| Credential lookups while the freshness gate bypasses the caches (R-AUTH-023) | PostgreSQL | a query shared by concurrent requests for at most `auth.revocation_bound`, each waiting under its own context (Q-AUTH-181); nothing outlives it | none | unaffected |
+| Rejected tokens (R-AUTH-023, Q-AUTH-36551) | PostgreSQL | `auth_token_rejections`: hash and type for one minute, at most 4,096 | change messages only | none: each replica reads and counts a rejected token itself |
+| Token lookups, and every credential's while the freshness gate bypasses the caches (R-AUTH-023) | PostgreSQL | a query shared by concurrent requests for at most `auth.revocation_bound`, each waiting under its own context (Q-AUTH-181); nothing outlives it | none | unaffected |
 | Local administrator lockout (R-AUTH-038) and password ledger (R-AUTH-014) | `auth_lockout`, `break_glass_password` | nothing | none | unaffected |
 | Challenge of a local sign-in with a security key (R-AUTH-048) | the browser: the sealed cookie `__Secure-qdr_local_challenge` (Q-AUTH-618) | nothing; the key ring opens the cookie | none | unaffected |
 | Challenges whose assertion was accepted (R-AUTH-048) | `break_glass_challenge_used` | nothing | none | unaffected |
@@ -5265,7 +5296,7 @@ memory only; Valkey carries their change messages and nothing else.
   CPU. The first step is a longer `cache_ttl`, up to its 60 s ceiling, which costs no revocation
   latency since Q-AUTH-10; (c) with epoch binding is the second.
 
-**Applied in the spec:** R-AUTH-023 names the four in-process caches and states that no entry is
+**Applied in the spec:** R-AUTH-023 names the in-process caches and states that no entry is
 read from or written to Valkey; R-AUTH-010 refers to it for sessions; R-AUTH-042 lists the state;
 the security notes state that Valkey is outside the authentication trust path.
 
@@ -5634,8 +5665,8 @@ the address open, and the 301st request is validated: 301 validations.
 
 **Choice:** (b). The `auth.LocalLimiter` of `internal/auth` implements it; the cluster limiter of the
 API area (`Exceeded` of R-ARCH-034) must use the same comparison for E1.8 to hold across replicas.
-Every rejection of a presented credential is counted: a malformed value, an unknown token, a revoked
-or expired one. A disabled owner and a storage failure are not.
+Which rejections count is decided by [Q-AUTH-36550](#q-auth-36550--a-credential-refused-without-a-lookup-is-no-failed-credential)
+and [Q-AUTH-36551](#q-auth-36551--a-rejected-token-is-remembered-for-a-minute-read-once-and-counted-once). A disabled owner and a storage failure do not.
 
 **Rationale:** a limit documented as 300 must admit 300. Revisit when the cluster limiter lands and
 its own test pins the comparison.
@@ -8389,14 +8420,14 @@ flowchart LR
   S -- "another" --> U
   R -- "yes: galaxy_token, bare_token" --> T
   R -- "no" --> U["401 unsupported_scheme,<br/>no lookup"]
-  T --> C{"syntax and checksum"} -- "fail" --> M["401 malformed,<br/>no lookup, counted"]
+  T --> C{"syntax and checksum"} -- "fail" --> M["401 malformed,<br/>no lookup"]
   C -- "pass" --> L["lookup, type, binding, scope"]
 ```
 
 | Option | For | Against |
 |---|---|---|
-| (a) A value with no space is the bare form; the stage asks the route once, for that form or `Token` only; on a declaring route it is the token as presented, through the syntax step, then the lookup; elsewhere `unsupported_scheme` (chosen) | A damaged token on a Cargo route is `malformed` and counted by the throttle (R-AUTH-038), as a damaged `Bearer` token is; Bearer, Basic and no header cost no route match | Every header without a space asks the dispatcher's match once |
-| (b) The syntax step first, the route asked only for a well-formed value | No route match for junk | A damaged token on a Cargo route is `unsupported_scheme` and never counted, unlike the same token as `Bearer` |
+| (a) A value with no space is the bare form; the stage asks the route once, for that form or `Token` only; on a declaring route it is the token as presented, through the syntax step, then the lookup; elsewhere `unsupported_scheme` (chosen) | A damaged token on a Cargo route is `malformed`, as a damaged `Bearer` token is; Bearer, Basic and no header cost no route match | Every header without a space asks the dispatcher's match once |
+| (b) The syntax step first, the route asked only for a well-formed value | No route match for junk | A damaged token on a Cargo route is `unsupported_scheme`, unlike the same token as `Bearer` |
 | (c) A well-formed value without a scheme is a token on every route | No route match at all | Widens R-AUTH-001 for every endpoint, the management API included, for one client family |
 
 **Choice:** (a). A token sent bare to any other route is `401 invalid_token` with the route's challenge, counted in
@@ -9031,6 +9062,61 @@ holds. The readers of the membership entries accept 30,000 memberships, more tha
 person as well.
 
 **Applied in the spec:** R-AUTH-044, R-AUTH-041; [ha-and-helm.md](ha-and-helm.md) R-HA-054.
+
+### Q-AUTH-36550 · A credential refused without a lookup is no failed credential
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-THROTTLEREPEAT-1) — selected from the options below; it stands
+until the owner objects.
+
+Context: R-AUTH-038. It revises what [Q-AUTH-20](#q-auth-20--where-the-failed-credential-throttle-trips) counted. The throttle bounds the
+lookups of tokens the replica does not hold. A value refused by its form, checksum, MAC, signature or own expiry, or because the endpoint or the route does
+not take its kind, never reaches the table.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Not counted, as at a Bastion ([bastion.md](bastion.md#q-bas-603--a-credential-refused-by-its-form-is-no-failed-authentication) Q-BAS-603) (chosen) | Such a refusal costs no query and reaches no stored token (a MAC is checked against the server's key ring alone); the answer is 401 in throttled mode too, so the count only refused other people's tokens behind the same address | An address that sends only such values shows in `quader_auth_attempts_total` and not as throttled |
+| (b) Counted | No code | Q-AUTH-20 gave no reason for it, and the scan token's rule in R-AUTH-038 argues the opposite |
+
+**Choice:** (a). What a failed authentication is does not depend on which installation is asked, so the Bastion's answer holds here too.
+The answers do not change, and the attempts counter names each refusal with its reason.
+
+**Applied in the spec:** R-AUTH-023, R-AUTH-033, R-AUTH-038, R-AUTH-050; [endpoints.md](endpoints.md) R-EP-021;
+[storage.md](storage.md) R-STOR-113; [formats/oci.md](formats/oci.md). Code: [validate.go](../../internal/auth/token/validate.go),
+[stage.go](../../internal/auth/stage.go), [grant.go](../../internal/auth/grant.go), [link.go](../../internal/auth/link.go).
+Tests: `TestR_AUTH_038_ACredentialRefusedWithoutALookupCountsNothing`, `TestR_AUTH_038_ARegistryTokenRefusedByItsMACCountsNothing`, unit.
+
+### Q-AUTH-36551 · A rejected token is remembered for a minute, read once and counted once
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-THROTTLEREPEAT-1) — selected from the options below; it stands
+until the owner objects.
+
+Context: R-AUTH-023, R-AUTH-038. The replica remembered accepted tokens only, so each repeat of a rejected one was read and counted again.
+The second request with the same wrong token tries nothing new.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Each replica remembers a rejection for the throttle's window (chosen) | The common incident is one stale token sent by many jobs: it costs one read and one count per replica and minute; the database is spared the reads the throttle exists to bound; many different tokens still trip it | A small new cache; a value made outside Quader that becomes valid within the minute needs a change message to be accepted before the minute ends |
+| (b) Keep the difference to the Bastion ([bastion.md](bastion.md#q-bas-600--one-rejected-credential-is-one-failed-authentication-per-answer-period) Q-BAS-600) | No code | One stale token keeps refusing colleagues behind the same address |
+| (c) Count once per token, read every time | Less to remember | The throttle no longer bounds the reads |
+| (d) Share the memory through Valkey | One read and count for all replicas | A key family and a round trip on the request path, for one count per replica and minute |
+
+**Choice:** (a). The memory is asked after the cache of accepted tokens and before the throttle, so a remembered rejection is 401 in
+throttled mode too. It holds the hash and the type for one minute, at most 4,096 entries. Requests that arrive together share one query,
+and only the query's own result counts. The Bastion's token passes the same code, in its own budget
+([bastion.md](bastion.md#q-bas-65--the-recognition-admits-an-interface-route-on-its-own-proof-throttles-tokens-it-cannot-place-and-counts-the-bastion-in-the-read-class) Q-BAS-65).
+
+Quader's own tokens are never valid after they were rejected: no operation extends an expiry. Three values are made outside Quader and can
+be sent before they are stored: an Ollama key, and a Bastion or SCIM token the configuration declares. The transaction that stores one, or
+makes an ended declared Bastion token valid again, records itself in the change area `auth`. The remembered rejection ends when a replica
+applies that change: at once on the replica that registers an Ollama key, within `auth.revocation_bound` on every replica that follows the
+change log. A declared token is stored by the migration run, not by a replica that serves requests. On a replica whose poll is stale the
+rejection ends with its minute at the latest.
+
+**Applied in the spec:** R-AUTH-023, R-AUTH-038; [bastion.md](bastion.md) Q-BAS-65, Q-BAS-600, Q-BAS-603, H-440. Code:
+[rejections.go](../../internal/auth/token/rejections.go), [validate.go](../../internal/auth/token/validate.go),
+[bastion.go](../../internal/auth/token/bastion.go), [recognize.go](../../internal/bastionmain/recognize.go).
+Tests: [rejections_test.go](../../internal/auth/token/rejections_test.go), unit; `TestR_BAS_127_*` (`bastionreg`), `TestR_AUTH_049_*` and
+the SCIM tests (`identity`), integration.
 
 ## What this does not cover
 

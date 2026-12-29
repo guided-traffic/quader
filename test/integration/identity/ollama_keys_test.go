@@ -109,6 +109,9 @@ func TestR_AUTH_049_AKeyDerivedFromATokenEndsWithIt(t *testing.T) {
 	// A revoked key's row gives way to a new registration of the same key.
 	rp = s.call(post, "/api/v1/ollama-keys", bobPAT.Secret, map[string]any{"publicKey": line, "description": "mine now"})
 	want(t, rp, 201, "")
+	if info, err := a.tokens.CheckSecretHash(ctx, key.Hash(), token.TypeOLK, token.Request{}); err != nil || info.Owner.ID != bob.ID {
+		t.Fatalf("the key registered again, right after its refusal (R-AUTH-023): %+v %v", info, err)
+	}
 	if _, err := a.tokens.Get(ctx, id); errs.KindOf(err) != errs.NotFound {
 		t.Fatalf("the replaced row: %v", err)
 	}

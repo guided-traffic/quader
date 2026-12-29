@@ -159,6 +159,15 @@ func TestR_BAS_127_ADeclaredRegistrationSurvivesAFreshDatabase(t *testing.T) {
 		}
 	})
 
+	// accepted waits for a value that was refused before it was declared: the change ends the refusal the replica remembers, within the
+	// bound of every change (R-AUTH-023).
+	accepted := func(t *testing.T, what, raw string) {
+		t.Helper()
+		waitFor(t, what+" accepted", revocationBound+2*time.Second, func() bool {
+			_, err := r.auth.Authenticate(ctx, raw)
+			return err == nil
+		})
+	}
 	second, _ := token.Generate(token.TypeBST)
 	t.Run("R-BAS-127 a new value in the file replaces the declared token", func(t *testing.T) {
 		e := e.at(t)
@@ -183,9 +192,7 @@ func TestR_BAS_127_ADeclaredRegistrationSurvivesAFreshDatabase(t *testing.T) {
 		if err := e.declare(map[string]config.DeclaredBastion{"partners": back}); err != nil {
 			t.Fatalf("the retired value back in the file: %v", err)
 		}
-		if _, err := r.auth.Authenticate(ctx, first); err != nil {
-			t.Errorf("the value written back is refused: %v", err)
-		}
+		accepted(t, "the value written back", first)
 		if n := e.number(`SELECT count(*) FROM audit_event WHERE action = $1 AND (details->>'reinstated')::boolean`, audit.EventBastionUpdated); n != 1 {
 			t.Errorf("bastion.updated reinstated: %d", n)
 		}
@@ -197,9 +204,7 @@ func TestR_BAS_127_ADeclaredRegistrationSurvivesAFreshDatabase(t *testing.T) {
 		if err := e.declare(map[string]config.DeclaredBastion{"partners": entry}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := r.auth.Authenticate(ctx, second); err != nil {
-			t.Errorf("the second value written back is refused: %v", err)
-		}
+		accepted(t, "the second value written back", second)
 	})
 
 	var kept token.Created

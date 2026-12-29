@@ -506,8 +506,7 @@ func (s *Stage) byToken(r *http.Request, path string, ep EndpointRules, raw stri
 	}
 	typ, err := token.Check(raw)
 	if err != nil {
-		s.countFailure(ctx, r)
-		return reject("malformed")
+		return reject("malformed") // refused by its form, without a lookup: it counts nothing on the throttle (R-AUTH-038)
 	}
 	if len(ep.TokenTypes) > 0 && !slices.Contains(ep.TokenTypes, typ) {
 		ep.refused(r, Refusal{Reason: RefusedTokenType, TokenType: typ})
@@ -581,13 +580,6 @@ func sourceOf(r *http.Request, addr netip.Addr) audit.Source {
 		src.ClientAddr = addr.String()
 	}
 	return src
-}
-
-// countFailure counts a malformed credential, which never reaches the validator.
-func (s *Stage) countFailure(ctx context.Context, r *http.Request) {
-	if t := s.throttle(r); t != nil {
-		t.Count(ctx)
-	}
 }
 
 // throttled refuses a credential of an address in throttled mode (R-AUTH-038).
@@ -777,8 +769,8 @@ func (s *Stage) loginStep(r *http.Request, path, raw string, ep EndpointRules) (
 
 // byRegistryToken authenticates a registry token on a route below /v2/ (R-OCI-005), or with xet a Xet token on a route that declares
 // it (formats/huggingface.md R-HF-029, ADR-486): the MAC with the named key, the expiry and the endpoint first, without any lookup, so a
-// forged or tampered token costs no query; then its kind, so that a Xet token is refused below /v2/ and every other registry token on a
-// Xet route; then the state of the quader token it names through the token cache of R-AUTH-023 and the rules of the endpoint, as for
+// forged or tampered token costs no query and counts nothing on the throttle (R-AUTH-038); then its kind, so that a Xet token is
+// refused below /v2/ and every other registry token on a Xet route; then the state of the quader token it names through the token cache of R-AUTH-023 and the rules of the endpoint, as for
 // that token presented itself. The grant travels with the result as a further ceiling; the decision point decides the request as for
 // every other (R-AUTHZ-015). An anonymous registry token stands for a request without a credential: it passes while the endpoint allows
 // anonymous requests (R-AUTH-037).
@@ -788,16 +780,13 @@ func (s *Stage) byRegistryToken(r *http.Request, path string, ep EndpointRules, 
 		return s.fail(MethodBearer, reason, s.unauthenticated(r, path, errs.CodeInvalidToken, "The token is not valid.", true))
 	}
 	if s.o.Registry == nil {
-		s.countFailure(ctx, r)
 		return reject("malformed")
 	}
 	c, err := s.o.Registry.Verify(raw, ep.Name, s.o.Now())
 	if err != nil {
-		s.countFailure(ctx, r)
 		return reject(registryRejection(err))
 	}
 	if c.Xet != xet {
-		s.countFailure(ctx, r)
 		return reject("kind")
 	}
 	grant := c.Grant
@@ -842,8 +831,8 @@ func (s *Stage) throttle(r *http.Request) token.Throttle {
 // byOllamaKey authenticates Ollama's signed token request (R-AUTH-050) in the order of its steps: the value parses, ts lies within
 // five minutes and the signature verifies over the URL the client built, none of which needs a database, so a forged request costs
 // no read; only then the key is looked up by the hash of its public key through the token cache of R-AUTH-023, and the endpoint's
-// rules apply as for a personal token presented itself. Every refusal is a 401 and a failed credential of the address (R-AUTH-038),
-// but the one without a configured address, which checks no credential (Q-AUTH-811).
+// rules apply as for a personal token presented itself. Every refusal is a 401; only a key the lookup rejects counts as a failed
+// credential of the address (R-AUTH-038). A request on an address the configuration does not name is verified over none (Q-AUTH-811).
 func (s *Stage) byOllamaKey(r *http.Request, path string, ep EndpointRules, value string) (Result, error) {
 	ctx := r.Context()
 	rejectWith := func(reason, detail string) (Result, error) {
@@ -856,7 +845,6 @@ func (s *Stage) byOllamaKey(r *http.Request, path string, ep EndpointRules, valu
 	}
 	key, err := ollamakey.VerifyRequest(value, signedURL(origin, r), r.URL.Query().Get("ts"), s.o.Now())
 	if err != nil {
-		s.countFailure(ctx, r)
 		return rejectWith(ollamaRejection(err), "The signed token request is not valid.")
 	}
 	if len(ep.TokenTypes) > 0 && !slices.Contains(ep.TokenTypes, token.TypeOLK) {

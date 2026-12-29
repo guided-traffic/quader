@@ -9545,3 +9545,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No client and no end-to-end case. A further format with a `NameServer` adds one subtest below a second to its own area; a format without one
 adds nothing. With 25 formats that is about 3 s more in `integration` at most.
+
+## 512. What remembering a rejected token adds (SRF-THROTTLEREPEAT-1, 2026-12-29)
+
+The unit rows are measured on the development machine (`darwin/arm64`) [V]; the integration row is an estimate from the poll interval of
+the change log, not a measurement [J].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/auth/token` | seven tests of `rejections_test.go`: a rejected token (also a Bastion's) read and counted once a window, in parallel too, different ones one each, what is not remembered, what ends a rejection, an entry without one; on a fake database and a faked clock | under 0.01 s each | none | none measurable |
+| Unit, `internal/auth/token` | `TestR_AUTH_038_TheMemoryOfRejectionsIsBounded` | 0.03 s | 4,097 hashes of 32 bytes | none measurable |
+| Unit, `internal/auth`, `internal/auth/token` | `TestR_AUTH_038_ACredentialRefusedWithoutALookupCountsNothing`, `TestR_AUTH_038_ARegistryTokenRefusedByItsMACCountsNothing`; each takes the place of a test that asserted the count | under 0.01 s | none | none measurable |
+| Integration, `identity`, `bastionreg` | an assertion more in the tests of a declared SCIM token, a declared Bastion token and a key registered again: a value refused before it was stored is accepted afterwards | estimated: at most one poll of the change log (1 s by default) for each value a waiting assertion covers | none | `integration` a few seconds at most, estimated |
+
+No client and no end-to-end case. With 25 formats nothing grows.

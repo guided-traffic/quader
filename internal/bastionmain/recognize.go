@@ -141,7 +141,7 @@ func Recognize(o RecognizeOptions) func(http.Handler) http.Handler {
 			}
 			tok, err := authenticate(r.Context(), o.Tokens, raw, req)
 			if err != nil {
-				o.refuse(w, r, op, req.Throttle, err)
+				o.refuse(w, r, op, err)
 				return
 			}
 			if v := r.Header.Values(iface.HeaderInterface); len(v) != 1 || strings.TrimSpace(v[0]) != strconv.Itoa(iface.InterfaceVersion) {
@@ -252,16 +252,13 @@ func disabledError() error {
 }
 
 // refuse answers a Bastion token the authenticator did not accept: 429 for a throttled address, 401 for a
-// token it refused (counted as a failure of the address), 503 for a store that did not answer.
-func (o RecognizeOptions) refuse(w http.ResponseWriter, r *http.Request, op string, th Throttle, err error) {
+// token it refused, 503 for a store that did not answer. The authenticator has counted what counts (R-AUTH-038).
+func (o RecognizeOptions) refuse(w http.ResponseWriter, r *http.Request, op string, err error) {
 	switch {
 	case errors.Is(err, ErrThrottled):
 		o.count(UnknownBastion, op, OutcomeRefused)
 		o.problem(w, r, errs.E(errs.RateLimited, errs.CodeRateLimited, "Too many rejected credentials from this address.", errs.WithRetryAfter(throttleWindow)))
 	case errors.Is(err, ErrTokenInvalid):
-		if th != nil {
-			th.Count(r.Context())
-		}
 		o.count(UnknownBastion, op, OutcomeInvalid)
 		o.problem(w, r, errs.E(errs.Unauthenticated, errs.CodeBastionTokenInvalid,
 			"The Bastion token is invalid, revoked or expired.",

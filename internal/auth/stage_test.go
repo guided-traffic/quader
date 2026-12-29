@@ -46,9 +46,6 @@ func (f *fakeTokens) Validate(ctx context.Context, raw string) (token.Info, erro
 
 func (f *fakeTokens) Check(ctx context.Context, raw string, req token.Request) (token.Info, error) {
 	if _, err := token.Check(raw); err != nil {
-		if req.Throttle != nil {
-			req.Throttle.Count(ctx)
-		}
 		return token.Info{}, token.ErrMalformed
 	}
 	if req.Throttle != nil && req.Throttle.Exceeded(ctx) {
@@ -1191,7 +1188,7 @@ func TestR_AUTH_038_AnIPv6NetworkSharesOneBudgetOfRejectedCredentials(t *testing
 		return e.Status() == http.StatusTooManyRequests, lookedUp
 	}
 	asked := map[string]func() *http.Request{"a token": bearer, "a grant": grant, "a link": link}
-	for counted, send := range map[string]func() *http.Request{"tokens": bearer, "malformed tokens": malformed, "grants": grant, "links": link} {
+	for counted, send := range map[string]func() *http.Request{"tokens": bearer, "grants": grant, "links": link} {
 		t.Run("R-AUTH-038 rejected "+counted, func(t *testing.T) {
 			s, links := newCase()
 			for _, addr := range []string{network + "1", network + "2", "2001:db8:1:2:ffff:ffff:ffff:ffff"} {
@@ -1209,6 +1206,17 @@ func TestR_AUTH_038_AnIPv6NetworkSharesOneBudgetOfRejectedCredentials(t *testing
 			}
 		})
 	}
+	t.Run("R-AUTH-038 malformed tokens, which nothing is looked up for, leave the budget alone", func(t *testing.T) {
+		s, links := newCase()
+		for range 10 {
+			if throttled, lookedUp := ask(t, s, links, malformed(), network+"1"); throttled || lookedUp {
+				t.Fatalf("throttled %v, looked up %v", throttled, lookedUp)
+			}
+		}
+		if throttled, lookedUp := ask(t, s, links, bearer(), network+"1"); throttled || !lookedUp {
+			t.Fatalf("a well-formed token after them: throttled %v, looked up %v", throttled, lookedUp)
+		}
+	})
 	t.Run("R-AUTH-038 an exempt address of a throttled network", func(t *testing.T) {
 		s, links := newCase(netip.MustParsePrefix(network + "a/128"))
 		for range 4 {

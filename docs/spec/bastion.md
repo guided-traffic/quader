@@ -630,7 +630,8 @@ installation's ingress or its Service.
   rejected Bastion token counts as a failure of the address that sent it (the address before the Bastion's forwarded headers count,
   R-BAS-017) in a budget of its own; while that address is in throttled mode, a token the replica does not hold in its token cache, and
   whose marker does not say it was valid recently, is refused `429 rate_limited` without a lookup, as every other credential is
-  (R-AUTH-038); a token the replica holds costs no read of the shared counters. A request whose token names no registration is counted
+  (R-AUTH-038); a token the replica holds costs no read of the shared counters. A rejected token counts once per replica and minute, one
+  refused by its form not at all. A request whose token names no registration is counted
   under the registration `unknown`. `token.rejected` of a Bastion token names the request's source, and the last use of an accepted one
   records the address the Bastion connected from, never a caller's it forwards for. A recognized interface request is the registration's,
   not the address's: the request log names it, also on the check, which runs a caller's credential through the authentication stage
@@ -10952,7 +10953,7 @@ failed-credential throttle, so a flood of well-formed `qdr_bst_` tokens would re
 **Choice:** (a). The recognition takes a token only from the first line of `Quader-Bastion-Authorization` (a forwarded request) or of
 `Authorization` (an interface route) and only when the scheme is Bearer and the value starts with `qdr_bst_`; anything else is no
 Bastion request and every `Quader-Bastion-*` header is ignored. A recognized request reaches the stages behind it as a clone without
-the Bastion token. A token the authenticator refuses counts as a failure of the client address, in a bucket of its own (the limiter of R-AUTH-038, the
+the Bastion token. A token a lookup rejects counts as a failure of the client address, in a bucket of its own (the limiter of R-AUTH-038, the
 prefix `bastion:`, so that the rejected credentials of the authentication stage never refuse a Bastion token and the other way round), and an
 address in throttled mode (300 rejected Bastion tokens a minute by default) is refused `429 rate_limited` with `Retry-After` before the
 authenticator is asked, a valid token included: an address that sent 300 rejected Bastion tokens in a minute is not a Bastion. The principal of a recognized interface request is the registration
@@ -10972,6 +10973,11 @@ address and costs no read of the shared counters, a token it does not hold is re
 recently (`TestR_BAS_008_ABastionTokenAsksTheThrottleOnlyOnACacheMiss`). The address counted is the one that sent the token, before the
 Bastion's forwarded headers count ([Q-BAS-116](#q-bas-116--the-bastions-forwarded-headers-count-only-for-a-recognized-request-from-an-address-of-bastionstrusted_proxies)).
 H-440 is narrowed accordingly.
+
+**Amended on 2026-12-29 (package SRF-THROTTLEREPEAT-1):** the token service counts, by the rules of every other token: a token refused by
+its form counts nothing, and a rejected one is read and counted once per replica and minute
+([identity-and-authentication.md](identity-and-authentication.md#q-auth-36551--a-rejected-token-is-remembered-for-a-minute-read-once-and-counted-once) Q-AUTH-36551).
+The bucket stays the Bastion's own (`TestR_BAS_008_ARejectedBastionTokenIsReadAndCountedOnceAWindow`).
 
 ### Q-BAS-66 · The check runs the credential through the endpoint's authentication stage
 
@@ -19710,7 +19716,7 @@ Valkey, where a replica multiplies its count by `bastion.replicas`, 10 at once o
 
 | Option | For | Against |
 |---|---|---|
-| (a) When no usable `invalid` answer is kept for the credential, asked and written in one step (chosen) | 25 at once are one failure on every route; 20 different tokens still start the timeout, at once and one after another; a stale token counts again in each period; nobody waits | The requests under way still reach the main installation and count in its own throttle (R-AUTH-038); a credential pushed out of the answers counts again |
+| (a) When no usable `invalid` answer is kept for the credential, asked and written in one step (chosen) | 25 at once are one failure on every route; 20 different tokens still start the timeout, at once and one after another; a stale token counts again in each period; nobody waits | The requests under way still reach the main installation; a credential pushed out of the answers counts again |
 | (b) One request at a time per credential without an answer, the others wait, bounded | The main installation is spared the repeats | Every valid build pays: the 24 other documents of a burst took 121 ms instead of 62, and 1,134 ms where the first took a second longer; past the bound each waiter is forwarded and counted again |
 | (c) Both | The least load | The wait of (b), to save requests only a stale token causes |
 | (d) The limiter counts different credentials per window | Says what guessing is | A new limiter and a set of hashes per address in Valkey; nothing asks for it |
@@ -19825,7 +19831,7 @@ misconfiguration was needed: a package client's own command sends a placeholder 
 
 | Option | For | Against |
 |---|---|---|
-| (a) It is none: refused as before, counted in the anonymous request class and in the refused counter, never toward the timeout (chosen) | One value 25 times and 25 different ones leave a colleague's unseen token served; guessing is held as before: 20 unknown well-formed tokens start the timeout; a junk flood is held by the request limit and the block; one line less and no state; what an expired registry token and an expired grant are already | An address that sends only such credentials no longer shows as a timeout, only in the refused counter and, above the limit, as a block; one that mixes them with guesses gets 20 guesses through instead of 10, which is what it gets without them; the main installation's own throttle still counts a malformed credential |
+| (a) It is none: refused as before, counted in the anonymous request class and in the refused counter, never toward the timeout (chosen) | One value 25 times and 25 different ones leave a colleague's unseen token served; 20 unknown well-formed tokens start the timeout, as before; a junk flood is held by the request limit and the block; one line less and no state; what an expired registry token and an expired grant are already | An address that sends only such credentials no longer shows as a timeout, only in the refused counter and, above the limit, as a block |
 | (b) Count the same one once per answer period, in a bounded memory of its own | The repeated placeholder is one failure; Q-BAS-530's definition stays | Different values, such as several people's passwords or a foreign token that is new for each job, still start the timeout; a new state for a count that protects nothing |
 | (c) Count it once, the refusal kept among the answers | No new structure; the replicas agree through Valkey | As (b); each junk value takes a record in the store of the valid callers' answers and can push one out |
 | (d) Leave it and document it | No code | 20 repeats of one placeholder in ten minutes cut off every token of the address the Bastion holds no answer for |
@@ -20660,13 +20666,13 @@ compromised Bastion token (H-386), which is a feature.
 Stage: the failed-credential throttle in the recognition (Q-BAS-65). Subject: the Bastion whose egress address is shared with a client that sends
 rejected tokens to the main installation.
 
-Live on every main installation with a Bastion, for a token the replica does not hold. The recognition counts a rejected `qdr_bst_` token
-against the address that sent it (the Bastion's egress for every request a Bastion sends, forwards included: the forwarded headers count
+Live on every main installation with a Bastion, for a token the replica does not hold. A rejected `qdr_bst_` token counts once per replica
+and minute against the address that sent it (the Bastion's egress for every request a Bastion sends, forwards included: the forwarded headers count
 only after the token check, Q-BAS-116), in a budget of its own (the size of the failed-credential budget of R-AUTH-038: 300 a minute by
 default). While the address is in throttled mode, a Bastion token that is in the replica's token cache, or whose marker says it was valid
 recently, passes; one that is neither - after a restart of the main installation's replica, or once the cache entry aged out - is refused
-`429` without a lookup, a valid one included. What makes it real: another workload behind the same egress address that sends 300 or more
-rejected Bastion tokens to the main installation within a minute, or a Bastion whose own token was revoked and keeps calling;
+`429` without a lookup, a valid one included. What makes it real: another workload behind the same egress address that sends
+many different rejected Bastion tokens to the main installation; a repeated one counts again in the two cases of R-AUTH-038.
 `auth.rate_limit.exempt_cidrs` with the Bastion's egress address closes it, at the price of letting that address guess tokens.
 ### H-446 · The connection to the main installation is not under the egress address policy
 

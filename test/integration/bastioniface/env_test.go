@@ -283,6 +283,9 @@ func (f *fakeTokens) Authenticate(ctx context.Context, raw string, req bastionma
 	if t, ok := f.tokens[raw]; ok {
 		return t, nil
 	}
+	if req.Throttle != nil {
+		req.Throttle.Count(ctx) // as the token service counts what its lookup rejects (R-AUTH-038)
+	}
 	return bastionmain.BastionToken{}, bastionmain.ErrTokenInvalid
 }
 

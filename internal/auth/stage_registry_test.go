@@ -413,7 +413,9 @@ func (l *countingLimiter) of(bucket string) int {
 	return l.n[bucket]
 }
 
-func TestR_AUTH_038_AForgedRegistryTokenCountsAsAFailedCredential(t *testing.T) {
+// TestR_AUTH_038_ARegistryTokenRefusedByItsMACCountsNothing: a registry token is refused by its MAC and its claims without a lookup, so
+// it takes nothing from the budget of the address; an accepted one neither.
+func TestR_AUTH_038_ARegistryTokenRefusedByItsMACCountsNothing(t *testing.T) {
 	f := newRegistryFixture(t)
 	lim := &countingLimiter{n: map[string]int{}}
 	s := New(Options{
@@ -424,14 +426,11 @@ func TestR_AUTH_038_AForgedRegistryTokenCountsAsAFailedCredential(t *testing.T) 
 	forged := rgt[:20] + string(rgt[20]^1) + rgt[21:]
 	_, err := s.Authenticate(req("GET", "/v2/web/docker-local/app/manifests/1", "Authorization", "Bearer "+forged), defaultRules())
 	wantErr(t, err, 401, errs.CodeInvalidToken)
-	if lim.of("203.0.113.7") != 1 {
-		t.Fatalf("failures of the address: %d", lim.of("203.0.113.7"))
-	}
 	if _, err := s.Authenticate(req("GET", "/v2/web/docker-local/app/manifests/1", "Authorization", "Bearer "+rgt), defaultRules()); err != nil {
 		t.Fatal(err)
 	}
-	if lim.of("203.0.113.7") != 1 {
-		t.Fatal("an accepted registry token counted as a failure")
+	if n := lim.of("203.0.113.7"); n != 0 {
+		t.Fatalf("%d failures of the address", n)
 	}
 }
 

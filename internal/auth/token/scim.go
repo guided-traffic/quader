@@ -123,6 +123,9 @@ func (s *Service) ApplyDeclaredSCIMTx(ctx context.Context, tx meta.Tx, c princip
 	}); err != nil {
 		return SCIMDeclaredResult{}, err
 	}
+	if err := s.notifyValid(tx, id, declared.Hash); err != nil {
+		return SCIMDeclaredResult{}, err
+	}
 	out.Stored = true
 	return out, s.o.Recorder.RecordTx(ctx, tx, audit.Event{
 		Type: audit.EventTokenCreated, Outcome: audit.Success, Actor: c.Actor, Source: c.Source,

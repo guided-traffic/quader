@@ -409,10 +409,14 @@ func TestR_AUTH_039_SCIMProvisioning(t *testing.T) {
 		if err := os.WriteFile(file, []byte(declared+"\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
+		// The identity provider may hold the value before the rollout stores it: the refusal ends with the change (R-AUTH-023).
+		scimWant(t, sa.scimCall(http.MethodGet, "/Schemas", declared, ""), 401, "")
 		if err := e.migrateSCIM(file); err != nil {
 			t.Fatal(err)
 		}
-		scimWant(t, sa.scimCall(http.MethodGet, "/Schemas", declared, ""), 200, "")
+		waitFor(t, "the declared token accepted", revocationBound+time.Second, func() bool {
+			return sa.scimCall(http.MethodGet, "/Schemas", declared, "").Status == http.StatusOK
+		})
 		waitFor(t, "the issued token refused beside the declared one", revocationBound+time.Second, func() bool {
 			return sb.scimCall(http.MethodGet, "/Schemas", second, "").Status == http.StatusUnauthorized
 		})

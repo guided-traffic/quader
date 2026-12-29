@@ -115,7 +115,7 @@ Terraform's login begins where a valid token decides the answer, so the header i
 
 | Request | A valid token | A refused token | An ended session |
 |---|---|---|---|
-| `GET`, `HEAD` of the discovery document at a host's root, where the endpoint offers the login | decides the document | counted by the failed-credential throttle, the metric and the audit log, then the answer of a request without a credential | not read |
+| `GET`, `HEAD` of the discovery document at a host's root, where the endpoint offers the login | decides the document | counted by the metric and, when a lookup rejected it, by the failed-credential throttle and the audit log, then the answer of a request without a credential | not read |
 | the same document below a repository's path, on an endpoint that offers no login, or forwarded by a Bastion | decides the document | `401` | as for every route |
 | the browser's `GET /api/v1/auth/code/authorize` | not read | not read | not read |
 

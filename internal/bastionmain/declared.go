@@ -225,6 +225,9 @@ func (r *Registrations) applyToken(ctx context.Context, tx meta.Tx, c principal.
 		if err := qs.BastionTokenDeclare(ctx, tokenID); err != nil {
 			return err
 		}
+		if err := r.o.Tokens.ReinstatedBastionTx(tx, tokenID, d.Token); err != nil {
+			return err
+		}
 		details := map[string]any{"fields": []string{"token"}, "reason": "configuration", "tokenId": tokenID}
 		if t.Revoked || t.Expired {
 			details["reinstated"] = true

@@ -1004,8 +1004,9 @@ such a URL the answer to a request authenticated by a token puts a grant in the 
   ignored; a grant ranks above the session cookie.
 - **Refusals.** A malformed grant, a wrong MAC, an unknown key ID, a passed `qdr_exp`, a token that is no longer valid, a token the
   endpoint does not accept, and a grant on a route that declares none answer `401` `invalid_grant` and never fall through to anonymous.
-  A refusal of the grant itself counts as a failed credential of the client address (identity-and-authentication.md R-AUTH-038), a
-  refusal of its token as the token validation counts it; a throttled address answers `429` and a database outage `503`, as for a token.
+  A refusal of the grant itself needs no lookup and counts nothing; a refusal of its token counts as a failed credential of the client
+  address, as the token validation counts it (identity-and-authentication.md R-AUTH-038); a throttled address answers `429` and a database outage
+  `503`, as for a token.
 - **Logs.** `qdr_sig` is redacted wherever a path with its query is logged, traced or audited, whatever `log.request.redact_query_params`
   holds (R-OPS-013, Q-OPS-480); `qdr_tid` and `qdr_exp` stay. The audit actor, the request log and `quader_auth_attempts_total` of a
   request by grant name the token with the method `grant`.

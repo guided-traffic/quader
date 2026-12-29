@@ -147,7 +147,7 @@ func TestR_AUTH_050_TheTokenServiceAuthenticatesOllamasSignedRequest(t *testing.
 			t.Fatal(err)
 		}
 	})
-	t.Run("a forged request is refused before any lookup and counts as a failed credential", func(t *testing.T) {
+	t.Run("a forged request is refused before any lookup and counts nothing against the address", func(t *testing.T) {
 		before := keys.lookups
 		changed := signedTokenRequest(t, priv, regNow)
 		changed.URL.RawQuery = strings.Replace(changed.URL.RawQuery, "pull", "push", 1)
@@ -161,7 +161,7 @@ func TestR_AUTH_050_TheTokenServiceAuthenticatesOllamasSignedRequest(t *testing.
 				t.Fatalf("%s: looked up", name)
 			}
 		}
-		if lim.of("203.0.113.9") != 3 {
+		if lim.of("203.0.113.9") != 0 {
 			t.Fatalf("failures of the address: %d", lim.of("203.0.113.9"))
 		}
 	})

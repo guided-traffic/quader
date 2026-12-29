@@ -40,8 +40,9 @@ func grantable(t token.Type) bool {
 // read by its ID, the second MAC is checked against the hash of its secret, so a grant minted with the key ring and without the
 // database is refused (Q-EP-11780), and the token is loaded as a presented token is, with the endpoint's token types and bindings. The
 // request is decided as that token's own: its owner's groups and status now, its scope, a CI token's bundle.
-// Every refusal is 401 invalid_grant, never a fall-through to the session cookie or to anonymous; a refusal of the form, the key, the
-// MAC, the expiry or the route counts as a failed credential of the address, a token's refusal as the validator counts it (R-AUTH-038).
+// Every refusal is 401 invalid_grant, never a fall-through to the session cookie or to anonymous. The validator counts the token a lookup
+// rejects as a failed credential of the address; a refusal of the form, the key, the MAC, the expiry or the route costs no lookup and
+// counts nothing (R-AUTH-038).
 func (s *Stage) byGrant(r *http.Request, path string, ep EndpointRules) (Result, error) {
 	ctx := r.Context()
 	upload := ep.UploadGrantRoute != nil && ep.UploadGrantRoute(r)
@@ -52,40 +53,36 @@ func (s *Stage) byGrant(r *http.Request, path string, ep EndpointRules) (Result,
 	reject := func(reason string) (Result, error) {
 		return s.fail(MethodGrant, reason, s.unauthenticated(r, path, errs.CodeInvalidGrant, detail, false))
 	}
-	counted := func(reason string) (Result, error) {
-		s.countFailure(ctx, r)
-		return reject(reason)
-	}
 	verifier := s.o.Grants
 	switch {
 	case upload:
 		// an upload grant's own keys (ADR-486): a download grant does not verify here, nor an upload grant on a download route
 		verifier = s.o.UploadGrants
 	case ep.DownloadGrantRoute == nil || !ep.DownloadGrantRoute(r):
-		return counted("not_declared")
+		return reject("not_declared")
 	}
 	if verifier == nil {
-		return counted("malformed")
+		return reject("malformed")
 	}
 	grant, err := verifier.Verify(s.grantHost(r), r.URL.EscapedPath(), r.URL.RawQuery)
 	if errors.Is(err, downloadgrant.ErrExpired) && ep.XetTokenRoute != nil && ep.XetTokenRoute(r) {
 		// A xorb link that has expired answers 403, on which hf_xet asks for the reconstruction again (formats/huggingface.md R-HF-034).
-		// It is no failed credential of the address: a long download meets links that expired on its way, one per xorb.
+		// A long download meets links that expired on its way, one per xorb.
 		return s.fail(MethodGrant, "expired", errs.E(errs.Forbidden, errs.CodeInvalidGrant, "The download grant has expired; ask for the reconstruction again."))
 	}
 	if err != nil {
-		return counted(grantRejection(err))
+		return reject(grantRejection(err))
 	}
 	iv, ok := s.o.Tokens.(IDValidator)
 	if !ok {
-		return counted("unknown")
+		return reject("unknown")
 	}
 	info, err := iv.CheckID(ctx, grant.TokenID, grant.Binds, s.tokenRequest(r))
 	if err != nil {
 		return s.mapGrantTokenErr(r, path, err, reject)
 	}
 	if !grantable(info.Type) {
-		return counted("type_not_accepted")
+		return reject("type_not_accepted")
 	}
 	if len(ep.TokenTypes) > 0 && !slices.Contains(ep.TokenTypes, info.Type) {
 		ep.refused(r, Refusal{Reason: RefusedTokenType, TokenType: info.Type, TokenID: info.ID})

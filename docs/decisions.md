@@ -19056,10 +19056,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTH
 
-177 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+179 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 177 questions</summary>
+<summary>Q-AUTH: 179 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19240,6 +19240,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-20123](spec/identity-and-authentication.md#q-auth-20123--a-worker-repeats-the-end-of-a-removed-provider-once-no-replica-lists-it-any-more) | A worker repeats the end of a removed provider once no replica lists it any more | Decided by the development agent | (b) Repeat once after the worker's start, as soon as no live replica lists a provider this one does not | — |
 | [Q-AUTH-20124](spec/identity-and-authentication.md#q-auth-20124--a-signature-counter-that-does-not-grow-is-reported-not-refused) | A signature counter that does not grow is reported, not refused | Decided by the development agent | (b) Let it in, mark the audit event, count it and fire a critical alert | — |
 | [Q-AUTH-27980](spec/identity-and-authentication.md#q-auth-27980--a-restore-marks-who-a-group-had-made-external-and-brings-no-membership-back) | A restore marks who a group had made external and brings no membership back | Decided by the development agent on 2026-12-28 (package GAP-1b) | (a) The entry names the person, and the replay sets their own flag | — |
+| [Q-AUTH-36550](spec/identity-and-authentication.md#q-auth-36550--a-credential-refused-without-a-lookup-is-no-failed-credential) | A credential refused without a lookup is no failed credential | Decided by the development agent on 2026-12-29 (package SRF-THROTTLEREPEAT-1) | (a) Not counted, as at a Bastion ([bastion.md](spec/bastion.md#q-bas-603--a-credential-refused-by-its-form-is-no-failed-authentication) Q-BAS-603) | — |
+| [Q-AUTH-36551](spec/identity-and-authentication.md#q-auth-36551--a-rejected-token-is-remembered-for-a-minute-read-once-and-counted-once) | A rejected token is remembered for a minute, read once and counted once | Decided by the development agent on 2026-12-29 (package SRF-THROTTLEREPEAT-1) | (a) Each replica remembers a rejection for the throttle's window | — |
 
 </details>
 

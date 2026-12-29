@@ -55,7 +55,7 @@ func TestR_BAS_008_ABastionTokenAsksTheThrottleOnlyOnACacheMiss(t *testing.T) {
 			t.Fatalf("asked %d, reads %d, marker lookups %d", th.asked, db.reads, markers.seen)
 		}
 		if th.counted != 0 {
-			t.Fatalf("the service counted %d failures; the recognition counts what it refuses", th.counted)
+			t.Fatalf("a token that was not looked up counted %d failures", th.counted)
 		}
 	})
 	t.Run("a miss from an address that is not throttled goes to the store", func(t *testing.T) {

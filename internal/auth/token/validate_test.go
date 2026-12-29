@@ -73,7 +73,9 @@ func TestR_AUTH_023_ClosedGateServesNoCachedAcceptance(t *testing.T) {
 	}
 }
 
-func TestR_AUTH_023_SyntaxFailureNeedsNoDatabase(t *testing.T) {
+// TestR_AUTH_038_ACredentialRefusedWithoutALookupCountsNothing: a value refused by its form, or whose type no lookup of this path
+// knows, costs no read (R-AUTH-023), so it takes nothing from the budget of the address.
+func TestR_AUTH_038_ACredentialRefusedWithoutALookupCountsNothing(t *testing.T) {
 	db := &downDB{}
 	s := newTestService(t, db, &freshness{fresh: true}, nil)
 	th := &countThrottle{}
@@ -82,11 +84,11 @@ func TestR_AUTH_023_SyntaxFailureNeedsNoDatabase(t *testing.T) {
 			t.Fatalf("%q: %v", v, err)
 		}
 	}
-	if db.reads != 0 {
-		t.Fatal("a malformed credential reached the database")
+	if _, err := s.CheckSecretHash(context.Background(), [32]byte{1}, "xyz", Request{Throttle: th}); !errors.Is(err, ErrUnknown) {
+		t.Fatalf("an unknown type: %v", err)
 	}
-	if th.counted != 3 {
-		t.Fatalf("%d rejected credentials counted", th.counted)
+	if db.reads != 0 || th.counted != 0 {
+		t.Fatalf("%d reads, %d counted, want none", db.reads, th.counted)
 	}
 }
 
@@ -167,18 +169,18 @@ func TestR_AUTH_023_ChangesEvictWhatTheyName(t *testing.T) {
 }
 
 // TestR_EP_021_TheTokenOfAGrantIsReadByItsIDAndAnOutageIsNoRefusal: the token a download grant names is read by its ID; a value that
-// is no token ID is unknown without a read and counts as a failed credential, and a database that does not answer is 503, never the
+// is no token ID is unknown without a read or a count, and a database that does not answer is 503, never the
 // refusal of a grant, so a client keeps its working URL (R-AUTH-001).
 func TestR_EP_021_TheTokenOfAGrantIsReadByItsIDAndAnOutageIsNoRefusal(t *testing.T) {
 	db := &downDB{}
 	s := newTestService(t, db, &freshness{fresh: true}, nil)
 	th := &countThrottle{}
 	binds := func([32]byte) bool { return true }
-	if _, err := s.CheckID(context.Background(), "not-an-id", binds, Request{Throttle: th}); !errors.Is(err, ErrUnknown) || db.reads != 0 || th.counted != 1 {
+	if _, err := s.CheckID(context.Background(), "not-an-id", binds, Request{Throttle: th}); !errors.Is(err, ErrUnknown) || db.reads != 0 || th.counted != 0 {
 		t.Fatalf("CheckID(not-an-id) = %v, %d reads, %d counted", err, db.reads, th.counted)
 	}
 	_, err := s.CheckID(context.Background(), "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a20", binds, Request{Throttle: th})
-	if e, ok := errs.As(err); !ok || e.Status() != 503 || db.reads != 1 || th.counted != 1 {
+	if e, ok := errs.As(err); !ok || e.Status() != 503 || db.reads != 1 || th.counted != 0 {
 		t.Fatalf("CheckID with the database down = %v, %d reads, %d counted", err, db.reads, th.counted)
 	}
 }

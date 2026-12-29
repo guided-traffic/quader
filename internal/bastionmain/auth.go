@@ -34,7 +34,8 @@ var ErrThrottled = errors.New("bastionmain: the address that sent the Bastion to
 type AuthRequest struct {
 	// Throttle is the failed-credential throttle of the address that sent the token, nil for none. It is asked
 	// only when the token is not in the replica's token cache, as the token service asks for every other
-	// credential (R-AUTH-023, R-AUTH-038): a known Bastion token costs no read of the shared counters.
+	// credential (R-AUTH-023, R-AUTH-038): a known Bastion token costs no read of the shared counters. The
+	// authenticator counts a token its lookup rejects, once a window; the caller counts nothing.
 	Throttle Throttle
 	// ClientAddr and UserAgent are the source of the request as the chain resolved it before the Bastion's
 	// forwarded headers count: the address the Bastion, or whoever sent the token, connected from (R-BAS-017).

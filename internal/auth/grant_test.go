@@ -173,8 +173,8 @@ func TestR_EP_021_ATokenThatMayNoLongerReadReadsNothingThroughItsGrant(t *testin
 
 // TestR_EP_021_EveryRefusalOfAGrantIsInvalidGrant: a grant that does not verify, whose token is no longer valid, that the endpoint does
 // not accept, or that stands on a route that declares none answers 401 invalid_grant on an endpoint that admits anonymous requests,
-// never the anonymous result; a refusal of the grant itself counts against the address (R-AUTH-038), a refusal of its token as the
-// validator counts it (-1: the fake's count is not the point).
+// never the anonymous result; a refusal of the grant itself, which looks nothing up, counts nothing against the address (R-AUTH-038), a
+// refusal of its token as the validator counts it (-1: the fake's count is not the point).
 func TestR_EP_021_EveryRefusalOfAGrantIsInvalidGrant(t *testing.T) {
 	type tc struct {
 		name    string
@@ -191,24 +191,24 @@ func TestR_EP_021_EveryRefusalOfAGrantIsInvalidGrant(t *testing.T) {
 		return ep
 	}
 	for _, tc := range []tc{
-		{"R-EP-021 a route that declares none", func(c *grantCast) string { return c.grantURL(grantHostName, grantOther, grantOther, "t-pat") }, nil, 1},
+		{"R-EP-021 a route that declares none", func(c *grantCast) string { return c.grantURL(grantHostName, grantOther, grantOther, "t-pat") }, nil, 0},
 		{"R-EP-021 another path", func(c *grantCast) string {
 			return c.grantURL(grantHostName, strings.Replace(grantArchive, "1.2.0", "1.3.0", 1), grantArchive, "t-pat")
-		}, nil, 1},
+		}, nil, 0},
 		{"R-EP-021 another route of the module", func(c *grantCast) string {
 			return c.grantURL(grantHostName, strings.TrimSuffix(grantArchive, "archive.tar.gz")+"download", grantArchive, "t-pat")
-		}, nil, 1},
-		{"R-EP-021 another host", func(c *grantCast) string { return c.grantURL("evil.example.com", grantArchive, grantArchive, "t-pat") }, nil, 1},
+		}, nil, 0},
+		{"R-EP-021 another host", func(c *grantCast) string { return c.grantURL("evil.example.com", grantArchive, grantArchive, "t-pat") }, nil, 0},
 		{"R-EP-021 another token's ID", func(c *grantCast) string {
 			return strings.Replace(archive("t-pat")(c), "qdr_tid=t-pat", "qdr_tid=t-bob", 1)
-		}, nil, 1},
+		}, nil, 0},
 		{"R-EP-021 an altered signature", func(c *grantCast) string {
 			u := archive("t-pat")(c)
 			return u[:len(u)-2] + "AA"
 		}, nil, 1},
 		{"R-EP-021 a key the ring does not hold", func(c *grantCast) string {
 			return "https://" + grantHostName + grantArchive + "?" + grantSigner(t, c.now, "k9").Mint(grantHostName, grantArchive, "t-pat", token.Hash(c.pat), 0, nil)
-		}, nil, 1},
+		}, nil, 0},
 		{"R-EP-021 a grant minted with the key ring and without the token's stored hash", func(c *grantCast) string {
 			return "https://" + grantHostName + grantArchive + "?" + c.signer.Mint(grantHostName, grantArchive, "t-pat", [32]byte{}, 0, nil)
 		}, nil, 1},
@@ -216,10 +216,10 @@ func TestR_EP_021_EveryRefusalOfAGrantIsInvalidGrant(t *testing.T) {
 			u := archive("t-pat")(c)
 			*c.now = c.now.Add(5 * time.Minute)
 			return u
-		}, nil, 1},
+		}, nil, 0},
 		{"R-EP-021 a malformed query", func(c *grantCast) string {
 			return "https://" + grantHostName + grantArchive + "?qdr_exp=1&qdr_tid=t-pat"
-		}, nil, 1},
+		}, nil, 0},
 		{"R-EP-021 a revoked token", archive("t-revoked"), nil, 1},
 		{"R-EP-021 an expired token", archive("t-expired"), nil, 1},
 		{"R-EP-021 a token that no longer exists", archive("t-gone"), nil, 1},

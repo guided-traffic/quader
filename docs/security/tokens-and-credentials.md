@@ -87,18 +87,28 @@ accepts only bound tokens, is `invalid_token`. The response never says whether a
 
 ## Validation, caches and revocation
 
-1. Syntax without database access (counted as a rejected credential).
+1. Syntax without database access; a refusal here counts nothing in the throttle.
 2. The replica's cache `auth_tokens` while the freshness gate is open. A cached entry is a live token with its owner's
    status; its expiry is checked on every hit.
-3. For a credential that is not cached: the throttle (below), then one indexed query joined with the owner. Revoked, expired
-   or owner-disabled results are never cached.
+3. The replica's memory of rejections `auth_token_rejections`: the hash and type of a token a lookup found unknown, revoked or expired, for
+   one minute, at most 4,096 of them. A hit is a 401 without a query; only a download grant's
+   token has been read by its ID before. The memory only refuses: an entry without a rejection is no answer. It is asked while the gate is
+   closed too. An owner that is disabled and a lookup without an answer are not kept
+   ([Q-AUTH-36551](../spec/identity-and-authentication.md#q-auth-36551--a-rejected-token-is-remembered-for-a-minute-read-once-and-counted-once)).
+4. For a credential that is in neither: the throttle (below), then one indexed query joined with the owner. Requests with the same token
+   that arrive together share it.
+
+A value made outside Quader can be sent before it is stored: an Ollama key, a declared Bastion or SCIM token. The transaction that stores
+it notifies the change area `auth`. Its remembered rejection ends when a replica applies the change: within the bound below on a replica
+that follows the change log, with its minute at the latest on one whose poll is stale.
 
 Every revocation, rotation, disable, delete, membership change and settings change records itself in the change area `auth`
 in its own transaction. The poll of the change log applies it on every replica; Valkey only evicts earlier. The poll is the
 guarantee: a lost, delayed or forged Valkey message cannot hide or delay a revocation, and a forged message cannot cause an
 acceptance, because no result is ever read from Valkey. A replica whose last completed poll started more than
 `auth.revocation_bound` (2 s, validated at start against `cluster.epoch_poll_interval`) ago closes the gate: every lookup
-goes to PostgreSQL and none is cached, and a lookup PostgreSQL does not answer is a 503. The integration tests measure the
+goes to PostgreSQL and no acceptance is cached (a remembered rejection still answers), and a lookup PostgreSQL does not answer is a 503.
+The integration tests measure the
 bound on two replicas with Valkey running (about 15 ms) and with Valkey stopped (under 2 s).
 
 The payload of a change names a token by ID and by the SHA-256 of its secret; it can confirm a guess of a secret that
@@ -142,11 +152,17 @@ same retention, without an address.
 
 ## Throttle, markers and rate limits
 
-The failed-credential throttle counts every rejected credential per client address (`auth.rate_limit.failures_per_address`
+The failed-credential throttle counts the well-formed credentials a lookup rejected, a token once per replica and minute, per client address
+(`auth.rate_limit.failures_per_address`
 per minute, the address after the trusted-proxy rule, an IPv6 address as its `/64`), cluster-wide: the
 counter is the limiter `auth.credential_failures` of the cluster limiter set, registered by `wireLimits` ([wire_api.go](../../internal/app/wire_api.go)) and counted in
-Valkey. It is consulted only for a credential that is not in the replica's
-cache. In throttled mode a credential validated from PostgreSQL on any replica within `auth.rate_limit.recent_token_window`
+Valkey. It is consulted only for a credential that is neither in the replica's
+cache nor among its remembered rejections. A repeat of a rejected token is read and counted again when a change of the area `auth` was applied
+during its lookup or when the memory turned over (4,096 other rejected tokens within the minute on that replica). A credential refused
+without a lookup (form, checksum, MAC, signature, own expiry, a kind the endpoint does not take) reaches no stored token; a MAC is checked
+against the server's key ring alone. It counts nothing there, only in `quader_auth_attempts_total`
+([Q-AUTH-36550](../spec/identity-and-authentication.md#q-auth-36550--a-credential-refused-without-a-lookup-is-no-failed-credential)).
+In throttled mode a credential validated from PostgreSQL on any replica within `auth.rate_limit.recent_token_window`
 carries a Valkey marker (`tokseen:v1:<hash of the secret hash>`, constant value, mandatory expiry) and is still validated;
 anything else gets 429 with `Retry-After`. A marker only lets the lookup run: validation still reads PostgreSQL or the
 replica's cache, so a forged or stale marker authenticates nobody. Without Valkey only the replica's own cache exempts a
@@ -489,11 +505,12 @@ The gaps of the spec pages whose mechanism this page describes:
 ### H-82 · Rejected credentials of one address are counted together
 
 Component: the stage and the throttle. Subject: users behind a shared address (NAT gateway, build farm) or in one IPv6 `/64`
-(a cloud subnet), which counts as one address. Dormant until one client keeps sending a revoked, expired or malformed token (a damaged NuGet API key among them). Every rejection counts toward the address's budget, so a fleet of
-CI jobs with a stale token can put the shared address into throttled mode; the markers exempt only credentials validated
-within `recent_token_window`, so colleagues whose tokens are not cached on the replica they reach and were not validated in
-that window get 429 until the count falls. What makes it real: more than `failures_per_address` rejections per minute from
-one address, for example a misconfigured pipeline, together with other users on that address.
+(a cloud subnet), which counts as one address. Dormant until many rejected credentials are counted from that address (what counts:
+[R-AUTH-038](../spec/identity-and-authentication.md#r-auth-038--brute-force-protection-and-rate-limiting)). One stale token
+that many jobs send counts once per replica and minute, apart from the two cases named under the throttle above, and a malformed one
+counts nothing. The markers exempt only credentials validated within `recent_token_window`, so
+colleagues whose tokens are not cached on the replica they reach and were not validated in that window get 429 until the count falls.
+What makes it real: more than `failures_per_address` counted rejections per minute from one address, together with other users on it.
 
 ### H-85 · Group names from the login flow are applied as given
 

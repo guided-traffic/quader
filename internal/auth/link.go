@@ -78,8 +78,8 @@ func linkSecret(raw string) string {
 //
 // The stage refuses nothing here: a link that opens nothing is the link subject without a file, which the route answers with its one
 // refusal, so that an unknown, a revoked, a malformed link and one the endpoint does not accept look alike, and no answer of the chain
-// echoes the path. A link that fails the syntax or the checksum, and a link the lookup does not know, count as a failed credential of
-// the client address (R-AUTH-038); a throttled address is not looked up. A link whose creator the principal cache does not know (none
+// echoes the path. A link the lookup does not know counts as a failed credential of the client address, one that fails the syntax or the
+// checksum costs no lookup and counts nothing (R-AUTH-038); a throttled address is not looked up. A link whose creator the principal cache does not know (none
 // recorded, or deleted) is a link the lookup does not know (Q-STOR-645): the same refusal, counted alike. A creator the cache knows
 // travels with the credential, whatever its kind and status, and the decision point decides whether its access opens the file.
 func (s *Stage) byLink(r *http.Request, ep EndpointRules, raw string) (Result, error) {
@@ -94,7 +94,6 @@ func (s *Stage) byLink(r *http.Request, ep EndpointRules, raw string) (Result, e
 	}
 	typ, err := token.Check(secret)
 	if err != nil || typ != token.TypeLNK {
-		s.countFailure(ctx, r)
 		return refused(LinkMalformed)
 	}
 	if len(ep.TokenTypes) > 0 && !slices.Contains(ep.TokenTypes, token.TypeLNK) {

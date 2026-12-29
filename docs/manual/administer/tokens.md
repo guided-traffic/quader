@@ -123,7 +123,10 @@ Token events (`token.created`, `token.rotated`, `token.revoked`, `token.expiring
 
 ## Protection against guessing
 
-Rejected credentials are counted per client address (an IPv6 address as its `/64`) across all replicas. Above
+Tokens that are unknown, revoked or expired are counted per client address (an IPv6 address as its `/64`) across all replicas. The same
+token normally counts once a minute on each replica, also when many jobs send it. It can count again when a token, a session, a
+user, a group or a setting changes at that moment, or when more than 4,096 other rejected tokens reached the replica within the
+minute. A malformed value does not count. Above
 `auth.rate_limit.failures_per_address` (300 a minute) an address gets `429 rate_limited` for credentials not seen recently, while tokens validated within
 `recent_token_window` keep working. List a build farm behind one address in `auth.rate_limit.exempt_cidrs`. A token as the password of
 HTTP Basic works while `auth.clients.basic.enabled` is on (the default).

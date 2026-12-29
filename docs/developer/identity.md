@@ -9,7 +9,7 @@ the decisions of this area are Q-AUTH-18 to Q-AUTH-22 and Q-AUTH-41 to Q-AUTH-48
 ## What to hold in your head
 
 - **PostgreSQL decides, Valkey accelerates.** A token, a principal, a membership and a setting live in PostgreSQL. A replica
-  caches them in memory (four caches, below). Valkey carries change messages (early eviction), the throttle counters and the
+  caches them in memory (five caches, below). Valkey carries change messages (early eviction), the throttle counters and the
   throttle-exemption markers, and nothing that decides who a caller is (Q-AUTH-9).
 - **Revocation is bounded at `auth.revocation_bound` (2 s) in every failure mode.** The poll of the change log is the
   guarantee; the freshness gate makes a replica that cannot poll stop answering from its caches.
@@ -78,7 +78,8 @@ the decisions of this area are Q-AUTH-18 to Q-AUTH-22 and Q-AUTH-41 to Q-AUTH-48
 | `lifetime.go` | `resolveLifetime` (R-AUTH-026) |
 | `service.go` | `Service`: `Create`, `Get`, `List` (`ListFilter.Line` narrows it to one token and its line: the tokens derived from it or from its rotation predecessors), the record types; `CreateRequest.Delegated` (an Owner of the project, without an administrator capability, issues the token of a project service account: no `system` item, `admin: false`, 422 `invalid_scope`; not self-rotatable, 422 `validation_failed` at `/selfRotatable`, Q-AUTH-192; both in `checkDelegated`; never non-expiring, capped at the SAT maximum, Q-AUTH-190); `token.created` and `token.revoked` carry the owner's `project`; `insert` with `lineageCheck` (locks the parent and the rotated token with their `derived_from` chains and decides on what it finds then) |
 | `rotate.go`, `revoke.go` | `Rotate` (the successor keeps the lineage, Q-AUTH-89), `Revoke`, `RevokeByValue`, `RevokeAll` (with the command-line logins the owner approved, Q-AUTH-701); `revokeTree` locks the tree before the cascade; `DescendsFrom` (whether a token's `derived_from` chain leads to another or to one of its rotation predecessors, the line of a narrowed token in the token API, Q-AUTH-199) |
-| `validate.go` | `Service.Check`/`Validate`: the validation path, the cache `auth_tokens`, `token.rejected`; the type `bst` is refused here as unknown before the cache and the table (R-BAS-005); `CheckSecretHash`, the same path from the cache on for a registry token's binding (R-OCI-005) and an Ollama key (`olk`, R-AUTH-050); `CheckID`, the token of a download grant by its ID and then by its hash (Q-EP-106) |
+| `validate.go` | `Service.Check`/`Validate`: the validation path (`checkHash`: the cache `auth_tokens`, the remembered rejections, the throttle, the lookup), `token.rejected`; the type `bst` is refused here as unknown before the cache and the table (R-BAS-005); `CheckSecretHash`, the same path from the cache on for a registry token's binding (R-OCI-005) and an Ollama key (`olk`, R-AUTH-050); `CheckID`, the token of a download grant by its ID and then by its hash (Q-EP-106) |
+| `rejections.go` | The cache `auth_token_rejections` (Q-AUTH-36551): hash and type of a token a lookup rejected, for `rejectionWindow`, at most `maxRejections`; `lookup`, the one query that requests with the same token share, whose result is remembered, counted and logged once (a change of the area `auth` during it leaves it counted and not remembered); `notifyValid`, which a transaction calls that stores a secret made outside Quader (an Ollama key, a declared Bastion or SCIM token) |
 | `standing.go` | `Service.Standing`: a token by its ID from PostgreSQL, never the cache, for a job the token queued (Q-AUTHZ-261): `ErrRevoked`, `ErrUnknown`, or the facts with the scope and a CI token's bundle parsed strictly; an expired token answers its facts |
 | `bastion.go` | The Bastion token (type `bst`, R-BAS-004): `CreateBastion`/`CreateBastionTx` (the lifetime rule of `auth.tokens.bst`, the limit per registration under the owner lock), `RevokeBastionToken`, `RevokeAllOfBastionTx` (deleting a registration), `AuthenticateBastion` (the validation of the interface, through the cache `auth_tokens` and `BastionTokenBySecret`) |
 | `settings.go` | `SettingsStore`: cache `auth_settings`, `Effective`, `Update` (R-AUTH-040); the journal entry of `settings.auth.changed` carries both runtime maxima before and after, `null` for the YAML value (Q-AUTH-207) |
@@ -97,6 +98,7 @@ request ─► chain stage 6 ─► app.authenticate ─► auth.Stage.Authentic
                                       ─► token.Check (syntax, endpoint type rule, no DB)
                                       ─► token.Service.Check(raw, Request{Throttle, Source})
                                            cache hit (gate open)          ─► Info
+                                           remembered rejection?          ─► ErrUnknown|Revoked|Expired, not counted
                                            throttle Exceeded? marker?     ─► 429 or continue
                                            PostgreSQL join with the owner ─► Info | ErrUnknown|Revoked|Expired|Owner
                                       ─► endpoint binding rules, groups from principal.Store
@@ -188,10 +190,12 @@ request ─► chain stage 6 ─► app.authenticate ─► auth.Stage.Authentic
 | `auth_principals` | `i:<id>` and `n:<kind>:<name>` | principal and its groups | `principal.NewStore` |
 | `auth_settings` | one key | the row of `auth_settings` | `token.NewSettingsStore` |
 | `auth_sessions` | – | the login area's | login |
+| `auth_token_rejections` | SHA-256 of the token and its type | that a lookup rejected it (unknown, revoked, expired); one minute, at most 4,096 | `token.NewService` |
 
-All four use `SafetyTTL = auth.tokens.cache_ttl` and the area `auth`. A write that ends, narrows or alters a credential,
+The first four use `SafetyTTL = auth.tokens.cache_ttl` and the area `auth`. A write that ends, narrows or alters a credential,
 a principal or a setting calls `Notify` on its transaction (`principal.NotifyTokens`, `NotifyPrincipals`,
-`NotifySettings`); the poll of the change log applies it on every replica, Valkey only evicts earlier.
+`NotifySettings`), and so does one that makes a secret from outside Quader valid (`notifyValid`); the poll of
+the change log applies it on every replica, Valkey only evicts earlier.
 
 | Payload `t` | Written by | `auth_tokens` | `auth_principals` | `auth_settings` |
 |---|---|---|---|---|
@@ -203,11 +207,15 @@ a principal or a setting calls `Notify` on its transaction (`principal.NotifyTok
 | `session` | login area | – | – | – |
 | `all`, or any other kind | – | flush | flush | flush |
 
+`auth_token_rejections` evicts the hashes a `token` payload names, for every type, and flushes on `all` and on an unknown kind; the other
+kinds do not touch it.
+
 The payload is under 1 KiB: more than 12 IDs or 6 tokens become `all`. Never a token value: the hash is the database's
 lookup key and does not allow authentication.
 
 **The freshness gate** (`principal.Gate`, wired to `cluster.Changes.FreshWithin(auth.revocation_bound)`): while the last
-completed poll started more than the bound ago, `Open()` is false, every lookup reads PostgreSQL and nothing is cached;
+completed poll started more than the bound ago, `Open()` is false, every lookup reads PostgreSQL and no acceptance is cached (a remembered
+rejection still answers);
 concurrent lookups of one key share a query only if it started less than the bound before (`Flights`; the query runs on its own and each
 caller waits under its own context, Q-AUTH-208). A lookup that PostgreSQL does not answer is 503. `quader_auth_cache_bypassed_total{reason="changes_stale"}` counts them.
 
@@ -219,11 +227,15 @@ unchanged), so a fill that raced a revocation serves one request and is not cach
 - `auth.FailureLimiter` is the interface the stage codes against (`Exceeded(ctx, bucket)`, `Count(ctx, bucket)`); it is the
   count-only form of R-ARCH-034, so `*kv.Limiter` of the API area fits without an adapter. The bucket is the client
   address from `httpserver.RequestInfo.Client`; addresses in `auth.rate_limit.exempt_cidrs` are never throttled.
-- The throttle is consulted only for a credential that is not in the replica's cache. In throttled mode a credential with
+- The throttle is consulted only for a credential that is neither in the replica's cache nor among its remembered rejections.
+  In throttled mode a credential with
   a `tokseen` marker (`kv.TokenSeen`, validated from PostgreSQL on any replica within
   `auth.rate_limit.recent_token_window`) is still validated; any other gets 429. The marker only lets the lookup run.
-- Every rejection of a presented credential is counted (malformed, unknown, revoked, expired); a disabled owner and a
-  storage failure are not. `NewAddressThrottle` builds every throttle's bucket (an IPv6 address as its `/64`, Q-AUTH-704); `Stage.throttle`
+- A rejection counts when a lookup made it: a token found unknown, revoked or expired, once per replica and minute but for the two cases of R-AUTH-038 (`countRejection` of
+  [rejections.go](../../internal/auth/token/rejections.go)), a grant's ID or a link no row holds, a session cookie that names no session.
+  The stage itself counts nothing: a credential refused by its form, MAC, signature, own expiry or endpoint is only an attempt in the
+  metric (Q-AUTH-36550). A new kind of credential follows the same rule. A disabled owner and a storage failure are not counted.
+  `NewAddressThrottle` builds every throttle's bucket (an IPv6 address as its `/64`, Q-AUTH-704); `Stage.throttle`
   is the stage's one call of it. The throttle trips at the budget, not above it (Q-AUTH-20): 300 failures per minute mean 300
   validations.
 - `auth.LocalLimiter` is a per-replica implementation with the sliding-window arithmetic and the share
@@ -250,7 +262,7 @@ and the check of the Bastion interface calls the same stage function as a direct
 | Tier | Where | What |
 |---|---|---|
 | Unit | `internal/auth/stage_test.go` | precedence, no fall-through, challenges, session path rules, anonymous rules, exchange routes, endpoint rules, the Basic switch, failure codes; E1.8 for Bearer and Basic against a shared fake limiter and against per-replica shares |
-| Unit | `internal/auth/token/*_test.go` | the format test vector, scope validation, the derivation rule, lifetime table, the closed gate with an unreachable database (503), throttle consultation, cache eviction by payload kind |
+| Unit | `internal/auth/token/*_test.go` | the format test vector, scope validation, the derivation rule, lifetime table, the closed gate with an unreachable database (503), throttle consultation, cache eviction by payload kind; `rejections_test.go`: a rejected token read and counted once a window, also in parallel, and what ends or never enters the memory |
 | Unit | `internal/auth/principal/principal_test.go` | name rules, UUIDv7, payload helpers, shared lookups; a Bastion is no group member (`TestR_BAS_004_ABastionIsNoGroupMember`) |
 | Unit | `internal/auth/bastion_token_test.go`, `internal/bastionmain/authenticator_test.go` | `TestR_BAS_005_ABastionTokenIsNoCredentialOnAnyOtherRoute` (Bearer, Basic and API key on the npm, raw-file and management routes with the real token service: 401 `invalid_token`, no read of the token table), the mapping of the authenticator's verdicts |
 | Integration, HTTP | `test/integration/bastionreg/` | `TestR_BAS_004_*` and `TestR_BAS_005_*`: registrations, tokens, limits, capabilities, the refusals (`principal_not_allowed`), the events and their journal entries, the authenticator across two replicas, the admin commands (builds the binary) |

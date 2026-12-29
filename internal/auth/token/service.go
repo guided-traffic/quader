@@ -59,10 +59,15 @@ type ServiceOptions struct {
 // creation, rotation, revocation, listing and the scheduled tasks (R-AUTH-022 to
 // R-AUTH-032). *Service implements [Validator].
 type Service struct {
-	o       ServiceOptions
-	tokens  *cache.Cache[[32]byte, cachedToken]
-	flights principal.Flights[[32]byte, cachedToken]
-	used    lastUsed
+	o      ServiceOptions
+	tokens *cache.Cache[[32]byte, cachedToken]
+	// rejections remembers the tokens a lookup rejected (R-AUTH-038).
+	rejections *cache.Cache[lookupKey, rejected]
+	// flights shares the lookups while the freshness gate is closed, openFlights those while it is open, whose acceptance may come from
+	// the cache.
+	flights, openFlights principal.Flights[lookupKey, cachedToken]
+
+	used lastUsed
 	// lastUsedEvery is the interval of RunLastUsed; zero means LastUsedFlushInterval.
 	lastUsedEvery time.Duration
 	log           *slog.Logger
@@ -88,6 +93,7 @@ func NewService(o ServiceOptions) *Service {
 		Areas:      []string{cluster.AreaAuth},
 		OnChange:   s.onChange,
 	})
+	s.rejections = newRejections(o, []string{cluster.AreaAuth})
 	return s
 }
 
@@ -620,6 +626,12 @@ func (s *Service) insertTx(ctx context.Context, tx meta.Tx, sp insertSpec) (Crea
 			return Created{}, keyTaken()
 		}
 		return Created{}, err
+	}
+	if r.Type == TypeOLK {
+		// The server may have presented its key before it was registered: the change ends the remembered rejection (R-AUTH-038).
+		if err := s.notifyValid(tx, id, hash); err != nil {
+			return Created{}, err
+		}
 	}
 	rec := Record{
 		ID: id, Type: r.Type, Hint: hint, Owner: owner, PublicKey: publicKey, Description: r.Description, Scope: sp.scope,

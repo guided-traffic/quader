@@ -139,56 +139,22 @@ func (s *Service) RevokeAllOfBastionTx(ctx context.Context, tx meta.Tx, c princi
 // another type, a malformed, unknown, revoked and expired token are one of the Err values; a disabled registration's token is valid,
 // since the Bastion learns its disable over the connection it keeps (R-BAS-133); PostgreSQL not answering is an *errs.Error of kind Unavailable, never a cached
 // acceptance. The cache, its invalidation by the change area auth and the revocation bound are those of every
-// token (R-AUTH-023); a revoked or expired token logs token.rejected at most once an hour, with req.Source. A
-// token the cache does not hold while req.Throttle is exceeded is a [ThrottledError] unless its marker says it
-// was valid recently; the throttle counts nothing here, the caller counts what it refuses.
+// token (R-AUTH-023), the memory of rejections and the throttle too (R-AUTH-038): a token the lookup rejects
+// counts once a window on req.Throttle, a value refused by its form not at all, and the caller counts nothing.
+// Only a registration's declared token reaches the cache without an expiry (loadBastion, R-BAS-127).
 func (s *Service) AuthenticateBastion(ctx context.Context, raw string, req Request) (BastionInfo, error) {
 	typ, err := Check(raw)
 	if err != nil || typ != TypeBST {
 		return BastionInfo{}, ErrMalformed
 	}
-	hash := Hash(raw)
-	gateOpen := s.o.Gate.Open()
-	if gateOpen {
-		if ct, ok := s.tokens.Get(hash); ok && ct.info.Type == TypeBST {
-			// Only a registration's declared token reaches the cache without an expiry (loadBastion, R-BAS-127).
-			if ct.info.ExpiresAt == nil || s.o.Now().Before(*ct.info.ExpiresAt) {
-				return bastionInfo(raw, ct.info), nil
-			}
-			s.tokens.Remove(hash) // expired since the fill: the database path logs the rejection
-		}
-	}
-	// The throttle is asked after the cache, as Check asks it: a token the replica holds costs no read of the
-	// shared counters, and a known token of a throttled address passes on its marker (R-AUTH-038, Q-BAS-65).
-	if req.Throttle != nil && req.Throttle.Exceeded(ctx) {
-		if s.o.Recent == nil || !s.o.Recent.Seen(ctx, hash[:]) {
-			return BastionInfo{}, &ThrottledError{RetryAfter: req.RetryAfter}
-		}
-		s.o.Metrics.ThrottleExempt("marker")
-	}
-	load := func(ctx context.Context) (cachedToken, error) { return s.loadBastion(ctx, hash) }
-	var ct cachedToken
-	if gateOpen {
-		ct, err = s.tokens.Load(ctx, hash, load)
-	} else {
-		ct, err = s.flights.Do(ctx, hash, s.o.Gate.Bound, load)
-	}
+	info, err := s.checkHash(ctx, lookupKey{hash: Hash(raw), typ: TypeBST}, req, s.loadBastion)
 	if err != nil {
-		var rej *rejection
-		if errors.As(err, &rej) {
-			if rej.due {
-				s.logRejection(ctx, rej, req.Source)
-			}
-			return BastionInfo{}, rej.err
-		}
 		return BastionInfo{}, err
 	}
-	if s.o.Recent != nil {
-		if err := s.o.Recent.Mark(ctx, hash[:]); err != nil {
-			s.log.Debug("token marker not written", "err", err)
-		}
+	if info.Type != TypeBST {
+		return BastionInfo{}, ErrUnknown
 	}
-	return bastionInfo(raw, ct.info), nil
+	return bastionInfo(raw, info), nil
 }
 
 func bastionInfo(raw string, i Info) BastionInfo {
@@ -199,15 +165,15 @@ func bastionInfo(raw string, i Info) BastionInfo {
 	return out
 }
 
-func (s *Service) loadBastion(ctx context.Context, hash [32]byte) (cachedToken, error) {
+func (s *Service) loadBastion(ctx context.Context, k lookupKey) (cachedToken, error) {
 	var ct cachedToken
 	err := s.o.DB.Read(ctx, func(db q.DBTX) error {
-		rows, err := q.New(db).BastionTokenBySecret(ctx, hash[:])
+		rows, err := q.New(db).BastionTokenBySecret(ctx, k.hash[:])
 		if err != nil {
 			return err
 		}
 		if len(rows) == 0 {
-			return deletedBastionToken(ctx, db, hash)
+			return deletedBastionToken(ctx, db, k.hash)
 		}
 		r := rows[0]
 		ref := Owner{ID: r.BastionID, Kind: principal.KindBastion, Name: r.Name}.Ref()
@@ -305,6 +271,9 @@ func (s *Service) InsertDeclaredBastionTx(ctx context.Context, tx meta.Tx, c pri
 	}); err != nil {
 		return "", err
 	}
+	if err := s.notifyValid(tx, id, t.Hash); err != nil {
+		return "", err
+	}
 	return id, s.o.Recorder.RecordTx(ctx, tx, audit.Event{
 		Type: audit.EventTokenCreated, Outcome: audit.Success, Actor: c.Actor, Source: c.Source,
 		// As every Bastion token's event (Service.insertTx): the resource type bastion, the registration in the data.
@@ -314,6 +283,12 @@ func (s *Service) InsertDeclaredBastionTx(ctx context.Context, tx meta.Tx, c pri
 			"createdVia": ViaConfiguration, "description": "", "bastion": name, "tokenId": id,
 		}),
 	})
+}
+
+// ReinstatedBastionTx tells the replicas inside tx that the token id, which the caller made the declared one, is valid again when it was
+// revoked or had expired (R-BAS-127).
+func (s *Service) ReinstatedBastionTx(tx meta.Tx, id string, t DeclaredBastionToken) error {
+	return s.notifyValid(tx, id, t.Hash)
 }
 
 // RevokeBastionTokenTx revokes one Bastion token inside tx with the reason given (R-BAS-127: rotated for a declared value the Secret

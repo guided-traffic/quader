@@ -110,7 +110,7 @@ the other one, which is why R-ARCH-021 adds a key everywhere before any replica 
 
 The reason of a refusal goes to `quader_auth_attempts_total`, not to the client. A forged, tampered, expired or foreign token is refused at
 steps 1 to 4 and costs no database query (`TestRegistryTokensAgainstTheRealStores` in [registrytoken_test.go](../../test/integration/identity/registrytoken_test.go),
-with a statement counter on the replica's pools); it counts as a failed credential of its address (R-AUTH-038). An anonymous registry
+with a statement counter on the replica's pools), so it does not count as a failed credential of its address (R-AUTH-038). An anonymous registry
 token stops at step 4 and passes only while the endpoint admits anonymous requests (`auth.anonymous`); what it then pulls is decided by the visibility levels
 ([visibility.md](visibility.md)), as for a request without a token.
 

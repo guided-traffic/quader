@@ -46,7 +46,7 @@ func (f *fakeLinks) ResolveLink(ctx context.Context, hash [32]byte, req token.Re
 // TestR_STOR_113_TheLinkRouteReadsTheLinkInItsPathAndNothingElse: on /files/-/<link>/<name> the stage reads the link from the path and
 // ignores Authorization, a session cookie and the API-key header, valid or not, so a link answers every holder alike; a link that opens
 // nothing is the link subject without a file, never a 401 (the route answers it), each well-formed one costing the one lookup and a
-// malformed one none; every failure counts on the address's throttle; an endpoint that does not accept lnk looks nothing up; a method
+// malformed one none; what was looked up in vain counts on the address's throttle, and nothing else; an endpoint that does not accept lnk looks nothing up; a method
 // other than GET and HEAD reads no credential at all (R-AUTH-001, R-AUTH-038, R-EP-010).
 func TestR_STOR_113_TheLinkRouteReadsTheLinkInItsPathAndNothingElse(t *testing.T) {
 	good, _ := token.Generate(token.TypeLNK)
@@ -106,8 +106,8 @@ func TestR_STOR_113_TheLinkRouteReadsTheLinkInItsPathAndNothingElse(t *testing.T
 			if got := links.lookups - before; got != tc.lookups {
 				t.Fatalf("%d lookups, want %d", got, tc.lookups)
 			}
-			if counted := lim.of("203.0.113.7") - failures; (tc.reason == LinkNotAccepted) != (counted == 0) {
-				t.Fatalf("%d failures counted", counted)
+			if counted := lim.of("203.0.113.7") - failures; counted != tc.lookups {
+				t.Fatalf("%d failures counted, want %d", counted, tc.lookups)
 			}
 		})
 	}

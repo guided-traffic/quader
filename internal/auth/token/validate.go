@@ -83,24 +83,23 @@ func (s *Service) Validate(ctx context.Context, raw string) (Info, error) {
 }
 
 // Check validates a presented token (R-AUTH-023): the syntax without database
-// access, the replica's cache while the freshness gate is open, then the
-// throttle for a credential that needs a lookup, then PostgreSQL. Every error is
-// one of the Err values, a [ThrottledError], or an *errs.Error of kind
-// Unavailable when PostgreSQL does not answer (never a cached acceptance).
+// access, the replica's cache while the freshness gate is open, the memory of
+// rejections, then the throttle for a credential that needs a lookup, then
+// PostgreSQL. Every error is one of the Err values, a [ThrottledError], or an
+// *errs.Error of kind Unavailable when PostgreSQL does not answer (never a cached
+// acceptance). A token refused without a lookup counts nothing (R-AUTH-038).
 func (s *Service) Check(ctx context.Context, raw string, req Request) (Info, error) {
 	typ, err := Check(raw)
 	if err != nil {
-		s.count(ctx, req)
 		return Info{}, ErrMalformed
 	}
 	if typ == TypeBST || typ == TypeLNK {
 		// A Bastion token is a credential of the Bastion interface only (R-BAS-005), a link's secret one of its link's path
 		// (R-STOR-112): here either is a token that does not exist, answered like one, before the cache and the token table
-		// are asked. It counts as a failed credential of its address (R-AUTH-038).
-		s.count(ctx, req)
+		// are asked.
 		return Info{}, ErrUnknown
 	}
-	return s.checkHash(ctx, Hash(raw), typ, req)
+	return s.checkHash(ctx, lookupKey{hash: Hash(raw), typ: typ}, req, s.load)
 }
 
 // CheckSecretHash is [Service.Check] from step 2 on, for a credential that names a token by the SHA-256 of its secret
@@ -111,20 +110,19 @@ func (s *Service) Check(ctx context.Context, raw string, req Request) (Info, err
 // same way by the hash of its public key (R-AUTH-050). A Bastion token or an unknown type is unknown without a lookup.
 func (s *Service) CheckSecretHash(ctx context.Context, hash [32]byte, typ Type, req Request) (Info, error) {
 	if (Prefix(typ) == "" && typ != TypeOLK) || typ == TypeBST || typ == TypeLNK {
-		s.count(ctx, req)
 		return Info{}, ErrUnknown
 	}
-	return s.checkHash(ctx, hash, typ, req)
+	return s.checkHash(ctx, lookupKey{hash: hash, typ: typ}, req, s.load)
 }
 
 // CheckID is [Service.Check] for the token a download grant names by its ID (endpoints.md R-EP-021), whose MAC the authentication
 // stage verified: one indexed read of the token's secret hash and type by the ID, which never change for an ID, then binds, the grant's
 // own check of that hash, then steps 2 to 4 of R-AUTH-023 by the hash, with the same cache, freshness gate, throttle and rejection
 // events as the presented token, so a revocation ends the grant within the bound that holds for the token. An ID that names no row, a
-// Bastion token or a link is unknown, a hash binds refuses is [ErrNotBound]; each counts as a failed credential of the address.
+// Bastion token or a link is unknown, a hash binds refuses is [ErrNotBound]. An ID the read found no row for and a hash binds refused
+// count as a failed credential of the address; a value that is no ID, which is not read, does not (R-AUTH-038).
 func (s *Service) CheckID(ctx context.Context, id string, binds func(secretSHA256 [32]byte) bool, req Request) (Info, error) {
 	if !principal.IsID(id) {
-		s.count(ctx, req)
 		return Info{}, ErrUnknown
 	}
 	var (
@@ -145,82 +143,61 @@ func (s *Service) CheckID(ctx context.Context, id string, binds func(secretSHA25
 	})
 	switch {
 	case errors.Is(err, ErrUnknown):
-		s.count(ctx, req)
+		s.countRejection(ctx, req)
 		return Info{}, err
 	case err != nil:
 		return Info{}, principal.DBErr("token.validate", err)
 	case !binds(hash):
-		s.count(ctx, req)
+		s.countRejection(ctx, req)
 		return Info{}, ErrNotBound
 	}
 	return s.CheckSecretHash(ctx, hash, typ, req)
 }
 
-// checkHash is steps 2 to 4 of R-AUTH-023 for a token of a known type.
-func (s *Service) checkHash(ctx context.Context, hash [32]byte, typ Type, req Request) (Info, error) {
+// checkHash is steps 2 to 4 of R-AUTH-023 for a token of a known type: the cache of accepted tokens, the memory of rejected ones, which
+// gives a throttled address the true answer too, the throttle, then the lookup with load.
+func (s *Service) checkHash(ctx context.Context, k lookupKey, req Request, load func(context.Context, lookupKey) (cachedToken, error)) (Info, error) {
 	gateOpen := s.o.Gate.Open()
 	if gateOpen {
-		if ct, ok := s.tokens.Get(hash); ok {
+		if ct, ok := s.tokens.Get(k.hash); ok {
 			if ct.info.ExpiresAt == nil || s.o.Now().Before(*ct.info.ExpiresAt) {
 				return ct.info, nil
 			}
-			s.tokens.Remove(hash) // expired since the fill: the database path logs the rejection
+			s.tokens.Remove(k.hash) // expired since the fill: the database path logs the rejection
 		}
 	}
+	if r, ok := s.rejections.Get(k); ok {
+		if r.err != nil {
+			return Info{}, r.err
+		}
+		s.rejections.Remove(k) // no rejection, so no answer: the lookup decides
+	}
 	if req.Throttle != nil && req.Throttle.Exceeded(ctx) {
-		if s.o.Recent == nil || !s.o.Recent.Seen(ctx, hash[:]) {
+		if s.o.Recent == nil || !s.o.Recent.Seen(ctx, k.hash[:]) {
 			return Info{}, &ThrottledError{RetryAfter: req.RetryAfter}
 		}
 		s.o.Metrics.ThrottleExempt("marker")
 	}
-	ct, err := s.fetch(ctx, hash, typ, gateOpen)
+	ct, err := s.lookup(ctx, k, req, gateOpen, func(ctx context.Context) (cachedToken, error) { return load(ctx, k) })
 	if err != nil {
-		var rej *rejection
-		if errors.As(err, &rej) {
-			if rej.due {
-				s.logRejection(ctx, rej, req.Source)
-			}
-			s.count(ctx, req)
-			return Info{}, rej.err
-		}
-		if errors.Is(err, ErrUnknown) {
-			s.count(ctx, req)
-		}
 		return Info{}, err
 	}
 	if s.o.Recent != nil {
-		if err := s.o.Recent.Mark(ctx, hash[:]); err != nil {
+		if err := s.o.Recent.Mark(ctx, k.hash[:]); err != nil {
 			s.log.Debug("token marker not written", "err", err)
 		}
 	}
 	return ct.info, nil
 }
 
-func (s *Service) count(ctx context.Context, req Request) {
-	if req.Throttle != nil {
-		req.Throttle.Count(ctx)
-	}
-}
-
-// fetch reads the token from PostgreSQL. With the gate open the result is cached
-// under the fill rule; with it closed concurrent lookups of one credential share
-// a query that is younger than the revocation bound and nothing is cached.
-func (s *Service) fetch(ctx context.Context, hash [32]byte, typ Type, gateOpen bool) (cachedToken, error) {
-	load := func(ctx context.Context) (cachedToken, error) { return s.load(ctx, hash, typ) }
-	if gateOpen {
-		return s.tokens.Load(ctx, hash, load)
-	}
-	return s.flights.Do(ctx, hash, s.o.Gate.Bound, load)
-}
-
-func (s *Service) load(ctx context.Context, hash [32]byte, typ Type) (cachedToken, error) {
+func (s *Service) load(ctx context.Context, k lookupKey) (cachedToken, error) {
 	var ct cachedToken
 	err := s.o.DB.Read(ctx, func(db q.DBTX) error {
-		rows, err := q.New(db).IdentityTokenBySecret(ctx, hash[:])
+		rows, err := q.New(db).IdentityTokenBySecret(ctx, k.hash[:])
 		if err != nil {
 			return err
 		}
-		if len(rows) == 0 || Type(rows[0].Type) != typ {
+		if len(rows) == 0 || Type(rows[0].Type) != k.typ {
 			return ErrUnknown
 		}
 		r := rows[0]
@@ -230,9 +207,9 @@ func (s *Service) load(ctx context.Context, hash [32]byte, typ Type) (cachedToke
 		ref := Owner{ID: owner.ID, Kind: owner.Kind, Name: owner.Name}.Ref()
 		switch {
 		case r.Revoked:
-			return &rejection{err: ErrRevoked, id: r.ID, hint: r.Hint, name: principal.TokenSubjectName(string(typ), r.Hint, r.Description), owner: ref, due: r.RejectionDue}
+			return &rejection{err: ErrRevoked, id: r.ID, hint: r.Hint, name: principal.TokenSubjectName(string(k.typ), r.Hint, r.Description), owner: ref, due: r.RejectionDue}
 		case r.Expired:
-			return &rejection{err: ErrExpired, id: r.ID, hint: r.Hint, name: principal.TokenSubjectName(string(typ), r.Hint, r.Description), owner: ref, due: r.RejectionDue}
+			return &rejection{err: ErrExpired, id: r.ID, hint: r.Hint, name: principal.TokenSubjectName(string(k.typ), r.Hint, r.Description), owner: ref, due: r.RejectionDue}
 		case owner.Status != principal.StatusActive && r.OwnerDisabledReason == "dormant":
 			return ErrOwnerDormant
 		case owner.Status != principal.StatusActive:
@@ -243,10 +220,10 @@ func (s *Service) load(ctx context.Context, hash [32]byte, typ Type) (cachedToke
 			return fmt.Errorf("token %s: stored scope: %w", r.ID, err)
 		}
 		ct.info = Info{
-			ID: r.ID, Type: typ, Scope: scope, Owner: owner, TechnicalTokenID: r.TechnicalTokenID,
+			ID: r.ID, Type: k.typ, Scope: scope, Owner: owner, TechnicalTokenID: r.TechnicalTokenID,
 			Issuer: Issuer{ID: r.IssuerID, WasExternal: r.IssuerWasExternal},
 		}
-		if typ == TypeCIT {
+		if k.typ == TypeCIT {
 			// A CI token without its bundle would hold only the grants of its mappings' policies; a
 			// bundle that does not decode is a storage fault, never an acceptance without it (Q-CI-17).
 			ci, err := decodeCIContext(r.CiContext)

@@ -1440,8 +1440,8 @@ Priority: **P1** · Covers: quader-only
 - The token service writes `auth.registry_token.denied` for a token request the authentication stage refused with 401, as an
   access event with the endpoint in its column, deduplicated per client address, endpoint, reason and form of the credential
   within `audit.token_rejection_dedup_window` (R-OPS-015), and no event per issued token; issued tokens are counted. A rejected
-  credential also counts in the failed-credential throttle of R-AUTH-038, like every authentication failure; a request without
-  a credential does not (Q-OCI-53).
+  credential also counts in the failed-credential throttle of R-AUTH-038 when a lookup rejected it; one refused by its form and a
+  request without a credential do not (Q-OCI-53).
 
 | Metric | Type | Labels | Meaning |
 |---|---|---|---|

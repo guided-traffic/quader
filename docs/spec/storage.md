@@ -7520,9 +7520,9 @@ Priority: **P1** · Covers: quader-only
   anonymous switch does not apply, the link is the credential. Another method answers `405`.
 - **The lookup.** The link's checksum is checked without a statement; a well-formed one costs one indexed statement by its SHA-256 per
   request, with no cache per replica ([Q-STOR-540](#q-stor-540--a-link-is-looked-up-per-request)), so a revocation ends it at its commit.
-  A malformed link and one the lookup does not know (unknown, revoked, its file gone) count as a failed credential of the client address
-  (R-AUTH-038, `auth.credential_failures`); an address in that timeout is answered `429` without a lookup, unless the link opened its
-  file on any replica within `auth.rate_limit.recent_token_window` (the tokens' marker in Valkey): then it is looked up as before, so the
+  A link the lookup does not know (unknown, revoked, its file gone) counts as a failed credential of the client address
+  (R-AUTH-038, `auth.credential_failures`), a malformed one counts nothing; an address in that timeout is answered `429` without a lookup,
+  unless the link opened its file on any replica within `auth.rate_limit.recent_token_window` (the tokens' marker in Valkey): then it is looked up as before, so the
   people behind one address keep the links that work while one of them guesses ([Q-STOR-542](#q-stor-542--a-link-that-opened-its-file-recently-passes-a-throttled-address)).
 - **The creator.** The lookup returns the link's creator, which the stage reads from the principal cache with its status and groups, as
   for a token's owner; a link that names no creator, or one the cache does not know, is the refusal of an unknown link, counted alike
@@ -7545,8 +7545,8 @@ Priority: **P1** · Covers: quader-only
 
 Acceptance criteria:
 
-- The stage reads the link and ignores Authorization, a cookie and the API-key header; an unknown and a revoked link cost one lookup, a
-  malformed one none, each counted on the address; an endpoint without `lnk` looks nothing up; an outage is no refusal; a `PUT` reads no
+- The stage reads the link and ignores Authorization, a cookie and the API-key header; an unknown and a revoked link cost one lookup
+  and are counted on the address, a malformed one neither; an endpoint without `lnk` looks nothing up; an outage is no refusal; a `PUT` reads no
   credential; an escaped route is no link route (unit, `internal/auth`; `TestR_STOR_113_TheLinkRouteReadsTheLinkInItsPathAndNothingElse`,
   milliseconds).
 - A link whose creator the principal cache does not know, or that names none, is the refusal of an unknown link, byte for byte, counted
