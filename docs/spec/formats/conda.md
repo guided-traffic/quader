@@ -316,7 +316,8 @@ Status: **Built** (CONDA-4: the model, [record.go](../../../internal/formats/con
 [hooks.go](../../../internal/formats/conda/hooks.go); CONDA-11: the facts of `about.json` kept as the version's attributes,
 [about.go](../../../internal/formats/conda/condapkg/about.go), GAP-60: and with the file's row (Q-CONDA-52490), and the dependencies read from
 the records (R-CONDA-023);
-SRF-CONDAPLACE-1: no address at any depth, [address.go](../../../internal/formats/conda/condapkg/address.go)).
+SRF-CONDAPLACE-1: no address at any depth, [address.go](../../../internal/formats/conda/condapkg/address.go); GAP-95: the contents of
+four members, [contents.go](../../../internal/formats/conda/condapkg/contents.go)).
 
 The record of a file is what the indexes list for it (CEP-36): the members of `index.json` as the file holds them (`name`, `version`,
 `build`, `build_number`, `depends`, `constrains`, `license`, `license_family`, `noarch`, `subdir`, `timestamp`, `track_features`,
@@ -328,7 +329,8 @@ Quader's, is left out (Q-CONDA-76), and so are `base_url`, `url` and `urls`, whi
 
 The record joins an index every client of the channel reads, so a file is refused (`400 conda_invalid_package`, with the member's place)
 when `index.json` or `run_exports.json` holds, at any depth, a text that is no UTF-8, half a surrogate pair or a member named twice, or
-when `index.json` holds one of these optional members in another kind; one of them that is `null` is left out:
+when `index.json` holds one of these optional members in another kind; one of them that is `null` is left out, and so is a `noarch` that is
+`null` or empty:
 
 | Member | Kind |
 |---|---|
@@ -340,6 +342,15 @@ when `index.json` holds one of these optional members in another kind; one of th
 | `legacy_bz2_md5`, `legacy_bz2_size` | an MD5 in hex, an integer from 0 |
 
 Any other member is kept, whatever its kind (H-4955).
+
+An upload is also refused, with the member, the entry and what is wrong with it, for what four members hold (Q-CONDA-60790). A remote stores
+such a file: its channel lists the upstream's record.
+
+| Member | An entry is refused when it |
+|---|---|
+| `constrains`, `extra_depends` | is no match spec, `[<channel>::]<name> [<version> [<build>]]`: it does not start with a name, has more than these parts, does not close its bracket, or names a version that does not read (`>=`, `>=1.0,`, `1..0`) |
+| `purls` | is no package URL, `pkg:<type>/<name>`: another scheme, no type or name, a type of other characters |
+| `noarch` | is `python` or `generic` with a capital letter |
 
 | Form | `run_exports` (CEP-21) | `md5`, `sha256` | Used by |
 |---|---|---|---|
@@ -362,6 +373,9 @@ Acceptance criteria:
   record and not in the classic one; the same bytes from members in another order; the stored record read back; a record above 64 KiB
   refused; each of the three faults and each kind above refused with the member named; `fn`, a typed `null` and an address at any depth left
   out, in `run_exports.json` too (`TestR_CONDA_005_WhatARecordKeepsAndLeavesOut`, `TestR_CONDA_005_RunExportsNameNoAddress`).
+- Unit (`conda/condapkg`): each fault of the four members refused with the member named, and the forms of public packages taken
+  (`TestR_CONDA_005_AMemberIsHeldToItsContent`, `TestR_CONDA_005_WhatPackagesHoldIsTaken`); (`conda`): a file refused at the upload, with
+  nothing listed, that a remote stores (`TestR_CONDA_005_TheContentOfAMemberIsCheckedAtTheUploadAlone`).
 
 ### R-CONDA-006 · The sharded index
 Priority: **P2** · Covers: PKG-CONDA-009
@@ -459,8 +473,8 @@ A file is published by `PUT <repo>/<subdir>/<file>` with the file as the body (Q
 plain `PUT` of the file to that path, and by Quader's raw deploy `/files/<p>/<r>/<subdir>/<file>` (R-STOR-007, `RawDeployer`). The caller
 holds `write` on the name (R-AUTHZ-005). Quader:
 
-1. stores the body as an item (R-STOR-004) and reads it (R-CONDA-004); a file it cannot read, or whose `index.json` contradicts the path,
-   is refused `400` with the reason, and nothing is kept;
+1. stores the body as an item (R-STOR-004) and reads it (R-CONDA-004); a file it cannot read, or whose `index.json` contradicts the path
+   or holds what R-CONDA-005 refuses, is refused `400` with the reason, and nothing is kept;
 2. takes the name's claim on its first file in the repository (R-REPO-023) and runs the shadowing check (R-REPO-048);
 3. in one transaction (`OnCommit`, as Helm's [hooks.go](../../../internal/formats/helm/hooks.go) [V]): the version's row, the file's
    record (R-CONDA-005), the name's new shard (R-CONDA-010) and the repository's revision; a shard that would hold more than Quader reads of
@@ -3137,6 +3151,38 @@ The decision is about what Quader sends by itself. The headers a person writes o
 
 **Applied in the spec:** R-CONDA-016, H-4048.
 
+### Q-CONDA-60790 · Four members of a record are checked by their content at the upload, and a form Quader does not read whole passes
+
+Status: **Decided by the development agent on 2026-12-29** (package GAP-95) — selected from the options below; it stands until the owner
+objects. It narrows what Q-CONDA-76 leaves. **Built:** `CheckContents` of
+[contents.go](../../../internal/formats/conda/condapkg/contents.go), `readUpload` of [upload.go](../../../internal/formats/conda/upload.go).
+
+Context: `constrains`, `extra_depends`, `purls` and `noarch` were checked by their kind alone, so an entry that is none of what the member
+lists went into the channel's index (H-4955). Quader's reader of match specs does not read every form that packages use (H-4150).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Refused at the upload is an entry that is wrong in every reading, and a `noarch` in another spelling than `python` and `generic`; an entry with a form Quader does not read whole passes (chosen)** | No real package is refused; the publisher learns the member and the fault | A wrong entry in such a form still reaches the index |
+| (b) Every entry Quader does not read is refused | The index holds only what Quader reads | Real packages are refused: `>=1.8-5`, a pattern after an operator, conditions in brackets |
+| (c) The entry is corrected or left out | Every upload passes | The index says something else than the file, and the publisher learns nothing |
+| (d) As (a), at a remote's fill too | One check for both | A file of an upstream cannot be fetched for a member the remote does not list from it |
+
+**Choice:** (a). Not every client reads a `noarch` with a capital letter, so the publisher is told the spelling. The check was held on
+2026-12-29 against conda-forge's `current_repodata.json` of `noarch`, `linux-64` and `osx-arm64` of the day before, 263,943 records, and
+refuses none:
+
+| Member | Records that have it | Refused | Where its forms come from |
+|---|---|---|---|
+| `constrains` | 46,520, with 74,575 entries | 0 | conda's match spec as R-CONDA-023 reads it |
+| `extra_depends` | 32 | 0 | the same |
+| `noarch` | 61,429: `python`, `generic` and three times `true` | 0 | conda's `NoarchType` |
+| `purls` | 0 | not measured | the package URL standard, [ECMA-427](https://ecma-tc54.github.io/ECMA-427/): only a missing scheme, type or name and a type's characters are checked |
+
+`depends` is not held to its content: no entry of `depends` in these records would be refused either (2,457,511 entries), so the check can
+take it in later.
+
+**Applied in the spec:** R-CONDA-005; narrows H-4955.
+
 ## What this does not cover
 
 ### H-4041 · A client without shards reads a large remote's classic index whole
@@ -3301,11 +3347,13 @@ runtime. What makes it real: a recipe that writes one; a few of conda-forge's do
 
 ### H-4955 · A member Quader does not check can keep pixi from a package
 
-Component: the record of a file (R-CONDA-005, Q-CONDA-76). Subject: an uploaded `index.json` with a member of the right kind whose content a
-client refuses (a `purls` entry that is no package URL, a spec of `extra_depends` or `constrains` that is none, `noarch` as `Python`), or
-with an unknown member that a later client types. Live. pixi 0.87.0 then reads no record of that package's name [V-run]; the channel's other
-names, conda and mamba are not affected. What makes it real: a hand-written `index.json`, or a client that learns a member before Quader
-does.
+Component: the record of a file (R-CONDA-005, Q-CONDA-76, Q-CONDA-60790). Subject: an uploaded `index.json` with an unknown member that a
+later client types. Live. pixi 0.87.0 then reads no record of that package's name [V-run]; the channel's other names, conda and mamba are not
+affected. What makes it real: a client that learns a member before Quader does.
+
+What the upload lets pass unread is live too: an entry of `depends`, and of the members it checks what stands in a match spec's brackets, its
+build, a version in a form Quader does not read (H-4150), and a package URL's encoding and the rules of its type. What makes it real: a
+hand-written `index.json`.
 
 ### H-5001 · What a channel says of the channels it builds on does not reach a client
 

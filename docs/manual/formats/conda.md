@@ -100,7 +100,7 @@ lists every code.
 | Code | Means |
 |---|---|
 | `credentials_required`, `invalid_token` | no `~/.netrc` line for the host, or a token that is unknown, expired or revoked |
-| `conda_invalid_package` | the file is no conda package, an entry lies below a link, or its `index.json` contradicts its path or holds a member that clients cannot read; or reading it took longer than 30 s, a limit of Quader's own: the same file may pass later. The answer names it |
+| `conda_invalid_package` | the file is no conda package, an entry lies below a link, or its `index.json` contradicts its path or holds a member, or an entry in one, that clients cannot read, such as a `constrains` without a package name; or reading it took longer than 30 s, a limit of Quader's own: the same file may pass later. The answer names it |
 | `conda_file_exists` | the channel holds this file name with other bytes: publish a new build number |
 | `conda_name_full` | the package's list in this subdir is as large as Quader reads one: delete builds nobody needs, by hand or with a cleanup rule. The limit is Quader's own |
 | `shadows_remote_package` | a remote member of a virtual repository serves this name: one who may manage the repository uploads it first |

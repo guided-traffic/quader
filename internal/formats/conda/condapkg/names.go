@@ -106,7 +106,7 @@ func invalid(format string, args ...any) *errs.Error {
 func quote(s string) string {
 	const max = 80
 	if len(s) > max {
-		s = s[:max] + "..."
+		s = Cut(s, max) + "..."
 	}
 	return fmt.Sprintf("%q", s)
 }

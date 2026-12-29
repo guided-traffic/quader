@@ -211,6 +211,7 @@ func TestR_CONDA_005_WhatARecordKeepsAndLeavesOut(t *testing.T) {
 		},
 		{"what is no address by its exact name", `"b_note":{"URL":"https://example.org","home":"url"}`, `"b_note":{"URL":"https://example.org","home":"url"}`},
 		{"null", `"depends":null,"constrains":null,"track_features":null,"purls":null,"flags":null,"extra_depends":null,"timestamp":null`, digests},
+		{"a noarch that says nothing", `"noarch":""`, `"name":"a","sha256"`},
 		{
 			"the typed members", `"track_features":["a","b"], "timestamp":253370764799999, "purls":["pkg:pypi/a"], "flags":[], "extra_depends":{"x":["b >=1"]}`,
 			`"build_number":0,"extra_depends":{"x":["b >=1"]},"flags":[],"md5":"9dd4e461268c8034f5c8564e155c67a6"`,

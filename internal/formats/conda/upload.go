@@ -89,7 +89,7 @@ func (f *Format) publish(ctx context.Context, rq *formats.Request, declared form
 	if err != nil {
 		return outcome{}, ioError(err)
 	}
-	rec, about, err := f.read(ctx, sp, cp)
+	rec, about, err := f.readUpload(ctx, sp, cp)
 	if err != nil {
 		return outcome{}, err
 	}
@@ -146,6 +146,16 @@ func chargeShard(ctx context.Context, st Store, repoID int64, cp condaPath, rec 
 		return nil, err
 	}
 	return workmem.Charge(ctx, shardCharge(files+1, size+int64(len(rec.JSON()))))
+}
+
+// readUpload is read for an upload, whose record joins the channel's indexes as the file holds it: the members' contents are checked too
+// (R-CONDA-005, Q-CONDA-60790).
+func (f *Format) readUpload(ctx context.Context, sp formats.Spooled, cp condaPath) (condapkg.Record, condapkg.About, error) {
+	rec, about, err := f.read(ctx, sp, cp)
+	if err == nil {
+		err = rec.Index.CheckContents()
+	}
+	return rec, about, err
 }
 
 // read reads the spooled file within the format's bounds and makes its record from the digests of the stored bytes (R-CONDA-004,

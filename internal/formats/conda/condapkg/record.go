@@ -141,6 +141,10 @@ func (ix *Index) checkKinds() error {
 			return invalid("the %s of info/index.json is not %s", k.name, k.kind)
 		}
 	}
+	// decode checked noarch; one that is null or empty says nothing either.
+	if raw, present := ix.Members["noarch"]; present && (isNull(raw) || string(raw) == `""`) {
+		delete(ix.Members, "noarch")
+	}
 	return nil
 }
 

@@ -20455,10 +20455,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONDA
 
-100 questions on [spec/formats/conda.md](spec/formats/conda.md).
+101 questions on [spec/formats/conda.md](spec/formats/conda.md).
 
 <details>
-<summary>Q-CONDA: 100 questions</summary>
+<summary>Q-CONDA: 101 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20561,6 +20561,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-44240](spec/formats/conda.md#q-conda-44240--what-a-filtered-index-needs-of-the-upstream-is-fetched-by-each-caller-for-itself) | What a filtered index needs of the upstream is fetched by each caller for itself | Decided by the development agent on 2026-12-28 | (a) for the fetches the format makes; the join's rule for a read of the stored index. | — |
 | [Q-CONDA-52480](spec/formats/conda.md#q-conda-52480--a-match-spec-is-read-with-its-parentheses-and-its-build-and-a-patterns-python-is-what-its-versions-start-with) | A match spec is read with its parentheses and its build, and a pattern's Python is what its versions start with | Decided by the development agent on 2026-12-29 | (a). | — |
 | [Q-CONDA-52490](spec/formats/conda.md#q-conda-52490--a-version-has-the-facts-of-its-newest-live-file-that-has-any-and-each-files-are-kept-with-its-record) | A version has the facts of its newest live file that has any, and each file's are kept with its record | Decided by the development agent on 2026-12-29 | (a). | — |
+| [Q-CONDA-60790](spec/formats/conda.md#q-conda-60790--four-members-of-a-record-are-checked-by-their-content-at-the-upload-and-a-form-quader-does-not-read-whole-passes) | Four members of a record are checked by their content at the upload, and a form Quader does not read whole passes | Decided by the development agent on 2026-12-29 | (a). | — |
 | [Q-CONDA-60830](spec/formats/conda.md#q-conda-60830--a-remote-does-not-tell-anaconda-that-its-terms-were-accepted) | A remote does not tell Anaconda that its terms were accepted | Decided by the owner on 2026-12-29 | (a) Nothing is sent | — |
 
 </details>

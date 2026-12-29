@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net/http"
 	"net/url"
 	"os"
 	"strconv"
@@ -260,6 +261,27 @@ func TestR_CONDA_014_AFileOfAnOlderToolIsStored(t *testing.T) {
 	_, err = new(Format).inspectFile(l.In(t.Context()), cp, fetch{}, false, formattest.Spool(body))
 	if e, ok := errs.As(err); !ok || e.Code != errs.CodeServerBusy {
 		t.Fatalf("a guard without room: %v", err)
+	}
+}
+
+// R-CONDA-005, R-CONDA-014 (Q-CONDA-60790): a file whose noarch is written "Python" is refused at the upload, by the member's name and with
+// nothing stored, and a remote stores the same file of its upstream. Unit; milliseconds; a file of under 1 KB.
+func TestR_CONDA_005_TheContentOfAMemberIsCheckedAtTheUploadAlone(t *testing.T) {
+	spec := condatest.Spec{Name: "acme-hello", Version: "1.0.0", Build: "py_0", Noarch: "Python"}
+	body, p := condatest.Build(spec), "noarch/"+condatest.FileName(spec)
+	h, _ := newHost(t)
+	r, err := put(h, p, body)
+	must(t, r, err, http.StatusBadRequest)
+	if got := r.Body.String(); !strings.Contains(got, errs.CodeCondaInvalidPackage) || !strings.Contains(got, "the noarch of info/index.json") {
+		t.Fatalf("the upload: %s", got)
+	}
+	if ix := shardIndex(t, h, noarch); len(ix.Shards) != 0 {
+		t.Fatalf("the refused file is listed: %v", ix.Shards)
+	}
+	cp, _ := parsePath(p)
+	in, err := new(Format).inspectFile(t.Context(), cp, fetch{}, false, formattest.Spool(body))
+	if err != nil || in.Properties["conda.noarch"] != "python" {
+		t.Fatalf("the fill: %+v, %v", in, err)
 	}
 }
 

@@ -9165,3 +9165,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `condavirtual` | two assertions changed in one subtest | nothing added | none | none |
 
 No client and no end-to-end case. With 25 formats nothing grows.
+
+## 486. What the contents of a Conda record's members add (GAP-95, 2026-12-29)
+
+An upload is refused for an entry of `constrains`, `extra_depends`, `purls` or `noarch` that is none (formats/conda.md Q-CONDA-60790).
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conda/condapkg` | `TestR_CONDA_005_AMemberIsHeldToItsContent`, `TestR_CONDA_005_WhatPackagesHoldIsTaken`, one case more of `TestR_CONDA_005_WhatARecordKeepsAndLeavesOut` | 0.02 s together with the race detector | literals | none measurable |
+| Unit, `internal/formats/conda` | `TestR_CONDA_005_TheContentOfAMemberIsCheckedAtTheUploadAlone` | 0.01 s with the race detector | one package of under 1 KB | none measurable |
+
+No integration, client or end-to-end case; the run over the public indexes was a measurement and is no test. With 25 formats nothing grows.
