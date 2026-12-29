@@ -197,10 +197,14 @@ To keep a bad version from callers, an operator uses what decides a version: a t
   current grants, never read from the request, so a removed grant ends the sharing when it ends every other read; a `304` confirms only a
   copy of the caller's present key. The fingerprint is made with a key of the installation's key ring and names
   the repository, and every replica makes the same one. A virtual repository's key holds one mark per member: that
-  fingerprint, for a local member of Conda a digest of the names the caller reads there, and a member read whole or not at all has a mark of its own.
+  fingerprint, for a local member of Conda a digest of the names the caller reads there, and a member read whole or not at all has a mark of its own;
+  RubyGems' key names only the members the caller reads something of.
   The host seals the marks together with the same key, so the `ETag` of a virtual repository's kept index is bound to the installation's key
-  as a remote's is. RubyGems' build is filtered by the member each of its lines names, a build older than a change included
-  (`TestR_GEMS_020_AnOldBuildListsNoLineOfAMemberTheCallerMayNotRead`). Conda's classic index is merged for such a caller from the members as the request finds them, each record from the member the
+  as a remote's is. RubyGems' build is sent as stored only to a caller who reads whole every member the repository has and every member the
+  build was made from; to any other it is filtered by the member each of its lines names, asked at the request. So a build older than a change
+  lists nothing of a member that has left the repository, is switched off, or that the caller no longer reads
+  (`TestR_GEMS_020_ABuildIsHandedOutWholeOnlyToWhoReadsEveryMemberOfIt`,
+  `TestR_GEMS_020_AnOldBuildListsNoLineOfAMemberTheCallerMayNotRead`). Conda's classic index is merged for such a caller from the members as the request finds them, each record from the member the
   name is taken from; the stored build is served only to a caller who reads every member whole
   ([Q-CONDA-8280](../spec/formats/conda.md#q-conda-8280--a-caller-whose-read-depends-on-the-name-gets-a-virtuals-classic-index-merged-never-the-build-filtered)).
   A merge for callers who read their members whole is shared by those callers. A rotation of the ring's active key changes every such `ETag` once: each client downloads

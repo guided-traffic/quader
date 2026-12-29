@@ -773,7 +773,8 @@ func (b *builder) readState(ctx context.Context) error {
 }
 
 // files writes the build's files from the state of every name: versions appended by the lines of the names whose served lines changed,
-// or written anew on the first run of a month and on the first build; names, the specs files and the state anew when a name changed.
+// or written anew on the first run of a month, on the first build and where a member of the old one left (memberLeft);
+// names, the specs files and the state anew when a name changed.
 func (b *builder) files(ctx context.Context, next map[string]*servedName) (rows.Build, map[string]io.Reader, error) {
 	nb := rows.Build{CreatedAt: b.old.CreatedAt}
 	for _, s := range b.ms {
@@ -786,7 +787,7 @@ func (b *builder) files(ctx context.Context, next map[string]*servedName) (rows.
 	files := map[string]io.Reader{}
 	oldVersions, hasOld := b.old.Files[rows.BuildVersions]
 	month := func(t time.Time) string { return t.UTC().Format("2006-01") }
-	if !hasOld || !b.old.Built() || month(b.old.CreatedAt) != month(b.now) {
+	if !hasOld || !b.old.Built() || month(b.old.CreatedAt) != month(b.now) || b.memberLeft() {
 		nb.CreatedAt = b.now.Truncate(time.Second)
 		doc := index.Versions{CreatedAt: nb.CreatedAt.Format(time.RFC3339)}
 		for _, n := range names {
@@ -832,6 +833,12 @@ func (b *builder) files(ctx context.Context, next map[string]*servedName) (rows.
 		files[rows.BuildState] = bytes.NewReader(stateOf(names, next))
 	}
 	return nb, files, nil
+}
+
+// memberLeft reports whether a member of the old build is none of this run's. The lines appended while it was one name its gems, and who reads
+// every member there is now is sent versions as stored, so none of them stays in it (R-GEMS-020).
+func (b *builder) memberLeft() bool {
+	return slices.ContainsFunc(b.old.Members, func(id int64) bool { _, ok := b.pos[id]; return !ok })
 }
 
 // closingReader closes the reader it reads from once read to its end.

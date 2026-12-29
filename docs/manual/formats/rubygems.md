@@ -74,7 +74,8 @@ let both hosts through. A virtual asks its **Members** and its **Deployment targ
 
 A virtual repository follows its members at once: a gem pushed to one of them, or yanked there, starts the build of the
 virtual's index, and the gem can be installed through the virtual once that background job has run. The index of a new virtual repository
-is built when you create it, and again when you change a setting of it or of a member; editing a description builds nothing. A version
+is built when you create it, and again when you change a setting of it or of a member; editing a description builds nothing. A member you take out or switch off is listed no
+more from then on; `gem search` and `gem list -r` find nothing in the virtual until the build has run. A version
 new at an upstream is listed after the remote's metadata period and the build that the next read starts.
 
 A local repository's page, and a virtual one's, shows **Upload gem** and the `gem push` line with a copy button to whoever may push there.

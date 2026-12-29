@@ -27,8 +27,9 @@ import (
 //	        │  a build made before a remote member's versions were stored: asked for at once and waited for as if none were there; the
 //	        │            old one is served when it does not come in time
 //	        │  none:     asked for; the request waits up to buildWait, then 503 with Retry-After
-//	        └─ a caller whose names are filtered, or an endpoint that exposes a part: versions and names written from the build's state
-//	           with the names and versions it may not see left out (kept.go), without Range; no specs file (Q-GEMS-52)
+//	        └─ a caller whose names are filtered, an endpoint that exposes a part, or a build made with a member the caller does not read
+//	           whole, one that has left the repository included: versions and names written from the build's state with the names and
+//	           versions it may not see left out (kept.go), without Range; no specs file (Q-GEMS-52)
 
 // buildWait is how long a request without a build waits for the first one: below Bundler's timeout of 10 s [V-doc]. A variable so that
 // a unit test waits a fraction of it.
@@ -47,9 +48,9 @@ func (f *Format) handleBuilt(ctx context.Context, rq *formats.Request, w http.Re
 		return err
 	}
 	file := rq.Path.Path
-	if caller != nil && file != pathVersions && file != pathNames {
-		return errs.NotFoundBecause("the specs files of " + rq.Repo.Name.String() + " are served to a caller who may read every gem of it, " +
-			"through no rule that narrows the gems; Bundler and gem install read the compact index")
+	specs := file != pathVersions && file != pathNames
+	if specs && !caller.whole {
+		return specsRefused(rq)
 	}
 	b, err := currentBuild(ctx, frq, refresh)
 	if err != nil {
@@ -59,7 +60,10 @@ func (f *Format) handleBuilt(ctx context.Context, rq *formats.Request, w http.Re
 	if err != nil {
 		return err
 	}
-	if caller != nil {
+	if !caller.readsWhole(b) {
+		if specs {
+			return specsRefused(rq)
+		}
 		x, ok := filteredBuild(rq, st, b, caller)
 		if !ok {
 			return notFound("file " + file)
@@ -78,14 +82,46 @@ func (f *Format) handleBuilt(ctx context.Context, rq *formats.Request, w http.Re
 	return serveStored(ctx, w, rq, doc, contentType)
 }
 
-// shown decides what a caller whose names are filtered is shown of a build: per name the entries it may see in the member the name is
-// served from. nil entries leave the name out.
-type shown func(member int64, name string, es []index.Entry) []index.Entry
+// specsRefused is the answer of a specs file to a caller who is not sent the stored one: the format does not filter it (Q-GEMS-52).
+func specsRefused(rq *formats.Request) error {
+	return errs.NotFoundBecause("the specs files of " + rq.Repo.Name.String() + " are served to a caller who may read every gem of it, " +
+		"through no rule that narrows the gems; Bundler and gem install read the compact index")
+}
 
-// builtCaller is a caller whose names are filtered: what it is shown of a build, and the mark of its reads of the members.
+// builtCaller is a caller's read of a build: of each member it reads something of now, by the member's id, through the exposure of its
+// endpoint (nil for everything).
 type builtCaller struct {
-	show  shown
+	members map[int64]memberRead
+	view    formats.ExposureView
+	// whole says that it reads every member the repository has now whole, and through an endpoint that exposes everything.
+	whole bool
+	// reads is the mark of its reads of the members.
 	reads readMark
+}
+
+// readsWhole reports whether the caller is sent the stored files of a build as they are: it reads whole every member the repository has
+// and every member the build was made from. A build may be older than the member list, so a member that left the repository or was
+// switched off since is one the caller does not read (R-GEMS-020).
+func (c *builtCaller) readsWhole(b rows.Build) bool {
+	return c.whole && !slices.ContainsFunc(b.Members, func(id int64) bool { _, ok := c.members[id]; return !ok })
+}
+
+// show is what the caller is shown of a name's entries in the member a build took the name from; nil leaves the name out.
+func (c *builtCaller) show(member int64, name string, es []index.Entry) []index.Entry {
+	m, ok := c.members[member]
+	if !ok || (c.view != nil && !c.view.Package(name)) || (m.reads != nil && !m.reads(name)) {
+		return nil
+	}
+	if c.view == nil {
+		return es
+	}
+	var out []index.Entry
+	for _, e := range es {
+		if c.view.Version(name, e.Version) {
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 // memberRead is a caller's read of one member of a build by the name, with its mark; a nil reads is every name.
@@ -94,8 +130,9 @@ type memberRead struct {
 	mark  readMark
 }
 
-// marksOf is the mark of a caller's reads of the members by their ids, sealed by the host (Q-ARCH-88660): a member that is not among them is
-// one it is shown nothing of. ok is false where a member's read has no mark or the host seals nothing.
+// marksOf is the mark of a caller's reads of the members by their ids, sealed by the host (Q-ARCH-88660): a member that is not among them,
+// one of an older build included, is one it is shown nothing of, so two callers of one mark are shown the same of every build. ok is
+// false where a member's read has no mark or the host seals nothing.
 func marksOf(members map[int64]memberRead, seal func(string) (string, bool)) readMark {
 	return func() (string, bool) {
 		h := sha256.New()
@@ -111,8 +148,7 @@ func marksOf(members map[int64]memberRead, seal func(string) (string, bool)) rea
 }
 
 // builtAccess decides a caller's read of a build (R-GEMS-020, R-AUTHZ-016): the members it may read (the plan of the request, of the
-// repository itself for a remote) and on each whether every name or some; the caller is nil for a caller who reads every member whole through
-// an endpoint that exposes everything, whose answer is the stored file. refresh are the requests the remote members' versions are
+// repository itself for a remote) and on each whether every name or some. refresh are the requests the remote members' versions are
 // brought up to date through. A caller who reads no member gets the refusal of the path. The request returned decides the populate check
 // of the remote members' versions anywhere in each (formats.Request.WithRepositoryFill), since a filtered caller's grants name gems.
 func (f *Format) builtAccess(ctx context.Context, rq *formats.Request) (*formats.Request, *builtCaller, []*formats.Request, error) {
@@ -181,25 +217,7 @@ func (f *Format) builtAccess(ctx context.Context, rq *formats.Request) (*formats
 		}
 	}
 	view := endpointView(rq)
-	if all && view == nil {
-		return rq, nil, refresh, nil
-	}
-	return rq, &builtCaller{reads: marksOf(members, scope.Seal), show: func(member int64, name string, es []index.Entry) []index.Entry {
-		m, ok := members[member]
-		if !ok || (view != nil && !view.Package(name)) || (m.reads != nil && !m.reads(name)) {
-			return nil
-		}
-		if view == nil {
-			return es
-		}
-		var out []index.Entry
-		for _, e := range es {
-			if view.Version(name, e.Version) {
-				out = append(out, e)
-			}
-		}
-		return out
-	}}, refresh, nil
+	return rq, &builtCaller{members: members, view: view, whole: all && view == nil, reads: marksOf(members, scope.Seal)}, refresh, nil
 }
 
 // endpointView is the exposure of the request's endpoint (R-EP-018): nil when it exposes everything; an endpoint with rules whose view is
@@ -306,7 +324,7 @@ func filteredBuild(rq *formats.Request, st Store, b rows.Build, caller *builtCal
 		open: func(ctx context.Context) (io.ReadCloser, error) { return st.OpenBlob(ctx, blob, 0, blob.Size) },
 		write: func(ctx context.Context, src io.Reader, out *bufio.Writer) error {
 			_, _ = out.WriteString(head)
-			f := builtFilter{show: caller.show, versions: versions}
+			f := builtFilter{caller: caller, versions: versions}
 			return walkState(ctx, src, func(l stateLine) error {
 				line, err := f.line(l)
 				if err != nil {
@@ -321,7 +339,7 @@ func filteredBuild(rq *formats.Request, st Store, b rows.Build, caller *builtCal
 
 // builtFilter writes the lines of versions, or of names, of a filtered caller from the pieces of a state in their order.
 type builtFilter struct {
-	show     shown
+	caller   *builtCaller
 	versions bool
 	// Of the name whose pieces are read: cut says that an entry was left out, listed that names has it, more that a piece follows.
 	cut, listed, more bool
@@ -337,7 +355,7 @@ func (f *builtFilter) line(l stateLine) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	es := f.show(l.Member, l.Name, all)
+	es := f.caller.show(l.Member, l.Name, all)
 	f.cut = f.cut || len(es) < len(all)
 	switch {
 	case len(es) == 0 || !f.versions && f.listed:

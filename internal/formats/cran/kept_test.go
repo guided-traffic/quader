@@ -159,6 +159,22 @@ func TestR_CRAN_008_AFilteredListIsKeptPerReadSet(t *testing.T) {
 					t.Errorf("the new version is missing:\n%s", fresh.Body)
 				}
 				if class == formats.Remote {
+					// Who may not fill the remote is listed what it stores of the names it reads, not the list kept for who may.
+					for i, s := range [][2]string{{one, "1.0"}, {one, "2.0"}, {two, "1.0"}, {two, "2.0"}} {
+						r := heldRow(t, crantest.Source(s[0], s[1]))
+						r.RepoID, r.ItemID = h.Ref().ID, int64(1<<41)+int64(i)
+						if err := h.FormatData(ID).(*twin).PutFile(t.Context(), nil, *r); err != nil {
+							t.Fatal(err)
+						}
+					}
+					filled := answered(t, h, p, http.StatusOK)
+					up.MayNotFill = true
+					held := answered(t, h, p, http.StatusOK, revalidate(filled.Header().Get("ETag")))
+					lists(held, one)
+					if strings.HasSuffix(p, FilePackages) && strings.Contains(held.Body.String(), "Version: 3.0") {
+						t.Errorf("who may not fill is listed what the upstream has:\n%s", held.Body)
+					}
+					up.MayNotFill = false
 					up.refuse = errs.E(errs.Forbidden, errs.CodePopulateNotPermitted, "not this caller")
 					answered(t, h, p, http.StatusForbidden, revalidate(fresh.Header().Get("ETag")))
 				}
@@ -168,11 +184,11 @@ func TestR_CRAN_008_AFilteredListIsKeptPerReadSet(t *testing.T) {
 }
 
 // memberCaller is a caller of a virtual repository: its read of each member it reads by the name with the name of its read set, "" for none; a
-// member not named it reads whole, and none of one it lacks.
+// member not named it reads whole, nothing of one among none, and one it lacks is not in its plan.
 type memberCaller struct {
-	by       map[string]formattest.Reader
-	lacks    []string
-	unsealed bool // the host has no key for its marks
+	by          map[string]formattest.Reader
+	lacks, none []string
+	unsealed    bool // the host has no key for its marks
 }
 
 // callerPlan plans the members for the caller at the request; away names, per member, the package a claim keeps from it.
@@ -215,6 +231,9 @@ type callerScope struct {
 }
 
 func (s callerScope) Shape(repo qname.Repo) formats.ReadShape {
+	if slices.Contains(s.who.none, repo.Key) {
+		return formats.ReadNone
+	}
 	if _, ok := s.who.by[repo.Key]; ok {
 		return formats.ReadRows
 	}
@@ -223,7 +242,7 @@ func (s callerScope) Shape(repo qname.Repo) formats.ReadShape {
 
 func (s callerScope) MayRead(repo qname.Repo, pkg, _ string) bool {
 	r, ok := s.who.by[repo.Key]
-	return !ok || r.Reads(pkg)
+	return !slices.Contains(s.who.none, repo.Key) && (!ok || r.Reads(pkg))
 }
 
 func (s callerScope) ReadSet(repo qname.Repo) (formats.ReadSet, bool) {
@@ -334,6 +353,8 @@ func TestR_CRAN_020_AFilteredMergeIsKeptPerReadsOfTheMembers(t *testing.T) {
 				{of(named("tool", "acmetool"), named("hello", "acmehello")), []string{"acmefar"}}, // the first caller's sets, each of the other member
 				{memberCaller{by: map[string]formattest.Reader{"b": named("hello", "acmehello")}}, []string{"acmefar", "acmehello", "acmetool"}},
 				{memberCaller{by: map[string]formattest.Reader{"b": named("hello", "acmehello")}, lacks: []string{"a"}}, []string{"acmefar", "acmehello"}},
+				{memberCaller{by: map[string]formattest.Reader{"b": named("hello", "acmehello")}, none: []string{"a"}}, []string{"acmefar", "acmehello"}},
+				{memberCaller{none: []string{"a", "b"}}, []string{"acmefar"}},
 				{memberCaller{}, all},
 			} {
 				who = c.who

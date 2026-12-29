@@ -9224,8 +9224,8 @@ the development machine (`darwin/arm64`) with other work running beside it [V].
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
-| Unit, `internal/formats/cran` | two tests of `kept_test.go`: the four lists of a local and a remote per read set, and of a virtual per reads of the members | 0.11 s in all, 0.5 s with the race detector | packages of a few hundred bytes | none measurable |
-| Unit, `internal/formats/rubygems` | eight tests of `kept_test.go`: a remote per read set, its tail, the bound, two callers at once, a build per reads of the members, a build older than a change, a remote's build, the exposure | 0.05 s in all, 0.1 s with the race detector | files of a few hundred bytes, no gem | none measurable |
+| Unit, `internal/formats/cran` | two tests of `kept_test.go`: the four lists of a local and a remote per read set, a caller who may not fill the remote among them, and of a virtual per reads of the members, a member of which nothing is read among them | 0.11 s in all, 0.5 s with the race detector | packages of a few hundred bytes | none measurable |
+| Unit, `internal/formats/rubygems` | nine tests of `kept_test.go`: a remote per read set, its tail, the bound, two callers at once, a build per reads of the members, a build older than a change, a build made with a member that left (ten cases, 0.01 s), a remote's build, the exposure | 0.05 s in all, 0.1 s with the race detector | files of a few hundred bytes, no gem | none measurable |
 | Integration, `rubygemsremote`, `rubygemsvirtual`, `cranlocal` | ten requests more in cases that exist | under 0.2 s in all | none more | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows.

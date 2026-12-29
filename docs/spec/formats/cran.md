@@ -2665,7 +2665,8 @@ included. The read scope now states such a read as a value a key can carry ([Q-A
 A virtual's merge is made from the members' parts at the request, and a name is shown by the caller's read of the member it is taken from
 (Q-CRAN-82). The `ETag` is a hash of the key, a virtual's of the key and the bytes. A change of a package the caller is not shown moves the
 revision or the digest, and with it the `ETag`: the caller downloads its list once more. Nothing is kept, and the `ETag` is a hash of the
-bytes, where a read has no read set (H-4537), the host seals no mark, or a member was left out of the merge.
+bytes, where a read has no read set (H-4537), the host seals no mark, or a member was left out of the merge. The cache keeps no list above an
+eighth of `cache.rendition_bytes` (default 256 MiB): with a smaller cache, or none, such a list is rendered at every download.
 
 **Applied in the spec:** R-CRAN-008, R-CRAN-009, R-CRAN-016, R-CRAN-018, R-CRAN-020, Q-CRAN-57, Q-CRAN-84; H-4537.
 
@@ -2687,7 +2688,8 @@ five fields, the version's page shows the field as its text, and the packages it
 
 Component: the caller's view (R-CRAN-008, Q-CRAN-21610). Subject: a caller whose read depends on the name and is decided row by row: a CI
 identity whose grant names packages, a caller on an endpoint whose exposure rule has a version range or leaves pre-releases out. **Live**,
-narrowed on 2026-12-29 to these callers: every read of an index or of `archive.rds` by one renders it, also of a virtual where the read of
+narrowed on 2026-12-29 to these callers (the client certificate's subject and a download link's have no read set either, and read no list
+of this format: the one reads ClamAV's repository alone, the other one file): every read of an index or of `archive.rds` by one renders it, also of a virtual where the read of
 one member is such a read, and a `304` saves only the transfer. What would close it: the decision point stating their reads as it states
 the others' ([api-and-ui.md](../api-and-ui.md) Q-API-489).
 

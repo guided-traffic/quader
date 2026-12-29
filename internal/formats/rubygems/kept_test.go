@@ -2,6 +2,7 @@ package rubygems
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -466,6 +467,61 @@ func TestR_GEMS_020_AnOldBuildListsNoLineOfAMemberTheCallerMayNotRead(t *testing
 				who = reader
 				if r := answered(t, h, p, http.StatusOK, with("If-None-Match", kept.Header().Get("ETag"))); strings.Contains(r.Body.String(), "acme 9.0") {
 					t.Errorf("the next build still lists b's acme:\n%s", r.Body)
+				}
+			})
+		}
+	}
+}
+
+// TestR_GEMS_020_ABuildIsHandedOutWholeOnlyToWhoReadsEveryMemberOfIt: a build is made with the members b and a; then b leaves the repository, or is
+// switched off in it. Until the next build, who reads a whole, all there is now, is listed no gem of b in versions and names, also after a
+// caller who reads b had them kept, and gets no specs file. The next build is handed out whole, and no line of b stays in its versions,
+// though the month's file is else appended to.
+func TestR_GEMS_020_ABuildIsHandedOutWholeOnlyToWhoReadsEveryMemberOfIt(t *testing.T) {
+	leaves := map[string]func(b, a repository.Repository) []repository.Repository{
+		"taken out": func(_, a repository.Repository) []repository.Repository { return []repository.Repository{a} },
+		"switched off": func(b, a repository.Repository) []repository.Repository {
+			b.Disabled = true
+			return []repository.Repository{b, a}
+		},
+	}
+	for what, leave := range leaves {
+		for _, p := range []string{pathVersions, pathNames, fileSpecs, fileLatestSpecs, filePrereleaseSpecs} {
+			t.Run(what+", "+p, func(t *testing.T) {
+				who := memberCaller{}
+				h, build := twoMembers(t, &who, nil)
+				stored := answered(t, h, p, http.StatusOK).Header().Get("ETag")
+				ms := h.Repo().Members()
+				*h.Repo() = repository.Assemble(*h.Repo(), leave(ms[0], ms[1]), nil, 0)
+
+				specs := p != pathVersions && p != pathNames
+				reader, onlyA := memberCaller{by: map[string]formattest.Reader{"b": {Reads: among("acme", "boot"), Set: "b"}}}, memberCaller{lacks: []string{"b"}}
+				for _, c := range []memberCaller{onlyA, reader, onlyA} {
+					who = c
+					if specs {
+						answered(t, h, p, http.StatusNotFound, with("If-None-Match", stored))
+						continue
+					}
+					if r := answered(t, h, p, http.StatusOK, with("If-None-Match", stored)); !slices.Equal(lineGems(r.Body.String()), []string{"tool"}) {
+						t.Errorf("the build made with b lists:\n%s", r.Body)
+					}
+				}
+
+				build()
+				body := answered(t, h, p, http.StatusOK).Body.Bytes()
+				if specs {
+					zr, err := gzip.NewReader(bytes.NewReader(body))
+					if err == nil {
+						body, err = io.ReadAll(zr)
+					}
+					if err != nil {
+						t.Fatal(err)
+					}
+				} else if got := lineGems(string(body)); !slices.Equal(got, []string{"acme", "tool"}) {
+					t.Errorf("the next build lists %q", got)
+				}
+				if bytes.Contains(body, []byte("boot")) || bytes.Contains(body, []byte("9.0")) {
+					t.Errorf("the next build still holds a gem of b:\n%q", body)
 				}
 			})
 		}

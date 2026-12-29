@@ -978,7 +978,8 @@ damaged input (SRF-GEMSIDX-1): [build_state.go](../../../internal/formats/rubyge
   served (Q-GEMS-57); a line over 1 MiB is left out with a warning in the log (Q-GEMS-58); a `state` whose content does not read makes
   the run a whole one (Q-GEMS-59). The job's memory: H-4841.
 - **The build appends.** Each run appends a line per name whose served state changed: its new versions, `-<v>` for each removed, and its
-  new MD5; on the first run of a month it writes the file anew, as rubygems.org does [V-doc] (Q-GEMS-24). A Bundler client's `Range`
+  new MD5; on the first run of a month it writes the file anew, as rubygems.org does [V-doc] (Q-GEMS-24), and on the run after a member
+  left the repository or was switched off, so that the file names gems of its members alone. A Bundler client's `Range`
   request then reads only the appended lines, and the stored build serves `Range`, its `ETag` and `Repr-Digest`.
 - **MD5s.** A name served from a local member carries the local's info MD5; from a remote member the upstream's MD5 when the remote serves
   its stored info unchanged, and `00000000000000000000000000000000` when the remote appends held lines or a rule removes lines, an MD5 no
@@ -994,6 +995,10 @@ damaged input (SRF-GEMSIDX-1): [build_state.go](../../../internal/formats/rubyge
   the sentence "The index of <repo> is being built; try again in a minute." Afterwards a request is served the last build while
   the next runs. Without a build, a build that failed for the same state answers `503` at once with "The index of <repo> could not be
   built: <reason>".
+- **Who is sent the stored files.** `versions`, `names` and the specs files go out as stored only to a caller who reads whole every member the
+  repository has now and every member the build was made from, through an endpoint that exposes everything. A build may be older than the
+  member list: a member that has left the repository or is switched off counts as one the caller does not read, so until the next build
+  every caller gets `versions` and `names` without its lines, and `404` for the specs files, as a caller whose names are filtered.
 - **A caller whose names are filtered** (hidden existence, R-AUTHZ-016; `PathInfo.NameFiltered` [V]), or an endpoint that exposes a part
   (R-GEMS-026), gets the build with the names it may not see left out, written from the build's `state`, the lines of a
   version it may not see left out and the name's MD5 then the 32 zeros (as on every line of a gem but its last, Q-GEMS-56); the specs files
@@ -1010,7 +1015,7 @@ flowchart LR
   old -- "no: wait 8 s" --> e503["503, Retry-After: 60"]
   ch["a push, yank, delete, copy in a member;<br/>a repository created; settings, rules, claims"] -- "in its transaction, at once" --> job
   job["job rubygems-index"] --> rd["members: a local's rows,<br/>a remote's tail from its cursor"]
-  rd --> ap["a line appended per changed name;<br/>anew on the month's first run"]
+  rd --> ap["a line appended per changed name;<br/>anew on the month's first run<br/>or when a member left"]
   ap --> st[("rubygems_builds<br/>rubygems_build_files<br/>rubygems_build_names")]
   st --> serve
 ```
@@ -1025,6 +1030,8 @@ Acceptance criteria:
   line; a Bundler-shaped `Range` request returns only that line and its digest checks; a filtered caller's `versions` without the
   hidden name; a reindex answers `202` and the next `versions` is written anew, without the lines of a yanked gem.
 - Unit (`rubygems`): a reindex's run writes the build anew where a run of the same state does nothing.
+- Unit (`rubygems`): after a member left or was switched off, the build made with it lists none of its gems and its specs files are `404`; the
+  next build's `versions` holds no line of it.
 - Unit (`rubygems`, `index`): a gem in several pieces reads back whole at the next run and for a filtered caller, whose last line names
   the MD5 only when nothing was left out; a damaged state costs one whole run and a failing store none; the bounds of Q-GEMS-57 and
   Q-GEMS-58; the work grows in proportion to a gem's versions.
@@ -1683,7 +1690,8 @@ grew by appending, and the whole file twice when it changed in the middle [V-run
 | (b) A job that writes the whole file each run | Simpler | Every push anywhere makes every client fetch 25 MB twice |
 | (c) Per request | No job | 25 MB rendered per request |
 
-**Choice:** (a). **Applied in the spec:** R-GEMS-020.
+**Choice:** (a). **Applied in the spec:** R-GEMS-020. *Changed on 2026-12-29: the run after a member left the repository or was switched off
+writes `versions` anew too; each client fetches it whole once.*
 
 ### Q-GEMS-25 · A served `info` that differs from its member's announces an MD5 no file has
 
@@ -2071,7 +2079,8 @@ members changed (R-CONDA-018).
 | (b) Every write path asks for the build of each virtual over its repository | The build starts at the change | Every writer of every member must find the virtuals over it; a missed path leaves a build stale for good |
 | (c) A schedule builds every virtual each interval | No trigger to miss | A job per virtual and interval whether anything changed or anyone reads |
 
-**Choice:** (a). **Applied in the spec:** R-GEMS-020.
+**Choice:** (a). **Applied in the spec:** R-GEMS-020. *Changed on 2026-12-29: a build made with a member that has left the repository or is
+switched off is served without that member's gems until the next one (R-GEMS-020).*
 
 ### Q-GEMS-54 · A virtual's `info`, `.rz` and `.gem` come from the first member whose `info` answers the caller
 
@@ -2597,7 +2606,7 @@ and without a range. The read scope now states such a read as a value a key can 
 
 | Option | For | Against |
 |---|---|---|
-| **(a) The filtered file kept in the replica's rendition cache under the caller's read; past 32 MiB, or without room in memory, streamed with the same `ETag` (chosen)** | An unchanged file is `304` without a read of the store; a remote's grown file is completed by its tail | A file per read set in the replica's cache |
+| **(a) The filtered file kept in the replica's rendition cache under the caller's read; past 32 MiB, or where the memory guard has no room, streamed with the same `ETag` (chosen)** | An unchanged file is `304` without a read of the store; a remote's grown file is completed by its tail | A file per read set in the replica's cache |
 | (b) An `ETag` alone, the file filtered at each download | No memory | No length, no digest and no range |
 | (c) A build per read set | A build appends, so a virtual's file has a tail too | A job, a row and blobs per read set |
 
@@ -2605,14 +2614,19 @@ and without a range. The read scope now states such a read as a value a key can 
 
 | | A remote without delivery rules | A build: a virtual repository, a remote with rules |
 |---|---|---|
-| The key, beside the path and the endpoint with its exposure | the stored document's digest, the delivery rules, the read set | the digest of the build's `state`, the build's time, and one mark per member the caller reads, sealed by the host ([Q-ARCH-88660](../architecture.md#q-arch-88660--the-fingerprint-of-a-read-set-is-made-with-a-key-of-the-installation)) |
+| The key, beside the path and the endpoint with its exposure | the stored document's digest, the delivery rules, the read set | the digest of the build's `state`, the build's time, and one mark per member the caller reads something of, sealed by the host ([Q-ARCH-88660](../architecture.md#q-arch-88660--the-fingerprint-of-a-read-set-is-made-with-a-key-of-the-installation)) |
 | Each request for itself, before | the caller's read; the document brought up to date through the engine | the plan and the caller's read of every member; the remote members' `versions` brought up to date; the build chosen |
 | The shared rendering reads | the stored document | the stored `state` |
 | A range | one, of the kept file: what is kept of a line depends on it and on the lines before it | none: the `state` is in the names' order |
 
 Each line of the `state` names the member it was made from, and the caller's read is asked of that member. A build that is older than a
-change is served as Q-GEMS-53 has it, and a kept file is of one build. The `ETag` is a hash of the key: a change of a gem the caller is not
-shown moves it, and the caller asks once more. Nothing is kept where a read has no read set or the host seals no mark; that file has no
+change is served as Q-GEMS-53 has it, without the gems of a member that has left since (R-GEMS-020), and a kept file is of one build: a
+member of it that the caller reads nothing of has no mark, and callers of the same marks are shown the same of it. The `ETag` is a hash of the key: a change of a gem the caller is not
+shown moves it, and the caller asks once more.
+
+**What bounds it:** a request holds at most 32 MiB of a file, and the cache keeps a file of at most an eighth of `cache.rendition_bytes`
+(default 256 MiB); a file between the two, where the cache is smaller or 0, is rendered at every download. Where the memory guard has no room
+for a rendering, or the file passes 32 MiB, it is streamed, and the cache notes that for at most an hour (H-4238). Nothing is kept where a read has no read set or the host seals no mark; that file has no
 validator (H-4238).
 
 **Applied in the spec:** R-GEMS-015, R-GEMS-020, R-GEMS-026, Q-GEMS-43, Q-GEMS-52; H-4238.
@@ -2665,7 +2679,8 @@ read directly by many clients; at a few hundred gems the file is a few kilobytes
 
 Component: the built index (R-GEMS-020). Subject: a gem of a virtual repository, or of a remote with delivery rules, that no member serves
 any more: its last version was yanked or deleted, or a claim or a rule keeps it out. Live since GEMS-9. The build that follows appends
-the removal of each version, so the file keeps lines of the name until the first run of the next month writes it anew, while `info/<name>`
+the removal of each version, so the file keeps lines of the name until a run writes it anew (the first of the next month, or the one after a
+member left the repository), while `info/<name>`
 answers `404`. No version of the gem is offered or served meanwhile. What makes it real: a project whose lock still names the gem. A
 reindex of the repository (R-REPO-016) writes `versions` without the name at once.
 
@@ -2677,7 +2692,12 @@ Component: the filtered `versions` and `names` (R-GEMS-015, R-GEMS-020, Q-GEMS-2
 |---|---|
 | A caller from whom a virtual, or a remote with delivery rules, hides names; a client of an endpoint that exposes a part of one | `304` while the build is the same; after each new build the file is fetched whole, since its `state` is in the names' order |
 | A caller without a read set: a CI identity whose grant names packages, a caller on an endpoint whose exposure rule has a version range or leaves pre-releases out | The file is filtered while it is sent, without `ETag`, `Repr-Digest` or `Range`, and fetched whole on every run |
-| A filtered file of more than 32 MiB | Kept by no replica: `304` while it is unchanged, else fetched whole |
+| A filtered file of more than 32 MiB | Kept by no replica: `304` while it is unchanged, else streamed whole, without a length and a `Repr-Digest` |
+| A smaller file above an eighth of `cache.rendition_bytes`: where that is set below 256 MiB, or to 0 | Rendered at every download; `ETag`, `304`, the length and the digest stay |
+| The callers of one read set, after the memory guard had no room for one rendering of their file | For at most an hour, a cache entry's life, streamed as a file of more than 32 MiB is, on that replica |
+
+The client certificate's subject and a download link's have no read set either, and read no list of this format: the one reads ClamAV's
+repository alone, the other one file.
 
 What makes it real: hidden existence on a repository that includes rubygems.org's names (25 MB of `versions`). What would close the second:
 the decision point stating those reads as it states the others' ([api-and-ui.md](../api-and-ui.md) Q-API-489).

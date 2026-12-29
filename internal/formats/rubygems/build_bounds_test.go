@@ -73,15 +73,7 @@ func (fx *buildFixture) filtered(b rows.Build, path string, hide ...string) stri
 	}
 	w := httptest.NewRecorder()
 	rq := &formats.Request{Request: httptest.NewRequest(http.MethodGet, "/", nil), Path: formats.Path{Path: path}}
-	x, ok := filteredBuild(rq, fx.t, b, &builtCaller{show: func(_ int64, name string, es []index.Entry) []index.Entry {
-		var out []index.Entry
-		for _, e := range es {
-			if h.Version(name, e.Version) {
-				out = append(out, e)
-			}
-		}
-		return out
-	}})
+	x, ok := filteredBuild(rq, fx.t, b, &builtCaller{members: map[int64]memberRead{blID: {}, brID: {}}, view: h})
 	if !ok {
 		fx.tb.Fatal("the build has no state")
 	}

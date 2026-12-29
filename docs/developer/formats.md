@@ -853,7 +853,8 @@ digest of the names the caller is shown.
 | CRAN: every list of the three classes | [cran.md](cran.md#the-read-path), `callerView`, `vreads` |
 | RubyGems: `versions` and `names` of a remote and of a build | [rubygems.md](rubygems.md), `kept.go` |
 
-A stored build may be filtered for its caller only where each of its lines names the member it was made from, as RubyGems' `state` does.
+A stored build may be filtered for its caller only where each of its lines names the member it was made from, as RubyGems' `state` does. It is sent as
+stored only to a caller who reads whole every member it was made from, which may be others than the repository has now.
 
 ## Conformance kit
 
