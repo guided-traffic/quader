@@ -66,13 +66,17 @@ func (k *keptDocuments) Keep(ctx context.Context, key string, read discover.Keep
 		done := make(chan struct{})
 		k.flights[key] = done
 		k.mu.Unlock()
-		v, found, err := k.read(ctx, key, prev, held, read, parse, st)
-		k.mu.Lock()
-		delete(k.flights, key)
-		close(done)
-		k.mu.Unlock()
-		return v, found, err
+		defer k.end(key, done)
+		return k.read(ctx, key, prev, held, read, parse, st)
 	}
+}
+
+// end ends the read of key that done stands for, also when a format's code panicked in it: the calls that wait look again.
+func (k *keptDocuments) end(key string, done chan struct{}) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	delete(k.flights, key)
+	close(done)
 }
 
 // Gather implements [discover.Keeper] (Q-CUR-299): the whole form within the period; else step from the part a stopped read kept. A step
@@ -99,12 +103,8 @@ func (k *keptDocuments) Gather(ctx context.Context, key string, step discover.Ga
 		done := make(chan struct{})
 		k.flights[key] = done
 		k.mu.Unlock()
-		g, err := k.gather(ctx, key, prev, step, st)
-		k.mu.Lock()
-		delete(k.flights, key)
-		close(done)
-		k.mu.Unlock()
-		return g, err
+		defer k.end(key, done)
+		return k.gather(ctx, key, prev, step, st)
 	}
 }
 

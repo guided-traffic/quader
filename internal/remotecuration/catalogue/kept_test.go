@@ -228,3 +228,54 @@ func TestR_CUR_008_AGatheredListIsKeptAndReadOnWhereItStopped(t *testing.T) {
 		t.Fatalf("after a list was gone the read started at page %d, want the first", froms[len(froms)-1]+1)
 	}
 }
+
+// TestR_CUR_008_AReadThatPanicsLeavesItsKeyFree: a read of a document or a step of a list that panics ends for whoever waits for it, who
+// reads for itself, and for the next call of the key; the panic stays its own call's. In process, channels only; milliseconds.
+func TestR_CUR_008_AReadThatPanicsLeavesItsKeyFree(t *testing.T) {
+	calls := map[string]func(k *keptDocuments, ctx context.Context, work func()) error{
+		"a document": func(k *keptDocuments, ctx context.Context, work func()) error {
+			_, _, err := k.Keep(ctx, "key", func(context.Context, discover.Validators) (discover.KeepAnswer, error) {
+				work()
+				return discover.KeepAnswer{Doc: []byte("one"), Found: true}, nil
+			}, func(doc []byte) (any, int64, error) { return string(doc), 3, nil })
+			return err
+		},
+		"a list": func(k *keptDocuments, ctx context.Context, work func()) error {
+			_, err := k.Gather(ctx, "key", func(context.Context, any) (discover.Gathered, error) {
+				work()
+				return discover.Gathered{V: 1, Size: 1, Whole: true, Found: true}, nil
+			})
+			return err
+		},
+	}
+	for name, call := range calls {
+		t.Run("R-CUR-008 "+name, func(t *testing.T) {
+			k := newKeptDocuments(time.Now, defaults)
+			leads, asks := make(chan struct{}), make(chan struct{})
+			waiter := make(chan error, 1)
+			go func() {
+				<-leads
+				ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+				defer cancel()
+				close(asks)
+				waiter <- call(k, ctx, func() {})
+			}()
+			func() {
+				defer func() {
+					if p := recover(); p != "a bug" {
+						t.Errorf("the call that panicked: %v, want its panic", p)
+					}
+				}()
+				_ = call(k, context.Background(), func() { close(leads); <-asks; panic("a bug") })
+			}()
+			if err := <-waiter; err != nil {
+				t.Errorf("the call beside it: %v, want an answer of its own", err)
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			defer cancel()
+			if err := call(k, ctx, func() {}); err != nil {
+				t.Errorf("the next call: %v, want an answer", err)
+			}
+		})
+	}
+}

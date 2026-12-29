@@ -9020,5 +9020,6 @@ Measured on the development machine (`darwin/arm64`) under the race detector, wi
 | Unit, `internal/formathost` | `TestR_ARCH_012_ACallerThatWaitedIsNotAnsweredWithAnothersRefusal`: a reading and a rendition, with and without a budget | under 0.01 s | none | none measurable |
 | Unit, `internal/proxy` | `TestR_LIM_022_ABudgetMetAtTheDiscoveryDocumentIsItsCallersOwn`, `TestR_REPO_025_AReadOfALostDocumentAnswersItsOwnRequest`, against a loopback upstream | 0.05 s together | bodies of bytes | none measurable |
 | Unit, `internal/formats/conda` | `TestR_CONDA_015_AReadOfTheStoredIndexIsItsCallersOwn`, adapted | 0.06 s | two packages of under a kilobyte | none measurable |
+| Unit, `internal/proxy`, `internal/remotecuration/catalogue` | `TestR_REPO_026_AQueryThatPanicsLeavesItsKeyFree`, `TestR_CUR_008_AReadThatPanicsLeavesItsKeyFree` | 0.02 s together | none | none measurable |
 
 No integration, client or end-to-end case. With 25 formats nothing grows: the join is the host's, and a format tests nothing of it.

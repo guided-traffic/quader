@@ -303,7 +303,7 @@ flowchart LR
 | File | What |
 |---|---|
 | [discover/kept.go](../../internal/mirror/discover/kept.go) | `Keeping`, `Keeper`, `KeepRead`, `KeepParse`, `Validators`; `Kept`, which parses `Document` at every call where the upstream keeps nothing (the kit's) |
-| [catalogue/kept.go](../../internal/remotecuration/catalogue/kept.go) | the engine's keeper: the period `cache_ttl`, its own bound `cache_bytes` (a form above a quarter not kept), one read at a time per key; lent through `Lend.Keep` to every call but one `stored` runs for the guard |
+| [catalogue/kept.go](../../internal/remotecuration/catalogue/kept.go) | the engine's keeper: the period `cache_ttl`, its own bound `cache_bytes` (a form above a quarter not kept), one read at a time per key, ended also when a format's code panics in it (`end`: who waits looks again); lent through `Lend.Keep` to every call but one `stored` runs for the guard |
 | [formathost/catalogue_upstream.go](../../internal/formathost/catalogue_upstream.go) | `Kept` keyed by repository, upstream and path; `readIf` sends the validators through `proxy.Get` (`IfNoneMatch`, `IfModifiedSince`) and reads a `304` as unchanged |
 | [helm/catalogue_index.go](../../internal/formats/helm/catalogue_index.go) | `source` (stored rows or the kept index), `keptIndex` (each chart's entries with the fields the catalogue answers, the folded texts `HelmRemoteSearch` matches) |
 

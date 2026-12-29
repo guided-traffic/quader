@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/limits"
+	"github.com/guided-traffic/quader/internal/panics"
 	"github.com/guided-traffic/quader/internal/proxy/upstream"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -239,14 +240,7 @@ func (e *Engine) queryOnce(ctx context.Context, repoKey string, key queryKey, ca
 		}
 		e.qmu.Unlock()
 		if !joined {
-			res, err := fn(ctx, c.contest)
-			e.qmu.Lock()
-			delete(e.qcalls, key)
-			e.qmu.Unlock()
-			// A refusal of the leader's upstream budget is the leader's own: a request that waited asks under its own (R-LIM-022).
-			c.res, c.err, c.abandoned = res, err, err != nil && (ctx.Err() != nil || isBudget(err))
-			close(c.done)
-			return res, err
+			return e.leadQuery(ctx, key, c, fn)
 		}
 		c.contest.join(caller)
 		select {
@@ -265,6 +259,22 @@ func (e *Engine) queryOnce(ctx context.Context, repoKey string, key queryKey, ca
 		out.Collapsed = true
 		return &out, nil
 	}
+}
+
+// leadQuery runs fn for c and ends the call, also when fn panics: whoever waited is then answered an internal error, and the panic goes on
+// in the leader's request.
+func (e *Engine) leadQuery(ctx context.Context, key queryKey, c *queryCall, fn func(context.Context, *contest) (*QueryResponse, error)) (*QueryResponse, error) {
+	c.err = errs.Wrap(&panics.Error{What: "a pass-through query"}, "proxy.queryOnce") // what stands when fn does not return
+	defer func() {
+		e.qmu.Lock()
+		delete(e.qcalls, key)
+		e.qmu.Unlock()
+		close(c.done)
+	}()
+	res, err := fn(ctx, c.contest)
+	// A refusal of the leader's upstream budget is the leader's own: a request that waited asks under its own (R-LIM-022).
+	c.res, c.err, c.abandoned = res, err, err != nil && (ctx.Err() != nil || isBudget(err))
+	return res, err
 }
 
 // queryFetch is the contact of the upstream: slot, circuit, request, classification and the

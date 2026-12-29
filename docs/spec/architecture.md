@@ -5263,7 +5263,7 @@ fixes their order and the components involved.
    repository that may not contact its upstream (offline, `proxy.global_offline`, the cache view, `only-if-cached`) or a caller
    who may not fill it (R-AUTHZ-008, R-EP-019) is served from that cache only, and a miss answers `formats.ErrOffline`, which
    the format turns into its own cache-only answer. So does a client's query about a package the remote's rules do not deliver
-   or a global claim covers ([remote-curation.md](remote-curation.md) R-CUR-002). Identical queries in flight on one replica wait for one contact. The
+   or a global claim covers ([remote-curation.md](remote-curation.md) R-CUR-002). Identical queries in flight on one replica wait for one contact; one that panics ends for them with an internal error. The
    answer is stored as neither a cache entry nor an item, and a missing resource at the upstream writes no negative entry.
    For a format whose addressing follows a discovery document (`Discoverer`), the host resolves it as step 2 below says,
    with the request's mode and populate check, before the adapter builds the request, and hands it over as

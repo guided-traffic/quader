@@ -355,7 +355,9 @@ Concurrent misses of one entry cause one upstream fetch per cluster ([flight.go]
   [panics](../../internal/panics/panics.go)). Without it one name would end the leading replica, and the next request for it the next
   replica, until every replica of the serving tier was down. The member slots of a virtual repository's merge, the shadowing check, the
   NuGet member searches and page reads, a mirror pass's requests and every other goroutine of the request path are held the same way; the
-  architecture test fails a bare `go` statement there ([R-ARCH-028](../spec/architecture.md#r-arch-028--resource-limits-for-untrusted-package-content)).
+  architecture test fails a bare `go` statement there. Of what requests join on the handler's own goroutine, a pass-through query
+  and the catalogue's kept documents and lists end their entry too when the code panics, so its key is free for the next request (`leadQuery`,
+  `end` of [kept.go](../../internal/remotecuration/catalogue/kept.go)) ([R-ARCH-028](../spec/architecture.md#r-arch-028--resource-limits-for-untrusted-package-content)).
   The same input still panics on every request for it: the cost is a `500` and a log line each time, never the replica.
 - **Across replicas.** The flight lock in Valkey (`kv.FlightLock`, [R-ARCH-033](../spec/architecture.md#r-arch-033--cross-replica-request-collapsing-through-valkey-flightlock));
   a waiter repeats the checks of steps 4 to 8 after every wait and fetches without the lock after `proxy.fetch_wait_timeout_seconds` (120 s by

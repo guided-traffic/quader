@@ -355,3 +355,44 @@ func TestR_REPO_040_AQueryRefusedForItsCallersPartIsNoAnswerForAnother(t *testin
 		t.Fatalf("the other caller's query: %v, asked %d times", err, len(asked))
 	}
 }
+
+// TestR_REPO_026_AQueryThatPanicsLeavesItsKeyFree: a pass-through query that panics ends for the identical query that waits, which is
+// answered an internal error, and for the next one, which asks for itself; the panic stays its own request's. Channels only; milliseconds.
+func TestR_REPO_026_AQueryThatPanicsLeavesItsKeyFree(t *testing.T) {
+	w := newQueryWorld(t, func(http.ResponseWriter, *http.Request) {})
+	ask := func(ctx context.Context, caller string, fn func(*contest)) error {
+		_, err := w.e.queryOnce(ctx, "it/r", queryKey{}, caller, func(_ context.Context, c *contest) (*QueryResponse, error) {
+			fn(c)
+			return &QueryResponse{}, nil
+		})
+		return err
+	}
+	bounded := func(caller string) error {
+		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+		defer cancel()
+		return ask(ctx, caller, func(*contest) {})
+	}
+	leads, waiter := make(chan struct{}), make(chan error, 1)
+	go func() {
+		<-leads
+		waiter <- bounded("bob")
+	}()
+	func() {
+		defer func() {
+			if p := recover(); p != "a bug" {
+				t.Errorf("the query that panicked: %v, want its panic", p)
+			}
+		}()
+		_ = ask(t.Context(), "alice", func(c *contest) {
+			close(leads)
+			<-c.others() // the other caller waits for this answer
+			panic("a bug")
+		})
+	}()
+	if ee, ok := errs.As(within(t, "the query that waited", 3*time.Second, waiter)); !ok || ee.Kind != errs.Internal {
+		t.Errorf("the query that waited: %v, want an internal error", ee)
+	}
+	if err := bounded("alice"); err != nil {
+		t.Errorf("the next query: %v, want an answer of its own", err)
+	}
+}
