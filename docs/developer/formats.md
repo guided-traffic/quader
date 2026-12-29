@@ -1427,7 +1427,11 @@ and writes its row there.
    [wire_formats.go](../../internal/app/wire_formats.go). With side tables or without, a format with the class `remote` registers a purger in `internal/backup/fixup`
    (`fixup.RegisterPurger`, its `PurgeRemoteCaches` in `internal/formatdata/<id>`): a restore from a backup without the remote caches
    empties them through it ([backup.md](backup.md), R-BAK-008).
-   **Held:** sqlc compiles the statements against the migrations (`generate-check`); `quader migrate` and `TestTableRegistry` refuse a
+   A write of the format that reads a setting of the repository from the database, in its body or in a pre-commit step: say how it is
+   ordered with a save ([settings_readers_test.go](../../internal/meta/postgres/settings_readers_test.go),
+   [Reading a setting in a write](database.md#reading-a-setting-in-a-write)); a read from the request's repository needs nothing.
+   **Held:** `TestR_REPO_011_EveryReaderOfTheSettingsSaysHowItIsOrderedWithASave` refuses a statement that reads a setting and is not in its
+   list, not a caller that uses a listed one in a write; sqlc compiles the statements against the migrations (`generate-check`); `quader migrate` and `TestTableRegistry` refuse a
    table without a backup class; a declared `DataPort` without its constructor fails the start and
    `TestR_ARCH_009_AMissingDataPortBindingIsAStartupError`; `TestR_BAK_008_TheFormatsRegisterTheirPurgers` fails for a remote format
    without a purger.

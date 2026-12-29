@@ -90,9 +90,10 @@ func lockForDeletion(class Class, _ string) rowLock {
 	return lockToSave
 }
 
-// lockForUpdating is how an update locks its repository: a local one of a format whose writes hold a setting they read in their body
-// (catalog.Facts.WritesHoldSettings) as a whole, because a change of that setting waits for every open write. Such a write shares the
-// lock of the settings only at its commit, so an update that held that lock while it waits for the write would close a cycle.
+// lockForUpdating is how an update locks its repository: a local one of a format whose writes hold a setting they read in their own
+// transaction, in the body or in a pre-commit step (catalog.Facts.WritesHoldSettings), as a whole, because a change of that setting waits
+// for every open write. Such a write shares the lock of the settings only at its commit, so an update that held that lock while it waits
+// for the write would close a cycle.
 func (s *Service) lockForUpdating(class Class, format string) rowLock {
 	if info, ok := s.cat.Lookup(format); ok && info.WritesHoldSettings && class == Local {
 		return lockWhole

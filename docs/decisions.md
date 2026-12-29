@@ -18517,10 +18517,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-525 questions on [spec/architecture.md](spec/architecture.md).
+526 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 525 questions</summary>
+<summary>Q-ARCH: 526 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19049,6 +19049,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-80570](spec/architecture.md#q-arch-80570--a-callers-read-of-a-repository-is-a-value-a-rendition-key-can-carry) | A caller's read of a repository is a value a rendition key can carry | Decided by the development agent on 2026-12-28 | (a). | [ADR-944](#adr-944--a-read-scope-states-a-callers-read-of-a-repository-as-a-value), [ADR-947](#adr-947--a-read-scope-seals-the-marks-a-format-makes-of-its-own) |
 | [Q-ARCH-88660](spec/architecture.md#q-arch-88660--the-fingerprint-of-a-read-set-is-made-with-a-key-of-the-installation) | The fingerprint of a read set is made with a key of the installation | Decided by the development agent on 2026-12-28 | (a). | [ADR-944](#adr-944--a-read-scope-states-a-callers-read-of-a-repository-as-a-value), [ADR-947](#adr-947--a-read-scope-seals-the-marks-a-format-makes-of-its-own) |
 | [Q-ARCH-97070](spec/architecture.md#q-arch-97070--the-settings-of-a-repository-have-a-lock-of-their-own) | The settings of a repository have a lock of their own | Decided by the development agent on 2026-12-29 | (a) in each: a lock of the settings' own, keyed by the repository's id, and RPM's and Debian's local updates as before. | [ADR-950](#adr-950--a-format-says-that-its-writes-hold-a-setting-of-the-repository-from-their-body-on) |
+| [Q-ARCH-105540](spec/architecture.md#q-arch-105540--a-statement-that-reads-a-repositorys-settings-says-how-it-is-ordered-with-a-save) | A statement that reads a repository's settings says how it is ordered with a save | Decided by the development agent on 2026-12-29 | (a), with the sentence of (c) beside it: the test fails the build, the sentence says what to do then. | — |
 
 </details>
 

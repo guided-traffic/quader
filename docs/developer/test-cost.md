@@ -9368,3 +9368,17 @@ A save of a repository waits for who decided by its settings alone (architecture
 | Integration, `deblocal` | an open upload into a new suite beside the change of the architectures, in `TestR_DEB_009_ASuitesArchitecturesAreBounded` | under 1 s | three rows | `integration` under 1 s |
 
 No client and no end-to-end case. With 25 formats nothing grows: the lock is the repository's, whatever its format.
+
+## 500. What the list of the settings' readers adds (SRF-SETTINGSREADERS-1, 2026-12-29)
+
+A statement that reads a repository's settings says how it is ordered with a save (architecture.md Q-ARCH-105540). Measured on the
+development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/meta/postgres` | `TestR_REPO_011_EveryReaderOfTheSettingsSaysHowItIsOrderedWithASave`, over the SQL files, the catalog and the headings of `docs/security` | 0.1 to 0.8 s, 1.5 s with the race detector | the repository's own files | none measurable |
+| Unit, `internal/meta/postgres` | `TestR_REPO_011_AReaderThatIsNotListedAsItIsFails` (22 cases) | under 0.01 s | statements of one line | none measurable |
+
+The test imports every format for the catalog: the package's test binary, built alone, links in 6.8 s instead of 2.9 s (one run each). `make test`
+links every package into every test binary already (`-coverpkg=./...`). No integration, client or end-to-end case. With 25 formats the list
+grows by a few lines a format.

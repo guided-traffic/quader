@@ -17345,6 +17345,34 @@ The delete of a local RPM or Debian repository marks it as every other does: the
 `TestR_ARCH_017_TheSettingsLocksAreTakenInOneOrder` (unit). What a save waits for:
 [database.md](../developer/database.md#what-a-save-of-a-repository-waits-for).
 
+### Q-ARCH-105540 · A statement that reads a repository's settings says how it is ordered with a save
+
+Status: **Decided by the development agent on 2026-12-29** — selected from the options below; it stands until the owner objects.
+
+Context: a write that decides by a repository's settings has to be ordered with a save of them
+([Q-ARCH-97070](#q-arch-97070--the-settings-of-a-repository-have-a-lock-of-their-own)). Which statements read the settings is spread over
+the queries of every format, and each new format brings more.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A unit test over the SQL sources with a list of every reader and its kind (chosen) | Runs in milliseconds; a new reader fails the build until its order is written down; the list is what the next format's author reads | It holds the statements, not their callers |
+| (b) A check over the Go call graph: which function runs which query in which stage | Holds the callers too | A static analysis of its own to build and keep, for few cases |
+| (c) A sentence in the checklist of a new format alone | Nothing to build | Nothing fails when it is not followed |
+
+**Choice:** (a), with the sentence of (c) beside it: the test fails the build, the sentence says what to do then.
+
+**Rationale:** the question is asked when the statement is written, by the one who knows its use.
+
+- A use has one of eight kinds: `save`, `after-lock`, `held-by-format`, `row-share`, `named-row`, `serving`, `job`, `gap`. A statement with
+  several uses has several.
+- The functions and views of the migrations count as statements: `live_item()` reads a setting for its callers.
+- In doubt the test asks for an entry: an unqualified `config` or `*` counts as a read wherever the statement names the table.
+
+**Applied in:** [database.md](../developer/database.md#reading-a-setting-in-a-write) (the kinds),
+[formats.md](../developer/formats.md#how-to-add-a-format), step 3. Tests:
+`TestR_REPO_011_EveryReaderOfTheSettingsSaysHowItIsOrderedWithASave` and `TestR_REPO_011_AReaderThatIsNotListedAsItIsFails` (unit,
+[settings_readers_test.go](../../internal/meta/postgres/settings_readers_test.go)).
+
 ### Q-ARCH-1129 · The Terraform provider builds its own HTTP client
 
 Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects.

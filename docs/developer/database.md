@@ -684,6 +684,32 @@ The locks of the row of `repositories`:
 A save beside a heavy load waits for the steps it meets, which commit one after the other; the publishes that come after it wait for
 it in turn.
 
+### Reading a setting in a write
+
+A statement that reads `repositories.config`, or the whole row, says how each of its uses is ordered with a save. The list is
+`settingsReaders` in [settings_readers_test.go](../../internal/meta/postgres/settings_readers_test.go)
+([Q-ARCH-105540](../spec/architecture.md#q-arch-105540--a-statement-that-reads-a-repositorys-settings-says-how-it-is-ordered-with-a-save));
+a statement can have several kinds.
+
+| Kind | The read is | The entry names |
+|---|---|---|
+| `save` | a save's, a delete's or a replay's own, under the lock it writes the row with. One that only chooses the repositories comes before the lock, and the row is read again under it | the function or the change |
+| `after-lock` | a writer's, in the statement after `cluster.LockSettings` shared | the function that takes the lock |
+| `held-by-format` | a write's of a format that sets `WritesHoldSettings`: an update waits for it | the format |
+| `row-share` | made under the row `FOR SHARE` or stronger, taken in the same statement or before it | the function |
+| `named-row` | the delete's of a thing a setting names (a client certificate, an outbound proxy), under that thing's row `FOR UPDATE`; a save that names the thing shares that row | the function |
+| `serving` | for an answer; a later request reads again | who answers |
+| `job` | a job's: the run ends under the settings it read, the next run reads them again | the job's kind |
+| `gap` | not ordered | the `H-` heading of [docs/security](../security/README.md) that states it |
+
+- **A new write** takes `after-lock`. `held-by-format` and `row-share` are for a write that has a reason not to.
+- **The test fails** for a reader that is not in the list, an entry whose statement is gone or reads no setting any more, a statement that
+  writes and is listed as `serving`, a `held-by-format` whose format does not set the fact, and a `gap` without its heading.
+- **What it reads:** the named queries of `queries/*.sql`, the hand-written ones of `internal/meta/postgres/q`, and the functions and views
+  of the migrations, listed as `name()`; who calls such a function reads the setting too.
+- **What it does not hold.** The test holds the list of queries, not their callers: a query that reads a setting for an answer must not be
+  called from a write's transaction. Such a write may take the repository's id, class and format from it, which never change.
+
 ## Table registry
 
 `tables.Register(name, class, Options{CycleBreak})` with classes `Data`, `Blobs`, `Transient`, `Schema`.

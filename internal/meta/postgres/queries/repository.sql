@@ -51,8 +51,9 @@ SELECT r.*
 
 -- name: LockRepositoryByName :many
 -- The row of a repository FOR UPDATE, which also waits for every open transaction that stores a row naming the repository: for a delete
--- that removes the row in its own transaction, and for the update of a repository whose writes read a setting in their body and hold the
--- row FOR KEY SHARE on it (catalog.Facts.WritesHoldSettings). A caller takes it through lockRow.
+-- that removes the row in its own transaction, and for the update of a repository whose writes read a setting in their own transaction, in
+-- the body or in a pre-commit step, and hold the row FOR KEY SHARE on it (catalog.Facts.WritesHoldSettings). A caller takes it through
+-- lockRow.
 SELECT r.*
   FROM repositories r
   JOIN project p ON p.id = r.project_id
