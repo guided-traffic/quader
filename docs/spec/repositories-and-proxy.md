@@ -2102,9 +2102,16 @@ as the system's fill, with R's verification, bounds and charges. Then the rows a
 upstream has no index adds nothing to compare; the replica that asked remembers it for R's `notFoundTtlSeconds`, in its own memory and for
 R's configuration as it stands, and first publishes that need the same set at the same time share its requests
 ([Q-REPO-8170](#q-repo-8170--the-check-asks-for-a-directorys-indexes-once-shares-the-requests-and-remembers-a-directory-the-upstream-lacks)).
-A name R's delivery rules do not deliver is not served and asks nobody (step 3). Every other outcome is undetermined with `Retry-After: 10`,
-also an index that was fetched and that R's rows still do not hold: such a format queues no fill, so the check waits for none. A stored
-index is not renewed ([H-5204](#h-5204--the-shadowing-check-does-not-renew-an-index-a-remote-has-stored)).
+A name R's delivery rules do not deliver is not served and asks nobody (step 3). Every other outcome is undetermined, also an index that was
+fetched and that R's rows still do not hold: such a format queues no fill, so the check waits for none. The answer's `Retry-After` is the
+longest wait a set's answer named, at least 10 s, and 30 s where the question itself failed. An answer from a hold names
+the rest of the hold, which can be shorter. A set that was asked for and not settled, by its
+answer or because the 10 s ended first, is held in doubt by the replica that asked, in its own memory and for R's configuration as it stands,
+for the time the answer named, a minute at most: a first publish that needs the set meanwhile is undetermined without a request, with the
+rest of that time as its `Retry-After`, and a holder of `manage` proceeds as on every undetermined answer. The hold refuses and admits
+nothing; it ends early with a stored change of R and once R stores an index of the set
+([Q-REPO-8240](#q-repo-8240--a-directory-the-check-could-not-settle-is-not-asked-for-again-for-the-time-its-answer-named)).
+A stored index is not renewed ([H-5204](#h-5204--the-shadowing-check-does-not-renew-an-index-a-remote-has-stored)).
 
 The probes of one publish run concurrently. They run after the format has read the declared
 identity and fine-grained authorization has passed (R-ARCH-014 steps 4 and 5), because the outcome
@@ -17821,8 +17828,34 @@ lacks the directory nothing is stored, so the next first publish of any name ask
 
 **Choice:** (a). The note is the replica's own observation, kept in its memory (`name_index_absent`, 4,096 entries), keyed by the remote, its
 configuration's version and the directory, written only while the remote is online; a value from Valkey admits nothing (R-ARCH-030).
-`notFoundTtlSeconds: 0` keeps no note. The name's delivery is decided before the directory is asked and is no part of the note. **Applied in
-the spec:** R-REPO-048; [formats/alpine.md](formats/alpine.md) R-APK-019, [formats/conda.md](formats/conda.md) R-CONDA-016.
+`notFoundTtlSeconds: 0` keeps no note: a directory the upstream lacks is then asked for at every first publish of a new name. The name's
+delivery is decided before the directory is asked and is no part of the note. **Applied in the spec:** R-REPO-048;
+[formats/alpine.md](formats/alpine.md) R-APK-019, [formats/conda.md](formats/conda.md) R-CONDA-016.
+
+### Q-REPO-8240 · A directory the check could not settle is not asked for again for the time its answer named
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-SHADOWDOUBT-1) — selected from the options below; it stands until the
+owner objects. **Built:** `noted` and `inDoubt` of [name_indexes.go](../../internal/formathost/name_indexes.go). Test:
+`TestR_REPO_048_ASetThatWasNotSettledIsHeld` (unit).
+
+Context: the shadowing check asks a remote's upstream for the indexes of each directory a format names and of which the remote stores none
+(R-REPO-048). A directory the upstream lacks is remembered (Q-REPO-8170). Every other answer left nothing behind: an upstream that refused,
+failed or did not answer in time was asked again for the next first publish, for every directory the format names.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The replica holds a directory that was asked for and not settled in doubt, in its memory, for the time the answer named, 10 s to a minute; a question that needs it meanwhile is undetermined without a request (chosen) | The hold is the `Retry-After` the caller was told, so who waits as told is not refused by the hold its own answer came from; it can only refuse; its key holds the configuration's version, so a changed remote starts anew; it needs no setting | Per replica; within the hold a publish is undetermined although the upstream may answer again; a second registered cache |
+| (b) Every such answer counts toward the remote's circuit | Exists, shared through Valkey | A `401` or `403` for one path would stop every reader of the remote, which R-REPO-029 excludes; a request the check's own end cut says nothing about the upstream |
+| (c) The engine's negative entry, or its memory of a refused file | Exist | A negative entry says "missing" and is read as that by the remote's clients; the other is of bytes Quader refused; neither holds an answer that was no `404` |
+| (d) The remote's `circuitOpenSeconds` as the hold | The administrator's period for an upstream in trouble | 300 s by default after one answer: a first upload would stay refused long after the upstream answers again, and longer than the answer said |
+| (e) Nothing: the fetch slots, the pace, the circuit | Nothing to build | None of them is a bound per directory |
+
+**Choice:** (a). The hold is the replica's own observation (`name_index_doubt`, 4,096 entries, a minute at most), kept apart from the note of
+what an upstream lacks and read only to answer "undetermined". It is written when the asking of a directory ended with neither "there" nor
+"missing" and when the check's 10 s ended first, not when the caller left. It is as long as the `Retry-After` the answer named, 10 s at
+least. `notFoundTtlSeconds: 0` keeps no note of an absence (Q-REPO-8170), and the hold does not stand in for one: it would refuse the next
+upload. **Applied in the spec:** R-REPO-048; [formats/alpine.md](formats/alpine.md) R-APK-019, [formats/conda.md](formats/conda.md)
+R-CONDA-016.
 
 ## What this does not cover
 

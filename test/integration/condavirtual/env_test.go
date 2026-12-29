@@ -61,9 +61,11 @@ var narrowNames = []string{"acme-hello", "acme-other"}
 // the names acme-hello and acme-other (R-AUTHZ-005); and loner's, who reads the virtual repository and the local member and nothing of the
 // remote member.
 type tenv struct {
-	t      *testing.T
-	st     *testenv.Stack
-	stub   *condastub.Server
+	t    *testing.T
+	st   *testenv.Stack
+	stub *condastub.Server
+	// url is the address of a channel of the stub.
+	url    func(channel string) string
 	r      *testenv.Replica
 	admin  string
 	dave   string
@@ -80,9 +82,9 @@ func (e *tenv) at(t *testing.T) *tenv {
 }
 
 // newEnv makes the installation. Its one replica starts after the members joined and after seed wrote what else the test needs (a
-// delivery rule), and reads them in its first snapshot; the local member holds nothing yet: the test publishes through the virtual
+// delivery rule, a further virtual repository), and reads them in its first snapshot; the local member holds nothing yet: the test publishes through the virtual
 // repository.
-func newEnv(t *testing.T, seed ...func(st *testenv.Stack)) *tenv {
+func newEnv(t *testing.T, seed ...func(e *tenv)) *tenv {
 	t.Helper()
 	ss, err := stubkit.NewSelfSigned("condavirtual", condastub.LoopbackHosts()...)
 	if err != nil {
@@ -94,6 +96,7 @@ func newEnv(t *testing.T, seed ...func(st *testenv.Stack)) *tenv {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = run.Close() })
+	e.url = run.URL
 	ca := testenv.WriteFile(t, t.TempDir(), "stub-ca.pem", string(ss.CAPEM))
 	e.st = testenv.NewStack(t, testenv.StackOptions{Name: "condavirtual", Env: []string{
 		"QUADER_PROXY_OUTBOUND_TLS_CA_FILES=[" + strconv.Quote(filepath.ToSlash(ca)) + "]",
@@ -107,13 +110,7 @@ func newEnv(t *testing.T, seed ...func(st *testenv.Stack)) *tenv {
 			local, pattern)
 	}
 	e.st.Repository(remote, "remote", "conda", remoteConfig(t, run.URL(channel)))
-	e.st.Repository(all, "virtual", "conda", "")
-	for i, m := range []string{local, remote} {
-		e.st.Exec(`INSERT INTO virtual_members (virtual_id, position, member_id)
-			SELECT v.id, $3, m.id FROM repositories v, repositories m WHERE v.key = $1 AND m.key = $2`, all, m, i)
-	}
-	e.st.Exec(`INSERT INTO virtual_deploy_targets (virtual_id, target_id)
-		SELECT v.id, m.id FROM repositories v, repositories m WHERE v.key = $1 AND m.key = $2`, all, local)
+	e.virtual(all, local, remote)
 	ops, dave := e.st.User("ops"), e.st.User("dave")
 	e.st.Bind("admin", ops)
 	e.admin = e.st.Token(ops, scope.Scope{Inherit: true, Admin: true})
@@ -130,10 +127,21 @@ func newEnv(t *testing.T, seed ...func(st *testenv.Stack)) *tenv {
 	e.st.Policy("conda-local-readers", []string{"read"}, []string{all, local}, loner)
 	e.narrow, e.loner = e.st.Token(narrow, scope.Default()), e.st.Token(loner, scope.Default())
 	for _, f := range seed {
-		f(e.st)
+		f(e)
 	}
 	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "all-1", Role: "all", DialOverride: run.DialOverride()})
 	return e
+}
+
+// virtual makes the virtual repository all over the members local and remote, with local as its deploy target.
+func (e *tenv) virtual(all, local, remote string) {
+	e.st.Repository(all, "virtual", "conda", "")
+	for i, m := range []string{local, remote} {
+		e.st.Exec(`INSERT INTO virtual_members (virtual_id, position, member_id)
+			SELECT v.id, $3, m.id FROM repositories v, repositories m WHERE v.key = $1 AND m.key = $2`, all, m, i)
+	}
+	e.st.Exec(`INSERT INTO virtual_deploy_targets (virtual_id, target_id)
+		SELECT v.id, m.id FROM repositories v, repositories m WHERE v.key = $1 AND m.key = $2`, all, local)
 }
 
 // remoteConfig is a remote of a channel of the stub whose CDN host is an extra host.

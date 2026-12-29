@@ -887,7 +887,7 @@ Built (2026-12-17, package APK-5): `serveVirtualPackage` of [virtual.go](../../.
 |---|---|
 | one is there | the remote fetches, verifies and stores it as for a client (R-APK-015, R-APK-016), then its rows decide |
 | `404` or `410` for all three | not served, remembered by the replica for `notFoundTtlSeconds` |
-| anything else, an index that does not verify or read, or no end within 10 s | undetermined: `503 shadow_check_unavailable` without `manage` |
+| anything else, an index that does not verify or read, or no end within 10 s | undetermined: `503 shadow_check_unavailable` without `manage`; the directory is asked for again after the answer's `Retry-After`, a minute at most ([Q-REPO-8240](../repositories-and-proxy.md#q-repo-8240--a-directory-the-check-could-not-settle-is-not-asked-for-again-for-the-time-its-answer-named)) |
 
 - No entry is held back by the caller's grant on one path of a member: the merged indexes list what the members let in, as a local's list
   every live package (Q-APK-29); a package file the caller may not read answers `404`.

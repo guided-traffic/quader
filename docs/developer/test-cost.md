@@ -9100,3 +9100,14 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 
 No client and no end-to-end case. With 25 formats nothing grows: the host is tested once with a format of the test's own, and a format with
 indexes beside its packages adds the sets it names.
+
+## 481. What holding a directory in doubt adds (SRF-SHADOWDOUBT-1, 2026-12-29)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formathost` | `TestR_REPO_048_ASetThatWasNotSettledIsHeld`, fifteen cases on a fake clock; `TestR_REPO_048_AProbeOfAnIndexIsTheUpstreamsAnswer` | 0.01 s together | none | none measurable |
+| Integration, `condavirtual` | one subtest of `TestR_CONDA_017_AVirtualRepositoryTakesEachNameFromOneMember`, beside a remote of its own: three uploads | 0.2 s | two packages of under a kilobyte | `integration`: under 1 s |
+
+No client and no end-to-end case. With 25 formats nothing grows: the host is tested once with a format of the test's own.

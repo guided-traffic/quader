@@ -61,8 +61,8 @@ func (h bindingHost) Readings() formats.ReadingCache { return h.b.Readings() }
 
 // NewNameServers returns the virtual engine's name servers over the data ports of the formats. globalOffline is the remote engine's
 // global offline mode (R-REPO-031), which the question passes on as NameQuery.Offline with a remote's own offline mode. remotes asks the
-// upstream of a member for the index sets a formats.NameIndexer names; caches holds the note of those the upstream lacks, and nil keeps
-// none.
+// upstream of a member for the index sets a formats.NameIndexer names; caches holds the note of those the upstream lacks and the note of
+// those that could not be settled, and nil keeps none.
 func NewNameServers(b *Bindings, remotes virtual.Remotes, globalOffline func() bool, caches *cache.Registry, log *slog.Logger) virtual.NameServers {
 	n := nameServers{
 		h: bindingHost{b: b}, of: registeredNameServer, indexes: registeredNameIndexer, wait: nameServersWait, globalOffline: globalOffline,

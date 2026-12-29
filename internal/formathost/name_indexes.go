@@ -26,6 +26,15 @@ const (
 	nameIndexAbsentTTL     = 24 * time.Hour
 )
 
+// NameIndexDoubtCacheName is the registered name of the note of the index sets that were asked for and not settled (Q-REPO-8240).
+const NameIndexDoubtCacheName = "name_index_doubt"
+
+// nameIndexDoubtEntries bounds that note, and nameIndexDoubtMax is the longest a set is held.
+const (
+	nameIndexDoubtEntries = 4096
+	nameIndexDoubtMax     = time.Minute
+)
+
 // nameIndexSetsAtOnce is how many index sets of one question are asked of the upstream at a time.
 const nameIndexSetsAtOnce = 4
 
@@ -38,6 +47,9 @@ type nameIndexes struct {
 	// absent notes the end of the time for which a set counts as one the upstream lacks. It is the replica's own observation: what
 	// Valkey holds admits no write (R-ARCH-030).
 	absent *cache.Cache[setKey, time.Time]
+	// doubt notes the end of the time for which a set that was asked for and not settled is not asked for again (Q-REPO-8240). It only
+	// refuses: a set in doubt is undetermined, and no answer that lets a publish pass reads it.
+	doubt *cache.Cache[setKey, time.Time]
 	// asking joins the questions for one set that run at the same time.
 	asking flights[setKey, setAnswer]
 	log    *slog.Logger
@@ -66,23 +78,51 @@ func newNameIndexes(remotes virtual.Remotes, offline func(repository.Repository)
 		a.absent = cache.Register(caches, NameIndexAbsentCacheName, cache.Options[setKey, time.Time]{
 			MaxEntries: nameIndexAbsentEntries, SafetyTTL: nameIndexAbsentTTL,
 		})
+		a.doubt = cache.Register(caches, NameIndexDoubtCacheName, cache.Options[setKey, time.Time]{
+			MaxEntries: nameIndexDoubtEntries, SafetyTTL: nameIndexDoubtMax,
+		})
 	}
 	return a
 }
 
-// noted is the answer the note gives for a set.
-func (a *nameIndexes) noted(k setKey) (setAnswer, bool) {
+// lacks says that the upstream is noted to have none of a set.
+func (a *nameIndexes) lacks(k setKey) bool {
 	if a.absent == nil {
-		return setAnswer{}, false
+		return false
 	}
 	end, ok := a.absent.Get(k)
-	return setAnswer{outcome: virtual.NotServed}, ok && time.Now().Before(end)
+	return ok && time.Now().Before(end)
 }
 
-// note keeps that the upstream of r lacks a set, for the remote's notFoundTtlSeconds. A remote that is offline now may have answered
-// without its upstream, which says nothing about it.
+// noted is the answer the replica gives for a set without a request: NotServed for one the upstream lacks, Undetermined with the rest of
+// the time for one held in doubt.
+func (a *nameIndexes) noted(k setKey) (setAnswer, bool) {
+	if a.lacks(k) {
+		return setAnswer{outcome: virtual.NotServed}, true
+	}
+	if a.doubt == nil {
+		return setAnswer{}, false
+	}
+	end, ok := a.doubt.Get(k)
+	rest := time.Until(end)
+	return setAnswer{outcome: virtual.Undetermined, retry: rest}, ok && rest > 0
+}
+
+// inDoubt holds a set for d, nameServersRetry at least and nameIndexDoubtMax at most.
+func (a *nameIndexes) inDoubt(k setKey, d time.Duration) {
+	if a.doubt != nil {
+		a.doubt.Set(k, time.Now().Add(min(max(d, nameServersRetry), nameIndexDoubtMax)))
+	}
+}
+
+// note keeps what the upstream of r answered for a set: one it lacks for the remote's notFoundTtlSeconds, one in doubt for the time the
+// answer named. A remote that is offline now may have answered without its upstream, which says nothing about what that has.
 func (a *nameIndexes) note(r repository.Repository) func(setKey, setAnswer) {
 	return func(k setKey, v setAnswer) {
+		if v.outcome == virtual.Undetermined {
+			a.inDoubt(k, v.retry)
+			return
+		}
 		s, ok := r.Remote()
 		if a.absent == nil || v.outcome != virtual.NotServed || !ok || s.Cache.NotFoundTTLSeconds <= 0 || a.offline(r) {
 			return
@@ -96,7 +136,7 @@ func (a *nameIndexes) unsettled(r repository.Repository, sets [][]formats.Path, 
 	var out [][]formats.Path
 	for _, set := range sets {
 		k := keyOfSet(r, set)
-		if _, ok := a.noted(k); !ok && !absent[k] {
+		if !a.lacks(k) && !absent[k] {
 			out = append(out, set)
 		}
 	}
@@ -106,8 +146,8 @@ func (a *nameIndexes) unsettled(r repository.Repository, sets [][]formats.Path, 
 // ask asks the upstream of a remote member for index sets the remote stores none of, for a publish of name (R-REPO-048). A name the
 // member's delivery rules do not deliver is NotServed and asks nobody. Else each set is asked once, those of questions that run at the
 // same time together, and what the upstream lacks is added to absent. Served says that every set is settled, not that one lists the
-// name: the format's rows decide that. Undetermined is a set in doubt, with the longest wait an answer named, or an answer still out at
-// end. The error is the end of ctx, or errs.ErrUpstreamElsewhere of a replica that contacts no upstream.
+// name: the format's rows decide that. Undetermined is a set in doubt or one whose answer was out at end, with the longest wait of those
+// sets. The error is the end of ctx, or errs.ErrUpstreamElsewhere of a replica that contacts no upstream.
 func (a *nameIndexes) ask(ctx context.Context, x virtual.Exposure, name string, sets [][]formats.Path, end time.Time, absent map[setKey]bool,
 ) (virtual.ProbeResult, error) {
 	open := virtual.ProbeResult{Outcome: virtual.Undetermined, RetryAfter: nameServersRetry}
@@ -124,27 +164,29 @@ func (a *nameIndexes) ask(ctx context.Context, x virtual.Exposure, name string, 
 		return open, nil //nolint:nilerr // a stored-state read that fails decides nothing: undetermined
 	}
 	answers, failed := a.askSets(ctx, x, sets, end)
-	settled := true
+	var wait time.Duration // the longest of the sets that are not settled
 	for i, set := range sets {
 		switch err := failed[i]; {
 		case ctx.Err() != nil:
 			return open, ctx.Err()
 		case err != nil && !errors.Is(err, context.Canceled):
 			return open, err
-		case err != nil || answers[i].outcome == virtual.Undetermined:
-			settled = false
-			open.RetryAfter = max(open.RetryAfter, answers[i].retry)
+		case err != nil:
+			wait = max(wait, nameServersRetry)
+		case answers[i].outcome == virtual.Undetermined:
+			wait = max(wait, answers[i].retry, time.Second)
 		case answers[i].outcome == virtual.NotServed:
 			absent[keyOfSet(x.Remote, set)] = true
 		}
 	}
-	if !settled {
-		return open, nil
+	if wait > 0 {
+		return virtual.ProbeResult{Outcome: virtual.Undetermined, RetryAfter: (wait + time.Second - 1).Truncate(time.Second)}, nil
 	}
 	return virtual.ProbeResult{Outcome: virtual.Served}, nil
 }
 
-// askSets is the answer, or the error, for each of sets, asked nameIndexSetsAtOnce at a time until end.
+// askSets is the answer, or the error, for each of sets, asked nameIndexSetsAtOnce at a time until end. A set whose answer is out at end
+// is held in doubt; one whose caller left is not, since that says nothing about the upstream.
 func (a *nameIndexes) askSets(ctx context.Context, x virtual.Exposure, sets [][]formats.Path, end time.Time) ([]setAnswer, []error) {
 	// A cancellation and no deadline: the remote engine counts no request its caller ended toward the circuit (R-REPO-029).
 	asking, stop := context.WithCancel(ctx)
@@ -156,9 +198,16 @@ func (a *nameIndexes) askSets(ctx context.Context, x virtual.Exposure, sets [][]
 	for i, set := range sets {
 		turns <- struct{}{}
 		wg.Add(1)
+		k := keyOfSet(x.Remote, set)
 		panics.Go(a.log, "a question of the shadowing check for a directory's indexes", func() {
-			answers[i], failed[i] = a.asking.load(asking, "question for a directory's indexes", keyOfSet(x.Remote, set), a.noted, a.note(x.Remote),
-				func(ctx context.Context) (setAnswer, error) { return a.askSet(ctx, x, set) })
+			answers[i], failed[i] = a.asking.load(asking, "question for a directory's indexes", k, a.noted, a.note(x.Remote),
+				func(asking context.Context) (setAnswer, error) {
+					v, err := a.askSet(asking, x, set)
+					if errors.Is(err, context.Canceled) && ctx.Err() == nil {
+						a.inDoubt(k, nameServersRetry) // before the flight ends, so that a question that joined it meets the hold
+					}
+					return v, err
+				})
 		}, func(err error) {
 			if err != nil {
 				failed[i] = errs.Wrap(err, "formathost.names")
@@ -190,11 +239,11 @@ func (a *nameIndexes) askSet(ctx context.Context, x virtual.Exposure, set []form
 		case err == nil && pr.Outcome == virtual.NotServed:
 			continue
 		case err != nil || pr.Outcome != virtual.Served:
-			return setAnswer{outcome: virtual.Undetermined, retry: pr.RetryAfter}, nil //nolint:nilerr // a request that failed decides nothing
+			return setAnswer{outcome: virtual.Undetermined, retry: max(pr.RetryAfter, nameServersRetry)}, nil //nolint:nilerr // a request that failed decides nothing
 		}
 		call.Subject, call.MayFill = mirrorSubject, true
 		if _, err := a.remotes.Metadata(limits.WithCharge(ctx, nil), call); err != nil {
-			return setAnswer{outcome: virtual.Undetermined}, ctx.Err()
+			return setAnswer{outcome: virtual.Undetermined, retry: nameServersRetry}, ctx.Err()
 		}
 		return setAnswer{outcome: virtual.Served}, nil
 	}

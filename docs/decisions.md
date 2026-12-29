@@ -17711,12 +17711,13 @@ upstream again for a directory it lacks at every first publish, and polled the r
   unknown while it names one.
 - The host reads the sets and the rows, asks the upstream once for the sets that are left, four at a time within the check's 10 s, and reads
   both once more. What is unread then is undetermined at once.
-- A set the upstream lacks is noted by the replica for the remote's `notFoundTtlSeconds`, and publishes that need one set at the same time
-  share its requests.
+- A set the upstream lacks is noted by the replica for the remote's `notFoundTtlSeconds`, a set that could not be settled for the time its
+  answer named (Q-REPO-8240), and publishes that need one set at the same time share its requests.
 - Whether the remote delivers the name is decided first and apart, so the probe of a set names no package and its answer holds for every name.
 
-**Consequences.** A format that reads several directories states them and decides by its rows. The host asks for nothing that is stored, and
-for nothing twice within the period. `internal/formats/testdata/contract.txt` records the signature.
+**Consequences.** A format that reads several directories states them and decides by its rows. The host asks only
+for a set of which the remote stored no index when the question read the sets; a directory the upstream lacks is not asked for again within
+the remote's `notFoundTtlSeconds`, one that could not be settled not within the time its answer named. `internal/formats/testdata/contract.txt` records the signature.
 
 **Alternatives considered.** The method keeps the path alone and the host leaves out what the engine's entries say is stored: a point read for
 every index, and an entry marked gone counts there as stored while the format's rows leave it out. A second optional interface beside
@@ -23351,10 +23352,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-427 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+428 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 427 questions</summary>
+<summary>Q-REPO: 428 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23748,6 +23749,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-5220](spec/repositories-and-proxy.md#q-repo-5220--a-change-of-claims-is-recorded-whatever-its-size-in-as-many-events-as-it-needs) | A change of claims is recorded whatever its size, in as many events as it needs | Decided by the development agent on 2026-12-25 | (a) in each: several events, each with an entry applied alone, the owners complete and by pattern. | — |
 | [Q-REPO-5380](spec/repositories-and-proxy.md#q-repo-5380--a-copy-of-a-fetched-version-claims-no-name) | A copy of a fetched version claims no name | Decided by the owner | (A). | [ADR-918](#adr-918--the-format-contract-gains-the-mark-of-an-upstreams-version-and-the-count-of-own-versions) |
 | [Q-REPO-8170](spec/repositories-and-proxy.md#q-repo-8170--the-check-asks-for-a-directorys-indexes-once-shares-the-requests-and-remembers-a-directory-the-upstream-lacks) | The check asks for a directory's indexes once, shares the requests and remembers a directory the upstream lacks | Decided by the development agent on 2026-12-29 (package GAP-20) | (a) The replica notes, in its memory, that the upstream had none of a set's indexes, for the remote's `notFoundTtlSeconds`; publishes that need the same set at the same time share its requests | [ADR-945](#adr-945--a-name-server-names-every-index-set-a-publish-has-to-have-read) |
+| [Q-REPO-8240](spec/repositories-and-proxy.md#q-repo-8240--a-directory-the-check-could-not-settle-is-not-asked-for-again-for-the-time-its-answer-named) | A directory the check could not settle is not asked for again for the time its answer named | Decided by the development agent on 2026-12-29 (package SRF-SHADOWDOUBT-1) | (a) The replica holds a directory that was asked for and not settled in doubt, in its memory, for the time the answer named, 10 s to a minute; a question that needs it meanwhile is undetermined without a request | [ADR-945](#adr-945--a-name-server-names-every-index-set-a-publish-has-to-have-read) |
 | [Q-REPO-8410](spec/repositories-and-proxy.md#q-repo-8410--a-remotes-upstream-requests-are-held-to-a-pace-per-minute-before-they-are-sent) | A remote's upstream requests are held to a pace per minute, before they are sent | Decided by the development agent on 2026-12-25 | (a). | [ADR-099](#adr-099--valkey-client-valkey-go-against-valkey-90-and-later-sentinel-in-production) |
 | [Q-REPO-8411](spec/repositories-and-proxy.md#q-repo-8411--the-pace-counts-the-exchanges-with-the-upstreams-host-and-its-remotes-share-it) | The pace counts the exchanges with the upstream's host, and its remotes share it | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-REPO-8412](spec/repositories-and-proxy.md#q-repo-8412--a-third-of-a-pace-may-start-at-once-and-the-rest-is-spread-over-the-minute) | A third of a pace may start at once, and the rest is spread over the minute | Decided by the development agent on 2026-12-25 | (b). | — |

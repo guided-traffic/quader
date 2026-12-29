@@ -29,9 +29,9 @@ import (
 //
 // Integration, area condavirtual, eight packages of 600 to 900 bytes, about two seconds with the stack's start.
 func TestR_CONDA_017_ACallerWhoReadsSomeNamesIsServedThoseNamesOfEveryMember(t *testing.T) {
-	e := newEnv(t, func(st *testenv.Stack) {
+	e := newEnv(t, func(e *tenv) {
 		for _, s := range []condatest.Spec{hello, tool} {
-			st.Exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope) SELECT id, $2, 'manual', 'members' FROM repositories WHERE key = $1`,
+			e.st.Exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope) SELECT id, $2, 'manual', 'members' FROM repositories WHERE key = $1`,
 				local, s.Name)
 		}
 	})

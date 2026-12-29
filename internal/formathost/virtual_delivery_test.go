@@ -18,7 +18,7 @@ import (
 	vt "github.com/guided-traffic/quader/internal/virtual/virtualtest"
 )
 
-// fullEngine is a remote engine that stores every path, and counts the questions about its stored state.
+// fullEngine is a remote engine that stores every path and whose upstream has it, and counts the questions.
 type fullEngine struct {
 	askedEngine
 	asked int
@@ -32,6 +32,11 @@ func (e *fullEngine) Cached(context.Context, proxy.Request) (items.Item, bool, e
 func (e *fullEngine) EntryState(context.Context, int64, string) (proxy.EntryState, error) {
 	e.asked++
 	return proxy.EntryState{Stored: true}, nil
+}
+
+func (e *fullEngine) Probe(context.Context, proxy.Remote, string, proxy.Adapter) (proxy.ProbeResult, error) {
+	e.asked++
+	return proxy.ProbeResult{Outcome: proxy.Served}, nil
 }
 
 // blocking is a remote repository of the format whose rules refuse what r names.
@@ -93,6 +98,26 @@ func TestR_REPO_019_TheMembersRulesAnswerBeforeItsCacheIsRead(t *testing.T) {
 				t.Fatalf("stored %v, err %v after %d reads, want a stored path after one", stored, err, eng.asked)
 			}
 		})
+	}
+}
+
+// TestR_REPO_048_AProbeOfAnIndexIsTheUpstreamsAnswer: the shadowing check's probe of an index names no package, so the member's delivery
+// rules do not answer it as "not served": the engine is asked. One for a name the rules refuse asks nobody. Unit tier, no data, microseconds.
+func TestR_REPO_048_AProbeOfAnIndexIsTheUpstreamsAnswer(t *testing.T) {
+	repo := blocking(t, "conda", rules.Rule{Kind: remotecuration.KindSection, Pattern: "acme-*"}, rules.Canon{})
+	for pkg, want := range map[string]int{"": 1, "acme-tool": 0} {
+		eng := &fullEngine{}
+		r, err := NewVirtualRemotes(VirtualRemotesOptions{
+			Engine: eng, Repos: noRepos{}, Decider: &fakeDecider{},
+			Deps: Deps{Formats: func(string) (formats.Format, bool) { return conda.New(), true }},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		pr, err := r.Probe(t.Context(), virtual.RemoteCall{Remote: repo, Path: "noarch/repodata_shards.msgpack.zst", Package: pkg})
+		if err != nil || eng.asked != want || (pr.Outcome == virtual.Served) != (want == 1) {
+			t.Errorf("for the package %q: %+v %v after %d requests, want %d", pkg, pr, err, eng.asked, want)
+		}
 	}
 }
 

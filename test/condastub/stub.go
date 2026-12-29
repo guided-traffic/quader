@@ -65,6 +65,8 @@ type Options struct {
 	Foreign map[string]condatest.Spec
 	// Relations are the channels every index tells a client to read as well, as JSON (condatest.ChannelOptions.Relations); nil for none.
 	Relations json.RawMessage
+	// Forbidden are subdirs whose indexes are answered 403, as a host answers for a file it does not have.
+	Forbidden []string
 	// Terms is the body of terms.json; nil answers 404.
 	Terms []byte
 }
@@ -194,6 +196,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mu.Unlock()
 	if built == nil {
 		http.NotFound(w, r)
+		return
+	}
+	if sub, _, _ := strings.Cut(rest, "/"); (kind == KindShardIndex || kind == KindRepodata) && slices.Contains(c.o.Forbidden, sub) {
+		http.Error(w, "Access Denied", http.StatusForbidden)
 		return
 	}
 	body, found := s.lookup(c, built, host, kind, rest)

@@ -220,7 +220,10 @@ The routing above is the same for everybody; the engine ([virtual.md](../develop
 - **The shadowing check fails closed.** An upstream that cannot be asked, a stored-state read that fails and a replica without the remote engine
   refuse a `deploy` holder; a `manage` holder proceeds on an undetermined answer and the commit records it. The probe of a package document
   stores nothing and no negative entry is read or written for it, so a forged entry in Valkey cannot admit a write. Each remote repository
-  is probed once per publish (Q-REPO-115), for each further document its format names.
+  is probed once per publish (Q-REPO-115), for each further document its format names. A directory's package lists that were asked for and not
+  settled are held in doubt by the replica for the time the answer named, a minute at most: the hold refuses a `deploy` holder without a
+  request and admits nothing
+  ([Q-REPO-8240](../spec/repositories-and-proxy.md#q-repo-8240--a-directory-the-check-could-not-settle-is-not-asked-for-again-for-the-time-its-answer-named)).
 - **A remote nobody has used yet is asked too.** Where a format's indexes stand beside the packages and the remote stored none of a
   directory the format names for the publish, the upstream is asked for it: apk names the upload's directory, Conda `noarch`, the platforms
   Quader knows and the upload's subdir. Each index found is verified, bounded and stored by the system, never on the publisher's behalf and

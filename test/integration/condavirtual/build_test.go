@@ -27,8 +27,8 @@ import (
 //
 // Integration, area condavirtual, nine packages of 600 to 900 bytes; the interval is not waited out.
 func TestR_CONDA_018_TheBuiltClassicIndex(t *testing.T) {
-	e := newEnv(t, func(st *testenv.Stack) {
-		st.DeliveryRule(remote, testenv.VersionRule(upHello11.Name, upHello11.Version, "block"))
+	e := newEnv(t, func(e *tenv) {
+		e.st.DeliveryRule(remote, testenv.VersionRule(upHello11.Name, upHello11.Version, "block"))
 	})
 	e.stub.SetChannel(channel, condastub.Options{CDN: true}, upHello10, upHello11, upTool, upBin, upOther, upClaimed)
 	for _, s := range []condatest.Spec{hello, tool} {

@@ -7,9 +7,11 @@ import (
 	"encoding/hex"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/formats/conda/condatest"
 	"github.com/guided-traffic/quader/test/condastub"
 )
@@ -29,6 +31,14 @@ var (
 	tool      = condatest.Spec{Name: "acme-tool", Version: "2.1", Build: "py_0", Noarch: "generic"}
 	fresh     = condatest.Spec{Name: "acme-fresh", Version: "0.1", Build: "py_0", Noarch: "python"}
 	shadowing = condatest.Spec{Name: "acme-other", Version: "2.0", Build: "py_0", Noarch: "python"}
+)
+
+// A second virtual repository, whose remote's channel answers 403 for a subdir it lacks.
+const (
+	gated       = "gated"
+	gatedLocal  = "conda-gated-local"
+	gatedRemote = "conda-gated"
+	gatedAll    = "conda-gated-all"
 )
 
 // path is the path of a spec's package file.
@@ -56,10 +66,21 @@ func path(s condatest.Spec) string {
 //   - The classic index lists the files of the same choice.
 //   - dave, who may deploy and holds no manage: his first publish of acme-other through the virtual repository is refused, the remote
 //     serves the name (R-REPO-048, R-CONDA-016); his first publish of a name no member serves is taken and listed by the next index.
+//   - Beside a channel that answers 403 for a subdir it lacks: eve, who holds no manage, is refused, and a second upload within the time
+//     the answer named makes the remote ask nothing; a holder of manage uploads, and the event says that nothing was found out.
 //
-// Integration, area condavirtual, thirteen packages of 600 to 900 bytes, about three seconds with the stack's start.
+// Integration, area condavirtual, fifteen packages of 600 to 900 bytes, about three seconds with the stack's start.
 func TestR_CONDA_017_AVirtualRepositoryTakesEachNameFromOneMember(t *testing.T) {
-	e := newEnv(t)
+	var eve string // she may deploy to the pair beside the channel gated, without manage
+	e := newEnv(t, func(e *tenv) {
+		e.st.Repository(gatedLocal, "local", "conda", "")
+		e.st.Repository(gatedRemote, "remote", "conda", remoteConfig(t, e.url(gated)))
+		e.virtual(gatedAll, gatedLocal, gatedRemote)
+		p := e.st.User("eve")
+		e.st.Policy("conda-gated-deployers", []string{"read", "deploy"}, []string{gatedLocal, gatedAll}, p)
+		eve = e.st.Token(p, scope.Default())
+	})
+	e.stub.SetChannel(gated, condastub.Options{Forbidden: []string{"osx-arm64"}})
 	e.stub.SetChannel(channel, condastub.Options{CDN: true}, upHello10, upHello11, upTool, upBin, upOther, upClaimed, upWin)
 	up := e.stub.Channel(channel)
 
@@ -204,6 +225,32 @@ func TestR_CONDA_017_AVirtualRepositoryTakesEachNameFromOneMember(t *testing.T) 
 		ix := shardIndex(t, e.send(http.MethodGet, all, "noarch/repodata_shards.msgpack.zst", e.dave, nil))
 		if _, ok := ix.Shards["acme-fresh"]; !ok {
 			t.Errorf("the next shard index lists %v, without acme-fresh", names(ix))
+		}
+	})
+
+	t.Run("R-REPO-048 a subdir the upstream refuses is not asked for again before the time the answer names", func(t *testing.T) {
+		e := e.at(t)
+		mine := condatest.Spec{Name: "acme-gate", Version: "1.0", Build: "py_0", Noarch: "python"}
+		next := condatest.Spec{Name: "acme-gate-tools", Version: "1.0", Build: "py_0", Noarch: "python"}
+		for i, s := range []condatest.Spec{mine, next} {
+			e.stub.Reset()
+			a := e.send(http.MethodPut, gatedAll, path(s), eve, condatest.Build(s))
+			wait, err := strconv.Atoi(a.Header.Get("Retry-After"))
+			if a.Status != http.StatusServiceUnavailable || a.Code(t) != "shadow_check_unavailable" || err != nil || wait < 1 || wait > 10 {
+				t.Errorf("upload %d: %d Retry-After %q %.300s, want 503 shadow_check_unavailable with 1 to 10", i+1, a.Status, a.Header.Get("Retry-After"), a.Body)
+			}
+			if n := e.stub.Counts().Requests(http.MethodGet, "/"+gated+"/osx-arm64/repodata_shards.msgpack.zst"); n != 1-i {
+				t.Errorf("upload %d: %d requests for the subdir the upstream refuses, want %d", i+1, n, 1-i)
+			}
+		}
+		if n := e.stub.Counts().Total(); n != 0 {
+			t.Errorf("the second upload: %d requests in all, want none", n)
+		}
+		if a := e.send(http.MethodPut, gatedAll, path(mine), e.admin, condatest.Build(mine)); a.Status != http.StatusCreated {
+			t.Fatalf("a holder of manage: %d %.300s, want 201", a.Status, a.Body)
+		}
+		if n := e.st.Number(`SELECT count(*) FROM audit_event WHERE details->>'shadowCheck' = 'undetermined'`); n != 1 {
+			t.Errorf("%d events of an undetermined check, want the one of the upload", n)
 		}
 	})
 }

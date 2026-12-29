@@ -376,18 +376,22 @@ func TestR_REPO_048_EverySetAFormatNamesIsAskedOnce(t *testing.T) {
 		}
 	})
 	t.Run("a set in doubt leaves the name open and the other sets settled", func(t *testing.T) {
-		u := three(false)
-		u.has["a/v2"], u.has["c/v2"] = open, open
-		u.retry = map[string]time.Duration{"a/v2": time.Minute, "c/v2": time.Second}
-		n, x := dirServers(t, u, nil), dirExposure(t, 1, 600)
-		for range 2 {
-			if pr := ask(t, n, x, "mine", open); pr.RetryAfter != time.Minute {
-				t.Errorf("Retry-After %s, want the longest, 1m", pr.RetryAfter)
+		synctest.Test(t, func(t *testing.T) {
+			u := three(false)
+			u.has["a/v2"], u.has["c/v2"] = open, open
+			u.retry = map[string]time.Duration{"a/v2": time.Minute, "c/v2": time.Second}
+			n, x := dirServers(t, u, nil), dirExposure(t, 1, 600)
+			for range 2 {
+				if pr := ask(t, n, x, "mine", open); pr.RetryAfter != time.Minute {
+					t.Errorf("Retry-After %s, want the longest, 1m", pr.RetryAfter)
+				}
 			}
-		}
-		if got := u.asked("b"); len(got) != 2 {
-			t.Errorf("asked of b: %v, want its two indexes once", got)
-		}
+			for dir, want := range map[string]int{"a": 1, "b": 2, "c": 1} {
+				if got := u.asked(dir); len(got) != want {
+					t.Errorf("asked of %s: %v, want %d requests in both questions", dir, got, want)
+				}
+			}
+		})
 	})
 	t.Run("an index that was fetched and that the rows lack", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {

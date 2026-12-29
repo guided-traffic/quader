@@ -797,7 +797,7 @@ repository, integration `condavirtual` (CONDA-10)).
   |---|---|
   | one is there | the remote fetches, checks and stores it as for a client (R-CONDA-012, R-CONDA-013) |
   | `404` or `410` for all three | the upstream has no such subdir; the replica remembers it for the remote's `notFoundTtlSeconds` ([Q-REPO-8170](../repositories-and-proxy.md#q-repo-8170--the-check-asks-for-a-directorys-indexes-once-shares-the-requests-and-remembers-a-directory-the-upstream-lacks)) |
-  | anything else, an index the remote refuses, or no end within 10 s | undetermined: `503 shadow_check_unavailable` without `manage` |
+  | anything else, an index the remote refuses, or no end within 10 s | undetermined: `503 shadow_check_unavailable` without `manage`. The replica holds the subdir in doubt for the answer's `Retry-After`, a minute at most, and asks for it again after that ([Q-REPO-8240](../repositories-and-proxy.md#q-repo-8240--a-directory-the-check-could-not-settle-is-not-asked-for-again-for-the-time-its-answer-named)) |
 
   Once every subdir is settled the names of the stored indexes decide. A stored index is not renewed for the check
   ([H-5204](../repositories-and-proxy.md#h-5204--the-shadowing-check-does-not-renew-an-index-a-remote-has-stored)).
