@@ -1443,6 +1443,9 @@ type MemRemote struct {
 	// remembered: a document without content whose status is Negative. Without it the miss is errs.UpstreamMissing, the engine's 404 of
 	// a file. Check 30 asks both.
 	NegativeMisses bool
+	// MayNotFill makes MayAsk answer false, as for a caller who may read the remote and not fill its cache (R-AUTHZ-008, R-EP-019) or a
+	// request that wants a stored answer only.
+	MayNotFill bool
 	// Mismatches are the integrity mismatches of stored artifacts the format told the fake of (IntegrityMismatch), in order.
 	Mismatches []MemMismatch
 
@@ -1510,9 +1513,9 @@ func (m *MemRemote) MismatchesSeen() []MemMismatch {
 	return append([]MemMismatch(nil), m.Mismatches...)
 }
 
-// MayAsk allows every request but a cache view: the fake's caller may fill it.
+// MayAsk allows every request but a cache view, and none with MayNotFill: otherwise the fake's caller may fill it.
 func (m *MemRemote) MayAsk(_ context.Context, rq *formats.Request, _ formats.Path) bool {
-	return !rq.CacheView
+	return !rq.CacheView && !m.MayNotFill
 }
 
 var _ formats.RemoteFetcher = (*MemRemote)(nil)

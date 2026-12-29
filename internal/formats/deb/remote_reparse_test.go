@@ -12,6 +12,9 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/observability"
+	rc "github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 )
 
 // reparsePort is the twin with a parse the test drives, of one index: QueueParses counts its calls and, with listed set, lists the files'
@@ -247,6 +250,83 @@ func TestR_DEB_022_AFileWhoseIndexRowsAreGoneWaitsForTheParseOfItsIndexes(t *tes
 			t.Errorf("QueueParses ran %d times, want never", n)
 		}
 	})
+}
+
+// TestR_DEB_022_ARequestThatMayNotAskTheUpstreamQueuesNoParse: the gate of a package file no row lists queues the parse of its indexes and
+// waits for it only when the request may make the remote ask its upstream (Q-DEB-160); one that may not is answered at once, without a
+// digest, whether the policy or the delivery rules need the rows. An unverified fill is counted for a request that fills the file, and
+// not for one that may not nor for a read of the stored file. Unit tier against the twin, no data, about 0.3 s.
+func TestR_DEB_022_ARequestThatMayNotAskTheUpstreamQueuesNoParse(t *testing.T) {
+	ctx := context.Background()
+	const file = "pool/main/h/hello/hello_1.0_amd64.deb"
+	block := &formattest.DeliveryRules{Mode: rc.AllExceptBlocked, Rules: []rules.Rule{{Kind: rc.KindPackage, Name: "other", Effect: rc.Block}}}
+	unverified := func(m *observability.Metrics) (n float64) {
+		fams, err := m.Registry().Gather()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range fams {
+			if f.GetName() == "quader_deb_unverified_fills_total" {
+				for _, s := range f.GetMetric() {
+					n += s.GetCounter().GetValue()
+				}
+			}
+		}
+		return n
+	}
+	for _, c := range []struct {
+		name, policy string
+		rules        *formattest.DeliveryRules
+		mayNot       bool
+		stored       bool // the gate is handed the facts read with the stored file
+		queued       int32
+		counted      float64
+	}{
+		{name: "it may", policy: checksumVerifyIfAvailable, queued: 1, counted: 1},
+		{name: "it may not", policy: checksumVerifyIfAvailable, mayNot: true},
+		{name: "it may, under require", policy: checksumRequire, queued: 1},
+		{name: "it may not, under require", policy: checksumRequire, mayNot: true},
+		{name: "it may, under delivery rules", policy: "pass-through", rules: block, queued: 1},
+		{name: "it may not, under delivery rules", policy: "pass-through", rules: block, mayNot: true},
+		{name: "the file is stored", policy: checksumVerifyIfAvailable, stored: true},
+	} {
+		t.Run("R-DEB-022 "+c.name, func(t *testing.T) {
+			port := &reparsePort{twinPort: twinPort{twinStore: newTwin()}, delay: 10 * time.Millisecond}
+			f := New()
+			h := formattest.NewHost(f, formattest.HostOptions{
+				Class: formats.Remote, RemoteURL: "https://deb.example/debian/", Remote: &formattest.MemRemote{MayNotFill: c.mayNot},
+				Resolver: noShadow{}, Delivery: c.rules, Data: port,
+				Document: map[string]any{"integrity": map[string]any{"checksumPolicy": c.policy}},
+			})
+			met := observability.NewMetrics("web")
+			f.replicaOf(h).met = newMetrics(met)
+			rq, err := h.NewRequest(ctx, http.MethodGet, file, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if c.rules != nil && formats.Delivery(rq) == nil {
+				t.Fatal("the remote has no delivery rules; the case needs them")
+			}
+			p := formats.Path{Path: file}
+			var have formats.ServeFacts
+			if c.stored {
+				have.Key = f.ServeFactsKey(rq.RepoRef(), p)
+			}
+			d, _, err := f.Remote().(formats.FactsGate).BeforeArtifactWith(ctx, h, rq, p, have)
+			if err != nil || d.SHA256 != nil {
+				t.Fatalf("digests %+v, %v; want none", d, err)
+			}
+			if n := port.calls.Load(); n != c.queued {
+				t.Errorf("QueueParses ran %d times, want %d", n, c.queued)
+			}
+			if asked := len(port.scopes); c.queued == 0 && asked != 0 {
+				t.Errorf("the gate asked %d times where the parses stand, want never", asked)
+			}
+			if n := unverified(met); n != c.counted {
+				t.Errorf("%v unverified fills counted, want %v", n, c.counted)
+			}
+		})
+	}
 }
 
 // queuePort is the twin with the queue of deb-remote-parse on a clock the test sets, against an upstream that keeps failing. An index has

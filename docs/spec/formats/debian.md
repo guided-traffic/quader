@@ -1247,15 +1247,16 @@ Priority: **P2** · Covers: PKG-DEB-021
   rows (R-DEB-023) list for the path, and the engine verifies against them on a fill (R-REPO-041). The item lookup reads those rows
   in its own statement (the serve-facts kind `deb_remote`, Q-ARCH-381), so a remote hit stays at one statement (R-ARCH-027). For a
   path no parsed index lists, `checksumPolicy: verify-if-available` stores it unverified, counted in
-  `quader_deb_unverified_fills_total`, and `require` refuses it with 502 `upstream_digest_missing`
-  ([H-625](#h-625--pool-files-no-parsed-index-names-are-stored-unverified)).
+  `quader_deb_unverified_fills_total` once per fill (never for a read of the stored file), and `require` refuses it with 502
+  `upstream_digest_missing` ([H-625](#h-625--pool-files-no-parsed-index-names-are-stored-unverified)).
 - **No row, an index without its rows.** Before that answer, the gate of a binary package file to be filled (`.deb`, `.udeb`, `.ddeb`)
   under either policy enqueues `deb-remote-parse` for each index that could list it, has no rows of the hash its current release names
   (the component of the pool path, the architecture of the file name, in every release directory of the remote) and has no parse queued
   or running, and asks the rows again once no such parse runs, waits for its first run or is due for a retry, at most 10 seconds; the
   gates of one component and architecture in a replica wait on one loop. A file whose name does not say its package could be listed by the
   indexes of every component, of the architecture its name ends with, else of every architecture; one below `dists/` by those of every
-  component, as its path names none. The gate does so under another policy too
+  component, as its path names none. The gate does so only for a request that may make the remote ask its upstream (no view of the
+  cache, no `only-if-cached`, a caller who may fill the cache: R-AUTHZ-008, R-EP-019), and under another policy too
   where the remote has delivery rules, which need the rows ([Q-DEB-160](#q-deb-160--the-gate-of-a-package-file-whose-index-rows-are-gone-parses-its-indexes-and-waits-10-seconds)). A release
   whose document went is fetched again by that parse; a parse that fails ends the wait
   ([Q-DEB-161](#q-deb-161--a-release-or-an-index-that-is-gone-is-fetched-again-by-the-parse)). A scope whose parse ran to its end is
@@ -1277,6 +1278,8 @@ Acceptance criteria:
   concurrent fills, one enqueue; a stuck parse answers at the bound; a scope whose parse ended without rows enqueues once within the
   not-found period and at every fill with the period 0; a parse that waits for its retry answers at once, and the next fill waits for
   the retry; another policy, a view of the cache and a `.dsc` enqueue nothing),
+  `TestR_DEB_022_ARequestThatMayNotAskTheUpstreamQueuesNoParse` (no enqueue, no wait and no counted fill under either policy and under
+  delivery rules; a read of the stored file counts none),
   `TestR_DEB_022_APackageFilesPathNamesTheIndexesThatListIt`, `TestR_DEB_022_TheIndexesThatListAPackageFile`.
 - A package file below `dists/<suite>/` is delivered, stored as its package's version and held to the delivery rules; one whose bytes are not
   the listed ones answers 502 `upstream_integrity_mismatch` (unit, `TestR_DEB_022_APackageFileBelowDistsIsDelivered`, a recorded index;
@@ -5074,8 +5077,9 @@ sequenceDiagram
 
 **Choice:** (a), bounded at 10 s, the bound the shadowing check waits for its fill (repositories-and-proxy.md Q-REPO-270), polled at 50 ms
 doubling to 1 s; a parse that has not ended answers as before. The wait is shared per replica, repository, component and architecture, and
-runs to its end for the others when the caller that began it goes. A `.dsc` or another source file waits for nothing: a remote parses no
-`Sources` index. **Applied:** `parseIndexesOf` and `fileScopeOf` of [remote_reparse.go](../../../internal/formats/deb/remote_reparse.go),
+runs to its end for the others when the caller that began it goes. The gate does this only for a request that may make the remote ask its
+upstream (`RemoteFetcher.MayAsk`), as the parse asks it; it answers any other at once, as before the wait. A `.dsc` or another source file
+waits for nothing: a remote parses no `Sources` index. **Applied:** `parseIndexesOf` and `fileScopeOf` of [remote_reparse.go](../../../internal/formats/deb/remote_reparse.go),
 `BeforeArtifactWith` of [remote_gate.go](../../../internal/formats/deb/remote_gate.go), `FileParses` and `QueueParses` of
 [remote_file_parse.go](../../../internal/formatdata/deb/remote_file_parse.go), `IndexesForFile` of
 [file_scope.go](../../../internal/formats/deb/rows/file_scope.go). Tests: R-DEB-022's acceptance criteria.

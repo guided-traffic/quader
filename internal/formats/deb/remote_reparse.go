@@ -78,13 +78,13 @@ func notFoundPeriod(rq *formats.Request) time.Duration {
 	return time.Duration(st.Cache.NotFoundTTLSeconds) * time.Second
 }
 
-// awaitsParse reports whether the gate waits for the parse of a file's indexes: the file is to be filled (no cached item, not a view of
-// the cache), and its policy compares a digest or its delivery rules decide it by what the rows name (R-DEB-036). A cached file is served
-// as it is: nothing is verified.
+// awaitsParse reports whether the gate waits for the parse of a file's indexes: its policy compares a digest or its delivery rules decide
+// it by what the rows name (R-DEB-036), the request may make the remote ask its upstream (RemoteFetcher.MayAsk), as the parse does, and
+// the file is not cached. A cached file is served as it is: nothing is verified.
 func awaitsParse(ctx context.Context, h formats.Host, rq *formats.Request, p formats.Path) bool {
 	st, ok := rq.Repo.Remote()
 	verifies := st.Integrity.ChecksumPolicy == checksumVerifyIfAvailable || st.Integrity.ChecksumPolicy == checksumRequire
-	if !ok || rq.CacheView || !verifies && formats.Delivery(rq) == nil {
+	if !ok || !verifies && formats.Delivery(rq) == nil || !h.Remote().MayAsk(ctx, rq, p) {
 		return false
 	}
 	_, cached, err := h.Remote().Cached(ctx, rq, p)

@@ -87,7 +87,9 @@ func (a remoteAdapter) BeforeArtifactWith(ctx context.Context, h formats.Host, r
 	if facts.Known {
 		return formats.Digests{SHA256: facts.SHA256[:]}, current, nil
 	}
-	if st, ok := rq.Repo.Remote(); ok && st.Integrity.ChecksumPolicy == checksumVerifyIfAvailable && !rq.CacheView {
+	// A request that fills nothing is no unverified fill: a read of the stored file, whose facts came with the item, and one that may not
+	// make the remote ask its upstream.
+	if st, ok := rq.Repo.Remote(); ok && st.Integrity.ChecksumPolicy == checksumVerifyIfAvailable && !have.For(key) && h.Remote().MayAsk(ctx, rq, p) {
 		a.f.replicaOf(h).met.unverifiedFill(repo.Name.String())
 	}
 	return formats.Digests{}, current, nil
