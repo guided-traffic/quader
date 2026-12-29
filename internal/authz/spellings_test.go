@@ -353,8 +353,8 @@ func TestR_EP_016_TheCheckOfAVirtualRepositorySaysWhenMembersDiffer(t *testing.T
 }
 
 // TestR_EP_018_AMembersViewIsReadInItsNames: the view of a virtual repository's rules, asked for a member, decides a package, a version and
-// a tag in the member's names, in the index's view and in the one the format contract's kit builds without an index alike; the zero view
-// stays closed. Fakes, no data, milliseconds.
+// a tag in the member's names, in the index's view and in the one the format contract's kit builds without an index alike; asked for the
+// repository itself it stays as it is, for a repository it does not know it exposes nothing, and the zero view stays closed. Fakes, no data, milliseconds.
 func TestR_EP_018_AMembersViewIsReadInItsNames(t *testing.T) {
 	x, reg := spelledEngine(t).Index(), spellingRegistry()
 	cl := NewExposureCeiling(nil, reg)
@@ -387,6 +387,7 @@ func TestR_EP_018_AMembersViewIsReadInItsNames(t *testing.T) {
 			}{
 				"the virtual repository": {v, either(r.plain, r.hub)}, "the local member": {v.ForMember(qr("own")), r.plain},
 				"the Docker Hub member": {v.ForMember(qr("hub")), r.hub},
+				"the repository itself": {v.ForMember(qr("all")), either(r.plain, r.hub)}, "a repository it does not know": {v.ForMember(qr("gone")), "000"},
 			} {
 				if got := decided(c.view); got != c.want {
 					t.Errorf("%s, %s: %v is %s to %s, want %s", r.name(), from, ruleNames, got, name, c.want)

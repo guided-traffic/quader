@@ -465,3 +465,29 @@ func TestRemoteRefusedAndOwnClaim(t *testing.T) {
 
 // rn is the name of the repository key in the project the routing tests use.
 func rn(key string) qname.Repo { return qname.Repo{Project: "it", Key: key} }
+
+// TestR_REPO_019_AMemberItsPatternsRefuseShowsNotAdmittedAlsoWhereAPinOrAClaimLeavesItOut: the reason a route reports for a member follows
+// the order of the steps, so the patterns' refusal is shown before a pin rule's or a claim's; what a pin rule or a claim says of the member
+// is kept beside it, and a route that neither narrows keeps nothing. The fixture's in-memory snapshot; microseconds, no data.
+func TestR_REPO_019_AMemberItsPatternsRefuseShowsNotAdmittedAlsoWhereAPinOrAClaimLeavesItOut(t *testing.T) {
+	f := guardedVirtuals(t)
+	up := rn("up")
+	for name, says := range map[string]struct{ kind, reason string }{
+		"corp-billing": {DecidedByClaim, DropClaimedElsewhere}, "partner": {DecidedByClaim, DropClaimedElsewhere}, "vendor-sdk": {DecidedByPin, DropPinnedOut},
+	} {
+		for via, shown := range map[string]string{"plain": says.reason, "view": DropNotAdmitted, "shut": DropNotAdmitted} {
+			r := f.route(f.repos[via], name)
+			if r.Dropped[up] != shown || r.Decision.Kind != says.kind || r.Admitted != (via == "plain") {
+				t.Errorf("%s through %s: the remote is dropped as %q, decided by %q, admitted %v, want %q and %q", name, via, r.Dropped[up], r.Decision.Kind, r.Admitted, shown, says.kind)
+			}
+			if want := map[qname.Repo]string{up: says.reason}; !maps.Equal(r.keptOut, want) {
+				t.Errorf("%s through %s: a pin rule or a claim keeps the name from %v, want %v", name, via, r.keptOut, want)
+			}
+		}
+	}
+	for _, via := range []string{"plain", "view", "shut"} {
+		if r := f.route(f.repos[via], "left-pad"); r.keptOut != nil {
+			t.Errorf("left-pad through %s: nothing narrows it, and it is kept from %v", via, r.keptOut)
+		}
+	}
+}

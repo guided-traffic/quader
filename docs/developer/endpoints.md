@@ -269,8 +269,9 @@ remote / virtual handler ─► merge or rewrite ─► the format's own filter 
   `all` and for a subject without an endpoint. `Package`, `Version` and `Tag` use the matching of the ceiling (the contract's
   `formats.ExposureView` has `Package` and `Version`; npm reads `Tag` through its own interface, Q-ARCH-257), so every
   version a filtered document lists is one the ceiling lets the same caller download. A member's request (`Request.Member`) carries the
-  view in the member's names (`ForMember`, Q-OCI-29060). An endpoint with rules whose ceiling
-  cannot be read gets a view that exposes nothing, and npm's `viewOf` does the same for a request without one.
+  view in the member's names (`ForMember`, Q-OCI-29060), and for a repository the view does not know one that exposes nothing. Only the
+  decision point's own view is read in a member's names: a view stored on a request in a wrapper would be passed on as it is.
+  An endpoint with rules whose ceiling cannot be read gets a view that exposes nothing, and npm's `viewOf` does the same for a request without one.
 - **npm** ([npm.md](npm.md#exposure)): local documents are filtered on their rows before rendering, dist-tags and tag
   references on the filtered document, hidden versions and tarballs are the `404` of a missing one, `?write=true` is `403
   endpoint_read_only`; the rendition key and the ETag held the endpoint and the fingerprint before (Q-NPM-26), so a rule

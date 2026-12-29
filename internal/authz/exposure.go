@@ -566,13 +566,18 @@ type ExposureView struct {
 
 // ForMember is the view of the same rules in the names of a member of the repository, which the documents of the member are filtered with
 // (R-EP-018, formats/oci.md Q-OCI-29060): on a remote of Docker Hub `nginx` and `library/nginx` are one image, in every other member two. The
-// rules and so the exposure fingerprint are the same.
+// rules and so the exposure fingerprint are the same. For the repository itself it is the view as it is, and for a repository the view does
+// not know one that exposes nothing.
 func (v *ExposureView) ForMember(member qname.Repo) *ExposureView {
-	if v == nil || v.repo == nil {
+	if v == nil || v.repo == nil || member == v.repo.Name {
 		return v
 	}
+	r := v.find(member)
+	if r == nil {
+		return &ExposureView{}
+	}
 	m := *v
-	m.names = v.repo.namesIn(v.find(member))
+	m.names = v.repo.namesIn(r)
 	return &m
 }
 

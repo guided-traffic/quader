@@ -8942,6 +8942,8 @@ machine (`darwin/arm64`) with other work running beside it [V].
 | Unit, `internal/formats/oci` | `TestR_OCI_027_AnOfficialImageAndALocalImageOfTheSameNameThroughAVirtualRepository`: five rules, three images, every read of a pull | 0.02 s | manifests and layers of bytes | none measurable |
 | Unit, `internal/formathost` | three tests of `virtual_spellings_test.go`: both models over eight topologies, a mount, a write | 0.01 s | none | none measurable |
 | Unit, `internal/bastionmain`, `internal/formats` | one test each: the package typed, the view of a member's request | under 0.01 s each | none | none measurable |
+| Unit, `internal/repository` | `TestR_REPO_023_AClaimOrAPinRuleKeepsANameWhateverThePatternsSay`, `TestR_REPO_019_AMemberItsPatternsRefuseShowsNotAdmittedAlsoWhereAPinOrAClaimLeavesItOut`, `TestR_OCI_027_APinRuleAndAClaimDecideAnImageUnderTheNameAsTyped` | under 0.01 s each | none | none measurable |
+| Unit, `internal/app`, `internal/packages/view` | `TestR_EP_018_TheFilesViewReadsARuleInTheNamesOfTheRepositoryThatHoldsTheFile`, `TestR_REPO_005_AReferenceThroughAVirtualRepositoryIsPlacedWhereItsPatternsAdmitTheMember` | under 0.01 s each | none | none measurable |
 | Web, Vitest | two cases of the rule editor | under 0.1 s each | none | none measurable |
 | Renders | two states of `admin-endpoint-rule-new`, and its German pass | 8.5 s the whole screen in English, 21 s in German | two answers made in the browser | `ui-layout`: less than those times, in one of its parts |
 

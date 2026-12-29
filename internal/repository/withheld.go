@@ -10,7 +10,8 @@ import (
 
 // Withheld search terms (R-REPO-023, R-NUGET-016): a format that forwards a free-text search to a
 // remote repository must not leak, through the query, a name the configuration keeps away from
-// that repository. KeepsAway answers it for one term from the replica's in-memory indices alone.
+// that repository. KeepsAway answers it for one term from the replica's in-memory indices alone. A pin rule
+// or a claim keeps a name whether or not a pattern would refuse it as well.
 
 // stemSeparators are the characters a name prefix usually ends in: `Acme.*` protects the term
 // `acme` as well as the names below it.
@@ -24,7 +25,7 @@ const stemSeparators = ".-_"
 //   - the delivery rules of a remote member keep it away (rules.Set.KeepsAway, R-CUR-002),
 //   - through a virtual repository (via), its pin rule for the name does not list the member, or,
 //     without a pin rule, a claim in effect in that repository covers the name and the member is
-//     not one of the claimants (R-REPO-019 steps 2 and 3),
+//     not one of the claimants (R-REPO-019 step 3), whatever a pattern says of the name,
 //   - on a remote repository addressed directly (via is nil), a global claim covers the name and
 //     the remote refusal is on (R-REPO-023),
 //   - or the term is the literal stem of a prefix pattern of one of those sources: the literal
@@ -173,8 +174,7 @@ func keepsAway(rt *Routing, idx *claimIndex, via *Repository, member Repository,
 // the claims in effect in it.
 func keptFromMember(rt *Routing, idx *claimIndex, via *Repository, member Repository, name string, stems []string) bool {
 	r := routeOf(rt.cat, idx, rt.refusal(), func(int64) qname.Repo { return qname.Repo{} }, *via, RouteRequest{Name: name})
-	switch r.Dropped[member.Name] {
-	case DropPinnedOut, DropClaimedElsewhere:
+	if _, kept := r.keptOut[member.Name]; kept {
 		return true
 	}
 	for _, h := range inEffect(idx.stems(member.Format, stems), via.virt) {

@@ -1,6 +1,6 @@
 # Managing repositories
 
-Create, set up, edit or delete a repository, and order a virtual one's members.
+Create, edit or delete a repository, and order a virtual one's members.
 
 ## Where repositories are
 
@@ -34,7 +34,7 @@ are reserved.
 | **Description** | empty | For every reader, at most 2,000 characters |
 | **Icon** | the format's icon | A picture, set like [your avatar](../get-started/sign-in-and-find-your-way.md#your-avatar); lists show the format on its corner |
 | **Administrator notes** | empty | Only the project's Owner and holders of `repositories:read-config`, at most 8,000 characters |
-| **Include patterns**, **Exclude patterns** | empty: everything | What a local or virtual repository admits; an exclude wins. Up to 100 each; **Pattern syntax** explains `*`, `**`, `?` and `\` |
+| **Include patterns**, **Exclude patterns** | empty: everything | What the repository admits; an exclude wins. Up to 100 each; **Pattern syntax** explains `*`, `**`, `?` and `\` |
 | **Hide existence from callers without access** | the installation's setting | `404` instead of `403` to a refused read |
 | **Names** (local, not generic) | none | Claimed names and prefixes; only managers and those **Reserved for** names (hidden from plain readers) start new ones. First publishes claim up to 10,000 names, fetched copies none; then a prefix protects new ones |
 | **Download links** | on | Off streams every download through Quader ([Download links](download-links.md#a-repositorys-opt-out)) |
@@ -48,7 +48,7 @@ pattern for `nginx` or `library/nginx` covers both only on its Docker Hub member
 
 **Visibility level** (**Private**, **Internal**, **Public**) says who reads the packages besides the project's members and those a
 policy names ([Permissions](permissions.md)). A new repository starts at the lower of the installation's default and the project's
-level; a level above the project's is disabled. An Owner may keep, but not choose again, a level the installation restricts to administrators.
+level; a level above the project's is disabled. An Owner may keep, not newly choose, a level restricted to administrators.
 
 Where the format has a README or documentation, **Wiki visibility** gives it a lower level; it opens by itself when the two differ.
 
@@ -75,18 +75,20 @@ One switched off later stays listed as a placeholder, skipped:
 | **Not switched on**, **Switched off** | Ask an administrator; the repository needs no change |
 | **No longer offered** | Remove the member |
 
-A name only the placeholder would serve gets `404` with that reason. Who reads through the member is the registry's
-own level ([Upstream registries](upstream-registries.md#who-reads-a-registry)).
+A name only the placeholder would serve gets `404` with that reason. The registry's level
+decides who reads ([Upstream registries](upstream-registries.md#who-reads-a-registry)).
 
 ## Protection against dependency confusion
 
-A public package could replace an internal one of the same name.
+A public package could replace an internal namesake.
 
 | Defence | What it does |
 |---|---|
 | Namespace claim of a local repository | A claimed name resolves only from the claimant: in the virtual repositories containing it, or format-wide and refused at its remotes, whose stored copies only their managers see |
 | Shadowing check | A first publish of a name a remote member serves needs a claim or `manage` (`403 shadows_remote_package`), also of one held only as fetched copies. A change, switch-on, claim removal or delete that shadows lists the names first, audited, also those [not checked](../operate/limitations.md#remote-repositories-and-bastions) |
 | Pin rule of a virtual repository | Names come only from the listed members |
+
+A claim and a pin rule name an image as it is typed: with a Docker Hub member, claim or pin both `nginx` and `library/nginx`.
 
 A virtual repository with local and remote members, no pin rule or claim, and the first-publish claim off warns
 `dependency_confusion_unprotected`.
@@ -96,8 +98,8 @@ local members beside it hide its findings, except on copies from a remote.
 
 ## Settings that are set through the API
 
-Pin rules, package ownership and these members have no field: change the **Stored document** of
-the section **API** with `PATCH` and `If-Match` ([Management API](../reference/api.md#repositories)).
+Pin rules, package ownership and these members have no field: change the **Stored document** in
+**API** with `PATCH` and `If-Match` ([Management API](../reference/api.md#repositories)).
 
 | Member | What it sets |
 |---|---|
@@ -124,12 +126,12 @@ Each settings section has its own **Save changes**. **Changed by someone else si
 opened it** offers **Copy my changes**, **Reload (discard mine)** and **Overwrite**. A higher visibility level, a further Bastion, another
 upstream address or host, and a looser malware, signature or vulnerability setting ask for a recent sign-in.
 
-**Advanced**, last, holds **Disable repository**, **Move to another project** ([Projects](projects.md)) and **Delete repository**.
+**Advanced** holds **Disable repository**, **Move to another project** ([Projects](projects.md)) and **Delete repository**.
 A disabled remote keeps its cache: **Delete cache** there empties it in a background job and needs `delete`
 ([Permissions](permissions.md#actions)); without the right to change the settings, **Advanced** shows it alone, as on a well-known registry.
 Deleting is final and asks for the key and a recent sign-in. A member or target of a virtual repository is refused; **Delete** in
 the list's row menu then offers **Also remove it from the virtual repositories that include it**. A local or remote repository's
-content goes in a background job; then the key is free.
+content goes in a background job.
 
 ## File operations
 

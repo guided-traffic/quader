@@ -233,3 +233,52 @@ func TestR_REPO_023_KeepsAwayAWithheldTerm(t *testing.T) {
 		}
 	})
 }
+
+// guardedVirtuals are the virtual repositories over the claiming repository own and the remote up, whose own patterns say different things
+// about the names that a prefix claim (corp-*), an exact claim (partner) and an exact pin rule (vendor-sdk) give to own: plain has none,
+// view includes none of the names, shut excludes them, and outer reaches the pair own2 and up2 through a nested one that includes none.
+func guardedVirtuals(t *testing.T) *routeFixture {
+	f := newRouteFixture(t)
+	over := func(own, up string) []string {
+		f.repo(own, Local, "npmlike")
+		f.repo(up, Remote, "npmlike")
+		f.claim(own, "corp-*", ScopeMembers)
+		f.claim(own, "partner", ScopeMembers)
+		return []string{own, up}
+	}
+	pin := func(own string) []PinRule {
+		return []PinRule{{Packages: []string{"vendor-sdk"}, Members: []string{own}}}
+	}
+	members := over("own", "up")
+	f.virtual("plain", "npmlike", members, pin("own"))
+	f.virtual("view", "npmlike", members, pin("own"), include("react*", "lodash"))
+	f.virtual("shut", "npmlike", members, pin("own"), exclude("corp-*", "partner", "vendor-*"))
+	f.virtual("team", "npmlike", over("own2", "up2"), nil, include("react*"))
+	f.virtual("outer", "npmlike", []string{"team"}, pin("own2"))
+	return f
+}
+
+// TestR_REPO_023_AClaimOrAPinRuleKeepsANameWhateverThePatternsSay: a name a claim or a pin rule keeps from a member of a virtual
+// repository is kept from it as a search word and in a merged list, whether or not the patterns of the repository or of a nested one refuse
+// the name as well; it is never kept from the claimant, and a name that only an include list refuses is kept from nobody. The fixture's
+// in-memory snapshot; microseconds, no data.
+func TestR_REPO_023_AClaimOrAPinRuleKeepsANameWhateverThePatternsSay(t *testing.T) {
+	f := guardedVirtuals(t)
+	rt := &Routing{cat: f.cat, refusal: func() bool { return true }}
+	idx := buildClaimIndex(f.rows, slog.New(slog.DiscardHandler))
+	for _, c := range []struct{ via, claimant, remote string }{
+		{"plain", "own", "up"}, {"view", "own", "up"}, {"shut", "own", "up"}, {"outer", "own2", "up2"},
+	} {
+		via := f.repos[c.via]
+		for name, kept := range map[string]bool{"corp-billing": true, "partner": true, "vendor-sdk": true, "left-pad": false} {
+			for member, want := range map[string]bool{c.remote: kept, c.claimant: false} {
+				if got := keepsAway(rt, idx, &via, f.repos[member], name, true); got != want {
+					t.Errorf("through %s the word %q is kept from %s: %v, want %v", c.via, name, member, got, want)
+				}
+				if got := keepsPackage(rt, idx, via, f.repos[member], name); got != want {
+					t.Errorf("through %s the package %q is kept from the list of %s: %v, want %v", c.via, name, member, got, want)
+				}
+			}
+		}
+	}
+}

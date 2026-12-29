@@ -9,11 +9,8 @@ import (
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
-// TestR_REPO_005_AVirtualRepositorysPatternsDecideEachMemberInItsNames (R-REPO-018, R-REPO-019, formats/oci.md Q-OCI-29060): the patterns
-// of a virtual repository, and of a nested one on the way, decide the Docker Hub member's image in either spelling and every other
-// member's under the name as written; the repository itself admits what one of its members could be asked for, and has no spellings of its
-// own. The members are linked as the snapshot links them, no database, milliseconds.
-func TestR_REPO_005_AVirtualRepositorysPatternsDecideEachMemberInItsNames(t *testing.T) {
+// spelledCatalog knows the format img, whose names have two spellings on the upstream https://hub.test, as OCI's on Docker Hub.
+func spelledCatalog() *catalog.Registry {
 	reg := catalog.NewRegistry()
 	reg.Register(catalog.Entry{
 		Facts: catalog.Facts{ID: "img", Classes: []catalog.Class{catalog.Local, catalog.Remote, catalog.Virtual}, Layout: "img", PatternSubject: catalog.SubjectName, PackageNames: true},
@@ -29,6 +26,15 @@ func TestR_REPO_005_AVirtualRepositorysPatternsDecideEachMemberInItsNames(t *tes
 			return "library/" + name, name
 		},
 	})
+	return reg
+}
+
+// TestR_REPO_005_AVirtualRepositorysPatternsDecideEachMemberInItsNames (R-REPO-018, R-REPO-019, formats/oci.md Q-OCI-29060): the patterns
+// of a virtual repository, and of a nested one on the way, decide the Docker Hub member's image in either spelling and every other
+// member's under the name as written; the repository itself admits what one of its members could be asked for, and has no spellings of its
+// own. The members are linked as the snapshot links them, no database, milliseconds.
+func TestR_REPO_005_AVirtualRepositorysPatternsDecideEachMemberInItsNames(t *testing.T) {
+	reg := spelledCatalog()
 	id := int64(0)
 	build := func(key string, class Class, doc string) Repository {
 		t.Helper()
@@ -108,4 +114,36 @@ func TestR_REPO_005_AVirtualRepositorysPatternsDecideEachMemberInItsNames(t *tes
 			t.Errorf("%s: %v is admitted %v, want %v", c.name, names, got, c.want)
 		}
 	}
+}
+
+// TestR_OCI_027_APinRuleAndAClaimDecideAnImageUnderTheNameAsTyped: a pin rule of a virtual repository and a claim in effect in it are
+// looked up for the image name the client typed, for every member: they join the two spellings of an official image for none, the Docker Hub
+// member included. The fixture's in-memory snapshot; microseconds, no data.
+func TestR_OCI_027_APinRuleAndAClaimDecideAnImageUnderTheNameAsTyped(t *testing.T) {
+	f := newRouteFixture(t)
+	f.cat = spelledCatalog()
+	info, _ := f.cat.Lookup("img")
+	f.repo("own", Local, "img")
+	f.repo("hub", Remote, "img", func(r *Repository, _ *admLists) { r.spell, _ = SpellingsOn(info, "https://hub.test") })
+	if canonical, other := f.repos["hub"].Spellings("busybox"); canonical != "library/busybox" || other != "busybox" {
+		t.Fatalf("the remote spells busybox as %q and %q", canonical, other)
+	}
+	members := []string{"own", "hub"}
+	pinned := f.virtual("pinned", "img", members, []PinRule{{Packages: []string{"library/busybox"}, Members: []string{"own"}}})
+	claimed := f.virtual("claimed", "img", members, nil)
+	check := func(v Repository, typed, kind, dropped string) {
+		t.Helper()
+		want := members
+		if dropped != "" {
+			want = members[:1]
+		}
+		if r := f.route(v, typed); !slices.Equal(memberKeys(r), want) || r.Decision.Kind != kind || r.Dropped[rn("hub")] != dropped {
+			t.Errorf("%s through %s asks %v, decided by %q, the remote dropped as %q; want %v, %q, %q", typed, v.Name, memberKeys(r), r.Decision.Kind, r.Dropped[rn("hub")], want, kind, dropped)
+		}
+	}
+	check(pinned, "library/busybox", DecidedByPin, DropPinnedOut)
+	check(pinned, "busybox", "", "")
+	f.claim("own", "busybox", ScopeMembers)
+	check(claimed, "busybox", DecidedByClaim, DropClaimedElsewhere)
+	check(claimed, "library/busybox", "", "")
 }

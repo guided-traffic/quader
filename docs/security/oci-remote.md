@@ -47,7 +47,7 @@ On a repository whose upstream is Docker Hub itself (no namespace prefix) a one-
 |---|---|
 | An include of a grant, a token scope, a CI grant or an exposure rule | admits the image |
 | An exclude of any of them | refuses the image, whichever spelling the client types, cached or not |
-| A global claim | refuses the image at the remote |
+| A global claim | refuses the image at the remote; through a virtual repository a claim and a pin rule name the image as typed ([H-5203](oci-virtual.md#h-5203--a-pin-rule-and-a-claim-decide-an-image-through-a-virtual-repository-under-the-name-as-typed)) |
 | A delivery rule (package, version or section) or the mirror's scope | decides the image |
 | A token scope, an exposure rule or a pattern of a virtual repository with such a remote among its members | decides the image of this member in either spelling, and every other member's under the name as written ([Q-OCI-29060](../spec/formats/oci.md#q-oci-29060--a-rule-of-a-virtual-repository-is-read-in-the-names-of-the-member-it-decides)) |
 

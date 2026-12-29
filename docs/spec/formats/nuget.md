@@ -1628,7 +1628,8 @@ Priority: **MVP** · Covers: PKG-NUGET-024, PKG-NUGET-028
   the term, an exclude pattern of the remote, a namespace claim in effect for the request or a pin
   rule in effect for the request would keep the package away from this remote (R-REPO-005,
   R-REPO-023; through a virtual repository the claims and pin rules in effect in that virtual
-  repository, on the remote directly the `global` claims when remote refusal is on). A term is also
+  repository, on the remote directly the `global` claims when remote refusal is on). Whether a pattern
+  would refuse the package as well plays no part. A term is also
   protected when it equals the literal part of such a prefix pattern without the `*` and without a
   trailing `.`, `-` or `_` (for `Acme.*`: `acme`); a `packageid:` term and autocomplete's `id` that are one whole ID name that package
   alone and are not held for a stem ([Q-CUR-2660](../remote-curation.md#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself)). Include patterns do not protect terms: they

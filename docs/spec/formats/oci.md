@@ -1169,16 +1169,17 @@ Virtual resolution follows R-REPO-019 with these format rules (Q-OCI-18):
 
 - Pin rules and namespace claims (R-REPO-023) apply to image names as the client addresses them at the virtual repository:
   a claim of `acme/*` for `docker-local` keeps every remote member from serving `acme/app` through `docker` (dependency
-  confusion for images). A remote member applies its own `library/` mapping (R-OCI-025) after the claim decision.
+  confusion for images). They join `nginx` and `library/nginx` for no member (H-5203). A remote member applies its own `library/` mapping
+  (R-OCI-025) after the claim decision.
 - `Quader-Resolved-From` names the member that answered (R-REPO-019); an endpoint with exposure rules sends none and words a member's failure as the
   addressed repository's (R-EP-018).
 - Tag resolution by push time across members (PKG-DOCKER-040) is not offered
   ([Q-OCI-316](#q-oci-316--no-tag-resolution-by-push-time)).
 - **How the walk answers** ([Q-OCI-160](#q-oci-160--the-virtual-class-walks-the-members-itself-and-merges-one-document-the-tags-list),
   [Q-OCI-162](#q-oci-162--a-miss-goes-on-to-the-next-member-a-failure-is-the-answer-only-when-nothing-serves)). The request is decided on the virtual
-  repository first (grants, the endpoint's exposure, the repository's patterns), then planned for the image name as the client typed it; every
-  member answers through the handler a direct request meets, on a request made for the member, so the addressed repository of each decision stays the
-  virtual one. A rule of the virtual repository is read in the names of the member it decides: `nginx` and `library/nginx` are one image
+  repository first (grants, the endpoint's exposure, the repository's patterns), then planned: the pin rules and the claims for the image name
+  as the client typed it, each repository's patterns in the names of the member they decide; every member answers
+  through the handler a direct request meets, on a request made for the member, so the addressed repository of each decision stays the virtual one. A rule of the virtual repository is read in the names of the member it decides: `nginx` and `library/nginx` are one image
   for a Docker Hub remote and two for every other member ([Q-OCI-29060](#q-oci-29060--a-rule-of-a-virtual-repository-is-read-in-the-names-of-the-member-it-decides)). The walk goes on only at an answer it names ([Q-OCI-245](#q-oci-245--the-walk-goes-on-only-at-a-miss-or-a-failure-it-names)).
   A member that does not have the item (`404`), that the caller may not read in (`403 forbidden`), or whose cache the caller may not fill
   (`403 populate_not_permitted`), is a miss and the walk goes on; a member that cannot be asked (`502`, `504`, `503` with
@@ -7420,6 +7421,7 @@ flowchart LR
 |---|---|
 | An exposure rule, a token's scope (Q-AUTHZ-163), the member's exposure view, the compiled rows of a list | The member's names (`namesIn`, `Request.Member`) |
 | The include and exclude patterns of the virtual repository and of a nested one on the way | The names of the member at the end of the chain (`AdmitsFor`); a write is read in the names of the deployment target |
+| A pin rule of the virtual repository, a claim in effect in it | The name the client typed, for every member (R-OCI-027): they join the two spellings for none ([H-5203](../../security/oci-virtual.md#h-5203--a-pin-rule-and-a-claim-decide-an-image-through-a-virtual-repository-under-the-name-as-typed)) |
 | The virtual repository itself, before a member is chosen; the check of an exposure rule | A name is admitted where a member that takes part could admit it (`memberNames`, `virtualState`). A disabled member takes no part. The check warns when the members differ (R-EP-016) |
 | The package of a response (R-BAS-081) | The name the client typed, whatever members the repository has: a response for `nginx` and one for `library/nginx` each belong to one package |
 
@@ -7431,8 +7433,9 @@ others. The refusal before the walk stays, since a name no member could admit is
 
 **Applied in the spec:** [R-OCI-025](#r-oci-025--remote-repository-docker-hub), [R-OCI-027](#r-oci-027--virtual-repository-resolution),
 [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-005 and R-REPO-019, [endpoints.md](../endpoints.md) R-EP-013, R-EP-016 and
-R-EP-018, [authorization.md](../authorization.md) R-AUTHZ-009, [bastion.md](../bastion.md) R-BAS-080 and R-BAS-081. The gap:
-[H-5198](../../security/oci-virtual.md#h-5198--a-rule-of-a-virtual-repository-joins-nginx-and-librarynginx-only-for-its-docker-hub-member).
+R-EP-018, [authorization.md](../authorization.md) R-AUTHZ-009, [bastion.md](../bastion.md) R-BAS-080 and R-BAS-081. The gaps:
+[H-5198](../../security/oci-virtual.md#h-5198--a-rule-of-a-virtual-repository-joins-nginx-and-librarynginx-only-for-its-docker-hub-member),
+[H-5203](../../security/oci-virtual.md#h-5203--a-pin-rule-and-a-claim-decide-an-image-through-a-virtual-repository-under-the-name-as-typed).
 Code: [index.go](../../../internal/authz/index.go), [exposure.go](../../../internal/authz/exposure.go),
 [repository.go](../../../internal/repository/repository.go), [routing.go](../../../internal/repository/routing.go),
 [absence.go](../../../internal/bastionmain/absence.go). Tests: `TestR_AUTHZ_005_ARuleOfAVirtualRepositoryIsReadInTheMembersNames`,

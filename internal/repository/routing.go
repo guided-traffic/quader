@@ -170,6 +170,11 @@ type Route struct {
 	// Dropped maps the name of a member that takes no part to the reason
 	// (the Drop* constants).
 	Dropped map[qname.Repo]string
+	// keptOut maps the name of a member that a pin rule or the claims that decide the name leave out (step 3) to DropPinnedOut or
+	// DropClaimedElsewhere, whatever a pattern says of the name and whether or not the member takes part; nil when neither leaves one out.
+	// The search guard reads it (keptFromMember). It does not read Dropped, which holds the one reason the explanation shows of a member,
+	// the first in the order of the steps.
+	keptOut map[qname.Repo]string
 	// Decision is the pin rule or claim that narrowed the members.
 	Decision RouteDecision
 	// Placeholders are the members of the project upstream that are not active and that steps 2 and 3 would have kept, in
@@ -247,14 +252,22 @@ func routeOf(cat *catalog.Registry, idx *claimIndex, refusal bool, nameOf func(i
 		chain := virtual.virt.chainOf(m.Name)
 		why := ""
 		switch {
-		case !admits(m, info, req), unfoldable && m.Class == Remote, !admitsFor(virtual, m, info, req), !chainAdmits(chain, m, info, req):
-			why = DropNotAdmitted
 		case pinned && !pin.names(MemberRef(virtual.Name.Project, nextOnChain(chain, m))) && !pin.names(MemberRef(virtual.Name.Project, m.Name)):
 			why = DropPinnedOut
 		case !unfoldable && chainPinsOut(chain, m, name):
 			why = DropPinnedOut
 		case claimed != nil && !claimedBy(claimed, m.rid):
 			why = DropClaimedElsewhere
+		}
+		if why != "" {
+			if out.keptOut == nil {
+				out.keptOut = map[qname.Repo]string{}
+			}
+			out.keptOut[m.Name] = why
+		}
+		// The patterns are the step before (R-REPO-019), so their refusal is the reason shown.
+		if !admits(m, info, req) || unfoldable && m.Class == Remote || !admitsFor(virtual, m, info, req) || !chainAdmits(chain, m, info, req) {
+			why = DropNotAdmitted
 		}
 		out.place(m, why)
 	}

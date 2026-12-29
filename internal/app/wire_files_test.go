@@ -158,3 +158,39 @@ func TestR_STOR_015_AStopKeepsTheBatchTheLoopWritesOrSaysWhatIsLost(t *testing.T
 		})
 	})
 }
+
+// ruledCeiling is an edge.Ceiling that knows one repository's rules.
+type ruledCeiling struct{ exposed *authz.RepositoryExposure }
+
+func (ruledCeiling) ExposureFingerprint(*authz.Index, string, qname.Repo) string { return "rules" }
+
+func (c ruledCeiling) View(*authz.Index, string, qname.Repo) *authz.ExposureView {
+	return c.exposed.View()
+}
+
+// TestR_EP_018_TheFilesViewReadsARuleInTheNamesOfTheRepositoryThatHoldsTheFile (formats/oci.md Q-OCI-29060): the raw view of the files hands on
+// the endpoint's rules of the addressed virtual repository in the names of the member that holds the file: the Docker Hub member's image is
+// exposed under both names, the local member's under the one the rule writes. No request, no data, microseconds.
+func TestR_EP_018_TheFilesViewReadsARuleInTheNamesOfTheRepositoryThatHoldsTheFile(t *testing.T) {
+	all, own, hub := qname.Repo{Project: "it", Key: "all"}, qname.Repo{Project: "it", Key: "own"}, qname.Repo{Project: "it", Key: "hub"}
+	exposed, err := authz.NewRepositoryExposure(nil, authz.ExposedRepository{Name: all, Class: "virtual", Format: "oci", Members: []authz.ExposedRepository{
+		{Name: own, Class: "local", Format: "oci"},
+		{Name: hub, Class: "remote", Format: "oci", UpstreamURL: "https://registry-1.docker.io"},
+	}}, []authz.ExposureRuleInput{{Name: "rule", Enabled: true, Packages: authz.PatternLists{Include: []string{"library/busybox"}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := exposureReader(ruledCeiling{exposed})
+	for _, c := range []struct {
+		holder      qname.Repo
+		short, full bool
+	}{{hub, true, true}, {own, false, true}, {all, true, true}, {qname.Repo{Project: "it", Key: "gone"}, false, false}} {
+		e := read(context.Background(), nil, "customers", all, c.holder)
+		if e.Addressed != all || e.Fingerprint != "rules" || e.View == nil {
+			t.Fatalf("a file of %s: %+v", c.holder, e)
+		}
+		if short, full := e.View.Package("busybox"), e.View.Package("library/busybox"); short != c.short || full != c.full {
+			t.Errorf("a file of %s: busybox exposed %v, library/busybox %v, want %v and %v", c.holder, short, full, c.short, c.full)
+		}
+	}
+}

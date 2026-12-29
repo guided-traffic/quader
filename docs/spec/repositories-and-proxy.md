@@ -1499,8 +1499,9 @@ For a request to virtual repository V with descriptor d (R-REPO-003) by caller c
   claim (R-REPO-023). `decidedBy` names the pattern of the claim (`claim`) or of the pin rule
   (`pin`) that narrowed the members; its `claimedBy` lists only the claimants the caller can read,
   unless the caller holds `repositories:read-config`. When the virtual repository is disabled or
-  its patterns do not admit the path, every member shows `disabled` or `not_admitted`. A member of the project `upstream` is
-  listed as `upstream/<key>`, and a placeholder's entry carries `upstreamState` (`switched-off`, `not-switched-on` or `retired`,
+  its patterns do not admit the path, every member shows `disabled` or `not_admitted`. A member that patterns refuse shows
+  `not_admitted`, also where a pin rule or a claim would leave it out as well: the steps are shown in their order.
+  A member of the project `upstream` is listed as `upstream/<key>`, and a placeholder's entry carries `upstreamState` (`switched-off`, `not-switched-on` or `retired`,
   R-REPO-068); a member of `upstream` is never counted among the unreadable members, since its key is the same in every
   installation.
 
@@ -1786,7 +1787,9 @@ patterns.
   effect in V covers n (a `global` claim of any local repository of the format, or a `members`
   claim of a member of V), only the local members of V whose claims are the most specific match for
   n are consulted; if V has no such member, the answer is 404. Remote members are not asked: no
-  cache lookup, no upstream request, no negative-cache entry.
+  cache lookup, no upstream request, no negative-cache entry. A name a claim or a pin rule keeps from a member is kept from it as a
+  search word and in a merged list too, whether or not a pattern of the virtual repository, of a nested one or of the member refuses the
+  name as well (`TestR_REPO_023_AClaimOrAPinRuleKeepsANameWhateverThePatternsSay`).
 - **Remote refusal.** With `proxy.claims.remote_refusal: true`, every remote repository of the format,
   also when addressed directly, answers 404 for a name covered by a `global` claim and does not
   serve cached copies of it, unless the request comes through a virtual repository whose pin rule
@@ -14336,7 +14339,7 @@ or being deleted is not expanded at all, so a repository below it that the list 
 so such a repository shows at its first place there and resolves at its later one. The grant index
 asks each nested repository's gate on the path of the first occurrence (R-AUTHZ-009 rule 2), computes the reach of the scope lift
 once per index with a visited set, and `KeepsAway`, which a search or a list of a whole virtual repository asks per name, holds the
-exclude patterns and pin rules on the chain as the routing does.
+exclude patterns and pin rules on the chain as the routing does, and a pin rule or a claim whatever a pattern on the way says.
 **Applied in the spec:** R-REPO-018.
 
 ### Q-REPO-589 · The exposure check of a first publish and its confirmation follow the effective members

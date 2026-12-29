@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -63,6 +64,64 @@ func TestR_HELM_022_AReferenceIsLookedForAtItsRegistryAlone(t *testing.T) {
 		}
 		if got := sc.places(hostReader{}, req, r, remotes); !slices.Equal(got, want) {
 			t.Errorf("%s: %v, want %v", text, got, want)
+		}
+	}
+}
+
+// foldLower is the name rule of the test's format: names in lower case.
+type foldLower struct{}
+
+func (foldLower) Normalize(name string) (string, bool) { return strings.ToLower(name), name != "" }
+
+// TestR_REPO_005_AReferenceThroughAVirtualRepositoryIsPlacedWhereItsPatternsAdmitTheMember (formats/oci.md Q-OCI-29060): a reference at a
+// virtual repository's address is looked for in each member under whose names the repository's patterns admit it, an official image in the
+// Docker Hub member in either spelling, and never in a member the view does not hold. No database, no data, microseconds.
+func TestR_REPO_005_AReferenceThroughAVirtualRepositoryIsPlacedWhereItsPatternsAdmitTheMember(t *testing.T) {
+	reg := catalog.NewRegistry()
+	reg.Register(catalog.Entry{
+		Facts: catalog.Facts{ID: "img", Classes: []catalog.Class{catalog.Local, catalog.Remote, catalog.Virtual}, Layout: "img", PatternSubject: catalog.SubjectName, PackageNames: true},
+		Names: foldLower{},
+		Spellings: func(upstream, name string) (string, string) {
+			if upstream != "https://hub.test" {
+				return name, ""
+			}
+			short := strings.TrimPrefix(name, "library/")
+			return "library/" + short, map[bool]string{true: name, false: short}[name == short]
+		},
+	})
+	id := int64(0)
+	build := func(key string, class repository.Class, doc string) repository.Repository {
+		t.Helper()
+		id++
+		r, err := repository.Build(id, 1, qr(key), class, "img", []byte(doc), reg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Lifecycle = repository.Active
+		return r
+	}
+	own := build("own", repository.Local, `{}`)
+	hub := build("hub", repository.Remote, `{"remote":{"url":"https://hub.test"}}`)
+	for _, c := range []struct{ patterns, name, held string }{
+		{`{"includePatterns":["library/busybox"]}`, "busybox", "hub"},
+		{`{"includePatterns":["library/busybox"]}`, "library/busybox", "own hub"},
+		{`{"excludePatterns":["library/busybox"]}`, "busybox", "own"},
+		{`{"excludePatterns":["library/busybox"]}`, "library/busybox", ""},
+		{`{}`, "busybox", "own hub"},
+	} {
+		all := repository.Assemble(build("all", repository.Virtual, c.patterns), []repository.Repository{own, hub}, nil, 0)
+		for _, known := range [][]repository.Repository{{own, hub, all}, {own, all}} {
+			topo := NewTopology(known)
+			sc := Scope{topo: topo, virtualReadable: map[int64]bool{idOf(topo, "all"): true}}
+			var want []place
+			for _, k := range strings.Fields(c.held) {
+				if m := idOf(topo, k); m != 0 {
+					want = append(want, place{m, c.name})
+				}
+			}
+			if got := sc.ownPlaces(hostReader{}, "img", qr("all").String()+"/"+c.name); !slices.Equal(got, want) {
+				t.Errorf("%s under %s with %d repositories known is looked for in %v, want %v", c.name, c.patterns, len(known), got, want)
+			}
 		}
 	}
 }
