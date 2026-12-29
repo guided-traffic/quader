@@ -18123,4 +18123,5 @@ publish of a name that the upstream lists since the remote last fetched that dir
 counts as read whatever its age: the check asks the upstream only for a directory of which the remote stores no index. The name is not found
 and the publish passes without the confirmation. What makes it real: a directory no client reads through the remote, whose index a first
 publish stored, or a remote nobody reads for a while; a client's read of the directory renews its index once the remote's period is over
-(`metadataTtlSeconds`).
+(`metadataTtlSeconds`). Nor is a directory asked for again that the replica remembers as one the upstream lacks, until that note ends
+(`notFoundTtlSeconds`, 24 h at most): a name of a directory the upstream gained meanwhile is not found on that replica.

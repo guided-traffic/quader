@@ -3019,13 +3019,14 @@ remote refuses the index; whether apk accepts such a key was not checked. What m
 
 ### H-4036 · The shadowing check asks the upstream for the upload's own directory alone
 
-Component: `ServesName` (R-APK-019, Q-APK-53340). Subject: the first publish of a name to a local member of a virtual repository with a remote
-member, and a configuration change that puts a local member in front of one (Q-REPO-502). Live with APK-5. apk names no list of a tree's
-directories: the check asks the upstream for the directory of the upload and reads what the remote stored of every other. A name the upstream
-lists only in a directory no client fetched through the remote is not found and the publish passes; the check runs at a name's first version
-in the repository (R-REPO-048), so a later upload of the name is not compared, whichever directory it goes to. A configuration change names no
-directory and reads stored rows alone. What makes it real: `community` read by nobody yet, and a local package of one of its names uploaded to
-`main` or to a directory of the team's own. A host that reads both directories then gets the local package where it may have meant the
+Component: `ServesName` (R-APK-019, Q-APK-53340). Subject: the first publish of a name to a local member of a virtual repository with a
+remote member, a configuration change that puts a local member in front of one (Q-REPO-502), and a restore from the trash that gives the
+local member its first version of the name again (R-STOR-023). Live with APK-5. apk names no list of a tree's directories: the check asks
+the upstream for the directory of the upload and reads what the remote stored of every other. A name the upstream lists only in a directory
+no client fetched through the remote is not found and the publish passes; the check runs at a name's first version in the repository
+(R-REPO-048), so a later upload of the name is not compared, whichever directory it goes to. A configuration change and a restore name no
+directory and read stored rows alone. What makes it real: `community` read by nobody yet, and a local package of one of its names uploaded
+to `main` or to a directory of the team's own. A host that reads both directories then gets the local package where it may have meant the
 upstream's.
 
 ### H-5185 · A caller whose view of a virtual directory changes may keep the index of the earlier view

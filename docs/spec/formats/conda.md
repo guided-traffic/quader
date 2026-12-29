@@ -799,7 +799,10 @@ repository, integration `condavirtual` (CONDA-10)).
   | `404` or `410` for all three | the upstream has no such subdir; the replica remembers it for the remote's `notFoundTtlSeconds` ([Q-REPO-8170](../repositories-and-proxy.md#q-repo-8170--the-check-asks-for-a-directorys-indexes-once-shares-the-requests-and-remembers-a-directory-the-upstream-lacks)) |
   | anything else, an index the remote refuses, or no end within 10 s | undetermined: `503 shadow_check_unavailable` without `manage`. The replica holds the subdir in doubt for the answer's `Retry-After`, a minute at most, and asks for it again after that ([Q-REPO-8240](../repositories-and-proxy.md#q-repo-8240--a-directory-the-check-could-not-settle-is-not-asked-for-again-for-the-time-its-answer-named)) |
 
-  Once every subdir is settled the names of the stored indexes decide. A stored index is not renewed for the check
+  Once every subdir is settled the names of the stored indexes decide. An upstream that answers `401` or `403`, not `404`, for the indexes
+  of a subdir it lacks keeps that subdir undetermined ([Q-CONDA-8240](#q-conda-8240--an-upstreams-401-or-403-for-a-subdirs-indexes-leaves-a-first-publish-undetermined),
+  [H-5208](#h-5208--a-channel-whose-host-answers-401-or-403-for-a-subdir-it-lacks-leaves-every-first-publish-of-a-name-undetermined)).
+  A stored index is not renewed for the check
   ([H-5204](../repositories-and-proxy.md#h-5204--the-shadowing-check-does-not-renew-an-index-a-remote-has-stored)).
 
 Acceptance criteria:
@@ -3056,8 +3059,8 @@ and a `deploy` holder's first upload of a public name passed. Alpine asks the up
 | (c) Every subdir | Finds a name anywhere, also for an upload to `noarch` | A fetch per platform at one upload |
 
 **Choice:** (a). The fill is the system's, `system:mirror`: the publisher needs no cache-fill right, and its budget pays nothing. A stored
-index of any age counts as read. A change of the configuration names no subdir and reads stored indexes alone. The names of a shard index
-come from the reading a client's request keeps (`shard-index`, Q-CONDA-28080): while the replica keeps that reading a further check
+index of any age counts as read. A change of the configuration and a restore from the trash name no subdir and read stored indexes alone.
+The names of a shard index come from the reading a client's request keeps (`shard-index`, Q-CONDA-28080): while the replica keeps that reading a further check
 decodes nothing; a classic index is scanned at every check. A channel whose index the remote refuses (H-4103) leaves the name open: a
 holder of `manage` uploads it, or claims it.
 
@@ -3074,7 +3077,7 @@ subdirs: `channeldata.json`, the one document that lists them, is 24,160,860 byt
 
 | Option | For | Against |
 |---|---|---|
-| (a) Whatever the upload's subdir: `noarch`, the six platforms of the catalogue and the upload's own, each where the remote stores no index of it (chosen) | The comparison is whole for a name the upstream lists in one of the seven; a constant cost per remote, paid once; one list for the catalogue and the check | The very first upload at a remote waits for all of these indexes; a channel that lacks one of the seven is asked for it again once the replica's note has run out |
+| (a) Whatever the upload's subdir: `noarch`, the six platforms of the catalogue and the upload's own, each where the remote stores no index of it (chosen) | The comparison is whole for a name the upstream lists in one of the seven; a constant cost per remote, paid once; one list for the catalogue and the check | The very first upload at a remote waits for all of these indexes; a channel that lacks one of the seven is asked for it again once the replica's note has run out; a channel whose host answers `401` or `403` for a subdir it lacks leaves every first publish undetermined (Q-CONDA-8240) |
 | (b) A name is first per subdir | One fetch per new subdir | A team's first build for a further platform of a name the upstream lists would be refused, against R-REPO-048 |
 | (c) A closed set of subdirs at the upload | No open set to compare | Refuses a subdir outside the set, which CEP-26 allows and a channel may carry |
 | (d) The channel's own list, `channeldata.json` | Every subdir of a channel that has the file | 24 MB at conda-forge, more than the seven shard indexes together; a channel need not have it |
@@ -3084,6 +3087,25 @@ a time within the check's 10 s; what a try fetched stays stored.
 
 **Applied in the spec:** R-CONDA-016, R-REPO-048; H-4110. Tests: `TestR_CONDA_016_AFirstPublishHasEverySubdirRead` (unit), `condavirtual`
 (integration).
+
+### Q-CONDA-8240 · An upstream's `401` or `403` for a subdir's indexes leaves a first publish undetermined
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-SHADOWDOUBT-1) — selected from the options below; it stands until the
+owner objects. Nothing was built for it: the probe of R-REPO-048 step 5 answers so.
+
+Context: a name's first publish has `noarch`, the six platforms of the catalogue and its own subdir read (Q-CONDA-8170). A channel's host may
+answer `401` or `403`, not `404`, for a file it does not have, and it answers a credential it refuses in the same way. The answer does not
+tell the two apart.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Undetermined, as every answer that is neither "there" nor "missing" (chosen) | Fails closed: a credential the upstream refuses never counts as "no such subdir" | At such a channel every first upload of a new name is `503` for who may only upload, for as long as it lacks one of the seven subdirs |
+| (b) Conda reads a `401` or `403` for an index as missing (`RefusalReader`) | The upload passes there | A refused credential, or one that may not read a subdir, would read as absence and the name would pass uncompared |
+| (c) The remote names the subdirs of its channel | The administrator states what the channel has | A setting, and what is left out is not compared |
+
+**Choice:** (a). The hold of [Q-REPO-8240](../repositories-and-proxy.md#q-repo-8240--a-directory-the-check-could-not-settle-is-not-asked-for-again-for-the-time-its-answer-named)
+keeps Quader from asking again at every try; it does not change the answer. A holder of `manage` uploads the name, or claims it. **Applied in
+the spec:** R-CONDA-016; H-5208.
 
 ## What this does not cover
 
@@ -3182,11 +3204,22 @@ wheels, or one on another server that passes on such a member of an uploaded pac
 
 Component: the shadowing check (R-CONDA-016, Q-CONDA-8170). Subject: a local member's first publish of a name that a remote member's upstream
 lists only in a subdir other than `noarch`, the six platforms of the catalogue and the upload's own, where the remote has not stored that
-subdir's index; and a configuration change that puts a local member in front of a remote one (Q-REPO-502). Live with CONDA-10, which lets a
+subdir's index; a configuration change that puts a local member in front of a remote one (Q-REPO-502); and a restore from the trash that
+gives the local member its first version of the name again ([storage.md](../storage.md) R-STOR-023). Live with CONDA-10, which lets a
 virtual repository list Conda members. The name is not found and the publish passes without the confirmation; the check runs at a name's
-first version (R-REPO-048), so a later upload of the name is not compared, whichever subdir it goes to. A configuration change names no
-subdir and reads stored indexes alone. What makes it real: an upstream that builds a package for a platform outside the six alone
+first version (R-REPO-048), so a later upload of the name is not compared, whichever subdir it goes to. A configuration change and a restore
+name no subdir and read stored indexes alone. What makes it real: an upstream that builds a package for a platform outside the six alone
 (`win-arm64`, `linux-s390x`), read by no client through the remote yet.
+
+### H-5208 · A channel whose host answers `401` or `403` for a subdir it lacks leaves every first publish of a name undetermined
+
+Component: the shadowing check (R-CONDA-016, Q-CONDA-8240). Subject: a first publish of a name by a caller with `deploy` and without `manage`
+into a local member that stands beside a remote member whose upstream answers `401` or `403`, not `404`, for the indexes of one of `noarch`,
+the six platforms of the catalogue or the upload's own subdir. Live with CONDA-10, which lets a virtual repository list Conda members. The
+subdir stays undetermined: the publish is `503 shadow_check_unavailable` at every try and nothing is stored; no name passes uncompared. A
+holder of `manage` uploads the name, or claims it, and later versions of a name the repository holds ask nothing. What makes it real: a
+channel whose host answers a missing file with `403` and that does not build for all six platforms. What would end it: a remote that names
+the subdirs of its channel.
 
 ### H-4166 · A caller with `read` of some names and `deploy` of others fills a frozen Conda remote's indexes
 
