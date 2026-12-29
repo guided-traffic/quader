@@ -19,6 +19,8 @@ const (
 	bypassValkey      = "valkey_unavailable" //nolint:gosec // G101: a metric label, not a credential
 	bypassWaitTimeout = "wait_timeout"
 	bypassDraining    = "draining"
+	// bypassHolderLong: the holder said that its fetch goes on, and a client of this replica reads one beside it from the first byte on.
+	bypassHolderLong = "holder_long"
 )
 
 // The roles of the flight_role field of the upstream log (R-OPS-011, Q-REPO-92). The
@@ -33,8 +35,8 @@ const (
 	// entry to read, and then fetched itself.
 	roleFollower = "follower"
 	// roleWaiter: it first waited for another replica's flight, which ended without
-	// an entry (the holder failed, its lock expired, or the wait bound ran out), and
-	// then fetched itself.
+	// an entry (the holder failed, its lock expired, or the wait bound ran out) or
+	// goes on (errBeside), and then fetched itself.
 	roleWaiter = "waiter"
 )
 
@@ -92,6 +94,8 @@ type flight struct {
 	lead     leadReader
 	// contest is whose request leads the flight, and whether another caller waits for it; nil for a fetch nobody joins.
 	contest *contest
+	// streams counts the requests that wait for the flight and would read a fetch of its own from the first byte on ([flight.streamsTo]).
+	streams atomic.Int64
 
 	// The fetch's place while it waits (R-REPO-026): until the fetch holds its slot, it is cancelled with errAbandoned when the
 	// last request that waits for it has lost its client, so that a fetch nobody waits for does not queue outside
@@ -294,10 +298,12 @@ func (e *Engine) collapse(ctx context.Context, rq Request, st *reqState) (flight
 	for round := 0; ; round++ {
 		fl, leader := e.joinOrLead(key, slotLeader(rq), rq.spoolKey())
 		fl.enter()
+		left := fl.streamsTo(rq, st)
 		if leader {
 			fl.lead.waits = readsOwn(rq, st) // before the fetch begins
 			panics.Go(e.log, "a remote's fetch", func() { e.runFlight(ctx, f, key, fl, rq, st) }, nil)
 			end := e.awaitReading(ctx, fl, deadline, rq, st, true)
+			left()
 			if end == endDone {
 				return fl.res, end
 			}
@@ -309,7 +315,9 @@ func (e *Engine) collapse(ctx context.Context, rq Request, st *reqState) (flight
 		}
 		e.preemptFlight(rq, st, fl)
 		fl.joined.Add(1)
-		if end := e.awaitReading(ctx, fl, deadline, rq, st, false); end != endDone {
+		end := e.awaitReading(ctx, fl, deadline, rq, st, false)
+		left()
+		if end != endDone {
 			return flightResult{}, end
 		}
 		if fl.res.usable() {
@@ -433,6 +441,16 @@ func (e *Engine) runFlight(reqCtx context.Context, f kv.FlightKey, key string, f
 	}
 }
 
+// streamsTo counts a request that waits for the flight until left is called, if a fetch that began now would send its client the file from
+// the first byte on: a whole GET of an artifact that nothing holds. A part and a held request get nothing earlier from a second fetch.
+func (fl *flight) streamsTo(rq Request, st *reqState) (left func()) {
+	if c := clientOf(rq, st); rq.Kind != Artifact || !c.spooled || !c.staged {
+		return func() {}
+	}
+	fl.streams.Add(1)
+	return func() { fl.streams.Add(-1) }
+}
+
 // lead is the cross-replica part of the protocol (R-REPO-026 steps 3 to 6): it
 // acquires the flight or waits for the holder, repeats the checks of R-REPO-025
 // steps 4 to 8 after every wait, and fetches when it holds the flight or has to go
@@ -458,7 +476,7 @@ loop:
 			// A draining replica leads no new cross-replica flight (Q-REPO-7): it joins
 			// the flight another replica holds, and fetches under its own single-flight
 			// when none does.
-			res, ok, stop := e.waitOnce(ctx, f, rq, st, waitUntil)
+			res, ok, stop := e.waitOnce(ctx, f, rq, st, waitUntil, nil)
 			if ok {
 				return res
 			}
@@ -488,11 +506,11 @@ loop:
 		}
 		st.role = roleWaiter // another replica holds the flight: whatever follows, we waited
 		e.raiseTakeover(ctx, f, rq, st)
-		res, decided, stop := e.waitOnce(ctx, f, rq, st, waitUntil)
+		res, decided, stop := e.waitOnce(ctx, f, rq, st, waitUntil, fl)
 		if decided {
 			return res
 		}
-		if stop == bypassWaitTimeout && e.watched(ctx, f) {
+		if stop == bypassWaitTimeout && rq.Kind == Artifact && e.watched(ctx, f) {
 			waitUntil = time.Now().Add(e.o.Config.FetchWaitTimeout()) // the holder answers for the wait; ask it again
 			continue
 		}
@@ -533,16 +551,22 @@ loop:
 
 // waitOnce waits for the holder of the flight once (R-REPO-026 step 4) and repeats
 // the checks. decided says that they answer the request. stop is the bypass reason
-// when the wait cannot go on: Valkey is unavailable or the wait bound is spent. The
+// when the wait cannot go on: Valkey is unavailable, the wait bound is spent, or the
+// holder says that its fetch goes on and a client of fl streams (nil asks nothing). The
 // checks are not repeated then; lead does before it fetches without the lock.
-func (e *Engine) waitOnce(ctx context.Context, f kv.FlightKey, rq Request, st *reqState, until time.Time) (res flightResult, decided bool, stop string) {
+func (e *Engine) waitOnce(ctx context.Context, f kv.FlightKey, rq Request, st *reqState, until time.Time, fl *flight) (res flightResult, decided bool, stop string) {
 	remaining := time.Until(until)
 	if remaining <= 0 {
 		return flightResult{}, false, bypassWaitTimeout
 	}
 	wctx, cancel := context.WithTimeout(ctx, remaining)
+	defer cancel()
+	wctx, end := context.WithCancelCause(wctx)
+	defer end(nil)
+	if fl != nil && rq.Kind == Artifact {
+		e.lookBeside(wctx, f, fl, end)
+	}
 	outcome, err := e.o.Flights.Wait(wctx, f)
-	cancel()
 	switch {
 	case err == nil:
 		// The holder released or its lock is gone: the entry is the answer.
@@ -550,6 +574,8 @@ func (e *Engine) waitOnce(ctx context.Context, f kv.FlightKey, rq Request, st *r
 		return flightResult{}, false, bypassValkey
 	case ctx.Err() != nil:
 		return flightResult{err: ctx.Err()}, true, ""
+	case errors.Is(context.Cause(wctx), errBeside):
+		return flightResult{}, false, bypassHolderLong
 	default: // the wait bound ended
 		return flightResult{}, false, bypassWaitTimeout
 	}

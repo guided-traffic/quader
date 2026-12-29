@@ -1,0 +1,411 @@
+package proxy
+
+import (
+	"context"
+	"net/http"
+	"strconv"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/cluster/kv"
+	"github.com/guided-traffic/quader/internal/config"
+)
+
+// A client's fetch that outlasts the wait of another replica says so on its lock, and a flight there follows it (R-REPO-026,
+// Q-REPO-85320), at the unit tier: the holder's side on a clock and a timer the test moves, the waiter's in the large-file world with a
+// stand-in for the other replica's lock. Bodies of 80 KiB; no case waits for a time to pass.
+
+// longWorld is a client's flight that holds its lock and receives a file.
+type longWorld struct {
+	e      *Engine
+	clk    *fakeClock
+	timers *timers
+	fl     *flight
+	marks  int
+	ran    int // the timers that have run
+}
+
+// newLongWorld begins the fetch of a file of size bytes, below zero for one without an announced length, on a replica whose waits end
+// after ten seconds. The upstream took a minute to answer, which is no part of the pace.
+func newLongWorld(size int64, bg *bgSlot) (*longWorld, *transfer) {
+	w := &longWorld{clk: newFakeClock(), timers: &timers{}, fl: &flight{bg: bg}}
+	w.e = &Engine{o: Options{Now: w.clk.now, Config: config.Proxy{FetchWaitTimeoutSeconds: 10}}, m: newMetrics(nil), after: w.timers.after}
+	w.e.settling.perByte = map[string]float64{"": 0}
+	w.e.shortenHold = func(*kv.FlightHold, time.Duration) { w.marks++ }
+	w.fl.lock.Store(new(kv.FlightHold))
+	rq := Request{Kind: Artifact, slot: bg}
+	f := &fetcher{e: w.e, rq: rq, st: &reqState{}, fl: w.fl, sentAt: w.clk.now()}
+	w.clk.advance(time.Minute)
+	f.measure(&http.Response{ContentLength: size, Header: http.Header{}, Body: http.NoBody})
+	return w, w.fl.transfer.Load()
+}
+
+// step lets d pass, in which n bytes arrive, and then the next read wait; the holder looks at its fetch at the end.
+func (w *longWorld) step(tr *transfer, d time.Duration, n int) {
+	w.clk.advance(d)
+	tr.add(n)
+	tr.ask()
+	w.looks()
+}
+
+// looks runs the holder's timer, if one is set.
+func (w *longWorld) looks() {
+	if n := len(w.timers.started()); n > w.ran {
+		w.ran = n
+		w.timers.run(n - 1)
+	}
+}
+
+func TestR_REPO_026_AHolderSaysWhenItsFetchOutlastsTheWait(t *testing.T) {
+	const half = paceWindow / 2
+	for _, c := range []struct {
+		name string
+		size int64
+		bg   *bgSlot
+		run  func(*longWorld, *transfer)
+		want int
+	}{
+		{"a rest that takes longer than the wait marks the lock, once", 10_000, nil, func(w *longWorld, tr *transfer) {
+			for range 4 {
+				w.step(tr, half, 100)
+			}
+		}, 1},
+		{"one that ends inside the wait does not", 1_000, nil, func(w *longWorld, tr *transfer) {
+			for range 4 {
+				w.step(tr, half, 100)
+			}
+		}, 0},
+		{"one that slows down does then", 1_000, nil, func(w *longWorld, tr *transfer) {
+			w.step(tr, half, 100)
+			w.step(tr, half, 100)
+			if w.marks != 0 {
+				t.Error("the lock was marked before the transfer slowed down")
+			}
+			w.step(tr, half, 10)
+			w.step(tr, half, 10)
+		}, 1},
+		{"the time to store the file counts", 1_000, nil, func(w *longWorld, tr *transfer) {
+			w.e.settling.perByte[""] = 0.011 // 11 s
+			w.step(tr, half, 500)
+		}, 1},
+		{"one whose upstream sent nothing for a second does", 1_000, nil, func(w *longWorld, tr *transfer) {
+			w.step(tr, half, 900)
+			w.clk.advance(paceWindow)
+			w.looks()
+		}, 1},
+		{"one that reads nothing because it stores a part does not", 1_000, nil, func(w *longWorld, tr *transfer) {
+			w.clk.advance(half)
+			tr.add(900)
+			w.clk.advance(paceWindow)
+			w.looks()
+		}, 0},
+		{"one that has every byte and stores them does not", 1_000, nil, func(w *longWorld, tr *transfer) {
+			w.step(tr, half, 1_000)
+			w.clk.advance(time.Hour)
+			w.looks()
+		}, 0},
+		{"one without an announced length says nothing", -1, nil, func(w *longWorld, tr *transfer) {
+			w.step(tr, half, 1)
+			w.clk.advance(time.Hour)
+			w.looks()
+		}, 0},
+		{"one that has ended says nothing, though its timer fires still", 10_000, nil, func(w *longWorld, tr *transfer) {
+			w.e.endTakeover(w.fl)
+			w.step(tr, half, 1)
+		}, 0},
+		{"a background fetch is left to its take-over", 10_000, &bgSlot{kind: Artifact}, func(w *longWorld, tr *transfer) {
+			w.step(tr, half, 1)
+		}, 0},
+	} {
+		t.Run("R-REPO-026 "+c.name, func(t *testing.T) {
+			w, tr := newLongWorld(c.size, c.bg)
+			c.run(w, tr)
+			if w.marks != c.want {
+				t.Fatalf("the lock was marked %d times, want %d", w.marks, c.want)
+			}
+		})
+	}
+
+	t.Run("R-REPO-026 it looks a quarter of a second after the body began, and every half second then", func(t *testing.T) {
+		w, tr := newLongWorld(1_000, nil)
+		w.step(tr, paceFloor, 100)
+		w.step(tr, half, 200)
+		if d := w.timers.started(); len(d) != 3 || d[0] != paceFloor || d[1] != half || d[2] != half {
+			t.Fatalf("it looks after %v", d)
+		}
+	})
+	t.Run("R-REPO-026 a fetch without the lock is not measured", func(t *testing.T) {
+		w, _ := newLongWorld(1_000, nil)
+		f := &fetcher{e: w.e, rq: Request{Kind: Artifact}, st: &reqState{}, fl: &flight{}}
+		if body := f.measure(&http.Response{ContentLength: 1_000, Body: http.NoBody}); body != http.NoBody || f.transfer != nil {
+			t.Fatal("the body is measured")
+		}
+	})
+}
+
+// otherReplica is the lock of a flight another replica holds, until it releases it with an outcome. A wait for it reaches its bound when
+// the case says so.
+type otherReplica struct {
+	kv.FlightLock
+	marked, background atomic.Bool
+	waits, reads       atomic.Int64
+	released           chan kv.Outcome
+	bound              chan struct{}
+}
+
+func (o *otherReplica) Acquire(context.Context, kv.FlightKey) (*kv.FlightHold, bool, error) {
+	select {
+	case <-o.released: // closed: nobody holds it any more
+		return new(kv.FlightHold), true, nil
+	default:
+		return nil, false, nil
+	}
+}
+
+func (o *otherReplica) Wait(ctx context.Context, _ kv.FlightKey) (kv.Outcome, error) {
+	o.waits.Add(1)
+	select {
+	case out, ok := <-o.released:
+		if ok {
+			close(o.released)
+			return out, nil
+		}
+		return kv.OutcomeGone, nil
+	case <-o.bound:
+		return "", context.DeadlineExceeded
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
+}
+
+func (o *otherReplica) HeldInBackground(context.Context, kv.FlightKey) (bool, error) {
+	return o.background.Load(), nil
+}
+
+func (o *otherReplica) Watched(context.Context, kv.FlightKey) (bool, error) {
+	o.reads.Add(1)
+	return o.marked.Load(), nil
+}
+
+// besideWorld is a replica whose clients ask for "file", which another replica fetches.
+type besideWorld struct {
+	*largeWorld
+	other  *otherReplica
+	timers *timers
+	gets   atomic.Int64
+}
+
+func newBesideWorld(t *testing.T) *besideWorld {
+	t.Helper()
+	w := &besideWorld{other: &otherReplica{released: make(chan kv.Outcome, 1), bound: make(chan struct{})}, timers: &timers{}}
+	w.largeWorld = newLargeWorld(t, func(rw http.ResponseWriter, _ *http.Request) {
+		w.gets.Add(1)
+		rw.Header().Set("Content-Length", strconv.Itoa(waitSize))
+		_, _ = rw.Write(bodyOf(waitSize))
+	})
+	w.e.o.Flights, w.e.after = w.other, w.timers.after
+	w.e.releaseHold = func(*kv.FlightHold, kv.Outcome) {}
+	w.e.shortenHold = func(*kv.FlightHold, time.Duration) {}
+	return w
+}
+
+// part starts a client's request that gets nothing early of a fetch of its own: a range the arriving file does not answer.
+func (w *besideWorld) part(ctx context.Context) <-chan flightResult {
+	results := make(chan flightResult, 1)
+	go func() {
+		res, _ := w.e.collapse(ctx, w.artifact("file"), &reqState{role: roleLeader, get: true})
+		results <- res
+	}()
+	return results
+}
+
+// waiting waits until the flight waits for the other replica for the n-th time.
+func (w *besideWorld) waiting(t *testing.T, n int64) {
+	t.Helper()
+	waitFor(t, func() bool { return w.other.waits.Load() >= n })
+}
+
+// reachesBound ends the wait for the other replica as proxy.fetch_wait_timeout_seconds does.
+func (w *besideWorld) reachesBound(t *testing.T) {
+	t.Helper()
+	select {
+	case w.other.bound <- struct{}{}:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no flight waits for the other replica")
+	}
+}
+
+// storesElsewhere lets the other replica leave its answer. The stand-in for the stored file is a negative entry, which the same checks read.
+func (w *besideWorld) storesElsewhere(t *testing.T) {
+	t.Helper()
+	if err := w.e.neg.record(context.Background(), w.rem, "file", "", http.StatusNotFound, w.e.now()); err != nil {
+		t.Error(err)
+	}
+}
+
+// ends checks how often the upstream was asked, and the reason counted once for a fetch without the lock, "" for none.
+func (w *besideWorld) ends(t *testing.T, gets int64, reason string) {
+	t.Helper()
+	if n := w.gets.Load(); n != gets {
+		t.Errorf("the upstream was asked %d times, want %d", n, gets)
+	}
+	for _, r := range []string{bypassValkey, bypassWaitTimeout, bypassDraining, bypassHolderLong} {
+		want := 0.0
+		if r == reason {
+			want = 1
+		}
+		if got := counter(t, w.e.m.bypass.WithLabelValues(r)); got != want {
+			t.Errorf("quader_flight_lock_bypass_total{reason=%s} = %v, want %v", r, got, want)
+		}
+	}
+}
+
+func TestR_REPO_026_AWholeDownloadFetchesBesideAHolderThatGoesOn(t *testing.T) {
+	t.Run("R-REPO-026 it fetches at once where the lock is marked already", func(t *testing.T) {
+		w := newBesideWorld(t)
+		w.other.marked.Store(true)
+		cw, results := w.client(w.artifact("file"))
+		isStored(t, "the client's answer", results)
+		if n, _ := cw.got(); n != waitSize {
+			t.Errorf("the client got %d bytes, want %d", n, waitSize)
+		}
+		w.ends(t, 1, bypassHolderLong)
+	})
+	t.Run("R-REPO-026 it fetches at the next look once the holder says so", func(t *testing.T) {
+		w := newBesideWorld(t)
+		_, results := w.client(w.artifact("file"))
+		w.waiting(t, 1)
+		if d := w.timers.started(); len(d) != 1 || d[0] != takeoverGrace {
+			t.Fatalf("it looks again after %v, want %v", d, takeoverGrace)
+		}
+		w.timers.run(0) // not marked: it waits on
+		w.other.marked.Store(true)
+		w.timers.run(1)
+		isStored(t, "the client's answer", results)
+		w.ends(t, 1, bypassHolderLong)
+	})
+	t.Run("R-REPO-026 what the holder stored meanwhile is served, and nothing is fetched", func(t *testing.T) {
+		w := newBesideWorld(t)
+		_, results := w.client(w.artifact("file"))
+		w.waiting(t, 1)
+		w.storesElsewhere(t)
+		w.other.marked.Store(true)
+		w.timers.run(0)
+		if res := within(t, "the client's answer", 5*time.Second, results); !res.negative {
+			t.Fatalf("the client's answer: %+v, want what the holder left", res)
+		}
+		w.ends(t, 0, "")
+	})
+	t.Run("R-REPO-026 one that joins the flight of a part turns it", func(t *testing.T) {
+		w := newBesideWorld(t)
+		w.other.marked.Store(true)
+		part := w.part(context.Background())
+		w.waiting(t, 1)
+		w.timers.run(0)
+		if n := w.gets.Load(); n != 0 {
+			t.Fatalf("the upstream was asked %d times for a part", n)
+		}
+		_, whole := w.client(w.artifact("file"))
+		waitFor(t, func() bool { return w.flight().streams.Load() == 1 })
+		w.timers.run(1)
+		isStored(t, "the whole answer", whole)
+		isStored(t, "the part's answer", part)
+		w.ends(t, 1, bypassHolderLong)
+	})
+	t.Run("R-REPO-026 one that has left leaves the flight to the part", func(t *testing.T) {
+		w := newBesideWorld(t)
+		w.other.marked.Store(true)
+		part := w.part(context.Background())
+		w.waiting(t, 1)
+		ctx, leave := context.WithCancel(context.Background())
+		gone := make(chan struct{})
+		go func() {
+			defer close(gone)
+			rq := w.artifact("file")
+			rq.Arriving = &ArrivingAnswer{}
+			_, _ = w.e.collapse(ctx, rq, &reqState{role: roleLeader, get: true, stream: &stream{}, reader: &taker{}})
+		}()
+		fl := w.flight()
+		waitFor(t, func() bool { return fl.streams.Load() == 1 })
+		leave()
+		<-gone
+		w.timers.run(0)
+		w.storesElsewhere(t)
+		w.other.released <- kv.OutcomeStored
+		if res := within(t, "the part's answer", 5*time.Second, part); !res.negative {
+			t.Fatalf("the part's answer: %+v, want what the holder left", res)
+		}
+		w.ends(t, 0, "")
+	})
+	t.Run("R-REPO-026 not beside a background fetch, which knows of the client", func(t *testing.T) {
+		w := newBesideWorld(t)
+		w.other.marked.Store(true)
+		w.other.background.Store(true)
+		_, results := w.client(w.artifact("file"))
+		w.waiting(t, 1)
+		w.timers.run(0)
+		w.storesElsewhere(t)
+		w.other.released <- kv.OutcomeStored
+		if res := within(t, "the client's answer", 5*time.Second, results); !res.negative {
+			t.Fatalf("the client's answer: %+v, want what the holder left", res)
+		}
+		w.ends(t, 0, "")
+	})
+}
+
+// flight is the flight of "file" on this replica.
+func (w *besideWorld) flight() *flight {
+	w.e.fmu.Lock()
+	defer w.e.fmu.Unlock()
+	return w.e.flights[flightKeyOf(w.artifact("file"))]
+}
+
+func TestR_REPO_026_APartWaitsForAHolderThatGoesOn(t *testing.T) {
+	// start begins a request for a part whose wait has reached its bound once.
+	start := func(t *testing.T, marked bool) (*besideWorld, <-chan flightResult) {
+		t.Helper()
+		w := newBesideWorld(t)
+		w.other.marked.Store(marked)
+		results := w.part(context.Background())
+		w.reachesBound(t)
+		return w, results
+	}
+	t.Run("R-REPO-026 past the bound while the mark stands, and is answered from what the holder stored", func(t *testing.T) {
+		w, results := start(t, true)
+		w.reachesBound(t)
+		w.waiting(t, 3)
+		w.storesElsewhere(t)
+		w.other.released <- kv.OutcomeStored
+		if res := within(t, "the part's answer", 5*time.Second, results); !res.negative {
+			t.Fatalf("the part's answer: %+v, want what the holder left", res)
+		}
+		w.ends(t, 0, "")
+	})
+	t.Run("R-REPO-026 a holder that failed lets it take the lock and fetch", func(t *testing.T) {
+		w, results := start(t, true)
+		w.waiting(t, 2)
+		w.other.released <- kv.OutcomeFailed
+		isStored(t, "the part's answer", results)
+		w.ends(t, 1, "")
+	})
+	t.Run("R-REPO-026 without the mark the bound holds", func(t *testing.T) {
+		w, results := start(t, false)
+		isStored(t, "the part's answer", results)
+		w.ends(t, 1, bypassWaitTimeout)
+	})
+	t.Run("R-REPO-026 a mark on a document's lock delays its refresh no longer than the bound", func(t *testing.T) {
+		w := newBesideWorld(t)
+		w.other.marked.Store(true)
+		rq := w.artifact("file")
+		rq.Kind = Metadata
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			_, _ = w.e.collapse(context.Background(), rq, &reqState{role: roleLeader})
+		}()
+		w.reachesBound(t)
+		within(t, "the document's fetch", 5*time.Second, done)
+		w.ends(t, 1, bypassWaitTimeout)
+	})
+}

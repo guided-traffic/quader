@@ -90,8 +90,8 @@ type FlightLock interface {
 	AcquireBackground(ctx context.Context, f FlightKey) (h *FlightHold, ok bool, err error)
 	// HeldInBackground reports whether the holder of the flight took it with AcquireBackground; false when nobody holds it.
 	HeldInBackground(ctx context.Context, f FlightKey) (bool, error)
-	// Watched reports whether the background holder of the flight shortened its lock ([FlightHold.Shorten]): it knows of the client
-	// that waits, and lives. False when nobody holds it.
+	// Watched reports whether the holder of the flight shortened its lock ([FlightHold.Shorten]): a background holder that knows of the
+	// client that waits, or a client's whose fetch goes on. It lives as long as the mark is there. False when nobody holds it.
 	Watched(ctx context.Context, f FlightKey) (bool, error)
 	// Wait returns when the holder publishes an outcome, when the lock is
 	// gone, or when ctx ends. The caller then repeats the proxy's checks and
@@ -235,7 +235,7 @@ func (l *flightLock) fail(ctx context.Context, err error) error {
 // that holds no dot, so no other token ends with it.
 const backgroundMark = ".bg"
 
-// watchedMark follows it once the hold was shortened.
+// watchedMark ends the token of any hold once it was shortened, behind the other mark where there is one.
 const watchedMark = ".watched"
 
 func (l *flightLock) Acquire(ctx context.Context, f FlightKey) (*FlightHold, bool, error) {
@@ -253,7 +253,7 @@ func (l *flightLock) HeldInBackground(ctx context.Context, f FlightKey) (bool, e
 
 func (l *flightLock) Watched(ctx context.Context, f FlightKey) (bool, error) {
 	token, err := l.holder(ctx, f)
-	return strings.HasSuffix(token, backgroundMark+watchedMark), err
+	return strings.HasSuffix(token, watchedMark), err
 }
 
 // holder returns the token of the flight's holder, "" when nobody holds it.
@@ -372,8 +372,8 @@ func (h *FlightHold) extend(ctx context.Context) {
 }
 
 // Shorten gives the lock the expiry ttl from now on, renewed every third of it like the one it was taken with: a client waits for the
-// end of this hold, and must not wait cluster.flight_lock_ttl for a holder that died (R-REPO-078 rule 1). The token is marked with it,
-// which [FlightLock.Watched] reads. It neither blocks nor lengthens the expiry; only its first call counts.
+// end of this hold, and must not wait cluster.flight_lock_ttl for a holder that died (R-REPO-078 rule 1, R-REPO-026). The token is
+// marked with it, which [FlightLock.Watched] reads. It neither blocks nor lengthens the expiry; only its first call counts.
 func (h *FlightHold) Shorten(ttl time.Duration) {
 	if ttl <= 0 || ttl >= h.l.ttl {
 		return

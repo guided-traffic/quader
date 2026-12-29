@@ -113,7 +113,7 @@ type fetcher struct {
 	room *stagedHold
 	// tagDropped: the last answer's entity tag was above what is kept ([keepHead]), so the answer names no validator and none it lacks.
 	tagDropped bool
-	// transfer is the progress of a background fetch's artifact (takeover.go); nil before the answer and for every other fetch.
+	// transfer is the progress of the artifact (takeover.go); nil before the answer and for a fetch that is not measured.
 	transfer *transfer
 	// arriving is the file the fetch spools or keeps a window of, for the requests that read it meanwhile; nil when it is offered to none (arriving.go).
 	arriving *arriving

@@ -105,8 +105,8 @@ a new download, and says how long that lasts. A file whose digest did not match 
 Clients receive a file while a remote fetches it, its end after the checks. They wait until it is stored if it is:
 
 - up to 64 KiB, or behind a strict malware or signature gate;
-- above 16 MiB, in most formats: whoever asks for a part, and all others until the first is done;
-- being fetched by another replica.
+- above 16 MiB, in most formats, and asked for 256 MiB behind the fetch;
+- a part, or short, and fetched by another replica.
 
 ## Raise a log level for a while
 

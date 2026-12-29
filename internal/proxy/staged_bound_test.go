@@ -43,7 +43,7 @@ func boundFetcher(e *Engine, who string, bg bool) *fetcher {
 	if bg {
 		rq.Priority = PriorityBackground
 	}
-	return &fetcher{e: e, rq: rq, st: &reqState{}, charge: &limits.Charge{Subject: limits.Subject{Kind: limits.KindUser, Ref: who}}}
+	return &fetcher{e: e, rq: rq, st: &reqState{}, fl: &flight{}, charge: &limits.Charge{Subject: limits.Subject{Kind: limits.KindUser, Ref: who}}}
 }
 
 // heldFill is a fill running under its room that blocks until end hands it its outcome.

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -241,6 +242,93 @@ func TestR_REPO_078_ARangeOfAFileAWorkerDownloadsWaitsForTheDownload(t *testing.
 	}
 	if n := up.Count("GET", "/"+path); n > most {
 		t.Fatalf("the upstream saw %d downloads, want the worker's alone (%s)", n, bypasses(clients))
+	}
+}
+
+// R-REPO-026 across two replicas (Q-REPO-85320): replica a fetches two files for its clients, and the upstream holds the second half of
+// each. a says on both flight locks that it goes on. On replica b a request for a part of the first file waits past
+// proxy.fetch_wait_timeout_seconds (1 s here) and is served from the store, with one download; one for the whole second file is answered
+// from b's own fetch while a's is still held. As above, a lock not renewed for a second costs one download more, and the test says so.
+// Twice 256 KiB, about 2 s.
+func TestR_REPO_026_AnotherReplicaFollowsAFetchThatGoesOn(t *testing.T) {
+	e := newEnv(t)
+	up := e.upstream()
+	const ranged, whole = "pkg/goeson/-/goeson-1.tgz", "pkg/goeson/-/goeson-2.tgz"
+	body := bytes.Repeat([]byte("0123456789abcdef"), 16*1024)
+	rest := make(chan struct{})
+	for _, path := range []string{ranged, whole} {
+		var asked atomic.Int64
+		up.Set("/"+path, proxytest.Route{Handler: func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+			first := asked.Add(1) == 1
+			_, _ = w.Write(body[:len(body)/2])
+			if first {
+				w.(http.Flusher).Flush()
+				select {
+				case <-rest:
+				case <-r.Context().Done():
+					return
+				}
+			}
+			_, _ = w.Write(body[len(body)/2:])
+		}})
+	}
+	rem := e.remote("goeson", up)
+	bound := func(p *config.Proxy) { p.FetchWaitTimeoutSeconds = 1 }
+	flights := &watchedFlights{}
+	a := e.newReplica("a", replicaOpts{proxy: bound})
+	b := e.newReplica("b", replicaOpts{proxy: bound, flights: func(l kv.FlightLock) kv.FlightLock { flights.FlightLock = l; return flights }})
+	check := func(who string, s served) {
+		t.Helper()
+		if s.err != nil || s.status != http.StatusOK || !bytes.Equal(s.body, body) {
+			t.Fatalf("%s: %v, %d, %d bytes", who, s.err, s.status, len(s.body))
+		}
+	}
+	held := make(chan served, 2)
+	admin := e.valkeyAdmin(a)
+	for _, path := range []string{ranged, whole} {
+		go func() { held <- a.artifact(rem, path) }()
+	}
+	for _, path := range []string{ranged, whole} {
+		waitFor(t, "replica a to say that its fetch goes on", slotsBound, func() bool {
+			token, ok := getKey(t, admin, e.lockKey(rem, path, ""))
+			return ok && strings.HasSuffix(token, ".watched")
+		})
+	}
+
+	part := make(chan served, 1)
+	go func() { part <- b.artifactWith(rem, http.MethodGet, ranged, http.Header{"Range": {"bytes=16-31"}}) }()
+	waitFor(t, "the part's wait to go on past the bound", slotsBound, func() bool { return flights.n.Load() > 0 })
+	check("the whole file on replica b, while replica a's fetch is held", b.artifact(rem, whole))
+	if n := b.metric("quader_flight_lock_bypass_total", "reason", "holder_long"); n != 1 {
+		t.Fatalf("%v fetches began beside replica a's, want one (%s)", n, bypasses(b))
+	}
+	most := 1
+	if flights.taken.Load() > 0 || b.metric("quader_flight_lock_bypass_total", "reason", "valkey_unavailable") > 0 {
+		most = 2
+		t.Logf("replica b took a flight %d times; %s", flights.taken.Load(), bypasses(b))
+	}
+	if most == 1 {
+		select {
+		case s := <-part:
+			t.Fatalf("the part was answered %d with %d bytes before the file was stored", s.status, len(s.body))
+		default:
+		}
+	}
+	close(rest)
+	for range 2 {
+		check("a client of replica a", <-held)
+	}
+	// The rig's serve point answers the stored item whole; the range is cut out of it by the host's (internal/api/edge).
+	check("the part", <-part)
+	if flights.taken.Load() > 0 {
+		most = 2
+	}
+	if n := up.Count("GET", "/"+ranged); n > most {
+		t.Fatalf("the upstream saw %d downloads of the file a part was asked of, want replica a's alone (%s)", n, bypasses(b))
+	}
+	if n := up.Count("GET", "/"+whole); n != 2 {
+		t.Fatalf("the upstream saw %d downloads of the file both replicas were asked for whole, want two", n)
 	}
 }
 

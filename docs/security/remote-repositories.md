@@ -25,7 +25,7 @@ passes of the mirror mode on [mirror.md](mirror.md), and the gate that evaluates
 | A caller with `read` on the remote | be served what the cache holds, an expired document included | nothing reaches the upstream for it unless it also passes the populate check |
 | A caller who may populate (`read` plus the action of `cacheFillAction`) | make Quader ask the upstream for any path the patterns and claims admit, and store the answer | the fetch slots and the caller's part of them (below), the circuit, the negative cache, the size limits |
 | The upstream | decide which bytes and documents Quader stores, which paths are missing, which hosts its documents name, how fast it answers | the digest check, the content-type block, the size limits, the format's checks, the host rules of the client, the stall bound |
-| A writer under Quader's Valkey prefix | write negative entries and hold flight locks | a negative entry can only refuse, and a held lock only delays, by at most `proxy.fetch_wait_timeout_seconds` ([H-49](../spec/architecture.md#h-49--write-access-to-valkey-denies-service)) |
+| A writer under Quader's Valkey prefix | write negative entries and hold flight locks | a negative entry can only refuse, and a held lock only delays, by at most `proxy.fetch_wait_timeout_seconds`, or an artifact as long as the lock carries a holder's mark ([H-49](../spec/architecture.md#h-49--write-access-to-valkey-denies-service)) |
 | A holder of `repositories:write-config`, or the role `owner` of the repository's project (R-AUTHZ-026) | choose the upstream, its timeouts, its limits and its fetch budget | the address policy; an Owner cannot move a stored credential, the outbound path or the mirror mode ([delegated.go](../../internal/repository/delegated.go)); whatever budget it sets, its repository takes at most a quarter of a replica's fetch slots ([the fetch slots](#the-fetch-slots)) |
 
 The engine knows no format and no permission: the dispatcher decides steps 1 to 3 of R-REPO-025 (the repository is enabled, the patterns and
@@ -361,7 +361,8 @@ Concurrent misses of one entry cause one upstream fetch per cluster ([flight.go]
   The same input still panics on every request for it: the cost is a `500` and a log line each time, never the replica.
 - **Across replicas.** The flight lock in Valkey (`kv.FlightLock`, [R-ARCH-033](../spec/architecture.md#r-arch-033--cross-replica-request-collapsing-through-valkey-flightlock));
   a waiter repeats the checks of steps 4 to 8 after every wait and fetches without the lock after `proxy.fetch_wait_timeout_seconds` (120 s by
-  default), so a stuck or foreign lock delays a request and never fails it. Without Valkey each replica fetches under its own single flight.
+  default), so a stuck or foreign lock delays a request and never fails it. A holder that will take longer marks its lock: a whole download
+  then fetches beside it, every other request for the artifact waits for it ([R-REPO-026](../spec/repositories-and-proxy.md#r-repo-026--collapsing-concurrent-misses-single-flight-and-valkey-flight-lock) step 4). Without Valkey each replica fetches under its own single flight.
 - **Pass-through joins no flight.** A remote with `cache.storeArtifacts: false` fetches every artifact request on its own, under the
   client's context, since nothing is left for another request to read (`passArtifact`); its metadata still collapses
   ([H-3611](#h-3611--a-remote-that-passes-through-sends-the-upstream-one-request-per-download)).

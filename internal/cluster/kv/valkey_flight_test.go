@@ -364,6 +364,51 @@ func TestR_REPO_078_AShortenedLockFreesItsWaiterSoonAfterTheHoldersDeath(t *test
 	}
 }
 
+// The mark is one for every holder, and only a background fetch's names it as one (R-REPO-026, R-REPO-078 rule 1): a waiter follows the
+// mark of either and takes over the background's alone. A release gives either token back. On the fixture's manual clock.
+func TestR_REPO_026_TheMarkOfAShortenedLockIsReadForEveryHolder(t *testing.T) {
+	for _, c := range []struct {
+		name       string
+		acquire    func(FlightLock) func(context.Context, FlightKey) (*FlightHold, bool, error)
+		background bool
+	}{
+		{"a client's fetch", func(l FlightLock) func(context.Context, FlightKey) (*FlightHold, bool, error) { return l.Acquire }, false},
+		{"a background fetch", func(l FlightLock) func(context.Context, FlightKey) (*FlightHold, bool, error) {
+			return l.AcquireBackground
+		}, true},
+	} {
+		t.Run("R-REPO-026 "+c.name, func(t *testing.T) {
+			fx := newFlightFixture(t, 30*time.Second, fixturePoll)
+			h, ok, err := c.acquire(fx.lock)(t.Context(), testFlight)
+			if err != nil || !ok {
+				t.Fatalf("the hold = %v, %v", ok, err)
+			}
+			marked := func() bool {
+				t.Helper()
+				watched, err := fx.lock.Watched(t.Context(), testFlight)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if bg, err := fx.lock.HeldInBackground(t.Context(), testFlight); err != nil || bg != c.background {
+					t.Fatalf("HeldInBackground = %v, %v, want %v", bg, err, c.background)
+				}
+				return watched
+			}
+			if marked() {
+				t.Fatal("a lock nobody shortened is marked")
+			}
+			h.Shorten(900 * time.Millisecond)
+			eventually(t, "the mark", waitGuard, marked)
+			if err := h.Release(t.Context(), OutcomeStored, ""); err != nil {
+				t.Fatal(err)
+			}
+			if token, found := fx.srv.value(lockKeyName(testFlight)); found {
+				t.Fatalf("the lock %q stayed after its release", token)
+			}
+		})
+	}
+}
+
 // A hold whose end crosses the call that shortens and marks its lock gives the lock back under either token (Q-REPO-734): the server
 // applied the SET, and its reply comes after the hold gave up on it.
 func TestR_REPO_078_AReleaseThatCrossesTheMarkOfAShortenedLockLeavesNoLock(t *testing.T) {

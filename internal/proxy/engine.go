@@ -197,7 +197,7 @@ type Engine struct {
 	draining atomic.Bool
 	stagingState
 	// settling is what this replica learned of the time from a file's last byte to its commit, and after starts the timer of a client's
-	// wait for a background fetch (takeover.go); time.AfterFunc unless a test sets another.
+	// wait for a background fetch or for another replica's (takeover.go, beside.go); time.AfterFunc unless a test sets another.
 	settling settling
 	after    func(d time.Duration, f func()) (stop func() bool)
 	// pause waits for a turn of an upstream's pace; a test's moves its clock instead.
@@ -209,6 +209,8 @@ type Engine struct {
 	flights map[string]*flight
 	// releaseHold, when set, takes the place of release for the holds lead gives back: a test sees them without a Valkey behind.
 	releaseHold func(*kv.FlightHold, kv.Outcome)
+	// shortenHold, when set, takes the place of [kv.FlightHold.Shorten], as releaseHold does of release.
+	shortenHold func(*kv.FlightHold, time.Duration)
 	// stageFill, when set, takes the place of the stager's StageFill and ContinueStage: a test commits a staged fill without an object
 	// store behind.
 	stageFill func(ctx context.Context, body io.Reader, o uploads.FillOptions) (stagedFill, error)

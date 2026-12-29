@@ -514,6 +514,7 @@ flowchart TD
 | [resume.go](../../internal/proxy/resume.go) | the continuation of a cut fill (R-STOR-118): `resume` finds and claims the stage before the request, `ranged` asks for the rest, `sameFile` compares the answer, `dropStage` drops with a reason, `stageFacts` says what a later fill checks, `sourceKey` the address and the account, `settleStaging` the drain |
 | [staged_bound.go](../../internal/proxy/staged_bound.go) | the bound on staged fills (R-STOR-118, Q-STOR-716): `stagedBound` (the replica's reserved bytes in total and per caller, `proxy.staged_fills`), `inStagedRoom` (reserve an announced length before the first byte, give back on every end), `stagedRoom` (raise the room of an unknown length, asked by the stager before each part), `stagedRefused` (503, the caller's as the leader's own; `spool_busy` for a background request; 502 above the share; the counter and the log line) |
 | [takeover.go](../../internal/proxy/takeover.go) | a client's take-over of a background fetch: cut it or wait for its end (Q-REPO-731, Q-REPO-733), the pace of its body, the time to store a file, the log line and the counters of a cut one |
+| [beside.go](../../internal/proxy/beside.go) | a client's fetch that outlasts the wait of another replica (R-REPO-026 step 4, Q-REPO-85320): `announceLong` and `outlasts` (the holder marks its lock), `lookBeside` (the waiter fetches beside it) |
 | [arriving.go](../../internal/proxy/arriving.go) | a file read while the spool receives it, whole or the newest bytes of a staged one (R-REPO-026): `offers` and `arrives` (the fetch hands it to its flight, which holds it for its leader: `hold`, `claim`), `awaitReading` and `readArriving` (a request reads it), `arrivingReader` (the bytes, the withheld tail, the gate, the write's deadline; `goOn`: the stored blob behind a window), `arriving` (released, unstored or ended; the downloads it counts) |
 | [integrity.go](../../internal/proxy/integrity.go), [body.go](../../internal/proxy/body.go) | digests, the withheld tail (`stream`), the size limit, the idle timeout of a body |
 | [background.go](../../internal/proxy/background.go), [fill.go](../../internal/proxy/fill.go), [get.go](../../internal/proxy/get.go) | the background request of a mirror's pass (`Priority == PriorityBackground`): its outcomes (`ErrPreempted`, `*BackgroundWait`, `*upstream.RateLimitError`), `Engine.Fill`, `Engine.Get`, the signal `mirror_yield`, which a request marked `IgnoresYield` (the fetch of a remote's signatures, Q-SIG-501) does not wait for and is not pre-empted by, and the take-over of a background fetch with the signal `flight_takeover`; read [mirror.md](mirror.md#the-remote-engines-side-c1) |
@@ -572,7 +573,7 @@ credential.
 `collapse` joins the in-process flight of the key or leads one. The leader's flight runs in its own goroutine on a context detached from
 the client (it ends only at `Quiesce`), so a client that leaves does not stop a fetch others wait for. `lead` is R-REPO-026 steps 3 to 6:
 re-check (steps 4 to 8), `Acquire`, `Wait` and re-check in a loop bounded by `proxy.fetch_wait_timeout_seconds`, a bypass with its reason
-(`valkey_unavailable`, `wait_timeout`, `draining`) when no lock can be had, after one more re-check where a wait ended without the holder's
+(`valkey_unavailable`, `wait_timeout`, `holder_long`, `draining`) when no lock can be had, after one more re-check where a wait ended without the holder's
 outcome, the fetch, and `Release` with `stored` or `failed`, deferred
 once the lock is held, so a panic gives the hold back too (`releaseHold` stands in for it in a test). A draining
 replica never calls `Acquire`; it waits for another replica's flight and fetches under its own single-flight otherwise. The re-check counts an
@@ -594,14 +595,22 @@ Both paths end in `Engine.takeOver` of [takeover.go](../../internal/proxy/takeov
 
 | Step | Code |
 |---|---|
-| the body of a background artifact is counted from its answer on | `fetcher.measure`, `transfer.add` |
+| the body of an artifact is counted, a background one's from its request on, a client's from its first byte on where it holds the lock | `fetcher.measure`, `transfer.add` |
 | what is left at the pace of the last second, and the time to store the file, within `takeoverGrace` (2 s)? | `almostDone`, `transfer.left`, `settling.estimate` |
 | is the client held (`client.held`): by its request, by the fetch (`transfer.holdsClients`: a staged part, no length), or because `transfer.stages` decides whether its own fetch would send it a byte early? A timer looks at the fetch and again as long as it moves; no read answered for 2 s cuts it with `errStalled` | `watch`, `moving`, `transfer.silence` |
 | neither: `slots.preemptRun` with the cause `errTakenOver` | `takeOver` |
 | almost done: a timer that cuts it with `errOverdue` when its exchange has not ended by then, and the lock's expiry at `takeoverLockTTL` (1 s) | `takeOver`, `kv.FlightHold.Shorten` |
 | the fetch is awaited from then on: no slot shortage and no end of its pass ends it | `flight.awaited` |
-| a waiter of another replica whose `proxy.fetch_wait_timeout_seconds` is over asks again and waits on while the lock is marked | `Engine.watched`, `kv.FlightLock.Watched` |
+| a waiter of another replica whose `proxy.fetch_wait_timeout_seconds` is over asks again and waits for an artifact while the lock is marked, whoever holds it | `Engine.watched`, `kv.FlightLock.Watched` |
 | the flight's end stops the timer and counts the outcome; a commit teaches the time to store | `endTakeover`, `fetcher.settled` |
+
+A client's fetch that will outlast that bound is followed by the other replicas (Q-REPO-85320, [beside.go](../../internal/proxy/beside.go)):
+
+| Side | Step | Code |
+|---|---|---|
+| holder | after 250 ms of an announced body, then every 0.5 s: does the rest at the last second's pace, with the storing, outlast the bound, or is the upstream silent? Then the lock is marked, once | `announceLong`, `outlasts` (`transfer.eta`, `settling.whole`), `Engine.shorten` |
+| waiter | counts the clients of its flight that would read a fetch of their own from the first byte | `flight.streams`, `streamsTo` |
+| waiter | looks at the mark when the wait begins and every 2 s; with such a client and no background holder it ends the wait, repeats the checks and fetches (`holder_long`) | `lookBeside`, `errBeside`, `waitOnce` |
 
 `errTakenOver`, `errOverdue` and `errStalled` are `ErrPreempted` to `errors.Is`: only the log tells them apart.
 Only the item a slot was taken for leads in the background (`slotLeader`): a discovery document resolved under the slot is led like a client's.
@@ -934,9 +943,10 @@ virtual request records its allowed populate event with the grant reason of the 
 | unit | [takeover_test.go](../../internal/proxy/takeover_test.go) | R-REPO-055, R-REPO-078 rule 1 (Q-REPO-604) on the large-file world and a bus that hands every message to every subscriber: after a take-over on the fetch's replica, and after one through `flight_takeover` from another, the remote's next background request takes its slot at once; the message pre-empts that flight's fetch alone, a key of no flight nothing, a message that names no flight does nothing. 0.2 s, 80 KiB bodies |
 | unit | [takeover_wait_test.go](../../internal/proxy/takeover_wait_test.go) | R-REPO-078 rule 1 (Q-REPO-731) on the large-file world with a clock and a timer of the test: two clients that wait for a fetch that is almost done, the four that are cut at once, one that stalls, one asked for from another replica; the pace of a transfer. 80 KiB bodies |
 | unit | [takeover_held_test.go](../../internal/proxy/takeover_held_test.go) | R-REPO-078 rule 1 (Q-REPO-733, Q-REPO-734) in the same world: who is held, the waits for a fetch that moves, the cuts of one that does not, a held client beside one that streams, the signal's mark. 80 KiB bodies |
+| unit | [beside_test.go](../../internal/proxy/beside_test.go) | R-REPO-026 step 4 (Q-REPO-85320) with a clock, a timer and a lock of the test: when a holder marks its lock, which flight fetches beside it, which waits past the bound |
 | unit | [largefiles_test.go](../../internal/proxy/largefiles_test.go) | R-REPO-078 against an `httptest` upstream, a real spool and a commit held on purpose: a client pre-empts a background fetch in its exchange, raises no signal and has its first byte within a second, one past its exchange is waited for (rule 1); the tail at verification for a SHA-256 the address fixes, not for a SHA-1, an address that fixes nothing or a refusing `BodyGate` (rule 2); a reader's 401 as missing and 403 as the format's refusal, counted against the transactions of a 404 and a 503 (rule 3). 0.6 s, 80 KiB bodies |
 | unit | [ratelimit_test.go](../../internal/proxy/upstream/ratelimit_test.go), [valkey_flight_test.go](../../internal/cluster/kv/valkey_flight_test.go) | R-REPO-078 rule 4: the `t` of `RateLimit`, `Retry-After` beside it, several policies, a quoted comma, the cap; rule 1: the lock's `.bg` mark and `HeldInBackground` |
-| integration | [largefiles_test.go](../../test/integration/proxy/largefiles_test.go) | R-REPO-078 rules 1 and 2 across a client replica and a worker on the real Valkey: a background download trickling 1 KiB per 100 ms is pre-empted through `flight_takeover`, the worker's next background fill of the remote is stored at once (no yield window, Q-REPO-604), the client's first byte within 2 s, its whole 96 KiB body before its held commit ends. 1.4 s. A worker that dies while a client waits for its almost finished download holds it no longer (Q-REPO-732). 96 KiB, 2.5 s. A range asked while a worker downloads the file waits past its bound for that download (Q-REPO-733, Q-REPO-734). 96 KiB, 1.4 s |
+| integration | [largefiles_test.go](../../test/integration/proxy/largefiles_test.go) | R-REPO-078 rules 1 and 2 across a client replica and a worker on the real Valkey: a background download trickling 1 KiB per 100 ms is pre-empted through `flight_takeover`, the worker's next background fill of the remote is stored at once (no yield window, Q-REPO-604), the client's first byte within 2 s, its whole 96 KiB body before its held commit ends. 1.4 s. A worker that dies while a client waits for its almost finished download holds it no longer (Q-REPO-732). 96 KiB, 2.5 s. A range asked while a worker downloads the file waits past its bound for that download (Q-REPO-733, Q-REPO-734). 96 KiB, 1.4 s. R-REPO-026: another replica follows a client's fetch that goes on (Q-REPO-85320). Two files of 256 KiB, 3.5 s |
 | integration | [mirror_test.go](../../test/integration/proxy/mirror_test.go), [mirror_host_test.go](../../test/integration/proxy/mirror_host_test.go) | R-REPO-054, R-REPO-055, R-REPO-057 against the real engine, the object store and Valkey: see [mirror.md](mirror.md#tests) |
 | unit | [fillrefused_test.go](../../internal/proxy/fillrefused_test.go) | `FillRefused` counts per endpoint (R-EP-019) |
 | unit | [streamed_gate_test.go](../../internal/proxy/streamed_gate_test.go) | R-MAL-013, Q-REPO-726: a streamed fill whose address fixes no digest asks `BodyGate` once before its tail; a refusal leaves the client without the last 64 KiB and the body stored |
@@ -982,7 +992,7 @@ wrapper. Not tested here: the criteria with a `sourceNetwork` on two pods (R-REP
   the recorded map only after `Client.Allowed` accepted its host, and no client path can choose a host (R-REPO-043).
 - The URL builder encodes every canonical segment again and refuses `.` and `..`: a client that sent `%252e%252e` cannot make Quader request `..`
   with the upstream credentials.
-- A value read from Valkey (a negative entry, a lock) can only make a request answer 404 or wait at most `proxy.fetch_wait_timeout_seconds`;
+- A value read from Valkey (a negative entry, a lock) can only make a request answer 404 or wait: at most `proxy.fetch_wait_timeout_seconds`, or for an artifact while the lock carries a holder's mark;
   the probe of a shadowing check reads neither (R-ARCH-030).
 - A refused fill (`populate_not_permitted`, an endpoint without `cache_fill`) writes no negative entry and sends no request.
 - A lost item is filled again only by a request that may fill the cache, through the same checks as a miss (populate check, vulnerability

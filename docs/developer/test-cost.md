@@ -9024,3 +9024,16 @@ Measured on the development machine (`darwin/arm64`) under the race detector, wi
 | Unit, `internal/formats/rpm` | `TestR_RPM_029_ACutFileIsKeptForCallersOfOneFillRight`, `TestR_RPM_019_TheFillRightOfARootIsDecidedOnItsRepomd` | 0.06 s together | three packages of a few hundred bytes | none measurable |
 
 No integration, client or end-to-end case. With 25 formats nothing grows: the join is the host's, and a format tests nothing of it.
+
+## 475. What a second replica's following of a fetch adds (SRF-RANGEOTHERREPLICA-1, 2026-12-29)
+
+A replica whose fetch outlasts the wait of another says so on its flight lock, and the other follows it (repositories-and-proxy.md
+Q-REPO-85320). Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/proxy` | three tests of `beside_test.go`, on a clock and a timer of the test | 0.2 s in all | at most 80 KiB a body | none measurable |
+| Unit, `internal/cluster/kv` | one test of `valkey_flight_test.go`, on the manual clock | 0.1 s | none | none measurable |
+| Integration, `proxy` | one test of `largefiles_test.go`: two replicas, a wait bound of 1 s | 3.5 s | two files of 256 KiB, one fetched twice | `integration (proxy)` that much |
+
+No client and no end-to-end case. With 25 formats nothing grows: the engine is tested once.

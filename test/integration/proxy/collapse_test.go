@@ -114,7 +114,7 @@ func burst(n int, reps []*replica, rem proxy.Remote, path string, mutate ...func
 func bypasses(reps ...*replica) string {
 	var parts []string
 	for _, r := range reps {
-		for _, reason := range []string{"valkey_unavailable", "wait_timeout", "draining"} {
+		for _, reason := range []string{"valkey_unavailable", "wait_timeout", "draining", "holder_long"} {
 			if n := r.metric("quader_flight_lock_bypass_total", "reason", reason); n > 0 {
 				parts = append(parts, fmt.Sprintf("%s bypassed for %s %v times", r.name, reason, n))
 			}

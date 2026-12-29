@@ -23318,10 +23318,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-425 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+426 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 425 questions</summary>
+<summary>Q-REPO: 426 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23750,6 +23750,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-77070](spec/repositories-and-proxy.md#q-repo-77070--the-contact-address-is-a-setting-of-the-installation-and-goes-only-to-a-registry-that-asks) | The contact address is a setting of the installation, and goes only to a registry that asks | Decided by the development agent on 2026-12-28 | (A1) and (B1). | [ADR-943](#adr-943--a-formats-preset-says-that-its-provider-asks-every-client-for-a-contact) |
 | [Q-REPO-77140](spec/repositories-and-proxy.md#q-repo-77140--a-staged-file-is-read-from-a-window-of-the-spool-and-from-the-stored-file-where-the-fetch-passed-the-reader) | A staged file is read from a window of the spool, and from the stored file where the fetch passed the reader | Decided by the development agent on 2026-12-28 | (a) A bounded window of the spool beside the staging, and the stored file for what it no longer holds; (a) A bounded window of the spool beside the staging, and the stored file for what it no longer holds | — |
 | [Q-REPO-77150](spec/repositories-and-proxy.md#q-repo-77150--the-window-of-a-staged-file-holds-its-newest-256-mib-and-gives-way-where-the-spool-is-short) | The window of a staged file holds its newest 256 MiB, and gives way where the spool is short | Decided by the development agent on 2026-12-28 | (a) of each table: 256 MiB until the file is stored, given back to a body that finds no room, and to a caller's own body by that caller alone. | — |
+| [Q-REPO-85320](spec/repositories-and-proxy.md#q-repo-85320--the-holder-of-a-flight-says-when-its-fetch-outlasts-the-wait-and-a-waiter-follows-it) | The holder of a flight says when its fetch outlasts the wait, and a waiter follows it | Decided by the development agent on 2026-12-29 | (e), and (a) of each other table. | [ADR-153](#adr-153--quader-is-cut-into-task-areas-roles-of-one-binary-network-seams-only-at-trust-or-load-boundaries) |
 
 </details>
 

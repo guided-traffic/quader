@@ -67,7 +67,7 @@ func newMetrics(reg prometheus.Registerer) *metrics {
 		}, []string{"repo"}),
 		bypass: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "quader_flight_lock_bypass_total",
-			Help: "Fetches that went ahead without the cross-replica lock.",
+			Help: "Fetches that went ahead without the cross-replica lock; holder_long: beside another replica's, which said that it goes on, for a client that asks for the whole file.",
 		}, []string{"reason"}),
 		queueWait: prometheus.NewHistogramVec(prometheus.HistogramOpts{
 			Name:    "quader_remote_fetch_queue_wait_seconds",
@@ -140,7 +140,7 @@ func newMetrics(reg prometheus.Registerer) *metrics {
 		reg.MustRegister(m.takeovers, m.takeoverLost, m.stagedContinued, m.stagedRestarted, m.stagedResumedBytes, m.stagedWindow, m.lookups, m.upstreamReqs, m.upstreamDur, m.upstreamUp, m.collapsed, m.sourceNet,
 			m.bypass, m.queueWait, m.slotRefusals, m.paced, m.paceWait, m.integrity, m.egressDenied, m.fillRefused, m.tokens, m.stagedBytes, m.stagedRefuse)
 	}
-	for _, r := range []string{bypassValkey, bypassWaitTimeout, bypassDraining} {
+	for _, r := range []string{bypassValkey, bypassWaitTimeout, bypassDraining, bypassHolderLong} {
 		m.bypass.WithLabelValues(r) // visible from the first scrape
 	}
 	for _, r := range []string{stagedFullReplica, stagedFullCaller, stagedTooLarge} {

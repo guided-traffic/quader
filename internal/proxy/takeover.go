@@ -110,7 +110,7 @@ func (e *Engine) takeOver(fl *flight, c client) {
 	held := c.held(fl.transfer.Load())
 	run := fl.bg.hold.run
 	if !e.slots.exchanging(run) {
-		shorten(fl) // the client waits for the commit (H-2927)
+		e.shorten(fl) // the client waits for the commit (H-2927)
 		return
 	}
 	limit, almost := e.almostDone(fl)
@@ -146,7 +146,7 @@ func (e *Engine) takeOver(fl *flight, c client) {
 	}
 	fl.takeover = w
 	fl.watched.Store(true)
-	shorten(fl)
+	e.shorten(fl)
 }
 
 // watch looks at the fetch the held clients of w wait for after d, and again as long as it moves. The caller holds fl.mu.
@@ -196,9 +196,13 @@ func (e *Engine) almostDone(fl *flight) (limit time.Duration, ok bool) {
 	return limit, ok && left <= limit
 }
 
-// shorten lets the lock of the flight expire soon after its holder's death.
-func shorten(fl *flight) {
-	if h := fl.lock.Load(); h != nil {
+// shorten lets the lock of the flight expire soon after its holder's death, and marks it.
+func (e *Engine) shorten(fl *flight) {
+	switch h := fl.lock.Load(); {
+	case h == nil:
+	case e.shortenHold != nil:
+		e.shortenHold(h, takeoverLockTTL)
+	default:
 		h.Shorten(takeoverLockTTL)
 	}
 }
@@ -208,6 +212,9 @@ func (e *Engine) endTakeover(fl *flight) {
 	fl.mu.Lock()
 	defer fl.mu.Unlock()
 	fl.ended = true
+	if fl.announce != nil {
+		fl.announce()
+	}
 	t := fl.takeover
 	if t == nil {
 		return
@@ -227,13 +234,16 @@ func (e *Engine) endTakeover(fl *flight) {
 
 // flightTakeover is a flight's part of the take-over of its background fetch.
 type flightTakeover struct {
-	// transfer is the body the flight's background fetch receives, nil before its answer; lock is the flight's cross-replica lock.
+	// transfer is the body the flight's fetch receives ([fetcher.measure]), nil before its answer; lock is the flight's cross-replica lock.
 	transfer atomic.Pointer[transfer]
 	lock     atomic.Pointer[kv.FlightHold]
 	// takeover is the wait of the clients that asked for the file, nil for none; ended says that the flight has its result. mu of the
 	// flight guards both.
 	takeover *takeover
 	ended    bool
+	// announce ends the timer that asks whether a client's fetch outlasts the wait of another replica ([Engine.announceLong]), nil for
+	// none; mu of the flight guards it.
+	announce func() bool
 	// watched says that a client of any replica waits for the fetch, which is then no fetch nobody asked for.
 	watched atomic.Bool
 }
@@ -265,9 +275,9 @@ type transfer struct {
 	staged, ranges bool
 }
 
-// newTransfer is the transfer of rest bytes whose request was sent at sent.
-func newTransfer(now func() time.Time, sent time.Time, size, rest int64, class string) *transfer {
-	m := mark{at: sent}
+// newTransfer is the transfer of rest bytes that begins to count at begun.
+func newTransfer(now func() time.Time, begun time.Time, size, rest int64, class string) *transfer {
+	m := mark{at: begun}
 	return &transfer{now: now, size: size, rest: rest, class: class, from: m, next: m}
 }
 
@@ -335,8 +345,19 @@ func (t *transfer) received() (int64, time.Time) {
 	return t.read, t.last
 }
 
-// left is how long the rest takes at the pace of the last window; ok is false when the length is unknown or nothing arrives.
+// left is [transfer.eta] of a rest that takes no longer than [takeoverGrace]; ok is false for any other.
 func (t *transfer) left() (d time.Duration, ok bool) {
+	if d, ok = t.eta(); d > takeoverGrace {
+		return 0, false
+	}
+	return d, ok
+}
+
+// longest bounds an estimate to what a duration can hold.
+const longest = 24 * time.Hour
+
+// eta is how long the rest takes at the pace of the last window; ok is false when the length is unknown or nothing arrived.
+func (t *transfer) eta() (d time.Duration, ok bool) {
 	now := t.now()
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -350,10 +371,7 @@ func (t *transfer) left() (d time.Duration, ok bool) {
 		return 0, false
 	}
 	span := max(now.Sub(t.from.at), paceFloor)
-	secs := span.Seconds() * float64(rest) / float64(got)
-	if secs > takeoverGrace.Seconds() { // also what a duration cannot hold
-		return 0, false
-	}
+	secs := min(span.Seconds()*float64(rest)/float64(got), longest.Seconds())
 	return time.Duration(secs * float64(time.Second)), true
 }
 
@@ -377,14 +395,20 @@ type settling struct {
 	perByte map[string]float64 // seconds a byte
 }
 
+// estimate is [settling.whole] for a wait of [takeoverGrace]: no more than what is above it for certain.
 func (s *settling) estimate(class string, size int64) time.Duration {
+	return min(s.whole(class, size), 2*takeoverGrace)
+}
+
+// whole is how long a file of the class and size takes to settle.
+func (s *settling) whole(class string, size int64) time.Duration {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	per, ok := s.perByte[class]
 	if !ok {
 		per = 1.0 / settlePace
 	}
-	return time.Duration(min(per*float64(size), takeoverGrace.Seconds()*2) * float64(time.Second))
+	return time.Duration(min(per*float64(size), longest.Seconds()) * float64(time.Second))
 }
 
 func (s *settling) learn(class string, size int64, d time.Duration) {
@@ -403,12 +427,16 @@ func (s *settling) learn(class string, size int64, d time.Duration) {
 	s.perByte[class] = per
 }
 
-// measure counts the artifact's body of a background fetch, where a client that asks for the file finds the progress; any other body is
-// left as it is.
+// measure counts the artifact's body of a background fetch, where a client that asks for the file finds the progress, and of a client's
+// fetch that holds the cross-replica lock, which says there whether it goes on ([Engine.announceLong]); any other body is left as it is.
 func (f *fetcher) measure(resp *http.Response) io.ReadCloser {
 	body, length := resp.Body, resp.ContentLength
-	if slotLeader(f.rq) == nil {
-		return body
+	begun, background := f.sentAt, slotLeader(f.rq) != nil
+	if !background {
+		if f.fl.lock.Load() == nil {
+			return body
+		}
+		begun = f.e.now() // the upstream's time to answer is no part of the pace: the mark it would set is never taken back
 	}
 	class, stages := f.rq.Remote.Repo.Format, f.stages(length)
 	if stages {
@@ -418,15 +446,18 @@ func (f *fetcher) measure(resp *http.Response) io.ReadCloser {
 	if length >= 0 {
 		rest -= f.res.from
 	}
-	f.transfer = newTransfer(f.e.now, f.sentAt, length, rest, class)
+	f.transfer = newTransfer(f.e.now, begun, length, rest, class)
 	f.transfer.stages = stages
 	f.transfer.staged = f.res.continuing()
 	f.transfer.ranges = f.res.continuing() || strings.EqualFold(resp.Header.Get("Accept-Ranges"), "bytes")
 	f.fl.transfer.Store(f.transfer)
+	if !background && rest >= 0 {
+		f.e.announceLong(f.fl, f.transfer)
+	}
 	return measuredBody{ReadCloser: body, t: f.transfer}
 }
 
-// settled records how long the stored file of a background fetch took from its last byte to now.
+// settled records how long the stored file of a measured fetch took from its last byte to now.
 func (f *fetcher) settled() {
 	if _, last := f.transfer.received(); !last.IsZero() {
 		f.e.settling.learn(f.transfer.class, f.transfer.size, f.e.now().Sub(last))

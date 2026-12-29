@@ -6703,7 +6703,7 @@ type FlightLock interface {
 func (h *FlightHold) Release(ctx context.Context, o Outcome, traceparent string) error
 
 // Shorten gives the lock the expiry ttl from now on, never a longer one; only the first call counts.
-// The token is marked with it, which FlightLock.Watched reads.
+// The token is marked with it, which FlightLock.Watched reads, whoever holds the lock.
 func (h *FlightHold) Shorten(ttl time.Duration)
 
 // Lost reports that an extension found the key gone or owned by another token.
@@ -6720,7 +6720,8 @@ func (h *FlightHold) Lost() bool
   owned by another token, the holder carries on, because its fetch stays correct. It stops
   extending, counts `quader_flight_lock_lost_total`, and never deletes the other holder's key. A holder that lets a client wait for
   it shortens the TTL to 1 s, renewed every third of it (`Shorten`; [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-732),
-  and marks its token with `.watched`, which tells the waiter that its holder knows of it (`Watched`, Q-REPO-734).
+  and marks its token with `.watched`, which tells the waiter that its holder knows of it (`Watched`, Q-REPO-734). A client's fetch that
+  outlasts the wait bound does the same unasked (Q-REPO-85320).
 - **Release.** After the entry has committed, after an upstream `404` or `410` has been recorded
   as a negative entry, or after the fetch has failed, the hold runs `DELIFEQ <key> <token>` and then
   `PUBLISH quader:<ks>:fill:v1:<f> <stored|failed>`, in that order, so a woken waiter finds the lock gone. A recorded
@@ -6737,7 +6738,7 @@ func (h *FlightHold) Lost() bool
   waits for the outcome, for `proxy.lock_poll_interval_ms` (after which it checks the key again), for
   the re-subscription of the Pub/Sub connection after a primary change or a broken connection
   (R-ARCH-031; the key is checked again then too), or for its context deadline
-  (`proxy.fetch_wait_timeout_seconds`). The waiters of one flight on a replica share one subscription,
+  (`proxy.fetch_wait_timeout_seconds`; what a waiter does with a marked lock is R-REPO-026 step 4). The waiters of one flight on a replica share one subscription,
   so 50 waiters cost one `SUBSCRIBE`. When `Wait` returns, the caller
   repeats the proxy's checks (the entry, the circuit and the negative entry;
   [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-026 step 4) and answers from them,
@@ -6754,6 +6755,7 @@ func (h *FlightHold) Lost() bool
   - `valkey_unavailable`: above;
   - `wait_timeout`: the wait bound `proxy.fetch_wait_timeout_seconds` ended without a valid entry,
     and the proxy fetches without the lock (R-REPO-026 step 4);
+  - `holder_long`: the holder's mark says that its fetch goes on, and a client asks for the whole artifact (R-REPO-026 step 4);
   - `draining`: the replica is shutting down and no other replica holds the flight.
 - **Draining.** A replica whose readiness is `draining` never calls `FlightLock.Acquire`, so it
   leads no new cross-replica flight (R-ARCH-024 shutdown step 1). It may still call `Wait` and join
@@ -22910,7 +22912,8 @@ An attacker who can write under the prefix can:
   entry's checked lifetime ends (`notFoundTtlSeconds`, 30 minutes by default) or an invalidation
   covers it. Repeated writes keep it hidden;
 - hold flight locks, so that collapsed requests wait up to `proxy.fetch_wait_timeout_seconds`
-  before the proxy goes on without the lock. For expired metadata the client is served the stale
+  before the proxy goes on without the lock. Where the value carries a holder's mark, a request for a whole artifact fetches at once and
+  any other request for an artifact waits as long as the lock stands. For expired metadata the client is served the stale
   copy meanwhile, and the refresh follows without the lock, so a held lock cannot keep a document
   stale beyond `proxy.fetch_wait_timeout_seconds`
   ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-026 step 4);
