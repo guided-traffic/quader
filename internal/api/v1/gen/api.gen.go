@@ -15731,11 +15731,13 @@ type ApkIndexUnit struct {
 // remote repository's; a setting that does not apply to the class of the repository answers 422 with the reason `not_for_kind`. The
 // repository document reads back the read-only `upstreamKeyList` beside the keys.
 type ApkSettings struct {
-	// Mirror Remote (R-APK-017, Q-APK-41). What a mirror of an apk tree keeps; present in both modes and effective in mode `mirror`.
+	// Mirror Remote (R-APK-017, Q-APK-41). The directories of the apk tree a mirror keeps, present and read in both modes.
 	Mirror *struct {
-		// Directories The architecture directories whose packages a mirror keeps, such as `v3.25/main/x86_64`: their indexes are read on
-		// every pass and each package they list is planned. Without them a mirror keeps the packages its include patterns name
-		// exactly.
+		// Directories The architecture directories the remote names, such as `v3.25/main/x86_64`. A mirror keeps their packages: their
+		// indexes are read on every pass and each package they list is planned. The upstream lookup reads them, and the first
+		// upload of a package name beside the remote is compared with their indexes, in both modes. Without them a mirror
+		// keeps the packages its include patterns name exactly, and the lookup and the comparison read the preset's
+		// directories.
 		Directories *[]string `json:"directories,omitempty"`
 	} `json:"mirror,omitempty"`
 

@@ -2090,17 +2090,20 @@ A scope R has not read yet enqueues its fill through the background path, and th
 with a package document waits for its one probe. A scope still unread after that, and a failing answer, is undetermined with
 `Retry-After: 10`. The question says whether R is offline (step 3,
 [Q-ARCH-1470](architecture.md#q-arch-1470--a-name-servers-question-says-whether-the-remote-is-offline)): a scope of which an offline R
-stores no index is "not served" and queues no fill. Debian and RPM keep a stored index that is not parsed yet undetermined until its
-parse, which needs no upstream ([formats/debian.md](formats/debian.md) Q-DEB-300, [formats/rpm.md](formats/rpm.md) Q-RPM-200).
+stores no index is "not served" and queues no fill. It carries R's own format settings and its upstream's address
+([ADR-946](../decisions.md#adr-946--a-name-servers-question-carries-the-remotes-own-settings-and-its-upstreams-address)), from which
+apk reads the directories R names. Debian and RPM keep a stored index that is not parsed yet undetermined until its parse, which needs no
+upstream ([formats/debian.md](formats/debian.md) Q-DEB-300, [formats/rpm.md](formats/rpm.md) Q-RPM-200).
 
 A format whose indexes stand beside the packages, one set per directory, names the sets a publish has to have read and of which R stores
 none (`NameIndexer`, [ADR-945](../decisions.md#adr-945--a-name-server-names-every-index-set-a-publish-has-to-have-read), which amends
-ADR-940): apk the set of the published path's directory, Conda those of `noarch`, of the platforms Quader knows and of the published path's
-subdir. The check asks the upstream for each such set itself, within the same 10 s and four sets at a time: step 5's probe of each index of
-the set in turn, which names no package, stores nothing and reads no negative entry; the first that is there is fetched and stored through R
-as the system's fill, with R's verification, bounds and charges. Then the rows are read once more, and they decide. A set of which the
-upstream has no index adds nothing to compare; the replica that asked remembers it for R's `notFoundTtlSeconds`, in its own memory and for
-R's configuration as it stands, and first publishes that need the same set at the same time share its requests
+ADR-940): apk the sets of the published path's directory and of the directories R names (R-APK-019), Conda those of `noarch`, of the
+platforms Quader knows and of the published path's subdir. The check asks the upstream for each such set itself, within the same 10 s and
+four sets at a time: step 5's probe of each index of the set in turn, which names no package, stores nothing and reads no negative entry;
+the first that is there is fetched and stored through R as the system's fill, with R's verification, bounds and charges. Then the rows are
+read once more, and they decide. A set of which the upstream has no index adds nothing to compare; the replica that asked remembers it for
+R's `notFoundTtlSeconds`, in its own memory and for R's configuration as it stands, and first publishes that need the same set at the same
+time share its requests
 ([Q-REPO-8170](#q-repo-8170--the-check-asks-for-a-directorys-indexes-once-shares-the-requests-and-remembers-a-directory-the-upstream-lacks)).
 "Not served" is answered only on a reading that stayed the same: the sets a format names are read before its rows and, where the answer
 rests on them, once more after the rows; where the two differ, sets and rows are read once more, and a second difference is undetermined.

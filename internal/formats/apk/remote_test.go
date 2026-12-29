@@ -391,70 +391,80 @@ func TestR_APK_017_TheConnectionTestVerifiesTheProbesIndex(t *testing.T) {
 	}
 }
 
-// TestR_APK_019_AnUploadsDirectoryWithoutAStoredIndexIsUnread: the shadowing check of an upload leaves a name open while the remote stores
-// no index of the upload's directory, and names the directory's indexes, one set, to ask for; any one of them settles it and is asked for
-// no more, as do an offline remote and a question that names no path; a stored name is served (R-APK-019, R-REPO-048). Milliseconds, two
-// rows.
-func TestR_APK_019_AnUploadsDirectoryWithoutAStoredIndexIsUnread(t *testing.T) {
-	h, ra := newHost(t), remoteAdapter{}
-	upload := testDir + "/mine-1.0-r0.apk"
-	ask := func(q formats.NameQuery) (served, known bool) {
+// TestR_APK_019_AFirstPublishHasTheNamedDirectoriesRead: a name's first publish has to have read the upload's own directory and those the
+// remote names (apk.mirror.directories, else its preset's, else Alpine's), whichever directory it goes to: NameIndexes names the indexes of
+// each of which the remote stores none, the name is open until then and served once any stored index lists it. An offline remote and a
+// question without a path ask for none (R-APK-019, R-REPO-048, Q-APK-8190). Milliseconds, a few rows in memory.
+func TestR_APK_019_AFirstPublishHasTheNamedDirectoriesRead(t *testing.T) {
+	const (
+		own             = "acme/tools/x86_64"
+		upload          = own + "/mine-1.0-r0.apk"
+		main, community = "latest-stable/main/x86_64", "latest-stable/community/x86_64"
+		alpine, other   = "https://cdn.alpinelinux.org/", "https://apk.example.org/"
+	)
+	ra := remoteAdapter{}
+	store := func(t *testing.T, h *formattest.Host, dir, file string) {
 		t.Helper()
-		q.Remote = formats.RepoRef{ID: 1}
-		served, known, err := ra.ServesName(context.Background(), h, q)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return served, known
-	}
-	unread := func(q formats.NameQuery) [][]formats.Path {
-		t.Helper()
-		q.Remote = formats.RepoRef{ID: 1}
-		sets, err := ra.NameIndexes(context.Background(), h, q)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return sets
-	}
-	store := func(dir, file string) {
-		t.Helper()
-		if err := twinOf(h).PutRemoteIndex(context.Background(), nil, 1, rows.RemoteIndex{Path: dir + "/" + file, Dir: dir},
+		if err := twinOf(h).PutRemoteIndex(t.Context(), nil, 1, rows.RemoteIndex{Path: dir + "/" + file, Dir: dir},
 			[]rows.RemoteEntry{{IndexPath: dir + "/" + file, Dir: dir, Name: "libfoo", Version: "1.0-r0"}}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	store("another/x86_64", IndexV2)
+	// check asks for q's unread directories and for its name, which is known exactly when none is unread, or as known says.
+	check := func(t *testing.T, h *formattest.Host, q formats.NameQuery, known bool, dirs ...string) {
+		t.Helper()
+		q.Remote = formats.RepoRef{ID: 1}
+		var want [][]formats.Path
+		for _, d := range dirs {
+			want = append(want, []formats.Path{{Path: d + "/" + IndexV2}, {Path: d + "/" + IndexV3}, {Path: d + "/" + IndexOpenWrt}})
+		}
+		got, err := ra.NameIndexes(t.Context(), h, q)
+		if err != nil || !slices.EqualFunc(got, want, slices.Equal) {
+			t.Errorf("the unread indexes: %v %v, want %v", got, err, want)
+		}
+		if q.Name == "" {
+			q.Name = "mine"
+		}
+		if served, is, err := ra.ServesName(t.Context(), h, q); err != nil || served || is != known {
+			t.Errorf("served %v, known %v, %v; want not served, known %v", served, is, err, known)
+		}
+	}
+	two := json.RawMessage(`{"mirror":{"directories":["v3.25/main/aarch64","edge/testing/x86_64"]}}`)
+	openwrt := []string{
+		own, "releases/25.12.6/packages/x86_64/base", "releases/25.12.6/packages/x86_64/luci", "releases/25.12.6/packages/x86_64/packages",
+		"releases/25.12.6/packages/x86_64/routing", "releases/25.12.6/packages/x86_64/telephony", "releases/25.12.6/packages/x86_64/video",
+		"releases/25.12.6/targets/x86/64/packages",
+	}
 	for what, c := range map[string]struct {
-		q             formats.NameQuery
-		served, known bool
+		q     formats.NameQuery
+		known bool
+		dirs  []string
 	}{
-		"a directory without an index":       {formats.NameQuery{Name: "mine", Path: upload}, false, false},
-		"a name another directory lists":     {formats.NameQuery{Name: "libfoo", Path: upload}, true, true},
-		"a remote that is offline":           {formats.NameQuery{Name: "mine", Path: upload, Offline: true}, false, true},
-		"a configuration change, of no path": {formats.NameQuery{Name: "mine"}, false, true},
+		"the preset's directories":           {formats.NameQuery{Upstream: alpine, Path: upload}, false, []string{own, main, community}},
+		"the remote's own list":              {formats.NameQuery{Upstream: alpine, RemoteSettings: two, Path: upload}, false, []string{own, "v3.25/main/aarch64", "edge/testing/x86_64"}},
+		"OpenWrt's feeds":                    {formats.NameQuery{Upstream: "https://downloads.openwrt.org/", Path: upload}, false, openwrt},
+		"an address of no preset":            {formats.NameQuery{Upstream: other, Path: upload}, false, []string{own, main, community}},
+		"a question that names no address":   {formats.NameQuery{Path: upload}, false, []string{own, main, community}},
+		"an upload into a named directory":   {formats.NameQuery{Upstream: alpine, Path: community + "/mine-1.0-r0.apk"}, false, []string{community, main}},
+		"a remote that is offline":           {formats.NameQuery{Upstream: alpine, Path: upload, Offline: true}, true, nil},
+		"a configuration change, of no path": {formats.NameQuery{Upstream: alpine}, true, nil},
+		"a path that is no package file's":   {formats.NameQuery{Upstream: alpine, Path: "-/keys/a.rsa.pub"}, false, nil},
 	} {
-		if served, known := ask(c.q); served != c.served || known != c.known {
-			t.Errorf("%s: served %v, known %v; want %v, %v", what, served, known, c.served, c.known)
+		t.Run(what, func(t *testing.T) { check(t, newHost(t), c.q, c.known, c.dirs...) })
+	}
+	t.Run("a stored index settles its directory", func(t *testing.T) {
+		h, q := newHost(t), formats.NameQuery{Upstream: alpine, Path: upload}
+		store(t, h, main, IndexV3)
+		check(t, h, q, false, own, community)
+		listed := q
+		listed.Remote, listed.Name = formats.RepoRef{ID: 1}, "libfoo"
+		if served, known, err := ra.ServesName(t.Context(), h, listed); err != nil || !served || !known {
+			t.Errorf("a name another directory lists: served %v, known %v, %v; want served", served, known, err)
 		}
-	}
-	want := []formats.Path{{Path: testDir + "/" + IndexV2}, {Path: testDir + "/" + IndexV3}, {Path: testDir + "/" + IndexOpenWrt}}
-	if got := unread(formats.NameQuery{Name: "mine", Path: upload}); len(got) != 1 || !slices.Equal(got[0], want) {
-		t.Errorf("the unread indexes of %s: %v, want the set %v", upload, got, want)
-	}
-	for what, q := range map[string]formats.NameQuery{
-		"a key": {Path: "-/keys/a.rsa.pub"}, "no path": {}, "an offline remote": {Path: upload, Offline: true},
-	} {
-		if got := unread(q); len(got) != 0 {
-			t.Errorf("the unread indexes of %s: %v, want none", what, got)
-		}
-	}
-	store(testDir, IndexV3)
-	if got := unread(formats.NameQuery{Name: "mine", Path: upload}); len(got) != 0 {
-		t.Errorf("with one index of the directory stored: %v, want none", got)
-	}
-	if served, known := ask(formats.NameQuery{Name: "mine", Path: upload}); served || !known {
-		t.Errorf("with one index of the directory stored: served %v, known %v; want not served and known", served, known)
-	}
+		store(t, h, community, IndexV2)
+		store(t, h, own, IndexOpenWrt)
+		check(t, h, q, true)
+	})
 }
 
 // TestR_APK_019_TheShadowingCheckReadsWhatARemoteMemberHolds: a first publish's shadowing check (R-REPO-048) finds a name a remote

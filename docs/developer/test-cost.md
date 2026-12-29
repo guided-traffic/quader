@@ -9112,3 +9112,19 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `condavirtual` | one subtest of `TestR_CONDA_017_AVirtualRepositoryTakesEachNameFromOneMember`, beside a remote of its own: three uploads | 0.2 s | two packages of under a kilobyte | `integration`: under 1 s |
 
 No client and no end-to-end case. With 25 formats nothing grows: the host is tested once with a format of the test's own.
+
+## 482. What comparing a first Alpine upload with the named directories adds (SRF-APKSHADOWDIR-1, 2026-12-29)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/apk` | `TestR_APK_019_AFirstPublishHasTheNamedDirectoriesRead`, ten cases (in place of `TestR_APK_019_AnUploadsDirectoryWithoutAStoredIndexIsUnread`) | under 0.01 s | a few rows in memory | none measurable |
+| Unit, `internal/formathost` | `TestR_REPO_048_TheQuestionCarriesTheRemotesSettingsAndUpstream` | under 0.01 s | none | none measurable |
+| Integration, `apkvirtual` | the subtest of a first upload, one step rewritten: four uploads and two changes of a setting | 0.4 s | six packages of about 600 bytes | `integration`: under 1 s |
+
+Measured once, no test: the first upload beside a new remote whose named directories list 28,500 packages (1.7 MB, served on the same machine)
+took 1.4 s, and the next one sent no request.
+
+No client and no end-to-end case. With 25 formats nothing grows: the two fields of the question are tested once in the host, and a format
+that reads them adds one unit case.

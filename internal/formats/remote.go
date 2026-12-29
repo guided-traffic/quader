@@ -504,17 +504,20 @@ type NameIndexer interface {
 	NameIndexes(ctx context.Context, h Host, q NameQuery) ([][]Path, error)
 }
 
-// NameQuery names the remote member, the virtual repository through which it would serve the name (its reference and its format
-// settings, from which the format reads the suites, components and architectures it serves) and the normalized name. Offline says that
-// the remote may not contact its upstream now: its offline mode or the global switch (R-REPO-030, R-REPO-031). Path is the path the
-// publish stores, "" for a question without one: a configuration change, a copy.
+// NameQuery names the remote member, with its format settings and its upstream's address (remote.url), from which a format reads the
+// directories the remote names (apk, formats/alpine.md R-APK-019), the virtual repository through which it would serve the name (its
+// reference and its format settings, from which the format reads the suites, components and architectures it serves) and the normalized
+// name. Offline says that the remote may not contact its upstream now: its offline mode or the global switch (R-REPO-030, R-REPO-031).
+// Path is the path the publish stores, "" for a question without one: a configuration change, a copy.
 type NameQuery struct {
-	Remote      RepoRef
-	Via         RepoRef
-	ViaSettings json.RawMessage
-	Name        string
-	Offline     bool
-	Path        string
+	Remote         RepoRef
+	RemoteSettings json.RawMessage
+	Upstream       string
+	Via            RepoRef
+	ViaSettings    json.RawMessage
+	Name           string
+	Offline        bool
+	Path           string
 }
 
 // FolderDocument is the optional interface of a [RemoteAdapter] whose package document is the folder of the version entries below it

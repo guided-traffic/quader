@@ -112,7 +112,7 @@ Read-Only:
 
 Read-Only:
 
-- `mirror` (Attributes) Remote (R-APK-017, Q-APK-41). What a mirror of an apk tree keeps; present in both modes and effective in mode `mirror`. (see [below for nested schema](#nestedatt--repository--apk--mirror))
+- `mirror` (Attributes) Remote (R-APK-017, Q-APK-41). The directories of the apk tree a mirror keeps, present and read in both modes. (see [below for nested schema](#nestedatt--repository--apk--mirror))
 - `upstream_keys` (String) Remote, required (Q-APK-8). The public keys the upstream signs its indexes with, as PEM (`PUBLIC KEY` or `RSA PUBLIC KEY`): 1 to 32 RSA keys of 2048 bits or more or ECDSA P-256 keys. The remote stores an index only when one of them verifies it, and a change of them verifies the stored indexes again (R-APK-016). A block that does not parse or holds anything but such a public key answers 422 `invalid_value` with the reason, `weak_key` for a shorter RSA key. A create from a preset's URL takes the preset's keys.
 
 <a id="nestedatt--repository--apk--mirror"></a>
@@ -120,7 +120,7 @@ Read-Only:
 
 Read-Only:
 
-- `directories` (List of String) The architecture directories whose packages a mirror keeps, such as `v3.25/main/x86_64`: their indexes are read on every pass and each package they list is planned. Without them a mirror keeps the packages its include patterns name exactly.
+- `directories` (List of String) The architecture directories the remote names, such as `v3.25/main/x86_64`. A mirror keeps their packages: their indexes are read on every pass and each package they list is planned. The upstream lookup reads them, and the first upload of a package name beside the remote is compared with their indexes, in both modes. Without them a mirror keeps the packages its include patterns name exactly, and the lookup and the comparison read the preset's directories.
 
 
 

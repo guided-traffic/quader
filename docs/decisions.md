@@ -17728,6 +17728,28 @@ every index, and an entry marked gone counts there as stored while the format's 
 **Spec:** [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-048; [formats/alpine.md](spec/formats/alpine.md) R-APK-019;
 [formats/conda.md](spec/formats/conda.md) R-CONDA-016; [architecture.md](spec/architecture.md) R-ARCH-008.
 
+### ADR-946 · A name server's question carries the remote's own settings and its upstream's address
+
+**Status:** Decided by the development agent on 2026-12-29, building package SRF-APKSHADOWDIR-1
+([Q-APK-8190](spec/formats/alpine.md#q-apk-8190--a-names-first-publish-has-the-directories-the-remote-names-and-its-own-read));
+it stands until the owner objects. An addition: `ContractVersion` stays 40.
+
+**Context.** `formats.NameQuery` named the remote by its reference alone. A format whose remote names directories in its settings, or by the
+preset of its address, could not read them in the shadowing check.
+
+**Decision.** `NameQuery` gains `RemoteSettings`, the remote's member of its format in its stored document, as `ViaSettings` is the virtual
+repository's, and `Upstream`, its `remote.url`, which holds no user information. `formathost`'s name servers set both from the exposure's
+remote.
+
+**Consequences.** apk reads `apk.mirror.directories` and its preset from them; no other format reads either field. A question built by hand
+gets the format's default. `internal/formats/testdata/contract.txt` records the fields.
+
+**Alternatives considered.** The format's data port reads the repository's document: a format's port on the platform's table. The host
+computes the directories: a format's presets and layout in `formathost`.
+
+**Spec:** [formats/alpine.md](spec/formats/alpine.md) R-APK-019; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-048;
+[architecture.md](spec/architecture.md) R-ARCH-008.
+
 ## Decisions by the development agent
 
 This index lists every decided question: one row for each block `### Q-<AREA>-<n> · <title>` on the
@@ -18293,10 +18315,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-APK
 
-97 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
+98 questions on [spec/formats/alpine.md](spec/formats/alpine.md).
 
 <details>
-<summary>Q-APK: 97 questions</summary>
+<summary>Q-APK: 98 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18383,6 +18405,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-APK-4662](spec/formats/alpine.md#q-apk-4662--the-reader-of-apkindextargz-holds-the-rules-of-the-shared-tar-reader) | The reader of `APKINDEX.tar.gz` holds the rules of the shared tar reader | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-APK-4663](spec/formats/alpine.md#q-apk-4663--the-names-in-a-v2-packages-data-member-are-not-checked) | The names in a v2 package's data member are not checked | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-APK-8170](spec/formats/alpine.md#q-apk-8170--an-entry-of-an-upstreams-index-that-does-not-read-costs-only-itself) | An entry of an upstream's index that does not read costs only itself | Decided by the development agent on 2026-12-26 | (a). | — |
+| [Q-APK-8190](spec/formats/alpine.md#q-apk-8190--a-names-first-publish-has-the-directories-the-remote-names-and-its-own-read) | A name's first publish has the directories the remote names and its own read | Decided by the development agent on 2026-12-29 | (a). | [ADR-946](#adr-946--a-name-servers-question-carries-the-remotes-own-settings-and-its-upstreams-address) |
 | [Q-APK-11840](spec/formats/alpine.md#q-apk-11840--a-directory-names-a-release-only-where-alpines-data-has-an-entry-of-its-branch) | A directory names a release only where Alpine's data has an entry of its branch | Decided by the development agent on 2026-12-26 | (b). | — |
 | [Q-APK-11880](spec/formats/alpine.md#q-apk-11880--a-package-whose-index-row-names-no-origin-is-judged-by-its-stored-file-before-the-first-byte) | A package whose index row names no origin is judged by its stored file before the first byte | Decided by the development agent on 2026-12-26 | (a). | — |
 | [Q-APK-16630](spec/formats/alpine.md#q-apk-16630--an-index-is-read-by-its-sizes-whoever-wrote-it) | An index is read by its sizes, whoever wrote it | Decided by the development agent on 2026-12-26 | (a). | — |

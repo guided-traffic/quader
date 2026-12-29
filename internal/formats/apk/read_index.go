@@ -2,6 +2,8 @@ package apk
 
 import (
 	"context"
+	"encoding/json"
+	"net/url"
 	"path"
 	"slices"
 	"strings"
@@ -98,11 +100,15 @@ func presetIndexDirs(id string) []string {
 	return nil
 }
 
-// namedDirs are the directories the remote names, in the order a lookup reads them (Q-CUR-298, Q-CUR-301): apk.mirror.directories, the
-// person's choice, else its preset's, else Alpine's.
-func namedDirs(u discover.Upstream) []string {
+// namedDirs are the directories the remote of u names.
+func namedDirs(u discover.Upstream) []string { return namedDirsOf(u.Settings(), u.Base()) }
+
+// namedDirsOf are the directories a remote with the apk settings and the upstream base names, in the order a lookup reads them (Q-CUR-298,
+// Q-CUR-301): apk.mirror.directories, the person's choice, else its preset's, else Alpine's. The lookup and the check of a name's first
+// publish (checkedDirs) read this one list.
+func namedDirsOf(settings json.RawMessage, base *url.URL) []string {
 	var dirs []string
-	for _, d := range SettingsOf(u.Settings()).MirrorDirectories {
+	for _, d := range SettingsOf(settings).MirrorDirectories {
 		if s, ok := (remoteAdapter{}).IndexLevel([]string{d}); ok && !slices.Contains(dirs, s) {
 			dirs = append(dirs, s)
 		}
@@ -111,7 +117,7 @@ func namedDirs(u discover.Upstream) []string {
 		return dirs
 	}
 	for _, p := range upstreamPresets() {
-		if named := presetIndexDirs(p.ID); len(named) > 0 && discover.SameUpstream(u.Base(), p.URL) {
+		if named := presetIndexDirs(p.ID); len(named) > 0 && discover.SameUpstream(base, p.URL) {
 			return named
 		}
 	}

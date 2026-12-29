@@ -267,9 +267,9 @@ func TestR_APK_018_R_APK_019_AVirtualRepositoryMergesSignsAndServesItsMembers(t 
 		}
 	})
 
-	t.Run("R-APK-019 R-REPO-048 a first upload is compared with the upstream's index of its directory", func(t *testing.T) {
+	t.Run("R-APK-019 R-REPO-048 a first upload is compared with the upstream's indexes of its directory and of those the remote names", func(t *testing.T) {
 		e := e.at(t)
-		const unread, absent = "edge/testing/x86_64", "acme/tools/x86_64"
+		const unread, named, absent = "edge/testing/x86_64", "edge/community/x86_64", "acme/tools/x86_64"
 		if err := e.stub.Add(apkstub.Package{Dir: unread, Name: "rare", Version: "1.0-r0"}, apktest.Package("rare", "1.0-r0", "x86_64"), false); err != nil {
 			t.Fatal(err)
 		}
@@ -288,12 +288,33 @@ func TestR_APK_018_R_APK_019_AVirtualRepositoryMergesSignsAndServesItsMembers(t 
 		if n := index(unread, "APKINDEX.tar.gz"); n != 2 || e.stub.Counts().Total() != 2 {
 			t.Errorf("%d requests for the index of %d in all, want its probe and its fetch, once for both uploads", n, e.stub.Counts().Total())
 		}
+		// The remote names a directory nobody read; an upload into one the upstream lacks is compared with it.
+		if err := e.stub.Add(apkstub.Package{Dir: named, Name: "gem", Version: "1.0-r0"}, apktest.Package("gem", "1.0-r0", "x86_64"), false); err != nil {
+			t.Fatal(err)
+		}
+		names := func(mirror any) {
+			t.Helper()
+			if a := e.st.Do(e.r, http.MethodPatch, "/api/v1/projects/"+project+"/repositories/"+remote, e.admin, map[string]any{"apk": map[string]any{"mirror": mirror}},
+				"Content-Type", "application/merge-patch+json", "If-Match", "*"); a.Status != http.StatusOK {
+				t.Fatalf("set the remote's directories to %v: %d %s", mirror, a.Status, a.Body)
+			}
+		}
+		names(map[string]any{"directories": []string{named}})
+		defer names(nil)
+		e.stub.ResetCounts()
+		if a := upload(absent, "gem"); a.Status != http.StatusForbidden || !strings.Contains(string(a.Body), "shadows_remote_package") {
+			t.Errorf("a name a directory the remote names lists: %d %s, want 403 shadows_remote_package", a.Status, a.Body)
+		}
+		if n := e.stub.Counts(); n.Total() != 5 || index(absent, "APKINDEX.tar.gz") != 1 || index(absent, "Packages.adb") != 1 ||
+			index(absent, "packages.adb") != 1 || index(named, "APKINDEX.tar.gz") != 2 {
+			t.Errorf("%+v, want one probe of each of the own directory's indexes, and the probe and the fetch of the named directory's", n.Entries)
+		}
 		e.stub.ResetCounts()
 		if a := upload(absent, "house-tools"); a.Status != http.StatusCreated {
-			t.Errorf("a name of a directory the upstream lacks: %d %s, want 201", a.Status, a.Body)
+			t.Errorf("a name neither directory lists: %d %s, want 201", a.Status, a.Body)
 		}
-		if n := e.stub.Counts(); n.Total() != 3 || index(absent, "APKINDEX.tar.gz") != 1 || index(absent, "Packages.adb") != 1 || index(absent, "packages.adb") != 1 {
-			t.Errorf("%+v, want one probe of each of the directory's indexes", n.Entries)
+		if n := e.stub.Counts(); n.Total() != 0 {
+			t.Errorf("%+v, want no request once the directories are settled", n.Entries)
 		}
 	})
 

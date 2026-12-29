@@ -521,3 +521,39 @@ func TestR_REPO_048_TheQuestionSaysWhetherTheRemoteIsOffline(t *testing.T) {
 		t.Errorf("offline %v, want %v (online, its own mode, the global switch)", s.offline, want)
 	}
 }
+
+// querySeen is a format's NameServer that records the questions it is asked.
+type querySeen struct{ asked []formats.NameQuery }
+
+func (s *querySeen) ServesName(_ context.Context, _ formats.Host, q formats.NameQuery) (served, known bool, err error) {
+	s.asked = append(s.asked, q)
+	return false, true, nil
+}
+
+// TestR_REPO_048_TheQuestionCarriesTheRemotesSettingsAndUpstream: the question to a format's NameServer carries the remote's own member of
+// its format and its upstream's address, from which a format reads the directories the remote names, and neither for a remote that has
+// none (R-REPO-048, ADR-946). Microseconds, no data.
+func TestR_REPO_048_TheQuestionCarriesTheRemotesSettingsAndUpstream(t *testing.T) {
+	const upstream, settings = "https://upstream.example.org/", `{"mirror":{"directories":["v3.25/main/x86_64"]}}`
+	configured, err := repository.Build(7, 1, qr("apk-remote"), repository.Remote, "apk", []byte(`{"remote":{"url":"`+upstream+`"},"apk":`+settings+`}`), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for what, c := range map[string]struct {
+		remote             repository.Repository
+		settings, upstream string
+	}{
+		"a remote with settings":      {configured, settings, upstream},
+		"a repository without either": {repository.Repository{Format: "apk", Class: repository.Remote}, "", ""},
+	} {
+		s := &querySeen{}
+		n := nameServers{of: func(formats.ID) formats.NameServer { return s }, wait: time.Second}
+		virt := repository.Repository{Format: "apk", Class: repository.Virtual, Config: []byte(`{"apk":{"of":"the virtual repository"}}`)}
+		if _, err := n.ServesName(t.Context(), virtual.Caller{}, virtual.Exposure{Virtual: virt, Remote: c.remote}, "mine", time.Time{}); err != nil {
+			t.Fatal(err)
+		}
+		if len(s.asked) != 1 || string(s.asked[0].RemoteSettings) != c.settings || s.asked[0].Upstream != c.upstream {
+			t.Errorf("%s: the questions %+v, want one with the settings %q and the upstream %q", what, s.asked, c.settings, c.upstream)
+		}
+	}
+}

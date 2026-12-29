@@ -29456,12 +29456,14 @@ export interface components {
             upstreamKeys?: string;
             /** @description Remote, read-only. The keys of `upstreamKeys` in their order, each with its algorithm, its size and its key id. */
             readonly upstreamKeyList?: components["schemas"]["UpstreamApkKey"][];
-            /** @description Remote (R-APK-017, Q-APK-41). What a mirror of an apk tree keeps; present in both modes and effective in mode `mirror`. */
+            /** @description Remote (R-APK-017, Q-APK-41). The directories of the apk tree a mirror keeps, present and read in both modes. */
             mirror?: {
                 /**
-                 * @description The architecture directories whose packages a mirror keeps, such as `v3.25/main/x86_64`: their indexes are read on
-                 *     every pass and each package they list is planned. Without them a mirror keeps the packages its include patterns name
-                 *     exactly.
+                 * @description The architecture directories the remote names, such as `v3.25/main/x86_64`. A mirror keeps their packages: their
+                 *     indexes are read on every pass and each package they list is planned. The upstream lookup reads them, and the first
+                 *     upload of a package name beside the remote is compared with their indexes, in both modes. Without them a mirror
+                 *     keeps the packages its include patterns name exactly, and the lookup and the comparison read the preset's
+                 *     directories.
                  * @default []
                  */
                 directories: string[];

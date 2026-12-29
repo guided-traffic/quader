@@ -84,15 +84,17 @@ func registeredNameServer(id formats.ID) formats.NameServer {
 // NameServer, whose answer fails, or whose scope is still unread then is undetermined: a publisher without manage gets 503
 // shadow_check_unavailable, and a configuration change confirms the name unchecked (Q-REPO-45760). The
 // question says whether the remote is offline (step 3, Q-ARCH-1470): it serves only what it stores, and no fill would ever settle its
-// scope. A format whose indexes stand beside the packages queues no fill and is not waited for (besidePackages).
+// scope. It carries the remote's own settings and its upstream's address, from which a format reads the directories the remote names
+// (ADR-946). A format whose indexes stand beside the packages queues no fill and is not waited for (besidePackages).
 func (n nameServers) ServesName(ctx context.Context, c virtual.Caller, x virtual.Exposure, name string, end time.Time) (virtual.ProbeResult, error) {
 	ns := n.of(formats.ID(x.Remote.Format))
 	if ns == nil {
 		return virtual.ProbeResult{Outcome: virtual.Undetermined}, nil
 	}
 	q := formats.NameQuery{
-		Remote: repoRef(x.Remote), Via: repoRef(x.Virtual), ViaSettings: memberOf(x.Virtual.Config, x.Virtual.Format), Name: name,
-		Offline: n.offline(x.Remote), Path: c.Publish,
+		Remote: repoRef(x.Remote), RemoteSettings: memberOf(x.Remote.Config, x.Remote.Format), Upstream: upstreamOf(x.Remote),
+		Via: repoRef(x.Virtual), ViaSettings: memberOf(x.Virtual.Config, x.Virtual.Format),
+		Name: name, Offline: n.offline(x.Remote), Path: c.Publish,
 	}
 	if end.IsZero() {
 		end = time.Now().Add(n.wait)
@@ -188,6 +190,12 @@ func (n nameServers) offline(r repository.Repository) bool {
 		return true
 	}
 	return n.globalOffline != nil && n.globalOffline()
+}
+
+// upstreamOf is the address of a remote's upstream (remote.url), "" for a repository without the section.
+func upstreamOf(r repository.Repository) string {
+	s, _ := r.Remote()
+	return s.URL
 }
 
 // memberOf is the member of a repository's stored document that holds the settings of a format ("deb" for the Debian format).

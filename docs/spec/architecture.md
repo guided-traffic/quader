@@ -2293,17 +2293,20 @@ type NameIndexer interface {
 	NameIndexes(ctx context.Context, h Host, q NameQuery) ([][]Path, error)
 }
 
-// NameQuery names the remote member, the virtual repository through which it would serve the name (its reference and its format
-// settings, from which the format reads the suites, components and architectures it serves), the normalized name, whether the remote
-// may not contact its upstream now (its offline mode or the global switch), and the path the publish stores, "" for a question without
-// one: a configuration change, a copy.
+// NameQuery names the remote member, with its format settings and its upstream's address, from which a format reads the directories the
+// remote names, the virtual repository through which it would serve the name (its reference and its format settings, from which the
+// format reads the suites, components and architectures it serves), the normalized name, whether the remote may not contact its upstream
+// now (its offline mode or the global switch), and the path the publish stores, "" for a question without one: a configuration change,
+// a copy.
 type NameQuery struct {
-	Remote      RepoRef
-	Via         RepoRef
-	ViaSettings json.RawMessage
-	Name        string
-	Offline     bool
-	Path        string
+	Remote         RepoRef
+	RemoteSettings json.RawMessage
+	Upstream       string
+	Via            RepoRef
+	ViaSettings    json.RawMessage
+	Name           string
+	Offline        bool
+	Path           string
 }
 
 // FolderDocument: an optional interface of a RemoteAdapter whose package document is the folder of the version entries below it
@@ -4091,7 +4094,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `RedirectNamer` | `Redirects` | a document that is the name a redirect within the upstream's origin gives a path | R-GENERIC-021, [Q-ARCH-1176](#q-arch-1176--a-format-may-keep-a-redirect-within-the-upstreams-origin-as-a-document) |
 | `DocumentNamedArtifacts` | `DocumentNamed` | an artifact whose upstream address only a document gives, its package's or the repository's one, filled after that document | R-REPO-043, [Q-REPO-552](repositories-and-proxy.md#q-repo-552--an-artifact-whose-upstream-address-only-its-packages-document-names-is-fetched-after-that-document), [Q-REPO-570](repositories-and-proxy.md#q-repo-570--the-document-that-names-an-artifact-may-be-the-repositorys-one-document), [ADR-447](../decisions.md#adr-447--the-document-that-names-an-artifact-is-the-formats-to-name) |
 | `NameServer` | `Names` | the shadowing check answered from the remote's indexes, for an upstream without a document per package; required of a format with package names, no package document and the classes `remote` and `virtual` | R-REPO-048, [ADR-172](../decisions.md#adr-172--the-format-contract-gains-the-remote-name-index-and-the-serve-facts-kinds-deb_local-and-deb_remote), [Q-ARCH-1342](#q-arch-1342--register-refuses-a-format-whose-remote-cannot-answer-the-shadowing-check) |
-| `NameIndexer` (of a `NameServer`) | `NameIndexes` | the index sets a publish has to have read, fetched for the shadowing check where the remote stored none (apk: the path's directory; Conda: `noarch`, the platforms and the path's subdir) | R-REPO-048, R-APK-019, R-CONDA-016, [ADR-945](../decisions.md#adr-945--a-name-server-names-every-index-set-a-publish-has-to-have-read) |
+| `NameIndexer` (of a `NameServer`) | `NameIndexes` | the index sets a publish has to have read, fetched for the shadowing check where the remote stored none (apk: the path's directory and the directories the remote names; Conda: `noarch`, the platforms and the path's subdir) | R-REPO-048, R-APK-019, R-CONDA-016, [ADR-945](../decisions.md#adr-945--a-name-server-names-every-index-set-a-publish-has-to-have-read) |
 | `FolderDocument` | `Folder` | a package document that is the folder of its versions' entries, stored when one of them is, for the shadowing check | R-REPO-048, [ADR-581](../decisions.md#adr-581--the-format-contract-gains-the-package-document-that-is-a-folder-of-entries) |
 | `DocumentSpeller` | `Spellings` | the paths of a package document under the name's other spellings, which the upstream may hold it at, for the shadowing check | R-REPO-048, [ADR-701](../decisions.md#adr-701--the-format-contract-gains-the-spellings-of-a-package-document-the-deletion-of-a-stored-document-and-cargos-search-hint) |
 | `ShadowProber` | `ShadowProbe` | the shadowing check's probe asked at a document the format names and decided by the answer's body, where the package document's status says nothing (a NuGet v2 feed) | R-REPO-048, R-NUGET-045, [ADR-731](../decisions.md#adr-731--the-format-contract-gains-the-shadowing-probe-a-format-reads) |

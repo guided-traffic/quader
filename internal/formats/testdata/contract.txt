@@ -514,6 +514,8 @@ formats.NameQuery: field Name string
 formats.NameQuery: field Offline bool
 formats.NameQuery: field Path string
 formats.NameQuery: field Remote RepoRef
+formats.NameQuery: field RemoteSettings json.RawMessage
+formats.NameQuery: field Upstream string
 formats.NameQuery: field Via RepoRef
 formats.NameQuery: field ViaSettings json.RawMessage
 formats.NameServer: method ServesName(context.Context, Host, NameQuery) (bool, bool, error)

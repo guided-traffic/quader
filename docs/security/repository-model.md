@@ -225,12 +225,13 @@ The routing above is the same for everybody; the engine ([virtual.md](../develop
   request and admits nothing
   ([Q-REPO-8240](../spec/repositories-and-proxy.md#q-repo-8240--a-directory-the-check-could-not-settle-is-not-asked-for-again-for-the-time-its-answer-named)).
 - **A remote nobody has used yet is asked too.** Where a format's indexes stand beside the packages and the remote stored none of a
-  directory the format names for the publish, the upstream is asked for it: apk names the upload's directory, Conda `noarch`, the platforms
-  Quader knows and the upload's subdir. Each index found is verified, bounded and stored by the system, never on the publisher's behalf and
-  whatever `cacheFillAction` says ([ADR-945](../decisions.md#adr-945--a-name-server-names-every-index-set-a-publish-has-to-have-read)).
+  directory the format names for the publish, the upstream is asked for it: apk names the upload's directory and the directories the remote
+  names, Conda `noarch`, the platforms Quader knows and the upload's subdir. Each index found is verified, bounded and stored by the
+  system, never on the publisher's behalf and whatever `cacheFillAction` says
+  ([ADR-945](../decisions.md#adr-945--a-name-server-names-every-index-set-a-publish-has-to-have-read)).
   The fetch is the remote engine's, which answers a remembered `404` from Valkey with a refusal, never with an admission; that an upstream
   lacks a directory is remembered by the replica that asked, in its memory alone. What is not asked:
-  [H-4036](../spec/formats/alpine.md#h-4036--the-shadowing-check-asks-the-upstream-for-the-uploads-own-directory-alone),
+  [H-4036](../spec/formats/alpine.md#h-4036--a-name-the-upstream-lists-only-in-a-directory-quader-does-not-ask-for-is-not-found-by-the-shadowing-check),
   [H-4110](../spec/formats/conda.md#h-4110--a-name-the-upstream-lists-only-in-a-subdir-quader-does-not-ask-for-is-not-found-by-the-shadowing-check);
   a stored index is not renewed for the check
   ([H-5204](../spec/repositories-and-proxy.md#h-5204--the-shadowing-check-does-not-renew-an-index-a-remote-has-stored)).
