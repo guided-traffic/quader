@@ -11,8 +11,9 @@ import (
 )
 
 // CheckContents holds constrains, extra_depends, purls and noarch, whose kinds ParseIndex checked, to what they may hold (R-CONDA-005,
-// Q-CONDA-60790). It runs at an upload alone: a remote lists its upstream's own record, whatever the file holds. An entry is refused only
-// when every reading of it fails; a form Quader does not read whole passes (H-4955).
+// Q-CONDA-60790). It runs at an upload and at a copy into a local repository, not at a remote's fill: a remote lists its upstream's own
+// record, whatever the file holds. An entry is refused only when every reading of it fails; a form Quader does not read whole passes
+// (H-4955).
 func (ix Index) CheckContents() error {
 	const spec = "match spec"
 	if err := checkEntries("constrains", spec, ix.Constrains, specFault); err != nil {

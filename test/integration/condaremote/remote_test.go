@@ -34,6 +34,7 @@ var (
 	foreign = condatest.Spec{Name: "acme-foreign", Version: "1.0", Build: "py_0", Noarch: "python"}
 	other   = condatest.Spec{Name: "acme-other", Version: "9.0", Build: "py_0", Noarch: "python"}
 	tamper  = condatest.Spec{Name: "acme-tamper", Version: "1.0", Build: "py_0", Noarch: "python"}
+	written = condatest.Spec{Name: "acme-written", Version: "1.0", Build: "py_0", Noarch: "Python"} // an upload of it is refused
 	loose   = condatest.Spec{Name: "acme-unlisted", Version: "1.0", Build: "py_0", Noarch: "python"}
 )
 
@@ -113,17 +114,17 @@ func plainDoc(t *testing.T, name string, body []byte) []byte {
 }
 
 // Integration, area condaremote: one installation, six remotes over the stub (a channel with shards and its bases on a CDN host, the same
-// again under delivery rules and once unread, one without shards, one without a .zst, one that names another channel) and a local channel for a copy, twelve
-// packages of 600 to 900 bytes (R-CONDA-012 to R-CONDA-015). The stub's counts show each document and shard asked once, a revalidation with the
-// stored ETag, and nothing asked for a refused file; the items show what a refusal leaves unstored. A caller who may read one name gets
-// that name's indexes and shards only (R-CONDA-015), and the shadowing check reads the stored indexes without asking the upstream
-// (R-CONDA-016).
+// again under delivery rules and once unread, one without shards, one without a .zst, one that names another channel) and a local channel
+// for a copy, thirteen packages of 600 to 900 bytes (R-CONDA-012 to R-CONDA-015). The stub's counts show each document and shard asked
+// once, a revalidation with the stored ETag, and nothing asked for a refused file; the items show what a refusal leaves unstored. A caller
+// who may read one name gets that name's indexes and shards only (R-CONDA-015), and the shadowing check reads the stored indexes without
+// asking the upstream (R-CONDA-016).
 func TestR_CONDA_012_ARemoteServesAnUpstreamChannel(t *testing.T) {
 	e := newEnv(t)
 	e.stub.SetChannel("main", condastub.Options{
 		CDN: true, BadShards: []string{badsh.Name}, Foreign: map[string]condatest.Spec{"noarch/" + foreign.Name: other},
 		Tampered: []string{file(tamper)}, Unlisted: []string{file(loose)}, Terms: []byte(`{"name":"Acme terms"}`),
-	}, hello10, hello11, tool, badsh, foreign, tamper, loose)
+	}, hello10, hello11, tool, badsh, foreign, tamper, written, loose)
 	e.stub.SetChannel("classic", condastub.Options{NoShards: true}, hello10, hello11)
 	e.stub.SetChannel("plain", condastub.Options{NoZst: true}, hello10)
 	e.stub.SetChannel("related", condastub.Options{Relations: json.RawMessage(`{"base":"../conda-plain"}`)}, hello10)
@@ -253,6 +254,18 @@ func TestR_CONDA_012_ARemoteServesAnUpstreamChannel(t *testing.T) {
 		}
 		if n := e.st.Number(`SELECT claims_version FROM repositories WHERE id = $1`, e.repoID("conda-kept")); n != 1 {
 			t.Errorf("the copy of an upstream's version changed the target's claims: version %d, want a new repository's 1", n)
+		}
+	})
+
+	t.Run("R_CONDA_001 a stored file an upload is refused for is not copied into a local channel", func(t *testing.T) {
+		e := e.at(t)
+		if a := e.get("conda-remote", file(written)); a.Status != http.StatusOK {
+			t.Fatalf("the remote's file: %d %s", a.Status, snippet(a.Body))
+		}
+		a := e.st.Do(e.r, http.MethodPost, "/api/v1/projects/"+project+"/repositories/conda-remote/packages/"+written.Name+"/versions/"+written.Version+"/copy",
+			e.admin, map[string]any{"target": project + "/conda-kept"})
+		if a.Status != http.StatusOK || !strings.Contains(string(a.Body), `"upload_would_be_refused"`) || e.stored("conda-kept", file(written)) != 0 {
+			t.Errorf("the copy: %d %s, stored %d; want the version refused and nothing stored", a.Status, snippet(a.Body), e.stored("conda-kept", file(written)))
 		}
 	})
 

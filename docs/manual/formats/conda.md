@@ -57,7 +57,7 @@ upstream first, so the very first upload can take a few seconds. A stored list c
 | A file of the version | What happens |
 |---|---|
 | the target has already | stays; with other content, or in the trash, refuses the version (`conda_file_exists`) |
-| you may not read | refuses the version |
+| you may not read, or an upload would be refused for | refuses the version |
 | marked **Not checked** | keeps the mark |
 
 `server_busy` (503): the replica had no memory left; try again.

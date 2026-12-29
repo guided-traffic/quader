@@ -8,7 +8,9 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/conda/condapkg"
 	"github.com/guided-traffic/quader/internal/formats/conda/rows"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/workmem"
 )
 
@@ -22,7 +24,8 @@ var _ formats.ItemsCopier = (*Format)(nil)
 //	the name's package row lock, then the repository's index revision, as every commit
 //	each file once at its path (Q-CONDA-6): the same bytes are the same copy again, other bytes and a file in the trash refuse the unit
 //	the ownership and, for the name's first version, the auto claim, as the caller of the copy (storage.md Q-STOR-762)
-//	each file's record as the source's live row describes it, facts included; a file without one refuses the unit
+//	each file's record as the source's live row describes it, facts included; a file without one refuses the unit, and so does one whose
+//	record an upload is refused for (checkCopied), which a remote stores
 //	what the version declares, from the target's own rows (declareVersion), so that it tells nothing of a file that was not copied
 //	each subdir's shard of the name once, held to the bound of one (Q-CONDA-1591) and charged to the replica's memory (chargeCopy)
 //	package.published per file, with the source repository
@@ -171,6 +174,32 @@ func copyRecords(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEve
 	if len(missing) > 0 {
 		return errs.E(errs.Conflict, errs.CodeConflict, missing[0].Subdir+"/"+missing[0].File+
 			" is not described as a package file in the source; "+e.Package+" "+e.Version+" is not copied.")
+	}
+	return checkCopied(ctx, tx, st, e.Target.ID, files)
+}
+
+// checkCopied holds each record the copy wrote to what an upload's is held to (readUpload, R-CONDA-005, Q-CONDA-60790): the first that
+// fails refuses the unit with the sentence an upload of its file is refused with (storage.md Q-STOR-741). The record holds all the check
+// reads, so no file is read; one record is held at a time.
+func checkCopied(ctx context.Context, tx formats.Tx, st Store, repoID int64, files []copiedFile) error {
+	for _, c := range files {
+		r, found, err := st.Record(ctx, tx, repoID, c.cp.subdir, c.cp.file.String())
+		if err != nil {
+			return err
+		}
+		if !found {
+			return errs.E(errs.Internal, errs.CodeInternal, "conda: the copied record of "+c.cp.path()+" is not in its repository")
+		}
+		rec, err := condapkg.ParseRecord(r.JSON)
+		if err == nil {
+			err = rec.Index.CheckContents()
+		}
+		if e, ok := errs.As(err); ok {
+			return untrusted.UploadRefusedBecause(c.cp.path(), e.Detail)
+		}
+		if err != nil {
+			return err
+		}
 	}
 	return nil
 }

@@ -9185,9 +9185,9 @@ A copy and a move into a local Conda repository ([conda.md](../spec/formats/cond
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
-| Unit, `internal/formats/conda` | `TestR_CONDA_001_ACopyIsListedAsItsUploadWouldBe`, `TestR_CONDA_009_ACopyIsRefusedWhereAnUploadIs` (five cases), `TestR_CONDA_008_ACopysShardIsCharged`; the kit's check 31, no longer skipped | 0.02 s together, 0.1 s with the race detector | at most four packages of under a kilobyte a case | none measurable |
+| Unit, `internal/formats/conda` | `TestR_CONDA_001_ACopyIsListedAsItsUploadWouldBe`, `TestR_CONDA_001_ACopyTakesTheFilesOfItsVersionAlone` (four paths), `TestR_CONDA_001_ACopyTellsOnlyOfTheFilesItBrought`, `TestR_CONDA_009_ACopyIsRefusedWhereAnUploadIs` (six cases), `TestR_CONDA_008_ACopysShardIsCharged`; the kit's check 31, no longer skipped | 0.04 s together, 0.2 s with the race detector | at most four packages of under a kilobyte a case | none measurable |
 | Unit, `internal/httpserver` | one case more in `TestR_ARCH_005_WorkMemoryIsChargedToTheGuard` | under 0.01 s | numbers | none measurable |
 | Integration, `condalocal` | one case more: three publishes, a copy, a move | 0.5 s | three packages of under a kilobyte | `integration` that much |
-| Integration, `condaremote` | one case more: a copy of a stored file | 0.1 s | one package of under a kilobyte | `integration` that much |
+| Integration, `condaremote` | two cases more: a copy of a stored file, and of one an upload is refused for | 0.2 s | two packages of under a kilobyte | `integration` that much |
 
 No client and no end-to-end case. With 25 formats nothing grows: the copy engine is tested once, and a format adds its own copier's cases.

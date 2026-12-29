@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -34,8 +35,8 @@ func copyHosts(t *testing.T, specs ...condatest.Spec) (src, dst *formattest.Host
 }
 
 // copyVersion copies a version of acme-lib from src into dst as the platform does: each file of the version linked into dst on the same
-// bytes, one dst holds with them already unchanged, then the target's copier in dst's transaction.
-func copyVersion(ctx context.Context, t *testing.T, src, dst *formattest.Host, tw *twin, version string) error {
+// bytes, one dst holds with them already unchanged, then the target's copier in dst's transaction. change alters what the copier is given.
+func copyVersion(ctx context.Context, t *testing.T, src, dst *formattest.Host, tw *twin, version string, change ...func(*formats.CopyEvent)) error {
 	t.Helper()
 	copier := formats.CapabilitiesOf(src.Format()).ItemsCopier
 	if copier == nil {
@@ -68,6 +69,9 @@ func copyVersion(ctx context.Context, t *testing.T, src, dst *formattest.Host, t
 			ci.Target = dst.PutItem(p, MediaType, r.Body.Bytes())
 		}
 		ev.Items = append(ev.Items, ci)
+	}
+	for _, c := range change {
+		c(&ev)
 	}
 	rq, err := dst.NewRequest(ctx, http.MethodPut, noarch+"/acme-lib-1.0-h0_0.conda", nil)
 	if err != nil {
@@ -142,6 +146,54 @@ func TestR_CONDA_001_ACopyIsListedAsItsUploadWouldBe(t *testing.T) {
 	}
 }
 
+// TestR_CONDA_001_ACopyTakesTheFilesOfItsVersionAlone: a file whose path in the target names another package, another version or no
+// package file is 409 conflict, and the target keeps no record and no version of the unit. Unit tier, the twin, two packages, milliseconds.
+func TestR_CONDA_001_ACopyTakesTheFilesOfItsVersionAlone(t *testing.T) {
+	for _, path := range []string{
+		"linux-64/acme-other-1.0-h1_0.conda", "linux-64/acme-lib-2.0-h1_0.conda", "linux-64/" + FileRepodata, "acme-lib-1.0-h1_0.conda",
+	} {
+		t.Run(path, func(t *testing.T) {
+			src, dst, _, tw := copyHosts(t, lib("1.0", "h1_0", "linux-64"), lib("1.0", "h1_0", "osx-arm64"))
+			err := copyVersion(t.Context(), t, src, dst, tw, "1.0", func(e *formats.CopyEvent) { e.Items[0].Target.Path = path })
+			if e, ok := errs.As(err); !ok || e.Kind != errs.Conflict || e.Code != errs.CodeConflict || !strings.Contains(e.Detail, path+" is none of them") {
+				t.Fatalf("the copy answers %v, want 409 conflict that names the path", err)
+			}
+			if n := recordsOf(tw, 2); n != 0 || len(dst.StoredVersions()) != 0 {
+				t.Errorf("the refused copy left %d records and the versions %+v", n, dst.StoredVersions())
+			}
+		})
+	}
+}
+
+// TestR_CONDA_001_ACopyTellsOnlyOfTheFilesItBrought: a copier given one of a version's two files, the other the newest with facts of its
+// own, declares in the target what the file it was given tells. Unit tier, the twin, two packages, milliseconds.
+func TestR_CONDA_001_ACopyTellsOnlyOfTheFilesItBrought(t *testing.T) {
+	given, left := lib("1.0", "h1_0", "linux-64"), lib("1.0", "h1_0", "osx-arm64")
+	src, dst, _, tw := copyHosts(t, given, left)
+	if a := string(versionNamed(src, "1.0").Attributes); !strings.Contains(a, "h1_0 of osx-arm64") {
+		t.Fatalf("the source's version tells %s, want its newest file's summary", a)
+	}
+	err := copyVersion(t.Context(), t, src, dst, tw, "1.0", func(e *formats.CopyEvent) {
+		e.Items = slices.DeleteFunc(e.Items, func(it formats.CopiedItem) bool { return it.Target.Path == pathOf(left) })
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a := string(versionNamed(dst, "1.0").Attributes); !strings.Contains(a, "h1_0 of linux-64") || strings.Contains(a, "osx-arm64") {
+		t.Errorf("the target's version tells %s, want the copied file's summary alone", a)
+	}
+}
+
+// recordsOf counts a repository's records.
+func recordsOf(tw *twin, repo int64) (n int) {
+	for _, r := range tw.records {
+		if r.RepoID == repo {
+			n++
+		}
+	}
+	return n
+}
+
 // versionNamed is the live version of a host.
 func versionNamed(h *formattest.Host, version string) formattest.StoredVersion {
 	for _, v := range h.StoredVersions() {
@@ -153,9 +205,10 @@ func versionNamed(h *formattest.Host, version string) formattest.StoredVersion {
 }
 
 // TestR_CONDA_009_ACopyIsRefusedWhereAnUploadIs: a copy onto a file the target holds with other bytes or has in the trash is 409
-// conda_file_exists, one into a full name 409 conda_name_full, one of a file the source keeps no live record of 409 conflict, and one on
-// a replica without room for the name's records 503 server_busy; each leaves the target without a record, a version, an event or a new
-// shard of the unit. Unit tier, the twin, packages of under a kilobyte, milliseconds.
+// conda_file_exists, one into a full name 409 conda_name_full, one of a file the source keeps no live record of 409 conflict, one of a
+// file whose record an upload is refused for 422 upload_would_be_refused with the file and the upload's sentence, and one on a replica
+// without room for the name's records 503 server_busy; each leaves the target without a record, a version, an event or a new shard of
+// the unit. Unit tier, the twin, packages of under a kilobyte, milliseconds.
 func TestR_CONDA_009_ACopyIsRefusedWhereAnUploadIs(t *testing.T) {
 	one, two := lib("1.0", "h1_0", "linux-64"), lib("1.0", "h2_0", "linux-64")
 	other := two
@@ -195,6 +248,15 @@ func TestR_CONDA_009_ACopyIsRefusedWhereAnUploadIs(t *testing.T) {
 			}
 			return t.Context()
 		}},
+		{"a record an upload is refused for", errs.CodeUploadWouldBeRefused, func(t *testing.T, _ *formattest.Host, _ *Format, tw *twin) context.Context {
+			for id, r := range tw.records {
+				if r.RepoID == 1 && r.File == condatest.FileName(two) {
+					r.JSON = append([]byte(`{"noarch":"Python",`), r.JSON[1:]...)
+					tw.records[id] = r
+				}
+			}
+			return t.Context()
+		}},
 		{"no room for the name's records", errs.CodeServerBusy, func(t *testing.T, _ *formattest.Host, _ *Format, tw *twin) context.Context {
 			files, size, err := tw.NameSize(t.Context(), nil, 1, "linux-64", "acme-lib")
 			if err != nil {
@@ -206,21 +268,17 @@ func TestR_CONDA_009_ACopyIsRefusedWhereAnUploadIs(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			src, dst, f, tw := copyHosts(t, one, two)
 			ctx := c.prepare(t, dst, f, tw)
-			records := func() (n int) {
-				for _, r := range tw.records {
-					if r.RepoID == 2 {
-						n++
-					}
-				}
-				return n
-			}
-			had, versions, events := records(), len(dst.StoredVersions()), len(tw.published)
+			had, versions, events := recordsOf(tw, 2), len(dst.StoredVersions()), len(tw.published)
 			err := copyVersion(ctx, t, src, dst, tw, "1.0")
 			if e, ok := errs.As(err); !ok || e.Code != c.code {
 				t.Fatalf("the copy answers %v, want %s", err, c.code)
 			}
-			if records() != had || len(dst.StoredVersions()) != versions || len(tw.published) != events {
-				t.Errorf("the refused copy left %d records, %d versions, %d events; before it %d, %d, %d", records(), len(dst.StoredVersions()),
+			if e, _ := errs.As(err); c.code == errs.CodeUploadWouldBeRefused && e.Detail != "An upload of "+pathOf(two)+
+				` would be refused: The file is not a conda package Quader reads: the noarch of info/index.json is "Python", not "python".` {
+				t.Errorf("the refusal says %q, want the file and the upload's sentence", e.Detail)
+			}
+			if recordsOf(tw, 2) != had || len(dst.StoredVersions()) != versions || len(tw.published) != events {
+				t.Errorf("the refused copy left %d records, %d versions, %d events; before it %d, %d, %d", recordsOf(tw, 2), len(dst.StoredVersions()),
 					len(tw.published), had, versions, events)
 			}
 		})
