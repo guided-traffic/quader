@@ -37,22 +37,22 @@ func (f *Format) handleArchiveIndex(ctx context.Context, rq *formats.Request, w 
 		return f.handleVirtualList(ctx, rq, w, loc, mediaRDS)
 	}
 	view := filesView(rq)
-	return serveList(ctx, rq, w, dirSources, rq.Path.Path, mediaRDS, func(ctx context.Context, st Store, filter nameFilter) (rendering, error) {
-		a, rev, err := renderArchive(view.directory(func(begin func(rows.Revision) error, file func(*rows.File) error) error {
+	return serveList(ctx, rq, w, dirSources, rq.Path.Path, mediaRDS, func(ctx context.Context, st Store, filter nameFilter) ([]byte, error) {
+		a, _, err := renderArchive(view.directory(func(begin func(rows.Revision) error, file func(*rows.File) error) error {
 			return st.Directory(ctx, rq.RepoRef().ID, dirSources, begin, file)
 		}), filter)
 		if err != nil {
-			return rendering{}, err
+			return nil, err
 		}
 		v, err := a.Value()
 		if err != nil {
-			return rendering{}, err
+			return nil, err
 		}
 		var buf bytes.Buffer
 		if err := rds.Write(&buf, v); err != nil {
-			return rendering{}, err
+			return nil, err
 		}
-		return rendering{body: buf.Bytes(), rev: rev}, nil
+		return buf.Bytes(), nil
 	})
 }
 

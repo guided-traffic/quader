@@ -692,9 +692,12 @@ A remote repository's upstream URL is a source URL, `https://rubygems.org/` by d
   period asked 66 conditional requests, each `304`. A first `bundle install` of `gem "rails"` after it read 268 info files, 185 of them new
   to the remote; a second one with Bundler's cache sent `versions` with its `ETag` (`304`) and fetched 65 `.gem`s, none from the upstream.
 - **A caller who reads only some names** (a delivery rule, a policy with name patterns) gets `versions` and `names` without the lines of
-  the names it may not read, filtered while sent, without `ETag` and `Range`; the specs files, whose Ruby Marshal the format does not read,
-  answer `404` to that caller (Q-GEMS-43). A remote with delivery rules serves the built index of R-GEMS-020 instead, filtered the same
-  way for a caller who reads fewer names (Q-GEMS-52).
+  the names it may not read; the specs files, whose Ruby Marshal the format does not read, answer `404` to that caller (Q-GEMS-43). The
+  filtered file is kept for the callers of one read set, with an `ETag`, `304`, a `Repr-Digest` and one range: it grows at its end where
+  the upstream's does, so a client completes its copy with the tail
+  ([Q-GEMS-28260](#q-gems-28260--filtered-versions-and-names-are-kept-under-what-the-caller-reads)). A caller without a read set gets it
+  filtered while it is sent, without these (H-4238). A remote with delivery rules serves the built index of R-GEMS-020 instead, filtered
+  for a caller who reads fewer names (Q-GEMS-52).
 - A credential configured for the remote is sent as `Basic` (R-REPO-026), the form any gem server reads from a source URL [V-doc].
 
 ```mermaid
@@ -992,9 +995,11 @@ damaged input (SRF-GEMSIDX-1): [build_state.go](../../../internal/formats/rubyge
   the next runs. Without a build, a build that failed for the same state answers `503` at once with "The index of <repo> could not be
   built: <reason>".
 - **A caller whose names are filtered** (hidden existence, R-AUTHZ-016; `PathInfo.NameFiltered` [V]), or an endpoint that exposes a part
-  (R-GEMS-026), gets the build with the names it may not see left out while it is sent, read from the build's `state`, the lines of a
-  version it may not see left out and the name's MD5 then the 32 zeros (as on every line of a gem but its last, Q-GEMS-56), without `ETag` or `Repr-Digest` and without `Range`; the specs files
-  answer `404` to it (H-4238, Q-GEMS-52).
+  (R-GEMS-026), gets the build with the names it may not see left out, written from the build's `state`, the lines of a
+  version it may not see left out and the name's MD5 then the 32 zeros (as on every line of a gem but its last, Q-GEMS-56); the specs files
+  answer `404` to it (Q-GEMS-52). The filtered file is kept for the callers with the same reads of every member, with an `ETag`, `304` and
+  a `Repr-Digest` (Q-GEMS-28260). A range of it is answered whole: the `state` is in the names' order, so the next build's file does not
+  continue this one's (H-4238).
 
 ```mermaid
 flowchart LR
@@ -1208,14 +1213,15 @@ Priority: **P2** · Covers: PKG-GEMS-016
 
 Status: **Built** (GEMS-8: `Exposure()`, [exposure.go](../../../internal/formats/rubygems/exposure.go), and the local class's
 documents filtered by `readable` of [filter.go](../../../internal/formats/rubygems/filter.go); kit, integration `rubygemslocal`; GEMS-9: a
-remote's stored `versions` filtered by version, `serveFiltered` of
-[handlers_remote.go](../../../internal/formats/rubygems/handlers_remote.go), the build filtered while sent,
+remote's stored `versions` filtered by version, `filteredDocument` of
+[handlers_remote.go](../../../internal/formats/rubygems/handlers_remote.go), the build filtered,
 [handlers_built.go](../../../internal/formats/rubygems/handlers_built.go), the kit's virtual exposure fixture, integration
 `rubygemsvirtual`).
 
 `Exposure()` names gems by name, versions by version and a range in RubyGems' requirement grammar (Q-GEMS-30). A virtual repository and a
-remote with rules whose endpoint exposes a part serve the built index of R-GEMS-020 filtered to that part while it is sent, a remote
-without rules its stored `versions` so filtered (Q-GEMS-52); `info/<name>` is filtered while sent.
+remote with rules whose endpoint exposes a part serve the built index of R-GEMS-020 filtered to that part, a remote
+without rules its stored `versions` so filtered (Q-GEMS-52), each kept under the endpoint and its exposure (Q-GEMS-28260);
+`info/<name>` is filtered while sent.
 
 Acceptance criteria:
 
@@ -1956,7 +1962,8 @@ serves, is package GEMS-9's.
 | (b) Serve the stored files to every caller | Cheap | The hidden names are listed |
 | (c) Wait for GEMS-9 and refuse the class `remote` with rules | No interim | A remote with rules unusable until then |
 
-**Choice:** (a). **Applied in the spec:** R-GEMS-015.
+**Choice:** (a). **Applied in the spec:** R-GEMS-015. *Changed on 2026-12-29 by package GAP-54: the filtered file is kept for the callers of
+one read set, with an `ETag` and a range (Q-GEMS-28260); (a) holds as written for a caller without one.*
 
 ### Q-GEMS-44 · The stored `versions` is served by a ranged read of the stored object
 
@@ -2043,7 +2050,9 @@ The build keeps each name's served lines (R-GEMS-020's `state`).
 | (b) A build per endpoint that exposes a part | `Range` and validators for an endpoint's clients | A build and a job per endpoint and repository; the job would read every endpoint's exposure |
 | (c) Refuse an exposure on a virtual repository | Nothing to build | The exposure of R-EP-012 does not hold for the format |
 
-**Choice:** (a). **Applied in the spec:** R-GEMS-015, R-GEMS-020, R-GEMS-026.
+**Choice:** (a). **Applied in the spec:** R-GEMS-015, R-GEMS-020, R-GEMS-026. *Changed on 2026-12-29 by package GAP-54: the filtered file is
+kept for the callers with the same reads of the members and has an `ETag` (Q-GEMS-28260); the one build and the `404` of the specs files
+stay.*
 
 ### Q-GEMS-53 · A read asks for the build where the members' state changed
 
@@ -2572,6 +2581,42 @@ the name out. A setting that takes the name from the member (it left the reposit
 delivery rule) applies at once: the request then walks the members as for a name no build lists (Q-GEMS-54). **Applied in the spec:**
 R-GEMS-019, R-GEMS-020.
 
+### Q-GEMS-28260 · Filtered `versions` and `names` are kept under what the caller reads
+
+Status: **Decided by the development agent on 2026-12-29** (package GAP-54) — selected from the options below; it stands until the owner
+objects. **Built:** [kept.go](../../../internal/formats/rubygems/kept.go), `filteredDocument` of
+[handlers_remote.go](../../../internal/formats/rubygems/handlers_remote.go), `marksOf` and `filteredBuild` of
+[handlers_built.go](../../../internal/formats/rubygems/handlers_built.go). Tests: unit `TestR_GEMS_015_AFilteredFileIsKeptPerReadSet`,
+`TestR_GEMS_015_AKeptFileGrowsAtItsEnd`, `TestR_GEMS_015_AFilteredFileThatIsNotHeldIsStreamed`,
+`TestR_GEMS_020_AnOldBuildListsNoLineOfAMemberTheCallerMayNotRead`,
+`TestR_GEMS_020_AFilteredFileOfABuildIsKeptPerReadsOfTheMembers`, `TestR_GEMS_026_AKeptFileIsOfItsEndpointAndExposure`; integration
+`rubygemsremote`, `rubygemsvirtual`.
+
+Context: by Q-GEMS-43 and Q-GEMS-52 a caller from whom names are hidden got both files filtered while they were sent, without a validator
+and without a range. The read scope now states such a read as a value a key can carry ([Q-ARCH-80570](../architecture.md#q-arch-80570--a-callers-read-of-a-repository-is-a-value-a-rendition-key-can-carry)).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The filtered file kept in the replica's rendition cache under the caller's read; past 32 MiB, or without room in memory, streamed with the same `ETag` (chosen)** | An unchanged file is `304` without a read of the store; a remote's grown file is completed by its tail | A file per read set in the replica's cache |
+| (b) An `ETag` alone, the file filtered at each download | No memory | No length, no digest and no range |
+| (c) A build per read set | A build appends, so a virtual's file has a tail too | A job, a row and blobs per read set |
+
+**Choice:** (a).
+
+| | A remote without delivery rules | A build: a virtual repository, a remote with rules |
+|---|---|---|
+| The key, beside the path and the endpoint with its exposure | the stored document's digest, the delivery rules, the read set | the digest of the build's `state`, the build's time, and one mark per member the caller reads, sealed by the host ([Q-ARCH-88660](../architecture.md#q-arch-88660--the-fingerprint-of-a-read-set-is-made-with-a-key-of-the-installation)) |
+| Each request for itself, before | the caller's read; the document brought up to date through the engine | the plan and the caller's read of every member; the remote members' `versions` brought up to date; the build chosen |
+| The shared rendering reads | the stored document | the stored `state` |
+| A range | one, of the kept file: what is kept of a line depends on it and on the lines before it | none: the `state` is in the names' order |
+
+Each line of the `state` names the member it was made from, and the caller's read is asked of that member. A build that is older than a
+change is served as Q-GEMS-53 has it, and a kept file is of one build. The `ETag` is a hash of the key: a change of a gem the caller is not
+shown moves it, and the caller asks once more. Nothing is kept where a read has no read set or the host seals no mark; that file has no
+validator (H-4238).
+
+**Applied in the spec:** R-GEMS-015, R-GEMS-020, R-GEMS-026, Q-GEMS-43, Q-GEMS-52; H-4238.
+
 ## What this does not cover
 
 ### H-4230 · `gem` keeps a reader's token in plain text in `~/.gemrc`
@@ -2624,11 +2669,18 @@ the removal of each version, so the file keeps lines of the name until the first
 answers `404`. No version of the gem is offered or served meanwhile. What makes it real: a project whose lock still names the gem. A
 reindex of the repository (R-REPO-016) writes `versions` without the name at once.
 
-### H-4238 · A caller with hidden names fetches the whole `versions` on every run
+### H-4238 · A filtered `versions` is fetched whole after a new build, and on every run without a read set
 
-Component: the built index (R-GEMS-020). Subject: a caller to whom a virtual or a remote hides names, and a client of an endpoint that
-exposes a part. Live for a remote since GEMS-6 (Q-GEMS-43), for a virtual and an exposure since GEMS-9 (Q-GEMS-52). The file is filtered while sent, without `ETag`, `Repr-Digest` or `Range`, so
-Bundler fetches it whole (25 MB through a remote of rubygems.org) on every run. What makes it real: hidden existence on a repository that includes rubygems.org's names.
+Component: the filtered `versions` and `names` (R-GEMS-015, R-GEMS-020, Q-GEMS-28260). Live, narrowed on 2026-12-29:
+
+| Subject | What is left |
+|---|---|
+| A caller from whom a virtual, or a remote with delivery rules, hides names; a client of an endpoint that exposes a part of one | `304` while the build is the same; after each new build the file is fetched whole, since its `state` is in the names' order |
+| A caller without a read set: a CI identity whose grant names packages, a caller on an endpoint whose exposure rule has a version range or leaves pre-releases out | The file is filtered while it is sent, without `ETag`, `Repr-Digest` or `Range`, and fetched whole on every run |
+| A filtered file of more than 32 MiB | Kept by no replica: `304` while it is unchanged, else fetched whole |
+
+What makes it real: hidden existence on a repository that includes rubygems.org's names (25 MB of `versions`). What would close the second:
+the decision point stating those reads as it states the others' ([api-and-ui.md](../api-and-ui.md) Q-API-489).
 
 ### H-4239 · A `.gem` of a gem server without a compact index is stored unchecked
 

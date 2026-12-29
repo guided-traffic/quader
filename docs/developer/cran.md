@@ -100,18 +100,19 @@ flowchart LR
 ```mermaid
 flowchart TB
   get["GET &lt;dir&gt;/PACKAGES[.gz|.rds]<br/>or src/contrib/Meta/archive.rds"] --> lv["filter.go listView<br/>the caller's read scope"]
-  lv -->|"reads every name"| rev["Revision(dir)"]
+  lv -->|"reads every name,<br/>or has a read set"| rev["Revision(dir)"]
   rev --> etag{"If-None-Match<br/>the key's ETag?"}
   etag -->|yes| nm["304"]
   etag -->|no| rc["Renditions().Load(key)<br/>one render per key and replica"]
-  lv -->|"reads some names"| now["rendered at the request<br/>ETag of key and bytes (Q-CRAN-57)"]
+  lv -->|"reads some names,<br/>no read set"| now["rendered at the request<br/>ETag of the bytes (H-4537)"]
   lv -->|"reads none"| ch["the challenge, 401"]
   rc --> rd["render.go renderIndex / archive.go renderArchive<br/>over Directory(dir): live files, newest per name"]
   now --> rd
   rd --> rows[("cran_files ⨝ items not trashed,<br/>cran_directories.revision")]
 ```
 
-The key holds the directory's revision, the path, the repository's settings version and `RenderVersion`; a commit, a removal and a
+The key holds the directory's revision, the path, the caller's read set (`callerView.key`, Q-CRAN-21610), the endpoint and its exposure, the
+repository's settings version and `RenderVersion`; a commit, a removal and a
 restore raise the revision (`OnCommit`, `OnItemsRemoved`, `OnItemsRestored`, Q-CRAN-58), so every replica renders the next list. An entry
 holds R's standard fields in R's order, `NA` where a file has none, then `Published` and `SHA256` (Q-CRAN-56); an entry `Record.Check`
 refuses is left out of all three forms and logged (Q-CRAN-59). `Archive/<pkg>/<file>` serves an older file of `src/contrib/` by the
@@ -125,7 +126,7 @@ flowchart TB
   doc -->|404| plain["&lt;dir&gt;/PACKAGES, a document of its own"]
   doc --> prep["PrepareFill: readUpstreamIndex<br/>64 MiB, 200,000 entries, 256 names, 8,000,000 cells"]
   prep --> srv["served.go servedIndex<br/>entries re-rendered, leaving ones dropped,<br/>held names from cran_files"]
-  srv --> rc["Renditions().Load<br/>key: the document's digest, the directory's revision<br/>(raised by a fill), the exposure"]
+  srv --> rc["Renditions().Load<br/>key: the document's digest, the directory's revision<br/>(raised by a fill), the exposure, the read set"]
   file["GET a package file"] --> gate["BeforeArtifact → fetchFor<br/>the entry: upstream address, SHA256 else MD5sum"]
   gate --> eng["the engine fetches, compares the digests (502)"]
   eng --> insp["fill.go InspectFill<br/>DESCRIPTION's name and version against the path"]
@@ -181,11 +182,11 @@ flowchart TB
 flowchart TB
   list["GET &lt;dir&gt;/PACKAGES[.gz|.rds] or Meta/archive.rds"] --> plan["Resolver.Plan: the members the caller reads,<br/>tier, position, MayFill"]
   plan --> parts["a part per member: a local's rows (renderIndex);<br/>a remote's served index; storedIndex without fill"]
-  parts --> key["key: members, states (revision, document), fill rights,<br/>delivery; Renditions().Get"]
+  parts --> key["key: members, states (revision, document), fill rights,<br/>delivery, the caller's reads (keptKey); Renditions().Load"]
   key -->|hit| re["unpack: each recorded KeepsPackage asked again"]
   key -->|miss| choose["choose: per name the first part that lists it,<br/>KeepsPackage asked once per name and member"]
   choose --> show["ReadScope per member after the choice"]
-  show --> out["mergedIndex · mergedArchive → pack, Put"]
+  show --> out["mergedIndex · mergedArchive → pack, kept"]
   file["GET a package file, Archive/ or a Path"] --> fplan["Plan of the file's path"]
   fplan --> lb["listedBy: the member whose index lists the name, first"]
   lb --> walk["serveMemberFile per member: a miss or a failure goes on;<br/>Quader-Resolved-From"]
@@ -257,13 +258,13 @@ flowchart LR
 | [format.go](../../internal/formats/cran/format.go) | the descriptor, `IngestOptions`, `Inspect` (the kit's hostile inputs), the name rule of patterns |
 | [paths.go](../../internal/formats/cran/paths.go) | the grammar of R-CRAN-002: `parsePath` gives a file, an index, `Meta/archive.rds`, an archived file or a nested path; `contribDir` |
 | [routes.go](../../internal/formats/cran/routes.go) | the routes, `Match`, `Classify`; the file's `GET` from the store |
-| [index.go](../../internal/formats/cran/index.go) | `handleIndex` and `serveList`: the rendition's key, `ETag`, `304`, `Cache-Control` |
+| [index.go](../../internal/formats/cran/index.go) | `handleIndex` and `serveList`; `list.serve`, the one answer of a local's and a remote's list: the rendition's key, `ETag`, `304`, `Cache-Control` |
 | [delete.go](../../internal/formats/cran/delete.go) | `LockRemoval`, `OnItemsRemoved` (rows, the version settled, revisions) and `OnItemsRestored` |
 | [copy.go](../../internal/formats/cran/copy.go) | `OnItemsCopied`: a version copied or moved into a local, each file decided as its upload (Q-CRAN-63) |
 | [screen.go](../../internal/formats/cran/screen.go) | `ScreenPublish`: the screen's upload goes below `/files/` |
 | [render.go](../../internal/formats/cran/render.go) | `renderIndex`: the newest file per name, an entry's fields as `write_PACKAGES` writes them, the three forms |
 | [archive.go](../../internal/formats/cran/archive.go) | `Meta/archive.rds` from the older files of `src/contrib/`; `Archive/<pkg>/<file>` served from the file's own item |
-| [filter.go](../../internal/formats/cran/filter.go) | `listView`: the caller's read scope as a filter of names, the challenge for a caller who reads none; `filesView`: an endpoint's exposure as a filter of files |
+| [filter.go](../../internal/formats/cran/filter.go) | `listView`: the caller's read scope as a filter of names with its read set (`callerView`), the challenge for a caller who reads none; `filesView`: an endpoint's exposure as a filter of files |
 | [dependencies.go](../../internal/formats/cran/dependencies.go), [cleanup.go](../../internal/formats/cran/cleanup.go) | `RangeHolds` over R's conditions; `VersionLine` |
 | [exposure.go](../../internal/formats/cran/exposure.go), [advisories.go](../../internal/formats/cran/advisories.go) | the exposure's dimensions and range; OSV's `CRAN` |
 | [version/range.go](../../internal/formats/cran/version/range.go), [version/uses.go](../../internal/formats/cran/version/uses.go), [version/base.go](../../internal/formats/cran/version/base.go) | a range, a field's packages once each, the 14 base packages |
@@ -289,7 +290,7 @@ flowchart LR
 | [presets.go](../../internal/formats/cran/presets.go) | the CRAN cloud mirror and Bioconductor's three repositories at 3.24 |
 | [formatdata/cran/remote_purge.go](../../internal/formatdata/cran/remote_purge.go), [backup/fixup/cran.go](../../internal/backup/fixup/cran.go) | the purger `cran-remote` of a restore: every CRAN remote's items through the storage delete path, its cache rows |
 | [virtual.go](../../internal/formats/cran/virtual.go) | the class `virtual`: the `VirtualAdapter`, the choice per name (`choose`), the merged index and `archive.rds`, a restricted member's part (`storedIndex`) |
-| [virtual_serve.go](../../internal/formats/cran/virtual_serve.go) | a virtual's lists: the members and their states, each member's part, the key, the kept merge with its claim decisions, the answer |
+| [virtual_serve.go](../../internal/formats/cran/virtual_serve.go) | a virtual's lists: the members and their states, each member's part, the caller's reads of them (`vreads`), the key, the kept merge with its claim decisions, the answer |
 | [virtual_file.go](../../internal/formats/cran/virtual_file.go) | a virtual's package file: the member that lists the name first, then the others; `Quader-Resolved-From` |
 | [test/cranstub](../../test/cranstub/stub.go) | the counting stub on `test/stubkit`: a repository root with its index in two forms, `archive.rds`, files with `MD5sum` or `SHA256`, files served by a redirect to its second host `files.cran.localhost`, the faults a test sets |
 | [formatdata/cran/facts.go](../../internal/formatdata/cran/facts.go) | the view's rows (`queries/cran_view.sql`), the dependency rows, `DependencySource` |

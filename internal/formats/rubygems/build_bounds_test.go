@@ -73,7 +73,7 @@ func (fx *buildFixture) filtered(b rows.Build, path string, hide ...string) stri
 	}
 	w := httptest.NewRecorder()
 	rq := &formats.Request{Request: httptest.NewRequest(http.MethodGet, "/", nil), Path: formats.Path{Path: path}}
-	err := serveBuiltFiltered(context.Background(), w, rq, fx.t, b, func(_ int64, name string, es []index.Entry) []index.Entry {
+	x, ok := filteredBuild(rq, fx.t, b, &builtCaller{show: func(_ int64, name string, es []index.Entry) []index.Entry {
 		var out []index.Entry
 		for _, e := range es {
 			if h.Version(name, e.Version) {
@@ -81,8 +81,11 @@ func (fx *buildFixture) filtered(b rows.Build, path string, hide ...string) stri
 			}
 		}
 		return out
-	})
-	if err != nil {
+	}})
+	if !ok {
+		fx.tb.Fatal("the build has no state")
+	}
+	if err := x.stream(context.Background(), w, rq, ""); err != nil {
 		fx.tb.Fatal(err)
 	}
 	return w.Body.String()
@@ -261,7 +264,7 @@ func TestR_GEMS_016_ALineOfAnUpstreamTooLongToReadIsPassed(t *testing.T) {
 		rq := &formats.Request{Request: httptest.NewRequest(http.MethodGet, "/", nil), Path: formats.Path{Path: pathVersions}, Repo: &fx.repo}
 		rq.Endpoint.Exposure = view
 		d := &formats.RemoteDocument{Open: func(context.Context) (io.ReadCloser, error) { return io.NopCloser(strings.NewReader(doc)), nil }}
-		if err := serveFiltered(context.Background(), w, rq, d, func(string) bool { return true }); err != nil {
+		if err := filteredDocument(rq, d, func(string) bool { return true }, everyGem).stream(context.Background(), w, rq, ""); err != nil {
 			t.Fatal(err)
 		}
 		return strings.TrimPrefix(w.Body.String(), upHeader)

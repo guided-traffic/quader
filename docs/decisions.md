@@ -20590,10 +20590,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CRAN
 
-84 questions on [spec/formats/cran.md](spec/formats/cran.md).
+85 questions on [spec/formats/cran.md](spec/formats/cran.md).
 
 <details>
-<summary>Q-CRAN: 84 questions</summary>
+<summary>Q-CRAN: 85 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20681,6 +20681,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CRAN-5270](spec/formats/cran.md#q-cran-5270--a-signature-that-leaves-files-of-the-package-out-is-not-verified-and-says-which) | A signature that leaves files of the package out is not verified, and says which | Decided by the development agent on 2026-12-26 | (a) The package is taken; its signature is `unsupported` with a reason of its own, `content_uncovered`, and the verifier's note names the files | — |
 | [Q-CRAN-5271](spec/formats/cran.md#q-cran-5271--a-direct-remote-lists-what-it-stores-to-a-caller-who-may-not-fill-it) | A direct remote lists what it stores to a caller who may not fill it | Decided by the development agent on 2026-12-26 | (a) The virtual's rule for the remote too, as a second rendition; the right asked anywhere in the repository | — |
 | [Q-CRAN-13290](spec/formats/cran.md#q-cran-13290--a-kept-reading-weighs-what-its-reader-charged) | A kept reading weighs what its reader charged | Decided by the development agent on 2026-12-28 | (a). | [ADR-942](#adr-942--the-host-lends-the-formats-one-cache-for-what-they-keep-parsed) |
+| [Q-CRAN-21610](spec/formats/cran.md#q-cran-21610--a-filtered-list-is-kept-under-the-callers-read-set) | A filtered list is kept under the caller's read set | Decided by the development agent on 2026-12-29 | (a), for `PACKAGES`, `PACKAGES.gz`, `PACKAGES.rds` and `Meta/archive.rds`. | — |
 
 </details>
 
@@ -21173,10 +21174,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-GEMS
 
-71 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
+72 questions on [spec/formats/rubygems.md](spec/formats/rubygems.md).
 
 <details>
-<summary>Q-GEMS: 71 questions</summary>
+<summary>Q-GEMS: 72 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21251,6 +21252,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-GEMS-12791](spec/formats/rubygems.md#q-gems-12791--gem-yank---platform-yanks-that-platforms-file-alone) | `gem yank --platform` yanks that platform's file alone | Decided by the development agent on 2026-12-27 | (a) The yank of the files built for the platform; the version is yanked when every file of it is; the screen names the yanked platforms, and **Undo yank** lists every file again | — |
 | [Q-GEMS-19940](spec/formats/rubygems.md#q-gems-19940--a-change-builds-the-virtuals-index-at-once-and-a-read-keeps-the-interval) | A change builds the virtual's index at once, and a read keeps the interval | Decided by the development agent on 2026-12-27 | (a) A change of a local member's list, of a repository's settings, rules or claims and a creation enqueue the builds in their transaction, without delay; a read asks as before, after the interval; the job itself holds no interval | — |
 | [Q-GEMS-19941](spec/formats/rubygems.md#q-gems-19941--a-virtuals-info-rz-and-gem-come-from-the-member-the-build-chose) | A virtual's `info`, `.rz` and `.gem` come from the member the build chose | Decided by the development agent on 2026-12-27 | (a) The build writes the member of each name as a row, the changed names alone; a request reads one row and asks that member only | — |
+| [Q-GEMS-28260](spec/formats/rubygems.md#q-gems-28260--filtered-versions-and-names-are-kept-under-what-the-caller-reads) | Filtered `versions` and `names` are kept under what the caller reads | Decided by the development agent on 2026-12-29 | (a). | — |
 
 </details>
 

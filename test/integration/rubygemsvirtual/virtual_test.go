@@ -192,16 +192,19 @@ func TestR_GEMS_020_TheVirtualIndex(t *testing.T) {
 		}
 	})
 
-	// R-GEMS-020, H-4238: narrow reads acme-* of the members: versions and names without the other names, without validators; no specs.
+	// R-GEMS-020: narrow reads acme-* of the members: versions and names without the other names, kept for its reads with an ETag that is
+	// not the whole file's; no specs.
 	t.Run("a filtered caller", func(t *testing.T) {
 		e := e.at(t)
 		for _, p := range []string{"versions", "names"} {
 			a := e.send(http.MethodGet, all, p, e.narrow, nil)
 			body := string(a.Body)
 			if a.Status != http.StatusOK || !strings.Contains(body, "acme-other") || !strings.Contains(body, "acme-remote") ||
-				strings.Contains(body, "rack") || strings.Contains(body, "shared") || a.Header.Get("ETag") != "" {
+				strings.Contains(body, "rack") || strings.Contains(body, "shared") || a.Header.Get("ETag") == "" {
 				t.Errorf("narrow's %s: %d %v %s", p, a.Status, a.Header, body)
 			}
+			status(t, e.send(http.MethodGet, all, p, e.narrow, nil, "If-None-Match", a.Header.Get("ETag")), http.StatusNotModified, "narrow's "+p+" again")
+			status(t, e.get(all, p, "If-None-Match", a.Header.Get("ETag")), http.StatusOK, p+" with narrow's ETag")
 		}
 		status(t, e.send(http.MethodGet, all, "specs.4.8.gz", e.narrow, nil), http.StatusNotFound, "narrow's specs")
 	})

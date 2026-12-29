@@ -845,8 +845,15 @@ body, err := rq.Host.Renditions().Load(ctx, key, func(context.Context) ([]byte, 
 
 A document made of several members' names holds one mark per member, sealed together by `scope.Seal` into `ReadSet`: the member's
 fingerprint, or a mark of the format's own: for a member read whole, for one not read at all, and for a member whose filter decides files, a
-digest of the names the caller is shown. Conda is the first user, a remote and a virtual repository ([conda.md](conda.md), `kept.go`,
-`vreads`).
+digest of the names the caller is shown.
+
+| User | Where |
+|---|---|
+| Conda: a remote's and a virtual's indexes | [conda.md](conda.md), `kept.go`, `vreads` |
+| CRAN: every list of the three classes | [cran.md](cran.md#the-read-path), `callerView`, `vreads` |
+| RubyGems: `versions` and `names` of a remote and of a build | [rubygems.md](rubygems.md), `kept.go` |
+
+A stored build may be filtered for its caller only where each of its lines names the member it was made from, as RubyGems' `state` does.
 
 ## Conformance kit
 

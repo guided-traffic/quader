@@ -4,11 +4,9 @@ import (
 	"bytes"
 	"cmp"
 	"context"
-	"crypto/sha256"
 	"encoding/hex"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -37,12 +35,12 @@ import (
 // remoteListView decides a caller's read of a remote's list (R-CRAN-008, R-CRAN-016): listView's, and for a caller whose read depends on
 // the name the request whose fetch of the document decides the populate check anywhere in the repository (formats.Request.
 // WithRepositoryFill): its grants name packages and no list, and what it is served of the list is filtered by name.
-func remoteListView(ctx context.Context, rq *formats.Request, path string) (*formats.Request, nameFilter, error) {
-	filter, err := listView(ctx, rq, path)
-	if err != nil || filter == nil {
-		return rq, filter, err
+func remoteListView(ctx context.Context, rq *formats.Request, path string) (*formats.Request, *callerView, error) {
+	view, err := listView(ctx, rq, path)
+	if err != nil || view == nil {
+		return rq, view, err
 	}
-	return rq.WithRepositoryFill(), filter, nil
+	return rq.WithRepositoryFill(), view, nil
 }
 
 // storedOnly reports a caller of the list who may bring nothing into the remote's cache (R-AUTHZ-008): the list then names what the remote
@@ -74,11 +72,10 @@ type remoteList struct {
 	render  func(ctx context.Context, st Store, filter nameFilter) ([]byte, error)
 }
 
-// serveRemoteList answers a remote's list for the caller (R-CRAN-016, R-CRAN-018) as serveList answers a local's: a caller who reads the
-// whole repository gets the rendition every such caller gets, keyed by the stored documents' digests, the directory's revision (the rows
-// of the files the remote holds) and the delivery rules, so a revalidation costs the engine's lookup and one indexed query; a caller whose
-// read depends on the name renders on every request, its ETag the key's with the body's digest.
-func serveRemoteList(ctx context.Context, rq *formats.Request, w http.ResponseWriter, filter nameFilter, l remoteList) error {
+// serveRemoteList answers a remote's list for the caller (R-CRAN-016, R-CRAN-018) as serveList answers a local's (list.serve), named by the
+// stored documents' digests, the directory's revision (the rows of the files the remote holds) and the delivery rules: a revalidation
+// costs the engine's lookup and one indexed query. The documents are brought up to date by each request, before this.
+func serveRemoteList(ctx context.Context, rq *formats.Request, w http.ResponseWriter, view *callerView, l remoteList) error {
 	st, err := hostPort(rq.Host)
 	if err != nil {
 		return err
@@ -91,15 +88,6 @@ func serveRemoteList(ctx context.Context, rq *formats.Request, w http.ResponseWr
 	if l.stored {
 		part = "!stored"
 	}
-	key := formats.RenditionKey{
-		Repo: rq.RepoRef(), Variant: l.path + part + "@" + strings.Join(l.docs, "+") + "#" + formats.DocumentFingerprint(rq), Encoding: "identity",
-		Endpoint: rq.Endpoint.Name, Exposure: rq.Endpoint.ExposureFingerprint, Settings: strconv.FormatInt(rq.Repo.Version, 10),
-		RenderVersion: RenderVersion, RevSeq: formats.RevSeq(rev.Revision),
-	}
-	cache := listPrivate
-	if rq.Host.ReadableAnonymously(ctx, rq) {
-		cache = listPublic
-	}
 	changed := l.fetched
 	if rev.ChangedAt.After(changed) {
 		changed = rev.ChangedAt
@@ -107,25 +95,11 @@ func serveRemoteList(ctx context.Context, rq *formats.Request, w http.ResponseWr
 	if l.status != "" {
 		w.Header().Set("Cache-Status", l.status)
 	}
-	var body []byte
-	etag := keyETag(key, nil)
-	if filter == nil {
-		if ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
-			return notModified(w, cache, etag, changed)
-		}
-		if body, err = rq.Host.Renditions().Load(ctx, key, func(ctx context.Context) ([]byte, error) { return l.render(ctx, st, nil) }); err != nil {
-			return err
-		}
-	} else {
-		if body, err = l.render(ctx, st, filter); err != nil {
-			return err
-		}
-		sum := sha256.Sum256(body)
-		if etag = keyETag(key, sum[:]); ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
-			return notModified(w, cache, etag, changed)
-		}
-	}
-	return writeList(w, rq.Method, l.media, cache, body, etag, changed)
+	return list{
+		variant: l.path + part + "@" + strings.Join(l.docs, "+") + "#" + formats.DocumentFingerprint(rq), rev: rev.Revision,
+		media: l.media, changed: changed,
+		render: func(ctx context.Context, filter nameFilter) ([]byte, error) { return l.render(ctx, st, filter) },
+	}.serve(ctx, rq, w, view)
 }
 
 // docDigest names a stored document in a rendition's key.
@@ -140,7 +114,7 @@ func docDigest(doc *formats.RemoteDocument) string {
 // forms rendered from the one stored upstream index, PACKAGES.gz or else PACKAGES (Q-CRAN-18), for the caller's view. A directory the
 // upstream has no index of is 404.
 func (f *Format) handleRemoteIndex(ctx context.Context, rq *formats.Request, w http.ResponseWriter, loc location, media string) error {
-	rq, filter, err := remoteListView(ctx, rq, loc.path())
+	rq, reads, err := remoteListView(ctx, rq, loc.path())
 	if err != nil {
 		return err
 	}
@@ -156,7 +130,7 @@ func (f *Format) handleRemoteIndex(ctx context.Context, rq *formats.Request, w h
 			"entries", x.dropped)
 	}
 	view, stored := formats.DocumentView(rq), storedOnly(ctx, rq, loc.path())
-	return serveRemoteList(ctx, rq, w, filter, remoteList{
+	return serveRemoteList(ctx, rq, w, reads, remoteList{
 		path: loc.path(), media: media, docs: []string{docDigest(doc)}, stored: stored, status: doc.Status.Header, fetched: doc.FetchedAt,
 		dir: loc.dir.String(),
 		render: func(ctx context.Context, st Store, filter nameFilter) ([]byte, error) {
@@ -264,7 +238,7 @@ func recordsIndex(dir contribDir, union string, names []string, recs []dcf.Recor
 // writer for the caller's view. An upstream without the file serves the stored versions alone, an empty list where there are none
 // (H-4424), and so does a caller who may not fill the remote.
 func (f *Format) handleRemoteArchive(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	rq, filter, err := remoteListView(ctx, rq, archivePath)
+	rq, reads, err := remoteListView(ctx, rq, archivePath)
 	if err != nil {
 		return err
 	}
@@ -321,7 +295,7 @@ func (f *Format) handleRemoteArchive(ctx context.Context, rq *formats.Request, w
 		}
 		return buf.Bytes(), nil
 	}
-	return serveRemoteList(ctx, rq, w, filter, l)
+	return serveRemoteList(ctx, rq, w, reads, l)
 }
 
 // joinedArchive is the archive a remote serves (Q-CRAN-21): per name the filter lets pass, by name, the upstream's archived files of the

@@ -387,16 +387,17 @@ Status: **Built** (2026-12-21, package CRAN-5): [index.go](../../../internal/for
 revision raised by a removal and a restore), [render.go](../../../internal/formats/cran/render.go), [filter.go](../../../internal/formats/cran/filter.go)
 (the caller's view), the statements `CranDirectoryRevision` and `CranDirectoryFiles` of
 [queries/cran.sql](../../../internal/meta/postgres/queries/cran.sql); integration area `cranlocal`
-(`TestR_CRAN_005_R_CRAN_008_R_CRAN_009_TheLocalsReads`). The rows of a removed file and its version are R-CRAN-014's (CRAN-6).
+(`TestR_CRAN_005_R_CRAN_008_R_CRAN_009_TheLocalsReads`). The rows of a removed file and its version are R-CRAN-014's (CRAN-6). A list
+kept per read set (2026-12-29, package GAP-54): unit `TestR_CRAN_008_AFilteredListIsKeptPerReadSet`.
 
 ```mermaid
 flowchart LR
   rq["GET &lt;dir&gt;/PACKAGES.rds"] --> v{"the caller's read<br/>(filter.go)"}
-  v -- "every name" --> rev["the directory's revision<br/>(one indexed query)"]
+  v -- "every name,<br/>or a read set" --> rev["the directory's revision<br/>(one indexed query)"]
   rev --> e{"If-None-Match<br/>= ETag of the key?"}
   e -- "yes" --> nm["304"]
   e -- "no" --> c["the rendition cache:<br/>rendered once per key and replica"]
-  v -- "by name" --> r["rendered at the request,<br/>ETag of the key and the body"]
+  v -- "by name, no read set" --> r["rendered at the request,<br/>ETag of the body"]
   c & r --> rows[("cran_files of the directory<br/>whose items are live")]
 ```
 
@@ -407,10 +408,10 @@ flowchart LR
 - **A revision per directory**: each contrib directory of a repository has a row with a revision raised in the transaction of every
   change of the directory: a commit, a removal and a restore of a file in it. The three forms are rendered under that revision and kept
   in the rendition cache (`cache.rendition_bytes`, R-ARCH-018), keyed by the repository, the path, the revision, the endpoint and its
-  exposure, the repository's configuration version and the rendering's version; the `ETag` is a hash of that key.
+  exposure, the caller's read set, the repository's configuration version and the rendering's version; the `ETag` is a hash of that key.
 - **The caller's view**: an index lists only the names the caller may read (R-AUTHZ-005, R-AUTHZ-009). A caller who reads every package
-  gets the cached rendition; a caller whose read depends on the name is served an index rendered for it at the request, never cached,
-  whose `ETag` also hashes its bytes ([Q-CRAN-57](#q-cran-57--a-caller-whose-read-depends-on-the-name-gets-a-list-rendered-at-the-request)).
+  gets the cached rendition; the callers of one read set share a rendition of the names they read ([Q-CRAN-21610](#q-cran-21610--a-filtered-list-is-kept-under-the-callers-read-set)).
+  A caller without a read set is served an index rendered at the request, never cached, whose `ETag` is a hash of its bytes (H-4537).
   A caller who reads no package hears what the read of the path says: the challenge, or `404`.
   `Classify` marks the indexes and `Meta/archive.rds` `NameFiltered`, so the resolution explanation and a virtual repository's plan decide
   a caller's read of them anywhere in the repository (Q-AUTHZ-456).
@@ -651,7 +652,8 @@ The three forms of R-CRAN-005 are rendered from the stored document per request,
 - **The caller's view**: a caller who may not fill the remote is listed what the remote stores, as a virtual lists its part (R-CRAN-020,
   Q-CRAN-81): the upstream's entries whose files are stored, and of another name its newest stored version. Every file it is listed can be
   downloaded; another answers `403 populate_not_permitted`, and so does an index the remote never stored (R-AUTHZ-008). A caller who may
-  fill some package of the remote sees every entry. A name the caller may not read is left out (R-AUTHZ-009).
+  fill some package of the remote sees every entry. A name the caller may not read is left out (R-AUTHZ-009), and the list is kept under
+  the caller's read set as a local's is (Q-CRAN-21610); each request brings the stored document up to date under its own rights first.
 
 Acceptance criteria:
 
@@ -842,7 +844,9 @@ After claims (R-REPO-023), in the members' resolution order (tier, position, R-R
 - **Merged at the request** (Q-CRAN-28), cached as merged metadata (R-REPO-020) under the members' states: each local member's directory
   revision and each remote member's stored document, so an upload to a local member is in the virtual's next index on every replica.
   A member that cannot answer is left out and the answer marked partial (R-REPO-020); a caller who may not fill a remote member sees
-  its stored files only (R-AUTHZ-008); a name the caller may not read in a member is left out (R-AUTHZ-009).
+  its stored files only (R-AUTHZ-008); a name the caller may not read in a member is left out (R-AUTHZ-009). The merge of such a caller is
+  kept for the callers with the same reads of every member (Q-CRAN-21610, unit
+  `TestR_CRAN_020_AFilteredMergeIsKeptPerReadsOfTheMembers`).
 - **A well-formed directory no member serves** answers an empty index (Q-CRAN-10).
 - **Members that together have more than 256 field names or 8,000,000 cells** answer `PACKAGES.rds` with `502 upstream_item_too_large`,
   whose sentence names the members and the bound; R then reads `PACKAGES.gz`, which has every entry and field, as `PACKAGES` has
@@ -2006,7 +2010,10 @@ gives no fingerprint of the caller's view to key a rendition by. Conda renders s
 | (b) The cached rendition cut while sent | No render per caller | Works for `PACKAGES` alone; the other two forms would be decompressed and written again, which is a render |
 | (c) A rendition per caller in the cache | Rendered once per caller and revision | No fingerprint of a view to key it; every restricted caller's copy weighs on the cache of all |
 
-**Choice:** (a). **Applied in the spec:** R-CRAN-008, R-CRAN-009.
+**Choice:** (a). **Applied in the spec:** R-CRAN-008, R-CRAN-009. *Changed on 2026-12-29 by package GAP-54: the read scope states a read set
+since [Q-ARCH-80570](../architecture.md#q-arch-80570--a-callers-read-of-a-repository-is-a-value-a-rendition-key-can-carry), so (c) has
+its key and is taken for every caller with one ([Q-CRAN-21610](#q-cran-21610--a-filtered-list-is-kept-under-the-callers-read-set));
+(a) holds for a caller without one, whose `ETag` hashes the bytes alone.*
 
 ### Q-CRAN-58 · A removal reaches the lists through the items and the directory's revision
 
@@ -2411,7 +2418,8 @@ was kept would leave a remote's entry of the claimed name in the index until a m
 | (a) The kept merge holds every claim answer it asked; a hit asks them again and renders anew when one differs; a merge a member was left out of, or that a caller's read narrows, is not kept (chosen) | A new claim takes effect at the next request; a hit asks only the names two members list | A hit asks the claims of those names |
 | (b) The claims in the key | No question on a hit | The key would need every claim of every member's names before the cache is read |
 
-**Choice:** (a). **Applied in the spec:** R-CRAN-020.
+**Choice:** (a). **Applied in the spec:** R-CRAN-020. *Changed on 2026-12-29 by package GAP-54: a merge that a caller's read narrows is kept
+as well, for the callers with the same reads of the members (Q-CRAN-21610).*
 
 ### Q-CRAN-90 · The netrc line is appended by printf, as every format's
 
@@ -2630,6 +2638,37 @@ lists do not fit together reads the one used least recently again; `cache.readin
 
 **Applied in the spec:** R-CRAN-015. Tests: `TestR_CRAN_015_RemotesOfOneContentShareItsReading`, `TestR_CRAN_015_AKeptReadingWeighsItsBytes`.
 
+### Q-CRAN-21610 · A filtered list is kept under the caller's read set
+
+Status: **Decided by the development agent on 2026-12-29** (package GAP-54) — selected from the options below; it stands until the owner
+objects. **Built:** `callerView` of [filter.go](../../../internal/formats/cran/filter.go), `list.serve` of
+[index.go](../../../internal/formats/cran/index.go), `vreads`, `keptKey` and `kept` of
+[virtual_serve.go](../../../internal/formats/cran/virtual_serve.go).
+
+Context: by Q-CRAN-57 a caller whose read depends on the name had each index and each `archive.rds` rendered at every request, a `304`
+included. The read scope now states such a read as a value a key can carry ([Q-ARCH-80570](../architecture.md#q-arch-80570--a-callers-read-of-a-repository-is-a-value-a-rendition-key-can-carry)).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The rendition kept under the read set; without one, rendered for the request as before (chosen)** | Rendered once per read set and state of the repository; a `304` of a local or a remote renders nothing | A rendition per read set in the replica's cache |
+| (b) The parsed rows kept, each caller's list rendered from them | One entry for all | The rendering is the larger part, and `PACKAGES.rds` is written anew each time |
+| (c) As it was | Nothing to build | Every request of such a caller renders |
+
+**Choice:** (a), for `PACKAGES`, `PACKAGES.gz`, `PACKAGES.rds` and `Meta/archive.rds`.
+
+| Class | The key holds, beside the path, the endpoint with its exposure, the settings' version and the read set | Each request does for itself before |
+|---|---|---|
+| local | the directory's revision | the caller's read, the revision |
+| remote | the digests of the stored documents, the directory's revision, the delivery rules, whether the caller may fill | the same, and the documents brought up to date through the engine |
+| virtual | per member its id, tier, fill right, settings, delivery rules and state; in place of the read set one mark per member, sealed by the host ([Q-ARCH-88660](../architecture.md#q-arch-88660--the-fingerprint-of-a-read-set-is-made-with-a-key-of-the-installation)) | the plan, every member's state, a remote member's documents through its engine; a kept merge's claim decisions asked again (Q-CRAN-84) |
+
+A virtual's merge is made from the members' parts at the request, and a name is shown by the caller's read of the member it is taken from
+(Q-CRAN-82). The `ETag` is a hash of the key, a virtual's of the key and the bytes. A change of a package the caller is not shown moves the
+revision or the digest, and with it the `ETag`: the caller downloads its list once more. Nothing is kept, and the `ETag` is a hash of the
+bytes, where a read has no read set (H-4537), the host seals no mark, or a member was left out of the merge.
+
+**Applied in the spec:** R-CRAN-008, R-CRAN-009, R-CRAN-016, R-CRAN-018, R-CRAN-020, Q-CRAN-57, Q-CRAN-84; H-4537.
+
 ## What this does not cover
 
 ### H-4563 · The search by Title reads the DESCRIPTIONs without an index
@@ -2644,11 +2683,13 @@ Component: the dependencies (R-CRAN-025, Q-CRAN-72). Subject: a file whose `Impo
 (an operator R does not know, a revision of R's sources, H-4491). **Dormant** until such a file is stored: the upload does not read the
 five fields, the version's page shows the field as its text, and the packages it names do not list the version under "Used by".
 
-### H-4537 · A caller whose read depends on the name renders each list
+### H-4537 · A caller without a read set renders each list
 
-Component: the caller's view (R-CRAN-008, Q-CRAN-57). Subject: a caller whose grants name packages. **Live**: every read of an index or of
-`archive.rds` by such a caller reads the directory's rows and renders, where a caller who reads every package is served from the cache; a
-`304` saves only the transfer.
+Component: the caller's view (R-CRAN-008, Q-CRAN-21610). Subject: a caller whose read depends on the name and is decided row by row: a CI
+identity whose grant names packages, a caller on an endpoint whose exposure rule has a version range or leaves pre-releases out. **Live**,
+narrowed on 2026-12-29 to these callers: every read of an index or of `archive.rds` by one renders it, also of a virtual where the read of
+one member is such a read, and a `304` saves only the transfer. What would close it: the decision point stating their reads as it states
+the others' ([api-and-ui.md](../api-and-ui.md) Q-API-489).
 
 ### H-4411 · A remote of a service that chooses its bytes by the client's agent stores what Quader is sent
 

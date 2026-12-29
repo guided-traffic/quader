@@ -25,15 +25,6 @@ const (
 	mediaRDS      = "application/octet-stream"
 )
 
-// rendering is a list rendered for one caller: its bytes and the revision of the rows it was read from.
-type rendering struct {
-	body []byte
-	rev  rows.Revision
-}
-
-// renderer renders a list of the rows the caller's filter lets pass; a nil filter lets every name pass.
-type renderer func(ctx context.Context, st Store, filter nameFilter) (rendering, error)
-
 // handleIndex is GET and HEAD of a contrib directory's PACKAGES, PACKAGES.gz and PACKAGES.rds of a local repository (R-CRAN-005,
 // R-CRAN-008): rendered from the directory's rows at the request, under its revision, for the caller's view and the endpoint's
 // (fileView, R-CRAN-026). A directory of the grammar that holds nothing answers the empty index (Q-CRAN-10). A remote's is its
@@ -57,32 +48,27 @@ func (f *Format) handleIndex(ctx context.Context, rq *formats.Request, w http.Re
 		return f.handleVirtualList(ctx, rq, w, loc, media)
 	}
 	dir, view := loc.dir, filesView(rq)
-	return serveList(ctx, rq, w, dir.String(), loc.path(), media, func(ctx context.Context, st Store, filter nameFilter) (rendering, error) {
-		x, rev, err := renderIndex(dir, view.directory(func(begin func(rows.Revision) error, file func(*rows.File) error) error {
+	return serveList(ctx, rq, w, dir.String(), loc.path(), media, func(ctx context.Context, st Store, filter nameFilter) ([]byte, error) {
+		x, _, err := renderIndex(dir, view.directory(func(begin func(rows.Revision) error, file func(*rows.File) error) error {
 			return st.Directory(ctx, rq.RepoRef().ID, dir.String(), begin, file)
 		}), filter)
 		if err != nil {
-			return rendering{}, err
+			return nil, err
 		}
 		if x.skipped > 0 {
 			logOf(ctx, rq).Warn("cran index left out entries whose values would not read back", "dir", dir.String(), "entries", x.skipped)
 		}
-		body, err := x.form(ctx, loc.file)
-		return rendering{body: body, rev: rev}, err
+		return x.form(ctx, loc.file)
 	})
 }
 
-// serveList answers a list of a contrib directory, an index or Meta/archive.rds (R-CRAN-005, R-CRAN-008, R-CRAN-009):
-//
-//	reads all? ─▶ the directory's revision (one indexed query) ─▶ key ─▶ If-None-Match? 304 ─▶ the rendition cache, rendered once per key
-//	└ reads by name ─▶ the caller's filter ─▶ rendered at the request, ETag of the key and the body
-//
-// A caller who reads the whole repository gets the rendition every such caller gets: its ETag is a hash of the key, so a 304 costs the
-// revision's query alone. A caller whose read depends on the name renders on every request (Q-CRAN-56), and its ETag is the key's with the
-// body's digest, so that it moves with what that caller sees. The key holds the revision read before the rows: a commit that races the
-// render makes the rows newer than the key, never older, and the next request reads the newer revision.
-func serveList(ctx context.Context, rq *formats.Request, w http.ResponseWriter, dir, path, media string, render renderer) error {
-	filter, err := listView(ctx, rq, path)
+// serveList answers a list of a contrib directory of a local repository, an index or Meta/archive.rds (R-CRAN-005, R-CRAN-008,
+// R-CRAN-009), rendered by render from the directory's rows under its revision (list.serve). The key holds the revision read before the
+// rows: a commit that races the render makes the rows newer than the key, never older, and the next request reads the newer revision.
+func serveList(ctx context.Context, rq *formats.Request, w http.ResponseWriter, dir, path, media string,
+	render func(ctx context.Context, st Store, filter nameFilter) ([]byte, error),
+) error {
+	view, err := listView(ctx, rq, path)
 	if err != nil {
 		return err
 	}
@@ -90,52 +76,85 @@ func serveList(ctx context.Context, rq *formats.Request, w http.ResponseWriter, 
 	if err != nil {
 		return err
 	}
-	key := formats.RenditionKey{
-		Repo: rq.RepoRef(), Variant: path, Encoding: "identity", Endpoint: rq.Endpoint.Name, Exposure: rq.Endpoint.ExposureFingerprint,
-		Settings: strconv.FormatInt(rq.Repo.Version, 10), RenderVersion: RenderVersion,
-	}
-	cache := listPrivate
-	if rq.Host.ReadableAnonymously(ctx, rq) {
-		cache = listPublic
-	}
-	if filter == nil {
-		rev, err := st.Revision(ctx, key.Repo.ID, dir)
-		if err != nil {
-			return err
-		}
-		key.RevSeq = formats.RevSeq(rev.Revision)
-		etag := keyETag(key, nil)
-		if ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
-			return notModified(w, cache, etag, rev.ChangedAt)
-		}
-		body, err := rq.Host.Renditions().Load(ctx, key, func(ctx context.Context) ([]byte, error) {
-			r, err := render(ctx, st, nil)
-			return r.body, err
-		})
-		if err != nil {
-			return err
-		}
-		return writeList(w, rq.Method, media, cache, body, etag, rev.ChangedAt)
-	}
-	r, err := render(ctx, st, filter)
+	rev, err := st.Revision(ctx, rq.RepoRef().ID, dir)
 	if err != nil {
 		return err
 	}
-	key.RevSeq = formats.RevSeq(r.rev.Revision)
-	sum := sha256.Sum256(r.body)
-	etag := keyETag(key, sum[:])
-	if ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
-		return notModified(w, cache, etag, r.rev.ChangedAt)
-	}
-	return writeList(w, rq.Method, media, cache, r.body, etag, r.rev.ChangedAt)
+	return list{
+		variant: path, rev: rev.Revision, media: media, changed: rev.ChangedAt,
+		render: func(ctx context.Context, filter nameFilter) ([]byte, error) { return render(ctx, st, filter) },
+	}.serve(ctx, rq, w, view)
 }
 
-// keyETag is the strong validator of a list: a hash of its rendition's key, and of its body when the caller's read decided its rows.
+// list is a list of a local or a remote repository: what its rendition is named by, beside the repository, its settings and the endpoint
+// with its exposure, and how it is rendered.
+type list struct {
+	variant string
+	rev     int64
+	media   string
+	changed time.Time
+	// render reads what the repository stores, for the names the filter lets pass (nil: every name). It runs for every caller of the key,
+	// so what a request may be refused, a fetch above all, stands before it (Q-CONDA-44240).
+	render func(ctx context.Context, filter nameFilter) ([]byte, error)
+}
+
+// serve answers a list for the caller of the view:
+//
+//	reads every name, or has a read set ─▶ key ─▶ If-None-Match? 304 ─▶ the rendition cache, rendered once per key
+//	└ else ─▶ rendered at the request, ETag of the bytes, kept for no one
+//
+// The callers who read every name share one rendition, and so do those of one read set (Q-CRAN-21610). Its ETag is a hash of the key, so a
+// 304 renders nothing.
+func (l list) serve(ctx context.Context, rq *formats.Request, w http.ResponseWriter, view *callerView) error {
+	cache := cacheControl(ctx, rq)
+	key, kept := view.key(formats.RenditionKey{
+		Repo: rq.RepoRef(), Variant: l.variant, Encoding: "identity", Endpoint: rq.Endpoint.Name, Exposure: rq.Endpoint.ExposureFingerprint,
+		Settings: strconv.FormatInt(rq.Repo.Version, 10), RenderVersion: RenderVersion, RevSeq: formats.RevSeq(l.rev),
+	})
+	if !kept {
+		body, err := l.render(ctx, view.names())
+		if err != nil {
+			return err
+		}
+		return answerList(w, rq, l.media, cache, body, contentETag(sha256.Sum256(body)), l.changed)
+	}
+	etag := keyETag(key, nil)
+	if ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
+		return notModified(w, cache, etag, l.changed)
+	}
+	body, err := rq.Host.Renditions().Load(ctx, key, func(ctx context.Context) ([]byte, error) { return l.render(ctx, view.names()) })
+	if err != nil {
+		return err
+	}
+	return writeList(w, rq.Method, l.media, cache, body, etag, l.changed)
+}
+
+// cacheControl is the Cache-Control of the lists of the request's repository.
+func cacheControl(ctx context.Context, rq *formats.Request) string {
+	if rq.Host.ReadableAnonymously(ctx, rq) {
+		return listPublic
+	}
+	return listPrivate
+}
+
+// contentETag is the strong validator of a list made for one request: a hash of its bytes alone.
+func contentETag(sum [32]byte) string { return `"` + hex.EncodeToString(sum[:16]) + `"` }
+
+// answerList answers a rendered list, 304 to an If-None-Match that names its ETag.
+func answerList(w http.ResponseWriter, rq *formats.Request, media, cache string, body []byte, etag string, changed time.Time) error {
+	if ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
+		return notModified(w, cache, etag, changed)
+	}
+	return writeList(w, rq.Method, media, cache, body, etag, changed)
+}
+
+// keyETag is the strong validator of a kept list: a hash of its rendition's key, and of its body where the key does not name all it is made
+// from (a virtual repository's merge). The key's read set is made with a key of the installation (Q-ARCH-88660).
 func keyETag(k formats.RenditionKey, body []byte) string {
 	h := sha256.New()
 	for _, s := range []string{
 		strconv.FormatInt(k.Repo.ID, 10), strconv.FormatInt(int64(k.RevSeq), 10), k.Variant, k.Encoding, k.BaseURL, k.Endpoint, k.Exposure,
-		k.Settings, strconv.Itoa(k.RenderVersion),
+		k.ReadSet, k.Settings, strconv.Itoa(k.RenderVersion),
 	} {
 		_, _ = io.WriteString(h, s)
 		_, _ = h.Write([]byte{0})

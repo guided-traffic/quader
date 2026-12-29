@@ -218,6 +218,9 @@ func TestR_CRAN_005_R_CRAN_008_R_CRAN_009_TheLocalsReads(t *testing.T) {
 		if n := e.on(e.r, http.MethodGet, "src/contrib/PACKAGES", e.dave, "If-None-Match", a.Header.Get("ETag")); n.Status != http.StatusNotModified {
 			t.Fatalf("dave's If-None-Match: %d", n.Status)
 		}
+		if n := e.on(e.r, http.MethodGet, "src/contrib/PACKAGES", e.carol, "If-None-Match", a.Header.Get("ETag")); n.Status != http.StatusOK {
+			t.Fatalf("carol's request with dave's ETag: %d", n.Status)
+		}
 		if got := e.archive(e.r, e.dave); len(got) != 1 || len(got["acmehello"]) != 1 {
 			t.Fatalf("dave's archive.rds: %v", got)
 		}

@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/formats/rubygems/gemtest"
 	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/test/integration/testenv"
@@ -43,6 +44,11 @@ func TestR_GEMS_015_ARemoteOfRubygemsOrg(t *testing.T) {
 	e.stub.Fail("broken", http.StatusInternalServerError)
 	pusher := catalogueRepos(e)
 	unreadRepos(e)
+	reader := e.st.User("narrow")
+	e.st.Policy("gems-narrow", []string{"read"}, []string{remote}, reader)
+	e.st.Exec(`INSERT INTO authz_policy_pattern (policy_id, dimension, mode, pattern)
+		SELECT id, 'package', 'include', 'acme' FROM authz_policy WHERE name = 'gems-narrow'`)
+	narrow := e.st.Token(reader, scope.Default())
 	e.start()
 
 	// R-GEMS-015, Q-GEMS-17: versions, info and names are read from index.rubygems.org, an info file twice with one request; a path of
@@ -220,6 +226,20 @@ func TestR_GEMS_015_ARemoteOfRubygemsOrg(t *testing.T) {
 		if !bytes.Equal(a.Body, e.stub.Versions()) {
 			t.Fatalf("versions %q, want the upstream's %q", a.Body, e.stub.Versions())
 		}
+		// narrow, who reads acme alone, is served versions filtered and kept, and later the tail it lacks of it (Q-GEMS-28260).
+		ofNarrow := func(want int, hdr ...string) testenv.Answer {
+			t.Helper()
+			a := e.st.Do(e.r, http.MethodGet, "/api/rubygems/"+project+"/"+remote+"/versions", narrow, nil, hdr...)
+			status(t, a, want, "narrow's versions")
+			return a
+		}
+		own := ofNarrow(http.StatusOK)
+		if etag := own.Header.Get("ETag"); etag == "" || etag == a.Header.Get("ETag") || !strings.Contains(string(own.Body), "\nacme 1.0.0,1.1.0 ") ||
+			strings.Count(string(own.Body), "\n") != 3 {
+			t.Errorf("narrow's versions: %v\n%s", own.Header, own.Body)
+		}
+		ofNarrow(http.StatusNotModified, "If-None-Match", own.Header.Get("ETag"))
+		status(t, e.get(remote, "versions", "If-None-Match", own.Header.Get("ETag")), http.StatusOK, "versions with narrow's ETag")
 		e.stub.Publish("acme", version("acme", "1.2.0"))
 		e.expire(remote)
 		a = e.get(remote, "versions")
@@ -240,6 +260,10 @@ func TestR_GEMS_015_ARemoteOfRubygemsOrg(t *testing.T) {
 			t.Errorf("the tail %q %v", tail.Body, tail.Header)
 		}
 		status(t, e.get(remote, "versions", "If-None-Match", a.Header.Get("ETag")), http.StatusNotModified, "versions with its ETag")
+		rest := ofNarrow(http.StatusPartialContent, "Range", "bytes="+strconv.Itoa(len(own.Body)-1)+"-", "If-None-Match", own.Header.Get("ETag"))
+		if got := string(own.Body[:len(own.Body)-1]) + string(rest.Body); got != string(ofNarrow(http.StatusOK).Body) || !strings.Contains(got, "\nacme 1.2.0 ") {
+			t.Errorf("narrow's copy with the tail of the grown versions:\n%s", got)
+		}
 
 		whole := e.answered(rubygemsstub.KindVersions, http.StatusOK)
 		e.stub.Rewrite(time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC))

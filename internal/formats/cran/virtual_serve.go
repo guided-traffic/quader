@@ -29,8 +29,9 @@ import (
 //	plan (members the caller reads, their fill right) ─▶ per member its state: a local's directory revision; a remote's stored index (and
 //	archive.rds), fetched or revalidated for a caller who may fill it, its cache view for another, and the revision of what it stores
 //	─▶ key: the members, their states, fill rights, settings, delivery rules; the endpoint and its exposure
-//	─▶ kept and its claim decisions unchanged: served; else merged and kept, unless a member was left out or the caller's read narrows
-//	   names (rendered for that caller at the request, as a local's list is)
+//	   ─▶ of a caller whose read narrows names, its reads of the members (vreads)
+//	─▶ kept and its claim decisions unchanged: served; else merged and kept, unless a member was left out or a read has no read set
+//	   (rendered for that caller at the request)
 
 // The Cache-Status of a merge a member was left out of (R-REPO-020): it is never kept.
 const statusPartial = "quader; detail=partial"
@@ -282,36 +283,77 @@ func (vm *vmerge) away(ctx context.Context, i int, name string) bool {
 	return a
 }
 
-// show is how the members' names are shown to the caller: nil for a caller who reads every member whole; else, per member, a name passes
-// when the caller may read it there (R-AUTHZ-009 rule 2, Q-CRAN-82). It runs after the choice, so a name the caller may not read in the member it is
-// taken from is absent, never taken from a later member.
-func (vm *vmerge) show(ctx context.Context) (func(member int, name string) bool, error) {
+// vreads is what the caller reads of the merge's members, each in its place (R-AUTHZ-009 rule 2, Q-CRAN-82): the one value a merge is
+// filtered by and its key is made from.
+type vreads struct {
+	members []memberRead
+	// seal is the read scope's: what the members' marks stand in a key as (Q-ARCH-88660).
+	seal func(text string) (string, bool)
+}
+
+// memberRead is what the caller reads of one member.
+type memberRead struct {
+	names nameFilter // nil: every name
+	// mark is the read in a key: "*" for the member read whole, "-" for nothing of it, else its read set's fingerprint; nil where the
+	// caller's read scope states no read set. It is asked for a kept merge alone (R-BAS-081).
+	mark func() string
+}
+
+// reads is the caller's read of the members, decided by the name as each member's own lists decide it (listView).
+func (vm *vmerge) reads(ctx context.Context) (vreads, error) {
 	names := make([]qname.Repo, len(vm.ms))
 	for i, m := range vm.ms {
 		names[i] = m.pm.Member.Name
 	}
 	scope, err := vm.rq.Host.Resolver().ReadScope(ctx, vm.rq, names)
 	if err != nil {
-		return nil, err
+		return vreads{}, err
 	}
-	shapes := make([]formats.ReadShape, len(vm.ms))
-	all := true
+	is := func(mark string) func() string { return func() string { return mark } }
+	out := make([]memberRead, len(vm.ms))
 	for i, n := range names {
-		shapes[i] = scope.Shape(n)
-		all = all && shapes[i] == formats.ReadAll
-	}
-	if all {
-		return nil, nil
-	}
-	return func(i int, name string) bool {
-		switch shapes[i] {
+		switch scope.Shape(n) {
 		case formats.ReadAll:
-			return true
+			out[i].mark = is("*")
 		case formats.ReadRows:
-			return scope.MayRead(names[i], name, "")
+			v := readsOf(scope, n)
+			out[i].names = v.reads
+			if v.set != nil {
+				out[i].mark = v.set.Fingerprint
+			}
+		default:
+			out[i] = memberRead{names: func(string) bool { return false }, mark: is("-")}
 		}
-		return false
-	}, nil
+	}
+	return vreads{members: out, seal: scope.Seal}, nil
+}
+
+// show is how the members' names are shown to the caller: nil for a caller who reads every member whole; else, per member, a name passes
+// when the caller may read it there. It runs after the choice, so a name the caller may not read in the member it is taken from is
+// absent, never taken from a later member.
+func (r vreads) show() func(member int, name string) bool {
+	if !slices.ContainsFunc(r.members, func(m memberRead) bool { return m.names != nil }) {
+		return nil
+	}
+	return func(i int, name string) bool { return r.members[i].names == nil || r.members[i].names(name) }
+}
+
+// keptKey is k as the key the merge is kept under for the callers with the same reads of the members: k itself for a caller who reads
+// every member whole, else with the reads' marks, sealed by the host. ok is false for a merge kept for no one: a member was left out, a
+// read has no read set, or the host seals nothing.
+func (vm *vmerge) keptKey(k formats.RenditionKey, r vreads) (key formats.RenditionKey, ok bool) {
+	switch {
+	case vm.partial() || slices.ContainsFunc(r.members, func(m memberRead) bool { return m.mark == nil }):
+		return k, false
+	case r.show() == nil:
+		return k, true
+	}
+	h := sha256.New()
+	for i, m := range r.members {
+		_, _ = io.WriteString(h, strconv.FormatInt(vm.ms[i].pm.Member.ID, 10)+" "+m.mark()+"\n")
+	}
+	k.ReadSet, ok = r.seal(hex.EncodeToString(h.Sum(nil)))
+	return k, ok
 }
 
 // indexPart reads a member's part of a contrib directory (nil for a member left out): a local's newest file of each name; a remote's served
@@ -455,8 +497,8 @@ func (vm *vmerge) renderArchiveRDS(ctx context.Context, show func(int, string) b
 }
 
 // handleVirtualList is GET and HEAD of a contrib directory's index and of src/contrib/Meta/archive.rds of a virtual repository
-// (R-CRAN-020, Q-CRAN-28): the members' parts merged by name, kept for every caller who reads every member whole, rendered at the request
-// for a caller whose read depends on the name and for a merge a member was left out of. The ETag hashes the key and the body.
+// (R-CRAN-020, Q-CRAN-28): the members' parts merged by name, kept for every caller with the same reads of the members (keptKey) with an ETag
+// of the key and the body, since the key does not name the claims; else rendered at the request with the ETag of its bytes.
 func (f *Format) handleVirtualList(ctx context.Context, rq *formats.Request, w http.ResponseWriter, loc location, media string) error {
 	path := loc.path()
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Path: path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
@@ -476,54 +518,61 @@ func (f *Format) handleVirtualList(ctx context.Context, rq *formats.Request, w h
 	if err := vm.failed(); err != nil {
 		return err
 	}
-	show, err := vm.show(ctx)
+	reads, err := vm.reads(ctx)
 	if err != nil {
 		return err
 	}
-	render := func() ([]byte, error) {
+	show := reads.show()
+	render := func(ctx context.Context) ([]byte, error) {
 		if archive {
 			return vm.renderArchiveRDS(ctx, show)
 		}
 		return vm.renderIndexForm(ctx, loc.dir, loc.file, show)
 	}
-	body, sum, err := vm.kept(ctx, vm.key(path), show == nil && !vm.partial(), render)
+	var (
+		body []byte
+		etag string
+	)
+	if key, ok := vm.keptKey(vm.key(path), reads); ok {
+		var sum [32]byte
+		body, sum, err = vm.kept(ctx, key, render)
+		etag = keyETag(key, sum[:])
+	} else {
+		body, err = render(ctx)
+		etag = contentETag(sha256.Sum256(body))
+	}
 	if err != nil {
 		return err
-	}
-	cache := listPrivate
-	if rq.Host.ReadableAnonymously(ctx, rq) {
-		cache = listPublic
 	}
 	if vm.partial() {
 		w.Header().Set("Cache-Status", statusPartial)
 	}
-	etag, changed := keyETag(vm.key(path), sum[:]), vm.changed()
-	if ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
-		return notModified(w, cache, etag, changed)
-	}
-	return writeList(w, rq.Method, media, cache, body, etag, changed)
+	return answerList(w, rq, media, cacheControl(ctx, rq), body, etag, vm.changed())
 }
 
-// kept is the list under key (Q-CRAN-84): the kept one when keep is set and its claim decisions are the answers still, else rendered, and kept when
-// keep is set. sum is the body's SHA-256.
-func (vm *vmerge) kept(ctx context.Context, key formats.RenditionKey, keep bool, render func() ([]byte, error)) ([]byte, [32]byte, error) {
-	cache := vm.rq.Host.Renditions()
-	if keep {
-		if b, ok := cache.Get(key); ok {
-			body, sum, ok, err := vm.unpack(ctx, b)
-			if err != nil || ok {
-				return body, sum, err
-			}
+// kept is the list under key (Q-CRAN-84): the kept one while its claim decisions are this request's answers still, else rendered and kept,
+// once for the requests that ask it meanwhile. The members' documents were read by each request before (read). sum is the body's SHA-256.
+func (vm *vmerge) kept(ctx context.Context, key formats.RenditionKey, render func(context.Context) ([]byte, error)) (body []byte, sum [32]byte, err error) {
+	cache, mine := vm.rq.Host.Renditions(), false
+	merge := func(ctx context.Context) ([]byte, error) {
+		b, err := render(ctx)
+		if err != nil {
+			return nil, err
 		}
+		body, sum, mine = b, sha256.Sum256(b), true
+		return vm.pack(sum, body), nil
 	}
-	body, err := render()
-	if err != nil {
-		return nil, [32]byte{}, err
+	packed, err := cache.Load(ctx, key, merge)
+	if err != nil || mine {
+		return body, sum, err
 	}
-	sum := sha256.Sum256(body)
-	if keep {
-		cache.Put(key, vm.pack(sum, body))
+	if b, s, ok, err := vm.unpack(ctx, packed); err != nil || ok {
+		return b, s, err
 	}
+	if packed, err = merge(ctx); err != nil {
+		return nil, sum, err
+	}
+	cache.Put(key, packed)
 	return body, sum, nil
 }
 

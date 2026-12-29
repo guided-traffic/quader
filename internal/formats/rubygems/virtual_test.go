@@ -54,22 +54,27 @@ func withVirtual(o *formattest.HostOptions) {
 
 // seedMemberGem stores live files of a gem in the virtual repository's local member, as a push does, and its info MD5.
 func seedMemberGem(h *formattest.Host, name string, versions ...string) error {
+	return seedGem(h, 7, name, versions...)
+}
+
+// seedGem is seedMemberGem of the local member of the id.
+func seedGem(h *formattest.Host, repoID int64, name string, versions ...string) error {
 	ctx := context.Background()
 	t := h.FormatData(ID).(*twin)
 	fold := names.Fold(name)
-	if _, err := t.LockGem(ctx, nil, 7, fold, name); err != nil {
+	if _, err := t.LockGem(ctx, nil, repoID, fold, name); err != nil {
 		return err
 	}
 	for _, v := range versions {
 		f := rows.File{
-			RepoID: 7, Fold: fold, Name: name, Version: v, Platform: gemver.Ruby,
+			RepoID: repoID, Fold: fold, Name: name, Version: v, Platform: gemver.Ruby,
 			Line: v + " |checksum:" + strings.Repeat("ab", 32),
 		}
 		if err := t.PutFile(ctx, nil, f); err != nil {
 			return err
 		}
 	}
-	return refreshInfo(ctx, t, nil, 7, fold)
+	return refreshInfo(ctx, t, nil, repoID, fold)
 }
 
 // exposedVirtual is check 35's virtual case (R-GEMS-026): versions and the info of Acme_Tools 1.0.0 and 2.0.0 through a virtual

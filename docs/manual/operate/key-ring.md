@@ -32,7 +32,7 @@ Steps 1, 2 and 4 each take a `helm upgrade`; the status shows the result of ever
 1. Create a key as [at the installation](installation.md#create-the-secrets) and add its file to the Secret and to the *end* of
    `secrets.encryption.keys`.
 2. When every replica lists the new key ID, move it to the front. New secrets and journal entries use it from then on. A client that may
-   read only some packages of a Conda remote downloads its indexes once more.
+   read only some packages of a Conda, CRAN or RubyGems repository may download its indexes once more.
 3. Choose **Re-encrypt now**.
 4. When its secrets have moved and no such restore is possible any more, remove the old key from the list, then from the Secret.
 

@@ -190,15 +190,17 @@ To keep a bad version from callers, an operator uses what decides a version: a t
   repository it does not reach reads as nothing, and so does a member whose first place in the resolution order lies in a nested virtual
   repository the caller may not read (Q-AUTHZ-168, [Q-AUTHZ-25210](../spec/authorization.md#q-authz-25210--a-read-scope-states-the-gate-of-every-nested-virtual-repository),
   `TestR_AUTHZ_009_AReadScopeThroughAVirtualRepositoryAgreesWithTheDecisionPoint`).
-- A document filtered by the names a caller reads (the indexes of a Conda remote or virtual repository) is kept for the callers of one read set only: a
-  remote's key carries the fingerprint of the caller's compiled decision on the repository, and the evaluation of that same decision filters the document. Two
+- A document filtered by the names a caller reads (the indexes of a Conda remote or virtual repository, CRAN's lists, RubyGems' `versions`
+  and `names` of a remote or a built index) is kept for the callers of one read set only: the key of one repository's document carries the
+  fingerprint of the caller's compiled decision on it, and the evaluation of that same decision filters the document. Two
   callers share it only when their own renders would give the same bytes. The fingerprint is made at each request from the subject and the
   current grants, never read from the request, so a removed grant ends the sharing when it ends every other read; a `304` confirms only a
   copy of the caller's present key. The fingerprint is made with a key of the installation's key ring and names
-  the repository, and every replica makes the same one. A virtual repository's key holds one mark per member: a remote member's is that
-  fingerprint, a local member's a digest of the names the caller reads there, and a member read whole or not at all has a mark of its own.
+  the repository, and every replica makes the same one. A virtual repository's key holds one mark per member: that
+  fingerprint, for a local member of Conda a digest of the names the caller reads there, and a member read whole or not at all has a mark of its own.
   The host seals the marks together with the same key, so the `ETag` of a virtual repository's kept index is bound to the installation's key
-  as a remote's is. Its classic index is merged for such a caller from the members as the request finds them, each record from the member the
+  as a remote's is. RubyGems' build is filtered by the member each of its lines names, a build older than a change included
+  (`TestR_GEMS_020_AnOldBuildListsNoLineOfAMemberTheCallerMayNotRead`). Conda's classic index is merged for such a caller from the members as the request finds them, each record from the member the
   name is taken from; the stored build is served only to a caller who reads every member whole
   ([Q-CONDA-8280](../spec/formats/conda.md#q-conda-8280--a-caller-whose-read-depends-on-the-name-gets-a-virtuals-classic-index-merged-never-the-build-filtered)).
   A merge for callers who read their members whole is shared by those callers. A rotation of the ring's active key changes every such `ETag` once: each client downloads

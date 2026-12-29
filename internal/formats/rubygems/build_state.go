@@ -14,7 +14,7 @@ import (
 )
 
 // The state of a build (R-GEMS-020): what it serves per name, one JSON line per piece of a name, in the names' order. The job writes it
-// (stateOf) and reads it back at its next run (readServed); a request filters it while it is sent (serveBuiltFiltered). Both read it through
+// (stateOf) and reads it back at its next run (readServed); a request filters it (filteredBuild). Both read it through
 // walkState, which bounds no line: the bytes are Quader's own, and a line the writer may write is a line the reader takes.
 
 // linePieceBytes is how much text of version entries one line of a build holds, in its state and in its versions; a name with more takes

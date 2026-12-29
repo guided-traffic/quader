@@ -9216,3 +9216,16 @@ The stored build is served to a caller who reads every member whole (conda.md Q-
 | Unit, `internal/formathost` | `TestR_ARCH_012_AFormatsMarksAreSealedWithTheKeyOfTheReadSets` | under 0.01 s | none | none measurable |
 
 No integration, client or end-to-end case. With 25 formats nothing grows: the seal is tested once, at the host.
+
+## 490. What keeping CRAN's and RubyGems' filtered lists per caller adds (GAP-54, 2026-12-29)
+
+CRAN's lists and RubyGems' `versions` and `names` are kept under what a caller reads (cran.md Q-CRAN-21610, rubygems.md Q-GEMS-28260). Measured on
+the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/cran` | two tests of `kept_test.go`: the four lists of a local and a remote per read set, and of a virtual per reads of the members | 0.11 s in all, 0.5 s with the race detector | packages of a few hundred bytes | none measurable |
+| Unit, `internal/formats/rubygems` | eight tests of `kept_test.go`: a remote per read set, its tail, the bound, two callers at once, a build per reads of the members, a build older than a change, a remote's build, the exposure | 0.05 s in all, 0.1 s with the race detector | files of a few hundred bytes, no gem | none measurable |
+| Integration, `rubygemsremote`, `rubygemsvirtual`, `cranlocal` | ten requests more in cases that exist | under 0.2 s in all | none more | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows.
