@@ -320,27 +320,30 @@ func TestAlerts_R_OPS_046_MaintenanceStaysQuiet(t *testing.T) {
 	}
 }
 
-// TestAlerts_R_OPS_046_ValkeyOutage (R-OPS-046, R-OPS-045, R-HA-052 "Valkey outage"): Valkey and the Sentinels scaled to 0 for 5 minutes fire
-// QuaderValkeyUnavailable, every replica reports quader_valkey_available 0 and the degraded counters grow; after the return the alert resolves.
+// TestAlerts_R_OPS_046_ValkeyOutage (R-OPS-046, R-OPS-045, R-HA-052 "Valkey outage"): with Valkey and the Sentinels scaled to 0,
+// QuaderValkeyUnavailable fires, every replica reports quader_valkey_available 0 and the degraded counters grow, and
+// QuaderValkeySentinelsDegraded fires; after the return both resolve. The test holds the outage until the second alert fires: its rule waits
+// for five minutes, so an outage of five minutes would end about when it is due.
 func TestAlerts_R_OPS_046_ValkeyOutage(t *testing.T) {
 	alertsFx(t)
 	before := replicaSum(t, "quader_valkey_degraded_total")
-	wait := background(t, "valkey-outage.sh", "5m")
-	took := waitFiring(t, "QuaderValkeyUnavailable", 5*time.Minute)
-	t.Logf("QuaderValkeyUnavailable fired %s into the outage", took.Round(time.Second))
-	t.Run("R-OPS-045 quader_valkey_available is 0 on every replica and the degraded counters grow", func(t *testing.T) {
-		for pod, v := range replicaMetric(t, "quader_valkey_available") {
-			if v != 0 {
-				t.Errorf("%s reports quader_valkey_available %v during the outage", pod, v)
+	withValkeyStopped(t, func() {
+		stopped := time.Now()
+		waitFiring(t, "QuaderValkeyUnavailable", 5*time.Minute)
+		t.Logf("QuaderValkeyUnavailable fired %s after Valkey was gone", time.Since(stopped).Round(time.Second))
+		t.Run("R-OPS-045 quader_valkey_available is 0 on every replica and the degraded counters grow", func(t *testing.T) {
+			for pod, v := range replicaMetric(t, "quader_valkey_available") {
+				if v != 0 {
+					t.Errorf("%s reports quader_valkey_available %v during the outage", pod, v)
+				}
 			}
-		}
-		if now := replicaSum(t, "quader_valkey_degraded_total"); now <= before {
-			t.Errorf("quader_valkey_degraded_total did not grow during the outage: %v then, %v now", before, now)
-		}
+			if now := replicaSum(t, "quader_valkey_degraded_total"); now <= before {
+				t.Errorf("quader_valkey_degraded_total did not grow during the outage: %v then, %v now", before, now)
+			}
+		})
+		waitFiring(t, "QuaderValkeySentinelsDegraded", 8*time.Minute)
+		t.Logf("QuaderValkeySentinelsDegraded fired %s after Valkey and the Sentinels were gone", time.Since(stopped).Round(time.Second))
 	})
-	if err := wait(); err != nil {
-		t.Fatalf("valkey-outage.sh: %v", err)
-	}
 	waitServingSettled(t)
 	waitResolved(t, "QuaderValkeyUnavailable", 6*time.Minute)
 	waitResolved(t, "QuaderValkeySentinelsDegraded", 8*time.Minute)

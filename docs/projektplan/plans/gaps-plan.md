@@ -566,7 +566,7 @@ its own set. All times are estimates [I] until the package has run them.
 | **B** | **Correctness and availability** | | | | |
 | [GAP-43](#gap-43--bastion-small) | BASTION-SMALL | H-2276 (H-2544 closed and H-2275 narrowed by GAP-43a) | 1.5 | — | — |
 | **C** | **CI and tests** | | | | |
-| [GAP-64](#gap-64--proofs-and-measurements) | PROOFS-AND-MEASUREMENTS | H-791, H-3923, H-2497, H-2264 | 2 | — | — |
+| [GAP-64](#gap-64--proofs-and-measurements) | PROOFS-AND-MEASUREMENTS | H-3923 (narrowed), H-2497, H-2264 | 2 | — | — |
 
 ### A · Data and security
 
@@ -602,7 +602,7 @@ Three small Bastion and limits fixes.
 
 Proofs of an alert and of Podman's mirror, and two measurements written down.
 
-- **Closes:** [H-791](../../spec/ha-and-helm.md#h-791--the-sentinel-alert-is-tested-as-a-rule-not-as-an-alert-of-a-running-installation), [H-3923](../../spec/endpoints.md#h-3923--a-pull-through-mirror-with-a-path-is-shown-by-its-requests-not-by-containerd-podman-or-cri-o), [H-2497](../../security/status-badges.md#h-2497--what-githubs-image-proxy-does-with-the-answer-is-not-known-here), [H-2264](../../spec/usage-and-limits.md#h-2264--the-upstream-cost-of-an-act-was-counted-at-the-test-stubs-not-at-the-public-registries).
+- **Closes:** H-791, whose heading went with the two tests; they narrow [H-3923](../../spec/endpoints.md#h-3923--a-pull-through-mirror-with-a-path-is-shown-by-its-requests-for-containerd-and-cri-o-not-by-the-clients) to containerd and CRI-O. Left: [H-2497](../../security/status-badges.md#h-2497--what-githubs-image-proxy-does-with-the-answer-is-not-known-here), [H-2264](../../spec/usage-and-limits.md#h-2264--the-upstream-cost-of-an-act-was-counted-at-the-test-stubs-not-at-the-public-registries).
 - **Change:** `TestAlerts_R_OPS_046_ValkeyOutage` waits for `QuaderValkeySentinelsDegraded` firing. One case in the OCI set: Podman pulls through a path mirror. One measurement each, run once on a quiet host and written into the pages: GitHub's image proxy against a badge, and each format's first act against its public registry.
 - **Files:** `test/e2e` sets `alerts` and OCI; security `status-badges.md`; spec `usage-and-limits.md`, `operations-and-observability.md`.
 - **Tests:** nightly `alerts`: +1 to 2 minutes; the OCI leg: about +20 s (one small image, Podman does it differently); the measurements are no tests.

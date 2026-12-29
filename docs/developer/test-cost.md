@@ -9453,3 +9453,15 @@ No client and no end-to-end case. With 25 formats nothing grows.
 
 No test holds a local member of many names in front of the remote: the names of such a change are listed and audited as those of a
 remote member added beside the local one, and nothing about their number is asserted.
+
+## 506. What the firing of the Sentinel alert and Podman's mirror with a path add (GAP-64, 2026-12-29)
+
+`TestAlerts_R_OPS_046_ValkeyOutage` holds its outage until `QuaderValkeySentinelsDegraded` fires, and Podman pulls through a mirror whose
+location carries a path. The seconds are derived [I], not measured: neither set was run for this section.
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| End-to-end, set `alerts` | one more wait in a test that exists: the outage ends when the rule's `for` of 5 minutes has passed and the alert fires, no longer after a fixed 5 minutes | 339.7 s before; under a minute more: a probe (5 s), a scrape (10 s), an evaluation and a poll (5 s) beyond the `for` | none | none on a push; the nightly's `alerts` under a minute |
+| End-to-end, set `oci` | one subtest of `TestOCIVirtual`: a login, a `registries.conf`, a `podman pull`, an inspect, on the repositories and the client pod the test has | about 2 s: the six subtests there take 10 s with more commands each | one image of the test upstream, kilobytes | `e2e (oci)` about 2 s, on a push that changes OCI's own paths and in the nightly |
+
+No new set, leg, client image or repository. With 25 formats nothing grows: the alert knows no format, and the mirror is Podman's.

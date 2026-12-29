@@ -11464,10 +11464,13 @@ Context: R-HA-057 asks that `QuaderValkeySentinelsDegraded` stays silent with th
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Install a Prometheus in the e2e profile | A scraping stack for one alert | The alert fires in the cluster | A new component in the setup of every leg, in a profile that has none (see H-791) |
+| (a) Install a Prometheus in the e2e profile | A scraping stack for one alert | The alert fires in the cluster | A new component in the setup of every leg, in a profile that has none |
 | (b) The gauge in the e2e run, the alert in the rule tests (chosen) | The e2e run asserts `quader_valkey_sentinels_reachable` 3, 1, 0; `promtool test rules` ([rules_test.yaml](../../deploy/helm/quader/tests/rules_test.yaml)) asserts the alert's expression, its `for` and its silence at 3 | Both halves are tested where they are cheap | The wiring from the pod's `/metrics` through a ServiceMonitor to the rule is not run end to end |
 
-**Choice:** (b). **Rationale:** the gauge is what the alert reads; the rule test fixes the expression. See H-791 for the gap.
+**Choice:** (b). **Rationale:** the gauge is what the alert reads; the rule test fixes the expression. The wiring between them is run in the set
+`alerts`, whose profile has a Prometheus: `TestAlerts_R_OPS_046_ValkeyOutage` stops Valkey and all three Sentinels and waits for
+`QuaderValkeySentinelsDegraded` to fire, then to resolve ([e2e.md](../developer/e2e.md#the-alerts-set)). A loss of the Sentinels alone, with a
+healthy primary, stays with the two halves.
 
 ### Q-HA-257 · Where each remaining row of R-HA-007 is proven
 
@@ -15604,12 +15607,6 @@ point-in-time restore would work.
 
 Live whenever `backup.recovery_window` is declared. What makes it real: a restore that fails although every check and alert is quiet. What
 helps: the restore drill of R-HA-025, run by the operator.
-
-### H-791 · The Sentinel alert is tested as a rule, not as an alert of a running installation
-
-Component: `QuaderValkeySentinelsDegraded` ([_rules.tpl](../../deploy/helm/quader/templates/_rules.tpl), R-OPS-046). Subject: whether the alert fires in an installation when the Sentinel quorum is lost. `promtool test rules` feeds the gauge's series to the expression; the set `ha-faults` checks the gauge `quader_valkey_sentinels_reachable` on the pods. The profile `alerts` runs a Prometheus through the ServiceMonitor and proves `QuaderValkeyUnavailable` and the other alerts its tests wait for firing; for this one it only reads that it resolves after the outage (`TestAlerts_R_OPS_046_ValkeyOutage`).
-
-A metric name the code does not register fails the rule test's subtest "every metric an expression reads is a metric of the catalogue the binary exports" ([prometheusrule_test.go](../../test/chart/prometheusrule_test.go); `quader_valkey_sentinels_reachable` is registered in [valkey_metrics.go](../../internal/cluster/kv/valkey_metrics.go)). Live today, for this alert: a label or selector of the rule that the scraped series do not carry would leave it silent while both tiers stay green.
 
 ### H-803 · The sizing profiles are not measured
 

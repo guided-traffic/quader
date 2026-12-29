@@ -1275,8 +1275,8 @@ Acceptance criteria:
 - A host bound to a virtual repository whose remote member serves Docker Hub's names answers a Docker Engine mirror's
   `GET /v2/library/app/manifests/1` through the member, after the challenge and the host's own token service; the same virtual repository
   answers containerd's and Podman's mirror requests by its path (`TestR_OCI_029_AVirtualRepositoryIsAMirrorOfItsMembers` of
-  [mirror_test.go](../../../test/integration/ocivirtual/mirror_test.go), integration, about 2 s, one stub image of kilobytes;
-  [endpoints.md](../endpoints.md) H-3923).
+  [mirror_test.go](../../../test/integration/ocivirtual/mirror_test.go), integration, about 2 s, one stub image of kilobytes), and
+  Podman pulls through such a mirror (`TestOCIVirtual`, set `oci`); containerd and CRI-O are not run ([endpoints.md](../endpoints.md) H-3923).
 
 ### R-OCI-030 · Client setup snippets and guide
 Priority: **P1** · Covers: PKG-DOCKER-011, PKG-DOCKER-013, PKG-DOCKER-015, PKG-DOCKER-046, PKG-OCI-013, PKG-OCI-014, PKG-OCI-019
@@ -1488,7 +1488,7 @@ Priority: **P1** · Covers: quader-only
   format or the registry root): login, push and pull with both clients through local, remote `pullThrough`, remote `mirror`
   and virtual repositories; multi-platform push with Buildx, `docker manifest` and Podman; push through the virtual repository;
   anonymous pull; a Kubernetes pod whose image comes from the virtual repository with an image pull secret; the Docker Engine
-  mirror of a bound host; the rendered setup snippets. Set `oci-long` (nightly, R-HA-052): a push whose upload is cut by a
+  mirror of a bound host; Podman's mirror with a path (R-OCI-029); the rendered setup snippets. Set `oci-long` (nightly, R-HA-052): a push whose upload is cut by a
   drain (R-OCI-011). The set `oci` carries an OCI mirror of the stub on two worker processes while clients pull through it, and
   `oci-long` the drain of the node of the process that runs an OCI pass (R-REPO-058, R-REPO-059, Q-REPO-306).
 - **As built (WP11).** The sets, the rows and the clients are in [docs/developer/e2e.md](../../developer/e2e.md#the-oci-tests): `oci` (per change that touches the registry: login with both clients, push and pull through local, remote `pullThrough`, remote `mirror` with the stub stopped, virtual and bound-host repositories, Buildx, `docker manifest`, Podman manifests, anonymous pull, a Kubernetes pod with the image pull secret of the snippet, the Docker Engine mirror, the rendered snippets, six concurrent pulls on three replicas), `oci-long` (a push cut by the drain of the receiving pod, with the multipart check), the OCI mirror tests in `oci` and `oci-long` (an OCI pass while clients pull, the drain of its node, Q-REPO-306) and `oci-closing` (Valkey stopped, Docker Hub read-only without the count of Q-OCI-203). The clients are `docker:29.9.3-dind` and `quay.io/podman/stable:v5.8.9`, both by digest (`E2E_OCICLIENTS_DOCKER_IMAGE`, `E2E_OCICLIENTS_PODMAN_IMAGE`), in privileged pods of the namespace `quader-e2e-clients` (Q-OCI-21 held; the cluster admitted the level; [H-750](../../security/oci-registry.md#h-750--the-oci-client-pods-of-the-e2e-tier-are-privileged-and-the-dev-ca-is-added-to-a-nodes-containerd), Q-OCI-200, Q-OCI-201). The conformance suite, the integration tier and the criteria that need no client are not these sets.

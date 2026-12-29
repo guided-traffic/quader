@@ -4,10 +4,11 @@ package e2e
 
 // The OCI acceptance tests of a virtual repository (R-OCI-027, R-OCI-028): a virtual repository over a local repository (the deployment target)
 // and a remote of the counting test upstream, used by the real clients to pull, to push and to build on a base image that only the remote's
-// cache holds.
+// cache holds, and named by Podman as the mirror of another registry (R-OCI-029).
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -65,6 +66,24 @@ func TestOCIVirtual(t *testing.T) {
 		}
 		if n := s.ociCounts(t).ManifestGets("library/alpine", "3"); n != 1 {
 			t.Errorf("the upstream saw %d manifest GET requests for library/alpine:3, want 1", n)
+		}
+	})
+
+	t.Run("R-OCI-029 podman pulls through a mirror whose location carries the path of the virtual repository", func(t *testing.T) {
+		// The registry the image is named by does not exist (the top-level domain invalid, RFC 6761), so nothing but the mirror can answer.
+		// The repository is private: the pull needs the login at the mirror's host.
+		const registry = "registry.quader.invalid"
+		want := s.ociImage(t, "library/alpine", "3").Digest
+		p := fx.client(t, 1, ociPodman, "path-mirror")
+		p.login(host)
+		p.write("registries.conf", []byte(fmt.Sprintf("[[registry]]\nprefix = %q\nlocation = %q\n\n[[registry.mirror]]\nlocation = %q\n",
+			registry, registry, host+"/"+repoRef(repos.all))))
+		ref := registry + "/library/alpine:3"
+		if out, err := p.shell(`CONTAINERS_REGISTRIES_CONF="$PWD/registries.conf" ` + strings.Join(p.cli("pull", ref), " ")); err != nil {
+			t.Fatalf("podman pull %s through the mirror %s/%s: %v\n%s", ref, host, repoRef(repos.all), err, tailLines(out, 20))
+		}
+		if !p.holds(ref, want) {
+			t.Fatalf("podman holds %q after the pull through the mirror, the upstream's index is %s", p.digests(ref), want)
 		}
 	})
 
