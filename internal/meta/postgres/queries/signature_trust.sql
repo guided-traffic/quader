@@ -551,11 +551,12 @@ RETURNING (trust_root_reported_at = now())::boolean AS report;
 UPDATE signature_settings SET project_anchors = false, anchor_epoch = anchor_epoch + 1, version = version + 1, updated_at = now()
  WHERE id AND project_anchors;
 
--- name: SignatureJournalBlock :execrows
--- The replay of a block: the signer blocked again, unless a block of it is there.
+-- name: SignatureJournalBlock :many
+-- The replay of a block: the signer blocked again; no row when a block of it is there.
 INSERT INTO signature_blocks (kind, value, issuer, reason)
 VALUES (sqlc.arg(kind)::text, sqlc.arg(value)::text, NULLIF(sqlc.arg(issuer)::text, ''), sqlc.arg(reason)::text)
-ON CONFLICT (kind, value, issuer) DO NOTHING;
+ON CONFLICT (kind, value, issuer) DO NOTHING
+RETURNING id;
 
 -- name: SignatureJournalRemoveAnchor :execrows
 -- The replay of a removed anchor: the anchor of the id, scope and key goes again.

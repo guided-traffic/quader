@@ -192,7 +192,7 @@ type UpdateActions struct {
 //     away is gone already: AlreadyInEffect, and neither action runs. An entry replayed again after a later narrowing of the
 //     same object, or one the restored database holds together with that later one, ends here. A comparator that takes an object
 //     that is switched off for narrower says nothing of what the object stores: its handler compares that before it reports the
-//     outcome, as the trust anchor's does;
+//     outcome. A trust anchor, a set of independent pieces, is cut by its own handler instead (signatures.md R-SIG-041);
 //  4. otherwise the object is suspended: Suspended, with the after-state in the detail.
 //
 // Rule 4 is a narrowing on top of a broadening that the restored database lacks; applying it to the older state could keep

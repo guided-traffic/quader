@@ -178,12 +178,18 @@ func (s *Store) checkDeclarations(list []Declaration) ([]json.RawMessage, error)
 	seen := map[string]bool{}
 	out := make([]json.RawMessage, 0, len(list))
 	for _, d := range list {
-		var fe fieldErrors
+		var (
+			fe fieldErrors
+			m  json.RawMessage
+		)
 		checkAnchorTexts(&fe, &d.Key, &d.Title, &d.Note)
 		if !anchors.KindValid(d.Kind) {
 			fe.add(errs.NotOneOf("/kind", anchors.KindCA, anchors.KindOpenPGP, anchors.KindPublicKey, anchors.KindSigstore))
-		} else if len(fe) == 0 {
-			s.validateMaterial(&fe, d.Kind, d.Material)
+		} else if len(fe) == 0 && s.validateMaterial(&fe, d.Kind, d.Material) != nil {
+			var err error
+			if m, err = savedMaterial(&fe, d.Key, d.Kind, d.Material); err != nil {
+				return nil, fmt.Errorf("signatures.anchors: anchor %q: %w", d.Key, err)
+			}
 		}
 		if len(fe) > 0 {
 			return nil, fmt.Errorf("signatures.anchors: anchor %q: %s %s", d.Key, fe[0].Pointer, fe[0].Detail)
@@ -192,10 +198,6 @@ func (s *Store) checkDeclarations(list []Declaration) ([]json.RawMessage, error)
 			return nil, fmt.Errorf("signatures.anchors: anchor %q is declared twice", d.Key)
 		}
 		seen[d.Key] = true
-		m, err := encodeMaterial(d.Material)
-		if err != nil {
-			return nil, fmt.Errorf("signatures.anchors: anchor %q: %w", d.Key, err)
-		}
 		out = append(out, m)
 	}
 	return out, nil

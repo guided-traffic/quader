@@ -411,3 +411,28 @@ func TestR_DEB_015_ArmorCertificatesRoundTrip(t *testing.T) {
 		t.Errorf("armor type: %v", err)
 	}
 }
+
+// TestR_SIG_015_OneCertificateIsAlwaysArmoredAlike: a certificate with several user IDs, read again and again, is written as the same
+// bytes, by which a trust anchor's certificates are compared (signatures.md R-SIG-039). Five user IDs, a kilobyte.
+func TestR_SIG_015_OneCertificateIsAlwaysArmoredAlike(t *testing.T) {
+	cfg := &packet.Config{Algorithm: packet.PubKeyAlgoEdDSA, Time: func() time.Time { return base.Add(-time.Hour) }}
+	e, err := pgp.NewEntity("name", "", "", cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"b", "c", "d", "e"} {
+		if err := e.AddUserId(name, "", "", cfg); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := ArmorCertificates(newCertificate(e))
+	for range 5 {
+		got, err := ParseCertificates(want, base, Limits{})
+		if err != nil || len(got) != 1 || len(got[0].entity.Identities) != 5 {
+			t.Fatalf("read again: %v, %d certificates", err, len(got))
+		}
+		if again := ArmorCertificates(got[0]); !bytes.Equal(again, want) {
+			t.Fatalf("one certificate is written in two ways:\n%s\n%s", want, again)
+		}
+	}
+}

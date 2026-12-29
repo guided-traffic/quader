@@ -8,9 +8,13 @@ import (
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
+	"math"
 	"math/big"
+	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -18,7 +22,10 @@ import (
 	"github.com/ProtonMail/go-crypto/openpgp/armor"
 	"github.com/ProtonMail/go-crypto/openpgp/packet"
 
+	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/journal"
+	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signatures/anchors"
 	"github.com/guided-traffic/quader/internal/signatures/shipped"
 )
@@ -84,133 +91,81 @@ func pgpPublic(t *testing.T) (made, changed string) {
 	return made, text()
 }
 
-// anchorObject is an anchor row the replay's decision writes to.
-type anchorObject struct {
-	AnchorState
-	writes int
+// samples makes the materials of these tests: keys, CA certificates and OpenPGP certificates of its own.
+type samples struct {
+	t              *testing.T
+	k1, k2, k3     anchors.PublicKeyEntry
+	c1, c2, c3     string
+	p1, p1two, p2  string // p1two is p1 with one more user ID, under the same fingerprint
+	root, respelt  json.RawMessage
+	unread, member json.RawMessage // material that does not parse, and material with a member no kind has
 }
 
-func (a *anchorObject) replay(t *testing.T, kind string, before, after AnchorState) journal.Outcome {
+func newSamples(t *testing.T) samples {
 	t.Helper()
-	out, detail, err := decideAnchor(a.AnchorState, AnchorUpdatedEntry{Kind: kind, Before: before, After: after}, func(on bool, m json.RawMessage) error {
-		a.Enabled, a.Material = on, m
-		a.writes++
-		return nil
-	})
-	if err != nil {
+	k := func() anchors.PublicKeyEntry { return publicKeyMaterial(t).PublicKey.Keys[0] }
+	s := samples{t: t, k1: k(), k2: k(), k3: k(), c1: caPEM(t), c2: caPEM(t), c3: caPEM(t), root: shipped.Release().TrustedRoot}
+	s.p1, s.p1two = pgpPublic(t)
+	s.p2, _ = pgpPublic(t)
+	var doc any
+	if err := json.Unmarshal(s.root, &doc); err != nil {
 		t.Fatal(err)
 	}
-	if (len(detail) > 0) != (out == journal.Suspended) {
-		t.Errorf("%s with the detail %s: the after-state is printed for a suspended anchor alone", out, detail)
-	}
-	return out
+	s.respelt = mustRaw(t, doc) // the members in another order, as jsonb gives them back
+	s.unread = json.RawMessage(`{"publicKey":{"keys":[{"pem":"no key"}]}}`)
+	s.member = json.RawMessage(`{"publicKey":{"keys":[` + string(mustRaw(t, s.k1)) + `]},"limit":{"to":"x"}}`)
+	return s
 }
 
-// TestR_SIG_041_AnAnchorIsInEffectOnlyWithItsMaterial: a journaled update is already in effect for an anchor whose stored material, with
-// every member, is within the after-state; an anchor that is off and holds pieces the change removed loses them; every other one is
-// suspended. The second pass says what the first left.
-func TestR_SIG_041_AnAnchorIsInEffectOnlyWithItsMaterial(t *testing.T) {
-	keys := func(ks ...anchors.PublicKeyEntry) json.RawMessage {
-		return rawMaterial(t, anchors.Material{PublicKey: &anchors.PublicKeyMaterial{Keys: ks}})
-	}
-	k := func() anchors.PublicKeyEntry { return publicKeyMaterial(t).PublicKey.Keys[0] }
-	until := func(e anchors.PublicKeyEntry, years int) anchors.PublicKeyEntry {
-		at := anchorTime.AddDate(years, 0, 0)
-		e.Expires = &at
-		return e
-	}
-	k1, k2, k3 := k(), k(), k()
-	c1, c2, c3 := caPEM(t), caPEM(t), caPEM(t)
-	ca := func(certs string, change func(*anchors.CAMaterial)) json.RawMessage {
-		m := &anchors.CAMaterial{Certificates: certs}
-		if change != nil {
-			change(m)
-		}
-		return rawMaterial(t, anchors.Material{CA: m})
-	}
-	names := func(ps ...string) func(*anchors.CAMaterial) {
-		return func(m *anchors.CAMaterial) { m.SubjectAltNames = ps }
-	}
-	org := func(m *anchors.CAMaterial) { m.Subject = map[string]string{"O": "Example"} }
-	p1, p1changed := pgpPublic(t)
-	p2, _ := pgpPublic(t)
-	p3, _ := pgpPublic(t)
-	gpg := func(text string) json.RawMessage {
-		return rawMaterial(t, anchors.Material{OpenPGP: &anchors.OpenPGPMaterial{Keys: text}})
-	}
-	root := json.RawMessage(shipped.Release().TrustedRoot)
-	var doc any
-	if err := json.Unmarshal(root, &doc); err != nil {
-		t.Fatal(err)
-	}
-	spelled := mustRaw(t, doc) // the members in another order, as jsonb gives them back
-	identity := func(who string, own json.RawMessage) json.RawMessage {
-		m := &anchors.SigstoreMaterial{Issuer: "https://ci.example.com", Identity: who, TrustRoot: anchors.TrustRootPublic}
-		if own != nil {
-			m.TrustRoot, m.TrustedRoot = anchors.TrustRootOwn, own
-		}
-		return rawMaterial(t, anchors.Material{Sigstore: m})
-	}
-	const pub, caKind, pgpKind = anchors.KindPublicKey, anchors.KindCA, anchors.KindOpenPGP
-	inEffect, applied, suspended := journal.AlreadyInEffect, journal.Applied, journal.Suspended
-	unread := json.RawMessage(`{"publicKey":{"keys":[{"pem":"no key"}]}}`)
-	unknown := json.RawMessage(`{"publicKey":{"keys":[` + string(mustRaw(t, k1)) + `]},"limit":{"to":"x"}}`)
+func (s samples) keys(ks ...anchors.PublicKeyEntry) json.RawMessage {
+	return rawMaterial(s.t, anchors.Material{PublicKey: &anchors.PublicKeyMaterial{Keys: ks}})
+}
 
-	for _, c := range []struct {
-		name          string
-		kind          string
-		on            bool
-		stored        json.RawMessage
-		before, after json.RawMessage // the entry's, both switched on
-		first, second journal.Outcome
-		left          json.RawMessage // the material afterwards; nil: as stored
-	}{
-		{"off, with a removed key", pub, false, keys(k1, k2), keys(k1, k2), keys(k1), applied, inEffect, keys(k1)},
-		{"off, within the after-state", pub, false, keys(k1), keys(k1, k2, k3), keys(k1, k2), inEffect, inEffect, nil},
-		{"off, with another key than the after-state", pub, false, keys(k1, k3), keys(k1, k2, k3), keys(k1, k2), suspended, suspended, nil},
-		{"on, with another key than the after-state", pub, true, keys(k1, k3), keys(k1, k2, k3), keys(k1, k2), suspended, suspended, nil},
-		{"off, with a removed key and a key whose expiry was set since", pub, false, keys(k1, k2), keys(k1, k2), keys(until(k1, 1)), suspended, suspended, nil},
-		{"on, a key without the after-state's expiry", pub, true, keys(k1), keys(until(k1, 1), k2, k3), keys(until(k1, 1), k2), suspended, suspended, nil},
-		{"on, a key that expires earlier", pub, true, keys(until(k1, 1)), keys(until(k1, 2), k2, k3), keys(until(k1, 2), k2), inEffect, inEffect, nil},
-		{"on, a certificate without the after-state's names", caKind, true, ca(c1, nil), ca(c1+c2+c3, names("a", "b")), ca(c1+c2, names("a")), suspended, suspended, nil},
-		{"on, a certificate with fewer names", caKind, true, ca(c1, names("a")), ca(c1+c2+c3, names("a", "b")), ca(c1+c2, names("a", "b")), inEffect, inEffect, nil},
-		{"on, a certificate without the after-state's subject", caKind, true, ca(c1, nil), ca(c1+c2+c3, org), ca(c1+c2, org), suspended, suspended, nil},
-		{"on, a certificate with a subject the after-state lacks", caKind, true, ca(c1, org), ca(c1+c2+c3, nil), ca(c1+c2, nil), inEffect, inEffect, nil},
-		{"on, a certificate of another use", caKind, true, ca(c1, nil), ca(c1+c2+c3, use(anchors.UseTimestamping)), ca(c1+c2, use(anchors.UseTimestamping)), suspended, suspended, nil},
-		{"on, the use that is the default, spelled out", caKind, true, ca(c1, nil), ca(c1+c2+c3, use(anchors.UseCodeSigning)), ca(c1+c2, use(anchors.UseCodeSigning)), inEffect, inEffect, nil},
-		{"on, a certificate whose content changed since", pgpKind, true, gpg(p1), gpg(p1changed + p2 + p3), gpg(p1changed + p2), suspended, suspended, nil},
-		{"on, an unchanged certificate", pgpKind, true, gpg(p1), gpg(p1 + p2 + p3), gpg(p1 + p2), inEffect, inEffect, nil},
-		{"off, another identity", anchors.KindSigstore, false, identity("https://ci.example.com/a", nil), identity("https://ci.example.com/b", root), identity("https://ci.example.com/b", nil), suspended, suspended, nil},
-		{"on, an own trust root in another spelling", anchors.KindSigstore, true, identity("https://ci.example.com/a", spelled), identity("https://ci.example.com/a", nil), identity("https://ci.example.com/a", root), inEffect, inEffect, nil},
-		{"on, material that does not parse", pub, true, unread, keys(k1, k2, k3), keys(k1, k2), suspended, suspended, nil},
-		{"off, material that does not parse", pub, false, unread, keys(k1, k2, k3), keys(k1, k2), suspended, suspended, nil},
-		{"on, an after-state that does not parse", pub, true, keys(k1), keys(k1, k2), unread, suspended, suspended, nil},
-		{"on, neither parses, both alike", pub, true, unread, keys(k1), unread, suspended, suspended, nil},
-		{"on, an after-state with a member that is not known", pub, true, keys(k1), keys(k1, k2), unknown, suspended, suspended, nil},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			before, after := AnchorState{Enabled: true, Material: c.before}, AnchorState{Enabled: true, Material: c.after}
-			a := &anchorObject{AnchorState: AnchorState{Enabled: c.on, Material: c.stored}}
-			if got := a.replay(t, c.kind, before, after); got != c.first {
-				t.Errorf("first pass: %s, want %s", got, c.first)
-			}
-			if wrote := a.writes > 0; wrote != (c.first != inEffect) {
-				t.Errorf("first pass wrote: %v", wrote)
-			}
-			left := c.left
-			if left == nil {
-				left = c.stored
-			}
-			if string(a.Material) != string(left) || a.Enabled != (c.on && c.first == inEffect) {
-				t.Errorf("afterwards on %v with %s, want the material %s", a.Enabled, a.Material, left)
-			}
-			if got := a.replay(t, c.kind, before, after); got != c.second {
-				t.Errorf("second pass: %s, want %s", got, c.second)
-			}
-			if string(a.Material) != string(left) {
-				t.Errorf("after the second pass %s, want %s", a.Material, left)
-			}
-		})
+func (s samples) ca(certs string, change ...func(*anchors.CAMaterial)) json.RawMessage {
+	m := &anchors.CAMaterial{Certificates: certs}
+	for _, c := range change {
+		c(m)
+	}
+	return rawMaterial(s.t, anchors.Material{CA: m})
+}
+
+func (s samples) gpg(texts ...string) json.RawMessage {
+	return rawMaterial(s.t, anchors.Material{OpenPGP: &anchors.OpenPGPMaterial{Keys: strings.Join(texts, "")}})
+}
+
+func (s samples) sigstore(change func(*anchors.SigstoreMaterial)) json.RawMessage {
+	m := &anchors.SigstoreMaterial{Issuer: "https://ci.example.com", Identity: "https://ci.example.com/a", TrustRoot: anchors.TrustRootPublic}
+	if change != nil {
+		change(m)
+	}
+	return rawMaterial(s.t, anchors.Material{Sigstore: m})
+}
+
+func ownRoot(doc json.RawMessage) func(*anchors.SigstoreMaterial) {
+	return func(m *anchors.SigstoreMaterial) { m.TrustRoot, m.TrustedRoot = anchors.TrustRootOwn, doc }
+}
+
+func until(e anchors.PublicKeyEntry, years int) anchors.PublicKeyEntry {
+	at := anchorTime.AddDate(years, 0, 0)
+	e.Expires = &at
+	return e
+}
+
+func named(e anchors.PublicKeyEntry) anchors.PublicKeyEntry {
+	e.KeyID = "SHA256:" + base64.StdEncoding.EncodeToString(make([]byte, 32))
+	return e
+}
+
+func names(ps ...string) func(*anchors.CAMaterial) {
+	return func(m *anchors.CAMaterial) { m.SubjectAltNames = ps }
+}
+
+func subject(attr, value string) func(*anchors.CAMaterial) {
+	return func(m *anchors.CAMaterial) {
+		if m.Subject == nil {
+			m.Subject = map[string]string{}
+		}
+		m.Subject[attr] = value
 	}
 }
 
@@ -225,24 +180,393 @@ func mustRaw(t *testing.T, v any) json.RawMessage {
 	return b
 }
 
-// TestR_SIG_041_ASwitchedOffAnchorKeepsNoRemovedKey: an anchor switched off and one of its keys removed later are two entries. After both
-// the anchor is off with what the last one left, and a second pass finds both in effect.
-func TestR_SIG_041_ASwitchedOffAnchorKeepsNoRemovedKey(t *testing.T) {
-	one, two := publicKeyMaterial(t), publicKeyMaterial(t)
-	both := anchors.Material{PublicKey: &anchors.PublicKeyMaterial{Keys: append(append([]anchors.PublicKeyEntry{}, one.PublicKey.Keys...), two.PublicKey.Keys...)}}
-	state := func(on bool, m anchors.Material) AnchorState {
-		return AnchorState{Enabled: on, Material: rawMaterial(t, m)}
+func switchedOn(m json.RawMessage) AnchorState  { return AnchorState{Enabled: true, Material: m} }
+func switchedOff(m json.RawMessage) AnchorState { return AnchorState{Material: m} }
+
+// journaled is the entry the change from before to after writes, false for none.
+func journaled(t *testing.T, kind string, before, after AnchorState) (AnchorUpdatedEntry, bool) {
+	t.Helper()
+	row := func(s AnchorState) anchorRow {
+		return anchorRow{ID: 7, Key: "release-key", Kind: kind, Enabled: s.Enabled, Material: s.Material}
 	}
-	entries := [][2]AnchorState{{state(true, both), state(false, both)}, {state(true, both), state(true, one)}}
-	a := &anchorObject{AnchorState: state(true, both)}
-	for pass, want := range []journal.Outcome{journal.Applied, journal.AlreadyInEffect} {
-		for i, e := range entries {
-			if got := a.replay(t, anchors.KindPublicKey, e[0], e[1]); got != want {
-				t.Errorf("pass %d, entry %d: %s, want %s", pass+1, i+1, got, want)
+	ev := updatedEvent(audit.Actor{}, row(before), row(after), "")
+	var e AnchorUpdatedEntry
+	if len(ev.Journal) == 0 {
+		return e, false
+	}
+	if err := json.Unmarshal(ev.Journal, &e); err != nil {
+		t.Fatal(err)
+	}
+	if e.ID != 7 || e.Key != "release-key" || e.Kind != kind || e.After.Enabled != after.Enabled || !sameJSON(e.After.Material, after.Material) {
+		t.Errorf("the entry %s does not hold the state after the change", ev.Journal)
+	}
+	return e, true
+}
+
+// TestR_SIG_039_AChangeIsJournaledUnlessItOnlyAdds: whether the anchor is on or off, a change that takes a piece away, tightens or replaces
+// a restriction, or cannot be judged is journaled with the state after it; one that adds, loosens, switches on or renames is not.
+func TestR_SIG_039_AChangeIsJournaledUnlessItOnlyAdds(t *testing.T) {
+	s := newSamples(t)
+	const pub, ca, gpg, sig = anchors.KindPublicKey, anchors.KindCA, anchors.KindOpenPGP, anchors.KindSigstore
+	on, off := switchedOn, switchedOff
+	for _, c := range []struct {
+		name, kind    string
+		before, after AnchorState
+		want          bool
+	}{
+		{"switched off", pub, on(s.keys(s.k1)), off(s.keys(s.k1)), true},
+		{"switched on", pub, off(s.keys(s.k1)), on(s.keys(s.k1)), false},
+		{"a key removed", pub, on(s.keys(s.k1, s.k2)), on(s.keys(s.k1)), true},
+		{"a key removed while off", pub, off(s.keys(s.k1, s.k2)), off(s.keys(s.k1)), true},
+		{"switched on without one of its keys", pub, off(s.keys(s.k1, s.k2)), on(s.keys(s.k1)), true},
+		{"a key added", pub, on(s.keys(s.k1)), on(s.keys(s.k1, s.k2)), false},
+		{"a key replaced", pub, on(s.keys(s.k1)), on(s.keys(s.k2)), true},
+		{"an expiry set", pub, on(s.keys(s.k1)), on(s.keys(until(s.k1, 1))), true},
+		{"an expiry set while off", pub, off(s.keys(s.k1)), off(s.keys(until(s.k1, 1))), true},
+		{"an earlier expiry", pub, on(s.keys(until(s.k1, 2))), on(s.keys(until(s.k1, 1))), true},
+		{"a later expiry", pub, on(s.keys(until(s.k1, 1))), on(s.keys(until(s.k1, 2))), false},
+		{"an expiry cleared", pub, on(s.keys(until(s.k1, 1))), on(s.keys(s.k1)), false},
+		{"a key ID set", pub, on(s.keys(s.k1)), on(s.keys(named(s.k1))), true},
+		{"names set", ca, on(s.ca(s.c1)), on(s.ca(s.c1, names("a"))), true},
+		{"names reduced", ca, on(s.ca(s.c1, names("a", "b"))), on(s.ca(s.c1, names("a"))), true},
+		{"names extended", ca, on(s.ca(s.c1, names("a"))), on(s.ca(s.c1, names("a", "b"))), false},
+		{"names cleared", ca, on(s.ca(s.c1, names("a"))), on(s.ca(s.c1)), false},
+		{"a subject set", ca, on(s.ca(s.c1)), on(s.ca(s.c1, subject("O", "Example"))), true},
+		{"a subject changed", ca, on(s.ca(s.c1, subject("O", "Example"))), on(s.ca(s.c1, subject("O", "Other"))), true},
+		{"a subject cleared", ca, on(s.ca(s.c1, subject("O", "Example"))), on(s.ca(s.c1)), false},
+		{"the use changed", ca, on(s.ca(s.c1)), on(s.ca(s.c1, use(anchors.UseTimestamping))), true},
+		{"the use that is the default, spelled out", ca, on(s.ca(s.c1)), on(s.ca(s.c1, use(anchors.UseCodeSigning))), false},
+		{"a certificate's content changed", gpg, on(s.gpg(s.p1)), on(s.gpg(s.p1two)), true},
+		{"a certificate of several user IDs added to", gpg, on(s.gpg(s.p1two)), on(s.gpg(s.p1two, s.p2)), false},
+		{"a Sigstore identity changed", sig, on(s.sigstore(nil)), on(s.sigstore(func(m *anchors.SigstoreMaterial) { m.Identity = "https://ci.example.com/b" })), true},
+		{"a Sigstore root in another spelling", sig, on(s.sigstore(ownRoot(s.root))), on(s.sigstore(ownRoot(s.respelt))), false},
+		{"a title alone", pub, on(s.keys(s.k1)), on(s.keys(s.k1)), false},
+		{"a title alone, of material that does not parse", pub, on(s.unread), on(s.unread), false},
+		{"material that did not parse", pub, on(s.unread), on(s.keys(s.k1)), true},
+		{"material that does not parse any more", pub, on(s.keys(s.k1)), on(s.member), true},
+	} {
+		if _, got := journaled(t, c.kind, c.before, c.after); got != c.want {
+			t.Errorf("%s: journaled %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// anchorObject is an anchor row the replay's decision writes to.
+type anchorObject struct {
+	AnchorState
+	writes int
+}
+
+func (a *anchorObject) replay(kind string, after AnchorState) anchorReplay {
+	r := decideAnchor(kind, a.AnchorState, after)
+	if r.write != nil {
+		a.AnchorState = *r.write
+		a.writes++
+	}
+	return r
+}
+
+// TestR_SIG_041_AnAnchorIsCutToWhatBothStatesHold: the replay leaves an anchor what it and the journaled state both hold, on only when
+// both are; it stores no piece and no looser restriction the anchor did not store. Where the two cannot be compared the anchor is
+// suspended, switched off with its material, and nothing is written when it is off. A second pass writes nothing.
+func TestR_SIG_041_AnAnchorIsCutToWhatBothStatesHold(t *testing.T) {
+	s := newSamples(t)
+	const pub, ca, gpg, sig = anchors.KindPublicKey, anchors.KindCA, anchors.KindOpenPGP, anchors.KindSigstore
+	inEffect, applied, suspended := journal.AlreadyInEffect, journal.Applied, journal.Suspended
+	on, off := switchedOn, switchedOff
+	org := subject("O", "Example")
+	otherIdentity := func(m *anchors.SigstoreMaterial) { m.Identity = "https://ci.example.com/b" }
+	kept := string(readAnchor(gpg, s.gpg(s.p2)).parsed.OpenPGP[0].Armored)
+
+	for _, c := range []struct {
+		name, kind    string
+		stored, after AnchorState
+		want          journal.Outcome
+		left          json.RawMessage // the material afterwards; nil: as stored
+		note          bool
+	}{
+		{"off, with a removed key", pub, off(s.keys(s.k1, s.k2)), on(s.keys(s.k1)), applied, s.keys(s.k1), false},
+		{"off, within the after-state", pub, off(s.keys(s.k1)), on(s.keys(s.k1, s.k2)), inEffect, nil, false},
+		{"off, with another key than the after-state", pub, off(s.keys(s.k1, s.k3)), on(s.keys(s.k1, s.k2)), applied, s.keys(s.k1), false},
+		{"on, with another key than the after-state", pub, on(s.keys(s.k1, s.k3)), on(s.keys(s.k1, s.k2)), applied, s.keys(s.k1), false},
+		{"on, with no key of the after-state", pub, on(s.keys(s.k1)), on(s.keys(s.k2)), suspended, nil, false},
+		{"off, with no key of the after-state", pub, off(s.keys(s.k1)), on(s.keys(s.k2)), suspended, nil, false},
+		{"switched off since", pub, on(s.keys(s.k1)), off(s.keys(s.k1)), applied, nil, false},
+		{"switched off since, without a key it had by then", pub, on(s.keys(s.k1)), off(s.keys(s.k1, s.k2)), applied, nil, false},
+		{"switched off since, with other keys than it had by then", pub, off(s.keys(s.k1, s.k3)), off(s.keys(s.k1, s.k2)), applied, s.keys(s.k1), false},
+		{"switched off since, its names lifted by then", ca, on(s.ca(s.c1, names("a"))), off(s.ca(s.c1)), applied, nil, false},
+		{"off, with a removed key and a key whose expiry was set since", pub, off(s.keys(s.k1, s.k2)), on(s.keys(until(s.k1, 1))), applied, s.keys(until(s.k1, 1)), false},
+		{"on, a key without the after-state's expiry", pub, on(s.keys(s.k1)), on(s.keys(until(s.k1, 1), s.k2)), applied, s.keys(until(s.k1, 1)), false},
+		{"on, a key that expires earlier", pub, on(s.keys(until(s.k1, 1))), on(s.keys(until(s.k1, 2), s.k2)), inEffect, nil, false},
+		{"on, a removed key beside one that expires earlier", pub, on(s.keys(until(s.k1, 1), s.k2)), on(s.keys(s.k1)), applied, s.keys(until(s.k1, 1)), false},
+		{"on, a key whose key ID changed since", pub, on(s.keys(s.k1, s.k2)), on(s.keys(named(s.k1), s.k2)), applied, s.keys(s.k2), true},
+		{"on, a certificate without the after-state's names", ca, on(s.ca(s.c1)), on(s.ca(s.c1+s.c2, names("a"))), applied, s.ca(s.c1, names("a")), false},
+		{"on, a certificate with fewer names", ca, on(s.ca(s.c1, names("a"))), on(s.ca(s.c1+s.c2, names("a", "b"))), inEffect, nil, false},
+		{"on, a removed certificate and names the after-state lacks", ca, on(s.ca(s.c1+s.c2, names("a"))), on(s.ca(s.c1)), applied, s.ca(s.c1, names("a")), false},
+		{"on, names of which one is common", ca, on(s.ca(s.c1, names("a", "b"))), on(s.ca(s.c1, names("b", "c"))), applied, s.ca(s.c1, names("b")), false},
+		{"on, names of which none is common", ca, on(s.ca(s.c1, names("a"))), on(s.ca(s.c1, names("b"))), suspended, nil, false},
+		{"on, a certificate without the after-state's subject", ca, on(s.ca(s.c1)), on(s.ca(s.c1+s.c2, org)), applied, s.ca(s.c1, org), false},
+		{"on, a certificate with a subject the after-state lacks", ca, on(s.ca(s.c1, org)), on(s.ca(s.c1 + s.c2)), inEffect, nil, false},
+		{"on, two subjects of different attributes", ca, on(s.ca(s.c1, org)), on(s.ca(s.c1, subject("C", "DE"))), applied, s.ca(s.c1, org, subject("C", "DE")), false},
+		{"on, two values of one attribute", ca, on(s.ca(s.c1, org)), on(s.ca(s.c1, subject("O", "Other"))), suspended, nil, false},
+		{"on, a certificate of another use", ca, on(s.ca(s.c1)), on(s.ca(s.c1, use(anchors.UseTimestamping))), suspended, nil, false},
+		{"on, the use that is the default, spelled out", ca, on(s.ca(s.c1)), on(s.ca(s.c1, use(anchors.UseCodeSigning))), inEffect, nil, false},
+		{"on, the one certificate with other content", gpg, on(s.gpg(s.p1)), on(s.gpg(s.p1two, s.p2)), suspended, nil, false},
+		{"on, a certificate with other content beside an unchanged one", gpg, on(s.gpg(s.p1, s.p2)), on(s.gpg(s.p1two, s.p2)), applied, s.gpg(kept), true},
+		{"on, an unchanged certificate of several user IDs", gpg, on(s.gpg(s.p1two)), on(s.gpg(s.p1two, s.p2)), inEffect, nil, false},
+		{"off, another identity", sig, off(s.sigstore(nil)), on(s.sigstore(otherIdentity)), suspended, nil, false},
+		{"on, an own trust root in another spelling", sig, on(s.sigstore(ownRoot(s.respelt))), on(s.sigstore(ownRoot(s.root))), inEffect, nil, false},
+		{"on, material that does not parse", pub, on(s.unread), on(s.keys(s.k1)), suspended, nil, false},
+		{"off, material that does not parse", pub, off(s.unread), on(s.keys(s.k1)), suspended, nil, false},
+		{"on, an after-state that does not parse", pub, on(s.keys(s.k1)), on(s.unread), suspended, nil, false},
+		{"on, neither parses, both alike", pub, on(s.unread), on(s.unread), suspended, nil, false},
+		{"on, an after-state with a member that is not known", pub, on(s.keys(s.k1)), on(s.member), suspended, nil, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			a := &anchorObject{AnchorState: c.stored}
+			r := a.replay(c.kind, c.after)
+			if r.outcome != c.want {
+				t.Errorf("first pass: %s, want %s", r.outcome, c.want)
+			}
+			if wrote, want := a.writes > 0, c.want == applied || c.want == suspended && c.stored.Enabled; wrote != want {
+				t.Errorf("first pass wrote: %v, want %v", wrote, want)
+			}
+			if (len(r.detail) > 0) != (c.want == suspended) || (r.note != "") != c.note {
+				t.Errorf("detail %s, note %q", r.detail, r.note)
+			}
+			left := AnchorState{Enabled: c.stored.Enabled && c.after.Enabled && c.want != suspended, Material: c.left}
+			if left.Material == nil {
+				left.Material = c.stored.Material
+			}
+			if a.Enabled != left.Enabled || string(a.Material) != string(left.Material) {
+				t.Errorf("afterwards on %v with %s, want on %v with %s", a.Enabled, a.Material, left.Enabled, left.Material)
+			}
+			writes, second := a.writes, c.want
+			if second == applied {
+				second = inEffect
+			}
+			if got := a.replay(c.kind, c.after); got.outcome != second || a.writes != writes {
+				t.Errorf("second pass: %s, want %s; %d writes", got.outcome, second, a.writes-writes)
+			}
+		})
+	}
+}
+
+// TestR_SIG_041_ASwitchedOffAnchorKeepsNoRemovedKey: a key removed while its anchor is off stays removed after a restore to a point before
+// the removal, whether the anchor was on or off there and although it was switched on again later. A second pass finds every entry in
+// effect.
+func TestR_SIG_041_ASwitchedOffAnchorKeepsNoRemovedKey(t *testing.T) {
+	s := newSamples(t)
+	both, one := s.keys(s.k1, s.k2), s.keys(s.k1)
+	for name, c := range map[string]struct {
+		states  []AnchorState
+		entries int
+	}{
+		"on at the restore point":  {[]AnchorState{switchedOn(both), switchedOff(both), switchedOff(one), switchedOn(one)}, 2},
+		"off at the restore point": {[]AnchorState{switchedOff(both), switchedOff(one), switchedOn(one)}, 1},
+	} {
+		var entries []AnchorUpdatedEntry
+		for i := 1; i < len(c.states); i++ {
+			if e, ok := journaled(t, anchors.KindPublicKey, c.states[i-1], c.states[i]); ok {
+				entries = append(entries, e)
 			}
 		}
-		if a.Enabled || string(a.Material) != string(rawMaterial(t, one)) {
-			t.Errorf("pass %d: on %v with %s, want off with the key that was kept", pass+1, a.Enabled, a.Material)
+		if len(entries) != c.entries {
+			t.Errorf("%s: %d entries, want %d", name, len(entries), c.entries)
 		}
+		a := &anchorObject{AnchorState: c.states[0]}
+		for pass, want := range []journal.Outcome{journal.Applied, journal.AlreadyInEffect} {
+			for i, e := range entries {
+				if got := a.replay(e.Kind, e.After).outcome; got != want {
+					t.Errorf("%s: pass %d, entry %d: %s, want %s", name, pass+1, i+1, got, want)
+				}
+			}
+			if a.Enabled || string(a.Material) != string(one) {
+				t.Errorf("%s: pass %d: on %v with %s, want off with the key that was kept", name, pass+1, a.Enabled, a.Material)
+			}
+		}
+	}
+}
+
+// TestR_SIG_041_TheWriterAndTheReplayAgree: over every pair of materials of a kind, the cut is within both sides and cutting it again
+// changes nothing; a change the writer does not journal is in effect when it is replayed; whatever is replayed, a second pass writes
+// nothing. The switch is the same for every kind, so its four changes run over the public keys, whose material is the cheapest to read.
+func TestR_SIG_041_TheWriterAndTheReplayAgree(t *testing.T) {
+	s := newSamples(t)
+	org, de := subject("O", "Example"), subject("C", "DE")
+	for kind, list := range map[string][]json.RawMessage{
+		anchors.KindPublicKey: {
+			s.keys(s.k1), s.keys(s.k2, s.k1, s.k3), s.keys(until(s.k1, 1)), s.keys(until(s.k1, 2), s.k2), s.keys(named(s.k1), s.k1),
+			s.keys(until(s.k1, 1), until(s.k1, 2)), s.unread,
+		},
+		anchors.KindCA: {
+			s.ca(s.c1), s.ca(s.c1+s.c2, names("a", "b")), s.ca(s.c1, names("b", "c")), s.ca(s.c1, org), s.ca(s.c1, org, de, names("b")),
+			s.ca(s.c1, subject("O", "Other")), s.ca(s.c1, use(anchors.UseTimestamping)),
+		},
+		anchors.KindOpenPGP:  {s.gpg(s.p1), s.gpg(s.p1two), s.gpg(s.p2, s.p1two)},
+		anchors.KindSigstore: {s.sigstore(nil), s.sigstore(ownRoot(s.root)), s.sigstore(ownRoot(s.respelt))},
+	} {
+		read := make([]*anchorContent, len(list))
+		for i, raw := range list {
+			read[i] = readAnchor(kind, raw)
+		}
+		switches := [][2]bool{{true, true}}
+		if kind == anchors.KindPublicKey {
+			switches = append(switches, [2]bool{true, false}, [2]bool{false, true}, [2]bool{false, false})
+		}
+		for i, c := range read {
+			for j, o := range read {
+				if cut := c.cut(o); cut != nil {
+					left := readAnchor(kind, cut.material)
+					if !left.within(c) || !left.within(o) {
+						t.Errorf("%s %d with %d: the cut is not within both", kind, i, j)
+					}
+					if again := left.cut(o); again == nil || again.narrower || string(again.material) != string(cut.material) {
+						t.Errorf("%s %d with %d: the cut of the cut is another", kind, i, j)
+					}
+				}
+				for _, on := range switches {
+					before, after := AnchorState{Enabled: on[0], Material: list[i]}, AnchorState{Enabled: on[1], Material: list[j]}
+					a := &anchorObject{AnchorState: before}
+					first := a.replay(kind, after).outcome
+					if c != nil && first != journal.AlreadyInEffect && onlyAdds(kind, before, after) {
+						t.Errorf("%s %d to %d, on %v: not journaled, but %s when replayed", kind, i, j, on, first)
+					}
+					writes := a.writes
+					if again := a.replay(kind, after).outcome; again == journal.Applied || a.writes != writes {
+						t.Errorf("%s %d to %d, on %v: the second pass is %s", kind, i, j, on, again)
+					}
+				}
+			}
+		}
+	}
+}
+
+// TestR_SIG_041_TheCutKnowsEveryMemberOfTheMaterial: two materials that differ in one member alone are not within each other in both
+// directions, for every member of anchors.Material. A member added to a kind fails here until the cut compares it.
+func TestR_SIG_041_TheCutKnowsEveryMemberOfTheMaterial(t *testing.T) {
+	s := newSamples(t)
+	pattern := func(p string) json.RawMessage {
+		return s.sigstore(func(m *anchors.SigstoreMaterial) { m.Identity, m.IdentityPattern = "", p })
+	}
+	differ := map[string][2]json.RawMessage{
+		"CA.Certificates":          {s.ca(s.c1), s.ca(s.c2)},
+		"CA.Use":                   {s.ca(s.c1), s.ca(s.c1, use(anchors.UseTimestamping))},
+		"CA.Subject":               {s.ca(s.c1), s.ca(s.c1, subject("O", "Example"))},
+		"CA.SubjectAltNames":       {s.ca(s.c1), s.ca(s.c1, names("a"))},
+		"OpenPGP.Keys":             {s.gpg(s.p1), s.gpg(s.p1two)},
+		"PublicKey.Keys.PEM":       {s.keys(s.k1), s.keys(s.k2)},
+		"PublicKey.Keys.KeyID":     {s.keys(s.k1), s.keys(named(s.k1))},
+		"PublicKey.Keys.Expires":   {s.keys(s.k1), s.keys(until(s.k1, 1))},
+		"Sigstore.Issuer":          {s.sigstore(nil), s.sigstore(func(m *anchors.SigstoreMaterial) { m.Issuer = "https://other.example.com" })},
+		"Sigstore.Identity":        {s.sigstore(nil), s.sigstore(func(m *anchors.SigstoreMaterial) { m.Identity = "https://ci.example.com/b" })},
+		"Sigstore.IdentityPattern": {pattern("a"), pattern("b")},
+		"Sigstore.TrustRoot":       {s.sigstore(nil), s.sigstore(ownRoot(s.root))},
+		"Sigstore.TrustedRoot":     {s.sigstore(ownRoot(s.root)), s.sigstore(ownRoot(withoutFirst(t, s.root, "tlogs")))},
+	}
+	kinds := map[string]string{
+		"CA": anchors.KindCA, "OpenPGP": anchors.KindOpenPGP, "PublicKey": anchors.KindPublicKey, "Sigstore": anchors.KindSigstore,
+	}
+	members := 0
+	for _, path := range membersOf(reflect.TypeFor[anchors.Material](), "") {
+		members++
+		two, ok := differ[path]
+		if !ok {
+			t.Errorf("anchors.Material has the member %s, which the cut and this test do not know", path)
+			continue
+		}
+		kind, _, _ := strings.Cut(path, ".")
+		a, b := readAnchor(kinds[kind], two[0]), readAnchor(kinds[kind], two[1])
+		if a == nil || b == nil {
+			t.Errorf("%s: the materials do not read", path)
+		} else if a.within(b) && b.within(a) {
+			t.Errorf("%s: a difference in it is not seen", path)
+		}
+	}
+	if members != len(differ) {
+		t.Errorf("%d members, %d known here", members, len(differ))
+	}
+}
+
+// membersOf are the paths of the members of a material that hold a value, through its structs and lists of structs.
+func membersOf(t reflect.Type, prefix string) []string {
+	var out []string
+	for i := range t.NumField() {
+		f := t.Field(i)
+		ft := f.Type
+		if ft.Kind() == reflect.Pointer || ft.Kind() == reflect.Slice {
+			ft = ft.Elem()
+		}
+		if ft.Kind() == reflect.Struct && ft != reflect.TypeFor[time.Time]() {
+			out = append(out, membersOf(ft, prefix+f.Name+".")...)
+			continue
+		}
+		out = append(out, prefix+f.Name)
+	}
+	return out
+}
+
+// withoutFirst is a document without the first entry of one of its lists.
+func withoutFirst(t *testing.T, doc json.RawMessage, list string) json.RawMessage {
+	t.Helper()
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(doc, &m); err != nil {
+		t.Fatal(err)
+	}
+	var l []json.RawMessage
+	if err := json.Unmarshal(m[list], &l); err != nil || len(l) < 2 {
+		t.Fatalf("%s: %d entries, %v", list, len(l), err)
+	}
+	m[list] = mustRaw(t, l[1:])
+	return mustRaw(t, m)
+}
+
+// TestR_SIG_015_EveryStoredMaterialFitsAJournalEntry: the largest material that is accepted makes an entry the journal takes, one byte more
+// is refused at the kind's member, and every way material is saved asks. One document of a megabyte, in memory.
+func TestR_SIG_015_EveryStoredMaterialFitsAJournalEntry(t *testing.T) {
+	zeros := func(n int64) json.RawMessage { return json.RawMessage(`"` + strings.Repeat("0", int(n)-2) + `"`) }
+	f := entryFits("release-key", anchors.KindSigstore, zeros(audit.MaxDocument))
+	if f == nil || f.Pointer != "/sigstore" || f.Code != errs.FieldOutOfRange || f.Max == nil {
+		t.Fatalf("a material of the bound's size answered %+v", f)
+	}
+	largest := zeros(*f.Max)
+	if f := entryFits("release-key", anchors.KindSigstore, largest); f != nil {
+		t.Errorf("the largest material answered %+v", f)
+	}
+	if entryFits("release-key", anchors.KindSigstore, zeros(*f.Max+1)) == nil {
+		t.Error("one byte more is accepted")
+	}
+	entry := details(AnchorUpdatedEntry{ID: math.MaxInt64, Key: "release-key", Kind: anchors.KindSigstore, After: switchedOff(largest)})
+	if len(entry) != audit.MaxDocument {
+		t.Errorf("its entry has %d bytes, the journal takes %d", len(entry), audit.MaxDocument)
+	}
+
+	// A trusted root within its own bound, in material within the bound of a request.
+	s := newSamples(t)
+	padded := func(n int) json.RawMessage {
+		var m map[string]any
+		if err := json.Unmarshal(s.root, &m); err != nil {
+			t.Fatal(err)
+		}
+		m["certificateAuthorities"].([]any)[0].(map[string]any)["uri"] = strings.Repeat("0", n)
+		return s.sigstore(ownRoot(mustRaw(t, m)))
+	}
+	big := padded(maxMaterial - len(padded(0)))
+	if len(big) != maxMaterial {
+		t.Fatalf("the material has %d bytes", len(big))
+	}
+	st := New(Options{})
+	_, err := st.CreateAnchor(t.Context(), audit.Actor{}, signatures.AnchorInput{
+		Scope: anchors.ScopeInstallation, Key: "k", Title: "K", Kind: anchors.KindSigstore, Material: big,
+	})
+	_, patch := st.patched(anchorRow{Key: "k", Kind: anchors.KindSigstore}, signatures.AnchorPatch{Material: big})
+	for what, err := range map[string]error{"create": err, "update": patch} {
+		if fe := fields(t, err); len(fe) != 1 || fe[0].Pointer != "/sigstore" || fe[0].Code != errs.FieldOutOfRange {
+			t.Errorf("%s answered %+v", what, fe)
+		}
+	}
+	if _, err := st.checkDeclarations([]Declaration{{Key: "k", Title: "K", Kind: anchors.KindSigstore, Material: storedMaterial(big)}}); err == nil ||
+		!strings.Contains(err.Error(), "/sigstore") {
+		t.Errorf("a declaration answered %v", err)
 	}
 }

@@ -1026,10 +1026,11 @@ func (q *Queries) SignatureInvalidDetails(ctx context.Context, arg SignatureInva
 	return i, err
 }
 
-const signatureJournalBlock = `-- name: SignatureJournalBlock :execrows
+const signatureJournalBlock = `-- name: SignatureJournalBlock :many
 INSERT INTO signature_blocks (kind, value, issuer, reason)
 VALUES ($1::text, $2::text, NULLIF($3::text, ''), $4::text)
 ON CONFLICT (kind, value, issuer) DO NOTHING
+RETURNING id
 `
 
 type SignatureJournalBlockParams struct {
@@ -1039,18 +1040,30 @@ type SignatureJournalBlockParams struct {
 	Reason string
 }
 
-// The replay of a block: the signer blocked again, unless a block of it is there.
-func (q *Queries) SignatureJournalBlock(ctx context.Context, arg SignatureJournalBlockParams) (int64, error) {
-	result, err := q.db.Exec(ctx, signatureJournalBlock,
+// The replay of a block: the signer blocked again; no row when a block of it is there.
+func (q *Queries) SignatureJournalBlock(ctx context.Context, arg SignatureJournalBlockParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, signatureJournalBlock,
 		arg.Kind,
 		arg.Value,
 		arg.Issuer,
 		arg.Reason,
 	)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return result.RowsAffected(), nil
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const signatureJournalRemoveAnchor = `-- name: SignatureJournalRemoveAnchor :execrows

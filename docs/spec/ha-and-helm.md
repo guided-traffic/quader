@@ -4277,7 +4277,7 @@ restore does not revive it and it is not journaled.
   R-BAS-004, R-CI-017, R-REPO-004). The tokens such a principal lost carry entries of their own,
   so enabling the restored principal again brings none of them back.
 - **Update rule.** An update entry carries the object's state before and after the change, without
-  secrets. Replay compares the object's *current* state with the journaled after-state through the
+  secrets; a trust anchor's carries the state after it alone. Replay compares the object's *current* state with the journaled after-state through the
   owning page's comparator `narrows(current, after)`. The comparator answers true only when the
   after-state grants nothing that the current state does not, and false whenever it cannot tell.
   1. True: the access-bearing fields are set to the after-state (`applied`). Replay never changes
@@ -4290,9 +4290,9 @@ restore does not revive it and it is not journaled.
      object then does not hold either, so there is nothing left to remove. An entry replayed again
      after a later narrowing of the same object ends here
      ([Q-HA-35020](#q-ha-35020--an-update-whose-object-is-already-within-its-after-state-is-in-effect)).
-     A switched-off trust anchor whose material is not within the after-state is no such case: the
-     material the change removed is taken from it and it stays off (`applied`), or it is suspended
-     ([signatures.md](signatures.md) R-SIG-041).
+     A trust anchor, a set of independent pieces, is not written through cases 1 and 4: its handler
+     cuts it to what it and the after-state both hold and suspends it only where the two cannot be
+     compared ([signatures.md](signatures.md) R-SIG-041, Q-SIG-8420).
   4. False otherwise: the object is suspended (`suspended`). A policy loses all its entries, an
      issuer or mapping is disabled, an access setting takes its most restrictive value. The output
      prints the journaled after-state, so an administrator can review and re-apply it.
@@ -4318,7 +4318,7 @@ restore does not revive it and it is not journaled.
   ([formats/nuget.md](formats/nuget.md) R-NUGET-033, Q-NUGET-112). An update is
   applied only when it grants nothing beyond the
   object's current state; its before-state only decides whether it is skipped, and an object that
-  already grants nothing beyond the after-state is left as it is. An entry of an unknown event type is reported and skipped. An entry that holds a value the database refuses (SQLSTATE class 22, 23 or 54: a NUL byte, a text beyond a limit, a constraint) is rolled back and reported `skipped` with its subject, and the replay goes on; a lost connection or a serialization failure still ends it. The subject of a printed line comes from the entry or the restored database: it is printed quoted, and it, the detail and the note of a result pass the scrubber ([operations-and-observability.md](operations-and-observability.md) R-OPS-013), in the output and in the stored report.
+  already grants nothing beyond the after-state is left as it is. A trust anchor keeps only pieces of its own. An entry of an unknown event type is reported and skipped. An entry that holds a value the database refuses (SQLSTATE class 22, 23 or 54: a NUL byte, a text beyond a limit, a constraint) is rolled back and reported `skipped` with its subject, and the replay goes on; a lost connection or a serialization failure still ends it. The subject of a printed line comes from the entry or the restored database: it is printed quoted, and it, the detail and the note of a result pass the scrubber ([operations-and-observability.md](operations-and-observability.md) R-OPS-013), in the output and in the stored report.
 - Within the replay margin (below), an update that is already reflected in the restored database
   can undo a broadening made shortly before *t*. Replay then fails closed, too. Two narrowings of one
   object that the restored database already holds are both `already in effect`.
@@ -16038,8 +16038,8 @@ narrowed further since the entry.
 
 **Choice:** (A). The case stands after the skip, so a change that only added access keeps its line `skipped`, and before the suspension it
 replaces. An object that is switched off counts by what it stores, because switching it on brings all of it back: the trust anchor's handler
-reports an entry in effect only when the anchor's material, with every member, is within the after-state, and its comparator proves nothing
-with material that does not parse ([signatures.md](signatures.md) R-SIG-041). No other comparator changes. An entry of
+reports an entry in effect only when the anchor's material, with every member, is within the after-state; it cuts the anchor itself instead of
+calling the rule ([signatures.md](signatures.md) R-SIG-041, Q-SIG-8420). No other comparator changes. An entry of
 `authz.settings.changed` names only the settings its change touched, so the comparator is given those settings of the repository alone.
 
 **Rationale:** a comparator answers true only when the second state grants nothing that the first does not, so what the change took away, the
@@ -16049,7 +16049,7 @@ object does not hold either. The development agent would revisit this if a compa
 ([ci-federation.md](ci-federation.md)), R-EP-020 ([endpoints.md](endpoints.md)), R-AUTHZ-031 ([authorization.md](authorization.md)), R-SIG-041
 ([signatures.md](signatures.md)); `internal/journal/replay.go`, `internal/signatures/store/journal_anchor.go`. Tests: `TestApplyUpdate`, `TestR_HA_054_ASecondPassOverTwoNarrowingsChangesNothing`,
 `TestR_HA_054_AnEntryIsComparedByTheSettingsItNames`, `TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase`,
-`TestR_SIG_041_AnAnchorIsInEffectOnlyWithItsMaterial`, `TestR_SIG_041_ASwitchedOffAnchorKeepsNoRemovedKey`.
+`TestR_SIG_041_AnAnchorIsCutToWhatBothStatesHold`, `TestR_SIG_041_ASwitchedOffAnchorKeepsNoRemovedKey`.
 
 ### Q-HA-43040 · The default memory limit of an `api` pod is 2Gi
 

@@ -1,8 +1,8 @@
 package audit
 
 // The event types of signatures on artifacts (signatures.md R-SIG-039; the journal flags are Q-SIG-42's). What narrows trust after a
-// restore point is journaled, so that a restore re-applies it (R-SIG-041): an anchor removed, an anchor switched off or with material
-// removed, a block, and the switch for project Owners turned off. An anchor added after the restore point is lost, which narrows.
+// restore point is journaled, so that a restore re-applies it (R-SIG-041): an anchor removed, a change of an anchor that does more than
+// add, a block, and the switch for project Owners turned off. An anchor added after the restore point is lost, which narrows.
 //
 // The actor of the job's and the task's events is system:signatures; of the anchors of the Helm values system:configuration.
 const (
@@ -10,8 +10,8 @@ const (
 	EventSignatureInvalid = "signature.invalid"
 	// EventSignatureAnchorCreated: an anchor of any scope was created (R-SIG-015, R-SIG-018).
 	EventSignatureAnchorCreated = "signature.anchor.created"
-	// EventSignatureAnchorUpdated: an anchor changed. Journaled when it narrows (switched off, or material removed): the replay switches
-	// it off or sets the narrower material again; the entry is optional for that reason.
+	// EventSignatureAnchorUpdated: an anchor changed. Journaled unless the change only adds (switched on, material added, a restriction
+	// loosened, a title or a note): the replay cuts the anchor to what it and the state after the change both hold.
 	EventSignatureAnchorUpdated = "signature.anchor.updated"
 	// EventSignatureAnchorRemoved: an anchor was removed. Journaled: the replay removes it again.
 	EventSignatureAnchorRemoved = "signature.anchor.removed"

@@ -18,16 +18,15 @@ import (
 // were at t; the replay re-applies what narrowed after t:
 //
 //   - signature.anchor.removed removes the anchor of the id, scope and key again;
-//   - signature.anchor.updated that narrowed switches the anchor off or sets its narrower material again, by the update rule of
-//     R-HA-054 (journal.ApplyUpdate): applied when the journaled state narrows the restored one, skipped when the change only widened,
-//     already in effect when the anchor's stored material is within the journaled one, and suspended (switched off) otherwise; an anchor
-//     that is off already loses the material the change removed and stays off ([decideAnchor]);
+//   - signature.anchor.updated cuts the anchor to what it and the journaled state both hold, or switches it off where the two cannot be
+//     compared ([decideAnchor]); it adds no certificate, no key and no looser restriction;
 //   - signature.signer.blocked blocks the signer again;
 //   - signature.settings.changed that turned the switch off turns it off again;
 //   - signature.release.withdrawn withdraws the release of the repository's gate again (stage 3, R-SIG-076).
 //
 // An anchor added after t is lost, which narrows, and so is a release granted after t. The trust rows are transient: the trust job recomputes every one after the restore
-// (R-SIG-041). The replay writes no audit event (Q-AUTHZ-232).
+// (R-SIG-041). A platform restore keeps them, so an anchor the replay wrote and a block it added carry the epoch of that write, by which
+// the gate leaves older rows out (R-SIG-066). The replay writes no audit event (Q-AUTHZ-232).
 
 func init() {
 	journal.Register(journal.Handler{Domain: "signatures", Events: []string{audit.EventSignatureAnchorRemoved}, Apply: replayAnchorRemoved})
@@ -37,13 +36,13 @@ func init() {
 	journal.Register(journal.Handler{Domain: "signatures", Events: []string{audit.EventSignatureReleaseWithdrawn}, Apply: replayReleaseWithdrawn})
 }
 
-// replayed raises the anchor epoch and announces the change area after a replay changed something.
-func replayed(ctx context.Context, qs *q.Queries, tx meta.Tx, env journal.Env) error {
+// replayed raises the anchor epoch and announces the change area after a replay changed something; it answers the epoch.
+func replayed(ctx context.Context, qs *q.Queries, tx meta.Tx, env journal.Env) (int64, error) {
 	epoch, err := qs.SignatureRaiseEpoch(ctx)
 	if err != nil {
-		return err
+		return 0, err
 	}
-	return env.Notify(tx, cluster.AreaSignatureAnchors, 1, map[string]int64{"epoch": epoch})
+	return epoch, env.Notify(tx, cluster.AreaSignatureAnchors, 1, map[string]int64{"epoch": epoch})
 }
 
 func replayAnchorRemoved(ctx context.Context, tx meta.Tx, env journal.Env, o journal.Object) (journal.Result, error) {
@@ -63,7 +62,7 @@ func replayAnchorRemoved(ctx context.Context, tx meta.Tx, env journal.Env, o jou
 	if n == 0 {
 		return o.Result(journal.AlreadyInEffect, subject), nil
 	}
-	if err := replayed(ctx, qs, tx, env); err != nil {
+	if _, err := replayed(ctx, qs, tx, env); err != nil {
 		return journal.Result{}, err
 	}
 	return o.Result(journal.Applied, subject), nil
@@ -90,33 +89,24 @@ func replayAnchorUpdated(ctx context.Context, tx meta.Tx, env journal.Env, o jou
 	if len(e.After.Material) == 0 || !json.Valid(e.After.Material) {
 		return o.Malformed("names no material"), nil
 	}
-	current := AnchorState{Enabled: cur.Enabled, Material: cur.Material}
-	outcome, detail, err := decideAnchor(current, e, func(enabled bool, material json.RawMessage) error {
-		_, err := qs.SignatureAnchorUpdate(ctx, q.SignatureAnchorUpdateParams{
-			ID: cur.ID, Title: cur.Title, Kind: cur.Kind, Material: material, Enabled: enabled, Note: cur.Note,
-		})
-		return err
-	})
-	if err != nil {
-		return journal.Result{}, err
-	}
-	if outcome == journal.Applied || outcome == journal.Suspended {
-		if err := replayed(ctx, qs, tx, env); err != nil {
+	d := decideAnchor(e.Kind, AnchorState{Enabled: cur.Enabled, Material: cur.Material}, e.After)
+	if d.write != nil {
+		if _, err := qs.SignatureAnchorUpdate(ctx, q.SignatureAnchorUpdateParams{
+			ID: cur.ID, Title: cur.Title, Kind: cur.Kind, Material: d.write.Material, Enabled: d.write.Enabled, Note: cur.Note,
+		}); err != nil {
+			return journal.Result{}, err
+		}
+		epoch, err := replayed(ctx, qs, tx, env)
+		if err != nil {
+			return journal.Result{}, err
+		}
+		if err := qs.SignatureAnchorNarrowed(ctx, q.SignatureAnchorNarrowedParams{ID: cur.ID, Epoch: epoch}); err != nil {
 			return journal.Result{}, err
 		}
 	}
-	r := o.Result(outcome, subject)
-	r.Detail = detail
+	r := o.Result(d.outcome, subject)
+	r.Detail, r.Note = d.detail, d.note
 	return r, nil
-}
-
-// normalized is journaled material in the stored form.
-func normalized(m json.RawMessage) json.RawMessage {
-	b, err := encodeMaterial(storedMaterial(m))
-	if err != nil {
-		return m
-	}
-	return b
 }
 
 func replayBlock(ctx context.Context, tx meta.Tx, env journal.Env, o journal.Object) (journal.Result, error) {
@@ -131,15 +121,19 @@ func replayBlock(ctx context.Context, tx meta.Tx, env journal.Env, o journal.Obj
 	if err != nil {
 		return journal.Result{}, err
 	}
-	n, err := qs.SignatureJournalBlock(ctx, q.SignatureJournalBlockParams{Kind: e.Kind, Value: e.Value, Issuer: e.Issuer, Reason: e.Reason})
+	ids, err := qs.SignatureJournalBlock(ctx, q.SignatureJournalBlockParams{Kind: e.Kind, Value: e.Value, Issuer: e.Issuer, Reason: e.Reason})
 	if err != nil {
 		return journal.Result{}, err
 	}
 	subject := "signature block " + e.Kind + ":" + e.Value
-	if n == 0 {
+	if len(ids) == 0 {
 		return o.Result(journal.AlreadyInEffect, subject), nil
 	}
-	if err := replayed(ctx, qs, tx, env); err != nil {
+	epoch, err := replayed(ctx, qs, tx, env)
+	if err != nil {
+		return journal.Result{}, err
+	}
+	if err := qs.SignatureBlockEpoch(ctx, q.SignatureBlockEpochParams{ID: ids[0], Epoch: epoch}); err != nil {
 		return journal.Result{}, err
 	}
 	return o.Result(journal.Applied, subject), nil

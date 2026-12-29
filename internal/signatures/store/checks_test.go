@@ -101,54 +101,6 @@ func TestR_SIG_020_TheChecksOfABlock(t *testing.T) {
 	}
 }
 
-// TestR_SIG_039_WhatNarrowsIsJournaled: switching an anchor off and removing material narrow (Q-SIG-42); switching it on and adding
-// material do not; the replay's comparator agrees.
-func TestR_SIG_039_WhatNarrowsIsJournaled(t *testing.T) {
-	a, b := publicKeyMaterial(t), publicKeyMaterial(t)
-	both := anchors.Material{PublicKey: &anchors.PublicKeyMaterial{Keys: append(append([]anchors.PublicKeyEntry{}, a.PublicKey.Keys...), b.PublicKey.Keys...)}}
-	enc := func(m anchors.Material) json.RawMessage {
-		raw, err := encodeMaterial(m)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return raw
-	}
-	on := func(m anchors.Material) AnchorState { return AnchorState{Enabled: true, Material: enc(m)} }
-	off := func(m anchors.Material) AnchorState { return AnchorState{Enabled: false, Material: enc(m)} }
-	k := anchors.KindPublicKey
-	cases := []struct {
-		name          string
-		before, after AnchorState
-		narrows       bool
-		// replay is what the replay's comparator says: a replacement removes and adds, so the replay fails closed (suspends).
-		replay bool
-	}{
-		{"switched off", on(a), off(a), true, true},
-		{"switched on", off(a), on(a), false, false},
-		{"material removed", on(both), on(a), true, true},
-		{"material added", on(a), on(both), false, false},
-		{"material replaced", on(a), on(b), true, false},
-		{"title only", on(a), on(a), false, true},
-	}
-	for _, c := range cases {
-		if got := narrows(k, c.before, c.after); got != c.narrows {
-			t.Errorf("%s: narrows %v, want %v", c.name, got, c.narrows)
-		}
-		if got := (anchorNarrower{kind: k}).Narrows(c.before, c.after); got != c.replay {
-			t.Errorf("%s: the replay's comparator says %v, want %v", c.name, got, c.replay)
-		}
-	}
-	// Material that does not parse is within nothing, on either side and whatever the switch says.
-	for name, unread := range map[string]json.RawMessage{"no key": json.RawMessage(`{"publicKey":{"keys":[{"pem":"x"}]}}`), "no JSON": json.RawMessage(`{`)} {
-		for _, enabled := range []bool{true, false} {
-			u := AnchorState{Enabled: enabled, Material: unread}
-			if (anchorNarrower{kind: k}).Narrows(on(a), u) || (anchorNarrower{kind: k}).Narrows(u, on(a)) || (anchorNarrower{kind: k}).Narrows(u, off(a)) {
-				t.Errorf("%s, switched on %v: the replay's comparator proves a narrowing with material that does not parse", name, enabled)
-			}
-		}
-	}
-}
-
 // TestR_SIG_041_TheReplayRefusesWhatIsNoEntry: an entry that does not read is reported malformed before anything is written.
 func TestR_SIG_041_TheReplayRefusesWhatIsNoEntry(t *testing.T) {
 	ctx := context.Background()

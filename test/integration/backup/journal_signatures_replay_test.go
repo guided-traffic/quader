@@ -3,13 +3,19 @@
 package backup
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
 	"encoding/json"
+	"encoding/pem"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/journal"
+	"github.com/guided-traffic/quader/internal/signatures/anchors"
 	sigstore "github.com/guided-traffic/quader/internal/signatures/store" // the replay handlers of the signatures
 )
 
@@ -23,16 +29,37 @@ func sigEntry(t *testing.T, v any) []byte {
 	return b
 }
 
-// TestR_SIG_041_WhatNarrowedTrustIsReplayedIntoARestore: a database restored to a point before an anchor was removed, a signer blocked,
-// project anchors switched off and a release of a repository's gate withdrawn gets all four again from the revocation journal, the anchor
-// epoch rises so that the trust job recomputes, a second replay changes nothing, and the replay writes no audit event (R-SIG-041,
-// R-SIG-076, Q-SIG-42, R-HA-054). Integration, about 2 s, rows.
+// publicKeyEntry is a new public key as an anchor's material holds it.
+func publicKeyEntry(t *testing.T) anchors.PublicKeyEntry {
+	t.Helper()
+	k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	der, err := x509.MarshalPKIXPublicKey(k.Public())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return anchors.PublicKeyEntry{PEM: string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der}))}
+}
+
+// TestR_SIG_041_WhatNarrowedTrustIsReplayedIntoARestore: a database restored to a point before an anchor was removed, another one lost a
+// key, a signer was blocked, project anchors were switched off and a release of a repository's gate was withdrawn gets all five again from
+// the revocation journal. The anchor epoch rises so that the trust job recomputes, and the narrowed anchor and the block carry the epoch of
+// their write, by which the gate leaves older trust rows out (R-SIG-066). A second replay changes nothing, and the replay writes no audit
+// event (R-SIG-041, R-SIG-076, Q-SIG-42, R-HA-054). Integration, about 2 s, rows and two public keys.
 func TestR_SIG_041_WhatNarrowedTrustIsReplayedIntoARestore(t *testing.T) {
 	tw := newTwin(t)
 	db := tw.open(tw.src)
 	db.exec(`UPDATE signature_settings SET project_anchors = true`)
 	id := db.number(`INSERT INTO signature_anchors (scope, key, title, kind, material)
 		VALUES ('installation', 'release-key', 'Release key', 'openpgp', '{"openpgp":{"keys":"x"}}'::jsonb) RETURNING id`)
+	kept, removed := publicKeyEntry(t), publicKeyEntry(t)
+	material := func(ks ...anchors.PublicKeyEntry) string {
+		return string(sigEntry(t, anchors.Material{PublicKey: &anchors.PublicKeyMaterial{Keys: ks}}))
+	}
+	build := db.number(`INSERT INTO signature_anchors (scope, key, title, kind, material)
+		VALUES ('installation', 'build-keys', 'Build keys', 'public-key', $1::jsonb) RETURNING id`, material(kept, removed))
 	db.exec("INSERT INTO project (id, key, display_name) VALUES (gen_random_uuid(), 'web', 'web')")
 	repo := db.number(`INSERT INTO repositories (key, class, format, config, project_id)
 		SELECT 'files-internal', 'local', 'generic', '{}'::jsonb, id FROM project WHERE key = 'web' RETURNING id`)
@@ -43,6 +70,10 @@ func TestR_SIG_041_WhatNarrowedTrustIsReplayedIntoARestore(t *testing.T) {
 	store := newMemStore()
 	ids := map[string]string{
 		"removed": handWritten(t, store, audit.EventSignatureAnchorRemoved, sigEntry(t, sigstore.AnchorRemovedEntry{ID: id, Scope: "installation", Key: "release-key"})),
+		"narrowed": handWritten(t, store, audit.EventSignatureAnchorUpdated, sigEntry(t, sigstore.AnchorUpdatedEntry{
+			ID: build, Key: "build-keys", Kind: anchors.KindPublicKey,
+			After: sigstore.AnchorState{Enabled: true, Material: json.RawMessage(material(kept))},
+		})),
 		"blocked": handWritten(t, store, audit.EventSignatureSignerBlocked, sigEntry(t, sigstore.BlockEntry{
 			Kind: "fingerprint", Value: "C1F3B6A07D4E", Reason: "the key left the build machine",
 		})),
@@ -64,6 +95,13 @@ func TestR_SIG_041_WhatNarrowedTrustIsReplayedIntoARestore(t *testing.T) {
 	if n := db.number(`SELECT count(*) FROM signature_anchors WHERE key = 'release-key'`); n != 0 {
 		t.Errorf("the removed anchor is back: %d", n)
 	}
+	if n := db.number(`SELECT count(*) FROM signature_anchors WHERE id = $1 AND enabled AND material = $2::jsonb`, build, material(kept)); n != 1 {
+		t.Error("the narrowed anchor is not on with the one key that was kept")
+	}
+	narrowed, blocked := db.number(`SELECT narrowed_epoch FROM signature_anchors WHERE id = $1`, build), db.number(`SELECT anchor_epoch FROM signature_blocks`)
+	if raised := db.number(`SELECT anchor_epoch FROM signature_settings`); narrowed <= epoch || blocked <= epoch || narrowed == blocked || narrowed > raised || blocked > raised {
+		t.Errorf("the anchor carries the epoch %d and the block %d; the replay raised %d to %d", narrowed, blocked, epoch, raised)
+	}
 	if got := db.text(`SELECT kind || ' ' || value || ' ' || reason FROM signature_blocks`); got != "fingerprint C1F3B6A07D4E the key left the build machine" {
 		t.Errorf("the block reads %q", got)
 	}
@@ -79,10 +117,14 @@ func TestR_SIG_041_WhatNarrowedTrustIsReplayedIntoARestore(t *testing.T) {
 	if n := db.number(`SELECT count(*) FROM audit_event`) - eventsBefore; n != 0 {
 		t.Errorf("%d audit events written by the replay", n)
 	}
+	raised := db.number(`SELECT anchor_epoch FROM signature_settings`)
 	again, _ := db.replay(store, time.Now().Add(-time.Minute), nil)
 	for _, r := range again.Results {
 		if r.Outcome == journal.Applied {
 			t.Errorf("second pass applied %s", r.Line())
 		}
+	}
+	if after := db.number(`SELECT anchor_epoch FROM signature_settings`); after != raised {
+		t.Errorf("the second pass raised the anchor epoch from %d to %d", raised, after)
 	}
 }

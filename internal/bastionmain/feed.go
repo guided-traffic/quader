@@ -528,8 +528,9 @@ type anchorStateDoc struct {
 	Fingerprints []json.RawMessage `json:"fingerprints"`
 }
 
-// mapAnchorUpdated: a change narrows the gates when the anchor was on and is switched off or loses a fingerprint, the journal's rule
-// (Q-SIG-42); a change that only widens or renames yields none. A pair that does not read is read as a narrowing.
+// mapAnchorUpdated: a change narrows the gates when the anchor was on and is switched off or loses a fingerprint as the event shows it; any
+// other change yields none. The journal compares the whole material instead (signatures.md R-SIG-039). A pair that does not read is read
+// as a narrowing.
 func mapAnchorUpdated(ev FeedEvent, d *detailsDoc, endpoint string) []rawEntry {
 	var before, after anchorStateDoc
 	if json.Unmarshal(d.Before, &before) != nil || json.Unmarshal(d.After, &after) != nil {

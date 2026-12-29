@@ -54,6 +54,19 @@ This page lists what a user meets; the open gaps with their causes end each page
 | Proving a backup authentic without a [signing key](protect-backups.md#sign-the-backups); noticing that somebody deleted the newest backups before a restore | Set the key; Object Lock, few writers, and compare with the runs |
 | Noticing an encrypted blob damaged before its first backup | `quader backup verify --deep --key-ring <dir>` |
 
+### Trust anchors after a restore
+
+A restore takes from a [trust anchor](../security/signatures.md#trust-anchors) what was removed or tightened since the backup, and adds
+nothing to it. Two lines of the [replay's output](backup-and-restore.md#access-removed-after-the-restore-point) ask for a look:
+
+| Line | The anchor | Do |
+|---|---|---|
+| `applied` with a warning | Lost the named certificate or key, which the journaled state of that change holds in another form | Compare the two; add it again if it belongs there |
+| `suspended` | Is off and still holds the backup's certificates, keys and restrictions | Compare it with the printed state, and switch it on only if what it holds is what you trust today; else remove it and add it anew. A project's anchor has no switch on the page |
+
+An anchor of the Helm values needs neither: the next upgrade stores it as declared and switches it on. An anchor shipped with Quader
+cannot be removed: the next upgrade stores the release's material again and leaves it off until you switch it on.
+
 ## Upgrades and high availability
 
 | Not done | Instead |

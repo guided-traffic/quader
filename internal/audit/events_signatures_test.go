@@ -20,7 +20,7 @@ func TestR_SIG_083_TheRefusedAttestationEventIsRegistered(t *testing.T) {
 }
 
 // TestR_SIG_039_TheEventsAreRegisteredWithTheirSchemasAndJournalFlags: the nine events of R-SIG-039 with the mode and the journal flag
-// of the table (Q-SIG-42): a removed anchor and a block always carry an entry, an anchor's change only when it narrows and the switch
+// of the table (Q-SIG-42): a removed anchor and a block always carry an entry, an anchor's change unless it only adds and the switch
 // only when it is turned off.
 func TestR_SIG_039_TheEventsAreRegisteredWithTheirSchemasAndJournalFlags(t *testing.T) {
 	for _, c := range []struct {

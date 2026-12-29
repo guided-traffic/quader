@@ -947,6 +947,10 @@ CREATE TABLE signature_anchors (
   for a project's anchor in its project's.
 - An anchor's material is public data: no secret is accepted (a PEM block of a private key, an OpenPGP secret key answer 422
   `secret_material`).
+- **An anchor's change always fits its journal entry** (R-SIG-039): a create and a changed material are refused at the kind's member with
+  422 `out_of_range` when the entry of such an anchor would pass the 1 MiB an entry holds (`audit.MaxDocument`); a declaration of the Helm
+  values stops `quader migrate` with the anchor's key, the member and the same reason. So every stored anchor can be switched off and
+  narrowed. The largest shipped material, Debian's keyring, has 77 KB.
 - **An own root agrees with the public one about a timestamp authority** ([Q-SIG-28250](#q-sig-28250--an-own-trust-root-is-held-to-the-public-roots-timestamp-authorities-when-it-is-saved)):
   the integrity check asks every root of the installation that knows an authority, so a root that names the public authority's certificate
   under another chain would turn that authority's timestamps `invalid` in every project. A create, a changed material and a declaration of
@@ -969,6 +973,9 @@ Acceptance criteria:
 - Unit (`internal/signatures/anchors`, `TestR_SIG_015_AnOwnRootDoesNotContradictThePublicTimestampAuthority`, milliseconds): two generated
   roots, the own one with the public authority's leaf under another chain, under its chain, with a shorter validity and with an authority of
   its own; the shipped public root agrees with itself.
+- Unit (`internal/signatures/store`, `TestR_SIG_015_EveryStoredMaterialFitsAJournalEntry`, milliseconds): the largest material fits, one byte
+  more is refused, at a create, a change and a declaration. Unit (`internal/openpgp`, `TestR_SIG_015_OneCertificateIsAlwaysArmoredAlike`,
+  milliseconds): a certificate with several user IDs is written as the same bytes each time.
 - Integration (area `signatures`, `TestR_SIG_015_AnOwnRootIsComparedWithThePublicRootInUse`, about 1 s): the refusal at a create, a change
   and a declaration, against the stored refresh and not the release's root.
 
@@ -1168,7 +1175,7 @@ The owner's reading ([Q-SIG-16](#q-sig-16--the-eight-readings-of-the-request) r4
 - **Off again:** the project anchors stay stored and stop applying: the trust job drops the project rows, and the anchors show "Not applied:
   project anchors are switched off" to their Owners and to the administrator. A write of a project anchor while the switch is off answers
   403 `project_anchors_disabled`.
-- Switching off and removing a project anchor narrow trust and carry the journal flag (R-SIG-039).
+- Removing a project anchor carries the journal flag, and so does every change of one that does more than add (R-SIG-039).
 
 Acceptance criteria:
 
@@ -2125,13 +2132,14 @@ Built (2026-12-01, the status badges' package 1): `Signature` ([internal/statusb
 Priority: **P1** · Covers: quader-only
 
 **Audit events** ([operations-and-observability.md](operations-and-observability.md) R-OPS-016; the journal flags are
-[Q-SIG-42](#q-sig-42--what-the-journal-carries-of-signatures)'s):
+[Q-SIG-42](#q-sig-42--what-the-journal-carries-of-signatures)'s, an anchor's change
+[Q-SIG-8420](#q-sig-8420--an-anchors-change-is-journaled-unless-it-only-adds-and-the-replay-cuts-the-anchor)'s):
 
 | Event | Mode | Journal | Recorded when | Key fields in `details` |
 |---|---|---|---|---|
 | `signature.invalid` | T | — | a check made a signature `invalid` | `object`, `subject`, `scheme`, `role`, `reason`, `signer`, `repositories` (up to 100) and their count |
 | `signature.anchor.created` | T | — | an anchor of any scope was created | `id`, `scope`, `project`, `kind`, `title`, `fingerprints` |
-| `signature.anchor.updated` | T | when it narrows (material removed, switched off) | an anchor changed | `id`, `before`, `after` |
+| `signature.anchor.updated` | T | unless it only adds (below) | an anchor changed | `id`, `before`, `after` |
 | `signature.anchor.removed` | T | yes | an anchor was removed | `id`, `scope`, `project`, `fingerprints` |
 | `signature.settings.changed` | T | when switched off | the switch changed | `before`, `after` |
 | `signature.signer.blocked` | T | yes | a block was added | `id`, `kind`, `value`, `reason` |
@@ -2141,6 +2149,12 @@ Priority: **P1** · Covers: quader-only
 | `signature.attestation_refused` | A | — | an upload was refused for an attestation (R-SIG-081, R-SIG-083, built) | `repository`, `path`, `attestation`, `reason`, `publisher`, `identity` |
 | `ansible.signature.added` | T | — | a signature was posted for a local Ansible version (R-SIG-031, built) | `name`, `version`, `fingerprint`, `replaced` |
 | `ansible.signature.removed` | T | — | the signature of a key was removed from a local Ansible version (R-SIG-031, built) | `name`, `version`, `fingerprint` |
+
+**A change of an anchor only adds**, and is not journaled, when the state before is within the state after (R-SIG-041), whether the anchor is
+on or off: it is switched on, a certificate or key is added, a restriction loosened, an expiry moved later or cleared, or only the title or
+the note changes. Every other change carries an entry with the state after it: a switch-off, a certificate or key removed, replaced or with
+other content, a restriction set, tightened or changed, an earlier expiry, another Sigstore member, and material that does not read on
+either side.
 
 The actor of the job's and the task's events is `system:signatures`; of the Helm anchors `system:configuration`; of the two Ansible events
 the caller of the operation; of `signature.attestation_refused` the uploader (PY-P5). The two Ansible events are the format's (`internal/audit/events_ansible.go`) and built with stage 1's package 3
@@ -2172,6 +2186,8 @@ the caller of the operation; of `signature.attestation_refused` the uploader (PY
 Acceptance criteria:
 
 - Unit (`internal/audit`, under a second): the events are in the registry with their schemas and journal flags.
+- Unit (`internal/signatures/store`, `TestR_SIG_039_AChangeIsJournaledUnlessItOnlyAdds`, milliseconds): thirty changes of the four kinds, on
+  and off.
 - Chart test (`test/chart`, about 1 s): the three alerts render and `promtool` checks them; `QuaderSignatureTrustRootStale` stays silent
   while a daily refresh succeeds without a newer root and fires an hour after the refresh failed for 14 days.
 - Unit (`internal/signatures/job`, milliseconds): `TestR_SIG_039_ARefreshWithoutANewerRootKeepsTheRootCurrent` and
@@ -2228,24 +2244,36 @@ Priority: **P1** · Covers: quader-only
 - **Revision columns** ([architecture.md](architecture.md) R-ARCH-009, [backup-and-restore.md](backup-and-restore.md) R-BAK-022): the
   ETags `signature_settings.version` and `signature_anchors.version` are registered, so a restore raises them by 2^32. The anchor epoch
   is not: `signature_settings.anchor_epoch` is compared only with its copies, in the trust rows (`signature_trust.anchor_epoch`) and
-  from stage 3 in an anchor's `narrowed_epoch` and a block's `anchor_epoch` (R-SIG-066). A restore leaves no trust row (the table is
-  transient) and restores the other copies with the counter, so it needs no raise; a raised copy beside an unraised counter would make
+  from stage 3 in an anchor's `narrowed_epoch` and a block's `anchor_epoch` (R-SIG-066). A restore of a Quader backup leaves no trust row
+  (the table is transient), a platform restore ([ha-and-helm.md](ha-and-helm.md) R-HA-025) keeps them, and both restore the other copies
+  with the counter, so it needs no raise; a raised copy beside an unraised counter would make
   a row look current for good. `signature_trust_roots.tuf_version_number` is the update repository's number (R-SIG-017): raised, the
   stored root would look newer than every snapshot to come, and every refresh would fail as a step back. None of these columns carries a name the rule reserves
   for revision columns (`rev_seq`, `revision`, `epoch`, `*_version`).
-- **Restores.** The journal re-applies what narrowed after the restore point: a removed or switched-off anchor, a block, the switch turned
-  off ([authorization.md](authorization.md) R-AUTHZ-031); an anchor added after it is lost, which narrows. An update of an anchor follows
-  the update rule of [ha-and-helm.md](ha-and-helm.md) R-HA-054, and the anchor counts by what it stores, whether it is switched on or off
-  (Q-HA-35020):
-  - It is `already in effect` only when the stored material is within the journaled after-state: every certificate and key is one of the
-    after-state's unchanged, a public key also with an earlier expiry; the use of a CA anchor is equal, its `subject` holds every
-    attribute of the after-state's, and its `subjectAltNames` are some of the after-state's where that names any; a Sigstore identity is
-    equal in every member.
-  - An anchor that is switched off and differs from the after-state only by certificates or keys the change removed gets the
-    after-state's material and stays off (`applied`).
-  - Any other anchor the after-state does not narrow is suspended: switched off with its material kept, and the after-state is printed. A
-    second pass reports it `suspended` again.
-  - Material that does not parse, or holds a member this version does not know, is within nothing.
+- **Restores.** The journal re-applies what narrowed after the restore point: a removed anchor, a change of an anchor that did more than add,
+  a block, the switch turned off ([authorization.md](authorization.md) R-AUTHZ-031); an anchor added after it is lost, which narrows.
+- **The replay of an anchor's change cuts the anchor** to what its stored material and the journaled one both hold, whether it is on or off
+  ([Q-SIG-8420](#q-sig-8420--an-anchors-change-is-journaled-unless-it-only-adds-and-the-replay-cuts-the-anchor)). It never writes a
+  certificate, a key or a looser restriction from an entry.
+
+  | Member | The cut keeps |
+  |---|---|
+  | certificates and keys | the anchor's own that the journaled state holds unchanged: a CA certificate by its DER, an OpenPGP certificate by its whole content, a public key by its SHA-256 and `keyid` with the earlier of the two expiries |
+  | `subject` of a CA anchor | the attributes of both; one attribute with two values has no cut |
+  | `subjectAltNames` | the patterns of both, compared as written; where one side names none, the other's; without a common one there is no cut |
+  | `use`, a Sigstore identity | equal in every member, else there is no cut |
+
+  | Outcome | When | The anchor |
+  |---|---|---|
+  | `already in effect` | the cut is the stored material, and the anchor is off or the journaled one is on | nothing is written |
+  | `applied` | the cut is narrower, or the anchor is on and the journaled one is off | gets the cut; on only when both are on |
+  | `suspended` | there is no cut: no common piece, restrictions that do not order, or material that does not parse or holds a member this version does not know | is switched off and keeps its material; the journaled state is printed |
+
+  An `applied` line warns with the fingerprint of a certificate or key that was taken away although the journaled state holds it under the same
+  fingerprint, with other content or another `keyid`. A second pass writes nothing: it reports `already in effect` for what the first
+  applied and `suspended` again for what it suspended.
+- **What the replay writes carries its epoch:** the anchor's `narrowed_epoch` and a replayed block's `anchor_epoch` are the epoch the write
+  raised, so a trust row a platform restore kept counts for neither until the trust job wrote it again (R-SIG-066).
 - **Replicas.** The jobs run once in the installation (`coalesce`, `exclusive`); every replica reads anchors, blocks and the switch from a
   snapshot that the change area `signature_anchors` refreshes within R-ARCH-018's bound; a screen reads the stored rows, so every replica
   shows the same.
@@ -2253,7 +2281,10 @@ Priority: **P1** · Covers: quader-only
 Acceptance criteria: integration (area `signatures`, about 3 s): a backup with an anchor, a block and the switch on, restored into a fresh
 installation, keeps the three and recomputes the trust rows; a block recorded after the backup is re-applied by the journal. Unit
 (`internal/signatures/store`, milliseconds): what the replay makes of an anchor, on and off, of each kind, and what a second pass reports
-(`TestR_SIG_041_AnAnchorIsInEffectOnlyWithItsMaterial`, `TestR_SIG_041_ASwitchedOffAnchorKeepsNoRemovedKey`).
+(`TestR_SIG_041_AnAnchorIsCutToWhatBothStatesHold`, `TestR_SIG_041_ASwitchedOffAnchorKeepsNoRemovedKey`); over every pair of materials the
+writer and the replay agree (`TestR_SIG_041_TheWriterAndTheReplayAgree`); the cut knows every member of the material
+(`TestR_SIG_041_TheCutKnowsEveryMemberOfTheMaterial`). Integration (area `backup`, `TestR_SIG_041_WhatNarrowedTrustIsReplayedIntoARestore`,
+under a second): the replay's writes into a restored database with their epochs.
 
 ### R-SIG-042 · The tests and what they cost
 Priority: **P1** · Covers: quader-only
@@ -3852,9 +3883,9 @@ away or adds a block, which needs no cryptography, so the gate applies it itself
 
 - **Two columns join stage 1's tables:** `signature_anchors.narrowed_epoch bigint NOT NULL DEFAULT 0`, set to the raised `anchor_epoch` by a
   write that narrows the anchor (it is switched off; material is removed or replaced; a CA anchor's subject restriction or use is added or
-  changed; a Sigstore identity's issuer, pattern or trust root changes; a stored refresh of the public root or npm's keys, or an upgrade's snapshot of them, takes an entry
+  changed; a Sigstore identity's issuer, pattern or trust root changes; the journal's replay cuts or suspends it, R-SIG-041; a stored refresh of the public root or npm's keys, or an upgrade's snapshot of them, takes an entry
   away, [Q-SIG-431](#q-sig-431--a-refresh-narrows-the-anchors-of-the-public-root-only-where-it-takes-something-away), [Q-SIG-433](#q-sig-433--an-upgrade-records-the-releases-snapshot-and-narrows-what-it-takes-away)); and `signature_blocks.anchor_epoch bigint NOT NULL DEFAULT 0`, the
-  anchor epoch the block's creation raised. Neither is a revision a client holds, so neither carries a name the rule of revision columns
+  anchor epoch the block's creation, or its replay, raised. Neither is a revision a client holds, so neither carries a name the rule of revision columns
   claims ([architecture.md](architecture.md) R-ARCH-009; [Q-SIG-144](#q-sig-144--the-blocks-epoch-is-named-anchor_epoch)).
 - **An anchor of a row's `anchor_ids` counts** only while it is in force in the snapshot (it exists, it is switched on, and a project anchor
   only while the switch is on) and its `narrowed_epoch` is not above the row's `anchor_epoch`. A block whose `anchor_epoch` is above the row's and that
@@ -3883,7 +3914,8 @@ and `quader migrate` for a shipped or declared anchor whose material changed
 replica's snapshot (`signatureGateComponent`, change area `signature_anchors`, a minute as safety period) and `Snapshot.Subtract`. Built
 2026-12-10: `StoreTrustRoot` sets it on every Sigstore anchor of the public root and on `npmjs` when the refresh took an entry from their
 document (`markRootNarrowed`, `shipped.TrustedRootNarrows`, `NPMKeysNarrow`), `quader migrate` the same for the release's snapshot
-(`ApplyRelease`, `releaseStepOf`), and `judgeRow` waits on a row older than a change of material (`Snapshot.Narrowed`).
+(`ApplyRelease`, `releaseStepOf`), and `judgeRow` waits on a row older than a change of material (`Snapshot.Narrowed`). Built 2026-12-29:
+the journal's replay sets both columns (`replayAnchorUpdated`, `replayBlock`).
 
 Acceptance criteria:
 
@@ -4515,9 +4547,9 @@ must alarm is that clients get `503` because the checks do not keep up:
 
 **The Bastion's feed** ([bastion.md](bastion.md) R-BAS-015;
 [Q-SIG-94](#q-sig-94--the-bastion-learns-a-narrowing-as-content-entries-for-the-gated-repositories)): `signature.release.withdrawn` yields
-`content` for its repository and its virtual repositories; stage 1's `signature.anchor.removed`, `signature.anchor.updated` and
-`signature.settings.changed` with the journal flag, and `signature.signer.blocked`, yield `content` for every repository whose gate is on when
-the feed is read, and their virtual repositories; a gate switched on is a `repository.narrowed`, which yields `content` already.
+`content` for its repository and its virtual repositories; stage 1's `signature.anchor.removed`, `signature.anchor.updated` that switched an
+anchor off or took a fingerprint from it, `signature.settings.changed` with the journal flag, and `signature.signer.blocked`, yield `content` for
+every repository whose gate is on when the feed is read, and their virtual repositories; a gate switched on is a `repository.narrowed`, which yields `content` already.
 
 Built (package 1): `signature.download_refused` (asynchronous, deduplicated a minute per repository, path and client address; a pending
 answer is recorded with the reason `pending` as the malware gate records its own,
@@ -5484,7 +5516,8 @@ Status: **Decided by the development agent** — selected from the options below
 | (a) What narrows trust: an anchor removed or switched off, material removed, a block, the switch turned off (chosen) | | A restore never brings back trust an administrator withdrew | An anchor added after the backup is lost |
 | (b) Nothing | | Simple | A restore revives a withdrawn anchor |
 
-**Choice:** (a), the rule of [authorization.md](authorization.md) R-AUTHZ-031. **Applied in the spec:** R-SIG-039, R-SIG-041.
+**Choice:** (a), the rule of [authorization.md](authorization.md) R-AUTHZ-031. Which changes of an anchor narrow is
+[Q-SIG-8420](#q-sig-8420--an-anchors-change-is-journaled-unless-it-only-adds-and-the-replay-cuts-the-anchor)'s. **Applied in the spec:** R-SIG-039, R-SIG-041.
 
 ### Q-SIG-43 · The contract gains a signature method every format implements, at version 8
 
@@ -6465,7 +6498,9 @@ Status: **Decided by the development agent** — selected from the options below
 | (a) An anchor key that refutes a `no_key` signature in any scope makes it `invalid` for all (the bytes decide); the epoch rises only when a write changes a value; a project anchor's count is its project's rows; a narrowed update replayed by the journal switches the anchor off; the trust root's failure event is kept once a day across replicas in the row (chosen) | | The integrity verdict stays a fact of the bytes; no recomputation for a write that changes nothing; a restore never revives trust an administrator narrowed | A replayed narrowing switches off an anchor that may also have gained material |
 | (b) Per-scope integrity, an epoch per write, a count of installation rows only | | Simpler code | Two integrity verdicts for one signature; installation rows never hold a project anchor, so its count would always be 0 |
 
-**Choice:** (a). **Applied in the spec:** R-SIG-012, R-SIG-016, R-SIG-039, R-SIG-041.
+**Choice:** (a). The replay of an anchor's update is now
+[Q-SIG-8420](#q-sig-8420--an-anchors-change-is-journaled-unless-it-only-adds-and-the-replay-cuts-the-anchor)'s: it cuts the anchor and switches
+it off only where the two states cannot be compared. **Applied in the spec:** R-SIG-012, R-SIG-016, R-SIG-039, R-SIG-041.
 
 ### Q-SIG-111 · Discovery walks the items by a cursor and starts a new pass once a day
 
@@ -9803,6 +9838,49 @@ An end date passes without a write, so a kept status badge and a Bastion's catal
 **Applied in the spec:** R-SIG-008, R-SIG-009, R-SIG-020, R-SIG-034, R-SIG-035, R-SIG-079; amends Q-SIG-24. Code:
 [badge.go](../../internal/signatures/badge.go) `Badge`, [state.go](../../internal/statusbadge/state.go) `Signature`,
 [signature-words.ts](../../web/src/app/views/signatures/signature-words.ts) `signatureBadge`.
+
+### Q-SIG-8420 · An anchor's change is journaled unless it only adds, and the replay cuts the anchor
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: an anchor's material is a set of independent pieces under restrictions, and an anchor that is off brings all of it back when it is
+switched on. The journal has to carry every tightening, and the replay may add nothing.
+
+**1. What is journaled.**
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every change of the switch or the material; the replay decides | No rule at the writer | The replay may do nothing with an addition, so those entries only print a line |
+| (b) Every change that does more than add, on or off, judged by the comparison the replay runs (chosen) | After a replay no anchor stores more than the journal's end; writer and replay cannot disagree | More entries; an anchor's changes are an administrator's few acts |
+| (c) Only a switch-off and a removed fingerprint | Fewest entries | A restriction, an expiry or a removal while the anchor is off is undone by a restore without a word |
+
+**2. What an applied entry writes.**
+
+| Option | For | Against |
+|---|---|---|
+| (a) The state after the change, whole | Simple | It can hold pieces and looser restrictions the restored anchor does not |
+| (b) The cut: the anchor's own pieces that the journaled state holds too, under the restrictions of both (chosen) | Built from the anchor's own pieces, it adds nothing; it also holds where the restored database lacks an addition | An anchor can stay on with fewer pieces |
+| (c) The state after the change where it is within the stored one, else suspend | No new material | Suspends whenever something was added in between; until an administrator compared the anchor, a gate refuses what it alone verifies |
+
+**3. The comparison, and what the entry holds.**
+
+| Option | For | Against |
+|---|---|---|
+| (a) A comparator of fingerprints for the update rule of R-HA-054, with checks before and after it | The shared rule stays in the path | Several comparisons that have to agree |
+| (b) One comparator of every member for that rule | One comparison | The rule writes the state after the change or suspends, which is 2 (a) or (c) |
+| (c) The cut alone: "within" is a cut that takes nothing away, the handler returns the rule's outcomes, the entry holds the state after the change (chosen) | One function in both directions; an entry holds one material, not two | The anchor is the one update handler beside the shared rule |
+
+**Choice:** 1 (b), 2 (b), 3 (c). The two sides are compared as they are written: another spelling of a pattern counts as another pattern, and
+fails closed. An OpenPGP certificate is compared by all it holds, so `openpgp.ArmorCertificates` writes one certificate always as the same
+bytes. Material whose entry would not fit is refused when it is saved (R-SIG-015). What stays with a suspended anchor is
+[H-5214](../security/artifact-signatures.md#h-5214--a-trust-anchor-the-replay-suspended-still-stores-what-it-held-at-the-restore-point).
+
+**Rationale:** a restore and a journal together can always say which independent pieces both hold, and asking the same function at the writer
+makes "what narrows" a consequence instead of a second definition. The development agent would revisit this if an anchor's material stopped
+being a set of independent pieces.
+
+**Applied in the spec:** R-SIG-015, R-SIG-039, R-SIG-041, R-SIG-066; R-HA-054 ([ha-and-helm.md](ha-and-helm.md)). Code:
+[journal_anchor.go](../../internal/signatures/store/journal_anchor.go), [journal_replay.go](../../internal/signatures/store/journal_replay.go).
 
 ### Q-SIG-8750 · A Sigstore signature is verified with the hash its signer used
 

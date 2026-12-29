@@ -160,9 +160,12 @@ the same-bucket check of R-BAK-002 what it compares against the source.
    the comparator in both directions: `Narrows(current, after)` to apply, `Narrows(after, current)` to see that the object is within the
    after-state already ([Q-HA-35020](../spec/ha-and-helm.md#q-ha-35020--an-update-whose-object-is-already-within-its-after-state-is-in-effect)).
    It must answer false in either position when it cannot tell, and the state it gets holds only what the entry names. Where it takes an
-   object that is switched off for narrower, the handler compares what the object stores before it reports `already in effect`
-   ([journal_anchor.go](../../internal/signatures/store/journal_anchor.go)). What a handler does
-   beyond the two actions it does for `Applied` and `Suspended` alone.
+   object that is switched off for narrower, the handler compares what the object stores before it reports `already in effect`. What a
+   handler does beyond the two actions it does for `Applied` and `Suspended` alone.
+   An object that is a set of independent pieces can be cut instead: its handler keeps the object's own pieces that the journaled state holds
+   too, returns the same outcomes and does not call the rule, and the writer asks the same function what to journal. The trust anchor is the
+   one such object ([journal_anchor.go](../../internal/signatures/store/journal_anchor.go),
+   [Q-SIG-8420](../spec/signatures.md#q-sig-8420--an-anchors-change-is-journaled-unless-it-only-adds-and-the-replay-cuts-the-anchor)).
 4. An act whose entry can pass the audit writer's 1 MiB is cut into parts: set `Handler.PartOf`, which verifies a part and names its
    group, and let `Apply` act on `Object.Parts` together (Q-BAK-138; the item store's `filesPart` is the example).
 5. Test with the cases of the owning page's acceptance criteria: `applied`, `already in effect`, `subject unknown`, `skipped`,

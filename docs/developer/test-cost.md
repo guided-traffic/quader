@@ -8626,7 +8626,7 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `repository` | one request more in the subtest of a reservation's owners | none measurable | none | none |
 | Integration, `vulnfindings` | three cases more in `TestR_VULN_011_TheCommitEvaluationReadsTheClaimsAndTheRepositoryInItsTransaction` | under 0.1 s | three claims | none measurable |
 | Unit, `internal/journal`, `internal/authz`, `internal/ci` | three cases more in `TestApplyUpdate`, `TestR_HA_054_ASecondPassOverTwoNarrowingsChangesNothing`, `TestR_HA_054_AnEntryIsComparedByTheSettingsItNames`, one case more of the issuer comparator | none measurable | none | none |
-| Unit, `internal/signatures/store` | `TestR_SIG_041_AnAnchorIsInEffectOnlyWithItsMaterial`, twenty-two anchors, `TestR_SIG_041_ASwitchedOffAnchorKeepsNoRemovedKey`, one assertion more in `TestR_SIG_039_WhatNarrowsIsJournaled` | none measurable | keys and certificates made by the test, the shipped trust root | none |
+| Unit, `internal/signatures/store` | what the replay makes of twenty-two anchors and one assertion more of what is journaled (both tests since replaced, SRF-ANCHORJOURNAL-1 below), `TestR_SIG_041_ASwitchedOffAnchorKeepsNoRemovedKey` | none measurable | keys and certificates made by the test, the shipped trust root | none |
 | Integration, `backup` | one read and one entry more in `TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase` | none measurable | one entry | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: the claims and their replay know no format.
@@ -9340,3 +9340,16 @@ R-UI-221, Q-UI-68050). Measured on the development machine (`darwin/arm64`) with
 | Integration, `deblocal`, `debremote`, `backup` | cases that exist ask the new operation; one assertion more after the restore | under 0.05 s in all | two rows more in the backup | none measurable |
 
 No client and no end-to-end case. With 25 formats a further format that keeps scripts adds the fixture of check 40: one small package file.
+
+## 498. What the journal and the replay of a trust anchor's change add (SRF-ANCHORJOURNAL-1, 2026-12-29)
+
+An anchor's change is journaled unless it only adds, and the replay cuts the anchor (signatures.md Q-SIG-8420). Measured on the development
+machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/signatures/store` | six tests of `journal_anchor_test.go`: thirty changes at the writer, thirty-six at the replay with a second pass, the chain of a key removed while its anchor is off, every pair of twenty materials, every member of the material, the bound of an entry. They replace the two older tests of what is journaled and of what the replay makes of an anchor | 0.2 s in all, 2.4 s with the race detector, half of it the pairs | keys and certificates made by the test, the shipped trust root, one document of 1 MiB in memory | `unit`: about 2 s |
+| Unit, `internal/openpgp` | `TestR_SIG_015_OneCertificateIsAlwaysArmoredAlike` | under 0.01 s, 0.2 s with the race detector | a certificate of five user IDs, about a kilobyte | none measurable |
+| Integration, `backup` | one anchor and one entry more in `TestR_SIG_041_WhatNarrowedTrustIsReplayedIntoARestore` | under 0.1 s of its 0.3 s | two public keys of about 180 bytes | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows: an anchor and its replay know no format.

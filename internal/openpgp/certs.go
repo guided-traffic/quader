@@ -5,6 +5,7 @@ import (
 	"crypto/dsa" //nolint:staticcheck // only the size of an upstream's key is read; the module verifies
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"strconv"
 	"time"
@@ -227,14 +228,14 @@ func (c Certificate) KeyID() string {
 }
 
 // ArmorCertificates writes the certificates as one ASCII-armored public key block, the signing-key.asc of a repository. A
-// certificate without a key is skipped.
+// certificate without a key is skipped. One certificate is always written as the same bytes, so two texts can be compared by them.
 func ArmorCertificates(certs ...Certificate) []byte {
 	out, err := armorEncode(typePublicKey, func(w io.Writer) error {
 		for _, c := range certs {
 			if c.entity == nil {
 				continue
 			}
-			if err := c.entity.Serialize(w); err != nil {
+			if err := writePublic(w, c.entity); err != nil {
 				return err
 			}
 		}
@@ -245,4 +246,40 @@ func ArmorCertificates(certs ...Certificate) []byte {
 		return nil
 	}
 	return out
+}
+
+// writePublic writes a certificate's packets as pgp.Entity.Serialize does, with its user IDs in the order of their names: the module
+// keeps them in a map and writes them in another order each time.
+func writePublic(w io.Writer, e *pgp.Entity) error {
+	head := pgp.Entity{PrimaryKey: e.PrimaryKey, Revocations: e.Revocations, Signatures: e.Signatures}
+	if err := head.Serialize(w); err != nil {
+		return err
+	}
+	for _, name := range slices.Sorted(maps.Keys(e.Identities)) {
+		id := e.Identities[name]
+		if err := id.UserId.Serialize(w); err != nil {
+			return err
+		}
+		if err := writeSignatures(w, id.Signatures...); err != nil {
+			return err
+		}
+	}
+	for _, sub := range e.Subkeys {
+		if err := sub.PublicKey.Serialize(w); err != nil {
+			return err
+		}
+		if err := writeSignatures(w, append(slices.Clone(sub.Revocations), sub.Sig)...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func writeSignatures(w io.Writer, sigs ...*packet.Signature) error {
+	for _, s := range sigs {
+		if err := s.Serialize(w); err != nil {
+			return err
+		}
+	}
+	return nil
 }

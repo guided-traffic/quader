@@ -26191,7 +26191,7 @@ paths:
         required. A shipped anchor takes only `enabled`; an anchor of the Helm values nothing: any other member answers
         `409 anchor_managed`. A project anchor is changed here as through its project, and `403 project_anchors_disabled` while the
         switch is off. A refused material answers `422` as on create. A session must have signed in recently (R-API-007), whatever the
-        patch changes. Records `signature.anchor.changed`; switching off or removing material carries the journal flag (Q-SIG-42).
+        patch changes. Records `signature.anchor.updated`, with the journal flag unless the change only adds (Q-SIG-8420).
       x-quader-permission:
         permission: security-settings:write
       x-quader-recent-auth: true

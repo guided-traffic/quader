@@ -758,6 +758,7 @@ export interface DocPages {
     | 'package-formats'
     | 'remote-repositories-and-bastions'
     | 'storage'
+    | 'trust-anchors-after-a-restore'
     | 'upgrades-and-high-availability';
   'reference/formats':
     | 'packages-and-versions'

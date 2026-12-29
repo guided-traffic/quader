@@ -41,7 +41,8 @@ func init() {
 	meta.RegisterRevisionColumn("signature_settings", "version")
 	meta.RegisterRevisionColumn("signature_anchors", "version")
 	// Not revision columns, and named so (00100_signature_trust_names): signature_settings.anchor_epoch and its copy
-	// signature_trust.anchor_epoch are compared only with each other, and a restore leaves no trust row; a raised copy would make a
-	// row look current for good. signature_trust_roots.tuf_version_number is the update repository's number: raised, the stored root
-	// would look newer than every snapshot to come and never be refreshed (R-SIG-017).
+	// signature_trust.anchor_epoch are compared only with each other: a restore of a backup leaves no trust row, a platform restore
+	// keeps them with the counter (R-SIG-041); a raised copy would make a row look current for good.
+	// signature_trust_roots.tuf_version_number is the update repository's number: raised, the stored root would look newer than every
+	// snapshot to come and never be refreshed (R-SIG-017).
 }

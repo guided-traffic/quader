@@ -26,19 +26,19 @@ type AnchorRemovedEntry struct {
 	Fingerprints []string `json:"fingerprints"`
 }
 
-// AnchorState is what a narrowing change of an anchor journals of each side: whether it is switched on and its material.
+// AnchorState is an anchor's switch and its material, the two members a restore must not widen.
 type AnchorState struct {
 	Enabled  bool            `json:"enabled"`
 	Material json.RawMessage `json:"material"`
 }
 
-// AnchorUpdatedEntry is the journal entry of signature.anchor.updated that narrowed (switched off, or material removed, Q-SIG-42).
+// AnchorUpdatedEntry is the journal entry of signature.anchor.updated: the state after a change that did more than add ([onlyAdds],
+// Q-SIG-8420).
 type AnchorUpdatedEntry struct {
-	ID     int64       `json:"id"`
-	Key    string      `json:"key"`
-	Kind   string      `json:"kind"`
-	Before AnchorState `json:"before"`
-	After  AnchorState `json:"after"`
+	ID    int64       `json:"id"`
+	Key   string      `json:"key"`
+	Kind  string      `json:"kind"`
+	After AnchorState `json:"after"`
 }
 
 // Anchors lists anchors (R-SIG-034): of every scope of the installation but project (q.Scope ""), of one scope, of every project
@@ -143,7 +143,7 @@ func (s *Store) CreateAnchor(ctx context.Context, actor audit.Actor, in signatur
 			fe = append(fe, *bad)
 		} else if s.validateMaterial(&fe, in.Kind, m) != nil {
 			var err error
-			if material, err = encodeMaterial(m); err != nil {
+			if material, err = savedMaterial(&fe, in.Key, in.Kind, m); err != nil {
 				return signatures.AnchorRecord{}, err
 			}
 		}
@@ -233,8 +233,8 @@ func projectAnchorsFit(ctx context.Context, qs *q.Queries, project string) error
 
 // UpdateAnchor changes an anchor under its version (0: no check) (R-SIG-016, R-SIG-034): a shipped anchor takes only Enabled, an anchor
 // of the Helm values nothing (Conflict anchor_managed); a project anchor while the switch is off is Forbidden. It records
-// signature.anchor.updated, journaled when the change narrows (switched off, or material whose fingerprints are not all kept,
-// Q-SIG-42), raises the anchor epoch and wakes the trust job.
+// signature.anchor.updated, journaled unless the change only adds ([onlyAdds], R-SIG-039), raises the anchor epoch and wakes the trust
+// job.
 func (s *Store) UpdateAnchor(ctx context.Context, actor audit.Actor, id int64, p signatures.AnchorPatch, version int64) (signatures.AnchorRecord, error) {
 	var out signatures.AnchorRecord
 	err := s.in(ctx, func(qs *q.Queries, tx meta.Tx) error {
@@ -390,7 +390,7 @@ func (s *Store) patched(cur anchorRow, p signatures.AnchorPatch) (anchorRow, err
 		if bad != nil {
 			fe = append(fe, *bad)
 		} else if s.validateMaterial(&fe, cur.Kind, m) != nil {
-			b, err := encodeMaterial(m)
+			b, err := savedMaterial(&fe, cur.Key, cur.Kind, m)
 			if err != nil {
 				return anchorRow{}, err
 			}
@@ -401,20 +401,6 @@ func (s *Store) patched(cur anchorRow, p signatures.AnchorPatch) (anchorRow, err
 		return anchorRow{}, err
 	}
 	return next, nil
-}
-
-// narrows reports whether the change from before to after narrows what the anchor trusts (Q-SIG-42): it is switched off, or a
-// fingerprint of its material is not kept.
-func narrows(kind string, before, after AnchorState) bool {
-	if !before.Enabled {
-		return false
-	}
-	if !after.Enabled {
-		return true
-	}
-	b := fingerprintValues(fingerprintsOf(kind, storedMaterial(before.Material)))
-	a := fingerprintValues(fingerprintsOf(kind, storedMaterial(after.Material)))
-	return !subsetOf(b, a)
 }
 
 func updatedEvent(actor audit.Actor, cur, next anchorRow, projectKey string) audit.Event {
@@ -429,10 +415,9 @@ func updatedEvent(actor audit.Actor, cur, next anchorRow, projectKey string) aud
 		Subject: audit.Subject{Kind: "signature_anchor", ID: idText(cur.ID), Name: cur.Key},
 		Details: details(map[string]any{"id": cur.ID, "before": state(cur), "after": state(next)}),
 	}
-	before := AnchorState{Enabled: cur.Enabled, Material: cur.Material}
 	after := AnchorState{Enabled: next.Enabled, Material: next.Material}
-	if narrows(cur.Kind, before, after) {
-		ev.Journal = details(AnchorUpdatedEntry{ID: cur.ID, Key: cur.Key, Kind: cur.Kind, Before: before, After: after})
+	if !onlyAdds(cur.Kind, AnchorState{Enabled: cur.Enabled, Material: cur.Material}, after) {
+		ev.Journal = details(AnchorUpdatedEntry{ID: cur.ID, Key: cur.Key, Kind: cur.Kind, After: after})
 	}
 	return ev
 }

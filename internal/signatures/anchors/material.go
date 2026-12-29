@@ -25,8 +25,8 @@ const (
 	maxSubjectValue     = 256
 )
 
-// memberOf is the member of [Material] of a kind, as its JSON names it: the first segment of every pointer of a refusal.
-func memberOf(kind string) string {
+// MemberOf is the member of [Material] of a kind, as its JSON names it: the first segment of every pointer of a refusal.
+func MemberOf(kind string) string {
 	switch kind {
 	case KindCA:
 		return "ca"
@@ -86,11 +86,11 @@ func onlyMember(kind string, m Material) error {
 	}
 	for _, k := range []string{KindCA, KindOpenPGP, KindPublicKey, KindSigstore} {
 		if k != kind && set[k] {
-			return refuse("/"+memberOf(k), errs.ReasonNotForKind, "only the member of the kind "+kind+" may be set")
+			return refuse("/"+MemberOf(k), errs.ReasonNotForKind, "only the member of the kind "+kind+" may be set")
 		}
 	}
 	if !set[kind] {
-		return refuseField(errs.Required("/"+memberOf(kind), "the material of the kind "+kind+" is missing"))
+		return refuseField(errs.Required("/"+MemberOf(kind), "the material of the kind "+kind+" is missing"))
 	}
 	return nil
 }

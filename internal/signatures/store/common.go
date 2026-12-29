@@ -201,6 +201,20 @@ func encodeMaterial(m anchors.Material) (json.RawMessage, error) {
 	return b, nil
 }
 
+// savedMaterial is the stored form of material that passed the checks on save, or its refusal at the kind's member when a change of the
+// anchor could not be journaled ([entryFits]).
+func savedMaterial(fe *fieldErrors, key, kind string, m anchors.Material) (json.RawMessage, error) {
+	raw, err := encodeMaterial(m)
+	if err != nil {
+		return nil, err
+	}
+	if f := entryFits(key, kind, raw); f != nil {
+		fe.add(*f)
+		return nil, nil
+	}
+	return raw, nil
+}
+
 // storedMaterial reads stored material; what does not read is empty material, which parses as nothing.
 func storedMaterial(raw json.RawMessage) anchors.Material {
 	var m anchors.Material
@@ -220,27 +234,13 @@ func fingerprintsOf(kind string, m anchors.Material) []anchors.Fingerprint {
 	return p.Describes
 }
 
-// fingerprintValues are the values of fingerprints, for an event and for the comparison of a narrowing.
+// fingerprintValues are the values of fingerprints with their kinds.
 func fingerprintValues(fps []anchors.Fingerprint) []string {
 	out := make([]string, 0, len(fps))
 	for _, f := range fps {
 		out = append(out, f.Kind+":"+f.Value)
 	}
 	return out
-}
-
-// subsetOf reports whether every value of a is in b.
-func subsetOf(a, b []string) bool {
-	in := make(map[string]bool, len(b))
-	for _, v := range b {
-		in[v] = true
-	}
-	for _, v := range a {
-		if !in[v] {
-			return false
-		}
-	}
-	return true
 }
 
 // int64Array renders an anchor set as the text of a bigint array, as SignatureTrustUpsert takes it.
