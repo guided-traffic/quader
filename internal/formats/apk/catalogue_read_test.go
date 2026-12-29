@@ -3,6 +3,7 @@ package apk
 import (
 	"context"
 	"encoding/json"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -89,6 +90,45 @@ func TestR_CUR_007_AReadOfAnApkIndexNamesOneDirectory(t *testing.T) {
 	} {
 		if s, ok := (remoteAdapter{}).IndexLevel(path); ok {
 			t.Errorf("IndexLevel(%q) = %q; want no level", path, s)
+		}
+	}
+}
+
+// TestR_APK_017_TheSettingsSchemaTakesTheDirectoriesTheLevelTakes: the pattern of apk.mirror.directories and indexDir take the same
+// strings. It is one rule for the mirror, which reads the setting as written, and for the lookup and the comparison of a name's first
+// publish, which hold each entry to the level's (Q-APK-8260). Unit, microseconds, no data.
+func TestR_APK_017_TheSettingsSchemaTakesTheDirectoriesTheLevelTakes(t *testing.T) {
+	var schema struct {
+		Properties struct {
+			Mirror struct {
+				Properties struct {
+					Directories struct {
+						Items struct {
+							MaxLength int    `json:"maxLength"`
+							Pattern   string `json:"pattern"`
+						} `json:"items"`
+					} `json:"directories"`
+				} `json:"properties"`
+			} `json:"mirror"`
+		} `json:"properties"`
+	}
+	if err := json.Unmarshal(settingsSchema, &schema); err != nil {
+		t.Fatal(err)
+	}
+	items := schema.Properties.Mirror.Properties.Directories.Items
+	if items.Pattern == "" || items.MaxLength == 0 {
+		t.Fatalf("the schema bounds no entry: %+v", items)
+	}
+	pattern := regexp.MustCompile(items.Pattern)
+	long := strings.Repeat("a", 64)
+	for d, want := range map[string]bool{
+		"x86_64": true, "v3.25/main/x86_64": true, "a/b/c/d/e/f/x86_64": true, "a/b/c/d/e/f/g/x86_64": false,
+		"": false, ".": false, "..": false, "a/..": false, "a//b": false, "a/": false, "/a": false, "-/keys": false, "a/-": false,
+		"a b": false, "a%2Fb": false, "_a": false, long: true, long + "a": false,
+	} {
+		schemaTakes, levelTakes := len(d) <= items.MaxLength && pattern.MatchString(d), indexDir(d)
+		if schemaTakes != want || levelTakes != want {
+			t.Errorf("%q: the schema takes it %v, the level %v; want %v of both", d, schemaTakes, levelTakes, want)
 		}
 	}
 }

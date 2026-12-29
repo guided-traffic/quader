@@ -233,9 +233,9 @@ func TestR_CONDA_017_AVirtualRepositoryTakesEachNameFromOneMember(t *testing.T) 
 		e := e.at(t)
 		mine := condatest.Spec{Name: "acme-gate", Version: "1.0", Build: "py_0", Noarch: "python"}
 		next := condatest.Spec{Name: "acme-gate-tools", Version: "1.0", Build: "py_0", Noarch: "python"}
-		// The hold is ten seconds of the wall clock. It begins after start and lasts what the first answer names, less than a second of
-		// rounding: an upload that is answered before start plus that wait less a second met the hold. A runner that stalls can answer one
-		// later; it may then have asked for the subdir again, once.
+		// The first answer names ten seconds, the hold of a subdir that was asked for and not settled, on the wall clock. The hold begins
+		// after start, so an upload that is answered within nine seconds of it met the hold and asked nothing. Only a runner that stalled
+		// longer takes the lenient reading: that upload may have asked for the subdir again, once.
 		start, hold := time.Now(), time.Duration(0)
 		for i, s := range []condatest.Spec{mine, next} {
 			e.stub.Reset()
@@ -246,6 +246,9 @@ func TestR_CONDA_017_AVirtualRepositoryTakesEachNameFromOneMember(t *testing.T) 
 				t.Errorf("upload %d: %d Retry-After %q %.300s, want 503 shadow_check_unavailable with 1 to 10", i+1, a.Status, a.Header.Get("Retry-After"), a.Body)
 			}
 			if i == 0 {
+				if wait != 10 {
+					t.Errorf("the first answer names %d s, want the 10 of a subdir that was not settled", wait)
+				}
 				hold = time.Duration(wait) * time.Second
 			}
 			counts := e.stub.Counts()
@@ -272,9 +275,10 @@ func TestR_CONDA_017_AVirtualRepositoryTakesEachNameFromOneMember(t *testing.T) 
 		if a := e.send(http.MethodPut, gatedAll, path(mine), e.admin, condatest.Build(mine)); a.Status != http.StatusCreated {
 			t.Fatalf("a holder of manage: %d %.300s, want 201", a.Status, a.Body)
 		}
-		if n := e.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'package.published' AND repository = $1 AND details->>'package' = $2
-			AND details->>'shadowCheck' = 'undetermined'`, project+"/"+gatedLocal, mine.Name); n != 1 {
-			t.Errorf("%d events of an undetermined check, want the one of the upload", n)
+		// The two refused uploads wrote none, of whatever action or name.
+		if n := e.st.Number(`SELECT count(*) FROM audit_event WHERE repository = $1 AND details->>'shadowCheck' = 'undetermined'`,
+			project+"/"+gatedLocal); n != 1 {
+			t.Errorf("%d events of an undetermined check, want the one of the manager's upload", n)
 		}
 	})
 }
