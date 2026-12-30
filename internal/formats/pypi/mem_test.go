@@ -92,6 +92,12 @@ func (t *twin) PageDigest(_ context.Context, _ formats.Tx, repoID int64, path st
 	return formattest.StoredDigest(t.pages[fileKey{repo: repoID, filename: path}]), nil
 }
 
+func (t *twin) HoldPageDigest(_ context.Context, tx formats.Tx, repoID int64, path string) ([32]byte, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return formattest.HeldDigest(tx, t.pages[fileKey{repo: repoID, filename: path}])
+}
+
 // StoredPageState answers whether the page at path is within pageTTL of its validation on the twin's clock.
 func (t *twin) StoredPageState(_ context.Context, repoID int64, path string) (rows.PageState, error) {
 	t.mu.Lock()

@@ -1067,6 +1067,7 @@ line was out (`ServeRequest` hands the route a writer that tells the host), for 
 - a stored document is read outside a transaction only: the host marks the context of every hook that runs in one, and
   `formattest.StoredDocument` ([stored_document.go](../../internal/formats/formattest/stored_document.go)), by which a format's in-memory
   port answers, fails with it, so every check that fills or copies a file holds the format to it. `StoredDigest` is the row's digest,
+  `HeldDigest` the one of a port that holds the row, which a hook that locked a package already does not get,
   `FillAcrossAReplacement` the one case per format, `FillContext` what the engine hands an adapter. Without an inspection of the caller's,
   `Fill` runs the format's own where the commit asks for one, and repeats it as the engine does. An inspection that read a document runs
   again as for a file the remote passes through (`RemoteContext.PassesThrough`), and reads none then;

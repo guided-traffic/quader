@@ -57,6 +57,9 @@ type Store interface {
 	StoredPage(ctx context.Context, repoID int64, path string, limit int64) (doc []byte, sum [32]byte, found bool, err error)
 	// PageDigest is the digest of the project page a remote stores at path, in tx: zero when it is not stored.
 	PageDigest(ctx context.Context, tx formats.Tx, repoID int64, path string) ([32]byte, error)
+	// HoldPageDigest is PageDigest for a file's fill: the page's row stays held until tx ends, against the page's next fill. It is called
+	// before the project's row is locked (architecture.md Q-ARCH-150140); a copy, which holds its target's by then, takes PageDigest.
+	HoldPageDigest(ctx context.Context, tx formats.Tx, repoID int64, path string) ([32]byte, error)
 	// StoredPageState says whether the project page a remote stores at path is current, on the database clock, and when the upstream
 	// last validated it (Q-PYPI-64); a page that is not stored is the zero state.
 	StoredPageState(ctx context.Context, repoID int64, path string) (rows.PageState, error)

@@ -45,7 +45,8 @@ type remoteStore interface {
 	// StoredListing reads the upstream listing a remote stores at path, outside every transaction, whole and verified against its digest;
 	// found is false when none is stored or it is larger than limit. sum is what ListingDigest answers for it.
 	StoredListing(ctx context.Context, repoID int64, path string, limit int64) (doc []byte, sum [32]byte, found bool, err error)
-	// ListingDigest is the digest of the listing a remote stores at path, in tx: zero when it is not stored.
+	// ListingDigest is the digest of the listing a remote stores at path, in tx: zero when it is not stored. The listing's row stays held
+	// until tx ends, against its next fill: call it before the package's row is locked (architecture.md Q-ARCH-150140).
 	ListingDigest(ctx context.Context, tx formats.Tx, repoID int64, path string) ([32]byte, error)
 	// MirrorListing writes what an upstream's listing says into the rows of the package name of the fold (names.Fold), where the remote
 	// holds it in that spelling, in tx: the discontinuation, and the retraction of each version it names. A package the remote holds no
@@ -167,23 +168,17 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 		return err
 	}
 	name, version := c.Inspection.Package, c.Inspection.Version
-	facts := func() (listingFacts, error) {
-		return fa.listing.Of(st.ListingDigest(ctx, tx, c.Repo.ID, listingPath(name)))
-	}
-	if read := fa.listing; fa.unread != "" && read.Err == nil && !read.Value.in {
-		_, err := facts()
+	// The listing's row before the package's, as the listing's own fill takes them: that fill waits for this one and then finds the version.
+	up, err := fa.listing.Of(st.ListingDigest(ctx, tx, c.Repo.ID, listingPath(name)))
+	if err != nil || fa.unread != "" && !up.in {
 		return err
 	}
-	// The package row lock first, then the fold's row, in the order of a publish.
+	// The package row lock, then the fold's row, in the order of a publish.
 	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, name, name)
 	if err != nil {
 		return err
 	}
 	if held, err := st.LockPackage(ctx, tx, c.Repo.ID, names.Fold(name), name); err != nil || held != name {
-		return err
-	}
-	up, err := facts()
-	if err != nil {
 		return err
 	}
 	listed := up.entry

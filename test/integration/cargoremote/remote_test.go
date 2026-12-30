@@ -57,6 +57,7 @@ func TestR_CARGO_015_To_R_CARGO_017_ARemoteReadsASparseIndex(t *testing.T) {
 	secret := version("secret", "0.1.0")
 	e.stub.SetCrate("private", "secret", secret)
 	e.repo("cargo-private", "private", withToken)
+	e.repo(liveRemote, "crates", alwaysStale)
 	publisher := catalogueRepos(e)
 	e.start()
 
@@ -231,6 +232,7 @@ func TestR_CARGO_015_To_R_CARGO_017_ARemoteReadsASparseIndex(t *testing.T) {
 		}
 	})
 
+	replacedCases(t, e)
 	catalogueCases(t, e, publisher)
 
 	t.Run("the purge of a restore leaves nothing and the next request reads the upstream again", func(t *testing.T) {

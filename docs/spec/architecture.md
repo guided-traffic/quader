@@ -6572,7 +6572,9 @@ Priority: **MVP** · Covers: HA-062
     it. Where the document was replaced since, the transaction is given up, the document read again and the transaction repeated, three
     tries in all; then the request answers `503` `unavailable` with `Retry-After` and nothing is stored
     ([Q-ARCH-150040](#q-arch-150040--what-a-hook-needs-of-a-stored-document-is-read-before-its-transaction-and-the-documents-digest-compared-in-it)).
-    An architecture test holds the data ports to it.
+    An architecture test holds the data ports to it. Where the document's own fill writes onto the versions too, the comparison holds the
+    document's row, before the package's
+    ([Q-ARCH-150140](#q-arch-150140--a-file-fill-holds-the-row-of-the-document-its-facts-came-from)).
   - **Every statement of an HTTP request ends after `database.request_statement_timeout`** (5 s by default, at most
     `database.session.statement_timeout`), and the request answers `503` `database_timeout`
     ([Q-ARCH-650](#q-arch-650--every-statement-of-an-http-request-ends-after-the-requests-bound-set-local-in-a-transaction-a-deadline-on-a-single-read)).
@@ -23565,11 +23567,38 @@ document from the object store inside the transaction that records the file, aga
 | (c) A row per version of the document | The hook reads rows alone | A table per format and its rows for every version no client fetches |
 
 **Choice:** (a). A yank is a fact people act on, so a hook never records what a document said that it finds replaced. The repeat is built
-once, in the engine and in the copy; a format only names its document. A document's fill and a file's commit share no lock, as before: a
-document stored after the comparison corrects the versions it finds held, and one it does not see yet with the document's next fill. A third replaced document is Quader's own failure, `503`, never the
-upstream's `502`, and so is a stored document that cannot be read. A copy plans the version again and takes its decisions again. The
+once, in the engine and in the copy; a format only names its document. The comparison holds the document's row against its fill until the
+file's commit ends: a fill that waited finds the version held and marks it ([Q-ARCH-150140](#q-arch-150140--a-file-fill-holds-the-row-of-the-document-its-facts-came-from)). A third replaced document is Quader's own failure, `503`,
+never the upstream's `502`, and so is a stored document that cannot be read. A copy plans the version again and takes its decisions again. The
 rebuild of Terraform's rows reads the files of a step before the step's transaction and reads no further version once it holds more than
 16 MiB of their texts; a version whose files were not read, or changed since, ends the step before it, and the next step begins there.
+
+### Q-ARCH-150140 · A file fill holds the row of the document its facts came from
+
+Status: **Decided by the development agent on 2026-12-30** — it stands until the owner objects. Built: `CargoHoldRemoteIndex`,
+`PubHoldRemoteListing` and `PyPIHoldRemotePage` ([queries](../../internal/meta/postgres/queries/)), the fill hooks of
+[Cargo](../../internal/formats/cargo/hooks_remote.go), [Pub](../../internal/formats/pub/fill.go) and
+[PyPI](../../internal/formats/pypi/hooks_remote.go). Test: `cargoremote` (integration), `TestR_ARCH_019_AFillHoldsTheDocumentItsFactsCameFrom`
+and the contract kit's rule on the order, `formattest.HeldDigest` (unit).
+
+Context: the fill of an index file, a listing or a project page writes the upstream's yanks and retractions onto the versions the remote
+holds. A document stored between a file's comparison (Q-ARCH-150040) and the commit of that file did not see its version yet, so the
+version kept the older yank until the document's next change.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The comparison takes the document's row `FOR SHARE`, before the package's row (chosen) | One of the two waits for the other, for the rest of one commit; fills of several files of one package share the row | The order is a rule for every hook that compares: the document, then the package; a document's fill waits for every such fill that overlaps, at most `lock_timeout` |
+| (b) The document's fill takes the package's row, held or not | No new lock | A package row for every document a client reads |
+| (c) A `304` writes the yanks again | No lock | Every revalidation reads and parses the document, and the older yank stands until then |
+| (d) A second comparison at the end of the commit | Small | Makes the time shorter and does not end it |
+
+**Choice:** (a). A document's fill locks its own row first and then the package's; a file's fill does the same, so neither waits for
+the other in a circle. The cleanup of a remote's documents passes over a row that is held, and a dropped cache waits for it. A copy
+out of a remote locks its target's package before it compares, so it takes no lock on the source's page and stays the picture of one
+moment. A document whose entry the cleanup removed has no row to hold: one stored anew at that moment marks the version with its
+next fill. The other formats take no such hold: the fill of a document of Composer, Hugging Face and RubyGems mirrors no yank onto a
+version. The mark of a version the upstream no longer offers (R-REPO-079), Conan's revisions included, is set by a document's fill
+alone, so a file stored after that fill carries none until the document changes again.
 
 ## What this does not cover
 

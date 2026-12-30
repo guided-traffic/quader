@@ -9,6 +9,28 @@ import (
 	"context"
 )
 
+const pubHoldRemoteListing = `-- name: PubHoldRemoteListing :one
+SELECT e.blob_sha256
+  FROM remote_cache_entries e
+ WHERE e.repo_id = $1::bigint AND e.path = $2::text AND e.variant = '' AND e.kind = 'metadata'
+   FOR SHARE OF e
+`
+
+type PubHoldRemoteListingParams struct {
+	RepoID int64
+	Path   string
+}
+
+// The blob of the listing a remote stores at path, its row held for the fill of an archive before the package's row is locked: a
+// fill of the document waits until the caller's transaction ended and then sees what it wrote (architecture.md Q-ARCH-150140). It joins
+// nothing: after a wait the row is read anew and a joined blob would not be.
+func (q *Queries) PubHoldRemoteListing(ctx context.Context, arg PubHoldRemoteListingParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, pubHoldRemoteListing, arg.RepoID, arg.Path)
+	var blob_sha256 []byte
+	err := row.Scan(&blob_sha256)
+	return blob_sha256, err
+}
+
 const pubMirrorDiscontinued = `-- name: PubMirrorDiscontinued :exec
 UPDATE pub_packages
    SET discontinued = $1::boolean, replaced_by = $2::text,

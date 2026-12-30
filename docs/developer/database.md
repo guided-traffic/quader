@@ -2575,6 +2575,11 @@ of `scripts.Put` outside `internal/packages`. Debian's job `deb-remote-describe`
 `deb_binaries` rows of other files of the same package, version and architecture, each with its row of `deb_contents` by the cascade, then
 writes the file's own `deb_binaries` row and the version's relations.
 
+**Lock order: a remote's document, then the package.** A fill of Cargo, Pub or PyPI that records a file holds the entry of the index file, the
+listing or the page it took the yank from (`CargoHoldRemoteIndex`, `PubHoldRemoteListing`, `PyPIHoldRemotePage`, `FOR SHARE`) and only then
+locks the package's row. The document's own fill takes its entry (`ProxyEntryLock`, `FOR UPDATE`) and then the package's row too. A hook that
+holds a package's row takes no document's entry ([Q-ARCH-150140](../spec/architecture.md#q-arch-150140--a-file-fill-holds-the-row-of-the-document-its-facts-came-from)).
+
 ## The later check beside a clean malware verdict (00402)
 
 [00402_malware_recheck_clean](../../internal/meta/postgres/migrations/00402_malware_recheck_clean.sql) lets the three columns of

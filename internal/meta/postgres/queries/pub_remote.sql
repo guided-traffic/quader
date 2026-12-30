@@ -10,6 +10,15 @@ SELECT e.blob_sha256, b.size
   JOIN blobs b ON b.sha256 = e.blob_sha256
  WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.path = sqlc.arg(path)::text AND e.variant = '' AND e.kind = 'metadata';
 
+-- name: PubHoldRemoteListing :one
+-- The blob of the listing a remote stores at path, its row held for the fill of an archive before the package's row is locked: a
+-- fill of the document waits until the caller's transaction ended and then sees what it wrote (architecture.md Q-ARCH-150140). It joins
+-- nothing: after a wait the row is read anew and a joined blob would not be.
+SELECT e.blob_sha256
+  FROM remote_cache_entries e
+ WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.path = sqlc.arg(path)::text AND e.variant = '' AND e.kind = 'metadata'
+   FOR SHARE OF e;
+
 -- name: PubMirrorDiscontinued :exec
 -- The upstream's discontinuation of a package a remote holds in this spelling (R-PUB-015): a row that already says it is left alone.
 UPDATE pub_packages

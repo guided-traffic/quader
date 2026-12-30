@@ -87,6 +87,7 @@ type memTx struct {
 	bumped     map[formats.PackageID]bool
 	notes      []Notification
 	noted      map[Notification]bool
+	locked     bool // a package's row is locked
 }
 
 var _ formats.Tx = (*memTx)(nil)
@@ -316,6 +317,7 @@ func (w *writer) EnsureLocked(_ context.Context, repo formats.RepoRef, name, dis
 	}
 	w.h.mu.Lock()
 	defer w.h.mu.Unlock()
+	w.tx.locked = true
 	if p, ok := w.h.pkgs[name]; ok {
 		return w.ref(p), false, nil
 	}

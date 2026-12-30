@@ -42,7 +42,8 @@ type Store interface {
 	// verified against its digest (R-CARGO-015); found is false when none is stored, or it is larger than limit. sum is what IndexDigest
 	// answers for it.
 	StoredIndex(ctx context.Context, repoID int64, path string, limit int64) (doc []byte, sum [32]byte, found bool, err error)
-	// IndexDigest is the digest of the index file a remote stores at path, in tx: zero when it is not stored.
+	// IndexDigest is the digest of the index file a remote stores at path, in tx: zero when it is not stored. The file's row stays held
+	// until tx ends, against its next fill: call it before the crate's row is locked (architecture.md Q-ARCH-150140).
 	IndexDigest(ctx context.Context, tx formats.Tx, repoID int64, path string) ([32]byte, error)
 	// SetYank sets a live version's yank in tx, which holds the crate's lock, and records package.metadata_changed with the change yank
 	// or unyank (R-CARGO-012). changed is false when the version held the yank and the reason already, and then nothing is recorded.

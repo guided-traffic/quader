@@ -91,6 +91,15 @@ func StoredDigest(doc []byte) [32]byte {
 	return sha256.Sum256(doc)
 }
 
+// HeldDigest is StoredDigest for a port whose method holds the document's row until the transaction ends. A fill of the document takes that
+// row and then the package's, so a hook that has locked its package already could wait on such a fill in a circle, and is refused.
+func HeldDigest(tx formats.Tx, doc []byte) ([32]byte, error) {
+	if mt, ok := tx.(*memTx); ok && mt.locked {
+		return [32]byte{}, errs.E(errs.Internal, errs.CodeInternal, "formattest: a stored document's row is held before the package's is locked, not after")
+	}
+	return StoredDigest(doc), nil
+}
+
 // FillAcrossAReplacement fills the file at p of a remote Host while replace replaces a document of the upstream's that the file's
 // inspection read: the commit is given up as errs.DocumentChanged and stores nothing, and the one after another inspection stores the
 // file, with what the new document says of it for the caller to check. inspectWith is the format's inspection, nil for the one the engine

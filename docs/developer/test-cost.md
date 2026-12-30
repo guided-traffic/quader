@@ -10685,3 +10685,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 The kit's rules that a hook reads no stored document, and an inspection none for a file passed through, cost nothing of their own: they hold in
 the fills and copies the kit makes anyway. No
 integration and no end-to-end case. A further format adds one unit case.
+
+## 609. What holding a document while a file is recorded adds (SRF-FILLWINDOW-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `cargoremote` | two subtests: an index file replaced before and after a `.crate`'s fill compared it, each with a collection pass after it | 0.4 s each | two crates of about 300 bytes | 0.8 s in the area's shard |
+| Unit, `internal/meta/postgres` | the text of the three queries | under 0.01 s | none | none measurable |
+
+The kit's rule on the order of the two locks runs in the fills the kit makes anyway. No client and no end-to-end case. A further format whose
+document's fill writes onto versions adds one name to the unit check.

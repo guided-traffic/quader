@@ -24,21 +24,22 @@ type BlobReader interface {
 // StoredIndex implements the port: the index file a remote stores at path, read whole from the blob store, outside every transaction, and
 // verified against its digest; none when it is not stored or larger than limit.
 func (s *Store) StoredIndex(ctx context.Context, repoID int64, path string, limit int64) (doc []byte, sum [32]byte, found bool, err error) {
-	return s.indexRow(ctx, nil, repoID, path).Read(ctx, s.o.Blobs, limit)
+	var r q.CargoRemoteIndexRow
+	err = s.run(ctx, nil, func(qs *q.Queries) (err error) {
+		r, err = qs.CargoRemoteIndex(ctx, q.CargoRemoteIndexParams{RepoID: repoID, Path: path})
+		return err
+	})
+	return stored.RowOf(r.BlobSha256, r.Size, err).Read(ctx, s.o.Blobs, limit)
 }
 
 // IndexDigest implements the port.
 func (s *Store) IndexDigest(ctx context.Context, tx meta.Tx, repoID int64, path string) ([32]byte, error) {
-	return s.indexRow(ctx, tx, repoID, path).Digest()
-}
-
-func (s *Store) indexRow(ctx context.Context, tx meta.Tx, repoID int64, path string) stored.Row {
-	var r q.CargoRemoteIndexRow
-	err := s.run(ctx, tx, func(qs *q.Queries) (err error) {
-		r, err = qs.CargoRemoteIndex(ctx, q.CargoRemoteIndexParams{RepoID: repoID, Path: path})
-		return err
-	})
-	return stored.RowOf(r.BlobSha256, r.Size, err)
+	qs, err := txQueries(tx)
+	if err != nil {
+		return [32]byte{}, err
+	}
+	sum, err := qs.CargoHoldRemoteIndex(ctx, q.CargoHoldRemoteIndexParams{RepoID: repoID, Path: path})
+	return stored.RowOf(sum, 0, err).Digest()
 }
 
 // SetRemoteLines implements the port.

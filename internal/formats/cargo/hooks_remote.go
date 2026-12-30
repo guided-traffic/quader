@@ -43,11 +43,8 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 		return rereadFill(ctx, tx, st, c, names.Canonical(name), semver.Canon(v))
 	}
 	fc := filled(c)
-	// The crate's lock before the index file's digest: a fill of the file that records its lines waits for it (recordLines).
-	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, names.Canonical(name), name)
-	if err != nil {
-		return err
-	}
+	// The index file's row before the crate's, as the file's own fill takes them: that fill waits for this one and then finds the version
+	// (recordLines).
 	l, err := fc.line.Of(st.IndexDigest(ctx, tx, c.Repo.ID, names.IndexPath(name)))
 	if err != nil {
 		return err
@@ -58,6 +55,10 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	case len(c.Verified.SHA256) > 0 && !bytes.Equal(l.cksum[:], c.Verified.SHA256):
 		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's index file changed the checksum of "+name+" "+v+
 			" after the file was checked; it is fetched again.")
+	}
+	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, names.Canonical(name), name)
+	if err != nil {
+		return err
 	}
 	row := rows.Version{
 		RepoID: c.Repo.ID, Canonical: names.Canonical(name), Name: l.name, VersionCanon: l.versionCanon, Version: l.vers, Cksum: l.cksum,

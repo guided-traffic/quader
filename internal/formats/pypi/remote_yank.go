@@ -120,15 +120,16 @@ func storedYank(ctx context.Context, rc formats.RemoteContext, project, filename
 }
 
 // recordFileYank yanks the version a remote's file fill created when the stored page lists the file yanked: the page's fill found no
-// version to mark. The fill read the page before the transaction (remote_fill.go).
-func recordFileYank(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEvent, project string, id formats.VersionID) error {
+// version to mark. The fill read the page before the transaction (remote_fill.go); page is the digest of the one stored now, which the
+// transaction holds.
+func recordFileYank(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEvent, page [32]byte, id formats.VersionID) error {
 	var read formats.DocumentRead[pageYank]
 	if c.Inspection != nil {
 		if ff, ok := c.Inspection.Payload.(*filledFile); ok {
 			read = ff.yank
 		}
 	}
-	y, err := read.Of(st.PageDigest(ctx, tx, c.Repo.ID, pagePath(project).Path))
+	y, err := read.Of(page, nil)
 	if err != nil || !y.yanked {
 		return err
 	}

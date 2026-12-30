@@ -192,10 +192,10 @@ func (t *twin) StoredIndex(ctx context.Context, repoID int64, path string, limit
 	return formattest.StoredDocument(ctx, t.indexes[indexKey{repo: repoID, path: path}], limit)
 }
 
-func (t *twin) IndexDigest(_ context.Context, _ formats.Tx, repoID int64, path string) ([32]byte, error) {
+func (t *twin) IndexDigest(_ context.Context, tx formats.Tx, repoID int64, path string) ([32]byte, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return formattest.StoredDigest(t.indexes[indexKey{repo: repoID, path: path}]), nil
+	return formattest.HeldDigest(tx, t.indexes[indexKey{repo: repoID, path: path}])
 }
 
 func (t *twin) SetYank(_ context.Context, _ formats.Tx, c rows.YankChange) (bool, error) {

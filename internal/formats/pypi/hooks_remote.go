@@ -40,6 +40,11 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 		}
 	}
 	meta, unread := inspected(c)
+	// The page's row before the project's, as the page's own fill takes them: that fill waits for this one and then finds the version.
+	page, err := st.HoldPageDigest(ctx, tx, c.Repo.ID, pagePath(d.Project).Path)
+	if err != nil {
+		return err
+	}
 	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, d.Project, d.Project)
 	if err != nil {
 		return err
@@ -81,7 +86,7 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 			}
 		}
 		// The page's fill found no version to mark (Q-PYPI-63).
-		if err := recordFileYank(ctx, tx, st, c, d.Project, id); err != nil {
+		if err := recordFileYank(ctx, tx, st, c, page, id); err != nil {
 			return err
 		}
 	}

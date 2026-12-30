@@ -698,7 +698,7 @@ bound of lines, unit `TestR_CARGO_016_*`. SRL-JSONMEMBERS-1: the members by thei
 - **Yank**: the stored lines carry the upstream's `yanked`; a yank, an unyank or a new version upstream reaches clients with the next fill
   of the file, a period late at most (Q-CARGO-16); a smaller `cache.metadataTtlSeconds` shortens it per remote. The fill also writes a
   changed line and its `yanked` onto the version row of a held version, so the screens and the held line say what the upstream says
-  (Q-CARGO-47).
+  (Q-CARGO-47), also of a version whose `.crate` is being stored at that moment.
 - **Delivery rules** (R-CUR-001) act on the canonical name and version: a held-back version's line is left out and its `.crate` answers
   `403 not_allowed_in_repository` without a request to the upstream.
 

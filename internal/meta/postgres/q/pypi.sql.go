@@ -185,6 +185,28 @@ func (q *Queries) PyPIHeldItems(ctx context.Context, arg PyPIHeldItemsParams) ([
 	return items, nil
 }
 
+const pyPIHoldRemotePage = `-- name: PyPIHoldRemotePage :one
+SELECT e.blob_sha256
+  FROM remote_cache_entries e
+ WHERE e.repo_id = $1::bigint AND e.path = $2::text AND e.variant = '' AND e.kind = 'metadata'
+   FOR SHARE OF e
+`
+
+type PyPIHoldRemotePageParams struct {
+	RepoID int64
+	Path   string
+}
+
+// The blob of the project page a remote stores at path, its row held for the fill of a file before the project's row is locked: a
+// fill of the document waits until the caller's transaction ended and then sees what it wrote (architecture.md Q-ARCH-150140). It joins
+// nothing: after a wait the row is read anew and a joined blob would not be.
+func (q *Queries) PyPIHoldRemotePage(ctx context.Context, arg PyPIHoldRemotePageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, pyPIHoldRemotePage, arg.RepoID, arg.Path)
+	var blob_sha256 []byte
+	err := row.Scan(&blob_sha256)
+	return blob_sha256, err
+}
+
 const pyPILiveFiles = `-- name: PyPILiveFiles :one
 SELECT count(*)::bigint AS files
 FROM pypi_files

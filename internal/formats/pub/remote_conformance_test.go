@@ -215,10 +215,10 @@ func (t *twin) StoredListing(ctx context.Context, repoID int64, path string, lim
 	return formattest.StoredDocument(ctx, t.listings[listingKey(repoID, path)], limit)
 }
 
-func (t *twin) ListingDigest(_ context.Context, _ formats.Tx, repoID int64, path string) ([32]byte, error) {
+func (t *twin) ListingDigest(_ context.Context, tx formats.Tx, repoID int64, path string) ([32]byte, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return formattest.StoredDigest(t.listings[listingKey(repoID, path)]), nil
+	return formattest.HeldDigest(tx, t.listings[listingKey(repoID, path)])
 }
 
 func (t *twin) MirrorListing(_ context.Context, _ formats.Tx, repoID int64, fold, name string, l rows.Listed) error {

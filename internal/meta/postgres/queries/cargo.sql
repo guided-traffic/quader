@@ -72,6 +72,15 @@ SELECT e.blob_sha256, b.size
   JOIN blobs b ON b.sha256 = e.blob_sha256
  WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.path = sqlc.arg(path)::text AND e.variant = '' AND e.kind = 'metadata';
 
+-- name: CargoHoldRemoteIndex :one
+-- The blob of the index file a remote stores at path, its row held for the fill of a .crate before the crate's package row is locked: a
+-- fill of the document waits until the caller's transaction ended and then sees what it wrote (architecture.md Q-ARCH-150140). It joins
+-- nothing: after a wait the row is read anew and a joined blob would not be.
+SELECT e.blob_sha256
+  FROM remote_cache_entries e
+ WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.path = sqlc.arg(path)::text AND e.variant = '' AND e.kind = 'metadata'
+   FOR SHARE OF e;
+
 -- name: CargoViewVersions :many
 -- What the screens show of package versions by their ids (formats/cargo.md R-CARGO-024), from the live row of the version's repository,
 -- crate and version without its build metadata: the facts of the publish or of a remote's fill, the yank and its reason, whether a README is kept and whether

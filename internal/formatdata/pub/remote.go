@@ -25,21 +25,22 @@ type BlobReader interface {
 // StoredListing implements the port: the listing a remote stores at path, read whole from the blob store, outside every transaction, and
 // verified against its digest; none when it is not stored or larger than limit.
 func (s *Store) StoredListing(ctx context.Context, repoID int64, path string, limit int64) (doc []byte, sum [32]byte, found bool, err error) {
-	return s.listingRow(ctx, nil, repoID, path).Read(ctx, s.o.Blobs, limit)
+	var r q.PubRemoteListingRow
+	err = s.run(ctx, nil, func(qs *q.Queries) (err error) {
+		r, err = qs.PubRemoteListing(ctx, q.PubRemoteListingParams{RepoID: repoID, Path: path})
+		return err
+	})
+	return stored.RowOf(r.BlobSha256, r.Size, err).Read(ctx, s.o.Blobs, limit)
 }
 
 // ListingDigest implements the port.
 func (s *Store) ListingDigest(ctx context.Context, tx meta.Tx, repoID int64, path string) ([32]byte, error) {
-	return s.listingRow(ctx, tx, repoID, path).Digest()
-}
-
-func (s *Store) listingRow(ctx context.Context, tx meta.Tx, repoID int64, path string) stored.Row {
-	var r q.PubRemoteListingRow
-	err := s.run(ctx, tx, func(qs *q.Queries) (err error) {
-		r, err = qs.PubRemoteListing(ctx, q.PubRemoteListingParams{RepoID: repoID, Path: path})
-		return err
-	})
-	return stored.RowOf(r.BlobSha256, r.Size, err)
+	qs, err := txQueries(tx)
+	if err != nil {
+		return [32]byte{}, err
+	}
+	sum, err := qs.PubHoldRemoteListing(ctx, q.PubHoldRemoteListingParams{RepoID: repoID, Path: path})
+	return stored.RowOf(sum, 0, err).Digest()
 }
 
 // MirrorListing implements the port: the listing's discontinuation onto the package's row in the spelling name, and its retraction onto
