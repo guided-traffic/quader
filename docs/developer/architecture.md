@@ -492,7 +492,9 @@ start ──drain──▶ ReleaseAt ─▶ QuiesceAt ─▶ ServerBy ──comm
 5. At `ServerBy` the remaining requests are cut by closing their connections and counted in
    `quader_http_transfers_cut_total{direction}`, with one exception: a request that is **committing** runs
    on until `CommitBy`. A handler marks itself with `httpserver.BeginCommit(ctx)` right before the step
-   that must not be interrupted; the arrival of the complete request body is the fallback signal. The cut waits for the answer, not only the handler: a committing request whose handler has returned keeps its connection in a flushing set until `net/http` has written the response (`ConnState` idle or closed), so a commit that went through is never reported to the client as a broken connection. The
+   that must not be interrupted; the arrival of the complete request body is the fallback signal. The cut waits for the answer, not only the handler: a committing request whose handler has returned keeps its connection in a flushing set until `net/http` has written the response (`ConnState` idle or closed), so a commit that went through is never reported to the client as a broken connection.
+   Every other HTTP/1 request is in the set too: nothing waits for it, and one still there at the cut is counted
+   ([Q-ARCH-150080](../spec/architecture.md#q-arch-150080--an-answer-cut-after-its-handler-returned-is-a-cut-request)). The
    grace is `min(4 s, margin - close reserve - ops reserve - slack)`, i.e. 3 s with the default 5 s margin
    (the spec text says 4 s: the margin cannot carry 4 s plus the close budget).
    A connection that closed in steps 3 to 5 with bytes its peer has not acknowledged is held until `CommitBy` at most

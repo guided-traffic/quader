@@ -18569,10 +18569,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-541 questions on [spec/architecture.md](spec/architecture.md).
+542 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 541 questions</summary>
+<summary>Q-ARCH: 542 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19116,6 +19116,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-149870](spec/architecture.md#q-arch-149870--a-read-of-stored-content-needs-an-allowed-artifact-decision-on-its-path-or-its-package) | A read of stored content needs an allowed artifact decision on its path or its package | Decided by the development agent on 2026-12-30 | (a). | — |
 | [Q-ARCH-150030](spec/architecture.md#q-arch-150030--the-driver-says-whether-a-functions-error-is-a-lost-connection) | The driver says whether a function's error is a lost connection | Decided by the development agent on 2026-12-30 | (a) Ask the driver whether the connection is closed | — |
 | [Q-ARCH-150040](spec/architecture.md#q-arch-150040--what-a-hook-needs-of-a-stored-document-is-read-before-its-transaction-and-the-documents-digest-compared-in-it) | What a hook needs of a stored document is read before its transaction, and the document's digest compared in it | Decided by the development agent on 2026-12-30 | (a) The inspection reads the document before the transaction; the hook compares its digest, and a replaced document repeats the inspection and the commit | — |
+| [Q-ARCH-150080](spec/architecture.md#q-arch-150080--an-answer-cut-after-its-handler-returned-is-a-cut-request) | An answer cut after its handler returned is a cut request | Decided by the development agent on 2026-12-30 | (a). | — |
 | [Q-ARCH-150140](spec/architecture.md#q-arch-150140--a-file-fill-holds-the-row-of-the-document-its-facts-came-from) | A file fill holds the row of the document its facts came from | Decided by the development agent on 2026-12-30 | (a) The comparison takes the document's row `FOR SHARE`, before the package's row | — |
 
 </details>

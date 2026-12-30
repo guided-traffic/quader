@@ -10780,3 +10780,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/npm/remote` | `TestR_NPM_027_TheServedDocumentCarriesNoInlineTarball`: one document of one version | under 1 ms | a few hundred bytes | none measurable |
 
 With 25 formats the same: the member is npm's alone.
+
+## 617. What the count of an answer cut after its handler adds (SRF-CUTNOTCOUNTED-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/httpserver` | `TestR_ARCH_024_AnAnswerCutAfterItsHandlerReturnedIsCounted`: a peer that takes no byte (a download, an upload), an answer that went out whole, a dead connection, one its handler took over | 0.08 s | answers of 3 KiB | none measurable |
+
+With 25 formats the same: a listener knows no format.

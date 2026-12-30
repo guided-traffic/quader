@@ -7715,8 +7715,10 @@ learns of the removal with a delay. The steps cover that delay first:
        to return, and releases its writer claim in one short transaction before the process exits
        ([storage.md](storage.md) R-STOR-004 step 8, R-STOR-011). The client then resumes on
        another replica at once, instead of meeting `416` until the claim expires.
-   - Each cut is counted in `quader_http_transfers_cut_total{direction}`. How long a single
-     transfer may run without being cut is decided in Q-ARCH-18.
+   - Each cut is counted in `quader_http_transfers_cut_total{direction}`. An answer whose handler has
+     returned and whose last bytes the server has not yet written counts as well
+     ([Q-ARCH-150080](#q-arch-150080--an-answer-cut-after-its-handler-returned-is-a-cut-request)).
+     How long a single transfer may run without being cut is decided in Q-ARCH-18.
    - A request that finishes before the deadline is not finished when its handler returns: its last
      bytes may still sit in the replica's send queue, behind a slow reader. A connection that closes
      during the shutdown with unacknowledged bytes stays open while the peer takes them, at most until
@@ -23600,6 +23602,28 @@ moment. A document whose entry the cleanup removed has no row to hold: one store
 next fill. The other formats take no such hold: the fill of a document of Composer, Hugging Face and RubyGems mirrors no yank onto a
 version. The mark of a version the upstream no longer offers (R-REPO-079), Conan's revisions included, is set by a document's fill
 alone, so a file stored after that fill carries none until the document changes again.
+
+### Q-ARCH-150080 · An answer cut after its handler returned is a cut request
+
+Status: **Decided by the development agent on 2026-12-30** (package SRF-CUTNOTCOUNTED-1), selected from the options below; it stands until
+the owner objects. Refines R-ARCH-024 step 5.
+
+Context: `net/http` keeps up to 4 KiB of an answer and writes them after the handler has returned. A peer that takes no byte holds that
+write until the shutdown's deadline, where the connection is reset (R-ARCH-024 step 5). Over HTTP/1 the connection's next state says that
+the answer is out; over HTTP/2 nothing does, because the connection serves other streams.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) An HTTP/1 request counts until its connection turns idle or closes; an HTTP/2 request until its handler returns (chosen)** | Exact where the server knows: an answer counts until its connection is idle or closed, also in the half second the server waits before it closes after an upload it did not read | The end of an HTTP/2 answer that is reset is not counted |
+| (b) As (a), and an HTTP/2 request counts for 250 ms after its handler | Covers both | A guess: it counts answers that arrived whole |
+| (c) A request counts until its handler returns | Nothing to keep | An answer is reset without a line or a count |
+
+**Choice:** (a). `ShutdownBy` returns `ErrCut` for such an answer, so the client listener counts it with its direction and the ops listener
+logs it ([Q-ARCH-456](#q-arch-456--the-steps-after-the-close-phase-each-wait-at-most-the-ops-reserve-and-log-what-they-abandon-with-the-goroutines)).
+The commit grace waits for a committing request alone. A request whose client is known to be gone
+when its handler returns, and a connection its handler took over, are not held. **Applied in the spec:** R-ARCH-024 step 5. Code:
+`holdFlushing`, `cutAll` of [server.go](../../internal/httpserver/server.go). Tested by
+`TestR_ARCH_024_AnAnswerCutAfterItsHandlerReturnedIsCounted` (unit).
 
 ## What this does not cover
 

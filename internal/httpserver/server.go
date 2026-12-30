@@ -78,14 +78,16 @@ type Server struct {
 
 	mu     sync.Mutex
 	active map[*activeRequest]struct{}
-	// flushing holds the connections whose committing request has returned from
-	// its handler but whose response net/http has not yet written: the connection
-	// turns idle or closes once it has. Cutting before that would lose the answer
-	// of a commit that went through. An HTTP/1 entry is the connection, removed by
-	// its next state change. An HTTP/2 handler runs on its own goroutine and the
-	// connection serves other streams, so its entry is the request, released after
-	// h2FlushWindow (CR2-2).
-	flushing map[any]struct{}
+	// flushing holds the requests that have returned from their handler but whose
+	// response net/http has not yet written: the connection turns idle or closes
+	// once it has. Cutting a committing one before that would lose the answer of a
+	// commit that went through; any other is a cut request like one whose handler
+	// runs (Q-ARCH-150080). An HTTP/1 request is held under its connection, which
+	// its next state change removes. An HTTP/2 handler runs on its own goroutine
+	// and the connection serves other streams, so nothing says when a response is
+	// out: a committing request is held under itself, released after h2FlushWindow
+	// (CR2-2), and another one is not held.
+	flushing map[any]*activeRequest
 	// phase is where the shutdown is; lingering holds the connections that closed
 	// while it was draining with bytes the peer has not acknowledged (linger.go).
 	phase     atomic.Int32
@@ -109,6 +111,10 @@ const h2FlushWindow = 250 * time.Millisecond
 
 // activeRequest is one request between its first and its last byte.
 type activeRequest struct {
+	// conn is the connection of an HTTP/1 request, nil for another. hijacked says that its handler took the connection over, whose
+	// states the server no longer sees; the server's mutex guards it.
+	conn     net.Conn
+	hijacked bool
 	hasBody  bool
 	bodyDone atomic.Bool
 	// committing is set by BeginCommit: the handler announced that it stores or
@@ -142,6 +148,11 @@ func (s *Server) connState(c net.Conn, st http.ConnState) {
 	case http.StateClosed, http.StateHijacked:
 		delete(s.flushing, c)
 		s.idle.remove(c)
+		if st == http.StateHijacked {
+			for a := range s.active { // the handler that takes it over runs
+				a.hijacked = a.hijacked || a.conn == c
+			}
+		}
 	case http.StateActive:
 		s.idle.remove(c)
 	}
@@ -183,7 +194,7 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 		errLog = slog.NewLogLogger(cfg.Log.Handler(), slog.LevelWarn)
 	}
 	s := &Server{
-		cfg: cfg, active: map[*activeRequest]struct{}{}, flushing: map[any]struct{}{}, lingering: map[*lingerConn]*held{},
+		cfg: cfg, active: map[*activeRequest]struct{}{}, flushing: map[any]*activeRequest{}, lingering: map[*lingerConn]*held{},
 		queue: readQueue, stall: lingerStall,
 	}
 	s.srv = &http.Server{
@@ -273,7 +284,7 @@ func (s *Server) Active() int {
 }
 
 // ErrCut is wrapped by the error Shutdown returns when requests were still
-// running at the deadline and were cut.
+// running at the deadline, or their answers were not yet written, and were cut.
 var ErrCut = errors.New("requests cut at the shutdown deadline")
 
 // Shutdown stops accepting, closes idle connections, sends GOAWAY on HTTP/2 and
@@ -281,8 +292,9 @@ var ErrCut = errors.New("requests cut at the shutdown deadline")
 // still running by closing the connections (Q-ARCH-18), with one exception: a
 // request that is committing (BeginCommit, or whose body has arrived completely)
 // runs on for at most CommitGrace and never past the commitBy of ShutdownBy. The
-// cut requests are counted through OnTransferCut. The error is nil when
-// everything finished in time.
+// cut requests are counted through OnTransferCut, over HTTP/1 also one whose
+// handler has returned and whose last bytes are not yet written. The error is nil
+// when everything finished in time.
 func (s *Server) Shutdown(ctx context.Context) error {
 	by := time.Now().Add(s.cfg.CommitGrace)
 	if d, ok := ctx.Deadline(); ok {
@@ -296,6 +308,10 @@ func (s *Server) Shutdown(ctx context.Context) error {
 // never longer than CommitGrace after the deadline. The caller derives commitBy
 // from the one exit deadline of the process, so the grace cannot push the exit
 // past the kubelet's kill.
+//
+// Over HTTP/2 a request counts as finished when its handler has returned: the
+// server does not learn when the last frame of a stream is out, and a request
+// held for a time would count answers that arrived whole (Q-ARCH-150080).
 func (s *Server) ShutdownBy(ctx context.Context, commitBy time.Time) error {
 	s.phase.Store(int32(phaseDraining))
 	err := s.srv.Shutdown(ctx)
@@ -357,19 +373,35 @@ func (s *Server) anyCommitting() bool {
 			return true
 		}
 	}
-	return len(s.flushing) > 0
+	for _, a := range s.flushing {
+		if a.inCommit() {
+			return true
+		}
+	}
+	return false
 }
 
-// cutAll counts the requests that are about to be cut.
+// cutAll counts the requests that are about to be cut: those whose handler runs, and those of an HTTP/1 connection that still writes the
+// end of their answer.
 func (s *Server) cutAll() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for a := range s.active {
+	cut := 0
+	count := func(a *activeRequest) {
+		cut++
 		if s.cfg.OnTransferCut != nil {
 			s.cfg.OnTransferCut(a.direction())
 		}
 	}
-	return len(s.active)
+	for a := range s.active {
+		count(a)
+	}
+	for _, a := range s.flushing {
+		if a.conn != nil {
+			count(a)
+		}
+	}
+	return cut
 }
 
 // track is the outermost handler: it registers the request for the shutdown
@@ -377,13 +409,16 @@ func (s *Server) cutAll() int {
 func (s *Server) track(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		a := &activeRequest{hasBody: r.Body != nil && r.Body != http.NoBody && r.ContentLength != 0}
+		if r.ProtoMajor < 2 {
+			a.conn, _ = r.Context().Value(ctxKeyConn{}).(net.Conn)
+		}
 		r = r.WithContext(context.WithValue(r.Context(), ctxKeyActive{}, a))
 		s.mu.Lock()
 		s.active[a] = struct{}{}
 		s.mu.Unlock()
 		defer func() {
 			s.mu.Lock()
-			s.holdFlushing(r, a)
+			s.holdFlushing(r.Context(), a)
 			delete(s.active, a)
 			s.mu.Unlock()
 		}()
@@ -430,26 +465,24 @@ func (s *Server) track(next http.Handler) http.Handler {
 	})
 }
 
-// holdFlushing keeps a committing request that is about to return in the
-// flushing set until its response is out. A request whose context is already
-// done lost its client (closed connection, reset stream): no response will be
-// delivered, and the event that would remove its entry may have fired already.
-// The caller holds s.mu.
-func (s *Server) holdFlushing(r *http.Request, a *activeRequest) {
-	if !a.inCommit() || r.Context().Err() != nil {
-		return
-	}
-	if r.ProtoMajor >= 2 {
-		s.flushing[a] = struct{}{}
+// holdFlushing keeps a request that is about to return in the flushing set until
+// its response is out. A request whose context is already done lost its client
+// (closed connection, reset stream): no response will be delivered. A connection
+// its handler took over is no longer the server's. The caller holds s.mu.
+func (s *Server) holdFlushing(ctx context.Context, a *activeRequest) {
+	switch {
+	case ctx.Err() != nil:
+	case a.conn != nil:
+		if !a.hijacked {
+			s.flushing[a.conn] = a
+		}
+	case a.inCommit():
+		s.flushing[a] = a
 		time.AfterFunc(h2FlushWindow, func() {
 			s.mu.Lock()
 			delete(s.flushing, a)
 			s.mu.Unlock()
 		})
-		return
-	}
-	if c, ok := r.Context().Value(ctxKeyConn{}).(net.Conn); ok {
-		s.flushing[c] = struct{}{}
 	}
 }
 
