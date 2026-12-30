@@ -2447,7 +2447,8 @@ package's file. The scan side is [q/live_item.go](../../internal/meta/postgres/q
 [00375_malware_recheck](../../internal/meta/postgres/migrations/00375_malware_recheck.sql) adds `recheck_at`, `recheck_reason` and
 `recheck_limit` to `malware_scan`: the check that failed or could not read content that holds a find, and left the find in force
 ([Q-MAL-26970](../spec/malware-scanning.md#q-mal-26970--a-find-stays-until-a-check-finds-nothing-or-a-release)). Checks allow them on an
-`infected` row only, `recheck_at` and `recheck_reason` together, `recheck_limit` with `limits_exceeded` alone. `MalwareKeepFind` writes them,
+`infected` row only, and since [00402](#the-later-check-beside-a-clean-malware-verdict-00402) on a `clean` one, `recheck_at` and
+`recheck_reason` together, `recheck_limit` with `limits_exceeded` alone. `MalwareKeepVerdict` and `MalwareKeepVerdictOnce` write them,
 `MalwareWriteVerdict` clears them with every verdict, `MalwareRequestRecent` passes over a row that has them. Expand phase only, nothing is filled.
 
 ## The words one edit away (00376)
@@ -2562,3 +2563,10 @@ writer that did not come this way. `CheckScriptWrites` of [internal/archtest](..
 of `scripts.Put` outside `internal/packages`. Debian's job `deb-remote-describe` writes no scripts and takes no item first: it deletes the
 `deb_binaries` rows of other files of the same package, version and architecture, each with its row of `deb_contents` by the cascade, then
 writes the file's own `deb_binaries` row and the version's relations.
+
+## The later check beside a clean malware verdict (00402)
+
+[00402_malware_recheck_clean](../../internal/meta/postgres/migrations/00402_malware_recheck_clean.sql) lets the three columns of
+[00375](#the-later-check-beside-a-malware-find-00375) stand on a `clean` row of `malware_scan` too: the check that ended without a
+result or could not get the blob, which leaves the verdict in force ([Q-MAL-68190](../spec/malware-scanning.md#q-mal-68190--a-clean-verdict-outlives-one-check-without-a-result)).
+Expand phase only, nothing is filled.

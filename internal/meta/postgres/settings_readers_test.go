@@ -61,6 +61,8 @@ var settingsReaders = map[string][]reading{
 	"EndpointsRepositoryByName": {{serving, "ExposureService.Check; the write of a rule takes the id, format and class from it"}},
 	"BastionGatedRepositories":  {{serving, "the content feed of a Bastion"}},
 	"MalwareScanListenerBlob":   {{serving, "the scan listener"}},
+	"MalwareSweepBatch":         {{job, "malware-scan"}},
+	"MalwareSweepStale":         {{job, "malware-scan"}},
 	"GetLiveItem":               {{serving, "the item of a download"}},
 	"live_item()":               {{serving, "GetLiveItem"}},
 

@@ -52995,8 +52995,8 @@ components:
             - type: "null"
         recheck:
           description: |
-            The later check of an `infected` file that failed or could not check it (R-MAL-009): the find stays in force until a check finds
-            nothing or the file is released. Null without one.
+            The later check that failed or could not check the file and left the verdict in force (R-MAL-009); `null` when there is none.
+            Beside `clean` its reason is always the code of a failed scan.
           oneOf:
             - $ref: "#/components/schemas/MalwareRecheck"
             - type: "null"
@@ -53136,8 +53136,8 @@ components:
       additionalProperties: false
       required: [at, reason, limit]
       description: |
-        A check of an `infected` file that did not lift its find (R-MAL-009, Q-MAL-26970): it failed, or it could not check the content. The
-        verdict, its signature and its dates stay as they are; the next written verdict removes it.
+        A later check that left the verdict in force (R-MAL-009): beside `infected` one that failed or could not check the content, beside
+        `clean` one whose scan failed. The verdict, its signature and its dates stay as they are; the next written verdict removes it.
       properties:
         at:
           type: string
@@ -53748,8 +53748,8 @@ components:
             - type: "null"
         recheck:
           description: |
-            The later check of an `infected` file that failed or could not check it (R-MAL-009): the find stays in force until a check finds
-            nothing or the file is released. Null without one.
+            The later check that failed or could not check the file and left the verdict in force (R-MAL-009); `null` when there is none.
+            Beside `clean` its reason is always the code of a failed scan.
           oneOf:
             - $ref: "#/components/schemas/MalwareRecheck"
             - type: "null"
@@ -53875,8 +53875,8 @@ components:
             - type: "null"
         recheck:
           description: |
-            The later check of an `infected` file that failed or could not check it (R-MAL-009): the find stays in force until a check finds
-            nothing or the file is released. Null without one.
+            The later check that failed or could not check the file and left the verdict in force (R-MAL-009); `null` when there is none.
+            Beside `clean` its reason is always the code of a failed scan.
           oneOf:
             - $ref: "#/components/schemas/MalwareRecheck"
             - type: "null"
@@ -53971,8 +53971,8 @@ components:
             - type: "null"
         recheck:
           description: |
-            The later check of an `infected` file that failed or could not check it (R-MAL-009): the find stays in force until a check finds
-            nothing or the file is released. Null without one.
+            The later check that failed or could not check the file and left the verdict in force (R-MAL-009); `null` when there is none.
+            Beside `clean` its reason is always the code of a failed scan.
           oneOf:
             - $ref: "#/components/schemas/MalwareRecheck"
             - type: "null"

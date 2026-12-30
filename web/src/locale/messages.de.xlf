@@ -95121,7 +95121,7 @@
       <notes>
         <note category="location">src/app/features/vulnerabilities/malware-finds.html:158</note>
         <note category="location">src/app/features/vulnerabilities/malware-release-dialog.ts:46</note>
-        <note category="location">src/app/shared/malware/malware-mark.ts:380</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:385</note>
         <note category="location">src/app/shared/malware/malware-status.ts:86</note>
       </notes>
       <segment>
@@ -102542,9 +102542,18 @@
         <target>Nächste Prüfung</target>
       </segment>
     </unit>
+    <unit id="malware.details.next.day">
+      <notes>
+        <note category="location">src/app/shared/malware/malware-mark.ts:363,365</note>
+      </notes>
+      <segment>
+        <source>Within a day</source>
+        <target>Innerhalb eines Tages</target>
+      </segment>
+    </unit>
     <unit id="malware.details.next.now">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:361,362</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:365,367</note>
       </notes>
       <segment>
         <source>Due now</source>
@@ -102553,7 +102562,7 @@
     </unit>
     <unit id="malware.details.next.days">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:364,365</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:369,370</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {In about a day, sooner the more it is downloaded} other {In about <ph id="0" equiv="INTERPOLATION"/> days, sooner the more it is downloaded}}</source>
@@ -102562,7 +102571,7 @@
     </unit>
     <unit id="malware.details.next.newer">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:367,369</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:372,374</note>
       </notes>
       <segment>
         <source>When newer signatures arrive</source>
@@ -102571,7 +102580,7 @@
     </unit>
     <unit id="malware.details.tech.then">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:383,384</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:388,389</note>
       </notes>
       <segment>
         <source>Set then</source>
@@ -102580,7 +102589,7 @@
     </unit>
     <unit id="malware.details.tech.today">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:387,388</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:392,393</note>
       </notes>
       <segment>
         <source>Set today</source>
@@ -102589,7 +102598,7 @@
     </unit>
     <unit id="malware.details.tech.replica">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:391,392</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:396,397</note>
       </notes>
       <segment>
         <source>Replica</source>
@@ -102598,7 +102607,7 @@
     </unit>
     <unit id="malware.details.tech.deciding-digest">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:396,398</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:401,403</note>
       </notes>
       <segment>
         <source>Digest of the deciding part</source>
@@ -102607,7 +102616,7 @@
     </unit>
     <unit id="malware.details.tech.digest">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:398,400</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:403,405</note>
       </notes>
       <segment>
         <source>Digest</source>
@@ -102616,7 +102625,7 @@
     </unit>
     <unit id="malware.details.nothing-stored">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:602</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:607</note>
       </notes>
       <segment>
         <source>nothing of it is stored, so nothing of it was served.</source>
@@ -102625,7 +102634,7 @@
     </unit>
     <unit id="hash.copy-digest">
       <notes>
-        <note category="location">src/app/shared/malware/malware-mark.ts:621</note>
+        <note category="location">src/app/shared/malware/malware-mark.ts:626</note>
         <note category="location">src/app/shared/ui/hash-details.ts:122</note>
       </notes>
       <segment>
@@ -102651,9 +102660,18 @@
         <target>Die Prüfung vom <pc id="0" equivStart="START_TAG_TIME" equivEnd="CLOSE_TAG_TIME" type="other" dispStart="&lt;time [attr.datetime]=&quot;r.at&quot; [attr.title]=&quot;r.at | time&quot;&gt;" dispEnd="&lt;/time&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ r.at | time: &apos;date&apos; }}"/></pc> endete ohne Ergebnis (<ph id="2" equiv="INTERPOLATION_1" disp="{{ r.reason }}"/>).</target>
       </segment>
     </unit>
+    <unit id="malware.recheck.clean-stays">
+      <notes>
+        <note category="location">src/app/shared/malware/malware-recheck.ts:23,25</note>
+      </notes>
+      <segment>
+        <source>The result of the check before it stays.</source>
+        <target>Das Ergebnis der Prüfung davor bleibt gültig.</target>
+      </segment>
+    </unit>
     <unit id="malware.recheck.stays">
       <notes>
-        <note category="location">src/app/shared/malware/malware-recheck.ts:23,27</note>
+        <note category="location">src/app/shared/malware/malware-recheck.ts:25,29</note>
       </notes>
       <segment>
         <source>The find stays until a check finds nothing or the file is released.</source>

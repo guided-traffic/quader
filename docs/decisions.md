@@ -22282,10 +22282,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MAL
 
-175 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
+176 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
 
 <details>
-<summary>Q-MAL: 175 questions</summary>
+<summary>Q-MAL: 176 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22451,7 +22451,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-26860](spec/malware-scanning.md#q-mal-26860--a-filter-of-the-finds-is-met-by-a-file-the-caller-sees) | A filter of the finds is met by a file the caller sees | Decided by the development agent on 2026-12-26 | (a) The statement marks each item that meets the filters and reads those first; a find is listed where a marked one is seen | — |
 | [Q-MAL-26870](spec/malware-scanning.md#q-mal-26870--the-scan-controllers-queue-and-the-oldest-checks-name-a-file-the-caller-sees) | The scan controller's queue and the oldest checks name a file the caller sees | Decided by the development agent on 2026-12-26 | (a) The first of the blob's first 20 files that the caller sees by the finds' rule; none where all are kept | — |
 | [Q-MAL-26930](spec/malware-scanning.md#q-mal-26930--a-broken-file-inside-an-artifact-is-checked-as-the-file-it-is) | A broken file inside an artifact is checked as the file it is | Decided by the development agent on 2026-12-26 in building package SRF-SCANBROKENINNER-1 | (c), and (b) for a larger file. | — |
-| [Q-MAL-26970](spec/malware-scanning.md#q-mal-26970--a-find-stays-until-a-check-finds-nothing-or-a-release) | A find stays until a check finds nothing, or a release | Decided by the development agent on 2026-12-26 in building package SRF-FAILEDOVERINFECTED-1 | (b), (b) and (a), for `infected` only: what a failed rescan does to a `clean` verdict is the switch's promise ([Q-MAL-15](spec/malware-scanning.md#q-mal-15--what-every-artifact-one-switch-and-checked-mean)) and not decided here. | — |
+| [Q-MAL-26970](spec/malware-scanning.md#q-mal-26970--a-find-stays-until-a-check-finds-nothing-or-a-release) | A find stays until a check finds nothing, or a release | Decided by the development agent on 2026-12-26 in building package SRF-FAILEDOVERINFECTED-1 | (b), (b) and (a), for `infected` only; a `clean` verdict is [Q-MAL-68190](spec/malware-scanning.md#q-mal-68190--a-clean-verdict-outlives-one-check-without-a-result)'s. | — |
 | [Q-MAL-32960](spec/malware-scanning.md#q-mal-32960--a-compressed-file-and-a-zip-below-the-third-level-are-opened) | A compressed file and a zip below the third level are opened | Decided by the development agent on 2026-12-27 in building package GAP-24 | (d) Sixteen, then `unpack_depth`; (a) Three, then handed whole, as before; (a) Three, then handed whole, as before | — |
 | [Q-MAL-32970](spec/malware-scanning.md#q-mal-32970--the-first-headers-checksum-tells-a-tar) | The first header's checksum tells a tar | Decided by the development agent on 2026-12-27 in building package GAP-24 | (b) By the letters and the header's checksum | — |
 | [Q-MAL-39080](spec/malware-scanning.md#q-mal-39080--a-zips-member-is-opened-where-clamav-cannot-read-it) | A zip's member is opened where ClamAV cannot read it | Decided by the development agent on 2026-12-27 in building package GAP-25 | (b) What ClamAV cannot read: `ar`, zstd, lz4, lzip and `compress`, stored or deflated; (d) Handed on as it is, as any file inside the artifact ([Q-MAL-26930](spec/malware-scanning.md#q-mal-26930--a-broken-file-inside-an-artifact-is-checked-as-the-file-it-is)); but a stored zstd stream of the zip the blob is ends the check | — |
@@ -22464,6 +22464,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-52460](spec/malware-scanning.md#q-mal-52460--a-zip-of-stored-members-is-split-as-a-tar-is) | A zip of stored members is split as a tar is | Decided by the development agent on 2026-12-27 in building package GAP-27 | (a) The split of R-MAL-046, by the zip's directory, with a word in the call that the ranges are a zip's; (d) Only one that every reader reads the same way: one directory, one name a member, no overlap, local headers that agree | — |
 | [Q-MAL-59570](spec/malware-scanning.md#q-mal-59570--a-clamd-that-cannot-write-its-temporary-files-is-a-full-disk-of-its-replica) | A `clamd` that cannot write its temporary files is a full disk of its replica | Decided by the development agent on 2026-12-27 in building package GAP-16 | (a) `clamd`'s text; for a file of an unpacking also whether the volume has the room one call may need, asked of `clamd` itself; (d) `503` `scanner_disk_failed`: it rests, the call goes to another at once; the pod is not ready (reason `disk`) and takes no call until a small file, tried every 30 seconds, is written | — |
 | [Q-MAL-59580](spec/malware-scanning.md#q-mal-59580--two-scanners-or-the-only-one-put-a-signature-set-back) | Two scanners, or the only one, put a signature set back | Decided by the development agent on 2026-12-27 in building package GAP-16 | (a) A second scanner's refusal of the same version within 15 minutes, or the refusal of the only scanner that can scan; (d) Its loader ends its `clamd`, as before, and tries the set again after ten minutes; it rests meanwhile, its calls go to the others, and the audit log names it | — |
+| [Q-MAL-68190](spec/malware-scanning.md#q-mal-68190--a-clean-verdict-outlives-one-check-without-a-result) | A clean verdict outlives one check without a result | Decided by the development agent on 2026-12-30 in deciding package SRF-CLEANFAILED-1 | (d) As (b), once: the file is checked again a day later, and a second check without a result replaces the verdict | — |
 
 </details>
 

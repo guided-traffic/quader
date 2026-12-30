@@ -9647,3 +9647,18 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/malware/modelcheck` | `TestR_MAL_044_AnArrayWrapperOfBeforeJoblib010IsJudgedByTheFileItNames`: 20 pickles for each of the two module paths, open and in a zip; `TestR_MAL_044_AFileNamedAsAnArrayIsWalkedAsAPickle`: five files; two walks more in `TestR_MAL_044_ManyStringsLeaveRoomForTheImports` | 0.01 s together | pickles of under 200 bytes | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows.
+
+## 520. What a clean verdict that outlives one check without a result adds (SRF-CLEANFAILED-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/malware/job` | `TestR_MAL_009_WhatLeavesAVerdictInForce`, in place of `TestR_MAL_009_WhatLeavesAFindInForce`: each verdict, each end of a check, each code | under 0.01 s | none | none measurable |
+| Unit, web | one case more in `malware-status.spec.ts` and in `malware-mark.spec.ts` | milliseconds | none | none measurable |
+| Integration, `malware` | `TestR_MAL_009_ACleanVerdictOutlivesOneCheckWithoutAResult`: the store in process, no replica; one step more in `TestR_MAL_009_OnlyACleanCheckOrAReleaseLiftsAFind`: the file's answer | 0.2 s | one row without content | `integration` about 0.2 s |
+| Integration, `malware` | one subtest more in `TestR_MAL_001_WhatACommitStoresIsScannedOnce`: a disabled holder, one run of the task and one scan | 0.1 s | none: two blobs the test already holds | `integration` about 0.1 s |
+| Integration, `malware` | one subtest more in the same test: an only holder disabled and enabled again, five runs of the task, two scans | 1.6 s | two files of about 20 bytes | `integration` about 1.6 s |
+| Renders | no screen and no picture more: a seeded clean file carries a later check, and the shot `malware-settings` counts its row | none | one row of the seed | none |
+
+No client and no end-to-end case. With 25 formats nothing grows.

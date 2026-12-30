@@ -25853,8 +25853,8 @@ export interface components {
             /** @description The model check's own verdict of the blob (R-MAL-044); null for a file it does not apply to and for a verdict recorded before it ended. */
             modelCheck: components["schemas"]["MalwareModelCheck"] | null;
             /**
-             * @description The later check of an `infected` file that failed or could not check it (R-MAL-009): the find stays in force until a check finds
-             *     nothing or the file is released. Null without one.
+             * @description The later check that failed or could not check the file and left the verdict in force (R-MAL-009); `null` when there is none.
+             *     Beside `clean` its reason is always the code of a failed scan.
              */
             recheck: components["schemas"]["MalwareRecheck"] | null;
             /** @description How current the check is under the set in use (R-MAL-037); null without a verdict and while no set is in use. */
@@ -25972,8 +25972,8 @@ export interface components {
             imports: string[];
         };
         /**
-         * @description A check of an `infected` file that did not lift its find (R-MAL-009, Q-MAL-26970): it failed, or it could not check the content. The
-         *     verdict, its signature and its dates stay as they are; the next written verdict removes it.
+         * @description A later check that left the verdict in force (R-MAL-009): beside `infected` one that failed or could not check the content, beside
+         *     `clean` one whose scan failed. The verdict, its signature and its dates stay as they are; the next written verdict removes it.
          */
         MalwareRecheck: {
             /**
@@ -26389,8 +26389,8 @@ export interface components {
             /** @description The model check's own verdict of the blob (R-MAL-044); null for a file it does not apply to and for a verdict recorded before it ended. */
             modelCheck: components["schemas"]["MalwareModelCheck"] | null;
             /**
-             * @description The later check of an `infected` file that failed or could not check it (R-MAL-009): the find stays in force until a check finds
-             *     nothing or the file is released. Null without one.
+             * @description The later check that failed or could not check the file and left the verdict in force (R-MAL-009); `null` when there is none.
+             *     Beside `clean` its reason is always the code of a failed scan.
              */
             recheck: components["schemas"]["MalwareRecheck"] | null;
             /** @description How current the check is under the set in use (R-MAL-037); null without a verdict and while no set is in use. */
@@ -26465,8 +26465,8 @@ export interface components {
             /** @description As the member `malware`'s (MalwareStatus); null for a blob the model check does not apply to and for a verdict recorded before it ended. */
             modelCheck: components["schemas"]["MalwareModelCheck"] | null;
             /**
-             * @description The later check of an `infected` file that failed or could not check it (R-MAL-009): the find stays in force until a check finds
-             *     nothing or the file is released. Null without one.
+             * @description The later check that failed or could not check the file and left the verdict in force (R-MAL-009); `null` when there is none.
+             *     Beside `clean` its reason is always the code of a failed scan.
              */
             recheck: components["schemas"]["MalwareRecheck"] | null;
         };
@@ -26516,8 +26516,8 @@ export interface components {
             /** @description As the member `malware`'s (MalwareStatus); null for a blob the model check does not apply to and for a verdict recorded before it ended. */
             modelCheck: components["schemas"]["MalwareModelCheck"] | null;
             /**
-             * @description The later check of an `infected` file that failed or could not check it (R-MAL-009): the find stays in force until a check finds
-             *     nothing or the file is released. Null without one.
+             * @description The later check that failed or could not check the file and left the verdict in force (R-MAL-009); `null` when there is none.
+             *     Beside `clean` its reason is always the code of a failed scan.
              */
             recheck: components["schemas"]["MalwareRecheck"] | null;
         };

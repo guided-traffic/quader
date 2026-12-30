@@ -23281,8 +23281,8 @@ type MalwareBlob struct {
 	Part       *string            `json:"part"`
 	Reason     *string            `json:"reason"`
 
-	// Recheck The later check of an `infected` file that failed or could not check it (R-MAL-009): the find stays in force until a check finds
-	// nothing or the file is released. Null without one.
+	// Recheck The later check that failed or could not check the file and left the verdict in force (R-MAL-009); `null` when there is none.
+	// Beside `clean` its reason is always the code of a failed scan.
 	Recheck   *MalwareRecheck `json:"recheck"`
 	Release   *MalwareRelease `json:"release"`
 	ScannedAt *time.Time      `json:"scannedAt"`
@@ -23475,8 +23475,8 @@ type MalwareFind struct {
 	Part       *string            `json:"part"`
 	Reason     *string            `json:"reason"`
 
-	// Recheck The later check of an `infected` file that failed or could not check it (R-MAL-009): the find stays in force until a check finds
-	// nothing or the file is released. Null without one.
+	// Recheck The later check that failed or could not check the file and left the verdict in force (R-MAL-009); `null` when there is none.
+	// Beside `clean` its reason is always the code of a failed scan.
 	Recheck *MalwareRecheck `json:"recheck"`
 	Release *MalwareRelease `json:"release"`
 
@@ -23640,8 +23640,8 @@ type MalwareQueueEntry struct {
 // MalwareQueueLane `asked`, a download waits; `new`, no verdict yet; `retry`, after a failed attempt; `pressure`, its scan pressure reached the cycle.
 type MalwareQueueLane string
 
-// MalwareRecheck A check of an `infected` file that did not lift its find (R-MAL-009, Q-MAL-26970): it failed, or it could not check the content. The
-// verdict, its signature and its dates stay as they are; the next written verdict removes it.
+// MalwareRecheck A later check that left the verdict in force (R-MAL-009): beside `infected` one that failed or could not check the content, beside
+// `clean` one whose scan failed. The verdict, its signature and its dates stay as they are; the next written verdict removes it.
 type MalwareRecheck struct {
 	// At When the check ended.
 	At time.Time `json:"at"`
@@ -23855,8 +23855,8 @@ type MalwareStatus struct {
 	// Reason The reason of an unscannable verdict or the code of a failed one.
 	Reason *string `json:"reason"`
 
-	// Recheck The later check of an `infected` file that failed or could not check it (R-MAL-009): the find stays in force until a check finds
-	// nothing or the file is released. Null without one.
+	// Recheck The later check that failed or could not check the file and left the verdict in force (R-MAL-009); `null` when there is none.
+	// Beside `clean` its reason is always the code of a failed scan.
 	Recheck *MalwareRecheck `json:"recheck"`
 
 	// Refused The gate refuses the file in its repository now (Q-MAL-45): infected without a release, or unscannable or failed where
@@ -23947,8 +23947,8 @@ type MalwareSummary struct {
 	QueuedSince *time.Time `json:"queuedSince"`
 	Reason      *string    `json:"reason"`
 
-	// Recheck The later check of an `infected` file that failed or could not check it (R-MAL-009): the find stays in force until a check finds
-	// nothing or the file is released. Null without one.
+	// Recheck The later check that failed or could not check the file and left the verdict in force (R-MAL-009); `null` when there is none.
+	// Beside `clean` its reason is always the code of a failed scan.
 	Recheck    *MalwareRecheck `json:"recheck"`
 	Refused    bool            `json:"refused"`
 	Released   bool            `json:"released"`
