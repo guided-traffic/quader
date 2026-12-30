@@ -148,13 +148,15 @@ func (n nameServers) indexer(r repository.Repository) formats.NameIndexer {
 // index set the publish has to have read is stored, or is one the upstream lacks. The upstream is asked at most once, for the sets that are
 // neither, and then sets and rows are read once more: a set that is still unread then, or a scope unread for another reason, is
 // undetermined at once, since no fill is queued that a wait could see end.
-// What a reading decides is look's to say; one that decides nothing is made once more, and the name is undetermined after that.
+// What a reading decides is look's to say; one that decides nothing and names no set is made once more, since a reading that finds a stored
+// index lost names it only then. A name still open after the upstream was asked, or after two readings that name no set, is undetermined.
 func (n nameServers) besidePackages(ctx context.Context, ns formats.NameServer, ix formats.NameIndexer, x virtual.Exposure, q formats.NameQuery, end time.Time,
 ) (virtual.ProbeResult, error) {
 	absent := map[setKey]bool{}
+	asked := false
 	for again := false; ; again = true {
 		outcome, left, err := n.look(ctx, ns, ix, x, q, absent)
-		if err != nil || outcome == virtual.Undetermined && again {
+		if err != nil || outcome == virtual.Undetermined && (asked || again && len(left) == 0) {
 			return virtual.ProbeResult{Outcome: virtual.Undetermined, RetryAfter: nameServersRetry}, err
 		}
 		if outcome != virtual.Undetermined {
@@ -163,6 +165,7 @@ func (n nameServers) besidePackages(ctx context.Context, ns formats.NameServer, 
 		if len(left) == 0 {
 			continue // what is stored changed while it was read, or the scope is unread for another reason
 		}
+		asked = true
 		if pr, err := n.upstream.ask(ctx, x, q.Name, left, end, absent); err != nil || pr.Outcome != virtual.Served {
 			return pr, err
 		}

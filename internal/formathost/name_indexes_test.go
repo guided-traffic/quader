@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -229,8 +230,8 @@ func (c *changingNames) ServesName(context.Context, formats.Host, formats.NameQu
 }
 
 // TestR_REPO_048_NotServedNeedsAReadingThatStayedTheSame: the check answers "not served" only where the index sets a format names were the
-// same before and after its rows were read; a difference is read again once and is undetermined after that, without a request
-// (R-REPO-048, ADR-945). Microseconds, no data.
+// same before and after its rows were read; a difference is read again once and is undetermined after that. A set that the second
+// reading alone names is asked for, once (R-REPO-048, ADR-945). Microseconds, no data.
 func TestR_REPO_048_NotServedNeedsAReadingThatStayedTheSame(t *testing.T) {
 	const served, not, open = virtual.Served, virtual.NotServed, virtual.Undetermined
 	unread, lists, listsNot := rowsAnswer{}, rowsAnswer{served: true, known: true}, rowsAnswer{known: true}
@@ -240,9 +241,11 @@ func TestR_REPO_048_NotServedNeedsAReadingThatStayedTheSame(t *testing.T) {
 		want       virtual.ProbeOutcome
 		fails      bool
 		sets, rows int
+		asked      []string // the requests, none but for a set that the second reading alone names
 	}{
 		"a set that is gone when the rows are read": {
 			format: &changingNames{sets: [][]string{{"b"}, {"a", "b"}}, rows: []rowsAnswer{unread}}, absent: []string{"b"}, want: open, sets: 3, rows: 2,
+			asked: []string{"a/v2"},
 		},
 		"a set stored once the rows were read": {
 			format: &changingNames{sets: [][]string{{"a"}, {}}, rows: []rowsAnswer{unread, lists}}, absent: []string{"a"}, want: served, sets: 3, rows: 2,
@@ -277,8 +280,8 @@ func TestR_REPO_048_NotServedNeedsAReadingThatStayedTheSame(t *testing.T) {
 			if (err != nil) != c.fails || pr.Outcome != c.want || c.want == open && pr.RetryAfter != nameServersRetry {
 				t.Errorf("%+v %v, want %v, an error %v", pr, err, c.want, c.fails)
 			}
-			if c.format.setsRead != c.sets || c.format.rowsRead != c.rows || len(u.probed) != 0 {
-				t.Errorf("%d reads of the sets, %d of the rows and the requests %v, want %d, %d and none", c.format.setsRead, c.format.rowsRead, u.paths(), c.sets, c.rows)
+			if c.format.setsRead != c.sets || c.format.rowsRead != c.rows || !slices.Equal(u.paths(), c.asked) {
+				t.Errorf("%d reads of the sets, %d of the rows and the requests %v, want %d, %d and %v", c.format.setsRead, c.format.rowsRead, u.paths(), c.sets, c.rows, c.asked)
 			}
 		})
 	}

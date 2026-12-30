@@ -2153,6 +2153,7 @@ time share its requests
 ([Q-REPO-8170](#q-repo-8170--the-check-asks-for-a-directorys-indexes-once-shares-the-requests-and-remembers-a-directory-the-upstream-lacks)).
 "Not served" is answered only on a reading that stayed the same: the sets a format names are read before its rows and, where the answer
 rests on them, once more after the rows; where the two differ, sets and rows are read once more, and a second difference is undetermined.
+A stored index whose bytes the reading finds lost is such a difference: the second reading names its set, and the check asks for it.
 A name R's delivery rules do not deliver is not served and asks nobody (step 3). Every other outcome is undetermined, also an index that was
 fetched and that R's rows still do not hold: such a format queues no fill, so the check waits for none. The answer's `Retry-After` is the
 longest wait a set's answer named, at least 10 s, and 30 s where the question itself failed. An answer from a hold names

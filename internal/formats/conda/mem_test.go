@@ -60,6 +60,8 @@ type twinVersion struct {
 type twinDoc struct {
 	rows.StoredDocument
 	body []byte
+	// lost says that the object store has lost the bytes, which the first read of them marks (StoredDocument.Lost), as the blob store does.
+	lost bool
 }
 
 type twinShard struct {
@@ -443,8 +445,12 @@ func (t *twin) OpenDocument(_ context.Context, d rows.StoredDocument) (io.ReadCl
 		return io.NopCloser(bytes.NewReader(b)), nil
 	}
 	for _, ds := range t.docs {
-		for _, x := range ds {
+		for i, x := range ds {
 			if x.SHA256 == d.SHA256 {
+				if x.lost {
+					ds[i].Lost = true
+					return nil, fmt.Errorf("twin: the object store has lost %s", d.Path)
+				}
 				return io.NopCloser(bytes.NewReader(x.body)), nil
 			}
 		}
@@ -460,6 +466,17 @@ func (t *twin) storeDocument(repoID int64, path string, body []byte) {
 		t.docs = map[int64][]twinDoc{}
 	}
 	t.docs[repoID] = append(t.docs[repoID], twinDoc{StoredDocument: rows.StoredDocument{Path: path, SHA256: sha256.Sum256(body), Size: int64(len(body))}, body: body})
+}
+
+// lose has the object store lose, or have again, the bytes of the index a remote stores at path.
+func (t *twin) lose(repoID int64, path string, lost bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for i, d := range t.docs[repoID] {
+		if d.Path == path {
+			t.docs[repoID][i].lost, t.docs[repoID][i].Lost = lost, false
+		}
+	}
 }
 
 func buildKey(repoID int64, subdir string) string { return fmt.Sprintf("%d/%s", repoID, subdir) }

@@ -103,6 +103,7 @@ func newEnv(t *testing.T, seed ...func(e *tenv)) *tenv {
 		`QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_ALLOW_CIDRS=["127.0.0.1/32"]`,
 		"QUADER_API_RATE_LIMITS_ENABLED=false",
 		"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off",
+		"QUADER_CACHE_READING_BYTES=0", // the shadowing check reads the stored indexes, not what the replica kept of them
 	}})
 	e.st.Repository(local, "local", "conda", "")
 	for _, pattern := range []string{claimed, beside} {

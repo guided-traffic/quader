@@ -455,7 +455,7 @@ func (s *Store) RemoteIndexes(ctx context.Context, repoID int64) ([]rows.StoredD
 		if len(r.BlobSha256) != 32 {
 			continue
 		}
-		d := rows.StoredDocument{Path: r.Path, Size: r.Size}
+		d := rows.StoredDocument{Path: r.Path, Size: r.Size, Lost: r.Lost}
 		copy(d.SHA256[:], r.BlobSha256)
 		out = append(out, d)
 	}

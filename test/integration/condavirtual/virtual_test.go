@@ -220,8 +220,24 @@ func TestR_CONDA_017_AVirtualRepositoryTakesEachNameFromOneMember(t *testing.T) 
 		if n := e.items(local, path(shadowing)); n != 0 {
 			t.Errorf("the refused upload was stored")
 		}
+		// An index the remote stores whose bytes the object store has lost, unnoticed so far: the check of the next new name finds that and
+		// has the remote fetch the index again.
+		const index = "win-64/repodata_shards.msgpack.zst"
+		const stored = `FROM remote_cache_entries e JOIN repositories r ON r.id = e.repo_id WHERE r.key = $1 AND e.path = $2`
+		digest, err := hex.DecodeString(e.st.Text(`SELECT encode(e.blob_sha256, 'hex') `+stored, remote, index))
+		if err != nil {
+			t.Fatal(err)
+		}
+		e.st.DeleteObject(t, digest)
+		e.stub.Reset()
 		if a := e.send(http.MethodPut, all, path(fresh), e.dave, condatest.Build(fresh)); a.Status != http.StatusCreated {
 			t.Fatalf("dave's first acme-fresh: %d %.300s, want 201", a.Status, a.Body)
+		}
+		if c := e.stub.Counts(); c.Requests(http.MethodGet, "/"+channel+"/"+index) != 2 || c.Total() != 2 {
+			t.Errorf("%d requests, %d for the lost index, want a probe and a fetch of it alone", c.Total(), c.Requests(http.MethodGet, "/"+channel+"/"+index))
+		}
+		if s := e.st.Text(`SELECT b.content_status FROM blobs b WHERE b.sha256 = (SELECT e.blob_sha256 `+stored+`)`, remote, index); s != "ok" {
+			t.Errorf("the lost index is %q after the publish, want it stored again", s)
 		}
 		ix := shardIndex(t, e.send(http.MethodGet, all, "noarch/repodata_shards.msgpack.zst", e.dave, nil))
 		if _, ok := ix.Shards["acme-fresh"]; !ok {

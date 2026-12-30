@@ -119,6 +119,8 @@ type StoredDocument struct {
 	Path   string
 	SHA256 [32]byte
 	Size   int64
+	// Lost says that a read found the blob missing or corrupt in the object store: it is read again once the index is stored again.
+	Lost bool
 }
 
 // Build is the built classic index of a subdir of a virtual repository or of a remote with delivery rules (R-CONDA-018): the stored

@@ -10565,3 +10565,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `cranremote` | in the case of a first upload beside a member: a list marked lost, the job run for it, a list lost and deleted | under 0.3 s, the whole case 0.30 s | the two lists the case stores already | `integration`: under 0.3 s |
 
 No new area, no client. With 25 formats the same: the check of lists is this format's own.
+
+## 599. What a Conda remote's lost index adds (SRF-CRANLISTREFILL-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conda` | `TestR_CONDA_016_ALostIndexIsAskedOfTheUpstreamAgain` | 0.03 s | up to eight indexes of under a kilobyte, in memory | none measurable |
+| Unit, `internal/formats/conda` | `TestR_CONDA_016_AnIndexStoredWhileALostOneIsReadSettlesNothing` | 0.01 s | eight indexes of under a kilobyte, in memory | none measurable |
+| Unit, `internal/formathost` | in `TestR_REPO_048_AnUnreadDirectoryIsAskedOfTheUpstream`: a stored index found lost, three answers of the upstream | under 0.01 s | none | none measurable |
+| Integration, `condavirtual` | in the case of a deployer's first publish: an index whose object is deleted, fetched again by the publish the case makes already | two requests to the stub, the whole case 0.26 s | one index the case stores already | `integration`: under 0.1 s |
+
+No new area, no client. With 25 formats the same: the check of indexes is this format's own.

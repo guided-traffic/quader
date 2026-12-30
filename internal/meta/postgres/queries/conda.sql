@@ -155,9 +155,9 @@ ORDER BY max(stored_at) DESC, version
 LIMIT sqlc.arg(max_rows)::bigint;
 
 -- name: CondaRemoteIndexes :many
--- The indexes a remote stores, by path: each subdir's shard index and classic index, its blob and its size (R-CONDA-016, the shadowing
--- check). A document the upstream deleted is left out; an absence is no row of this table.
-SELECT e.path, e.blob_sha256, b.size
+-- The indexes a remote stores, by path: each subdir's shard index and classic index, its blob, its size and whether a read found its bytes
+-- lost (R-CONDA-016, the shadowing check). A document the upstream deleted is left out; an absence is no row of this table.
+SELECT e.path, e.blob_sha256, b.size, (b.content_status <> 'ok')::boolean AS lost
   FROM remote_cache_entries e
   JOIN blobs b ON b.sha256 = e.blob_sha256
  WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.variant = '' AND e.kind = 'metadata' AND e.upstream_gone_at IS NULL

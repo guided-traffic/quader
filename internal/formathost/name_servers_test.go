@@ -274,7 +274,8 @@ func dirExposure(t *testing.T, version int64, notFoundSeconds int) virtual.Expos
 // TestR_REPO_048_AnUnreadDirectoryIsAskedOfTheUpstream: a publish into a directory of which the remote stores no index asks the upstream
 // for the directory's indexes in turn; the first that is there is stored by the system, at nobody's charge, and its rows decide; none is
 // not served; a doubt, a failed fetch and the end of the wait are undetermined, and a replica without the remote engine asks nobody
-// (R-REPO-048). A question without a path asks no upstream. Milliseconds, no data.
+// (R-REPO-048). A stored index that the reading finds lost is asked for by the same publish, once. A question without a path asks no
+// upstream. Milliseconds, no data.
 func TestR_REPO_048_AnUnreadDirectoryIsAskedOfTheUpstream(t *testing.T) {
 	const served, not, open = virtual.Served, virtual.NotServed, virtual.Undetermined
 	ask := func(ctx context.Context, t *testing.T, u *dirUpstream, path string) (virtual.ProbeResult, error) {
@@ -312,6 +313,23 @@ func TestR_REPO_048_AnUnreadDirectoryIsAskedOfTheUpstream(t *testing.T) {
 				t.Errorf("%s: the fetch %+v is not the system's own", name, f)
 			}
 		}
+	}
+	for name, c := range map[string]struct {
+		has  virtual.ProbeOutcome
+		want virtual.ProbeOutcome
+	}{
+		"a stored index the reading finds lost is asked for again":     {served, served},
+		"a stored index found lost whose upstream gives no answer":     {open, open},
+		"a stored index found lost that the upstream no longer offers": {not, not},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := &dirNameServer{stored: map[string]bool{"d": true}, lists: map[string]bool{"d": true}}
+			s.between = func() { s.stored = nil } // the read that marks the loss
+			u := &dirUpstream{s: s, has: map[string]virtual.ProbeOutcome{"d/v2": c.has, "d/v3": not}}
+			if pr, err := ask(t.Context(), t, u, "d"); err != nil || pr.Outcome != c.want || !slices.Contains(u.paths(), "d/v2") || len(u.probed) > 2 || len(u.fetched) > 1 {
+				t.Errorf("%+v %v after the probes %v and %d fetches, want %v after the set was asked once", pr, err, u.paths(), len(u.fetched), c.want)
+			}
+		})
 	}
 	t.Run("a question without a path", func(t *testing.T) {
 		u := &dirUpstream{s: &dirNameServer{}}

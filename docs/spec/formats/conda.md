@@ -816,7 +816,7 @@ the hint, [probe_hint.go](../../../internal/formats/conda/probe_hint.go), unit `
 [probe_stage.go](../../../internal/formats/conda/probe_stage.go), unit `TestR_CONDA_016_TheTestReadsWhereAChannelKeepsItsShards` and
 `TestR_CONDA_016_TheStageIndexFailsAsAFillWould`; the shadowing check,
 [shadow.go](../../../internal/formats/conda/shadow.go), unit `TestR_CONDA_016_TheShadowingCheckReadsTheStoredIndexes` and
-`TestR_CONDA_016_AFirstPublishHasEverySubdirRead`, integration `condaremote`; the refusal of a first publish through a virtual
+`TestR_CONDA_016_AFirstPublishHasEverySubdirRead`, `TestR_CONDA_016_ALostIndexIsAskedOfTheUpstreamAgain`, integration `condaremote`; the refusal of a first publish through a virtual
 repository, integration `condavirtual` (CONDA-10)).
 
 - **Presets** (R-REPO-062, Q-CONDA-13): `conda-forge` (**conda-forge**, `https://conda.anaconda.org/conda-forge/`, the default) and
@@ -873,7 +873,11 @@ repository, integration `condavirtual` (CONDA-10)).
   of a subdir it lacks keeps that subdir undetermined ([Q-CONDA-8240](#q-conda-8240--an-upstreams-401-or-403-for-a-subdirs-indexes-leaves-a-first-publish-undetermined),
   [H-5208](#h-5208--a-channel-whose-host-answers-401-or-403-for-a-subdir-it-lacks-leaves-every-first-publish-of-a-name-undetermined)).
   A stored index is not renewed for the check
-  ([H-5204](../repositories-and-proxy.md#h-5204--the-shadowing-check-does-not-renew-an-index-a-remote-has-stored)).
+  ([H-5204](../repositories-and-proxy.md#h-5204--the-shadowing-check-does-not-renew-an-index-a-remote-has-stored)). A stored index whose
+  bytes the object store has lost counts as not read: the check has the remote fetch it again, as an index it stores none of. No other
+  stored index of the subdir is read in its place. The first publish that finds the loss has it fetched, not only the next. While the
+  remote cannot fetch it, a name no other subdir's index has stays undetermined
+  ([H-5264](#h-5264--a-stored-index-that-is-lost-and-cannot-be-fetched-leaves-the-check-of-a-conda-remote-unknown)).
 
 Acceptance criteria:
 
@@ -3644,6 +3648,15 @@ own, and the remote has not stored that subdir's index. Live with CONDA-10, whic
 not found, and the publish or the change passes without the confirmation; the check runs at a name's first version (R-REPO-048), so a later
 upload of the name is not compared, whichever subdir it goes to. What makes it real: an upstream that builds a package for a platform
 outside the six alone (`win-arm64`, `linux-s390x`), read by no client through the remote yet.
+
+### H-5264 · A stored index that is lost and cannot be fetched leaves the check of a Conda remote unknown
+
+Component: the shadowing check (R-REPO-048, R-CONDA-016, `ServesName` and `unreadSets` of
+[shadow.go](../../../internal/formats/conda/shadow.go)). Subject: a remote that stores an index whose bytes are lost, while it is offline or
+its upstream does not answer, or whose upstream has stopped offering that form of the index. **Live**, accepted: a first upload of a name no
+other index has is `503 shadow_check_unavailable` for a member without **manage**. It ends when the index is stored again, or when a client's
+request for it has marked it deleted. A configuration change that is the first to find the loss does not ask the upstream for that index;
+the next one does.
 
 ### H-5208 · A channel whose host answers `401` or `403` for a subdir it lacks leaves every first publish of a name undetermined
 

@@ -241,6 +241,106 @@ func TestR_CONDA_016_AReadThatFailsLeavesTheNameOpen(t *testing.T) {
 	}
 }
 
+// TestR_CONDA_016_ALostIndexIsAskedOfTheUpstreamAgain: where the bytes of the index the check reads of a subdir are lost and no other subdir
+// has the name, the name is open without an error and the subdir's indexes are named, for the remote to fetch; no other stored index of the
+// subdir is read in its place. Once it is stored again it answers. An offline remote, a question without a path and an index that does not
+// read though it is not lost answer the read's error (R-CONDA-016, R-REPO-048). Milliseconds, indexes of under a kilobyte.
+func TestR_CONDA_016_ALostIndexIsAskedOfTheUpstreamAgain(t *testing.T) {
+	const repo, upload = int64(7), "linux-64/mine-1.0-0.conda"
+	lostShards := noarch + "/" + FileShardIndex
+	for what, c := range map[string]struct {
+		lost          string // the path of the lost index
+		beside        string // a stored index beside the shard index of every subdir of the catalogue
+		q             formats.NameQuery
+		unread        string // the subdir whose indexes are named
+		served, fails bool
+	}{
+		"a subdir's shard index":                     {lost: lostShards, q: formats.NameQuery{Path: upload}, unread: noarch},
+		"beside the subdir's classic index":          {lost: lostShards, beside: noarch + "/" + FileRepodata, q: formats.NameQuery{Path: upload}, unread: noarch},
+		"of a subdir no upload has to have read":     {lost: "freebsd-64/" + FileRepodata, beside: "freebsd-64/" + FileRepodata, q: formats.NameQuery{Path: upload}, unread: "freebsd-64"},
+		"the classic index beside a shard index":     {lost: noarch + "/" + FileRepodata, beside: noarch + "/" + FileRepodata, q: formats.NameQuery{Path: upload}},
+		"a name another subdir has":                  {lost: lostShards, q: formats.NameQuery{Name: "acme-win-64", Path: upload}, unread: noarch, served: true},
+		"a remote that is offline":                   {lost: lostShards, q: formats.NameQuery{Path: upload, Offline: true}, fails: true},
+		"a configuration change, of no path":         {lost: lostShards, fails: true},
+		"a path that is no package file's":           {lost: lostShards, q: formats.NameQuery{Path: "linux-64/" + FileRepodata}, fails: true},
+		"an index that does not read and is no loss": {beside: "freebsd-64/" + FileRepodata + ".zst", q: formats.NameQuery{Path: upload}, fails: true},
+	} {
+		t.Run(what, func(t *testing.T) {
+			tw := newTwin()
+			for _, sd := range catalogueSubdirs() {
+				tw.storeDocument(repo, sd+"/"+FileShardIndex, shardIndexOf(t, sd, "acme-"+sd))
+			}
+			if c.beside != "" {
+				tw.storeDocument(repo, c.beside, []byte(`{"packages":{},"packages.conda":{}}`))
+			}
+			tw.lose(repo, c.lost, true)
+			h := &portHost{st: tw}
+			c.q.Remote = formats.RepoRef{ID: repo}
+			if c.q.Name == "" {
+				c.q.Name = "mine"
+			}
+			var want [][]formats.Path
+			if c.unread != "" {
+				want = [][]formats.Path{indexSet(c.unread)}
+			}
+			served, known, err := remoteAdapter{}.ServesName(t.Context(), h, c.q)
+			if served != c.served || known != (c.served || want == nil && !c.fails) || (err != nil) != c.fails {
+				t.Errorf("served %v, known %v, %v; want served %v, an error %v", served, known, err, c.served, c.fails)
+			}
+			if got, err := (remoteAdapter{}).NameIndexes(t.Context(), h, c.q); err != nil || !slices.EqualFunc(got, want, slices.Equal[[]formats.Path]) {
+				t.Errorf("the unread index sets %v, %v; want %v", got, err, want)
+			}
+			if c.unread == "" || c.served {
+				return
+			}
+			tw.lose(repo, c.lost, false)
+			if served, known, err := (remoteAdapter{}).ServesName(t.Context(), h, c.q); served || !known || err != nil {
+				t.Errorf("stored again: served %v, known %v, %v; want not served and known", served, known, err)
+			}
+			if got, err := (remoteAdapter{}).NameIndexes(t.Context(), h, c.q); err != nil || len(got) != 0 {
+				t.Errorf("stored again: the unread index sets %v, %v; want none", got, err)
+			}
+		})
+	}
+}
+
+// changingStore is a store whose second reading of the stored indexes finds what another request stored meanwhile.
+type changingStore struct {
+	*twin
+	meanwhile func()
+	reads     int
+}
+
+func (s *changingStore) RemoteIndexes(ctx context.Context, repoID int64) ([]rows.StoredDocument, error) {
+	if s.reads++; s.reads == 2 {
+		s.meanwhile()
+	}
+	return s.twin.RemoteIndexes(ctx, repoID)
+}
+
+// TestR_CONDA_016_AnIndexStoredWhileALostOneIsReadSettlesNothing: where another request stores the better index of a subdir while the check
+// finds that subdir's stored index lost, the name stays open, since no index of the subdir was read; the next question reads the new one.
+// Milliseconds, indexes of under a kilobyte.
+func TestR_CONDA_016_AnIndexStoredWhileALostOneIsReadSettlesNothing(t *testing.T) {
+	const repo = int64(7)
+	tw := newTwin()
+	for _, sd := range catalogueSubdirs() {
+		if sd != noarch {
+			tw.storeDocument(repo, sd+"/"+FileShardIndex, shardIndexOf(t, sd, "acme-"+sd))
+		}
+	}
+	tw.storeDocument(repo, noarch+"/"+FileRepodata, []byte(`{"packages":{},"packages.conda":{}}`))
+	tw.lose(repo, noarch+"/"+FileRepodata, true)
+	h := &portHost{st: &changingStore{twin: tw, meanwhile: func() { tw.storeDocument(repo, noarch+"/"+FileShardIndex, shardIndexOf(t, noarch, "mine")) }}}
+	q := formats.NameQuery{Remote: formats.RepoRef{ID: repo}, Name: "mine", Path: "linux-64/mine-1.0-0.conda"}
+	if served, known, err := (remoteAdapter{}).ServesName(t.Context(), h, q); served || known {
+		t.Errorf("served %v, known %v, %v; want the name open, as the new index was not read", served, known, err)
+	}
+	if served, known, err := (remoteAdapter{}).ServesName(t.Context(), h, q); !served || !known || err != nil {
+		t.Errorf("the next question: served %v, known %v, %v; want served", served, known, err)
+	}
+}
+
 // TestR_CONDA_016_AFailedReadOfAStoredIndexIsTheChecksOwn: an error of opening or reading a stored shard index in the shadowing check is
 // marked as that check's own, so a client's request that waited for the same reading reads for itself; an index that does not parse is the
 // bytes' and answers everyone. Each leaves the name open (R-CONDA-016, Q-ARCH-1360). Milliseconds, one index of under a kilobyte.
