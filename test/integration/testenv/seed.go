@@ -1,6 +1,11 @@
 package testenv
 
 import (
+	"context"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/auth/token"
 )
@@ -65,7 +70,8 @@ func (s *Stack) Bind(role string, p Person) {
 // service account) with a scope and returns its value, the way token.Service
 // stores one. A PAT expires in 30 days, beyond the expiry notice's period (auth.tokens.expiry_notice, 168 h): the task
 // token-expiry-notice, which a new stack's first scheduler tick enqueues, finds no token to announce and holds no token's row
-// while a test runs or its replica stops. A SAT does not expire.
+// while a test runs or its replica stops. A SAT does not expire. It and its technical token are written in one transaction, as the
+// product writes them: the task token-cleanup deletes a technical token that has no secret.
 func (s *Stack) Token(p Person, sc scope.Scope) string {
 	s.tb.Helper()
 	typ := token.TypePAT
@@ -78,16 +84,25 @@ func (s *Stack) Token(p Person, sc scope.Scope) string {
 	}
 	h := token.Hash(raw)
 	expires := "now() + interval '30 days'"
-	technical := "NULL"
 	if typ == token.TypeSAT {
 		expires = "NULL"
-		// Every service-account token is a secret of a technical token (R-AUTH-045): each minted one gets its own.
-		technical = "'" + s.Text(`INSERT INTO technical_token (id, service_account_id, name)
-			VALUES (gen_random_uuid(), $1::uuid, 'test-' || substr(md5(random()::text), 1, 12)) RETURNING id::text`, p.ID) + "'::uuid"
 	}
-	s.Exec(`INSERT INTO api_token (id, type, secret_sha256, hint, principal_id, description, scope, created_via, expires_at, technical_token_id)
-		VALUES (gen_random_uuid(), $1, $2, $3, $4::uuid, 'test', $5::text::jsonb, 'admin-cli', `+expires+`, `+technical+`)`,
-		string(typ), h[:], token.Hint(raw), p.ID, string(sc.Marshal()))
+	s.inTx(func(ctx context.Context, tx pgx.Tx) error {
+		var technical *string
+		if typ == token.TypeSAT {
+			// Every service-account token is a secret of a technical token (R-AUTH-045): each minted one gets its own.
+			if err := tx.QueryRow(ctx, `INSERT INTO technical_token (id, service_account_id, name)
+				VALUES (gen_random_uuid(), $1::uuid, 'test-' || substr(md5(random()::text), 1, 12)) RETURNING id::text`, p.ID).Scan(&technical); err != nil {
+				return fmt.Errorf("the technical token: %w", err)
+			}
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO api_token (id, type, secret_sha256, hint, principal_id, description, scope, created_via, expires_at, technical_token_id)
+			VALUES (gen_random_uuid(), $1, $2, $3, $4::uuid, 'test', $5::text::jsonb, 'admin-cli', `+expires+`, $6::text::uuid)`,
+			string(typ), h[:], token.Hint(raw), p.ID, string(sc.Marshal()), technical); err != nil {
+			return fmt.Errorf("the token of %s: %w", p.Name, err)
+		}
+		return nil
+	})
 	return raw
 }
 

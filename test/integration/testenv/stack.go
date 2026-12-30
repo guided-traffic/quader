@@ -478,6 +478,17 @@ func (s *Stack) Exec(sql string, args ...any) {
 	}
 }
 
+// inTx runs fn in one transaction on the installation's database as its owner.
+func (s *Stack) inTx(fn func(ctx context.Context, tx pgx.Tx) error) {
+	s.tb.Helper()
+	s.adminMu.Lock()
+	defer s.adminMu.Unlock()
+	ctx := context.Background()
+	if err := s.seen(pgx.BeginFunc(ctx, s.admin, func(tx pgx.Tx) error { return fn(ctx, tx) })); err != nil {
+		s.tb.Fatal(err)
+	}
+}
+
 // DropIndexes drops the named indexes of the installation's database before a seed that writes many rows at once, and returns what
 // builds them again from their own definitions. A GIN index is written row by row at many times the cost of its build: 231,000
 // advisory records took 13.5 s with the trigram index of the search, 1.8 s without it and 1.2 s more to build it (Q-VULN-395). A

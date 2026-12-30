@@ -24,8 +24,13 @@ func TestReplicaOfTheHarness(t *testing.T) {
 		}
 		return ""
 	}
+	shared := NewStack(t, StackOptions{Name: "drain"})
+	t.Run("a service account's token is minted while token-cleanup runs", func(t *testing.T) {
+		s := shared.For(t)
+		mintBesideTheCleanup(t, s)
+	})
 	t.Run("a web replica drains for no time unless the test sets a delay, and the test's delay wins", func(t *testing.T) {
-		s := NewStack(t, StackOptions{Name: "drain"})
+		s := shared.For(t)
 		if line := drained(t, s.Start(t, ReplicaOptions{Name: "web-default"})); line != "" {
 			t.Errorf("the harness's replica drained: %s", line)
 		}
