@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/sidecar"
 )
 
 func TestCleanPath(t *testing.T) {
@@ -86,4 +87,34 @@ func TestCleanPath(t *testing.T) {
 			t.Fatalf("one byte more: %v", err)
 		}
 	})
+}
+
+// TestR_GENERIC_002_AChecksumFilesEndingIsNotCounted: the path of a checksum file is clean when the path of its file is, at both bounds;
+// the path of a stored file or a folder counts every byte (Q-GENERIC-21220). Strings of 2 KB, microseconds.
+func TestR_GENERIC_002_AChecksumFilesEndingIsNotCounted(t *testing.T) {
+	segment := strings.Repeat("a", MaxSegmentBytes)
+	path := strings.Repeat("b/", MaxPathBytes/2-1) + "bc"
+	for _, alg := range sidecar.Algorithms {
+		for _, dots := range []string{"a/." + alg.Suffix(), "a/.." + alg.Suffix()} {
+			c, err := CleanPath(dots)
+			if stored := CheckPath(dots); err != nil || c.Path != dots || stored != nil {
+				t.Errorf("%s names a file: as a request's path %q, %v, as a stored one %v", dots, c.Path, err, stored)
+			}
+		}
+		for _, file := range []string{segment, path} {
+			p := file + alg.Suffix()
+			if c, err := CleanPath(p); err != nil || c.Path != p {
+				t.Errorf("the %s of a file at the bound: %v", alg, err)
+			}
+			if e, _ := errs.As(CheckPath(p)); e == nil || e.Code != errs.CodeInvalidPath {
+				t.Errorf("a file stored at the path of the %s: %v, want invalid_path", alg, e)
+			}
+			for _, over := range []string{file + "a" + alg.Suffix(), p + "/", p + alg.Suffix(), segment + alg.Suffix() + "/x"} {
+				_, err := CleanPath(over)
+				if e, _ := errs.As(err); e == nil || e.Code != errs.CodeInvalidPath {
+					t.Errorf("a path of %d bytes over the bound: %v, want invalid_path", len(over), err)
+				}
+			}
+		}
+	}
 }

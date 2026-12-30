@@ -71,15 +71,15 @@ closed by the headers above, not by the type.
 
 ## Paths and patterns
 
-The path is canonicalised by `repository.CleanPath` before any authorization (see
-[repository-model.md](repository-model.md)), and the paths that `net/http.ServeMux` would silently rewrite (`a//b`, `a/../b`)
-reach the handler through `Router.HandleUncleaned` and are refused with `400 invalid_path`, not redirected; so is an empty
-segment right after the key (`/files/<project>/<key>//x`). The `path` parameter of the items operations follows the same rules once
-decoded, the backslash and the 2,048-byte and 255-byte limits included, and an oversized path is refused by its length before
-anything else looks at it (`CheckItemPath`). The patterns of a
-repository are routing rules for every caller: a deploy outside them is `403 not_admitted` for an administrator too, a read or a
-delete of such a path is a `404` through `/files/` while the management items operations still show it; their delete removes it
-for a holder of `content:bypass` only (Q-AUTHZ-162).
+The path is canonicalised by `repository.CleanPath` before any authorization (see [repository-model.md](repository-model.md)), and
+the paths that `net/http.ServeMux` would silently rewrite (`a//b`, `a/../b`) reach the handler through `Router.HandleUncleaned` and
+are refused with `400 invalid_path`, not redirected; so is an empty segment right after the key (`/files/<project>/<key>//x`). The
+`path` parameter of the items operations follows the same rules once decoded, the backslash and the 2,048-byte and 255-byte limits
+included, and an oversized path is refused by its length before anything else looks at it (`CheckItemPath`). `CleanPath` does not
+count the ending of a checksum file, so that the longest file has its checksum files; the item store measures every path it writes
+in full (`CheckPath`), so nothing is stored at such a longer path. The patterns of a repository are routing rules for every caller:
+a deploy outside them is `403 not_admitted` for an administrator too, a read or a delete of such a path is a `404` through `/files/`
+while the management items operations still show it; their delete removes it for a holder of `content:bypass` only (Q-AUTHZ-162).
 
 ## Raw paths of a package format
 

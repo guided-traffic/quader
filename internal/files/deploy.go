@@ -170,6 +170,10 @@ func (s *Service) deployInto(ctx context.Context, c Caller, repo repository.Repo
 	if req.Path.Folder {
 		return s.deployFolder(ctx, c, repo, req, pc, dec)
 	}
+	// What is stored is measured in full, the ending of a checksum file's name included, which CleanPath left out (Q-GENERIC-21220).
+	if err := repository.CheckPath(req.Path.Path); err != nil {
+		return DeployResult{}, err
+	}
 	// A deploy by checksum links stored content before a byte of the body is read (R-STOR-008); the transparent form uploads the
 	// body when there is nothing it may link.
 	if req.ByChecksum != ChecksumNone {

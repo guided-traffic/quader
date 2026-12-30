@@ -10719,3 +10719,17 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `packages` | one property more in `TestR_ARCH_028_WhatAPackageSaysOfItselfIsStoredCleaned` | under 0.01 s | 6 KB | none measurable |
 
 The writer is shared, so no format has a case of its own. With 25 formats the same.
+
+## 612. What the checksum files of the longest name add (SRF-CHECKSUMNAME-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository`, `internal/formats/maven2/layout` | the two bounds of a path with each ending | under 0.01 s | strings of 2 KB | none measurable |
+| Unit, `internal/formats/maven` | the three refusals say their reason once | under 0.01 s | strings | none measurable |
+| Unit, `internal/files` | an upload over the bound, refused before its body | under 0.01 s | a name of 260 bytes | none measurable |
+| Unit, `internal/formats/generic` | a remote's checksum file that cannot be stored | under 0.01 s | a dozen bytes | none measurable |
+| Integration, `mavenlocal` | two requests more in the case of the long names: a read and an upload of a checksum file | under 0.1 s | 40 bytes | none measurable |
+
+No client and no end-to-end case. With 25 formats the same.

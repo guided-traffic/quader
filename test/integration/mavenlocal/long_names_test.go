@@ -3,6 +3,8 @@
 package mavenlocal
 
 import (
+	"crypto/sha1" //nolint:gosec // G505: the checksum file Maven reads
+	"encoding/hex"
 	"math/rand/v2"
 	"net/http"
 	"strings"
@@ -21,9 +23,10 @@ func letters(seed uint64, n int) string {
 }
 
 // longNames: the marker of a Gradle plugin whose ID has 121 characters, a name of 257 bytes, and the widest path of the layout (a name of
-// 1,024 bytes, a version of 128 and a file name of 255) are stored, each name with its automatic claim; a name of 1,025 bytes answers
+// 1,024 bytes, a version of 128 and a file name of 255) are stored, each name with its automatic claim; the last file's checksum file is
+// answered and taken, whose own name is longer (R-MVN-012); a name of 1,025 bytes answers
 // 400 with the reason and not the path. The widest version is copied and moved into another local repository, which claims the name too,
-// and deleted there and restored from the trash can (R-MVN-003, R-REPO-023). About ten requests of files below 100 bytes.
+// and deleted there and restored from the trash can (R-MVN-003, R-REPO-023). About twelve requests of files below 100 bytes.
 func longNames(t *testing.T, e *env) {
 	claims := func(repo, name string) int64 {
 		t.Helper()
@@ -52,6 +55,12 @@ func longNames(t *testing.T, e *env) {
 	}
 	status(t, e.put(e.tokA, dir+"/"+file, []byte("PK\x03\x04 wide")), http.StatusCreated, "")
 	status(t, e.get(e.tokC, dir+"/"+file), http.StatusOK, "")
+	sum := sha1.Sum([]byte("PK\x03\x04 wide")) //nolint:gosec // G401: the checksum file Maven reads
+	digest := hex.EncodeToString(sum[:])
+	if got := e.get(e.tokC, dir+"/"+file+".sha1"); got.Status != http.StatusOK || string(got.Body) != digest {
+		t.Errorf("the checksum file of a file name of 255 bytes: %d %q, want %s", got.Status, got.Body, digest)
+	}
+	status(t, e.put(e.tokA, dir+"/"+file+".sha1", []byte(digest)), http.StatusCreated, "")
 	if n := claims(repo, name); n != 1 {
 		t.Errorf("%d claims of the name of 1024 bytes, want 1", n)
 	}

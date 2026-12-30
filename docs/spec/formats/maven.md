@@ -228,7 +228,8 @@ The bound of a name is built (SRF-CLAIMLEN-1): `MaxPackageBytes` of layout.go; u
 - **The version** is the version folder (R-MVN-004). A file belongs to it when its name starts with `<a>-<v>` (a release) or
   `<a>-<base>-<build>` (a snapshot, `<build>` matching `\d{8}\.\d{6}-\d+`, a UTC time that exists and a number from 1 without a leading
   zero, at most nine digits); the rest is `-<c>` and `.<ext>`, where the extension is the longest of the known double extensions (`tar.gz`,
-  `tar.bz2`, `tar.xz`) or the text after the last dot, and never a checksum's or `asc`. A file name of more than 255 bytes or other
+  `tar.bz2`, `tar.xz`) or the text after the last dot, and never a checksum's or `asc`. A file name of more than 255 bytes, a checksum's
+  ending not counted ([Q-GENERIC-21220](generic.md#q-generic-21220--the-ending-of-a-checksum-file-is-not-counted-into-the-bounds-of-a-path)), or of other
   characters than `A-Za-z0-9._+-`, one that fits neither, and a folder named by a build's version (`4.3-20261213.101500-7`, whose files
   lie in `4.3-SNAPSHOT`) are outside the layout (`400 invalid_path` on a `PUT`).
 - Every stored file gets the properties `maven.groupId`, `maven.artifactId`, `maven.version`, `maven.classifier` (when it has one) and,

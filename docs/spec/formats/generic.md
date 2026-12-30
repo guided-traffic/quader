@@ -102,7 +102,9 @@ implicitly from the paths of deployed files or explicitly (R-STOR-007).
 - A canonical path is at most 2,048 bytes and a segment at most 255 bytes, both counted in UTF-8, for every format
   ([Q-GENERIC-53](#q-generic-53--a-path-has-at-most-2048-bytes-and-every-key-holds-it)). A longer path answers 400
   `invalid_path` with its length ("the path is longer than 2048 bytes: it has 2311"); every path within the bound can be stored,
-  whatever it is made of. The bytes must be valid UTF-8. Paths are compared byte for byte: case matters, and Unicode is not normalised, so
+  whatever it is made of. The ending of a checksum file (`.sha256`, `.sha512`, `.sha1`, `.md5`) is not counted, so every file that can be
+  stored has its checksum files; nothing can be stored at such a longer path itself
+  ([Q-GENERIC-21220](#q-generic-21220--the-ending-of-a-checksum-file-is-not-counted-into-the-bounds-of-a-path)). The bytes must be valid UTF-8. Paths are compared byte for byte: case matters, and Unicode is not normalised, so
   `Report.pdf` and `report.pdf` are two items.
 - A path names a file or a folder, never both: a deploy to a path below an existing file, or to a
   path that an existing folder occupies, answers 409 with the code `path_conflict` (the rule is
@@ -823,7 +825,8 @@ A client fetches `<file>.sha256` (`.sha512`, `.sha1`, `.md5`) beside a file (R-G
 
 1. A stored item at the checksum file's own path is served as itself (R-STOR-010).
 2. Else the path is fetched from the upstream as a file of its own, stored and served: the publisher's statement, in the publisher's
-   form (`<hex>` or `<hex>  <name>`), which a script written for the upstream parses.
+   form (`<hex>` or `<hex>  <name>`), which a script written for the upstream parses. A checksum file whose own name or path is too long
+   to be stored (R-GENERIC-002) is not asked for and goes to step 3.
 3. Else, where the upstream answered `404` and the file itself is stored, Quader answers the file's digest from its blob row, as
    R-STOR-010 answers it for a local file, of the upstream's present file (R-GENERIC-021): where the upstream replaced it, `404` until
    the new one is stored. Where the file is not stored either, or the remote's delivery rules refuse it
@@ -2222,6 +2225,28 @@ no source for them.
 **Choice:** (a) in both. A repository that asks for a token gets no line: the SDK sends none. **Applied in the spec:** R-GENERIC-001,
 R-GENERIC-026, R-GENERIC-031, H-5186; [pub.md](pub.md) R-PUB-025; [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-062's
 row.
+
+### Q-GENERIC-21220 · The ending of a checksum file is not counted into the bounds of a path
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-CHECKSUMNAME-1) — selected from the options below; it stands until
+the owner objects. **Built:** `CleanPath` of [path.go](../../../internal/repository/path.go), `Parse` of
+[layout.go](../../../internal/formats/maven2/layout/layout.go), `checksumFile` of
+[checksum.go](../../../internal/formats/generic/checksum.go). Tests: `TestR_GENERIC_002_AChecksumFilesEndingIsNotCounted`,
+`TestR_MVN_003_AFileAtTheLongestNameHasItsChecksumFiles`, `TestR_GENERIC_025_TheChecksumFileOfTheLongestNameIsQuaders`.
+
+Context: a file whose name has the full 255 bytes was stored, and each of its checksum files answered `400 invalid_path`: the path of a
+request was measured with the ending. Maven asks for the checksum of every file it downloads and sends one with every file it deploys.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A request's path is measured without the ending; the path of a stored file with it (chosen) | Every stored file has its checksum files; nothing gets a longer name than before | Two measures of one path |
+| (b) A file's name may have 248 bytes at most | One measure | Refuses files that are stored today |
+| (c) 262 bytes for every segment | One measure | The longest file has no checksum files again |
+
+**Choice:** (a). Nothing is stored at a path that is clean only without the ending: the item store measures every path it writes in
+full, so no name needs more room in a table than before, and an upload of such a file is refused before its body is read. A remote
+asks its upstream for no checksum file it could not store: Quader's own digest of the stored file answers. **Applied in the spec:**
+R-GENERIC-002, R-GENERIC-025; [maven.md](maven.md) R-MVN-003.
 
 ## What this does not cover
 

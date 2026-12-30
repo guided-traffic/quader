@@ -86,13 +86,22 @@ func refusal(err error) error {
 	case errors.Is(err, layout.ErrPackageTooLong):
 		return errs.E(errs.Invalid, errs.CodeInvalidPath, "The package name groupId:artifactId is longer than "+strconv.Itoa(layout.MaxPackageBytes)+" bytes.")
 	case errors.Is(err, layout.ErrInvalidPath):
-		return errs.E(errs.Invalid, errs.CodeInvalidPath, "The path is outside the Maven 2 layout: "+err.Error()+".")
+		return errs.E(errs.Invalid, errs.CodeInvalidPath, "The path is outside the Maven 2 layout: "+after(err, layout.ErrInvalidPath)+".")
 	case errors.Is(err, version.ErrInvalid):
-		return errs.E(errs.Invalid, errs.CodeInvalidVersion, "The version folder is no Maven version: "+err.Error()+".")
+		return errs.E(errs.Invalid, errs.CodeInvalidVersion, "The version folder is no Maven version: "+after(err, version.ErrInvalid)+".")
 	case errors.Is(err, pom.ErrInvalid), untrusted.IsTooLarge(err), untrusted.IsRefused(err):
-		return errs.E(errs.Invalid, errs.CodeInvalidPOM, "The POM is refused: "+err.Error()+".")
+		return errs.E(errs.Invalid, errs.CodeInvalidPOM, "The POM is refused: "+after(err, pom.ErrInvalid)+".")
 	}
 	return err
+}
+
+// after is what a leaf's error says after its sentinel's words, which the sentence around it says already; the detail alone of an error
+// that carries an answer of its own.
+func after(err, sentinel error) string {
+	if e, ok := errs.As(err); ok {
+		return e.Detail
+	}
+	return strings.TrimPrefix(err.Error(), sentinel.Error()+": ")
 }
 
 // notFound is the 404 of a path the repository holds nothing at, in the decision point's sentence (authz.NotFound): a file or a document

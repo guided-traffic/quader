@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"net/http"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -62,6 +63,28 @@ func TestR_GENERIC_025_NoDigestOfAFileTheRulesRefuse(t *testing.T) {
 		resp, err := h.Serve(context.Background(), http.MethodGet, path, nil, false)
 		if err != nil || resp.Code != want {
 			t.Errorf("GET %s = %d %s (%v), want %d", path, resp.Code, resp.Body.String(), err, want)
+		}
+	}
+}
+
+// TestR_GENERIC_025_TheChecksumFileOfTheLongestNameIsQuaders: a checksum file whose own name is too long to be stored is not asked of the
+// upstream; Quader's digest of the stored file answers it, and 404 where the file is not stored (Q-GENERIC-21220). Unit, the kit's in-memory
+// host, bytes of a dozen.
+func TestR_GENERIC_025_TheChecksumFileOfTheLongestNameIsQuaders(t *testing.T) {
+	name := strings.Repeat("x", repository.MaxSegmentBytes)
+	sum := sha256.Sum256([]byte("one"))
+	for stored, want := range map[string]int{name: http.StatusOK, "other": http.StatusNotFound} {
+		up := &memberCaches{
+			MemRemote: &formattest.MemRemote{Artifacts: map[string][]byte{name + ".sha256": []byte("the publisher's")}},
+			stored:    map[string]map[string]string{"main": {stored: "one"}},
+		}
+		h := formattest.NewHost(Format{}, formattest.HostOptions{Class: formats.Remote, RemoteURL: releases, Remote: up})
+		resp, err := h.Serve(context.Background(), http.MethodGet, name+".sha256", nil, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.Code != want || want == http.StatusOK && !strings.HasPrefix(resp.Body.String(), hex.EncodeToString(sum[:])) {
+			t.Errorf("a stored file with a name of %d bytes: %d %q, want %d", len(stored), resp.Code, resp.Body.String(), want)
 		}
 	}
 }

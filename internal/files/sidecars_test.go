@@ -146,6 +146,15 @@ func TestR_STOR_010_ChecksumFiles(t *testing.T) {
 			t.Errorf("applied = %v", st.applied)
 		}
 	})
+	t.Run("R-GENERIC-002 the UI's upload of a name over the bound, its ending counted, is refused before the body is spooled", func(t *testing.T) {
+		st := &store{byPath: map[string]items.Item{}} // the fake takes every path: a refusal is the deploy's own
+		req := checksumUpload(strings.Repeat("a", repository.MaxSegmentBytes)+".sha1", "notes")
+		req.Literal = true
+		_, err := service(t, st).Deploy(ctx, caller(&access{allow: true}), req)
+		if e, _ := errs.As(err); e == nil || e.Code != errs.CodeInvalidPath || st.commit != nil {
+			t.Fatalf("%v, committed %v; want invalid_path and no commit", err, st.commit != nil)
+		}
+	})
 	t.Run("R-STOR-010 the UI's upload of a name like a checksum file stores the file", func(t *testing.T) {
 		st := &store{byPath: map[string]items.Item{}}
 		req := checksumUpload("w.bin.sha1", "notes, not a digest")

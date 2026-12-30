@@ -9,6 +9,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/bidi"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/sidecar"
 )
 
 // Limits of a canonical path (R-GENERIC-002, Q-GENERIC-53): the total and every
@@ -43,7 +44,10 @@ type Cleaned struct {
 //   - the path contains NUL, a backslash, any control character or a
 //     bidirectional control (internal/bidi), which would display the name in
 //     another order than its characters have;
-//   - the path exceeds MaxPathBytes or a segment exceeds MaxSegmentBytes.
+//   - the path exceeds MaxPathBytes or a segment exceeds MaxSegmentBytes. The
+//     ending of a checksum file (internal/sidecar) is not counted, so every file
+//     that can be stored has its checksum files (Q-GENERIC-21220). Nothing is
+//     stored at such a path: the item store asks CheckPath, which counts it.
 //
 // One trailing slash is not part of the path; it is reported as Folder.
 func CleanPath(escaped string) (Cleaned, error) {
@@ -62,20 +66,30 @@ func CleanPath(escaped string) (Cleaned, error) {
 	if folder {
 		dec = dec[:len(dec)-1]
 	}
-	if err := CheckPath(dec); err != nil {
+	ending := 0
+	if file, _, ok := sidecar.Split(dec); ok && !folder {
+		ending = len(dec) - len(file)
+	}
+	if err := checkPath(dec, ending); err != nil {
 		return Cleaned{}, err
 	}
 	return Cleaned{Path: dec, Folder: folder}, nil
 }
 
-// CheckPath applies the rules of CleanPath to a path that is already decoded
-// and has no trailing slash: the path a background fill of a remote takes from
-// its upstream's index, which no client sent (R-ARCH-005, R-REPO-065).
-func CheckPath(dec string) error {
+// CheckPath applies the rules of CleanPath to the path of a file or a folder
+// that is stored, already decoded and without a trailing slash, every byte
+// counted: the path the item store writes, and the one a background fill of a
+// remote takes from its upstream's index, which no client sent (R-ARCH-005,
+// R-REPO-065).
+func CheckPath(dec string) error { return checkPath(dec, 0) }
+
+// checkPath is CheckPath with the last ending bytes of the path not counted into its two bounds; every other rule holds for the whole path.
+func checkPath(dec string, ending int) error {
 	if !utf8.ValidString(dec) {
 		return invalidPath("the path is not valid UTF-8")
 	}
-	if err := CheckPathLength(dec); err != nil {
+	bounded := dec[:len(dec)-ending]
+	if err := CheckPathLength(bounded); err != nil {
 		return err
 	}
 	for _, r := range dec {
@@ -93,6 +107,8 @@ func CheckPath(dec string) error {
 		case ".", "..":
 			return invalidPath("the path has a . or .. segment")
 		}
+	}
+	for seg := range strings.SplitSeq(bounded, "/") {
 		if len(seg) > MaxSegmentBytes {
 			return invalidPath("a path segment is longer than 255 bytes")
 		}

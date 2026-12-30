@@ -26,7 +26,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/maven2/version"
 )
 
-// MaxSegmentBytes bounds a segment of a path: a folder or a file name (R-MVN-003).
+// MaxSegmentBytes bounds a segment of a path: a folder or a file name, the ending of a checksum file not counted (R-MVN-003).
 const MaxSegmentBytes = 255
 
 // MaxPackageBytes bounds a package's name, `groupId:artifactId` (R-MVN-003, Q-MVN-64): the longest name a claim, a pin rule or any other
@@ -256,11 +256,10 @@ func Parse(p string) (Path, error) {
 	if len(segs) < 2 || segs[0] == ".index" || segs[0] == ".meta" {
 		return Path{}, invalid(p, "not below a group's folder")
 	}
-	name := segs[len(segs)-1]
-	if len(name) > MaxSegmentBytes {
+	base, sum := cutChecksum(segs[len(segs)-1])
+	if len(base) > MaxSegmentBytes {
 		return Path{}, invalid(p, "the file name is longer than 255 bytes")
 	}
-	base, sum := cutChecksum(name)
 	if base == MetadataName {
 		d, err := parseDocument(segs[:len(segs)-1])
 		if err != nil {

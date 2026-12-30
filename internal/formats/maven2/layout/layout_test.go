@@ -176,6 +176,32 @@ func TestR_MVN_003_APackageNameHasAtMost1024Bytes(t *testing.T) {
 	}
 }
 
+// TestR_MVN_003_AFileAtTheLongestNameHasItsChecksumFiles: the ending of a checksum file is not counted into the 255 bytes of a name, that
+// of a signature, a stored file, is. Strings of 300 bytes, microseconds.
+func TestR_MVN_003_AFileAtTheLongestNameHasItsChecksumFiles(t *testing.T) {
+	const dir, head = "org/acme/lib/1.0/", "lib-1.0-"
+	name := func(n int, ending string) string {
+		return dir + head + strings.Repeat("c", n-len(head)-len(ending)) + ending
+	}
+	for _, c := range []struct {
+		path string
+		ok   bool
+	}{
+		{name(255, ".jar"), true},
+		{name(255, ".jar") + ".sha512", true},
+		{name(255, ".jar") + ".md5", true},
+		{name(255, ".jar.asc") + ".sha256", true},
+		{name(256, ".jar"), false},
+		{name(256, ".jar") + ".sha512", false},
+		{name(255, ".jar") + ".asc", false},
+		{name(255, ".jar") + ".asc.sha1", false},
+	} {
+		if p, err := Parse(c.path); (err == nil) != c.ok || c.ok && p.String() != c.path {
+			t.Errorf("a file name of %d bytes: %v, want it read: %v", len(c.path)-len(dir), err, c.ok)
+		}
+	}
+}
+
 func TestR_MVN_003_APathOutsideTheLayoutIsRefused(t *testing.T) {
 	long := "org/acme/lib/1.0/lib-1.0-" + strings.Repeat("c", MaxSegmentBytes) + ".jar"
 	for _, p := range []string{
