@@ -137,7 +137,7 @@ import { yankActs, yankRefused, yankedNpm, yankedVersions } from './yanks';
 import { commitTagCopy, fileMove, folderCopy, goUnverifiedCopy, imageCopy, notDescribedCopy, pypiStaleCopy, versionCopy } from './copies';
 import { adminTrash, deletionFiles, imageTrash, repositoryTrash } from './trash';
 import { pypiProject, pypiRepos } from './pypi';
-import { rpmFinding, rpmKeysAndIndex, rpmPackage, rpmRemoteForm, rpmRemoteIndex, rpmRemoteSetup, rpmRemoteTest, rpmRemoteTree, rpmRemoteUnchecked, rpmRepos, rpmScripts, rpmScriptStates, rpmSetupFolder, rpmUpload, rpmVirtualForm } from './rpm';
+import { rpmFinding, rpmKeysAndIndex, rpmLongList, rpmPackage, rpmRemoteForm, rpmRemoteIndex, rpmRemoteSetup, rpmRemoteTest, rpmRemoteTree, rpmRemoteUnchecked, rpmRepos, rpmScripts, rpmScriptStates, rpmSetupFolder, rpmUpload, rpmVirtualForm } from './rpm';
 import { helmChart, helmChartImages, helmRepos, helmSigned } from './helm';
 import { goDeprecated, goModule, goPrefix, goRepos, moduleZip } from './go';
 import { mavenArtifact, mavenMoney, mavenMoved, mavenRepos } from './maven';
@@ -4107,6 +4107,8 @@ const rpmScreens: Screen[] = [
   // A version whose package runs no scriptlet, and the states of a cached one's header that no seeded file stays in (R-RPM-8530).
   { id: 'package-version-rpm-no-scripts', path: `${rpmBase}/packages/rpm/${rpmPackage.name}-debuginfo@${rpmPackage.versions[1]}?tab=details`, kinds: ['plain'], only: [1440, 390], de: true },
   { id: 'package-version-rpm-scripts', path: `${rpmBase}/packages/rpm/${rpmPackage.name}@${rpmPackage.versions[1]}?tab=details`, kinds: ['plain'], walk: rpmScriptStates, only: [1440, 390], de: true },
+  // A version whose package provides thousands of names, as a kernel package does (Q-RPM-60600).
+  { id: 'package-version-rpm-long-list', path: `${rpmBase}/packages/rpm/${rpmPackage.name}@${rpmPackage.versions[1]}?tab=details`, kinds: ['plain'], walk: rpmLongList, only: [1440, 390], de: true },
   // An RPM version's card that names no release with advisories, and in a repository no advisory source covers (R-RPM-027): the sentence of
   // each, the states answered in the browser.
   {

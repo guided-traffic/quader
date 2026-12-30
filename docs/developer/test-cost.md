@@ -9944,3 +9944,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration `rpmremote` | the subtest "R-RPM-017 an upstream that goes back …": the statement that stores a pair, the index state and the counter | 2.2 s | the stub's metadata of about 2 KB, no package | 2.2 s on `integration` |
 
 A render of an existing screen shows two rows more. No client and no end-to-end case. With 25 formats nothing grows.
+
+## 545. What the description of an RPM version read as a stream adds (SRF-RPMDESCRIBE-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rpm/repodata` | five tests `TestR_RPM_026_*`: a stored entry read as a stream against the same read whole, the summary and the files of an entry lost behind them, the rule of a long list in seven cases, a changelog of 1,000 entries, the memory of a large entry | 0.06 s together; 2.4 s with `-race` and the coverage of every package | entries built in memory, the largest 4 MiB | none measurable; 2.4 s on the coverage job |
+| Unit, `internal/formats/rpm` | `TestR_RPM_026_AViewReadsOneFrameAVersionAndCutsALongList` | 0.01 s | three packages of about 10 KB | none measurable |
+| Web unit | one case of `version-metadata.spec.ts` | under 0.1 s | none | none measurable |
+
+One render more of the version page, answered in the browser. No integration case, no client and no end-to-end case. With 25 formats
+nothing grows.

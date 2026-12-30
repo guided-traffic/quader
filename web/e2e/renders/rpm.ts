@@ -434,6 +434,36 @@ export async function* rpmScriptStates(page: Page): AsyncGenerator<string> {
 }
 
 /**
+ * A version whose package provides thousands of names, as a kernel package does (Q-RPM-60600), answered in the browser as the server
+ * describes it: the package's own names, some of each kind and how many the kinds have.
+ */
+export async function* rpmLongList(page: Page): AsyncGenerator<string> {
+  const row = (name: string, version = '') => ({ name, op: version === '' ? '' : '=', version });
+  const own = rpmPackage.name;
+  const provides = [
+    row(own, rpmPackage.versions[1]),
+    row(`${own}(x86-64)`, rpmPackage.versions[1]),
+    ...Array.from({ length: 10 }, (_, i) => row(`kernel(acme_ring_${i})`, `0x${(0x9e3779b9 * (i + 1)).toString(16).slice(-8)}`)),
+    ...Array.from({ length: 10 }, (_, i) => row(`kmod(acme-net-${i}.ko)`)),
+    row('acme-drm', '2.1'),
+  ];
+  const cut = {
+    provides,
+    providesTotal: 16515,
+    providesKinds: [
+      { name: 'kernel', count: 16177, shown: 10 },
+      { name: 'kmod', count: 335, shown: 10 },
+    ],
+  };
+  await page.route(/\/api\/v1\/packages\/[^/]+\/versions\/[^/?]+$/, (route) =>
+    amend<'PackageVersion'>(route, (version) => ({ ...version, metadata: { ...version.metadata, ...cut } })),
+  );
+  await page.reload();
+  await expect(page.locator('main quader-dependency-list .dependency-kinds li')).toHaveCount(2);
+  yield '';
+}
+
+/**
  * The setup page of the local repository (R-RPM-025): as it opens, with the folder published last in the field, then with another folder
  * of the repository chosen, and with a folder of the wrong shape typed, whose error stands under the field. Found by ID, for the German
  * pass.

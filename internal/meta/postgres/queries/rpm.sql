@@ -95,17 +95,28 @@ ORDER BY max(stored_at) DESC, evr
 LIMIT sqlc.arg(max_rows)::bigint;
 
 -- name: RpmDescribe :many
--- The live files of package versions with the frames the version screens read (R-RPM-026), by version, architecture and path: a local
--- repository's from its packages, a remote's from the descriptions of the files it cached. A cached file without entries is none.
-SELECT version_id, path, root, arch, source, sha256, size, primary_xml, other_xml
+-- The live files of package versions the version screens describe (R-RPM-026), by version, architecture and path: a local repository's
+-- from its packages, a remote's from the descriptions of the files it cached. A cached file without entries is none.
+SELECT item_id, version_id, path, root, arch, source, sha256, size
   FROM rpm_packages
  WHERE version_id = ANY(sqlc.arg(version_ids)::bigint[]) AND state = 'live'
 UNION ALL
-SELECT i.version_id, i.path::text, ''::text, d.arch, d.source, d.sha256, COALESCE(i.size, 0), d.primary_xml, d.other_xml
+SELECT i.id, i.version_id, i.path::text, ''::text, d.arch, d.source, d.sha256, COALESCE(i.size, 0)
   FROM items i
   JOIN rpm_remote_descriptions d ON d.item_id = i.id AND d.sha256 = i.blob_sha256 AND d.primary_xml IS NOT NULL
  WHERE i.version_id = ANY(sqlc.arg(version_ids)::bigint[]) AND i.trashed_at IS NULL
  ORDER BY version_id, arch, path;
+
+-- name: RpmDescribeFrames :many
+-- The primary frames of the files that describe a version, by their items (R-RPM-026), and the other frames where they are asked for: a
+-- version's page alone shows the changelog.
+SELECT item_id, primary_xml, (CASE WHEN sqlc.arg(other)::boolean THEN other_xml END)::bytea AS other_xml
+  FROM rpm_packages
+ WHERE item_id = ANY(sqlc.arg(item_ids)::bigint[]) AND state = 'live'
+UNION ALL
+SELECT d.item_id, d.primary_xml, (CASE WHEN sqlc.arg(other)::boolean THEN d.other_xml END)::bytea
+  FROM rpm_remote_descriptions d
+ WHERE d.item_id = ANY(sqlc.arg(item_ids)::bigint[]) AND d.primary_xml IS NOT NULL;
 
 -- name: RpmScriptFiles :many
 -- The live package files of a version of a local or a remote repository by their path, with the architecture the header of each says, empty

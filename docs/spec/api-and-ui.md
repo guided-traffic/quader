@@ -13035,7 +13035,8 @@ section **Package details**.
   and `repository` for every name, at most 60 per version, in every format whose dependencies name packages of the same format,
   `LINKED_DEPENDENCIES` of [package-version-view.ts](../../web/src/app/views/packages/package-version-view.ts), at the Bastion too); its
   range or constraint muted after it; npm's optional peer
-  marked **optional**.
+  marked **optional**. A group the server cut (an RPM's requirements and provides, [formats/rpm.md](formats/rpm.md) Q-RPM-60600) says
+  under its entries how many more each kind has and how long the list is.
 - **The keywords** (`keywords` of the version, R-API-029: npm's `keywords`, NuGet's `tags`, a collection's `tags`) are chips under
   **Keywords**, each the package list of the project filtered by the format and the keyword (`…/packages?format=npm&keyword=react`), every
   one of them; they are the chip of every list, hit and namespace page (`<quader-package-tags>`, R-ANS-057), which a list shows five of

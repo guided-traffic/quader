@@ -34,7 +34,9 @@ type twin struct {
 	// them (Host.ItemScripts): with it the names and the files are answered from the host's rows, as the port answers them.
 	scripts     map[int64][]string
 	itemScripts func(itemID int64) (state string, list []scripttext.Script)
-	depth       int
+	// frames are the reads of frames the port was asked for.
+	frames []string
+	depth  int
 	// remote is the remote class's part (remote_mem_test.go).
 	remote remoteTwin
 	// exposed is the part an endpoint with exposure rules reads (exposed_mem_test.go).
@@ -221,12 +223,30 @@ func (t *twin) Describe(_ context.Context, versionIDs []int64) ([]rows.Package, 
 	var out []rows.Package
 	for _, id := range t.order {
 		if p, ok := t.rows[id]; ok && p.State == rows.StateLive && slices.Contains(versionIDs, p.VersionID) {
+			p.ItemID, p.Primary, p.Filelists, p.Other = id, nil, nil, nil
 			out = append(out, p)
 		}
 	}
 	slices.SortFunc(out, func(a, b rows.Package) int {
 		return cmp.Or(cmp.Compare(a.VersionID, b.VersionID), cmp.Compare(a.Arch, b.Arch), cmp.Compare(a.Path, b.Path))
 	})
+	return out, nil
+}
+
+func (t *twin) Frames(_ context.Context, itemIDs []int64, other bool) (map[int64]rows.Frames, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.frames = append(t.frames, fmt.Sprintf("%d files, other %t", len(itemIDs), other))
+	out := map[int64]rows.Frames{}
+	for _, id := range itemIDs {
+		if p, ok := t.rows[id]; ok && p.State == rows.StateLive {
+			f := rows.Frames{Primary: p.Primary}
+			if other {
+				f.Other = p.Other
+			}
+			out[id] = f
+		}
+	}
 	return out, nil
 }
 

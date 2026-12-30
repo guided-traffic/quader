@@ -332,7 +332,7 @@ flowchart LR
   api -- "SetupRepo" --> facts["setup.go SetupFacts<br/>roots, root, facts"]
   facts --> tpl["SetupTemplates<br/>dnf, zypper"]
   dlg["Upload package<br/>folder, depth"] -- "PUT &lt;folder&gt;/&lt;file&gt;.rpm<br/>upload token" --> put["upload.go"]
-  ver["version page"] -- "View.Describe" --> desc["view.go, repodata/describe.go<br/>stored primary and other"]
+  ver["version page"] -- "View.Describe" --> desc["view.go, repodata/describe.go<br/>one package's stored primary and other"]
 ```
 
 | File | Responsibility |
@@ -341,7 +341,8 @@ flowchart LR
 | [guide.go](../../internal/formats/rpm/guide.go), [guide/](../../internal/formats/rpm/guide/) | The guide's ten sections (R-RPM-025) |
 | [setup_facts.go](../../internal/api/v1/setup_facts.go) | The API's side of the contract's `SetupFacter`: the query `root`, the index's units read (`setupUnits`: of a virtual repository without an index those of the local members the caller may read), `root` and `roots` of the answer |
 | [upload.go](../../internal/formats/rpm/upload.go) `ScreenPublish` | The screen's upload token for the protocol's base (Q-RPM-73) |
-| [view.go](../../internal/formats/rpm/view.go) `Describe`, [repodata/describe.go](../../internal/formats/rpm/repodata/describe.go) | A local version's facts from its stored entries: the first binary package's, with its requirements and provides named by its architecture, five changelog entries (Q-RPM-74) |
+| [view.go](../../internal/formats/rpm/view.go) `Describe`, [repodata/describe.go](../../internal/formats/rpm/repodata/describe.go) | A local version's facts from its stored entries: the first binary package's, with its requirements and provides named by its architecture, five changelog entries (Q-RPM-74). `RpmDescribe` reads the rows of a version's files, `RpmDescribeFrames` the frames of that one package, `other` for the page alone. `Summary` ends at the summary, for a list; `Describe` at the first file |
+| [repodata/listed.go](../../internal/formats/rpm/repodata/listed.go) | A list of more than 200 requirements or provides cut to the package's own names and ten of a kind, with the counts, in bounded memory (Q-RPM-60600) |
 | [rpm-upload-dialog.ts](../../web/src/app/features/repositories/content/rpm-upload-dialog.ts), [rpm-api.ts](../../web/src/app/api/rpm-api.ts) | The dialog: the folder with the repository's folders offered, its shape and depth checked before the `PUT` |
 | [client-setup.ts](../../web/src/app/features/setup/client-setup.ts) | The field Folder of any format whose answer holds `roots` (Q-UI-2359) |
 | [format-settings.ts](../../web/src/app/features/repositories/format-settings.ts) `only`, `omit` | `rpm.paths` under Members once a remote member is chosen (Q-UI-2360) |

@@ -2,6 +2,7 @@ import { PackageVersion } from '../../api/packages-api';
 import { formatSize } from '../../features/packages/format-size';
 import { safeHttpUrl } from '../../features/packages/package-links';
 import { FormatName, perFormat } from '../../shared/per-format';
+import { formatCount } from '../../shared/format-count';
 import { formatTime } from '../../shared/time-format';
 import { VulnerabilityRuntime, runtimeVerdict } from '../../shared/vulnerability/runtime-words';
 
@@ -65,6 +66,8 @@ export interface DependencyGroup {
   readonly label: string | null;
   readonly entries: readonly DependencyEntry[];
   readonly text: string | null;
+  /** Of a group the server cut (RPM, Q-RPM-60600): a line for what it left out of each kind, and the sentence with the whole length. */
+  readonly cut?: { readonly kinds: readonly string[]; readonly sentence: string };
 }
 
 /** One platform of an OCI image index (R-OCI-031): the child manifest it names, with its digest, media type and size. */
@@ -493,8 +496,30 @@ export function rpmDependencies(m: Record<string, unknown>): DependencyGroup[] {
         return alt ? [{ alternatives: [alt], mark: null }] : [];
       },
     );
-    return entries.length > 0 ? [{ label, entries, text: null }] : [];
+    if (entries.length === 0) return [];
+    const cut = rpmCut(entries.length, m[`${key}Total`], m[`${key}Kinds`]);
+    return [{ label, entries, text: null, ...(cut ? { cut } : {}) }];
   });
+}
+
+/** What the server left out of a long list (Q-RPM-60600): how many more of each kind, `kernel(…)`, and how long the list is. */
+function rpmCut(shown: number, total: unknown, kinds: unknown): DependencyGroup['cut'] | null {
+  if (typeof total !== 'number' || total <= shown) return null;
+  const lines = (Array.isArray(kinds) ? (kinds as unknown[]) : []).flatMap((k): string[] => {
+    const { name, count, shown } = (k ?? {}) as Record<string, unknown>;
+    if (typeof count !== 'number' || typeof shown !== 'number' || count <= shown) return [];
+    const more = formatCount(count - shown);
+    const kind = text(name);
+    return [
+      kind === ''
+        ? $localize`:@@pkg.meta.rpm-kinds-other:Other kinds:\u00a0${more}:count:\u00a0more`
+        : $localize`:@@pkg.meta.rpm-kind-more:${`${kind}(…)`}:kind::\u00a0${more}:count:\u00a0more`,
+    ];
+  });
+  return {
+    kinds: lines,
+    sentence: $localize`:@@pkg.meta.rpm-list-cut:${formatCount(shown)}:shown: of ${formatCount(total)}:total:\u00a0shown. The repository's index lists every one.`,
+  };
 }
 
 /** One changelog entry of an RPM version (R-RPM-026), the newest first: when, who, and the text with its line breaks. */

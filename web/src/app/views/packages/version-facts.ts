@@ -12,7 +12,8 @@ import { DependencyGroup, MetadataLink } from './version-metadata';
  * A version's dependencies, one block for every format (R-UI-221, Q-UI-1311): a group per kind as the format names it (npm's fields,
  * NuGet's target frameworks, Debian's relation fields; no heading where the format has one list), each dependency on a line of its
  * own with its alternatives side by side, the name a link to its page where this installation holds the package, else text, and what
- * follows the name (a range, a constraint) muted after it. A group the server could not parse shows its text.
+ * follows the name (a range, a constraint) muted after it. A group the server could not parse shows its text; one it cut says under
+ * its entries what was left out.
  */
 @Component({
   selector: 'quader-dependency-list',
@@ -55,6 +56,16 @@ import { DependencyGroup, MetadataLink } from './version-metadata';
             </li>
           }
         </ul>
+        @if (g.cut; as cut) {
+          @if (cut.kinds.length > 0) {
+            <ul class="dependency-list dependency-kinds">
+              @for (k of cut.kinds; track $index) {
+                <li>{{ k }}</li>
+              }
+            </ul>
+          }
+          <p class="dependency-none">{{ cut.sentence }}</p>
+        }
       }
     }
   `,
@@ -88,8 +99,12 @@ import { DependencyGroup, MetadataLink } from './version-metadata';
       margin: 0;
       overflow-wrap: anywhere;
     }
-    .dependency-none {
+    .dependency-none,
+    .dependency-kinds {
       color: var(--quader-text-muted);
+    }
+    .dependency-kinds {
+      margin-block-start: var(--quader-space-2);
     }
     /* An alternative stays on one line while it fits; the list wraps between alternatives. */
     .dependency {

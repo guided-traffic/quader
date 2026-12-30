@@ -1377,7 +1377,9 @@ index panel (Q-RPM-76), a remote's folders in it (Q-RPM-27610); unit `TestR_RPM_
 tests named R-RPM-026, the renders of [rpm.ts](../../../web/e2e/renders/rpm.ts). Built (2026-12-28, package GAP-76): the description of a
 remote's version (Q-RPM-43190), the job of [describe.go](../../../internal/formatdata/rpm/describe.go) and the table
 `rpm_remote_descriptions`; unit `TestR_RPM_026_ACachedVersionIsDescribedAsAnUploadedOne`, `TestR_RPM_026_ACachedFileIsDescribedByItsHeader`,
-integration `rpmremote`.
+integration `rpmremote`. Built (2026-12-30, package SRF-RPMDESCRIBE-1): the entry read as a stream and the long list
+([repodata/listed.go](../../../internal/formats/rpm/repodata/listed.go), Q-RPM-60600), the query `RpmDescribeFrames`; unit
+`TestR_RPM_026_ALongListIsShownByItsKinds` and its neighbours.
 
 By "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-user-the-plain-user-the-power-user-and-the-administrator)):
 
@@ -1392,6 +1394,10 @@ By "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-use
   the license, size, build time, the source RPM, the architectures, that package's requirements and provides named with its architecture, the five
   newest changelog entries and the signature (R-RPM-030); its files with their paths in the tab Files. The SHA-256 and a key's
   fingerprint stand in the details with a copy action ([R-UI-283](../api-and-ui.md#r-ui-283--a-hash-is-a-detail)).
+- **A list of requirements or provides** of up to 200 entries is shown whole. A longer one shows the package's own names, ten entries of
+  each kind (`kernel(…)`) and 200 in all, then how many more each kind has, how long the list is, and that the repository's index lists
+  every one (Q-RPM-60600).
+- **A list of versions** decodes the stored entry of one package a version up to its summary.
 - **A remote's version** shows the same from the packages it fetched, seconds after the first fetch (Q-RPM-43190). A package whose
   header Quader does not read adds nothing.
 - The scripts a version runs as root are named under its links and shown in Details (R-RPM-8530).
@@ -4888,6 +4894,46 @@ cleanup and a restore without the remote caches.
 [rpm_remote.sql](../../../internal/meta/postgres/queries/rpm_remote.sql), `PutRemoteRoot` of
 [remote.go](../../../internal/formatdata/rpm/remote.go), `rpm.wentBack` of `GET …/index`; [api-and-ui.md](../api-and-ui.md) R-API-090,
 R-UI-291, Q-UI-28100.
+
+### Q-RPM-60600 · A long list of requirements or provides is shown by its kinds
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-RPMDESCRIBE-1) — selected from the options below; it stands
+until the owner objects. **Built.** R-RPM-026.
+
+Context: a list of versions shows a package's summary, a version's page its facts, with every requirement and provide on a line of its
+own. A kernel package provides more than 16,000 names, nearly all of them symbols.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A list reads up to the summary, the page up to the files, and a long list is cut (chosen)** | A list decodes the same few hundred bytes of every package's entry; the page of a kernel package can be read | The page does not show every entry of such a package; it says how many there are and where they stand |
+| (b) Everything is kept, the two lists in pages of the API | Every entry in the browser | A paged operation in the contract of the formats for a list of symbols |
+| (c) The entry is read as a stream, everything is shown | No rule to explain | The server sends and the browser draws thousands of lines |
+
+What a cut list shows, measured over the 77,664 packages of one public repository, of which 218 provide more than 200 names:
+
+| Rule | Cut lists that do not show the package's own name |
+|---|---|
+| The first 200 | 185 |
+| The first ten of each kind, 200 in all | 6 |
+| **The same, the package's own names first (chosen)** | 0 |
+
+**Choice:** (a) with the third rule, for requirements and provides alike.
+
+- A list of up to 200 entries is whole and in the package's order. 160 is the 99.9th percentile of the requirements measured.
+- Of a longer one the entries that name the package stand first: its name, or its name followed by `(`. The others follow in the package's
+  order. Of a kind, the text before the first `(` of a name, the first ten are shown; a name without one and a rich dependency
+  (`(a or b)`) have no kind. An entry `<name>(…)` of the package itself counts to the ten of its kind.
+- The metadata of the version (R-API-029) keep `requires` and `provides` as the entries shown. `requiresTotal` and `providesTotal` are the
+  length of the whole list. `requiresKinds` and `providesKinds` stand on a cut list alone: `[{"name": "kernel", "count": 16177, "shown":
+  10}]` for each kind with more than ten entries, the largest first.
+- 256 kinds with names of up to 128 bytes are counted by name, every other one together under the name `""`, "Other kinds" on the page.
+- The page lists the kinds under the entries ("kernel(…): 16,167 more") and says "27 of 16,519 shown. The repository's index lists every
+  one."
+
+**Applied:** `Summary` and `Describe` of [describe.go](../../../internal/formats/rpm/repodata/describe.go),
+[listed.go](../../../internal/formats/rpm/repodata/listed.go), `RpmDescribe` and `RpmDescribeFrames` of
+[rpm.sql](../../../internal/meta/postgres/queries/rpm.sql), `rpmDependencies` of
+[version-metadata.ts](../../../web/src/app/views/packages/version-metadata.ts).
 
 ## What this does not cover
 

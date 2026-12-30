@@ -24018,10 +24018,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-145 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+146 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 145 questions</summary>
+<summary>Q-RPM: 146 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24170,6 +24170,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-51830](spec/formats/rpm.md#q-rpm-51830--a-build-reads-its-packages-in-pages-and-writes-its-lists-to-the-spool) | A build reads its packages in pages and writes its lists to the spool | Decided by the development agent on 2026-12-30 (SRF-RPMBUILDSTREAM-1) | (a) for each. | — |
 | [Q-RPM-60580](spec/formats/rpm.md#q-rpm-60580--an-entry-that-repeats-another-is-read-once-and-a-scripts-text-has-the-headers-bound) | An entry that repeats another is read once, and a script's text has the header's bound | Decided by the development agent on 2026-12-29 (package SRF-RPMHEADERREAL-1) | (a) for both. | — |
 | [Q-RPM-60590](spec/formats/rpm.md#q-rpm-60590--an-older-index-is-taken-and-shown-not-refused) | An older index is taken and shown, not refused | Decided by the development agent on 2026-12-29 (package SRF-RPMREVISIONBACK-1) | (a), for every RPM remote, with keys or without. | — |
+| [Q-RPM-60600](spec/formats/rpm.md#q-rpm-60600--a-long-list-of-requirements-or-provides-is-shown-by-its-kinds) | A long list of requirements or provides is shown by its kinds | Decided by the development agent on 2026-12-30 (package SRF-RPMDESCRIBE-1) | (a) with the third rule, for requirements and provides alike. | — |
 
 </details>
 

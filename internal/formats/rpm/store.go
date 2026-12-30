@@ -50,9 +50,11 @@ type Store interface {
 	VersionFiles(ctx context.Context, tx formats.Tx, versionID int64) (live, trashed int, err error)
 	// StoredVersions lists at most limit versions of a package that hold a live file, the newest publish first.
 	StoredVersions(ctx context.Context, repoID int64, name string, limit int) ([]string, error)
-	// Describe reads the live files of package versions with their primary and other frames, by version and then architecture and path:
-	// what the version screens show (R-RPM-026). A remote's file has them once QueueDescribe's job read its header.
+	// Describe reads the live files of package versions without their frames, by version and then architecture and path (R-RPM-026). A
+	// remote's file is among them once QueueDescribe's job read its header.
 	Describe(ctx context.Context, versionIDs []int64) ([]rows.Package, error)
+	// Frames reads the primary frames of the files that describe a version, by item, and with other their other frames.
+	Frames(ctx context.Context, itemIDs []int64, other bool) (map[int64]rows.Frames, error)
 	// ScriptNames are the names of the scripts over the files of each version, in the order of rpmfile.ScriptOrder, for a version whose
 	// every live file is read; any other version is absent (R-RPM-8530).
 	ScriptNames(ctx context.Context, versionIDs []int64) (map[int64][]string, error)

@@ -3,7 +3,9 @@ package rpm
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"net/http"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -70,6 +72,53 @@ func TestR_RPM_026_TheVersionPageDescribesAVersionByItsFirstBinaryPackage(t *tes
 	}
 	if !slices.Equal(m["architectures"].([]string), []string{"aarch64", "src", "x86_64"}) {
 		t.Errorf("the architectures are %v", m["architectures"])
+	}
+}
+
+// TestR_RPM_026_AViewReadsOneFrameAVersionAndCutsALongList: a list of two versions of three files reads the primary frames of two and no
+// other one, the details those of one with it; the metadata of a long list has its total and its kinds, that of a short one its total
+// alone. Four packages, one with 300 provides, milliseconds.
+func TestR_RPM_026_AViewReadsOneFrameAVersionAndCutsALongList(t *testing.T) {
+	h := newHost(t, 2)
+	kernel := rpmtest.Spec{
+		Name: "kernel", Version: "6.1", Release: "1", Arch: "x86_64", Summary: "Boots",
+		Requires: []rpmtest.Dependency{{Name: "bash"}},
+	}
+	for i := range 300 {
+		kernel.Provides = append(kernel.Provides, rpmtest.Dependency{Name: fmt.Sprintf("kernel(symbol%d)", i)})
+	}
+	kernel.Provides = append(kernel.Provides, rpmtest.Dependency{Name: "kernel", Flags: 0x08, Version: "6.1-1"})
+	mustServe(t, h, http.MethodPut, "el10/a/kernel-6.1-1.x86_64.rpm", rpmtest.Build(kernel), http.StatusCreated, "")
+	mustServe(t, h, http.MethodPut, "el10/b/kernel-6.1-1.x86_64.rpm", rpmtest.Build(kernel), http.StatusCreated, "")
+	kernel.Version = "6.2"
+	mustServe(t, h, http.MethodPut, "el10/a/kernel-6.2-1.x86_64.rpm", rpmtest.Build(kernel), http.StatusCreated, "")
+
+	vs, _, err := h.Packages().Versions(context.Background(), h.Ref(), "kernel")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var both []formats.ViewVersion
+	for _, v := range vs {
+		both = append(both, formats.ViewVersion{ID: v.ID, Repo: h.Ref(), Package: "kernel", Version: v.Version})
+	}
+	tw := twinOf(h)
+	tw.frames = nil
+	list, err := New().View().Describe(context.Background(), h, both, formats.ViewSummary, nil)
+	if err != nil || len(list) != 2 || list[vs[0].ID].Description != "Boots" || !slices.Equal(tw.frames, []string{"2 files, other false"}) {
+		t.Errorf("a list of two versions is %+v, %v, and read %v", list, err, tw.frames)
+	}
+	tw.frames = nil
+	m := describe(t, h, "kernel", "6.1-1", formats.ViewSummary|formats.ViewDetails).Metadata
+	if !slices.Equal(tw.frames, []string{"1 files, other true"}) {
+		t.Errorf("the details read %v", tw.frames)
+	}
+	provides, _ := m["provides"].([]map[string]string)
+	if len(provides) != 11 || provides[0]["name"] != "kernel(symbol0)" || m["providesTotal"] != 301 ||
+		!reflect.DeepEqual(m["providesKinds"], []map[string]any{{"name": "kernel", "count": 300, "shown": 10}}) {
+		t.Errorf("the provides are %v of %v, kinds %v", provides, m["providesTotal"], m["providesKinds"])
+	}
+	if _, cut := m["requiresKinds"]; cut || m["requiresTotal"] != 1 {
+		t.Errorf("the requirements are %v of %v, kinds %v", m["requires"], m["requiresTotal"], m["requiresKinds"])
 	}
 }
 

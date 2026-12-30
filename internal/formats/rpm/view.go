@@ -62,8 +62,8 @@ const viewChanges = 5
 
 // Describe describes the versions of a local or a remote repository from the entries of their files (R-RPM-026): the summary in every
 // list, and on the details the licence, the metadata and the scripts it runs (R-RPM-8530). A version is described by its first
-// binary package by architecture (a source package only when it has no other); a version without a file whose header was read and a frame
-// that does not read add no description.
+// binary package by architecture (a source package only when it has no other), whose frames alone are read, for a list the primary one up
+// to its summary (Q-RPM-60600); a version without a file whose header was read and a frame that does not read add no description.
 func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []formats.ViewVersion, want formats.ViewFields, _ func(string) bool) (map[formats.VersionID]formats.ViewData, error) {
 	out := make(map[formats.VersionID]formats.ViewData, len(vs))
 	ids := make([]int64, 0, len(vs))
@@ -86,7 +86,18 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 	for _, p := range pkgs {
 		byVersion[p.VersionID] = append(byVersion[p.VersionID], p)
 	}
-	if want.Has(formats.ViewDetails) {
+	details := want.Has(formats.ViewDetails)
+	leads := make([]int64, 0, len(byVersion))
+	for _, files := range byVersion {
+		leads = append(leads, leadOf(files).ItemID)
+	}
+	var frames map[int64]rows.Frames
+	if len(leads) > 0 {
+		if frames, err = st.Frames(ctx, leads, details); err != nil {
+			return nil, err
+		}
+	}
+	if details {
 		scripts, err := st.ScriptNames(ctx, ids)
 		if err != nil {
 			return nil, err
@@ -97,34 +108,41 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 		}
 	}
 	for id, files := range byVersion {
-		lead := files[0]
-		if i := slices.IndexFunc(files, func(p rows.Package) bool { return !p.Source }); i >= 0 {
-			lead = files[i]
+		lead := leadOf(files)
+		f, ok := frames[lead.ItemID]
+		if !ok {
+			continue // removed since
 		}
-		changes := 0
-		if want.Has(formats.ViewDetails) {
-			changes = viewChanges
+		data := out[formats.VersionID(id)]
+		if !details {
+			if data.Description, err = repodata.Summary(f.Primary); err == nil {
+				out[formats.VersionID(id)] = data
+			}
+			continue
 		}
-		d, err := repodata.Describe(lead.Primary, lead.Other, changes)
+		d, err := repodata.Describe(f.Primary, f.Other, viewChanges)
 		if err != nil {
 			continue
 		}
-		data := out[formats.VersionID(id)]
 		data.Description = d.Summary
-		if want.Has(formats.ViewDetails) {
-			if d.License != "" {
-				data.Licenses = []string{d.License}
-			}
-			data.Metadata = metadataOf(d, lead.Arch, files)
+		if d.License != "" {
+			data.Licenses = []string{d.License}
 		}
+		data.Metadata = metadataOf(d, lead.Arch, files)
 		out[formats.VersionID(id)] = data
 	}
 	return out, nil
 }
 
+// leadOf is the file a version is described by: its first binary package, a source package only when it has no other.
+func leadOf(files []rows.Package) rows.Package {
+	return files[max(0, slices.IndexFunc(files, func(p rows.Package) bool { return !p.Source }))]
+}
+
 // metadataOf is the metadata object of a version's details (R-RPM-026): the description's paragraphs, the homepage, the header's facts
-// of the package it is described by, its requirements and provides with the architecture they are of, the newest changelog entries and
-// the architectures of the version's files, whose paths name their folders.
+// of the package it is described by, its requirements and provides with the architecture they are of, how many each list has and, of a list
+// that is cut, the kinds it holds more of (Q-RPM-60600), the newest changelog entries and the architectures of the version's files, whose
+// paths name their folders.
 func metadataOf(d repodata.Description, arch string, files []rows.Package) map[string]any {
 	m := map[string]any{"describedArch": arch}
 	set := func(key, v string) {
@@ -146,15 +164,22 @@ func metadataOf(d repodata.Description, arch string, files []rows.Package) map[s
 	if long := paragraphs(d.Description); len(long) > 0 {
 		m["longDescription"] = long
 	}
-	for key, deps := range map[string][]repodata.Dependency{"requires": d.Requires, "provides": d.Provides} {
-		if len(deps) == 0 {
+	for key, deps := range map[string]repodata.Listed{"requires": d.Requires, "provides": d.Provides} {
+		if deps.Total == 0 {
 			continue
 		}
-		list := make([]map[string]string, 0, len(deps))
-		for _, e := range deps {
+		list := make([]map[string]string, 0, len(deps.Shown))
+		for _, e := range deps.Shown {
 			list = append(list, map[string]string{"name": e.Name, "op": depOp(e.Flags), "version": depEVR(e)})
 		}
-		m[key] = list
+		m[key], m[key+"Total"] = list, deps.Total
+		if len(deps.Kinds) > 0 {
+			kinds := make([]map[string]any, 0, len(deps.Kinds))
+			for _, k := range deps.Kinds {
+				kinds = append(kinds, map[string]any{"name": k.Name, "count": k.Count, "shown": k.Shown})
+			}
+			m[key+"Kinds"] = kinds
+		}
 	}
 	if len(d.Changelog) > 0 {
 		log := make([]map[string]any, 0, len(d.Changelog))

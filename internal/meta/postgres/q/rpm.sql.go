@@ -10,11 +10,11 @@ import (
 )
 
 const rpmDescribe = `-- name: RpmDescribe :many
-SELECT version_id, path, root, arch, source, sha256, size, primary_xml, other_xml
+SELECT item_id, version_id, path, root, arch, source, sha256, size
   FROM rpm_packages
  WHERE version_id = ANY($1::bigint[]) AND state = 'live'
 UNION ALL
-SELECT i.version_id, i.path::text, ''::text, d.arch, d.source, d.sha256, COALESCE(i.size, 0), d.primary_xml, d.other_xml
+SELECT i.id, i.version_id, i.path::text, ''::text, d.arch, d.source, d.sha256, COALESCE(i.size, 0)
   FROM items i
   JOIN rpm_remote_descriptions d ON d.item_id = i.id AND d.sha256 = i.blob_sha256 AND d.primary_xml IS NOT NULL
  WHERE i.version_id = ANY($1::bigint[]) AND i.trashed_at IS NULL
@@ -22,19 +22,18 @@ SELECT i.version_id, i.path::text, ''::text, d.arch, d.source, d.sha256, COALESC
 `
 
 type RpmDescribeRow struct {
-	VersionID  int64
-	Path       string
-	Root       string
-	Arch       string
-	Source     bool
-	Sha256     []byte
-	Size       int64
-	PrimaryXml []byte
-	OtherXml   []byte
+	ItemID    int64
+	VersionID int64
+	Path      string
+	Root      string
+	Arch      string
+	Source    bool
+	Sha256    []byte
+	Size      int64
 }
 
-// The live files of package versions with the frames the version screens read (R-RPM-026), by version, architecture and path: a local
-// repository's from its packages, a remote's from the descriptions of the files it cached. A cached file without entries is none.
+// The live files of package versions the version screens describe (R-RPM-026), by version, architecture and path: a local repository's
+// from its packages, a remote's from the descriptions of the files it cached. A cached file without entries is none.
 func (q *Queries) RpmDescribe(ctx context.Context, versionIds []int64) ([]RpmDescribeRow, error) {
 	rows, err := q.db.Query(ctx, rpmDescribe, versionIds)
 	if err != nil {
@@ -45,6 +44,7 @@ func (q *Queries) RpmDescribe(ctx context.Context, versionIds []int64) ([]RpmDes
 	for rows.Next() {
 		var i RpmDescribeRow
 		if err := rows.Scan(
+			&i.ItemID,
 			&i.VersionID,
 			&i.Path,
 			&i.Root,
@@ -52,9 +52,50 @@ func (q *Queries) RpmDescribe(ctx context.Context, versionIds []int64) ([]RpmDes
 			&i.Source,
 			&i.Sha256,
 			&i.Size,
-			&i.PrimaryXml,
-			&i.OtherXml,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const rpmDescribeFrames = `-- name: RpmDescribeFrames :many
+SELECT item_id, primary_xml, (CASE WHEN $1::boolean THEN other_xml END)::bytea AS other_xml
+  FROM rpm_packages
+ WHERE item_id = ANY($2::bigint[]) AND state = 'live'
+UNION ALL
+SELECT d.item_id, d.primary_xml, (CASE WHEN $1::boolean THEN d.other_xml END)::bytea
+  FROM rpm_remote_descriptions d
+ WHERE d.item_id = ANY($2::bigint[]) AND d.primary_xml IS NOT NULL
+`
+
+type RpmDescribeFramesParams struct {
+	Other   bool
+	ItemIds []int64
+}
+
+type RpmDescribeFramesRow struct {
+	ItemID     int64
+	PrimaryXml []byte
+	OtherXml   []byte
+}
+
+// The primary frames of the files that describe a version, by their items (R-RPM-026), and the other frames where they are asked for: a
+// version's page alone shows the changelog.
+func (q *Queries) RpmDescribeFrames(ctx context.Context, arg RpmDescribeFramesParams) ([]RpmDescribeFramesRow, error) {
+	rows, err := q.db.Query(ctx, rpmDescribeFrames, arg.Other, arg.ItemIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RpmDescribeFramesRow{}
+	for rows.Next() {
+		var i RpmDescribeFramesRow
+		if err := rows.Scan(&i.ItemID, &i.PrimaryXml, &i.OtherXml); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

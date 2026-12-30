@@ -241,4 +241,21 @@ describe('The facts of a version, per format (R-UI-221)', () => {
     ]);
     expect(rpmDependencies({})).toEqual([]);
   });
+
+  it('R-RPM-026 a cut list says how many more each kind has and how long the list is, a whole one nothing', () => {
+    const row = (name: string) => ({ name, op: '', version: '' });
+    const [requires, provides] = rpmDependencies({
+      describedArch: 'x86_64',
+      requires: [row('bash')],
+      requiresTotal: 1,
+      provides: [row('kernel'), row('kernel(a)'), row('kmod(b)')],
+      providesTotal: 16519,
+      providesKinds: [{ name: 'kernel', count: 16177, shown: 10 }, { name: '', count: 31, shown: 0 }, { name: 'kmod', count: '7' }, null],
+    });
+    expect(requires).not.toHaveProperty('cut');
+    expect(provides!.cut).toEqual({
+      kinds: ['kernel(…):\u00a016,167\u00a0more', 'Other kinds:\u00a031\u00a0more'],
+      sentence: "3 of 16,519\u00a0shown. The repository's index lists every one.",
+    });
+  });
 });

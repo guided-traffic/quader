@@ -45,6 +45,9 @@ type Package struct {
 	State                                               string
 }
 
+// Frames are the frames of a package a version is described by (R-RPM-026); Other is nil where it was not asked for.
+type Frames struct{ Primary, Other []byte }
+
 // Published is the event package.published of a publish (R-RPM-009).
 type Published struct {
 	RepoKey string

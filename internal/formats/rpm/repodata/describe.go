@@ -3,8 +3,10 @@ package repodata
 import (
 	"bytes"
 	"encoding/xml"
-	"io"
+	"errors"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
@@ -15,89 +17,219 @@ type Description struct {
 	// BuildTime is the header's build time in seconds; InstalledSize the installed size in bytes.
 	BuildTime     int64
 	InstalledSize int64
-	// Requires and Provides are the entries of the two lists as primary writes them.
-	Requires, Provides []Dependency
+	// Requires and Provides are the two lists, a long one by its kinds.
+	Requires, Provides Listed
 	// Changelog are the newest entries first.
 	Changelog []Change
 }
 
 // Dependency is one rpm:entry: a name and, with Flags, the comparison and the <EVR> it compares with.
-type Dependency struct {
-	Name  string `xml:"name,attr"`
-	Flags string `xml:"flags,attr"`
-	Epoch string `xml:"epoch,attr"`
-	Ver   string `xml:"ver,attr"`
-	Rel   string `xml:"rel,attr"`
-}
+type Dependency struct{ Name, Flags, Epoch, Ver, Rel string }
 
 // Change is one changelog entry: who, when in seconds, and the text.
 type Change struct {
-	Author string `xml:"author,attr"`
-	Date   int64  `xml:"date,attr"`
-	Text   string `xml:",chardata"`
+	Author string
+	Date   int64
+	Text   string
 }
 
-// primaryEntry and otherEntry are the parts of the entries Render writes that Describe reads. The rpm: prefix is not declared in a
-// stored entry, so the decoder keeps it as the element's space.
-type primaryEntry struct {
-	Summary     string `xml:"summary"`
-	Description string `xml:"description"`
-	Packager    string `xml:"packager"`
-	URL         string `xml:"url"`
-	Time        struct {
-		Build int64 `xml:"build,attr"`
-	} `xml:"time"`
-	Size struct {
-		Installed int64 `xml:"installed,attr"`
-	} `xml:"size"`
-	Format struct {
-		License   string       `xml:"rpm license"`
-		Vendor    string       `xml:"rpm vendor"`
-		Group     string       `xml:"rpm group"`
-		SourceRPM string       `xml:"rpm sourcerpm"`
-		Requires  []Dependency `xml:"rpm requires>entry"`
-		Provides  []Dependency `xml:"rpm provides>entry"`
-	} `xml:"format"`
+// Summary reads the summary of a package's stored primary frame, what a list of versions shows, and nothing of the entry after it.
+func Summary(primary []byte) (string, error) {
+	d, err := describePrimary(primary, true)
+	return d.Summary, err
 }
 
-type otherEntry struct {
-	Changelog []Change `xml:"changelog"`
-}
-
-// Describe reads a package's stored primary and other frames (Q-RPM-6) into what the version screens show, with at most changes of the
-// newest changelog entries. other may be nil: the description then has no changelog.
+// Describe reads a package's stored primary and other frames (Q-RPM-6) into what the version's page shows, with at most changes of the
+// newest changelog entries. Both are read as streams, primary up to its files, and what is kept of them is held by constants (Q-RPM-60600).
+// other may be nil: the description then has no changelog.
 func Describe(primary, other []byte, changes int) (Description, error) {
-	var p primaryEntry
-	if err := decodeFrame(primary, &p); err != nil {
-		return Description{}, invalid("primary", "the stored entry does not read: %v", err)
+	d, err := describePrimary(primary, false)
+	if err != nil || other == nil || changes <= 0 {
+		return d, err
 	}
-	d := Description{
-		Summary: p.Summary, Description: p.Description, URL: p.URL, License: p.Format.License, Vendor: p.Format.Vendor,
-		Packager: p.Packager, Group: p.Format.Group, SourceRPM: p.Format.SourceRPM, BuildTime: p.Time.Build,
-		InstalledSize: p.Size.Installed, Requires: p.Format.Requires, Provides: p.Format.Provides,
-	}
-	if other == nil || changes <= 0 {
-		return d, nil
-	}
-	var o otherEntry
-	if err := decodeFrame(other, &o); err != nil {
+	if d.Changelog, err = newestChanges(other, changes); err != nil {
 		return Description{}, invalid("other", "the stored entry does not read: %v", err)
 	}
-	// Render writes the entries oldest first.
-	slices.Reverse(o.Changelog)
-	d.Changelog = o.Changelog[:min(len(o.Changelog), changes)]
 	return d, nil
 }
 
-// decodeFrame reads a stored entry, which is within the readers' bound of an element (Limits.EntryBytes).
-func decodeFrame(frame []byte, v any) error {
+// errRead ends the walk of an entry whose rest nobody needs.
+var errRead = errors.New("read")
+
+func describePrimary(frame []byte, summary bool) (Description, error) {
+	var d Description
+	dec, err := openFrame(frame)
+	if err == nil {
+		err = d.readPrimary(dec, summary)
+	}
+	if err != nil && !errors.Is(err, errRead) {
+		return Description{}, invalid("primary", "the stored entry does not read: %v", err)
+	}
+	return d, nil
+}
+
+// openFrame opens a stored entry, which is within the readers' bound of an element (Limits.EntryBytes), at its package element.
+func openFrame(frame []byte) (*xml.Decoder, error) {
 	zr, err := untrusted.NewZstdReaderMax(bytes.NewReader(frame), int64(DefaultLimits().ElementBytes))
 	if err != nil {
-		return err
+		return nil, err
 	}
-	entry, err := io.ReadAll(zr)
+	dec := xml.NewDecoder(zr)
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			return nil, err
+		}
+		if _, ok := tok.(xml.StartElement); ok {
+			return dec, nil
+		}
+	}
+}
+
+// children hands every child of the element dec stands in to fn, which reads it to its end, and returns behind the element's end.
+func children(dec *xml.Decoder, fn func(xml.StartElement) error) error {
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			return err
+		}
+		switch t := tok.(type) {
+		case xml.EndElement:
+			return nil
+		case xml.StartElement:
+			if err := fn(t); err != nil {
+				return err
+			}
+		}
+	}
+}
+
+// textOf reads the element dec stands in to its end: its own text, without that of a child.
+func textOf(dec *xml.Decoder) (string, error) {
+	var b strings.Builder
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			return "", err
+		}
+		switch t := tok.(type) {
+		case xml.CharData:
+			b.Write(t)
+		case xml.StartElement:
+			if err := dec.Skip(); err != nil {
+				return "", err
+			}
+		case xml.EndElement:
+			return b.String(), nil
+		}
+	}
+}
+
+// attrOf is an attribute without a prefix, "" for one the element does not have.
+func attrOf(e xml.StartElement, name string) string {
+	for _, a := range e.Attr {
+		if a.Name.Space == "" && a.Name.Local == name {
+			return a.Value
+		}
+	}
+	return ""
+}
+
+// numberOf is an attribute's number, 0 for one that is none.
+func numberOf(e xml.StartElement, name string) int64 {
+	n, err := strconv.ParseInt(attrOf(e, name), 10, 64)
 	if err != nil {
-		return err
+		return 0
 	}
-	return xml.Unmarshal(entry, v)
+	return n
+}
+
+// readPrimary reads the entry in the order Render writes it: the package's name first, its summary, and in format the two lists before the
+// files. It ends with errRead behind the summary for a list, and else at the first file or behind format.
+func (d *Description) readPrimary(dec *xml.Decoder, summary bool) error {
+	var name string
+	texts := map[string]*string{
+		"name": &name, "summary": &d.Summary, "description": &d.Description, "packager": &d.Packager, "url": &d.URL,
+	}
+	return children(dec, func(e xml.StartElement) (err error) {
+		if to := texts[e.Name.Local]; to != nil {
+			if *to, err = textOf(dec); err == nil && summary && to == &d.Summary {
+				return errRead
+			}
+			return err
+		}
+		switch e.Name.Local {
+		case "time":
+			d.BuildTime = numberOf(e, "build")
+		case "size":
+			d.InstalledSize = numberOf(e, "installed")
+		case "format":
+			if summary {
+				return errRead
+			}
+			if err := d.readFormat(dec, name); err != nil {
+				return err
+			}
+			return errRead
+		}
+		return dec.Skip()
+	})
+}
+
+// readFormat reads the rpm: elements of format, whose prefix no stored entry declares, so that the decoder keeps it as their space.
+func (d *Description) readFormat(dec *xml.Decoder, name string) error {
+	texts := map[string]*string{"license": &d.License, "vendor": &d.Vendor, "group": &d.Group, "sourcerpm": &d.SourceRPM}
+	lists := map[string]*Listed{"requires": &d.Requires, "provides": &d.Provides}
+	return children(dec, func(e xml.StartElement) (err error) {
+		if e.Name.Local == "file" {
+			return errRead
+		}
+		if e.Name.Space != "rpm" {
+			return dec.Skip()
+		}
+		if to := texts[e.Name.Local]; to != nil {
+			*to, err = textOf(dec)
+			return err
+		}
+		to := lists[e.Name.Local]
+		if to == nil {
+			return dec.Skip()
+		}
+		l := listing{name: name}
+		err = children(dec, func(e xml.StartElement) error {
+			if e.Name.Local == "entry" {
+				l.add(Dependency{
+					Name: attrOf(e, "name"), Flags: attrOf(e, "flags"), Epoch: attrOf(e, "epoch"), Ver: attrOf(e, "ver"), Rel: attrOf(e, "rel"),
+				})
+			}
+			return dec.Skip()
+		})
+		*to = l.listed()
+		return err
+	})
+}
+
+// newestChanges reads the changelog of an other entry, whose entries Render writes oldest first: at most n of the newest, the newest first.
+func newestChanges(frame []byte, n int) ([]Change, error) {
+	dec, err := openFrame(frame)
+	if err != nil {
+		return nil, err
+	}
+	var last []Change
+	err = children(dec, func(e xml.StartElement) error {
+		if e.Name.Local != "changelog" {
+			return dec.Skip()
+		}
+		text, err := textOf(dec)
+		if len(last) == n {
+			last = slices.Delete(last, 0, 1)
+		}
+		last = append(last, Change{Author: attrOf(e, "author"), Date: numberOf(e, "date"), Text: text})
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	slices.Reverse(last)
+	return last, nil
 }

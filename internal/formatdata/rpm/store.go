@@ -311,11 +311,23 @@ func (s *Store) Describe(ctx context.Context, versionIDs []int64) ([]rows.Packag
 		rs, err := qs.RpmDescribe(ctx, versionIDs)
 		for _, r := range rs {
 			p := rows.Package{
-				VersionID: r.VersionID, Path: r.Path, Root: r.Root, Arch: r.Arch, Source: r.Source, Size: r.Size,
-				Primary: r.PrimaryXml, Other: r.OtherXml, State: rows.StateLive,
+				ItemID: r.ItemID, VersionID: r.VersionID, Path: r.Path, Root: r.Root, Arch: r.Arch, Source: r.Source, Size: r.Size, State: rows.StateLive,
 			}
 			copy(p.SHA256[:], r.Sha256)
 			out = append(out, p)
+		}
+		return err
+	})
+	return out, err
+}
+
+// Frames implements the port.
+func (s *Store) Frames(ctx context.Context, itemIDs []int64, other bool) (map[int64]rows.Frames, error) {
+	out := make(map[int64]rows.Frames, len(itemIDs))
+	err := s.run(ctx, nil, func(qs *q.Queries) error {
+		rs, err := qs.RpmDescribeFrames(ctx, q.RpmDescribeFramesParams{Other: other, ItemIds: itemIDs})
+		for _, r := range rs {
+			out[r.ItemID] = rows.Frames{Primary: r.PrimaryXml, Other: r.OtherXml}
 		}
 		return err
 	})

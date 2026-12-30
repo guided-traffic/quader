@@ -63,14 +63,14 @@ The stage **Signature** of **Test connection**, for any other remote:
 | signs its `repomd.xml` | a key that verifies it | passes and names the key |
 | signs nothing | empty | passes |
 
-At the top of a mirror's tree the test fails: enter a folder such as `10/BaseOS/x86_64/os`, then **Try a folder**.
+At the top of a mirror's tree the test fails: enter a folder like `10/BaseOS/x86_64/os`, then **Try a folder**.
 
-A key Quader ships is offered first.
+A shipped key is offered first.
 
 A remote's **Indexes** list its folders with **Revision** and **Last change**. RPM metadata never expire: an old revision may mean a stale
-mirror. **Update refused** says why; clients keep the stored state. Compare the fingerprint of a
-vendor's new key, then add it to **Upstream keys**. **Older than before** means that the upstream went back to
-an older state: a mirror is behind, or the vendor took a release back.
+mirror. **Update refused** says why; clients keep the stored state. Compare a vendor's new key by fingerprint, then add it to the
+**Upstream keys**. **Older than before** means the upstream went back to
+older metadata: a mirror is behind, or the vendor took a release back.
 
 A remote answers `502` for metadata that send dnf to another server (`createrepo_c --baseurl`), a package list whose zchunk form
 differs from the plain one, and a `comps.xml`, `updateinfo.xml` or `modules.yaml` that is not one.
@@ -85,12 +85,11 @@ A saved remote without **Upstream keys** whose upstream signs says so under **Up
 file: one valid key is enough, weak ones (RSA, DSA below 2048 bits) are refused.
 
 If all have expired, look for a newer file; only for an unchanging archive, switch on
-**Accept signatures of expired keys**. Leap 15.6's Backports need it from 2027-05-09:
-openSUSE does not renew their key.
+**Accept signatures of expired keys**. Leap 15.6's Backports need it from 2027-05-09.
 
 The tab **Upstream** lists the folders a lookup reads (a preset's, else the address), **Read the index** beside unread ones. A
 typed lookup reads them in turn until one lists the package, charged to you; **Try again** reads a folder that failed.
-**Read another root** takes a path such as `10/HighAvailability/x86_64/os`.
+**Read another root** takes a path like `10/HighAvailability/x86_64/os`.
 
 **Upload package** on a local repository's page asks for the file and the folder, offers the known ones and refuses one above the
 depth. **Indexes** in the settings lists each folder's state and offers **Rebuild all indexes**.
@@ -100,7 +99,7 @@ depth. **Indexes** in the settings lists each folder's state and offers **Rebuil
 | Tab | What it shows |
 |---|---|
 | **Files** | each `.rpm` with its folder; source packages too |
-| **Details** | the description; **Dependencies**, the requirements and provides of one architecture; the five newest changes; **Package details**; each scriptlet rpm runs as root, when, and its text up to 128 KiB |
+| **Details** | the description; **Dependencies**, the requirements and provides of one architecture (over 200: some of each kind, counted; the index has all); the five newest changes; **Package details**; each scriptlet rpm runs as root, when, and its text up to 128 KiB |
 | **Signatures** | the package's header signature and the key that made it: **Verified · public** for a package of Rocky Linux, AlmaLinux 9 and 10, CentOS Stream, openSUSE Tumbleweed and Leap; a remote's own **Upstream keys** match a signature and trust no signer |
 
 A remote's version shows the same seconds after its first download. A package Quader cannot read shows only its file name and the
