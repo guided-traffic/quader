@@ -9718,6 +9718,10 @@ path, package or credential. The times are the database's: a replica hands over 
 does not open the sign again, a later one does. The row and its event are one transaction; the events
 ([R-OPS-016](operations-and-observability.md)) are not journaled and reach no Bastion's feed.
 
+`quader_bastion_sign_open{bastion, reason, kind}` is 1 while a sign is open; `reason` is the rule. The main chart alerts on each kind:
+`QuaderBastionForbiddenBehaviour` (`certain`, critical), `QuaderBastionSuspicious` (`likely`) and `QuaderBastionAttackPassing` (`through`), both
+warnings ([ha-and-helm.md](ha-and-helm.md) R-HA-045).
+
 **No request waits for a sign.** A request adds its case to the replica's memory. The replica writes the first case of a rule at once and
 further ones at most once a minute per row; a failed write keeps its count for the next one, and a stop writes the counts that wait. What a
 replica still judged is not written at a stop and is lost with a replica that dies: a path, a `POST` or a check's value that waited for the look
@@ -9727,7 +9731,7 @@ at the replicas, a token whose lookup had not run, the minutes a name or a switc
 [watch.go](../../internal/bastionmain/watch.go) (`Watch`, what a replica collects),
 [watch_rules.go](../../internal/bastionmain/watch_rules.go) (the four rules), called by
 [recognize.go](../../internal/bastionmain/recognize.go), by the check, the catalogue's handlers and
-[stage.go](../../internal/auth/stage.go) (`Options.BastionToken`);
+[stage.go](../../internal/auth/stage.go) (`Options.BastionToken`); [sign_gauge.go](../../internal/bastionmain/sign_gauge.go), [_rules.tpl](../../deploy/helm/quader/templates/_rules.tpl);
 [events_bastion_iface.go](../../internal/audit/events_bastion_iface.go), migration
 [00406_bastion_sign.sql](../../internal/meta/postgres/migrations/00406_bastion_sign.sql).
 
@@ -9741,7 +9745,8 @@ at the replicas, a token whose lookup had not run, the minutes a name or a switc
 `TestR_BAS_9350_AMissOnAnOrdinaryRouteHoldsBackNoBastion` (`internal/app`),
 `TestR_BAS_9350_ACheckOfAValueNoBastionSendsIsReported` (`internal/api/v1`). Check 19 of the format contract's kit holds that a read route with
 a body is a `POST`. Integration, area `bastionreg`: `TestR_BAS_9350_ASignIsOneRowWithItsEvents`
-([signs_test.go](../../test/integration/bastionreg/signs_test.go)).
+([signs_test.go](../../test/integration/bastionreg/signs_test.go)). Each alert fires for its kind alone
+([rules_test.yaml](../../deploy/helm/quader/tests/rules_test.yaml)).
 
 ## Deferred
 

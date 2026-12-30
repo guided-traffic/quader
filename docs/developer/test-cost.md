@@ -10452,3 +10452,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, the format contract's kit | one comparison in check 19, one defect of the test format | none | none | nothing |
 
 With 25 formats nothing grows.
+
+## 589. What the metric and the alerts of the signs add (SRF-BASTIONSIGNS-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Promtool, `rules_test.yaml` | one case per alert: two replicas, another namespace, the two other alerts | 0.8 s together | none | under a second |
+| Integration, `bastionreg` | the gauge and the names that made a handshake, in the test of the row | milliseconds | none | none measurable |
+
+With 25 formats nothing grows.

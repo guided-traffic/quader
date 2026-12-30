@@ -115,11 +115,14 @@ thresholds come from the Bastion's gauges, not from chart values.
 | `QuaderBastionTLSCertificateExpired` | critical | It has ended and is still served | Renew it at once |
 | `QuaderBastionReplicasNotReady` | warning | Fewer than 2 replicas available for 5 minutes | A drain can now cut clients off: find why pods are not ready |
 | `QuaderBastionCallersPooled` (chart `quader`) | warning | A Bastion connects from an unlisted address | [List the address](set-up-a-bastion.md#the-addresses-a-bastion-connects-from) |
+| `QuaderBastionForbiddenBehaviour` (chart `quader`) | critical | Something did with the Bastion's token what no healthy Bastion does | [When a Bastion does what no Bastion does](#when-a-bastion-does-what-no-bastion-does) |
+| `QuaderBastionSuspicious` (chart `quader`) | warning | The Bastion behaves unusually. No sign of this kind exists yet | Compare what was seen with what was expected |
+| `QuaderBastionAttackPassing` (chart `quader`) | warning | An attack passes through the Bastion. No sign of this kind exists yet | Look at the addresses it blocks and at its flood limits before you disable it |
 
 ## When a Bastion does what no Bastion does
 
 The main installation keeps a **sign** when something works with a Bastion's token in a way no healthy Bastion does. The audit log shows it
-as **Sign on a Bastion opened**.
+as **Sign on a Bastion opened**, and `QuaderBastionForbiddenBehaviour` fires.
 
 | Sign | What was seen |
 |---|---|
@@ -140,6 +143,7 @@ An administrator who tries the Bastion's token by hand causes `token_elsewhere` 
 | `quader_bastion_forwarded_bytes_total{bastion, class}` | Main installation | Bytes sent to the Bastion, by anonymous or authenticated client |
 | `quader_bastion_forwarded_requests_total{bastion, class, egress}` | Main installation | Its requests by answer, and from a `listed` or `unlisted` address |
 | `quader_bastion_refused_requests_total{bastion, reason}` | Main installation | Its requests that were refused. `version`, `disabled`, `switched_off` and `not_served` follow an upgrade, a switch or a replica's role; a few of `path` a change of its host's binding, a few of `method` or `path` an upgrade of the main installation. A Bastion never sends what counts as `credential`: if it, `method` or `path` go on, look at who uses its token |
+| `quader_bastion_sign_open{bastion, reason, kind}` | Main installation | 1 while a [sign](#when-a-bastion-does-what-no-bastion-does) is open; `reason` names it |
 | `quader_http_requests_shed_total{reason="work_share"}` | Main installation | Catalogue reads refused above the share of a replica's memory one Bastion may hold; the Bastion retries. If it stays, look at who uses its token |
 | `quader_bastion_fill_bytes_total{source, class}` | Bastion | Bytes of the cache's fills from `main` or the `store` |
 | `quader_bastion_bytes_served_total{source}` | Bastion | Bytes sent to clients from the `cache` or the `main` installation |

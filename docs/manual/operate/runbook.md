@@ -1,6 +1,6 @@
 # Runbook
 
-Start from an alert or a symptom and act; every alert of the chart is here once.
+Every alert of the chart is here once.
 
 ## Start here
 
@@ -28,7 +28,7 @@ Do not restart Quader when a dependency fails: readiness returns by itself; a re
 ### Replicas, jobs and PostgreSQL
 
 While PostgreSQL is gone, **System status** and sign-in answer `503` too: use the ops port. A write whose connection dropped after its
-commit answers `503` with its outcome unknown; repeating it is safe.
+commit answers `503`; repeating it is safe.
 
 | Alert | Sev. | Means | Do |
 |---|---|---|---|
@@ -60,9 +60,9 @@ Valkey holds no only copy: while it is gone nothing fails, and replicas run degr
 
 ### Object store and storage
 
-While another connection answers, only blobs the failing one alone holds answer `503`; an outage never marks a blob missing. A full store, or one over
-its quota, raises none of these alerts: uploads answer `507 quota_exceeded` with the connection and the store's code, reads go on, and
-the log says so once a minute (`quader_storage_upload_rejections_total{reason="store_full"}`). Free space or raise the quota.
+While another connection answers, only blobs the failing one alone holds answer `503`; an outage never marks a blob missing. A store that is full or
+over its quota raises no alert: uploads answer `507 quota_exceeded`, which names the connection, and reads go on
+(`quader_storage_upload_rejections_total{reason="store_full"}`). Free space or raise the quota.
 
 | Alert | Sev. | Means | Do |
 |---|---|---|---|
@@ -160,7 +160,10 @@ The first eight need `backup.enabled: true`, those on base backups a declared `c
 
 | Alert | Sev. | Means | Do |
 |---|---|---|---|
-| `QuaderBastionCallersPooled` | W | For 15 minutes a Bastion forwarded from an address its registration does not list: all its callers share one budget and block | Add the address of its last contact on the Bastion's card ([addresses](../bastion/set-up-a-bastion.md#the-addresses-a-bastion-connects-from)) |
+| `QuaderBastionCallersPooled` | W | A Bastion forwards from an unlisted address: its callers share one budget and block | [List the address](../bastion/set-up-a-bastion.md#the-addresses-a-bastion-connects-from) |
+| `QuaderBastionForbiddenBehaviour` | C | A Bastion's token did what no healthy Bastion does; `reason` names it | [What to do](../bastion/run-a-bastion.md#when-a-bastion-does-what-no-bastion-does) |
+| `QuaderBastionSuspicious` | W | Unusual behaviour. Not raised yet | [Compare seen and expected](../bastion/run-a-bastion.md#alerts) |
+| `QuaderBastionAttackPassing` | W | An attack by a Bastion's clients. Not raised yet | [Its blocks and flood limits](../bastion/run-a-bastion.md#alerts) |
 
 The alerts of the chart `quader-bastion` are in [Run a Bastion](../bastion/run-a-bastion.md#alerts).
 
@@ -185,7 +188,7 @@ A certificate refused on a link must list `TLS Web Client Authentication` beside
 
 ## A signing key believed taken
 
-1. Install a new identity with a new key first, so Quader keeps signing; with cert-manager, delete the Secret `<fullname>-signing`.
+1. Install a new identity with a new key first; with cert-manager, delete the Secret `<fullname>-signing`.
 2. After the switch, **Retire** the old one under **Previous identities** of **Admin area › Settings › Signatures**: its key leaves
    npm's keys, none of its signatures is served, and Quader signs again what it signed.
 3. Have the CA revoke the old certificate, and find how the key left (the `signing.*` audit events, who reads the Secret).
@@ -204,7 +207,7 @@ A certificate refused on a link must list `TLS Web Client Authentication` beside
 | A new certificate or revocation list in the Secret, the old one used | The kubelet has not synced, or the file does not load | Wait for the sync; the error log. Stored-secret key files need a restart |
 | A revoked client certificate is admitted | Not its issuer's list, or an open connection | The log names the lists loaded |
 | Encrypted reads fail with the reason `destroyed_key` | A replica still configures a connection whose keys were destroyed | Remove the element everywhere; other connections rewrite the copies |
-| A `gc` job counts `refused`, or the log warns of a refused delete | An Object Lock retention or a bucket policy denies the delete; the warning names connection and key | Grant the delete or let the retention end; each run retries, no upload waits |
+| A `gc` job counts `refused`, or the log warns of a refused delete | An Object Lock retention or a bucket policy denies the delete (the warning names the key) | Grant it or let the retention end; each run retries |
 | A mirror shows **Waiting** or a pass hangs | A rate limit, or the queue `mirror` is not claimed | **Run a pass now**, **Pause**; cancel a hanging `mirror-pass` job on the Jobs tab |
 
 Failed upgrades: [Upgrade](upgrades.md). Quader holds no Kubernetes permissions: every platform change is yours.

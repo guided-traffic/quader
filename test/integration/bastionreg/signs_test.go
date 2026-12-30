@@ -5,12 +5,17 @@ package bastionreg
 import (
 	"context"
 	"net/netip"
+	"slices"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
 
+	dto "github.com/prometheus/client_model/go"
+
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/principal"
+	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/errs"
 )
@@ -78,6 +83,40 @@ func TestR_BAS_9350_ASignIsOneRowWithItsEvents(t *testing.T) {
 	}
 	events("bastion.sign.continued", 0)
 
+	// The gauge says the open signs, and none that is closed.
+	gauge := func() string {
+		t.Helper()
+		ms, err := signs.GaugeSource().Collect(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := ""
+		for _, m := range ms {
+			var d dto.Metric
+			if err := m.Write(&d); err != nil {
+				t.Fatal(err)
+			}
+			for _, l := range d.GetLabel() {
+				out += l.GetName() + "=" + l.GetValue() + " "
+			}
+			out += strconv.FormatFloat(d.GetGauge().GetValue(), 'f', -1, 64) + "\n"
+		}
+		return out
+	}
+	if got := gauge(); got != "bastion=edge kind=certain reason=forbidden_call 1\n" {
+		t.Fatalf("the gauge says %q", got)
+	}
+
+	// The names that made a handshake, as the rule of the missing one asks for them.
+	if err := bastionmain.NewContacts(bastionmain.ContactOptions{DB: r.db}).Record(ctx, bastionmain.Recognition{
+		Bastion: "edge", BastionID: reg.ID, Replica: "edge-0", Interface: iface.InterfaceVersion,
+	}, bastionmain.Report{UserAgent: "quader-bastion/0.1.0"}); err != nil {
+		t.Fatal(err)
+	}
+	if known, err := bastionmain.ReplicasKnown(r.db)(ctx, reg.ID, []string{"edge-0", "edge-1"}); err != nil || !slices.Equal(known, []string{"edge-0"}) {
+		t.Fatalf("the known replicas = %v, %v", known, err)
+	}
+
 	// One event an hour, whichever replica adds.
 	e.exec(`UPDATE bastion_sign SET event_at = event_at - interval '61 minutes', event_count = 5`)
 	raise(cases(bastionmain.SignForbiddenCall, 4, 0))
@@ -97,6 +136,9 @@ func TestR_BAS_9350_ASignIsOneRowWithItsEvents(t *testing.T) {
 	}
 	if n := e.number(`SELECT count(*) FROM audit_event WHERE action = 'bastion.sign.closed' AND actor_name = 'alice'`); n != 1 {
 		t.Fatal("the acknowledgement does not name the administrator")
+	}
+	if got := gauge(); got != "" {
+		t.Fatalf("the gauge says %q of a closed sign", got)
 	}
 	raise(cases(bastionmain.SignForbiddenCall, 1, time.Minute))
 	events("bastion.sign.opened", 1)

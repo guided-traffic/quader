@@ -391,6 +391,13 @@ func (a *App) bastionWatch() *bastionmain.Watch {
 	return a.bastionWatcher
 }
 
+// registerBastionSignGauge adds quader_bastion_sign_open to the gauges read from PostgreSQL on every replica with the main pool.
+func (a *App) registerBastionSignGauge() {
+	if db := a.database(); db != nil {
+		a.tele.metrics.DBGauges().Add(bastionmain.NewSigns(db, a.auditRecorder()).GaugeSource())
+	}
+}
+
 // bastionTokenPresented hands a Bastion token that an ordinary request presented as its credential to the watch (R-BAS-9350). It leaves
 // out what a Bastion with a wrong address or route sends: a call below the interface's paths at an endpoint or a role that does not serve
 // them, and a path no route claims. The credential of a check is judged by the check itself.
