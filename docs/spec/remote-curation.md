@@ -451,8 +451,11 @@ it bounds every counter at zero from below and every bulk's bounds at one.
 - **Limits:** at most `proxy.delivery.max_rules` (50,000 by default,
   [Q-CUR-207](#q-cur-207--max_rules-50000-a-packages-version-rules-a-sorted-slice-the-store-compiles-only-what-can-decide-the-subject))
   rules per repository, of which at most 100 sections (the bound of a pattern list, R-REPO-005); beyond it `422 too_many_rules`.
-- **Propagation.** Every write records the change area `repository` in its transaction (R-ARCH-018), as a write of a virtual
-  repository's member rows does; every replica's snapshot of the repository then holds its compiled rule set: a map of names to the
+- **Propagation.** Every write records a change of the area `repo_config` in its transaction (R-ARCH-018), as a write of a virtual
+  repository's member rows does. Its payload names the configuration version, read under the row's lock, which a rule's write leaves:
+  the remote's client, upstream tokens and search copies stay, and no download that is building a client is refused
+  ([formats/nuget.md](formats/nuget.md) Q-NUGET-94). The snapshot is read again at each application, whatever the version says. Every
+  replica's snapshot of the repository then holds its compiled rule set: a map of names to the
   package rule and the version rules (a sorted slice per package), and the section patterns compiled by the matcher. A replica decides
   on its snapshot until it is rebuilt (H-132, [../security/repository-model.md](../security/repository-model.md)). Memory, measured
   once on 2026-11-25 with names of 30 characters (not a test): about 130 bytes a package rule (99 of the set, 31 of the name) and
@@ -485,7 +488,8 @@ Acceptance criteria:
 - Integration (area `repository`, `TestR_CUR_006_…`, about 2 s): create, replace and remove a rule; `422` for a name npm refuses, a range,
   a 101st section; the rule takes effect on a second replica of the test stack within the snapshot's bound; a write that adds a block
   records `repository.narrowed` with the part `rules`; a restore's replay of that entry (the replay unit of R-REPO-061) adds the block to a
-  rule set restored without it.
+  rule set restored without it. The change that a write, a removal, a switch and "allow what is stored" announce names the
+  configuration version, which none of them moves.
 
 ### R-CUR-007 · The upstream catalogue: a port of the format contract
 Priority: **P1** · Covers: ART-044

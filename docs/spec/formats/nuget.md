@@ -6369,9 +6369,10 @@ remote's creation, the other two after 1.0 s, and after the claim only the first
 | (c) The poll skips a change the replica already applied from Valkey | Deduplicate by epoch | No payload change | A lost, early or forged message would then suppress the change; R-ARCH-018 step 4 excludes it |
 | (d) No area for the cache: the versioned key and the period alone | No eviction at all | Simplest | The copies of an older configuration and of a deleted remote stay up to `remote_result_ttl` (at most one hour) in the 8 MiB budget |
 
-**Choice:** (a). A payload without a version is the one an older replica writes during a rolling upgrade
-([ha-and-helm.md](../ha-and-helm.md) R-HA-020), and an unreadable payload still flushes the whole cache. The version is the
-row's `config_version` after the write: a create writes 1, an update and the mark for deletion raise it.
+**Choice:** (a). A payload without a version drops every copy of the repository, because it does not say which version it left; no
+writer of the product sends one. An unreadable payload flushes the whole cache. The version is the row's `config_version` after the
+write: a create writes 1, an update and the mark for deletion raise it, and a write of a delivery rule leaves it and sends the one
+it found, so it drops no copy ([remote-curation.md](../remote-curation.md) R-CUR-006).
 
 **Rationale:** the key was chosen self-validating so that change messages only evict early; the cache did not use that and
 paid for every change twice on every replica, and the fill rule, which protects caches filled from PostgreSQL, kept answers

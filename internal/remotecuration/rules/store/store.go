@@ -278,7 +278,7 @@ func (s *Store) PutTx(ctx context.Context, tx meta.Tx, t Target, c Caller, in In
 			return err
 		}
 		// The revision's row lock orders the writes of one repository's rules: the limits below count under it.
-		rev, err := qs.DeliveryRulesRaiseRevision(ctx, t.ID)
+		locked, err := qs.DeliveryRulesRaiseRevision(ctx, t.ID)
 		if err != nil {
 			return err
 		}
@@ -339,7 +339,7 @@ func (s *Store) PutTx(ctx context.Context, tx meta.Tx, t Target, c Caller, in In
 				return err
 			}
 		}
-		if err := s.changed(ctx, tx, t); err != nil {
+		if err := s.changed(ctx, tx, t, locked.ConfigVersion); err != nil {
 			return err
 		}
 		rows, err := qs.DeliveryRuleGet(ctx, q.DeliveryRuleGetParams{RepoID: t.ID, ID: id})
@@ -349,7 +349,7 @@ func (s *Store) PutTx(ctx context.Context, tx meta.Tx, t Target, c Caller, in In
 		if len(rows) == 0 {
 			return errors.New("rules: the rule written is not there")
 		}
-		out = Written{Stored: storedOf(rows[0]), Created: previous == "", Revision: rev}
+		out = Written{Stored: storedOf(rows[0]), Created: previous == "", Revision: locked.DeliveryRulesRevision}
 		return nil
 	}()
 	return out, err
@@ -390,7 +390,8 @@ func (s *Store) DeleteTx(ctx context.Context, tx meta.Tx, t Target, c Caller, id
 		if err != nil {
 			return err
 		}
-		if _, err := qs.DeliveryRulesRaiseRevision(ctx, t.ID); err != nil {
+		locked, err := qs.DeliveryRulesRaiseRevision(ctx, t.ID)
+		if err != nil {
 			return err
 		}
 		rows, err := qs.DeliveryRuleDelete(ctx, q.DeliveryRuleDeleteParams{RepoID: t.ID, ID: id})
@@ -421,7 +422,7 @@ func (s *Store) DeleteTx(ctx context.Context, tx meta.Tx, t Target, c Caller, id
 				return err
 			}
 		}
-		return s.changed(ctx, tx, t)
+		return s.changed(ctx, tx, t, locked.ConfigVersion)
 	}()
 }
 
@@ -496,9 +497,12 @@ func uuidText(valid bool, s string) string {
 	return s
 }
 
-// changed tells every replica that the repository's snapshot entry changed (R-CUR-006 "Propagation") and runs the change hook.
-func (s *Store) changed(ctx context.Context, tx meta.Tx, t Target) error {
-	payload := map[string]any{"id": strconv.FormatInt(t.ID, 10), "key": t.Name.String(), "op": "updated"}
+// changed tells every replica that the repository's snapshot entry changed (R-CUR-006 "Propagation") and runs the change hook. version
+// is the configuration version that the statement which raised the rules' revision returned, read under the row's lock: a rule leaves
+// it, so what a replica keeps by it (the remote's client, tokens and search copies) stays, and the snapshot with the rules is read
+// again whatever the version says.
+func (s *Store) changed(ctx context.Context, tx meta.Tx, t Target, version int64) error {
+	payload := map[string]any{"id": strconv.FormatInt(t.ID, 10), "key": t.Name.String(), "op": "updated", "version": version}
 	if err := s.o.Notifier.Notify(tx, cluster.AreaRepoConfig, 1, payload); err != nil {
 		return err
 	}

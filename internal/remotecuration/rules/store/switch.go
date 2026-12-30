@@ -217,7 +217,7 @@ func (s *Store) SwitchTx(ctx context.Context, tx meta.Tx, t Target, c Caller, in
 		out.Removed = []Stored{}
 	}
 	if len(w.events) > 0 {
-		if err := s.applied(ctx, tx, qs, t, c, &w, r); err != nil {
+		if err := s.applied(ctx, tx, qs, t, locked.ConfigVersion, c, &w, r); err != nil {
 			return Switched{}, err
 		}
 	}
@@ -348,8 +348,11 @@ func (w *switchWrite) wrote(r rules.Rule, previous rc.Effect, previousRange rc.R
 }
 
 // applied records what a switch changed: the rules' events in batches, one repository.narrowed with every block added and allow
-// removed, the examination rows of the package's versions it comes to deliver (R-CUR-016), and the change of the area repo_config.
-func (s *Store) applied(ctx context.Context, tx meta.Tx, qs *q.Queries, t Target, c Caller, w *switchWrite, r rules.Rule) error {
+// removed, the examination rows of the package's versions it comes to deliver (R-CUR-016), and the change of the area repo_config with
+// the configuration version the row's lock holds (changed).
+func (s *Store) applied(
+	ctx context.Context, tx meta.Tx, qs *q.Queries, t Target, version int64, c Caller, w *switchWrite, r rules.Rule,
+) error {
 	if err := audit.RecordAllTx(ctx, s.o.Recorder, tx, w.events); err != nil {
 		return err
 	}
@@ -363,7 +366,7 @@ func (s *Store) applied(ctx context.Context, tx meta.Tx, qs *q.Queries, t Target
 			return err
 		}
 	}
-	return s.changed(ctx, tx, t)
+	return s.changed(ctx, tx, t, version)
 }
 
 // allowStoredBatch is the most names one insert of allow-stored carries.
@@ -424,7 +427,7 @@ func (s *Store) AllowStoredTx(ctx context.Context, tx meta.Tx, t Target, c Calle
 	if err := audit.RecordAllTx(ctx, s.o.Recorder, tx, events); err != nil {
 		return 0, 0, err
 	}
-	if err := s.changed(ctx, tx, t); err != nil {
+	if err := s.changed(ctx, tx, t, locked.ConfigVersion); err != nil {
 		return 0, 0, err
 	}
 	return len(names), locked.DeliveryRulesRevision, nil

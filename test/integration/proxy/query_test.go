@@ -503,49 +503,65 @@ func TestR_REPO_033_QueryNeverSendsTheCredentialToAHostTheRemoteDoesNotSendItTo(
 	})
 }
 
+// pollNow runs the replica's change-log poll and waits for it: a replica whose own poll is far away applies a change a second time when
+// the test asks (R-ARCH-018).
+func pollNow(t *testing.T, r *replica) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := r.changes.PollNow(ctx); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestR_ARCH_013_AChangeOfTheRepositoryFlushesItsCopies: a change whose payload does not say which configuration version it left drops
+// every copy of the repository, at the writer and again with the poll, and none of another repository (Q-NUGET-94).
 func TestR_ARCH_013_AChangeOfTheRepositoryFlushesItsCopies(t *testing.T) {
 	e := newEnv(t)
 	up := e.upstream()
 	s := serveSearch(up, `{}`, 0)
 	rem := e.remote("q-flush", up)
 	other := e.remote("q-keep", up)
-	r := e.newReplica("a", replicaOpts{valkey: vkUnreachable})
-	for _, rr := range []proxy.Remote{rem, other} {
-		if _, err := r.query(rr, "search", url.Values{"q": {"x"}}, time.Hour); err != nil {
-			t.Fatal(err)
+	// The poll runs only when the test asks for it, so the order of the two applications is the test's.
+	r := e.newReplica("a", replicaOpts{valkey: vkUnreachable, poll: time.Hour})
+	search := func(t *testing.T, rr proxy.Remote, cached bool) {
+		t.Helper()
+		if got, err := r.query(rr, "search", url.Values{"q": {"x"}}, time.Hour); err != nil || got.Cached != cached {
+			t.Fatalf("%s: %+v %v, want cached = %v", rr.Repo.Name, got, err, cached)
 		}
 	}
 	entries := func() float64 { return r.metric("quader_cache_entries", "cache", proxy.CacheQueryResults) }
+	search(t, rem, false)
+	search(t, other, false)
 	if entries() != 2 {
 		t.Fatalf("entries = %v", entries())
 	}
-	// A payload without a version, as an older replica writes it during a rolling upgrade, drops
-	// every copy of the repository (Q-NUGET-94).
 	err := r.db.InTx(context.Background(), func(tx meta.Tx) error {
 		return r.changes.Notify(tx, cluster.AreaRepoConfig, 1, map[string]string{"id": fmt.Sprint(rem.ID()), "key": "q-flush", "op": "update"})
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "the change to drop the repository's copy", slotsBound, func() bool { return entries() == 1 })
+	// The writer has applied its change when InTx returns.
+	if entries() != 1 {
+		t.Fatalf("entries after the writer's application = %v, want the other repository's alone", entries())
+	}
 	before := s.count()
-	if got, err := r.query(rem, "search", url.Values{"q": {"x"}}, time.Hour); err != nil || got.Cached {
-		t.Fatalf("a copy survived the change: %+v %v", got, err)
+	search(t, rem, false)
+	pollNow(t, r)
+	if entries() != 1 {
+		t.Fatalf("entries after the poll's application = %v, want the other repository's alone", entries())
 	}
-	if got, err := r.query(other, "search", url.Values{"q": {"x"}}, time.Hour); err != nil || !got.Cached {
-		t.Fatalf("the copy of another repository was dropped: %+v %v", got, err)
-	}
-	if s.count() != before+1 {
-		t.Fatalf("requests = %d, want %d", s.count(), before+1)
+	search(t, rem, false)
+	search(t, other, true)
+	if s.count() != before+2 {
+		t.Fatalf("requests = %d, want %d", s.count(), before+2)
 	}
 
 	t.Run("a new configuration version is another key", func(t *testing.T) {
 		e := e.at(t)
 		e.exec("UPDATE repositories SET config_version = config_version + 1 WHERE key = 'q-flush'")
-		next := e.lookup("q-flush")
-		if got, err := r.query(next, "search", url.Values{"q": {"x"}}, time.Hour); err != nil || got.Cached {
-			t.Fatalf("%+v %v", got, err)
-		}
+		search(t, e.lookup("q-flush"), false)
 	})
 }
 
@@ -598,14 +614,6 @@ func TestR_ARCH_013_ACopyOfTheCurrentConfigurationOutlivesTheChange(t *testing.T
 		announce(next, "updated")
 		return next
 	}
-	poll := func() {
-		t.Helper()
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		if err := r.changes.PollNow(ctx); err != nil {
-			t.Fatal(err)
-		}
-	}
 
 	var next proxy.Remote
 	t.Run("the poll's second application of the creation keeps the copy fetched after the first", func(t *testing.T) {
@@ -618,7 +626,7 @@ func TestR_ARCH_013_ACopyOfTheCurrentConfigurationOutlivesTheChange(t *testing.T
 			t.Fatalf("the first query: %+v %v", got, err)
 		}
 		before := s.count()
-		poll()
+		pollNow(t, r)
 		if got, err := r.query(created, "search", x, time.Hour); err != nil || !got.Cached {
 			t.Fatalf("the poll's application of the creation dropped the copy: %+v %v", got, err)
 		}
@@ -635,7 +643,7 @@ func TestR_ARCH_013_ACopyOfTheCurrentConfigurationOutlivesTheChange(t *testing.T
 			t.Fatalf("the first query of the new version: %+v %v", got, err)
 		}
 		before := s.count()
-		poll()
+		pollNow(t, r)
 		if got, err := r.query(next, "search", x, time.Hour); err != nil || !got.Cached {
 			t.Fatalf("the poll's application of the update dropped the copy fetched under the version it produced: %+v %v", got, err)
 		}
@@ -651,7 +659,7 @@ func TestR_ARCH_013_ACopyOfTheCurrentConfigurationOutlivesTheChange(t *testing.T
 		}()
 		waitFor(t, "the fill to reach the upstream", slotsBound, func() bool { return slow.Load() == 1 })
 		update(other.Repo.Name.Key)
-		poll()
+		pollNow(t, r)
 		release()
 		if err := <-done; err != nil {
 			t.Fatal(err)

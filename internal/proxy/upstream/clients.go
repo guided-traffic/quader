@@ -166,10 +166,12 @@ func New(o Options) (*Clients, error) {
 			// reached on this replica (Q-REPO-8400): the clients kept go, and the builds in
 			// flight are marked first, so that none of them is kept afterwards (keep). A
 			// replica applies a change twice, at once and again with the change-log poll
-			// (R-ARCH-018), so only the versions below the one the change produced go, and a
-			// client built after the first application survives the second (Q-NUGET-94).
-			// A deletion and a payload without a version drop every client of the
-			// repository; an unreadable payload flushes the cache (OnFlush).
+			// (R-ARCH-018), so only the versions below the one the change names go, and a
+			// client built after the first application survives the second (Q-NUGET-94). The
+			// change of a delivery rule names the version it found: no client goes, and no
+			// build of the stored version is refused. A deletion, and a payload that does not
+			// say which version it left, drop every client of the repository; an unreadable
+			// payload flushes the cache (OnFlush).
 			id, older, ok := repository.ChangeEviction(payload)
 			if !ok {
 				cc.Flush(cache.ReasonChange)

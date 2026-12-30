@@ -228,6 +228,61 @@ func TestR_CUR_025_AChangeToOnlyAllowedKeepsTheStoredPackagesOnRequest(t *testin
 	})
 }
 
+// TestR_CUR_006_ARulesChangeNamesTheConfigurationVersion: a write of the rules leaves the repository's configuration version, and the
+// change it announces names that version, so a replica keeps the remote's client, tokens and search copies and refuses no download that
+// is building one (repositories-and-proxy.md R-REPO-033). Each write is one of the four that announce a change; data: rule rows and
+// one package row.
+func TestR_CUR_006_ARulesChangeNamesTheConfigurationVersion(t *testing.T) {
+	e := newRulesEnv(t)
+	r := e.st.Start(t, testenv.ReplicaOptions{Name: "web1", Env: []string{"QUADER_API_RATE_LIMITS_ENABLED=false"}})
+	admin := e.tok["admin"]
+	e.st.Exec(`INSERT INTO packages (repo_id, name, display_name) SELECT id, 'express', 'express' FROM repositories WHERE key = 'npm-remote'`)
+	// A version above the first, so that no default passes for it.
+	e.st.Exec(`UPDATE repositories SET config_version = 7 WHERE key = 'npm-remote'`)
+	changes := func() int64 { return e.st.Number(`SELECT count(*) FROM cluster_change WHERE area = 'repo_config'`) }
+	rule := ""
+	for _, c := range []struct {
+		name  string
+		write func(t *testing.T, st *testenv.Stack)
+	}{
+		{"a rule written", func(_ *testing.T, st *testenv.Stack) {
+			rule = st.MustPutDeliveryRule(r, admin, rulesRemote, testenv.PackageRule("left-pad", "block"))
+		}},
+		{"a rule deleted", func(t *testing.T, st *testenv.Stack) {
+			if a := st.Do(r, http.MethodDelete, rulesPath(rulesRemote)+"/"+rule, admin, nil); a.Status != http.StatusNoContent {
+				t.Fatalf("%d %s", a.Status, a.Body)
+			}
+		}},
+		{"a switch", func(t *testing.T, st *testenv.Stack) {
+			if a := st.Do(r, http.MethodPost, rulesPath(rulesRemote)+"/switch", admin, switchBody("left-pad", "1.3.0", false)); a.Status != http.StatusOK {
+				t.Fatalf("%d %s", a.Status, a.Body)
+			}
+		}},
+		{"allow what is stored", func(t *testing.T, st *testenv.Stack) {
+			a := st.Do(r, http.MethodPost, rulesPath(rulesRemote)+"/allow-stored", admin, nil)
+			if a.Status != http.StatusOK || a.JSON(t)["created"] != float64(1) {
+				t.Fatalf("%d %s", a.Status, a.Body)
+			}
+		}},
+	} {
+		t.Run("R-CUR-006 "+c.name, func(t *testing.T) {
+			e := e.at(t)
+			before := changes()
+			c.write(t, e.st)
+			if n := changes() - before; n != 1 {
+				t.Fatalf("%d changes of repo_config announced, want 1", n)
+			}
+			if v := e.st.Number(`SELECT config_version FROM repositories WHERE key = 'npm-remote'`); v != 7 {
+				t.Errorf("the write moved the configuration version to %d", v)
+			}
+			if v := e.st.Number(`SELECT COALESCE((payload->'p'->>'version')::bigint, 0) FROM cluster_change
+				WHERE area = 'repo_config' ORDER BY epoch DESC LIMIT 1`); v != 7 {
+				t.Errorf("the change names the configuration version %d (0 is none), want 7", v)
+			}
+		})
+	}
+}
+
 func events(e *rulesEnv, action string) int64 {
 	return e.st.Number(`SELECT count(*) FROM audit_event WHERE action = $1 AND repository = $2`, action, rulesRemote)
 }

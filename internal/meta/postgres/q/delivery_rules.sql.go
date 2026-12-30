@@ -760,27 +760,34 @@ const deliveryRulesRaiseRevision = `-- name: DeliveryRulesRaiseRevision :one
 UPDATE repositories
    SET delivery_rules_revision = delivery_rules_revision + 1
  WHERE id = $1::bigint
-RETURNING delivery_rules_revision
+RETURNING delivery_rules_revision, config_version
 `
 
+type DeliveryRulesRaiseRevisionRow struct {
+	DeliveryRulesRevision int64
+	ConfigVersion         int64
+}
+
 // Raises the revision of the repository's rule set in the writing transaction (R-CUR-006) and returns it; the row lock orders the
-// writes of one repository's rules.
-func (q *Queries) DeliveryRulesRaiseRevision(ctx context.Context, repoID int64) (int64, error) {
+// writes of one repository's rules. It leaves the configuration version, which it returns too: the change the writer announces names
+// the version as it stands under the lock.
+func (q *Queries) DeliveryRulesRaiseRevision(ctx context.Context, repoID int64) (DeliveryRulesRaiseRevisionRow, error) {
 	row := q.db.QueryRow(ctx, deliveryRulesRaiseRevision, repoID)
-	var delivery_rules_revision int64
-	err := row.Scan(&delivery_rules_revision)
-	return delivery_rules_revision, err
+	var i DeliveryRulesRaiseRevisionRow
+	err := row.Scan(&i.DeliveryRulesRevision, &i.ConfigVersion)
+	return i, err
 }
 
 const deliveryRulesRaiseRevisionMode = `-- name: DeliveryRulesRaiseRevisionMode :one
 UPDATE repositories
    SET delivery_rules_revision = delivery_rules_revision + 1
  WHERE id = $1::bigint
-RETURNING delivery_rules_revision, COALESCE(config -> 'remote' -> 'delivery' ->> 'mode', '')::text AS mode
+RETURNING delivery_rules_revision, config_version, COALESCE(config -> 'remote' -> 'delivery' ->> 'mode', '')::text AS mode
 `
 
 type DeliveryRulesRaiseRevisionModeRow struct {
 	DeliveryRulesRevision int64
+	ConfigVersion         int64
 	Mode                  string
 }
 
@@ -789,7 +796,7 @@ type DeliveryRulesRaiseRevisionModeRow struct {
 func (q *Queries) DeliveryRulesRaiseRevisionMode(ctx context.Context, repoID int64) (DeliveryRulesRaiseRevisionModeRow, error) {
 	row := q.db.QueryRow(ctx, deliveryRulesRaiseRevisionMode, repoID)
 	var i DeliveryRulesRaiseRevisionModeRow
-	err := row.Scan(&i.DeliveryRulesRevision, &i.Mode)
+	err := row.Scan(&i.DeliveryRulesRevision, &i.ConfigVersion, &i.Mode)
 	return i, err
 }
 

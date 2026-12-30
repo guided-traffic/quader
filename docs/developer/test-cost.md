@@ -10408,3 +10408,14 @@ Measured on the development machine (`darwin/arm64`) with other work beside it [
 | Unit, `internal/auth/token` | the end of the batches | under 0.01 s | none | none measurable |
 
 No client and no end-to-end case. With 25 formats the same: no format has a token of its own.
+
+## 585. What the version in a rule's change adds (SRF-PROXYFLUSHTEST-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) with other work beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `repository` | the change that a rule written, a rule deleted, a switch and "allow what is stored" announce names the configuration version | 0.2 s, 0.9 s with the replica's start | rule rows and one package row | 1 s |
+| Integration, `proxy` | the two applications of a change that names no version, in the test's order; it waits for no poll | 0.4 s | three answers of a few bytes | none measurable |
+
+No client and no end-to-end case. With 25 formats the same: the rules' writer is one for every format.

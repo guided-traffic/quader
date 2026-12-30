@@ -979,8 +979,10 @@ func (s *Service) document(ctx context.Context, qs *q.Queries, row q.Repository,
 }
 
 // changePayload is the payload of a repo_config change: the repository id and the
-// config_version the write left, never a grant (R-REPO-008). A cache keyed by the
-// version drops only the entries of older versions (Q-NUGET-94).
+// config_version the write left, never a grant (R-REPO-008). A write that leaves the
+// version, as one of a delivery rule does, sends the version it found. A cache keyed by
+// the version drops only the entries of older versions (Q-NUGET-94); the version says
+// which of them are gone, never that nothing changed.
 type changePayload struct {
 	ID      string `json:"id"`
 	Key     string `json:"key"`
@@ -1001,8 +1003,9 @@ const (
 // versions the change has made gone. A replica applies every change twice, at once and again
 // with the change-log poll (R-ARCH-018), so an entry of the version the change produced must
 // survive both. older reports true for the versions below the one the change left; for every
-// version on a deletion and on a payload without a version (an older replica's). ok is false
-// for a payload that names no repository, which the cache answers by flushing (Q-NUGET-94).
+// version on a deletion, and on a payload without a version, which does not say which version
+// it left. ok is false for a payload that names no repository, which the cache answers by
+// flushing (Q-NUGET-94).
 func ChangeEviction(payload json.RawMessage) (id int64, older func(version int64) bool, ok bool) {
 	var p changePayload
 	if json.Unmarshal(payload, &p) != nil {

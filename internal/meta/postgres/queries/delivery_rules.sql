@@ -120,11 +120,12 @@ SELECT count(*)::bigint AS rules, (count(*) FILTER (WHERE kind = 'section'))::bi
 
 -- name: DeliveryRulesRaiseRevision :one
 -- Raises the revision of the repository's rule set in the writing transaction (R-CUR-006) and returns it; the row lock orders the
--- writes of one repository's rules.
+-- writes of one repository's rules. It leaves the configuration version, which it returns too: the change the writer announces names
+-- the version as it stands under the lock.
 UPDATE repositories
    SET delivery_rules_revision = delivery_rules_revision + 1
  WHERE id = sqlc.arg(repo_id)::bigint
-RETURNING delivery_rules_revision;
+RETURNING delivery_rules_revision, config_version;
 
 -- name: DeliveryRulesRaiseRevisionMode :one
 -- DeliveryRulesRaiseRevision that also reads the repository's delivery mode under the row lock ('' is allExceptBlocked): a switch and
@@ -132,7 +133,7 @@ RETURNING delivery_rules_revision;
 UPDATE repositories
    SET delivery_rules_revision = delivery_rules_revision + 1
  WHERE id = sqlc.arg(repo_id)::bigint
-RETURNING delivery_rules_revision, COALESCE(config -> 'remote' -> 'delivery' ->> 'mode', '')::text AS mode;
+RETURNING delivery_rules_revision, config_version, COALESCE(config -> 'remote' -> 'delivery' ->> 'mode', '')::text AS mode;
 
 -- name: DeliveryRefusalCount :execrows
 -- Counts a client's refusals in the request entry of the subject (R-CUR-004 "Record", R-CUR-015): the open entry, else the entry

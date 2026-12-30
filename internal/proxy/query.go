@@ -105,10 +105,10 @@ type queryCall struct {
 // A replica applies a change of repo_config twice, at once and again with the change-log poll
 // (R-ARCH-018), and the key holds the configuration version a request read, so an entry is only
 // ever served under the configuration it was fetched with. A change therefore drops the entries
-// of the repository's versions below the one the change produced, which an entry fetched after
-// the first application survives at the second (Q-NUGET-94). A deletion, and a payload without a
-// version (an older replica's), drop every entry of the repository; an unreadable payload flushes
-// the cache.
+// of the repository's versions below the one the change names, which an entry fetched after
+// the first application survives at the second (Q-NUGET-94); the change of a delivery rule names
+// the version it found and drops none of them. A deletion, and a payload that does not say which
+// version it left, drop every entry of the repository; an unreadable payload flushes the cache.
 func (e *Engine) registerQueries() {
 	if e.o.Config.QueryCacheBytes <= 0 {
 		return
