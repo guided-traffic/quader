@@ -3093,9 +3093,10 @@ lives in [features/settings/storage/](../../web/src/app/features/settings/storag
 - Forms: the identity, token, settings and policy forms use plain signals with `TextField` and `SelectField` (Q-UI-20), the catalog forms plain signals with native controls (Q-UI-14); in both the server's field errors by JSON pointer carry the validation, and the client checks only what saves a round trip. Signal Forms with validators derived from the OpenAPI constraints are not used.
 - Browser-mode component tests and contract mocks. Of the Playwright tier, reflow at 320 CSS px, focus order across navigations, Firefox and WebKit, the client-setup journey with real `npm` and `dotnet` commands and the claim tester arrive with the screens and formats they need; the journeys of the M1 subset exist ([e2e.md](e2e.md#browser-journeys)).
 - Local runs on a Node.js other than `web/.nvmrc` work only while the version satisfies `engines`; `make versions-check` names a mismatch.
-- npm 11 prints `allow-scripts` warnings for the install scripts of `esbuild`, `lmdb`,
-  `msgpackr-extract` and `@parcel/watcher`. Build, test and lint pass without running them; if a
-  later npm turns the warning into an error, approve the scripts in the workspace configuration.
+- No package runs a script at its install ([web/.npmrc](../../web/.npmrc), `ignore-scripts`). `esbuild`, `lmdb`, `msgpackr-extract`,
+  `@parcel/watcher` and, on macOS, `fsevents` have one; build, test and lint use the finished binaries their platform packages bring. A tool
+  that needs its script fails the build and is then allowed by name
+  ([Q-ARCH-140640](../spec/architecture.md#q-arch-140640--no-package-of-the-web-workspace-runs-a-script-while-it-is-installed)).
 - Packages and client setup: the Owners and Builds tabs of the package page (P1), the native-exchange GitLab variant (R-NPM-022 is built, its variant in the dialog is not) and the Playwright journey with a real `npm install` (R-UI-016) are not built. The version combobox is a native input with a `datalist`, not an ARIA combobox.
 
 ## NuGet in the UI

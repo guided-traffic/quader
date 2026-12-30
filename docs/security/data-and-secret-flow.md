@@ -838,7 +838,7 @@ wait three minutes, revoke the old one) avoid it.
 
 Component: `<main checkout>/.dev/credentials/upstream-registries.env` and the copies [upstream-accounts.sh](../../deploy/dev/upstream-accounts.sh)
 writes, `.dev/ui-dev/upstream-accounts/docker-hub/` and `.dev/upstream-accounts/docker-hub/` (Q-ARCH-1066). Subject: every process that
-runs as the owner's user on his development machine: builds, tests, the install scripts of the web workspace's packages, editor
+runs as the owner's user on his development machine: builds, tests, the web workspace's packages, which run in them, editor
 extensions, and a backup of the home directory that does not exclude the checkout. Live while the file holds an account; dormant with the
 placeholder. The modes `0600` and `0700` keep other users of the machine out, not the owner's own processes, and the copies sit beside the
 source until `make ui-dev-down PURGE=1` or `make dev-down`. What makes it real: code that runs as that user and reads files, such as a

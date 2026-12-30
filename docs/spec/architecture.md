@@ -23406,6 +23406,25 @@ component that uses it: they show the user of the changed function, not the func
 every other reason takes, so the budget holds. The report names the near screens it leaves out and the gate does not fail for them: the author
 decides from a list.
 
+### Q-ARCH-140640 · No package of the web workspace runs a script while it is installed
+
+Status: **Decided by the development agent on 2026-12-30** — it stands until the owner objects. Built: [web/.npmrc](../../web/.npmrc). Test:
+`TestTheWebWorkspaceRunsNoInstallScripts` (unit, `internal/tools/ciworkflows`).
+
+Context: five packages of `web/package-lock.json` have an install script (`esbuild`, `lmdb`, `msgpackr-extract`, `@parcel/watcher` and, on
+macOS alone, `fsevents`), all tools of the build. The install of the release tooling runs none
+([Q-ARCH-1683](#q-arch-1683--the-release-tooling-is-installed-without-install-scripts)); those of `web/`, in CI, in the image build and on a
+workstation, ran whatever a version of a package brought.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `ignore-scripts=true` in `web/.npmrc` (chosen) | One line holds for every install of the folder; the tools have their finished binaries as packages of their platform | npm also leaves out `pre` and `post` scripts around the workspace's own, which has none |
+| (b) A list of allowed packages | The scripts keep running | It runs four scripts nothing needs, and each new version wants a look |
+| (c) `--ignore-scripts` at each call | No file | Every new call can forget it |
+
+**Choice:** (a). A tool that one day needs its script fails the build, which names it; then that one package is allowed by name. A package's code
+still runs in the build and the tests that use it.
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation

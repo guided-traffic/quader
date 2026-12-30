@@ -2,7 +2,9 @@ package ciworkflows
 
 import (
 	"bufio"
+	"encoding/json"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -108,6 +110,52 @@ func TestAJobWithTheAppsTokenRunsNoInstallScripts(t *testing.T) {
 	for _, line := range lines {
 		if !strings.Contains(line, " --ignore-scripts") {
 			t.Errorf("make test-release-tooling: %q runs the packages' install scripts; the release installs without them", line)
+		}
+	}
+}
+
+// No package of the web workspace runs a script at its install (Q-ARCH-140640): web/.npmrc says so to every npm of the folder, on a
+// workstation, in CI and in the image build, whose context holds the file. npm then leaves out the pre and post scripts of the
+// workspace's own scripts too, so it has none.
+func TestTheWebWorkspaceRunsNoInstallScripts(t *testing.T) {
+	t.Parallel()
+	if npmrc := readRepoFile(t, "web/.npmrc"); !slices.Contains(strings.Split(npmrc, "\n"), "ignore-scripts=true") {
+		t.Error("web/.npmrc does not set ignore-scripts=true")
+	}
+	var manifest struct {
+		Scripts map[string]string `json:"scripts"`
+	}
+	if err := json.Unmarshal([]byte(readRepoFile(t, "web/package.json")), &manifest); err != nil {
+		t.Fatal(err)
+	}
+	if len(manifest.Scripts) == 0 {
+		t.Fatal("web/package.json has no scripts: this test checks nothing")
+	}
+	// The scripts npm runs by itself, at an install or around another script.
+	for _, name := range []string{"install", "prepare", "prepublish", "preprepare", "postprepare"} {
+		if _, has := manifest.Scripts[name]; has {
+			t.Errorf("web/package.json: npm no longer runs the script %q by itself", name)
+		}
+	}
+	for name := range manifest.Scripts {
+		for _, around := range []string{"pre" + name, "post" + name, "preinstall", "postinstall"} {
+			if _, has := manifest.Scripts[around]; has {
+				t.Errorf("web/package.json: npm no longer runs the script %q by itself", around)
+			}
+		}
+	}
+	_, stage, _ := strings.Cut(readRepoFile(t, "Containerfile"), " AS web\n")
+	stage, _, _ = strings.Cut(stage, "\nFROM ")
+	files, install := strings.Index(stage, "\nCOPY web/ web/\n"), strings.Index(stage, "npm ci")
+	if files < 0 || install < files {
+		t.Error("the Containerfile's stage web does not copy the whole folder web/ before its npm ci: web/.npmrc may be missing there")
+	}
+	for _, line := range strings.Split(readRepoFile(t, ".dockerignore"), "\n") {
+		pattern := strings.TrimPrefix(strings.Trim(strings.TrimSpace(line), "/"), "**/")
+		for _, part := range []string{"web", "web/.npmrc", ".npmrc"} {
+			if out, err := path.Match(pattern, part); err != nil || out {
+				t.Errorf(".dockerignore: %q leaves web/.npmrc out of the image build (%v)", line, err)
+			}
 		}
 	}
 }

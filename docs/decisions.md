@@ -18566,10 +18566,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-535 questions on [spec/architecture.md](spec/architecture.md).
+536 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 535 questions</summary>
+<summary>Q-ARCH: 536 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19108,6 +19108,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-140600](spec/architecture.md#q-arch-140600--a-read-decision-is-asked-by-what-it-names) | A read decision is asked by what it names | Decided by the development agent on 2026-12-30 | (a). | — |
 | [Q-ARCH-140610](spec/architecture.md#q-arch-140610--at-the-serve-point-a-download-is-what-is-served) | At the serve point a download is what is served | Decided by the development agent on 2026-12-30 | (a). | — |
 | [Q-ARCH-140630](spec/architecture.md#q-arch-140630--past-the-budget-a-landing-renders-the-screens-made-to-show-what-changed-first) | Past the budget a landing renders the screens made to show what changed first | Decided by the development agent on 2026-12-30 | (a) First the screens whose walk names a mark of what changed, or whose ID holds the changed file's words, one of each reason in turn | — |
+| [Q-ARCH-140640](spec/architecture.md#q-arch-140640--no-package-of-the-web-workspace-runs-a-script-while-it-is-installed) | No package of the web workspace runs a script while it is installed | Decided by the development agent on 2026-12-30 | (a) `ignore-scripts=true` in `web/.npmrc` | — |
 
 </details>
 

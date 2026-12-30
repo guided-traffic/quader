@@ -10361,3 +10361,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Web, `node:test`, `render-selection.test.mjs` | nine cases: the order of the near screens, the marks that count, the turns, the room for every reason, the report and its file | 0.03 s together, the whole file 0.4 s | the fixture app in memory, a few kilobytes | none measurable |
 
 The gate renders no longer than before: the budget stays at 20 minutes. With 25 formats the same.
+
+## 581. What the check of the web workspace's install scripts adds (SRF-NPMALLOWSCRIPTS-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/tools/ciworkflows` | `TestTheWebWorkspaceRunsNoInstallScripts` reads four files of the tree | under 0.01 s | none | none measurable |
+
+With 25 formats the same.
