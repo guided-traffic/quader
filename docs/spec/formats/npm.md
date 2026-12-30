@@ -2276,7 +2276,8 @@ are [Q-NPM-99](#q-npm-99--a-search-matches-word-prefixes-and-scores-the-exact-na
 
 - `size` defaults to 20, maximum 250 (a larger one is cut to 250, one below 1 is 1, an unreadable one is the default); `from` defaults to 0, and
   a `from` beyond 5,000 answers an empty page with the total (Q-NPM-100); `quality`, `popularity` and `maintenance` are accepted and
-  ignored. `links.npm` is the package's page in the project of the repository that supplied the hit, on the web interface's origin
+  ignored. `links.npm` is the package's page in the project of the repository that supplied the hit, on an endpoint with
+  `exposure: rules` in the project of the addressed repository for every hit ([endpoints.md](../endpoints.md) R-EP-018), on the web interface's origin
   (a further endpoint's `ui_base_url`, `server.base_url` by default, a Bastion's own host for its forward;
   [Q-NPM-116](#q-npm-116--a-search-links-a-package-at-its-page-of-the-web-interface)); an endpoint whose `ui_base_url` is empty
   leaves `npm` out, and `links` is `{}` ([endpoints.md](../endpoints.md) Q-EP-113).
@@ -2299,7 +2300,7 @@ are [Q-NPM-99](#q-npm-99--a-search-matches-word-prefixes-and-scores-the-exact-na
   ([Q-NPM-114](#q-npm-114--a-search-answers-a-hidden-latest-with-the-newest-visible-version-read-at-search-time)). Searching the upstream is the upstream catalogue's, a surface of the management API for
   a person, never this route ([remote-curation.md](../remote-curation.md) R-CUR-007). Virtual
   repositories search the members selected as in R-NPM-030, deduplicate by name in member order,
-  and rank by text relevance, returned as score.
+  and rank by text relevance, returned as score; the order of equal scores is Q-NPM-100's.
 - Permission: `read`, results filtered per name (R-AUTHZ-007), with the endpoint's exposure (R-NPM-048) and the claims, pin rules and
   patterns that keep that very name away from a member (R-NPM-033,
   [Q-CUR-2660](../remote-curation.md#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself)). Where these are decided in the format, a request reads at most 50,000
@@ -2319,7 +2320,8 @@ Acceptance criteria:
   words and `keywords:`.
 - `links.npm` of a search on the endpoint `customers` names `http://quader.test/ui/projects/it/packages/npm/@acme/sdk`, and a browser
   that follows it gets the page (integration `npm`, the subtest `R-NPM-037 R-EP-005 …` of `TestR_NPM_048_DocumentsOnAnEndpointWithRules`,
-  three requests); unit `TestR_NPM_037_TheAnswerIsWhatNpmAndPnpmRead`.
+  three requests); unit `TestR_NPM_037_TheAnswerIsWhatNpmAndPnpmRead`, and that a hit of a member of another project is linked in the
+  addressed repository's there, `TestR_EP_018_ASearchLinksNoProjectOfAMemberOnAnEndpointWithRules`.
 
 ### R-NPM-038 · Security audit endpoints
 Priority: **MVP** · Covers: PKG-NPM-049, PKG-NPM-059
@@ -5887,6 +5889,10 @@ exposure, a remote's delivery rules, patterns, claims and pin rules): those name
 | (b) Decide only the page's names and estimate the total | — | Any number of matches | A total and a page that disagree; pages that skip or repeat names a caller may not see |
 | (c) No bound | — | Never refused | One request reads every package of every member |
 
+**Amended 2026-12-30:** on an endpoint with `exposure: rules` the kept names are ordered by score and name, so the order of equal hits says
+nothing about the members ([endpoints.md](../endpoints.md) R-EP-018; unit
+`TestR_EP_018_ASearchOrdersEqualHitsByNameOnAnEndpointWithRules`).
+
 **Choice:** (a).
 **Rationale:** a page of a search is shown once and seldom followed past a few pages; an exact answer with a bound beats an estimate
 without one. The bound is [H-3531](#h-3531--a-search-whose-hits-are-decided-name-by-name-reads-at-most-50000-matches).
@@ -6204,6 +6210,10 @@ and on a further endpoint the host of an endpoint that serves no web interface.
 |---|---|---|
 | (a) The link builder's page, `LinkBuilder.Page("projects/<project>/packages/npm/<name>")` (chosen) | The page opens; the origin is the one rule of [endpoints.md](../endpoints.md) Q-EP-111 | A client on a further endpoint's network may not reach `server.base_url`: the endpoint's `ui_base_url` names another address or none ([endpoints.md](../endpoints.md) Q-EP-112) |
 | (b) No `links` member | Names nothing a client cannot open | npm prints the link, and pnpm reads the member |
+
+**Amended 2026-12-30:** on an endpoint with `exposure: rules` the project is the addressed repository's for every hit, as in the links of
+NuGet, Hex, Cargo and RubyGems: the project of the member that supplied a hit tells which member that was. A link left out for such hits
+alone would tell the same. The page opens where the addressed repository's project holds the package.
 
 **Choice:** (a). **Applied in the spec:** R-NPM-037. Code: `packageRoute` of [search.go](../../../internal/formats/npm/search.go).
 

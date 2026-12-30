@@ -429,7 +429,7 @@ flowchart TD
   W -- yes --> DB[store pages and counts<br/>OFFSET/LIMIT, count over]
   W -- no --> S[scan each member in resolution order<br/>1,000 a batch, 50,000 at most]
   S --> A[admits: view, delivery rules,<br/>read scope, patterns, KeepsPackage]
-  A -- latest visible --> D[each name from the first member,<br/>order score, member, name]
+  A -- latest visible --> D[each name from the first member,<br/>order score, member, name;<br/>with rules score, name]
   A -- latest hidden --> N[newestSeen: SearchVersions of the batch,<br/>highestText of the visible, textMatches]
   N --> D
   DB --> H[SearchHits of the page]
@@ -438,7 +438,9 @@ flowchart TD
 ```
 
 `renderSearch` links each hit at its page through `Links(rq).Page` (Q-NPM-116), below `/ui/` on the web interface's origin, and leaves
-`links.npm` out where `Page` answers `""`, on an endpoint whose `ui_base_url` is empty (spec endpoints.md Q-EP-113).
+`links.npm` out where `Page` answers `""`, on an endpoint whose `ui_base_url` is empty (spec endpoints.md Q-EP-113). The project is
+the member's that supplied the hit, on an endpoint with rules the addressed repository's (`hits`, R-EP-018); there hits of equal
+score are ordered by name alone (`order`).
 
 The columns are written where `latest` is written ([decisions.md](../decisions.md) ADR-488): `setTags` in
 [store.go](../../internal/formatdata/npm/store.go) ends with `setSearch` (the name, keywords and description of `latest` folded by

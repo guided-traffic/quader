@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/npm/name"
 	"github.com/guided-traffic/quader/internal/formats/npm/npmtest"
 	"github.com/guided-traffic/quader/internal/formats/npm/rows"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -225,6 +227,52 @@ func TestR_NPM_037_ALocalHitNamesItsPublisherToInternalCallersOnly(t *testing.T)
 		b, _ := json.Marshal(renderSearch(func(string) string { return "" }, got, 3, time.Now())) //nolint:errcheck // a struct of plain values
 		if !c.uploaders && strings.Count(string(b), `"maintainers":[]`) != 2 {
 			t.Errorf("npm reads maintainers on every hit: %s", b)
+		}
+	}
+}
+
+// TestR_EP_018_ASearchLinksNoProjectOfAMemberOnAnEndpointWithRules: on an endpoint with rules every hit of a search links its page in the
+// project of the addressed repository, whichever member supplied it, so no link tells which hit came from a member of another project; on
+// any other endpoint the link is the page in the member's project (Q-NPM-116). Unit, two hits in memory, microseconds.
+func TestR_EP_018_ASearchLinksNoProjectOfAMemberOnAnEndpointWithRules(t *testing.T) {
+	st := hitsStore{Store: npmtest.New(), local: rows.SearchHit{Name: "ui", Version: "1.0.0"}, remote: rows.SearchHit{Name: "left-pad", Version: "1.3.0"}}
+	for ruled, want := range map[bool][]string{
+		true:  {"projects/web/packages/npm/ui", "projects/web/packages/npm/left-pad"},
+		false: {"projects/web/packages/npm/ui", "projects/mirrors/packages/npm/left-pad"},
+	} {
+		rq := &formats.Request{Repo: &repository.Repository{Name: qname.Repo{Project: "web", Key: "npm-all"}, Class: formats.Virtual}, Endpoint: formats.EndpointFacts{Rules: ruled}}
+		s := &searchRun{rq: rq, st: st, members: []searchMember{
+			{ref: formats.RepoRef{ID: 1, Class: formats.Local, Name: qname.Repo{Project: "web", Key: "npm-local"}}},
+			{ref: formats.RepoRef{ID: 2, Class: formats.Remote, Name: qname.Repo{Project: "mirrors", Key: "npmjs"}}, remote: true},
+		}}
+		hits, err := s.hits(t.Context(), []candidate{{name: "ui", version: "1.0.0"}, {member: 1, name: "left-pad", version: "1.3.0"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, o := range renderSearch(func(route string) string { return route }, hits, len(hits), time.Now()).Objects {
+			got = append(got, o.Package.Links["npm"])
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("with rules %v: the hits link %q, want %q", ruled, got, want)
+		}
+	}
+}
+
+// TestR_EP_018_ASearchOrdersEqualHitsByNameOnAnEndpointWithRules: on an endpoint with rules the names of one score stand from A to Z,
+// whichever member supplied them; on any other endpoint they stand in the order of the members (Q-NPM-100). Unit, three names in memory,
+// microseconds.
+func TestR_EP_018_ASearchOrdersEqualHitsByNameOnAnEndpointWithRules(t *testing.T) {
+	for ruled, want := range map[bool]string{true: "best alpha zeta", false: "best zeta alpha"} {
+		s := &searchRun{rq: &formats.Request{Endpoint: formats.EndpointFacts{Rules: ruled}}}
+		kept := []candidate{{name: "zeta", score: 1}, {member: 1, name: "alpha", score: 1}, {member: 1, name: "best", score: 2}}
+		s.order(kept)
+		var got []string
+		for _, c := range kept {
+			got = append(got, c.name)
+		}
+		if g := strings.Join(got, " "); g != want {
+			t.Errorf("with rules %v: %q, want %q", ruled, g, want)
 		}
 	}
 }

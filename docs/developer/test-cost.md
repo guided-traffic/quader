@@ -10578,3 +10578,13 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `condavirtual` | in the case of a deployer's first publish: an index whose object is deleted, fetched again by the publish the case makes already | two requests to the stub, the whole case 0.26 s | one index the case stores already | `integration`: under 0.1 s |
 
 No new area, no client. With 25 formats the same: the check of indexes is this format's own.
+
+## 600. What an npm search on an endpoint with rules adds (2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/npm` | `TestR_EP_018_ASearchLinksNoProjectOfAMemberOnAnEndpointWithRules`, `TestR_EP_018_ASearchOrdersEqualHitsByNameOnAnEndpointWithRules` | under 0.01 s | two hits and three names, in memory | none measurable |
+
+No integration case, no client. With 25 formats the same: two cases of one format.

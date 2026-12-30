@@ -1620,8 +1620,9 @@ type ExposureView interface {
   `401`, `405`, `412`, `416`, `501`, `403 endpoint_read_only`) keeps its sentence. The replica logs what it replaced in one line
   at level `info`, with the cause's own text; of a `404` only one whose code says why a member lacks the item (`not_cached_offline`)
   ([Q-EP-56](#q-ep-56--how-a-members-failure-is-reported-on-an-endpoint-with-rules)).
-  The files address holds to the same: a member's refusal or failure is worded as the addressed
-  repository's, and an entry of a merged folder carries no `resolvedFrom`.
+The files address holds to the same: a member's refusal or failure is worded as the addressed repository's, and an entry of a
+  merged folder carries no `resolvedFrom`. npm's search links every hit's page in the addressed repository's project and orders hits
+  of equal score by name ([formats/npm.md](formats/npm.md) Q-NPM-116, Q-NPM-100).
 - **No cache state.** On an endpoint with `exposure: rules` no answer of a format route carries
   `Cache-Status` ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-047), whoever set it:
   the format, the remote or the virtual engine, or the headers of an error

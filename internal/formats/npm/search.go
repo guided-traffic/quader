@@ -274,7 +274,7 @@ func totalOf(ms []rows.SearchMatch) int {
 }
 
 // scan reads the matches of every member in resolution order and keeps each name once, from the first member that supplies it to the
-// caller, then orders the kept names by score, member and name. At most maxSearchScan matches are read.
+// caller, then orders the kept names (order). At most maxSearchScan matches are read.
 func (s *searchRun) scan(ctx context.Context, q rows.SearchQuery) ([]candidate, error) {
 	seen := map[string]bool{}
 	var kept []candidate
@@ -323,16 +323,19 @@ func (s *searchRun) scan(ctx context.Context, q rows.SearchQuery) ([]candidate, 
 			}
 		}
 	}
-	slices.SortStableFunc(kept, func(a, b candidate) int {
-		if c := cmp.Compare(b.score, a.score); c != 0 {
-			return c
-		}
-		if c := cmp.Compare(a.member, b.member); c != 0 {
-			return c
-		}
-		return strings.Compare(a.name, b.name)
-	})
+	s.order(kept)
 	return kept, nil
+}
+
+// order sorts the kept names by score, member and name (Q-NPM-100), on an endpoint with rules by score and name (R-EP-018).
+func (s *searchRun) order(kept []candidate) {
+	slices.SortFunc(kept, func(a, b candidate) int {
+		byMember := cmp.Compare(a.member, b.member)
+		if s.rq.Endpoint.Rules {
+			byMember = 0
+		}
+		return cmp.Or(cmp.Compare(b.score, a.score), byMember, strings.Compare(a.name, b.name))
+	})
 }
 
 // admits decides one match of a member for the caller: whether the package may be listed (pkg: the endpoint's exposure and the member's
@@ -472,12 +475,17 @@ func (s *searchRun) hits(ctx context.Context, page []candidate) ([]shownHit, err
 		if !m.remote && !s.rq.Uploaders {
 			h.Publisher, h.Maintainers = "", nil // accounts of the installation, told to some callers only (Q-NPM-1830)
 		}
-		out = append(out, shownHit{SearchHit: h, score: c.score, project: m.ref.Name.Project})
+		project := m.ref.Name.Project
+		if s.rq.Endpoint.Rules {
+			project = s.rq.Addressed().Project // no answer there tells which member a hit came from (R-EP-018)
+		}
+		out = append(out, shownHit{SearchHit: h, score: c.score, project: project})
 	}
 	return out, nil
 }
 
-// shownHit is a hit of the page with its score and the project of the repository that supplied it.
+// shownHit is a hit of the page with its score and the project its page is linked in: that of the repository that supplied it, on an
+// endpoint with rules that of the addressed one.
 type shownHit struct {
 	rows.SearchHit
 	score   float64
@@ -522,7 +530,7 @@ type searchScore struct {
 }
 
 // renderSearch renders the answer (R-NPM-037). scope is the scope without "@", "unscoped" for an unscoped name, as the public
-// registry writes it; links.npm is the package's page in the project of the repository that supplied it, built by page
+// registry writes it; links.npm is the package's page in the hit's project, built by page
 // (formats.LinkBuilder.Page, Q-NPM-116), and left out on an endpoint that names no page (endpoints.md Q-EP-112). Quader keeps no quality, popularity or maintenance figures: the three details are 1, so a client
 // that weighs them keeps the text's order (Q-NPM-99).
 func renderSearch(page func(route string) string, hits []shownHit, total int, now time.Time) searchResult {
