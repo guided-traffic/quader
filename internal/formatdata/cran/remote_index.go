@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"path"
 	"strconv"
 	"time"
 
@@ -18,16 +19,17 @@ import (
 )
 
 // A CRAN remote's package lists for the shadowing check (formats/cran.md R-CRAN-019, Q-CRAN-77; repositories-and-proxy.md R-REPO-048): the
-// stored PACKAGES.gz, else PACKAGES, of each contrib directory, by its blob, and the job that fills the source list in the background when
-// the check finds none stored.
+// stored PACKAGES.gz, else PACKAGES, of each contrib directory, by its blob, and the job that fetches lists in the background when the
+// check finds no source list stored or a stored list's bytes lost.
 //
-//	shadowing check ─▶ RemoteIndexes: no source list ─▶ QueueIndexFill ─▶ job cran-remote-index ─▶ the index through the remote, stored
+//	shadowing check ─▶ RemoteIndexes: no source list, or a list lost ─▶ QueueIndexFill ─▶ job cran-remote-index ─▶ the lists through the remote, stored
 
-// IndexFillJobKind fills a remote's source index in the background (queue index, coalesced per repository): the shadowing check of a
-// remote that stores none queues it and waits for it (R-CRAN-019, R-REPO-048).
+// IndexFillJobKind fetches a remote's source index and the lists whose bytes are lost in the background (queue index, coalesced per
+// repository): the shadowing check of a remote that stores no source index or a lost list queues it and waits for it (R-CRAN-019,
+// R-REPO-048).
 const IndexFillJobKind = "cran-remote-index"
 
-// The bounds of one run: an index of at most 64 MiB, fetched once; a failing upstream is tried again a few times.
+// The bounds of one run: indexes of at most 64 MiB each, fetched one after the other; a failing upstream is tried again a few times.
 const (
 	indexFillAttempts = 5
 	indexFillTimeout  = 5 * time.Minute
@@ -72,17 +74,23 @@ func RegisterIndexFillJob(r *jobs.Registry, fill jobs.Handler) {
 // declared kinds (jobs.DeclaredQueue, Q-ARCH-1513).
 var indexFillKind = jobs.DeclareKind(IndexFillJobKind, jobs.KindSpec{Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: indexFillAttempts, Timeout: indexFillTimeout})
 
-// IndexFillHandler is the handler of cran-remote-index: the upstream of the job's repository, and the fill of its source index through
-// it (cran.FillIndex). A remote that stores its index by the time the job runs has nothing to fill. A repository that is gone ends the
-// job; an upstream that fails is an error, and the job tries again.
-func (s *Store) IndexFillHandler(bg Background, fill func(ctx context.Context, up discover.Upstream) error) jobs.Handler {
+// IndexFillHandler is the handler of cran-remote-index: the upstream of the job's repository, and the fill of the directories that lack a
+// readable list through it (cran.FillIndex): the sources where no source list is stored, and each whose list's bytes are lost. A remote
+// that stores them all by the time the job runs has nothing to fill. A repository that is gone ends the job; an upstream that fails is an
+// error, and the job tries again what is left.
+func (s *Store) IndexFillHandler(bg Background, fill func(ctx context.Context, up discover.Upstream, dirs []string) error) jobs.Handler {
 	return func(ctx context.Context, run *jobs.Run) error {
 		var a IndexFillArgs
 		if err := json.Unmarshal(run.Args, &a); err != nil {
 			return jobs.Permanent(fmt.Errorf("cran-remote-index: the arguments do not read: %w", err))
 		}
-		if lists, err := s.RemoteIndexes(ctx, a.RepoID); err != nil || (len(lists) > 0 && lists[0].Source()) {
+		lists, err := s.RemoteIndexes(ctx, a.RepoID)
+		if err != nil {
 			return err
+		}
+		dirs := dirsToFill(lists)
+		if len(dirs) == 0 {
+			return nil
 		}
 		up, err := bg.Upstream(ctx, a.RepoID, run.ID)
 		if e, ok := errs.As(err); ok && e.Kind == errs.NotFound {
@@ -91,8 +99,22 @@ func (s *Store) IndexFillHandler(bg Background, fill func(ctx context.Context, u
 		if err != nil {
 			return err
 		}
-		return fill(ctx, up)
+		return fill(ctx, up, dirs)
 	}
+}
+
+// dirsToFill are the contrib directories of a remote whose list the shadowing check lacks, given the lists it stores.
+func dirsToFill(lists []rows.StoredDocument) []string {
+	var dirs []string
+	if len(lists) == 0 || !lists[0].Source() {
+		dirs = append(dirs, rows.SourceDir)
+	}
+	for _, d := range lists {
+		if d.Lost {
+			dirs = append(dirs, path.Dir(d.Path))
+		}
+	}
+	return dirs
 }
 
 // QueueIndexFill implements the port. The shadowing check asks it at each of its questions while it waits (R-REPO-048), so the enqueue
@@ -123,7 +145,7 @@ func (s *Store) RemoteIndexes(ctx context.Context, repoID int64) ([]rows.StoredD
 	}
 	out := make([]rows.StoredDocument, len(got))
 	for i, r := range got {
-		out[i] = rows.StoredDocument{Path: r.Path, Size: r.Size}
+		out[i] = rows.StoredDocument{Path: r.Path, Size: r.Size, Lost: r.Lost}
 		copy(out[i].SHA256[:], r.BlobSha256)
 	}
 	return out, nil

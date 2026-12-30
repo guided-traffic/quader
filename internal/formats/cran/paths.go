@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/formats/cran/pkgfile"
+	"github.com/guided-traffic/quader/internal/formats/cran/rows"
 	"github.com/guided-traffic/quader/internal/formats/cran/version"
 )
 
@@ -30,7 +31,7 @@ const (
 	FilePackagesRDS = "PACKAGES.rds"
 	FileArchiveRDS  = "archive.rds"
 
-	dirSources   = "src/contrib"
+	dirSources   = rows.SourceDir
 	segArchive   = "Archive"
 	segMeta      = "Meta"
 	segContrib   = "contrib"

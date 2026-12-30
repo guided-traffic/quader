@@ -10,7 +10,8 @@ import (
 )
 
 // startCranRemote builds the handler of the job cran-remote-index (formats/cran.md R-CRAN-019) on a replica that claims jobs: the fill of
-// a CRAN remote's source index through the remote's background upstream, which the shadowing check queues for a remote that stores none.
+// a CRAN remote's source index and of its lost lists through the remote's background upstream, which the shadowing check queues for a
+// remote that stores no source index or a list whose bytes are lost.
 // The kind is registered earlier (registerFormatJobs), with a handler that finds this one when a run starts.
 func (a *App) startCranRemote(ports map[formats.ID]any) {
 	st, ok := ports[cranformat.ID].(*crandata.Store)

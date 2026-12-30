@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -31,6 +32,10 @@ type twin struct {
 	// was queued.
 	indexes map[int64][]twinIndex
 	fills   []int64
+	// beside are the PACKAGES the port names once the PACKAGES.gz of their directory is left out.
+	beside []twinIndex
+	// opened are the paths of the stored lists opened.
+	opened []string
 	// lost is how many files Directory hands over before it starts over, as a transaction repeated after a lost connection does.
 	lost int
 }
@@ -39,6 +44,9 @@ type twin struct {
 type twinIndex struct {
 	path string
 	body []byte
+	// lost says that the object store has lost the bytes, which the first read of them marks, as the blob store does; gone that the
+	// upstream deleted the list, whose row the port then leaves out.
+	lost, marked, gone bool
 }
 
 var _ Store = (*twin)(nil)
@@ -245,17 +253,33 @@ func (t *twin) RemoteIndexes(_ context.Context, repoID int64) ([]rows.StoredDocu
 	defer t.mu.Unlock()
 	var out []rows.StoredDocument
 	for _, x := range t.indexes[repoID] {
-		out = append(out, rows.StoredDocument{Path: x.path, SHA256: sha256.Sum256(x.body), Size: int64(len(x.body))})
+		if x.marked && x.gone {
+			out = append(out, docsOf(t.beside)...)
+			continue
+		}
+		out = append(out, docsOf([]twinIndex{x})...)
 	}
 	return out, nil
+}
+
+func docsOf(xs []twinIndex) (out []rows.StoredDocument) {
+	for _, x := range xs {
+		out = append(out, rows.StoredDocument{Path: x.path, SHA256: sha256.Sum256(x.body), Size: int64(len(x.body)), Lost: x.marked})
+	}
+	return out
 }
 
 func (t *twin) OpenDocument(_ context.Context, d rows.StoredDocument) (io.ReadCloser, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	for _, lists := range t.indexes {
-		for _, x := range lists {
+	t.opened = append(t.opened, d.Path)
+	for _, lists := range append(slices.Collect(maps.Values(t.indexes)), t.beside) {
+		for i, x := range lists {
 			if sha256.Sum256(x.body) == d.SHA256 {
+				if x.lost {
+					lists[i].marked = true
+					return nil, fmt.Errorf("the object store has lost %s", x.path)
+				}
 				return io.NopCloser(bytes.NewReader(x.body)), nil
 			}
 		}

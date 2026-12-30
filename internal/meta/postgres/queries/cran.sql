@@ -120,11 +120,14 @@ WHERE repo_id = sqlc.arg(repo_id)::bigint AND item_id = sqlc.arg(item_id)::bigin
 
 -- name: CranRemoteIndexes :many
 -- The package lists a remote stores (R-CRAN-019, the shadowing check): one per contrib directory, its PACKAGES.gz, else its PACKAGES,
--- with the blob and its size; the source list first. A copy the upstream deleted is still served and counts (R-REPO-029); an absence is
--- no row of this table.
-SELECT DISTINCT ON (e.path NOT LIKE 'src/%', regexp_replace(e.path, '/[^/]*$', '')) e.path, e.blob_sha256, b.size
+-- with the blob, its size and whether a read found its bytes lost; the source list first. A copy the upstream deleted is still served and
+-- counts (R-REPO-029), but not one whose bytes are lost as well: no client gets it, nobody can store it again, and the directory's other
+-- file takes its place. An absence is no row of this table.
+SELECT DISTINCT ON (e.path NOT LIKE 'src/%', regexp_replace(e.path, '/[^/]*$', '')) e.path, e.blob_sha256, b.size,
+       (b.content_status <> 'ok')::boolean AS lost
   FROM remote_cache_entries e
   JOIN blobs b ON b.sha256 = e.blob_sha256
  WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.variant = '' AND e.kind = 'metadata'
+   AND (e.upstream_gone_at IS NULL OR b.content_status = 'ok')
    AND e.path ~ '^(src/contrib|bin/.+/contrib/[^/]+)/PACKAGES(\.gz)?$'
  ORDER BY e.path NOT LIKE 'src/%', regexp_replace(e.path, '/[^/]*$', ''), e.path DESC;

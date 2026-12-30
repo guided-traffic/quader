@@ -13,6 +13,9 @@ const (
 	StateTrashed = "trashed"
 )
 
+// SourceDir is the contrib directory of the source packages.
+const SourceDir = "src/contrib"
+
 // File is a row of cran_files: one package file of a contrib directory (R-CRAN-010, R-CRAN-011).
 type File struct {
 	ItemID int64
@@ -76,6 +79,8 @@ type StoredDocument struct {
 	Path   string
 	SHA256 [32]byte
 	Size   int64
+	// Lost says that a read found the blob missing or corrupt in the object store: it is read again once the list is stored again.
+	Lost bool
 }
 
 // Source reports the list of the source packages, src/contrib's.

@@ -85,7 +85,7 @@ func TestR_CRAN_019_AnOfflineRemoteServesOnlyWhatItStores(t *testing.T) {
 	if served, known := ask(kitPackage, true); served || !known || len(tw.fills) != 0 {
 		t.Fatalf("offline without an index: served %v known %v, fills %v, want not served, known and no fill", served, known, tw.fills)
 	}
-	if err := FillIndex(ctx, failingUpstream{}); err == nil {
+	if err := FillIndex(ctx, failingUpstream{}, []string{dirSources}); err == nil {
 		t.Fatal("a fill through an upstream that cannot be reached succeeded")
 	}
 	if served, known := ask(kitPackage, false); served || known || len(tw.fills) != 1 {
@@ -151,6 +151,155 @@ func TestR_CRAN_019_TheShadowingCheckReadsEveryStoredList(t *testing.T) {
 				t.Errorf("served %v known %v, %v, fills %v; want served %v known %v, an error %v, %d fills", served, known, err, tw.fills, c.served, c.known, c.fails, c.fills)
 			}
 		})
+	}
+}
+
+// TestR_CRAN_019_ALostListIsFetchedAgain: where a stored list's bytes are lost and no other list has the name, the check is unknown
+// without an error and queues the fill, and once the list is stored again it answers; an offline remote, which fetches nothing, answers
+// the read's error, and so does a list that is not lost and does not read. A lost list hides no other list's name, and one that the
+// upstream deleted as well counts as not stored, while the list beside it that takes its place is read (R-CRAN-019, R-REPO-048,
+// Q-CRAN-77). Milliseconds; lists of an entry.
+func TestR_CRAN_019_ALostListIsFetchedAgain(t *testing.T) {
+	entry := func(sp crantest.Spec) []byte { return crantest.Index(crantest.Entry(sp, crantest.Build(sp), "")) }
+	const windowsDir = "bin/windows/contrib/4.6/"
+	source := twinIndex{path: dirSources + "/" + FilePackages, body: entry(crantest.Source(kitOther, "2.0.0"))}
+	windows := twinIndex{path: windowsDir + FilePackagesGz, body: crantest.Gzip(entry(crantest.Windows("builtonly", "1.0.0", "4.6.0")))}
+	plain := twinIndex{path: windowsDir + FilePackages, body: entry(crantest.Windows("plainonly", "1.0.0", "4.6.0"))}
+	damaged := twinIndex{path: "bin/windows/contrib/4.5/" + FilePackagesGz, body: []byte("not gzip")}
+	lost := func(x twinIndex) twinIndex { x.lost = true; return x }
+	gone := func(x twinIndex) twinIndex { x.lost, x.gone = true, true; return x }
+	for _, c := range []struct {
+		name          string
+		lists         []twinIndex
+		stored        []twinIndex // the lists after the fill; none where none is queued
+		offline       bool
+		ask           string
+		served, known bool
+		fails         bool
+	}{
+		{name: "a lost list of built packages", lists: []twinIndex{source, lost(windows)}, stored: []twinIndex{source, windows}, ask: "absent"},
+		{name: "a lost source list", lists: []twinIndex{lost(source), windows}, stored: []twinIndex{source, windows}, ask: "absent"},
+		{name: "a lost list beside a damaged one", lists: []twinIndex{source, lost(windows), damaged}, stored: []twinIndex{source, windows}, ask: "absent"},
+		{name: "a name another list has", lists: []twinIndex{source, lost(windows)}, ask: kitOther, served: true, known: true},
+		{name: "offline", lists: []twinIndex{source, lost(windows)}, offline: true, ask: "absent", fails: true},
+		{name: "not lost", lists: []twinIndex{source, damaged}, ask: "absent", fails: true},
+		{name: "lost and gone", lists: []twinIndex{source, gone(windows)}, ask: "absent", known: true},
+		{name: "a source list lost and gone", lists: []twinIndex{gone(source), windows}, stored: []twinIndex{source, windows}, ask: "absent"},
+		{name: "a source list lost and gone, offline", lists: []twinIndex{gone(source), windows}, offline: true, ask: "absent", known: true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h := remoteHost(&formattest.MemRemote{})
+			tw := h.FormatData(ID).(*twin)
+			ask := func() (served, known bool, err error) {
+				return h.Format().Remote().(remoteAdapter).ServesName(t.Context(), h, formats.NameQuery{Remote: h.Ref(), Name: c.ask, Offline: c.offline})
+			}
+			tw.indexes[h.Ref().ID] = c.lists
+			fills := 0
+			if c.stored != nil {
+				fills = 1
+			}
+			served, known, err := ask()
+			if served != c.served || known != c.known || (err != nil) != c.fails || len(tw.fills) != fills {
+				t.Fatalf("served %v known %v, %v, fills %v; want served %v known %v, an error %v, %d fills", served, known, err, tw.fills, c.served, c.known, c.fails, fills)
+			}
+			if c.stored == nil {
+				return
+			}
+			tw.indexes[h.Ref().ID] = c.stored
+			if served, known, err := ask(); served || !known || err != nil || len(tw.fills) != 1 {
+				t.Errorf("the list stored again: served %v known %v, %v, fills %v; want not served, known and no further fill", served, known, err, tw.fills)
+			}
+		})
+	}
+	t.Run("the list that takes the place of one lost and gone is read", func(t *testing.T) {
+		h := remoteHost(&formattest.MemRemote{})
+		tw := h.FormatData(ID).(*twin)
+		tw.indexes[h.Ref().ID], tw.beside = []twinIndex{source, gone(windows)}, []twinIndex{plain}
+		served, known, err := h.Format().Remote().(remoteAdapter).ServesName(t.Context(), h, formats.NameQuery{Remote: h.Ref(), Name: "plainonly"})
+		if !served || !known || err != nil || len(tw.fills) != 0 {
+			t.Errorf("served %v known %v, %v, fills %v; want served", served, known, err, tw.fills)
+		}
+	})
+}
+
+// TestR_CRAN_019_TheCheckKeepsTheNamesOfAListNotTheList: each stored list is read once, however many names are asked, and only its names are
+// kept; they are the names the list has an entry R reads for, one without a file included and one without a version not; a list that could
+// not be read is read again at the next question (R-CRAN-019, Q-CRAN-30940). Milliseconds; five lists of up to three entries.
+func TestR_CRAN_019_TheCheckKeepsTheNamesOfAListNotTheList(t *testing.T) {
+	h := remoteHost(&formattest.MemRemote{})
+	tw := h.FormatData(ID).(*twin)
+	ask := func(name string) (served, known bool, err error) {
+		return h.Format().Remote().(remoteAdapter).ServesName(t.Context(), h, formats.NameQuery{Remote: h.Ref(), Name: name})
+	}
+	other := crantest.Source(kitOther, "2.0.0")
+	lists := []twinIndex{{path: dirSources + "/" + FilePackages, body: crantest.Index(crantest.Entry(other, crantest.Build(other), ""))}}
+	for _, v := range []string{"4.3", "4.4", "4.5"} {
+		s := crantest.Windows("builtfor"+v, "1.0.0", v+".0")
+		lists = append(lists, twinIndex{path: "bin/windows/contrib/" + v + "/" + FilePackages, body: crantest.Index(crantest.Entry(s, crantest.Build(s), ""))})
+	}
+	// A directory of a custom binary type, whose entries name no file.
+	lists = append(lists, twinIndex{path: "bin/linux/noble/contrib/4.6/" + FilePackages, body: []byte(
+		"Package: fileless\nVersion: 1.0\n\nPackage: versionless\n\nPackage: unreadable\nVersion: one\n")})
+	tw.indexes[h.Ref().ID] = lists
+
+	for name, want := range map[string]bool{"absent": false, "fileless": true, "versionless": false, "unreadable": false, "builtfor4.4": true} {
+		if served, known, err := ask(name); served != want || !known || err != nil {
+			t.Errorf("%s: served %v known %v, %v; want served %v and known", name, served, known, err, want)
+		}
+	}
+	if len(tw.opened) != len(lists) {
+		t.Errorf("the lists opened: %q, want each once", tw.opened)
+	}
+	r := h.Readings().(*formattest.Readings)
+	if n, _ := r.Held(readingIndex); n != 0 {
+		t.Errorf("%d parsed lists are kept, want none", n)
+	}
+	if n, bytes := r.Held(readingIndexNames); n != len(lists) || bytes != 5*nameBytes+int64(len(kitOther)+3*len("builtfor4.4")+len("fileless")) {
+		t.Errorf("the names of %d lists are kept with %d bytes", n, bytes)
+	}
+
+	r.Forget()
+	tw.opened, lists[1].lost = nil, true
+	for range 2 {
+		if served, known, err := ask("absent"); served || known || err != nil {
+			t.Errorf("a lost list: served %v known %v, %v; want unknown", served, known, err)
+		}
+	}
+	if len(tw.opened) != len(lists)+1 {
+		t.Errorf("the lists opened: %q, want the lost one at each question and the others once", tw.opened)
+	}
+}
+
+// documents is an upstream that notes the documents asked of it: failing has the one that fails, docs those it has.
+type documents struct {
+	mirrorUpstream
+	failing string
+	asked   *[]string
+}
+
+func (u documents) Document(ctx context.Context, path, variant string) ([]byte, bool, error) {
+	*u.asked = append(*u.asked, path)
+	if path == u.failing {
+		return nil, false, errors.New("dial tcp: connection refused")
+	}
+	return u.mirrorUpstream.Document(ctx, path, variant)
+}
+
+// TestR_CRAN_019_TheFillAsksTheDirectoriesItIsGiven: the job's work asks each directory for PACKAGES.gz, else PACKAGES, and no other; one
+// that fails hides no other and its error is returned; one the upstream has neither file of ends quietly (R-CRAN-019). No data.
+func TestR_CRAN_019_TheFillAsksTheDirectoriesItIsGiven(t *testing.T) {
+	const failing, plain, none = "bin/windows/contrib/4.5", "bin/windows/contrib/4.6", "bin/windows/contrib/4.7"
+	var got []string
+	up := documents{failing: failing + "/" + FilePackagesGz, asked: &got, mirrorUpstream: mirrorUpstream{docs: map[string][]byte{plain + "/" + FilePackages: nil}}}
+	if err := FillIndex(t.Context(), up, []string{failing, plain, none}); err == nil {
+		t.Error("the failure of a directory is not returned")
+	}
+	want := []string{failing + "/" + FilePackagesGz, plain + "/" + FilePackagesGz, plain + "/" + FilePackages, none + "/" + FilePackagesGz, none + "/" + FilePackages}
+	if !slices.Equal(got, want) {
+		t.Errorf("asked %q, want %q", got, want)
+	}
+	if err := FillIndex(t.Context(), up, []string{plain, none}); err != nil {
+		t.Errorf("a directory the upstream has no index of: %v", err)
 	}
 }
 

@@ -734,7 +734,7 @@ shadowing check, [names.go](../../../internal/formats/cran/names.go) and the job
 [remote_index.go](../../../internal/formatdata/cran/remote_index.go) (Q-CRAN-77); the mirror, [mirror.go](../../../internal/formats/cran/mirror.go).
 Tests: unit `TestR_CRAN_019_TheHintsNameAMistypedAddress`, `…_TheIndexStageCountsTheEntries`, `…_TheFileStageHoldsTheFileToItsSum`,
 `…_TheRegistrationCarriesThePresetsAndTheTest`, `…_TheShadowingCheckReadsTheSourceIndex`, `…_AnOfflineRemoteServesOnlyWhatItStores`,
-`…_TheMirrorFetchesTheNamedSourcePackages`; the kit's check 28; the integration area `cranremote` (its five cases of R-CRAN-019).
+`…_ALostListIsFetchedAgain`, `…_TheCheckKeepsTheNamesOfAListNotTheList`, `…_TheMirrorFetchesTheNamedSourcePackages`; the kit's check 28; the integration area `cranremote` (its five cases of R-CRAN-019).
 
 - **The presets** (R-REPO-062, Q-CRAN-23), switched-off repositories of the project `upstream` from the release that brings the format
   (R-REPO-066):
@@ -785,13 +785,18 @@ flowchart LR
 - **The shadowing check** (R-REPO-048, Q-CRAN-77) asks whether the remote holds a file of the name, else whether a package list it
   stores names it: the source list, and the list of every platform and R version its clients have read. Of each directory it reads
   `PACKAGES.gz`, else `PACKAGES`; names are compared as written. A stored list that cannot be read hides no other: a name another list
-  has is served, and a name none of the others has leaves the check unknown, `503 shadow_check_unavailable`. Without a stored source
-  list, for a name no other stored list has:
+  has is served, and a name none of the others has leaves the check unknown, `503 shadow_check_unavailable`. A list whose bytes the
+  object store has lost is fetched again by the job `cran-remote-index`, and the check asks again for up to 10 s; a list that is lost and
+  that the upstream no longer has counts as not stored. The check keeps the names of a list, not the list (Q-CRAN-30940). The number of
+  lists has no cap: the upstream's directories bound it, and each list is read alone, within its bounds and the memory guard, once per
+  content, replica and hour. For a name no stored list has, without a stored source list or with a lost list:
 
 | The remote | Answer | Why |
 |---|---|---|
-| offline (its mode or the global switch) | not served, no job | it serves only what it stores (R-REPO-048 step 3) |
+| offline (its mode or the global switch), every stored list readable | not served, no job | it serves only what it stores (R-REPO-048 step 3) |
 | online | unknown; the job `cran-remote-index` fetches the index, the check asks again for up to 10 s | its upstream may list the name |
+| online, a stored list lost | unknown; the job fetches that list again, the check asks again for up to 10 s | the list may have named it |
+| offline, a stored list lost | unknown: `503 shadow_check_unavailable`, no job | the list may have named it (H-5263) |
 | online, the upstream unreachable | unknown after 10 s: `503 shadow_check_unavailable`, a member with **manage** passes | fails closed (H-4591) |
 - **The mirror** (R-REPO-051, Q-CRAN-26): `names` only, the names the include patterns name literally that are R package names; a pass's
   plan is each source package the upstream's index lists of the name, newest first (CRAN lists one, the current); binaries and archived
@@ -2333,10 +2338,12 @@ Status: **Decided by the development agent** on 2026-12-21 in building package C
 selected from the options below; it stands until the owner objects. Built: [names.go](../../../internal/formats/cran/names.go),
 `RemoteIndexes`, `OpenDocument` and the job `cran-remote-index` of [formatdata/cran](../../../internal/formatdata/cran/remote_index.go),
 the query `CranRemoteIndexes`. Tests: `TestR_CRAN_019_TheShadowingCheckReadsTheSourceIndex`, `…_TheShadowingCheckReadsEveryStoredList`,
-`…_AnOfflineRemoteServesOnlyWhatItStores`, the integration area `cranremote`.
+`…_AnOfflineRemoteServesOnlyWhatItStores`, `…_ALostListIsFetchedAgain`, `…_TheFillAsksTheDirectoriesItIsGiven`, the integration area
+`cranremote`.
 
-Amended: every stored list decides, not the source list alone; only the source list is fetched for the check. A name can stand in the
-list of built packages of a platform and R version and in no source list.
+Amended: every stored list decides, not the source list alone. A name can stand in the list of built packages of a platform and R
+version and in no source list. The check fetches the source list where none is stored, and a stored list whose bytes are lost (package
+SRF-CRANLISTREFILL-1).
 
 Context: a CRAN root has no document per package, so the check needs a `NameServer` (R-REPO-048, Q-ARCH-1342). A remote stores its source
 index when a client or the catalogue reads it; a remote nobody read yet stores none.
@@ -2637,6 +2644,7 @@ caches of its own, bounded by counts. The replica's reading cache weighs bytes.
 | Reading | Made from | Key beside the document's digest | Weight |
 |---|---|---|---|
 | `index` | a directory's stored `PACKAGES.gz` or `PACKAGES` | the directory and the form | 512 bytes an entry, 64 a field, and the text |
+| `index-names` | the same documents, as the names the shadowing check asks for (Q-CRAN-30940) | the directory and the form | 64 bytes a name, and the name |
 | `archive` | the stored `archive.rds` | none | what is kept of each package, 72 bytes a file, and the text |
 | `catalogue-index`, `catalogue-archive` | the same documents, as the catalogue's lists of names and versions (Q-CRAN-67) | the document's path | the list's own count of its bytes |
 
@@ -2647,7 +2655,8 @@ caches of its own, bounded by counts. The replica's reading cache weighs bytes.
 | (c) The bytes of the document | Nothing to compute | A document is compressed, and its fields repeat |
 
 **Choice:** (a). The repository is not part of a key, so the remotes of one upstream share a reading. The routes, the catalogue, the
-mirror, the shadowing check and the version page's mark (Q-CRAN-120) read through the one cache. An installation with many platforms whose
+mirror, the shadowing check, which keeps a list's names and not the list, and the version page's mark (Q-CRAN-120) read through the one
+cache. An installation with many platforms whose
 lists do not fit together reads the one used least recently again; `cache.reading_bytes` keeps more.
 
 **Applied in the spec:** R-CRAN-015. Tests: `TestR_CRAN_015_RemotesOfOneContentShareItsReading`, `TestR_CRAN_015_AKeptReadingWeighsItsBytes`.
@@ -2684,6 +2693,27 @@ bytes, where a read has no read set (H-4537), the host seals no mark, or a membe
 eighth of `cache.rendition_bytes` (default 256 MiB): with a smaller cache, or none, such a list is rendered at every download.
 
 **Applied in the spec:** R-CRAN-008, R-CRAN-009, R-CRAN-016, R-CRAN-018, R-CRAN-020, Q-CRAN-57, Q-CRAN-84; H-4537.
+
+### Q-CRAN-30940 · The shadowing check keeps a list's names, and the number of lists has no cap
+
+Status: **Decided by the development agent on 2026-12-30** (package SRF-CRANLISTREFILL-1) — selected from the options below; it stands
+until the owner objects. **Built:** `remoteNames` of [names.go](../../../internal/formats/cran/names.go).
+
+Context: a name that may pass is in no list, so the check reads every list the remote stores: the source list, and one per platform and R
+version its clients have. It read them as the parsed lists the routes keep, which weigh far more than the names it asks for, so the lists
+of a remote with several platforms did not stay in the replica's reading cache together, and the routes' readings went with them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The parsed lists, as before | Nothing to build | Lists that do not fit together are parsed at every question |
+| **(b) The names of each list as a reading of its own (chosen)** | Each list is parsed once per content, replica and hour; the routes' readings stay; no upload is refused for a number | The first check after a restart, and one an hour, still reads every list; a list the routes keep is parsed once more for its names |
+| (c) A cap on the number of lists | A fixed cost | Past it the check either ignores lists, and a public name passes as not served, or refuses every first upload |
+| (d) One deadline for the whole check, for every format | A fixed time | A remote whose lists do not fit into it refuses every first upload |
+
+**Choice:** (b). The names are those the parsed list answers for, kept under the list's content, directory and form, so the answer is the
+same. The catalogue's list (`catalogue-index`) does not serve here: it leaves out an entry without a file, whose name the upstream serves.
+
+**Applied in the spec:** R-CRAN-019, Q-CRAN-77, Q-CRAN-13290. Test: `TestR_CRAN_019_TheCheckKeepsTheNamesOfAListNotTheList`.
 
 ## What this does not cover
 
@@ -2828,6 +2858,15 @@ without **manage** is `503 shadow_check_unavailable` until the upstream answers;
 the name the moment it is back, so "not served" would let the upload shadow it, the dependency confusion the check exists to stop
 (R-REPO-048: an unreachable upstream fails closed). An offline remote is not
 affected: it serves only what it stores (Q-CRAN-77).
+
+### H-5263 · A stored list that cannot be read and cannot be fetched leaves the check of a CRAN remote unknown
+
+Component: the shadowing check (R-REPO-048, R-CRAN-019, Q-CRAN-77, `ServesName` of [names.go](../../../internal/formats/cran/names.go)).
+Subject: a remote that stores a list whose bytes are lost, while it is offline or its upstream does not answer, or a list this version does
+not parse. **Live**, accepted: a first upload of a name no other list has is `503 shadow_check_unavailable` for a member without
+**manage**, since the list may have named it. It ends when the list is stored again. Beside it, accepted: a list the upstream deleted whose
+bytes are lost counts as not stored; where its object comes back, it counts again only once a request for that list has looked for it
+(Q-STOR-153).
 
 ### H-5262 · A name an upstream lists only among built packages no client has read is not compared
 

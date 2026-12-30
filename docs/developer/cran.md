@@ -159,8 +159,9 @@ flowchart TB
   fm --> ix["own stage index: probeIndex<br/>readUpstreamIndex of the whole body (≤ 64 MiB)"]
   ix -->|"Carry: probeFile (rel, sums)"| fl["own stage file: probePackageFile<br/>Fetch through the test's client, countingHash (≤ 64 MiB)"]
   sc["ServesName (shadowing)"] --> held["StoredVersions: a held file → served"]
-  sc --> si["RemoteIndexes → OpenDocument → remoteIndex<br/>every stored list, each parsed once per digest"]
-  si -->|no list has the name, no source list, online| q["QueueIndexFill → job cran-remote-index<br/>→ FillIndex: up.Document"]
+  sc --> si["RemoteIndexes → OpenDocument → remoteNames<br/>every stored list, its names read once per digest"]
+  si -->|no list has the name, no source list, online| q["QueueIndexFill → job cran-remote-index<br/>→ FillIndex: up.Document per directory"]
+  si -->|a list lost, online| q
   si -->|no list has the name, no source list, NameQuery.Offline| ns["not served, no job"]
   mp["mirror pass"] --> mn["MirrorNames: literal R names of the include"]
   mp --> pl["MirrorPlan: mirrorIndex via u.Document,<br/>the name's source entries newest first"]
@@ -171,8 +172,10 @@ flowchart TB
   as the verdict's `Err` and keeps the engine's reason. `fileHost` is `ProbeAnswer.Reached`'s host where it differs (Q-CRAN-78).
 - **The shadowing check** (`names.go`, Q-CRAN-77) reads the lists the remote stores through the port: `CranRemoteIndexes` names one per
   contrib directory, `PACKAGES.gz` before `PACKAGES`, the source list first, including one the upstream deleted. The first list with the
-  name ends the check. One that cannot be read is its answer only when no other has the name. The parsed form is the one the routes read,
-  keyed by the directory, the form and the digest. The check fetches the source list alone. The job `cran-remote-index`
+  name ends the check. One that cannot be read is its answer only when no other has the name. The check keeps each list's names
+  (`remoteNames`, the reading `index-names`), not the parsed list the routes keep (Q-CRAN-30940). The check fetches a list in two cases,
+  both by the job: no source list is stored, or a stored list's blob is not `ok`. A failed read sets that mark, so the check names the
+  stored lists once more after one; a list both lost and deleted by the upstream is no row then. The job `cran-remote-index`
   (`formatdata/cran/remote_index.go`, wired in `internal/app/wire_cran_remote.go`) runs `FillIndex` through the remote's background
   upstream; it coalesces per repository. An offline remote (`NameQuery.Offline`, architecture.md Q-ARCH-1470) queues none: it serves the
   names its stored lists have.
@@ -350,7 +353,7 @@ Migration `00327_cran.sql` (formats/cran.md R-CRAN-008):
 | Unit, `cran` | `TestR_CRAN_015_EveryReadOfAnUpstreamsListIsCharged`, `TestR_CRAN_015_RemotesOfOneContentShareItsReading`, `TestR_CRAN_015_AKeptReadingWeighsItsBytes`, `TestR_CRAN_020_AUnionPastTheMatrixsBoundIsRefusedInItsRDSAlone`; about 0.02 s | lists under 1 KB |
 | Integration, `cranvirtual` | `TestR_CRAN_020_AVirtualRepositoryMergesItsMembers`: uploads through the virtual to its deploy target, the index per name from one member with `304`, files from the listing member, a held and a claimed name never asked of the stub, `archive.rds` and `Archive/` by the same choice, a claim set after the merge was kept, a reader without fill, no deploy target; about 4 s with the stack's start | the stub's five names, one archived version; files under 1 KB |
 | Unit, `cran` | `TestR_CRAN_019_TheHintsNameAMistypedAddress`, `…_TheIndexStageCountsTheEntries`, `…_TheFileStageHoldsTheFileToItsSum`, `…_TheRegistrationCarriesThePresetsAndTheTest`, `…_TheShadowingCheckReadsTheSourceIndex`, `…_TheShadowingCheckReadsEveryStoredList`, `…_TheMirrorFetchesTheNamedSourcePackages`; about 0.04 s together | indexes of a few entries and files of a few hundred bytes built in the test; 64 MiB of zeros hashed in chunks of 1 MiB for the file bound |
-| Integration, `cranremote` | `catalogueCases` of `catalogue_test.go` in the same installation: a mirror pass, the shadowing check of a name a stored list of built packages has and with the job's fill, the connection test over a second host and a tampered file, a file a redirect serves from the second host; 0.32 s | four roots of the stub, one or two packages each, under 1 KB |
+| Integration, `cranremote` | `catalogueCases` of `catalogue_test.go` in the same installation: a mirror pass, the shadowing check of a name a stored list of built packages has and with the job's fill, a lost list stored again by the job, the connection test over a second host and a tampered file, a file a redirect serves from the second host; 0.32 s | four roots of the stub, one or two packages each, under 1 KB |
 | Unit, `cran` | `TestR_CRAN_023_Snippets`: every class, a private and a public repository and the credential mode `none`, the token only on the `printf` line, an install with a version; `TestR_CRAN_023_TheGuideGivesACIJobItsLines`; under 0.01 s; the kit's check 8 renders every snippet and guide section | strings only |
 | Unit, `web` | `cran-facts.spec.ts`: a version's details, Requires, links, paragraphs, the five fields with a base package and an unreadable field, the files by platform, the MD5, Current and Archived; about 0.01 s | one metadata object written in the test |
 | Unit, `cran/pkgfile` | `TestR_CRAN_004_*`: each kind built in the test, the three files of R's own tools, the encodings, every refusal with its rule and member, `Built`; `FuzzR_CRAN_004_ReadTar` and `FuzzR_CRAN_004_ReadZip` | archives under 2 KB built in the test; `testdata/real/`, 13 KB |

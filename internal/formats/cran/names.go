@@ -3,6 +3,7 @@ package cran
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"strings"
 
@@ -16,17 +17,21 @@ import (
 
 // The shadowing check of a remote member (repositories-and-proxy.md R-REPO-048, formats/cran.md R-CRAN-019, Q-CRAN-77): a repository root
 // has no document per package, so the check reads the package lists the remote stores and the names it holds files of: the source list,
-// and the list of every platform and R version its clients have read, since a name can stand among built packages alone. Only the source
-// list is fetched for the check: a remote that stores none yet, and no list with the name, is unknown, the fill of its index is queued
-// (the job cran-remote-index), and the engine asks again until the fill has stored it, at most 10 s. An offline remote fetches nothing
-// and serves only what it stores, so without a stored list of the name it does not serve it (R-REPO-048 step 3, Q-CRAN-77). A remote
-// online whose upstream fails stays unknown: the upstream may list the name (H-4591).
+// and the list of every platform and R version its clients have read, since a name can stand among built packages alone. The check
+// fetches a list in two cases, both by the job cran-remote-index: no source list is stored, or a stored list's bytes are lost. While no
+// list has the name, the answer is unknown then, and the engine asks again until the fill has stored it, at most 10 s. An offline remote
+// fetches nothing and serves only what it stores, so without a stored list of the name it does not serve it (R-REPO-048 step 3,
+// Q-CRAN-77); a stored list it cannot read may have named it. A remote online whose upstream fails stays unknown: the upstream may list
+// the name (H-4591, H-5263).
 //
 //	ServesName ─▶ a live file of the name the remote holds ─▶ served
-//	           ─▶ each stored list, a directory's PACKAGES.gz, else its PACKAGES, parsed once per content ─▶ one lists the name: served
-//	           ─▶ no list has the name, one could not be read ─▶ that error: the check stays undetermined
+//	           ─▶ the names of each stored list, a directory's PACKAGES.gz, else its PACKAGES, read once per content ─▶ one lists it: served
+//	           ─▶ no list has the name, one could not be read ─▶ the stored lists once more:
+//	                a list lost, online ─▶ QueueIndexFill ─▶ job cran-remote-index ─▶ FillIndex ─▶ unknown until then
+//	                a list lost, offline, or one that does not read ─▶ that error: the check stays undetermined
+//	                the list left out, since the upstream deleted it and its bytes are lost ─▶ as if it had not been stored
 //	           ─▶ no list has the name, the source list stored or the remote offline ─▶ not served
-//	           ─▶ no list has the name, no source list, online ─▶ QueueIndexFill ─▶ job cran-remote-index ─▶ FillIndex ─▶ unknown until then
+//	           ─▶ no list has the name, no source list, online ─▶ QueueIndexFill, unknown until then
 
 var _ formats.NameServer = remoteAdapter{}
 
@@ -45,34 +50,83 @@ func (a remoteAdapter) ServesName(ctx context.Context, h formats.Host, q formats
 	if err != nil {
 		return false, false, err
 	}
-	served, err = anyLists(ctx, h.Readings(), st, lists, q.Name)
-	switch {
-	case served:
-		return true, true, nil
-	case err != nil:
-		return false, false, err
-	case hasSourceIndex(lists) || q.Offline:
+	c := listCheck{c: h.Readings(), st: st, name: q.Name, asked: map[askedList]error{}}
+	served, err = c.any(ctx, lists)
+	if served || err != nil {
+		return served, err == nil, err
+	}
+	if c.failed {
+		// A read that found a list's bytes lost has marked it: what is stored is asked once more.
+		if lists, err = st.RemoteIndexes(ctx, q.Remote.ID); err != nil {
+			return false, false, err
+		}
+		if served, err = c.any(ctx, lists); served || err != nil {
+			return served, err == nil, err
+		}
+		switch lost, unread := c.unread(lists); {
+		case lost && !q.Offline:
+			return false, false, st.QueueIndexFill(ctx, q.Remote.ID)
+		case unread != nil:
+			return false, false, unread
+		}
+	}
+	if hasSourceIndex(lists) || q.Offline {
 		return false, true, nil
 	}
 	return false, false, st.QueueIndexFill(ctx, q.Remote.ID)
 }
 
-// anyLists reports whether one of the stored lists names the package. A list that cannot be read hides no other: they are read on, and
-// its error is the answer only when none of them has the name.
-func anyLists(ctx context.Context, c formats.ReadingCache, st Store, lists []rows.StoredDocument, name string) (bool, error) {
-	var unread error
+// listCheck asks the stored lists of a remote for one name, each list once.
+type listCheck struct {
+	c    formats.ReadingCache
+	st   Store
+	name string
+	// asked are the lists asked so far, none of which has the name: nil for one that was read, else why it could not be.
+	asked  map[askedList]error
+	failed bool
+}
+
+// askedList is a stored list by its place and its content.
+type askedList struct {
+	path   string
+	sha256 [32]byte
+}
+
+func asked(d rows.StoredDocument) askedList { return askedList{path: d.Path, sha256: d.SHA256} }
+
+// any reports whether one of the lists names the package. A list that cannot be read hides no other: it is noted, and the others are read
+// on. The error is the request's end.
+func (c *listCheck) any(ctx context.Context, lists []rows.StoredDocument) (bool, error) {
 	for _, d := range lists {
-		x, err := remoteIndex(ctx, c, st, d)
-		switch {
-		case err == nil && x.lists(name):
-			return true, nil
-		case err != nil && ctx.Err() != nil:
+		if _, done := c.asked[asked(d)]; done {
+			continue
+		}
+		names, err := remoteNames(ctx, c.c, c.st, d)
+		if err != nil && ctx.Err() != nil {
 			return false, err
-		case err != nil && unread == nil:
-			unread = err
+		}
+		if _, ok := names[c.name]; ok {
+			return true, nil
+		}
+		c.asked[asked(d)] = err
+		c.failed = c.failed || err != nil
+	}
+	return false, nil
+}
+
+// unread says of the lists a remote stores that could not be read whether the bytes of one are lost, and the error of the first.
+func (c *listCheck) unread(lists []rows.StoredDocument) (lost bool, first error) {
+	for _, d := range lists {
+		err := c.asked[asked(d)]
+		if err == nil {
+			continue
+		}
+		lost = lost || d.Lost
+		if first == nil {
+			first = err
 		}
 	}
-	return false, unread
+	return lost, first
 }
 
 // hasSourceIndex reports that the source list is among a remote's stored lists, where it is the first (RemoteIndexes).
@@ -80,13 +134,49 @@ func hasSourceIndex(lists []rows.StoredDocument) bool { return len(lists) > 0 &&
 
 // remoteIndex is a package list a remote stores, parsed once per content and kept with the lists the remote's routes parsed.
 func remoteIndex(ctx context.Context, c formats.ReadingCache, st Store, d rows.StoredDocument) (*upstreamIndex, error) {
-	l, ok := parsePath(d.Path)
-	if !ok {
-		return nil, errs.E(errs.Internal, errs.CodeInternal, "cran: a stored package list lies outside the directories R reads: "+d.Path)
+	l, err := listLocation(d)
+	if err != nil {
+		return nil, err
 	}
 	return loadIndex(ctx, c, l.dir, l.file, d.SHA256, func(ctx context.Context) (*upstreamIndex, error) {
 		return openIndex(ctx, st, d, l.dir)
 	})
+}
+
+// listedNames are the names a package list has, a map for the question alone.
+type listedNames map[string]struct{}
+
+// nameBytes is what a kept name weighs beside its bytes.
+const nameBytes = 64
+
+// remoteNames are the names of a package list a remote stores, those upstreamIndex.lists answers for, read once per content and kept
+// without the list (Q-CRAN-30940): they weigh a small part of it, so a check that asks many lists finds them kept.
+func remoteNames(ctx context.Context, c formats.ReadingCache, st Store, d rows.StoredDocument) (listedNames, error) {
+	l, err := listLocation(d)
+	if err != nil {
+		return nil, err
+	}
+	return formats.LoadReading(ctx, c, readingKey(readingIndexNames, l.dir.String()+"/"+l.file, d.SHA256), func(ctx context.Context) (listedNames, int64, error) {
+		x, err := openIndex(ctx, st, d, l.dir)
+		if err != nil {
+			return nil, 0, err
+		}
+		names, weight := make(listedNames, len(x.newest)), int64(0)
+		for n := range x.newest {
+			names[n] = struct{}{}
+			weight += nameBytes + int64(len(n))
+		}
+		return names, weight, nil
+	})
+}
+
+// listLocation is where a stored package list lies.
+func listLocation(d rows.StoredDocument) (location, error) {
+	l, ok := parsePath(d.Path)
+	if !ok {
+		return location{}, errs.E(errs.Internal, errs.CodeInternal, "cran: a stored package list lies outside the directories R reads: "+d.Path)
+	}
+	return l, nil
 }
 
 // openIndex reads a stored package list whole, charged beside what readUpstreamIndex makes of it.
@@ -108,13 +198,24 @@ func openIndex(ctx context.Context, st Store, d rows.StoredDocument, dir contrib
 	return readUpstreamIndex(ctx, bytes.NewReader(b), strings.HasSuffix(d.Path, ".gz"), dir)
 }
 
-// FillIndex is the work of the job cran-remote-index (R-CRAN-019): the source index through the remote's background upstream, fetched or
-// revalidated when stale, PACKAGES where PACKAGES.gz is missing, so that the shadowing check finds it stored.
-func FillIndex(ctx context.Context, up discover.Upstream) error {
-	for _, file := range []string{FilePackagesGz, FilePackages} {
-		if _, found, err := up.Document(ctx, dirSources+"/"+file, ""); err != nil || found {
-			return err
+// FillIndex is the work of the job cran-remote-index (R-CRAN-019): the index of each directory through the remote's background upstream,
+// PACKAGES where PACKAGES.gz is missing, so that the shadowing check finds it stored. The upstream answers a fresh stored copy, revalidates
+// a stale one and fetches one whose bytes are lost whole. A directory that fails hides no other; its error makes the job try again.
+func FillIndex(ctx context.Context, up discover.Upstream, dirs []string) error {
+	var failed []error
+	for _, dir := range dirs {
+		for _, file := range []string{FilePackagesGz, FilePackages} {
+			_, found, err := up.Document(ctx, dir+"/"+file, "")
+			if err != nil {
+				failed = append(failed, err)
+			}
+			if err != nil || found {
+				break
+			}
+		}
+		if ctx.Err() != nil {
+			break
 		}
 	}
-	return nil
+	return errors.Join(failed...)
 }

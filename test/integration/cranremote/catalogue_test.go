@@ -147,6 +147,9 @@ func (e *tenv) storedLists(repoID int64) ([]string, error) {
 	lists, err := st.RemoteIndexes(e.t.Context(), repoID)
 	var out []string
 	for _, d := range lists {
+		if d.Lost {
+			d.Path += " lost"
+		}
 		out = append(out, d.Path)
 	}
 	return out, err
@@ -201,9 +204,29 @@ func catalogueCases(t *testing.T, e *tenv, uploader string) {
 		if a := up(crantest.Source("acmeown", "0.1.0")); a.Status != http.StatusCreated {
 			t.Errorf("a first upload of a name no remote lists: %d %s, want 201", a.Status, snippet(a.Body))
 		}
+		// A list whose bytes the object store has lost is stored again by the job, which asks its directory alone.
+		id := e.repoID("cran-shadow")
+		const status = `SELECT content_status FROM blobs b JOIN remote_cache_entries e ON e.blob_sha256 = b.sha256 WHERE e.repo_id = $1 AND e.path = $2`
+		lose := func(path string) {
+			e.st.Exec(`UPDATE blobs SET content_status = 'missing' WHERE sha256 = (SELECT blob_sha256 FROM remote_cache_entries WHERE repo_id = $1 AND path = $2)`, id, path)
+		}
+		list := cranstub.Binaries + "/PACKAGES.gz"
+		lose(list)
+		if got, err := e.storedLists(id); err != nil || !slices.Equal(got, []string{src + "/PACKAGES.gz", list + " lost"}) {
+			t.Errorf("the lists the remote stores: %v, %v, want the list of built packages lost", got, err)
+		}
+		source, built := e.requests(cranstub.KindIndex, "/"+rootShadow+"/"+src+"/PACKAGES.gz"), e.requests(cranstub.KindIndex, "/"+rootShadow+"/"+list)
+		if _, err := e.r.App.Queue().EnqueueNow(t.Context(), jobs.EnqueueSpec{
+			Kind: crandata.IndexFillJobKind, Args: crandata.IndexFillArgs{RepoID: id}, DedupKey: crandata.IndexFillKey(id),
+		}); err != nil {
+			t.Fatal(err)
+		}
+		testenv.WaitFor(t, "the lost list to be stored again", 30*time.Second, func() bool { return e.st.Text(status, id, list) == "ok" })
+		if s, b := e.requests(cranstub.KindIndex, "/"+rootShadow+"/"+src+"/PACKAGES.gz"), e.requests(cranstub.KindIndex, "/"+rootShadow+"/"+list); s != source || b != built+1 {
+			t.Errorf("the job asked for the source list %d times and for the lost one %d times, want never and once", s-source, b-built)
+		}
 		// The lists the check reads: the source list first, and a directory's PACKAGES.gz before its PACKAGES, which stands alone where
 		// there is no other. Two rows are written beside the two the remote stored.
-		id := e.repoID("cran-shadow")
 		for to, from := range map[string]string{src + "/PACKAGES": src + "/PACKAGES.gz", "bin/windows/contrib/4.5/PACKAGES": cranstub.Binaries + "/PACKAGES.gz"} {
 			e.st.Exec(`INSERT INTO remote_cache_entries (repo_id, path, kind, blob_sha256, upstream_url, fetched_at, validated_at, expires_at, last_used_at)
 				SELECT repo_id, $2, kind, blob_sha256, upstream_url, fetched_at, validated_at, expires_at, last_used_at
@@ -212,6 +235,14 @@ func catalogueCases(t *testing.T, e *tenv, uploader string) {
 		got, err := e.storedLists(id)
 		if want := []string{src + "/PACKAGES.gz", "bin/windows/contrib/4.5/PACKAGES", cranstub.Binaries + "/PACKAGES.gz"}; err != nil || !slices.Equal(got, want) {
 			t.Errorf("the lists the remote stores: %v, %v, want %v", got, err, want)
+		}
+		// One the upstream deleted as well is left out, and its directory's other file takes its place.
+		lose(src + "/PACKAGES.gz")
+		e.st.Exec(`UPDATE remote_cache_entries SET upstream_gone_at = now() WHERE repo_id = $1 AND path = $2`, id, src+"/PACKAGES.gz")
+		e.st.Exec(`UPDATE remote_cache_entries SET blob_sha256 = (SELECT blob_sha256 FROM remote_cache_entries WHERE repo_id = $1 AND path = $3)
+			WHERE repo_id = $1 AND path = $2`, id, src+"/PACKAGES", list)
+		if got, err := e.storedLists(id); err != nil || len(got) != 3 || got[0] != src+"/PACKAGES" {
+			t.Errorf("the lists the remote stores: %v, %v, want PACKAGES in the place of the lost and deleted PACKAGES.gz", got, err)
 		}
 	})
 

@@ -419,6 +419,9 @@ const (
 	readingArchive = "archive"           // *upstreamArchive
 	readingNames   = "catalogue-index"   // *catalogueList of a source index, by the file
 	readingOld     = "catalogue-archive" // *catalogueList of archive.rds
+	// readingIndexNames is listedNames of an index, by the directory and the file. catalogue-index is no substitute: it leaves out an
+	// entry without a file, whose name the upstream serves.
+	readingIndexNames = "index-names"
 )
 
 // readingKey is the key of a reading of this format.

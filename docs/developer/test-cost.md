@@ -10554,3 +10554,14 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/formats/helm` | `TestR_REPO_023_ARemotesKeptIndexFollowsAClaimSetByHand` | under 0.01 s | two rows, in memory | none measurable |
 
 No integration case, no client. With 25 formats the same: one case of one format.
+
+## 598. What a CRAN remote's lost lists add (SRF-CRANLISTREFILL-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/cran` | `TestR_CRAN_019_ALostListIsFetchedAgain`, `…_TheCheckKeepsTheNamesOfAListNotTheList`, `…_TheFillAsksTheDirectoriesItIsGiven` | under 0.01 s each | lists of up to three entries, in memory | none measurable |
+| Integration, `cranremote` | in the case of a first upload beside a member: a list marked lost, the job run for it, a list lost and deleted | under 0.3 s, the whole case 0.30 s | the two lists the case stores already | `integration`: under 0.3 s |
+
+No new area, no client. With 25 formats the same: the check of lists is this format's own.

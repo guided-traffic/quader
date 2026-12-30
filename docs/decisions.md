@@ -20753,10 +20753,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CRAN
 
-85 questions on [spec/formats/cran.md](spec/formats/cran.md).
+86 questions on [spec/formats/cran.md](spec/formats/cran.md).
 
 <details>
-<summary>Q-CRAN: 85 questions</summary>
+<summary>Q-CRAN: 86 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20845,6 +20845,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CRAN-5271](spec/formats/cran.md#q-cran-5271--a-direct-remote-lists-what-it-stores-to-a-caller-who-may-not-fill-it) | A direct remote lists what it stores to a caller who may not fill it | Decided by the development agent on 2026-12-26 | (a) The virtual's rule for the remote too, as a second rendition; the right asked anywhere in the repository | — |
 | [Q-CRAN-13290](spec/formats/cran.md#q-cran-13290--a-kept-reading-weighs-what-its-reader-charged) | A kept reading weighs what its reader charged | Decided by the development agent on 2026-12-28 | (a). | [ADR-942](#adr-942--the-host-lends-the-formats-one-cache-for-what-they-keep-parsed) |
 | [Q-CRAN-21610](spec/formats/cran.md#q-cran-21610--a-filtered-list-is-kept-under-the-callers-read-set) | A filtered list is kept under the caller's read set | Decided by the development agent on 2026-12-29 | (a), for `PACKAGES`, `PACKAGES.gz`, `PACKAGES.rds` and `Meta/archive.rds`. | — |
+| [Q-CRAN-30940](spec/formats/cran.md#q-cran-30940--the-shadowing-check-keeps-a-lists-names-and-the-number-of-lists-has-no-cap) | The shadowing check keeps a list's names, and the number of lists has no cap | Decided by the development agent on 2026-12-30 | (b). | — |
 
 </details>
 
