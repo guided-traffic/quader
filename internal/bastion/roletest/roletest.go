@@ -118,11 +118,9 @@ func (w *world) check(req iface.CheckRequest) iface.CheckAnswer {
 		tok = *req.Credential
 	}
 	sub := w.subject(tok)
-	out := iface.CheckAnswer{Subject: sub, Repositories: map[string]iface.RepositoryRead{}}
+	out := iface.CheckAnswer{Subject: sub}
 	if sub.Kind == iface.SubjectToken {
-		for _, r := range req.Repositories {
-			out.Repositories[r] = iface.RepositoryRead{Read: iface.ReadFull}
-		}
+		out.Repository = &iface.RepositoryRead{Read: iface.ReadFull}
 	}
 	return out
 }

@@ -10124,3 +10124,14 @@ No client and no end-to-end case. A format adds the examples of its own routes, 
 | Unit, `internal/api/v1`, `internal/bastionmain` | two cases and their requests less; the frame's bytes are read in an existing test | none | bytes | nothing |
 
 With 25 formats nothing grows.
+
+## 560. What a check that names one repository changes (SRF-BASTIONFORWARD-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | one test of six bodies; two rows of an existing one less | 0.02 s | bytes | none measurable |
+| Integration, `bastioniface` | the existing cases ask one name each: five requests more, one case less | milliseconds | bytes | none measurable |
+
+With 25 formats nothing grows.

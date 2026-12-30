@@ -562,12 +562,9 @@ func newMovingHost(t *testing.T, allowed string) *movingHost {
 	m.main.doFn = m.answer
 	// The check of a caller whose answer named another repository than the binding asks for the binding's by name.
 	m.main.checkFn = func(req iface.CheckRequest) (iface.CheckAnswer, error) {
-		out := iface.CheckAnswer{Subject: iface.Subject{Kind: iface.SubjectAnonymous}, Repositories: map[string]iface.RepositoryRead{}}
+		out := iface.CheckAnswer{Subject: iface.Subject{Kind: iface.SubjectAnonymous}, Repository: &iface.RepositoryRead{Read: iface.ReadPartial}}
 		if req.Credential != nil {
 			out.Subject = tokenSubject("part", nil)
-		}
-		for _, r := range req.Repositories {
-			out.Repositories[r] = iface.RepositoryRead{Read: iface.ReadPartial}
 		}
 		return out, nil
 	}

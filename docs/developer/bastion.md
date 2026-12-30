@@ -229,7 +229,7 @@ internal/bastionmain/ the main installation's seams (a domain package)
 | [iface/marking.go](../../internal/bastion/iface/marking.go) | `Class`, `Read`, `Marking` (Set, Parse, Strip; `Counted`; `Package` and `PackageRead` with the five refusals of R-BAS-082 in `parsePackage`), `SubjectKind`, `Subject` and its header form |
 | [iface/package.go](../../internal/bastion/iface/package.go) | the package names of the interface: `ValidPackage`, `MaxPackageBytes` (512) and the strict percent-encoding of `Quader-Bastion-Package` (R-BAS-082) |
 | [iface/cursor.go](../../internal/bastion/iface/cursor.go) | `Cursor` and the synthetic `t:<RFC 3339>` form |
-| [iface/wire.go](../../internal/bastion/iface/wire.go) | the bodies of the handshake (with the format table `HandshakeFormats` and `BoundRepository`, R-BAS-057), check (with `packages` in request and answer, always written, and the request's rules `CheckRequest.PackagesProblem`, R-BAS-083), feed and downloads, `FeedKind`, `DecodeStrict`, `Marshal` |
+| [iface/wire.go](../../internal/bastion/iface/wire.go) | the bodies of the handshake (with the format table `HandshakeFormats` and `BoundRepository`, R-BAS-057), check (one credential, one repository, one shape, R-BAS-011), feed and downloads, `FeedKind`, `DecodeStrict`, `Marshal` |
 | [iface/regtoken.go](../../internal/bastion/iface/regtoken.go) | the registry token's form below `/v2/` and the unverified reading of its claims of payload version 3 alone (Q-BAS-339, Q-OCI-283): the anonymous claim (R-BAS-052, Q-BAS-185), the grant (`RegistryTokenGrant`, `RegistryGrant.Pulls`, Q-BAS-246) and the expiry (`RegistryTokenExpiry`, Q-BAS-252) |
 | [iface/configuration.go](../../internal/bastion/iface/configuration.go) | the handshake's `Configuration` (switches, limits, the place's table, flood, slots, throughput, ceiling) and its `Validate` (R-BAS-093) |
 | [iface/usage.go](../../internal/bastion/iface/usage.go) | the reporting batch's `UsageReport` and `ReplicaStatus` with their bounds and the report's `Stream` and `Sequence` (R-LIM-045), a block's reason among them (`blockReasons`, Q-BAS-851: a new reason of the guard is added there too); the status's `SharedState` and the words of `Sharing`, which `shared.Sharing` and `quader_bastion_shared_state` reuse (R-BAS-137) |
@@ -640,8 +640,7 @@ marking. A test points a client at `main.URL()` with `main.CAFile(dir)` as `bast
 tokens (`NewToken`, `NewTokenExpiring`, `Revoke`), adds feed entries (`AddEntry`, `Reset`), and switches the main installation
 (`SetVersion`, `SetBaseURLHonoured`, `SetDown`, `SetDelay`, `Force`, `SetForward`, `SetCheck`, `SetClock`). It records what arrived (`Forwards`,
 `Checks`, `Downloads`, `FeedReads`, `Headers`, `Calls`, `MaxInFlight`). A forward handler marks a response's package with
-`Mark(w, iface.Marking{…, Package, PackageRead})`, and the check refuses the pairs the main installation refuses
-(`CheckRequest.PackagesProblem` with `CheckMaxRepositories`, 16, answered `422`) before the check function sees them. `Faulty` wraps the client's transport through
+`Mark(w, iface.Marking{…, Package, PackageRead})`. `Faulty` wraps the client's transport through
 `mainclient.Options.WrapTransport` to cut the link without the fake. `MemSpool` is the audit spool of a test; `Value(metric)` reads a
 counter or gauge. [roletest](../../internal/bastion/roletest/roletest.go) builds the whole-role scenario on it. `SetHandover` is the
 registration's switch of the handover, `HandOver(w, r, marking, handover)` answers a forward that offered with a handover, and `Store`

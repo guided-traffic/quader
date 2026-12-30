@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"net/netip"
-	"strconv"
 	"strings"
 	"time"
 
@@ -57,7 +56,7 @@ func (s *Server) BastionCheck(w http.ResponseWriter, r *http.Request, _ gen.Bast
 		httpserver.Problem(w, r, err)
 		return
 	}
-	addr, err := s.checkRequest(req)
+	addr, name, err := checkedBody(req)
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
@@ -72,52 +71,45 @@ func (s *Server) BastionCheck(w http.ResponseWriter, r *http.Request, _ gen.Bast
 		httpserver.Problem(w, r, err)
 		return
 	}
-	ans := iface.CheckAnswer{Subject: subject, Repositories: map[string]iface.RepositoryRead{}}
 	if subject.Kind != iface.SubjectToken && subject.Kind != iface.SubjectAnonymous {
-		// A subject that cannot be used carries no shapes; the Bastion answers its caller from the kind.
-		writeInterface(w, r, http.StatusOK, ans)
+		// A subject that cannot be used carries no shape; the Bastion answers its caller from the kind.
+		writeInterface(w, r, http.StatusOK, iface.CheckAnswer{Subject: subject})
 		return
 	}
 	// The caller of a check is decided as a caller of a forward is: as the same caller at the main installation's own door
 	// (R-BAS-011, R-AUTHZ-030), within what the Bastion distributes (R-AUTHZ-043).
 	cctx := httpcaller.WithBastion(httpcaller.WithPrincipal(ctx, p), rec.BastionID)
-	names := make([]qname.Repo, len(req.Repositories))
-	for i, text := range req.Repositories {
-		names[i], _ = qname.ParseRepo(text) // checkRequest has validated the text
-	}
-	if held, ok := s.checkHeld(cctx, subject, p, names); ok {
-		writeInterface(w, r, http.StatusOK, iface.CheckAnswer{Subject: held, Repositories: map[string]iface.RepositoryRead{}})
+	if held, ok := s.checkHeld(cctx, subject, p, name); ok {
+		writeInterface(w, r, http.StatusOK, iface.CheckAnswer{Subject: held})
 		return
 	}
-	acc, err := begin.Begin(cctx, "", names...)
+	acc, err := begin.Begin(cctx, "", name)
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	shapes, err := b.Shapes.Shapes(cctx, acc.Index(), acc.Subject, names)
+	shapes, err := b.Shapes.Shapes(cctx, acc.Index(), acc.Subject, []qname.Repo{name})
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	for i, text := range req.Repositories {
-		sh := shapes[names[i]]
-		// A registry token's grant is a ceiling the decision point does not see: its shape is at most partial (R-BAS-052).
-		sh.Read = bastionmain.CapRegistryShape(sh.Read, p.Credential.Registry != nil)
-		ans.Repositories[text] = repositoryRead(sh, subject.Kind == iface.SubjectAnonymous)
-	}
-	writeInterface(w, r, http.StatusOK, ans)
+	sh := shapes[name]
+	// A registry token's grant is a ceiling the decision point does not see: its shape is at most partial (R-BAS-052).
+	sh.Read = bastionmain.CapRegistryShape(sh.Read, p.Credential.Registry != nil)
+	read := repositoryRead(sh, subject.Kind == iface.SubjectAnonymous)
+	writeInterface(w, r, http.StatusOK, iface.CheckAnswer{Subject: subject, Repository: &read})
 }
 
 // checkHeld answers a signed-in caller whose next request stage 7 would refuse now, by its block (R-LIM-025) or a request figure
-// at one of the repositories, as throttled with the wait (Q-BAS-554): the Bastion renews none of its answers, so a hit ends with
+// at the repository, as throttled with the wait (Q-BAS-554): the Bastion renews none of its answers, so a hit ends with
 // them and the next read is the conditional request, which stage 7 refuses. The look counts nothing (R-LIM-001). An anonymous
 // caller is not held here: its answers are every anonymous caller's (R-BAS-019), and its hits meet the Bastion's own budgets by
 // address (R-BAS-096).
-func (s *Server) checkHeld(ctx context.Context, subject iface.Subject, p httpcaller.Principal, names []qname.Repo) (iface.Subject, bool) {
+func (s *Server) checkHeld(ctx context.Context, subject iface.Subject, p httpcaller.Principal, name qname.Repo) (iface.Subject, bool) {
 	if subject.Kind != iface.SubjectToken || s.o.Bastion.Holds == nil {
 		return iface.Subject{}, false
 	}
-	wait, held := s.o.Bastion.Holds(ctx, p, names)
+	wait, held := s.o.Bastion.Holds(ctx, p, []qname.Repo{name})
 	if !held {
 		return iface.Subject{}, false
 	}
@@ -125,29 +117,26 @@ func (s *Server) checkHeld(ctx context.Context, subject iface.Subject, p httpcal
 	return iface.Subject{Kind: iface.SubjectThrottled, RetryAfterSeconds: &secs}, true
 }
 
-// checkRequest validates the semantics of a check body (R-BAS-011) and returns the client address.
-func (s *Server) checkRequest(req iface.CheckRequest) (netip.Addr, error) {
+// checkedBody validates the semantics of a check body (R-BAS-011) and returns the client address and the
+// one repository it names.
+func checkedBody(req iface.CheckRequest) (netip.Addr, qname.Repo, error) {
 	invalid := func(f errs.FieldError) error {
 		return errs.E(errs.Invalid, errs.CodeValidation, "The check request is not valid.", errs.WithFields(f))
 	}
 	addr, err := netip.ParseAddr(req.ClientAddress)
 	if err != nil {
-		return netip.Addr{}, invalid(errs.InvalidValue("/clientAddress", errs.ReasonNetwork, "must be an IPv4 or IPv6 address"))
+		return netip.Addr{}, qname.Repo{}, invalid(errs.InvalidValue("/clientAddress", errs.ReasonNetwork, "must be an IPv4 or IPv6 address"))
 	}
 	addr = addr.Unmap().WithZone("")
-	if n := len(req.Repositories); n == 0 || n > s.o.Bastion.Config.Check.MaxRepositories {
-		return netip.Addr{}, invalid(errs.Between("/repositories", 1, int64(s.o.Bastion.Config.Check.MaxRepositories), errs.UnitEntries))
-	}
-	for i, key := range req.Repositories {
-		if _, perr := qname.ParseRepo(key); perr != nil || len(key) > 255 {
-			return netip.Addr{}, invalid(errs.InvalidValue("/repositories/"+strconv.Itoa(i), errs.ReasonPattern,
-				"must be a repository name <project>/<key> of at most 255 characters"))
-		}
+	name, err := qname.ParseRepo(req.Repository)
+	if err != nil || len(req.Repository) > 255 {
+		return netip.Addr{}, qname.Repo{}, invalid(errs.InvalidValue("/repository", errs.ReasonPattern,
+			"must be a repository name <project>/<key> of at most 255 characters"))
 	}
 	if req.Credential != nil && len(*req.Credential) > maxCredentialLen {
-		return netip.Addr{}, invalid(errs.AtMost("/credential", maxCredentialLen, errs.UnitBytes).Saying("is longer than any credential"))
+		return netip.Addr{}, qname.Repo{}, invalid(errs.AtMost("/credential", maxCredentialLen, errs.UnitBytes).Saying("is longer than any credential"))
 	}
-	return addr, nil
+	return addr, name, nil
 }
 
 // checkSubject runs the caller's credential through the authentication stage as a direct request from the

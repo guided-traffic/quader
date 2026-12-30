@@ -30,7 +30,7 @@ func TestR_BAS_020_ARefusedRenewalEndsTheAnswers(t *testing.T) {
 		p.main.checkFn = func(req iface.CheckRequest) (iface.CheckAnswer, error) {
 			if req.Credential != nil && *req.Credential == tok {
 				secs := 60
-				return iface.CheckAnswer{Subject: iface.Subject{Kind: iface.SubjectThrottled, RetryAfterSeconds: &secs}, Repositories: map[string]iface.RepositoryRead{}}, nil
+				return iface.CheckAnswer{Subject: iface.Subject{Kind: iface.SubjectThrottled, RetryAfterSeconds: &secs}}, nil
 			}
 			return viaCheck(req)
 		}

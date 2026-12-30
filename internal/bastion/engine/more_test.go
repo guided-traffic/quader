@@ -17,14 +17,14 @@ import (
 const absentPath = "/api/npm/web/npm-all/no-such-package"
 
 // refusedFirst gives the harness a reader the main installation refuses without a shape (its coarse check refused, Q-BAS-71)
-// and answers the check with sub and repos: the reader's first read is the forward, and the check behind its refusal runs in the
+// and answers the check with sub and no shape: the reader's first read is the forward, and the check behind its refusal runs in the
 // background (Q-BAS-544, Q-BAS-545). It returns the reader's token once that check ended.
-func refusedFirst(t *testing.T, s *siteHarness, sub iface.Subject, repos map[string]iface.RepositoryRead) string {
+func refusedFirst(t *testing.T, s *siteHarness, sub iface.Subject) string {
 	t.Helper()
 	tok := newToken(t, "pat")
 	s.site.addReader(tok, &reader{id: "refused", read: iface.ReadNone})
 	s.main.checkFn = func(iface.CheckRequest) (iface.CheckAnswer, error) {
-		return iface.CheckAnswer{Subject: sub, Repositories: repos}, nil
+		return iface.CheckAnswer{Subject: sub}, nil
 	}
 	before := s.main.count()
 	if w := s.get(absentPath, "Authorization", bearer(tok)); w.Code != http.StatusNotFound {
@@ -53,7 +53,7 @@ func TestR_BAS_011_ABackgroundCheckKeepsAnInvalidCredentialAndNothingOfASubjectI
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := newSiteHarness(t, options{})
-			tok := refusedFirst(t, s, c.subject, nil)
+			tok := refusedFirst(t, s, c.subject)
 			if c.subject.Kind == iface.SubjectInvalid && s.guard.failedCount() != 1 {
 				t.Fatal("the failed authentication is not counted")
 			}
@@ -73,7 +73,7 @@ func TestR_BAS_011_ABackgroundCheckKeepsAnInvalidCredentialAndNothingOfASubjectI
 // the caller's next read is refused without a request.
 func TestR_BAS_011_AnUnknownRepositoryInTheCheckIsNone(t *testing.T) {
 	s := newSiteHarness(t, options{})
-	tok := refusedFirst(t, s, tokenSubject("x", nil), map[string]iface.RepositoryRead{})
+	tok := refusedFirst(t, s, tokenSubject("x", nil))
 	before := s.main.count()
 	if w := s.get(absentPath, "Authorization", bearer(tok)); w.Code != 404 || problemCode(w) != "not_found" || w.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("%d", w.Code)

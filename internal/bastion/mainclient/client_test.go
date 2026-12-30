@@ -106,7 +106,7 @@ func TestR_BAS_008_EveryRequestCarriesTheInterfaceHeaders(t *testing.T) {
 	if _, err := r.c.Handshake(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.c.Check(ctx, mainclient.Authenticated, iface.CheckRequest{ClientAddress: "203.0.113.7", Repositories: []string{"web/npm-all"}}); err != nil {
+	if _, err := r.c.Check(ctx, mainclient.Authenticated, iface.CheckRequest{ClientAddress: "203.0.113.7", Repository: "web/npm-all"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := r.c.Feed(ctx, iface.Cursor{At: time.Now()}, 50); err != nil {
@@ -400,7 +400,7 @@ func TestR_BAS_006_ARefusedTokenAndAMismatchAreTypedErrors(t *testing.T) {
 			"handshake": func() error { _, err := r.c.Handshake(ctx); return err },
 			"feed":      func() error { _, err := r.c.Feed(ctx, iface.Cursor{At: time.Now()}, 1); return err },
 			"check": func() error {
-				_, err := r.c.Check(ctx, mainclient.Authenticated, iface.CheckRequest{Repositories: []string{"a"}})
+				_, err := r.c.Check(ctx, mainclient.Authenticated, iface.CheckRequest{Repository: "a"})
 				return err
 			},
 			"downloads": func() error { return r.c.Downloads(ctx, iface.DownloadsRequest{Events: []iface.DownloadEvent{}}) },
@@ -430,7 +430,7 @@ func TestR_BAS_006_ARefusedTokenAndAMismatchAreTypedErrors(t *testing.T) {
 			"handshake": func() error { _, err := r.c.Handshake(ctx); return err },
 			"feed":      func() error { _, err := r.c.Feed(ctx, iface.Cursor{At: time.Now()}, 1); return err },
 			"check": func() error {
-				_, err := r.c.Check(ctx, mainclient.Anonymous, iface.CheckRequest{Repositories: []string{"a"}})
+				_, err := r.c.Check(ctx, mainclient.Anonymous, iface.CheckRequest{Repository: "a"})
 				return err
 			},
 			"downloads": func() error { return r.c.Downloads(ctx, iface.DownloadsRequest{Events: []iface.DownloadEvent{}}) },
@@ -714,7 +714,7 @@ func TestR_BAS_025_TheBodyHoldsTheSlot(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The only slot is held by the open body: a check finds none, a handshake and a feed read need none.
-	if _, err := r.c.Check(ctx, mainclient.Authenticated, iface.CheckRequest{Repositories: []string{"a"}}); !errors.Is(err, mainclient.ErrBusy) {
+	if _, err := r.c.Check(ctx, mainclient.Authenticated, iface.CheckRequest{Repository: "a"}); !errors.Is(err, mainclient.ErrBusy) {
 		t.Errorf("check while the body is open: %v", err)
 	}
 	if _, err := r.c.Do(ctx, forward(http.MethodGet, "/api/npm/web/npm-all/y")); !errors.Is(err, mainclient.ErrBusy) {
@@ -730,7 +730,7 @@ func TestR_BAS_025_TheBodyHoldsTheSlot(t *testing.T) {
 		t.Errorf("feed needs no slot: %v", err)
 	}
 	closeBody(t, resp)
-	if _, err := r.c.Check(ctx, mainclient.Authenticated, iface.CheckRequest{Repositories: []string{"a"}}); err != nil {
+	if _, err := r.c.Check(ctx, mainclient.Authenticated, iface.CheckRequest{Repository: "a"}); err != nil {
 		t.Errorf("check after the body was closed: %v", err)
 	}
 	// A body that is read to its end releases as well.

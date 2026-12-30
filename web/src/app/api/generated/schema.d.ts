@@ -9266,8 +9266,8 @@ export interface paths {
          * Check a caller's credential and read shape
          * @description The Bastion interface (R-BAS-011, R-BAS-012). Validates the caller's credential as a direct request would (R-AUTH-023
          *     including the failed-credential throttle for `clientAddress`, `token.rejected` with that address) and answers the
-         *     subject and, for at most `bastions.check.max_repositories` repository keys, the read shape `full`, `partial` or `none`
-         *     with the status the caller would receive; it asks and answers no package (R-BAS-083). It writes no `authz.denied`
+         *     subject and, for the one repository the body names, the read shape `full`, `partial` or `none` with the status the
+         *     caller would receive; a subject that cannot be used has no shape. It asks and answers no package (R-BAS-083). It writes no `authz.denied`
          *     events. A repository name without a project (`npm-all` instead of `web/npm-all`) answers `422 validation_failed`, a
          *     body that does not read `400 malformed_request`; another interface version answers `400 bastion_interface_mismatch`.
          */
@@ -25502,13 +25502,15 @@ export interface components {
             /** @description The token string the caller presented, or `null` for an anonymous caller. */
             credential: string | null;
             clientAddress: string;
-            repositories: string[];
+            /**
+             * @description The repository's qualified name `<project>/<key>`.
+             * @example web/npm-all
+             */
+            repository: string;
         };
         BastionCheckAnswer: {
             subject: components["schemas"]["BastionSubject"];
-            repositories: {
-                [key: string]: components["schemas"]["BastionRepositoryRead"];
-            };
+            repository?: components["schemas"]["BastionRepositoryRead"];
         };
         BastionSubject: {
             /** @enum {string} */

@@ -117,12 +117,12 @@ func TestR_BAS_096_TheCheckNamesTheSubjectsLimits(t *testing.T) {
 			return &iface.SubjectLimits{Key: "technical_token:0192f1c4-0000-7000-8000-0000000000e3", Rules: []string{"0193a0c6-0000-7000-8000-000000000001"}}
 		}
 	})
-	ans := decodeCheck(t, cs.post(iface.PathCheck, `{"credential":"qdr_sat_x","clientAddress":"203.0.113.7","repositories":["it/npm-all"]}`))
+	ans := decodeCheck(t, cs.post(iface.PathCheck, `{"credential":"qdr_sat_x","clientAddress":"203.0.113.7","repository":"it/npm-all"}`))
 	if l := ans.Subject.Limits; l == nil || len(l.Rules) != 1 || l.Rules[0] != "0193a0c6-0000-7000-8000-000000000001" || asked != "0192f1c4-0000-7000-8000-0000000000b1" {
 		t.Fatalf("subject %+v, asked for %q", ans.Subject, asked)
 	}
 	plain := newCheckSetup(t, checkedCaller(nil))
-	if ans := decodeCheck(t, plain.post(iface.PathCheck, `{"credential":"qdr_sat_x","clientAddress":"203.0.113.7","repositories":["it/npm-all"]}`)); ans.Subject.Limits != nil {
+	if ans := decodeCheck(t, plain.post(iface.PathCheck, `{"credential":"qdr_sat_x","clientAddress":"203.0.113.7","repository":"it/npm-all"}`)); ans.Subject.Limits != nil {
 		t.Fatalf("without the resolution: %+v", ans.Subject)
 	}
 }

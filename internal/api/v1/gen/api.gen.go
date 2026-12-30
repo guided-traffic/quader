@@ -16842,8 +16842,8 @@ type BastionCeiling struct {
 
 // BastionCheckAnswer defines model for BastionCheckAnswer.
 type BastionCheckAnswer struct {
-	Repositories map[string]BastionRepositoryRead `json:"repositories"`
-	Subject      BastionSubject                   `json:"subject"`
+	Repository *BastionRepositoryRead `json:"repository,omitempty"`
+	Subject    BastionSubject         `json:"subject"`
 }
 
 // BastionCheckRequest defines model for BastionCheckRequest.
@@ -16851,8 +16851,10 @@ type BastionCheckRequest struct {
 	ClientAddress string `json:"clientAddress"`
 
 	// Credential The token string the caller presented, or `null` for an anonymous caller.
-	Credential   *string  `json:"credential,omitempty"`
-	Repositories []string `json:"repositories"`
+	Credential *string `json:"credential,omitempty"`
+
+	// Repository The repository's qualified name `<project>/<key>`.
+	Repository string `json:"repository"`
 }
 
 // BastionConfiguration The registration's configuration (R-BAS-093, Q-BAS-320): applied whole by every replica; a figure is a positive integer

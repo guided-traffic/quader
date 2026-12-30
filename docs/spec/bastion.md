@@ -582,7 +582,7 @@ installation's ingress or its Service.
 | Route | Purpose | Requirement |
 |---|---|---|
 | `GET /api/v1/bastion/handshake` | interface version, the Bastion's identity and token expiry, the main installation's state the Bastion needs | R-BAS-010 |
-| `POST /api/v1/bastion/check` | a caller's credential and its read shape on repositories, with the answer's validity | R-BAS-011 |
+| `POST /api/v1/bastion/check` | a caller's credential and its read shape on one repository, with the answer's validity | R-BAS-011 |
 | `GET /api/v1/bastion/feed` | the revocation feed | R-BAS-015 |
 | `POST /api/v1/bastion/downloads` | download events served from the Bastion's cache, its usage and its status | R-BAS-016 |
 | `GET /api/v1/bastion/catalogue`, `POST …/catalogue/documents`, `GET …/catalogue/public` | the public catalogue of the registration (W-35) | R-BAS-101 |
@@ -732,7 +732,8 @@ The Bastion interface has a version of its own, separate from the release number
   status says of the shared state, the replica's configuration, its share of the throughput and its goodbye (R-BAS-137,
   [Q-BAS-78250](#q-bas-78250--the-replicas-that-share-their-state-count-its-blocks-and-refused-callers-in-two-sorted-sets), built on 2026-12-30); 39, one
   leading `./` below `/api/<format>/` is a forward's path, what a forward is refused for is recorded with the version, and the main installation refuses it by the same function (R-BAS-003,
-  R-BAS-008, R-BAS-014), and the route of a single catalogue document is gone (R-BAS-101), built on 2026-12-30. The version is `iface.InterfaceVersion`; the comment beside it names the same list.
+  R-BAS-008, R-BAS-014), the check names one repository (R-BAS-011), and the route of a single
+  catalogue document is gone (R-BAS-101), built on 2026-12-30. The version is `iface.InterfaceVersion`; the comment beside it names the same list.
 
 Acceptance criteria:
 
@@ -831,16 +832,13 @@ forward or a conditional request whose answer taught no shape, and to renew a sh
 R-BAS-022, R-BAS-024, [Q-BAS-545](#q-bas-545--a-negative-entry-costs-a-caller-without-a-shape-answer-the-forward-and-the-check-asks-no-package)).
 
 ```json
-{"credential": "qdr_pat_3kQ9…", "clientAddress": "203.0.113.7", "repositories": ["web/npm-all", "web/npm-partner"]}
+{"credential": "qdr_pat_3kQ9…", "clientAddress": "203.0.113.7", "repository": "web/npm-all"}
 ```
 
 ```json
 {
   "subject": {"kind": "token", "tokenId": "0192…", "principalId": "0191…", "expiresAt": "2027-01-31T00:00:00Z"},
-  "repositories": {
-    "web/npm-all":     {"read": "full"},
-    "web/npm-partner": {"read": "none", "status": 404}
-  }
+  "repository": {"read": "full"}
 }
 ```
 
@@ -856,19 +854,19 @@ R-BAS-022, R-BAS-024, [Q-BAS-545](#q-bas-545--a-negative-entry-costs-a-caller-wi
 - `subject.kind`: `token` (valid; `expiresAt` is the token's expiry), `anonymous` (no credential; the main installation serves
   anonymous reads), `anonymous_refused` (no credential; it serves none: `anonymousReads` is false), `invalid` (malformed, unknown, expired, revoked, owner disabled:
   R-AUTH-002 does not tell which, and neither does this answer), or `throttled` with `retryAfterSeconds` (the address is in
-  R-AUTH-038's throttled mode and the credential is not exempt, or a valid token's subject is blocked or at a request figure at one
-  of the repositories, [Q-BAS-554](#q-bas-554--the-check-renews-nothing-for-a-blocked-or-limited-subject)).
+  R-AUTH-038's throttled mode and the credential is not exempt, or a valid token's subject is blocked or at a request figure at the
+  repository, [Q-BAS-554](#q-bas-554--the-check-renews-nothing-for-a-blocked-or-limited-subject)).
 - **A blocked or limited subject is renewed nothing** (Q-BAS-554). Before it answers a valid token, the check asks stage 7's counters
-  whether the subject's next request to a named repository would be refused, by its block (R-LIM-025) or a request figure, without
+  whether the subject's next request to the repository would be refused, by its block (R-LIM-025) or a request figure, without
   counting it (R-LIM-001: a check is no request of the caller). If so, it answers `throttled` with the wait and no shape, and the
   Bastion keeps nothing from it: a hit ends with the answers, and the next read is the conditional request, which stage 7 refuses with
   `429`. In `audit` nothing is held.
-- `repositories`: at most `bastions.check.max_repositories` qualified names `<projectKey>/<repoKey>`, the addresses the
-  Bastion classified (R-BAS-018); for each, the read shape of R-BAS-012 and, for `none`, the status the caller would receive
-  for a read of the repository (`401` for an anonymous caller, otherwise `404` or `403` by R-AUTHZ-016 and R-AUTHZ-017). An
+- `repository`: one qualified name `<projectKey>/<repoKey>`, the address the Bastion classified (R-BAS-018,
+  [Q-BAS-87340](#q-bas-87340--a-check-names-one-repository)); the answer's `repository` is the read shape of R-BAS-012 and, for
+  `none`, the status the caller would receive for a read of the repository (`401` for an anonymous caller, otherwise `404` or `403` by R-AUTHZ-016 and R-AUTHZ-017). An
   unknown name, a project the caller cannot see included, answers `none` with the status of a missing repository for that
   caller, so the check reveals no more than the caller's own request would; a name without a project is refused with
-  `422 validation_failed` at its place in `repositories`. The caller is decided within what the registration distributes ([authorization.md](authorization.md)
+  `422 validation_failed` at `/repository`, and a body with a list of names is malformed. The caller is decided within what the registration distributes ([authorization.md](authorization.md)
   R-AUTHZ-043): a repository it does not distribute answers `none` with the status of a missing repository, whoever the caller is.
 - The check writes no `authz.denied` events: it asks about repositories, not about a request a client made; the request that
   follows a `none` is the Bastion's own refusal (R-BAS-029), and its audit is the request log of the Bastion.
@@ -876,25 +874,21 @@ R-BAS-022, R-BAS-024, [Q-BAS-545](#q-bas-545--a-negative-entry-costs-a-caller-wi
 - **How the check validates** ([Q-BAS-66](#q-bas-66--the-check-runs-the-credential-through-the-endpoints-authentication-stage)). The
   credential goes through the authentication stage of the default endpoint as a direct request from `clientAddress` would, so the
   endpoint's token types and bindings apply, a rejected Bastion token presented as the caller's credential is `invalid`, and the last use
-  of the token names the caller's address. A subject that is not usable (`invalid`, `anonymous_refused`, `throttled`) carries an empty
-  `repositories` object. A `none` always names a status, and `401` for an anonymous caller. A registry token is presented below `/v2/`
+  of the token names the caller's address. A subject that is not usable (`invalid`, `anonymous_refused`, `throttled`) carries no
+  `repository`. A `none` always names a status, and `401` for an anonymous caller. A registry token is presented below `/v2/`
   and its shape capped at `partial` (R-BAS-052); the check's paths count as served on every replica, whatever families its role serves
   ([Q-BAS-190](#q-bas-190--the-checks-paths-count-as-served-on-every-replica)).
-- **No package** (R-BAS-083). The check asks and answers per repository only; a body with a member `packages` is malformed. A package
+- **No package** (R-BAS-083). The check asks and answers for the repository only; a body with a member `packages` is malformed. A package
   answer comes from the marking of a forward or a conditional request (R-BAS-084).
-
-```yaml
-bastions:                              # the main installation's section (the Bastion's own is bastion)
-  check:
-    max_repositories: 16               # default (proposed)
-```
 
 Acceptance criteria:
 
-- `$FULL` on `["web/npm-all", "web/npm-partner"]` answers `full` and `none` with `404`; `$PART` on `["web/npm-all"]` answers `partial`;
+- `$FULL` on `web/npm-all` answers `full`, on `web/npm-partner` `none` with `404`; `$PART` on `web/npm-all` answers `partial`;
   a revoked token answers `"kind": "invalid"`; `null` while nothing is `public` answers `anonymous_refused`.
 - 400 checks with random well-formed tokens for one `clientAddress` within a minute: from the 301st on the answer is
   `throttled` (R-AUTH-038's default), and a direct request from that address is throttled too.
+- Unit (`internal/api/v1`, `TestR_BAS_011_ACheckNamesOneRepository`): one name is answered with one shape; a list of names, a list
+  beside the name and a check without a name are refused before the credential is looked at.
 
 ### R-BAS-012 · Read shapes: what "reads the whole repository" means
 Priority: **MVP** · Covers: RMT-040
@@ -5880,7 +5874,7 @@ Priority: **P1** · Covers: quader-only
 2. **Allowed** means: C's shape on R is `full`, or P is set and C's package answer on (R, P) is `full`, or C's URL answer allows this key.
 3. Allowed, not withdrawn, and fresh (or the main installation unreachable): served from the cache.
 4. C has **no usable shape answer on R**: the conditional request at once, collapsed per (credential, cache key); its marking supplies the
-   shape and the package answer. A refusal carries no shape: one check in the background, `repositories: [R]` only, learns it, as after the
+   shape and the package answer. A refusal carries no shape: one check of R in the background learns it, as after the
    forward of an uncached path. A cached path costs what an uncached one costs.
 5. C has a **usable shape answer on R that is not `full`**, P is set, and C has no package answer on (R, P): the conditional request, not a
    check; its marking supplies the package answer. This step costs no extra round trip, so a narrowed caller cannot tell a cached package
@@ -7405,7 +7399,7 @@ Acceptance criteria:
 
 - Unit (`internal/bastion/iface`): the change list's order and cursor, the frames written and read back with their bounds, a batch of
   one to the bound of paths (`TestR_BAS_101_TheCatalogueChangeListHoldsItsOrder`, `TestR_BAS_101_TheBatchReadIsFramed`).
-- Unit (`internal/api/v1`): the four routes answer by the switches and as the grammar says
+- Unit (`internal/api/v1`): the three routes answer by the switches and as the grammar says
   (`TestR_BAS_102_TheCatalogueRoutesAnswerByTheSwitches`), and serve the kept documents (`TestR_BAS_101_TheCatalogueRoutesServeTheKeptDocuments`,
   `TestR_BAS_101_TheBatchStopsAtItsBound`); a batch reads no more than it answers (`TestR_BAS_101_TheBatchReadsNoMoreThanItAnswers`), and a
   read is charged before it reads (`TestR_BAS_101_AReadOfDocumentsIsChargedBeforeItReads`).
@@ -7446,7 +7440,7 @@ reader reads **On** or **Off**; the line that documentation on does nothing whil
 
 Acceptance criteria:
 
-- Unit (`internal/api/v1`, `TestR_BAS_102_TheCatalogueRoutesAnswerByTheSwitches`, 0.2 s, no data): with `gui` off the four routes answer
+- Unit (`internal/api/v1`, `TestR_BAS_102_TheCatalogueRoutesAnswerByTheSwitches`, 0.2 s, no data): with `gui` off the three routes answer
   `404 not_found`; with it on and `docs` off a documentation path answers `404` and names the documentation.
 - Unit ([wire_bastion_catalogue_test.go](../../internal/app/wire_bastion_catalogue_test.go),
   `TestR_BAS_102_SwitchingTheWebInterfaceOnStartsTheBuilder`, 0.1 s, no data): a change of `bastion_configuration` starts a run, also
@@ -9068,7 +9062,7 @@ Priority: **MVP** · Covers: DIST-025
   registration's configuration whole. The change area `bastion_configuration` brings it into every main replica's snapshot of the
   registrations within the bound of R-ARCH-018 (2 s).
 - **The main installation refuses the disabled Bastion's work** ([Q-BAS-513](#q-bas-513--while-disabled-the-main-installation-refuses-the-bastions-work-and-keeps-its-line-open)).
-  From its snapshot, the recognition stage (R-BAS-008) answers a forward, the check and the four catalogue routes of a disabled
+  From its snapshot, the recognition stage (R-BAS-008) answers a forward, the check and the three catalogue routes of a disabled
   registration `503 bastion_disabled`, a problem of the interface that the Bastion never passes on; the handshake, the feed and the
   download intake answer as before, so the Bastion learns the disable, confirms it and reports the downloads a soft disable lets finish.
   A hard disable cancels the registration's forwards in flight on every main replica as its snapshot takes it.
@@ -9151,7 +9145,7 @@ Acceptance criteria:
   ([presence_test.go](../../internal/bastionmain/presence_test.go), the cases of Q-BAS-78240), and there
   `TestR_BAS_133_AReplicaWithAnOlderConfigurationIsNamed` and `TestR_BAS_133_ADeploymentThatRunsTooFewReplicasIsNamed`;
   `TestR_BAS_133_TheLongestHandshakeIntervalIsTheConstant` (`internal/config`);
-  `TestR_BAS_133_TheDocumentNamesADeploymentThatRunsTooFewReplicas` (`internal/api/v1`); `TestR_BAS_133_ADisabledRegistrationsWorkIsRefused` (a forward, the check and the four catalogue routes `503
+  `TestR_BAS_133_TheDocumentNamesADeploymentThatRunsTooFewReplicas` (`internal/api/v1`); `TestR_BAS_133_ADisabledRegistrationsWorkIsRefused` (a forward, the check and the three catalogue routes `503
   bastion_disabled`; the handshake, the feed and the downloads answered; enabled again, the forward passes);
   `TestR_BAS_133_AHardDisableCancelsTheForwardsInFlight` (a forward blocked on its answer cancelled with `ErrHardDisabled` when the
   snapshot takes the hard disable, not by a soft one, another registration's untouched);
@@ -11115,7 +11109,7 @@ Status: **Decided by the development agent** — selected from the options below
 `caller.Credential.ExpiresAt`, absent for a token that does not expire) or `anonymous`; `invalid_token` and `principal_disabled`
 are `invalid`; `credentials_required` is `anonymous_refused`; `rate_limited` is `throttled` with `retryAfterSeconds` rounded up; a
 failure of the stage's stores is an error of the operation (`503`), never a verdict. A subject that cannot be used (`invalid`,
-`anonymous_refused`, `throttled`) carries an empty `repositories` object: the Bastion answers its caller from the kind. For a usable
+`anonymous_refused`, `throttled`) carries no shape: the Bastion answers its caller from the kind. For a usable
 subject the shapes come from `bastionmain.ShapeResolver` on the index the request begins (`authz.Decider.Begin`, no audit event); a
 `none` without a status is completed with `404`, `401` for an anonymous caller, and a status the wire does not carry is replaced the
 same way. A body that is not valid is `400` (unknown member, trailing data, a wrong type) or `422` (an address that is none, no or too
@@ -21005,6 +20999,29 @@ Context: the interface had a route for one document of the catalogue beside the 
 `TestR_BAS_101_TheCatalogueRoutesServeTheKeptDocuments`, `TestR_BAS_102_TheCatalogueRoutesAnswerByTheSwitches`,
 `TestR_BAS_008_AnInterfaceRouteAnswersItsOwnSpellingAndMethod`.
 
+### Q-BAS-87340 · A check names one repository
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-BASTIONFORWARD-1) — selected from the options below; it
+stands until the owner objects.
+
+Context: a Bastion asks the check for the repository of one caller's request (R-BAS-022) and has always sent one name. The body was
+written as a list, with a bound of its own in the main installation's configuration.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `repository` is one name and the answer holds one shape; `bastions.check.max_repositories` goes (chosen) | The interface asks what a Bastion asks; one configuration key and one bound fewer | A Bastion that ever learned several shapes at once would change the interface |
+| (b) The list stays with a bound of 1 | No change of the body | A list that holds one name, and a key an operator could raise for nothing |
+| (c) The list and its key stay | Nothing to build | A form, a bound and a key that no Bastion uses |
+
+**Choice:** (a). A subject that cannot be used has no `repository` in its answer, where the list's answer was an empty object. The section
+`bastions.check` of the configuration is gone with its only key; a file that still names it is refused as every unknown key is.
+
+**Applied in the spec:** R-BAS-008, R-BAS-009, R-BAS-011, R-BAS-085, Q-BAS-66, H-386. Code:
+[bastion_check_api.go](../../internal/api/v1/bastion_check_api.go), `recordCheck` in
+[background.go](../../internal/bastion/engine/background.go), `iface.CheckRequest` and `iface.CheckAnswer` in
+[wire.go](../../internal/bastion/iface/wire.go). Tests: `TestR_BAS_011_ACheckNamesOneRepository`,
+`TestR_BAS_011_ACheckAnswersTheSubjectAndTheShapes`.
+
 ## What this does not cover
 
 ### H-382 · A volumetric attack on bandwidth is not absorbed by the Bastion
@@ -21063,7 +21080,7 @@ Stage: the Bastion interface (R-BAS-005, R-BAS-011, R-BAS-016, R-BAS-017). Subje
 throttle, its audit trail, and the token and principal IDs of the feed.
 
 Live wherever a Bastion token exists. The token is a bearer secret in a Secret of the Bastion's namespace, accepted from any address. Its
-holder can ask the check about any credential with a client address of its choice, so the main installation's throttle and its
+holder can ask the check about any credential with a client address of its choice, one repository a request, so the main installation's throttle and its
 `token.rejected` events count against that address (since E13 and 2026-11-30 an address it names counts only from its registration's
 networks, in the check and in the download intake, Q-BAS-432); add `artifact.downloaded` events for any principal, path and time within
 `bastions.downloads.max_age`, at most `bastions.downloads.events_per_second` a second (Q-BAS-117; always marked with the registration's

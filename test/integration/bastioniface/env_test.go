@@ -557,7 +557,6 @@ func (e *env) newSite(o siteOpts) *site {
 	contacts := bastionmain.NewContacts(bastionmain.ContactOptions{DB: s.db, Audit: s.rec})
 	bs := v1.BastionServices{
 		Config: config.Bastions{
-			Check:     config.BastionsCheck{MaxRepositories: 4},
 			Feed:      config.BastionsFeed{Lookback: o.lookback, MaxPage: o.maxPage},
 			Downloads: config.BastionsDownloads{MaxBatch: o.maxBatch, MaxAge: o.maxAge},
 		},

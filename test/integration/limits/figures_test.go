@@ -256,7 +256,7 @@ func TestR_LIM_025_RefusedRequestsBlockTheBudgetKeyAndNothingElse(t *testing.T) 
 		}
 		check := func(cred string) map[string]any {
 			t.Helper()
-			body := map[string]any{"credential": cred, "clientAddress": "203.0.113.7", "repositories": []string{"it/" + rFiles}}
+			body := map[string]any{"credential": cred, "clientAddress": "203.0.113.7", "repository": "it/" + rFiles}
 			a := e.st.Do(e.r, "POST", iface.PathCheck, bst, body, iface.HeaderInterface, strconv.Itoa(iface.InterfaceVersion))
 			if a.Status != 200 {
 				t.Fatalf("the check: %d %s", a.Status, a.Body)
@@ -266,7 +266,7 @@ func TestR_LIM_025_RefusedRequestsBlockTheBudgetKeyAndNothingElse(t *testing.T) 
 		ans := check(prober)
 		sub, _ := ans["subject"].(map[string]any)
 		wait, _ := sub["retryAfterSeconds"].(float64)
-		if sub["kind"] != string(iface.SubjectThrottled) || wait < 1 || wait > 900 || len(ans["repositories"].(map[string]any)) != 0 {
+		if sub["kind"] != string(iface.SubjectThrottled) || wait < 1 || wait > 900 || ans["repository"] != nil {
 			t.Fatalf("the blocked token's check: %v", ans)
 		}
 		if sub, _ := check(prober2)["subject"].(map[string]any); sub["kind"] != string(iface.SubjectToken) {

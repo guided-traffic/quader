@@ -71,7 +71,7 @@ func (e *engine) checkInBackground(q *rq) {
 		// it takes from the anonymous ceiling as well (R-BAS-094), in the budget of its class.
 		ctx, cancel := context.WithTimeout(context.Background(), e.cfg.Main.ResponseHeaderTimeout+e.d.Link.Configuration().Current().Slots.QueueTimeout)
 		defer cancel()
-		req := iface.CheckRequest{ClientAddress: client, Repositories: []string{repo}}
+		req := iface.CheckRequest{ClientAddress: client, Repository: repo}
 		if !cred.anonymous {
 			t := cred.token
 			req.Credential = &t
@@ -115,9 +115,9 @@ func (e *engine) recordCheck(ctx context.Context, cred credential, repo, addr st
 	if !cred.anonymous {
 		e.answers.put(ctx, answers.Credential, cred.key, &answerVal{Answer: answerBase(answers.Credential, r.sentAt, sub, ""), Subject: sub})
 	}
-	rr := r.answer.Repositories[repo]
-	if !rr.Read.Valid() {
-		rr = iface.RepositoryRead{Read: iface.ReadNone, Status: 404}
+	rr := iface.RepositoryRead{Read: iface.ReadNone, Status: 404}
+	if got := r.answer.Repository; got != nil && got.Read.Valid() {
+		rr = *got
 	}
 	rr.Read = capRead(cred, rr.Read)
 	shape = &answerVal{Answer: answerBase(answers.Shape, r.sentAt, sub, repo), Read: rr.Read, Status: rr.Status}

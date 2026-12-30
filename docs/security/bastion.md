@@ -84,7 +84,7 @@ API key (R-BAS-005).
 | On the interface it can | It cannot |
 |---|---|
 | Run the handshake: learn the interface version, its own expiry, whether anonymous requests read anything (`anonymousReads`) and whether download recording is on | Read a package, a document or a file: on a forwarded request only the caller's credential decides |
-| Check any credential and read its shape on named repositories, for a client address it names (R-BAS-011) | Write content, change a setting, read the audit trail, issue or rotate a token |
+| Check one credential and read its shape on one named repository per request, for a client address it names (R-BAS-011) | Write content, change a setting, read the audit trail, issue or rotate a token |
 | Read the revocation feed: token IDs, principal IDs, qualified repository names `<projectKey>/<repoKey>` (R-BAS-015) | Reach any route on a further endpoint |
 | Submit download events for its cached downloads, marked with its registration (R-BAS-016), and its count of cache hits per content, which moves the download statistics of the content in the repositories its registration distributes (R-BAS-140, [H-2582](#h-2582--a-bastion-token-moves-the-download-statistics-of-the-repositories-its-registration-distributes)) | Submit any other audit event type; move the statistics of a repository its registration does not distribute |
 | Make the main installation mark its forwarded responses and refuse a forwarded write (R-BAS-013, R-BAS-095's backstop) | Turn an anonymous forwarded request into anything but anonymous |

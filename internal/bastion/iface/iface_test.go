@@ -113,19 +113,19 @@ func TestR_BAS_015_CursorRefusesMalformedForms(t *testing.T) {
 
 func TestR_BAS_009_DecodeStrictRefusesWhatTheReaderDoesNotKnow(t *testing.T) {
 	var a iface.CheckAnswer
-	if err := iface.DecodeStrict(strings.NewReader(`{"subject":{"kind":"invalid"},"repositories":{}}`), &a); err != nil {
+	if err := iface.DecodeStrict(strings.NewReader(`{"subject":{"kind":"invalid"},"repository":{"read":"full"}}`), &a); err != nil {
 		t.Fatal(err)
 	}
-	if err := iface.DecodeStrict(strings.NewReader(`{"subject":{"kind":"invalid"},"repositories":{},"extra":1}`), &a); err == nil {
+	if err := iface.DecodeStrict(strings.NewReader(`{"subject":{"kind":"invalid"},"repository":{"read":"full"},"extra":1}`), &a); err == nil {
 		t.Fatal("an unknown member was accepted")
 	}
-	if err := iface.DecodeStrict(strings.NewReader(`{"subject":{"kind":"invalid"},"repositories":{}} {}`), &a); err == nil {
+	if err := iface.DecodeStrict(strings.NewReader(`{"subject":{"kind":"invalid"},"repository":{"read":"full"}} {}`), &a); err == nil {
 		t.Fatal("trailing data was accepted")
 	}
 }
 
 func TestR_BAS_011_CheckRequestSendsAnExplicitNullCredential(t *testing.T) {
-	b, err := iface.Marshal(iface.CheckRequest{ClientAddress: "203.0.113.7", Repositories: []string{"web/npm-all"}})
+	b, err := iface.Marshal(iface.CheckRequest{ClientAddress: "203.0.113.7", Repository: "web/npm-all"})
 	if err != nil {
 		t.Fatal(err)
 	}

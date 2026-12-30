@@ -16,7 +16,6 @@ import (
 // configuration is BastionConfig; a Bastion reads nothing of this section.
 type Bastions struct {
 	MaxRegistrations int               `yaml:"max_registrations" default:"16" validate:"min=1,max=256" doc:"Bastion registrations that may exist; also bounds the bastion label of the interface metrics (R-BAS-004)."`
-	Check            BastionsCheck     `yaml:"check"`
 	Feed             BastionsFeed      `yaml:"feed"`
 	Downloads        BastionsDownloads `yaml:"downloads"`
 	// Declared is keyed by the registration's name, the way repositories.upstream_accounts is keyed by the repository's key: a map of
@@ -44,11 +43,6 @@ const maxDeclaredDescription = 1024
 
 // maxDeclaredEgress is the most networks one registration lists (bastionmain.MaxEgress, Q-BAS-431).
 const maxDeclaredEgress = 32
-
-// BastionsCheck bounds the credential and read check (R-BAS-011).
-type BastionsCheck struct {
-	MaxRepositories int `yaml:"max_repositories" default:"16" validate:"min=1,max=256" doc:"Repository keys one check may ask about (R-BAS-011)."`
-}
 
 // BastionsFeed configures the revocation feed (R-BAS-015).
 type BastionsFeed struct {

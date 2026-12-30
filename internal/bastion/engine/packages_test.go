@@ -118,20 +118,16 @@ func (s *pkgSite) checkFn(req iface.CheckRequest) (iface.CheckAnswer, error) {
 		sub, r, ok = iface.Subject{Kind: iface.SubjectAnonymous}, &pkgReader{read: iface.ReadNone}, true
 	}
 	if !ok {
-		return iface.CheckAnswer{Subject: sub, Repositories: map[string]iface.RepositoryRead{}}, nil
+		return iface.CheckAnswer{Subject: sub}, nil
 	}
-	out := iface.CheckAnswer{Subject: sub, Repositories: map[string]iface.RepositoryRead{}}
-	for _, repo := range req.Repositories {
-		rr := iface.RepositoryRead{Read: r.read}
-		switch {
-		case r.read == iface.ReadNone && tok == "":
-			rr.Status = http.StatusUnauthorized
-		case r.read == iface.ReadNone:
-			rr.Status = http.StatusNotFound
-		}
-		out.Repositories[repo] = rr
+	rr := iface.RepositoryRead{Read: r.read}
+	switch {
+	case r.read == iface.ReadNone && tok == "":
+		rr.Status = http.StatusUnauthorized
+	case r.read == iface.ReadNone:
+		rr.Status = http.StatusNotFound
 	}
-	return out, nil
+	return iface.CheckAnswer{Subject: sub, Repository: &rr}, nil
 }
 
 func (s *pkgSite) doFn(f mainclient.Forward) (*mainclient.Response, error) {

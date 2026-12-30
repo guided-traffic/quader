@@ -251,11 +251,10 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `bastions`
 
 <details>
-<summary>9 keys</summary>
+<summary>8 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
-| `bastions.check.max_repositories` `QUADER_BASTIONS_CHECK_MAX_REPOSITORIES` | integer, 1 to 256; default `16` | Repository keys one check may ask about. |
 | `bastions.declared` `QUADER_BASTIONS_DECLARED` | map; default `{}` | Bastion registrations the configuration declares, keyed by the registration's name. Each entry names description, egress (the networks the Bastion connects from, CIDR or single addresses) and token\_file, the absolute path of a file that holds the Bastion's token (qdr\_bst\_, 57 characters, the value the Bastion's chart reads from mainToken.existingSecret), and secret\_name, the Kubernetes Secret the admin page names. quader migrate applies the map on every run, also on a fresh database: it creates a missing registration, makes its description, networks and token follow the entry, replaces the token when the file holds another value, and of a registration no longer declared revokes the token it had declared and keeps the rest. Only migrate reads the file; a value that is not a Bastion token stops migrate with the name. Limits, presets, switches and tokens issued on the screen stay an administrator's. In the chart, bastions.declared renders this map. As an environment variable the map is JSON, for example QUADER\_BASTIONS\_DECLARED='{"partners":{"egress":\["198.51.100.0/28"\],"token\_file":"/run/secrets/partners/token"}}'. |
 | `bastions.downloads.events_burst` `QUADER_BASTIONS_DOWNLOADS_EVENTS_BURST` | integer, 100 to 100000; default `2000` | Download events one window of the limiter admits; at least max\_batch, so that every batch can fit. Charged in units of 100 events. |
 | `bastions.downloads.events_per_second` `QUADER_BASTIONS_DOWNLOADS_EVENTS_PER_SECOND` | number, at least 1; default `200` | Download events one registration may report per second across the replicas; a batch beyond the budget is answered 429 with Retry-After and sent again by the Bastion. |

@@ -263,7 +263,7 @@ func TestR_BAS_006_TheReloaderRefusesWhatTheClientWouldSend(t *testing.T) {
 	if n := maintest.Value(r.m.TokenReloads.WithLabelValues("loaded")) + maintest.Value(r.m.TokenReloads.WithLabelValues("refused")); n != 0 {
 		t.Errorf("an unchanged file was counted: %v", n)
 	}
-	if _, err := r.c.Check(context.Background(), mainclient.Authenticated, iface.CheckRequest{Repositories: []string{"a"}}); err != nil {
+	if _, err := r.c.Check(context.Background(), mainclient.Authenticated, iface.CheckRequest{Repository: "a"}); err != nil {
 		t.Error(err)
 	}
 }

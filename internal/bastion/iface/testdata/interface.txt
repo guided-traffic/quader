@@ -376,12 +376,12 @@ type Ceiling: field Burst *int64 `json:"burst"`
 type Ceiling: field RequestsPerHour *int64 `json:"requestsPerHour"`
 type Ceiling: field RequestsPerSecond *int64 `json:"requestsPerSecond"`
 type CheckAnswer struct
-type CheckAnswer: field Repositories map[string]RepositoryRead `json:"repositories"`
+type CheckAnswer: field Repository *RepositoryRead `json:"repository,omitempty"`
 type CheckAnswer: field Subject Subject `json:"subject"`
 type CheckRequest struct
 type CheckRequest: field ClientAddress string `json:"clientAddress"`
 type CheckRequest: field Credential *string `json:"credential"`
-type CheckRequest: field Repositories []string `json:"repositories"`
+type CheckRequest: field Repository string `json:"repository"`
 type Class string
 type Configuration struct
 type Configuration: field Deployments int `json:"deployments"`

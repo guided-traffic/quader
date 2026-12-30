@@ -358,11 +358,11 @@ func TestR_BAS_052_TheCheckPresentsARegistryTokenBelowTheRegistryRoot(t *testing
 		}
 		return raw
 	}
-	body := func(credential string) string {
-		return `{"credential":"` + credential + `","clientAddress":"203.0.113.7","repositories":["it/npm-all","it/npm-local","it/npm-partner"]}`
+	body := func(credential, repo string) string {
+		return `{"credential":"` + credential + `","clientAddress":"203.0.113.7","repository":"` + repo + `"}`
 	}
 
-	ans := decodeCheck(t, cs.post(iface.PathCheck, body(issue(signer))))
+	ans := decodeCheck(t, cs.post(iface.PathCheck, body(issue(signer), "it/npm-all")))
 	if paths[len(paths)-1] != "/v2/bastion-check" {
 		t.Errorf("the registry token was presented on %s", paths[len(paths)-1])
 	}
@@ -372,17 +372,17 @@ func TestR_BAS_052_TheCheckPresentsARegistryTokenBelowTheRegistryRoot(t *testing
 	for k, want := range map[string]iface.RepositoryRead{
 		"it/npm-all": {Read: iface.ReadPartial}, "it/npm-local": {Read: iface.ReadPartial}, "it/npm-partner": {Read: iface.ReadNone, Status: 404},
 	} {
-		if ans.Repositories[k] != want {
-			t.Errorf("registry token on %s: %+v, want %+v", k, ans.Repositories[k], want)
+		if got := decodeCheck(t, cs.post(iface.PathCheck, body(issue(signer), k))).Repository; got == nil || *got != want {
+			t.Errorf("registry token on %s: %+v, want %+v", k, got, want)
 		}
 	}
 
-	ans = decodeCheck(t, cs.post(iface.PathCheck, body(pat)))
-	if paths[len(paths)-1] != "/api/bastion-check" || ans.Subject.ExpiresAt == nil || !ans.Subject.ExpiresAt.Equal(patExpiry) || ans.Repositories["it/npm-all"].Read != iface.ReadFull {
+	ans = decodeCheck(t, cs.post(iface.PathCheck, body(pat, "it/npm-all")))
+	if paths[len(paths)-1] != "/api/bastion-check" || ans.Subject.ExpiresAt == nil || !ans.Subject.ExpiresAt.Equal(patExpiry) || ans.Repository == nil || ans.Repository.Read != iface.ReadFull {
 		t.Errorf("the Quader token itself on %s: %+v", paths[len(paths)-1], ans)
 	}
 
-	if ans := decodeCheck(t, cs.post(iface.PathCheck, body(issue(other)))); ans.Subject.Kind != iface.SubjectInvalid || len(ans.Repositories) != 0 {
+	if ans := decodeCheck(t, cs.post(iface.PathCheck, body(issue(other), "it/npm-all"))); ans.Subject.Kind != iface.SubjectInvalid || ans.Repository != nil {
 		t.Errorf("a registry token of another key: %+v", ans)
 	}
 }

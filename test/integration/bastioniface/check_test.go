@@ -16,19 +16,29 @@ import (
 )
 
 type checkBody struct {
-	Credential    *string  `json:"credential"`
-	ClientAddress string   `json:"clientAddress"`
-	Repositories  []string `json:"repositories"`
+	Credential    *string `json:"credential"`
+	ClientAddress string  `json:"clientAddress"`
+	Repository    string  `json:"repository"`
 }
 
-func (s *site) check(bst string, cred *string, addr string, repos ...string) (iface.CheckAnswer, reply) {
+func (s *site) check(bst string, cred *string, addr, repo string) (iface.CheckAnswer, reply) {
 	s.t.Helper()
-	rp := s.iface(bst, http.MethodPost, iface.PathCheck, checkBody{Credential: cred, ClientAddress: addr, Repositories: repos})
+	rp := s.iface(bst, http.MethodPost, iface.PathCheck, checkBody{Credential: cred, ClientAddress: addr, Repository: repo})
 	var ans iface.CheckAnswer
 	if rp.Status == http.StatusOK {
 		rp.decode(s.t, &ans)
 	}
 	return ans, rp
+}
+
+// read is the shape of one credential on one repository, the zero value without one.
+func (f checkFixture) read(cred *string, repo string) iface.RepositoryRead {
+	f.t.Helper()
+	ans, _ := f.check(f.bst, cred, "203.0.113.7", repo)
+	if ans.Repository == nil {
+		return iface.RepositoryRead{}
+	}
+	return *ans.Repository
 }
 
 func str(s string) *string { return &s }
@@ -63,7 +73,7 @@ func newCheckFixture(t *testing.T, o siteOpts) checkFixture {
 // anonymous access off.
 func TestR_BAS_011_ACheckAnswersTheSubjectAndTheShapes(t *testing.T) {
 	f := newCheckFixture(t, siteOpts{})
-	ans, rp := f.check(f.bst, str(f.full), "203.0.113.7", "it/npm-all", "it/npm-partner")
+	ans, rp := f.check(f.bst, str(f.full), "203.0.113.7", "it/npm-all")
 	if rp.Status != http.StatusOK {
 		t.Fatalf("%d %s", rp.Status, rp.Body)
 	}
@@ -74,21 +84,26 @@ func TestR_BAS_011_ACheckAnswersTheSubjectAndTheShapes(t *testing.T) {
 	if sub.Kind != iface.SubjectToken || sub.TokenID != f.fullRec.ID || sub.PrincipalID != f.fullSA || sub.ExpiresAt == nil || !sub.ExpiresAt.Equal(*f.fullRec.ExpiresAt) {
 		t.Errorf("subject = %+v, token %+v", sub, f.fullRec)
 	}
-	if ans.Repositories["it/npm-all"] != (iface.RepositoryRead{Read: iface.ReadFull}) ||
-		ans.Repositories["it/npm-partner"] != (iface.RepositoryRead{Read: iface.ReadNone, Status: 404}) {
-		t.Errorf("repositories = %+v", ans.Repositories)
+	if ans.Repository == nil || *ans.Repository != (iface.RepositoryRead{Read: iface.ReadFull}) {
+		t.Errorf("it/npm-all = %+v", ans.Repository)
+	}
+	if got := f.read(str(f.full), "it/npm-partner"); got != (iface.RepositoryRead{Read: iface.ReadNone, Status: 404}) {
+		t.Errorf("it/npm-partner = %+v", got)
 	}
 
-	ans, _ = f.check(f.bst, str(f.part), "203.0.113.7", "it/npm-all", "it/npm-partner", "it/npm-unknown")
-	if ans.Repositories["it/npm-all"].Read != iface.ReadPartial || ans.Repositories["it/npm-partner"] != (iface.RepositoryRead{Read: iface.ReadNone, Status: 403}) ||
-		ans.Repositories["it/npm-unknown"] != (iface.RepositoryRead{Read: iface.ReadNone, Status: 404}) {
-		t.Errorf("$PART: %+v", ans.Repositories)
+	ans, _ = f.check(f.bst, str(f.part), "203.0.113.7", "it/npm-all")
+	for repo, want := range map[string]iface.RepositoryRead{
+		"it/npm-all": {Read: iface.ReadPartial}, "it/npm-partner": {Read: iface.ReadNone, Status: 403}, "it/npm-unknown": {Read: iface.ReadNone, Status: 404},
+	} {
+		if got := f.read(str(f.part), repo); got != want {
+			t.Errorf("$PART on %s: %+v, want %+v", repo, got, want)
+		}
 	}
 	if ans.Subject.ExpiresAt == nil || !ans.Subject.ExpiresAt.Equal(*f.partRec.ExpiresAt) {
 		t.Errorf("the expiry of $PART = %v, want %v", ans.Subject.ExpiresAt, f.partRec.ExpiresAt)
 	}
 	// The check has no member packages since interface version 17 (R-BAS-083, Q-BAS-545): a body that carries one is malformed.
-	rp = f.iface(f.bst, http.MethodPost, iface.PathCheck, map[string]any{"credential": f.part, "clientAddress": "203.0.113.7", "repositories": []string{"it/npm-all"}, "packages": []any{}})
+	rp = f.iface(f.bst, http.MethodPost, iface.PathCheck, map[string]any{"credential": f.part, "clientAddress": "203.0.113.7", "repository": "it/npm-all", "packages": []any{}})
 	if rp.Status != http.StatusBadRequest {
 		t.Errorf("a check with packages: %d %s", rp.Status, rp.Body)
 	}
@@ -100,8 +115,8 @@ func TestR_BAS_011_ACheckAnswersTheSubjectAndTheShapes(t *testing.T) {
 		a, _ := f.check(f.bst, str(f.full), "203.0.113.7", "it/npm-all")
 		return a.Subject.Kind == iface.SubjectInvalid
 	})
-	if a, _ := f.check(f.bst, str(f.full), "203.0.113.7", "it/npm-all"); len(a.Repositories) != 0 {
-		t.Errorf("an invalid subject carries shapes: %+v", a.Repositories)
+	if a, _ := f.check(f.bst, str(f.full), "203.0.113.7", "it/npm-all"); a.Repository != nil {
+		t.Errorf("an invalid subject carries a shape: %+v", a.Repository)
 	}
 	if a, _ := f.check(f.bst, nil, "203.0.113.7", "it/npm-all"); a.Subject.Kind != iface.SubjectAnonymousRefused {
 		t.Errorf("no credential, anonymous off: %+v", a.Subject)
@@ -119,9 +134,8 @@ func TestR_BAS_011_AnAnonymousCallerIsCheckedWhenSomethingIsPublic(t *testing.T)
 		a, _ := f.check(f.bst, nil, "203.0.113.7", "it/npm-public")
 		return a.Subject.Kind == iface.SubjectAnonymous
 	})
-	a, _ := f.check(f.bst, nil, "203.0.113.7", "it/npm-public", "it/npm-all")
-	if a.Repositories["it/npm-public"].Read != iface.ReadFull || a.Repositories["it/npm-all"] != (iface.RepositoryRead{Read: iface.ReadNone, Status: 404}) {
-		t.Errorf("anonymous: %+v", a)
+	if public, all := f.read(nil, "it/npm-public"), f.read(nil, "it/npm-all"); public.Read != iface.ReadFull || all != (iface.RepositoryRead{Read: iface.ReadNone, Status: 404}) {
+		t.Errorf("anonymous: %+v on it/npm-public, %+v on it/npm-all", public, all)
 	}
 }
 
@@ -137,7 +151,9 @@ func TestR_BAS_011_ACheckWritesTheAuditOfADirectRequestAndNoAuthzDenied(t *testi
 		a, _ := f.check(f.bst, str(f.part), "203.0.113.9", "it/npm-all")
 		return a.Subject.Kind == iface.SubjectInvalid
 	})
-	f.check(f.bst, str(f.full), "203.0.113.9", "it/npm-all", "it/npm-partner", "it/npm-secret")
+	for _, repo := range []string{"it/npm-all", "it/npm-partner", "it/npm-secret"} {
+		f.check(f.bst, str(f.full), "203.0.113.9", repo)
+	}
 	if a, _ := f.check(f.bst, str(f.bst), "203.0.113.11", "it/npm-all"); a.Subject.Kind != iface.SubjectInvalid {
 		t.Errorf("a Bastion token as the caller's credential: %+v", a.Subject)
 	}
@@ -209,26 +225,23 @@ func TestR_BAS_011_FourHundredFailedChecksFromOneAddressAreThrottled(t *testing.
 	}
 }
 
-// TestR_BAS_011_ACheckIsValidatedAndNeedsTheBastionToken: a body above the bounds is 422, a caller's token is no
+// TestR_BAS_011_ACheckIsValidatedAndNeedsTheBastionToken: a name without a project and an address that is none are 422, a caller's token is no
 // Bastion token on an interface route.
 func TestR_BAS_011_ACheckIsValidatedAndNeedsTheBastionToken(t *testing.T) {
 	f := newCheckFixture(t, siteOpts{})
-	if _, rp := f.check(f.bst, nil, "203.0.113.7", "a1", "a2", "a3", "a4", "a5"); rp.Status != http.StatusUnprocessableEntity {
-		t.Errorf("five repositories with max_repositories 4: %d %s", rp.Status, rp.Body)
-	}
-	// A name without a project is no repository name (R-BAS-011, Q-REPO-212): it is refused at its entry, never
+	// A name without a project is no repository name (R-BAS-011, Q-REPO-212): it is refused, never
 	// answered as a missing repository of the default project.
 	if _, rp := f.check(f.bst, nil, "203.0.113.7", "npm-all"); rp.Status != http.StatusUnprocessableEntity || rp.code() != errs.CodeValidation {
 		t.Errorf("a name without a project: %d %s", rp.Status, rp.Body)
 	}
-	if _, rp := f.check(f.bst, nil, "nonsense", "a1"); rp.Status != http.StatusUnprocessableEntity {
+	if _, rp := f.check(f.bst, nil, "nonsense", "it/npm-all"); rp.Status != http.StatusUnprocessableEntity {
 		t.Errorf("a client address that is none: %d", rp.Status)
 	}
-	rp := f.iface(f.full, http.MethodPost, iface.PathCheck, checkBody{ClientAddress: "203.0.113.7", Repositories: []string{"it/npm-all"}})
+	rp := f.iface(f.full, http.MethodPost, iface.PathCheck, checkBody{ClientAddress: "203.0.113.7", Repository: "it/npm-all"})
 	if rp.Status != http.StatusUnauthorized || rp.code() != errs.CodeBastionTokenInvalid && rp.code() != errs.CodeInvalidToken {
 		t.Errorf("a service account token on the check: %d %s", rp.Status, rp.Body)
 	}
-	if rp := f.iface(f.bst, http.MethodPost, iface.PathCheck, checkBody{ClientAddress: "203.0.113.7", Repositories: []string{"it/npm-all"}}, iface.HeaderInterface, strconv.Itoa(iface.InterfaceVersion+1)); rp.Status != http.StatusBadRequest || rp.code() != errs.CodeBastionInterfaceMismatch {
+	if rp := f.iface(f.bst, http.MethodPost, iface.PathCheck, checkBody{ClientAddress: "203.0.113.7", Repository: "it/npm-all"}, iface.HeaderInterface, strconv.Itoa(iface.InterfaceVersion+1)); rp.Status != http.StatusBadRequest || rp.code() != errs.CodeBastionInterfaceMismatch {
 		t.Errorf("another interface version: %d %s", rp.Status, rp.Body)
 	}
 }

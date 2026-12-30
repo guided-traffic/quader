@@ -19637,10 +19637,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-542 questions on [spec/bastion.md](spec/bastion.md).
+543 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 542 questions</summary>
+<summary>Q-BAS: 543 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20186,6 +20186,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-78270](spec/bastion.md#q-bas-78270--a-deployment-below-its-smallest-number-of-replicas-is-named-ten-minutes-after-its-last-movement) | A deployment below its smallest number of replicas is named ten minutes after its last movement | Decided by the development agent on 2026-12-30 (package SRF-BASTIONSTATESHOWN-1) | (a) The Bastion reports the smallest number its chart gives it; the main installation names a deployment that runs fewer, once nothing moved for 10 minutes | — |
 | [Q-BAS-87320](spec/bastion.md#q-bas-87320--the-main-installation-refuses-a-forward-with-the-bastions-own-classification) | The main installation refuses a forward with the Bastion's own classification | Decided by the development agent on 2026-12-30 (package SRF-BASTIONFORWARD-1) | (a) One function on both sides, its verdicts held to the interface version | — |
 | [Q-BAS-87330](spec/bastion.md#q-bas-87330--a-bastion-reads-the-catalogues-documents-in-batches-only) | A Bastion reads the catalogue's documents in batches only | Decided by the development agent on 2026-12-30 (package SRF-BASTIONFORWARD-1) | (a) The route goes | — |
+| [Q-BAS-87340](spec/bastion.md#q-bas-87340--a-check-names-one-repository) | A check names one repository | Decided by the development agent on 2026-12-30 (package SRF-BASTIONFORWARD-1) | (a) `repository` is one name and the answer holds one shape; `bastions.check.max_repositories` goes | — |
 
 </details>
 

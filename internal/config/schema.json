@@ -1644,20 +1644,6 @@
     "bastions": {
       "additionalProperties": false,
       "properties": {
-        "check": {
-          "additionalProperties": false,
-          "properties": {
-            "max_repositories": {
-              "default": 16,
-              "description": "Repository keys one check may ask about (R-BAS-011).",
-              "maximum": 256,
-              "minimum": 1,
-              "type": "integer",
-              "x-quader-env": "QUADER_BASTIONS_CHECK_MAX_REPOSITORIES"
-            }
-          },
-          "type": "object"
-        },
         "declared": {
           "additionalProperties": {
             "additionalProperties": false,

@@ -13,7 +13,7 @@ const (
 	// PathHandshake is GET: interface version, identity and token expiry, the main
 	// installation's state (R-BAS-010).
 	PathHandshake = "/api/v1/bastion/handshake"
-	// PathCheck is POST: a caller's credential and its read shape on repositories
+	// PathCheck is POST: a caller's credential and its read shape on one repository
 	// (R-BAS-011).
 	PathCheck = "/api/v1/bastion/check"
 	// PathFeed is GET with the query parameters [QueryAfter] and [QueryLimit]: the

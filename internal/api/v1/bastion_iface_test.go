@@ -105,7 +105,7 @@ func newCheckSetupWith(t *testing.T, authn func(*http.Request) (httpcaller.Princ
 		"it/npm-local":   {Read: iface.ReadPartial},
 	}}}
 	svc := BastionServices{
-		Config: config.Bastions{Check: config.BastionsCheck{MaxRepositories: 3}, Downloads: config.BastionsDownloads{MaxBatch: 2, MaxAge: time.Hour}},
+		Config: config.Bastions{Downloads: config.BastionsDownloads{MaxBatch: 2, MaxAge: time.Hour}},
 		Authenticate: func(r *http.Request) (httpcaller.Principal, error) {
 			cs.asked = r
 			return authn(r)
@@ -168,7 +168,7 @@ func decodeCheck(t *testing.T, w *httptest.ResponseRecorder) iface.CheckAnswer {
 func TestR_BAS_017_ACheckFromAnUnlistedAddressIsDecidedForTheBastionsOwnAddress(t *testing.T) {
 	cs := newCheckSetup(t, checkedCaller(nil))
 	cs.elsewhere = true
-	r := httptest.NewRequest(http.MethodPost, iface.PathCheck, strings.NewReader(`{"credential":"qdr_sat_3kQ9","clientAddress":"203.0.113.7","repositories":["it/npm-all"]}`))
+	r := httptest.NewRequest(http.MethodPost, iface.PathCheck, strings.NewReader(`{"credential":"qdr_sat_3kQ9","clientAddress":"203.0.113.7","repository":"it/npm-all"}`))
 	r.Header.Set("Content-Type", "application/json")
 	r.RemoteAddr = "198.51.100.21:40000"
 	r = r.WithContext(httpserver.WithClient(r.Context(), netip.MustParseAddr("198.51.100.21")))
@@ -190,23 +190,18 @@ func TestR_BAS_011_ACheckRunsTheCallersCredentialThroughTheAuthenticationStage(t
 	exp := time.Date(2027, 1, 31, 0, 0, 0, 0, time.UTC)
 	cs := newCheckSetup(t, checkedCaller(&exp))
 	cs.shapes.shapes["it/npm-missing"] = bastionmain.Shape{Read: iface.ReadNone, Status: http.StatusNotFound}
-	w := cs.post(iface.PathCheck, `{"credential":"qdr_sat_3kQ9","clientAddress":"203.0.113.7","repositories":["it/npm-all","it/npm-partner","it/npm-local","it/npm-missing"]}`)
-	if w.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("four repositories with max_repositories 3: %d %s", w.Code, w.Body)
-	}
-	w = cs.post(iface.PathCheck, `{"credential":"qdr_sat_3kQ9","clientAddress":"203.0.113.7","repositories":["it/npm-all","it/npm-partner","it/npm-local"]}`)
-	ans := decodeCheck(t, w)
-	if ans.Subject.Kind != iface.SubjectToken || ans.Subject.TokenID != callerTokenID || ans.Subject.PrincipalID != checkedPrincipalID || ans.Subject.ExpiresAt == nil || !ans.Subject.ExpiresAt.Equal(exp) {
-		t.Errorf("subject = %+v", ans.Subject)
-	}
-	want := map[string]iface.RepositoryRead{
+	for name, want := range map[string]iface.RepositoryRead{
 		"it/npm-all":     {Read: iface.ReadFull},
 		"it/npm-partner": {Read: iface.ReadNone, Status: 404},
 		"it/npm-local":   {Read: iface.ReadPartial},
-	}
-	for k, v := range want {
-		if ans.Repositories[k] != v {
-			t.Errorf("%s = %+v, want %+v", k, ans.Repositories[k], v)
+		"it/npm-missing": {Read: iface.ReadNone, Status: 404},
+	} {
+		ans := decodeCheck(t, cs.post(iface.PathCheck, `{"credential":"qdr_sat_3kQ9","clientAddress":"203.0.113.7","repository":"`+name+`"}`))
+		if ans.Subject.Kind != iface.SubjectToken || ans.Subject.TokenID != callerTokenID || ans.Subject.PrincipalID != checkedPrincipalID || ans.Subject.ExpiresAt == nil || !ans.Subject.ExpiresAt.Equal(exp) {
+			t.Errorf("subject = %+v", ans.Subject)
+		}
+		if ans.Repository == nil || *ans.Repository != want {
+			t.Errorf("%s = %+v, want %+v", name, ans.Repository, want)
 		}
 	}
 	r := cs.asked
@@ -227,12 +222,45 @@ func TestR_BAS_011_ACheckRunsTheCallersCredentialThroughTheAuthenticationStage(t
 	}
 }
 
+// TestR_BAS_011_ACheckNamesOneRepository: the body names one repository and the answer holds one shape; a list of names, a second
+// name and a check without a name are refused before the caller's credential is looked at.
+func TestR_BAS_011_ACheckNamesOneRepository(t *testing.T) {
+	const caller = `"credential":"qdr_sat_3kQ9","clientAddress":"203.0.113.7"`
+	cs := newCheckSetup(t, checkedCaller(nil))
+	w := cs.post(iface.PathCheck, `{`+caller+`,"repository":"it/npm-local"}`)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"repository":{"read":"partial"}`) {
+		t.Errorf("one repository: %d %s", w.Code, w.Body)
+	}
+	for name, c := range map[string]struct {
+		names string
+		want  int
+		at    string
+	}{
+		"a list":                 {`,"repositories":["it/npm-all"]`, http.StatusBadRequest, ""},
+		"a list beside the name": {`,"repository":"it/npm-all","repositories":["it/npm-local"]`, http.StatusBadRequest, ""},
+		"a list as the name":     {`,"repository":["it/npm-all"]`, http.StatusBadRequest, ""},
+		"no name":                {``, http.StatusUnprocessableEntity, "/repository"},
+		"a name without project": {`,"repository":"npm-all"`, http.StatusUnprocessableEntity, "/repository"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cs := newCheckSetup(t, checkedCaller(nil))
+			w := cs.post(iface.PathCheck, `{`+caller+c.names+`}`)
+			if w.Code != c.want || c.at != "" && !strings.Contains(w.Body.String(), `"`+c.at+`"`) {
+				t.Errorf("%d %s, want %d at %q", w.Code, w.Body, c.want, c.at)
+			}
+			if cs.asked != nil || len(cs.shapes.asked) != 0 {
+				t.Error("the credential was looked at")
+			}
+		})
+	}
+}
+
 // TestR_AUTHZ_043_ACheckIsDecidedWithinTheBastionsDistribution: the shapes of a check are asked for the caller's subject carrying
 // the registration that asked, so the decision point bounds them by what it distributes; the caller is otherwise the one the
 // authentication stage returned.
 func TestR_AUTHZ_043_ACheckIsDecidedWithinTheBastionsDistribution(t *testing.T) {
 	cs := newCheckSetup(t, checkedCaller(nil))
-	decodeCheck(t, cs.post(iface.PathCheck, `{"credential":"qdr_sat_3kQ9","clientAddress":"203.0.113.7","repositories":["it/npm-all"]}`))
+	decodeCheck(t, cs.post(iface.PathCheck, `{"credential":"qdr_sat_3kQ9","clientAddress":"203.0.113.7","repository":"it/npm-all"}`))
 	if got := cs.shapes.subject; got.Bastion != "0192f1c4-0000-7000-8000-0000000000b1" || got.ID != checkedPrincipalID {
 		t.Errorf("the check decided on %+v", got)
 	}
@@ -240,7 +268,7 @@ func TestR_AUTHZ_043_ACheckIsDecidedWithinTheBastionsDistribution(t *testing.T) 
 
 func TestR_BAS_011_AnExpiryIsAbsentForATokenThatDoesNotExpire(t *testing.T) {
 	cs := newCheckSetup(t, checkedCaller(nil))
-	w := cs.post(iface.PathCheck, `{"credential":"qdr_sat_x","clientAddress":"2001:db8::7","repositories":["it/npm-all"]}`)
+	w := cs.post(iface.PathCheck, `{"credential":"qdr_sat_x","clientAddress":"2001:db8::7","repository":"it/npm-all"}`)
 	if ans := decodeCheck(t, w); ans.Subject.ExpiresAt != nil || strings.Contains(w.Body.String(), "expiresAt") {
 		t.Errorf("subject = %+v body %s", ans.Subject, w.Body)
 	}
@@ -257,19 +285,19 @@ func TestR_BAS_011_ASubjectIsInvalidAnonymousRefusedOrThrottled(t *testing.T) {
 		retry  int
 		shapes bool
 	}{
-		"revoked":           {invalid, `{"credential":"qdr_pat_x","clientAddress":"203.0.113.7","repositories":["it/npm-all"]}`, iface.SubjectInvalid, 0, false},
-		"owner disabled":    {errs.E(errs.Unauthenticated, errs.CodePrincipalDisabled, "x"), `{"credential":"qdr_pat_x","clientAddress":"203.0.113.7","repositories":["it/npm-all"]}`, iface.SubjectInvalid, 0, false},
-		"refused anonymous": {errs.E(errs.Unauthenticated, errs.CodeCredentialsRequired, "x"), `{"credential":null,"clientAddress":"203.0.113.7","repositories":["it/npm-all"]}`, iface.SubjectAnonymousRefused, 0, false},
+		"revoked":           {invalid, `{"credential":"qdr_pat_x","clientAddress":"203.0.113.7","repository":"it/npm-all"}`, iface.SubjectInvalid, 0, false},
+		"owner disabled":    {errs.E(errs.Unauthenticated, errs.CodePrincipalDisabled, "x"), `{"credential":"qdr_pat_x","clientAddress":"203.0.113.7","repository":"it/npm-all"}`, iface.SubjectInvalid, 0, false},
+		"refused anonymous": {errs.E(errs.Unauthenticated, errs.CodeCredentialsRequired, "x"), `{"credential":null,"clientAddress":"203.0.113.7","repository":"it/npm-all"}`, iface.SubjectAnonymousRefused, 0, false},
 		"throttled": {
 			errs.E(errs.RateLimited, errs.CodeRateLimited, "x", errs.WithRetryAfter(59500*time.Millisecond)),
-			`{"credential":"qdr_pat_x","clientAddress":"203.0.113.7","repositories":["it/npm-all"]}`, iface.SubjectThrottled, 60, false,
+			`{"credential":"qdr_pat_x","clientAddress":"203.0.113.7","repository":"it/npm-all"}`, iface.SubjectThrottled, 60, false,
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			cs := newCheckSetup(t, func(*http.Request) (httpcaller.Principal, error) { return httpcaller.Principal{}, c.err })
 			ans := decodeCheck(t, cs.post(iface.PathCheck, c.body))
-			if ans.Subject.Kind != c.kind || len(ans.Repositories) != 0 || len(cs.shapes.asked) != 0 {
-				t.Errorf("subject %+v, %d shapes, resolver asked %v", ans.Subject, len(ans.Repositories), cs.shapes.asked)
+			if ans.Subject.Kind != c.kind || ans.Repository != nil || len(cs.shapes.asked) != 0 {
+				t.Errorf("subject %+v, shape %+v, resolver asked %v", ans.Subject, ans.Repository, cs.shapes.asked)
 			}
 			if c.kind == iface.SubjectThrottled && (ans.Subject.RetryAfterSeconds == nil || *ans.Subject.RetryAfterSeconds != c.retry) {
 				t.Errorf("retryAfterSeconds = %v, want %d", ans.Subject.RetryAfterSeconds, c.retry)
@@ -280,8 +308,8 @@ func TestR_BAS_011_ASubjectIsInvalidAnonymousRefusedOrThrottled(t *testing.T) {
 	t.Run("an anonymous caller is checked like any other and a none names 401", func(t *testing.T) {
 		cs := newCheckSetup(t, func(*http.Request) (httpcaller.Principal, error) { return httpcaller.AnonymousPrincipal(), nil })
 		cs.shapes.shapes["it/npm-secret"] = bastionmain.Shape{Read: iface.ReadNone}
-		ans := decodeCheck(t, cs.post(iface.PathCheck, `{"credential":null,"clientAddress":"203.0.113.7","repositories":["it/npm-all","it/npm-secret"]}`))
-		if ans.Subject.Kind != iface.SubjectAnonymous || ans.Repositories["it/npm-secret"] != (iface.RepositoryRead{Read: iface.ReadNone, Status: 401}) {
+		ans := decodeCheck(t, cs.post(iface.PathCheck, `{"credential":null,"clientAddress":"203.0.113.7","repository":"it/npm-secret"}`))
+		if ans.Subject.Kind != iface.SubjectAnonymous || ans.Repository == nil || *ans.Repository != (iface.RepositoryRead{Read: iface.ReadNone, Status: 401}) {
 			t.Errorf("answer = %+v", ans)
 		}
 		if cs.asked.Header.Get("Authorization") != "" {
@@ -293,7 +321,7 @@ func TestR_BAS_011_ASubjectIsInvalidAnonymousRefusedOrThrottled(t *testing.T) {
 		cs := newCheckSetup(t, func(*http.Request) (httpcaller.Principal, error) {
 			return httpcaller.Principal{}, errs.E(errs.Unavailable, errs.CodeDatabaseUnavailable, "x")
 		})
-		if w := cs.post(iface.PathCheck, `{"credential":"qdr_pat_x","clientAddress":"203.0.113.7","repositories":["it/npm-all"]}`); w.Code != http.StatusServiceUnavailable {
+		if w := cs.post(iface.PathCheck, `{"credential":"qdr_pat_x","clientAddress":"203.0.113.7","repository":"it/npm-all"}`); w.Code != http.StatusServiceUnavailable {
 			t.Errorf("status %d", w.Code)
 		}
 	})
@@ -323,15 +351,13 @@ func TestR_BAS_011_ACheckBodyIsValidated(t *testing.T) {
 		body   string
 		status int
 	}{
-		"an address that is none":        {`{"credential":null,"clientAddress":"not-an-address","repositories":["it/npm-a"]}`, http.StatusUnprocessableEntity},
-		"no repositories":                {`{"credential":null,"clientAddress":"203.0.113.7","repositories":[]}`, http.StatusUnprocessableEntity},
-		"too many repositories":          {`{"credential":null,"clientAddress":"203.0.113.7","repositories":["it/npm-a","it/npm-b","it/npm-c","it/npm-d"]}`, http.StatusUnprocessableEntity},
-		"a name without a project":       {`{"credential":null,"clientAddress":"203.0.113.7","repositories":["npm-all"]}`, http.StatusUnprocessableEntity},
-		"an empty key":                   {`{"credential":null,"clientAddress":"203.0.113.7","repositories":[]}`, http.StatusUnprocessableEntity},
-		"an unknown member":              {`{"credential":null,"clientAddress":"203.0.113.7","repositories":["it/npm-a"],"extra":1}`, http.StatusBadRequest},
-		"trailing data":                  {`{"credential":null,"clientAddress":"203.0.113.7","repositories":["it/npm-a"]} {}`, http.StatusBadRequest},
-		"a credential of the wrong type": {`{"credential":5,"clientAddress":"203.0.113.7","repositories":["it/npm-a"]}`, http.StatusBadRequest},
-		"a credential longer than any":   {`{"credential":"` + strings.Repeat("x", 9000) + `","clientAddress":"203.0.113.7","repositories":["it/npm-a"]}`, http.StatusUnprocessableEntity},
+		"an address that is none":        {`{"credential":null,"clientAddress":"not-an-address","repository":"it/npm-a"}`, http.StatusUnprocessableEntity},
+		"a name without a project":       {`{"credential":null,"clientAddress":"203.0.113.7","repository":"npm-all"}`, http.StatusUnprocessableEntity},
+		"an empty key":                   {`{"credential":null,"clientAddress":"203.0.113.7","repository":""}`, http.StatusUnprocessableEntity},
+		"an unknown member":              {`{"credential":null,"clientAddress":"203.0.113.7","repository":"it/npm-a","extra":1}`, http.StatusBadRequest},
+		"trailing data":                  {`{"credential":null,"clientAddress":"203.0.113.7","repository":"it/npm-a"} {}`, http.StatusBadRequest},
+		"a credential of the wrong type": {`{"credential":5,"clientAddress":"203.0.113.7","repository":"it/npm-a"}`, http.StatusBadRequest},
+		"a credential longer than any":   {`{"credential":"` + strings.Repeat("x", 9000) + `","clientAddress":"203.0.113.7","repository":"it/npm-a"}`, http.StatusUnprocessableEntity},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if w := cs.post(iface.PathCheck, c.body); w.Code != c.status {
@@ -365,14 +391,14 @@ func TestR_BAS_011_ACheckBodyIsValidated(t *testing.T) {
 }
 
 // TestR_BAS_083_TheCheckAsksAndAnswersNoPackage: since interface version 17 the check has no member packages (Q-BAS-545): a body
-// that carries one is refused as a malformed body is, before the credential is looked at, and the answer names repositories only.
+// that carries one is refused as a malformed body is, before the credential is looked at, and the answer names one repository only.
 func TestR_BAS_083_TheCheckAsksAndAnswersNoPackage(t *testing.T) {
 	asked := 0
 	cs := newCheckSetup(t, func(r *http.Request) (httpcaller.Principal, error) {
 		asked++
 		return checkedCaller(nil)(r)
 	})
-	const plain = `{"credential":"qdr_sat_x","clientAddress":"203.0.113.7","repositories":["it/npm-local"]`
+	const plain = `{"credential":"qdr_sat_x","clientAddress":"203.0.113.7","repository":"it/npm-local"`
 	if w := cs.post(iface.PathCheck, plain+`,"packages":[]}`); w.Code != http.StatusBadRequest || asked != 0 {
 		t.Errorf("a check with packages: %d %s, the credential asked %d times", w.Code, w.Body, asked)
 	}

@@ -159,7 +159,7 @@ func TestR_BAS_027_AForwardErrorAloneDoesNotBeginUnreachableButARefusedTokenDoes
 	if !r.l.State().Reachable || r.gauge("refused") != 0 {
 		t.Fatalf("a forward's 401 bastion_token_invalid moved the link: reachable %v refused %v", r.l.State().Reachable, r.gauge("refused"))
 	}
-	if _, err := guarded.Check(context.Background(), mainclient.Authenticated, iface.CheckRequest{Repositories: []string{"web/npm-all"}}); !errors.Is(err, mainclient.ErrTokenRefused) {
+	if _, err := guarded.Check(context.Background(), mainclient.Authenticated, iface.CheckRequest{Repository: "web/npm-all"}); !errors.Is(err, mainclient.ErrTokenRefused) {
 		t.Fatalf("check with a revoked token: %v", err)
 	}
 	if r.l.State().Reachable || r.gauge("reachable") != 0 || r.gauge("refused") != 1 {
@@ -355,7 +355,7 @@ func TestR_BAS_028_AMismatchInAnyAnswerIsNotedAtOnce(t *testing.T) {
 	r.connect()
 	guarded := r.l.Guard(r.c)
 	r.main.SetVersion(iface.InterfaceVersion + 1)
-	_, err := guarded.Check(context.Background(), mainclient.Authenticated, iface.CheckRequest{Repositories: []string{"a"}})
+	_, err := guarded.Check(context.Background(), mainclient.Authenticated, iface.CheckRequest{Repository: "a"})
 	if !errors.Is(err, mainclient.ErrInterfaceMismatch) {
 		t.Fatal(err)
 	}

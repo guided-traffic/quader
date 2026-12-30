@@ -479,7 +479,7 @@ func TestR_BAS_053_ContainerImagesFollowTheRouteKinds(t *testing.T) {
 	digest := "sha256:" + sha(manifest)
 	byDigest, byTag, tags := "/v2/web/docker/app/manifests/"+digest, "/v2/web/docker/app/manifests/1", "/v2/web/docker/app/tags/list?n=2"
 	s.main.checkFn = func(req iface.CheckRequest) (iface.CheckAnswer, error) {
-		return iface.CheckAnswer{Subject: tokenSubject("full", nil), Repositories: map[string]iface.RepositoryRead{"web/docker": {Read: iface.ReadFull}}}, nil
+		return iface.CheckAnswer{Subject: tokenSubject("full", nil), Repository: &iface.RepositoryRead{Read: iface.ReadFull}}, nil
 	}
 	s.main.doFn = func(f mainclient.Forward) (*mainclient.Response, error) {
 		sub := tokenSubject("full", nil)
@@ -706,8 +706,8 @@ func TestR_BAS_057_ABoundHostIsClassifiedAsItsRepository(t *testing.T) {
 	s.tick()
 	var repos []string
 	s.main.checkFn = func(req iface.CheckRequest) (iface.CheckAnswer, error) {
-		repos = append(repos, req.Repositories...)
-		return iface.CheckAnswer{Subject: tokenSubject("full", nil), Repositories: map[string]iface.RepositoryRead{req.Repositories[0]: {Read: iface.ReadFull}}}, nil
+		repos = append(repos, req.Repository)
+		return iface.CheckAnswer{Subject: tokenSubject("full", nil), Repository: &iface.RepositoryRead{Read: iface.ReadFull}}, nil
 	}
 	s.main.doFn = func(f mainclient.Forward) (*mainclient.Response, error) {
 		return resp(http.StatusOK, marking(iface.ClassShared, iface.ReadFull, "web/docker-hub", tokenSubject("full", nil)),

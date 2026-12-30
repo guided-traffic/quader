@@ -40,7 +40,7 @@ owns, their order, the tests and what they cost, the measurement to run once, an
   check 21 compares a reader of the repository with a reader of only the response's package, with `Fixture.OtherPackage` seeded.
 - **The interface is at version 5** since P1 ([version.go](../../internal/bastion/iface/version.go)); it was 4 before. The handover
   ([bastion-handover.md](bastion-handover.md)) takes 6. Equal versions are required on both sides (R-BAS-009).
-- **No configuration value is added** on either side; the check's bound is `bastions.check.max_repositories` (16).
+- **No configuration value is added** on either side.
 - **What disappears:** a warm Docker pull of an image of ten layers falls from 14 requests to the main installation to 3 (token probe, token,
   one check), Podman's from 13 to 2; npm with a reader narrowed to `@acme/*` sends nothing on a second run within the period. Derived from the
   read flow, not measured (the measurement below).

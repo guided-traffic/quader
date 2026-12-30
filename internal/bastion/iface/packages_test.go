@@ -126,17 +126,17 @@ func TestR_BAS_082_ParseMarkingRefusesAMalformedPackage(t *testing.T) {
 // TestR_BAS_083_TheCheckCarriesNoPackages: since interface version 17 the check asks and answers per repository only (Q-BAS-545):
 // neither body is written with a member packages, and the strict decoder refuses one that carries it, on either side.
 func TestR_BAS_083_TheCheckCarriesNoPackages(t *testing.T) {
-	req, _ := iface.Marshal(iface.CheckRequest{ClientAddress: "203.0.113.7", Repositories: []string{"web/docker"}})
-	ans, _ := iface.Marshal(iface.CheckAnswer{Subject: iface.Subject{Kind: iface.SubjectAnonymous}, Repositories: map[string]iface.RepositoryRead{"web/docker": {Read: iface.ReadPartial}}})
+	req, _ := iface.Marshal(iface.CheckRequest{ClientAddress: "203.0.113.7", Repository: "web/docker"})
+	ans, _ := iface.Marshal(iface.CheckAnswer{Subject: iface.Subject{Kind: iface.SubjectAnonymous}, Repository: &iface.RepositoryRead{Read: iface.ReadPartial}})
 	if strings.Contains(string(req), "packages") || strings.Contains(string(ans), "packages") {
 		t.Fatalf("a check body carries packages: %s %s", req, ans)
 	}
 	var r iface.CheckRequest
-	if err := iface.DecodeStrict(strings.NewReader(`{"credential":null,"clientAddress":"203.0.113.7","repositories":["web/docker"],"packages":[]}`), &r); err == nil {
+	if err := iface.DecodeStrict(strings.NewReader(`{"credential":null,"clientAddress":"203.0.113.7","repository":"web/docker","packages":[]}`), &r); err == nil {
 		t.Fatal("a check request with packages was decoded")
 	}
 	var a iface.CheckAnswer
-	if err := iface.DecodeStrict(strings.NewReader(`{"subject":{"kind":"anonymous"},"repositories":{},"packages":[]}`), &a); err == nil {
+	if err := iface.DecodeStrict(strings.NewReader(`{"subject":{"kind":"anonymous"},"repository":{"read":"full"},"packages":[]}`), &a); err == nil {
 		t.Fatal("a check answer with packages was decoded")
 	}
 }

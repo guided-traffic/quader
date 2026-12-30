@@ -418,7 +418,7 @@ func TestR_BAS_005_BastionsKeysOfTheMainInstallationHaveTheirDefaults(t *testing
 	if _, err := loadInto(&c, Options{Environ: minimalEnv(), ReadFile: func(string) ([]byte, error) { return nil, os.ErrNotExist }, Command: CommandMigrate}); err != nil {
 		t.Fatal(err)
 	}
-	if c.Bastions.MaxRegistrations != 16 || c.Bastions.Check.MaxRepositories != 16 || c.Bastions.Feed.Lookback != 5*time.Minute ||
+	if c.Bastions.MaxRegistrations != 16 || c.Bastions.Feed.Lookback != 5*time.Minute ||
 		c.Bastions.Feed.MaxPage != 1000 || c.Bastions.Downloads.MaxBatch != 1000 || c.Bastions.Downloads.MaxAge != 720*time.Hour {
 		t.Fatalf("bastions = %+v", c.Bastions)
 	}

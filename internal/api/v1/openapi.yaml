@@ -24081,8 +24081,8 @@ paths:
       description: |
         The Bastion interface (R-BAS-011, R-BAS-012). Validates the caller's credential as a direct request would (R-AUTH-023
         including the failed-credential throttle for `clientAddress`, `token.rejected` with that address) and answers the
-        subject and, for at most `bastions.check.max_repositories` repository keys, the read shape `full`, `partial` or `none`
-        with the status the caller would receive; it asks and answers no package (R-BAS-083). It writes no `authz.denied`
+        subject and, for the one repository the body names, the read shape `full`, `partial` or `none` with the status the
+        caller would receive; a subject that cannot be used has no shape. It asks and answers no package (R-BAS-083). It writes no `authz.denied`
         events. A repository name without a project (`npm-all` instead of `web/npm-all`) answers `422 validation_failed`, a
         body that does not read `400 malformed_request`; another interface version answers `400 bastion_interface_mismatch`.
       x-quader-bastion-interface: 39
@@ -52471,7 +52471,7 @@ components:
     BastionCheckRequest:
       type: object
       additionalProperties: false
-      required: [credential, clientAddress, repositories]
+      required: [credential, clientAddress, repository]
       properties:
         credential:
           writeOnly: true
@@ -52481,22 +52481,20 @@ components:
         clientAddress:
           type: string
           maxLength: 64
-        repositories:
-          type: array
-          items:
-            type: string
-            maxLength: 97
+        repository:
+          type: string
+          maxLength: 97
+          description: The repository's qualified name `<project>/<key>`.
+          example: web/npm-all
     BastionCheckAnswer:
       type: object
       additionalProperties: false
-      required: [subject, repositories]
+      required: [subject]
       properties:
         subject:
           $ref: "#/components/schemas/BastionSubject"
-        repositories:
-          type: object
-          additionalProperties:
-            $ref: "#/components/schemas/BastionRepositoryRead"
+        repository:
+          $ref: "#/components/schemas/BastionRepositoryRead"
     BastionSubject:
       type: object
       additionalProperties: false

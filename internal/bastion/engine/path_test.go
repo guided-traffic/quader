@@ -22,8 +22,8 @@ func TestR_BAS_003_TheEngineForwardsWhatTheSharedCasesSay(t *testing.T) {
 	s.main.doFn = func(mainclient.Forward) (*mainclient.Response, error) {
 		return resp(http.StatusNotFound, marking(iface.ClassPass, "", "", tokenSubject("full", nil)), nil, ""), nil
 	}
-	s.main.checkFn = func(req iface.CheckRequest) (iface.CheckAnswer, error) {
-		return iface.CheckAnswer{Subject: tokenSubject("full", nil), Repositories: map[string]iface.RepositoryRead{req.Repositories[0]: {Read: iface.ReadFull}}}, nil
+	s.main.checkFn = func(iface.CheckRequest) (iface.CheckAnswer, error) {
+		return iface.CheckAnswer{Subject: tokenSubject("full", nil), Repository: &iface.RepositoryRead{Read: iface.ReadFull}}, nil
 	}
 	_, cases := maintest.ForwardCases(t, "../forwardable/testdata/refused.txt")
 	bound := "-"

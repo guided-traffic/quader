@@ -98,21 +98,13 @@ func (s *site) checkFn(req iface.CheckRequest) (iface.CheckAnswer, error) {
 	}
 	sub, r, ok := s.subject(tok)
 	if !ok {
-		return iface.CheckAnswer{Subject: sub, Repositories: map[string]iface.RepositoryRead{}}, nil
+		return iface.CheckAnswer{Subject: sub}, nil
 	}
-	out := iface.CheckAnswer{Subject: sub, Repositories: map[string]iface.RepositoryRead{}}
-	for _, repo := range req.Repositories {
-		if repo != s.repo {
-			out.Repositories[repo] = iface.RepositoryRead{Read: iface.ReadNone, Status: 404}
-			continue
-		}
-		if r.read == iface.ReadNone {
-			out.Repositories[repo] = iface.RepositoryRead{Read: iface.ReadNone, Status: 404}
-			continue
-		}
-		out.Repositories[repo] = iface.RepositoryRead{Read: r.read}
+	rr := iface.RepositoryRead{Read: r.read}
+	if req.Repository != s.repo || r.read == iface.ReadNone {
+		rr = iface.RepositoryRead{Read: iface.ReadNone, Status: 404}
 	}
-	return out, nil
+	return iface.CheckAnswer{Subject: sub, Repository: &rr}, nil
 }
 
 func (s *site) repoOf(target string) string {

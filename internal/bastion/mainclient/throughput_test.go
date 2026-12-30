@@ -99,7 +99,7 @@ func TestR_BAS_097_AForwardIsAdmittedAfterItsSlotAndItsBodyIsPaced(t *testing.T)
 		t.Fatalf("forward busy = %v, want 1", n)
 	}
 	// The only slot was given back.
-	if _, err := r.c.Check(ctx, mainclient.Authenticated, iface.CheckRequest{Repositories: []string{"a"}}); err != nil {
+	if _, err := r.c.Check(ctx, mainclient.Authenticated, iface.CheckRequest{Repository: "a"}); err != nil {
 		t.Fatalf("a check after the refused admission: %v", err)
 	}
 }

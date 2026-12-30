@@ -401,17 +401,18 @@ type CheckRequest struct {
 	// (R-BAS-019); the failed-credential throttle and token.rejected count
 	// against it.
 	ClientAddress string `json:"clientAddress"`
-	// Repositories are the qualified repository names "<projectKey>/<repoKey>" to
-	// answer for, at most bastions.check.max_repositories. A name without a
-	// project is refused with 422 validation_failed at its place (R-BAS-011).
-	Repositories []string `json:"repositories"`
+	// Repository is the qualified repository name "<projectKey>/<repoKey>" to
+	// answer for. A name without a project is refused with 422
+	// validation_failed at /repository (R-BAS-011).
+	Repository string `json:"repository"`
 }
 
 // CheckAnswer is the answer of the check (R-BAS-011).
 type CheckAnswer struct {
 	Subject Subject `json:"subject"`
-	// Repositories maps every requested qualified name to the caller's shape on it.
-	Repositories map[string]RepositoryRead `json:"repositories"`
+	// Repository is the caller's shape on the repository the request names,
+	// absent for a subject that cannot be used.
+	Repository *RepositoryRead `json:"repository,omitempty"`
 }
 
 // RepositoryRead is the shape of a subject on one repository and, for none, the
