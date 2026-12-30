@@ -216,7 +216,7 @@ web-lint: ## ESLint, the type check of web/e2e (the renders' answers against the
 	cd web && npm run lint
 
 .PHONY: web-test
-web-test: ## Angular unit tests, the R-UI-046 lint-rule tests and the tests of the render selection, the renders' egress check, the count of Vitest's workers and the report of a crashed build in web/ (after web-ci; the workers follow the run's memory, WEB_TEST_MEMORY where a container cannot see it); .out/test-web.xml and .out/test-web-lint.xml (JUnit) for the coverage generator
+web-test: ## Angular unit tests, the R-UI-046 lint-rule tests and the tests of the render selection, the renders' egress check, the count of Vitest's workers, the report of a crashed build and the check of an install in web/ (after web-ci; the workers follow the run's memory, WEB_TEST_MEMORY where a container cannot see it); .out/test-web.xml and .out/test-web-lint.xml (JUnit) for the coverage generator
 	cd web && npm test && npm run test:lint
 
 .PHONY: web-i18n
@@ -607,7 +607,7 @@ malware-scan: malware-scan-db ## clamscan of CLAMAV_IMAGE over the source tree; 
 
 .PHONY: test-release-tooling
 test-release-tooling: ## Release tooling: npm ci without install scripts, as the release installs it, npm audit signatures, and the release notes of .releaserc.json rendered (CI: release-tooling; needs node and npm)
-	npm ci --no-fund --ignore-scripts
+	.github/scripts/fetch.sh "npm ci of the release tools" 90 3 npm ci --no-fund --ignore-scripts
 	npm audit signatures
 	node hack/verify-release-tooling.mjs
 

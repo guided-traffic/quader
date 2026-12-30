@@ -68,9 +68,14 @@ COPY internal/manual/dist/ internal/manual/dist/
 COPY internal/api/v1/explain_examples.json internal/api/v1/explain_examples.json
 COPY web/ web/
 WORKDIR /src/web
-# --loglevel=http writes every fetch of npm ci into the build's log, so a package whose download failed is named there: an
-# optional platform package that npm skips leaves the build to fail later with "Cannot find native binding" and nothing else.
-RUN npm ci --loglevel=http && QUADER_UI_BUNDLE_MARK="$UI_BUNDLE_MARK" npm run build:embed
+# npm ci skips an optional package whose download breaks off, says nothing and exits 0; the bundler's native module is one. So an attempt
+# counts only when installed-packages.mjs finds every package the lock file names for this platform. The install alone is tried again, never
+# the build (Q-ARCH-5540). It is fetch.sh's rule in a loop of its own, since .github is not in this build's context (Q-ARCH-639).
+RUN for n in 1 2 3; do \
+      timeout -k 10 300 npm ci --loglevel=http && node scripts/installed-packages.mjs && exit 0; \
+      echo "npm ci, attempt $n of 3 failed" >&2; sleep 10; \
+    done; exit 1
+RUN QUADER_UI_BUNDLE_MARK="$UI_BUNDLE_MARK" npm run build:embed
 
 FROM --platform=$BUILDPLATFORM ${GO_BUILD_IMAGE} AS source
 WORKDIR /src

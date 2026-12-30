@@ -10,17 +10,20 @@ import (
 	"time"
 )
 
-// journeysInstallTree is a repository root with the two scripts and web/, where npm and npx are stubs: npm sleeps STUB_SLEEP seconds,
-// logs its call and exits STUB_NPM; npx logs its call and exits 0.
+// journeysInstallTree is a repository root with the script, those it calls and web/, where npm, node and npx are stubs: npm sleeps
+// STUB_SLEEP seconds, logs its call and exits STUB_NPM; node finds every package there; npx logs its call and exits 0.
 func journeysInstallTree(t *testing.T) (root, bin string) {
 	t.Helper()
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Skip("bash is not on PATH")
 	}
 	root, bin = t.TempDir(), t.TempDir()
-	for _, name := range []string{"journeys-install.sh", "playwright-install.sh"} {
-		write(t, filepath.Join(root, ".github", "scripts", name), readRepoFile(t, ".github/scripts/"+name))
-		if err := os.Chmod(filepath.Join(root, ".github", "scripts", name), 0o755); err != nil {
+	for _, name := range []string{
+		".github/scripts/journeys-install.sh", ".github/scripts/playwright-install.sh", ".github/scripts/fetch.sh",
+		"deploy/ui-dev/web-packages.sh", "deploy/ui-dev/instance.sh",
+	} {
+		write(t, filepath.Join(root, name), readRepoFile(t, name))
+		if err := os.Chmod(filepath.Join(root, name), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -28,8 +31,9 @@ func journeysInstallTree(t *testing.T) (root, bin string) {
 		t.Fatal(err)
 	}
 	stubs := map[string]string{
-		"npm": "#!/usr/bin/env bash\nsleep \"${STUB_SLEEP:-0}\"\necho \"npm $* in $(basename \"$PWD\")\" >> \"$STUB_LOG\"\nexit \"${STUB_NPM:-0}\"\n",
-		"npx": "#!/usr/bin/env bash\necho \"npx $*\" >> \"$STUB_LOG\"\n",
+		"npm":  "#!/usr/bin/env bash\nsleep \"${STUB_SLEEP:-0}\"\necho \"npm $* in $(basename \"$PWD\")\" >> \"$STUB_LOG\"\nexit \"${STUB_NPM:-0}\"\n",
+		"node": "#!/usr/bin/env bash\n",
+		"npx":  "#!/usr/bin/env bash\necho \"npx $*\" >> \"$STUB_LOG\"\n",
 	}
 	for name, text := range stubs {
 		if err := os.WriteFile(filepath.Join(bin, name), []byte(text), 0o755); err != nil {
@@ -43,7 +47,7 @@ func journeysInstall(t *testing.T, root, bin string, env []string, arg string) (
 	t.Helper()
 	cmd := exec.Command("bash", filepath.Join(root, ".github", "scripts", "journeys-install.sh"), arg)
 	cmd.Dir = root
-	cmd.Env = append([]string{"PATH=" + bin + string(os.PathListSeparator) + os.Getenv("PATH"), "STUB_LOG=" + filepath.Join(root, "calls.log")}, env...)
+	cmd.Env = append([]string{"PATH=" + bin + string(os.PathListSeparator) + os.Getenv("PATH"), "STUB_LOG=" + filepath.Join(root, "calls.log"), "QUADER_FETCH_PAUSE=0"}, env...)
 	out, err := cmd.CombinedOutput()
 	var exit *exec.ExitError
 	switch {
@@ -55,8 +59,8 @@ func journeysInstall(t *testing.T, root, bin string, env []string, arg string) (
 	return 0, string(out)
 }
 
-// start returns while the install still runs; wait returns when it ended, with its output and its status: npm ci in web/, then the
-// browser through playwright-install.sh. About a second (the stub's npm sleeps one).
+// start returns while the install still runs; wait returns when it ended, with its output and its status: the packages through
+// web-packages.sh, then the browser through playwright-install.sh. About a second (the stub's npm sleeps one).
 func TestJourneysInstallRunsInTheBackgroundAndWaitTakesItsEnd(t *testing.T) {
 	t.Parallel()
 	root, bin := journeysInstallTree(t)
@@ -85,15 +89,15 @@ func TestJourneysInstallRunsInTheBackgroundAndWaitTakesItsEnd(t *testing.T) {
 	}
 }
 
-// A failed npm ci fails wait with its status, and the browser is not fetched.
+// Three failed attempts of npm ci fail wait, and the browser is not fetched.
 func TestJourneysInstallAFailedInstallFailsTheWait(t *testing.T) {
 	t.Parallel()
 	root, bin := journeysInstallTree(t)
 	if status, out := journeysInstall(t, root, bin, []string{"STUB_NPM=3"}, "start"); status != 0 {
 		t.Fatalf("start exited %d:\n%s", status, out)
 	}
-	if status, out := journeysInstall(t, root, bin, nil, "wait"); status != 3 {
-		t.Fatalf("wait exited %d, want npm's 3:\n%s", status, out)
+	if status, out := journeysInstall(t, root, bin, nil, "wait"); status != 1 || !strings.Contains(out, "failed in 3 attempts") {
+		t.Fatalf("wait exited %d, want 1 after three attempts:\n%s", status, out)
 	}
 	raw, _ := os.ReadFile(filepath.Join(root, "calls.log"))
 	if strings.Contains(string(raw), "npx") {

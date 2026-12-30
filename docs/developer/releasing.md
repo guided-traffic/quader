@@ -1406,8 +1406,10 @@ the binary the version `v0.1.0`, and the four charts the `appVersion` `v0.1.0` a
 | Docker Scout report of the released images (job `scout-report`) | same | after `build` and `docs-search`, and no job waits for it: a Docker Scout table of the known vulnerabilities of each of the five images in the job's summary, with a `GITHUB_TOKEN` that only reads. The job logs in to Docker Hub first, so the scans pull the images with the account. It has no verdict; the scan that holds a release back is the job `container-scan` of Test and Release, of the product's and the Bastion's image ([Q-HA-4320](../spec/ha-and-helm.md#q-ha-4320--the-docker-scout-report-of-a-release-is-a-job-nothing-waits-for)) |
 | Release the Terraform provider | same | needs no other job and holds nothing back: [terraform-provider.sh](../../hack/release/terraform-provider.sh) builds the provider `X.Y.Z` for five platforms from the tag, reproducibly, from modules the job downloads itself and Go checks against `go.sum`; the zips, `…_manifest.json` and `…_SHA256SUMS` are attached to the release and, when the two repository variables below are set, uploaded unsigned to the Terraform repository of the owner's installation with a CI token exchanged for the job's ID token ([terraform-provider-publish.sh](../../hack/release/terraform-provider-publish.sh), [R-TFP-002](../spec/terraform-provider.md#r-tfp-002--versions-release-and-documentation), [terraform-provider.md](terraform-provider.md#the-release)) |
 
-**The Containerfile** has these stages. `web` runs `npm ci` (with `--loglevel=http`, so a package whose download failed is
-named in the build's log) and `npm run build:embed` in `NODE_BUILD_IMAGE`, the Node.js of `web/.nvmrc` on slim Debian, with `CI=true` and
+**The Containerfile** has these stages. `web` runs `npm ci` (three attempts of at most 300 s) and checks after each
+that every package the lock file names for this platform is there ([installed-packages.mjs](../../web/scripts/installed-packages.mjs)), because
+npm skips an optional package whose download fails and calls that a success; then it runs `npm run build:embed` once, all in
+`NODE_BUILD_IMAGE`, the Node.js of `web/.nvmrc` on slim Debian, with `CI=true` and
 eight workers as the job `web` builds it (Q-ARCH-5540, held by `TestR_ARCH_003_TheImagesWebStageBuildsAsTheGatingJob`); the Go stages run in
 `GO_BUILD_IMAGE`; `source` holds the module and the sources with those
 builds; `build` cross-compiles the binary for the target platform on the build platform

@@ -14796,6 +14796,12 @@ curl, wget, `npm ci`, `pip install` or the like itself, or mounts `ci` without i
 with a command that hangs, fails and succeeds; `TestClientImagesAFailedBuildNamesTheFetch` and
 `TestClientImagesTheKeyFollowsTheFetchScriptsItsBuildRuns` ([clientimages_test.go](../../internal/tools/ciworkflows/clientimages_test.go))
 hold the message and the key. Not verified: a real stalled mirror (the bound and the message were run against a command that hangs).
+Since 2026-12-30 the installs of the web workspace and of the release tools follow the same rule: in the jobs through `fetch.sh`
+([web-packages.sh](../../deploy/ui-dev/web-packages.sh), three attempts of at most 300 s; the release tools' 90 s), in the release image's
+stage `web` by a loop of its own, because the folder of the scripts is not in that build's context. An install of the web workspace has
+also failed when a package of the lock file for this platform is missing afterwards
+([installed-packages.mjs](../../web/scripts/installed-packages.mjs)): npm leaves out an optional package whose download breaks off and
+exits 0. `TestEveryNpmInstallIsBoundedAndTriedAgain` holds both.
 
 **Applied in the spec:** none (CI and test wiring). Code: [fetch.sh](../../.github/scripts/fetch.sh),
 [apt-install.sh](../../.github/scripts/apt-install.sh), the Dockerfiles and `build.sh` of `test/e2e/{clients,nugetclients,aptclients,ansibleclients,terraformclients}`,

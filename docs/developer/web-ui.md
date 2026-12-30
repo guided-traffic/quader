@@ -72,7 +72,9 @@ Run in `web/` after `nvm use` (or any Node matching `.nvmrc`).
 ### The packages of the workspace
 
 [web-packages.sh](../../deploy/ui-dev/web-packages.sh) is the one script that installs `web/node_modules`. `web.sh` (`make ui-dev-web`)
-and `renders.sh` (`make ui-renders`, `make docs-shots`) call it before they start a dev server, `make web-ci` calls it with `--ci`.
+and `renders.sh` (`make ui-renders`, `make docs-shots`) call it before they start a dev server, `make web-ci` and the jobs of the pipeline call it with `--ci`. Its `npm ci` gets three attempts of
+at most 300 s, and one that left out a package the lock file names for this platform has failed
+([installed-packages.mjs](../../web/scripts/installed-packages.mjs)): npm says nothing of an optional package whose download broke off.
 
 | `web/node_modules` | What happens |
 |---|---|

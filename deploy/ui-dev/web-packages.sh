@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The packages of the web workspace (web/node_modules): the one place that installs them, called by web.sh and renders.sh of this
-# directory and by make web-ci.
+# directory, by make web-ci and by the jobs of the pipeline that need the packages (.github/scripts/journeys-install.sh among them).
 #
 #   web-packages.sh        installs when web/node_modules is missing or older than web/package-lock.json
 #   web-packages.sh --ci   installs in any case (make web-ci)
@@ -101,4 +101,10 @@ if [ "$forbidden" = 1 ]; then
 fi
 echo "web-packages: $why; npm ci" >&2
 cd "$root/web"
-exec npm ci
+# npm ci skips an optional package whose download breaks off, says nothing and exits 0; installed-packages.mjs finds what is missing, so
+# such an install is tried again like one that failed (Q-ARCH-639). npm's marker goes with the last failure: installed() would take the
+# incomplete folder for a finished install.
+if ! "$root/.github/scripts/fetch.sh" "npm ci of the web workspace" 300 3 bash -c 'npm ci && node scripts/installed-packages.mjs'; then
+  rm -f node_modules/.package-lock.json
+  exit 1
+fi

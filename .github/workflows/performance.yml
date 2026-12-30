@@ -667,7 +667,7 @@ jobs:
         working-directory: web
         run: |
           set -euo pipefail
-          npm ci
+          ../deploy/ui-dev/web-packages.sh --ci
           # The browser build is the one the locked @playwright/test version names (one version per tool), through the
           # script that installs its system libraries only where they are missing. The screens are rendered in Chromium.
           ../.github/scripts/playwright-install.sh chromium
@@ -1303,7 +1303,7 @@ jobs:
         working-directory: web
         run: |
           set -euo pipefail
-          npm ci
+          ../deploy/ui-dev/web-packages.sh --ci
           # The browser build is the one the locked @playwright/test version names: one version per tool.
           # A runner that lacks the browser's system libraries installs them through Playwright's own apt call, not through
           # .github/scripts/apt-install.sh; the step's timeout bounds it instead (npm ci and the browser took 101 s in a
@@ -2910,7 +2910,7 @@ jobs:
         working-directory: web
         run: |
           set -euo pipefail
-          npm ci
+          ../deploy/ui-dev/web-packages.sh --ci
           ../.github/scripts/playwright-install.sh chromium
 
       - name: Install the pinned helm
@@ -3159,7 +3159,7 @@ jobs:
         working-directory: web
         run: |
           set -euo pipefail
-          npm ci
+          ../deploy/ui-dev/web-packages.sh --ci
           ../.github/scripts/playwright-install.sh chromium
 
       - name: Install the pinned helm
@@ -3997,7 +3997,7 @@ jobs:
         working-directory: web
         run: |
           set -euo pipefail
-          npm ci
+          ../deploy/ui-dev/web-packages.sh --ci
           ../.github/scripts/playwright-install.sh chromium
 
       - name: Install the pinned helm

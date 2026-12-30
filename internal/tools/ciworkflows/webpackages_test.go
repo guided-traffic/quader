@@ -22,15 +22,16 @@ const (
 
 // webPackagesRepo is a main checkout whose packages were installed after its lock file, and a worktree with the same lock file and no
 // packages. npm is a stub that does what npm ci does to the folder: it empties it, through a link too, and writes the marker; npx only
-// records its call, and curl finds no dev server.
+// records its call, and curl finds no dev server. node, which checks what an install left behind (web/scripts/installed-packages.mjs),
+// is a stub that finds a package missing in its first STUB_INCOMPLETE calls.
 func webPackagesRepo(t *testing.T) (r profileRepo, worktree string) {
 	t.Helper()
 	r = newProfileRepo(t, "wt")
 	worktree = r.worktrees["wt"]
 	for _, dir := range []string{r.main, worktree} {
-		for _, name := range []string{"web.sh", "renders.sh", "web-packages.sh"} {
-			write(t, filepath.Join(dir, "deploy/ui-dev", name), readRepoFile(t, "deploy/ui-dev/"+name))
-			if err := os.Chmod(filepath.Join(dir, "deploy/ui-dev", name), 0o755); err != nil {
+		for _, name := range []string{"deploy/ui-dev/web.sh", "deploy/ui-dev/renders.sh", "deploy/ui-dev/web-packages.sh", ".github/scripts/fetch.sh"} {
+			write(t, filepath.Join(dir, name), readRepoFile(t, name))
+			if err := os.Chmod(filepath.Join(dir, name), 0o755); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -45,6 +46,7 @@ func webPackagesRepo(t *testing.T) (r profileRepo, worktree string) {
 		"npm": "echo \"npm $* in $PWD\" >> \"$STUB_LOG\"\nmkdir -p node_modules\nfind node_modules/ -mindepth 1 -delete\n" +
 			"echo '{}' > node_modules/.package-lock.json\n",
 		"npx":  "echo \"npx $*\" >> \"$STUB_LOG\"\n",
+		"node": incompleteNode,
 		"curl": "exit 7\n",
 	} {
 		stub := filepath.Join(r.home, "bin", name)
@@ -55,6 +57,9 @@ func webPackagesRepo(t *testing.T) (r profileRepo, worktree string) {
 	}
 	return r, worktree
 }
+
+// incompleteNode is the stub of node: it logs its call and fails the first STUB_INCOMPLETE of them.
+const incompleteNode = "echo \"node $*\" >> \"$STUB_LOG\"\n[ \"$(grep -c '^node ' \"$STUB_LOG\")\" -gt \"${STUB_INCOMPLETE:-0}\" ]\n"
 
 func setAge(t *testing.T, path string, age time.Duration) {
 	t.Helper()
@@ -181,6 +186,28 @@ func TestWebPackagesAreInstalledWhereNoCloneFitsUnlessForbidden(t *testing.T) {
 	}
 }
 
+// An install that left a package out has failed, though npm ci says nothing and exits 0: it runs again, three times at most, and a
+// folder that stays incomplete keeps no marker, so the next call does not take it for a finished install.
+func TestWebPackagesAnInstallThatLeftAPackageOutRunsAgain(t *testing.T) {
+	t.Parallel()
+	r, _ := webPackagesRepo(t)
+	call := "npm ci in " + filepath.Join(r.main, "web")
+	res := r.sh(t, r.main, []string{"QUADER_FETCH_PAUSE=0", "STUB_INCOMPLETE=1"}, "deploy/ui-dev/web-packages.sh --ci")
+	if want := call + "\n" + call; res.code != 0 || r.npmCalls() != want {
+		t.Errorf("a package missing once: exit %d, calls %q, want 0 and %q\n%s", res.code, r.npmCalls(), want, res.stderr)
+	}
+
+	r, _ = webPackagesRepo(t)
+	call = "npm ci in " + filepath.Join(r.main, "web")
+	res = r.sh(t, r.main, []string{"QUADER_FETCH_PAUSE=0", "STUB_INCOMPLETE=9"}, "deploy/ui-dev/web-packages.sh --ci")
+	if want := strings.Join([]string{call, call, call}, "\n"); res.code != 1 || r.npmCalls() != want {
+		t.Errorf("a package missing every time: exit %d, calls %q, want 1 and %q\n%s", res.code, r.npmCalls(), want, res.stderr)
+	}
+	if _, err := os.Stat(filepath.Join(r.main, packagesMarker)); !os.IsNotExist(err) {
+		t.Errorf("the incomplete folder still holds npm's marker (%v): the next call takes it for a finished install", err)
+	}
+}
+
 // toolingCommands are the lines of the Makefile and of the scripts of the development tooling that pattern matches, "<file>: <line>".
 // Comments, messages and a target's help text name a command without running it, so they are left out.
 func toolingCommands(t *testing.T, pattern *regexp.Regexp) []string {
@@ -216,7 +243,10 @@ func toolingCommands(t *testing.T, pattern *regexp.Regexp) []string {
 func TestWebPackagesAreInstalledByOneScript(t *testing.T) {
 	t.Parallel()
 	got := toolingCommands(t, regexp.MustCompile(`\bnpm\s+(ci|install|i)\b`))
-	want := []string{"Makefile: npm ci --no-fund --ignore-scripts", "deploy/ui-dev/web-packages.sh: exec npm ci"}
+	want := []string{
+		`Makefile: .github/scripts/fetch.sh "npm ci of the release tools" 90 3 npm ci --no-fund --ignore-scripts`,
+		`deploy/ui-dev/web-packages.sh: if ! "$root/.github/scripts/fetch.sh" "npm ci of the web workspace" 300 3 bash -c 'npm ci && node scripts/installed-packages.mjs'; then`,
+	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("the installs of the development tooling are\n%s\nwant\n%s\nA script that needs web/node_modules calls deploy/ui-dev/web-packages.sh",
 			strings.Join(got, "\n"), strings.Join(want, "\n"))

@@ -307,7 +307,7 @@ func downloads(s step) string {
 			return a
 		}
 	}
-	for _, r := range []string{"go install ", "freshclam", "npm ci"} {
+	for _, r := range []string{"go install ", "freshclam", "npm ci", "make web-ci", "make test-release-tooling"} {
 		if strings.Contains(s.Run, r) {
 			return r
 		}

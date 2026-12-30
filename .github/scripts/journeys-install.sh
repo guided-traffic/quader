@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The install of the browser journeys of an e2e leg (npm ci in web/ and the locked Chromium, playwright-install.sh), in the background of
+# The install of the browser journeys of an e2e leg (web-packages.sh and the locked Chromium, playwright-install.sh), in the background of
 # the leg's cluster start, so that a leg that runs journeys does not wait for it in a row (Q-ARCH-1095). An e2e leg spends 150 to 210 s
 # in `make dev-up`, and the install took 76 to 121 s there when it ran before it (Test and Release, 2026-12-07 to 2026-12-09).
 #
@@ -18,7 +18,7 @@ case "${1:-}" in
     mkdir -p .out
     rm -f "$out.status" "$out.log"
     # The status is written whatever the install's end, so that wait never waits for a status that cannot come.
-    nohup bash -c 'cd web && npm ci && ../.github/scripts/playwright-install.sh chromium; echo $? > ../'"$out"'.status.tmp && mv ../'"$out"'.status.tmp ../'"$out"'.status' \
+    nohup bash -c '(deploy/ui-dev/web-packages.sh --ci && cd web && ../.github/scripts/playwright-install.sh chromium); echo $? > '"$out"'.status.tmp && mv '"$out"'.status.tmp '"$out"'.status' \
       >"$out.log" 2>&1 </dev/null &
     echo "journeys-install: npm ci and the browser started in the background (pid $!), output in $out.log"
     ;;

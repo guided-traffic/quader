@@ -9854,3 +9854,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `huggingfaceremote` | no case more: `TestR_HF_011_AFileOf49GB` reads its 128 KiB before the stub cuts them, 0.18 s for that case | none | as before | none |
 
 No client and no end-to-end case. With 25 formats nothing grows: every format's file is read while it arrives by the same reader.
+
+## 537. What the check of an npm install adds (SRF-IMAGENPMRETRY-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| `node --test`, `web/scripts` | `installed-packages.test.mjs`, five cases | under 1 ms each | a lock file of seven entries | none measurable |
+| Unit, `internal/tools/ciworkflows` | `TestEveryNpmInstallIsBoundedAndTriedAgain`: the files, and the image's loop four times with stubs | 1.0 s | none | none measurable |
+| Unit, `internal/tools/ciworkflows` | `TestWebPackagesAnInstallThatLeftAPackageOutRunsAgain`: the script twice with stubs | 1.6 s | none | none measurable |
+| Every install of the web workspace | the check itself, one Node.js process | 0.09 s | `package-lock.json` | none measurable |
+
+With 25 formats nothing grows.
