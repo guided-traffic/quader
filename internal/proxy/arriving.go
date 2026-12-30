@@ -64,8 +64,8 @@ type ArrivingFile struct {
 // Where the caller's part has no room for such a window, or only the stored file answers the first client's request, the fetch writes to
 // that client as it goes ([stream]), with the same withheld tail, and everybody else reads the window.
 
-// arrivingChunk is the most one write to a reader's client carries: with writeTimeout for each, a client that stalls lets the spooled file
-// go. How much one caller holds is bounded by its share of the spool (CallerFacts.SpoolKey).
+// arrivingChunk is the most one write to a reader's client carries: with the server's stall timeout for each (architecture.md R-ARCH-005), a
+// client that stalls lets the spooled file go. How much one caller holds is bounded by its share of the spool (CallerFacts.SpoolKey).
 const arrivingChunk = 256 << 10
 
 // leadReader is the place of the request that leads a flight among the readers of its file (flight.mu guards it). The fetch holds the
@@ -404,12 +404,13 @@ func (r *arrivingReader) open(offset, length int64) (io.ReadCloser, error) {
 	r.whole = offset == 0 && length == r.body.Length()
 	first := make([]byte, 1)
 	n, err := r.next(first)
-	if err != nil {
+	if _, leads := r.body.(blob.Leader); leads && r.passed {
 		// A leader that comes only after the commit has its answer, which its fetch paid for, from the stored file.
-		if _, leads := r.body.(blob.Leader); !leads || !r.passed || r.openStored() != nil {
-			r.failed = true
-			return nil, err
-		}
+		n, err = r.beginStored(first)
+	}
+	if err != nil {
+		r.failed = true
+		return nil, err
 	}
 	r.first = first[:n]
 	r.took(n)
@@ -517,6 +518,20 @@ func (r *arrivingReader) goOn(p []byte) (int, error) {
 	return 0, err
 }
 
+// beginStored opens the stored file and reads the byte that open keeps, so that a file that opens and cannot be read leaves the request
+// without a status line too.
+func (r *arrivingReader) beginStored(first []byte) (int, error) {
+	if err := r.openStored(); err != nil {
+		return 0, err
+	}
+	n, err := io.ReadFull(r.stored, first)
+	if err != nil {
+		_ = r.stored.Close()
+		r.stored = nil
+	}
+	return n, err
+}
+
 // openStored lets the window go and opens the rest of the answer in the stored file, once it is stored.
 func (r *arrivingReader) openStored() error {
 	r.release()
@@ -544,8 +559,8 @@ func (r *arrivingReader) openStored() error {
 	return nil
 }
 
-// WriteTo writes the answer. What was written is flushed before the reader waits, and a client that does not take a write within
-// writeTimeout is dropped.
+// WriteTo writes the answer. What was written is flushed before the reader waits. A write the client does not take within the server's stall
+// timeout fails and ends the answer.
 func (r *arrivingReader) WriteTo(w io.Writer) (int64, error) {
 	buf := blob.Buffer(int(min(arrivingChunk, r.end-r.off)))
 	defer blob.Release(buf)
@@ -560,7 +575,6 @@ func (r *arrivingReader) WriteTo(w io.Writer) (int64, error) {
 			r.flush()
 			return sent, err
 		}
-		_ = r.ctl.SetWriteDeadline(time.Now().Add(writeTimeout))
 		r.paid.BeginStream()
 		n, err = w.Write((*buf)[:n])
 		r.paid.EndStream()
@@ -577,13 +591,8 @@ func (r *arrivingReader) WriteTo(w io.Writer) (int64, error) {
 func (r *arrivingReader) flush() { flushTo(r.ctl) }
 
 // flushTo hands a client what was written to it: before its answer waits, and before it is cut, since the server drops with the connection
-// what it still buffers, the status line first. No write is under way then, and the wait that follows is not the client's: over HTTP/2 a
-// deadline that passes ends the answer without one.
-func flushTo(ctl *http.ResponseController) {
-	_ = ctl.SetWriteDeadline(time.Now().Add(writeTimeout))
-	_ = ctl.Flush()
-	_ = ctl.SetWriteDeadline(time.Time{})
-}
+// what it still buffers, the status line first.
+func flushTo(ctl *http.ResponseController) { _ = ctl.Flush() }
 
 // Close implements io.Closer: the file is let go with the answer.
 func (r *arrivingReader) Close() error {

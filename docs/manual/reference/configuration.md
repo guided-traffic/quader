@@ -911,7 +911,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `server.tls.client_dns_names` `QUADER_SERVER_TLS_CLIENT_DNS_NAMES` | list; default `[]` | Host patterns (\* and ? as wildcards): a client certificate is admitted when one of its DNS names (subject alternative names) matches one. Empty admits every certificate the CAs issued. At most 20; needs client\_ca\_file. |
 | `server.tls.min_version` `QUADER_SERVER_TLS_MIN_VERSION` | one of `1.2`, `1.3`; default `1.2` | Lowest TLS version accepted; TLS 1.3 is preferred either way. |
 | `server.tls.reload_interval` `QUADER_SERVER_TLS_RELOAD_INTERVAL` | duration, at least 1s; default `10s` | How often every file of the block is read and compared by content. A changed certificate serves new handshakes within this interval. |
-| `server.transfer_stall_timeout` `QUADER_SERVER_TRANSFER_STALL_TIMEOUT` | duration; default `1m` |  |
+| `server.transfer_stall_timeout` `QUADER_SERVER_TRANSFER_STALL_TIMEOUT` | duration, at least 1s; default `1m` | A write the client does not take, or a request body that does not move, for this long ends the transfer. |
 | `server.trusted_proxies` `QUADER_SERVER_TRUSTED_PROXIES` | list; default `[]` | Addresses or CIDRs of the edge that sets the forwarding header. A /0 prefix is refused. |
 
 </details>

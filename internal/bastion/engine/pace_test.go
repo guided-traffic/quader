@@ -6,12 +6,12 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"net/http/httptest"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/bastion/mainclient"
+	"github.com/guided-traffic/quader/internal/httpserver"
 )
 
 // endlessBody is a response body of n zero bytes that counts its Close.
@@ -31,8 +31,9 @@ func (b *endlessBody) Read(p []byte) (int, error) {
 
 func (b *endlessBody) Close() error { b.closed.Add(1); return nil }
 
-// paceServer serves the engine of a harness whose main installation answers every forward with an unmarked
-// pass-through response of size bytes; it reports when a request has left the engine.
+// paceServer serves the engine of a harness behind the Bastion's own server, whose stall timeout of a minute is longer than every bound
+// of the pace. The main installation answers every forward with an unmarked pass-through response of size bytes; paceServer reports when
+// a request has left the engine.
 func paceServer(t *testing.T, s *siteHarness, size int64) (addr string, body *endlessBody, returned chan struct{}) {
 	t.Helper()
 	body = &endlessBody{left: size}
@@ -42,12 +43,22 @@ func paceServer(t *testing.T, s *siteHarness, size int64) (addr string, body *en
 		r.Body = body
 		return r, nil
 	}
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		defer func() { returned <- struct{}{} }()
-		s.e.ServeHTTP(w, r)
-	}))
-	t.Cleanup(srv.Close)
-	return srv.Listener.Addr().String(), body, returned
+	srv, err := httpserver.NewServer(httpserver.ServerConfig{
+		Name: "pace", Addr: "127.0.0.1:0", StallTimeout: time.Minute,
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			defer func() { returned <- struct{}{} }()
+			s.e.ServeHTTP(w, r)
+		}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.Bind(); err != nil {
+		t.Fatal(err)
+	}
+	go func() { _ = srv.Serve() }()
+	t.Cleanup(func() { _ = srv.Close() })
+	return srv.Addr().String(), body, returned
 }
 
 func paceRequest(t *testing.T, s *siteHarness, addr string) net.Conn {
@@ -94,6 +105,7 @@ func TestR_BAS_025_APassThroughBodyDoesNotHoldItsSlotForAClientThatDoesNotTakeIt
 
 	t.Run("a client that reads nothing", func(t *testing.T) {
 		s, addr, body, returned := newSite(t, 1<<40)
+		s.e.paceGrace = time.Minute // the deadline of the chunk alone ends it
 		paceRequest(t, s, addr)
 		wait(t, returned, "the client takes no byte")
 		if body.closed.Load() == 0 {

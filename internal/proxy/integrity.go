@@ -19,10 +19,6 @@ import (
 // when its address fixes the digest (R-REPO-078 rule 2).
 const withheldTail = 64 << 10
 
-// writeTimeout bounds one write of a file that arrives to its client: a stalled client must
-// not hold a staged fetch, which others wait for, or a spooled file for longer.
-const writeTimeout = time.Minute
-
 // verdict is the outcome of comparing the announced digests with the computed ones.
 type verdict uint8
 
@@ -186,6 +182,8 @@ func (s *stream) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
+// flushLocked writes b, and reports false for a client that did not take it: the server's stall timeout bounds the write, so a client that
+// takes nothing does not hold the fetch for longer (architecture.md R-ARCH-005).
 func (s *stream) flushLocked(b []byte) bool {
 	if !s.started {
 		h := s.w.Header()
@@ -195,7 +193,6 @@ func (s *stream) flushLocked(b []byte) bool {
 		s.w.WriteHeader(http.StatusOK)
 		s.started = true
 	}
-	_ = s.ctl.SetWriteDeadline(time.Now().Add(writeTimeout))
 	s.charge.BeginStream()
 	began := s.now()
 	_, err := s.w.Write(b)

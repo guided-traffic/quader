@@ -511,6 +511,14 @@ func TestSectionRules(t *testing.T) {
 			t.Fatalf("got %v", err)
 		}
 	})
+	t.Run("R-ARCH-005 transfer_stall_timeout cannot be switched off", func(t *testing.T) {
+		for v, refused := range map[string]bool{"0s": true, "999ms": true, "1s": false} {
+			err := load("server:\n  transfer_stall_timeout: "+v+"\n", CommandServe)
+			if named := err != nil && strings.Contains(err.Error(), "server.transfer_stall_timeout"); named != refused || (!refused && err != nil) {
+				t.Errorf("%s: got %v", v, err)
+			}
+		}
+	})
 	t.Run("R-ARCH-016 lease_duration must be at least three heartbeats", func(t *testing.T) {
 		err := load("jobs:\n  lease_duration: 20s\n  heartbeat_interval: 15s\n", CommandServe)
 		if err == nil || !strings.Contains(err.Error(), "jobs.lease_duration") {

@@ -3,10 +3,14 @@ package proxy
 import (
 	"bytes"
 	"context"
+	"errors"
+	"io"
 	"net/http"
 	"slices"
 	"strconv"
+	"sync/atomic"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/blob"
@@ -230,6 +234,58 @@ func TestR_REPO_026_AnAnswerTheFetchWritesReachesItsClientWhenTheFetchFails(t *t
 		t.Fatalf("the answer ended %+v, its client with the status %d and %d bytes; want it cut after the status 200 and the file's first %d", out, status, n, written)
 	}
 	w.idle(t)
+}
+
+// firstReadFails is a blob store whose first opened file fails at its first read; closed tells that this one was closed.
+type firstReadFails struct {
+	*storedBlobs
+	opened, closed atomic.Bool
+}
+
+func (b *firstReadFails) Open(ctx context.Context, d blob.Digest, size int64, o blob.OpenOptions) (io.ReadCloser, error) {
+	rc, err := b.storedBlobs.Open(ctx, d, size, o)
+	if err != nil || b.opened.Swap(true) {
+		return rc, err
+	}
+	return closingReader{iotest.ErrReader(errors.New("the store broke the read")), func() error { b.closed.Store(true); return nil }}, nil
+}
+
+type closingReader struct {
+	io.Reader
+	close func() error
+}
+
+func (r closingReader) Close() error { return r.close() }
+
+// A first client whose answer begins only after the commit gets it from the stored file, its first byte before the status line: where that
+// read fails the request is answered as one that waited for the stored file, never with a status line and a closed connection.
+func TestR_REPO_026_AFirstClientAfterTheCommitHasNoStatusLineWithoutAByte(t *testing.T) {
+	for _, fails := range []bool{false, true} {
+		t.Run("R-REPO-026 the first read of the stored file fails: "+strconv.FormatBool(fails), func(t *testing.T) {
+			w := newWindowWorld(t, 64<<10+arrivingSize, nil)
+			broken := &firstReadFails{storedBlobs: w.e.o.Blobs.(*storedBlobs)}
+			if broken.opened.Store(!fails); fails {
+				w.e.o.Blobs = broken
+			}
+			close(w.rest)
+			close(w.items.gate)
+			first := w.get(func(rq *Request) {
+				ofAlice(rq)
+				serve := rq.Arriving.Serve
+				rq.Arriving.Serve = func(ctx context.Context, rw http.ResponseWriter, f ArrivingFile) error {
+					if fl := w.flightOf("pkg/a.bin"); fl != nil {
+						<-fl.done
+					}
+					return serve(ctx, rw, f)
+				}
+			})
+			w.whole(t, "the first client", first, 200, 0, arrivingSize)
+			if *first.fromStore != fails || broken.closed.Load() != fails {
+				t.Fatalf("answered anew: %v, the broken read closed: %v; want both %v", *first.fromStore, broken.closed.Load(), fails)
+			}
+			w.idle(t)
+		})
+	}
 }
 
 // A file the object store did not take reaches its first client whole from the window, which stays until that one has it, and counts as

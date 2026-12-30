@@ -197,6 +197,10 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 		},
 		ConnState: s.connState,
 	}
+	if d := cfg.StallTimeout; d > 0 {
+		// The deadline of a stream ends the stream alone (stallWriter); a connection that takes no byte is closed after the same time.
+		s.srv.HTTP2 = &http.HTTP2Config{WriteByteTimeout: d}
+	}
 	if cfg.TLS != nil {
 		s.srv.TLSConfig = cfg.TLS.base
 	}
@@ -384,7 +388,7 @@ func (s *Server) track(next http.Handler) http.Handler {
 			s.mu.Unlock()
 		}()
 
-		extend, release, arm := func() {}, func() {}, func() {}
+		extend, release := func() {}, func() {}
 		if d := s.cfg.StallTimeout; d > 0 {
 			rc := http.NewResponseController(w)
 			extend = func() {
@@ -403,7 +407,6 @@ func (s *Server) track(next http.Handler) http.Handler {
 				_ = rc.SetReadDeadline(time.Time{})
 				_ = rc.SetWriteDeadline(time.Time{})
 			}
-			arm = func() { _ = rc.SetWriteDeadline(time.Now().Add(d)) }
 			if a.hasBody {
 				extend() // waiting for the first body chunk
 			}
@@ -413,15 +416,16 @@ func (s *Server) track(next http.Handler) http.Handler {
 			// the last kilobytes of a large one) is written after this deferred call, so the
 			// write deadline is armed for it instead of cleared: a client that never reads is
 			// cut after one stall timeout, not held for as long as its kernel answers probes.
-			defer arm()
+			defer func() { _ = rc.SetWriteDeadline(time.Now().Add(d)) }()
 		}
 		raw := r.Body
 		if a.hasBody {
 			r.Body = &trackedBody{ReadCloser: r.Body, a: a, extend: extend, release: release}
 		}
-		next.ServeHTTP(&stallWriter{ResponseWriter: w, arm: arm}, r)
+		sw := &stallWriter{ResponseWriter: w, stall: s.cfg.StallTimeout}
+		next.ServeHTTP(sw, r)
 		if a.hasBody && !a.bodyDone.Load() {
-			settleUnreadBody(w, r, raw)
+			settleUnreadBody(sw, r, raw)
 		}
 	})
 }
@@ -470,28 +474,59 @@ func (b *trackedBody) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// stallWriter arms the write deadline before every write, so a response that
-// follows long server work starts with a fresh deadline, and moves it after
-// every successful chunk.
+// stallWriter bounds each write to the client and nothing between two writes: it arms the write deadline before a write and clears it
+// once the bytes were taken. Over HTTP/2 the deadline is a running timer of the stream, which would end a response whose next bytes the
+// server is still waiting for. What net/http keeps of a write goes out with the next one or with the handler's return, both armed.
 type stallWriter struct {
 	http.ResponseWriter
-	arm func()
+	stall time.Duration // the server's bound for a write, zero for none
+	own   time.Time     // the deadline the handler set for its next write, zero for none
+}
+
+// SetWriteDeadline implements the method of http.ResponseController: the deadline counts for the next write, where it is earlier than the
+// server's own.
+func (w *stallWriter) SetWriteDeadline(t time.Time) error {
+	w.own = t
+	return nil
+}
+
+// arm sets the deadline of the write that follows and returns what clears it.
+func (w *stallWriter) arm() (taken func()) {
+	until := w.own
+	w.own = time.Time{}
+	if w.stall > 0 {
+		if t := time.Now().Add(w.stall); until.IsZero() || t.Before(until) {
+			until = t
+		}
+	}
+	if until.IsZero() {
+		return func() {}
+	}
+	rc := http.NewResponseController(w.ResponseWriter)
+	_ = rc.SetWriteDeadline(until)
+	return func() { _ = rc.SetWriteDeadline(time.Time{}) }
 }
 
 func (w *stallWriter) Write(p []byte) (int, error) {
-	w.arm()
+	taken := w.arm()
 	n, err := w.ResponseWriter.Write(p)
-	if n > 0 && err == nil {
-		w.arm()
+	if err == nil {
+		taken()
 	}
 	return n, err
 }
 
 // Flush implements http.Flusher.
-func (w *stallWriter) Flush() {
-	w.arm()
-	_ = http.NewResponseController(w.ResponseWriter).Flush()
-	w.arm()
+func (w *stallWriter) Flush() { _ = w.FlushError() }
+
+// FlushError implements the method of http.ResponseController.
+func (w *stallWriter) FlushError() error {
+	taken := w.arm()
+	err := http.NewResponseController(w.ResponseWriter).Flush()
+	if err == nil {
+		taken()
+	}
+	return err
 }
 
 // Unwrap returns the wrapped writer for http.ResponseController.

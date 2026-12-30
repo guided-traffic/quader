@@ -14,7 +14,7 @@ type Server struct {
 	OpsListen            string        `yaml:"ops_listen" default:":8081" doc:"Ops listener: probes and metrics."`
 	ReadHeaderTimeout    time.Duration `yaml:"read_header_timeout" default:"10s" validate:"min=1s"`
 	IdleTimeout          time.Duration `yaml:"idle_timeout" default:"120s"`
-	TransferStallTimeout time.Duration `yaml:"transfer_stall_timeout" default:"60s"`
+	TransferStallTimeout time.Duration `yaml:"transfer_stall_timeout" default:"60s" validate:"min=1s" doc:"A write the client does not take, or a request body that does not move, for this long ends the transfer (R-ARCH-005)."`
 	MaxHeaderBytes       int           `yaml:"max_header_bytes" default:"65536" validate:"min=4096"`
 	MaxInFlight          int           `yaml:"max_in_flight" default:"4096" validate:"min=1" doc:"Concurrent requests per replica. The client listener holds at most four times as many connections open, fewer on a small memory limit; beyond, a new connection takes the place of an idle one or waits until one closes (Q-ARCH-1081, Q-ARCH-40690)."`
 	SendBuffer           ByteSize      `yaml:"send_buffer" default:"128KiB" validate:"min=0,max=64MiB" doc:"SO_SNDBUF of every connection of the client listeners; the kernel doubles it for its bookkeeping, and the memory guard charges the doubled value to each request (Q-ARCH-500). 0 leaves the kernel's autotuning, charged at the most it may grow to (net.ipv4.tcp_wmem)."`

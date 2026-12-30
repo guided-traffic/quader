@@ -257,7 +257,7 @@ only after a client has the whole file:
 | The vulnerability scan of an image | the first pulls, unless `onMissingData: block` | the block of its findings ([H-814](image-scanning.md#h-814--the-first-pull-of-a-remote-image-is-served-before-it-is-scanned)) |
 | An RPM package against its root's rows, when it was fetched before the parse | every client until the parse | a fresh fetch held to the rows, the stored file removed when it differs ([H-4120](../spec/formats/rpm.md#h-4120--a-package-is-held-to-its-row-only-once-a-parse-names-it)) |
 
-A write to a client that stalls is bounded by one minute, after which that client is dropped and the fetch goes on
+A write to a client that stalls is bounded by `server.transfer_stall_timeout`, after which that client is dropped and the fetch goes on
 ([Q-REPO-13420](../spec/repositories-and-proxy.md#q-repo-13420--a-reader-holds-the-spooled-file-until-it-ends-each-write-within-a-minute)).
 A client that reads slowly keeps the spooled file. How much one caller keeps, as the client of a fetch or as a reader, is bounded with its
 uploads by its share of the replica's spool: beyond it a fetch answers `503` with `Retry-After`, and a reader waits for the stored file

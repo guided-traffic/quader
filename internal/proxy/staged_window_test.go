@@ -255,8 +255,8 @@ func TestR_STOR_118_ACallerShortOfItsShareLeavesTheWindowToTheOthers(t *testing.
 	w.counted(t, map[string]float64{windowRead: 1, windowContinued: 1})
 }
 
-// resumes lets the reader take what it was sent, and returns how many bytes that are once it waits for more: with them in its client's
-// hands, and without a deadline that ends the answer while nothing is written.
+// resumes lets the reader take what it was sent, and returns how many bytes that are once it waits for more, with them in its client's
+// hands.
 func (r request) resumes(t *testing.T) (n int) {
 	t.Helper()
 	close(r.takes)
@@ -264,7 +264,7 @@ func (r request) resumes(t *testing.T) (n int) {
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		n = r.flushed
-		return n > 0 && n == r.written.Len() && r.until.IsZero()
+		return n > 0 && n == r.written.Len()
 	})
 	return n
 }

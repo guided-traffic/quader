@@ -4068,7 +4068,9 @@ PostgreSQL advisory lock. The protocol:
   ```
 
   - The status line (`200`, `206` with `Content-Range` against the announced length, `416`) goes out with the first byte that may leave,
-    and both reach the client also when the fetch fails right after: it has them, or the reason, never a closed connection alone.
+    and both reach the client also when the fetch fails right after: it has them, or the reason, never a closed connection alone. So it
+    is where the first client's answer begins only after the commit, from the stored file: one that cannot be read there is answered as a
+    request that waited for it.
     A reader's headers are those of a streamed answer (R-REPO-041); a condition by tag is answered where an announced SHA-256 binds the
     fetch.
   - The last 64 KiB of the **file** leave when the first client's would: once the file is checked and committed, or checked where the
@@ -4081,7 +4083,8 @@ PostgreSQL advisory lock. The protocol:
     has begun. Where the last bytes are released and the file is not stored (the object store did not take it, or the address fixes the
     digest and the commit failed), a reader still in the window gets the rest from there, and one the window has let go is cut.
   - A reader keeps the spooled file until it ends, and a window until its file is stored; the file's length, or the window's, counts on its
-    caller's share of the spool from the moment it joins ([storage.md](storage.md) R-STOR-004). One that does not take 256 KiB within a minute is dropped
+    caller's share of the spool from the moment it joins ([storage.md](storage.md) R-STOR-004). One that does not take
+    256 KiB within `server.transfer_stall_timeout` ([architecture.md](architecture.md) R-ARCH-005) is dropped
     ([Q-REPO-13420](#q-repo-13420--a-reader-holds-the-spooled-file-until-it-ends-each-write-within-a-minute)).
 
   These wait for the stored file, as before:
@@ -4195,6 +4198,7 @@ Acceptance criteria (two replicas, counting stub upstream that delays every resp
 - Unit (`internal/proxy`, `TestR_REPO_026_AnAnswerThatHasBegunReachesItsClientWhenTheFetchFails`): the fetch fails between the first bytes
   of an answer and its status line; the first client of a staged file, a part of one and the client of a spooled file have the status line
   and those bytes, then the cut. `…AnAnswerTheFetchWritesReachesItsClientWhenTheFetchFails`: so has the first client the fetch writes to.
+  `…AFirstClientAfterTheCommitHasNoStatusLineWithoutAByte`: a stored file whose first read fails leaves the request without a status line.
 - A staged file: the criteria of the read window in [storage.md](storage.md) R-STOR-118.
 - Unit (`internal/proxy`, `TestR_REPO_026_TheFirstClientOfASpooledFileDoesNotPaceItsFetch`): while the first client takes nothing, the
   file is fetched and stored and the slot is given back; the first client then gets the whole file.
@@ -17329,7 +17333,7 @@ which a client keeps parts of one file together (`If-Range`).
 
 Status: **Decided by the development agent on 2026-12-26** (package SRF-RANGEWAIT-1) — selected from the options below; it stands until
 the owner objects. **Built:** `Arrival.Retain` and `Release`, `Spooled.Close` of [blob/spool.go](../../internal/blob/spool.go),
-`arrivingChunk` and `writeTimeout` of `internal/proxy`. Tests: `TestR_STOR_004_ABodyIsReadWhileItArrives`,
+`arrivingChunk` of `internal/proxy`, the server's stall timeout ([architecture.md](architecture.md) R-ARCH-005). Tests: `TestR_STOR_004_ABodyIsReadWhileItArrives`,
 `TestR_REPO_026_AReaderThatStallsLetsTheFileGo`.
 
 Context: a reader slower than the upstream still reads the spooled file when the fetch has ended.
@@ -17342,8 +17346,8 @@ Context: a reader slower than the upstream still reads the spooled file when the
 A reader the window of a staged file has let go, or that still reads it when the file is stored, does change its source: to the blob of the digest its own fetch computed, never to the
 entry ([Q-REPO-77140](#q-repo-77140--a-staged-file-is-read-from-a-window-of-the-spool-and-from-the-stored-file-where-the-fetch-passed-the-reader)).
 
-**Choice:** (a). A write carries at most 256 KiB, and a client that does not take it within a minute is dropped, the first client as
-every reader. How much one caller holds is bounded by its share of the spool since 2026-12-27
+**Choice:** (a). A write carries at most 256 KiB, and a client that does not take it within `server.transfer_stall_timeout` (a minute by
+default) is dropped, the first client as every reader. How much one caller holds is bounded by its share of the spool since 2026-12-27
 ([Q-STOR-21380](storage.md#q-stor-21380--a-callers-share-of-the-spool-covers-what-it-uploads-fetches-and-reads-while-it-arrives)), a file by the remote's
 `limits.maxArtifactBytes`, all files together by `storage.spool.max_bytes`.
 

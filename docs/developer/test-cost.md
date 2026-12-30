@@ -10277,3 +10277,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/proxy` | a `GET`, a `HEAD` and a file whose document is read first, of a caller at its limit; another caller who waited for the same fetch | 0.05 s in all | two bytes a file | none measurable |
 
 No integration case, no client and no end-to-end case. With 25 formats the same: every format's files go through the one refill.
+
+## 574. What the bound of a write and of no pause adds (SRF-STAGEDDEADLINE-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/httpserver` | a pause between two writes over HTTP/2; a client that stops reading, over HTTP/1.1, over HTTP/2 and as a whole connection; the deadlines on a recorder | 1 s side by side, up to 5 s more where crypto/tls waits for its last alert | 2 KiB read; a write of 8 MiB of zeros that never leaves the server | `test` 1 to 6 s |
+| Unit, `internal/bastion/engine` | the cases of the pass-through's pace run behind the Bastion's own server | as before | as before | none |
+| Unit, `internal/proxy` | a first client that begins after the commit, with a stored file that can be read and one that cannot | 0.03 s | 256 KiB a request | none measurable |
+| Unit, `internal/config` | the bound switched off, below a second and at one | 0.01 s | three lines of configuration | none measurable |
+
+No integration case, no client and no end-to-end case. With 25 formats the same: one server writes every answer.

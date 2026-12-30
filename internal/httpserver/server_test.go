@@ -348,9 +348,9 @@ func TestStallTimeout(t *testing.T) {
 					t.Fatal(err)
 				}
 				after := time.Now()
-				got := rec.writes[len(rec.writes)-1]
-				if got.Before(before.Add(stall)) || got.After(after.Add(stall)) {
-					t.Fatalf("write chunk %d moved the write deadline to %v, want within [%v, %v]", i, got, before.Add(stall), after.Add(stall))
+				got, end := rec.writes[len(rec.writes)-2], rec.writes[len(rec.writes)-1]
+				if got.Before(before.Add(stall)) || got.After(after.Add(stall)) || !end.IsZero() {
+					t.Fatalf("write chunk %d had the deadline %v and left %v, want one within [%v, %v] and none", i, got, end, before.Add(stall), after.Add(stall))
 				}
 			}
 		}))
@@ -368,13 +368,13 @@ func TestStallTimeout(t *testing.T) {
 			t.Fatalf("the read deadline outlives the request body: %v", last)
 		}
 		if got, want := len(w.writes), 1+chunks+1+3*2+1; got != want {
-			t.Fatalf("write deadline set %d times, want %d (initial, one per request chunk, one release at the end of the body, two per response chunk, one armed for what net/http still writes)", got, want)
+			t.Fatalf("write deadline set %d times, want %d (initial, one per request chunk, one release at the end of the body, one and its end per response chunk, one armed for what net/http still writes)", got, want)
 		}
 		if rel := w.writes[1+chunks]; !rel.IsZero() {
 			t.Fatalf("the write deadline outlives the request body: %v", rel)
 		}
-		if last, prev := w.writes[len(w.writes)-1], w.writes[len(w.writes)-2]; last.IsZero() || last.Before(prev) {
-			t.Fatalf("the write deadline for the final flush is %v, want armed and not before %v", last, prev)
+		if last := w.writes[len(w.writes)-1]; last.IsZero() {
+			t.Fatal("no write deadline is armed for the final flush")
 		}
 		for i := 1; i < len(w.reads)-1; i++ {
 			if w.reads[i].Before(w.reads[i-1]) {

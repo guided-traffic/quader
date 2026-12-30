@@ -1292,14 +1292,20 @@ Transfer rules:
 - `http.Server.ReadTimeout` and `WriteTimeout` stay at 0, because they would cut long transfers.
   Requests are bounded by `server.read_header_timeout` and by a stall timeout through
   `http.ResponseController` (HA-024): every successful chunk of the request body moves the read and
-  write deadlines forward by `server.transfer_stall_timeout`, and the response moves the write
-  deadline forward before and after every write. The stall timeout bounds a peer that stops moving
-  bytes, never the server's own work: once the request body is complete, and for a request without
-  one, neither deadline runs (over HTTP/1.1 and over HTTP/2), so a commit after the last body byte
-  or an upstream fetch before the first response byte of any length keeps its request context;
-  the response arms the write deadline before every write and when the handler returns, for what
-  net/http still has buffered
+  write deadlines forward by `server.transfer_stall_timeout`, and the response arms the write
+  deadline before every write and clears it once the client's side took the bytes, so a pause of the
+  server's own between two writes ends no response, over HTTP/1.1 and over HTTP/2. The stall timeout
+  bounds a peer that stops moving bytes, never the server's own work: once the request body is
+  complete, and for a request without one, neither deadline runs, so a commit after the last body
+  byte or an upstream fetch before the first response byte of any length keeps its request context;
+  the write deadline is armed once more when the handler returns, for what net/http still has
+  buffered. A handler's own earlier deadline (a Bastion's 10 s a chunk, [bastion.md](bastion.md)
+  Q-BAS-123) holds for its next write. Over HTTP/2 a connection that takes no byte for the stall
+  timeout is closed with its streams
   ([Q-ARCH-403](#q-arch-403--the-stall-deadline-runs-only-while-bytes-are-expected-from-the-peer)).
+  `server.transfer_stall_timeout` is at least 1 s: the bound cannot be switched off, since a remote's
+  fetch relies on it for the clients it writes to ([repositories-and-proxy.md](repositories-and-proxy.md)
+  R-REPO-026).
 - Bodies are streamed. Only documents a format declares as bounded are held in memory
   (R-ARCH-028). Upload size limits belong to [storage.md](storage.md), and JSON body limits on
   `/api/v1/` to [api-and-ui.md](api-and-ui.md).
@@ -13884,6 +13890,9 @@ on Linux with Go 1.27 are an idle time of 15 s, an interval of 15 s and 9 probes
 proxy the TCP peer is the proxy, so the probes check the hop to the proxy and the end client's departure reaches Quader only as far as
 the proxy passes it on. The development agent would revisit the decision if peers that vanish without closing the connection hold work
 for longer than that matters.
+
+**Amended 2026-12-30** (package SRF-STAGEDDEADLINE-1): the deadline is cleared after a write; a handler's own earlier deadline holds for its
+next write; an HTTP/2 connection is held to the same bound as its streams (`WriteByteTimeout`).
 
 **Applied in the spec:** the transfer rules of R-ARCH-005. Code: `track`, `trackedBody` and `stallWriter` in [server.go](../../internal/httpserver/server.go).
 

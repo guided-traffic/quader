@@ -5325,9 +5325,11 @@
         },
         "transfer_stall_timeout": {
           "default": "1m",
+          "description": "A write the client does not take, or a request body that does not move, for this long ends the transfer (R-ARCH-005).",
           "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
           "type": "string",
           "x-quader-env": "QUADER_SERVER_TRANSFER_STALL_TIMEOUT",
+          "x-quader-minimum": "1s",
           "x-quader-type": "duration"
         },
         "trusted_proxies": {

@@ -119,7 +119,6 @@ type taker struct {
 	status  int
 	written bytes.Buffer
 	flushed int
-	until   time.Time
 	// stalls makes every write end as one the client did not take before its deadline.
 	stalls bool
 	// takes, when set, lets no write return before it is closed: a client that reads nothing yet.
@@ -168,13 +167,6 @@ func (w *taker) Flush() {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.flushed = w.written.Len()
-}
-
-func (w *taker) SetWriteDeadline(until time.Time) error {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	w.until = until
-	return nil
 }
 
 func (w *taker) has() (status, n int) {
@@ -661,13 +653,9 @@ func TestR_REPO_026_AReaderThatStallsLetsTheFileGo(t *testing.T) {
 	w := newArrivingWorld(t)
 	leader := w.get(nil)
 	w.joined(t, 0)
-	before := time.Now()
 	stalled := w.ask(context.Background(), &taker{stalls: true}, nil)
 	if out := within(t, "the stalled reader", 5*time.Second, stalled.done); !out.cut {
 		t.Fatalf("the stalled reader ended %+v, want it cut", out)
-	}
-	if until := stalled.until; until.Before(before.Add(writeTimeout-time.Second)) || until.After(time.Now().Add(writeTimeout)) {
-		t.Fatalf("a write may take until %v, want %v from its start", until, writeTimeout)
 	}
 	gone, leave := context.WithCancel(context.Background())
 	left := w.ask(gone, &taker{}, nil)
