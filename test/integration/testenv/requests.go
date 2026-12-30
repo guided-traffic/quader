@@ -32,7 +32,9 @@ type RequestTransactions struct {
 	mu   sync.Mutex
 	// tx is the explicit transaction each connection is inside, batch the batch it sends.
 	tx, batch map[*pgx.Conn]open
-	reqs      map[string]*RequestCost
+	// sends is, for each connection that sends a batch of a request, the batch's index among the request's batches.
+	sends map[*pgx.Conn]int
+	reqs  map[string]*RequestCost
 	// sql is the text of each statement name a request ran, the first one seen.
 	sql map[string]string
 	// ran is each request's statements in order, with the arguments it sent them with.
@@ -54,9 +56,10 @@ type open struct {
 }
 
 // RequestCost is what one request ran: its transactions in order, each with the names of its statements in order (the sqlc
-// name, or the start of the text), without the transaction control.
+// name, or the start of the text), without the transaction control. Batches are the batches it sent, in order, each with the names of
+// its statements: a batch is one round trip, and its statements stand in Transactions as well.
 type RequestCost struct {
-	Transactions [][]string
+	Transactions, Batches [][]string
 }
 
 // Statements is the number of the request's statements by name.
@@ -77,7 +80,7 @@ var (
 
 // NewRequestTransactions returns an empty counter.
 func NewRequestTransactions() *RequestTransactions {
-	return &RequestTransactions{idOf: httpserver.RequestID, tx: map[*pgx.Conn]open{}, batch: map[*pgx.Conn]open{}, reqs: map[string]*RequestCost{}, sql: map[string]string{}, ran: map[string][]Statement{}}
+	return &RequestTransactions{idOf: httpserver.RequestID, tx: map[*pgx.Conn]open{}, batch: map[*pgx.Conn]open{}, sends: map[*pgx.Conn]int{}, reqs: map[string]*RequestCost{}, sql: map[string]string{}, ran: map[string][]Statement{}}
 }
 
 // Option is the database option that installs the counter in a replica (ReplicaOptions.Database). One counter may serve
@@ -92,6 +95,7 @@ func (r *RequestTransactions) Count(on bool) {
 	if on {
 		clear(r.tx)
 		clear(r.batch)
+		clear(r.sends)
 	}
 	r.on.Store(on)
 }
@@ -104,9 +108,14 @@ func (r *RequestTransactions) Of(id string) RequestCost {
 	if !ok {
 		return RequestCost{}
 	}
-	out := RequestCost{Transactions: make([][]string, len(c.Transactions))}
-	for i, tx := range c.Transactions {
-		out.Transactions[i] = append([]string{}, tx...)
+	return RequestCost{Transactions: copied(c.Transactions), Batches: copied(c.Batches)}
+}
+
+// copied is a copy of lists of names that shares nothing with them.
+func copied(lists [][]string) [][]string {
+	out := make([][]string, len(lists))
+	for i, l := range lists {
+		out[i] = append([]string{}, l...)
 	}
 	return out
 }
@@ -266,6 +275,9 @@ func (r *RequestTransactions) TraceBatchStart(ctx context.Context, conn *pgx.Con
 	} else {
 		r.batch[conn] = r.begin(id)
 	}
+	c := r.reqs[id]
+	c.Batches = append(c.Batches, nil)
+	r.sends[conn] = len(c.Batches) - 1
 	return ctx
 }
 
@@ -282,6 +294,10 @@ func (r *RequestTransactions) TraceBatchQuery(ctx context.Context, conn *pgx.Con
 	defer r.mu.Unlock()
 	o, ok := r.batch[conn]
 	r.add(id, o, ok, d.SQL, d.Args)
+	if i, sent := r.sends[conn]; sent && o.id == id {
+		c := r.reqs[id]
+		c.Batches[i] = append(c.Batches[i], StatementName(d.SQL))
+	}
 }
 
 // TraceBatchEnd ends a batch.
@@ -292,4 +308,5 @@ func (r *RequestTransactions) TraceBatchEnd(_ context.Context, conn *pgx.Conn, _
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	delete(r.batch, conn)
+	delete(r.sends, conn)
 }

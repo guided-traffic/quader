@@ -1010,7 +1010,7 @@ notification, except the job `vuln-perf` (below): look at the Actions list. The 
 
 Job `vuln-perf` runs, after `latency` and every kind leg ([Q-ARCH-325](../spec/architecture.md#q-arch-325--where-do-the-perf-jobs-run-relative-to-the-kind-legs)), the performance run of the vulnerability scanning (R-VULN-028, scenarios V-1 to V-9, [perf/vuln](../../perf/vuln)) against the
 integration stack with `QUADER_PERF_GATE=1`: it seeds 100,000 stored versions in SQL, imports the 231,000-record npm dump of the test advisory source,
-evaluates, and measures; it uploads `perf-vuln.json`, the `go test -json` stream and, when the run failed, the replicas' whole logs
+evaluates, and measures (V-4 is gated by its median, its p99 is written into the note, [Q-VULN-41210](../spec/vulnerability-scanning.md#q-vuln-41210--v-4-is-asserted-as-a-round-trip-and-a-median-and-its-p99-is-recorded)); it uploads `perf-vuln.json`, the `go test -json` stream and, when the run failed, the replicas' whole logs
 (`perf-vuln-logs/`) as `vuln-perf` (30 days) and, when a scenario is above its target or the run fails, opens an issue that lists the misses
 (the job has `issues: write`, no other job has) through the REST API with `curl`: the runners' image has no `gh`, and a `gh` call left
 every miss from 2026-12-10 to 2026-12-14 without an issue (`TestNothingUnderGithubCallsTheGitHubCLI` of

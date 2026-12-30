@@ -118,6 +118,9 @@ From 2026-12-25 V-4 discards a warm-up round before its three, and V-5a is the m
 The first round had been the slowest every night, so V-4 reads lower than before for the same code: compare it with the
 second and third round in an older run's note.
 
+From 2026-12-30 the gate reads V-4's median; the p99 stands in the note, per round and as the median of the three rounds
+([Q-VULN-41210](../docs/spec/vulnerability-scanning.md#q-vuln-41210--v-4-is-asserted-as-a-round-trip-and-a-median-and-its-p99-is-recorded)).
+
 ## The npm load scripts
 
 [k6/npm.js](k6/npm.js) runs five k6 scenarios one after the other against one `web` pod's listener, from inside the cluster: P-1 (time

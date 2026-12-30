@@ -387,11 +387,13 @@ func TestR_VULN_028_PerformanceRun(t *testing.T) {
 
 	// V-4: the evaluation added to a publish. 300 versions are published to npm-local with data present. The replica's
 	// histogram of the trigger publish observes each evaluation once, inside the publish; scraped before and after every
-	// publish, its _sum and _count move by that one call's duration, so the p99 is read from 300 exact samples and not from
+	// publish, its _sum and _count move by that one call's duration, so the value is read from exact samples and not from
 	// a bucket (F-43). The histogram stays what production reads; its bucket bound is noted beside the exact value. The publishes
 	// run in rounds of 300, each of new versions: the first warms the replica and the database up and is discarded, for it was the
-	// slowest on every night, and the value is the median of the p99 of the three after it (Q-VULN-284): a neighbour on the shared
-	// runner that loads one round lifts one p99, not the value. Every name is one the npm dump holds,
+	// slowest on every night, and the value is the median of the samples of the three after it (Q-VULN-41210): on a shared runner a
+	// tail measures the neighbours, so the p99 of each round and the median of them (Q-VULN-284), the figure of the reference
+	// environment, are written into the note and not gated. That the evaluation is one round trip is asserted per change
+	// (TestR_VULN_028_TheEvaluationCostsAPublishOneRoundTrip of vulnfindings). Every name is one the npm dump holds,
 	// in the evaluation's two shapes (Q-VULN-382): nine in ten are the first publish of a name, which the publish's own auto
 	// claim makes internal, so the evaluation records the dump's advisory of the name as a claimed-name match in the round
 	// trip of its reads (Q-VULN-82, Q-VULN-384); one in ten is the next version of a stored package, a public name whose
@@ -436,9 +438,9 @@ func TestR_VULN_028_PerformanceRun(t *testing.T) {
 			rounds[i] = fmt.Sprintf("%.2f", ms(p))
 		}
 		bound := histogramBound(web.Metrics(t), metric, series, 0.99)
-		rep.record("V-4", ms(testenv.Percentile(p99s, 0.5)),
-			fmt.Sprintf("%d rounds of %d publishes, p99 per round %s ms after a warm-up round of %.2f ms, median %.2f ms, max %.2f ms, %d evaluated more than once, histogram bucket bound of the p99 %.0f ms",
-				publishRounds, publishes, strings.Join(rounds, ", "), ms(warmUp), ms(testenv.Percentile(samples, 0.5)), ms(testenv.Percentile(samples, 1)), repeated, bound*1000))
+		rep.record("V-4", ms(testenv.Percentile(samples, 0.5)),
+			fmt.Sprintf("%d rounds of %d publishes, p99 per round %s ms after a warm-up round of %.2f ms, median of the rounds' p99 %.2f ms, max %.2f ms, %d evaluated more than once, histogram bucket bound of the p99 %.0f ms",
+				publishRounds, publishes, strings.Join(rounds, ", "), ms(warmUp), ms(testenv.Percentile(p99s, 0.5)), ms(testenv.Percentile(samples, 1)), repeated, bound*1000))
 	})
 
 	// V-5: the block check of a download of a stored item. One replica has the scanning on, one off; the same stored

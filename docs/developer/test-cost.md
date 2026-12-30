@@ -6271,7 +6271,7 @@ not run before the nightly [N].
 | Integration, `backup` | `TestR_STOR_047_AReplayedUnpublishLeavesTheUsageExact` | 3.2 s and 7.5 s in two runs, the start of its replica included [V] | two tarballs of 181 bytes | the same on the shard that runs `backup` |
 | Unit, `test/e2e/journeylog` | `TestR_HA_020_OnlyAChangedNetworkIsNoFailureOfTheUpgrade` | under 0.01 s [V] | lines of text | nothing |
 | End to end, E1.8 | requests that wait until the edge reaches each replica; the burst once more only after a replica left the edge | a few seconds [N] | answers of `whoami` | the same on the leg that runs E1.8 |
-| Performance run, nightly | a warm-up round of 300 publishes (V-4), two more rounds of 2,000 downloads per replica (V-5a) | about 14 s and 40 s [A] | tarballs of the run's own size | under a minute on the nightly's job, nothing on a push |
+| Performance run, nightly | a warm-up round of 300 publishes (V-4, gated by its median since 2026-12-30), two more rounds of 2,000 downloads per replica (V-5a) | about 14 s and 40 s [A] | tarballs of the run's own size | under a minute on the nightly's job, nothing on a push |
 
 The upgrade's journey and the loads' token file add no run time. With 25 formats nothing grows.
 
@@ -9788,3 +9788,17 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/agent/tools` | `TestR_AGENT_003_ATextOfTooManyValuesIsNotDecoded`: four answers and one call's arguments | 0.01 s | 60 KB of generated text | none measurable |
 
 No integration case, no client and no end-to-end case. With 25 formats the same.
+
+## 532. What the count of a publish's evaluation adds and saves (SRF-TAILGATES-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) against the integration stack [V]; what the leg loses is the old test's time in the
+table of [section 3](#3-per-test) and in the runs of [build-and-test.md](build-and-test.md) before it [A].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `vulnfindings` | `TestR_VULN_028_TheEvaluationCostsAPublishOneRoundTrip`: two publishes to a replica that counts its batches | 3.2 s, the start of two replicas included | two advisories, three versions, two tarballs of a few hundred bytes | about 3 s in the shard of `vulnfindings` |
+| Integration, `vulnfindings` | gone: `TestR_VULN_028_TheEvaluationOfAPublishIsMeasured`, 30 publishes over 231,000 seeded advisories | 8 to 27 s | 462,000 rows | the same shard loses them |
+| Unit, `test/integration/testenv` | an assertion more in `TestR_VULN_028_RequestTransactionsCountsWhatARequestRan` | under 0.01 s | none | none measurable |
+| Performance run, nightly | V-4 is read from the median of the samples it has | the same | the same | nothing |
+
+No client and no end-to-end case. With 25 formats the same: the evaluation of a commit is one path for every format.

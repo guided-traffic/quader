@@ -2,6 +2,7 @@ package testenv
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -72,6 +73,10 @@ func TestR_VULN_028_RequestTransactionsCountsWhatARequestRan(t *testing.T) {
 				break
 			}
 		}
+	}
+	// The batches of a request, one round trip each, inside a transaction and outside one.
+	if got := fmt.Sprint(r.Of("a").Batches, r.Of("b").Batches); got != "[] [[X Y] [X]]" {
+		t.Errorf("the batches of requests a and b: %s", got)
 	}
 	if got := r.Of("a").Statements(); got["GetLiveItem"] != 2 || got["NPMTombstoned"] != 1 || got["IdentityTokenBySecret"] != 1 || len(got) != 3 {
 		t.Errorf("the statements of request a by name: %v", got)

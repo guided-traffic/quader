@@ -3,75 +3,98 @@
 package vulnfindings
 
 import (
-	"fmt"
-	"strconv"
+	"slices"
 	"strings"
 	"testing"
-	"time"
 
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
-// histogramTotals returns the _sum and _count of the series of a histogram whose line holds selector; scraped before and after
-// one call, the differences are that call's own observation.
-func histogramTotals(text, name, selector string) (sum float64, count int64, ok bool) {
-	for _, line := range strings.Split(text, "\n") {
-		if !strings.Contains(line, selector) {
-			continue
-		}
-		v, err := strconv.ParseFloat(strings.TrimSpace(line[strings.LastIndex(line, " ")+1:]), 64)
-		if err != nil {
-			continue
-		}
-		switch {
-		case strings.HasPrefix(line, name+"_sum{"):
-			sum = v
-		case strings.HasPrefix(line, name+"_count{"):
-			count, ok = int64(v), true
-		}
-	}
-	return sum, count, ok
+// commitEvaluation are the statements the evaluation of a commit sends together (commitReads.steps of internal/vuln/evaluate): the
+// repository row, the item's version, the findings of its package, the state of the data, the affected entries, the claims that can
+// cover the name and the insert of the claimed-name matches.
+var commitEvaluation = []string{
+	"VulnRepositoryInputs", "VulnItemVersion", "VulnFindingsOfRepoItem", "VulnDataGate", "VulnAffectedForItem", "VulnClaimHoldersForItem",
+	"VulnClaimedMatchesForItem",
 }
 
-// TestR_VULN_028_TheEvaluationOfAPublishIsMeasured: the evaluation a publish adds (V-4 of R-VULN-028, p99 5 ms) against
-// advisory data at the size of the npm archive (231,000 records, one affected entry each, so that the name lookup reads an index
-// of the real depth). 30 versions, each the first publish of a name the data holds at version 1.0.0 only, are published to a
-// repository that claims a name at its first publish, so that the name is internal and its advisory is recorded as a claimed-name
-// match (R-VULN-010): the shape of nine publishes in ten of the performance run's V-4 (Q-VULN-382), the evaluation's heavier one, and
-// no publish gets a finding. The evaluation of each is read from the change of the duration histogram's sum between two scrapes, as
-// the performance run does (Q-VULN-76); each must be evaluated, and the median and the tail are logged. The p99 of V-4 is the
-// vulnerability performance run's (perf/vuln): the shared stack's load is not the reference environment's. The evaluation reads and
-// writes the claimed-name match of an internal name in one round trip (Q-VULN-82, Q-VULN-384), and a round trip is the cost a
-// loaded host multiplies; before the pipeline it took eight, before Q-VULN-384 two.
-func TestR_VULN_028_TheEvaluationOfAPublishIsMeasured(t *testing.T) {
+// evaluationTrips are the round trips of a request that hold a statement of the evaluation, each with its statements: a batch is one,
+// a statement sent outside a batch is one. Every statement of the vulnerability scanning counts, so that one the evaluation gains (the
+// prune and the taking back of the matches among them) is seen without a change here.
+func evaluationTrips(c testenv.RequestCost) [][]string {
+	ofEvaluation := func(name string) bool { return strings.HasPrefix(name, "Vuln") }
+	alone := map[string]int{}
+	for name, n := range c.Statements() {
+		if ofEvaluation(name) {
+			alone[name] = n
+		}
+	}
+	var trips [][]string
+	for _, b := range c.Batches {
+		if !slices.ContainsFunc(b, ofEvaluation) {
+			continue
+		}
+		trips = append(trips, b)
+		for _, name := range b {
+			alone[name]--
+		}
+	}
+	for name, n := range alone {
+		for range n {
+			trips = append(trips, []string{name})
+		}
+	}
+	return trips
+}
+
+// TestR_VULN_028_TheEvaluationCostsAPublishOneRoundTrip: what the evaluation adds to a publish is one round trip to the database, in
+// the two shapes the performance run measures as V-4 (Q-VULN-382): the first publish of a name the advisory data holds, which the
+// publish's own claim makes internal and whose advisory is recorded as a claimed-name match, and the next version of a stored
+// package. It is counted in the replica for the publish request itself. A second round trip is what a loaded host multiplies; the time
+// is the nightly's (perf/vuln), read from the duration histogram, which observes each evaluation once. Data: two advisories, three
+// versions; about 3 s with its two replicas.
+func TestR_VULN_028_TheEvaluationCostsAPublishOneRoundTrip(t *testing.T) {
+	const first, stored = "quader-test-cost-first", "quader-test-cost-stored"
 	e := newEnv(t)
 	e.setComplete("npm", true)
-	// The evaluation reads no record by its text; written row by row, the search's index would take most of the seed's time.
-	e.st.DropIndexes("vuln_advisory_text_trgm")
-	e.st.Exec(`INSERT INTO vuln_advisory (ecosystem, id, canonical_id, modified, kind, aliases, summary, severity, severity_source, record_sha256)
-		SELECT 'npm', 'GHSA-fill-' || g, 'GHSA-fill-' || g, now(), 'vulnerability', '{}', 'a test advisory', 'high', 'cvss', '\x00'
-		  FROM generate_series(0, 230999) g`)
-	e.st.Exec(`INSERT INTO vuln_affected (ecosystem, advisory_id, ord, name, ranges, versions, every_version, fixed)
-		SELECT 'npm', 'GHSA-fill-' || g, 0, 'quader-test-filler-' || lpad(g::text, 4, '0'), '[]'::jsonb, '{1.0.0}', false, '{}'
-		  FROM generate_series(0, 230999) g`)
-	e.st.Exec(`ANALYZE vuln_advisory`)
-	e.st.Exec(`ANALYZE vuln_affected`)
-	const metric, series = "quader_vuln_evaluation_duration_seconds", `trigger="publish"`
-	e.publish("npm-local", "quader-test-filler-warm", "1.0.0")
-	sum, count, _ := histogramTotals(e.rep.Metrics(t), metric, series)
-	// 30 show that every publish is evaluated as the run's 300 do: the test took 30 to 63 s with 300 on a loaded development machine,
-	// 8 to 27 s with 30.
-	const n = 30
-	var samples []time.Duration
-	for i := range n {
-		name := fmt.Sprintf("quader-test-filler-%04d", 100000+i) // in the data, as every name up to 230999
-		e.publish("npm-local", name, fmt.Sprintf("1.%d.0", 20+i))
-		nextSum, nextCount, ok := histogramTotals(e.rep.Metrics(t), metric, series)
-		if !ok || nextCount == count {
-			t.Fatalf("publish %d was not evaluated", i)
-		}
-		samples = append(samples, time.Duration((nextSum-sum)*float64(time.Second)))
-		sum, count = nextSum, nextCount
+	for id, name := range map[string]string{"GHSA-cost-first": first, "GHSA-cost-stored": stored} {
+		e.addAdvisory("npm", id, "", "vulnerability", "high")
+		e.addAffected("npm", id, 0, name, "[]", []string{"1.0.0"}, false, nil)
 	}
-	testenv.Report(t, "evaluation of a publish", samples)
+	e.addVersion("npm-local", stored, "1.0.0")
+	rt := testenv.NewRequestTransactions()
+	web := e.st.Start(t, testenv.ReplicaOptions{Name: "rep-b", Role: "web", Database: []postgres.Option{rt.Option()}})
+	rt.Count(true)
+	defer rt.Count(false)
+
+	for _, tc := range []struct {
+		why, name string
+		matches   int64
+	}{
+		{"the first publish of a name the data holds", first, 1},
+		{"the next version of a stored package", stored, 0},
+	} {
+		a := e.st.Do(web, "PUT", pubPath("npm-local", tc.name), e.adm, body(t, pkg{Name: tc.name, Version: "1.20.0"}))
+		if a.Status != 201 {
+			t.Fatalf("%s: %d %s", tc.why, a.Status, a.Body)
+		}
+		if got := e.st.Number(`SELECT count(*) FROM vuln_claimed_match WHERE name = $1`, tc.name); got != tc.matches {
+			t.Errorf("%s: %d claimed-name matches, want %d", tc.why, got, tc.matches)
+		}
+		trips := evaluationTrips(rt.Of(a.Header.Get("X-Request-Id")))
+		if len(trips) != 1 {
+			t.Errorf("%s: the evaluation took %d round trips, want 1: %q", tc.why, len(trips), trips)
+			continue
+		}
+		for _, name := range commitEvaluation {
+			if !slices.Contains(trips[0], name) {
+				t.Errorf("%s: the evaluation's round trip does not hold %s: %q", tc.why, name, trips[0])
+			}
+		}
+	}
+	const observed = `quader_vuln_evaluation_duration_seconds_count{trigger="publish"}`
+	if got := testenv.MetricValue(web.Metrics(t), observed); got != 2 {
+		t.Errorf("%s is %.0f after two publishes, want 2", observed, got)
+	}
 }
