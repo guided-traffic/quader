@@ -77,11 +77,13 @@ The connection string carries neither.
   (R-STOR-024 rule 3), every identifier quoted with `pgx.Identifier`, no value in the text. `postgres.LoadBlobRefs`
   reads the catalog once; the collector does that once per batch.
 - READ COMMITTED. SQLSTATE 40001 and 40P01 repeat the function up to three times; what loses all three becomes `errs.Unavailable`
-  (`unavailable`, 503, `Retry-After: 1`). Failover errors (08xxx except
-  08P01, 57P01-03, 25006, 53300, closed or refused connections) repeat with exponential backoff until
-  `retry.max_elapsed` and then become `errs.Unavailable` (`database_unavailable`, 503). A connection that proved
-  wrong is destroyed, not returned to the pool. A COMMIT that loses its connection has an unknown outcome and is
-  never repeated. `fn` must therefore be safe to run again.
+  (`unavailable`, 503, `Retry-After: 1`). Failover errors (08xxx except 08P01, 57P01-03, 25006, 53300, closed or refused
+  connections) repeat with exponential backoff until `retry.max_elapsed` and then become `errs.Unavailable` (`database_unavailable`,
+  503). Where that bound ended the wait for a pooled connection, the `cause` in the log names the pool's state and its borrowers
+  (`pool request: 5 of 5 connections in use, 0 idle, 0 being opened; held by <function> for 2.9s, …`, at most ten; `poolState`); no
+  answer does: the request's answer and a run's stored error hold the code and the detail. A connection that proved wrong is
+  destroyed, not returned to the pool. A COMMIT that loses its connection has an unknown outcome and is never repeated. `fn` must
+  therefore be safe to run again.
 - `DB.Read(ctx, func(q.DBTX) error)` is the form for a read outside a transaction on a request path (a handler, the
   facts of `GET /system/info`). It has the retry, the bound and the error mapping of `InTx`: a failover error repeats
   on a new connection until `retry.max_elapsed`, the connection that failed is destroyed, and the failure that

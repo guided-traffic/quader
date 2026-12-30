@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/observability"
 )
 
@@ -183,7 +184,7 @@ func (p *pass) fail(ctx context.Context, cause error) error {
 	if errors.As(cause, &pe) {
 		code = pe.code
 	}
-	msg := sanitize(cause.Error())
+	msg := sanitize(jobs.CallerDetail(cause)) // the code and the detail of an errs.Error; its cause goes to the log alone
 	now := p.e.o.Clock.Now()
 	f, err := p.e.o.Store.RecordFailure(ctx, p.fence, now, code, msg, JitterFactor(p.e.o.Jitter.Float64()))
 	if errors.Is(err, ErrFenceLost) {
@@ -198,7 +199,7 @@ func (p *pass) fail(ctx context.Context, cause error) error {
 	p.record(ctx, audit.EventMirrorPassFailed, audit.Failure, code, map[string]any{
 		"code": code, "failures": f.Failures, "nextPassAt": f.NextPassAt.UTC().Format(time.RFC3339), "job": p.fence.JobID,
 	})
-	p.log.Warn("the pass failed", "code", code, "failures", f.Failures, "next", f.NextPassAt, "error", msg)
+	p.log.Warn("the pass failed", "code", code, "failures", f.Failures, "next", f.NextPassAt, "error", sanitize(cause.Error()))
 	return out
 }
 

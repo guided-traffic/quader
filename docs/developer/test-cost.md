@@ -10393,5 +10393,7 @@ Measured on the development machine (`darwin/arm64`) with the race detector and 
 | Unit, `internal/bastion/link` | an unanswered handshake beside an arriving feed, the time without an answer, a starting replica: a fake clock | 0.1 s | none | none measurable |
 | Unit, `internal/bastion/link` | nothing answers: a refused connection and requests that end at once with the error of a timeout, in place of the same causes of an older case | 0.02 s | none | none measurable |
 | Unit, `internal/bastion/link` | a handshake that is never answered, on the real clock with `unreachable_after` at 300 ms | 0.6 s | none | 0.6 s |
+| Unit, `internal/meta/postgres` | a wait for a connection that the retry budget of 50 ms ends, and one that the request's own deadline ends | 0.06 s | none | none measurable |
+| Unit, `internal/mirror` | the message a failed pass stores, of an error with a cause | under 0.01 s | none | none measurable |
 
-No integration case and no client: the behaviour is the link's alone. With 25 formats the same.
+No integration case and no client: the behaviour is the link's, the pool's and the mirror pass's. With 25 formats the same.

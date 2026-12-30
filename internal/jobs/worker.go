@@ -737,10 +737,11 @@ func (w *Worker) settle(rj *runningJob, err error, cause error, took time.Durati
 // chain goes to the log. The text passes the log scrubber (R-OPS-013) here, where every job kind's error is written, so that a URL
 // with user information, a signed address's query or a Quader token that a handler left in its error never reaches the stored row
 // that the job API and the UI show.
-func jobDetail(err error) string { return observability.Scrub(callerDetail(err)) }
+func jobDetail(err error) string { return observability.Scrub(CallerDetail(err)) }
 
-// callerDetail is the text of err with the first *errs.Error in its chain reduced to its code and detail.
-func callerDetail(err error) string {
+// CallerDetail is the text of err with the first *errs.Error in its chain reduced to its code and detail. A job that stores an error's
+// text itself, for readers who are no administrators, stores this one.
+func CallerDetail(err error) string {
 	full := err.Error()
 	var e *errs.Error
 	if !errors.As(err, &e) {

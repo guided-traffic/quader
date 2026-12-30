@@ -90,6 +90,8 @@ type memStore struct {
 	beforeWrite func(op string)
 	writes      []string
 	lastPass    map[int64]json.RawMessage
+	// lastError is the message of the last failure a pass recorded.
+	lastError string
 	// progress is every step of the index step a pass stored, "<read>/<total>".
 	progress []string
 	// skipped are each package's versions its last plan left out, by "<repository>/<name>" (mirror_skipped).
@@ -496,13 +498,14 @@ func (s *memStore) EndPass(_ context.Context, f Fence, e End) (bool, error) {
 	return boundNew && e.Bound != "", nil
 }
 
-func (s *memStore) RecordFailure(_ context.Context, f Fence, now time.Time, _, _ string, jitter float64) (Failure, error) {
+func (s *memStore) RecordFailure(_ context.Context, f Fence, now time.Time, _, msg string, jitter float64) (Failure, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	st, err := s.fence(f, "failure")
 	if err != nil {
 		return Failure{}, err
 	}
+	s.lastError = msg
 	st.ConsecutiveFailures++
 	st.NextPassAt = now.Add(time.Duration(float64(FailureBackoff(st.ConsecutiveFailures)) * jitter))
 	return Failure{Failures: st.ConsecutiveFailures, NextPassAt: st.NextPassAt}, nil

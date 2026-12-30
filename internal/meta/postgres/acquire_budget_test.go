@@ -2,12 +2,15 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -96,6 +99,62 @@ func TestRetryBudgetBoundsTheWaitForAConnection(t *testing.T) {
 			}
 		}
 	})
+}
+
+// TestR_ARCH_023_AWaitEndedByTheBudgetNamesThePoolsState: the cause of the 503 says how full the pool was and who had its
+// connections for how long, the longest first; the caller's answer says none of it, and the error is what it was for the retry and
+// for whoever looks for the deadline.
+func TestR_ARCH_023_AWaitEndedByTheBudgetNamesThePoolsState(t *testing.T) {
+	pc, err := pgxpool.ParseConfig("postgres://quader@" + blackHole(t) + "/quader?sslmode=disable&connect_timeout=60")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pc.MaxConns = 1
+	h := newHolders(poolRequest, nil)
+	h.m.Store(&pgx.Conn{}, hold{label: "a slow borrower", since: time.Now().Add(-time.Hour)})
+	for range namedBorrowers + 1 {
+		h.acquired(WithHolder(context.Background(), "another borrower"), &pgx.Conn{})
+	}
+	pc.ConnConfig.Tracer = stmtTracer{pool: poolRequest, holds: h}
+	pool, err := pgxpool.NewWithConfig(context.Background(), pc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	r := newRetrier(config.DatabaseRetry{InitialBackoff: time.Second, MaxBackoff: time.Second, MaxElapsed: 50 * time.Millisecond})
+	wait := func(ctx context.Context) error {
+		return r.doCtx(ctx, func(actx context.Context) error {
+			_, err := acquire(actx, pool)
+			return err
+		})
+	}
+
+	err = wait(context.Background())
+	e, ok := errs.As(err)
+	if !ok || e.Code != errs.CodeDatabaseUnavailable {
+		t.Fatalf("%v, want %s", err, errs.CodeDatabaseUnavailable)
+	}
+	cause := e.Err.Error()
+	for _, want := range []string{"context deadline exceeded", "pool request: 0 of 1 connections in use, 0 idle, 1 being opened", "; held by a slow borrower for 1h0m0", "and 2 more"} {
+		if !strings.Contains(cause, want) {
+			t.Errorf("the cause %q lacks %q", cause, want)
+		}
+	}
+	var ne net.Error
+	if !errors.Is(err, context.DeadlineExceeded) || !errors.As(err, &ne) || !ne.Timeout() || classify(e.Err) != retryFailover {
+		t.Errorf("%v is no longer a deadline, a timeout and a failover error", err)
+	}
+	p, _ := errs.ProblemOf(err, "", "")
+	if body, _ := json.Marshal(p); strings.Contains(string(body), "borrower") || p.Detail != "the database is not available" {
+		t.Errorf("the answer says %s", body)
+	}
+
+	// The caller's own end is no finding about the pool.
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
+	defer cancel()
+	if err := wait(ctx); !errors.Is(err, context.DeadlineExceeded) || strings.Contains(err.Error(), "connections in use") {
+		t.Errorf("a request whose own deadline ended the wait: %v", err)
+	}
 }
 
 // TestR_HA_009_ADeadlockRetryAfterTheBudgetStillGetsItsConnection (Q-HA-507): a transaction that waited longer than retry.max_elapsed

@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
+	"fmt"
 	"io"
 	"math/rand/v2"
 	"net"
@@ -216,14 +217,20 @@ type retryDeadlineKey struct{}
 
 // acquire takes a connection from the pool. The wait ends at the deadline that doCtx put into ctx, if any: a request
 // that arrives while no connection can be made (every one is dialling a database that does not answer, the pool is
-// full of them) fails with the database being unavailable within retry.max_elapsed, not at the client's timeout.
+// full of them) fails with the database being unavailable within retry.max_elapsed, not at the client's timeout. The error of a
+// wait that the budget ended names the pool's state; it is the cause in the log and in no answer.
 func acquire(ctx context.Context, pool *pgxpool.Pool) (*pgxpool.Conn, error) {
-	if by, ok := ctx.Value(retryDeadlineKey{}).(time.Time); ok {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithDeadline(ctx, by)
-		defer cancel()
+	by, ok := ctx.Value(retryDeadlineKey{}).(time.Time)
+	if !ok {
+		return pool.Acquire(ctx)
 	}
-	return pool.Acquire(ctx)
+	wctx, cancel := context.WithDeadline(ctx, by)
+	defer cancel()
+	conn, err := pool.Acquire(wctx)
+	if err != nil && wctx.Err() != nil && ctx.Err() == nil {
+		return nil, fmt.Errorf("%w: %s", err, poolState(pool))
+	}
+	return conn, err
 }
 
 // doCtx is do for an operation that takes the context of the attempt.

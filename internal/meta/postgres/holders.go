@@ -12,13 +12,14 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // holders records who has a connection of a pool checked out, so that a close that cannot finish names the borrowers instead of
 // only counting them (R-HA-011, R-ARCH-024 step 6). The pool tells the tracer about every acquire and every release, whoever
 // borrows (an explicit Acquire, a statement run on the pool, a transaction), so no call site is wrapped. A borrower may name itself
 // with [WithHolder]; any other is named by the first function of the call stack outside the driver and this package, read from the
-// recorded program counters only when the close reports.
+// recorded program counters only when the close or a wait for a connection that the retry budget ended (poolState) reports.
 //
 // A connection that comes back closed (a statement cut by its context, a broken connection) has no borrower any more, but the pool
 // still counts it as acquired and keeps its place until the driver has cleaned it up: the cancel request on a new connection, the
@@ -151,6 +152,30 @@ func (h *holders) describeHeld(now time.Time, constructing int32) []string {
 		who = append(who, fmt.Sprintf("%d connections under construction", constructing))
 	}
 	return who
+}
+
+// namedBorrowers is how many borrowers the error of a wait for a connection names: every request that waited writes it to the log.
+const namedBorrowers = 10
+
+// poolState says in one line how full a pool is and who has had its connections longest: function names and the labels of
+// [WithHolder], never a statement, a parameter or an address.
+func poolState(pool *pgxpool.Pool) string {
+	st := pool.Stat()
+	var name string
+	var h *holders
+	if t, ok := pool.Config().ConnConfig.Tracer.(stmtTracer); ok {
+		name, h = " "+t.pool, t.holds
+	}
+	state := fmt.Sprintf("pool%s: %d of %d connections in use, %d idle, %d being opened",
+		name, st.AcquiredConns(), st.MaxConns(), st.IdleConns(), st.ConstructingConns())
+	who := h.describeHeld(time.Now(), 0)
+	if len(who) == 0 {
+		return state
+	}
+	if more := len(who) - namedBorrowers; more > 0 {
+		who = append(who[:namedBorrowers:namedBorrowers], fmt.Sprintf("and %d more", more))
+	}
+	return state + "; held by " + strings.Join(who, ", ")
 }
 
 // describe lists the connections still checked out, longest held first: "label for 8.7s".

@@ -6973,7 +6973,7 @@ Priority: **MVP** · Covers: API-084, API-085
   null once the wait is over; `lastCompletePass` is the summary of the last pass attempt that ended with one of five outcomes (`complete`, `partial`,
   `bound_reached`, `offline`, `stopped`; Q-REPO-155); `lastCompletePass.outcome` is one of them; `pass` and
   `lastCompletePass` are `null` when there is none. `errors.lastMessage` names hosts, never a URL or a credential
-  (R-REPO-024's rule for the upstream test).
+  (R-REPO-024's rule for the upstream test); of an error with a code it holds the code and the detail, and its cause stands in the log.
 - `versionsSkipped` counts the rows of `GET …/mirror/skipped`: the versions a package's plan left out because the upstream's artifact
   cannot be stored, each with its `reason` (`docker_schema1`, `foreign_layer`, `not_accepted`), the format's sentence as `detail` and the
   time of the plan ([Q-REPO-69110](#q-repo-69110--the-versions-a-mirror-left-out-are-rows-of-their-own-replaced-by-the-packages-next-plan)).

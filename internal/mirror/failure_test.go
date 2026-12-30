@@ -2,6 +2,9 @@ package mirror
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -130,4 +133,25 @@ func TestR_REPO_086_AFailedPackageKeepsItsFailure(t *testing.T) {
 			}
 		}
 	})
+}
+
+// R-REPO-056, Q-REPO-166: what a failed pass stores for the readers of the mirror's status, and what its job says, is the code and the
+// detail of the error that ended it, never its cause, which can hold the state of the database's pool. Unit tier, the memory store,
+// milliseconds, no data.
+func TestR_REPO_056_AFailedPassStoresTheCodeAndTheDetailOfItsError(t *testing.T) {
+	const cause = "context deadline exceeded: pool request: 5 of 5 connections in use, 0 idle, 0 being opened; held by x for 3s"
+	g := newRig(t, nil, "")
+	g.names("a")
+	g.lister.namesErr = func(int) error {
+		return fmt.Errorf("the held names: %w", errs.E(errs.Unavailable, errs.CodeDatabaseUnavailable, "the database is not available", errs.WithCause(errors.New(cause))))
+	}
+	_, err := g.run()
+	if err == nil {
+		t.Fatal("the pass did not fail")
+	}
+	const shown = "the held names: database_unavailable: the database is not available"
+	mustEqual(t, "stored message", g.store.lastError, shown)
+	if !strings.HasSuffix(err.Error(), shown) || strings.Contains(err.Error(), "held by") {
+		t.Errorf("the job's error = %q, want it to end with %q", err, shown)
+	}
 }
