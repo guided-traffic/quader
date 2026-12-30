@@ -350,7 +350,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `config`
 
 <details>
-<summary>49 events</summary>
+<summary>50 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
@@ -360,6 +360,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `cleanup.rules.disabled` | with the change | `disabled`, `stopped` |
 | `client_certificate.created` | with the change | `fingerprint`, `hosts`, `name` |
 | `client_certificate.deleted` | with the change | `name` |
+| `endpoint.access.changed` | with the change | `after`, `before`, `endpoint`, `phase` |
 | `endpoint.host_roots.changed` | with the change | `after`, `before`, `endpoint` |
 | `limits.assignment.created` | with the change | `capped`, `id`, `overrides`, `place`, `profile`, `reason`, `who` |
 | `limits.assignment.deleted` | with the change | `capped`, `id`, `overrides`, `place`, `profile`, `reason`, `who` |

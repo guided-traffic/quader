@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -354,6 +355,83 @@ func (a *App) recordBoundHosts(ctx context.Context) {
 		}
 	}
 }
+
+// startEndpointAccess starts the component that tells the Bastions when a rollout narrowed whom the default endpoint answers
+// (R-BAS-012): a replica with a client listener and a database that serves the default endpoint has one.
+func (a *App) startEndpointAccess(ctx context.Context) error {
+	in := part[infra](a.parts)
+	if !a.sub.ClientListener || in.db == nil {
+		return nil
+	}
+	for _, rt := range a.eps {
+		if !rt.cfg.Default {
+			continue
+		}
+		return a.startComponent(ctx, &endpointAccessComponent{log: a.log, record: bastionmain.NewEndpointAccessRecord(bastionmain.EndpointAccessOptions{
+			DB: in.db, Recorder: a.auditRecorder(), Actor: authz.ConfigurationActor(), Endpoint: rt.cfg.Name,
+			Access: bastionmain.EndpointAccessOf(rt.cfg, a.cfg.Auth.Clients.Basic.Enabled, a.cfg.OCI),
+		})})
+	}
+	return nil
+}
+
+// endpointAccessBound is the longest the record of a stop may hold up the close phase: the other buffers are written after it.
+const endpointAccessBound = 500 * time.Millisecond
+
+// endpointAccessComponent records at the start and at the stop of a replica whom its default endpoint answers. Start runs before the
+// client listener opens, so no answer of the new configuration is older than its entry; Flush runs when every client listener has
+// returned and the database is still open (R-ARCH-024 step 6), so no answer of the old one is younger. Neither fails the start or the
+// shutdown: without the record a Bastion keeps an answer for bastion.answers.period (bastion.md H-385).
+type endpointAccessComponent struct {
+	log    *slog.Logger
+	record interface {
+		Start(ctx context.Context) (changed bool, err error)
+		Stop(ctx context.Context) (recorded bool, err error)
+	}
+}
+
+var (
+	_ Component = (*endpointAccessComponent)(nil)
+	_ Flusher   = (*endpointAccessComponent)(nil)
+)
+
+func (c *endpointAccessComponent) Name() string { return "endpoint-access" }
+
+func (c *endpointAccessComponent) Start(ctx context.Context) error {
+	changed, err := c.record.Start(ctx)
+	switch {
+	case err != nil:
+		c.log.Warn("whom the default endpoint answers could not be compared with the recorded values; if this start narrows it, a Bastion keeps its permission answers until they expire",
+			"error", err)
+	case changed:
+		c.log.Info("whom the default endpoint answers changed; every Bastion learns a narrowing within one feed poll")
+	}
+	return nil
+}
+
+func (c *endpointAccessComponent) Flush(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, endpointAccessBound)
+	defer cancel()
+	done := make(chan struct{})
+	go func() { // a write that ignores its context is left behind, so the bound holds
+		defer close(done)
+		recorded, err := c.record.Stop(ctx)
+		switch {
+		case err != nil:
+			c.log.Warn("the stop of this replica could not be compared with whom the default endpoint answers now; if a rollout narrowed it, a Bastion keeps this replica's permission answers until they expire",
+				"error", err)
+		case recorded:
+			c.log.Info("this replica answered more than the default endpoint does now; every Bastion asks again within one feed poll")
+		}
+	}()
+	select {
+	case <-done:
+	case <-ctx.Done():
+	}
+	return nil
+}
+
+func (c *endpointAccessComponent) Stop(context.Context) error { return nil }
 
 // bastionLinkUses counts the downloads through links a Bastion served from its cache for the links' publishers (R-BAS-139); nil
 // without the links' service.

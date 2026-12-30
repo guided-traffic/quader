@@ -778,7 +778,8 @@ E9a (the chart's `bastion.edge_limit`), and the catalogue's since W-35's P7 (202
   distributes are `public` ([authorization.md](authorization.md) R-AUTHZ-033, R-AUTHZ-043), read from the grant index of the answering
   replica ([Q-BAS-150](#q-bas-150--the-handshake-reports-whether-the-main-installation-serves-anonymous-reads-at-all), amended by
   [Q-BAS-522](#q-bas-522--the-handshakes-anonymousreads-is-the-registrations)): a Bastion that distributes nothing public answers an
-  anonymous caller `401` itself (R-BAS-019) and asks the main installation nothing for it. `recordDownloads`
+  anonymous caller `401` itself (R-BAS-019) and asks the main installation nothing for it. `auth.anonymous` turned off by a rollout is asked
+  for within one feed poll (R-BAS-015); a handshake an old replica answers during the rollout is put right by the entry of its stop. `recordDownloads`
   is `audit.record_downloads` (R-BAS-039). `feed.cursor` is the feed position at the time of the answer (R-BAS-015).
 - The main installation records the last contact of the registration (time, client address, `release` from `User-Agent`,
   interface version, `responseBaseUrl`, replica) at most once a minute per replica, and writes `bastion.contact` (asynchronous)
@@ -909,6 +910,15 @@ The read shape of a subject on an addressed repository is computed by the decisi
 - *Amended on 2026-12-30:* a member added to a virtual repository, and a member the Bastion begins to distribute, can turn `full` into
   `partial`. Both are `grants` entries of the feed (R-BAS-015), so every replica asks again within `feed.poll_interval` and a round trip
   (the subtests `a member added` and `a member's Bastion chosen` of the same test).
+- *Amended on 2026-12-30:* the default endpoint's `exposure`, `cache_fill`, `surface`, `auth.token_types` and `auth.bound_tokens_only`,
+  and `auth.clients.basic.enabled` and `oci.token_lifetime`, are configuration. A rollout that narrows one of them reaches every Bastion as a `grants` entry when the first
+  replica of the new configuration starts, and again when each replica of the old one stops in order. So, once the last old replica has
+  stopped, every Bastion asks again and only the new configuration answers. For `surface` this holds for what a Bastion forwards; what it
+  keeps of a family taken off while the other is served ends as H-385 says. While old replicas run they answer as before, as the main
+  installation does for its own clients. An old replica that is killed, or whose write at the stop fails, leaves the answers it gave for
+  `bastion.answers.period` ([H-385](#h-385--a-withdrawal-the-feed-does-not-carry-reaches-the-bastion-within-the-artifact-revalidation-period)).
+  `auth.anonymous` turned off reaches a Bastion in the same way as a `settings` entry, so that it asks for the handshake at once
+  (`TestR_BAS_012_ANarrowedDefaultEndpointReachesABastion`).
 
 The shape is the answer to the owner's "the main installation confirmed a full read of the repository" (Q-BAS-18): a `full`
 answer lets the Bastion share a marked document with that caller and serve it every cached artifact of the repository without
@@ -1082,6 +1092,7 @@ the content events below ([Q-BAS-29](#q-bas-29--the-feed-reads-the-journals-even
 | `bastion.disabled`, `bastion.enabled` (R-BAS-133, *revised on 2026-11-27*: before, a disable yielded none) | `{"kind": "settings"}`: the disable is a member of the configuration, so the disabled Bastion applies it within one poll |
 | `bastion.deployments.changed` (R-BAS-138, built on 2026-11-28) | `{"kind": "settings"}`: the live deployments are the configuration's `deployments`, so every deployment of the registration takes its new share within one poll |
 | `endpoint.host_roots.changed` (R-BAS-057, built on 2026-12-15, [Q-BAS-579](#q-bas-579--a-change-of-host_roots-is-recorded-at-a-replicas-start-and-reaches-every-bastion-as-a-settings-entry)) | `{"kind": "settings"}`: the handshake names the binding of the Bastion's host, so a moved bound host is keyed by its new repository within one poll |
+| `endpoint.access.changed` (R-BAS-012, [Q-BAS-69360](#q-bas-69360--a-narrowed-configuration-of-the-default-endpoint-is-recorded-at-a-replicas-start-and-at-an-old-replicas-stop)) | when a replica started with a narrower configuration of the default endpoint than the database recorded, and when a replica with a wider one than the recorded stopped: `grants` for `exposure`, `cache_fill`, `surface` (`packages` or `files` taken off), `auth.token_types`, `auth.bound_tokens_only`, `auth.clients.basic.enabled` and `oci.token_lifetime`, `settings` for `auth.anonymous`; none for a widening |
 | `authz.project.visibility_changed` | `{"kind": "settings"}`, so the Bastion asks the handshake for `anonymousReads` again, and `grants` when the level was lowered ([authorization.md](authorization.md) R-AUTHZ-036) |
 | `user.external_changed` | `principal` with the user when the flag was set: the user read by `internal` through a Bastion as at the main installation (Q-BAS-148), and the flag ends that, so every answer the Bastion keeps for the user's credentials goes; clearing the flag only widens and yields none |
 | `npm.unpublish`, `package.deleted` | `{"kind": "content", "repositories": [<projectKey>/<repoKey>, …]}`: the repository and every virtual repository that includes it, recursively, at the time the feed is read, by their qualified names |
@@ -20548,6 +20559,53 @@ repository events. Code: `mapRepositoryUpdated` and `mapDistributionChanged` of 
 `TestR_BAS_015_TheMappingTableOfTheFeed`, `TestR_BAS_015_AnUpdateNamesTheMembersItAdded`,
 `TestR_BAS_015_AnUpdateSaysThatItGaveARemoteAnotherAddress`.
 
+### Q-BAS-69360 · A narrowed configuration of the default endpoint is recorded at a replica's start and at an old replica's stop
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-CONFIGSHAPEFEED-1) — selected from the options below; it stands
+until the owner objects.
+
+Context: R-BAS-012, R-BAS-015, Q-BAS-579. A part of what decides whom the default endpoint answers is configuration: a rollout changes it,
+no act on the API, and replicas of both configurations answer the Bastions while it runs.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A replica compares its values with the recorded ones (`system_state` `default_endpoint_access`) at its start and at its stop, and records `endpoint.access.changed` when they narrow (chosen) | The entry of the last stop comes after the last answer of the old configuration; no wait, no interface change | A narrowing with n old replicas costs each caller up to n + 1 questions; a killed replica records nothing |
+| (b) The start alone | One writer | A Bastion that asks again during the rollout mostly reaches an old replica, whose answer then outlives the rollout |
+| (c) A row in H-385 alone | Nothing to build | An administrator who narrows access waits for the answers' period, although every other narrowing takes a poll |
+| (d) `quader migrate` records it | One writer, already applying declared state | It runs before the rollout, when only old replicas answer |
+
+**Choice:** (a). After a `grants` entry a caller's next read is forwarded, so the main installation refuses it by its own configuration.
+Which values belong to the record:
+
+| Key | What a Bastion is told | Why |
+|---|---|---|
+| `exposure`, `cache_fill` | `grants` | They decide whether a read shape is `full` |
+| `auth.token_types`, `auth.bound_tokens_only` | `grants` | They refuse a token whatever its grants |
+| `surface` | `grants` when `packages` or `files` goes | The main installation refuses a forward of that family. Where the other family is still served, a caller is `full` on a repository again through it, and what a Bastion keeps of the family taken off is served until its revalidation is due (H-385) |
+| `auth.clients.basic.enabled` | `grants` | It refuses a token presented as a password ([Q-BAS-601](#q-bas-601--a-token-presented-as-a-password-is-keyed-apart-from-the-token-as-bearer)) |
+| `oci.token_lifetime` | `grants` | A registry token that spans more than a shortened lifetime is refused |
+| `auth.anonymous` | `settings` | The handshake's `anonymousReads` carries it |
+| `host_roots` | an event of its own | Q-BAS-579 |
+| `hosts`, `wildcard_host` | nothing | Which host is answered, not who |
+| `rate_limit_class`, `replica_header` | nothing | A rate, and a header of an answer |
+| `listen`, `base_url`, `ui_base_url`, `trusted_proxies`, `pool`, `max_in_flight`, `tls`, `auth.client_certificates` | nothing | Refused on the default endpoint |
+| The key ring | nothing | H-385 names it |
+| `auth.clients.nuget_api_key_header`, the lifetimes of `auth.tokens`, `allowed_groups` | nothing | Write routes, and the issue of a token |
+| `authz.hide_existence`, `authz.cache`, `authz.audit` | nothing | The status of a refusal, the age of the grants a replica reads, the log |
+
+The stop stores nothing: wide values written last would make the next start record a narrowing that did not happen. A replica of the old
+configuration that starts again during the rollout finds its own values recorded at its stop, so it records as well when its start
+replaced narrower ones. Another replica of the old configuration that stops after it finds the same wide values recorded and records
+nothing (H-385). A recorded value that does not read counts as the widest. The write of the stop has 500 ms inside the close phase
+(R-ARCH-024 step 6); a failure at either end is a warning. The event is not journaled: the configuration holds the values.
+
+**Applied in the spec:** R-BAS-010, R-BAS-012, R-BAS-015, H-385; [architecture.md](architecture.md) R-ARCH-024;
+[operations-and-observability.md](operations-and-observability.md), the endpoint events. Code:
+[access.go](../../internal/bastionmain/access.go), `endpointAccessComponent` of [wire_bastion.go](../../internal/app/wire_bastion.go).
+Tests: `TestR_BAS_012_ANarrowedDefaultEndpointReachesABastion` (`bastion`),
+`TestR_BAS_015_ANarrowedDefaultEndpointIsRecordedAtTheStartAndAtTheStop` (`bastioniface`),
+`TestR_BAS_012_EveryKeyOfAnEndpointIsClassified`, `TestR_BAS_012_TheStopIsRecordedAfterTheLastAnswer`.
+
 ## What this does not cover
 
 ### H-382 · A volumetric attack on bandwidth is not absorbed by the Bastion
@@ -20577,7 +20635,7 @@ price of availability during outages; an operator who must end it at once stops 
 ### H-385 · A withdrawal the feed does not carry reaches the Bastion within the artifact revalidation period
 
 Stage: the coverage of R-BAS-015, and R-BAS-022. Subject: content the main installation no longer serves after a change that yields no
-feed entry:
+feed entry, or whose entry an answer can outlast:
 
 | Change | Why it yields none |
 |---|---|
@@ -20585,6 +20643,9 @@ feed entry:
 | A version its upstream removed, in an npm remote with `serveRemovedVersions: false` ([formats/npm.md](formats/npm.md) R-NPM-026); by default a remote serves it on | `npm.remote.version_removed` is not journaled |
 | `vulnerabilities.enforcement` changed from `report` to `enforce`, or `vulnerabilities.enabled` switched on, while findings that block are open | A setting of the configuration file, read at the start; no event records it |
 | An upgrade whose release ships a public Sigstore root or npm keys that lost an entry ([signatures.md](signatures.md) R-SIG-017) | `quader migrate` stores the release's documents and records no event; the main installation's own gates follow at once (R-SIG-066) |
+| A key taken out of the key ring | No event records it. A registry token it signed is refused at once by the main installation; a permission answer given to that token stands for `answers.period`, never past the token's own end |
+| The default endpoint's `surface` narrowed by a rollout to one of `packages` and `files` | The entry ends the permission answers, but a read shape names a repository and no route family: a caller who reads the repository through the family that is left is `full` again, and the check does not ask which family is served |
+| A configuration value of [Q-BAS-69360](#q-bas-69360--a-narrowed-configuration-of-the-default-endpoint-is-recorded-at-a-replicas-start-and-at-an-old-replicas-stop) narrowed by a rollout, where a replica of the old configuration was killed or could not write at its stop, or stopped after another replica of the old configuration had started again and no replica of the new one started after that, or no replica of the new one could write at its start | The entry is missing or came before that replica's last answers; a permission answer it gave stands for `answers.period` (5 minutes by default, 1 hour at most), for documents and artifacts alike, and `anonymousReads` until the Bastion's next handshake |
 
 Live on every Bastion. How long a caller still gets such content from the cache after the change:
 

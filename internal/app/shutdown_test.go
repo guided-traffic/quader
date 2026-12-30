@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -463,4 +464,67 @@ func TestShutdownDrainStepIsBoundedByThePlan(t *testing.T) {
 			}
 		})
 	}
+}
+
+// stopRecord is the record of a replica's stop: it calls stopped, or hangs whatever its context says.
+type stopRecord struct {
+	stopped func()
+	hang    chan struct{}
+}
+
+func (r *stopRecord) Start(context.Context) (bool, error) {
+	return false, errors.New("the database does not answer")
+}
+
+func (r *stopRecord) Stop(context.Context) (bool, error) {
+	if r.hang != nil {
+		<-r.hang
+		return false, nil
+	}
+	r.stopped()
+	return true, nil
+}
+
+// TestR_BAS_012_TheStopIsRecordedAfterTheLastAnswer: the record of a stop is made when the client listeners have returned and before a
+// component of the replica stops, the database among them. A failed write at the start does not fail the start, and a write that hangs
+// at the stop is left after its own bound, so the shutdown stays inside its plan and reports no error.
+func TestR_BAS_012_TheStopIsRecordedAfterTheLastAnswer(t *testing.T) {
+	stop := func(t *testing.T, h *harness, record *stopRecord) (took, stalled time.Duration) {
+		t.Helper()
+		if err := h.app.startComponent(context.Background(), &endpointAccessComponent{log: h.app.log, record: record}); err != nil {
+			t.Fatal(err)
+		}
+		stalls := measureStalls()
+		begin := time.Now()
+		if err := h.app.Shutdown(context.Background()); err != nil {
+			t.Errorf("Shutdown = %v", err)
+		}
+		return time.Since(begin), stalls()
+	}
+	env := map[string]string{"QUADER_HEALTH_SHUTDOWN_DRAIN_DELAY": "0s", "QUADER_SERVER_SHUTDOWN_TIMEOUT": "1s"}
+	t.Run("in its place", func(t *testing.T) {
+		h := start(t, "web", env)
+		var order []string
+		db := &recComp{name: "database", log: &order}
+		h.app.comps = append(h.app.comps, db)
+		stop(t, h, &stopRecord{stopped: func() {
+			db.add("record before")
+			if resp, err := http.Get(h.client + "/"); err == nil {
+				resp.Body.Close()
+				t.Error("the client listener still answers when the stop is recorded")
+			}
+		}})
+		if got, want := strings.Join(order, ","), "drain database,settle database,record before database,flush database,stop database"; got != want {
+			t.Errorf("order %s, want %s", got, want)
+		}
+	})
+	t.Run("a write that hangs", func(t *testing.T) {
+		h := start(t, "web", env)
+		hang := make(chan struct{})
+		t.Cleanup(func() { close(hang) })
+		took, stalled := stop(t, h, &stopRecord{hang: hang})
+		if took < endpointAccessBound || took > endpointAccessBound+400*time.Millisecond+stalled {
+			t.Errorf("Shutdown took %s with %s of stalls, want the bound of %s", took, stalled, endpointAccessBound)
+		}
+	})
 }

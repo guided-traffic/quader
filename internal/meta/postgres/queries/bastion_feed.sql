@@ -114,3 +114,15 @@ SELECT value::text AS value FROM system_state WHERE key = 'bound_hosts' FOR UPDA
 
 -- name: BastionBoundHostsSet :exec
 UPDATE system_state SET value = sqlc.arg(value)::text::jsonb, updated_at = now() WHERE key = 'bound_hosts';
+
+-- name: BastionEndpointAccessEnsure :execrows
+-- The record of whom the default endpoint answers (R-BAS-012), created with the values of the first replica that starts; no row is
+-- written when one exists. Two replicas that start together wait for each other here, as with the bound hosts.
+INSERT INTO system_state (key, value) VALUES ('default_endpoint_access', sqlc.arg(value)::text::jsonb) ON CONFLICT (key) DO NOTHING;
+
+-- name: BastionEndpointAccessLock :one
+-- The values the database last recorded, locked for the comparison of a replica that starts or stops.
+SELECT value::text AS value FROM system_state WHERE key = 'default_endpoint_access' FOR UPDATE;
+
+-- name: BastionEndpointAccessSet :exec
+UPDATE system_state SET value = sqlc.arg(value)::text::jsonb, updated_at = now() WHERE key = 'default_endpoint_access';

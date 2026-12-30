@@ -13,9 +13,34 @@ package audit
 // new ones and this event in one transaction, with the actor system:configuration and the bindings before and after; the feed maps
 // it to a settings entry, so every Bastion asks for the handshake, which names the binding of its host, within one poll. It is not
 // journaled: a restore brings back no binding, the configuration holds it.
+//
+// endpoint.access.changed (R-BAS-012, R-BAS-015): what the configuration says about whom the default endpoint answers. A replica that
+// starts with other values than the database last recorded records them (phase start), and one that stops with wider values than the
+// recorded ones says so again (phase stop), because the answers it gave until then outlast the first event. The feed maps a narrowing to
+// a grants or a settings entry. Its details name token types, never a token. Not journaled, for the same reason.
 
 // EventEndpointHostRootsChanged is the name of the change of the default endpoint's host_roots, for the producer.
 const EventEndpointHostRootsChanged = "endpoint.host_roots.changed"
+
+// EventEndpointAccessChanged is the name of the change of whom the default endpoint answers, for the producer.
+const EventEndpointAccessChanged = "endpoint.access.changed"
+
+// endpointAccessSchema is what decides whom the default endpoint answers (bastionmain.EndpointAccess).
+const endpointAccessSchema = `{
+  "type": "object",
+  "properties": {
+    "exposure": {"type": "string", "enum": ["all", "rules"]},
+    "cacheFill": {"type": "boolean"},
+    "surface": {"type": "array", "maxItems": 2, "items": {"type": "string", "enum": ["files", "packages"]}},
+    "tokenTypes": {"type": "array", "maxItems": 16, "items": {"type": "string"}},
+    "boundTokensOnly": {"type": "boolean"},
+    "anonymous": {"type": "boolean"},
+    "basic": {"type": "boolean"},
+    "registryTokenSeconds": {"type": "integer"}
+  },
+  "required": ["exposure", "cacheFill", "surface", "tokenTypes", "boundTokensOnly", "anonymous", "basic", "registryTokenSeconds"],
+  "additionalProperties": false
+}`
 
 // hostRootsSchema is a set of bindings, host to qualified repository name.
 const hostRootsSchema = `{"type":"object","maxProperties":1024,"additionalProperties":{"type":"string"}}`
@@ -82,5 +107,10 @@ func init() {
 		Name: EventEndpointHostRootsChanged, Category: CategoryConfig, Mode: Transactional,
 		Schema: `{"type":"object","properties":{"endpoint":{"type":"string"},"before":` + hostRootsSchema + `,"after":` + hostRootsSchema +
 			`},"required":["endpoint","before","after"],"additionalProperties":false}`,
+	})
+	Register(EventType{
+		Name: EventEndpointAccessChanged, Category: CategoryConfig, Mode: Transactional,
+		Schema: `{"type":"object","properties":{"endpoint":{"type":"string"},"phase":{"type":"string","enum":["start","stop"]},"before":` +
+			endpointAccessSchema + `,"after":` + endpointAccessSchema + `},"required":["endpoint","phase","before","after"],"additionalProperties":false}`,
 	})
 }

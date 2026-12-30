@@ -7630,7 +7630,8 @@ learns of the removal with a delay. The steps cover that delay first:
    ([Q-STOR-43600](storage.md#q-stor-43600--a-flush-of-a-buffer-waits-for-the-batch-its-loop-is-writing)). The open
    audit deduplication summaries, denial summaries included, are written and the asynchronous
    audit buffer is flushed ([operations-and-observability.md](operations-and-observability.md)
-   R-OPS-015). Pending signals are published. Then the remaining leases are released (R-ARCH-017),
+   R-OPS-015). A replica whose configuration lets the default endpoint answer more callers than the database's record does tells the
+   Bastions that its answers ended ([bastion.md](bastion.md) R-BAS-012), within 500 ms. Pending signals are published. Then the remaining leases are released (R-ARCH-017),
    the registry row is deleted (on the request pool, which is idle by now: the control connection
    still serves the change-log poll and the database and schema checks until the phase ends,
    [Q-HA-202](ha-and-helm.md#q-ha-202--the-final-deletion-of-the-registry-row-runs-on-the-request-pool); retried for at most

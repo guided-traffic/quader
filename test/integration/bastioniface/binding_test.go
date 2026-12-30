@@ -5,6 +5,8 @@ package bastioniface
 import (
 	"context"
 	"net/http"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -91,5 +93,127 @@ func TestR_BAS_057_AMovedBindingPutsOneSettingsEntryInTheFeed(t *testing.T) {
 	if len(evs) != 2 || string(evs[1].Details) != `{"after":{"mirror.example.com":"web/docker-local"},"before":{"mirror.example.com":"web/docker-hub"},"endpoint":"default"}` ||
 		evs[1].Actor != authz.ConfigurationActor() {
 		t.Fatalf("endpoint.host_roots.changed: %+v", evs)
+	}
+}
+
+// TestR_BAS_015_ANarrowedDefaultEndpointIsRecordedAtTheStartAndAtTheStop: what a replica's start and stop leave in the database and in the
+// feed, for every pair of recorded and own values. A narrower start is a grants entry, or a settings entry when requests without a
+// credential end, once for replicas that start together; the stop of a wider replica says it again and stores nothing. Rows only.
+func TestR_BAS_015_ANarrowedDefaultEndpointIsRecordedAtTheStartAndAtTheStop(t *testing.T) {
+	e := newEnv(t)
+	s := e.newSite(siteOpts{})
+	bst := s.registered("partners", e.registration("partners"))
+	var h iface.Handshake
+	s.iface(bst, http.MethodGet, iface.PathHandshake, nil).decode(t, &h)
+	b := s.bastionClient(bst)
+	b.cursor = h.Feed.Cursor
+	ctx := context.Background()
+
+	wide := bastionmain.EndpointAccess{
+		Exposure: "all", CacheFill: true, Surface: []string{"files", "packages"}, TokenTypes: []string{"cit", "pat", "sat"},
+		Anonymous: true, Basic: true, RegistryTokenSeconds: 300,
+	}
+	with := func(change func(a *bastionmain.EndpointAccess)) bastionmain.EndpointAccess {
+		a := wide
+		change(&a)
+		return a
+	}
+	replica := func(a bastionmain.EndpointAccess) *bastionmain.EndpointAccessRecord {
+		return bastionmain.NewEndpointAccessRecord(bastionmain.EndpointAccessOptions{
+			DB: s.db, Recorder: s.rec, Actor: authz.ConfigurationActor(), Endpoint: "default", Access: a,
+		})
+	}
+	start := func(a bastionmain.EndpointAccess) *bastionmain.EndpointAccessRecord {
+		t.Helper()
+		r := replica(a)
+		if _, err := r.Start(ctx); err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	stop := func(r *bastionmain.EndpointAccessRecord) {
+		t.Helper()
+		if _, err := r.Stop(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// step runs act and holds the events it recorded and the kinds of the entries the feed handed out for them.
+	step := func(name string, events int, kinds string, act func()) {
+		t.Helper()
+		seen, applied := len(s.rec.named(audit.EventEndpointAccessChanged)), len(b.order)
+		act()
+		b.poll(0)
+		var got []string
+		for _, id := range b.order[applied:] {
+			got = append(got, string(b.applied[id].Kind))
+		}
+		slices.Sort(got)
+		if n := len(s.rec.named(audit.EventEndpointAccessChanged)) - seen; n != events || strings.Join(got, " ") != kinds {
+			t.Errorf("%s: %d events and the entries %v, want %d and %q", name, n, got, events, kinds)
+		}
+	}
+	stored := func() string {
+		return e.text(`SELECT value::text FROM system_state WHERE key = 'default_endpoint_access'`)
+	}
+	const grants, settings = string(iface.FeedGrants), string(iface.FeedSettings)
+
+	step("a stop before any start", 0, "", func() { stop(replica(wide)) })
+	var old *bastionmain.EndpointAccessRecord
+	step("the first start", 0, "", func() { old = start(wide) })
+	step("a start and a stop with the recorded values", 0, "", func() { stop(start(wide)) })
+
+	// Every member alone: the narrower start, then the stop of the old replica, then the way back, a widening except where a type came.
+	for _, c := range []struct {
+		name        string
+		a           bastionmain.EndpointAccess
+		kinds, back string
+	}{
+		{"exposure by rules", with(func(a *bastionmain.EndpointAccess) { a.Exposure = "rules" }), grants, ""},
+		{"no cache fill", with(func(a *bastionmain.EndpointAccess) { a.CacheFill = false }), grants, ""},
+		{"a type gone while another came", with(func(a *bastionmain.EndpointAccess) { a.TokenTypes = []string{"cit", "lnk", "sat"} }), grants, grants},
+		{"no package route", with(func(a *bastionmain.EndpointAccess) { a.Surface = []string{"files"} }), grants, ""},
+		{"no token as a password", with(func(a *bastionmain.EndpointAccess) { a.Basic = false }), grants, ""},
+		{"bound tokens only", with(func(a *bastionmain.EndpointAccess) { a.BoundTokensOnly = true }), grants, ""},
+		{"a shorter registry token", with(func(a *bastionmain.EndpointAccess) { a.RegistryTokenSeconds = 60 }), grants, ""},
+		{"no anonymous request", with(func(a *bastionmain.EndpointAccess) { a.Anonymous = false }), settings, ""},
+		{"no anonymous request and a type gone", with(func(a *bastionmain.EndpointAccess) { a.Anonymous, a.TokenTypes = false, []string{"sat"} }), grants + " " + settings, ""},
+	} {
+		step(c.name+": the start", 1, c.kinds, func() { start(c.a) })
+		narrow := stored()
+		step(c.name+": the stop of the old replica", 1, c.kinds, func() { stop(old) })
+		if stored() != narrow {
+			t.Errorf("%s: the stop stored %s", c.name, stored())
+		}
+		step(c.name+": back", 1, c.back, func() { old = start(wide) })
+		old = replica(wide) // one that started before the narrowing
+	}
+	step("a type added", 1, "", func() {
+		start(with(func(a *bastionmain.EndpointAccess) { a.TokenTypes = []string{"cit", "lnk", "pat", "sat"} }))
+	})
+	step("the type taken off again", 1, grants, func() { start(wide) })
+
+	rules := with(func(a *bastionmain.EndpointAccess) { a.Exposure = "rules" })
+	step("two replicas that start together", 1, grants, func() {
+		var wg sync.WaitGroup
+		for range 2 {
+			wg.Go(func() {
+				if _, err := replica(rules).Start(ctx); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		wg.Wait()
+	})
+	// A replica of the old configuration starts again during the rollout: it stores its values, and at its stop they are the recorded ones.
+	step("an old replica that started again", 2, grants, func() { stop(start(wide)) })
+
+	e.exec(`UPDATE system_state SET value = '{"exposure":"rules"}'::jsonb WHERE key = 'default_endpoint_access'`)
+	step("recorded values that do not read, a narrow start", 1, grants, func() { start(rules) })
+
+	evs := s.rec.named(audit.EventEndpointAccessChanged)
+	const first = `{"after":{"exposure":"rules","cacheFill":true,"surface":["files","packages"],"tokenTypes":["cit","pat","sat"],"boundTokensOnly":false,"anonymous":true,"basic":true,"registryTokenSeconds":300},` +
+		`"before":{"exposure":"all","cacheFill":true,"surface":["files","packages"],"tokenTypes":["cit","pat","sat"],"boundTokensOnly":false,"anonymous":true,"basic":true,"registryTokenSeconds":300},"endpoint":"default","phase":`
+	if string(evs[0].Details) != first+`"start"}` || string(evs[1].Details) != first+`"stop"}` || evs[0].Actor != authz.ConfigurationActor() {
+		t.Errorf("endpoint.access.changed: %s, %s by %+v", evs[0].Details, evs[1].Details, evs[0].Actor)
 	}
 }

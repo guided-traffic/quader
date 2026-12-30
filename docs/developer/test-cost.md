@@ -9707,3 +9707,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `bastion` | two subtests of `TestR_BAS_015_R_BAS_026_RevocationByEveryFeedKind`, each with a Bastion of its own | 4.2 s each, most of it the start of two replicas and the poll | one npm package of a few bytes each | the shard of `bastion`: about 9 s |
 
 No client and no end-to-end case. With 25 formats nothing grows.
+
+## 525. What the record of whom the default endpoint answers adds (SRF-CONFIGSHAPEFEED-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastionmain` | eleven cases of the feed's table for `endpoint.access.changed`; `TestR_BAS_012_EveryKeyOfAnEndpointIsClassified`, `TestR_BAS_012_AnUnsetKeyIsTheDefaultWrittenOut` | under 0.01 s | literals | none |
+| Unit, `internal/app` | `TestR_BAS_012_TheStopIsRecordedAfterTheLastAnswer`, two cases, one of which waits for the bound of 500 ms | under 1 s | none | `unit` under 1 s |
+| Integration, `bastioniface` | `TestR_BAS_015_ANarrowedDefaultEndpointIsRecordedAtTheStartAndAtTheStop` | 0.6 s | rows alone | `integration` under 1 s |
+| Integration, `bastion` | `TestR_BAS_012_ANarrowedDefaultEndpointReachesABastion`: the world, one replica more, two Bastions of one replica | 6 s | three npm and two NuGet packages of a few bytes | the shard of `bastion`: about 6 s |
+
+No client and no end-to-end case. With 25 formats nothing grows.

@@ -225,6 +225,8 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.repository.signing_key.retired:Repository signing key retired`;
     case 'deb.upstream_signature_invalid':
       return $localize`:@@audit.action.deb.upstream_signature_invalid:Invalid signature of a Debian upstream`;
+    case 'endpoint.access.changed':
+      return $localize`:@@audit.action.endpoint.access.changed:Access of the default endpoint changed`;
     case 'endpoint.exposure.created':
       return $localize`:@@audit.action.endpoint.exposure.created:Exposure rule created`;
     case 'endpoint.exposure.deleted':

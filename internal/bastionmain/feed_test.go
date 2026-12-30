@@ -159,6 +159,20 @@ func TestR_BAS_015_TheMappingTableOfTheFeed(t *testing.T) {
 		{"R-BAS-057 the default endpoint's host_roots changed: every Bastion handshakes again for the binding and drops nothing", FeedEvent{
 			Action: audit.EventEndpointHostRootsChanged, Details: []byte(`{"endpoint":"default","before":{"mirror.example.com":"web/docker-hub"},"after":{"mirror.example.com":"web/docker-local"}}`),
 		}, []rawEntry{{kind: iface.FeedSettings}}},
+		{"R-BAS-012 the default endpoint narrowed: exposure from everything to its rules", FeedEvent{Action: audit.EventEndpointAccessChanged, Details: accessPair(narrowAccessBase, `"exposure":"rules"`)}, []rawEntry{{kind: iface.FeedGrants}}},
+		{"R-BAS-012 the default endpoint narrowed: no fetch from an upstream any more", FeedEvent{Action: audit.EventEndpointAccessChanged, Details: accessPair(narrowAccessBase, `"cacheFill":false`)}, []rawEntry{{kind: iface.FeedGrants}}},
+		{"R-BAS-012 the default endpoint narrowed: a token type gone while another came", FeedEvent{Action: audit.EventEndpointAccessChanged, Details: accessPair(narrowAccessBase, `"tokenTypes":["cit","lnk"]`)}, []rawEntry{{kind: iface.FeedGrants}}},
+		{"R-BAS-012 the default endpoint narrowed: no package route any more", FeedEvent{Action: audit.EventEndpointAccessChanged, Details: accessPair(narrowAccessBase, `"surface":["files"]`)}, []rawEntry{{kind: iface.FeedGrants}}},
+		{"R-BAS-012 the default endpoint narrowed: no token as a password any more", FeedEvent{Action: audit.EventEndpointAccessChanged, Details: accessPair(narrowAccessBase, `"basic":false`)}, []rawEntry{{kind: iface.FeedGrants}}},
+		{"R-BAS-012 the default endpoint narrowed: only tokens bound to it", FeedEvent{Action: audit.EventEndpointAccessChanged, Details: accessPair(narrowAccessBase, `"boundTokensOnly":true`)}, []rawEntry{{kind: iface.FeedGrants}}},
+		{"R-BAS-012 the default endpoint narrowed: registry tokens of a shorter life", FeedEvent{Action: audit.EventEndpointAccessChanged, Details: accessPair(narrowAccessBase, `"registryTokenSeconds":60`)}, []rawEntry{{kind: iface.FeedGrants}}},
+		{"R-BAS-012 the default endpoint narrowed: no request without a credential any more", FeedEvent{Action: audit.EventEndpointAccessChanged, Details: accessPair(narrowAccessBase, `"anonymous":false`)}, []rawEntry{{kind: iface.FeedSettings}}},
+		{"R-BAS-012 the default endpoint narrowed: no anonymous request and a token type gone", FeedEvent{Action: audit.EventEndpointAccessChanged, Details: accessPair(narrowAccessBase, `"anonymous":false,"tokenTypes":["sat"]`)}, []rawEntry{{kind: iface.FeedGrants}, {kind: iface.FeedSettings}}},
+		{"R-BAS-012 the default endpoint narrowed: a value that does not read counts as narrower in both", FeedEvent{Action: audit.EventEndpointAccessChanged, Details: accessPair(narrowAccessBase, `"exposure":7`)}, []rawEntry{{kind: iface.FeedGrants}, {kind: iface.FeedSettings}}},
+		{"R-BAS-012 the default endpoint widened in every member yields none", FeedEvent{
+			Action:  audit.EventEndpointAccessChanged,
+			Details: accessPair(`"exposure":"rules","cacheFill":false,"surface":[],"tokenTypes":["sat"],"boundTokensOnly":true,"anonymous":false,"basic":false,"registryTokenSeconds":60`, narrowAccessBase),
+		}, nil},
 		{"a lowered project level asks the handshake again and drops every answer", FeedEvent{
 			Action:  audit.EventProjectVisibilityChanged,
 			Details: []byte(`{"before":"public","after":"internal"}`),
@@ -444,4 +458,12 @@ func TestR_BAS_015_ACursorTheFeedCannotHaveWrittenIsRefused(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
+}
+
+// narrowAccessBase are the values of the default endpoint every row about a narrowing starts from.
+const narrowAccessBase = `"exposure":"all","cacheFill":true,"surface":["files","packages"],"tokenTypes":["cit","sat"],"boundTokensOnly":false,"anonymous":true,"basic":true,"registryTokenSeconds":300`
+
+// accessPair is the details of endpoint.access.changed: before, and after as before with the members of changed over it.
+func accessPair(before, changed string) []byte {
+	return []byte(`{"endpoint":"default","phase":"start","before":{` + before + `},"after":{` + before + `,` + changed + `}}`)
 }

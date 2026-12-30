@@ -112,6 +112,7 @@ export const REGISTERED_AUDIT_ACTIONS: readonly string[] = [
   'deb.coordinates.changed',
   'deb.package.deleted',
   'deb.upstream_signature_invalid',
+  'endpoint.access.changed',
   'endpoint.exposure.created',
   'endpoint.exposure.deleted',
   'endpoint.exposure.updated',

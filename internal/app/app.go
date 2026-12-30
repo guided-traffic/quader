@@ -553,6 +553,10 @@ func (a *App) bootstrap(ctx context.Context) error {
 
 	// A moved binding of a Bastion's host reaches the Bastions through the feed (R-BAS-057, Q-BAS-579).
 	a.recordBoundHosts(ctx)
+	// A narrowed default endpoint does too, before it answers and after the last answer of the old configuration (R-BAS-012).
+	if err := a.startEndpointAccess(ctx); err != nil {
+		return err
+	}
 
 	// Step 9: the client listener.
 	if a.sub.ClientListener {

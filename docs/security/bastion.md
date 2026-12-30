@@ -1230,7 +1230,7 @@ are counted under `reason="work_share"`, and revoking the token or disabling the
 Stage: the feed entries of the kinds `catalogue` and `settings` (R-BAS-015, R-BAS-093, R-BAS-101; Q-BAS-349). Subject: the times at which
 the main installation published into a public repository or changed a Bastion's configuration. Live for `settings` since phase 5b (since
 W-35's P9e also for a change of the installation's default form of a time, `system.time_format_changed`, since THEME-FU also for a change of its theme, `system.theme_changed`, and since LO-84 for a rollout
-that changed the default endpoint's `host_roots`, `endpoint.host_roots.changed`); dormant for `catalogue`, since
+that changed the default endpoint's `host_roots`, `endpoint.host_roots.changed`, or turned its `auth.anonymous` off, `endpoint.access.changed`); dormant for `catalogue`, since
 the main installation writes no entry of that kind (Q-BAS-378). An entry names no registration, so a Bastion reads the times of changes that concern other
 registrations, and from the catalogue entries the times of publishes into public repositories of any registration's catalogue. What makes it
 real: a holder of any Bastion token reading the feed. What holds: an entry carries no repository, package or registration, and the publish

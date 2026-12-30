@@ -77,6 +77,41 @@ func (q *Queries) BastionBoundHostsSet(ctx context.Context, value string) error 
 	return err
 }
 
+const bastionEndpointAccessEnsure = `-- name: BastionEndpointAccessEnsure :execrows
+INSERT INTO system_state (key, value) VALUES ('default_endpoint_access', $1::text::jsonb) ON CONFLICT (key) DO NOTHING
+`
+
+// The record of whom the default endpoint answers (R-BAS-012), created with the values of the first replica that starts; no row is
+// written when one exists. Two replicas that start together wait for each other here, as with the bound hosts.
+func (q *Queries) BastionEndpointAccessEnsure(ctx context.Context, value string) (int64, error) {
+	result, err := q.db.Exec(ctx, bastionEndpointAccessEnsure, value)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const bastionEndpointAccessLock = `-- name: BastionEndpointAccessLock :one
+SELECT value::text AS value FROM system_state WHERE key = 'default_endpoint_access' FOR UPDATE
+`
+
+// The values the database last recorded, locked for the comparison of a replica that starts or stops.
+func (q *Queries) BastionEndpointAccessLock(ctx context.Context) (string, error) {
+	row := q.db.QueryRow(ctx, bastionEndpointAccessLock)
+	var value string
+	err := row.Scan(&value)
+	return value, err
+}
+
+const bastionEndpointAccessSet = `-- name: BastionEndpointAccessSet :exec
+UPDATE system_state SET value = $1::text::jsonb, updated_at = now() WHERE key = 'default_endpoint_access'
+`
+
+func (q *Queries) BastionEndpointAccessSet(ctx context.Context, value string) error {
+	_, err := q.db.Exec(ctx, bastionEndpointAccessSet, value)
+	return err
+}
+
 const bastionFeedAhead = `-- name: BastionFeedAhead :many
 SELECT id::text AS id, occurred_at, action, COALESCE(actor_id::text, '')::text AS actor_id,
        COALESCE(resource_type, '')::text AS resource_type, COALESCE(resource_id, '')::text AS resource_id,

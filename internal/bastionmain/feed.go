@@ -56,6 +56,7 @@ func feedActions() []string {
 		audit.EventCIIssuerUpdated, audit.EventCIIssuerDisabled, audit.EventCIIssuerDeleted,
 		audit.EventCIMappingUpdated, audit.EventCIMappingDisabled, audit.EventCIMappingDeleted,
 		"endpoint.exposure.updated", "endpoint.exposure.deleted", audit.EventEndpointHostRootsChanged,
+		audit.EventEndpointAccessChanged,
 		audit.EventSettingsAuthChanged, audit.EventProjectVisibilityChanged, audit.EventUserExternalChanged, audit.EventGroupExternalChanged,
 		eventRepositoryMoved, eventProjectMemberRemoved, eventProjectMemberChanged,
 		audit.EventRepositoryDisabled, eventRepositoryDeleted, eventRepositoryUpdated, audit.EventRepositoryNarrowed, eventClaimsChanged,
@@ -255,6 +256,7 @@ var mappers = sync.OnceValue(func() map[string]mapper {
 		// The default endpoint's host_roots changed (R-BAS-057, Q-BAS-579): every Bastion handshakes again and learns the binding of its
 		// host; what it kept for a moved host's old repository serves only after a conditional request (Q-BAS-580).
 		audit.EventEndpointHostRootsChanged: mapSettings,
+		audit.EventEndpointAccessChanged:    mapEndpointAccess,
 		audit.EventProjectVisibilityChanged: mapVisibility,
 		audit.EventUserExternalChanged:      mapExternal,
 		audit.EventGroupExternalChanged:     mapGroupExternal,
@@ -393,6 +395,26 @@ func mapExposure(_ FeedEvent, d *detailsDoc, defaultEndpoint string) []rawEntry 
 		return nil
 	}
 	return grantsEntry()
+}
+
+// mapEndpointAccess: a rollout narrowed whom the default endpoint answers (R-BAS-012). The event stands for the start of a replica with
+// narrower values and for the stop of one with wider values, and both say the same: a permission answer given before may be wrong
+// (grants), the handshake's anonymousReads may be too (settings). A widening yields none; a pair that does not read yields both.
+func mapEndpointAccess(_ FeedEvent, d *detailsDoc, _ string) []rawEntry {
+	before, ok1 := parseEndpointAccess(d.Before)
+	after, ok2 := parseEndpointAccess(d.After)
+	grants, settings := true, true
+	if ok1 && ok2 {
+		grants, settings = narrowedAccess(before, after)
+	}
+	var out []rawEntry
+	if grants {
+		out = append(out, rawEntry{kind: iface.FeedGrants})
+	}
+	if settings {
+		out = append(out, rawEntry{kind: iface.FeedSettings})
+	}
+	return out
 }
 
 // mapSettings: the Bastion asks the handshake again (Q-BAS-150); no setting of settings.auth.changed narrows what a Bastion
