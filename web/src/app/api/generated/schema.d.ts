@@ -6177,7 +6177,8 @@ export interface paths {
          *     its include and exclude patterns leave out are visible here (R-GENERIC-007). Through a virtual
          *     repository the item is the serving member's (the local members in order, then the remote
          *     members' stored items; no upstream is asked), named by `resolvedFrom`; a member the caller may
-         *     not read is passed over.
+         *     not read is passed over. On an endpoint with exposure rules the answer names the addressed
+         *     repository in the member's place, without `resolvedFrom`, and carries no `upstreamUrl` (R-EP-018).
          */
         get: operations["getItem"];
         put?: never;
@@ -6229,7 +6230,8 @@ export interface paths {
          *     format's, `npm.` and so on), whose keys Quader writes and no client does; `fileKeys` names those that describe one file of a
          *     version and not the version, which a version's block of its lead file's properties leaves out. Through a virtual repository the answer is the
          *     properties of the item it serves, from the first member that holds the path and that the caller may read (the local members
-         *     in order, then the remote members' caches; no upstream is asked), named by `resolvedFrom`. Needs `read` on the path; a path the
+         *     in order, then the remote members' caches; no upstream is asked), named by `resolvedFrom`, except on an endpoint with
+         *     exposure rules (R-EP-018). Needs `read` on the path; a path the
          *     caller may not read answers `404`, like a missing one.
          */
         get: operations["getItemProperties"];
@@ -6551,8 +6553,8 @@ export interface paths {
          *     scanned, so a page can be shorter than `limit` while more entries follow: continue while
          *     `nextCursor` is not null. A virtual repository whose format's protocol is `/files/` lists the
          *     union of the same folder of each member the caller may read, a path once from the member that
-         *     would serve it, named by `resolvedFrom` (Q-STOR-719); any other virtual repository lists the
-         *     items it holds itself.
+         *     would serve it, named by `resolvedFrom` (Q-STOR-719), except on an endpoint with exposure
+         *     rules (R-EP-018); any other virtual repository lists the items it holds itself.
          */
         get: operations["listChildren"];
         put?: never;
@@ -8754,7 +8756,8 @@ export interface paths {
          *     `unreadableMembers`, unless the caller holds `repositories:read-config`, who gets it as the
          *     decision `no-read` and a count of 0; a member of the project `upstream` is named to every caller,
          *     as `upstream/<key>`, and a placeholder (one that is not switched on) carries `upstreamState`
-         *     (R-REPO-072). The decisions are `disabled`, `not_admitted`, `pinned-out`,
+         *     (R-REPO-072). On an endpoint with exposure rules every member counts there and `claimedBy` is empty,
+         *     unless the caller holds `repositories:read-config` (R-EP-018). The decisions are `disabled`, `not_admitted`, `pinned-out`,
          *     `claimed-elsewhere`, `refused-claimed`, `not-allowed` (the member's delivery rules refuse the path,
          *     whether its cache holds it or not), `no-read`, `no-cache-fill`, `hit`, `miss`, `negative`,
          *     `offline` and `circuit-open`. Needs `read` on the virtual repository (the gate of step 1);
@@ -10166,7 +10169,8 @@ export interface paths {
          *     SBOMs apart, the releases that cover a Debian package (R-SIG-030) and the origin of the upload (R-SIG-010). A virtual
          *     repository lists the signatures attached in every member the caller may read the version through, also in a member that
          *     holds only the signature, each naming the member in `repository`, and names the members that hold the version in `members`
-         *     (R-SIG-004, R-SIG-027). The trust of each signature is judged in the scope
+         *     (R-SIG-004, R-SIG-027); on an endpoint with exposure rules `members` is empty, each names the virtual repository, and Quader's
+         *     receipts are left out (R-EP-018, R-SIG-054). The trust of each signature is judged in the scope
          *     of the project of the listed repository; a repository of the project `upstream` is judged in the installation's scope
          *     (Q-SIG-26). `repository` (`<project>/<key>`) answers only that repository, `404` when it does not hold the version for the
          *     caller. The caller needs `read` on a repository that holds the version, or `content:metadata-read`; a version no such
@@ -10199,11 +10203,12 @@ export interface paths {
         };
         /**
          * The signatures of one stored file
-         * @description The answer of the version's signatures for one stored file of a local or remote repository (R-SIG-034): its badge, its
+         * @description The answer of the version's signatures for one stored file (R-SIG-034): its badge, its
          *     signatures and attestations, the releases that cover a Debian package and its origin, judged in the scope of the
          *     repository's project (Q-SIG-26). Decided as the item (R-STOR-016): `read` on the path; a path the caller may not read answers
-         *     `404`, as a missing one, a folder and a path of a virtual repository do. Every text a signature carries is text and is never
-         *     rendered as markup.
+         *     `404`, as a missing one and a folder do. Through a virtual repository it is the file of the member that serves it, named in
+         *     `repository`; on an endpoint with exposure rules the addressed repository is named, and Quader's receipt of a member's file
+         *     is left out (R-EP-018, R-SIG-054). Every text a signature carries is text and is never rendered as markup.
          */
         get: operations["getFileSignatures"];
         put?: never;
@@ -10898,6 +10903,8 @@ export interface paths {
          *     It verifies with `cosign verify-blob-attestation --bundle` (or, for an image, `cosign verify-attestation`) against the trusted
          *     root of `/api/v1/signing/trusted-root.json`. Served as a download `<file>.quader.sigstore.json`. Decided as the item (R-STOR-016):
          *     `read` on the path; a path the caller may not read answers `404`, as a missing one, a folder and a file Quader has not attested do.
+         *     On an endpoint with exposure rules a file that a member of a virtual repository holds answers as one Quader has not attested,
+         *     because the signed statement names the member (R-EP-018).
          *     An attestation of a retired identity is not served (R-SIG-048).
          */
         get: operations["getAttestation"];
@@ -12149,8 +12156,8 @@ export interface paths {
          *     carries (of a version of a local repository to an internal caller only, Q-NPM-1830). A local repository answers what it holds, a remote what it has cached; neither asks an upstream, so a version a remote has
          *     not cached answers `404`. A virtual repository answers from the member it would serve the version's tarball from among those
          *     that store it (local members before remote ones, each in member order, as the caller may read them and as the members' delivery
-         *     rules allow), and `repository` names that member, which may be a repository of the project `upstream` (R-REPO-071). Needs `read`
-         *     on the package; a repository the caller may not see answers `404` as an unknown one, and a version the caller may not read
+         *     rules allow), and `repository` names that member, which may be a repository of the project `upstream` (R-REPO-071), and on an
+         *     endpoint with exposure rules the addressed repository (R-EP-018). Needs `read` on the package; a repository the caller may not see answers `404` as an unknown one, and a version the caller may not read
          *     answers `404` as one that does not exist. A repository of another format answers `422 not_applicable`.
          */
         get: operations["getNpmVersion"];
@@ -12281,7 +12288,8 @@ export interface paths {
          * Find files by name, checksum or path across repositories
          * @description The file search (R-API-028): the files of every format that the repositories' Files pages list, across the repositories the
          *     caller may read, one row per stored copy. A file of a remote repository is found while it is cached. A virtual repository named
-         *     in `repository` stands for its members, each file decided as a read through it and shown under the member that holds it.
+         *     in `repository` stands for its members, each file decided as a read through it and shown under the member that holds it, on an
+         *     endpoint with exposure rules under the virtual repository, which `project`, `format` and `class` then read (R-EP-018).
          *
          *     A row is decided as the Files listing decides an entry: a repository the caller reads whole gives every file, one it reads in
          *     part the files it may list on the coordinate its format gives the path. A level that admits only artifact reads by path (an
@@ -46969,6 +46977,15 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            /** @description The virtual repository has no local deployment target (`no_deploy_target`). */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
@@ -47055,6 +47072,15 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            /** @description The virtual repository has no local deployment target (`no_deploy_target`). */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
@@ -47772,6 +47798,15 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            /** @description The virtual repository has no local deployment target (`no_deploy_target`). */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
@@ -47830,6 +47865,15 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["NotFound"];
+            /** @description The virtual repository has no local deployment target (`no_deploy_target`). */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];

@@ -173,6 +173,15 @@ type Subject struct {
 	Narrowed *Narrowing
 }
 
+// Shown is the repository an answer to the subject names where holder answered a read of addressed: the holder, and on an endpoint with
+// exposure rules the addressed repository, whoever asks (R-EP-018). The zero addressed name is a read of the holder itself.
+func (s Subject) Shown(addressed, holder qname.Repo) qname.Repo {
+	if s.ExposureRules && !addressed.IsZero() {
+		return addressed
+	}
+	return holder
+}
+
 // Narrowing is what the principal of a request lost while its write's body arrived: the groups it is no longer a member of, and
 // whether it became external (R-AUTH-044).
 type Narrowing struct {

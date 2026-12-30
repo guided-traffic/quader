@@ -146,6 +146,9 @@ func parsedSpec(spec []byte) (*Spec, error) {
 	return p.spec, p.err
 }
 
+// Document is the parsed document the answers are checked against; the caller only reads it.
+func (v *Validator) Document() *openapi3.T { return v.doc }
+
 // Check validates one answer: req is the request that was sent (method and URL
 // matter), status, header and body the answer. It returns the operationId of the
 // route and the first violation.

@@ -755,7 +755,8 @@ subject without a scope (`levelAdmits`), `internal` for `Subject.Internal()` wit
 level, and a wiki read refused where the artifacts read is allowed has the reason `deny.wiki`. The anonymous subject goes through the same
 steps: it holds no grant, so only a level reads for it, and through a virtual repository only when the repository and every member,
 recursively, are `public` (`Index.publicThroughout`, rule 6). `readShape` follows: a level that reads every package gives `ReadAll`
-(`public` also under a narrowing scope), an internal one under a narrowing scope `ReadRows`;
+(`public` also under a narrowing scope), an internal one under a narrowing scope `ReadRows`. On an endpoint with exposure rules
+`ReadScopeOn` answers `ReadNone` for a repository read through an addressed one no enabled rule is on (`exposesSome`), else `ReadRows`;
 `TestR_AUTHZ_035_AReadShapeAllNeverMeetsARefusedRead` and `TestR_BAS_012_ShapeAgreesWithTheDecisionPoint` hold the shape to the decision;
 `TestR_AUTHZ_035_WorkedRows` are the eight rows of the spec.
 

@@ -1523,7 +1523,8 @@ For a request to virtual repository V with descriptor d (R-REPO-003) by caller c
   `not-allowed` (a remote member's delivery rules refuse the path, whether its cache holds it or not, [remote-curation.md](remote-curation.md)
   R-CUR-004, [Q-REPO-2271](#q-repo-2271--a-remote-members-delivery-rules-answer-before-its-cache-is-read)),
   `hit`, `miss`, `negative`, `offline`, `circuit-open`). Members the caller cannot read appear only
-  as a count (`"unreadableMembers": 2`) unless the caller holds `repositories:read-config`.
+  as a count (`"unreadableMembers": 2`) unless the caller holds `repositories:read-config`; on an endpoint with exposure rules
+  every member counts there, unless the caller holds `repositories:read-config` ([endpoints.md](endpoints.md) R-EP-018).
   Permission: the gate of step 1. The members are listed in the order of the member list; the
   decision of a member that routing keeps is `hit` or `miss` for a local member and, for a remote
   member, `not-allowed` when its rules refuse the path, else `hit` when its cache holds the path, else `no-cache-fill` when the caller may not

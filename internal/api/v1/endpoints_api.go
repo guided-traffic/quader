@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/meta"
 )
@@ -44,6 +45,23 @@ type EndpointServices struct {
 	// Nil lists nothing: the check then answers "listed" with no versions and no tags
 	// (Q-EP-66).
 	Scoper authz.ReadScoper
+	// Ceiling is the exposure a request the API hands to a format is filtered with, as the dispatcher hands it (endpointFacts); nil
+	// exposes nothing on an endpoint with exposure rules.
+	Ceiling edge.Ceiling
+}
+
+// endpointFacts is what a format reads of the endpoint in a request the API builds for it: what the subject carries, and on an endpoint
+// with exposure rules what these expose of the addressed repository, from the index the request decides on (R-EP-018).
+func (s *Server) endpointFacts(ctx context.Context, acc *edge.Access, addressed qname.Repo) formats.EndpointFacts {
+	sub := acc.Subject
+	facts := formats.EndpointFacts{Name: sub.Endpoint, Rules: sub.ExposureRules, CacheFill: sub.CacheFill}
+	if sub.ExposureRules {
+		view, fingerprint := edge.ExposureOf(ctx, s.o.Endpoints.Ceiling, acc.Index(), sub.Endpoint, addressed)
+		if facts.ExposureFingerprint = fingerprint; view != nil {
+			facts.Exposure = view // a nil view stays a nil interface
+		}
+	}
+	return facts
 }
 
 func (s *Server) exposure() (*authz.ExposureService, error) {

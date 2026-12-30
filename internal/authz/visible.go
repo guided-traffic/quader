@@ -2,6 +2,7 @@ package authz
 
 import (
 	"context"
+	"slices"
 
 	"github.com/guided-traffic/quader/internal/qname"
 
@@ -20,7 +21,8 @@ type ReadShape int
 const (
 	// ReadNone: no package of the repository can be read. A repository the index
 	// does not know, a virtual repository (it holds no package rows; its content
-	// is decided on its members), and one the subject has no read grant on.
+	// is decided on its members), one the subject has no read grant on, and one read
+	// through an endpoint with exposure rules that has no enabled rule for it.
 	ReadNone ReadShape = iota
 	// ReadAll: every package and every version of the repository can be read. The
 	// subject holds an unrestricted read grant or content:bypass, the token scope
@@ -174,6 +176,11 @@ func (e *Engine) ReadScopeOn(_ context.Context, idx *Index, sub Subject, address
 			rs.shapes[k] = ReadNone
 			continue
 		}
+		if !fixedSubject(sub) && !e.exposesSome(idx, sub.Endpoint, addressed, k) {
+			// The ceiling refuses every row (R-EP-012); a fixed rule is decided before it.
+			rs.shapes[k] = ReadNone
+			continue
+		}
 		rs.shapes[k] = e.readShape(st, sub, idx.repo(k), allEndpoint)
 	}
 	return rs, nil
@@ -217,11 +224,26 @@ func (e *Engine) exposesEverything(endpoint string) bool {
 	return false
 }
 
+// exposesSome reports whether the ceiling of the endpoint may admit a read of the key through the addressed repository, the key itself for
+// none: false on an endpoint with exposure rules where no enabled rule is on the addressed repository. A ceiling of another kind may.
+func (e *Engine) exposesSome(idx *Index, endpoint string, addressed, key qname.Repo) bool {
+	ec, ok := e.o.Ceiling.(*ExposureCeiling)
+	if !ok || endpoint == "" || ec.Mode(endpoint) == ExposureModeAll {
+		return true
+	}
+	if addressed.IsZero() {
+		addressed = key
+	}
+	r, ee := idx.repo(addressed), idx.exposure[endpoint]
+	return r != nil && ee != nil && ec.exposure(r.Format).Exposable &&
+		slices.ContainsFunc(ee.byRepo[r.ID], func(rule *compiledRule) bool { return rule.enabled })
+}
+
 // readShape is the classification of one repository. It follows evaluate for a
 // package-level read: the grants of the subject's principal set, its project role,
 // content:bypass, the token scope and the ceiling. It never answers ReadAll where evaluate would
 // refuse some row, and never ReadNone where it would allow one. The gates of the nested virtual repositories a listing reaches the
-// repository through are no part of the repository: ReadScopeOn states them before it asks.
+// repository through, and an endpoint without a rule for it, are no part of the repository: ReadScopeOn states them before it asks.
 func (e *Engine) readShape(st *evalState, sub Subject, r *repoInfo, allEndpoint bool) ReadShape {
 	return e.readShapeOf(st, sub, r, allEndpoint, PartArtifacts)
 }

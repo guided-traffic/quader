@@ -116,15 +116,14 @@ useless elsewhere.
 
 ## Exposure rules
 
-In mode `rules` the rules cap every read there; they grant none.
+In mode `rules` they cap every read; they grant none.
 
 - **Everyone is bound**, administrators included.
 - **Hidden is missing:** unexposed content answers `404`, also at `/files/` and in the API, audited as `deny.exposure`.
-  [Explain access](../administer/permissions.md#explain-access) calls a hidden repository missing there; ask on an endpoint
-  without rules.
+  [Explain access](../administer/permissions.md#explain-access) calls it missing too; ask on an endpoint without rules.
 - **Read-only:** every write answers `403 endpoint_read_only`.
-- **Members stay hidden:** no header or error of a package protocol or `/files/` names a virtual repository's member or carries
-  `Cache-Status`; the log (`info`) names it.
+- **A virtual repository's members stay unnamed**, except in the configuration and in an OCI image's referrers, by Quader's
+  attestation, which the API withholds. No `Cache-Status`; the log (`info`) names them.
 - **Rules add up:** a rule names one repository and exposes what it admits; an exclude beats an include, a rule without patterns
   exposes everything. At most 1,000 per endpoint.
 - **Formats:** as below; any other serves nothing.

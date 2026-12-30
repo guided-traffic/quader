@@ -2771,7 +2771,8 @@ embed their children (R-STOR-017). Through a virtual repository the item of the 
 members in member order, then the remote members' stored items, as R-REPO-019's tiers (a) and (b) find a file, and no upstream is asked.
 A member the caller may not read, or whose patterns or the caller's path grants leave the path out, is passed over without a word
 (R-AUTHZ-017). The answer's `repository` and URLs are the member's, and `resolvedFrom` names it as `Quader-Resolved-From` does: its key,
-or `upstream/<key>` for a member of the project `upstream`. Built: `servingMember` of
+or `upstream/<key>` for a member of the project `upstream`; on an endpoint with exposure rules `repository` and the URLs are the
+addressed repository's (R-EP-018), without `resolvedFrom` and `upstreamUrl`. Built: `servingMember` of
 [properties.go](../../internal/files/properties.go) in `ItemInfo` of [children.go](../../internal/files/children.go); unit
 `TestR_STOR_016_TheItemThroughAVirtualRepositoryIsTheServingMembers`, integration
 `TestR_GENERIC_010_AGenericVirtualRepositoryOverMembersOfEveryFormat` (area `genericvirtual`). Permission: `read`. Errors: `400`
@@ -3362,7 +3363,8 @@ Acceptance criteria:
   answers `204`; `GET` returns `{"properties":{"stage":["qa"]}, …}`.
 - With `stage` and `targets` set, `GET "…/properties?path=tools/widget.bin&keys=stage&keys=targets"`
   returns both keys, and `keys=stage,targets` answers `422`.
-- Setting a property on a virtual repository path answers `422 not_applicable`; reading it there names the member in `resolvedFrom`.
+- Setting a property on a virtual repository path answers `422 not_applicable`; reading it there names the member in `resolvedFrom`,
+  except on an endpoint with exposure rules ([endpoints.md](endpoints.md) R-EP-018).
 - `{"npm.deprecated":"x"}` answers `422 reserved_property`; a recursive change over more items than the bound changes nothing.
 
 ### R-STOR-021 · Property sets

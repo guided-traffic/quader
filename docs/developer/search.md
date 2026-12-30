@@ -41,6 +41,10 @@ GET /api/v1/search/items?name=setup
   └─ fileHits → fileHit        package and version (SearchFileVersions, one read for the page), the repository's disabled, malware
 ```
 
+A hit read through a virtual repository carries it (`items.Hit.Addressed`). On an endpoint with exposure rules the row, its addresses and
+the filters `project`, `format` and `class` read that repository (`Subject.Shown`, [endpoints.md](endpoints.md)); the malware state and
+the label read the one that holds the file.
+
 | File | Responsibility |
 |---|---|
 | [search_items_api.go](../../internal/api/v1/search_items_api.go) | Parameters, checksums, globs, the scope of repositories, the rows of the answer, the suggestions' kind `file` |

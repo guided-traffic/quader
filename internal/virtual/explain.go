@@ -40,6 +40,7 @@ type Explanation struct {
 	Members    []MemberDecision `json:"members"`
 	// UnreadableMembers counts the members the caller cannot read; their keys appear only to a
 	// holder of repositories:read-config, who gets them as decisions `no-read` and a count of 0.
+	// On an endpoint with exposure rules it counts every member for a caller without that permission.
 	UnreadableMembers int `json:"unreadableMembers"`
 }
 
@@ -85,7 +86,9 @@ type MemberDecision struct {
 // and its key, like the keys of the repositories that hold a claim, only reaches a holder of
 // repositories:read-config. A member of the project upstream is the exception: its key is the same
 // in every installation, so it is named to every caller, as no-read when the caller cannot read it,
-// and a placeholder carries its state (R-REPO-019, R-REPO-072). The permission is the gate of step 1,
+// and a placeholder carries its state (R-REPO-019, R-REPO-072). On an endpoint with exposure rules
+// a caller without repositories:read-config is told of no member at all, one of upstream included:
+// every member counts in UnreadableMembers and none is decided (R-EP-018). The permission is the gate of step 1,
 // which the operation declares.
 func (r *Resolver) Explain(ctx context.Context, c Caller, v repository.Repository, d Descriptor) (Explanation, error) {
 	p, err := r.plan(ctx, c, v, d, true)
@@ -102,6 +105,10 @@ func (r *Resolver) Explain(ctx context.Context, c Caller, v repository.Repositor
 		ex.UnreadableMembers = p.Unreadable
 	}
 	ex.DecidedBy = r.decidedBy(ctx, c, p.Route.Decision, readConfig)
+	if c.Subject.ExposureRules && !readConfig {
+		ex.UnreadableMembers = len(v.Members())
+		return ex, nil
+	}
 	for _, m := range v.Members() {
 		line := MemberDecision{Key: repository.MemberRef(v.Name.Project, m.Name), Class: string(m.Class)}
 		if m.Placeholder() {
@@ -139,7 +146,9 @@ func (r *Resolver) decidedBy(ctx context.Context, c Caller, rd repository.RouteD
 		return &Decided{Pin: rd.Pattern}
 	case repository.DecidedByClaim:
 		claimedBy := rd.ClaimedBy
-		if !readConfig {
+		if c.Subject.ExposureRules && !readConfig {
+			claimedBy = nil // a claimant may be a member, which the endpoint names to nobody (R-EP-018)
+		} else if !readConfig {
 			claimedBy, _ = r.o.Decider.ReadableOn(ctx, c.Index, c.Subject, claimedBy)
 		}
 		return &Decided{Claim: rd.Pattern, ClaimedBy: slices.Clone(claimedBy)}

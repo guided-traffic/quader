@@ -16,7 +16,8 @@ import (
 
 // GetAttestation implements GET /api/v1/projects/{projectKey}/repositories/{repoKey}/attestation (signatures.md R-SIG-054, R-SIG-055):
 // the bundle of Quader's receipt attestation of a stored file, as a download <file>.quader.sigstore.json. The file is decided as the
-// item (R-STOR-016): a path the caller may not read answers 404, as a folder and a file without an attestation do.
+// item (R-STOR-016): a path the caller may not read answers 404, as a folder and a file without an attestation do. On an endpoint with
+// exposure rules a member's file read through the virtual repository answers as one without: the signed statement names the member (R-EP-018).
 func (s *Server) GetAttestation(w http.ResponseWriter, r *http.Request, projectKey gen.ProjectKey, repoKeyText gen.RepoKey, params gen.GetAttestationParams) {
 	ctx := r.Context()
 	repoKey := qname.Repo{Project: projectKey, Key: repoKeyText}
@@ -34,8 +35,8 @@ func (s *Server) GetAttestation(w http.ResponseWriter, r *http.Request, projectK
 		p, err = CheckItemPath(params.Path, PathOptions{})
 	}
 	var it items.Item
+	var c files.Caller
 	if err == nil {
-		var c files.Caller
 		if c, err = s.filesCaller(r, repoKey); err == nil {
 			it, err = svc.ItemInfo(ctx, c, repoKey, p)
 		}
@@ -45,8 +46,10 @@ func (s *Server) GetAttestation(w http.ResponseWriter, r *http.Request, projectK
 	}
 	var raw []byte
 	if err == nil {
-		var found bool
-		raw, found, err = sv.Attestations.Attestation(ctx, it.RepoID, it.Path)
+		found := c.Subject.Shown(repoKey, it.Repository) == it.Repository
+		if found {
+			raw, found, err = sv.Attestations.Attestation(ctx, it.RepoID, it.Path)
+		}
 		if err == nil && !found {
 			err = errs.E(errs.NotFound, errs.CodeNotFound, "Quader has not attested this file (yet).")
 		}

@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/textfold"
 )
 
@@ -97,6 +98,8 @@ type PropertyMatch struct {
 // Hit is a file a search found.
 type Hit struct {
 	ID, RepoID int64
+	// Addressed is the virtual repository the search read the file through, zero for one it read directly; files.Service.Search fills it.
+	Addressed  qname.Repo
 	Path, Name string
 	NameFold   string
 	Size       int64

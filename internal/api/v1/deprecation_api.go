@@ -147,7 +147,7 @@ func (s *Server) localPackageRequest(r *http.Request, key qname.Repo, route, rem
 	rq := &formats.Request{
 		Request: r.WithContext(ctx), Repo: &repo,
 		Route:   &formats.Route{Name: route, Method: r.Method, Action: authz.Deploy, Kind: formats.Admin},
-		Subject: acc.Subject, Index: acc.Index(), Endpoint: formats.EndpointFacts{Name: acc.Subject.Endpoint},
+		Subject: acc.Subject, Index: acc.Index(), Endpoint: s.endpointFacts(ctx, acc, key),
 		Host: host, Log: httpserver.Logger(ctx),
 	}
 	return rq, repo, nil

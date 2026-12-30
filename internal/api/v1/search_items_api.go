@@ -357,7 +357,7 @@ func (s *Server) fileSearchScope(ctx context.Context, fs fileSearch) (context.Co
 	}
 	sc := searchScope{topo: topo}
 	for addressed, ids := range groups {
-		ids = slices.DeleteFunc(slices.Clone(ids), func(id int64) bool { return !fs.keeps(topo, id) })
+		ids = slices.DeleteFunc(slices.Clone(ids), func(id int64) bool { return !fs.keeps(topo, id, topo.ID(acc.Subject.Shown(addressed, topo.Name(id)))) })
 		if len(ids) == 0 {
 			continue
 		}
@@ -383,11 +383,14 @@ func (s *Server) fileSearchScope(ctx context.Context, fs fileSearch) (context.Co
 	return ctx, acc, sc, nil
 }
 
-// keeps reports whether the filters project, format and class keep a physical repository.
-func (fs fileSearch) keeps(topo view.Topology, id int64) bool {
-	r, ok := topo.Repository(id)
+// keeps reports whether the filters project, format and class keep a physical repository. They read the repository its files are shown in:
+// itself, and the virtual repository a search on an endpoint with exposure rules reads it through, so that no filter tells what the row
+// does not (R-EP-018): a virtual repository is of neither class a filter names.
+func (fs fileSearch) keeps(topo view.Topology, id, shown int64) bool {
+	held, ok := topo.Repository(id)
+	r, known := topo.Repository(shown)
 	switch {
-	case !ok, r.Class == repository.Virtual:
+	case !ok, !known, held.Class == repository.Virtual:
 		return false
 	case fs.project != "" && r.Name.Project != fs.project:
 		return false
@@ -442,7 +445,8 @@ func (s *Server) searchItems(r *http.Request) (Page[gen.FileHit], error) {
 	return out, nil
 }
 
-// fileHits makes the rows of a page: the repository and format of each hit, its package and version (one statement for the page) and
+// fileHits makes the rows of a page: the repository and format of each hit, on an endpoint with exposure rules those of the virtual
+// repository the caller searched it through (R-EP-018), its package and version (one statement for the page) and
 // its malware member (R-MAL-039, one read for the page).
 func (s *Server) fileHits(ctx context.Context, svc *files.Service, sc searchScope, page []items.Hit, links edge.Links) ([]gen.FileHit, error) {
 	out := make([]gen.FileHit, len(page))
@@ -453,8 +457,14 @@ func (s *Server) fileHits(ctx context.Context, svc *files.Service, sc searchScop
 	if err != nil {
 		return nil, err
 	}
+	sub := SubjectFrom(ctx)
 	for i, h := range page {
 		repo, _ := sc.topo.Repository(h.RepoID)
+		if shown := sub.Shown(h.Addressed, repo.Name); shown != repo.Name {
+			disabled := repo.Disabled
+			repo, _ = sc.topo.Repository(sc.topo.ID(shown))
+			repo.Disabled = repo.Disabled || disabled
+		}
 		mt := s.o.ContentTypes.Served(h.Path, h.MediaType) // the type a raw download serves the file with (R-OPS-034)
 		out[i] = fileHit(repo, h, mt, versions, links)
 	}
@@ -468,7 +478,7 @@ func (s *Server) fileHits(ctx context.Context, svc *files.Service, sc searchScop
 	return out, s.hitsMalware(ctx, sc, page, out)
 }
 
-// fileHit is one row of the file search: the hit in the repository that holds it, whether that repository is disabled (it then answers
+// fileHit is one row of the file search: the hit in the repository the row names, whether that repository is disabled (it then answers
 // the row's addresses 404, Q-UI-2139), and the package and version of the file where versions names its version.
 func fileHit(repo repository.Repository, h items.Hit, mediaType string, versions map[int64]items.HitVersion, links edge.Links) gen.FileHit {
 	out := gen.FileHit{

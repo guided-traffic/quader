@@ -172,6 +172,24 @@ func (pathsExposure) Dimensions() formats.ExposureDimensions { return formats.Ex
 var fillEndpoints = fmt.Sprintf(`{"customers":{"listen":"127.0.0.1:0","base_url":"https://%s","surface":["packages"]},`+
 	`"partners":{"listen":"127.0.0.1:0","base_url":"https://%s","surface":["packages"],"cache_fill":true}}`, customersHost, partnersHost)
 
+// remoteSettings are the settings of a remote repository of the address, as a row of repositories holds them.
+func remoteSettings(t *testing.T, address string) string {
+	t.Helper()
+	settings, err := json.Marshal(map[string]any{"remote": repository.RemoteSettings{
+		URL: address, ExtraHosts: []repository.ExtraHost{}, AuthMode: repository.AuthNone, Headers: []repository.Header{},
+		OutboundProxy: repository.OutboundProxy{Mode: repository.ProxyDefault}, ConnectTimeoutMs: 10000, ReadTimeoutMs: 15000,
+		CacheFillAction: repository.FillRead,
+		Cache:           repository.RemoteCache{StoreArtifacts: true, MetadataTTLSeconds: 60, MetadataRefreshTimeoutSeconds: 60, NotFoundTTLSeconds: 1800},
+		Integrity:       repository.RemoteIntegrity{ChecksumPolicy: repository.ChecksumVerifyIfAvailable, BlockUnexpectedContentTypes: true, AllowedContentTypes: []string{}},
+		Availability:    repository.Availability{Mode: repository.AvailabilityOnline, FailureThreshold: 5, CircuitOpenSeconds: 300},
+		Limits:          repository.RemoteLimits{MaxConcurrentFetches: 8},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(settings)
+}
+
 // TestR_EP_019_TheCacheFillPolicyOfAnEndpoint: no request on an endpoint without cache_fill makes
 // quader contact an upstream and the refusal is counted; the same
 // request through default fills the cache, after which customers is served from it; an endpoint
@@ -183,19 +201,7 @@ func TestR_EP_019_TheCacheFillPolicyOfAnEndpoint(t *testing.T) {
 	for _, v := range []string{"1.0.0", "1.1.0"} {
 		up.Bytes("/"+file(v), []byte("left-pad "+v), "application/octet-stream")
 	}
-	settings, err := json.Marshal(map[string]any{"remote": repository.RemoteSettings{
-		URL: up.URL + "/", ExtraHosts: []repository.ExtraHost{}, AuthMode: repository.AuthNone, Headers: []repository.Header{},
-		OutboundProxy: repository.OutboundProxy{Mode: repository.ProxyDefault}, ConnectTimeoutMs: 10000, ReadTimeoutMs: 15000,
-		CacheFillAction: repository.FillRead,
-		Cache:           repository.RemoteCache{StoreArtifacts: true, MetadataTTLSeconds: 60, MetadataRefreshTimeoutSeconds: 60, NotFoundTTLSeconds: 1800},
-		Integrity:       repository.RemoteIntegrity{ChecksumPolicy: repository.ChecksumVerifyIfAvailable, BlockUnexpectedContentTypes: true, AllowedContentTypes: []string{}},
-		Availability:    repository.Availability{Mode: repository.AvailabilityOnline, FailureThreshold: 5, CircuitOpenSeconds: 300},
-		Limits:          repository.RemoteLimits{MaxConcurrentFetches: 8},
-	}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	e.stack.Repository("relay-remote", "remote", "relay", string(settings))
+	e.stack.Repository("relay-remote", "remote", "relay", remoteSettings(t, up.URL+"/"))
 	acme := testenv.Person{ID: e.acmeID, Kind: "service_account"}
 	e.stack.Policy("relay-read", []string{"read"}, []string{"relay-remote"}, acme)
 	acmeSAT := e.stack.Token(acme, scope.Scope{Inherit: true, Endpoints: []string{"customers", "partners"}})

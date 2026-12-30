@@ -59,9 +59,10 @@ func (s *Server) tellsUpstreamAddress(ctx context.Context, it items.Item) bool {
 	return ok && presetName(repo.Format, remote.URL) != ""
 }
 
-// audienceOf is what the caller is told of a stored item beyond the file: the address it was fetched from, and who uploaded it.
+// audienceOf is what the caller is told of a stored item beyond the file: the address it was fetched from, and who uploaded it. An
+// endpoint with exposure rules tells nobody the address, as it tells no cache state (R-EP-018, Q-EP-60): it names the upstream.
 func (s *Server) audienceOf(ctx context.Context, it items.Item) edge.ItemAudience {
-	return edge.ItemAudience{Address: s.tellsUpstreamAddress(ctx, it), Names: internalCaller(ctx)}
+	return edge.ItemAudience{Address: !SubjectFrom(ctx).ExposureRules && s.tellsUpstreamAddress(ctx, it), Names: internalCaller(ctx)}
 }
 
 // describeItem is the description of a stored item for the caller (storage.md R-STOR-016).

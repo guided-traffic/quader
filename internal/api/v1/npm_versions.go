@@ -29,7 +29,7 @@ func (s *Server) GetNpmVersion(w http.ResponseWriter, r *http.Request, projectKe
 		return
 	}
 	out := gen.NpmVersion{
-		Repository: got.Repo.String(), Name: got.Name, Version: version,
+		Repository: rq.Subject.Shown(rq.Repo.Name, got.Repo).String(), Name: got.Name, Version: version,
 		Integrity: got.Integrity, Shasum: got.Shasum, Sha256: got.SHA256, Size: got.Size, PublishedAt: got.PublishedAt,
 	}
 	if got.PublishedBy != "" {
@@ -70,7 +70,7 @@ func (s *Server) npmRequest(r *http.Request, key qname.Repo) (*formats.Request, 
 	return &formats.Request{
 		Request: r.WithContext(ctx), Repo: &repo,
 		Route:   &formats.Route{Name: "api.npm.version", Method: r.Method, Action: authz.Read, Kind: formats.Admin},
-		Subject: acc.Subject, Uploaders: internalCaller(ctx), Index: acc.Index(), Endpoint: formats.EndpointFacts{Name: acc.Subject.Endpoint},
+		Subject: acc.Subject, Uploaders: internalCaller(ctx), Index: acc.Index(), Endpoint: s.endpointFacts(ctx, acc, key),
 		Host: host, Log: httpserver.Logger(ctx),
 	}, nil
 }

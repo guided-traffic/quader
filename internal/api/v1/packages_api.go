@@ -1354,7 +1354,7 @@ func (s *Server) clientSetup(r *http.Request, ps PackageServices, repoKey qname.
 		if err != nil {
 			return gen.ClientSetup{}, err
 		}
-		snippets = append(snippets, verifySnippets(f, base, identity, setupInput{
+		snippets = append(snippets, verifySnippets(f, base, identity, !acc.Subject.ExposureRules || repo.Class != repository.Virtual, setupInput{
 			Client: p.Client, Credentials: creds, TokenEnvVar: ps.TokenEnvVar, Package: values["package"],
 			Data: formats.SetupData{ImagePrefix: imagePrefix(f, registry), Project: repoKey.Project, Key: repoKey.Key},
 		})...)

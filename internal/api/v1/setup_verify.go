@@ -82,14 +82,15 @@ func registrySigned(f formats.Format) bool {
 
 // verifySnippets are the client's snippets of the tab verify (R-SIG-055): npm.verify.signatures, npm's own check of the registry
 // signatures of what a project installed (Quader's of local packages beside the public registry's, Q-SIG-163), where the format's
-// clients read them and the client is npm; and <client>.verify.attestation where Quader attests the format's artifacts.
-func verifySnippets(f formats.Format, base, identity string, in setupInput) []snippet {
+// clients read them and the client is npm; and <client>.verify.attestation where Quader attests the format's artifacts and serves the
+// attestations through the repository (served), which it does not of a virtual one on an endpoint with exposure rules (R-SIG-054).
+func verifySnippets(f formats.Format, base, identity string, served bool, in setupInput) []snippet {
 	var out []snippet
 	if in.Client == npmAuditClient && registrySigned(f) {
 		const content = "npm audit signatures\n"
 		out = append(out, snippet{ID: in.Client + ".verify.signatures", Tab: "verify", Language: "shell", Content: content})
 	}
-	if attests(f) {
+	if served && attests(f) {
 		out = append(out, verifySnippet(base, identity, in))
 	}
 	return out

@@ -28,8 +28,9 @@ type SignatureCoveringDocument struct {
 // without one); the composition root binds it to formats.CapabilitiesFor(format).SignatureCoverage with the format's data port.
 type SignatureCoverage func(ctx context.Context, repoID int64, repo qname.Repo, format, class, path string, sha256 [32]byte) ([]SignatureCoveringDocument, error)
 
-// covering answers the covering documents of the subjects of one repository with their signatures there, in the scope of project.
-func (s *Server) covering(ctx context.Context, sv SignatureServices, repoID int64, repo qname.Repo, format, class, project string, ss sigSubjects) ([]gen.SignatureCovering, error) {
+// covering answers the covering documents of the subjects of one repository with their signatures there, in the scope of project; shown is
+// the repository the signatures name.
+func (s *Server) covering(ctx context.Context, sv SignatureServices, repoID int64, repo, shown qname.Repo, format, class, project string, ss sigSubjects) ([]gen.SignatureCovering, error) {
 	out := []gen.SignatureCovering{}
 	if sv.Coverage == nil {
 		return out, nil
@@ -48,7 +49,7 @@ func (s *Server) covering(ctx context.Context, sv SignatureServices, repoID int6
 				continue
 			}
 			seen[d.SHA256] = true
-			c, err := s.coveringEntry(ctx, sv, repoID, repo, project, d)
+			c, err := s.coveringEntry(ctx, sv, repoID, shown, project, d)
 			if err != nil {
 				return out, err
 			}
@@ -60,7 +61,7 @@ func (s *Server) covering(ctx context.Context, sv SignatureServices, repoID int6
 
 // coveringEntry is one covering document with the signatures attached to it in the repository. Its state reads the signatures as a
 // publisher's (a release's signature has the role registry, which never decides a version's badge, R-SIG-009).
-func (s *Server) coveringEntry(ctx context.Context, sv SignatureServices, repoID int64, repo qname.Repo, project string, d SignatureCoveringDocument) (gen.SignatureCovering, error) {
+func (s *Server) coveringEntry(ctx context.Context, sv SignatureServices, repoID int64, shown qname.Repo, project string, d SignatureCoveringDocument) (gen.SignatureCovering, error) {
 	c := gen.SignatureCovering{Release: d.Path, Suite: d.Name, Signatures: []gen.SignatureEntry{}, State: gen.SignatureBadgeState(signatures.BadgeNone)}
 	if !d.Date.IsZero() {
 		date := d.Date.UTC()
@@ -78,7 +79,7 @@ func (s *Server) coveringEntry(ctx context.Context, sv SignatureServices, repoID
 	c.State, c.UntrustedReason = gen.SignatureBadgeState(badge.State), untrustedReasonOf(badge)
 	var ss sigSubjects
 	ss.add(d.SHA256, d.Path, "")
-	sigs, atts := sigEntries(views, ss, func(int64) string { return repo.String() })
+	sigs, atts := sigEntries(views, ss, func(int64) string { return shown.String() })
 	c.Signatures = append(sigs, atts...)
 	return c, nil
 }

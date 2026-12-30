@@ -2483,7 +2483,8 @@ checksums, a format operation of the management API (`getNpmVersion`):
 - The digests and the size are the stored tarball's; `publishedBy` is the name the manifest's `_npmUser` carries, `null` for none
   and, for a version of a local repository, for a caller who is not internal ([Q-NPM-1830](#q-npm-1830--who-published-a-local-version-is-shown-only-to-people-of-the-company)).
 - A virtual repository answers from the member it would serve the tarball from among those that store it, and `repository` names
-  that member, which may be a repository of the project `upstream` (R-REPO-071).
+  that member, which may be a repository of the project `upstream` (R-REPO-071); on an endpoint with exposure rules it is the
+  addressed repository's name ([endpoints.md](../endpoints.md) R-EP-018).
 - A repository the caller may not see answers 404 as an unknown one, a version it may not read as one that does not exist; a
   repository of another format answers 422 `not_applicable`.
 

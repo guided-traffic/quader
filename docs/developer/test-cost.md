@@ -10823,3 +10823,17 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/files` | one case in `TestR_STOR_012_AFilesReadOfAVirtualRepositoryResolvesThroughItsMembers` | under 0.01 s | none, a store without bytes | none measurable |
 
 No integration case, no client. With 25 formats the same: the mode is the endpoint's.
+
+## 621. What the sweep of the API's reads through a virtual repository adds (SRF-MEMBERNAMESAPI-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, area `endpoints` | `TestR_EP_018_NoReadOfTheAPINamesAVirtualRepositorysMember`: 106 read operations about 3 files in 3 passes, 954 requests to one replica in process | about 8 s: 3.8 s the passes (1.6, 1.2 and 1.0 s), the rest the replica, the signing identity and the files | two npm tarballs of about 140 bytes, two files of 11 and 16 bytes, one of them from an upstream in the test's process | about 8 s for the leg of the area, nothing for the others |
+| Unit, `internal/api/v1` | `TestR_EP_018_AnAnswerOnAFileNamesTheAddressedRepository`, `TestR_EP_018_AVersionsSignaturesNameNoMember`, `TestR_EP_018_AFileSearchShowsTheAddressedRepository`, one case of the verify tab's test | 0.02 s together | none, a store without bytes | none measurable |
+| Unit, `internal/authz` | `TestR_EP_018_AnAnswerNamesTheHolderOrTheAddressedRepository`, `TestR_EP_018_ARepositoryWithoutARuleIsReadByNoListing` | under 0.01 s | none | none measurable |
+| Unit, `internal/virtual` | `TestR_EP_018_TheExplanationNamesNoMemberOnAnEndpointWithRules` | under 0.01 s | none | none measurable |
+
+No client. The sweep asks each operation of the API once per file and pass, so it grows with the operations and not with the formats: with
+25 formats it has the same two virtual repositories and, for each format, the requests of that format's own operations, about 3 ms each.

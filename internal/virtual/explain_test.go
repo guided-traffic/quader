@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/virtual"
 	vt "github.com/guided-traffic/quader/internal/virtual/virtualtest"
+	"github.com/guided-traffic/quader/internal/wellknown"
 )
 
 // explained returns the decisions by member key.
@@ -248,4 +249,31 @@ func mapsEqual(a, b map[string]string) bool {
 		}
 	}
 	return true
+}
+
+// TestR_EP_018_TheExplanationNamesNoMemberOnAnEndpointWithRules: a caller without repositories:read-config is told how many members the
+// virtual repository has, a member it reads and one of the project upstream among them, and no claimant; a holder of the permission is
+// told of each member as on every endpoint. Unit, milliseconds.
+func TestR_EP_018_TheExplanationNamesNoMemberOnAnEndpointWithRules(t *testing.T) {
+	w, _ := upstreamWorld(t, wellknown.StateActive, "internal")
+	w.router.Decision = repository.RouteDecision{Kind: repository.DecidedByClaim, Pattern: "@acme/*", ClaimedBy: []qname.Repo{qr("npm-local")}}
+	sub := erin
+	if ex, _ := explained(t, w, sub, metadataOf("@acme/util")); len(ex.Members) != 2 || len(ex.DecidedBy.ClaimedBy) != 1 {
+		t.Fatalf("without rules: %+v", ex)
+	}
+	sub.ExposureRules = true
+	ex, _ := explained(t, w, sub, metadataOf("@acme/util"))
+	if len(ex.Members) != 0 || ex.UnreadableMembers != 2 || ex.DecidedBy == nil || ex.DecidedBy.Claim != "@acme/*" || len(ex.DecidedBy.ClaimedBy) != 0 {
+		t.Errorf("with rules: %+v %+v", ex, ex.DecidedBy)
+	}
+
+	ops := subjectFor("user-ops")
+	ops.ExposureRules = true
+	w = newWorld(t, func(o *worldOpts) {
+		o.members = []repository.Repository{local, remote}
+		o.grants = append(grants(), vt.Grant{Principal: "user-ops", Role: "repository-admin"}, vt.Grant{Repos: []string{"npm-all"}, Principal: "user-ops", Actions: []string{"read"}})
+	})
+	if ex, got := explained(t, w, ops, metadataOf("p")); len(got) != 2 || ex.UnreadableMembers != 0 {
+		t.Errorf("a reader of the configuration: %+v", ex)
+	}
 }

@@ -1603,7 +1603,7 @@ members:
 | What | Reads the members | Member that holds only the signature |
 |---|---|---|
 | Referrers through the virtual repository (R-OCI-027) | the caller may use for the path | in the union |
-| The virtual repository's entry of the version | that hold the version, for its subjects; the caller may read the version's paths through, for the attachments | listed under its name; `members` names the holders |
+| The virtual repository's entry of the version | that hold the version, for its subjects; the caller may read the version's paths through, for the attachments | listed under its name; `members` names the holders (not on an endpoint with exposure rules, R-SIG-034) |
 | Its gate on the page (R-SIG-073) and at a pull (R-SIG-065) | the caller may read the path through | a trusted signature there passes the image |
 
 A caller who may read the virtual repository and not that member sees the signature nowhere, and the gate refuses the image for them
@@ -1940,6 +1940,9 @@ The operations, in `api/openapi.yaml` under the tag `signatures` ([Q-SIG-44](#q-
   as in the reports and a covering document
   ([Q-SIG-8370](#q-sig-8370--every-answer-with-the-badges-state-says-why-it-is-untrusted));
   absent for a folder and while `signatures.enabled` is false; the version list carries it per version for the badge.
+- **Through a virtual repository** the two reports name the member that holds the file or the signature; on an endpoint with exposure
+  rules the name is the addressed repository's ([endpoints.md](endpoints.md) R-EP-018), `members` is empty, and Quader's receipts are left
+  out (R-SIG-054).
   Stage 3 adds `refused` and `refusedReason` while a gate applies (R-SIG-073).
 - Every text a signature carries (a subject, a user ID, an identity, a predicate) is shown as text and never as markup.
 - **The format descriptor** of `GET /api/v1/formats` carries `signatureKinds` (`name`, `role`): the kinds of the format's declaration
@@ -3139,6 +3142,9 @@ Priority: **P1** · Covers: quader-only
   (`application/vnd.dev.sigstore.bundle.v0.3+json`, `Content-Disposition: attachment; filename="<file>.quader.sigstore.json"`), with the
   permission to read the item (R-STOR-016), and the version's and the file's pages offer **Download attestation**. Not a sibling file: it
   would stand in a generic repository's tree, could take a user's name and would be read as a publisher's signature by R-SIG-032.
+- **On an endpoint with exposure rules** the API does not serve the attestation of a file a member holds through the virtual repository: its
+  signed statement names the member ([endpoints.md](endpoints.md) R-EP-018). The answer is the 404 of a file Quader has not attested.
+  The referrer of an image a local member holds is listed through the virtual repository there as on any endpoint.
 - **npm:** not through npm's attestations endpoint and not in `dist.attestations` (Q-SIG-60); stage 1's serving of a local version's
   provenance (R-SIG-028) is unchanged.
 - **The Bastion** serves an attestation referrer like any manifest (R-SIG-033); the API route is not in its URL space.
@@ -3209,7 +3215,7 @@ In `api/openapi.yaml` under the tag `signatures`:
 - The client setup (R-API-030) gains the tab `verify` while an identity is current ([Q-SIG-71](#q-sig-71--the-client-setup-gains-a-tab-verify-while-an-identity-is-current)):
   `npm.verify.signatures` (`npm audit signatures`), and for every client of every format but `clamav` `<client>.verify.attestation` (the
   download of the trusted root and the cosign command of R-SIG-052, with the identity's first URI, the predicate type and, for a file, its
-  bundle's download).
+  bundle's download). A virtual repository on an endpoint with exposure rules has no `<client>.verify.attestation` (R-SIG-054).
 
 - **Built:** the rows of the identity (GET, the key, the certificate, the import, the discard, the removal, the retirement, the trusted root and the chain; [signing_api.go](../../internal/api/v1/signing_api.go)). Package 2: the signatures answers of R-SIG-034 list npm's registry signature of a local version with `source: "issued"` and `issuedBy` (`identity`, `subject`, `fingerprint`, and `state`, the identity's state now, so that a screen can tell a retired identity's signature that is no longer served), with `keyId` set to npm's keyid ([signatures_views.go](../../internal/api/v1/signatures_views.go)). Until the second half of the screens (R-SIG-056) gives it its own line, a version's tab **Signatures** lists such an entry as "Origin confirmed by registry" with its key, never as a publisher's signature and without a badge of its own (`entryBadgeState` answers none for `issuedBy`, Q-SIG-1; [signature-words.ts](../../web/src/app/views/signatures/signature-words.ts)); its sentence still reads that no trust anchor knows the signer. Package 3: the attestation's route ([attestation_api.go](../../internal/api/v1/attestation_api.go)); the client setup's tab `verify` with `npm.verify.signatures` for npm's client (Q-SIG-163) and `<client>.verify.attestation` for every client of a format that attests something ([setup_verify.go](../../internal/api/v1/setup_verify.go), [Q-SIG-188](#q-sig-188--the-tab-verify-is-one-snippet-per-client-written-by-the-core)); the answers of R-SIG-034 list Quader's attestation through the same `issuedBy` mechanism, as an attestation with `source: "issued"`, its signer (`identity`, `subject`, `issuer`) and its predicate type, without a badge of its own. The second half of package 4: a receipt's entry carries the decoded predicate in `attestation` (`receivedAt`, `issuedAt`, `origin` in the shape of R-SIG-010's origin with a pipeline's claims through the same allowlist, `signatures` with their integrity states and `signaturesOmitted`, `malware` with its state, database, dates and release, `vulnerabilities` with the evaluation, grade, open findings per severity and the data's date), read from the bundle the store keeps by `statement.Read` within the statement's bounds and left out for a bundle that does not decode ([Q-SIG-234](#q-sig-234--the-predicate-is-decoded-from-the-stored-bundle-when-the-answer-is-read)), and where the job serves it in `servedAs` (`referrer`, `api`) with `servedReason` (`hides_signature`, `no_referrers_api`) for an image served through the API ([Q-SIG-233](#q-sig-233--servedas-is-a-word-and-the-reason-a-member-beside-it)); `SignatureViews` reads both from `signing_attestations` (00105) for an issued signature alone ([signatures_receipt.go](../../internal/api/v1/signatures_receipt.go)). `issuedBy` is the same for both kinds. **With this, the API of stage 2 is whole.**
 

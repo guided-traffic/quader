@@ -145,8 +145,13 @@ func (a *App) credentialRefused(rt *endpointRuntime) func(*http.Request, auth.Re
 
 // endpointServices are the services of the endpoint operations.
 func (a *App) endpointServices() v1.EndpointServices {
-	return v1.EndpointServices{
+	ex := part[exposureArea](a.parts)
+	out := v1.EndpointServices{
 		Endpoints: a.cfg.Server.ResolveEndpoints(), RateLimits: a.cfg.Server.EndpointRateLimits,
-		Exposure: part[exposureArea](a.parts).rules, Authorizer: a.decider(), Scoper: a.readScoper(),
+		Exposure: ex.rules, Authorizer: a.decider(), Scoper: a.readScoper(),
 	}
+	if ex.ceiling != nil {
+		out.Ceiling = ex.ceiling // a nil ceiling stays a nil interface
+	}
+	return out
 }

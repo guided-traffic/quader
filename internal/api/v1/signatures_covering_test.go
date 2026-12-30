@@ -35,7 +35,7 @@ func TestR_SIG_030_TheCoveringReleasesOfAPackageAreListedWithTheirSignatures(t *
 	ss.add(deb, "pool/main/h/hello/hello_1.0_amd64.deb", "")
 	ss.add([32]byte{1}, "", "") // a subject without a path (an OCI platform) asks nothing
 	repo := qname.Repo{Project: "upstream", Key: "debian"}
-	got, err := (&Server{}).covering(context.Background(), sv, 3, repo, "deb", "remote", "", ss)
+	got, err := (&Server{}).covering(context.Background(), sv, 3, repo, repo, "deb", "remote", "", ss)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +47,7 @@ func TestR_SIG_030_TheCoveringReleasesOfAPackageAreListedWithTheirSignatures(t *
 		t.Fatalf("covering %+v", c)
 	}
 	sv.Coverage = nil
-	if got, err := (&Server{}).covering(context.Background(), sv, 3, repo, "deb", "remote", "", ss); err != nil || len(got) != 0 {
+	if got, err := (&Server{}).covering(context.Background(), sv, 3, repo, repo, "deb", "remote", "", ss); err != nil || len(got) != 0 {
 		t.Fatalf("without coverage: %+v %v", got, err)
 	}
 }

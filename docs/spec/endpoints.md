@@ -1623,6 +1623,10 @@ type ExposureView interface {
 The files address holds to the same: a member's refusal or failure is worded as the addressed repository's, and an entry of a
   merged folder carries no `resolvedFrom`. npm's search links every hit's page in the addressed repository's project and orders hits
   of equal score by name ([formats/npm.md](formats/npm.md) Q-NPM-116, Q-NPM-100).
+  The management API holds to the same: an operation on content names the addressed repository to every caller, administrators included,
+  in its members, its URLs and its problems. The members of a virtual repository are its configuration (R-REPO-010) and are shown to its
+  readers by the operations on the configuration alone
+  ([Q-EP-44200](#q-ep-44200--the-management-api-names-the-addressed-repository-by-the-subject-and-one-test-holds-every-operation-to-it)).
 - **No cache state.** On an endpoint with `exposure: rules` no answer of a format route carries
   `Cache-Status` ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-047), whoever set it:
   the format, the remote or the virtual engine, or the headers of an error
@@ -3710,6 +3714,46 @@ shown lists is at hand, the document states none and no `Last-Modified` is sent.
 
 **Applied in the spec:** R-EP-018, H-60; [formats/conda.md](formats/conda.md) R-CONDA-006, R-CONDA-010, R-CONDA-015, R-CONDA-017,
 Q-CONDA-37, Q-CONDA-47, Q-CONDA-60750; [formats/cran.md](formats/cran.md) R-CRAN-005, R-CRAN-008, Q-CRAN-21610.
+
+### Q-EP-44200 · The management API names the addressed repository by the subject, and one test holds every operation to it
+
+Status: **Decided by the development agent on 2026-12-30** (package SRF-MEMBERNAMESAPI-1) — selected from the options below; it stands
+until the owner objects. **Built:** `Subject.ExposureRules` and `Subject.Shown` of [authz.go](../../internal/authz/authz.go), filled by
+`edge.SubjectFrom` ([subject.go](../../internal/api/edge/subject.go)); `endpointFacts` of
+[endpoints_api.go](../../internal/api/v1/endpoints_api.go); the answers of the items, the search, the signatures, the attestation, npm's lookup and the
+resolution. Tests: `TestR_EP_018_NoReadOfTheAPINamesAVirtualRepositorysMember` (integration, area `endpoints`),
+`TestR_EP_018_AnAnswerOnAFileNamesTheAddressedRepository`, `TestR_EP_018_AVersionsSignaturesNameNoMember`,
+`TestR_EP_018_AFileSearchShowsTheAddressedRepository`, `TestR_EP_018_TheExplanationNamesNoMemberOnAnEndpointWithRules` (unit).
+
+Context: `formats.ServeRoute` words the errors of a format's route in one place. The management API has no such place for the body of an
+answer: a member's name stands there as a value among values, in an address or in a signed statement. After a read through a virtual
+repository an operation also needs the member's true name, to read more of the item and to decide on it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A mark at every operation of the API document that says whether it names a member | Read beside the operation | A line at every operation; it states what its author believes, not what the operation answers |
+| (b) A type for the member's name that no answer can write out | Holds at build time | The operations that read and decide by the member need the name, so it stays in reach |
+| (c) One place that replaces or refuses a member's name in the finished answer | Holds for every operation | A name is a string: a repository's key may be any other word of the answer; a signed statement cannot be changed |
+| (d) The endpoints with rules serve no management API | Nothing to hold | The web interface and the build tools' lookups end there |
+| **(e) The subject of a request carries the endpoint's mode and says which name an answer uses; one test asks every read operation of the document that takes a repository (chosen)** | No entry point can leave the mode out, because none sets it; the test finds the operations by their answers, a new one too | A state the test does not build is not asked ([H-5269](../security/endpoints-and-exposure.md#h-5269--an-operation-that-names-a-member-in-a-state-no-test-builds-is-not-found)) |
+
+**Choice:** (e).
+
+| What | On an endpoint with exposure rules |
+|---|---|
+| An operation on content | names the addressed repository to every caller, administrators included: nothing can be done to the member there |
+| An operation on the configuration | shows the members to who may read it (R-REPO-010) |
+| The upstream's address of a file | is told to nobody, by the reason of Q-EP-60: it would tell that the repository proxies an upstream |
+| A search | shows, links and filters a hit as the addressed repository's; two members' files at one path stay two hits |
+| The resolution | counts every member in `unreadableMembers` and names no claimant, except to who may read the configuration |
+| Quader's attestation of a member's file | is not served by the API through the virtual repository, because its signed statement names the member; a rule on the member itself serves it there. The referrers of an OCI virtual repository list it ([H-5271](../security/endpoints-and-exposure.md#h-5271--the-referrers-of-an-image-a-member-holds-list-quaders-attestation-which-names-the-member)) |
+| A repository no enabled rule is on | is read by no listing, so no count or coverage of an answer holds it |
+
+An endpoint in mode `all` answers as before.
+
+**Applied in the spec:** R-EP-018; [storage.md](storage.md) R-STOR-016, R-STOR-020; [api-and-ui.md](api-and-ui.md) R-API-028;
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-019; [signatures.md](signatures.md) R-SIG-034, R-SIG-054, R-SIG-055;
+[formats/npm.md](formats/npm.md) R-NPM-039.
 
 ## What this does not cover
 

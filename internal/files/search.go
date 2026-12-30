@@ -49,9 +49,13 @@ func (s *Service) Search(ctx context.Context, c Caller, repos []SearchRepo, sq i
 	if len(sq.Repos) == 0 {
 		return items.SearchPage{Hits: []items.Hit{}}, nil
 	}
-	return s.items.Search(ctx, sq, func(ctx context.Context, hits []items.Hit) ([]bool, error) {
+	page, err := s.items.Search(ctx, sq, func(ctx context.Context, hits []items.Hit) ([]bool, error) {
 		return s.visibleHits(ctx, c, byID, hits)
 	})
+	for i, h := range page.Hits {
+		page.Hits[i].Addressed = byID[h.RepoID].Addressed
+	}
+	return page, err
 }
 
 // searched is a repository a search reads with what is kept from the caller in it.

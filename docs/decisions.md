@@ -21264,10 +21264,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-EP
 
-78 questions on [spec/endpoints.md](spec/endpoints.md).
+79 questions on [spec/endpoints.md](spec/endpoints.md).
 
 <details>
-<summary>Q-EP: 78 questions</summary>
+<summary>Q-EP: 79 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21349,6 +21349,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-EP-18010](spec/endpoints.md#q-ep-18010--scim-is-a-route-family-of-its-own) | SCIM is a route family of its own | Decided by the development agent on 2026-12-27 | (a) A family `scim` beside `ci_exchange`. | — |
 | [Q-EP-25990](spec/endpoints.md#q-ep-25990--an-upload-is-offered-only-on-a-host-that-takes-it-and-the-page-names-the-host-that-does) | An upload is offered only on a host that takes it, and the page names the host that does | Decided by the development agent on 2026-12-28 (GAP-71b) | (a) `GET /api/v1/formats` says per format whether this endpoint takes its publish and which hosts do; the page shows the button or one sentence | — |
 | [Q-EP-34700](spec/endpoints.md#q-ep-34700--a-validator-follows-what-the-caller-is-shown-or-the-state-of-its-source-by-where-the-document-is-made) | A validator follows what the caller is shown, or the state of its source, by where the document is made | Decided by the development agent on 2026-12-30 | (a). | — |
+| [Q-EP-44200](spec/endpoints.md#q-ep-44200--the-management-api-names-the-addressed-repository-by-the-subject-and-one-test-holds-every-operation-to-it) | The management API names the addressed repository by the subject, and one test holds every operation to it | Decided by the development agent on 2026-12-30 | (e). | — |
 
 </details>
 

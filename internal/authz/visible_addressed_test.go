@@ -150,3 +150,32 @@ func TestR_AUTHZ_009_AReadScopeThroughAVirtualRepositoryAgreesWithTheDecisionPoi
 		t.Fatal("nothing was checked")
 	}
 }
+
+// TestR_EP_018_AnAnswerNamesTheHolderOrTheAddressedRepository: the name an answer uses for a repository a read was served from. Unit,
+// microseconds.
+func TestR_EP_018_AnAnswerNamesTheHolderOrTheAddressedRepository(t *testing.T) {
+	front, holder := qr("npm-v"), qr("npm-a")
+	for _, c := range []struct {
+		rules           bool
+		addressed, want qname.Repo
+	}{{false, front, holder}, {true, front, front}, {true, holder, holder}, {true, qname.Repo{}, holder}, {false, qname.Repo{}, holder}} {
+		if got := (Subject{ExposureRules: c.rules}).Shown(c.addressed, holder); got != c.want {
+			t.Errorf("rules %v, addressed %q: %s, want %s", c.rules, c.addressed, got, c.want)
+		}
+	}
+}
+
+// TestR_EP_018_ARepositoryWithoutARuleIsReadByNoListing: on an endpoint with exposure rules a listing reads nothing of a repository that
+// no enabled rule is on, so no answer counts it among what its caller reads: a member on its own, and a
+// repository whose one rule is disabled. Unit, microseconds.
+func TestR_EP_018_ARepositoryWithoutARuleIsReadByNoListing(t *testing.T) {
+	f := addressedFixture()
+	f.exposure(ruleDef{endpoint: "customers", name: "off", repo: "npm-b", disabled: true})
+	e := newTestEngine(t, f, func(o *Options) { o.Ceiling = exposureCeiling() })
+	onRules, onAll := scopeOn(t, e, onEP(botSub, "customers"), "", "npm-a", "npm-b"), scopeOn(t, e, onEP(botSub, "default"), "", "npm-a", "npm-b")
+	for _, repo := range []string{"npm-a", "npm-b"} {
+		if onRules.Shape(qr(repo)) != ReadNone || onAll.Shape(qr(repo)) != ReadAll {
+			t.Errorf("%s: %s with rules and %s without", repo, onRules.Shape(qr(repo)), onAll.Shape(qr(repo)))
+		}
+	}
+}

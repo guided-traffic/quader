@@ -92,14 +92,19 @@ func (s *Server) GetItem(w http.ResponseWriter, r *http.Request, projectKey, rep
 		path, err = itemPath(params.Path)
 	}
 	var it items.Item
+	var c files.Caller
 	if err == nil {
-		var c files.Caller
 		if c, err = s.filesCaller(r, repoKey); err == nil {
 			it, err = svc.ItemInfo(r.Context(), c, repoKey, path)
 		}
 	}
-	view := s.describeItem(r.Context(), it, s.links(r))
-	if err == nil && it.Repository != repoKey {
+	// The item as the answer names it (R-EP-018); what the answer reads of it asks for the repository that holds it.
+	shown := it
+	if err == nil {
+		shown.Repository = c.Subject.Shown(repoKey, it.Repository)
+	}
+	view := s.describeItem(r.Context(), shown, s.links(r))
+	if err == nil && shown.Repository != repoKey {
 		// The item of the member a read through the virtual repository is served from (R-STOR-016), named as the member list names it.
 		from := repository.MemberRef(repoKey.Project, it.Repository)
 		view.ResolvedFrom = &from
@@ -127,6 +132,7 @@ func (s *Server) GetItem(w http.ResponseWriter, r *http.Request, projectKey, rep
 	if err == nil {
 		// A cleanup rule's mark of the file or of its version (storage.md Q-STOR-798, Q-STOR-803).
 		out.Cleanup, err = itemCleanup(r.Context(), s.itemMarksOf(), it)
+		markShown(out.Cleanup, c.Subject, repoKey)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -263,6 +269,9 @@ func (s *Server) ListChildren(w http.ResponseWriter, r *http.Request, projectKey
 	reps, err := s.childrenMalware(r.Context(), repoKey, page.Items)
 	if err == nil {
 		err = childrenCleanup(r.Context(), s.itemMarksOf(), reps)
+		for _, c := range reps {
+			markShown(c.Cleanup, caller.Subject, repoKey)
+		}
 	}
 	if err == nil {
 		err = s.childrenLabels(r.Context(), repoKey, cq.Path, reps)

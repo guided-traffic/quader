@@ -387,7 +387,7 @@ func TestR_SIG_034_TheMemberSignatures(t *testing.T) {
 		}
 	})
 	t.Run("R-SIG-034 the file's answer reads the file's subject and the registry signature of its npm version", func(t *testing.T) {
-		out, err := on.fileSignatureReport(internalContext(), on.o.Signatures, local, items.Item{ID: 71, Kind: items.KindFile, Digest: tgz, Path: "ui/-/ui-1.0.0.tgz", CreatedBy: "user:alice", CreatedAt: sigT0()})
+		out, err := on.fileSignatureReport(internalContext(), on.o.Signatures, local, items.Item{ID: 71, Repository: local, Kind: items.KindFile, Digest: tgz, Path: "ui/-/ui-1.0.0.tgz", CreatedBy: "user:alice", CreatedAt: sigT0()})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -415,7 +415,7 @@ func TestR_SIG_034_EveryAnswerWithTheBadgesStateSaysWhyItIsUntrusted(t *testing.
 		}}
 		s, ctx := &Server{o: Options{Signatures: sv}}, context.Background()
 		local := qname.Repo{Project: "web", Key: "npm-local"}
-		file := items.Item{ID: 71, Kind: items.KindFile, Digest: tgz, Path: "ui/-/ui-1.0.0.tgz", CreatedAt: sigT0()}
+		file := items.Item{ID: 71, Repository: local, Kind: items.KindFile, Digest: tgz, Path: "ui/-/ui-1.0.0.tgz", CreatedAt: sigT0()}
 
 		member, err := s.signatureMember(ctx, local, file)
 		version := versionOf("https://quader.example.com", in.detail)

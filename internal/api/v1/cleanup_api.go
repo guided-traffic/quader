@@ -1074,6 +1074,14 @@ func scheduledDeletion(marks []cleanup.UnitMark) *gen.ScheduledDeletion {
 	return out
 }
 
+// markShown names the repository of a mark that a read of the addressed repository answered as the caller is told it: a virtual
+// repository's member not on an endpoint with exposure rules (R-EP-018).
+func markShown(d *gen.ScheduledDeletion, sub authz.Subject, addressed qname.Repo) {
+	if d != nil && sub.ExposureRules {
+		d.Repository = addressed.String()
+	}
+}
+
 // earliestMark is the mark of a repository's rows that is deleted first (storage.md Q-STOR-798): of their first marks, the earliest
 // time, one the button executes after every timed one, the earlier mark between equals.
 func earliestMark(ids []int64, marks map[int64][]cleanup.UnitMark) []cleanup.UnitMark {

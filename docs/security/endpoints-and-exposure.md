@@ -148,7 +148,13 @@ same rules (R-EP-018, [developer/endpoints.md](../developer/endpoints.md#package
   repository's, whichever format or engine returned it, and removes `Quader-Resolved-From` (Q-EP-56; H-294). The files address words its
   own (`errs.AsAddressed`), and a merged folder's entries carry no `resolvedFrom`. An answer there names in an error the repository the
   caller addressed and no other; the replica's log holds at level `info` the sentence that was replaced, which names the member
-  where the member's own sentence did.
+  where the member's own sentence did. The management API names the addressed repository too, except in the operations on a
+  repository's configuration, for its readers. The endpoint's mode travels with the subject of a request, so the files service, the
+  resolution and a format word a member's answer as the addressed repository's whoever calls them. The API does not serve Quader's
+  attestation of a member's file there through the virtual repository (R-SIG-054); the referrers of an OCI virtual repository still list
+  it ([H-5271](#h-5271--the-referrers-of-an-image-a-member-holds-list-quaders-attestation-which-names-the-member)). One test asks every
+  read operation of the API that takes a repository, through an endpoint with rules and through one without
+  (`TestR_EP_018_NoReadOfTheAPINamesAVirtualRepositorysMember`, [H-5269](#h-5269--an-operation-that-names-a-member-in-a-state-no-test-builds-is-not-found)).
 - **Cache state.** On an endpoint with rules no answer of a format route carries `Cache-Status`: `formats.ServeRoute` removes it
   when the status line goes out, whoever set it, the npm handlers, the remote engine, the virtual merge or the headers of an error
   ([serve.go](../../internal/formats/serve.go), Q-EP-60). It would tell that the repository proxies an upstream, when an item was
@@ -327,3 +333,35 @@ Without an `endpoint` in the question, or with another one, a signed-in caller o
 
 Subject: metadata the same credential reads on an endpoint without rules; no content and no version number. What makes it real: a
 leaked credential that reaches only the endpoint with rules.
+
+### H-5269 · An operation that names a member in a state no test builds is not found
+
+Stage: the answers of the management API on an endpoint with exposure rules, to who reads a virtual repository and not its configuration.
+
+Live where such an endpoint serves the API. No answer names a member; these tell of one:
+
+| Answer | Tells |
+|---|---|
+| `unreadableMembers` of the resolution | how many members the repository has |
+| `decidedBy` of the resolution | the pattern of the claim or the pin rule that decided, without a claimant |
+| The file search | two hits at one path where two members hold it; `disabled` where the member that holds the file is disabled |
+| `origin.kind` of the two signature reports | `fetched`: the file came from an upstream, as [H-294](#h-294--the-code-of-a-members-failure-tells-that-the-addressed-repository-reaches-an-upstream) tells by a code |
+| `cleanup.rule` of a file's or a folder's entry | the key of a cleanup rule of the member that holds it |
+
+Subject: counts, a pattern and states; no name, no upstream host, no content.
+
+Dormant: an operation that names a member only in a state the test does not build is not found by it. The test stops a merge; nothing
+checks an answer's body when it is sent. What makes it real: such an operation, or a member that only one format's operation answers, for
+which the test has no repository.
+
+### H-5271 · The referrers of an image a member holds list Quader's attestation, which names the member
+
+Stage: the referrers of an OCI virtual repository on an endpoint with exposure rules (R-OCI-027, R-SIG-054).
+
+Live where such an endpoint serves `packages`, a rule exposes the virtual repository and the image, a local member without a rule of its
+own holds the image, and Quader attests. The attestation is listed among the image's referrers as on any endpoint, and its signed
+statement names the repository that holds the image. Subject: the project, the key, the format and the class of that member; no upstream,
+since Quader writes a referrer into a local repository alone
+([H-1215](artifact-signatures.md#h-1215--a-remotes-and-a-virtuals-images-carry-quaders-attestation-only-through-the-api)), and no content
+the reader may not read. What would close it: the referrer listed there only where a rule exposes the member itself, as the API serves it.
+What makes it real: a deployment whose consumers must not know a virtual repository's members, and an image with Quader's attestation.

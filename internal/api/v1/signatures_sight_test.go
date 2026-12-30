@@ -78,7 +78,7 @@ func TestR_SIG_073_TheAcceptedAnchorsFollowTheConfigurationsView(t *testing.T) {
 	report := func(t *testing.T, s *Server, st SignatureStore, repos packagesReader) (gate map[string]any, raw string) {
 		t.Helper()
 		out, err := s.fileSignatureReport(t.Context(), SignatureServices{Store: st, Enabled: true, Repos: repos, Gate: sgate.New(sgate.Options{Store: refusingGate{}, Enabled: true})},
-			name, items.Item{ID: 71, Kind: items.KindFile, Digest: [32]byte{0xaa}, Path: "a.bin", CreatedBy: "user:alice", CreatedAt: sigT0()})
+			name, items.Item{ID: 71, Repository: name, Kind: items.KindFile, Digest: [32]byte{0xaa}, Path: "a.bin", CreatedBy: "user:alice", CreatedAt: sigT0()})
 		if err != nil {
 			t.Fatal(err)
 		}

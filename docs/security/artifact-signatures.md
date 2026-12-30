@@ -654,7 +654,9 @@ a remote. Live since package 3 of stage 2. Quader writes its referrer only into 
 attestation through `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/attestation` alone, so `cosign verify-attestation` against the
 remote's address and an admission controller that reads the referrers find none and refuse the image if their policy demands Quader's
 receipt. Nothing is hidden by it: no publisher's signature is shadowed, and the attestation exists. What makes it real: a policy that demands
-Quader's receipt for every image, and images pulled through remotes.
+Quader's receipt for every image, and images pulled through remotes. On an endpoint with exposure rules the API serves the attestation of
+a file a member holds only at a member that a rule exposes itself (R-SIG-054); the referrers of an OCI virtual repository list a local
+member's on every endpoint.
 
 ### H-1216 · A retired identity's referrer stays among an image's referrers until the job made it again
 

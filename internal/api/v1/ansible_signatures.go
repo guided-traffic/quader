@@ -141,7 +141,7 @@ func (s *Server) virtualSignatureTarget(ctx context.Context, r *http.Request, ac
 	rq := &formats.Request{
 		Request: r.WithContext(ctx), Repo: &v,
 		Route:   &formats.Route{Name: "api.ansible.signature", Method: r.Method, Action: authz.Deploy, Kind: formats.Admin},
-		Subject: acc.Subject, Index: acc.Index(), Endpoint: formats.EndpointFacts{Name: acc.Subject.Endpoint},
+		Subject: acc.Subject, Index: acc.Index(), Endpoint: s.endpointFacts(ctx, acc, v.Name),
 		Host: host, Log: httpserver.Logger(ctx),
 	}
 	defer host.Begin(rq)()

@@ -62,18 +62,22 @@ func TestR_SIG_055_NPMsClientGetsItsOwnSignatureCheckBesideTheAttestation(t *tes
 		}
 		return out
 	}
-	got := verifySnippets(&npm.Format{}, base, identity, in)
+	got := verifySnippets(&npm.Format{}, base, identity, true, in)
 	if strings.Join(ids(got), " ") != "npm.verify.signatures npm.verify.attestation" || got[0].Content != "npm audit signatures\n" ||
 		got[0].Tab != "verify" || got[0].Language != "shell" {
 		t.Errorf("npm: %+v", got)
 	}
 	in.Client = "pnpm"
-	if got := ids(verifySnippets(&npm.Format{}, base, identity, in)); strings.Join(got, " ") != "pnpm.verify.attestation" {
+	if got := ids(verifySnippets(&npm.Format{}, base, identity, true, in)); strings.Join(got, " ") != "pnpm.verify.attestation" {
 		t.Errorf("pnpm: %v", got)
 	}
 	in.Client = "npm"
-	if got := ids(verifySnippets(&nuget.Format{}, base, identity, in)); strings.Join(got, " ") != "npm.verify.attestation" {
+	if got := ids(verifySnippets(&nuget.Format{}, base, identity, true, in)); strings.Join(got, " ") != "npm.verify.attestation" {
 		t.Errorf("a format without npm's registry signatures: %v", got)
+	}
+	// A virtual repository on an endpoint with exposure rules serves no attestation (R-SIG-054).
+	if got := ids(verifySnippets(&npm.Format{}, base, identity, false, in)); strings.Join(got, " ") != "npm.verify.signatures" {
+		t.Errorf("a repository whose attestations are not served: %v", got)
 	}
 }
 
