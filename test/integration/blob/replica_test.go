@@ -97,6 +97,12 @@ func gcFast(c *config.Storage) {
 // retries its runs, so a run that misses the short window under load is followed by one that does not.
 func gcHandover(c *config.Storage) { c.GC.HandoverDelay = 1200 * time.Millisecond }
 
+// gcUnhurried is the timing of a test that counts what a commit writes and runs no collection. A commit that inserts its row later than
+// half of delete_settle after its write writes the object again (R-STOR-005), which on a slow host counts every write twice.
+func gcUnhurried(c *config.Storage) {
+	c.GC.DeleteSettle, c.GC.HandoverDelay = 30*time.Second, 2*time.Minute
+}
+
 func newReplica(tb testing.TB, e *s3Env, p *pgEnv, mutate func(*config.Storage)) *replica {
 	tb.Helper()
 	cfg := e.storage(tb)

@@ -105,7 +105,7 @@ func TestCommitRace(t *testing.T) {
 	t.Run("R-STOR-005 publishing the same content to a second path costs no second PutObject", func(t *testing.T) {
 		e := newS3(t, "dedup")
 		p := newPG(t)
-		r := newReplica(t, e, p, nil)
+		r := newReplica(t, e, p, gcUnhurried)
 		content := randomBytes(300 << 10)
 		first, _, err := r.upload(ctx, "npm-a/pkg.tgz", content)
 		if err != nil {
@@ -148,6 +148,7 @@ func TestCommitRace(t *testing.T) {
 func TestMultipartOnTheStore(t *testing.T) {
 	ctx := context.Background()
 	multipart := func(c *config.Storage) {
+		gcUnhurried(c)
 		c.ObjectStore.Multipart.Threshold = 5 << 20
 		c.ObjectStore.Multipart.PartSize = 5 << 20
 		c.ObjectStore.Multipart.Concurrency = 3
@@ -190,7 +191,7 @@ func TestMultipartOnTheStore(t *testing.T) {
 			return nil
 		}
 		_, _, err := r.upload(ctx, "big.bin", randomBytes(12<<20))
-		if !errors.Is(err, boom) && err == nil {
+		if !errors.Is(err, boom) {
 			t.Fatalf("got %v", err)
 		}
 		ups, lerr := e.raw.ListMultipart(ctx, e.prefix+"/")

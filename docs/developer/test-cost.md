@@ -10168,3 +10168,9 @@ Measured on the development machine (`darwin/arm64`) against the integration sta
 | Integration, `blob` | `TestR_STOR_024_ARunsUnfinishedClaimsHoldNoOtherRowBack`: two runs over two stores in memory; 2 s of it is the hand-over delay the first run has to pass | 3.9 s | two blobs of 16 bytes on two stores, two rows without an object | `integration` about 4 s |
 
 No client and no end-to-end case. With 25 formats the same: the collection knows no format.
+
+## 564. What counting the writes of a commit without a clock changes (2026-12-30)
+
+No test more. Two cases of the area `blob` that count the writes of one upload give the commit 15 s instead of 75 ms to insert its row, so
+a slow host no longer counts them twice. Nothing waits for the longer time: neither case runs a collection. Run time and data are the
+same (0.8 s and 0.4 s, 12 MiB and 300 KiB, measured on the development machine) [V], also with 25 formats.
