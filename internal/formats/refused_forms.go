@@ -142,10 +142,11 @@ func (r *RefusedForms) Document(ctx context.Context, rq *Request, path string, o
 	return nil, refusal
 }
 
-// EachFound calls visit for each form of a folder's index at paths the remote has, in their order, until visit is done or fails, and
-// reports whether it was done. A form the upstream does not have is passed over, and so is one it refuses, which is noted once another
+// EachFound calls visit with the path and the document of each form of a folder's index at paths the remote has, in their order, until
+// visit is done or fails, and reports whether it was done. A read that fails for another reason is visited with its error and no document:
+// visit returns the error, or passes the form over. A form the upstream does not have is passed over, and so is one it refuses, which is noted once another
 // was found. The first refusal is the answer when none was found; noted forms are asked for again before that.
-func (r *RefusedForms) EachFound(ctx context.Context, rq *Request, paths []string, visit func(*RemoteDocument) (done bool, err error)) (bool, error) {
+func (r *RefusedForms) EachFound(ctx context.Context, rq *Request, paths []string, visit func(path string, doc *RemoteDocument, err error) (done bool, _ error)) (bool, error) {
 	w := formWalk{r: r, rq: rq, visit: visit}
 	var noted []string
 	for _, p := range paths {
@@ -178,7 +179,7 @@ func (r *RefusedForms) EachFound(ctx context.Context, rq *Request, paths []strin
 type formWalk struct {
 	r       *RefusedForms
 	rq      *Request
-	visit   func(*RemoteDocument) (bool, error)
+	visit   func(string, *RemoteDocument, error) (bool, error)
 	found   bool
 	refused []string
 	refusal error
@@ -196,12 +197,12 @@ func (w *formWalk) read(ctx context.Context, path string) (bool, error) {
 	case errs.KindOf(err) == errs.NotFound:
 		return false, nil
 	case err != nil:
-		return false, err
+		return w.visit(path, nil, err)
 	case !doc.Found():
 		return false, nil
 	}
 	w.found = true
-	return w.visit(doc)
+	return w.visit(path, doc, nil)
 }
 
 // settle notes what was refused, once another form was found.

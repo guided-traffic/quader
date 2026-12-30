@@ -400,7 +400,9 @@ func (a remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *f
 }
 
 // listedFile reports whether a row of the directory's stored indexes names the file, reading the indexes through the engine until one
-// does. An index the upstream refuses is passed over as one it does not have, unless it has none of the others (Q-APK-61900).
+// does. A row counts only where the keys in force verified its index (Q-APK-71250): an index read under other keys is held to them first, as
+// for a client that asks for it (verifiedNow). An index the upstream refuses is passed over as one it does not have, unless it has none of
+// the others (Q-APK-61900); one the keys do not verify is passed over too, and its refusal is the answer when they verify none.
 func (f *Format) listedFile(ctx context.Context, h formats.Host, rq *formats.Request, ap apkPath) (bool, error) {
 	if ap.name == "" {
 		return false, nil
@@ -409,15 +411,40 @@ func (f *Format) listedFile(ctx context.Context, h formats.Host, rq *formats.Req
 	if err != nil {
 		return false, err
 	}
+	keys, err := keysOf(apkMember(rq.Repo.Config))
+	if err != nil {
+		return false, err
+	}
 	repoID := rq.RepoRef().ID
 	listed := func() (bool, error) {
-		es, err := st.RemoteFileEntries(ctx, nil, repoID, ap.dir, ap.name, ap.version)
+		es, err := st.RemoteFileEntries(ctx, nil, repoID, keys.sum, ap.dir, ap.name, ap.version)
 		return len(es) > 0, err
 	}
 	if ok, err := listed(); err != nil || ok {
 		return ok, err
 	}
-	return f.refused.EachFound(ctx, rq, directoryIndexes(ap.dir), func(*formats.RemoteDocument) (bool, error) { return listed() })
+	var unverified error
+	verified := false
+	ok, err := f.refused.EachFound(ctx, rq, directoryIndexes(ap.dir), func(path string, doc *formats.RemoteDocument, err error) (bool, error) {
+		if err == nil {
+			_, err = verifiedNow(ctx, rq, path, doc)
+		}
+		switch {
+		case notVerified(err):
+			if unverified == nil {
+				unverified = err
+			}
+			return false, nil
+		case err != nil:
+			return false, err
+		}
+		verified = true
+		return listed()
+	})
+	if err == nil && !ok && !verified {
+		err = unverified
+	}
+	return ok, err
 }
 
 // indexForm reads the index at p of a remote through the engine. One the upstream refuses is absent, a negative document, only while

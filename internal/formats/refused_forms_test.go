@@ -87,9 +87,15 @@ func refusedForms(t *testing.T) {
 
 	// The walk takes the noted form last, and only when no other is there.
 	var seen []string
-	visit := func(d *formats.RemoteDocument) (bool, error) {
+	visit := func(path string, d *formats.RemoteDocument, err error) (bool, error) {
+		if err != nil {
+			return false, err
+		}
 		b, err := d.Bytes(t.Context())
-		seen = append(seen, string(b))
+		if string(b) != path {
+			t.Errorf("the walk calls the form %q %q", b, path)
+		}
+		seen = append(seen, path)
 		return false, err
 	}
 	if _, err := r.EachFound(t.Context(), rq, []string{"a", "b"}, visit); err != nil || !slices.Equal(seen, []string{"b"}) {

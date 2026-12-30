@@ -8,7 +8,6 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/apk/apkfile"
 	"github.com/guided-traffic/quader/internal/formats/apk/apkindex"
 	"github.com/guided-traffic/quader/internal/formats/apk/apktest"
-	"github.com/guided-traffic/quader/internal/formats/apk/rows"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
 
@@ -28,7 +27,7 @@ func rereadFixture() *formattest.RereadFixture {
 					return err
 				}
 				path := remoteDir + "/" + file
-				if err := twinOf(h).PutRemoteIndex(context.Background(), nil, h.Ref().ID, rows.RemoteIndex{Path: path, Dir: remoteDir},
+				if err := twinOf(h).PutRemoteIndex(context.Background(), nil, h.Ref().ID, vouched(path, remoteDir),
 					entriesOf(path, remoteDir, []apkfile.Info{in.info})); err != nil {
 					return err
 				}

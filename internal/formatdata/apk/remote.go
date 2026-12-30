@@ -93,10 +93,12 @@ func (s *Store) DropRemoteIndexes(ctx context.Context, tx meta.Tx, repoID int64,
 }
 
 // RemoteFileEntries implements the port.
-func (s *Store) RemoteFileEntries(ctx context.Context, tx meta.Tx, repoID int64, dir, name, version string) ([]rows.RemoteEntry, error) {
+func (s *Store) RemoteFileEntries(ctx context.Context, tx meta.Tx, repoID int64, keys [32]byte, dir, name, version string) ([]rows.RemoteEntry, error) {
 	var out []rows.RemoteEntry
 	err := s.run(ctx, tx, func(qs *q.Queries) error {
-		rs, err := qs.ApkRemoteFileEntries(ctx, q.ApkRemoteFileEntriesParams{RepoID: repoID, Dir: dir, Name: name, Version: version})
+		rs, err := qs.ApkRemoteFileEntries(ctx, q.ApkRemoteFileEntriesParams{
+			RepoID: repoID, Dir: dir, Name: name, Version: version, KeysSha256: keys[:],
+		})
 		if err != nil {
 			return err
 		}

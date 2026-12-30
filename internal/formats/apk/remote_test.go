@@ -94,23 +94,29 @@ func TestR_APK_016_AnIndexIsStoredOnlyIfAnUpstreamKeyVerifiesIt(t *testing.T) {
 	}
 }
 
-// fillOf inspects a fetched package file of the directory against the twin's rows.
+// fillOf inspects a fetched package file of the directory against the twin's rows, under the upstream's key.
 func fillOf(t *testing.T, tw *twin, file string, body []byte) error {
 	t.Helper()
+	return fillUnder(t, tw, keyMember(upstreamKey()), file, body)
+}
+
+// fillUnder is fillOf of a remote whose settings are member.
+func fillUnder(t *testing.T, tw *twin, member json.RawMessage, file string, body []byte) error {
+	t.Helper()
 	in := crafted.Input{Name: file, Size: int64(len(body)), Open: func() io.ReadCloser { return io.NopCloser(bytes.NewReader(body)) }, ReaderAt: bytes.NewReader(body)}
-	rc := formats.RemoteContext{Repo: &repository.Repository{ID: "1"}, Data: tw}
+	rc := formats.RemoteContext{Repo: &repository.Repository{ID: "1"}, Data: tw, Settings: member}
 	_, err := remoteAdapter{f: New()}.InspectFill(t.Context(), rc, formats.Path{Path: remoteDir + "/" + file}, formattest.SpoolOf(in))
 	return err
 }
 
 // TestR_APK_015_AFetchedPackageIsTheOneItsIndexLists: a package whose identity a stored index of its directory lists for its name and
-// version passes; one with the same name and version and other bytes, one its file name does not name and one no index lists are
-// refused with 502 apk_identity_mismatch, so nothing is stored.
+// version passes; one with the same name and version and other bytes, one its file name does not name and one that is no package are
+// refused with 502 apk_identity_mismatch, so nothing is stored. One no index lists any more is tried again: the gate found it listed.
 func TestR_APK_015_AFetchedPackageIsTheOneItsIndexLists(t *testing.T) {
 	tw := newTwin()
 	listedPkg := newRemotePkg("libfoo", "1.0-r0", "x86_64")
 	path := remoteDir + "/" + IndexV2
-	if err := tw.PutRemoteIndex(t.Context(), nil, 1, rows.RemoteIndex{Path: path, Dir: remoteDir}, entriesOf(path, remoteDir, infosOf([]remotePkg{listedPkg}))); err != nil {
+	if err := tw.PutRemoteIndex(t.Context(), nil, 1, vouched(path, remoteDir), entriesOf(path, remoteDir, infosOf([]remotePkg{listedPkg}))); err != nil {
 		t.Fatal(err)
 	}
 	if err := fillOf(t, tw, FileName("libfoo", "1.0-r0"), listedPkg.body); err != nil {
@@ -123,12 +129,14 @@ func TestR_APK_015_AFetchedPackageIsTheOneItsIndexLists(t *testing.T) {
 	}{
 		"other bytes":       {FileName("libfoo", "1.0-r0"), forged},
 		"another file name": {FileName("libfoo", "1.1-r0"), listedPkg.body},
-		"no index lists it": {FileName("libbaz", "1.0-r0"), apktest.Package("libbaz", "1.0-r0", "x86_64")},
 		"no package at all": {FileName("libfoo", "1.0-r0"), []byte("not a package")},
 	} {
 		if err := fillOf(t, tw, c.file, c.body); codeOf(err) != errs.CodeAPKIdentityMismatch {
 			t.Errorf("%s: %v, want %s", name, err, errs.CodeAPKIdentityMismatch)
 		}
+	}
+	if err := fillOf(t, tw, FileName("libbaz", "1.0-r0"), apktest.Package("libbaz", "1.0-r0", "x86_64")); codeOf(err) != errs.CodeUnavailable {
+		t.Errorf("no index lists it: %v, want %s", err, errs.CodeUnavailable)
 	}
 }
 
@@ -193,7 +201,7 @@ func TestR_APK_015_APackageAnUploadWouldRefuseForItsEntryIsMarked(t *testing.T) 
 		if err := listed(h, remoteDir, remotePkg{body: c.body, info: in.info}); err != nil {
 			t.Fatal(err)
 		}
-		ins, err := remoteAdapter{f: New()}.InspectFill(t.Context(), formats.RemoteContext{Repo: h.Repo(), Data: twinOf(h)}, formats.Path{Path: path}, formattest.Spool(c.body))
+		ins, err := remoteAdapter{f: New()}.InspectFill(t.Context(), formats.RemoteContext{Repo: h.Repo(), Data: twinOf(h), Settings: keyMember(upstreamKey())}, formats.Path{Path: path}, formattest.Spool(c.body))
 		if err != nil {
 			t.Fatalf("%s: InspectFill: %v", c.name, err)
 		}

@@ -28,17 +28,10 @@ func (f *Format) serveRemoteIndex(ctx context.Context, rq *formats.Request, w ht
 	if err != nil {
 		return err
 	}
-	body, err := heldIndex(ctx, rq, doc)
-	if notVerified(err) {
-		again, aerr := indexAgain(ctx, rq, rq.Path.Path, doc.Digest)
-		if aerr != nil {
-			return aerr
-		}
-		if again != nil {
-			doc = again
-			body, err = heldIndex(ctx, rq, doc)
-		}
+	if doc, err = verifiedNow(ctx, rq, rq.Path.Path, doc); err != nil {
+		return err
 	}
+	body, err := doc.Bytes(ctx)
 	if err != nil {
 		return err
 	}
@@ -49,17 +42,35 @@ func (f *Format) serveRemoteIndex(ctx context.Context, rq *formats.Request, w ht
 	return writeDoc(rq, w, doc.Digest, doc.FetchedAt, doc.Status.Header, body, contentType)
 }
 
-// heldIndex reads the document of the path rq names and, where it is an index the remote verifies, holds it to the keys now in force.
-func heldIndex(ctx context.Context, rq *formats.Request, doc *formats.RemoteDocument) ([]byte, error) {
-	body, err := doc.Bytes(ctx)
-	if err != nil {
+// verifiedNow is the index at path of the remote rq addresses as the keys now in force verify it: doc, the stored one, or the one the
+// upstream serves now where they do not verify doc (indexAgain). Neither is the refusal, 502 apk_upstream_signature_invalid.
+func verifiedNow(ctx context.Context, rq *formats.Request, path string, doc *formats.RemoteDocument) (*formats.RemoteDocument, error) {
+	err := heldIndex(ctx, rq, path, doc)
+	if !notVerified(err) {
+		return doc, err
+	}
+	again, aerr := indexAgain(ctx, rq, path, doc.Digest)
+	switch {
+	case aerr != nil:
+		return nil, aerr
+	case again == nil:
 		return nil, err
 	}
-	_, v3, ok := remoteIndex(rq.Path)
+	return again, heldIndex(ctx, rq, path, again)
+}
+
+// heldIndex holds the document at path to the keys now in force where it is an index the remote verifies. It is read only when its record
+// names other keys.
+func heldIndex(ctx context.Context, rq *formats.Request, path string, doc *formats.RemoteDocument) error {
+	_, v3, ok := remoteIndex(formats.Path{Path: path})
 	if !ok {
-		return body, nil
+		return nil
 	}
-	return body, currentKeys(ctx, rq, rq.Path.Path, doc.Digest, func(keys upstreamKeys) error {
+	return currentKeys(ctx, rq, path, doc.Digest, func(keys upstreamKeys) error {
+		body, err := doc.Bytes(ctx)
+		if err != nil {
+			return err
+		}
 		work := workmem.NewMeter(ctx, workStep)
 		defer work.Release()
 		frame, err := openIndex(body, v3, indexLimits, work.Add)

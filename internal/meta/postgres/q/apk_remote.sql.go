@@ -65,17 +65,20 @@ func (q *Queries) ApkRemoteDropIndexes(ctx context.Context, arg ApkRemoteDropInd
 }
 
 const apkRemoteFileEntries = `-- name: ApkRemoteFileEntries :many
-SELECT index_path, package_arch, identity, size FROM apk_remote_entries
- WHERE repo_id = $1::bigint AND dir = $2::text AND name = $3::text
-   AND version = $4::text
- ORDER BY index_path
+SELECT e.index_path, e.package_arch, e.identity, e.size
+  FROM apk_remote_entries e
+  JOIN apk_remote_indexes i ON i.repo_id = e.repo_id AND i.path = e.index_path
+ WHERE e.repo_id = $1::bigint AND e.dir = $2::text AND e.name = $3::text
+   AND e.version = $4::text AND i.keys_sha256 = $5::bytea
+ ORDER BY e.index_path
 `
 
 type ApkRemoteFileEntriesParams struct {
-	RepoID  int64
-	Dir     string
-	Name    string
-	Version string
+	RepoID     int64
+	Dir        string
+	Name       string
+	Version    string
+	KeysSha256 []byte
 }
 
 type ApkRemoteFileEntriesRow struct {
@@ -85,13 +88,15 @@ type ApkRemoteFileEntriesRow struct {
 	Size        int64
 }
 
-// The entries of a directory's stored indexes that name a package file (R-APK-015).
+// The entries of a directory's stored indexes that name a package file, of the indexes the keys whose hash is keys_sha256 verified
+// (R-APK-015, R-APK-016).
 func (q *Queries) ApkRemoteFileEntries(ctx context.Context, arg ApkRemoteFileEntriesParams) ([]ApkRemoteFileEntriesRow, error) {
 	rows, err := q.db.Query(ctx, apkRemoteFileEntries,
 		arg.RepoID,
 		arg.Dir,
 		arg.Name,
 		arg.Version,
+		arg.KeysSha256,
 	)
 	if err != nil {
 		return nil, err

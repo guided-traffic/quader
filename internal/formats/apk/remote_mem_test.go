@@ -63,8 +63,10 @@ func (t *twin) remoteRows(keep func(rows.RemoteEntry) bool) []rows.RemoteEntry {
 	return out
 }
 
-func (t *twin) RemoteFileEntries(_ context.Context, _ formats.Tx, _ int64, dir, name, version string) ([]rows.RemoteEntry, error) {
-	return t.remoteRows(func(e rows.RemoteEntry) bool { return e.Dir == dir && e.Name == name && e.Version == version }), nil
+func (t *twin) RemoteFileEntries(_ context.Context, _ formats.Tx, _ int64, keys [32]byte, dir, name, version string) ([]rows.RemoteEntry, error) {
+	return t.remoteRows(func(e rows.RemoteEntry) bool {
+		return e.Dir == dir && e.Name == name && e.Version == version && t.indexes[e.IndexPath].KeysSHA256 == keys
+	}), nil
 }
 
 func (t *twin) RemoteDirs(_ context.Context, _ int64) ([]string, error) {

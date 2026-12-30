@@ -5,6 +5,7 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -84,8 +85,8 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 	return &formats.Inspection{Package: in.info.Name, Version: in.info.Version, Properties: in.fetched(at), Payload: in}, nil
 }
 
-// fetchedAt refuses a fetched package whose identity no row of its directory's stored indexes names for its name and version, and answers
-// the path the remote records it under (Q-APK-51). A stored file read a second time was held to them when it was fetched and keeps the
+// fetchedAt refuses a fetched package whose identity no row of its directory's stored indexes names for its name and version, a row
+// counting only where the keys in force verified its index (R-APK-016), and answers the path the remote records it under (Q-APK-51). A stored file read a second time was held to them when it was fetched and keeps the
 // architecture of its row: its directory lists the package's newest version alone, so the indexes may name it no more.
 func fetchedAt(ctx context.Context, rc formats.RemoteContext, ap apkPath, in *incoming, path string) (apkPath, error) {
 	st, err := portOf(rc.Data)
@@ -106,15 +107,30 @@ func fetchedAt(ctx context.Context, rc formats.RemoteContext, ap apkPath, in *in
 		}
 		return recordedAt(ap, in.info, false), nil
 	}
-	es, err := st.RemoteFileEntries(ctx, nil, rc.Repo.NumericID(), ap.dir, in.info.Name, in.info.Version)
+	keys, err := keysOf(rc.Settings)
 	if err != nil {
 		return apkPath{}, err
+	}
+	es, err := st.RemoteFileEntries(ctx, nil, rc.Repo.NumericID(), keys.sum, ap.dir, in.info.Name, in.info.Version)
+	if err != nil {
+		return apkPath{}, err
+	}
+	if len(es) == 0 {
+		return apkPath{}, unlisted(path)
 	}
 	listed := slices.ContainsFunc(es, func(e rows.RemoteEntry) bool { return bytes.Equal(e.Identity, in.info.Hash) })
 	if !listed {
 		return apkPath{}, identityMismatch(path, "has the identity "+in.info.Checksum()+", which no index of its directory names for it", nil)
 	}
 	return recordedAt(ap, in.info, isFeed(es)), nil
+}
+
+// unlisted is the 503 of a package no index names any more once it is fetched, though the gate found it in one (BeforeArtifact): the keys or
+// the upstream's index changed meanwhile, which says nothing about the file, so no refusal of it is remembered and the next request reads
+// the indexes again.
+func unlisted(path string) error {
+	return errs.E(errs.Unavailable, errs.CodeUnavailable, "The indexes this remote checks its packages with changed while "+path+
+		" was fetched, so it was not stored; try again.", errs.WithRetryAfter(time.Second))
 }
 
 // isFeed reports whether a directory is a feed as OpenWrt's are: the index that names the package is none of the two an architecture

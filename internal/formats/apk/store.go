@@ -83,8 +83,9 @@ type RemoteStore interface {
 	SetRemoteIndexKeys(ctx context.Context, repoID int64, path string, doc, keys [32]byte) error
 	// DropRemoteIndexes drops the records of upstream indexes and their entries, in tx.
 	DropRemoteIndexes(ctx context.Context, tx formats.Tx, repoID int64, paths []string) error
-	// RemoteFileEntries are the entries of a directory's stored indexes that name the package file of a name and version, in tx.
-	RemoteFileEntries(ctx context.Context, tx formats.Tx, repoID int64, dir, name, version string) ([]rows.RemoteEntry, error)
+	// RemoteFileEntries are the entries of a directory's stored indexes that name the package file of a name and version, in tx: those of
+	// the indexes the keys whose SHA-256 is keys verified (R-APK-016).
+	RemoteFileEntries(ctx context.Context, tx formats.Tx, repoID int64, keys [32]byte, dir, name, version string) ([]rows.RemoteEntry, error)
 	// RemoteDirs are the directories of the stored upstream indexes, by name: the directories whose index the remote read (Q-UI-2394).
 	RemoteDirs(ctx context.Context, repoID int64) ([]string, error)
 	// RemoteNames is a page of at most limit package names the stored indexes of the directories list, after the name after.

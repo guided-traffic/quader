@@ -234,7 +234,7 @@ func TestR_APK_004_AV3PackageIsChargedWhileItIsUsed(t *testing.T) {
 			{"one it does not list", v3Package("libfoo", "1.0-r0", "", "other"), &charges{}, errs.CodeAPKIdentityMismatch, false},
 			{"without room", body, &charges{err: busy}, errs.CodeServerBusy, false},
 		} {
-			_, err := remoteAdapter{f: New()}.InspectFill(workmem.With(t.Context(), c.guard), formats.RemoteContext{Repo: h.Repo(), Data: twinOf(h)},
+			_, err := remoteAdapter{f: New()}.InspectFill(workmem.With(t.Context(), c.guard), formats.RemoteContext{Repo: h.Repo(), Data: twinOf(h), Settings: keyMember(upstreamKey())},
 				formats.Path{Path: remoteDir + "/" + file}, formattest.Spool(c.body))
 			if held, _ := c.guard.now(); (err == nil) != (c.code == "") || (err != nil && codeOf(err) != c.code) || (held > 0) != c.held {
 				t.Errorf("%s: %v, %d bytes charged", c.name, err, held)

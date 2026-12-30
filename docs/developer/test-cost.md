@@ -10601,3 +10601,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `postgres` | `TestR_REPO_081_AFailedFullBuildSaysSo`: three reindexes of one unit per format on a clone | 1.3 s, most of it the clone | three rows | `integration` about 1.3 s |
 
 No client and no end-to-end case. A further format with signed indexes adds three rows to the table, a few milliseconds.
+
+## 602. What a package held to an Alpine remote's changed keys adds (SRF-APKSTALEROWS-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/apk` | `TestR_APK_016_AfterAKeyChangeAPackageIsFetchedOnlyByAnIndexTheNewKeysVerify`, seven cases, and `TestR_APK_016_APackageFetchedWhileTheKeysChangeIsTriedAgain` | 0.1 s, the test keys' generation among it | one package of about 600 bytes, indexes under 1 KiB | none measurable |
+| Integration, `apkremote` | two steps in the subtest of the change of the keys: the package refused, then fetched once | under 0.1 s | the stub's tree | none measurable |
+
+No client and no end-to-end case; no format but Alpine reads such rows.

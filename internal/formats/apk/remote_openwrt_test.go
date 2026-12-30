@@ -20,7 +20,6 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/apk/adb"
 	"github.com/guided-traffic/quader/internal/formats/apk/openwrtkeys"
-	"github.com/guided-traffic/quader/internal/formats/apk/rows"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/formattest/crafted"
@@ -99,7 +98,7 @@ func TestR_APK_015_AnOpenWrtFeedPassesThroughARemote(t *testing.T) {
 		t.Fatal(err)
 	}
 	ra := remoteAdapter{f: New()}
-	rc := formats.RemoteContext{Repo: &repository.Repository{ID: "1"}, Data: tw}
+	rc := formats.RemoteContext{Repo: &repository.Repository{ID: "1"}, Data: tw, Settings: member}
 	for _, p := range pkgs {
 		file := FileName(p.info.Name, p.info.Version)
 		if _, ok := parsePath(openwrtFeed + "/" + file); !ok {
@@ -162,10 +161,10 @@ func TestR_APK_015_ANoarchPackageIsRecordedUnderAnArchitecture(t *testing.T) {
 		o.Class, o.RemoteURL = formats.Remote, "https://apk.upstream.test/"
 		h := formattest.NewHost(New(), o)
 		index := c.dir + "/" + c.index
-		if err := twinOf(h).PutRemoteIndex(t.Context(), nil, h.Ref().ID, rows.RemoteIndex{Path: index, Dir: c.dir}, entriesOf(index, c.dir, infosOf([]remotePkg{p}))); err != nil {
+		if err := twinOf(h).PutRemoteIndex(t.Context(), nil, h.Ref().ID, vouched(index, c.dir), entriesOf(index, c.dir, infosOf([]remotePkg{p}))); err != nil {
 			t.Fatal(err)
 		}
-		rc := formats.RemoteContext{Repo: h.Repo(), Data: twinOf(h)}
+		rc := formats.RemoteContext{Repo: h.Repo(), Data: twinOf(h), Settings: keyMember(upstreamKey())}
 		inspect := func() *formats.Inspection {
 			ins, err := remoteAdapter{f: New()}.InspectFill(t.Context(), rc, formats.Path{Path: path}, formattest.Spool(p.body))
 			if err != nil {

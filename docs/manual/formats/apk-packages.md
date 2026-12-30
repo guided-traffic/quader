@@ -84,13 +84,13 @@ directory.
 
 ## Create a repository
 
-**New Alpine (apk) repository** asks the class and the key. A local repository's key is generated with it. A remote offers **Alpine Linux**
-and **OpenWrt** with one click; their keys come with it and stand under **Advanced settings** as **Upstream keys**, which an
-upstream of another address needs. **Test connection** ends with the check of the index's signature. An index that sends apk to another
-server is refused. A package whose entry Quader cannot read answers `404`, and no virtual repository lists it. An index is
-read up to 64 MiB, as sent and uncompressed. Some hosts answer `403` for missing files. Quader then reads the directory's other package
-list; once it read one directory, a search skips those without. It asks for a skipped directory again after `cache.notFoundTtlSeconds`, or
-once you save a change of the remote's settings. A virtual asks its **Members** and **Deployment target**.
+**New Alpine (apk) repository** asks the class and the key, generated for a local repository. A remote offers **Alpine Linux** and
+**OpenWrt** with one click; their keys come with it, under **Advanced settings** as **Upstream keys**, which an upstream of another address
+needs. Changed keys hold from the next request. **Test connection** ends with the check of the index's signature. An index that sends apk to
+another server is refused. A package whose entry Quader cannot read answers `404`, and no virtual repository lists it. An index is read up
+to 64 MiB, as sent and uncompressed. Some hosts answer `403` for missing files. Quader then reads the directory's other package list; once
+it read one directory, a search skips those without. It asks for a skipped directory again after `cache.notFoundTtlSeconds`, or once you
+change the remote's settings. A virtual asks its **Members** and **Deployment target**.
 
 The tab **Upstream** of a remote lists its directories, each with **Read the index** while Quader has not read it. A lookup you type
 reads them in turn until one lists the package, charged to you; one opened from a link offers the read as a button:

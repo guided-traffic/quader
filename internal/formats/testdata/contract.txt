@@ -681,7 +681,7 @@ formats.Refusal: field Name qname.Repo
 formats.Refusal: method Registry() string
 formats.RefusalReader: method ReadRefusal(Path, int, http.Header) UpstreamRefusal
 formats.RefusedForms: method Document(context.Context, *Request, string, func(context.Context) (bool, error)) (*RemoteDocument, error)
-formats.RefusedForms: method EachFound(context.Context, *Request, []string, func(*RemoteDocument) (bool, error)) (bool, error)
+formats.RefusedForms: method EachFound(context.Context, *Request, []string, func(string, *RemoteDocument, error) (bool, error)) (bool, error)
 formats.RefusedForms: method Refused(*Request, string) bool
 formats.RemoteAdapter: method AcceptResponse(Path, *http.Response) error
 formats.RemoteAdapter: method BeforeArtifact(context.Context, Host, *Request, Path) (Digests, error)

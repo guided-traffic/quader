@@ -4422,7 +4422,7 @@ func NoReadings() ReadingCache         // keeps nothing
 type RefusedForms struct { /* … */ }
 
 func (*RefusedForms) Document(ctx context.Context, rq *Request, path string, other func(context.Context) (bool, error)) (*RemoteDocument, error)
-func (*RefusedForms) EachFound(ctx context.Context, rq *Request, paths []string, visit func(*RemoteDocument) (bool, error)) (bool, error)
+func (*RefusedForms) EachFound(ctx context.Context, rq *Request, paths []string, visit func(path string, doc *RemoteDocument, err error) (bool, error)) (bool, error)
 func (*RefusedForms) Refused(rq *Request, path string) bool
 
 // MemberRules is the delivery rule set of a remote member of the request's virtual repository, which a format's merge filters that

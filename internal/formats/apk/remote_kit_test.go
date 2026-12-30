@@ -106,10 +106,15 @@ func infosOf(pkgs []remotePkg) []apkfile.Info {
 	return out
 }
 
+// vouched is the record of a stored index of dir at path that the upstream's key verified.
+func vouched(path, dir string) rows.RemoteIndex {
+	return rows.RemoteIndex{Path: path, Dir: dir, KeysSHA256: sha256Of([]byte(SettingsOf(keyMember(upstreamKey())).UpstreamKeys))}
+}
+
 // listed writes the rows a fill of the directory's v2 index writes, as OnFill writes them.
 func listed(h *formattest.Host, dir string, pkgs ...remotePkg) error {
 	path := dir + "/" + IndexV2
-	return twinOf(h).PutRemoteIndex(context.Background(), nil, h.Ref().ID, rows.RemoteIndex{Path: path, Dir: dir}, entriesOf(path, dir, infosOf(pkgs)))
+	return twinOf(h).PutRemoteIndex(context.Background(), nil, h.Ref().ID, vouched(path, dir), entriesOf(path, dir, infosOf(pkgs)))
 }
 
 // bound binds the format to the Host, as the composition root does: the catalogue and the mirror read the rows through it.

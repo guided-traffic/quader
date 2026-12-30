@@ -641,7 +641,8 @@ flowchart LR
 - **OpenWrt's detached `packages.adb.asc`** is passed through as a document beside its index; Quader does not check it (apk does not read
   it [V-docker]).
 - **Packages** are content: stored only when the identity of the bytes equals the one the stored index of the directory names for that
-  file name (`FillInspector`; `502` `apk_identity_mismatch` otherwise, nothing stored); a package no stored index names makes the remote
+  file name (`FillInspector`; `502` `apk_identity_mismatch` otherwise, nothing stored; `503` where the keys or the index changed during the
+  fetch, so that no index names it any more); a package no stored index names makes the remote
   read the directory's `APKINDEX.tar.gz`, then its `Packages.adb`, then OpenWrt's `packages.adb` (Q-APK-52), and is refused with `404`
   when none lists it (Q-APK-38). An index the upstream refuses with `403` without `Retry-After` is passed over as one it does not have
   ([Q-APK-61900](#q-apk-61900--a-refused-index-of-a-directory-is-passed-over-and-is-missing-only-with-a-proof)); the refusal is the answer
@@ -710,6 +711,10 @@ of [handlers_remote.go](../../../internal/formats/apk/handlers_remote.go).
   and not at the end of its period ([Q-APK-22661](#q-apk-22661--a-stored-index-the-new-keys-do-not-verify-is-fetched-again-before-the-answer)); the answer is `502 apk_upstream_signature_invalid` when
   they do not verify what the upstream serves either. A virtual repository does the same for a member its caller may fill.
 
+  A package that is not stored yet is held to them too: an entry vouches for it only if the keys in force verified its index. Until then the
+  index is verified again, or fetched again, before the package is; if the keys verify none of the directory's indexes, the answer is
+  `502 apk_upstream_signature_invalid` ([Q-APK-71250](#q-apk-71250--a-package-is-fetched-only-by-an-index-the-keys-in-force-verify)).
+
   ```mermaid
   flowchart LR
     r[request] --> k{"the keys in force<br/>verify the stored index"}
@@ -733,7 +738,9 @@ Acceptance criteria:
 
 Built: `TestR_APK_016_TheUpstreamKeysAreCheckedOnSave` (`adb`), `TestR_APK_016_ARemotesKeysAreRequiredCheckedAndListed` (`repository`),
 `TestR_APK_016_AnIndexIsVerifiedBeforeAnEntryOfItIsRead`, `TestR_APK_016_AKeyChangeReverifiesTheStoredIndex` and
-`TestR_APK_016_AStoredIndexTheNewKeysDoNotVerifyIsFetchedAgain`, also through a virtual repository (unit), and the subtest of the change in `apkremote`.
+`TestR_APK_016_AStoredIndexTheNewKeysDoNotVerifyIsFetchedAgain`, also through a virtual repository (unit), for the packages
+`TestR_APK_016_AfterAKeyChangeAPackageIsFetchedOnlyByAnIndexTheNewKeysVerify` and
+`TestR_APK_016_APackageFetchedWhileTheKeysChangeIsTriedAgain` (unit), and the subtest of the change in `apkremote`.
 
 ### R-APK-017 · Remote: presets, the connection test, the probe, the mirror
 Priority: **P2** · Covers: PKG-APK-011
@@ -3041,6 +3048,32 @@ there; a mirror pass and a download's run read all three. A directory the upstre
 ([Q-CUR-18550](../remote-curation.md#q-cur-18550--the-catalogue-remembers-a-folder-the-upstream-refuses-or-does-not-have)),
 so a call the budget stopped is followed by one that asks for the others. A mirror pass skips none: it would keep less than its directories
 name, so the refusal ends it, and it neither reads nor writes such a note. **Applied in the spec:** R-APK-015, R-APK-017.
+
+### Q-APK-71250 · A package is fetched only by an index the keys in force verify
+
+Status: **Decided by the development agent** on 2026-12-30 (SRF-APKSTALEROWS-1) — selected from the options below; it stands until the owner
+objects. **Built.** R-APK-015, R-APK-016. Completes Q-APK-37 and Q-APK-22661.
+
+Context: a change of `apk.upstreamKeys` held an index to the new keys when it was served. A package is vouched for by the rows the remote
+keeps of an index, whose record names the keys that verified it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A row counts only where the keys in force verified its index; the gate of a package holds the indexes to them as a request for an index does (chosen) | One rule for an index and a package. An added key costs no fetch, and nothing new is stored: the record has the hash of the keys | A package after a change may cost the verification of its directory's indexes |
+| (b) The change drops the remote's indexes and rows | No condition at the reading | A key added beside the old ones costs a fetch of every index, and an offline remote loses them |
+| (c) Leave the packages to the check of the index | Nothing to build | The packages follow other keys than the index beside them |
+
+**Choice:** (a).
+
+**Rationale:** the keys are the remote's whole trust in its upstream, so a package may rest on no index they do not verify. An index they do
+not verify is passed over for the directory's next one; the `502` is the answer only when they verify none, since `404` would say that the
+package does not exist. A package whose rows went while it was fetched is no wrong file of the upstream's: it is answered with `503` and a
+`Retry-After`, and no refusal is remembered. A package the remote stored is served as before: Quader's own permissions decide on it.
+
+**Applied:** `ApkRemoteFileEntries` of [apk_remote.sql](../../../internal/meta/postgres/queries/apk_remote.sql), `listedFile` of
+[remote.go](../../../internal/formats/apk/remote.go), `verifiedNow` of [handlers_remote.go](../../../internal/formats/apk/handlers_remote.go),
+`fetchedAt` of [remote_fill.go](../../../internal/formats/apk/remote_fill.go); `RefusedForms.EachFound` hands on a form's path and the
+failure of its read.
 
 ## What this does not cover
 

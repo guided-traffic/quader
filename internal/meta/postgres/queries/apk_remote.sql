@@ -36,11 +36,14 @@ ON CONFLICT (repo_id, index_path, name, version) DO NOTHING;
 DELETE FROM apk_remote_indexes WHERE repo_id = sqlc.arg(repo_id)::bigint AND path = ANY(sqlc.arg(paths)::text[]);
 
 -- name: ApkRemoteFileEntries :many
--- The entries of a directory's stored indexes that name a package file (R-APK-015).
-SELECT index_path, package_arch, identity, size FROM apk_remote_entries
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text AND name = sqlc.arg(name)::text
-   AND version = sqlc.arg(version)::text
- ORDER BY index_path;
+-- The entries of a directory's stored indexes that name a package file, of the indexes the keys whose hash is keys_sha256 verified
+-- (R-APK-015, R-APK-016).
+SELECT e.index_path, e.package_arch, e.identity, e.size
+  FROM apk_remote_entries e
+  JOIN apk_remote_indexes i ON i.repo_id = e.repo_id AND i.path = e.index_path
+ WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.dir = sqlc.arg(dir)::text AND e.name = sqlc.arg(name)::text
+   AND e.version = sqlc.arg(version)::text AND i.keys_sha256 = sqlc.arg(keys_sha256)::bytea
+ ORDER BY e.index_path;
 
 -- name: ApkRemoteDirs :many
 -- The directories of a remote's stored upstream indexes, by name: those whose index the remote read (remote-curation.md Q-UI-2394).
