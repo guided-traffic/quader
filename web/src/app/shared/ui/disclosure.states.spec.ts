@@ -1,5 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { describe, expect, it } from 'vitest';
+import { page } from 'vitest/browser';
+import { judge, layoutFindings } from '../../../../e2e/renders/layout';
 import { openInPage, quiet, stable } from '../../testing/states';
 import { Checkbox } from './checkbox';
 import { Disclosure } from './disclosure';
@@ -71,5 +73,38 @@ describe('a fold while it opens (R-UI-067)', () => {
     expect(region.offsetHeight, 'the opening region starts closed').toBeLessThan(whole / 2);
     await quiet();
     expect(region.offsetHeight).toBe(whole);
+  });
+});
+
+/** The row of an RPM trigger's script as Details of a package's version has it (package-scripts.html), named by the folders it watches. */
+@Component({
+  selector: 'quader-disclosure-named',
+  imports: [Disclosure],
+  template: `
+    <quader-disclosure class="script" [inline]="true" heading="Scriptlet" [name]="name" hint="after a transaction that installs files below a named folder">
+      <p>Run by /bin/sh.</p>
+    </quader-disclosure>
+  `,
+})
+class DisclosureNamed {
+  readonly name = '%transfiletriggerin -- /usr/share/acme-collector/plugins, /usr/local/share/acme-collector/plugins';
+}
+
+/**
+ * The toggle of a script's row wraps, the one inline toggle that may (R-UI-171, R-RPM-8530): the check of the renders finds it, and the
+ * exception that allows it names the place the component gives it. A change of the component's elements shows here, not only in the
+ * renders of a package.
+ */
+describe('a fold named by what its package says (R-UI-171)', () => {
+  it('R-UI-171 the wrapped name is allowed on the page of an RPM version alone, by the place the component gives its toggle', async () => {
+    await page.viewport(390, 844);
+    await openInPage(DisclosureNamed);
+    await quiet();
+    const found = layoutFindings();
+    expect(found.map((f) => f.check)).toEqual(['broken']);
+    const rpm = judge('package-version-rpm-details', found);
+    expect(rpm.defects).toEqual([]);
+    expect(rpm.allowed).toHaveLength(1);
+    expect(judge('package-version-deb-details', found).defects).toHaveLength(1);
   });
 });

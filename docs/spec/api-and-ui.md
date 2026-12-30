@@ -10897,7 +10897,8 @@ hint under its name (`qdr_sat_BfSE`) in every list of tokens (a person's, a serv
 is one too: on one line, cut with an ellipsis at its edge only where its line is narrower, its whole hint the title (`.token-hint`,
 [Q-UI-1902](#q-ui-1902--a-tokens-hint-stays-on-one-line-cut-with-an-ellipsis-where-its-line-is-narrower)); as a value of running text it
 stood as "qdr_sat_" / "BfSE" beside the token's actions at 390 px until 2026-12-10. The toggle of an inline fold is a button, so its label stays on one line
-too; only the toggle that is a section's heading wraps as the heading does (Q-UI-810). A control's words (a chip's, a button's, a
+too; only the toggle that is a section's heading wraps as the heading does (Q-UI-810), and so does the toggle of a script's row, whose name is the
+package's own (an RPM trigger's, with the packages or folders it watches, R-RPM-8530). A control's words (a chip's, a button's, a
 link's, an option's) are cut by an ellipsis only where they are a name or a value longer than the control's room, whose whole text the
 control offers as its title or its tooltip (the project switcher's long name, a search suggestion's long key,
 [Q-UI-2416](#q-ui-2416--the-checks-clipped-and-label-cut-measure-the-whole-page-and-a-cut-link-or-option-offers-its-whole-text)); a filter chip's name is never cut, only its value (the audit log's chip "Outcome: maybe" stood as "Outco…" at 1,440 px,
