@@ -1308,10 +1308,11 @@ Acceptance criteria:
   merged-metadata cache, a module's download answer from the first member that answers it with the archive's URL rewritten to the
   virtual repository, a provider's download answer and files from the first local member that holds the version, with that member's
   key and the virtual repository's URLs.
-- **Built** (FC-24, the archive): the rewritten archive URL names the member that answered the download (`qdr_member`), and the archive
+- **Built** (FC-24, the archive): the rewritten archive URL carries the tag of the member that answered the download (`qdr_member=<member tag>`,
+  `formats.MemberTag`, never the member's key, R-EP-018), and the archive
   is that member's own handler's answer, never another member's cache
   ([Q-TF-87](#q-tf-87--a-virtual-repositorys-archive-address-names-the-member-whose-download-answer-named-it)); an address without an
-  admitted member answers 404. Tested by `TestR_TF_020_TheArchiveAddressNamesTheMemberThatAnswered` (unit), the subtest
+  admitted member answers 404. Tested by `TestR_TF_020_TheArchiveAddressCarriesTheTagOfTheMemberThatAnswered` (unit), the subtest
   `answeringMember` of [modules_test.go](../../../test/integration/terraformvirtual/modules_test.go) (integration: two remote members of
   the stub, the later one holding the archive; the first one fetches and serves it) and `TestTerraformVirtualModules` of the e2e set
   `terraform` (Terraform and OpenTofu install through a virtual repository, so they keep the query).
@@ -2746,20 +2747,20 @@ answer the client followed. The download answer and the archive are two requests
 cached copy first (R-REPO-019 step 6), a later remote's among them (H-3049, closed).
 
 ```
-download ──▶ first member that answers (tf-first) ──▶ X-Terraform-Get: <virtual>/…/archive.tar.gz?qdr_member=infra%2Ftf-first&<grant>
-archive  ──▶ plan admits infra/tf-first? ──yes──▶ tf-first's own archive handler (its cache, else its upstream)
+download ──▶ first member that answers (tf-first) ──▶ X-Terraform-Get: <virtual>/…/archive.tar.gz?qdr_member=<tag of tf-first>&<grant>
+archive  ──▶ plan admits that member?    ──yes──▶ tf-first's own archive handler (its cache, else its upstream)
                                          └─no───▶ 404
 ```
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
-| (a) The member in a query parameter `qdr_member` of the archive address, served by that member's own handler (chosen) | The address carries the decision of the download answer | A parameter and a lookup in the plan | No new route; the plan still decides, so a changed parameter names only a member the caller may read through the virtual repository; the clients keep a query as they keep the grant's | The grant does not cover the parameter (R-EP-021 signs the path), so its holder may pick another admitted member for himself |
+| (a) The member in a query parameter `qdr_member` of the archive address, by its tag ([Q-EP-44290](../endpoints.md#q-ep-44290--an-answer-names-a-member-of-a-virtual-repository-by-a-tag-of-its-row-id)), served by that member's own handler (chosen) | The address carries the decision of the download answer | A parameter and a lookup in the plan | No new route; the plan still decides, so a changed parameter reaches only a member the caller may read through the virtual repository; the clients keep a query as they keep the grant's | The grant does not cover the parameter (R-EP-021 signs the path), so its holder may pick another admitted member for himself |
 | (b) The member as a path segment of a route of its own | The grant covers it | A route, its pattern and its declaration | Tamper-evident | A path segment that is no part of the package's path: patterns, the decision's subject and the route table learn it |
 | (c) Walk the members again at the archive, as the download did | No change of the address | A download walk per archive | The client's address stays as it was | A member that failed or was published to between the two requests changes the answer; the walk asks a remote's upstream once more |
 
 **Choice:** (a). **Rationale:** the plan, not the parameter, decides what may be read, so signing it buys nothing a reader could not
 already fetch; what matters is that the client following the answer gets that member's bytes. An address without the parameter, or
-naming a member the plan does not admit (a claim or pin rule written since), answers 404 and the client asks the download answer again.
+with the tag of a member the plan does not admit (a claim or pin rule written since), answers 404 and the client asks the download answer again.
 **Applied in the spec:** R-TF-020. Code: `archiveLocation`, `virtualArchive` of
 [virtual_handlers.go](../../../internal/formats/terraform/virtual_handlers.go).
 

@@ -507,10 +507,10 @@ A virtual repository holds no key, no file and no row of its own; every answer i
  version list: merged, each version as its first member wrote it
  one version: first member that holds it ──▶ its archive or zips, SHA256SUMS, signature and key
       │ the member's own URLs are rewritten to the virtual's path, with a grant of the reader's token;
-      │ a module's archive URL names that member (qdr_member) and keeps a remote member's //<dir>; any other location is
+      │ a module's archive URL carries that member's tag (qdr_member) and keeps a remote's //<dir>; any other location is
       │ refused (502 terraform_module_source_refused), never handed on
       ▼
- a module's archive from the member its URL names, a zip through the engine's tiers; a grant is decided as the token's own read of the
+ a module's archive from the member its URL's tag stands for, a zip through the engine's tiers; a grant is decided as the token's own read of the
  virtual
 ```
 

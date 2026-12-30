@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/formats/membertag"
 	"github.com/guided-traffic/quader/test/stubkit"
 	"github.com/guided-traffic/quader/test/terraformstub"
 )
@@ -158,9 +159,9 @@ func (e *venv) noLocationPassed(t *testing.T) {
 }
 
 // answeringMember (Q-TF-87): tf-twin lists tf-first before tf-modules, which holds 1.1.0's archive since remoteArchive and
-// tf-first nothing. tf-first answers the download, so the archive address names tf-first; through the grant, tf-first fetches the archive
+// tf-first nothing. tf-first answers the download, so the archive address carries tf-first's tag; through the grant, tf-first fetches the archive
 // from the codeload route and stores the version, where the engine's cache tier would have served tf-modules' copy. The address without
-// its member answers 404.
+// its tag answers 404.
 func (e *venv) answeringMember(t *testing.T) {
 	held := func(repo string) int64 {
 		return e.st.Number(`SELECT count(*) FROM tf_versions v JOIN repositories r ON r.id = v.repo_id WHERE r.key = $1 AND v.name = $2 AND v.version = '1.1.0'`,
@@ -174,8 +175,8 @@ func (e *venv) answeringMember(t *testing.T) {
 	loc := d.Header.Get("X-Terraform-Get")
 	u, err := url.Parse(loc)
 	if d.Status != http.StatusNoContent || err != nil || u.Path != base(rTwin)+"v1/modules/"+stubModule+"/1.1.0/archive.tar.gz" ||
-		u.Query().Get("qdr_member") != project+"/"+rFirst {
-		t.Fatalf("tf-twin's download answer of 1.1.0: %d %q, want its archive naming %s", d.Status, loc, rFirst)
+		u.Query().Get("qdr_member") != membertag.Of(e.st.Number(`SELECT id FROM repositories WHERE key = $1`, rFirst)) {
+		t.Fatalf("tf-twin's download answer of 1.1.0: %d %q, want its archive with the tag of %s", d.Status, loc, rFirst)
 	}
 	if a := e.fetchGranted(t, loc); a.Status != http.StatusOK || !firstEntry(a.Body, "main.tf") {
 		t.Fatalf("the archive: %d %.200s", a.Status, a.Body)

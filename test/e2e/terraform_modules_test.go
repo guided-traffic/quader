@@ -12,6 +12,7 @@ package e2e
 import (
 	"fmt"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -116,9 +117,12 @@ func TestTerraformModules(t *testing.T) {
 // tfMemberRepo is the local member of the virtual repository of TestTerraformVirtualModules; the publisher's glob "terraform*" names it.
 const tfMemberRepo = "terraform-member"
 
+// tfMemberTagRE is the tag of a virtual repository's member in an answer (R-EP-018).
+var tfMemberTagRE = regexp.MustCompile(`^[0-9a-f]{16}$`)
+
 // TestTerraformVirtualModules: acme/network/aws is published into a local repository that is the one member of a virtual repository made as
-// e2e/terraform, the repository the bound host names. The virtual repository's download answer names its archive address with the member
-// that answered, in the query parameter qdr_member before the grant's (Q-TF-87); an address without it answers 404 (the integration area
+// e2e/terraform, the repository the bound host names. The virtual repository's download answer names its archive address with the tag of
+// the member that answered, in the query parameter qdr_member before the grant's (Q-TF-87); an address without it answers 404 (the integration area
 // terraformvirtual), so an install that succeeds shows the client kept the query. The newest Terraform and the newest OpenTofu each install
 // the module through the virtual repository in one `init`.
 //
@@ -137,8 +141,8 @@ func TestTerraformVirtualModules(t *testing.T) {
 
 	d := fx.adm.get(tfRepoPath(tfRepo)+"/v1/modules/"+m.asked+"/"+tfModuleVersion+"/download").want(t, "the virtual repository's download answer", 204)
 	loc, err := url.Parse(d.Header.Get("X-Terraform-Get"))
-	if err != nil || loc.Query().Get("qdr_member") != repoRef(tfMemberRepo) {
-		t.Fatalf("the virtual repository's archive address %q names no member %s (Q-TF-87)", tfPlain(d.Header.Get("X-Terraform-Get")), repoRef(tfMemberRepo))
+	if err != nil || !tfMemberTagRE.MatchString(loc.Query().Get("qdr_member")) {
+		t.Fatalf("the virtual repository's archive address %q carries no member's tag (Q-TF-87)", tfPlain(d.Header.Get("X-Terraform-Get")))
 	}
 
 	mainTF := fmt.Sprintf("module %q {\n  source  = %q\n  version = %q\n}\n", m.call, tfBoundHost+"/"+m.asked, tfModuleVersion)

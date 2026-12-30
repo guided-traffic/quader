@@ -104,20 +104,20 @@ func TestR_TF_020_TheDownloadLocationOfAMember(t *testing.T) {
 			t.Errorf("ownArchive(%q) = %q, %q, %v; want %q, %q, %v", c.loc, typ, dir, own, c.typ, c.dir, c.own)
 		}
 	}
-	const virtual = "https://q.example/api/terraform/infra/tf-all/v1/modules/acme/network/aws/1.0.0/archive.tar.gz?qdr_member=infra%2Ftf-remote&qdr_sig=x"
+	const virtual = "https://q.example/api/terraform/infra/tf-all/v1/modules/acme/network/aws/1.0.0/archive.tar.gz?qdr_member=0123456789abcdef&qdr_sig=x"
 	if got, want := withDirectory(virtual, "modules/vpc"), strings.Replace(virtual, "?", "//modules/vpc?", 1); got != want {
 		t.Errorf("the virtual repository's answer: %q, want %q", got, want)
 	}
 }
 
-// TestR_TF_020_TheArchiveAddressNamesTheMemberThatAnswered: the virtual repository's archive address carries the member whose download
-// answer named it, and the archive route takes that member of the plan alone: no member, an unknown one or one the plan left out names
-// none, so no other member's cache stands in for it (Q-TF-87). Microseconds.
-func TestR_TF_020_TheArchiveAddressNamesTheMemberThatAnswered(t *testing.T) {
+// TestR_TF_020_TheArchiveAddressCarriesTheTagOfTheMemberThatAnswered: the virtual repository's archive address carries the tag of the
+// member whose download answer named it, and not its key (R-EP-018), and the archive route takes that member of the plan alone: no tag, an
+// unknown one or the one of a member the plan left out finds none, so no other member's cache stands in for it (Q-TF-87). Microseconds.
+func TestR_TF_020_TheArchiveAddressCarriesTheTagOfTheMemberThatAnswered(t *testing.T) {
 	const archive = "https://q.example/api/terraform/infra/tf-all/v1/modules/acme/network/aws/1.0.0/archive.tar.gz"
 	first, later := fixtureMember(1, "tf-first", formats.Remote), fixtureMember(2, "tf-later", formats.Remote)
-	loc := archiveLocation(archive, first.Name)
-	if want := archive + "?qdr_member=infra%2Ftf-first"; loc != want {
+	loc := archiveLocation(archive, first.ID)
+	if want := archive + "?qdr_member=" + formats.MemberTag(1); loc != want || strings.Contains(loc, "tf-first") {
 		t.Fatalf("archiveLocation = %q, want %q", loc, want)
 	}
 	u, err := url.Parse(loc)
@@ -125,18 +125,18 @@ func TestR_TF_020_TheArchiveAddressNamesTheMemberThatAnswered(t *testing.T) {
 		t.Fatal(err)
 	}
 	ms := []vmember{{pm: formats.PlannedMember{Member: first, Tier: formats.TierRemote}}, {pm: formats.PlannedMember{Member: later, Tier: formats.TierRemote, Position: 1}}}
-	if vm := memberNamed(ms, u.Query().Get(paramMember)); vm == nil || vm.pm.Member != first {
+	if vm := memberTagged(ms, u.Query().Get(paramMember)); vm == nil || vm.pm.Member != first {
 		t.Errorf("the member of %q: %+v, want tf-first", loc, vm)
 	}
-	if vm := memberNamed(ms, later.Name.String()); vm == nil || vm.pm.Member != later {
+	if vm := memberTagged(ms, formats.MemberTag(later.ID)); vm == nil || vm.pm.Member != later {
 		t.Errorf("the member infra/tf-later: %+v", vm)
 	}
-	for _, name := range []string{"", "tf-first", "infra/tf-other", "other/tf-first"} {
-		if vm := memberNamed(ms, name); vm != nil {
-			t.Errorf("memberNamed(%q) = %v, want none", name, vm.pm.Member.Name)
+	for _, name := range []string{"", "tf-first", "infra/tf-first", formats.MemberTag(3)} {
+		if vm := memberTagged(ms, name); vm != nil {
+			t.Errorf("memberTagged(%q) = %v, want none", name, vm.pm.Member.Name)
 		}
 	}
-	if vm := memberNamed(ms[1:], first.Name.String()); vm != nil {
+	if vm := memberTagged(ms[1:], formats.MemberTag(first.ID)); vm != nil {
 		t.Errorf("a member the plan left out was taken: %v", vm.pm.Member.Name)
 	}
 }

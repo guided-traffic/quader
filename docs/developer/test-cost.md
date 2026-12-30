@@ -10861,3 +10861,8 @@ Measured on the development machine (`darwin/arm64`) [V].
 
 The areas `debvirtual` and `debremote` read the tag where they read the key; no case was added. The end-to-end set `deb` asks for one
 package file by a `HEAD` in place of a search in the index. With 25 formats the same.
+
+## 624. What a member's tag in Terraform's archive address adds (SRF-RPMMEMBERPATH-1, 2026-12-31)
+
+No test was added: `TestR_TF_020_TheArchiveAddressCarriesTheTagOfTheMemberThatAnswered` (unit, microseconds), the case of the kit's check
+21, the area `terraformvirtual` (7.7 s) and the end-to-end set `terraform` read the tag where they read the key. With 25 formats the same.

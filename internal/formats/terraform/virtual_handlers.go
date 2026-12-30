@@ -13,7 +13,6 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // What a client sees of a virtual repository (R-TF-020). Every handler first decides the read on the virtual repository, as on any
@@ -167,7 +166,7 @@ func partialError() error {
 }
 
 // virtualDownload answers a module version's download (R-TF-020): the first member that answers it, local members first. The location,
-// which names the member's archive, is rewritten to the virtual repository's archive address naming that member (archiveLocation), with
+// which names the member's archive, is rewritten to the virtual repository's archive address with that member's tag (archiveLocation), with
 // the grant of the request's token, which the virtual repository then serves from that member alone (virtualArchive). A member's answer
 // that names anything else is refused, never handed on (Q-TF-100): no member hands an upstream's location to a client.
 func (f Format) virtualDownload(ctx context.Context, rq *formats.Request, w http.ResponseWriter, m Module, ver string) error {
@@ -198,7 +197,7 @@ func (f Format) virtualDownload(ctx context.Context, rq *formats.Request, w http
 		return errs.E(errs.UpstreamFailed, errs.CodeTerraformModuleSourceRefused, "The member "+res.served.pm.Member.Name.String()+
 			" answered "+m.Display()+" "+ver+" with a location outside Quader, which is never handed to a client.")
 	}
-	addr := archiveLocation(rq.Host.Links(rq).Path(protocolV1+ArchivePath(pkg, ver, typ)), res.served.pm.Member.Name)
+	addr := archiveLocation(rq.Host.Links(rq).Path(protocolV1+ArchivePath(pkg, ver, typ)), res.served.pm.Member.ID)
 	if loc, err = rq.Host.DownloadGrants().URL(rq, addr); err != nil {
 		return err
 	}
@@ -210,14 +209,14 @@ func (f Format) virtualDownload(ctx context.Context, rq *formats.Request, w http
 	return nil
 }
 
-// paramMember is the query parameter of a virtual repository's archive address that names the member whose download answer named the
-// archive (Q-TF-87): "<project>/<key>". The grant covers the path alone (R-EP-021), so a holder of the URL may change it; it then names
-// another member that the plan admits for the caller, or none.
+// paramMember is the query parameter of a virtual repository's archive address that says which member's download answer named the
+// archive (Q-TF-87): the member's tag (formats.MemberTag). The grant covers the path alone (R-EP-021), so a holder of the URL may change
+// it; it then stands for another member that the plan admits for the caller, or none.
 const paramMember = "qdr_member"
 
 // archiveLocation is the virtual repository's archive address with the member that answered the download.
-func archiveLocation(archiveURL string, member qname.Repo) string {
-	return archiveURL + "?" + paramMember + "=" + url.QueryEscape(member.String())
+func archiveLocation(archiveURL string, memberID int64) string {
+	return archiveURL + "?" + paramMember + "=" + formats.MemberTag(memberID)
 }
 
 // ownArchive reports whether a member's location names the member's own archive of the version, of which type, and the subdirectory a
@@ -241,16 +240,16 @@ func ownArchive(loc string, archiveURL func(typ string) string) (typ, dir string
 	return "", "", false
 }
 
-// virtualArchive serves a module archive from the member its address names (Q-TF-87): the member whose download answer named it, through
-// that member's own handler, so a remote member serves its cache or fetches from its upstream and never another member's cache stands in
-// (Q-TF-87). An address without the member, or naming one the plan does not admit for the caller, is 404: the client asks the
+// virtualArchive serves a module archive from the member whose tag its address carries (Q-TF-87): the member whose download answer named
+// it, through that member's own handler, so a remote member serves its cache or fetches from its upstream and never another member's cache
+// stands in. An address without the tag, or with the tag of one the plan does not admit for the caller, is 404: the client asks the
 // download answer again.
 func (f Format) virtualArchive(ctx context.Context, rq *formats.Request, w http.ResponseWriter, m Module, ver, p string) error {
 	ms, plan, err := planMembers(ctx, rq, p)
 	if err != nil {
 		return err
 	}
-	vm := memberNamed(ms, rq.URL.Query().Get(paramMember))
+	vm := memberTagged(ms, rq.URL.Query().Get(paramMember))
 	if vm == nil {
 		rq.Host.Resolver().Resolved(rq, formats.ResolvedNone)
 		return plan.Unknown(errs.NotFoundBecause("the repository serves the archive of " + m.Display() + " " + ver +
@@ -260,10 +259,10 @@ func (f Format) virtualArchive(ctx context.Context, rq *formats.Request, w http.
 	return f.archive(ctx, vm.rq, w)
 }
 
-// memberNamed is the member of a plan whose name is name ("<project>/<key>"); nil for none.
-func memberNamed(ms []vmember, name string) *vmember {
+// memberTagged is the member of a plan that has the tag (formats.MemberTag); nil for none.
+func memberTagged(ms []vmember, tag string) *vmember {
 	for i := range ms {
-		if name != "" && ms[i].pm.Member.Name.String() == name {
+		if formats.MemberTag(ms[i].pm.Member.ID) == tag {
 			return &ms[i]
 		}
 	}
