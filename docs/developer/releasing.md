@@ -1492,8 +1492,8 @@ The pipeline uses three secrets of the organisation, which reach this repository
 
 One secret is this repository's own: `DOCKERHUB_READ_TOKEN`, a Docker Hub access token with the scope "Public Repo
 Read-only" of the same user, so the pulls of the pipeline count against that account and not against a person's. Every job that only pulls images logs in with it, so that the pulls count against the account and
-not against the runner's address: all of `release.yml` and `performance.yml`. `DOCKERHUB_PAT` is named in `build.yml` alone;
-a test holds that ([H-80](../spec/ha-and-helm.md#h-80--self-hosted-runners-build-the-code-of-every-pull-request)).
+not against the runner's address: all of `release.yml` and `performance.yml`, and the two jobs of `build.yml` that push no image.
+`DOCKERHUB_PAT` is named in the jobs of `build.yml` that push one, and nowhere else; a test holds that ([H-80](../spec/ha-and-helm.md#h-80--self-hosted-runners-build-the-code-of-every-pull-request)).
 
 One setting is the owner's to make: the `gh-pages` branch that holds the chart repository, which GitHub
 Pages serves at `https://guided-traffic.github.io/quader/`.

@@ -15582,7 +15582,7 @@ design.
 - **Narrowed on 2026-12-01:** the jobs of [release.yml](../../.github/workflows/release.yml) and
   [performance.yml](../../.github/workflows/performance.yml) log in to Docker Hub with `secrets.DOCKERHUB_READ_TOKEN`, a token
   that reads public repositories only (the owner's, a secret of this repository). `secrets.DOCKERHUB_PAT`, which publishes
-  the image, is named in [build.yml](../../.github/workflows/build.yml) alone, which a published release starts
+  the images, is named in the two jobs of [build.yml](../../.github/workflows/build.yml) that push them, which a published release starts
   (`TestOnlyThePublishingWorkflowHoldsTheWritingRegistryToken`). Code that a pull request brings into a test job (a changed
   test, a dependency of an update) finds the read-only token in that job and no other.
 - **Narrowed on 2026-12-24:** nothing a test job writes reaches a release unchecked by way of a shared cache or an artifact. A job that

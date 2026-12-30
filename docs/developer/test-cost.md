@@ -9909,3 +9909,13 @@ The unit tests are measured on the development machine (`darwin/arm64`) [V]; the
 | Job `upstream-image-scan` | one scan | about 20 s and the pull | the base image | that job alone |
 
 With 25 formats nothing grows.
+
+## 542. What the check of the writing registry token per job adds (SRF-SCOUTTOKEN-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/tools/ciworkflows` | `TestOnlyThePublishingWorkflowHoldsTheWritingRegistryToken`, now per job of build.yml | 0.03 s | none | none measurable |
+
+With 25 formats nothing grows.
