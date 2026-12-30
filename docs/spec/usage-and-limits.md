@@ -1194,8 +1194,8 @@ Priority: **MVP** · Covers: BEYOND-030
   waits before each write for the budget key's tokens.
 - **Uncached bytes per second** pace the read of the upstream body in a fill the caller leads (`(*fetcher).artifact`): the fill,
   and with it every client that reads the arriving file or waits for it, proceeds at the leader's figure. A detached fill keeps it. The
-  figure is Quader's; how fast the first client takes its bytes sets no pace, but for a staged fill
-  ([H-5145](repositories-and-proxy.md#h-5145--the-first-client-of-a-staged-fill-paces-it)).
+  figure is Quader's; how fast the first client takes its bytes sets no pace, but for a staged fill beyond its window
+  ([H-5145](repositories-and-proxy.md#h-5145--the-first-client-of-a-staged-fill-above-the-window-paces-it)).
 - **The share of a replica** ([Q-LIM-13](#q-lim-13--a-replica-paces-a-budget-key-at-its-share-of-the-keys-downloads-with-a-floor-per-download)):
   each replica keeps a token bucket per budget key and figure with the rate `figure × local ÷ max(local, cluster)`, where `local`
   is the key's downloads in progress on the replica and `cluster` the key's parallel leases (`ZCARD`, refreshed in each flush),

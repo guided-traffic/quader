@@ -142,7 +142,7 @@ func TestR_STOR_118_AReaderOfAWindowNeverGetsAnotherOffsetsBytes(t *testing.T) {
 		for off := int64(0); ; {
 			n, err := w.ReadAt(context.Background(), caller, p, off)
 			switch {
-			case errors.Is(err, io.EOF), errors.Is(err, ErrEnded), errors.Is(err, ErrPassed) && !w.pays(caller):
+			case errors.Is(err, io.EOF), errors.Is(err, ErrEnded), errors.Is(err, ErrPassed) && !w.yields(true, caller):
 				return
 			case errors.Is(err, ErrPassed):
 				off = max(off+1, w.Arrived()-capacity/2)

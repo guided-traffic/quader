@@ -55,6 +55,9 @@ type Spool struct {
 	// storage.upload.max_size: H-14); byCaller is what each caller's uploads, fetches and arriving files it reads hold now. A body of no
 	// caller (a mirror's fill, a product write, a Hold) is not counted per caller.
 	share int64
+	// part is the percentage of max alone, without the raise to an upload's size: a window that is not taken back is given within it
+	// ([Spool.LedWindow]).
+	part int64
 	// setting is the chart's value that sizes this replica's spool ([WithBudgetSetting]), named by the refusal of a body the spool
 	// can never hold (R-STOR-114).
 	setting string
@@ -121,6 +124,7 @@ func NewSpool(cfg config.StorageSpool, opts ...SpoolOption) (*Spool, error) {
 	if p := cfg.MaxPrincipalPercent; p > 0 && p < 100 {
 		s.share = s.max/100*int64(p) + s.max%100*int64(p)/100 // exact, without overflowing a large budget
 	}
+	s.part = s.share
 	for _, o := range opts {
 		o(s)
 	}
@@ -201,10 +205,10 @@ func (s *Spool) Share() int64 { return s.share }
 // reserve takes n bytes of the budget for a body of caller (empty: no caller's) that holds own bytes already, or fails with
 // ErrSpoolFull when the budget or the free space of the volume cannot cover it, with ErrSpoolShare when the caller's share cannot. Before
 // it fails it takes back the room of the windows (window.go), which only spare a reader a wait: for the budget and the volume from
-// everybody, for the caller's share from the caller alone.
+// everybody, for the caller's share from the caller alone. A window whose first client reads it is kept ([Leader]).
 func (s *Spool) reserve(n int64, caller string, own int64) error {
 	for {
-		no := s.take(n, caller, own)
+		no := s.take(n, caller, own, false)
 		if no == nil {
 			return nil
 		}
@@ -224,16 +228,20 @@ type noRoom struct {
 
 const noShare = "principal_share"
 
-// take is reserve without the windows and the count of a rejection: nil when the bytes are taken.
-func (s *Spool) take(n int64, caller string, own int64) *noRoom {
+// take is reserve without the windows and the count of a rejection: nil when the bytes are taken. For room that is kept it holds the caller
+// to its part of the budget, whatever it holds and however large an upload may be.
+func (s *Spool) take(n int64, caller string, own int64, kept bool) *noRoom {
 	free, ferr := s.free(s.dir)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.reserved+n > s.max {
 		return &noRoom{"spool_budget", spoolFull("this replica has no spool budget left for the upload"), s.reserved + n - s.max}
 	}
+	held := s.byCaller[caller]
+	if kept && held+n > s.part {
+		return &noRoom{noShare, spoolShare(held, s.part), held + n - s.part}
+	}
 	if s.beyondShare(n, caller, own) {
-		held := s.byCaller[caller]
 		return &noRoom{noShare, spoolShare(held, s.share), min(held-own, held+n-s.share)}
 	}
 	if ferr == nil {
@@ -254,27 +262,31 @@ func (s *Spool) take(n int64, caller string, own int64) *noRoom {
 }
 
 // yield takes windows back until what a body of caller is short of is free, the oldest first: whole for the budget and the volume; for
-// the caller's share those that count on it, from the caller alone. It takes none when all of them would not make the room, and holds no
-// lock while it calls a window: a window's mu comes before the spool's.
+// the caller's share those that count on it, from the caller alone. It passes over the windows that are kept for their leader
+// ([Window.yields]), takes none when all of them would not make the room, and holds no lock while it calls a window: a window's mu comes
+// before the spool's.
 func (s *Spool) yield(no *noRoom, caller string) bool {
 	s.mu.Lock()
 	windows := slices.Clone(s.windows)
 	s.mu.Unlock()
-	short := no.short
-	for i, w := range windows {
-		if no.reason == noShare && !w.pays(caller) {
+	short, share := no.short, no.reason == noShare
+	var takes []*Window
+	for _, w := range windows {
+		if !w.yields(share, caller) {
 			continue
 		}
-		if short -= w.room; short <= 0 {
-			for _, w := range windows[:i+1] {
-				if no.reason == noShare {
-					w.leave(caller)
-				} else {
-					w.drop()
-				}
-			}
-			return true
+		takes = append(takes, w)
+		if short -= w.room; short > 0 {
+			continue
 		}
+		for _, w := range takes {
+			if share {
+				w.leave(caller)
+			} else {
+				w.drop()
+			}
+		}
+		return true
 	}
 	return false
 }

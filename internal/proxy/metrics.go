@@ -125,7 +125,7 @@ func newMetrics(reg prometheus.Registerer) *metrics {
 		}),
 		stagedWindow: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "quader_remote_staged_window_readers_total",
-			Help: "Requests for a file that arrived staged in the object store, by outcome: served by the window its fetch keeps in the spool for as long as the fetch ran (read), or let go by the window before the file was stored, after their first byte (continued) or before it (stored); none counts the fills the spool had no room for a window for (R-STOR-118).",
+			Help: "Requests for a file that arrived staged in the object store, without that of the first client the window waits for, by outcome: served by the window its fetch keeps in the spool for as long as the fetch ran (read), or let go by the window before the file was stored, after their first byte (continued) or before it (stored); none counts the fills the spool had no room for a window for (R-STOR-118).",
 		}, []string{"outcome"}),
 		takeovers: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "quader_remote_takeovers_total",

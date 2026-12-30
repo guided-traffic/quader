@@ -3983,7 +3983,8 @@ PostgreSQL advisory lock. The protocol:
      A client's fetch of an artifact marks its lock, once and for good, when what is left at the pace of its last second and the time to
      store the file exceed `proxy.fetch_wait_timeout_seconds`, or when its upstream has sent nothing for a second. A file without an
      announced length is never marked. No byte passes between replicas. The pace is the fetch's as it runs, which for a staged file is also
-     its first client's ([H-5145](#h-5145--the-first-client-of-a-staged-fill-paces-it)); the mark lengthens no wait.
+     its first client's once that client is a window behind ([H-5145](#h-5145--the-first-client-of-a-staged-fill-above-the-window-paces-it));
+     the mark lengthens no wait.
    - **A whole download fetches beside it.** A waiting flight with a client that asks for the whole artifact and would read it as it arrives
      reads the mark when it begins to wait and every 2 s:
 
@@ -4081,7 +4082,7 @@ PostgreSQL advisory lock. The protocol:
   | Waits | Because |
   |---|---|
   | a request on another replica ([H-2927](#h-2927--a-client-waits-without-a-byte-for-an-artifact-another-client-is-fetching-or-any-fetch-is-committing)) | the file arrives elsewhere; a request for the whole file fetches it beside a holder that says that it goes on (step 4) |
-  | a staged fill whose window has passed the reader's place, a continued one before its first fetched byte, one without an announced length ([H-2928](#h-2928--a-range-of-an-artifact-that-is-not-stored-waits-for-the-whole-artifact)) | the replica does not hold those bytes |
+  | a staged fill whose window has passed the reader's place (its first client's it never passes), a continued one before its first fetched byte, one without an announced length ([H-2928](#h-2928--a-range-of-an-artifact-that-is-not-stored-waits-for-the-whole-artifact)) | the replica does not hold those bytes |
   | a fill held from its clients: `HoldFill`, a hook that does not stream, a body of at most 64 KiB (R-REPO-041) | nothing may leave before the checks |
   | a reader whose caller's share of the spool the file would pass, or whose caller's own body needs the share while it reads a window ([Q-STOR-21380](storage.md#q-stor-21380--a-callers-share-of-the-spool-covers-what-it-uploads-fetches-and-reads-while-it-arrives)) | how much one caller holds is bounded |
   | `HEAD`, several ranges, a condition by date, a condition by tag without a SHA-256 that binds the fetch; the leader waits for such a request too ([Q-REPO-31360](#q-repo-31360--a-spooled-fill-writes-to-no-client-whatever-its-first-client-asked-with)) | only the stored file answers it |
@@ -4089,8 +4090,9 @@ PostgreSQL advisory lock. The protocol:
 - **Who paces a fetch** ([Q-REPO-31350](#q-repo-31350--a-spooled-file-is-fetched-at-the-upstreams-pace-and-every-client-reads-it-from-the-spool)).
   A spooled file is fetched at the upstream's pace, within the caller's figure (R-LIM-023), however slowly anyone reads it: the upstream
   connection and the repository's share of the fetch slots end with the upstream's last byte, the replica's slot with the commit
-  (R-REPO-040). A staged file has no whole copy on the replica: its first client gets it from the fetch and paces it
-  ([H-5145](#h-5145--the-first-client-of-a-staged-fill-paces-it)); the readers of its window pace nothing.
+  (R-REPO-040). A staged file has no whole copy on the replica: its first client reads its window, and the fetch waits where the
+  window would pass that client ([Q-REPO-102450](#q-repo-102450--the-first-client-of-a-staged-file-reads-the-window-which-waits-for-it-alone),
+  [H-5145](#h-5145--the-first-client-of-a-staged-fill-above-the-window-paces-it)); the other readers of the window pace nothing.
 - **A take-over is a second request, by design.** A client that asks for an artifact while a background fetch transfers it cuts that
   fetch, unless it is almost done or the client would get no byte before the commit anyway, and leads its own (R-REPO-078 rule 1). The
   upstream then sees two requests, the cut one and the client's; one copy is stored. What the cut request had transferred is lost as far as nothing continues it:
@@ -5546,8 +5548,8 @@ Priority: **MVP** · Covers: RMT-022
 - A format page MAY make its rule stricter than the policy and say so (npm always verifies and
   refuses `ignore` and `pass-through`, R-NPM-025, Q-NPM-79). Digests that are part of a protocol's addressing are always verified.
 - **Withheld tail.** A client MAY receive the body while it is fetched: a spooled file from the spool (R-REPO-026), a staged one
-  ([storage.md](storage.md) R-STOR-118) as the leader's stream, at that client's pace ([H-5145](#h-5145--the-first-client-of-a-staged-fill-paces-it)),
-  or from its window (R-REPO-026).
+  ([storage.md](storage.md) R-STOR-118) from its window (R-REPO-026), or, where its first client can read none, as that client's stream, at
+  its pace ([H-5145](#h-5145--the-first-client-of-a-staged-fill-above-the-window-paces-it)).
   The server MUST withhold the final 64 KiB until verification has passed, the format's fill check and the gate of the body's digest
   have let it pass ([Q-REPO-726](#q-repo-726--the-streamed-first-answer-of-a-miss-passes-the-gate-of-its-digest-before-its-tail)), and, when
   the artifact is stored, until its entry has committed: a duplicate flight on another replica may have committed different bytes first,
@@ -17367,8 +17369,8 @@ and the upstream connection for its whole download, and everyone who waited for 
 
 | Option | For | Against |
 |---|---|---|
-| (a) The first client reads the arriving file as every other request; a staged fill stays as it is ([H-5145](#h-5145--the-first-client-of-a-staged-fill-paces-it)) (chosen) | One way to read a file instead of two; the spool the slow reader holds is on its caller's share already (Q-STOR-21380) | The engine's busiest path changes; a staged file is still paced |
-| (b) Every fill, a staged one through a window of the spool | No client paces any fetch | A second source in one answer: a package of its own, built since for every client but the first ([Q-REPO-77140](#q-repo-77140--a-staged-file-is-read-from-a-window-of-the-spool-and-from-the-stored-file-where-the-fetch-passed-the-reader)) |
+| (a) The first client reads the arriving file as every other request; a staged fill stays as it is ([H-5145](#h-5145--the-first-client-of-a-staged-fill-above-the-window-paces-it)) (chosen) | One way to read a file instead of two; the spool the slow reader holds is on its caller's share already (Q-STOR-21380) | The engine's busiest path changes; a staged file is still paced |
+| (b) Every fill, a staged one through a window of the spool | No client paces any fetch | A second source in one answer: a package of its own, built since ([Q-REPO-77140](#q-repo-77140--a-staged-file-is-read-from-a-window-of-the-spool-and-from-the-stored-file-where-the-fetch-passed-the-reader); for the first client [Q-REPO-102450](#q-repo-102450--the-first-client-of-a-staged-file-reads-the-window-which-waits-for-it-alone)) |
 | (c) The fetch slot goes back while the fetch waits for its client | Small | The upstream connection and everyone who waits stay held |
 | (d) A tighter least pace for the first client | A few lines | It cuts real clients on slow lines, and a large file is held long at any pace they manage |
 | (e) State it as a gap | Nothing to build | It would be open for every format, where the way out exists |
@@ -17422,7 +17424,9 @@ upstream left unanswered for `readTimeoutMs` still counts: no client was waited 
 ### Q-REPO-31380 · The first client of a staged fill keeps pacing it, as an open gap
 
 Status: **Decided by the development agent on 2026-12-27** (package SRF-FIRSTCLIENTPACE-1) — selected from the options below; it
-stands until the owner objects. **Built:** nothing; the state is [H-5145](#h-5145--the-first-client-of-a-staged-fill-paces-it).
+stands until the owner objects. Superseded in part by
+[Q-REPO-102450](#q-repo-102450--the-first-client-of-a-staged-file-reads-the-window-which-waits-for-it-alone) on 2026-12-30: the client paces the
+fetch only beyond the window. **Built:** nothing; the state is [H-5145](#h-5145--the-first-client-of-a-staged-fill-above-the-window-paces-it).
 
 Context: the parts of a staged file go to the object store and cannot be read back before the upload is complete (Q-STOR-851), so its
 first client has no other early source than the fetch.
@@ -17434,8 +17438,9 @@ first client has no other early source than the fetch.
 | (c) A caller's share of a repository's fetch slots | Bounds it for one caller | A bound, not an end; it concerns every fetch and is decided on its own |
 | (d) A bounded window of the spool, then the stored file | Ends it | A slow first client would trade its steady stream for a silence until the commit; the window is built for the others ([Q-REPO-77140](#q-repo-77140--a-staged-file-is-read-from-a-window-of-the-spool-and-from-the-stored-file-where-the-fetch-passed-the-reader)) |
 
-**Choice:** (a). (c) is built since ([Q-REPO-38290](#q-repo-38290--the-client-fetches-of-one-caller-hold-a-part-of-a-repositorys-fetches-and-of-the-replicas-slots)); (d) stays
-open to be built.
+**Choice:** (a). (c) is built since ([Q-REPO-38290](#q-repo-38290--the-client-fetches-of-one-caller-hold-a-part-of-a-repositorys-fetches-and-of-the-replicas-slots)); (d), with a
+fetch that waits for the first client instead of silencing it, is
+[Q-REPO-102450](#q-repo-102450--the-first-client-of-a-staged-file-reads-the-window-which-waits-for-it-alone).
 
 **Applied in the spec:** H-5145.
 
@@ -17839,7 +17844,8 @@ opened by the digest it computed, after the commit. Where the address fixes the 
 rule 2); a passed reader waits for the commit there too, since the blob exists only then. When the file is stored the window ends: who still
 reads goes on from the blob, who has no byte yet is answered by the stored entry. Where the last bytes are released and the file is not
 stored, a reader in the window ends there. A commit that lost to other bytes and a refused file cut every reader that has begun; a store
-that took nothing cuts a reader the window has let go. The first client keeps its stream (Q-REPO-31380).
+that took nothing cuts a reader the window has let go. How the first client has the file:
+[Q-REPO-102450](#q-repo-102450--the-first-client-of-a-staged-file-reads-the-window-which-waits-for-it-alone).
 
 **Applied in the spec:** R-REPO-026, R-REPO-041, Q-REPO-13420, H-2927, H-2928, H-5145; [storage.md](storage.md) R-STOR-004, R-STOR-118,
 H-4632.
@@ -17871,8 +17877,10 @@ Context: the window takes room from the spool that uploads and spooled files use
 | (b) Until its last reader ends, or a new window needs the room | Reads on until then | Gets its window by ending another | Its readers would be cut for a window that only spares others a wait |
 | (c) Both | As (a) | As (a) | As (b) |
 
-**Choice:** (a) of each table: 256 MiB until the file is stored, given back to a body that finds no room, and to a caller's own body by that
-caller alone. A caller that is short loses only its own early bytes: the other callers that count on the window read on; a window nobody
+**Choice:** (a) of each table: 256 MiB until the file is stored, given back to a body that finds no room, and to a caller's own
+body by that caller alone; but the one its first client reads, which is held within its caller's part
+([Q-REPO-102450](#q-repo-102450--the-first-client-of-a-staged-file-reads-the-window-which-waits-for-it-alone)).
+A caller that is short loses only its own early bytes: the other callers that count on the window read on; a window nobody
 else counts on goes whole, and a caller that asks afterwards waits for the stored file. No body is refused that would be taken without the
 window. For the budget and the volume the room is missing for the replica, so a window goes for everybody. The room of a window is its
 fetch's: once the file is stored every reader has the object store as its source, where it would have read the whole file
@@ -18197,6 +18205,39 @@ repositories. The plan names the rows to lock, so one plan has to come before th
 
 **Applied in the spec:** R-REPO-067, R-REPO-077.
 
+### Q-REPO-102450 · The first client of a staged file reads the window, which waits for it alone
+
+Status: **Decided by the development agent on 2026-12-30** (package SRF-STAGEDPACE-1) — selected from the options below; it stands until
+the owner objects. Follows [Q-REPO-31380](#q-repo-31380--the-first-client-of-a-staged-fill-keeps-pacing-it-as-an-open-gap). **Built:**
+`Leader` and `Spool.LedWindow` of [blob/window_lead.go](../../internal/blob/window_lead.go), `offerWindow` and `ledWindow` of
+[proxy/staged.go](../../internal/proxy/staged.go). Tests: the acceptance criteria of [storage.md](storage.md) R-STOR-118.
+
+Context: the fetch wrote a staged file to its first client between two reads of the upstream, while everybody else read the window of the
+spool ([Q-REPO-77140](#q-repo-77140--a-staged-file-is-read-from-a-window-of-the-spool-and-from-the-stored-file-where-the-fetch-passed-the-reader)).
+
+| How the first client has the file | For | Against |
+|---|---|---|
+| (a) From the window, and the fetch waits only where the window would pass it (chosen) | A file up to the window is fetched at the upstream's pace, a longer one a window ahead of the client, whose bytes never stop | Beyond the window the client still sets the pace ([H-5145](#h-5145--the-first-client-of-a-staged-fill-above-the-window-paces-it)) |
+| (b) From the window as the others, which the fetch may pass | No client paces any fetch | A client slower than the upstream falls silent a window behind, until the commit |
+| (c) From a stage that can be read back (Q-STOR-851 option (c)) | No client paces any fetch, and none falls silent | Another way to store every large file: a decision of its own |
+| (d) From the fetch, as before | Nothing to build | The fetch slot and the upstream connection stay with the client whatever the length |
+
+| When the spool is full | For | Against |
+|---|---|---|
+| (a) The window is kept for its first client, within its caller's part of the spool; where that has no room for it there is none, and the fetch writes to the client (chosen) | A download that has begun goes on; a window to keep is made only where it and everything its caller holds fit in `max_principal_percent` | Another body, the caller's own next upload or uncached file included, can find that room taken and answers `503`, as beside a spooled file |
+| (b) It is taken back, as any window | The room is there for every body | The first client falls silent until the commit |
+
+**Choice:** (a) of each table. The part is the percentage itself: neither raised to the largest upload nor open to one body of any size for a
+caller that holds nothing, the two exceptions a window that is owed to nobody does not need. The writer waits for that one reader and
+no other. It goes on when the reader has taken more, has its answer, leaves or misses the deadline of a write, when the fetch is cancelled,
+and with the end of the window; from then on the window is as any other. At the commit the window ends for the first client too: what it
+has not read by then it has from the stored file, without the fetch's slot. Where the fetch writes to the client, a tail that leaves after
+the commit holds no slot either; one that leaves at verification (R-REPO-078 rule 2) is written under it, before the commit. A file the object store did not take it reads to the end in the window. A first
+client without a name, and one only the stored file answers, has no such window. The time the writer waited counts as the client's
+([Q-REPO-31370](#q-repo-31370--a-transfer-its-own-client-slowed-does-not-count-toward-the-circuit)).
+
+**Applied in the spec:** R-REPO-026, R-REPO-041, H-2927, H-5145, H-5150; [storage.md](storage.md) R-STOR-004, R-STOR-118, H-14.
+
 ### Q-REPO-8400 · A client of a remote repository is built only for the configuration version that is stored
 
 Status: **Decided by the development agent** on 2026-12-29 (package SRF-CLIENTCREDVERSION-1) — selected from the options below; it stands
@@ -18515,7 +18556,7 @@ every format:
 | The client | Waits |
 |---|---|
 | asks another replica than the one that fetches | for the stored entry. No byte of the fetch reaches another replica: replicas share no connection ([architecture.md](architecture.md) R-ARCH-002), and the arriving bytes lie in the fetching replica's spool or in parts that cannot be read back. It waits at most `proxy.fetch_wait_timeout_seconds` (120 s) and then fetches the whole artifact again. A request for the whole file does so earlier, at its next look at the lock, beside a holder that says that its fetch goes on (Q-REPO-85320). A client that a background fetch lets wait waits on while that fetch's lock says that it knows of the client (Q-REPO-734) |
-| asks for a file that is staged, at a place the fetch has passed by more than `proxy.staged_fills.read_window` (256 MiB), or before the first byte a continued fill fetches itself; or for one announced without a length | for the commit; a reader that had begun is silent until then and goes on from the stored file |
+| asks for a file that is staged, at a place the fetch has passed by more than `proxy.staged_fills.read_window` (256 MiB), or before the first byte a continued fill fetches itself; or for one announced without a length | for the commit; a reader that had begun is silent until then and goes on from the stored file, the first client of the whole file never is |
 | asks for a staged file whose window the spool had no room for or took back for a body, or reads one while its caller's own bodies need the caller's share | for the commit |
 | of a fill held from its clients (R-REPO-041) | for the checks and the commit |
 | of a background fetch past its exchange, or held anyway (R-REPO-078 rule 1) | for the commit |
@@ -18567,16 +18608,20 @@ Component: R-REPO-078 rule 1, `moving` of [takeover.go](../../internal/proxy/tak
 take-over used to begin anew. What makes it real: a lossy path to one address of a content network. Nothing wrong is stored. It closes with a
 least pace measured against the remote's other transfers.
 
-### H-5145 · The first client of a staged fill paces it
+### H-5145 · The first client of a staged fill above the window paces it
 
-Component: the remote request path (R-REPO-025), `stream` of [integrity.go](../../internal/proxy/integrity.go). Subject: a caller that may
-fetch through the remote. Live for every format, for a file above one part (`storage.uploads.part_size`) that no hook of its format reads:
-it is staged ([storage.md](storage.md) R-STOR-118), and the fetch writes it to its first client between two reads of the upstream.
+Component: the remote request path (R-REPO-025), `Leader` of [window_lead.go](../../internal/blob/window_lead.go) and `stream` of
+[integrity.go](../../internal/proxy/integrity.go). Subject: a caller that may fetch through the remote. Live for every format, for a file
+that is staged ([storage.md](storage.md) R-STOR-118) and longer than `proxy.staged_fills.read_window`: the first client reads the window,
+and the fetch waits where it would pass that client. For a file up to the window nobody's reading paces the fetch. Where the caller's part
+of the spool has no room for a window, or only the stored file answers the request, the fetch writes to that client as it goes, whatever
+the length.
 
 | Held until that client has its answer | Bounded by |
 |---|---|
 | a fetch slot of the replica and one of the repository's share (R-REPO-040), and the upstream connection | the caller's part of both ([H-5150](#h-5150--a-callers-part-of-the-fetch-slots-is-each-replicas-own)); a client that takes no write within a minute is dropped, and the fetch goes on without it |
 | the fill's room among the staged fills (R-STOR-118) | the caller's share of that room |
+| the window's room on the replica's spool, which no other body takes back meanwhile ([storage.md](storage.md) R-STOR-004) | the caller's part of the spool (`storage.spool.max_principal_percent`); a first client whose part has no room for it gets none, and what several callers hold together is [storage.md](storage.md) H-14 |
 | everyone else who asks for the file where the window does not serve them, until its commit ([H-2927](#h-2927--a-client-waits-without-a-byte-for-an-artifact-another-client-is-fetching-or-any-fetch-is-committing)) | the caller's parallel transfers ([usage-and-limits.md](usage-and-limits.md) R-LIM-024) |
 
 A request on another replica waits for such a fetch no longer than `proxy.fetch_wait_timeout_seconds` and then fetches for itself (R-REPO-026
@@ -18584,8 +18629,8 @@ step 4).
 
 An upstream may end a transfer that slow: the fetch then fails for those who wait, does not count toward the circuit
 ([Q-REPO-31370](#q-repo-31370--a-transfer-its-own-client-slowed-does-not-count-toward-the-circuit)), and the next one continues the stage.
-What makes it real: a large image layer or a model file, first asked for over a slow line. What would end it: the first client reads the
-window as every other reader ([Q-REPO-77140](#q-repo-77140--a-staged-file-is-read-from-a-window-of-the-spool-and-from-the-stored-file-where-the-fetch-passed-the-reader)), and the fetch no longer waits for it. A remote that stores nothing (R-REPO-044) passes each file on at the pace of its one client, by design; a
+What makes it real: a large image layer or a model file, first asked for over a slow line. What would end it: a stage
+that can be read back while it is filled (Q-REPO-77140 option (c)). A remote that stores nothing (R-REPO-044) passes each file on at the pace of its one client, by design; a
 file that is spooled is not concerned
 ([Q-REPO-31350](#q-repo-31350--a-spooled-file-is-fetched-at-the-upstreams-pace-and-every-client-reads-it-from-the-spool)).
 
@@ -18600,7 +18645,7 @@ a remote. Live for every remote; one caller is bounded, and this stays:
 | several callers together hold a repository's whole share | that share, at most a quarter of a replica's slots |
 | at a share of one slot, the part is the whole share | a larger budget of the remote, or fewer replicas |
 | a request on another replica waits for a fetch that itself waits for its caller's part | `proxy.queue_timeout_seconds` |
-| the first client of a staged file still paces its fetch ([H-5145](#h-5145--the-first-client-of-a-staged-fill-paces-it)) | the caller's part |
+| the first client of a staged file paces its fetch beyond the window ([H-5145](#h-5145--the-first-client-of-a-staged-fill-above-the-window-paces-it)) | the caller's part |
 
 What makes it real: many callers that fetch large files not yet cached at once.
 `quader_remote_fetch_slot_refusals_total{bound="repository"}` shows it. What would end the first and the fourth: a count over all replicas,

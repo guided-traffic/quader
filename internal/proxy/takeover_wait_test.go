@@ -323,9 +323,9 @@ func TestR_REPO_078_ATakeOverIsAPreEmption(t *testing.T) {
 	}
 }
 
-// The time a replica learns from the last byte of a file to its commit is its own work: a fetch that wrote to its client's stream, or that
-// its caller's rate paced, teaches nothing (Q-REPO-731). Three staged files of 8 MiB, the least that teaches; each is stored in one second
-// of the test's clock.
+// The time a replica learns from the last byte of a file to its commit is its own work: a fetch that wrote to its client's stream, that
+// waited for its client's place, or that its caller's rate paced, teaches nothing (Q-REPO-731). Staged files of 8 MiB, the least that
+// teaches; each is stored in one second of the test's clock.
 func TestR_REPO_078_TheTimeToStoreIsLearnedWhereNoClientPacesTheFetch(t *testing.T) {
 	const class = "/staged"
 	paced := func() context.Context {
@@ -342,15 +342,18 @@ func TestR_REPO_078_TheTimeToStoreIsLearnedWhereNoClientPacesTheFetch(t *testing
 	for _, c := range []struct {
 		name    string
 		ctx     context.Context
+		window  int64 // kept for the first client of the whole file, who takes nothing until the fetch waits or the file is stored; 0 for none
 		hdr     []string
 		learned bool
 	}{
-		{"a file its first client reads as it is staged teaches nothing", context.Background(), nil, false},
-		{"one its caller's rate paces teaches nothing", paced(), []string{"Range", "bytes=0-9"}, false},
-		{"one a part is asked of teaches it", context.Background(), []string{"Range", "bytes=0-9"}, true},
+		{"a file its first client reads as it is staged teaches nothing", context.Background(), 0, nil, false},
+		{"one that waited for its first client teaches nothing", context.Background(), 1 << 20, nil, false},
+		{"one whose window holds all its first client has to take teaches it", context.Background(), settleFrom, nil, true},
+		{"one its caller's rate paces teaches nothing", paced(), 0, []string{"Range", "bytes=0-9"}, false},
+		{"one a part is asked of teaches it", context.Background(), 0, []string{"Range", "bytes=0-9"}, true},
 	} {
 		t.Run("R-REPO-078 "+c.name, func(t *testing.T) {
-			w := newWindowWorld(t, 0, nil)
+			w := newWindowWorld(t, c.window, nil)
 			w.body = make([]byte, settleFrom)
 			clk, held := newFakeClock(), make(chan kv.Outcome)
 			close(held) // nobody holds the lock
@@ -374,7 +377,22 @@ func TestR_REPO_078_TheTimeToStoreIsLearnedWhereNoClientPacesTheFetch(t *testing
 					clk.advance(time.Minute)
 				}
 			}}
-			if out := within(t, "the answer", 10*time.Second, w.ask(c.ctx, tk, nil, c.hdr...).done); out.err != nil || out.cut {
+			var with func(*Request)
+			if c.window > 0 {
+				tk, with = &taker{takes: make(chan struct{})}, ofAlice
+			}
+			r := w.ask(c.ctx, tk, with, c.hdr...)
+			if c.window > 0 {
+				waitFor(t, tk.asked.Load)
+				if !c.learned {
+					waitFor(t, w.window(t).Waiting)
+					clk.advance(time.Minute)
+				} else {
+					w.fetched(t)
+				}
+				close(tk.takes)
+			}
+			if out := within(t, "the answer", 10*time.Second, r.done); out.err != nil || out.cut {
 				t.Fatalf("the answer: %+v", out)
 			}
 			want := before

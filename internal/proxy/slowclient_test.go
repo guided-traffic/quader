@@ -45,7 +45,7 @@ func (c standingClient) Write(p []byte) (int, error) {
 	return c.clientWriter.Write(p)
 }
 
-// A staged file still goes to its first client at that client's pace. An upstream that ends a transfer which mostly waited for that
+// A staged file whose first client has no window goes to it at its pace; staged_leader_test.go has the one that has. An upstream that ends a transfer which mostly waited for that
 // client did not fail: its answer stays the failure's, and the remote's circuit does not count it.
 func TestR_REPO_025_ATransferItsOwnClientSlowedIsNoFailureOfTheUpstream(t *testing.T) {
 	const size, sent = 256 << 10, 160 << 10

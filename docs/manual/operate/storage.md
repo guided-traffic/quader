@@ -100,7 +100,7 @@ Pushes in chunks and remote files above one part hold one spool part; others are
 | The spool | `packages.spool.sizeLimit` or `worker.spool.sizeLimit`, minus `spool.headroom` | 18 GiB, 3 GiB |
 | One caller's part of it | `config.storage.spool.max_principal_percent` | 50 % |
 | Large remote files, per replica | `config.proxy.staged_fills.max_bytes`, a caller `max_caller_percent` | 1 TiB, 25 % |
-| Their newest bytes on the spool, for other clients until the file is stored | `config.proxy.staged_fills.read_window` | 256 MiB |
+| Their newest bytes on the spool, for every client until the file is stored | `config.proxy.staged_fills.read_window` | 256 MiB |
 | Fetches at once from one remote | its `limits.maxConcurrentFetches`; a caller `config.proxy.max_caller_fetch_percent` | 64, 75 % |
 | A cut large file kept | `config.proxy.staged_fills.stage_max_age` | 20 h |
 

@@ -119,6 +119,10 @@ type fetcher struct {
 	paced bool
 	// arriving is the file the fetch spools or keeps a window of, for the requests that read it meanwhile; nil when it is offered to none (arriving.go).
 	arriving *arriving
+	// win is the window the fetch keeps of a staged file, nil for none; tee the first client's stream, nil where nothing is written to it
+	// ([fetcher.offerWindow]).
+	win *blob.Window
+	tee *stream
 	// leaderReads: the request that leads the fetch reads that file, and nothing else writes to its client.
 	leaderReads bool
 	// slowedByClient: the upstream ended a body whose fetch had waited for its own client for most of the time (H-5145).
@@ -950,7 +954,8 @@ func asUpstreamError(err error) error {
 //
 // The bytes read are the uncached bytes of the request that leads the fetch (R-LIM-006), counted here once, also those its
 // client receives as the whole answer; with an uncachedBytesPerSecond the read is paced, and with it every request that reads the
-// file or waits for it (R-LIM-023). A tee paces it as well: its client's writes (H-5145). The caller ends the pace with done.
+// file or waits for it (R-LIM-023). A tee paces it as well: its client's writes, and a window's wait for its leader (H-5145). The caller
+// ends the pace with done.
 func (f *fetcher) bodyReader(ctx context.Context, resp *http.Response, tee io.Writer) (r io.Reader, done func()) {
 	counted := f.charge.Reader(ctx, &limitReader{r: resp.Body, max: f.limit()})
 	f.paced = counted.Paced() // asked now: the pace ends with the body

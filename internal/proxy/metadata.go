@@ -769,7 +769,7 @@ func (f *fetcher) bodyFailure(ctx context.Context, err error, idle *atomic.Bool)
 		}
 		return flightResult{err: err} // the spool's own refusal (R-STOR-004)
 	}
-	f.slowedByClient = f.st.stream.slowed()
+	f.slowedByClient = f.slowedByLeader()
 	return f.transportFailure(ctx, err, false)
 }
 

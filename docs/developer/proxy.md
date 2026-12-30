@@ -648,12 +648,13 @@ gate or a signature gate, set by the host; a provisional vulnerability verdict, 
 | The fill | The leader | A follower | Who paces the fetch |
 |---|---|---|---|
 | spooled | reads the arriving file (below) | the same | the upstream, within the caller's figure |
-| staged (`fetcher.stages`) | the fetch writes to it (`fetcher.tees`, `stream`); one that asked for a part, or leads a continued fill, reads the window | reads the window (`fetcher.offerWindow`), or waits for the stored entry where that has let it go | the leader's client ([H-5145](../spec/repositories-and-proxy.md#h-5145--the-first-client-of-a-staged-fill-paces-it)) |
+| staged (`fetcher.stages`) | reads the window, which waits for it (`fetcher.ledWindow`, `blob.Leader`); where its caller's part of the spool has no room for one, or only the stored file answers it, the fetch writes to it (`fetcher.tees`, `stream`); one that asked for a part, or leads a continued fill, reads the window as a follower | reads the window (`fetcher.offerWindow`), or waits for the stored entry where that has let it go | the upstream; the leader beyond a window, or without one ([H-5145](../spec/repositories-and-proxy.md#h-5145--the-first-client-of-a-staged-fill-above-the-window-paces-it)) |
 
 A pass-through ([passthrough.go](../../internal/proxy/passthrough.go)) writes to its one client through the same `stream`, at that client's pace, or, once it
 lies whole in the spool, without a fetch slot (`passSpooled`, as `replay` does where the object store is down). What a client paces is bounded by its
 caller's part of the slots ([caller_slots.go](../../internal/proxy/caller_slots.go)).
-`stream.slowed` keeps a transfer its client slowed from counting toward the circuit (`bodyFailure`, Q-REPO-31370). Everything else is served from the
+`fetcher.slowedByLeader` keeps a transfer its client slowed from counting toward the circuit (`bodyFailure`, Q-REPO-31370); `fetcher.pacedNow`
+says that its leader paces it now. Everything else is served from the
 stored entry like a waiter, with every header of a stored answer. A streamed answer carries the headers the host names in `Request.Headers`
 (`Accept-Ranges`, `Cache-Control`), not the validators but `streamedETag` (Q-NUGET-86, Q-BAS-588). Before the last 64 KiB leave:
 

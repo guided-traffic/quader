@@ -519,14 +519,11 @@ func (f *fetcher) artifact(ctx context.Context, resp *http.Response, idle *atomi
 func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *atomic.Bool) flightResult {
 	e, rq := f.e, f.rq
 	rem := rq.Remote
-	var tee *stream
-	if f.tees(resp.ContentLength) {
-		tee = f.begin(resp)
-	}
 	// The upstream log record completes with the body, before this function returns:
 	// it reads the status of the response the client is going to get.
 	f.box.set(CacheStatus{Forwarded: "uri-miss", FwdStatus: resp.StatusCode, Stored: true}.Header())
-	window := f.offerWindow(resp, tee != nil)
+	f.win, f.tee = f.offerWindow(ctx, resp)
+	window, tee := f.win, f.tee
 	defer func() {
 		f.arriving.end()
 		window.Finish(errWithheld) // of a fetch that panicked: nobody waits for its bytes
@@ -602,8 +599,8 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 		}
 		return flightResult{err: err}
 	}
-	if tee == nil && !f.paced {
-		f.settled() // no client's write and no caller's rate lies between the last byte and here
+	if waited, _ := window.Waited(); waited == 0 && !f.pacedNow() {
+		f.settled() // no client's pace and no caller's rate lies between the last byte and here
 	}
 	stored := &Delivered{Item: committed.Item, Stored: true}
 	// The window ends before the last bytes are released: a reader that waits for them wakes then, and gets them from the stored file
@@ -618,10 +615,11 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 	return flightResult{stored: true, status: resp.StatusCode}
 }
 
-// tees says that the fetch writes the body to the leader's client while it receives it: a file that is staged, which cannot be read back
-// (Q-STOR-856), from its first byte on. Every other client reads the window the spool keeps of it, and every client a spooled file from
-// the spool, so that none of them paces the fetch ([fetcher.offers]). The upstream must have announced the length: a body of unknown
-// length can cross the size limit after the status line is out, and R-REPO-040 owes the client a 502, not a cut transfer.
+// tees says that the leader's client has the whole body while the fetch receives it, of a file that is staged and cannot be read back
+// (Q-STOR-856): from a window that waits for it, else written to it by the fetch ([fetcher.offerWindow]). Every other client reads the
+// window, and every client a spooled file from the spool, so that none of them paces the fetch ([fetcher.offers]). The upstream must have
+// announced the length: a body of unknown length can cross the size limit after the status line is out, and R-REPO-040 owes the client a
+// 502, not a cut transfer.
 func (f *fetcher) tees(contentLength int64) bool {
 	return f.st.stream != nil && contentLength >= 0 && f.stages(contentLength) && !f.res.continuing() && !fillHeld(f.rq, contentLength)
 }
@@ -711,6 +709,9 @@ func (f *fetcher) finishTail(tee *stream, early earlyTail) bool {
 	case early.sent:
 		return early.complete
 	}
+	// The fetch has ended: the last write of a tail that leaves after the commit holds no slot (R-REPO-040); a tail that left at
+	// verification was written under it, before the commit.
+	f.hold.release()
 	return tee.finish()
 }
 
@@ -805,8 +806,11 @@ func bodySink(w *blob.Window, s *stream) io.Writer {
 // stored; the requests that waited fetch for themselves (R-REPO-025).
 func (f *fetcher) passThrough(tee *stream, d blob.Digests) flightResult {
 	f.e.log.Warn("the object store is unavailable: an artifact is streamed and not stored", "repo", f.rq.Remote.Repo.Name)
-	if tee != nil && tee.finish() {
-		f.deliveredUnstored(d)
+	if tee != nil { // only a client's hold: a background one ends the context its request waits under ([slotHold.release])
+		f.hold.release() // as in finishTail
+		if tee.finish() {
+			f.deliveredUnstored(d)
+		}
 	}
 	return flightResult{}
 }

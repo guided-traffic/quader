@@ -506,8 +506,8 @@ Every upstream request of a fetch, a `HEAD`, a probe or a pass-through query tak
   ([Q-REPO-235](../spec/repositories-and-proxy.md#q-repo-235--the-repositorys-share-of-a-fetch-slot-ends-with-the-upstream-exchange-the-replicas-slot-with-the-fetch),
   `slotHold.exchanged`). The installation-wide total of a repository's upstream exchanges therefore stays within
   `maxConcurrentFetches + n − 1`, with or without Valkey. For a spooled file both end with what the upstream and Quader need, however slowly
-  a client reads, also where the remote passes the file through; the first client of a staged file paces its fetch and so holds them
-  ([H-5145](../spec/repositories-and-proxy.md#h-5145--the-first-client-of-a-staged-fill-paces-it)). Each copy, move or restore that runs as a job on a `worker` adds at most one
+  a client reads, also where the remote passes the file through; the first client of a staged file paces its fetch beyond the window and so
+  holds them ([H-5145](../spec/repositories-and-proxy.md#h-5145--the-first-client-of-a-staged-fill-above-the-window-paces-it)). Each copy, move or restore that runs as a job on a `worker` adds at most one
   ([Q-ARCH-26810](../spec/architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)).
 - **One caller's part** of both, `proxy.max_caller_fetch_percent` (75 by default, 100 sets none), at least one slot
   ([caller_slots.go](../../internal/proxy/caller_slots.go),
@@ -646,8 +646,9 @@ freshness without a body or makes the engine fetch ([Q-OCI-81](../spec/formats/o
   with parts of a later one holds bytes of both.
 - [H-5217](#h-5217--a-mirror-goes-on-with-what-it-had-read-when-its-upstream-address-changes): a mirror whose
   upstream address changes goes on with the names it had read at the former one.
-- [H-5145](../spec/repositories-and-proxy.md#h-5145--the-first-client-of-a-staged-fill-paces-it): the first client of a staged file paces its fetch and holds a fetch
-  slot and the upstream connection until it has its answer, within its caller's part of the slots.
+- [H-5145](../spec/repositories-and-proxy.md#h-5145--the-first-client-of-a-staged-fill-above-the-window-paces-it): the first client of a staged file paces its fetch beyond the
+  window (`proxy.staged_fills.read_window`), or from the start where it has none, and holds a fetch slot and the upstream connection
+  meanwhile, within its caller's part of the slots.
 - [H-5150](../spec/repositories-and-proxy.md#h-5150--a-callers-part-of-the-fetch-slots-is-each-replicas-own): a caller's part of the fetch slots is each
   replica's own, and several callers together fill a repository's share.
 - [H-5218](#h-5218--a-download-that-asked-the-old-upstream-is-stored-after-the-upstreams-address-changed): a download that asked the old

@@ -28,6 +28,7 @@ the verifying reader or a range.
 | [store.go](../../internal/blob/store.go), [commit.go](../../internal/blob/commit.go) | `Store`, `Ingest`, `Bound` (a body parsed as it arrives, held to `Ingest`'s maximum, ADR-629), `Commit` (the commit protocol), `Lookup` |
 | [arrival.go](../../internal/blob/arrival.go) | `Arrival`: a body of announced length read while the spool receives it; `Retain` and `Release` count it on the reader's share |
 | [window.go](../../internal/blob/window.go) | `Window`: the newest bytes of a staged fill in a ring of the spool, read while it arrives (R-STOR-118); `ErrPassed` for what the ring replaced and for a caller it let go, `ErrEnded` once the body is stored elsewhere |
+| [window_lead.go](../../internal/blob/window_lead.go) | `Leader`: the one reader the writer of a led window waits for (`Spool.LedWindow`) |
 | [transfer.go](../../internal/blob/transfer.go) | single `PutObject` or multipart from the spool file, part sizing, abort; `preparePart`, the checksum pass of a part that also hashes the plaintext, compared with the upload before the last part is sent |
 | [staged.go](../../internal/blob/staged.go), [spool_segment.go](../../internal/blob/spool_segment.go) | the staging area of the upload sessions: `SessionKey`, `Staged` (a blob that is in the bucket already, committed by a server-side copy), `Spool.IngestSegment` (one part of a request, behind the recorded tail, through the session's hash functions) |
 | [gc_uploads.go](../../internal/blob/gc_uploads.go) | the session step of a collection run: expiry, `RemoveSession`, the cleaning of each session on its own connection (R-STOR-054) |
@@ -119,7 +120,12 @@ Store.Ingest(body, IngestOptions) ─▶ *Spooled ─▶ Store.Commit(spooled, l
   | `leave`, from `yield` | a body's caller is short of its share, and the window counts on it | that caller's get `ErrPassed` (the mark `gone`, until its last `Release`), the others read on; dropped once it counts on nobody |
 
   `reserve` tries `take`, and before it refuses it calls `yield`, which takes the oldest windows first, and none when all of them would not
-  make the room. The lock order is `flight.mu`, `Window.mu`, `Spool.mu`; `yield` holds none of them when it calls a window.
+  make the room.
+- `Spool.LedWindow` is a window whose writer waits for one reader, the returned `Leader`, where it would replace a byte that reader has still
+  to take (`Leader.Took` moves its place). `yield` passes it over until `Leader.LetGo` or `Release`, the end of the fetch's context, or the
+  window's end. It is therefore made only within `max_principal_percent` of the budget (`Spool.part`): not raised by `WithUploadFloor`, and
+  also for a caller that holds nothing.
+- The lock order is `flight.mu`, `Window.mu`, `Spool.mu`; `yield` holds none of them when it calls a window.
 - The free-space probe is `statfs` (`spool_unix.go`); on a platform without it the `min_free_bytes` check is skipped.
 
 All errors are `*errs.Error` values with the sentinel as cause (`errors.Is(err, blob.ErrSpoolFull)`).

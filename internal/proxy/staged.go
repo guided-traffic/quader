@@ -45,12 +45,54 @@ func (f *fetcher) stages(contentLength int64) bool {
 }
 
 // offerWindow hands the file a fetch is about to stage to the requests that wait for its flight: its newest bytes, of which the replica
-// keeps proxy.staged_fills.read_window in the spool, on the share of the caller that leads the fetch (R-STOR-118, Q-REPO-77140). A client
-// the fetch writes to reads nothing of it. It is nil for a file that is spooled whole or not offered ([fetcher.offers]), and where the
-// spool has no room: the file is staged without, and everybody but that client waits for the stored one.
-func (f *fetcher) offerWindow(resp *http.Response, tees bool) *blob.Window {
+// keeps proxy.staged_fills.read_window in the spool, on the share of the caller that leads the fetch (R-STOR-118, Q-REPO-77140). It
+// decides, once, how the first client of the whole file has the body: from the window, which then waits for it ([fetcher.ledWindow]), or
+// from the returned stream, beside which the others read the window. The window is nil for a file that is spooled whole or not offered
+// ([fetcher.offers]), and where the spool has no room: the file is staged without, and everybody but a streamed client waits for the
+// stored one.
+func (f *fetcher) offerWindow(ctx context.Context, resp *http.Response) (*blob.Window, *stream) {
 	size, length := int64(f.e.o.Config.StagedFills.ReadWindow), resp.ContentLength
-	if size == 0 || f.e.o.Spool == nil || length <= f.res.from || !f.stages(length) || !f.offers(length) {
+	if f.e.o.Spool == nil || length <= f.res.from || !f.stages(length) || !f.offers(length) {
+		size = 0
+	}
+	if !f.tees(length) {
+		w := f.window(size, length)
+		if w != nil {
+			f.arrives(w, resp, w)
+		}
+		return w, nil
+	}
+	if w := f.ledWindow(ctx, size, resp); w != nil {
+		return w, nil
+	}
+	tee := f.begin(resp)
+	w := f.window(size, length)
+	if w != nil {
+		f.arrives(w, resp, nil)
+	}
+	return w, tee
+}
+
+// ledWindow offers the window whose writer waits for the first client (Q-REPO-102450), nil where that one does not read the file while it
+// arrives, and where its part of the spool has no room for a window that is kept for it. A window of less than the withheld tail would
+// stand still with its leader, who waits there for the end of the file.
+func (f *fetcher) ledWindow(ctx context.Context, size int64, resp *http.Response) *blob.Window {
+	if size < withheldTail || !f.fl.leaderWaits() {
+		return nil
+	}
+	l, err := f.e.o.Spool.LedWindow(ctx, f.e.now, resp.ContentLength, size, f.rq.spoolKey())
+	if err != nil {
+		return nil
+	}
+	if f.arrives(l.Window, resp, l); !f.leaderReads {
+		l.LetGo() // it has left meanwhile
+	}
+	return l.Window
+}
+
+// window is a window of size bytes that waits for nobody, nil for size 0 and where the spool has no room for it.
+func (f *fetcher) window(size, length int64) *blob.Window {
+	if size == 0 {
 		return nil
 	}
 	w, err := f.e.o.Spool.Window(length, f.res.from, size, f.rq.spoolKey())
@@ -61,8 +103,18 @@ func (f *fetcher) offerWindow(resp *http.Response, tees bool) *blob.Window {
 		}
 		return nil
 	}
-	f.arrives(w, resp, !tees)
 	return w
+}
+
+// pacedNow says that the request that leads the fetch paces its body now: its client is written to, its caller's rate holds, or the
+// window waits for its client's place.
+func (f *fetcher) pacedNow() bool { return f.tee != nil || f.paced || f.win.Waiting() }
+
+// slowedByLeader says that the fetch waited for its own client for more than half of the time since the body began: in its writes to it, or
+// for its place in the window (Q-REPO-31370).
+func (f *fetcher) slowedByLeader() bool {
+	waited, of := f.win.Waited()
+	return waited > of/2 || f.st.stream.slowed()
 }
 
 // hookTakesStaged says that the format's fill hook, if it has one for the path, reads the size and the digests alone ([StagedFill]).

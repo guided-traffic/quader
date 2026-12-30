@@ -22,6 +22,8 @@ var ErrEnded = errors.New("blob: the window has ended with its stored body")
 //	body ──Write──▶ [low, arrived) in the ring ──ReadAt──▶ reader, reader, …
 //	                 └ the writer waits for nobody: a reader behind low gets ErrPassed
 //
+// One reader can be its exception, the [Leader] of a led window: the writer waits where it would pass that one.
+//
 // The ring counts against the spool's budget from its creation, and against the share of its owner and of each caller that reads it, as a
 // spooled body does ([Arrival]). Its room is given back when the body is stored elsewhere ([Window.End]), else when its last holder lets
 // go, and before that to a body the spool is short of room for ([Spool.reserve]): the budget and the volume take the window from
@@ -47,6 +49,7 @@ type Window struct {
 	kept    int64
 	payers  map[string]int  // how often each caller holds the window, itself counted once on its share
 	gone    map[string]bool // the callers let go for their own share, which count on it no more, until their last hold ends
+	lead    *lead           // the reader the writer waits for, nil for none
 }
 
 // ring writes the file of a window at the offset at, which the window sets.
@@ -66,11 +69,16 @@ func (r *ring) Sync() error { return r.file.Sync() }
 // Window makes the window of a body of length bytes that gets the bytes from base on, of at most capacity bytes, on the share of owner
 // (empty: nobody's). It fails and leaves nothing when the spool has no room for it; it never takes another window's.
 func (s *Spool) Window(length, base, capacity int64, owner string) (*Window, error) {
+	return s.window(length, base, capacity, owner, nil)
+}
+
+// window is [Spool.Window], and [Spool.LedWindow] with a lead.
+func (s *Spool) window(length, base, capacity int64, owner string, l *lead) (*Window, error) {
 	room := min(length-base, capacity)
 	if base < 0 || room <= 0 {
 		return nil, errors.New("blob: a window needs a body and room")
 	}
-	if no := s.take(room, owner, 0); no != nil {
+	if no := s.take(room, owner, 0, l != nil); no != nil {
 		return nil, no.err
 	}
 	f, err := s.create()
@@ -82,6 +90,7 @@ func (s *Spool) Window(length, base, capacity int64, owner string) (*Window, err
 	w := &Window{
 		length: length, base: base, room: room, owner: owner, spool: s, file: f, ring: &ring{file: f},
 		low: base, arrived: base, more: make(chan struct{}), holders: 1, payers: map[string]int{owner: 1}, gone: map[string]bool{},
+		lead: l,
 	}
 	var file syncwrite.File = w.ring
 	if s.wrapFile != nil {
@@ -117,8 +126,8 @@ func (w *Window) lost(caller string, off int64) error {
 	return nil
 }
 
-// Write takes the next bytes of the body. It waits for no reader and never fails: a file the volume refuses ends the window, and the body
-// goes on without it.
+// Write takes the next bytes of the body. It waits for no reader but the [Leader] and never fails: a file the volume refuses ends the
+// window, and the body goes on without it.
 func (w *Window) Write(p []byte) (int, error) {
 	n := len(p)
 	for len(p) > 0 {
@@ -137,17 +146,19 @@ func (w *Window) Write(p []byte) (int, error) {
 }
 
 // makeRoom points the ring at the next bytes and returns how many of n it takes there, 0 when the window takes none any more. What they
-// replace cannot be read from then on.
+// replace cannot be read from then on; the next byte of a [Leader] is not replaced, and where that leaves no room makeRoom waits for it.
 func (w *Window) makeRoom(n int64) int64 {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if w.dropped || w.ended {
-		return 0
+	for !w.dropped && !w.ended && w.arrived < w.length {
+		w.ring.at = (w.arrived - w.base) % w.room
+		if k := min(n, w.length-w.arrived, w.room-w.ring.at, w.lead.room(w.arrived, w.room)); k > 0 {
+			w.low = max(w.low, w.arrived+k-w.room)
+			return k
+		}
+		w.awaitLeader()
 	}
-	w.ring.at = (w.arrived - w.base) % w.room
-	n = min(n, w.length-w.arrived, w.room-w.ring.at)
-	w.low = max(w.low, w.arrived+n-w.room)
-	return n
+	return 0
 }
 
 // advance lets the readers have the n bytes just written.
@@ -171,6 +182,7 @@ func (w *Window) Finish(err error) {
 	defer w.mu.Unlock()
 	if !w.ended {
 		w.ended, w.err = true, err
+		w.lead.wake()
 		w.wake()
 	}
 }
@@ -322,6 +334,7 @@ func (w *Window) leave(caller string) {
 // empty gives the room and every share back, removes the file and wakes the readers. The caller holds mu, and the window has room.
 func (w *Window) empty() {
 	w.dropped, w.low = true, w.length
+	w.lead.end()
 	for c := range w.payers {
 		if !w.gone[c] {
 			w.spool.discharge(w.room, c)
@@ -346,11 +359,4 @@ func (w *Window) paid() bool {
 // counts says that the window has room and counts it on the share of caller. The caller holds mu.
 func (w *Window) counts(caller string) bool {
 	return !w.dropped && w.payers[caller] > 0 && !w.gone[caller]
-}
-
-// pays is counts for who does not hold mu.
-func (w *Window) pays(caller string) bool {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	return w.counts(caller)
 }

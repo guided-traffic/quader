@@ -123,6 +123,8 @@ type taker struct {
 	stalls bool
 	// takes, when set, lets no write return before it is closed: a client that reads nothing yet.
 	takes chan struct{}
+	// before is how much the client takes at once although takes is open.
+	before int
 	// wrote, when set, is told how much the client has after a write.
 	wrote func(n int)
 	// asked says that a write waits for takes.
@@ -138,7 +140,7 @@ func (w *taker) WriteHeader(status int) {
 }
 
 func (w *taker) Write(p []byte) (int, error) {
-	if w.takes != nil {
+	if w.takes != nil && w.beyond(len(p)) {
 		w.asked.Store(true)
 		<-w.takes
 	}
@@ -152,6 +154,13 @@ func (w *taker) Write(p []byte) (int, error) {
 		w.wrote(w.written.Len())
 	}
 	return n, err
+}
+
+// beyond says that a write of n bytes brings the client more than it takes at once.
+func (w *taker) beyond(n int) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.written.Len()+n > w.before
 }
 
 func (w *taker) Flush() {
@@ -615,20 +624,25 @@ func TestR_REPO_026_AReaderThatStallsLetsTheFileGo(t *testing.T) {
 	w.idle(t)
 }
 
-// R-LIM-006 and R-STOR-015: the request that fetches pays what the upstream sent, and beside it only a part it was sent; a reader pays
-// what it was sent; an answer from the first byte is one download of the stored item, a part from the middle none.
-func TestR_LIM_006_AReaderOfAnArrivingFilePaysItsOwnBytes(t *testing.T) {
-	w := newArrivingWorld(t)
+// openLimits is a limits engine that bounds nobody: the returned function begins the charge of a user's request.
+func openLimits() func(user string) (context.Context, *limits.Charge) {
 	x := limits.NewIndex(limits.Snapshot{
 		Profiles: []limits.Profile{{ID: "p-open", Key: "open", Name: "open"}},
 		Rules:    []limits.Rule{{ID: "r-users", Place: limits.InstancePlace(), WhoKind: limits.WhoEvery, WhoRef: limits.EveryUser, Profile: "open"}},
 		Settings: limits.Settings{Mode: limits.ModeEnforce, BlockSeconds: 900, Version: 1},
 	})
 	le := limits.NewEngine(limits.Options{Store: kv.NewMemoryLimits(), Index: func() *limits.Index { return x }, Replica: "r1", Share: func() int { return 1 }})
-	charged := func(user string) (context.Context, *limits.Charge) {
+	return func(user string) (context.Context, *limits.Charge) {
 		c := le.Begin(limits.Caller{Kind: limits.CallerUser, PrincipalID: user, TokenID: "tok-" + user}, qname.Repo{Project: "it", Key: "r"})
 		return limits.WithCharge(context.Background(), c), c
 	}
+}
+
+// R-LIM-006 and R-STOR-015: the request that fetches pays what the upstream sent, and beside it only a part it was sent; a reader pays
+// what it was sent; an answer from the first byte is one download of the stored item, a part from the middle none.
+func TestR_LIM_006_AReaderOfAnArrivingFilePaysItsOwnBytes(t *testing.T) {
+	w := newArrivingWorld(t)
+	charged := openLimits()
 	lctx, lc := charged("leader")
 	leader := w.ask(lctx, &taker{}, nil, "Range", "bytes=0-999")
 	w.whole(t, "the leader's part", leader, 206, 0, 1000)

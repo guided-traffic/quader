@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/config"
@@ -175,6 +176,47 @@ func TestR_REPO_026_AStagedFileIsReadFromItsWindowAndFromTheStore(t *testing.T) 
 		if n := r.metric("quader_remote_staged_window_readers_total", "outcome", outcome); n != want {
 			t.Errorf("%v readers with the outcome %s, want %v", n, outcome, want)
 		}
+	}
+	if n := up.Count("GET", "/"+path); n != 1 {
+		t.Fatalf("the upstream saw %d downloads", n)
+	}
+	e.nothingStaged(t)
+}
+
+// steadyClient is a client's connection that takes each write only after a moment.
+type steadyClient struct{ *streamed }
+
+func (s steadyClient) Write(p []byte) (int, error) {
+	time.Sleep(3 * time.Millisecond)
+	return s.streamed.Write(p)
+}
+
+// TestR_REPO_026_TheFirstClientOfAStagedFileReadsItsWindow: with a window of 1 MiB, a named caller's GET of a whole file of three parts has
+// every byte from the window its fetch waits with, and the file is stored once. The real stager, commit and store; one body of 15 MiB,
+// half a second.
+func TestR_REPO_026_TheFirstClientOfAStagedFileReadsItsWindow(t *testing.T) {
+	const path = "pkg/m/-/m-4.tgz"
+	e := newEnv(t)
+	up := e.upstream()
+	body := make([]byte, 3*stagedPart)
+	_, _ = rand.Read(body)
+	up.Set("/"+path, proxytest.Route{Body: body, Type: "application/octet-stream"})
+	rem := e.remote("first", up, fiftyGB)
+	r := e.windowReplica("a", func(c *config.Proxy) { c.StagedFills.ReadWindow = 1 << 20 })
+
+	w := steadyClient{newStreamed()}
+	req := httptest.NewRequest(http.MethodGet, "/"+path, nil)
+	rq := r.request(rem, path, proxy.Artifact, func(rq *proxy.Request) {
+		rq.Serve, rq.Arriving, rq.Caller.SpoolKey = r.serveFunc(), arrivingAnswer(req), "user:alice"
+	})
+	if err := r.engine.Artifact(context.Background(), rq, w, req); err != nil || w.code != http.StatusOK || !bytes.Equal(w.body.Bytes(), body) {
+		t.Fatalf("the first client: %v, %d, %d of %d bytes", err, w.code, w.body.Len(), len(body))
+	}
+	if w.Header().Get("Accept-Ranges") != "bytes" {
+		t.Fatal("the first client was written to by the fetch, not answered from the window")
+	}
+	if s := r.artifact(rem, path); s.status != http.StatusOK || !bytes.Equal(s.body, body) {
+		t.Fatalf("the stored item: %d, %d bytes, %v", s.status, len(s.body), s.err)
 	}
 	if n := up.Count("GET", "/"+path); n != 1 {
 		t.Fatalf("the upstream saw %d downloads", n)

@@ -111,8 +111,8 @@ func storedMatches(want Digests, have blob.Digests) bool {
 	return verify(Request{AlwaysVerify: true, Expected: want}, have) == verdictOK
 }
 
-// stream is the leader's own client during a fetch whose file no spool holds whole, a staged one or one that is passed through (a spooled
-// file is read by it as by everybody, arriving.go): the body goes to it while it is
+// stream is the leader's own client during a fetch whose file it cannot read from the spool: a staged one without a window that waits for
+// it, or one that is passed through (arriving.go has the others). The body goes to it while it is
 // fetched, at the client's pace, except for the last withheldTail bytes, which are released only by finish
 // after the verification and the commit (the verification alone where the address fixes the
 // digest, R-REPO-078 rule 2). A client that goes away, or stalls, stops

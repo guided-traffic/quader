@@ -9,7 +9,9 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
+	"sync"
 	"testing"
 	"time"
 
@@ -60,14 +62,26 @@ func (f hashedFill) Commit(ctx context.Context, commit uploads.CommitFunc) error
 // storedBlobs has the file's blob once it is committed.
 type storedBlobs struct {
 	BlobStore
-	w *arrivingWorld
+	w    *arrivingWorld
+	mu   sync.Mutex
+	from []int64 // where each read began
 }
 
-func (b storedBlobs) Open(ctx context.Context, d blob.Digest, size int64, o blob.OpenOptions) (io.ReadCloser, error) {
+// reads are the offsets the blob was read from so far.
+func (b *storedBlobs) reads() []int64 {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return slices.Clone(b.from)
+}
+
+func (b *storedBlobs) Open(ctx context.Context, d blob.Digest, size int64, o blob.OpenOptions) (io.ReadCloser, error) {
 	it, found, _ := b.w.kept.Live(ctx, items.RepoRef{}, "")
-	if !found || it.Digest != d || size != arrivingSize || o.Range == nil {
+	if !found || it.Digest != d || size != int64(len(b.w.body)) || o.Range == nil {
 		return nil, errors.New("no such blob")
 	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.from = append(b.from, o.Range.Offset)
 	return io.NopCloser(bytes.NewReader(b.w.body[o.Range.Offset : o.Range.Offset+o.Range.Length])), nil
 }
 
@@ -75,7 +89,7 @@ func (b storedBlobs) Open(ctx context.Context, d blob.Digest, size int64, o blob
 func newWindowWorld(t *testing.T, size int64, stage *uploads.Stage) *arrivingWorld {
 	t.Helper()
 	w := newArrivingWorld(t)
-	w.e.o.Spool, w.e.o.Blobs = w.items.spool, storedBlobs{w: w}
+	w.e.o.Spool, w.e.o.Blobs = w.items.spool, &storedBlobs{w: w}
 	w.e.o.Config.StagedFills.ReadWindow = config.ByteSize(size)
 	w.e.o.Stager = windowStager{partStager{part: 64 << 10}, stage}
 	w.e.stageFill = func(_ context.Context, body io.Reader, _ uploads.FillOptions) (stagedFill, error) {
@@ -155,8 +169,8 @@ func TestR_REPO_026_APartOfAStagedFileIsReadWhileItArrives(t *testing.T) {
 
 func TestR_REPO_026_ASecondClientOfAStagedFileReadsAlong(t *testing.T) {
 	w := newWindowWorld(t, 128<<10, nil)
-	first := w.get(nil)
-	first.streams(t, arrivingHalf-withheldTail)
+	first := w.get(by("alice", "pkg/a.bin"))
+	first.holds(t, "the first client", arrivingHalf)
 	second := w.get(nil)
 	second.holds(t, "the second client", arrivingHalf)
 	close(w.rest)
@@ -178,8 +192,8 @@ func TestR_REPO_026_ASecondClientOfAStagedFileReadsAlong(t *testing.T) {
 // The spool holds nothing of a stored file's window, whatever its readers do: one that takes nothing until then has its rest from the blob.
 func TestR_STOR_118_TheWindowOfAStoredFileIsGoneWithTheCommit(t *testing.T) {
 	w := newWindowWorld(t, arrivingSize, nil)
-	first := w.get(nil)
-	first.streams(t, arrivingHalf-withheldTail)
+	first := w.get(by("alice", "pkg/a.bin"))
+	first.holds(t, "the first client", arrivingHalf)
 	gates, slow := 0, &taker{takes: make(chan struct{})}
 	second := w.ask(context.Background(), slow, func(rq *Request) {
 		rq.BodyGate = func(context.Context, [32]byte) error { gates++; return nil }
@@ -407,7 +421,7 @@ func TestR_STOR_118_APartBehindTheStagedBytesIsReadWhileTheRestArrives(t *testin
 		case <-r.Context().Done():
 		}
 	}
-	first := w.get(nil)
+	first := w.get(by("alice", "pkg/a.bin"))
 	w.joined(t, 0)
 	behind := w.get(nil, "Range", "bytes=70000-79999")
 	w.whole(t, "a part behind the stage", behind, 206, 70000, 80000)

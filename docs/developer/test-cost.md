@@ -9584,3 +9584,17 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/panics` and `internal/archtest` | a case for `Try`; the parse of seven more trees and cases for a `WaitGroup`'s `Go` and for the callbacks of timers and contexts | under 0.5 s | source files | the unit job under 0.5 s |
 
 No client and no end-to-end case. With 25 formats nothing grows: no format is named.
+
+## 515. What the first client of a staged file adds (SRF-STAGEDPACE-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/blob` | four tests of a led window: who the writer waits for, what frees it, every byte of a ring with a waiting writer, and the caller's part of the spool | 0.06 s | at most 64 KiB | none measurable |
+| Unit, `internal/proxy` | eight tests of the first client, in the world of the window's tests | 0.15 s | 256 KiB a request | none measurable |
+| Unit, `internal/proxy` | two cases more in `TestR_REPO_078_TheTimeToStoreIsLearnedWhereNoClientPacesTheFetch` | 0.1 s | 8 MiB each from memory, the least file that teaches | none measurable |
+| Unit, `internal/proxy` | `TestR_REPO_025_ABackgroundFillTheObjectStoreRefusesReturnsTheError` | 0.01 s | 5 bytes | none measurable |
+| Integration, `proxy` | `TestR_REPO_026_TheFirstClientOfAStagedFileReadsItsWindow`: a file of three parts of the least size and a window of 1 MiB | 1.3 s | 15 MiB from memory | `integration` about 1.3 s |
+
+No client and no end-to-end case. With 25 formats nothing grows: a staged fill is the same for every format.
