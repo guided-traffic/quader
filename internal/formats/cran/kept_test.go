@@ -62,7 +62,21 @@ func (u *keptUpstream) Metadata(ctx context.Context, rq *formats.Request, p form
 	if u.refuse != nil {
 		return nil, u.refuse
 	}
-	return u.MemRemote.Metadata(ctx, rq, p, variant)
+	d, err := u.MemRemote.Metadata(ctx, rq, p, variant)
+	if err != nil {
+		return nil, err
+	}
+	out := *d
+	out.FetchedAt = time.Date(2026, 1, 3, 3, 4, 5, 0, time.UTC)
+	return &out, nil
+}
+
+// undated checks that a list made for one request states no time, and that the kept one, whose key names its sources' states, does.
+func undated(t *testing.T, alone, kept *formattest.Response) {
+	t.Helper()
+	if a, k := alone.Header().Get("Last-Modified"), kept.Header().Get("Last-Modified"); a != "" || k == "" {
+		t.Errorf("a list made for one request is dated %q, a kept one %q", a, k)
+	}
 }
 
 // upstreamOf lists the packages in one version each, and an archived version of the first.
@@ -80,8 +94,8 @@ func upstreamOf(names ...string) *keptUpstream {
 
 // TestR_CRAN_008_AFilteredListIsKeptPerReadSet: a caller whose read depends on the name gets each list of a local and of a remote repository; with
 // a read set it is rendered once, and a second caller of the set gets the same bytes, and a 304, without another read. Another read set has
-// its own names and ETag. A list made for a caller without a read set has the same bytes and is kept for no one. What the repository stores
-// anew shows at once, and a caller the engine refuses gets the refusal and no 304.
+// its own names and ETag. A list made for a caller without a read set has the same bytes, states no time and is kept for no
+// one. What the repository stores anew shows at once, and a caller the engine refuses gets the refusal and no 304.
 func TestR_CRAN_008_AFilteredListIsKeptPerReadSet(t *testing.T) {
 	const one, two = "acmeone", "acmetwo"
 	for _, class := range []formats.Class{formats.Local, formats.Remote} {
@@ -118,6 +132,7 @@ func TestR_CRAN_008_AFilteredListIsKeptPerReadSet(t *testing.T) {
 				who = reader(one, "one")
 				asked = 0
 				first := answered(t, h, p, http.StatusOK)
+				undated(t, alone, first)
 				etag := first.Header().Get("ETag")
 				if asked == 0 || !bytes.Equal(first.Body.Bytes(), alone.Body.Bytes()) || etag == alone.Header().Get("ETag") {
 					t.Errorf("a list of a read set beside the one made for a caller without: %d names asked, %v and %v", asked, first.Header(), alone.Header())
@@ -291,7 +306,8 @@ func threeMembers(t *testing.T, who *memberCaller, away map[string]string) (*for
 // TestR_CRAN_020_AFilteredMergeIsKeptPerReadsOfTheMembers: a caller whose read of a member depends on the name gets a virtual repository's lists kept
 // for the callers with the same reads of every member: the same bytes, and a 304, without a name's read asked again. Another caller has
 // its own names and ETag, a name it may not read in the member that serves it left out also when a later member holds it. A claim made since
-// shows in a kept list. Nothing is kept where a read has no read set, the host seals no mark or a member was left out.
+// shows in a kept list. Nothing is kept where a read has no read set, the host seals no mark or a member was left out; such a list states no
+// time.
 func TestR_CRAN_020_AFilteredMergeIsKeptPerReadsOfTheMembers(t *testing.T) {
 	asked := 0
 	named := func(set string, names ...string) formattest.Reader {
@@ -320,7 +336,10 @@ func TestR_CRAN_020_AFilteredMergeIsKeptPerReadsOfTheMembers(t *testing.T) {
 				if again := answered(t, h, p, http.StatusOK); asked == 0 || !bytes.Equal(again.Body.Bytes(), r.Body.Bytes()) {
 					t.Errorf("%s: the list was kept", why)
 				}
-				answered(t, h, p, http.StatusNotModified, revalidate(r.Header().Get("ETag")))
+				unchanged := answered(t, h, p, http.StatusNotModified, revalidate(r.Header().Get("ETag")))
+				if of, on304 := r.Header().Get("Last-Modified"), unchanged.Header().Get("Last-Modified"); of != "" || on304 != "" {
+					t.Errorf("%s: a list made for one request is dated %q, its 304 %q", why, of, on304)
+				}
 				return r
 			}
 			alone := unkept("a member's read without a read set", of(named("hello", "acmehello"), named("", "acmetool")))
@@ -331,6 +350,7 @@ func TestR_CRAN_020_AFilteredMergeIsKeptPerReadsOfTheMembers(t *testing.T) {
 
 			who = first
 			r := answered(t, h, p, http.StatusOK)
+			undated(t, alone, r)
 			etag := r.Header().Get("ETag")
 			if !bytes.Equal(r.Body.Bytes(), alone.Body.Bytes()) || etag == alone.Header().Get("ETag") {
 				t.Errorf("the kept list is not the one made for a request, or has its ETag: %v", r.Header())

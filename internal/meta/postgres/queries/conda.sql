@@ -111,11 +111,13 @@ LEFT JOIN conda_shards s ON s.repo_id = sqlc.arg(repo_id)::bigint AND s.subdir =
 ORDER BY s.name;
 
 -- name: CondaListing :many
--- The live files of a subdir by name and file name: what the caller's filter decides (R-CONDA-010).
-SELECT name, file
-FROM conda_records
-WHERE repo_id = sqlc.arg(repo_id)::bigint AND subdir = sqlc.arg(subdir)::text AND state = 'live'
-ORDER BY name, file;
+-- The live files of a subdir by name and file name, each with when its name's current shard was written: what the caller's filter decides,
+-- and what an index of the names it lets pass is dated by (R-CONDA-010).
+SELECT r.name, r.file, s.written_at
+FROM conda_records r
+LEFT JOIN conda_shards s ON s.repo_id = r.repo_id AND s.subdir = r.subdir AND s.name = r.name AND s.replaced_at IS NULL
+WHERE r.repo_id = sqlc.arg(repo_id)::bigint AND r.subdir = sqlc.arg(subdir)::text AND r.state = 'live'
+ORDER BY r.name, r.file;
 
 -- name: CondaClassicPage :many
 -- One page of the live records of a subdir's section (conda: the .conda files, else the .tar.bz2 ones) after a file name, by file name byte

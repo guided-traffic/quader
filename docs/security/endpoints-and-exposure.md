@@ -118,6 +118,10 @@ same rules (R-EP-018, [developer/endpoints.md](../developer/endpoints.md#package
   nothing of a hidden version (Q-NUGET-74). A package's place and the ID shown follow the latest version the caller may read
   (Q-NUGET-27240, Q-NUGET-27250; `TestR_NUGET_010_AHiddenVersionDecidesNeitherThePlaceNorTheID`). Through a virtual repository the virtual repository's rules
   decide, for the search as for the documents ([nuget-virtual.md](nuget-virtual.md), Q-NUGET-75).
+- **Conda, Helm, CRAN**: a local Conda or Helm repository's index for a caller who reads some of its names has a validator and dates made
+  from what it lists. A virtual Conda repository's index and a CRAN list made for one request state no time. The kept lists of CRAN and
+  RubyGems and the kept indexes of a remote or virtual Conda repository have a validator made from their source's state, so that a `304`
+  needs no rendering (H-60).
 - **RPM** (R-RPM-029): a local or a virtual root's `repomd.xml`, its signature and the `primary`, `filelists` and `other` it names are
   cut to the exposed packages and versions and signed with the repository's key at the request (Q-RPM-93); the attached documents
   (`comps`, `updateinfo`, `modules`) and any other file of a tree answer the `404` of a missing one, because they name packages the

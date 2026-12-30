@@ -235,7 +235,7 @@ func (vm *vmerge) partial() bool {
 	return slices.ContainsFunc(vm.ms, func(m *vmember) bool { return m.failure != nil })
 }
 
-// changed is the newest time of the members' states: a list's Last-Modified.
+// changed is the newest time of the members' states: a kept list's Last-Modified.
 func (vm *vmerge) changed() time.Time {
 	var t time.Time
 	for _, m := range vm.ms {
@@ -498,7 +498,8 @@ func (vm *vmerge) renderArchiveRDS(ctx context.Context, show func(int, string) b
 
 // handleVirtualList is GET and HEAD of a contrib directory's index and of src/contrib/Meta/archive.rds of a virtual repository
 // (R-CRAN-020, Q-CRAN-28): the members' parts merged by name, kept for every caller with the same reads of the members (keptKey) with an ETag
-// of the key and the body, since the key does not name the claims; else rendered at the request with the ETag of its bytes.
+// of the key and the body, since the key does not name the claims; else rendered at the request with the ETag of its bytes and without a
+// Last-Modified: the members' times move with what the caller is not shown (R-EP-018).
 func (f *Format) handleVirtualList(ctx context.Context, rq *formats.Request, w http.ResponseWriter, loc location, media string) error {
 	path := loc.path()
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Path: path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
@@ -530,13 +531,14 @@ func (f *Format) handleVirtualList(ctx context.Context, rq *formats.Request, w h
 		return vm.renderIndexForm(ctx, loc.dir, loc.file, show)
 	}
 	var (
-		body []byte
-		etag string
+		body    []byte
+		etag    string
+		changed time.Time
 	)
 	if key, ok := vm.keptKey(vm.key(path), reads); ok {
 		var sum [32]byte
 		body, sum, err = vm.kept(ctx, key, render)
-		etag = keyETag(key, sum[:])
+		etag, changed = keyETag(key, sum[:]), vm.changed()
 	} else {
 		body, err = render(ctx)
 		etag = contentETag(sha256.Sum256(body))
@@ -547,7 +549,7 @@ func (f *Format) handleVirtualList(ctx context.Context, rq *formats.Request, w h
 	if vm.partial() {
 		w.Header().Set("Cache-Status", statusPartial)
 	}
-	return answerList(w, rq, media, cacheControl(ctx, rq), body, etag, vm.changed())
+	return answerList(w, rq, media, cacheControl(ctx, rq), body, etag, changed)
 }
 
 // kept is the list under key (Q-CRAN-84): the kept one while its claim decisions are this request's answers still, else rendered and kept,

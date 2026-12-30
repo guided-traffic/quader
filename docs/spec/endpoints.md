@@ -1627,16 +1627,18 @@ type ExposureView interface {
     merged-metadata cache (R-REPO-020) include the endpoint name, because the endpoint's cache-fill
     policy changes what members contribute (R-EP-019). A cached filtered document is keyed
     additionally by the exposure fingerprint.
-  - The ETag of every rendered, merged or filtered document takes one of two forms, so a `304` never
-    confirms a copy that lists a version hidden since:
+  - The `ETag` of every rendered, merged or filtered document moves at least with everything the caller is shown, so a `304` never
+    confirms a copy that lists a version hidden since. It takes one of two forms
+    ([Q-EP-34700](#q-ep-34700--a-validator-follows-what-the-caller-is-shown-or-the-state-of-its-source-by-where-the-document-is-made)):
 
-    | Form | A rule change changes it | Used by |
+    | Form | It moves with | Where |
     |---|---|---|
-    | Derived from the endpoint name and the exposure fingerprint | always | npm (R-NPM-013), NuGet (R-NUGET-002), Helm's index |
-    | A strong ETag of the served bytes, which are the filtered ones | when it changes what the document lists | Go, Maven (R-MVN-002), OCI's tags list, RPM's metadata (R-RPM-029), apk's indexes (R-APK-025) |
+    | Made from the document's key: the endpoint, the exposure fingerprint, the caller's read set, the state of the source | every change of the source, also one the caller is not shown (H-60) | where a `304` is answered before the document is made, or the document is sent while it is written: npm (R-NPM-013), CRAN, RubyGems, a remote Ansible or Conda repository; a virtual Conda one for a caller with a read set |
+    | Made from the bytes served, or from the key without the source's revision together with them | what the document shows | where the document is made before the answer in any case: Go, Maven (R-MVN-002), PyPI, Cargo, Hex, pub, Conan, Composer, Open VSX, Terraform, a local or a virtual Ansible repository, OCI's tags list (its `Link`: H-60), RPM's metadata (R-RPM-029), apk's indexes (R-APK-025), Helm's index (Q-HELM-44), NuGet on an endpoint with rules (Q-NUGET-87), a local Conda repository's indexes for a caller who reads some of its names, a virtual one's shard index and a CRAN list made for one request |
 
-    A strong ETag of the served bytes is always valid; the first form lets a cached rendition be
-    revalidated without rendering it again.
+    A document of the second form states no time the caller's view does not have: its date is that of the newest entry shown, or for apk's
+    and Composer's the one its bytes were given. Where no such time is at hand it states none and no `Last-Modified` is sent: a virtual Conda
+    repository's index and a CRAN list made for one request. RPM's `repomd.xml` keeps the revision of the published tree (H-60).
   - The exposure fingerprint is computed from the compiled index without a query.
   - Caches of unfiltered bytes keyed by content or by upstream request (the metadata bytes by digest
     of R-REPO-025, the forwarded NuGet search responses of R-NUGET-016) stay shared, because
@@ -3659,6 +3661,36 @@ repository's **Upload files** goes through the management API and is not affecte
 
 **Applied in the spec:** R-EP-005, [formats/ansible.md](formats/ansible.md) R-ANS-061.
 
+### Q-EP-34700 · A validator follows what the caller is shown, or the state of its source, by where the document is made
+
+Status: **Decided by the development agent on 2026-12-30** (package SRF-VALIDATORRULE-1) — selected from the options below; it stands
+until the owner objects. **Built:** `openIndex` of [index.go](../../internal/formats/conda/index.go), `callerFilter` of
+[filter.go](../../internal/formats/conda/filter.go), `shardIndex` and `serveMerged` of
+[handlers_virtual.go](../../internal/formats/conda/handlers_virtual.go), `undated` of [kept.go](../../internal/formats/conda/kept.go);
+`list.serve` of [index.go](../../internal/formats/cran/index.go) and `handleVirtualList` of
+[virtual_serve.go](../../internal/formats/cran/virtual_serve.go); the other formats were so. Tests:
+`TestR_CONDA_010_AnIndexIsNamedAndDatedByWhatItShows`, `TestR_CONDA_017_AnIndexMadeForOneRequestStatesNoTime`,
+`TestR_CONDA_015_AFilteredIndexWithoutAReadSetStatesNoTime`, `TestR_CRAN_008_AFilteredListIsKeptPerReadSet`,
+`TestR_CRAN_020_AFilteredMergeIsKeptPerReadsOfTheMembers` (unit).
+
+Context: a list filtered for its caller needs a validator and may state a time. Each format had chosen for itself whether they follow the
+list or its source.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) From the key where that saves making the document, or where it is sent while it is written; else from the bytes, dated by the entries shown or not at all (chosen)** | A `304` of a large list costs no rendering; a list made in any case says nothing beyond what it lists | Two forms, which a new format has to choose between |
+| (b) Always from the bytes | One form | Every revalidation makes the document; one past the bound of what a request holds has no validator |
+| (c) Always from the key | One form | A document made in any case is downloaded again after a change it does not show |
+
+**Choice:** (a). A validator moves at least with everything the caller is shown. It may also move with a hidden change where it is made from
+the key, so that a `304` is answered before the document is made, or where the document is streamed. Where the document is made before the
+answer in any case, the validator is of the shown bytes. The shown bytes state no time the caller's view does not have; where no time of the
+shown lists is at hand, the document states none and no `Last-Modified` is sent. A removal can take a list's date back; only
+`If-None-Match` decides its `304`.
+
+**Applied in the spec:** R-EP-018, H-60; [formats/conda.md](formats/conda.md) R-CONDA-006, R-CONDA-010, R-CONDA-015, R-CONDA-017,
+Q-CONDA-37, Q-CONDA-47, Q-CONDA-60750; [formats/cran.md](formats/cran.md) R-CRAN-005, R-CRAN-008, Q-CRAN-21610.
+
 ## What this does not cover
 
 ### H-57 · A further endpoint runs with every credential of a `web` replica
@@ -3706,13 +3738,18 @@ side.
 
 ### H-60 · Package-level metadata reveals activity of hidden versions
 
-Stage: npm package documents and their `Last-Modified` on endpoints with `exposure: rules`
-([formats/npm.md](formats/npm.md) R-NPM-048).
-
-Live for every npm package that an endpoint exposes in part. `time.modified` and `Last-Modified` keep the source document's value, because they must never move
-backwards for downstream proxies (R-NPM-012), and the `ETag` carries the package's revision, so a consumer can tell that a
-package changed (a hidden version was published or a tag moved), though not what changed. NuGet documents carry per-version
-times only, and their validator follows the filtered bytes (Q-NUGET-87). What makes it real: release timing
+Component: the validators and dates made from a document's key (R-EP-018). Subject: npm's package documents, whose `time.modified` and
+`Last-Modified` keep the source document's value because they must never move backwards for downstream proxies (R-NPM-012, R-NPM-048);
+the lists of CRAN and RubyGems and the indexes of a remote and a virtual Conda repository, for a caller who reads some of the names. Of
+a Conda repository, a virtual one's index is meant only where it is kept for a read set; made for one request it states no time and has
+the `ETag` of its bytes. So does a CRAN list. A remote Conda repository's shard index made for one request keeps its upstream's
+`created_at`, and its `Last-Modified` and validator move with the upstream's document. A remote Ansible repository's lists have a validator
+made from the upstream's documents. A page of OCI's tags list that is exactly filled has a `Link` to a next page, and a validator over it,
+whenever the repository holds a further tag, shown or not. RPM's `repomd.xml` on an endpoint with rules is made from its bytes, which state
+the published tree's revision, the one its signature is dated by (Q-RPM-93). Live for every such document. A consumer can tell that something in the
+package or the repository changed, though not what, and downloads the list once more. The name of a hidden package or version is in none of
+them, and the `ETag` cannot be computed outside the installation where a read set is part of it (Q-ARCH-88660). NuGet's documents on an
+endpoint with rules, Helm's index and a local Conda repository's follow what they show, dates included. What makes it real: release timing
 that is itself confidential.
 
 ### H-61 · Exposure follows the members of an addressed virtual repository

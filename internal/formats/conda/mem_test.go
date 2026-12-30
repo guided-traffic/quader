@@ -291,8 +291,14 @@ func (t *twin) Listing(_ context.Context, repoID int64, subdir string) ([]rows.L
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	var out []rows.Listed
+	written := map[string]time.Time{}
+	for _, s := range t.shards {
+		if s.RepoID == repoID && s.Subdir == subdir && s.replacedAt.IsZero() {
+			written[s.Name] = s.writtenAt
+		}
+	}
 	for _, r := range t.live(repoID, subdir, func(rows.Record) bool { return true }) {
-		out = append(out, rows.Listed{Name: r.Name, File: r.File})
+		out = append(out, rows.Listed{Name: r.Name, File: r.File, WrittenAt: written[r.Name]})
 	}
 	slices.SortStableFunc(out, func(a, b rows.Listed) int { return strings.Compare(a.Name, b.Name) })
 	return out, nil

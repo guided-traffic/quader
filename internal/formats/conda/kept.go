@@ -79,6 +79,13 @@ func (x filteredIndex) stream(ctx context.Context, method string, w http.Respons
 	return x.write(ctx, w)
 }
 
+// undated is the index made for one request, for a caller who is shown a part of its sources and has no read set: it states no time, since
+// that of the sources moves with what the caller is not shown (R-EP-018).
+func (x filteredIndex) undated() filteredIndex {
+	x.changed = time.Time{}
+	return x
+}
+
 // serve answers the request of the classic index at cp from the source of the digest: kept under the caller's read set, or, with "" for
 // none, streamed for the caller alone. An index it renders to hold at most limit bytes of takes a place of merges; limit is no more than the
 // cache keeps, and at 0 the index is streamed at once.
@@ -90,7 +97,7 @@ func (x filteredIndex) serve(ctx context.Context, rq *formats.Request, w http.Re
 		Encoding: "identity", RenderVersion: RenderVersion,
 	}, readSet)
 	if !ok {
-		return x.stream(ctx, rq.Method, w, "")
+		return x.undated().stream(ctx, rq.Method, w, "")
 	}
 	etag := keyETag(key, nil)
 	if ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {

@@ -258,7 +258,7 @@ flowchart LR
 | [format.go](../../internal/formats/cran/format.go) | the descriptor, `IngestOptions`, `Inspect` (the kit's hostile inputs), the name rule of patterns |
 | [paths.go](../../internal/formats/cran/paths.go) | the grammar of R-CRAN-002: `parsePath` gives a file, an index, `Meta/archive.rds`, an archived file or a nested path; `contribDir` |
 | [routes.go](../../internal/formats/cran/routes.go) | the routes, `Match`, `Classify`; the file's `GET` from the store |
-| [index.go](../../internal/formats/cran/index.go) | `handleIndex` and `serveList`; `list.serve`, the one answer of a local's and a remote's list: the rendition's key, `ETag`, `304`, `Cache-Control` |
+| [index.go](../../internal/formats/cran/index.go) | `handleIndex` and `serveList`; `list.serve`, the one answer of a local's and a remote's list: the rendition's key, `ETag`, `304`, `Cache-Control`; a list made for one request is named by its bytes and states no time (Q-EP-34700) |
 | [delete.go](../../internal/formats/cran/delete.go) | `LockRemoval`, `OnItemsRemoved` (rows, the version settled, revisions) and `OnItemsRestored` |
 | [copy.go](../../internal/formats/cran/copy.go) | `OnItemsCopied`: a version copied or moved into a local, each file decided as its upload (Q-CRAN-63) |
 | [screen.go](../../internal/formats/cran/screen.go) | `ScreenPublish`: the screen's upload goes below `/files/` |

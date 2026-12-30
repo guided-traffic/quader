@@ -76,22 +76,24 @@ func (f *Format) handleVirtualShardIndex(ctx context.Context, rq *formats.Reques
 		return notFound(cp.path())
 	}
 	partial(w, v)
-	body, etag, err := v.shardIndex(ctx, rq, cp, reads)
+	body, etag, changed, err := v.shardIndex(ctx, rq, cp, reads)
 	switch {
 	case err != nil:
 		return err
 	case body == nil:
-		return notModified(w, etag, v.c.changed)
+		return notModified(w, etag, changed)
 	}
-	return writeIndex(w, rq.Method, mediaShardIndex, body, etag, v.c.changed)
+	return writeIndex(w, rq.Method, mediaShardIndex, body, etag, changed)
 }
 
-// shardIndex is the virtual repository's shard index as the caller gets it, with its ETag; the body is nil when the request names the ETag.
+// shardIndex is the virtual repository's shard index as the caller gets it, with its ETag and the time it states; the body is nil when the
+// request names the ETag.
 // A caller who reads every member whole gets the choice's. Any other gets the names it is shown: kept under its read sets of the members
-// where it has them (Q-CONDA-60750), so that a 304 renders nothing, else made at the request, with the ETag of its bytes. Either is
-// written from the choice the request holds.
-func (v *vview) shardIndex(ctx context.Context, rq *formats.Request, cp condaPath, reads vreads) (body []byte, etag string, err error) {
+// where it has them (Q-CONDA-60750), so that a 304 renders nothing, else made at the request, with the ETag of its bytes and without a time:
+// the choice's moves with what the caller is not shown (R-EP-018). Either is written from the choice the request holds.
+func (v *vview) shardIndex(ctx context.Context, rq *formats.Request, cp condaPath, reads vreads) (body []byte, etag string, changed time.Time, err error) {
 	show, ifNone := reads.show(), rq.Header.Get("If-None-Match")
+	changed = v.c.changed
 	source := v.source("shard index", v.c.seen(show))
 	if show != nil {
 		key, kept := filteredKey(rq, formats.RenditionKey{
@@ -99,24 +101,25 @@ func (v *vview) shardIndex(ctx context.Context, rq *formats.Request, cp condaPat
 		}, v.readSet(rq, reads))
 		if kept {
 			if etag = keyETag(key, nil); ifNoneMatch(ifNone, etag) {
-				return nil, etag, nil
+				return nil, etag, changed, nil
 			}
-			body, err = rq.Host.Renditions().Load(ctx, key, func(context.Context) ([]byte, error) { return v.c.index(cp.subdir, show) })
-			return body, etag, err
+			body, err = rq.Host.Renditions().Load(ctx, key, func(context.Context) ([]byte, error) { return v.c.index(cp.subdir, show, changed) })
+			return body, etag, changed, err
 		}
+		changed = time.Time{}
 	}
 	if show == nil {
 		body, etag = v.c.body, choiceETag(source, v.c.sum[:])
 	} else {
-		if body, err = v.c.index(cp.subdir, show); err != nil {
-			return nil, "", err
+		if body, err = v.c.index(cp.subdir, show, changed); err != nil {
+			return nil, "", changed, err
 		}
 		etag = contentETag(body)
 	}
 	if ifNoneMatch(ifNone, etag) {
-		return nil, etag, nil
+		return nil, etag, changed, nil
 	}
-	return body, etag, nil
+	return body, etag, changed, nil
 }
 
 // contentETag is the strong validator of an answer made for one request: a hash of its bytes alone.
@@ -496,7 +499,7 @@ func (f *Format) serveMerged(ctx context.Context, rq *formats.Request, w http.Re
 	partial(w, v)
 	set := v.readSet(rq, reads)
 	if set == "" && show != nil {
-		return x.stream(ctx, rq.Method, w, "")
+		return x.undated().stream(ctx, rq.Method, w, "")
 	}
 	source := v.source("merge", v.c.seen(show), docs)
 	if set != "" {

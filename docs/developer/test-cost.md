@@ -9745,3 +9745,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/app` | one test: the wiring gives the format the cache's bound | 0.04 s | none | none measurable |
 
 No integration case, no client and no end-to-end case. With 25 formats nothing grows.
+
+## 528. What the rule of a list's validator adds (SRF-VALIDATORRULE-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conda` | three tests: the validator and the dates of a local index over uploads and a removal, in each form; a virtual's index made for one request; a remote's classic one without a read set | 0.4 s together, 0.3 s of it the remote's | two to six packages of under a kilobyte | none measurable |
+| Unit, `internal/formats/cran` | assertions in two tests that exist | none measurable | none | none measurable |
+| Integration, `condalocal` | an assertion in the case of a narrowed caller: two requests and a query | not measured apart; the area takes 13 s | none | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows.

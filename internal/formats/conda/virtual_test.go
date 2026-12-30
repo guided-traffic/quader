@@ -50,7 +50,7 @@ func TestR_CONDA_017_ANameFromTheFirstMemberThatHasIt(t *testing.T) {
 	}
 
 	c := &vchoice{picks: got}
-	body, err := c.index("linux-64", func(member int, name string) bool { return name != "second" })
+	body, err := c.index("linux-64", func(member int, name string) bool { return name != "second" }, c.changed)
 	if err != nil {
 		t.Fatal(err)
 	}

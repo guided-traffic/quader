@@ -333,10 +333,11 @@ func (q *Queries) CondaIndexedNames(ctx context.Context, repoID int64) ([]CondaI
 }
 
 const condaListing = `-- name: CondaListing :many
-SELECT name, file
-FROM conda_records
-WHERE repo_id = $1::bigint AND subdir = $2::text AND state = 'live'
-ORDER BY name, file
+SELECT r.name, r.file, s.written_at
+FROM conda_records r
+LEFT JOIN conda_shards s ON s.repo_id = r.repo_id AND s.subdir = r.subdir AND s.name = r.name AND s.replaced_at IS NULL
+WHERE r.repo_id = $1::bigint AND r.subdir = $2::text AND r.state = 'live'
+ORDER BY r.name, r.file
 `
 
 type CondaListingParams struct {
@@ -345,11 +346,13 @@ type CondaListingParams struct {
 }
 
 type CondaListingRow struct {
-	Name string
-	File string
+	Name      string
+	File      string
+	WrittenAt pgtype.Timestamptz
 }
 
-// The live files of a subdir by name and file name: what the caller's filter decides (R-CONDA-010).
+// The live files of a subdir by name and file name, each with when its name's current shard was written: what the caller's filter decides,
+// and what an index of the names it lets pass is dated by (R-CONDA-010).
 func (q *Queries) CondaListing(ctx context.Context, arg CondaListingParams) ([]CondaListingRow, error) {
 	rows, err := q.db.Query(ctx, condaListing, arg.RepoID, arg.Subdir)
 	if err != nil {
@@ -359,7 +362,7 @@ func (q *Queries) CondaListing(ctx context.Context, arg CondaListingParams) ([]C
 	items := []CondaListingRow{}
 	for rows.Next() {
 		var i CondaListingRow
-		if err := rows.Scan(&i.Name, &i.File); err != nil {
+		if err := rows.Scan(&i.Name, &i.File, &i.WrittenAt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

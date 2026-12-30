@@ -49,15 +49,15 @@ func (f *Format) handleShardIndex(ctx context.Context, rq *formats.Request, w ht
 		return err
 	}
 	defer x.release()
-	r, err := renderShardIndex(ctx, x.st, rq.RepoRef().ID, x.cp.subdir, x.shows())
+	r, err := renderShardIndex(ctx, x.st, rq.RepoRef().ID, x.cp.subdir, x.read)
 	switch {
 	case err != nil:
 		return err
 	case !r.found:
 		return notFound(x.cp.path())
 	}
-	// The rows carry the revision they were read at, which may be newer than openIndex's query when a commit raced it: the rendering is
-	// keyed and validated by its own.
+	// The rows carry the revision they were read at, which may be newer than openIndex's query when a commit raced it: the rendering of the
+	// whole repository is keyed and validated by its own.
 	x.at(r.rev)
 	return x.whole(r.body, true)
 }
@@ -90,20 +90,14 @@ type indexAnswer struct {
 	st    Store
 	cp    condaPath
 	media string
-	// key names the rendering of a caller who reads the whole repository (all), and read what any other caller reads. changed is
-	// when the rows of the key's revision changed.
+	// key names the rendering of a caller who reads the whole repository (all), and read what any other caller reads, whose key names no
+	// revision. changed is the time the index states: when the rows of the key's revision changed, else the newest of what read shows.
 	key     formats.RenditionKey
 	all     bool
 	read    *namesRead
 	changed time.Time
-}
-
-// shows is the filter of the names the index lists, nil for a caller who reads the whole repository.
-func (x *indexAnswer) shows() nameFilter {
-	if x.read == nil {
-		return nil
-	}
-	return x.read.reads
+	// revision is the one the rows of the index are read at.
+	revision int64
 }
 
 // release gives back what the caller's filter holds, once the answer ended.
@@ -120,8 +114,9 @@ func (x *indexAnswer) release() {
 //	└ reads by package ─▶ the caller's filter (the subdir's live files, PathsAllowed) ─▶ render, ETag of key and body
 //
 // A caller who reads the whole repository gets the rendition every such caller gets: its ETag is a hash of the key, so a 304 costs the
-// revision's query alone. A caller whose read depends on the package renders on every request (Q-CONDA-37), and its ETag is the key's with
-// the body's digest, so that it moves with what that caller sees.
+// revision's query alone. A caller whose read depends on the package renders on every request (Q-CONDA-37), and its ETag is the key's
+// without the revision and with the body's digest, its dates those of the newest shard shown: both move with what that caller sees alone
+// (R-EP-018).
 func (f *Format) openIndex(ctx context.Context, rq *formats.Request, w http.ResponseWriter, media string) (*indexAnswer, error) {
 	cp, ok := parsePath(rq.Path.Path)
 	if !ok {
@@ -140,8 +135,11 @@ func (f *Format) openIndex(ctx context.Context, rq *formats.Request, w http.Resp
 		Settings: strconv.FormatInt(rq.Repo.Version, 10), RenderVersion: RenderVersion,
 	}}
 	if !all {
-		x.read, err = callerFilter(ctx, rq, st, cp.subdir)
-		return x, err
+		if x.read, err = callerFilter(ctx, rq, st, cp.subdir); err != nil {
+			return nil, err
+		}
+		x.changed = x.read.newest
+		return x, nil
 	}
 	rev, err := st.Revision(ctx, x.key.Repo.ID)
 	if err != nil {
@@ -157,9 +155,12 @@ func (f *Format) openIndex(ctx context.Context, rq *formats.Request, w http.Resp
 	return x, nil
 }
 
-// at says the revision the index is rendered from.
+// at says the revision the index is rendered from, which names and dates the whole repository's alone.
 func (x *indexAnswer) at(rev rows.Revision) {
-	x.key.RevSeq, x.changed = formats.RevSeq(rev.Revision), rev.ChangedAt
+	x.revision = rev.Revision
+	if x.all {
+		x.key.RevSeq, x.changed = formats.RevSeq(rev.Revision), rev.ChangedAt
+	}
 }
 
 func (x *indexAnswer) unchanged(etag string) bool {
@@ -185,9 +186,10 @@ func (x *indexAnswer) whole(body []byte, keep bool) error {
 	return writeIndex(x.w, x.rq.Method, x.media, body, etag, x.changed)
 }
 
-// renderShardIndex writes the shard index of a subdir (R-CONDA-006): the names the filter lets pass with their current shards' hashes,
-// created_at the revision's time. A subdir other than noarch without a name is not found.
-func renderShardIndex(ctx context.Context, st Store, repoID int64, subdir string, filter nameFilter) (rendering, error) {
+// renderShardIndex writes the shard index of a subdir (R-CONDA-006): the names the caller reads (nil: every name) with their current shards'
+// hashes, created_at the revision's time, for such a caller the newest shard's it is shown. A subdir other than noarch without a name is
+// not found.
+func renderShardIndex(ctx context.Context, st Store, repoID int64, subdir string, read *namesRead) (rendering, error) {
 	var r rendering
 	shards := map[string][32]byte{}
 	begin := func(rev rows.Revision) error {
@@ -196,7 +198,7 @@ func renderShardIndex(ctx context.Context, st Store, repoID int64, subdir string
 		return nil
 	}
 	entry := func(e rows.ShardEntry) error {
-		if filter == nil || filter(e.Name) {
+		if read == nil || read.reads(e.Name) {
 			shards[e.Name] = e.SHA256
 		}
 		return nil
@@ -207,9 +209,11 @@ func renderShardIndex(ctx context.Context, st Store, repoID int64, subdir string
 	if len(shards) == 0 && subdir != noarch {
 		return rendering{rev: r.rev}, nil
 	}
-	body, err := repodata.WriteShardIndex(repodata.ShardIndex{
-		Info: repodata.IndexInfo{Subdir: subdir, CreatedAt: r.rev.ChangedAt}, Shards: shards,
-	})
+	created := r.rev.ChangedAt
+	if read != nil {
+		created = read.newest
+	}
+	body, err := repodata.WriteShardIndex(repodata.ShardIndex{Info: repodata.IndexInfo{Subdir: subdir, CreatedAt: created}, Shards: shards})
 	if err != nil {
 		return rendering{}, err
 	}

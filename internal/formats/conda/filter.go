@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"maps"
 	"slices"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/conda/condapkg"
@@ -16,7 +17,7 @@ import (
 
 // listedReadBytes is what a listed file weighs in the caller's filter beside its texts: its place in the listing and in the set, and the
 // room the set's map leaves free.
-const listedReadBytes = 128
+const listedReadBytes = 160
 
 // filterBatch is how many file paths the caller's filter decides at once (PathsAllowed).
 const filterBatch = 512
@@ -52,7 +53,9 @@ func readAccess(ctx context.Context, rq *formats.Request, path string) (all bool
 // whether the caller may read every live file of it, and the files it may read. What it holds is charged to the request until release.
 type namesRead struct {
 	names, files map[string]bool
-	work         *workmem.Meter
+	// newest is when the newest current shard of the names that pass was written, zero for none: the time of an index of them (R-EP-018).
+	newest time.Time
+	work   *workmem.Meter
 }
 
 func (n *namesRead) reads(name string) bool { return n.names[name] }
@@ -114,6 +117,11 @@ func (n *namesRead) decide(ctx context.Context, rq *formats.Request, subdir stri
 			if ok[i] {
 				n.files[l.File] = true
 			}
+		}
+	}
+	for _, l := range listed {
+		if n.names[l.Name] && l.WrittenAt.After(n.newest) {
+			n.newest = l.WrittenAt
 		}
 	}
 	return nil

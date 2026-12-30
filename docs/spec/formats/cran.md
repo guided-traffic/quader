@@ -315,7 +315,7 @@ Each contrib directory's index is rendered from one parsed form into three files
 - **Rendered from parsed fields**: no byte of a DESCRIPTION or an upstream index reaches an index but through the leaf's renderer, which
   writes a value's lines as continuation lines and refuses a field name or a value it would not read back (Q-CRAN-38).
 - **The headers**: an `ETag` of the index's revision (R-CRAN-008) or of the stored document and the caller's view (R-CRAN-016), `304` to
-  `If-None-Match` (pak sends it [V-doc]); `Last-Modified` of the revision; `Cache-Control: no-cache` for a repository that needs a
+  `If-None-Match` (pak sends it [V-doc]); `Last-Modified` of the revision, none on a list made for one request (R-CRAN-008); `Cache-Control: no-cache` for a repository that needs a
   credential, `public, max-age=60` for a public one.
 
 Acceptance criteria:
@@ -411,7 +411,8 @@ flowchart LR
   exposure, the caller's read set, the repository's configuration version and the rendering's version; the `ETag` is a hash of that key.
 - **The caller's view**: an index lists only the names the caller may read (R-AUTHZ-005, R-AUTHZ-009). A caller who reads every package
   gets the cached rendition; the callers of one read set share a rendition of the names they read ([Q-CRAN-21610](#q-cran-21610--a-filtered-list-is-kept-under-the-callers-read-set)).
-  A caller without a read set is served an index rendered at the request, never cached, whose `ETag` is a hash of its bytes (H-4537).
+  A caller without a read set is served an index rendered at the request, never cached, whose `ETag` is a hash of its bytes (H-4537) and which
+  has no `Last-Modified` ([Q-EP-34700](../endpoints.md#q-ep-34700--a-validator-follows-what-the-caller-is-shown-or-the-state-of-its-source-by-where-the-document-is-made)).
   A caller who reads no package hears what the read of the path says: the challenge, or `404`.
   `Classify` marks the indexes and `Meta/archive.rds` `NameFiltered`, so the resolution explanation and a virtual repository's plan decide
   a caller's read of them anywhere in the repository (Q-AUTHZ-456).
@@ -2668,7 +2669,8 @@ included. The read scope now states such a read as a value a key can carry ([Q-A
 A virtual's merge is made from the members' parts at the request, and a name is shown by the caller's read of the member it is taken from
 (Q-CRAN-82). The `ETag` is a hash of the key, a virtual's of the key and the bytes. A change of a package the caller is not shown moves the
 revision or the digest, and with it the `ETag`: the caller downloads its list once more. Nothing is kept, and the `ETag` is a hash of the
-bytes, where a read has no read set (H-4537), the host seals no mark, or a member was left out of the merge. The cache keeps no list above an
+bytes, where a read has no read set (H-4537), the host seals no mark, or a member was left out of the merge; such a list has no
+`Last-Modified` (Q-EP-34700). The cache keeps no list above an
 eighth of `cache.rendition_bytes` (default 256 MiB): with a smaller cache, or none, such a list is rendered at every download.
 
 **Applied in the spec:** R-CRAN-008, R-CRAN-009, R-CRAN-016, R-CRAN-018, R-CRAN-020, Q-CRAN-57, Q-CRAN-84; H-4537.

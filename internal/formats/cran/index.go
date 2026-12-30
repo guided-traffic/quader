@@ -101,7 +101,7 @@ type list struct {
 // serve answers a list for the caller of the view:
 //
 //	reads every name, or has a read set ─▶ key ─▶ If-None-Match? 304 ─▶ the rendition cache, rendered once per key
-//	└ else ─▶ rendered at the request, ETag of the bytes, kept for no one
+//	└ else ─▶ rendered at the request, ETag of the bytes, no Last-Modified, kept for no one
 //
 // The callers who read every name share one rendition, and so do those of one read set (Q-CRAN-21610). Its ETag is a hash of the key, so a
 // 304 renders nothing.
@@ -116,7 +116,8 @@ func (l list) serve(ctx context.Context, rq *formats.Request, w http.ResponseWri
 		if err != nil {
 			return err
 		}
-		return answerList(w, rq, l.media, cache, body, contentETag(sha256.Sum256(body)), l.changed)
+		// The time of the directory moves with names this caller is not shown (R-EP-018).
+		return answerList(w, rq, l.media, cache, body, contentETag(sha256.Sum256(body)), time.Time{})
 	}
 	etag := keyETag(key, nil)
 	if ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {

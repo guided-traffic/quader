@@ -325,7 +325,7 @@ func (s *Store) Listing(ctx context.Context, repoID int64, subdir string) ([]row
 		rs, err := qs.CondaListing(ctx, q.CondaListingParams{RepoID: repoID, Subdir: subdir})
 		out = make([]rows.Listed, 0, len(rs))
 		for _, r := range rs {
-			out = append(out, rows.Listed{Name: r.Name, File: r.File})
+			out = append(out, rows.Listed{Name: r.Name, File: r.File, WrittenAt: r.WrittenAt.Time})
 		}
 		return err
 	})

@@ -62,9 +62,11 @@ type ViewFile struct {
 	Unverified   bool
 }
 
-// Listed is one live file of a subdir by its name: what the caller's filter decides (R-CONDA-010).
+// Listed is one live file of a subdir by its name: what the caller's filter decides (R-CONDA-010). WrittenAt is when the current shard of
+// the name was written.
 type Listed struct {
 	Name, File string
+	WrittenAt  time.Time
 }
 
 // Classic is one live record of a subdir as the classic index lists it: the file name and the stored record.

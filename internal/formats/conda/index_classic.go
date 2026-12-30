@@ -119,7 +119,7 @@ func (x *indexAnswer) writeClassic(ctx context.Context, w io.Writer) (found, one
 	oneRevision = true
 	page := func(rev rows.Revision) error {
 		if begun {
-			oneRevision = oneRevision && rev.Revision == int64(x.key.RevSeq)
+			oneRevision = oneRevision && rev.Revision == x.revision
 			return nil
 		}
 		begun = true

@@ -30,6 +30,8 @@ type sourceRemote struct {
 	*formattest.MemRemote
 	gone atomic.Bool
 	read func() error
+	// fetched is when the documents were fetched; the zero time says nothing.
+	fetched time.Time
 }
 
 func (r *sourceRemote) Metadata(ctx context.Context, rq *formats.Request, p formats.Path, variant string) (*formats.RemoteDocument, error) {
@@ -47,6 +49,7 @@ func (r *sourceRemote) Metadata(ctx context.Context, rq *formats.Request, p form
 		return nil
 	}
 	out, open, whole := *d, d.Open, d.Bytes
+	out.FetchedAt = r.fetched
 	out.Open = func(ctx context.Context) (io.ReadCloser, error) {
 		if err := reads(); err != nil {
 			return nil, err

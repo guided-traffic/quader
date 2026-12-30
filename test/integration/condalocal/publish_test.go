@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/klauspost/compress/zstd"
 
@@ -173,7 +174,16 @@ func TestR_CONDA_002_R_CONDA_008_To_R_CONDA_011_AChannelOfOneRepository(t *testi
 
 	t.Run("a caller who reads one name of two sees one", func(t *testing.T) {
 		e := e.at(t)
+		before := e.get(e.tokD, "noarch/repodata_shards.msgpack.zst")
 		status(t, e.put(e.tokA, "noarch/"+condatest.FileName(other), condatest.Build(other)), http.StatusCreated, "")
+		// dave's index is named and dated by what it lists, the date being that of the current shard of the one name.
+		same := e.get(e.tokD, "noarch/repodata_shards.msgpack.zst", "If-None-Match", before.Header.Get("ETag"))
+		status(t, same, http.StatusNotModified, "")
+		written := e.st.Text(`SELECT to_char(s.written_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') FROM conda_shards s JOIN repositories r ON r.id = s.repo_id
+			WHERE r.key = $1 AND s.subdir = 'noarch' AND s.name = 'acme-hello' AND s.replaced_at IS NULL`, repo)
+		if at, err := http.ParseTime(same.Header.Get("Last-Modified")); err != nil || at.Format(time.RFC3339) != written {
+			t.Fatalf("dave's index is of %q, the shard of its name of %s", same.Header.Get("Last-Modified"), written)
+		}
 		names := shards(t, e.get(e.tokC, "noarch/repodata_shards.msgpack.zst").Body)
 		if len(names) != 2 {
 			t.Fatalf("carol sees %v", names)
