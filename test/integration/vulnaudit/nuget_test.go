@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -176,6 +177,44 @@ func TestR_VULN_018_AClaimIsWithheldOnlyWhereThePageReachesIt(t *testing.T) {
 		if x.Status != 200 || x.Header.Get("ETag") == local.Header.Get("ETag") || !strings.Contains(string(x.Body), want) {
 			t.Errorf("the remote's page: %d, ETag %q, %s", x.Status, x.Header.Get("ETag"), x.Body)
 		}
+	}
+}
+
+// TestR_VULN_010_ThePageNamesTheCopiesTheCallerIsServed (R-VULN-018, Q-VULN-41140): the page of nuget-local and of the virtual repository over
+// it names the version of the claimed name that was copied from an upstream, and not the repository's own beside it. A caller who reads the
+// virtual repository and not nuget-local gets the page without the name, also when it sends the first caller's validator, and the first
+// caller's page stays as it was. The rows are inserted as a copy and a push leave them. One replica, two versions, no file; about 1 s past
+// the stack.
+func TestR_VULN_010_ThePageNamesTheCopiesTheCallerIsServed(t *testing.T) {
+	e := newEnv(t)
+	e.seedNuGet()
+	e.advisory("NuGet", "GHSA-aaaa-aaaa-0103", "GHSA-aaaa-aaaa-0103", "vulnerability", "high", "a second advisory of the claimed name", nil, false,
+		aff{name: "contoso.util", versions: []string{"3.0.0"}})
+	e.st.Exec(`INSERT INTO packages (repo_id, name, display_name) SELECT id, 'contoso.util', 'Contoso.Util' FROM repositories WHERE key = $1`, nugetLocal)
+	for v, copied := range map[string]bool{"2.0.0": true, "3.0.0": false} {
+		key, pre := e.st.VersionKey("nuget", v)
+		e.st.Exec(`INSERT INTO package_versions (package_id, version, display_version, sort_key, prerelease, arrived_by, upstream)
+			SELECT id, $1, $1, $2, $3, CASE WHEN $4 THEN 'copy' ELSE 'upload' END, $4 FROM packages WHERE name = 'contoso.util'`, v, key, pre, copied)
+	}
+	outside := e.st.User("outside")
+	e.st.Policy("reads-the-virtual-one", []string{"read"}, []string{nugetAll}, outside)
+	tokOutside := e.st.Token(outside, scope.Default())
+	a := e.replica("web-a")
+
+	const want = `"contoso.util":[{"severity":1,"url":"https://github.com/advisories/GHSA-aaaa-aaaa-0102","versions":"[2.0.0]"}]`
+	var first testenv.Answer
+	for _, repo := range []string{nugetLocal, nugetAll} {
+		first = e.get(a, repo, "v3/vulnerabilities/quader.json", e.tokReader)
+		if first.Status != http.StatusOK || !strings.Contains(string(first.Body), want) || strings.Contains(string(first.Body), "[3.0.0]") {
+			t.Errorf("%s for a reader of the copy: %d %s", repo, first.Status, first.Body)
+		}
+	}
+	other := e.get(a, nugetAll, "v3/vulnerabilities/quader.json", tokOutside, "If-None-Match", first.Header.Get("ETag"))
+	if other.Status != http.StatusOK || strings.Contains(string(other.Body), "contoso.util") || !strings.Contains(string(other.Body), "contoso.json.codecs") {
+		t.Errorf("for a caller who may not read the copy: %d %s", other.Status, other.Body)
+	}
+	if x := e.get(a, nugetAll, "v3/vulnerabilities/quader.json", e.tokReader, "If-None-Match", first.Header.Get("ETag")); x.Status != http.StatusNotModified {
+		t.Errorf("the reader's page after it: %d, want 304", x.Status)
 	}
 }
 

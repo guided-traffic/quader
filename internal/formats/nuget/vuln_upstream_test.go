@@ -1,18 +1,22 @@
 package nuget
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/nuget/remote"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // upstreamWithVulns is a service index that announces the vulnerability information, as nuget.org's does.
@@ -177,6 +181,170 @@ func TestR_NUGET_023_APageLeavesOutTheInternalNames(t *testing.T) {
 	}
 	if _, _, err := withoutInternal(context.Background(), rq, []byte(`["acme.widgets"]`), remote.NewMeter(context.Background())); err == nil {
 		t.Error("a page that is no object was served")
+	}
+}
+
+// TestR_NUGET_023_APageKeepsTheUpstreamsCopiesOfAClaimedName: of a claimed name the page keeps the upstream's entries for the versions copied
+// from an upstream that their ranges hold, each version as "[V]" with the entry's severity and address as written, and no range; an entry
+// whose range is no interval holds none, and the set is part of what the validator names. In process, microseconds.
+func TestR_NUGET_023_APageKeepsTheUpstreamsCopiesOfAClaimedName(t *testing.T) {
+	entry := func(url, versions string) string {
+		return `{"severity":1,"url":"https://github.com/advisories/` + url + `","versions":"` + versions + `"}`
+	}
+	const a, b = "GHSA-aaaa-aaaa-0001", "GHSA-aaaa-aaaa-0101"
+	other := `"other.tool":[` + entry(a, "[1.0.0, 1.2.0)") + `]`
+	data := newScanning()
+	data.internal["acme.widgets"] = true
+	rq := &formats.Request{Repo: &repository.Repository{Name: qr("nuget-all"), Class: formats.Virtual}}
+	rq.Host = newHost(t, formattest.HostOptions{Vulnerabilities: data})
+	seen := map[string]string{}
+	for name, c := range map[string]struct {
+		list   string
+		copies []string
+		want   string // the claimed package's list, "" for a page without it
+	}{
+		"a range over two copies":     {entry(a, "[1.0.0, 1.2.0)"), []string{"1.0.0", "1.1.0", "1.2.0"}, entry(a, "[1.0.0]") + "," + entry(a, "[1.1.0]")},
+		"every version":               {entry(a, "(, )"), []string{"1.1.0"}, entry(a, "[1.1.0]")},
+		"two ranges of one advisory":  {entry(a, "(, 2.0.0)") + "," + entry(a, "[1.0.0]"), []string{"1.0.0"}, entry(a, "[1.0.0]")},
+		"one advisory of two":         {entry(a, "[3.0.0, )") + "," + entry(b, "(, 2.0.0]"), []string{"2.0.0"}, entry(b, "[2.0.0]")},
+		"a range that is no interval": {entry(a, "all"), []string{"2.0.1"}, ""},
+		"a pre-release below a bound": {entry(a, "[1.0.0, 1.2.0)"), []string{"1.2.0-beta", "3.0.0"}, entry(a, "[1.2.0-beta]")},
+		"no copy":                     {entry(a, "[1.0.0, 1.2.0)"), nil, ""},
+	} {
+		data.copies = map[string][]string{"acme.widgets": c.copies}
+		page, withheld, err := withoutInternal(context.Background(), rq, []byte(`{"Acme.Widgets":[`+c.list+`],`+other+`}`), remote.NewMeter(context.Background()))
+		want := `{` + other + `}`
+		if c.want != "" {
+			want = `{"Acme.Widgets":[` + c.want + `],` + other + `}`
+		}
+		if err != nil || string(page) != want {
+			t.Errorf("%s: %s, %v\nwant %s", name, page, err, want)
+		}
+		set := strings.Join(withheld, " ")
+		if n, dup := seen[set]; dup {
+			t.Errorf("%s and %s share what the validator names: %q", name, n, set)
+		}
+		seen[set] = name
+	}
+}
+
+// room is a memory guard of limit bytes, which records what it was asked for, the refused charge too.
+type room struct{ limit, held, asked int64 }
+
+var errNoRoom = errors.New("no room")
+
+func (r *room) ChargeWork(_ context.Context, n int64) (func(), error) {
+	r.asked += n
+	if r.held+n > r.limit {
+		return nil, errNoRoom
+	}
+	r.held += n
+	return func() { r.held -= n }, nil
+}
+
+// TestR_ARCH_005_ANarrowedPageIsChargedWhileItGrows: the entries a page gets for the copies of a claimed name are charged one by one, so a
+// replica without room refuses the page before the page exists, and Release gives everything back. In process: 32 entries of 4 KiB and 16
+// copies, a page of 2 MiB if it were made; milliseconds.
+func TestR_ARCH_005_ANarrowedPageIsChargedWhileItGrows(t *testing.T) {
+	const entries, address, versions, limit, step = 32, 4 << 10, 16, 1 << 20, 256 << 10
+	list := make([]string, entries)
+	for i := range list {
+		list[i] = `{"severity":1,"url":"https://up.test/` + strings.Repeat("u", address) + strconv.Itoa(i) + `","versions":"(, )"}`
+	}
+	data := newScanning()
+	data.internal["acme.widgets"] = true
+	data.copies = map[string][]string{}
+	for i := range versions {
+		data.copies["acme.widgets"] = append(data.copies["acme.widgets"], "1."+strconv.Itoa(i)+".0")
+	}
+	rq := &formats.Request{Repo: &repository.Repository{Name: qr("nuget-all"), Class: formats.Virtual}}
+	rq.Host = newHost(t, formattest.HostOptions{Vulnerabilities: data})
+	guard := &room{limit: limit}
+	m := remote.NewMeter(workmem.With(context.Background(), guard))
+	page, _, err := withoutInternal(context.Background(), rq, []byte(`{"Acme.Widgets":[`+strings.Join(list, ",")+`]}`), m)
+	if !errors.Is(err, errNoRoom) || page != nil {
+		t.Errorf("a page past the room is %d bytes, %v; want the guard's refusal", len(page), err)
+	}
+	if guard.asked > limit+step {
+		t.Errorf("the guard was asked for %d bytes; want at most a step of %d past its %d", guard.asked, step, limit)
+	}
+	if m.Release(); guard.held != 0 {
+		t.Errorf("%d bytes stay charged", guard.held)
+	}
+}
+
+// TestR_ARCH_005_ARepeatedEntryIsWrittenOnce: entries of a claimed name that say the same of the same copies are not written again to find
+// that out. Writing one allocates, so an entry more that only repeats costs fewer allocations than there are copies. In process: 50 entries
+// of 60 bytes and 200 copies, milliseconds.
+func TestR_ARCH_005_ARepeatedEntryIsWrittenOnce(t *testing.T) {
+	const repeats, versions = 50, 200
+	data := newScanning()
+	data.internal["acme.widgets"], data.copies = true, map[string][]string{}
+	for i := range versions {
+		data.copies["acme.widgets"] = append(data.copies["acme.widgets"], "1."+strconv.Itoa(i)+".0")
+	}
+	rq := &formats.Request{Repo: &repository.Repository{Name: qr("nuget-all"), Class: formats.Virtual}}
+	rq.Host = newHost(t, formattest.HostOptions{Vulnerabilities: data})
+	narrowed := func(entries int) (page []byte, allocs float64) {
+		entry := `{"severity":1,"url":"https://up.test/1","versions":"(, 9.0.0)"}`
+		doc := []byte(`{"Acme.Widgets":[` + strings.Repeat(entry+",", entries-1) + entry + `]}`)
+		allocs = testing.AllocsPerRun(1, func() {
+			var err error
+			if page, _, err = withoutInternal(context.Background(), rq, doc, remote.NewMeter(context.Background())); err != nil {
+				t.Fatal(err)
+			}
+		})
+		return page, allocs
+	}
+	page, once := narrowed(1)
+	same, more := narrowed(1 + repeats)
+	if n := bytes.Count(page, []byte(`"versions"`)); n != versions || !bytes.Equal(page, same) {
+		t.Errorf("one entry makes %d of %d copies, and its repeats another page: %t", n, versions, !bytes.Equal(page, same))
+	}
+	if each := (more - once) / repeats; each >= versions {
+		t.Errorf("a repeated entry costs %.0f allocations; want fewer than its %d copies", each, versions)
+	}
+}
+
+// TestR_ARCH_028_ThePairsOfANarrowedPageAreBounded: how often the ranges of a page hold a copy is bounded over its lists together, repeats
+// counted; a version no range holds counts for nothing. In process, a bound of 5 and lists of three entries, microseconds.
+func TestR_ARCH_028_ThePairsOfANarrowedPageAreBounded(t *testing.T) {
+	const entry = `{"severity":1,"url":"https://up.test/1","versions":"[1.0.0]"}`
+	list := json.RawMessage(`[` + entry + `,` + entry + `,` + entry + `]`)
+	versions, pairs, added := auditedCopies([]string{"1.0.0", "2.0.0"}), 5, 0
+	add := func([]byte) error { added++; return nil }
+	if keep, err := onlyCopies(t.Context(), list, versions, &pairs, add); !keep || err != nil || added != 1 {
+		t.Fatalf("within the bound: %t, %v, %d entries; want one entry", keep, err, added)
+	}
+	_, err := onlyCopies(t.Context(), list, versions, &pairs, add)
+	if e, ok := errs.As(err); !ok || e.Code != errs.CodeUpstreamItemTooLarge || !strings.Contains(e.Detail, "more than 2000000 times") {
+		t.Errorf("the sixth of five: %v; want the refusal, which names the bound", err)
+	}
+}
+
+// leaving is a scanning whose caller leaves while the copies are read.
+type leaving struct {
+	*scanning
+	leave context.CancelFunc
+}
+
+func (l leaving) UpstreamVersions(ctx context.Context, rq *formats.Request, f formats.ID, names []string) (map[string][]string, error) {
+	defer l.leave()
+	return l.scanning.UpstreamVersions(ctx, rq, f, names)
+}
+
+// TestR_ARCH_005_TheNarrowingOfAPageEndsWithTheRequest: no entry of a claimed name's list is read once the request has ended, also where
+// none has yielded anything to charge. In process, one entry, microseconds.
+func TestR_ARCH_005_TheNarrowingOfAPageEndsWithTheRequest(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	data := newScanning()
+	data.internal["acme.widgets"], data.copies = true, map[string][]string{"acme.widgets": {"1.0.0"}}
+	rq := &formats.Request{Repo: &repository.Repository{Name: qr("nuget-all"), Class: formats.Virtual}}
+	rq.Host = newHost(t, formattest.HostOptions{Vulnerabilities: leaving{data, cancel}})
+	page, _, err := withoutInternal(ctx, rq, []byte(`{"Acme.Widgets":[{"severity":1,"url":"https://up.test/1","versions":"[2.0.0, )"}]}`), remote.NewMeter(ctx))
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("the page of a request that ended is %q, %v; want the context's error", page, err)
 	}
 }
 

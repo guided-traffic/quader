@@ -1,9 +1,11 @@
 package nuget
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"slices"
@@ -16,6 +18,8 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/nuget/document"
 	"github.com/guided-traffic/quader/internal/formats/nuget/id"
 	"github.com/guided-traffic/quader/internal/formats/nuget/remote"
+	"github.com/guided-traffic/quader/internal/formats/nuget/version"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/workmem"
 )
@@ -35,7 +39,8 @@ import (
 // it, and the drop is logged (Q-NUGET-191).
 //
 // A page leaves out the packages whose name is internal for an audit through the repository the client addressed (R-VULN-010), as
-// Quader's own page does (Q-NUGET-27260): the names the claims of a virtual repository's local members cover. Through a remote, which
+// Quader's own page does (Q-NUGET-27260): the names the claims of a virtual repository's local members cover. Of these it keeps the
+// upstream's entries for the versions copied from an upstream that the caller may read, each version by itself. Through a remote, which
 // reaches no claim, no name is internal and the page is the upstream's.
 
 // vulnIndexPath is the canonical path of the upstream's vulnerability index in a remote's cache (R-NUGET-015).
@@ -381,10 +386,11 @@ func (f *Format) upstreamVulnPage(ctx context.Context, rq *formats.Request, w ht
 }
 
 // withoutInternal is a stored vulnerability page without the packages whose name is internal for an audit through the repository rq
-// addresses (R-VULN-010), and those names, sorted. IDs are compared as R-NUGET-003 compares them, every character lower-cased; an ID
-// no package can have is in no claim.
+// addresses (R-VULN-010), but for the versions copied from an upstream that the caller is served (onlyCopies), and what the validator
+// names of it: those names, sorted, and the set of the copies where there is one. IDs are compared as R-NUGET-003 compares them, every
+// character lower-cased; an ID no package can have is in no claim.
 func withoutInternal(ctx context.Context, rq *formats.Request, raw []byte, m *workmem.Meter) (page []byte, withheld []string, err error) {
-	page, err = remote.VulnPageWithout(raw, MaxDocumentBytes, m, func(ids []string) (func(string) bool, error) {
+	page, err = remote.VulnPageNarrowed(raw, MaxDocumentBytes, m, func(ids []string) (map[string]remote.VulnListEdit, error) {
 		names := make([]string, 0, len(ids))
 		for _, written := range ids {
 			if n := strings.Map(unicode.ToLower, written); id.ValidateUpstream(n) == nil {
@@ -400,10 +406,138 @@ func withoutInternal(ctx context.Context, rq *formats.Request, raw []byte, m *wo
 				withheld = append(withheld, n)
 			}
 		}
+		if len(withheld) == 0 {
+			return nil, nil
+		}
 		slices.Sort(withheld)
-		return func(written string) bool { return internal[strings.Map(unicode.ToLower, written)] }, nil
+		copies, err := rq.Host.Vulnerabilities().UpstreamVersions(ctx, rq, ID, withheld)
+		if err != nil {
+			return nil, err
+		}
+		written := make(map[string][]auditedCopy, len(copies))
+		for n, vs := range copies {
+			written[n] = auditedCopies(vs)
+		}
+		pairs := maxCopyPairs
+		edits := map[string]remote.VulnListEdit{}
+		for _, member := range ids {
+			if n := strings.Map(unicode.ToLower, member); internal[n] {
+				edits[member] = func(list json.RawMessage, add func([]byte) error) (bool, error) {
+					return onlyCopies(ctx, list, written[n], &pairs, add)
+				}
+			}
+		}
+		if set := copiesKey(copies); set != "" {
+			withheld = append(withheld, set)
+		}
+		return edits, nil
 	})
 	return page, withheld, err
+}
+
+// maxCopyPairs bounds how often the ranges of one upstream's page hold a copied version: the most values Quader reads of a document. Entries
+// that differ and carry an advisory's address pass the bytes of a document first; short ones and repeats meet this bound.
+var maxCopyPairs = untrusted.DefaultLimits().JSONMembers
+
+func tooManyCopyPairs() error {
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The ranges of the upstream's vulnerability page hold the copied versions of claimed names "+
+		"more than "+strconv.Itoa(maxCopyPairs)+" times, the most Quader works through for one page, which no setting raises.")
+}
+
+// auditedCopy is a version copied from an upstream, and how a page names it alone.
+type auditedCopy struct {
+	version version.Version
+	written string // "[V]"
+}
+
+// auditedCopies parses the versions, each spelling of one once.
+func auditedCopies(texts []string) []auditedCopy {
+	out := make([]auditedCopy, 0, len(texts))
+	seen := make(map[string]bool, len(texts))
+	for _, text := range texts {
+		v, err := version.Parse(text)
+		if err != nil {
+			continue
+		}
+		if w := "[" + v.Normalized() + "]"; !seen[w] {
+			seen[w] = true
+			out = append(out, auditedCopy{version: v, written: w})
+		}
+	}
+	return out
+}
+
+// onlyCopies adds what an upstream's list of a package's vulnerabilities says of these versions alone: of each entry one per version its
+// range holds, as "[V]", with its severity and address as the upstream wrote them, each once. It is false for a list the protocol does not
+// know. The upstream writes the list, so the work ends with the context of the request, add's charge bounds what is made of it, and pairs,
+// what is left of maxCopyPairs for the page, how often a range may hold a version. An entry's severity and address are digested once, so
+// that one which only repeats what is written costs a lookup per version and is not written again.
+func onlyCopies(ctx context.Context, list json.RawMessage, versions []auditedCopy, pairs *int, add func(entry []byte) error) (bool, error) {
+	if len(versions) == 0 {
+		return false, nil
+	}
+	type entry struct {
+		Severity json.RawMessage `json:"severity,omitempty"`
+		URL      json.RawMessage `json:"url,omitempty"`
+		Versions string          `json:"versions"`
+	}
+	type pair struct {
+		entry   [sha256.Size]byte
+		version int
+	}
+	dec := json.NewDecoder(bytes.NewReader(list))
+	if t, err := dec.Token(); err != nil || t != json.Delim('[') {
+		return false, nil //nolint:nilerr // a list the protocol does not know names nothing
+	}
+	seen := map[pair]struct{}{}
+	for dec.More() {
+		if err := ctx.Err(); err != nil {
+			return false, err
+		}
+		var e entry
+		if err := dec.Decode(&e); err != nil {
+			return false, nil //nolint:nilerr // as above
+		}
+		holds := vulnRange(e.Versions)
+		e.Versions = ""
+		head, err := json.Marshal(e)
+		if err != nil {
+			return false, err
+		}
+		k := pair{entry: sha256.Sum256(head)}
+		for i, v := range versions {
+			if !holds(v.version) {
+				continue
+			}
+			if *pairs--; *pairs < 0 {
+				return false, tooManyCopyPairs()
+			}
+			k.version = i
+			if _, dup := seen[k]; dup {
+				continue
+			}
+			e.Versions = v.written
+			b, err := json.Marshal(e)
+			if err != nil {
+				return false, err
+			}
+			if err := add(b); err != nil {
+				return false, err
+			}
+			seen[k] = struct{}{}
+		}
+	}
+	return true, nil
+}
+
+// vulnRange returns what the range of a page's entry holds: an interval as a dependency writes it, or "(, )" for every version, which no
+// dependency writes. A text that is neither holds none.
+func vulnRange(text string) func(version.Version) bool {
+	if r, err := version.ParseRange(text); err == nil {
+		return r.Satisfies
+	}
+	all := strings.Join(strings.Fields(text), "") == "(,)"
+	return func(version.Version) bool { return all }
 }
 
 // findVuln finds the page served under the name; its via is nil when there is none.

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -22,13 +23,15 @@ import (
 // The advisories' answer (R-COMPOSER-021, Q-COMPOSER-25). Composer posts every name of a tree to the root document's api-url and, by
 // default, leaves out each version an advisory affects and lists it in composer audit. Quader answers from its own advisory data of the
 // ecosystem Packagist on every class and sends nothing out; a virtual repository answers itself. The names internal for an audit through
-// the addressed repository are withheld (R-VULN-010): only the claims of the local repositories it reaches count.
+// the addressed repository are withheld (R-VULN-010), but for the versions copied from an upstream: only the claims of the local
+// repositories it reaches count.
 //
 //	POST <repo>/api/security-advisories  packages[0]=a/b&packages[1]=c/d (Composer's) or packages[]=a/b&packages[]=c/d
 //	  ─▶ mode local and the Packagist data complete, else 404 (off) or 503 (not imported)
 //	  ─▶ at most 1,000 names and 256 KiB, else 413; a name outside R-COMPOSER-003 ignored
 //	  ─▶ the internal names and the names an endpoint's rules hide withheld, one query for the others, each advisory rendered with its
-//	     Composer constraint, at every request as npm's local audit is (Q-COMPOSER-43)
+//	     Composer constraint, at every request as npm's local audit is (Q-COMPOSER-43); of an internal name, the affected versions copied
+//	     from an upstream, one by one
 //	  ◀─ {"advisories": {"a/b": [ … ]}}
 
 // Bounds of a request (R-COMPOSER-021): Composer posts at most 500 names a request [V-doc].
@@ -113,17 +116,30 @@ func (f *Format) handleAdvisories(ctx context.Context, rq *formats.Request, w ht
 }
 
 // answerAdvisories renders the answer: the internal names and those the request's view hides withheld (R-COMPOSER-027), the advisories
-// of the others read in one query.
+// of the others read in one query. An internal name with versions copied from an upstream that the caller is served is asked for these
+// alone: one statement more, only where a claimed name is asked.
 func answerAdvisories(ctx context.Context, d formats.VulnerabilityData, rq *formats.Request, repoURL string, asked []string) ([]byte, error) {
 	internal, err := d.InternalNames(ctx, ID, rq.Repo.Name, asked)
 	if err != nil {
 		return nil, err
 	}
+	var claimed []string
 	ask := make([]string, 0, len(asked))
 	for _, n := range asked {
-		if !internal[n] && listedName(rq, n) {
+		switch {
+		case !listedName(rq, n):
+		case internal[n]:
+			claimed = append(claimed, n)
+		default:
 			ask = append(ask, n)
 		}
+	}
+	var copies map[string][]string
+	if len(claimed) > 0 {
+		if copies, err = d.UpstreamVersions(ctx, rq, ID, claimed); err != nil {
+			return nil, err
+		}
+		ask = append(ask, slices.Sorted(maps.Keys(copies))...)
 	}
 	found, err := d.ForNames(ctx, advisoryEcosystem, ask)
 	if err != nil {
@@ -133,7 +149,7 @@ func answerAdvisories(ctx context.Context, d formats.VulnerabilityData, rq *form
 		}
 		return nil, err
 	}
-	return renderAdvisories(repoURL, ask, found)
+	return renderAdvisories(repoURL, ask, copies, found)
 }
 
 // requestedNames reads the names of a request: the form fields packages[] or packages[<n>] of a POST's body, or of a GET's query, within
@@ -238,13 +254,19 @@ type advisorySource struct {
 }
 
 // renderAdvisories is the answer {"advisories": {"<name>": [ … ]}}: for each name asked its advisories, one per canonical identifier,
-// newest first. A name without one is absent, and so is an advisory none of whose ranges Composer could read.
-func renderAdvisories(repoURL string, ask []string, found map[string][]advisory.Advisory) ([]byte, error) {
+// newest first. A name without one is absent, and so is an advisory none of whose ranges Composer could read. Of a name in copies an
+// advisory names the copies it affects and no range, which would reach the repository's own versions (R-VULN-010).
+func renderAdvisories(repoURL string, ask []string, copies map[string][]string, found map[string][]advisory.Advisory) ([]byte, error) {
 	out := map[string][]composerAdvisory{}
 	for _, n := range ask {
 		var list []composerAdvisory
 		for _, g := range groupAdvisories(found[n]) {
-			text := affectedVersions(g.entries)
+			text := ""
+			if of, claimed := copies[n]; claimed {
+				text = affectedCopies(g.entries, of)
+			} else {
+				text = affectedVersions(g.entries)
+			}
 			if text == "" {
 				continue
 			}
@@ -378,6 +400,25 @@ func affectedVersions(entries []advisory.Affected) string {
 			if !ranges.Affects(v).Affected {
 				add("==" + v)
 			}
+		}
+	}
+	return strings.Join(parts, " || ")
+}
+
+// affectedCopies writes those of the versions the entries affect as ==V, joined by " || "; "" for none. One Composer's parser would refuse
+// is left out, as in affectedVersions.
+func affectedCopies(entries []advisory.Affected, versions []string) string {
+	prepared := make([]*match.Entry, len(entries))
+	for i, e := range entries {
+		prepared[i] = match.Prepare((*Format)(nil), e)
+	}
+	var parts []string
+	for _, v := range versions {
+		if !slices.ContainsFunc(prepared, func(e *match.Entry) bool { return e.Affects(v).Affected }) {
+			continue
+		}
+		if _, err := semver.ParseConstraints("==" + v); err == nil {
+			parts = append(parts, "=="+v)
 		}
 	}
 	return strings.Join(parts, " || ")

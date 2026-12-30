@@ -2203,7 +2203,14 @@ restore and audit packages locally.
   ([Q-NUGET-191](#q-nuget-191--a-virtual-repository-takes-the-pages-of-its-remote-members-whose-own-mode-is-not-off)).
 - A page served through a virtual repository leaves out every package whose name is internal for an audit through it
   ([vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-010), as Quader's own page does, whether or not the scanning is on.
-  Its `ETag` names what is left out. Through a remote no name is internal, so its page is the upstream's
+  Of a claimed name the versions copied from an upstream are named, the repository's own are withheld:
+  an upstream's entry stays for each copy the caller may read that its range holds, as `[V]`
+  ([Q-VULN-41140](../vulnerability-scanning.md#q-vuln-41140--a-page-or-document-that-names-the-upstreams-copies-is-kept-per-set-of-them)).
+  Its `ETag` names what is left out and that set. The upstream writes the page and one entry can become one per copy, so the page made is
+  bounded as the upstream's is: at most 128 MiB, its ranges may hold copied versions at most 2,000,000 times, the most values Quader reads
+  of a document (both `502 upstream_item_too_large`, which no setting raises), and each entry is charged to the replica's memory guard
+  before it is taken (`503 server_busy`, [Q-ARCH-1080](../architecture.md#q-arch-1080--the-work-memory-of-a-request-is-charged-to-the-guard-before-the-work-starts)),
+  and the work ends with the request. Through a remote no name is internal, so its page is the upstream's
   ([Q-NUGET-27260](#q-nuget-27260--an-upstreams-vulnerability-page-leaves-out-the-internal-names-through-a-virtual-repository)).
 - Until M4b, local repositories do not list the resource, because Quader holds no advisory data of
   its own then; from M4b they list Quader's resource in mode `local` (R-VULN-018). Because
@@ -2228,7 +2235,7 @@ the pages of a remote and a virtual repository), [remote/vulnerabilities.go](../
 [vuln_documents.go](../../../internal/formats/nuget/vuln_documents.go). The acceptance with `dotnet restore` is not run: the stub
 upstream of the integration test serves two pages through a remote and a virtual repository, the second with and without a claimed name
 (`TestR_NUGET_023_TheUpstreamsVulnerabilityInformationThroughARemoteAndAVirtual`). The names left out (2026-12-27, package GAP-19):
-`withoutInternal` of vuln_upstream.go, `VulnPageWithout` of remote/vulnerabilities.go.
+`withoutInternal` of vuln_upstream.go, `VulnPageNarrowed` of remote/vulnerabilities.go.
 
 ### R-NUGET-024 · Embedded icon, license and README
 Priority: **P1** · Covers: PKG-NUGET-055
@@ -9017,7 +9024,7 @@ read that version and after it was deleted. Every other member of a result comes
 ### Q-NUGET-27260 · An upstream's vulnerability page leaves out the internal names through a virtual repository
 
 Status: **Decided by the development agent on 2026-12-27** (package GAP-19) — selected from the options below; it stands until the owner
-objects. **Built:** `withoutInternal` of [vuln_upstream.go](../../../internal/formats/nuget/vuln_upstream.go), `VulnPageWithout` of
+objects. **Built:** `withoutInternal` of [vuln_upstream.go](../../../internal/formats/nuget/vuln_upstream.go), `VulnPageNarrowed` of
 [remote/vulnerabilities.go](../../../internal/formats/nuget/remote/vulnerabilities.go), `wireAudits` of
 [wire_vuln_audits.go](../../../internal/app/wire_vuln_audits.go). Tests: unit `TestR_NUGET_023_APageLeavesOutTheInternalNames`,
 `TestR_NUGET_023_TheInternalNamesAreAnsweredWhileTheScanningIsOff`; integration

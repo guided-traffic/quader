@@ -1,6 +1,7 @@
 package nuget
 
 import (
+	"net/http"
 	"strings"
 	"testing"
 
@@ -22,7 +23,7 @@ func vulnDocFixture(t *testing.T, data *scanning) *docFixture {
 
 // TestR_VULN_032_ARegistrationEntryCarriesTheAdvisoriesOfItsVersion: the catalog entry of an affected version's leaf in a page
 // lists the advisory with its address and its severity as a string ("2" for high), a version outside the range lists none, the
-// validator follows the data's epoch, a name internal for the repository lists none, and mode off leaves the member out.
+// validator follows the data's epoch, a name internal for the repository lists none but at its versions copied from an upstream, and mode off leaves the member out.
 func TestR_VULN_032_ARegistrationEntryCarriesTheAdvisoriesOfItsVersion(t *testing.T) {
 	const ghsa = "GHSA-aaaa-bbbb-0032"
 	data := newScanning(nugetAdvisory(ghsa, advisory.SeverityHigh, advisory.KindVulnerability,
@@ -55,6 +56,21 @@ func TestR_VULN_032_ARegistrationEntryCarriesTheAdvisoriesOfItsVersion(t *testin
 	if r := fx.get(index); strings.Contains(r.Body.String(), "vulnerabilities") {
 		t.Errorf("an internal name lists public advisories: %s", r.Body)
 	}
+	// Under the claim the entry of a version copied from an upstream lists the advisory, and no other affected version's; the validator
+	// names the set.
+	withheld := fx.get(index).Header().Get("ETag")
+	data.advs[0].Affected[0].EveryVersion = true
+	data.copies = map[string][]string{"acme.widgets": {"1.2.3"}}
+	r := fx.get(index)
+	if n := strings.Count(r.Body.String(), `"advisoryUrl"`); n != 1 || strings.Index(r.Body.String(), want) < strings.Index(r.Body.String(), `"version":"1.0.0"`) {
+		t.Errorf("the advisory is listed %d times or not at the copy 1.2.3: %s", n, r.Body)
+	}
+	data.copies = map[string][]string{"acme.widgets": {"1.0.0"}}
+	other := fx.get(index)
+	if e := other.Header().Get("ETag"); e == withheld || e == r.Header().Get("ETag") || r.Header().Get("ETag") == withheld || other.Body.String() == r.Body.String() {
+		t.Errorf("another set of copies: ETag %s, the sets before had %s and %s", e, r.Header().Get("ETag"), withheld)
+	}
+	data.copies = nil
 	delete(data.internal, "acme.widgets")
 
 	fx.host.Repo().Config = []byte(`{"nuget":{"vulnerabilityInfo":"off"}}`)
@@ -117,5 +133,32 @@ func TestR_VULN_032_ARemotesEntriesListQuadersAdvisoriesInPlaceOfTheUpstreams(t 
 	got = entries(r.Body.String())
 	if !strings.Contains(got["1.1.0"], upstreams) || strings.Contains(r.Body.String(), ghsa) {
 		t.Errorf("mode upstream: the entries do not keep the upstream's list alone: %s", r.Body.String())
+	}
+}
+
+// TestR_VULN_032_ARefusedCallerAsksForNoCopies: the versions copied from an upstream of a claimed name are asked for once the caller may
+// read the package: an index and a page of an ID the caller may not read are the missing resource without that statement, in a local and
+// in a virtual repository, and a caller who may read the ID asks once. In process, microseconds.
+func TestR_VULN_032_ARefusedCallerAsksForNoCopies(t *testing.T) {
+	const index, page = "v3/registration/acme.widgets/index.json", "v3/registration/acme.widgets/page/1.0.0/2.0.0.json"
+	data := newScanning()
+	data.internal["acme.widgets"] = true
+	fx := vulnDocFixture(t, data)
+	widgets(fx)
+	if r := fx.get(index); r.Code != 200 || len(data.copiesAsked) != 1 {
+		t.Errorf("a reader's index is %d after %d reads of the copies, want 200 after 1", r.Code, len(data.copiesAsked))
+	}
+	for _, class := range []formats.Class{formats.Local, formats.Virtual} {
+		h := formattest.NewHost(New(), formattest.HostOptions{
+			Class: class, Data: nugettest.New(), BaseURL: "https://quader.example.com", Vulnerabilities: data,
+			Allow: func(formats.Target) error { return errNoSuchResource() },
+		})
+		for _, path := range []string{index, page} {
+			data.copiesAsked = nil
+			r, err := h.Serve(t.Context(), http.MethodGet, path, nil, false)
+			if err != nil || r.Code != 404 || len(data.copiesAsked) != 0 {
+				t.Errorf("%s, %s: a refused caller got %v, %v after %d reads of the copies, want 404 after none", class, path, r, err, len(data.copiesAsked))
+			}
+		}
 	}
 }

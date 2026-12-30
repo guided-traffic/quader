@@ -43,6 +43,8 @@ type docSpec struct {
 	gzip bool
 	// settings are the keys of the nuget section that change the bytes of the document.
 	settings string
+	// vulns is Quader's advisory data of the ID, read once the caller may read the package; nil for a document that lists no advisories.
+	vulns *regVulns
 	// render reads the rows and renders the document with the versions keep admits (nil
 	// admits every version): the endpoint's exposure view. rev is the revision of the rows it
 	// read, 0 when the render did not read one; found is false when there is no document.
@@ -63,6 +65,10 @@ func (f *Format) serveDocument(ctx context.Context, rq *formats.Request, w http.
 	if view != nil && !view.Package(lowerID) {
 		return errNoSuchResource()
 	}
+	vulnInput, err := spec.vulns.read(ctx, rq)
+	if err != nil {
+		return err
+	}
 	st, err := documentStore(rq.Host)
 	if err != nil {
 		return err
@@ -81,7 +87,7 @@ func (f *Format) serveDocument(ctx context.Context, rq *formats.Request, w http.
 		return document.Inputs{
 			RenderVersion: RenderVersion, Repo: repo.ID, Package: int64(row.Ref.ID), Rev: rev, Variant: spec.variant,
 			Serving: serving, BaseURL: links.Base(), Endpoint: rq.Endpoint.Name, Exposure: rq.Endpoint.ExposureFingerprint,
-			Settings: strconv.FormatInt(rq.Repo.Version, 10) + "/" + spec.settings,
+			Settings: strconv.FormatInt(rq.Repo.Version, 10) + "/" + spec.settings + vulnInput,
 		}
 	}
 

@@ -823,7 +823,7 @@ lines are in the `go test -json` stream (`test-vuln-perf.json`); both files are 
 
 | [queries/vuln_audits.sql](../../internal/meta/postgres/queries/vuln_audits.sql) | `AuditAdvisoriesForNames` (one query for a body of names, over `vuln_affected_name`), `AuditAllAdvisories` and `AuditLastWithdrawnForNames`; one row per affected entry, times as epoch microseconds, so that no driver type leaves the store |
 | [vuln/store/audits.go](../../internal/vuln/store/audits.go) | `Audits` implements `vuln.Advisories`: `ForNames` (per name, the advisories with that name's entries), `All` and `LastWithdrawn` |
-| [vuln/store/audits_pages.go](../../internal/vuln/store/audits_pages.go) | `Pages`, the cache `vuln_nuget_page`: `Key(ecosystem)` (the data epoch and the applied epochs of `claims` and `repo_config`), `Page(ctx, key, render)` over `cache.Cache.Load` (the fill rule of R-ARCH-018); areas `vuln_data`, `claims`, `repo_config`; 32 MiB of pages (`PagesMaxBytes`, one page per set of reached holders), safety TTL 15 minutes. The Host's `PageKey` puts `ReachKey` behind `Key` |
+| [vuln/store/audits_pages.go](../../internal/vuln/store/audits_pages.go) | `Pages`, the cache `vuln_nuget_page`: `Key(ecosystem)` (the data epoch and the applied epochs of `claims` and `repo_config`), `Page(ctx, key, render)` over `cache.Cache.Load` (the fill rule of R-ARCH-018); areas `vuln_data`, `claims`, `repo_config`; 32 MiB of pages (`PagesMaxBytes`, one page per set of reached holders and, where a caller reads copies under their claims that an advisory affects, per set of those copies), safety TTL 15 minutes. The Host's `PageKey` puts `ReachKey` behind `Key` |
 | [app/wire_vuln_audits.go](../../internal/app/wire_vuln_audits.go) | `wireAudits`, called from the `WP-D` block: `vulnArea.names` is `evaluate.AuditRule`, also while the scanning is off, over the claim index (`Routing.ClaimsFor`) and the snapshot; `vulnArea.hostPorts()` |
 | [npm/handlers_audit.go](../../internal/formats/npm/handlers_audit.go) | the dispatch by mode and the count of every answer (`quader_vuln_audit_requests_total`); the forwarder reads the effective mode |
 | [npm/handlers_audit_local.go](../../internal/formats/npm/handlers_audit_local.go) | mode resolution (`auditModeOf`), the local handler, the answer's members, the notice |
@@ -840,9 +840,11 @@ are split into internal (withheld, never read, but for the requested versions `U
 requested version in one of its entries; its `vulnerable_versions` is the ranges as node-semver text plus `|| =V` for each affected version that the
 text, evaluated without pre-release inclusion, does not match. Ids are assigned over the whole answer (`NPMAuditIDs`). Everything is a function of
 the stored rows and the request, so two replicas answer the same bytes.
-**The NuGet documents.** Both are `Computed` routes (the same for every caller that may read the repository). The index ETag covers the feed the `@id`
+**The NuGet documents.** Both are `Computed` routes (the page differs between callers in the copies of claimed names alone). The index ETag covers the feed the `@id`
 names and the data state (epoch, time of the last sync); the page ETag and cache key cover the render version, the data epoch and `PageKey`, which names the claim
-holders the repository reaches, so two repositories share a page exactly when they withhold the same names. The service index lists
+holders the repository reaches, so two repositories share a page exactly when they withhold the same names. `localVulnPage` reads the page of
+that key first, whose first line lists the claimed names with an advisory; only where there is one does it ask `UpstreamVersions`, and a set that is not
+empty joins the key and the ETag as a digest (`copiesKey`, Q-VULN-41140). The service index lists
 the resource while the mode is `local` and the data is complete, and its ETag covers that flag, so that a client's cached index gains the entry.
 **What the other packages rely on.** `Advisories` is complete; B's matcher and adapters are used by the audit through `match.Affects` with
 an adapter of the audit's own (`auditAdapter`, below), which the development agent folds into the adapter of B (`internal/formats/npm/vuln.go`) at the

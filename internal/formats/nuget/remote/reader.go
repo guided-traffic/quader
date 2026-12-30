@@ -23,6 +23,8 @@ const (
 	meterStep = 256 << 10
 	// inflateCost is what an inflated byte is charged: the text, and the copy it is moved from while it grows.
 	inflateCost = 2
+	// pageCopies is what a byte added to a page is charged: the text, and the copy it is moved from while the page grows.
+	pageCopies = 2
 	// entryBytes is what an entry of a list costs beside its text: a Leaf or a string header, in a slice that grows by copying.
 	entryBytes = 128
 	// valueBytes is what a value of a catalog entry costs while the entry is decoded: a member of a map.

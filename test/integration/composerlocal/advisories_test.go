@@ -23,7 +23,8 @@ const (
 // TestR_COMPOSER_021_TheAdvisoriesAreAnsweredFromQuadersData: three records of Packagist seeded into PostgreSQL. A repository in mode
 // local names the advisories' api-url in packages.json and answers a POST of Composer's form with the records of the names asked
 // (formats/composer.md R-COMPOSER-021), a Drupal record among them with Drupal's attribution (vulnerability-scanning.md R-VULN-003); a
-// name the repository claims is withheld through it and answered through a remote, which reaches no claim holder (R-VULN-010); 1,001 names are refused with 413. composer-local leaves the setting out on an
+// name the repository claims is withheld through it and answered through a remote, which reaches no claim holder (R-VULN-010); of a claimed
+// name with a version copied from an upstream that version alone is named, not the repository's own beside it; 1,001 names are refused with 413. composer-local leaves the setting out on an
 // installation whose OSV source is off: its packages.json names no api-url, and the route answers 404. Bodies under 30 KB; a second
 // replica starts after the seed so that it reads the repository and the data's state fresh.
 func TestR_COMPOSER_021_TheAdvisoriesAreAnsweredFromQuadersData(t *testing.T) {
@@ -52,6 +53,14 @@ func TestR_COMPOSER_021_TheAdvisoriesAreAnsweredFromQuadersData(t *testing.T) {
 	seed("GHSA-aaaa-aaaa-0601", "quader-test/composer-vuln", "high", "quader-test/composer-vuln before 1.0.1", ecosystemRange("1.0.1"))
 	seed("DRUPAL-CONTRIB-2026-9001", "drupal/quader_test", "unknown", "", ecosystemRange("1.0.1"))
 	seed("GHSA-aaaa-aaaa-0602", "acme/internal", "high", "an advisory of a name the repository claims", ecosystemRange("2.0.0"))
+	e.st.Exec(`INSERT INTO vuln_affected (ecosystem, advisory_id, ord, name, ranges, versions, every_version)
+		VALUES ('Packagist', 'GHSA-aaaa-aaaa-0602', 1, 'acme/copied', $1::text::jsonb, '{}', false)`, ecosystemRange("2.0.0"))
+	e.st.Exec(`INSERT INTO packages (repo_id, name, display_name) SELECT id, 'acme/copied', 'acme/copied' FROM repositories WHERE key = $1`, advisories)
+	for v, copied := range map[string]bool{"1.0.0.0": true, "1.1.0.0": false} {
+		key, pre := e.st.VersionKey("composer", v)
+		e.st.Exec(`INSERT INTO package_versions (package_id, version, display_version, sort_key, prerelease, arrived_by, upstream)
+			SELECT id, $1, $1, $2, $3, CASE WHEN $4 THEN 'copy' ELSE 'upload' END, $4 FROM packages WHERE name = 'acme/copied'`, v, key, pre, copied)
+	}
 	e.st.Exec(`INSERT INTO vuln_source_state (source, ecosystem, state, data_epoch, synced_at) VALUES ('osv', 'Packagist', 'complete', 1, now())
 		ON CONFLICT (source, ecosystem) DO UPDATE SET state = 'complete', data_epoch = 1, synced_at = now()`)
 	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "web-2", Role: "web"})
@@ -79,7 +88,7 @@ func TestR_COMPOSER_021_TheAdvisoriesAreAnsweredFromQuadersData(t *testing.T) {
 		// Composer's form: http_build_query numbers the fields.
 		form := url.Values{
 			"packages[0]": {"quader-test/composer-vuln"}, "packages[1]": {"acme/internal"}, "packages[2]": {"drupal/quader_test"},
-			"packages[3]": {"nobody/else"},
+			"packages[3]": {"nobody/else"}, "packages[4]": {"acme/copied"},
 		}.Encode()
 		a := c.send(http.MethodPost, at+"api/security-advisories", "", basic, []byte(form), "Content-Type", "application/x-www-form-urlencoded")
 		status(t, a, http.StatusOK, "")
@@ -103,7 +112,10 @@ func TestR_COMPOSER_021_TheAdvisoriesAreAnsweredFromQuadersData(t *testing.T) {
 		if err := json.Unmarshal(a.Body, &got); err != nil {
 			t.Fatalf("%v: %s", err, a.Body)
 		}
-		if len(got.Advisories) != 2 || len(got.Advisories["quader-test/composer-vuln"]) != 1 || len(got.Advisories["drupal/quader_test"]) != 1 {
+		if c := got.Advisories["acme/copied"]; len(c) != 1 || c[0].AffectedVersions != "==1.0.0.0" {
+			t.Errorf("the claimed name with an upstream's copy: %+v, want the copy alone", c)
+		}
+		if len(got.Advisories) != 3 || len(got.Advisories["quader-test/composer-vuln"]) != 1 || len(got.Advisories["drupal/quader_test"]) != 1 {
 			t.Fatalf("advisories: %s", a.Body)
 		}
 		v := got.Advisories["quader-test/composer-vuln"][0]

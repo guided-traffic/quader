@@ -235,7 +235,7 @@ flowchart LR
 |---|---|
 | [vulnerability.go](../../internal/formats/composer/vulnerability.go) | The adapter (R-COMPOSER-026): `Packagist`, the name in lower case, Drupal's qualifier `https://packages.drupal.org/8` and no other, versions in R-COMPOSER-004's order |
 | [settings.go](../../internal/formats/composer/settings.go), [settings.schema.json](../../internal/formats/composer/settings.schema.json) | `composer.securityAdvisories`: `local` or `off` |
-| [advisories.go](../../internal/formats/composer/advisories.go) | The mode (`advisoriesModeOf`), the root document's member, the route: 1,000 names in 256 KiB, `503` before the data is complete, `404` for `off`; a claimed name and one an endpoint hides withheld; the rendering in Packagist's key order, `affectedVersions` from the ranges (Q-COMPOSER-44), no cache (Q-COMPOSER-43) |
+| [advisories.go](../../internal/formats/composer/advisories.go) | The mode (`advisoriesModeOf`), the root document's member, the route: 1,000 names in 256 KiB, `503` before the data is complete, `404` for `off`; a claimed name withheld but for the upstream's copies (`affectedCopies`, Q-VULN-41140), one an endpoint hides whole; the rendering in Packagist's key order, `affectedVersions` from the ranges (Q-COMPOSER-44), no cache (Q-COMPOSER-43) |
 
 ## The setup and the screens
 

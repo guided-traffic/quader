@@ -1,11 +1,15 @@
 package nuget
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
+	"encoding/json"
+	"maps"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -17,6 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/nuget/version"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/vuln/advisory"
+	"github.com/guided-traffic/quader/internal/vuln/match"
 )
 
 // The vulnerability information of the protocol's VulnerabilityInfo/6.7.0 resource. In mode local (R-VULN-018) the index at
@@ -149,8 +154,11 @@ func vulnAvailable(rq *formats.Request) (formats.VulnerabilityData, error) {
 	return d, nil
 }
 
-// etagOf is the weak validator over the fields, length-prefixed so that two field lists never share a hash.
-func etagOf(fields ...string) string {
+// etagOf is the weak validator over the fields.
+func etagOf(fields ...string) string { return `W/"` + fieldsDigest(fields...) + `"` }
+
+// fieldsDigest is a digest over the fields, length-prefixed so that two field lists never share a hash.
+func fieldsDigest(fields ...string) string {
 	h := sha256.New()
 	for _, s := range fields {
 		var n [8]byte
@@ -158,7 +166,7 @@ func etagOf(fields ...string) string {
 		h.Write(n[:])
 		h.Write([]byte(s))
 	}
-	return `W/"` + hex.EncodeToString(h.Sum(nil)[:16]) + `"`
+	return hex.EncodeToString(h.Sum(nil)[:16])
 }
 
 // vulnIndexETag covers the render version, the feed the entry's @id names and the data's state: its epoch and the time of
@@ -169,7 +177,8 @@ func vulnIndexETag(feed string, st advisory.DataState) string {
 }
 
 // vulnPageETag covers the render version and the page's inputs: the data epoch, the applied epochs of the claims and
-// repo_config areas, and the claim holders the repository reaches (key, formats.VulnerabilityData.PageKey).
+// repo_config areas, the claim holders the repository reaches (key, formats.VulnerabilityData.PageKey), and the upstream's copies under
+// their claims that the caller may read (copiesKey).
 func vulnPageETag(d formats.VulnerabilityData, key string) string {
 	return etagOf("nuget-vulnerability-page", strconv.Itoa(RenderVersion), strconv.FormatInt(d.State(vulnEcosystem).Epoch, 10), key)
 }
@@ -250,9 +259,75 @@ func (f *Format) localVulnPage(ctx context.Context, rq *formats.Request, w http.
 	if err != nil {
 		return err
 	}
-	return replyVuln(rq, w, vulnPageETag(d, key), func() ([]byte, error) {
-		return d.Page(ctx, strconv.Itoa(RenderVersion)+"/"+key, func(ctx context.Context) ([]byte, error) { return renderVulnPage(ctx, d, repo) })
-	})
+	cached := func(key string, copies map[string][]string) (claimed, page []byte, err error) {
+		b, err := d.Page(ctx, strconv.Itoa(RenderVersion)+"/"+key, func(ctx context.Context) ([]byte, error) { return renderVulnPage(ctx, d, repo, copies) })
+		claimed, page, _ = bytes.Cut(b, []byte("\n"))
+		return claimed, page, err
+	}
+	// Of the names withheld, the versions copied from an upstream are named to a caller who may read them. They are the caller's, so they
+	// are read for every request, and before the key: a page is cached and validated per set of them, and no caller gets another's. A copy no
+	// advisory affects is on no page, so it is not in the set.
+	claimed, page, err := cached(key, nil)
+	if err != nil {
+		return err
+	}
+	copies, err := copiesOnPage(ctx, rq, claimed)
+	if err != nil {
+		return err
+	}
+	if len(copies) > 0 {
+		key += copiesKey(copies)
+		return replyVuln(rq, w, vulnPageETag(d, key), func() ([]byte, error) {
+			_, page, err := cached(key, copies)
+			return page, err
+		})
+	}
+	return replyVuln(rq, w, vulnPageETag(d, key), func() ([]byte, error) { return page, nil })
+}
+
+// copiesOnPage returns, of the internal names the first line of a rendered page lists (renderVulnPage), the versions copied from an upstream
+// that the caller of rq is served and an advisory affects. It costs one statement where there is such a name, none else.
+func copiesOnPage(ctx context.Context, rq *formats.Request, line []byte) (map[string][]string, error) {
+	var claimed map[string][]advisory.Affected
+	if err := json.Unmarshal(line, &claimed); err != nil {
+		return nil, internalError(err)
+	}
+	if len(claimed) == 0 {
+		return nil, nil
+	}
+	held, err := rq.Host.Vulnerabilities().UpstreamVersions(ctx, rq, ID, slices.Sorted(maps.Keys(claimed)))
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]string{}
+	for name, versions := range held {
+		hit := map[string]bool{}
+		for _, e := range claimed[name] {
+			m := match.Prepare((*Format)(nil), e)
+			for _, v := range versions {
+				hit[v] = hit[v] || m.Affects(v).Affected
+			}
+		}
+		if on := slices.DeleteFunc(slices.Clone(versions), func(v string) bool { return !hit[v] }); len(on) > 0 {
+			out[name] = on
+		}
+	}
+	return out, nil
+}
+
+// copiesKey is the part of a key or a validator that names a set of versions copied from an upstream, by name: a digest of the sorted
+// pairs, "" for none.
+func copiesKey(copies map[string][]string) string {
+	if len(copies) == 0 {
+		return ""
+	}
+	var fields []string
+	for _, n := range slices.Sorted(maps.Keys(copies)) {
+		for _, v := range copies[n] {
+			fields = append(fields, n, v)
+		}
+	}
+	return "/copies/" + fieldsDigest(fields...)
 }
 
 // vulnOutcome is the outcome label of a page request: ok, refused (the repository does not serve quader's data),
@@ -282,8 +357,10 @@ type vulnEntry struct {
 
 // renderVulnPage renders the page of the repository: every non-withdrawn advisory of the NuGet data that is not about a name
 // internal for an audit through it (R-VULN-010), keyed by the lower-case package ID, one entry per affected range or explicit
-// version.
-func renderVulnPage(ctx context.Context, d formats.VulnerabilityData, repo qname.Repo) ([]byte, error) {
+// version. Of an internal name in copies there is one entry "[V]" per version of these an advisory affects, and no range, which would
+// reach the repository's own versions. The line before the page is a JSON object of the internal names the data has an advisory of, each with
+// what its advisories affect, from which copiesOnPage tells the copies that reach a page.
+func renderVulnPage(ctx context.Context, d formats.VulnerabilityData, repo qname.Repo, copies map[string][]string) ([]byte, error) {
 	list, err := d.All(ctx, vulnEcosystem)
 	if err != nil {
 		return nil, err
@@ -304,15 +381,18 @@ func renderVulnPage(ctx context.Context, d formats.VulnerabilityData, repo qname
 		return nil, err
 	}
 	page := map[string][]vulnEntry{}
+	claimed := map[string][]advisory.Affected{}
 	dup := map[string]bool{}
 	for _, a := range list {
 		sev, url := nugetSeverity(a), advisory.URLOf(a.CanonicalID, a.Aliases)
 		for _, e := range a.Affected {
+			intervals := affectedIntervals
 			if internal[e.Name] {
-				continue
+				claimed[e.Name] = append(claimed[e.Name], e)
+				intervals = func(e advisory.Affected) []string { return affectedCopies(e, copies[e.Name]) }
 			}
 			id := strings.ToLower(e.Name)
-			for _, iv := range affectedIntervals(e) {
+			for _, iv := range intervals(e) {
 				entry := vulnEntry{Severity: sev, URL: url, Versions: iv}
 				if k := id + "\x00" + url + "\x00" + iv; !dup[k] {
 					dup[k] = true
@@ -321,7 +401,30 @@ func renderVulnPage(ctx context.Context, d formats.VulnerabilityData, repo qname
 			}
 		}
 	}
-	return document.Marshal(page)
+	b, err := document.Marshal(page)
+	if err != nil {
+		return nil, err
+	}
+	line, err := json.Marshal(claimed)
+	if err != nil {
+		return nil, internalError(err)
+	}
+	return slices.Concat(line, []byte("\n"), b), nil
+}
+
+// affectedCopies renders those of the versions the entry affects, each as "[V]".
+func affectedCopies(e advisory.Affected, versions []string) []string {
+	if len(versions) == 0 {
+		return nil
+	}
+	var out []string
+	m := match.Prepare((*Format)(nil), e)
+	for _, v := range versions {
+		if p, err := version.Parse(v); err == nil && m.Affects(v).Affected {
+			out = append(out, "["+p.Normalized()+"]")
+		}
+	}
+	return out
 }
 
 // nugetSeverity maps the level to the integers of the protocol: 0 low, 1 medium, 2 high, 3 critical; unknown is 2, a

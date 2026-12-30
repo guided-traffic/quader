@@ -131,7 +131,7 @@ func (f *Format) buildRoutes() []formats.Route {
 		route(routeSymbolPush, http.MethodPut, "/v3/symbolpackage[/]", formats.Upload, deploy,
 			matchPublish(resSymbolPackage), []string{"v3/symbolpackage", "v3/symbolpackage/"}, f.handleSymbolPush),
 
-		// The vulnerability information (R-VULN-018, R-NUGET-023): the same for every caller that may read the repository.
+		// The vulnerability information (R-VULN-018, R-NUGET-023): the page differs between callers in the copies of claimed names alone.
 		route(routeVulnIndex, http.MethodGet, "/v3/vulnerabilities/index.json", formats.Computed, read,
 			matchVulnIndex, []string{"v3/vulnerabilities/index.json"}, f.handleVulnIndex),
 		// The page is quader.json in mode local, an upstream's in mode upstream (R-NUGET-023).

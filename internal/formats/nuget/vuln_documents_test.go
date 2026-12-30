@@ -34,6 +34,20 @@ type scanning struct {
 	counted []string
 	// forNames counts the reads of the advisories of names (the registration entries, R-VULN-032).
 	forNames int
+	// copies are the versions copied from an upstream the caller is served, copiesAsked the names of each read of them.
+	copies      map[string][]string
+	copiesAsked [][]string
+}
+
+func (s *scanning) UpstreamVersions(_ context.Context, _ *formats.Request, _ formats.ID, names []string) (map[string][]string, error) {
+	s.copiesAsked = append(s.copiesAsked, names)
+	out := map[string][]string{}
+	for _, n := range names {
+		if s.copies[n] != nil {
+			out[n] = s.copies[n]
+		}
+	}
+	return out, nil
 }
 
 func newScanning(advs ...advisory.Advisory) *scanning {
@@ -289,6 +303,97 @@ func TestR_VULN_018_ThePage(t *testing.T) {
 	}
 	if r.Header().Get("Cache-Control") != "private, max-age=1800" {
 		t.Errorf("Cache-Control %q", r.Header().Get("Cache-Control"))
+	}
+}
+
+// TestR_VULN_018_ThePageNamesTheUpstreamsCopiesUnderAClaim: of a claimed name the page has "[V]" for each version copied from an upstream that
+// the caller may read and an advisory affects, and no range. The set is part of the page's key and validator: a caller with another set gets
+// neither the first one's page nor its 304, one with the same set shares the page, and one without a copy the page every other caller
+// gets. In process, milliseconds.
+func TestR_VULN_018_ThePageNamesTheUpstreamsCopiesUnderAClaim(t *testing.T) {
+	data := newScanning(
+		nugetAdvisory("GHSA-aaaa-aaaa-0101", advisory.SeverityHigh, advisory.KindVulnerability,
+			advisory.Affected{Name: "acme.util", Ranges: []advisory.Range{rangeOf(introduced("0"), fixedAt("2.0.0"))}},
+			advisory.Affected{Name: "acme.util", Versions: []string{"1.0.0"}}),
+		nugetAdvisory("GHSA-aaaa-aaaa-0102", advisory.SeverityLow, advisory.KindVulnerability, advisory.Affected{Name: "open.tool", EveryVersion: true}),
+	)
+	data.internal["acme.util"] = true
+	h := vulnHost(t, formats.Local, `{}`, data)
+	page := func(copies map[string][]string, etag string) (int, string, string) {
+		t.Helper()
+		data.copies = copies
+		r := get(t, h, http.MethodGet, "v3/vulnerabilities/quader.json", func(r *http.Request) { r.Header.Set("If-None-Match", etag) })
+		return r.Code, r.Header().Get("ETag"), r.Body.String()
+	}
+	const (
+		open = `"open.tool":[{"severity":0,"url":"https://github.com/advisories/GHSA-aaaa-aaaa-0102","versions":"(, )"}]`
+		one  = `{"severity":2,"url":"https://github.com/advisories/GHSA-aaaa-aaaa-0101","versions":"[1.0.0]"}`
+		two  = `{"severity":2,"url":"https://github.com/advisories/GHSA-aaaa-aaaa-0101","versions":"[1.5.0]"}`
+	)
+	_, none, body := page(nil, "")
+	if body != "{"+open+"}" {
+		t.Errorf("without a copy: %s", body)
+	}
+	_, first, body := page(map[string][]string{"acme.util": {"1.0.0", "1.5.0", "2.0.0"}}, none)
+	if want := `{"acme.util":[` + one + `,` + two + `],` + open + `}`; body != want {
+		t.Errorf("with three copies:\n%s\nwant\n%s", body, want)
+	}
+	code, second, body := page(map[string][]string{"acme.util": {"1.0.0"}}, first)
+	if want := `{"acme.util":[` + one + `],` + open + `}`; code != http.StatusOK || body != want {
+		t.Errorf("a caller of one copy, with the validator of three: %d\n%s\nwant\n%s", code, body, want)
+	}
+	if none == first || first == second || none == second {
+		t.Errorf("the validators %s, %s and %s of three sets", none, first, second)
+	}
+	renders := data.renders
+	if code, _, _ := page(map[string][]string{"acme.util": {"1.0.0"}}, second); code != http.StatusNotModified {
+		t.Errorf("the same set again: %d, want 304", code)
+	}
+	if _, again, body := page(map[string][]string{"acme.util": {"1.0.0"}}, ""); again != second || !strings.Contains(body, one) || data.renders != renders {
+		t.Errorf("another caller of the same set: ETag %s, %d renderings more", again, data.renders-renders)
+	}
+	if n := len(data.copiesAsked); n != 5 || len(data.copiesAsked[0]) != 1 || data.copiesAsked[0][0] != "acme.util" {
+		t.Errorf("the copies were read for %v, want acme.util once a request", data.copiesAsked)
+	}
+	delete(data.internal, "acme.util")
+	data.state.Epoch++
+	if _, _, body := page(nil, ""); !strings.Contains(body, `"versions":"(, 2.0.0)"`) || len(data.copiesAsked) != 5 {
+		t.Errorf("without a claim: %s, and the copies were read for %v", body, data.copiesAsked)
+	}
+}
+
+// TestR_VULN_018_ACopyNoAdvisoryTouchesMakesNoPageOfItsOwn: callers whose sets of copies differ only by versions no advisory affects share
+// the page and its validator, and one whose copies are all of that kind shares the page of a caller without a copy. In process, two
+// advisories, milliseconds.
+func TestR_VULN_018_ACopyNoAdvisoryTouchesMakesNoPageOfItsOwn(t *testing.T) {
+	data := newScanning(
+		nugetAdvisory("GHSA-aaaa-aaaa-0101", advisory.SeverityHigh, advisory.KindVulnerability,
+			advisory.Affected{Name: "acme.util", Ranges: []advisory.Range{rangeOf(introduced("0"), fixedAt("2.0.0"))}}),
+		nugetAdvisory("GHSA-aaaa-aaaa-0102", advisory.SeverityLow, advisory.KindVulnerability,
+			advisory.Affected{Name: "acme.core", Versions: []string{"1.0.0"}}),
+	)
+	data.internal["acme.util"], data.internal["acme.core"] = true, true
+	h := vulnHost(t, formats.Local, `{}`, data)
+	page := func(copies map[string][]string) (etag, body string) {
+		t.Helper()
+		data.copies = copies
+		r := get(t, h, http.MethodGet, "v3/vulnerabilities/quader.json")
+		return r.Header().Get("ETag"), r.Body.String()
+	}
+	none, bare := page(nil)
+	one, body := page(map[string][]string{"acme.util": {"1.0.0"}})
+	if one == none || body == bare {
+		t.Fatalf("a copy an advisory affects changed nothing: %s", body)
+	}
+	renders := data.renders
+	if etag, got := page(map[string][]string{"acme.util": {"1.0.0", "2.0.0"}, "acme.core": {"3.0.0"}}); etag != one || got != body {
+		t.Errorf("with two copies more that nothing affects: ETag %s and %s, want %s and %s", etag, got, one, body)
+	}
+	if etag, got := page(map[string][]string{"acme.core": {"3.0.0"}}); etag != none || got != bare {
+		t.Errorf("with a copy nothing affects alone: ETag %s and %s, want %s and %s", etag, got, none, bare)
+	}
+	if data.renders != renders {
+		t.Errorf("%d renderings more, want none", data.renders-renders)
 	}
 }
 

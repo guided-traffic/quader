@@ -28,6 +28,8 @@ type virtualDoc struct {
 	gzip    bool
 	// settings are the keys of the nuget section that change the bytes of the document.
 	settings string
+	// vulns is Quader's advisory data of the ID, read once the caller may read the package; nil for a document that lists no advisories.
+	vulns *regVulns
 	// render writes the document from the merged entries; found is false when there is
 	// none to show.
 	render func(entries []merge.Entry) (body []byte, found bool, err error)
@@ -52,6 +54,10 @@ func (f *Format) serveVirtual(ctx context.Context, rq *formats.Request, w http.R
 	if view := viewOf(rq); view != nil && !view.Package(lowerID) {
 		return errNoSuchResource()
 	}
+	vulnInput, err := spec.vulns.read(ctx, rq)
+	if err != nil {
+		return err
+	}
 	m, err := rq.Host.Resolver().Metadata(ctx, rq, p, f.Classify(p), variant)
 	if err != nil {
 		return err
@@ -61,7 +67,7 @@ func (f *Format) serveVirtual(ctx context.Context, rq *formats.Request, w http.R
 	}
 	links := rq.Host.Links(rq)
 	serving := rq.Addressed()
-	settings := strconv.FormatInt(rq.Repo.Version, 10) + "/" + spec.settings
+	settings := strconv.FormatInt(rq.Repo.Version, 10) + "/" + spec.settings + vulnInput
 	fingerprint := hex.EncodeToString(m.MergeFingerprint[:])
 	// The engine's fingerprint names the members and their revisions, not the ID, so the
 	// validator names the ID itself, as the remote's does.
@@ -215,10 +221,7 @@ func (f *Format) virtualRegistration(ctx context.Context, rq *formats.Request, w
 		Pages:   versionPages(rq),
 	}
 	keep := exposes(viewOf(rq), lowerID)
-	vulns, vulnInput, err := registrationVulns(ctx, rq, lowerID, kind)
-	if err != nil {
-		return err
-	}
+	vulns := &regVulns{lowerID: lowerID, kind: kind}
 	variant := string(hive)
 	lower, upper, ver := rq.Params.Get("lower"), rq.Params.Get("upper"), rq.Params.Get("version")
 	switch kind {
@@ -229,9 +232,9 @@ func (f *Format) virtualRegistration(ctx context.Context, rq *formats.Request, w
 	case kindLeaf:
 		variant += "/leaf/" + ver
 	}
-	err = f.serveVirtual(ctx, rq, w, lowerID, virtualDoc{
+	err := f.serveVirtual(ctx, rq, w, lowerID, virtualDoc{
 		kind: merge.Registration, variant: variant, gzip: hive.Gzipped(),
-		settings: strconv.Itoa(pg.PageSize) + "/" + strconv.Itoa(pg.InlineBelow) + vulnInput,
+		settings: strconv.Itoa(pg.PageSize) + "/" + strconv.Itoa(pg.InlineBelow), vulns: vulns,
 		render: func(entries []merge.Entry) ([]byte, bool, error) {
 			all := make([]rows.RegistrationVersion, len(entries))
 			doc.Extras = map[string]registration.Passthrough{}

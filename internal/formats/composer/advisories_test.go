@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -31,6 +32,20 @@ type fakeData struct {
 	records                      map[string][]advisory.Advisory
 	internal                     map[string]bool
 	asked                        [][]string
+	// copies are the versions copied from an upstream the caller is served, copiesAsked the names of each read of them.
+	copies      map[string][]string
+	copiesAsked [][]string
+}
+
+func (d *fakeData) UpstreamVersions(_ context.Context, _ *formats.Request, _ formats.ID, names []string) (map[string][]string, error) {
+	d.copiesAsked = append(d.copiesAsked, names)
+	out := map[string][]string{}
+	for _, n := range names {
+		if d.copies[n] != nil {
+			out[n] = d.copies[n]
+		}
+	}
+	return out, nil
 }
 
 func (d *fakeData) Enabled() bool        { return d.enabled }
@@ -224,7 +239,7 @@ func fourRecords(t *testing.T) map[string][]advisory.Advisory {
 func TestR_COMPOSER_021_FourKindsOfRecordAreRenderedAsComposerReadsThem(t *testing.T) {
 	recs := fourRecords(t)
 	ask := []string{"acme/evil", "acme/http", "acme/listed", "acme/none", "drupal/core", "drupal/webform"}
-	body, err := renderAdvisories("https://quader.example.com/api/composer/acme/php", ask, recs)
+	body, err := renderAdvisories("https://quader.example.com/api/composer/acme/php", ask, nil, recs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -453,6 +468,76 @@ func TestR_COMPOSER_021_TheRoutesAnswerFromQuadersData(t *testing.T) {
 	}
 	if r := post(form("acme/http")); r.Code != http.StatusNotFound {
 		t.Errorf("off: %d %s", r.Code, r.Body)
+	}
+}
+
+// TestR_COMPOSER_021_AListOfSingleVersionsAdmitsTheseAlone: a constraint in the form of the answer, "==V" for each version, is one Composer's
+// grammar reads (R-COMPOSER-004), and it holds the versions listed, in whatever spelling, and none between or beside them. Microseconds.
+func TestR_COMPOSER_021_AListOfSingleVersionsAdmitsTheseAlone(t *testing.T) {
+	c, err := semver.ParseConstraints("==1.0.3 || ==v1.1.0 || ==2.0.0-beta1 || ==dev-main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for v, want := range map[string]bool{
+		"1.0.3": true, "1.0.3.0": true, "v1.0.3": true, "1.1.0": true, "2.0.0-beta1": true, "2.0.0-beta.1": true, "dev-main": true,
+		"1.0.2": false, "1.0.4": false, "1.0.3.1": false, "1.0.3-RC1": false, "1.1.1": false, "2.0.0": false, "2.0.0-beta2": false, "dev-other": false,
+	} {
+		n, err := semver.Normalize(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := semver.Satisfies(c, n); got != want {
+			t.Errorf("%s: %v, want %v", v, got, want)
+		}
+	}
+}
+
+// TestR_COMPOSER_021_AClaimedNameAnswersForTheUpstreamsCopies: of a name a claim makes internal, the answer names the versions copied from an
+// upstream that the advisory affects, one by one, in place of its range, which holds a version of the repository's own; without an affected
+// copy the name is absent, and the copies are read for claimed names alone. In process, milliseconds.
+func TestR_COMPOSER_021_AClaimedNameAnswersForTheUpstreamsCopies(t *testing.T) {
+	d := &fakeData{
+		enabled: true, byDefault: true, complete: true, records: fourRecords(t), internal: map[string]bool{"acme/http": true, "acme/evil": true},
+		copies: map[string][]string{"acme/http": {"1.4.1", "1.4.2", "2.0.0"}, "acme/evil": {"dev-main"}},
+	}
+	o := hostOptions()
+	o.Vulnerabilities = d
+	h := formattest.NewHost(New(), o)
+	answered := func(names string) map[string]string {
+		t.Helper()
+		r, err := send(h, http.MethodGet, pathAdvisories+"?"+names, nil)
+		if err != nil || r.Code != http.StatusOK {
+			t.Fatalf("%v %d %s", err, r.Code, r.Body)
+		}
+		var got struct {
+			Advisories map[string][]composerAdvisory `json:"advisories"`
+		}
+		if err := json.Unmarshal(r.Body.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]string{}
+		for n, list := range got.Advisories {
+			for _, a := range list {
+				out[n] += a.AffectedVersions
+			}
+		}
+		return out
+	}
+	want := map[string]string{"acme/http": "==1.4.1 || ==2.0.0", "acme/evil": "==dev-main", "acme/listed": "==1.0.3 || ==v1.1.0"}
+	const all = "packages[]=acme/http&packages[]=acme/evil&packages[]=acme/listed"
+	if got := answered(all); !maps.Equal(got, want) {
+		t.Errorf("answered %v, want %v", got, want)
+	}
+	if len(d.copiesAsked) != 1 || !slices.Equal(d.copiesAsked[0], []string{"acme/evil", "acme/http"}) {
+		t.Errorf("the copies were read for %v, want the two claimed names in one read", d.copiesAsked)
+	}
+	d.copies = map[string][]string{"acme/http": {"1.4.2"}}
+	if got := answered(all); len(got) != 1 || got["acme/listed"] == "" {
+		t.Errorf("without an affected copy: %v, want acme/listed alone", got)
+	}
+	d.copiesAsked = nil
+	if answered("packages[]=acme/listed"); len(d.copiesAsked) != 0 {
+		t.Errorf("a request without a claimed name read the copies of %v", d.copiesAsked)
 	}
 }
 

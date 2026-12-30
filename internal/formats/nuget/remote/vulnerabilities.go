@@ -3,7 +3,6 @@ package remote
 import (
 	"bytes"
 	"encoding/json"
-	"slices"
 	"strconv"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -144,10 +143,15 @@ type vulnMember struct {
 	list json.RawMessage
 }
 
-// VulnPageWithout is VulnPage without the packages withheld answers true for, which is asked once, about every ID of the page as the
-// upstream wrote it. The lists of the packages that stay are the upstream's text. A page nothing is withheld from is returned as
-// VulnPage returns it.
-func VulnPageWithout(doc []byte, max int64, m *workmem.Meter, withheld func(ids []string) (func(id string) bool, error)) ([]byte, error) {
+// VulnListEdit writes what a page serves in place of a package's list, entry by entry: add charges an entry and takes it into the page,
+// and its error ends the edit. A package is left out when no entry was added or keep is false.
+type VulnListEdit func(list json.RawMessage, add func(entry []byte) error) (keep bool, err error)
+
+// VulnPageNarrowed is VulnPage with the lists of some packages narrowed: narrow is asked once, about every ID of the page as the upstream
+// wrote it, and answers the edits by ID. The lists of the other packages are the upstream's text. A page without an edit is returned as
+// VulnPage returns it. An edited list is charged while it grows, not once it is made, since it can
+// be longer than the upstream's, and the page made is held to max bytes too.
+func VulnPageNarrowed(doc []byte, max int64, m *workmem.Meter, narrow func(ids []string) (map[string]VulnListEdit, error)) ([]byte, error) {
 	const what = "The upstream's vulnerability page is no JSON object"
 	plain, err := VulnPage(doc, max, m)
 	if err != nil {
@@ -175,11 +179,11 @@ func VulnPageWithout(doc []byte, max int64, m *workmem.Meter, withheld func(ids 
 	if err != nil {
 		return nil, refused(err, what, invalid)
 	}
-	drop, err := withheld(ids)
+	edits, err := narrow(ids)
 	if err != nil {
 		return nil, err
 	}
-	if !slices.ContainsFunc(ids, drop) {
+	if len(edits) == 0 {
 		return plain, nil
 	}
 	if err := m.Add(int64(len(plain))); err != nil {
@@ -188,10 +192,8 @@ func VulnPageWithout(doc []byte, max int64, m *workmem.Meter, withheld func(ids 
 	out := bytes.NewBuffer(make([]byte, 0, len(plain)))
 	out.WriteByte('{')
 	for _, v := range members {
-		if drop(v.id) {
-			continue
-		}
-		if out.Len() > 1 {
+		start := out.Len()
+		if start > 1 {
 			out.WriteByte(',')
 		}
 		key, err := json.Marshal(v.id)
@@ -200,8 +202,53 @@ func VulnPageWithout(doc []byte, max int64, m *workmem.Meter, withheld func(ids 
 		}
 		out.Write(key)
 		out.WriteByte(':')
-		out.Write(v.list)
+		edit := edits[v.id]
+		if edit == nil {
+			out.Write(v.list)
+			continue
+		}
+		keep, err := writeEdited(out, max, v.list, edit, m)
+		if err != nil {
+			return nil, err
+		}
+		if !keep {
+			out.Truncate(start)
+		}
 	}
 	out.WriteByte('}')
+	if int64(out.Len()) > max {
+		return nil, narrowedTooLarge(max)
+	}
 	return out.Bytes(), nil
+}
+
+// narrowedTooLarge is the refusal of a page made of more than max bytes, the format's own bound.
+func narrowedTooLarge(max int64) error {
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
+		"The upstream's vulnerability page, with an entry for each copied version of a claimed name, is larger than Quader's limit of documents held in memory ("+
+			strconv.FormatInt(max>>20, 10)+" MiB), which no setting raises.")
+}
+
+// writeEdited writes the list an edit makes of a package's into a page of at most max bytes; keep is false for a package the page leaves out.
+func writeEdited(out *bytes.Buffer, max int64, list json.RawMessage, edit VulnListEdit, m *workmem.Meter) (keep bool, err error) {
+	if err := m.Add(int64(len(list))); err != nil { // the edit decodes the list, one entry of it at a time
+		return false, err
+	}
+	added := 0
+	out.WriteByte('[')
+	keep, err = edit(list, func(entry []byte) error {
+		if int64(out.Len()+len(entry)) > max {
+			return narrowedTooLarge(max)
+		}
+		if err := m.Add(pageCopies*int64(len(entry)) + entryBytes); err != nil {
+			return err
+		}
+		if added++; added > 1 {
+			out.WriteByte(',')
+		}
+		out.Write(entry)
+		return nil
+	})
+	out.WriteByte(']')
+	return keep && added > 0, err
 }

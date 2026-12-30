@@ -286,7 +286,7 @@ flowchart LR
 | Dependencies | `Dependencies` of [facts.go](../../internal/formatdata/hex/facts.go) | a row per requirement; whoever writes a row of `hex_releases` calls `PutDependencies` in the same transaction |
 | Ranges and exposure | [dependencies.go](../../internal/formats/hex/dependencies.go), [exposure.go](../../internal/formats/hex/exposure.go) | the order alone, as Mix's solver (Q-HEX-80); the rule's `prereleases` decides on a pre-release |
 | Release lines | [cleanup.go](../../internal/formats/hex/cleanup.go) | the three numbers, one line per package |
-| Advisories | [advisories.go](../../internal/formats/hex/advisories.go) | `advise` for a `Package`, `withAdvisories` for `Versions`, over the releases the caller sees; nothing while the data is off or not complete, nothing for an internal name (H-4464) |
+| Advisories | [advisories.go](../../internal/formats/hex/advisories.go) | `advise` for a `Package`, `withAdvisories` for `Versions`, over the releases the caller sees; nothing while the data is off or not complete, of an internal name the upstream's copies alone (Q-VULN-41140; H-4464) |
 
 | Question | Answer |
 |---|---|

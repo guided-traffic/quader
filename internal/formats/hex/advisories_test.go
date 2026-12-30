@@ -45,6 +45,20 @@ type fakeData struct {
 	byDefault, complete bool
 	records             map[string][]advisory.Advisory
 	internal            map[string]bool
+	// copies are the versions copied from an upstream the caller is served, copiesAsked the names of each read of them.
+	copies      map[string][]string
+	copiesAsked [][]string
+}
+
+func (d *fakeData) UpstreamVersions(_ context.Context, _ *formats.Request, _ formats.ID, names []string) (map[string][]string, error) {
+	d.copiesAsked = append(d.copiesAsked, names)
+	out := map[string][]string{}
+	for _, n := range names {
+		if d.copies[n] != nil {
+			out[n] = d.copies[n]
+		}
+	}
+	return out, nil
 }
 
 func (d *fakeData) LocalByDefault() bool { return d.byDefault }
@@ -221,6 +235,38 @@ func TestR_HEX_024_APackageNamesTheAdvisoriesOfItsReleases(t *testing.T) {
 		if len(pkg.Advisories) != 0 || len(listed.WithAdvisories) != 0 || slices.ContainsFunc(pkg.Releases, func(r registry.Release) bool { return len(r.AdvisoryIndexes) != 0 }) {
 			t.Errorf("%s: advisories %+v, with_advisories %v; want none", name, pkg.Advisories, listed.WithAdvisories)
 		}
+	}
+}
+
+// TestR_HEX_024_AClaimedNameAnswersForTheUpstreamsCopies: of a name internal for the repository, the release copied from an upstream alone
+// has the advisory's index and is in with_advisories, beside a release of the repository's own that the advisory affects too; an advisory
+// that affects no copy is left out. The copies are read once a message, and only for a claimed name with an advisory. Two hosts of five
+// tarballs of 5 KB, about 0.03 s.
+func TestR_HEX_024_AClaimedNameAnswersForTheUpstreamsCopies(t *testing.T) {
+	records := map[string][]advisory.Advisory{"plug": {osvRecord(t, eefPlug).Advisory, osvRecord(t, ghsaPlug).Advisory}}
+	d := &fakeData{
+		byDefault: true, complete: true, records: records, internal: map[string]bool{"plug": true, "acme_tiny": true},
+		copies: map[string][]string{"plug": {"1.15.3", "1.19.2"}},
+	}
+	pkg, listed := registryOf(t, plugHost(t, d))
+	if len(pkg.Advisories) != 1 {
+		t.Fatalf("%d advisories, want 1: %+v", len(pkg.Advisories), pkg.Advisories)
+	}
+	for _, r := range pkg.Releases {
+		if want := r.Version == "1.15.3"; (len(r.AdvisoryIndexes) != 0) != want {
+			t.Errorf("%s has the indexes %v, want one: %v", r.Version, r.AdvisoryIndexes, want)
+		}
+	}
+	if !slices.Equal(listed.WithAdvisories, []int32{1}) {
+		t.Errorf("with_advisories %v, want 1.15.3 alone, the second", listed.WithAdvisories)
+	}
+	if len(d.copiesAsked) != 2 || !slices.Equal(d.copiesAsked[0], []string{"plug"}) || !slices.Equal(d.copiesAsked[1], []string{"plug"}) {
+		t.Errorf("the copies were read for %v, want plug once for each of the two messages", d.copiesAsked)
+	}
+
+	d.copies = map[string][]string{"plug": {"1.19.2"}}
+	if pkg, listed := registryOf(t, plugHost(t, d)); len(pkg.Advisories) != 0 || len(listed.WithAdvisories) != 0 {
+		t.Errorf("no copy is affected: %+v, %v", pkg.Advisories, listed.WithAdvisories)
 	}
 }
 

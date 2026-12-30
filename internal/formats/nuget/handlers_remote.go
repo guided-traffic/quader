@@ -47,7 +47,9 @@ type remoteSpec struct {
 	variant  string
 	gzip     bool
 	settings string
-	resolve  func(ctx context.Context) (remoteSource, error)
+	// vulns is Quader's advisory data of the ID, read once the caller may read the package; nil for a document that lists no advisories.
+	vulns   *regVulns
+	resolve func(ctx context.Context) (remoteSource, error)
 	// filter is the request's filter of the ID's versions: the endpoint's exposure and the remote's delivery rules (R-NUGET-034,
 	// R-NUGET-035). It narrows when filter.filters(), and says what a document left without a version answers; nil narrows nothing.
 	filter *documentFilter
@@ -102,6 +104,10 @@ func (f *Format) serveRemote(ctx context.Context, rq *formats.Request, w http.Re
 			return err
 		}
 	}
+	vulnInput, err := spec.vulns.read(ctx, rq)
+	if err != nil {
+		return err
+	}
 	src, err := spec.resolve(ctx)
 	if err != nil {
 		return err
@@ -109,7 +115,7 @@ func (f *Format) serveRemote(ctx context.Context, rq *formats.Request, w http.Re
 	repo := rq.RepoRef()
 	links := rq.Host.Links(rq)
 	serving := servingName(rq).String()
-	config := strconv.FormatInt(rq.Repo.Version, 10) + "/" + spec.settings
+	config := strconv.FormatInt(rq.Repo.Version, 10) + "/" + spec.settings + vulnInput
 	settings := config + "/" + src.fingerprint
 	// The key and the validator name what filters the document, the endpoint's exposure and the remote's delivery rules
 	// (R-NUGET-035, R-CUR-003), so a change of the rules is never answered with a rendition filtered by the old ones.
@@ -355,10 +361,7 @@ func (f *Format) remoteRegistration(ctx context.Context, rq *formats.Request, w 
 	filter := newDocumentFilter(rq, lowerID)
 	keep := filter.keep()
 	lower, upper, ver := rq.Params.Get("lower"), rq.Params.Get("upper"), rq.Params.Get("version")
-	vulns, vulnInput, err := registrationVulns(ctx, rq, lowerID, kind)
-	if err != nil {
-		return err
-	}
+	vulns := &regVulns{lowerID: lowerID, kind: kind}
 
 	variant := string(hive)
 	switch kind {
@@ -369,11 +372,12 @@ func (f *Format) remoteRegistration(ctx context.Context, rq *formats.Request, w 
 	case kindLeaf:
 		variant += "/leaf/" + ver
 	}
-	err = f.serveRemote(ctx, rq, w, lowerID, remoteSpec{
+	err := f.serveRemote(ctx, rq, w, lowerID, remoteSpec{
 		path:     RegistrationIndexPath(lowerID),
 		variant:  variant,
 		gzip:     hive.Gzipped(),
-		settings: strconv.Itoa(pg.PageSize) + "/" + strconv.Itoa(pg.InlineBelow) + vulnInput,
+		settings: strconv.Itoa(pg.PageSize) + "/" + strconv.Itoa(pg.InlineBelow),
+		vulns:    vulns,
 		filter:   filter,
 		part:     kind != kindIndex,
 		version:  leafVersion(kind, ver),

@@ -9829,3 +9829,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 
 No client and no end-to-end case. A further format that audits by version adds one unit test; the port, the read and the statement are shown
 once. With 25 formats nothing measurable.
+
+## 535. What naming the upstream's copies in the audits of Composer, NuGet and Hex adds (SRF-AUDITCOPIED-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/composer`, `hex`, `nuget` | six cases: the answer of a claimed name per format, a list of single versions read by the constraint parser, NuGet's page per set, its registration and an upstream's page | under 0.01 s each | none | none measurable |
+| Unit, `internal/formats/nuget`, `nuget/remote` | `TestR_ARCH_005_ANarrowedPageIsChargedWhileItGrows`, `TestR_ARCH_005_TheNarrowingOfAPageEndsWithTheRequest`, `TestR_ARCH_028_ANarrowedPageStaysWithinTheBytesOfADocument`, `TestR_ARCH_005_ARepeatedEntryIsWrittenOnce`, `TestR_ARCH_028_ThePairsOfANarrowedPageAreBounded`, `TestR_VULN_018_ACopyNoAdvisoryTouchesMakesNoPageOfItsOwn`, `TestR_VULN_032_ARefusedCallerAsksForNoCopies` | under 0.02 s each | a page of 132 KiB in the first, bytes in the others | none measurable |
+| Integration, `vulnaudit` | `TestR_VULN_010_ThePageNamesTheCopiesTheCallerIsServed`: four requests on one replica | 2.8 s, most of it the stack and the replica's start | one advisory, two version rows, no file | `integration` about 3 s |
+| Integration, `composerlocal` | one name more in the request of `TestR_COMPOSER_021_TheAdvisoriesAreAnsweredFromQuadersData` | none measurable | one affected entry, two version rows | none measurable |
+
+No client and no end-to-end case. With 25 formats a unit case each; the caller's read is shown once per answer that is cached.

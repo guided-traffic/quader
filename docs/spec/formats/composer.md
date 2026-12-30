@@ -888,7 +888,10 @@ affects (`policy.advisories.block`) and lists them in `composer audit` [V-doc, V
   or `GET` with the same query; at most 1,000 names and 256 KiB, else `413 payload_too_large`; a compressed body `415`; `read` on the
   addressed repository. A name outside R-COMPOSER-003 is ignored.
 - **The answer** `{"advisories": {"<name>": [ … ]}}`: the names internal for an audit through the addressed repository (R-VULN-010) are
-  withheld; for every other name the non-withdrawn advisories of the ecosystem `Packagist` (one query for the whole request), each:
+  withheld; for every other name the non-withdrawn advisories of the ecosystem `Packagist` (one query for the whole request), each as below.
+  Of a claimed name the versions copied from an upstream are named, the repository's own are withheld:
+  `affectedVersions` is the list of the copies the caller may read and the advisory affects, `==V` each
+  ([Q-VULN-41140](../vulnerability-scanning.md#q-vuln-41140--a-page-or-document-that-names-the-upstreams-copies-is-kept-per-set-of-them)).
 
 | Field | Value |
 |---|---|

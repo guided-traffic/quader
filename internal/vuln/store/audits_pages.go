@@ -16,9 +16,9 @@ import (
 // unreachable as soon as the replica's applied epochs move, and a page of the current key is correct.
 const PagesSafetyTTL = 15 * time.Minute
 
-// PagesMaxBytes bounds the cache by the size of its pages (Q-VULN-301): a page is kept per set of claim holders an audit
-// reaches (R-VULN-010), so the number of pages follows the repositories, and a bound in bytes keeps the replica's memory
-// whatever that number. A page of every NuGet advisory is a few hundred kilobytes, so the bound holds dozens of them.
+// PagesMaxBytes bounds the cache by the size of its pages (Q-VULN-301, Q-VULN-41140): a page is kept per set of claim holders an audit
+// reaches and per set of the upstream's copies a caller reads under their claims that an advisory affects (R-VULN-010), so the number of
+// pages follows the repositories and their callers' reads, and a bound in bytes keeps the replica's memory whatever that number. A page of every NuGet advisory is a few hundred kilobytes, so the bound holds dozens of them.
 const PagesMaxBytes = 32 << 20
 
 // Epochs gives the applied epoch of a change area (cluster.Changes implements it).

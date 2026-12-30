@@ -17877,7 +17877,7 @@ format's audit needs the versions too, and which of them the caller is served.
 that the caller is served through the request's repository. It takes the request because the answer is the caller's, as `RefuseImage` does.
 The port behind it, `vuln.InternalNames`, gains `HeldCopies`, which knows no caller; the Host alone decides the read.
 
-**Consequences.** npm and pub call it, for claimed names only, at one statement. A format that audits by version inherits the caller's read
+**Consequences.** Every client audit calls it, for claimed names only, at one statement. A format that audits by version inherits the caller's read
 and the order of a virtual repository's members. `internal/formats/testdata/contract.txt` records the method. No table changes.
 
 **Alternatives considered.** Versions in the answer of `InternalNames` (it has no caller, and every call would pay the statement). A
@@ -26557,10 +26557,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-276 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+277 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 276 questions</summary>
+<summary>Q-VULN: 277 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -26839,6 +26839,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-24480](spec/vulnerability-scanning.md#q-vuln-24480--the-commits-evaluation-reads-the-exact-claim-of-the-name-and-the-manual-claims) | The commit's evaluation reads the exact claim of the name and the manual claims | Decided by the development agent on 2026-12-28 (package SRF-CLAIMSCAN-1) | (a) twice. | — |
 | [Q-VULN-32400](spec/vulnerability-scanning.md#q-vuln-32400--a-changed-claim-asks-the-evaluations-key-rule-which-advisories-name-the-claimed-packages) | A changed claim asks the evaluation's key rule which advisories name the claimed packages | Decided by the development agent on 2026-12-28 (package GAP-91) | (a). | — |
 | [Q-VULN-41130](spec/vulnerability-scanning.md#q-vuln-41130--an-audit-names-the-upstreams-copies-under-a-claimed-name) | An audit names the upstream's copies under a claimed name | Decided by the development agent on 2026-12-29 | (b), with these bounds: | [ADR-952](#adr-952--a-format-reads-which-versions-of-an-internal-name-an-audit-names-all-the-same) |
+| [Q-VULN-41140](spec/vulnerability-scanning.md#q-vuln-41140--a-page-or-document-that-names-the-upstreams-copies-is-kept-per-set-of-them) | A page or document that names the upstream's copies is kept per set of them | Decided by the development agent on 2026-12-29 | (a) The page's key and validator carry a digest of the (name, version) pairs the caller may read and an advisory affects | — |
 | [Q-VULN-41210](spec/vulnerability-scanning.md#q-vuln-41210--v-4-is-asserted-as-a-round-trip-and-a-median-and-its-p99-is-recorded) | V-4 is asserted as a round trip and a median, and its p99 is recorded | Decided by the development agent on 2026-12-29 | (b) A push counts the round trips; the nightly gates the median at 5 ms and records the p99 | — |
 
 </details>

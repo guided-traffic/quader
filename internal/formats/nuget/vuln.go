@@ -3,6 +3,7 @@ package nuget
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"sort"
 	"strconv"
 
@@ -63,35 +64,50 @@ func (*Format) CompareVersions(a, b string) (int, error) {
 // Registration entries carry the vulnerabilities of Quader's data (R-VULN-032), so the package screens of a client show them:
 // wherever the repository serves Quader's vulnerability information (mode local) and the NuGet data is complete, every entry of
 // every class lists the advisories that affect its version, and Quader's list takes the place of an upstream's member passed
-// through (Q-VULN-370). A name internal for an audit through the repository (R-VULN-010) lists none. Elsewhere the entries keep
+// through (Q-VULN-370). Of a name internal for an audit through the repository (R-VULN-010) only the versions copied from an upstream that
+// the caller may read list any. Elsewhere the entries keep
 // what they had: a local package none, a remote's or a virtual repository's the upstream's.
 
-// regVulns is the advisory data a registration document of one ID renders from, nil where Quader's data does not decide.
+// regVulns is the advisory data the registration documents of one ID render from, once read has said whether Quader's data decides them.
 type regVulns struct {
+	lowerID string
+	kind    registrationKind
+	// d is nil where Quader's data does not decide the entries' vulnerabilities.
 	d        formats.VulnerabilityData
-	lowerID  string
 	internal bool
+	// copies are, of an internal name, the versions copied from an upstream that the caller is served.
+	copies []string
 }
 
-// registrationVulns returns the advisory data of the ID's registration documents of the kind through the repository rq addresses,
-// and the input of their validator and rendition key: the data's epoch and whether the name is internal, "" where Quader's data does
-// not decide. A leaf document has no catalog entry (R-NUGET-009), so the data decides only the index and the pages. It reads no table:
-// the state and the claims are the replica's (formats.VulnerabilityData).
-func registrationVulns(ctx context.Context, rq *formats.Request, lowerID string, kind registrationKind) (*regVulns, string, error) {
-	d := rq.Host.Vulnerabilities()
-	if kind == kindLeaf || vulnModeOf(rq) != VulnInfoLocal {
-		return nil, "", nil
+// read reads what the documents of the ID through the repository rq addresses depend on, and returns the input of their validator and
+// rendition key: the data's epoch, whether the name is internal and which of its versions are named all the same, "" where Quader's data
+// does not decide and for a nil v, a document without entries. A leaf document has no catalog entry (R-NUGET-009), so the data decides
+// only the index and the pages. The caller has decided the read of the package: an internal name's copies cost one statement, and the
+// answer is the package's (R-BAS-081). No other table is read: the state and the claims are the replica's (formats.VulnerabilityData).
+func (v *regVulns) read(ctx context.Context, rq *formats.Request) (string, error) {
+	if v == nil || v.kind == kindLeaf || vulnModeOf(rq) != VulnInfoLocal {
+		return "", nil
 	}
+	d := rq.Host.Vulnerabilities()
 	st := d.State(vulnEcosystem)
 	if !st.Complete {
-		return nil, "", nil
+		return "", nil
 	}
-	internal, err := d.InternalNames(ctx, ID, rq.Repo.Name, []string{lowerID})
+	internal, err := d.InternalNames(ctx, ID, rq.Repo.Name, []string{v.lowerID})
 	if err != nil {
-		return nil, "", err
+		return "", err
 	}
-	v := &regVulns{d: d, lowerID: lowerID, internal: internal[lowerID]}
-	return v, "/vulnerabilities/" + strconv.FormatInt(st.Epoch, 10) + "/" + strconv.FormatBool(v.internal), nil
+	v.d, v.internal = d, internal[v.lowerID]
+	input := "/vulnerabilities/" + strconv.FormatInt(st.Epoch, 10) + "/" + strconv.FormatBool(v.internal)
+	if !v.internal {
+		return input, nil
+	}
+	copies, err := d.UpstreamVersions(ctx, rq, ID, []string{v.lowerID})
+	if err != nil {
+		return "", err
+	}
+	v.copies = copies[v.lowerID]
+	return input + copiesKey(copies), nil
 }
 
 // regVuln is an element of an entry's vulnerabilities: the advisory's address by the url rule of R-VULN-017 and its severity as
@@ -107,15 +123,15 @@ type regAdvisory struct {
 	entries []*match.Entry
 }
 
-// byVersion returns the vulnerabilities of each version, by its URL form, for registration.Doc.Vulnerabilities: nil when v is nil
-// (Quader's data does not decide), an empty map for an internal name or one without advisories. It reads the advisories of the ID
-// in one query.
+// byVersion returns the vulnerabilities of each version, by its URL form, for registration.Doc.Vulnerabilities: nil where
+// Quader's data does not decide, an empty map for a name without advisories and for an internal one without copies, whose other
+// versions list none. It reads the advisories of the ID in one query.
 func (v *regVulns) byVersion(ctx context.Context, vs []rows.RegistrationVersion) (map[string]json.RawMessage, error) {
-	if v == nil {
+	if v == nil || v.d == nil {
 		return nil, nil
 	}
 	out := map[string]json.RawMessage{}
-	if v.internal {
+	if v.internal && len(v.copies) == 0 {
 		return out, nil
 	}
 	found, err := v.d.ForNames(ctx, vulnEcosystem, []string{v.lowerID})
@@ -133,6 +149,9 @@ func (v *regVulns) byVersion(ctx context.Context, vs []rows.RegistrationVersion)
 		list = append(list, p)
 	}
 	for _, rv := range vs {
+		if v.internal && !slices.Contains(v.copies, rv.LowerVersion) {
+			continue
+		}
 		hits := affecting(list, rv.LowerVersion)
 		if len(hits) == 0 {
 			continue

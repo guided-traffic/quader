@@ -2,6 +2,7 @@ package hex
 
 import (
 	"context"
+	"maps"
 	"net/url"
 	"slices"
 	"strings"
@@ -24,8 +25,8 @@ import (
 //	GET versions         ─▶ the releases the caller reads ─▶ withAdvisories ─▶ each package's with_advisories
 //
 // Both are empty while the installation does not answer from its own data (LocalByDefault: vulnerabilities.enabled and the OSV source not
-// off) or the ecosystem's data is not complete (H-4464), and for a name internal for the repository (R-VULN-010), whose public advisories
-// are withheld.
+// off) or the ecosystem's data is not complete (H-4464). Of a name internal for the repository (R-VULN-010) the releases copied from an
+// upstream alone are marked; the public advisories are withheld from the repository's own.
 var _ formats.VulnerabilityAdapter = (*Format)(nil)
 
 // advisoryEcosystem is OSV's ecosystem of hex.pm [V-live].
@@ -75,12 +76,12 @@ func (*Format) CompareVersions(a, b string) (int, error) {
 // advise writes the advisories of the package into its Package: those that affect a release the message lists, and each release's
 // indexes of them (R-HEX-024). An advisory of releases the caller does not see alone is left out.
 func (f *Format) advise(ctx context.Context, rq *formats.Request, msg *registry.Package) error {
-	found, err := advisoriesOf(ctx, rq, []string{msg.Name})
+	found, copies, err := advisoriesOf(ctx, rq, []string{msg.Name})
 	if err != nil {
 		return err
 	}
 	for _, g := range groupAdvisories(found[msg.Name]) {
-		affects := g.prepare(f, msg.Name)
+		affects := g.prepare(f, msg.Name, copies[msg.Name])
 		at, hit := uint32(len(msg.Advisories)), false //nolint:gosec // G115: at most vuln/store's 50,000 rows
 		for i := range msg.Releases {
 			if affects(msg.Releases[i].Version) {
@@ -101,7 +102,7 @@ func (f *Format) withAdvisories(ctx context.Context, rq *formats.Request, msg *r
 	for i, p := range msg.Packages {
 		names[i] = p.Name
 	}
-	found, err := advisoriesOf(ctx, rq, names)
+	found, copies, err := advisoriesOf(ctx, rq, names)
 	if err != nil {
 		return err
 	}
@@ -110,7 +111,7 @@ func (f *Format) withAdvisories(ctx context.Context, rq *formats.Request, msg *r
 		groups := groupAdvisories(found[p.Name])
 		affects := make([]func(string) bool, len(groups))
 		for j, g := range groups {
-			affects[j] = g.prepare(f, p.Name)
+			affects[j] = g.prepare(f, p.Name, copies[p.Name])
 		}
 		for j, v := range p.Versions {
 			if slices.ContainsFunc(affects, func(a func(string) bool) bool { return a(v) }) {
@@ -122,32 +123,35 @@ func (f *Format) withAdvisories(ctx context.Context, rq *formats.Request, msg *r
 }
 
 // advisoriesOf reads the advisories of names the repository answers (the comment at the top of this file), those not withdrawn, by name.
-func advisoriesOf(ctx context.Context, rq *formats.Request, names []string) (map[string][]advisory.Advisory, error) {
+// copies are, of each internal name among them, the releases copied from an upstream that the caller is served, the only ones its
+// advisories are said of; an internal name without one is left out. One statement more, only where a claimed name has an advisory.
+func advisoriesOf(ctx context.Context, rq *formats.Request, names []string) (found map[string][]advisory.Advisory, copies map[string][]string, err error) {
 	d := rq.Host.Vulnerabilities()
 	if len(names) == 0 || !d.LocalByDefault() || !d.State(advisoryEcosystem).Complete {
-		return nil, nil
+		return nil, nil, nil
 	}
-	found, err := d.ForNames(ctx, advisoryEcosystem, names)
+	found, err = d.ForNames(ctx, advisoryEcosystem, names)
 	if err != nil || len(found) == 0 {
-		return nil, err
+		return nil, nil, err
 	}
-	hit := make([]string, 0, len(found))
-	for n := range found {
-		hit = append(hit, n)
-	}
-	slices.Sort(hit)
+	hit := slices.Sorted(maps.Keys(found))
 	internal, err := d.InternalNames(ctx, ID, rq.Repo.Name, hit)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	if claimed := slices.DeleteFunc(hit, func(n string) bool { return !internal[n] }); len(claimed) > 0 {
+		if copies, err = d.UpstreamVersions(ctx, rq, ID, claimed); err != nil {
+			return nil, nil, err
+		}
 	}
 	for n, list := range found {
-		if internal[n] {
+		if internal[n] && len(copies[n]) == 0 {
 			delete(found, n)
 			continue
 		}
 		found[n] = slices.DeleteFunc(slices.Clone(list), advisory.Advisory.IsWithdrawn)
 	}
-	return found, nil
+	return found, copies, nil
 }
 
 // advisoryGroup is the records of a package that share a canonical identifier, one advisory of the answer: a record of the EEF and
@@ -174,8 +178,9 @@ func groupAdvisories(list []advisory.Advisory) []advisoryGroup {
 	return out
 }
 
-// prepare returns the group's answer to "does it affect this version of the package": any entry of the name in any of its records.
-func (g advisoryGroup) prepare(a match.Adapter, name string) func(version string) bool {
+// prepare returns the group's answer to "does it affect this version of the package": any entry of the name in any of its records, and
+// where only is not empty (advisoriesOf, copies) none but its versions.
+func (g advisoryGroup) prepare(a match.Adapter, name string, only []string) func(version string) bool {
 	var entries []*match.Entry
 	for _, r := range g {
 		for _, e := range r.Affected {
@@ -185,6 +190,9 @@ func (g advisoryGroup) prepare(a match.Adapter, name string) func(version string
 		}
 	}
 	return func(v string) bool {
+		if len(only) > 0 && !slices.Contains(only, v) {
+			return false
+		}
 		return slices.ContainsFunc(entries, func(e *match.Entry) bool { return e.Affects(v).Affected })
 	}
 }

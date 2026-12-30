@@ -935,7 +935,9 @@ flowchart LR
 - **In the registry**: while the installation answers from its own data (R-VULN-017) and `Hex` is complete, `packages/<name>` carries
   `advisories` and each affected release's `advisory_indexes`, and `versions` each package's `with_advisories`, for every class. The records of
   one CVE are one advisory ([Q-HEX-83](#q-hex-83--the-records-of-one-cve-are-one-advisory-of-the-registry)); one that affects no release the
-  caller sees is left out, and a name internal for the repository has none (R-VULN-010). A remote copies none of hex.pm's; a virtual renders
+  caller sees is left out, and a name internal for the repository has none (R-VULN-010). Of a claimed name the versions copied from an upstream are named, the repository's own are withheld
+  ([Q-VULN-41140](../vulnerability-scanning.md#q-vuln-41140--a-page-or-document-that-names-the-upstreams-copies-is-kept-per-set-of-them)).
+  A remote copies none of hex.pm's; a virtual renders
   its own (H-4464). Mix shows them, and `mix hex.audit` fails on them [V-run]; the download policy and the vulnerability block decide what
   Quader serves (R-VULN-015).
 
