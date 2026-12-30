@@ -163,9 +163,9 @@ asymmetric use).
   versions of a document together expand to at most 1,000,000 members and 64 MiB of text, counted before each entry is built and
   charged to the replica's memory wherever the document is read; the largest document read on Packagist has 50,803 members and
   7.48 MB. A document of 29 KB that stood for a million members is refused with 502. Beside the finding, a copy that grew with
-  the square of the held versions is gone. No real client was run. What stays: H-4929, the commit of an archive reads its
-  document uncharged, by decision (about 5 MB for the largest of Packagist, derived), and H-4930, a local member's part of a
-  virtual repository's merge is charged but has no bound (SRF-COMPOSERLOCAL-1).
+  the square of the held versions is gone. No real client was run. The document an archive's commit needs is read before the
+  commit and charged since 2026-12-30 (SRF-FILLREADSTX-1, Q-ARCH-150040). What stays: H-4930, a local member's part of a virtual
+  repository's merge is charged but has no bound (SRF-COMPOSERLOCAL-1).
 - **Module:** Formats added after the first commit
 - **Location:** `internal/formats/composer/minify/minify.go:123` (`ordered.entry`), `:182` (`Expander.Next`), `:224`
   (`ReadList`), `:46` (`Entry.Size`); `internal/formats/composer/rewrite.go:150` (`readDocument`, the append at
