@@ -16,7 +16,7 @@ einen zentralen Valkey, soll der gemeinsame Zustand dargestellt werden."
 And a little later: "Außerdem wünsche ich, dass alte Replikate die nach einem Upgrade ersetzt wurden, zugeklappt dargestellt
 werden, damit man von der Liste vergangener Bastions nicht so erschlagen wird."
 
-Both are the package SRF-BASTIONSTATESHOWN-1. It lands with chain 73, with SRF-BASTIONREPLICACOUNT-1, by which the page counts
+Both are the package SRF-BASTIONSTATESHOWN-1. It landed with chain 73, with SRF-BASTIONREPLICACOUNT-1, by which the page counts
 the replicas that run now. The development agent reads the second sentence so: the replicas that run now are listed open, the
 replaced ones stand under one collapsed line, bounded when it is opened, and the figures count the running ones. A silent
 replica that nothing replaced stays in the open list, since it is what the page warns of.
@@ -28,7 +28,7 @@ eingestellten Settings hält, weil er zum Beispiel gehakt wurde und jetzt über 
 werden. Wenn eine Bastion API Calls gegen Quader nutzt, die nicht dem vorgesehenen Verhalten eines Bastion entsprechen, muss das
 bemerkt werden, das muss zu Audit Events und zu Alarmen führen."
 
-It becomes five packages and a measurement ([open.md](open.md#1--next-in-this-order)); the first, SRF-BASTIONFORWARD-1, lands
+It becomes five packages and a measurement ([open.md](open.md#1--next-in-this-order)); the first, SRF-BASTIONFORWARD-1, landed
 with chain 73, and SRF-BASTIONSIGNS-1 follows it. What is built:
 
 - **What it judges by:** what the main installation sees itself, not what a Bastion reports of itself.
