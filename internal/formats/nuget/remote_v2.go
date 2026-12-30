@@ -223,7 +223,8 @@ func readV2Feed(ctx context.Context, h formats.Host, rq *formats.Request, lowerI
 		}
 		if total += doc.Size; total > remote.MaxV2FeedBytes {
 			return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
-				"The pages of the upstream's NuGet v2 feed of "+lowerID+" are together larger than the bound of one ID's feed.")
+				"The pages of the upstream's NuGet v2 feed of "+lowerID+" are together larger than the bound of one ID's feed.",
+				errs.WithBound(errs.BoundUpstreamDocumentBytes, remote.MaxV2FeedBytes, total))
 		}
 		if n == 0 {
 			f.status = doc.Status.Header

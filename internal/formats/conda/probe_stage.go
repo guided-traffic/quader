@@ -173,7 +173,7 @@ type chargedBuffer struct {
 
 func (w *chargedBuffer) Write(p []byte) (int, error) {
 	if int64(w.b.Len()+len(p)) > MaxDocumentBytes {
-		return 0, tooLarge("shard index", MaxDocumentBytes)
+		return 0, tooLarge("shard index", MaxDocumentBytes, int64(w.b.Len()+len(p)))
 	}
 	if err := w.work.Add(2 * int64(len(p))); err != nil {
 		return 0, err

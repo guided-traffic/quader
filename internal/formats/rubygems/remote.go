@@ -178,11 +178,11 @@ func notUpstreamPath() error {
 		"The upstream of a RubyGems remote is asked for its compact index, its specs files, a version's .rz and a .gem only.")
 }
 
-// documentTooLarge is the 502 of an upstream document above the bound: nothing is stored, the stored document stays.
-func documentTooLarge() error {
+// documentTooLarge is the 502 of an upstream document of size bytes, above the bound: nothing is stored, the stored document stays.
+func documentTooLarge(size int64) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
 		"The upstream's document is larger than "+strconv.Itoa(MaxDocumentBytes>>20)+" MiB, the most a RubyGems remote reads; the document "+
-			"it stored before, if any, is served.")
+			"it stored before, if any, is served.", errs.WithBound(errs.BoundUpstreamDocumentBytes, MaxDocumentBytes, size))
 }
 
 // notIndex is the 502 of an upstream document that is no compact index file: nothing is stored, the stored document stays.
@@ -195,7 +195,7 @@ func notIndex(path, why string, opts ...errs.Option) error {
 // to the bound as it arrives, by the engine's bound of the document.
 func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
 	if isDocument(p) && resp.StatusCode == http.StatusOK && resp.ContentLength > MaxDocumentBytes {
-		return documentTooLarge()
+		return documentTooLarge(resp.ContentLength)
 	}
 	return nil
 }
@@ -237,7 +237,7 @@ type infoFill struct {
 // and lists no version.
 func (remoteAdapter) PrepareFill(ctx context.Context, _ formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
 	if size > MaxDocumentBytes {
-		return formats.Prepared{}, documentTooLarge()
+		return formats.Prepared{}, documentTooLarge(size)
 	}
 	switch classifyRemote(p) {
 	case pathSpecs:

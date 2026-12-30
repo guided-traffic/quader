@@ -237,7 +237,7 @@ func (t *TarReader) next() (Entry, error) {
 	hdr, err := t.tr.Next()
 	if err == nil && hdr.Typeflag == tar.TypeXGlobalHeader { // the one GlobalHeaders admits: the guard refuses any other
 		if t.entries++; t.entries > t.l.Entries {
-			return Entry{}, TooLarge(fmt.Sprintf("the archive holds more than %d entries", t.l.Entries))
+			return Entry{}, entriesCrossed(t.l.Entries, int64(t.entries))
 		}
 		hdr, err = t.tr.Next()
 	}
@@ -298,7 +298,7 @@ func (t *TarReader) start() error {
 func (t *TarReader) admit(h *tar.Header) (Entry, error) {
 	t.entries++
 	if t.entries > t.l.Entries {
-		return Entry{}, TooLarge(fmt.Sprintf("the archive holds more than %d entries", t.l.Entries))
+		return Entry{}, entriesCrossed(t.l.Entries, int64(t.entries))
 	}
 	var dir bool
 	var target, file string // of a symbolic link, of a hard link
@@ -315,7 +315,7 @@ func (t *TarReader) admit(h *tar.Header) (Entry, error) {
 			return Entry{}, err
 		}
 		if t.targetTot += int64(max(len(target), len(h.Linkname))); t.targetTot > t.targetMax {
-			return Entry{}, TooLarge("the link targets are larger than " + fmt.Sprint(t.targetMax) + " bytes")
+			return Entry{}, namesCrossed("the link targets", t.targetMax, t.targetTot)
 		}
 	case tar.TypeLink:
 		var err error
@@ -368,7 +368,7 @@ func (t *TarReader) admit(h *tar.Header) (Entry, error) {
 		}
 		t.regular++
 		if t.declared += h.Size; t.declared > t.l.StreamBytes || t.declared < 0 {
-			return Entry{}, TooLarge(fmt.Sprintf("the archive unpacks to more than %d bytes", t.l.StreamBytes))
+			return Entry{}, unpackedCrossed("the archive unpacks to more than %d bytes", t.l.StreamBytes, t.declared)
 		}
 		t.copies.begin(key, h)
 	}
@@ -385,7 +385,7 @@ func (t *TarReader) admitFile(key, file string, hard bool) error {
 }
 
 func (t *TarReader) namesTooLarge() error {
-	return TooLarge("the entry names are larger than " + fmt.Sprint(t.nameMax) + " bytes")
+	return namesCrossed("the entry names", t.nameMax, t.nameTot)
 }
 
 // containedTarget resolves the target of a symbolic link against the link's own directory and refuses a target that is empty,
@@ -432,9 +432,10 @@ func (t *TarReader) Read(p []byte) (int, error) {
 func (t *TarReader) overRead() error {
 	switch {
 	case t.read > t.l.UncompressedBytes:
-		return TooLarge(fmt.Sprintf("more than %d bytes were read into memory", t.l.UncompressedBytes))
+		return readCrossed(t.l.UncompressedBytes, t.read, t.cur.Name)
 	case t.curRead > int64(t.l.Ratio)*(t.cr.n-t.curStart)+ratioSlack:
-		return TooLarge(fmt.Sprintf("entry %q compresses by more than %d:1", shorten(t.cur.Name), t.l.Ratio))
+		return ratioCrossed(fmt.Sprintf("entry %q compresses by more than %d:1", shorten(t.cur.Name), t.l.Ratio),
+			t.l.Ratio, t.curRead, t.cr.n-t.curStart, t.cur.Name)
 	}
 	return nil
 }
@@ -457,7 +458,8 @@ func (t *TarReader) Stream(dst io.Writer) (int64, error) {
 			total += int64(n)
 			t.curRead += int64(n)
 			if t.inf.n > int64(t.l.Ratio)*t.cr.n+ratioSlack {
-				return total, TooLarge(fmt.Sprintf("the archive compresses by more than %d:1 at entry %q", t.l.Ratio, shorten(t.cur.Name)))
+				return total, ratioCrossed(fmt.Sprintf("the archive compresses by more than %d:1 at entry %q", t.l.Ratio, shorten(t.cur.Name)),
+					t.l.Ratio, t.inf.n, t.cr.n, t.cur.Name)
 			}
 			if _, werr := dst.Write(buf[:n]); werr != nil {
 				return total, werr
@@ -484,10 +486,10 @@ func (t *TarReader) ReadEntry(max int64) ([]byte, error) {
 		max = t.l.ManifestEntryBytes
 	}
 	if t.cur.Size > max {
-		return nil, TooLarge(fmt.Sprintf("entry %q is larger than %d bytes", shorten(t.cur.Name), max))
+		return nil, entryCrossed(max, t.cur.Size, t.cur.Name)
 	}
 	if t.read+t.cur.Size > t.l.UncompressedBytes {
-		return nil, TooLarge(fmt.Sprintf("more than %d bytes would be read into memory", t.l.UncompressedBytes))
+		return nil, readCrossed(t.l.UncompressedBytes, t.read+t.cur.Size, t.cur.Name)
 	}
 	data := make([]byte, t.cur.Size)
 	if _, err := io.ReadFull(t, data); err != nil {
@@ -531,7 +533,7 @@ func (t *TarReader) finish() error {
 			return t.finishLineBreak(bytes.TrimLeft(buf[:n], "\x00"))
 		}
 		if zeros += int64(n); zeros > int64(t.l.Ratio)*(t.cr.n-start)+ratioSlack {
-			return TooLarge(fmt.Sprintf("the zeros after the archive's end compress by more than %d:1", t.l.Ratio))
+			return ratioCrossed(fmt.Sprintf("the zeros after the archive's end compress by more than %d:1", t.l.Ratio), t.l.Ratio, zeros, t.cr.n-start, "")
 		}
 		if errors.Is(err, io.EOF) {
 			break
@@ -753,7 +755,7 @@ func (i *inflatedReader) Read(p []byte) (int, error) {
 	n, err := i.r.Read(p)
 	i.n += int64(n)
 	if i.n > i.limit {
-		return 0, i.st.fail(TooLarge(fmt.Sprintf("the archive expands beyond %d bytes", i.limit)))
+		return 0, i.st.fail(unpackedCrossed("the archive expands beyond %d bytes", i.limit, i.n))
 	}
 	return n, err
 }

@@ -61032,7 +61032,8 @@ components:
       additionalProperties: false
       description: |
         The bound of Quader's own that refused what the upstream sent (R-CUR-034): the key of what is counted, the most Quader takes,
-        what the answer had.
+        what the answer had (of an archive, where the reader stopped), and who raises the bound with which setting. A remedy is there
+        only where `raisedBy` names one.
       required: [key, limit, value]
       properties:
         key:
@@ -61043,6 +61044,15 @@ components:
         value:
           type: integer
           format: int64
+        raisedBy:
+          type: [string, "null"]
+          enum: [nobody, operator, repository, null]
+          description: |
+            Who raises the bound: `nobody` (no setting does), an `operator` of the installation in its configuration, or a Maintainer or
+            Owner in the settings of the `repository`. Null or absent where the bound does not say.
+        setting:
+          type: [string, "null"]
+          description: The configuration key an operator raises, or the repository's field; null or absent where there is none.
     RemoteDownloadBoundKey:
       type: string
       description: |
@@ -61070,9 +61080,22 @@ components:
           - upstream_head_bytes
           - repository_document_bytes
           - installation_document_bytes
+          - repository_artifact_bytes
+          - installation_artifact_bytes
+          - spool_bytes
+          - staged_fill_bytes
+          - staged_fill_parts_bytes
+          - archive_entries
+          - archive_unpacked_bytes
+          - archive_read_bytes
+          - archive_entry_bytes
+          - archive_name_bytes
+          - archive_link_bytes
+          - archive_ratio
           - path_name_bytes
           - path_redirects
           - role_document_bytes
+          - role_archive_bytes
           - sha256sums_lines
           - sha256sums_signature_bytes
           - helm_index_bytes

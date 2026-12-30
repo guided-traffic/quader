@@ -158,8 +158,24 @@ func TestR_APK_015_AnIndexIsHeldToItsSizesAlone(t *testing.T) {
 	zw, _ := flate.NewWriter(pkg, flate.BestCompression)
 	_, _ = zw.Write(bytes.Replace(plain, []byte(SchemaIndex), []byte(SchemaPackage), 1))
 	_ = zw.Close()
+	file := slices.Clone(pkg.Bytes())
 	if _, err := ReadPackage(pkg, limits, nil); !untrusted.IsTooLarge(err) || !strings.Contains(err.Error(), "compresses by more than 100:1") {
 		t.Errorf("a package of the same block: %v, want it refused by its ratio", err)
+	}
+	// A package is an archive, whose bound a failed download names (R-CUR-034); an index is a document.
+	for _, c := range []struct {
+		lim   untrusted.Limits
+		key   errs.BoundKey
+		limit int64
+	}{
+		{limits, errs.BoundArchiveRatio, 100},
+		{untrusted.Limits{UncompressedBytes: 10 << 10}, errs.BoundArchiveEntryBytes, 10 << 10},
+		{untrusted.Limits{StreamBytes: 1}, errs.BoundArchiveUnpackedBytes, 1},
+	} {
+		_, err := ReadPackage(bytes.NewReader(file), c.lim, nil)
+		if b, _ := errs.BoundOf(err); b.Key != c.key || b.Limit != c.limit || b.Value <= b.Limit {
+			t.Errorf("a package at %s: %v, bound %+v", c.key, err, b)
+		}
 	}
 }
 

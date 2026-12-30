@@ -481,7 +481,7 @@ export async function* downloadsPanelWalk(page: Page): AsyncGenerator<string> {
  * A failure as the panel's list answers it (R-CUR-036, Q-CUR-331): the queue's reader line of an administrator, the facts the tab
  * Downloads' sentence is made of, so the panel says what the tab says; the address is the format's preset upstream's.
  */
-function listFailure(cls: Failure['class'], code: string, file: string): Failure {
+function listFailure(cls: Failure['class'], code: string, file: string, bound: Failure['bound'] = { key: 'model_layers', limit: 10_000, value: 10_001 }): Failure {
   const host = file.startsWith('v3-flatcontainer/')
     ? 'https://api.nuget.org'
     : file.startsWith('org/')
@@ -500,7 +500,7 @@ function listFailure(cls: Failure['class'], code: string, file: string): Failure
     step: cls === 'bound' ? 'parse' : cls === 'integrity' ? 'verify' : connection ? 'connect' : 'status',
     code,
     retry: null,
-    bound: cls === 'bound' ? { key: 'model_layers', limit: 10_000, value: 10_001 } : null,
+    bound: cls === 'bound' ? bound : null,
     received: null,
     expected: null,
     trace: null,
@@ -530,10 +530,13 @@ export const downloadsExpected = [
 /**
  * The last finished downloads, each failure of another kind as the panel's row carries it (the queue's list form, Q-CUR-331): the
  * owner's model above Quader's layer bound, a 503 of npm's registry, a certificate the installation does not trust, a file whose digest
- * did not match, a connection reset and a tag the upstream does not have; one download that completed beside them. The rows of the queue
+ * did not match, a connection reset, a tag the upstream does not have, an archive past Quader's ratio and a layer above the repository's
+ * limit; one download that completed beside them. The rows of the queue
  * lead to their row on the tab Downloads (`?row=`).
  */
 function failedFinished(): Finished[] {
+  const iconsPackage = 'v3-flatcontainer/contoso.assets.icons/3.2.0/contoso.assets.icons.3.2.0.nupkg';
+  const modelLayer = `${OWNERS_IMAGE}/_blobs/${DIGEST.replace('7a1b', '8c9d')}`;
   const failed = (n: number, over: Partial<Finished>): Finished =>
     finished({ id: `0193d1b0-0000-7000-8000-0000000000f${n}`, outcome: 'failed', durationSeconds: 1.2, finishedAt: ago(30 + n * 40), ...over });
   return [
@@ -593,6 +596,25 @@ function failedFinished(): Finished[] {
       origin: 'client',
       failure: listFailure('upstream_not_found', 'not_found', 'library/postgres/_manifests/19-alpine'),
     }),
+    failed(8, {
+      repository: { project: 'dotnet', key: 'nuget-org', format: 'nuget' },
+      name: 'Contoso.Assets.Icons',
+      version: '3.2.0',
+      path: iconsPackage,
+      bytes: 1_310_720,
+      total: 1_310_720,
+      failure: listFailure('bound', 'upstream_package_mismatch', iconsPackage, { key: 'archive_ratio', limit: 100, value: 101, raisedBy: 'nobody', setting: null }),
+    }),
+    failed(9, {
+      repository: { project: 'upstream', key: 'docker-hub', format: 'oci' },
+      name: OWNERS_IMAGE,
+      version: '1.20.12',
+      path: modelLayer,
+      origin: 'client',
+      failure: listFailure('bound', 'upstream_item_too_large', modelLayer, {
+        key: 'repository_artifact_bytes', limit: 5_368_709_120, value: 7_516_192_768, raisedBy: 'repository', setting: 'limits.maxArtifactBytes',
+      }),
+    }),
     finished({
       id: '0193d1b0-0000-7000-8000-0000000000f7',
       name: 'lodash',
@@ -607,14 +629,14 @@ function failedFinished(): Finished[] {
   ];
 }
 
-/** The panel with nothing running and the last finished downloads, six of them failed, each saying why in a sentence (R-UI-299). */
+/** The panel with nothing running and the last finished downloads, eight of them failed, each saying why in a sentence (R-UI-299). */
 export async function* downloadsPanelFailedWalk(page: Page): AsyncGenerator<string> {
   await expect(button(page)).toBeVisible();
   await page.evaluate((key) => localStorage.removeItem(key), HIDDEN_KEY);
   await answer(page, { running: [], runningCount: 0, finished: failedFinished(), listStatus: 200 });
   await reload(page);
   await openPanel(page);
-  await expect(drawer(page).locator('[data-testid="upstream-downloads-why"]')).toHaveCount(6);
+  await expect(drawer(page).locator('[data-testid="upstream-downloads-why"]')).toHaveCount(8);
   yield '';
   const first = page.viewportSize();
   await wholeDrawer(page);

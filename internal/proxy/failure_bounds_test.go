@@ -1,0 +1,97 @@
+package proxy
+
+import (
+	"context"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/remotecuration"
+)
+
+// TestR_CUR_034_ALimitOnTheSizeOfAFileSaysWhoRaisesIt: the engine's limits on the size of one file end at the body, after an answer too,
+// and name the setting an operator raises. Unit, no data, milliseconds.
+func TestR_CUR_034_ALimitOnTheSizeOfAFileSaysWhoRaisesIt(t *testing.T) {
+	srv := serve(t, http.StatusOK, "application/octet-stream", "a file")
+	ctx := WithAttemptLog(context.Background())
+	if err := fetchRecorded(ctx, t, srv.URL+"/a.bin"); err != nil {
+		t.Fatal(err)
+	}
+	staged := func(pct int, r stagedRefusal) error {
+		return boundFetcher(boundEngine(t, 4*minPart, pct, partStager{part: minPart}), "ada", false).stagedRefused(ctx, &r).err
+	}
+	past := errs.E(errs.TooLarge, errs.CodeUploadTooLarge, "The upload is larger than its parts hold.")
+	for _, c := range []struct {
+		name    string
+		err     error
+		key     string
+		limit   int64
+		value   int64
+		setting string
+	}{
+		{"the spool", beyondSpool(&blob.BeyondSpoolError{Size: 300, Budget: 200}), "spool_bytes", 200, 300, "storage.spool.max_bytes"},
+		{"the spool, of unknown size", beyondSpool(&blob.BeyondSpoolError{Size: -1, Budget: 200}), "spool_bytes", 200, 201, "storage.spool.max_bytes"},
+		{
+			"the staged fills", staged(100, stagedRefusal{reason: stagedTooLarge, size: 5 * minPart, announced: true}), "staged_fill_bytes",
+			4 * minPart, 5 * minPart, "proxy.staged_fills.max_bytes",
+		},
+		{
+			"a caller's share of them", staged(50, stagedRefusal{reason: stagedTooLarge, size: 5 * minPart, announced: true}), "staged_fill_bytes",
+			2 * minPart, 5 * minPart, "proxy.staged_fills.max_caller_percent",
+		},
+		{
+			"the parts of a staged fill", boundFetcher(boundEngine(t, 4*minPart, 100, partStager{part: minPart}), "ada", false).stagedFailure(past),
+			"staged_fill_parts_bytes", stagedMaxParts * minPart, stagedMaxParts*minPart + 1, "storage.uploads.part_size",
+		},
+	} {
+		got := Describe(ctx, c.err)
+		if got.Class != remotecuration.ClassBound || got.Side != remotecuration.SideQuader || got.Step != remotecuration.StepBody ||
+			got.Recourse(false) != remotecuration.RetryRepeats {
+			t.Errorf("%s: class %s side %s step %s", c.name, got.Class, got.Side, got.Step)
+		}
+		want := remotecuration.FailureBound{Key: c.key, Limit: c.limit, Value: c.value, RaisedBy: errs.RaisedByOperator, Setting: c.setting}
+		if got.Bound == nil || *got.Bound != want {
+			t.Errorf("%s: %+v, want %+v", c.name, got.Bound, want)
+		}
+		if !strings.Contains(got.Detail, "An operator can raise the limit as "+c.setting+".") {
+			t.Errorf("%s: %q does not say who raises it", c.name, got.Detail)
+		}
+	}
+}
+
+// TestR_CUR_034_ARefusalOfContentIsMadeWhileQuaderReads: content_refused is Quader's refusal at the parse, with the answer it read.
+func TestR_CUR_034_ARefusalOfContentIsMadeWhileQuaderReads(t *testing.T) {
+	const body = "an archive"
+	srv := serve(t, http.StatusOK, "application/octet-stream", body)
+	ctx := WithAttemptLog(context.Background())
+	if err := fetchRecorded(ctx, t, srv.URL+"/a.tar.gz"); err != nil {
+		t.Fatal(err)
+	}
+	got := Describe(ctx, errRefusedContent)
+	if got.Class != remotecuration.ClassContentRefused || got.Step != remotecuration.StepParse || got.Status != http.StatusOK ||
+		got.Received != int64(len(body)) || got.Address != srv.URL+"/a.tar.gz" || got.Bound != nil {
+		t.Errorf("%+v", got)
+	}
+}
+
+// TestR_REPO_040_ARememberedRefusalKeepsItsBound: the answer of a refusal the replica remembers, for which nothing is asked, still names
+// the archive's bound, who raises it and the step. Unit, one file of the world, about 0.1 s.
+func TestR_REPO_040_ARememberedRefusalKeepsItsBound(t *testing.T) {
+	w := newRefusedWorld(t)
+	refusal := errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageMismatch, "The archive is not read.",
+		errs.WithCause(untrusted.TooLarge("the archive compresses by more than 100:1", untrusted.PastRatio(100, 1000, 1))))
+	rq := w.refusing(refusal)
+	if got, _ := w.ask(t, http.MethodGet, rq); got == nil {
+		t.Fatal("the file was served")
+	}
+	got, _ := w.ask(t, http.MethodGet, rq)
+	w.wantGets(t, 1, "two requests")
+	f := Describe(WithAttemptLog(context.Background()), got)
+	want := remotecuration.FailureBound{Key: "archive_ratio", Limit: 100, Value: 1000, RaisedBy: errs.RaisedByNobody}
+	if f.Class != remotecuration.ClassBound || f.Step != remotecuration.StepParse || f.Bound == nil || *f.Bound != want {
+		t.Errorf("%+v, bound %+v", f, f.Bound)
+	}
+}

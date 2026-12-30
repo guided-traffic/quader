@@ -62,7 +62,8 @@ func NewAr(r io.ReaderAt, size int64, _ Limits) (*ArReader, error) {
 	hdr := make([]byte, arHeaderBytes)
 	for off < size {
 		if len(a.members) == arMaxMembers {
-			return nil, errs.E(errs.TooLarge, errs.CodeTooLarge, fmt.Sprintf("The archive holds more than %d members.", arMaxMembers))
+			return nil, errs.E(errs.TooLarge, errs.CodeTooLarge, fmt.Sprintf("The archive holds more than %d members.", arMaxMembers),
+				errs.WithBound(errs.BoundArchiveEntries, arMaxMembers, arMaxMembers+1))
 		}
 		if size-off < arHeaderBytes {
 			return nil, arInvalid("a member header is cut off")

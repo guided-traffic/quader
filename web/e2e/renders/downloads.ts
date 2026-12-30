@@ -831,7 +831,13 @@ export async function* genericDownloadsWalk(p: Page): AsyncGenerator<string> {
       id: '0193a1b2-0000-7000-8000-0000000000f3',
       name: 'release-candidates/customer-portal/2026-12-11/portal-cli-4.2.0-rc.3-windows-amd64-signed-installer.msi',
       origin: 'client', state: 'failed', attempts: 1,
-      failure: failure({ class: 'content_refused', step: 'body', code: 'upstream_item_too_large', detail: 'The file is larger than the limit of this repository.' }),
+      failure: failure({
+        class: 'bound', step: 'body', code: 'upstream_item_too_large',
+        bound: { key: 'repository_artifact_bytes', limit: 1_073_741_824, value: 1_610_612_736, raisedBy: 'repository', setting: 'limits.maxArtifactBytes' },
+        detail:
+          'Quader does not take this: 1,610,612,736 bytes of a file the repository limits, more than the 1,073,741,824 it reads. ' +
+          "A Maintainer or Owner can raise the limit in the repository's settings (limits.maxArtifactBytes).",
+      }),
     }),
   ];
   await p.route(listUrl, (route) =>

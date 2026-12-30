@@ -264,10 +264,11 @@ func truncate(s string, n int) string {
 	return s
 }
 
-// tooLarge is the 502 of a document or a shard above its bound: nothing is stored, the stored copy stays.
-func tooLarge(what string, max int64) error {
+// tooLarge is the 502 of a document or a shard of size bytes, above its bound: nothing is stored, the stored copy stays.
+func tooLarge(what string, max, size int64) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
-		"The upstream's "+what+" is larger than "+strconv.FormatInt(max>>20, 10)+" MiB, the most a Conda remote reads.")
+		"The upstream's "+what+" is larger than "+strconv.FormatInt(max>>20, 10)+" MiB, the most a Conda remote reads.",
+		errs.WithBound(errs.BoundUpstreamDocumentBytes, max, size))
 }
 
 // AcceptResponse refuses a document or a shard that announces more than its bound before a byte is read; one of unknown length is held
@@ -279,13 +280,13 @@ func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
 	cp, ok := parsePath(p.Path)
 	switch {
 	case p.Path == FileTerms && resp.ContentLength > maxTermsBytes:
-		return tooLarge(FileTerms, maxTermsBytes)
+		return tooLarge(FileTerms, maxTermsBytes, resp.ContentLength)
 	case !ok, cp.kind == kindFile:
 		return nil
 	case cp.kind == kindShard && resp.ContentLength > maxShardBytes:
-		return tooLarge("shard", maxShardBytes)
+		return tooLarge("shard", maxShardBytes, resp.ContentLength)
 	case resp.ContentLength > MaxDocumentBytes:
-		return tooLarge(pathBase(p.Path), MaxDocumentBytes)
+		return tooLarge(pathBase(p.Path), MaxDocumentBytes, resp.ContentLength)
 	}
 	return nil
 }
@@ -351,7 +352,7 @@ func invalidUpstream(what string, err error) error {
 // readStoredIndex reads a shard index as the upstream sent it, within shardLimits: 502 for one conda does not read.
 func readStoredIndex(r io.Reader, size int64) (repodata.ShardIndex, error) {
 	if size > MaxDocumentBytes {
-		return repodata.ShardIndex{}, tooLarge("shard index", MaxDocumentBytes)
+		return repodata.ShardIndex{}, tooLarge("shard index", MaxDocumentBytes, size)
 	}
 	b, err := io.ReadAll(io.LimitReader(r, size))
 	if err != nil {
@@ -408,7 +409,7 @@ func classicReader(r io.Reader, zst bool) (io.Reader, func(), error) {
 // checkTerms holds terms.json to a JSON object within its bound.
 func checkTerms(body io.ReaderAt, size int64) error {
 	if size > maxTermsBytes {
-		return tooLarge(FileTerms, maxTermsBytes)
+		return tooLarge(FileTerms, maxTermsBytes, size)
 	}
 	b := make([]byte, size)
 	if _, err := body.ReadAt(b, 0); err != nil && err != io.EOF {
@@ -684,7 +685,7 @@ func (f *Format) shardBytes(ctx context.Context, rq *formats.Request, subdir str
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The shard of "+name+" could not be read ("+strconv.Itoa(c.status)+").")
 	}
 	if c.over {
-		return nil, tooLarge("shard of "+name, maxShardBytes)
+		return nil, tooLarge("shard of "+name, maxShardBytes, maxShardBytes+1)
 	}
 	return c.body, nil
 }
@@ -696,7 +697,7 @@ func readBounded(r io.Reader, max int64, what string) ([]byte, error) {
 		return nil, err
 	}
 	if int64(len(b)) > max {
-		return nil, tooLarge(what, max)
+		return nil, tooLarge(what, max, int64(len(b)))
 	}
 	return b, nil
 }

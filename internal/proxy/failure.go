@@ -246,17 +246,18 @@ func describe(ctx context.Context, err error) remotecuration.Failure {
 	case bounded:
 		// Quader's own bound refused what the upstream sent, whatever code a format's wrapper gave it (R-CUR-034): the wrapper's words
 		// are the client's and are not repeated.
-		f.Class, f.Bound = remotecuration.ClassBound, &remotecuration.FailureBound{Key: b.Key.String(), Limit: b.Limit, Value: b.Value}
-		switch {
-		case b.Key == errs.BoundUpstreamHeadBytes:
-			f.Step = remotecuration.StepRequest // the request got no answer: one seen before is another request's
-		case !seen || !last.Success():
-			f.Step = remotecuration.StepBody
-		default:
-			if !exchanged {
-				f.Step = remotecuration.StepParse // counted in a document the format read
-			}
+		raised := b.Raised()
+		f.Class, f.Bound = remotecuration.ClassBound, &remotecuration.FailureBound{
+			Key: b.Key.String(), Limit: b.Limit, Value: b.Value, RaisedBy: raised.By, Setting: raised.Setting,
+		}
+		if !exchanged {
+			f.Step = boundStep(b.Key, seen && last.Success())
+		}
+		if seen && last.Success() && b.Key != errs.BoundUpstreamHeadBytes {
 			answerFacts(&f, last)
+		}
+		if b.Entry != "" { // the upstream's word: in the detail alone, never in the plain sentence nor in the bound
+			engine = remotecuration.AtEntry(observability.Scrub(b.Entry))
 		}
 	case ok && errors.Is(err, untrusted.ErrThroughLink):
 		// Quader's own refusal of an archive (architecture.md Q-ARCH-1597), whatever code the format's answer gave it: the failure has the
@@ -286,6 +287,21 @@ func describe(ctx context.Context, err error) remotecuration.Failure {
 	return f
 }
 
+// boundStep is the step of a refusal at a bound that no exchange names. answered says that the attempt's last answer was a success.
+func boundStep(key errs.BoundKey, answered bool) remotecuration.FailureStep {
+	switch key {
+	case errs.BoundUpstreamHeadBytes:
+		return remotecuration.StepRequest // the request got no answer: one seen before is another request's
+	case errs.BoundRepositoryArtifactBytes, errs.BoundInstallationArtifactBytes, errs.BoundSpoolBytes, errs.BoundStagedFillBytes,
+		errs.BoundStagedFillPartsBytes, errs.BoundRoleArchiveBytes:
+		return remotecuration.StepBody // the size of the file, whoever reads it
+	}
+	if answered || key.OfArchive() { // an archive's also of a refusal the replica remembers and answers without asking (Q-REPO-744)
+		return remotecuration.StepParse // counted in what the format read
+	}
+	return remotecuration.StepBody
+}
+
 // byCode gives f the class and the step of its error's code, and where the code or the class rests on the attempt's last answer, that
 // answer's facts.
 func byCode(f *remotecuration.Failure, ee *errs.Error, exchanged bool, last Answer, seen bool) {
@@ -299,7 +315,7 @@ func byCode(f *remotecuration.Failure, ee *errs.Error, exchanged bool, last Answ
 		f.Class, f.Step = remotecuration.ClassUpstreamInvalid, remotecuration.StepParse
 		answerFacts(f, last)
 		refusedExcerpt(f, last)
-	case ee.Code == errs.CodeUpstreamBodyShort && seen:
+	case ee.Code == errs.CodeUpstreamBodyShort && seen, ee.Code == errs.CodeContentRefused && seen && last.Success():
 		answerFacts(f, last)
 	case f.Class == remotecuration.ClassUpstreamInvalid && !exchanged && seen && last.Success():
 		// A format's own code of a document it refused (npm_invalid_upstream_document): the answer it refused (R-CUR-035).
@@ -492,7 +508,7 @@ func codeRows() map[string]codeRow {
 		errs.CodeTerraformUpstreamUnverified: {class: remotecuration.ClassIntegrity, step: remotecuration.StepVerify},
 
 		errs.CodeUpstreamContentTypeBlocked:   {class: remotecuration.ClassContentRefused, step: remotecuration.StepVerify},
-		errs.CodeContentRefused:               {class: remotecuration.ClassContentRefused, step: remotecuration.StepVerify},
+		errs.CodeContentRefused:               {class: remotecuration.ClassContentRefused, step: remotecuration.StepParse},
 		errs.CodeTerraformModuleSourceRefused: {class: remotecuration.ClassContentRefused, step: remotecuration.StepVerify},
 
 		errs.CodeVulnerabilityBlocked:     {class: remotecuration.ClassGateRefused, step: remotecuration.StepGate, fixed: true},

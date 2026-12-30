@@ -103,10 +103,11 @@ func badAnswer(d document, why string) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's answer about "+d.l.ref.String()+" is not one of a Conan remote: "+why+".")
 }
 
-// answerTooLarge is the 502 of an upstream's JSON answer above the bound.
-func answerTooLarge() error {
+// answerTooLarge is the 502 of an upstream's JSON answer of size bytes, above the bound.
+func answerTooLarge(size int64) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
-		"The upstream's answer is larger than "+strconv.Itoa(maxAnswerBytes>>20)+" MiB, the most a Conan remote reads.")
+		"The upstream's answer is larger than "+strconv.Itoa(maxAnswerBytes>>20)+" MiB, the most a Conan remote reads.",
+		errs.WithBound(errs.BoundUpstreamDocumentBytes, maxAnswerBytes, size))
 }
 
 // readAnswer reads an upstream's JSON answer within the bounds. A revision, a package ID or a file name of another form than Conan's is
@@ -135,7 +136,7 @@ func readAnswer(d document, body []byte) (docAnswer, error) {
 
 func unmarshalAnswer(d document, body []byte, v any) error {
 	if len(body) > maxAnswerBytes {
-		return answerTooLarge()
+		return answerTooLarge(int64(len(body)))
 	}
 	lim := untrusted.DefaultLimits()
 	lim.DocumentBytes = maxAnswerBytes

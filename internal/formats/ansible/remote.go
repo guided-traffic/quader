@@ -50,15 +50,17 @@ func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
 	}
 	limit := roleArchiveLimit()
 	if resp.ContentLength > limit {
-		return roleArchiveTooLarge(limit)
+		return roleArchiveTooLarge(limit, resp.ContentLength)
 	}
 	resp.Body = &limitedBody{rc: resp.Body, left: limit, limit: limit}
 	return nil
 }
 
-func roleArchiveTooLarge(limit int64) error {
+// roleArchiveTooLarge is the refusal of a role's archive of size bytes, or of at least that many.
+func roleArchiveTooLarge(limit, size int64) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
-		"The role archive is larger than ansible.role_archive_max_bytes ("+strconv.FormatInt(limit, 10)+" bytes).")
+		"The role archive is larger than ansible.role_archive_max_bytes ("+strconv.FormatInt(limit, 10)+" bytes).",
+		errs.WithBound(errs.BoundRoleArchiveBytes, limit, size))
 }
 
 // limitedBody fails a read that goes past the limit with the error of an item that is too large.
@@ -74,7 +76,7 @@ func (b *limitedBody) Read(p []byte) (int, error) {
 		var one [1]byte
 		n, err := b.rc.Read(one[:])
 		if n > 0 {
-			return 0, roleArchiveTooLarge(b.limit)
+			return 0, roleArchiveTooLarge(b.limit, b.limit+1)
 		}
 		return 0, err
 	}
@@ -145,7 +147,8 @@ func (a remoteAdapter) PrepareFill(_ context.Context, rc formats.RemoteContext, 
 		if t.kind == kindDocs {
 			cause = galaxydoc.ErrDocsTooLarge
 		}
-		return formats.Prepared{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream document is larger than the limit of documents held in memory.", errs.WithCause(cause))
+		return formats.Prepared{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream document is larger than the limit of documents held in memory.",
+			errs.WithBound(errs.BoundUpstreamDocumentBytes, MaxDocumentBytes, size), errs.WithCause(cause))
 	}
 	doc, err := io.ReadAll(io.NewSectionReader(body, 0, size))
 	if err != nil {

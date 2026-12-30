@@ -217,16 +217,16 @@ func VulnPageNarrowed(doc []byte, max int64, m *workmem.Meter, narrow func(ids [
 	}
 	out.WriteByte('}')
 	if int64(out.Len()) > max {
-		return nil, narrowedTooLarge(max)
+		return nil, narrowedTooLarge(max, int64(out.Len()))
 	}
 	return out.Bytes(), nil
 }
 
-// narrowedTooLarge is the refusal of a page made of more than max bytes, the format's own bound.
-func narrowedTooLarge(max int64) error {
+// narrowedTooLarge is the refusal of a page made of size bytes or more, past max, the format's own bound.
+func narrowedTooLarge(max, size int64) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
 		"The upstream's vulnerability page, with an entry for each copied version of a claimed name, is larger than Quader's limit of documents held in memory ("+
-			strconv.FormatInt(max>>20, 10)+" MiB), which no setting raises.")
+			strconv.FormatInt(max>>20, 10)+" MiB), which no setting raises.", errs.WithBound(errs.BoundUpstreamDocumentBytes, max, size))
 }
 
 // writeEdited writes the list an edit makes of a package's into a page of at most max bytes; keep is false for a package the page leaves out.
@@ -237,8 +237,8 @@ func writeEdited(out *bytes.Buffer, max int64, list json.RawMessage, edit VulnLi
 	added := 0
 	out.WriteByte('[')
 	keep, err = edit(list, func(entry []byte) error {
-		if int64(out.Len()+len(entry)) > max {
-			return narrowedTooLarge(max)
+		if size := int64(out.Len() + len(entry)); size > max {
+			return narrowedTooLarge(max, size)
 		}
 		if err := m.Add(pageCopies*int64(len(entry)) + entryBytes); err != nil {
 			return err

@@ -2807,7 +2807,9 @@ Decided by the owner on 2026-12-20, after a model's download failed on Quader's 
 - **A bound is Quader's.** A bound Quader sets (the layers of a model, a document's or a file's size, the entries of a page, a download's
   time) carries `bound` `{"key", "limit", "value"}` from where it is decided, through every wrapper of a format: class `bound`, side
   `quader`. `key` is one of a closed list, one key per distinct bound (`errs.BoundKey`, the OpenAPI enum `RemoteDownloadBoundKey`), which
-  the screen words in its language ([Q-CUR-330](#q-cur-330--a-bound-is-named-by-a-key-of-a-closed-list-and-worded-by-the-screen)). What a client of the format reads is unchanged (an Ollama client still reads `MANIFEST_INVALID` where the protocol says so).
+  the screen words in its language ([Q-CUR-330](#q-cur-330--a-bound-is-named-by-a-key-of-a-closed-list-and-worded-by-the-screen)). The bound also says who raises it,
+  `raisedBy` (`nobody`, `operator`, `repository`, or null where a key does not say), and the setting that does, `setting`. A remedy is named
+  only where the bound says so ([Q-CUR-27530](#q-cur-27530--a-failed-download-names-a-remedy-only-where-its-bound-says-who-raises-it)). What a client of the format reads is unchanged (an Ollama client still reads `MANIFEST_INVALID` where the protocol says so).
   A document above its size limit names whose limit it was, and a head above 256 KiB is a bound at the step `request`
   ([Q-REPO-742](repositories-and-proxy.md#q-repo-742--the-smallest-document-limit-applies-and-an-artifacts-stays-the-repositorys),
   [Q-ARCH-1594](architecture.md#q-arch-1594--the-head-of-an-answer-is-read-up-to-256-kib)).
@@ -2833,6 +2835,7 @@ Decided by the owner on 2026-12-20, after a model's download failed on Quader's 
   | `deb_release_invalid` | `upstream_error`, retried | `upstream_invalid` (`bound` where it names one), not retried |
   | `deb_index_mismatch`, `terraform_upstream_unverified` | `upstream_error`, retried | `integrity`, not retried |
   | `terraform_module_source_refused` | `upstream_error`, retried | `content_refused`, not retried |
+  | `content_refused` | step `verify` | step `parse` |
   | `quota_exceeded` | `storage`, retried | `storage`, not retried |
   | `download_timeout` | `bound`, never retried | `bound`, retried while each attempt stores something |
 
@@ -2846,7 +2849,7 @@ Decided by the owner on 2026-12-20, after a model's download failed on Quader's 
   more than the 10,000 it reads. Another attempt ends the same." It never says "the upstream answered with an error" of a refusal of
   Quader's.
 
-Status: built in part by DL-WHY-1 on 2026-12-21: the classes `upstream_invalid` and `configuration`, the step `parse`, the members `side`, `retry`, `bound`, `received` and `expected`, the engine's record of each answer of an attempt ([attemptlog.go](../../internal/proxy/attemptlog.go)), `errs.WithBound` found through the cause chain, `upstream_body_short`, every row of the table but the formats' bounds, the census of the codes (36 on 2026-12-21), the retry decision of a run and of a bulk's expansion, Quader's sentence by side. An answer a format refused while it was read (no success read whole) takes the class of its status; a rate-limit answer that is no limit of the queue (a client's pre-emption) is retried with `may_pass`, as R-CUR-011 had it. The formats' bounds and wrappers built by DL-WHY-4 on 2026-12-21: Ollama (a model's layers, a list's children, a manifest's bytes, the cause kept through `manifestRefused`), OCI (a manifest's descriptors and bytes, a document's bytes, a tags list's entries, a token's bytes, an index a mirror takes), Debian (a release document's bytes), Go (a `go.mod`'s and a module zip's bytes, the cause kept in `refusal`), PyPI (a provenance's bytes), generic (a name's bytes and redirects), Ansible (a role document held for the rewrite), Terraform (the lines of a SHA256SUMS, its signature's bytes, the cause kept in `archiveError` and `docsError`) Helm (an `index.yaml`'s bytes and versions), VS Code extensions (a JSON document's, a `.sha256`'s and a key's bytes, a `.vsix`'s two members, a `.sigzip`'s members, an extension's pages past 5,000 versions and platforms, the cause kept through `upstreamMismatch` and `signatureInvalid`) and, at its landing, CRAN (an index's bytes, entries, field names and cells, a document's bytes, an `archive.rds`'s bytes, items and depth, the cause kept through `archiveRefused`) and the Hex package tarball's reader (the tarball's bytes, its members' declared and own bytes, a term's levels in `metadata.config`, the bytes, entries, entry names and ratio of `contents.tar.gz`); each value is the count where it is known, else where the reader stopped ([Q-CUR-317](#q-cur-317--a-bounds-value-is-the-count-where-it-is-known-and-where-the-reader-stopped-where-it-is-not)). Kit check 28 holds that other bytes of a fetched file are refused as `integrity` ([Q-ARCH-1450](architecture.md#q-arch-1450--kit-check-28-holds-a-refusal-of-other-bytes-to-the-class-integrity)). Not marked, by reason: conda's merge bounds, which no download reads (an index build and a virtual listing); a bound of a client's upload (Hex's and VS Code extensions' publishes mark theirs, with keys of the same list); a code that is already class `bound` (`item_too_large`, `catalogue_answer_too_large`); and the shared readers' bounds of `internal/formats/untrusted` on an archive, a nesting depth and a byte count, which stay `upstream_invalid` ([H-4538](#h-4538--a-bound-of-the-shared-readers-carries-no-mark)); their counts of a document's lines, of a JSON document's values and of a list's entries carry `upstream_document_lines`, `upstream_document_values` and `upstream_list_entries` since 2026-12-23, and so do Conan's manifest and CRAN's checksum lists, a PyPI page's files, a Terraform version list's versions and the values of an Ansible role document; the size of a PyPI page and of a Terraform document carries `upstream_document_bytes`. Since DL-WHY-9 (2026-12-21) a bound carries a key of [bounds.go](../../internal/errs/bounds.go) in place of its English words (42 keys; [Q-CUR-330](#q-cur-330--a-bound-is-named-by-a-key-of-a-closed-list-and-worded-by-the-screen)).
+Status: built in part by DL-WHY-1 on 2026-12-21: the classes `upstream_invalid` and `configuration`, the step `parse`, the members `side`, `retry`, `bound`, `received` and `expected`, the engine's record of each answer of an attempt ([attemptlog.go](../../internal/proxy/attemptlog.go)), `errs.WithBound` found through the cause chain, `upstream_body_short`, every row of the table but the formats' bounds, the census of the codes (36 on 2026-12-21), the retry decision of a run and of a bulk's expansion, Quader's sentence by side. An answer a format refused while it was read (no success read whole) takes the class of its status; a rate-limit answer that is no limit of the queue (a client's pre-emption) is retried with `may_pass`, as R-CUR-011 had it. The formats' bounds and wrappers built by DL-WHY-4 on 2026-12-21: Ollama (a model's layers, a list's children, a manifest's bytes, the cause kept through `manifestRefused`), OCI (a manifest's descriptors and bytes, a document's bytes, a tags list's entries, a token's bytes, an index a mirror takes), Debian (a release document's bytes), Go (a `go.mod`'s and a module zip's bytes, the cause kept in `refusal`), PyPI (a provenance's bytes), generic (a name's bytes and redirects), Ansible (a role document held for the rewrite), Terraform (the lines of a SHA256SUMS, its signature's bytes, the cause kept in `archiveError` and `docsError`) Helm (an `index.yaml`'s bytes and versions), VS Code extensions (a JSON document's, a `.sha256`'s and a key's bytes, a `.vsix`'s two members, a `.sigzip`'s members, an extension's pages past 5,000 versions and platforms, the cause kept through `upstreamMismatch` and `signatureInvalid`) and, at its landing, CRAN (an index's bytes, entries, field names and cells, a document's bytes, an `archive.rds`'s bytes, items and depth, the cause kept through `archiveRefused`) and the Hex package tarball's reader (the tarball's bytes, its members' declared and own bytes, a term's levels in `metadata.config`, the bytes, entries, entry names and ratio of `contents.tar.gz`); each value is the count where it is known, else where the reader stopped ([Q-CUR-317](#q-cur-317--a-bounds-value-is-the-count-where-it-is-known-and-where-the-reader-stopped-where-it-is-not)). Kit check 28 holds that other bytes of a fetched file are refused as `integrity` ([Q-ARCH-1450](architecture.md#q-arch-1450--kit-check-28-holds-a-refusal-of-other-bytes-to-the-class-integrity)). Not marked, by reason: conda's merge bounds, which no download reads (an index build and a virtual listing); a bound of a client's upload (Hex's and VS Code extensions' publishes mark theirs, with keys of the same list); a code that is already class `bound` (`item_too_large`, `catalogue_answer_too_large`); and the shared readers' bounds of `internal/formats/untrusted` on a document's nesting depth and byte count, which stay `upstream_invalid` ([H-4538](#h-4538--a-bound-of-the-shared-document-readers-carries-no-mark)); their counts of a document's lines, of a JSON document's values and of a list's entries carry `upstream_document_lines`, `upstream_document_values` and `upstream_list_entries` since 2026-12-23, and so do Conan's manifest and CRAN's checksum lists, a PyPI page's files, a Terraform version list's versions and the values of an Ansible role document; the size of a PyPI page and of a Terraform document carries `upstream_document_bytes`. Since DL-WHY-9 (2026-12-21) a bound carries a key of [bounds.go](../../internal/errs/bounds.go) in place of its English words (42 keys; [Q-CUR-330](#q-cur-330--a-bound-is-named-by-a-key-of-a-closed-list-and-worded-by-the-screen)). Since SRF-BOUNDSENTENCE-1 (2026-12-30) every bound of an archive's reader, the limits on a file's size and every raise of `upstream_item_too_large` carry one, and a key says who raises it ([Q-CUR-27530](#q-cur-27530--a-failed-download-names-a-remedy-only-where-its-bound-says-who-raises-it)).
 
 Acceptance criteria:
 
@@ -4500,7 +4503,7 @@ an opened bulk, as the list's dash. The codes and their sentences:
 | `oci_digest_invalid` | The content does not match its digest, so it was not stored. | Der Inhalt passt nicht zu seinem Digest; er wurde nicht gespeichert. |
 | `oci_size_invalid` | The image exceeds a size limit of this installation, so it was not stored. | Das Image überschreitet eine Größengrenze dieser Installation; es wurde nicht gespeichert. |
 | `upstream_content_type_blocked` | The upstream answered with a page in place of the file, usually an error page or the sign-in page of a network, so nothing was stored. | Der Upstream hat statt der Datei mit einer Seite geantwortet, meist einer Fehlerseite oder der Anmeldeseite eines Netzes; es wurde nichts gespeichert. |
-| `upstream_item_too_large`, `payload_too_large`, `npm_too_large` | The file is larger than the repository's limit allows, so it was not stored. A Maintainer or Owner can raise the limit in the repository's settings. | Die Datei ist größer, als die Grenze des Repositorys erlaubt; sie wurde nicht gespeichert. Ein Maintainer oder Eigentümer kann die Grenze in den Einstellungen des Repositorys anheben. |
+| `upstream_item_too_large`, `payload_too_large`, `npm_too_large`, without a bound (with one: [Q-CUR-27530](#q-cur-27530--a-failed-download-names-a-remedy-only-where-its-bound-says-who-raises-it)) | A limit of Quader's own refused what the upstream sent, so it was not stored. The technical details name the limit. | Eine eigene Grenze von Quader hat abgelehnt, was der Upstream gesendet hat; es wurde nicht gespeichert. Die technischen Details nennen die Grenze. |
 | `download_timeout` | The download took longer than its time limit. What it stored stays, and the next attempt goes on from there. | Der Download hat länger gedauert, als seine Zeitgrenze erlaubt. Was er gespeichert hat, bleibt, und der nächste Versuch macht dort weiter. |
 | `vulnerability_blocked` | A vulnerability finding blocks this version in this repository, so it was not fetched. | Ein Schwachstellenbefund sperrt diese Version in diesem Repository; sie wurde nicht geladen. |
 | `vulnerability_data_missing` | The vulnerability data of this ecosystem is not complete and the repository blocks what it cannot check, so the version was not fetched. | Die Schwachstellendaten dieses Ökosystems sind nicht vollständig, und das Repository sperrt, was es nicht prüfen kann; die Version wurde nicht geladen. |
@@ -7546,6 +7549,57 @@ Code: `AdmitsThrough` of [virtual.go](../../internal/repository/virtual.go), `ke
 merged list or a search of its own and `TestR_REPO_005_ARoleTheVirtualRepositorysPatternsRefuseIsNeitherListedNorServed` (unit), the last
 subtest of the area `cranvirtual` (integration).
 
+### Q-CUR-27530 · A failed download names a remedy only where its bound says who raises it
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-BOUNDSENTENCE-1), selected from the options below; it stands until
+the owner objects.
+
+Context: every refusal with the code `upstream_item_too_large` read "A Maintainer or Owner can raise the limit in the repository's
+settings". That holds for the repository's limit on a file alone. The bounds of an archive's reader carried no mark, so a screen could not
+name them, and a format whose answer has another code reads as the upstream's failure.
+
+*How the screen learns that a reader's bound was crossed*
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The bound's mark, set once in the shared readers and found through every wrapper (chosen)** | R-CUR-034's own rule; a format that uses the shared readers is right without doing anything; no code a client reads changes | A key in four places each |
+| (b) A code of its own for a reader's bound | One code, one sentence | A second mechanism for the same; every format with another code has to change it; no numbers |
+| (c) A second sentence, picked from the words of `detail` | The web app alone | Breaks without a failing build (Q-CUR-330); class, side and step stay wrong |
+
+*When a remedy is named*
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Only where the bound says who raises it (chosen)** | A place nobody marked says too little, never something false | The limit on a file needs keys of its own |
+| (b) The code's sentence stays the file limit's, and a census keeps every other raise marked | Q-REPO-742 stays as it was | A wrapper passes on whatever bound its reader met, which no census sees |
+| (c) No remedy at all | Never false | R-UI-299 asks for what helps |
+
+*What the sentence says where nobody raises the limit*
+
+| Option | For | Against |
+|---|---|---|
+| **(a) "No setting raises this limit." (chosen)** | True, and ends the search through the settings | Names nobody to turn to |
+| (b) Beside it, whom to report the package to | A next step | The owner has set no support channel for an installation's users |
+| (c) Nothing | Shortest | The reader looks for a setting that does not exist |
+
+*How who raises a bound reaches the screen*
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Two members of `bound`, from the key's entry or the mark (chosen)** | One place for the server's sentence, a script and the screen; a mark can differ from its key | Two members more |
+| (b) A table in the screen | No change of the API | The same said twice; a key cannot differ by format |
+
+**Choice:** (a) in each. `errs.BoundKey` holds who raises the bound and the setting; a format whose archive limit is a setting says so at its
+mark (NuGet; its ratio and its `.nuspec` only where the operator lowered them, since their defaults are their maximum). The shared readers,
+NuGet's and Alpine's mark every bound; the ratio's value is where the reader stopped, so a sentence says "more than". The entry a reader stood at
+is the upstream's word: it stands in `detail` alone, and a reader without the upstream's words gets the sentence without it
+([Q-CUR-268](#q-cur-268--what-an-upstream-wrote-into-a-failure-is-shown-to-who-manages-the-repository-or-started-the-row)). A reader's refusal is at the step `parse`, also
+one that the replica remembers; the size of a file is refused at `body`. A bound or an unreadable document after a 2xx ends an upstream's
+rate limit, as [Q-CUR-172](#q-cur-172--the-limits-time-is-the-upstreams-else-the-queues-back-off-then-one-row-asks-first) words it, and Quader's refusal is remembered at once (R-REPO-040). **Applied in the spec:** R-CUR-034, H-4538;
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-040, Q-REPO-742; [api-and-ui.md](api-and-ui.md) R-UI-299. Tested by
+`TestR_CUR_034_AnArchivePastTheRatioIsQuadersRefusalInEveryFormat`, `TestR_CUR_034_ALimitOnTheSizeOfAFileSaysWhoRaisesIt`,
+`TestR_CUR_034_EveryBoundOfAnArchiveIsMarked`, `TestR_CUR_034_EveryBoundNamesAKeyOfTheList` (unit) and `download-words.spec.ts`.
+
 ## What this does not cover
 
 - [H-1720](../security/remote-curation.md#h-1720--a-search-tells-the-upstreams-operator-what-people-look-for) to
@@ -7619,13 +7673,14 @@ Component: the Ansible Galaxy catalogue (R-CUR-028). Subject: the catalogue's bu
 serves the README of a version only inside its `docs-blob/`, which carries the documentation of every plugin (210 KiB for osism.sonic
 2.0.1, several MiB for the largest collections); it is read whole up to its 16 MiB bound, and only the README is kept.
 
-### H-4538 · A bound of the shared readers carries no mark
+### H-4538 · A bound of the shared document readers carries no mark
 
-Component: the classification of R-CUR-034 (Q-CUR-311). Subject: a row of a remote whose format reads an upstream's document or archive
-through `internal/formats/untrusted` (the nesting depth, a MessagePack document's values, archive entries and the compression ratio,
-`ReadAll`), among them Ollama's manifest past 32 levels and a Go module zip past its entries; and Ollama's manifest past 100,000 JSON
-values, whose reader drops the mark the shared one sets. Live. Those bounds raise `payload_too_large` without
-`errs.WithBound`: where it reaches the queue as it is, the class is `bound` but the failure carries no name, limit or value; where a format
-wraps it under an unspecific code (Ollama's `manifestRefused`), a success that meets one is `upstream_invalid`, side `upstream`: not
-retried, but the sentence names the upstream for a bound of Quader's. What makes it real: an upstream document larger in values or entries than the shared reader's
-default, which the format's own bounds do not reach first. What closes it: the mark set once in `untrusted`, with the count it stopped at.
+Component: the classification of R-CUR-034 (Q-CUR-311). Subject: a row of a remote whose format reads an upstream's document through
+`internal/formats/untrusted` (the nesting depth, a MessagePack document's values, `ReadAll`, a compression's window), among them Ollama's
+manifest past 32 levels, and past 100,000 JSON values, whose reader drops the mark the shared one sets; and an Alpine index past its
+bytes. Live. Those bounds raise `payload_too_large` without `errs.WithBound`: where it reaches the queue as it is, the class is `bound` but
+the failure carries no name, limit or value, and the screen says that a limit of Quader's refused it, without which; where a format wraps it
+under an unspecific code (Ollama's `manifestRefused`), a success that meets one is `upstream_invalid`, side `upstream`: not retried, but the
+sentence names the upstream for a bound of Quader's. What makes it real: an upstream document larger in values or levels than the shared
+reader's default, which the format's own bounds do not reach first. What closes it: the mark set once in `untrusted`, with the count it
+stopped at.

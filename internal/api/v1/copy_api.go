@@ -167,7 +167,14 @@ func copyFetchRep(f *items.CopyFetchFailure) *gen.CopyFetchFailure {
 		out.RetryAfter = &f.RetryAfter
 	}
 	if f.Bound != nil {
-		out.Bound = &gen.RemoteDownloadBound{Key: gen.RemoteDownloadBoundKey(f.Bound.Key), Limit: f.Bound.Limit, Value: f.Bound.Value}
+		out.Bound = &gen.RemoteDownloadBound{
+			Key: gen.RemoteDownloadBoundKey(f.Bound.Key), Limit: f.Bound.Limit, Value: f.Bound.Value,
+			Setting: optString(f.Bound.Setting),
+		}
+		if f.Bound.RaisedBy != "" {
+			by := gen.RemoteDownloadBoundRaisedBy(f.Bound.RaisedBy)
+			out.Bound.RaisedBy = &by
+		}
 	}
 	return out
 }

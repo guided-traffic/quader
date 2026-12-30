@@ -22,7 +22,7 @@ import {
   stateText,
 } from '../../../shared/ui/connection-test-words';
 import { StageFact, StageRow } from '../../../shared/ui/stages';
-import { ValueText, plainText, valueText } from '../../../shared/value-list';
+import { ValueText, joinValueTexts, plainText, valueText } from '../../../shared/value-list';
 import { formatSize } from '../../packages/format-size';
 import { restartText, resumeText } from '../../../shared/upstream-downloads/resume-words';
 
@@ -310,9 +310,22 @@ const boundWordsTable = (): Readonly<Record<RemoteDownloadBoundKey, string>> => 
   upstream_head_bytes: $localize`:@@downloads.bound.upstream-head-bytes:bytes of the head of an upstream's answer`,
   repository_document_bytes: $localize`:@@downloads.bound.repository-document-bytes:bytes of a document the repository limits`,
   installation_document_bytes: $localize`:@@downloads.bound.installation-document-bytes:bytes of a document this installation limits`,
+  repository_artifact_bytes: $localize`:@@downloads.bound.repository-artifact-bytes:size of a file the repository allows`,
+  installation_artifact_bytes: $localize`:@@downloads.bound.installation-artifact-bytes:size of a file this installation allows`,
+  spool_bytes: $localize`:@@downloads.bound.spool-bytes:size of a file in the space for downloads in progress`,
+  staged_fill_bytes: $localize`:@@downloads.bound.staged-fill-bytes:size of one large download`,
+  staged_fill_parts_bytes: $localize`:@@downloads.bound.staged-fill-parts-bytes:size of one large download in parts`,
+  archive_entries: $localize`:@@downloads.bound.archive-entries:entries of an archive`,
+  archive_unpacked_bytes: $localize`:@@downloads.bound.archive-unpacked-bytes:unpacked size of an archive`,
+  archive_read_bytes: $localize`:@@downloads.bound.archive-read-bytes:size of the files read from an archive`,
+  archive_entry_bytes: $localize`:@@downloads.bound.archive-entry-bytes:size of a file read from an archive`,
+  archive_name_bytes: $localize`:@@downloads.bound.archive-name-bytes:length of the entry names of an archive`,
+  archive_link_bytes: $localize`:@@downloads.bound.archive-link-bytes:length of the names an archive's links lead through`,
+  archive_ratio: $localize`:@@downloads.bound.archive-ratio:how many times its packed size an archive, or one file in it, unpacks to`,
   path_name_bytes: $localize`:@@downloads.bound.path-name-bytes:bytes of the upstream's name of a path`,
   path_redirects: $localize`:@@downloads.bound.path-redirects:paths of the upstream one path is redirected through`,
   role_document_bytes: $localize`:@@downloads.bound.role-document-bytes:bytes of a role document held for the rewrite`,
+  role_archive_bytes: $localize`:@@downloads.bound.role-archive-bytes:size of a role's archive`,
   sha256sums_lines: $localize`:@@downloads.bound.sha256sums-lines:lines of a SHA256SUMS`,
   sha256sums_signature_bytes: $localize`:@@downloads.bound.sha256sums-signature-bytes:bytes of a signature over SHA256SUMS`,
   helm_index_bytes: $localize`:@@downloads.bound.helm-index-bytes:bytes of an index.yaml`,
@@ -366,28 +379,125 @@ export function boundWords(key: string): string | null {
 /** Every key the screen has words for, in the API's order. */
 export const BOUND_KEYS = Object.keys(boundWordsTable()) as readonly RemoteDownloadBoundKey[];
 
+/** Whether a bound counts bytes, which read as a size and never as a count (R-UI-300). */
+const countsBytes = (key: string): boolean => key.endsWith('_bytes');
+
+/** A bound's limit as a person reads it: bytes as a size, else the count. */
+function limitText(b: Pick<RemoteDownloadBound, 'key' | 'limit'>): string {
+  return countsBytes(b.key) ? formatSize(b.limit) : formatCount(b.limit);
+}
+
 /**
- * Quader's own bound refused what the upstream sent (R-CUR-034): never the upstream's failure. "Quader refused what the upstream sent:
- * 10,001 layers of a model's manifest, more than Quader's limit of 10,000." A key the screen has no words for says the numbers without
- * the bound's name. A document above a limit someone can raise names whose limit it is and who raises it (R-REPO-040, Q-REPO-742).
+ * What the answer had, as a person reads it. The reader of an archive stops where it crosses the bound, so its value says where it
+ * stopped, not how much there is: "more than 100", never "101" (Q-CUR-317). A size that rounds to the limit's own reads the same way.
  */
-export function boundSentence(b: RemoteDownloadBound): ValueText {
+function reachedText(b: RemoteDownloadBound): string {
+  const limit = limitText(b);
+  const value = countsBytes(b.key) ? formatSize(b.value) : formatCount(b.value);
+  return b.key.startsWith('archive_') || b.key.endsWith('_ratio') || value === limit
+    ? $localize`:@@downloads.fact.more-than:more than ${limit}:limit:`
+    : value;
+}
+
+/** The refusal of an archive at a bound of its reader; null for a bound of anything else. */
+function archiveSentence(key: RemoteDownloadBoundKey, limit: string): string | null {
+  switch (key) {
+    case 'archive_ratio':
+    case 'hex_contents_ratio':
+    case 'hex_docs_ratio':
+      return $localize`:@@downloads.why.archive-ratio:Quader refused the archive the upstream sent: it, or one file in it, unpacks to more than ${limit}:limit:\u00a0times its packed size.`;
+    case 'archive_entries':
+      return $localize`:@@downloads.why.archive-entries:Quader refused the archive the upstream sent: it holds more than ${limit}:limit:\u00a0entries.`;
+    case 'archive_unpacked_bytes':
+      return $localize`:@@downloads.why.archive-unpacked:Quader refused the archive the upstream sent: it unpacks to more than ${limit}:limit:.`;
+    case 'archive_read_bytes':
+      return $localize`:@@downloads.why.archive-read:Quader refused the archive the upstream sent: the files Quader reads from it are larger than ${limit}:limit: together.`;
+    case 'archive_entry_bytes':
+      return $localize`:@@downloads.why.archive-entry:Quader refused the archive the upstream sent: a file Quader reads from it is larger than ${limit}:limit:.`;
+    case 'archive_name_bytes':
+      return $localize`:@@downloads.why.archive-names:Quader refused the archive the upstream sent: the names of its entries are longer than ${limit}:limit: together.`;
+    case 'archive_link_bytes':
+      return $localize`:@@downloads.why.archive-links:Quader refused the archive the upstream sent: its links lead through more names than Quader follows.`;
+    default:
+      return null;
+  }
+}
+
+/** The refusal of a file at a limit on its size that only an operator raises; null for any other bound. */
+function fileSentence(key: RemoteDownloadBoundKey, limit: string): string | null {
+  switch (key) {
+    case 'spool_bytes':
+      return $localize`:@@downloads.why.spool-size:The file is larger than all the space this installation has for one download in progress (${limit}:limit:), so it is never stored.`;
+    case 'staged_fill_bytes':
+    case 'staged_fill_parts_bytes':
+      return $localize`:@@downloads.why.staged-size:The file is larger than the most this installation takes of one large download (${limit}:limit:), so it is never stored.`;
+    case 'role_archive_bytes':
+      return $localize`:@@downloads.why.role-archive:The role's archive is larger than the ${limit}:limit: this installation fetches of one.`;
+    default:
+      return null;
+  }
+}
+
+/**
+ * The bounds whose sentence says itself who raises them: a document's (R-REPO-040, Q-REPO-742), whose repository limit has no field on
+ * the settings page, and a file's.
+ */
+function raisableSentence(b: RemoteDownloadBound): string | null {
   const value = formatCount(b.value);
   const limit = formatCount(b.limit);
-  if (b.key === 'repository_document_bytes')
-    return plain(
-      $localize`:@@downloads.why.bound-repository-document:Quader refused a document of the upstream: its size in bytes is ${value}:value:, more than the ${limit}:limit: the repository allows. A Maintainer or Owner can raise it through the API, as limits.maxMetadataBytes of the repository.`,
-    );
-  if (b.key === 'installation_document_bytes')
-    return plain(
-      $localize`:@@downloads.why.bound-installation-document:Quader refused a document of the upstream: its size in bytes is ${value}:value:, more than the ${limit}:limit: this installation allows. An operator can raise it as proxy.max_metadata_bytes; the repository's own limit cannot go above it.`,
-    );
+  switch (b.key) {
+    case 'repository_document_bytes':
+      return $localize`:@@downloads.why.bound-repository-document:Quader refused a document of the upstream: its size in bytes is ${value}:value:, more than the ${limit}:limit: the repository allows. A Maintainer or Owner can raise it through the API, as limits.maxMetadataBytes of the repository.`;
+    case 'installation_document_bytes':
+      return $localize`:@@downloads.why.bound-installation-document:Quader refused a document of the upstream: its size in bytes is ${value}:value:, more than the ${limit}:limit: this installation allows. An operator can raise it as proxy.max_metadata_bytes; the repository's own limit cannot go above it.`;
+    case 'repository_artifact_bytes':
+      return $localize`:@@downloads.why.repository-size:The file is larger than the ${limitText(b)}:limit: the repository allows, so it was not stored. A Maintainer or Owner can raise the limit in the repository's settings.`;
+    case 'installation_artifact_bytes':
+      return $localize`:@@downloads.why.installation-size:The file is larger than the ${limitText(b)}:limit: this installation allows where a repository sets no limit of its own, so it was not stored. A Maintainer or Owner can set a higher limit in the repository's settings.`;
+    default:
+      return null;
+  }
+}
+
+/** Who raises a bound, as the sentence after the refusal (Q-CUR-27530); null where the bound does not say, and then no remedy is named. */
+function raiserSentence(b: RemoteDownloadBound): ValueText | null {
+  switch (b.raisedBy) {
+    case 'nobody':
+      return plain($localize`:@@downloads.why.raised-by-nobody:No setting raises this limit.`);
+    case 'operator':
+      return b.setting
+        ? valueText((s) => $localize`:@@downloads.why.raised-by-operator:An operator can raise the limit as ${s}:setting:.`, b.setting)
+        : null;
+    case 'repository':
+      return plain(
+        $localize`:@@downloads.why.raised-by-repository:A Maintainer or Owner can raise the limit in the repository's settings.`,
+      );
+    default:
+      return null;
+  }
+}
+
+/**
+ * Quader's own bound refused what the upstream sent (R-CUR-034): never the upstream's failure. "Quader refused what the upstream sent:
+ * 10,001 layers of a model's manifest, more than Quader's limit of 10,000." An archive's and a file's bounds have sentences of their own;
+ * a key the screen has no words for says the numbers without the bound's name. Who raises the bound follows where it says so.
+ */
+export function boundSentence(b: RemoteDownloadBound): ValueText {
+  const raisable = raisableSentence(b);
+  if (raisable !== null) return plain(raisable);
+  const refused = archiveSentence(b.key, limitText(b)) ?? fileSentence(b.key, limitText(b)) ?? countedSentence(b);
+  const raiser = raiserSentence(b);
+  return raiser === null ? plain(refused) : joinValueTexts([plain(refused), raiser], ' ');
+}
+
+/** The refusal in the numbers of the bound, with its name where the screen knows the key. */
+function countedSentence(b: RemoteDownloadBound): string {
+  const value = formatCount(b.value);
+  const limit = formatCount(b.limit);
   const name = boundWords(b.key);
-  return plain(
-    name === null
-      ? $localize`:@@downloads.why.bound-unnamed:Quader refused what the upstream sent: ${value}:value:, more than Quader's limit of ${limit}:limit:.`
-      : $localize`:@@downloads.why.bound:Quader refused what the upstream sent: ${value}:value: ${name}:name:, more than Quader's limit of ${limit}:limit:.`,
-  );
+  return name === null
+    ? $localize`:@@downloads.why.bound-unnamed:Quader refused what the upstream sent: ${value}:value:, more than Quader's limit of ${limit}:limit:.`
+    : $localize`:@@downloads.why.bound:Quader refused what the upstream sent: ${value}:value: ${name}:name:, more than Quader's limit of ${limit}:limit:.`;
 }
 
 /**
@@ -565,13 +675,13 @@ export function contentSentence(code: string): string | null {
   }
 }
 
-/** A limit of the repository, of the run or of the vulnerability gate. */
+/** A limit of the repository, of the run or of the vulnerability gate. A size's limit that came without its name has no remedy (Q-CUR-27530). */
 export function limitSentence(code: string): string | null {
   switch (code) {
     case 'upstream_item_too_large':
     case 'payload_too_large':
     case 'npm_too_large':
-      return $localize`:@@downloads.why.too-large:The file is larger than the repository's limit allows, so it was not stored. A Maintainer or Owner can raise the limit in the repository's settings.`;
+      return $localize`:@@downloads.why.too-large:A limit of Quader's own refused what the upstream sent, so it was not stored. The technical details name the limit.`;
     case 'download_timeout':
       return $localize`:@@downloads.why.download-timeout:The download took longer than Quader's time limit for one attempt. What it stored stays; if it stored something, the next attempt goes on from there.`;
     case 'quota_exceeded':
@@ -1128,8 +1238,15 @@ function stageFacts(
   const bound = by.get('bound');
   if (bound !== undefined)
     out.push({ label: w.bound, text: boundWords(bound) ?? bound, kind: 'word' });
-  count(w.limit, 'limit');
-  count(w.value, 'value');
+  const limit = n('limit');
+  const value = n('value');
+  if (bound !== undefined && limit !== null && value !== null) {
+    const b = { key: bound as RemoteDownloadBoundKey, limit, value };
+    out.push(
+      { label: w.limit, text: limitText(b), kind: 'word' },
+      { label: w.value, text: reachedText(b), kind: 'word' },
+    );
+  }
   return out;
 }
 

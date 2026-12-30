@@ -713,7 +713,7 @@ func heldMember(ctx context.Context, m *vmember, vf *vfile, v3 bool, charge func
 		return nil, err
 	}
 	if len(doc) > MaxDocumentBytes {
-		return nil, indexTooLarge()
+		return nil, indexTooLarge(int64(len(doc)))
 	}
 	frame, err := openIndex(doc, v3, indexLimits, charge)
 	if err != nil {

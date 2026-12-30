@@ -245,7 +245,8 @@ func readList(ctx context.Context, up discover.Upstream, read RootReader, loc st
 	case !found:
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream has no "+loc+", which its repomd.xml names.", errs.WithCause(errNoList))
 	case body == nil:
-		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, fmt.Sprintf("The upstream's %s is larger than %d bytes.", loc, lim.FileBytes))
+		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, fmt.Sprintf("The upstream's %s is larger than %d bytes.", loc, lim.FileBytes),
+			errs.WithBound(errs.BoundUpstreamDocumentBytes, lim.FileBytes, max(d.Size, lim.FileBytes+1)))
 	case !matches(body, d.ChecksumType, d.Checksum):
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "The upstream's "+loc+" is not the file its repomd.xml names.")
 	}

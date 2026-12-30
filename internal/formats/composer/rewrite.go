@@ -329,7 +329,8 @@ func renderRemote(name string, entries []remoteEntry, filter json.RawMessage, re
 		}
 		buf = m.Next(rewriteEntry(r, repo, stored[r.path()])).AppendJSON(buf)
 		if len(buf) > maxDocumentBytes {
-			return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The document of "+name+" is larger than the bound of a rendered document.")
+			return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The document of "+name+" is larger than the bound of a rendered document.",
+				errs.WithBound(errs.BoundUpstreamDocumentBytes, maxDocumentBytes, int64(len(buf))))
 		}
 	}
 	buf = append(buf, "]}"...)

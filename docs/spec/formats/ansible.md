@@ -5303,7 +5303,9 @@ Status: **Decided by the development agent on 2026-12-24** — selected from the
 | (b) `upstream_failed` as before | Nothing to do | Sends the administrator to the Galaxy for a bound of Quader's |
 | (c) A key per bound with limit and value | The downloads show the numbers | The shared tar reader would hand out numbers for every format |
 
-**Choice:** (a). An archive refused for its structure or a `FILES.json` that does not match stays the upstream's.
+**Choice:** (a). An archive refused for its structure or a `FILES.json` that does not match stays the upstream's. Since
+[Q-CUR-27530](../remote-curation.md#q-cur-27530--a-failed-download-names-a-remedy-only-where-its-bound-says-who-raises-it)
+the shared reader marks its bounds, so the downloads name the limit and its value too.
 
 ### Q-ANS-179 · A role archive may start with the global header of git archive
 

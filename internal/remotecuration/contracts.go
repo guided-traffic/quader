@@ -285,11 +285,13 @@ func (f Failure) Recourse(progress bool) RetryReason {
 }
 
 // FailureBound is the bound of Quader's own a failure names (R-CUR-034): the key of what is counted (errs.BoundKey, Q-CUR-330), the
-// most Quader takes and what the answer had.
+// most Quader takes and what the answer had, and who raises it with which setting (errs.Raised), both "" where that is not known.
 type FailureBound struct {
-	Key   string `json:"key"`
-	Limit int64  `json:"limit"`
-	Value int64  `json:"value"`
+	Key      string      `json:"key"`
+	Limit    int64       `json:"limit"`
+	Value    int64       `json:"value"`
+	RaisedBy errs.Raiser `json:"raisedBy,omitempty"`
+	Setting  string      `json:"setting,omitempty"`
 }
 
 // FailureStep is the closed list of the member step of a row's failure: where the attempt failed (R-CUR-011).

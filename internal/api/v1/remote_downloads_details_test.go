@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -204,6 +205,45 @@ func TestR_CUR_036_TheDetailsGoToTheirReaders(t *testing.T) {
 		f.Detail = "https://a.example/x answered with an error of its own (status 503)."
 		if got, _ := failureView(f, failureReader{remote: "https://a.example/"}, false)["detail"].(string); strings.HasPrefix(got, "Quader fetched") {
 			t.Errorf("detail %q names a cause the failure did not have", got)
+		}
+	})
+
+	t.Run("R-CUR-034 a bound says who raises it, and the entry's name goes to who reads the upstream's words alone", func(t *testing.T) {
+		const plain = "Quader does not take this: more than 100 times its packed size that an archive, or one file in it, unpacks to. No setting raises this limit."
+		const again = " Another attempt ends the same."
+		f := &remotecuration.Failure{
+			Class: remotecuration.ClassBound, Step: remotecuration.StepParse, Code: "content_refused",
+			Bound:  &remotecuration.FailureBound{Key: "archive_ratio", Limit: 100, Value: 101, RaisedBy: errs.RaisedByNobody},
+			Detail: plain + " " + remotecuration.AtEntry(`example/a "b". c.bin`) + again,
+		}
+		got := failureView(f, failureReader{upstream: true, addresses: true}, false)
+		if b := asMap(t, got["bound"]); b["key"] != "archive_ratio" || b["raisedBy"] != "nobody" || b["setting"] != nil {
+			t.Errorf("the bound %v", b)
+		}
+		if got["detail"] != f.Detail || got["upstreamWithheld"] != false {
+			t.Errorf("a reader of the upstream's words: detail %q, upstreamWithheld %v", got["detail"], got["upstreamWithheld"])
+		}
+		for name, rd := range map[string]failureReader{"without the upstream's words": {addresses: true}, "without the addresses too": {remote: "https://a.example/"}} {
+			got := failureView(f, rd, true)
+			if got["detail"] != plain+again || got["upstreamWithheld"] != true {
+				t.Errorf("a reader %s: detail %q, upstreamWithheld %v", name, got["detail"], got["upstreamWithheld"])
+			}
+			if text := fmt.Sprint(got); strings.Contains(text, "example/a") {
+				t.Errorf("a reader %s gets the entry's name: %s", name, text)
+			}
+		}
+		// The name cut by the detail's length bound is dropped with its sentence.
+		f.Detail = plain + ` The reader stood at the entry "example/a`
+		if got := failureView(f, failureReader{addresses: true}, false); got["detail"] != plain {
+			t.Errorf("a cut name: detail %q", got["detail"])
+		}
+		f.Bound = &remotecuration.FailureBound{Key: "spool_bytes", Limit: 1, Value: 2, RaisedBy: errs.RaisedByOperator, Setting: "storage.spool.max_bytes"}
+		if b := asMap(t, failureView(f, failureReader{}, false)["bound"]); b["raisedBy"] != "operator" || b["setting"] != "storage.spool.max_bytes" {
+			t.Errorf("the spool's bound %v", b)
+		}
+		f.Bound = &remotecuration.FailureBound{Key: "model_layers", Limit: 1, Value: 2}
+		if b := asMap(t, failureView(f, failureReader{}, false)["bound"]); b["raisedBy"] != nil || b["setting"] != nil {
+			t.Errorf("a bound that does not say: %v", b)
 		}
 	})
 

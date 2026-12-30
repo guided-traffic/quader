@@ -194,7 +194,7 @@ func openZip(ctx context.Context, src *sourceAt, size int64, l Limits) (*ZipRead
 				contribution = 0
 			}
 			if declared += contribution; declared > l.StreamBytes {
-				return nil, TooLarge(fmt.Sprintf("the archive unpacks to more than %d bytes", l.StreamBytes))
+				return nil, unpackedCrossed("the archive unpacks to more than %d bytes", l.StreamBytes, declared)
 			}
 		}
 		z.entries = append(z.entries, e)
@@ -266,7 +266,7 @@ func (z *ZipReader) open(e ZipEntry) (io.ReadCloser, error) {
 
 func checkSize(e ZipEntry, max int64) error {
 	if e.Size > max {
-		return TooLarge(fmt.Sprintf("entry %q is larger than %d bytes", shorten(e.Name), max))
+		return entryCrossed(max, e.Size, e.Name)
 	}
 	return nil
 }
@@ -283,7 +283,7 @@ func overRatio(size, compressed int64, ratio int) bool {
 
 func (z *ZipReader) checkRatio(e ZipEntry) error {
 	if overRatio(e.Size, e.CompressedSize, z.l.Ratio) {
-		return TooLarge(fmt.Sprintf("entry %q compresses by more than %d:1", shorten(e.Name), z.l.Ratio))
+		return ratioCrossed(fmt.Sprintf("entry %q compresses by more than %d:1", shorten(e.Name), z.l.Ratio), z.l.Ratio, e.Size, e.CompressedSize, e.Name)
 	}
 	return nil
 }
@@ -303,7 +303,7 @@ func (z *ZipReader) ReadEntry(e ZipEntry, max int64) ([]byte, error) {
 		return nil, err
 	}
 	if z.read+e.Size > z.l.UncompressedBytes {
-		return nil, TooLarge(fmt.Sprintf("more than %d bytes would be read into memory", z.l.UncompressedBytes))
+		return nil, readCrossed(z.l.UncompressedBytes, z.read+e.Size, e.Name)
 	}
 	if err := z.checkRatio(e); err != nil {
 		return nil, err
@@ -484,7 +484,7 @@ func scanCentral(ctx context.Context, ra io.ReaderAt, size int64, l Limits, name
 	}
 	switch {
 	case end.total > int64(l.Entries):
-		return nil, TooLarge(fmt.Sprintf("the archive holds more than %d entries", l.Entries))
+		return nil, entriesCrossed(l.Entries, end.total)
 	case end.off > size || end.size > size || end.off > size-end.size:
 		return nil, Refused("the central directory lies outside the archive")
 	case end.size < end.total*centralLen:
@@ -616,14 +616,14 @@ type nameBudget struct{ max, total, extras int64 }
 
 func (b *nameBudget) add(n int) error {
 	if b.total += int64(n); b.total > b.max {
-		return TooLarge("the entry names are larger than " + fmt.Sprint(b.max) + " bytes")
+		return namesCrossed("the entry names", b.max, b.total)
 	}
 	return nil
 }
 
 func (b *nameBudget) addExtras(n int) error {
 	if b.extras += int64(n); b.extras > maxExtraTotal {
-		return TooLarge("the extra fields and comments of the entries are larger than " + fmt.Sprint(maxExtraTotal) + " bytes")
+		return namesCrossed("the extra fields and comments of the entries", maxExtraTotal, b.extras)
 	}
 	return nil
 }

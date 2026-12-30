@@ -191,6 +191,7 @@ import { auditSearch, auditSearchChips } from './audit-search';
 import { avatarCrop } from './avatar';
 import { debDownloadsWalk, downloadsWalk, genericDownloadsWalk, syncEditWalk } from './downloads';
 import { downloadsFailedWalk } from './downloads-failed';
+import { downloadsLimitsWalk } from './downloads-limits';
 import { downloadsRunningWalk } from './downloads-running';
 import { downloadPreviewFailedExpected, downloadPreviewFailedWalk, mirrorFailureItems, upstreamUnknownHostWalk, upstreamVersionFailedWalk } from './downloads-why';
 import { cachedDeb, cachedNpm, goneNpm } from './cached';
@@ -7198,6 +7199,9 @@ export const screens: readonly Screen[] = [
   // The tab Downloads of an Ollama remote with failed downloads, each saying why (R-UI-299, downloads-failed.ts): as an administrator,
   // who reads what the upstream wrote as a Maintainer does, and as a Reader, who reads the withheld line (R-CUR-036).
   { id: 'remote-downloads-failed', path: `${O}/repositories/${ollamaRepos.remote}/downloads`, kinds: ['admin', 'plain'], walk: downloadsFailedWalk, de: true },
+  // The tab Downloads of a NuGet remote whose files crossed limits of Quader's own, each naming the limit and who raises it, if anyone
+  // (R-UI-299, downloads-limits.ts).
+  { id: 'remote-downloads-limits', path: `${O}/repositories/nuget-org/downloads`, kinds: ['admin'], walk: downloadsLimitsWalk, de: true },
   // The tab Downloads of an Ollama remote while models download (R-CUR-018, the owner's report of 2026-12-21, downloads-running.ts): the
   // column Status says each row's present, a running retry never its earlier failure; Progress shows the bar with and without a whole
   // size, and each figure's tooltip says what it is (R-UI-300).

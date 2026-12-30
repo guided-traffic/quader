@@ -14,7 +14,8 @@ import (
 // charges what it reads to the work memory of the request (Q-NUGET-265) until Release. A
 // Budget is used by one goroutine; the virtual merge shares one over its remote members.
 type Budget struct {
-	bytes  int64
+	limit  int64 // the bytes of the whole rendering
+	bytes  int64 // what is left of them
 	leaves int
 	m      *workmem.Meter
 	parts  []*Budget
@@ -23,7 +24,7 @@ type Budget struct {
 // NewBudget returns the budget of one rendering for the work of ctx: bytes inflated bytes and
 // MaxLeaves leaves. Its caller releases it once what was read is garbage.
 func NewBudget(ctx context.Context, bytes int64) *Budget {
-	return &Budget{bytes: bytes, leaves: MaxLeaves, m: NewMeter(ctx)}
+	return &Budget{limit: bytes, bytes: bytes, leaves: MaxLeaves, m: NewMeter(ctx)}
 }
 
 // Meter is what the budget's documents are charged to.
@@ -40,7 +41,7 @@ func (b *Budget) Release() {
 // Part returns a budget over what is left of b, for a member of a merge: the member's reads count
 // in b once they are kept (Keep). A member that is left out is released instead, and b is as it was.
 func (b *Budget) Part(ctx context.Context) *Budget {
-	return &Budget{bytes: b.bytes, leaves: b.leaves, m: NewMeter(ctx)}
+	return &Budget{limit: b.limit, bytes: b.bytes, leaves: b.leaves, m: NewMeter(ctx)}
 }
 
 // Keep spends what the part p read. The memory p charged stays charged until b's Release.
@@ -78,12 +79,18 @@ func (b *Budget) Page(doc []byte) ([]Leaf, error) {
 	return leaves, nil
 }
 
+// crossed is the mark of the whole budget for err, the refusal of a document at what was left of it.
+func (b *Budget) crossed(err error) errs.Option {
+	seen, _ := errs.BoundOf(err)
+	return errs.WithBound(errs.BoundUpstreamDocumentBytes, b.limit, b.limit-b.bytes+seen.Value)
+}
+
 // decode inflates a document within what is left of the bytes and spends them.
 func (b *Budget) decode(doc []byte) ([]byte, error) {
 	plain, err := decode(doc, b.bytes, b.m)
 	if e, ok := errs.As(err); ok && e.Code == errs.CodeUpstreamItemTooLarge {
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
-			"The upstream's registration index and the pages it lists are together larger than the limit of documents held in memory.")
+			"The upstream's registration index and the pages it lists are together larger than the limit of documents held in memory.", b.crossed(err))
 	}
 	if err != nil {
 		return nil, err

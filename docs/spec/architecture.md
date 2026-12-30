@@ -21780,7 +21780,7 @@ module holds the window it was given and checks every match against it.
   bytes of the look. Conda's reader charges it ([Q-CONDA-81](formats/conda.md#q-conda-81--the-decoder-of-a-condas-info-member-is-charged-to-the-replicas-memory));
   CRAN's, Conan's and the readers by the declared window charge nothing, as before.
 - The remaining refusal says "the content needs a window of more than" the bound's bytes "to decompress". It has no bound key of its own yet, so
-  a remote's fill refused for it reads as the upstream's failure ([H-4538](remote-curation.md#h-4538--a-bound-of-the-shared-readers-carries-no-mark)).
+  a remote's fill refused for it reads as the upstream's failure ([H-4538](remote-curation.md#h-4538--a-bound-of-the-shared-document-readers-carries-no-mark)).
 
 Measured on 2026-12-24 [V] over 175 `.conda` files of 2019 to 2022, 171 of Anaconda's main channel and 4 of conda-forge, 222 MiB in all:
 

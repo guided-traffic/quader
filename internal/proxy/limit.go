@@ -62,8 +62,7 @@ func (f *fetcher) tooLarge(size int64) error {
 }
 
 // refusal is the error of an item of size bytes above l (-1: of unknown size). It names the limit that applied, its value and who raises
-// it. A document's carries the bound's mark, which a screen words (remote-curation.md R-CUR-034); an artifact's carries
-// none, since the screens word its code.
+// it. It carries the bound's mark, which a screen words (remote-curation.md R-CUR-034).
 func (l sizeLimit) refusal(rem Remote, artifact bool, size int64) *errs.Error {
 	head := "The upstream item is larger than the limit of " + rem.Repo.Name.String() + ": "
 	value := strconv.FormatInt(l.bytes, 10) + " bytes"
@@ -76,16 +75,16 @@ func (l sizeLimit) refusal(rem Remote, artifact bool, size int64) *errs.Error {
 	switch l.of {
 	case limitRepository:
 		why, key = value+", its "+repoKey+", which a Maintainer or Owner of the repository raises.", errs.BoundRepositoryDocumentBytes
+		if artifact {
+			key = errs.BoundRepositoryArtifactBytes
+		}
 	case limitInstallation:
 		why, key = value+", the installation's "+sysKey+", which an operator raises.", errs.BoundInstallationDocumentBytes
 		if artifact {
-			why = value + ", the installation's " + sysKey + ", which the repository's own " + repoKey + " overrides."
+			why, key = value+", the installation's "+sysKey+", which the repository's own "+repoKey+" overrides.", errs.BoundInstallationArtifactBytes
 		}
 	default:
 		why = value + ", the most Quader reads of this document, which no setting raises."
-	}
-	if artifact {
-		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, head+why)
 	}
 	if size <= l.bytes {
 		size = l.bytes + 1 // the byte that crossed the limit; what the item has beyond it was not read

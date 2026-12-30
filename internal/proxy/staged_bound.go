@@ -178,6 +178,16 @@ func (f *fetcher) stagedRoom(n int64) error {
 	return nil
 }
 
+// crossed marks the refusal of a fill of size bytes above a caller's share (remote-curation.md R-CUR-034): an operator raises the share's
+// percentage, or the bound itself where a caller may hold all of it.
+func (b *stagedBound) crossed(size int64) errs.Option {
+	var opts []errs.BoundOption
+	if b.share < b.max {
+		opts = append(opts, errs.RaisedBy(errs.RaisedByOperator, "proxy.staged_fills.max_caller_percent"))
+	}
+	return errs.WithBound(errs.BoundStagedFillBytes, b.share, size, opts...)
+}
+
 // stagedRefused is the answer, the count and the log line of a fill that found no room: one larger than the share is refused for good with
 // 502 upstream_item_too_large, any other answers 503 with Retry-After, and a background request waits as one the spool refused (spool_busy,
 // R-REPO-052). The answer is always whole: no client gets a byte of a file of unknown length before it is stored ([fetcher.tees]). A refusal
@@ -195,13 +205,15 @@ func (f *fetcher) stagedRefused(ctx context.Context, r *stagedRefusal) flightRes
 	case r.reason == stagedTooLarge && r.announced:
 		err := errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
 			"The upstream item of "+strconv.FormatInt(r.size, 10)+" bytes is larger than one caller's share of the fills this replica stages ("+
-				strconv.FormatInt(b.share, 10)+" bytes) and is never stored; an operator raises proxy.staged_fills.max_bytes or max_caller_percent.")
+				strconv.FormatInt(b.share, 10)+" bytes) and is never stored; an operator raises proxy.staged_fills.max_bytes or max_caller_percent.",
+			b.crossed(r.size))
 		f.clientFailure(ctx, err) // it cost a request and no body: nothing to remember, as a length above the limit (admitBody)
 		return flightResult{err: err}
 	case r.reason == stagedTooLarge:
 		return f.refuse(ctx, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
 			"The upstream item, whose length the upstream did not announce, is larger than one caller's share of the fills this replica stages ("+
-				strconv.FormatInt(b.share, 10)+" bytes) and is not stored; an operator raises proxy.staged_fills.max_bytes or max_caller_percent."), [32]byte{}, 0)
+				strconv.FormatInt(b.share, 10)+" bytes) and is not stored; an operator raises proxy.staged_fills.max_bytes or max_caller_percent.",
+			b.crossed(r.size)), [32]byte{}, 0)
 	case f.rq.background():
 		return flightResult{own: &BackgroundWait{Reason: WaitSpoolBusy, After: spoolBusyWait}}
 	case r.reason == stagedFullCaller:

@@ -60,7 +60,8 @@ func (f *Format) remoteV2MemberEntries(ctx context.Context, rq *formats.Request,
 	for {
 		if size += int64(len(raw)); size > remote.MaxV2FeedBytes {
 			return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
-				"The pages of the upstream's NuGet v2 feed of "+lowerID+" are together larger than the bound of one ID's feed.")
+				"The pages of the upstream's NuGet v2 feed of "+lowerID+" are together larger than the bound of one ID's feed.",
+				errs.WithBound(errs.BoundUpstreamDocumentBytes, remote.MaxV2FeedBytes, size))
 		}
 		page, err := b.V2Page(raw, lowerID, origin)
 		if err != nil {

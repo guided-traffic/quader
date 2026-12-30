@@ -199,7 +199,7 @@ A certificate refused on a link must list `TLS Web Client Authentication` beside
 | Connection errors on every drain | The drain delay is shorter than the ingress's endpoint removal | Raise `health.shutdown_drain_delay` and the grace period ([drains](maintenance.md#shutdown-and-node-drains)) |
 | A replica **Lost without draining** | It crashed, was `OOMKilled`, lost its node, or cannot reach PostgreSQL | `kubectl get pod <name>`: gone, nothing to do; alive, its `/readyz?verbose=1` and log; `OOMKilled`, more memory |
 | Uploads answer `503` about the spool, or a pod is `Evicted` | The spool volume is full | Raise `spool.sizeLimit` (or the role's); for scanner pods `vulnScanner<Tool>.spool.sizeLimit` and `database.sizeLimit` |
-| `502 upstream_item_too_large` naming the spool | The file exceeds the spool | [Large files](storage.md#large-files) |
+| `502 upstream_item_too_large` naming the spool | The file exceeds `storage.spool.max_bytes`; the tab **Downloads** names the value | [Large files](storage.md#large-files) |
 | A new certificate or revocation list in the Secret, the old one used | The kubelet has not synced, or the file does not load | Wait for the sync; the error log. Stored-secret key files need a restart |
 | A revoked client certificate is admitted | Not its issuer's list, or an open connection | The log names the lists loaded |
 | Encrypted reads fail with the reason `destroyed_key` | A replica still configures a connection whose keys were destroyed | Remove the element everywhere; other connections rewrite the copies |

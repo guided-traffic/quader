@@ -222,7 +222,8 @@ func withinLimit(rq *formats.Request, e Entry) error {
 		return nil
 	}
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
-		"The file "+quote(e.Path)+" is larger than the artifact limit of "+rq.Repo.Name.String()+".")
+		"The file "+quote(e.Path)+" is larger than the artifact limit of "+rq.Repo.Name.String()+".",
+		errs.WithBound(errs.BoundRepositoryArtifactBytes, *st.Limits.MaxArtifactBytes, e.FileSize()))
 }
 
 // ProbeContent is the probe's files (R-REPO-065): the files of the commit that the handler of the probe named, matched by

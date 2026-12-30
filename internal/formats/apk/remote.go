@@ -124,17 +124,17 @@ func (remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteConte
 	return req, nil
 }
 
-// indexTooLarge is the 502 of an index above the bound: nothing is stored, the stored index stays.
-func indexTooLarge() error {
+// indexTooLarge is the 502 of an index of size bytes, above the bound: nothing is stored, the stored index stays.
+func indexTooLarge(size int64) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
 		"The upstream's index is larger than "+strconv.Itoa(MaxDocumentBytes>>20)+" MiB, the most an apk remote reads; the index it stored "+
-			"before, if any, is served.")
+			"before, if any, is served.", errs.WithBound(errs.BoundUpstreamDocumentBytes, MaxDocumentBytes, size))
 }
 
 // AcceptResponse refuses an index that announces more than MaxDocumentBytes before a byte is read.
 func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
 	if _, _, ok := remoteIndex(p); ok && resp.StatusCode == http.StatusOK && resp.ContentLength > MaxDocumentBytes {
-		return indexTooLarge()
+		return indexTooLarge(resp.ContentLength)
 	}
 	return nil
 }
@@ -179,7 +179,7 @@ func (remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext, 
 		return formats.Prepared{}, nil
 	}
 	if size > MaxDocumentBytes {
-		return formats.Prepared{}, indexTooLarge()
+		return formats.Prepared{}, indexTooLarge(size)
 	}
 	keys, err := keysOf(rc.Settings)
 	if err != nil {

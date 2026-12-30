@@ -336,7 +336,7 @@ func (b *Budget) V2Page(doc []byte, lowerID string, origin *url.URL) (*V2Page, e
 	plain, err := decode(doc, b.bytes, b.m)
 	if e, ok := errs.As(err); ok && e.Code == errs.CodeUpstreamItemTooLarge {
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
-			"The pages of the upstream's NuGet v2 feed of "+lowerID+" are together larger than the bound of one ID's feed.")
+			"The pages of the upstream's NuGet v2 feed of "+lowerID+" are together larger than the bound of one ID's feed.", b.crossed(err))
 	}
 	if err != nil {
 		return nil, err

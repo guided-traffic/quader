@@ -118,16 +118,17 @@ func (f *Format) documentBound(p string) (limit int64, ok bool) {
 	return maxMetadataBytes, err == nil && (lp.Kind == layout.KindDocument || lp.Checksum != "")
 }
 
-// documentTooLarge is the 502 of a document above its bound: nothing is stored, the stored document stays.
-func documentTooLarge(p string, limit int64) error {
+// documentTooLarge is the 502 of a document of size bytes, above its bound: nothing is stored, the stored document stays.
+func documentTooLarge(p string, limit, size int64) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
-		"The upstream's "+p+" is larger than "+strconv.FormatInt(limit>>20, 10)+" MiB, the most a Maven remote reads of it.")
+		"The upstream's "+p+" is larger than "+strconv.FormatInt(limit>>20, 10)+" MiB, the most a Maven remote reads of it.",
+		errs.WithBound(errs.BoundUpstreamDocumentBytes, limit, size))
 }
 
 // documentBytes reads a stored document into memory, never the archetype catalogue.
 func documentBytes(ctx context.Context, doc *formats.RemoteDocument, p string) ([]byte, error) {
 	if doc.Size > maxMetadataBytes {
-		return nil, documentTooLarge(p, maxMetadataBytes)
+		return nil, documentTooLarge(p, maxMetadataBytes, doc.Size)
 	}
 	return doc.Bytes(ctx)
 }
@@ -140,7 +141,7 @@ func (a remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error
 		return nil
 	}
 	if resp.ContentLength > limit {
-		return documentTooLarge(p.Path, limit)
+		return documentTooLarge(p.Path, limit, resp.ContentLength)
 	}
 	resp.Body = &boundedBody{rc: resp.Body, left: limit, path: p.Path, limit: limit}
 	return nil
@@ -156,7 +157,7 @@ type boundedBody struct {
 func (b *boundedBody) Read(p []byte) (int, error) {
 	n, err := b.rc.Read(p)
 	if b.left -= int64(n); b.left < 0 {
-		return n, documentTooLarge(b.path, b.limit)
+		return n, documentTooLarge(b.path, b.limit, b.limit-b.left)
 	}
 	return n, err
 }
@@ -169,7 +170,7 @@ func (b *boundedBody) Close() error { return b.rc.Close() }
 // entry (R-MVN-4900); its entries are read again at each request.
 func (a remoteAdapter) PrepareFill(ctx context.Context, _ formats.RemoteContext, p formats.Path, _ string, body io.ReaderAt, size int64) (formats.Prepared, error) {
 	if limit, ok := a.f.documentBound(p.Path); ok && size > limit {
-		return formats.Prepared{}, documentTooLarge(p.Path, limit)
+		return formats.Prepared{}, documentTooLarge(p.Path, limit, size)
 	}
 	if p.Path == archetypes.Name {
 		return formats.Prepared{}, a.f.checkArchetypes(ctx, io.NewSectionReader(body, 0, size))

@@ -17,3 +17,7 @@ func LinkBytes(target string, steps int) int64 {
 
 // LinkWork lowers the bound of the work the links of an archive take to follow, so that a test crosses it with three links.
 func LinkWork(n int64) TarOption { return func(t *TarReader) { t.linked.work = n } }
+
+// ExtrasPastTheBound is the refusal of a directory whose extra fields and comments are together a byte past their bound, which no small
+// archive reaches.
+func ExtrasPastTheBound() error { return (&nameBudget{extras: maxExtraTotal}).addExtras(1) }

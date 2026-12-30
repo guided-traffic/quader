@@ -283,7 +283,8 @@ func (b *boundedBody) Read(p []byte) (int, error) {
 	n, err := b.rc.Read(p)
 	b.left -= int64(n)
 	if b.left < 0 {
-		return n, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream manifest is larger than the limit of documents held in memory.")
+		return n, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream manifest is larger than the limit of documents held in memory.",
+			errs.WithBound(errs.BoundImageManifestBytes, MaxDocumentBytes, MaxDocumentBytes+1))
 	}
 	return n, err
 }
@@ -683,7 +684,8 @@ func (a remoteAdapter) InspectFill(_ context.Context, _ formats.RemoteContext, p
 	data, err := untrusted.ReadAll(r, MaxDocumentBytes+1)
 	if err != nil {
 		if untrusted.IsTooLarge(err) {
-			return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream manifest is larger than the limit of documents held in memory.")
+			return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream manifest is larger than the limit of documents held in memory.",
+				errs.WithBound(errs.BoundImageManifestBytes, MaxDocumentBytes, max(sp.Size(), MaxDocumentBytes+1)))
 		}
 		return nil, err
 	}

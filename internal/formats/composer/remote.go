@@ -145,11 +145,11 @@ func notUpstreamPath() error {
 		"The upstream of a Composer remote is asked for packages.json, packages' documents and the archives they name only.")
 }
 
-// documentTooLarge is the 502 of an upstream document above the bound: nothing is stored, the stored document stays.
-func documentTooLarge() error {
+// documentTooLarge is the 502 of an upstream document of size bytes, above the bound: nothing is stored, the stored document stays.
+func documentTooLarge(size int64) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
 		"The upstream's document is larger than "+strconv.Itoa(MaxDocumentBytes>>20)+" MiB, the most a Composer remote reads; the document "+
-			"it stored before, if any, is served.")
+			"it stored before, if any, is served.", errs.WithBound(errs.BoundUpstreamDocumentBytes, MaxDocumentBytes, size))
 }
 
 // AcceptResponse refuses a document that announces more than MaxDocumentBytes before a byte is read; one of unknown length is held to the
@@ -157,7 +157,7 @@ func documentTooLarge() error {
 func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
 	if _, _, doc := documentOf(p); (doc || p.Path == UpstreamDiscoveryPath) && resp.StatusCode == http.StatusOK &&
 		resp.ContentLength > MaxDocumentBytes {
-		return documentTooLarge()
+		return documentTooLarge(resp.ContentLength)
 	}
 	return nil
 }
@@ -206,7 +206,7 @@ func (a remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext
 		return formats.Prepared{}, errs.E(errs.Internal, errs.CodeInternal, "composer: a remote fills packages.json and packages' documents only")
 	}
 	if size > MaxDocumentBytes {
-		return formats.Prepared{}, documentTooLarge()
+		return formats.Prepared{}, documentTooLarge(size)
 	}
 	mem := newMeter(ctx)
 	defer mem.Release()

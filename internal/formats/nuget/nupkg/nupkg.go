@@ -152,11 +152,13 @@ func (a *Archive) Read(ctx context.Context, e Entry, max int64) ([]byte, error) 
 	}
 	switch {
 	case e.Size > max:
-		return nil, invalid(ErrLimit, fmt.Sprintf("entry %q is larger than %d bytes", shorten(e.Name), max))
+		return nil, invalid(ErrLimit, fmt.Sprintf("entry %q is larger than %d bytes", shorten(e.Name), max),
+			errs.WithBound(errs.BoundArchiveEntryBytes, max, e.Size, errs.AtEntry(shorten(e.Name))))
 	case a.read+e.Size > a.lim.MaxReadBytes:
-		return nil, invalid(ErrLimit, fmt.Sprintf("more than %d bytes would be read into memory", a.lim.MaxReadBytes))
+		return nil, invalid(ErrLimit, fmt.Sprintf("more than %d bytes would be read into memory", a.lim.MaxReadBytes),
+			errs.WithBound(errs.BoundArchiveReadBytes, a.lim.MaxReadBytes, a.read+e.Size, errs.AtEntry(shorten(e.Name))))
 	case e.Size > int64(a.lim.MaxRatio)*e.CompressedSize+ratioSlack:
-		return nil, invalid(ErrLimit, fmt.Sprintf("entry %q compresses by more than %d:1", shorten(e.Name), a.lim.MaxRatio))
+		return nil, a.pastRatio(e)
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -222,7 +224,7 @@ func Inspect(ctx context.Context, ra io.ReaderAt, size int64, lim Limits) (*Resu
 	}
 	e := a.NuspecEntry()
 	if e.Size > lim.MaxNuspecBytes {
-		return nil, invalid(nuspec.ErrTooLarge, fmt.Sprintf("the .nuspec is larger than %d bytes", lim.MaxNuspecBytes))
+		return nil, nuspec.TooLarge(lim.MaxNuspecBytes, e.Size, shorten(e.Name))
 	}
 	data, err := a.Read(ctx, e, lim.MaxNuspecBytes)
 	if err != nil {

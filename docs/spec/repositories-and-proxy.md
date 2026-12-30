@@ -5274,7 +5274,8 @@ Priority: **MVP** · Covers: quader-only
   | artifact | the repository's `limits.maxArtifactBytes` when set, else `proxy.max_artifact_bytes` |
   | metadata document | the smallest of the repository's `limits.maxMetadataBytes`, `proxy.max_metadata_bytes` and the format's `MaxDocumentBytes`, which every remote format declares ([architecture.md](architecture.md) R-ARCH-028) |
 
-  The refusal names the limit that applied, its value and who raises it. For `maxArtifactBytes` a format
+  The refusal names the limit that applied, its value and who raises it, and marks it for a failed download
+  ([Q-CUR-27530](remote-curation.md#q-cur-27530--a-failed-download-names-a-remedy-only-where-its-bound-says-who-raises-it)). For `maxArtifactBytes` a format
   may declare a default (`DefaultMaxArtifactBytes`), which a document that omits the member stores as its value; an explicit `null` keeps the system value (Q-HF-11).
 - **A refused file is not fetched at every request**
   ([Q-REPO-744](#q-repo-744--a-replica-remembers-for-five-minutes-that-it-refused-a-file)). For 5 minutes after a refusal its replica
@@ -16581,7 +16582,8 @@ A replica reads a document into its memory; an artifact streams through the spoo
 
 **Choice:** (a). The refusal names the limit, its value and who raises it. A download's failure carries it as a key of its own, so that
 the screen words it: `repository_document_bytes`, `installation_document_bytes`, and `upstream_document_bytes` for the format's, which no
-setting raises.
+setting raises. An artifact's refusal carries `repository_artifact_bytes` or `installation_artifact_bytes`; the repository's own value
+overrides the installation's.
 
 `limits.maxArtifactBytes` keeps its meaning, also above `proxy.max_artifact_bytes`: OCI, Hugging Face and Ollama store 150 GiB as the value
 in the field, above the 10 GiB of the installation. What bounds a remote's storage is the capacity guard, not this limit

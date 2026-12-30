@@ -135,7 +135,8 @@ func (f *Format) serveFull(ctx context.Context, rq *formats.Request, w http.Resp
 			return err
 		}
 		if int64(len(full)) > MaxDocumentBytes {
-			return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The package document is larger than the limit of documents held in memory.")
+			return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The package document is larger than the limit of documents held in memory.",
+				errs.WithBound(errs.BoundUpstreamDocumentBytes, MaxDocumentBytes, int64(len(full))))
 		}
 		prefix := remote.TarballPrefix(links.Registry(src.servingKey), n.String())
 		p, err := f.exposedDocument(ctx, rq, n, full, prefix, src.rev)

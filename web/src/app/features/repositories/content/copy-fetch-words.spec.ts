@@ -27,6 +27,7 @@ const FAILURES: readonly CopyFetchFailure[] = [
   failure({ class: 'tls', side: 'connection', step: 'tls', code: 'tls_untrusted' }),
   failure({ class: 'circuit_open', step: 'request', code: 'upstream_assumed_offline', retryAfter: 20 }, 'may_pass'),
   failure({ class: 'bound', step: 'body', code: 'upstream_item_too_large', bound: { key: 'provenance_bytes', limit: 10, value: 20 } }),
+  failure({ class: 'bound', step: 'body', code: 'upstream_item_too_large' }),
   failure({ class: 'storage', step: 'store', code: 'quota_exceeded' }),
   failure({ class: 'storage', step: 'store', code: 'object_store_unavailable' }, 'may_pass'),
   failure({ class: 'internal', step: 'request', code: 'internal' }, 'may_pass'),
@@ -72,6 +73,13 @@ describe('Why a copy could not fetch a file, in the dialog (R-UI-299)', () => {
     expect(refusalOf('pypi_page_stale', upstreamError)).toBe(
       `${page}The upstream answered 502 Bad Gateway, an error of its own. A later attempt may succeed. Copy it again later.`,
     );
+    // A limit no setting raises: there is nothing to change before another copy; without its bound a limit says whose it is.
+    const ratio = { key: 'archive_ratio', limit: 100, value: 101 } as const;
+    const tooLarge = { class: 'bound', step: 'parse', code: 'upstream_item_too_large' } as const;
+    expect(fetchFailureText(failure({ ...tooLarge, bound: { ...ratio, raisedBy: 'nobody' } }))).toBe(
+      'Quader refused the archive the upstream sent: it, or one file in it, unpacks to more than 100\u00a0times its packed size. No setting raises this limit. Copying it again ends the same.',
+    );
+    expect(fetchFailureText(failure(tooLarge))).toBe("A limit of Quader's own refused what the upstream sent. Copying it again ends the same until that is changed.");
     // Without a failed fetch the remote holds no whole revision: the sentence says what helps then.
     expect(refusalOf('conan_not_cached', undefined)).toBe('The remote lacks a file of a revision and could not fetch it; copy the folder of a revision it holds whole.');
     expect(refusalOf('exists', undefined)).toBe('The target holds other content here.');

@@ -124,18 +124,18 @@ func notUpstreamPath() error {
 	return errs.E(errs.NotFound, errs.CodeNotFound, "The upstream of a pub remote is asked for packages' listings and the archives they name only.")
 }
 
-// documentTooLarge is the 502 of an upstream listing above the bound: nothing is stored, the stored listing stays.
-func documentTooLarge() error {
+// documentTooLarge is the 502 of an upstream listing of size bytes, above the bound: nothing is stored, the stored listing stays.
+func documentTooLarge(size int64) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
 		"The upstream's listing is larger than "+strconv.Itoa(MaxDocumentBytes>>20)+" MiB, the most a pub remote reads; the listing it "+
-			"stored before, if any, is served.")
+			"stored before, if any, is served.", errs.WithBound(errs.BoundUpstreamDocumentBytes, MaxDocumentBytes, size))
 }
 
 // AcceptResponse refuses a listing that announces more than MaxDocumentBytes before a byte is read; one of unknown length is held to the
 // bound as it arrives, by the engine's bound of the document.
 func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
 	if _, ok := listingOf(p); ok && resp.StatusCode == http.StatusOK && resp.ContentLength > MaxDocumentBytes {
-		return documentTooLarge()
+		return documentTooLarge(resp.ContentLength)
 	}
 	return nil
 }
@@ -177,7 +177,7 @@ func (remoteAdapter) PrepareFill(ctx context.Context, _ formats.RemoteContext, p
 		return formats.Prepared{}, errs.E(errs.Internal, errs.CodeInternal, "pub: a remote fills packages' listings only")
 	}
 	if size > MaxDocumentBytes {
-		return formats.Prepared{}, documentTooLarge()
+		return formats.Prepared{}, documentTooLarge(size)
 	}
 	m := readMeter(ctx)
 	defer m.Release()

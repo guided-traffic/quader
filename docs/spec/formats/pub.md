@@ -2349,8 +2349,7 @@ none of 1,397 archives of pub.dev is refused (Q-PUB-64).
 | 100:1 for each text kept in memory | a README, CHANGELOG or license of one repeated line, beyond 128 KiB | none near it |
 | 10,000 entries, where pub.dev admits 65,536 files [V-doc: `pub_package_reader`] | a package of very many files | 6,828 entries |
 
-A private pub server that takes what pub.dev refuses makes a broken rule real. For a bound, the tab **Downloads** says that a Maintainer or
-Owner can raise the repository's limit, which changes no bound of the reader; the server's sentence beside it names the right one.
+A private pub server that takes what pub.dev refuses makes a broken rule real.
 
 ### H-5018 · A remote whose upstream lists another spelling than the canonical one keeps that spelling
 

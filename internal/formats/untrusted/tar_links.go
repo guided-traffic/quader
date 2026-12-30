@@ -227,7 +227,7 @@ func (a *archiveLinks) follow(l *archiveLink, w wayPlace) error {
 		step := w.steps[0]
 		w.steps = w.steps[1:]
 		if a.work -= int64(len(step)) + linkStepBytes; a.work < 0 {
-			return TooLarge("the links of the archive take more work to follow than Quader does for one archive")
+			return linksCrossed(maxLinkWork - a.work)
 		}
 		if a.kept > a.room {
 			return nil

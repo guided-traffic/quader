@@ -400,7 +400,8 @@ func (a remoteAdapter) PrepareFill(ctx context.Context, rc formats.RemoteContext
 		return formats.Prepared{}, errs.E(errs.Internal, errs.CodeInternal, "NuGet fills metadata documents of the variants doc, flat and registration only.", errs.WithCause(err))
 	}
 	if size > MaxDocumentBytes {
-		return formats.Prepared{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream document is larger than the limit of documents held in memory.")
+		return formats.Prepared{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream document is larger than the limit of documents held in memory.",
+			errs.WithBound(errs.BoundUpstreamDocumentBytes, MaxDocumentBytes, size))
 	}
 	m := remote.NewMeter(ctx)
 	defer m.Release()

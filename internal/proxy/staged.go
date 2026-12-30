@@ -150,9 +150,11 @@ func (f *fetcher) ingest(ctx context.Context, body io.Reader, resp *http.Respons
 // 502 upstream_item_too_large, final, naming the part size to raise.
 func (f *fetcher) stagedFailure(err error) error {
 	if ee, ok := errs.As(err); ok && ee.Kind == errs.TooLarge {
+		most := f.e.o.Stager.PartSize() * stagedMaxParts
 		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
 			"The upstream item is larger than 10,000 parts of "+strconv.FormatInt(f.e.o.Stager.PartSize(), 10)+
-				" bytes, the most a fill staged in the object store holds; an operator raises storage.uploads.part_size.", errs.WithCause(err))
+				" bytes, the most a fill staged in the object store holds; an operator raises storage.uploads.part_size.", errs.WithCause(err),
+			errs.WithBound(errs.BoundStagedFillPartsBytes, most, most+1))
 	}
 	return err
 }

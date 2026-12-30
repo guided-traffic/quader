@@ -89,7 +89,7 @@ func readFile(r io.Reader, schema string, data dataBlocks, lim untrusted.Limits,
 		return nil, shortRead(err, "the file is shorter than its magic")
 	}
 	var src io.Reader = raw
-	inflated := &inflation{raw: raw, max: lim.StreamBytes}
+	inflated := &inflation{raw: raw, max: lim.StreamBytes, pkg: data != noData}
 	switch string(magic[:]) {
 	case "ADB.":
 	case "ADBd":
@@ -205,11 +205,11 @@ func (f *file) check(n int, typ uint32, payload int64, data bool, lim untrusted.
 	case typ == blockSIG && len(f.signatures) == apkfile.MaxSignatures:
 		return malformed(fmt.Sprintf("the file holds more than %d signature blocks", apkfile.MaxSignatures))
 	case typ == blockSIG && payload > MaxSignatureBytes:
-		return untrusted.TooLarge(fmt.Sprintf("a signature block is larger than %d bytes", MaxSignatureBytes))
+		return tooLarge(data, fmt.Sprintf("a signature block is larger than %d bytes", MaxSignatureBytes), errs.BoundArchiveEntryBytes, MaxSignatureBytes, payload)
 	case typ == blockDATA && !data:
 		return malformed("an index holds a data block")
 	case typ == blockADB && payload > lim.UncompressedBytes:
-		return untrusted.TooLarge(fmt.Sprintf("the ADB block is larger than %d bytes", lim.UncompressedBytes))
+		return tooLarge(data, fmt.Sprintf("the ADB block is larger than %d bytes", lim.UncompressedBytes), errs.BoundArchiveEntryBytes, lim.UncompressedBytes, payload)
 	case typ == blockADB && payload < adbHeader:
 		return malformed("the ADB block is shorter than its header")
 	}
@@ -228,13 +228,22 @@ func (f *file) readADB(src io.Reader, payload int64, lim untrusted.Limits, infla
 		return shortRead(err, "the ADB block overruns the file")
 	}
 	if lim.Ratio > 0 && inflated.r != nil && inflated.n > int64(lim.Ratio)*inflated.raw.n+ratioSlack {
-		return untrusted.TooLarge(fmt.Sprintf("the ADB block compresses by more than %d:1", lim.Ratio))
+		return untrusted.TooLarge(fmt.Sprintf("the ADB block compresses by more than %d:1", lim.Ratio),
+			untrusted.PastRatio(lim.Ratio, inflated.n, inflated.raw.n))
 	}
 	f.adb = buf.Bytes()
 	s256 := sha256.Sum256(f.adb)
 	s512 := sha512.Sum512(f.adb)
 	f.sha256, f.sha512 = s256[:], s512[:]
 	return nil
+}
+
+// tooLarge is the refusal at a bound; a package's is marked as an archive's (remote-curation.md R-CUR-034), an index is no archive.
+func tooLarge(pkg bool, detail string, key errs.BoundKey, limit, value int64) error {
+	if !pkg {
+		return untrusted.TooLarge(detail)
+	}
+	return untrusted.TooLarge(detail, errs.WithBound(key, limit, value))
 }
 
 // padding reads the zero bytes that align a block of size bytes to 8.
@@ -273,13 +282,14 @@ type inflation struct {
 	raw *counter
 	n   int64
 	max int64
+	pkg bool // of a package, not an index
 }
 
 func (i *inflation) Read(p []byte) (int, error) {
 	n, err := i.r.Read(p)
 	i.n += int64(n)
 	if i.n > i.max {
-		return n, untrusted.TooLarge(fmt.Sprintf("the file inflates to more than %d bytes", i.max))
+		return n, tooLarge(i.pkg, fmt.Sprintf("the file inflates to more than %d bytes", i.max), errs.BoundArchiveUnpackedBytes, i.max, i.n)
 	}
 	return n, err
 }

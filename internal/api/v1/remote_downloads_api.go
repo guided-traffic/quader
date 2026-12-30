@@ -884,8 +884,8 @@ func (s *Server) failureFor(ctx context.Context, acc *edge.Access, t downloadTar
 }
 
 // failureView is a failure as the API answers it (R-CUR-011, R-CUR-012, R-CUR-036). What the upstream wrote (the excerpt, the limit's
-// headers, the address it named and the host a redirect ended at) goes to an upstream reader only; to another reader these members are
-// null and upstreamWithheld says that one of them was there (Q-CUR-268, Q-CUR-314). The addresses asked (the failure's and its
+// headers, the address it named, the host a redirect ended at and the archive's entry the sentence names) goes to an upstream reader
+// only; to another reader these members are null, the sentence names no entry and upstreamWithheld says that one of them was there (Q-CUR-268, Q-CUR-314). The addresses asked (the failure's and its
 // exchanges') go to who reads them; to another reader they are null, addressWithheld says that one was there, upstreamName names the
 // preset in their place, and Quader's sentence names neither (Q-CUR-325). What Quader measured or decided goes to every reader: whose
 // the failure is, the retry decision, the bound, the bytes, the trace and the job. whole adds the attempt's exchanges and the earlier
@@ -895,14 +895,15 @@ func failureView(f *remotecuration.Failure, rd failureReader, whole bool) map[st
 	if f == nil {
 		return nil
 	}
-	excerpt, headers, target, withheld := f.Excerpt, f.Headers, f.Target, false
+	excerpt, headers, target, detail, withheld := f.Excerpt, f.Headers, f.Target, f.Detail, false
 	if !rd.upstream {
-		withheld = excerpt != "" || len(headers) > 0 || target != ""
+		detail = f.WithoutEntry()
+		withheld = excerpt != "" || len(headers) > 0 || target != "" || detail != f.Detail
 		excerpt, headers, target = "", nil, ""
 	}
-	address, detail, addressWithheld, name := f.Address, f.Detail, false, ""
+	address, addressWithheld, name := f.Address, false, ""
 	if !rd.addresses {
-		addressWithheld, address, detail, name = address != "", "", withheldDetail(f, rd), rd.name
+		addressWithheld, address, detail, name = address != "", "", withheldDetail(f, detail, rd), rd.name
 	}
 	side := f.Side
 	if side == "" {
@@ -941,17 +942,17 @@ func failureView(f *remotecuration.Failure, rd failureReader, whole bool) map[st
 	return out
 }
 
-// withheldDetail is Quader's sentence for a caller who does not read the addresses (Q-CUR-325): the sentence as kept where it names
+// withheldDetail is Quader's sentence for a caller who does not read the addresses (Q-CUR-325): detail, the sentence as kept, where it names
 // none of the failure's addresses, its exchanges' and the remote's, nor their hosts; else the sentence composed again with the preset's
 // name or "the upstream" in the host's place and without the engine's words, which can name a host as well; a refetch's cause, which
 // names no address, still begins it (Q-REPO-702).
-func withheldDetail(f *remotecuration.Failure, rd failureReader) string {
+func withheldDetail(f *remotecuration.Failure, detail string, rd failureReader) string {
 	for _, a := range f.Addresses(rd.remote) {
-		if strings.Contains(f.Detail, a) {
+		if strings.Contains(detail, a) {
 			return strings.TrimSpace(f.RefetchCause() + " " + f.Sentence(rd.name, ""))
 		}
 	}
-	return f.Detail
+	return detail
 }
 
 // exchangeView is an exchange of an attempt as the API answers it (R-CUR-035, R-CUR-036): the host a redirect ended at only to an
@@ -979,12 +980,12 @@ func retryView(r *remotecuration.Retry) any {
 	return map[string]any{"decision": r.Decision, "reason": r.Reason, "at": nullTime(r.At)}
 }
 
-// boundView is the bound of Quader's a failure names (R-CUR-034); nil for none.
+// boundView is the bound of Quader's a failure names, with who raises it where the bound says so (R-CUR-034); nil for none.
 func boundView(b *remotecuration.FailureBound) any {
 	if b == nil {
 		return nil
 	}
-	return map[string]any{"key": b.Key, "limit": b.Limit, "value": b.Value}
+	return map[string]any{"key": b.Key, "limit": b.Limit, "value": b.Value, "raisedBy": nullString(string(b.RaisedBy)), "setting": nullString(b.Setting)}
 }
 
 // rowFailure is a row's failure as GET downloads/{id} answers it (R-CUR-036): whole, with the stages composed from the row (R-CUR-035).

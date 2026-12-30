@@ -120,7 +120,7 @@ func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
 		return nil
 	}
 	if d, ok := documentOf(p); (ok && d.json() || p.Path == pathSearch) && resp.ContentLength > maxAnswerBytes {
-		return answerTooLarge()
+		return answerTooLarge(resp.ContentLength)
 	}
 	if _, ok := parseStored(p.Path); !ok || resp.Body == nil {
 		return nil
@@ -193,7 +193,7 @@ func (remoteAdapter) PrepareFill(ctx context.Context, _ formats.RemoteContext, p
 	case !d.json():
 		return formats.Prepared{}, nil
 	case size > maxAnswerBytes:
-		return formats.Prepared{}, answerTooLarge()
+		return formats.Prepared{}, answerTooLarge(size)
 	}
 	release, err := workmem.Charge(ctx, 3*size)
 	if err != nil {

@@ -156,7 +156,7 @@ func (m *Metadata) IsSymbols() bool { return m.HasType("SymbolsPackage") }
 func Parse(data []byte, lim Limits) (*Metadata, error) {
 	lim = lim.withDefaults()
 	if int64(len(data)) > lim.MaxBytes {
-		return nil, Invalid(ErrTooLarge, fmt.Sprintf("the .nuspec is larger than %d bytes", lim.MaxBytes))
+		return nil, TooLarge(lim.MaxBytes, int64(len(data)), "")
 	}
 	text, utf16, bigEndian, err := toUTF8(data)
 	if err != nil {

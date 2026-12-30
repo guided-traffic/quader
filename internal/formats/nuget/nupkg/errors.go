@@ -2,9 +2,11 @@ package nupkg
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/nuget/nuspec"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 // The reasons of a refusal, kept as the cause of the *errs.Error (see the
@@ -34,6 +36,20 @@ var (
 	ErrEntry = errors.New("an entry cannot be read as its header declares")
 )
 
-func invalid(reason error, detail string) *errs.Error { return nuspec.Invalid(reason, detail) }
+func invalid(reason error, detail string, opts ...errs.Option) *errs.Error {
+	return nuspec.Invalid(reason, detail, opts...)
+}
+
+// pastRatio is the refusal of an entry past Limits.MaxRatio. An operator raises it only where nuget.archive.max_compression_ratio lowers
+// it: its default is its maximum.
+func (a *Archive) pastRatio(e Entry) *errs.Error {
+	name := shorten(e.Name)
+	opts := []errs.BoundOption{errs.AtEntry(name)}
+	if a.lim.MaxRatio < DefaultMaxRatio {
+		opts = append(opts, errs.RaisedBy(errs.RaisedByOperator, "nuget.archive.max_compression_ratio"))
+	}
+	return invalid(ErrLimit, fmt.Sprintf("entry %q compresses by more than %d:1", name, a.lim.MaxRatio),
+		untrusted.PastRatio(a.lim.MaxRatio, e.Size, e.CompressedSize, opts...))
+}
 
 func invalidName(detail string) *errs.Error { return invalid(ErrName, detail) }

@@ -84,10 +84,7 @@ func (f Failure) classSentence(where string) string {
 			return "Quader holds this download until the remote's requests a minute (limits.maxUpstreamRequestsPerMinute) leave a turn for it."
 		}
 		if b := f.Bound; b != nil {
-			if k, ok := errs.BoundKeyOf(b.Key); ok {
-				return "Quader does not take this: " + thousands(b.Value) + " " + k.Words() + ", more than the " + thousands(b.Limit) + " it reads." + raises(k)
-			}
-			return "Quader does not take this: " + thousands(b.Value) + " where a bound of its own takes " + thousands(b.Limit) + "."
+			return "Quader does not take this: " + b.crossed() + "." + b.raises()
 		}
 		return "Quader stopped the download at a bound of its own."
 	case ClassStorage:
@@ -96,15 +93,50 @@ func (f Failure) classSentence(where string) string {
 	return "The download failed inside Quader at the step " + string(f.Step) + "."
 }
 
-// raises says who can raise a bound that is a setting (repositories-and-proxy.md R-REPO-040, Q-REPO-742), "" for one of the code.
-func raises(k errs.BoundKey) string {
-	switch k {
-	case errs.BoundRepositoryDocumentBytes:
-		return " A Maintainer or Owner raises the repository's limits.maxMetadataBytes."
-	case errs.BoundInstallationDocumentBytes:
-		return " An operator raises the installation's proxy.max_metadata_bytes."
+// crossed is what the answer had and the most Quader takes of it. A reader of an archive stops where the bound is crossed, so its value
+// is no size of the archive and is not said ("more than 100 times", never "101 times").
+func (b *FailureBound) crossed() string {
+	k, ok := errs.BoundKeyOf(b.Key)
+	if !ok {
+		return thousands(b.Value) + " where a bound of its own takes " + thousands(b.Limit)
+	}
+	if k.OfArchive() || k == errs.BoundHexContentsRatio || k == errs.BoundHexDocsRatio {
+		return "more than " + thousands(b.Limit) + " " + k.Words()
+	}
+	return thousands(b.Value) + " " + k.Words() + ", more than the " + thousands(b.Limit) + " it reads"
+}
+
+// raises says who raises the bound, "" where the bound does not say: a failure names a remedy only where there is one (R-UI-299).
+func (b *FailureBound) raises() string {
+	switch b.RaisedBy {
+	case errs.RaisedByNobody:
+		return " No setting raises this limit."
+	case errs.RaisedByOperator:
+		return " An operator can raise the limit as " + b.Setting + "."
+	case errs.RaisedByRepository:
+		return " A Maintainer or Owner can raise the limit in the repository's settings (" + b.Setting + ")."
 	}
 	return ""
+}
+
+// entrySays begins the sentence of [AtEntry].
+const entrySays = "The reader stood at the entry "
+
+// AtEntry is the sentence of a failure's detail that names the archive's entry a reader stood at. The name is the upstream's word: it goes
+// to who reads what the upstream wrote alone ([Failure.WithoutEntry]).
+func AtEntry(name string) string { return entrySays + strconv.Quote(name) + "." }
+
+// WithoutEntry is the detail without the sentence of [AtEntry], for a reader who does not read what the upstream wrote (Q-CUR-268).
+func (f Failure) WithoutEntry() string {
+	before, after, found := strings.Cut(f.Detail, " "+entrySays)
+	if !found {
+		return f.Detail
+	}
+	quoted, err := strconv.QuotedPrefix(after)
+	if err != nil {
+		return before // cut inside the name ([Failure.Fit])
+	}
+	return before + strings.TrimPrefix(after[len(quoted):], ".")
 }
 
 // bytesOf is " (100 of 300 bytes)", " (300 bytes)" or "" for a failure that counted none.

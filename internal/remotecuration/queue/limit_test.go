@@ -160,3 +160,26 @@ func TestR_CUR_011_TheLimitsTime(t *testing.T) {
 		}
 	}
 }
+
+// TestR_CUR_011_ARefusalOfAnAnswerEndsTheLimit: an attempt that ended at a bound of Quader's or with a document Quader does not read had
+// a 2xx answer, which is no limit; the same classes without one prove nothing (Q-CUR-172).
+func TestR_CUR_011_ARefusalOfAnAnswerEndsTheLimit(t *testing.T) {
+	at := time.Date(2026, 11, 25, 5, 30, 51, 0, time.UTC)
+	started := at.Add(time.Minute)
+	l := Limit{RepoID: 1, Failure: remotecuration.Failure{At: at}}
+	for _, c := range []struct {
+		name   string
+		class  remotecuration.FailureClass
+		status int
+		ends   bool
+	}{
+		{"a bound, after a 200", remotecuration.ClassBound, 200, true},
+		{"a document that is not read, after a 200", remotecuration.ClassUpstreamInvalid, 200, true},
+		{"a bound no request met", remotecuration.ClassBound, 0, false},
+	} {
+		set := settlement{State: remotecuration.StateFailed, Failure: &remotecuration.Failure{Class: c.class, Status: c.status}}
+		if got := endsLimit(Row{StartedAt: &started}, set, l); got != c.ends {
+			t.Errorf("%s: ends the limit %t, want %t", c.name, got, c.ends)
+		}
+	}
+}

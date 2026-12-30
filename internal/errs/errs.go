@@ -268,17 +268,43 @@ func WithCookies(c ...*http.Cookie) Option {
 
 // Bound is a bound Quader sets and an upstream's answer crossed (remote-curation.md R-CUR-034, Q-CUR-311): the key of what is counted
 // ([BoundKey]), the most Quader takes and what the answer had. A failure that carries one is Quader's refusal, not the upstream's, and
-// another attempt ends the same.
+// another attempt ends the same. Entry is the archive's entry a reader stood at, "" where none is known: an upstream's word, which goes
+// into the detail of a failure alone. Raise says who raises this bound where that differs from its key ([Bound.Raised]).
 type Bound struct {
 	Key   BoundKey
 	Limit int64
 	Value int64
+	Entry string
+	Raise Raised
+}
+
+// Raised is who raises the bound: what the mark says, else its key ([BoundKey.Raised]).
+func (b Bound) Raised() Raised {
+	if b.Raise != (Raised{}) {
+		return b.Raise
+	}
+	return b.Key.raised
+}
+
+// BoundOption adjusts the mark of [WithBound].
+type BoundOption func(*Bound)
+
+// AtEntry names the archive's entry the reader stood at.
+func AtEntry(name string) BoundOption { return func(b *Bound) { b.Entry = name } }
+
+// RaisedBy says who raises this bound, instead of its key: a format whose limit is a setting.
+func RaisedBy(by Raiser, setting string) BoundOption {
+	return func(b *Bound) { b.Raise = Raised{By: by, Setting: setting} }
 }
 
 // WithBound marks the error as the refusal of a bound of Quader's own (see [Bound]): the download queue classifies it bound wherever
 // the error is wrapped, as long as the wrapper keeps it as the cause. What a client of the format reads is unchanged.
-func WithBound(key BoundKey, limit, value int64) Option {
-	return func(e *Error) { e.Bound = &Bound{Key: key, Limit: limit, Value: value} }
+func WithBound(key BoundKey, limit, value int64, opts ...BoundOption) Option {
+	b := Bound{Key: key, Limit: limit, Value: value}
+	for _, o := range opts {
+		o(&b)
+	}
+	return func(e *Error) { e.Bound = &b }
 }
 
 // WithAwaitsScan marks the refusal of an image that is not scanned yet and that its scan ends (vulnerability-scanning.md R-VULN-015,

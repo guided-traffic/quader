@@ -167,7 +167,8 @@ func readSignature(tr *untrusted.GuardedTar, h *tar.Header, b *bounded) (Signatu
 		return Signature{}, Invalid("a signature is not a regular file")
 	}
 	if h.Size > MaxSignatureBytes {
-		return Signature{}, untrusted.TooLarge(fmt.Sprintf("a signature is larger than %d bytes", MaxSignatureBytes))
+		return Signature{}, untrusted.TooLarge(fmt.Sprintf("a signature is larger than %d bytes", MaxSignatureBytes),
+			errs.WithBound(errs.BoundArchiveEntryBytes, MaxSignatureBytes, h.Size, errs.AtEntry(shorten(h.Name))))
 	}
 	// The member is one entry: what follows it may be the end-of-archive blocks and nothing more.
 	b.max = b.n + MaxSignatureBytes + 4<<10
@@ -194,7 +195,8 @@ func readControl(tr *untrusted.GuardedTar, h *tar.Header, b *bounded, lim untrus
 	var info *pkgInfo
 	for entries := 1; ; entries++ {
 		if entries > lim.Entries {
-			return nil, untrusted.TooLarge(fmt.Sprintf("the control member holds more than %d entries", lim.Entries))
+			return nil, untrusted.TooLarge(fmt.Sprintf("the control member holds more than %d entries", lim.Entries),
+				errs.WithBound(errs.BoundArchiveEntries, int64(lim.Entries), int64(entries)))
 		}
 		if typ := tr.Type(); typ < tar.TypeReg || typ > tar.TypeCont {
 			return nil, Invalid(fmt.Sprintf("entry %q has an unsupported type (%q)", shorten(h.Name), string(typ)))
@@ -237,7 +239,8 @@ func readPkgInfo(tr *untrusted.GuardedTar, h *tar.Header, lim untrusted.Limits) 
 		return nil, Invalid(".PKGINFO is not a regular file")
 	}
 	if h.Size > lim.ManifestEntryBytes {
-		return nil, untrusted.TooLarge(fmt.Sprintf(".PKGINFO is larger than %d bytes", lim.ManifestEntryBytes))
+		return nil, untrusted.TooLarge(fmt.Sprintf(".PKGINFO is larger than %d bytes", lim.ManifestEntryBytes),
+			errs.WithBound(errs.BoundArchiveEntryBytes, lim.ManifestEntryBytes, h.Size, errs.AtEntry(".PKGINFO")))
 	}
 	text, err := io.ReadAll(tr)
 	if err != nil {
@@ -308,7 +311,8 @@ type bounded struct {
 
 func (b *bounded) Read(p []byte) (int, error) {
 	if b.n >= b.max {
-		return 0, untrusted.TooLarge(fmt.Sprintf("a member decompresses to more than %d bytes", b.max))
+		return 0, untrusted.TooLarge(fmt.Sprintf("a member decompresses to more than %d bytes", b.max),
+			errs.WithBound(errs.BoundArchiveEntryBytes, b.max, b.max+1))
 	}
 	if int64(len(p)) > b.max-b.n {
 		p = p[:b.max-b.n]
@@ -316,7 +320,8 @@ func (b *bounded) Read(p []byte) (int, error) {
 	n, err := b.r.Read(p)
 	b.n += int64(n)
 	if b.n > b.ratio*b.m.InMember()+ratioSlack {
-		return n, untrusted.TooLarge(fmt.Sprintf("a member compresses by more than %d:1", b.ratio))
+		return n, untrusted.TooLarge(fmt.Sprintf("a member compresses by more than %d:1", b.ratio),
+			untrusted.PastRatio(int(b.ratio), b.n, b.m.InMember()))
 	}
 	return n, err
 }

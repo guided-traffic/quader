@@ -489,7 +489,8 @@ func (r *remote) document(rq *formats.Request, d *proxy.Document, err error) (*f
 	if d.Bytes != nil {
 		out.Bytes = func(ctx context.Context) ([]byte, error) {
 			if max > 0 && d.Size > max {
-				return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The document is larger than the format reads into memory.")
+				return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The document is larger than the format reads into memory.",
+					errs.WithBound(errs.BoundUpstreamDocumentBytes, max, d.Size))
 			}
 			return d.Bytes(ctx)
 		}

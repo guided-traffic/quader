@@ -108,7 +108,8 @@ func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
 	switch {
 	case !ok:
 	case isRepoMD(rp) && resp.StatusCode == http.StatusOK && resp.ContentLength > MaxDocumentBytes:
-		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream's "+rp.file+" is larger than 16 MiB.")
+		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream's "+rp.file+" is larger than 16 MiB.",
+			errs.WithBound(errs.BoundUpstreamDocumentBytes, MaxDocumentBytes, resp.ContentLength))
 	case isTreeFile(rp) && resp.ContentLength > maxTreeFileBytes:
 		return noTreeFile()
 	case isTreeFile(rp):

@@ -69,7 +69,8 @@ func nextLimit(prev Limit, found bool, repoID int64, f remotecuration.Failure, n
 
 // endsLimit reports whether the end of an attempt of row shows that the upstream answers without a limit again: the attempt began
 // after the limit's last answer, and it ended done (not skipped, which asked nothing) or failed with an answer of the upstream that is
-// no limit. An attempt that was running when the limit began proves nothing: its requests may have been sent before.
+// no limit (Q-CUR-172). A refusal of Quader's at a bound and a document Quader does not read are such an answer where the upstream
+// answered 2xx. An attempt that was running when the limit began proves nothing: its requests may have been sent before.
 func endsLimit(row Row, set settlement, l Limit) bool {
 	if row.StartedAt == nil || !row.StartedAt.After(l.Failure.At) {
 		return false
@@ -87,6 +88,8 @@ func endsLimit(row Row, set settlement, l Limit) bool {
 	case remotecuration.ClassUpstreamNotFound, remotecuration.ClassUpstreamAuth, remotecuration.ClassUpstreamError,
 		remotecuration.ClassUpstreamUnexpected, remotecuration.ClassIntegrity, remotecuration.ClassContentRefused:
 		return true
+	case remotecuration.ClassBound, remotecuration.ClassUpstreamInvalid:
+		return set.Failure.Status/100 == 2
 	}
 	return false
 }

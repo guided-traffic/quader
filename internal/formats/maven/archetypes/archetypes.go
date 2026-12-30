@@ -140,7 +140,8 @@ func (p *parser) start(name string) error {
 		p.root = true
 	case n == 3 && name == elemEntry && p.open[1] == elemList:
 		if p.entries++; p.entries > p.l.Entries {
-			return untrusted.TooLarge(fmt.Sprintf("the catalogue has more than %d entries", p.l.Entries))
+			return untrusted.TooLarge(fmt.Sprintf("the catalogue has more than %d entries", p.l.Entries),
+				errs.WithBound(errs.BoundUpstreamListEntries, int64(p.l.Entries), int64(p.entries)))
 		}
 		if p.entries%1024 == 0 && p.ctx.Err() != nil {
 			return p.ctx.Err()
@@ -205,9 +206,11 @@ func (g *guard) ReadByte() (byte, error) {
 	case err != nil:
 		g.err = err
 	case g.left == 0:
-		g.err = untrusted.TooLarge(fmt.Sprintf("the catalogue is larger than %d bytes", g.l.Bytes))
+		g.err = untrusted.TooLarge(fmt.Sprintf("the catalogue is larger than %d bytes", g.l.Bytes),
+			errs.WithBound(errs.BoundUpstreamDocumentBytes, g.l.Bytes, g.l.Bytes+1))
 	case g.piece == 0:
-		g.err = untrusted.TooLarge(fmt.Sprintf("an entry of the catalogue is larger than %d bytes", g.l.EntryBytes))
+		g.err = untrusted.TooLarge(fmt.Sprintf("an entry of the catalogue is larger than %d bytes", g.l.EntryBytes),
+			errs.WithBound(errs.BoundUpstreamDocumentBytes, int64(g.l.EntryBytes), int64(g.l.EntryBytes)+1))
 	case g.ascii && b >= 0x80:
 		g.err = untrusted.Refused("the document is not UTF-8")
 	}

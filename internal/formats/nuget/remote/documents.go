@@ -30,7 +30,7 @@ func Decode(doc []byte, max int64) ([]byte, error) {
 func decode(doc []byte, max int64, m *workmem.Meter) ([]byte, error) {
 	if !gzipCoded(doc) {
 		if int64(len(doc)) > max {
-			return nil, tooLarge()
+			return nil, tooLarge(max, int64(len(doc)))
 		}
 		return doc, m.Add(int64(len(doc)))
 	}
@@ -50,7 +50,7 @@ func decode(doc []byte, max int64, m *workmem.Meter) ([]byte, error) {
 		return nil, invalidGzip(err)
 	}
 	if int64(len(out)) > max {
-		return nil, tooLarge()
+		return nil, tooLarge(max, int64(len(out)))
 	}
 	return out, nil
 }
@@ -71,8 +71,10 @@ func (c charged) Read(p []byte) (int, error) {
 
 func gzipCoded(doc []byte) bool { return len(doc) >= 2 && doc[0] == 0x1f && doc[1] == 0x8b }
 
-func tooLarge() error {
-	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream document is larger than the limit of documents held in memory.")
+// tooLarge is the 502 of a document of size bytes or more, past max.
+func tooLarge(max, size int64) error {
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream document is larger than the limit of documents held in memory.",
+		errs.WithBound(errs.BoundUpstreamDocumentBytes, max, size))
 }
 
 // StoredXML reports whether a stored document, gzip-coded or not, starts as XML (IsXML). Only its first bytes are inflated.

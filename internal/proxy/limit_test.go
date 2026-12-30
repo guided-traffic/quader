@@ -23,7 +23,7 @@ func TestR_REPO_040_TheSmallestLimitOfADocumentAppliesAndIsNamed(t *testing.T) {
 		kind         Kind
 		repo, format int64 // 0 is none
 		limit        int64
-		key          string // of the bound's mark, "" for none
+		key          string // of the bound's mark
 		says         []string
 	}{
 		"the installation's alone":             {kind: Metadata, limit: 100 * kib, key: "installation_document_bytes", says: []string{"102400 bytes", "proxy.max_metadata_bytes", "an operator raises"}},
@@ -32,8 +32,8 @@ func TestR_REPO_040_TheSmallestLimitOfADocumentAppliesAndIsNamed(t *testing.T) {
 		"the repository's at it":               {kind: Metadata, repo: 100 * kib, limit: 100 * kib, key: "installation_document_bytes", says: []string{"proxy.max_metadata_bytes"}},
 		"the format's below both":              {kind: Metadata, repo: 500 * kib, format: 5 * kib, limit: 5 * kib, key: "upstream_document_bytes", says: []string{"5120 bytes", "no setting raises"}},
 		"the format's above both":              {kind: Metadata, repo: 10 * kib, format: 500 * kib, limit: 10 * kib, key: "repository_document_bytes", says: []string{"limits.maxMetadataBytes"}},
-		"an artifact: the installation's":      {kind: Artifact, format: 5 * kib, limit: 100 * kib, says: []string{"102400 bytes", "proxy.max_artifact_bytes", "limits.maxArtifactBytes overrides"}},
-		"an artifact: the repository's, above": {kind: Artifact, repo: 500 * kib, format: 5 * kib, limit: 500 * kib, says: []string{"512000 bytes", "limits.maxArtifactBytes", "a Maintainer or Owner"}},
+		"an artifact: the installation's":      {kind: Artifact, format: 5 * kib, limit: 100 * kib, key: "installation_artifact_bytes", says: []string{"102400 bytes", "proxy.max_artifact_bytes", "limits.maxArtifactBytes overrides"}},
+		"an artifact: the repository's, above": {kind: Artifact, repo: 500 * kib, format: 5 * kib, limit: 500 * kib, key: "repository_artifact_bytes", says: []string{"512000 bytes", "limits.maxArtifactBytes", "a Maintainer or Owner"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			rem := testRemote()
@@ -65,12 +65,6 @@ func TestR_REPO_040_TheSmallestLimitOfADocumentAppliesAndIsNamed(t *testing.T) {
 				failure := Describe(context.Background(), err)
 				if failure.Class != remotecuration.ClassBound || failure.Step != remotecuration.StepBody || failure.Address != "https://r.example.com/doc" {
 					t.Errorf("the failure: %+v", failure)
-				}
-				if c.key == "" {
-					if failure.Bound != nil {
-						t.Errorf("an artifact's refusal carries the bound %+v", failure.Bound)
-					}
-					continue
 				}
 				if b := failure.Bound; b == nil || b.Key != c.key || b.Limit != c.limit || b.Value != value {
 					t.Errorf("the bound: %+v, want %s %d of %d", b, c.key, value, c.limit)

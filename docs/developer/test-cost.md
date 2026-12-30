@@ -10027,3 +10027,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/npm` | a plain and a scoped package, each under no pattern and under an include and an exclude of it and of another one | under 0.01 s | none | none measurable |
 
 No integration case, no client and no end-to-end case. No other format has a lookup of its own.
+
+## 552. What the limits named in a failed download add (SRF-BOUNDSENTENCE-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/proxy` | `TestR_CUR_034_AnArchivePastTheRatioIsQuadersRefusalInEveryFormat`, one row per format that inspects an archive at a fill; `TestR_CUR_034_ALimitOnTheSizeOfAFileSaysWhoRaisesIt`; `TestR_CUR_034_ARefusalOfContentIsMadeWhileQuaderReads`; `TestR_REPO_040_ARememberedRefusalKeepsItsBound` | 0.1 s together | crafted archives of a few kilobytes | under 1 s |
+| Unit, `internal/formats/untrusted`, `nuget/nupkg`, `apk/apkfile`, `apk/adb` | every bound of the readers once, under lowered limits | 0.1 s together | archives of up to four entries | under 1 s |
+| Unit, `internal/errs`, `internal/remotecuration/queue`, `internal/api/v1` | the census of the raises in the test that parses the tree already; three cases of the limit's end; the two members of a bound | 0.4 s more | the Go files of the tree | under 1 s |
+| Unit, `web` | each key with each ending in both languages | under 0.1 s | none | under 1 s |
+
+No integration case, no client and no end-to-end case. A new format that reads an archive at a fill adds one row of a crafted archive.

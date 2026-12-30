@@ -9,6 +9,8 @@ import (
 	"io"
 	"math"
 	"sort"
+
+	"github.com/guided-traffic/quader/internal/errs"
 )
 
 const (
@@ -64,9 +66,11 @@ func scan(ctx context.Context, ra io.ReaderAt, size int64, lim Limits) (*directo
 	}
 	switch {
 	case end.total > int64(lim.MaxEntries):
-		return nil, invalid(ErrLimit, fmt.Sprintf("the archive holds more than %d entries", lim.MaxEntries))
+		return nil, invalid(ErrLimit, fmt.Sprintf("the archive holds more than %d entries", lim.MaxEntries),
+			errs.WithBound(errs.BoundArchiveEntries, int64(lim.MaxEntries), end.total, errs.RaisedBy(errs.RaisedByOperator, "nuget.archive.max_entries")))
 	case end.size > maxCentralBytes:
-		return nil, invalid(ErrLimit, fmt.Sprintf("the central directory is larger than %d bytes", int64(maxCentralBytes)))
+		return nil, invalid(ErrLimit, fmt.Sprintf("the central directory is larger than %d bytes", int64(maxCentralBytes)),
+			errs.WithBound(errs.BoundArchiveNameBytes, maxCentralBytes, end.size))
 	case end.off > size || end.size > size || end.off > size-end.size:
 		return nil, invalid(ErrNotZip, "the central directory lies outside the archive")
 	case end.size < end.total*centralLen:
@@ -87,7 +91,9 @@ func scan(ctx context.Context, ra io.ReaderAt, size int64, lim Limits) (*directo
 			return nil, err
 		}
 		if declared += r.usize; declared > lim.MaxUncompressedBytes || declared < 0 {
-			return nil, invalid(ErrLimit, fmt.Sprintf("the archive unpacks to more than %d bytes", lim.MaxUncompressedBytes))
+			return nil, invalid(ErrLimit, fmt.Sprintf("the archive unpacks to more than %d bytes", lim.MaxUncompressedBytes),
+				errs.WithBound(errs.BoundArchiveUnpackedBytes, lim.MaxUncompressedBytes, max(declared, lim.MaxUncompressedBytes+1),
+					errs.RaisedBy(errs.RaisedByOperator, "nuget.archive.max_uncompressed_bytes")))
 		}
 		recs = append(recs, r)
 	}
@@ -225,7 +231,8 @@ func (c *centralReader) next() (record, error) {
 	}
 	c.consumed += int64(centralLen + nameLen + extraLen + commentLen)
 	if c.nameTot += int64(nameLen); c.nameTot > maxNameTotal {
-		return record{}, invalid(ErrLimit, fmt.Sprintf("the entry names are larger than %d bytes", int64(maxNameTotal)))
+		return record{}, invalid(ErrLimit, fmt.Sprintf("the entry names are larger than %d bytes", int64(maxNameTotal)),
+			errs.WithBound(errs.BoundArchiveNameBytes, maxNameTotal, c.nameTot))
 	}
 	r := record{name: string(name), flags: le.Uint16(h[8:]), method: le.Uint16(h[10:])}
 	if r.flags&0x1 != 0 || r.flags&0x40 != 0 {

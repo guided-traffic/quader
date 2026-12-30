@@ -173,7 +173,8 @@ func parseRoleContent(doc []byte) (roleContent, error) {
 		out.HTML = storedtext.Clean(*c.ReadmeHTML)
 		if len(out.HTML) > rows.MaxRoleReadmeBytes {
 			return roleContent{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
-				"The upstream's README of the role is larger than "+strconv.Itoa(rows.MaxRoleReadmeBytes)+" bytes.")
+				"The upstream's README of the role is larger than "+strconv.Itoa(rows.MaxRoleReadmeBytes)+" bytes.",
+				errs.WithBound(errs.BoundUpstreamDocumentBytes, rows.MaxRoleReadmeBytes, int64(len(out.HTML))))
 		}
 	}
 	return out, nil

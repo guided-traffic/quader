@@ -108,7 +108,7 @@ func oneName(p refs.Pattern) string {
 // readResults reads an upstream's recipe search: its references, those of another form than Conan 2's left out.
 func readResults(body []byte) ([]refs.Ref, error) {
 	if len(body) > maxAnswerBytes {
-		return nil, answerTooLarge()
+		return nil, answerTooLarge(int64(len(body)))
 	}
 	var in struct {
 		Results []string `json:"results"`

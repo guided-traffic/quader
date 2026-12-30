@@ -41,6 +41,11 @@ function ownSentence(f: CopyFetchFailure): string | null {
       return $localize`:@@copy.fetch.rate-limited:The upstream limits how often Quader may ask it.`;
     case 'content_unavailable':
       return $localize`:@@copy.fetch.lost:The source's stored copy of the file cannot be read.`;
+    case 'upstream_item_too_large':
+    case 'payload_too_large':
+    case 'npm_too_large':
+      // The download's sentence without a bound sends the reader to the technical details, which a copy does not show.
+      return f.bound ? null : $localize`:@@copy.fetch.own-limit:A limit of Quader's own refused what the upstream sent.`;
     case 'server_busy':
     case 'shutting_down':
     case 'unavailable':
@@ -57,7 +62,11 @@ const SAYS_IT_REPEATS = (f: CopyFetchFailure): boolean => f.class === 'upstream_
 /** What follows (R-UI-299): when a copy may pass, where it may, or that it ends the same. "" where the cause's sentence says it. */
 function followSentence(f: CopyFetchFailure): string {
   if (f.retry.reason !== 'may_pass') {
-    return SAYS_IT_REPEATS(f) ? '' : $localize`:@@copy.fetch.repeats:Copying it again ends the same until that is changed.`;
+    if (SAYS_IT_REPEATS(f)) return '';
+    // A limit no setting raises: there is nothing to change (Q-CUR-27530).
+    return f.bound?.raisedBy === 'nobody'
+      ? $localize`:@@copy.fetch.repeats-always:Copying it again ends the same.`
+      : $localize`:@@copy.fetch.repeats:Copying it again ends the same until that is changed.`;
   }
   return f.retryAfter
     ? $localize`:@@copy.fetch.again-in:Copy it again in ${formatCount(f.retryAfter)}:seconds:\u00a0s.`

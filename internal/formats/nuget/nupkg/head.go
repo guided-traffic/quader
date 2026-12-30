@@ -25,7 +25,7 @@ func (a *Archive) Head(ctx context.Context, e Entry, n int64) ([]byte, error) {
 		n = 0
 	}
 	if e.Size > int64(a.lim.MaxRatio)*e.CompressedSize+ratioSlack {
-		return nil, invalid(ErrLimit, fmt.Sprintf("entry %q compresses by more than %d:1", shorten(e.Name), a.lim.MaxRatio))
+		return nil, a.pastRatio(e)
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -63,7 +63,7 @@ func (a *Archive) Stream(ctx context.Context, e Entry) (io.ReadCloser, error) {
 		return nil, invalid(ErrEntry, "the entry has no content")
 	}
 	if e.Size > int64(a.lim.MaxRatio)*e.CompressedSize+ratioSlack {
-		return nil, invalid(ErrLimit, fmt.Sprintf("entry %q compresses by more than %d:1", shorten(e.Name), a.lim.MaxRatio))
+		return nil, a.pastRatio(e)
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err

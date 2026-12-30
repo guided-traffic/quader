@@ -441,7 +441,8 @@ var maxCopyPairs = untrusted.DefaultLimits().JSONMembers
 
 func tooManyCopyPairs() error {
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The ranges of the upstream's vulnerability page hold the copied versions of claimed names "+
-		"more than "+strconv.Itoa(maxCopyPairs)+" times, the most Quader works through for one page, which no setting raises.")
+		"more than "+strconv.Itoa(maxCopyPairs)+" times, the most Quader works through for one page, which no setting raises.",
+		errs.WithBound(errs.BoundUpstreamDocumentValues, int64(maxCopyPairs), int64(maxCopyPairs)+1, errs.RaisedBy(errs.RaisedByNobody, "")))
 }
 
 // auditedCopy is a version copied from an upstream, and how a page names it alone.

@@ -2,6 +2,7 @@ package nuspec
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/guided-traffic/quader/internal/errs"
 )
@@ -24,7 +25,17 @@ var (
 )
 
 // Invalid builds the 400 error of a refused package. reason is one of the Err
-// values of this package or of nupkg and is kept as the cause.
-func Invalid(reason error, detail string) *errs.Error {
-	return errs.E(errs.Invalid, CodeInvalidPackage, detail, errs.WithCause(reason))
+// values of this package or of nupkg and is kept as the cause; a bound that was crossed is marked with opts (errs.WithBound).
+func Invalid(reason error, detail string, opts ...errs.Option) *errs.Error {
+	return errs.E(errs.Invalid, CodeInvalidPackage, detail, append([]errs.Option{errs.WithCause(reason)}, opts...)...)
+}
+
+// TooLarge is the refusal of a .nuspec of size bytes above the limit; entry is its name in the package, "" where it is read alone. An
+// operator raises the limit only where nuget.archive.max_nuspec_bytes lowers it: its default is its maximum.
+func TooLarge(limit, size int64, entry string) *errs.Error {
+	opts := []errs.BoundOption{errs.AtEntry(entry)}
+	if limit < DefaultMaxBytes {
+		opts = append(opts, errs.RaisedBy(errs.RaisedByOperator, "nuget.archive.max_nuspec_bytes"))
+	}
+	return Invalid(ErrTooLarge, fmt.Sprintf("the .nuspec is larger than %d bytes", limit), errs.WithBound(errs.BoundArchiveEntryBytes, limit, size, opts...))
 }

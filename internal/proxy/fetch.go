@@ -915,7 +915,8 @@ func beyondSpool(err error) error {
 	}
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge,
 		"The upstream item "+size+" is larger than the whole spool of this replica ("+strconv.FormatInt(be.Budget, 10)+
-			" bytes) and is never stored; an operator raises "+be.Raise()+".", errs.WithCause(err))
+			" bytes) and is never stored; an operator raises "+be.Raise()+".", errs.WithCause(err),
+		errs.WithBound(errs.BoundSpoolBytes, be.Budget, max(be.Size, be.Budget+1)))
 }
 
 // spool reads a fetched body into the replica's spool: a fill, which f.limit has bounded already (bodyReader) and the spool's

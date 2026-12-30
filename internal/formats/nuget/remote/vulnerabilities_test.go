@@ -33,7 +33,7 @@ func TestR_ARCH_028_ANarrowedPageStaysWithinTheBytesOfADocument(t *testing.T) {
 		t.Errorf("%d entries were taken into a page of %d bytes", added, max)
 	}
 	// What the refusal says of the bound a page is served with: its value, and that nobody can raise it.
-	if e, _ := errs.As(narrowedTooLarge(128 << 20)); !strings.HasSuffix(e.Detail, "than Quader's limit of documents held in memory (128 MiB), which no setting raises.") {
+	if e, _ := errs.As(narrowedTooLarge(128<<20, 128<<20+1)); !strings.HasSuffix(e.Detail, "than Quader's limit of documents held in memory (128 MiB), which no setting raises.") {
 		t.Errorf("the refusal says %q", e.Detail)
 	}
 }

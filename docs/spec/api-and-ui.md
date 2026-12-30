@@ -16659,7 +16659,9 @@ gerade in den Downloads aus. Hier fehlt leider auch der Fortschrittsbalken."
   and members ([remote-curation.md](remote-curation.md) R-CUR-034, Q-CUR-169): what went wrong, whose it was, and what the reader can do.
   "Quader does not take this model: its manifest names 12,000 layers, more than the 10,000 Quader reads." "registry.npmjs.org answered
   503 Service Unavailable." "The connection to registry.example.com:443 failed: its certificate is not trusted here. An administrator
-  adds its CA in the remote's settings." Under it the column says what follows: "Attempt 2 of 5 · next at 10:41", or "Not retried: every
+  adds its CA in the remote's settings." A limit of Quader's own is named with its value and with who raises it: no setting, an operator
+  with the setting's name, or a Maintainer or Owner in the repository's settings. A refusal without a named limit names no remedy
+  ([Q-CUR-27530](remote-curation.md#q-cur-27530--a-failed-download-names-a-remedy-only-where-its-bound-says-who-raises-it)). Under it the column says what follows: "Attempt 2 of 5 · next at 10:41", or "Not retried: every
   attempt would end the same" where the failure's retry decision is `none` with `repeats`.
 - **A file is named as a person knows it** (R-UI-283): "the model's third file (2.1 GiB)", "layer 4 of 12"; a path with a digest stands
   only in the details, with a copy action.

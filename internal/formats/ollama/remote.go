@@ -252,7 +252,8 @@ func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
 	if !t.isManifest() {
 		return nil
 	}
-	tooLargeUp := errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream manifest is larger than the limit of 4 MiB.")
+	tooLargeUp := errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream manifest is larger than the limit of 4 MiB.",
+		errs.WithBound(errs.BoundModelManifestBytes, MaxManifestBytes, max(resp.ContentLength, MaxManifestBytes+1)))
 	if resp.ContentLength > MaxManifestBytes {
 		return tooLargeUp
 	}
@@ -439,7 +440,8 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 	data, err := untrusted.ReadAll(r, MaxManifestBytes)
 	if err != nil {
 		if untrusted.IsTooLarge(err) {
-			return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream manifest is larger than the limit of 4 MiB.")
+			return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "The upstream manifest is larger than the limit of 4 MiB.",
+				errs.WithBound(errs.BoundModelManifestBytes, MaxManifestBytes, max(sp.Size(), MaxManifestBytes+1)))
 		}
 		return nil, err
 	}
