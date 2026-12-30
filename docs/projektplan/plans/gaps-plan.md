@@ -153,7 +153,9 @@ chain 69 removes and adds none, narrows H-5218 and H-82 and amends H-10, H-440 a
 H-4017 and H-5083, narrows H-4137 and H-5145, each with a new title, amends H-14, H-1111, H-2927, H-3062, H-3087, H-5068, H-5100
 and H-5150 and adds H-5228, H-5231 and H-5232, which left 1,163; chain 71 removes none, narrows H-313, H-385, H-4044, H-4113,
 H-4130 and, with a new title, H-450, extends H-60 and H-486, amends H-471, H-1244, H-2271 and H-2306 and adds H-5241, which left
-1,164; chain 72 removes H-5203 and H-5220, narrows H-5179 and amends H-80, which leaves 1,162.
+1,164; chain 72 removes H-5203 and H-5220, narrows H-5179 and amends H-80, which left 1,162; chain 73 removes none, narrows
+H-4538, with a new title, amends H-386, H-2282, H-2283, H-2286, H-2356, H-2360, H-2441, H-2449, H-2453 and H-5026 and adds
+H-5256, which leaves 1,163.
 
 **The packages:** other work has finished none of them. GAP-47 was taken over by SRF-RANGEWAIT-1, which landed with chain 38;
 its rest went into SRF-RANGESTAGED-1, which landed with chain 61, and SRF-RANGEOTHERREPLICA-1 with SRF-HOLDERPACE-1, which
@@ -161,10 +163,11 @@ landed with chain 62. Nine are narrower than their sections say (GAP-2, GAP-3, G
 and GAP-77), 78 are unchanged. 87 are to build: 38 of size S, 38 M and 11 L. The large ones (GAP-1, GAP-4, GAP-17, GAP-21,
 GAP-22, GAP-51, GAP-60, GAP-67, GAP-71, GAP-72 and GAP-73) are cut into 23 parts, so there are 99 builds. The decisions of
 2026-12-26 made two packages of GAP-18, which have both landed, and a third part of GAP-21, whose three parts have landed too.
-Decided packages of the run take single gaps over: SRF-LOGINNAMES-1 took H-2720 from GAP-10 and has landed, the bundles
-FAILWORDS and BOUNDWORDS H-4538 from GAP-41, which landed without it, SRF-RPMBUILDSTREAM-1, which is on `main` with chain 70,
-and SRF-VIRTSHARED-1 H-4017 and H-4137 from GAP-55, which landed without them: H-4017 is closed and H-4137 is narrowed.
-SRF-FORMATCACHE-1, which GAP-53, GAP-54, GAP-60 and GAP-20 waited for, landed with chain 60 and holds GAP-96.
+Decided packages of the run take single gaps over: SRF-LOGINNAMES-1 took H-2720 from GAP-10 and has landed, the bundle
+BOUNDWORDS the rest of H-4538 from GAP-41, which landed without it, SRF-BOUNDSENTENCE-1 narrows that gap with chain 73,
+SRF-RPMBUILDSTREAM-1, which is on `main` with chain 70, and SRF-VIRTSHARED-1 H-4017 and H-4137 from GAP-55, which landed without
+them: H-4017 is closed and H-4137 is narrowed. SRF-FORMATCACHE-1, which GAP-53, GAP-54, GAP-60 and GAP-20 waited for, landed
+with chain 60 and holds GAP-96.
 
 **The time** [I]; no package of this plan had been built when it was read, so the first few show whether it holds. GAP-49,
 planned with 1.5 builder-days, took one builder about an hour, without its part on H-4199, which SRF-UPSTREAMPACE-1 took. The
