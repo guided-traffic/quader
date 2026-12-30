@@ -82,7 +82,8 @@ accepts only bound tokens, is `invalid_token`. The response never says whether a
   `auth.tokens.max_technical_tokens_per_account` technical tokens and at most `auth.tokens.max_active_per_principal.sat` of them
   with a live secret; a second live secret of one token comes only from a rotation's overlap (`409 technical_token_active`).
   Deleting a technical token revokes its secrets and deletes the row; the cleanup task deletes a token once the retention has
-  deleted the rows of all its secrets (`IdentityDeleteEndedTechnicalTokens`).
+  deleted the rows of all its secrets, and only one that has no secret at the moment it is locked
+  (`IdentityLockEndedTechnicalTokens`, `IdentityDeleteEndedTechnicalTokens`).
 - The local administrator and the built-in principals hold no token; a service account has no session.
 
 ## Validation, caches and revocation

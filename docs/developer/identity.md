@@ -84,7 +84,7 @@ the decisions of this area are Q-AUTH-18 to Q-AUTH-22 and Q-AUTH-41 to Q-AUTH-48
 | `bastion.go` | The Bastion token (type `bst`, R-BAS-004): `CreateBastion`/`CreateBastionTx` (the lifetime rule of `auth.tokens.bst`, the limit per registration under the owner lock), `RevokeBastionToken`, `RevokeAllOfBastionTx` (deleting a registration), `AuthenticateBastion` (the validation of the interface, through the cache `auth_tokens` and `BastionTokenBySecret`) |
 | `settings.go` | `SettingsStore`: cache `auth_settings`, `Effective`, `Update` (R-AUTH-040); the journal entry of `settings.auth.changed` carries both runtime maxima before and after, `null` for the YAML value (Q-AUTH-207) |
 | `journal_replay.go` | The replay of the token events; `replaySettings` replays `settings.auth.changed` part by part: each maximum (`maxOrder`, a total order with `null` the longest, so it never suspends), lowering by `IdentityLowerPATMax` and `IdentityLowerSATMax`, which also take a default above the new maximum down to it |
-| `tasks.go` | `Cleanup` (`token-cleanup`), `NoticeExpiring` (`token-expiry-notice`) |
+| `tasks.go` | `Cleanup` (`token-cleanup`), `NoticeExpiring` (`token-expiry-notice`). The technical tokens without a secret are locked by one statement and deleted by a second, which sees a secret committed before the lock ([Q-AUTH-45840](../spec/identity-and-authentication.md#q-auth-45840--the-cleanup-locks-a-technical-token-and-looks-at-its-secrets-again)) |
 
 ## Request path
 

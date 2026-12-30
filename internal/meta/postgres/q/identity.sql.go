@@ -409,24 +409,20 @@ func (q *Queries) IdentityDeclaredRoles(ctx context.Context, principalID string)
 	return items, nil
 }
 
-const identityDeleteEndedTechnicalTokens = `-- name: IdentityDeleteEndedTechnicalTokens :one
-WITH d AS (
-    DELETE FROM technical_token t
-     WHERE t.id IN (SELECT x.id FROM technical_token x
-                     WHERE NOT EXISTS (SELECT 1 FROM api_token a WHERE a.technical_token_id = x.id)
-                       FOR UPDATE SKIP LOCKED)
-    RETURNING 1)
-SELECT count(*) FROM d
+const identityDeleteEndedTechnicalTokens = `-- name: IdentityDeleteEndedTechnicalTokens :execrows
+DELETE FROM technical_token t
+ WHERE t.id = ANY($1::text[]::uuid[])
+   AND NOT EXISTS (SELECT 1 FROM api_token a WHERE a.technical_token_id = t.id)
 `
 
-// A technical token whose last secret row the retention deleted is deleted with it (R-AUTH-045): a technical token is created
-// with its first secret in one transaction, so one without any row has none live and no history. A technical token a new
-// secret holds locked (IdentityLockTechnicalToken) is skipped and looked at by the next run.
-func (q *Queries) IdentityDeleteEndedTechnicalTokens(ctx context.Context) (int64, error) {
-	row := q.db.QueryRow(ctx, identityDeleteEndedTechnicalTokens)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
+// Deletes those of the locked technical tokens that still have no secret: a statement of its own sees every secret committed before
+// the locks were taken, and none can come while they are held (Q-AUTH-45840).
+func (q *Queries) IdentityDeleteEndedTechnicalTokens(ctx context.Context, ids []string) (int64, error) {
+	result, err := q.db.Exec(ctx, identityDeleteEndedTechnicalTokens, ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const identityDeleteExpiredTokens = `-- name: IdentityDeleteExpiredTokens :one
@@ -2543,6 +2539,37 @@ func (q *Queries) IdentityLiveSecretsOf(ctx context.Context, id string) ([]strin
 	return items, nil
 }
 
+const identityLockEndedTechnicalTokens = `-- name: IdentityLockEndedTechnicalTokens :many
+SELECT x.id::text AS id FROM technical_token x
+ WHERE NOT EXISTS (SELECT 1 FROM api_token a WHERE a.technical_token_id = x.id)
+ ORDER BY x.id LIMIT $1::int
+   FOR UPDATE SKIP LOCKED
+`
+
+// The technical tokens whose last secret row the retention deleted, locked: a technical token is created with its first secret in
+// one transaction, so one without any row has none live and no history (R-AUTH-045). One that a new secret holds locked
+// (IdentityLockTechnicalToken) is skipped and looked at by the next run. IdentityDeleteEndedTechnicalTokens follows in the same
+// transaction: this statement's look at the secrets is older than its locks.
+func (q *Queries) IdentityLockEndedTechnicalTokens(ctx context.Context, maxRows int32) ([]string, error) {
+	rows, err := q.db.Query(ctx, identityLockEndedTechnicalTokens, maxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const identityLockGroup = `-- name: IdentityLockGroup :many
 SELECT principal_id::text AS id, auto_join, sync_detached, members_external FROM user_group WHERE principal_id = $1::text::uuid FOR UPDATE
 `
@@ -2702,8 +2729,8 @@ type IdentityLockTechnicalTokenRow struct {
 	Revision    int64
 }
 
-// The technical token of the name, locked: a new secret, a description change and a delete of one technical token run one after
-// the other.
+// The technical token of the name, locked: a new secret, a description change, a delete and the cleanup of one technical token run
+// one after the other. Who also locks the account's principal locks that first, and the secrets after this row (Q-AUTH-45840).
 func (q *Queries) IdentityLockTechnicalToken(ctx context.Context, arg IdentityLockTechnicalTokenParams) ([]IdentityLockTechnicalTokenRow, error) {
 	rows, err := q.db.Query(ctx, identityLockTechnicalToken, arg.AccountID, arg.Name)
 	if err != nil {

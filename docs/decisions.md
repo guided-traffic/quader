@@ -19115,10 +19115,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTH
 
-179 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+180 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 179 questions</summary>
+<summary>Q-AUTH: 180 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19301,6 +19301,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-27980](spec/identity-and-authentication.md#q-auth-27980--a-restore-marks-who-a-group-had-made-external-and-brings-no-membership-back) | A restore marks who a group had made external and brings no membership back | Decided by the development agent on 2026-12-28 (package GAP-1b) | (a) The entry names the person, and the replay sets their own flag | — |
 | [Q-AUTH-36550](spec/identity-and-authentication.md#q-auth-36550--a-credential-refused-without-a-lookup-is-no-failed-credential) | A credential refused without a lookup is no failed credential | Decided by the development agent on 2026-12-29 (package SRF-THROTTLEREPEAT-1) | (a) Not counted, as at a Bastion ([bastion.md](spec/bastion.md#q-bas-603--a-credential-refused-by-its-form-is-no-failed-authentication) Q-BAS-603) | — |
 | [Q-AUTH-36551](spec/identity-and-authentication.md#q-auth-36551--a-rejected-token-is-remembered-for-a-minute-read-once-and-counted-once) | A rejected token is remembered for a minute, read once and counted once | Decided by the development agent on 2026-12-29 (package SRF-THROTTLEREPEAT-1) | (a) Each replica remembers a rejection for the throttle's window | — |
+| [Q-AUTH-45840](spec/identity-and-authentication.md#q-auth-45840--the-cleanup-locks-a-technical-token-and-looks-at-its-secrets-again) | The cleanup locks a technical token and looks at its secrets again | Decided by the development agent on 2026-12-30 (package SRF-TOKENCLEANUPRACE-1) | (a), in batches of at most 1,000. | — |
 
 </details>
 

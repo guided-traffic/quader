@@ -73,6 +73,10 @@ func (s *Service) ApplyDeclaredSCIMTx(ctx context.Context, tx meta.Tx, c princip
 	if _, err := lockOwner(ctx, qs, acct.ID, TypeSAT); err != nil {
 		return SCIMDeclaredResult{}, err
 	}
+	ttID, err := lockedTechnical(ctx, qs, acct.ID, SCIMTechnicalName)
+	if err != nil {
+		return SCIMDeclaredResult{}, err
+	}
 	live, err := qs.ScimConnectorSecrets(ctx)
 	if err != nil {
 		return SCIMDeclaredResult{}, err
@@ -105,9 +109,10 @@ func (s *Service) ApplyDeclaredSCIMTx(ctx context.Context, tx meta.Tx, c princip
 		// A value that was revoked (perhaps as leaked) or expired, or that is another token's, is never made valid again.
 		return SCIMDeclaredResult{}, errors.New("the declared value is a token Quader revoked, that expired or that belongs to another account; put a new value into the Secret (quader admin scim token generate)")
 	}
-	ttID, err := s.scimTechnicalTx(ctx, tx, qs, c, acct)
-	if err != nil {
-		return SCIMDeclaredResult{}, err
+	if ttID == "" {
+		if ttID, err = s.createSCIMTechnicalTx(ctx, tx, qs, c, acct); err != nil {
+			return SCIMDeclaredResult{}, err
+		}
 	}
 	sc := connectorScope()
 	id := principal.NewID()
@@ -137,20 +142,17 @@ func (s *Service) ApplyDeclaredSCIMTx(ctx context.Context, tx meta.Tx, c princip
 	})
 }
 
-// scimTechnicalTx returns the ID of the connector's technical token scim, created when it has none.
-func (s *Service) scimTechnicalTx(ctx context.Context, tx meta.Tx, qs *q.Queries, c principal.Caller, acct principal.ServiceAccount) (string, error) {
-	rows, err := qs.IdentityTechnicalTokens(ctx, q.IdentityTechnicalTokensParams{AccountID: acct.ID, Name: SCIMTechnicalName})
+// createSCIMTechnicalTx creates the connector's technical token scim and returns its ID.
+func (s *Service) createSCIMTechnicalTx(ctx context.Context, tx meta.Tx, qs *q.Queries, c principal.Caller, acct principal.ServiceAccount) (string, error) {
+	id := principal.NewID()
+	rows, err := qs.IdentityInsertTechnicalToken(ctx, q.IdentityInsertTechnicalTokenParams{
+		ID: id, AccountID: acct.ID, Name: SCIMTechnicalName, Description: "", CreatedBy: c.Actor.ID,
+	})
 	if err != nil {
 		return "", err
 	}
-	if len(rows) > 0 {
-		return rows[0].ID, nil
-	}
-	id := principal.NewID()
-	if _, err := qs.IdentityInsertTechnicalToken(ctx, q.IdentityInsertTechnicalTokenParams{
-		ID: id, AccountID: acct.ID, Name: SCIMTechnicalName, Description: "", CreatedBy: c.Actor.ID,
-	}); err != nil {
-		return "", err
+	if len(rows) == 0 {
+		return "", errors.New("the connector's technical token " + SCIMTechnicalName + " was created by another transaction at the same time")
 	}
 	return id, s.o.Recorder.RecordTx(ctx, tx, technicalEvent(audit.EventTechnicalTokenCreated, c, acct, id, SCIMTechnicalName, nil))
 }
@@ -171,6 +173,10 @@ func (s *Service) IssueSCIM(ctx context.Context, c principal.Caller, acct princi
 		if _, err := lockOwner(ctx, qs, acct.ID, TypeSAT); err != nil {
 			return err
 		}
+		existing, err := lockedTechnical(ctx, qs, acct.ID, SCIMTechnicalName)
+		if err != nil {
+			return err
+		}
 		live, err := qs.ScimConnectorSecrets(ctx)
 		if err != nil {
 			return err
@@ -183,11 +189,7 @@ func (s *Service) IssueSCIM(ctx context.Context, c principal.Caller, acct princi
 				return err
 			}
 		}
-		existing, err := qs.IdentityTechnicalTokens(ctx, q.IdentityTechnicalTokensParams{AccountID: acct.ID, Name: SCIMTechnicalName})
-		if err != nil {
-			return err
-		}
-		if len(existing) > 0 {
+		if existing != "" {
 			created, err = s.NewSecretTx(ctx, tx, acct, SCIMTechnicalName, req)
 			return err
 		}

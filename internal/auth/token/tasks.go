@@ -51,11 +51,40 @@ func (s *Service) Cleanup(ctx context.Context) (int64, error) {
 	}
 	// A technical token whose last secret row went is deleted too (R-AUTH-045); its rules go with limits-cleanup and its usage
 	// stays until its own retention (usage-and-limits.md R-LIM-038).
-	err = s.o.DB.Read(ctx, func(db q.DBTX) error {
-		_, err := q.New(db).IdentityDeleteEndedTechnicalTokens(ctx)
+	err = inBatches(ctx, taskBatch, func() (int, int64, error) { return s.deleteEndedTechnical(ctx) })
+	return total, principal.DBErr("token.cleanup", err)
+}
+
+// deleteEndedTechnical deletes at most taskBatch technical tokens without a secret and returns how many it locked and deleted. It
+// locks first and looks again: a secret issued between the first look and the lock is one the second statement sees, and its
+// technical token stays (Q-AUTH-45840). It waits for nobody while it holds a lock, so it closes no cycle.
+func (s *Service) deleteEndedTechnical(ctx context.Context) (locked int, deleted int64, err error) {
+	err = s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		qs := principal.Queries(tx)
+		ids, err := qs.IdentityLockEndedTechnicalTokens(ctx, taskBatch)
+		locked, deleted = len(ids), 0
+		if err != nil || len(ids) == 0 {
+			return err
+		}
+		deleted, err = qs.IdentityDeleteEndedTechnicalTokens(ctx, ids)
 		return err
 	})
-	return total, principal.DBErr("token.cleanup", err)
+	return locked, deleted, err
+}
+
+// inBatches runs del until it locked fewer than size rows, deleted none of those it locked (rows that stay must not make it run
+// on), failed, or ctx ended.
+func inBatches(ctx context.Context, size int, del func() (locked int, deleted int64, err error)) error {
+	for ctx.Err() == nil {
+		locked, deleted, err := del()
+		if err != nil {
+			return err
+		}
+		if locked < size || deleted == 0 {
+			return nil
+		}
+	}
+	return ctx.Err()
 }
 
 // deleteInBatches runs del, which deletes at most taskBatch rows, until a batch is not full, and returns the rows deleted.

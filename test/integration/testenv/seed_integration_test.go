@@ -16,7 +16,7 @@ import (
 
 // mintBesideTheCleanup mints a service account's token while a replica's token-cleanup runs: the task deletes a technical token without a secret
 // (R-AUTH-045), so the harness writes both in one transaction, as the product does. A lock on the secrets' table holds the mint at its
-// second row until the cleanup's statement has run.
+// second row until the cleanup's statements have run.
 func mintBesideTheCleanup(t *testing.T, s *Stack) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -44,7 +44,11 @@ func mintBesideTheCleanup(t *testing.T, s *Stack) {
 					return err
 				}
 			}
-			if _, err := q.New(tx).IdentityDeleteEndedTechnicalTokens(ctx); err != nil {
+			ids, err := q.New(tx).IdentityLockEndedTechnicalTokens(ctx, 1000)
+			if err != nil {
+				return err
+			}
+			if _, err := q.New(tx).IdentityDeleteEndedTechnicalTokens(ctx, ids); err != nil {
 				return err
 			}
 			return tx.Commit(ctx)

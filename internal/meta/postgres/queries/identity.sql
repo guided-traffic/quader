@@ -934,17 +934,22 @@ WITH d AS (
     RETURNING 1)
 SELECT count(*) FROM d;
 
--- name: IdentityDeleteEndedTechnicalTokens :one
--- A technical token whose last secret row the retention deleted is deleted with it (R-AUTH-045): a technical token is created
--- with its first secret in one transaction, so one without any row has none live and no history. A technical token a new
--- secret holds locked (IdentityLockTechnicalToken) is skipped and looked at by the next run.
-WITH d AS (
-    DELETE FROM technical_token t
-     WHERE t.id IN (SELECT x.id FROM technical_token x
-                     WHERE NOT EXISTS (SELECT 1 FROM api_token a WHERE a.technical_token_id = x.id)
-                       FOR UPDATE SKIP LOCKED)
-    RETURNING 1)
-SELECT count(*) FROM d;
+-- name: IdentityLockEndedTechnicalTokens :many
+-- The technical tokens whose last secret row the retention deleted, locked: a technical token is created with its first secret in
+-- one transaction, so one without any row has none live and no history (R-AUTH-045). One that a new secret holds locked
+-- (IdentityLockTechnicalToken) is skipped and looked at by the next run. IdentityDeleteEndedTechnicalTokens follows in the same
+-- transaction: this statement's look at the secrets is older than its locks.
+SELECT x.id::text AS id FROM technical_token x
+ WHERE NOT EXISTS (SELECT 1 FROM api_token a WHERE a.technical_token_id = x.id)
+ ORDER BY x.id LIMIT sqlc.arg(max_rows)::int
+   FOR UPDATE SKIP LOCKED;
+
+-- name: IdentityDeleteEndedTechnicalTokens :execrows
+-- Deletes those of the locked technical tokens that still have no secret: a statement of its own sees every secret committed before
+-- the locks were taken, and none can come while they are held (Q-AUTH-45840).
+DELETE FROM technical_token t
+ WHERE t.id = ANY(sqlc.arg(ids)::text[]::uuid[])
+   AND NOT EXISTS (SELECT 1 FROM api_token a WHERE a.technical_token_id = t.id);
 
 -- Technical tokens (R-AUTH-045) ---------------------------------------------------
 
@@ -988,8 +993,8 @@ SELECT a.id::text AS id, a.technical_token_id::text AS technical_token_id, a.hin
  ORDER BY a.technical_token_id, a.created_at DESC, a.id DESC;
 
 -- name: IdentityLockTechnicalToken :many
--- The technical token of the name, locked: a new secret, a description change and a delete of one technical token run one after
--- the other.
+-- The technical token of the name, locked: a new secret, a description change, a delete and the cleanup of one technical token run
+-- one after the other. Who also locks the account's principal locks that first, and the secrets after this row (Q-AUTH-45840).
 SELECT t.id::text AS id, t.name, t.description, t.revision
   FROM technical_token t
  WHERE t.service_account_id = sqlc.arg(account_id)::text::uuid AND t.name = sqlc.arg(name)::text

@@ -10397,3 +10397,14 @@ Measured on the development machine (`darwin/arm64`) with the race detector and 
 | Unit, `internal/mirror` | the message a failed pass stores, of an error with a cause | under 0.01 s | none | none measurable |
 
 No integration case and no client: the behaviour is the link's, the pool's and the mirror pass's. With 25 formats the same.
+
+## 584. What the cleanup beside a new secret adds (SRF-TOKENCLEANUPRACE-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) with other work beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `identity` | a secret issued between the cleanup's look and its lock, the declared SCIM secret beside the cleanup, and four issues that wait for it; each step waits for the lock of the one before | 1.0 s on a quiet host, 2.3 s beside a build | a handful of rows | 1 to 2 s |
+| Unit, `internal/auth/token` | the end of the batches | under 0.01 s | none | none measurable |
+
+No client and no end-to-end case. With 25 formats the same: no format has a token of its own.

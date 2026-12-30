@@ -185,11 +185,15 @@ func (s *Service) IssueTechnical(ctx context.Context, acct principal.ServiceAcco
 	var created Created
 	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		qs := principal.Queries(tx)
-		existing, err := qs.IdentityTechnicalTokens(ctx, q.IdentityTechnicalTokensParams{AccountID: acct.ID, Name: r.Name})
+		// The account before its technical token, as every issue locks them; the issue itself judges the account.
+		if _, err := qs.IdentityLockPrincipal(ctx, acct.ID); err != nil {
+			return err
+		}
+		existing, err := lockedTechnical(ctx, qs, acct.ID, r.Name)
 		if err != nil {
 			return err
 		}
-		if len(existing) > 0 {
+		if existing != "" {
 			created, err = s.NewSecretTx(ctx, tx, acct, r.Name, r.Request)
 			return err
 		}
@@ -197,6 +201,17 @@ func (s *Service) IssueTechnical(ctx context.Context, acct principal.ServiceAcco
 		return err
 	})
 	return created, principal.DBErr("token.issue_technical", err)
+}
+
+// lockedTechnical returns the ID of the account's technical token of the name, locked, or "" when it has none. The caller holds the
+// account's principal and has locked no secret yet: principal, technical token, secrets is the order of every path that takes more
+// than one of them, and token-cleanup, which takes a technical token without a secret, passes a locked one by (Q-AUTH-45840).
+func lockedTechnical(ctx context.Context, qs *q.Queries, accountID, name string) (string, error) {
+	rows, err := qs.IdentityLockTechnicalToken(ctx, q.IdentityLockTechnicalTokenParams{AccountID: accountID, Name: name})
+	if err != nil || len(rows) == 0 {
+		return "", err
+	}
+	return rows[0].ID, nil
 }
 
 // ListTechnical lists the technical tokens of an account by name, each with its secrets.

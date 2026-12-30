@@ -2451,7 +2451,8 @@ the owner's word and the name in the UI and the API; the principal kind stays `s
   secret, the predecessor in a rotation's overlap not counted (409 `token_limit_reached`), and at most
   `auth.tokens.max_technical_tokens_per_account` (100) technical tokens in all (409 `technical_token_limit_reached`).
 - **Retention**: when `token-cleanup` (R-AUTH-043) deletes the last secret row of a technical token that has no live secret, it
-  deletes the technical token too.
+  deletes the technical token too. A technical token that gets a new secret while the task runs stays, with that secret
+  ([Q-AUTH-45840](#q-auth-45840--the-cleanup-locks-a-technical-token-and-looks-at-its-secrets-again)).
 - **What changes for the existing accounts**: the project and instance accounts keep their rights; their token operations become the
   technical-token operations below and `POST …/tokens` of a service account goes (`DELETE …/tokens`, which revokes every token of
   an account of the instance or a project, stays, R-AUTH-029). The migration deletes the stored SATs, which name no technical token;
@@ -4823,7 +4824,7 @@ releases its job.
 | Task | Does | Default schedule (proposed) | Owning requirement |
 |---|---|---|---|
 | `session-cleanup` | Deletes `cli_login` rows past `expires_at`, `ui_session` rows 30 days after their end, and the access of connected accounts whose time ran out | `*/10 * * * *` | R-AUTH-010, R-AUTH-034, R-AUTH-047 |
-| `token-cleanup` | Deletes `api_token` rows, and the rows of a deleted Bastion registration's tokens, `retention_after_end` after expiry or revocation | `40 3 * * *` | R-AUTH-023 |
+| `token-cleanup` | Deletes `api_token` rows, and the rows of a deleted Bastion registration's tokens, `retention_after_end` after expiry or revocation, and the technical tokens left without a secret | `40 3 * * *` | R-AUTH-023, R-AUTH-045 |
 | `token-expiry-notice` | Writes `token.expiring` for tokens entering the notice period | `0 6 * * *` | R-AUTH-032 |
 | `user-dormancy` (P1) | Disables dormant users and emits the dormancy warnings | `30 4 * * *` | R-AUTH-021 |
 
@@ -9117,6 +9118,31 @@ rejection ends with its minute at the latest.
 [bastion.go](../../internal/auth/token/bastion.go), [recognize.go](../../internal/bastionmain/recognize.go).
 Tests: [rejections_test.go](../../internal/auth/token/rejections_test.go), unit; `TestR_BAS_127_*` (`bastionreg`), `TestR_AUTH_049_*` and
 the SCIM tests (`identity`), integration.
+
+### Q-AUTH-45840 · The cleanup locks a technical token and looks at its secrets again
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-TOKENCLEANUPRACE-1) — selected from the options below; it
+stands until the owner objects.
+
+Context: `token-cleanup` deletes a technical token whose last secret row is gone. A statement judges "has no secret" on its snapshot, which
+is older than the row lock it then takes, so a secret committed in between went with its token. Whoever read the technical token without a
+lock before issuing a secret (the declared and the issued SCIM secret, the command line) could find it gone a statement later.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One transaction, two statements: lock the candidates, then delete those that still have no secret; whoever issues a secret for a token it looked up locks it at the look (chosen) | The second statement's snapshot is younger than the locks, so it sees every secret committed before them | A second statement per batch |
+| (b) A new secret updates the row of its technical token, so that the cleanup's lock checks the condition anew | One statement stays | The check runs its look at the secrets on the old snapshot |
+| (c) The foreign key of the secrets refuses the delete | The database decides | One such token fails the whole statement, and deleting an account, a project or a repository relies on the cascade |
+| (d) The cleanup locks the account first, as every issue does | One order for all | The daily task and the users' transactions wait for each other |
+
+**Choice:** (a), in batches of at most 1,000. The order of the locks is principal, technical token, secrets. The cleanup passes a locked
+technical token by and holds no other lock when it locks, so it closes no cycle. Who meets it waits for its commit: a new secret is
+answered `404`, as after the cleanup; the SCIM secrets and the command line create the technical token anew.
+
+**Applied in the spec:** R-AUTH-043, R-AUTH-045. Code: `deleteEndedTechnical` of [tasks.go](../../internal/auth/token/tasks.go),
+`lockedTechnical` of [technical.go](../../internal/auth/token/technical.go). Tests: `TestR_AUTH_045_ANewSecretSurvivesTheCleanup`,
+`TestR_AUTH_039_TheDeclaredSecretSurvivesTheCleanup`, `TestR_AUTH_045_WhoMeetsTheCleanupWaitsForIt`,
+`TestR_AUTH_043_TheEndedTechnicalTokensGoInBatches`.
 
 ## What this does not cover
 
