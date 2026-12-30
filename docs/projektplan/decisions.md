@@ -6,6 +6,39 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 An entry whose result reaches the spec moves there and is deleted here. What the [decision pipeline](decision-pipeline.md) decided
 without him stands here the same way until its package writes the decision block; those entries say so in their title.
 
+## 2026-12-30 · The page of the Bastions says whose a state is, and replaced replicas are collapsed
+
+The owner, of the admin page of the Bastions: "Auf der Seite der Bastionen fehlen mir Details dazu, ob die Deployments einen
+geteilten Zustand haben (gemeinsamer Valkey) oder jede Instanz einen seperaten Zustand hält. Hat jede Bastion ihren eigenen
+Zustand, müssen sicherheitsrelevante Kennzahlen zum Zustand seperat veröffentlicht werden. Teilen sie sich einen Zustand über
+einen zentralen Valkey, soll der gemeinsame Zustand dargestellt werden."
+
+And a little later: "Außerdem wünsche ich, dass alte Replikate die nach einem Upgrade ersetzt wurden, zugeklappt dargestellt
+werden, damit man von der Liste vergangener Bastions nicht so erschlagen wird."
+
+Both are the package SRF-BASTIONSTATESHOWN-1. It is built with priority, as one bundle with SRF-BASTIONREPLICACOUNT-1, by which
+the page counts the replicas that run now ([open.md](open.md#1--next-in-this-order)). The development agent reads the second
+sentence so: the replicas that run now are listed open, the replaced ones stand under one collapsed line, bounded when it is
+opened, and the figures count the running ones. A silent replica that nothing replaced stays in the open list, since it is what
+the page warns of.
+
+## 2026-12-30 · The main installation watches its Bastions
+
+The owner: "Quader soll heuristisch die angeschlossenen Bastionen überwachen, wenn ein Bastion sich nicht mehr an seine
+eingestellten Settings hält, weil er zum Beispiel gehakt wurde und jetzt über ihn Angriffe laufen, muss das von Quader bemerkt
+werden. Wenn eine Bastion API Calls gegen Quader nutzt, die nicht dem vorgesehenen Verhalten eines Bastion entsprechen, muss das
+bemerkt werden, das muss zu Audit Events und zu Alarmen führen."
+
+It becomes SRF-BASTIONWATCH-1, in five packages and a measurement ([open.md](open.md#1--next-in-this-order)). What is built:
+
+- **What it judges by:** what the main installation sees itself, not what a Bastion reports of itself.
+- **Three kinds of signs, each with an audit event and an alarm:** certain ones, a call that no Bastion makes for example, which
+  stand until a person acknowledges them; likely ones; and signs that come through a Bastion from its callers, which never say
+  that the Bastion itself behaves oddly.
+- **No sign acts by itself.** A call that no Bastion makes is refused; the event is written and the alarm raised, and a person
+  disables the Bastion.
+- **The limits a Bastion was handed** are watched and not enforced. Their thresholds rest on a measurement of a healthy Bastion.
+
 ## 2026-12-29 · What the decision pipeline decided: the questions that waited for the owner
 
 The questions that were open on the evening of 2026-12-29 went through the [decision pipeline](decision-pipeline.md), grouped by

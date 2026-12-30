@@ -151,7 +151,9 @@ chain 66 removes none, extends H-3253 and adds H-5213, H-5214 and H-5218, which 
 and H-1026 and adds H-5217 and H-5221, which left 1,161; chain 68 removes H-791 and adds H-5219 and H-5220, which left 1,162;
 chain 69 removes and adds none, narrows H-5218 and H-82 and amends H-10, H-440 and H-5204, which left 1,162; chain 70 removes
 H-4017 and H-5083, narrows H-4137 and H-5145, each with a new title, amends H-14, H-1111, H-2927, H-3062, H-3087, H-5068, H-5100
-and H-5150 and adds H-5228, H-5231 and H-5232, which leaves 1,163.
+and H-5150 and adds H-5228, H-5231 and H-5232, which left 1,163; chain 71 removes none, narrows H-313, H-385, H-4044, H-4113,
+H-4130 and, with a new title, H-450, extends H-60 and H-486, amends H-471, H-1244, H-2271 and H-2306 and adds H-5241, which
+leaves 1,164.
 
 **The packages:** other work has finished none of them. GAP-47 was taken over by SRF-RANGEWAIT-1, which landed with chain 38;
 its rest went into SRF-RANGESTAGED-1, which landed with chain 61, and SRF-RANGEOTHERREPLICA-1 with SRF-HOLDERPACE-1, which
@@ -160,8 +162,8 @@ and GAP-77), 78 are unchanged. 87 are to build: 38 of size S, 38 M and 11 L. The
 GAP-22, GAP-51, GAP-60, GAP-67, GAP-71, GAP-72 and GAP-73) are cut into 23 parts, so there are 99 builds. The decisions of
 2026-12-26 made two packages of GAP-18, which have both landed, and a third part of GAP-21, whose three parts have landed too.
 Decided packages of the run take single gaps over: SRF-LOGINNAMES-1 took H-2720 from GAP-10 and has landed, the bundles
-FAILWORDS and BOUNDWORDS H-4538 from GAP-41, which landed without it, SRF-RPMBUILDSTREAM-1, which lands with chain 70, and
-SRF-VIRTSHARED-1 H-4017 and H-4137 from GAP-55, which landed without them: H-4017 is closed and H-4137 is narrowed.
+FAILWORDS and BOUNDWORDS H-4538 from GAP-41, which landed without it, SRF-RPMBUILDSTREAM-1, which is on `main` with chain 70,
+and SRF-VIRTSHARED-1 H-4017 and H-4137 from GAP-55, which landed without them: H-4017 is closed and H-4137 is narrowed.
 SRF-FORMATCACHE-1, which GAP-53, GAP-54, GAP-60 and GAP-20 waited for, landed with chain 60 and holds GAP-96.
 
 **The time** [I]; no package of this plan had been built when it was read, so the first few show whether it holds. GAP-49,
@@ -212,7 +214,7 @@ file that is neither a tar nor a pickle, and a pickle in zstd; a pickle of proto
 and PyTorch's oldest format, a tar.
 [H-3145](../../security/malware-scanning.md#h-3145--a-model-in-a-compressed-tar-above-clamavs-limits-stays-unscannable) keeps
 the model in a compressed tar above ClamAV's limits: the model check finds a malicious file in it and vouches for none. Both
-stay open with that rest; of three rows of the fix run that take single points, SRF-OLDJOBLIB-1 lands with chain 70, and
+stay open with that rest; of three rows of the fix run that take single points, SRF-OLDJOBLIB-1 is on `main` with chain 70, and
 SRF-ARCHIVEBOUNDSAID-1 and SRF-ZSTDPICKLE-1 are open. GAP-29 narrowed H-575 and did not close it, as the plan had said.
 [H-575](../../security/vulnerability-scanning.md#h-575--a-record-that-is-rejected-is-not-applied) keeps three cases: a record
 that fails validation; one that a bound of its reading as a stream stops; and a version left out of a record that lists more
