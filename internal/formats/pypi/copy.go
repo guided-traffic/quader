@@ -8,7 +8,6 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
-	"github.com/guided-traffic/quader/internal/formats/pypi/index"
 	"github.com/guided-traffic/quader/internal/formats/pypi/rows"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
@@ -41,13 +40,14 @@ func (f *Format) VersionClosure(ctx context.Context, ports formats.DataPorts, re
 		return nil, err
 	}
 	var out []formats.ClosureItem
-	var companions, wheels []string
+	var companions, wheels, files []string
 	for _, r := range all {
 		if r.Version != v.Version {
 			continue
 		}
 		p := FilePath(r.Project, r.Filename)
 		out = append(out, formats.ClosureItem{Source: p, Target: p})
+		files = append(files, r.Filename)
 		companions = append(companions, MetadataPath(r.Project, r.Filename), ProvenancePath(r.Project, r.Filename))
 		if r.Kind == rows.KindWheel {
 			wheels = append(wheels, MetadataPath(r.Project, r.Filename))
@@ -84,6 +84,9 @@ func (f *Format) VersionClosure(ctx context.Context, ports formats.DataPorts, re
 		if held[c] {
 			out = append(out, formats.ClosureItem{Source: c, Target: c})
 		}
+	}
+	if repo.Class == catalog.Remote {
+		out[0].Read = readYank(ctx, st, repo.ID, v.Package, files...)
 	}
 	return out, nil
 }
@@ -382,13 +385,13 @@ func insertCopied(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEv
 			return "", err
 		}
 	}
-	return claim, copyYank(ctx, tx, st, e, id, dists)
+	return claim, copyYank(ctx, tx, st, e, id)
 }
 
 // copyYank yanks the target's new version as the source's is yanked, with its reason (R-PYPI-012, Q-PYPI-59): a local source's yank is
 // its version's row, a remote's its upstream's (sourceYank).
-func copyYank(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEvent, id formats.VersionID, dists []copiedDist) error {
-	reason, yanked, err := sourceYank(ctx, tx, st, e, dists)
+func copyYank(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEvent, id formats.VersionID) error {
+	reason, yanked, err := sourceYank(ctx, tx, st, e)
 	if err != nil || !yanked {
 		return err
 	}
@@ -400,18 +403,21 @@ func copyYank(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEvent,
 }
 
 // sourceYank reads the yank of the copied release in the source. A local repository's is the row of its version. A remote's is the
-// upstream's, read from the project page it stores, which the closure renewed (Q-PYPI-61); its row records the same at each fill
-// (Q-PYPI-63) but may predate the renewal. The release is yanked when a file the copy takes is listed yanked, with the first reason such a
+// upstream's, which the closure read from the project page the remote stores, once it had renewed it (Q-PYPI-61, readYank): the copy's
+// transaction compares the page's digest alone, and a page replaced since has the copy planned again. The remote's row records the same at
+// each fill (Q-PYPI-63) but may predate the renewal. The release is yanked when a file the copy takes is listed yanked, with the first reason such a
 // file names (heldYanks): pypi.org yanks a release whole, and a broken file stays one pip skips. A page that is not stored, or that no
 // longer lists the files, yanks nothing.
-func sourceYank(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEvent, dists []copiedDist) (reason string, yanked bool, err error) {
+func sourceYank(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEvent) (reason string, yanked bool, err error) {
 	if e.Source.Class == catalog.Remote {
-		doc, found, err := st.StoredPage(ctx, tx, e.Source.ID, pagePath(e.Package).Path, MaxDocumentBytes)
-		if err != nil || !found {
-			return "", false, err
+		var read formats.DocumentRead[pageYank]
+		for _, it := range e.Items {
+			if r, ok := it.Read.(formats.DocumentRead[pageYank]); ok {
+				read = r
+			}
 		}
-		reason, yanked = pageYank(doc, dists)
-		return reason, yanked, nil
+		y, err := read.Of(st.PageDigest(ctx, tx, e.Source.ID, pagePath(e.Package).Path))
+		return y.reason, y.yanked, err
 	}
 	if e.SourceVersion.ID == 0 {
 		return "", false, nil
@@ -422,21 +428,6 @@ func sourceYank(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEven
 	}
 	reason, yanked = ys[int64(e.SourceVersion.ID)]
 	return reason, yanked, nil
-}
-
-// pageYank reads the yank a stored upstream page gives the copied files (Q-PYPI-61). The page was read when it was stored (PrepareFill);
-// one that no longer reads yanks nothing.
-func pageYank(doc []byte, dists []copiedDist) (reason string, yanked bool) {
-	pg, _, err := index.Parse(doc)
-	if err != nil {
-		return "", false
-	}
-	copied := make(map[string]string, len(dists))
-	for _, d := range dists {
-		copied[d.filename] = ""
-	}
-	reason, yanked = heldYanks(pg.Files, copied)[""]
-	return reason, yanked
 }
 
 // joinCopied links the files the target lacked to its version v, as an upload of each joins it: the first leads a version that has no

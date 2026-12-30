@@ -2134,15 +2134,16 @@ spec:** R-COMPOSER-005, R-COMPOSER-015, R-COMPOSER-019.
 
 ### Q-COMPOSER-57 · The commit of an archive reads its document without a charge
 
-Status: **Decided by the development agent** on 2026-12-23 (package SRF-COMPOSER-1) — selected from the options below; it stands until
-the owner objects.
+Status: **Superseded** on 2026-12-30 by
+[Q-ARCH-150040](../architecture.md#q-arch-150040--what-a-hook-needs-of-a-stored-document-is-read-before-its-transaction-and-the-documents-digest-compared-in-it):
+the document is read before the transaction, where a wait for memory holds nothing, and charged as by every other reader.
 
 Context: the commit of a remote's archive reads the stored document again, inside the transaction that records the version
 (Q-COMPOSER-54). A charge waits up to 30 s for room in a remote's fetch (Q-ARCH-1566).
 
 | Option | For | Against |
 |---|---|---|
-| (a) No charge in the commit (chosen) | No transaction waits for memory | What this one read holds is seen by the heap gate alone (H-4929) |
+| (a) No charge in the commit (chosen) | No transaction waits for memory | What this one read holds is seen by the heap gate alone |
 | (b) Charge it as every other reader | One rule | The wait holds a database connection, which a request that holds memory may need to finish; at its end a fetched archive is thrown away |
 
 **Choice:** (a). The document passed the bounds of Q-COMPOSER-56 when it was stored, and they hold here too. For the same reason the entries
@@ -2261,13 +2262,6 @@ Component: the upload dialog (R-COMPOSER-025, Q-COMPOSER-52). Subject: a zip the
 compressed otherwise than stored or deflate) whose `composer.json` names no version. **Dormant**: `composer archive` writes neither. The
 dialog asks no version for an archive it cannot read, and the server refuses an upload whose version it cannot tell; `curl` with the
 version in the address uploads it.
-
-### H-4929 · The commit of a remote's archive reads its document outside the memory guard
-
-Component: the remote's fill (R-COMPOSER-016, Q-COMPOSER-57). Subject: the package's stored document, at most 32 MiB, and the entries it
-expands to within the bounds of R-COMPOSER-005: some 5 MB for the largest of Packagist's, some 140 MiB at the bounds [I]. **Dormant**: the
-heap gate sees the memory one garbage collection late. What makes it real: an upstream that serves a document near the bounds, and many
-of its archives fetched at once.
 
 ### H-4930 · A local member's part of a virtual repository's merge has no bound of its own
 

@@ -80,11 +80,16 @@ func newTwin() *twin {
 }
 
 // StoredPage answers the page stored for the repository at path.
-func (t *twin) StoredPage(_ context.Context, _ formats.Tx, repoID int64, path string, limit int64) ([]byte, bool, error) {
+func (t *twin) StoredPage(ctx context.Context, repoID int64, path string, limit int64) ([]byte, [32]byte, bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	doc, ok := t.pages[fileKey{repo: repoID, filename: path}]
-	return doc, ok && int64(len(doc)) <= limit, nil
+	return formattest.StoredDocument(ctx, t.pages[fileKey{repo: repoID, filename: path}], limit)
+}
+
+func (t *twin) PageDigest(_ context.Context, _ formats.Tx, repoID int64, path string) ([32]byte, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return formattest.StoredDigest(t.pages[fileKey{repo: repoID, filename: path}]), nil
 }
 
 // StoredPageState answers whether the page at path is within pageTTL of its validation on the twin's clock.

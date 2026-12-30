@@ -25,7 +25,7 @@ func (s spooled) ReaderAt() (io.ReaderAt, error) { return bytes.NewReader(s.b), 
 // fillRead fills the remote h with the archive b at p after the fill hook read read, and returns the archive's properties.
 func fillRead(t *testing.T, h *formattest.Host, p string, b, read []byte) map[string]string {
 	t.Helper()
-	ins, err := New().Remote().(formats.FillInspector).InspectFill(t.Context(), formats.RemoteContext{Repo: h.Repo()}, formats.Path{Path: p}, spooled{read})
+	ins, err := New().Remote().(formats.FillInspector).InspectFill(t.Context(), h.FillContext(), formats.Path{Path: p}, spooled{read})
 	if err != nil {
 		t.Fatalf("the hook refuses the archive: %v", err)
 	}
@@ -68,7 +68,8 @@ func kitRow(t *testing.T, h *formattest.Host, normalized string) rows.Version {
 
 // TestR_COMPOSER_025_AFillReadsTheArchivesReadme: a fetched zip gives its version the README its composer.json names, else README.md; one
 // without a composer.json where Composer looks and one of another name have no mark, since the upstream's entry describes them, and a blank
-// README is none; an archive Quader's reader refuses is stored and marked with the upload's code. A tar archive is not read. In process,
+// README is none; an archive Quader's reader refuses is stored and marked with the upload's code. Of a tar archive the entry alone is
+// read, which needs none of its bytes: it is staged. In process,
 // archives of a few hundred bytes, milliseconds.
 func TestR_COMPOSER_025_AFillReadsTheArchivesReadme(t *testing.T) {
 	member := func(v string) []composertest.Member { return []composertest.Member{{Key: "readme", Value: v}} }
@@ -100,8 +101,9 @@ func TestR_COMPOSER_025_AFillReadsTheArchivesReadme(t *testing.T) {
 		})
 	}
 	tar := formats.Path{Path: distPath(kitPackage, false, kitKept, kitReference(kitKept), "tar")}
-	if fi := New().Remote().(formats.FillInspector); fi.InspectsFill(tar) || fi.InspectsFill(formats.Path{Path: documentPath(kitPackage, false)}) {
-		t.Error("the hook reads a tar archive or a document")
+	if fi := New().Remote().(formats.FillInspector); !fi.InspectsFill(tar) || !fi.(formats.StagedFillInspector).InspectsStagedFill(tar) ||
+		fi.(formats.StagedFillInspector).InspectsStagedFill(formats.Path{Path: kitDist(kitKept)}) || fi.InspectsFill(formats.Path{Path: documentPath(kitPackage, false)}) {
+		t.Error("the hook reads no entry for a tar archive, spools one, or reads a document")
 	}
 }
 
@@ -133,5 +135,26 @@ func TestR_COMPOSER_016_ASecondReadOfAnEarlierArchiveKeepsTheRow(t *testing.T) {
 	}
 	if taken, err := h.Reread(t.Context(), kitDist(kitDev), "v1.0.0 test"); taken || err != nil {
 		t.Errorf("the archive is marked still: %v, %v", taken, err)
+	}
+}
+
+// TestR_ARCH_019_AnArchivesEntryIsTheOneStoredAtItsCommit: an archive whose document was replaced between its inspection and its commit
+// is recorded with the entry of the new one, a zip and a tar archive alike. In process, two archives, milliseconds.
+func TestR_ARCH_019_AnArchivesEntryIsTheOneStoredAtItsCommit(t *testing.T) {
+	for _, typ := range []string{distZip, "tar"} {
+		up := kitRemote(kitKept)
+		p := documentPath(kitPackage, false)
+		up.Docs[p] = bytes.ReplaceAll(up.Docs[p], []byte(`"type":"zip"`), []byte(`"type":"`+typ+`"`))
+		h := remoteHost(up)
+		if err := storedDocuments(up)(h); err != nil {
+			t.Fatal(err)
+		}
+		at := formats.Path{Path: distPath(kitPackage, false, kitKept, kitReference(kitKept), typ)}
+		formattest.FillAcrossAReplacement(t, h, at, mediaZip, kitArchive(kitKept), nil, func() {
+			twinOf(h).storeDocument(h.Ref().ID, p, bytes.Replace(up.Docs[p], []byte(`"require":{`), []byte(`"description":"New.","require":{`), 1))
+		})
+		if row := kitRow(t, h, "1.2.0.0"); !bytes.Contains(row.Entry, []byte(`"description":"New."`)) {
+			t.Errorf("%s: the entry %s, want the new document's", typ, row.Entry)
+		}
 	}
 }

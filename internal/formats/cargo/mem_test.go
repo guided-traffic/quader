@@ -186,11 +186,16 @@ func (t *twin) storeIndex(repoID int64, path string, doc []byte) {
 }
 
 // StoredIndex answers the index files a test stored in the twin: the kit's fake upstream runs no fill.
-func (t *twin) StoredIndex(_ context.Context, _ formats.Tx, repoID int64, path string, limit int64) ([]byte, bool, error) {
+func (t *twin) StoredIndex(ctx context.Context, repoID int64, path string, limit int64) ([]byte, [32]byte, bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	doc, ok := t.indexes[indexKey{repo: repoID, path: path}]
-	return doc, ok && int64(len(doc)) <= limit, nil
+	return formattest.StoredDocument(ctx, t.indexes[indexKey{repo: repoID, path: path}], limit)
+}
+
+func (t *twin) IndexDigest(_ context.Context, _ formats.Tx, repoID int64, path string) ([32]byte, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return formattest.StoredDigest(t.indexes[indexKey{repo: repoID, path: path}]), nil
 }
 
 func (t *twin) SetYank(_ context.Context, _ formats.Tx, c rows.YankChange) (bool, error) {

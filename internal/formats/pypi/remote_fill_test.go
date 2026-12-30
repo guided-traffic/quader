@@ -29,7 +29,7 @@ func TestR_PYPI_013_AFileAnUploadWouldRefuseIsMarked(t *testing.T) {
 	} {
 		h := formattest.NewHost(New(), formattest.HostOptions{Class: formats.Remote, Data: newTwin(), RemoteURL: upstreamIndex})
 		ctx, p := context.Background(), formats.Path{Path: FilePath("acme-tools", c.file)}
-		ins, err := h.Format().Remote().(formats.FillInspector).InspectFill(ctx, formats.RemoteContext{Repo: h.Repo()}, p, formattest.Spool(c.body))
+		ins, err := h.Format().Remote().(formats.FillInspector).InspectFill(ctx, h.FillContext(), p, formattest.Spool(c.body))
 		if err != nil {
 			t.Fatalf("%s: InspectFill: %v", c.name, err)
 		}

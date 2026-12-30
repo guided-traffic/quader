@@ -124,8 +124,16 @@ func (t *twin) UpstreamRevisions(_ context.Context, _ formats.Tx, k rows.Key, li
 	return nil
 }
 
-func (t *twin) StoredDocument(_ context.Context, _ formats.Tx, _ int64, path string, limit int64) ([]byte, bool, error) {
-	return t.blob(t.documents, path, limit)
+func (t *twin) StoredDocument(ctx context.Context, _ int64, path string, limit int64) ([]byte, [32]byte, bool, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return formattest.StoredDocument(ctx, t.documents[path], limit)
+}
+
+func (t *twin) DocumentDigest(_ context.Context, _ formats.Tx, _ int64, path string) ([32]byte, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return formattest.StoredDigest(t.documents[path]), nil
 }
 
 func (t *twin) StoredMetadata(_ context.Context, _ formats.Tx, _ int64, folder string) ([]string, error) {
@@ -141,18 +149,16 @@ func (t *twin) StoredMetadata(_ context.Context, _ formats.Tx, _ int64, folder s
 	return out, nil
 }
 
-func (t *twin) StoredFile(_ context.Context, _ formats.Tx, _ int64, path string, limit int64) ([]byte, bool, error) {
-	return t.blob(t.contents, path, limit)
-}
-
-func (t *twin) blob(m map[string][]byte, path string, limit int64) ([]byte, bool, error) {
+func (t *twin) StoredFile(ctx context.Context, _ int64, path string, limit int64) ([]byte, [32]byte, bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	b, ok := m[path]
-	if !ok || int64(len(b)) > limit {
-		return nil, false, nil
-	}
-	return slices.Clone(b), true, nil
+	return formattest.StoredDocument(ctx, t.contents[path], limit)
+}
+
+func (t *twin) FileDigest(_ context.Context, _ formats.Tx, _ int64, path string) ([32]byte, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return formattest.StoredDigest(t.contents[path]), nil
 }
 
 func (t *twin) VersionFiles(_ context.Context, _ formats.Tx, repoID int64, name, version string) ([]rows.File, error) {

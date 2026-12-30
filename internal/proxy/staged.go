@@ -160,10 +160,11 @@ func (f *fetcher) stagedFailure(err error) error {
 }
 
 // commitStaged finalizes a staged fill: the item commit of spec runs on the staged blob, and the end of the fill's session is written in
-// its transaction after spec's own Extra (R-STOR-118). It returns what the item commit returned.
-func commitStaged(ctx context.Context, its ItemStore, fill stagedFill, spec items.CommitSpec) (items.CommitResult, error) {
+// its transaction after spec's own Extra (R-STOR-118). It returns what the item commit returned; the staged blob stays while the commit is
+// repeated ([commitInspected]).
+func commitStaged(ctx context.Context, its ItemStore, fill stagedFill, rq Request, spec items.CommitSpec) (items.CommitResult, error) {
 	var out items.CommitResult
-	extra := spec.Extra
+	extra, hashed := spec.Extra, spec.Spooled
 	err := fill.Commit(ctx, func(ctx context.Context, staged *blob.Spooled, markDone func(context.Context, meta.Tx, int64) error) error {
 		spec.Spooled = staged
 		spec.Extra = func(ctx context.Context, tx meta.Tx, ref items.Ref) error {
@@ -175,7 +176,7 @@ func commitStaged(ctx context.Context, its ItemStore, fill stagedFill, spec item
 			return markDone(ctx, tx, ref.ID)
 		}
 		var cerr error
-		out, cerr = its.Commit(ctx, spec)
+		out, cerr = commitInspected(ctx, rq, hashed, spec, its.Commit)
 		return cerr
 	})
 	return out, err

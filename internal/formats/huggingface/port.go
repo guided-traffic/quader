@@ -28,10 +28,12 @@ type Store interface {
 	// File reads the content of the version's live file at the stored path (a commit's model card, R-HF-018) when it is at most max
 	// bytes; found is true with a nil body for a larger one, false when the version holds no file at path.
 	File(ctx context.Context, versionID int64, path string, max int64) (body []byte, found bool, err error)
-	// RepoDocuments reads as Documents does, the documents of the remote repository repoID: through tx for the commit of a commit's first
-	// file, which reads what the remote stored before it (R-HF-014); in a transaction of its own, for a nil tx, for the fill inspection,
-	// which reads the pages of a listing (R-HF-007).
-	RepoDocuments(ctx context.Context, tx formats.Tx, repoID int64, prefix string, want func(path, variant string) bool) ([]rows.Document, error)
+	// RepoDocuments reads as Documents does, outside every transaction, the documents of the remote repository repoID, for the fill's
+	// inspection: the pages of a listing (R-HF-007), and for a commit's first file what the remote stored before it (R-HF-014). sum is what
+	// RepoDocumentsDigest answers for them, also beside an error of a bound or of the read.
+	RepoDocuments(ctx context.Context, repoID int64, prefix string, want func(path, variant string) bool) (docs []rows.Document, sum [32]byte, err error)
+	// RepoDocumentsDigest is one digest over the documents RepoDocuments would read, in tx and from their rows alone: zero for none.
+	RepoDocumentsDigest(ctx context.Context, tx formats.Tx, repoID int64, prefix string, want func(path, variant string) bool) ([32]byte, error)
 	// RefDocuments reads, in one statement in a transaction of its own, the documents of the remote repository repoID at the paths of
 	// each query that want keeps for its model, by model, as Documents reads them and within its bounds per model, past which it fails
 	// with errs.TooLarge: what names the models' commits by a branch, a tag or a revision, for a cleanup run's protections of a page of

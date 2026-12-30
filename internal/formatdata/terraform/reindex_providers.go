@@ -63,17 +63,37 @@ func providerFolder(p string) (name, ver, file string, ok bool) {
 	return seg[1] + "/" + seg[2], seg[3], seg[4], true
 }
 
-// ProviderRebuildStep reads the files after the checkpoint and writes the rows of the versions they hold, all in one transaction. The
-// last version of a full batch may continue in the next one, so it waits for the next step.
+// ProviderRebuildStep reads the files after the checkpoint (reindex_read.go) and writes the rows of the versions they hold, all in one
+// transaction. The last version of a full batch may continue in the next one, so it waits for the next step.
 func (s *Store) ProviderRebuildStep(ctx context.Context, repoID int64, checkpoint string) (RebuildResult, error) {
 	res := RebuildResult{Next: checkpoint}
+	after := q.TerraformProviderItemsAfterParams{RepoID: repoID, After: checkpoint, RowLimit: providerReindexBatch}
+	var needs []providerNeeds
+	if err := s.read(ctx, nil, func(qs *q.Queries) error {
+		list, err := qs.TerraformProviderItemsAfter(ctx, after)
+		if err != nil {
+			return err
+		}
+		needs = nil
+		for _, g := range groupProviderItems(list) {
+			n, err := needsOf(ctx, qs, repoID, g)
+			if err != nil {
+				return err
+			}
+			needs = append(needs, n)
+		}
+		return nil
+	}); err != nil {
+		return res, err
+	}
+	files := s.readProviders(ctx, needs, stepBytes)
 	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		res = RebuildResult{Next: checkpoint}
 		qs, err := txQueries(tx)
 		if err != nil {
 			return err
 		}
-		list, err := qs.TerraformProviderItemsAfter(ctx, q.TerraformProviderItemsAfterParams{RepoID: repoID, After: checkpoint, RowLimit: providerReindexBatch})
+		list, err := qs.TerraformProviderItemsAfter(ctx, after)
 		if err != nil {
 			return err
 		}
@@ -88,15 +108,20 @@ func (s *Store) ProviderRebuildStep(ctx context.Context, repoID int64, checkpoin
 		}
 		touched := map[string]bool{}
 		for _, g := range groups {
+			outcome, err := s.rebuildProvider(ctx, qs, repoID, g, keys, files)
+			if err != nil {
+				return err
+			}
+			if outcome == unread {
+				res.Done = false
+				break
+			}
 			res.Next = g.items[len(g.items)-1].Path
 			res.Read++
-			outcome, err := s.rebuildProvider(ctx, qs, repoID, g, keys)
-			switch {
-			case err != nil:
-				return err
-			case outcome == skipped:
+			switch outcome {
+			case skipped:
 				res.Skipped++
-			case outcome == written:
+			case written:
 				res.Written++
 				touched[g.name] = true
 			}
@@ -168,7 +193,7 @@ func (s *Store) reindexKeys(ctx context.Context, qs *q.Queries, repoID int64) (r
 }
 
 // rebuildProvider writes the rows of one version folder and reports what it did.
-func (s *Store) rebuildProvider(ctx context.Context, qs *q.Queries, repoID int64, g providerGroup, keys reindexKeys) (int, error) {
+func (s *Store) rebuildProvider(ctx context.Context, qs *q.Queries, repoID int64, g providerGroup, keys reindexKeys, files providerFiles) (int, error) {
 	if g.foreign {
 		return skipped, nil
 	}
@@ -176,7 +201,17 @@ func (s *Store) rebuildProvider(ctx context.Context, qs *q.Queries, repoID int64
 	if err != nil || dead {
 		return skipped, err // a deleted number stays withheld (R-TF-003)
 	}
-	v, rendered, ok, err := s.provenProvider(ctx, qs, repoID, g, keys.certs)
+	if s.o.Blobs == nil {
+		return skipped, errNotBuilt("the reindex of the providers without the blob store")
+	}
+	needs, err := needsOf(ctx, qs, repoID, g)
+	if err != nil {
+		return skipped, err
+	}
+	if !files.has(needs) {
+		return unread, nil
+	}
+	v, rendered, ok, err := provenProvider(ctx, qs, repoID, g, keys.certs, files)
 	if err != nil || !ok {
 		return skipped, err
 	}
@@ -188,17 +223,15 @@ func (s *Store) rebuildProvider(ctx context.Context, qs *q.Queries, repoID int64
 	if err != nil {
 		return unchanged, err
 	}
-	documented, err := s.rebuildDocs(ctx, qs, repoID, g)
+	documented, err := rebuildDocs(ctx, qs, repoID, g, needs.docs, files)
 	if err != nil || (!wrote && !signed && !documented) {
 		return unchanged, err
 	}
 	return written, nil
 }
 
-// rebuildDocs writes the documentation set of a proven version from the archive its publish stored (R-TF-011, R-TF-023), when the
-// version holds the archive and no set: the reader is the publish's, so the pages are those the publish wrote. An archive the reader
-// refuses now leaves the version without a set; the job goes on. It reports whether it wrote a set.
-func (s *Store) rebuildDocs(ctx context.Context, qs *q.Queries, repoID int64, g providerGroup) (bool, error) {
+// docsArchive is the documentation archive the publish of a version folder stored (R-TF-023), nil for none.
+func docsArchive(g providerGroup) *providerItem {
 	var archive *providerItem
 	for i := range g.items {
 		if strings.HasPrefix(g.items[i].file, "publisher/") && strings.HasSuffix(g.items[i].file, "_docs.tar.gz") {
@@ -206,24 +239,23 @@ func (s *Store) rebuildDocs(ctx context.Context, qs *q.Queries, repoID int64, g 
 		}
 	}
 	if archive == nil || archive.Size > providerdocs.MaxArchiveBytes {
+		return nil
+	}
+	return archive
+}
+
+// rebuildDocs writes the documentation set of a proven version from the archive its publish stored (R-TF-011, R-TF-023), when the
+// version holds the archive and no set: the reader is the publish's, so the pages are those the publish wrote. An archive the reader
+// refuses now leaves the version without a set; the job goes on. It reports whether it wrote a set.
+func rebuildDocs(ctx context.Context, qs *q.Queries, repoID int64, g providerGroup, archive *providerItem, files providerFiles) (bool, error) {
+	if archive == nil {
 		return false, nil
 	}
-	have, err := qs.TerraformDocSet(ctx, q.TerraformDocSetParams{MaxResumes: maxResumes, RepoID: repoID, Name: g.name, Version: g.ver})
-	if err != nil || len(have) > 0 {
+	set, _, err := files.docs.of(archive.Sha256)
+	if err != nil || set == nil {
 		return false, err
 	}
-	var d [32]byte
-	copy(d[:], archive.Sha256)
-	r, err := s.o.Blobs.Open(ctx, d, archive.Size)
-	if err != nil {
-		return false, err
-	}
-	defer func() { _ = r.Close() }()
-	set, err := providerdocs.Read(ctx, r)
-	if err != nil {
-		return false, nil //nolint:nilerr // an archive the reader refuses is a version without documentation, not a failure of the job
-	}
-	return true, putDocSet(ctx, qs, repoID, g.name, g.ver, set)
+	return true, putDocSet(ctx, qs, repoID, g.name, g.ver, *set)
 }
 
 // cosign stores the signatures of the keys that sign now that a proven version lacks; the key of its publish has its own file, the key
@@ -259,39 +291,51 @@ func (s *Store) cosign(ctx context.Context, qs *q.Queries, v rows.Version, rende
 	return added, nil
 }
 
-// provenProvider builds the rows of a version from its files when they prove it: zips, a SHA256SUMS that is what their digests render,
-// and a signature of it that verifies under one of the repository's keys: the publish's signature file, or for a copied version, which
-// has none, the stored signature of the key its row names (Q-TF-84). It answers the rendered SHA256SUMS with the rows; ok is false
-// when the files do not prove the version.
-func (s *Store) provenProvider(ctx context.Context, qs *q.Queries, repoID int64, g providerGroup, certs []openpgp.Certificate) (rows.Version, []byte, bool, error) {
-	if s.o.Blobs == nil {
-		return rows.Version{}, nil, false, errNotBuilt("the reindex of the providers without the blob store")
-	}
+// providerProof are the files of a version folder that prove its version: the SHA256SUMS the zips' digests render, which its stored one
+// is, the publish's signature file and the publisher's manifest, each nil where the folder has none.
+type providerProof struct {
+	rendered      []byte
+	sig, manifest *providerItem
+}
+
+// proofOf finds them; ok is false where the folder lacks the zips or a SHA256SUMS that is what their digests render.
+func proofOf(g providerGroup) (p providerProof, ok bool) {
 	zips := map[string][]byte{}
-	var sums, sig, manifest *providerItem
+	var sums *providerItem
 	for i := range g.items {
 		it := &g.items[i]
 		switch {
 		case strings.HasPrefix(it.file, "publisher/"):
 			if strings.HasSuffix(it.file, "_manifest.json") {
-				manifest = it
+				p.manifest = it
 			}
 		case strings.HasSuffix(it.file, ".zip"):
 			zips[it.file] = it.Sha256
 		case strings.HasSuffix(it.file, "_SHA256SUMS"):
 			sums = it
 		case strings.HasSuffix(it.file, "_SHA256SUMS.sig"):
-			sig = it
+			p.sig = it
 		}
 	}
 	if len(zips) == 0 || sums == nil {
+		return p, false
+	}
+	p.rendered = rows.RenderSHA256SUMS(zips)
+	d := sha256.Sum256(p.rendered)
+	return p, bytes.Equal(d[:], sums.Sha256)
+}
+
+// provenProvider builds the rows of a version from its files when they prove it: zips, a SHA256SUMS that is what their digests render,
+// and a signature of it that verifies under one of the repository's keys: the publish's signature file, or for a copied version, which
+// has none, the stored signature of the key its row names (Q-TF-84). It answers the rendered SHA256SUMS with the rows; ok is false
+// when the files do not prove the version.
+func provenProvider(ctx context.Context, qs *q.Queries, repoID int64, g providerGroup, certs []openpgp.Certificate, files providerFiles) (rows.Version, []byte, bool, error) {
+	proof, ok := proofOf(g)
+	if !ok {
 		return rows.Version{}, nil, false, nil
 	}
-	rendered := rows.RenderSHA256SUMS(zips)
-	if d := sha256.Sum256(rendered); !bytes.Equal(d[:], sums.Sha256) {
-		return rows.Version{}, nil, false, nil
-	}
-	sigBytes, err := s.signatureOf(ctx, qs, repoID, g, sig)
+	rendered := proof.rendered
+	sigBytes, err := signatureOf(ctx, qs, repoID, g, proof.sig, files)
 	if err != nil || sigBytes == nil {
 		return rows.Version{}, nil, false, err
 	}
@@ -300,8 +344,8 @@ func (s *Store) provenProvider(ctx context.Context, qs *q.Queries, repoID int64,
 		return rows.Version{}, nil, false, nil //nolint:nilerr // a signature that does not verify is a finding, not a failure of the job
 	}
 	protocols := []string{"5.0"}
-	if manifest != nil {
-		body, err := s.readSmall(ctx, manifest)
+	if proof.manifest != nil {
+		body, _, err := files.small.of(proof.manifest.Sha256)
 		if err != nil {
 			return rows.Version{}, nil, false, err
 		}
@@ -335,9 +379,10 @@ func (s *Store) provenProvider(ctx context.Context, qs *q.Queries, repoID int64,
 
 // signatureOf reads the signature a version is proven by: its signature file, or without one the stored signature of the key the
 // version's row names, which only a copied version's row carries alone; nil when the version has neither.
-func (s *Store) signatureOf(ctx context.Context, qs *q.Queries, repoID int64, g providerGroup, sig *providerItem) ([]byte, error) {
+func signatureOf(ctx context.Context, qs *q.Queries, repoID int64, g providerGroup, sig *providerItem, files providerFiles) ([]byte, error) {
 	if sig != nil {
-		return s.readSmall(ctx, sig)
+		body, _, err := files.small.of(sig.Sha256)
+		return body, err
 	}
 	list, err := qs.TerraformSignerSignature(ctx, q.TerraformSignerSignatureParams{RepoID: repoID, Name: g.name, Version: g.ver})
 	if err != nil || len(list) == 0 {

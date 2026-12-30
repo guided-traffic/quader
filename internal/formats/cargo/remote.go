@@ -150,7 +150,7 @@ func crateURL(ctx context.Context, rc formats.RemoteContext, name, v string) (*u
 		if err != nil {
 			return nil, err
 		}
-		doc, found, err := st.StoredIndex(ctx, nil, rc.Repo.NumericID(), names.IndexPath(name), MaxDocumentBytes)
+		doc, _, found, err := st.StoredIndex(ctx, rc.Repo.NumericID(), names.IndexPath(name), MaxDocumentBytes)
 		if err != nil {
 			return nil, err
 		}

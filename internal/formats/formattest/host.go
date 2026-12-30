@@ -859,7 +859,9 @@ func (h *Host) Ingest() formats.Ingestor { return ingestor{h} }
 // Fill stores a remote repository's file at p as the remote engine stores what it fetched (items.Store.Commit with Origin Fill): the
 // item and the rows the format's OnCommit writes commit together, the inspection of the format's FillInspector reaches the hook as
 // CommitEvent.Inspection, the actor is the system's, and the same content at the same path is an identical fill that runs no hook.
-// Check 28 stores a version's plan with it. Nothing held the content: CommitEvent.Verified is empty.
+// Check 28 stores a version's plan with it. Nothing held the content: CommitEvent.Verified is empty. A fill the caller hands no
+// inspection, and whose commit asks for the documents one reads (errs.DocumentChanged), is inspected by the format and committed again, as
+// the engine does (errs.DocumentTries).
 func (h *Host) Fill(ctx context.Context, p formats.Path, mediaType string, data []byte, ins *formats.Inspection) (formats.Committed, error) {
 	return h.FillHeld(ctx, p, mediaType, data, ins, formats.Digests{})
 }
@@ -879,6 +881,18 @@ func (h *Host) FillHeld(ctx context.Context, p formats.Path, mediaType string, d
 	if err := checkPaths(formats.Commit{Path: p}); err != nil {
 		return formats.Committed{}, err
 	}
+	out, err := h.fill(ctx, p, mediaType, data, ins, verified)
+	for try := 1; ins == nil && errs.IsDocumentChanged(err) && h.inspectsFill(p) && try < errs.DocumentTries; try++ {
+		var own *formats.Inspection
+		if own, err = h.inspectFill(ctx, p, data, false); err == nil {
+			out, err = h.fill(ctx, p, mediaType, data, own, verified)
+		}
+	}
+	return out, err
+}
+
+// fill is one commit of FillHeld.
+func (h *Host) fill(ctx context.Context, p formats.Path, mediaType string, data []byte, ins *formats.Inspection, verified formats.Digests) (formats.Committed, error) {
 	var out formats.Committed
 	err := h.transact(ctx, nil, func(tx formats.Tx, w formats.PackageWriter) error {
 		mt := tx.(*memTx)
@@ -898,7 +912,7 @@ func (h *Host) FillHeld(ctx context.Context, p formats.Path, mediaType string, d
 		h.mu.Unlock()
 		out = formats.Committed{Item: rec.ref, Created: !replaced, Overwritten: replaced}
 		h.noteHook("OnCommit")
-		return h.f.OnCommit(ctx, tx, formats.CommitEvent{
+		return h.f.OnCommit(inTx(ctx), tx, formats.CommitEvent{
 			Origin: formats.OriginFill, Repo: h.ref, Item: rec.ref, Path: p, Size: int64(len(data)), Digests: rec.digests, Verified: verified,
 			Inspection: ins, Replaced: replaced, ReplacedSHA256: prior, Packages: w, Data: h.opts.Data,
 		})

@@ -22,7 +22,8 @@ func blobReaders() map[string]string {
 		"ansible.viewStore.readme":       "the package screens",
 		"cargo.Store.StoredIndex":        "the fill of a crate: the remote's stored index file",
 		"composer.Store.StoredDocument":  "composer.dist.get (Download) and the fill: the remote's stored package document",
-		"conan.Store.stored":             "conan.recipe.file and conan.package.file (Download) of a virtual repository, for a file below metadata/, the fill and the copy: stored documents",
+		"conan.Store.StoredDocument":     "the fill and the copy: the remote's stored answers",
+		"conan.Store.StoredFile":         "conan.recipe.file and conan.package.file (Download) of a virtual repository, for a file below metadata/; the fill and the copy, for a manifest or a recipe",
 		"conda.Store.OpenDocument":       "conda.repodata.get and conda.shards.get: the repository's built or stored index, a document",
 		"cran.Store.OpenDocument":        "the shadowing check and the package screens: the remote's stored source index",
 		"deb.Indexer.openMemberIndex":    "the job that builds a virtual repository's indexes",
@@ -52,18 +53,20 @@ func blobReaders() map[string]string {
 		"rpm.virtualBuild.readLocal":     "the job that builds a virtual repository's metadata",
 		"rubygems.Store.OpenBlob":        "rubygems.versions.get, rubygems.names.get and rubygems.specs.get, and the job that builds them: the repository's built index, a document",
 		"rubygems.Store.StoredDocument":  "the fill of a gem: the remote's stored info document",
+		"stored.Row.Read":                "the functions of the data ports that read a stored document through it, each a line of its own",
 		"terraform.Store.StoredDocument": "the fill of a module: the remote's stored location answer",
 		"terraform.Store.moduleDoc":      "the job that reads the stored modules and providers again",
+		"terraform.Store.readDocs":       "the job that reads the stored modules and providers again",
 		"terraform.Store.readSmall":      "the job that reads the stored modules and providers again",
-		"terraform.Store.rebuildDocs":    "the job that reads the stored modules and providers again",
 		"vsx.Store.StoredDocument":       "the fill of a .vsix: the remote's stored signature and key",
 		"vsx.Store.ViewAssets":           "the package screens",
 	}
 }
 
-// CheckBlobReaders finds a function of a format's data port that opens a stored blob and is not named in readers, and a name of readers no
-// function has any more. A use of a method Open, OpenRange or ReaderAt counts, called or taken as a value, whose parameters after the
-// context name a blob (a digest and a size) or a stored file (a repository and a path). Test files are not loaded.
+// CheckBlobReaders finds a function of a format's data port that opens a stored blob, itself or through stored.Row.Read, and is not named
+// in readers, and a name of readers no function has any more. A use of a method Open, OpenRange or ReaderAt counts, called or taken as a
+// value, whose parameters after the context name a blob (a digest and a size) or a stored file (a repository and a path). Test files are
+// not loaded.
 func CheckBlobReaders(module string, pkgs []*packages.Package, readers map[string]string) []Violation {
 	return checkListed(module, pkgs, listed{
 		prefix: "internal/formatdata/", list: "blobReaders", lines: readers, uses: opensBlob,
@@ -134,8 +137,15 @@ func checkListed(module string, pkgs []*packages.Package, l listed) []Violation 
 // opensBlob reports whether a declaration uses a method that opens a stored blob.
 func opensBlob(info *types.Info, d ast.Decl) bool {
 	return usesMethod(info, d, func(fn *types.Func) bool {
-		return slices.Contains([]string{"Open", "OpenRange", "ReaderAt"}, fn.Name()) && namesBlob(fn.Signature().Params())
+		return slices.Contains([]string{"Open", "OpenRange", "ReaderAt"}, fn.Name()) && namesBlob(fn.Signature().Params()) || readsRow(fn)
 	})
+}
+
+// readsRow reports whether a function is stored.Row.Read, by which the data ports of the formats read a stored document (Q-ARCH-150040): it
+// opens the blob for its caller, which is the function to review.
+func readsRow(fn *types.Func) bool {
+	recv := fn.Signature().Recv()
+	return fn.Name() == "Read" && recv != nil && strings.HasSuffix(recv.Type().String(), "/internal/formatdata/stored.Row")
 }
 
 // exchanges reports whether a declaration uses RemoteFetcher.Exchange: a method of that name whose third parameter is formats.Exchange.

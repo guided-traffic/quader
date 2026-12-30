@@ -209,14 +209,16 @@ func (t *twin) storeListing(repoID int64, path string, doc []byte) {
 	t.listings[listingKey(repoID, path)] = append([]byte(nil), doc...)
 }
 
-func (t *twin) StoredListing(_ context.Context, _ formats.Tx, repoID int64, path string, limit int64) ([]byte, bool, error) {
+func (t *twin) StoredListing(ctx context.Context, repoID int64, path string, limit int64) ([]byte, [32]byte, bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	doc, ok := t.listings[listingKey(repoID, path)]
-	if !ok || int64(len(doc)) > limit {
-		return nil, false, nil
-	}
-	return append([]byte(nil), doc...), true, nil
+	return formattest.StoredDocument(ctx, t.listings[listingKey(repoID, path)], limit)
+}
+
+func (t *twin) ListingDigest(_ context.Context, _ formats.Tx, repoID int64, path string) ([32]byte, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return formattest.StoredDigest(t.listings[listingKey(repoID, path)]), nil
 }
 
 func (t *twin) MirrorListing(_ context.Context, _ formats.Tx, repoID int64, fold, name string, l rows.Listed) error {

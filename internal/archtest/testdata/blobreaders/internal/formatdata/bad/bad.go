@@ -5,6 +5,7 @@ import (
 	"context"
 	"io"
 
+	"example.test/fix/internal/formatdata/stored"
 	"example.test/fix/internal/items"
 )
 
@@ -37,6 +38,11 @@ func (s Store) Part(ctx context.Context) (io.ReadCloser, error) {
 // File opens a stored file by its path.
 func (s *Store) File(ctx context.Context) (io.ReadCloser, bool, error) {
 	return s.f.Open(ctx, items.RepoRef{}, "a/b")
+}
+
+// Through reads a stored document by its row.
+func (s *Store) Through(ctx context.Context) (io.ReadCloser, error) {
+	return stored.Row{}.Read(ctx, s.b)
 }
 
 // value takes the method as a value.

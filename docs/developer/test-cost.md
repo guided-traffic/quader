@@ -10668,3 +10668,20 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `postgres` | `TestR_ARCH_019_AFunctionsOwnErrorIsNoLostConnection`: four errors of a function's own, four ended backends, directly and through the pooler; a database of its own | 0.7 s | none | `integration` about 0.7 s |
 
 No client and no end-to-end case. With 25 formats the same.
+
+## 608. What reading a stored document before the transaction adds (SRF-FILLREADSTX-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/archtest` | `TestR_ARCH_019_NoDataPortReadsABlobInATransaction`: the fixture, and the tree over the package's one typed load | 0.07 s | a fixture of one file | `test` under 0.1 s |
+| Unit, `internal/formats/<format>`, seven formats | a file filled while its document is replaced; Conan and PyPI a copy as well | at most 0.01 s each | a document and a file of a few hundred bytes | none measurable |
+| Unit, `internal/proxy` | the engine's repeat of a spooled and of a staged fill; a body passed through a hook that reads the digests alone, with and without a digest that binds it | 0.04 s | a few bytes, and three bodies of 80 KiB from loopback | none measurable |
+| Unit, `internal/files` | the copy's repeat | 0.01 s | none | none measurable |
+| Unit, `internal/formats/cargo`, `internal/formathost` | a line that names other bytes than the stored ones; what the adapter tells an inspection of a remote that passes through | under 0.01 s | a file of a few hundred bytes | none measurable |
+| Unit, `internal/formats`, `internal/formatdata/stored`, `internal/formatdata/terraform` | the digest's comparison, the row's read, the reindex's step | under 0.01 s | none | none measurable |
+
+The kit's rules that a hook reads no stored document, and an inspection none for a file passed through, cost nothing of their own: they hold in
+the fills and copies the kit makes anyway. No
+integration and no end-to-end case. A further format adds one unit case.

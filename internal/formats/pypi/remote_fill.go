@@ -24,10 +24,11 @@ var (
 const propUnread = "pypi." + formats.PropertyUnread
 
 // filledFile is the payload of a cached file's inspection: its core metadata, or the code of the upload's refusal for a file whose
-// metadata is not taken.
+// metadata is not taken, and the yank the project's stored page lists for the file (Q-PYPI-63).
 type filledFile struct {
 	meta   dist.Metadata
 	unread string
+	yank   formats.DocumentRead[pageYank]
 }
 
 // InspectsFill declares the hook for a wheel and an sdist; a wheel's .metadata and a project's page are stored as the upstream sent them.
@@ -44,7 +45,7 @@ func (remoteAdapter) StreamsFill(formats.Path) bool { return true }
 // page's SHA-256 already bound it, and a remote serves what its upstream serves. Such a file gives its version no facts and carries the
 // property pypi.unread, for which a copy out of the remote is refused (storage.md Q-STOR-2210); so does one the reader did not get through
 // within its deadline. A failure of the spool fails the fill.
-func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
+func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	file, ok := fileOf(p.Path)
 	if !ok {
 		return nil, nil //nolint:nilnil // InspectsFill declares no other path
@@ -62,9 +63,13 @@ func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext,
 		default:
 			return nil, err
 		}
-		return &formats.Inspection{Package: file.Project, Version: file.Version.Canonical(), Payload: &filledFile{unread: code}}, nil
+		return &formats.Inspection{Package: file.Project, Version: file.Version.Canonical(), Payload: &filledFile{
+			unread: code, yank: storedYank(ctx, rc, file.Project, pathBase(p.Path)),
+		}}, nil
 	}
-	return &formats.Inspection{Package: file.Project, Version: file.Version.Canonical(), Properties: properties(m), Payload: &filledFile{meta: m}}, nil
+	return &formats.Inspection{Package: file.Project, Version: file.Version.Canonical(), Properties: properties(m), Payload: &filledFile{
+		meta: m, yank: storedYank(ctx, rc, file.Project, pathBase(p.Path)),
+	}}, nil
 }
 
 // inspected is what the fill read of a committed file: its core metadata, or nil and the code of the refusal (unread), "" where nothing

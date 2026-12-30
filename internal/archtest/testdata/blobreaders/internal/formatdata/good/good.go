@@ -4,6 +4,8 @@ package good
 import (
 	"context"
 	"io"
+
+	"example.test/fix/internal/formatdata/stored"
 )
 
 type spool interface{ Open() (io.ReadCloser, error) }
@@ -11,6 +13,9 @@ type spool interface{ Open() (io.ReadCloser, error) }
 type upstream interface {
 	Open(ctx context.Context, path string, size int64) (io.ReadCloser, error)
 }
+
+// Sum reads the digest of a row alone.
+func Sum(r stored.Row) [32]byte { return r.Digest() }
 
 // Read opens a spooled body and an upstream's answer.
 func Read(ctx context.Context, s spool, u upstream) error {

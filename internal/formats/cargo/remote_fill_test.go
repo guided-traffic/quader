@@ -2,6 +2,7 @@ package cargo
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"io"
 	"reflect"
@@ -133,5 +134,40 @@ func TestR_CARGO_023_ACratesReadmeIsTheFileItsManifestNames(t *testing.T) {
 					row.Readme.Text, len(row.Readme.Text), fx.ReadmeFile, row.Readme.Cut, c.text, c.file, c.cut)
 			}
 		})
+	}
+}
+
+// TestR_ARCH_019_ACratesLineIsTheOneStoredAtItsCommit: a .crate whose index file was replaced between its inspection and its commit, as
+// by a yank, is recorded with the new line. In process, one .crate, milliseconds.
+func TestR_ARCH_019_ACratesLineIsTheOneStoredAtItsCommit(t *testing.T) {
+	const name, v = "kit-core", "1.2.0"
+	b := cargotest.Crate(cargotest.Spec{Name: name, Version: v})
+	o := hostOptions()
+	o.Class, o.RemoteURL = formats.Remote, kitUpstream
+	h := formattest.NewHost(New(), o)
+	tw := h.FormatData(ID).(*twin)
+	tw.storeIndex(h.Ref().ID, names.IndexPath(name), cargotest.Line(name, v, b, false))
+	formattest.FillAcrossAReplacement(t, h, formats.Path{Path: names.CratePath(name, v)}, mediaCrate, b, nil, func() {
+		tw.storeIndex(h.Ref().ID, names.IndexPath(name), cargotest.Line(name, v, b, true))
+	})
+	if len(tw.versions) != 1 || !tw.versions[0].Yanked {
+		t.Errorf("the rows %+v, want one yanked", tw.versions)
+	}
+}
+
+// TestR_CARGO_017_ACratesLineNamesTheStoredBytes: a .crate whose index file names other bytes for the version by the time it is inspected is
+// refused, and nothing is recorded: a row never names another file than the stored one. In process, one .crate, milliseconds.
+func TestR_CARGO_017_ACratesLineNamesTheStoredBytes(t *testing.T) {
+	const name, v = "kit-core", "1.2.0"
+	b := cargotest.Crate(cargotest.Spec{Name: name, Version: v})
+	o := hostOptions()
+	o.Class, o.RemoteURL = formats.Remote, kitUpstream
+	h := formattest.NewHost(New(), o)
+	tw := h.FormatData(ID).(*twin)
+	tw.storeIndex(h.Ref().ID, names.IndexPath(name), cargotest.Line(name, v, []byte("other bytes"), false))
+	sum := sha256.Sum256(b) // of the line the request read
+	_, err := h.FillHeld(t.Context(), formats.Path{Path: names.CratePath(name, v)}, mediaCrate, b, nil, formats.Digests{SHA256: sum[:]})
+	if e, ok := errs.As(err); !ok || e.Kind != errs.UpstreamFailed || len(tw.versions) != 0 {
+		t.Errorf("the fill: %v with the rows %+v, want it refused as the upstream's and no row", err, tw.versions)
 	}
 }

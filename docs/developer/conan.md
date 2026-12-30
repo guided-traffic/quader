@@ -234,14 +234,14 @@ file the repository already holds runs no hook, so `arrived` of [upload.go](../.
 | [hooks.go](../../internal/formats/conan/hooks.go) | `OnCommit` of the three kinds of file, `ServeCheck` for a pending file |
 | [delete.go](../../internal/formats/conan/delete.go) | The three deletes, `LockRemoval`, `OnItemsRemoved` and the `change` a removal, a restore and a copy share (R-CONAN-015) |
 | [restore.go](../../internal/formats/conan/restore.go) | `OnItemsRestored`: the revision held again at its old time, half a revision refused |
-| [copy.go](../../internal/formats/conan/copy.go) | `VersionClosure` and `OnItemsCopied`: the revisions at a path into another local repository; out of a remote `CopyFetches`, and `whole`, which holds each revision to its manifest (Q-CONAN-57) |
+| [copy.go](../../internal/formats/conan/copy.go) | `VersionClosure` and `OnItemsCopied`: the revisions at a path into another local repository; out of a remote `CopyFetches`, and `whole`, which holds each revision to its manifest (Q-CONAN-57), read by `VersionClosure` and compared by digest in the copy |
 | [answers.go](../../internal/formats/conan/answers.go) | `latest`, `revisions`, `files` and the binary search: the renderers, `writeJSON`, the handlers (R-CONAN-006) |
 | [search.go](../../internal/formats/conan/search.go) | The recipe search: its pages, its bound, its order (Q-CONAN-47) |
 | [filter.go](../../internal/formats/conan/filter.go) | What a caller may read and a request may see: `readAccess`, `readReference`, `readable` |
 | [download.go](../../internal/formats/conan/download.go) | A file of a revision with its `Cache-Control` (R-CONAN-005) |
 | [remote.go](../../internal/formats/conan/remote.go) | The remote adapter: the paths below the upstream, the types and the SHA-256 an answer states, the versions an answer names or takes with it (R-CONAN-017, R-CONAN-018) |
 | [documents.go](../../internal/formats/conan/documents.go) | An upstream's JSON answers: read within bounds, joined with what is held, rendered; `metadata/` files |
-| [fill.go](../../internal/formats/conan/fill.go) | A fetched file: its manifest first, the check, its rows and its version |
+| [fill.go](../../internal/formats/conan/fill.go) | A fetched file: its manifest first, the check, its rows and its version. `InspectFill` reads the stored manifest, the names and the time of its revision; `commitFill` compares their digests ([Q-ARCH-150040](../spec/architecture.md#q-arch-150040--what-a-hook-needs-of-a-stored-document-is-read-before-its-transaction-and-the-documents-digest-compared-in-it)) |
 | [query.go](../../internal/formats/conan/query.go) | The recipe search passed through, and its answer without the upstream (R-CONAN-019); `keptAway`: a pattern that spells a protected name is not sent (Q-CUR-1350) |
 | [catalogue.go](../../internal/formats/conan/catalogue.go), [catalogue_read.go](../../internal/formats/conan/catalogue_read.go), [presets.go](../../internal/formats/conan/presets.go) | The search, the lookup by exact name and the probe of a version; the lookup's reading of a copied text (Q-CONAN-59, Q-CONAN-60); the preset ConanCenter (R-CONAN-020) |
 | [probe_hint.go](../../internal/formats/conan/probe_hint.go) | The connection test's hint and fact from the ping's header (Q-CONAN-24) |

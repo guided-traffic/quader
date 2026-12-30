@@ -154,7 +154,8 @@ func (x *Rereader) log(ctx context.Context, level slog.Level, msg string, res Re
 var errChanged = errors.New("the stored file changed")
 
 // refusedAsFill reports whether err is a refusal of the file's content, as [untrusted.UnreadCode] classes one, or a 502 by which a fill
-// stores nothing. Anything else is the store's or the database's, and another attempt may pass.
+// stores nothing. Anything else is the store's or the database's, or a stored document replaced since the inspection read it
+// ([errs.DocumentChanged]), and another attempt, which inspects the file again, may pass.
 func refusedAsFill(err error) bool {
 	if _, refused := untrusted.UnreadCode(err); refused {
 		return true

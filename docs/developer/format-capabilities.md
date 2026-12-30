@@ -89,7 +89,7 @@ Probe: what the connection test asks below the upstream's address; a dash asks t
 | `ansible` | `list` | yes | yes | yes | – | always verified | read before it is stored; held back until then |
 | `cargo` | `names` | yes | – | yes | – | always verified | read before it is stored; streams to the first client |
 | `clamav` | – | – | – | – | – | – | – |
-| `composer` | `names` | yes | – | yes | – | by policy; `require` refused | read before it is stored; streams to the first client |
+| `composer` | `names` | yes | – | yes | – | by policy; `require` refused | read before it is stored; streams to the first client; a large one whose bytes are not read is staged |
 | `conan` | `names` | yes | – | – | – | by policy; `require` refused | read before it is stored; streams to the first client |
 | `conda` | – | – | – | – | – | always verified | read before it is stored; streams to the first client |
 | `cran` | `names` | yes | – | – | – | always verified; `require` refused | read before it is stored; streams to the first client |
@@ -99,12 +99,12 @@ Probe: what the connection test asks below the upstream's address; a dash asks t
 | `go` | `names` | yes | yes | yes | – | by policy; the format's own hashes count | read before it is stored; streams to the first client |
 | `helm` | `list` | yes | yes | yes | – | always verified | read before it is stored; streams to the first client |
 | `hex` | `list` | yes | – | – | – | always verified | read before it is stored; held back until then |
-| `huggingface` | – | yes | yes | yes | – | always verified; `require` refused | read before it is stored; a large one is staged |
+| `huggingface` | – | yes | yes | yes | – | always verified; `require` refused | read before it is stored; streams to the first client; a large one whose bytes are not read is staged |
 | `maven` | `names` | yes | yes | yes | – | always verified; `require` refused | read before it is stored; streams to the first client |
 | `npm` | `upstream` | yes | yes | yes | – | always verified | – |
 | `nuget` | `upstream` | yes | yes | yes | – | by policy; `require` refused | read before it is stored; held back until then |
 | `oci` | `upstream` | yes | yes | yes | – | always verified | read before it is stored; held back until then |
-| `ollama` | – | yes | yes | yes | – | always verified | read before it is stored; a large one is staged |
+| `ollama` | – | yes | yes | yes | – | always verified | read before it is stored; streams to the first client; a large one whose bytes are not read is staged |
 | `pypi` | `list` | yes | yes | yes | – | always verified | read before it is stored; streams to the first client |
 | `rpm` | – | – | – | yes | – | by policy | read before it is stored unless the metadata list it; streams to the first client |
 | `rubygems` | `names` | yes | – | – | – | always verified | read before it is stored; streams to the first client |

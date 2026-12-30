@@ -192,14 +192,11 @@ func (t *twin) StoredVersions(_ context.Context, repoID int64, folded string, li
 	return vs[:min(len(vs), max(limit, 0))], nil
 }
 
-func (t *twin) StoredDocument(_ context.Context, _ formats.Tx, repoID int64, path string, limit int64) ([]byte, bool, error) {
+func (t *twin) StoredDocument(ctx context.Context, repoID int64, path string, limit int64) ([]byte, bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	doc, ok := t.documents[repoKey(repoID, path)]
-	if !ok || int64(len(doc)) > limit {
-		return nil, false, nil
-	}
-	return slices.Clone(doc), true, nil
+	doc, _, found, err := formattest.StoredDocument(ctx, t.documents[repoKey(repoID, path)], limit)
+	return doc, found, err
 }
 
 func (t *twin) Extensions(_ context.Context, _ formats.Tx, repoID int64, folded []string) ([]rows.Listed, error) {

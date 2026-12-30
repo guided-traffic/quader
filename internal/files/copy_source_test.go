@@ -32,6 +32,9 @@ type sourceStore struct {
 	store
 	version *items.CopyVersion
 	ran     []items.CopyUnit
+	// replaced is how many more transactions find a document replaced that the plan read; planned counts the plans, each of which hands its
+	// number on as what it read.
+	replaced, planned int
 }
 
 func (s *sourceStore) plan(ctx context.Context, see func(context.Context, []items.Child) ([]items.Sight, error)) (items.CopyPlan, error) {
@@ -61,6 +64,9 @@ func (s *sourceStore) plan(ctx context.Context, see func(context.Context, []item
 		p.Units = append(p.Units, items.CopyUnit{Key: path, Version: s.version, Files: []items.CopyFile{f}})
 	}
 	p.Items = len(paths)
+	if s.planned++; s.version != nil && len(p.Units) == 1 {
+		p.Units[0].Files[0].Read = s.planned
+	}
 	return p, nil
 }
 
@@ -74,6 +80,10 @@ func (s *sourceStore) PlanVersion(ctx context.Context, _ items.RepoRef, _ items.
 
 func (s *sourceStore) Copy(_ context.Context, spec items.CopySpec) (items.CopyResult, error) {
 	s.ran = append(s.ran, spec.Units...)
+	if s.replaced > 0 {
+		s.replaced--
+		return items.CopyResult{}, errs.DocumentChanged()
+	}
 	return items.CopyResult{Files: len(sourceFiles(spec.Units))}, nil
 }
 
@@ -393,6 +403,34 @@ func TestR_STOR_019_AFileReplacedSinceThePlanIsGone(t *testing.T) {
 	} {
 		if code, _, err := g.refusal(t.Context(), tc.f); err != nil || code != tc.code {
 			t.Errorf("%s with %x: %q %v, want %q", tc.f.Source, tc.f.SHA256[31], code, err, tc.code)
+		}
+	}
+}
+
+// TestR_ARCH_019_ACopyIsPlannedAgainForAReplacedDocument: a copy whose transaction finds a stored document of the source replaced since
+// the plan read it is planned and decided again and run with what the new plan read, three times in all; then it is a failure to try
+// again later. Unit tier, two rows, microseconds.
+func TestR_ARCH_019_ACopyIsPlannedAgainForAReplacedDocument(t *testing.T) {
+	for _, tc := range []struct{ replaced, runs int }{{0, 1}, {1, 2}, {2, 3}, {3, 3}} {
+		svc, st := heldSource(t, items.Item{ID: 1, Size: 1, Malware: malware.Verdict{Known: true, State: malware.StateClean}}, nil, nil, false)
+		st.version, st.replaced = &items.CopyVersion{Package: "ui", Version: "1.0.0", TargetPackage: "ui", TargetVersion: "1.0.0"}, tc.replaced
+		op := copyOp{source: svc.repos.(repos)["held"], target: svc.repos.(repos)["open"], versions: true}
+		op.req.Source, op.req.Target, op.limit = op.source.Name, op.target.Name, 1<<20
+		plan, err := st.PlanVersion(t.Context(), items.RepoRef{}, *st.version)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res, err := svc.runCopy(t.Context(), caller2(&rights{access: &access{allow: true}}), st, op, plan.Units, nil)
+		if (err != nil) != (tc.replaced == 3) || err != nil && !errs.IsDocumentChanged(err) {
+			t.Errorf("%d replaced: %v", tc.replaced, err)
+		}
+		if len(st.ran) != tc.runs {
+			t.Fatalf("%d replaced: %d runs, want %d: %+v", tc.replaced, len(st.ran), tc.runs, res.Messages)
+		}
+		for i, u := range st.ran {
+			if u.Files[0].Read != i+1 {
+				t.Errorf("%d replaced: run %d has what plan %v read", tc.replaced, i+1, u.Files[0].Read)
+			}
 		}
 	}
 }

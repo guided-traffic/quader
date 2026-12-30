@@ -12,6 +12,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // Pass-through (R-REPO-044) at the unit tier: the engine of the large-file tests (a loopback upstream, a real spool, an item store that
@@ -27,6 +28,13 @@ func (c *countedSpools) Spool(ctx context.Context, body io.Reader, o items.Inges
 	c.spools.Add(1)
 	return c.spoolingItems.Spool(ctx, body, o)
 }
+
+// stagedHook is a fill hook that reads the size and the digests of a large body alone, which its client reads while it arrives.
+type stagedHook struct{ countingHook }
+
+func (stagedHook) StreamsFill(string) bool { return true }
+
+func (stagedHook) InspectsStagedFill(string) bool { return true }
 
 // TestR_REPO_044_AnArtifactPassedThroughStreamsToItsClientAndIsStoredNowhere: each client's request is its own upstream request, the
 // body reaches the client whole with the Cache-Status detail pass-through, and nothing is committed. A body past the withheld tail
@@ -89,6 +97,55 @@ func TestR_REPO_044_AnArtifactPassedThroughStreamsToItsClientAndIsStoredNowhere(
 		}
 		if counted.spools.Load()-before != 1 || w.items.commits.Load() != 0 {
 			t.Fatalf("%d spools and %d commits, want one spool and no commit", counted.spools.Load()-before, w.items.commits.Load())
+		}
+	})
+
+	t.Run("R-REPO-044 a hook that reads the digests alone holds no body passed through", func(t *testing.T) {
+		before, inspected := counted.spools.Load(), 0
+		rq := w.artifact("pkg/e.tar")
+		rq.Adapter = stagedHook{countingHook{inspected: &inspected}}
+		rq.Expected, rq.AlwaysVerify = Digests{SHA256: sum[:]}, true
+		cw, res := pass(rq)
+		if n, _ := cw.got(); !res.passed || res.err != nil || n != size {
+			t.Fatalf("%+v, the client got %d bytes, want %d", res, n, size)
+		}
+		if n := counted.spools.Load() - before; n != 0 || inspected != 0 {
+			t.Fatalf("%d spools and %d inspections, want neither: nothing is stored that the hook reads for", n, inspected)
+		}
+	})
+
+	t.Run("R-REPO-044 nor is it asked about a body spooled for another reason", func(t *testing.T) {
+		before, inspected := counted.spools.Load(), 0
+		tiny := sha256.Sum256([]byte("bytes"))
+		rq := w.artifact("tiny/e.tar")
+		rq.Adapter = stagedHook{countingHook{inspected: &inspected}}
+		rq.Expected, rq.AlwaysVerify = Digests{SHA256: tiny[:]}, true
+		cw, res := pass(rq)
+		if !res.passed || res.err != nil || string(cw.body) != "bytes" {
+			t.Fatalf("%+v, the client got %q", res, cw.body)
+		}
+		if n := counted.spools.Load() - before; n != 1 || inspected != 0 {
+			t.Fatalf("%d spools and %d inspections, want one spool and no inspection: the announced digest binds the body", n, inspected)
+		}
+	})
+
+	t.Run("R-REPO-044 the hook still judges a body passed through that no announced digest binds", func(t *testing.T) {
+		for name, change := range map[string]func(*Request){
+			"no digest announced": func(*Request) {},
+			"the policy compares none": func(rq *Request) {
+				rq.Expected = Digests{SHA256: sum[:]}
+				rq.Remote.Settings.Integrity.ChecksumPolicy = repository.ChecksumIgnore
+			},
+		} {
+			rq, inspected := w.artifact("pkg/f.bin"), 0
+			rq.Adapter = stagedHook{countingHook{inspected: &inspected, refuse: func(int) error {
+				return errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "The hook refuses the body.")
+			}}}
+			change(&rq)
+			cw, res := pass(rq)
+			if n, _ := cw.got(); res.passed || res.err == nil || inspected != 1 || n != 0 {
+				t.Fatalf("%s: %+v after %d inspections, the client got %d bytes, want a refusal and none", name, res, inspected, n)
+			}
 		}
 	})
 

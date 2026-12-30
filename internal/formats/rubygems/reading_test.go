@@ -89,7 +89,7 @@ func TestR_GEMS_003_AGemWhoseFileReadsAsAnotherIsRefused(t *testing.T) {
 		t.Errorf("inspect: %v", err)
 	}
 	a := remoteAdapter{f: New()}
-	if ins, err := a.InspectFill(ctx, formats.RemoteContext{}, formats.Path{Path: p}, formattest.Spool(gem)); codeOf(err) != errs.CodeUpstreamPackageMismatch {
+	if ins, err := a.InspectFill(ctx, h.FillContext(), formats.Path{Path: p}, formattest.Spool(gem)); codeOf(err) != errs.CodeUpstreamPackageMismatch {
 		t.Errorf("fill: %+v %v", ins, err)
 	}
 }

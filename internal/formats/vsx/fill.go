@@ -240,7 +240,7 @@ func (remoteAdapter) checkSignature(ctx context.Context, st Store, repoID int64,
 	if !row.SignatureListed {
 		return nil
 	}
-	doc, found, err := st.StoredDocument(ctx, nil, repoID, l.as(fileSigzip).stored(), sigzip.MaxEntries*sigzip.MaxMember)
+	doc, found, err := st.StoredDocument(ctx, repoID, l.as(fileSigzip).stored(), sigzip.MaxEntries*sigzip.MaxMember)
 	if err != nil {
 		return err
 	}
@@ -292,7 +292,7 @@ func storedKey(ctx context.Context, st Store, repoID int64, id string) (*sigzip.
 	if id == "" {
 		return nil, nil
 	}
-	doc, found, err := st.StoredDocument(ctx, nil, repoID, keyPath(id), sigzip.MaxKey)
+	doc, found, err := st.StoredDocument(ctx, repoID, keyPath(id), sigzip.MaxKey)
 	if err != nil || !found {
 		return nil, err
 	}

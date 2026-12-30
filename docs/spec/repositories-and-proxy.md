@@ -5908,7 +5908,8 @@ in the section **Cache** of a remote's settings ([api-and-ui.md](api-and-ui.md) 
   ([Q-REPO-596](#q-repo-596--a-remote-that-passes-through-downloads-nothing-ahead)), and no background fetch of signatures
   ([Q-REPO-616](#q-repo-616--a-remote-that-passes-artifacts-through-fetches-no-signature-in-the-background)); the image scanning
   queues none of its images (Q-REPO-617).
-- The body streams through a hash, without the spool or the object store; a range or a conditional request is answered with the whole
+- The body streams through a hash, without the spool or the object store, unless it must be read whole first; a fill hook that reads the size
+  and the digests alone needs no body the engine compares with an announced digest, and one that no digest binds is spooled for it. A range or a conditional request is answered with the whole
   body, `200`, and `Cache-Status` reads `fwd=uri-miss; fwd-status=200; detail=pass-through`
   ([Q-REPO-597](#q-repo-597--an-artifact-passed-through-streams-through-a-hash-and-answers-a-range-whole)). A streamed body holds its fetch
   slot until it ends, one that was spooled first gives it back before its client reads (R-REPO-040).
@@ -14725,7 +14726,7 @@ spool would only cost disk, and no item holds the bytes a range would be cut fro
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Stream through a hash, spool only what must be read whole first; a range and a conditional request get the whole body, `200` (chosen) | The digests are computed in passing; a body the host holds (R-MAL-015), the format inspects, that fits in the withheld tail or announces no length is spooled whole | No disk for the common case; RFC 9110 lets a server ignore `Range` ("A server MAY ignore the Range header field") | A client that resumes gets the whole body again |
+| (a) Stream through a hash, spool only what must be read whole first; a range and a conditional request get the whole body, `200` (chosen) | The digests are computed in passing; a body the host holds (R-MAL-015), the format inspects (by more than its size and an announced digest), that fits in the withheld tail or announces no length is spooled whole | No disk for the common case; RFC 9110 lets a server ignore `Range` ("A server MAY ignore the Range header field") | A client that resumes gets the whole body again |
 | (b) Spool every body, as a fill does | The fill's path without its commit | One path with the fill | The spool's budget spent on bytes that are discarded |
 | (c) Forward `Range` to the upstream | The client gets the upstream's `206` | Saves the transfer | The part cannot be verified against the announced digests; the withheld tail and the gate decide on whole bodies |
 

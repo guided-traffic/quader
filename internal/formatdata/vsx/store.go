@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/backup/tables"
 	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formatdata/stored"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/formats/vsx/rows"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -310,35 +311,16 @@ func (s *Store) PutFile(ctx context.Context, tx meta.Tx, repoID int64, folded st
 	})
 }
 
-// StoredDocument implements the port: the upstream's document a remote stores at path, read whole from the blob store and verified
-// against its digest; none when it is not stored or larger than limit.
-func (s *Store) StoredDocument(ctx context.Context, tx meta.Tx, repoID int64, path string, limit int64) ([]byte, bool, error) {
-	if s.o.Blobs == nil {
-		return nil, false, nil
-	}
+// StoredDocument implements the port: the upstream's document a remote stores at path, read whole from the blob store, outside every
+// transaction, and verified against its digest; none when it is not stored or larger than limit.
+func (s *Store) StoredDocument(ctx context.Context, repoID int64, path string, limit int64) ([]byte, bool, error) {
 	var r q.VsxStoredDocumentRow
-	err := s.run(ctx, tx, func(qs *q.Queries) (err error) {
+	err := s.run(ctx, nil, func(qs *q.Queries) (err error) {
 		r, err = qs.VsxStoredDocument(ctx, q.VsxStoredDocumentParams{RepoID: repoID, Path: path})
 		return err
 	})
-	switch {
-	case postgres.IsNoRows(err):
-		return nil, false, nil
-	case err != nil:
-		return nil, false, err
-	case r.Size > limit || len(r.BlobSha256) != 32:
-		return nil, false, nil
-	}
-	rc, err := s.o.Blobs.Open(ctx, [32]byte(r.BlobSha256), r.Size)
-	if err != nil {
-		return nil, false, err
-	}
-	defer func() { _ = rc.Close() }()
-	doc, err := io.ReadAll(io.LimitReader(rc, limit+1))
-	if err != nil {
-		return nil, false, err
-	}
-	return doc, int64(len(doc)) <= limit, nil
+	doc, _, found, err := stored.RowOf(r.BlobSha256, r.Size, err).Read(ctx, s.o.Blobs, limit)
+	return doc, found, err
 }
 
 // textArray is a list a text[] parameter binds as an empty array, never as NULL, which ANY would compare to unknown.

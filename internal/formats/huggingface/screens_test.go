@@ -162,8 +162,8 @@ func TestR_HF_014_AStoredCommitRecordsTheRefItWasStoredThroughAndItsDate(t *test
 		// A client named the commit by its hash: its own model info dates it, no ref named it.
 		{screenTag, versionAttributes{Kind: "commit", CommittedAt: "2026-11-03T08:30:00Z"}},
 	} {
-		if got := origin(docs, tc.commit); !reflect.DeepEqual(got, tc.want) {
-			t.Errorf("origin of %.12s: %+v, want %+v", tc.commit, got, tc.want)
+		if got, err := origin(t.Context(), docs, tc.commit); err != nil || !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("origin of %.12s: %+v %v, want %+v", tc.commit, got, err, tc.want)
 		}
 	}
 
@@ -388,5 +388,32 @@ func TestR_HF_037_R_UI_283_ALocalCommitIsNamedByItsNamesElseItsSummary(t *testin
 		d.Metadata["declaredSizeBytes"].(int64) == 0 || !d.HasReadme || !strings.Contains(d.Readme, "tiny "+refusedCommit[:8]) ||
 		d.ContentKey != "commit "+refusedCommit || d.Incomplete {
 		t.Errorf("the head's details: %v, card %v %q, content key %q, incomplete %v", d.Metadata, d.HasReadme, d.Readme, d.ContentKey, d.Incomplete)
+	}
+}
+
+// TestR_ARCH_019_ACommitsOriginIsTheOneStoredAtItsCommit: the first file of a commit whose model info was replaced between the file's
+// inspection and its commit records the date of the new one. In process, one file, milliseconds.
+func TestR_ARCH_019_ACommitsOriginIsTheOneStoredAtItsCommit(t *testing.T) {
+	info := func(at string) []rows.Document {
+		return []rows.Document{{Path: RevisionInfoPath(testModel, refusedCommit), ValidatedAt: time.Now(), Body: infoAt(refusedCommit, at)}}
+	}
+	st := &memStore{docs: info("2026-12-01T10:00:00.000Z")}
+	h := remoteHost(upstream(), formattest.HostOptions{Data: st})
+	bind(h)
+	f := commitFiles(refusedCommit)[0]
+	p := formats.Path{Path: FilePath(testModel, refusedCommit, f.path)}
+	s, _ := parseStored(p.Path)
+	formattest.FillAcrossAReplacement(t, h, p, "", f.data,
+		func(rc formats.RemoteContext) (*formats.Inspection, error) {
+			return inspection(t.Context(), rc, s), nil
+		},
+		func() { st.docs = info("2026-12-02T10:00:00.000Z") })
+	vs, _, err := h.Packages().Versions(t.Context(), h.Ref(), testModel)
+	if err != nil || len(vs) != 1 {
+		t.Fatalf("versions %v, %v", vs, err)
+	}
+	var got versionAttributes
+	if err := json.Unmarshal(vs[0].Attributes, &got); err != nil || got.CommittedAt != "2026-12-02T10:00:00Z" {
+		t.Errorf("the version's attributes %s: %v, want the new document's date", vs[0].Attributes, err)
 	}
 }

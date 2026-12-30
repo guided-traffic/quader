@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -158,7 +159,7 @@ func onRemote() *formattest.ContentRemote {
 	return &formattest.ContentRemote{URL: hubURL, Upstream: upstream}
 }
 
-// fillCommit stores every file of a commit of a model, or of a dataset, as a remote's fill stores it.
+// fillCommit stores every file of a commit of a model, or of a dataset, as a remote's fill stores it once the commit's listing proved it.
 func fillCommit(id, commit string) func(h *formattest.Host) error {
 	files := commitFiles(commit)
 	if nameOf(id).typ == typeDataset {
@@ -167,7 +168,9 @@ func fillCommit(id, commit string) func(h *formattest.Host) error {
 	return func(h *formattest.Host) error {
 		bind(h)
 		for _, f := range files {
-			if _, err := h.Fill(ctxBackground(), formats.Path{Path: FilePath(id, commit, f.path)}, "", f.data, nil); err != nil {
+			p := formats.Path{Path: FilePath(id, commit, f.path)}
+			s, _ := parseStored(p.Path)
+			if _, err := h.Fill(ctxBackground(), p, "", f.data, inspection(ctxBackground(), h.FillContext(), s)); err != nil {
 				return err
 			}
 		}
@@ -215,8 +218,25 @@ func (m *memStore) Documents(_ context.Context, _ int64, prefix string, want fun
 	return out, nil
 }
 
-func (m *memStore) RepoDocuments(ctx context.Context, _ formats.Tx, repoID int64, prefix string, want func(path, variant string) bool) ([]rows.Document, error) {
-	return m.Documents(ctx, repoID, prefix, want)
+func (m *memStore) RepoDocuments(ctx context.Context, repoID int64, prefix string, want func(path, variant string) bool) ([]rows.Document, [32]byte, error) {
+	docs, _ := m.Documents(ctx, repoID, prefix, want)
+	all := documentsText(docs)
+	_, sum, _, err := formattest.StoredDocument(ctx, all, int64(len(all)))
+	return docs, sum, err
+}
+
+func (m *memStore) RepoDocumentsDigest(ctx context.Context, _ formats.Tx, repoID int64, prefix string, want func(path, variant string) bool) ([32]byte, error) {
+	docs, err := m.Documents(ctx, repoID, prefix, want)
+	return formattest.StoredDigest(documentsText(docs)), err
+}
+
+// documentsText are the documents as one text, nil for none.
+func documentsText(docs []rows.Document) []byte {
+	var out []byte
+	for _, d := range docs {
+		out = fmt.Appendf(out, "%s %s %s\n", d.Path, d.Variant, d.Body)
+	}
+	return out
 }
 
 // RefDocuments reads the documents of every repository at the paths of each query, by model, as the data port's statement selects them.

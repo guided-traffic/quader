@@ -4264,7 +4264,8 @@ objects sent as a page cost 221 MB before its first entry was refused, and such 
 the lookup of the tab **Upstream** read their lists the same way, and of the tags no more than a screen shows. What a reader keeps is
 charged (Q-ARCH-1566), the page while it arrives and the answer of `tree` and `paths-info` included (some 45 MB for 100,000 files, whose
 answer is 22.5 MB); a merged listing is charged until it is in the replica's cache, whose budget
-counts it then. The one read that charges nothing is the commit of a first file (R-HF-014): it holds the package's lock and must not wait.
+counts it then. The commit of a first file (R-HF-014) reads nothing: the inspection
+read the ref and the date before it, charged as well.
 **Applied in the spec:** R-HF-004, R-HF-005, R-HF-016.
 
 ### Q-HF-730 · A reconstruction names at most 16,384 xorbs

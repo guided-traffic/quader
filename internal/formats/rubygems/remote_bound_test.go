@@ -91,10 +91,9 @@ func TestR_GEMS_015_AnInfoFileIsReadUpToItsBoundOfLines(t *testing.T) {
 	wantLinesBound(t, "the gate of a .gem", gate(), 10)
 
 	h.FormatData(ID).(*twin).storeDocument(h.Ref().ID, names.InfoPath(kitGem), eleven)
-	line, checked, err := upstreamLine(ctx, h.FormatData(ID).(*twin), nil, h.Ref().ID,
-		listed{name: kitGem, version: kitKept, platform: gemver.Ruby}, [32]byte{})
-	if line != "" || checked || err != nil {
-		t.Errorf("the commit's line of a file past the bound: %q %t %v, want none", line, checked, err)
+	full := names.Full{Name: kitGem, Version: gemver.MustParse(kitKept), Platform: gemver.Ruby}
+	if line := upstreamLine(ctx, formats.RemoteContext{Repo: h.Repo(), Data: h.FormatData(ID)}, full, make([]byte, 32)); line.Value != "" || line.Err != nil {
+		t.Errorf("the inspection's line of a file past the bound: %q %v, want none", line.Value, line.Err)
 	}
 }
 

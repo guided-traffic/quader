@@ -124,6 +124,7 @@ flowchart LR
 | [internal/formatdata/terraform](../../internal/formatdata/terraform/store.go) | The data port over the statements of [terraform.sql](../../internal/meta/postgres/queries/terraform.sql), the tables' backup class `data`, the keys ([keys.go](../../internal/formatdata/terraform/keys.go)) and their reseal in the key ring's rotation ([reseal.go](../../internal/formatdata/terraform/reseal.go)) |
 | [rotation.go](../../internal/formatdata/terraform/rotation.go), [resign.go](../../internal/formatdata/terraform/resign.go) | The changes of the keys (`CreateNext`, `Promote`, `RetireNext`, `Resign`) and the job `terraform-resign`; `NewKey`, the imported secret the API hands the port, lives here and not in the format's `rows` (Q-ARCH-1503) |
 | [reindex.go](../../internal/formatdata/terraform/reindex.go), [reindex_providers.go](../../internal/formatdata/terraform/reindex_providers.go) | The job `terraform-reindex`: the modules, then the provider versions |
+| [reindex_read.go](../../internal/formatdata/terraform/reindex_read.go) | What a step reads of the object store before its transaction ([Q-ARCH-150040](../spec/architecture.md#q-arch-150040--what-a-hook-needs-of-a-stored-document-is-read-before-its-transaction-and-the-documents-digest-compared-in-it)) |
 | [internal/api/v1/terraform_keys.go](../../internal/api/v1/terraform_keys.go) | The management operations of a repository's keys: `listTerraformSigningKeys`, `createTerraformSigningKey`, `resignTerraformSigningKey`, `promoteTerraformSigningKey`, `retireTerraformSigningKey` |
 | [remote.go](../../internal/formats/terraform/remote.go) | The remote adapter: the upstream's discovery document, the stored paths and their upstream URLs, `BeforeArtifact` (the verified SHA-256 a fetched zip must have), `InspectFill` (a fetched zip checked as an uploaded one), the probe (a `HEAD` of a zip, Q-TF-43), the token sent only to the registry's host |
 | [mirror_handlers.go](../../internal/formats/terraform/mirror_handlers.go), [mirror_docs.go](../../internal/formats/terraform/mirror_docs.go) | The three routes of the network mirror below `mirror/v1/<hostname>/`: the version list (the upstream's and the held versions), a version's document with `zh:` and `h1:`, the zip; the upstream's documents read and the mirror's rendered |
@@ -318,13 +319,17 @@ The answer is `201` with `{"namespace","type","version","protocols","platforms":
 ## The reindex
 
 `POST …/reindex` of a local repository enqueues `terraform-reindex` (queue `index`, coalesce under `index:<repository id>`). The job walks
-the live module archives by path, 200 per transaction, and writes `tf_versions` and `tf_files` from each archive's path and item: the
+the live module archives by path, at most 200 per transaction, and writes `tf_versions` and `tf_files` from each archive's path and item: the
 path names the module, the version and the type. The only bytes it reads are the README's: `moduleReadme` opens the stored archive
 through ranged reads of the blob (`Options.Ranges`, `terraformRanges` of [wire_nuget_blobs.go](../../internal/app/wire_nuget_blobs.go)),
 a zip by its central directory and the README's entry, a tar.gz from its start until a `README.md` at the root, else to its end; a refusal, a bound or the
 deadline of `moduledoc.Limits` writes the version without a README, a blob that cannot be read fails the step. A tombstoned number is left alone; a row it finds as it
 is stays untouched (the upserts count only the rows they change), so the revision of a module rises only when its rows changed. The job
 checkpoints by path; its result counts `read`, `written` and `skipped`.
+
+A step reads its archives before its transaction ([reindex_read.go](../../internal/formatdata/terraform/reindex_read.go)) and takes what
+it read by the archive's digest. It reads no further version once it holds more than 16 MiB of texts, so it may cover fewer files than a
+full batch; a version whose files were not read ends the step before it, and the next step reads them.
 
 After the modules, `ProviderRebuildStep` walks the live items below `providers/` in path order (`TerraformProviderItemsAfter`, 500 to a
 step) and groups them by version folder; the last folder of a full batch waits for the next step. A folder is written when it proves the

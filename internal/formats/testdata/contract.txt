@@ -112,6 +112,7 @@ formats.ClientDigest: field Against string
 formats.ClientDigest: field Checks bool
 formats.ClientDigest: field Evidence string
 formats.ClosureItem: field Document bool
+formats.ClosureItem: field Read any
 formats.ClosureItem: field Refusal error
 formats.ClosureItem: field Source string
 formats.ClosureItem: field Target string
@@ -167,6 +168,7 @@ formats.ConstantAnswer: field Page string
 formats.ContentAsDocument: field Decided string
 formats.ContentAsDocument: field What string
 formats.ContentAsDocument: method Declared() bool
+formats.CopiedItem: field Read any
 formats.CopiedItem: field Replaced []byte
 formats.CopiedItem: field SHA256 []byte
 formats.CopiedItem: field Size int64
@@ -270,6 +272,9 @@ formats.Digests: field SHA512 []byte
 formats.Discoverer: method DiscoveryDocument() (Path, string, bool)
 formats.Discoverer: method ParseDiscovery(context.Context, RemoteContext, []byte) (any, error)
 formats.DocumentNamedArtifacts: method NamingDocument(Path) (Path, bool)
+formats.DocumentRead: field Err error
+formats.DocumentRead: field SHA256 [32]byte
+formats.DocumentRead: field Value T
 formats.DocumentRewriter: method PackageDocumentRewrite() []catalog.Rewrite
 formats.DocumentRowsDropper: method DropDocumentRows(context.Context, Tx, RemovedDocuments) error
 formats.DocumentSpeller: method DocumentSpellings(Path) []Path
@@ -737,6 +742,7 @@ formats.RemoteCaps: field VersionProbe VersionProber
 formats.RemoteCaps: field Versions VersionLister
 formats.RemoteContext: field Data any
 formats.RemoteContext: field Discovery any
+formats.RemoteContext: field PassesThrough bool
 formats.RemoteContext: field Repo *repository.Repository
 formats.RemoteContext: field Reread bool
 formats.RemoteContext: field Settings json.RawMessage

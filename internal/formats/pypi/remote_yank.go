@@ -12,7 +12,7 @@ import (
 // serves needs no row: it carries the upstream's data-yanked as stored.
 //
 //	page fill (OnFill)     ──▶ every version the remote holds: yanked when a held file of it is listed yanked, else unyanked
-//	file fill (commitFill) ──▶ a version the file creates: the yank the stored page lists for the file
+//	file fill (commitFill) ──▶ a version the file creates: the yank the stored page lists for the file, which InspectFill read
 //
 // The rule is the copy's (Q-PYPI-61): a version is yanked when a file of it the remote holds is listed yanked, with the first reason
 // such a file names in the page's order. No event is recorded: no one in Quader changed anything.
@@ -40,8 +40,9 @@ func heldYanks(files []index.File, held map[string]string) map[string]string {
 }
 
 // recordPageYanks records a fetched page's yanks on the versions of the project the remote holds, in the page's fill transaction under
-// the package's lock: a file fill that creates a version meanwhile reads the stored page after this one commits. A project the remote
-// holds no file of has no row to mark, and its package row is not created. A change raises the package's revision, as a yank does.
+// the package's lock: a file fill that creates a version meanwhile compares the stored page after this
+// one commits. A project the remote holds no file of has no row to mark, and its package row is not created. A change raises the package's
+// revision, as a yank does.
 func recordPageYanks(ctx context.Context, tx formats.Tx, st Store, pw formats.PackageWriter, repo formats.RepoRef, pf pageFill) error {
 	if held, err := st.ProjectFiles(ctx, tx, repo.ID, pf.project); err != nil || len(held) == 0 {
 		return err
@@ -80,21 +81,57 @@ func recordPageYanks(ctx context.Context, tx formats.Tx, st Store, pw formats.Pa
 	return err
 }
 
-// recordFileYank yanks the version a remote's file fill created when the stored page lists the file yanked: the page's fill found no
-// version to mark. A page that is not stored or does not read yanks nothing.
-func recordFileYank(ctx context.Context, tx formats.Tx, st Store, repoID int64, project, filename, version string, id formats.VersionID) error {
-	doc, found, err := st.StoredPage(ctx, tx, repoID, pagePath(project).Path, MaxDocumentBytes)
+// pageYank is the yank a stored page lists for a version: whether it is yanked, with the reason.
+type pageYank struct {
+	reason string
+	yanked bool
+}
+
+// readYank reads the yank the page a remote stores of project gives the version of the files, for a transaction that compares the page's
+// digest (formats.DocumentRead). A page that is not stored or does not read yanks nothing.
+func readYank(ctx context.Context, st Store, repoID int64, project string, files ...string) (read formats.DocumentRead[pageYank]) {
+	doc, sum, found, err := st.StoredPage(ctx, repoID, pagePath(project).Path, MaxDocumentBytes)
+	read.SHA256, read.Err = sum, err
 	if err != nil || !found {
-		return err
+		return read
 	}
 	pg, _, err := index.Parse(doc)
 	if err != nil {
-		return nil //nolint:nilerr // a stored page was read when it was stored; one that no longer reads yanks nothing
+		return read // a stored page was read when it was stored; one that no longer reads yanks nothing
 	}
-	r, yanked := heldYanks(pg.Files, map[string]string{filename: version})[version]
-	if !yanked {
-		return nil
+	held := make(map[string]string, len(files))
+	for _, f := range files {
+		held[f] = ""
 	}
-	_, err = st.SetRemoteYanks(ctx, tx, map[int64]string{int64(id): r}, nil)
+	read.Value.reason, read.Value.yanked = heldYanks(pg.Files, held)[""]
+	return read
+}
+
+// storedYank is readYank for a file a remote fetched.
+func storedYank(ctx context.Context, rc formats.RemoteContext, project, filename string) formats.DocumentRead[pageYank] {
+	if rc.PassesThrough {
+		return formats.DocumentRead[pageYank]{}
+	}
+	st, err := portOf(rc.Data)
+	if err != nil {
+		return formats.DocumentRead[pageYank]{Err: err}
+	}
+	return readYank(ctx, st, rc.Repo.NumericID(), project, filename)
+}
+
+// recordFileYank yanks the version a remote's file fill created when the stored page lists the file yanked: the page's fill found no
+// version to mark. The fill read the page before the transaction (remote_fill.go).
+func recordFileYank(ctx context.Context, tx formats.Tx, st Store, c formats.CommitEvent, project string, id formats.VersionID) error {
+	var read formats.DocumentRead[pageYank]
+	if c.Inspection != nil {
+		if ff, ok := c.Inspection.Payload.(*filledFile); ok {
+			read = ff.yank
+		}
+	}
+	y, err := read.Of(st.PageDigest(ctx, tx, c.Repo.ID, pagePath(project).Path))
+	if err != nil || !y.yanked {
+		return err
+	}
+	_, err = st.SetRemoteYanks(ctx, tx, map[int64]string{int64(id): y.reason}, nil)
 	return err
 }

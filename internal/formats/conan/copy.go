@@ -87,8 +87,12 @@ func (f *Format) VersionClosure(ctx context.Context, ports formats.DataPorts, re
 		if !named(r, v.Path) || differs(r, there[k]) {
 			continue
 		}
+		first := len(out)
 		for _, x := range r.Files {
 			out = append(out, formats.ClosureItem{Source: x.Stored, Target: x.Stored})
+		}
+		if repo.Class == formats.Remote && len(out) > first {
+			out[first].Read = readRevision(ctx, st, repo.ID, r)
 		}
 		for _, p := range documents {
 			if l, ok := parseStored(p); ok && l.key(repo.ID) == r.Key {
@@ -97,6 +101,36 @@ func (f *Format) VersionClosure(ctx context.Context, ports formats.DataPorts, re
 		}
 	}
 	return out, nil
+}
+
+// revisionRead is what the closure read for the copier of a revision a remote holds, before the copy's transaction (architecture.md
+// R-ARCH-019): it travels with the revision's first file.
+type revisionRead struct {
+	manifest formats.DocumentRead[*manifest.Manifest] // nil: the remote stores none
+	metadata formats.DocumentRead[listedMetadata]
+}
+
+// listedMetadata are the metadata/ files the upstream lists of a revision; known is false where the remote stores no list that reads.
+type listedMetadata struct {
+	names []string
+	known bool
+}
+
+func readRevision(ctx context.Context, st Store, repoID int64, r rows.HeldRevision) *revisionRead {
+	l, ok := parseStored(r.Files[0].Stored)
+	if !ok {
+		return nil
+	}
+	l.file = ""
+	var out revisionRead
+	data, sum, found, err := st.StoredFile(ctx, repoID, l.stored(manifest.FileName), manifest.MaxBytes)
+	if out.manifest.SHA256, out.manifest.Err = sum, err; found && err == nil {
+		out.manifest.Value, out.manifest.Err = manifest.Parse(data)
+	}
+	names, known, sum, err := listedFiles(ctx, st, repoID, l)
+	out.metadata.SHA256, out.metadata.Err = sum, err
+	out.metadata.Value = listedMetadata{names: slices.DeleteFunc(names, func(n string) bool { return !isMetadata(n) }), known: known}
+	return &out
 }
 
 // lacking is a revision of a copy's unit by the files the remote holds of it.
@@ -124,7 +158,7 @@ func (*Format) CopyFetches(ctx context.Context, ports formats.DataPorts, repo fo
 	var out []formats.CopyFetch
 	for _, r := range revisionsAt(paths) {
 		out = append(out, formats.CopyFetch{Path: r.l.document(segFiles), Listing: true})
-		listed, known, err := listedFiles(ctx, nil, st, repo.ID, r.l)
+		listed, known, _, err := listedFiles(ctx, st, repo.ID, r.l)
 		if err != nil {
 			return nil, err
 		}
@@ -179,7 +213,7 @@ func revisionsAt(paths []string) []*lacking {
 
 // byManifest names by default the archives the revision may lack, none of one its stored manifest says is whole.
 func (r *lacking) byManifest(ctx context.Context, st Store, repoID int64) ([]string, error) {
-	data, found, err := st.StoredFile(ctx, nil, repoID, r.l.stored(manifest.FileName), manifest.MaxBytes)
+	data, _, found, err := st.StoredFile(ctx, repoID, r.l.stored(manifest.FileName), manifest.MaxBytes)
 	if err != nil {
 		return nil, err
 	}
@@ -209,16 +243,15 @@ func (c *change) whole(source formats.RepoRef, r copied) error {
 	if r.source.Unchecked != "" {
 		return untrusted.UploadRefusedBecause(name, r.source.Unchecked+" is past the bounds of the archive check.")
 	}
-	data, found, err := c.st.StoredFile(c.ctx, c.tx, source.ID, r.l.stored(manifest.FileName), manifest.MaxBytes)
+	if r.read == nil {
+		return errs.DocumentChanged() // the closure reads it of every revision of a remote
+	}
+	m, err := r.read.manifest.Of(c.st.FileDigest(c.ctx, c.tx, source.ID, r.l.stored(manifest.FileName)))
 	if err != nil {
 		return err
 	}
 	missing := manifest.FileName
-	if found {
-		m, err := manifest.Parse(data)
-		if err != nil {
-			return err
-		}
+	if m != nil {
 		names := make([]string, len(r.files))
 		for i, f := range r.files {
 			names[i] = f.path
@@ -274,6 +307,7 @@ type copied struct {
 	changedRevision
 	items  []formats.CopiedItem // of files, in the same order
 	source rows.HeldRevision
+	read   *revisionRead // of a remote source
 	// fresh says that the target did not hold the revision.
 	fresh bool
 }
@@ -345,17 +379,17 @@ func (c *change) sayMissingMetadata(e formats.CopyEvent, revisions []copied) err
 	}
 	missing := 0
 	for _, r := range revisions {
-		listed, known, err := listedFiles(c.ctx, c.tx, c.st, e.Source.ID, r.l)
+		listed, err := r.read.metadata.Of(c.st.DocumentDigest(c.ctx, c.tx, e.Source.ID, r.l.document(segFiles)))
 		if err != nil {
 			return err
 		}
-		if !known {
+		if !listed.known {
 			e.Say(formats.CopyNote{Code: noteMetadataMissing, Text: "Whether the upstream of " + e.Source.Name.String() + " has files below metadata/ of " +
 				r.l.ref.String() + " could not be learned; a copy made again later asks for them again."})
 			return nil
 		}
-		for _, name := range listed {
-			if isMetadata(name) && !r.holds(name) {
+		for _, name := range listed.names {
+			if !r.holds(name) {
 				missing++
 			}
 		}
@@ -393,7 +427,11 @@ func (c *change) copiedRevisions(e formats.CopyEvent) ([]copied, error) {
 			}
 			x := copied{changedRevision: r, source: src}
 			for _, f := range r.files {
-				x.items = append(x.items, byPath[f.item.Path])
+				it := byPath[f.item.Path]
+				x.items = append(x.items, it)
+				if read, ok := it.Read.(*revisionRead); ok {
+					x.read = read
+				}
 			}
 			out = append(out, x)
 		}

@@ -5,6 +5,8 @@ import (
 	"crypto/sha1" //nolint:gosec // the git blob digest is SHA-1 by git's definition; it is what the Hub's listing names (R-HF-007)
 	"encoding/hex"
 	"io"
+	"math"
+	"slices"
 	"strconv"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -53,7 +55,7 @@ func (remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext, 
 		return nil, mismatch(s, "is "+strconv.FormatInt(sp.Size(), 10)+" bytes, the listing names "+strconv.FormatInt(e.FileSize(), 10))
 	}
 	if e.LFS != nil {
-		return &formats.Inspection{Package: s.id, Version: s.commit}, nil // the engine checked the SHA-256 the listing names
+		return inspection(ctx, rc, s), nil // the engine checked the SHA-256 the listing names
 	}
 	sum, err := gitBlobSHA1(ctx, sp)
 	if err != nil {
@@ -62,7 +64,37 @@ func (remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext, 
 	if sum != e.OID {
 		return nil, mismatch(s, "has the git blob digest "+sum+", the listing names "+e.OID)
 	}
-	return &formats.Inspection{Package: s.id, Version: s.commit}, nil
+	return inspection(ctx, rc, s), nil
+}
+
+// filledFile is the payload of a fetched file's inspection: where its commit came from, which the commit's version records with its first
+// file (R-HF-014). It is nil for a commit the remote holds already, whose version is there.
+type filledFile struct {
+	origin formats.DocumentRead[versionAttributes]
+}
+
+// inspection is that of a file that is the one its commit's listing names. The documents that name the commit are read here and not in the
+// commit's transaction (architecture.md R-ARCH-019).
+func inspection(ctx context.Context, rc formats.RemoteContext, s stored) *formats.Inspection {
+	out := &formats.Inspection{Package: s.id, Version: s.commit}
+	st, ok := rc.Data.(Store)
+	if !ok || st == nil || rc.Repo == nil || rc.PassesThrough {
+		return out
+	}
+	repoID := rc.Repo.NumericID()
+	if held, err := st.Stored(ctx, repoID, s.id, math.MaxInt); err == nil && slices.Contains(held, s.commit) {
+		return out
+	}
+	var ff filledFile
+	docs, sum, err := st.RepoDocuments(ctx, repoID, InfoPath(s.id), originDocument(s))
+	if err != nil {
+		err = unreadable(err)
+	}
+	if ff.origin.SHA256, ff.origin.Err = sum, err; err == nil {
+		ff.origin.Value, ff.origin.Err = origin(ctx, docs, s.commit)
+	}
+	out.Payload = &ff
+	return out
 }
 
 // fillListing is the listing a fetched file is held to. A transfer may outlast the listing in the replica's cache (its safety period, its
@@ -75,7 +107,7 @@ func fillListing(ctx context.Context, rc formats.RemoteContext, s stored) (*List
 			return l, nil
 		}
 		path := ListingPath(s.id, s.commit)
-		docs, err := st.RepoDocuments(ctx, nil, rc.Repo.NumericID(), path, pageOf(path))
+		docs, _, err := st.RepoDocuments(ctx, rc.Repo.NumericID(), path, pageOf(path))
 		if err != nil {
 			return nil, err
 		}

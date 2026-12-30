@@ -81,13 +81,17 @@ type viewStore interface {
 
 // remoteStore is what a remote reads and writes through the data port beyond a local's (fill.go, remove.go).
 type remoteStore interface {
-	// StoredDocument reads the upstream's document a remote stores at path, whole and verified against its digest; found is false when none
-	// is stored or it is larger than limit.
-	StoredDocument(ctx context.Context, tx formats.Tx, repoID int64, path string, limit int64) (doc []byte, found bool, err error)
+	// StoredDocument reads the upstream's document a remote stores at path, outside every transaction, whole and verified against its
+	// digest; found is false when none is stored or it is larger than limit. sum is the digest of the stored document, zero for none.
+	StoredDocument(ctx context.Context, repoID int64, path string, limit int64) (doc []byte, sum [32]byte, found bool, err error)
+	// DocumentDigest is the digest of the document StoredDocument reads, from its row and in tx, zero for none.
+	DocumentDigest(ctx context.Context, tx formats.Tx, repoID int64, path string) ([32]byte, error)
 	// StoredMetadata lists the stored paths of the metadata/ files a remote stores below folder, the folder of a reference, in their order.
 	StoredMetadata(ctx context.Context, tx formats.Tx, repoID int64, folder string) ([]string, error)
 	// StoredFile reads the live file a repository holds at path, as StoredDocument reads a document.
-	StoredFile(ctx context.Context, tx formats.Tx, repoID int64, path string, limit int64) (data []byte, found bool, err error)
+	StoredFile(ctx context.Context, repoID int64, path string, limit int64) (data []byte, sum [32]byte, found bool, err error)
+	// FileDigest is the digest of the live file at path, as DocumentDigest is a document's.
+	FileDigest(ctx context.Context, tx formats.Tx, repoID int64, path string) ([32]byte, error)
 	// VersionFiles reads the files the repository holds of every revision of a version, recipe and package revisions.
 	VersionFiles(ctx context.Context, tx formats.Tx, repoID int64, name, version string) ([]rows.File, error)
 	// UpstreamRevisions records in tx what the upstream said of the revisions of one level of a version (R-REPO-079, Q-CONAN-79): the key

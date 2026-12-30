@@ -352,6 +352,9 @@ flowchart TD
   and drops those it made and no version uses after the last unit, a dry run's too.
 - `Store.Copy` turns a `unitRefusal` (a conflict, a gone source, a hook's 409/422/403/507) into per-item messages and rolls the unit's
   savepoint back; `dryRun` rolls the whole transaction back with `errDryRun`.
+- A copier that needs a stored document of the source gets what the closure read (`ClosureItem.Read`, handed on as `CopiedItem.Read`)
+  and compares its digest. Where the document was replaced, `runCopy` plans the version units again (`planAgain`) and repeats
+  `tryCopy`, rights, quota and shadowing included, three tries in all ([Q-ARCH-150040](../spec/architecture.md#q-arch-150040--what-a-hook-needs-of-a-stored-document-is-read-before-its-transaction-and-the-documents-digest-compared-in-it)).
 - The target's rows come from `Hooks.OnItemsCopied` of [formathost/copy.go](../../internal/formathost/copy.go) with a writer on the target
   and the target's configuration document (`CopyEvent.TargetConfig`, Q-NPM-101); a version's closure from `Hooks.VersionClosure`, whose
   items may carry a refusal (`ClosurePath.Refusal`, reported by `refusedClosure`, Q-OCI-336). `FilesSeam.CopyFacts` gives the files layer

@@ -31,7 +31,14 @@ func passesThrough(rq Request) bool {
 // withheld tail, or it announces no length, so that a size limit cannot cut it after the status line (R-REPO-040). Every other body
 // streams through a hash and touches neither the spool nor the object store (Q-REPO-597).
 func passSpools(rq Request, contentLength int64) bool {
-	return contentLength < 0 || fillHeld(rq, contentLength) || inspects(rq)
+	return contentLength < 0 || fillHeld(rq, contentLength) || inspects(rq) && !hookNeedless(rq)
+}
+
+// hookNeedless says that a fill hook has nothing to do for a body passed through: it reads the size and the digests alone
+// ([StagedFill]), and the engine itself holds the body to a digest the upstream announced. A body with no such digest still goes
+// to the hook, which may be the only check of it (a git file of a Hugging Face model, R-HF-007).
+func hookNeedless(rq Request) bool {
+	return hookTakesStaged(rq) && !rq.Expected.Empty() && binding(rq.Remote.Settings.Integrity.ChecksumPolicy, rq.AlwaysVerify)
 }
 
 // passStatus is the Cache-Status of an artifact passed through.
@@ -92,8 +99,9 @@ func (f *fetcher) passStreamed(ctx context.Context, resp *http.Response, idle *a
 	return flightResult{passed: true, status: resp.StatusCode}
 }
 
-// passSpooled reads the body into the spool, verifies and inspects it, and only then gives it to the client whole, with the length the
-// spool counted. Its slot goes back first: a client that reads slowly holds its share of the spool and no fetch (R-REPO-040).
+// passSpooled reads the body into the spool, verifies it, asks the hook unless it is needless, and only then gives the body to the client
+// whole, with the length the spool counted. Its slot goes back first: a client that reads slowly holds its share of the spool and no
+// fetch (R-REPO-040).
 func (f *fetcher) passSpooled(ctx context.Context, resp *http.Response, idle *atomic.Bool) flightResult {
 	body, done := f.bodyReader(ctx, resp, nil)
 	sp, err := f.spool(ctx, body, resp.ContentLength)
@@ -107,7 +115,7 @@ func (f *fetcher) passSpooled(ctx context.Context, resp *http.Response, idle *at
 	if verify(f.rq, sp.Digests) != verdictOK {
 		return f.integrityMismatch(ctx, sp)
 	}
-	if inspects(f.rq) {
+	if inspects(f.rq) && !hookNeedless(f.rq) {
 		if _, err := f.rq.Adapter.InspectFill(ctx, f.rq.Path, sp); err != nil {
 			return f.fillRefused(ctx, err, resp.StatusCode, sp)
 		}

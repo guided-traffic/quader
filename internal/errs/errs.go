@@ -381,6 +381,24 @@ func UpstreamElsewhere() *Error {
 // IsUpstreamElsewhere reports whether err says that this replica contacts no upstream ([ErrUpstreamElsewhere]).
 func IsUpstreamElsewhere(err error) bool { return errors.Is(err, ErrUpstreamElsewhere) }
 
+// DocumentTries is how often a fill or a copy is made in all where a stored document it read before its transaction was another one inside
+// it (architecture.md R-ARCH-019, Q-ARCH-150040).
+const DocumentTries = 3
+
+// ErrDocumentChanged is the cause of [DocumentChanged].
+var ErrDocumentChanged = errors.New("a stored document was replaced between its read and the transaction")
+
+// DocumentChanged is the error by which a format's hook gives up a transaction: the stored document that its inspection or its closure read
+// before the transaction is not the one the repository stores now. Who opened the transaction has the document read again and repeats
+// it, [DocumentTries] in all; the last one is the answer, a 503 of Quader's own, with nothing stored.
+func DocumentChanged() *Error {
+	return E(Unavailable, CodeUnavailable, "A document of the upstream's that Quader stores was replaced while a file it describes was being stored; retry.",
+		WithRetryAfter(time.Second), WithCause(ErrDocumentChanged))
+}
+
+// IsDocumentChanged reports whether err says that a stored document was replaced before the transaction ([ErrDocumentChanged]).
+func IsDocumentChanged(err error) bool { return errors.Is(err, ErrDocumentChanged) }
+
 // ErrUpstreamForbidden is the cause of the 502 for an upstream's 403 to one path ([ForbidsPath]): the credential, or the path alone. A
 // format that knows another path with the same content may read it (formats/conda.md R-CONDA-012, formats/alpine.md R-APK-015).
 var ErrUpstreamForbidden = errors.New("the upstream refused the path")

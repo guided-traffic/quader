@@ -107,7 +107,7 @@ func (u *planUpstream) Document(ctx context.Context, path, variant string) ([]by
 		return nil, false, fmt.Errorf("PrepareFill refuses the upstream's document %s: %w", path, err)
 	}
 	err = u.h.Write(ctx, nil, func(tx formats.Tx, w formats.PackageWriter) error {
-		_, err := u.ra.OnFill(ctx, tx, formats.FillEvent{
+		_, err := u.ra.OnFill(inTx(ctx), tx, formats.FillEvent{
 			Repo: u.h.Ref(), Path: formats.Path{Path: path}, Variant: variant, Digest: sha256.Sum256(b), Prepared: prep,
 			FetchedAt: time.Now(), Packages: w, Data: u.h.opts.Data,
 		})

@@ -33,6 +33,9 @@ type RemoteContext struct {
 	// Reread is true when InspectFill reads a file the remote stores already ([CommitEvent.Reread]). The file was held to its upstream's
 	// index when it was fetched; the index may have dropped it since, which is no reason to refuse it now.
 	Reread bool
+	// PassesThrough is true when InspectFill reads a file the remote passes through (repositories-and-proxy.md R-REPO-044): nothing is
+	// committed, so the method reads no stored document for a hook and leaves every [DocumentRead] zero.
+	PassesThrough bool
 }
 
 // Prepared is what PrepareFill derived from a fetched document outside any
@@ -291,6 +294,10 @@ type Discoverer interface {
 // The hook runs after the digest check and before the item commit, outside any transaction. No byte of an
 // artifact with a hook reaches a client before the hook accepted it: the request that leads the fetch is
 // served from the stored entry like every request that waited, so a refusal answers all of them.
+//
+// A hook of the commit that needs a document the repository stores reads it here, where no transaction is open, and compares the document's
+// digest in the transaction ([DocumentRead]): a commit given up because the document was replaced runs InspectFill again on the same
+// artifact, so the method may run more than once for one fetch.
 type FillInspector interface {
 	// InspectsFill declares the hook for the artifact at p; false stores and serves it as any artifact.
 	InspectsFill(p Path) bool

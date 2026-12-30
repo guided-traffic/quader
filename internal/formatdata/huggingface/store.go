@@ -6,6 +6,7 @@ package huggingface
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"io"
 	"slices"
@@ -143,37 +144,66 @@ func (s *Store) Documents(ctx context.Context, versionID int64, prefix string, w
 	return s.documents(ctx, prefix, found, want)
 }
 
-// RepoDocuments implements the port: the stored metadata documents of the repository repoID, listed through tx, or in a transaction of
-// its own without one, and read as Documents reads them.
-func (s *Store) RepoDocuments(ctx context.Context, tx meta.Tx, repoID int64, prefix string, want func(path, variant string) bool) ([]rows.Document, error) {
-	if s.blobs == nil {
-		return nil, nil
-	}
-	var got []q.HuggingFaceRepoDocumentsRow
-	list := func(tx meta.Tx) error {
-		qs, err := txQueries(tx)
-		if err != nil {
-			return err
-		}
-		got, err = qs.HuggingFaceRepoDocuments(ctx, q.HuggingFaceRepoDocumentsParams{
-			RepoID: repoID, Lower: prefix, Upper: prefix + string(utf8.MaxRune), MaxRows: rows.MaxDocuments + 1,
-		})
+// RepoDocuments implements the port: the stored metadata documents of the repository repoID, listed in a transaction of its own and read
+// after it as Documents reads them.
+func (s *Store) RepoDocuments(ctx context.Context, repoID int64, prefix string, want func(path, variant string) bool) ([]rows.Document, [32]byte, error) {
+	var found []q.HuggingFaceStoredDocumentsRow
+	err := s.db.InTx(ctx, func(tx meta.Tx) (err error) {
+		found, err = repoDocuments(ctx, tx, repoID, prefix)
 		return err
+	})
+	if err != nil {
+		return nil, [32]byte{}, err
 	}
-	var err error
-	if tx != nil {
-		err = list(tx)
-	} else {
-		err = s.db.InTx(ctx, list)
+	sum := digestOf(found, want)
+	if s.blobs == nil {
+		return nil, sum, nil
 	}
+	docs, err := s.documents(ctx, prefix, found, want)
+	return docs, sum, err
+}
+
+// RepoDocumentsDigest implements the port.
+func (*Store) RepoDocumentsDigest(ctx context.Context, tx meta.Tx, repoID int64, prefix string, want func(path, variant string) bool) ([32]byte, error) {
+	found, err := repoDocuments(ctx, tx, repoID, prefix)
+	if err != nil {
+		return [32]byte{}, err
+	}
+	return digestOf(found, want), nil
+}
+
+func repoDocuments(ctx context.Context, tx meta.Tx, repoID int64, prefix string) ([]q.HuggingFaceStoredDocumentsRow, error) {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return nil, err
+	}
+	got, err := qs.HuggingFaceRepoDocuments(ctx, q.HuggingFaceRepoDocumentsParams{
+		RepoID: repoID, Lower: prefix, Upper: prefix + string(utf8.MaxRune), MaxRows: rows.MaxDocuments + 1,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("huggingface: stored documents of %q: %w", prefix, err)
 	}
-	found := make([]q.HuggingFaceStoredDocumentsRow, 0, len(got))
-	for _, r := range got {
-		found = append(found, q.HuggingFaceStoredDocumentsRow(r))
+	found := make([]q.HuggingFaceStoredDocumentsRow, len(got))
+	for i, r := range got {
+		found[i] = q.HuggingFaceStoredDocumentsRow(r)
 	}
-	return s.documents(ctx, prefix, found, want)
+	return found, nil
+}
+
+// digestOf is one digest over the documents that want keeps, by path, variant and content; zero for none.
+func digestOf(found []q.HuggingFaceStoredDocumentsRow, want func(path, variant string) bool) (sum [32]byte) {
+	h := sha256.New()
+	kept := false
+	for _, r := range found {
+		if want(r.Path, r.Variant) {
+			kept = true
+			fmt.Fprintf(h, "%q %q %x\n", r.Path, r.Variant, r.BlobSha256)
+		}
+	}
+	if kept {
+		h.Sum(sum[:0])
+	}
+	return sum
 }
 
 // RefDocuments implements the port: the documents of the models of rqs in the repository repoID that name their commits and that want

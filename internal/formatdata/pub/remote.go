@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/guided-traffic/quader/internal/formatdata/stored"
 	"github.com/guided-traffic/quader/internal/formats/pub/rows"
 	"github.com/guided-traffic/quader/internal/meta"
-	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
 )
@@ -22,35 +22,24 @@ type BlobReader interface {
 	Open(ctx context.Context, sha256 [32]byte, size int64) (io.ReadCloser, error)
 }
 
-// StoredListing implements the port: the listing a remote stores at path, read in tx and whole from the blob store, verified against its
-// digest; none when it is not stored or larger than limit.
-func (s *Store) StoredListing(ctx context.Context, tx meta.Tx, repoID int64, path string, limit int64) ([]byte, bool, error) {
-	if s.o.Blobs == nil {
-		return nil, false, nil
-	}
+// StoredListing implements the port: the listing a remote stores at path, read whole from the blob store, outside every transaction, and
+// verified against its digest; none when it is not stored or larger than limit.
+func (s *Store) StoredListing(ctx context.Context, repoID int64, path string, limit int64) (doc []byte, sum [32]byte, found bool, err error) {
+	return s.listingRow(ctx, nil, repoID, path).Read(ctx, s.o.Blobs, limit)
+}
+
+// ListingDigest implements the port.
+func (s *Store) ListingDigest(ctx context.Context, tx meta.Tx, repoID int64, path string) ([32]byte, error) {
+	return s.listingRow(ctx, tx, repoID, path).Digest()
+}
+
+func (s *Store) listingRow(ctx context.Context, tx meta.Tx, repoID int64, path string) stored.Row {
 	var r q.PubRemoteListingRow
 	err := s.run(ctx, tx, func(qs *q.Queries) (err error) {
 		r, err = qs.PubRemoteListing(ctx, q.PubRemoteListingParams{RepoID: repoID, Path: path})
 		return err
 	})
-	switch {
-	case postgres.IsNoRows(err):
-		return nil, false, nil
-	case err != nil:
-		return nil, false, err
-	case r.Size > limit || len(r.BlobSha256) != 32:
-		return nil, false, nil
-	}
-	rc, err := s.o.Blobs.Open(ctx, [32]byte(r.BlobSha256), r.Size)
-	if err != nil {
-		return nil, false, err
-	}
-	defer func() { _ = rc.Close() }()
-	doc, err := io.ReadAll(io.LimitReader(rc, limit+1))
-	if err != nil {
-		return nil, false, err
-	}
-	return doc, int64(len(doc)) <= limit, nil
+	return stored.RowOf(r.BlobSha256, r.Size, err)
 }
 
 // MirrorListing implements the port: the listing's discontinuation onto the package's row in the spelling name, and its retraction onto

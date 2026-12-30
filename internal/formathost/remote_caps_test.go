@@ -3,6 +3,7 @@ package formathost
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -22,6 +23,7 @@ import (
 type capsRemote struct {
 	formats.RemoteAdapter
 	refuse bool
+	seen   *formats.RemoteContext // what InspectFill was given last, nil for a test that does not ask
 }
 
 func (capsRemote) UpstreamRequest(ctx context.Context, rc formats.RemoteContext, p formats.Path, _ string) (*http.Request, error) {
@@ -49,12 +51,16 @@ func (c capsRemote) InspectFill(_ context.Context, rc formats.RemoteContext, _ f
 	if c.refuse {
 		return nil, errors.New("refused")
 	}
+	if c.seen != nil {
+		*c.seen = rc
+	}
 	b, err := io.ReadAll(mustOpen(sp))
 	if err != nil {
 		return nil, err
 	}
 	data, _ := rc.Data.(string)
-	return &formats.Inspection{Package: string(b), Version: rc.Discovery.(string), Properties: map[string]string{"data": data}}, nil
+	version, _ := rc.Discovery.(string)
+	return &formats.Inspection{Package: string(b), Version: version, Properties: map[string]string{"data": data}}, nil
 }
 
 func mustOpen(sp formats.Spooled) io.Reader {
@@ -121,6 +127,26 @@ func TestR_NUGET_015_AdapterRunsTheFillHook(t *testing.T) {
 	}
 	if _, err := capsAdapter(capsRemote{refuse: true}).InspectFill(context.Background(), "a.pkg", sp); err == nil {
 		t.Fatal("a refusal was swallowed")
+	}
+}
+
+// TestR_REPO_044_AnInspectionIsToldThatNothingIsStored: the format's inspection of a file learns whether the remote passes it through.
+func TestR_REPO_044_AnInspectionIsToldThatNothingIsStored(t *testing.T) {
+	for _, stores := range []bool{true, false} {
+		var got formats.RemoteContext
+		repo, err := repository.Build(7, 1, qr("npm-remote"), repository.Remote, "npm",
+			fmt.Appendf(nil, `{"remote":{"url":"https://up.example/","cache":{"storeArtifacts":%t}}}`, stores), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a := capsAdapter(capsRemote{seen: &got})
+		a.repo = &repo
+		if _, err := a.InspectFill(context.Background(), "a.pkg", spoolOf(t, "demo")); err != nil {
+			t.Fatal(err)
+		}
+		if got.PassesThrough == stores {
+			t.Errorf("a remote that stores its artifacts: %v, the inspection was told that it passes through: %v", stores, got.PassesThrough)
+		}
 	}
 }
 

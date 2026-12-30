@@ -38,9 +38,12 @@ type Store interface {
 	// SetRemoteFacts writes the facts and the README of a remote's live version in tx, as a second read of its .crate found them (storage.md
 	// Q-STOR-8750); the line, the yank, the order and the times stay.
 	SetRemoteFacts(ctx context.Context, tx formats.Tx, repoID int64, canonical, versionCanon string, facts []byte, readme rows.Readme) error
-	// StoredIndex reads the upstream's index file a remote stores at path, in tx and whole from the blob store, verified against its
-	// digest (R-CARGO-015); found is false when none is stored, or it is larger than limit.
-	StoredIndex(ctx context.Context, tx formats.Tx, repoID int64, path string, limit int64) (doc []byte, found bool, err error)
+	// StoredIndex reads the upstream's index file a remote stores at path, whole from the blob store, outside every transaction, and
+	// verified against its digest (R-CARGO-015); found is false when none is stored, or it is larger than limit. sum is what IndexDigest
+	// answers for it.
+	StoredIndex(ctx context.Context, repoID int64, path string, limit int64) (doc []byte, sum [32]byte, found bool, err error)
+	// IndexDigest is the digest of the index file a remote stores at path, in tx: zero when it is not stored.
+	IndexDigest(ctx context.Context, tx formats.Tx, repoID int64, path string) ([32]byte, error)
 	// SetYank sets a live version's yank in tx, which holds the crate's lock, and records package.metadata_changed with the change yank
 	// or unyank (R-CARGO-012). changed is false when the version held the yank and the reason already, and then nothing is recorded.
 	SetYank(ctx context.Context, tx formats.Tx, c rows.YankChange) (changed bool, err error)

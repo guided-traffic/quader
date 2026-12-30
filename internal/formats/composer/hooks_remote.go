@@ -9,7 +9,6 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/composer/rows"
 	"github.com/guided-traffic/quader/internal/formats/composer/semver"
-	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // What a remote records of an archive it stores (R-COMPOSER-014, R-COMPOSER-016): the version with the archive as its lead file, its
@@ -39,28 +38,23 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 		return rereadFill(ctx, tx, st, c, addr)
 	}
 	name := addr.name
-	doc, found, err := st.StoredDocument(ctx, tx, c.Repo.ID, documentPath(name, addr.dev), MaxDocumentBytes)
-	if err != nil {
-		return err
-	}
-	var e remoteEntry
-	if found {
-		// No charge here (H-4929): the wait for memory would hold the transaction's connection, which a reader that holds memory may need.
-		if e, found, err = f.entryIn(workmem.With(ctx, nil), doc, addr); err != nil {
-			return err
-		}
-	}
-	switch {
-	case !found:
-		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's document of "+name+" no longer lists the archive "+c.Path.Path+".")
-	case !namesHeld(c, e):
-		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's document of "+name+" changed the shasum of the archive "+
-			c.Path.Path+" after it was checked; it is fetched again.")
-	}
+	fa := filled(c)
 	// The package row lock first, in every hook: no two transactions wait on each other in a circle.
 	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, name, name)
 	if err != nil {
 		return err
+	}
+	listed, err := fa.entry.Of(st.DocumentDigest(ctx, tx, c.Repo.ID, documentPath(name, addr.dev)))
+	if err != nil {
+		return err
+	}
+	e := listed.entry
+	switch {
+	case !listed.found:
+		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's document of "+name+" no longer lists the archive "+c.Path.Path+".")
+	case !namesHeld(c, e):
+		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's document of "+name+" changed the shasum of the archive "+
+			c.Path.Path+" after it was checked; it is fetched again.")
 	}
 	live, err := c.Packages.Versions(ctx, pkg)
 	if err != nil {
@@ -93,7 +87,6 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	if err := st.PutVersionFacts(ctx, tx, int64(id), raw); err != nil {
 		return err
 	}
-	fa := filled(c)
 	if err := c.Packages.SetProperties(ctx, c.Item, fa.properties(name, e.version, e.normalized)); err != nil {
 		return err
 	}

@@ -124,3 +124,16 @@ func remoteYanks(t *testing.T, h *formattest.Host, tw *twin) map[string]string {
 	}
 	return out
 }
+
+// TestR_ARCH_019_AFilesYankIsTheOneStoredAtItsCommit: a file whose project page was replaced between its inspection and its commit, as by
+// a yank, marks its version as the new page lists it. In process, one wheel, milliseconds.
+func TestR_ARCH_019_AFilesYankIsTheOneStoredAtItsCommit(t *testing.T) {
+	tw := newTwin()
+	h := formattest.NewHost(New(), formattest.HostOptions{Class: formats.Remote, Data: tw, RemoteURL: upstreamIndex})
+	storePage(tw, h.Ref().ID, false, 0)
+	formattest.FillAcrossAReplacement(t, h, formats.Path{Path: FilePath("six", sixWheel)}, "application/zip", wheelOf("six", "1.17.0", "w"), nil,
+		func() { storePage(tw, h.Ref().ID, true, 0) })
+	if got, want := remoteYanks(t, h, tw), map[string]string{"1.17": "broken on 3.13"}; !maps.Equal(got, want) {
+		t.Errorf("the yanks %v, want %v", got, want)
+	}
+}

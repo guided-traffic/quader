@@ -20,15 +20,16 @@ import (
 // later changes of that line, its yank above all, recorded on the row at each fill of the index file. No event is recorded: no one in
 // Quader changed anything.
 //
-//	.crate fill (OnCommit)    ─▶ the stored index file's line, what InspectFill read of the .crate (remote_fill.go)
+//	.crate fill (OnCommit)    ─▶ what InspectFill read of the .crate and of the stored index file, its line (remote_fill.go)
+//	                              ─▶ another index file is stored by now: the fill is inspected again (formats.DocumentRead)
 //	                              ─▶ the package, the version, the properties, the row
 //	index file fill (OnFill)  ─▶ every live row whose line the file now lists otherwise ─▶ its line and its yanked, the revision
 
 // commitFill records a .crate a remote stored: the crate's package row (its spelling the line's), the version as published with the
 // .crate as its lead file, the facts the line and the .crate tell and the rows of its dependencies (R-API-086), the .crate's properties, and
 // the version's row with the line, its yanked and the README. The line is the one the stored index file lists, which BeforeArtifact read the
-// .crate's cksum from; a file that no longer lists it (the upstream dropped the version between the two) refuses the fill with 502, and the
-// next request reads the file again. A remote claims nothing: a remote's crate is no publish.
+// .crate's cksum from; a file that no longer lists it, or lists it with another cksum than the stored bytes were held to (the upstream dropped or
+// replaced the version between the two), refuses the fill with 502, and the next request reads the file again. A remote claims nothing: a remote's crate is no publish.
 func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	name, v, ok := names.ParseCratePath(c.Path.Path)
 	if !ok {
@@ -41,28 +42,28 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 	if c.Reread {
 		return rereadFill(ctx, tx, st, c, names.Canonical(name), semver.Canon(v))
 	}
-	doc, found, err := st.StoredIndex(ctx, tx, c.Repo.ID, names.IndexPath(name), MaxDocumentBytes)
+	fc := filled(c)
+	// The crate's lock before the index file's digest: a fill of the file that records its lines waits for it (recordLines).
+	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, names.Canonical(name), name)
 	if err != nil {
 		return err
 	}
-	var l upstreamLine
-	if found {
-		if l, found, err = findLine(doc, name, v); err != nil {
-			return err
-		}
+	l, err := fc.line.Of(st.IndexDigest(ctx, tx, c.Repo.ID, names.IndexPath(name)))
+	if err != nil {
+		return err
 	}
-	if !found {
+	switch {
+	case l == nil:
 		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's index file no longer lists "+name+" "+v+".")
+	case len(c.Verified.SHA256) > 0 && !bytes.Equal(l.cksum[:], c.Verified.SHA256):
+		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's index file changed the checksum of "+name+" "+v+
+			" after the file was checked; it is fetched again.")
 	}
 	row := rows.Version{
 		RepoID: c.Repo.ID, Canonical: names.Canonical(name), Name: l.name, VersionCanon: l.versionCanon, Version: l.vers, Cksum: l.cksum,
 		Line: l.stored(), Yanked: l.yanked, State: rows.StateLive,
 	}
-	props, err := describeFilled(&row, filled(c))
-	if err != nil {
-		return err
-	}
-	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, row.Canonical, row.Name)
+	props, err := describeFilled(&row, fc)
 	if err != nil {
 		return err
 	}

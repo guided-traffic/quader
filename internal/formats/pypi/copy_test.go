@@ -79,7 +79,7 @@ func copyWith(t *testing.T, f *Format, src *formattest.Host, ref formats.RepoRef
 		if err != nil {
 			t.Fatal(err)
 		}
-		ci := formats.CopiedItem{Source: it.Ref, Version: it.Version, SHA256: it.Digests.SHA256, Size: int64(len(b))}
+		ci := formats.CopiedItem{Source: it.Ref, Version: it.Version, SHA256: it.Digests.SHA256, Size: int64(len(b)), Read: c.Read}
 		if h, ok := held[c.Target]; ok && slices.Equal(h[:], it.Digests.SHA256) {
 			d, _, _ := dst.Items().Stat(ctx, dst.Ref(), formats.Path{Path: c.Target})
 			ci.Target, ci.Unchanged = d.Ref, true
@@ -422,4 +422,25 @@ func TestR_STOR_019_ACopyKeepsAHeldFilesCompanions(t *testing.T) {
 		t.Fatal(err)
 	}
 	refused("the same beside a new sdist")
+}
+
+// TestR_ARCH_019_ACopyTakesTheYankStoredAtItsCommit: a copy out of a remote whose project page was replaced after the closure read it is
+// given up, and the one planned again takes the new page's yank. In process, two files of a few hundred bytes, milliseconds.
+func TestR_ARCH_019_ACopyTakesTheYankStoredAtItsCommit(t *testing.T) {
+	src, dst, ref := remoteSource(t)
+	tw := twinOf(src)
+	storePage(tw, src.Ref().ID, false, 10*time.Second)
+	dst.OnNextWrite(func() { storePage(tw, src.Ref().ID, true, 10*time.Second) })
+	if err := copyFrom(t, src, ref, dst, "six", "1.17"); !errs.IsDocumentChanged(err) {
+		t.Fatalf("after a replaced page: %v, want the copy given up", err)
+	}
+	o := hostOptions()
+	o.Data, o.RepoKey, o.RepoID, o.FirstID = tw, "pypi-again", 3, 2<<20 // the kit does not take the refused copy's items back
+	dst = formattest.NewHost(New(), o)
+	if err := copyFrom(t, src, ref, dst, "six", "1.17"); err != nil {
+		t.Fatal(err)
+	}
+	if page := jsonPage(t, dst, "six"); len(page.Files) != 2 || page.Files[0]["yanked"] != "broken on 3.13" {
+		t.Errorf("the target's page %+v, want the new page's yank", page.Files)
+	}
 }

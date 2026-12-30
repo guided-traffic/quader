@@ -220,9 +220,9 @@ func copyInto(src, dst *Host, closure []formats.ClosureItem, prefix string, sp f
 			}
 			dst.mu.Unlock()
 			pairs = append(pairs, copyPair{s, d})
-			ev.Items = append(ev.Items, formats.CopiedItem{Source: s.ref, Target: d.ref, Version: s.version, SHA256: s.digests.SHA256, Size: int64(len(s.data))})
+			ev.Items = append(ev.Items, formats.CopiedItem{Source: s.ref, Target: d.ref, Version: s.version, SHA256: s.digests.SHA256, Size: int64(len(s.data)), Read: ci.Read})
 		}
-		err := c.OnItemsCopied(context.Background(), tx, ev)
+		err := c.OnItemsCopied(inTx(context.Background()), tx, ev)
 		locked = noted.names
 		return err
 	})

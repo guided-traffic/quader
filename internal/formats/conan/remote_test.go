@@ -354,3 +354,20 @@ func TestR_CONAN_019_TheSearchOfARemote(t *testing.T) {
 		t.Errorf("a remote offline with nothing held: %d %s", code, body)
 	}
 }
+
+// TestR_ARCH_019_ARevisionsTimeIsTheOneStoredAtItsCommit: a revision that the fill of its conanfile.py completes, whose latest was replaced
+// between the inspection and the commit, takes the time of the new one. In process, two files, milliseconds.
+func TestR_ARCH_019_ARevisionsTimeIsTheOneStoredAtItsCommit(t *testing.T) {
+	recipe := conantest.Recipe("acme-core/1.0.0", "one")
+	h, st := remoteHost(t, &formattest.MemRemote{}, fetched(recipe, "conanmanifest.txt"))
+	l, _ := parseStored(recipe.Stored("conanfile.py"))
+	latest := func(at string) {
+		st.documents[l.document(segLatest)] = conantest.LatestJSON(conantest.Dated{Revision: l.rrev, Time: at})
+	}
+	latest("2026-12-01T10:00:00Z")
+	formattest.FillAcrossAReplacement(t, h, formats.Path{Path: recipe.Stored("conanfile.py")}, mediaText, recipe.File("conanfile.py").Data, nil,
+		func() { latest("2026-12-02T10:00:00Z") })
+	if got := row(t, st, recipe); !got.Held || !got.RevisedAt.Equal(time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)) {
+		t.Errorf("the revision %+v, want it complete at the new document's time", got)
+	}
+}

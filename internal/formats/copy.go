@@ -87,6 +87,8 @@ type CopiedItem struct {
 	// Replaced is the SHA-256 of the content an overwrite replaced at the target path, nil when the copy replaced nothing: the commit's
 	// ReplacedSHA256 of a copy (an OCI tag that moved records the image it named, R-OCI-058).
 	Replaced []byte
+	// Read is what the closure read for the copier ([ClosureItem.Read]).
+	Read any
 }
 
 // VersionCopier is the optional interface of a format whose version is more than the items of its version row (an OCI tag with its
@@ -164,4 +166,8 @@ type ClosureItem struct {
 	Target   string
 	Refusal  error
 	Document bool
+	// Read is what the closure read of the source's stored documents for the copier, a [DocumentRead], which the platform hands on as
+	// [CopiedItem.Read]: a copier reads nothing from the object store in its transaction and compares the documents' digests instead
+	// (architecture.md R-ARCH-019). Where one was replaced since, the platform plans the version again and repeats the copy. nil for none.
+	Read any
 }

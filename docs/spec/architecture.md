@@ -2135,7 +2135,10 @@ type Discoverer interface {
 // the digest check and before the item commit, outside any transaction; no byte of an artifact with a hook reaches a
 // client before it accepted it. Its result becomes CommitEvent.Inspection; its error is the answer to every request
 // of the flight, 502 unless it is an *errs.Error of another class, and nothing is stored. rc.Data is the format's data
-// port of the replica, by which the hook finds what the replica configured, such as NuGet's archive limits (ADR-326).
+// port of the replica, by which the hook finds what the replica configured, such as NuGet's archive limits (ADR-326). A stored document the
+// commit's hook needs is read here, as a DocumentRead (Q-ARCH-150040); a commit given up because the document was replaced runs InspectFill
+// again on the same artifact. For an artifact the remote passes through (R-REPO-044) nothing is committed: rc.PassesThrough says so, and the
+// inspection reads no stored document.
 type FillInspector interface {
 	InspectsFill(p Path) bool
 	InspectFill(ctx context.Context, rc RemoteContext, p Path, sp Spooled) (*Inspection, error)
@@ -2855,6 +2858,7 @@ type CopiedItem struct {
 	Size           int64
 	Unchanged      bool
 	Replaced       []byte
+	Read           any // the closure's ClosureItem.Read
 }
 
 // CopyVersion is the version a VersionCopier names the closure of: Path is the source path the copy names ("" for the version itself) and
@@ -2872,7 +2876,19 @@ type ClosureItem struct {
 	Source, Target string
 	Refusal        error
 	Document       bool // Source is a document a remote stores for a while, no item (storage.md Q-STOR-36070)
+	Read           any  // what the closure read of the source's stored documents for the copier, a DocumentRead
 }
+
+// DocumentRead is what a format read from a stored document before the transaction that needs it: a FillInspector for the commit's hook, a
+// VersionCopier for the copier (R-ARCH-019, Q-ARCH-150040). SHA256 is the document's digest, zero for none; Err why it could not be read. Of
+// takes the digest the hook's transaction finds: the same gives Value or Err, another one errs.DocumentChanged.
+type DocumentRead[T any] struct {
+	Value  T
+	SHA256 [32]byte
+	Err    error
+}
+
+func (r DocumentRead[T]) Of(stored [32]byte, err error) (T, error)
 
 // Capabilities are the optional behaviours of a format, found once when it registers. A new behaviour is an optional
 // interface and a field here (R-ARCH-025).
@@ -5482,7 +5498,9 @@ The order on a miss:
    served from the stored entry like a waiter, so a refusal answers all of them with 502 and leaves no blob, no item,
    no entry and no negative entry; the inspection becomes `CommitEvent.Inspection` (Q-ARCH-267). A hook that also
    streams (`FillStreamer`, a Debian package file) lets the leader's bytes flow as without a hook and runs before the
-   withheld tail; its refusal aborts the leader's response and answers the waiters with 502.
+   withheld tail; its refusal aborts the leader's response and answers the waiters with 502. An artifact passed through
+   (R-REPO-044) goes to the hook as well, unless the hook reads the size and the digests alone (`StagedFillInspector`)
+   and the engine compares the body with a digest the upstream announced: it then streams.
 5. One short transaction stores the blob reference and the cache entry.
 6. The lock is released and the fill outcome is published on the flight's channel (R-ARCH-033).
    No database transaction is open, and no PostgreSQL connection is held, while bytes are
@@ -6549,7 +6567,12 @@ Priority: **MVP** · Covers: HA-062
     A read through `DB.Read` is not one snapshot: a handler that needs several statements to agree uses
     `meta.InTx`. A read that is best effort by nature (the installation facts of `GET /api/v1/system/info`)
     bounds the whole call with its own short context, so it never waits out the retry bound.
-  - No outbound HTTP, no object-store call and no Valkey call runs inside a transaction.
+  - No outbound HTTP, no object-store call and no Valkey call runs inside a transaction. A format's hook that needs a stored document
+    gets what its `FillInspector`, or for a copy its `VersionCopier`, read before the transaction and compares the document's digest in
+    it. Where the document was replaced since, the transaction is given up, the document read again and the transaction repeated, three
+    tries in all; then the request answers `503` `unavailable` with `Retry-After` and nothing is stored
+    ([Q-ARCH-150040](#q-arch-150040--what-a-hook-needs-of-a-stored-document-is-read-before-its-transaction-and-the-documents-digest-compared-in-it)).
+    An architecture test holds the data ports to it.
   - **Every statement of an HTTP request ends after `database.request_statement_timeout`** (5 s by default, at most
     `database.session.statement_timeout`), and the request answers `503` `database_timeout`
     ([Q-ARCH-650](#q-arch-650--every-statement-of-an-http-request-ends-after-the-requests-bound-set-local-in-a-transaction-a-deadline-on-a-single-read)).
@@ -23494,8 +23517,9 @@ say what a handler serves. Where content leaves the host the path is known.
 - **A context of no request is not held**: a job, a pass and a hook read for the system.
 - **A fill is asked by what it stores.** The populate check of a path of the class `Content` is asked as an artifact on every route, a declared
   one included ([authorization.md](authorization.md) R-AUTHZ-008).
-- **The data ports are a list.** A data port opens a blob by its digest and hands out no path, so the host cannot hold it. Every function that
-  does so is a line of `blobReaders` with the job, the screen or the route that calls it, and a new one is a reviewed line.
+- **The data ports are a list.** A data port opens a blob by its digest and hands out no path, so the host cannot hold it. Every
+  function that does so is a line of `blobReaders` with the job, the screen or the route that calls it, and a new one is a reviewed
+  line. A function that reads through the shared read of a stored document (`stored.Row.Read`, Q-ARCH-150040) is one of them.
 - **What an upstream answers past the store is a list.** `Remote().Exchange` names no path and stores nothing. Every function of a format that
   calls it is a line of `upstreamExchangers` with what it reads: a list of advisories, an address, never a file.
 - `ContractVersion` stays 41: the rule holds what the contract already asked of a handler.
@@ -23520,6 +23544,32 @@ produced it, so a stored document that did not unpack was answered as an unavail
 
 **Choice:** (a). What the server itself says (an SQLSTATE), a failed connect and an error the driver calls safe to retry keep their meaning: they
 have more than a shape. `BEGIN`, the commit and the wait for a connection have no function's error in them and are judged as before.
+
+### Q-ARCH-150040 · What a hook needs of a stored document is read before its transaction, and the document's digest compared in it
+
+Status: **Decided by the development agent on 2026-12-30** — it stands until the owner objects. Built: `DocumentRead`
+([document_read.go](../../internal/formats/document_read.go)), the engine's repeat
+([recommit.go](../../internal/proxy/recommit.go)), the copy's ([files/copy.go](../../internal/files/copy.go)), the inspections of Cargo,
+Composer, Conan, Hugging Face, Pub, PyPI and RubyGems, the reindex of Terraform
+([reindex_read.go](../../internal/formatdata/terraform/reindex_read.go)). Test: `TestR_ARCH_019_NoDataPortReadsABlobInATransaction`
+(architecture), the contract kit's rule that a hook reads no stored document, `TestR_ARCH_019_*` per format, of the engine and of the copy
+(unit).
+
+Context: a fetched file is recorded with what the upstream's document says of it: a line, a yank, a retraction. Some formats read that
+document from the object store inside the transaction that records the file, against the rule of R-ARCH-019.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The inspection reads the document before the transaction; the hook compares its digest, and a replaced document repeats the inspection and the commit (chosen) | The rule holds without an exception; what is recorded is what the stored document says at the commit | A document replaced in between costs a second read |
+| (b) An exception of the rule for these reads | Nothing changes | The next format copies it |
+| (c) A row per version of the document | The hook reads rows alone | A table per format and its rows for every version no client fetches |
+
+**Choice:** (a). A yank is a fact people act on, so a hook never records what a document said that it finds replaced. The repeat is built
+once, in the engine and in the copy; a format only names its document. A document's fill and a file's commit share no lock, as before: a
+document stored after the comparison corrects the versions it finds held, and one it does not see yet with the document's next fill. A third replaced document is Quader's own failure, `503`, never the
+upstream's `502`, and so is a stored document that cannot be read. A copy plans the version again and takes its decisions again. The
+rebuild of Terraform's rows reads the files of a step before the step's transaction and reads no further version once it holds more than
+16 MiB of their texts; a version whose files were not read, or changed since, ends the step before it, and the next step begins there.
 
 ## What this does not cover
 

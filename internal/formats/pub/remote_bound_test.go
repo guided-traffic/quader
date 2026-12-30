@@ -101,9 +101,9 @@ func TestR_PUB_015_AListingIsReadUpToItsBoundOfVersions(t *testing.T) {
 	if err := storedKitListing(up)(h); err != nil {
 		t.Fatal(err)
 	}
-	l, err := storedListing(ctx, readMeter(ctx), h.FormatData(ID).(*twin), nil, h.Ref().ID, kitPackage)
+	l, _, err := storedListing(ctx, readMeter(ctx), h.FormatData(ID).(*twin), h.Ref().ID, kitPackage)
 	if err != nil || l.name != kitPackage || len(l.entries) != 0 {
-		t.Errorf("the commit's listing past the bound: %+v %v, want one of no version", l, err)
+		t.Errorf("the inspection's listing past the bound: %+v %v, want one of no version", l, err)
 	}
 }
 
@@ -230,10 +230,10 @@ func TestR_PUB_015_WhatIsKeptOfAListingIsChargedAndGivenBack(t *testing.T) {
 				[]formats.MemberDocument{{Member: vRemote, Tier: formats.TierRemote, Doc: doc}})
 			return err
 		},
-		"the commit": func(ctx context.Context) error {
+		"the inspection": func(ctx context.Context) error {
 			m := readMeter(ctx)
 			defer m.Release()
-			_, err := storedListing(ctx, m, h.FormatData(ID).(*twin), nil, h.Ref().ID, kitPackage)
+			_, _, err := storedListing(ctx, m, h.FormatData(ID).(*twin), h.Ref().ID, kitPackage)
 			return err
 		},
 	} {

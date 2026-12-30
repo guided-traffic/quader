@@ -6,9 +6,9 @@ import (
 	"io"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formatdata/stored"
 	"github.com/guided-traffic/quader/internal/formats/conan/rows"
 	"github.com/guided-traffic/quader/internal/meta"
-	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
 )
@@ -24,11 +24,22 @@ type BlobReader interface {
 }
 
 // StoredDocument implements the port.
-func (s *Store) StoredDocument(ctx context.Context, tx meta.Tx, repoID int64, path string, limit int64) ([]byte, bool, error) {
-	return s.stored(ctx, tx, limit, func(qs *q.Queries) ([]byte, int64, error) {
-		r, err := qs.ConanStoredDocument(ctx, q.ConanStoredDocumentParams{RepoID: repoID, Path: path})
-		return r.BlobSha256, r.Size, err
+func (s *Store) StoredDocument(ctx context.Context, repoID int64, path string, limit int64) (doc []byte, sum [32]byte, found bool, err error) {
+	return s.documentRow(ctx, nil, repoID, path).Read(ctx, s.o.Blobs, limit)
+}
+
+// DocumentDigest implements the port.
+func (s *Store) DocumentDigest(ctx context.Context, tx meta.Tx, repoID int64, path string) ([32]byte, error) {
+	return s.documentRow(ctx, tx, repoID, path).Digest()
+}
+
+func (s *Store) documentRow(ctx context.Context, tx meta.Tx, repoID int64, path string) stored.Row {
+	var r q.ConanStoredDocumentRow
+	err := s.run(ctx, tx, func(qs *q.Queries) (err error) {
+		r, err = qs.ConanStoredDocument(ctx, q.ConanStoredDocumentParams{RepoID: repoID, Path: path})
+		return err
 	})
+	return stored.RowOf(r.BlobSha256, r.Size, err)
 }
 
 // StoredMetadata implements the port.
@@ -42,42 +53,22 @@ func (s *Store) StoredMetadata(ctx context.Context, tx meta.Tx, repoID int64, fo
 }
 
 // StoredFile implements the port.
-func (s *Store) StoredFile(ctx context.Context, tx meta.Tx, repoID int64, path string, limit int64) ([]byte, bool, error) {
-	return s.stored(ctx, tx, limit, func(qs *q.Queries) ([]byte, int64, error) {
-		r, err := qs.ConanStoredFile(ctx, q.ConanStoredFileParams{RepoID: repoID, Path: path})
-		return r.BlobSha256, r.Size, err
-	})
+func (s *Store) StoredFile(ctx context.Context, repoID int64, path string, limit int64) (data []byte, sum [32]byte, found bool, err error) {
+	return s.fileRow(ctx, nil, repoID, path).Read(ctx, s.o.Blobs, limit)
 }
 
-// stored reads the blob a statement names, whole: none for no row and for one larger than limit.
-func (s *Store) stored(ctx context.Context, tx meta.Tx, limit int64, find func(qs *q.Queries) ([]byte, int64, error)) ([]byte, bool, error) {
-	if s.o.Blobs == nil {
-		return nil, false, nil
-	}
-	var sum []byte
-	var size int64
+// FileDigest implements the port.
+func (s *Store) FileDigest(ctx context.Context, tx meta.Tx, repoID int64, path string) ([32]byte, error) {
+	return s.fileRow(ctx, tx, repoID, path).Digest()
+}
+
+func (s *Store) fileRow(ctx context.Context, tx meta.Tx, repoID int64, path string) stored.Row {
+	var r q.ConanStoredFileRow
 	err := s.run(ctx, tx, func(qs *q.Queries) (err error) {
-		sum, size, err = find(qs)
+		r, err = qs.ConanStoredFile(ctx, q.ConanStoredFileParams{RepoID: repoID, Path: path})
 		return err
 	})
-	switch {
-	case postgres.IsNoRows(err):
-		return nil, false, nil
-	case err != nil:
-		return nil, false, err
-	case size > limit || len(sum) != 32:
-		return nil, false, nil
-	}
-	rc, err := s.o.Blobs.Open(ctx, [32]byte(sum), size)
-	if err != nil {
-		return nil, false, err
-	}
-	defer func() { _ = rc.Close() }()
-	data, err := io.ReadAll(io.LimitReader(rc, limit+1))
-	if err != nil {
-		return nil, false, err
-	}
-	return data, int64(len(data)) <= limit, nil
+	return stored.RowOf(r.BlobSha256, r.Size, err)
 }
 
 // VersionFiles implements the port.

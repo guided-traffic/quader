@@ -226,7 +226,7 @@ func (f *Format) distVersion(ctx context.Context, rq *formats.Request, p formats
 	if err != nil {
 		return "", "", err
 	}
-	doc, found, err := st.StoredDocument(ctx, nil, rq.RepoRef().ID, documentPath(name, addr.dev), MaxDocumentBytes)
+	doc, _, found, err := st.StoredDocument(ctx, rq.RepoRef().ID, documentPath(name, addr.dev), MaxDocumentBytes)
 	if err != nil {
 		return "", "", err
 	}

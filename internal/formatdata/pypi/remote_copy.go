@@ -2,10 +2,10 @@ package pypi
 
 import (
 	"context"
-	"io"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formatdata/stored"
 	"github.com/guided-traffic/quader/internal/formats/pypi/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -35,35 +35,24 @@ func (s *Store) BackgroundUpstream(ctx context.Context, repoID int64) (discover.
 	return s.o.Background.Upstream(ctx, repoID, "")
 }
 
-// StoredPage implements the port: the project page a remote stores at path, read in tx and whole from the blob store, verified against
-// its digest; none when it is not stored or larger than limit.
-func (s *Store) StoredPage(ctx context.Context, tx meta.Tx, repoID int64, path string, limit int64) ([]byte, bool, error) {
-	if s.o.Blobs == nil {
-		return nil, false, nil
-	}
+// StoredPage implements the port: the project page a remote stores at path, read whole from the blob store, outside every transaction, and
+// verified against its digest; none when it is not stored or larger than limit.
+func (s *Store) StoredPage(ctx context.Context, repoID int64, path string, limit int64) (doc []byte, sum [32]byte, found bool, err error) {
+	return s.pageRow(ctx, nil, repoID, path).Read(ctx, s.o.Blobs, limit)
+}
+
+// PageDigest implements the port.
+func (s *Store) PageDigest(ctx context.Context, tx meta.Tx, repoID int64, path string) ([32]byte, error) {
+	return s.pageRow(ctx, tx, repoID, path).Digest()
+}
+
+func (s *Store) pageRow(ctx context.Context, tx meta.Tx, repoID int64, path string) stored.Row {
 	var r q.PyPIRemotePageRow
 	err := s.run(ctx, tx, func(qs *q.Queries) (err error) {
 		r, err = qs.PyPIRemotePage(ctx, q.PyPIRemotePageParams{RepoID: repoID, Path: path})
 		return err
 	})
-	switch {
-	case postgres.IsNoRows(err):
-		return nil, false, nil
-	case err != nil:
-		return nil, false, err
-	case r.Size > limit || len(r.BlobSha256) != 32:
-		return nil, false, nil
-	}
-	rc, err := s.o.Blobs.Open(ctx, digest(r.BlobSha256), r.Size)
-	if err != nil {
-		return nil, false, err
-	}
-	defer func() { _ = rc.Close() }()
-	doc, err := io.ReadAll(io.LimitReader(rc, limit+1))
-	if err != nil {
-		return nil, false, err
-	}
-	return doc, int64(len(doc)) <= limit, nil
+	return stored.RowOf(r.BlobSha256, r.Size, err)
 }
 
 // StoredPageState implements the port: whether the project page a remote stores at path is current on the database clock, and when it

@@ -30,6 +30,8 @@ import (
 //
 //	.gem fill ─▶ InspectFill: gemfile.Read, the file held to its path ─▶ OnCommit: the package, the version, the properties, the row,
 //	                                                                               the version's facts
+//	                          its line in the stored info file         ─▶ OnCommit: the row's line, while the file is the same one
+//	                                                                               (R-ARCH-019)
 
 // propUnchecked marks a remote's .gem that nothing held to a checksum before it was stored (R-GEMS-017).
 const propUnchecked = "gem.unchecked"
@@ -46,6 +48,8 @@ type filledGem struct {
 	// full is what the path names: the gem, the version and the last part of the file name, by which the upstream's index lists the file and
 	// the row keeps it. A .gem that was read is held to it, one that was not is known by it alone.
 	full names.Full
+	// line is the file's line in the info file the remote stores, "" where that lists none of these bytes.
+	line formats.DocumentRead[string]
 }
 
 // InspectsFill implements [formats.FillInspector]: every .gem a remote fetches.
@@ -60,7 +64,7 @@ func (remoteAdapter) StreamsFill(p formats.Path) bool { return classifyRemote(p)
 // is not stored. One Quader does not read, outside the reader's bounds or grammar, is stored as it came, as the version its path names and
 // with the reader's code as its property gem.unread (Q-GEMS-2010): the client reads it as rubygems.org serves it; at a content address it is
 // held to the address first.
-func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
+func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	if classifyRemote(p) != pathGem {
 		return nil, nil
 	}
@@ -78,7 +82,7 @@ func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext,
 				return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageMismatch,
 					"The upstream's "+gemFile(p.Path)+" is not the file its content address names; it is not stored.")
 			}
-			return &formats.Inspection{Payload: &filledGem{unread: e.Code, full: full}}, nil
+			return &formats.Inspection{Payload: &filledGem{unread: e.Code, full: full, line: upstreamLine(ctx, rc, full, sum)}}, nil
 		}
 		return nil, err
 	}
@@ -96,7 +100,7 @@ func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext,
 	}
 	return &formats.Inspection{
 		Package: g.Spec.Name, Version: g.Spec.Version.String(), Properties: properties(g.Spec),
-		Payload: &filledGem{spec: g.Spec, specJSON: specJSON, full: full},
+		Payload: &filledGem{spec: g.Spec, specJSON: specJSON, full: full, line: upstreamLine(ctx, rc, full, sum)},
 	}, nil
 }
 
@@ -230,11 +234,11 @@ func storedSince(ctx context.Context, st Store, tx formats.Tx, repoID int64, ful
 // .gem Quader did not read keeps the upstream's only where the database takes it as it stands, because nothing serves that line and the
 // .gem is stored whatever its upstream wrote of it.
 func filledLine(ctx context.Context, st Store, tx formats.Tx, g *filledGem, row rows.File) (string, error) {
-	line, found, err := upstreamLine(ctx, st, tx, row.RepoID, listed{name: row.Name, version: row.Version, platform: row.Platform}, row.SHA256)
+	line, err := g.line.Of(st.DocumentDigest(ctx, tx, row.RepoID, names.InfoPath(row.Name)))
 	if err != nil {
 		return "", err
 	}
-	if !found || row.Unread && storedtext.Clean(line) != line {
+	if line == "" || row.Unread && storedtext.Clean(line) != line {
 		line = ownLine(g, hex.EncodeToString(row.SHA256[:]), row.PublishedAt)
 	}
 	return line, nil
@@ -258,17 +262,27 @@ func heldToLine(c formats.CommitEvent) bool {
 	return len(c.Verified.SHA256) == sha256.Size && bytes.Equal(c.Verified.SHA256, c.Digests.SHA256)
 }
 
-// upstreamLine is the file's line in the info file the remote stores of its gem, as the upstream wrote it; ok is false when it stores
+// upstreamLine is the line of the .gem that full names in the info file the remote stores of its gem, as the upstream wrote it; "" when it stores
 // none, the file does not list the file, or its line names another checksum than sum, the stored bytes' (Q-GEMS-55): the recorded line is
 // the one a client checks the stored .gem against.
-func upstreamLine(ctx context.Context, st Store, tx formats.Tx, repoID int64, file listed, sum [sha256.Size]byte) (line string, ok bool, err error) {
-	doc, found, err := st.StoredDocument(ctx, tx, repoID, names.InfoPath(file.name), MaxDocumentBytes)
-	if err != nil || !found {
-		return "", false, err
+func upstreamLine(ctx context.Context, rc formats.RemoteContext, full names.Full, sum []byte) (read formats.DocumentRead[string]) {
+	if rc.PassesThrough {
+		return read
 	}
-	raw, l, found, err := findLine(doc, file)
-	if err != nil || !found {
-		return "", false, nil //nolint:nilerr // a stored file that does not read lists no file; the .gem is recorded with the line of its specification
+	st, err := portOf(rc.Data)
+	if err != nil {
+		read.Err = err
+		return read
 	}
-	return raw, bytes.Equal(checksumOf(l), sum[:]), nil
+	doc, digest, found, err := st.StoredDocument(ctx, rc.Repo.NumericID(), names.InfoPath(full.Name), MaxDocumentBytes)
+	read.SHA256, read.Err = digest, err
+	if err != nil || !found {
+		return read
+	}
+	// A stored file that does not read lists no file: the .gem is recorded with the line of its specification.
+	raw, l, found, err := findLine(doc, listed{name: full.Name, version: full.Version.String(), platform: full.Platform})
+	if err == nil && found && bytes.Equal(checksumOf(l), sum) {
+		read.Value = raw
+	}
+	return read
 }

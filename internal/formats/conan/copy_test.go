@@ -42,7 +42,7 @@ func copyTo(t *testing.T, src, dst *formattest.Host, st *twin, path string) (int
 			b := st.documents[c.Source]
 			f = rows.File{SHA256: sha256.Sum256(b), Size: int64(len(b))}
 		}
-		it := formats.CopiedItem{Target: formats.ItemRef{Repo: dst.Ref(), Path: c.Target}, SHA256: f.SHA256[:], Size: f.Size}
+		it := formats.CopiedItem{Target: formats.ItemRef{Repo: dst.Ref(), Path: c.Target}, SHA256: f.SHA256[:], Size: f.Size, Read: c.Read}
 		// An item a refused copy left is not the target's: the platform takes it back with its transaction.
 		if id := st.itemAt(dst.Ref().ID, c.Target); id != 0 && there[c.Target] == f.SHA256 {
 			it.Unchanged, it.Target.ID = true, id
@@ -343,5 +343,24 @@ func TestR_CONAN_015_ACopyOutOfARemoteTakesWhatTheUpstreamLists(t *testing.T) {
 	st.documents[list.Path] = conantest.FilesJSON(many)
 	if got, err := New().CopyFetches(t.Context(), src, src.Ref(), []string{recipe.Stored("conanmanifest.txt")}); err != nil || len(got) != 3+maxCopiedMetadata {
 		t.Errorf("of a hundred and one metadata files the copy names %d paths, %v", len(got), err)
+	}
+}
+
+// TestR_ARCH_019_ACopyReadsTheListingStoredAtItsCommit: a copy out of a remote whose listing of the files was replaced after the closure
+// read it is given up and stores nothing, and the one planned again says what the new listing says. In process, a recipe, milliseconds.
+func TestR_ARCH_019_ACopyReadsTheListingStoredAtItsCommit(t *testing.T) {
+	recipe := conantest.Recipe("acme-core/1.0.0", "one")
+	src, st := remoteHost(t, &formattest.MemRemote{}, fetched(recipe, "conanmanifest.txt", "conanfile.py", "conan_sources.tgz"))
+	o := hostOptions()
+	o.Data, o.RepoKey, o.RepoID, o.FirstID = st, "copy-target", 2, 1<<20
+	dst, _ := newHost(t, o)
+	list := recipe.Dir() + "/files"
+	st.documents[list] = conantest.FilesJSON(recipe)
+	dst.OnNextWrite(func() { st.documents[list] = conantest.FilesJSON(recipe.With("metadata/sbom.json", nil)) })
+	if _, err := copyTo(t, src, dst, st, ""); !errs.IsDocumentChanged(err) || len(revisionsIn(t, st, 2)) != 0 {
+		t.Fatalf("after a replaced listing: %v, %d revisions, want the copy given up", err, len(revisionsIn(t, st, 2)))
+	}
+	if _, err := copyTo(t, src, dst, st, ""); err != nil || len(st.notes) != 1 || !strings.Contains(st.notes[0], ": 1 of the files below metadata/ ") {
+		t.Errorf("planned again: %v, %q, want the note of the file the new listing names", err, st.notes)
 	}
 }

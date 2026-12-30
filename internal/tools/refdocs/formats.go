@@ -246,6 +246,8 @@ func held(f formatFacts) string {
 	switch {
 	case !f.remote() || r.Fill == nil:
 		return no
+	case r.FillStaged != nil && r.FillStreams != nil:
+		return "read before it is stored; streams to the first client; a large one whose bytes are not read is staged"
 	case r.FillStaged != nil:
 		return "read before it is stored; a large one is staged"
 	case r.FillUnlisted != nil:

@@ -344,8 +344,44 @@ func (s *Service) planCopy(ctx context.Context, c Caller, store CopyStore, op co
 
 // runCopy decides every item of the units and runs the allowed ones in one transaction; hold, when set, runs first in it (a job's
 // credential). Where an allowed unit needs an upstream that this replica does not contact, it ends with errs.UpstreamElsewhere before it
-// wrote, charged or recorded anything.
+// wrote, charged or recorded anything. What a format read of the source's stored documents for a unit is read again with the unit's plan
+// where the transaction finds such a document replaced (architecture.md R-ARCH-019): the transaction is given up and the run starts over
+// from there, every decision included, errs.DocumentTries times in all.
 func (s *Service) runCopy(ctx context.Context, c Caller, store CopyStore, op copyOp, units []items.CopyUnit, hold func(context.Context, meta.Tx) error) (items.CopyResult, error) {
+	for try := 1; ; try++ {
+		res, err := s.tryCopy(ctx, c, store, op, units, hold)
+		if !errs.IsDocumentChanged(err) || try == errs.DocumentTries {
+			return res, err
+		}
+		units = slices.Clone(units)
+		for i, u := range units {
+			if u.Version == nil || u.Unread {
+				continue
+			}
+			switch again, err := planAgain(ctx, store, op, u); errs.KindOf(err) {
+			case errs.NotFound, errs.Conflict: // gone since, or in part: the transaction refuses this unit alone
+			default:
+				if err != nil {
+					return items.CopyResult{}, err
+				}
+				units[i] = again
+			}
+		}
+	}
+}
+
+// planAgain reads the files of a version's unit again from the source. A unit whose format refuses an item of it now stays as it was: the
+// transaction holds its files to the source.
+func planAgain(ctx context.Context, store CopyStore, op copyOp, u items.CopyUnit) (items.CopyUnit, error) {
+	plan, err := store.PlanVersion(ctx, items.RepoOf(op.source), *u.Version)
+	if err == nil && len(plan.Units) == 1 {
+		u.Files = plan.Units[0].Files
+	}
+	return u, err
+}
+
+// tryCopy is one try of runCopy.
+func (s *Service) tryCopy(ctx context.Context, c Caller, store CopyStore, op copyOp, units []items.CopyUnit, hold func(context.Context, meta.Tx) error) (items.CopyResult, error) {
 	mine, readMsgs, unread, err := s.readUnits(ctx, c, op, units)
 	if err != nil {
 		return items.CopyResult{}, err
@@ -583,13 +619,14 @@ func (f *unitFetch) fetch(ctx context.Context, w CopyWant) (bool, error) {
 }
 
 // wanted is what the format wants for a unit, its listings read first: the caller's read of each is the route's to decide, and one that
-// cannot be read leaves the format to name the files without it (Q-STOR-36070).
-func (f *unitFetch) wanted(ctx context.Context, u items.CopyUnit) ([]CopyWant, error) {
+// cannot be read leaves the format to name the files without it (Q-STOR-36070). renewed says that a listing was asked for: what the unit's
+// plan read of it may be another by now.
+func (f *unitFetch) wanted(ctx context.Context, u items.CopyUnit) (wants []CopyWant, renewed bool, err error) {
 	paths := sourceFiles([]items.CopyUnit{u})
-	wants, err := f.seam.CopyFetches(ctx, f.op.source, paths)
+	wants, err = f.seam.CopyFetches(ctx, f.op.source, paths)
 	listing := func(w CopyWant) bool { return w.Listing }
 	if err != nil || !slices.ContainsFunc(wants, listing) {
-		return wants, err
+		return wants, false, err
 	}
 	if f.asks {
 		for _, w := range wants {
@@ -597,21 +634,27 @@ func (f *unitFetch) wanted(ctx context.Context, u items.CopyUnit) ([]CopyWant, e
 				continue
 			}
 			if _, err := f.fetch(ctx, w); err != nil && !errors.As(err, new(*CopyFetchRefused)) {
-				return nil, err
+				return nil, false, err
 			}
 		}
 		if wants, err = f.seam.CopyFetches(ctx, f.op.source, paths); err != nil {
-			return nil, err
+			return nil, false, err
 		}
 	}
-	return slices.DeleteFunc(wants, listing), nil
+	return slices.DeleteFunc(wants, listing), f.asks, nil
 }
 
-// complete fetches what one unit lacks and plans it again when the remote holds a file of it that was fetched; refused are the messages of
-// a unit that cannot be completed.
+// complete fetches what one unit lacks and plans it again when the remote holds a file of it that was fetched, or when a listing of it was
+// asked for; refused are the messages of a unit that cannot be completed.
 func (f *unitFetch) complete(ctx context.Context, u items.CopyUnit) (items.CopyUnit, []items.CopyMessage, error) {
-	wants, err := f.wanted(ctx, u)
-	if err != nil || len(wants) == 0 {
+	wants, found, err := f.wanted(ctx, u)
+	if err != nil {
+		return u, nil, err
+	}
+	if len(wants) == 0 {
+		if found {
+			u, err = planAgain(ctx, f.store, f.op, u)
+		}
 		return u, nil, err
 	}
 	paths := make([]string, len(wants))
@@ -629,7 +672,6 @@ func (f *unitFetch) complete(ctx context.Context, u items.CopyUnit) (items.CopyU
 	if !f.asks {
 		return u, nil, nil
 	}
-	found := false
 	for _, w := range wants {
 		got, err := f.fetch(ctx, w)
 		refused := (*CopyFetchRefused)(nil)
@@ -650,14 +692,8 @@ func (f *unitFetch) complete(ctx context.Context, u items.CopyUnit) (items.CopyU
 	if !found {
 		return u, nil, nil
 	}
-	plan, err := f.store.PlanVersion(ctx, items.RepoOf(f.op.source), *u.Version)
-	if err != nil {
-		return u, nil, err
-	}
-	if len(plan.Units) == 1 {
-		u.Files = plan.Units[0].Files
-	}
-	return u, nil, nil
+	u, err = planAgain(ctx, f.store, f.op, u)
+	return u, nil, err
 }
 
 // asksElsewhere is errs.UpstreamElsewhere where a unit that passed its decisions lacks a file its source's format fetches and this replica

@@ -36,7 +36,7 @@ func (e *copyAskFailed) Unwrap() error { return e.err }
 // closurePath is an item of a format's closure as the item store plans it. A refusal whose cause is a failed request of the copy's own says
 // why after the format's sentence, and carries the failure.
 func closurePath(c formats.ClosureItem) items.ClosurePath {
-	p := items.ClosurePath{Source: c.Source, Target: c.Target, Refusal: c.Refusal, Document: c.Document}
+	p := items.ClosurePath{Source: c.Source, Target: c.Target, Refusal: c.Refusal, Document: c.Document, Read: c.Read}
 	var failed *copyAskFailed
 	if ee, ok := errs.As(c.Refusal); ok && errors.As(c.Refusal, &failed) {
 		p.Refusal = errs.E(ee.Kind, ee.Code, ee.Detail+" "+failed.why, errs.WithCause(failed))

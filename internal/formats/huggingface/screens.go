@@ -232,6 +232,19 @@ func namingDocument(id string, atCommit bool) func(p, variant string) bool {
 	}
 }
 
+// originDocument keeps the stored documents that can name the commit of s: those that name the model's commits, and of the infos asked by a
+// commit its own.
+func originDocument(s stored) func(p, variant string) bool {
+	names := namingDocument(s.id, true)
+	return func(p, variant string) bool {
+		if !names(p, variant) {
+			return false
+		}
+		d, _ := parseStored(p)
+		return d.commit == "" || d.commit == s.commit
+	}
+}
+
 // refsFrom are the branches and tags the given documents name, each name once, at the commit its newest document names. A document that does
 // not parse names nothing; the one error is that of a read m finds no room for.
 func refsFrom(m *workmem.Meter, docs []rows.Document) ([]screenRef, error) {
@@ -313,12 +326,17 @@ func convertRefName(c refEntry) string {
 // origin is what a commit's version records when the remote stores its first file (R-HF-014, Q-HF-42): the ref through which it was
 // stored, the one whose newest stored document named the commit last (the revision the client had just resolved), "" when none did (a
 // client asked for the commit itself); and the commit's date, the lastModified of a stored model info that names it, the one at the
-// commit first. Both are read from what the remote stored before, without a request to the upstream. The read charges nothing: it runs in
-// the fill's transaction under the package's lock, where nothing may wait for memory.
-func origin(docs []rows.Document, commit string) versionAttributes {
+// commit first. Both are read from what the remote stored before, without a request to the upstream. The one error is that of a read the
+// memory guard finds no room for.
+func origin(ctx context.Context, docs []rows.Document, commit string) (versionAttributes, error) {
 	a := versionAttributes{Kind: "commit"}
 	var named screenRef
-	refs, _ := refsFrom(readMeter(context.Background()), docs) // a meter that charges nothing refuses nothing
+	m := readMeter(ctx)
+	defer m.Release()
+	refs, err := refsFrom(m, docs)
+	if err != nil {
+		return a, err
+	}
 	for _, r := range refs {
 		if r.commit == commit && (named.name == "" || r.at.After(named.at) || (r.at.Equal(named.at) && r.name < named.name)) {
 			named = r
@@ -345,7 +363,7 @@ func origin(docs []rows.Document, commit string) versionAttributes {
 			a.CommittedAt, dated, atCommit = at.UTC().Format(time.RFC3339), d.ValidatedAt, atCommit || mine
 		}
 	}
-	return a
+	return a, nil
 }
 
 // refsByCommit groups the refs by their commit, branches before tags before revisions, each kind by name.

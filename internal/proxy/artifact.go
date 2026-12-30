@@ -571,11 +571,14 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 	}
 	var committed items.CommitResult
 	if fill != nil {
-		committed, err = commitStaged(ctx, e.o.Items, fill, spec)
+		committed, err = commitStaged(ctx, e.o.Items, fill, rq, spec)
 	} else {
-		committed, err = e.o.Items.Commit(ctx, spec)
+		committed, err = commitInspected(ctx, rq, sp, spec, e.o.Items.Commit)
 	}
+	again := (*inspectError)(nil)
 	switch {
+	case errors.As(err, &again):
+		return f.fillRefused(ctx, again.err, resp.StatusCode, sp)
 	case errors.Is(err, errDigestChanged):
 		return f.digestChanged(ctx, sp, changed)
 	case err != nil:

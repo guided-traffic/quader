@@ -139,7 +139,7 @@ func (l listing) fill(t *testing.T, h *formattest.Host, part string) {
 	if err != nil {
 		t.Fatalf("the gate of %s: %v", p.Path, err)
 	}
-	ins, err := a.InspectFill(ctx, formats.RemoteContext{}, p, formattest.Spool(l.files[part]))
+	ins, err := a.InspectFill(ctx, h.FillContext(), p, formattest.Spool(l.files[part]))
 	if err != nil {
 		t.Fatalf("inspect %s: %v", p.Path, err)
 	}

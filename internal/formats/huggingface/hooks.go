@@ -11,7 +11,7 @@ import (
 // OnCommit records a file a remote stored (R-HF-002), or a file of a local commit (R-HF-020, onLocalCommit): the model is the package,
 // the commit the version, and every file of the commit is an item of that version. The first file of a remote's commit raises the
 // version, with the file as its lead item and the commit's origin as its attributes (the ref it was stored through and its date,
-// R-HF-014); every further one joins it. A remote takes nothing but its fills.
+// R-HF-014), which the file's inspection read from the documents the remote stores; every further one joins it. A remote takes nothing but its fills.
 func (Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent) error {
 	if c.Repo.Class == formats.Local {
 		return onLocalCommit(ctx, tx, c)
@@ -40,13 +40,18 @@ func (Format) OnCommit(ctx context.Context, tx formats.Tx, c formats.CommitEvent
 	if !ok || st == nil {
 		return errs.E(errs.Internal, errs.CodeInternal, "huggingface: no data port is bound")
 	}
-	docs, err := st.RepoDocuments(ctx, tx, c.Repo.ID, InfoPath(s.id), namingDocument(s.id, true))
-	if err != nil {
-		if err = unreadable(err); err != nil {
-			return err
-		}
+	var ff *filledFile
+	if c.Inspection != nil {
+		ff, _ = c.Inspection.Payload.(*filledFile)
 	}
-	attrs, err := json.Marshal(origin(docs, s.commit))
+	if ff == nil {
+		return errs.DocumentChanged() // the inspection found the commit's version, which is gone since: it reads the documents now
+	}
+	from, err := ff.origin.Of(st.RepoDocumentsDigest(ctx, tx, c.Repo.ID, InfoPath(s.id), originDocument(s)))
+	if err != nil {
+		return err
+	}
+	attrs, err := json.Marshal(from)
 	if err != nil {
 		return err
 	}

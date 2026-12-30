@@ -161,7 +161,8 @@ func heldMetadata(ctx context.Context, st Store, d document, repoID int64) ([]by
 	if err != nil || !row.Held {
 		return nil, false, err
 	}
-	return st.StoredFile(ctx, nil, repoID, d.l.stored(d.l.file), maxDocumentBytes)
+	body, _, found, err := st.StoredFile(ctx, repoID, d.l.stored(d.l.file), maxDocumentBytes)
+	return body, found, err
 }
 
 // heldAnswer is what a repository holds of a document, read from its rows as a local answers it (answers.go): found is false where it holds

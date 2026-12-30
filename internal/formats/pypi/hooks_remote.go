@@ -81,7 +81,7 @@ func (f *Format) commitFill(ctx context.Context, tx formats.Tx, c formats.Commit
 			}
 		}
 		// The page's fill found no version to mark (Q-PYPI-63).
-		if err := recordFileYank(ctx, tx, st, c.Repo.ID, d.Project, pathBase(c.Path.Path), d.Version.Canonical(), id); err != nil {
+		if err := recordFileYank(ctx, tx, st, c, d.Project, id); err != nil {
 			return err
 		}
 	}

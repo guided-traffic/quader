@@ -222,7 +222,7 @@ func TestR_GEMS_015_ARemoteGemIsRecordedWithItsUpstreamLine(t *testing.T) {
 	}{{kitKept, false}, {"3.0.0", true}} {
 		gem := gemtest.Gem(kitSpec(c.v))
 		p := formats.Path{Path: gemtest.Path(kitSpec(c.v))}
-		ins, err := a.InspectFill(context.Background(), formats.RemoteContext{}, p, formattest.Spool(gem))
+		ins, err := a.InspectFill(context.Background(), h.FillContext(), p, formattest.Spool(gem))
 		if err != nil || ins == nil {
 			t.Fatalf("inspect %s: %v %v", c.v, ins, err)
 		}
@@ -254,7 +254,7 @@ func TestR_GEMS_015_ARemoteGemIsRecordedWithItsUpstreamLine(t *testing.T) {
 		}
 	}
 	other := gemtest.Gem(kitSpec("2.0.0"))
-	if _, err := a.InspectFill(context.Background(), formats.RemoteContext{}, formats.Path{Path: gemtest.Path(kitSpec(kitKept))}, formattest.Spool(other)); err == nil {
+	if _, err := a.InspectFill(context.Background(), h.FillContext(), formats.Path{Path: gemtest.Path(kitSpec(kitKept))}, formattest.Spool(other)); err == nil {
 		t.Error("a .gem of another version at the path was accepted")
 	}
 }
@@ -311,7 +311,7 @@ func TestR_GEMS_017_AGemIsRecordedCheckedExactlyWhenItsFillWasHeldToItsLine(t *t
 			}
 			// Another request refreshes the stored info file after the engine held the body and before the fill commits.
 			tw.storeDocument(h.Ref().ID, info, c.refreshed)
-			ins, err := remoteAdapter{f: New()}.InspectFill(ctx, formats.RemoteContext{}, formats.Path{Path: p}, formattest.Spool(gem))
+			ins, err := remoteAdapter{f: New()}.InspectFill(ctx, h.FillContext(), formats.Path{Path: p}, formattest.Spool(gem))
 			if err != nil || ins == nil {
 				t.Fatalf("inspect: %v %v", ins, err)
 			}
@@ -388,7 +388,7 @@ func TestR_GEMS_025_ARemotesFillWritesWhatTheVersionDeclares(t *testing.T) {
 	tw := h.FormatData(ID).(*twin)
 	gem := gemtest.Gem(spec)
 	p := formats.Path{Path: gemtest.Path(spec)}
-	ins, err := remoteAdapter{f: New()}.InspectFill(context.Background(), formats.RemoteContext{}, p, formattest.Spool(gem))
+	ins, err := remoteAdapter{f: New()}.InspectFill(context.Background(), h.FillContext(), p, formattest.Spool(gem))
 	if err != nil || ins == nil {
 		t.Fatalf("inspect: %v %v", ins, err)
 	}

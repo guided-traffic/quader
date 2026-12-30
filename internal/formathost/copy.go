@@ -127,7 +127,7 @@ func (h *Hooks) formatCopied(ctx context.Context, tx meta.Tx, f formats.Format, 
 	for i, it := range e.Items {
 		ev.Items[i] = formats.CopiedItem{
 			Source: itemRef(it.Source), Target: itemRef(it.Target), Version: formats.VersionID(it.Version),
-			SHA256: it.SHA256, Size: it.Size, Unchanged: it.Unchanged, Replaced: it.Replaced,
+			SHA256: it.SHA256, Size: it.Size, Unchanged: it.Unchanged, Replaced: it.Replaced, Read: it.Read,
 		}
 	}
 	return w.copied(ctx, tx, c, ev)

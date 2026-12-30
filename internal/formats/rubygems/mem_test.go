@@ -71,14 +71,16 @@ func (t *twin) storeDocument(repoID int64, path string, doc []byte) {
 	t.docs[docKey{repo: repoID, path: path}] = bytes.Clone(doc)
 }
 
-func (t *twin) StoredDocument(_ context.Context, _ formats.Tx, repoID int64, path string, limit int64) ([]byte, bool, error) {
+func (t *twin) StoredDocument(ctx context.Context, repoID int64, path string, limit int64) ([]byte, [32]byte, bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	doc, ok := t.docs[docKey{repo: repoID, path: path}]
-	if !ok || int64(len(doc)) > limit {
-		return nil, false, nil
-	}
-	return bytes.Clone(doc), true, nil
+	return formattest.StoredDocument(ctx, t.docs[docKey{repo: repoID, path: path}], limit)
+}
+
+func (t *twin) DocumentDigest(_ context.Context, _ formats.Tx, repoID int64, path string) ([32]byte, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return formattest.StoredDigest(t.docs[docKey{repo: repoID, path: path}]), nil
 }
 
 var _ Store = (*twin)(nil)

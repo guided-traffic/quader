@@ -1,6 +1,7 @@
 package cargo
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -17,7 +18,8 @@ import (
 // not the description, the license, the links and the README, which only the .crate's Cargo.toml and its files hold. The fill reads them
 // once from the spooled file, which streams to the client that leads the fetch meanwhile.
 //
-//	.crate fill ─▶ InspectFill: crate.Read as a publish reads it, then the README ─▶ OnCommit: the version's facts and README
+//	.crate fill ─▶ InspectFill: crate.Read as a publish reads it, then the README, and the stored index file's line
+//	                                                                                  ─▶ OnCommit: the version's facts and README
 //	                 one a publish would refuse                                       ─▶ the line's facts alone, cargo.unread
 
 var (
@@ -35,6 +37,8 @@ type filledCrate struct {
 	code   crate.Code
 	readme crate.Readme
 	unread string
+	// line is the version's line in the index file the remote stores, nil for a version the file does not list.
+	line formats.DocumentRead[*upstreamLine]
 }
 
 // InspectsFill declares the hook for a .crate, the format's one artifact.
@@ -50,7 +54,7 @@ func (remoteAdapter) StreamsFill(formats.Path) bool { return true }
 // line's cksum bound the bytes already. A .crate a publish would refuse is stored as the upstream sent it: it shows what its line tells and
 // carries the property cargo.unread, for which a copy out of the remote is refused (storage.md Q-STOR-2210); so does one the reader did not
 // get through within its deadline. A failure of the spool fails the fill.
-func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
+func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	name, v, ok := names.ParseCratePath(p.Path)
 	if !ok || p.Folder {
 		return nil, nil //nolint:nilnil // InspectsFill declares no other path
@@ -70,7 +74,32 @@ func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext,
 		}
 		fc = &filledCrate{unread: code}
 	}
+	fc.line = storedLine(ctx, rc, name, v)
 	return &formats.Inspection{Package: names.Canonical(name), Version: v, Payload: fc}, nil
+}
+
+// storedLine reads the line of a version from the index file the remote stores: the commit's transaction reads nothing from the object store
+// (R-ARCH-019). A file passed through has no commit to read it for, here as in every format's reader.
+func storedLine(ctx context.Context, rc formats.RemoteContext, name, v string) (read formats.DocumentRead[*upstreamLine]) {
+	if rc.PassesThrough {
+		return read
+	}
+	st, err := portOf(rc.Data)
+	if err != nil {
+		read.Err = err
+		return read
+	}
+	doc, sum, found, err := st.StoredIndex(ctx, rc.Repo.NumericID(), names.IndexPath(name), MaxDocumentBytes)
+	read.SHA256, read.Err = sum, err
+	if err != nil || !found {
+		return read
+	}
+	l, found, err := findLine(doc, name, v)
+	if read.Err = err; found {
+		l.raw = bytes.Clone(l.raw) // the line, not the file it lies in, waits for the commit
+		read.Value = &l
+	}
+	return read
 }
 
 // readFilled reads the .crate for its Cargo.toml and, where that may have a README, a second time for it: only the manifest names the file,

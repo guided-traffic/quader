@@ -50,6 +50,8 @@ type CopyFile struct {
 	Generated bool
 	// Document says that the source is no item but a document a remote stores (ClosurePath.Document); ID and Version are 0.
 	Document bool
+	// Read is what the closure read for the target's copier (ClosurePath.Read).
+	Read any `json:"-"`
 }
 
 // CopyVersion names the version a unit is: the source's normalized package and version, and the ones it takes in the target. Path is the
@@ -174,6 +176,10 @@ type ClosurePath struct {
 	Document       bool
 	Refusal        error
 	Fetch          *CopyFetchFailure
+	// Read is what the format read of the source's stored documents before the transaction (formats.ClosureItem.Read); it reaches the
+	// target's copier with the item. A copier that finds one replaced since answers errs.DocumentChanged, which ends the copy: the generic
+	// layer plans it again.
+	Read any
 }
 
 // CopyHooks is an optional interface of [Hooks]: the format side of a copy. VersionClosure names the closure of a version when the
@@ -232,6 +238,7 @@ type CopiedItem struct {
 	Size      int64
 	Unchanged bool
 	Replaced  []byte
+	Read      any // CopyFile.Read
 	// entry is the journal's entry of the overwrite that replaced Replaced (Q-STOR-800), which the file's artifact.copied or
 	// artifact.moved carries; nil for none.
 	entry json.RawMessage
@@ -606,7 +613,7 @@ func closureFiles(ctx context.Context, qs *q.Queries, repo RepoRef, v CopyVersio
 		if !ok {
 			return nil, errs.E(errs.Conflict, errs.CodeConflict, "The version "+v.Version+" of "+v.Package+" is not whole in the source: a file its format names is missing.")
 		}
-		f.Target = c.Target
+		f.Target, f.Read = c.Target, c.Read
 		files = append(files, f)
 	}
 	return files, nil
@@ -1035,7 +1042,7 @@ func (s *Store) lockSources(ctx context.Context, qs *q.Queries, spec CopySpec, u
 func (s *Store) linkCopy(ctx context.Context, qs *q.Queries, spec CopySpec, f CopyFile, src copySource, actor string) (CopiedItem, int, error) {
 	it := CopiedItem{
 		Source: Ref{ID: src.ID, Repo: spec.From, Path: src.Path}, Target: Ref{Repo: spec.To, Path: f.Target},
-		Version: src.Version, SHA256: src.BlobSha256, Size: src.Size,
+		Version: src.Version, SHA256: src.BlobSha256, Size: src.Size, Read: f.Read,
 	}
 	refuse := func(code, text string) (CopiedItem, int, error) {
 		return CopiedItem{}, 0, &unitRefusal{path: f.Source, code: code, text: text}

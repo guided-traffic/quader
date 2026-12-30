@@ -1110,7 +1110,7 @@ R-API-087's row and R-STOR-038's row (CARGO-7); R-VULN-003's source RustSec and 
   member's spelling alone, so a public crate of the other spelling does not resolve beside it (Q-CARGO-54). Outside Quader, a dependency written without
   `registry =` becomes a crates.io dependency (H-4060).
 - **What a remote stores is what its line names.** Every `.crate` is held to the `cksum` of the line the client will read, whatever the
-  policy (R-CARGO-017).
+  policy, and again to that of the line its row is written from (R-CARGO-017).
 - **A version never changes** once published (R-CARGO-011): every `Cargo.lock` that pinned it stays true, and a deleted version cannot
   come back with other bytes.
 - **Credentials stay out of URLs and files the setup writes**: the token goes to `cargo login` on standard input or to Cargo's variable;

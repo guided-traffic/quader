@@ -52,9 +52,11 @@ type Store interface {
 
 	// A copy out of a remote (R-PYPI-012, Q-PYPI-61, Q-PYPI-62).
 
-	// StoredPage reads in tx the project page a remote stores at path, verified against its digest; found is false for a page that is
-	// not stored or is larger than limit, and on a replica without the blob store.
-	StoredPage(ctx context.Context, tx formats.Tx, repoID int64, path string, limit int64) (doc []byte, found bool, err error)
+	// StoredPage reads the project page a remote stores at path, outside every transaction, verified against its digest; found is false for
+	// a page that is not stored or is larger than limit, and on a replica without the blob store. sum is what PageDigest answers for it.
+	StoredPage(ctx context.Context, repoID int64, path string, limit int64) (doc []byte, sum [32]byte, found bool, err error)
+	// PageDigest is the digest of the project page a remote stores at path, in tx: zero when it is not stored.
+	PageDigest(ctx context.Context, tx formats.Tx, repoID int64, path string) ([32]byte, error)
 	// StoredPageState says whether the project page a remote stores at path is current, on the database clock, and when the upstream
 	// last validated it (Q-PYPI-64); a page that is not stored is the zero state.
 	StoredPageState(ctx context.Context, repoID int64, path string) (rows.PageState, error)

@@ -113,7 +113,8 @@ func (r *run) rereadTaken(fx *RereadFixture, held bool) error {
 }
 
 func (r *run) rereadRefused(fx *RereadFixture) error {
-	h, err := r.rereadHost(fx, fx.Unread, fx.Unread, true)
+	// Held to no digest: the index of the seed names that of Taken, and a hook that compares the two refuses Unread as another file.
+	h, err := r.rereadHost(fx, fx.Unread, fx.Unread, false)
 	if err != nil {
 		return err
 	}
@@ -143,22 +144,31 @@ func (r *run) rereadEnd(fx *RereadFixture, h *Host) string {
 	return (&twice{h: h}).state() + r.pageFacts(h) + fmt.Sprintf("\nrows %s %v", timeless(rows), err)
 }
 
+// inspectsFill reports whether the format inspects a fill at p.
+func (h *Host) inspectsFill(p formats.Path) bool {
+	fi := formats.CapabilitiesOf(h.f).Remote.Fill
+	return fi != nil && fi.InspectsFill(p)
+}
+
 // inspectFill hands data to the format's FillInspector as the remote engine does.
 func (h *Host) inspectFill(ctx context.Context, p formats.Path, data []byte, again bool) (*formats.Inspection, error) {
 	fi := formats.CapabilitiesOf(h.f).Remote.Fill
-	if fi == nil || !fi.InspectsFill(p) {
+	if !h.inspectsFill(p) {
 		return nil, fmt.Errorf("formattest: the format inspects no fill at %s", p.Path)
 	}
+	return inspectOnce(h.FillContext(), again, func(rc formats.RemoteContext) (*formats.Inspection, error) {
+		return fi.InspectFill(ctx, rc, p, storedSpool{data})
+	})
+}
+
+// FillContext is what the engine hands an adapter that fetches for the Host's remote repository.
+func (h *Host) FillContext() formats.RemoteContext {
 	base := "https://upstream.kit.test/"
 	if rs, ok := h.Repo().Remote(); ok && rs.URL != "" {
 		base = rs.URL
 	}
-	bu, err := url.Parse(base)
-	if err != nil {
-		return nil, err
-	}
-	rc := formats.RemoteContext{Repo: h.Repo(), Upstream: bu, Settings: h.settings(), Data: h.opts.Data, Reread: again}
-	return fi.InspectFill(ctx, rc, p, storedSpool{data})
+	bu, _ := url.Parse(base) // nil for a base that is no URL, as a repository without one has it
+	return formats.RemoteContext{Repo: h.Repo(), Upstream: bu, Settings: h.settings(), Data: h.opts.Data}
 }
 
 // Reread reads the live file at the canonical path p again as the job remote-reread does (storage.md Q-STOR-8750), for a file that is
@@ -185,7 +195,7 @@ func (h *Host) Reread(ctx context.Context, p, stamp string) (taken bool, err err
 			if !unchecked {
 				ev.Verified = rec.digests
 			}
-			_, err := formats.CommitReread(ctx, tx, h.f, ev, was, func(context.Context) (string, formats.VersionID, error) {
+			_, err := formats.CommitReread(inTx(ctx), tx, h.f, ev, was, func(context.Context) (string, formats.VersionID, error) {
 				h.mu.Lock()
 				defer h.mu.Unlock()
 				return h.props[rec.ref.ID][prefix+formats.PropertyUnread], rec.version, nil

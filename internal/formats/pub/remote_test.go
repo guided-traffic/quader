@@ -302,7 +302,7 @@ func TestR_PUB_016_AnArchiveIsRecordedUncheckedExactlyWhenNothingHeldIt(t *testi
 	}{{kitKept, false, false}, {kitRefused, true, true}} {
 		archive := kitArchive(c.v)
 		p := formats.Path{Path: archivePath(kitPackage, c.v)}
-		ins, err := a.InspectFill(ctx, formats.RemoteContext{}, p, formattest.Spool(archive))
+		ins, err := a.InspectFill(ctx, h.FillContext(), p, formattest.Spool(archive))
 		if err != nil || ins == nil {
 			t.Fatalf("inspect %s: %v %v", c.v, ins, err)
 		}
@@ -387,7 +387,7 @@ func TestR_PUB_016_AVersionIsRecordedAsItsListingSpellsIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := formats.Path{Path: archivePath(kitPackage, listed)}
-	ins, err := remoteAdapter{f: New()}.InspectFill(ctx, formats.RemoteContext{}, p, formattest.Spool(archive))
+	ins, err := remoteAdapter{f: New()}.InspectFill(ctx, h.FillContext(), p, formattest.Spool(archive))
 	if err != nil || ins == nil {
 		t.Fatalf("inspect: %+v %v", ins, err)
 	}
@@ -528,7 +528,7 @@ func TestR_PUB_016_AnArchiveQuaderDoesNotReadGetsTheRowOfItsListing(t *testing.T
 	}
 	a := remoteAdapter{f: New()}
 	p := formats.Path{Path: archivePath(kitPackage, kitRefused)}
-	ins, err := a.InspectFill(ctx, formats.RemoteContext{}, p, formattest.Spool(odd))
+	ins, err := a.InspectFill(ctx, h.FillContext(), p, formattest.Spool(odd))
 	if err != nil || ins == nil || ins.Package != kitPackage || ins.Version != kitRefused {
 		t.Fatalf("inspect: %+v %v, want the path's name and version", ins, err)
 	}
@@ -566,7 +566,7 @@ func TestR_PUB_016_AnArchiveQuaderDoesNotReadGetsTheRowOfItsListing(t *testing.T
 	// A version the stored listing does not name has no pubspec to record.
 	odd9 := pubtest.Archive(pubtest.Spec{Name: kitPackage, Version: "9.9.9", Pubspec: deep})
 	p9 := formats.Path{Path: archivePath(kitPackage, "9.9.9")}
-	ins, err = a.InspectFill(ctx, formats.RemoteContext{}, p9, formattest.Spool(odd9))
+	ins, err = a.InspectFill(ctx, h.FillContext(), p9, formattest.Spool(odd9))
 	if err != nil || ins == nil {
 		t.Fatalf("inspect 9.9.9: %+v %v", ins, err)
 	}
@@ -576,5 +576,22 @@ func TestR_PUB_016_AnArchiveQuaderDoesNotReadGetsTheRowOfItsListing(t *testing.T
 	rs, _ = tw.Versions(ctx, nil, h.Ref().ID, kitPackage)
 	if slices.ContainsFunc(rs, func(r rows.Version) bool { return r.Version == "9.9.9" }) {
 		t.Error("an unread archive the listing does not name got a row")
+	}
+}
+
+// TestR_ARCH_019_AnArchivesListingIsTheOneStoredAtItsCommit: an archive whose listing was replaced between its inspection and its commit
+// is recorded with what the new one says of it. In process, one archive, milliseconds.
+func TestR_ARCH_019_AnArchivesListingIsTheOneStoredAtItsCommit(t *testing.T) {
+	up := kitRemote(kitKept)
+	h := remoteHost(up)
+	if err := storedKitListing(up)(h); err != nil {
+		t.Fatal(err)
+	}
+	tw, at := h.FormatData(ID).(*twin), listingPath(kitPackage)
+	formattest.FillAcrossAReplacement(t, h, formats.Path{Path: archivePath(kitPackage, kitKept)}, mediaArchive, kitArchive(kitKept), nil, func() {
+		tw.storeListing(h.Ref().ID, at, bytes.ReplaceAll(up.Docs[at], []byte(`"retracted":false`), []byte(`"retracted":true`)))
+	})
+	if rs, _ := tw.Versions(t.Context(), nil, h.Ref().ID, kitPackage); len(rs) != 1 || !rs[0].Retracted {
+		t.Errorf("the rows %+v, want one retracted", rs)
 	}
 }

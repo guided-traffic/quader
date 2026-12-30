@@ -164,15 +164,14 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 		return nil, nil
 	}
 	out := &formats.Inspection{Package: l.ref.Name, Version: l.ref.VersionText()}
-	read, err := a.hold(ctx, rc, l, sp)
+	own, err := a.hold(ctx, rc, l, sp)
 	switch e, refused := errs.As(err); {
 	case err == nil:
-		if read != nil {
-			out.Payload = read
-		}
+		out.Payload = fetchedRevisionOf(ctx, rc, l, own)
 		return out, nil
 	case l.kind() == fileArchive && pastBounds(ctx, err):
 		out.Properties = map[string]string{rows.PropUnchecked: "true"}
+		out.Payload = fetchedRevisionOf(ctx, rc, l, nil)
 		return out, nil
 	case refused && e.Kind == errs.Invalid:
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamIntegrityMismatch, "The upstream's file does not match its revision.",
@@ -188,9 +187,73 @@ func pastBounds(ctx context.Context, err error) bool {
 }
 
 // namedFacts is what the check of a named file read for the commit, which keeps it in the revision's row: a conaninfo.txt's text, or the
-// facts of a conanfile.py (Q-CONAN-63). The commit cannot read the file's blob in the transaction that stores it.
+// facts of a conanfile.py (Q-CONAN-63).
 type namedFacts struct {
 	conaninfo, recipe []byte
+}
+
+// fetchedRevision is the payload of a fetched file's inspection: what the commit completes the file's revision with. What the remote stores of
+// it is read here and not in the commit's transaction, which compares the digests (architecture.md R-ARCH-019).
+type fetchedRevision struct {
+	own   *namedFacts                       // the fetched file is the named file
+	named formats.DocumentRead[*namedFacts] // otherwise the stored one; nil where none is stored
+	times []formats.DocumentRead[time.Time] // of revisionDocs, up to the first that names the revision; zero for one that does not
+}
+
+// fetchedRevisionOf reads what completes the revision of the location. It is nil for a revision that is complete and for a file that is
+// passed through.
+func fetchedRevisionOf(ctx context.Context, rc formats.RemoteContext, l location, own *namedFacts) *fetchedRevision {
+	st, ok := rc.Data.(Store)
+	if !ok || st == nil || rc.Repo == nil || rc.PassesThrough {
+		return nil
+	}
+	repoID := rc.Repo.NumericID()
+	if r, found, err := st.Revision(ctx, nil, l.key(repoID)); err == nil && found && r.Complete {
+		return nil
+	}
+	out := &fetchedRevision{own: own}
+	if own == nil {
+		out.named = storedNamed(ctx, st, repoID, l)
+	}
+	for _, d := range revisionDocs(l) {
+		at := storedTime(ctx, st, repoID, d)
+		out.times = append(out.times, at)
+		if at.Err != nil || !at.Value.IsZero() {
+			break
+		}
+	}
+	return out
+}
+
+// storedNamed reads the named file of the location's revision, which an earlier fill stored.
+func storedNamed(ctx context.Context, st Store, repoID int64, l location) (out formats.DocumentRead[*namedFacts]) {
+	limit := int64(conaninfo.MaxBytes)
+	if l.isRecipe() {
+		limit = recipe.MaxBytes + 1
+	}
+	data, sum, found, err := st.StoredFile(ctx, repoID, l.stored(l.named()), limit)
+	if out.SHA256, out.Err = sum, err; err != nil || !found {
+		return out
+	}
+	if !l.isRecipe() {
+		out.Value = &namedFacts{conaninfo: data}
+		return out
+	}
+	facts, err := recipeFacts(func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(data)), nil })
+	out.Value, out.Err = &namedFacts{recipe: facts}, err
+	return out
+}
+
+// storedTime reads the time of the document's revision by the answer the remote stores.
+func storedTime(ctx context.Context, st Store, repoID int64, d document) (out formats.DocumentRead[time.Time]) {
+	body, sum, found, err := st.StoredDocument(ctx, repoID, d.l.document(d.seg()), maxAnswerBytes)
+	if out.SHA256, out.Err = sum, err; err != nil || !found {
+		return out
+	}
+	if a, err := readAnswer(d, body); err == nil {
+		out.Value, _ = a.timeOf(d.l.revision())
+	}
+	return out
 }
 
 // hold runs the checks of R-CONAN-012 that one file allows, and returns what the commit keeps of a named file.
@@ -257,7 +320,7 @@ func storedManifest(ctx context.Context, rc formats.RemoteContext, l location) (
 	if rc.Repo == nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "conan: the fill has no repository")
 	}
-	data, found, err := st.StoredFile(ctx, nil, rc.Repo.NumericID(), l.stored(manifest.FileName), manifest.MaxBytes)
+	data, _, found, err := st.StoredFile(ctx, rc.Repo.NumericID(), l.stored(manifest.FileName), manifest.MaxBytes)
 	if err != nil {
 		return nil, err
 	}
@@ -327,9 +390,9 @@ func putVersionDependencies(ctx context.Context, tx formats.Tx, st Store, w form
 	return st.PutDependencies(ctx, tx, int64(live[i].ID))
 }
 
-// completeFetched completes a revision whose manifest and named file are stored, at the time the upstream's documents give it. The gate
-// read that time from them a moment ago; a revision whose document went since has the time of its completion. The conaninfo.txt the commit
-// itself stores comes with its inspection, as no other connection reads its blob yet.
+// completeFetched completes a revision whose manifest and named file are stored, at the time the upstream's documents give it, with what
+// the fetched file's inspection read of both. The gate read that time from the documents a moment ago; a revision whose document went
+// since has the time of its completion.
 func completeFetched(ctx context.Context, tx formats.Tx, st Store, l location, key rows.Key, id int64, ins *formats.Inspection) (bool, error) {
 	files, err := st.Files(ctx, tx, id)
 	if err != nil {
@@ -341,54 +404,40 @@ func completeFetched(ctx context.Context, tx formats.Tx, st Store, l location, k
 	if !holds(manifest.FileName) || !holds(l.named()) {
 		return false, nil
 	}
-	read, err := namedRead(ctx, tx, st, key.RepoID, l, ins)
-	if err != nil || read == nil {
-		return false, err
+	var read *fetchedRevision
+	if ins != nil {
+		read, _ = ins.Payload.(*fetchedRevision)
 	}
-	at, err := storedTime(ctx, tx, st, key.RepoID, l)
+	if read == nil {
+		return false, errs.DocumentChanged() // the inspection found the revision complete, which it is no more: it reads both now
+	}
+	named := read.own
+	if named == nil {
+		if named, err = read.named.Of(st.FileDigest(ctx, tx, key.RepoID, l.stored(l.named()))); err != nil {
+			return false, err
+		}
+	}
+	switch {
+	case named != nil:
+	case l.isRecipe():
+		named = &namedFacts{}
+	default:
+		return false, nil // a conaninfo.txt that does not read is no binary's
+	}
+	at, err := read.revisedAt(ctx, tx, st, key.RepoID, l)
 	if err != nil {
 		return false, err
 	}
-	return true, st.Complete(ctx, tx, id, at, read.conaninfo, read.recipe)
+	return true, st.Complete(ctx, tx, id, at, named.conaninfo, named.recipe)
 }
 
-// namedRead is what the commit keeps of the revision's named file: what its inspection read when the commit stores it, else its stored blob
-// read again, which an earlier transaction committed. nil for a conaninfo.txt that is gone since.
-func namedRead(ctx context.Context, tx formats.Tx, st Store, repoID int64, l location, ins *formats.Inspection) (*namedFacts, error) {
-	if ins != nil {
-		if read, ok := ins.Payload.(*namedFacts); ok {
-			return read, nil
-		}
-	}
-	if l.isRecipe() {
-		data, found, err := st.StoredFile(ctx, tx, repoID, l.stored(recipe.FileName), recipe.MaxBytes+1)
-		if err != nil || !found {
-			return &namedFacts{}, err
-		}
-		facts, err := recipeFacts(func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(data)), nil })
-		return &namedFacts{recipe: facts}, err
-	}
-	info, found, err := st.StoredFile(ctx, tx, repoID, l.stored(conaninfo.FileName), conaninfo.MaxBytes)
-	if err != nil || !found {
-		return nil, err
-	}
-	return &namedFacts{conaninfo: info}, nil
-}
-
-// storedTime is the time of the location's revision by the remote's stored latest or revisions.
-func storedTime(ctx context.Context, tx formats.Tx, st Store, repoID int64, l location) (time.Time, error) {
-	for _, d := range revisionDocs(l) {
-		body, found, err := st.StoredDocument(ctx, tx, repoID, l.document(d.seg()), maxAnswerBytes)
-		if err != nil {
-			return time.Time{}, err
-		}
-		if !found {
-			continue
-		}
-		if a, err := readAnswer(d, body); err == nil {
-			if at, ok := a.timeOf(l.revision()); ok {
-				return at, nil
-			}
+// revisedAt is the time of the location's revision by the remote's stored latest or revisions.
+func (r *fetchedRevision) revisedAt(ctx context.Context, tx formats.Tx, st Store, repoID int64, l location) (time.Time, error) {
+	docs := revisionDocs(l)
+	for i, read := range r.times {
+		at, err := read.Of(st.DocumentDigest(ctx, tx, repoID, l.document(docs[i].seg())))
+		if err != nil || !at.IsZero() {
+			return at, err
 		}
 	}
 	return time.Now().UTC().Truncate(time.Microsecond), nil

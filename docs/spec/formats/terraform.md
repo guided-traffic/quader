@@ -678,7 +678,7 @@ Acceptance criteria:
   trash or the delete, delete the rows at the delete and clear the tombstone at a restore; the job `terraform-reindex`
   ([reindex.go](../../../internal/formatdata/terraform/reindex.go), queue `index`, key `index:<repository id>`) writes the rows of every
   stored archive from its path and its item, leaves a tombstoned number alone and raises the revision only of a module whose rows it
-  changed. Since TF-DOC it also reads each archive's README through ranged reads of the blob (R-TF-022); an archive whose README cannot
+  changed. Since TF-DOC it also reads each archive's README through ranged reads of the blob (R-TF-022), before the step's transaction (R-ARCH-019); an archive whose README cannot
   be read is written without one, a blob that cannot be read fails the step, which the job retries. Delete and reindex are tested in `terraformlocal`; the restore at the unit tier (the kit's change cases), because the trash
   can's restore has no operation of the API yet. `tf_versions`, `tf_files` and `tf_tombstones` are `data` of a backup
   ([backup-and-restore.md](../backup-and-restore.md) R-BAK-004): a restore brings the tombstones back, which no reindex could, and the

@@ -116,7 +116,7 @@ func (t *memTx) runBefore(ctx context.Context) error {
 			return nil
 		}
 		t.before[next].ran = true
-		if err := t.before[next].fn(ctx, t); err != nil {
+		if err := t.before[next].fn(inTx(ctx), t); err != nil {
 			return err
 		}
 	}
@@ -730,7 +730,7 @@ func (w *writer) removeCovered(ctx context.Context, paths []string, reason, acto
 		return w.removeCovered(ctx, cascaded, reason, actor, guarded, op)
 	}
 	w.h.noteHook("OnItemsRemoved")
-	return w.h.f.OnItemsRemoved(ctx, w.tx, ev)
+	return w.h.f.OnItemsRemoved(inTx(ctx), w.tx, ev)
 }
 
 // coveredBy reports whether the path is one of the paths or below one of them.
@@ -1201,7 +1201,7 @@ func (i ingestor) Commit(ctx context.Context, rq *formats.Request, sp formats.Sp
 		if rq != nil {
 			actor = rq.Subject.ID
 		}
-		if err := h.f.OnCommit(ctx, tx, formats.CommitEvent{
+		if err := h.f.OnCommit(inTx(ctx), tx, formats.CommitEvent{
 			Origin: formats.OriginUpload, Repo: h.ref, Item: rec.ref, Path: c.Path, Size: int64(len(s.data)), Digests: rec.digests,
 			Verified: s.expect, Inspection: c.Inspection, Payload: c.Payload, Replaced: replaced, ReplacedSHA256: prior, Actor: actor, Packages: w, Data: h.opts.Data,
 		}); err != nil {
@@ -1223,7 +1223,7 @@ func (i ingestor) Commit(ctx context.Context, rq *formats.Request, sp formats.Sp
 			crec := h.putLocked(comp.Path.Path, comp.MediaType, cs.data, &mt.undo)
 			h.mu.Unlock()
 			out.Companions = append(out.Companions, crec.ref)
-			if err := h.f.OnCommit(ctx, tx, formats.CommitEvent{
+			if err := h.f.OnCommit(inTx(ctx), tx, formats.CommitEvent{
 				Origin: formats.OriginUpload, Repo: h.ref, Item: crec.ref, Lead: rec.ref, Path: comp.Path, Size: int64(len(cs.data)),
 				Digests: crec.digests, Verified: cs.expect, Payload: comp.Payload, Actor: actor, Packages: w, Data: h.opts.Data,
 			}); err != nil {
@@ -1320,7 +1320,7 @@ func (h *Host) Remove(ctx context.Context, rq *formats.Request, reason string, p
 			return wr.removeCovered(ctx, cascaded, reason, "", false, op)
 		}
 		h.noteHook("OnItemsRemoved")
-		return h.f.OnItemsRemoved(ctx, tx, ev)
+		return h.f.OnItemsRemoved(inTx(ctx), tx, ev)
 	})
 }
 
@@ -1360,7 +1360,7 @@ func (h *Host) restore(ctx context.Context, rq *formats.Request, pick func() []*
 			return nil // the format keeps no state for a restored item
 		}
 		h.noteHook("OnItemsRestored")
-		return r.OnItemsRestored(ctx, tx, ev)
+		return r.OnItemsRestored(inTx(ctx), tx, ev)
 	})
 }
 
@@ -1415,7 +1415,7 @@ func (h *Host) purge(ctx context.Context, rq *formats.Request, ops map[int64]boo
 			return nil
 		}
 		h.noteHook("OnItemsRemoved")
-		if err := h.f.OnItemsRemoved(ctx, tx, ev); err != nil {
+		if err := h.f.OnItemsRemoved(inTx(ctx), tx, ev); err != nil {
 			return err
 		}
 		h.dropEmptied(mt, ev.Items)

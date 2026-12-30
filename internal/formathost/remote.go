@@ -794,7 +794,11 @@ func (a *adapter) InspectFill(ctx context.Context, path string, sp *items.Spoole
 	if a.caps.Fill == nil {
 		return nil, nil
 	}
-	ins, err := a.caps.Fill.InspectFill(ctx, a.remoteContext(), formats.Path{Path: path}, fillSpool{sp})
+	rc := a.remoteContext()
+	if s, ok := a.repo.Remote(); ok {
+		rc.PassesThrough = !s.Cache.StoreArtifacts // the engine fills no artifact of such a remote (R-REPO-044)
+	}
+	ins, err := a.caps.Fill.InspectFill(ctx, rc, formats.Path{Path: path}, fillSpool{sp})
 	if err != nil {
 		return nil, err
 	}

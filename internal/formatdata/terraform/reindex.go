@@ -115,31 +115,45 @@ func archiveAt(p string) (name, ver, file string, ok bool) {
 	return strings.Join(seg[1:4], "/"), seg[4], seg[5], true
 }
 
-// RebuildStep reads the next archives after the checkpoint and writes their rows, all in one transaction.
+// RebuildStep reads the next archives after the checkpoint (reindex_read.go) and writes their rows, all in one transaction.
 func (s *Store) RebuildStep(ctx context.Context, repoID int64, checkpoint string) (RebuildResult, error) {
 	res := RebuildResult{Next: checkpoint}
+	after := q.TerraformArchivesAfterParams{RepoID: repoID, After: checkpoint, RowLimit: reindexBatch}
+	var due []q.TerraformArchivesAfterRow
+	if err := s.read(ctx, nil, func(qs *q.Queries) (err error) {
+		due, err = qs.TerraformArchivesAfter(ctx, after)
+		return err
+	}); err != nil {
+		return res, err
+	}
+	docs := s.moduleDocs(ctx, due, stepBytes)
 	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		res = RebuildResult{Next: checkpoint}
 		qs, err := txQueries(tx)
 		if err != nil {
 			return err
 		}
-		list, err := qs.TerraformArchivesAfter(ctx, q.TerraformArchivesAfterParams{RepoID: repoID, After: checkpoint, RowLimit: reindexBatch})
+		list, err := qs.TerraformArchivesAfter(ctx, after)
 		if err != nil {
 			return err
 		}
 		res.Done = len(list) < reindexBatch
 		touched := map[string]bool{}
 		for _, a := range list {
+			name, outcome, err := s.rebuildOne(ctx, qs, repoID, a, docs)
+			if err != nil {
+				return err
+			}
+			if outcome == unread {
+				res.Done = false
+				break
+			}
 			res.Next = a.Path
 			res.Read++
-			name, outcome, err := s.rebuildOne(ctx, qs, repoID, a)
-			switch {
-			case err != nil:
-				return err
-			case outcome == skipped:
+			switch outcome {
+			case skipped:
 				res.Skipped++
-			case outcome == written:
+			case written:
 				res.Written++
 				touched[name] = true
 			}
@@ -159,10 +173,11 @@ const (
 	unchanged = iota
 	written
 	skipped
+	unread // the step has not read a file of it: the next step begins with it
 )
 
 // rebuildOne writes the rows of one archive and returns its package and what it did.
-func (s *Store) rebuildOne(ctx context.Context, qs *q.Queries, repoID int64, a q.TerraformArchivesAfterRow) (string, int, error) {
+func (s *Store) rebuildOne(ctx context.Context, qs *q.Queries, repoID int64, a q.TerraformArchivesAfterRow, docs readOf[moduledoc.Module]) (string, int, error) {
 	name, ver, file, ok := archiveAt(a.Path)
 	if !ok {
 		return "", skipped, nil
@@ -171,9 +186,9 @@ func (s *Store) rebuildOne(ctx context.Context, qs *q.Queries, repoID int64, a q
 	if err != nil || dead {
 		return "", skipped, err // a deleted number stays withheld, whatever archive is left behind (R-TF-003)
 	}
-	doc, err := s.moduleDoc(ctx, file, a.Sha256, a.Size)
-	if err != nil {
-		return "", unchanged, err
+	doc, ok, err := docs.of(a.Sha256)
+	if err != nil || !ok {
+		return "", unread, err
 	}
 	at := time.Now().UTC()
 	if a.CreatedAt.Valid {

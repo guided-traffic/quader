@@ -32,7 +32,7 @@ var unreadBody = []byte("not a gem")
 func fillAt(t *testing.T, h *formattest.Host, p string, body []byte, held formats.Digests) formats.ItemRef {
 	t.Helper()
 	ctx, at := context.Background(), formats.Path{Path: p}
-	ins, err := remoteAdapter{f: New()}.InspectFill(ctx, formats.RemoteContext{}, at, formattest.Spool(body))
+	ins, err := remoteAdapter{f: New()}.InspectFill(ctx, h.FillContext(), at, formattest.Spool(body))
 	if err != nil {
 		t.Fatalf("inspect %s: %v", p, err)
 	}
@@ -205,5 +205,21 @@ func TestR_GEMS_013_AnUnreadGemGoesByItsRow(t *testing.T) {
 	fillAt(t, h, p, gemtest.Gem(kitSpec(kitKept)), formats.Digests{})
 	if _, _, ok := h.VersionRows(kitGem, kitKept); !ok || len(tw.files) != 1 || tw.files[0].Unread || slices.Equal(tw.files[0].Spec, []byte(rows.NoSpec)) {
 		t.Errorf("after the next fill: a version %t, the rows %+v", ok, tw.files)
+	}
+}
+
+// TestR_ARCH_019_AGemsLineIsTheOneStoredAtItsCommit: a .gem whose info file was replaced between its inspection and its commit is recorded
+// with its line of the new one. In process, one .gem, milliseconds.
+func TestR_ARCH_019_AGemsLineIsTheOneStoredAtItsCommit(t *testing.T) {
+	h := remoteHost(kitRemote(kitKept))
+	tw := h.FormatData(ID).(*twin)
+	tw.storeDocument(h.Ref().ID, names.InfoPath(kitGem), kitInfo(kitKept))
+	line := kitLine(kitKept) + ",ruby:>= 3.0"
+	at := formats.Path{Path: gemtest.Path(kitSpec(kitKept))}
+	formattest.FillAcrossAReplacement(t, h, at, mediaGem, gemtest.Gem(kitSpec(kitKept)), nil, func() {
+		tw.storeDocument(h.Ref().ID, names.InfoPath(kitGem), []byte("---\n"+line+"\n"))
+	})
+	if len(tw.files) != 1 || tw.files[0].Line != line {
+		t.Errorf("the rows %+v, want one with the line %q", tw.files, line)
 	}
 }

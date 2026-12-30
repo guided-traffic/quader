@@ -18568,10 +18568,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-539 questions on [spec/architecture.md](spec/architecture.md).
+540 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 539 questions</summary>
+<summary>Q-ARCH: 540 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19114,6 +19114,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-140650](spec/architecture.md#q-arch-140650--the-advisories-of-the-web-workspaces-packages-are-reported-and-gate-nothing) | The advisories of the web workspace's packages are reported and gate nothing | Decided by the development agent on 2026-12-30 | (a) A report in the job `web` that gates nothing, as for the images Quader does not build ([Q-ARCH-596](spec/architecture.md#q-arch-596--the-images-the-chart-runs-are-scanned-in-a-job-of-their-own-that-reports-and-gates-nothing)). | — |
 | [Q-ARCH-149870](spec/architecture.md#q-arch-149870--a-read-of-stored-content-needs-an-allowed-artifact-decision-on-its-path-or-its-package) | A read of stored content needs an allowed artifact decision on its path or its package | Decided by the development agent on 2026-12-30 | (a). | — |
 | [Q-ARCH-150030](spec/architecture.md#q-arch-150030--the-driver-says-whether-a-functions-error-is-a-lost-connection) | The driver says whether a function's error is a lost connection | Decided by the development agent on 2026-12-30 | (a) Ask the driver whether the connection is closed | — |
+| [Q-ARCH-150040](spec/architecture.md#q-arch-150040--what-a-hook-needs-of-a-stored-document-is-read-before-its-transaction-and-the-documents-digest-compared-in-it) | What a hook needs of a stored document is read before its transaction, and the document's digest compared in it | Decided by the development agent on 2026-12-30 | (a) The inspection reads the document before the transaction; the hook compares its digest, and a replaced document repeats the inspection and the commit | — |
 
 </details>
 
@@ -20534,7 +20535,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-COMPOSER-54](spec/formats/composer.md#q-composer-54--an-archive-is-recorded-only-with-an-entry-that-names-what-its-fill-was-held-to) | An archive is recorded only with an entry that names what its fill was held to | Decided by the development agent on 2026-12-19 (package HELD-FOLLOW) | (a) Record the stored document's entry only where it names the SHA-1 the archive was held to, else `502` and nothing stored; an archive held to nothing takes its address's entry | — |
 | [Q-COMPOSER-55](spec/formats/composer.md#q-composer-55--two-versions-of-one-upstream-archive-have-an-address-each) | Two versions of one upstream archive have an address each | Decided by the development agent on 2026-12-19 (package COMPOSER-SAMEADDR) | (a) The version's segment in the address, `dist/<name>/<version>/<token>.<type>`: the entry's `version` where it is a token, else its hash | — |
 | [Q-COMPOSER-56](spec/formats/composer.md#q-composer-56--what-a-minified-document-expands-to-is-bounded-as-a-whole-and-charged) | What a minified document expands to is bounded as a whole and charged | Decided by the development agent on 2026-12-23 (package SRF-COMPOSER-1) | (a) A running sum with a bound: 1,000,000 members and 64 MiB of text over all entries as expanded, counted before each entry is built and charged as it grows | — |
-| [Q-COMPOSER-57](spec/formats/composer.md#q-composer-57--the-commit-of-an-archive-reads-its-document-without-a-charge) | The commit of an archive reads its document without a charge | Decided by the development agent on 2026-12-23 (package SRF-COMPOSER-1) | (a) No charge in the commit | — |
+| [Q-COMPOSER-57](spec/formats/composer.md#q-composer-57--the-commit-of-an-archive-reads-its-document-without-a-charge) | The commit of an archive reads its document without a charge | Superseded on 2026-12-30 by [Q-ARCH-150040](spec/architecture.md#q-arch-150040--what-a-hook-needs-of-a-stored-document-is-read-before-its-transaction-and-the-documents-digest-compared-in-it) | (a) No charge in the commit | — |
 | [Q-COMPOSER-7450](spec/formats/composer.md#q-composer-7450--a-versions-readme-is-read-once-and-kept-in-its-row) | A version's README is read once and kept in its row | Decided by the development agent on 2026-12-27 | (a). | — |
 | [Q-COMPOSER-7451](spec/formats/composer.md#q-composer-7451--a-remote-marks-an-archive-quaders-reader-refuses-not-one-whose-composerjson-says-something-else) | A remote marks an archive Quader's reader refuses, not one whose `composer.json` says something else | Decided by the development agent on 2026-12-27 | (a). | — |
 | [Q-COMPOSER-15390](spec/formats/composer.md#q-composer-15390--one-table-dates-the-documents-for-every-replica) | One table dates the documents for every replica | Decided by the development agent on 2026-12-28 | (a), as a remote's documents had it. | — |
