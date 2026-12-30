@@ -10544,3 +10544,13 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/repository` | `TestR_ARCH_019_TheRefusalsOfARemoteReadTheClaimsOnce` | under 0.01 s | one claim | none measurable |
 
 No integration case, no client. With 25 formats the same: the decision is the host's.
+
+## 597. What a claim on a Helm remote's kept index adds (SRF-HELMROWS-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/helm` | `TestR_REPO_023_ARemotesKeptIndexFollowsAClaimSetByHand` | under 0.01 s | two rows, in memory | none measurable |
+
+No integration case, no client. With 25 formats the same: one case of one format.

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -327,6 +328,98 @@ func (h readingHost) PathsDecision(ctx context.Context, rq *formats.Request, a f
 		return nil, errDecidedWhileReading
 	}
 	return h.Host.PathsDecision(ctx, rq, a)
+}
+
+// claimingHost is a Host of a remote whose charts named claimed a global claim keeps away, as the claims are at the call.
+type claimingHost struct {
+	formats.Host
+	claimed *string
+}
+
+func (h claimingHost) PathsDecision(ctx context.Context, rq *formats.Request, a formats.Action) (func(paths []string) ([]bool, error), error) {
+	decide, err := h.Host.PathsDecision(ctx, rq, a)
+	if err != nil {
+		return nil, err
+	}
+	name := *h.claimed
+	return func(paths []string) ([]bool, error) {
+		out, err := decide(paths)
+		for i, p := range paths {
+			out[i] = out[i] && New().Classify(formats.Path{Path: p}).Package != name
+		}
+		return out, err
+	}, nil
+}
+
+func (h claimingHost) PathsAllowed(ctx context.Context, rq *formats.Request, a formats.Action, paths []string) ([]bool, error) {
+	decide, err := h.PathsDecision(ctx, rq, a)
+	if err != nil {
+		return nil, err
+	}
+	return decide(paths)
+}
+
+// TestR_REPO_023_ARemotesKeptIndexFollowsAClaimSetByHand: a claim set by hand raises no revision of the remote, and still a chart it covers
+// is gone from the index at the next request and a validator from before it is answered with the new index; unchanged claims keep the 304,
+// and the claim's end brings the chart and the first validator back. The validator of an index without a chart is one of the installation's
+// key, so it tells nobody which chart that is. Unit, two rows.
+func TestR_REPO_023_ARemotesKeptIndexFollowsAClaimSetByHand(t *testing.T) {
+	st := &vstore{listed: map[int64][]rows.IndexRow{}, revs: map[int64]int64{}}
+	o := hostOptions()
+	key := &vresolver{}
+	o.Class, o.RemoteURL, o.Data, o.Remote, o.Resolver = formats.Remote, kitUpstream, st, vfetcher{}, key
+	h := formattest.NewHost(New(), o)
+	st.listed[h.Ref().ID] = []rows.IndexRow{vrowOf("internal", "1.0.0", "c"), vrowOf("public", "1.0.0", "c")}
+	claimed := ""
+	get := func(validator string) *formattest.Response {
+		t.Helper()
+		rq, err := h.NewRequest(t.Context(), http.MethodGet, fileIndex, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if validator != "" {
+			rq.Header.Set("If-None-Match", validator)
+		}
+		rq.Host = claimingHost{Host: h, claimed: &claimed}
+		return h.ServeRequest(rq, false)
+	}
+	lists := func(r *formattest.Response, want ...string) {
+		t.Helper()
+		got, _ := indexVersions(t, r)
+		if names := slices.Sorted(maps.Keys(got)); !slices.Equal(names, want) {
+			t.Errorf("the index lists %q, want %q", names, want)
+		}
+	}
+	first := get("")
+	lists(first, "internal", "public")
+	before := first.Header().Get("ETag")
+	queries := st.queries
+	if r := get(before); r.Code != http.StatusNotModified || st.queries != queries+1 {
+		t.Errorf("unchanged: %d after %d queries, want 304 after the revision's alone", r.Code, st.queries-queries)
+	}
+
+	claimed = "internal"
+	after := get(before)
+	lists(after, "public")
+	if r := get(after.Header().Get("ETag")); r.Code != http.StatusNotModified {
+		t.Errorf("the index without the claimed chart, unchanged: %d, want 304", r.Code)
+	}
+	// The validator of an index that leaves charts out is made with the installation's key; without one the index is kept for no one.
+	for _, other := range []vresolver{{seals: "another key"}, {unsealed: true}} {
+		key.seals, key.unsealed = other.seals, other.unsealed
+		r := get(after.Header().Get("ETag"))
+		lists(r, "public")
+		if again := get(r.Header().Get("ETag")); again.Code != http.StatusNotModified {
+			t.Errorf("under the key %q, unsealed %v, unchanged: %d, want 304", other.seals, other.unsealed, again.Code)
+		}
+	}
+	key.seals, key.unsealed = "", false
+
+	claimed = ""
+	lists(get(after.Header().Get("ETag")), "internal", "public")
+	if r := get(before); r.Code != http.StatusNotModified {
+		t.Errorf("after the claim's end the first validator: %d, want 304", r.Code)
+	}
 }
 
 // TestR_HELM_006_TheIndexOfARemoteWaitsForNoSecondConnection: an index of more charts than one batch prepares its decision before it reads

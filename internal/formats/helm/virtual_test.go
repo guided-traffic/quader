@@ -195,6 +195,9 @@ type vresolver struct {
 	stem    string          // a chart away holds for a typed word alone: the stem of a protected prefix
 	narrow  bool
 	st      *vstore // the claims are refused while it hands over rows: they may be read from the database too
+	// seals is the installation's key of the caller's marks; unsealed is an installation without one.
+	seals    string
+	unsealed bool
 }
 
 func (r *vresolver) Plan(_ context.Context, _ *formats.Request, _ formats.Path, info formats.PathInfo) (*formats.VirtualPlan, error) {
@@ -212,16 +215,18 @@ func (r *vresolver) KeepsAway(_ context.Context, _ *formats.Request, m formats.R
 }
 
 func (r *vresolver) ReadScope(context.Context, *formats.Request, []qname.Repo) (formats.ReadScope, error) {
-	return vscope{narrow: r.narrow}, nil
+	return vscope{r: r}, nil
 }
 
 type vscope struct {
 	formats.NoCompiledRows
-	narrow bool
+	r *vresolver
 }
 
+func (s vscope) Seal(text string) (string, bool) { return s.r.seals + " " + text, !s.r.unsealed }
+
 func (s vscope) Shape(qname.Repo) formats.ReadShape {
-	if s.narrow {
+	if s.r.narrow {
 		return formats.ReadRows
 	}
 	return formats.ReadAll
@@ -431,6 +436,17 @@ func TestR_HELM_017_TheVirtualIndexTakesEachVersionFromTheFirstMember(t *testing
 	if n := st.queries - before; n != 3 {
 		t.Errorf("a revalidation ran %d queries, want one revision per member", n)
 	}
+
+	// The validator tells nobody which charts the claims keep away: it is one of the installation's key, and without a key the index is
+	// kept for no one.
+	for _, other := range []vresolver{{seals: "another key"}, {unsealed: true}} {
+		res.seals, res.unsealed = other.seals, other.unsealed
+		r, err = h.Serve(ctx, http.MethodGet, fileIndex, nil, false, func(rq *http.Request) { rq.Header.Set("If-None-Match", etag) })
+		if err != nil || r.Code != http.StatusOK {
+			t.Fatalf("under the key %q, unsealed %v, the validator of the first: %v %d, want 200", other.seals, other.unsealed, err, r.Code)
+		}
+	}
+	res.seals, res.unsealed = "", false
 
 	// The claim is removed by hand: no revision moves, and the kept rendition is not served.
 	delete(res.away, "helm-remote/acme-app")

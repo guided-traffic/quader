@@ -21,7 +21,7 @@ import (
 //
 //	read scope ─▶ Metadata(index.yaml) ─▶ revision ─▶ key (rules, endpoint) ─▶ If-None-Match? 304 ─▶ rendition? ─▶ else render: PathsDecision ─▶ rows ─▶ rules ─▶ decided by the batch
 func (f *Format) handleRemoteIndex(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	all, err := indexReader(ctx, rq)
+	scope, all, err := indexReader(ctx, rq)
 	if err != nil {
 		return err
 	}
@@ -68,7 +68,7 @@ func (f *Format) handleRemoteIndex(ctx context.Context, rq *formats.Request, w h
 			return row(r)
 		})
 	}
-	return serveIndex(ctx, rq, w, st, key, source, "", all)
+	return serveIndex(ctx, rq, w, st, key, source, "", scope, all)
 }
 
 // handleRemoteFile answers GET and HEAD of a remote's chart archive or provenance file (R-HELM-013), whose read the caller passed: the

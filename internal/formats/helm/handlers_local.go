@@ -52,7 +52,7 @@ func (f *Format) handleIndex(ctx context.Context, rq *formats.Request, w http.Re
 	case formats.Virtual:
 		return f.handleVirtualIndex(ctx, rq, w)
 	}
-	all, err := indexReader(ctx, rq)
+	scope, all, err := indexReader(ctx, rq)
 	if err != nil {
 		return err
 	}
@@ -69,7 +69,7 @@ func (f *Format) handleIndex(ctx context.Context, rq *formats.Request, w http.Re
 	source := func(begin func(rows.Revision) error, row func(*rows.IndexRow) error) error {
 		return st.IndexRows(ctx, rq.RepoRef().ID, begin, row)
 	}
-	return serveIndex(ctx, rq, w, st, key, source, contextPath(links.Repository()), all)
+	return serveIndex(ctx, rq, w, st, key, source, contextPath(links.Repository()), scope, all)
 }
 
 // indexReader decides a caller's read of the index of a local or a remote repository (R-HELM-006, Q-HELM-43): all is true for a caller
@@ -77,26 +77,26 @@ func (f *Format) handleIndex(ctx context.Context, rq *formats.Request, w http.Re
 // grants name charts and no index, so its read is decided on the repository, where any grant of it holds (R-AUTHZ-005), and the
 // rendering lists the charts it reads. A caller who reads no chart gets the refusal the read of the index's path gets (the challenge for
 // the anonymous caller, 404 for another). Every caller's read is decided once without a package: the index draws on every chart, so it
-// belongs to none (R-BAS-081).
-func indexReader(ctx context.Context, rq *formats.Request) (all bool, err error) {
-	scope, err := rq.Host.Resolver().ReadScope(ctx, rq, []qname.Repo{rq.Repo.Name})
+// belongs to none (R-BAS-081). scope is the caller's read scope, which seals what a key says of its reads.
+func indexReader(ctx context.Context, rq *formats.Request) (scope formats.ReadScope, all bool, err error) {
+	scope, err = rq.Host.Resolver().ReadScope(ctx, rq, []qname.Repo{rq.Repo.Name})
 	if err != nil {
-		return false, err
+		return nil, false, err
 	}
 	read := []formats.Action{formats.ActionRead}
 	switch scope.Shape(rq.Repo.Name) {
 	case formats.ReadAll:
 		all = true
 	case formats.ReadRows:
-		return false, rq.Host.Authorize(ctx, rq, formats.Target{Actions: read})
+		return scope, false, rq.Host.Authorize(ctx, rq, formats.Target{Actions: read})
 	}
 	if err := rq.Host.Authorize(ctx, rq, formats.Target{Path: fileIndex, Actions: read}); err != nil {
-		return false, err
+		return nil, false, err
 	}
 	if !all {
-		return false, errs.NotFoundBecause("the caller reads no chart of the repository")
+		return nil, false, errs.NotFoundBecause("the caller reads no chart of the repository")
 	}
-	return true, nil
+	return scope, true, nil
 }
 
 // indexSource reads the rows of an index in one snapshot: begin with their revision, then row for each version, by chart name.
@@ -105,7 +105,7 @@ type indexSource func(begin func(rows.Revision) error, row func(*rows.IndexRow) 
 // serveIndex answers an index from its rendition, or renders it from source (R-HELM-006, R-HELM-013). all says that the caller reads
 // every chart (indexReader): only such a caller's rendering is kept and served from the rendition cache.
 func serveIndex(ctx context.Context, rq *formats.Request, w http.ResponseWriter, st Store, key formats.RenditionKey, source indexSource,
-	ctxPath string, all bool,
+	ctxPath string, scope formats.ReadScope, all bool,
 ) error {
 	if all {
 		rev, err := st.Revision(ctx, key.Repo.ID)
@@ -113,69 +113,78 @@ func serveIndex(ctx context.Context, rq *formats.Request, w http.ResponseWriter,
 			return err
 		}
 		key.RevSeq = formats.RevSeq(rev.Revision)
-		etag := keyETag(key, nil)
-		if ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
-			return notModified(w, etag, rev.ChangedAt)
+		now, known, err := answeredKey(ctx, rq, key, scope)
+		if err != nil {
+			return err
 		}
-		if body, ok := rq.Host.Renditions().Get(key); ok {
-			return writeIndex(w, rq.Method, body, etag, rev.ChangedAt)
+		if known {
+			etag := keyETag(now, nil)
+			if ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
+				return notModified(w, etag, rev.ChangedAt)
+			}
+			if body, ok := rq.Host.Renditions().Get(now); ok {
+				return writeIndex(w, rq.Method, body, etag, rev.ChangedAt)
+			}
 		}
 	}
-	body, rev, newest, err := renderIndex(ctx, rq, source, ctxPath, !all)
+	r, err := renderIndex(ctx, rq, source, ctxPath, !all)
 	if err != nil {
 		return err
 	}
 	if !all {
 		// The revision moves with every chart, the ones this caller may not read included: its validator and its time are what it sees.
-		sum := sha256.Sum256(body)
-		etag := keyETag(key, sum[:])
+		etag := bodyETag(key, r.body)
 		if ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
-			return notModified(w, etag, newest)
+			return notModified(w, etag, r.newest)
 		}
-		return writeIndex(w, rq.Method, body, etag, newest)
+		return writeIndex(w, rq.Method, r.body, etag, r.newest)
 	}
 	// The rows carry the revision they were read at, which may be newer than the query above when a commit raced it: the rendering is
 	// keyed and validated by its own.
-	key.RevSeq = formats.RevSeq(rev.Revision)
-	rq.Host.Renditions().Put(key, body)
-	etag := keyETag(key, nil)
+	key.RevSeq = formats.RevSeq(r.rev.Revision)
+	etag := keep(rq, key, r, scope)
 	if ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
-		return notModified(w, etag, rev.ChangedAt)
+		return notModified(w, etag, r.rev.ChangedAt)
 	}
-	return writeIndex(w, rq.Method, body, etag, rev.ChangedAt)
+	return writeIndex(w, rq.Method, r.body, etag, r.rev.ChangedAt)
+}
+
+// rendering is an index as renderIndex wrote it: its bytes, the revision its rows were read at, the latest upload time of the entries
+// written and the decisions it was made under.
+type rendering struct {
+	body   []byte
+	rev    rows.Revision
+	newest time.Time
+	charts chartAnswers
 }
 
 // renderIndex reads the index's rows in one snapshot and writes the index of those the caller may read: each chart's versions in
-// R-HELM-004's order, a batch of whole charts decided at once. newest is the latest upload time of the entries written; with
-// byEntries the index's `generated` is that time and not the revision's (Q-HELM-44). The decision is prepared before the rows are read
-// (Host.PathsDecision) and then runs in memory, since the read holds a connection.
-func renderIndex(ctx context.Context, rq *formats.Request, source indexSource, ctxPath string, byEntries bool) ([]byte, rows.Revision, time.Time, error) {
+// R-HELM-004's order, a batch of whole charts decided at once. With byEntries the index's `generated` is the latest upload time of the
+// entries written and not the revision's (Q-HELM-44). The decision is prepared before the rows are read (Host.PathsDecision) and then
+// runs in memory, since the read holds a connection.
+func renderIndex(ctx context.Context, rq *formats.Request, source indexSource, ctxPath string, byEntries bool) (*rendering, error) {
 	var (
-		buf    bytes.Buffer
-		rev    rows.Revision
-		iw     *index.Writer
-		batch  []pending
-		newest time.Time
+		buf   bytes.Buffer
+		out   *rendering
+		iw    *index.Writer
+		batch []pending
 	)
 	decide, err := rq.Host.PathsDecision(ctx, rq, formats.ActionRead)
 	if err != nil {
-		return nil, rows.Revision{}, time.Time{}, err
+		return nil, err
 	}
 	flush := func() error {
 		if len(batch) == 0 {
 			return nil
 		}
-		t, err := writeBatch(iw, batch, decide)
-		if t.After(newest) {
-			newest = t
-		}
+		err := out.writeBatch(iw, batch, decide)
 		batch = batch[:0]
 		return err
 	}
 	begin := func(r rows.Revision) error {
 		buf.Reset()
 		batch = batch[:0]
-		rev, newest = r, time.Time{}
+		out = &rendering{rev: r}
 		iw = index.NewWriter(&buf, index.Header{Generated: r.ChangedAt, ContextPath: ctxPath})
 		return nil
 	}
@@ -193,22 +202,23 @@ func renderIndex(ctx context.Context, rq *formats.Request, source indexSource, c
 		return nil
 	}
 	if err := source(begin, row); err != nil {
-		return nil, rows.Revision{}, time.Time{}, err
+		return nil, err
 	}
-	if iw == nil {
+	if out == nil {
 		// A port that found no revision row and called nothing: the empty index.
 		_ = begin(rows.Revision{})
 	}
 	if err := flush(); err != nil {
-		return nil, rows.Revision{}, time.Time{}, err
+		return nil, err
 	}
 	if byEntries {
-		iw.Generated(newest)
+		iw.Generated(out.newest)
 	}
 	if err := iw.Close(); err != nil {
-		return nil, rows.Revision{}, time.Time{}, err
+		return nil, err
 	}
-	return buf.Bytes(), rev, newest, nil
+	out.body = buf.Bytes()
+	return out, nil
 }
 
 // pending is one row of a batch: the entry, and what orders it and decides it.
@@ -235,23 +245,24 @@ func entryOf(r *rows.IndexRow) (pending, error) {
 	return pending{name: r.Name, ver: v, path: ArchivePath(r.Name, r.Display), e: e}, nil
 }
 
-// writeBatch decides with decide the read of a batch's archives (R-AUTHZ-016: the index lists what the caller may read) and writes those allowed,
-// each chart's versions in R-HELM-004's order. newest is the latest upload time of the entries it wrote.
-func writeBatch(iw *index.Writer, batch []pending, decide func(paths []string) ([]bool, error)) (newest time.Time, err error) {
+// writeBatch decides with decide the read of a batch's archives (R-AUTHZ-016: the index lists what the caller may read) and writes those
+// allowed, each chart's versions in R-HELM-004's order.
+func (r *rendering) writeBatch(iw *index.Writer, batch []pending, decide func(paths []string) ([]bool, error)) error {
 	paths := make([]string, len(batch))
 	for i := range batch {
 		paths[i] = batch[i].path
 	}
 	allowed, err := decide(paths)
 	if err != nil {
-		return time.Time{}, err
+		return err
 	}
+	r.charts.note(paths, allowed)
 	kept := make([]*pending, 0, len(batch))
 	for i := range batch {
 		if allowed[i] {
 			kept = append(kept, &batch[i])
-			if batch[i].e.Created.After(newest) {
-				newest = batch[i].e.Created
+			if batch[i].e.Created.After(r.newest) {
+				r.newest = batch[i].e.Created
 			}
 		}
 	}
@@ -266,15 +277,15 @@ func writeBatch(iw *index.Writer, batch []pending, decide func(paths []string) (
 	for _, p := range kept {
 		if p.name != prev {
 			if err := iw.Chart(p.name); err != nil {
-				return time.Time{}, err
+				return err
 			}
 			prev = p.name
 		}
 		if err := iw.Entry(&p.e); err != nil {
-			return time.Time{}, err
+			return err
 		}
 	}
-	return newest, nil
+	return nil
 }
 
 // contextPath is `serverInfo.contextPath` (Q-HELM-8): the path of the repository's address on the host the request came to, without its
@@ -296,13 +307,19 @@ func keyETag(k formats.RenditionKey, body []byte) string {
 	h := sha256.New()
 	for _, s := range []string{
 		strconv.FormatInt(k.Repo.ID, 10), strconv.FormatInt(int64(k.RevSeq), 10), k.Variant, k.Encoding, k.BaseURL, k.Endpoint, k.Exposure,
-		k.Settings, strconv.Itoa(k.RenderVersion),
+		k.ReadSet, k.Settings, strconv.Itoa(k.RenderVersion),
 	} {
 		_, _ = io.WriteString(h, s)
 		_, _ = h.Write([]byte{0})
 	}
 	_, _ = h.Write(body)
 	return `"` + hex.EncodeToString(h.Sum(nil)[:16]) + `"`
+}
+
+// bodyETag is the validator of an index that is kept for no one: of its key and its bytes.
+func bodyETag(k formats.RenditionKey, body []byte) string {
+	sum := sha256.Sum256(body)
+	return keyETag(k, sum[:])
 }
 
 // ifNoneMatch reports whether an If-None-Match header names etag, by the weak comparison RFC 9110 asks of it.

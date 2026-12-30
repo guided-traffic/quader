@@ -206,8 +206,7 @@ func (vi *virtualIndex) serve(ctx context.Context, w http.ResponseWriter) error 
 			if err != nil {
 				return err
 			}
-			if valid {
-				etag := keyETag(key, []byte(text))
+			if etag, sealed := decidedETag(key, text, scope); valid && sealed {
 				if ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
 					return notModified(w, etag, changed)
 				}
@@ -224,15 +223,13 @@ func (vi *virtualIndex) serve(ctx context.Context, w http.ResponseWriter) error 
 	if vi.narrow {
 		changed = vi.newest
 	}
-	var etag string
-	switch {
-	case all:
+	etag := bodyETag(key, body)
+	if all {
 		text := vi.decisionText()
-		rq.Host.Renditions().Put(key, append([]byte(text+"\x00"), body...))
-		etag = keyETag(key, []byte(text))
-	default:
-		sum := sha256.Sum256(body)
-		etag = keyETag(key, sum[:])
+		if sealed, ok := decidedETag(key, text, scope); ok {
+			rq.Host.Renditions().Put(key, append([]byte(text+"\x00"), body...))
+			etag = sealed
+		}
 	}
 	if partial {
 		w.Header().Set("Cache-Status", statusPartial)
@@ -405,6 +402,13 @@ func (vi *virtualIndex) decisionText() string {
 		b.WriteByte('\n')
 	}
 	return b.String()
+}
+
+// decidedETag is the validator of a kept index: of its key and of the decisions text it was rendered under. They name the charts that are
+// kept away, so they are sealed (Q-ARCH-88660). ok is false where the host has no key: such an index is kept for no one.
+func decidedETag(k formats.RenditionKey, text string, scope formats.ReadScope) (etag string, ok bool) {
+	k.ReadSet, ok = scope.Seal("helm claim answers\x00" + text)
+	return keyETag(k, nil), ok
 }
 
 // valid reports whether a kept rendition's decisions are still the answers of the claims, pin rules and patterns: a claim set or removed

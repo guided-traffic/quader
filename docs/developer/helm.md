@@ -127,9 +127,12 @@ flowchart LR
 - **The claims after the rows.** `part` reads a member's rows first and asks for the claims of their charts then: the claims may be read
   from the database, and the rows' transaction holds a connection. A repository's own index has too many rows to keep: `renderIndex`
   prepares its decision first (`Host.PathsDecision`) and decides each batch in memory.
+- **A remote's kept index and the claims** ([claimed.go](../../internal/formats/helm/claimed.go)): one archive path per chart is kept under
+  the key with `@charts`. A hit decides these paths again; the refused ones enter the key and so the `ETag`, sealed by
+  `ReadScope.Seal`, never by a hash of the format's own (Q-HELM-20981, Q-ARCH-88660). Without a key the index is kept for no one.
 - **The claim lines.** A kept rendition starts with one line per decision of `searchguard.KeepsPackage` it made (`<member> <0|1> <name>`), then a NUL,
   then the body. A hit asks the resolver again for each line, in memory; a claim set or dropped by hand, which raises no member's
-  revision, renders anew.
+  revision, renders anew. The `ETag` holds the lines sealed, as above.
 - **A failing member** is left out with its stored versions, the index carries `Cache-Status: quader; detail=partial`, and it is not kept.
 - **A file** is served from the first member whose rows list the version, so it comes from the member whose entry the index took. When no
   member lists it, each remote the caller may fill reads its index once (the engine's freshness applies) and the walk runs again.

@@ -21900,10 +21900,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HELM
 
-51 questions on [spec/formats/helm.md](spec/formats/helm.md).
+52 questions on [spec/formats/helm.md](spec/formats/helm.md).
 
 <details>
-<summary>Q-HELM: 51 questions</summary>
+<summary>Q-HELM: 52 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21958,6 +21958,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HELM-3810](spec/formats/helm.md#q-helm-3810--a-remote-reads-an-index-chart-by-chart-up-to-128-mib) | A remote reads an index chart by chart, up to 128 MiB | Decided by the development agent on 2026-12-25 | (a) Cut the index at its charts, parse about 1 MiB of charts at a time, prove each cut with a marker key | — |
 | [Q-HELM-11660](spec/formats/helm.md#q-helm-11660--an-image-of-a-chart-leads-to-the-version-held-here) | An image of a chart leads to the version held here | Decided by the development agent on 2026-12-28 | (a) Each reference resolved to the repository it points at: an address of this installation, or a remote of the reference's registry | [ADR-938](#adr-938--a-format-reads-the-texts-other-formats-documents-name-its-artifacts-by) |
 | [Q-HELM-20980](spec/formats/helm.md#q-helm-20980--an-index-prepares-its-read-decision-before-it-reads-its-rows) | An index prepares its read decision before it reads its rows | Decided by the development agent on 2026-12-30 | (a) What the decision needs is read first, and each batch is decided in memory | — |
+| [Q-HELM-20981](spec/formats/helm.md#q-helm-20981--a-remotes-kept-index-is-served-by-the-charts-its-reader-may-read-now) | A remote's kept index is served by the charts its reader may read now | Decided by the development agent on 2026-12-30 | (a) The names of the index's charts are kept beside it, decided again at a request, and the refused ones are part of the key and the `ETag` | — |
 
 </details>
 

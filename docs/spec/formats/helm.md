@@ -594,6 +594,8 @@ sequenceDiagram
   stored (R-REPO-029). A stored archive is served as stored, and its entry states the stored archive's digest. A caller whose grants name
   charts reads it as a local index (Q-HELM-43) and brings the upstream's index up to date when it may fill the remote anywhere
   (`formats.Request.WithRepositoryFill`, [H-4183](ansible.md#h-4183--a-caller-with-read-of-some-names-and-deploy-of-others-fills-a-frozen-ansible-or-helm-remotes-repository-wide-documents)); a caller who reads every chart is decided at the index's path.
+- **A claim takes effect at the next request** (R-REPO-023, Q-HELM-20981): a chart a global claim covers leaves the index and its validator
+  changes, though the claim raises no revision of the remote; it returns when the claim ends.
 - **Periods**: the index is fresh for `cache.metadataTtlSeconds` (`600`, Q-HELM-16) and revalidated with its `ETag` after it; an archive
   or `.prov` the index does not name is remembered `1800` s. An archive and a `.prov` never change.
 - **A provenance file** is fetched when a client asks for it (`--verify`) and stored beside its archive; Quader fetches none in the
@@ -1945,6 +1947,24 @@ the filter asks for the claims, which are read from the database where the repli
 
 **Choice:** (a). `PathsAllowed` is `PathsDecision` and one use of it, so there is one decision. **Applied in the spec:** R-HELM-006,
 R-ARCH-008.
+
+### Q-HELM-20981 · A remote's kept index is served by the charts its reader may read now
+
+Status: **Decided by the development agent on 2026-12-30** (package SRF-HELMROWS-1) — selected from the options below; it stands until the
+owner objects. **Built:** [claimed.go](../../../internal/formats/helm/claimed.go).
+
+Context: a remote's rendition was keyed by the revision of its rows. A claim set by hand raises no revision, so a chart it covers stayed in
+the kept index, and a `304` confirmed it, until the upstream's index changed. Its files were refused at once.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The names of the index's charts are kept beside it, decided again at a request, and the refused ones are part of the key and the `ETag` (chosen) | A validator changes only for an index that changed; a `304` needs no body, also where the index is too large to be kept | One decision per chart on every request, a `304` included: up to 100,000 at the bound of an upstream's index; not measured. A replica renders once per revision before its first `304` |
+| (b) A digest of all Helm claims in the key | One small query | Every claim, also one no chart of the remote falls under, changes the validator, and each client loads the whole index again |
+| (c) The claim lines of the virtual index (Q-HELM-35) | One way for both | An index too large to be kept has no lines, so its `304` costs a rendering each time |
+
+**Choice:** (a). The refused names enter the key sealed with the installation's key
+([Q-ARCH-88660](../architecture.md#q-arch-88660--the-fingerprint-of-a-read-set-is-made-with-a-key-of-the-installation)), as do the claim
+answers a virtual index is validated by, so an `ETag` tells nobody which chart is missing. **Applied in the spec:** R-HELM-013.
 
 ## What this does not cover
 
