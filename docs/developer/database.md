@@ -603,6 +603,12 @@ Rules that hold for them:
   `meta.StageAudit` for the rows of the audit events alone (Q-BAS-52670); `Before` is `meta.StageWork`. A check never runs while the transaction holds a row another publish waits for
   ([Q-REPO-624](../spec/repositories-and-proxy.md#q-repo-624--the-first-publishes-into-one-repository-share-their-checks-and-raise-the-claims-version-last)).
   A step that finds a decision of the body overtaken returns `meta.ErrConcurrentChange`; `meta.InTx` runs the transaction again.
+- **Package rows before a shared row of the body.** Helm's revision, CRAN's directory revisions and RPM's roots are taken in the body, after
+  the package's row. A copy, a move, a restore and a person's permanent removal of several packages take all their package rows before the
+  first unit, by repository id and name (`inPackageOrder` of [lock_packages.go](../../internal/items/lock_packages.go),
+  [Q-STOR-60750](../spec/storage.md#q-stor-60750--an-act-of-several-packages-takes-all-their-package-rows-before-its-first-unit));
+  a deletion and a move's source have taken them in the check of package ownership (`CheckRemoval`). In a remote repository the rows of the
+  files come first, as in a fill.
   The step of every first publish takes the configuration lock `(4, 5)` shared, the repository locks (category 5) of its repository
   and of the virtual repositories above it shared (those of the format above a member it writes an auto claim into exclusively,
   `lockFirstPublish`), the lock of its repository's settings shared and its row `FOR KEY SHARE` (`holdSettings`), and

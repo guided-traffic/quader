@@ -77,7 +77,8 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 		return err
 	}
 	name, ver := e.TargetPackage, e.TargetVersion
-	// The package row lock first and the revision row last, in every hook: no two transactions wait on each other in a circle.
+	// The package rows of an act of several charts are held already (LockPackages); the revision row comes after them. Two moves in
+	// opposite directions between the same two repositories are ended by the database and run again (R-ARCH-019).
 	pkg, _, err := e.Packages.EnsureLocked(ctx, e.Target, name, name)
 	if err != nil {
 		return err

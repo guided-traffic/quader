@@ -119,7 +119,10 @@ func (f *Format) packagesOf(items []formats.RemovedItem) map[string][]formats.Re
 	return out
 }
 
-var _ formats.RemovalLocker = (*Format)(nil)
+var (
+	_ formats.RemovalLocker  = (*Format)(nil)
+	_ formats.PackagesLocker = (*Format)(nil)
+)
 
 // LockRemoval takes the package rows of the names whose files a removal takes, in name order, before the item store deletes the rows
 // of the files: an upload writes its file and then takes the name's package row in OnCommit, so a removal that deleted rows first and
@@ -130,13 +133,33 @@ func (f *Format) LockRemoval(ctx context.Context, _ formats.Tx, w formats.Packag
 	if repo.Class == formats.Virtual {
 		return nil
 	}
+	return lockNames(ctx, w, repo, f.namesAt(paths))
+}
+
+// LockPackages implements formats.PackagesLocker (R-RPM-013): a restore of several packages holds the package rows of all of them, in name
+// order, before its first hook marks a root changed. An act of one package has no order to keep. A remote is left out: a fill asks for the
+// package row while it holds the item's, so there the item rows come first.
+func (f *Format) LockPackages(ctx context.Context, _ formats.Tx, w formats.PackageWriter, repo formats.RepoRef, paths []string) error {
+	names := f.namesAt(paths)
+	if repo.Class != formats.Local || len(names) < 2 {
+		return nil
+	}
+	return lockNames(ctx, w, repo, names)
+}
+
+// namesAt are the packages the names of the files at paths say, in name order (Q-RPM-42).
+func (f *Format) namesAt(paths []string) []string {
 	names := map[string]bool{}
 	for _, p := range paths {
 		if n := f.Classify(formats.Path{Path: p}).Package; n != "" {
 			names[n] = true
 		}
 	}
-	for _, n := range sortedNames(names) {
+	return sortedNames(names)
+}
+
+func lockNames(ctx context.Context, w formats.PackageWriter, repo formats.RepoRef, names []string) error {
+	for _, n := range names {
 		if _, _, err := w.EnsureLocked(ctx, repo, n, n); err != nil {
 			return err
 		}

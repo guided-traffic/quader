@@ -718,7 +718,7 @@ type unitRefusal struct {
 func (u *unitRefusal) Error() string { return u.code + ": " + u.path }
 
 // Copy runs the units of spec in one transaction, each in a savepoint (Q-STOR-742): a refused unit leaves nothing and is reported
-// per item; dryRun rolls everything back.
+// per item; dryRun rolls everything back. The package rows of all units come first ([Store.inPackageOrder]).
 func (s *Store) Copy(ctx context.Context, spec CopySpec) (CopyResult, error) {
 	var res CopyResult
 	err := s.run.InTx(ctx, func(tx meta.Tx) error {
@@ -732,19 +732,8 @@ func (s *Store) Copy(ctx context.Context, spec CopySpec) (CopyResult, error) {
 				return err
 			}
 		}
-		noted := map[string]bool{}
-		for _, u := range spec.Units {
-			out, err := s.copyUnit(ctx, tx, qs, spec, u, noted)
-			if err != nil {
-				return err
-			}
-			if v, ok := VersionResult(u, out, spec.Move); ok {
-				out.Versions = []CopyVersionResult{v}
-			}
-			res.Add(out)
-			if out.Stopped {
-				break
-			}
+		if err := s.inPackageOrder(ctx, tx, copyPaths(spec), func() error { return s.copyUnits(ctx, tx, qs, spec, &res) }); err != nil {
+			return err
 		}
 		if spec.DryRun {
 			return errDryRun
@@ -761,6 +750,25 @@ func (s *Store) Copy(ctx context.Context, spec CopySpec) (CopyResult, error) {
 		s.touch(spec.To.ID)
 	}
 	return res, nil
+}
+
+// copyUnits runs the units of spec, each in its savepoint, and adds what they did to res; StopOnError ends them at the first refused one.
+func (s *Store) copyUnits(ctx context.Context, tx meta.Tx, qs *q.Queries, spec CopySpec, res *CopyResult) error {
+	noted := map[string]bool{}
+	for _, u := range spec.Units {
+		out, err := s.copyUnit(ctx, tx, qs, spec, u, noted)
+		if err != nil {
+			return err
+		}
+		if v, ok := VersionResult(u, out, spec.Move); ok {
+			out.Versions = []CopyVersionResult{v}
+		}
+		res.Add(out)
+		if out.Stopped {
+			break
+		}
+	}
+	return nil
 }
 
 // copyUnit runs one unit in its savepoint. noted are the packages whose repository.remote_package_shadowed a released unit recorded.

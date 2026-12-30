@@ -120,8 +120,8 @@ descriptor; `GET /api/v1/formats` returns it:
 | Bastion facts | error shape `npm` (`{"error": "<detail>"}`); no route read with a body | R-HELM-023 |
 | `DataPort`, `NotifyAreas` | the format's store; `metadata_changed` | the side tables; a remote's index replaced |
 
-- The format implements, of R-ARCH-008's tables, `ItemsRestorer`, `RawDeployer`, `ScreenPublisher`, `Deprecator`, `VersionLiner` and
-  `DependencyRanges`, and no `RemovalLocker` (Q-HELM-29); on its remote adapter `Catalogue`, `VersionProber`, `MirrorLister`,
+- The format implements, of R-ARCH-008's tables, `ItemsRestorer`, `PackagesLocker`, `RawDeployer`, `ScreenPublisher`, `Deprecator`,
+  `VersionLiner` and `DependencyRanges`, and no `RemovalLocker` (Q-HELM-29); on its remote adapter `Catalogue`, `VersionProber`, `MirrorLister`,
   `ProbeHinter`, `NameServer` and `DocumentNamedArtifacts` in the form HELM-P1 gives it ([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-570). It
   implements no `VulnerabilityAdapter` (R-HELM-022) and no `Yanker`: Helm has no yank.
 - **Two flavors of Helm charts, two formats.** A chart pushed with `helm push` to an `oci://` address is an OCI artifact of the format
@@ -506,6 +506,10 @@ R-HELM-012).
 
   A **move** is the copy and the source's permanent removal: the source keeps the version's tombstone, which takes back only the same
   archive (R-HELM-010).
+- **Several charts at once.** A copy, a move, a restore or a removal of several charts holds all their package rows before it raises the
+  first revision (`PackagesLocker`, [storage.md](../storage.md#q-stor-60750--an-act-of-several-packages-takes-all-their-package-rows-before-its-first-unit) Q-STOR-60750).
+  Two moves in opposite directions between the same two repositories are ended by the database and run again (R-ARCH-019). A remote is
+  left out: its fill holds a file's row when it asks for the package row.
 
 Acceptance criteria:
 
@@ -513,6 +517,8 @@ Acceptance criteria:
   the index; the restore lists the version again.
 - Integration (`helmlocal`): a signed, deprecated version copied into a second local repository is listed there with the source's digest
   and `deprecated: true`, its `.prov` byte for byte; a moved version leaves the source a tombstone that refuses other bytes.
+- Integration (`helmlocal`): a copy, a restore and a permanent removal of two charts hold both package rows before the first chart;
+  a copy leaves no package of a refused version.
 - Integration (`helmremote`): a chart a remote holds without its `.prov` is copied into a local repository with the `.prov`, which the
   upstream is asked for once; a second copy is `unchanged`; an unsigned chart, whose `.prov` the upstream answers 404, is copied alone.
 - Unit (`helm`): a chart copied out of a remote states its own `Chart.yaml`, not the upstream's entry, in both indexes, and keeps the
@@ -1402,7 +1408,8 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 The plan listed `RemovalLocker` for HELM-3. Every hook of the format takes the package row first and the repository's revision row last;
 a removal deletes item rows and then takes the package row in `OnItemsRemoved`. An upload of an archive or a `.prov` inserts a new item
 row, which no removal waits on, and then takes the package row, so no two transactions wait on each other in a circle; a `.prov` whose
-version a removal took meanwhile reads the version's row after the lock and is refused.
+version a removal took meanwhile reads the version's row after the lock and is refused. An act of several charts takes their package rows
+first (`PackagesLocker`, R-HELM-012); a removal of one still needs no locker.
 
 | Option | For | Against |
 |---|---|---|

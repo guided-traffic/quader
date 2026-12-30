@@ -156,6 +156,23 @@ type RemovalLocker interface {
 	LockRemoval(ctx context.Context, tx meta.Tx, repo RepoRef, paths []string) error
 }
 
+// PackagesLocker is an optional interface of Hooks (formats.PackagesLocker, storage.md R-STOR-019): LockPackages runs once per repository
+// in the transaction of a copy, a move, a restore or a permanent removal from the trash can, before the first unit, with the paths of the
+// whole act in that repository, so that a format takes all their package rows before its hooks take a row of the whole repository. settle,
+// which the act calls after its last unit, removes the package rows the call made and no version uses; nil for none. internal/formathost
+// implements it.
+type PackagesLocker interface {
+	LockPackages(ctx context.Context, tx meta.Tx, repo RepoRef, paths []string) (settle func(context.Context) error, err error)
+}
+
+// LockPackagesOf hands LockPackages through a wrapper of [Hooks]: the wrapped hooks' answer, or nothing when they do not implement it.
+func LockPackagesOf(ctx context.Context, inner Hooks, tx meta.Tx, repo RepoRef, paths []string) (func(context.Context) error, error) {
+	if l, ok := inner.(PackagesLocker); ok {
+		return l.LockPackages(ctx, tx, repo, paths)
+	}
+	return nil, nil
+}
+
 // Linker is an optional interface of Hooks for a format whose files name each other by digest (formats.ItemLinker, Q-ARCH-1533): the
 // replay of the journal brings a file back with every file it names, and links a pointer again. internal/formathost implements it.
 type Linker interface {

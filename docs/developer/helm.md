@@ -36,8 +36,8 @@ by the revision of its own rows.
 
 The checks run twice: before the commit, outside any transaction, so a refusal costs no lock; and in `OnCommit` after the repository's
 row of `helm_index_revisions` is locked by raising it, so two uploads of one version, or of two spellings of one name, cannot both pass.
-Every hook takes the package row lock first and the revision row last, so no two transactions wait on each other
-in a circle.
+Every hook takes the package row lock first and the revision row last. An act of several charts holds all their package rows before its
+first hook (`LockPackages`, R-HELM-012).
 
 ## The remote
 
@@ -163,7 +163,7 @@ same blocks for both, with **Images** and **Provenance** for Helm.
 | [upload_prov.go](../../internal/formats/helm/upload_prov.go) | A provenance file: `POST api/prov`, the `PUT` of a `.prov` (decided on its path before the body, Q-HELM-80), the check against the archive, `commitProv` (R-HELM-023) |
 | [signatures.go](../../internal/formats/helm/signatures.go) | The declaration, `Detect` of a `.prov` (subject the archive, content the cleartext), `Gate`, `AttestationSubjects` (R-SIG-002, R-SIG-044, R-SIG-063) |
 | [chartarchive/provenance.go](../../internal/formats/chartarchive/provenance.go) | `ParseProvenance`, in the leaf the format `oci` shares: a provenance file as Helm reads it, the cleartext, the chart's name and version, the archive's digest under `files` |
-| [hooks.go](../../internal/formats/helm/hooks.go) | `OnCommit`, `OnItemsRemoved` (with the `.prov`'s cascade), `OnItemsRestored`: the version, its row and the repository's revision in the transaction of the item |
+| [hooks.go](../../internal/formats/helm/hooks.go) | `OnCommit`, `OnItemsRemoved` (with the `.prov`'s cascade), `OnItemsRestored`: the version, its row and the repository's revision in the transaction of the item; `LockPackages`, the package rows of an act of several charts first |
 | [copy.go](../../internal/formats/helm/copy.go) | `OnItemsCopied` (R-HELM-012, Q-HELM-38): a copied version refused where the remote's fill could not read the archive as an upload does (`checkCopiedChart`, Q-HELM-901), then decided as an upload of its archive under the target's revision row, its `helm_versions` row copied by `HelmCopyVersion`, the `.prov` read through the port (`StoredProvenance`), held to the archive as an upload's (`checkCopiedProv`, Q-HELM-900) and linked; the same archive again takes a missing `.prov` (Q-HELM-39) |
 | [errors.go](../../internal/formats/helm/errors.go) | ChartMuseum's `{"error": …}` with the Basic challenge (Q-HELM-22) |
 | [store.go](../../internal/formats/helm/store.go), [rows/rows.go](../../internal/formats/helm/rows/rows.go) | The data port and its row types |

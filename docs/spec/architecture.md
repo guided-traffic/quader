@@ -2758,6 +2758,15 @@ type RemovalLocker interface {
 	LockRemoval(ctx context.Context, tx Tx, w PackageWriter, repo RepoRef, paths []string) error
 }
 
+// PackagesLocker is the optional hook of a format whose writers take a row every publish into the repository or a part of it writes after
+// a package row: LockPackages takes the package rows of an act of several packages (a copy, a move, a restore, a permanent removal from
+// the trash can) in name order, once per repository and before the first unit. It decides nothing, takes nothing where the paths name one
+// package, and leaves out a repository whose fill asks for the package row while it holds an item's; a row it makes that no version uses
+// is removed before the commit (storage.md R-STOR-019, Q-STOR-60750).
+type PackagesLocker interface {
+	LockPackages(ctx context.Context, tx Tx, w PackageWriter, repo RepoRef, paths []string) error
+}
+
 // ItemsCopier is the optional copy hook of a format with package names: it writes the target's rows of each copied unit from the
 // source's rows in the copy's transaction, deciding as its publish decides (storage.md R-STOR-019, Q-STOR-741, ADR-480). A format
 // with package names and the class local without it declares Descriptor.NoCopy. Before it runs the host refuses a unit out of a remote with
@@ -2859,6 +2868,7 @@ type Capabilities struct {
 	ItemsRestorer ItemsRestorer // nil for a format without a restore hook
 	ItemLinker    ItemLinker    // nil for a format whose files do not name each other by digest (Q-ARCH-1533)
 	RemovalLocker RemovalLocker // nil for a format without one (ADR-168)
+	PackagesLocker PackagesLocker // nil for a format whose writers take no row of the whole repository after a package row (Q-STOR-60750)
 	ItemsCopier   ItemsCopier   // nil for a format that takes no copy (Descriptor.NoCopy, ADR-480)
 	VersionCopier VersionCopier // nil for a format whose version is the items of its row (ADR-480)
 	MoveKeeper    MoveKeeper    // nil for a format whose versions share no item (ADR-506)
@@ -4121,7 +4131,7 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`, `RemoteCapabilities`); the core never asks the format value (the architecture
-test allows that assertion in `CapabilitiesOf` alone). Today there are 83: 43 on the format and 40 on its remote adapter, the
+test allows that assertion in `CapabilitiesOf` alone). Today there are 84: 44 on the format and 40 on its remote adapter, the
 fields of `Capabilities` and of `RemoteCaps` (`Capabilities.Remote`). Register derives a catalog fact from eleven of them (the
 `Entry` field named in the row). `TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` holds the two
 tables and the three numbers to `CapabilitiesOf`.
@@ -4131,6 +4141,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `ItemsRestorer` | `ItemsRestorer` | the format's own state of items restored from the trash, in the restoring transaction | R-STOR-022, Q-ARCH-256 |
 | `ItemLinker` | `ItemLinker` | the files that name each other by digest (an OCI or Ollama tag, its manifest, its layers), so the journal names one file per push and a replay finds the rest | R-HA-054, [Q-ARCH-1533](#q-arch-1533--the-journal-names-what-a-push-was-about-and-the-replay-asks-the-format-for-the-rest) |
 | `RemovalLocker` | `RemovalLocker` | the locks the format's writers take first (a package row), taken before a removal deletes item rows | [ADR-168](../decisions.md#adr-168--the-oci-data-port-reads-and-removes-for-the-deletion-the-sweep-and-the-replay) |
+| `PackagesLocker` | `PackagesLocker` | the package rows of an act of several packages, taken before its first unit, for a format whose writers take a row of the whole repository after them | R-STOR-019, [Q-STOR-60750](storage.md#q-stor-60750--an-act-of-several-packages-takes-all-their-package-rows-before-its-first-unit) |
 | `ItemsCopier` | `ItemsCopier` | the target's rows of a copied version, written from the source's in the copy's transaction and decided as a publish; without it a format with package names declares `Descriptor.NoCopy` | R-STOR-019, Q-STOR-741, ADR-480 |
 | `VersionCopier` | `VersionCopier` | the closure of a version a copy takes (an OCI tag with its manifests and blobs, a PyPI release with its companions) and each item's target path; a rename only with `Descriptor.CopyRenames`; the path the copy names and its target, for a format that copies parts of a version (Conan's revisions) | R-STOR-119, Q-STOR-740, ADR-480, Q-STOR-771, Q-ARCH-1403 |
 | `MoveKeeper` | `MoveKeeper` | the closure items a move leaves in the source because a version there still names them (OCI's and Ollama's shared layers and manifests) | R-STOR-019, Q-STOR-778, [ADR-506](../decisions.md#adr-506--a-move-leaves-in-the-source-what-a-kept-version-names) |

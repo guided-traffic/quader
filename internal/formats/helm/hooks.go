@@ -19,7 +19,10 @@ type upload struct {
 	shadowSkipped bool
 }
 
-var _ formats.ItemsRestorer = (*Format)(nil)
+var (
+	_ formats.ItemsRestorer  = (*Format)(nil)
+	_ formats.PackagesLocker = (*Format)(nil)
+)
 
 // OnCommit runs in the transaction that wrote an item (R-HELM-006, R-HELM-009, R-HELM-010). The archive of an upload takes the package
 // row lock and then the repository's revision row, raising the revision, so that the checks after it run alone among the repository's
@@ -148,6 +151,31 @@ func archivesOf(items []formats.RemovedItem) map[string][]removedArchive {
 		}
 	}
 	return out
+}
+
+// LockPackages implements formats.PackagesLocker (R-HELM-012): an act of several charts holds the package rows of all of them, in name
+// order, before its first hook raises the repository's revision. An act of one chart has no order to keep. A remote is left out: a fill
+// asks for the package row while it holds the item's, so there the item rows come first.
+func (f *Format) LockPackages(ctx context.Context, _ formats.Tx, w formats.PackageWriter, repo formats.RepoRef, paths []string) error {
+	if repo.Class != formats.Local {
+		return nil
+	}
+	var names []string
+	for _, p := range paths {
+		if a, ok := archiveOf(p); ok {
+			names = append(names, a.name)
+		}
+	}
+	slices.Sort(names)
+	if names = slices.Compact(names); len(names) < 2 {
+		return nil
+	}
+	for _, n := range names {
+		if _, _, err := w.EnsureLocked(ctx, repo, n, n); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // OnItemsRemoved runs in the transaction that removed archives of a local repository (R-HELM-010, R-HELM-012): the delete of an archive,

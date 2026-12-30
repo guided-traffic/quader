@@ -60,7 +60,8 @@ flowchart TB
   ck --> wr["linkVersion, SetProperties, PutFile,<br/>package.published with copiedFrom"]
 ```
 
-A move is a copy into the target and the source's removal with the reason `move`. A trashed file blocks its version's upload and copy
+A copy, a move, a restore and a permanent removal of several packages take all their package rows first, in name order (`LockPackages`,
+R-CRAN-014). A move is a copy into the target and the source's removal with the reason `move`. A trashed file blocks its version's upload and copy
 until it is restored or deleted for good (R-CRAN-012); a version goes with its last live file (Q-CRAN-64).
 
 ## What screens and scanners know
@@ -261,7 +262,7 @@ flowchart LR
 | [paths.go](../../internal/formats/cran/paths.go) | the grammar of R-CRAN-002: `parsePath` gives a file, an index, `Meta/archive.rds`, an archived file or a nested path; `contribDir` |
 | [routes.go](../../internal/formats/cran/routes.go) | the routes, `Match`, `Classify`; the file's `GET` from the store |
 | [index.go](../../internal/formats/cran/index.go) | `handleIndex` and `serveList`; `list.serve`, the one answer of a local's and a remote's list: the rendition's key, `ETag`, `304`, `Cache-Control`; a list made for one request is named by its bytes and states no time (Q-EP-34700) |
-| [delete.go](../../internal/formats/cran/delete.go) | `LockRemoval`, `OnItemsRemoved` (rows, the version settled, revisions) and `OnItemsRestored` |
+| [delete.go](../../internal/formats/cran/delete.go) | `LockRemoval`, `LockPackages`, `OnItemsRemoved` (rows, the version settled, revisions) and `OnItemsRestored` |
 | [copy.go](../../internal/formats/cran/copy.go) | `OnItemsCopied`: a version copied or moved into a local, each file decided as its upload (Q-CRAN-63) |
 | [screen.go](../../internal/formats/cran/screen.go) | `ScreenPublish`: the screen's upload goes below `/files/` |
 | [render.go](../../internal/formats/cran/render.go) | `renderIndex`: the newest file per name, an entry's fields as `write_PACKAGES` writes them, the three forms |

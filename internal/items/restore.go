@@ -267,7 +267,7 @@ func (r *RestoreResult) Add(o RestoreResult) {
 
 // Restore brings the units of spec back where they were (R-STOR-023, Q-STOR-747), in one transaction, each in a savepoint: a unit whose
 // version was published again, whose path a live item holds without overwrite, or whose format's restore hook refuses, is skipped whole
-// with the code and stays in the trash can.
+// with the code and stays in the trash can. The package rows of all units come first ([Store.inPackageOrder]).
 func (s *Store) Restore(ctx context.Context, spec RestoreSpec) (RestoreResult, error) {
 	var res RestoreResult
 	touched := map[int64]bool{}
@@ -282,32 +282,7 @@ func (s *Store) Restore(ctx context.Context, spec RestoreSpec) (RestoreResult, e
 				return err
 			}
 		}
-		noted := map[string]bool{}
-		for _, u := range spec.Units {
-			var n int
-			var held []CopyMessage
-			refusal, err := inUnit(ctx, tx, unitSavepoint{qs}, func() error {
-				var err error
-				n, held, err = s.restoreUnit(ctx, tx, qs, spec, u, noted)
-				return err
-			})
-			switch {
-			case err != nil:
-				return err
-			case refusal != nil:
-				res.Skipped += len(u.Files)
-				res.Messages = append(res.Messages, skippedUnit(u, refusal)...)
-			default:
-				res.Restored += n
-				res.Skipped += len(held)
-				res.Messages = append(res.Messages, held...)
-				touched[u.Repo.ID] = true
-				if sh := spec.Shadow[u.Key]; len(sh.Shadowed) > 0 {
-					noted[u.Repo.Name.String()+"/"+sh.Package] = true
-				}
-			}
-		}
-		return nil
+		return s.inPackageOrder(ctx, tx, trashPaths(spec.Units), func() error { return s.restoreUnits(ctx, tx, qs, spec, &res, touched) })
 	})
 	if err != nil {
 		return RestoreResult{}, err
@@ -316,6 +291,37 @@ func (s *Store) Restore(ctx context.Context, spec RestoreSpec) (RestoreResult, e
 		s.touch(id)
 	}
 	return res, nil
+}
+
+// restoreUnits runs the units of spec, each in its savepoint, and adds what they did to res; touched are the repositories a unit came
+// back to.
+func (s *Store) restoreUnits(ctx context.Context, tx meta.Tx, qs *q.Queries, spec RestoreSpec, res *RestoreResult, touched map[int64]bool) error {
+	noted := map[string]bool{}
+	for _, u := range spec.Units {
+		var n int
+		var held []CopyMessage
+		refusal, err := inUnit(ctx, tx, unitSavepoint{qs}, func() error {
+			var err error
+			n, held, err = s.restoreUnit(ctx, tx, qs, spec, u, noted)
+			return err
+		})
+		switch {
+		case err != nil:
+			return err
+		case refusal != nil:
+			res.Skipped += len(u.Files)
+			res.Messages = append(res.Messages, skippedUnit(u, refusal)...)
+		default:
+			res.Restored += n
+			res.Skipped += len(held)
+			res.Messages = append(res.Messages, held...)
+			touched[u.Repo.ID] = true
+			if sh := spec.Shadow[u.Key]; len(sh.Shadowed) > 0 {
+				noted[u.Repo.Name.String()+"/"+sh.Package] = true
+			}
+		}
+	}
+	return nil
 }
 
 // skippedUnit reports a skipped unit: the file the refusal concerns with its code and text, every other file with the same code.
@@ -580,7 +586,8 @@ type PurgeSpec struct {
 
 // PurgeTrash removes the units for good (R-STOR-023), in transactions of at most storage.delete.batch_size files, each with the reason
 // "purge" for the storage hooks and the whole deletion as their scope, as the expiry's purge does (Q-STOR-760); the tombstones stay. The
-// audit records artifact.purged per file. It returns the files removed.
+// audit records artifact.purged per file. The package rows of a transaction's units come first ([Store.inPackageOrder]). It returns the
+// files removed.
 func (s *Store) PurgeTrash(ctx context.Context, spec PurgeSpec) (int, error) {
 	purged := 0
 	batch := s.BatchSize()
@@ -598,14 +605,16 @@ func (s *Store) PurgeTrash(ctx context.Context, spec PurgeSpec) (int, error) {
 			if err != nil {
 				return err
 			}
-			for _, u := range part {
-				k, err := s.purgeUnit(ctx, tx, qs, spec, u)
-				if err != nil {
-					return err
+			return s.inPackageOrder(ctx, tx, trashPaths(part), func() error {
+				for _, u := range part {
+					k, err := s.purgeUnit(ctx, tx, qs, spec, u)
+					if err != nil {
+						return err
+					}
+					got += k
 				}
-				got += k
-			}
-			return nil
+				return nil
+			})
 		})
 		if err != nil {
 			return purged, err

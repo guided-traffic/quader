@@ -669,6 +669,9 @@ rebuild, `TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot`.
   depth it lies in the new root; where the whole version was published again, the platform
   skips the files before that with `version_republished` (R-STOR-023). A refused package stays in the trash can, and the restore's answer
   names it with its code. The replay of a restore after a backup's repeats what the source took and refuses nothing for its size.
+- A restore of several packages holds all their package rows before it marks the first root (`PackagesLocker`,
+  [storage.md](../storage.md#q-stor-60750--an-act-of-several-packages-takes-all-their-package-rows-before-its-first-unit) Q-STOR-60750). A remote is
+  left out: its fill holds a file's row when it asks for the package row.
 
 Acceptance criteria:
 

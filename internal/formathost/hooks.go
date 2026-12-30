@@ -418,6 +418,47 @@ func (h *Hooks) LockRemoval(ctx context.Context, tx meta.Tx, repo items.RepoRef,
 	return l.LockRemoval(ctx, tx, w, refOf(repo), paths)
 }
 
+var _ items.PackagesLocker = (*Hooks)(nil)
+
+// LockPackages implements [items.PackagesLocker]: the format takes the package rows of an act of several packages, and settle removes those
+// it made that hold no version once the act is done (storage.md R-STOR-019).
+func (h *Hooks) LockPackages(ctx context.Context, tx meta.Tx, repo items.RepoRef, paths []string) (func(context.Context) error, error) {
+	f, ok := h.d.lookup(repo.Format)
+	if !ok {
+		return nil, nil
+	}
+	l := formats.CapabilitiesOf(f).PackagesLocker
+	if l == nil {
+		return nil, nil
+	}
+	w, err := h.d.writerForEvent(tx, refOf(repo), repo.Format)
+	if err != nil {
+		return nil, err
+	}
+	noting := &notingWriter{PackageWriter: w}
+	if err := l.LockPackages(ctx, tx, noting, refOf(repo), paths); err != nil {
+		return nil, err
+	}
+	if len(noting.made) == 0 {
+		return nil, nil
+	}
+	return func(ctx context.Context) error { return packages.DropUnused(ctx, tx, noting.made) }, nil
+}
+
+// notingWriter notes the package rows EnsureLocked made.
+type notingWriter struct {
+	formats.PackageWriter
+	made []int64
+}
+
+func (w *notingWriter) EnsureLocked(ctx context.Context, repo formats.RepoRef, name, displayName string) (formats.PackageRef, bool, error) {
+	ref, created, err := w.PackageWriter.EnsureLocked(ctx, repo, name, displayName)
+	if created {
+		w.made = append(w.made, int64(ref.ID))
+	}
+	return ref, created, err
+}
+
 func origin(o items.Origin) formats.Origin {
 	if o == items.OriginFill {
 		return formats.OriginFill

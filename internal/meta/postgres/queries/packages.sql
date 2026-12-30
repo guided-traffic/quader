@@ -188,6 +188,13 @@ UPDATE package_versions
  WHERE id = sqlc.arg(version_id)::bigint
 RETURNING package_id;
 
+-- name: DropUnusedPackages :exec
+-- Removes those of the packages that hold no version, live or in the trash can: the rows an act of several packages made before its first
+-- unit and holds since (storage.md R-STOR-019).
+DELETE FROM packages p
+ WHERE p.id = ANY(sqlc.arg(ids)::bigint[])
+   AND NOT EXISTS (SELECT 1 FROM package_versions v WHERE v.package_id = p.id);
+
 -- name: GetItemPackage :many
 -- The package an item belongs to through its version; no row for an item that
 -- belongs to none.

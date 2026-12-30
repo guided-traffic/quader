@@ -24529,10 +24529,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-427 questions on [spec/storage.md](spec/storage.md).
+428 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 427 questions</summary>
+<summary>Q-STOR: 428 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24963,6 +24963,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-43600](spec/storage.md#q-stor-43600--a-flush-of-a-buffer-waits-for-the-batch-its-loop-is-writing) | A flush of a buffer waits for the batch its loop is writing | Decided by the development agent on 2026-12-28 | (a), the same in both buffers; since [Q-ARCH-48830](spec/architecture.md#q-arch-48830--a-flush-of-any-write-only-buffer-waits-for-the-one-that-is-writing) in every write-only buffer, by one type. | — |
 | [Q-STOR-51500](spec/storage.md#q-stor-51500--whoever-chooses-a-repositorys-sets-sees-every-set-without-its-repositories) | Whoever chooses a repository's sets sees every set, without its repositories | Decided by the development agent on 2026-12-28 (package GAP-66) | (a) A list of its own at the repository, for a holder of `manage` there | — |
 | [Q-STOR-51501](spec/storage.md#q-stor-51501--the-count-of-a-recursive-change-is-asked-before-it-and-stops-at-the-bound) | The count of a recursive change is asked before it and stops at the bound | Decided by the development agent on 2026-12-28 (package GAP-66) | (a) An operation of its own that decides and counts as the change does | — |
+| [Q-STOR-60750](spec/storage.md#q-stor-60750--an-act-of-several-packages-takes-all-their-package-rows-before-its-first-unit) | An act of several packages takes all their package rows before its first unit | Decided by the development agent on 2026-12-30 (package SRF-COPYLOCKORDER-1) | (b) All package rows first, through one hook the platform calls once per act | — |
 
 </details>
 

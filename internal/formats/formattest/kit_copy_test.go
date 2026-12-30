@@ -2,6 +2,7 @@ package formattest_test
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -45,6 +46,56 @@ type refusesCopies struct{ formats.Format }
 
 func (refusesCopies) OnItemsCopied(context.Context, formats.Tx, formats.CopyEvent) error {
 	return errs.E(errs.Conflict, errs.CodeConflict, "no copy")
+}
+
+// locksPackages is the test format with a PackagesLocker that locks what lock makes of the names of the paths, sorted and each once.
+type locksPackages struct {
+	testformat.Format
+	lock func(names []string) []string
+}
+
+func (f locksPackages) LockPackages(ctx context.Context, _ formats.Tx, w formats.PackageWriter, repo formats.RepoRef, paths []string) error {
+	var names []string
+	for _, p := range paths {
+		names = append(names, f.Classify(formats.Path{Path: p}).Package)
+	}
+	slices.Sort(names)
+	for _, n := range f.lock(slices.Compact(names)) {
+		if _, _, err := w.EnsureLocked(ctx, repo, n, n); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// TestR_STOR_019_TheKitHoldsALockPassToTheCopier: check 31 passes a format whose PackagesLocker locks the packages of an act of several in
+// name order and nothing for one package; it fails one that locks for one package, one that leaves a package out and one that locks in
+// another order. Milliseconds, two tarballs of a few bytes.
+func TestR_STOR_019_TheKitHoldsALockPassToTheCopier(t *testing.T) {
+	several := func(names []string) []string {
+		if len(names) < 2 {
+			return nil
+		}
+		return names
+	}
+	for _, c := range []struct {
+		name, want string
+		lock       func(names []string) []string
+	}{
+		{name: "the packages of the act", lock: several},
+		{name: "one package too", want: "for the paths of one package", lock: func(names []string) []string { return names }},
+		{name: "a package less", want: "for the paths of two packages", lock: func(names []string) []string { return several(names)[:len(several(names))/2] }},
+		{name: "the other order", want: "for the paths of two packages", lock: func(names []string) []string {
+			out := slices.Clone(several(names))
+			slices.Reverse(out)
+			return out
+		}},
+	} {
+		res := formattest.EvaluateChecks(locksPackages{testformat.New(), c.lock}, sharedFixture(), formattest.CheckCopy).Result(formattest.CheckCopy)
+		if got := strings.Join(res.Failures, " "); (c.want == "") != (got == "") || !strings.Contains(got, c.want) {
+			t.Errorf("a lock pass of %s: %q, want %q", c.name, got, c.want)
+		}
+	}
 }
 
 // TestR_STOR_019_TheKitCopiesAVersionIntoASecondRepository: check 31 passes the test format's copier, which writes the target's version

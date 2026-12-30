@@ -89,6 +89,19 @@ func (q *Queries) DeletePackageVersion(ctx context.Context, id int64) ([]int64, 
 	return items, nil
 }
 
+const dropUnusedPackages = `-- name: DropUnusedPackages :exec
+DELETE FROM packages p
+ WHERE p.id = ANY($1::bigint[])
+   AND NOT EXISTS (SELECT 1 FROM package_versions v WHERE v.package_id = p.id)
+`
+
+// Removes those of the packages that hold no version, live or in the trash can: the rows an act of several packages made before its first
+// unit and holds since (storage.md R-STOR-019).
+func (q *Queries) DropUnusedPackages(ctx context.Context, ids []int64) error {
+	_, err := q.db.Exec(ctx, dropUnusedPackages, ids)
+	return err
+}
+
 const endUpstreamVersion = `-- name: EndUpstreamVersion :exec
 UPDATE package_versions SET upstream = false WHERE id = $1::bigint
 `

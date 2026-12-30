@@ -10338,3 +10338,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `condalocal` | one subtest: a copy of two names held at the target's revision row | 0.4 s | five packages of under a kilobyte | `integration` about 0.4 s |
 
 No client and no end-to-end case. With 25 formats nothing grows.
+
+## 579. What taking the package rows of a whole act first adds (SRF-COPYLOCKORDER-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/items` | the order of the lock pass, the units and its end in a copy, a dry run, a copy that stops, a move in both directions of the ids and a restore of two repositories; a pass that fails | under 0.01 s | none | none measurable |
+| Unit, `internal/formats/formattest` | check 31 over four formats with a lock pass, three of them defective; for Helm and CRAN the check copies one package more | under 0.05 s | two tarballs of a few bytes a case | none measurable |
+| Unit, Helm, CRAN, RPM and the four wrappers of the storage hooks | the packages a format locks for its paths; the call that reaches the wrapped hooks | under 0.01 s each | none | none measurable |
+| Integration, `helmlocal` | `TestR_HELM_012_AnActOfSeveralChartsTakesTheirPackageRowsFirst`: a copy, a restore and a permanent removal held at one item's row, a copy with a refused version; a stack of its own | 4.5 s, 2.8 s of it the stack | fifteen charts of a few hundred bytes | `integration` about 4.5 s |
+
+No client and no end-to-end case. With 25 formats nothing grows: a further format with a lock pass adds one unit case.

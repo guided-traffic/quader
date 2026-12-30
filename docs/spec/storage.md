@@ -3023,6 +3023,9 @@ Built (package SRF-COPYFETCHSIDE-1): why a fetch failed, whose failure it was an
 Built (package SRL-COPYMARK-1): the refusal of a file its remote marked, `refuseUnread` of
 [formathost/copy.go](../../internal/formathost/copy.go) ([Q-STOR-2210](#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)).
 
+Built (package SRF-COPYLOCKORDER-1): the package rows of a whole act first, `inPackageOrder` of
+[items/lock_packages.go](../../internal/items/lock_packages.go) ([Q-STOR-60750](#q-stor-60750--an-act-of-several-packages-takes-all-their-package-rows-before-its-first-unit)).
+
 ```mermaid
 flowchart LR
   R["copy or move: source path, target"] --> U["units: a version with its closure;<br/>a file where the format has no versions;<br/>without what the source keeps from the caller"]
@@ -3067,6 +3070,9 @@ Content-Type: application/json
   versions with a file under it, each copied or moved whole with its closure, each unit in a savepoint of its own. In a target of the
   same format `target.path` is the source's path (`422 target_path_fixed`). A generic target takes each file and each explicit folder as a
   unit of its own ([Q-STOR-752](#q-stor-752--a-generic-target-takes-each-file-as-a-unit-of-its-own)).
+- A copy and a move take the package rows of all their versions first, by repository and name, where the format's writers take a row of
+  the whole repository after them (`formats.PackagesLocker`: Helm, CRAN). A version that is refused leaves no package behind
+  ([Q-STOR-60750](#q-stor-60750--an-act-of-several-packages-takes-all-their-package-rows-before-its-first-unit)).
 - `target.path` names the exact destination (Q-STOR-8). If a folder already exists there, the
   source content is merged into it; it is never nested inside. Repeating a request therefore yields
   the same tree.
@@ -3580,6 +3586,7 @@ flowchart LR
 | `POST` | `/api/v1/trash-can/purge` | — | `202` | system administrator; a session after a recent sign-in ([api-and-ui.md](api-and-ui.md) R-API-007) |
 | `GET` | `/api/v1/trash-can/settings` | — | `{"enabled": true, "retentionDays": 14}`, the two settings of R-STOR-022 | signed in ([api-and-ui.md](api-and-ui.md) Q-API-539) |
 
+- A restore and a permanent removal take the package rows of the whole act first, as a copy does (R-STOR-019): Helm, CRAN and RPM.
 - A restore brings each entry back where it was, never elsewhere
   ([Q-STOR-747](#q-stor-747--a-restore-brings-an-entry-back-where-it-was)): a restore to another place is a restore and then a move
   (R-STOR-019).
@@ -17198,6 +17205,44 @@ another batch, so the entries of one name could get different answers within one
 **Choice:** (a). A copy's job asks per batch. The question is the same in each, but for Conda, whose versions of one name may have their
 first file in different subdirs: one copy can then refuse a version of a name and take another. **Applied in the spec:** R-STOR-023,
 R-STOR-019.
+
+### Q-STOR-60750 · An act of several packages takes all their package rows before its first unit
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-COPYLOCKORDER-1) — selected from the options below; it stands
+until the owner objects. **Built:** `inPackageOrder` of [items/lock_packages.go](../../internal/items/lock_packages.go),
+`Hooks.LockPackages` of [formathost/hooks.go](../../internal/formathost/hooks.go), `DropUnusedPackages` of
+[packages.sql](../../internal/meta/postgres/queries/packages.sql), and `LockPackages` of
+[Helm](../../internal/formats/helm/hooks.go), [CRAN](../../internal/formats/cran/delete.go) and
+[RPM](../../internal/formats/rpm/hooks.go). Tests: unit `TestR_STOR_019_AnActsLockPassComesBeforeItsUnitsAndSettlesAfterThem`,
+`TestR_STOR_019_TheKitHoldsALockPassToTheCopier`, integration `TestR_HELM_012_AnActOfSeveralChartsTakesTheirPackageRowsFirst`.
+
+Context: a copy, a move, a restore and a permanent removal from the trash can run the format's hooks once per unit in one transaction. The
+hooks of some formats take the package's row and then a row every publish writes: Helm the repository's revision, CRAN a directory's, RPM a
+root's. In which order does an act of several packages take its rows?
+
+| Option | For | Against |
+|---|---|---|
+| (a) Unit by unit, and the page says so | Nothing to build | The order of the rows differs from act to act |
+| (b) All package rows first, through one hook the platform calls once per act (chosen) | One order for every format and road; a format adds one small function | The pass makes the rows of new names and has to leave none behind |
+| (c) The shared row in the pre-commit step, as Conda's | Publishes run beside a copy | Helm compares a version and a name's case under the revision row, before the version is stored |
+
+**Choice:** (b).
+
+- The item store groups the paths of the whole act by repository, the lower id first, and hands them to `formats.PackagesLocker` before the
+  first unit: a copy its target paths, a move its source paths too. The format takes the package rows by name. In a move's source the check
+  of package ownership (R-AUTHZ-018) has taken them already, first of all.
+- An act of one package takes nothing ahead: its rows have no order to keep.
+- A package row the pass made and no version uses, live or in the trash can, is removed after the last unit, in one statement. The
+  transaction made it, so nothing else has seen it.
+- A remote repository is left out: its fill holds a file's row when it asks for the package row, so there the files come first.
+- A deletion needs no pass: its check of package ownership takes the package rows of all its files first.
+- Two moves in opposite directions between the same two repositories are ended by the database and run again (R-ARCH-019). Holding the
+  source's shared row from the start would make every upload to the source wait for the whole move.
+- `formats.PackagesLocker` is an addition to the contract: `ContractVersion` stays as it is, and
+  `testdata/contract.txt` records it.
+
+**Applied in the spec:** R-STOR-019, R-STOR-023, [architecture.md](architecture.md) R-ARCH-008,
+[formats/helm.md](formats/helm.md) R-HELM-012, [formats/cran.md](formats/cran.md) R-CRAN-014, [formats/rpm.md](formats/rpm.md) R-RPM-013.
 
 ### H-4810 · A file that a copy adds to a held PyPI file or gem is stored and not named
 

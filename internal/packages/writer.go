@@ -182,6 +182,16 @@ func (w *Writer) EnsureLocked(ctx context.Context, repoID int64, name, displayNa
 	return ref, created, nil
 }
 
+// DropUnused removes those of the packages that hold no version, live or in the trash can. The caller's transaction made their rows
+// (EnsureLocked's created), so no other transaction has seen them.
+func DropUnused(ctx context.Context, tx meta.Tx, ids []int64) error {
+	qs, err := queries(tx)
+	if err != nil {
+		return err
+	}
+	return qs.DropUnusedPackages(ctx, ids)
+}
+
 // LockPackageOf locks the package row of a version; ok is false for a version that does not exist.
 func (w *Writer) LockPackageOf(ctx context.Context, version int64) (ref Ref, ok bool, err error) {
 	rows, err := w.qs.LockPackageOfVersion(ctx, version)

@@ -219,6 +219,11 @@ func (h *gradeHooks) LockRemoval(ctx context.Context, tx meta.Tx, repo items.Rep
 	return nil
 }
 
+// LockPackages implements [items.PackagesLocker] by handing the call to the wrapped hooks when they implement it.
+func (h *gradeHooks) LockPackages(ctx context.Context, tx meta.Tx, repo items.RepoRef, paths []string) (func(context.Context) error, error) {
+	return items.LockPackagesOf(ctx, h.inner, tx, repo, paths)
+}
+
 // registerVulnGradeJob registers vuln-grade. The handler finds the report and the read model at run time, on a replica that serves the
 // management API or claims jobs (wireVulnAPI, wirePackagesAPI); pairs appended while it ran wake it again.
 func (a *App) registerVulnGradeJob(r *jobs.Registry) {

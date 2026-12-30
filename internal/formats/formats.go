@@ -509,6 +509,17 @@ type RemovalLocker interface {
 	LockRemoval(ctx context.Context, tx Tx, w PackageWriter, repo RepoRef, paths []string) error
 }
 
+// PackagesLocker is the optional hook of a format whose writers take a row every publish into the repository or a part of it writes (a
+// revision, a directory) after a package row: LockPackages takes the package rows the format's own hooks will take for the files at
+// paths, in name order. The item store calls it once in the transaction of a copy, a move, a restore or a permanent removal from the
+// trash can, per repository and before the first unit, so that an act of several packages holds all their rows before it writes the
+// shared one (storage.md R-STOR-019). It decides nothing, takes nothing where the paths name one package, and leaves out a repository
+// whose fill asks for the package row while it holds an item's. A package row it makes that no version uses is removed before the commit.
+// [CapabilitiesOf] finds it.
+type PackagesLocker interface {
+	LockPackages(ctx context.Context, tx Tx, w PackageWriter, repo RepoRef, paths []string) error
+}
+
 // Capabilities are the optional behaviours of a format, found once, when the format
 // registers (R-ARCH-025). A new behaviour is added to the contract as an optional
 // interface and a field here; no existing format changes, and ContractVersion stays
@@ -532,6 +543,9 @@ type Capabilities struct {
 	CopyFetcher CopyFetcher
 	// RemovalLocker takes the locks a format's writers take first, before a removal deletes item rows; nil for a format without one.
 	RemovalLocker RemovalLocker
+	// PackagesLocker takes the package rows of an act of several packages before its first unit; nil for a format whose writers take no
+	// row of the whole repository after a package row.
+	PackagesLocker PackagesLocker
 	// Remote are the optional interfaces of the format's remote adapter (the fill
 	// hook and the discovery document); the zero value for a format without them.
 	Remote RemoteCaps
@@ -649,6 +663,7 @@ func CapabilitiesOf(f Format) Capabilities {
 	if l, ok := f.(RemovalLocker); ok {
 		c.RemovalLocker = l
 	}
+	c.PackagesLocker, _ = f.(PackagesLocker)
 	if cp, ok := f.(ItemsCopier); ok {
 		c.ItemsCopier = cp
 	}

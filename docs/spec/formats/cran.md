@@ -579,6 +579,10 @@ flowchart LR
   the row and its directory and is refused where the target holds the version with other bytes (`RemovalLocker` keeps a delete and a
   commit of one version apart).
 - Each of them raises the directory's revision in its transaction, so the index of PKG-CRAN-007 follows at once.
+- A copy, a move, a restore or a removal of several packages holds all their package rows before it raises the first revision
+  (`PackagesLocker`, [storage.md](../storage.md#q-stor-60750--an-act-of-several-packages-takes-all-their-package-rows-before-its-first-unit) Q-STOR-60750).
+  Two moves in opposite directions between the same two repositories are ended by the database and run again (R-ARCH-019). A remote is
+  left out: its fill holds a file's row when it asks for the package row.
 
 Acceptance criteria:
 

@@ -82,3 +82,8 @@ func (h *hooks) LockRemoval(ctx context.Context, tx meta.Tx, repo items.RepoRef,
 	}
 	return nil
 }
+
+// LockPackages implements [items.PackagesLocker] by handing the call to the wrapped hooks when they implement it.
+func (h *hooks) LockPackages(ctx context.Context, tx meta.Tx, repo items.RepoRef, paths []string) (func(context.Context) error, error) {
+	return items.LockPackagesOf(ctx, h.inner, tx, repo, paths)
+}

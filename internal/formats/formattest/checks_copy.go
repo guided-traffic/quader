@@ -17,7 +17,9 @@ import (
 // version's closure (VersionCopier, or the items of the version) linked there on the same bytes with the format's own properties, then
 // OnItemsCopied in the target's transaction, its writer bound to the copy's caller. The target then holds the package with the source's display name, the version with the
 // source's display version and attributes, the lead item at the lead's target path, every copied item of the version linked to it,
-// and a raised revision, and the copier claimed the package for the copy's caller as a first version (R-AUTHZ-018). A format that
+// and a raised revision, and the copier claimed the package for the copy's caller as a first version (R-AUTHZ-018). A format with a
+// PackagesLocker locks, for the paths of this copy and of a second package (Fixture.OtherPackage), the packages the copier locks and that
+// one, each once and in name order, and nothing for the paths of one package. A format that
 // declares Descriptor.NoCopy is skipped with that reason, one without package names or without
 // the class local because generic takes its copies as plain files; one with package names, the class local and neither is check 1's to
 // fail (formats.Validate).
@@ -66,13 +68,73 @@ func (r *run) copyCheck() {
 	to := o
 	to.RepoKey, to.RepoID, to.FirstID = "copy-target", 2, 1<<20
 	dst := NewHost(r.f, to)
-	pairs, err := copyInto(src, dst, closure, r.d.PropertyPrefix, sp, sv, caps.ItemsCopier)
+	pairs, locked, err := copyInto(src, dst, closure, r.d.PropertyPrefix, sp, sv, caps.ItemsCopier)
 	if err != nil {
 		r.failf("%s: OnItemsCopied refuses the copy of %s %s into an empty repository: %v", CheckCopy, pkg, version, err)
 		return
 	}
 	r.judgeCopy(dst, pkg, version, sp, sv, pairs)
 	r.judgeCopyClaim(dst, pkg, version)
+	if caps.PackagesLocker != nil {
+		r.judgePackagesLocker(caps.PackagesLocker, dst, closure, locked)
+	}
+}
+
+// lockNoter notes the packages a format locks by name.
+type lockNoter struct {
+	formats.PackageWriter
+	names []string
+}
+
+func (w *lockNoter) EnsureLocked(ctx context.Context, repo formats.RepoRef, name, display string) (formats.PackageRef, bool, error) {
+	w.names = append(w.names, name)
+	return w.PackageWriter.EnsureLocked(ctx, repo, name, display)
+}
+
+// judgePackagesLocker holds a format's PackagesLocker to its copier: locked are the packages the copier locked for the closure.
+func (r *run) judgePackagesLocker(l formats.PackagesLocker, dst *Host, closure []formats.ClosureItem, locked []string) {
+	if r.fx.OtherPackage == nil {
+		r.failf("%s: the format has a PackagesLocker and its fixture names no second package (Fixture.OtherPackage)", CheckCopy)
+		return
+	}
+	other := NewHost(r.f, r.hostOptions())
+	if err := r.fx.OtherPackage.Seed(other); err != nil {
+		r.failf("%s: the seed of the second package fails: %v", CheckCopy, err)
+		return
+	}
+	var one, two []string
+	for _, c := range closure {
+		one = append(one, c.Target)
+	}
+	other.mu.Lock()
+	for _, rec := range other.sortedItems() {
+		two = append(two, rec.ref.Path)
+	}
+	other.mu.Unlock()
+	locks := func(paths []string) []string {
+		var got []string
+		err := dst.WriteCopy(context.Background(), dst.bareRequest(context.Background(), "POST", ""), func(tx formats.Tx, w formats.PackageWriter) error {
+			n := &lockNoter{PackageWriter: w}
+			err := l.LockPackages(context.Background(), tx, n, dst.ref, paths)
+			got = n.names
+			return err
+		})
+		if err != nil {
+			r.failf("%s: LockPackages fails: %v", CheckCopy, err)
+		}
+		return got
+	}
+	if got := locks(one); len(got) != 0 {
+		r.failf("%s: LockPackages locks %q for the paths of one package, want nothing", CheckCopy, got)
+	}
+	want := append(slices.Clone(locked), r.fx.OtherPackage.Name)
+	slices.Sort(want)
+	want = slices.Compact(want)
+	for _, paths := range [][]string{slices.Concat(one, two), slices.Concat(two, one)} {
+		if got := locks(paths); !slices.Equal(got, want) {
+			r.failf("%s: LockPackages locks %q for the paths of two packages, want what the copier locks and the second one, in name order: %q", CheckCopy, got, want)
+		}
+	}
 }
 
 // judgeCopyClaim holds the copier to the claim of a name's first version (R-AUTHZ-018, Q-STOR-861): the host asks the ownership of a copy
@@ -131,14 +193,14 @@ type copyPair struct{ src, dst *itemRec }
 
 // copyInto links the closure into dst as the platform does (the same bytes, the format's own properties) and runs the copier in dst's
 // transaction, with a writer bound to the copy's caller, as the platform binds it (Q-STOR-762): PackageWriter.Claim and AutoClaim
-// answer as they do for a publish.
-func copyInto(src, dst *Host, closure []formats.ClosureItem, prefix string, sp formats.PackageRow, sv formats.VersionRow, c formats.ItemsCopier) ([]copyPair, error) {
-	var pairs []copyPair
+// answer as they do for a publish. locked are the packages the copier locked by name.
+func copyInto(src, dst *Host, closure []formats.ClosureItem, prefix string, sp formats.PackageRow, sv formats.VersionRow, c formats.ItemsCopier) (pairs []copyPair, locked []string, err error) {
 	caller := dst.bareRequest(context.Background(), "POST", "")
-	err := dst.WriteCopy(context.Background(), caller, func(tx formats.Tx, w formats.PackageWriter) error {
+	err = dst.WriteCopy(context.Background(), caller, func(tx formats.Tx, w formats.PackageWriter) error {
+		noted := &lockNoter{PackageWriter: w}
 		ev := formats.CopyEvent{
 			Source: src.ref, Target: dst.ref, Package: sp.Ref.Name, Version: sv.Version, TargetPackage: sp.Ref.Name,
-			TargetVersion: sv.Version, SourceVersion: sv, SourcePackage: sp, Packages: w, Data: dst.opts.Data,
+			TargetVersion: sv.Version, SourceVersion: sv, SourcePackage: sp, Packages: noted, Data: dst.opts.Data,
 		}
 		for _, ci := range closure {
 			src.mu.Lock()
@@ -160,9 +222,11 @@ func copyInto(src, dst *Host, closure []formats.ClosureItem, prefix string, sp f
 			pairs = append(pairs, copyPair{s, d})
 			ev.Items = append(ev.Items, formats.CopiedItem{Source: s.ref, Target: d.ref, Version: s.version, SHA256: s.digests.SHA256, Size: int64(len(s.data))})
 		}
-		return c.OnItemsCopied(context.Background(), tx, ev)
+		err := c.OnItemsCopied(context.Background(), tx, ev)
+		locked = noted.names
+		return err
 	})
-	return pairs, err
+	return pairs, locked, err
 }
 
 // jsonEqual compares two JSON documents by their values; an empty one is the empty object.

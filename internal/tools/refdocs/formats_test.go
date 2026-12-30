@@ -26,6 +26,7 @@ var notShown = map[string]map[string]string{
 		"CopyFetcher":          "what a copy out of a remote fetches first; part of Copy and move",
 		"PathExposer":          "which stored digests an endpoint exposes; what a rule narrows is in the endpoint tables",
 		"RemovalLocker":        "the locks of a removal, an inner detail of the format's writers",
+		"PackagesLocker":       "the locks of an act of several packages, an inner detail of the format's writers",
 		"ServeFacts":           "the rows the serve check reads in one statement, a speed detail",
 		"SourceSpeller":        "another spelling of an item, an inner detail of the links",
 		"NameSpeller":          "another spelling of a name, an inner detail of the remote",

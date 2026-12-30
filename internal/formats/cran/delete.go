@@ -23,8 +23,9 @@ import (
 // Archive/ answer of every replica follow at once (R-CRAN-008, Q-CRAN-58): the next older version of a name becomes the one its index lists.
 
 var (
-	_ formats.ItemsRestorer = (*Format)(nil)
-	_ formats.RemovalLocker = (*Format)(nil)
+	_ formats.ItemsRestorer  = (*Format)(nil)
+	_ formats.RemovalLocker  = (*Format)(nil)
+	_ formats.PackagesLocker = (*Format)(nil)
 )
 
 // removedFile is a package file among the items of a removal or a restore.
@@ -61,13 +62,33 @@ func (f *Format) LockRemoval(ctx context.Context, _ formats.Tx, w formats.Packag
 	if repo.Class == formats.Virtual {
 		return nil
 	}
+	return lockNames(ctx, w, repo, namesAt(paths))
+}
+
+// LockPackages implements formats.PackagesLocker (R-CRAN-014): an act of several packages holds the package rows of all of them, in name
+// order, before its first hook raises a directory's revision. An act of one package has no order to keep. A remote is left out: a fill
+// asks for the package row while it holds the item's, so there the item rows come first.
+func (f *Format) LockPackages(ctx context.Context, _ formats.Tx, w formats.PackageWriter, repo formats.RepoRef, paths []string) error {
+	names := namesAt(paths)
+	if repo.Class != formats.Local || len(names) < 2 {
+		return nil
+	}
+	return lockNames(ctx, w, repo, names)
+}
+
+// namesAt are the packages whose files the paths are, in name order.
+func namesAt(paths []string) []string {
 	names := map[string]bool{}
 	for _, p := range paths {
 		if l, ok := parsePath(p); ok && l.kind == kindFile && l.name != "" {
 			names[l.name] = true
 		}
 	}
-	for _, n := range sortedKeys(names) {
+	return sortedKeys(names)
+}
+
+func lockNames(ctx context.Context, w formats.PackageWriter, repo formats.RepoRef, names []string) error {
+	for _, n := range names {
 		if _, _, err := w.EnsureLocked(ctx, repo, n, n); err != nil {
 			return err
 		}

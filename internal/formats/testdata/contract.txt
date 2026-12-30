@@ -69,6 +69,7 @@ formats.Capabilities: field MoveKeeper MoveKeeper
 formats.Capabilities: field NameSpeller NameSpeller
 formats.Capabilities: field NameSpellingRewriter NameSpellingRewriter
 formats.Capabilities: field PackagePrefixer PackagePrefixer
+formats.Capabilities: field PackagesLocker PackagesLocker
 formats.Capabilities: field PathExposer PathExposer
 formats.Capabilities: field RawDeployer RawDeployer
 formats.Capabilities: field ReferenceReader ReferenceReader
@@ -569,6 +570,7 @@ formats.PackageWriter: method SetScripts(context.Context, ItemRef, bool, []scrip
 formats.PackageWriter: method SetVersionAttributes(context.Context, VersionID, json.RawMessage) error
 formats.PackageWriter: method TrashOrDeleteVersion(context.Context, VersionID, bool) error
 formats.PackageWriter: method Versions(context.Context, PackageRef) ([]VersionRow, error)
+formats.PackagesLocker: method LockPackages(context.Context, Tx, PackageWriter, RepoRef, []string) error
 formats.PageRef: field Path Path
 formats.PageRef: field Variant string
 formats.PageRefresh: field Data any

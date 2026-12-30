@@ -347,6 +347,9 @@ flowchart TD
 - `inUnit` of items/copy.go marks the transaction's hooks and values at each unit's savepoint (`TxState.Mark`) and discards back to the
   mark when the unit is refused, so a refused unit's claim, audit record or notification never runs at the commit (Q-STOR-763); a value
   changed in place that a kept hook holds rewinds through `meta.Rewindable` (Q-STOR-776).
+- `Store.Copy` first takes the package rows of all its units where the format's hooks take a row of the whole repository after them
+  (`inPackageOrder`, `formats.PackagesLocker`, [Q-STOR-60750](../spec/storage.md#q-stor-60750--an-act-of-several-packages-takes-all-their-package-rows-before-its-first-unit)),
+  and drops those it made and no version uses after the last unit, a dry run's too.
 - `Store.Copy` turns a `unitRefusal` (a conflict, a gone source, a hook's 409/422/403/507) into per-item messages and rolls the unit's
   savepoint back; `dryRun` rolls the whole transaction back with `errDryRun`.
 - The target's rows come from `Hooks.OnItemsCopied` of [formathost/copy.go](../../internal/formathost/copy.go) with a writer on the target
@@ -378,7 +381,7 @@ flowchart TD
   D -- "more than max_sync_items" --> J["job trash-restore<br/>(RestoreJob: plan again, batches)"]
   A -- "a remote to probe, no engine here" --> J
   D --> A["admitTrash (patterns, quota),<br/>shadowTrash (first version, claims)"]
-  A --> R["Store.Restore: per unit LockRemoval, withoutRepublished,<br/>clearPath, UntrashItems, UntrashVersions, OnItemsRestored"]
+  A --> R["Store.Restore: LockPackages for all units,<br/>then per unit LockRemoval, withoutRepublished,<br/>clearPath, UntrashItems, UntrashVersions, OnItemsRestored"]
 ```
 
 - `cutUnits` keys a file by its deletion and the package `Options.Units` gives its path (Q-STOR-767); a seed id selects its unit.
@@ -386,7 +389,7 @@ flowchart TD
   the trash through `removeRows` with an operation of cause `overwrite`.
 - The hook is `Restorer.OnItemsRestored` (`formathost.Hooks` calls the format's `ItemsRestorer`); wrappers pass it on with `RestorerOf`,
   and `vuln/evaluate` evaluates the restored versions again (Q-STOR-769).
-- `PurgeTrash` purges whole units with `purgeRows` and records `artifact.purged`; `items.EmptyTrash` (the job `trash-purge`) purges every
+- `PurgeTrash` takes the package rows of each transaction's units first, as the restore does, purges whole units with `purgeRows` and records `artifact.purged`; `items.EmptyTrash` (the job `trash-purge`) purges every
   operation as the expiry does and records nothing per file.
 - `decideTrash` takes the operation's right (`mayRestore`, `mayRemove`) and drops a refused unit when `Caller.sees` says that the caller may
   not know its repository and the listing shows it no file of the unit (Q-STOR-868). `enqueueRestore` stores only the ids the plan holds.
