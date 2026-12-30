@@ -82,9 +82,10 @@ func ContentLost(err error) bool {
 
 // AsAddressed words a member's refusal or failure as the answer of repo, the virtual repository the caller addressed, for an endpoint
 // with exposure rules, where no answer names a member (endpoints.md R-EP-018, Q-EP-56). The kind, the code, Retry-After and the headers
-// stay, so a client acts on it as before; the detail names repo and the code's title; err stays the cause, which the log and the record
-// of a refusal read and no client does. A 404 is returned as it is, for the caller to put its own in its place, and so is an error that
-// is no [Error], whose answer has no detail.
+// stay, and so do the extension members that name nothing of the installation (the advisory of a blocked download), so a client acts on it
+// as before; the detail names repo and the code's title; err stays the cause, which the log and the record of a refusal read and no
+// client does. A 404 is returned as it is, for the caller to put its own in its place, and so is an error that is no [Error], whose
+// answer has no detail. Asked twice it gives the same answer.
 func AsAddressed(err error, repo string) error {
 	e, ok := As(err)
 	if !ok || e.Kind == NotFound {
@@ -96,5 +97,6 @@ func AsAddressed(err error, repo string) error {
 	}
 	out := E(e.Kind, e.Code, repo+" could not answer the request: "+strings.ToLower(title)+".", WithCause(err), WithRetryAfter(e.RetryAfter))
 	out.Headers = maps.Clone(e.Headers)
+	out.Extensions = e.sharedExtensions()
 	return out
 }

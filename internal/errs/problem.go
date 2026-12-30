@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"maps"
 	"net/http"
 	"strconv"
 	"strings"
@@ -233,20 +234,20 @@ func ProblemFor(r *http.Request, err error, requestID string) (Problem, *Error) 
 		if p.Detail, neutral = forwardDetail(e, p.Status, p.Detail); neutral {
 			p.Errors = nil
 		}
-		if len(e.installationOnly) > 0 {
-			ext := make(map[string]any, len(p.Extensions))
-			for k, v := range p.Extensions {
-				if !e.installationOnly[k] {
-					ext[k] = v
-				}
-			}
-			p.Extensions = ext
-		}
+		p.Extensions = e.sharedExtensions()
 		p.Type, p.Title = AboutBlank, http.StatusText(p.Status)
 	case readerBastion:
 		p.Type, p.Title = AboutBlank, http.StatusText(p.Status)
 	}
 	return p, e
+}
+
+// sharedExtensions are the extension members of e without those of [WithInstallationExtension]: what a caller reads who learns nothing of
+// the installation, through a Bastion or on an endpoint with exposure rules ([AsAddressed]). The map is a copy.
+func (e *Error) sharedExtensions() map[string]any {
+	out := maps.Clone(e.Extensions)
+	maps.DeleteFunc(out, func(name string, _ any) bool { return e.installationOnly[name] })
+	return out
 }
 
 // retryAfterSeconds rounds a duration up to whole seconds, at least one.

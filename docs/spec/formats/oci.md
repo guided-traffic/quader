@@ -5017,8 +5017,8 @@ Context: R-REPO-019 step 7 lets a virtual repository answer 404 only if every co
 
 **Rationale:** the development agent would revisit it with the circuit state of the members, so that an open circuit is a miss without a request.
 
-**Applied in the spec:** [R-OCI-027](#r-oci-027--virtual-repository-resolution). Code: `walk`, `isMemberMiss`, `isMemberFailure`, `asAddressed`. Tests:
-`TestAWalkServesTheFirstMemberThatHasTheItemAndNamesIt`, `TestAMemberThatFailsDoesNotMakeTheItemUnknown`, `TestAFailureOnAnEndpointWithRulesNamesNoMember`.
+**Applied in the spec:** [R-OCI-027](#r-oci-027--virtual-repository-resolution). Code: `walk`, `isMemberMiss`, `isMemberFailure`. Tests:
+`TestAWalkServesTheFirstMemberThatHasTheItemAndNamesIt`, `TestAMemberThatFailsDoesNotMakeTheItemUnknown`, `TestR_EP_018_AVirtualRoutesErrorNamesNoMember`.
 
 ### Q-OCI-164 · The link step reads the virtual repository by name and links an index's manifests after their blobs
 

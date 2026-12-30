@@ -188,9 +188,9 @@ func (f Format) resolvePackage(ctx context.Context, rq *formats.Request, id, rev
 	rq.Host.Resolver().Resolved(rq, formats.ResolvedNone)
 	switch {
 	case w.failure != nil:
-		return resolved{}, asAddressed(rq, w.failure)
+		return resolved{}, w.failure
 	case w.refusal != nil:
-		return resolved{}, asAddressed(rq, w.refusal)
+		return resolved{}, w.refusal
 	}
 	return resolved{}, plan.Unknown(repoNotFound(id))
 }
@@ -359,12 +359,3 @@ func (w *resolvedWriter) Write(b []byte) (int, error) {
 }
 
 func (w *resolvedWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
-
-// asAddressed words a member's refusal or failure as the addressed repository's on an endpoint with exposure rules (errs.AsAddressed,
-// R-EP-018); on any other the member's answer stands.
-func asAddressed(rq *formats.Request, err error) error {
-	if !rq.Endpoint.Rules {
-		return err
-	}
-	return errs.AsAddressed(err, rq.Repo.Name.String())
-}

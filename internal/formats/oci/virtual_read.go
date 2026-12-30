@@ -166,10 +166,10 @@ func walkSteps(ctx context.Context, rq *formats.Request, w http.ResponseWriter, 
 		}
 	}
 	if failure != nil {
-		return formats.ResolvedNone, asAddressed(rq, failure)
+		return formats.ResolvedNone, failure
 	}
 	if refusal != nil {
-		return formats.ResolvedNone, asAddressed(rq, refusal)
+		return formats.ResolvedNone, refusal
 	}
 	return formats.ResolvedNone, unknown()
 }
@@ -185,15 +185,6 @@ func servedBy(m vmember, cacheStatus string) formats.ResolutionSource {
 		return formats.ResolvedUpstream
 	}
 	return formats.ResolvedCache
-}
-
-// asAddressed words a member's refusal or failure as the addressed repository's on an endpoint with exposure rules (errs.AsAddressed,
-// R-EP-018); on any other the member's answer stands.
-func asAddressed(rq *formats.Request, err error) error {
-	if !rq.Endpoint.Rules {
-		return err
-	}
-	return errs.AsAddressed(err, rq.Repo.Name.String())
 }
 
 // virtualManifestGet is GET and HEAD of a manifest through a virtual repository.
@@ -511,7 +502,7 @@ func (f *Format) virtualTagsList(ctx context.Context, rq *formats.Request, w htt
 		})
 	}
 	if !held && failure != nil {
-		return asAddressed(rq, failure)
+		return failure
 	}
 	if !held {
 		return plan.Unknown(errs.E(errs.NotFound, errs.CodeOCINameUnknown, "No member of the repository holds anything of the image name."))
@@ -681,10 +672,10 @@ func (f *Format) virtualReferrers(ctx context.Context, rq *formats.Request, w ht
 	}
 	if !answered {
 		if failure != nil {
-			return asAddressed(rq, failure)
+			return failure
 		}
 		if refusal != nil {
-			return asAddressed(rq, refusal)
+			return refusal
 		}
 		return plan.Unknown(errs.E(errs.NotFound, errs.CodeOCINameUnknown, "No member of the repository serves referrers for this digest."))
 	}

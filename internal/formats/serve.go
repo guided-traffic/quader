@@ -53,19 +53,23 @@ const (
 //     [Format.WriteError], in the protocol's own shape. One it returns after the
 //     status line cannot be reported any more and aborts the connection; it is
 //     logged as a failure of the route unless it is the cancel of a client that left.
-//   - On an endpoint with exposure rules no answer carries Cache-Status, whoever
-//     set it (the format, the remote or the virtual engine, an error's headers):
-//     it tells whether the addressed repository proxies an upstream and whether
-//     the item was fetched lately, which the endpoint's consumers are not to see,
-//     as they do not see Quader-Resolved-From (R-EP-018, Q-EP-60).
+//   - On an endpoint with exposure rules no answer carries Cache-Status or
+//     Quader-Resolved-From, whoever set it (the format, the remote or the virtual
+//     engine, an error's headers): the first tells whether the addressed repository
+//     proxies an upstream and whether the item was fetched lately, the second names
+//     a member, and the endpoint's consumers are to see neither (R-EP-018, Q-EP-60).
+//   - The error of a virtual repository's route on such an endpoint is worded as the
+//     addressed repository's, whichever member, engine or format returned it, so no
+//     answer names a member (R-EP-018, Q-EP-56). A format does nothing for it.
 //   - No 404 carries Cache-Status, on any endpoint: a hidden item's 404 is decided before any lookup and carries none, so a missing
 //     item's must not either, or the header would tell the two apart (R-AUTHZ-016, Q-ARCH-1254). The log keeps an error's
 //     Cache-Status ([errs.LogAnswer]).
 func ServeRoute(f Format, w http.ResponseWriter, rq *Request, sameOrigin bool) {
 	tw := &trackWriter{ResponseWriter: w}
 	if rq.Endpoint.Rules {
-		tw.hide = []string{"Cache-Status"}
+		tw.hide = hiddenUnderRules
 	}
+	addressed := answersForMembers(rq)
 	var out http.ResponseWriter = tw
 	if rq.Route.Kind.WrapsContent() {
 		kind := content.Document
@@ -100,6 +104,9 @@ func ServeRoute(f Format, w http.ResponseWriter, rq *Request, sameOrigin bool) {
 	}
 	err := rq.Route.Handler(withRepositories(rq.Context(), rq), rq, out)
 	if err == nil {
+		if !tw.wrote {
+			tw.scrub(http.StatusOK) // the server writes the status line
+		}
 		return
 	}
 	if tw.wrote {
@@ -116,6 +123,9 @@ func ServeRoute(f Format, w http.ResponseWriter, rq *Request, sameOrigin bool) {
 	// refusal that a virtual repository's walk passed over is no answer and is not recorded.
 	if rf, ok := rules.RefusalOf(err); ok && rq.Host != nil {
 		rq.Host.RecordRefusal(rq.Context(), rq, rf)
+	}
+	if addressed {
+		err = addressedAnswer(rq, err)
 	}
 	renderError(f, tw, rq, err)
 }

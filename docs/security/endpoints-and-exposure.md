@@ -144,10 +144,11 @@ same rules (R-EP-018, [developer/endpoints.md](../developer/endpoints.md#package
   upstream's signature, is exposed whole, and a rule that would narrow it is refused (Q-APK-75). The cut is signed with the keys of the
   whole directory, so its signature does not say which endpoint it belongs to ([H-4192](../spec/formats/alpine.md#h-4192--a-client-cannot-tell-an-endpoints-cut-from-the-whole-directory-by-its-signature)).
   A caller who may not fill a remote member, on any endpoint, gets of it only the packages it stored (Q-APK-49).
-- **Member names.** On an endpoint with rules no answer carries `Quader-Resolved-From`. The virtual engine, the files address and the
-  walks of OCI and Hex word a member's failure, and its refusal by delivery rules, as the addressed repository's, with the code and
-  `Retry-After` (`errs.AsAddressed`, Q-EP-56; H-294): an answer there names the repository the caller addressed and no other. A merged
-  folder's entries carry no `resolvedFrom`.
+- **Member names.** On an endpoint with rules `formats.ServeRoute` words every error of a virtual repository's route as the addressed
+  repository's, whichever format or engine returned it, and removes `Quader-Resolved-From` (Q-EP-56; H-294). The files address words its
+  own (`errs.AsAddressed`), and a merged folder's entries carry no `resolvedFrom`. An answer there names in an error the repository the
+  caller addressed and no other; the replica's log holds at level `info` the sentence that was replaced, which names the member
+  where the member's own sentence did.
 - **Cache state.** On an endpoint with rules no answer of a format route carries `Cache-Status`: `formats.ServeRoute` removes it
   when the status line goes out, whoever set it, the npm handlers, the remote engine, the virtual merge or the headers of an error
   ([serve.go](../../internal/formats/serve.go), Q-EP-60). It would tell that the repository proxies an upstream, when an item was
@@ -266,10 +267,10 @@ makes it real: a pool value without an endpoint, during a Valkey outage.
 
 ### H-294 · The code of a member's failure tells that the addressed repository reaches an upstream
 
-Stage: the answer of the virtual engine on an endpoint with rules when a remote member fails and nothing else has the item
-(`Caller.asAddressed`, Q-EP-56).
+Stage: the answer of a virtual repository's route on an endpoint with rules when a remote member fails and nothing else has the item
+(`formats.ServeRoute`, Q-EP-56).
 
-Live wherever an npm virtual repository with a remote member is addressed through an endpoint with rules. The detail names only
+Live wherever a virtual repository with a remote member is addressed through an endpoint with rules. The detail names only
 the addressed repository, but the kind and the code stay (`502 upstream_error`, `504 upstream_timeout`, `503
 upstream_assumed_offline` with `Retry-After`), so a consumer learns that the repository it was given resolves through an upstream
 and when that upstream is failing. It learns no member name, no upstream host and nothing of the content; the `Cache-Status` of

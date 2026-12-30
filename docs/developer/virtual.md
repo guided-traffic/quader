@@ -465,8 +465,9 @@ engine's family (`proxy.Engine.FillRefused`, Q-EP-58). Nothing found: 404 if eve
 populate, which counts as a miss), else the failure of the first member that failed transiently. A failure after the first byte ends the
 request.
 
-On an endpoint with rules (`Caller.Rules`) no answer names a member (R-EP-018, Q-EP-56): `Artifact` and `Metadata` pass every error through
-`Caller.asAddressed` (`errs.AsAddressed`), which keeps kind, code, `Retry-After` and headers, writes a detail that names the virtual repository, keeps the
+On an endpoint with rules (`Caller.Rules`) no answer names a member (R-EP-018, Q-EP-56). `formats.ServeRoute` words the error of every
+virtual route there, also of a format that walks its members itself ([endpoints.md](endpoints.md#package-formats-on-an-endpoint-r-ep-018-r-ep-019)); the engine words its own too: `Artifact` and `Metadata` pass every error through
+`Caller.asAddressed` (`errs.AsAddressed`), which keeps kind, code, `Retry-After`, headers and the extension members of no installation, writes a detail that names the virtual repository, keeps the
 member's error as the logged cause, and turns a `NotFound` into the engine's one `404`.
 
 **Members of every format.** A virtual repository of a format whose protocol is `/files/` (`repository.AnyFormatMembers`) lists

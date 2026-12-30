@@ -295,23 +295,11 @@ func (p *vpackage) read(ctx context.Context, st Store, m *vmember, name string, 
 
 // missing is the answer when no member serves what is asked for (R-REPO-019 step 7): the first failure of a member, since "not found"
 // would be a false statement, then the first refusal of a member's rules, then the format's not found.
-func (p *vpackage) missing(rq *formats.Request, gone error) error {
+func (p *vpackage) missing(gone error) error {
 	if p.failure != nil {
-		return asAddressed(rq, p.failure)
+		return p.failure
 	}
-	return cmp.Or(asAddressed(rq, p.refusal), p.plan.Unknown(gone))
-}
-
-// asAddressed words a member's answer as the addressed repository's on an endpoint with exposure rules (errs.AsAddressed, R-EP-018); a
-// member's 404 is the format's own there.
-func asAddressed(rq *formats.Request, err error) error {
-	switch {
-	case !rq.Endpoint.Rules:
-		return err
-	case errs.KindOf(err) == errs.NotFound:
-		return notServed("file")
-	}
-	return errs.AsAddressed(err, rq.Repo.Name.String())
+	return cmp.Or(p.refusal, p.plan.Unknown(gone))
 }
 
 // handleVirtualPackage is GET and HEAD of packages/<name> of a virtual repository (R-HEX-019): the union by version of the members,
@@ -331,7 +319,7 @@ func (f *Format) handleVirtualPackage(ctx context.Context, rq *formats.Request, 
 		return err
 	}
 	if len(served) == 0 {
-		return p.missing(rq, notServed("release of "+short(name)+" the caller may read"))
+		return p.missing(notServed("release of " + short(name) + " the caller may read"))
 	}
 	msg := p.message(name, served)
 	if err := f.advise(ctx, rq, &msg); err != nil {
@@ -384,11 +372,11 @@ func (f *Format) handleVirtualFile(ctx context.Context, rq *formats.Request, w h
 		for _, m := range p.members {
 			p.refusal = cmp.Or(p.refusal, formats.Undelivered(m.mrq, l.name, l.version, rules.KindArtifact))
 		}
-		return p.missing(rq, gone)
+		return p.missing(gone)
 	}
 	source, err := memberSource(ctx, from, rq.Path)
 	if err != nil {
-		return asAddressed(rq, err)
+		return err
 	}
 	if source == formats.ResolvedUpstream && !from.pm.MayFill {
 		rq.Host.Resolver().Resolved(rq, formats.ResolvedNone)
@@ -399,7 +387,7 @@ func (f *Format) handleVirtualFile(ctx context.Context, rq *formats.Request, w h
 	}
 	if err := f.memberFile(ctx, from, l.kind, w); err != nil {
 		w.Header().Del(resolvedFromHeader)
-		return asAddressed(rq, err)
+		return err
 	}
 	rq.Host.Resolver().Resolved(rq, source)
 	return nil

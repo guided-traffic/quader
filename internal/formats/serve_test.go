@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"maps"
@@ -12,10 +13,13 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/observability"
+	rc "github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -270,6 +274,10 @@ func TestR_EP_018_NoCacheStatusOnAnEndpointWithRules(t *testing.T) {
 			w.WriteHeader(http.StatusNotModified)
 			return nil
 		},
+		"an answer the handler leaves to the server": func(_ context.Context, _ *Request, w http.ResponseWriter) error {
+			w.Header().Set("Cache-Status", status)
+			return nil
+		},
 		"an error": func(context.Context, *Request, http.ResponseWriter) error {
 			return errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "bad", errs.WithHeader("Cache-Status", status))
 		},
@@ -331,6 +339,111 @@ func TestR_AUTHZ_016_AMissingItemsNotFoundCarriesTheHeadersOfAHiddenOnes(t *test
 		}
 		if !strings.Contains(logged.String(), "cache_status=") {
 			t.Errorf("%s: the log lost the Cache-Status: %s", name, logged.String())
+		}
+	}
+}
+
+// refusals keeps the refusals of the delivery rules a route's answer recorded; it is a Host for that alone.
+type refusals struct {
+	Host
+	of []string
+}
+
+func (h *refusals) RecordRefusal(_ context.Context, _ *Request, rf *rules.Refusal) {
+	h.of = append(h.of, rf.Repo.String())
+}
+
+// TestR_EP_018_AVirtualRoutesErrorNamesNoMember: the error of a virtual repository's route on an endpoint with rules names the addressed
+// repository in body and headers, whatever a member answered, keeps status, code, Retry-After and the extension members of a gate's
+// refusal, and is the one 404 for a missing item. The replica's log holds the member's sentence in one line at level info, and a refusal of the
+// delivery rules is recorded for the member. A refusal of the request itself, an operation the endpoint does not serve among them, keeps
+// its sentence, and an item that is plainly missing writes no line, whatever the format calls it.
+// On any other endpoint, and for a remote repository, the answer is the handler's. Unit, 33 requests without a body; milliseconds.
+func TestR_EP_018_AVirtualRoutesErrorNamesNoMember(t *testing.T) {
+	const member = "it/gems-remote"
+	refused := &rules.Refusal{RepoID: 2, Repo: qr("gems-remote"), Name: "rake", Version: "13.0.0", Reason: rc.ReasonBlocked, Kind: rules.KindArtifact}
+	const worded = "it/key could not answer the request: "
+	for _, c := range []struct {
+		name   string
+		err    error
+		status int
+		detail string // on an endpoint with rules, through the virtual repository
+		has    string // a further part of that answer
+		logged bool
+	}{
+		{
+			"a member that does not answer", errs.E(errs.UpstreamTimeout, errs.CodeUpstreamTimeout, "The upstream of "+member+" did not answer in time.",
+				errs.WithRetryAfter(3*time.Second)), http.StatusGatewayTimeout, worded + "upstream timeout.", `"code":"upstream_timeout"`, true,
+		},
+		{"a refusal of a member's delivery rules", refused.Err(nil), http.StatusForbidden, worded + "not allowed in this repository.", `"code":"not_allowed_in_repository"`, true},
+		{
+			"a gate's refusal", errs.E(errs.Forbidden, errs.CodeVulnerabilityBlocked, "rake 13.0.0 of "+member+" is blocked.", errs.WithExtension("advisory", "GHSA-1"),
+				errs.WithInstallationExtension("findingId", "7")), http.StatusForbidden, worded + "download blocked by a finding.", `"advisory":"GHSA-1"`, true,
+		},
+		{
+			"an item an offline member has not cached", errs.E(errs.NotFound, errs.CodeNotCachedOffline, member+" is offline and the item is not in its cache."),
+			http.StatusNotFound, errs.DetailNotFound, `"code":"not_found"`, true,
+		},
+		{"an item a member lacks", errs.NotFoundBecause("the member " + member + " holds none"), http.StatusNotFound, errs.DetailNotFound, `"code":"not_found"`, false},
+		{"a sentence of a missing item", errs.E(errs.NotFound, errs.CodeNotFound, "The gem rake is not in "+member+"."), http.StatusNotFound, errs.DetailNotFound, `"code":"not_found"`, false},
+		{"a refusal of the request", errs.E(errs.Invalid, errs.CodeInvalidPath, "The path names no gem."), http.StatusBadRequest, "The path names no gem.", "", false},
+		{
+			"an operation the endpoint does not serve", errs.E(errs.NotImplemented, errs.CodeNPMAuditUnavailable, "it/key answers no audit here."),
+			http.StatusNotImplemented, "it/key answers no audit here.", "", false,
+		},
+		{"a missing item of a format's own code", errs.E(errs.NotFound, errs.CodeOCIManifestUnknown, "The manifest is unknown."), http.StatusNotFound, errs.DetailNotFound, `"code":"not_found"`, false},
+		{"a write", errs.E(errs.Forbidden, errs.CodeEndpointReadOnly, "This endpoint is read-only."), http.StatusForbidden, "This endpoint is read-only.", "", false},
+		{"an error nobody worded", errors.New("read " + member + ": connection reset"), http.StatusInternalServerError, errs.DetailInternal, "", false},
+	} {
+		for _, at := range []struct {
+			class repository.Class
+			rules bool
+		}{{repository.Virtual, true}, {repository.Virtual, false}, {repository.Remote, true}} {
+			var logged bytes.Buffer
+			host := &refusals{}
+			log := slog.New(slog.NewTextHandler(&logged, nil))
+			r := httptest.NewRequest(http.MethodGet, "/api/probe/it/key/rake", nil)
+			serve := func(route *Route, ep EndpointFacts) *httptest.ResponseRecorder {
+				rec := httptest.NewRecorder()
+				ServeRoute(fake{d: valid("probe")}, rec, &Request{
+					Request: r.WithContext(observability.ContextWithLogger(r.Context(), log)), Repo: &repository.Repository{Name: qr("key"), Class: at.class, Format: "probe"},
+					Route: route, Path: Path{Path: "rake"}, Log: log, Endpoint: ep, Host: host,
+				}, false)
+				return rec
+			}
+			rec := serve(&Route{Name: "probe.get", Kind: Metadata, Handler: func(_ context.Context, _ *Request, w http.ResponseWriter) error {
+				w.Header().Set("Quader-Resolved-From", member)
+				return c.err
+			}}, EndpointFacts{Name: "customers", Rules: at.rules})
+			where := fmt.Sprintf("%s, a %s repository, rules %v", c.name, at.class, at.rules)
+			if rec.Code != c.status {
+				t.Errorf("%s: status %d, want %d", where, rec.Code, c.status)
+			}
+			if got := rec.Header().Get("Quader-Resolved-From"); (got == "") != at.rules {
+				t.Errorf("%s: Quader-Resolved-From = %q", where, got)
+			}
+			if e, ok := errs.As(c.err); ok && e.RetryAfter > 0 && rec.Header().Get("Retry-After") != "3" {
+				t.Errorf("%s: Retry-After = %q", where, rec.Header().Get("Retry-After"))
+			}
+			if _, ok := rules.RefusalOf(c.err); ok && !slices.Equal(host.of, []string{member}) {
+				t.Errorf("%s: recorded for %v, want the member", where, host.of)
+			}
+			line := strings.Contains(logged.String(), "level=INFO")
+			if at.class != repository.Virtual || !at.rules {
+				e, ok := errs.As(c.err)
+				if ok && !strings.Contains(rec.Body.String(), `"detail":"`+e.Detail+`"`) || line {
+					t.Errorf("%s: %s (logged %s), want the handler's own sentence and no line", where, rec.Body, logged.String())
+				}
+				continue
+			}
+			body := rec.Body.String()
+			if !strings.Contains(body, `"detail":"`+c.detail+`"`) || !strings.Contains(body, c.has) || strings.Contains(body, member) ||
+				strings.Contains(body, "findingId") || strings.Contains(fmt.Sprint(rec.Header()), member) {
+				t.Errorf("%s: %v %s, want the detail %q and no member", where, rec.Header(), body, c.detail)
+			}
+			if line != c.logged || line && !strings.Contains(logged.String(), member) {
+				t.Errorf("%s: logged %q, want the line with the member's sentence %v", where, logged.String(), c.logged)
+			}
 		}
 	}
 }

@@ -1614,9 +1614,11 @@ type ExposureView interface {
   R-REPO-043).
 - **Only the addressed repository is named.** On an endpoint with `exposure: rules`, responses carry
   no `Quader-Resolved-From` (R-REPO-019), and no problem body names a repository other than the
-  addressed one: a member's failure is reported as the addressed repository's. The virtual engine
-  keeps the failure's kind, code, `Retry-After` and headers and replaces its detail by one that
-  names the addressed repository and the code's title; a missing item is the engine's one `404`
+  addressed one. The format boundary words every error of a virtual repository's route: kind, code,
+  `Retry-After`, headers and the extension members that name nothing of the installation (`advisory`) stay, the detail names
+  the addressed repository and the code's title, and a missing item is the one `404`. A refusal of the request itself (`400`,
+  `401`, `405`, `412`, `416`, `501`, `403 endpoint_read_only`) keeps its sentence. The replica logs what it replaced in one line
+  at level `info`, with the cause's own text; of a `404` only one whose code says why a member lacks the item (`not_cached_offline`)
   ([Q-EP-56](#q-ep-56--how-a-members-failure-is-reported-on-an-endpoint-with-rules)).
   The files address holds to the same: a member's refusal or failure is worded as the addressed
   repository's, and an entry of a merged folder carries no `resolvedFrom`.
@@ -2475,9 +2477,17 @@ rules endpoint, which the code still does, or if the code itself becomes sensiti
 Hex, Hugging Face and Ollama and the files address ask, for a member's refusal by its delivery rules as for its failure. The refusal is
 recorded for the member as before.
 
+**Amended 2026-12-30** (SRF-MEMBERNAMES-1): the rule is applied by `formats.ServeRoute`, as Q-EP-60's. Formats that walk their members
+themselves had to ask for the wording one by one, and most did not. The engine and the files address, which does not pass the boundary,
+keep their call; asked twice, the wording is the same. The wording keeps the extension members a caller of a Bastion reads
+([bastion.md](bastion.md) R-BAS-114), and `403 endpoint_read_only` keeps its sentence: it is said of every write and names no
+repository. A `4xx` is logged at debug level alone, so the boundary logs what it replaced at level `info`: the administrator reads there
+what was answered, in the member's own words.
+
 **Applied in the spec:** R-EP-018 ("Only the addressed repository is named"). Code: `AsAddressed` of
-[member.go](../../internal/errs/member.go), `virtual.Caller.asAddressed`, `files.Caller.Rules`. Tests:
-`TestR_EP_018_TheFilesAddressNamesNoMemberOnAnEndpointWithRules`, `TestR_EP_018_AWalkOnAnEndpointWithRulesWordsAMembersAnswerAsItsOwn`,
+[member.go](../../internal/errs/member.go), `addressedAnswer` of [addressed.go](../../internal/formats/addressed.go),
+`virtual.Caller.asAddressed`, `files.Caller.Rules`. Tests: `TestR_EP_018_AVirtualRoutesErrorNamesNoMember`,
+`TestR_EP_018_AGemsInfoNamesNoMemberOnAnEndpointWithRules`, `TestR_EP_018_TheFilesAddressNamesNoMemberOnAnEndpointWithRules`,
 `TestR_EP_018_AMembersAnswerIsWordedAsTheAddressedRepositorys`.
 
 ### Q-EP-57 · A write to a format that cannot be exposed

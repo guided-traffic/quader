@@ -10520,3 +10520,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Kit, `internal/formats/oci` and `internal/formats/ollama` | `GET` and `HEAD` of a tag whose manifest embeds a config, a layer or `{}`, local, remote and virtual, by a caller with read and one who reads metadata alone; a remote's referrer that carries content | under 0.01 s each | manifests of under 1 KiB | under 0.2 s |
 
 No integration case, no client and no end-to-end case. Only a format whose documents can embed a file's content needs such a case.
+
+## 595. What the wording of a virtual route's errors adds (SRF-MEMBERNAMES-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats` | `TestR_EP_018_AVirtualRoutesErrorNamesNoMember`: eleven errors of a member and of the request, each through a virtual repository with and without rules and through a remote one | under 0.01 s | none | none measurable |
+| Unit, `internal/formats/rubygems` | `TestR_EP_018_AGemsInfoNamesNoMemberOnAnEndpointWithRules`: one format through its real handler | 0.01 s | an info file of two lines | none measurable |
+| Unit, `internal/formats` | `TestR_EP_018_NoCacheStatusOnAnEndpointWithRules`: one answer more, whose status line the server writes | under 0.01 s | none | none measurable |
+
+OCI's own case of the wording is gone. No integration case, no client. With 25 formats the same: the boundary is one function.

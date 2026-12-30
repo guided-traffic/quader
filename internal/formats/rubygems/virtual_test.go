@@ -183,18 +183,26 @@ func (p remotePlan) Plan(context.Context, *formats.Request, formats.Path, format
 	return &formats.VirtualPlan{Admitted: true, Members: []formats.PlannedMember{{Member: p.member, Tier: formats.TierRemote}}}, nil
 }
 
+// remoteMember is the remote member of the virtual repository of throughRemote.
+var remoteMember = formats.RepoRef{ID: 12, Name: qname.Repo{Project: "it", Key: "gems-remote"}, Class: formats.Remote, Format: ID}
+
+// throughRemote are the options of a Host whose repository is the virtual it/gems-all over remoteMember, whose upstream is up.
+func throughRemote(up *formattest.MemRemote) formattest.HostOptions {
+	o := hostOptions()
+	o.Class, o.RepoKey, o.RemoteURL, o.Remote, o.Resolver = formats.Virtual, "gems-all", kitUpstream, up, remotePlan{member: remoteMember}
+	o.Members = []repository.Repository{{
+		ID: "12", Name: remoteMember.Name, Class: remoteMember.Class, Format: string(ID), Lifecycle: repository.Active, Version: 1,
+	}}
+	return o
+}
+
 // TestR_REPO_065_WhatAProbeOfRubyGemsIsThroughAVirtualRepository: a HEAD of a .gem through a virtual repository is the probe of the
 // remote member whose info answered the name, told on that member, with the file (Q-REPO-367, R-GEMS-019); a GET tells nothing. In-memory
 // host, gems of a few hundred bytes.
 func TestR_REPO_065_WhatAProbeOfRubyGemsIsThroughAVirtualRepository(t *testing.T) {
 	up := kitRemote(kitKept, kitRefused)
-	member := formats.RepoRef{ID: 12, Name: qname.Repo{Project: "it", Key: "gems-remote"}, Class: formats.Remote, Format: ID}
-	o := hostOptions()
-	o.Class, o.RepoKey, o.RemoteURL, o.Remote, o.Resolver = formats.Virtual, "gems-all", kitUpstream, up, remotePlan{member: member}
-	o.Members = []repository.Repository{{
-		ID: "12", Name: member.Name, Class: member.Class, Format: string(ID), Lifecycle: repository.Active, Version: 1,
-	}}
-	h := formattest.NewHost(New(), o)
+	h := formattest.NewHost(New(), throughRemote(up))
+	member := remoteMember
 	ctx := context.Background()
 	gem := gemtest.Path(kitSpec(kitKept))
 	for _, method := range []string{http.MethodHead, http.MethodGet} {
@@ -209,5 +217,27 @@ func TestR_REPO_065_WhatAProbeOfRubyGemsIsThroughAVirtualRepository(t *testing.T
 	}
 	if on := up.ProbedOnSeen(); len(on) != 1 || on[0].Name != member.Name {
 		t.Errorf("the probe was told on %+v, want the remote member", on)
+	}
+}
+
+// TestR_EP_018_AGemsInfoNamesNoMemberOnAnEndpointWithRules: info/<name> through a virtual repository whose only member's upstream does
+// not answer names the addressed repository on an endpoint with rules and the member on any other, as RubyGems reads it (WriteError).
+// Unit, two requests; milliseconds.
+func TestR_EP_018_AGemsInfoNamesNoMemberOnAnEndpointWithRules(t *testing.T) {
+	const member, info = "it/gems-remote", "info/" + kitGem
+	for _, onRules := range []bool{true, false} {
+		up := kitRemote(kitKept)
+		up.Refused = map[string]error{info: errs.E(errs.UpstreamTimeout, errs.CodeUpstreamTimeout, "The upstream of "+member+" did not answer in time.")}
+		h := formattest.NewHost(New(), throughRemote(up))
+		if onRules {
+			h.UseEndpoint(t, formats.EndpointFacts{Name: "customers", Rules: true}, authz.ExposureRuleInput{Packages: authz.PatternLists{Include: []string{kitGem}}, Enabled: true})
+		}
+		r, err := h.Serve(context.Background(), http.MethodGet, info, nil, false)
+		if err != nil || r.Code != http.StatusGatewayTimeout {
+			t.Fatalf("rules %v: %v %v", onRules, r, err)
+		}
+		if body := r.Body.String(); strings.Contains(body, member) == onRules || strings.Contains(body, "it/gems-all") != onRules {
+			t.Errorf("rules %v: %s", onRules, body)
+		}
 	}
 }

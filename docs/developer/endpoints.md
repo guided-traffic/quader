@@ -116,6 +116,7 @@ The effective TLS block of a further endpoint is `server.tls` with the endpoint'
 | [internal/authz/exposure.go](../../internal/authz/exposure.go) | The rule model, compilation into the index, matching, the explanation of the dry run, the fingerprint, `ExposureCeiling` (the modes, and the format facts `catalog.Exposure` and `catalog.Versioning` it reads from the catalog), `ExposureCeiling.View` and `ExposureView` (what a format filters with, R-EP-018; a package, its versions and its tags decided on the package document's path, Q-AUTHZ-251, Q-AUTHZ-255) |
 | [internal/api/dispatch/dispatcher.go](../../internal/api/dispatch/dispatcher.go) | `endpointFacts`: the name, `Rules`, `CacheFill`, the exposure fingerprint and the view of a format request, from the listener and the request's index |
 | [internal/formats/npm/exposure.go](../../internal/formats/npm/exposure.go) | npm's exposure adapter (ranges, dimensions), the filter of rows and of documents, `viewOf`, the read-for-write refusal (R-NPM-048) |
+| [internal/formats/addressed.go](../../internal/formats/addressed.go) | `addressedAnswer`: the error of a virtual route on an endpoint with rules, worded as the addressed repository's, and its line in the log; the headers no answer there carries |
 | [internal/virtual/artifact.go](../../internal/virtual/artifact.go) | `Caller.asAddressed`: a member's refusal or failure as the addressed repository's on an endpoint with rules, worded by `errs.AsAddressed` ([member.go](../../internal/errs/member.go)); the refused member counted through `Options.FillRefused` |
 | [internal/api/edge/subject.go](../../internal/api/edge/subject.go) | `SubjectFrom`, `SubjectOf`: the one conversion that builds an `authz.Subject`, with the listener's endpoint; `ActorFrom` |
 | [internal/authz/exposure_service.go](../../internal/authz/exposure_service.go) | `ExposureService`: validation, create in the caller's transaction, replace, delete, get, list, counts, `Check` (a check that names a package and no versions asks the late-bound `StoredPackages`, set by `wirePackagesAPI`, outside its transaction; Q-EP-61); the `endpoint.exposure.*` events with their journal entries |
@@ -276,11 +277,16 @@ remote / virtual handler ─► merge or rewrite ─► the format's own filter 
   references on the filtered document, hidden versions and tarballs are the `404` of a missing one, `?write=true` is `403
   endpoint_read_only`; the rendition key and the ETag held the endpoint and the fingerprint before (Q-NPM-26), so a rule
   change misses every cached rendition and fails every earlier validator.
-- **Member names** (Q-EP-56). On an endpoint with rules the virtual engine sets no `Quader-Resolved-From` and reports a
-  member's failure as the addressed repository's: `errs.AsAddressed` keeps kind, code, `Retry-After` and headers and
-  rewrites the detail; a member's `NotFound` is the engine's one `404`. A format that walks the members itself (OCI, Hex, Hugging Face,
-  Ollama) and the files address (`files.Caller.Rules`, set by `rawfiles`) ask the same function, for the failure and for the refusal by
-  delivery rules they keep; the files address also lists a merged folder without `resolvedFrom`.
+- **Member names** (Q-EP-56). `formats.ServeRoute` words the error of every virtual route on an endpoint with rules
+  (`addressedAnswer` of [addressed.go](../../internal/formats/addressed.go)) and removes `Quader-Resolved-From`; a format does nothing for
+  it. The virtual engine and the files address (`files.Caller.Rules`, set by `rawfiles`), which does not pass the boundary, ask the same
+  function, `errs.AsAddressed`; the files address also lists a merged folder without `resolvedFrom`.
+
+  | The error | The answer | The log |
+  |---|---|---|
+  | `400`, `401`, `405`, `412`, `416`, `501`, `403 endpoint_read_only` | as the handler returned it | as everywhere |
+  | `404` | the one `404` of a missing item | none, but for `not_cached_offline`: one line at `info` with the cause |
+  | any other `errs.Error` | kind, code, `Retry-After`, headers and extension members stay, without those of `WithInstallationExtension`; the detail is worded anew | one line at `info` with the cause |
 - **Cache state** (Q-EP-60). `formats.ServeRoute` removes `Cache-Status` from every answer of a format route on an endpoint
   with rules when the status line goes out, whoever set it.
 - **Cache fill** (R-EP-019). `Subject.CacheFill` is false on an endpoint with `cache_fill: false`; the populate check
