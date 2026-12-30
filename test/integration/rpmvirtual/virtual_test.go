@@ -12,18 +12,30 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
+	"github.com/guided-traffic/quader/internal/formats/membertag"
 	"github.com/guided-traffic/quader/internal/openpgp"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/rpmstub"
 )
 
-// The member paths of the merged primary (Q-RPM-66): below the root, members/<memberKey>/<the member's href>.
-func viaLocal(p rpmstub.Package) string {
-	return "members/" + rLocal + "/" + strings.TrimPrefix(p.File(), shared+"/")
+// below is the folder of a member's packages below a root of the virtual repository (Q-RPM-66): members/<member tag>/.
+func (e *env) below(member string) string {
+	return "members/" + membertag.Of(e.st.Number(`SELECT id FROM repositories WHERE key = $1`, member)) + "/"
 }
 
-func viaRemote(p rpmstub.Package) string {
-	return "members/" + rRemote + "/" + strings.TrimPrefix(p.File(), shared+"/")
+// The member paths of the merged primary: below the root, the member's folder and the member's href.
+func (e *env) viaLocal(p rpmstub.Package) string {
+	return e.below(rLocal) + strings.TrimPrefix(p.File(), shared+"/")
+}
+
+func (e *env) viaRemote(p rpmstub.Package) string {
+	return e.below(rRemote) + strings.TrimPrefix(p.File(), shared+"/")
+}
+
+// sorted are hrefs in the order hrefs and listed give them.
+func sorted(want ...string) []string {
+	slices.Sort(want)
+	return want
 }
 
 // hello is a package of the local member's own root.
@@ -60,7 +72,7 @@ func TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_AVirtualMergesItsMembersUnderIt
 	localFoo := pkg(libfoo, "the local libfoo")
 
 	// Before any upload the virtual repository builds the roots of rpm.paths: the stub's root and the one the stub lacks, empty.
-	e.waitListed(rVirtual, shared, 20*time.Second, viaRemote(libfoo), viaRemote(libbar), viaRemote(tool))
+	e.waitListed(rVirtual, shared, 20*time.Second, e.viaRemote(libfoo), e.viaRemote(libbar), e.viaRemote(tool))
 
 	t.Run("R-RPM-022 a PUT through the virtual repository is stored in its deployment target", func(t *testing.T) {
 		e := e.at(t)
@@ -104,25 +116,25 @@ func TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_AVirtualMergesItsMembersUnderIt
 
 	t.Run("R-RPM-019 the roots of both members, the local <NEVRA> first, and the member paths", func(t *testing.T) {
 		e := e.at(t)
-		e.waitListed(rVirtual, shared, 20*time.Second, viaLocal(libfoo), viaRemote(libbar), viaRemote(tool))
+		e.waitListed(rVirtual, shared, 20*time.Second, e.viaLocal(libfoo), e.viaRemote(libbar), e.viaRemote(tool))
 		var own3 []string
 		for _, n := range []string{"hello", "hello2", "hello3"} {
 			p, _ := hello(n)
-			own3 = append(own3, "members/"+rLocal+"/Packages/"+p.Name+"-1.0-1.el10.x86_64.rpm")
+			own3 = append(own3, e.below(rLocal)+"Packages/"+p.Name+"-1.0-1.el10.x86_64.rpm")
 		}
 		e.waitListed(rVirtual, own, 20*time.Second, own3...)
 		if got := e.listed(rVirtual, missing); len(got) != 0 {
 			t.Errorf("the root the stub lacks lists %v", got)
 		}
-		a := e.get(rVirtual, shared+"/"+viaLocal(libfoo), e.admin)
+		a := e.get(rVirtual, shared+"/"+e.viaLocal(libfoo), e.admin)
 		if a.Status != http.StatusOK || !bytes.Equal(a.Body, localFoo) || a.Header.Get("Quader-Resolved-From") != rLocal {
 			t.Errorf("libfoo by its member path: %d %q", a.Status, a.Header.Get("Quader-Resolved-From"))
 		}
-		a = e.get(rVirtual, shared+"/"+viaRemote(libbar), e.admin)
+		a = e.get(rVirtual, shared+"/"+e.viaRemote(libbar), e.admin)
 		if a.Status != http.StatusOK || !bytes.Equal(a.Body, e.stub.File(libbar.File())) {
 			t.Errorf("libbar by its member path: %d", a.Status)
 		}
-		status(t, e.get(rVirtual, shared+"/members/rpm-other/"+strings.TrimPrefix(libbar.File(), shared+"/"), e.admin), http.StatusNotFound, "rpm_not_found")
+		status(t, e.get(rVirtual, shared+"/"+e.below(rNoTgt)+strings.TrimPrefix(libbar.File(), shared+"/"), e.admin), http.StatusNotFound, "rpm_not_found")
 		if a := e.get(rVirtual, shared+"/.treeinfo", e.admin); a.Status != http.StatusOK || a.Header.Get("Content-Type") != "text/plain; charset=utf-8" {
 			t.Errorf(".treeinfo of the remote member: %d %q", a.Status, a.Header.Get("Content-Type"))
 		}
@@ -167,9 +179,9 @@ func TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_AVirtualMergesItsMembersUnderIt
 		t.Cleanup(func() { fill("read") })
 		alice := func(p string) testenv.Answer { return e.get(rVirtual, p, e.alice) }
 		testenv.WaitFor(t, "alice's primary to list the local libfoo and the cached libbar alone", 20*time.Second, func() bool {
-			return slices.Equal(hrefs(e.fileBy(alice, shared, "primary")), []string{viaLocal(libfoo), viaRemote(libbar)})
+			return slices.Equal(hrefs(e.fileBy(alice, shared, "primary")), sorted(e.viaLocal(libfoo), e.viaRemote(libbar)))
 		})
-		if got, want := e.listed(rVirtual, shared), []string{viaLocal(libfoo), viaRemote(libbar), viaRemote(tool)}; !slices.Equal(got, want) {
+		if got, want := e.listed(rVirtual, shared), sorted(e.viaLocal(libfoo), e.viaRemote(libbar), e.viaRemote(tool)); !slices.Equal(got, want) {
 			t.Fatalf("the administrator's primary lists %v, want %v", got, want)
 		}
 		md, sig := signedRepoMD(t, alice, shared)
@@ -179,7 +191,7 @@ func TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_AVirtualMergesItsMembersUnderIt
 		if updates := string(e.fileBy(alice, shared, "updateinfo")); !strings.Contains(updates, "<id>"+rpmstub.Advisory+"</id>") {
 			t.Errorf("alice's repomd.xml does not lead to the merged updateinfo:\n%s", updates)
 		}
-		status(t, alice(shared+"/"+viaRemote(tool)), http.StatusNotFound, "")
+		status(t, alice(shared+"/"+e.viaRemote(tool)), http.StatusNotFound, "")
 	})
 
 	t.Run("R-RPM-029 an endpoint that does not fill lists a remote member's package once its cache holds it", func(t *testing.T) {
@@ -194,20 +206,20 @@ func TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_AVirtualMergesItsMembersUnderIt
 		}
 		epoch := a.Header.Get("Quader-Authz-Epoch")
 		customers := func(p string) testenv.Answer { return e.customers(tok, rVirtual, p, "Quader-Authz-Min-Epoch", epoch) }
-		if got, want := hrefs(e.fileBy(customers, shared, "primary")), []string{viaLocal(libfoo), viaRemote(libbar)}; !slices.Equal(got, want) {
+		if got, want := hrefs(e.fileBy(customers, shared, "primary")), sorted(e.viaLocal(libfoo), e.viaRemote(libbar)); !slices.Equal(got, want) {
 			t.Fatalf("the endpoint's primary lists %v, want %v", got, want)
 		}
 		md, sig := signedRepoMD(t, customers, shared)
 		if _, err := openpgp.VerifyDetached(md, sig, e.certs(rVirtual), time.Now(), openpgp.DefaultLimits()); err != nil {
 			t.Fatalf("the endpoint's repomd.xml.asc does not verify with the virtual repository's key: %v", err)
 		}
-		status(t, customers(shared+"/"+viaRemote(tool)), http.StatusNotFound, "")
+		status(t, customers(shared+"/"+e.viaRemote(tool)), http.StatusNotFound, "")
 		// A fill through the default endpoint brings tool into the remote member's cache; the first repomd.xml after the period lists it.
-		status(t, e.get(rVirtual, shared+"/"+viaRemote(tool), e.admin), http.StatusOK, "")
+		status(t, e.get(rVirtual, shared+"/"+e.viaRemote(tool), e.admin), http.StatusOK, "")
 		testenv.WaitFor(t, "the endpoint's primary to list tool after the period", 10*time.Second, func() bool {
-			return slices.Equal(hrefs(e.fileBy(customers, shared, "primary")), []string{viaLocal(libfoo), viaRemote(libbar), viaRemote(tool)})
+			return slices.Equal(hrefs(e.fileBy(customers, shared, "primary")), sorted(e.viaLocal(libfoo), e.viaRemote(libbar), e.viaRemote(tool)))
 		})
-		if a := customers(shared + "/" + viaRemote(tool)); a.Status != http.StatusOK || !bytes.Equal(a.Body, e.stub.File(tool.File())) {
+		if a := customers(shared + "/" + e.viaRemote(tool)); a.Status != http.StatusOK || !bytes.Equal(a.Body, e.stub.File(tool.File())) {
 			t.Fatalf("tool by its member path on the endpoint: %d", a.Status)
 		}
 	})
@@ -220,7 +232,7 @@ func TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_AVirtualMergesItsMembersUnderIt
 		if a.Status/100 != 2 {
 			t.Fatalf("claim = %d %s", a.Status, a.Body)
 		}
-		e.waitListed(rVirtual, shared, 20*time.Second, viaLocal(libfoo), viaRemote(tool))
+		e.waitListed(rVirtual, shared, 20*time.Second, e.viaLocal(libfoo), e.viaRemote(tool))
 	})
 
 	t.Run("R-RPM-021 a remote member's changed repomd.xml is merged", func(t *testing.T) {
@@ -233,7 +245,7 @@ func TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_AVirtualMergesItsMembersUnderIt
 		if a := e.get(rRemote, shared+"/repodata/repomd.xml", e.admin); !bytes.Equal(a.Body, e.stub.File(shared+"/repodata/repomd.xml")) {
 			t.Fatalf("the remote member serves the old repomd.xml: %d", a.Status)
 		}
-		e.waitListed(rVirtual, shared, 20*time.Second, viaLocal(libfoo), viaRemote(tool), viaRemote(rpmstub.Added))
+		e.waitListed(rVirtual, shared, 20*time.Second, e.viaLocal(libfoo), e.viaRemote(tool), e.viaRemote(rpmstub.Added))
 	})
 
 	// R-REPO-016, Q-REPO-681: the virtual repository keeps its merged roots, which a reindex builds again. The root of rpm.paths the stub

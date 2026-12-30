@@ -180,7 +180,7 @@ flowchart LR
   rx["POST …/reindex"] -- "Reindex, full" --> q
   q --> b["buildVirtual: roots, inputs"]
   b -- "inputs unchanged,<br/>not full" --> ck["recordInputs: checked_at"]
-  b -- "changed" --> m["merge: primary in member order,<br/>Relocate to members/&lt;key&gt;/&lt;href&gt;,<br/>filelists and other by pkgid,<br/>updateinfo, group, modules"]
+  b -- "changed" --> m["merge: primary in member order,<br/>Relocate to members/&lt;tag&gt;/&lt;href&gt;,<br/>filelists and other by pkgid,<br/>updateinfo, group, modules"]
   m -- "Chunker.To: the lists<br/>in the spool" --> r["build.Assemble, sign<br/>with the virtual's key"]
   r --> p["publishRoot: files, built_seq,<br/>generation, inputs"]
 ```
@@ -189,7 +189,7 @@ flowchart LR
 |---|---|
 | [class_virtual.go](../../internal/formats/rpm/class_virtual.go) | The class `virtual`: resolution `FirstMatch`, a local member's attached document as its `LocalDocument`, no merge on the request path |
 | [handlers_virtual.go](../../internal/formats/rpm/handlers_virtual.go) | The gate of the merged metadata (`rpm_members_unreadable`, Q-RPM-67), a package by its own path through the resolver's artifact tiers, a member path (`handleMember`, Q-RPM-66), any other path from the first member (Q-RPM-71), the probes |
-| [paths.go](../../internal/formats/rpm/paths.go) | `kindMember`: `<root>/members/<key>/<href>`, its root and the member's path |
+| [paths.go](../../internal/formats/rpm/paths.go) | `kindMember`: `<root>/members/<member tag>/<href>`, its root and the member's path |
 | [repodata/upstream.go](../../internal/formats/rpm/repodata/upstream.go), [files.go](../../internal/formats/rpm/repodata/files.go) | `Relocate` (a `primary` element at its member path, its other bytes kept), `ReadPackageIDs` (the elements of `filelists` and `other` by `pkgid`), `Chunker` (the merged elements compressed in frames of about a MiB, kept or handed to `To`), `Writer.AddChunk` and `AddChunks` (a frame, or a file of them, behind the head) |
 | [formatdata/rpm/virtual_build.go](../../internal/formatdata/rpm/virtual_build.go) | `buildVirtual`: the roots, the retirement of a root no longer served, each member's `repomd.xml` (a local member's published one, a remote member's snapshot through `Indexer.Snapshot`), the inputs (the fingerprint and the local members' generations, Q-RPM-204) and `inputsUnchanged`, which a full build (a reindex, a restore) and one after a failed build pass (Q-RPM-68, Q-RPM-102), the keys, opened after the merge (Q-DEB-63060), the merge (a second time without the packages whose `filelists` or `other` entry does not read, `follow`), whose lists go to the spool (`lists`; `primary` through a staged file, since its head states the count) and the reasons `member_unavailable`, `member_invalid` and `member_withheld` (a local member withheld after a restore, whose build queues this one) |
 | [formatdata/rpm/virtual_store.go](../../internal/formatdata/rpm/virtual_store.go) | The statements of [rpm_virtual.sql](../../internal/meta/postgres/queries/rpm_virtual.sql): the virtuals of a member (nested ones included), the roots a virtual must hold, the check, the due virtuals |
@@ -205,8 +205,11 @@ finds nothing to do. The table is transient. `upstream_repository_purge` is 0030
 of `rpm_remote_absent_roots` added.
 
 **A member path is below its root.** A client resolves an `href` against the root's `baseurl`, so the merged `primary` names
-`members/<key>/<href>` and the client asks `<root>/members/<key>/<href>`; the handler serves `<root>/<href>` of that member after the
-plan of R-REPO-019 admitted it, from a local member's items, a remote member's cache or, for a caller who may fill, its upstream.
+`members/<member tag>/<href>` (`formats.MemberTag`) and the client asks `<root>/members/<member tag>/<href>`; the handler finds the
+member by its tag (`formats.MemberByTag`) and serves `<root>/<href>` of that member after the plan of R-REPO-019 admitted it, from a
+local member's items, a remote member's cache or, for a caller who may fill, its upstream. The published metadata name the path in
+the form of the build that wrote them, so after an update that changes the form a virtual repository is built anew within
+`rpm.virtual_index_interval`; until then, and for a client until its next refresh, a path of the old form answers `404`.
 
 ## A remote's keys on save
 
@@ -395,7 +398,7 @@ keeps that.
 
 **Members not filled.** `newExposer` takes every active remote member on an endpoint that does not fill, and on one that fills those the
 plan of the root's `repomd.xml`, for every request of the root, holds without `MayFill`, decided in process. The cut keeps such a member's package element only where the
-member caches the file at its member path (`parsePath` of `members/<key>/<href>` below the root) with the element's SHA-256. A fill
+member caches the file at its member path (`parsePath` of `members/<member tag>/<href>` below the root) with the element's SHA-256. A fill
 through another endpoint or a cleanup changes the cache while the published generation stays, so `observe` hashes the members' ids and
 their `CacheState` (per member the count of its live `.rpm` files below the root and the sum of their ids) into the `tree/` and `files/`
 keys; `cacheState` reads it once per `virtual.mergedMetadataTtlSeconds`, in periods counted from the epoch (key `cache-state/<ids>/…`);

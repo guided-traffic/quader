@@ -146,7 +146,7 @@ same rules (R-EP-018, [developer/endpoints.md](../developer/endpoints.md#package
   A caller who may not fill a remote member, on any endpoint, gets of it only the packages it stored (Q-APK-49).
 - **Member names.** On an endpoint with rules `formats.ServeRoute` words every error of a virtual repository's route as the addressed
   repository's, whichever format or engine returned it, and removes `Quader-Resolved-From` (Q-EP-56; H-294). The files address words its
-  own (`errs.AsAddressed`), and a merged folder's entries carry no `resolvedFrom`. An answer there names in an error the repository the
+  own (`errs.AsAddressed`), and a merged folder's entries carry no `resolvedFrom`. An answer there names the repository the
   caller addressed and no other; the replica's log holds at level `info` the sentence that was replaced, which names the member
   where the member's own sentence did. The management API names the addressed repository too, except in the operations on a
   repository's configuration, for its readers. The endpoint's mode travels with the subject of a request, so the files service, the
@@ -154,7 +154,9 @@ same rules (R-EP-018, [developer/endpoints.md](../developer/endpoints.md#package
   attestation of a member's file there through the virtual repository (R-SIG-054); the referrers of an OCI virtual repository still list
   it ([H-5271](#h-5271--the-referrers-of-an-image-a-member-holds-list-quaders-attestation-which-names-the-member)). One test asks every
   read operation of the API that takes a repository, through an endpoint with rules and through one without
-  (`TestR_EP_018_NoReadOfTheAPINamesAVirtualRepositorysMember`, [H-5269](#h-5269--an-operation-that-names-a-member-in-a-state-no-test-builds-is-not-found)).
+  (`TestR_EP_018_NoReadOfTheAPINamesAVirtualRepositorysMember`, [H-5269](#h-5269--an-operation-that-names-a-member-in-a-state-no-test-builds-is-not-found)). Where an answer must tell members apart, on any endpoint, it carries a tag of the member's row ID
+  (`formats.MemberTag`, [Q-EP-44290](../spec/endpoints.md#q-ep-44290--an-answer-names-a-member-of-a-virtual-repository-by-a-tag-of-its-row-id);
+  what the tag gives away: [H-5270](#h-5270--a-members-tag-gives-its-row-id-to-who-tries-the-numbers)).
 - **Cache state.** On an endpoint with rules no answer of a format route carries `Cache-Status`: `formats.ServeRoute` removes it
   when the status line goes out, whoever set it, the npm handlers, the remote engine, the virtual merge or the headers of an error
   ([serve.go](../../internal/formats/serve.go), Q-EP-60). It would tell that the repository proxies an upstream, when an item was
@@ -353,6 +355,17 @@ Subject: counts, a pattern and states; no name, no upstream host, no content.
 Dormant: an operation that names a member only in a state the test does not build is not found by it. The test stops a merge; nothing
 checks an answer's body when it is sent. What makes it real: such an operation, or a member that only one format's operation answers, for
 which the test has no repository.
+
+### H-5270 · A member's tag gives its row ID to who tries the numbers
+
+Component: `formats.MemberTag`, in the paths, ids and URLs an answer of a virtual repository tells its members apart by.
+
+Live. The tag is a hash without a key of the member's row ID, a number that counts up. Who holds a tag finds the number by trying, and
+sees which entries share a member, which member was made first, and that one repository is a member of two virtual repositories. Subject:
+numbers and groupings; the tag holds no key, no project and no name, and no operation takes the number in the place of a name or a right.
+The number stands beside the repository's name only in an audit event's `resource.id`, in the job list and in the lock list, which the
+roles of the instance read. What makes it real: a reader for whom the number of repositories of the installation, or that two virtual
+repositories share a member, is confidential; or one who holds a tag and an audit export.
 
 ### H-5271 · The referrers of an image a member holds list Quader's attestation, which names the member
 

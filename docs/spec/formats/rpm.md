@@ -167,7 +167,7 @@ integration `TestR_RPM_002_AChangeOfTheFolderDepth`. Built (2026-12-17, package 
 - **A path** is at most 16 directories and a file, at most 1,024 bytes; each segment 1 to 255 bytes of letters, digits and `._+~^-`,
   starting with a letter, a digit or `_` (Q-RPM-41). Any other path answers `404` `rpm_not_found` before anything is read.
 - **A dot file of a tree** (`.treeinfo`, `.discinfo`) is the one exception: a last segment of a dot and a valid segment, not ending in
-  `.rpm` and not below `repodata/` or `members/`, is a file of the route "any other path" (Q-RPM-54); a directory never starts with a dot.
+  `.rpm` and not below `repodata/` or a member path (R-RPM-019), is a file of the route "any other path" (Q-RPM-54); a directory never starts with a dot.
 
 - **A root** is the directory that holds a `repodata/` folder. The setting `rpm.depth` of a local repository (`0` in the field, a
   number from 0 to 8; an advanced setting) says how many directory levels below the repository name a root: with `0` the repository
@@ -703,7 +703,7 @@ unit `TestR_REPO_065_WhatAProbeOfRPMIsThroughAVirtualRepository` and the kit's, 
 | `<root>/repodata/<file>` | all | `Download` | a metadata file; immutable when content-addressed (`Cache-Control: max-age=31536000, immutable`); on a remote one without a digest in its name only where `repomd.xml` names it (R-RPM-016) |
 | `<path>/<file>.rpm` | all | `Download`; `Upload` (`PUT`, local; through a virtual its deploy target's, Q-RPM-69), `Delete` (local) | a package; through a virtual from the first member that serves it (R-REPO-019) |
 | `<root>/comps.xml`, `modules.yaml`, `updateinfo.xml` | all; `PUT` and `DELETE` local | `Metadata`; `Upload`, `Delete` | the attached files (R-RPM-011, Q-RPM-44), a remote's of their kind too (R-RPM-016); `Cache-Control: private, no-cache` |
-| `<root>/members/<memberKey>/<href>` | virtual | `Download` | a member's package `<root>/<href>`, by the path the merged `primary` names (R-RPM-019, Q-RPM-66) |
+| `<root>/members/<member tag>/<href>` | virtual | `Download` | a member's package `<root>/<href>`, by the path the merged `primary` names (R-RPM-019, Q-RPM-66) |
 | `signing-key.asc` | all | `Computed` | local and virtual: the repository's keys; remote: `rpm.upstreamKeys`, `404` without |
 | any other path | all; `404` on a local | `Metadata` | a remote passes its upstream's key files, `.treeinfo` and `.discinfo`, anything else is `404` ([Q-RPM-680](#q-rpm-680--of-the-other-files-of-a-tree-a-remote-serves-only-what-quader-has-read-as-what-it-is)); a virtual answers from its first member that has it (Q-RPM-71) |
 
@@ -1127,10 +1127,10 @@ GAP-51c): a remote member's package that does not read costs only itself, `merge
 flowchart LR
   L["local member<br/>its published &lt;root&gt;"] --> M
   R["remote member<br/>snapshot of a root of rpm.paths"] --> M
-  M["merge in member order<br/>rules, claims, first &lt;NEVRA&gt;"] --> P["primary: href members/&lt;key&gt;/&lt;href&gt;<br/>filelists, other by pkgid<br/>updateinfo, group, modules"]
+  M["merge in member order<br/>rules, claims, first &lt;NEVRA&gt;"] --> P["primary: href members/&lt;tag&gt;/&lt;href&gt;<br/>filelists, other by pkgid<br/>updateinfo, group, modules"]
   P --> S["signed with the virtual's key<br/>&lt;root&gt;/repodata/"]
   S --> C["dnf, zypper"]
-  C -- "&lt;root&gt;/members/&lt;key&gt;/&lt;href&gt;" --> H["that member, its read and fill rules"]
+  C -- "&lt;root&gt;/members/&lt;tag&gt;/&lt;href&gt;" --> H["that member, its read and fill rules"]
 ```
 
 - **Roots.** A virtual repository serves the roots of its local members and the roots its setting `rpm.paths` lists (paths below its
@@ -1144,8 +1144,9 @@ flowchart LR
   members of a root, local ones included, share the 256 MiB of rows of R-RPM-016, some eight repositories of the size of Fedora's
   `Everything`; past them the root fails with `member_invalid` and keeps its generation (Q-RPM-209). A remote member's package is listed when
   its entries in all three lists read; else it is left out of the three, and a `<NEVRA>` comes from the next member that has it (Q-RPM-9710).
-- **Member paths.** Every package's `location href` becomes `members/<memberKey>/<the member's href>`, below the root, so a client
-  asks `<root>/members/<memberKey>/<href>` (Q-RPM-66); its other bytes stay the member's where it uses createrepo_c's prefixes (Q-RPM-9710). Such a path resolves on that member, which must
+- **Member paths.** Every package's `location href` becomes `members/<member tag>/<the member's href>`, below the root, so a client
+  asks `<root>/members/<member tag>/<href>` (Q-RPM-66). The tag is 16 hex digits of a hash of the member's row ID (`formats.MemberTag`): the
+  path names no member, on any endpoint and through a Bastion (R-EP-018, R-BAS-114), and a member's rename moves no path. The element's other bytes stay the member's where it uses createrepo_c's prefixes (Q-RPM-9710). Such a path resolves on that member, which must
   be an active member of the virtual (`404` otherwise), with the virtual's patterns, pins and claims, the member's read rule and a remote
   member's fill rule (R-AUTHZ-009), as Debian's (R-DEB-027); the answer names the member in `Quader-Resolved-From`. A remote member's
   index that sends a client to another server is refused by that member (R-RPM-016): the root fails with `member_invalid` and keeps its
@@ -1599,8 +1600,8 @@ flowchart LR
   `other` are cut from the root's published generation at the request, and a `repomd.xml` naming them is signed with the repository's key
   (Q-RPM-93). Each generation the retention keeps (R-RPM-012) is cut the same way, so a client in the middle of an update finds its files.
   The attached documents (`comps`, `updateinfo`, `modules`) and any other file of a tree answer `404` there. A virtual's member path is
-  decided on the member row's `<EVR>`, its epoch included. The cut reads what Quader published: a location of up to 1,097 bytes, a member's
-  1,024 below `members/<memberKey>/`, an element larger than a member's by that location written anew (Q-RPM-2900), and up to 2,000,000
+  decided on the member row's `<EVR>`, its epoch included. The cut reads what Quader published: a location of up to 1,049 bytes, a member's
+  1,024 below `members/<member tag>/`, an element larger than a member's by that location written anew (Q-RPM-2900), and up to 2,000,000
   packages, of which it keeps the checksums alone (Q-RPM-209).
 - **A member the caller may not fill**, every remote member on an endpoint that does not fill (`cache_fill: false`, the default of a
   further endpoint, R-EP-019). A virtual's cut lists such a member's package only where the member caches the file at its member path,
@@ -2750,7 +2751,7 @@ would need `..`, which R-RPM-016 refuses in an upstream's `primary` and clients 
 
 | Option | For | Against |
 |---|---|---|
-| (a) `<root>/members/<memberKey>/<href>`, the `href` `members/<memberKey>/<href>` (chosen) | A relative `href` every client resolves; the root stays in the path the client already uses; the element's other bytes stay the member's | A file below a folder `members` of a root, followed by a valid key and a path, is a member path and no package path, so a local cannot hold one there |
+| (a) `<root>/members/<member tag>/<href>`, the `href` `members/<member tag>/<href>` (chosen; the tag is `formats.MemberTag`, [Q-EP-44290](../endpoints.md#q-ep-44290--an-answer-names-a-member-of-a-virtual-repository-by-a-tag-of-its-row-id)) | A relative `href` every client resolves; the root stays in the path the client already uses; the element's other bytes stay the member's | A file below a folder `members/<16 hex digits>/` is a member path and no package path, so a local cannot hold one there; every other `members/` folder is a folder like any |
 | (b) The spec's path at the top, with an absolute `href` or an `xml:base` | Matches the earlier text | The merged `primary` would carry the host the build guessed, not the one each client uses; a Bastion and a second host name would break it |
 | (c) An `xml:base` of each member's own URL | No member route | It sends clients past the virtual: its patterns, claims and gate would not apply |
 
@@ -3570,7 +3571,7 @@ a megabyte reaches [I].
   is named. A local member's root holds at most half of it (Q-RPM-4250).
 - **What Quader writes reads back.** An upload is held to the same lengths, and its entries to the readers' bounds of a token and of an
   element (Q-RPM-2900); before, an architecture of up to 245 bytes passed. The cut for an endpoint (R-RPM-029) reads published files, whose
-  location a virtual lengthens by `members/<memberKey>/`, and keeps one checksum a package: it has a bound of 1,097 bytes for a location and
+  location a virtual lengthens by `members/<member tag>/`, and keeps one checksum a package: it has a bound of 1,049 bytes for a location and
   none on the sum. The 2,000,000 elements of a file bound it, and the files whose elements are no packages.
 
 **Applied in the spec:** R-RPM-004, R-RPM-009, R-RPM-016, R-RPM-019, R-RPM-029.
@@ -3950,7 +3951,7 @@ above it, the cut for an endpoint with rules (R-RPM-029) and a remote that point
 
 | Option | For | Against |
 |---|---|---|
-| **(a) The readers' own, an entry less 2 KiB (chosen)** | No new number. The 2 KiB hold what Quader adds later: a location of 1,024 bytes after a change of the folder depth, `members/<memberKey>/` in a virtual | A file list at the bound of Q-RPM-206 no longer uploads, for its markup |
+| **(a) The readers' own, an entry less 2 KiB (chosen)** | No new number. The 2 KiB hold what Quader adds later: a location of 1,024 bytes after a change of the folder depth, `members/<member tag>/` in a virtual | A file list at the bound of Q-RPM-206 no longer uploads, for its markup |
 | (b) The entry counted with its longest location | Exact to the byte | A rule that takes a paragraph, for 2 KiB |
 | (c) A lower bound of an entry, 16 or 32 MiB | A smaller worst case | The largest real entry has 14.6 MiB; a header at its bound holds twice that package's files |
 | (d) A bound on a value's escaped form in the header's reader | Refused before rendering | The header's reader would have to know how a list escapes and which values share a token |
@@ -4017,7 +4018,7 @@ bound together was published on, and those readers refused it, without a word to
 | (c) A quarter of what the members share | Room for more full members | The largest real root measured would stand at 82 % |
 | (d) A number of packages, say 100,000 | A sentence anyone understands | A second source, and the number is not what the readers bound |
 
-An entry counts with the line feed a merge writes after it, one of `primary` also with `members/<memberKey>/` at its longest, 73 bytes; a
+An entry counts with the line feed a merge writes after it, one of `primary` also with `members/<member tag>/`, 25 bytes; a
 list keeps 4 KiB free for its head and end, a stored file as much for their frames. Fedora 43 `Everything`, 77,664 packages, as a local
 root of Quader holds it [V, measured 2026-12-25 with the renderer's encoder over the three lists]:
 

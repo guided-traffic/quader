@@ -7,10 +7,10 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/guided-traffic/quader/internal/formats/membertag"
 	"github.com/guided-traffic/quader/internal/formats/rpm/build"
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmver"
-	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // The layout of an RPM repository (R-RPM-002, R-RPM-014): packages at any path below the repository, a metadata root per directory at
@@ -19,8 +19,8 @@ import (
 const (
 	// DirRepodata is the folder of a root's metadata, Quader's own in a local and a virtual repository (R-RPM-002).
 	DirRepodata = "repodata"
-	// dirMembers is the folder of a virtual repository's member paths below a root (R-RPM-019, Q-RPM-66); no repository takes a
-	// package below a members/ folder of its own.
+	// dirMembers is the folder of a virtual repository's member paths below a root (R-RPM-019, Q-RPM-66): members/<member tag>/, which no
+	// repository takes a package below; any other members/ folder is a folder like every other.
 	dirMembers = "members"
 
 	// The files of a root's repodata/ folder with names of their own (R-RPM-005, R-RPM-006).
@@ -46,15 +46,15 @@ const (
 type pathKind uint8
 
 const (
-	// kindPackage is `<path>/<file>.rpm` outside repodata/ and members/.
+	// kindPackage is `<path>/<file>.rpm` outside repodata/ and the member paths.
 	kindPackage pathKind = iota + 1
 	// kindRepodata is `<root>/repodata/<file>`.
 	kindRepodata
 	// kindKey is signing-key.asc at the top.
 	kindKey
-	// kindMember is `<root>/members/<memberKey>/<href>` (R-RPM-019, Q-RPM-66): the member's package `<root>/<href>`.
+	// kindMember is `<root>/members/<member tag>/<href>` (R-RPM-019, Q-RPM-66): the member's package `<root>/<href>`.
 	kindMember
-	// kindDocument is comps.xml, modules.yaml or updateinfo.xml outside repodata/ and members/: in a local repository an attached
+	// kindDocument is comps.xml, modules.yaml or updateinfo.xml outside repodata/ and the member paths: in a local repository an attached
 	// document of the root it lies in (R-RPM-011).
 	kindDocument
 	// kindOther is any other file: a remote passes it through, a virtual answers it from a member (R-RPM-014).
@@ -70,7 +70,7 @@ type rpmPath struct {
 	// root is the directory before repodata/ of a kindRepodata path and before members/ of a kindMember path, "" for the repository's
 	// top.
 	root string
-	// member is the member key of a kindMember path and rest the member's own path, its root and href.
+	// member is the member's tag (formats.MemberTag) of a kindMember path and rest the member's own path, its root and href.
 	member, rest string
 }
 
@@ -93,7 +93,7 @@ func parsePath(p string) (rpmPath, bool) {
 	}
 	out := rpmPath{segs: segs, file: segs[len(segs)-1]}
 	if !validSegment(out.file) {
-		// A dot file of a tree (.treeinfo, .discinfo) is any other file, outside repodata/ and members/ (Q-RPM-54).
+		// A dot file of a tree (.treeinfo, .discinfo) is any other file, outside repodata/ and the member paths (Q-RPM-54).
 		if !dotFile(out.file) || memberAt(segs) >= 0 || inRepodata(segs[:len(segs)-1]) {
 			return rpmPath{}, false
 		}
@@ -105,7 +105,7 @@ func parsePath(p string) (rpmPath, bool) {
 		out.kind = kindKey
 	case memberAt(segs) >= 0:
 		i := memberAt(segs)
-		if len(segs)-i < 3 || !qname.ValidKey(segs[i+1]) || inRepodata(segs[:i]) {
+		if inRepodata(segs[:i]) {
 			return rpmPath{}, false
 		}
 		out.kind, out.member = kindMember, segs[i+1]
@@ -125,9 +125,14 @@ func parsePath(p string) (rpmPath, bool) {
 	return out, true
 }
 
-// memberAt is the index of the first members/ folder of a path's directories, -1 for none (Q-RPM-66).
+// memberAt is the index of the first members/ folder of a path that holds a member's tag and something below it, -1 for none (Q-RPM-66).
 func memberAt(segs []string) int {
-	return slices.Index(segs[:len(segs)-1], dirMembers)
+	for i := range len(segs) - 2 {
+		if segs[i] == dirMembers && membertag.Valid(segs[i+1]) {
+			return i
+		}
+	}
+	return -1
 }
 
 // isDocumentName reports whether a file name is one of a root's attached documents (R-RPM-011).

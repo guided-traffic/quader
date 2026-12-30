@@ -1944,6 +1944,14 @@ func ReadsContent(r *Route, path string, classify func(Path) PathInfo) bool
 // path that reads stored content (ReadsContent) on a route that is no Download (Q-ARCH-149870). It is an addition: ContractVersion stays 41.
 func NeedsArtifactRead(r *Route, path string, classify func(Path) PathInfo) bool
 
+// MemberTag is the name of a virtual repository's member in an answer that must tell members apart, in a path, an id or a URL: the first
+// 16 hex digits of the SHA-256 of "quader-member:<row ID>", never the member's key (endpoints.md R-EP-018, Q-EP-44290). It is an addition:
+// ContractVersion stays 41.
+func MemberTag(repoID int64) string
+
+// MemberByTag is the request of the active member of the request's virtual repository that carries tag, nil for none.
+func MemberByTag(rq *Request, tag string) (*Request, error)
+
 // DecisionKind is the request kind the decision point is asked with for a target on the route r: the route's own, raised to KindArtifact
 // for a read that names stored content (ReadsContent). A target of the wiki part and one that asks no read keep the route's kind.
 func DecisionKind(r *Route, t Target, classify func(Path) PathInfo) RequestKind

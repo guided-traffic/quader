@@ -21,7 +21,7 @@ type Keep func(p repodata.PackageRow) bool
 type Source func(k repodata.Kind) (body io.ReadCloser, location string, err error)
 
 // maxPublishedLocation is the longest location of a primary a build of Quader published: a virtual repository's names a member's package
-// at members/<key>/<location>.
+// at members/<member tag>/<location>.
 const maxPublishedLocation = repodata.MaxLocationBytes + repodata.MemberPathBytes
 
 // Expose writes the metadata files of a root that an endpoint with exposure rules serves (R-RPM-029, formats/rpm.md Q-RPM-93): the

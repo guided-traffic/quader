@@ -97,7 +97,7 @@ func conformance() formattest.Fixture {
 		OptionNames: optionNames(),
 		Rejects: []string{
 			"el10//x.rpm", "el10/../x.rpm", ".hidden/x.rpm", "-x/x.rpm", "el10/x.rpm/", "el10/repodata/sub/x.xml",
-			strings.Repeat("a", 256) + "/x.rpm", strings.Repeat("a/", 17) + "x.rpm", "el 10/x.rpm", "members/x.rpm",
+			strings.Repeat("a", 256) + "/x.rpm", strings.Repeat("a/", 17) + "x.rpm", "el 10/x.rpm", "members/" + formats.MemberTag(2) + "/.x.rpm",
 		},
 		Paths: []formattest.PathCase{
 			{Path: file("1.0", "x86_64"), Want: formats.PathInfo{Kind: formats.Content, Package: lib, Version: "1.0-1.el10"}},
@@ -133,7 +133,7 @@ func conformance() formattest.Fixture {
 			{Name: "a root's advisories it does not hold", Path: "updateinfo.xml", Seed: withComps, Status: http.StatusNotFound},
 			{Name: "the repository's key", Path: SigningKeyFile, Seed: held},
 			{Name: "the repository's key, HEAD", Method: http.MethodHead, Path: SigningKeyFile, Seed: held},
-			{Name: "a member path outside a virtual repository", Path: "el10/members/rpm-local/" + lib + "-1.0-1.el10.x86_64.rpm", Seed: held, Status: http.StatusNotFound},
+			{Name: "a member path outside a virtual repository", Path: "el10/members/" + formats.MemberTag(2) + "/" + lib + "-1.0-1.el10.x86_64.rpm", Seed: held, Status: http.StatusNotFound},
 			{Name: "a tree's .treeinfo through a remote", Path: treeInfo, Remote: &formattest.ContentRemote{URL: remoteUpstream, Upstream: upstreamMem}},
 		},
 		NoContent: map[string]string{
@@ -231,7 +231,7 @@ func conformance() formattest.Fixture {
 			Virtual: &formattest.ExposedVirtual{
 				Package: lib, Versions: []string{"1.0-1", "2.0-1"}, Hidden: "2.0-1", Documents: []string{"el10/repodata/" + RepoMD},
 				Seed: published("el10", time.Unix(1_700_000_000, 0),
-					[]string{"members/rpm-local/" + lib + "-1.0-1.noarch.rpm", "members/rpm-remote/" + lib + "-2.0-1.noarch.rpm"},
+					[]string{"members/" + formats.MemberTag(2) + "/" + lib + "-1.0-1.noarch.rpm", "members/" + formats.MemberTag(3) + "/" + lib + "-2.0-1.noarch.rpm"},
 					rpmtest.Spec{Name: lib, Version: "1.0", Release: "1"}, rpmtest.Spec{Name: lib, Version: "2.0", Release: "1"}),
 			},
 		},

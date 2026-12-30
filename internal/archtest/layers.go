@@ -136,6 +136,9 @@ func layerTable() []layerRule {
 		// generations, the outcomes of a build and the wait list of the index state read. The standard library alone, a leaf so that each
 		// format's builder (domain) and the management API (edge) decide by one rule.
 		{"internal/formats/indexbuild", layerLeaf},
+		// The tag that stands for a member of a virtual repository in an answer (endpoints.md R-EP-018): the standard library alone, a
+		// leaf so that a format (edge) and the job that merges its index (domain) write and read one tag.
+		{"internal/formats/membertag", layerLeaf},
 		// The scan that bounds a YAML document's node tree before the YAML module builds it, and the tree's cost (formats/rubygems.md
 		// Q-GEMS-34): the standard library alone, a leaf so that RubyGems' specification and pub's pubspec are bounded by one count.
 		{"internal/formats/yamlscan", layerLeaf},

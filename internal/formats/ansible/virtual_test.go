@@ -962,10 +962,10 @@ func TestR_ANS_022_ARoleIdNamesItsMember(t *testing.T) {
 	if got := encodeRoleID("my-remote", "9"); got != "my-remote-9" {
 		t.Error(got)
 	}
-	if a, b := memberTag(3), memberTag(4); len(a) != 8 || a == b || a != memberTag(3) {
+	if a, b := formats.MemberTag(3), formats.MemberTag(4); len(a) != 16 || a == b || a != formats.MemberTag(3) {
 		t.Errorf("member tags %q %q", a, b)
 	}
-	if m, id, ok := decodeRoleID(encodeRoleID(memberTag(3), "16")); !ok || m != memberTag(3) || id != "16" {
+	if m, id, ok := decodeRoleID(encodeRoleID(formats.MemberTag(3), "16")); !ok || m != formats.MemberTag(3) || id != "16" {
 		t.Errorf("round trip %q %q %v", m, id, ok)
 	}
 	doc := `{"url":"/api/ansible/it/virt/v1/roles/16/","related":{"versions":"https://h/api/ansible/it/virt/v1/roles/16/versions/"},"download_url":"https://h/x/v1/roles/archives/16/v1.0.0.tar.gz","other":"v1/roles/xx/"}`
@@ -1031,7 +1031,7 @@ func TestR_ANS_022_ARoleLookupIsAnsweredByTheFirstRemoteMemberWhoseAnswerIsNotEm
 		t.Fatalf("%v: %s", err, r.Body.String())
 	}
 	got := ans.Results[0]
-	remB := memberTag(3) + "-16"
+	remB := formats.MemberTag(3) + "-16"
 	if got.ID != remB || got.URL != "/api/v1/roles/"+remB+"/" || got.Related.Versions != "/api/v1/roles/"+remB+"/versions/" || got.User != "geerlingguy" || strings.Contains(r.Body.String(), "rem-b") {
 		t.Errorf("%+v", got)
 	}
@@ -1113,7 +1113,7 @@ func TestR_ANS_056_ARoleSearchIsAnsweredByTheFirstRemoteMemberThatAnswersWithThe
 		return nil
 	})
 	r := w.get("v1/search/roles/", query("autocomplete=pip"))
-	remB := memberTag(3) + "-16"
+	remB := formats.MemberTag(3) + "-16"
 	if r.Code != http.StatusOK || !strings.Contains(r.Body.String(), `"id":"`+remB+`"`) || !strings.Contains(r.Body.String(), "/api/v1/roles/"+remB+"/") {
 		t.Fatalf("%d %s", r.Code, r.Body.String())
 	}
@@ -1130,7 +1130,7 @@ func TestR_ANS_056_ARoleSearchIsAnsweredByTheFirstRemoteMemberThatAnswersWithThe
 
 func TestR_ANS_022_TheRoleVersionsAndTheArchiveAreAskedOfTheMemberTheIdNamesWithTheUpstreamsId(t *testing.T) {
 	w, asked := roleWorld(t)
-	remB := memberTag(3) + "-16"
+	remB := formats.MemberTag(3) + "-16"
 	r := w.get("v1/roles/" + remB + "/versions/")
 	if r.Code != http.StatusOK || !strings.Contains(r.Body.String(), "/api/v1/roles/"+remB+"/versions/?page=2") || !strings.Contains(r.Body.String(), "/api/v1/roles/archives/"+remB+"/1.0.0.tar.gz") {
 		t.Fatalf("%d %s", r.Code, r.Body.String())
@@ -1144,7 +1144,7 @@ func TestR_ANS_022_TheRoleVersionsAndTheArchiveAreAskedOfTheMemberTheIdNamesWith
 	}
 	// An id that names a member not in the repository, a local member, an id without a member, a member's key in place of its tag, and a
 	// malformed id are 404 in the v1 shape.
-	for _, id := range []string{memberTag(99) + "-16", memberTag(1) + "-16", "16", "rem-b-16", memberTag(3) + "-x"} {
+	for _, id := range []string{formats.MemberTag(99) + "-16", formats.MemberTag(1) + "-16", "16", "rem-b-16", formats.MemberTag(3) + "-x"} {
 		r := w.get("v1/roles/" + id + "/versions/")
 		if r.Code != http.StatusNotFound || !strings.Contains(r.Body.String(), `"default"`) {
 			t.Errorf("%s: %d %s", id, r.Code, r.Body.String())
@@ -1181,7 +1181,7 @@ func TestR_REPO_005_ARoleTheVirtualRepositorysPatternsRefuseIsNeitherListedNorSe
 				}
 			}
 			*asked = nil
-			id := memberTag(3) + "-16"
+			id := formats.MemberTag(3) + "-16"
 			for _, path := range []string{"v1/roles/" + id + "/versions/", "v1/roles/archives/" + id + "/1.0.0.tar.gz"} {
 				if r := w.get(path); (r.Code == http.StatusOK) != c.served || !c.served && r.Code != http.StatusNotFound {
 					t.Errorf("%s: %d %s, want it served: %v", path, r.Code, r.Body, c.served)
@@ -1191,7 +1191,7 @@ func TestR_REPO_005_ARoleTheVirtualRepositorysPatternsRefuseIsNeitherListedNorSe
 				t.Errorf("the member is asked %v, want it asked: %v", *asked, c.served)
 			}
 			*asked = nil
-			for _, path := range []string{"v1/roles/" + memberTag(3) + "-016/versions/", "v1/roles/archives/" + memberTag(3) + "-016/1.0.0.tar.gz"} {
+			for _, path := range []string{"v1/roles/" + formats.MemberTag(3) + "-016/versions/", "v1/roles/archives/" + formats.MemberTag(3) + "-016/1.0.0.tar.gz"} {
 				if r := w.get(path); r.Code != http.StatusNotFound || len(*asked) != 0 {
 					t.Errorf("%s: %d %s, the member is asked %v, want 404 and nothing asked: no role's number starts with 0", path, r.Code, r.Body, *asked)
 				}

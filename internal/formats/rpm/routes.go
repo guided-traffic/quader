@@ -123,7 +123,7 @@ func (f *Format) buildRoutes() []formats.Route {
 			// A member path below a root, as the merged primary names it (R-RPM-019, Q-RPM-66).
 			Name: routeMemberGet, Method: http.MethodGet, Template: "/{root...}/members/{member}/{href...}", Action: read, Kind: formats.Download,
 			Classes:  []formats.Class{virtual},
-			Examples: []string{"el10/x86_64/members/rpm-local/quader-hello-1.0-1.el10.x86_64.rpm", "members/rpm-local/hello-1.0-1.noarch.rpm"},
+			Examples: []string{"el10/x86_64/members/0123456789abcdef/quader-hello-1.0-1.el10.x86_64.rpm", "members/0123456789abcdef/hello-1.0-1.noarch.rpm"},
 			Match:    matchKind(nil, kindMember), Handler: f.handleMember,
 		},
 		{

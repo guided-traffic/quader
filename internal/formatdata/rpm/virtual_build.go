@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
 	"github.com/guided-traffic/quader/internal/formats/indexbuild"
+	"github.com/guided-traffic/quader/internal/formats/membertag"
 	"github.com/guided-traffic/quader/internal/formats/rpm/build"
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
@@ -37,7 +38,7 @@ import (
 //	remote member ─▶ the root's snapshot (rpm.paths only), read as a request reads it; the files it names through the remote's engine,
 //	                 held to their checksums; an upstream without the root contributes nothing (Q-RPM-70)
 //	merge         ─▶ primary in the members' order: delivery rules, patterns, pins and claims, then the first member's <NEVRA>
-//	                 (Q-RPM-25), its location rewritten to members/<memberKey>/<href> below the root (Q-RPM-66); filelists and other
+//	                 (Q-RPM-25), its location rewritten to members/<member tag>/<href> below the root (Q-RPM-66); filelists and other
 //	                 follow primary's choice by pkgid; updateinfo, group and modules merged by their ids (R-RPM-020)
 
 // maxVirtualRoots bounds the roots of a virtual repository (R-RPM-019).
@@ -45,6 +46,10 @@ const maxVirtualRoots = 256
 
 // maxRepoMDBytes bounds a member's repomd.xml as the merge reads it: rpm's document bound (R-RPM-016).
 const maxRepoMDBytes = 16 << 20
+
+// mergeForm is the number of the form the merge writes, an input of every root: a change of it builds each root once more, so that no
+// stored primary names a path the handler does not take. Form 2 names a member by its tag.
+const mergeForm = "form:2"
 
 // DefaultVirtualInterval is rpm.virtual_index_interval's default, used when Indexer.VirtualInterval is zero.
 const DefaultVirtualInterval = time.Minute
@@ -166,7 +171,7 @@ func (x *Indexer) buildVirtual(ctx context.Context, repo buildRepo, args indexjo
 	vb := &virtualBuild{
 		x: x, vr: vr, published: published, members: members[repo.ref.ID], allowed: map[string]map[string]bool{}, ups: map[int64]discover.Upstream{},
 		lim:  repodata.DefaultLimits(),
-		base: vr.Fingerprint + "|claims:" + claims,
+		base: mergeForm + "|" + vr.Fingerprint + "|claims:" + claims,
 	}
 	for _, d := range todo {
 		started := time.Now()
@@ -632,7 +637,7 @@ func (vb *virtualBuild) primary(ctx context.Context, root string, inputs []membe
 			if !keep || !choice.Take(in.index, repodata.Candidate{Name: p.Name, Arch: p.Arch, EVR: p.EVR, PkgID: p.Checksum}) {
 				return nil
 			}
-			own = out.Add(repodata.Relocate(p.Raw, p.LocationSpan, "members/"+in.m.Key+"/"+p.Location))
+			own = out.Add(repodata.Relocate(p.Raw, p.LocationSpan, "members/"+membertag.Of(in.m.ID)+"/"+p.Location))
 			return own
 		})
 		if own != nil {

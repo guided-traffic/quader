@@ -126,11 +126,11 @@ type exposer struct {
 	// view is the endpoint's exposure; nil on an endpoint without rules, where a package is kept unless a member the caller may not fill
 	// lacks it.
 	view formats.ExposureView
-	// remotes are a virtual repository's active remote members the caller may not fill, by key (Q-RPM-96, Q-RPM-98); nil where every
+	// remotes are a virtual repository's active remote members the caller may not fill, by tag (Q-RPM-96, Q-RPM-98); nil where every
 	// member's package is listed whether or not it is cached.
 	remotes map[string]int64
 	// state names the members not filled and what they cache of the root, a suffix of the keys tree/ and files/ (observe); held is the files
-	// they cache by member key, each path with its SHA-256, read at the first cut of the request.
+	// they cache by the member's tag, each path with its SHA-256, read at the first cut of the request.
 	state string
 	held  map[string]map[string]string
 	// slots are the format's, of which every cut takes one (maxCuts).
@@ -155,7 +155,8 @@ func newExposer(ctx context.Context, rq *formats.Request, xs ExposedStore, root 
 		if err != nil {
 			return nil, err
 		}
-		remotes[m.Name.Key] = mrq.RepoRef().ID
+		id := mrq.RepoRef().ID
+		remotes[formats.MemberTag(id)] = id
 	}
 	if len(remotes) > 0 && rq.Endpoint.CacheFill {
 		plan, err := rq.Host.Resolver().Plan(ctx, rq, repomd, info)
@@ -251,8 +252,8 @@ func (x *exposer) readHeld(ctx context.Context) error {
 		return err
 	}
 	x.held = make(map[string]map[string]string, len(x.remotes))
-	for key, id := range x.remotes {
-		x.held[key] = byID[id]
+	for tag, id := range x.remotes {
+		x.held[tag] = byID[id]
 	}
 	return nil
 }

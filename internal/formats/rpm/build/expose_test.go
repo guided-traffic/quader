@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/formats/membertag"
 	"github.com/guided-traffic/quader/internal/formats/rpm/build"
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmfile"
@@ -122,7 +123,7 @@ func TestR_RPM_029_MetadataAVirtualPublishedReadBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	if n, err := repodata.ReadPrimary(r, repodata.DefaultLimits(), nil, func(p repodata.PackageRow) error {
-		primary = append(repodata.Relocate(p.Raw, p.LocationSpan, "members/"+strings.Repeat("k", 64)+"/"+p.Location), '\n')
+		primary = append(repodata.Relocate(p.Raw, p.LocationSpan, "members/"+membertag.Of(2)+"/"+p.Location), '\n')
 		return nil
 	}); err != nil || n != 1 {
 		t.Fatalf("a member with the longest values: %d packages, %v", n, err)
@@ -131,7 +132,9 @@ func TestR_RPM_029_MetadataAVirtualPublishedReadBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	files, err := build.Expose(sourceOf(t, virtual), func(p repodata.PackageRow) bool { return len(p.Location) == 1024+8+64+1 })
+	files, err := build.Expose(sourceOf(t, virtual), func(p repodata.PackageRow) bool {
+		return len(p.Location) == repodata.MaxLocationBytes+repodata.MemberPathBytes
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +155,7 @@ func TestR_RPM_029_AMembersLargestElementIsStillCut(t *testing.T) {
 	element = strings.Replace(element, "<description>", "<description>"+strings.Repeat("a", lim.ElementBytes-len(element)), 1)
 	var primary []byte
 	n, err := repodata.ReadPrimary(strings.NewReader(string(repodata.Primary.Head(1))+element+string(repodata.Primary.Tail())), lim, nil, func(p repodata.PackageRow) error {
-		primary = append(repodata.Relocate(p.Raw, p.LocationSpan, "members/"+strings.Repeat("k", 64)+"/"+p.Location), '\n')
+		primary = append(repodata.Relocate(p.Raw, p.LocationSpan, "members/"+membertag.Of(2)+"/"+p.Location), '\n')
 		return nil
 	})
 	if err != nil || n != 1 {

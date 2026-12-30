@@ -10837,3 +10837,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 
 No client. The sweep asks each operation of the API once per file and pass, so it grows with the operations and not with the formats: with
 25 formats it has the same two virtual repositories and, for each format, the requests of that format's own operations, about 3 ms each.
+
+## 622. What a member's tag in RPM's and Ansible's answers adds (SRF-RPMMEMBERPATH-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats` | `TestR_EP_018_AMembersTagIsSixteenHexDigitsOfItsRowID`, `TestR_EP_018_AMemberIsFoundByItsTagWhileItIsActive` | under 1 ms each | none | none measurable |
+| Unit, `internal/formatdata/rpm` | `TestR_EP_018_TheMergedPrimaryOfAVirtualRepositoryNamesNoMember`: two members with one package each | under 10 ms | a few kilobytes | none measurable |
+| Unit, `internal/formats/rpm` | `TestR_EP_018_AMemberPathCarriesTheMembersTagAndNotItsKey`: five requests | under 10 ms | bytes | none measurable |
+
+The area `rpmvirtual` and the end-to-end set `rpm` read the tag where they read the key; no case was added. With 25 formats the same.

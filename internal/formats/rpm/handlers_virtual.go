@@ -86,7 +86,7 @@ func probeFile(ctx context.Context, rq *formats.Request, p formats.Path, info fo
 	}
 }
 
-// handleMember is GET of <root>/members/<memberKey>/<href> (R-RPM-019, Q-RPM-66): the package file <root>/<href> of one member, the one
+// handleMember is GET of <root>/members/<member tag>/<href> (R-RPM-019, Q-RPM-66): the package file <root>/<href> of one member, the one
 // whose entry the client read. The member must be an active member of the virtual repository (404 otherwise) and take part for the
 // package: the virtual repository's patterns, pin rules and claims, the caller's read on the member for the coordinate and, for a remote
 // member, the cache-fill check decide as for any request through the repository (R-REPO-019, R-AUTHZ-009); a file the caller may
@@ -99,23 +99,12 @@ func (f *Format) handleMember(ctx context.Context, rq *formats.Request, w http.R
 	if mp, ok := parsePath(rp.rest); !ok || mp.kind != kindPackage {
 		return errNoSuchFile()
 	}
-	members := rq.Repo.Members()
-	at := -1
-	for i := range members {
-		if members[i].Name.Key == rp.member && memberActive(members[i].Disabled, string(members[i].Lifecycle)) {
-			at = i
-			break
-		}
-	}
-	if at < 0 {
-		return errNoSuchFile()
+	mrq, err := formats.MemberByTag(rq, rp.member)
+	if err != nil || mrq == nil {
+		return cmpErr(err, errNoSuchFile())
 	}
 	mp := formats.Path{Path: rp.rest}
 	info := f.Classify(mp)
-	mrq, err := rq.Member(&members[at])
-	if err != nil {
-		return err
-	}
 	target := formats.Target{Package: info.Package, Version: info.Version, Path: rp.rest, Actions: []formats.Action{formats.ActionRead}}
 	// The member's row gives the version with its epoch, which the virtual repository's metadata name and an endpoint's rules decide on
 	// (R-RPM-029); a path the member holds no row of keeps the version of its name.
@@ -127,12 +116,12 @@ func (f *Format) handleMember(ctx context.Context, rq *formats.Request, w http.R
 	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
 		return err
 	}
-	pm, err := plannedMember(ctx, rq, mp, info, rp.member)
+	pm, err := plannedMember(ctx, rq, mp, info, mrq.RepoRef().ID)
 	if err != nil || pm == nil {
 		return cmpErr(err, errNoSuchFile())
 	}
 	if !rq.Endpoint.Rules {
-		w.Header().Set(resolvedFromHeader, rp.member)
+		w.Header().Set(resolvedFromHeader, mrq.Repo.Name.Key)
 	}
 	out := immutableWriter{ResponseWriter: w}
 	if pm.Tier == formats.TierLocal {
@@ -224,14 +213,14 @@ func membersVersions(ctx context.Context, rq *formats.Request, p, name string) (
 	return out, nil
 }
 
-// plannedMember is the member of the plan of R-REPO-019 steps 1 to 5 with the key, nil when it does not take part for the path.
-func plannedMember(ctx context.Context, rq *formats.Request, p formats.Path, info formats.PathInfo, key string) (*formats.PlannedMember, error) {
+// plannedMember is the member of the plan of R-REPO-019 steps 1 to 5 with the row ID, nil when it does not take part for the path.
+func plannedMember(ctx context.Context, rq *formats.Request, p formats.Path, info formats.PathInfo, id int64) (*formats.PlannedMember, error) {
 	plan, err := rq.Host.Resolver().Plan(ctx, rq, p, info)
 	if err != nil || !plan.Admitted {
 		return nil, err
 	}
 	for i := range plan.Members {
-		if plan.Members[i].Member.Name.Key == key {
+		if plan.Members[i].Member.ID == id {
 			return &plan.Members[i], nil
 		}
 	}

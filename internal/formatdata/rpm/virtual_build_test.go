@@ -14,10 +14,12 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
 	"github.com/guided-traffic/quader/internal/formatdata/indexjob/indexjobtest"
+	"github.com/guided-traffic/quader/internal/formats/membertag"
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
@@ -373,6 +375,51 @@ func TestR_RPM_019_APackageOfARemoteMemberThatDoesNotReadCostsOnlyItself(t *test
 		}
 		if !strings.Contains(log.String(), c.log) || (c.log == "") != (log.Len() == 0) {
 			t.Errorf("%s: the log says %q, want %q", label, &log, c.log)
+		}
+	}
+}
+
+// TestR_EP_018_TheMergedPrimaryOfAVirtualRepositoryNamesNoMember: the merged lists and the repomd.xml of a root hold no key of a member; a
+// package's location is members/<the member's tag>/<its href>, so the path tells the members apart and a member's rename moves none
+// (R-RPM-019, Q-RPM-66). Unit, microseconds, two members of one package.
+func TestR_EP_018_TheMergedPrimaryOfAVirtualRepositoryNamesNoMember(t *testing.T) {
+	files := memberFiles{}
+	onePackage(files, "a")
+	onePackage(files, "b")
+	vb, in := virtualOf(repodata.DefaultLimits(), files)
+	for i, key := range []string{"team-rpm-local", "team-rpm-mirror"} { // words no list holds, unlike a and b
+		for _, f := range []string{"/primary.xml", "/filelists.xml", "/other.xml"} {
+			files[key+f] = files[in[i].m.Key+f]
+		}
+		in[i].m.Key, in[i].m.Ref.Name.Key = key, key
+	}
+	port := indexjobtest.New(t)
+	spools := indexjob.NewSpools(port, nil)
+	defer spools.Close()
+	merged, attached, err := vb.merge(t.Context(), "", in, spools)
+	if err != nil {
+		t.Fatal(err)
+	}
+	texts := []string{string(assemble(merged, attached, time.Unix(1_700_000_000, 0)).RepoMD)}
+	for k, body := range merged.bodies {
+		r, err := repodata.Decompress(body.Reader(), merged.data[k].Location, 1<<20)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := io.ReadAll(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		texts = append(texts, string(b))
+	}
+	for _, text := range texts {
+		if strings.Contains(text, "team-rpm") {
+			t.Errorf("a file of the merge names a member:\n%s", text)
+		}
+	}
+	for _, id := range []int64{1, 2} {
+		if want := `<location href="members/` + membertag.Of(id) + `/p.rpm"/>`; !strings.Contains(texts[1+int(repodata.Primary)], want) {
+			t.Errorf("the merged primary has no %s:\n%s", want, texts[1+int(repodata.Primary)])
 		}
 	}
 }

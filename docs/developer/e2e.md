@@ -5370,7 +5370,7 @@ flowchart LR
   Z["zypper<br/>quader-e2e-rpm-leap16"] --> E
   E --> V["rpm-all (virtual)<br/>metadata merged, signed with its key"]
   V -- "member, deploy target" --> L["rpm-local<br/>quader-e2e-local (curl -T)"]
-  V -- "member, members/rpm-remote/…" --> R["rpm-remote<br/>checked with key a"]
+  V -- "member, members/&lt;tag&gt;/…" --> R["rpm-remote<br/>checked with key a"]
   R -- "repomd.xml, .asc, primary, package" --> S["rpmstub<br/>el10/noarch"]
 ```
 

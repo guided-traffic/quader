@@ -1627,6 +1627,9 @@ The files address holds to the same: a member's refusal or failure is worded as 
   in its members, its URLs and its problems. The members of a virtual repository are its configuration (R-REPO-010) and are shown to its
   readers by the operations on the configuration alone
   ([Q-EP-44200](#q-ep-44200--the-management-api-names-the-addressed-repository-by-the-subject-and-one-test-holds-every-operation-to-it)).
+  A path, an id or a URL of an answer that must tell a virtual repository's members apart carries the member's tag (`formats.MemberTag`),
+  never its key, on every endpoint: RPM's member paths and Ansible's role ids
+  ([Q-EP-44290](#q-ep-44290--an-answer-names-a-member-of-a-virtual-repository-by-a-tag-of-its-row-id)).
 - **No cache state.** On an endpoint with `exposure: rules` no answer of a format route carries
   `Cache-Status` ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-047), whoever set it:
   the format, the remote or the virtual engine, or the headers of an error
@@ -3847,3 +3850,31 @@ answered through a virtual repository ([mirror_test.go](../../test/integration/o
 secret hands containerd for the mirror's host is not read. Live: wherever an operator configures such a mirror for one of the two; the
 documentation names none. What makes it real: a client version that builds its requests otherwise than the sources read, or a pull secret
 that does not reach the mirror's host, which a repository anonymous readers may read does not need.
+
+### Q-EP-44290 · An answer names a member of a virtual repository by a tag of its row ID
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-RPMMEMBERPATH-1) — selected from the options below; it stands until
+the owner objects. Built: `formats.MemberTag` and `formats.MemberByTag` of [member_tag.go](../../internal/formats/member_tag.go), the hash in
+[membertag](../../internal/formats/membertag/membertag.go), which the index jobs import too. Tests:
+`TestR_EP_018_AMembersTagIsSixteenHexDigitsOfItsRowID`, `TestR_EP_018_AMemberIsFoundByItsTagWhileItIsActive`.
+
+Context: some answers of a virtual repository must tell its members apart, because two members can hold different bytes under one name: a
+client that read one member's entry has to get that member's file. R-EP-018 lets no answer of an endpoint with rules name another
+repository than the addressed one, and R-BAS-114 none that goes through a Bastion, which hands signed metadata on unchanged.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A tag of the member's row ID, on every endpoint, from one function (chosen)** | One stored merge, one signature and one path in every cache; the same through a Bastion; a member's rename moves no path | A person no longer reads the member in a path; the row ID can be found by trying numbers |
+| (b) A tag only on an endpoint with rules, the key elsewhere | The readable path stays on the other endpoints | A Bastion reads on an endpoint without rules and cannot rewrite a signed file; two spellings of one file |
+| (c) No member in the path, the order of the members decides | Nothing to hide | Two members hold one file name with different bytes, and the client refuses the checksum |
+| (d) A keyed hash, or a random tag stored with the member | The row ID stays unknown | A change of the key moves every path; a stored tag is a column and a field of the member list, to hide a number |
+
+**Choice:** (a), `formats.MemberTag(repoID)`: the first 16 hex digits of the SHA-256 of `quader-member:<row ID>`.
+
+**Rationale:** the member is found by comparing tags, so two members of one repository must not share one: with 16 digits that needs no rule,
+with 8 it would happen in some installation and serve the wrong member's file. An answer names the member in `Quader-Resolved-From` where
+that header is sent. What the tag gives away is
+[H-5270](../security/endpoints-and-exposure.md#h-5270--a-members-tag-gives-its-row-id-to-who-tries-the-numbers).
+
+**Applied in the spec:** R-EP-018, [formats/rpm.md](formats/rpm.md) R-RPM-019, [formats/ansible.md](formats/ansible.md) R-ANS-022,
+[bastion.md](bastion.md) R-BAS-114.

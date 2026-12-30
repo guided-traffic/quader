@@ -90,7 +90,7 @@ func TestR_REPO_065_WhatAProbeOfRPMIsThroughAVirtualRepository(t *testing.T) {
 	*h.Repo() = repository.Assemble(*h.Repo(), []repository.Repository{member}, nil, 60)
 	info := f.Classify(formats.Path{Path: a.path()})
 	want := formats.Probe{Name: info.Package, Version: info.Version, Files: []formats.Path{{Path: a.path()}}}
-	viaMember := remoteRoot + "/members/rpm-remote/" + a.href
+	viaMember := remoteRoot + "/members/" + formats.MemberTag(2) + "/" + a.href
 	for _, tc := range []struct {
 		method, path, on string
 	}{

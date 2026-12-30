@@ -268,13 +268,14 @@ func (e *rpmEnv) publish(t *testing.T) {
 // member's new metadata starts the virtual's build at once (R-RPM-021), the remote member's root is read at its first.
 func (e *rpmEnv) awaitMerged(t *testing.T) {
 	t.Helper()
-	want := []string{
-		"members/" + rpmLocal + "/" + rpmstub.E2EFile(rpmstub.E2ELocal),
-		"members/" + rpmRemote + "/Packages/" + rpmstub.E2EFile(rpmstub.E2ERemote),
-	}
-	var got []string
+	want := []string{"/" + rpmstub.E2EFile(rpmstub.E2ELocal), "/Packages/" + rpmstub.E2EFile(rpmstub.E2ERemote)}
+	slices.Sort(want)
 	waitFor(t, rpmRoot+" of "+rpmVirtual+" to list both packages", 2*time.Minute, time.Second, func() bool {
-		got = e.listed(t)
+		var got []string
+		for _, href := range e.listed(t) {
+			got = append(got, rpmMemberRE.ReplaceAllString(href, ""))
+		}
+		slices.Sort(got)
 		return slices.Equal(got, want)
 	})
 }
@@ -282,6 +283,7 @@ func (e *rpmEnv) awaitMerged(t *testing.T) {
 var (
 	rpmPrimaryRE  = regexp.MustCompile(`<location href="(repodata/[^"]*-primary\.xml\.zst)"/>`)
 	rpmLocationRE = regexp.MustCompile(`<location href="([^"]+)"/>`)
+	rpmMemberRE   = regexp.MustCompile(`^members/[0-9a-f]{16}`) // the folder of a member, by its tag (Q-RPM-66)
 )
 
 // listed are the hrefs the virtual's merged primary of the root lists, sorted; nil before its first generation.

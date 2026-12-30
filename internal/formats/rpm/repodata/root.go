@@ -1,11 +1,12 @@
 package repodata
 
+import "github.com/guided-traffic/quader/internal/formats/membertag"
+
 // What a local root may list (R-RPM-009, Q-RPM-4250): the readers of its files hold a whole list to Limits, so the writers of its packages
 // hold their sum to what those readers take.
 
-// MemberPathBytes is the most a virtual repository writes before the location of a member's package: members/<key>/, the key of at most
-// 64 bytes (qname.ValidKey).
-const MemberPathBytes = len("members/") + 64 + 1
+// MemberPathBytes is what a virtual repository writes before the location of a member's package: members/<member tag>/.
+const MemberPathBytes = len("members/") + membertag.Len + 1
 
 const (
 	// listRoom is the head and the end of a list (Kind.Head, Kind.Tail), fileRoom their two frames in the stored file.

@@ -312,6 +312,9 @@ func wholeFile(t *testing.T, h *formattest.Host, typ string) string {
 	return d.Location
 }
 
+// localPath and remotePath are the member paths of the members with the row IDs 2 and 3 below a root (Q-RPM-66).
+var localPath, remotePath = "members/" + formats.MemberTag(2) + "/", "members/" + formats.MemberTag(3) + "/"
+
 // TestR_RPM_029_AnEndpointThatDoesNotFillListsARemoteMembersPackageOnlyWhenItsCacheHoldsIt: on an endpoint with rules that does not fill
 // (R-EP-019), a virtual repository's cut lists a local member's package and a remote member's package that the member caches with the
 // digest the element names, and neither one it does not cache nor one it caches with other bytes (Q-RPM-96). Once a fill through another
@@ -328,10 +331,10 @@ func TestR_RPM_029_AnEndpointThatDoesNotFillListsARemoteMembersPackageOnlyWhenIt
 	body := func(name string) []byte { // the bytes published hashes for the element's checksum
 		return rpmtest.Build(rpmtest.Spec{Name: name, Version: "1.0", Release: "1", Arch: "noarch", Summary: "a test package"})
 	}
-	hrefs := []string{"members/rpm-local/" + file(names[0])}
+	hrefs := []string{localPath + file(names[0])}
 	specs := []rpmtest.Spec{{Name: names[0], Version: "1.0", Release: "1"}}
 	for _, n := range names[1:] {
-		hrefs = append(hrefs, "members/rpm-remote/"+file(n))
+		hrefs = append(hrefs, remotePath+file(n))
 		specs = append(specs, rpmtest.Spec{Name: n, Version: "1.0", Release: "1"})
 	}
 	o := hostOptions()
@@ -417,7 +420,7 @@ func TestR_RPM_019_ACallerWhoMayNotFillARemoteMemberReadsWhatItCaches(t *testing
 	remote := repository.Repository{ID: "3", Name: qname.Repo{Project: "it", Key: "rpm-remote"}, Class: repository.Remote, Format: string(ID), Lifecycle: repository.Active}
 	names := []string{"quader-a", "quader-b", "quader-c"}
 	file := func(name string) string { return "Packages/" + name + "-1.0-1.noarch.rpm" }
-	hrefs := []string{"members/rpm-local/" + file(names[0]), "members/rpm-remote/" + file(names[1]), "members/rpm-remote/" + file(names[2])}
+	hrefs := []string{localPath + file(names[0]), remotePath + file(names[1]), remotePath + file(names[2])}
 	specs := []rpmtest.Spec{{Name: names[0], Version: "1.0", Release: "1"}, {Name: names[1], Version: "1.0", Release: "1"}, {Name: names[2], Version: "1.0", Release: "1"}}
 	attached := []build.Attached{
 		{Name: repodata.NameComps, Body: []byte(`<comps><group><id>quader</id></group></comps>`)},
@@ -526,7 +529,7 @@ func TestR_RPM_029_ACutFileIsKeptForCallersOfOneFillRight(t *testing.T) {
 	*h.Repo() = repository.Assemble(*h.Repo(), []repository.Repository{local, remote}, nil, 60)
 	names, hrefs, specs := []string{"quader-a", "quader-b", "quader-c"}, []string{}, []rpmtest.Spec{}
 	for i, n := range names {
-		hrefs = append(hrefs, []string{"members/rpm-local/", "members/rpm-remote/", "members/rpm-remote/"}[i]+file(n))
+		hrefs = append(hrefs, []string{localPath, remotePath, remotePath}[i]+file(n))
 		specs = append(specs, rpmtest.Spec{Name: n, Version: "1.0", Release: "1"})
 	}
 	if err := published(root, time.Unix(1_700_000_000, 0), hrefs, specs...)(h); err != nil {
@@ -605,7 +608,7 @@ func TestR_RPM_019_TheFillRightOfARootIsDecidedOnItsRepomd(t *testing.T) {
 	*h.Repo() = repository.Assemble(*h.Repo(), []repository.Repository{remote}, nil, 60)
 	hrefs, specs := []string{}, []rpmtest.Spec{}
 	for _, n := range []string{"quader-a", "quader-b"} {
-		hrefs = append(hrefs, "members/rpm-remote/Packages/"+n+"-1.0-1.noarch.rpm")
+		hrefs = append(hrefs, remotePath+"Packages/"+n+"-1.0-1.noarch.rpm")
 		specs = append(specs, rpmtest.Spec{Name: n, Version: "1.0", Release: "1"})
 	}
 	if err := published(root, time.Unix(1_700_000_000, 0), hrefs, specs...)(h); err != nil {
@@ -673,7 +676,7 @@ func TestR_RPM_029_AMemberPathIsDecidedOnTheMembersVersionWithItsEpoch(t *testin
 	row := a.row()
 	row.EVR = "1:" + row.EVR
 	member := repository.Repository{ID: "2", Name: qname.Repo{Project: "it", Key: "rpm-remote"}, Class: repository.Remote, Format: string(ID), Lifecycle: repository.Active}
-	viaMember := remoteRoot + "/members/rpm-remote/" + a.href
+	viaMember := remoteRoot + "/members/" + formats.MemberTag(2) + "/" + a.href
 	for _, c := range []struct {
 		expr string
 		want int

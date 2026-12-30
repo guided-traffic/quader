@@ -72,7 +72,7 @@ func TestR_RPM_012_AfterARestoreNoIndexNamesAFileThatIsNotServed(t *testing.T) {
 			var local, above []string
 			for _, n := range names {
 				href := "Packages/" + n + "-1.0-1.el10.x86_64.rpm"
-				local, above = append(local, href), append(above, "members/"+rLocal+"/"+href)
+				local, above = append(local, href), append(above, e.below(rLocal)+href)
 			}
 			e.waitListed(rLocal, root, 30*time.Second, local...)
 			e.waitListed(rVirtual, root, 30*time.Second, above...)

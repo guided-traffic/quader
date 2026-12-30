@@ -10,7 +10,7 @@ import (
 // The virtual class (R-RPM-019 to R-RPM-022): a virtual repository serves its local members' roots and the roots its rpm.paths lists
 // of its remote members, each merged by the job rpm-index into one root of its own, signed with its own key and stored as generated
 // items (formatdata/rpm virtual_build.go). A client reads those items on the routes of the local class after the gate of
-// handlers_virtual.go, downloads each package from the member whose entry it read by the path <root>/members/<memberKey>/<href>, and
+// handlers_virtual.go, downloads each package from the member whose entry it read by the path <root>/members/<member tag>/<href>, and
 // any other file from the first member that has it. An upload goes to the deploy target: the write routes serve the class local, so
 // the dispatcher sends it there (R-REPO-021, R-RPM-022).
 func init() { registerClass(formats.Virtual, func(f *Format) { f.virtual = virtualAdapter{f: f} }) }

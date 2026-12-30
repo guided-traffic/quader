@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/formats/membertag"
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmfile"
 )
@@ -37,8 +38,8 @@ func TestR_RPM_009_TheBoundsOfARootAreTheReaders(t *testing.T) {
 		more repodata.RootSums
 		want repodata.Excess
 	}{
-		// Two packages: a line feed each, and in primary the 73 bytes of a member path.
-		{"primary", repodata.RootSums{Packages: 2, Entries: [3]int64{852, 0, 0}}, repodata.RootSums{Entries: [3]int64{1, 0, 0}}, repodata.Excess{List: "primary", Has: 1001, Limit: 1000}},
+		// Two packages: a line feed each, and in primary the 25 bytes of a member path.
+		{"primary", repodata.RootSums{Packages: 2, Entries: [3]int64{948, 0, 0}}, repodata.RootSums{Entries: [3]int64{1, 0, 0}}, repodata.Excess{List: "primary", Has: 1001, Limit: 1000}},
 		{"filelists", repodata.RootSums{Packages: 2, Entries: [3]int64{0, 998, 0}}, repodata.RootSums{Entries: [3]int64{0, 1, 0}}, repodata.Excess{List: "filelists", Has: 1001, Limit: 1000}},
 		{"other", repodata.RootSums{Packages: 2, Entries: [3]int64{0, 0, 998}}, repodata.RootSums{Entries: [3]int64{0, 0, 1}}, repodata.Excess{List: "other", Has: 1001, Limit: 1000}},
 		{"the rows", repodata.RootSums{Packages: 2, Kept: 500}, repodata.RootSums{Kept: 1}, repodata.Excess{List: repodata.ExcessRows, Has: 501, Limit: 500}},
@@ -57,7 +58,7 @@ func TestR_RPM_009_TheBoundsOfARootAreTheReaders(t *testing.T) {
 }
 
 // TestR_RPM_009_TwoFullRootsMerge: the sizes Render counts are those of the entries and of the rows a reader keeps, and two roots filled
-// to a bound, by their rows or by a list, merge below the longest member path into a list the readers take; filled to the readers' whole
+// to a bound, by their rows or by a list, merge below a member path into a list the readers take; filled to the readers' whole
 // bound they do not (Q-RPM-4250). The limits are lowered: at most 60 packages, 130 KB, milliseconds.
 func TestR_RPM_009_TwoFullRootsMerge(t *testing.T) {
 	small := func(i int) *rpmfile.Package {
@@ -139,7 +140,7 @@ func merged(t *testing.T, lim repodata.Limits, roots ...[]repodata.Entries) erro
 		}
 		if _, err := repodata.ReadPrimary(strings.NewReader(files[repodata.Primary].String()), lim, nil, func(p repodata.PackageRow) error {
 			read.Kept += p.KeptBytes()
-			return lists[repodata.Primary].Add(repodata.Relocate(p.Raw, p.LocationSpan, "members/"+strings.Repeat("k", 64)+"/"+p.Location))
+			return lists[repodata.Primary].Add(repodata.Relocate(p.Raw, p.LocationSpan, "members/"+membertag.Of(2)+"/"+p.Location))
 		}); err != nil {
 			return err
 		}

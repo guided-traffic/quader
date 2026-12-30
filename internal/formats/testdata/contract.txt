@@ -1207,7 +1207,9 @@ formats.List: func() []Format
 formats.LoadReading: func(context.Context, ReadingCache, ReadingKey, func(context.Context) (V, int64, error)) (V, error)
 formats.Lookup: func(string) (Format, bool)
 formats.MatchRoutes: func([]Route, string, string) (*Route, Params, error)
+formats.MemberByTag: func(*Request, string) (*Request, error)
 formats.MemberDelivery: func(*Request, RepoRef) *MemberRules
+formats.MemberTag: func(int64) string
 formats.NameShapeError: func(string) error
 formats.NeedsArtifactRead: func(*Route, string, func(Path) PathInfo) bool
 formats.NoCommandLineLogins: func() CommandLineLogins

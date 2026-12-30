@@ -252,6 +252,9 @@ func formatAllowed() []string {
 		// The rules every format that builds its index shares, a leaf: a format's index renderer dates and retains its generations
 		// with them (repositories-and-proxy.md R-REPO-081).
 		"internal/formats/indexbuild",
+		// The tag that stands for a member of a virtual repository in an answer, a leaf: the job that merges an index writes it, which
+		// imports no contract, and a format reads it (endpoints.md R-EP-018).
+		"internal/formats/membertag",
 		// The answer of an index a job builds while it is withheld after a restore, over the contract alone: every such format refuses it
 		// with one check and one text (repositories-and-proxy.md R-REPO-081, Q-ARCH-1534).
 		"internal/formats/indexhold",

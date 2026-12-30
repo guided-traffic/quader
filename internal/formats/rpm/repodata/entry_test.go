@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/formats/membertag"
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmfile"
 )
@@ -163,7 +164,7 @@ func TestR_RPM_005_AnEntryLeavesRoomForItsLocation(t *testing.T) {
 	}
 	file := strings.NewReader(string(repodata.Primary.Head(1)) + plain(t, e.Primary) + string(repodata.Primary.Tail()))
 	if _, err := repodata.ReadPrimary(file, lim, nil, func(r repodata.PackageRow) error {
-		if n := len(repodata.Relocate(r.Raw, r.LocationSpan, "members/"+strings.Repeat("k", 64)+"/"+r.Location)); n > lim.ElementBytes {
+		if n := len(repodata.Relocate(r.Raw, r.LocationSpan, "members/"+membertag.Of(2)+"/"+r.Location)); n > lim.ElementBytes {
 			t.Errorf("below a member path the entry has %d bytes, more than an element of %d", n, lim.ElementBytes)
 		}
 		return nil

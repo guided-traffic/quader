@@ -12786,15 +12786,16 @@ central members of one format and need to know which.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the formats name a member by its key in what they hand to a client: Debian's `members/<key>/<Filename>` paths of a merged index,
-Ansible Galaxy's role IDs of a virtual repository, the members of OCI's merged tags list. With `upstream/<key>` beside the own project's
+Context: `Quader-Resolved-From`, the log and `explain` name a member by its key, `upstream/<key>` for one of the project `upstream`; the paths
+and ids an answer tells members apart by carry a tag
+([Q-EP-44290](endpoints.md#q-ep-44290--an-answer-names-a-member-of-a-virtual-repository-by-a-tag-of-its-row-id)). With `upstream/<key>` beside the own project's
 repositories (R-REPO-071), a team that keeps its own remote `npmjs` and lists `upstream/npmjs` as well has two members of one key.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Refuse the second with 422 `duplicate` at the member (chosen) | A document rule of `validateVirtual` | Every format's paths stay unambiguous; no format changes; the rule is one line of the member list | A team that wants both renames its own repository |
-| (b) Qualify the key in every format's paths (`members/upstream/npmjs/…`) | A change of the paths of three formats | Both members possible | Path grammars of Debian and Ansible change; a qualified key in a path segment needs escaping or a new route |
-| (c) Allow it, the first member wins | Nothing | — | A client's path names the wrong member, silently |
+| (a) Refuse the second with 422 `duplicate` at the member (chosen) | A document rule of `validateVirtual` | A key in a rule, a message or the log means one member; the rule is one line of the member list | A team that wants both renames its own repository |
+| (b) Qualify the key wherever a member is named | Every place that writes or reads a member's key | Both members possible | Rules and messages of every format change for two repositories that hold the same packages |
+| (c) Allow it, the first member wins | Nothing | — | A key names the wrong member, silently |
 
 **Choice:** (a).
 
