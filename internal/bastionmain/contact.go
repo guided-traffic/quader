@@ -19,9 +19,9 @@ import (
 const (
 	// contactInterval is the least time between two writes of one replica's contact row (R-BAS-010).
 	contactInterval = time.Minute
-	// contactRetention is how long a replica that does not report stays in the table: the pod names of old
-	// rollouts (the comment of bastion_contact in 00032).
-	contactRetention = 30 * 24 * time.Hour
+	// contactRetention is how long a replica that is not heard stays in the table: the pod names of old rollouts and the replicas that
+	// fell silent. BastionContactPrune says which rows stay longer (Q-BAS-78241).
+	contactRetention = 7 * 24 * time.Hour
 	// pruneInterval is how often a replica runs the prune of old contacts.
 	pruneInterval = time.Hour
 	// maxTrackedReplicas bounds the memory gate; beyond it the gate forgets everything and the database

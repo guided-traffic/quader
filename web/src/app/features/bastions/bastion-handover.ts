@@ -8,6 +8,7 @@ import { SessionStore } from '../../core/session-store';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
 import { Setting } from '../../shared/ui/setting';
+import { standing } from './presence';
 import { Switch } from '../../shared/ui/switch';
 import { linkCheckClause } from '../../shared/link-check';
 import { formatTime } from '../../shared/time-format';
@@ -52,10 +53,10 @@ interface ConnectionReport {
   failure: ReportedFailure | null;
 }
 
-/** The replicas' reports of each connection, by its id: what a Bastion read, not what the main installation can sign. */
+/** The reports of each connection by the replicas that run or are silent, by its id: what a Bastion read, not what the main installation can sign. */
 function reportsOf(status: Bastion['status']): Map<string, ConnectionReport> {
   const out = new Map<string, ConnectionReport>();
-  for (const s of status) {
+  for (const s of standing(status)) {
     for (const h of s.handovers ?? []) {
       const r = out.get(h.connection) ?? { lastRead: null, failure: null };
       if (h.lastRead && (!r.lastRead || Date.parse(h.lastRead) > Date.parse(r.lastRead))) r.lastRead = h.lastRead;

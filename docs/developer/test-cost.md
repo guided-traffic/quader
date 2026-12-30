@@ -10052,3 +10052,17 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/formats/composer` | `TestR_CUR_008_ADocumentThatIsNoneIsTheUpstreams`, an assertion more in `TestR_COMPOSER_015_ASmallDocumentThatUnfoldsPastTheBoundIsRefused` | under 0.01 s | a document of 14 bytes | none measurable |
 
 No integration case, no client and no end-to-end case. With 25 formats the same.
+
+## 554. What the replicas that run add (SRF-BASTIONREPLICACOUNT-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastionmain` | three tests of presence and further rows of `TestR_BAS_133_StateOfARegistration` | under 0.01 s | none | none measurable |
+| Unit, `internal/api/v1` | `TestR_BAS_010_TheDocumentSaysWhichReplicasRun`, `TestR_BAS_004_AReadRegistrationIsAPatch` | under 0.01 s | none | none measurable |
+| Integration, `bastionreg` | one case and one assertion in existing tests: a read is answered in full, a disabled registration is sent back as it was read | 0.03 s | the test's one registration | none measurable |
+| Integration, `postgres` | two cases of `TestBastionMigration` and further assertions in one | under 0.1 s | under ten rows | under a second |
+| Vitest | three cases of `bastions.spec.ts` | under 0.3 s | 256 objects in memory | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows.

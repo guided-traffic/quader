@@ -227,13 +227,13 @@ export function stateBadge(state: Bastion['state']): StateBadge {
               i18n-heading="@@bastion.replicas.heading"
               heading="Replicas"
               [level]="3"
-              [count]="contactsCount(bastion().contacts.length)"
+              [count]="contactsCount(running())"
               [help]="sharingHelp()"
               [note]="contactsNote()"
               [noteTone]="contactsWarn() ? 'warn' : 'muted'"
               [(expanded)]="replicasOpen"
             >
-              <quader-data-table [caption]="contactsCaption()" [columns]="contactColumns" [empty]="false" group="bastion-replicas">
+              <quader-data-table [caption]="contactsCaption()" [columns]="contactColumns" [empty]="groups().length === 0" [emptyText]="noneRuns" group="bastion-replicas">
                 @for (d of groups(); track d.baseUrl) {
                   <!-- A pair of deployments under one registration (Q-UI-1643): the replicas grouped by the base URL they report. -->
                   @if (groups().length > 1) {
@@ -663,6 +663,9 @@ export class BastionCard {
     { id: 'actions', label: $localize`:@@bastion.col.actions:Actions`, hideLabel: true },
   ];
 
+  /** The table's one line where every replica said goodbye or was replaced, and what a badge of 0 says. */
+  protected readonly noneRuns = $localize`:@@bastion.replicas.none-runs:No replica runs now.`;
+
   /** An address breaks after its dots, slashes and colons, each piece whole while it fits (`PartsText`). */
   protected readonly addressMarks = ADDRESS_MARKS;
 
@@ -708,6 +711,8 @@ export class BastionCard {
       : $localize`:@@bastion.state.running:${b.running}:count:\u00a0downloads still running`;
   });
 
+  /** The replicas that run now, the number beside **Replicas**. */
+  protected readonly running = computed(() => this.bastion().contacts.filter((c) => c.presence === 'running').length);
   protected readonly contacts = computed<ContactHealth>(() => contactHealth(this.bastion(), this.now()));
   /** When each replica was last heard, by a contact or a status report (R-BAS-133): the column **Last contact**. */
   protected readonly heard = computed(() => heardAt(this.bastion()));
@@ -1026,7 +1031,8 @@ export class BastionCard {
 
   /** What the number beside **Replicas** counts (R-UI-300). */
   protected contactsCount(n: number): Count {
-    return { value: n, tip: n === 1 ? $localize`:@@bastion.replicas.count-one:1\u00a0replica that made contact` : $localize`:@@bastion.replicas.count:${formatCount(n)}:count:\u00a0replicas that made contact` };
+    if (n === 0) return { value: n, tip: this.noneRuns };
+    return { value: n, tip: n === 1 ? $localize`:@@bastion.replicas.count-one:1\u00a0replica runs now` : $localize`:@@bastion.replicas.count:${formatCount(n)}:count:\u00a0replicas run now` };
   }
 
   /** What the number beside **Tokens** counts (R-UI-300). */

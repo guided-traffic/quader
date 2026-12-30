@@ -607,16 +607,19 @@ type BastionCatalogueUnit struct {
 }
 
 type BastionContact struct {
-	BastionID        pgtype.UUID
-	Replica          string
-	ContactAt        pgtype.Timestamptz
-	ClientAddress    *netip.Addr
-	Release          string
-	InterfaceVersion int32
-	BaseUrl          string
-	TokenID          pgtype.UUID
-	EdgeLimit        string
-	CatalogueKept    pgtype.Bool
+	BastionID          pgtype.UUID
+	Replica            string
+	ContactAt          pgtype.Timestamptz
+	ClientAddress      *netip.Addr
+	Release            string
+	InterfaceVersion   int32
+	BaseUrl            string
+	TokenID            pgtype.UUID
+	EdgeLimit          string
+	CatalogueKept      pgtype.Bool
+	FirstContactAt     pgtype.Timestamptz
+	LeftAt             pgtype.Timestamptz
+	DisableConfirmedAt pgtype.Timestamptz
 }
 
 type BastionDeletedToken struct {
@@ -2294,13 +2297,14 @@ type PendingSidecar struct {
 }
 
 type Principal struct {
-	ID        pgtype.UUID
-	Kind      string
-	Name      string
-	Status    string
-	CreatedAt pgtype.Timestamptz
-	CreatedBy pgtype.UUID
-	Revision  int64
+	ID         pgtype.UUID
+	Kind       string
+	Name       string
+	Status     string
+	CreatedAt  pgtype.Timestamptz
+	CreatedBy  pgtype.UUID
+	Revision   int64
+	RevisionAt pgtype.Timestamptz
 }
 
 type Project struct {

@@ -74,9 +74,13 @@ func toBastion(b bastionmain.Registration) gen.Bastion {
 		}
 		tokens = append(tokens, sum)
 	}
-	for _, c := range b.Contacts {
+	presences := bastionmain.Presences(b, out.AsOf)
+	if e := bastionmain.EarlierOf(b, presences); e != nil {
+		out.EarlierReplicas = &gen.BastionEarlierReplicas{Count: e.Count, From: utc(e.From), To: utc(e.To)}
+	}
+	for _, c := range bastionmain.ShownContacts(b, presences) {
 		ct := gen.BastionContact{
-			Replica: c.Replica, ContactAt: utc(c.ContactAt), ClientAddress: optString(c.ClientAddress), Release: c.Release,
+			Replica: c.Replica, Presence: gen.BastionReplicaPresence(presences[c.Replica]), ContactAt: utc(c.ContactAt), ClientAddress: optString(c.ClientAddress), Release: c.Release,
 			InterfaceVersion: c.InterfaceVersion, BaseUrl: c.BaseURL, CatalogueKept: c.CatalogueKept,
 		}
 		if c.EdgeLimit != nil {
@@ -120,9 +124,11 @@ func toBastionLimits(b bastionmain.Registration) gen.Bastion {
 		Id: uuidOf(b.ID), Name: b.Name, Limits: bastionLimitsRep(b.Limits, b.Preset), Status: make([]gen.BastionReplicaStatus, 0, len(b.Status)),
 		State: gen.BastionState(state), Running: running, AsOf: utc(now),
 	}
+	presences := bastionmain.Presences(b, now)
 	for _, st := range b.Status {
 		var rep gen.BastionReplicaStatus
 		viaJSON(st.Status, &rep)
+		rep.Presence = gen.BastionReplicaPresence(presences[st.Replica])
 		rep.Replica, rep.ReportedAt, rep.Handovers = st.Replica, utc(st.ReportedAt), nil
 		out.Status = append(out.Status, rep)
 	}
@@ -227,8 +233,9 @@ func (s *Server) ListBastionPresets(w http.ResponseWriter, r *http.Request) {
 }
 
 // GetBastion implements GET /api/v1/bastions/{name}: every member for a holder of endpoints:read, the limits and the replicas' state
-// for a holder of limits:read alone (R-BAS-093), 403 for a caller that holds neither.
-func (s *Server) GetBastion(w http.ResponseWriter, r *http.Request, name string, _ gen.GetBastionParams) {
+// for a holder of limits:read alone (R-BAS-093), 403 for a caller that holds neither. The ETag is the revision, for a change; the state
+// changes without it, so the read is always answered in full (Q-BAS-78242).
+func (s *Server) GetBastion(w http.ResponseWriter, r *http.Request, name string) {
 	if !s.bastionsReady(w, r) {
 		return
 	}
@@ -245,9 +252,6 @@ func (s *Server) GetBastion(w http.ResponseWriter, r *http.Request, name string,
 	b, err := s.o.Bastions.Get(ctx, name)
 	if err != nil {
 		failIdentity(w, r, err)
-		return
-	}
-	if NotModified(w, r, ETag(b.Revision, "")) {
 		return
 	}
 	SetETag(w, b.Revision, "")
@@ -275,6 +279,10 @@ type bastionPatchBody struct {
 	Declared  json.RawMessage `json:"declared"`
 	State     json.RawMessage `json:"state"`
 	Running   json.RawMessage `json:"running"`
+	AsOf      json.RawMessage `json:"asOf"`
+	Catalogue json.RawMessage `json:"catalogue"`
+
+	EarlierReplicas json.RawMessage `json:"earlierReplicas"`
 }
 
 // bastionSwitchesPatch is the member switches of a merge patch.
@@ -347,7 +355,7 @@ func (s *Server) UpdateBastion(w http.ResponseWriter, r *http.Request, name stri
 		patch.Description, err = patchString(in.Description, "/description")
 	}
 	if err == nil {
-		// The disable (R-BAS-133): soft or hard, null enables, absent is unchanged.
+		// The disable (R-BAS-133): soft or hard, or the member as a read answers it; null enables, absent is unchanged.
 		patch.Disable, err = patchDisable(in.Disabled)
 	}
 	if err == nil {
@@ -438,24 +446,50 @@ func patchEnabled(raw json.RawMessage, pointer string) (*bool, error) {
 }
 
 // patchDisable reads the member disabled of a merge patch (R-BAS-133): absent is unchanged, null enables the Bastion (the empty way),
-// soft and hard disable it; any other value is refused.
+// soft and hard disable it, as does the member as a read answers it, whose time is ignored (Q-BAS-78243); any other value is refused.
 func patchDisable(raw json.RawMessage) (*iface.DisableMode, error) {
 	if raw == nil {
 		return nil, nil
 	}
-	if string(bytes.TrimSpace(raw)) == "null" {
+	value := bytes.TrimSpace(raw)
+	if string(value) == "null" {
 		none := iface.DisableMode("")
 		return &none, nil
 	}
+	if bytes.HasPrefix(value, []byte("{")) {
+		return patchReadDisable(value)
+	}
 	var v iface.DisableMode
 	if err := json.Unmarshal(raw, &v); err != nil {
-		return nil, malformed("/disabled", errs.ReasonType, "the value must be soft, hard or null", err)
+		return nil, malformed("/disabled", errs.ReasonType, "the value must be soft, hard, null or an object with mode", err)
 	}
 	if !v.Valid() {
 		return nil, errs.E(errs.Invalid, errs.CodeValidation, "The value of disabled must be soft, hard or null.",
 			errs.WithFields(errs.NotOneOf("/disabled", iface.DisableSoft, iface.DisableHard).Saying("the value must be soft, hard or null")))
 	}
 	return &v, nil
+}
+
+// patchReadDisable reads the member disabled as a read answers it, {mode, at}: mode is required, at is the server's and ignored.
+func patchReadDisable(raw json.RawMessage) (*iface.DisableMode, error) {
+	// The member stands in its document, so that a refusal's pointer starts at /disabled.
+	var in struct {
+		Disabled struct {
+			Mode iface.DisableMode `json:"mode"`
+			At   json.RawMessage   `json:"at"`
+		} `json:"disabled"`
+	}
+	if err := StrictUnmarshal(append(append([]byte(`{"disabled":`), raw...), '}'), &in); err != nil {
+		return nil, err
+	}
+	switch {
+	case in.Disabled.Mode == "":
+		return nil, malformedField(errs.Required("/disabled/mode", "the way of the disable, soft or hard"), nil)
+	case !in.Disabled.Mode.Valid():
+		return nil, errs.E(errs.Invalid, errs.CodeValidation, "The value of disabled.mode must be soft or hard.",
+			errs.WithFields(errs.NotOneOf("/disabled/mode", iface.DisableSoft, iface.DisableHard)))
+	}
+	return &in.Disabled.Mode, nil
 }
 
 // patchStrings reads a list of strings of a merge patch: absent and null are unchanged, any other type is refused.

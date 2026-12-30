@@ -48,6 +48,7 @@ async function openCards(page: Page, ...names: readonly string[]): Promise<void>
 function contact(replica: string, address: string, baseUrl: string, minutesAgo: number, over: Partial<Schema<'BastionContact'>> = {}): Schema<'BastionContact'> {
   return {
     replica,
+    presence: minutesAgo > 5 ? 'silent' : 'running',
     contactAt: at(-minutesAgo / 1440),
     clientAddress: address,
     release: '0.42.0',
@@ -83,6 +84,7 @@ function limits(over: Partial<Schema<'BastionLimits'>> = {}): Schema<'BastionLim
 function report(replica: string, blocks: Report['blocks'], over: Partial<Report> = {}): Report {
   return {
     replica,
+    presence: 'running',
     reportedAt: at(-1 / 1440),
     // The volume backend: each replica's cache is its own, and the card adds them up (Q-BAS-480).
     cache: { shared: false, bytes: 7_000_000_000, capacityBytes: 10_000_000_000, hits: 9_700, misses: 300, evictions: 12, protectedBytes: 4_500_000_000 },

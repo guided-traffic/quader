@@ -3,9 +3,11 @@ package v1
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -253,5 +255,79 @@ func TestR_BAS_131_TheSwitchHideRepositoriesIsReadAndPatched(t *testing.T) {
 	var p bastionmain.Patch
 	if err := patchSwitches(json.RawMessage(`{"hideRepositories":"yes"}`), &p); err == nil {
 		t.Error("a string is read as the switch")
+	}
+}
+
+// TestR_BAS_010_TheDocumentSaysWhichReplicasRun: every contact and status carries the word the main installation decided, the contacts
+// hold every running and silent replica and the 20 newest earlier ones, and earlierReplicas counts them all with their span. A holder
+// of limits:read alone reads no contact and no count of them, and the word at each status. Microseconds, 27 rows in memory.
+func TestR_BAS_010_TheDocumentSaysWhichReplicasRun(t *testing.T) {
+	now := time.Now()
+	reg := bastionmain.Registration{
+		Contacts: []bastionmain.Contact{{Replica: "run", ContactAt: now}, {Replica: "silent", ContactAt: now.Add(-100 * time.Hour)}},
+		Status:   []bastionmain.ReplicaState{{Replica: "run", ReportedAt: now, Status: iface.ReplicaStatus{SharedState: iface.SharedState{Replicas: 2}}}},
+	}
+	for i := range 25 {
+		at := now.Add(-time.Duration(i+1) * time.Hour)
+		reg.Contacts = append(reg.Contacts, bastionmain.Contact{Replica: fmt.Sprintf("old-%02d", i+1), ContactAt: at, LeftAt: &at})
+	}
+	full := toBastion(reg)
+	words := map[gen.BastionReplicaPresence]int{}
+	for _, c := range *full.Contacts {
+		words[c.Presence]++
+		if !c.Presence.Valid() {
+			t.Errorf("%s: presence %q is no word of the document", c.Replica, c.Presence)
+		}
+	}
+	if words["running"] != 1 || words["silent"] != 1 || words["earlier"] != 20 {
+		t.Errorf("the contacts by presence: %v", words)
+	}
+	if e := full.EarlierReplicas; e == nil || e.Count != 25 || !e.From.Equal(now.Add(-25*time.Hour)) || !e.To.Equal(now.Add(-time.Hour)) || e.To.Location() != time.UTC {
+		t.Errorf("earlierReplicas: %+v", e)
+	}
+	limited := toBastionLimits(reg)
+	if limited.Contacts != nil || limited.EarlierReplicas != nil || len(limited.Status) != 1 || limited.Status[0].Presence != "running" {
+		t.Errorf("a holder of limits:read alone reads %+v %+v %+v", limited.Contacts, limited.EarlierReplicas, limited.Status)
+	}
+	if none := toBastion(bastionmain.Registration{}).EarlierReplicas; none != nil {
+		t.Errorf("without an earlier replica: %+v", none)
+	}
+}
+
+// TestR_BAS_004_AReadRegistrationIsAPatch: the body of a change accepts every member a read answers, the read-only ones to no effect,
+// so a client may send back what it read. Microseconds, no data.
+func TestR_BAS_004_AReadRegistrationIsAPatch(t *testing.T) {
+	taken := map[string]bool{}
+	for f := range reflect.TypeFor[bastionPatchBody]().Fields() {
+		taken[f.Tag.Get("json")] = true
+	}
+	for f := range reflect.TypeFor[gen.Bastion]().Fields() {
+		if name, _, _ := strings.Cut(f.Tag.Get("json"), ","); !taken[name] {
+			t.Errorf("a change refuses the member %s of a read registration", name)
+		}
+	}
+	read, err := json.Marshal(toBastion(bastionmain.Registration{Disabled: &bastionmain.Disable{Mode: iface.DisableSoft, At: time.Now()}}).Disabled)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		raw  string
+		want iface.DisableMode
+		ok   bool
+	}{
+		{string(read), iface.DisableSoft, true},
+		{`{"mode":"hard"}`, iface.DisableHard, true},
+		{`null`, "", true},
+		{`"soft"`, iface.DisableSoft, true},
+		{`{}`, "", false},
+		{`{"mode":"off"}`, "", false},
+		{`{"mode":"soft","x":1}`, "", false},
+		{`[]`, "", false},
+		{`true`, "", false},
+	} {
+		got, err := patchDisable(json.RawMessage(c.raw))
+		if (err == nil) != c.ok || c.ok && (got == nil || *got != c.want) {
+			t.Errorf("disabled %s: %v, %v; want %q, taken %v", c.raw, got, err, c.want, c.ok)
+		}
 	}
 }

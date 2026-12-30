@@ -129,6 +129,9 @@ type Contact struct {
 	// its catalogue survives a restart (Quader-Bastion-Catalogue-Kept, R-BAS-101), nil for none.
 	EdgeLimit     *iface.EdgeLimit
 	CatalogueKept *bool
+	// FirstContactAt is its first contact, LeftAt its goodbye and DisableConfirmedAt when it first confirmed the disable it last named
+	// (R-BAS-133); each nil while it is not known or has not happened.
+	FirstContactAt, LeftAt, DisableConfirmedAt *time.Time
 }
 
 // ReplicaState is the state a replica reported with its last batch (R-LIM-045): the report as it came, the time it came, and only
@@ -332,8 +335,7 @@ func load(ctx context.Context, qs *q.Queries, name string) (Registration, error)
 	}
 	out.Contacts = make([]Contact, 0, len(contacts))
 	for _, ct := range contacts {
-		out.Contacts = append(out.Contacts, contactOf(ct.Replica, ct.ContactAt.Time, ct.ClientAddress, ct.Release, ct.InterfaceVersion,
-			ct.BaseUrl, ct.TokenID, ct.EdgeLimit, ct.CatalogueKept))
+		out.Contacts = append(out.Contacts, contactOf(ct))
 	}
 	if out.Place, err = placeRules(ctx, qs, g.ID); err != nil {
 		return Registration{}, err
@@ -367,14 +369,17 @@ func placeRules(ctx context.Context, qs *q.Queries, id string) ([]PlaceRule, err
 }
 
 // contactOf is a contact row as the registration shows it.
-func contactOf(replica string, at time.Time, addr, release string, version int32, baseURL, tokenID, edge, kept string) Contact {
+func contactOf(row q.BastionContactListRow) Contact {
 	c := Contact{
-		Replica: replica, ContactAt: at, ClientAddress: addr, Release: release, InterfaceVersion: int(version), BaseURL: baseURL, TokenID: tokenID,
+		Replica: row.Replica, ContactAt: row.ContactAt.Time, ClientAddress: row.ClientAddress, Release: row.Release,
+		InterfaceVersion: int(row.InterfaceVersion), BaseURL: row.BaseUrl, TokenID: row.TokenID,
+		FirstContactAt: optTime(row.FirstContactAt.Time, row.FirstContactAt.Valid), LeftAt: optTime(row.LeftAt.Time, row.LeftAt.Valid),
+		DisableConfirmedAt: optTime(row.DisableConfirmedAt.Time, row.DisableConfirmedAt.Valid),
 	}
-	if e, err := iface.ParseEdgeLimit(edge); edge != "" && err == nil {
+	if e, err := iface.ParseEdgeLimit(row.EdgeLimit); row.EdgeLimit != "" && err == nil {
 		c.EdgeLimit = &e
 	}
-	if b, err := strconv.ParseBool(kept); kept != "" && err == nil {
+	if b, err := strconv.ParseBool(row.CatalogueKept); row.CatalogueKept != "" && err == nil {
 		c.CatalogueKept = &b
 	}
 	return c
@@ -510,8 +515,11 @@ func (r *Registrations) List(ctx context.Context) ([]Registration, error) {
 		}
 		for _, ct := range contacts {
 			if i, ok := byID[ct.BastionID]; ok {
-				out[i].Contacts = append(out[i].Contacts, contactOf(ct.Replica, ct.ContactAt.Time, ct.ClientAddress, ct.Release,
-					ct.InterfaceVersion, ct.BaseUrl, ct.TokenID, ct.EdgeLimit, ct.CatalogueKept))
+				out[i].Contacts = append(out[i].Contacts, contactOf(q.BastionContactListRow{
+					Replica: ct.Replica, ContactAt: ct.ContactAt, ClientAddress: ct.ClientAddress, Release: ct.Release,
+					InterfaceVersion: ct.InterfaceVersion, BaseUrl: ct.BaseUrl, TokenID: ct.TokenID, EdgeLimit: ct.EdgeLimit,
+					CatalogueKept: ct.CatalogueKept, FirstContactAt: ct.FirstContactAt, LeftAt: ct.LeftAt, DisableConfirmedAt: ct.DisableConfirmedAt,
+				}))
 			}
 		}
 		for i := range out {

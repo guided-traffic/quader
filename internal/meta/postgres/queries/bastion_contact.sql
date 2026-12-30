@@ -15,7 +15,8 @@
 -- deployments_before and deployments_after are the registration's live deployments (BastionLiveDeployments) before and after this
 -- contact: after counts this replica's base URL in place of its old row. after above before is a deployment that joined, a base URL
 -- without a contact within the window (R-BAS-138, Q-BAS-540); it is equal for a repeat, a new replica of a live deployment and a
--- replica that moved to another base URL alone. While the registration lists the networks its Bastion connects from (egress), a contact
+-- replica that moved to another base URL alone. first_contact_at is set by the insert alone, so it stays the replica's first contact; the
+-- goodbye and the confirmation of a disable are the status statement's and never touched here (R-BAS-133). While the registration lists the networks its Bastion connects from (egress), a contact
 -- from any other address is written and shown but counts as no deployment, before or after (Q-BAS-15531).
 WITH old AS (
     SELECT client_address, release, interface_version, base_url, edge_limit, catalogue_kept
@@ -40,11 +41,11 @@ WITH old AS (
        AND (cardinality(b.egress) = 0 OR NULLIF(sqlc.arg(client_address)::text, '')::inet <<= ANY (b.egress))
 ), up AS (
     INSERT INTO bastion_contact AS c (bastion_id, replica, contact_at, client_address, release, interface_version, base_url, token_id,
-                                      edge_limit, catalogue_kept)
+                                      edge_limit, catalogue_kept, first_contact_at)
     VALUES (sqlc.arg(bastion_id)::text::uuid, sqlc.arg(replica)::text, now(), NULLIF(sqlc.arg(client_address)::text, '')::inet,
             sqlc.arg(release)::text, sqlc.arg(interface_version)::int, sqlc.arg(base_url)::text,
             NULLIF(sqlc.arg(token_id)::text, '')::uuid, sqlc.arg(edge_limit)::text,
-            NULLIF(sqlc.arg(catalogue_kept)::text, '')::boolean)
+            NULLIF(sqlc.arg(catalogue_kept)::text, '')::boolean, now())
     ON CONFLICT (bastion_id, replica) DO UPDATE
        SET contact_at = excluded.contact_at, client_address = excluded.client_address, release = excluded.release,
            interface_version = excluded.interface_version, base_url = excluded.base_url, token_id = excluded.token_id,
@@ -79,9 +80,11 @@ SELECT count(DISTINCT c.base_url)::bigint AS deployments
    AND (cardinality(b.egress) = 0 OR c.client_address <<= ANY (b.egress));
 
 -- name: BastionContactList :many
--- The contacts of one registration, the most recent first (the registration's document, R-BAS-004).
+-- The contacts of one registration, the most recent first (the registration's document, R-BAS-004), with the three times a replica's
+-- presence is judged by (R-BAS-133).
 SELECT replica, contact_at, coalesce(host(client_address), '')::text AS client_address, release, interface_version,
-       base_url, coalesce(token_id::text, '')::text AS token_id, edge_limit, coalesce(catalogue_kept::text, '')::text AS catalogue_kept
+       base_url, coalesce(token_id::text, '')::text AS token_id, edge_limit, coalesce(catalogue_kept::text, '')::text AS catalogue_kept,
+       first_contact_at, left_at, disable_confirmed_at
   FROM bastion_contact
  WHERE bastion_id = sqlc.arg(bastion_id)::text::uuid
  ORDER BY contact_at DESC, replica;
@@ -90,7 +93,7 @@ SELECT replica, contact_at, coalesce(host(client_address), '')::text AS client_a
 -- The contacts of every registration, for the list.
 SELECT bastion_id::text AS bastion_id, replica, contact_at, coalesce(host(client_address), '')::text AS client_address,
        release, interface_version, base_url, coalesce(token_id::text, '')::text AS token_id, edge_limit,
-       coalesce(catalogue_kept::text, '')::text AS catalogue_kept
+       coalesce(catalogue_kept::text, '')::text AS catalogue_kept, first_contact_at, left_at, disable_confirmed_at
   FROM bastion_contact
  ORDER BY bastion_id, contact_at DESC, replica;
 
@@ -104,9 +107,15 @@ SELECT DISTINCT c.base_url
  ORDER BY c.base_url;
 
 -- name: BastionContactPrune :execrows
--- Drop the contacts of replicas not heard for older_than_secs seconds (30 days): the pod names of old
--- rollouts. Run by the writer after an upsert that inserted a row.
-DELETE FROM bastion_contact WHERE contact_at < now() - make_interval(secs => sqlc.arg(older_than_secs)::float8);
+-- Drop the contacts of replicas not heard for older_than_secs seconds (7 days, R-BAS-010): the pod names of old rollouts and the
+-- replicas that fell silent. Two kinds of row stay whatever their age: the newest of each registration, so a Bastion silent for longer
+-- reads as contact lost and not as never heard, and, while the registration is disabled, that of a replica that neither said goodbye
+-- nor confirmed the disable in force (Q-BAS-78241); once the registration is enabled the next run takes it by its age. Run by the writer
+-- after an upsert that wrote a row.
+DELETE FROM bastion_contact c USING bastion b
+ WHERE b.principal_id = c.bastion_id AND c.contact_at < now() - make_interval(secs => sqlc.arg(older_than_secs)::float8)
+   AND EXISTS (SELECT 1 FROM bastion_contact n WHERE n.bastion_id = c.bastion_id AND (n.contact_at, n.replica) > (c.contact_at, c.replica))
+   AND NOT (b.disabled IS NOT NULL AND c.left_at IS NULL AND (c.disable_confirmed_at IS NULL OR c.disable_confirmed_at <= b.disabled_at));
 
 -- name: BastionStatusUpsert :execrows
 -- Replace the state a replica reported with its batch (R-LIM-045, 00147). A replica without a contact row writes nothing: the row

@@ -49,6 +49,7 @@ const sharedReport = (
   reportedAt = inDays(-1 / 1440),
 ): Bastion['status'][number] => ({
   replica,
+  presence: Date.now() - Date.parse(reportedAt) > 5 * 60_000 ? 'silent' : 'running',
   reportedAt,
   cache: { shared: false, bytes: 0, capacityBytes: 1, hits: 0, misses: 0, evictions: 0, protectedBytes: 0 },
   throughput: { limited: false, bytesPerSecondByClass: { anonymous: 0, signedIn: 0, catalogue: 0 } },
@@ -1199,6 +1200,7 @@ describe("A Bastion's limits, throughput, switches and state on its card (R-UI-2
   /** What a replica reported a minute ago (R-LIM-045): half of the state line's figures, a block, two callers limited. */
   const report = (replica: string, over: Partial<Bastion['status'][number]> = {}): Bastion['status'][number] => ({
     replica,
+    presence: 'running',
     reportedAt: inDays(-1 / 1440),
     cache: { shared: true, bytes: 7e9, capacityBytes: 10e9, hits: 970, misses: 30, evictions: 4, protectedBytes: 4.5e9 },
     throughput: { limited: false, bytesPerSecondByClass: { anonymous: 10e6, signedIn: 10.5e6, catalogue: 0 } },
@@ -1364,7 +1366,7 @@ describe("A Bastion's limits, throughput, switches and state on its card (R-UI-2
       setup: (g) =>
         void ((g(BastionsApi) as FakeBastionsApi).bastions = [
           sampleBastion({ status: [report('quader-bastion-7d9c-x2k4q'), report('quader-bastion-7d9c-m8v2j')] }),
-          sampleBastion({ id: 'b-2', name: 'standby', status: [report('quader-bastion-7d9c-old', { reportedAt: inDays(-10 / 1440) })] }),
+          sampleBastion({ id: 'b-2', name: 'standby', status: [report('quader-bastion-7d9c-old', { presence: 'silent', reportedAt: inDays(-10 / 1440) })] }),
         ]),
     });
     const state = limitsOf(root, 'partners').querySelector('[data-testid="bastion-now"]')!;
@@ -1866,7 +1868,7 @@ describe("A Bastion's replicas and tokens, one line each (R-UI-240)", () => {
   const minutesAgo = (m: number): string => new Date(now - m * 60_000).toISOString();
   const daysOn = (d: number): string => new Date(now + d * 86_400_000).toISOString();
   const contact = (replica: string, m: number, over: Partial<Bastion['contacts'][number]> = {}) =>
-    sampleBastionContact({ replica, contactAt: minutesAgo(m), ...over });
+    sampleBastionContact({ replica, contactAt: minutesAgo(m), presence: m > 5 ? 'silent' : 'running', ...over });
   const section = (root: HTMLElement, name: string, which: 'replicas' | 'tokens'): HTMLElement =>
     card(root, name).querySelector<HTMLElement>(`[data-testid="bastion-${which}"]`)!;
   const toggleOf = (el: HTMLElement): HTMLButtonElement => el.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
@@ -1894,9 +1896,9 @@ describe("A Bastion's replicas and tokens, one line each (R-UI-240)", () => {
     // reported a minute ago is current, and a deployment whose replica reports is not silent; a report older than its contact changes
     // nothing.
     const reporting = { ...enabled, status: [sharedReport('a', 'shared', 2, minutesAgo(1)), sharedReport('us', 'shared', 2, minutesAgo(2))] };
-    expect(contactHealth({ ...reporting, contacts: [contact('a', 20)] }, now)).toMatchObject({ kind: 'current', count: 1, last: minutesAgo(1) });
+    expect(contactHealth({ ...reporting, contacts: [contact('a', 20, { presence: 'running' })] }, now)).toMatchObject({ kind: 'current', count: 1, last: minutesAgo(1) });
     expect(
-      contactHealth({ ...reporting, contacts: [contact('a', 1), contact('us', 12, { baseUrl: 'https://pkgs-us.example.com' })] }, now),
+      contactHealth({ ...reporting, contacts: [contact('a', 1), contact('us', 12, { presence: 'running', baseUrl: 'https://pkgs-us.example.com' })] }, now),
     ).toMatchObject({ count: 2, silentDeployments: [] });
     expect(contactHealth({ ...enabled, status: [sharedReport('a', 'shared', 2, minutesAgo(30))], contacts: [contact('a', 20)] }, now)).toEqual({
       kind: 'silent',
@@ -1931,6 +1933,41 @@ describe("A Bastion's replicas and tokens, one line each (R-UI-240)", () => {
     expect(contactHealth({ ...listed, contacts: [...listed.contacts, us(null)] }, now)).toMatchObject({ deployments: 2, sharing: 1 });
   });
 
+  it('R-UI-240 the badge counts the replicas that run now, not the pods earlier rollouts replaced', async () => {
+    const earlier = Array.from({ length: 254 }, (_, i) =>
+      sampleBastionContact({ replica: `old-${i}`, presence: 'earlier', contactAt: inDays(-(i + 1) / 50), release: '0.14.0' }),
+    );
+    const { root } = await renderScreen(BastionList, {
+      setup: (g) =>
+        void ((g(BastionsApi) as FakeBastionsApi).bastions = [sampleBastion({ contacts: [...sampleBastion().contacts, ...earlier] })]),
+    });
+    const badge = section(root, 'partners', 'replicas').querySelector('quader-count .figure')!;
+    expect(text(badge)).toBe('2');
+    expect(described(badge.closest('button')!)).toBe('2\u00a0replicas run now');
+    // Nothing of the line comes from them either: their version is no different version of the Bastion.
+    expect(text(section(root, 'partners', 'replicas').querySelector('.note')!)).toBe('Last contact 1 minute ago · version 0.15.0');
+  });
+
+  it('R-UI-240 no warning, offer or deployment of the card comes from an earlier replica', () => {
+    const gone = sampleBastionContact({
+      replica: 'old', presence: 'earlier', contactAt: inDays(-1 / 24), clientAddress: '192.0.2.9', edgeLimit: 'rps=10', release: '0.14.0',
+      baseUrl: 'https://old.example.com',
+    });
+    const b = sampleBastion({ contacts: [...sampleBastion().contacts, gone], status: [{ ...sharedReport('old', 'refused'), presence: 'earlier' }] });
+    expect(headWarnings(b, Date.now(), null)).toEqual([]);
+    expect(unlistedContacts(b)).toEqual([]);
+    expect(deployments(b).map((d) => d.host)).toEqual(['packages.example.com']);
+    // Its host stays in the head for the day a deployment that was taken down is named (Q-UI-1641).
+    expect(headHosts(b, Date.now())).toEqual(['old.example.com', 'packages.example.com']);
+  });
+
+  it('R-UI-240 where every replica said goodbye the card says when the last was heard, and warns once the contact counts as lost', () => {
+    const left = (m: number) => [contact('a', m, { presence: 'earlier' })];
+    const b = { disabled: null, egress: [], status: [] };
+    expect(contactHealth({ ...b, contacts: left(1) }, now)).toEqual({ kind: 'silent', since: minutesAgo(1), warn: false });
+    expect(contactHealth({ ...b, contacts: left(6) }, now)).toEqual({ kind: 'silent', since: minutesAgo(6), warn: true });
+  });
+
   it('R-UI-240 the deployments: grouped by base URL, the hosts of the last 24 hours in the head, each bucket counted once', () => {
     const contacts = [
       contact('eu-1', 1, { baseUrl: 'https://pkgs-eu.example.com' }),
@@ -1952,6 +1989,7 @@ describe("A Bastion's replicas and tokens, one line each (R-UI-240)", () => {
     // The bucket of each deployment once, the two deployments' buckets added (F1 of W-41): 7 + 5 GB, not the larger alone.
     const shared = (replica: string, bytes: number): Bastion['status'][number] => ({
       replica,
+      presence: 'running',
       reportedAt: new Date(Date.now() - 60_000).toISOString(),
       cache: { shared: true, bytes, capacityBytes: 10e9, hits: 1, misses: 0, evictions: 0, protectedBytes: 0 },
       throughput: { limited: false, bytesPerSecondByClass: { anonymous: 0, signedIn: 0, catalogue: 0 } },
@@ -2054,8 +2092,8 @@ describe("A Bastion's replicas and tokens, one line each (R-UI-240)", () => {
         const api = g(BastionsApi) as FakeBastionsApi;
         api.serverClock = () => Date.now() - skew * 60_000;
         api.bastions = [
-          sampleBastion({ contacts: [sampleBastionContact({ contactAt: ago(1) })] }),
-          sampleBastion({ id: 'b-2', name: 'standby', state: 'contactLost', contacts: [sampleBastionContact({ contactAt: ago(12) })] }),
+          sampleBastion({ contacts: [sampleBastionContact({ contactAt: ago(1), presence: 'running' })] }),
+          sampleBastion({ id: 'b-2', name: 'standby', state: 'contactLost', contacts: [sampleBastionContact({ contactAt: ago(12), presence: 'silent' })] }),
         ];
       },
     });

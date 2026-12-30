@@ -9073,9 +9073,11 @@ export interface paths {
          * Read a Bastion registration
          * @description The registration with its unrevoked tokens, the last contact of each replica, its configuration and the state each replica
          *     reported within the last hour (R-BAS-004, R-BAS-010, R-BAS-093, R-LIM-045). The ETag is the registration's revision, which a
-         *     change of a rule of the Bastion's place or of a profile such a rule names raises as well (Q-BAS-320). The handler admits
-         *     `endpoints:read`, which reads every member, or `limits:read`, which reads `id`, `name`, `limits` and `status` and no other
-         *     member (R-BAS-093, Q-BAS-325), so the declaration is the coarse `authenticated` form; a caller that holds neither gets `403`.
+         *     change of a rule of the Bastion's place or of a profile such a rule names raises as well (Q-BAS-320). It is the tag of a change
+         *     alone: the state, each replica's word and the time they were judged at change without a new revision, so a read is always answered
+         *     in full and `If-None-Match` is not honoured (Q-BAS-78242). The handler admits `endpoints:read`, which reads every member, or
+         *     `limits:read`, which reads the members the schema names for it (R-BAS-093, Q-BAS-325), so the declaration is the coarse
+         *     `authenticated` form; a caller that holds neither gets `403`.
          */
         get: operations["getBastion"];
         put?: never;
@@ -24676,6 +24678,7 @@ export interface components {
          *       "contacts": [
          *         {
          *           "replica": "quader-bastion-7d9c-x2k4q",
+         *           "presence": "running",
          *           "contactAt": "2026-11-02T10:06:12Z",
          *           "clientAddress": "198.51.100.20",
          *           "release": "0.15.0",
@@ -24712,10 +24715,12 @@ export interface components {
             disabled?: components["schemas"]["BastionDisable"] | null;
             /**
              * @description The Bastion's state as the main installation knows it (R-BAS-133). While it works: `connected` when a replica was heard
-             *     within 5 minutes, `noContact` before any replica was heard, `contactLost` otherwise. While disabled: `disabling` while a
-             *     replica heard since the disable has not confirmed it yet (at most 15 seconds) or the confirming replicas still run requests,
-             *     `disabled` when every replica heard since confirms it and runs nothing, `disableUnconfirmed` when 15 seconds after the
-             *     disable a replica heard since has not confirmed it, or at once when no replica was heard in the 5 minutes before.
+             *     within 5 minutes, `noContact` before any replica was heard, `contactLost` otherwise. While disabled, by every replica that is
+             *     not an `earlier` one: `disabling` while one has not confirmed the disable yet (at most 15 seconds) or the confirming ones
+             *     still run requests, `disabled` when each confirmed it and none runs a request, `disableUnconfirmed` when 15 seconds after the
+             *     disable one has not confirmed it, or at once when no replica was heard in the 5 minutes before.
+             *     Only the replica's confirmation or goodbye, or its deployment running its full number without it, ends
+             *     `disableUnconfirmed`: never the time that passed, and never a replica that arrives (Q-BAS-78241).
              * @enum {string}
              */
             state: "connected" | "noContact" | "contactLost" | "disabling" | "disabled" | "disableUnconfirmed";
@@ -24738,8 +24743,39 @@ export interface components {
             createdAt?: string;
             /** @description The unrevoked tokens, newest first. Neither the value nor its hash is part of it. */
             tokens?: components["schemas"]["BastionTokenSummary"][];
-            /** @description The last contact of each replica, the most recent first (R-BAS-010). */
+            /**
+             * @description The last contact of every `running` and `silent` replica and of the 20 `earlier` ones heard last, the most recent first
+             *     (R-BAS-010). `earlierReplicas` counts them all.
+             */
             contacts?: components["schemas"]["BastionContact"][];
+            /**
+             * @description The replicas whose place another one took or that said goodbye, those `contacts` leaves out included (R-BAS-010); null for
+             *     none. The main installation keeps a replica for 7 days after it was last heard.
+             */
+            earlierReplicas?: components["schemas"]["BastionEarlierReplicas"] | null;
+        };
+        /**
+         * @description What a stored replica is now, as the main installation decides it from what it heard (Q-BAS-78240). `running`: heard within 5
+         *     minutes.
+         *     `earlier`: it said goodbye, its deployment runs its full number without it, or another replica took its place; while the registration
+         *     is disabled the last holds only for a replica that confirmed the disable.
+         *     `silent`: neither, whatever its age.
+         * @enum {string}
+         */
+        BastionReplicaPresence: "running" | "silent" | "earlier";
+        /** @description The earlier replicas of a registration, those of the last 7 days (R-BAS-010). */
+        BastionEarlierReplicas: {
+            count: number;
+            /**
+             * Format: date-time
+             * @description When the first of them to fall silent was last heard.
+             */
+            from: string;
+            /**
+             * Format: date-time
+             * @description When the last of them to fall silent was last heard.
+             */
+            to: string;
         };
         /** @description A Bastion's disable (R-BAS-133). */
         BastionDisable: {
@@ -24930,6 +24966,7 @@ export interface components {
         /** @description The state a replica reported with its last batch (R-LIM-045), the Bastion's word (H-2282). */
         BastionReplicaStatus: {
             replica: string;
+            presence: components["schemas"]["BastionReplicaPresence"];
             /** @description How the replica counts its limits and blocks (R-BAS-137): `shared` through the Bastion's Valkey with every replica; `per_replica` without Valkey, each replica at the figures ÷ `replicas`; `unavailable` per replica while its Valkey cannot be used; `refused` per replica because its Valkey carries the main installation's mark (R-BAS-136). `replicas` is the Bastion's `bastion.replicas`. */
             sharedState: {
                 /** @enum {string} */
@@ -25046,6 +25083,7 @@ export interface components {
             lastUsedAt: string | null;
         };
         BastionContact: {
+            presence: components["schemas"]["BastionReplicaPresence"];
             /** @description The edge figure the replica reported (`off`, `rps=<n>`, `connections=<n>` or both, R-BAS-093); null when it reported none. */
             edgeLimit: string | null;
             /** @description Whether the replica's public catalogue survives a restart (R-BAS-101); null when it reported none. */
@@ -25093,10 +25131,10 @@ export interface components {
             description?: string;
             /**
              * @description `endpoints:write`. Disables the Bastion soft or hard, told to its replicas over their connection within seconds, or enables
-             *     it with `null` (R-BAS-133); absent is unchanged. Its tokens are not touched.
-             * @enum {string|null}
+             *     it with `null` (R-BAS-133); absent is unchanged. Its tokens are not touched. The member as a read answers it is accepted
+             *     too: its `mode` is the way, its `at` is the server's and ignored (Q-BAS-78243).
              */
-            disabled?: "soft" | "hard" | null;
+            disabled?: ("soft" | "hard") | components["schemas"]["BastionDisable"] | null;
             /** @description `endpoints:write`. A switch that is absent or `null` is unchanged (R-BAS-071, R-BAS-102). */
             switches?: {
                 handover?: boolean;
@@ -51993,10 +52031,7 @@ export interface operations {
     getBastion: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description An ETag the client holds; a match answers `304` (R-API-012). */
-                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
-            };
+            header?: never;
             path: {
                 /** @description The registration name (R-BAS-004). `presets` is reserved and addresses the list of the presets. */
                 name: string;
@@ -52014,13 +52049,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Bastion"];
                 };
-            };
-            /** @description The `If-None-Match` tag is the current one. */
-            304: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];

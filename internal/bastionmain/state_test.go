@@ -24,6 +24,12 @@ func statusAt(replica string, at time.Time, mode *iface.DisableMode, running int
 	return ReplicaState{Replica: replica, ReportedAt: at, Status: iface.ReplicaStatus{Replica: replica, Operation: iface.Operation{Disabled: mode, Running: running}}}
 }
 
+// ofN sets the number of replicas the replica of a status reports, its bastion.replicas.
+func ofN(n int, st ReplicaState) ReplicaState {
+	st.Status.SharedState.Replicas = n
+	return st
+}
+
 // TestR_BAS_133_StateOfARegistration: the six states and the running requests, from the registration's disable, its contacts and the
 // statuses of its replicas.
 func TestR_BAS_133_StateOfARegistration(t *testing.T) {
@@ -31,6 +37,39 @@ func TestR_BAS_133_StateOfARegistration(t *testing.T) {
 	ago := func(d time.Duration) time.Time { return now.Add(-d) }
 	soft, hard := iface.DisableSoft, iface.DisableHard
 	disabled := func(m iface.DisableMode, since time.Duration) *Disable { return &Disable{Mode: m, At: ago(since)} }
+	at := func(v time.Time) *time.Time { return &v }
+	// silentBeside: of two replicas one was last heard ten minutes after the disable and never confirmed it, the other confirmed.
+	silentBeside := func(since time.Duration) Registration {
+		return Registration{
+			Disabled: disabled(soft, since+10*time.Minute),
+			Contacts: []Contact{{Replica: "a", ContactAt: ago(since)}, {Replica: "b", ContactAt: ago(time.Minute)}},
+			Status:   []ReplicaState{ofN(2, statusAt("b", ago(time.Second), &soft, 0))},
+		}
+	}
+	// tornDown: the one replica confirmed a disable, offset after this one was set, and was removed by force; its status is gone.
+	tornDown := func(since, offset time.Duration) Registration {
+		return Registration{
+			Disabled: disabled(soft, since),
+			Contacts: []Contact{{Replica: "a", ContactAt: ago(since - 5*time.Second), DisableConfirmedAt: at(ago(since - 3*time.Second - offset))}},
+		}
+	}
+	// rollout: under a disable of an hour A and B, which never confirmed, were replaced by C and D 20 minutes ago.
+	rollout := func(goodbye bool, confirm *iface.DisableMode) Registration {
+		r := Registration{
+			Disabled: disabled(soft, time.Hour),
+			Contacts: []Contact{
+				{Replica: "a", ContactAt: ago(21 * time.Minute)},
+				{Replica: "b", ContactAt: ago(20 * time.Minute)},
+				{Replica: "c", ContactAt: ago(time.Minute), FirstContactAt: at(ago(22 * time.Minute))},
+				{Replica: "d", ContactAt: ago(time.Minute), FirstContactAt: at(ago(21 * time.Minute))},
+			},
+			Status: []ReplicaState{ofN(2, statusAt("c", ago(time.Second), &soft, 0)), ofN(2, statusAt("d", ago(time.Second), confirm, 0))},
+		}
+		if goodbye {
+			r.Contacts[0].LeftAt, r.Contacts[1].LeftAt = at(ago(21*time.Minute)), at(ago(20*time.Minute))
+		}
+		return r
+	}
 	for _, c := range []struct {
 		name    string
 		reg     Registration
@@ -71,6 +110,71 @@ func TestR_BAS_133_StateOfARegistration(t *testing.T) {
 		{"a status from before the disable confirms nothing", Registration{
 			Disabled: disabled(soft, 20*time.Second), Status: []ReplicaState{statusAt("a", ago(25*time.Second), &soft, 0)},
 		}, StateDisableUnconfirmed, 0},
+		// Every replica that is not an earlier one must confirm (Q-BAS-78241). N is the number the replicas report.
+		{"disabled two hours ago, a pod replaced since, its status gone, the deployment runs its full number", Registration{
+			Disabled: disabled(soft, 2*time.Hour),
+			Contacts: []Contact{{Replica: "old", ContactAt: ago(110 * time.Minute)}, {Replica: "new", ContactAt: ago(time.Minute)}},
+			Status:   []ReplicaState{ofN(1, statusAt("new", ago(time.Second), &soft, 0))},
+		}, StateDisabled, 0},
+		{"cut off before the disable, the other one confirmed", Registration{
+			Disabled: disabled(soft, 20*time.Second),
+			Contacts: []Contact{{Replica: "a", ContactAt: ago(10 * time.Minute)}, {Replica: "b", ContactAt: ago(time.Minute)}},
+			Status:   []ReplicaState{ofN(2, statusAt("b", ago(time.Second), &soft, 0))},
+		}, StateDisableUnconfirmed, 0},
+		{"the same within 15 seconds", Registration{
+			Disabled: disabled(soft, 10*time.Second),
+			Contacts: []Contact{{Replica: "a", ContactAt: ago(10 * time.Minute)}, {Replica: "b", ContactAt: ago(time.Minute)}},
+			Status:   []ReplicaState{ofN(2, statusAt("b", ago(time.Second), &soft, 0))},
+		}, StateDisabling, 0},
+		{"one silent and never confirmed, the other confirmed: at 5 minutes", silentBeside(5 * time.Minute), StateDisableUnconfirmed, 0},
+		{"at 25 hours", silentBeside(25 * time.Hour), StateDisableUnconfirmed, 0},
+		{"at 8 days", silentBeside(8 * 24 * time.Hour), StateDisableUnconfirmed, 0},
+		{"confirmed, then torn down by force: after 2 hours", tornDown(2*time.Hour, 0), StateDisabled, 0},
+		{"after 8 days", tornDown(8*24*time.Hour, 0), StateDisabled, 0},
+		{"confirmed a disable before this one", tornDown(2*time.Hour, -time.Hour), StateDisableUnconfirmed, 0},
+		{"the soft way confirmed, then set to hard", func() Registration {
+			r := tornDown(2*time.Hour, -time.Minute)
+			r.Disabled.Mode = hard
+			return r
+		}(), StateDisableUnconfirmed, 0},
+		{"a status since the disable that does not name it wins over an earlier confirmation", Registration{
+			Disabled: disabled(soft, time.Hour),
+			Contacts: []Contact{{Replica: "a", ContactAt: ago(time.Minute), DisableConfirmedAt: at(ago(50 * time.Minute))}},
+			Status:   []ReplicaState{ofN(1, statusAt("a", ago(time.Second), nil, 0))},
+		}, StateDisableUnconfirmed, 0},
+		{"a rollout with goodbyes, the new pods confirm", rollout(true, &soft), StateDisabled, 0},
+		{"a rollout without goodbyes, the new pods are the full number", rollout(false, &soft), StateDisabled, 0},
+		{"a rollout whose new pod has not confirmed yet", rollout(true, nil), StateDisableUnconfirmed, 0},
+		{"every replica said goodbye, none confirmed", Registration{
+			Disabled: disabled(soft, time.Minute),
+			Contacts: []Contact{
+				{Replica: "a", ContactAt: ago(90 * time.Second), LeftAt: at(ago(50 * time.Second))},
+				{Replica: "b", ContactAt: ago(90 * time.Second), LeftAt: at(ago(40 * time.Second))},
+			},
+			// Their last statuses, still held, count no request: nothing runs.
+			Status: []ReplicaState{ofN(2, statusAt("a", ago(50*time.Second), nil, 2)), ofN(2, statusAt("b", ago(40*time.Second), nil, 0))},
+		}, StateDisabled, 0},
+		{"one confirmed and still runs three requests", Registration{
+			Disabled: disabled(soft, time.Minute), Status: []ReplicaState{ofN(1, statusAt("a", ago(time.Second), &soft, 3))},
+		}, StateDisabling, 3},
+		{"cut off before the disable, then a replica arrives while none left", Registration{
+			Disabled: disabled(soft, time.Hour),
+			Contacts: []Contact{
+				{Replica: "a", ContactAt: ago(2 * time.Hour)},
+				{Replica: "b", ContactAt: ago(time.Minute)},
+				{Replica: "c", ContactAt: ago(time.Minute)},
+				{Replica: "d", ContactAt: ago(time.Minute), FirstContactAt: at(ago(30 * time.Minute))},
+			},
+			Status: []ReplicaState{
+				ofN(10, statusAt("b", ago(time.Second), &soft, 0)), ofN(10, statusAt("c", ago(time.Second), &soft, 0)),
+				ofN(10, statusAt("d", ago(time.Second), &soft, 0)),
+			},
+		}, StateDisableUnconfirmed, 0},
+		{"enabled again beside a silent, unconfirmed replica", func() Registration {
+			r := silentBeside(25 * time.Hour)
+			r.Disabled = nil
+			return r
+		}(), StateConnected, 0},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if got, running := StateOf(c.reg, now); got != c.state || running != c.running {

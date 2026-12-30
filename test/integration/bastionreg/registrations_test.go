@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"reflect"
 	"sort"
 	"strings"
 	"testing"
@@ -224,8 +225,12 @@ func TestR_BAS_004_TheListShowsTheTokensAndTheLastContacts(t *testing.T) {
 		rp := r.call("GET", bastions+"/partners", c.admin, nil)
 		want(t, rp, http.StatusOK, "")
 		check(t, rp.json(t))
-		// The ETag is the revision: a second read with it is 304.
-		want(t, r.call("GET", bastions+"/partners", c.admin, nil, "If-None-Match", rp.Header.Get("ETag")), http.StatusNotModified, "")
+		// The ETag is the revision, for a change alone: a second read with it is answered in full.
+		again := r.call("GET", bastions+"/partners", c.admin, nil, "If-None-Match", rp.Header.Get("ETag"))
+		want(t, again, http.StatusOK, "")
+		if got := again.json(t); got["state"] == nil || got["asOf"] == nil {
+			t.Errorf("the second read = %v, want the state and the time it was judged at", got)
+		}
 	})
 	t.Run("GET /bastions orders by name and shows the same", func(t *testing.T) {
 		r := r.at(t)
@@ -284,6 +289,16 @@ func TestR_BAS_004_PatchDisableAndTheRevision(t *testing.T) {
 		want(t, r.call("PATCH", bastions+"/partners", c.admin, `{"description": "new"}`, "If-Match", next), http.StatusOK, "")
 		if got := r.call("GET", bastions+"/partners", c.admin, nil).json(t); disableMode(got) != "soft" {
 			t.Fatalf("disabled = %v", got["disabled"])
+		}
+	})
+	t.Run("a disabled registration is sent back whole as it was read", func(t *testing.T) {
+		r := r.at(t)
+		read := r.call("GET", bastions+"/partners", c.admin, nil)
+		want(t, read, http.StatusOK, "")
+		rp := r.call("PATCH", bastions+"/partners", c.admin, string(read.Body), "If-Match", read.Header.Get("ETag"))
+		want(t, rp, http.StatusOK, "")
+		if was, got := read.json(t)["disabled"], rp.json(t)["disabled"]; !reflect.DeepEqual(was, got) {
+			t.Fatalf("disabled = %v, want the read's %v", got, was)
 		}
 	})
 	t.Run("the read-only members are accepted and ignored, and null enables", func(t *testing.T) {

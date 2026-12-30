@@ -70,6 +70,7 @@ describe("A Bastion's limits page (R-UI-241)", () => {
       status: [
         {
           replica: 'quader-bastion-7d9c-x2k4q',
+          presence: 'running',
           reportedAt: inDays(-1 / 1440),
           cache: { shared: false, bytes: 0, capacityBytes: 1, hits: 0, misses: 0, evictions: 0, protectedBytes: 0 },
           throughput: { limited: false, bytesPerSecondByClass: { anonymous: 0, signedIn: 0, catalogue: 0 } },
@@ -84,6 +85,7 @@ describe("A Bastion's limits page (R-UI-241)", () => {
         },
         {
           replica: 'quader-bastion-7d9c-m8v2j',
+          presence: 'running',
           reportedAt: inDays(-2 / 1440),
           cache: { shared: false, bytes: 0, capacityBytes: 1, hits: 0, misses: 0, evictions: 0, protectedBytes: 0 },
           throughput: { limited: false, bytesPerSecondByClass: { anonymous: 0, signedIn: 0, catalogue: 0 } },

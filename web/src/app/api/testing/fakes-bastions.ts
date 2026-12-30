@@ -77,10 +77,13 @@ export function sampleBastionToken(over: Partial<BastionTokenSummary> = {}): Bas
   };
 }
 
+/** A replica's contact; its presence follows the time of the contact unless a test names it: silent after five minutes. */
 export function sampleBastionContact(over: Partial<BastionContact> = {}): BastionContact {
+  const contactAt = over.contactAt ?? inDays(-1 / 1440);
   return {
     replica: 'quader-bastion-7d9c-x2k4q',
-    contactAt: inDays(-1 / 1440),
+    presence: Date.now() - Date.parse(contactAt) > 5 * 60_000 ? 'silent' : 'running',
+    contactAt,
     clientAddress: '198.51.100.20',
     release: '0.15.0',
     interfaceVersion: 1,
@@ -136,6 +139,7 @@ export function sampleBastion(over: Partial<Bastion> = {}): Bastion {
       sampleBastionContact(),
       sampleBastionContact({ replica: 'quader-bastion-7d9c-m8v2j', clientAddress: '198.51.100.21', contactAt: inDays(-2 / 1440) }),
     ],
+    earlierReplicas: null,
     ...over,
   };
 }

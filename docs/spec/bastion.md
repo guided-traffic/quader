@@ -375,8 +375,8 @@ Priority: **MVP** · Covers: DIST-025
 | Operation | Capability | Answer |
 |---|---|---|
 | `POST /api/v1/bastions` `{"name", "description"}` | `endpoints:write` | `201` with the registration |
-| `GET /api/v1/bastions`, `GET /api/v1/bastions/{name}` | `endpoints:read`; `GET /api/v1/bastions/{name}` also `limits:read`, which reads `id`, `name`, `limits`, `status`, `state`, `running` and `asOf` only (R-BAS-093, R-BAS-133) | name, description, `disabled`, `state` and `running` (R-BAS-133), its tokens (ID, hint, `expiresAt`, `createdAt`, `lastUsedAt`), and the last contact of R-BAS-010: time, client address, Bastion release, interface version, reported base URL, replica |
-| `PATCH /api/v1/bastions/{name}` `{"description", "disabled"}` | `endpoints:write` | `200`; `disabled` is `soft`, `hard` or `null` (R-BAS-133) |
+| `GET /api/v1/bastions`, `GET /api/v1/bastions/{name}` | `endpoints:read`; `GET /api/v1/bastions/{name}` also `limits:read`, which reads `id`, `name`, `limits`, `status`, `state`, `running` and `asOf` only (R-BAS-093, R-BAS-133) | name, description, `disabled`, `state` and `running` (R-BAS-133), its tokens (ID, hint, `expiresAt`, `createdAt`, `lastUsedAt`), and the last contact of R-BAS-010: time, client address, Bastion release, interface version, reported base URL, replica; the read of one is always answered in full, `If-None-Match` is not honoured ([Q-BAS-78242](#q-bas-78242--a-registrations-read-is-always-answered-in-full)) |
+| `PATCH /api/v1/bastions/{name}` `{"description", "disabled"}` | `endpoints:write` | `200`; `disabled` is `soft`, `hard` or `null`, or the member as a read answers it, whose `at` is ignored (R-BAS-133, [Q-BAS-78243](#q-bas-78243--a-change-accepts-the-disable-as-a-read-answers-it)) |
 | `DELETE /api/v1/bastions/{name}` | `endpoints:write` | `204`; revokes its tokens (`token.revoked`, journaled) |
 | `POST /api/v1/bastions/{name}/tokens` `{"description", "ttlSeconds"}` | `endpoints:write`; a session needs a recent authentication ([api-and-ui.md](api-and-ui.md) R-API-007) | `201` with the token secret, once (R-AUTH-022); `409 managed_by_config` for a declared registration (R-BAS-133) |
 | `DELETE /api/v1/bastions/{name}/tokens/{id}` | `endpoints:write` or `tokens:revoke` | `204`; `token.revoked`, journaled (R-HA-054); `409 managed_by_config` for the declared token of R-BAS-127 (Q-BAS-517) |
@@ -786,6 +786,14 @@ E9a (the chart's `bastion.edge_limit`), and the catalogue's since W-35's P7 (202
   when one of the reported values changes.
   The contact is bounded: a registration keeps at most 256 replica rows, the newest, and a failure to record it does not fail the
   handshake ([Q-BAS-69](#q-bas-69--the-last-contact-is-remembered-per-replica-bounded-per-registration-and-its-event-is-asynchronous)).
+  A row goes 7 days after its last contact. Two kinds stay longer: the newest row of each registration, and, while the registration is
+  disabled, the row of a replica that owes the confirmation ([Q-BAS-78241](#q-bas-78241--an-unconfirmed-disable-does-not-end-by-age)).
+- **A stored replica is not a running one.** Every rollout brings new pod names, so the rows hold the names of old pods too. Each
+  replica carries one word, `presence`: `running`, `silent` or `earlier`
+  ([Q-BAS-78240](#q-bas-78240--the-main-installation-says-which-replica-runs-is-silent-or-is-an-earlier-one)).
+  The registration's document lists every running and silent replica in `contacts` and the 20 newest earlier ones; `earlierReplicas`
+  says how many earlier ones there are and over which time they were heard, or is `null`. `presence` stands on each replica of `status`
+  too, since a holder of `limits:read` alone reads no contacts.
 - `configuration.deployments` is counted after the contact is recorded: the registration's deployments heard within the last three
   minutes (R-BAS-138). A count the database does not answer fails the handshake (`500`).
 
@@ -9019,16 +9027,19 @@ Priority: **MVP** · Covers: DIST-025
   [Q-BAS-515](#q-bas-515--the-bastion-confirms-with-its-status)). Every replica's status (`iface.ReplicaStatus`, sent with every flush, 1 s)
   carries `operation` `{disabled, running}`: the way of the configuration it applies and the requests of its callers it has in flight. A
   replica confirms when a status reported after the disable names the same way. The main installation computes the state once
-  (`bastionmain.StateOf`), for the API and the command line:
+  (`bastionmain.StateOf`), for the API and the command line. While the registration is disabled every replica counts that is not an
+  earlier one ([Q-BAS-78240](#q-bas-78240--the-main-installation-says-which-replica-runs-is-silent-or-is-an-earlier-one)),
+  whether it was last heard before or after the disable. A confirmation outlives the status that carried it: the contact's row keeps its
+  time, and it counts only for the disable in force:
 
 | `state` | When |
 |---|---|
 | `connected` | not disabled; a replica was heard (a contact or a status) within 5 minutes |
 | `noContact` | not disabled; no replica was ever heard |
 | `contactLost` | not disabled; no replica was heard within 5 minutes |
-| `disabling` | disabled; a replica heard since has not confirmed it yet, within 15 s of the disable, or the confirming replicas still run requests (`running` is their sum) |
-| `disabled` | disabled; every replica heard since confirms it and runs nothing |
-| `disableUnconfirmed` | disabled; 15 s after the disable a replica heard since has not confirmed it, or none was heard since; at once when no replica was heard in the 5 minutes before the disable |
+| `disabling` | disabled; a replica has not confirmed it yet, within 15 s of the disable, or the confirming replicas still run requests (`running` is their sum) |
+| `disabled` | disabled; every replica that is not an earlier one confirmed it, and none runs a request |
+| `disableUnconfirmed` | disabled; 15 s after the disable a replica has not confirmed it; at once when no replica was heard in the 5 minutes before the disable, or none ever. No age ends it ([Q-BAS-78241](#q-bas-78241--an-unconfirmed-disable-does-not-end-by-age)) |
 
 - **Audit, journal and restore** ([Q-BAS-516](#q-bas-516--audit-journal-and-restore-of-a-disable)). `bastion.disabled` carries
   `details.mode` and the journal entry `{principalId, name, mode}`; `bastion.enabled` none. The replay of `bastion.disabled` disables
@@ -9063,7 +9074,8 @@ card is disabling or not confirmed.
 Acceptance criteria:
 
 - Unit ([state_test.go](../../internal/bastionmain/state_test.go), milliseconds, no data): `TestR_BAS_133_StateOfARegistration` (the six
-  states and `running`); `TestR_BAS_133_ADisabledRegistrationsWorkIsRefused` (a forward, the check and the four catalogue routes `503
+  states and `running`, and what ends an unconfirmed disable); `TestR_BAS_133_WhatAStoredReplicaIsNow`
+  ([presence_test.go](../../internal/bastionmain/presence_test.go), the cases of Q-BAS-78240); `TestR_BAS_133_ADisabledRegistrationsWorkIsRefused` (a forward, the check and the four catalogue routes `503
   bastion_disabled`; the handshake, the feed and the downloads answered; enabled again, the forward passes);
   `TestR_BAS_133_AHardDisableCancelsTheForwardsInFlight` (a forward blocked on its answer cancelled with `ErrHardDisabled` when the
   snapshot takes the hard disable, not by a soft one, another registration's untouched);
@@ -11099,7 +11111,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The statement of `BastionContactUpsert` enforces the minute, the replica remembers its own writes, and the rows of a registration are capped at 256 (chosen) | A repeat of unchanged values within a minute costs no statement; a statement that wrote nothing is not remembered; the newest 256 rows stay | The rule holds across replicas of the main installation; the replica name, which the Bastion chooses, cannot grow the table | Up to 256 replicas per registration are shown |
+| (a) The statement of `BastionContactUpsert` enforces the minute, the replica remembers its own writes, and the rows of a registration are capped at 256 (chosen) | A repeat of unchanged values within a minute costs no statement; a statement that wrote nothing is not remembered; the newest 256 rows stay | The rule holds across replicas of the main installation; the replica name, which the Bastion chooses, cannot grow the table | Up to 256 names per registration are kept, most of them of pods that are gone: the card counts the replicas that run (Q-BAS-78240) |
 | (b) The memory alone | Smaller | No statement for a repeat | Two replicas of the main installation write twice a minute |
 | (c) The statement alone, no cap | As the contract work wrote it | Fewer lines | A holder of the Bastion token creates a row per name until the 30-day prune |
 
@@ -11107,7 +11119,10 @@ Status: **Decided by the development agent** — selected from the options below
 any other agent); the replica is `Quader-Bastion-Replica` (control characters removed, at most 253 characters) or `unknown`; the client address is the
 address after the trusted-proxy rule. `bastion.contact` is written (asynchronous, category `system`, the registration as actor) when the row is new or a
 reported value (address, release, version, base URL) changed, with these values in `details`. A failure to record the contact is logged and
-does not fail the handshake. The contacts not heard for 30 days are pruned by the writer, at most once an hour per replica.
+does not fail the handshake. The contacts not heard for 7 days are pruned by the writer, at most once an hour per replica.
+
+*Changed on 2026-12-30:* 7 days instead of 30, with the two exceptions of R-BAS-010. The lasting record of who made contact is the audit
+event `bastion.contact`, written for every new name.
 
 **Rationale:** the handshake is the Bastion's way to learn the main installation's state; the record about the call must not take it down, and
 must not be a way to fill a table. The development agent would revisit the cap if one registration legitimately runs more than 256 replicas.
@@ -17879,6 +17894,10 @@ Context: R-BAS-133. The owner asked for the Bastion's current state in the head 
 deployments is `contactLost` only while every replica is silent. **Applied in the spec:** R-BAS-133; code:
 [state.go](../../internal/bastionmain/state.go).
 
+*Amended on 2026-12-30 ([Q-BAS-78240](#q-bas-78240--the-main-installation-says-which-replica-runs-is-silent-or-is-an-earlier-one),
+[Q-BAS-78241](#q-bas-78241--an-unconfirmed-disable-does-not-end-by-age)):*
+the earlier replicas count for nothing here, and the confirmation is kept with the contact.
+
 ### Q-BAS-512 · Disable is a member of the configuration, told over the connection; the token is not touched
 
 Status: **Decided by the development agent** on 2026-11-27 (plan W-41, D5) — selected from the options below; it stands until the
@@ -20656,6 +20675,130 @@ the length of every file the Bastion keeps. Room was taken write by write, so wa
 Q-BAS-570, H-450, H-471, H-1244. Code: `Cache.NewFill` of [fill.go](../../internal/bastion/cache/fill.go), `engine.fillSpool`,
 `engine.markNoRoom`, `engine.offerFor`, `engine.onHandover`, `engine.sourceAsk`, `engine.passThrough` and `paceFloor` of
 [forward.go](../../internal/bastion/engine/forward.go). Tests: those named in R-BAS-030, and the one above.
+
+### Q-BAS-78240 · The main installation says which replica runs, is silent or is an earlier one
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-BASTIONREPLICACOUNT-1) — selected from the options below; it
+stands until the owner objects.
+
+Context: a contact's row belongs to a pod's name, and every rollout brings new names. The card counted every row, up to 256, and took
+figures and warnings from pods that were long gone.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One word per stored replica, computed at every read from the times it was heard, its goodbye, the replicas of its deployment and the number they report (chosen) | One rule for the API, the page and the state; it corrects itself when the counts change; nothing is stored that can be wrong | A pod that went without a goodbye can read as silent for up to 7 days |
+| (b) A replica is gone once it was not heard for a time | One comparison | A replica that is cut off and still serves disappears from the page by waiting |
+| (c) Ask the cluster | Exact | The main installation often runs in another cluster than its Bastion, and has no right to read there |
+
+**Choice:** (a). *Heard* is the later of a replica's contact and its status; a *deployment* is the replicas of one base URL. The first
+rule that fits decides:
+
+| # | The replica | Word |
+|---|---|---|
+| 1 | said goodbye | `earlier` |
+| 2 | was heard within 5 minutes | `running` |
+| 3 | belongs to a deployment that runs its full number: at least as many running replicas as the largest number a running one of them reports (`sharedState.replicas`). A deployment without a running replica, or whose running ones report no number, never does | `earlier` |
+| 4 | has a successor: more replicas of its deployment made their first contact after it was last heard than said goodbye after it was last heard. The latest heard is judged first, and each one called earlier takes one arrival off the balance for the next. While the registration is disabled the rule passes over a replica that has not confirmed the disable in force: it is not called earlier by it and takes no arrival | `earlier` |
+| 5 | anything else | `silent`, as long as its row is kept |
+
+What the rule can and cannot tell:
+
+- A rollout, a scale-down and a restart end with a goodbye: certain.
+- A pod that was killed or lost its node says nothing. It counts as running for 5 minutes, then as an earlier one once another took its
+  place, otherwise as silent.
+- A replica removed by force that nobody replaced reads as silent until its row goes, 7 days after it was last heard. The main
+  installation cannot tell it from one that is cut off.
+- A replica that falls silent in the seconds between a neighbour's goodbye and the arrival of that neighbour's successor can be called
+  an earlier one.
+- A replica that arrives while none left (a scale-up, or the replacement of a pod that went without a goodbye after its replacement's
+  first contact) counts as the successor of the silent replica heard last. A replica that is cut off and still serves then reads as an
+  earlier one, and its warning ends, for as long as more replicas of its deployment arrived than left since it was last heard. While the
+  registration is disabled this holds for no replica that has not confirmed the disable: an arrival does not show that it stopped.
+- A deployment can run its full number while a replica of it that is cut off still serves: during a rollout, for as long as a new pod
+  runs beside the old one, and where two clusters answer under one base URL. Rule 3 then calls that replica an earlier one, under a
+  disable too.
+- With autoscaling the number is the maximum, so rule 3 rarely fits. A pod that a rollout replaced without a goodbye then reads as
+  silent for up to 7 days, because its successor arrived before it was last heard.
+- The names, the numbers, the goodbyes and the confirmations are the Bastion's word
+  ([H-2282](../security/bastion.md#h-2282--the-usage-and-the-state-a-bastion-reports-are-its-word)).
+
+A time of the first contact that is not known never counts as an arrival, so a row from before the time was kept hides no silent replica.
+
+**Applied in the spec:** R-BAS-010, R-BAS-133, Q-BAS-69, Q-BAS-511, [api-and-ui.md](api-and-ui.md) R-UI-240. Code: `Presences` and
+`EarlierOf` of [state.go](../../internal/bastionmain/state.go), migration
+[00404_bastion_replica_presence.sql](../../internal/meta/postgres/migrations/00404_bastion_replica_presence.sql). Tests:
+`TestR_BAS_133_WhatAStoredReplicaIsNow`, `TestR_BAS_010_TheDocumentListsTheNewestEarlierReplicas`,
+`TestR_BAS_010_TheDocumentSaysWhichReplicasRun`.
+
+### Q-BAS-78241 · An unconfirmed disable does not end by age
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-BASTIONREPLICACOUNT-1) — selected from the options below; it
+stands until the owner objects.
+
+Context: a status is kept for an hour. A disabled Bastion whose pods were replaced turned to **Disable not confirmed** an hour later,
+though every pod had confirmed; and one with a replica that was cut off before the disable read **Disabled**, though that one had
+confirmed nothing.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The confirmation is kept with the contact; a replica that owes one keeps the state until it confirms or says goodbye, until its deployment runs its full number without it, or until the registration is enabled or deleted (chosen) | **Disabled** is said only of a Bastion that said so | A pod that was killed before it confirmed keeps **Disable not confirmed** until its deployment runs its full number, which with autoscaling is the maximum, or the registration is enabled |
+| (b) The state ends with the contact's row, after 7 days | Nothing is shown for ever | By waiting alone the page calls a Bastion disabled that never confirmed it |
+| (c) A button "this replica is gone" | The administrator ends it | An act that asserts what nobody checked |
+
+**Choice:** (a). A confirmation counts only while it is later than the time the disable in force was set; a change from soft to hard sets
+that time anew, so a confirmation of the soft way never counts for the hard one. A stored status that does not name the disable in force
+counts as unconfirmed. Such a row is not pruned while the disable holds; only the bound of 256 names can take it. A new token ends
+nothing: it does not show that a replica stopped. Neither does a replica that arrives: a scale-up is an arrival too, and would call a
+Bastion disabled while a cut-off replica of it still serves. So under a disable an arrival stands for no replica that owes its
+confirmation.
+
+**Applied in the spec:** R-BAS-010, R-BAS-133,
+[H-2441](../security/bastion.md#h-2441--a-disable-reaches-a-bastion-only-over-its-connection). Code: `StateOf` of
+[state.go](../../internal/bastionmain/state.go), `BastionContactPrune` of
+[bastion_contact.sql](../../internal/meta/postgres/queries/bastion_contact.sql). Tests: `TestR_BAS_133_StateOfARegistration`,
+`TestR_BAS_133_UnderADisableAnArrivalReleasesNoReplicaThatOwesItsConfirmation` and the rows that stay in
+[bastion_test.go](../../test/integration/postgres/bastion_test.go).
+
+### Q-BAS-78242 · A registration's read is always answered in full
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-BASTIONREPLICACOUNT-1) — selected from the options below; it
+stands until the owner objects.
+
+Context: the read of one registration answered `304` when `If-None-Match` named its revision. Its state, its replicas' contacts and
+statuses, the word of each replica and the time they were judged at change without a new revision, so a client that asked that way kept
+an old state as the current one.
+
+| Option | For | Against |
+|---|---|---|
+| (a) No conditional read: `If-None-Match` is not honoured, the `ETag` stays the revision for `If-Match` (chosen) | The answer is always the state now; the page never asked conditionally | A client pays the whole document at every read |
+| (b) A tag that follows the state, as a repository's does for its activity time (R-API-012) | A `304` where nothing moved | A status comes every second and the judging time with every read, so the tag never matches while a replica runs; a second form of the tag beside the one a change compares |
+| (c) The `304` by the revision | Nothing to build | **Disabled**, **Connected** and every replica's word can be old without the client knowing |
+
+**Choice:** (a).
+
+**Applied in the spec:** R-BAS-004, [api-and-ui.md](api-and-ui.md) R-API-012. Code: `GetBastion` of
+[bastion_registrations_api.go](../../internal/api/v1/bastion_registrations_api.go). Tests:
+`TestR_BAS_004_TheListShowsTheTokensAndTheLastContacts`.
+
+### Q-BAS-78243 · A change accepts the disable as a read answers it
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-BASTIONREPLICACOUNT-1) — selected from the options below; it
+stands until the owner objects.
+
+Context: a read answers `disabled` as `{mode, at}`, a change took `soft`, `hard` or `null`. A disabled registration's document sent back
+as it was read answered `400`, against [api-and-ui.md](api-and-ui.md) R-API-003.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A change also takes the member as a read answers it: `mode` is the way, `at` is ignored (chosen) | What was read can be sent back; the word stays what a person and the command line write | Two forms of one member in a change |
+| (b) One form, the object, in both directions | One form | A change writes an object to say one word; the card, the command line and their tests change |
+| (c) One form, the word, with the time as a member of its own | One form, the one of the interface | Every reader of the registration changes |
+
+**Choice:** (a). The same way as the stored one writes nothing, so the time of the disable does not move.
+
+**Applied in the spec:** R-BAS-004. Code: `patchDisable` of
+[bastion_registrations_api.go](../../internal/api/v1/bastion_registrations_api.go). Tests: `TestR_BAS_004_AReadRegistrationIsAPatch`,
+`TestR_BAS_004_PatchDisableAndTheRevision`.
 
 ## What this does not cover
 

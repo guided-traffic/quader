@@ -111,6 +111,39 @@ func TestBastionMigration(t *testing.T) {
 		}
 	})
 
+	t.Run("a change of what a Bastion applies sets the time of the revision, a change of the status does not", func(t *testing.T) { // R-BAS-133
+		const other = "bb000000-0000-0000-0000-0000000000a4"
+		moved := func() bool {
+			t.Helper()
+			set := scalar[bool](t, admin, "SELECT revision_at IS NOT NULL FROM quader.principal WHERE id = $1", other)
+			mustExec(t, admin, "ALTER TABLE quader.principal DISABLE TRIGGER USER")
+			mustExec(t, admin, "UPDATE quader.principal SET revision_at = NULL WHERE id = $1", other)
+			mustExec(t, admin, "ALTER TABLE quader.principal ENABLE TRIGGER USER")
+			return set
+		}
+		if moved() {
+			t.Error("a registration nobody changed has a time of its last change")
+		}
+		for _, c := range []struct {
+			what, sql string
+			want      bool
+		}{
+			{"the description", "UPDATE quader.bastion SET description = 'a second one' WHERE principal_id = $1", true},
+			{"a rule of the place", `INSERT INTO quader.limit_assignment (id, place_kind, bastion_id, who_kind, who_ref, profile_id, capped)
+				SELECT gen_random_uuid(), 'bastion', $1, 'every', 'anonymous', id, false FROM quader.limit_profile WHERE key = 'bastion-anonymous'`, true},
+			{"a figure of the profile the rule names", `UPDATE quader.limit_profile SET requests_burst = requests_burst + 1
+				WHERE id IN (SELECT profile_id FROM quader.limit_assignment WHERE bastion_id = $1)`, true},
+			{"the principal's status", "UPDATE quader.principal SET status = 'disabled' WHERE id = $1", false},
+			{"the principal's status, back", "UPDATE quader.principal SET status = 'active' WHERE id = $1", false},
+		} {
+			mustExec(t, admin, c.sql, other)
+			if got := moved(); got != c.want {
+				t.Errorf("%s: the time of the revision moved: %v, want %v", c.what, got, c.want)
+			}
+		}
+		mustExec(t, admin, "DELETE FROM quader.limit_assignment WHERE bastion_id = $1", other)
+	})
+
 	t.Run("the statements of the registration file run against the schema", func(t *testing.T) { // R-BAS-004
 		mustExec(t, admin, "SET search_path = quader, public")
 		qs := q.New(admin)
@@ -241,10 +274,44 @@ func TestBastionMigration(t *testing.T) {
 		if urls, err := qs.BastionRecentBaseURLs(ctx, "partners"); err != nil || len(urls) != 0 {
 			t.Fatalf("BastionRecentBaseURLs after a day without contact (R-BAS-135): %v %v", urls, err)
 		}
-		mustExec(t, admin, "UPDATE quader.bastion_contact SET contact_at = now() - interval '40 days'")
-		if n, err := qs.BastionContactPrune(ctx, 30*24*3600); err != nil || n != 1 {
-			t.Fatalf("BastionContactPrune: %d %v", n, err)
+		if !cs[0].FirstContactAt.Valid || cs[0].LeftAt.Valid || cs[0].DisableConfirmedAt.Valid {
+			t.Fatalf("the times of a replica that made contact and reported nothing: %+v", cs[0])
 		}
+		mustExec(t, admin, "UPDATE quader.bastion_contact SET first_contact_at = now() - interval '3 days', contact_at = now() - interval '2 minutes'")
+		if row, err := qs.BastionContactUpsert(ctx, p); err != nil || row.Written != 1 {
+			t.Fatalf("a further contact: %+v %v", row, err)
+		}
+		if n := scalar[int64](t, admin, "SELECT count(*) FROM quader.bastion_contact WHERE first_contact_at < now() - interval '2 days'"); n != 1 {
+			t.Fatal("a further contact moved the time of the first one")
+		}
+	})
+
+	t.Run("a contact row goes after seven days, but not a registration's newest one nor one that owes the confirmation of a disable", func(t *testing.T) { // R-BAS-010
+		qs := q.New(admin)
+		const week = 7 * 24 * 3600
+		left := func() string {
+			t.Helper()
+			if _, err := qs.BastionContactPrune(ctx, week); err != nil {
+				t.Fatal(err)
+			}
+			return scalar[string](t, admin, "SELECT coalesce(string_agg(replica, ' ' ORDER BY replica), '') FROM quader.bastion_contact WHERE bastion_id = $1", bastionPrincipal)
+		}
+		mustExec(t, admin, "DELETE FROM quader.bastion_contact WHERE bastion_id = $1", bastionPrincipal)
+		mustExec(t, admin, `INSERT INTO quader.bastion_contact (bastion_id, replica, contact_at, interface_version, left_at, disable_confirmed_at) VALUES
+			($1, 'newest', now() - interval '8 days', 1, NULL, NULL),
+			($1, 'silent', now() - interval '9 days', 1, NULL, NULL),
+			($1, 'confirmed-earlier', now() - interval '9 days', 1, NULL, now() - interval '12 days'),
+			($1, 'confirmed', now() - interval '9 days', 1, NULL, now() - interval '9 days'),
+			($1, 'gone', now() - interval '9 days', 1, now() - interval '9 days', NULL)`, bastionPrincipal)
+		mustExec(t, admin, "UPDATE quader.bastion SET disabled = 'soft', disabled_at = now() - interval '10 days' WHERE principal_id = $1", bastionPrincipal)
+		if got := left(); got != "confirmed-earlier newest silent" {
+			t.Fatalf("the rows of a disabled registration that stay: %q", got)
+		}
+		mustExec(t, admin, "UPDATE quader.bastion SET disabled = NULL, disabled_at = NULL WHERE principal_id = $1", bastionPrincipal)
+		if got := left(); got != "newest" {
+			t.Fatalf("the rows of an enabled registration that stay: %q", got)
+		}
+		mustExec(t, admin, "DELETE FROM quader.bastion_contact WHERE bastion_id = $1", bastionPrincipal)
 	})
 
 	t.Run("R-BAS-138 the live deployments are the base URLs heard within three minutes, and a contact says when it raises them", func(t *testing.T) {

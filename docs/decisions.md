@@ -19637,10 +19637,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-533 questions on [spec/bastion.md](spec/bastion.md).
+537 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 533 questions</summary>
+<summary>Q-BAS: 537 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20177,6 +20177,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-69350](spec/bastion.md#q-bas-69350--an-update-that-can-end-a-full-read-shape-drops-every-permission-answer) | An update that can end a full read shape drops every permission answer | Decided by the development agent on 2026-12-30 (package SRF-MEMBERADDEDFEED-1) | (a) Both ways a member joins, and another upstream address of a remote, are `grants` entries; `repository.updated` names the members it added in `membersAdded` and says `anotherAddress` | — |
 | [Q-BAS-69360](spec/bastion.md#q-bas-69360--a-narrowed-configuration-of-the-default-endpoint-is-recorded-at-a-replicas-start-and-at-an-old-replicas-stop) | A narrowed configuration of the default endpoint is recorded at a replica's start and at an old replica's stop | Decided by the development agent on 2026-12-30 (package SRF-CONFIGSHAPEFEED-1) | (a) A replica compares its values with the recorded ones (`system_state` `default_endpoint_access`) at its start and at its stop, and records `endpoint.access.changed` when they narrow | — |
 | [Q-BAS-69370](spec/bastion.md#q-bas-69370--a-file-takes-its-whole-size-from-the-temporary-storage-before-its-first-byte) | A file takes its whole size from the temporary storage before its first byte | Decided by the development agent on 2026-12-30 (package SRF-SPOOLRESERVE-1) | (a) A fill reserves its announced size at its start; a file that does not fit is passed through, and its key is marked for a minute | — |
+| [Q-BAS-78240](spec/bastion.md#q-bas-78240--the-main-installation-says-which-replica-runs-is-silent-or-is-an-earlier-one) | The main installation says which replica runs, is silent or is an earlier one | Decided by the development agent on 2026-12-30 (package SRF-BASTIONREPLICACOUNT-1) | (a) One word per stored replica, computed at every read from the times it was heard, its goodbye, the replicas of its deployment and the number they report | — |
+| [Q-BAS-78241](spec/bastion.md#q-bas-78241--an-unconfirmed-disable-does-not-end-by-age) | An unconfirmed disable does not end by age | Decided by the development agent on 2026-12-30 (package SRF-BASTIONREPLICACOUNT-1) | (a) The confirmation is kept with the contact; a replica that owes one keeps the state until it confirms or says goodbye, until its deployment runs its full number without it, or until the registration is enabled or deleted | — |
+| [Q-BAS-78242](spec/bastion.md#q-bas-78242--a-registrations-read-is-always-answered-in-full) | A registration's read is always answered in full | Decided by the development agent on 2026-12-30 (package SRF-BASTIONREPLICACOUNT-1) | (a) No conditional read: `If-None-Match` is not honoured, the `ETag` stays the revision for `If-Match` | — |
+| [Q-BAS-78243](spec/bastion.md#q-bas-78243--a-change-accepts-the-disable-as-a-read-answers-it) | A change accepts the disable as a read answers it | Decided by the development agent on 2026-12-30 (package SRF-BASTIONREPLICACOUNT-1) | (a) A change also takes the member as a read answers it: `mode` is the way, `at` is ignored | — |
 
 </details>
 

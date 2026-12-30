@@ -709,21 +709,18 @@ func (e BastionOperationDisabled) Valid() bool {
 	}
 }
 
-// Defines values for BastionPatchDisabled.
+// Defines values for BastionPatchDisabled0.
 const (
-	BastionPatchDisabledHard        BastionPatchDisabled = "hard"
-	BastionPatchDisabledLessThannil BastionPatchDisabled = "<nil>"
-	BastionPatchDisabledSoft        BastionPatchDisabled = "soft"
+	BastionPatchDisabled0Hard BastionPatchDisabled0 = "hard"
+	BastionPatchDisabled0Soft BastionPatchDisabled0 = "soft"
 )
 
-// Valid indicates whether the value is a known member of the BastionPatchDisabled enum.
-func (e BastionPatchDisabled) Valid() bool {
+// Valid indicates whether the value is a known member of the BastionPatchDisabled0 enum.
+func (e BastionPatchDisabled0) Valid() bool {
 	switch e {
-	case BastionPatchDisabledHard:
+	case BastionPatchDisabled0Hard:
 		return true
-	case BastionPatchDisabledLessThannil:
-		return true
-	case BastionPatchDisabledSoft:
+	case BastionPatchDisabled0Soft:
 		return true
 	default:
 		return false
@@ -805,6 +802,27 @@ func (e BastionPresetName) Valid() bool {
 	case BastionPresetNameInternet:
 		return true
 	case BastionPresetNamePartnerNetwork:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BastionReplicaPresence.
+const (
+	BastionReplicaPresenceEarlier BastionReplicaPresence = "earlier"
+	BastionReplicaPresenceRunning BastionReplicaPresence = "running"
+	BastionReplicaPresenceSilent  BastionReplicaPresence = "silent"
+)
+
+// Valid indicates whether the value is a known member of the BastionReplicaPresence enum.
+func (e BastionReplicaPresence) Valid() bool {
+	switch e {
+	case BastionReplicaPresenceEarlier:
+		return true
+	case BastionReplicaPresenceRunning:
+		return true
+	case BastionReplicaPresenceSilent:
 		return true
 	default:
 		return false
@@ -16658,7 +16676,8 @@ type Bastion struct {
 	// no catalogue for it: the web interface is off, or no run followed the switch yet.
 	Catalogue *BastionCatalogueOutcome `json:"catalogue,omitempty"`
 
-	// Contacts The last contact of each replica, the most recent first (R-BAS-010).
+	// Contacts The last contact of every `running` and `silent` replica and of the 20 `earlier` ones heard last, the most recent first
+	// (R-BAS-010). `earlierReplicas` counts them all.
 	Contacts  *[]BastionContact `json:"contacts,omitempty"`
 	CreatedAt *time.Time        `json:"createdAt,omitempty"`
 
@@ -16671,6 +16690,10 @@ type Bastion struct {
 	// Disabled How and since when an administrator disabled the Bastion (R-BAS-133): `soft` admits no new request and lets what runs
 	// finish, `hard` also cuts what runs. Null while it works. Its tokens stay valid either way.
 	Disabled *BastionDisable `json:"disabled,omitempty"`
+
+	// EarlierReplicas The replicas whose place another one took or that said goodbye, those `contacts` leaves out included (R-BAS-010); null for
+	// none. The main installation keeps a replica for 7 days after it was last heard.
+	EarlierReplicas *BastionEarlierReplicas `json:"earlierReplicas,omitempty"`
 
 	// Egress The networks the Bastion connects from (R-BAS-017, R-UI-243): the main installation believes the caller's address and the
 	// host a Bastion forwards, and the caller's address of its check, only on a request of this registration that comes from one
@@ -16693,10 +16716,12 @@ type Bastion struct {
 	Running int64 `json:"running"`
 
 	// State The Bastion's state as the main installation knows it (R-BAS-133). While it works: `connected` when a replica was heard
-	// within 5 minutes, `noContact` before any replica was heard, `contactLost` otherwise. While disabled: `disabling` while a
-	// replica heard since the disable has not confirmed it yet (at most 15 seconds) or the confirming replicas still run requests,
-	// `disabled` when every replica heard since confirms it and runs nothing, `disableUnconfirmed` when 15 seconds after the
-	// disable a replica heard since has not confirmed it, or at once when no replica was heard in the 5 minutes before.
+	// within 5 minutes, `noContact` before any replica was heard, `contactLost` otherwise. While disabled, by every replica that is
+	// not an `earlier` one: `disabling` while one has not confirmed the disable yet (at most 15 seconds) or the confirming ones
+	// still run requests, `disabled` when each confirmed it and none runs a request, `disableUnconfirmed` when 15 seconds after the
+	// disable one has not confirmed it, or at once when no replica was heard in the 5 minutes before.
+	// Only the replica's confirmation or goodbye, or its deployment running its full number without it, ends
+	// `disableUnconfirmed`: never the time that passed, and never a replica that arrives (Q-BAS-78241).
 	State BastionState `json:"state"`
 
 	// Status The state each replica reported with its last batch within the last hour, the newest first (R-LIM-045); a block that ended is left out (Q-BAS-443).
@@ -16710,10 +16735,12 @@ type Bastion struct {
 }
 
 // BastionState The Bastion's state as the main installation knows it (R-BAS-133). While it works: `connected` when a replica was heard
-// within 5 minutes, `noContact` before any replica was heard, `contactLost` otherwise. While disabled: `disabling` while a
-// replica heard since the disable has not confirmed it yet (at most 15 seconds) or the confirming replicas still run requests,
-// `disabled` when every replica heard since confirms it and runs nothing, `disableUnconfirmed` when 15 seconds after the
-// disable a replica heard since has not confirmed it, or at once when no replica was heard in the 5 minutes before.
+// within 5 minutes, `noContact` before any replica was heard, `contactLost` otherwise. While disabled, by every replica that is
+// not an `earlier` one: `disabling` while one has not confirmed the disable yet (at most 15 seconds) or the confirming ones
+// still run requests, `disabled` when each confirmed it and none runs a request, `disableUnconfirmed` when 15 seconds after the
+// disable one has not confirmed it, or at once when no replica was heard in the 5 minutes before.
+// Only the replica's confirmation or goodbye, or its deployment running its full number without it, ends
+// `disableUnconfirmed`: never the time that passed, and never a replica that arrives (Q-BAS-78241).
 type BastionState string
 
 // BastionCatalogueChanges The changes of a registration's public catalogue after a cursor (R-BAS-101).
@@ -16920,8 +16947,15 @@ type BastionContact struct {
 	// EdgeLimit The edge figure the replica reported (`off`, `rps=<n>`, `connections=<n>` or both, R-BAS-093); null when it reported none.
 	EdgeLimit        *string `json:"edgeLimit"`
 	InterfaceVersion int     `json:"interfaceVersion"`
-	Release          string  `json:"release"`
-	Replica          string  `json:"replica"`
+
+	// Presence What a stored replica is now, as the main installation decides it from what it heard (Q-BAS-78240). `running`: heard within 5
+	// minutes.
+	// `earlier`: it said goodbye, its deployment runs its full number without it, or another replica took its place; while the registration
+	// is disabled the last holds only for a replica that confirmed the disable.
+	// `silent`: neither, whatever its age.
+	Presence BastionReplicaPresence `json:"presence"`
+	Release  string                 `json:"release"`
+	Replica  string                 `json:"replica"`
 }
 
 // BastionDeclaration The declaration of a registration in the installation's configuration (R-BAS-127).
@@ -17065,6 +17099,17 @@ type BastionDownloadsRequest struct {
 		// Stream The start of the replica's process, present with sequence on a report with rows or an overflow and on no other; the main installation takes each number of a stream once (Q-BAS-30161).
 		Stream *openapi_types.UUID `json:"stream,omitempty"`
 	} `json:"usage"`
+}
+
+// BastionEarlierReplicas The earlier replicas of a registration, those of the last 7 days (R-BAS-010).
+type BastionEarlierReplicas struct {
+	Count int `json:"count"`
+
+	// From When the first of them to fall silent was last heard.
+	From time.Time `json:"from"`
+
+	// To When the last of them to fall silent was last heard.
+	To time.Time `json:"to"`
 }
 
 // BastionEgress The networks the Bastion connects from (R-BAS-017, R-UI-243): the main installation believes the caller's address and the
@@ -17301,8 +17346,9 @@ type BastionPatch struct {
 	Description *string `json:"description,omitempty"`
 
 	// Disabled `endpoints:write`. Disables the Bastion soft or hard, told to its replicas over their connection within seconds, or enables
-	// it with `null` (R-BAS-133); absent is unchanged. Its tokens are not touched.
-	Disabled *BastionPatchDisabled `json:"disabled,omitempty"`
+	// it with `null` (R-BAS-133); absent is unchanged. Its tokens are not touched. The member as a read answers it is accepted
+	// too: its `mode` is the way, its `at` is the server's and ignored (Q-BAS-78243).
+	Disabled *BastionPatch_Disabled `json:"disabled,omitempty"`
 
 	// Egress Replaces the whole list; `[]` empties it, a `null` reads as absent and changes nothing.
 	Egress *BastionEgress `json:"egress,omitempty"`
@@ -17327,9 +17373,15 @@ type BastionPatch struct {
 	} `json:"switches,omitempty"`
 }
 
-// BastionPatchDisabled `endpoints:write`. Disables the Bastion soft or hard, told to its replicas over their connection within seconds, or enables
-// it with `null` (R-BAS-133); absent is unchanged. Its tokens are not touched.
-type BastionPatchDisabled string
+// BastionPatchDisabled0 defines model for BastionPatch.Disabled.0.
+type BastionPatchDisabled0 string
+
+// BastionPatch_Disabled `endpoints:write`. Disables the Bastion soft or hard, told to its replicas over their connection within seconds, or enables
+// it with `null` (R-BAS-133); absent is unchanged. Its tokens are not touched. The member as a read answers it is accepted
+// too: its `mode` is the way, its `at` is the server's and ignored (Q-BAS-78243).
+type BastionPatch_Disabled struct {
+	union json.RawMessage
+}
 
 // BastionPatchLimitsMode defines model for BastionPatch.Limits.Mode.
 type BastionPatchLimitsMode string
@@ -17395,6 +17447,13 @@ type BastionProjectList struct {
 	} `json:"totals"`
 }
 
+// BastionReplicaPresence What a stored replica is now, as the main installation decides it from what it heard (Q-BAS-78240). `running`: heard within 5
+// minutes.
+// `earlier`: it said goodbye, its deployment runs its full number without it, or another replica took its place; while the registration
+// is disabled the last holds only for a replica that confirmed the disable.
+// `silent`: neither, whatever its age.
+type BastionReplicaPresence string
+
 // BastionReplicaStatus The state a replica reported with its last batch (R-LIM-045), the Bastion's word (H-2282).
 type BastionReplicaStatus struct {
 	Blocked int64 `json:"blocked"`
@@ -17421,9 +17480,16 @@ type BastionReplicaStatus struct {
 
 	// Operation What a replica applies of its registration's disable (R-BAS-133), the replica's own word: the way of the configuration it applies,
 	// null while it works, and the requests of its callers it still runs.
-	Operation  BastionOperation `json:"operation"`
-	Replica    string           `json:"replica"`
-	ReportedAt time.Time        `json:"reportedAt"`
+	Operation BastionOperation `json:"operation"`
+
+	// Presence What a stored replica is now, as the main installation decides it from what it heard (Q-BAS-78240). `running`: heard within 5
+	// minutes.
+	// `earlier`: it said goodbye, its deployment runs its full number without it, or another replica took its place; while the registration
+	// is disabled the last holds only for a replica that confirmed the disable.
+	// `silent`: neither, whatever its age.
+	Presence   BastionReplicaPresence `json:"presence"`
+	Replica    string                 `json:"replica"`
+	ReportedAt time.Time              `json:"reportedAt"`
 
 	// SharedState How the replica counts its limits and blocks (R-BAS-137): `shared` through the Bastion's Valkey with every replica; `per_replica` without Valkey, each replica at the figures ÷ `replicas`; `unavailable` per replica while its Valkey cannot be used; `refused` per replica because its Valkey carries the main installation's mark (R-BAS-136). `replicas` is the Bastion's `bastion.replicas`.
 	SharedState struct {
@@ -36144,12 +36210,6 @@ type BastionHandshakeParams struct {
 // BastionHandshakeParamsQuaderBastionCatalogueKept defines parameters for BastionHandshake.
 type BastionHandshakeParamsQuaderBastionCatalogueKept string
 
-// GetBastionParams defines parameters for GetBastion.
-type GetBastionParams struct {
-	// IfNoneMatch An ETag the client holds; a match answers `304` (R-API-012).
-	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
-}
-
 // UpdateBastionParams defines parameters for UpdateBastion.
 type UpdateBastionParams struct {
 	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
@@ -40655,6 +40715,68 @@ func (a ScimDocument) MarshalJSON() ([]byte, error) {
 	return json.Marshal(object)
 }
 
+// AsBastionPatchDisabled0 returns the union data inside the BastionPatch_Disabled as a BastionPatchDisabled0
+func (t BastionPatch_Disabled) AsBastionPatchDisabled0() (BastionPatchDisabled0, error) {
+	var body BastionPatchDisabled0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromBastionPatchDisabled0 overwrites any union data inside the BastionPatch_Disabled as the provided BastionPatchDisabled0
+func (t *BastionPatch_Disabled) FromBastionPatchDisabled0(v BastionPatchDisabled0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeBastionPatchDisabled0 performs a merge with any union data inside the BastionPatch_Disabled, using the provided BastionPatchDisabled0
+func (t *BastionPatch_Disabled) MergeBastionPatchDisabled0(v BastionPatchDisabled0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsBastionDisable returns the union data inside the BastionPatch_Disabled as a BastionDisable
+func (t BastionPatch_Disabled) AsBastionDisable() (BastionDisable, error) {
+	var body BastionDisable
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromBastionDisable overwrites any union data inside the BastionPatch_Disabled as the provided BastionDisable
+func (t *BastionPatch_Disabled) FromBastionDisable(v BastionDisable) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeBastionDisable performs a merge with any union data inside the BastionPatch_Disabled, using the provided BastionDisable
+func (t *BastionPatch_Disabled) MergeBastionDisable(v BastionDisable) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t BastionPatch_Disabled) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *BastionPatch_Disabled) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsCiProvisioningProjects0 returns the union data inside the CiProvisioning_Projects as a CiProvisioningProjects0
 func (t CiProvisioning_Projects) AsCiProvisioningProjects0() (CiProvisioningProjects0, error) {
 	var body CiProvisioningProjects0
@@ -41744,7 +41866,7 @@ type ServerInterface interface {
 	DeleteBastion(w http.ResponseWriter, r *http.Request, name string)
 	// GetBastion Read a Bastion registration
 	// (GET /api/v1/bastions/{name})
-	GetBastion(w http.ResponseWriter, r *http.Request, name string, params GetBastionParams)
+	GetBastion(w http.ResponseWriter, r *http.Request, name string)
 	// UpdateBastion Change, disable or configure a Bastion registration
 	// (PATCH /api/v1/bastions/{name})
 	UpdateBastion(w http.ResponseWriter, r *http.Request, name string, params UpdateBastionParams)
@@ -45581,32 +45703,8 @@ func (siw *ServerInterfaceWrapper) GetBastion(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	// Parameter object where we will unmarshal all parameters from the context
-	var params GetBastionParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-None-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
-		var IfNoneMatch IfNoneMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
-			return
-		}
-
-		params.IfNoneMatch = &IfNoneMatch
-
-	}
-
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetBastion(w, r, name, params)
+		siw.Handler.GetBastion(w, r, name)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {

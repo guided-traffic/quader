@@ -2,6 +2,7 @@ import { formatNumber } from '@angular/common';
 import { Bastion, BastionTokenSummary } from '../../api/bastions-api';
 import { formatCount } from '../limits/figures';
 import { inNetworks } from './egress';
+import { standing } from './presence';
 
 /** How long a replica's report counts as its state now (R-UI-240): an older one is no report. */
 export const REPORT_FRESH_MS = 5 * 60_000;
@@ -43,9 +44,9 @@ export function judgedAt(bastion: Pick<Bastion, 'asOf'>): number {
   return Date.parse(bastion.asOf);
 }
 
-/** The reports of the last five minutes, the newest first. */
+/** The reports of the last five minutes, the newest first, of the replicas that run or are silent. */
 export function freshReports(bastion: Pick<Bastion, 'status'>, now: number): ReplicaStatus[] {
-  return bastion.status.filter((s) => now - Date.parse(s.reportedAt) <= REPORT_FRESH_MS);
+  return standing(bastion.status).filter((s) => now - Date.parse(s.reportedAt) <= REPORT_FRESH_MS);
 }
 
 /**
@@ -191,10 +192,10 @@ export function blockedText(n: number, locale: string): string {
 
 /**
  * The lowest request figure per address an edge in front of the Bastion reported (R-BAS-093): `rps=<n>` of a contact's `edgeLimit`;
- * null where no replica reported one, or every one reported `off` or connections alone.
+ * null where no replica reported one, or every one reported `off` or connections alone. An earlier replica's figure is not read.
  */
 export function edgeRequestsPerSecond(bastion: Pick<Bastion, 'contacts'>): number | null {
-  const figures = bastion.contacts.flatMap((c) => {
+  const figures = standing(bastion.contacts).flatMap((c) => {
     const m = /(?:^|[;\s])rps=(\d+)/.exec(c.edgeLimit ?? '');
     return m ? [Number(m[1])] : [];
   });
@@ -252,7 +253,7 @@ export function catalogueNote(bastion: Pick<Bastion, 'switches' | 'catalogue' | 
   const line = catalogueLine(bastion);
   if (!line || line.kind !== 'stopped') return line;
   if (line.reason === 'anonymous_requests_refused') return { kind: 'refused' };
-  const newest = newestContact(bastion.contacts);
+  const newest = newestContact(standing(bastion.contacts)) ?? newestContact(bastion.contacts);
   if (!newest) return { kind: 'waits' };
   return newest.baseUrl ? { kind: 'unlisted', url: newest.baseUrl } : { kind: 'no-url' };
 }
@@ -311,10 +312,14 @@ export interface Deployment {
 
 type BastionContact = Bastion['contacts'][number];
 
-/** The registration's contacts grouped by the base URL they report, by host; the replicas that reported none last. */
+/** The contacts of the replicas that run or are silent, grouped by the base URL they report, by host; those that reported none last. */
 export function deployments(bastion: Pick<Bastion, 'contacts'>): Deployment[] {
+  return deploymentsOf(standing(bastion.contacts));
+}
+
+function deploymentsOf(all: readonly BastionContact[]): Deployment[] {
   const groups = new Map<string, BastionContact[]>();
-  for (const c of bastion.contacts) groups.set(c.baseUrl, [...(groups.get(c.baseUrl) ?? []), c]);
+  for (const c of all) groups.set(c.baseUrl, [...(groups.get(c.baseUrl) ?? []), c]);
   return [...groups.entries()]
     .map(([baseUrl, contacts]) => {
       const sorted = [...contacts].sort((a, b) => Date.parse(b.contactAt) - Date.parse(a.contactAt));
@@ -325,11 +330,11 @@ export function deployments(bastion: Pick<Bastion, 'contacts'>): Deployment[] {
 
 /**
  * The hosts the card's head names (R-UI-240, Q-UI-1641): each deployment that reported a base URL and made contact within the last 24
- * hours, by host; none before the first contact. Neither a registration nor its declaration holds the Bastion's public address: the base
+ * hours, by host, one whose replicas all said goodbye included; none before the first contact. Neither a registration nor its declaration holds the Bastion's public address: the base
  * URL its replicas report is the one the main installation knows.
  */
 export function headHosts(bastion: Pick<Bastion, 'contacts'>, now: number): string[] {
-  return deployments(bastion)
+  return deploymentsOf(bastion.contacts)
     .filter((d) => d.host !== '' && now - Date.parse(d.last) <= DEPLOYMENT_HEARD_MS)
     .map((d) => d.host);
 }
@@ -353,16 +358,15 @@ export function heardAt(bastion: Pick<Bastion, 'contacts' | 'status'>): (c: Bast
 }
 
 /**
- * What the section **Replicas** says (R-UI-240, Q-UI-1622, Q-UI-1643): `none` before a contact; `silent` when no replica was heard (a
- * contact or a status report, `heardAt`) in the last five minutes (`REPORT_FRESH_MS`), since the newest, a warning only while the
- * registration is not disabled, which is exactly when the badge says **Contact lost**; otherwise `current` with the replicas heard in the
- * last five minutes, when the newest was heard and the newest contact's version, the versions those replicas run (newest first, each
+ * What the section **Replicas** says (R-UI-240, Q-UI-1622, Q-UI-1643): `none` before a contact; `silent` when no replica runs, since the
+ * newest was heard (a contact or a status report, `heardAt`), a warning only while the registration is not disabled and that is more than
+ * five minutes ago (`REPORT_FRESH_MS`), which is exactly when the badge says **Contact lost**; otherwise `current` with the replicas that
+ * run, when the newest of them was heard and its version, the versions those replicas run (newest first, each
  * once), the number of deployments they report, the deployments that divide the registration's figures (`sharing`, those whose contact
  * lies within `DEPLOYMENT_WINDOW_MS` and came from a network the registration lists once it lists any, as the main installation counts
  * them, Q-UI-1668, Q-BAS-15531), and the deployments heard within 24 hours but not
- * in the last five minutes beside a current one (`silentDeployments`, each a warning). A replica not heard beside current ones of its
- * deployment is no warning: every rollout leaves its old pods' contacts for 30 days. Different base URLs are no warning: they are a pair
- * of deployments.
+ * in the last five minutes beside a current one (`silentDeployments`, each a warning). An earlier replica counts for nothing of it.
+ * Different base URLs are no warning: they are a pair of deployments.
  */
 export type ContactHealth =
   | { readonly kind: 'none' }
@@ -379,13 +383,16 @@ export type ContactHealth =
     };
 
 export function contactHealth(bastion: Pick<Bastion, 'contacts' | 'disabled' | 'egress' | 'status'>, now: number): ContactHealth {
-  const newest = newestContact(bastion.contacts);
-  if (!newest) return { kind: 'none' };
+  if (bastion.contacts.length === 0) return { kind: 'none' };
   const heard = heardAt(bastion);
   const latest = (cs: readonly BastionContact[]): string =>
     cs.map(heard).reduce((a, b) => (b.ms > a.ms ? b : a)).at;
-  const current = bastion.contacts.filter((c) => now - heard(c).ms <= REPORT_FRESH_MS).sort((a, b) => heard(b).ms - heard(a).ms);
-  if (current.length === 0) return { kind: 'silent', since: latest(bastion.contacts), warn: !bastion.disabled };
+  const current = bastion.contacts.filter((c) => c.presence === 'running').sort((a, b) => heard(b).ms - heard(a).ms);
+  const newest = newestContact(current);
+  if (!newest) {
+    const since = latest(bastion.contacts);
+    return { kind: 'silent', since, warn: !bastion.disabled && now - Date.parse(since) > REPORT_FRESH_MS };
+  }
   const releases = [...new Set(current.map((c) => c.release))];
   const silentDeployments = deployments(bastion)
     .filter((d) => d.host !== '')

@@ -26,7 +26,8 @@ type BastionContactTrimParams struct {
 
 // The bound on the contact rows of one registration (R-BAS-010; work package 2). The name of a replica is what the
 // Bastion reports, so a holder of the Bastion token could create a row per name; the writer keeps the newest rows of
-// a registration and deletes the rest after every write. A real registration has as many rows as replicas.
+// a registration and deletes the rest after every write. A real registration has a row per replica and one per pod a rollout
+// replaced within the last 7 days.
 func (q *Queries) BastionContactTrim(ctx context.Context, arg BastionContactTrimParams) (int64, error) {
 	result, err := q.db.Exec(ctx, bastionContactTrim, arg.BastionID, arg.Keep)
 	if err != nil {

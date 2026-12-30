@@ -2,6 +2,8 @@ package bastionmain
 
 import (
 	"context"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
@@ -52,13 +54,13 @@ const (
 	StateNoContact State = "noContact"
 	// StateContactLost: not disabled, and no replica was heard within [FreshContact].
 	StateContactLost State = "contactLost"
-	// StateDisabling: disabled, and a replica heard since has not confirmed it yet within [ConfirmWithin], or the confirming replicas
-	// still run requests (a soft disable's downloads).
+	// StateDisabling: disabled, and a replica that is not an earlier one has not confirmed it yet within [ConfirmWithin], or the
+	// confirming replicas still run requests (a soft disable's downloads).
 	StateDisabling State = "disabling"
-	// StateDisabled: disabled, and every replica heard since confirms it and runs nothing.
+	// StateDisabled: disabled, and every replica that is not an earlier one confirms it and runs nothing.
 	StateDisabled State = "disabled"
-	// StateDisableUnconfirmed: disabled, and [ConfirmWithin] after the disable a replica heard since has not confirmed it or none was
-	// heard since; at once when no replica was heard within [FreshContact] before the disable.
+	// StateDisableUnconfirmed: disabled, and [ConfirmWithin] after the disable a replica that is not an earlier one has not confirmed it;
+	// at once when no replica was heard within [FreshContact] before the disable, or ever.
 	StateDisableUnconfirmed State = "disableUnconfirmed"
 )
 
@@ -70,31 +72,206 @@ const FreshContact = 5 * time.Minute
 // flush of the status beyond the expected 4 seconds.
 const ConfirmWithin = 15 * time.Second
 
-// StateOf is the state of a registration at now and the requests the replicas that confirm its disable still run (R-BAS-133). A
-// replica is heard at its last contact (a handshake) or its last status (every second while it reports), whichever is later; it
-// confirms the disable with a status reported after the disable that names the same way.
-func StateOf(r Registration, now time.Time) (State, int64) {
-	heard := map[string]time.Time{}
-	note := func(replica string, at time.Time) {
-		if at.After(heard[replica]) {
-			heard[replica] = at
+// Presence says what a stored replica is now (R-BAS-133, Q-BAS-78240): the main installation decides it, once, from what it heard, and
+// the card only shows the word.
+type Presence string
+
+// The presences.
+const (
+	// PresenceRunning: heard within [FreshContact], and it has not said goodbye.
+	PresenceRunning Presence = "running"
+	// PresenceSilent: not heard within [FreshContact], and nothing says that it stopped or that another replica took its place.
+	PresenceSilent Presence = "silent"
+	// PresenceEarlier: it said goodbye, or another replica took its place.
+	PresenceEarlier Presence = "earlier"
+)
+
+// replicaFacts are what the main installation holds of one replica: its contact's times and its last status, nil without one.
+type replicaFacts struct {
+	replica, baseURL string
+	// heard is its last contact (a handshake) or its last status (every second while it reports), whichever is later.
+	heard                    time.Time
+	first, left, confirmedAt *time.Time
+	status                   *ReplicaState
+}
+
+// factsOf are the replicas of a registration, known by their contact or their status, by name.
+func factsOf(r Registration) []replicaFacts {
+	by := map[string]*replicaFacts{}
+	of := func(replica string) *replicaFacts {
+		f := by[replica]
+		if f == nil {
+			f = &replicaFacts{replica: replica}
+			by[replica] = f
 		}
+		return f
 	}
 	for _, c := range r.Contacts {
-		note(c.Replica, c.ContactAt)
+		f := of(c.Replica)
+		f.baseURL, f.heard, f.first, f.left, f.confirmedAt = c.BaseURL, c.ContactAt, c.FirstContactAt, c.LeftAt, c.DisableConfirmedAt
 	}
-	for _, st := range r.Status {
-		note(st.Replica, st.ReportedAt)
+	for i := range r.Status {
+		st := &r.Status[i]
+		f := of(st.Replica)
+		if f.status = st; st.ReportedAt.After(f.heard) {
+			f.heard = st.ReportedAt
+		}
 	}
+	out := make([]replicaFacts, 0, len(by))
+	for _, f := range by {
+		out = append(out, *f)
+	}
+	slices.SortFunc(out, func(a, b replicaFacts) int { return strings.Compare(a.replica, b.replica) })
+	return out
+}
+
+// Presences says of every stored replica of a registration what it is at now, by its name (Q-BAS-78240). A deployment is the replicas
+// of one base URL. The first rule that fits decides: a replica that said goodbye is an earlier one; one heard within [FreshContact]
+// runs; one of a deployment that runs its full number is an earlier one; so is one that has a successor by the balance ([successors]);
+// any other is silent, whatever its age. While the registration is disabled the balance releases no replica that owes the confirmation of
+// the disable in force (Q-BAS-78241): an arrival alone does not show that it stopped. The word is never stored, so it corrects itself when
+// the counts change.
+func Presences(r Registration, now time.Time) map[string]Presence {
+	return presencesOf(factsOf(r), r.Disabled, now)
+}
+
+func presencesOf(replicas []replicaFacts, disable *Disable, now time.Time) map[string]Presence {
+	out := make(map[string]Presence, len(replicas))
+	deployments := map[string][]replicaFacts{}
+	for _, f := range replicas {
+		deployments[f.baseURL] = append(deployments[f.baseURL], f)
+	}
+	for _, all := range deployments {
+		running, wanted := 0, 0
+		var open []replicaFacts
+		for _, f := range all {
+			switch {
+			case f.left != nil:
+				out[f.replica] = PresenceEarlier
+			case now.Sub(f.heard) <= FreshContact:
+				out[f.replica] = PresenceRunning
+				running++
+				if f.status != nil {
+					wanted = max(wanted, f.status.Status.SharedState.Replicas)
+				}
+			default:
+				open = append(open, f)
+			}
+		}
+		full := running > 0 && wanted > 0 && running >= wanted
+		replaced := successors(all, open, disable)
+		for _, f := range open {
+			out[f.replica] = PresenceSilent
+			if full || replaced[f.replica] {
+				out[f.replica] = PresenceEarlier
+			}
+		}
+	}
+	return out
+}
+
+// successors are the replicas among open, those of a deployment neither running nor gone with a goodbye, that another replica of it
+// replaced: more replicas made their first contact after it was last heard than said goodbye after it was last heard. The candidates
+// are taken from the latest heard to the earliest, and each one that has a successor takes one arrival off the balance for the ones
+// after it. A first contact that is not known is no arrival. Under a disable a replica that does not confirm it is passed over: it has no
+// successor and takes no arrival.
+func successors(all, open []replicaFacts, disable *Disable) map[string]bool {
+	out := map[string]bool{}
+	candidates := slices.Clone(open)
+	slices.SortStableFunc(candidates, func(a, b replicaFacts) int { return b.heard.Compare(a.heard) })
+	for _, c := range candidates {
+		if disable != nil && !c.confirms(*disable) {
+			continue
+		}
+		balance := -len(out)
+		for _, f := range all {
+			if f.first != nil && f.first.After(c.heard) {
+				balance++
+			}
+			if f.left != nil && f.left.After(c.heard) {
+				balance--
+			}
+		}
+		if balance > 0 {
+			out[c.replica] = true
+		}
+	}
+	return out
+}
+
+// Earlier are the earlier replicas of a registration ([PresenceEarlier]): how many, and when the first and the last of them was heard.
+type Earlier struct {
+	Count    int
+	From, To time.Time
+}
+
+// EarlierOf sums up the earlier replicas; nil for none.
+func EarlierOf(r Registration, presences map[string]Presence) *Earlier {
+	var out *Earlier
+	for _, f := range factsOf(r) {
+		if presences[f.replica] != PresenceEarlier {
+			continue
+		}
+		if out == nil {
+			out = &Earlier{From: f.heard, To: f.heard}
+		}
+		out.Count++
+		if f.heard.Before(out.From) {
+			out.From = f.heard
+		}
+		if f.heard.After(out.To) {
+			out.To = f.heard
+		}
+	}
+	return out
+}
+
+// ShownEarlier is how many earlier replicas a registration's document lists: the newest, beside every running and silent one.
+const ShownEarlier = 20
+
+// ShownContacts are the contacts a registration's document lists, in their order: every running and silent replica's and those of the
+// [ShownEarlier] earlier replicas heard last.
+func ShownContacts(r Registration, presences map[string]Presence) []Contact {
+	var earlier []replicaFacts
+	for _, f := range factsOf(r) {
+		if presences[f.replica] == PresenceEarlier {
+			earlier = append(earlier, f)
+		}
+	}
+	slices.SortStableFunc(earlier, func(a, b replicaFacts) int { return b.heard.Compare(a.heard) })
+	hidden := map[string]bool{}
+	for _, f := range earlier[min(len(earlier), ShownEarlier):] {
+		hidden[f.replica] = true
+	}
+	return slices.DeleteFunc(slices.Clone(r.Contacts), func(c Contact) bool { return hidden[c.Replica] })
+}
+
+// confirms reports whether a replica confirms the disable d: its status since the disable names d's way or, once no status since then
+// is stored any more, it confirmed after the disable (Contact.DisableConfirmedAt). A status since the disable that names no way or
+// another one confirms nothing.
+func (f replicaFacts) confirms(d Disable) bool {
+	if f.status != nil && f.status.ReportedAt.After(d.At) {
+		op := f.status.Status.Operation
+		return op.Disabled != nil && *op.Disabled == d.Mode
+	}
+	return f.confirmedAt != nil && f.confirmedAt.After(d.At)
+}
+
+// StateOf is the state of a registration at now and the requests the replicas that confirm its disable still run (R-BAS-133). While it
+// is disabled every replica that is not an earlier one ([Presences]) must confirm the disable, whether it was last heard before or after
+// it: only a confirmation, a goodbye or the deployment's full number ends "not confirmed", never age and never a replica that arrives
+// (Q-BAS-78241).
+func StateOf(r Registration, now time.Time) (State, int64) {
+	replicas := factsOf(r)
 	latest := time.Time{}
-	for _, at := range heard {
-		if at.After(latest) {
-			latest = at
+	for _, f := range replicas {
+		if f.heard.After(latest) {
+			latest = f.heard
 		}
 	}
 	if r.Disabled == nil {
 		switch {
-		case len(heard) == 0:
+		case len(replicas) == 0:
 			return StateNoContact, 0
 		case now.Sub(latest) <= FreshContact:
 			return StateConnected, 0
@@ -102,52 +279,29 @@ func StateOf(r Registration, now time.Time) (State, int64) {
 		return StateContactLost, 0
 	}
 	d := *r.Disabled
-	waited := now.Sub(d.At) >= ConfirmWithin
-	confirmed, unconfirmed := 0, 0
-	var running int64
-	for _, st := range r.Status {
-		if !st.ReportedAt.After(d.At) {
-			continue
-		}
-		if op := st.Status.Operation; op.Disabled != nil && *op.Disabled == d.Mode {
-			confirmed++
-			running += op.Running
-			continue
-		}
-		unconfirmed++
+	if len(replicas) == 0 {
+		return StateDisableUnconfirmed, 0
 	}
-	// A replica that made a contact since the disable but has not reported a status since is not confirming either.
-	for _, c := range r.Contacts {
-		if c.ContactAt.After(d.At) && !reportedSince(r.Status, c.Replica, d.At) {
-			unconfirmed++
+	presences := presencesOf(replicas, r.Disabled, now)
+	unconfirmed := false
+	var running int64
+	for _, f := range replicas {
+		switch {
+		case presences[f.replica] == PresenceEarlier:
+		case !f.confirms(d):
+			unconfirmed = true
+		case f.status != nil && f.status.ReportedAt.After(d.At):
+			running += f.status.Status.Operation.Running
 		}
 	}
 	switch {
-	case confirmed == 0 && unconfirmed == 0:
-		// None heard since: nothing will confirm when none was heard within FreshContact before the disable either.
-		if waited || latest.IsZero() || d.At.Sub(latest) > FreshContact {
-			return StateDisableUnconfirmed, 0
-		}
-		return StateDisabling, 0
-	case unconfirmed > 0:
-		if waited {
-			return StateDisableUnconfirmed, running
-		}
-		return StateDisabling, running
-	case running > 0:
+	case unconfirmed && (now.Sub(d.At) >= ConfirmWithin || d.At.Sub(latest) > FreshContact):
+		// At once where no replica was heard within FreshContact before the disable: nothing will confirm it.
+		return StateDisableUnconfirmed, running
+	case unconfirmed || running > 0:
 		return StateDisabling, running
 	}
 	return StateDisabled, 0
-}
-
-// reportedSince reports whether the replica reported a status after t.
-func reportedSince(states []ReplicaState, replica string, t time.Time) bool {
-	for _, st := range states {
-		if st.Replica == replica && st.ReportedAt.After(t) {
-			return true
-		}
-	}
-	return false
 }
 
 // setDisable disables the registration subject soft or hard, or enables it with the empty way, inside the update's transaction

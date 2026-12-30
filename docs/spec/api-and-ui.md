@@ -736,6 +736,9 @@ Priority: **MVP** · Covers: quader-only
   repository's `lastActivityAt` is the case: its read tag is `"<revision>.<microseconds>"` while
   there is an activity time, and a write accepts either form and compares the revision only
   (Q-API-156).
+- A representation the server judges anew at every read is not answered 304: the read of a Bastion's registration carries its state,
+  each replica's word and the time they were judged at, so `If-None-Match` is not honoured there and its `ETag` is the revision for
+  `If-Match` alone ([bastion.md](bastion.md) [Q-BAS-78242](bastion.md#q-bas-78242--a-registrations-read-is-always-answered-in-full)).
 - **Revision columns survive a restore without repeating.** Every column whose value is served as
   an `ETag` or compared with `If-Match` or `If-None-Match` (`revision`, `version`,
   `config_version`, …, whatever name the owning page gives it) is registered with
@@ -13338,7 +13341,7 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   the link **Rules of this Bastion** to R-UI-241.
 - **Replicas** ([Q-UI-1622](#q-ui-1622--a-bastions-replicas-are-one-line-it-warns-when-the-bastion-is-silent-or-its-replicas-disagree),
   [Q-UI-1643](#q-ui-1643--a-pair-of-deployments-under-one-registration-is-legitimate-on-the-card)), a closed section with the count of
-  the replicas the server keeps and one line: "Last contact 1 minute ago · version 0.42.0", for a pair of deployments "2 addresses · last
+  the replicas that run now and one line: "Last contact 1 minute ago · version 0.42.0", for a pair of deployments "2 addresses · last
   contact 1 minute ago · version 0.42.0", or a warning, which opens the section by itself: "No replica has made contact for 20 minutes."
   (no replica heard in the last 5 minutes while the registration is not disabled, heard being a contact or a status report as for the
   badge, R-BAS-133, so the warning stands exactly beside **Contact lost**; a disabled one says "Last contact …" muted), "The
@@ -13355,7 +13358,9 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   a pair's line says the share each deployment holds, "2 addresses · each holds half of the ceiling, slots and throughput · last contact
   …", "1/3" for three, counted from the deployments heard within 3 minutes as the main installation counts them; the help of **Maximum
   throughput** says that several deployments divide it, the slots and the anonymous ceiling equally. The figures shown stay the
-  registration's.
+  registration's. *Changed on 2026-12-30 ([bastion.md](bastion.md) [Q-BAS-78240](bastion.md#q-bas-78240--the-main-installation-says-which-replica-runs-is-silent-or-is-an-earlier-one)):* the count, its tooltip
+  "2 replicas run now", the table, the counts of the groups, the sums of **Now** and every warning and offer of the card leave out the
+  replicas that were replaced. The server says which those are; the browser computes nothing of it.
 - **Tokens** ([Q-UI-1623](#q-ui-1623--a-bastions-tokens-are-one-line-the-mark-says-expires-soon-without-a-number),
   [Q-UI-1642](#q-ui-1642--the-tokens-acts-say-what-they-do-and-stand-among-the-tokens)), a closed section with the count and one line:
   "The next expires in 12 months", "None expires", or a warning, which opens the section by itself: "“partners 2026” expires in 3 weeks."
@@ -13600,7 +13605,7 @@ the help "The main installation believes the caller's address a Bastion forwards
 - **The last contact from elsewhere**
   ([Q-UI-1482](#q-ui-1482--the-egress-addresses-warn-with-the-address-of-the-last-contact-and-offer-to-add-it)): where a replica's last
   contact came from an address the list does not hold, "The last contact came from 198.51.100.21, which is not listed." with **Add
-  198.51.100.21**.
+  198.51.100.21**. A replica that was replaced offers nothing: nothing connects from its address any more.
 
 *Built (package E13, 2026-11-26)*, as the card's own section `<quader-bastion-egress>`
 ([bastion-egress.ts](../../web/src/app/features/bastions/bastion-egress.ts)) after the switch of the direct reads, since E12's **Details**
@@ -36767,7 +36772,7 @@ Context: the owner called the tables of the last contact and the tokens "absolut
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) A closed section **Replicas** with the count of the replicas heard in the last 5 minutes, the last contact and the version; a warning, with the section opened by itself, when no replica was heard in 5 minutes while the registration is enabled, when the current replicas run more than one version, or report more than one base URL; a replica not heard beside current ones is no warning; the table lists every contact the server keeps; the interface version leaves (chosen) | | The owner's one line; his three cases made decidable; no false warning for an hour after every rollout | A single replica that dies beside a healthy one is not flagged here: the Bastion's own alerts and `quader_bastion_main_reachable` say it |
-| (b) A warning for every contact older than 5 minutes | | Flags a dead replica | Every rollout leaves its old pod names for 30 days (`BastionContactPrune`): the card would warn after every upgrade |
+| (b) A warning for every contact older than 5 minutes | | Flags a dead replica | Every rollout leaves its old pod names for days (`BastionContactPrune`): the card would warn after every upgrade |
 | (c) A warning for every contact older than an hour | | Fewer false warnings | Still one per rollout for an hour, and a real outage is flagged late |
 
 **Choice:** (a). "Another address" is the base URL; a client address outside the registration's list is the offer under **Limits**
@@ -36782,6 +36787,9 @@ edge; the screen never closes what the viewer opened, and a live read keeps the 
 "report more than one base URL" is no warning any more: it is a pair of deployments under one registration. Its place takes a deployment
 heard within 24 hours but not in the last 5 minutes beside a current one; the column **Reported base URL** goes and a pair's rows are
 grouped by deployment.
+
+*Amended on 2026-12-30 ([bastion.md](bastion.md) [Q-BAS-78240](bastion.md#q-bas-78240--the-main-installation-says-which-replica-runs-is-silent-or-is-an-earlier-one)):* the count
+and the table hold the replicas that run and those that are silent, not every contact the server keeps.
 
 ### Q-UI-1623 · A Bastion's tokens are one line; the mark says "Expires soon" without a number
 
@@ -39038,7 +39046,7 @@ main installation knows.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The host of each base URL the replicas reported within 24 hours, the scheme and a default port left out, joined by a dot, in the muted colour; none before the first contact; the state of [Q-BAS-511](bastion.md#q-bas-511--the-bastions-state-is-one-of-six-computed-by-the-main-installation) as one badge; the Bastion's acts **Disable…**, **Enable**, **Disable hard…**, **Delete** at the head's end (chosen) | | The one address the main installation knows; a deployment taken down drops out of the head a day after its last contact, not after the 30 days contacts are kept | The head has no address until the Bastion reported one |
+| (a) The host of each base URL the replicas reported within 24 hours, the scheme and a default port left out, joined by a dot, in the muted colour; none before the first contact; the state of [Q-BAS-511](bastion.md#q-bas-511--the-bastions-state-is-one-of-six-computed-by-the-main-installation) as one badge; the Bastion's acts **Disable…**, **Enable**, **Disable hard…**, **Delete** at the head's end (chosen) | | The one address the main installation knows; a deployment taken down drops out of the head a day after its last contact, not after the 7 days contacts are kept | The head has no address until the Bastion reported one |
 | (b) A member "expected address" on the registration and in `bastions.declared` | | An address before the first contact | Configuration the owner did not ask for; two addresses to keep equal |
 | (c) The networks of `egress` | | Present from the start | Where it connects from, not where clients reach it |
 
