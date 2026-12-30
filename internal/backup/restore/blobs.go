@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/backup/format"
 	"github.com/guided-traffic/quader/internal/backup/target"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/panics"
 )
 
 // stepBlobs is step 3 (R-BAK-021): every digest of the blob list that is not damaged goes from the pool to the first connection
@@ -59,15 +60,19 @@ func (r *Restorer) stepBlobs(ctx context.Context, st *state, marker *postgres.Re
 	fail := func(err error) { once.Do(func() { firstErr = err; cancel(err) }) }
 	for range conc {
 		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		panics.Go(r.d.Log, "the restore of a blob", func() {
 			for e := range work {
 				if err := cp.one(ctx, e); err != nil {
 					fail(err)
 					return
 				}
 			}
-		}()
+		}, func(err error) {
+			if err != nil {
+				fail(err)
+			}
+			wg.Done()
+		})
 	}
 	var listErr error
 produce:

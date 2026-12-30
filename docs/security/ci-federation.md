@@ -103,8 +103,9 @@ connection; the failure class is `egress_denied`.
 What a failure records is the class, the HTTP status when the issuer answered, and the host of the URL
 ([FetchError](../../internal/ci/keys_fetch.go)): in `last_error`, in the key status and in the event `ci.keys.refresh_failed`. No byte of a
 response body and no address or rule text is in any of them, so a discovery document that points `jwks_uri` at an internal service cannot
-read that service's answer back through Quader. URLs come only from the issuer record and its discovery document: `jku`, `x5u`, `jwk`
-and `x5c` of a token never reach the key store, whose lookup takes the `kid` and the algorithm and nothing else.
+read that service's answer back through Quader. A defect of Quader's own in a refresh has the class `internal_error` and no host. URLs
+come only from the issuer record and its discovery document: `jku`, `x5u`, `jwk` and `x5c` of a token never reach the key store, whose
+lookup takes the `kid` and the algorithm and nothing else.
 
 ## What a forged `kid` costs
 

@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/backup/target"
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
 	storagekeys "github.com/guided-traffic/quader/internal/blob/keys"
+	"github.com/guided-traffic/quader/internal/panics"
 )
 
 // DefaultConcurrency is the number of pool objects checked at once.
@@ -608,8 +609,7 @@ func (v *Verifier) checkPool(ctx context.Context, lists []listing.CheckedList, o
 	lim := newLimiter(opts.BytesPerSecond)
 	for range conc {
 		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		panics.Go(v.Log, "the check of a pool object", func() {
 			for it := range items {
 				fs, err := v.checkObject(wctx, it, opts.Deep, lim, keys)
 				mu.Lock()
@@ -627,7 +627,18 @@ func (v *Verifier) checkPool(ctx context.Context, lists []listing.CheckedList, o
 				mu.Unlock()
 				tick()
 			}
-		}()
+		}, func(err error) {
+			// a check that panicked is no finding: the verification fails, for it did not see every object
+			if err != nil {
+				mu.Lock()
+				if firstErr == nil {
+					firstErr = err
+					cancel(err)
+				}
+				mu.Unlock()
+			}
+			wg.Done()
+		})
 	}
 produce:
 	for {

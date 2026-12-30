@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/backup/format"
 	"github.com/guided-traffic/quader/internal/backup/target"
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
+	"github.com/guided-traffic/quader/internal/panics"
 )
 
 // copyStats is the outcome of the copy phase.
@@ -95,7 +96,7 @@ func (r *runState) copyBlobs(ctx context.Context) error {
 		left: r.list.toCopy,
 	}
 	c.lim.tick, c.lim.slice = r.h.Tick, max(r.d.Cfg.HeartbeatInterval/2, 10*time.Millisecond)
-	g, _ := newGroup(ctx)
+	g, _ := newGroup(ctx, r.d.Log)
 	work := make(chan copyWork, 2*r.d.Cfg.Copy.Concurrency)
 	g.Go(func(ctx context.Context) error {
 		defer close(work)
@@ -139,27 +140,11 @@ func (r *runState) copyBlobs(ctx context.Context) error {
 			return nil
 		})
 	}
-	tctx, stopTicker := context.WithCancel(ctx)
-	var tw sync.WaitGroup
-	tw.Add(1)
-	go func() {
-		defer tw.Done()
-		t := time.NewTicker(time.Second)
-		defer t.Stop()
-		for {
-			select {
-			case <-t.C:
-				if err := c.record(tctx, false); err != nil && tctx.Err() == nil {
-					r.d.Log.Warn("could not record the pool objects of confirmed pins; the next batch tries again", "err", err)
-				}
-			case <-tctx.Done():
-				return
-			}
-		}
-	}()
+	stop := c.recording(ctx, time.Second, g.fail)
 	err := g.Wait()
-	stopTicker()
-	tw.Wait()
+	if rerr := stop(); err == nil {
+		err = rerr
+	}
 	if err != nil {
 		return err
 	}
@@ -171,6 +156,33 @@ func (r *runState) copyBlobs(ctx context.Context) error {
 	c.mu.Unlock()
 	sort.Slice(r.copied.damaged, func(i, j int) bool { return r.copied.damaged[i].SHA256 < r.copied.damaged[j].SHA256 })
 	return r.fault(ctx, PointCopied)
+}
+
+// recording records the confirmed pins every so often until stop, which waits for its end. A failed batch is tried again; a panic is
+// given to fail at once and returned by stop.
+func (c *copier) recording(ctx context.Context, every time.Duration, fail func(error)) (stop func() error) {
+	ctx, cancel := context.WithCancel(ctx)
+	ended := make(chan error, 1)
+	panics.Go(c.r.d.Log, "the record of a backup's copies", func() {
+		t := time.NewTicker(every)
+		defer t.Stop()
+		for {
+			select {
+			case <-t.C:
+				if err := c.record(ctx, false); err != nil && ctx.Err() == nil {
+					c.r.d.Log.Warn("could not record the pool objects of confirmed pins; the next batch tries again", "err", err)
+				}
+			case <-ctx.Done():
+				return
+			}
+		}
+	}, func(err error) {
+		if err != nil {
+			fail(err)
+		}
+		ended <- err
+	})
+	return func() error { cancel(); return <-ended }
 }
 
 // record writes the pool objects of confirmed pins into their rows in batches of at most 1,000; with force it writes every one

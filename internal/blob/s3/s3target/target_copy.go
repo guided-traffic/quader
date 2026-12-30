@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -15,6 +16,8 @@ import (
 	"github.com/guided-traffic/quader/internal/backup/target"
 	"github.com/guided-traffic/quader/internal/blob/s3"
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/observability"
+	"github.com/guided-traffic/quader/internal/panics"
 )
 
 // unavailable reports the answers that make a server-side copy impossible for this pair of buckets and credentials: the
@@ -45,14 +48,15 @@ func (r *copyRun) tick() {
 }
 
 // keepalive calls the progress callback every interval until the returned function is called, so that a request that has
-// no body to move, and so no progress of its own, still keeps the run's lease alive while it is bounded by its deadline.
-func (t *Target) keepalive(r *copyRun) (stop func()) {
+// no body to move, and so no progress of its own, still keeps the run's lease alive while it is bounded by its deadline. A callback that
+// panics cancels the copy, and the returned function answers the panic (R-ARCH-028).
+func (t *Target) keepalive(ctx context.Context, r *copyRun, cancel context.CancelFunc) (stop func() error) {
 	if r.progress == nil || t.progressEvery <= 0 {
-		return func() {}
+		return func() error { return nil }
 	}
 	quit, exited := make(chan struct{}), make(chan struct{})
-	go func() {
-		defer close(exited)
+	var failed error
+	panics.Go(observability.LoggerFrom(ctx), "the progress of a copy", func() {
 		tk := time.NewTicker(t.progressEvery)
 		defer tk.Stop()
 		for {
@@ -63,8 +67,13 @@ func (t *Target) keepalive(r *copyRun) (stop func()) {
 				return
 			}
 		}
-	}()
-	return func() { close(quit); <-exited }
+	}, func(err error) {
+		if failed = err; err != nil {
+			cancel()
+		}
+		close(exited)
+	})
+	return sync.OnceValue(func() error { close(quit); <-exited; return failed })
 }
 
 // Copy implements target.Store. The source must be on the target's endpoint; the request is signed with the target's
@@ -80,12 +89,18 @@ func (t *Target) Copy(ctx context.Context, src target.ObjectRef, dstKey string) 
 		return target.ErrServerCopyUnavailable
 	}
 	run := &copyRun{progress: src.Progress}
-	defer t.keepalive(run)()
+	cctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	stop := t.keepalive(ctx, run, cancel)
+	defer func() { _ = stop() }()
 	var err error
 	if src.Size <= t.copyMax {
-		err = t.copyOne(ctx, src, dstKey)
+		err = t.copyOne(cctx, src, dstKey)
 	} else {
-		err = t.copyParts(ctx, run, src, dstKey)
+		err = t.copyParts(cctx, run, src, dstKey)
+	}
+	if perr := stop(); perr != nil {
+		return perr
 	}
 	if err == nil {
 		return nil

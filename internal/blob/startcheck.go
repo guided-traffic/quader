@@ -13,6 +13,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/panics"
 )
 
 // The start check of every connection (R-STOR-035, R-STOR-051, R-STOR-060): the check of StartupCheck with the connection's
@@ -535,9 +536,10 @@ func AwaitConnections(ctx context.Context, conns *Connections, o StartCheckOptio
 		}
 	}()
 	for _, c := range list {
-		go func() {
+		var err error
+		panics.Go(o.log(), "the start check of a connection", func() {
 			first := true
-			err := await(bg, func(ctx context.Context) error {
+			err = await(bg, func(ctx context.Context) error {
 				caps, err := CheckConnection(ctx, c, list, o)
 				if o.Checked != nil && (err == nil || ctx.Err() == nil) {
 					o.Checked(c.ID(), err)
@@ -557,6 +559,10 @@ func AwaitConnections(ctx context.Context, conns *Connections, o StartCheckOptio
 				}
 				return err
 			}, o.log().With("connection", c.ID()), o.Await...)
+		}, func(p error) {
+			if p != nil {
+				err = p
+			}
 			switch {
 			case err == nil || bg.Err() != nil:
 			case c.Drain():
@@ -566,7 +572,7 @@ func AwaitConnections(ctx context.Context, conns *Connections, o StartCheckOptio
 					"connection", c.ID(), "error", err)
 			}
 			results <- outcome{c: c, err: err, final: true}
-		}()
+		})
 	}
 	passed, settled := map[string]bool{}, map[string]bool{}
 	need := len(conns.Targets())

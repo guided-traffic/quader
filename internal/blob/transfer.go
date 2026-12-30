@@ -14,6 +14,8 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
 	"github.com/guided-traffic/quader/internal/blob/object"
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/panics"
 )
 
 const (
@@ -34,7 +36,8 @@ func (s *Store) writeObjects(ctx context.Context, sp *Spooled) ([]copyWrite, err
 	return s.writeTo(ctx, sp, s.conns.Writable(), s.minCopies())
 }
 
-// writeTo writes sp to need of the candidates, in their order, falling over to the next on a transient failure.
+// writeTo writes sp to need of the candidates, in their order, falling over to the next on a transient failure. A write that panicked fails
+// the request with the internal error, and no other connection is tried for it (R-ARCH-028).
 func (s *Store) writeTo(ctx context.Context, sp *Spooled, cands []*Connection, need int) ([]copyWrite, error) {
 	if len(cands) < need {
 		s.metrics.uploadUnavailable(s.firstRejecting(), CodeCircuitOpen, sp.Size)
@@ -52,10 +55,13 @@ func (s *Store) writeTo(ctx context.Context, sp *Spooled, cands []*Connection, n
 		c := cands[next]
 		next++
 		inflight++
-		go func() {
-			w, err := s.putOn(wctx, c, sp)
-			results <- result{w: w, err: err}
-		}()
+		var r result
+		panics.Go(s.log, "the write of an upload to a connection", func() { r.w, r.err = s.putOn(wctx, c, sp) }, func(p error) {
+			if p != nil {
+				r = result{w: copyWrite{conn: c}, err: errs.Wrap(p, "blob.write")}
+			}
+			results <- r
+		})
 	}
 	for inflight < need && next < len(cands) {
 		start()
@@ -193,7 +199,7 @@ func PartSize(size, configured int64) int64 {
 // checksums are taken here, one after the other in their order, since one SHA-256 over the whole plaintext runs with them; it is compared
 // with the upload's before the last part goes out (Q-STOR-1380). The requests run in parallel. The completed object is confirmed with
 // HeadObject: its size, and on an encrypted connection the storage key its record names.
-func (s *Store) putMultipart(ctx context.Context, c *Connection, key string, sp *Spooled, sl *sealing) (err error) {
+func (s *Store) putMultipart(ctx context.Context, c *Connection, key string, sp *Spooled, sl *sealing) error {
 	objects := c.Objects()
 	algorithm := c.PayloadChecksum()
 	if algorithm == "none" {
@@ -214,15 +220,10 @@ func (s *Store) putMultipart(ctx context.Context, c *Connection, key string, sp 
 	if err != nil {
 		return err
 	}
+	done := false
 	defer func() {
-		if err == nil {
-			return
-		}
-		// The request context may be what failed: abort with one of our own.
-		actx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
-		defer cancel()
-		if aerr := objects.AbortMultipart(actx, key, id); aerr != nil {
-			s.log.Warn("could not abort a multipart upload; the orphan sweep will", "connection", c.ID(), "key", key, "upload_id", id, "error", aerr)
+		if !done {
+			s.abortUpload(ctx, c, key, id)
 		}
 	}()
 
@@ -258,17 +259,22 @@ launch:
 			break launch
 		}
 		off := int64(i) * partSize
-		body, perr := preparePart(sp, off, min(partSize, sp.Size-off), algorithm, sl, i == n-1, read)
+		var body partBody
+		perr := panics.Try(s.log, "the preparation of a part", func() (err error) {
+			body, err = preparePart(sp, off, min(partSize, sp.Size-off), algorithm, sl, i == n-1, read)
+			return err
+		})
 		if perr != nil {
+			if p := (*panics.Error)(nil); errors.As(perr, &p) {
+				perr = errs.Wrap(perr, "blob.write")
+			}
 			fail(fmt.Errorf("connection %s: part %d: %w", c.ID(), i+1, perr))
 			<-s.parts
 			<-local
 			break launch
 		}
 		wg.Add(1)
-		go func(i int) {
-			defer wg.Done()
-			defer func() { <-s.parts; <-local }()
+		panics.Go(s.log, "the upload of a part", func() {
 			p, perr := objects.UploadPart(pctx, key, id, i+1, body.body, body.size, body.sum)
 			if perr != nil {
 				fail(perr)
@@ -276,7 +282,13 @@ launch:
 			}
 			p.Number, p.Size, p.Checksum = i+1, body.size, body.sum
 			parts[i] = p
-		}(i)
+		}, func(p error) {
+			defer wg.Done()
+			defer func() { <-s.parts; <-local }()
+			if p != nil {
+				fail(errs.Wrap(p, "blob.write"))
+			}
+		})
 	}
 	wg.Wait()
 	if firstErr != nil {
@@ -302,7 +314,21 @@ launch:
 		return fmt.Errorf("object %s on connection %s carries the record of storage key %q after the multipart upload, %s was written",
 			key, c.ID(), info.Metadata[blobcrypt.MetaKey], sl.keyID)
 	}
+	done = true
 	return nil
+}
+
+// abortTimeout bounds the abort of a multipart upload that failed.
+const abortTimeout = 30 * time.Second
+
+// abortUpload aborts a multipart upload that did not come to its end, by an error or a panic. ctx may be what failed: the abort has a time
+// of its own.
+func (s *Store) abortUpload(ctx context.Context, c *Connection, key, id string) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), abortTimeout)
+	defer cancel()
+	if err := c.Objects().AbortMultipart(ctx, key, id); err != nil {
+		s.log.Warn("could not abort a multipart upload; the orphan sweep will", "connection", c.ID(), "key", key, "upload_id", id, "error", err)
+	}
 }
 
 // partBody is a part, or the whole of a single request, ready to be sent: its bytes as stored, at their start, and their payload checksum.

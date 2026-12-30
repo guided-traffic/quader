@@ -114,7 +114,7 @@ func (r *runState) spotCheck(ctx context.Context) error {
 	if len(r.list.sample) == 0 {
 		return nil
 	}
-	g, _ := newGroup(ctx)
+	g, _ := newGroup(ctx, r.d.Log)
 	work := make(chan format.BlobEntry)
 	g.Go(func(ctx context.Context) error {
 		defer close(work)

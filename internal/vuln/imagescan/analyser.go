@@ -13,6 +13,9 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+
+	"github.com/guided-traffic/quader/internal/observability"
+	"github.com/guided-traffic/quader/internal/panics"
 )
 
 // writeWatch is how often a run's working directory is measured against Limits.WriteBytes.
@@ -209,15 +212,29 @@ func runTool(ctx context.Context, binary, scratch string, lim Limits, args []str
 		_ = cmd.Wait()
 		return nil, &ScanError{Code: CodeAnalyserFailed, Detail: "the analyser's file size limit could not be set: " + err.Error()}
 	}
-	var over atomic.Bool
-	stop := make(chan struct{})
-	if lim.WriteBytes > 0 {
-		go watchWrites(scratch, base+lim.WriteBytes, stop, func() { over.Store(true); _ = cmd.Cancel() })
+	var over, unwatched atomic.Bool
+	stop, watched := make(chan struct{}), make(chan struct{})
+	if lim.WriteBytes <= 0 {
+		close(watched)
+	} else {
+		panics.Go(observability.LoggerFrom(ctx), "the watch of an analyser's writes", func() {
+			watchWrites(scratch, base+lim.WriteBytes, stop, func() { over.Store(true); _ = cmd.Cancel() })
+		}, func(p error) {
+			defer close(watched)
+			if p != nil { // nothing measures its writes any more
+				unwatched.Store(true)
+				_ = cmd.Cancel()
+			}
+		})
 	}
 	err := cmd.Wait()
 	close(stop)
+	<-watched
 	if over.Load() {
 		return nil, &ScanError{Code: CodeAnalyserFailed, Detail: fmt.Sprintf("the analyser wrote more than %d bytes to its working directory", lim.WriteBytes)}
+	}
+	if unwatched.Load() {
+		return nil, &ScanError{Code: CodeAnalyserFailed, Detail: "the analyser was stopped: the watch of its working directory failed"}
 	}
 	if err != nil {
 		if ctx.Err() != nil {

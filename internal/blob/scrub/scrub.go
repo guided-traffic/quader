@@ -19,6 +19,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/object"
+	"github.com/guided-traffic/quader/internal/panics"
 )
 
 // DuePage is the number of due copies a connection's reader asks the ledger for at a time.
@@ -116,7 +117,7 @@ type Result struct {
 
 // Run reads the due copies of every connection of this replica, or of the one named, at once: one reader per connection, each
 // throttled to that connection's scrub_bytes_per_second, so a slow provider holds back no fast one. It ends when every reader
-// ended; the error is the first database error of a reader, the result is complete either way.
+// ended; the error is the first database error or panic of a reader, the result is complete either way.
 func (s *Scrubber) Run(ctx context.Context, o RunOptions) (Result, error) {
 	conns := s.o.Connections.List()
 	if o.Connection != "" {
@@ -131,10 +132,12 @@ func (s *Scrubber) Run(ctx context.Context, o RunOptions) (Result, error) {
 	var wg sync.WaitGroup
 	for i, c := range conns {
 		wg.Add(1)
-		go func(i int, c *blob.Connection) {
+		panics.Go(s.o.Log, "the scrub of a connection", func() { res.Connections[i] = s.connection(ctx, c, deadline, o.Draining) }, func(p error) {
 			defer wg.Done()
-			res.Connections[i] = s.connection(ctx, c, deadline, o.Draining)
-		}(i, c)
+			if p != nil {
+				res.Connections[i] = ConnectionResult{Connection: c.ID(), Ended: EndedError, Error: p.Error()}
+			}
+		})
 	}
 	wg.Wait()
 	var err error
@@ -200,7 +203,7 @@ func (s *Scrubber) connection(ctx context.Context, c *blob.Connection, deadline 
 				r.Ended = why
 				return r
 			}
-			if ended := s.copy(ctx, c, due, th, &r); ended != "" {
+			if ended := s.contained(c, due, &r, func() string { return s.copy(ctx, c, due, th, &r) }); ended != "" {
 				r.Ended = ended
 				return r
 			}
@@ -241,7 +244,9 @@ func (s *Scrubber) missing(ctx context.Context, c *blob.Connection, deadline tim
 			if why := s.stop(ctx, deadline, draining); why != "" {
 				return why
 			}
-			if ended := s.lookAgain(ctx, c, g, th, r); ended != "" {
+			var ended string
+			// a look that panics counts nothing, as one that got no answer (R-ARCH-028)
+			if err := panics.Contain(s.o.Log, "the look at a copy marked missing", func() { ended = s.lookAgain(ctx, c, g, th, r) }); err == nil && ended != "" {
 				return ended
 			}
 		}
@@ -274,6 +279,22 @@ func (s *Scrubber) lookAgain(ctx context.Context, c *blob.Connection, g Gone, th
 		s.o.Log.Warn("could not record the look at a copy marked missing", "connection", c.ID(), "sha256", g.Digest.Hex(), "error", lerr)
 	}
 	return ""
+}
+
+// contained runs the scrub of one due copy. One that panics counts as an error whatever it counted before, and the copy stays due
+// (R-ARCH-028).
+func (s *Scrubber) contained(c *blob.Connection, due Due, r *ConnectionResult, scrub func() string) (ended string) {
+	before := *r
+	if err := panics.Contain(s.o.Log, "the scrub of a copy", func() { ended = scrub() }); err != nil {
+		before.Bytes = r.Bytes
+		*r = before
+		r.Read++
+		r.Errors++
+		s.o.Metrics.copy(c.ID(), ResultError)
+		s.o.Log.Warn("the scrub could not read a copy; it stays due", "connection", c.ID(), "sha256", due.Digest.Hex(), "error", err)
+		return ""
+	}
+	return ended
 }
 
 // copy reads one due copy and records what it found. It returns why the reader ends, or "" to go on.

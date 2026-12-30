@@ -41,7 +41,7 @@ func (nopWriteCloser) Close() error { return nil }
 func (r *runState) exportAll(ctx context.Context) error {
 	tbls := r.snapInfo.Tables
 	next := make(chan backup.TableInfo)
-	g, _ := newGroup(ctx)
+	g, _ := newGroup(ctx, r.d.Log)
 	var mu sync.Mutex
 	files := make([]format.TableFile, 0, len(tbls))
 	workers := min(max(r.d.Cfg.Database.Parallel, 1), max(len(tbls), 1))

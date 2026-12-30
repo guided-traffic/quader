@@ -19,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
 	"github.com/guided-traffic/quader/internal/blob/object"
+	"github.com/guided-traffic/quader/internal/panics"
 )
 
 // Defaults of [Options].
@@ -313,7 +314,8 @@ type result struct {
 	unreachable bool   // every attempt found the store unreachable
 }
 
-// checkPage asks the stores about every present copy of a page with at most o.Concurrency checks at a time.
+// checkPage asks the stores about every present copy of a page with at most o.Concurrency checks at a time. A copy whose check panicked is
+// not checked (R-ARCH-028).
 func (st *state) checkPage(ctx context.Context, rows []Row) [][]result {
 	out := make([][]result, len(rows))
 	var wg sync.WaitGroup
@@ -333,11 +335,13 @@ func (st *state) checkPage(ctx context.Context, rows []Row) [][]result {
 				return out
 			}
 			wg.Add(1)
-			go func(i, j int, cs *connState, c Copy) {
+			panics.Go(st.o.Log, "the check of a copy", func() { out[i][j] = st.check(ctx, cs, row, c) }, func(p error) {
 				defer wg.Done()
 				defer func() { <-sem }()
-				out[i][j] = st.check(ctx, cs, row, c)
-			}(i, j, cs, c)
+				if p != nil {
+					out[i][j] = result{err: p}
+				}
+			})
 		}
 	}
 	wg.Wait()

@@ -33,6 +33,16 @@ func TestR_ARCH_028_APanicOffTheRequestsGoroutineIsContained(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+	t.Run("R-ARCH-028 Try returns the work's own error, and its panic as Contain does", func(t *testing.T) {
+		own := errors.New("the work's own")
+		if err := Try(nil, "a test's work", func() error { return own }); !errors.Is(err, own) {
+			t.Fatalf("err = %v, want the work's own", err)
+		}
+		var pe *Error
+		if err := Try(nil, "a test's work", func() error { panic("boom") }); !errors.As(err, &pe) {
+			t.Fatalf("err = %v, want the contained panic", err)
+		}
+	})
 	t.Run("R-ARCH-028 Go hands the panic to then after the work's own defers ran, and an abort of a handler is contained too", func(t *testing.T) {
 		var deferred atomic.Bool
 		got := make(chan error, 1)

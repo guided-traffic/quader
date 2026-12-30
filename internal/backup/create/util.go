@@ -5,11 +5,13 @@ import (
 	crand "crypto/rand"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"sync"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/backup"
+	"github.com/guided-traffic/quader/internal/panics"
 )
 
 func actor() audit.Actor { return audit.Actor{Kind: "system", Name: "backup"} }
@@ -42,8 +44,10 @@ func newRunID(at time.Time) (string, error) {
 // classify gives an error from a dependency the exit code of R-BAK-013 (backup.Classify).
 func classify(err error) error { return backup.Classify(err) }
 
-// group runs functions and cancels the rest when one fails; Wait returns the first error.
+// group runs functions and cancels the rest when one fails; Wait returns the first error. A function that panics fails with the
+// contained panic (R-ARCH-028).
 type group struct {
+	log    *slog.Logger
 	cancel context.CancelCauseFunc
 	wg     sync.WaitGroup
 	once   sync.Once
@@ -51,23 +55,31 @@ type group struct {
 	ctx    context.Context
 }
 
-func newGroup(ctx context.Context) (*group, context.Context) {
+func newGroup(ctx context.Context, log *slog.Logger) (*group, context.Context) {
 	ctx, cancel := context.WithCancelCause(ctx)
-	return &group{cancel: cancel, ctx: ctx}, ctx
+	return &group{log: log, cancel: cancel, ctx: ctx}, ctx
 }
 
 func (g *group) Go(f func(context.Context) error) {
 	g.wg.Add(1)
-	go func() {
-		defer g.wg.Done()
+	panics.Go(g.log, "a worker of a backup", func() {
 		if err := f(g.ctx); err != nil {
-			g.once.Do(func() { g.err = err; g.cancel(err) })
+			g.fail(err)
 		}
-	}()
+	}, func(err error) {
+		if err != nil {
+			g.fail(err)
+		}
+		g.wg.Done()
+	})
 }
+
+// fail ends the group with err unless it has failed before.
+func (g *group) fail(err error) { g.once.Do(func() { g.err = err; g.cancel(err) }) }
 
 func (g *group) Wait() error {
 	g.wg.Wait()
+	g.once.Do(func() {}) // a fail from outside the group's functions is seen whole or comes too late
 	g.cancel(nil)
 	return g.err
 }

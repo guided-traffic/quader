@@ -9,6 +9,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/panics"
 )
 
 // Keys returns the stored key set status without contacting the issuer (R-CI-002): the key IDs, types and
@@ -102,7 +103,18 @@ func (s *Service) RefreshDue(ctx context.Context) (int, error) {
 	if err != nil {
 		return 0, fmt.Errorf("ci-keys-refresh: %w", err)
 	}
+	n, err := s.refreshAll(ctx, due)
+	if err != nil {
+		return n, fmt.Errorf("ci-keys-refresh: %w", err)
+	}
+	return n, ctx.Err()
+}
+
+// refreshAll fetches the key sets of the due issuers, dueConcurrency at a time, and returns the number stored. A refresh that panicked is
+// recorded as a failed fetch of its issuer (R-ARCH-028); when that record panics as well, no row says so, and it is the run's error.
+func (s *Service) refreshAll(ctx context.Context, due []q.CiKeysDueRow) (int, error) {
 	var refreshed atomic.Int64
+	var lost atomic.Pointer[error]
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, dueConcurrency)
 	for _, d := range due {
@@ -111,24 +123,32 @@ func (s *Service) RefreshDue(ctx context.Context) (int, error) {
 		}
 		sem <- struct{}{}
 		wg.Add(1)
-		go func() {
-			defer func() { <-sem; wg.Done() }()
-			is, err := s.byName(ctx, d.Name)
-			if err != nil || !is.Enabled {
+		is, actor := Issuer{ID: d.ID, Name: d.Name}, systemActor("ci-keys-refresh")
+		panics.Go(s.o.Log, "the refresh of a CI issuer's keys", func() {
+			read, err := s.byName(ctx, d.Name)
+			if err != nil || !read.Enabled {
 				return
 			}
+			is = read
 			fctx, cancel := context.WithTimeout(ctx, 3*s.o.Config.SigningKeys.FetchTimeout)
 			defer cancel()
-			if err := s.refresh(fctx, is, TriggerScheduled, systemActor("ci-keys-refresh")); err != nil {
+			if err := s.refresh(fctx, is, TriggerScheduled, actor); err != nil {
 				s.o.Log.Warn("a CI signing key refresh failed", "issuer", is.Name, "error", err)
 				return
 			}
 			refreshed.Add(1)
-		}()
+		}, func(p error) {
+			defer func() { <-sem; wg.Done() }()
+			if p != nil {
+				if err := panics.Contain(s.o.Log, "the record of a CI issuer's failed refresh", func() { s.recordFailure(ctx, is, p, TriggerScheduled, actor) }); err != nil {
+					lost.CompareAndSwap(nil, &err)
+				}
+			}
+		})
 	}
 	wg.Wait()
-	if err := ctx.Err(); err != nil {
-		return int(refreshed.Load()), err
+	if err := lost.Load(); err != nil {
+		return int(refreshed.Load()), *err
 	}
 	return int(refreshed.Load()), nil
 }

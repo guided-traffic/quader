@@ -75,6 +75,10 @@ func ruleRejection(err error) *rejection {
 	return &rejection{reason: clean(strings.TrimPrefix(err.Error(), osv.ErrRejected.Error()+": "), 200), validation: true}
 }
 
+// panicRejection is the rejection of a record whose read panicked, logged by internal/panics with its stack: it counts as one that fails a
+// rule (R-ARCH-028).
+func panicRejection(err error) *rejection { return &rejection{reason: err.Error(), validation: true} }
+
 // rejectLog logs the rejections of one run of one ecosystem: the first maxRejectLines one by one, then one line that counts the
 // rest (Q-VULN-119). The count includes the rejections that were counted without a line of their own.
 type rejectLog struct {

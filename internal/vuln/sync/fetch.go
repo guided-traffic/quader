@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/outbound"
+	"github.com/guided-traffic/quader/internal/panics"
 	"github.com/guided-traffic/quader/internal/vuln/match"
 	"github.com/guided-traffic/quader/internal/vuln/osv"
 )
@@ -383,9 +384,18 @@ func parseContentRange(v string) (start, end, total int64, ok bool) {
 // is read on as a stream and decoded here ([Service.fetchLarge]); large is then true and size the length the response declared,
 // 0 when it declared none. The body is counted
 // in gate while it waits for the decoder: before it is read when the response declares its length, after it when it does not.
-// The caller releases f.held once it has decoded the body.
-func (s *Service) fetchRecord(ctx context.Context, ecosystem string, ad match.Adapter, id string, gate *byteGate) (f fetched) {
-	f.id = id
+// The caller releases f.held once it has decoded the body. A panic is the record's rejection, with nothing held (R-ARCH-028).
+func (s *Service) fetchRecord(ctx context.Context, ecosystem string, ad match.Adapter, id string, gate *byteGate) fetched {
+	f := fetched{id: id}
+	if err := panics.Contain(s.log, "the fetch of an advisory", func() { s.readFetched(ctx, ecosystem, ad, gate, &f) }); err != nil {
+		gate.release(f.held)
+		return fetched{id: id, found: true, why: panicRejection(err)}
+	}
+	return f
+}
+
+// readFetched is the request and the read of [Service.fetchRecord], for the record f names.
+func (s *Service) readFetched(ctx context.Context, ecosystem string, ad match.Adapter, gate *byteGate, f *fetched) {
 	// The timeout of a record covers its request and the read of its body, not the wait at the gate: that wait is for the decoder,
 	// which is the run's own, and it ends with the run's context.
 	pctx, cancel := context.WithCancel(ctx)
@@ -397,30 +407,30 @@ func (s *Service) fetchRecord(ctx context.Context, ecosystem string, ad match.Ad
 		cancel()
 	})
 	defer timer.Stop()
-	fail := func(err error) fetched {
+	fail := func(err error) {
 		if timedOut.Load() && ctx.Err() == nil {
 			f.err = problemf(errs.CodeUpstreamTimeout, "the source did not answer in time", nil)
 		} else {
 			f.err = s.transportError(pctx, err)
 		}
-		return f
 	}
-	resp, err := s.get(pctx, s.osvURL(ecosystem, id+".json"), "Accept", "application/json")
+	resp, err := s.get(pctx, s.osvURL(ecosystem, f.id+".json"), "Accept", "application/json")
 	if err != nil {
 		if timedOut.Load() && ctx.Err() == nil {
-			return fail(err)
+			fail(err)
+			return
 		}
 		f.err = err
-		return f
+		return
 	}
 	defer resp.Body.Close()
 	switch resp.StatusCode {
 	case http.StatusOK:
 	case http.StatusNotFound:
-		return f
+		return
 	default:
 		f.err = unexpected("the record", resp.StatusCode)
-		return f
+		return
 	}
 	limit := int64(s.o.Config.Sources.OSV.MaxRecordSize)
 	if declared := min(max(resp.ContentLength, 0), limit+1); declared > 0 {
@@ -428,7 +438,7 @@ func (s *Service) fetchRecord(ctx context.Context, ecosystem string, ad match.Ad
 		spent := time.Since(begin)
 		if err := gate.acquire(ctx, declared); err != nil {
 			f.err = s.transportError(ctx, err)
-			return f
+			return
 		}
 		f.held = declared
 		// The body read gets what is left of the timeout, so that the request and the read together take one timeout.
@@ -438,7 +448,8 @@ func (s *Service) fetchRecord(ctx context.Context, ecosystem string, ad match.Ad
 	if err != nil {
 		gate.release(f.held)
 		f.held = 0
-		return fail(err)
+		fail(err)
+		return
 	}
 	if extra := int64(len(b)) - f.held; extra > 0 {
 		gate.add(extra)
@@ -451,12 +462,11 @@ func (s *Service) fetchRecord(ctx context.Context, ecosystem string, ad match.Ad
 		if f.rec, f.why, err = s.fetchLarge(ctx, gate.large, timer, io.MultiReader(bytes.NewReader(b), resp.Body), ecosystem, ad, f.size); err != nil {
 			gate.release(f.held)
 			f.held = 0
-			return fail(err)
+			fail(err)
 		}
-		return f
+		return
 	}
 	f.body = b
-	return f
 }
 
 // fetchLarge reads a body above max_record_size as a stream, one of the batch at a time; timer gets the whole timeout of a record for the

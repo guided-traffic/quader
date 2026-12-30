@@ -8,10 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"time"
 
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
 	"github.com/guided-traffic/quader/internal/blob/object"
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/panics"
 )
 
 // The writer of an encrypted connection (R-STOR-080) and the commit of an upload session's staging object on one (R-STOR-081).
@@ -203,9 +204,6 @@ func confirmSealed(ctx context.Context, c *Connection, name string, stored int64
 	return nil
 }
 
-// abortTimeout bounds the abort of a multipart upload that failed, which runs with a context of its own.
-const abortTimeout = 30 * time.Second
-
 // errStreamEnded unblocks the writer of a verification that ended early.
 var errStreamEnded = errors.New("the verification of the staging object ended")
 
@@ -214,7 +212,7 @@ var errStreamEnded = errors.New("the verification of the staging object ended")
 // sent with it as its payload checksum, while one reader authenticates every segment, the final segment and the SHA-256 of the
 // plaintext under the session's data key. A difference fails the finalize with 503 and leaves the session assembled for the client's
 // retry; nothing of it completes the upload.
-func (s *Store) streamStaged(ctx context.Context, c *Connection, sp *Spooled, name string, stored int64, md object.Metadata) (err error) {
+func (s *Store) streamStaged(ctx context.Context, c *Connection, sp *Spooled, name string, stored int64, md object.Metadata) error {
 	layout := sp.sealed.parts
 	var sum int64
 	for _, p := range layout {
@@ -227,6 +225,9 @@ func (s *Store) streamStaged(ctx context.Context, c *Connection, sp *Spooled, na
 		return fmt.Errorf("the parts of the staging object %s on connection %s hold %d bytes, the blob is stored in %d", sp.staged, c.ID(), sum, stored)
 	}
 	mismatch := func(cause error) error {
+		if p := (*panics.Error)(nil); errors.As(cause, &p) {
+			return errs.Wrap(cause, "blob.finalize") // Quader's own defect says nothing about the staging object
+		}
 		return storeUnavailable(fmt.Errorf("the staging object of the session on connection %s is not the blob: %w", c.ID(), cause))
 	}
 	objects, alg := c.Objects(), payloadAlgorithm(c)
@@ -234,26 +235,20 @@ func (s *Store) streamStaged(ctx context.Context, c *Connection, sp *Spooled, na
 	if err != nil {
 		return mapStoreErr(err)
 	}
+	done := false
 	defer func() {
-		if err == nil {
-			return
-		}
-		actx, cancel := context.WithTimeout(context.WithoutCancel(ctx), abortTimeout)
-		defer cancel()
-		if aerr := objects.AbortMultipart(actx, name, id); aerr != nil {
-			s.log.Warn("could not abort a multipart upload; the orphan sweep will", "connection", c.ID(), "key", name, "upload_id", id, "error", aerr)
+		if !done {
+			s.abortUpload(ctx, c, name, id)
 		}
 	}()
 	pr, pw := io.Pipe()
-	verdict := make(chan error, 1)
-	go func() {
-		r, verr := blobcrypt.NewReader(pr, blobcrypt.DataKey{Key: sp.sealed.key, Digest: sp.SHA256, Size: sp.Size}, true)
+	verdict := s.verifyStream(pr, func(stream io.Reader) error {
+		r, verr := blobcrypt.NewReader(stream, blobcrypt.DataKey{Key: sp.sealed.key, Digest: sp.SHA256, Size: sp.Size}, true)
 		if verr == nil {
 			_, verr = io.Copy(io.Discard, r)
 		}
-		pr.CloseWithError(errStreamEnded)
-		verdict <- verr
-	}()
+		return verr
+	})
 	waited := false
 	wait := func() error {
 		if waited {
@@ -303,7 +298,25 @@ func (s *Store) streamStaged(ctx context.Context, c *Connection, sp *Spooled, na
 	if err := objects.CompleteMultipart(ctx, name, id, parts); err != nil {
 		return mapStoreErr(err)
 	}
-	return confirmSealed(ctx, c, name, stored, md)
+	err = confirmSealed(ctx, c, name, stored, md)
+	done = err == nil
+	return err
+}
+
+// verifyStream runs verify over the stream on a goroutine of its own and answers its verdict once, after it closed the stream, so that its
+// writer never waits for a reader that ended. A panic of verify is both the verdict and what the writer gets (R-ARCH-028).
+func (s *Store) verifyStream(pr *io.PipeReader, verify func(io.Reader) error) <-chan error {
+	verdict := make(chan error, 1)
+	var err error
+	panics.Go(s.log, "the verification of a staging object", func() { err = verify(pr) }, func(p error) {
+		end := errStreamEnded
+		if p != nil {
+			err, end = p, p
+		}
+		pr.CloseWithError(end)
+		verdict <- err
+	})
+	return verdict
 }
 
 // readRange fills b with the bytes of key from off on, with one ranged GetObject.

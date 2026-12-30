@@ -21,6 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/panics"
 	"github.com/guided-traffic/quader/internal/signing"
 	"github.com/guided-traffic/quader/internal/signing/store"
 )
@@ -325,7 +326,8 @@ func (j *Job) work(ctx context.Context, cur Session, res *result) (more bool, du
 	}
 }
 
-// batch runs the operations of one batch, signing.concurrency at a time; stop is true when the identity changed.
+// batch runs the operations of one batch, signing.concurrency at a time; stop is true when the identity changed. A panic of an operation
+// spends an attempt of its row (R-ARCH-028).
 func (j *Job) batch(ctx context.Context, cur Session, batch []store.Work, res *result) (bool, error) {
 	var (
 		mu       sync.Mutex
@@ -343,10 +345,14 @@ func (j *Job) batch(ctx context.Context, cur Session, batch []store.Work, res *r
 		}
 		slots <- struct{}{}
 		wg.Add(1)
-		go func(w store.Work) {
+		var signed bool
+		var err error
+		panics.Go(j.o.Log, "a signing operation", func() { signed, err = j.operate(ctx, cur, w) }, func(p error) {
 			defer wg.Done()
 			defer func() { <-slots }()
-			signed, err := j.operate(ctx, cur, w)
+			if p != nil {
+				err = panics.Try(j.o.Log, "the record of a signing operation", func() error { return j.spend(ctx, w, p) })
+			}
 			mu.Lock()
 			defer mu.Unlock()
 			switch {
@@ -359,7 +365,7 @@ func (j *Job) batch(ctx context.Context, cur Session, batch []store.Work, res *r
 			case err == nil:
 			default:
 			}
-		}(w)
+		})
 	}
 	wg.Wait()
 	return stop, firstErr

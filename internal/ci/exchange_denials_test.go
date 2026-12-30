@@ -41,7 +41,7 @@ func TestR_CI_021_DenialsAreAggregatedPerAddressReasonAndMinute(t *testing.T) {
 
 	t.Run("R-CI-021 the first denial of an address and reason is written at once, the others of the minute as one event with their count", func(t *testing.T) {
 		rec, clk := &recorder{}, &clock{t: start}
-		d := newDenials(rec, clk.now)
+		d := newDenials(rec, nil, clk.now)
 		defer d.stop()
 		for range 5 {
 			d.record(ctx, "gitlab-main", reason.SignatureInvalid, denial("192.0.2.1", reason.SignatureInvalid))
@@ -73,7 +73,7 @@ func TestR_CI_021_DenialsAreAggregatedPerAddressReasonAndMinute(t *testing.T) {
 
 	t.Run("R-CI-021 the counts left at shutdown are written by the flush, and a later denial at once", func(t *testing.T) {
 		rec, clk := &recorder{}, &clock{t: start}
-		d := newDenials(rec, clk.now)
+		d := newDenials(rec, nil, clk.now)
 		for range 3 {
 			d.record(ctx, "", reason.RateLimited, denial("192.0.2.3", reason.RateLimited))
 		}
@@ -90,7 +90,7 @@ func TestR_CI_021_DenialsAreAggregatedPerAddressReasonAndMinute(t *testing.T) {
 
 	t.Run("R-ARCH-032 the buffer is bounded: addresses beyond it are counted under the reason alone", func(t *testing.T) {
 		rec, clk := &recorder{}, &clock{t: start}
-		d := newDenials(rec, clk.now)
+		d := newDenials(rec, nil, clk.now)
 		defer d.stop()
 		for i := range maxDenialKeys + 50 {
 			d.record(ctx, "", reason.SubjectTokenMalformed, denial(fmt.Sprintf("2001:db8::%x", i), reason.SubjectTokenMalformed))

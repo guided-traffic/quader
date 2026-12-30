@@ -528,7 +528,8 @@ Caching and refresh (Q-CI-12):
   ([architecture.md](architecture.md) R-ARCH-022, with the address rules of
   [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-038). `last_error`, the key-status
   API and the `ci.keys.refresh_failed` event record the failure class, the HTTP status and the
-  URL's host, never bytes of a response body. A discovery document that points `jwks_uri` at an
+  URL's host, never bytes of a response body. A defect of Quader's own has the class `internal_error` and
+  names no host ([architecture.md](architecture.md) R-ARCH-028). A discovery document that points `jwks_uri` at an
   internal service therefore cannot read that service's answer back through Quader.
 
 **Data model**

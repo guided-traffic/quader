@@ -182,6 +182,13 @@ func (g *Guard) settle(probe bool, err error) (changed, open bool) {
 	return changed, g.open
 }
 
+// endProbe ends a probe whose call panicked: it says nothing about the store, so the circuit stays open and the next call is the probe.
+func (g *Guard) endProbe() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.probing = false
+}
+
 // countsAgainstCircuit is whether a failed call is evidence that the store is unavailable to this replica: a transient
 // failure, or an answer that rejects the credential (R-HA-007).
 func countsAgainstCircuit(err error) bool {
@@ -233,7 +240,14 @@ func (g *Guard) call(op string, f func() error) error {
 		return err
 	}
 	start := g.now()
+	returned := false
+	defer func() {
+		if !returned && probe {
+			g.endProbe()
+		}
+	}()
 	err = f()
+	returned = true
 	if changed, open := g.settle(probe, err); changed && g.onChange != nil {
 		var cause error
 		if open {

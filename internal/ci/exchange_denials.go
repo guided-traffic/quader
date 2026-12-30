@@ -3,11 +3,13 @@ package ci
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"sync"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/principal"
+	"github.com/guided-traffic/quader/internal/panics"
 )
 
 // The per-replica aggregation of the denial events (R-CI-021): the first denial of a client address and reason
@@ -43,6 +45,7 @@ type denialEntry struct {
 // denials is the aggregation buffer of one replica.
 type denials struct {
 	rec audit.Recorder
+	log *slog.Logger
 	now func() time.Time
 
 	mu      sync.Mutex
@@ -51,8 +54,8 @@ type denials struct {
 	stopped bool
 }
 
-func newDenials(rec audit.Recorder, now func() time.Time) *denials {
-	return &denials{rec: rec, now: now, entries: map[denialKey]*denialEntry{}}
+func newDenials(rec audit.Recorder, log *slog.Logger, now func() time.Time) *denials {
+	return &denials{rec: rec, log: log, now: now, entries: map[denialKey]*denialEntry{}}
 }
 
 // record counts a denial and writes ev when it is the first of its address and reason in the current minute.
@@ -97,15 +100,24 @@ func (d *denials) armLocked(after time.Duration) {
 	if d.timer != nil || d.stopped {
 		return
 	}
-	d.timer = time.AfterFunc(max(after, time.Millisecond), d.tick)
+	d.timer = time.AfterFunc(max(after, time.Millisecond), func() {
+		_ = panics.Contain(d.log, "the end of a minute of refused token exchanges", d.tick)
+	})
 }
 
-// tick ends the windows that are over: one summary per entry with a count, and the entries go.
+// tick writes the summaries of the windows that are over. A panic in one costs that summary alone (R-ARCH-028).
 func (d *denials) tick() {
+	for _, ev := range d.over() {
+		_ = panics.Contain(d.log, "the summary of refused token exchanges", func() { d.rec.Record(context.Background(), ev) })
+	}
+}
+
+// over ends the windows that are over: one summary per entry with a count, and the entries go.
+func (d *denials) over() (out []audit.Event) {
 	now := d.now()
 	window := now.Truncate(time.Minute)
-	var out []audit.Event
 	d.mu.Lock()
+	defer d.mu.Unlock()
 	d.timer = nil
 	for k, e := range d.entries {
 		if e.window.Before(window) {
@@ -118,10 +130,7 @@ func (d *denials) tick() {
 	if len(d.entries) > 0 {
 		d.armLocked(window.Add(time.Minute).Sub(now))
 	}
-	d.mu.Unlock()
-	for _, ev := range out {
-		d.rec.Record(context.Background(), ev)
-	}
+	return out
 }
 
 // stop writes every count that is left and ends the timer (the flush of R-ARCH-024 step 6); later denials are written

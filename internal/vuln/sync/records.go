@@ -6,6 +6,7 @@ import (
 	"errors"
 	stdsync "sync"
 
+	"github.com/guided-traffic/quader/internal/panics"
 	"github.com/guided-traffic/quader/internal/vuln/match"
 	"github.com/guided-traffic/quader/internal/vuln/osv"
 	"github.com/guided-traffic/quader/internal/vuln/store"
@@ -18,12 +19,13 @@ type fetched struct {
 	id    string
 	body  []byte
 	found bool
-	// large says that the body is above max_record_size: rec is the record read as a stream, or why its rejection, and size the length
-	// the response declared, 0 when it declared none.
+	// large says that the body is above max_record_size: rec is the record read as a stream, and size the length the response declared, 0
+	// when it declared none.
 	large bool
 	rec   *osv.Record
-	why   *rejection
-	size  int64
+	// why is the rejection of a record that was rejected where it was read.
+	why  *rejection
+	size int64
 	// held is what the byte gate counts for the body until it is decoded.
 	held int64
 	err  error
@@ -135,16 +137,7 @@ func (s *Service) fetchApply(ctx context.Context, eco string, ad match.Adapter, 
 		case !f.found:
 			skipped++
 		default:
-			rec, why := f.rec, f.why
-			if !f.large {
-				var derr error
-				rec, derr = osv.Decode(f.body, eco, ad)
-				why = fetchedRejection(rec, derr, f.id)
-			} else if why == nil {
-				if why = fetchedRejection(rec, nil, f.id); why != nil {
-					why = streamRejection(f.size, limit, errors.New(why.reason))
-				}
-			}
+			rec, why := s.decoded(f, eco, ad)
 			stream.gate.release(f.held)
 			if why != nil {
 				rejected++
@@ -177,6 +170,27 @@ func (s *Service) fetchApply(ctx context.Context, eco string, ad match.Adapter, 
 	return written, skipped, rejected, nil
 }
 
+// decoded is a fetched record, decoded when its body is not yet, or its rejection; a panic of the decoding is one (R-ARCH-028).
+func (s *Service) decoded(f fetched, eco string, ad match.Adapter) (rec *osv.Record, why *rejection) {
+	switch {
+	case f.why != nil:
+		return nil, f.why
+	case f.large:
+		if why := fetchedRejection(f.rec, nil, f.id); why != nil {
+			return nil, streamRejection(f.size, int64(s.o.Config.Sources.OSV.MaxRecordSize), errors.New(why.reason))
+		}
+		return f.rec, nil
+	}
+	if p := panics.Contain(s.log, "the decoding of an advisory", func() {
+		var err error
+		rec, err = osv.Decode(f.body, eco, ad)
+		why = fetchedRejection(rec, err, f.id)
+	}); p != nil {
+		return nil, panicRejection(p)
+	}
+	return rec, why
+}
+
 // recordStream is the records of a batch as they arrive, and the gate that counts their bodies.
 type recordStream struct {
 	ch   <-chan fetched
@@ -184,16 +198,24 @@ type recordStream struct {
 }
 
 // fetchStream requests the records of ids, FetchParallel at a time, and sends each outcome as it arrives. The channel is closed
-// when every request has ended or ctx has.
+// when every request has ended or ctx has. A panic outside a record's own fetch is the stream's error (R-ARCH-028).
 func (s *Service) fetchStream(ctx context.Context, eco string, ad match.Adapter, ids []string, gateBytes int64) *recordStream {
 	out := make(chan fetched)
 	gate := newByteGate(gateBytes)
 	next := make(chan string)
+	broken := func(p error) {
+		if p == nil {
+			return
+		}
+		select {
+		case out <- fetched{err: p}:
+		case <-ctx.Done():
+		}
+	}
 	var wg stdsync.WaitGroup
 	for range min(FetchParallel, len(ids)) {
 		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		panics.Go(s.log, "the fetch of a batch of advisories", func() {
 			for id := range next {
 				f := s.fetchRecord(ctx, eco, ad, id, gate)
 				select {
@@ -203,10 +225,12 @@ func (s *Service) fetchStream(ctx context.Context, eco string, ad match.Adapter,
 					return
 				}
 			}
-		}()
+		}, func(p error) {
+			defer wg.Done()
+			broken(p)
+		})
 	}
-	go func() {
-		defer close(next)
+	panics.Go(s.log, "the feeder of a batch of advisories", func() {
 		for _, id := range ids {
 			select {
 			case next <- id:
@@ -214,11 +238,11 @@ func (s *Service) fetchStream(ctx context.Context, eco string, ad match.Adapter,
 				return
 			}
 		}
-	}()
-	go func() {
-		wg.Wait()
-		close(out)
-	}()
+	}, func(p error) {
+		defer close(next) // the workers end after it, and out is closed after them
+		broken(p)
+	})
+	panics.Go(s.log, "the end of a batch of advisories", wg.Wait, func(error) { close(out) })
 	return &recordStream{ch: out, gate: gate}
 }
 

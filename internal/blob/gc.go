@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/panics"
 )
 
 // GCMode selects the candidates of a run (R-STOR-025).
@@ -877,10 +878,13 @@ func (c *Collector) removeCopies(ctx context.Context, copies []claimedCopy, res 
 			continue
 		}
 		wg.Add(1)
-		go func(conn *Connection, group []claimedCopy) {
+		var out deleted
+		panics.Go(c.log, "the deletes of a connection", func() { out = c.deleteOn(ctx, conn, group) }, func(p error) {
 			defer wg.Done()
-			out := c.deleteOn(ctx, conn, group)
 			stop := out.stop
+			if p != nil {
+				stop = p // what it sent has no known outcome: the rows stay
+			}
 			if errors.Is(stop, object.ErrCircuitOpen) && ctx.Err() == nil && c.releasable(conn) {
 				// the circuit opened before these were sent: no request for them can arrive late
 				for _, g := range out.unsent {
@@ -896,7 +900,7 @@ func (c *Collector) removeCopies(ctx context.Context, copies []claimedCopy, res 
 			if stop != nil && firstErr == nil {
 				firstErr = stop
 			}
-		}(conn, group)
+		})
 	}
 	wg.Wait()
 	if firstErr == nil {
@@ -962,9 +966,12 @@ func (c *Collector) deleteOn(ctx context.Context, conn *Connection, group []clai
 		}
 		sem <- struct{}{}
 		wg.Add(1)
-		go func(cp claimedCopy, g copyGone) {
+		var derr error
+		panics.Go(c.log, "the delete of a copy", func() { derr = conn.Objects().Delete(ctx, cp.key) }, func(p error) {
 			defer func() { <-sem; wg.Done() }()
-			derr := conn.Objects().Delete(ctx, cp.key)
+			if p != nil {
+				derr = p
+			}
 			mu.Lock()
 			defer mu.Unlock()
 			switch {
@@ -987,7 +994,7 @@ func (c *Collector) deleteOn(ctx context.Context, conn *Connection, group []clai
 				out.unknown++
 				c.log.Warn("delete failed", "connection", conn.ID(), "key", cp.key, "sha256", cp.d.Hex(), "error", derr)
 			}
-		}(cp, g)
+		})
 	}
 	wg.Wait()
 	return out

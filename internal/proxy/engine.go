@@ -301,7 +301,7 @@ func newEngine(o Options, readOnly bool) (*Engine, error) {
 	}
 	e.slots.now = o.Now
 	e.slots.callerPercent = o.Config.MaxCallerFetchPercent
-	e.after = func(d time.Duration, f func()) func() bool { return time.AfterFunc(d, f).Stop }
+	e.after = e.timer
 	e.pause = pause
 	e.slots.share = o.BackgroundShare
 	e.readOnly = readOnly

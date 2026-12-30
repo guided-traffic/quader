@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"runtime/debug"
 	"sort"
 	"strings"
 	"sync"
@@ -22,6 +23,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/observability"
+	"github.com/guided-traffic/quader/internal/panics"
 	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
@@ -487,7 +489,13 @@ func (w *Worker) start(j Job, claimSent time.Time) {
 	w.runs.add()
 	w.m.claimed.WithLabelValues(j.Kind).Inc()
 	w.m.running.WithLabelValues(j.Kind).Inc()
-	go w.execute(ctx, rj)
+	panics.Go(w.log, "the run of a job", func() { w.execute(ctx, rj) }, func(error) {
+		// After a panic beside the handler the job's end is not written: its lease expires and the reaper returns it (R-ARCH-016).
+		w.forget(rj)
+		w.m.running.WithLabelValues(j.Kind).Dec()
+		w.kick() // a freed slot may take the next queued job at once
+		w.runs.done()
+	})
 }
 
 // register books a claimed job as running and returns its context. After Quiesce the context is cancelled at once (F-124): the
@@ -516,7 +524,6 @@ func (w *Worker) setResult(rj *runningJob, result string) {
 // execute runs one attempt and settles the job.
 func (w *Worker) execute(ctx context.Context, rj *runningJob) {
 	j := rj.job
-	defer w.runs.done()
 	started := time.Now()
 	spec, _ := w.o.Registry.Kind(j.Kind)
 	if spec.Timeout > 0 {
@@ -532,6 +539,8 @@ func (w *Worker) execute(ctx context.Context, rj *runningJob) {
 	call := func(ctx context.Context) (err error) {
 		defer func() {
 			if r := recover(); r != nil {
+				w.log.Error("panic in a job's handler", "job", j.ID, "kind", j.Kind, "attempt", j.Attempt, "trace_id", rj.trace,
+					"panic", fmt.Sprint(r), "stack", string(debug.Stack()))
 				err = fmt.Errorf("handler panicked: %v", r)
 			}
 		}()
@@ -552,10 +561,6 @@ func (w *Worker) execute(ctx context.Context, rj *runningJob) {
 		cause = ErrReleased
 	}
 	w.settle(rj, err, cause, time.Since(started))
-
-	w.forget(rj)
-	w.m.running.WithLabelValues(j.Kind).Dec()
-	w.kick() // a freed slot may take the next queued job at once
 }
 
 // awaitEnqueuers waits, before the handler of a job with a dedup key reads anything, for the enqueues that shared the job's row

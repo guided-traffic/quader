@@ -9579,5 +9579,8 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Integration, `cleanup` | two subtests of `TestR_STOR_040_DeleteRulesTimesAndTheGate`: a run's end waits for the held gate and holds no run's row meanwhile; a run's end and the disable-all do not wait for each other | 0.05 s and 0.08 s | three rules and three runs, rows only | `integration` under 0.2 s |
+| Unit, 15 packages of the worker's jobs and what requests share with them (`internal/vuln`, `internal/signatures`, `internal/signing`, `internal/blob`, `internal/ci`, `internal/backup`, `internal/jobs`) | 33 tests `TestR_ARCH_028_*`: a panic in one item's work is that item's failure, the others finish, the slot is given back | 0.4 s together, of which 0.2 s wait for a copy's first progress report and 0.05 s for a timer | the packages' own fakes; objects of bytes to 1 KiB, one archive of 200 entries of bytes, 500 list entries in memory | the unit job under 1 s |
+| Unit, `internal/proxy` | one test: a panic in a timer of the engine is logged and ends that look alone | under 0.01 s | none | nothing measurable |
+| Unit, `internal/panics` and `internal/archtest` | a case for `Try`; the parse of seven more trees and cases for a `WaitGroup`'s `Go` and for the callbacks of timers and contexts | under 0.5 s | source files | the unit job under 0.5 s |
 
 No client and no end-to-end case. With 25 formats nothing grows: no format is named.

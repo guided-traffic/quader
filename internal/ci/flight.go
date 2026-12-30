@@ -1,6 +1,9 @@
 package ci
 
-import "sync"
+import (
+	"errors"
+	"sync"
+)
 
 // flight collapses concurrent calls with one key into one execution inside the process (the
 // single-flight of R-CI-003: the re-read of a key row and the on-demand fetch of one issuer are each
@@ -16,6 +19,9 @@ type flightCall[T any] struct {
 	val  T
 	err  error
 }
+
+// errPanicked is what the callers that joined a call get when it panics; the panic goes on to the caller that runs it (R-ARCH-028).
+var errPanicked = errors.New("ci: the shared call panicked")
 
 // do runs fn once for the callers of key that overlap; shared reports whether this caller joined a call
 // another caller ran.
@@ -39,6 +45,7 @@ func (f *flight[T]) do(key string, fn func() (T, error)) (val T, shared bool, er
 		f.mu.Unlock()
 		close(c.done)
 	}()
+	c.err = errPanicked
 	c.val, c.err = fn()
 	return c.val, false, c.err
 }

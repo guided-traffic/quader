@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/backup"
 	"github.com/guided-traffic/quader/internal/backup/format"
 	"github.com/guided-traffic/quader/internal/backup/target"
+	"github.com/guided-traffic/quader/internal/panics"
 )
 
 // runState is one run of the pipeline: what the phases share.
@@ -153,7 +154,7 @@ func (r *runState) copying(ctx context.Context) error {
 	if err := r.h.Transition(ctx, backup.StateCopying, ""); err != nil {
 		return err
 	}
-	g, gctx := newGroup(ctx)
+	g, gctx := newGroup(ctx, r.d.Log)
 	g.Go(func(ctx context.Context) error { return r.exportAll(ctx) })
 	g.Go(func(ctx context.Context) error { return r.copyBlobs(ctx) })
 	if err := g.Wait(); err != nil {
@@ -175,7 +176,7 @@ func (r *runState) cleanup(ctx context.Context) {
 	var wg sync.WaitGroup
 	for _, w := range ws {
 		wg.Add(1)
-		go func() { defer wg.Done(); r.abort(ctx, w) }()
+		panics.Go(r.d.Log, "the abort of an open upload", func() { r.abort(ctx, w) }, func(error) { wg.Done() })
 	}
 	wg.Wait()
 	r.snapMu.Lock()

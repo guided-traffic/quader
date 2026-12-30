@@ -22,6 +22,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/panics"
 	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signatures/scheme"
 	"github.com/guided-traffic/quader/internal/signatures/scheme/all"
@@ -406,7 +407,7 @@ func (w *work) loop(ctx context.Context, deadline time.Time) (int64, bool, error
 				}
 				inFlight[c.Signature.ID] = true
 				launched++
-				go func() { results <- finished{id: c.Signature.ID, err: w.one(ctx, c)} }()
+				w.start(ctx, c, results)
 			}
 		}
 		if !taking && (moved || j.past(deadline)) {
@@ -434,6 +435,18 @@ func (w *work) loop(ctx context.Context, deadline time.Time) (int64, bool, error
 			return done, true, context.Cause(ctx)
 		}
 	}
+}
+
+// start checks one signature on a goroutine of its own and answers on results in every case. A panic of the check is a check that could
+// not run (R-ARCH-028).
+func (w *work) start(ctx context.Context, c store.Check, results chan<- finished) {
+	var err error
+	panics.Go(w.j.o.Log, "a signature's check", func() { err = w.one(ctx, c) }, func(p error) {
+		if p != nil {
+			err = panics.Try(w.j.o.Log, "the record of a signature's check", func() error { return w.transient(ctx, c, p) })
+		}
+		results <- finished{id: c.Signature.ID, err: err}
+	})
 }
 
 // waitsForSubject reports whether a check cannot run yet because its subject is not stored: every signature but npm's registry

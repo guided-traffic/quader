@@ -18540,10 +18540,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-527 questions on [spec/architecture.md](spec/architecture.md).
+528 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 527 questions</summary>
+<summary>Q-ARCH: 528 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19074,6 +19074,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-97070](spec/architecture.md#q-arch-97070--the-settings-of-a-repository-have-a-lock-of-their-own) | The settings of a repository have a lock of their own | Decided by the development agent on 2026-12-29 | (a) in each: a lock of the settings' own, keyed by the repository's id, and RPM's and Debian's local updates as before. | [ADR-950](#adr-950--a-format-says-that-its-writes-hold-a-setting-of-the-repository-from-their-body-on) |
 | [Q-ARCH-105540](spec/architecture.md#q-arch-105540--a-statement-that-reads-a-repositorys-settings-says-how-it-is-ordered-with-a-save) | A statement that reads a repository's settings says how it is ordered with a save | Decided by the development agent on 2026-12-29 | (a), with the sentence of (c) beside it: the test fails the build, the sentence says what to do then. | — |
 | [Q-ARCH-114060](spec/architecture.md#q-arch-114060--a-saved-retention-holds-for-the-next-removal-of-a-run) | A saved retention holds for the next removal of a run | Decided by the development agent on 2026-12-29 | (a) in both. | — |
+| [Q-ARCH-122640](spec/architecture.md#q-arch-122640--a-panic-in-one-items-work-of-a-job-is-that-items-failure) | A panic in one item's work of a job is that item's failure | Decided by the development agent on 2026-12-30 | (a). | — |
 
 </details>
 

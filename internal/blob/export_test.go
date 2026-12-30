@@ -2,6 +2,7 @@ package blob
 
 import (
 	"context"
+	"io"
 	"log/slog"
 	"time"
 
@@ -32,3 +33,51 @@ func AbortUploads(ctx context.Context, conn *Connection, cutoff time.Time, dryRu
 	err = s.abortUploads(ctx, conn, cutoff, &res)
 	return res.MultipartAborted, res.ForeignKeys, err
 }
+
+// Deletes is what the deletes of a collection run on copies came to: the keys done, and the number whose outcome is unknown.
+type Deletes struct {
+	Done    int
+	Unknown int
+}
+
+// DeleteCopies runs collection's deletes of the objects of keys on every connection of conns, a copy of each key on each (step 4 of
+// R-STOR-022).
+func DeleteCopies(ctx context.Context, conns *Connections, keys ...string) (Deletes, error) {
+	c := &Collector{conns: conns, log: slog.New(slog.DiscardHandler)}
+	var copies []claimedCopy
+	for _, conn := range conns.List() {
+		for i, k := range keys {
+			copies = append(copies, claimedCopy{d: Digest{byte(i + 1)}, conn: conn.ID(), key: k})
+		}
+	}
+	var res GCResult
+	gone, err := c.removeCopies(ctx, copies, &res)
+	return Deletes{Done: len(gone), Unknown: res.Errors}, err
+}
+
+// SendReleased runs the deletes of released copies of keys on conn (Q-STOR-543) and returns how many are done and how many claims are
+// taken back.
+func SendReleased(ctx context.Context, conn *Connection, keys ...string) (done, back int) {
+	c := &Collector{log: slog.New(slog.DiscardHandler)}
+	var claimed []claimedCopy
+	for i, k := range keys {
+		claimed = append(claimed, claimedCopy{d: Digest{byte(i + 1)}, conn: conn.ID(), key: k})
+	}
+	out := c.sendReleased(ctx, conn, claimed)
+	return len(out.done), len(out.back)
+}
+
+// VerifyStream runs verify over what write sends, as the commit of a staging object does (R-STOR-081), and returns the write's error and
+// the verdict.
+func VerifyStream(data []byte, verify func(io.Reader) error) (wrote, verdict error) {
+	pr, pw := io.Pipe()
+	ch := (&Store{log: slog.New(slog.DiscardHandler)}).verifyStream(pr, verify)
+	_, wrote = pw.Write(data)
+	return wrote, <-ch
+}
+
+// CutSpool leaves only the first n bytes of a body kept in memory, so that preparing a part beyond them panics.
+func CutSpool(sp *Spooled, n int) { sp.data = sp.data[:n:n] }
+
+// PartSlots is how many parts of multipart uploads the store sends at once, and how many of these slots are taken.
+func PartSlots(s *Store) (slots, taken int) { return cap(s.parts), len(s.parts) }

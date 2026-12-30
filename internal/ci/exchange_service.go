@@ -86,7 +86,7 @@ func NewExchange(o ExchangeOptions) (*ExchangeService, error) {
 	if o.Now == nil {
 		o.Now = time.Now
 	}
-	s := &ExchangeService{o: o, denials: newDenials(o.Recorder, o.Now), queries: pgQueries}
+	s := &ExchangeService{o: o, denials: newDenials(o.Recorder, o.Log, o.Now), queries: pgQueries}
 	for _, c := range o.Config.Exchange.RateLimit.ExemptCIDRs {
 		p, err := parsePrefix(c)
 		if err != nil {

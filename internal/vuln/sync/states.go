@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/panics"
 	"github.com/guided-traffic/quader/internal/vuln"
 	"github.com/guided-traffic/quader/internal/vuln/advisory"
 	"github.com/guided-traffic/quader/internal/vuln/store"
@@ -132,7 +133,12 @@ func (s *States) join(ecosystem string) (*flight, time.Duration) {
 	}
 	f := &flight{done: make(chan struct{})}
 	s.flights[ecosystem] = f
-	go s.refill(ecosystem, f)
+	panics.Go(s.log, "the read of the advisory data state", func() { s.refill(ecosystem, f) }, func(err error) {
+		if err != nil {
+			f.err = err
+		}
+		s.ended(ecosystem, f)
+	})
 	return f, wait
 }
 
@@ -141,6 +147,10 @@ func (s *States) refill(ecosystem string, f *flight) {
 	ctx, cancel := context.WithTimeout(context.Background(), loadTimeout)
 	defer cancel()
 	f.sum, f.err = s.c.Load(ctx, ecosystem, func(ctx context.Context) (store.StateSummary, error) { return s.load(ctx, ecosystem) })
+}
+
+// ended takes the flight out and lets its callers go, last.
+func (s *States) ended(ecosystem string, f *flight) {
 	s.mu.Lock()
 	delete(s.flights, ecosystem)
 	if f.err != nil {

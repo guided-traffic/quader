@@ -200,3 +200,20 @@ func waitFor(t *testing.T, cond func() bool) {
 		time.Sleep(time.Millisecond)
 	}
 }
+
+// R-ARCH-028, R-REPO-026: a timer of the engine runs what looks at a fetch or a wait on a goroutine nothing recovers: a panic there is
+// logged and ends that look alone. Unit tier, milliseconds, no data.
+func TestR_ARCH_028_APanicInATimerOfTheEngineEndsItsLookAlone(t *testing.T) {
+	e, _ := panicEngine(t)
+	lines := make(logLines, 1)
+	e.log = slog.New(slog.NewTextHandler(lines, nil))
+	e.timer(time.Microsecond, func() { panic("a defect of the look") })
+	if line := <-lines; !strings.Contains(line, "a defect of the look") || !strings.Contains(line, "stack=") {
+		t.Fatalf("logged %q, want the panic with its stack", line)
+	}
+}
+
+// logLines gives each line of a log to the test that waits for it.
+type logLines chan string
+
+func (l logLines) Write(p []byte) (int, error) { l <- string(p); return len(p), nil }

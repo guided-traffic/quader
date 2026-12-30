@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,6 +15,9 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/guided-traffic/quader/internal/observability"
+	"github.com/guided-traffic/quader/internal/panics"
 )
 
 // Grype is the analyser of the unit vuln-scanner-grype (R-VULN-057, ADR-371): the program quader-grype, built from Grype's and Syft's
@@ -266,8 +270,7 @@ func startDetector(ctx context.Context, binary, scratch, database string, lim Li
 		p.kill()
 		return nil, &ScanError{Code: CodeAnalyserFailed, Detail: "the detector's file size limit could not be set: " + err.Error()}
 	}
-	go p.read(stdout)
-	go func() { _ = cmd.Wait(); close(p.done) }()
+	p.watch(observability.LoggerFrom(ctx), stdout)
 	ans, err := p.next(ctx, lim.Timeout)
 	switch {
 	case err != nil:
@@ -278,6 +281,18 @@ func startDetector(ctx context.Context, binary, scratch, database string, lim Li
 		return nil, &ScanError{Code: CodeAnalyserFailed, Detail: "the detector did not open the database: " + cut(ans.Error+" "+stderr.Text(), 512)}
 	}
 	return p, nil
+}
+
+// watch reads the started detector's output and waits for its end. The closed lines read as the detector's end; a detector whose reader
+// panicked is stopped, for nobody reads its answers any more.
+func (p *detectorProc) watch(log *slog.Logger, stdout io.Reader) {
+	panics.Go(log, "the reader of a detector", func() { p.read(stdout) }, func(err error) {
+		close(p.lines)
+		if err != nil {
+			p.kill()
+		}
+	})
+	panics.Go(log, "the wait for a detector", func() { _ = p.cmd.Wait() }, func(error) { close(p.done) })
 }
 
 // read passes each line of the detector to lines, and ends with the detector's output.
@@ -292,7 +307,6 @@ func (p *detectorProc) read(r io.Reader) {
 			return
 		}
 	}
-	close(p.lines)
 }
 
 // next waits for the detector's next line within timeout (0 for none) and the context.

@@ -29,6 +29,7 @@ import (
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/observability"
+	"github.com/guided-traffic/quader/internal/panics"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/vuln"
 	"github.com/guided-traffic/quader/internal/vuln/advisory"
@@ -303,7 +304,7 @@ func (s *Service) analyseOnly(ctx context.Context, run Run, why string) error {
 		if len(batch) == 0 {
 			return run.SetResult(map[string]any{"analysed": done, "skipped": why})
 		}
-		if err := s.each(batch, func(d store.ImageDue) error {
+		if err := s.each(ctx, batch, "", func(d store.ImageDue) error {
 			if _, err := s.analyse(ctx, imageRefOf(d), d.Repo); err != nil {
 				return s.record(ctx, d, err, "")
 			}
@@ -356,13 +357,13 @@ func (s *Service) scanBatch(ctx context.Context, due []store.ImageDue, digest st
 	if err := s.o.Images.Started(ctx, due); err != nil {
 		return err
 	}
-	return s.each(due, func(d store.ImageDue) error { return s.scanOne(ctx, d, digest) })
+	return s.each(ctx, due, digest, func(d store.ImageDue) error { return s.scanOne(ctx, d, digest) })
 }
 
 // each runs fn for every manifest of a batch at once, so that the batch's calls to the scanner are in flight together
 // (vulnerabilities.images.concurrency), and returns the first error; errDatabaseLoading counts last, so that an error of the worker's
-// own is not hidden behind it.
-func (s *Service) each(due []store.ImageDue, fn func(store.ImageDue) error) error {
+// own is not hidden behind it. A panic of fn is that manifest's failed scan, recorded under database (R-ARCH-028).
+func (s *Service) each(ctx context.Context, due []store.ImageDue, database string, fn func(store.ImageDue) error) error {
 	var (
 		wg       sync.WaitGroup
 		mu       sync.Mutex
@@ -370,16 +371,20 @@ func (s *Service) each(due []store.ImageDue, fn func(store.ImageDue) error) erro
 	)
 	for _, d := range due {
 		wg.Add(1)
-		go func() {
+		var err error
+		panics.Go(s.log, "a manifest's scan", func() { err = fn(d) }, func(p error) {
 			defer wg.Done()
-			if err := fn(d); err != nil {
+			if p != nil {
+				err = panics.Try(s.log, "the record of a manifest's scan", func() error { return s.record(ctx, d, p, database) })
+			}
+			if err != nil {
 				mu.Lock()
 				if firstErr == nil || errors.Is(firstErr, errDatabaseLoading) {
 					firstErr = err
 				}
 				mu.Unlock()
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	return firstErr

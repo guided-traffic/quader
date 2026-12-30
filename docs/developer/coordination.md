@@ -113,7 +113,11 @@ but `worker` and `all`, so a `web` replica's instance ID never reaches `job.lock
 
    A returned error fails the attempt: the job goes back to `queued` after `min(2^attempt s, 1 h)` ± 20 % (computed in SQL, on the database's
    clock), or to `failed` when `attempt >= max_attempts` (`r.LastAttempt()`). `jobs.Permanent(err)` fails it at once. A panic is a failed
-   attempt.
+   attempt; the worker logs it with its stack. A goroutine your handler starts goes through `panics.Go`
+   ([internal/panics](../../internal/panics/panics.go)); its `then` records the item's failure before it frees the slot or calls `Done`;
+   a callback of `time.AfterFunc` or `context.AfterFunc` that does more than cancel, signal, set a flag, a gauge or its own timer, or take
+   an entry out of a set runs its work through `panics.Contain`
+   ([Q-ARCH-122640](../spec/architecture.md#q-arch-122640--a-panic-in-one-items-work-of-a-job-is-that-items-failure)).
 
 3. A long handler checkpoints: `r.SaveCheckpoint(ctx, state)` after every batch, `r.LoadCheckpoint(&state)` at the start. A
    checkpoint is a cursor, not a transaction: it is saved in its own statement on the main pool. `SaveCheckpoint` returns

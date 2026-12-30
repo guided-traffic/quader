@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/panics"
 )
 
 // The released copies (storage.md R-STOR-057, Q-STOR-543, Q-STOR-544). A copy whose delete collection never sent (its connection's
@@ -213,9 +214,12 @@ func (c *Collector) sendReleased(ctx context.Context, conn *Connection, claimed 
 		}
 		sem <- struct{}{}
 		wg.Add(1)
-		go func(cp claimedCopy) {
+		var derr error
+		panics.Go(c.log, "the delete of a released copy", func() { derr = conn.Objects().Delete(ctx, cp.key) }, func(p error) {
 			defer func() { <-sem; wg.Done() }()
-			derr := conn.Objects().Delete(ctx, cp.key)
+			if p != nil {
+				derr = p
+			}
 			mu.Lock()
 			defer mu.Unlock()
 			switch {
@@ -238,7 +242,7 @@ func (c *Collector) sendReleased(ctx context.Context, conn *Connection, claimed 
 				c.log.Warn("the delete of a released copy has no known outcome; collection repeats it", "connection", conn.ID(),
 					"key", cp.key, "sha256", cp.d.Hex(), "error", derr)
 			}
-		}(cp)
+		})
 	}
 	wg.Wait()
 	return out

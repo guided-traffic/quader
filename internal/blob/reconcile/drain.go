@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/panics"
 )
 
 // The drain (R-STOR-056, Q-STOR-236, Q-STOR-259): for a connection D with drain: true the run walks D's copies; a blob that lacks
@@ -354,17 +355,21 @@ func (rn *run) deleteObjects(ctx context.Context, d *blob.Connection, cs []candi
 	for _, c := range cs {
 		sem <- struct{}{}
 		wg.Add(1)
-		go func() {
+		var err error
+		panics.Go(rn.log, "a drain's delete", func() { err = objects.Delete(ctx, c.key) }, func(p error) {
 			defer wg.Done()
 			defer func() { <-sem }()
-			if err := objects.Delete(ctx, c.key); err != nil {
+			if p != nil {
+				err = p
+			}
+			if err != nil {
 				rn.log.Warn("a drain's delete failed; the claim is finished by a later run", "connection", d.ID(), "key", c.key, "error", err)
 				return
 			}
 			mu.Lock()
 			out = append(out, c)
 			mu.Unlock()
-		}()
+		})
 	}
 	wg.Wait()
 	return out

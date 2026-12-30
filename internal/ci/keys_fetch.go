@@ -52,6 +52,7 @@ const (
 	classNoUsableKeys       = "no_usable_keys"
 	classInvalidURL         = "invalid_url"
 	classCanceled           = "canceled"
+	classInternal           = "internal_error"
 )
 
 // FetchError is a failed fetch: the class, the HTTP status when the issuer answered, and the host of the

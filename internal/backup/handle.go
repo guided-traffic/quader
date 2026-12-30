@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"sync"
 	"time"
+
+	"github.com/guided-traffic/quader/internal/panics"
 )
 
 // Timing is the lease and heartbeat configuration of a run (backup.lease_duration, heartbeat_interval, stall_timeout,
@@ -59,7 +61,10 @@ func StartHandle(ctx context.Context, store RunStore, run Run, t Timing, log *sl
 		store: store, id: run.ID, t: t, log: log, now: time.Now, cancel: cancel,
 		stop: make(chan struct{}), done: make(chan struct{}), state: run.State, progress: run.Progress, lastTick: time.Now(),
 	}
-	go h.loop(ctx)
+	panics.Go(log, "the heartbeat of a backup run", func() { h.loop(ctx) }, func(err error) {
+		h.cancel(err) // a run whose heartbeat panicked has nobody left to renew its lease
+		close(h.done)
+	})
 	return h, ctx
 }
 
@@ -166,9 +171,23 @@ func (h *Handle) Stop() {
 	<-h.done
 }
 
+// beat writes one heartbeat, or returns [ErrStalled] for a run without progress for the stall timeout. A state change waits for its end.
+func (h *Handle) beat(ctx context.Context) error {
+	h.move.Lock()
+	defer h.move.Unlock()
+	h.mu.Lock()
+	renew := h.ticks != h.seen
+	h.seen = h.ticks
+	idle := h.now().Sub(h.lastTick)
+	state, p, snap := h.state, h.progress, h.snapshotAt
+	h.mu.Unlock()
+	if !renew && idle >= h.t.Stall {
+		return ErrStalled
+	}
+	return h.store.Heartbeat(ctx, h.id, state, p, snap, renew, h.t.Lease)
+}
+
 func (h *Handle) loop(ctx context.Context) {
-	defer close(h.done)
-	defer h.cancel(nil)
 	tk := time.NewTicker(h.t.Heartbeat)
 	defer tk.Stop()
 	var failingSince time.Time
@@ -180,24 +199,14 @@ func (h *Handle) loop(ctx context.Context) {
 			return
 		case <-tk.C:
 		}
-		h.move.Lock()
-		h.mu.Lock()
-		renew := h.ticks != h.seen
-		h.seen = h.ticks
-		idle := h.now().Sub(h.lastTick)
-		state, p, snap := h.state, h.progress, h.snapshotAt
-		h.mu.Unlock()
-		if !renew && idle >= h.t.Stall {
-			h.move.Unlock()
-			h.log.Error("backup run made no progress", "stall_timeout", h.t.Stall, "run", h.id)
-			h.cancel(ErrStalled)
-			return
-		}
-		err := h.store.Heartbeat(ctx, h.id, state, p, snap, renew, h.t.Lease)
-		h.move.Unlock()
+		err := h.beat(ctx)
 		switch {
 		case err == nil:
 			failingSince = time.Time{}
+		case errors.Is(err, ErrStalled):
+			h.log.Error("backup run made no progress", "stall_timeout", h.t.Stall, "run", h.id)
+			h.cancel(ErrStalled)
+			return
 		case errors.Is(err, ErrSuperseded):
 			h.log.Error("backup run was superseded", "run", h.id)
 			h.cancel(ErrSuperseded)

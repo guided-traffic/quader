@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/cluster/kv"
+	"github.com/guided-traffic/quader/internal/panics"
 )
 
 // A client's fetch that will outlast the wait of another replica says so on its flight lock, and a whole download there fetches beside it
@@ -68,4 +69,10 @@ func (e *Engine) lookBeside(ctx context.Context, f kv.FlightKey, fl *flight, end
 		}
 	}
 	e.after(takeoverGrace, func() { e.lookBeside(ctx, f, fl, end) })
+}
+
+// timer runs f after d unless the function it returns is called before. No request waits for f and no recovery is above it, so a panic of f
+// ends that look alone (R-ARCH-028): what the look would have shortened goes on to its own bound.
+func (e *Engine) timer(d time.Duration, f func()) func() bool {
+	return time.AfterFunc(d, func() { _ = panics.Contain(e.log, "a timer of the proxy engine", f) }).Stop
 }

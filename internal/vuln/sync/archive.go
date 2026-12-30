@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/jobs"
+	"github.com/guided-traffic/quader/internal/panics"
 	"github.com/guided-traffic/quader/internal/vuln"
 	"github.com/guided-traffic/quader/internal/vuln/match"
 	"github.com/guided-traffic/quader/internal/vuln/osv"
@@ -148,7 +149,7 @@ func (s *Service) scanArchive(ctx context.Context, z *untrusted.ZipReader, eco s
 				continue
 			}
 		}
-		rec, why, err := readRecord(z, e, max, eco, ad)
+		rec, why, err := s.readRecord(z, e, max, eco, ad)
 		if err != nil {
 			return nil, err
 		}
@@ -181,11 +182,19 @@ func (s *Service) scanArchive(ctx context.Context, z *untrusted.ZipReader, eco s
 	return res, nil
 }
 
-// readRecord reads, decodes and validates one entry of the archive: whole up to max bytes, and as a stream above, which keeps the names
+// readRecord is [readEntry] with a panic as the entry's rejection (R-ARCH-028).
+func (s *Service) readRecord(z *untrusted.ZipReader, e untrusted.ZipEntry, max int64, eco string, ad match.Adapter) (rec *osv.Record, why *rejection, err error) {
+	if p := panics.Contain(s.log, "the read of an advisory of the archive", func() { rec, why, err = readEntry(z, e, max, eco, ad) }); p != nil {
+		return nil, panicRejection(p), nil
+	}
+	return rec, why, err
+}
+
+// readEntry reads, decodes and validates one entry of the archive: whole up to max bytes, and as a stream above, which keeps the names
 // and ranges of the affected entries and the listed versions up to max (osv.DecodeStream). An entry that crosses a bound of its own
 // (the length of a stream, the ratio) is not read. The entry comes back as a rejection when it crosses such a bound, when its record
 // fails a rule of R-VULN-006 and when an entry above max is damaged; any other refusal of the reader ends the run.
-func readRecord(z *untrusted.ZipReader, e untrusted.ZipEntry, max int64, eco string, ad match.Adapter) (*osv.Record, *rejection, error) {
+func readEntry(z *untrusted.ZipReader, e untrusted.ZipEntry, max int64, eco string, ad match.Adapter) (*osv.Record, *rejection, error) {
 	if e.Size > osv.MaxStream {
 		return nil, sizeRejection(e.Size, max), nil
 	}
@@ -507,7 +516,7 @@ func (s *Service) writeChunk(ctx context.Context, z *untrusted.ZipReader, eco st
 			skipped++
 			continue
 		}
-		rec, why, err := readRecord(z, entries[m.idx], max, eco, ad)
+		rec, why, err := s.readRecord(z, entries[m.idx], max, eco, ad)
 		if err != nil {
 			return 0, 0, err
 		}

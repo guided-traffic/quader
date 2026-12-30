@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/observability"
+	"github.com/guided-traffic/quader/internal/panics"
 )
 
 // The queue step of a run (R-STOR-056): the due rows of blob_copy_queue for the connections the worker reaches, oldest first,
@@ -48,6 +49,12 @@ func (rn *run) copyBatch(ctx context.Context) (bool, error) {
 	if len(rows) == 0 {
 		return false, nil
 	}
+	return true, rn.copyRows(ctx, rows, slots)
+}
+
+// copyRows copies the blobs of a batch, slots at a time, and returns the first error of the database. A copy that panicked failed like
+// one whose source gave no answer (R-ARCH-028).
+func (rn *run) copyRows(ctx context.Context, rows []q.ReconcileDueCopiesRow, slots int) error {
 	sem := make(chan struct{}, slots)
 	var (
 		wg       sync.WaitGroup
@@ -60,20 +67,26 @@ func (rn *run) copyBatch(ctx context.Context) (bool, error) {
 		}
 		sem <- struct{}{}
 		wg.Add(1)
-		go func() {
+		var err error
+		panics.Go(rn.log, "a copy between connections", func() { err = rn.copyRow(ctx, row.ConnectionID, digestOf(row.Sha256)) }, func(p error) {
 			defer wg.Done()
 			defer func() { <-sem }()
-			if err := rn.copyRow(ctx, row.ConnectionID, digestOf(row.Sha256)); err != nil && ctx.Err() == nil {
+			if p != nil {
+				err = panics.Try(rn.log, "the record of a copy between connections", func() error {
+					return rn.fail(ctx, row.ConnectionID, digestOf(row.Sha256), ReasonUnavailable, p)
+				})
+			}
+			if err != nil && ctx.Err() == nil {
 				mu.Lock()
 				if firstErr == nil {
 					firstErr = err
 				}
 				mu.Unlock()
 			}
-		}()
+		})
 	}
 	wg.Wait()
-	return true, firstErr
+	return firstErr
 }
 
 // copyRow is the copy of one queue row (connection conn, blob d): a row that needs no copy is deleted, otherwise the blob is

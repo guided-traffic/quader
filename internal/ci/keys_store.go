@@ -168,14 +168,21 @@ func (s *Service) refresh(ctx context.Context, is Issuer, trigger RefreshTrigger
 	return nil
 }
 
+// failureOf is the failure an error of a refresh is recorded as. Every failure of the fetch has a class; an error without one is a defect
+// of Quader's own (a panic, R-ARCH-028) and says nothing about the issuer or the connection to it.
+func failureOf(err error) *FetchError {
+	var fe *FetchError
+	if !errors.As(err, &fe) {
+		fe = &FetchError{Class: classInternal}
+	}
+	return fe
+}
+
 // recordFailure writes the failure of a fetch to the key row and records ci.keys.refresh_failed: the class,
 // the HTTP status and the host, never a byte of a response body. A fetch that was cancelled (the replica
 // drains) leaves the stored set as it was and records nothing.
 func (s *Service) recordFailure(ctx context.Context, is Issuer, err error, trigger RefreshTrigger, actor audit.Actor) {
-	var fe *FetchError
-	if !errors.As(err, &fe) {
-		fe = &FetchError{Class: classConnection}
-	}
+	fe := failureOf(err)
 	s.count(is.Name, trigger, OutcomeError)
 	if fe.Class == classCanceled {
 		return
