@@ -29,11 +29,12 @@ type shadowRefusal struct {
 // answer. The change is answered with 409 shadowing_unconfirmed inside the handler's bound, the names without an answer unchecked and
 // counted as late, and the same change with the confirmation is stored (R-REPO-048 "Configuration changes", Q-REPO-45760), also when
 // the upstream leaves another of the listed names without an answer by then (Q-REPO-53370).
-// Integration tier: one replica of the whole server with the harness's handler's bound of 5 s, two charts and two npm packages of about
-// 200 bytes, four waits of 2.5 s. The asking takes half of what the first run of the write left, and the second run needs its time
-// again: 5 s leaves each run 1.6 s, and on a machine that builds beside the test a run took 0.9 s. What the bound does to each kind of
-// question is the unit test of internal/virtual, what a confirmation covers that of internal/repository, that a cut probe counts toward
-// no circuit the engine's (integration area proxy). A last subtest uses the replica for asksWithStoredSettings.
+// Integration tier: one replica of the whole server with a handler's bound of 10 s, two charts and two npm packages of about 200 bytes,
+// 10 s. The asking takes half of what the first run of the write left, and the second run and the answer have the other half, 5 s, for what
+// takes a tenth of a second on an idle machine. Each format waits twice for its asking, 5 s each, so the two run beside each other. What
+// the bound does to each kind of question is the unit test of internal/virtual, what a confirmation covers that of internal/repository,
+// that a cut probe counts toward no circuit the engine's (integration area proxy). A last subtest uses the replica for
+// asksWithStoredSettings.
 func TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent(t *testing.T) {
 	silent := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
 	t.Cleanup(silent.Close)
@@ -54,6 +55,7 @@ func TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent(t *testing.T) {
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "virtualsilent", Env: []string{
 		"QUADER_API_RATE_LIMITS_ENABLED=false",
 		`QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_ALLOW_CIDRS=["127.0.0.1/32"]`,
+		"QUADER_API_HANDLER_TIMEOUT=10s", "QUADER_SERVER_SHUTDOWN_TIMEOUT=10s", // the first may not exceed the second
 	}})
 	for format, url := range map[string]string{"helm": silent.URL, "npm": npm.URL} {
 		st.Repository(format+"-local", "local", format, `{"local":{"autoClaim":false}}`)
@@ -109,21 +111,25 @@ func TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent(t *testing.T) {
 			t.Errorf("%d members are stored, want 2", n)
 		}
 	}
-	t.Run("an index without an answer", func(t *testing.T) {
-		stored(t, "helm", refused(t, "helm", []string{}, names))
-	})
-	t.Run("another name without an answer when it is confirmed", func(t *testing.T) {
-		st := st.For(t)
-		confirmation := refused(t, "npm", names[1:], names[:1])
-		unanswered.Store(names[1])
-		stored(t, "npm", confirmation)
-		// The events are of the storing request's own check: acme-app is served now, acme-db unchecked.
-		for name, member := range map[string]string{names[0]: "exposure", names[1]: "unchecked"} {
-			if n := st.Number(`SELECT count(*) FROM quader.audit_event WHERE action = 'repository.remote_package_shadowed'
-				AND repository = $1 AND details->>'package' = $2 AND jsonb_array_length(details->$3) = 1`, testenv.DefaultProject+"/npm-local", name, member); n != 1 {
-				t.Errorf("%d events name %s under %s, want 1", n, name, member)
+	t.Run("a silent upstream", func(t *testing.T) {
+		t.Run("an index without an answer", func(t *testing.T) {
+			t.Parallel()
+			stored(t, "helm", refused(t, "helm", []string{}, names))
+		})
+		t.Run("another name without an answer when it is confirmed", func(t *testing.T) {
+			t.Parallel()
+			st := st.For(t)
+			confirmation := refused(t, "npm", names[1:], names[:1])
+			unanswered.Store(names[1])
+			stored(t, "npm", confirmation)
+			// The events are of the storing request's own check: acme-app is served now, acme-db unchecked.
+			for name, member := range map[string]string{names[0]: "exposure", names[1]: "unchecked"} {
+				if n := st.Number(`SELECT count(*) FROM quader.audit_event WHERE action = 'repository.remote_package_shadowed'
+					AND repository = $1 AND details->>'package' = $2 AND jsonb_array_length(details->$3) = 1`, testenv.DefaultProject+"/npm-local", name, member); n != 1 {
+					t.Errorf("%d events name %s under %s, want 1", n, name, member)
+				}
 			}
-		}
+		})
 	})
 	t.Run("R-REPO-048 a remote member is asked with its stored settings, never with those the same change brings", func(t *testing.T) {
 		st := st.For(t)

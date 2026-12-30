@@ -8145,7 +8145,7 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/repository`, `internal/formathost` | `TestR_REPO_048_OneBoundForTheAskingOfAConfigurationChange`, `TestR_REPO_048_TheRefusalCountsTheNamesNoRemoteAnsweredInTime`, one subtest more of the wait for an unread index (test clocks) | under 0.01 s each | none | none measurable |
 | Unit, `web/` | one case more in `shadowing-dialog.spec.ts` | the file of six cases: 0.19 s | canned answers | none measurable |
 | Dialog states, `web/` | one state more, `shadowing-dialog-late` | 1.5 s, in English and in German | eight names | about 3 s in the job `ui-layout-fixtures` |
-| Integration, `virtual` | `TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent`: a replica of its own and two waits of 2.5 s, half of the harness's handler's bound of 5 s | 6 to 8 s | two charts of about 200 bytes | the same in the area's shard |
+| Integration, `virtual` | `TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent`: a replica of its own with a handler's bound of 10 s, and two waits of 5 s, half of that bound | about 16 s, the start of the replica included | two charts of about 200 bytes | the same in the area's shard |
 | Integration, `proxy` | one subtest more of `TestProbe` | 0.06 s | none | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: the check knows a format only by whether it has a package document.
@@ -8322,7 +8322,7 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 |---|---|---|---|---|
 | Unit, `internal/repository` | `shadow_confirmation_test.go`, five tests | 0.25 s together, nearly all of it the bound of the length | 50,000 short names in memory | none measurable |
 | Unit, `internal/tfprovider` | three rows more in two tests | none measurable | none | none measurable |
-| Integration, `virtual` | one case more in `TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent`, on its replica: two waits of 2.5 s | 5 to 6 s | two npm packages of about 200 bytes | the same in the area's shard |
+| Integration, `virtual` | one case more in `TestR_REPO_048_AChangeIsAnsweredWhileARemoteMemberIsSilent`, on its replica: two waits of 5 s, beside those of the case of section 411 | 10 s, at the same time as that case | two npm packages of about 200 bytes | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows: the confirmation knows names, no format.
 

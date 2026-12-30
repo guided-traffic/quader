@@ -527,7 +527,21 @@ func TestInTx(t *testing.T) {
 	})
 
 	t.Run("R-ARCH-019 a context with a statement bound ends a transaction's and a read's statement past it with database_timeout and frees the connection", func(t *testing.T) {
-		bctx := meta.WithStatementTimeout(ctx, 300*time.Millisecond)
+		// The read asks on another connection whether the database answers, for as long as the bound and at most 1 s, and runs again as in
+		// an outage when it does not (Q-ARCH-1082). The bound here gives it the whole second, and two idle connections keep the setup of a
+		// new one out of it. Integration tier, about 3 s, no data.
+		var idle []*pgxpool.Conn
+		for range 2 {
+			conn, err := db.Main().Acquire(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			idle = append(idle, conn)
+		}
+		for _, conn := range idle {
+			conn.Release()
+		}
+		bctx := meta.WithStatementTimeout(ctx, time.Second)
 		code := func(err error) string {
 			e, _ := errs.As(err)
 			if e == nil {
@@ -540,7 +554,7 @@ func TestInTx(t *testing.T) {
 			_, err := unwrapTx(t, tx).Exec(bctx, "SELECT pg_sleep(5)")
 			return err
 		})
-		if code(err) != errs.CodeDatabaseTimeout || time.Since(start) > 3*time.Second {
+		if code(err) != errs.CodeDatabaseTimeout || time.Since(start) > 4*time.Second {
 			t.Fatalf("the transaction: %v after %s", err, time.Since(start))
 		}
 		start = time.Now()
@@ -548,7 +562,7 @@ func TestInTx(t *testing.T) {
 			_, err := c.Exec(bctx, "SELECT pg_sleep(5)")
 			return err
 		})
-		if code(err) != errs.CodeDatabaseTimeout || time.Since(start) > 3*time.Second {
+		if code(err) != errs.CodeDatabaseTimeout || time.Since(start) > 4*time.Second {
 			t.Fatalf("the read: %v after %s", err, time.Since(start))
 		}
 		if a := db.Stats().Main.Acquired; a != 0 {
