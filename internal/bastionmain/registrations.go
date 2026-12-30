@@ -64,6 +64,8 @@ type Registration struct {
 	CreatedAt time.Time
 	// Revision is the ETag of the registration (principal.revision, R-API-012).
 	Revision int64
+	// RevisionAt is when the revision was raised last (R-BAS-133), nil for not known, long ago.
+	RevisionAt *time.Time
 	// Tokens are the unrevoked tokens, newest first. They hold neither a value nor a hash.
 	Tokens []RegistrationToken
 	// Contacts are the last contact of each replica, the most recent first (R-BAS-010).
@@ -317,7 +319,7 @@ func load(ctx context.Context, qs *q.Queries, name string) (Registration, error)
 			mode: g.LimitsMode, preset: g.LimitsPreset, flood: g.LimitsFlood, slots: g.LimitsSlots, throughput: g.LimitsThroughput,
 			ceiling: g.LimitsCeiling,
 		}),
-		Egress: egressOf(g.Egress), CreatedAt: g.CreatedAt.Time, Revision: g.Revision, Declared: declarationOf(optTime(g.DeclaredAt.Time, g.DeclaredAt.Valid)),
+		Egress: egressOf(g.Egress), CreatedAt: g.CreatedAt.Time, Revision: g.Revision, RevisionAt: optTime(g.RevisionAt.Time, g.RevisionAt.Valid), Declared: declarationOf(optTime(g.DeclaredAt.Time, g.DeclaredAt.Valid)),
 		Catalogue: catalogueOutcomeOf(g.CatalogueHeld, g.CatalogueStopped, optTime(g.CatalogueCheckedAt.Time, g.CatalogueCheckedAt.Valid),
 			optTime(g.CatalogueBuiltAt.Time, g.CatalogueBuiltAt.Valid)),
 	}
@@ -490,7 +492,7 @@ func (r *Registrations) List(ctx context.Context) ([]Registration, error) {
 					mode: g.LimitsMode, preset: g.LimitsPreset, flood: g.LimitsFlood, slots: g.LimitsSlots, throughput: g.LimitsThroughput,
 					ceiling: g.LimitsCeiling,
 				}),
-				Egress: egressOf(g.Egress), CreatedAt: g.CreatedAt.Time, Revision: g.Revision, Tokens: []RegistrationToken{},
+				Egress: egressOf(g.Egress), CreatedAt: g.CreatedAt.Time, Revision: g.Revision, RevisionAt: optTime(g.RevisionAt.Time, g.RevisionAt.Valid), Tokens: []RegistrationToken{},
 				Contacts: []Contact{}, Place: []PlaceRule{}, Status: []ReplicaState{}, Declared: declarationOf(optTime(g.DeclaredAt.Time, g.DeclaredAt.Valid)),
 				Catalogue: catalogueOutcomeOf(g.CatalogueHeld, g.CatalogueStopped, optTime(g.CatalogueCheckedAt.Time, g.CatalogueCheckedAt.Valid),
 					optTime(g.CatalogueBuiltAt.Time, g.CatalogueBuiltAt.Valid)),
@@ -593,6 +595,10 @@ func (r *Registrations) Update(ctx context.Context, c principal.Caller, name str
 				Type: audit.EventBastionUpdated, Outcome: audit.Success, Actor: c.Actor, Source: c.Source,
 				Subject: subject, Details: mustJSON(map[string]any{"fields": []string{"description"}}),
 			}); err != nil {
+				return err
+			}
+			// Whatever raises the revision a handshake sends announces it (R-BAS-133).
+			if err := r.notifyArea(tx, cluster.AreaBastionConfiguration, lock.ID); err != nil {
 				return err
 			}
 		}

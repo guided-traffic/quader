@@ -954,7 +954,9 @@ the credentials it checks. Accepted with Q-LIM-302: the alternative sends the gr
 Stage: the reporting batch's `usage` and `status` (R-BAS-016, R-LIM-045; package E8). Subject: the usage overview's rows at a Bastion's
 place and the card's live state. Live since E8 (2026-11-26). The holder of the Bastion token, or a taken-over pod, writes rows for any subject key at
 its own place (a user who downloaded nothing appears to), leaves its real consumption out, and reports any cache and throughput state and
-any block, its reason one of the three known words (Q-BAS-851). What
+any block, its reason one of the three known words (Q-BAS-851). The same holds for the counts of the shared state, the revision it applies,
+its smallest number of replicas, its goodbye and its confirmation of a disable: a Bastion that was taken over can read as whole, up to date
+or **Disabled** and serve on ([H-2440](#h-2440--a-disabled-bastion-that-ignores-the-disable-serves-what-it-holds)). What
 it does not reach: the main installation's counters, which never read these rows, so no caller is refused because of them; another
 Bastion's place, since the place is the registration of the token; and the writing of any other row. A count above what one bucket of a
 Bastion can hold refuses the batch, and a row the usage store still refuses, a sum past the range of `bigint` from many reports of one
@@ -996,7 +998,9 @@ data. Live since E8 (2026-11-26), narrowed by [Q-BAS-443](../spec/bastion.md#q-b
 each replica's report replaces its row and keeps only its blocks that have not ended, at most 100 with their addresses; a row not reported
 again for an hour is deleted ([report.go](../../internal/bastionmain/report.go) `statusRetention`), and a read leaves out every block that
 ended since. An address therefore stays as long as its block (at most `maxDurationSeconds`, a day by default) and at most an hour after its
-replica's last report. Readers are the holders of `endpoints:read`; the table is transient and never in a backup. What remains: a block's
+replica's last report. The Bastion's own Valkey holds it once more, in the set that counts the blocks
+([Q-BAS-78250](../spec/bastion.md#q-bas-78250--the-replicas-that-share-their-state-count-its-blocks-and-refused-callers-in-two-sorted-sets)): it goes
+within seconds of the block's end while a replica runs, and with the whole set after 720 hours where none does. Only the number leaves that set. Readers are the holders of `endpoints:read` or `limits:read`; the table is transient and never in a backup. What remains: a block's
 address is kept for the block's whole length, which the card needs to show it.
 
 ### H-2355 · The usage a deleted registration's Bastion reported stays in the usage store, named by its ID
@@ -1505,7 +1509,7 @@ deployment.
 age ends that ([Q-BAS-78241](../spec/bastion.md#q-bas-78241--an-unconfirmed-disable-does-not-end-by-age)). The page then says **Disable not
 confirmed** until the replica confirms or says goodbye, until its deployment runs its full number without it, or until the registration is
 enabled; a replica that arrives ends it for none. Only the bound of 256 names per registration can take such a row, once more names than
-that were reported since.
+that were reported since ([H-5256](#h-5256--a-cut-off-replica-leaves-the-page-after-7-days-where-the-wanted-number-is-not-known)).
 
 ### H-2479 · A writer of the cache store can put back an older stored configuration
 
@@ -1660,7 +1664,8 @@ figure; but a block or a timeout one replica sets does not hold at the others un
 flood or a guesser against several replicas and no Valkey; in the test of 2026-11-27 one replica set the failed-authentication timeout after
 20 failures while the other had not. Configuring Valkey closes it; this page does not require it.
 *Narrowed on 2026-11-28 (R-BAS-137):* the setup is visible: each replica's status carries `sharedState`, and the card's **Replicas** line
-says "limits per replica" or warns when the Valkey is unreachable or refused as the main installation's.
+says "limits per replica" or warns when the Valkey is unreachable or refused as the main installation's. *Since 2026-12-30* each replica also
+reports what it holds alone, its share of the throughput included, so a reader need not add up figures that hide the one that differs.
 
 *Kept on 2026-12-02 by the development agent (decision #56):* Valkey stays optional for a Bastion (the owner, 2026-11-28), so no chart rule
 requires it.
@@ -1674,6 +1679,34 @@ costs one request and counts one failure per answer period there. What makes it 
 the window, for example registry clients that still try to sign in, start the timeout. What holds: a token the Bastion knows keeps working,
 the same token as Bearer keeps its own answers ([Q-BAS-601](../spec/bastion.md#q-bas-601--a-token-presented-as-a-password-is-keyed-apart-from-the-token-as-bearer)),
 and `timeoutSeconds` ends it.
+
+### H-5256 · A cut-off replica leaves the page after 7 days where the wanted number is not known
+
+Stage: the replicas of the Bastions card and its line for fewer replicas than the minimum (R-BAS-133, R-UI-240). Subject: an
+administrator's sight of a replica that lost the main installation and may still serve at the edge with an older configuration. A silent
+replica is warned of for 7 days after it was last heard; then its row goes, and only the reported minimum can say that one is missing. Three
+cases are not covered:
+
+- **An autoscaled deployment that runs at or above its minimum.** A cut-off replica above the minimum leaves the page after the 7 days,
+  because the main installation does not know what the autoscaler wants.
+- **A deployment of which no replica is heard.** Nobody reports a minimum, so its silent replicas are warned of for 7 days, and then only
+  **Contact lost** speaks, where it was the registration's only deployment.
+- **A deployment that a replica joins while none left.** A scale-up, or the replacement of a pod that went without a goodbye, is taken
+  for the successor of the silent replica heard last
+  ([Q-BAS-78240](../spec/bastion.md#q-bas-78240--the-main-installation-says-which-replica-runs-is-silent-or-is-an-earlier-one)): a cut-off
+  replica then stands among the earlier ones, without its warning, for as long as more replicas arrived than left since it was last heard.
+
+A disable is not ended by any of this: the row of a replica that has not confirmed it stays while the registration is disabled, no
+replica that arrives stands for it, and the state reads `disableUnconfirmed`. What is left there: a deployment that runs its full
+number without the replica calls it an earlier one, which is so while a new pod runs beside an old one, in a rollout or for the 5
+minutes a killed pod still counts as running, and where two clusters answer under one base URL; more than 256 replica names since
+then push the oldest row out; and a confirmation is the Bastion's word, so one that was taken over can confirm and serve on
+([H-2440](#h-2440--a-disabled-bastion-that-ignores-the-disable-serves-what-it-holds)). Live for every Bastion with autoscaling and
+for every registration with two deployments; a Bastion with a fixed number of which one replica is heard is covered for the first
+two cases. The minimum is the Bastion's word like every figure of its status
+([H-2282](#h-2282--the-usage-and-the-state-a-bastion-reports-are-its-word)). What makes it real: a network fault between one pod and
+the main installation that the cluster does not see, left alone for a week. The first contact of every replica stays in the audit
+log (`bastion.contact`).
 
 ### H-2451 · The mark refuses a mistaken Valkey, not an operator who means it
 
@@ -1693,7 +1726,8 @@ first starts.
 ### H-2453 · The Bastion's Valkey grows with the addresses of a flood
 
 Stage: the Bastion's own Valkey (R-BAS-034, Q-BAS-533). Subject: its memory under a flood of distinct addresses. Each address costs a
-handful of keys under 200 bytes (the request and miss limiters, the refusal counters, a block and its level), so 100,000 addresses within a
+handful of keys under 200 bytes (the request and miss limiters, the refusal counters, a block and its level) and, while it is blocked, one
+entry of about 100 bytes in the set that counts the blocks (R-BAS-037), which has no bound of its own, so 100,000 addresses within a
 window take about 50 to 100 MB [derived]. The guided-traffic valkey-operator sets no `maxmemory` (its resource has no field for it), so the
 data pods grow to their container limit; an OOM kill fails over, and while both data pods are gone the replicas count per replica (H-2449).
 Live for every Bastion with Valkey from that operator. What makes it real: a flood from many addresses, an IPv6 range for example, against

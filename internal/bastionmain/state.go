@@ -2,6 +2,7 @@ package bastionmain
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -194,6 +196,82 @@ func successors(all, open []replicaFacts, disable *Disable) map[string]bool {
 		}
 		if balance > 0 {
 			out[c.replica] = true
+		}
+	}
+	return out
+}
+
+// ConfigurationGrace is how long after a change of a registration its replicas may still apply the configuration before it: a lost
+// announcement is read again after [SnapshotReload], a replica asks again within the longest handshake interval, and a minute is
+// left for one that failed.
+const ConfigurationGrace = SnapshotReload + config.BastionMaxHandshakeInterval + time.Minute
+
+// Behind are the running replicas that apply an older configuration than the registration's (R-BAS-133, Q-BAS-78260): their last status
+// names a lower revision and came [ConfigurationGrace] or more after the revision was raised. The time the status came decides, so a
+// slow report is not taken for an old configuration. Of a silent or an earlier replica its silence is what is said.
+func Behind(r Registration, presences map[string]Presence) map[string]bool {
+	out := map[string]bool{}
+	for _, st := range r.Status {
+		if presences[st.Replica] != PresenceRunning || st.Status.Configuration.Revision >= r.Revision {
+			continue
+		}
+		if r.RevisionAt == nil || !st.ReportedAt.Before(r.RevisionAt.Add(ConfigurationGrace)) {
+			out[st.Replica] = true
+		}
+	}
+	return out
+}
+
+// SettledAfter is how long after the last first contact or goodbye of a deployment too few replicas are said of it: within it a
+// rollout, a restart or a start may still be under way.
+const SettledAfter = 10 * time.Minute
+
+// Shortfall is a deployment of a registration that runs fewer replicas than it should: Minimum is the most a running replica of it
+// reports as bastion.min_replicas, and Fixed says that the deployment is not scaled, so Minimum is the number it should run.
+type Shortfall struct {
+	BaseURL          string
+	Running, Minimum int
+	Fixed            bool
+}
+
+// BelowMinimum are the deployments that run fewer replicas than their minimum (R-BAS-133, Q-BAS-78270), by base URL. A silent replica
+// counts as one that is there, because it has its own warning, and within [SettledAfter] of a replica's first contact or goodbye
+// nothing is said. A deployment without a running replica reports no minimum, so nothing is said of it either.
+func BelowMinimum(r Registration, now time.Time) []Shortfall {
+	replicas := factsOf(r)
+	presences := presencesOf(replicas, r.Disabled, now)
+	type deployment struct {
+		Shortfall
+		silent int
+		moved  bool
+	}
+	by := map[string]*deployment{}
+	for _, f := range replicas {
+		d := by[f.baseURL]
+		if d == nil {
+			d = &deployment{Shortfall: Shortfall{BaseURL: f.baseURL}}
+			by[f.baseURL] = d
+		}
+		for _, t := range []*time.Time{f.first, f.left} {
+			d.moved = d.moved || t != nil && now.Sub(*t) < SettledAfter
+		}
+		switch presences[f.replica] {
+		case PresenceSilent:
+			d.silent++
+		case PresenceRunning:
+			d.Running++
+			if f.status == nil || f.status.Status.SharedState.MinReplicas == nil {
+				continue
+			}
+			if s := f.status.Status.SharedState; *s.MinReplicas > d.Minimum {
+				d.Minimum, d.Fixed = *s.MinReplicas, *s.MinReplicas == s.Replicas
+			}
+		}
+	}
+	out := []Shortfall{}
+	for _, url := range slices.Sorted(maps.Keys(by)) {
+		if d := by[url]; !d.moved && d.Running > 0 && d.Running+d.silent < d.Minimum {
+			out = append(out, d.Shortfall)
 		}
 	}
 	return out

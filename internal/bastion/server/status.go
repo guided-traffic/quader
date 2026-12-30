@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/bastion/handover"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	bmetrics "github.com/guided-traffic/quader/internal/bastion/metrics"
+	"github.com/guided-traffic/quader/internal/bastion/settings"
 	"github.com/guided-traffic/quader/internal/bastion/shared"
 	"github.com/guided-traffic/quader/internal/bastion/throughput"
 	"github.com/guided-traffic/quader/internal/bastion/usage"
@@ -31,6 +32,10 @@ type reporting struct {
 	state   *shared.State
 	// replicas is bastion.replicas, the divisor of each figure while the replica counts alone (R-BAS-137).
 	replicas int
+	// minReplicas is bastion.min_replicas, 0 where it is not known.
+	minReplicas int
+	// applied is the configuration in force (settings.Holder.Current); nil reports the built-in one.
+	applied func() *settings.Applied
 	// sharing says how the replica counts its limits; nil reads the state's word.
 	sharing func() shared.Sharing
 	// sharedCache is the bucket backend: the cache's figures are the whole Bastion's, which every replica reports alike (Q-BAS-480).
@@ -54,7 +59,7 @@ func (r *reporting) status() iface.ReplicaStatus {
 	if r.sharing != nil {
 		sharing = r.sharing
 	}
-	st.SharedState = iface.SharedState{State: sharing(), Replicas: max(r.replicas, 1)}
+	st.SharedState = r.sharedState(sharing())
 	// What the replica met reading each connection's handovers: the Bastions screen shows it per connection (R-BAS-075).
 	st.Handovers = r.handovers.States()
 	m := r.m
@@ -76,6 +81,13 @@ func (r *reporting) status() iface.ReplicaStatus {
 	if r.pacer != nil {
 		st.Throughput = r.pacer.Status()
 	}
+	if r.applied != nil {
+		a := r.applied()
+		if a.Source != settings.SourceBuiltin {
+			st.Configuration.Revision = a.Configuration.Revision
+		}
+		st.Throughput.ShareBytesPerSecond = shareOf(a.Throughput.BytesPerSecond, st.SharedState)
+	}
 	var blocks []iface.StatusBlock
 	if r.budgets != nil {
 		st.Limited = r.budgets.Limited()
@@ -95,6 +107,31 @@ func (r *reporting) status() iface.ReplicaStatus {
 		cancel()
 	}
 	return st
+}
+
+// sharedState is the word how the replica counts and, while it shares, what the replicas hold together; a number beside another word
+// would be a count nobody shares.
+func (r *reporting) sharedState(word shared.Sharing) iface.SharedState {
+	s := iface.SharedState{State: word, Replicas: max(r.replicas, 1)}
+	if r.minReplicas > 0 {
+		s.MinReplicas = &r.minReplicas
+	}
+	if word == iface.SharingShared && r.state != nil && r.state.Counts != nil {
+		s.Blocked, s.Limited = r.state.Counts.Now()
+	}
+	return s
+}
+
+// shareOf is what one replica reads at most of the deployment's bytes a second: all of them while the replicas count together, its
+// part while it counts alone (R-BAS-137); nil for unlimited.
+func shareOf(bytesPerSecond int64, s iface.SharedState) *int64 {
+	if bytesPerSecond <= 0 {
+		return nil
+	}
+	if s.State != iface.SharingShared {
+		bytesPerSecond = settings.Share(bytesPerSecond, s.Replicas)
+	}
+	return &bytesPerSecond
 }
 
 func gaugeValue(g prometheus.Gauge) float64 {

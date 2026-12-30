@@ -171,3 +171,27 @@ func TestR_LIM_045_AFlushSendsItsUsageInBatchesOfAtMostMaxUsageRows(t *testing.T
 		})
 	}
 }
+
+// TestR_BAS_010_ADrainSaysGoodbyeAndNothingFollowsIt: the state of an ordinary flush says nothing of leaving, the drain's does, and no
+// flush after it sends a state that would read as a replica that runs; while the main installation is unreachable nothing is sent. No
+// data.
+func TestR_BAS_010_ADrainSaysGoodbyeAndNothingFollowsIt(t *testing.T) {
+	state := func(_ *config.BastionAudit, o *downloads.ReporterOptions) {
+		o.Status, o.Usage = stateOnly, func() iface.UsageReport { return iface.UsageReport{BucketSeconds: 300} }
+	}
+	e := newEnv(t, state)
+	downloads.Flush(t.Context(), e.r)
+	if err := e.r.Drain(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	downloads.Flush(t.Context(), e.r)
+	all := e.snd.all()
+	if len(all) != 2 || all[0].Status.Leaving || !all[1].Status.Leaving {
+		t.Fatalf("%d states sent: %+v; want an ordinary one and the goodbye", len(all), all)
+	}
+	alone := newEnv(t, state)
+	alone.reachable.Store(false)
+	if err := alone.r.Drain(t.Context()); err != nil || alone.snd.tries() != 0 {
+		t.Fatalf("a drain without the main installation tried to send %d times (%v)", alone.snd.tries(), err)
+	}
+}

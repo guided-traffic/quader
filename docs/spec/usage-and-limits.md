@@ -1842,7 +1842,8 @@ a Bastion reports its usage and its state on the channel of its download events.
 - **What a Bastion sends**: the batch of [bastion.md](bastion.md) R-BAS-016 gains `usage` (rows per subject key, credential, repository and
   rule in buckets of five minutes: requests, refused requests, cached bytes, uncached bytes, upstream requests, and the limit events per
   figure as `limited` or `wouldLimit`) and `status` (per replica: the cache's fill and capacity, hits, misses, evictions, the protected
-  share, the throughput's state and rate per class, the counts of limited and blocked callers, and at most 100 active blocks). The bounds
+  share, the throughput's state and rate per class, the counts of limited and blocked callers, at most 100 active blocks, and, since interface
+  version 38, what the replicas that share their state count together, [bastion.md](bastion.md) R-BAS-137). The bounds
   are [Q-LIM-308](#q-lim-308--a-bastions-usage-report-is-bounded-per-batch-and-folds-the-rest-into-an-overflow-row). *Added on
   2026-11-30 (the security pass's D1):* a count of a row or an overflow row above what one Bastion can count in one bucket, 2^32
   requests, refusals, upstream requests, limit events or subjects and 2^44 bytes (14 million requests and about 470 Gbit/s for five
@@ -1855,7 +1856,8 @@ a Bastion reports its usage and its state on the channel of its download events.
   `bastion:<bastion ID>`, the five-minute row as reported and the hourly row it falls in, through the replica's usage buffer (R-LIM-028);
   the subject from the key, the repository by its qualified name (a name that no longer exists is recorded without a repository), the
   credential as R-LIM-027 says. The status replaces the replica's row of the transient table `bastion_status` (`bastion_id`, `replica`,
-  `reported_at`, `status jsonb`; export class transient, not in a backup), deleted with the replica's contact (R-BAS-010).
+  `reported_at`, `status jsonb`; export class transient, not in a backup), deleted with the replica's contact (R-BAS-010). The replica's
+  goodbye and its confirmation of a disable outlive it on the contact's row (R-BAS-133).
 - **What a reader sees**: the overview's rows and a subject's detail list the consumption per place, a Bastion's place among them, and the
   sum (decision 15's pattern, Q-LIM-306); the place filter of the overview ([api-and-ui.md](api-and-ui.md) R-UI-242); the card's live state
   ([api-and-ui.md](api-and-ui.md) R-UI-240), read from `GET /api/v1/bastions/{name}` as `status` per replica.

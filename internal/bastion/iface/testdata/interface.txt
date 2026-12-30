@@ -1,4 +1,4 @@
-interface version 37
+interface version 38
 const APIPrefix = "/api/"
 const APIv1Prefix = "/api/v1/"
 const BearerScheme = "Bearer"
@@ -391,6 +391,8 @@ type Configuration: field Display Display `json:"display"`
 type Configuration: field Limits Limits `json:"limits"`
 type Configuration: field Revision int64 `json:"revision"`
 type Configuration: field Switches Switches `json:"switches"`
+type ConfigurationInForce struct
+type ConfigurationInForce: field Revision int64 `json:"revision"`
 type Cursor struct
 type Cursor: field At time.Time
 type Cursor: field ID string
@@ -573,7 +575,9 @@ type ReplicaStatus: field At time.Time `json:"at"`
 type ReplicaStatus: field Blocked int64 `json:"blocked"`
 type ReplicaStatus: field Blocks []StatusBlock `json:"blocks"`
 type ReplicaStatus: field Cache CacheStatus `json:"cache"`
+type ReplicaStatus: field Configuration ConfigurationInForce `json:"configuration"`
 type ReplicaStatus: field Handovers []HandoverState `json:"handovers"`
+type ReplicaStatus: field Leaving bool `json:"leaving"`
 type ReplicaStatus: field Limited int64 `json:"limited"`
 type ReplicaStatus: field Operation Operation `json:"operation"`
 type ReplicaStatus: field Replica string `json:"replica"`
@@ -594,6 +598,9 @@ type ServedRow: field Last time.Time `json:"last"`
 type ServedRow: field Repository string `json:"repository"`
 type ServedRow: field SHA256 string `json:"sha256"`
 type SharedState struct
+type SharedState: field Blocked *int64 `json:"blocked"`
+type SharedState: field Limited *int64 `json:"limited"`
+type SharedState: field MinReplicas *int `json:"minReplicas"`
 type SharedState: field Replicas int `json:"replicas"`
 type SharedState: field State Sharing `json:"state"`
 type Sharing string
@@ -638,6 +645,7 @@ type ThroughputHours: field SignedIn *int64 `json:"signedIn"`
 type ThroughputStatus struct
 type ThroughputStatus: field BytesPerSecondByClass ThroughputClasses `json:"bytesPerSecondByClass"`
 type ThroughputStatus: field Limited bool `json:"limited"`
+type ThroughputStatus: field ShareBytesPerSecond *int64 `json:"shareBytesPerSecond"`
 type UsageOverflow struct
 type UsageOverflow: field BucketStart time.Time `json:"bucketStart"`
 type UsageOverflow: field CachedBytes int64 `json:"cachedBytes"`

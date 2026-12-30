@@ -11,6 +11,8 @@ import {
   handoverSwitches,
   inDays,
   sampleBastion,
+  sampleBastionReport,
+  sampleSharedState,
   sampleBastionContact,
   sampleBastionToken,
 } from '../../api/testing/fakes-bastions';
@@ -47,18 +49,12 @@ const sharedReport = (
   state: Bastion['status'][number]['sharedState']['state'],
   replicas = 2,
   reportedAt = inDays(-1 / 1440),
-): Bastion['status'][number] => ({
-  replica,
-  presence: Date.now() - Date.parse(reportedAt) > 5 * 60_000 ? 'silent' : 'running',
-  reportedAt,
-  cache: { shared: false, bytes: 0, capacityBytes: 1, hits: 0, misses: 0, evictions: 0, protectedBytes: 0 },
-  throughput: { limited: false, bytesPerSecondByClass: { anonymous: 0, signedIn: 0, catalogue: 0 } },
-  limited: 0,
-  blocked: 0,
-  blocks: [],
-  operation: { disabled: null, running: 0 },
-  sharedState: { state, replicas },
-});
+): Bastion['status'][number] =>
+  sampleBastionReport(replica, {
+    presence: Date.now() - Date.parse(reportedAt) > 5 * 60_000 ? 'silent' : 'running',
+    reportedAt,
+    sharedState: sampleSharedState({ state, replicas }),
+  });
 /** The help signs of an element: each one's name and sentence. */
 const signs = (el: Element): [string, string][] =>
   [...el.querySelectorAll('button.help-sign')].map((b) => [b.getAttribute('aria-label') ?? '', described(b)]);
@@ -1198,19 +1194,15 @@ describe("A Bastion's limits, throughput, switches and state on its card (R-UI-2
   const pressedMode = (el: HTMLElement): string => text(modeButtons(el).find((b) => b.getAttribute('aria-pressed') === 'true')!);
   const fieldNamed = (el: ParentNode, name: string): HTMLInputElement => el.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
   /** What a replica reported a minute ago (R-LIM-045): half of the state line's figures, a block, two callers limited. */
-  const report = (replica: string, over: Partial<Bastion['status'][number]> = {}): Bastion['status'][number] => ({
-    replica,
-    presence: 'running',
-    reportedAt: inDays(-1 / 1440),
-    cache: { shared: true, bytes: 7e9, capacityBytes: 10e9, hits: 970, misses: 30, evictions: 4, protectedBytes: 4.5e9 },
-    throughput: { limited: false, bytesPerSecondByClass: { anonymous: 10e6, signedIn: 10.5e6, catalogue: 0 } },
-    limited: 2,
-    blocked: 1,
-    blocks: [{ address: '203.0.113.9/32', until: inDays(0.01), reason: 'refusals' }],
-    operation: { disabled: null, running: 0 },
-    sharedState: { state: 'shared', replicas: 2 },
-    ...over,
-  });
+  const report = (replica: string, over: Partial<Bastion['status'][number]> = {}): Bastion['status'][number] =>
+    sampleBastionReport(replica, {
+      cache: { shared: true, bytes: 7e9, capacityBytes: 10e9, hits: 970, misses: 30, evictions: 4, protectedBytes: 4.5e9 },
+      throughput: { limited: false, shareBytesPerSecond: 200e6, bytesPerSecondByClass: { anonymous: 10e6, signedIn: 10.5e6, catalogue: 0 } },
+      limited: 2,
+      blocked: 1,
+      blocks: [{ address: '203.0.113.9/32', until: inDays(0.01), reason: 'refusals' }],
+      ...over,
+    });
   const withProfiles = (g: <A>(token: abstract new (...args: never[]) => A) => A): void => {
     (g(LimitsApi) as FakeLimitsApi).profileList = [...sampleProfiles(), ...sampleBastionProfiles()];
   };
@@ -1987,18 +1979,8 @@ describe("A Bastion's replicas and tokens, one line each (R-UI-240)", () => {
     expect(headHosts({ contacts: [] }, now)).toEqual([]);
     expect(hostOf('https://pkgs.example.com:443/')).toBe('pkgs.example.com');
     // The bucket of each deployment once, the two deployments' buckets added (F1 of W-41): 7 + 5 GB, not the larger alone.
-    const shared = (replica: string, bytes: number): Bastion['status'][number] => ({
-      replica,
-      presence: 'running',
-      reportedAt: new Date(Date.now() - 60_000).toISOString(),
-      cache: { shared: true, bytes, capacityBytes: 10e9, hits: 1, misses: 0, evictions: 0, protectedBytes: 0 },
-      throughput: { limited: false, bytesPerSecondByClass: { anonymous: 0, signedIn: 0, catalogue: 0 } },
-      limited: 0,
-      blocked: 0,
-      blocks: [],
-      operation: { disabled: null, running: 0 },
-      sharedState: { state: 'shared', replicas: 2 },
-    });
+    const shared = (replica: string, bytes: number): Bastion['status'][number] =>
+      sampleBastionReport(replica, { cache: { shared: true, bytes, capacityBytes: 10e9, hits: 1, misses: 0, evictions: 0, protectedBytes: 0 } });
     const state = bastionState(
       { contacts, status: [shared('eu-1', 7e9), shared('eu-2', 7e9), shared('us-1', 5e9)] },
       Date.now(),

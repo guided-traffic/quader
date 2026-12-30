@@ -270,8 +270,12 @@ func (r *Registrations) release(ctx context.Context, tx meta.Tx, c principal.Cal
 	return r.recordDeclared(ctx, tx, c, audit.Subject{Kind: "bastion", ID: gone.ID, Name: gone.Name}, "declared", "configuration_removed")
 }
 
-// recordDeclared records bastion.updated for a member the configuration changed, with the reason.
+// recordDeclared records bastion.updated for a member the configuration changed, with the reason, and announces the change area of the
+// configuration: the description and the mark raise the revision a handshake sends (R-BAS-133).
 func (r *Registrations) recordDeclared(ctx context.Context, tx meta.Tx, c principal.Caller, subject audit.Subject, field, reason string) error {
+	if err := r.notifyArea(tx, cluster.AreaBastionConfiguration, subject.ID); err != nil {
+		return err
+	}
 	return r.o.Recorder.RecordTx(ctx, tx, audit.Event{
 		Type: audit.EventBastionUpdated, Outcome: audit.Success, Actor: c.Actor, Source: c.Source, Subject: subject,
 		Details: mustJSON(map[string]any{"fields": []string{field}, "reason": reason}),

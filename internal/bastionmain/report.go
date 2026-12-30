@@ -236,7 +236,8 @@ func eventsOf(m map[string]int64, mode limits.Mode) []limits.EventDelta {
 }
 
 // acceptStatus replaces the state of the replica that sent the batch (R-LIM-045), with only the blocks that have not ended, and now
-// and then deletes the states no replica reported within statusRetention (Q-BAS-443). A batch without a replica's state, one whose
+// and then deletes the states no replica reported within statusRetention (Q-BAS-443). The statement keeps the replica's
+// goodbye and its confirmation of a disable on its contact (R-BAS-133). A batch without a replica's state, one whose
 // replica name differs from the recognition's, and a replica without a contact row write nothing.
 func (in *Intake) acceptStatus(ctx context.Context, rec Recognition, st iface.ReplicaStatus, now time.Time) error {
 	w := in.o.Usage.Writer
@@ -245,6 +246,10 @@ func (in *Intake) acceptStatus(ctx context.Context, rec Recognition, st iface.Re
 	}
 	st.Blocks = activeBlocks(st.Blocks, now)
 	raw := mustJSON(st)
+	mode := ""
+	if d := st.Operation.Disabled; d != nil {
+		mode = string(*d)
+	}
 	prune := false
 	in.mu.Lock()
 	if now.Sub(in.prunedAt) >= statusPruneInterval {
@@ -257,7 +262,9 @@ func (in *Intake) acceptStatus(ctx context.Context, rec Recognition, st iface.Re
 			return errNotPostgres
 		}
 		qs := q.New(ptx)
-		if _, err := qs.BastionStatusUpsert(ctx, q.BastionStatusUpsertParams{BastionID: rec.BastionID, Replica: st.Replica, Status: string(raw)}); err != nil {
+		if _, err := qs.BastionStatusUpsert(ctx, q.BastionStatusUpsertParams{
+			BastionID: rec.BastionID, Replica: st.Replica, Status: string(raw), Leaving: st.Leaving, Disabled: mode,
+		}); err != nil {
 			return err
 		}
 		if prune {

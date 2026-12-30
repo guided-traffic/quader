@@ -140,4 +140,9 @@ package iface
 // Version 37 (R-BAS-023, R-BAS-095, Q-BAS-45060, formats/hex.md Q-HEX-8120): the format table's pairedDocuments, the documents a
 // Bastion fills and revalidates together with their detached signature ([DocumentPair]), and the error shape erlang-term
 // ([ErrorShapeErlangTerm]).
-const InterfaceVersion = 37
+//
+// Version 38 (R-LIM-045, R-BAS-010, R-BAS-037, R-BAS-137, Q-BAS-78250): the status says what the replicas that share their state hold
+// together ([SharedState.Blocked], [SharedState.Limited]), the deployment's fewest replicas ([SharedState.MinReplicas]), the revision of
+// the configuration in force ([ReplicaStatus.Configuration]), the share of the throughput the replica holds itself to
+// ([ThroughputStatus.ShareBytesPerSecond]) and the replica's goodbye ([ReplicaStatus.Leaving]).
+const InterfaceVersion = 38

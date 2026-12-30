@@ -80,23 +80,36 @@ function limits(over: Partial<Schema<'BastionLimits'>> = {}): Schema<'BastionLim
   };
 }
 
+/** How a replica without Valkey counts (R-BAS-137): alone, one of `replicas`, none fewer. */
+function alone(replicas: number, state: Report['sharedState']['state'] = 'per_replica'): Report['sharedState'] {
+  return { state, replicas, minReplicas: replicas, blocked: null, limited: null };
+}
+
+/** How the replicas behind a Valkey count: together, `blocked` addresses and `limited` callers; null is not counted. */
+function shared(replicas: number, blocked: number | null = 0, limited: number | null = 0): Report['sharedState'] {
+  return { state: 'shared', replicas, minReplicas: replicas, blocked, limited };
+}
+
 /** What a replica reported a minute ago (R-LIM-045): half of the card's line, the read rate near its cap, blocks. */
 function report(replica: string, blocks: Report['blocks'], over: Partial<Report> = {}): Report {
   return {
     replica,
     presence: 'running',
     reportedAt: at(-1 / 1440),
+    leaving: false,
+    configuration: { revision: 4 },
+    behind: false,
     // The volume backend: each replica's cache is its own, and the card adds them up (Q-BAS-480).
     cache: { shared: false, bytes: 7_000_000_000, capacityBytes: 10_000_000_000, hits: 9_700, misses: 300, evictions: 12, protectedBytes: 4_500_000_000 },
     // Together 132 of the registration's 150 MB/s: the meter close to its cap, in the warning colour.
-    throughput: { limited: false, bytesPerSecondByClass: { anonymous: 18_000_000, signedIn: 46_000_000, catalogue: 2_000_000 } },
+    throughput: { limited: false, shareBytesPerSecond: 75_000_000, bytesPerSecondByClass: { anonymous: 18_000_000, signedIn: 46_000_000, catalogue: 2_000_000 } },
     limited: 2,
     blocked: blocks.length,
     blocks,
     // Working (R-BAS-133): no disable applied, nothing to confirm.
     operation: { disabled: null, running: 0 },
     // Two replicas without Valkey (R-BAS-137): each counts alone, the line says "limits per replica".
-    sharedState: { state: 'per_replica', replicas: 2 },
+    sharedState: alone(2),
     ...over,
   };
 }
@@ -125,6 +138,7 @@ function registrations(frankfurtOn: boolean, handovers: readonly NonNullable<Rep
         state: 'connected',
         running: 0,
         asOf: at(0),
+        belowMinimum: [],
         declared: null,
         switches: { handover: frankfurtOn, gui: true, docs: true, hideRepositories: false },
         // What the main installation last built for its web interface (R-BAS-104): built a few minutes ago in the walks of the direct
@@ -172,6 +186,7 @@ function registrations(frankfurtOn: boolean, handovers: readonly NonNullable<Rep
         state: 'connected',
         running: 0,
         asOf: at(0),
+        belowMinimum: [],
         // Declared in the Helm values (R-BAS-127, Q-UI-1497 to Q-UI-1499): the lock line with the Secret, no Delete, the networks in
         // their fields and the warning of its replica's unlisted address with its Add, unavailable (R-UI-270), the declared token
         // without an expiry and without Revoke beside one issued on the screen.
@@ -200,6 +215,7 @@ function registrations(frankfurtOn: boolean, handovers: readonly NonNullable<Rep
         state: 'noContact',
         running: 0,
         asOf: at(0),
+        belowMinimum: [],
         declared: null,
         // Registered a moment ago and never contacted: no token, no replica, no report, the web interface off, nothing built (Q-UI-1616:
         // its section in plain view all the same).
@@ -220,6 +236,7 @@ function registrations(frankfurtOn: boolean, handovers: readonly NonNullable<Rep
         state: 'connected',
         running: 0,
         asOf: at(0),
+        belowMinimum: [],
         declared: null,
         // Healthy (W-39's 2.2): one replica a minute ago, its address listed, a token a year away, the web interface built, the direct
         // reads off, Internet in Enforce at 200 MB/s: every section closed and one line.
@@ -229,8 +246,8 @@ function registrations(frankfurtOn: boolean, handovers: readonly NonNullable<Rep
         status: [
           report('quader-bastion-dmz-munich-5c7d9f8b6-q7w3n', [], {
             limited: 0,
-            throughput: { limited: false, bytesPerSecondByClass: { anonymous: 9_000_000, signedIn: 32_000_000, catalogue: 0 } },
-            sharedState: { state: 'per_replica', replicas: 1 },
+            throughput: { limited: false, shareBytesPerSecond: 75_000_000, bytesPerSecondByClass: { anonymous: 9_000_000, signedIn: 32_000_000, catalogue: 0 } },
+            sharedState: alone(1),
           }),
         ],
         egress: ['192.0.2.64/28'],
@@ -393,7 +410,7 @@ function reportBastionState(): void {
     replica: 'quader-bastion-6c9f7d5b8-k2m4x',
     at: new Date().toISOString(),
     cache: { shared: true, bytes: 7_000_000_000, capacityBytes: 20_000_000_000, hits: 9_700, misses: 300, evictions: 12, protectedBytes: 4_500_000_000 },
-    throughput: { limited: false, bytesPerSecondByClass: { anonymous: 12_000_000, signedIn: 29_000_000, catalogue: 0 } },
+    throughput: { limited: false, shareBytesPerSecond: 75_000_000, bytesPerSecondByClass: { anonymous: 12_000_000, signedIn: 29_000_000, catalogue: 0 } },
     limited: 4,
     blocked: 3,
     // One block of each reason of the closed list (R-LIM-045).
@@ -403,7 +420,9 @@ function reportBastionState(): void {
       { address: '198.51.100.77/32', until: until(1), reason: 'refused_requests' },
     ],
     operation: { disabled: null, running: 0 },
-    sharedState: { state: 'shared', replicas: 2 },
+    leaving: false,
+    configuration: { revision: 1 },
+    sharedState: shared(2, 3, 4),
   };
   psql(`INSERT INTO bastion_status (bastion_id, replica, reported_at, status)
 SELECT p.id, 'quader-bastion-6c9f7d5b8-k2m4x', now(), '${JSON.stringify(status)}'::jsonb
@@ -564,6 +583,7 @@ function healthy(name: string, id: string, contacts: Schema<'BastionContact'>[],
     running: 0,
     // The server's time of the read, by which the card judges every time (Q-UI-1701): the browser's, as the fixture's times are.
     asOf: at(0),
+    belowMinimum: [],
     declared: null,
     switches: { handover: false, gui: true, docs: true, hideRepositories: false },
     catalogue: { outcome: 'built', reason: null, checkedAt: at(-1 / 1440), builtAt: at(-3 / 1440) },
@@ -581,10 +601,10 @@ function healthy(name: string, id: string, contacts: Schema<'BastionContact'>[],
  * What a replica of a deployment on the bucket backend reports: its deployment's bucket, which each of its replicas reports alike, and its
  * limits shared through the Bastion's Valkey unless `sharedState` says otherwise (R-BAS-137).
  */
-function bucketReport(replica: string, bytesPerSecond: number, operation: Report['operation'] = { disabled: null, running: 0 }, sharedState: Report['sharedState'] = { state: 'shared', replicas: 3 }): Report {
+function bucketReport(replica: string, bytesPerSecond: number, operation: Report['operation'] = { disabled: null, running: 0 }, sharedState: Report['sharedState'] = shared(3)): Report {
   return report(replica, [], {
     cache: { shared: true, bytes: 3_500_000_000, capacityBytes: 5_000_000_000, hits: 9_700, misses: 300, evictions: 12, protectedBytes: 2_250_000_000 },
-    throughput: { limited: false, bytesPerSecondByClass: { anonymous: bytesPerSecond / 4, signedIn: (bytesPerSecond * 3) / 4, catalogue: 0 } },
+    throughput: { limited: false, shareBytesPerSecond: 75_000_000, bytesPerSecondByClass: { anonymous: bytesPerSecond / 4, signedIn: (bytesPerSecond * 3) / 4, catalogue: 0 } },
     limited: 0,
     operation,
     sharedState,
@@ -647,7 +667,7 @@ function stateRegistrations(): Schema<'BastionList'> {
       // Connected, its one warning inside (Q-UI-1665): its token expires in 12 days, which the folded head names after the badge. Its
       // replica's handshake is 20 minutes old and its status a minute: heard, as the badge says (R-BAS-133), so no line warns of silence.
       healthy('dmz-dresden', '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a66', [contact('quader-bastion-2a4b6c8d7-d5r9t', '192.0.2.76', 'https://packages.dmz-dresden.example.com', 20)], {
-        status: [bucketReport('quader-bastion-2a4b6c8d7-d5r9t', 6_000_000, { disabled: null, running: 0 }, { state: 'shared', replicas: 1 })],
+        status: [bucketReport('quader-bastion-2a4b6c8d7-d5r9t', 6_000_000, { disabled: null, running: 0 }, shared(1))],
         tokens: [token('0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e66', 'dresden 2026', 'qdr_bst_D7nq', 353, 12)],
       }),
     ],
@@ -730,7 +750,7 @@ function sharingRegistrations(): Schema<'BastionList'> {
   const pair = (name: string, id: string, address: string, state: NonNullable<Report['sharedState']>['state']): Bastion => {
     const replicas = [`quader-bastion-${id.slice(-2)}7c6d5b4-k2m4x`, `quader-bastion-${id.slice(-2)}7c6d5b4-p8r3t`];
     return healthy(name, id, replicas.map((r, i) => contact(r, address, `https://packages.${name}.example.com`, i + 1)), {
-      status: replicas.map((r) => bucketReport(r, 8_000_000, { disabled: null, running: 0 }, { state, replicas: 2 })),
+      status: replicas.map((r) => bucketReport(r, 8_000_000, { disabled: null, running: 0 }, state === 'shared' ? shared(2) : alone(2, state))),
     });
   };
   return {
@@ -755,7 +775,7 @@ function deployments(name: string, id: string): Bastion {
     name,
     id,
     replicas.map(({ r, s, i }) => contact(r, s.address, s.url, i + 1)),
-    { status: replicas.map(({ r }) => bucketReport(r, 8_000_000, { disabled: null, running: 0 }, { state: 'shared', replicas: 2 })) },
+    { status: replicas.map(({ r }) => bucketReport(r, 8_000_000, { disabled: null, running: 0 }, shared(2))) },
   );
 }
 

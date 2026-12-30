@@ -226,7 +226,7 @@ func TestR_BAS_046_TheChartManagedKeysAreMarkedInTheSchema(t *testing.T) {
 		"server.tls.min_version": true, "server.tls.reload_interval": true,
 		"server.ops_tls.inherit": true, "server.ops_tls.certificates": true,
 		"bastion.main.token_file": true, "bastion.main.ca_file": true, "bastion.signing_key_file": true, "metrics.bearer_token_file": true,
-		"bastion.cache.volume.dir": true, "bastion.cache.volume.persistent": true, "bastion.cache.bucket.ca_file": true, "bastion.replicas": true, "bastion.cache.encryption_key_file": true,
+		"bastion.cache.volume.dir": true, "bastion.cache.volume.persistent": true, "bastion.cache.bucket.ca_file": true, "bastion.replicas": true, "bastion.min_replicas": true, "bastion.cache.encryption_key_file": true,
 		"bastion.edge_limit.enabled": true, "bastion.edge_limit.requests_per_second": true, "bastion.edge_limit.connections": true,
 		"bastion.cache.bucket.credentials.access_key_id_file": true, "bastion.cache.bucket.credentials.secret_access_key_file": true,
 		"valkey.username_file": true, "valkey.password_file": true, "valkey.sentinel.username_file": true, "valkey.sentinel.password_file": true, "valkey.tls.ca_file": true, "tracing.ca_file": true,
@@ -460,5 +460,34 @@ func TestR_BAS_093_AKeyThatMovedIntoTheConfigurationStopsStartupNamingIt(t *test
 		if !strings.Contains(msg, want) || !strings.Contains(msg, "the role bastion") {
 			t.Errorf("error does not name %q and the role:\n%s", want, msg)
 		}
+	}
+}
+
+// TestR_BAS_025_TheFewestReplicasAreAtMostTheReplicas: bastion.min_replicas is 0, not known, by default; it may be as many as
+// bastion.replicas and not one more. Unit, milliseconds.
+func TestR_BAS_025_TheFewestReplicasAreAtMostTheReplicas(t *testing.T) {
+	with := func(keys string) string { return strings.Replace(bastionMinimal, "bastion:\n", "bastion:\n  "+keys, 1) }
+	if c := mustLoadBastion(t, bastionMinimal); c.Bastion.MinReplicas != 0 {
+		t.Errorf("bastion.min_replicas = %d by default, want 0", c.Bastion.MinReplicas)
+	}
+	if c := mustLoadBastion(t, with("replicas: 2\n  min_replicas: 2\n")); c.Bastion.MinReplicas != 2 {
+		t.Errorf("bastion.min_replicas = %d, want 2", c.Bastion.MinReplicas)
+	}
+	if msg := bastionIssues(t, with("replicas: 2\n  min_replicas: 3\n")); !strings.Contains(msg, "bastion.min_replicas") || !strings.Contains(msg, "must not exceed replicas (2)") {
+		t.Errorf("a minimum above the replicas: %s", msg)
+	}
+}
+
+// TestR_BAS_133_TheLongestHandshakeIntervalIsTheConstant: the bound of bastion.main.handshake_interval is the constant the main
+// installation counts with. Unit, milliseconds.
+func TestR_BAS_133_TheLongestHandshakeIntervalIsTheConstant(t *testing.T) {
+	with := func(d time.Duration) string {
+		return strings.Replace(bastionMinimal, "  main:\n", "  main:\n    handshake_interval: "+d.String()+"\n", 1)
+	}
+	if c := mustLoadBastion(t, with(BastionMaxHandshakeInterval)); c.Bastion.Main.HandshakeInterval != BastionMaxHandshakeInterval {
+		t.Errorf("the longest interval loads as %s", c.Bastion.Main.HandshakeInterval)
+	}
+	if msg := bastionIssues(t, with(BastionMaxHandshakeInterval+time.Second)); !strings.Contains(msg, "handshake_interval") {
+		t.Errorf("an interval above the constant: %s", msg)
 	}
 }

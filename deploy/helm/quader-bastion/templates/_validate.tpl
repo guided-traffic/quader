@@ -197,8 +197,7 @@ registration lies above it (R-BAS-093); the chart no longer knows those figures.
 {{- end -}}
 {{- end -}}
 {{- if $v.highAvailability.enforce -}}
-{{- $min := ternary $v.autoscaling.minReplicas $v.replicaCount $v.autoscaling.enabled -}}
-{{- if lt (int $min) 2 -}}
+{{- if lt (include "quader-bastion.minReplicas" . | int) 2 -}}
 {{- fail (printf "quader-bastion: highAvailability.enforce needs %s of at least 2 (workload %s)" (ternary "autoscaling.minReplicas" "replicaCount" $v.autoscaling.enabled) $fullname) -}}
 {{- end -}}
 {{- if not $v.podDisruptionBudget.enabled -}}

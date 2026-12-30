@@ -8,6 +8,7 @@
 - bastion.edge_limit
 - bastion.main.ca_file
 - bastion.main.token_file
+- bastion.min_replicas
 - bastion.replicas
 - bastion.signing_key_file
 - metrics.bearer_token_file

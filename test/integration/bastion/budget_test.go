@@ -5,6 +5,7 @@ package bastion
 import (
 	"encoding/json"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -79,7 +80,7 @@ func TestR_BAS_096_ASubjectOverItsBudgetIsRefusedInItsFormatsShapeAndItsUsageAnd
 		t.Fatalf("the registration's status: %s (%v)", a.Body, err)
 	}
 	// One replica without Valkey counts alone (R-BAS-137).
-	if got := reg.Status[0].SharedState; got != (iface.SharedState{State: iface.SharingPerReplica, Replicas: 1}) {
+	if got := reg.Status[0].SharedState; !reflect.DeepEqual(got, iface.SharedState{State: iface.SharingPerReplica, Replicas: 1}) {
 		t.Fatalf("the replica's shared state: %+v", got)
 	}
 }

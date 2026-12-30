@@ -150,6 +150,15 @@ the volume backend with secrets.cacheKey), the spool plus the headroom, in whole
 {{- end -}}
 {{- end -}}
 
+{{/* bastion.min_replicas (R-BAS-025): replicaCount, or autoscaling.minReplicas with autoscaling. */}}
+{{- define "quader-bastion.minReplicas" -}}
+{{- if .Values.autoscaling.enabled -}}
+{{- .Values.autoscaling.minReplicas -}}
+{{- else -}}
+{{- .Values.replicaCount -}}
+{{- end -}}
+{{- end -}}
+
 {{/* The Secret of the listener's key pair: tls.existingSecret, or the Certificate's <fullname>-tls. */}}
 {{- define "quader-bastion.tlsSecretName" -}}
 {{- default (printf "%s-tls" (include "quader-bastion.fullname" .)) .Values.tls.existingSecret -}}
@@ -205,7 +214,7 @@ Secret rolls nothing.
 {{- if $trust -}}
 {{- $_ := set $main "ca_file" $trust -}}
 {{- end -}}
-{{- $bastion := dict "main" $main "replicas" (include "quader-bastion.replicas" . | int) "signing_key_file" "/var/run/secrets/quader/signing-key/key" -}}
+{{- $bastion := dict "main" $main "replicas" (include "quader-bastion.replicas" . | int) "min_replicas" (include "quader-bastion.minReplicas" . | int) "signing_key_file" "/var/run/secrets/quader/signing-key/key" -}}
 {{- $cache := dict -}}
 {{- if $s.cacheKey.existingSecret -}}
 {{- $_ := set $cache "encryption_key_file" "/var/run/secrets/quader/cache-key/key" -}}

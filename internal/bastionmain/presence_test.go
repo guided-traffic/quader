@@ -3,10 +3,12 @@ package bastionmain
 import (
 	"fmt"
 	"maps"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/bastion/iface"
+	"github.com/guided-traffic/quader/internal/config"
 )
 
 // Which stored replica of a Bastion runs, is silent or is an earlier one (R-BAS-133). Unit tests, milliseconds, no data.
@@ -18,9 +20,9 @@ type aReplica struct {
 	heard, first, left time.Duration
 	// confirmed is when it confirmed a disable, zero for never.
 	confirmed time.Duration
-	// n is the number of replicas its status reports, 0 for no status.
-	n   int
-	url string
+	// n is the number of replicas its status reports, 0 for no status; min the fewest, 0 for not known.
+	n, min int
+	url    string
 }
 
 // registrationOf builds the registration of the replicas at now.
@@ -37,9 +39,13 @@ func registrationOf(now time.Time, replicas ...aReplica) Registration {
 		c := Contact{Replica: x.name, ContactAt: now.Add(-x.heard), BaseURL: x.url, FirstContactAt: at(x.first), LeftAt: at(x.left), DisableConfirmedAt: at(x.confirmed)}
 		r.Contacts = append(r.Contacts, c)
 		if x.n > 0 {
+			var least *int
+			if x.min > 0 {
+				least = &x.min
+			}
 			r.Status = append(r.Status, ReplicaState{
 				Replica: x.name, ReportedAt: now.Add(-x.heard),
-				Status: iface.ReplicaStatus{Replica: x.name, SharedState: iface.SharedState{State: iface.SharingShared, Replicas: x.n}},
+				Status: iface.ReplicaStatus{Replica: x.name, SharedState: iface.SharedState{State: iface.SharingShared, Replicas: x.n, MinReplicas: least}},
 			})
 		}
 	}
@@ -216,5 +222,100 @@ func TestR_BAS_010_TheDocumentListsTheNewestEarlierReplicas(t *testing.T) {
 	}
 	if none := EarlierOf(registrationOf(now, replicas[0]), Presences(registrationOf(now, replicas[0]), now)); none != nil {
 		t.Errorf("without an earlier replica: %+v", none)
+	}
+}
+
+// TestR_BAS_133_ADeploymentThatRunsTooFewReplicasIsNamed: fewer running and silent replicas than the minimum a running one reports are
+// named once ten minutes passed since the deployment's last first contact or goodbye, for each deployment on its own; a rollout, a
+// surge, a start and a deployment scaled to 0 are not.
+func TestR_BAS_133_ADeploymentThatRunsTooFewReplicasIsNamed(t *testing.T) {
+	now := time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC)
+	const day = 24 * time.Hour
+	const old = 30 * day
+	run := func(name string, first time.Duration, min, n int) aReplica {
+		return aReplica{name: name, heard: time.Second, first: first, min: min, n: n}
+	}
+	gone := func(name string, ago time.Duration) aReplica {
+		return aReplica{name: name, heard: ago, first: old, left: ago}
+	}
+	silent := func(name string) aReplica { return aReplica{name: name, heard: 6 * day, first: old} }
+	at := func(url string, x aReplica) aReplica { x.url = url; return x }
+	const one, two = "https://one.example.com", "https://two.example.com"
+	for _, c := range []struct {
+		name     string
+		replicas []aReplica
+		want     []Shortfall
+	}{
+		{"all run", []aReplica{run("a", old, 2, 2), run("b", old, 2, 2)}, nil},
+		{"one cut off, 6 days", []aReplica{run("a", old, 2, 2), silent("b")}, nil},
+		{"the same after 7 days, the row gone", []aReplica{run("a", old, 2, 2)}, []Shortfall{{Running: 1, Minimum: 2, Fixed: true}}},
+		{"three wanted, one silent, one gone", []aReplica{run("a", old, 3, 3), silent("b")}, []Shortfall{{Running: 1, Minimum: 3, Fixed: true}}},
+		{"a rollout under way", []aReplica{run("a", old, 2, 2), gone("b", SettledAfter-time.Second)}, nil},
+		{"a stalled rollout", []aReplica{run("a", old, 2, 2), gone("b", SettledAfter)}, []Shortfall{{Running: 1, Minimum: 2, Fixed: true}}},
+		{"a surge, a minute ago", []aReplica{run("a", old, 2, 2), run("b", old, 2, 2), run("c", time.Minute, 2, 2)}, nil},
+		{"a surge, 11 minutes ago", []aReplica{run("a", old, 2, 2), run("b", old, 2, 2), run("c", 11*time.Minute, 2, 2)}, nil},
+		{"a first start: the first of two is here", []aReplica{run("a", 2*time.Minute, 2, 2)}, nil},
+		{"autoscaled, at rest", []aReplica{run("a", old, 2, 8), run("b", old, 2, 8)}, nil},
+		{"autoscaled, below its minimum", []aReplica{run("a", old, 2, 8)}, []Shortfall{{Running: 1, Minimum: 2}}},
+		{"scaled to 0", []aReplica{gone("a", 11*time.Minute), gone("b", 11*time.Minute)}, nil},
+		{"nobody runs, two silent", []aReplica{silent("a"), silent("b")}, nil},
+		{"no minimum reported", []aReplica{run("a", old, 0, 2)}, nil},
+		{"two running report 2 and 3", []aReplica{run("a", old, 2, 3), run("b", old, 3, 3)}, []Shortfall{{Running: 2, Minimum: 3, Fixed: true}}},
+		{"a first contact that is not known", []aReplica{run("a", 0, 2, 2)}, []Shortfall{{Running: 1, Minimum: 2, Fixed: true}}},
+		{"two deployments: one whole, with a goodbye a minute ago, the other short", []aReplica{
+			at(one, run("a", old, 2, 2)), at(one, run("b", old, 2, 2)), at(one, gone("c", time.Minute)), at(two, run("d", old, 2, 2)),
+		}, []Shortfall{{BaseURL: two, Running: 1, Minimum: 2, Fixed: true}}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := BelowMinimum(registrationOf(now, c.replicas...), now); got == nil || !slices.Equal(got, c.want) {
+				t.Errorf("BelowMinimum = %+v, want %+v", got, c.want)
+			}
+		})
+	}
+}
+
+// TestR_BAS_133_AReplicaWithAnOlderConfigurationIsNamed: a running replica whose status names a lower revision than the registration's is
+// behind from the moment such a status came the whole grace after the revision was raised, one replica alone and all of them alike; a
+// change that is not dated is long ago, the built-in configuration is the oldest, and a silent or an earlier replica is never behind.
+func TestR_BAS_133_AReplicaWithAnOlderConfigurationIsNamed(t *testing.T) {
+	if want := SnapshotReload + config.BastionMaxHandshakeInterval + time.Minute; ConfigurationGrace != want {
+		t.Errorf("the grace %s, want the snapshot's reload, the longest handshake interval and a minute: %s", ConfigurationGrace, want)
+	}
+	now := time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC)
+	reported := now.Add(-time.Second) // when every running replica's status came
+	at := func(before time.Duration) *time.Time { v := reported.Add(-before); return &v }
+	running := func(revisions ...int64) Registration {
+		var rs []aReplica
+		for i := range revisions {
+			rs = append(rs, aReplica{name: string(rune('a' + i)), heard: time.Second, n: 2})
+		}
+		r := registrationOf(now, rs...)
+		for i, rev := range revisions {
+			r.Status[i].Status.Configuration.Revision = rev
+		}
+		return r
+	}
+	ended := registrationOf(now, aReplica{name: "a", heard: time.Hour, n: 2}, aReplica{name: "b", heard: time.Minute, left: time.Minute, n: 2})
+	for _, c := range []struct {
+		name    string
+		r       Registration
+		changed *time.Time
+		want    []string
+	}{
+		{"a second before the grace ends", running(6), at(ConfigurationGrace - time.Second), nil},
+		{"at its end", running(6), at(ConfigurationGrace), []string{"a"}},
+		{"both of two", running(6, 5), at(time.Hour), []string{"a", "b"}},
+		{"one of two", running(7, 6), at(time.Hour), []string{"b"}},
+		{"the registration's revision", running(7), at(time.Hour), nil},
+		{"a change without a date", running(6), nil, []string{"a"}},
+		{"the built-in configuration", running(0), at(time.Hour), []string{"a"}},
+		{"a silent and an earlier one", ended, at(24 * time.Hour), nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			c.r.Revision, c.r.RevisionAt = 7, c.changed
+			if got := slices.Sorted(maps.Keys(Behind(c.r, Presences(c.r, now)))); !slices.Equal(got, c.want) {
+				t.Errorf("behind: %v, want %v", got, c.want)
+			}
+		})
 	}
 }

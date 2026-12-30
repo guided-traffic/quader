@@ -328,12 +328,13 @@ func (s *Server) buildDeps() (engine.Deps, error) {
 	// (R-LIM-045).
 	use := usage.New(0)
 	budgets := place.New(place.Options{
-		Limiter: st.Limiter, Counters: st.Budget, Usage: use, Metrics: s.bm, Log: s.log.With("component", "budget"),
+		Limiter: st.Limiter, Counters: st.Budget, Counts: st.Counts, Usage: use, Metrics: s.bm, Log: s.log.With("component", "budget"),
 		MaxInFlight: s.cfg.Server.MaxInFlight,
 	})
 	gi, _ := g.(*guard.Instance)
 	s.reporting = &reporting{
 		replica: s.instance, m: s.bm, usage: use, budgets: budgets, pacer: pacer, guard: gi, state: st, replicas: b.Replicas,
+		minReplicas: b.MinReplicas, applied: s.configuration.Current,
 		sharedCache: b.Cache.Backend == "bucket", now: time.Now,
 	}
 	d := engine.Deps{

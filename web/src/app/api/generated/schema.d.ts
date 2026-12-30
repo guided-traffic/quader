@@ -24585,8 +24585,8 @@ export interface components {
         /**
          * @description A Bastion registration, a principal of the kind `bastion` (R-BAS-004). Every member is present for a caller that holds
          *     `endpoints:read`; a caller that reads one registration with `limits:read` alone reads `id`, `name`, `limits`, `status`, `state`,
-         *     `running` and `asOf`, and every other member is absent (R-BAS-093, R-BAS-133). `asOf` is the server's clock at the read, no
-         *     datum of the registration, and the limits page judges the blocks' times by it.
+         *     `running`, `belowMinimum` and `asOf`, and every other member is absent (R-BAS-093, R-BAS-133). `asOf` is the server's clock at
+         *     the read, no datum of the registration, and the limits page judges the blocks' times by it.
          * @example {
          *       "id": "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a40",
          *       "name": "partners",
@@ -24594,6 +24594,7 @@ export interface components {
          *       "disabled": null,
          *       "state": "connected",
          *       "running": 0,
+         *       "belowMinimum": [],
          *       "asOf": "2026-11-02T10:07:12Z",
          *       "declared": null,
          *       "switches": {
@@ -24753,6 +24754,12 @@ export interface components {
              *     none. The main installation keeps a replica for 7 days after it was last heard.
              */
             earlierReplicas?: components["schemas"]["BastionEarlierReplicas"] | null;
+            /**
+             * @description The deployments that run fewer replicas than they should, one entry each, the replicas of one base URL (R-BAS-133); empty for
+             *     none. A `silent` replica counts as there, because it has its own warning, and nothing is said within ten minutes of a
+             *     replica's first contact or goodbye, nor of a deployment without a running replica.
+             */
+            belowMinimum: components["schemas"]["BastionBelowMinimum"][];
         };
         /**
          * @description What a stored replica is now, as the main installation decides it from what it heard (Q-BAS-78240). `running`: heard within 5
@@ -24963,18 +24970,44 @@ export interface components {
             /** Format: int64 */
             requestsPerHour: number | null;
         };
+        /** @description A deployment of a Bastion that runs fewer replicas than it should (R-BAS-133), by the minimum its replicas report. */
+        BastionBelowMinimum: {
+            /** @description The deployment's base URL; null for a caller that holds `limits:read` alone, and where its replicas report none. */
+            baseUrl: string | null;
+            /** @description The replicas that run now. */
+            running: number;
+            /** @description The most a running replica reports as its deployment's fewest replicas (`bastion.min_replicas`). */
+            minimum: number;
+            /** @description Whether the deployment is not scaled, so that `minimum` is the number it should run. */
+            fixed: boolean;
+        };
         /** @description The state a replica reported with its last batch (R-LIM-045), the Bastion's word (H-2282). */
         BastionReplicaStatus: {
             replica: string;
             presence: components["schemas"]["BastionReplicaPresence"];
-            /** @description How the replica counts its limits and blocks (R-BAS-137): `shared` through the Bastion's Valkey with every replica; `per_replica` without Valkey, each replica at the figures ÷ `replicas`; `unavailable` per replica while its Valkey cannot be used; `refused` per replica because its Valkey carries the main installation's mark (R-BAS-136). `replicas` is the Bastion's `bastion.replicas`. */
+            /** @description How the replica counts its limits and blocks (R-BAS-137): `shared` through the Bastion's Valkey with every replica; `per_replica` without Valkey, each replica at the figures ÷ `replicas`; `unavailable` per replica while its Valkey cannot be used; `refused` per replica because its Valkey carries the main installation's mark (R-BAS-136). `replicas` is the Bastion's `bastion.replicas`, `minReplicas` its `bastion.min_replicas`. `blocked` and `limited` are what the replicas that share the state hold together: the distinct addresses under a block or a sign-in timeout, and the distinct callers refused within the last five minutes (R-BAS-037). Null is not counted, never 0, and both are null in every state but `shared`. */
             sharedState: {
                 /** @enum {string} */
                 state: "shared" | "per_replica" | "unavailable" | "refused";
                 replicas: number;
+                /** @description The fewest replicas the deployment runs; null where the Bastion does not know it. */
+                minReplicas: number | null;
+                /** Format: int64 */
+                blocked: number | null;
+                /** Format: int64 */
+                limited: number | null;
             };
             /** Format: date-time */
             reportedAt: string;
+            /** @description Whether this is the replica's goodbye, its last state, sent while it stops (R-BAS-010). */
+            leaving: boolean;
+            /** @description The configuration the replica applies now (R-BAS-093): `revision` is the registration's revision it was sent with, 0 for the built-in one. */
+            configuration: {
+                /** Format: int64 */
+                revision: number;
+            };
+            /** @description Whether the replica runs on an older configuration (R-BAS-133), judged by the main installation: it reports a lower revision than the registration's three minutes or more after that was raised. False for a replica that does not run. */
+            behind: boolean;
             cache: {
                 /** @description Whose cache `bytes`, `capacityBytes` and `protectedBytes` describe (Q-BAS-480): true for the Bastion's bucket, which every replica reports alike (take one value), false for the replica's own volume (add the replicas up). */
                 shared: boolean;
@@ -24993,6 +25026,11 @@ export interface components {
             };
             throughput: {
                 limited: boolean;
+                /**
+                 * Format: int64
+                 * @description What the replica holds its reads to now: the deployment's share of the registration's maximum, divided by the replicas while this one counts alone (R-BAS-137); null for unlimited.
+                 */
+                shareBytesPerSecond: number | null;
                 bytesPerSecondByClass: {
                     /** Format: int64 */
                     anonymous: number;
@@ -25002,9 +25040,15 @@ export interface components {
                     catalogue: number;
                 };
             };
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description The callers this replica refused within the last five minutes; what the replicas count together is in `sharedState`.
+             */
             limited: number;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description The addresses under a block this replica set or met; what the replicas count together is in `sharedState`.
+             */
             blocked: number;
             blocks: {
                 address: string;

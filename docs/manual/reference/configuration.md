@@ -1252,7 +1252,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 A Bastion reads a tree of its own; the chart `quader-bastion` renders it from its value `config`.
 
 <details>
-<summary>bastion · 55 keys</summary>
+<summary>bastion · 56 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
@@ -1308,6 +1308,7 @@ A Bastion reads a tree of its own; the chart `quader-bastion` renders it from it
 | `bastion.main.token_reload_interval` `QUADER_BASTION_MAIN_TOKEN_RELOAD_INTERVAL` | duration, 1s to 10m; default `10s` | How often the token file is read again. |
 | `bastion.main.unreachable_after` `QUADER_BASTION_MAIN_UNREACHABLE_AFTER` | duration, at least 3s; default `10s` | No successful feed poll for this long makes the replica treat the main installation as unreachable; at least 3 x bastion.feed.poll\_interval. |
 | `bastion.main.url` `QUADER_BASTION_MAIN_URL` | string, required; default `""` | The main endpoint of the main installation, for example https://quader.example.com; https only. |
+| `bastion.min_replicas` `QUADER_BASTION_MIN_REPLICAS` | integer, 0 to 1000; default `0` | Rendered by the chart: replicaCount, or autoscaling.minReplicas with autoscaling. The Bastions page of the main installation warns when fewer replicas run; 0 is not known, and at most replicas. |
 | `bastion.replicas` `QUADER_BASTION_REPLICAS` | integer, 1 to 1000; default `1` | Rendered by the chart: replicaCount, or autoscaling.maxReplicas with autoscaling. |
 | `bastion.signing_key_file` `QUADER_BASTION_SIGNING_KEY_FILE` | path of a secret file; default `""` | File with the HMAC-SHA-256 key (32 random bytes) that signs every record the replica serves from: cache entries, the stored configuration, the catalogue's state record, and negative entries and answers in Valkey; required to serve. Rendered by the chart from secrets.signingKey; read at start. |
 | `bastion.token.warn_before` `QUADER_BASTION_TOKEN_WARN_BEFORE` | duration, at least 1h; default `720h` | The log warns and QuaderBastionTokenExpiresSoon fires below this remaining lifetime of the token. |

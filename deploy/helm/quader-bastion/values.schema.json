@@ -818,6 +818,15 @@
               ],
               "type": "object"
             },
+            "min_replicas": {
+              "default": 0,
+              "description": "Rendered by the chart: replicaCount, or autoscaling.minReplicas with autoscaling. The Bastions page of the main installation warns when fewer replicas run; 0 is not known, and at most replicas (R-BAS-133).",
+              "maximum": 1000,
+              "minimum": 0,
+              "type": "integer",
+              "x-quader-chart-managed": true,
+              "x-quader-env": "QUADER_BASTION_MIN_REPLICAS"
+            },
             "replicas": {
               "default": 1,
               "description": "Rendered by the chart: replicaCount, or autoscaling.maxReplicas with autoscaling (R-BAS-025).",

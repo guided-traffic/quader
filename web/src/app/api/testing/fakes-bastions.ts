@@ -140,6 +140,36 @@ export function sampleBastion(over: Partial<Bastion> = {}): Bastion {
       sampleBastionContact({ replica: 'quader-bastion-7d9c-m8v2j', clientAddress: '198.51.100.21', contactAt: inDays(-2 / 1440) }),
     ],
     earlierReplicas: null,
+    belowMinimum: [],
+    ...over,
+  };
+}
+
+/** What a replica reports (R-LIM-045). */
+export type BastionReport = Bastion['status'][number];
+
+/** How a replica counts its limits (R-BAS-137): with Valkey beside a second one, what the two count together 0. */
+export function sampleSharedState(over: Partial<BastionReport['sharedState']> = {}): BastionReport['sharedState'] {
+  const counted = (over.state ?? 'shared') === 'shared' ? 0 : null;
+  return { state: 'shared', replicas: 2, minReplicas: null, blocked: counted, limited: counted, ...over };
+}
+
+/** What a replica reported a minute ago (R-LIM-045): a cache of its own, nothing read, nobody limited or blocked, nothing out of step. */
+export function sampleBastionReport(replica: string, over: Partial<BastionReport> = {}): BastionReport {
+  return {
+    replica,
+    presence: 'running',
+    reportedAt: inDays(-1 / 1440),
+    leaving: false,
+    configuration: { revision: 1 },
+    behind: false,
+    cache: { shared: false, bytes: 0, capacityBytes: 1, hits: 0, misses: 0, evictions: 0, protectedBytes: 0 },
+    throughput: { limited: false, shareBytesPerSecond: 200e6, bytesPerSecondByClass: { anonymous: 0, signedIn: 0, catalogue: 0 } },
+    limited: 0,
+    blocked: 0,
+    blocks: [],
+    operation: { disabled: null, running: 0 },
+    sharedState: sampleSharedState(),
     ...over,
   };
 }

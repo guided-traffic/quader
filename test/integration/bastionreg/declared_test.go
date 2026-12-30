@@ -259,6 +259,29 @@ func TestR_BAS_127_ADeclaredRegistrationSurvivesAFreshDatabase(t *testing.T) {
 		}
 	})
 
+	t.Run("R-BAS-133 a changed description and the mark taken away are announced as every change of the revision is", func(t *testing.T) {
+		e := e.at(t)
+		const epoch = `SELECT epoch FROM cluster_epoch WHERE area = 'bastion_configuration'`
+		reworded := entry
+		reworded.Description = "Partner access, reworded"
+		for _, step := range []struct {
+			name     string
+			declared map[string]config.DeclaredBastion
+		}{
+			{"a changed description", map[string]config.DeclaredBastion{"partners": reworded}},
+			{"the registration released", nil},
+			{"the registration marked again", map[string]config.DeclaredBastion{"partners": entry}},
+		} {
+			before := e.number(epoch)
+			if err := e.declare(step.declared); err != nil {
+				t.Fatal(err)
+			}
+			if e.number(epoch) == before {
+				t.Errorf("%s is not announced", step.name)
+			}
+		}
+	})
+
 	t.Run("R-BAS-127 a run without the declaration releases the registration and keeps it", func(t *testing.T) {
 		e := e.at(t)
 		r := r.at(t)
@@ -268,8 +291,8 @@ func TestR_BAS_127_ADeclaredRegistrationSurvivesAFreshDatabase(t *testing.T) {
 		if n := e.number(`SELECT count(*) FROM bastion b JOIN principal p ON p.id = b.principal_id WHERE p.name = 'partners' AND b.declared_at IS NULL AND b.declared_token IS NULL`); n != 1 {
 			t.Fatal("the registration is gone or still marked")
 		}
-		// The release before the value issued on the screen was declared, and this one.
-		if n := e.number(`SELECT count(*) FROM audit_event WHERE action = $1 AND details->>'reason' = 'configuration_removed'`, audit.EventBastionUpdated); n != 2 {
+		// The release before the value issued on the screen was declared, the one of the announcements, and this one.
+		if n := e.number(`SELECT count(*) FROM audit_event WHERE action = $1 AND details->>'reason' = 'configuration_removed'`, audit.EventBastionUpdated); n != 3 {
 			t.Errorf("bastion.updated configuration_removed: %d", n)
 		}
 		if _, err := r.auth.Authenticate(ctx, kept.Secret); err != nil {

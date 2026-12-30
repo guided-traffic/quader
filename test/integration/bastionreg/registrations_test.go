@@ -329,6 +329,21 @@ func TestR_BAS_004_PatchDisableAndTheRevision(t *testing.T) {
 			t.Fatalf("%d journal entries of the description or the enable, want none", n)
 		}
 	})
+
+	// Whatever raises the revision a handshake sends announces it (R-BAS-133), or the replicas would read as behind.
+	t.Run("R-BAS-133 a changed description is announced, an unchanged one is not", func(t *testing.T) {
+		e := e.at(t)
+		r := r.at(t)
+		const epoch = `SELECT epoch FROM cluster_epoch WHERE area = 'bastion_configuration'`
+		want(t, r.call("POST", bastions, c.admin, map[string]any{"name": "worded", "description": "old"}), http.StatusCreated, "")
+		before := e.number(epoch)
+		for _, text := range []string{"new", "new"} {
+			want(t, r.call("PATCH", bastions+"/worded", c.admin, map[string]any{"description": text}, "If-Match", "*"), http.StatusOK, "")
+		}
+		if got := e.number(epoch) - before; got != 1 {
+			t.Errorf("%d announcements of one changed description", got)
+		}
+	})
 }
 
 // disableMode is the way of a registration's member disabled, empty while it is not disabled.
@@ -503,7 +518,7 @@ func TestR_BAS_004_CapabilitiesGateTheOperations(t *testing.T) {
 		}
 		sort.Strings(members)
 		// asOf is the server's clock at the read, no datum of the registration: the limits page judges the blocks' times by it (Q-UI-1701).
-		if strings.Join(members, ",") != "asOf,id,limits,name,running,state,status" {
+		if strings.Join(members, ",") != "asOf,belowMinimum,id,limits,name,running,state,status" {
 			t.Errorf("the members a holder of limits:read reads: %v", members)
 		}
 		if full := r.call("GET", bastions+"/partners", c.auditor, nil).json(t); full["tokens"] == nil || full["contacts"] == nil || full["egress"] == nil {

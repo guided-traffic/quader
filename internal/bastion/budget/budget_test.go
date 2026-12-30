@@ -396,3 +396,55 @@ func TestR_BAS_096_TheSubjectsOfARequest(t *testing.T) {
 		t.Fatalf("an address inside an address rule: %+v", s)
 	}
 }
+
+// notes writes down, in order, what the budgets tell the shared state's counts and claim of its counters.
+type notes struct {
+	shared.Bytes
+	did []string
+}
+
+func (n *notes) Blocked(_ context.Context, addr string, until time.Time) {
+	n.did = append(n.did, "blocked "+addr+" until "+until.Format(time.TimeOnly))
+}
+func (n *notes) Limited(context.Context, string) { n.did = append(n.did, "limited") }
+func (n *notes) Now() (blocked, limited *int64)  { return nil, nil }
+func (n *notes) Refresh(context.Context)         {}
+func (n *notes) Claim(ctx context.Context, name string, idx int64, ttl time.Duration, want, limit int64) int64 {
+	n.did = append(n.did, "claim")
+	return n.Bytes.Claim(ctx, name, idx, ttl, want, limit)
+}
+
+// TestR_BAS_037_ABudgetNotesABlockBeforeItSetsIt: the entry of the blocked address goes before the block's claim, with the end of the
+// block, so a failure between the two leaves the count high; a caller without an address has none. A caller that stays limited is noted
+// once a minute. No data.
+func TestR_BAS_037_ABudgetNotesABlockBeforeItSetsIt(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t, iface.Figures{RefusedPerHour: n(1)}, true)
+	seen := &notes{Bytes: f.b.o.Counters}
+	f.b.o.Counters, f.b.o.Counts = seen, seen
+	refuse := func(c *Charge) []string {
+		seen.did = nil
+		c.Refused(ctx)
+		return seen.did
+	}
+	if got := refuse(f.anonymous("203.0.113.7")); len(got) != 0 {
+		t.Fatalf("a refusal within the figure notes %q", got)
+	}
+	if got, want := refuse(f.anonymous("203.0.113.7")), []string{"limited", "blocked 203.0.113.7 until 12:30:00", "claim"}; !slices.Equal(got, want) {
+		t.Fatalf("the block notes %q, want %q", got, want)
+	}
+	if got := refuse(f.anonymous("203.0.113.7")); slices.Contains(got, "limited") {
+		t.Fatalf("a caller limited again at once is noted again: %q", got)
+	}
+	f.clk.sleep(ctx, time.Minute)
+	if got := refuse(f.anonymous("203.0.113.7")); !slices.Contains(got, "limited") {
+		t.Fatalf("a caller still limited a minute later is not noted: %q", got)
+	}
+	signedIn := func() *Charge {
+		return f.b.Charge(f.a, Subject{Key: "user:u1", Rules: []string{f.a.Place.Kinds.User}}, "")
+	}
+	refuse(signedIn())
+	if got, want := refuse(signedIn()), []string{"limited", "claim"}; !slices.Equal(got, want) {
+		t.Fatalf("the block of a caller without an address notes %q, want %q", got, want)
+	}
+}

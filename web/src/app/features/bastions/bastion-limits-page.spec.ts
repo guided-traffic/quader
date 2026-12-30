@@ -1,7 +1,7 @@
 import { Bastion } from '../../api/bastions-api';
 import { LimitsApi } from '../../api/limits-api';
 import { ApiError } from '../../api/problem';
-import { inDays, sampleBastion } from '../../api/testing/fakes-bastions';
+import { inDays, sampleBastion, sampleBastionReport, sampleSharedState } from '../../api/testing/fakes-bastions';
 import { FakeLimitsApi, sampleBastionProfiles, sampleProfiles } from '../../api/testing/fakes-limits';
 import { seriousViolations } from '../../testing/axe';
 import { buttonByText, choosePrincipal, renderScreen, settle, text, typeInto } from '../../testing/screen';
@@ -68,33 +68,20 @@ describe("A Bastion's limits page (R-UI-241)", () => {
   it('R-UI-241 the blocks of two replicas are listed with address, end, reason and replica, the one ending last first; an ended one is not', async () => {
     const bastion = sampleBastion({
       status: [
-        {
-          replica: 'quader-bastion-7d9c-x2k4q',
-          presence: 'running',
-          reportedAt: inDays(-1 / 1440),
-          cache: { shared: false, bytes: 0, capacityBytes: 1, hits: 0, misses: 0, evictions: 0, protectedBytes: 0 },
-          throughput: { limited: false, bytesPerSecondByClass: { anonymous: 0, signedIn: 0, catalogue: 0 } },
-          limited: 0,
+        sampleBastionReport('quader-bastion-7d9c-x2k4q', {
           blocked: 2,
           blocks: [
             { address: '203.0.113.9/32', until: inDays(0.01), reason: 'refusals' },
             { address: '198.51.100.7/32', until: inDays(-0.01), reason: 'refusals' },
           ],
-          operation: { disabled: null, running: 0 },
-          sharedState: { state: 'per_replica', replicas: 2 },
-        },
-        {
-          replica: 'quader-bastion-7d9c-m8v2j',
-          presence: 'running',
+          sharedState: sampleSharedState({ state: 'per_replica' }),
+        }),
+        sampleBastionReport('quader-bastion-7d9c-m8v2j', {
           reportedAt: inDays(-2 / 1440),
-          cache: { shared: false, bytes: 0, capacityBytes: 1, hits: 0, misses: 0, evictions: 0, protectedBytes: 0 },
-          throughput: { limited: false, bytesPerSecondByClass: { anonymous: 0, signedIn: 0, catalogue: 0 } },
-          limited: 0,
           blocked: 1,
           blocks: [{ address: '2001:db8:4::/64', until: inDays(0.02), reason: 'failed_auth' }],
-          operation: { disabled: null, running: 0 },
-          sharedState: { state: 'per_replica', replicas: 2 },
-        },
+          sharedState: sampleSharedState({ state: 'per_replica' }),
+        }),
       ],
     });
     const { root } = await renderScreen(BastionBlocksTab, { capabilities: WRITER, providers: [BastionPageState], setup: (g) => onPage(g, bastion) });

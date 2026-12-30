@@ -89,6 +89,7 @@ func toBastion(b bastionmain.Registration) gen.Bastion {
 		contacts = append(contacts, ct)
 	}
 	out.Tokens, out.Contacts = &tokens, &contacts
+	out.BelowMinimum = belowMinimumOf(b, out.AsOf, true)
 	out.Catalogue = catalogueOutcome(b.Catalogue)
 	for i, st := range b.Status {
 		out.Status[i].Handovers = handoversOf(st)
@@ -114,7 +115,7 @@ func catalogueOutcome(c *bastionmain.CatalogueOutcome) *gen.BastionCatalogueOutc
 }
 
 // toBastionLimits is a registration as a holder of limits:read without endpoints:read reads it (R-BAS-093): its name, its limits, the
-// state its replicas reported and the Bastion's state (R-BAS-133), and none of its tokens, contacts, networks, switches, the replicas'
+// state its replicas reported, the Bastion's state and which of its deployments run too few replicas, without a host (R-BAS-133), and none of its tokens, contacts, networks, switches, the replicas'
 // direct reads from the object store or description. Its asOf is the server's time the state was judged at, by which the card judges
 // every other time of the registration, never by the browser's clock (Q-UI-1701).
 func toBastionLimits(b bastionmain.Registration) gen.Bastion {
@@ -122,15 +123,30 @@ func toBastionLimits(b bastionmain.Registration) gen.Bastion {
 	state, running := bastionmain.StateOf(b, now)
 	out := gen.Bastion{
 		Id: uuidOf(b.ID), Name: b.Name, Limits: bastionLimitsRep(b.Limits, b.Preset), Status: make([]gen.BastionReplicaStatus, 0, len(b.Status)),
-		State: gen.BastionState(state), Running: running, AsOf: utc(now),
+		State: gen.BastionState(state), Running: running, AsOf: utc(now), BelowMinimum: belowMinimumOf(b, now, false),
 	}
 	presences := bastionmain.Presences(b, now)
+	behind := bastionmain.Behind(b, presences)
 	for _, st := range b.Status {
 		var rep gen.BastionReplicaStatus
 		viaJSON(st.Status, &rep)
-		rep.Presence = gen.BastionReplicaPresence(presences[st.Replica])
+		rep.Presence, rep.Behind = gen.BastionReplicaPresence(presences[st.Replica]), behind[st.Replica]
 		rep.Replica, rep.ReportedAt, rep.Handovers = st.Replica, utc(st.ReportedAt), nil
 		out.Status = append(out.Status, rep)
+	}
+	return out
+}
+
+// belowMinimumOf are the deployments that run fewer replicas than they should (R-BAS-133), [] for none; hosts names their base URLs,
+// which are the contacts' and so nothing for a holder of limits:read alone.
+func belowMinimumOf(b bastionmain.Registration, now time.Time, hosts bool) []gen.BastionBelowMinimum {
+	out := []gen.BastionBelowMinimum{}
+	for _, s := range bastionmain.BelowMinimum(b, now) {
+		e := gen.BastionBelowMinimum{Running: s.Running, Minimum: s.Minimum, Fixed: s.Fixed}
+		if hosts {
+			e.BaseUrl = optString(s.BaseURL)
+		}
+		out = append(out, e)
 	}
 	return out
 }
@@ -283,6 +299,7 @@ type bastionPatchBody struct {
 	Catalogue json.RawMessage `json:"catalogue"`
 
 	EarlierReplicas json.RawMessage `json:"earlierReplicas"`
+	BelowMinimum    json.RawMessage `json:"belowMinimum"`
 }
 
 // bastionSwitchesPatch is the member switches of a merge patch.

@@ -208,7 +208,7 @@ func TestR_BAS_002_ChartManagedKeysAreRefusedUnderConfig(t *testing.T) {
 		t.Run(p, func(t *testing.T) {
 			t.Parallel()
 			value := "x"
-			if p == "bastion.replicas" {
+			if p == "bastion.replicas" || p == "bastion.min_replicas" {
 				value = "9"
 			}
 			if node, _, _ := schemaNode(roleSchema(t), p); node["type"] == "object" {

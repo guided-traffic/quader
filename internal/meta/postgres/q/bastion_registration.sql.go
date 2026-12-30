@@ -228,7 +228,7 @@ func (q *Queries) BastionEgressRemove(ctx context.Context, arg BastionEgressRemo
 }
 
 const bastionGet = `-- name: BastionGet :many
-SELECT p.id::text AS id, p.name, coalesce(b.disabled, '')::text AS disabled, b.disabled_at, p.created_at, p.revision, b.description, b.handover,
+SELECT p.id::text AS id, p.name, coalesce(b.disabled, '')::text AS disabled, b.disabled_at, p.created_at, p.revision, p.revision_at, b.description, b.handover,
        b.egress::text[] AS egress, b.gui, b.docs, b.hide_repositories, b.limits_mode, b.limits_preset, b.limits_flood, b.limits_slots,
        b.limits_throughput, b.limits_ceiling, b.declared_at, (s.bastion_id IS NOT NULL)::boolean AS catalogue_held,
        coalesce(s.stopped, '')::text AS catalogue_stopped, s.checked_at AS catalogue_checked_at, s.built_at AS catalogue_built_at
@@ -244,6 +244,7 @@ type BastionGetRow struct {
 	DisabledAt         pgtype.Timestamptz
 	CreatedAt          pgtype.Timestamptz
 	Revision           int64
+	RevisionAt         pgtype.Timestamptz
 	Description        string
 	Handover           bool
 	Egress             []string
@@ -263,7 +264,7 @@ type BastionGetRow struct {
 	CatalogueBuiltAt   pgtype.Timestamptz
 }
 
-// A registration by name. revision is the ETag (R-API-012); disabled is the way an administrator disabled it, soft or hard, and
+// A registration by name. revision is the ETag (R-API-012) and revision_at when it was raised last, NULL for not known; disabled is the way an administrator disabled it, soft or hard, and
 // disabled_at since when, empty and NULL while it works (R-BAS-133, 00158); handover is the switch of the
 // handover per blob (R-BAS-071, 00110); egress the networks the Bastion connects from (R-BAS-017, 00145), each in the text form of
 // cidr, which always names the prefix length; gui, docs, hide_repositories and the limits_* members the rest of its configuration
@@ -287,6 +288,7 @@ func (q *Queries) BastionGet(ctx context.Context, name string) ([]BastionGetRow,
 			&i.DisabledAt,
 			&i.CreatedAt,
 			&i.Revision,
+			&i.RevisionAt,
 			&i.Description,
 			&i.Handover,
 			&i.Egress,
@@ -450,7 +452,7 @@ func (q *Queries) BastionKindRulesInsert(ctx context.Context, arg BastionKindRul
 }
 
 const bastionList = `-- name: BastionList :many
-SELECT p.id::text AS id, p.name, coalesce(b.disabled, '')::text AS disabled, b.disabled_at, p.created_at, p.revision, b.description, b.handover,
+SELECT p.id::text AS id, p.name, coalesce(b.disabled, '')::text AS disabled, b.disabled_at, p.created_at, p.revision, p.revision_at, b.description, b.handover,
        b.egress::text[] AS egress, b.gui, b.docs, b.hide_repositories, b.limits_mode, b.limits_preset, b.limits_flood, b.limits_slots,
        b.limits_throughput, b.limits_ceiling, b.declared_at, (s.bastion_id IS NOT NULL)::boolean AS catalogue_held,
        coalesce(s.stopped, '')::text AS catalogue_stopped, s.checked_at AS catalogue_checked_at, s.built_at AS catalogue_built_at
@@ -473,6 +475,7 @@ type BastionListRow struct {
 	DisabledAt         pgtype.Timestamptz
 	CreatedAt          pgtype.Timestamptz
 	Revision           int64
+	RevisionAt         pgtype.Timestamptz
 	Description        string
 	Handover           bool
 	Egress             []string
@@ -510,6 +513,7 @@ func (q *Queries) BastionList(ctx context.Context, arg BastionListParams) ([]Bas
 			&i.DisabledAt,
 			&i.CreatedAt,
 			&i.Revision,
+			&i.RevisionAt,
 			&i.Description,
 			&i.Handover,
 			&i.Egress,

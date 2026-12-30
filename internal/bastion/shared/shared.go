@@ -66,11 +66,28 @@ type BlockList interface {
 	// Blocked returns the block of an address, if it is blocked now.
 	Blocked(ctx context.Context, addr string) (Block, bool, error)
 	// Set blocks an address for the duration; level is the new level.
+	// Nothing lifts a block before its end; what will has to take the address out of [Counts] in the same step.
 	Set(ctx context.Context, addr string, d time.Duration, level int) error
 	// Level returns the level of the address's most recent block within 24 h, 0 for none.
 	Level(ctx context.Context, addr string) (int, error)
 	// Size is the number of addresses blocked now (quader_bastion_blocked_addresses).
 	Size(ctx context.Context) (int, error)
+}
+
+// Counts are the two figures of the shared state (R-BAS-037, Q-BAS-78250): the addresses under a block or a sign-in timeout, and the
+// callers a budget refused within the last five minutes. They only count: no request is decided by them, and a note that fails
+// changes nothing for a caller.
+type Counts interface {
+	// Blocked notes an address that a block among the counters holds until its end (the budget's). The blocks and timeouts of a
+	// [BlockList] are noted by its Set, in the step that sets them.
+	Blocked(ctx context.Context, addr string, until time.Time)
+	// Limited notes a caller a budget refused now, by the hash of its subject, never by its name.
+	Limited(ctx context.Context, subject string)
+	// Now returns the last counts, read every five seconds; nil is not known: the state is not shared now, the last count failed, or
+	// this replica holds a block it could not note.
+	Now() (blocked, limited *int64)
+	// Refresh reads both counts now, after it entered the blocks this replica could not note before; [Open] does so every five seconds.
+	Refresh(ctx context.Context)
 }
 
 // FlightLock collapses concurrent fetches of one cache key across replicas (R-BAS-025, the FlightLock of
@@ -136,6 +153,9 @@ type State struct {
 	// bytes per slice, its transfers in progress and its block. They have the form of [Bytes] in a family of their own, whose
 	// counters live up to two days.
 	Budget Bytes
+	// Counts are what the replicas that share the state hold together (R-BAS-037); nil without Valkey, where a replica's own figures
+	// are the figures.
+	Counts Counts
 	// Shared reports whether the state is shared across replicas (Valkey configured and available).
 	Shared func() bool
 

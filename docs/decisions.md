@@ -19637,10 +19637,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-537 questions on [spec/bastion.md](spec/bastion.md).
+540 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 537 questions</summary>
+<summary>Q-BAS: 540 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20181,6 +20181,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-78241](spec/bastion.md#q-bas-78241--an-unconfirmed-disable-does-not-end-by-age) | An unconfirmed disable does not end by age | Decided by the development agent on 2026-12-30 (package SRF-BASTIONREPLICACOUNT-1) | (a) The confirmation is kept with the contact; a replica that owes one keeps the state until it confirms or says goodbye, until its deployment runs its full number without it, or until the registration is enabled or deleted | — |
 | [Q-BAS-78242](spec/bastion.md#q-bas-78242--a-registrations-read-is-always-answered-in-full) | A registration's read is always answered in full | Decided by the development agent on 2026-12-30 (package SRF-BASTIONREPLICACOUNT-1) | (a) No conditional read: `If-None-Match` is not honoured, the `ETag` stays the revision for `If-Match` | — |
 | [Q-BAS-78243](spec/bastion.md#q-bas-78243--a-change-accepts-the-disable-as-a-read-answers-it) | A change accepts the disable as a read answers it | Decided by the development agent on 2026-12-30 (package SRF-BASTIONREPLICACOUNT-1) | (a) A change also takes the member as a read answers it: `mode` is the way, `at` is ignored | — |
+| [Q-BAS-78250](spec/bastion.md#q-bas-78250--the-replicas-that-share-their-state-count-its-blocks-and-refused-callers-in-two-sorted-sets) | The replicas that share their state count its blocks and refused callers in two sorted sets | Decided by the development agent on 2026-12-30 (package SRF-BASTIONSTATESHOWN-1) | (a) Two sorted sets under the deployment's prefix, the entry written with the block, read as a number every 5 seconds | — |
+| [Q-BAS-78260](spec/bastion.md#q-bas-78260--a-replica-is-behind-when-it-reports-a-lower-revision-three-minutes-after-the-change) | A replica is behind when it reports a lower revision three minutes after the change | Decided by the development agent on 2026-12-30 (package SRF-BASTIONSTATESHOWN-1) | (a) The replica reports its revision; the main installation compares it with the registration's, after a grace | — |
+| [Q-BAS-78270](spec/bastion.md#q-bas-78270--a-deployment-below-its-smallest-number-of-replicas-is-named-ten-minutes-after-its-last-movement) | A deployment below its smallest number of replicas is named ten minutes after its last movement | Decided by the development agent on 2026-12-30 (package SRF-BASTIONSTATESHOWN-1) | (a) The Bastion reports the smallest number its chart gives it; the main installation names a deployment that runs fewer, once nothing moved for 10 minutes | — |
 
 </details>
 

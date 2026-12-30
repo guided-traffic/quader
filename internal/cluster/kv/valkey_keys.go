@@ -324,6 +324,9 @@ var (
 	// budgetFamily holds the counters of the budgets of a Bastion's place (R-BAS-096, valkey_bastion_bytes.go): a subject's
 	// requests, bytes and transfers per window, and its block.
 	budgetFamily = registerKeyFamily("budget", 1, MaxBudgetTTL)
+	// countFamily holds the two sorted sets that count what the replicas hold together (R-BAS-037, valkey_bastion_counts.go): the
+	// blocked addresses and the callers a budget refused. A set lives as long as the longest thing it counts.
+	countFamily = registerKeyFamily("count", 1, MaxBlockTTL)
 )
 
 // <<< M5b bastion

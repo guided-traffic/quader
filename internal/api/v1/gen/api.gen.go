@@ -16664,13 +16664,18 @@ type BannerInputSeverity string
 
 // Bastion A Bastion registration, a principal of the kind `bastion` (R-BAS-004). Every member is present for a caller that holds
 // `endpoints:read`; a caller that reads one registration with `limits:read` alone reads `id`, `name`, `limits`, `status`, `state`,
-// `running` and `asOf`, and every other member is absent (R-BAS-093, R-BAS-133). `asOf` is the server's clock at the read, no
-// datum of the registration, and the limits page judges the blocks' times by it.
+// `running`, `belowMinimum` and `asOf`, and every other member is absent (R-BAS-093, R-BAS-133). `asOf` is the server's clock at
+// the read, no datum of the registration, and the limits page judges the blocks' times by it.
 type Bastion struct {
 	// AsOf The server's time at which the registration was read and `state` judged (Q-UI-1701). The card judges every time of the
 	// registration by it, how long ago a replica was heard, which reports are current, when a token expires, never by the
 	// browser's clock, so its words agree with `state` whatever that clock says.
 	AsOf time.Time `json:"asOf"`
+
+	// BelowMinimum The deployments that run fewer replicas than they should, one entry each, the replicas of one base URL (R-BAS-133); empty for
+	// none. A `silent` replica counts as there, because it has its own warning, and nothing is said within ten minutes of a
+	// replica's first contact or goodbye, nor of a deployment without a running replica.
+	BelowMinimum []BastionBelowMinimum `json:"belowMinimum"`
 
 	// Catalogue The last outcome of the builder of the registration's public catalogue (R-BAS-104, R-BAS-105); null while the builder holds
 	// no catalogue for it: the web interface is off, or no run followed the switch yet.
@@ -16742,6 +16747,21 @@ type Bastion struct {
 // Only the replica's confirmation or goodbye, or its deployment running its full number without it, ends
 // `disableUnconfirmed`: never the time that passed, and never a replica that arrives (Q-BAS-78241).
 type BastionState string
+
+// BastionBelowMinimum A deployment of a Bastion that runs fewer replicas than it should (R-BAS-133), by the minimum its replicas report.
+type BastionBelowMinimum struct {
+	// BaseUrl The deployment's base URL; null for a caller that holds `limits:read` alone, and where its replicas report none.
+	BaseUrl *string `json:"baseUrl"`
+
+	// Fixed Whether the deployment is not scaled, so that `minimum` is the number it should run.
+	Fixed bool `json:"fixed"`
+
+	// Minimum The most a running replica reports as its deployment's fewest replicas (`bastion.min_replicas`).
+	Minimum int `json:"minimum"`
+
+	// Running The replicas that run now.
+	Running int `json:"running"`
+}
 
 // BastionCatalogueChanges The changes of a registration's public catalogue after a cursor (R-BAS-101).
 type BastionCatalogueChanges struct {
@@ -17456,6 +17476,10 @@ type BastionReplicaPresence string
 
 // BastionReplicaStatus The state a replica reported with its last batch (R-LIM-045), the Bastion's word (H-2282).
 type BastionReplicaStatus struct {
+	// Behind Whether the replica runs on an older configuration (R-BAS-133), judged by the main installation: it reports a lower revision than the registration's three minutes or more after that was raised. False for a replica that does not run.
+	Behind bool `json:"behind"`
+
+	// Blocked The addresses under a block this replica set or met; what the replicas count together is in `sharedState`.
 	Blocked int64 `json:"blocked"`
 	Blocks  []struct {
 		Address string    `json:"address"`
@@ -17474,9 +17498,19 @@ type BastionReplicaStatus struct {
 		Shared bool `json:"shared"`
 	} `json:"cache"`
 
+	// Configuration The configuration the replica applies now (R-BAS-093): `revision` is the registration's revision it was sent with, 0 for the built-in one.
+	Configuration struct {
+		Revision int64 `json:"revision"`
+	} `json:"configuration"`
+
 	// Handovers The replica's direct reads from the object store since its start, one per connection a handover named, ordered by connection (R-BAS-075): the last read whose bytes were committed and the last handover that did not end so. Empty while it read none; present for a reader who holds `endpoints:read`, as the registration's switches are.
 	Handovers *[]BastionHandoverState `json:"handovers,omitempty"`
-	Limited   int64                   `json:"limited"`
+
+	// Leaving Whether this is the replica's goodbye, its last state, sent while it stops (R-BAS-010).
+	Leaving bool `json:"leaving"`
+
+	// Limited The callers this replica refused within the last five minutes; what the replicas count together is in `sharedState`.
+	Limited int64 `json:"limited"`
 
 	// Operation What a replica applies of its registration's disable (R-BAS-133), the replica's own word: the way of the configuration it applies,
 	// null while it works, and the requests of its callers it still runs.
@@ -17491,10 +17525,15 @@ type BastionReplicaStatus struct {
 	Replica    string                 `json:"replica"`
 	ReportedAt time.Time              `json:"reportedAt"`
 
-	// SharedState How the replica counts its limits and blocks (R-BAS-137): `shared` through the Bastion's Valkey with every replica; `per_replica` without Valkey, each replica at the figures ÷ `replicas`; `unavailable` per replica while its Valkey cannot be used; `refused` per replica because its Valkey carries the main installation's mark (R-BAS-136). `replicas` is the Bastion's `bastion.replicas`.
+	// SharedState How the replica counts its limits and blocks (R-BAS-137): `shared` through the Bastion's Valkey with every replica; `per_replica` without Valkey, each replica at the figures ÷ `replicas`; `unavailable` per replica while its Valkey cannot be used; `refused` per replica because its Valkey carries the main installation's mark (R-BAS-136). `replicas` is the Bastion's `bastion.replicas`, `minReplicas` its `bastion.min_replicas`. `blocked` and `limited` are what the replicas that share the state hold together: the distinct addresses under a block or a sign-in timeout, and the distinct callers refused within the last five minutes (R-BAS-037). Null is not counted, never 0, and both are null in every state but `shared`.
 	SharedState struct {
-		Replicas int                                  `json:"replicas"`
-		State    BastionReplicaStatusSharedStateState `json:"state"`
+		Blocked *int64 `json:"blocked"`
+		Limited *int64 `json:"limited"`
+
+		// MinReplicas The fewest replicas the deployment runs; null where the Bastion does not know it.
+		MinReplicas *int                                 `json:"minReplicas"`
+		Replicas    int                                  `json:"replicas"`
+		State       BastionReplicaStatusSharedStateState `json:"state"`
 	} `json:"sharedState"`
 	Throughput struct {
 		BytesPerSecondByClass struct {
@@ -17503,6 +17542,9 @@ type BastionReplicaStatus struct {
 			SignedIn  int64 `json:"signedIn"`
 		} `json:"bytesPerSecondByClass"`
 		Limited bool `json:"limited"`
+
+		// ShareBytesPerSecond What the replica holds its reads to now: the deployment's share of the registration's maximum, divided by the replicas while this one counts alone (R-BAS-137); null for unlimited.
+		ShareBytesPerSecond *int64 `json:"shareBytesPerSecond"`
 	} `json:"throughput"`
 }
 

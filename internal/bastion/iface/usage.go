@@ -128,13 +128,18 @@ type ReplicaStatus struct {
 	At         time.Time        `json:"at"`
 	Cache      CacheStatus      `json:"cache"`
 	Throughput ThroughputStatus `json:"throughput"`
-	// Limited and Blocked count the subjects refused by a budget and the addresses blocked within the batch's window.
+	// Limited and Blocked are what the replica knows itself: the subjects one of its budgets refused within the last five minutes, and
+	// the addresses under a block it set or met. What the replicas that share their state hold together is in SharedState.
 	Limited int64         `json:"limited"`
 	Blocked int64         `json:"blocked"`
 	Blocks  []StatusBlock `json:"blocks"`
 	// Operation is the replica's own word on its disable (R-BAS-133): the way it applies and the requests it still runs, which the
 	// main installation reads as its confirmation.
 	Operation Operation `json:"operation"`
+	// Leaving is the replica's goodbye (R-BAS-010): its last status, sent while it stops.
+	Leaving bool `json:"leaving"`
+	// Configuration is the configuration the replica applies now (R-BAS-093).
+	Configuration ConfigurationInForce `json:"configuration"`
 	// SharedState says how the replica counts its limits and blocks (R-BAS-137).
 	SharedState SharedState `json:"sharedState"`
 	// Handovers are the replica's direct reads from the object store since its start, one per connection a handover named
@@ -183,11 +188,50 @@ func HandoverOutcomes() []HandoverOutcome {
 	return []HandoverOutcome{HandoverFallback, HandoverContinued, HandoverRefused}
 }
 
+// ConfigurationInForce names the configuration a replica applies now: Revision is the registration's revision it was sent with, 0 for
+// the built-in one a replica runs on until its first handshake.
+type ConfigurationInForce struct {
+	Revision int64 `json:"revision"`
+}
+
 // SharedState is how a replica counts its limits and blocks (R-BAS-137): State is one of [SharingStates], Replicas the Bastion's
 // bastion.replicas, the divisor of each figure while the replica counts alone.
 type SharedState struct {
 	State    Sharing `json:"state"`
 	Replicas int     `json:"replicas"`
+	// MinReplicas is the Bastion's bastion.min_replicas, the fewest replicas its deployment runs; null where it is not known.
+	MinReplicas *int `json:"minReplicas"`
+	// Blocked and Limited are what the replicas that share the state hold together (R-BAS-037): the distinct addresses under a block or
+	// a sign-in timeout, and the distinct callers refused within the last five minutes. null is "not counted", never 0; both are null
+	// in every state but shared.
+	Blocked *int64 `json:"blocked"`
+	Limited *int64 `json:"limited"`
+}
+
+// validate checks what a replica's state says of the deployment.
+func (s SharedState) validate() error {
+	if !slices.Contains(SharingStates(), s.State) {
+		return fmt.Errorf("bastion status: sharedState.state %q", s.State)
+	}
+	if s.Replicas < 1 {
+		return fmt.Errorf("bastion status: sharedState.replicas %d, at least 1", s.Replicas)
+	}
+	if m := s.MinReplicas; m != nil && (*m < 1 || *m > s.Replicas) {
+		return fmt.Errorf("bastion status: sharedState.minReplicas %d, 1 to the %d replicas", *m, s.Replicas)
+	}
+	for _, c := range []struct {
+		name string
+		n    *int64
+	}{{"blocked", s.Blocked}, {"limited", s.Limited}} {
+		switch {
+		case c.n == nil:
+		case s.State != SharingShared:
+			return fmt.Errorf("bastion status: sharedState.%s is a number in the state %s", c.name, s.State)
+		case *c.n < 0:
+			return fmt.Errorf("bastion status: sharedState.%s %d is negative", c.name, *c.n)
+		}
+	}
+	return nil
 }
 
 // Sharing is the word of [SharedState.State], the label state of quader_bastion_shared_state (R-BAS-136).
@@ -247,6 +291,9 @@ type CacheStatus struct {
 type ThroughputStatus struct {
 	Limited               bool              `json:"limited"`
 	BytesPerSecondByClass ThroughputClasses `json:"bytesPerSecondByClass"`
+	// ShareBytesPerSecond is what the replica holds its reads to now: the deployment's share of the registration's maximum, divided by
+	// the replicas while this one counts alone; null for unlimited.
+	ShareBytesPerSecond *int64 `json:"shareBytesPerSecond"`
 }
 
 // ThroughputClasses are a figure per class of the throughput (R-BAS-097).
@@ -271,12 +318,15 @@ type StatusBlock struct {
 // [SharingStates] with at least one replica. A batch without a replica's state (no replica named) carries none.
 func (s ReplicaStatus) Validate() error {
 	if s.Replica != "" {
-		if !slices.Contains(SharingStates(), s.SharedState.State) {
-			return fmt.Errorf("bastion status: sharedState.state %q", s.SharedState.State)
+		if err := s.SharedState.validate(); err != nil {
+			return err
 		}
-		if s.SharedState.Replicas < 1 {
-			return fmt.Errorf("bastion status: sharedState.replicas %d, at least 1", s.SharedState.Replicas)
-		}
+	}
+	if s.Configuration.Revision < 0 {
+		return fmt.Errorf("bastion status: configuration.revision %d is negative", s.Configuration.Revision)
+	}
+	if b := s.Throughput.ShareBytesPerSecond; b != nil && *b < 1 {
+		return fmt.Errorf("bastion status: throughput.shareBytesPerSecond %d, at least 1", *b)
 	}
 	if d := s.Operation.Disabled; d != nil && !d.Valid() {
 		return fmt.Errorf("bastion status: operation.disabled %q", *d)

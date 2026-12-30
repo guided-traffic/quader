@@ -14,7 +14,7 @@ INSERT INTO bastion (principal_id, description, egress)
 VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(description)::text, sqlc.arg(egress)::text[]::cidr[]);
 
 -- name: BastionGet :many
--- A registration by name. revision is the ETag (R-API-012); disabled is the way an administrator disabled it, soft or hard, and
+-- A registration by name. revision is the ETag (R-API-012) and revision_at when it was raised last, NULL for not known; disabled is the way an administrator disabled it, soft or hard, and
 -- disabled_at since when, empty and NULL while it works (R-BAS-133, 00158); handover is the switch of the
 -- handover per blob (R-BAS-071, 00110); egress the networks the Bastion connects from (R-BAS-017, 00145), each in the text form of
 -- cidr, which always names the prefix length; gui, docs, hide_repositories and the limits_* members the rest of its configuration
@@ -22,7 +22,7 @@ VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(description)::text, sqlc.arg(egress):
 -- declared_at the mark of a registration the configuration declares (R-BAS-127, 00148), NULL otherwise; catalogue_* the builder's last
 -- outcome for its public catalogue, read from the state the builder keeps (R-BAS-104, 00146): whether one is held, why it stopped, and
 -- the times of its last run and of the last run that changed it.
-SELECT p.id::text AS id, p.name, coalesce(b.disabled, '')::text AS disabled, b.disabled_at, p.created_at, p.revision, b.description, b.handover,
+SELECT p.id::text AS id, p.name, coalesce(b.disabled, '')::text AS disabled, b.disabled_at, p.created_at, p.revision, p.revision_at, b.description, b.handover,
        b.egress::text[] AS egress, b.gui, b.docs, b.hide_repositories, b.limits_mode, b.limits_preset, b.limits_flood, b.limits_slots,
        b.limits_throughput, b.limits_ceiling, b.declared_at, (s.bastion_id IS NOT NULL)::boolean AS catalogue_held,
        coalesce(s.stopped, '')::text AS catalogue_stopped, s.checked_at AS catalogue_checked_at, s.built_at AS catalogue_built_at
@@ -42,7 +42,7 @@ SELECT p.id::text AS id, p.name, coalesce(b.disabled, '')::text AS disabled, p.r
 -- name: BastionList :many
 -- Keyset order by name; there are at most bastions.max_registrations of them, so the caller may pass an empty
 -- after and a generous max_rows. The members are BastionGet's.
-SELECT p.id::text AS id, p.name, coalesce(b.disabled, '')::text AS disabled, b.disabled_at, p.created_at, p.revision, b.description, b.handover,
+SELECT p.id::text AS id, p.name, coalesce(b.disabled, '')::text AS disabled, b.disabled_at, p.created_at, p.revision, p.revision_at, b.description, b.handover,
        b.egress::text[] AS egress, b.gui, b.docs, b.hide_repositories, b.limits_mode, b.limits_preset, b.limits_flood, b.limits_slots,
        b.limits_throughput, b.limits_ceiling, b.declared_at, (s.bastion_id IS NOT NULL)::boolean AS catalogue_held,
        coalesce(s.stopped, '')::text AS catalogue_stopped, s.checked_at AS catalogue_checked_at, s.built_at AS catalogue_built_at

@@ -406,6 +406,7 @@ func TestR_BAS_002_ConfigurationOnlyThroughTheChart(t *testing.T) {
 			"valkey.sentinel.username_file":       "/var/run/secrets/quader/valkey-sentinel/username",
 			"valkey.tls.ca_file":                  "/var/run/secrets/quader/valkey-ca/ca.crt",
 			"bastion.replicas":                    2,
+			"bastion.min_replicas":                2,
 			"server.tls.certificates.0.cert_file": "/var/run/secrets/quader/tls/tls.crt",
 			"server.tls.certificates.0.key_file":  "/var/run/secrets/quader/tls/tls.key",
 		} {
@@ -466,14 +467,14 @@ func TestR_BAS_002_ConfigurationOnlyThroughTheChart(t *testing.T) {
 		for _, p := range []string{
 			"bastion.main.token_file", "bastion.main.ca_file", "bastion.signing_key_file", "bastion.cache.volume.dir", "metrics.bearer_token_file",
 			"bastion.cache.bucket.ca_file", "bastion.cache.bucket.credentials.access_key_id_file",
-			"bastion.cache.bucket.credentials.secret_access_key_file", "bastion.replicas",
+			"bastion.cache.bucket.credentials.secret_access_key_file", "bastion.replicas", "bastion.min_replicas",
 			"valkey.username_file", "valkey.password_file", "valkey.tls.ca_file", "server.tls", "server.ops_tls",
 		} {
 			t.Run(p, func(t *testing.T) {
 				t.Parallel()
 				value := "x"
 				switch p {
-				case "bastion.replicas":
+				case "bastion.replicas", "bastion.min_replicas":
 					value = "9"
 				case "server.tls", "server.ops_tls":
 					// An object: the schema rejects a string, so the test sets a key inside it.
@@ -500,12 +501,15 @@ func TestR_BAS_002_ConfigurationOnlyThroughTheChart(t *testing.T) {
 }
 
 // TestR_BAS_025_ReplicasAreRenderedIntoTheConfiguration (R-BAS-025): bastion.replicas is replicaCount, or
-// autoscaling.maxReplicas with autoscaling.
+// autoscaling.maxReplicas with autoscaling, and bastion.min_replicas replicaCount, or autoscaling.minReplicas with autoscaling.
 func TestR_BAS_025_ReplicasAreRenderedIntoTheConfiguration(t *testing.T) {
 	t.Parallel()
 	_, docs := bstRender(t, bstRequired(), "replicaCount=3")
 	if got := at(bstConfig(t, docs), "bastion", "replicas"); got != 3 {
 		t.Errorf("bastion.replicas = %v, want replicaCount 3", got)
+	}
+	if got := at(bstConfig(t, docs), "bastion", "min_replicas"); got != 3 {
+		t.Errorf("bastion.min_replicas = %v, want replicaCount 3", got)
 	}
 	if got := at(bstWorkload(t, docs), "spec", "replicas"); got != 3 {
 		t.Errorf("replicas = %v, want 3", got)
@@ -513,6 +517,9 @@ func TestR_BAS_025_ReplicasAreRenderedIntoTheConfiguration(t *testing.T) {
 	_, scaled := bstRender(t, []string{bastionSet("autoscaling")}, "replicaCount=3")
 	if got := at(bstConfig(t, scaled), "bastion", "replicas"); got != 8 {
 		t.Errorf("with autoscaling bastion.replicas = %v, want autoscaling.maxReplicas 8", got)
+	}
+	if got := at(bstConfig(t, scaled), "bastion", "min_replicas"); got != 2 {
+		t.Errorf("with autoscaling bastion.min_replicas = %v, want autoscaling.minReplicas 2", got)
 	}
 	if at(bstWorkload(t, scaled), "spec", "replicas") != nil {
 		t.Error("with autoscaling the workload carries a replicas field the autoscaler would fight")

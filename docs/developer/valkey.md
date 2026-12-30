@@ -246,6 +246,7 @@ it, and what it calls are typed methods; nothing outside this package forms a ke
 | `block` | `block:v1:<address>` | `<level>:<until in Unix ms>` | 720 h | `BastionStore.Mark/Marked` (`MarkBlock`) |
 | `block:level` | `block:level:v1:<address>` | `<level>:<time of the block in Unix ms>` | 24 h | the same (`MarkLevel`) |
 | `timeout` | `timeout:v1:<address>` | `1:<until in Unix ms>` | 24 h | the same (`MarkTimeout`) |
+| `count` | `count:v1:blocked`, `count:v1:limited` | two sorted sets: the blocked addresses by the end of their block, the hashes of the refused callers by the time of the refusal | 720 h; 5 min | `BastionStore.MarkCounted`, `CountAdd`, `Count` ([valkey_bastion_counts.go](../../internal/cluster/kv/valkey_bastion_counts.go), Q-BAS-78250) |
 | `ans` | `ans:v1:<kind>:<sha256 hex of the key>` | the record and its HMAC-SHA-256 | 48 h, the answer's remaining validity | `PutAnswer/SwapAnswer/GetAnswer/DeleteAnswer` |
 | `sweep` | `sweep:v1` | the holder's token | 48 h, two sweep intervals | `AcquireSweep` |
 | `catalogue` | `catalogue:v1` | the holder's token | 30 min, three poll intervals of `bastion.gui.poll_interval` | `AcquireCatalogue` (the one replica of a shared bucket that syncs the public catalogue, R-BAS-109) |
@@ -262,6 +263,10 @@ it, and what it calls are typed methods; nothing outside this package forms a ke
 - **The records carry their own time.** A block's expiry is the Valkey TTL and the `until` in the value; the guard decides by the value and
   its own clock, so a test with an injected clock does not wait for a quarter of an hour. The level of the last block is kept for 24 h in
   its own key, and each further block within that time doubles the duration.
+- **The counts.** `MarkCounted` writes a block's `SET` and its entry (`ZADD GT`, `EXPIRE`) in one `MULTI`/`EXEC`. `Count` drops what ended
+  (`ZREMRANGEBYSCORE`) and counts (`ZCARD`); its `ZADD XX` before them changes nothing and makes the count fail where the user may count but
+  not enter. A refused command is `ErrCountRefused`, which the breaker does not count; `shared` then marks without the entry and reports no
+  number. A way to lift a block must `ZREM` its entry in the same transaction.
 - **Signed answers.** `shared`'s answer store signs the record before `PutAnswer` and verifies it after `GetAnswer` (`cache.Signer`, domain
   `answer`, covering the kind and the key hash). A record that fails is removed with `DeleteAnswer`, which is `DELIFEQ` with the failed value.
   `SwapAnswer` is `SET` with the option `GET`: it writes the record of a rejected credential and returns the one it replaced, in one round

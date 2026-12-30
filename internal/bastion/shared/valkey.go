@@ -81,8 +81,8 @@ func Open(ctx context.Context, o Options) (*State, io.Closer, error) {
 		v.Close()
 		return nil, nil, err
 	}
-	stop := o.watch(st)
-	return st, closer(func() { stop(); v.Close() }), nil
+	stop, stopCounts := o.watch(st), st.Counts.(*valkeyCounts).watch(o.Log)
+	return st, closer(func() { stopCounts(); stop(); v.Close() }), nil
 }
 
 // sharingEvery is how often quader_bastion_shared_state follows the client's state.
@@ -154,17 +154,19 @@ func New(v *kv.Valkey, o Options) (*State, error) {
 		return nil, fmt.Errorf("shared: %w", err)
 	}
 	store := kv.NewBastionStore(v)
+	counts := newValkeyCounts(store, o.Now)
 	lim := &valkeyLimiter{set: set, local: newLocal(o.Replicas, o.Now), replicas: o.Replicas, limiters: map[string]*limiterEntry{}}
 	return &State{
 		Limiter:   lim,
-		Blocks:    newValkeyBlocks(store, kv.MarkBlock, o.Now),
-		Timeouts:  newValkeyBlocks(store, kv.MarkTimeout, o.Now),
+		Blocks:    newValkeyBlocks(store, kv.MarkBlock, o.Now, counts),
+		Timeouts:  newValkeyBlocks(store, kv.MarkTimeout, o.Now, counts),
 		Flights:   valkeyFlights{lock: kv.NewFlightLock(v, kv.FlightLockOptions{Registerer: o.Registry, InstanceUID: o.Instance})},
 		Sweep:     valkeySweep{store: store},
 		Catalogue: valkeyCatalogue{store: store},
 		Answers:   &valkeyAnswers{store: store, signer: o.Signer, m: o.Metrics, log: o.Log},
 		Bytes:     &valkeyBytes{store: store, family: kv.CountersThroughput, local: newLocalBytes(o.Replicas, o.Now)},
 		Budget:    &valkeyBytes{store: store, family: kv.CountersBudget, local: newLocalBytes(o.Replicas, o.Now)},
+		Counts:    counts,
 		Shared:    v.Available,
 		sharing: func() Sharing {
 			switch {
@@ -284,15 +286,25 @@ func (v *valkeyLimiter) Count(ctx context.Context, name, key string, window time
 //
 // The record in Valkey is "<level>:<until in Unix ms>"; the key's own expiry is the remaining duration. Until
 // comes from the record, not from the key's TTL, so the clock of the state decides (the tests inject one).
+//
+// A block is entered into the count of the blocked addresses in the step that stores it ([valkeyCounts]).
 type valkeyBlocks struct {
-	store *kv.BastionStore
-	kind  kv.MarkKind
-	now   func() time.Time
-	mem   *memBlocks
+	store  markStore
+	kind   kv.MarkKind
+	now    func() time.Time
+	mem    *memBlocks
+	counts *valkeyCounts
 }
 
-func newValkeyBlocks(store *kv.BastionStore, kind kv.MarkKind, now func() time.Time) *valkeyBlocks {
-	return &valkeyBlocks{store: store, kind: kind, now: now, mem: newMemBlocks(now)}
+// markStore is what a block list asks of the store.
+type markStore interface {
+	Mark(ctx context.Context, kind kv.MarkKind, addr, value string, ttl time.Duration) error
+	MarkCounted(ctx context.Context, kind kv.MarkKind, addr, value string, ttl time.Duration, until time.Time) error
+	Marked(ctx context.Context, kind kv.MarkKind, addr string) (string, bool, error)
+}
+
+func newValkeyBlocks(store markStore, kind kv.MarkKind, now func() time.Time, counts *valkeyCounts) *valkeyBlocks {
+	return &valkeyBlocks{store: store, kind: kind, now: now, mem: newMemBlocks(now), counts: counts}
 }
 
 func encodeRecord(level int, t time.Time) string {
@@ -334,7 +346,15 @@ func (b *valkeyBlocks) Blocked(ctx context.Context, addr string) (Block, bool, e
 func (b *valkeyBlocks) Set(ctx context.Context, addr string, d time.Duration, level int) error {
 	_ = b.mem.Set(ctx, addr, d, level)
 	now := b.now()
-	err := b.store.Mark(ctx, b.kind, addr, encodeRecord(level, now.Add(d)), d)
+	until := now.Add(d)
+	err := b.store.MarkCounted(ctx, b.kind, addr, encodeRecord(level, until), d, until)
+	if err != nil {
+		b.counts.missed(addr, until)
+	}
+	if errors.Is(err, kv.ErrCountRefused) {
+		// The user may not count: the block holds without its entry, and every count reads "not known".
+		err = b.store.Mark(ctx, b.kind, addr, encodeRecord(level, until), d)
+	}
 	if b.kind == kv.MarkBlock {
 		err = errors.Join(err, b.store.Mark(ctx, kv.MarkLevel, addr, encodeRecord(level, now), MaxLevelAge))
 	}

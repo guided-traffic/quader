@@ -72,6 +72,8 @@ const (
 	flushBytes = 1 << 20
 	// limitedWindow is how long a refused subject counts as limited in the replica's status.
 	limitedWindow = 5 * time.Minute
+	// noteLimited is how often a replica notes a caller that stays limited in the shared state's count.
+	noteLimited = time.Minute
 	// maxLimited bounds the subjects the status remembers.
 	maxLimited = 100_000
 	// maxBlocks bounds the blocks of anonymous addresses the status lists.
@@ -89,6 +91,8 @@ type Options struct {
 	// (shared.State.Budget).
 	Limiter  shared.Limiter
 	Counters shared.Bytes
+	// Counts receives the blocked addresses and the limited callers of the shared state (shared.State.Counts); nil notes nothing.
+	Counts shared.Counts
 	// Usage receives what every request costs, for the reporting batch (R-LIM-045); nil keeps nothing.
 	Usage   *usage.Buffer
 	Metrics *metrics.Metrics
@@ -108,9 +112,12 @@ type Budgets struct {
 	paced   atomic.Int64
 
 	mu      sync.Mutex
-	limited map[string]time.Time
+	limited map[string]limitedMark
 	blocks  map[string]iface.StatusBlock
 }
+
+// limitedMark is when a caller was refused last and when that was last noted in the shared state's count.
+type limitedMark struct{ refused, noted time.Time }
 
 // New returns the budgets.
 func New(o Options) *Budgets {
@@ -123,7 +130,7 @@ func New(o Options) *Budgets {
 	if o.Log == nil {
 		o.Log = slog.New(slog.DiscardHandler)
 	}
-	return &Budgets{o: o, limited: map[string]time.Time{}, blocks: map[string]iface.StatusBlock{}}
+	return &Budgets{o: o, limited: map[string]limitedMark{}, blocks: map[string]iface.StatusBlock{}}
 }
 
 func sleep(ctx context.Context, d time.Duration) error {
@@ -223,7 +230,7 @@ func (c *Charge) usage(d usage.Delta) {
 
 // decide turns a figure that is met into a refusal in Enforce and into a would-limit in Audit: the event is counted either way, a
 // refusal only in Enforce (R-LIM-044).
-func (c *Charge) decide(r *Refusal) *Refusal {
+func (c *Charge) decide(ctx context.Context, r *Refusal) *Refusal {
 	if r == nil {
 		return nil
 	}
@@ -239,25 +246,35 @@ func (c *Charge) decide(r *Refusal) *Refusal {
 		return nil
 	}
 	c.usage(usage.Delta{Limited: r.Figure})
-	c.b.markLimited(c.s.Key)
+	if c.b.markLimited(c.s.Key) && c.b.o.Counts != nil {
+		c.b.o.Counts.Limited(context.WithoutCancel(ctx), c.hash)
+	}
 	return r
 }
 
-func (b *Budgets) markLimited(key string) {
+// markLimited remembers a caller refused now and reports whether the shared state's count is to be told: at most once a minute per
+// caller, and always where the replica remembers no more callers.
+func (b *Budgets) markLimited(key string) (note bool) {
 	now := b.o.Now()
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if len(b.limited) >= maxLimited {
+	m, known := b.limited[key]
+	if !known && len(b.limited) >= maxLimited {
 		for k, t := range b.limited {
-			if now.Sub(t) > limitedWindow {
+			if now.Sub(t.refused) > limitedWindow {
 				delete(b.limited, k)
 			}
 		}
 		if len(b.limited) >= maxLimited {
-			return
+			return true
 		}
 	}
-	b.limited[key] = now
+	m.refused = now
+	if note = m.noted.IsZero() || now.Sub(m.noted) >= noteLimited; note {
+		m.noted = now
+	}
+	b.limited[key] = m
+	return note
 }
 
 // Limited is the number of subjects a budget refused on this replica within the last five minutes (R-LIM-045's status).
@@ -267,7 +284,7 @@ func (b *Budgets) Limited() int64 {
 	defer b.mu.Unlock()
 	var n int64
 	for k, t := range b.limited {
-		if now.Sub(t) > limitedWindow {
+		if now.Sub(t.refused) > limitedWindow {
 			delete(b.limited, k)
 			continue
 		}
@@ -360,7 +377,7 @@ func (c *Charge) Request(ctx context.Context) *Refusal {
 	c.usage(usage.Delta{Requests: 1})
 	if value(c.fig.RefusedPerHour) > 0 {
 		if in, left := c.blocked(ctx); in {
-			if r := c.decide(&Refusal{Code: CodeCallerBlocked, Figure: FigureRefusedPerHour, Limit: value(c.fig.RefusedPerHour), Window: hour, RetryAfter: left}); r != nil {
+			if r := c.decide(ctx, &Refusal{Code: CodeCallerBlocked, Figure: FigureRefusedPerHour, Limit: value(c.fig.RefusedPerHour), Window: hour, RetryAfter: left}); r != nil {
 				return r
 			}
 		}
@@ -369,7 +386,7 @@ func (c *Charge) Request(ctx context.Context) *Refusal {
 		burst := max(value(c.fig.RequestsBurst), rps)
 		ok, wait, err := c.b.o.Limiter.Allow(ctx, rateLimiter(c.s.Rules), c.s.Key, shared.Rate{PerSecond: float64(rps), Burst: int(burst)})
 		if err == nil && !ok {
-			if r := c.decide(&Refusal{Code: CodeRateLimited, Figure: FigureRequestsPerSecond, Limit: burst, Window: time.Duration(max(1, (burst+rps-1)/rps)) * time.Second, RetryAfter: wait}); r != nil {
+			if r := c.decide(ctx, &Refusal{Code: CodeRateLimited, Figure: FigureRequestsPerSecond, Limit: burst, Window: time.Duration(max(1, (burst+rps-1)/rps)) * time.Second, RetryAfter: wait}); r != nil {
 				return r
 			}
 		}
@@ -380,7 +397,7 @@ func (c *Charge) Request(ctx context.Context) *Refusal {
 			if c.enforce {
 				c.undo(ctx, "req", hour)
 			}
-			if r := c.decide(&Refusal{Code: CodeRateLimited, Figure: FigureRequestsPerHour, Limit: limit, Window: hour, RetryAfter: windowWait(float64(cur-1), float64(prev), el, float64(limit), hour)}); r != nil {
+			if r := c.decide(ctx, &Refusal{Code: CodeRateLimited, Figure: FigureRequestsPerHour, Limit: limit, Window: hour, RetryAfter: windowWait(float64(cur-1), float64(prev), el, float64(limit), hour)}); r != nil {
 				return r
 			}
 		}
@@ -423,7 +440,7 @@ func (c *Charge) Upstream(ctx context.Context) *Refusal {
 	if c.enforce {
 		c.undo(ctx, "up", hour)
 	}
-	return c.decide(&Refusal{Code: CodeUpstreamLimitReached, Figure: FigureUpstreamRequestsPerHour, Limit: limit, Window: hour, RetryAfter: windowWait(float64(cur-1), float64(prev), el, float64(limit), hour)})
+	return c.decide(ctx, &Refusal{Code: CodeUpstreamLimitReached, Figure: FigureUpstreamRequestsPerHour, Limit: limit, Window: hour, RetryAfter: windowWait(float64(cur-1), float64(prev), el, float64(limit), hour)})
 }
 
 // Transfer is the check before a download starts (R-LIM-021 at a Bastion): the hour figure of its bytes (cached for a hit,
@@ -442,7 +459,7 @@ func (c *Charge) Transfer(ctx context.Context, cached bool) *Refusal {
 	}
 	if limit := value(c.fig.BytesPerDay); limit > 0 {
 		if est, cur, prev, el := c.estimate(ctx, "day", day, 0); est >= float64(limit) {
-			if r := c.decide(&Refusal{Code: CodeDownloadLimitReached, Figure: FigureBytesPerDay, Limit: limit, Window: day, RetryAfter: windowWait(float64(cur), float64(prev), el, float64(limit), day)}); r != nil {
+			if r := c.decide(ctx, &Refusal{Code: CodeDownloadLimitReached, Figure: FigureBytesPerDay, Limit: limit, Window: day, RetryAfter: windowWait(float64(cur), float64(prev), el, float64(limit), day)}); r != nil {
 				return r
 			}
 		}
@@ -480,7 +497,7 @@ func (c *Charge) hourBytes(ctx context.Context, cached bool) *Refusal {
 	if est < float64(limit) {
 		return nil
 	}
-	return c.decide(&Refusal{Code: code, Figure: fig, Limit: limit, Window: hour, RetryAfter: windowWait(float64(cur), float64(prev), el, float64(limit), hour)})
+	return c.decide(ctx, &Refusal{Code: code, Figure: fig, Limit: limit, Window: hour, RetryAfter: windowWait(float64(cur), float64(prev), el, float64(limit), hour)})
 }
 
 // lease is a held transfer of the subject: the counter it was claimed in.
@@ -502,10 +519,10 @@ func (c *Charge) takeLease(ctx context.Context) *Refusal {
 		return nil
 	}
 	if !c.enforce {
-		return c.decide(refusal)
+		return c.decide(ctx, refusal)
 	}
 	if !c.wait(ctx, func() bool { return c.claimLease(ctx, limit) }) {
-		return c.decide(refusal)
+		return c.decide(ctx, refusal)
 	}
 	return nil
 }
@@ -632,12 +649,18 @@ func (c *Charge) Refused(ctx context.Context) {
 	if est <= float64(limit) {
 		return
 	}
-	if c.decide(&Refusal{Code: CodeCallerBlocked, Figure: FigureRefusedPerHour, Limit: limit, Window: hour}) == nil {
+	if c.decide(ctx, &Refusal{Code: CodeCallerBlocked, Figure: FigureRefusedPerHour, Limit: limit, Window: hour}) == nil {
 		return
 	}
 	now := c.b.o.Now()
 	idx := blockIndex(now)
-	if c.b.o.Counters.Claim(context.WithoutCancel(ctx), c.name("blk"), idx, 2*BlockWindow+time.Minute, 1, 1) == 0 {
+	until := time.Unix(0, (idx+2)*int64(BlockWindow)).UTC()
+	ctx = context.WithoutCancel(ctx)
+	// The count's entry goes before the block: a failure between the two leaves the count high, never low.
+	if c.s.Address != "" && c.b.o.Counts != nil {
+		c.b.o.Counts.Blocked(ctx, c.s.Address, until)
+	}
+	if c.b.o.Counters.Claim(ctx, c.name("blk"), idx, 2*BlockWindow+time.Minute, 1, 1) == 0 {
 		return // blocked already
 	}
 	if c.b.o.Metrics != nil {
@@ -647,7 +670,7 @@ func (c *Charge) Refused(ctx context.Context) {
 		c.b.mu.Lock()
 		if len(c.b.blocks) < 10*maxBlocks {
 			c.b.blocks[c.s.Address] = iface.StatusBlock{
-				Address: canonical(c.s.Address), Until: time.Unix(0, (idx+2)*int64(BlockWindow)).UTC(), Reason: metrics.BlockRefusedRequests,
+				Address: canonical(c.s.Address), Until: until, Reason: metrics.BlockRefusedRequests,
 			}
 		}
 		c.b.mu.Unlock()

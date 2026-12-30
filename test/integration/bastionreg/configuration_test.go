@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -364,7 +365,7 @@ func TestR_LIM_045_ABatchsUsageAndStateAreStored(t *testing.T) {
 		} `json:"contacts"`
 	}
 	if err := json.Unmarshal(reg.Body, &doc); err != nil || len(doc.Status) != 1 || len(doc.Status[0].Blocks) != 1 || doc.Status[0].Blocks[0].Address != "203.0.113.0/24" ||
-		doc.Status[0].SharedState != (iface.SharedState{State: iface.SharingShared, Replicas: 2}) {
+		!reflect.DeepEqual(doc.Status[0].SharedState, iface.SharedState{State: iface.SharingShared, Replicas: 2}) {
 		t.Fatalf("the registration's status: %s", reg.Body)
 	}
 	if c := doc.Contacts; len(c) != 1 || c[0].EdgeLimit == nil || *c[0].EdgeLimit != edge.Header() || c[0].CatalogueKept == nil || !*c[0].CatalogueKept {

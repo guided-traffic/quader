@@ -10066,3 +10066,17 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Vitest | three cases of `bastions.spec.ts` | under 0.3 s | 256 objects in memory | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows.
+
+## 555. What a replica's word on the shared state adds (SRF-BASTIONSTATESHOWN-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastion/{iface,shared,budget,downloads,server}`, `internal/config`, `internal/bastionmain`, `internal/api/v1` | ten tests: the counts and `null`, an entry that failed, the goodbye, the share, the revision, the grace, too few replicas | under 0.05 s together | none | none measurable |
+| Integration, `bastionshared` | `TestR_BAS_037_TheReplicasCountTheBlocksAndTheLimitedTogether`: two replicas on the restricted Valkey user | 0.1 s | three addresses | under a second |
+| Integration, `bastioniface` | `TestR_BAS_133_AStatusKeepsTheGoodbyeAndTheConfirmationOfADisable` | 1 s, most of it the case's own schema | one row | under a second |
+| Integration, `bastionreg`, `bastion` | further assertions in existing cases | under 0.1 s | one registration | none measurable |
+| Chart | rows in `TestR_BAS_025_ReplicasAreRenderedIntoTheConfiguration` | no new render | none | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows.

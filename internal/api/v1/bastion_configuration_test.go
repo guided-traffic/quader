@@ -331,3 +331,37 @@ func TestR_BAS_004_AReadRegistrationIsAPatch(t *testing.T) {
 		}
 	}
 }
+
+// TestR_BAS_133_TheDocumentNamesADeploymentThatRunsTooFewReplicas: belowMinimum holds each deployment that runs fewer replicas than its
+// minimum, fixed and scaled, with the host for a holder of endpoints:read alone, and is [] and never null for none; a replica on an
+// older configuration is behind for both readers. Microseconds, 2 rows in memory.
+func TestR_BAS_133_TheDocumentNamesADeploymentThatRunsTooFewReplicas(t *testing.T) {
+	now, least := time.Now(), 2
+	reg := bastionmain.Registration{Revision: 3}
+	for url, most := range map[string]int{"https://eu.example.com": 2, "https://us.example.com": 8} {
+		reg.Contacts = append(reg.Contacts, bastionmain.Contact{Replica: url, ContactAt: now, BaseURL: url})
+		reg.Status = append(reg.Status, bastionmain.ReplicaState{Replica: url, ReportedAt: now, Status: iface.ReplicaStatus{
+			Replica: url, SharedState: iface.SharedState{State: iface.SharingPerReplica, Replicas: most, MinReplicas: &least},
+			Configuration: iface.ConfigurationInForce{Revision: 2},
+		}})
+	}
+	full, limited := toBastion(reg), toBastionLimits(reg)
+	if len(full.BelowMinimum) != 2 || len(limited.BelowMinimum) != 2 {
+		t.Fatalf("belowMinimum: %+v and %+v", full.BelowMinimum, limited.BelowMinimum)
+	}
+	for i, url := range []string{"https://eu.example.com", "https://us.example.com"} {
+		f, l := full.BelowMinimum[i], limited.BelowMinimum[i]
+		if f.BaseUrl == nil || *f.BaseUrl != url || f.Running != 1 || f.Minimum != 2 || f.Fixed != (i == 0) {
+			t.Errorf("%s: %+v", url, f)
+		}
+		if l.BaseUrl != nil || l.Running != 1 || l.Minimum != 2 || l.Fixed != (i == 0) {
+			t.Errorf("%s for a holder of limits:read alone: %+v", url, l)
+		}
+		if !full.Status[i].Behind || !limited.Status[i].Behind || full.Status[i].Configuration.Revision != 2 {
+			t.Errorf("the replica's configuration: %+v", full.Status[i])
+		}
+	}
+	if raw, err := json.Marshal(toBastion(bastionmain.Registration{})); err != nil || !strings.Contains(string(raw), `"belowMinimum":[]`) {
+		t.Errorf("without one: %s %v", raw, err)
+	}
+}

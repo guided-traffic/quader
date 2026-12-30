@@ -19,7 +19,7 @@ highAvailability:
   enforce: true                         # ≥ 2 replicas, a PDB, DoNotSchedule host spreading
 
 # ── Bastion pods: quader-bastion ────────────────────────────────────────────
-replicaCount: 2                         # ignored when autoscaling.enabled; rendered into bastion.replicas
+replicaCount: 2                         # ignored when autoscaling.enabled; rendered into bastion.replicas and bastion.min_replicas
 minReadySeconds: 10
 revisionHistoryLimit: 5
 strategy:
@@ -37,7 +37,7 @@ resources:
     memory: 2Gi                         # no CPU limit by default
 autoscaling:
   enabled: false
-  minReplicas: 2
+  minReplicas: 2                        # rendered into bastion.min_replicas
   maxReplicas: 6                        # rendered into bastion.replicas
   targetCPUUtilizationPercentage: 70
   targetMemoryUtilizationPercentage: 0  # 0 = no memory metric

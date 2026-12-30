@@ -414,6 +414,21 @@ func (q *Queries) BastionStatusPrune(ctx context.Context, olderThanSecs float64)
 }
 
 const bastionStatusUpsert = `-- name: BastionStatusUpsert :execrows
+WITH told AS (
+    SELECT c.bastion_id, c.replica,
+           CASE WHEN $4::boolean THEN coalesce(c.left_at, now()) END AS left_at,
+           CASE WHEN b.disabled IS NULL THEN c.disable_confirmed_at
+                WHEN b.disabled <> $5::text THEN NULL
+                WHEN c.disable_confirmed_at > b.disabled_at THEN c.disable_confirmed_at
+                ELSE now() END AS confirmed_at
+      FROM bastion_contact c JOIN bastion b ON b.principal_id = c.bastion_id
+     WHERE c.bastion_id = $2::text::uuid AND c.replica = $3::text
+), kept AS (
+    UPDATE bastion_contact c SET left_at = t.left_at, disable_confirmed_at = t.confirmed_at
+      FROM told t
+     WHERE c.bastion_id = t.bastion_id AND c.replica = t.replica
+       AND (c.left_at IS DISTINCT FROM t.left_at OR c.disable_confirmed_at IS DISTINCT FROM t.confirmed_at)
+)
 INSERT INTO bastion_status AS s (bastion_id, replica, reported_at, status)
 SELECT c.bastion_id, c.replica, now(), $1::text::jsonb
   FROM bastion_contact c
@@ -425,12 +440,24 @@ type BastionStatusUpsertParams struct {
 	Status    string
 	BastionID string
 	Replica   string
+	Leaving   bool
+	Disabled  string
 }
 
 // Replace the state a replica reported with its batch (R-LIM-045, 00147). A replica without a contact row writes nothing: the row
-// goes with the contact, and a replica reports only after its handshake.
+// goes with the contact, and a replica reports only after its handshake. The statement also keeps on the contact's row what the status
+// says of the replica's end and of a disable, and writes that row only when one of the two changes (R-BAS-133): left_at is the time of
+// the goodbye (leaving) and NULL again with the next ordinary status; disable_confirmed_at is the first status after disabled_at that
+// names the way in force (disabled, ” for none), and NULL again with a status that does not name it. While the registration works the
+// confirmation stays as it is: a later disable has a later disabled_at.
 func (q *Queries) BastionStatusUpsert(ctx context.Context, arg BastionStatusUpsertParams) (int64, error) {
-	result, err := q.db.Exec(ctx, bastionStatusUpsert, arg.Status, arg.BastionID, arg.Replica)
+	result, err := q.db.Exec(ctx, bastionStatusUpsert,
+		arg.Status,
+		arg.BastionID,
+		arg.Replica,
+		arg.Leaving,
+		arg.Disabled,
+	)
 	if err != nil {
 		return 0, err
 	}

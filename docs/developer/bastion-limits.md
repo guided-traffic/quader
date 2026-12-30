@@ -222,7 +222,8 @@ At most four builders at once (rule 10 of the project plan). The waves are the o
   `Applied.Enforce` and `Applied.Place`; the server builds the budgets and `reporting` ([status.go](../../internal/bastion/server/status.go)),
   which the download reporter calls with every flush (`ReporterOptions.Report`, `Restore`): the usage and the replica's state with the
   throughput's live state (`throughput.Pacer.Status`), the blocks the guard and the budgets set (`guard.Instance.Blocks`), each with a
-  reason of the closed list (`refusals`, `failed_auth`, `refused_requests`), and per figure whose it is (Q-BAS-474). No interface change:
+  reason of the closed list (`refusals`, `failed_auth`, `refused_requests`), and per figure whose it is (Q-BAS-474). Since interface version 38 it
+  also carries what the replicas that share their state count together (Q-BAS-78250) and the replica's share of the throughput. E9b itself changed no interface:
   the codes of R-LIM-020 are the budget package's, the wire's members were E7's. Metrics `quader_bastion_limits_mode`,
   `quader_bastion_budget_events_total{figure,mode}`, `quader_bastion_refused_total{reason="budget"}`, `quader_bastion_blocks_total` with
   `failed_auth` and `refused_requests`. Decisions Q-BAS-470 to Q-BAS-474 and

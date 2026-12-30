@@ -277,14 +277,22 @@ func permanent(err error) bool {
 	return false
 }
 
-// flush sends the buffer in batches while the main installation is reachable.
+// flush sends the buffer in batches while the main installation is reachable. After [Reporter.Drain] it sends nothing: an ordinary
+// state behind the goodbye would read as a replica that runs again.
 func (r *Reporter) flush(ctx context.Context) {
 	r.sendMu.Lock()
 	defer r.sendMu.Unlock()
-	r.flushLocked(ctx)
+	r.mu.Lock()
+	drained := r.drained
+	r.mu.Unlock()
+	if drained {
+		return
+	}
+	r.flushLocked(ctx, false)
 }
 
-func (r *Reporter) flushLocked(ctx context.Context) (ok bool) {
+// flushLocked is a flush; leaving marks its state as the replica's last one (R-BAS-010). r.sendMu is held.
+func (r *Reporter) flushLocked(ctx context.Context, leaving bool) (ok bool) {
 	if !r.o.Reachable() {
 		return false
 	}
@@ -294,6 +302,7 @@ func (r *Reporter) flushLocked(ctx context.Context) (ok bool) {
 	var status iface.ReplicaStatus
 	if r.o.Status != nil {
 		status = r.o.Status()
+		status.Leaving = leaving
 	}
 	// The count of the downloads served from the cache goes one report per batch beside the events and the usage, the reports that
 	// wait first (R-BAS-140); a report stays waiting until the main installation took it.
@@ -372,7 +381,7 @@ func (r *Reporter) usageDone(p iface.UsageReport) {
 }
 
 // Drain implements [Buffer]: it sends what is buffered while the main installation is reachable and spools the
-// rest, at most bastion.audit.spool_max_events (R-BAS-039); then the marker of the running replica goes (R-BAS-140). Calling it again
+// rest, at most bastion.audit.spool_max_events (R-BAS-039); the state it sends is the replica's goodbye (R-BAS-010); then the marker of the running replica goes (R-BAS-140). Calling it again
 // does nothing.
 func (r *Reporter) Drain(ctx context.Context) error {
 	r.sendMu.Lock()
@@ -385,7 +394,7 @@ func (r *Reporter) Drain(ctx context.Context) error {
 	// The drain reports the count of the served downloads whether or not its time came.
 	r.served.due = time.Time{}
 	r.mu.Unlock()
-	r.flushLocked(ctx)
+	r.flushLocked(ctx, true)
 
 	r.mu.Lock()
 	r.drained = true

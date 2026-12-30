@@ -84,9 +84,16 @@ type BastionSettings struct {
 	// Replicas is the number of replicas the chart runs at most (replicaCount, or autoscaling.maxReplicas): the
 	// divisor of the budgets and limits without Valkey (R-BAS-025, Q-BAS-34).
 	Replicas int `yaml:"replicas" default:"1" validate:"min=1,max=1000" chart:"managed" doc:"Rendered by the chart: replicaCount, or autoscaling.maxReplicas with autoscaling (R-BAS-025)."`
+	// MinReplicas is the number of replicas the chart keeps running at least; the main installation tells from it that one is
+	// missing (R-BAS-133).
+	MinReplicas int `yaml:"min_replicas" default:"0" validate:"min=0,max=1000" chart:"managed" doc:"Rendered by the chart: replicaCount, or autoscaling.minReplicas with autoscaling. The Bastions page of the main installation warns when fewer replicas run; 0 is not known, and at most replicas (R-BAS-133)."`
 	// SigningKeyFile is the HMAC key of every record a replica serves from (R-BAS-032).
 	SigningKeyFile string `yaml:"signing_key_file" default:"" secret:"file" chart:"managed" doc:"File with the HMAC-SHA-256 key (32 random bytes) that signs every record the replica serves from: cache entries, the stored configuration, the catalogue's state record, and negative entries and answers in Valkey; required to serve (R-BAS-032). Rendered by the chart from secrets.signingKey; read at start."`
 }
+
+// BastionMaxHandshakeInterval is the longest bastion.main.handshake_interval: the main installation counts from it how long a
+// replica may take to apply a changed configuration (R-BAS-133). The field's validate tag repeats it.
+const BastionMaxHandshakeInterval = time.Minute
 
 // BastionMain is the connection to the main installation (R-BAS-006, R-BAS-021, R-BAS-025, R-BAS-027).
 type BastionMain struct {
@@ -313,6 +320,9 @@ func (b *BastionSettings) Validate(r *Report) {
 	}
 	if c.Backend == "bucket" {
 		c.validateBucket(r)
+	}
+	if b.MinReplicas > b.Replicas {
+		r.Add("min_replicas", "(%d) must not exceed replicas (%d): it is the fewest replicas that run, replicas the most (R-BAS-025)", b.MinReplicas, b.Replicas)
 	}
 	if b.Audit.BatchSize > b.Audit.BufferEvents {
 		r.Add("audit.batch_size", "(%d) must not exceed audit.buffer_events (%d)", b.Audit.BatchSize, b.Audit.BufferEvents)

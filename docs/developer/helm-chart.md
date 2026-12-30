@@ -1032,7 +1032,7 @@ HPA owns it. The NetworkPolicy holds ingress rules only, as the chart `quader`'s
 `secrets.cacheKey.existingSecret` is set, R-BAS-061), `metrics.bearer_token_file` (`/var/run/secrets/quader/metrics/token`, from
 `secrets.metricsToken`, only with `config.metrics.auth: static`; the ServiceMonitor then sends the same Secret's value, R-BAS-040), `bastion.cache.volume.dir` (`/var/cache/quader-bastion`, volume backend) with `persistent` (true for `cacheVolume.type: persistent`, which a replica
 reports as whether its public catalogue survives a restart, R-BAS-111), the bucket credential
-files (`source: static`), `bastion.replicas`, `bastion.edge_limit` (from `edgeLimit`: `enabled`, `requests_per_second`, `connections`, which
+files (`source: static`), `bastion.replicas`, `bastion.min_replicas`, `bastion.edge_limit` (from `edgeLimit`: `enabled`, `requests_per_second`, `connections`, which
 the Bastion reports with every handshake, R-BAS-093), `valkey.username_file`, `valkey.password_file`, `valkey.sentinel.username_file`, `valkey.sentinel.password_file`
 (from `secrets.valkeySentinel`; the Sentinels of a Valkey that requires a password need them, found by the end-to-end run) and `valkey.tls.ca_file` (the Valkey CA,
 else the trust bundle) while Valkey is configured, and `server.tls` with the listener pair while `tls.enabled` (`server.ops_tls` keeps
@@ -1121,7 +1121,7 @@ other chart tests:
 | `TestR_BAS_045_HAProxyAnnotationsArePinnedToTheLocalControllerVersion` | the annotation names against the controller version of the local profile |
 | `TestR_BAS_046_ValuesReferenceIsTheSpecBlock` | the key set of `helm show values` equals the block parsed from `docs/spec/bastion.md` (the block is a copy of `values.yaml`) |
 | `TestR_BAS_002_ConfigurationOnlyThroughTheChart` | the ConfigMap and its mount, every `config` value in the file, the managed keys, Secret mounts without `subPath`, no Secret in the environment, managed keys refused, the checksum changes with a `config` value and not with the token Secret |
-| `TestR_BAS_025_ReplicasAreRenderedIntoTheConfiguration` | `bastion.replicas` is `replicaCount`, or `autoscaling.maxReplicas` with an HPA and no `replicas` field |
+| `TestR_BAS_025_ReplicasAreRenderedIntoTheConfiguration` | `bastion.replicas` is `replicaCount`, or `autoscaling.maxReplicas` with an HPA and no `replicas` field; `bastion.min_replicas` is `replicaCount`, or `autoscaling.minReplicas` |
 | `TestR_BAS_045_TheClientAddressNeedsTheTrustedProxiesBehindTheIngress` | the render fails without `config.server.trusted_proxies` while the Ingress is on, names the value, passes with the Ingress off and with a list |
 | `TestR_BAS_030_TheSpoolFitsTheTemporaryVolume` | the derived `tmp.sizeLimit` (`2304Mi`), a set one used as written, a volume too small for the spool or the cache refused, a spool below `max_object_bytes` refused |
 | `TestR_BAS_030_CacheVolumeKinds` | persistent gives a StatefulSet with a claim template, ephemeral and `emptyDir`, the bucket backend no volume |

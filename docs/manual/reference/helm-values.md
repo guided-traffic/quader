@@ -1242,7 +1242,7 @@ Both are Jobs of the binary's command `quader backup`, not roles. They serve not
 
 | Value | Default and description |
 |---|---|
-| `replicaCount` | `2`; ignored when autoscaling.enabled; rendered into bastion.replicas |
+| `replicaCount` | `2`; ignored when autoscaling.enabled; rendered into bastion.replicas and bastion.min\_replicas |
 | `minReadySeconds` | `10` |
 | `revisionHistoryLimit` | `5` |
 | `strategy.type` | `RollingUpdate` |
@@ -1254,7 +1254,7 @@ Both are Jobs of the binary's command `quader backup`, not roles. They serve not
 | `resources.requests.ephemeral-storage` | `1Gi` |
 | `resources.limits.memory` | `2Gi`; no CPU limit by default |
 | `autoscaling.enabled` | `false` |
-| `autoscaling.minReplicas` | `2` |
+| `autoscaling.minReplicas` | `2`; rendered into bastion.min\_replicas |
 | `autoscaling.maxReplicas` | `6`; rendered into bastion.replicas |
 | `autoscaling.targetCPUUtilizationPercentage` | `70` |
 | `autoscaling.targetMemoryUtilizationPercentage` | `0`; 0 = no memory metric |

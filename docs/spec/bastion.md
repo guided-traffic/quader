@@ -375,7 +375,7 @@ Priority: **MVP** · Covers: DIST-025
 | Operation | Capability | Answer |
 |---|---|---|
 | `POST /api/v1/bastions` `{"name", "description"}` | `endpoints:write` | `201` with the registration |
-| `GET /api/v1/bastions`, `GET /api/v1/bastions/{name}` | `endpoints:read`; `GET /api/v1/bastions/{name}` also `limits:read`, which reads `id`, `name`, `limits`, `status`, `state`, `running` and `asOf` only (R-BAS-093, R-BAS-133) | name, description, `disabled`, `state` and `running` (R-BAS-133), its tokens (ID, hint, `expiresAt`, `createdAt`, `lastUsedAt`), and the last contact of R-BAS-010: time, client address, Bastion release, interface version, reported base URL, replica; the read of one is always answered in full, `If-None-Match` is not honoured ([Q-BAS-78242](#q-bas-78242--a-registrations-read-is-always-answered-in-full)) |
+| `GET /api/v1/bastions`, `GET /api/v1/bastions/{name}` | `endpoints:read`; `GET /api/v1/bastions/{name}` also `limits:read`, which reads `id`, `name`, `limits`, `status`, `state`, `running`, `asOf` and `belowMinimum` only (R-BAS-093, R-BAS-133) | name, description, `disabled`, `state` and `running` (R-BAS-133), its tokens (ID, hint, `expiresAt`, `createdAt`, `lastUsedAt`), and the last contact of R-BAS-010: time, client address, Bastion release, interface version, reported base URL, replica; the read of one is always answered in full, `If-None-Match` is not honoured ([Q-BAS-78242](#q-bas-78242--a-registrations-read-is-always-answered-in-full)) |
 | `PATCH /api/v1/bastions/{name}` `{"description", "disabled"}` | `endpoints:write` | `200`; `disabled` is `soft`, `hard` or `null`, or the member as a read answers it, whose `at` is ignored (R-BAS-133, [Q-BAS-78243](#q-bas-78243--a-change-accepts-the-disable-as-a-read-answers-it)) |
 | `DELETE /api/v1/bastions/{name}` | `endpoints:write` | `204`; revokes its tokens (`token.revoked`, journaled) |
 | `POST /api/v1/bastions/{name}/tokens` `{"description", "ttlSeconds"}` | `endpoints:write`; a session needs a recent authentication ([api-and-ui.md](api-and-ui.md) R-API-007) | `201` with the token secret, once (R-AUTH-022); `409 managed_by_config` for a declared registration (R-BAS-133) |
@@ -724,7 +724,9 @@ The Bastion interface has a version of its own, separate from the release number
   `display.defaultLocale`, the installation's language (R-BAS-128, built on 2026-12-22 by BASTION-MENU); 36, the usage report's
   `stream` and `sequence` (R-BAS-016, [Q-BAS-30161](#q-bas-30161--a-usage-report-is-numbered-and-the-main-installation-takes-each-number-once),
   built on 2026-12-27 by GAP-5); 37, the format table's `pairedDocuments` and its seventh error shape `erlang-term` (R-BAS-023, R-BAS-095,
-  [Q-BAS-45060](#q-bas-45060--a-bastion-keeps-a-document-and-its-signature-as-one-pair), [formats/hex.md](formats/hex.md) Q-HEX-8120, built on 2026-12-28 by GAP-57). The version is
+  [Q-BAS-45060](#q-bas-45060--a-bastion-keeps-a-document-and-its-signature-as-one-pair), [formats/hex.md](formats/hex.md) Q-HEX-8120, built on 2026-12-28 by GAP-57); 38, what the
+  status says of the shared state, the replica's configuration, its share of the throughput and its goodbye (R-BAS-137,
+  [Q-BAS-78250](#q-bas-78250--the-replicas-that-share-their-state-count-its-blocks-and-refused-callers-in-two-sorted-sets), built on 2026-12-30). The version is
   `iface.InterfaceVersion`; the comment beside it names the same list.
 
 Acceptance criteria:
@@ -794,6 +796,9 @@ E9a (the chart's `bastion.edge_limit`), and the catalogue's since W-35's P7 (202
   The registration's document lists every running and silent replica in `contacts` and the 20 newest earlier ones; `earlierReplicas`
   says how many earlier ones there are and over which time they were heard, or is `null`. `presence` stands on each replica of `status`
   too, since a holder of `limits:read` alone reads no contacts.
+- **A goodbye.** The last status a stopping replica sends says `leaving: true`. The contact's row then keeps the time (`left_at`), and the
+  replica is an earlier one at once. The next ordinary status under the same name clears it; a handshake does not. A replica that cannot
+  reach the main installation says no goodbye.
 - `configuration.deployments` is counted after the contact is recorded: the registration's deployments heard within the last three
   minutes (R-BAS-138). A count the database does not answer fails the handshake (`500`).
 
@@ -1918,6 +1923,9 @@ the registration's ÷ `configuration.deployments`, rounded down and at least 1; 
   document, a refusal) keeps collapsing off for that caller only ([Q-BAS-125](#q-bas-125--a-result-that-depends-on-the-callers-rights-switches-collapsing-off-for-that-caller-only)).
 - `bastion.replicas` is rendered by the chart: `replicaCount`, or `autoscaling.maxReplicas` with autoscaling, so the sum over
   replicas never exceeds the configured budget ([Q-BAS-34](#q-bas-34--without-valkey-budgets-divide-by-the-charts-replica-count)).
+- `bastion.min_replicas` is rendered beside it: `replicaCount`, or `autoscaling.minReplicas` with autoscaling. It divides nothing. Every
+  status reports it, so that the main installation can say when a deployment runs too few replicas (R-BAS-133). 0, the default outside the
+  chart, means not known; a value above `bastion.replicas` stops the start.
 
 ```json
 "slots": {"maxConcurrent": 64, "anonymousShare": 0.25, "queueTimeoutMillis": 5000}
@@ -2480,6 +2488,7 @@ it, the replicas share:
 | Block list (R-BAS-037) | `block:<address>`, TTL = remaining duration | per replica |
 | Rate-limit and failed-authentication counters (R-BAS-035, R-BAS-036) | R-ARCH-034's sliding windows, limiters `bastion.<name>` | per replica, at the configured value ÷ `bastion.replicas` |
 | Fetch coordination (R-BAS-025), sweep lease (R-BAS-031), the public catalogue's sync lease (R-BAS-109) | `flight:<…>`, `sweep`, `catalogue` | per replica |
+| How many addresses are blocked and how many callers were refused (R-BAS-037) | `count:<set>`, two sorted sets | not counted; each replica reports its own |
 | The main installation's answers (R-BAS-020; the kinds credential, shape, URL and package of R-BAS-084), negative entries (R-BAS-024) | `ans:<kind>:<sha256 of the key>`, TTL = remaining validity, signed (R-BAS-032) | per replica |
 
 - This refines INV-3 for the Bastion: its Valkey holds positive authorization results of the main installation, by the
@@ -2504,7 +2513,7 @@ it, the replicas share:
   flood ([H-2453](../security/bastion.md#h-2453--the-bastions-valkey-grows-with-the-addresses-of-a-flood)).
 - **The keys as formed** ([Q-BAS-91](#q-bas-91--the-bastions-keys-are-formed-by-the-cluster-package-without-a-keyspace-and-reuse-the-fetch-lock)):
   `quader-bastion:<valkey.key_prefix>:<mechanism>:v1:<parts>`: `block:v1:<address>`, `block:level:v1:<address>`,
-  `timeout:v1:<address>`, `ans:v1:<kind>:<sha256>`, `lock:fetch:v1:<sha256>`, `sweep:v1`, `catalogue:v1`, and the counters `rl:v1:…` of R-ARCH-034.
+  `timeout:v1:<address>`, `count:v1:blocked`, `count:v1:limited`, `ans:v1:<kind>:<sha256>`, `lock:fetch:v1:<sha256>`, `sweep:v1`, `catalogue:v1`, and the counters `rl:v1:…` of R-ARCH-034.
   The table above names the families; the version segment, the encoding of an address and the reuse of the fetch lock are decided
   in Q-BAS-91.
 - **Signed answers** ([Q-BAS-93](#q-bas-93--the-store-signs-and-verifies-the-answer-records)): the store signs a record on `Put` and verifies it on `Get`; a
@@ -2587,7 +2596,16 @@ Priority: **MVP** · Covers: quader-only
 
 Valkey stays optional (the owner, 2026-11-28), so the main installation's administrator must see which setup a Bastion runs. Every status
 a replica sends (R-LIM-045, with every flush) carries `sharedState`: `state`, the word of `quader_bastion_shared_state` (R-BAS-136), and
-`replicas`, the Bastion's `bastion.replicas`. Interface version 14 (R-BAS-009).
+`replicas`, the Bastion's `bastion.replicas`. Interface version 14 (R-BAS-009). Interface version 38 adds what the page needs to say whose each
+figure is:
+
+| Member of the status | What it says | `null` |
+|---|---|---|
+| `sharedState.blocked`, `sharedState.limited` | what the replicas that share the state hold together (R-BAS-037) | not counted; always while `state` is not `shared` |
+| `sharedState.minReplicas` | the Bastion's `bastion.min_replicas` | not known |
+| `throughput.shareBytesPerSecond` | what the replica holds its reads to now | unlimited |
+| `configuration.revision` | the configuration the replica applies; 0 is the built-in one | |
+| `leaving` | the goodbye of R-BAS-010 | |
 
 | `state` | The replica counts its limits and blocks | The card ([api-and-ui.md](api-and-ui.md) R-UI-240, [Q-UI-1667](api-and-ui.md#q-ui-1667--a-bastions-card-says-in-its-replicas-line-whether-its-limits-are-shared-and-warns-when-its-valkey-is-unreachable-or-refused)) |
 |---|---|---|
@@ -2596,8 +2614,8 @@ a replica sends (R-LIM-045, with every flush) carries `sharedState`: `state`, th
 | `unavailable` | alone, until its Valkey answers again | warning "Valkey unreachable: the replicas count their limits alone." |
 | `refused` | alone, for the life of the process: its Valkey is the main installation's | warning "The configured Valkey is the main installation's; this Bastion does not use it." |
 
-The main installation stores the status as it came (R-LIM-045) and refuses a status that names its replica with another word or with
-`replicas` below 1 (`422`); a batch without a replica's state carries none. The card reads the reports of the last five minutes: one
+The main installation stores the status as it came (R-LIM-045) and refuses a status that names its replica with another word, with
+`replicas` below 1, with a minimum above `replicas`, with a negative count or with a count beside another state than `shared` (`422`); a batch without a replica's state carries none. The card reads the reports of the last five minutes: one
 replica's warning is the Bastion's, `refused` before `unavailable`.
 
 *Built on 2026-11-28 (Bastion Valkey P4):* `iface.SharedState`, `iface.Sharing` and its `Validate` rule in
@@ -2611,7 +2629,14 @@ Acceptance criteria:
   `TestR_BAS_137_TheStatusSaysHowTheReplicaCountsItsLimits` (each word round-trips; an unknown or empty word and no replica refused);
   ([status_test.go](../../internal/bastion/server/status_test.go)) `TestR_BAS_137_TheStatusCarriesTheSharedStatesWordAndTheReplicas`
   (the four words from the shared state, `per_replica` from the local state); ([bastion_configuration_test.go](../../internal/api/v1/bastion_configuration_test.go))
-  `TestR_BAS_137_TheReplicasSharedStateReachesTheDocument`.
+  `TestR_BAS_137_TheReplicasSharedStateReachesTheDocument`. Of interface version 38:
+  `TestR_BAS_137_TheSharedCountsAreANumberOrNotCounted` (`internal/bastion/iface`),
+  `TestR_BAS_137_TheStatusCarriesTheSharedCountsAndTheReplicasShare` (`internal/bastion/server`),
+  `TestR_BAS_010_ADrainSaysGoodbyeAndNothingFollowsIt` (`internal/bastion/downloads`),
+  `TestR_BAS_037_ACountThatIsNotKnownIsNotSaid` (`internal/bastion/shared`), `TestR_BAS_037_ABudgetNotesABlockBeforeItSetsIt`
+  (`internal/bastion/budget`), `TestR_BAS_025_TheFewestReplicasAreAtMostTheReplicas` (`internal/config`).
+- Integration (`bastionshared`, [counts_test.go](../../test/integration/bastionshared/counts_test.go), the restricted Valkey user, three
+  addresses, 0.1 s): `TestR_BAS_037_TheReplicasCountTheBlocksAndTheLimitedTogether`.
 - Integration, no new case: `TestR_BAS_096_ASubjectOverItsBudgetIsRefusedInItsFormatsShapeAndItsUsageAndStateReachTheMainInstallation`
   (`bastion`) asserts `per_replica` of one replica at the registration, `TestR_LIM_045_ABatchsUsageAndStateAreStored` (`bastionreg`) the
   member through the intake.
@@ -2796,9 +2821,24 @@ Priority: **MVP** · Covers: quader-only
   the reason, the duration and the count: the number of blocks of the address within 24 h, this one included (Q-BAS-92). The reason of the
   metric is `refusals`; the log line names the kind of refusal that crossed the threshold. The gauge counts the blocks this replica set or
   met: with Valkey another replica's block enters it when the address asks here, so the sum over the replicas counts a block once per
-  replica that knows it, and no figure is the number of blocked addresses
+  replica that knows it. The number of blocked addresses is the shared count below, in the replica's status and no metric
   ([Q-BAS-94](#q-bas-94--the-guard-decides-the-engine-renders-and-counts-a-failure-of-the-shared-state-admits)). The blocks hold whatever
   the gauge says.
+- **The shared counts** ([Q-BAS-78250](#q-bas-78250--the-replicas-that-share-their-state-count-its-blocks-and-refused-callers-in-two-sorted-sets)). With
+  Valkey every replica reports two numbers of the whole deployment (`sharedState.blocked`, `sharedState.limited`, R-BAS-137): the distinct
+  addresses under a block or a sign-in timeout that has not ended, and the distinct callers a budget refused within the last 5 minutes.
+  They stand in two sorted sets that the replicas read every 5 seconds.
+  - *Never low without saying so.* A block and its entry are one transaction. A budget's block, whose claim is an operation of its own, is
+    entered before the claim. An entry that failed is made up for before the next count, and until then the replica reports `null`, which means
+    not counted. So does a count that failed or that the Valkey user may not make; the number before is never repeated.
+  - *They decide nothing.* No request is admitted or refused by a count, and an entry that fails never keeps a block from being set.
+  - *No name.* A blocked address stands there as in its block's own key, until the first count after the block's end; a refused caller
+    stands there as a hash.
+  - *Whoever lifts a block* removes its entry in the same transaction. Nothing lifts a block today.
+  - *Cost.* One entry and its expiry more in the transaction of a block; two transactions per replica every 5 seconds, whatever the sets hold;
+    about 100 bytes per blocked address. The sets have no bound of their own
+    ([H-2453](../security/bastion.md#h-2453--the-bastions-valkey-grows-with-the-addresses-of-a-flood)).
+  - The ends are written by the replicas' clocks: a clock that is off moves an entry's end by its error.
 
 ```json
 "blocking": {"threshold": 3000, "windowSeconds": 60, "durationSeconds": 900, "maxDurationSeconds": 86400},
@@ -3375,7 +3415,7 @@ a value is commented only where its name does not say its meaning, unit, range o
 default is empty (owner, 2026-11-04: no content-free comments). Keys under `config`
 are the Bastion's configuration file (R-BAS-001); the chart-managed keys (`server.tls`, `bastion.main.token_file`,
 `bastion.main.ca_file`, `bastion.signing_key_file`, `bastion.cache.encryption_key_file`, `bastion.cache.volume.dir` and `persistent`, `bastion.cache.bucket.ca_file`,
-`bastion.cache.bucket.credentials.access_key_id_file` and `secret_access_key_file`, `bastion.replicas`, `bastion.edge_limit`, the Valkey secret files
+`bastion.cache.bucket.credentials.access_key_id_file` and `secret_access_key_file`, `bastion.replicas`, `bastion.min_replicas`, `bastion.edge_limit`, the Valkey secret files
 `valkey.username_file`, `valkey.password_file`, `valkey.sentinel.username_file`, `valkey.sentinel.password_file` and `valkey.tls.ca_file`,
 `metrics.bearer_token_file`) are rendered by the chart and refused when set; the binary
 marks them in its schema (`x-quader-chart-managed`), and so are `server.ops_tls` and `tracing.ca_file`. The schema the chart
@@ -3407,7 +3447,7 @@ highAvailability:
   enforce: true                         # ≥ 2 replicas, a PDB, DoNotSchedule host spreading
 
 # ── Bastion pods: quader-bastion ────────────────────────────────────────────
-replicaCount: 2                         # ignored when autoscaling.enabled; rendered into bastion.replicas
+replicaCount: 2                         # ignored when autoscaling.enabled; rendered into bastion.replicas and bastion.min_replicas
 minReadySeconds: 10
 revisionHistoryLimit: 5
 strategy:
@@ -3425,7 +3465,7 @@ resources:
     memory: 2Gi                         # no CPU limit by default
 autoscaling:
   enabled: false
-  minReplicas: 2
+  minReplicas: 2                        # rendered into bastion.min_replicas
   maxReplicas: 6                        # rendered into bastion.replicas
   targetCPUUtilizationPercentage: 70
   targetMemoryUtilizationPercentage: 0  # 0 = no memory metric
@@ -7076,9 +7116,12 @@ the Bastion's place, and a marking that names limits for a subject other than a 
     "replica": "quader-bastion-7d9c-x2k4q", "at": "2026-11-26T12:05:10Z",
     "cache": {"bytes": 15032385536, "capacityBytes": 21474836480, "hits": 120400, "misses": 3100, "evictions": 12,
               "protectedBytes": 9663676416},
-    "throughput": {"limited": false, "bytesPerSecondByClass": {"anonymous": 1200000, "signedIn": 41000000, "catalogue": 0}},
+    "throughput": {"limited": false, "bytesPerSecondByClass": {"anonymous": 1200000, "signedIn": 41000000, "catalogue": 0},
+                   "shareBytesPerSecond": 100000000},
     "limited": 4, "blocked": 1,
-    "blocks": [{"address": "203.0.113.0/24", "until": "2026-11-26T12:20:00Z", "reason": "refusals"}]
+    "blocks": [{"address": "203.0.113.0/24", "until": "2026-11-26T12:20:00Z", "reason": "refusals"}],
+    "leaving": false, "configuration": {"revision": 7},
+    "sharedState": {"state": "shared", "replicas": 2, "minReplicas": 2, "blocked": 3, "limited": 6}
   }
 }
 ```
@@ -7107,6 +7150,11 @@ the Bastion's place, and a marking that names limits for a subject other than a 
   refused at two replicas counts at each); `blocks` the blocks this replica set that have not ended, the newest first, at most 100;
   `blocked` the larger of their number and of the addresses the replica's block list holds (with Valkey the blocks every replica learned of).
   *Since interface version 14:* `sharedState` says whether these counts are shared through Valkey or the replica's own (R-BAS-137).
+  *Since interface version 38:* `sharedState.blocked` and `sharedState.limited` are the whole deployment's, every replica reports the same
+  within seconds (take the largest, never the sum), and `null` is not counted; `limited` and `blocked` beside them stay what the replica knows
+  itself. `sharedState.replicas` and `minReplicas` are the deployment's, `configuration.revision` and `leaving` the replica's.
+  `throughput.shareBytesPerSecond` is what the replica holds its reads to: the deployment's share while the state is shared, that share ÷
+  `replicas` while it counts alone, `null` for unlimited.
 - **The reasons of a block** are a closed list (Q-BAS-474): `refusals`, an address that collected more than `flood.blocking.threshold` of
   the Bastion's refusals (R-BAS-037); `failed_auth`, an address in the failed-authentication timeout (R-BAS-036); `refused_requests`, an
   anonymous caller's address past its `refusedPerHour` at the Bastion's place (R-LIM-025, Q-BAS-472). A status with another reason is
@@ -9030,7 +9078,8 @@ Priority: **MVP** · Covers: DIST-025
   (`bastionmain.StateOf`), for the API and the command line. While the registration is disabled every replica counts that is not an
   earlier one ([Q-BAS-78240](#q-bas-78240--the-main-installation-says-which-replica-runs-is-silent-or-is-an-earlier-one)),
   whether it was last heard before or after the disable. A confirmation outlives the status that carried it: the contact's row keeps its
-  time, and it counts only for the disable in force:
+  time, and it counts only for the disable in force. The statement that stores a status sets it with the first status that names the way
+  in force and clears it with one that does not, so the row never says more than the replica said last:
 
 | `state` | When |
 |---|---|
@@ -9041,6 +9090,14 @@ Priority: **MVP** · Covers: DIST-025
 | `disabled` | disabled; every replica that is not an earlier one confirmed it, and none runs a request |
 | `disableUnconfirmed` | disabled; 15 s after the disable a replica has not confirmed it; at once when no replica was heard in the 5 minutes before the disable, or none ever. No age ends it ([Q-BAS-78241](#q-bas-78241--an-unconfirmed-disable-does-not-end-by-age)) |
 
+- **An older configuration** ([Q-BAS-78260](#q-bas-78260--a-replica-is-behind-when-it-reports-a-lower-revision-three-minutes-after-the-change)). Every
+  status names the revision of the configuration the replica applies, 0 for the built-in one. The document says `behind` of a running replica
+  whose status names a lower revision than the registration's and came 180 seconds or more after the revision was raised. So that no edit
+  reads as one, whatever raises a registration's revision announces it (`bastion_configuration`), a changed description included.
+- **Too few replicas** ([Q-BAS-78270](#q-bas-78270--a-deployment-below-its-smallest-number-of-replicas-is-named-ten-minutes-after-its-last-movement)).
+  `belowMinimum` lists each deployment that runs fewer replicas than the chart's smallest number (R-BAS-025), empty otherwise:
+  `{baseUrl, running, minimum, fixed}`. `fixed` is true where the deployment is not scaled. `baseUrl` is `null` for a holder of `limits:read`
+  alone.
 - **Audit, journal and restore** ([Q-BAS-516](#q-bas-516--audit-journal-and-restore-of-a-disable)). `bastion.disabled` carries
   `details.mode` and the journal entry `{principalId, name, mode}`; `bastion.enabled` none. The replay of `bastion.disabled` disables
   the registration in the entry's way and never more lightly than it is (a hard one stays hard); the replay of `bastion.deleted` disables
@@ -9075,7 +9132,10 @@ Acceptance criteria:
 
 - Unit ([state_test.go](../../internal/bastionmain/state_test.go), milliseconds, no data): `TestR_BAS_133_StateOfARegistration` (the six
   states and `running`, and what ends an unconfirmed disable); `TestR_BAS_133_WhatAStoredReplicaIsNow`
-  ([presence_test.go](../../internal/bastionmain/presence_test.go), the cases of Q-BAS-78240); `TestR_BAS_133_ADisabledRegistrationsWorkIsRefused` (a forward, the check and the four catalogue routes `503
+  ([presence_test.go](../../internal/bastionmain/presence_test.go), the cases of Q-BAS-78240), and there
+  `TestR_BAS_133_AReplicaWithAnOlderConfigurationIsNamed` and `TestR_BAS_133_ADeploymentThatRunsTooFewReplicasIsNamed`;
+  `TestR_BAS_133_TheLongestHandshakeIntervalIsTheConstant` (`internal/config`);
+  `TestR_BAS_133_TheDocumentNamesADeploymentThatRunsTooFewReplicas` (`internal/api/v1`); `TestR_BAS_133_ADisabledRegistrationsWorkIsRefused` (a forward, the check and the four catalogue routes `503
   bastion_disabled`; the handshake, the feed and the downloads answered; enabled again, the forward passes);
   `TestR_BAS_133_AHardDisableCancelsTheForwardsInFlight` (a forward blocked on its answer cancelled with `ErrHardDisabled` when the
   snapshot takes the hard disable, not by a soft one, another registration's untouched);
@@ -9084,7 +9144,8 @@ Acceptance criteria:
 - Integration (area `bastionreg`, rows, about 3 s): `TestR_BAS_133_ADisableIsToldOverTheConnection` (`PATCH disabled soft` → the event
   with its way, the revision, the feed's `settings` entry, the snapshot's configuration the handshake answers, the token still valid on
   two replicas; `null` → enabled); `TestR_BAS_004_PatchDisableAndTheRevision`; the declared token's refused invalidation in
-  `TestR_BAS_127_ADeclaredRegistrationSurvivesAFreshDatabase`. Area `backup`: `TestR_BAS_004_ADisabledOrDeletedRegistrationStaysDisabledAfterARestore`.
+  `TestR_BAS_127_ADeclaredRegistrationSurvivesAFreshDatabase`. Area `bastioniface` (one row, about 1 s):
+  `TestR_BAS_133_AStatusKeepsTheGoodbyeAndTheConfirmationOfADisable`. Area `backup`: `TestR_BAS_004_ADisabledOrDeletedRegistrationStaysDisabledAfterARestore`.
 - Unit, the Bastion (milliseconds, a few KiB held open): [disable_test.go](../../internal/bastion/engine/disable_test.go)
   `TestR_BAS_133_ADisabledReplicaAnswers503InTheFormatsShape` (problem details, NuGet's capped wait, the registry root's errors),
   `TestR_BAS_133_ASoftDisableLetsARunningDownloadFinish`, `TestR_BAS_133_AHardDisableCutsIt`,
@@ -17242,7 +17303,9 @@ replaces a replica's state. The card adds the replicas' states up (R-UI-240), an
 | (c) The usage as totals per bucket | | Idempotent | The main installation's buffer adds deltas; replicas would overwrite each other |
 
 **Choice:** (a). **Applied in the spec:** R-BAS-016, R-LIM-045, the wire's reporting batch; code: `downloads.ReporterOptions.Report`,
-[status.go](../../internal/bastion/server/status.go).
+[status.go](../../internal/bastion/server/status.go). *Amended on 2026-12-30:* what the replicas hold together has members of its own
+([Q-BAS-78250](#q-bas-78250--the-replicas-that-share-their-state-count-its-blocks-and-refused-callers-in-two-sorted-sets)); no reader adds up a figure that
+warns.
 
 ### Q-BAS-475 · A HEAD of a document is answered from what the Bastion keeps
 
@@ -20799,6 +20862,73 @@ as it was read answered `400`, against [api-and-ui.md](api-and-ui.md) R-API-003.
 **Applied in the spec:** R-BAS-004. Code: `patchDisable` of
 [bastion_registrations_api.go](../../internal/api/v1/bastion_registrations_api.go). Tests: `TestR_BAS_004_AReadRegistrationIsAPatch`,
 `TestR_BAS_004_PatchDisableAndTheRevision`.
+
+### Q-BAS-78250 · The replicas that share their state count its blocks and refused callers in two sorted sets
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-BASTIONSTATESHOWN-1) — selected from the options below; it
+stands until the owner objects.
+
+Context: with Valkey a block holds at every replica, but each replica counted the blocks it had set or met. After a rollout the new
+replicas knew none, and the card said "0 addresses blocked" while addresses were blocked. A caller refused at two replicas counted twice.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Two sorted sets under the deployment's prefix, the entry written with the block, read as a number every 5 seconds (chosen) | The number survives every replica; one command more per block; no wider right of the Valkey user | One entry of about 100 bytes more per blocked address |
+| (b) Each replica scans the block keys | Nothing more is stored | `SCAN` is a wider right, and its cost grows with every key of the Bastion |
+| (c) The main installation adds up the replicas' lists | No change at the Bastion | A block nobody who runs now has met stays uncounted, and one met by two counts twice |
+
+**Choice:** (a). `null` is "not counted" and never 0: a replica reports it while it does not share the state, while a count fails or is
+refused, and while an entry is still owed. The counts decide no request.
+
+**Applied in the spec:** R-BAS-009, R-BAS-034, R-BAS-037, R-BAS-137, Q-BAS-474,
+[usage-and-limits.md](usage-and-limits.md) R-LIM-045. Code:
+[valkey_bastion_counts.go](../../internal/cluster/kv/valkey_bastion_counts.go), [counts.go](../../internal/bastion/shared/counts.go),
+`valkeyBlocks.Set` of [valkey.go](../../internal/bastion/shared/valkey.go), `Options.Counts` of
+[budget.go](../../internal/bastion/budget/budget.go). Tests: those of version 38 in R-BAS-137.
+
+### Q-BAS-78260 · A replica is behind when it reports a lower revision three minutes after the change
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-BASTIONSTATESHOWN-1) — selected from the options below; it
+stands until the owner objects.
+
+Context: a replica that keeps an older configuration limits and blocks by old figures, and nothing said so.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The replica reports its revision; the main installation compares it with the registration's, after a grace (chosen) | Also true of a Bastion with one replica, and when all of them are behind | Display settings and the number of deployments travel outside the revision, so it does not see those |
+| (b) The page compares the replicas with each other | No new member | One replica alone, or all of them behind, reads as current |
+| (c) The replica reports the age of its configuration | | An old configuration is right while nothing changed |
+
+**Choice:** (a). The grace is computed, not written down: the snapshot's safety reload (`SnapshotReload`, 60 s), the longest
+`handshake_interval` (60 s) and 60 s, together 180 s. So neither a lost announcement nor one missed handshake shows on the card. It is
+measured at the time the status came. Of a silent or an earlier replica nothing is said: its silence is what counts.
+
+**Applied in the spec:** R-BAS-133. Code: `Behind` of [state.go](../../internal/bastionmain/state.go), `BastionMaxHandshakeInterval` of
+[bastion_role.go](../../internal/config/bastion_role.go). Tests: `TestR_BAS_133_AReplicaWithAnOlderConfigurationIsNamed`,
+`TestR_BAS_133_TheLongestHandshakeIntervalIsTheConstant`, and the announcement in `TestR_BAS_004_PatchDisableAndTheRevision` and
+`TestR_BAS_127_ADeclaredRegistrationSurvivesAFreshDatabase`.
+
+### Q-BAS-78270 · A deployment below its smallest number of replicas is named ten minutes after its last movement
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-BASTIONSTATESHOWN-1) — selected from the options below; it
+stands until the owner objects.
+
+Context: a silent replica's row goes 7 days after it was last heard. The card would then count one replica fewer and say nothing, though the
+replica may still serve at the edge.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The Bastion reports the smallest number its chart gives it; the main installation names a deployment that runs fewer, once nothing moved for 10 minutes (chosen) | The warning goes on where the silent one ends; a rollout, a surge and a scale to 0 show nothing | One configuration key; an autoscaled deployment above its minimum is not covered ([H-5256](../security/bastion.md#h-5256--a-cut-off-replica-leaves-the-page-after-7-days-where-the-wanted-number-is-not-known)) |
+| (b) Compare with `bastion.replicas` | No new key | It is the largest number with autoscaling, so the warning would stand at rest |
+| (c) Keep a silent row for ever | No new rule | A pod removed by force would warn without an end |
+
+**Choice:** (a). Per deployment, *m* is the largest minimum a running replica reports, *r* its running and *s* its silent replicas. It is
+named when *r* + *s* < *m* and no replica of it made its first contact or said goodbye within the last 10 minutes. A silent replica counts as
+there, because it has its own warning. Without a running replica nothing is named.
+
+**Applied in the spec:** R-BAS-025, R-BAS-133. Code: `BelowMinimum` of [state.go](../../internal/bastionmain/state.go), the chart's
+`quader-bastion.minReplicas`. Tests: `TestR_BAS_133_ADeploymentThatRunsTooFewReplicasIsNamed`,
+`TestR_BAS_133_TheDocumentNamesADeploymentThatRunsTooFewReplicas`, `TestR_BAS_025_ReplicasAreRenderedIntoTheConfiguration`.
 
 ## What this does not cover
 
