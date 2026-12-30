@@ -730,7 +730,7 @@ func (s *Server) enqueueMirrorPass(ctx context.Context, r *http.Request, tx meta
 	ref := jobReference(res.Job.ID, res.Job.Kind, res.Job.State)
 	if !res.Created {
 		return Outcome{}, errs.E(errs.Conflict, errs.CodeMirrorPassRunning,
-			"A pass of the mirror of "+strconv.Quote(t.Key.String())+" is queued or running: job "+res.Job.ID+".", errs.WithExtension("job", ref))
+			"A pass of the mirror of "+strconv.Quote(t.Key.String())+" was queued or running when this one was asked for: job "+res.Job.ID+".", errs.WithExtension("job", ref))
 	}
 	if err := state.RequestPass(ctx, tx, t.ID, callerID(ctx), full); err != nil {
 		return Outcome{}, err

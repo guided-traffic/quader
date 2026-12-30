@@ -318,7 +318,7 @@ func (s *Server) enqueueCacheDelete(ctx context.Context, r *http.Request, tx met
 	ref := jobReference(res.Job.ID, res.Job.Kind, res.Job.State)
 	if !res.Created {
 		return Outcome{}, errs.E(errs.Conflict, errs.CodeCacheDeleteRunning,
-			"A deletion of the cache of "+strconv.Quote(repo.Name.String())+" is queued or running: job "+res.Job.ID+".", errs.WithExtension("job", ref))
+			"A deletion of the cache of "+strconv.Quote(repo.Name.String())+" was queued or running when this one was asked for: job "+res.Job.ID+".", errs.WithExtension("job", ref))
 	}
 	held, err := q.New(ptx).RemoteCacheStored(ctx, repo.NumericID())
 	if err != nil {

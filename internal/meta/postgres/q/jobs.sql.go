@@ -998,9 +998,10 @@ type InsertOrLockWaitingJobParams struct {
 	Traceparent string
 }
 
-// The waiting job of a coalesce key, inserted, or the one that waits, locked until the transaction ends (Q-ARCH-131440). PostgreSQL inserts
+// The waiting job of a coalesce key, inserted, or the one that waits, locked until the transaction ends (Q-ARCH-131450). PostgreSQL inserts
 // or locks, whatever ends or is claimed meanwhile, so exactly one row comes back: the job of the given id when it was inserted. The claim
-// passes a locked job by, and an enqueue that locks it too waits for this one's end; one that shares it (EnqueueCoalesced) does not.
+// passes a locked job by. The update writes the row at every conflict, so any other enqueue of the key waits for this one's end, one that
+// only shares the job (EnqueueCoalesced) too.
 func (q *Queries) InsertOrLockWaitingJob(ctx context.Context, arg InsertOrLockWaitingJobParams) ([]Job, error) {
 	rows, err := q.db.Query(ctx, insertOrLockWaitingJob,
 		arg.ID,
@@ -1143,7 +1144,7 @@ SELECT id, kind, queue, args, state, priority, run_at, attempt, max_attempts, de
 `
 
 // The newest job of a dedup key in any state: what an exclusive enqueue met when each job that refused it ended before it was read
-// (Q-ARCH-131440). A job stays for jobs.retention after its end, so the one that refused an insert is there.
+// (Q-ARCH-131450). A job stays for jobs.retention after its end, so the one that refused an insert is there.
 func (q *Queries) LastJobByKey(ctx context.Context, dedupKey string) ([]Job, error) {
 	rows, err := q.db.Query(ctx, lastJobByKey, dedupKey)
 	if err != nil {

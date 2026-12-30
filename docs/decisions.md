@@ -18566,10 +18566,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-530 questions on [spec/architecture.md](spec/architecture.md).
+531 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 530 questions</summary>
+<summary>Q-ARCH: 531 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19103,6 +19103,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-122640](spec/architecture.md#q-arch-122640--a-panic-in-one-items-work-of-a-job-is-that-items-failure) | A panic in one item's work of a job is that item's failure | Decided by the development agent on 2026-12-30 | (a). | — |
 | [Q-ARCH-122780](spec/architecture.md#q-arch-122780--a-kept-rendition-weighs-the-memory-it-takes) | A kept rendition weighs the memory it takes | Decided by the development agent on 2026-12-30 | (c). | — |
 | [Q-ARCH-131440](spec/architecture.md#q-arch-131440--an-enqueue-that-shared-a-waiting-job-reads-its-state-before-it-relies-on-it) | An enqueue that shared a waiting job reads its state before it relies on it | Decided by the development agent on 2026-12-30 | (a) The enqueue reads the job's state by its id after it shared the row, and goes round once more when it no longer waits | — |
+| [Q-ARCH-131450](spec/architecture.md#q-arch-131450--after-three-turns-an-enqueue-inserts-the-waiting-job-or-locks-the-one-that-waits) | After three turns an enqueue inserts the waiting job or locks the one that waits | Decided by the development agent on 2026-12-30 | (a) After three turns one statement that inserts the waiting job or locks the one that waits, `INSERT … ON CONFLICT DO UPDATE` | — |
 
 </details>
 

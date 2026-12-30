@@ -267,8 +267,9 @@ after the claim finds no waiting job and queues the next one. An enqueue that sh
 Q-ARCH-131440) and queues the next one when it no longer waits. `Queue.Running(ctx, tx, key)` reads the running job of a key, for a caller
 that must tell it from the waiting one (the Debian reindex).
 
-An enqueue never fails because the key's jobs are claimed or end while it runs (Q-ARCH-131440). After `enqueueTurns` turns `insertOrLock`
+An enqueue never fails because the key's jobs are claimed or end while it runs (Q-ARCH-131450). After `enqueueTurns` turns `insertOrLock`
 ends the search: `InsertOrLockWaitingJob` inserts the waiting job or locks the one that waits, and the claim passes it by until the commit.
+Any other enqueue of the key waits for that commit too, and fails after `database.session.lock_timeout`.
 An enqueue with `MergeArgs` takes that way at once; `EnqueueNow` has no transaction to hold the lock and refuses `MergeArgs`. An
 `exclusive` enqueue whose job ended before it was read, at every turn, returns the newest job of the key (`LastJobByKey`).
 

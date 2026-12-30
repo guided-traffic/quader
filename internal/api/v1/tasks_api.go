@@ -212,7 +212,7 @@ func (s *Server) enqueueTask(ctx context.Context, r *http.Request, tx meta.Tx, t
 	ref := jobReference(res.Job.ID, res.Job.Kind, res.Job.State)
 	if !res.Created {
 		return Outcome{}, errs.E(errs.Conflict, errs.CodeConflict,
-			"A run of this task, or of a task that shares its exclusive key, is queued or running.",
+			"A run of this task, or of a task that shares its exclusive key, was queued or running when this one was asked for.",
 			errs.WithExtension("job", ref))
 	}
 	details, _ := json.Marshal(map[string]any{"task": t.Name, "jobId": res.Job.ID, "args": json.RawMessage(orEmptyObject(args))})

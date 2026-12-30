@@ -82,9 +82,10 @@ SELECT (EXISTS (SELECT 1 FROM job
                    AND run_at <= now() + make_interval(secs => sqlc.arg(within_secs)::float8)))::bool AS due;
 
 -- name: InsertOrLockWaitingJob :many
--- The waiting job of a coalesce key, inserted, or the one that waits, locked until the transaction ends (Q-ARCH-131440). PostgreSQL inserts
+-- The waiting job of a coalesce key, inserted, or the one that waits, locked until the transaction ends (Q-ARCH-131450). PostgreSQL inserts
 -- or locks, whatever ends or is claimed meanwhile, so exactly one row comes back: the job of the given id when it was inserted. The claim
--- passes a locked job by, and an enqueue that locks it too waits for this one's end; one that shares it (EnqueueCoalesced) does not.
+-- passes a locked job by. The update writes the row at every conflict, so any other enqueue of the key waits for this one's end, one that
+-- only shares the job (EnqueueCoalesced) too.
 INSERT INTO job (id, kind, queue, args, priority, run_at, max_attempts, dedup_key, dedup_mode,
                  target_kind, target_key, created_by, traceparent)
 VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(kind)::text, sqlc.arg(queue)::text, sqlc.arg(args)::text::jsonb,
@@ -99,7 +100,7 @@ RETURNING *;
 
 -- name: LastJobByKey :many
 -- The newest job of a dedup key in any state: what an exclusive enqueue met when each job that refused it ended before it was read
--- (Q-ARCH-131440). A job stays for jobs.retention after its end, so the one that refused an insert is there.
+-- (Q-ARCH-131450). A job stays for jobs.retention after its end, so the one that refused an insert is there.
 SELECT * FROM job
  WHERE dedup_key = sqlc.arg(dedup_key)::text
  ORDER BY created_at DESC, id DESC

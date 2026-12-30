@@ -5743,6 +5743,7 @@ Normative rules:
     starts; an enqueue that shared a job which was claimed meanwhile queues the next one. No enqueue,
     in either mode, fails because the jobs of its key are claimed or end while it runs, however often
     ([Q-ARCH-131440](#q-arch-131440--an-enqueue-that-shared-a-waiting-job-reads-its-state-before-it-relies-on-it),
+    [Q-ARCH-131450](#q-arch-131450--after-three-turns-an-enqueue-inserts-the-waiting-job-or-locks-the-one-that-waits),
     [Q-ARCH-1310](#q-arch-1310--a-coalesced-enqueue-that-moves-and-merges-nothing-shares-the-waiting-jobs-row),
     [Q-ARCH-1313](#q-arch-1313--the-claim-takes-a-shared-waiting-job-and-its-run-waits-for-the-enqueues-that-shared-it)).
   - A manual reindex ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-016) is a
@@ -23173,10 +23174,8 @@ rendering get the document as it was made.
 ### Q-ARCH-131440 · An enqueue that shared a waiting job reads its state before it relies on it
 
 Status: **Decided by the development agent on 2026-12-30** — it stands until the owner objects. Built: `enqueueCoalesced` and
-`adjustWaiting`, `insertOrLock` and `enqueueExclusive` of [queue.go](../../internal/jobs/queue.go), the queries `JobIsQueued`,
-`InsertOrLockWaitingJob` and `LastJobByKey` of [jobs.sql](../../internal/meta/postgres/queries/jobs.sql). Tests: two subtests of
-`TestR_ARCH_016_ACoalescedEnqueueSharesTheWaitingJob` and `TestR_ARCH_016_AnEnqueueEndsHoweverOftenTheKeysJobChanges` (integration
-`coordination`).
+`adjustWaiting` of [queue.go](../../internal/jobs/queue.go), the query `JobIsQueued` of [jobs.sql](../../internal/meta/postgres/queries/jobs.sql).
+Tests: two subtests of `TestR_ARCH_016_ACoalescedEnqueueSharesTheWaitingJob` (integration `coordination`).
 
 Context: an enqueue that shares the waiting job of its key relies on that job's run to read its change
 ([Q-ARCH-1310](#q-arch-1310--a-coalesced-enqueue-that-moves-and-merges-nothing-shares-the-waiting-jobs-row)). A job that was claimed while
@@ -23194,8 +23193,21 @@ needs a run of its own.
 enqueue, and one that has shows a claimed job to a new statement. An enqueue that asks for an earlier time needs no read: its update finds
 no waiting job.
 
-**How the turns end.** Each statement of an enqueue sees what was committed before it began (`READ COMMITTED`). With many writers and
-short runs a turn can meet:
+What ends the turns when the key's jobs change at each of them is
+[Q-ARCH-131450](#q-arch-131450--after-three-turns-an-enqueue-inserts-the-waiting-job-or-locks-the-one-that-waits).
+
+**Applied in the spec:** R-ARCH-016.
+
+### Q-ARCH-131450 · After three turns an enqueue inserts the waiting job or locks the one that waits
+
+Status: **Decided by the development agent on 2026-12-30** — it stands until the owner objects. Built: `insertOrLock` and
+`enqueueExclusive` of [queue.go](../../internal/jobs/queue.go), the queries `InsertOrLockWaitingJob` and `LastJobByKey` of
+[jobs.sql](../../internal/meta/postgres/queries/jobs.sql). Test: `TestR_ARCH_016_AnEnqueueEndsHoweverOftenTheKeysJobChanges` (integration
+`coordination`).
+
+Context: an enqueue that meets a job which no longer waits goes round once more
+([Q-ARCH-131440](#q-arch-131440--an-enqueue-that-shared-a-waiting-job-reads-its-state-before-it-relies-on-it)). Each statement of an enqueue
+sees what was committed before it began (`READ COMMITTED`). With many writers and short runs a turn can meet:
 
 | A turn meets | What it learns | What follows |
 |---|---|---|
@@ -23207,7 +23219,7 @@ short runs a turn can meet:
 The last two can take turns with each other, so no number of turns is enough. The enqueue is part of a user's write, which must not fail
 for that.
 
-| Option for the end | For | Against |
+| Option | For | Against |
 |---|---|---|
 | (a) After three turns one statement that inserts the waiting job or locks the one that waits, `INSERT … ON CONFLICT DO UPDATE` (chosen) | PostgreSQL does one or the other, whatever ends meanwhile; the claim passes the locked job by until the commit, so its run reads the change | Enqueues that come this far wait for each other's commit |
 | (b) The same statement at once | One statement | Every enqueue of a key waits for the one before it, which Q-ARCH-1310 took out |
@@ -23219,9 +23231,11 @@ for that.
 next turn they share its job side by side. The lock of the last statement is on the row, and at the place in the transaction, where an
 enqueue already waited for another's insert, so no lock order changes.
 
-An enqueue that merges arguments uses that statement alone: it has to hold the waiting job in any case. Outside a transaction the hold
-would end with the statement, so `EnqueueNow` refuses a merge. An `exclusive` enqueue returns the job that refused it. When each such job
-ended before it was read, three times over, it returns the newest job of the key: it answers as it would have a moment earlier.
+An enqueue that merges arguments uses that statement alone: it has to hold the waiting job in any case, and any other enqueue of the key
+waits for its commit. Outside a transaction the hold would end with the statement, so `EnqueueNow` refuses a merge. An `exclusive` enqueue
+returns the job that refused it. When each such job ended before it was read, three times over, it returns the newest job of the key: it
+answers as it would have a moment earlier. So the `409` of a task, of a mirror's pass and of a cache deletion says that the job it names was
+queued or running when the request asked.
 
 **Applied in the spec:** R-ARCH-016.
 

@@ -70,11 +70,11 @@ func (g *turnGates) drive(done <-chan struct{}, step func(turn int)) {
 }
 
 // TestR_ARCH_016_AnEnqueueEndsHoweverOftenTheKeysJobChanges: the jobs of a key are claimed and end between the statements of an enqueue, at
-// every one of them, as many short runs beside many writers do. The enqueue never fails for that (Q-ARCH-131440): a coalesced one leaves a
+// every one of them, as many short runs beside many writers do. The enqueue never fails for that (Q-ARCH-131450): a coalesced one leaves a
 // job that runs after its commit, an exclusive one names the job it met. One that merges arguments holds the waiting job from the claim
 // until it commits.
 //
-// Integration, in process against the stack; about ten job rows, about 2.5 s.
+// Integration, in process against the stack; about ten job rows, 2.3 s.
 func TestR_ARCH_016_AnEnqueueEndsHoweverOftenTheKeysJobChanges(t *testing.T) {
 	e := newEnv(t)
 	const coalesce, exclusive = "it.turn", "it.turn-exclusive"

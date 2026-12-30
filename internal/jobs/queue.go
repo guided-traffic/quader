@@ -285,7 +285,7 @@ func (qu *Queue) EnqueueNow(ctx context.Context, e EnqueueSpec) (Result, error) 
 const enqueueTurns = 3
 
 // insertJob inserts the job, or resolves the conflict on its dedup key to the existing one. No mode fails because the key's jobs are
-// claimed or end while it runs, however often (Q-ARCH-131440).
+// claimed or end while it runs, however often (Q-ARCH-131450).
 //
 // A conflict in the Exclusive mode returns the job it met, unchanged (enqueueExclusive). A conflict in the Coalesce mode finds the waiting
 // job and adjusts it (Q-ARCH-384): an enqueue that asks for an earlier run time moves the job there, and an enqueue with MergeArgs
@@ -387,8 +387,8 @@ func enqueueCoalesced(ctx context.Context, qs *q.Queries, p q.InsertJobParams, e
 }
 
 // insertOrLock inserts the waiting job of a coalesce key or locks the one that waits, in one statement, and adjusts it. The claim passes a
-// locked job by, so in the caller's transaction the job still waits when it is adjusted, and it runs after the commit. A second enqueue
-// that locks the job waits for this one's end, which is why an enqueue that merges nothing shares the job first.
+// locked job by, so in the caller's transaction the job still waits when it is adjusted, and it runs after the commit. Any other
+// enqueue of the key waits for this one's end, which is why an enqueue that merges nothing tries to share the job first.
 func insertOrLock(ctx context.Context, qs *q.Queries, p q.InsertJobParams, e EnqueueSpec) (Result, error) {
 	rows, err := qs.InsertOrLockWaitingJob(ctx, q.InsertOrLockWaitingJobParams{
 		ID: p.ID, Kind: p.Kind, Queue: p.Queue, Args: p.Args, Priority: p.Priority, DelaySecs: p.DelaySecs, MaxAttempts: p.MaxAttempts,
@@ -396,6 +396,9 @@ func insertOrLock(ctx context.Context, qs *q.Queries, p q.InsertJobParams, e Enq
 	})
 	if err != nil {
 		return Result{}, err
+	}
+	if len(rows) != 1 {
+		return Result{}, fmt.Errorf("jobs: the insert or lock of a waiting job returned %d rows, not one", len(rows))
 	}
 	job := fromRow(rows[0])
 	if job.ID == p.ID {
