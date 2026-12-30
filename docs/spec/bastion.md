@@ -906,6 +906,9 @@ The read shape of a subject on an addressed repository is computed by the decisi
   a `grants` entry of the feed (R-BAS-015), which makes every answer and every entry kept before it unusable, so each replica asks the
   main installation again within `feed.poll_interval` and a round trip (the subtest `repository disabled` of
   `TestR_BAS_015_R_BAS_026_RevocationByEveryFeedKind`).
+- *Amended on 2026-12-30:* a member added to a virtual repository, and a member the Bastion begins to distribute, can turn `full` into
+  `partial`. Both are `grants` entries of the feed (R-BAS-015), so every replica asks again within `feed.poll_interval` and a round trip
+  (the subtests `a member added` and `a member's Bastion chosen` of the same test).
 
 The shape is the answer to the owner's "the main installation confirmed a full read of the repository" (Q-BAS-18): a `full`
 answer lets the Bastion share a marked document with that caller and serve it every cached artifact of the repository without
@@ -1094,6 +1097,9 @@ the content events below ([Q-BAS-29](#q-bas-29--the-feed-reads-the-journals-even
 | `repository.moved` | `grants`: the repository left its project's roles and policies behind and changed its address ([Q-BAS-120](#q-bas-120--unassigning-a-repository-from-a-project-drops-every-permission-answer-and-every-journaled-event-is-classified), [repositories-and-proxy.md](repositories-and-proxy.md#r-repo-060--move-a-repository-to-another-project)) |
 | `authz.project.member_removed`, `authz.project.member_changed` | `grants`: a member's role grants reads on every repository of the project ([authorization.md](authorization.md) R-AUTHZ-026), so a removal or a lower role narrows them |
 | `repository.disabled`, `repository.deleted` | `grants`: the repository takes no part in resolution or download any more, and a `content` entry would keep its shape answers ([Q-AUTHZ-238](authorization.md#q-authz-238--disabling-a-repository-is-journaled-as-repositorydisabled-with-a-handler-of-its-own), [Q-AUTHZ-239](authorization.md#q-authz-239--a-deleted-repository-is-journaled-and-replayed-as-disabled)) |
+| `repository.updated` whose details name `membersAdded`, or say `anotherAddress` | `grants`: a virtual repository is `full` for a caller who reads every member (R-BAS-012), so a member added can end a `full` that a Bastion keeps, and another upstream address can take from a remote's packages the second spelling by which a pattern admitted them ([Q-BAS-69350](#q-bas-69350--an-update-that-can-end-a-full-read-shape-drops-every-permission-answer)); the event names the repository, not its callers. Any other update yields none, a change of the section `remote` that leaves the address, such as a secret sent again, included: what it narrows is `repository.disabled`, `repository.narrowed` or `authz.settings.changed` beside it |
+| `repository.bastion.added`, `repository.bastion.removed`, `bastion.project.removed` | `grants` and `settings`: a repository that joins the distribution takes part in the virtual repositories above it (R-BAS-012), one that leaves it is read no more |
+| `bastion.project.allowed` | `{"kind": "settings"}`: it distributes no repository yet |
 | `repository.narrowed` ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-061) | `content` for the repository and its virtual repositories: patterns, members, pin rules and blocks change which bytes a URL may be answered with, not who may read the repository ([Q-BAS-146](#q-bas-146--a-content-narrowing-and-a-claim-of-scope-members-yield-a-content-entry-a-global-claim-yields-grants)) |
 | `remote.examination.discarded` ([remote-curation.md](remote-curation.md) R-CUR-016) | none: it removes what a remote stored and its delivery rules did not deliver, so no Bastion was ever served it; listed with that reason (`TestR_BAS_015_EveryJournaledEventIsClassified`). A narrowing of the delivery rules is a part of `repository.narrowed` (the parts `rules` and `deliveryMode`, R-REPO-061) and yields its `content` entry |
 | `repository.claims_changed` with an added claim | `content` for the claiming repository and its virtual repositories when every added claim has scope `members`; `grants` when one has scope `global`, which is in effect in every virtual repository of the format and in remote refusal (Q-BAS-146); none for an event that only removed claims. A change recorded in parts is read part by part (Q-REPO-5220) |
@@ -1103,6 +1109,8 @@ the content events below ([Q-BAS-29](#q-bas-29--the-feed-reads-the-journals-even
 | `ansible.tombstone.cleared` | none: it frees the number of a deleted Galaxy version, which widens what may be published and changes no byte a Bastion holds; listed with that reason (`TestR_BAS_015_EveryJournaledEventIsClassified`) |
 | `npm.version.restored` ([storage.md](storage.md) R-STOR-023) | none: a restore from the trash serves again the bytes a deletion withheld, which widens what is served as a publish does; listed with that reason (`TestR_BAS_015_EveryJournaledEventIsClassified`) |
 | `npm.dist_tag.set`, `npm.dist_tag.delete`, `npm.deprecate`, `package.metadata_changed` | none: a tag, a listing or a deprecation takes no version away and no grant, and reaches a Bastion as the package documents' new revision; journaled for the replay after a restore ([formats/npm.md](formats/npm.md) R-NPM-047, [formats/nuget.md](formats/nuget.md) R-NUGET-033); listed with that reason (`TestR_BAS_015_EveryJournaledEventIsClassified`) |
+
+An input of the read shape that can take a `full` away has a row in this table.
 
 ```json
 {
@@ -9104,8 +9112,8 @@ while it is chosen there ([Q-BAS-520](#q-bas-520--every-level-needs-the-choice-n
 - **Events, journal, feed** ([Q-BAS-521](#q-bas-521--a-narrowing-of-the-distribution-is-journaled-and-tells-every-bastion-at-once)).
   `bastion.project.allowed`, `bastion.project.removed` (with the repositories whose choice went), `repository.bastion.added`,
   `repository.bastion.removed` (cause `owner` or `move`). The two removals are journaled, `{bastionId, projectId}` and
-  `{repositoryId, bastionId}`, and the replay deletes the rows again after a restore to a point before them. The feed maps a widening to
-  `settings` and a narrowing to `grants` and `settings` (R-BAS-015). Every change announces the change area `bastion_distribution`, after
+  `{repositoryId, bastionId}`, and the replay deletes the rows again after a restore to a point before them. The feed maps an
+  allowed project to `settings` and the other three to `grants` and `settings` (R-BAS-015). Every change announces the change area `bastion_distribution`, after
   which the public catalogue's builder starts a run (R-BAS-105).
 
 *Built on 2026-11-27 (W-41's B1):* the tables and their guards ([00159_bastion_distribution.sql](../../internal/meta/postgres/migrations/00159_bastion_distribution.sql)),
@@ -17994,7 +18002,7 @@ Context: R-BAS-134, R-BAS-015, R-HA-054. What a change of the distribution tells
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Four events; the two removals journaled (`{bastionId, projectId}`, `{repositoryId, bastionId}`) and replayed by deleting the rows; the feed maps a widening to `settings` and a narrowing to `grants` and `settings`; the change area `bastion_distribution` starts the catalogue's builder (chosen) | A restore never reopens a distribution that was taken back; a kept `full` answer for a repository that left the distribution does not serve on for the answers' period | A narrowing drops every Bastion's permission answers, as a lowered level does; it is a rare act |
+| (a) Four events; the two removals journaled (`{bastionId, projectId}`, `{repositoryId, bastionId}`) and replayed by deleting the rows; the feed maps a repository's Bastion, chosen or taken off, and a project taken off a Bastion's list to `grants` and `settings`, and a project allowed to `settings`: a repository that joins the distribution narrows the virtual repositories above it (R-BAS-012); the change area `bastion_distribution` starts the catalogue's builder (chosen) | A restore never reopens a distribution that was taken back; a kept `full` answer for a repository that left the distribution does not serve on for the answers' period | Each of the three drops every Bastion's permission answers, as a lowered level does; they are rare acts |
 | (b) Narrowings unjournaled, the feed `settings` only | Fewer entries | A restore reopens what an administrator closed, and a kept answer serves on |
 
 **Choice:** (a). A move of a repository records `repository.bastion.removed` with the cause `move` for each choice it deletes, journaled
@@ -20508,6 +20516,37 @@ for a second read of it. With a cache key the segments are authenticated already
 
 **Applied in the spec:** R-BAS-032, R-BAS-054, R-BAS-061, Q-BAS-90, Q-BAS-572. Code: [segments.go](../../internal/bastion/cache/segments.go),
 `Cache.OpenRange` of [store.go](../../internal/bastion/cache/store.go), `Fill.ForRanges` of [fill.go](../../internal/bastion/cache/fill.go).
+
+### Q-BAS-69350 · An update that can end a full read shape drops every permission answer
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-MEMBERADDEDFEED-1) — selected from the options below; it stands
+until the owner objects.
+
+Context: R-BAS-012, R-BAS-015, Q-BAS-521. A kept `full` hands its caller shared documents and artifacts without a question. A member
+that begins to take part in a virtual repository, added to it or given the Bastion, ends the `full` of a caller who does not read it.
+On a remote whose upstream gives a package two spellings, a pattern of either admits both (R-AUTHZ-005); another address ends that.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Both ways a member joins, and another upstream address of a remote, are `grants` entries; `repository.updated` names the members it added in `membersAdded` and says `anotherAddress` (chosen) | Exact for the callers: each asks once more; no new kind of entry | Every Bastion asks once more per caller after such an act, also when no caller is concerned; several acts within one poll cost one drop |
+| (b) A kind of entry that names the repositories | Only the answers about them go | A new interface version for a saving nobody measured |
+| (c) Every `repository.updated` is a `grants` entry | No new member of the event | A changed description empties what a Bastion keeps |
+| (d) Every change of the section `remote` is a `grants` entry | No `anotherAddress` in the event | A pipeline that sends a remote's secret again on every run empties what every Bastion keeps each time |
+| (e) Nothing; the answers' period bounds it | Nothing to build | The one narrowing of a shape that a Bastion would learn late |
+
+**Choice:** (a). An allowed project stays `settings`, since it distributes no repository. `repository.bastion.added` is also recorded when a
+repository is created with a Bastion; no kept answer is wrong then, and the entry is the same, because the event does not tell the two
+apart. Of the section `remote` only the address decides which spellings a package has, so another timeout, account or secret is no entry;
+`anotherAddress` says that the address changed, never which it was or is. The event names at most 1000 added members, the bound of an
+event's list; the entry needs one. It is not journaled: a restore
+replays no widening of a membership.
+
+**Applied in the spec:** R-BAS-012, R-BAS-015, Q-BAS-521; [operations-and-observability.md](operations-and-observability.md), the
+repository events. Code: `mapRepositoryUpdated` and `mapDistributionChanged` of [feed.go](../../internal/bastionmain/feed.go),
+`membersAdded` and `updateDetails` of [service.go](../../internal/repository/service.go), `anotherAddress` of
+[widening.go](../../internal/repository/widening.go). Tests: the two subtests named in R-BAS-012 (`bastion`),
+`TestR_BAS_015_TheMappingTableOfTheFeed`, `TestR_BAS_015_AnUpdateNamesTheMembersItAdded`,
+`TestR_BAS_015_AnUpdateSaysThatItGaveARemoteAnotherAddress`.
 
 ## What this does not cover
 

@@ -608,7 +608,8 @@ its Owner chooses the repository.
   door tells nothing about it. A virtual repository serves through a Bastion only its members distributed there, so a member added later
   does not leak. A Bastion that distributes nothing public answers anonymous callers itself (its handshake's `anonymousReads` is false).
   A narrowing reaches every main replica within the authorization's epoch bound and every Bastion within the feed's (a `grants` entry
-  drops its kept permission answers).
+  drops its kept permission answers). So does a repository that joins the distribution or a virtual repository: a caller who does not read
+  it no longer reads the virtual repositories above it in full (Q-BAS-69350).
 - **What an administrator can no longer do by accident**: make a repository Public on the intranet and have it on the internet; allow a
   project and send every repository of it out (the Owner chooses per repository); add a member to a distributed virtual repository and
   send it out with it; allow a project again and bring back its old choices (the removal deleted them).

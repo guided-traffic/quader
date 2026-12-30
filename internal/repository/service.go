@@ -1031,6 +1031,26 @@ type eventDetails struct {
 	// Account is where the account of a well-known repository comes from after a write of quader migrate that applies
 	// repositories.upstream_accounts, and its authMode (R-REPO-077); never a value or a digest of one.
 	Account *accountChange `json:"account,omitempty"`
+	// MembersAdded are the qualified names of the repositories an update added to a virtual repository, at most [audit.MaxArrayItems] of
+	// them: what a Bastion keeps about its callers then goes (bastion.md R-BAS-015).
+	MembersAdded []string `json:"membersAdded,omitempty"`
+	// AnotherAddress says that an update gave a remote another upstream address, never which: a change of the section remote that leaves
+	// the address, a secret sent again among them, ends nothing a Bastion keeps about its callers (R-BAS-015).
+	AnotherAddress bool `json:"anotherAddress,omitempty"`
+}
+
+// membersAdded lists the members next has and cur lacks, compared by repository ID, so another order of the same members adds none. Both
+// are nil for a repository of another class.
+func membersAdded(project string, cur, next *virtualRel) []string {
+	if cur == nil || next == nil {
+		return nil
+	}
+	added := lostRefs(project, next.members, cur.members)
+	var out []string
+	for _, m := range added[:min(len(added), audit.MaxArrayItems)] {
+		out = append(out, m.Key)
+	}
+	return out
 }
 
 // withSecretChange adds "remote" to the changes of a write that sends a new secret value. A new secret value reads like the old
@@ -1044,10 +1064,12 @@ func withSecretChange(changes []string, nd Document) []string {
 	return changes
 }
 
-// updateDetails is the audit details of an update: what changed, and, for a write that weakens the member `vulnerabilities`,
-// `block: lifted` (Q-VULN-69).
+// updateDetails is the audit details of an update: what changed, whether a remote has another upstream address, and, for a write that
+// weakens the member `vulnerabilities`, `block: lifted` (Q-VULN-69).
 func updateDetails(r Repository, changes []string, cur, nd *Document) eventDetails {
-	d := eventDetails{Class: r.Class, Format: r.Format, Changes: changes, Project: r.Name.Project}
+	d := eventDetails{
+		Class: r.Class, Format: r.Format, Changes: changes, Project: r.Name.Project, AnotherAddress: anotherAddress(cur, nd),
+	}
 	if weak := weakenedVulnerabilities(cur, nd); len(weak) > 0 {
 		d.Block, d.Weakened = "lifted", weak
 	}
@@ -1108,6 +1130,7 @@ func (s *Service) recordUpdate(ctx context.Context, tx meta.Tx, c Caller, r Repo
 	details := updateDetails(r, changes, cur, nd)
 	details.Reason, details.BulkID, details.AccountRemoved = c.product.reason, c.product.bulkID, c.product.accountRemoved
 	details.Account = c.product.account
+	details.MembersAdded = membersAdded(r.Name.Project, curRel, rel)
 	if err := s.recordAndNotify(ctx, tx, c, EventUpdated, r, details, strings.TrimPrefix(EventUpdated, "repository.")); err != nil {
 		return err
 	}

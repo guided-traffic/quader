@@ -20,7 +20,9 @@ import "fmt"
 // accountRemoved are those of a write of the product in the project upstream
 // (R-REPO-067, R-REPO-068, Q-API-361); account is where the account of a well-known
 // repository comes from after quader migrate applied repositories.upstream_accounts
-// (R-REPO-077), never a value.
+// (R-REPO-077), never a value. membersAdded are the qualified names of the repositories
+// an update added to a virtual repository, and anotherAddress is true when an update gave a
+// remote another upstream address, never which (bastion.md R-BAS-015).
 const repositoryEventSchema = `{
   "type": "object",
   "properties": {
@@ -34,6 +36,8 @@ const repositoryEventSchema = `{
     "reason": {"type": "string"},
     "bulkId": {"type": "string"},
     "accountRemoved": {"type": "boolean"},
+    "membersAdded": {"type": "array", "maxItems": 1000, "items": {"type": "string"}},
+    "anotherAddress": {"type": "boolean"},
     "account": {
       "type": "object",
       "properties": {

@@ -152,6 +152,70 @@ func TestR_BAS_015_R_BAS_026_RevocationByEveryFeedKind(t *testing.T) {
 		t.Logf("refused after %v", refused(t, b, local, c, http.StatusNotFound))
 		refused(t, b, localDoc, c, http.StatusNotFound)
 	})
+	// A repository that begins to take part in a virtual repository ends the full reach of a caller who does not read it (R-BAS-012).
+	t.Run("a member added", func(t *testing.T) {
+		w := w.at(t)
+		aNewMemberEndsAFull(t, w, "npm-joined", []string{"partners"}, func(w *world) { w.members("npm-local", "npm-remote", "npm-joined") })
+	})
+	t.Run("a member's Bastion chosen", func(t *testing.T) {
+		w := w.at(t)
+		aNewMemberEndsAFull(t, w, "npm-chosen", []string{}, func(w *world) { w.patchRepository("npm-chosen", map[string]any{"bastions": []string{"partners"}}) })
+	})
+}
+
+// patchRepository merges the document into the repository key of the fixture's project through the API.
+func (w *world) patchRepository(key string, doc map[string]any) {
+	w.t.Helper()
+	w.mustAPI("PATCH", "/api/v1/projects/"+testenv.DefaultProject+"/repositories/"+key, http.StatusOK, doc, "If-Match", "*", "Content-Type", "application/merge-patch+json")
+}
+
+// members sets the members of npm-all.
+func (w *world) members(keys ...string) {
+	w.t.Helper()
+	w.patchRepository("npm-all", map[string]any{"virtual": map[string]any{"members": keys}})
+}
+
+// aNewMemberEndsAFull: a reader of npm-all and of both its members holds a kept permission answer for the whole of npm-all at every
+// replica of a Bastion of its own. act makes the private repository key, which the reader does not read, take part in npm-all through the
+// Bastion; a second reader, who reads it, has its package's document kept. Within the bound every replica answers the first reader what
+// the main installation answers it. A repository with bastions of none is a member of npm-all before the act.
+func aNewMemberEndsAFull(t *testing.T, w *world, key string, bastions []string, act func(*world)) {
+	pkg, repo := key+"-lib", testenv.DefaultProject+"/"+key
+	w.st.CreateRepository(w.main, w.admin, map[string]any{"key": key, "class": "local", "format": "npm", "visibility": map[string]any{"artifacts": "private", "wiki": "private"}})
+	w.patchRepository(key, map[string]any{"bastions": bastions})
+	if len(bastions) == 0 {
+		w.members("npm-local", "npm-remote", key)
+	}
+	t.Cleanup(func() { w.members("npm-local", "npm-remote") })
+	if a := w.api("PUT", "/api/npm/"+repo+"/"+pkg, w.admin, npmPublishBody(t, pkg, "1.0.0")); a.Status != http.StatusCreated {
+		t.Fatalf("publish %s to %s: %d %s", pkg, repo, a.Status, a.Body)
+	}
+	without, with := w.newReader(npmAll, npmLocal, npmRemote), w.newReader(npmAll, npmLocal, npmRemote, repo)
+	a, b := callOpts{token: without.token, addr: "198.51.100.37"}, callOpts{token: with.token, addr: "198.51.100.38"}
+	// What came before is older than this Bastion's history: a grants entry of the lookback would make every answer it obtains in the
+	// next SkewMargin unusable (R-BAS-020 rule 3), so none would be kept.
+	w.st.Exec(`DELETE FROM audit_event`)
+	bast := w.newBastion(t, bastionOptions{Replicas: 2}).wait()
+
+	kept, doc := "/api/npm/"+npmAll+"/plain-lib", "/api/npm/"+npmAll+"/"+pkg
+	warm(t, bast, a, kept)
+	mark := w.front.Mark()
+	warm(t, bast, a, kept)
+	if n := w.front.Cost(mark); n != 0 {
+		t.Fatalf("the reader's answer for the whole of %s is not kept: %d questions", npmAll, n)
+	}
+
+	made := time.Now()
+	act(w)
+	testenv.WaitFor(t, "the new member at the main installation", bound, func() bool { return w.api("GET", doc, with.token, nil).Status == http.StatusOK })
+	want := w.api("GET", doc, without.token, nil).Status
+	if want == http.StatusOK {
+		t.Fatalf("the main installation serves %s to a caller who does not read %s", doc, repo)
+	}
+	for _, r := range bast.reps {
+		testWait(t, r.name+" serves the new member's package", func() bool { return r.do(t, "GET", doc, b).Status == http.StatusOK })
+	}
+	t.Logf("refused after %v", refusedSince(t, made, bast, doc, a, want))
 }
 
 // TestR_BAS_020_R_BAS_026_AnAnswerObtainedBeforeARevocationAndStoredAfterItIsNotUsed: the main installation

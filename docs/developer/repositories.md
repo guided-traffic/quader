@@ -141,7 +141,8 @@ levels with the other access settings (`visibility.artifacts`, `visibility.wiki`
 
 `recordUpdate` records `repository.updated`, then `repository.narrowed` when `Service.narrowing` finds a part that narrows
 (R-REPO-061, Q-REPO-245), then `repository.disabled` when the update set `disabled`: all three in the update's transaction, so a
-failing audit insert rolls the update back. `update` hands it the rows of a virtual repository before and after (`curRel`,
+failing audit insert rolls the update back. `repository.updated` names the members the update added (`membersAdded`) and says when
+it gave a remote another upstream address (`anotherAddress`, never which); a Bastion's feed reads both (R-BAS-015). `update` hands it the rows of a virtual repository before and after (`curRel`,
 `rel`; nil for another class). The entry carries only the parts that narrowed, by repository ID for members, so the replay
 re-applies a removal to whatever the restored database holds and never the widening half of a mixed update. `Create` never
 records it. `recordClaims` ([claims_record.go](../../internal/repository/claims_record.go)) writes the `repository.claims_changed` entry

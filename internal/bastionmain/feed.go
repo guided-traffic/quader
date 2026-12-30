@@ -38,6 +38,7 @@ const behindFactor = 4
 const (
 	eventRepositoryMoved      = "repository.moved"
 	eventRepositoryDeleted    = "repository.deleted"
+	eventRepositoryUpdated    = "repository.updated"
 	eventProjectMemberRemoved = "authz.project.member_removed"
 	eventProjectMemberChanged = "authz.project.member_changed"
 	eventClaimsChanged        = "repository.claims_changed"
@@ -57,7 +58,7 @@ func feedActions() []string {
 		"endpoint.exposure.updated", "endpoint.exposure.deleted", audit.EventEndpointHostRootsChanged,
 		audit.EventSettingsAuthChanged, audit.EventProjectVisibilityChanged, audit.EventUserExternalChanged, audit.EventGroupExternalChanged,
 		eventRepositoryMoved, eventProjectMemberRemoved, eventProjectMemberChanged,
-		audit.EventRepositoryDisabled, eventRepositoryDeleted, audit.EventRepositoryNarrowed, eventClaimsChanged,
+		audit.EventRepositoryDisabled, eventRepositoryDeleted, eventRepositoryUpdated, audit.EventRepositoryNarrowed, eventClaimsChanged,
 		audit.EventNPMUnpublish, audit.EventPackageDeleted,
 		audit.EventOCIManifestDeleted, audit.EventDebPackageDeleted, audit.EventDebCoordinatesChanged,
 		audit.EventRepoSigningKeyPromoted, audit.EventRepoSigningKeyRetired, audit.EventAnsibleVersionDeleted,
@@ -212,6 +213,10 @@ type detailsDoc struct {
 	// Before and After are the old and the new value of a change event (a level, a flag).
 	Before json.RawMessage `json:"before"`
 	After  json.RawMessage `json:"after"`
+	// MembersAdded are the members a repository.updated event added to a virtual repository, and AnotherAddress is true when it gave a
+	// remote another upstream address (mapRepositoryUpdated).
+	MembersAdded   json.RawMessage `json:"membersAdded"`
+	AnotherAddress bool            `json:"anotherAddress"`
 	// SHA256 is the blob of a malware event (R-MAL-026).
 	SHA256 string `json:"sha256"`
 }
@@ -255,6 +260,7 @@ var mappers = sync.OnceValue(func() map[string]mapper {
 		audit.EventGroupExternalChanged:     mapGroupExternal,
 		audit.EventRepositoryNarrowed:       mapRepository,
 		eventClaimsChanged:                  mapRepository,
+		eventRepositoryUpdated:              mapRepositoryUpdated,
 		audit.EventNPMUnpublish:             mapWithdrawal,
 		audit.EventPackageDeleted:           mapWithdrawal,
 		// The withdrawals of the formats a Bastion serves since every format reaches it (R-BAS-050, R-BAS-055, Q-BAS-175): a deleted
@@ -279,13 +285,12 @@ var mappers = sync.OnceValue(func() map[string]mapper {
 		audit.EventSignatureAnchorUpdated:    mapAnchorUpdated,
 		audit.EventSignatureSettingsChanged:  mapProjectAnchorsOff,
 		audit.EventSignatureTrustRootUpdated: mapTrustRootUpdated,
-		// What a Bastion may distribute (R-BAS-134, Q-BAS-521): a widening asks every Bastion for the handshake again (its anonymousReads
-		// may rise); a narrowing also drops every permission answer, as a lowered level does, since a kept answer for a repository that
-		// left the distribution would serve on for the answers' period.
+		// What a Bastion may distribute (R-BAS-134, Q-BAS-521). An allowed project distributes no repository yet: the handshake alone. A
+		// repository that joins or leaves the distribution changes the read shapes too (mapDistributionChanged).
 		audit.EventBastionProjectAllowed:    mapSettings,
-		audit.EventRepositoryBastionAdded:   mapSettings,
-		audit.EventBastionProjectRemoved:    mapDistributionNarrowed,
-		audit.EventRepositoryBastionRemoved: mapDistributionNarrowed,
+		audit.EventRepositoryBastionAdded:   mapDistributionChanged,
+		audit.EventBastionProjectRemoved:    mapDistributionChanged,
+		audit.EventRepositoryBastionRemoved: mapDistributionChanged,
 	}
 	// A deployment joined a registration (R-BAS-138, Q-BAS-540): the count is the configuration's member deployments, so every Bastion
 	// handshakes again within one poll and the registration's deployments take their new share.
@@ -314,9 +319,11 @@ var mappers = sync.OnceValue(func() map[string]mapper {
 
 func grantsEntry() []rawEntry { return []rawEntry{{kind: iface.FeedGrants}} }
 
-// mapDistributionNarrowed: a project taken off a Bastion's list or a Bastion taken off a repository (R-BAS-134) drops every permission
-// answer (grants) and asks for the handshake again (settings).
-func mapDistributionNarrowed(FeedEvent, *detailsDoc, string) []rawEntry {
+// mapDistributionChanged: a repository joined or left what a Bastion distributes (R-BAS-134): its Bastion was chosen or taken off, or
+// its project was taken off the Bastion's list. Both directions ask for the handshake again (settings: its anonymousReads may change)
+// and drop every permission answer (grants): one that left is read no more, and one that joined takes part in the virtual repositories
+// above it, which are then no longer full for a caller who does not read it (R-BAS-012).
+func mapDistributionChanged(FeedEvent, *detailsDoc, string) []rawEntry {
 	return []rawEntry{{kind: iface.FeedGrants}, {kind: iface.FeedSettings}}
 }
 
@@ -465,6 +472,17 @@ func mapGroupExternal(_ FeedEvent, d *detailsDoc, _ string) []rawEntry {
 
 func mapRepository(ev FeedEvent, d *detailsDoc, _ string) []rawEntry {
 	return repositoryEntries(ev, d.Added, grantsEntry())
+}
+
+// mapRepositoryUpdated: the two updates that can end a full read shape and that no other event reports (R-BAS-012). A member added to a
+// virtual repository ends it for a caller who does not read the member, in the repository and in those above it. Another upstream address
+// of a remote can take a package's second spelling away, by which a pattern of a grant admitted it (R-AUTHZ-005); no other setting of the
+// section remote does, a secret sent again least of all. The event names no caller, so both drop every permission answer (grants).
+func mapRepositoryUpdated(_ FeedEvent, d *detailsDoc, _ string) []rawEntry {
+	if hasEntries(d.MembersAdded) || d.AnotherAddress {
+		return grantsEntry()
+	}
+	return nil
 }
 
 // withdrawal reports whether an action is mapped by [mapWithdrawal] from the event's repository: one that names none yields no

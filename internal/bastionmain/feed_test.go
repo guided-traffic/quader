@@ -206,6 +206,23 @@ func TestR_BAS_015_TheMappingTableOfTheFeed(t *testing.T) {
 		{"ansible.tombstone.cleared frees a number and yields none", FeedEvent{Action: audit.EventAnsibleTombstoneCleared, Repository: "web/galaxy"}, nil},
 		{"repository.disabled drops every answer", FeedEvent{Action: audit.EventRepositoryDisabled, Repository: "web/npm-local"}, []rawEntry{{kind: iface.FeedGrants}}},
 		{"repository.deleted drops every answer", FeedEvent{Action: "repository.deleted", Repository: "web/npm-local"}, []rawEntry{{kind: iface.FeedGrants}}},
+		{"repository.updated that added a member to a virtual repository drops every answer", FeedEvent{
+			Action: "repository.updated", Repository: "web/npm-all",
+			Details: []byte(`{"class":"virtual","format":"npm","changes":["virtual"],"project":"web","membersAdded":["web/npm-new"]}`),
+		}, []rawEntry{{kind: iface.FeedGrants}}},
+		{"repository.updated that changed a virtual repository and added no member yields none", FeedEvent{
+			Action: "repository.updated", Repository: "web/npm-all", Details: []byte(`{"class":"virtual","format":"npm","changes":["virtual"],"project":"web"}`),
+		}, nil},
+		{"repository.updated with an empty list of members yields none", FeedEvent{
+			Action: "repository.updated", Repository: "web/npm-all", Details: []byte(`{"class":"virtual","format":"npm","changes":["virtual"],"membersAdded":[]}`),
+		}, nil},
+		{"repository.updated that gave a remote another upstream address drops every answer", FeedEvent{
+			Action: "repository.updated", Repository: "web/docker-hub",
+			Details: []byte(`{"class":"remote","format":"oci","changes":["description","remote"],"project":"web","anotherAddress":true}`),
+		}, []rawEntry{{kind: iface.FeedGrants}}},
+		{"repository.updated that changed a remote's section and not its address, a secret sent again among it, yields none", FeedEvent{
+			Action: "repository.updated", Repository: "web/docker-hub", Details: []byte(`{"class":"remote","format":"oci","changes":["remote"],"project":"web"}`),
+		}, nil},
 		// R-BAS-133: the disable is a member of the registration's configuration; every Bastion handshakes again and applies its own.
 		{"bastion.disabled asks for the handshake", FeedEvent{Action: audit.EventBastionDisabled, ResourceID: u1}, []rawEntry{{kind: iface.FeedSettings}}},
 		{"bastion.enabled asks for the handshake", FeedEvent{Action: audit.EventBastionEnabled, ResourceID: u1}, []rawEntry{{kind: iface.FeedSettings}}},

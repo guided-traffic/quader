@@ -9695,3 +9695,15 @@ estimate from the search that stands before it [J].
 | Integration, `condaremote` | a second search with another word in the subtest of the refused platforms | about 0.05 s, estimated | none beyond the channel the test holds | none measurable |
 
 No client and no end-to-end case. With 25 formats the same: the notes are tested once, in the upstream the catalogue lends.
+
+## 524. What the entry of a member that joins a virtual repository adds (SRF-MEMBERADDEDFEED-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastionmain` | five cases of the feed's table for `repository.updated`, one changed for `repository.bastion.added` | under 0.01 s | literals | none |
+| Unit, `internal/repository` | `TestR_BAS_015_AnUpdateNamesTheMembersItAdded`, `TestR_BAS_015_AnUpdateSaysThatItGaveARemoteAnotherAddress` | under 0.01 s | none | none |
+| Integration, `bastion` | two subtests of `TestR_BAS_015_R_BAS_026_RevocationByEveryFeedKind`, each with a Bastion of its own | 4.2 s each, most of it the start of two replicas and the poll | one npm package of a few bytes each | the shard of `bastion`: about 9 s |
+
+No client and no end-to-end case. With 25 formats nothing grows.

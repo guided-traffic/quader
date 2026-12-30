@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -235,6 +236,68 @@ func TestR_REPO_061_TheUpdateFindsEveryNarrowingPart(t *testing.T) {
 
 func narrowedObject(raw string) journal.Object {
 	return journal.Object{V: 1, ID: "0192f1c4-0000-7000-8000-0000000000a1", Event: EventNarrowed, Entry: json.RawMessage(raw)}
+}
+
+// TestR_BAS_015_AnUpdateNamesTheMembersItAdded: the details of repository.updated name what an update added to a virtual repository, by
+// ID, so another order of the same members names none, and at most as many as an event's list holds.
+func TestR_BAS_015_AnUpdateNamesTheMembersItAdded(t *testing.T) {
+	a, b, c := ref(1, "a"), ref(2, "b"), ref(3, "c")
+	of := func(refs ...relRef) *virtualRel { return &virtualRel{members: refs} }
+	var many []relRef
+	for i := range audit.MaxArrayItems + 1 {
+		many = append(many, ref(int64(i+10), "m"+strconv.Itoa(i)))
+	}
+	for name, u := range map[string]struct {
+		cur, next *virtualRel
+		want      []string
+	}{
+		"added":                    {of(a), of(a, b, c), []string{"web/b", "web/c"}},
+		"taken out":                {of(a, b), of(a), nil},
+		"exchanged":                {of(a, b), of(a, c), []string{"web/c"}},
+		"reordered":                {of(a, b, c), of(c, a, b), nil},
+		"no virtual repository":    {nil, nil, nil},
+		"the key of another place": {of(), of(ref(4, "upstream/npmjs")), []string{"upstream/npmjs"}},
+	} {
+		if got := membersAdded("web", u.cur, u.next); !slices.Equal(got, u.want) {
+			t.Errorf("%s: %v, want %v", name, got, u.want)
+		}
+	}
+	if got := membersAdded("web", of(), of(many...)); len(got) != audit.MaxArrayItems {
+		t.Errorf("%d names of %d added members, want the bound %d", len(got), len(many), audit.MaxArrayItems)
+	}
+}
+
+// TestR_BAS_015_AnUpdateSaysThatItGaveARemoteAnotherAddress: the details of repository.updated say when an update gave a remote another
+// upstream address, and nothing of the address. A write that sends its secret again is a change of the section and says no such thing.
+func TestR_BAS_015_AnUpdateSaysThatItGaveARemoteAnotherAddress(t *testing.T) {
+	const stored = `{"url":"https://upstream.example.org/npm/","authMode":"basic","username":"reader"}`
+	r := Repository{Name: qname.Repo{Project: "web", Key: "npm-remote"}, Class: Remote, Format: "npm"}
+	for name, u := range map[string]struct {
+		next   string
+		secret bool
+		want   string
+	}{
+		"the same section with its secret again": {stored, true, `{"class":"remote","format":"npm","changes":["remote"],"project":"web"}`},
+		"another address": {
+			`{"url":"https://elsewhere.example.org/npm/","authMode":"basic","username":"reader"}`, false,
+			`{"class":"remote","format":"npm","changes":["remote"],"project":"web","anotherAddress":true}`,
+		},
+	} {
+		cur := &Document{Class: Remote, Remote: json.RawMessage(stored)}
+		nd := &Document{Class: Remote, Remote: json.RawMessage(u.next)}
+		changes := []string{"remote"}
+		if u.secret {
+			nd.pending = []pendingSecret{{op: secretSeal}}
+			changes = withSecretChange(nil, *nd)
+		}
+		got, err := json.Marshal(updateDetails(r, changes, cur, nd))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != u.want {
+			t.Errorf("%s: details %s, want %s", name, got, u.want)
+		}
+	}
 }
 
 // TestR_REPO_061_NarrowedEntriesAreReadStrictly: an entry that is malformed, names a thing that is no ID, exceeds the lists a

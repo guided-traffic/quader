@@ -46,8 +46,9 @@ func TestR_BAS_134_TheNarrowingsAreJournaledAndReplayed(t *testing.T) {
 	}
 }
 
-// TestR_BAS_134_TheFeedTellsTheBastionsOfADistributionChange: the four events are read by the feed (Q-BAS-521); a widening asks for the
-// handshake again (settings), a narrowing also drops every permission answer (grants), as a lowered level does.
+// TestR_BAS_134_TheFeedTellsTheBastionsOfADistributionChange: the four events are read by the feed (Q-BAS-521); an allowed
+// project asks for the handshake again (settings); a repository that joins or leaves the distribution also drops every permission answer
+// (grants), since it takes part in the virtual repositories above it or is read no more (R-BAS-012).
 func TestR_BAS_134_TheFeedTellsTheBastionsOfADistributionChange(t *testing.T) {
 	kinds := func(action string) []iface.FeedKind {
 		m, ok := mappers()[action]
@@ -62,7 +63,7 @@ func TestR_BAS_134_TheFeedTellsTheBastionsOfADistributionChange(t *testing.T) {
 	}
 	for action, want := range map[string][]iface.FeedKind{
 		audit.EventBastionProjectAllowed:    {iface.FeedSettings},
-		audit.EventRepositoryBastionAdded:   {iface.FeedSettings},
+		audit.EventRepositoryBastionAdded:   {iface.FeedGrants, iface.FeedSettings},
 		audit.EventBastionProjectRemoved:    {iface.FeedGrants, iface.FeedSettings},
 		audit.EventRepositoryBastionRemoved: {iface.FeedGrants, iface.FeedSettings},
 	} {
