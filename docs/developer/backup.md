@@ -90,7 +90,7 @@ internal/api/v1/system_deletions_api.go  GET /system/maintenance/deletions and P
 | [exit.go](../../internal/backup/exit.go) | exit codes, failure codes, `ExitCode`, `ErrorCode`, `BusyError`, sentinel errors |
 | [state.go](../../internal/backup/state.go) | `Operation`, `State`, `Hold`, `Trigger`, `Progress`, `Run`, `NewRun` |
 | [runstore.go](../../internal/backup/runstore.go) | `RunStore`/`RunReader` and `PGStore` over `queries/backup.sql` |
-| [handle.go](../../internal/backup/handle.go) | `Handle`: heartbeat, lease renewal only on progress, stall and supersession cancel the context, `Fence` |
+| [handle.go](../../internal/backup/handle.go) | `Handle`: heartbeat, lease renewal only on progress (one that could not be stored is made by the next heartbeat), stall and supersession cancel the context, `Fence` |
 | [slot.go](../../internal/backup/slot.go) | `AcquireSlot`: exit 3 for a live run, wait for a stale run's lease (R-BAK-010) |
 | [ports.go](../../internal/backup/ports.go) | `Snapshotter`/`Snapshot`, `Facts`, `BlobSource`, `BlobStateReader`, `BlobSink` |
 | [runner.go](../../internal/backup/runner.go) | `Creator`, `Lister`, `Verifier`, `Deleter`, `Pruner`, `PruneStage`, `Restorer`, `PostRestorer`, options, results, `NotBuilt` |

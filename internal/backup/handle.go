@@ -49,6 +49,9 @@ type Handle struct {
 	ticks      uint64
 	seen       uint64
 	lastTick   time.Time
+
+	// owed is set while a renewal could not be stored: the next heartbeat makes it, also without a tick since. Only beat uses it, under move.
+	owed bool
 }
 
 // StartHandle starts the heartbeat of a run that Begin returned. Stop it with [Handle.Stop] before Finish.
@@ -80,7 +83,7 @@ func (h *Handle) State() State {
 
 // Tick records that the run made progress: an exported row batch, an inserted pin batch, a confirmed object or part, a
 // listing page or deletion batch, or a wait for a lock within its configured bound (R-BAK-013). The next heartbeat renews
-// the lease only if there was a tick since the last one.
+// the lease only if there was a tick since the last one, or if the renewal for an earlier tick could not be stored.
 func (h *Handle) Tick() {
 	h.mu.Lock()
 	h.ticks++
@@ -176,15 +179,18 @@ func (h *Handle) beat(ctx context.Context) error {
 	h.move.Lock()
 	defer h.move.Unlock()
 	h.mu.Lock()
-	renew := h.ticks != h.seen
+	moved := h.ticks != h.seen
 	h.seen = h.ticks
 	idle := h.now().Sub(h.lastTick)
 	state, p, snap := h.state, h.progress, h.snapshotAt
 	h.mu.Unlock()
-	if !renew && idle >= h.t.Stall {
+	if !moved && idle >= h.t.Stall {
 		return ErrStalled
 	}
-	return h.store.Heartbeat(ctx, h.id, state, p, snap, renew, h.t.Lease)
+	renew := moved || h.owed
+	err := h.store.Heartbeat(ctx, h.id, state, p, snap, renew, h.t.Lease)
+	h.owed = renew && err != nil
+	return err
 }
 
 func (h *Handle) loop(ctx context.Context) {

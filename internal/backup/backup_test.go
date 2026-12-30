@@ -81,10 +81,12 @@ type fakeStore struct {
 	mu         sync.Mutex
 	beats      []beat
 	superseded bool
-	begins     []error
-	active     Run
-	now        time.Time
-	activeOK   bool
+	// refuse is how many of the next heartbeats fail without being recorded.
+	refuse   int
+	begins   []error
+	active   Run
+	now      time.Time
+	activeOK bool
 	// alwaysTaken makes every Begin find the slot taken.
 	alwaysTaken bool
 }
@@ -99,6 +101,10 @@ func (f *fakeStore) Heartbeat(_ context.Context, _ string, _ State, p Progress, 
 	defer f.mu.Unlock()
 	if f.superseded {
 		return ErrSuperseded
+	}
+	if f.refuse > 0 {
+		f.refuse--
+		return errors.New("the database is away")
 	}
 	f.beats = append(f.beats, beat{renew, p})
 	return nil
@@ -158,6 +164,38 @@ func TestHandle(t *testing.T) {
 			}
 			if ctx.Err() != nil {
 				t.Fatalf("the run was cancelled: %v", context.Cause(ctx))
+			}
+		})
+	})
+	// The progress before a heartbeat that could not be written still renews the lease, once. Unit, on the test's own clock, no data.
+	t.Run("R-BAK-013 a renewal that could not be stored is made by the next heartbeat", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			const interval = 15 * time.Second
+			f := &fakeStore{refuse: 2}
+			h, ctx := StartHandle(t.Context(), f, Run{ID: "r", State: StateCopying}, Timing{Lease: 5 * time.Minute, Heartbeat: interval, Stall: 30 * time.Minute, Finalize: 30 * time.Second}, nil)
+			defer h.Stop()
+			h.Update(func(p *Progress) { p.BlobsCopied++ })
+			time.Sleep(4*interval + interval/2) // two heartbeats that fail and two that are written
+			synctest.Wait()
+			want := []beat{{true, Progress{BlobsCopied: 1}}, {false, Progress{BlobsCopied: 1}}}
+			if got := f.recorded(); !slices.Equal(got, want) {
+				t.Fatalf("heartbeats = %+v, want %+v", got, want)
+			}
+			if ctx.Err() != nil {
+				t.Fatalf("the run was cancelled: %v", context.Cause(ctx))
+			}
+		})
+	})
+	// A store that refuses every heartbeat hides no stall: what is owed is a renewal, not progress.
+	t.Run("R-BAK-013 a run that stalls while its heartbeats fail is cancelled with ErrStalled", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			f := &fakeStore{refuse: 1 << 20}
+			h, ctx := StartHandle(t.Context(), f, Run{ID: "r", State: StateCopying}, Timing{Lease: 5 * time.Minute, Heartbeat: 15 * time.Second, Stall: time.Minute, Finalize: 30 * time.Second}, nil)
+			defer h.Stop()
+			h.Tick()
+			<-ctx.Done()
+			if !errors.Is(context.Cause(ctx), ErrStalled) {
+				t.Fatalf("cause = %v", context.Cause(ctx))
 			}
 		})
 	})

@@ -1052,7 +1052,8 @@ Priority: **MVP** · Covers: OPS-032
   retries within `backoffLimit`. The retry waits for the broken run's lease (R-BAK-010). The hold
   row may be lost with asynchronous replication; that affects only liveness (R-BAK-007).
 - **Stall detection** (Q-BAK-11). The heartbeat renews the lease only while the run makes
-  progress. Progress is any exported row batch, inserted pin batch, confirmed object or part
+  progress; a renewal that could not be stored is made by the next heartbeat, and is no progress
+  itself. Progress is any exported row batch, inserted pin batch, confirmed object or part
   copy, listing page or deletion batch, and any wait for a lock within its configured bound. A
   run without progress for `backup.stall_timeout` ends as `failed` with `stalled`, deletes its
   pins and exits `75`, so the Job retries it. A hung run therefore never holds pins, the slot of
