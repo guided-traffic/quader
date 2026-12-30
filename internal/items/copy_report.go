@@ -129,7 +129,7 @@ func versionResult(u CopyUnit) CopyVersionResult {
 }
 
 // OrderVersions orders the version results as units orders the units: a refusal before the transaction and a unit the store ran are
-// reported in the order of the source's paths.
+// reported in the order of the plan.
 func OrderVersions(rs []CopyVersionResult, units []CopyUnit) {
 	at := make(map[string]int, len(units))
 	for i, u := range units {

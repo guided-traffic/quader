@@ -147,35 +147,41 @@ func shardCharge(files, bytes int64) int64 {
 }
 
 // writeShard writes the shard of a name in a subdir again from its live records in tx (R-CONDA-010), as of the revision's time at: the
-// shard it replaces stays served by its hash for seven days; a name without a live file in the subdir has no current shard. A shard past
-// what Quader reads of one, within, refuses the write with 409 conda_name_full (Q-CONDA-1591); nil refuses nothing: a removal and a reindex
-// write what is there.
+// shard it replaces stays served by its hash for seven days; a name without a live file in the subdir has no current shard. An upload
+// holds it to within ([makeShard]); nil refuses nothing: a removal and a reindex write what is there, and a copy and a restore asked
+// fitsShard.
 func writeShard(ctx context.Context, tx formats.Tx, st Store, repoID int64, subdir, name string, at time.Time, within *untrusted.Limits) error {
-	recs, err := st.NameRecords(ctx, tx, repoID, subdir, name)
+	s, err := makeShard(ctx, tx, st, repoID, subdir, name, within)
 	if err != nil {
 		return err
 	}
-	if len(recs) == 0 {
+	if s.Body == nil {
 		return st.DropShard(ctx, tx, repoID, subdir, name, at)
+	}
+	return st.PutShard(ctx, tx, s, at)
+}
+
+// makeShard makes the shard of a name in a subdir from its live records, without a body for a name that has none. A shard past what
+// Quader reads of one, within, is refused with 409 conda_name_full (Q-CONDA-1591); nil refuses nothing.
+func makeShard(ctx context.Context, tx formats.Tx, st Store, repoID int64, subdir, name string, within *untrusted.Limits) (rows.Shard, error) {
+	out := rows.Shard{RepoID: repoID, Subdir: subdir, Name: name}
+	recs, err := st.NameRecords(ctx, tx, repoID, subdir, name)
+	if err != nil || len(recs) == 0 {
+		return out, err
 	}
 	s, err := shardOf(recs)
 	if err != nil {
-		return err
+		return out, err
 	}
-	var body []byte
-	var sum [32]byte
 	if within == nil {
-		body, sum, err = repodata.WriteShard(s)
+		out.Body, out.SHA256, err = repodata.WriteShard(s)
 	} else {
-		body, sum, err = repodata.WriteShardWithin(s, *within)
+		out.Body, out.SHA256, err = repodata.WriteShardWithin(s, *within)
 	}
 	if full := (*repodata.ShardFull)(nil); errors.As(err, &full) {
-		return nameFull(name, subdir, full)
+		return out, nameFull(name, subdir, full)
 	}
-	if err != nil {
-		return err
-	}
-	return st.PutShard(ctx, tx, rows.Shard{RepoID: repoID, Subdir: subdir, Name: name, SHA256: sum, Body: body}, at)
+	return out, err
 }
 
 // shardOf is a name's shard from its records (R-CONDA-006): a .tar.bz2 file's record in packages, a .conda file's in packages.conda.

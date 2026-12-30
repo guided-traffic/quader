@@ -4,10 +4,16 @@ package condalocal
 
 import (
 	"bytes"
+	"context"
 	"net/http"
+	"slices"
 	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/guided-traffic/quader/internal/formats/conda/condatest"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // copyAndMove copies a version of two builds and subdirs into another channel and moves one of a single file (R-CONDA-001, storage.md
@@ -69,5 +75,74 @@ func copyAndMove(t *testing.T, e *env) {
 	}
 	if _, ok := readClassic(t, e.send(http.MethodGet, releases+"linux-64/repodata.json", e.tokA, false, nil).Body).Conda[condatest.FileName(moved)]; !ok {
 		t.Error("the target does not list the moved file")
+	}
+}
+
+// copyTakesTheRevisionLast copies a folder of two names, held at the target's revision row by a second connection (R-CONDA-010): the copy
+// waits there with the package rows of both names, and that of a third name is free. After the other commit it raises the revision once, at a
+// time that is not before that commit's. Seven requests of packages below 1 KB.
+func copyTakesTheRevisionLast(t *testing.T, e *env) {
+	const subdir = "linux-ppc64le"
+	releases := "/api/conda/" + project + "/" + release + "/"
+	pkg := func(name, version string) (string, []byte) {
+		s := condatest.Spec{Name: name, Version: version, Build: "h0_0", Subdir: subdir}
+		return subdir + "/" + condatest.FileName(s), condatest.Build(s)
+	}
+	for _, n := range []string{"acme-row-a", "acme-row-b", "acme-row-c"} {
+		p, body := pkg(n, "1.0")
+		status(t, e.send(http.MethodPut, releases+p, e.tokA, false, body), http.StatusCreated, "")
+	}
+	for _, n := range []string{"acme-row-a", "acme-row-b"} {
+		p, body := pkg(n, "2.0")
+		status(t, e.put(e.tokA, p, body), http.StatusCreated, "")
+	}
+
+	ctx := t.Context()
+	conn, err := pgx.Connect(ctx, testenv.PgDSN(t, e.st.Database()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close(context.Background()) })
+	id := e.st.Number(`SELECT id FROM repositories WHERE key = $1`, release)
+	other, err := conn.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const raise = `UPDATE quader.conda_index_revisions SET revision = revision + 1, changed_at = clock_timestamp() WHERE repo_id = $1 RETURNING revision, changed_at`
+	if _, err := other.Exec(ctx, raise, id); err != nil {
+		t.Fatal(err)
+	}
+	answer := make(chan testenv.Answer, 1)
+	go func() {
+		answer <- e.st.Do(e.r, http.MethodPost, "/api/v1/content/copy", e.tokA, map[string]any{
+			"source": map[string]string{"repository": project + "/" + repo, "path": subdir},
+			"target": map[string]string{"repository": project + "/" + release, "path": subdir},
+		})
+	}()
+	testenv.WaitFor(t, "the copy at the target's revision row", 20*time.Second, func() bool {
+		return e.st.Number(`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND $1::int = ANY(pg_blocking_pids(pid))
+			AND query LIKE '%CondaRaiseRevision%'`, conn.PgConn().PID()) == 1
+	})
+	rows, err := other.Query(ctx, `SELECT name FROM quader.packages WHERE repo_id = $1 AND name LIKE 'acme-row-%' ORDER BY name FOR NO KEY UPDATE SKIP LOCKED`, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	free, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil || !slices.Equal(free, []string{"acme-row-c"}) {
+		t.Errorf("while the copy waits, the package rows of %v are free, want the one it does not copy: %v", free, err)
+	}
+	var revision int64
+	var at time.Time
+	if err := other.QueryRow(ctx, raise, id).Scan(&revision, &at); err != nil {
+		t.Fatal(err)
+	}
+	if err := other.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if a := <-answer; a.Status != http.StatusOK {
+		t.Fatalf("the copy: %d %s", a.Status, a.Body)
+	}
+	if n := e.st.Number(`SELECT count(*) FROM conda_index_revisions WHERE repo_id = $1 AND revision = $2 AND changed_at >= $3`, id, revision+1, at); n != 1 {
+		t.Errorf("the copy did not raise the revision once after %d, at %s or later", revision, at)
 	}
 }

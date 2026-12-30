@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
@@ -173,6 +174,38 @@ func (h *Host) Write(ctx context.Context, rq *formats.Request, fn func(tx format
 // decided the copy before it began (files.Service), so rq carries no write decision of a format.
 func (h *Host) WriteCopy(ctx context.Context, rq *formats.Request, fn func(tx formats.Tx, w formats.PackageWriter) error) error {
 	return h.transact(ctx, rq, fn)
+}
+
+// Savepoint runs fn, the work of one unit of a copy or a restore, in a savepoint of a transaction of the Host (storage.md Q-STOR-742): when
+// fn fails, its rows, hooks and notifications are taken back as meta.TxState.Discard takes them back, and the transaction goes on.
+func (h *Host) Savepoint(tx formats.Tx, fn func() error) error {
+	t := tx.(*memTx)
+	mark, values, bumped, noted := *t, maps.Clone(t.values), maps.Clone(t.bumped), maps.Clone(t.noted)
+	var rewinds []func()
+	for _, v := range t.values {
+		if r, ok := v.(meta.Rewindable); ok {
+			rewinds = append(rewinds, r.Checkpoint())
+		}
+	}
+	err := fn()
+	if err == nil {
+		return nil
+	}
+	h.mu.Lock()
+	for _, undo := range slices.Backward(t.undo[len(mark.undo):]) {
+		undo()
+	}
+	h.mu.Unlock()
+	for _, restore := range rewinds {
+		restore()
+	}
+	undone := t.onRollback[len(mark.onRollback):]
+	*t = mark
+	t.values, t.bumped, t.noted = values, bumped, noted
+	for _, f := range undone {
+		f()
+	}
+	return err
 }
 
 // transact is Write for the changes of the Host itself, which decides nothing for a request: a commit after its own check, and what the

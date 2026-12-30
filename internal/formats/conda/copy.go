@@ -4,14 +4,12 @@ import (
 	"cmp"
 	"context"
 	"slices"
-	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/conda/condapkg"
 	"github.com/guided-traffic/quader/internal/formats/conda/rows"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
-	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 var _ formats.ItemsCopier = (*Format)(nil)
@@ -21,13 +19,14 @@ var _ formats.ItemsCopier = (*Format)(nil)
 // (Q-CONDA-33), each at its path, which every channel shares; the platform has linked each to the source's blob and carried its conda.*
 // properties, conda.unverified among them. The copier reads no byte of a file and decides what an upload decides (hooks.go, upload.go):
 //
-//	the name's package row lock, then the repository's index revision, as every commit
+//	the name's package row lock; the repository's index revision and the shards follow in the transaction's last step (pending.go)
 //	each file once at its path (Q-CONDA-6): the same bytes are the same copy again, other bytes and a file in the trash refuse the unit
 //	the ownership and, for the name's first version, the auto claim, as the caller of the copy (storage.md Q-STOR-762)
 //	each file's record as the source's live row describes it, facts included; a file without one refuses the unit, and so does one whose
 //	record an upload is refused for (checkCopied), which a remote stores
 //	what the version declares, from the target's own rows (declareVersion), so that it tells nothing of a file that was not copied
-//	each subdir's shard of the name once, held to the bound of one (Q-CONDA-1591) and charged to the replica's memory (chargeCopy)
+//	each touched subdir's shard of the name held to the bound of one (fitsShard, Q-CONDA-1591), which refuses this version alone, and noted
+//	to be written once, charged to the replica's memory (Q-CONDA-87330)
 //	package.published per file, with the source repository
 //
 // A copy leaves the source as it is; a move's removal is OnItemsRemoved's (delete.go).
@@ -48,10 +47,8 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 	if files, err = notHeld(ctx, st, tx, e.Target.ID, files); err != nil || len(files) == 0 {
 		return err
 	}
-	rev, err := st.RaiseRevision(ctx, tx, e.Target.ID)
-	if err != nil {
-		return err
-	}
+	subdirs := subdirsOf(files)
+	noteShards(tx, st, e.Target.ID, name, subdirs, true)
 	claim, vid, err := linkCopied(ctx, e, pkg, files)
 	if err != nil {
 		return err
@@ -62,11 +59,10 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 	if err := declareVersion(ctx, tx, st, e.Packages, vid, e.Target.ID, name, e.TargetVersion); err != nil {
 		return err
 	}
-	if err := f.copyShards(ctx, tx, st, e.Target.ID, name, files, rev.ChangedAt); err != nil {
-		return err
-	}
-	if _, err := st.PruneShards(ctx, tx, e.Target.ID, rev.ChangedAt.Add(-shardKeep)); err != nil {
-		return err
+	for _, s := range subdirs {
+		if err := fitsShard(ctx, tx, st, e.Target.ID, s, name, f.bounds.Shard); err != nil {
+			return err
+		}
 	}
 	for _, c := range files {
 		pub := rows.Published{
@@ -204,39 +200,11 @@ func checkCopied(ctx context.Context, tx formats.Tx, st Store, repoID int64, fil
 	return nil
 }
 
-// copyShards writes the name's shard of every subdir the copy stored a file in, one after the other, each once however many files it
-// brought.
-func (f *Format) copyShards(ctx context.Context, tx formats.Tx, st Store, repoID int64, name string, files []copiedFile, at time.Time) error {
+// subdirsOf are the subdirs of the files, each once, sorted.
+func subdirsOf(files []copiedFile) []string {
 	subdirs := map[string]bool{}
 	for _, c := range files {
 		subdirs[c.cp.subdir] = true
 	}
-	for _, s := range sortedNames(subdirs) {
-		release, err := chargeCopy(ctx, tx, st, repoID, s, name)
-		if err != nil {
-			return err
-		}
-		err = writeShard(ctx, tx, st, repoID, s, name, at, &f.bounds.Shard)
-		release()
-		if err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// chargeCopy charges what the shard of a name holds to the replica's memory guard, as an upload's commit does before its transaction
-// (Q-CONDA-20050). A copy knows the size only in its transaction, which must not wait for memory while it holds a connection and the
-// repository's lock: a replica without room now refuses the copy with 503 server_busy, and nothing is stored.
-func chargeCopy(ctx context.Context, tx formats.Tx, st Store, repoID int64, subdir, name string) (release func(), err error) {
-	files, size, err := st.NameSize(ctx, tx, repoID, subdir, name)
-	if err != nil {
-		return nil, err
-	}
-	release, ok := workmem.ChargeNow(ctx, shardCharge(files, size))
-	if !ok {
-		return nil, errs.E(errs.Unavailable, errs.CodeServerBusy,
-			"The replica's memory has no room for the index of "+name+" now; nothing was copied. Try again.", errs.WithRetryAfter(time.Second))
-	}
-	return release, nil
+	return sortedNames(subdirs)
 }

@@ -5,7 +5,6 @@ import (
 	"slices"
 
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
 var (
@@ -67,8 +66,8 @@ func (f *Format) LockRemoval(ctx context.Context, _ formats.Tx, w formats.Packag
 // delete of a file or a subdir through the items API or /files/, a move out of the repository, a cleanup rule, the purge of the trash. A
 // trashed file's record goes to the trash with it; a file removed for good takes its record along. A version goes with the last of its
 // files: to the trash while one of them is there, for good when none is left, so the path may be published again (Q-CONDA-6). A local's
-// shards are written again in the same transaction, so the indexes drop the file at once (R-CONDA-010); a remote's indexes are its
-// upstream's.
+// shards are written again in the transaction's last step (noteShards), so the indexes drop the file at once (R-CONDA-010); a remote's
+// indexes are its upstream's.
 func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.ItemsEvent) error {
 	if !holdsRecords(e.Repo) {
 		return nil
@@ -101,7 +100,10 @@ func (f *Format) OnItemsRemoved(ctx context.Context, tx formats.Tx, e formats.It
 	if e.Repo.Class != formats.Local {
 		return nil
 	}
-	return rewriteShards(ctx, tx, st, e.Repo.ID, groups, names, nil)
+	for _, n := range names {
+		noteShards(tx, st, e.Repo.ID, n, touched(groups[n]), false)
+	}
+	return nil
 }
 
 // holdsRecords reports whether the repository keeps a record per stored package file: a local and a remote; a virtual stores nothing.
@@ -152,25 +154,13 @@ func settleVersions(ctx context.Context, tx formats.Tx, st Store, e formats.Item
 	return nil
 }
 
-// rewriteShards raises the repository's index revision and writes the shard of every name and subdir the event touched again
-// (R-CONDA-010), in name order, each held to within ([writeShard]).
-func rewriteShards(ctx context.Context, tx formats.Tx, st Store, repoID int64, groups map[string][]removed, names []string, within *untrusted.Limits) error {
-	rev, err := st.RaiseRevision(ctx, tx, repoID)
-	if err != nil {
-		return err
+// touched are the subdirs of an event's files of one name, each once, sorted.
+func touched(files []removed) []string {
+	subdirs := map[string]bool{}
+	for _, r := range files {
+		subdirs[r.cp.subdir] = true
 	}
-	for _, n := range names {
-		subdirs := map[string]bool{}
-		for _, r := range groups[n] {
-			subdirs[r.cp.subdir] = true
-		}
-		for _, s := range sortedNames(subdirs) {
-			if err := writeShard(ctx, tx, st, repoID, s, n, rev.ChangedAt, within); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
+	return sortedNames(subdirs)
 }
 
 // redeclare writes what the versions of restored files declare from their live files again (R-CONDA-023).
@@ -225,9 +215,17 @@ func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.I
 	if e.Repo.Class != formats.Local {
 		return nil
 	}
-	within := &f.bounds.Shard
-	if e.Replay {
-		within = nil
+	for _, n := range names {
+		subdirs := touched(groups[n])
+		noteShards(tx, st, e.Repo.ID, n, subdirs, false)
+		for _, s := range subdirs {
+			if e.Replay {
+				break
+			}
+			if err := fitsShard(ctx, tx, st, e.Repo.ID, s, n, f.bounds.Shard); err != nil {
+				return err
+			}
+		}
 	}
-	return rewriteShards(ctx, tx, st, e.Repo.ID, groups, names, within)
+	return nil
 }

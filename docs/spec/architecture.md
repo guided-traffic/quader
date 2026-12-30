@@ -17206,7 +17206,8 @@ from 217 ms to 1 to 78 ms at the median, and the row is held 10 to 15 ms; at a l
 each beside the stack, five or six of fifty met the statement timeout (25 before), each after the commits of the others in a row; with
 the auto claim switched off the code before the change failed 8 of 50 at that load. No upload of these runs had to run a second time.
 A row taken this way is: the row of the repository for an auto claim (R-REPO-023), the suites and the waiting index job of a Debian
-change (R-DEB-010, [Q-DEB-157](formats/debian.md#q-deb-157--a-change-of-a-suite-raises-its-change_seq-and-enqueues-the-index-build-in-the-transactions-pre-commit-step)), the waiting `malware-scan` job (R-MAL-004, once per transaction)
+change (R-DEB-010, [Q-DEB-157](formats/debian.md#q-deb-157--a-change-of-a-suite-raises-its-change_seq-and-enqueues-the-index-build-in-the-transactions-pre-commit-step)), the index revision of a Conda repository for a copy, a move, a
+deletion and a restore (R-CONDA-010, [Q-CONDA-87330](formats/conda.md#q-conda-87330--a-copy-a-move-a-deletion-and-a-restore-write-each-shard-once-before-the-commit)), the waiting `malware-scan` job (R-MAL-004, once per transaction)
 and, as before, the change log's epoch (R-ARCH-018, step 1). A note written by a pre-commit step that runs after the change log's own
 step is written by a step of its own.
 

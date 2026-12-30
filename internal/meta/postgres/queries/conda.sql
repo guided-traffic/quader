@@ -60,10 +60,12 @@ FROM conda_records
 WHERE repo_id = sqlc.arg(repo_id)::bigint AND subdir = sqlc.arg(subdir)::text AND name = sqlc.arg(name)::text AND state = 'live';
 
 -- name: CondaRaiseRevision :one
--- Raises the repository's index revision, creating its row at 1; the row lock it takes is held until the transaction ends.
-INSERT INTO conda_index_revisions AS r (repo_id)
-VALUES (sqlc.arg(repo_id)::bigint)
-ON CONFLICT (repo_id) DO UPDATE SET revision = r.revision + 1, changed_at = now()
+-- Raises the repository's index revision, creating its row at 1; the row lock it takes is held until the transaction ends. Its time is the
+-- clock's under that lock, not the transaction's begin: a long copy raises it in its last step, and the time of a commit before it stays the
+-- earlier one.
+INSERT INTO conda_index_revisions AS r (repo_id, changed_at)
+VALUES (sqlc.arg(repo_id)::bigint, clock_timestamp())
+ON CONFLICT (repo_id) DO UPDATE SET revision = r.revision + 1, changed_at = clock_timestamp()
 RETURNING revision, changed_at;
 
 -- name: CondaRevision :many

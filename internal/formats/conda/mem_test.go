@@ -18,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/conda/condatest"
 	"github.com/guided-traffic/quader/internal/formats/conda/rows"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/meta"
 )
 
 // twin is the in-memory twin of the data port: the records by item in the order of their uploads, the shards with the time each was
@@ -29,6 +30,9 @@ type twin struct {
 	shards    []twinShard
 	revs      map[int64]rows.Revision
 	published []rows.Published
+	// raised are the repositories whose revision was raised, puts the shards written, each in order.
+	raised []int64
+	puts   []rows.IndexedName
 	// docs are the indexes a remote stores, by repository: what the shadowing check reads.
 	docs map[int64][]twinDoc
 	// now is the clock of a revision; the zero func is time.Now.
@@ -196,7 +200,12 @@ func (t *twin) RaiseRevision(_ context.Context, _ formats.Tx, repoID int64) (row
 	defer t.mu.Unlock()
 	r := rows.Revision{Revision: t.revs[repoID].Revision + 1, ChangedAt: t.clock()}
 	t.revs[repoID] = r
+	t.raised = append(t.raised, repoID)
 	return r, nil
+}
+
+func (t *twin) BeforeRevision(tx formats.Tx, fn func(context.Context, formats.Tx) error) {
+	tx.BeforeAt(meta.StageRepositoryRows, fn)
 }
 
 // clock is the twin's time: now, or t.now.
@@ -226,6 +235,7 @@ func (t *twin) replace(repoID int64, subdir, name string, at time.Time) {
 func (t *twin) PutShard(_ context.Context, _ formats.Tx, s rows.Shard, at time.Time) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	t.puts = append(t.puts, rows.IndexedName{Subdir: s.Subdir, Name: s.Name})
 	t.replace(s.RepoID, s.Subdir, s.Name, at)
 	for i, o := range t.shards {
 		if o.RepoID == s.RepoID && o.Subdir == s.Subdir && o.SHA256 == s.SHA256 {
@@ -401,9 +411,17 @@ func (t *twin) ViewFiles(_ context.Context, versionIDs []int64) ([]rows.ViewFile
 // ViewFind finds nothing: the summary lives in the attributes, which the PostgreSQL port searches.
 func (t *twin) ViewFind(context.Context, []string, string, int) ([]int64, error) { return nil, nil }
 
-func (t *twin) RecordPublished(_ context.Context, _ formats.Tx, p rows.Published) error {
+// RecordPublished is taken back with the transaction it ran in, as PutRecord is.
+func (t *twin) RecordPublished(_ context.Context, tx formats.Tx, p rows.Published) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	if had := len(t.published); tx != nil {
+		tx.OnRollback(func() {
+			t.mu.Lock()
+			t.published = t.published[:min(had, len(t.published))]
+			t.mu.Unlock()
+		})
+	}
 	t.published = append(t.published, p)
 	return nil
 }

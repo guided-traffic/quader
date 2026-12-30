@@ -34,14 +34,64 @@ func copyHosts(t *testing.T, specs ...condatest.Spec) (src, dst *formattest.Host
 	return src, dst, f, tw
 }
 
-// copyVersion copies a version of acme-lib from src into dst as the platform does: each file of the version linked into dst on the same
-// bytes, one dst holds with them already unchanged, then the target's copier in dst's transaction. change alters what the copier is given.
+// copyVersion copies a version of acme-lib from src into dst as the platform does: its files linked (copyEvent), then the target's copier
+// in dst's transaction. change alters what the copier is given.
 func copyVersion(ctx context.Context, t *testing.T, src, dst *formattest.Host, tw *twin, version string, change ...func(*formats.CopyEvent)) error {
 	t.Helper()
-	copier := formats.CapabilitiesOf(src.Format()).ItemsCopier
-	if copier == nil {
-		t.Fatalf("a Conda repository takes no copy: %s", src.Format().Descriptor().NoCopy)
+	ev := copyEvent(ctx, t, src, dst, tw, version)
+	for _, c := range change {
+		c(&ev)
 	}
+	return dst.WriteCopy(ctx, copyRequest(ctx, t, dst), func(tx formats.Tx, w formats.PackageWriter) error {
+		ev.Packages = w
+		return copierOf(t, src).OnItemsCopied(ctx, tx, ev)
+	})
+}
+
+func copierOf(t *testing.T, h *formattest.Host) formats.ItemsCopier {
+	t.Helper()
+	copier := formats.CapabilitiesOf(h.Format()).ItemsCopier
+	if copier == nil {
+		t.Fatalf("a Conda repository takes no copy: %s", h.Format().Descriptor().NoCopy)
+	}
+	return copier
+}
+
+// copyRequest is the request a copy into dst is bound to.
+func copyRequest(ctx context.Context, t *testing.T, dst *formattest.Host) *formats.Request {
+	t.Helper()
+	rq, err := dst.NewRequest(ctx, http.MethodPut, noarch+"/acme-lib-1.0-h0_0.conda", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rq
+}
+
+// copyVersions copies versions of acme-lib from src into dst as one act of the platform: in one transaction, each in a savepoint, and calls
+// after with the transaction once the last one ran. It returns what each version was refused with, and how the transaction ended.
+func copyVersions(ctx context.Context, t *testing.T, src, dst *formattest.Host, tw *twin, versions []string, after func(tx formats.Tx) error) ([]error, error) {
+	t.Helper()
+	var evs []formats.CopyEvent
+	for _, v := range versions {
+		evs = append(evs, copyEvent(ctx, t, src, dst, tw, v))
+	}
+	var refused []error
+	err := dst.WriteCopy(ctx, copyRequest(ctx, t, dst), func(tx formats.Tx, w formats.PackageWriter) error {
+		for _, ev := range evs {
+			ev.Packages = w
+			refused = append(refused, dst.Savepoint(tx, func() error { return copierOf(t, src).OnItemsCopied(ctx, tx, ev) }))
+		}
+		if after != nil {
+			return after(tx)
+		}
+		return nil
+	})
+	return refused, err
+}
+
+// copyEvent links the files of a version of acme-lib from src into dst on the same bytes, one dst holds with them already unchanged, and is what dst's copier is given of them, without the writer.
+func copyEvent(ctx context.Context, t *testing.T, src, dst *formattest.Host, tw *twin, version string) formats.CopyEvent {
+	t.Helper()
 	sp, sv, ok := src.VersionRows("acme-lib", version)
 	if !ok {
 		t.Fatalf("the source holds no version %s", version)
@@ -70,17 +120,7 @@ func copyVersion(ctx context.Context, t *testing.T, src, dst *formattest.Host, t
 		}
 		ev.Items = append(ev.Items, ci)
 	}
-	for _, c := range change {
-		c(&ev)
-	}
-	rq, err := dst.NewRequest(ctx, http.MethodPut, noarch+"/acme-lib-1.0-h0_0.conda", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return dst.WriteCopy(ctx, rq, func(tx formats.Tx, w formats.PackageWriter) error {
-		ev.Packages = w
-		return copier.OnItemsCopied(ctx, tx, ev)
-	})
+	return ev
 }
 
 // lib is a build of acme-lib; each has its own facts.
@@ -286,22 +326,31 @@ func TestR_CONDA_009_ACopyIsRefusedWhereAnUploadIs(t *testing.T) {
 }
 
 // TestR_CONDA_008_ACopysShardIsCharged: a copy charges what it holds of the name's records for each subdir's shard, one after the other,
-// without waiting for room while it holds the transaction, and gives each back. Unit tier, the twin, two packages, milliseconds.
+// without waiting for room while it holds the transaction, and gives each back. A name whose records may pass the bound is charged twice:
+// for the shard made to see whether it fits, and for the one that is written. Unit tier, the twin, two packages, milliseconds.
 func TestR_CONDA_008_ACopysShardIsCharged(t *testing.T) {
-	src, dst, _, tw := copyHosts(t, lib("1.0", "h1_0", "linux-64"), lib("1.0", "h1_0", "osx-arm64"))
-	var l chargeLog
-	if err := copyVersion(workmem.With(t.Context(), &l), t, src, dst, tw, "1.0"); err != nil {
-		t.Fatal(err)
-	}
-	var want []int64
-	for _, sub := range []string{"linux-64", "osx-arm64"} {
-		files, size, err := tw.NameSize(t.Context(), nil, 2, sub, "acme-lib")
-		if err != nil || files != 1 {
-			t.Fatalf("%d files, %v", files, err)
+	for _, near := range []bool{false, true} {
+		src, dst, f, tw := copyHosts(t, lib("1.0", "h1_0", "linux-64"), lib("1.0", "h1_0", "osx-arm64"))
+		if near {
+			f.bounds.Shard = untrusted.Limits{DocumentBytes: 1000} // the shard fits; what its records make at most does not
 		}
-		want = append(want, shardCharge(files, size))
-	}
-	if !slices.Equal(l.charges, want) || l.held != 0 || l.waiting != 0 {
-		t.Errorf("charged %v, %d with a context that waits, %d still held; want %v", l.charges, l.waiting, l.held, want)
+		var l chargeLog
+		if err := copyVersion(workmem.With(t.Context(), &l), t, src, dst, tw, "1.0"); err != nil {
+			t.Fatal(err)
+		}
+		var want []int64
+		for _, sub := range []string{"linux-64", "osx-arm64"} {
+			files, size, err := tw.NameSize(t.Context(), nil, 2, sub, "acme-lib")
+			if err != nil || files != 1 {
+				t.Fatalf("%d files, %v", files, err)
+			}
+			want = append(want, shardCharge(files, size))
+		}
+		if near {
+			want = append(want, want...)
+		}
+		if !slices.Equal(l.charges, want) || l.held != 0 || l.waiting != 0 {
+			t.Errorf("near the bound %v: charged %v, %d with a context that waits, %d still held; want %v", near, l.charges, l.waiting, l.held, want)
+		}
 	}
 }

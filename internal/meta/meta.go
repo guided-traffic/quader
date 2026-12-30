@@ -79,7 +79,8 @@ const (
 	// StageWork is the stage of Before: checks, reads and writes whose rows no other writer of the repository takes.
 	StageWork Stage = iota
 	// StageRepositoryRows takes a row that every write of a kind into one repository takes: a Debian suite's change_seq and the
-	// repository's waiting index build (Q-DEB-157), the claims version of an auto claim (Q-REPO-624).
+	// repository's waiting index build (Q-DEB-157), the index revision of a Conda repository (Q-CONDA-87330), the claims version of an
+	// auto claim (Q-REPO-624).
 	StageRepositoryRows
 	// StageInstanceRows takes a row that every write of a kind on the whole instance takes: the waiting malware scan (R-MAL-004).
 	StageInstanceRows

@@ -234,6 +234,11 @@ func (s *Store) RaiseRevision(ctx context.Context, tx meta.Tx, repoID int64) (ro
 	return out, err
 }
 
+// BeforeRevision implements the port.
+func (s *Store) BeforeRevision(tx meta.Tx, fn func(ctx context.Context, tx meta.Tx) error) {
+	tx.BeforeAt(meta.StageRepositoryRows, fn)
+}
+
 // Revision implements the port.
 func (s *Store) Revision(ctx context.Context, repoID int64) (rows.Revision, error) {
 	var rs []q.CondaRevisionRow

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -73,6 +74,31 @@ func TestR_STOR_019_ThePlanNamesNothingTheCallerMayNotKnow(t *testing.T) {
 	p, err := s.planVersions(t.Context(), spec, seen)
 	if err != nil || len(p.Messages) != 0 || len(p.Refused) != 0 || len(p.Units) != 1 || !p.Units[0].Unread || len(p.Units[0].Files) != 2 {
 		t.Errorf("a plan of versions: %+v, %v", p, err)
+	}
+}
+
+// TestR_STOR_019_ACopyRunsItsVersionsByPackageName: the units of a plan stand by the name of their package, and the versions of a name, or of
+// a format without names, in the order of their first files. Microseconds, no data.
+func TestR_STOR_019_ACopyRunsItsVersionsByPackageName(t *testing.T) {
+	order := func(names ...string) (got []int64) {
+		var rows []sourceRow
+		for i, n := range names {
+			rows = append(rows, sourceRow{q.ListCopyItemsRow{ID: int64(i), Path: "p/" + strconv.Itoa(i), Kind: KindFile, VersionID: int64(i + 1), Package: n}, true})
+		}
+		p, err := (&Store{}).planVersions(t.Context(), PlanSpec{Path: "p"}, rows)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, u := range p.Units {
+			got = append(got, u.Version.ID)
+		}
+		return got
+	}
+	if got := order("b", "a", "B", "b", "a"); !slices.Equal(got, []int64{3, 2, 5, 1, 4}) {
+		t.Errorf("the versions run in the order %v", got)
+	}
+	if got := order("", "", ""); !slices.Equal(got, []int64{1, 2, 3}) {
+		t.Errorf("the versions without a name run in the order %v", got)
 	}
 }
 

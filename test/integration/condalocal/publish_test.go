@@ -284,6 +284,10 @@ func TestR_CONDA_002_R_CONDA_008_To_R_CONDA_011_AChannelOfOneRepository(t *testi
 		e := e.at(t)
 		copyAndMove(t, e)
 	})
+	t.Run("R_CONDA_010 a copy takes the package rows of its names first and the revision row last", func(t *testing.T) {
+		e := e.at(t)
+		copyTakesTheRevisionLast(t, e)
+	})
 	t.Run("R_REPO_002 the format list names the subdirs a key cannot be, and a create of one is refused with the same reason", func(t *testing.T) {
 		e := e.at(t)
 		l := e.st.Do(e.r, http.MethodGet, "/api/v1/formats", e.tokC, nil)

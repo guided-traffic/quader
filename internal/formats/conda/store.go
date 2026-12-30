@@ -36,9 +36,13 @@ type Store interface {
 	// NameSize counts the live records of a name in a subdir and their bytes: what a commit of the name is charged for before it starts,
 	// and a copy in its transaction.
 	NameSize(ctx context.Context, tx formats.Tx, repoID int64, subdir, name string) (files, bytes int64, err error)
-	// RaiseRevision raises the repository's index revision in tx and returns it (R-CONDA-010). The row it writes is the one every
-	// commit of the repository waits on in turn, so whatever runs after it in tx runs alone among the repository's commits.
+	// RaiseRevision raises the repository's index revision in tx and returns it, its time read under the row's lock (R-CONDA-010). The
+	// row it writes is the one every commit of the repository waits on in turn, so it is taken after every package row of tx, and
+	// whatever runs after it in tx runs alone among the repository's commits.
 	RaiseRevision(ctx context.Context, tx formats.Tx, repoID int64) (rows.Revision, error)
+	// BeforeRevision registers fn at the stage of tx's pre-commit step in which a transaction takes the rows every commit of a repository
+	// takes (meta.StageRepositoryRows): after every hook's work, so after every package row of tx (R-CONDA-010).
+	BeforeRevision(tx formats.Tx, fn func(ctx context.Context, tx formats.Tx) error)
 	// Revision reads the repository's index revision with one indexed query; the zero Revision for a repository that never stored a
 	// file.
 	Revision(ctx context.Context, repoID int64) (rows.Revision, error)

@@ -2,10 +2,12 @@ package items
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"slices"
 	"sort"
 	"strconv"
 	"time"
@@ -407,8 +409,9 @@ func generatedSkipped(path string) CopyMessage {
 	}
 }
 
-// planVersions cuts one unit per version with a file under the path, in the order of its first file, each with its closure. A version of
-// whose rows the caller may read none is cut from those rows alone (CopyUnit.Unread): its closure is not asked for, whose refusals would
+// planVersions cuts one unit per version with a file under the path, each with its closure: by the package's name, and the versions of a
+// name in the order of their first files. So a batch of a job holds a name's versions together, and every copy takes the package rows in
+// one order (Q-CONDA-87330); the units of a format without package names keep the order of the files. A version of whose rows the caller may read none is cut from those rows alone (CopyUnit.Unread): its closure is not asked for, whose refusals would
 // name it.
 func (s *Store) planVersions(ctx context.Context, spec PlanSpec, rows []sourceRow) (CopyPlan, error) {
 	var p CopyPlan
@@ -439,6 +442,7 @@ func (s *Store) planVersions(ctx context.Context, spec PlanSpec, rows []sourceRo
 			})
 		}
 	}
+	slices.SortStableFunc(order, func(a, b int64) int { return cmp.Compare(first[a].Package, first[b].Package) })
 	for _, id := range order {
 		r := first[id]
 		v := CopyVersion{

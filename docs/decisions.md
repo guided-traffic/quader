@@ -20624,10 +20624,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONDA
 
-106 questions on [spec/formats/conda.md](spec/formats/conda.md).
+107 questions on [spec/formats/conda.md](spec/formats/conda.md).
 
 <details>
-<summary>Q-CONDA: 106 questions</summary>
+<summary>Q-CONDA: 107 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20737,6 +20737,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-60830](spec/formats/conda.md#q-conda-60830--a-remote-does-not-tell-anaconda-that-its-terms-were-accepted) | A remote does not tell Anaconda that its terms were accepted | Decided by the owner on 2026-12-29 | (a) Nothing is sent | — |
 | [Q-CONDA-69390](spec/formats/conda.md#q-conda-69390--a-refused-form-of-a-subdirs-index-is-passed-over-and-is-missing-only-with-a-proof) | A refused form of a subdir's index is passed over, and is missing only with a proof | Decided by the development agent on 2026-12-29 (package SRF-INDEXFORMREFUSED-1), selected from the options below | (a) Go on to the subdir's next form after a refusal; a client's request for the refused form is `404` only with the proof that another form of the subdir is read | [ADR-951](#adr-951--the-forms-of-an-index-an-upstream-refuses-are-noted-in-one-type-of-the-contract) |
 | [Q-CONDA-78090](spec/formats/conda.md#q-conda-78090--a-replica-makes-at-most-three-filtered-classic-indexes-at-a-time) | A replica makes at most three filtered classic indexes at a time | Decided by the development agent on 2026-12-30 | (a). | — |
+| [Q-CONDA-87330](spec/formats/conda.md#q-conda-87330--a-copy-a-move-a-deletion-and-a-restore-write-each-shard-once-before-the-commit) | A copy, a move, a deletion and a restore write each shard once, before the commit | Decided by the development agent on 2026-12-29 | (b). | — |
 
 </details>
 

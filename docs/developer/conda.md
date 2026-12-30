@@ -20,12 +20,12 @@ flowchart LR
   hook --> rev[("conda_index_revisions")]
   del["delete, restore<br/>of the platform"] --> rm["delete.go<br/>OnItemsRemoved, OnItemsRestored"]
   rm --> rec
-  rm --> shard
-  rm --> rev
   cp["copy, move<br/>of the platform"] --> copier["copy.go<br/>OnItemsCopied"]
   copier --> rec
-  copier --> shard
-  copier --> rev
+  rm -- "package rows held,<br/>shards noted" --> step["pending.go<br/>the transaction's last step"]
+  copier -- "package rows held,<br/>shards noted" --> step
+  step -- "once" --> rev
+  step -- "each once" --> shard
   get["GET shard index,<br/>repodata.json[.zst]"] --> idx["index.go<br/>rendered per revision"]
   rec --> idx
   shard --> idx
@@ -38,8 +38,9 @@ flowchart LR
 | [routes.go](../../internal/formats/conda/routes.go) | The layout `<subdir>/<file>`, `parsePath`, `Match`, `Classify` (an index and a shard `NameFiltered`, Q-CONDA-75) and the five routes of R-CONDA-002 |
 | [upload.go](../../internal/formats/conda/upload.go) | `PUT` and `RawDeploy`: the file read while it spools (`condapkg.Read`), its record with Quader's digests, a file once per path (Q-CONDA-6), the claim and the shadowing check, the charge of what the commit holds (`chargeShard`, before the transaction, Q-CONDA-20050), the answer `201` or `200` |
 | [hooks.go](../../internal/formats/conda/hooks.go) | `OnCommit`: the name's package row, then the repository's revision row (H-4100); the version, the properties, the record, `declareVersion` (the facts of the newest live file that has any into the version's attributes, `VersionFacts`, Q-CONDA-52490; the runtime and dependency rows through `PutVersionFacts`, Q-CONDA-62), the name's shard (`writeShard`, held to what Quader reads of one, Q-CONDA-1591), the removal of shards replaced seven days before (Q-CONDA-36), `package.published` |
-| [delete.go](../../internal/formats/conda/delete.go) | `LockRemoval`, `OnItemsRemoved`, `OnItemsRestored`: the records to the trash and back, the versions settled and what they declare read again from the files left (`declareVersion`), every touched name's shard written again; a restore is held to the bound of an upload, a removal and a replayed restore to none |
-| [copy.go](../../internal/formats/conda/copy.go) | `OnItemsCopied`, the target's side of a copy and a move (Q-CONDA-60770): each file held to an upload's rule (`admit`), the claim, the version, the rows by one statement of the port (`CopyRecords`, facts included, in the source's order), each held to the upload's check of its content (`checkCopied`), `declareVersion`, each touched subdir's shard once (`copyShards`, charged without waiting by `chargeCopy`), `package.published` with the source |
+| [delete.go](../../internal/formats/conda/delete.go) | `LockRemoval`, `OnItemsRemoved`, `OnItemsRestored`: the records to the trash and back, the versions settled and what they declare read again from the files left (`declareVersion`), every touched name's shard noted (`noteShards`); a restore is held to the bound of an upload (`fitsShard`), a removal and a replayed restore to none |
+| [copy.go](../../internal/formats/conda/copy.go) | `OnItemsCopied`, the target's side of a copy and a move (Q-CONDA-60770): each file held to an upload's rule (`admit`), the claim, the version, the rows by one statement of the port (`CopyRecords`, facts included, in the source's order), each held to the upload's check of its content (`checkCopied`), `declareVersion`, each touched subdir's shard held to its bound (`fitsShard`) and noted (`noteShards`, before the automatic claim is asked for), `package.published` with the source |
+| [pending.go](../../internal/formats/conda/pending.go) | `pendingShards`: the shards a copy, a move, a removal and a restore owe, a value of the transaction that rewinds with a savepoint; its step at `meta.StageRepositoryRows` (`BeforeRevision` of the port) raises each repository's revision once, by id, writes each shard once, a copy's charged without waiting (`chargeNow`), and removes the shards replaced seven days before (Q-CONDA-87330). `fitsShard`: the refusal of a full name in the version's savepoint |
 | [facts.go](../../internal/formatdata/conda/facts.go) (formatdata) | `Runtimes` (each alternative of each live file's `python` a PEP 440 need, Q-CONDA-59, Q-CONDA-52480) and `Dependencies` (the files' `depends`, each once); `PutVersionFacts`, and `RuntimeSource` and `DependencySource` of the task describe ([wire_remote_describe.go](../../internal/app/wire_remote_describe.go)) |
 | [index.go](../../internal/formats/conda/index.go) | The shard index and `repodata.json[.zst]`: rendered from rows, kept in the rendition cache under the revision for a caller who reads the whole repository, `ETag`, `304`, `Last-Modified`; any other caller's is named by its bytes and dated by the newest shard shown (Q-EP-34700) |
 | `Bounds` of [format.go](../../internal/formats/conda/format.go) | What a request holds of a classic index, of a filtered one no more than the rendition cache keeps of one document (`KeptIndex`, set by the composition root), and what a name's shard holds; no setting of its own: `SetBounds` lets a test cross them with a few bytes |

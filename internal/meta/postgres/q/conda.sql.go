@@ -577,9 +577,9 @@ func (q *Queries) CondaPutShard(ctx context.Context, arg CondaPutShardParams) er
 }
 
 const condaRaiseRevision = `-- name: CondaRaiseRevision :one
-INSERT INTO conda_index_revisions AS r (repo_id)
-VALUES ($1::bigint)
-ON CONFLICT (repo_id) DO UPDATE SET revision = r.revision + 1, changed_at = now()
+INSERT INTO conda_index_revisions AS r (repo_id, changed_at)
+VALUES ($1::bigint, clock_timestamp())
+ON CONFLICT (repo_id) DO UPDATE SET revision = r.revision + 1, changed_at = clock_timestamp()
 RETURNING revision, changed_at
 `
 
@@ -588,7 +588,9 @@ type CondaRaiseRevisionRow struct {
 	ChangedAt pgtype.Timestamptz
 }
 
-// Raises the repository's index revision, creating its row at 1; the row lock it takes is held until the transaction ends.
+// Raises the repository's index revision, creating its row at 1; the row lock it takes is held until the transaction ends. Its time is the
+// clock's under that lock, not the transaction's begin: a long copy raises it in its last step, and the time of a commit before it stays the
+// earlier one.
 func (q *Queries) CondaRaiseRevision(ctx context.Context, repoID int64) (CondaRaiseRevisionRow, error) {
 	row := q.db.QueryRow(ctx, condaRaiseRevision, repoID)
 	var i CondaRaiseRevisionRow

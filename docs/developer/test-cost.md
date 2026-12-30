@@ -10326,3 +10326,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 
 No integration case, no client and no end-to-end case. With 25 formats the same: a format that renders from a stream of rows adds one such
 case.
+
+## 578. What writing a Conda name's shard once per copy adds (SRF-CONDACOPYSHARDS-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conda` | six cases of `pending_test.go`: a copy of three versions, a full name, a move, a restore, a refused version's note, the bound counted from the records; one bound more in `TestR_CONDA_008_ACopysShardIsCharged` | 0.15 s together with the race detector | at most six packages of under a kilobyte a case | none measurable |
+| Unit, `internal/items` | the order of a plan's versions | under 0.01 s | none | none measurable |
+| Integration, `condalocal` | one subtest: a copy of two names held at the target's revision row | 0.4 s | five packages of under a kilobyte | `integration` about 0.4 s |
+
+No client and no end-to-end case. With 25 formats nothing grows.

@@ -181,7 +181,7 @@ leaf `internal/formats/conda/repodata` (Q-CONDA-28). Its descriptor:
   | The claim, the ownership, the shadowing check, the quota | an upload's, asked once for the version; the first upload into a name that holds only copies of a remote's versions is checked as a new name's (R-CONDA-017) |
   | The record and the facts | the source's row of the file; the version tells what its files in the target tell (R-CONDA-023) |
   | What the record's members hold | checked as an upload's (R-CONDA-005): a remote's file whose upload would be refused refuses the version (`422 upload_would_be_refused`, [Q-STOR-2210](../storage.md#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)) |
-  | The shard of the name in each subdir | written once, within the bound of an upload (R-CONDA-008); the next index lists every file |
+  | The shard of the name in each subdir | written once for all the versions of one copy, within the bound of an upload (R-CONDA-008); the next index lists every file |
   | **Not checked** | stays on a file a remote stored unverified (R-CONDA-014) |
   | The audit log | `package.published` per file, with the source repository as `copiedFrom` |
 - `internal/archtest` keeps the platform free of the format: no package outside `internal/formats/conda`, `internal/formatdata/conda` and
@@ -487,8 +487,8 @@ Status: **Built** (CONDA-6): [upload.go](../../../internal/formats/conda/upload.
 [hooks.go](../../../internal/formats/conda/hooks.go), [formatdata/conda](../../../internal/formatdata/conda/store.go); integration
 `condalocal`, unit `TestR_CONDA_006_R_CONDA_010_TheIndexesOfALocalRepository`. SRF-CONDARENDER-1: a full name, `nameFull` of
 [errors.go](../../../internal/formats/conda/errors.go), unit and integration `TestR_CONDA_008_R_CONDA_011_AFullName`; SRF-CONDASHARDCHARGE-1: `chargeShard`, unit
-`TestR_CONDA_008_ACommitsShardIsCharged`. GAP-60: a copy, `copyShards` of [copy.go](../../../internal/formats/conda/copy.go), unit
-`TestR_CONDA_008_ACopysShardIsCharged`. The second check of the acceptance criteria, a
+`TestR_CONDA_008_ACommitsShardIsCharged`. A copy's shards, `noteShards` and `fitsShard` of [pending.go](../../../internal/formats/conda/pending.go), unit
+`TestR_CONDA_008_ACopysShardIsCharged`, `TestR_CONDA_008_AFullNameRefusesItsVersionAlone`. The second check of the acceptance criteria, a
 `noarch: python` file in `linux-64`, is the reader's unit case of R-CONDA-004, not repeated.
 
 A file is published by `PUT <repo>/<subdir>/<file>` with the file as the body (Q-CONDA-4), with `curl -T` or any tool that uploads by a
@@ -501,7 +501,8 @@ holds `write` on the name (R-AUTHZ-005). Quader:
 3. in one transaction (`OnCommit`, as Helm's [hooks.go](../../../internal/formats/helm/hooks.go) [V]): the version's row, the file's
    record (R-CONDA-005), the name's new shard (R-CONDA-010) and the repository's revision; a shard that would hold more than Quader reads of
    one, 64 MiB decompressed or 2,000,000 values, refuses the upload with `409 conda_name_full`, the `name`, the `subdir` and the `limit`, and
-   nothing is stored (Q-CONDA-1591). What the transaction holds of the name's records is charged to the replica's memory before it begins, so
+   nothing is stored (Q-CONDA-1591). A version that would fill its name past the bound is refused alone; the other versions of the same
+   copy or restore go on. What the transaction holds of the name's records is charged to the replica's memory before it begins, so
    a replica without room answers `503 server_busy` (Q-CONDA-20050); a copy's is charged in its transaction, which does not wait for room
    (Q-CONDA-60770);
 4. answers `201` with no body.
@@ -541,15 +542,18 @@ Status: **Built** (CONDA-6): [hooks.go](../../../internal/formats/conda/hooks.go
 [index_classic.go](../../../internal/formats/conda/index_classic.go), unit `TestR_CONDA_010_*`, integration
 `TestR_CONDA_007_R_CONDA_010_AnIndexPastWhatARequestHolds`. SRF-CONDAMERGEPACE-1: the files a caller's filter decided, unit
 `TestR_CONDA_010_AClassicIndexListsTheFilesItsFilterDecided`, `TestR_CONDA_010_WhatTheCallersFilterHoldsIsCharged`. SRF-VALIDATORRULE-1:
-unit `TestR_CONDA_010_AnIndexIsNamedAndDatedByWhatItShows`, integration `condalocal`.
+unit `TestR_CONDA_010_AnIndexIsNamedAndDatedByWhatItShows`, integration `condalocal`. SRF-CONDACOPYSHARDS-1: the last step of a copy, a
+move, a deletion and a restore, [pending.go](../../../internal/formats/conda/pending.go), unit `TestR_CONDA_010_ACopyWritesEachShardOnce`,
+`TestR_CONDA_010_AMoveRaisesItsRepositoriesInOneOrder`, integration `condalocal`.
 
 A local repository's indexes come from its rows at the request, as Helm's (Q-HELM-5, Q-ARCH-12 option d; Q-CONDA-7):
 
-- **A shard is written at the commit**: the commit of a file, a copy, a delete and a restore write the name's shard again from the name's records in
-  the same transaction, as a row of `conda_shards` (repository, subdir, name, SHA-256, the bytes; at most what Quader reads of one,
-  R-CONDA-008), and mark the row it replaces old. An old
-  shard stays served by its hash for seven days, as CEP-16 asks; the repository's next commit after them removes it (Q-CONDA-36, H-4058).
-  A commit takes the name's package row, then the repository's revision row (H-4100).
+- **A shard is written at the commit**: an upload writes its name's shard again from the name's records in its transaction. A copy, a
+  move, a deletion and a restore write the shard of each name and subdir they touched once, in the transaction's last step, however many
+  versions they bring or take ([Q-CONDA-87330](#q-conda-87330--a-copy-a-move-a-deletion-and-a-restore-write-each-shard-once-before-the-commit)). The shard is
+  a row of `conda_shards` (repository, subdir, name, SHA-256, the bytes; at most what Quader reads of one, R-CONDA-008), and the row it
+  replaces is marked old. An old shard stays served by its hash for seven days, as CEP-16 asks; the repository's next commit after them
+  removes it (Q-CONDA-36, H-4058). A transaction takes the package rows of its names first and the repository's revision row last (H-4100).
 - **The shard index** is rendered from the current rows' names and hashes at the request, kept in the rendition cache (R-ARCH-012,
   `RenditionKey` of [host.go](../../../internal/formats/host.go) [V]) under the repository's revision (`conda_index_revisions.revision`,
   raised by every commit, copy, removal and restore, as `helm_index_revisions` [V]).
@@ -590,7 +594,7 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-CONDA-004
 
 Status: **Built** (CONDA-6): [delete.go](../../../internal/formats/conda/delete.go); integration `condalocal`. SRF-CONDARENDER-1: a restore into
-a full name, unit and integration `TestR_CONDA_008_R_CONDA_011_AFullName`.
+a full name, unit and integration `TestR_CONDA_008_R_CONDA_011_AFullName`; its shards, unit `TestR_CONDA_011_ARestoreWritesTheShardOnce`.
 
 - A file is deleted through the management API or the screens as every item (R-STOR-018, R-STOR-022); it goes to the trash can, its record leaves the
   indexes in the transaction of the delete, and a restore brings it back with its record. A version is the set of its files: deleting the
@@ -3316,7 +3320,7 @@ transaction (Q-CONDA-20050), and a copier runs only inside one.
 
 | Option | For | Against |
 |---|---|---|
-| **(a) The copier copies the rows by one statement, writes each shard once, and takes the shard's charge without waiting: without room the copy answers `503 server_busy` (chosen)** | No byte read, no record held in the replica but the name's own for its shard; the guard sees the memory; no transaction waits for it | A copy on a replica at its limit is refused at once, where an upload waits a moment for room |
+| **(a) The copier copies the rows by one statement, writes each shard once (Q-CONDA-87330), and takes the shard's charge without waiting: without room the copy answers `503 server_busy` (chosen)** | No byte read, no record held in the replica but the name's own for its shard; the guard sees the memory; no transaction waits for it | A copy on a replica at its limit is refused at once, where an upload waits a moment for room |
 | (b) The charge waits inside the transaction | Fewer refusals | A connection and the target's revision row are held meanwhile, which every commit of the repository waits for (Q-CONDA-20050) |
 | (c) The platform asks the format for the charge before the transaction | A copy waits as an upload does | A new hook of the contract for one format, answered from rows that may have changed when the transaction begins |
 | (d) No charge, as a deletion | Nothing to build | A copy of a version of many subdirs writes many shards unseen by the guard |
@@ -3340,6 +3344,50 @@ transaction (Q-CONDA-20050), and a copier runs only inside one.
 
 **Applied in the spec:** R-CONDA-001, R-CONDA-004, R-CONDA-005, R-CONDA-008, R-CONDA-010, Q-CONDA-38, H-4100; closes the gap of the refused
 copy; H-5207.
+
+### Q-CONDA-87330 · A copy, a move, a deletion and a restore write each shard once, before the commit
+
+Status: **Decided by the development agent on 2026-12-29** (package SRF-CONDACOPYSHARDS-1) — selected from the options below; it stands
+until the owner objects. **Built:** [pending.go](../../../internal/formats/conda/pending.go), `CondaRaiseRevision` of
+[conda.sql](../../../internal/meta/postgres/queries/conda.sql), `planVersions` of [items/copy.go](../../../internal/items/copy.go).
+
+Context: the platform runs a format's hook once per version of a copy, a move or a restore, all in one transaction. A hook that writes its
+name's whole shard and raises the repository's revision row does both for every version, and the row every commit of the repository needs is
+held from the first version to the end.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The hook raises and writes per version, stated in H-4100 | Nothing to build | The revision row is held from the first version to the commit, and a name's shard is written once per version |
+| **(b) The hooks note what they touched, and one step before the commit raises the revision and writes each shard once (chosen)** | The product's own rule ([Q-ARCH-1118](../architecture.md#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there)), which Debian, RPM and RubyGems follow | The check for a full name moves into the version's savepoint |
+| (c) All package rows before the first version | One order of the rows | The revision row is held as long, and each shard is written as often |
+| (d) The platform hands the copier all versions of a name at once | One call per name | A change of the contract for every format |
+
+**Choice:** (b).
+
+```mermaid
+flowchart LR
+  v["per version or unit, in a savepoint:<br/>package row, version, records"] --> f{"does the name's<br/>shard still fit?"}
+  f -- "no" --> r["409 conda_name_full,<br/>this version alone"]
+  f -- "yes" --> n["note (repository, name, subdir)"]
+  n --> s["last step, per repository by id:<br/>revision once, each shard once,<br/>old shards removed"]
+```
+
+- **The last step stands before the automatic claim's raise**, which is of the same stage: the note is made before the claim is
+  asked for, so a copy takes the revision row and the claims version in the order an upload does. The first publish's own step (the
+  configuration lock of the claims and the repository locks, R-REPO-023) is of the stage before: a copy and a move take it before
+  the revision row, an upload after it.
+- **A full name refuses its version alone.** The version's part asks whether the name's shard would still be read (`fitsShard`). It counts
+  what the records can make at most; only where that passes the bound it makes the shard, charged to the replica's memory, and discards it.
+  A dry run asks the same and so reports a full name as the copy would. A restore a backup's replay repeats is not asked.
+- **The step charges a copy's shards** one at a time, without waiting, as the version's part did; a replica without room answers
+  `503 server_busy`, and the whole copy is rolled back. What a deletion and a restore write there is not charged (H-5188), nor is a job's
+  (H-5207).
+- **The revision's time is the clock's under the row's lock**, not the transaction's begin: a long copy raises the row at its end, and
+  the time of a commit before it stays the earlier one.
+- **A plan runs the versions by package name**, so that a job's batch holds a name's versions together and every copy takes the package
+  rows in one order.
+
+**Applied in the spec:** R-CONDA-001, R-CONDA-008, R-CONDA-010, H-4100, H-5188, H-5207.
 
 ### Q-CONDA-60790 · Four members of a record are checked by their content at the upload, and a form Quader does not read whole passes
 
@@ -3562,16 +3610,16 @@ each is one name's shard of a few kilobytes. What makes it real: a channel that 
 
 ### H-4100 · Commits to one Conda repository wait on its revision row in turn
 
-Component: the commit of a local repository (R-CONDA-001, R-CONDA-008, R-CONDA-010). Subject: parallel uploads of different names to one
-channel, and an upload beside a copy into it.
-Live with CONDA-6. Each commit raises the repository's row of `conda_index_revisions`, after its name's package row, and holds it to the
-end of its transaction, so two commits of one repository run one after the other for that part; commits of one name already did. What
-makes it real: a pipeline that publishes many files to one channel at once; an upload's transaction holds the row for milliseconds [I].
-
-A copy is one transaction, and one that runs as a job is a transaction per batch (`storage.delete.batch_size`): from the first version it
-stores, each holds the revision row to its end, and every other commit to the target waits for it. It takes the package rows of its later
-names after the revision row, so the database's deadlock check can end it or an upload of one of these names beside it; Quader runs the
-ended transaction again, up to three times (R-ARCH-019).
+Component: the commit of a local repository (R-CONDA-001, R-CONDA-008, R-CONDA-010). Subject: parallel uploads of different names to
+one channel, and an upload beside the end of a copy, a move, a deletion or a restore. Live with CONDA-6. Each of them raises the
+repository's row of `conda_index_revisions` after the package rows of its names and holds it to the end of its transaction, so two
+commits of one repository run one after the other for that part. An upload raises it in its commit; the others raise it in their
+transaction's last step, where each writes the shards of the names it touched, once each. A move raises its two repositories in the
+order of their ids. A copy or a move that brings a name's first version takes the locks of a first publish before the revision row,
+an upload after it. Two writers of the same file still meet on that file's row and its name's package row; the database ends one of
+two that wait for each other, and Quader runs it again, up to three times (R-ARCH-019). What makes it real: a pipeline that
+publishes many files to one channel at once, a copy that touches many names, and a first publish by upload beside a copy of a new
+name into a member of a virtual repository.
 
 ### H-4103 · A channel whose classic index names a `base_url` is not served to a client without shards
 
@@ -3698,15 +3746,15 @@ taking the member out, ends it. What makes it real: a local repository with far 
 ### H-5188 · A deletion and a restore write a name's shard outside the memory guard
 
 Component: `OnItemsRemoved` and `OnItemsRestored` (R-CONDA-011, Q-CONDA-20050). Subject: a request that deletes or restores files of a local
-repository; each touched name's shard is written again in its transaction, one after the other, at most what R-CONDA-008 lets a name hold.
-**Dormant**: the heap gate sees the memory one garbage collection late, and the names of public channels are small. What makes it real:
+repository; each touched name's shard is written again in its transaction's last step, one after the other, at most what R-CONDA-008 lets a
+name hold. Only the shard a restore makes to see whether a name near the bound still fits is charged (Q-CONDA-87330). **Dormant**: the heap gate sees the memory one garbage collection late, and the names of public channels are small. What makes it real:
 whoever may delete files of several names near the bound does so at once. The hook runs inside the item store's
 transaction, where a wait for memory would hold a connection.
 
 ### H-5207 · A copy that runs as a job writes its shards outside the memory guard
 
-Component: `chargeCopy` of [copy.go](../../../internal/formats/conda/copy.go) (R-CONDA-001, Q-CONDA-60770). Subject: a copy or a move of more
+Component: `chargeNow` of [pending.go](../../../internal/formats/conda/pending.go) (R-CONDA-001, Q-CONDA-60770). Subject: a copy or a move of more
 files than `storage.delete.max_sync_items`, such as one of a whole subdir by its path, which runs as the job `items-copy` or `items-move`.
-Live: such a job has no request whose memory the guard counts, so its shards are written uncharged. The harm is **dormant**: a job writes
-its versions one after the other, each shard at most what R-CONDA-008 lets a name hold, so it holds one shard at a time. What makes it real: several such jobs at once of names near the bound on
+Live: such a job has no request whose memory the guard counts, so its shards are written uncharged. The harm is **dormant**: a job makes
+its shards one after the other, each at most what R-CONDA-008 lets a name hold, so it holds one at a time. What makes it real: several such jobs at once of names near the bound on
 one worker.
