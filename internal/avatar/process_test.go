@@ -116,7 +116,21 @@ func near(c color.NRGBA, r, g, b, a uint8) bool {
 	return d(c.R, r) < 40 && d(c.G, g) < 40 && d(c.B, b) < 40 && d(c.A, a) < 8
 }
 
-func proc() *Processor { return NewProcessor() }
+// proc is a replica's processor whose decodes have no deadline: a test of what a picture becomes does not depend on how busy the machine is.
+func proc() *Processor {
+	p := NewProcessor()
+	p.bound = context.WithCancel
+	return p
+}
+
+// The deadline that proc leaves out is a replica's.
+func TestR_API_055_AReplicasDecodeHasTheDeadline(t *testing.T) {
+	ctx, cancel := NewProcessor().bound(t.Context())
+	defer cancel()
+	if at, ok := ctx.Deadline(); !ok || time.Until(at) > DecodeTimeout {
+		t.Fatalf("the deadline of a decode is %v (%v), want one within %s", at, ok, DecodeTimeout)
+	}
+}
 
 func TestR_API_055_ReEncodesToTheFixedSquare(t *testing.T) {
 	// 96 x 64: the centre square is 64 x 64 starting at x = 16, so the red rectangle (x < 32, y < 32) covers the left 16 and
@@ -358,12 +372,7 @@ func TestR_API_055_RefusesTheDimensionsBeforeDecoding(t *testing.T) {
 		})
 	}
 	t.Run("R-API-055 the largest accepted area is accepted", func(t *testing.T) {
-		// what is tested is the dimension check, not the decoder's speed: under the race detector a decode of 1024 x 1024
-		// can exceed DecodeTimeout on a throttled runner. The speed of the slowest accepted images is judged without the
-		// race detector in worstcase_test.go.
-		p := proc()
-		p.decodeTimeout = time.Minute
-		if _, err := p.Process(context.Background(), "image/png", encodePNG(t, quadrant(1024, 1024)), CentreCut()); err != nil {
+		if _, err := proc().Process(context.Background(), "image/png", encodePNG(t, quadrant(1024, 1024)), CentreCut()); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -617,6 +626,7 @@ func TestR_API_055_BoundsTheImagesDecodedAtOnce(t *testing.T) {
 	in := encodePNG(t, quadrant(64, 64))
 	t.Run("R-API-055 a request without a free slot is refused after the wait", func(t *testing.T) {
 		p := newProcessor(1, 30*time.Millisecond)
+		p.bound = context.WithCancel
 		p.slots <- struct{}{}
 		start := time.Now()
 		if _, err := p.Process(context.Background(), "image/png", in, CentreCut()); !errors.Is(err, ErrBusy) {
@@ -649,6 +659,22 @@ func TestR_API_055_BoundsTheImagesDecodedAtOnce(t *testing.T) {
 			t.Fatalf("err = %v, want ErrDimensions without waiting for a slot", err)
 		}
 	})
+}
+
+// The clock never refuses a free slot: with a wait that is over at once, as on a replica that got no CPU while it waited, a free slot is
+// taken every time and a taken one is refused.
+func TestR_API_055_AFreeSlotIsTakenWhateverTheClockSays(t *testing.T) {
+	p := newProcessor(1, 0)
+	for i := range 64 {
+		release, err := p.acquire(t.Context())
+		if err != nil {
+			t.Fatalf("call %d: err = %v with a free slot", i, err)
+		}
+		if _, err := p.acquire(t.Context()); !errors.Is(err, ErrBusy) {
+			t.Fatalf("call %d: err = %v with the slot taken, want ErrBusy", i, err)
+		}
+		release()
+	}
 }
 
 // charger stands in for the request's ticket of the memory guard: it records what is charged and refuses when told to.

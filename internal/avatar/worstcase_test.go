@@ -480,9 +480,7 @@ func TestR_API_055_TheWorstCaseInputsAreAccepted(t *testing.T) {
 				t.Fatalf("%d bytes: above MaxUpload", len(c.data))
 			}
 			// the functional part: every check accepts the image and it decodes; its time is judged below
-			p := proc()
-			p.decodeTimeout = time.Minute
-			out, err := p.Process(context.Background(), c.mediaType, c.data, c.cut)
+			out, err := proc().Process(context.Background(), c.mediaType, c.data, c.cut)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -501,7 +499,7 @@ const gateSamples = 7
 // TestR_API_055_TheSlowestAcceptedImagesDecodeInsideTheDeadline is the property behind DecodeTimeout: no image the checks
 // accept needs more than a fraction of it. The race detector slows a decoder beyond the bound of production (Test and Release
 // run 42409044656: 9.7 s for 1024 x 1024), so the per-change tier, which runs with it, judges nothing here. Without it each
-// input is decoded with a deadline of a minute, so that a slow decode (a busy host) is a reading and not a refusal, and wall
+// input is decoded without a deadline, so that a slow decode (a busy host) is a reading and not a refusal, and wall
 // and CPU time are logged. With QUADER_PERF_GATE=1 (the nightly performance run) each input is decoded gateSamples times and
 // the least CPU time must be inside cpuBudget. Only the CPU time is judged: the wall time of a decode on a shared runner is
 // the runner's load (each fresh decode also pays a collection of the memory it allocates), which is the lesson of Q-ARCH-220;
@@ -520,10 +518,8 @@ func TestR_API_055_TheSlowestAcceptedImagesDecodeInsideTheDeadline(t *testing.T)
 			wall := make([]time.Duration, 0, samples)
 			leastCPU := time.Duration(1<<63 - 1)
 			for range samples {
-				p := proc()
-				p.decodeTimeout = time.Minute
 				cpu, start := cpuTime(), time.Now()
-				if _, err := p.Process(context.Background(), c.mediaType, c.data, c.cut); err != nil {
+				if _, err := proc().Process(context.Background(), c.mediaType, c.data, c.cut); err != nil {
 					t.Fatal(err)
 				}
 				wall = append(wall, time.Since(start))

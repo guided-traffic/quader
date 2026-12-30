@@ -58,13 +58,13 @@ func TestR_API_055_RefusesAJPEGWithManyScans(t *testing.T) {
 		}
 		p := newProcessor(1, time.Minute)
 		p.slots <- struct{}{} // no free slot: a request that reached the slot would wait for it
-		start := time.Now()
+		start := cpuTime()
 		_, err := p.Process(context.Background(), "image/jpeg", bomb, CentreCut())
 		if !errors.Is(err, ErrComplex) {
 			t.Fatalf("err = %v", err)
 		}
-		if time.Since(start) > time.Second {
-			t.Fatalf("the refusal took %s", time.Since(start))
+		if took := cpuTime() - start; took > time.Second {
+			t.Fatalf("the refusal took %s of CPU time", took)
 		}
 	})
 	t.Run("R-API-055 a truncated marker structure ends the walk without a panic", func(t *testing.T) {
@@ -139,15 +139,15 @@ func TestR_API_055_StopsADecodeAtItsDeadline(t *testing.T) {
 		ctx, stop := context.WithTimeout(parent, time.Nanosecond)
 		defer stop()
 		time.Sleep(time.Millisecond)
-		// decode derives its own timeout from the context it is given; a context that is already done ends it at once.
-		if _, err := decode(ctx, formatPNG, in, DecodeTimeout); err == nil {
+		// decode derives its own context from the one it is given; a context that is already done ends it at once.
+		if _, err := decode(ctx, formatPNG, in, context.WithCancel); err == nil {
 			t.Fatal("a decode with an expired context succeeded")
 		}
 	})
 	t.Run("R-API-055 the end of the request is the request's error, not a refusal of the image", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
-		if _, err := decode(ctx, formatPNG, in, DecodeTimeout); !errors.Is(err, context.Canceled) {
+		if _, err := decode(ctx, formatPNG, in, context.WithCancel); !errors.Is(err, context.Canceled) {
 			t.Fatalf("err = %v, want context.Canceled", err)
 		}
 	})

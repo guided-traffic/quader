@@ -9867,3 +9867,13 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Every install of the web workspace | the check itself, one Node.js process | 0.09 s | `package-lock.json` | none measurable |
 
 With 25 formats nothing grows.
+
+## 538. What the free slot and the deadline of a picture's decode add (SRF-AVATARTESTCLOCK-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/avatar` | `TestR_API_055_AFreeSlotIsTakenWhateverTheClockSays`, `TestR_API_055_AReplicasDecodeHasTheDeadline` | under 0.01 s each | none | none measurable |
+
+With 25 formats nothing grows.

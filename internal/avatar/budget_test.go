@@ -54,12 +54,12 @@ func TestR_API_055_RefusesAJPEGWhoseScansAddUpToTooMuchWork(t *testing.T) {
 			// the refusal by the header, before a slot and before a decode.
 			p := newProcessor(1, time.Minute)
 			p.slots <- struct{}{}
-			start := time.Now()
+			start := cpuTime()
 			if _, err := p.Process(context.Background(), "image/jpeg", c.data, CentreCut()); !errors.Is(err, ErrComplex) {
 				t.Fatalf("err = %v, want ErrComplex", err)
 			}
-			if took := time.Since(start); took > time.Second {
-				t.Fatalf("the refusal took %s", took)
+			if took := cpuTime() - start; took > time.Second {
+				t.Fatalf("the refusal took %s of CPU time", took)
 			}
 		})
 	}
@@ -104,7 +104,9 @@ func TestR_API_055_StopsAScanHeavyDecodeAtItsDeadline(t *testing.T) {
 	}
 	for _, deadline := range []time.Duration{5 * time.Millisecond, 20 * time.Millisecond} {
 		p := proc()
-		p.decodeTimeout = deadline
+		p.bound = func(ctx context.Context) (context.Context, context.CancelFunc) {
+			return context.WithTimeout(ctx, deadline)
+		}
 		start := time.Now()
 		_, err := p.Process(context.Background(), "image/jpeg", data, CentreCut())
 		if !errors.Is(err, ErrBusy) || errors.Is(err, ErrComplex) {

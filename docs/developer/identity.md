@@ -477,7 +477,7 @@ where the code is, for all three kinds.
 
 | File | Responsibility |
 |---|---|
-| [internal/avatar/process.go](../../internal/avatar/process.go) | The constants of the bounds, the refusals (`Err…`) and `Processor`: `Process` (an upload) and `Recut` (a stored source), both through `load`: sniff, header size, JPEG marker walk (`walkJPEG`), memory estimate (`decodeCost`), slot, charge to the memory guard (`workmem.Charge`, Q-ARCH-1080), decode under a deadline (`ctxReader`; past it `ErrBusy`, Q-API-7100), turn; then `encode` |
+| [internal/avatar/process.go](../../internal/avatar/process.go) | The constants of the bounds, the refusals (`Err…`) and `Processor`: `Process` (an upload) and `Recut` (a stored source), both through `load`: sniff, header size, JPEG marker walk (`walkJPEG`), memory estimate (`decodeCost`), slot, charge to the memory guard (`workmem.Charge`, Q-ARCH-1080), decode under a deadline (`ctxReader`; past it `ErrBusy`, Q-API-7100; the tests decode without the deadline), turn; then `encode` |
 | [internal/avatar/cut.go](../../internal/avatar/cut.go) | `Cut` (zoom, x, y): `Refused` names what is out of range, `Place` gives the square and the cut that is stored. The browser computes the same formula; [cut-cases.json](../../internal/avatar/testdata/cut-cases.json) holds both to it |
 | [internal/avatar/orient.go](../../internal/avatar/orient.go) | The EXIF orientation reader and `upright`, which turns the whole picture |
 | [internal/avatar/store.go](../../internal/avatar/store.go) | `Store`, for an `Owner` of a `Kind`: `Record`, `Put`, `Recut` (412 when the picture changed meanwhile), `Remove`, `HasIcon`, `OpenIcon`, `OpenSource`, `RepositoryIcons`; the event of each change |

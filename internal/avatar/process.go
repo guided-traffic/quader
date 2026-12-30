@@ -116,16 +116,18 @@ type Picture struct {
 type Processor struct {
 	slots chan struct{}
 	wait  time.Duration
-	// decodeTimeout is DecodeTimeout; a test of an accepted size raises it, because the race detector slows the decoder
-	// beyond the bound of production (Test and Release run 42409044656: 9.7 s for 2048 x 2048).
-	decodeTimeout time.Duration
+	// bound gives a decode its context, which ends DecodeTimeout after the decode began. It is a wall clock: a test that is not about
+	// the deadline takes a bound without one, since how long a decode takes there says how busy the machine is, not what is tested.
+	bound func(context.Context) (context.Context, context.CancelFunc)
 }
 
 // NewProcessor returns a Processor that decodes MaxConcurrent images at a time.
 func NewProcessor() *Processor { return newProcessor(MaxConcurrent, BusyWait) }
 
 func newProcessor(n int, wait time.Duration) *Processor {
-	return &Processor{slots: make(chan struct{}, n), wait: wait, decodeTimeout: DecodeTimeout}
+	return &Processor{slots: make(chan struct{}, n), wait: wait, bound: func(ctx context.Context) (context.Context, context.CancelFunc) {
+		return context.WithTimeout(ctx, DecodeTimeout)
+	}}
 }
 
 // format is one of the accepted formats.
@@ -225,7 +227,7 @@ func (p *Processor) load(ctx context.Context, f format, data []byte) (*image.NRG
 		return nil, nil, err
 	}
 	release := func() { uncharge(); free() }
-	src, err := decode(ctx, f, data, p.decodeTimeout)
+	src, err := decode(ctx, f, data, p.bound)
 	if err == nil {
 		err = ctx.Err()
 	}
@@ -313,23 +315,41 @@ func bounds(cfg image.Config) error {
 	return nil
 }
 
-// acquire waits for a decoding slot.
+// acquire waits for a decoding slot. A free slot is taken whatever the timer says: on a replica that got no CPU while it waited the slot
+// and the timer are both ready, and select picks either.
 func (p *Processor) acquire(ctx context.Context) (release func(), err error) {
+	free := func() { <-p.slots }
+	if p.tryAcquire() {
+		return free, nil
+	}
 	timer := time.NewTimer(p.wait)
 	defer timer.Stop()
 	select {
 	case p.slots <- struct{}{}:
-		return func() { <-p.slots }, nil
+		return free, nil
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	case <-timer.C:
+		if p.tryAcquire() {
+			return free, nil
+		}
 		return nil, ErrBusy
 	}
 }
 
+// tryAcquire takes a decoding slot when one is free now.
+func (p *Processor) tryAcquire() bool {
+	select {
+	case p.slots <- struct{}{}:
+		return true
+	default:
+		return false
+	}
+}
+
 // decode runs the decoder of the format. A decoder that panics on a crafted file is an image that does not decode.
-func decode(parent context.Context, f format, data []byte, timeout time.Duration) (img image.Image, err error) {
-	ctx, cancel := context.WithTimeout(parent, timeout)
+func decode(parent context.Context, f format, data []byte, bound func(context.Context) (context.Context, context.CancelFunc)) (img image.Image, err error) {
+	ctx, cancel := bound(parent)
 	defer cancel()
 	defer func() {
 		if r := recover(); r != nil {
