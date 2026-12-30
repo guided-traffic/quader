@@ -187,7 +187,7 @@ func conformance(t testing.TB) formattest.Fixture {
 			{Name: "signing key", Path: "signing-key.asc", Status: http.StatusOK},
 			{Name: "release document of a flat directory", Path: "binary/InRelease", Status: http.StatusNotFound},
 			{Name: "index of a flat directory", Path: "binary/Packages.gz", Status: http.StatusNotFound},
-			{Name: "member path outside a virtual repository", Path: "members/deb-local/pool/h/hello/hello_1.0-1_amd64.deb", Status: http.StatusNotFound},
+			{Name: "member path outside a virtual repository", Path: "members/0123456789abcdef/pool/h/hello/hello_1.0-1_amd64.deb", Status: http.StatusNotFound},
 			{Name: "package file below dists/", Path: "dists/stable/pool/hello_1.0_all.deb", Status: http.StatusNotFound},
 			{Name: "package file of a flat directory", Path: "binary/hello_1.0_all.deb", Status: http.StatusNotFound},
 		},
@@ -209,7 +209,7 @@ func conformance(t testing.TB) formattest.Fixture {
 				{Name: "release document of the virtual repository", Path: "dists/stable/InRelease"},
 				{Name: "index of the virtual repository", Path: "dists/stable/main/binary-amd64/Packages"},
 				{Name: "index of the virtual repository by its digest", Path: byHash},
-				{Name: "package file by the member's path", Path: "members/main/" + poolPath("1.0-1"), Seed: upload("1.0-1", "stable")},
+				{Name: "package file by the member's path", Path: "members/" + formats.MemberTag(1) + "/" + poolPath("1.0-1"), Seed: upload("1.0-1", "stable")},
 			},
 		},
 		// Check 28 (R-REPO-065, Q-DEB-122): the HEAD of a pool file is the fixture's Artifact; a flat repository is another layout of
@@ -295,10 +295,10 @@ func conformance(t testing.TB) formattest.Fixture {
 			Cases: []formattest.MergeCase{{
 				Name: "two members that list a version in common", Path: "dists/stable/main/binary-amd64/Packages",
 				Parts: []formats.MemberDocument{
-					{Member: formats.RepoRef{Name: qname.Repo{Project: "it", Key: "deb-local"}}, Tier: formats.TierLocal, Position: 0, Doc: packagesDoc("1.0", "2.0")},
-					{Member: formats.RepoRef{Name: qname.Repo{Project: "it", Key: "debian"}}, Tier: formats.TierRemote, Position: 1, Doc: packagesDoc("2.0", "3.0")},
+					{Member: formats.RepoRef{ID: 2, Name: qname.Repo{Project: "it", Key: "deb-local"}}, Tier: formats.TierLocal, Position: 0, Doc: packagesDoc("1.0", "2.0")},
+					{Member: formats.RepoRef{ID: 3, Name: qname.Repo{Project: "it", Key: "debian"}}, Tier: formats.TierRemote, Position: 1, Doc: packagesDoc("2.0", "3.0")},
 				},
-				Sources: []string{"deb-local", "debian"},
+				Sources: []string{formats.MemberTag(2), formats.MemberTag(3)},
 			}},
 			Versions: func(doc []byte) []string {
 				var out []string

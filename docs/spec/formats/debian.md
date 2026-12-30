@@ -191,14 +191,14 @@ Priority: **P2** · Covers: PKG-DEB-002, PKG-DEB-013
 | `dists/<suite>/<…>/<file>.deb` (`.udeb`, `.ddeb`), no by-hash path and not in a `*.diff/` directory | remote | `Download` | a package file of an archive that keeps them there ([Q-DEB-17220](#q-deb-17220--a-package-file-below-dists-is-delivered-as-one-of-the-pool)) |
 | any other path below `dists/<suite>/` | remote | `Metadata` | an index file the stored release lists, a pdiff patch below a `*.diff/` directory, else 404 (R-DEB-021) |
 | `pool/<…>` | all | `Download` | package files; in a local repository at the canonical path of R-DEB-008; a virtual repository resolves it by the artifact tiers (R-DEB-027) |
-| `members/<memberKey>/<path>` | virtual | `Download` | a package file of a member, by the member's path (R-DEB-025, R-DEB-027) |
+| `members/<member tag>/<path>` | virtual | `Download` | a package file of a member, by the member's path (R-DEB-025, R-DEB-027) |
 | `<dir>/InRelease`, `<dir>/Release`, `<dir>/Release.gpg` outside `dists/` | remote | `Metadata` | the release documents of a flat repository whose source line names `<dir>/` as its suite; `<dir>` may be empty (the root, `./`) (Q-DEB-23, Q-DEB-39) |
 | `<dir>/<index name>` outside `dists/`, where the file name is an index name: `Packages`, `Sources`, `Contents-<arch>`, `Translation-<lang>`, `Index` of a `*.diff/` directory, each optionally with `.gz`, `.xz`, `.bz2`, `.lzma` or `.zst` | remote | `Metadata` | an index file of a flat repository (R-DEB-021) |
 | `<dir>/<file>` outside `dists/` with any other file name | remote | `Download` | a package file of a flat repository, or its index file by hash at `<dir>/by-hash/SHA256/<hex>` (also `SHA512`, R-DEB-021) |
 | `signing-key.asc` | all | `Computed` | the public keys clients trust (R-DEB-018) |
 | `upload/<file>` (`PUT`) | local; virtual with a deploy target | `Upload` | R-DEB-006, R-DEB-028 |
 
-- **Classify.** A path below `pool/` or `members/<memberKey>/` whose file name has the form `<package>_<version>_<arch>.<ext>`
+- **Classify.** A path below `pool/` or `members/<member tag>/` whose file name has the form `<package>_<version>_<arch>.<ext>`
   belongs to the package and the version of its name (the version without its epoch, which file names omit). The architecture and the
   extension are read whatever their case, so `hello_1.0_amd64.DEB` of an upstream that ignores case is a file of `hello` too
   ([Q-DEB-11860](#q-deb-11860--a-pool-files-name-is-read-whatever-its-case)). A package file below `dists/` is classified the same way. Every other path
@@ -243,7 +243,7 @@ The coordinate of every request and the actions it needs (R-AUTHZ-007 rules; thi
 | `apt-get update`: release documents, index files, by-hash files; `signing-key.asc` | repository path without a package (only grants without package patterns cover it, Q-DEB-20) | `read` | — |
 | The same on a virtual repository | as above, on the virtual repository and on every member (R-DEB-027) | `read` | — |
 | Package file download (`apt-get install`, `apt-get download`, `apt-get source` through a remote) | name, path | `read`; a remote fill also its `cacheFillAction` (R-AUTHZ-008) | — |
-| `members/<memberKey>/<path>` on a virtual repository | the member's coordinate | `read` on the virtual repository (gate) and on the member; a remote member's `cacheFillAction` for a fill | — |
+| `members/<member tag>/<path>` on a virtual repository | the member's coordinate | `read` on the virtual repository (gate) and on the member; a remote member's `cacheFillAction` for a fill | — |
 | Upload of a new package file | name, version | `deploy`; for the first version of the name in the repository also the shadowing check (R-REPO-048) | yes |
 | Upload of the same bytes again (adds coordinates) | name, version | `deploy` | yes |
 | Upload of other bytes for a stored package, version and architecture | — | refused by the format: 409 `deb_version_exists` (Q-DEB-4) | — |
@@ -1624,8 +1624,9 @@ flowchart LR
   build, so a file brought into the cache reaches that index at the next check (`virtual.mergedMetadataTtlSeconds`) and a file that left it
   leaves it. Its cost is two signatures and a small index per suite: the local members' paragraphs and those of the cached files. Nothing
   cached stops being served (Q-REPO-494).
-- **Member paths.** The `Filename` of every kept paragraph becomes `members/<memberKey>/<the member's Filename>`; every other
-  field is kept as the member serves it. The client then downloads each file from exactly the member whose paragraph it read
+- **Member paths.** The `Filename` of every kept paragraph becomes `members/<member tag>/<the member's Filename>`, the tag 16 hex
+  digits of a hash of the member's row ID (`formats.MemberTag`): the path names no member, through a Bastion either (R-EP-018, R-BAS-114), and a
+  member's rename moves no path. Every other field is kept as the member serves it. The client then downloads each file from exactly the member whose paragraph it read
   (R-DEB-027), so the digest it checks and the bytes it gets come from one member (R-REPO-020).
 - **Order, by streaming** (Q-DEB-38). The merged index lists the members' paragraphs in member order and, within a member, in the
   member's own order; the build streams each member's index once and remembers the package, version and architecture it kept as
@@ -1643,7 +1644,7 @@ flowchart LR
 Acceptance criteria:
 
 - `quader-hello 1.0 all` in `deb-local` and, with other bytes, in the stub behind `debian`: the merged `Packages` of `apt` lists one
-  paragraph, `deb-local`'s, with `Filename: members/deb-local/pool/q/quader-hello/quader-hello_1.0_all.deb`.
+  paragraph, `deb-local`'s, with `Filename: members/<deb-local's tag>/pool/q/quader-hello/quader-hello_1.0_all.deb`.
 - A claim `acme-*` of `deb-local`; the stub lists `acme-tool 9.9`, `deb-local` holds `acme-tool 1.0`: the merged index lists only
   `1.0`, and `apt-get install acme-tool` through `apt` installs `1.0`.
 - A member whose exclude patterns hold `bad-*` contributes no `bad-x`.
@@ -1722,7 +1723,7 @@ Priority: **P2** · Covers: PKG-DEB-023
   and `signing-key.asc` need `read` without package restriction on every member (R-DEB-004), because their merged index is one for
   every caller (Q-DEB-19). An authenticated caller who lacks it on a member gets 403 `deb_members_unreadable`; an anonymous caller
   401 (R-AUTHZ-009 rule 6).
-- **Member paths.** `members/<memberKey>/<path>` resolves on that member, which must be a member of the virtual repository (404
+- **Member paths.** `members/<member tag>/<path>` resolves on that member, which must be a member of the virtual repository (404
   otherwise), with the member's own checks: `read` on the member for the coordinate, the cache-fill check of a remote member
   (R-AUTHZ-008: not stored and not fillable by the caller is 404), the member's serve check, its patterns, and the virtual
   repository's pin rules and claims for the name. The answer carries `Quader-Resolved-From: <memberKey>`. A local member's file costs
@@ -1738,8 +1739,8 @@ Acceptance criteria:
 
 - A principal with `read` on `apt` and `deb-local` but not on `debian` gets 403 `deb_members_unreadable` for
   `dists/stable/InRelease` of `apt`; an anonymous caller with `read` on `apt` only gets 401.
-- With `cacheFillAction: deploy` on `debian`, a reader's `members/debian/pool/…` of a file `debian` has not stored answers 404;
-  `members/other/pool/…` for a repository that is no member answers 404.
+- With `cacheFillAction: deploy` on `debian`, a reader's `members/<debian's tag>/pool/…` of a file `debian` has not stored answers 404;
+  so does the tag of a repository that is no member.
 
 ### R-DEB-028 · Virtual repository: uploads through the deploy target
 Priority: **P2** · Covers: PKG-DEB-023
@@ -2965,7 +2966,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Members in resolution order; a paragraph kept unless an earlier member gave the same package, version and architecture or a claim or pattern refuses it; `Filename` rewritten to `members/<memberKey>/…` (chosen) | One paragraph per version, one member per paragraph | A client downloads from exactly the member whose digest it read, even when two members hold one path with other bytes; claims protect internal names | `Filename` differs from the member's own |
+| (a) Members in resolution order; a paragraph kept unless an earlier member gave the same package, version and architecture or a claim or pattern refuses it; `Filename` rewritten to `members/<member tag>/…` (chosen; the tag is `formats.MemberTag`, [Q-EP-44290](../endpoints.md#q-ep-44290--an-answer-names-a-member-of-a-virtual-repository-by-a-tag-of-its-row-id)) | One paragraph per version, one member per paragraph | A client downloads from exactly the member whose digest it read, even when two members hold one path with other bytes; claims protect internal names | `Filename` differs from the member's own |
 | (b) Keep the members' `Filename` and resolve pool paths by tiers | No rewrite | Paths as upstream | Two members with one path and other bytes (a local rebuild, two remotes) give a client bytes that do not match the paragraph it read |
 | (c) Union without removing duplicates | Every paragraph | Nothing hidden | Duplicate versions with other digests; APT picks one at random |
 | (d) The highest version wins across members | APT's own rule | Newest packages | Defeats claims: a public package with a higher version replaces an internal one |
@@ -2973,7 +2974,7 @@ Status: **Decided by the development agent** — selected from the options below
 **Choice:** (a).
 
 **Rationale:** R-REPO-020 requires that the digest a client reads and the bytes it downloads come from one member; the member path
-makes it a property of the URL. The development agent would revisit it if nested virtual repositories make member paths too long.
+makes it a property of the URL.
 
 **Applied in the spec:** R-DEB-025, R-DEB-027.
 

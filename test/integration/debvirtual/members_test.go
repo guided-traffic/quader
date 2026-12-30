@@ -142,10 +142,10 @@ func TestR_DEB_027_TheGateAndTheMemberPaths(t *testing.T) {
 		t.Errorf("the second read reached the upstream %d times: %+v", n, e.stub.Counts().Entries)
 	}
 	// A member who is no member, and a path that is no member path.
-	if a = e.get(rApt, "members/other/pool/x/x/x_1_amd64.deb", e.alice); a.Status != 404 {
+	if a = e.get(rApt, e.below(rNoDeploy)+"pool/x/x/x_1_amd64.deb", e.alice); a.Status != 404 {
 		t.Errorf("a non-member: %d", a.Status)
 	}
-	if a = e.get(rApt, "members/"+rLocal+"/dists/stable/InRelease", e.alice); a.Status != 404 {
+	if a = e.get(rApt, e.below(rLocal)+"dists/stable/InRelease", e.alice); a.Status != 404 {
 		t.Errorf("a member path outside pool/: %d", a.Status)
 	}
 	// bob reads the local member and not the remote one: the local file is his, the remote file is a 404 (R-AUTHZ-016). erin reads

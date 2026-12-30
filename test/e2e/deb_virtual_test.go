@@ -97,8 +97,11 @@ func TestDebVirtual(t *testing.T) {
 		if n := countParagraphs(idx, "quader-tools"); n != 1 {
 			t.Fatalf("the merged Packages lists quader-tools %d times, want once:\n%.2000s", n, idx)
 		}
-		if !strings.Contains(idx, "members/"+local+"/") {
-			t.Errorf("the merged Packages names no file of the member %s", local)
+		_, after, _ := strings.Cut(idx[strings.Index(idx, "Package: quader-tools\n"):], "\nFilename: ")
+		file, _, _ := strings.Cut(after, "\n")
+		r, err := fx.registry(t).send(http.MethodHead, debRepoPath(virtual)+"/"+file, nil)
+		if err != nil || r.Status != 200 || r.Header.Get("Quader-Resolved-From") != local {
+			t.Errorf("quader-tools at %q comes from %q (%v), want the member %s", file, r.Header.Get("Quader-Resolved-From"), err, local)
 		}
 	})
 }

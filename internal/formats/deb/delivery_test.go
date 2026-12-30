@@ -62,7 +62,7 @@ func TestR_DEB_036_TheMergeLeavesOutWhatARemoteMembersRulesRefuse(t *testing.T) 
 		[]repository.Repository{curated, plain}, nil, 60)
 	rq := &formats.Request{Repo: &virt}
 	part := func(r repository.Repository, pos int, doc string) formats.MemberDocument {
-		return formats.MemberDocument{Member: formats.RepoRef{Name: r.Name, Class: formats.Remote}, Tier: formats.TierRemote, Position: pos, Doc: []byte(doc)}
+		return formats.MemberDocument{Member: formats.RepoRef{ID: r.NumericID(), Name: r.Name, Class: formats.Remote}, Tier: formats.TierRemote, Position: pos, Doc: []byte(doc)}
 	}
 
 	out, err := virtualAdapter{}.Merge(context.Background(), rq, formats.Path{}, []formats.MemberDocument{part(curated, 0, para("1.0")+"\n"+para("2.0"))})
@@ -78,7 +78,7 @@ func TestR_DEB_036_TheMergeLeavesOutWhatARemoteMembersRulesRefuse(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s := string(out.Doc); !strings.Contains(s, "members/plain/pool/main/h/hello/hello_2.0_amd64.deb") {
+	if s := string(out.Doc); !strings.Contains(s, "members/"+formats.MemberTag(3)+"/pool/main/h/hello/hello_2.0_amd64.deb") {
 		t.Fatalf("2.0 is not supplied by the member that delivers it:\n%s", s)
 	}
 }

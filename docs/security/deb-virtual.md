@@ -51,7 +51,7 @@ patterns let the member serve. The virtual repository signs the result and nothi
 | The result | signed by the virtual repository's own key; `Valid-Until` is the earliest of the members', without those with `deb.acceptExpiredReleases` | `virtualSuite`, `index.Assemble` |
 | A read of a generated file | read on the virtual repository and on every member without package restriction (403 `deb_members_unreadable`; anonymous 401) | `virtualGate` |
 | A read of a generated file by a caller who may not fill a remote member of the plan | the cached-only index answers once built (Q-DEB-148): a remote member's paragraph only where the member holds the file with its `SHA256`, signed like the suite; a client path never names `dists/<suite>/_cached/` (404) | `cachedOnly`, `index.Variant`, `HeldLive` |
-| A read of a package file | the member path names a member of the virtual repository; read on it for the coordinate; for a remote member its `cacheFillAction` | `handleMember` |
+| A read of a package file | the member path carries the tag of an active member of the virtual repository, never its key ([Q-EP-44290](../spec/endpoints.md#q-ep-44290--an-answer-names-a-member-of-a-virtual-repository-by-a-tag-of-its-row-id)); read on it for the coordinate; for a remote member its `cacheFillAction` | `handleMember` |
 | A write | the dispatcher sends it to the deploy target; a grant of `deploy` or `delete` on the virtual repository itself has no effect (R-AUTHZ-009 rule 5) | `redirectClass`, `TestR_NPM_029_EveryKindOfWriteToAVirtualRepositoryGoesToItsDeployTarget`, `TestE1_3_AuthorizationCases` (R-AUTHZ-009) |
 | A generated item | the publication port is the only writer of a virtual repository's items | `checkPublishTarget` |
 

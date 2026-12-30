@@ -36,7 +36,7 @@ func TestServeFactsKey(t *testing.T) {
 		{"a release document of a remote", remote, "dists/bookworm/InRelease", servefacts.None},
 		{"an index of a flat remote", remote, "binary/Packages.gz", servefacts.None},
 		{"a by-hash file of a remote", remote, "dists/bookworm/main/binary-amd64/by-hash/SHA256/" + zeros, servefacts.None},
-		{"a member's package file through a virtual repository", virtual, "members/deb-local/pool/h/hello/hello_2.10-3_amd64.deb", servefacts.None},
+		{"a member's package file through a virtual repository", virtual, "members/0123456789abcdef/pool/h/hello/hello_2.10-3_amd64.deb", servefacts.None},
 	}
 	for _, c := range cases {
 		if got := f.ServeFactsKey(c.repo, formats.Path{Path: c.path}).Kind; got != c.want {

@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/deb/release"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/formats/indexbuild"
+	"github.com/guided-traffic/quader/internal/formats/membertag"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -435,20 +436,8 @@ func (m *suiteMerge) index(ctx context.Context, comp, arch string, main, cached 
 		sources = append(sources, comp+"/binary-"+index.All+"/Packages")
 	}
 	for _, part := range m.parts {
-		pv := m.variantOf(ctx, part, variant)
-		for _, source := range sources {
-			r, ok, err := m.x.openMemberIndex(ctx, part, m.suite, source)
-			if err != nil {
-				return err
-			}
-			if !ok {
-				continue
-			}
-			_, err = index.MergeMember(ctx, w, seen, part.m.Key, r, func(name, version string) bool { return m.keeps(ctx, part.m, name, version) }, pv)
-			_ = r.Close()
-			if err = errors.Join(err, m.err); err != nil {
-				return err
-			}
+		if err := m.mergeMember(ctx, part, sources, w, seen, m.variantOf(ctx, part, variant)); err != nil {
+			return err
 		}
 	}
 	if _, ok := m.current[base+".gz"]; ok {
@@ -463,6 +452,27 @@ func (m *suiteMerge) index(ctx context.Context, comp, arch string, main, cached 
 		return err
 	}
 	return cached.add(base, wv)
+}
+
+// mergeMember merges the paragraphs of the member's indexes at sources (<component>/binary-<arch>/Packages) into w, and into v where it is
+// not nil, below the member's path members/<member tag>/.
+func (m *suiteMerge) mergeMember(ctx context.Context, part memberInput, sources []string, w index.ParagraphSink, seen *index.Seen, v *index.Variant) error {
+	tag := membertag.Of(part.m.ID)
+	for _, source := range sources {
+		r, ok, err := m.x.openMemberIndex(ctx, part, m.suite, source)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			continue
+		}
+		_, err = index.MergeMember(ctx, w, seen, tag, r, func(name, version string) bool { return m.keeps(ctx, part.m, name, version) }, v)
+		_ = r.Close()
+		if err = errors.Join(err, m.err); err != nil {
+			return fmt.Errorf("the merge of member %s: %w", part.m.Name, err)
+		}
+	}
+	return nil
 }
 
 // variantOf is the cached-only index as one member's merge writes it: a local member's paragraphs as they are, a remote member's where
@@ -673,13 +683,16 @@ func (x *Indexer) openMemberIndex(ctx context.Context, part memberInput, suite, 
 	return io.NopCloser(r), true, nil
 }
 
-// fingerprintOf is the digest of what decides the merge of a suite: the configuration, the settings of its indexes, each remote member's
-// delivery rules (R-DEB-036), for each member the generation or the release it merges (R-DEB-026) and the files it holds that its
-// upstream's index dropped (R-DEB-025), and the state of each remote member's cache, which the cached-only index lists from (Q-DEB-148). A
-// member without rules adds nothing, so a virtual repository none of whose members has rules keeps the fingerprint it had.
+// mergeForm is the form a merged index has: a change of it raises the number, so that every suite is built once in the new form.
+const mergeForm = 2
+
+// fingerprintOf is the digest of what decides the merge of a suite: the form of a merged index, the configuration, the settings of its
+// indexes, each remote member's delivery rules (R-DEB-036), for each member the generation or the release it merges (R-DEB-026) and the
+// files it holds that its upstream's index dropped (R-DEB-025), and the state of each remote member's cache, which the cached-only index
+// lists from (Q-DEB-148). A member without rules adds nothing, so a virtual repository none of whose members has rules keeps the fingerprint it had.
 func fingerprintOf(vr VirtualRepo, suite string, members map[string]memberRecord, until *time.Time, signers []string) string {
 	h := sha256.New()
-	fmt.Fprintf(h, "%s\n%s\n%s\n%s\n%v\n", vr.Fingerprint, suite, strings.Join(vr.Components, ","), strings.Join(vr.Architectures, ","), vr.Settings)
+	fmt.Fprintf(h, "form %d\n%s\n%s\n%s\n%s\n%v\n", mergeForm, vr.Fingerprint, suite, strings.Join(vr.Components, ","), strings.Join(vr.Architectures, ","), vr.Settings)
 	for _, m := range vr.Members {
 		if fp := m.Delivery.Fingerprint(); fp != "" {
 			fmt.Fprintf(h, "rules %s %s\n", m.Name, fp)

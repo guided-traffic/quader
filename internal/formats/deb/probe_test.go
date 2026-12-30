@@ -85,8 +85,8 @@ func TestR_REPO_065_WhatAProbeOfAnAPTArchiveIsThroughAVirtualRepository(t *testi
 	}{
 		{http.MethodGet, pool, ""},
 		{http.MethodHead, pool, "all"},
-		{http.MethodGet, "members/debian/" + pool, ""},
-		{http.MethodHead, "members/debian/" + pool, "debian"},
+		{http.MethodGet, "members/" + formats.MemberTag(2) + "/" + pool, ""},
+		{http.MethodHead, "members/" + formats.MemberTag(2) + "/" + pool, "debian"},
 	} {
 		m.Probes, m.ProbedOn = nil, nil
 		resp, err := h.Serve(context.Background(), tc.method, tc.path, nil, false)

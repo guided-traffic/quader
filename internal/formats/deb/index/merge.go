@@ -19,6 +19,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats/deb/control"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
+	"github.com/guided-traffic/quader/internal/formats/membertag"
 )
 
 // MaxMergedParagraphs bounds one merged index (R-DEB-034): the set of the packages kept so far holds at most this many 128-bit hashes.
@@ -150,10 +151,11 @@ var (
 	archRE    = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
 )
 
-// MemberFilename is the Filename of a merged paragraph: members/<memberKey>/<the member's Filename> (R-DEB-025). ok is false for a
-// Filename that is empty, absolute, holds a backslash or a dot segment, so a member never points outside its own paths (R-DEB-034).
+// MemberFilename is the Filename of a merged paragraph: members/<member tag>/<the member's Filename> (R-DEB-025, formats.MemberTag). ok is
+// false for a member that is no tag and for a Filename that is empty, absolute, holds a backslash or a dot segment, so a member never points
+// outside its own paths (R-DEB-034).
 func MemberFilename(member, filename string) (string, bool) {
-	if filename == "" || strings.HasPrefix(filename, "/") || strings.Contains(filename, `\`) {
+	if !membertag.Valid(member) || filename == "" || strings.HasPrefix(filename, "/") || strings.Contains(filename, `\`) {
 		return "", false
 	}
 	for _, seg := range strings.Split(filename, "/") {
@@ -203,10 +205,10 @@ type MergeResult struct {
 // MergeMember streams the paragraphs of one member's index, plain, into w in the member's own order: a paragraph is kept when keep
 // admits its binary package name and version (the member's patterns, the pin rules and claims, R-DEB-025, and a remote member's delivery
 // rules, R-DEB-036) and no earlier member kept the same package, version and architecture. The Filename of a kept paragraph becomes the
-// member path; every other field stays as the member serves it. A paragraph that does not validate is left out and counted, as the parse
+// member path of member, the member's tag; every other field stays as the member serves it. A paragraph that does not validate is left out and counted, as the parse
 // of a remote does (R-DEB-034). With v, the paragraphs keep admits go into the cached-only index too, by its own set of what it kept
 // (Variant).
-func MergeMember(ctx context.Context, w ParagraphSink, seen *Seen, memberKey string, r io.Reader, keep func(name, version string) bool, v *Variant) (MergeResult, error) {
+func MergeMember(ctx context.Context, w ParagraphSink, seen *Seen, member string, r io.Reader, keep func(name, version string) bool, v *Variant) (MergeResult, error) {
 	var res MergeResult
 	rd := control.NewReader(r, false)
 	var batch []HeldCandidate
@@ -223,10 +225,10 @@ func MergeMember(ctx context.Context, w ParagraphSink, seen *Seen, memberKey str
 			return res, v.flush(batch)
 		}
 		if err != nil {
-			return res, fmt.Errorf("index: the index of member %s does not read: %w", memberKey, err)
+			return res, fmt.Errorf("index: a member's index does not read: %w", err)
 		}
 		name, version, arch := p.Value("Package"), p.Value("Version"), p.Value("Architecture")
-		filename, ok := MemberFilename(memberKey, p.Value("Filename"))
+		filename, ok := MemberFilename(member, p.Value("Filename"))
 		if !ok || !packageRE.MatchString(name) || !versionRE.MatchString(version) || !archRE.MatchString(arch) {
 			res.Skipped++
 			continue
@@ -260,7 +262,7 @@ func MergeMember(ctx context.Context, w ParagraphSink, seen *Seen, memberKey str
 			continue
 		}
 		c := HeldCandidate{
-			Member: memberKey, File: rows.HeldFile{Path: strings.TrimPrefix(filename, "members/"+memberKey+"/"), SHA256: strings.ToLower(p.Value("SHA256"))},
+			Member: member, File: rows.HeldFile{Path: strings.TrimPrefix(filename, "members/"+member+"/"), SHA256: strings.ToLower(p.Value("SHA256"))},
 			name: name, version: version, arch: arch, paragraph: b,
 		}
 		if v.Holds == nil {

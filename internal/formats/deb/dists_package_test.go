@@ -89,7 +89,7 @@ func TestR_DEB_022_APackageFileBelowDistsIsDelivered(t *testing.T) {
 		if r, _ := serve(formats.Remote, http.MethodGet, e.Path, block); r.Code != want {
 			t.Errorf("%s under a block of cagent: %d %s, want %d", e.Path, r.Code, r.Body.String(), want)
 		}
-		if r, _ := serve(formats.Virtual, http.MethodGet, "members/docker/"+e.Path, nil); r.Code != http.StatusOK {
+		if r, _ := serve(formats.Virtual, http.MethodGet, "members/"+formats.MemberTag(2)+"/"+e.Path, nil); r.Code != http.StatusOK {
 			t.Errorf("%s through a virtual repository: %d %s, want 200", e.Path, r.Code, r.Body.String())
 		}
 	}

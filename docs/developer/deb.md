@@ -23,7 +23,7 @@ The security views are [repository-signing-keys.md](../security/repository-signi
 - **A key belongs to one repository** (ADR-171). The private key is the sealed column `repo_signing_keys.private_key` of the platform's
   custody ([repokeys.md](repokeys.md)), opened only by the build for one signing call; `secrets-reencrypt` walks it ([reseal.go](../../internal/repokeys/reseal.go)).
 - **A virtual repository merges at build time, never at request time.** Its index is one stored generation for every caller, signed with its own
-  key; reading it needs `read` on every member, and each paragraph's `Filename` names the member it came from (`members/<memberKey>/…`). The index of an architecture merges each member's index of that architecture and then its `binary-all`, so an upstream that keeps its `all` packages in `binary-all` only is carried whole ([Q-DEB-110](../spec/formats/debian.md#q-deb-110--the-merged-index-of-an-architecture-lists-the-architecture-all-packages-of-the-members)).
+  key; reading it needs `read` on every member, and each paragraph's `Filename` says which member it came from (`members/<member tag>/…`, `formats.MemberTag`). The index of an architecture merges each member's index of that architecture and then its `binary-all`, so an upstream that keeps its `all` packages in `binary-all` only is carried whole ([Q-DEB-110](../spec/formats/debian.md#q-deb-110--the-merged-index-of-an-architecture-lists-the-architecture-all-packages-of-the-members)).
 - **A remote signs nothing.** It passes its archive's release files through byte for byte (the adapter's `Rewrite` is the identity) and, with
   `deb.upstreamKeys`, verifies them before it stores them; the client verifies the archive's signature with the archive's key.
 - **The format has no package document.** `PackageDocumentPath` reports `ok` false; a remote answers the shadowing check from its parsed index
@@ -49,7 +49,7 @@ name ([handlers.go](../../internal/formats/deb/handlers.go), `registerHandler` i
 | `deb.dists.file` | GET | remote | Download | `dists/<suite>/…/<file>.deb` (`.udeb`, `.ddeb`): a package file the archive keeps there (Q-DEB-17220) |
 | `deb.pool.get` | GET | all | Download | `pool/…` |
 | `deb.pool.delete` | DELETE | local | Delete | `pool/…` |
-| `deb.members.get` | GET | virtual | Download | `members/<memberKey>/…` |
+| `deb.members.get` | GET | virtual | Download | `members/<member tag>/…` |
 | `deb.flat.release`, `deb.flat.index`, `deb.flat.file` | GET | remote | Metadata, Metadata, Download | a flat repository outside `dists/`, `pool/`, `members/` and `upload/`, `deb.flat.file` its package files and `<dir>/by-hash/…`; a leading `./` is the root |
 | `deb.signing_key.get` | GET | all | Computed | `signing-key.asc` |
 | `deb.upload.put` | PUT | local | Upload | `upload/<file>` |
@@ -585,8 +585,8 @@ as generated items (R-DEB-025 to R-DEB-028, Q-STOR-180, Q-REPO-271). Nothing is 
 
 **Request path.** The generated files (`dists/…`, `signing-key.asc`) are served by the local class's handlers ([handlers_dists.go](../../internal/formats/deb/handlers_dists.go),
 [handlers_keys.go](../../internal/formats/deb/handlers_keys.go)) after `virtualGate` ([virtual_gate.go](../../internal/formats/deb/virtual_gate.go)): `read` without package
-restriction on every active member, else 403 `deb_members_unreadable`. `members/<memberKey>/<path>` is `handleMember`
-([handlers_virtual.go](../../internal/formats/deb/handlers_virtual.go)): the member must belong to the repository, `Resolver().Plan` applies the patterns, pin rules, claims and the
+restriction on every active member, else 403 `deb_members_unreadable`. `members/<member tag>/<path>` is `handleMember`
+([handlers_virtual.go](../../internal/formats/deb/handlers_virtual.go)): the tag must be an active member's (`formats.MemberByTag`), `Resolver().Plan` applies the patterns, pin rules, claims and the
 caller's rights, and the file is served from the local member's items or the remote member's cache or fill (`Quader-Resolved-From`). A caller for
 whom the plan holds a remote member it may not fill reads the cached-only index instead of the suite's own files, once the build wrote it
 (`cachedOnly` in handlers_dists.go, Q-DEB-148). `pool/<path>` is `handleVirtualPool`, the artifact
@@ -606,7 +606,7 @@ tiers of R-REPO-019. A write is redirected by the dispatcher to the deploy targe
 | Open the keys, choose the `Date`, put the keys that sign into the record, assemble the `Release` with the earliest `Valid-Until`, sign, publish through the port with the generation record (`inputs` included); the cached-only index is signed alike and published below `dists/<suite>/_cached/` with the generation's files | `signersAndDate`, `index.Assemble`, `publishBuilt` and `signedSuite` (shared with the local build) |
 | Enqueue the parse of every merged remote index whose rows are missing, so the shadowing check has rows in this scope | `enqueueParses` |
 
-The record (`virtualInputs`) and the merge's held files key a member by `VirtualMember.Name`, the name the member list writes (`debian`, `upstream/debian`), through `record` and `put`; only the client path `members/<key>/` keeps the bare key, which Q-REPO-401 makes one member's.
+The record (`virtualInputs`), which no client reads, and the merge's held files key a member by `VirtualMember.Name`, the name the member list writes (`debian`, `upstream/debian`), through `record` and `put`; the client path carries the member's tag. A change of what a merge writes raises `mergeForm`, a part of the fingerprint, so that every suite is built once in the new form, within the merged-metadata period (`virtual.mergedMetadataTtlSeconds`, five minutes by default). Until then, and for a client until its next `apt update`, a `Filename` of the old form answers `404`. Such a build recognises no held paragraph of the generation before; a held file comes back from its recorded coordinates (`mergeRecorded`).
 A member that may not be merged is a `memberError` with its reason; the suite is recorded failed with it (`endSuite`, as in the local build) and keeps its last generation. Other failures are retried by the job.
 
 **Triggers** (Q-DEB-68): the commit of a local member's build, in its transaction (`EnqueueMemberVirtuals` from `publishBuilt`, Q-DEB-174, with the delay that keeps `deb.virtual_index_interval` since the last build); an update of a

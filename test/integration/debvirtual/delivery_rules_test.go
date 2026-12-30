@@ -29,9 +29,9 @@ func TestR_CUR_003_ADebianRemotePassesItsSignedIndexesAndItsVirtualRepositoryDro
 		return found
 	})
 	hello, _ := find(e.packages(rApt, "stable", e.admin), "quader-hello", "")
-	file, ok := strings.CutPrefix(hello.Value("Filename"), "members/"+rRemote+"/")
+	file, ok := strings.CutPrefix(hello.Value("Filename"), e.below(rRemote))
 	if !ok {
-		t.Fatalf("the Filename of quader-hello is %q, want one below members/%s/", hello.Value("Filename"), rRemote)
+		t.Fatalf("the Filename of quader-hello is %q, want one below %s", hello.Value("Filename"), e.below(rRemote))
 	}
 	t.Run("R-DEB-036 a version block refuses the stored file by the version it declares", func(t *testing.T) {
 		e := e.at(t)

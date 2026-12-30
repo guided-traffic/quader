@@ -1,13 +1,23 @@
 package deb
 
 import (
+	"bytes"
+	"compress/gzip"
+	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/formats/deb/index"
 	"github.com/guided-traffic/quader/internal/formats/deb/release"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
+	"github.com/guided-traffic/quader/internal/formats/membertag"
+	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/qname"
 	rc "github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 )
@@ -178,5 +188,63 @@ func TestR_DEB_025_AHeldFileThatLeavesTheCacheChangesTheSuitesFingerprint(t *tes
 	}
 	if got := sortedHeld([]rows.HeldFile{b, a, b}); len(got) != 2 || got[0] != a || got[1] != b {
 		t.Errorf("sortedHeld = %+v, want a then b once each", got)
+	}
+}
+
+// namedIndexes are the published index files of local members, "<key>/<path>", gzipped; every member serves every name.
+type namedIndexes map[string]string
+
+func (f namedIndexes) Open(_ context.Context, repo items.RepoRef, path string) (io.ReadCloser, bool, error) {
+	doc, ok := f[repo.Name.Key+"/"+path]
+	var b bytes.Buffer
+	zw := gzip.NewWriter(&b)
+	_, _ = io.WriteString(zw, doc)
+	_ = zw.Close()
+	return io.NopCloser(&b), ok, nil
+}
+
+func (namedIndexes) Virtual(context.Context, int64) (VirtualRepo, bool, error) {
+	return VirtualRepo{}, false, nil
+}
+
+func (namedIndexes) Allowed(context.Context, int64, string) (map[string]bool, error) {
+	return map[string]bool{"os/team-deb-local": true, "os/team-deb-extra": true}, nil
+}
+
+// TestR_EP_018_TheMergedIndexOfAVirtualRepositoryNamesNoMember: the Filename of every paragraph of a merged index is
+// members/<tag>/<the member's Filename>, the tag formats.MemberTag of the member's row ID, and no byte of the index is a member's key
+// (R-DEB-025). Milliseconds; two members with one package each.
+func TestR_EP_018_TheMergedIndexOfAVirtualRepositoryNamesNoMember(t *testing.T) {
+	const base = "main/binary-amd64/Packages"
+	files, sm := namedIndexes{}, &suiteMerge{suite: "stable", allowed: map[string]map[string]bool{}, held: map[string][]rows.HeldFile{}}
+	want := map[string]bool{}
+	for i, key := range []string{"team-deb-local", "team-deb-extra"} {
+		id, pool := int64(i+2), fmt.Sprintf("pool/p/pkg%d/pkg%d_1.0_amd64.deb", i, i)
+		files[key+"/dists/stable/"+base+".gz"] = fmt.Sprintf("Package: pkg%d\nVersion: 1.0\nArchitecture: amd64\nFilename: %s\nSize: 1\nSHA256: %s\n", i, pool, strings.Repeat("a", 64))
+		ref := items.RepoRef{ID: id, Name: qname.Repo{Project: "os", Key: key}}
+		sm.parts = append(sm.parts, memberInput{
+			m:     VirtualMember{ID: id, Key: key, Name: "os/" + key, Class: "local", Ref: ref},
+			local: &rows.LocalSuite{Files: map[string]string{base + ".gz": ""}},
+		})
+		want["members/"+membertag.Of(id)+"/"+pool] = true
+	}
+	sm.x = &Indexer{Virtual: files, Local: files}
+	out := &index.Plain{}
+	seen := index.NewSeen(0)
+	for _, part := range sm.parts {
+		if err := sm.mergeMember(context.Background(), part, []string{base}, out, seen, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	doc := string(out.Bytes())
+	for _, line := range strings.Split(doc, "\n") {
+		if f, ok := strings.CutPrefix(line, "Filename: "); ok && !want[f] {
+			t.Errorf("Filename %q, want one of %v", f, want)
+		} else if ok {
+			delete(want, f)
+		}
+	}
+	if len(want) != 0 || strings.Contains(doc, "team-deb") {
+		t.Errorf("the index lacks %v, or names a member:\n%s", want, doc)
 	}
 }

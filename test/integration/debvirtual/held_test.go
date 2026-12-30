@@ -70,7 +70,7 @@ func TestR_DEB_025_AVirtualRepositoryKeepsListingWhatItsRemoteMemberHoldsAfterTh
 	})
 	t.Run("a held paragraph leaves the index with its file", func(t *testing.T) {
 		e := e.at(t)
-		file := strings.TrimPrefix(before.Value("Filename"), "members/"+rRemote+"/")
+		file := strings.TrimPrefix(before.Value("Filename"), e.below(rRemote))
 		// The file leaves the cache as an eviction takes it (R-REPO-032).
 		e.st.Exec(`UPDATE items i SET trashed_at = now() FROM repositories r WHERE r.id = i.repo_id AND r.key = $1 AND i.path = $2`, rRemote, file)
 		e.rebuild(rNoDeploy)

@@ -315,7 +315,7 @@ func TestR_DEB_020_ARemoteToldToAcceptExpiredKeysServesAnArchiveThatNoLongerChan
 			t.Fatal(err)
 		}
 		index, err := io.ReadAll(zr)
-		return err == nil && bytes.Contains(index, []byte("Filename: members/kc-archive/"))
+		return err == nil && bytes.Contains(index, []byte("Filename: members/"))
 	})
 
 	accept(false)

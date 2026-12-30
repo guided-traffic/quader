@@ -2,7 +2,7 @@ A virtual repository merges the package indexes of its members into one{{if .Rep
 
 ### What a client reads
 
-The index of a suite lists the packages of the members in the order of the member list, priority members first. A package that two members list with the same version and architecture is listed once, from the first member. A name that a claim gives to one member comes only from that member, in every version, so a remote member cannot offer a higher version of a name your local repository owns. The `Filename` of every entry is `members/<member>/<path>`: the client downloads each file from exactly the member whose entry it read, and checks the digest of that entry.
+The index of a suite lists the packages of the members in the order of the member list, priority members first. A package that two members list with the same version and architecture is listed once, from the first member. A name that a claim gives to one member comes only from that member, in every version, so a remote member cannot offer a higher version of a name your local repository owns. The `Filename` of every entry is `members/<tag>/<path>`: the client downloads each file from exactly the member whose entry it read, and checks the digest of that entry. The tag stands for the member and is not its name; the answer names the member in the header `Quader-Resolved-From`.
 
 ### What a member must be
 

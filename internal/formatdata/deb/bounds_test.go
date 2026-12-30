@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/deb/index"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
+	"github.com/guided-traffic/quader/internal/formats/membertag"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/meta"
 )
@@ -133,7 +134,7 @@ func TestR_DEB_009_WhatIsCountedIsWhatTheReadersRead(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = index.MergeMember(context.Background(), w, seen, "m", untrusted.Limit(bytes.NewReader(plain), most), func(string, string) bool { return true }, nil)
+		_, err = index.MergeMember(context.Background(), w, seen, membertag.Of(1), untrusted.Limit(bytes.NewReader(plain), most), func(string, string) bool { return true }, nil)
 		return err
 	}
 	for _, name := range []string{"a", "b"} {

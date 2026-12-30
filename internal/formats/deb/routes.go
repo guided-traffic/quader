@@ -7,6 +7,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/membertag"
 )
 
 // The names of the routes (R-DEB-003): "deb.<resource>[.<operation>]". The request log and the metrics name the handler of a request
@@ -102,10 +103,10 @@ func matchPool(escaped string) (formats.Params, bool) {
 	return formats.Params{"path": strings.Join(s[1:], "/")}, true
 }
 
-// matchMember matches members/<memberKey>/<path> of a virtual repository.
+// matchMember matches members/<member tag>/<path> of a virtual repository.
 func matchMember(escaped string) (formats.Params, bool) {
 	s, ok := segs(escaped)
-	if !ok || len(s) < 3 || s[0] != dirMembers || !ValidSuite(s[1]) {
+	if !ok || len(s) < 3 || s[0] != dirMembers || !membertag.Valid(s[1]) {
 		return nil, false
 	}
 	return formats.Params{"member": s[1], "path": strings.Join(s[2:], "/")}, true
@@ -220,7 +221,7 @@ func (f *Format) buildRoutes() []formats.Route {
 		route(routePoolDelete, "/pool/{path...}", formats.Delete, del, []formats.Class{local}, matchPool,
 			"pool/h/hello/hello_2.10-3_amd64.deb"),
 		route(routeMemberGet, "/members/{member}/{path...}", formats.Download, read, []formats.Class{virtual}, matchMember,
-			"members/deb-local/pool/h/hello/hello_2.10-3_amd64.deb"),
+			"members/0123456789abcdef/pool/h/hello/hello_2.10-3_amd64.deb"),
 
 		route(routeFlatRelease, "/{dir...}/{file}", formats.Metadata, read, []formats.Class{remote}, matchFlatRelease,
 			"binary/InRelease", "InRelease", "sub/dir/Release.gpg"),

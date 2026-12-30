@@ -47,27 +47,22 @@ func isMemberPackage(p string) bool {
 	return isBinaryPackage(p[strings.LastIndexByte(p, '/')+1:]) && analyzeRemote(p).kind == rkContent
 }
 
-// handleMember is GET members/<memberKey>/<path>: a package file of one member, the one whose paragraph the client read (R-DEB-027). The
+// handleMember is GET members/<member tag>/<path>: a package file of one member, the one whose paragraph the client read (R-DEB-027). The
 // member must be a member of the virtual repository (404 otherwise) and take part for the package: the virtual repository's patterns, pin
 // rules and claims, the caller's read on the member for the coordinate and, for a remote member, the cache-fill check decide as for any
 // request through the repository (R-REPO-019); a file the caller may neither read from a cache nor fill is a 404.
 func (f *Format) handleMember(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	key, p := rq.Params.Get("member"), rq.Params.Get("path")
+	p := rq.Params.Get("path")
 	if rq.Repo.Class != formats.Virtual || !strings.HasPrefix(p, dirPool+"/") && !isMemberPackage(p) {
 		return errNoSuchFile()
 	}
-	members := rq.Repo.Members()
-	at := -1
-	for i := range members {
-		if members[i].Name.Key == key && memberActive(members[i].Disabled, string(members[i].Lifecycle)) {
-			at = i
-			break
-		}
+	mrq, err := formats.MemberByTag(rq, rq.Params.Get("member"))
+	if err != nil {
+		return err
 	}
-	if at < 0 {
+	if mrq == nil {
 		return errNoSuchFile()
 	}
-	member := &members[at]
 	mp := formats.Path{Path: p}
 	info := f.Classify(mp)
 	target := formats.Target{Package: info.Package, Version: info.Version, Path: p, Actions: []formats.Action{formats.ActionRead}}
@@ -81,7 +76,7 @@ func (f *Format) handleMember(ctx context.Context, rq *formats.Request, w http.R
 	var pm *formats.PlannedMember
 	if plan.Admitted {
 		for i := range plan.Members {
-			if plan.Members[i].Member.Name.Key == key {
+			if plan.Members[i].Member.ID == mrq.RepoRef().ID {
 				pm = &plan.Members[i]
 				break
 			}
@@ -90,12 +85,8 @@ func (f *Format) handleMember(ctx context.Context, rq *formats.Request, w http.R
 	if pm == nil {
 		return errNoSuchFile()
 	}
-	mrq, err := rq.Member(member)
-	if err != nil {
-		return err
-	}
 	if !rq.Endpoint.Rules {
-		w.Header().Set(resolvedFromHeader, key)
+		w.Header().Set(resolvedFromHeader, mrq.Repo.Name.Key)
 	}
 	out := immutableWriter{ResponseWriter: w, mediaType: MediaType}
 	if pm.Tier == formats.TierLocal {

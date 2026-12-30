@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
+	"github.com/guided-traffic/quader/internal/formats/membertag"
 )
 
 // TestR_DEB_025_TheCachedOnlyIndexListsOfARemoteMemberOnlyTheFilesItHolds: one pass over the members writes the index every caller reads
@@ -30,18 +31,19 @@ func TestR_DEB_025_TheCachedOnlyIndexListsOfARemoteMemberOnlyTheFilesItHolds(t *
 			return out, nil
 		}
 	}
+	tagMirror := membertag.Of(3)
 	var main, cached Plain
 	seen, cachedSeen := NewSeen(0), NewSeen(0)
 	for _, m := range []struct {
-		key, doc string
+		tag, doc string
 		holds    func([]rows.HeldFile) ([]bool, error)
 	}{
-		{"deb-local", local, nil},
-		{"debian", debian, holding("pool/main/h/held_1.0_amd64.deb")},
-		{"mirror", mirror, holding("pool/main/t/tool_2.0_amd64.deb")},
+		{tagLocal, local, nil},
+		{tagRemote, debian, holding("pool/main/h/held_1.0_amd64.deb")},
+		{tagMirror, mirror, holding("pool/main/t/tool_2.0_amd64.deb")},
 	} {
 		v := &Variant{W: &cached, Seen: cachedSeen, Holds: m.holds}
-		if _, err := MergeMember(context.Background(), &main, seen, m.key, strings.NewReader(m.doc), keepAll, v); err != nil {
+		if _, err := MergeMember(context.Background(), &main, seen, m.tag, strings.NewReader(m.doc), keepAll, v); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -52,10 +54,10 @@ func TestR_DEB_025_TheCachedOnlyIndexListsOfARemoteMemberOnlyTheFilesItHolds(t *
 		}
 		return out
 	}
-	if got, want := sources(main.Bytes()), map[string]string{"app": "deb-local", "held": "debian", "tool": "debian"}; !maps.Equal(got, want) {
+	if got, want := sources(main.Bytes()), map[string]string{"app": tagLocal, "held": tagRemote, "tool": tagRemote}; !maps.Equal(got, want) {
 		t.Errorf("the index every caller reads: %v, want %v", got, want)
 	}
-	if got, want := sources(cached.Bytes()), map[string]string{"app": "deb-local", "held": "debian", "tool": "mirror"}; !maps.Equal(got, want) {
+	if got, want := sources(cached.Bytes()), map[string]string{"app": tagLocal, "held": tagRemote, "tool": tagMirror}; !maps.Equal(got, want) {
 		t.Errorf("the cached-only index: %v, want %v", got, want)
 	}
 }

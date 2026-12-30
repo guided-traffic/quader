@@ -17,7 +17,7 @@ const heldBatch = 500
 // HeldCandidate is a paragraph of a virtual repository's previous index that MergeHeld asks about: a member's package file that no
 // member's current index lists.
 type HeldCandidate struct {
-	// Member is the key of the member whose path the paragraph's Filename names.
+	// Member is the tag of the member whose path the paragraph's Filename names (formats.MemberTag).
 	Member string
 	// File is the member's path of the file and the SHA-256 the paragraph names.
 	File rows.HeldFile

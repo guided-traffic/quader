@@ -10849,3 +10849,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/rpm` | `TestR_EP_018_AMemberPathCarriesTheMembersTagAndNotItsKey`: five requests | under 10 ms | bytes | none measurable |
 
 The area `rpmvirtual` and the end-to-end set `rpm` read the tag where they read the key; no case was added. With 25 formats the same.
+
+## 623. What a member's tag in Debian's member paths adds (SRF-RPMMEMBERPATH-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/deb` | `TestR_EP_018_TheMergedIndexOfAVirtualRepositoryNamesNoMember`: two members with one package each | under 10 ms | bytes | none measurable |
+| Unit, `internal/formats/deb` | `TestR_EP_018_AMemberPathCarriesTheMembersTagAndNotItsKey`: four requests | under 10 ms | bytes | none measurable |
+
+The areas `debvirtual` and `debremote` read the tag where they read the key; no case was added. The end-to-end set `deb` asks for one
+package file by a `HEAD` in place of a search in the index. With 25 formats the same.

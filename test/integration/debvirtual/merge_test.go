@@ -30,23 +30,24 @@ func TestR_DEB_025_TheIndexMergesTheMembersAndIsSignedWithItsOwnKey(t *testing.T
 
 	list := e.packages(rApt, "stable", e.admin)
 	lp, _ := find(list, "local-tool", "1.0-1")
-	if got := lp.Value("Filename"); got != "members/deb-local/pool/l/local-tool/local-tool_1.0-1_amd64.deb" {
+	if got := lp.Value("Filename"); got != e.below(rLocal)+"pool/l/local-tool/local-tool_1.0-1_amd64.deb" {
 		t.Errorf("the local member's Filename = %q", got)
 	}
 	hello, ok := find(list, "quader-hello", "")
 	if !ok {
 		t.Fatalf("the stub's quader-hello is not listed; %d paragraphs", len(list))
 	}
-	if !strings.HasPrefix(hello.Value("Filename"), "members/debian/pool/") || hello.Value("SHA256") == "" {
+	if !strings.HasPrefix(hello.Value("Filename"), e.below(rRemote)+"pool/") || hello.Value("SHA256") == "" {
 		t.Errorf("the remote member's paragraph = %v", hello.Fields)
 	}
 	// Member order: the local member's paragraphs come before the remote's.
 	firstRemote, lastLocal := -1, -1
+	belowLocal, belowRemote := e.below(rLocal), e.below(rRemote)
 	for i, p := range list {
 		switch {
-		case strings.HasPrefix(p.Value("Filename"), "members/deb-local/"):
+		case strings.HasPrefix(p.Value("Filename"), belowLocal):
 			lastLocal = i
-		case strings.HasPrefix(p.Value("Filename"), "members/debian/") && firstRemote < 0:
+		case strings.HasPrefix(p.Value("Filename"), belowRemote) && firstRemote < 0:
 			firstRemote = i
 		}
 	}
@@ -130,7 +131,7 @@ func TestR_DEB_025_ThePackagesOfArchitectureAllOfARemoteMemberAreInEveryArchitec
 			t.Errorf("binary-%s of the virtual repository does not list quader-config (architecture all, in the stub's binary-all only); %d paragraphs", arch, len(list))
 			continue
 		}
-		if cfg.Value("Architecture") != "all" || !strings.HasPrefix(cfg.Value("Filename"), "members/debian/pool/") {
+		if cfg.Value("Architecture") != "all" || !strings.HasPrefix(cfg.Value("Filename"), e.below(rRemote)+"pool/") {
 			t.Errorf("binary-%s: the paragraph of quader-config = %v", arch, cfg.Fields)
 		}
 		n := 0

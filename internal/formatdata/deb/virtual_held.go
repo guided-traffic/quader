@@ -9,6 +9,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats/deb/index"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
+	"github.com/guided-traffic/quader/internal/formats/membertag"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
@@ -20,13 +21,12 @@ import (
 
 // mergeHeld writes, after the members' current paragraphs of one index, the paragraphs of the previous generation's index at path
 // (dists/<suite>/<component>/binary-<arch>/Packages.gz) that a remote member of this build still holds and no member lists now, and adds
-// the files it kept to m.held, by the member's full name. A paragraph names its member by the key of its path members/<key>/, which is
-// one member's (Q-REPO-401). v, the cached-only index of the same merge or nil, takes them too (Q-DEB-148).
+// the files it kept to m.held, by the member's full name. A paragraph names its member by the tag of its path members/<member tag>/. v, the cached-only index of the same merge or nil, takes them too (Q-DEB-148).
 func (m *suiteMerge) mergeHeld(ctx context.Context, path string, w index.ParagraphSink, seen *index.Seen, v *index.Variant) error {
 	remotes := map[string]VirtualMember{}
 	for _, p := range m.parts {
-		if _, taken := remotes[p.m.Key]; p.local == nil && !taken {
-			remotes[p.m.Key] = p.m
+		if p.local == nil {
+			remotes[membertag.Of(p.m.ID)] = p.m
 		}
 	}
 	if len(remotes) == 0 || m.x.Local == nil {
@@ -51,12 +51,12 @@ func (m *suiteMerge) mergeHeld(ctx context.Context, path string, w index.Paragra
 		for i, c := range batch {
 			byMember[c.Member] = append(byMember[c.Member], i)
 		}
-		for key, at := range byMember {
+		for tag, at := range byMember {
 			files := make([]rows.HeldFile, len(at))
 			for j, i := range at {
 				files[j] = batch[i].File
 			}
-			live, err := m.x.Store.HeldLive(ctx, remotes[key].ID, files)
+			live, err := m.x.Store.HeldLive(ctx, remotes[tag].ID, files)
 			if err != nil {
 				return nil, err
 			}
@@ -70,8 +70,8 @@ func (m *suiteMerge) mergeHeld(ctx context.Context, path string, w index.Paragra
 	if err != nil {
 		return err
 	}
-	for key, fs := range got {
-		name := remotes[key].Name
+	for tag, fs := range got {
+		name := remotes[tag].Name
 		m.held[name] = append(m.held[name], fs...)
 	}
 	return nil
@@ -118,7 +118,7 @@ func (m *suiteMerge) mergeRecorded(ctx context.Context, comp, arch string, w ind
 				if err != nil {
 					return err
 				}
-				kept, err := index.MergeRecorded(w, seen, p.m.Key, files, v)
+				kept, err := index.MergeRecorded(w, seen, membertag.Of(p.m.ID), files, v)
 				if err != nil {
 					return err
 				}

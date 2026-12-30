@@ -19,7 +19,7 @@ func TestClassify(t *testing.T) {
 			formats.PathInfo{Kind: formats.Content, Package: "libxml2-utils", Version: "2.9.14+dfsg-1.3"},
 		},
 		{"an architecture-independent file", "pool/main/q/quader-hello/quader-hello_1.0_all.deb", formats.PathInfo{Kind: formats.Content, Package: "quader-hello", Version: "1.0"}},
-		{"a file of a member", "members/deb-local/pool/h/hello/hello_2.10-3_amd64.deb", formats.PathInfo{Kind: formats.Content, Package: "hello", Version: "2.10-3"}},
+		{"a file of a member", "members/0123456789abcdef/pool/h/hello/hello_2.10-3_amd64.deb", formats.PathInfo{Kind: formats.Content, Package: "hello", Version: "2.10-3"}},
 		{"a pool file whose name has not the form gets a routing name", "pool/h/hello/hello-extra.deb", formats.PathInfo{Kind: formats.Content, Unnamed: true}},
 		{"a pool file with one underscore", "pool/h/hello/hello_2.10-3.deb", formats.PathInfo{Kind: formats.Content, Unnamed: true, RoutingName: "hello"}},
 		{"a pool file with an upper-case package keeps a routing name", "pool/h/Hello/Hello_2.10-3_amd64.deb", formats.PathInfo{Kind: formats.Content, Unnamed: true, RoutingName: "Hello"}},

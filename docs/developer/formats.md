@@ -581,7 +581,7 @@ every content case again. A handler that calls `Resolver.Plan` owes one of these
 | The route through the virtual repository | Give the fixture |
 |---|---|
 | is served by a content case or a `Remote` document | nothing |
-| needs another path or another state of the member (apk's index, Terraform's `qdr_member`, Debian's `members/main/…`) | a case in `Planned.Content` |
+| needs another path or another state of the member (apk's index, Terraform's `qdr_member`, Debian's `members/<member tag>/…`) | a case in `Planned.Content` |
 | serves what the virtual repository holds or builds itself (Debian's indexes, RubyGems' and Conda's) | `Planned.Seed`, which prepares the virtual host |
 | cannot be served by the kit | the route and the reason in `Planned.Unserved`; the entry fails once a read serves it |
 

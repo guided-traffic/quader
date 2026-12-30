@@ -10,6 +10,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats/deb/control"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
+	"github.com/guided-traffic/quader/internal/formats/membertag"
 )
 
 // TestR_DEB_025_TheMergeKeepsAHeldParagraphAndDropsOneWhosePoolFileIsGone: after the members' current paragraphs, the previous merged
@@ -17,22 +18,22 @@ import (
 // whose file the member no longer holds, one a member lists again, one of a member the build does not admit and one that names no member
 // path stay out (Q-REPO-494). Data: six paragraphs of a few lines.
 func TestR_DEB_025_TheMergeKeepsAHeldParagraphAndDropsOneWhosePoolFileIsGone(t *testing.T) {
-	held := para("hello", "1.0", "amd64", "members/debian/pool/main/h/hello/hello_1.0_amd64.deb")
+	held := para("hello", "1.0", "amd64", "members/"+tagRemote+"/pool/main/h/hello/hello_1.0_amd64.deb")
 	prev := strings.Join([]string{
 		held,
-		para("hello", "1.1", "amd64", "members/debian/pool/main/h/hello/hello_1.1_amd64.deb"), // the cache lost the file
-		para("hello", "2.0", "amd64", "members/debian/pool/main/h/hello/hello_2.0_amd64.deb"), // the upstream lists it again
-		para("tool", "1.0", "amd64", "members/deb-local/pool/t/tool/tool_1.0_amd64.deb"),      // a local member's: not held
-		para("stray", "1.0", "amd64", "pool/s/stray/stray_1.0_amd64.deb"),                     // no member path
-		para("left", "1.0", "amd64", "members/gone/pool/l/left/left_1.0_amd64.deb"),           // a member that left
+		para("hello", "1.1", "amd64", "members/"+tagRemote+"/pool/main/h/hello/hello_1.1_amd64.deb"), // the cache lost the file
+		para("hello", "2.0", "amd64", "members/"+tagRemote+"/pool/main/h/hello/hello_2.0_amd64.deb"), // the upstream lists it again
+		para("tool", "1.0", "amd64", "members/"+tagLocal+"/pool/t/tool/tool_1.0_amd64.deb"),          // a local member's: not held
+		para("stray", "1.0", "amd64", "pool/s/stray/stray_1.0_amd64.deb"),                            // no member path
+		para("left", "1.0", "amd64", "members/"+membertag.Of(3)+"/pool/l/left/left_1.0_amd64.deb"),   // a member that left
 	}, "\n")
 	seen := NewSeen(0)
 	var out Plain
-	if _, err := MergeMember(context.Background(), &out, seen, "debian", strings.NewReader(para("hello", "2.0", "amd64", "pool/main/h/hello/hello_2.0_amd64.deb")), keepAll, nil); err != nil {
+	if _, err := MergeMember(context.Background(), &out, seen, tagRemote, strings.NewReader(para("hello", "2.0", "amd64", "pool/main/h/hello/hello_2.0_amd64.deb")), keepAll, nil); err != nil {
 		t.Fatal(err)
 	}
 	var asked []string
-	keep := func(member, _, _ string) bool { return member == "debian" }
+	keep := func(member, _, _ string) bool { return member == tagRemote }
 	holds := func(batch []HeldCandidate) ([]bool, error) {
 		live := make([]bool, len(batch))
 		for i, c := range batch {
@@ -48,7 +49,7 @@ func TestR_DEB_025_TheMergeKeepsAHeldParagraphAndDropsOneWhosePoolFileIsGone(t *
 	if want := []string{"pool/main/h/hello/hello_1.0_amd64.deb", "pool/main/h/hello/hello_1.1_amd64.deb"}; strings.Join(asked, " ") != strings.Join(want, " ") {
 		t.Errorf("asked about %v, want %v: a paragraph listed now or of a member not admitted is not asked about", asked, want)
 	}
-	if len(got) != 1 || len(got["debian"]) != 1 || got["debian"][0].Path != "pool/main/h/hello/hello_1.0_amd64.deb" {
+	if len(got) != 1 || len(got[tagRemote]) != 1 || got[tagRemote][0].Path != "pool/main/h/hello/hello_1.0_amd64.deb" {
 		t.Errorf("held files %+v, want hello 1.0 of debian", got)
 	}
 	var versions []string
@@ -91,10 +92,10 @@ func TestR_DEB_025_TheMergeListsARecordedFileNoMemberListsNow(t *testing.T) {
 	}
 	seen := NewSeen(0)
 	var out Plain
-	if _, err := MergeMember(context.Background(), &out, seen, "debian", strings.NewReader(para("hello", "2.0", "amd64", "pool/main/h/hello/hello_2.0_amd64.deb")), keepAll, nil); err != nil {
+	if _, err := MergeMember(context.Background(), &out, seen, tagRemote, strings.NewReader(para("hello", "2.0", "amd64", "pool/main/h/hello/hello_2.0_amd64.deb")), keepAll, nil); err != nil {
 		t.Fatal(err)
 	}
-	kept, err := MergeRecorded(&out, seen, "debian", files, nil)
+	kept, err := MergeRecorded(&out, seen, tagRemote, files, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +107,7 @@ func TestR_DEB_025_TheMergeListsARecordedFileNoMemberListsNow(t *testing.T) {
 		t.Fatalf("merged index lists %d paragraphs, want the current hello 2.0, then the recorded hello 1.0:\n%s", len(ps), out.Bytes())
 	}
 	for field, want := range map[string]string{
-		"Filename": "members/debian/pool/main/h/hello/hello_1.0_amd64.deb", "Size": "42", "MD5sum": md5, "SHA256": sum,
+		"Filename": "members/" + tagRemote + "/pool/main/h/hello/hello_1.0_amd64.deb", "Size": "42", "MD5sum": md5, "SHA256": sum,
 		"Depends": "libc6", "Description": "greets",
 	} {
 		if v := ps[1].Value(field); v != want {

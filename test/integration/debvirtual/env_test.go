@@ -24,6 +24,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	_ "github.com/guided-traffic/quader/internal/formats/all"
 	"github.com/guided-traffic/quader/internal/formats/deb/control"
+	"github.com/guided-traffic/quader/internal/formats/membertag"
 	"github.com/guided-traffic/quader/internal/openpgp"
 	"github.com/guided-traffic/quader/test/debstub"
 	"github.com/guided-traffic/quader/test/debstub/debgen"
@@ -70,6 +71,11 @@ func (e *venv) at(t *testing.T) *venv {
 	c.t = t
 	c.st = e.st.For(t)
 	return &c
+}
+
+// below is the folder of a member's files in the virtual repository (R-DEB-025): members/<member tag>/.
+func (e *venv) below(member string) string {
+	return "members/" + membertag.Of(e.st.Number(`SELECT id FROM repositories WHERE key = $1`, member)) + "/"
 }
 
 type options struct {

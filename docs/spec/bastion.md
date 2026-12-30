@@ -2170,7 +2170,7 @@ token service's `invalid_request` "This token service serves <host>", whose host
 `deb_members_unreadable`; the extension `repositoryClass` of a `405`, which only a write reaches and a Bastion refuses before. A registry
 token a forward relays is R-BAS-115's. An Ansible Galaxy role served through a virtual repository carries the tag of its member,
 never the member's key ([Q-ANS-19](formats/ansible.md#q-ans-19--role-ids-in-a-virtual-repository-name-their-member)). The same tag stands in
-RPM's member paths. Headers other than those R-BAS-099 row 5 allows never reach a caller, so NuGet's `X-NuGet-Warning`, which
+RPM's and Debian's member paths. Headers other than those R-BAS-099 row 5 allows never reach a caller, so NuGet's `X-NuGet-Warning`, which
 repeats the text of rows 1 to 4, is dropped as well.
 
 Acceptance criteria:

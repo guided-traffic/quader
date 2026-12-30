@@ -10,7 +10,7 @@ import (
 
 // The layout of R-DEB-003 and R-DEB-008. A local repository stores a package file at its canonical pool path and generates the
 // files below dists/; a remote stores what its upstream serves at the path the upstream serves it (the repository path equals the
-// path below remote.url); a virtual repository serves its members' files below members/<memberKey>/.
+// path below remote.url); a virtual repository serves its members' files below members/<member tag>/ (formats.MemberTag).
 const (
 	dirDists   = "dists"
 	dirPool    = "pool"
@@ -151,7 +151,7 @@ func reservedFirst(seg string) bool {
 // never by stored state (R-ARCH-008): a .deb in a flat directory is a package file, an index name in a flat directory an index
 // file.
 //
-// A path below pool/ or members/<memberKey>/ whose file name has the form <package>_<version>_<arch>.<ext> belongs to the package
+// A path below pool/ or members/<member tag>/ whose file name has the form <package>_<version>_<arch>.<ext> belongs to the package
 // and the version of its name (the version without its epoch, which file names omit). A path of that kind whose name does not have
 // the form has no package and gets the part of its file name before the first '_' as its routing name, so that patterns and claims
 // still protect it; a binary package's is marked, so that a remote's rules decide it by the package its index lists (R-DEB-036). Every

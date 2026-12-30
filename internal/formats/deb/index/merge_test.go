@@ -16,6 +16,7 @@ import (
 	"github.com/ulikunitz/xz"
 
 	"github.com/guided-traffic/quader/internal/formats/deb/control"
+	"github.com/guided-traffic/quader/internal/formats/membertag"
 )
 
 func para(pkg, ver, arch, filename string) string {
@@ -24,6 +25,9 @@ func para(pkg, ver, arch, filename string) string {
 
 func keepAll(string, string) bool { return true }
 
+// The members of the tests, by the tags of two row IDs (formats.MemberTag).
+var tagLocal, tagRemote = membertag.Of(1), membertag.Of(2)
+
 // R-DEB-025, Q-DEB-38: the first member in the order keeps a package, version and architecture; a later member's paragraph for it is left
 // out; the Filename of a kept paragraph is the member path and every other field stays as it was.
 func TestMergeMemberTheFirstMemberKeepsAVersionAndFilenamesAreMemberPaths(t *testing.T) {
@@ -31,11 +35,11 @@ func TestMergeMemberTheFirstMemberKeepsAVersionAndFilenamesAreMemberPaths(t *tes
 	var out Plain
 	first := para("hello", "1.0", "amd64", "pool/h/hello/hello_1.0_amd64.deb") + "\n" + para("hello", "2.0", "amd64", "pool/h/hello/hello_2.0_amd64.deb")
 	second := para("hello", "2.0", "amd64", "pool/main/h/hello/other.deb") + "\n" + para("hello", "3.0", "amd64", "pool/main/h/hello/hello_3.0_amd64.deb")
-	r1, err := MergeMember(context.Background(), &out, seen, "local", strings.NewReader(first), keepAll, nil)
+	r1, err := MergeMember(context.Background(), &out, seen, tagLocal, strings.NewReader(first), keepAll, nil)
 	if err != nil || r1.Kept != 2 {
 		t.Fatalf("first: %+v %v", r1, err)
 	}
-	r2, err := MergeMember(context.Background(), &out, seen, "remote", strings.NewReader(second), keepAll, nil)
+	r2, err := MergeMember(context.Background(), &out, seen, tagRemote, strings.NewReader(second), keepAll, nil)
 	if err != nil || r2.Kept != 1 || r2.Others != 1 {
 		t.Fatalf("second: %+v %v", r2, err)
 	}
@@ -55,9 +59,9 @@ func TestMergeMemberTheFirstMemberKeepsAVersionAndFilenamesAreMemberPaths(t *tes
 		}
 	}
 	want := map[string]string{
-		"1.0": "members/local/pool/h/hello/hello_1.0_amd64.deb",
-		"2.0": "members/local/pool/h/hello/hello_2.0_amd64.deb",
-		"3.0": "members/remote/pool/main/h/hello/hello_3.0_amd64.deb",
+		"1.0": "members/" + tagLocal + "/pool/h/hello/hello_1.0_amd64.deb",
+		"2.0": "members/" + tagLocal + "/pool/h/hello/hello_2.0_amd64.deb",
+		"3.0": "members/" + tagRemote + "/pool/main/h/hello/hello_3.0_amd64.deb",
 	}
 	for v, f := range want {
 		if got[v] != f {
@@ -83,7 +87,7 @@ func TestMergeMemberSkipsWhatDoesNotValidateAndWhatIsNotKept(t *testing.T) {
 		para("other", "1.0", "amd64", "pool/o/other/other_1.0_amd64.deb"),
 	}, "\n")
 	var out Plain
-	res, err := MergeMember(context.Background(), &out, NewSeen(0), "m", strings.NewReader(doc), func(n, _ string) bool { return n != "other" }, nil)
+	res, err := MergeMember(context.Background(), &out, NewSeen(0), tagLocal, strings.NewReader(doc), func(n, _ string) bool { return n != "other" }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +106,7 @@ func TestMergeMemberIsBoundedByTheSeenSet(t *testing.T) {
 		doc.WriteString(para(fmt.Sprintf("pkg%d", i), "1.0", "amd64", fmt.Sprintf("pool/p/pkg%d.deb", i)))
 	}
 	var out Plain
-	_, err := MergeMember(context.Background(), &out, NewSeen(3), "m", strings.NewReader(doc.String()), keepAll, nil)
+	_, err := MergeMember(context.Background(), &out, NewSeen(3), tagLocal, strings.NewReader(doc.String()), keepAll, nil)
 	if !errors.Is(err, ErrTooMany) {
 		t.Fatalf("err = %v, want ErrTooMany", err)
 	}
@@ -118,7 +122,7 @@ func TestR_DEB_011_ThePackagesWriterStreamsTheVariants(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := MergeMember(context.Background(), w, NewSeen(0), "m", strings.NewReader(doc), keepAll, nil); err != nil {
+		if _, err := MergeMember(context.Background(), w, NewSeen(0), tagLocal, strings.NewReader(doc), keepAll, nil); err != nil {
 			t.Fatal(err)
 		}
 		listed, err := w.Close("main/binary-amd64/Packages")
@@ -129,7 +133,7 @@ func TestR_DEB_011_ThePackagesWriterStreamsTheVariants(t *testing.T) {
 	}
 	listed, gz, x := write()
 	var want Plain
-	if _, err := MergeMember(context.Background(), &want, NewSeen(0), "m", strings.NewReader(doc), keepAll, nil); err != nil {
+	if _, err := MergeMember(context.Background(), &want, NewSeen(0), tagLocal, strings.NewReader(doc), keepAll, nil); err != nil {
 		t.Fatal(err)
 	}
 	zr, err := gzip.NewReader(bytes.NewReader(gz))
@@ -182,14 +186,14 @@ func FuzzMergeMember(f *testing.F) {
 	f.Add("Package: x\n\n\n\nVersion")
 	f.Fuzz(func(t *testing.T, doc string) {
 		var out Plain
-		_, _ = MergeMember(context.Background(), &out, NewSeen(100), "m", strings.NewReader(doc), keepAll, nil)
+		_, _ = MergeMember(context.Background(), &out, NewSeen(100), tagLocal, strings.NewReader(doc), keepAll, nil)
 		rd := control.NewReader(bytes.NewReader(out.Bytes()), false)
 		for {
 			p, err := rd.Next()
 			if err != nil {
 				return
 			}
-			if !strings.HasPrefix(p.Value("Filename"), "members/m/") {
+			if !strings.HasPrefix(p.Value("Filename"), "members/"+tagLocal+"/") {
 				t.Fatalf("a merged Filename leaves the member path: %q", p.Value("Filename"))
 			}
 		}
