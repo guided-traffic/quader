@@ -33,6 +33,11 @@ URL with a password in a label). This page says how that content is read, who se
 | The description, the licence and the links of the annotations; the layers (digest, media type, size) | the manifests, which every reader of the tag reads | whoever may read the version (R-API-029), in its page; the description also in the package list |
 | The configuration (`metadata.configs`: environment, labels, history, entrypoint, command, ports, user, …) and the facts of the labels (`metadata.labeled`) | the config blobs | only a caller who may read every config blob it was read from: the read scope's decision of a `GET` of `<name>/_blobs/<digest>` (`authz.PathReader.MayReadPath`), the same decision the registry makes when it serves the blob (Q-OCI-273); and only while a download of each would be served to that caller now (below) |
 
+- **A reader of metadata** (`content:metadata-read` alone, Q-AUTHZ-172) reads a tag's manifest, as the page shows it, and no blob; at
+  the main installation its reads count as no download and start none
+  ([Q-AUTHZ-42960](../spec/authorization.md#q-authz-42960--a-download-is-counted-for-a-caller-who-may-download-the-item)); what a
+  Bastion reports of such a read is
+  [H-5267](bastion.md#h-5267--a-bastion-reports-a-read-of-metadata-alone-that-it-answers-from-a-counted-entry-as-a-download).
 - **Held by the gates of a download.** A caller who may read the blob still sees no configuration while a download of it would not be
   served to that caller now: the malware gate (R-MAL-013), the vulnerability block (R-VULN-015), a remote's delivery rules (R-CUR-003)
   or the signature gate (R-SIG-061) refuses it, or a check it would wait for is still running. The question is asked of the serve point

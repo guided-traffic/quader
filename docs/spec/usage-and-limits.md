@@ -417,7 +417,8 @@ Priority: **MVP** · Covers: BEYOND-030
 - A download is a served path that its format classifies as content, on a route of any kind, unless the route declares that it serves it as
   a document ([Q-ARCH-140610](architecture.md#q-arch-140610--at-the-serve-point-a-download-is-what-is-served)). So a Maven
   snapshot's file asked by its base-version name is a transfer, and a database of ClamAV is a document. Unit
-  `TestR_MAL_013_AStoredFileIsADownloadWhateverItsRoute`.
+  `TestR_MAL_013_AStoredFileIsADownloadWhateverItsRoute`. The manifest of a tag is counted as its version's fetch
+  ([formats/oci.md](formats/oci.md) Q-OCI-222) and is no transfer here, since its path is a document's.
 - What a route's kind is, each format declares already; R-LIM-036 makes it the declaration of this page and holds it in a test.
 
 ### R-LIM-008 · A refused request

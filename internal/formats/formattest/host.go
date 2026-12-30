@@ -92,6 +92,7 @@ type HostOptions struct {
 	// RefuseArtifacts refuses every read the Host decides as one of an artifact, as the decision point does for a caller who reads
 	// metadata alone (authorization.md R-AUTHZ-010, content:metadata-read): the kind of a decision is formats.DecisionKind's, as the
 	// production host asks it (architecture.md Q-ARCH-140600). A listing (PathsAllowed) keeps its route's kind.
+	// A download recorded on a route that is no Download is not counted for this caller (authorization.md Q-AUTHZ-42960).
 	RefuseArtifacts bool
 	// Reader is the request's caller as its read scope sees it, for a test of what a format makes for a caller whose read depends on the
 	// package; nil leaves the scope to Allow and the endpoint, and it states no read set.

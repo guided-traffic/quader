@@ -1661,7 +1661,8 @@ request. Do not note a lookup whose empty result is not an answer (an optional r
 - **Counted.** `Absence` also records `NoteCounted`; `marking` sets `Counted` on a `200` when it was noted. The note is made by
   `bastionmain.CountingWriter`, which a serve that counts wraps around its writer: it notes when the status line of a `GET` answered `200`, or `206`
   from byte 0, goes out, before the marking below reads it, and returns the writer unwrapped for every other request (Q-BAS-186). Adding a serve
-  that counts a download (a call of `items.Store.Served`): answer it through `bastionmain.CountingWriter(r, w)`. `ItemStore.RecordDownload`
+  that counts a download (a call of `items.Store.Served`): answer it through `bastionmain.CountingWriter(r, w)`, on a route that can
+  answer a document only where `Host.countsDownload` holds (Q-AUTHZ-42960). `ItemStore.RecordDownload`
   notes as well, so a format that writes an answer itself records the download before its status line (OCI's remote tag does), or the
   answer is not marked and a Bastion does not report its hits.
 

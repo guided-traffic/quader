@@ -6301,8 +6301,8 @@ probe's answer is the one it would have been ([Q-REPO-362](#q-repo-362--the-deci
    `Cache-Control: only-if-cached`).
 2. No global claim refuses the name at the remote (R-REPO-023), as `Host.Authorize` decides a client's read of it. A remote has no
    patterns, and a probe answered with success was delivered by the delivery rules ([remote-curation.md](remote-curation.md) R-CUR-002, R-CUR-003).
-3. The probe's caller may fill the repository (R-AUTHZ-008, asked as a question and audited nowhere): a caller who may read but not
-   populate starts nothing.
+3. The probe's caller may fill the repository (R-AUTHZ-008, asked on the probe's first file, as a read of that file; a question, audited
+   nowhere): a caller who may read but not populate, or who may not download the file, starts nothing.
 4. The content is not stored already: a probe whose files are stored, and whose stored manifests name nothing that is not, starts
    nothing ([Q-REPO-364](#q-repo-364--stored-already-is-read-from-the-files-the-answer-names), [Q-REPO-501](#q-repo-501--stored-already-counts-what-the-stored-manifests-name)).
 5. No row of the version waits or runs in the repository's download queue, and the queue has fewer waiting rows than

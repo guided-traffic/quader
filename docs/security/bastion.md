@@ -1834,3 +1834,16 @@ Stage: the signs of R-BAS-9350. Subject: the network the Bastion stands in, and 
 The main installation sees the calls it gets itself. What it does not reach: the main installation's own content beyond the rights above. What
 holds: the network policy of the Bastion's chart, the monitoring of its cluster. What would close it: nothing at the main installation. What
 makes it real: a compromise of the Bastion's pod.
+
+### H-5267 · A Bastion reports a read of metadata alone that it answers from a counted entry as a download
+
+Stage: the documents a Bastion keeps (R-BAS-023) and the downloads it reports (R-BAS-059). Subject: the download statistics, the
+last download and the event `artifact.downloaded` of the main installation, not who reads. A caller who reads metadata alone is
+asked of the main installation at every read. Where the main installation answers the Bastion's own condition with `304`, the
+Bastion answers with the shared entry's bytes, and an entry whose fill was counted reports that answer as a download; the three then
+name a caller who may not download. Live with a Bastion in front, for a document that counts as a download, the manifest of an
+image's or a model's tag. No byte beyond the document that caller may read is served. What holds: the main installation counts none
+of its own answers to such a caller
+([Q-AUTHZ-42960](../spec/authorization.md#q-authz-42960--a-download-is-counted-for-a-caller-who-may-download-the-item)). What would
+close it: the Bastion reports a download only where the main installation counts one for that caller. What makes it real: an entry
+filled by a caller who may pull, and a token that holds `content:metadata-read` alone.

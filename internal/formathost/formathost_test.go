@@ -123,6 +123,22 @@ type fakeDecider struct {
 	// read is the last read that was decided.
 	read     authz.Coordinate
 	recorded []authz.Coordinate
+	// noArtifacts refuses every read asked as an artifact, as the decision point does for a caller who reads metadata alone.
+	noArtifacts bool
+	// asked are the coordinates of the listing questions, one per path.
+	asked []authz.Coordinate
+}
+
+func (d *fakeDecider) PathsAllowedOn(_ context.Context, _ *authz.Index, _ authz.Subject, base authz.Coordinate, a authz.Action, paths []string, classify authz.Classifier) ([]bool, error) {
+	out := make([]bool, len(paths))
+	for i, p := range paths {
+		c := base
+		c.Path, c.Actions = p, []authz.Action{a}
+		c.Package, c.Version = classify(p)
+		d.asked = append(d.asked, c)
+		out[i] = !d.noArtifacts || c.Kind != authz.KindArtifact
+	}
+	return out, nil
 }
 
 func (d *fakeDecider) Begin(context.Context, authz.Subject, ...qname.Repo) (*authz.Index, error) {

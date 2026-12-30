@@ -2344,7 +2344,8 @@ format ([Q-API-340](#q-api-340--the-format-contract-declares-what-a-fetch-of-a-v
 
 - A download is what [storage.md](storage.md) R-STOR-015 counts: Quader answers the whole body with `200`, or `206` for a range from
   byte 0; a `HEAD`, a `304`, a later range and a request with `?stats=false` are none. It is counted on the item that answered, in
-  the repository that holds it; through a virtual repository on the item of the serving member. The image scanning's pull with a scan
+  the repository that holds it; through a virtual repository on the item of the serving member. A download is counted for a caller who
+  may download the item ([Q-AUTHZ-42960](authorization.md#q-authz-42960--a-download-is-counted-for-a-caller-who-may-download-the-item)). The image scanning's pull with a scan
   token is none: it moves neither **Downloads** nor **Last download** of a version, and lists no tag of a remote
   ([formats/oci.md](formats/oci.md) R-OCI-037).
 - An artifact a remote passes through ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-044) has no item, so it is

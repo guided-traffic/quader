@@ -273,7 +273,8 @@ of its manifest under `<name>/_manifests/<digest>` (a pull by digest). A remote 
 entry and `recordTagFetch` counts the `GET` (not a `HEAD`, not a `304`) on the manifest item the fill entered beside it, through
 `ItemStore.RecordDownload`, before `writeStoredDocument` writes the `200`, so that the host's note of the count reaches the marking of a
 Bastion's forward ([bastion.md](../spec/bastion.md) R-BAS-059, Q-BAS-186). `oci_remote_tags` (migration 00079) lists a remote tag once
-that item has a download, or the repository is a mirror.
+that item has a download, or the repository is a mirror. The host counts neither for a caller who reads metadata alone (`Host.countsDownload`,
+Q-AUTHZ-42960).
 
 ## Upload sessions (R-STOR-011)
 

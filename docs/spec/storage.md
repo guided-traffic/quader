@@ -2657,6 +2657,8 @@ Priority: **P1** · Covers: ART-029
   at byte 0, or issues a presigned redirect; `HEAD`, `304`, sidecars and requests with
   `?stats=false` do not count, nor do a range that starts later and a body the client cuts
   ([H-5064](../security/audit.md#h-5064--a-download-that-leaves-out-the-first-byte-or-is-cut-writes-no-download-event)).
+- A download is counted for a caller who may download the item: a document served to a caller who reads metadata alone counts nothing
+  ([Q-AUTHZ-42960](authorization.md#q-authz-42960--a-download-is-counted-for-a-caller-who-may-download-the-item)).
 - A request of the system subject `system:vuln-scanner-trivy` (a scan token on the scan listener, [formats/oci.md](formats/oci.md) R-OCI-037)
   counts no download and moves no `last_download_at`: the image scanning reads the image for the installation's findings and delivers
   nothing to a consumer ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-042). Neither do the worker's reads of the image

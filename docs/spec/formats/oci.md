@@ -515,6 +515,8 @@ Priority: **P1** · Covers: PKG-DOCKER-017, PKG-OCI-007
   `HEAD` of a manifest by tag and by digest, in every class, where the image block of the vulnerability scanning is asked: a manifest that
   is no attachment passes on its own verified signature or on that of an index of the name that lists it, and is refused `403 DENIED` with
   the gate's text otherwise, or answered `503 UNAVAILABLE` with `Retry-After` while its signatures are being checked. Blobs are not judged.
+- A reader of metadata (`content:metadata-read` alone) reads a manifest by its tag, never by its digest, and that read is no pull
+  (Q-OCI-222; kit `TestR_OCI_009_AReaderOfMetadataReadsAManifestByItsTagAndPullsNothing`).
 
 Acceptance criteria:
 
@@ -3691,6 +3693,10 @@ metadata entry and was counted nowhere, while a `HEAD` stored the entry and list
 `<name>/_manifests/<digest>` has a download, or whose repository has a mirror state. **Applied in the spec:** R-OCI-036, R-API-079, R-API-081.
 Code: `recordTagFetch` in [remote_handlers.go](../../../internal/formats/oci/remote_handlers.go), the migration, `package_view.sql`. Tests:
 `TestR_API_079_AGetOfARemoteTagIsADownloadOfItsManifest`, `TestR_API_081_ARemoteListsATagOnceAClientFetchedItAndEveryCellIsTrue`.
+
+**Amended 2026-12-30:** A pull is a read by a caller who may download the image. A read of a tag's manifest by a caller who is refused
+its content (`content:metadata-read` alone, Q-AUTHZ-172) is the read of a document: at the main installation it counts no download,
+lists no tag and starts no background download ([Q-AUTHZ-42960](../authorization.md#q-authz-42960--a-download-is-counted-for-a-caller-who-may-download-the-item)).
 
 ### Q-OCI-223 · The platforms of an index are one list per remote repository, linux/amd64 and linux/arm64 by default
 

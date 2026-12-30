@@ -6,7 +6,7 @@ Decide who reads, publishes and administers: project roles and permission polici
 
 ## The model
 
-- **Deny by default.** A fresh installation has no project or policy; everything is **Private**, read only by an administrator.
+- **Deny by default.** A fresh installation has no project or policy; everything is **Private**, read only by administrators.
 - **Allow only.** Roles, policies and visibility levels only add rights. Only a policy's own exclude pattern, a token's scope and an
   endpoint's exposure rules narrow them.
 - **No action implies another.** `deploy` does not include `read`.
@@ -52,7 +52,7 @@ Replicas apply a change within about a second; one stale past `authz.cache.max_s
 | Principal | Reference | Who |
 |---|---|---|
 | User | `user:alice` | A person, or the local administrator |
-| Group | `group:web-devs` | Every member at the moment of the request |
+| Group | `group:web-devs` | Its members at the request |
 | Service account | `sa:partner`, `sa:web/partner` | The account and its tokens; the second belongs to project `web` |
 | CI mapping | `ci:gitlab-main/release`, `ci:gitlab-main/web/release` | The CI tokens the mapping contributed to ([CI pipelines](../use/ci-pipelines.md)) |
 
@@ -104,13 +104,13 @@ A project has one level; a repository one for its **artifacts** and one for its 
 | Level | Reads besides members and the principals a policy names |
 |---|---|
 | **Private** | Nobody |
-| **Internal** | Every signed-in person and every token, but external users and the jobs of a public CI |
+| **Internal** | Every signed-in person and every token, but external users and a public CI's jobs |
 | **Public** | Every request, also without a credential, where the endpoint admits that |
 
 - Never more open than the container: artifacts than the project, the wiki than the artifacts.
 - An administrator sets a project's level; its Owner or a holder of `repositories:write-config` a repository's. A level never
   allows a write.
-- The project list and a project's **Settings** show its level as an icon.
+- The project list and **Settings** show the level as an icon.
 - **Public** needs `auth.anonymous: true` on the default endpoint (else `409 public_not_allowed`, and default **Public** means internal).
 - Anyone may fill a public remote's cache; `cacheFillAction: deploy` closes that.
 - External users: [Sign-in and identities](sign-in-and-identity.md#internal-and-external-users).
@@ -134,7 +134,7 @@ Fixed roles, bound to users, groups and service accounts of no project on **Admi
 |---|---|
 | `admin` | Every capability, also `content:bypass` (every repository action) and `projects:write` |
 | `security-admin` | Changes identities, policies, CI issuers and mappings, endpoints, security settings; reads and revokes tokens; reads roles, configuration, projects, settings, audit log, download limits, usage; triage |
-| `auditor` | Reads everything not secret, also every repository's metadata (`content:metadata-read`), the audit log, limits and usage; triage; downloads and changes nothing |
+| `auditor` | Reads everything not secret, also every repository's metadata (`content:metadata-read`), the audit log, limits and usage; triage; downloads and changes nothing: a tag's manifest it reads is no download |
 | `repository-admin` | Every repository's configuration of every project, also move; projects and endpoints: read |
 | `webhook-admin` | Reserved |
 

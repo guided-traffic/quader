@@ -158,6 +158,9 @@ Below `<root>` (relative paths, `<ref>` a tag or a digest):
 | `PATCH` | `<name>/blobs/uploads/<session>` | `Upload` | `deploy` | local, virtual |
 | `PUT` | `<name>/blobs/uploads/<session>?digest=<d>` | `Upload` | `deploy` | local, virtual |
 
+- A pull is a read by a caller who may download the model. A read of a tag's manifest by a caller who is refused its content
+  (`content:metadata-read` alone) is the read of a document: at the main installation it counts no download, lists no tag and
+  starts no background download ([Q-AUTHZ-42960](../authorization.md#q-authz-42960--a-download-is-counted-for-a-caller-who-may-download-the-item); kit `TestR_OLL_003_AReaderOfMetadataReadsAManifestByItsTagAndPullsNothing`).
 - There is no tags list, no catalog, no referrers and no `DELETE`: Ollama sends none of them, and `registry.ollama.ai` answers none
   [V-live]. Every other path below `<root>` answers 404 `NAME_UNKNOWN`. `/v2/`, `/v2/_catalog` and `/v2/_token` on a bound host stay the
   core's (R-OCI-003, [R-EP-022](../endpoints.md#r-ep-022--the-v2-of-a-host-bound-to-a-repository-of-a-format-that-declares-it)).
@@ -726,7 +729,8 @@ tags only a lookup lists …".
   reason (`refused` of the API) and offers no download; a download of it fails with the reason
   ([Q-OLL-72](#q-oll-72--a-manifest-the-reader-refuses-is-said-not-hidden)).
 - **Probes** (R-REPO-065): `GET` and `HEAD` of a manifest by tag, each a version's probe; the background download fills the tag's blobs
-  and, for a list, every child and its blobs, so a second pull under the malware switch finds them checked (R-MAL-017's reasoning).
+  and, for a list, every child and its blobs, so a second pull under the malware switch finds them checked (R-MAL-017's reasoning). A read of a
+  tag's manifest by a caller who is refused its content is no probe, no pull and lists no tag (R-OLL-003).
 - **One download** is one tag pulled with its blobs (`DownloadUnitImage`, R-OPS-049); the data port resolves a blob's digest to the
   tags whose manifests name it, as the OCI data port's `DownloadVersions` does.
 - **Version canon:** a tag in lower case.

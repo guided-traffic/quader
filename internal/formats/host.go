@@ -380,7 +380,8 @@ type ItemStore interface {
 	// RecordDownload counts a download of an item that the format answered with the same bytes from a stored document of its
 	// own, not through Serve: a remote OCI tag's manifest, answered from its metadata entry, is a download of the item that holds
 	// the manifest under its digest (R-STOR-015, R-API-079). The caller has written the whole body with 200; a HEAD, a 304 and a
-	// range are not counted. It never blocks and never fails the request.
+	// range are not counted, nor is the read of a caller who may not download the item (authorization.md Q-AUTHZ-42960). It never blocks
+	// and never fails the request.
 	RecordDownload(ctx context.Context, rq *Request, it Item)
 }
 

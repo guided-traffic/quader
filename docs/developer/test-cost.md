@@ -10498,3 +10498,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formathost` | three route kinds by a stored file and a document, with the hour free and used up; a remote's miss in three cases | under 0.01 s | an item of a few bytes in memory | none measurable |
 
 No integration case, no client and no end-to-end case. The host notes the download once for every format, so a further format adds nothing.
+
+## 593. What counting a download by the caller's right adds (SRF-TAGMANIFESTREAD-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formathost` | four route kinds, served or recorded by the format, by a caller with read and one who reads metadata alone; a probe's populate | under 0.01 s | an item of a few bytes in memory | none measurable |
+| Kit, `internal/formats/oci` and `internal/formats/ollama` | `GET` and `HEAD` of a tag's manifest by a reader of metadata, local and remote, and the manifest by digest | under 0.01 s each | manifests of under 1 KiB | under 0.2 s |
+
+No integration case, no client and no end-to-end case. The host decides the count once for every format, so a further format adds nothing.

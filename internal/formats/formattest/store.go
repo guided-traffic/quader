@@ -1026,7 +1026,12 @@ func etagListed(header, etag string) bool {
 	return false
 }
 
-func (s itemStore) RecordDownload(_ context.Context, _ *formats.Request, it formats.Item) {
+// RecordDownload records the download, but not of a caller refused artifacts on a route that is no Download, as the production host counts
+// one only for a caller who may download (R-STOR-015).
+func (s itemStore) RecordDownload(_ context.Context, rq *formats.Request, it formats.Item) {
+	if s.h.opts.RefuseArtifacts && rq != nil && rq.Route != nil && rq.Route.Kind != formats.Download {
+		return
+	}
 	s.h.mu.Lock()
 	defer s.h.mu.Unlock()
 	s.h.recorded = append(s.h.recorded, it.Ref.Path)

@@ -71,6 +71,8 @@ type linkServe struct {
 	ctx    func(context.Context) context.Context
 	used   bool           // the caller's cachedBytesPerHour is used up before the download
 	format formats.Format // the format "probe" is registered as; nil leaves it unregistered
+	decide *fakeDecider   // nil: every read is allowed
+	record bool           // the format answers and records the download itself (RecordDownload) instead of serving the item
 }
 
 var (
@@ -120,7 +122,10 @@ func newLinkServe(t *testing.T) *linkServe {
 func (c *linkServe) serve() *httptest.ResponseRecorder {
 	c.t.Helper()
 	pk := mustPackages(c.t)
-	o := Options{Runner: nopRunner{}, Decider: &fakeDecider{}, Items: c.items, Packages: pk, Repos: c.repos, Links: c.links, Malware: c.malw}
+	if c.decide == nil {
+		c.decide = &fakeDecider{}
+	}
+	o := Options{Runner: nopRunner{}, Decider: c.decide, Items: c.items, Packages: pk, Repos: c.repos, Links: c.links, Malware: c.malw}
 	if c.format != nil {
 		o.Formats = func(string) (formats.Format, bool) { return c.format, true }
 	}
@@ -166,6 +171,10 @@ func (c *linkServe) serve() *httptest.ResponseRecorder {
 	}
 	it := formats.Item{Ref: formats.ItemRef{ID: c.row.ID, Repo: formats.RepoRef{ID: 3, Name: linkHolder, Class: formats.Local, Format: "probe"}, Path: c.row.Path}, Handle: handle{it: c.row}}
 	rec := httptest.NewRecorder()
+	if c.record {
+		h.Items().RecordDownload(ctx, rq, it)
+		return rec
+	}
 	if err := h.Items().Serve(ctx, rq, rec, it, formats.ServeStored); err != nil {
 		e, _ := errs.As(err)
 		rec.Code = e.Status()

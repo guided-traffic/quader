@@ -625,30 +625,31 @@ func (s itemStore) Serve(ctx context.Context, rq *formats.Request, w http.Respon
 	// An object that cannot be opened is returned unwritten: the format's dispatcher answers it, and the remote engine
 	// first fills the item of a remote repository again when its object is missing (R-STOR-027). Through a Bastion the
 	// status line of an answer this serve counts carries Quader-Bastion-Counted (R-BAS-059, Q-BAS-186).
-	o := edge.ServeOptions{
-		Admit:  admit,
-		Buffer: s.h.o.DownloadBuffer,
-		Served: func() {
+	o := edge.ServeOptions{Admit: admit, Buffer: s.h.o.DownloadBuffer}
+	if s.h.countsDownload(ctx, rq, row.Path) {
+		w = bastionmain.CountingWriter(rq.Request, w)
+		o.Served = func() {
 			s.h.o.Items.Served(ctx, items.ServedEvent{
 				Item: row, Actor: edge.ActorFrom(caller.PrincipalFrom(ctx)), Source: caller.SourceFrom(ctx),
 				Endpoint: rq.Subject.Endpoint, CountStats: true, Unit: s.h.downloadUnit(rq, row.Path),
 			})
-		},
+		}
 	}
 	// A download whose conditions hold may be answered with a signed link of the object store instead (R-STOR-070), and a Bastion's
 	// forward that offered one with a handover per blob (R-STOR-095); a Bastion's request never gets a link.
 	s.linkOptions(ctx, rq, it, row, decided, &o)
 	s.handoverOptions(ctx, rq, row, decided, &o)
-	return edge.ServeItem(bastionmain.CountingWriter(rq.Request, w), rq.Request, row,
+	return edge.ServeItem(w, rq.Request, row,
 		func(rng *items.Range) (io.ReadCloser, error) { return s.h.o.Items.Open(ctx, row, rng) }, o)
 }
 
 // RecordDownload implements [formats.ItemStore]: the download statistics, the repository's activity and the audit event of a
-// download the format answers itself (R-STOR-015, R-API-079). An item that cannot be read is not counted. Through a Bastion the
+// download the format answers itself (R-STOR-015, R-API-079). An item that cannot be read is not counted, nor is the read of a caller who
+// may not download it (countsDownload). Through a Bastion the
 // count is noted for the marking (R-BAS-059, Q-BAS-186), which reaches the answer when the format records the download before its
 // status line, as OCI's remote tag does.
 func (s itemStore) RecordDownload(ctx context.Context, rq *formats.Request, it formats.Item) {
-	if systemRead(rq) {
+	if systemRead(rq) || !s.h.countsDownload(ctx, rq, it.Ref.Path) {
 		return // the image scanning's pull counts no download (system_read.go)
 	}
 	row, err := s.row(ctx, it)

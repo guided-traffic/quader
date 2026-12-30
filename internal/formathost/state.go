@@ -29,8 +29,9 @@ type requestState struct {
 
 	mu      sync.Mutex
 	allowed []allowedWrite
-	// reads are the artifact reads the request was allowed on a route that is no Download: what it may be handed (handsOut).
-	reads  []contentRead
+	// reads are the reads the request was allowed on a route that is no Download: what it may be handed (handsOut), and what a download it
+	// is answered is counted by (countsDownload).
+	reads  []authz.Coordinate
 	spools []*spooled
 	// read is the first read the request was allowed that names a version: the version a download names where its item's path names
 	// none (the tag a remote's manifest was fetched by, which is counted on the manifest's digest; R-OPS-054).
@@ -108,12 +109,6 @@ func (st *requestState) readVersion() string {
 	return st.read.version
 }
 
-// contentRead is an allowed read that was asked as an artifact.
-type contentRead struct {
-	repo      qname.Repo
-	path, pkg string
-}
-
 type allowedWrite struct {
 	c authz.Coordinate
 	d authz.Decision
@@ -155,17 +150,33 @@ func stateIn(ctx context.Context) *requestState {
 	return st
 }
 
-// allowRead remembers an allowed read of a request that must have asked for the content it is handed (handsOut).
+// allowRead remembers an allowed read of a request on a route that is no Download (requestState.reads).
 func (st *requestState) allowRead(c authz.Coordinate) {
-	if c.Kind != authz.KindArtifact || st.route == nil || st.route.Kind == formats.Download {
+	if st.route == nil || st.route.Kind == formats.Download {
 		return
 	}
-	r := contentRead{repo: c.Repository, path: c.Path, pkg: c.Package}
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	if !slices.Contains(st.reads, r) {
-		st.reads = append(st.reads, r)
+	if n := len(st.reads); n > 0 && sameCoordinate(st.reads[n-1], c) && st.reads[n-1].Kind == c.Kind && st.reads[n-1].Part == c.Part {
+		return
 	}
+	st.reads = append(st.reads, c)
+}
+
+// readOf is the read the request was allowed that answers for the item at path: the last one of the path, else the last one of all (the
+// tag a remote's manifest was asked by, which is counted on the manifest's digest). ok is false for a request that was allowed none.
+func (st *requestState) readOf(path string) (c authz.Coordinate, ok bool) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	for _, r := range slices.Backward(st.reads) {
+		if r.Path == path {
+			return r, true
+		}
+	}
+	if n := len(st.reads); n > 0 {
+		return st.reads[n-1], true
+	}
+	return authz.Coordinate{}, false
 }
 
 // handsOut holds what a request is handed to its decisions (Q-ARCH-149870), as decided holds a commit: the content at path of the
@@ -180,12 +191,31 @@ func (st *requestState) handsOut(holder qname.Repo, path string, classify func(f
 	pkg := classify(formats.Path{Path: path}).Package
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	if slices.ContainsFunc(st.reads, func(r contentRead) bool {
-		return (r.repo == holder || r.repo == st.addressed) && (r.path == path || pkg != "" && r.pkg == pkg)
+	if slices.ContainsFunc(st.reads, func(r authz.Coordinate) bool {
+		return r.Kind == authz.KindArtifact && (r.Repository == holder || r.Repository == st.addressed) && (r.Path == path || pkg != "" && r.Package == pkg)
 	}) {
 		return nil
 	}
 	return errs.E(errs.Internal, errs.CodeInternal, "The format serves "+path+" and asked for no permission to read it.")
+}
+
+// countsDownload reports whether an answer with the item at path counts as a download (storage.md R-STOR-015): the caller may download
+// it. A Download route decided that. On another route, which can answer a document to a caller who reads metadata alone, it is the read
+// the request was allowed, asked again as an artifact's: only the kind differs, so no other caller loses a count. It is a question in
+// memory, without an audit event; a context of no request (a job, a pass) and a request without a decision keep the count.
+func (h *Host) countsDownload(ctx context.Context, rq *formats.Request, path string) bool {
+	st := stateOf(rq)
+	if st == nil || st.route == nil || st.route.Kind == formats.Download {
+		return true
+	}
+	c, ok := st.readOf(path)
+	if !ok || c.Kind == authz.KindArtifact {
+		return true
+	}
+	c.Kind = authz.KindArtifact
+	same := func(string) (string, string) { return c.Package, c.Version }
+	allowed, err := h.o.Decider.PathsAllowedOn(ctx, rq.Index, rq.Subject, c, authz.Read, []string{c.Path}, same)
+	return err != nil || len(allowed) != 1 || allowed[0]
 }
 
 // handsOutItem is handsOut for a stored item.

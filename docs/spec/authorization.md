@@ -1201,7 +1201,8 @@ the remote request path (R-REPO-025, step 9) is this setting.
   restricts the remote member's document to versions whose tarballs are cached
   ([formats/npm.md](formats/npm.md)). Only populating requests record negative-cache entries.
 - The `read` is asked by what the fill stores: a file is an artifact on every route, a document keeps the route's kind
-  ([architecture.md](architecture.md) Q-ARCH-149870; unit `TestR_AUTHZ_008_AFillOfAFileIsDecidedAsAnArtifact`).
+  ([architecture.md](architecture.md) Q-ARCH-149870; unit `TestR_AUTHZ_008_AFillOfAFileIsDecidedAsAnArtifact`). A probe's populate is
+  asked on the file it would fetch, by that file's class (unit `TestR_REPO_065_AProbeIsAskedAsTheReadOfItsFirstFile`).
 - Evicting cached content needs `delete`; invalidating cached metadata needs `manage`.
 - **A mirror populates as the system.** A remote in mode `mirror` fills its cache in background passes without a caller
   ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-053): the decision to mirror is the populate decision, so
@@ -5690,7 +5691,8 @@ neither download, upload nor change artifacts; the role is bound to a group thro
 paragraph, its priority).
 
 **Amended 2026-12-30:** "Downloads nothing" holds by what a request names: a format's route that serves a package document decides as an
-artifact as soon as its target is a stored artifact ([architecture.md](architecture.md) Q-ARCH-140600).
+artifact as soon as its target is a stored artifact ([architecture.md](architecture.md) Q-ARCH-140600). It includes the count: the
+main installation records no read with this right alone as a download and starts none for it ([Q-AUTHZ-42960](#q-authz-42960--a-download-is-counted-for-a-caller-who-may-download-the-item)).
 
 ### Q-AUTHZ-173 · A project administrator creates remote repositories
 
@@ -9689,6 +9691,31 @@ the package's; a change of a Debian file's coordinates, which stores neither fir
 on its row, so the removal does not wait for it and does not clear a row it stores afterwards. No decision reads such a row: a
 decision takes the domain from a repository that exists. The list of what an identity owns (`GET /api/v1/package-owners`) returns it
 without a repository, to a caller that holds `policies:read`. **Applied in the spec:** R-AUTHZ-018 (rule 8).
+
+### Q-AUTHZ-42960 · A download is counted for a caller who may download the item
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-TAGMANIFESTREAD-1) — selected from the options below; it stands
+until the owner objects. **Built:** `Host.countsDownload` and `requestState.readOf` of [state.go](../../internal/formathost/state.go), asked by
+`Serve` and `RecordDownload` of [ingest.go](../../internal/formathost/ingest.go) and by the remote's `Artifact` of
+[remote.go](../../internal/formathost/remote.go). Tests: `TestR_STOR_015_ADownloadIsCountedForACallerWhoMayDownload` (unit),
+`TestR_OCI_009_AReaderOfMetadataReadsAManifestByItsTagAndPullsNothing` and
+`TestR_OLL_003_AReaderOfMetadataReadsAManifestByItsTagAndPullsNothing` (kit).
+
+Context: some documents count as a download when they are served: the manifest of an image's tag is the pull of a client that asks by tag
+([formats/oci.md](formats/oci.md) Q-OCI-222). `content:metadata-read` alone reads documents and downloads nothing (Q-AUTHZ-172).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) On a route that is no `Download`, the host asks the read the request was allowed once more as an artifact's, and counts where it is allowed (chosen)** | One rule for every format; only the kind differs, so nobody who may pull loses a count | One more decision in memory per served document |
+| (b) The manifest of a tag is asked as an artifact | No second question | A reader of metadata loses the document the version page shows |
+| (c) Every read of a document counts | Nothing to build | The download statistics and the audit log name a download by a role that has none |
+
+**Choice:** (a). What is not counted moves no last download, writes no `artifact.downloaded`, lists no tag at a remote and carries no
+`Quader-Bastion-Counted`. The question is in memory and writes no audit event. A `Download` route asked it already.
+
+**Applied in the spec:** Q-AUTHZ-172, R-AUTHZ-008; [storage.md](storage.md) R-STOR-015; [api-and-ui.md](api-and-ui.md) R-API-079;
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-065; [usage-and-limits.md](usage-and-limits.md) R-LIM-007;
+[formats/oci.md](formats/oci.md) Q-OCI-222, R-OCI-009; [formats/ollama.md](formats/ollama.md) R-OLL-003, R-OLL-016.
 
 ## What this does not cover
 
