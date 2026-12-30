@@ -112,6 +112,7 @@ func TestR_BAS_008_AnInterfaceRouteAnswersItsOwnSpellingAndMethod(t *testing.T) 
 		{http.MethodGet, "/api/%761/bastion/handshake", http.StatusNotFound, ""},
 		{http.MethodGet, "/api/v1/bastion/handshake/", http.StatusNotFound, ""},
 		{http.MethodGet, "/api/v1/bastion/unknown", http.StatusNotFound, ""},
+		{http.MethodGet, "/api/v1/bastion/catalogue/document", http.StatusNotFound, ""},
 		{http.MethodHead, iface.PathHandshake, http.StatusMethodNotAllowed, http.MethodGet},
 		{http.MethodPost, iface.PathFeed, http.StatusMethodNotAllowed, http.MethodGet},
 		{http.MethodGet, iface.PathCheck, http.StatusMethodNotAllowed, http.MethodPost},

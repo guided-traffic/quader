@@ -9356,31 +9356,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/bastion/catalogue/document": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * One document of a Bastion's public catalogue
-         * @description The Bastion interface (R-BAS-101, R-BAS-103). The document `path` of the calling registration's catalogue, gzip-compressed
-         *     (`application/gzip`), with the SHA-256 of its raw bytes as the `ETag`. A path outside the grammar of R-BAS-103 answers
-         *     `422 validation_failed`; while the
-         *     registration's switch `gui` is off, for a documentation path while `docs` is off, and for a path the builder's last run did
-         *     not keep (R-BAS-104), the answer is `404 not_found`. A replica without the memory for the read answers `503 server_busy`
-         *     with `Retry-After` (Q-BAS-597).
-         */
-        get: operations["bastionCatalogueDocument"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/bastion/catalogue/documents": {
         parameters: {
             query?: never;
@@ -52541,50 +52516,6 @@ export interface operations {
                 };
             };
             400: components["responses"]["BastionInterfaceMismatch"];
-            401: components["responses"]["BastionTokenInvalid"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["Internal"];
-            501: components["responses"]["NotImplemented"];
-            503: components["responses"]["BastionUnavailableOrDisabled"];
-        };
-    };
-    bastionCatalogueDocument: {
-        parameters: {
-            query: {
-                /**
-                 * @description A document path of the grammar of R-BAS-103.
-                 * @example packages/0193a0c4-77/versions/1.0.0/readme
-                 */
-                path: string;
-            };
-            header?: {
-                /**
-                 * @description The Bastion's interface version (R-BAS-009). Required on every request of a Bastion: a request without it, or with
-                 *     another version, is answered `400 bastion_interface_mismatch` before the operation runs. It is declared optional
-                 *     here so that the answer is the interface's, not the binder's.
-                 */
-                "Quader-Bastion-Interface"?: components["parameters"]["BastionInterface"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The document, gzip-compressed. */
-            200: {
-                headers: {
-                    "Quader-Bastion-Interface": components["headers"]["BastionInterface"];
-                    /** @description The SHA-256 of the raw document, quoted. */
-                    ETag?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/gzip": string;
-                };
-            };
-            400: components["responses"]["BadRequest"];
             401: components["responses"]["BastionTokenInvalid"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];

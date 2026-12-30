@@ -209,7 +209,6 @@ func TestR_BAS_133_ADisabledRegistrationsWorkIsRefused(t *testing.T) {
 		"a forward":                fwd(),
 		"the check":                route(http.MethodPost, iface.PathCheck),
 		"the catalogue's changes":  route(http.MethodGet, iface.PathCatalogue),
-		"a catalogue document":     route(http.MethodGet, iface.PathCatalogueDocument),
 		"the catalogue's batch":    route(http.MethodPost, iface.PathCatalogueDocuments),
 		"the catalogue public set": route(http.MethodGet, iface.PathCataloguePublic),
 	} {

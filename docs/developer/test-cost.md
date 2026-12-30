@@ -10116,3 +10116,11 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/bastion/{engine,server,roletest}`; integration, `bastion` | the doubles of the main installation judge each forward of the existing tests | not measurable | none | none measurable |
 
 No client and no end-to-end case. A format adds the examples of its own routes, a few microseconds.
+
+## 559. What removing the catalogue's single document changes (SRF-BASTIONFORWARD-1, 2026-12-30)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1`, `internal/bastionmain` | two cases and their requests less; the frame's bytes are read in an existing test | none | bytes | nothing |
+
+With 25 formats nothing grows.

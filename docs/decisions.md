@@ -19637,10 +19637,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-541 questions on [spec/bastion.md](spec/bastion.md).
+542 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 541 questions</summary>
+<summary>Q-BAS: 542 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19914,7 +19914,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-342](spec/bastion.md#q-bas-342--the-pages-are-rendered-at-start-and-served-by-no-route-until-the-bastions-web-interface) | The pages are rendered at start and served by no route until the Bastion's web interface | Decided by the development agent on 2026-11-26 | (a) The replica renders the pages when it starts and holds them (`Server.Legal`); no route | [ADR-302](#adr-302--imprint-and-privacy-notice-are-the-installations-own-pages-from-the-charts-markdown) |
 | [Q-BAS-345](spec/bastion.md#q-bas-345--the-catalogues-bounds-are-figures-outside-the-interfaces-shape) | The catalogue's bounds are figures outside the interface's shape | Decided by the development agent on 2026-11-26 | (a), with the measured figures of 2026-11-26: a page of 5,000 entries, 10,000 at most; a batch of 5,000 paths and 8 MiB compressed; 16 MiB raw per document. | [ADR-303](#adr-303--the-public-catalogue-travels-on-the-bastion-interface-as-compressed-documents-under-a-change-list) |
 | [Q-BAS-346](spec/bastion.md#q-bas-346--a-document-travels-gzip-compressed-and-is-addressed-by-its-raw-bytes) | A document travels gzip-compressed and is addressed by its raw bytes | Decided by the development agent on 2026-11-26 | (a) Kept and sent gzip-compressed, the SHA-256 and the size of the raw bytes | — |
-| [Q-BAS-347](spec/bastion.md#q-bas-347--the-batch-read-answers-frames-of-a-json-line-and-the-compressed-bytes) | The batch read answers frames of a JSON line and the compressed bytes | Decided by the development agent on 2026-11-26 | (a); the single read stays for one document. | — |
+| [Q-BAS-347](spec/bastion.md#q-bas-347--the-batch-read-answers-frames-of-a-json-line-and-the-compressed-bytes) | The batch read answers frames of a JSON line and the compressed bytes | Decided by the development agent on 2026-11-26 | (a); the read of a single document beside it went on 2026-12-30 ([Q-BAS-87330](spec/bastion.md#q-bas-87330--a-bastion-reads-the-catalogues-documents-in-batches-only)). | — |
 | [Q-BAS-348](spec/bastion.md#q-bas-348--a-document-path-is-canonical-segment-by-segment-and-names-packages-by-their-catalogue-id) | A document path is canonical segment by segment and names packages by their catalogue ID | Decided by the development agent on 2026-11-26 | (a) Every byte outside RFC 3986's unreserved characters percent-encoded upper-case, one spelling read; no `/` in a value; packages by their catalogue ID, generic files segment by segment; the times in a `state` document | — |
 | [Q-BAS-349](spec/bastion.md#q-bas-349--a-catalogue-entry-of-the-feed-names-no-registration-and-neither-does-a-configuration-change) | A catalogue entry of the feed names no registration, and neither does a configuration change | Decided by the development agent on 2026-11-26 | (a) The kind `catalogue` without a list, and `settings` as it is | — |
 | [Q-BAS-350](spec/bastion.md#q-bas-350--the-catalogue-routes-answer-the-bastion-token-alone-by-the-registrations-switches) | The catalogue routes answer the Bastion token alone, by the registration's switches | Decided by the development agent on 2026-11-26 | (a) The Bastion token alone, its own registration's catalogue, `404 not_found` while `gui` is off, documentation only while `docs` is on | — |
@@ -20185,6 +20185,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-78260](spec/bastion.md#q-bas-78260--a-replica-is-behind-when-it-reports-a-lower-revision-three-minutes-after-the-change) | A replica is behind when it reports a lower revision three minutes after the change | Decided by the development agent on 2026-12-30 (package SRF-BASTIONSTATESHOWN-1) | (a) The replica reports its revision; the main installation compares it with the registration's, after a grace | — |
 | [Q-BAS-78270](spec/bastion.md#q-bas-78270--a-deployment-below-its-smallest-number-of-replicas-is-named-ten-minutes-after-its-last-movement) | A deployment below its smallest number of replicas is named ten minutes after its last movement | Decided by the development agent on 2026-12-30 (package SRF-BASTIONSTATESHOWN-1) | (a) The Bastion reports the smallest number its chart gives it; the main installation names a deployment that runs fewer, once nothing moved for 10 minutes | — |
 | [Q-BAS-87320](spec/bastion.md#q-bas-87320--the-main-installation-refuses-a-forward-with-the-bastions-own-classification) | The main installation refuses a forward with the Bastion's own classification | Decided by the development agent on 2026-12-30 (package SRF-BASTIONFORWARD-1) | (a) One function on both sides, its verdicts held to the interface version | — |
+| [Q-BAS-87330](spec/bastion.md#q-bas-87330--a-bastion-reads-the-catalogues-documents-in-batches-only) | A Bastion reads the catalogue's documents in batches only | Decided by the development agent on 2026-12-30 (package SRF-BASTIONFORWARD-1) | (a) The route goes | — |
 
 </details>
 

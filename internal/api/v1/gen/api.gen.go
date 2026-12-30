@@ -36173,17 +36173,6 @@ type BastionCatalogueParams struct {
 	QuaderBastionInterface *BastionInterface `json:"Quader-Bastion-Interface,omitempty"`
 }
 
-// BastionCatalogueDocumentParams defines parameters for BastionCatalogueDocument.
-type BastionCatalogueDocumentParams struct {
-	// Path A document path of the grammar of R-BAS-103.
-	Path string `form:"path" json:"path"`
-
-	// QuaderBastionInterface The Bastion's interface version (R-BAS-009). Required on every request of a Bastion: a request without it, or with
-	// another version, is answered `400 bastion_interface_mismatch` before the operation runs. It is declared optional
-	// here so that the answer is the interface's, not the binder's.
-	QuaderBastionInterface *BastionInterface `json:"Quader-Bastion-Interface,omitempty"`
-}
-
 // BastionCatalogueDocumentsJSONBody defines parameters for BastionCatalogueDocuments.
 type BastionCatalogueDocumentsJSONBody struct {
 	Paths []string `json:"paths"`
@@ -41873,9 +41862,6 @@ type ServerInterface interface {
 	// BastionCatalogue The change list of a Bastion's public catalogue
 	// (GET /api/v1/bastion/catalogue)
 	BastionCatalogue(w http.ResponseWriter, r *http.Request, params BastionCatalogueParams)
-	// BastionCatalogueDocument One document of a Bastion's public catalogue
-	// (GET /api/v1/bastion/catalogue/document)
-	BastionCatalogueDocument(w http.ResponseWriter, r *http.Request, params BastionCatalogueDocumentParams)
 	// BastionCatalogueDocuments Several documents of a Bastion's public catalogue
 	// (POST /api/v1/bastion/catalogue/documents)
 	BastionCatalogueDocuments(w http.ResponseWriter, r *http.Request, params BastionCatalogueDocumentsParams)
@@ -45289,60 +45275,6 @@ func (siw *ServerInterfaceWrapper) BastionCatalogue(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.BastionCatalogue(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// BastionCatalogueDocument operation middleware
-func (siw *ServerInterfaceWrapper) BastionCatalogueDocument(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params BastionCatalogueDocumentParams
-
-	// ------------- Required query parameter "path" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
-		}
-		return
-	}
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "Quader-Bastion-Interface" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("Quader-Bastion-Interface")]; found {
-		var QuaderBastionInterface BastionInterface
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Quader-Bastion-Interface", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "Quader-Bastion-Interface", valueList[0], &QuaderBastionInterface, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Quader-Bastion-Interface", Err: err})
-			return
-		}
-
-		params.QuaderBastionInterface = &QuaderBastionInterface
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.BastionCatalogueDocument(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -75450,7 +75382,6 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/bastion/feed", wrapper.BastionFeed)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/bastion/downloads", wrapper.BastionDownloads)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/bastion/catalogue", wrapper.BastionCatalogue)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/bastion/catalogue/document", wrapper.BastionCatalogueDocument)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/bastion/catalogue/documents", wrapper.BastionCatalogueDocuments)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/bastion/catalogue/public", wrapper.BastionCataloguePublic)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/vulnerabilities/findings", wrapper.ListVulnerabilityFindings)

@@ -800,7 +800,6 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `GET /api/v1/bastion/feed` | `bastionFeed` | a recognized Bastion (the Bastion interface) |
 | `POST /api/v1/bastion/downloads` | `bastionDownloads` | a recognized Bastion (the Bastion interface) |
 | `GET /api/v1/bastion/catalogue` | `bastionCatalogue` | a recognized Bastion (the Bastion interface) |
-| `GET /api/v1/bastion/catalogue/document` | `bastionCatalogueDocument` | a recognized Bastion (the Bastion interface) |
 | `POST /api/v1/bastion/catalogue/documents` | `bastionCatalogueDocuments` | a recognized Bastion (the Bastion interface) |
 | `GET /api/v1/bastion/catalogue/public` | `bastionCataloguePublic` | a recognized Bastion (the Bastion interface) |
 

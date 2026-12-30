@@ -585,7 +585,7 @@ installation's ingress or its Service.
 | `POST /api/v1/bastion/check` | a caller's credential and its read shape on repositories, with the answer's validity | R-BAS-011 |
 | `GET /api/v1/bastion/feed` | the revocation feed | R-BAS-015 |
 | `POST /api/v1/bastion/downloads` | download events served from the Bastion's cache, its usage and its status | R-BAS-016 |
-| `GET /api/v1/bastion/catalogue`, `GET …/catalogue/document`, `POST …/catalogue/documents`, `GET …/catalogue/public` | the public catalogue of the registration (W-35) | R-BAS-101 |
+| `GET /api/v1/bastion/catalogue`, `POST …/catalogue/documents`, `GET …/catalogue/public` | the public catalogue of the registration (W-35) | R-BAS-101 |
 | every `/api/<format>/…` and `/files/…` route | a forwarded read, decided as the caller's own request and marked | R-BAS-013, R-BAS-014 |
 
 - **Headers of every request from the Bastion:** `Quader-Bastion-Interface: <n>` (R-BAS-009); `User-Agent:
@@ -732,7 +732,7 @@ The Bastion interface has a version of its own, separate from the release number
   status says of the shared state, the replica's configuration, its share of the throughput and its goodbye (R-BAS-137,
   [Q-BAS-78250](#q-bas-78250--the-replicas-that-share-their-state-count-its-blocks-and-refused-callers-in-two-sorted-sets), built on 2026-12-30); 39, one
   leading `./` below `/api/<format>/` is a forward's path, what a forward is refused for is recorded with the version, and the main installation refuses it by the same function (R-BAS-003,
-  R-BAS-008, R-BAS-014, built on 2026-12-30). The version is `iface.InterfaceVersion`; the comment beside it names the same list.
+  R-BAS-008, R-BAS-014), and the route of a single catalogue document is gone (R-BAS-101), built on 2026-12-30. The version is `iface.InterfaceVersion`; the comment beside it names the same list.
 
 Acceptance criteria:
 
@@ -7216,7 +7216,7 @@ version 27*, `RegistryTokenXet` read payload version 3 alone (*since version 25*
 sealed part, which a Bastion never reads. Another version reads as outside the form.
 
 **W-35's catalogue** (that plan's package P5, built in the same change; its requirements are R-BAS-101 to R-BAS-103): the routes
-`PathCatalogue`, `PathCatalogueDocument`, `PathCatalogueDocuments` and `PathCataloguePublic`, the types `CatalogueChanges`,
+`PathCatalogue`, `PathCatalogueDocuments` and `PathCataloguePublic`, the types `CatalogueChanges`,
 `CatalogueChange`, `CatalogueBatch`, `CatalogueFrame`, `CataloguePublic` and `CatalogueRepository`, the path grammar `CataloguePath` with
 `ParseCataloguePath`, the frame functions `WriteCatalogueFrame` and `ReadCatalogueFrame`, and the feed kind `catalogue`, in
 [catalogue.go](../../internal/bastion/iface/catalogue.go); R-BAS-101 says what each is.
@@ -7342,7 +7342,6 @@ The priority is the one of R-BAS-100, the other requirement of W-35's web interf
 | Route | Answers | Type |
 |---|---|---|
 | `GET /api/v1/bastion/catalogue?after=<seq>&limit=<n>` | the changes after the cursor `after` (0 for the start), at most `limit`, clamped to the main installation's page | `iface.CatalogueChanges` |
-| `GET /api/v1/bastion/catalogue/document?path=<path>` | one document, gzip-compressed, `application/gzip`, the SHA-256 of its raw bytes as the `ETag` | the document's bytes |
 | `POST /api/v1/bastion/catalogue/documents` `{"paths": [...]}` | several documents in one answer of frames, `application/vnd.quader.catalogue-batch` ([Q-BAS-347](#q-bas-347--the-batch-read-answers-frames-of-a-json-line-and-the-compressed-bytes)) | `iface.CatalogueBatch`, `iface.CatalogueFrame` |
 | `GET /api/v1/bastion/catalogue/public` | the public set: the projects (key, display name, description; R-BAS-128) and the repositories (name, format, class, description, whether the wiki is public; R-BAS-130) the catalogue shows | `iface.CataloguePublic` |
 
@@ -7360,10 +7359,10 @@ The priority is the one of R-BAS-100, the other requirement of W-35's web interf
   longer valid (the catalogue was rebuilt, a restore reset it): the Bastion reads the list again from 0 and keeps serving what it holds
   (`CatalogueChanges.Validate`).
 - **Compression and the address** ([Q-BAS-346](#q-bas-346--a-document-travels-gzip-compressed-and-is-addressed-by-its-raw-bytes)). A document travels and is kept gzip-compressed, each document compressed alone.
-  Its `sha256` and `size`, in an entry, in a frame and in the single read's `ETag`, are those of the raw bytes: a document's address does
-  not change with the compressor. The Bastion decompresses what it receives, to at most the size it was told, and verifies the SHA-256
+  Its `sha256` and `size`, in an entry and in a frame, are those of the raw bytes: a document's address does not change with the compressor. The Bastion decompresses what it receives, to at most the size it was told, and verifies the SHA-256
   before it keeps the compressed bytes.
-- **The batch read** ([Q-BAS-347](#q-bas-347--the-batch-read-answers-frames-of-a-json-line-and-the-compressed-bytes)). One to `cataloguebounds.BatchMaxPaths` paths of the grammar, none twice (else `400`). The
+- **The batch read** ([Q-BAS-347](#q-bas-347--the-batch-read-answers-frames-of-a-json-line-and-the-compressed-bytes)). A Bastion reads documents in
+  batches only ([Q-BAS-87330](#q-bas-87330--a-bastion-reads-the-catalogues-documents-in-batches-only)). One to `cataloguebounds.BatchMaxPaths` paths of the grammar, none twice (else `400`). The
   answer holds one frame per path in the request's order: a line of JSON (`path`, `sha256`, `size`, `gzipSize`, `missing`) and the
   document's `gzipSize` compressed bytes; a path the catalogue does not hold, or a documentation path while `docs` is off, is a frame
   with `missing: true` and no bytes. The main installation stops before the frame that would take the answer's compressed bytes above
@@ -7377,7 +7376,7 @@ The priority is the one of R-BAS-100, the other requirement of W-35's web interf
   |---|---|---|
   | The change list | 2 KiB for each entry of its limit | until the answer is written |
   | A batch's body | five times its declared length | four fifths until it is decoded, one fifth, the paths, until the answer is written |
-  | The documents of a batch, or the single read's | 16 MiB | until the answer is written |
+  | The documents of a batch | 16 MiB | until the answer is written |
 
   All reads of one registration hold at most a quarter of the replica's work memory together; one read alone always passes. A read
   that finds no room within 2 s, in that share or on the replica, answers `503 server_busy` with `Retry-After: 1`; the Bastion's round
@@ -7425,8 +7424,7 @@ A third switch of the web interface, `hideRepositories`, is R-BAS-131's; it is e
   page (its pages answer `404` as every path outside the package families does, R-BAS-003), stops its sync, makes its `catalogue/` tree
   unreadable and lets the sweep delete it; the main installation deletes the registration's catalogue (P6, P7, P9).
 - **docs** switches the documentation of the web interface, and is effective only with `gui`: while it is off, a documentation path of the
-  grammar (`CataloguePath.Documentation`: the README, the docs tree, its entries and files) answers `404 not_found` on the single read and
-  is a missing frame of a batch, and the builder builds none (R-BAS-124).
+  grammar (`CataloguePath.Documentation`: the README, the docs tree, its entries and files) is a missing frame of a batch, and the builder builds none (R-BAS-124).
 - The token reads only its own registration's catalogue: the routes take the registration from the recognition of the token, never from
   the request ([Q-BAS-350](#q-bas-350--the-catalogue-routes-answer-the-bastion-token-alone-by-the-registrations-switches)).
 
@@ -15399,7 +15397,8 @@ bytes cost.
 | (b) A JSON answer with base64 documents | One JSON value | Ordinary | A third more bytes, and the whole answer held to parse |
 | (c) multipart/mixed | A standard | Tools | Boundaries to scan for in compressed bytes; headers per part for three facts |
 
-**Choice:** (a); the single read stays for one document. **Applied in the spec:** R-BAS-101.
+**Choice:** (a); the read of a single document beside it went on 2026-12-30
+([Q-BAS-87330](#q-bas-87330--a-bastion-reads-the-catalogues-documents-in-batches-only)). **Applied in the spec:** R-BAS-101.
 
 ### Q-BAS-597 · A read of documents takes from the database what it answers and is charged to the memory guard
 
@@ -20986,6 +20985,25 @@ the interface version, and its generator refuses a changed verdict under an unch
 [wire_bastion.go](../../internal/app/wire_bastion.go). Tests: those of R-BAS-014,
 `TestR_BAS_014_AForwardIsJudgedByTheBindingOfItsOwnHost`, `TestR_BAS_008_AnInterfaceRouteAnswersItsOwnSpellingAndMethod`; the doubles of
 the main installation fail every test of the Bastion whose forward it would refuse.
+
+### Q-BAS-87330 · A Bastion reads the catalogue's documents in batches only
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-BASTIONFORWARD-1) — selected from the options below; it
+stands until the owner objects.
+
+Context: the interface had a route for one document of the catalogue beside the batch, and the Bastion's sync never called it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The route goes (chosen) | The token reads by the routes the Bastion uses, and one route holds the bound, the memory charge and the documentation switch | None: a batch of one path reads one document |
+| (b) It stays | A document can be read by hand | A route nothing calls has to be kept in step with the batch |
+
+**Choice:** (a). What the route's tests held of a document is held of a frame.
+
+**Applied in the spec:** R-BAS-008, R-BAS-009, R-BAS-101, R-BAS-102, Q-BAS-347. Code:
+[bastion_catalogue_api.go](../../internal/api/v1/bastion_catalogue_api.go). Tests:
+`TestR_BAS_101_TheCatalogueRoutesServeTheKeptDocuments`, `TestR_BAS_102_TheCatalogueRoutesAnswerByTheSwitches`,
+`TestR_BAS_008_AnInterfaceRouteAnswersItsOwnSpellingAndMethod`.
 
 ## What this does not cover
 

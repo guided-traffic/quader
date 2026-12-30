@@ -24285,62 +24285,6 @@ paths:
           $ref: "#/components/responses/NotImplemented"
         "503":
           $ref: "#/components/responses/BastionUnavailableOrDisabled"
-  /api/v1/bastion/catalogue/document:
-    get:
-      operationId: bastionCatalogueDocument
-      tags: [bastion]
-      summary: One document of a Bastion's public catalogue
-      description: |
-        The Bastion interface (R-BAS-101, R-BAS-103). The document `path` of the calling registration's catalogue, gzip-compressed
-        (`application/gzip`), with the SHA-256 of its raw bytes as the `ETag`. A path outside the grammar of R-BAS-103 answers
-        `422 validation_failed`; while the
-        registration's switch `gui` is off, for a documentation path while `docs` is off, and for a path the builder's last run did
-        not keep (R-BAS-104), the answer is `404 not_found`. A replica without the memory for the read answers `503 server_busy`
-        with `Retry-After` (Q-BAS-597).
-      x-quader-bastion-interface: 39
-      x-quader-permission:
-        bastion: true
-      parameters:
-        - $ref: "#/components/parameters/BastionInterface"
-        - name: path
-          in: query
-          required: true
-          description: A document path of the grammar of R-BAS-103.
-          schema:
-            type: string
-            maxLength: 4096
-          example: packages/0193a0c4-77/versions/1.0.0/readme
-      responses:
-        "200":
-          description: The document, gzip-compressed.
-          headers:
-            Quader-Bastion-Interface:
-              $ref: "#/components/headers/BastionInterface"
-            ETag:
-              description: The SHA-256 of the raw document, quoted.
-              schema:
-                type: string
-          content:
-            application/gzip:
-              schema:
-                type: string
-                format: binary
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/BastionTokenInvalid"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "422":
-          $ref: "#/components/responses/Unprocessable"
-        "429":
-          $ref: "#/components/responses/TooManyRequests"
-        "500":
-          $ref: "#/components/responses/Internal"
-        "501":
-          $ref: "#/components/responses/NotImplemented"
-        "503":
-          $ref: "#/components/responses/BastionUnavailableOrDisabled"
   /api/v1/bastion/catalogue/documents:
     post:
       operationId: bastionCatalogueDocuments

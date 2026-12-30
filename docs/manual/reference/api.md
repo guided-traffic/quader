@@ -1061,7 +1061,7 @@ Registrations of Bastions on the main installation and their tokens: the princip
 The Bastion interface of the main installation: handshake, credential and read check, revocation feed and download intake. The operations are called by a Bastion with its token, carry the interface version in `x-quader-bastion-interface` and are not part of the management API's v1 promise but of the interface version.
 
 <details>
-<summary>8 operations</summary>
+<summary>7 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -1070,7 +1070,6 @@ The Bastion interface of the main installation: handshake, credential and read c
 | The revocation feed | `GET` `/api/v1/bastion/feed` | Bastion |
 | Report downloads served from a Bastion's cache | `POST` `/api/v1/bastion/downloads` | Bastion |
 | The change list of a Bastion's public catalogue | `GET` `/api/v1/bastion/catalogue` | Bastion |
-| One document of a Bastion's public catalogue | `GET` `/api/v1/bastion/catalogue/document` | Bastion |
 | Several documents of a Bastion's public catalogue | `POST` `/api/v1/bastion/catalogue/documents` | Bastion |
 | The public set of a Bastion's catalogue | `GET` `/api/v1/bastion/catalogue/public` | Bastion |
 

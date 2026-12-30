@@ -81,6 +81,8 @@ type Stored struct {
 // Store is the builder's door to the tables of 00146; [DB] implements it over PostgreSQL.
 type Store interface {
 	Reader
+	// Documents answers the live documents of the paths that the catalogue holds.
+	Documents(ctx context.Context, id string, paths []string) (map[string]Stored, error)
 	Registrations(ctx context.Context) ([]Registered, error)
 	// Held lists the registrations that hold a state.
 	Held(ctx context.Context) ([]string, error)
@@ -121,8 +123,6 @@ type Store interface {
 type Reader interface {
 	// Changes answers the change list after the cursor, at most limit entries (clamped by the caller).
 	Changes(ctx context.Context, id string, after int64, limit int) (iface.CatalogueChanges, error)
-	// Documents answers the live documents of the paths that the catalogue holds.
-	Documents(ctx context.Context, id string, paths []string) (map[string]Stored, error)
 	// Batch answers the documents of the leading paths in their order, the zero Stored for a path the catalogue does not hold. It ends
 	// before the first document that would take the compressed bytes above maxBytes, but never before the first document; the bytes of
 	// what it leaves out are not read.
@@ -432,7 +432,7 @@ func (s *DB) Changes(ctx context.Context, id string, after int64, limit int) (if
 	return ans, err
 }
 
-// Documents implements [Reader].
+// Documents implements [Store].
 func (s *DB) Documents(ctx context.Context, id string, paths []string) (map[string]Stored, error) {
 	out := make(map[string]Stored, len(paths))
 	err := s.read(ctx, func(qs *q.Queries) error {

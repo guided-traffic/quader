@@ -83,13 +83,12 @@ func asBastion(s setup, method, target, body string, hdr ...string) *httptest.Re
 
 // TestR_BAS_102_TheCatalogueRoutesAnswerByTheSwitches: while gui is off every catalogue route answers 404 not_found; with it on and
 // no catalogue built the change list answers reset for a cursor of a catalogue that is gone and the public set empty, a document is
-// missing, a documentation path is missing while docs is off, and a path outside the grammar is refused 400.
+// missing, a documentation path is missing while docs is off, and a path outside the grammar is refused.
 func TestR_BAS_102_TheCatalogueRoutesAnswerByTheSwitches(t *testing.T) {
 	batch := `{"paths":["index/0","packages/p1/versions/v1/readme"]}`
 	off := catalogueSetup(t, iface.Switches{})
 	for _, c := range []struct{ method, target, body string }{
 		{http.MethodGet, iface.PathCatalogue + "?after=0", ""},
-		{http.MethodGet, iface.PathCatalogueDocument + "?path=index/0", ""},
 		{http.MethodPost, iface.PathCatalogueDocuments, batch},
 		{http.MethodGet, iface.PathCataloguePublic, ""},
 	} {
@@ -108,18 +107,6 @@ func TestR_BAS_102_TheCatalogueRoutesAnswerByTheSwitches(t *testing.T) {
 	if w.Code != http.StatusOK || strings.TrimSpace(w.Body.String()) != `{"projects":[],"repositories":[]}` {
 		t.Fatalf("the public set: %d %s", w.Code, w.Body)
 	}
-	if w := asBastion(on, http.MethodGet, iface.PathCatalogueDocument+"?path=index/0", ""); w.Code != http.StatusNotFound {
-		t.Errorf("a document of no catalogue: %d %s", w.Code, w.Body)
-	}
-	if w := asBastion(on, http.MethodGet, iface.PathCatalogueDocument+"?path=packages/p1/versions/v1/readme", ""); w.Code != http.StatusNotFound ||
-		!strings.Contains(w.Body.String(), "documentation") {
-		t.Errorf("a documentation path while docs is off: %d %s", w.Code, w.Body)
-	}
-	for _, bad := range []string{"../x", "packages/a%2Fb", "index/01"} {
-		if w := asBastion(on, http.MethodGet, iface.PathCatalogueDocument+"?path="+bad, ""); w.Code != http.StatusUnprocessableEntity {
-			t.Errorf("the path %q: %d %s", bad, w.Code, w.Body)
-		}
-	}
 	w = asBastion(on, http.MethodPost, iface.PathCatalogueDocuments, batch)
 	if w.Code != http.StatusOK || w.Header().Get("Content-Type") != iface.CatalogueBatchMediaType {
 		t.Fatalf("the batch: %d %v %s", w.Code, w.Header(), w.Body)
@@ -134,7 +121,10 @@ func TestR_BAS_102_TheCatalogueRoutesAnswerByTheSwitches(t *testing.T) {
 	if _, _, err := iface.ReadCatalogueFrame(r, 1<<20); !errors.Is(err, io.EOF) {
 		t.Fatalf("after the last frame: %v", err)
 	}
-	for bad, want := range map[string]int{`{"paths":[]}`: 422, `{"paths":["state","state"]}`: 422, `{"paths":["x"]}`: 422, `{"paths":["state"],"x":1}`: 400} {
+	for bad, want := range map[string]int{
+		`{"paths":[]}`: 422, `{"paths":["state","state"]}`: 422, `{"paths":["x"]}`: 422, `{"paths":["../x"]}`: 422,
+		`{"paths":["packages/a%2Fb"]}`: 422, `{"paths":["index/01"]}`: 422, `{"paths":["state"],"x":1}`: 400,
+	} {
 		if w := asBastion(on, http.MethodPost, iface.PathCatalogueDocuments, bad); w.Code != want {
 			t.Errorf("the batch %s: %d %s, want %d", bad, w.Code, w.Body, want)
 		}
@@ -187,8 +177,8 @@ func TestR_BAS_138_TheHandshakeCarriesTheRegistrationsLiveDeployments(t *testing
 }
 
 // TestR_BAS_101_TheCatalogueRoutesServeTheKeptDocuments: the routes serve what the builder kept: the change list after a cursor and
-// clamped to its page, a document compressed with the SHA-256 of its raw bytes as the ETag, the batch's frames in the request's
-// order with a missing frame for a path not held and for documentation while docs is off, and the public set of the last build.
+// clamped to its page, the batch's frames in the request's order, each with its document compressed and the SHA-256 of its raw bytes,
+// a missing frame for a path not held and for documentation while docs is off, and the public set of the last build.
 func TestR_BAS_101_TheCatalogueRoutesServeTheKeptDocuments(t *testing.T) {
 	ctx := context.Background()
 	store := cataloguetest.New()
@@ -227,22 +217,8 @@ func TestR_BAS_101_TheCatalogueRoutesServeTheKeptDocuments(t *testing.T) {
 		t.Fatalf("a cursor beyond the list: %s", w.Body)
 	}
 
-	w = asBastion(s, http.MethodGet, iface.PathCatalogueDocument+"?path=packages/p1", "")
-	sum := sha256.Sum256([]byte(`{"id":"p1"}`))
-	if w.Code != http.StatusOK || w.Header().Get("ETag") != `"`+hex.EncodeToString(sum[:])+`"` || w.Header().Get("Content-Type") != iface.CatalogueDocumentMediaType {
-		t.Fatalf("the document: %d %v", w.Code, w.Header())
-	}
-	zr, err := gzip.NewReader(w.Body)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if raw, _ := io.ReadAll(zr); string(raw) != `{"id":"p1"}` {
-		t.Fatalf("the document's bytes: %s", raw)
-	}
-	if w := asBastion(s, http.MethodGet, iface.PathCatalogueDocument+"?path=packages/p1/versions/1.0.0/readme", ""); w.Code != http.StatusNotFound {
-		t.Errorf("documentation while docs is off: %d", w.Code)
-	}
-
+	const raw = `{"id":"p1"}`
+	sum := sha256.Sum256([]byte(raw))
 	w = asBastion(s, http.MethodPost, iface.PathCatalogueDocuments, `{"paths":["packages/p1/versions/1.0.0/readme","state","packages/p1"]}`)
 	r := bufio.NewReader(w.Body)
 	for _, want := range []struct {
@@ -250,8 +226,18 @@ func TestR_BAS_101_TheCatalogueRoutesServeTheKeptDocuments(t *testing.T) {
 		missing bool
 	}{{"packages/p1/versions/1.0.0/readme", true}, {"state", true}, {"packages/p1", false}} {
 		f, gz, err := iface.ReadCatalogueFrame(r, 1<<20)
-		if err != nil || f.Path != want.path || f.Missing != want.missing || (!f.Missing && (len(gz) == 0 || f.SHA256 != hex.EncodeToString(sum[:]))) {
+		if err != nil || f.Path != want.path || f.Missing != want.missing {
 			t.Fatalf("frame of %s: %+v %v", want.path, f, err)
+		}
+		if f.Missing {
+			continue
+		}
+		zr, err := gzip.NewReader(bytes.NewReader(gz))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := io.ReadAll(zr); err != nil || string(got) != raw || f.Size != int64(len(raw)) || f.SHA256 != hex.EncodeToString(sum[:]) {
+			t.Fatalf("the document of %s: %s %+v %v", want.path, got, f, err)
 		}
 	}
 

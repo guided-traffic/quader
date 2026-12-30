@@ -148,5 +148,5 @@ package iface
 //
 // Version 39 (R-BAS-003, R-BAS-008, R-BAS-014): the main installation refuses a forward by the function the Bastion classifies with
 // (internal/bastion/forwardable), one leading "./" below /api/<format>/ is a forward's path, and an interface route is answered in its own
-// spelling and method alone ([Routes]). A change of what that function refuses is a change of the interface.
+// spelling and method alone ([Routes]); the route of a single catalogue document is gone (R-BAS-101). A change of what that function refuses is a change of the interface.
 const InterfaceVersion = 39

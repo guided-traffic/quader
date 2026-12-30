@@ -31,11 +31,6 @@ type askedStore struct {
 	asked  []string
 }
 
-func (s *askedStore) Documents(ctx context.Context, id string, paths []string) (map[string]catalogue.Stored, error) {
-	s.asked = append(s.asked, paths...)
-	return s.Memory.Documents(ctx, id, paths)
-}
-
 func (s *askedStore) Batch(ctx context.Context, id string, paths []string, maxBytes int64) ([]catalogue.Stored, error) {
 	s.asked, s.bounds = append(s.asked, paths...), append(s.bounds, maxBytes)
 	return s.Memory.Batch(ctx, id, paths, s.cut)
@@ -160,7 +155,7 @@ func (w *heldWriter) Write(b []byte) (int, error) {
 }
 
 // TestR_BAS_101_ACatalogueReadIsChargedInItsRegistrationsName: the change list charges its page, a batch its body by the declared length, by
-// the bound where none is declared, and then the documents, as the single read does, each in the name of the registration; a refused charge
+// the bound where none is declared, and then the documents, each in the name of the registration; a refused charge
 // answers 503 server_busy with Retry-After and nothing behind it is read. While the answer is written, a batch holds of its body what the
 // paths take and nothing of what decoding took; every charge is given back.
 func TestR_BAS_101_ACatalogueReadIsChargedInItsRegistrationsName(t *testing.T) {
@@ -181,8 +176,6 @@ func TestR_BAS_101_ACatalogueReadIsChargedInItsRegistrationsName(t *testing.T) {
 		{"the paths refused", "", false, 1, []int64{body}, 0, 503, false, false},
 		{"the decoding refused", "", false, 2, []int64{body, 4 * body}, 0, 503, false, false},
 		{"the documents refused", "", false, 3, []int64{body, 4 * body, documents}, body, 503, true, false},
-		{"a single read", iface.PathCatalogueDocument + "?path=packages/a", false, 0, []int64{documents}, documents, 200, false, true},
-		{"a single read refused", iface.PathCatalogueDocument + "?path=packages/a", false, 1, []int64{documents}, 0, 503, false, false},
 		{"the change list", iface.PathCatalogue + "?after=0&limit=3", false, 0, []int64{3 * changeCost}, 3 * changeCost, 200, false, true},
 		{"the change list above its page", iface.PathCatalogue + "?after=0&limit=1000000", false, 0, []int64{cataloguebounds.ChangesPageMax * changeCost}, cataloguebounds.ChangesPageMax * changeCost, 200, false, true},
 		{"the change list refused", iface.PathCatalogue + "?after=0", false, 1, []int64{cataloguebounds.ChangesPage * changeCost}, 0, 503, false, false},

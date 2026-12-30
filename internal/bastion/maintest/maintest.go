@@ -498,7 +498,7 @@ func operation(r *http.Request) string {
 		return iface.OperationFeed
 	case iface.PathDownloads:
 		return iface.OperationDownloads
-	case iface.PathCatalogue, iface.PathCatalogueDocument, iface.PathCatalogueDocuments, iface.PathCataloguePublic:
+	case iface.PathCatalogue, iface.PathCatalogueDocuments, iface.PathCataloguePublic:
 		return iface.OperationCatalogue
 	}
 	return "forward"

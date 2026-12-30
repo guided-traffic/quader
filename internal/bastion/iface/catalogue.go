@@ -14,12 +14,10 @@ import (
 
 // The public catalogue of a registration (R-BAS-101 to R-BAS-103): the anonymous view the main installation builds as
 // documents for a Bastion whose web interface is on, which the Bastion mirrors through [PathCatalogue],
-// [PathCatalogueDocuments], [PathCatalogueDocument] and [PathCataloguePublic] and serves its pages from. A document is named
-// by a [CataloguePath].
+// [PathCatalogueDocuments] and [PathCataloguePublic] and serves its pages from. A document is named by a [CataloguePath].
 //
-// A document travels and is kept gzip-compressed (RFC 1952), each document compressed alone: the single read answers the
-// compressed bytes as [CatalogueDocumentMediaType], and a frame of the batch read carries them. Its SHA-256 and its size are
-// those of the raw, uncompressed bytes, everywhere: in a [CatalogueChange], in a [CatalogueFrame] and in the single read's ETag,
+// A document travels and is kept gzip-compressed (RFC 1952), each document compressed alone: a frame of the batch read carries
+// the compressed bytes. Its SHA-256 and its size are those of the raw, uncompressed bytes, in a [CatalogueChange] and in a [CatalogueFrame],
 // so that the address of a document does not change with the compressor, and a Bastion decompresses what it receives, at most
 // to the size it was told, and verifies the SHA-256 before it keeps the compressed bytes.
 
@@ -698,8 +696,6 @@ func unescapeSegment(seg string) (string, bool) {
 const (
 	// CatalogueBatchMediaType is the content type of the batch read's answer.
 	CatalogueBatchMediaType = "application/vnd.quader.catalogue-batch"
-	// CatalogueDocumentMediaType is the content type of the single read's answer: the document gzip-compressed.
-	CatalogueDocumentMediaType = "application/gzip"
 	// MaxCatalogueFrameHeaderBytes bounds the JSON line of a frame.
 	MaxCatalogueFrameHeaderBytes = 8 << 10
 )

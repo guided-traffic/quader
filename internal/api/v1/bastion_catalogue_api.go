@@ -23,7 +23,7 @@ import (
 //
 // What a read holds is charged to the replica's memory guard before it is read (Q-BAS-597), in the registration's name, so that all reads
 // of one registration hold at most its share of the replica's work memory (Q-BAS-37540): the page of the change list, the body of a batch,
-// and documentsCharge for the documents, which covers a batch's bound as well as one document of the largest size.
+// and documentsCharge for the documents, which covers a batch's bound and its first document, whatever its size.
 
 const (
 	// documentsCharge is what a read of documents is charged.
@@ -133,50 +133,6 @@ func (s *Server) BastionCatalogue(w http.ResponseWriter, r *http.Request, p gen.
 		return
 	}
 	writeInterface(w, r, http.StatusOK, ans)
-}
-
-// BastionCatalogueDocument implements GET /api/v1/bastion/catalogue/document (R-BAS-101, R-BAS-103): one document,
-// gzip-compressed, with the SHA-256 of its raw bytes as the ETag. A path outside the grammar is refused at path; a documentation path while
-// docs is off, and a path the catalogue does not hold, 404 not_found.
-func (s *Server) BastionCatalogueDocument(w http.ResponseWriter, r *http.Request, p gen.BastionCatalogueDocumentParams) {
-	path, err := iface.ParseCataloguePath(p.Path)
-	if err != nil {
-		httpserver.Problem(w, r, errs.E(errs.Invalid, errs.CodeValidation, "path is no document path of the catalogue (R-BAS-103).",
-			errs.WithFields(errs.InvalidValue("path", errs.ReasonPath, "is no document path of the catalogue")), errs.WithCause(err)))
-		return
-	}
-	rec, sw, ok := s.catalogueSwitches(w, r)
-	if !ok {
-		return
-	}
-	if path.Documentation() && !sw.Docs {
-		httpserver.Problem(w, r, errs.E(errs.NotFound, errs.CodeNotFound, "The documentation of this Bastion's web interface is off."))
-		return
-	}
-	release, err := chargeCatalogue(r, documentsCharge)
-	if err != nil {
-		httpserver.Problem(w, r, errs.Wrap(err, "api.BastionCatalogueDocument"))
-		return
-	}
-	defer release()
-	docs, err := s.o.Bastion.Catalogue.Documents(r.Context(), rec.BastionID, []string{path.String()})
-	if err != nil {
-		httpserver.Problem(w, r, errs.Wrap(err, "api.BastionCatalogueDocument"))
-		return
-	}
-	d, found := docs[path.String()]
-	if !found {
-		httpserver.Problem(w, r, errs.E(errs.NotFound, errs.CodeNotFound, "The catalogue holds no document "+path.String()+"."))
-		return
-	}
-	h := w.Header()
-	h.Set("Content-Type", iface.CatalogueDocumentMediaType)
-	h.Set("Cache-Control", "no-store")
-	h.Set("ETag", `"`+d.SHA256+`"`)
-	h.Set(iface.HeaderInterface, strconv.Itoa(iface.InterfaceVersion))
-	h.Set("Content-Length", strconv.Itoa(len(d.Gzip)))
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(d.Gzip)
 }
 
 // BastionCatalogueDocuments implements POST /api/v1/bastion/catalogue/documents (R-BAS-101): the batch read, one frame per path in
