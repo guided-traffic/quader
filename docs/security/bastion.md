@@ -414,7 +414,7 @@ What each layer of the cache holds, and what protects it, without a cache key (t
 
 A fill is spooled to a temporary directory of the volume or the pod's `tmp` and committed under its address only after its digest
 was checked (`cache.Fill.Commit`), and the engine releases the last 64 KiB of the transfer to the caller only after that, so a reader never sees a partial
-object and a caller never receives a complete corrupt one; a spool that fails during the transfer cuts it, so bytes are never passed on unverified (Q-BAS-123); the backend checks the digest and size of every `PutObject` once more. Every
+object and a caller never receives a complete corrupt one; a storage that refuses a write during the transfer cuts it, so bytes are never passed on unverified (Q-BAS-123); the backend checks the digest and size of every `PutObject` once more. Every
 name that becomes a path or a key (content address, key hash, replica, spool file) is validated as hex or a fixed form before use.
 The bucket is reached over `https` with the trust bundle of the chart, and its credential is a file the replica re-reads.
 An answer record that Valkey returns is verified by the store (not by the engine) against its kind and key before anything else sees it: a record that is altered,
@@ -825,8 +825,8 @@ marked [derived] are calculated from the defaults, not measured.
   token string beyond its request;
 - [H-449](../spec/bastion.md#h-449--a-range-request-costs-a-read-of-the-whole-object): a range request costs a read of the whole
   object;
-- [H-450](../spec/bastion.md#h-450--a-fill-that-does-not-fit-the-spool-is-passed-through-unkept-and-a-request-answered-from-the-spool-fails):
-  a fill that does not fit the spool is passed through unkept, and a request answered from the spool fails;
+- [H-450](../spec/bastion.md#h-450--a-large-file-for-which-the-temporary-storage-has-no-room-is-served-and-not-kept-and-a-volume-something-else-fills-is-not-watched):
+  a large file for which the temporary storage has no room is served and not kept, and a volume something else fills is not watched;
 - [H-452](../spec/bastion.md#h-452--the-entries-of-evicted-bytes-stay-until-they-are-read-and-are-not-counted-in-the-cache-size):
   entries of evicted bytes stay until read and are not counted in the size;
 - [H-453](../spec/bastion.md#h-453--objects-and-markers-are-not-signed-a-replaced-object-is-found-only-when-it-is-read-and-markers-steer-eviction):

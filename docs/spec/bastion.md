@@ -1608,8 +1608,10 @@ and the Bastion keeps what may be kept (owner, Q-BAS-7):
   so a fill goes on when its caller goes away, also before the fill has started, and the next request is a hit; a caller that goes away while
   the answer is awaited ends the request, and nothing is kept (*amended on 2026-12-14 by RS-37,*
   [Q-BAS-573](#q-bas-573--the-request-to-the-main-installation-is-the-fills-from-the-moment-its-answer-is-in); unit
-  `TestR_BAS_021_R_BAS_025_AClientThatLeavesWhileTheAnswerIsHandledLeavesTheFill`). A spool that
-  cannot take the bytes cuts the transfer; the bytes are never passed on unverified. A document is kept once it has arrived whole. An artifact without `Content-Length`,
+  `TestR_BAS_021_R_BAS_025_AClientThatLeavesWhileTheAnswerIsHandledLeavesTheFill`). A file whose size the spool has no room for is
+  passed through and not kept, which is known before the first byte (R-BAS-030). A spool whose storage refuses a write cuts the transfer.
+  An answer that is passed through is the whole file with `200`, also for a caller's `Range` or condition, which are not forwarded; the
+  caller checks the bytes, as for a file above the largest object. A document is kept once it has arrived whole. An artifact without `Content-Length`,
   without a content address in its `ETag` or above `bastion.cache.max_object_bytes` is passed through and not kept; the main installation's
   first answer of a remote's miss carries the content address when the upstream announced the SHA-256 and the remote's policy binds it, or
   when the stored entry answers it (a body within the withheld tail, R-REPO-041), so such an artifact is kept from its first read on and any
@@ -1645,7 +1647,8 @@ and the Bastion keeps what may be kept (owner, Q-BAS-7):
 - **A xorb of a Xet read** (*added on 2026-12-14 by FC-45,* [Q-BAS-570](#q-bas-570--a-bastion-serves-a-xet-read-the-main-installation-answers-the-token-and-the-reconstruction-the-bastion-synthesizes-the-xorbs-from-the-file-it-keeps)). A `GET` of a Hugging Face xorb link with its grant
   carries `Quader-Bastion-Source: max-size=<bastion.cache.max_object_bytes>` and the caller's `Range`; the main installation answers a
   file within the ask as the stored file, marked `artifact` with its SHA-256, and the Bastion keeps it once per file and repository and
-  synthesizes the xorb from it (`xet.WriteSynthXorb`, the format's leaf). A larger file is answered with the xorb and passed through. The
+  synthesizes the xorb from it (`xet.WriteSynthXorb`, the format's leaf). A larger file is answered with the xorb and passed through.
+  One of a file the spool has no room for is asked for as the xorb alone ([Q-BAS-69370](#q-bas-69370--a-file-takes-its-whole-size-from-the-temporary-storage-before-its-first-byte)). The
   ask is the one spelling `max-size=<digits>` (`iface.SourceAskFrom`); the main installation reads it on a recognized forward of a `GET`
   only and takes it off every request.
 
@@ -1887,7 +1890,7 @@ the registration's ÷ `configuration.deployments`, rounded down and at least 1; 
   `bastion.main.queue_timeout` answers `503 busy` with `Retry-After: 1`. Misses can therefore never put more than the
   budget onto the main installation, whatever arrives. A slot is held until the response body ends, and no client's speed
   decides how long that is ([Q-BAS-123](#q-bas-123--the-fill-reads-the-main-installation-at-its-own-speed-and-no-client-holds-a-slot-or-a-waiter)):
-  an artifact fill reads its body at the main installation's speed; the body of a pass-through is cut when the client takes a chunk
+  an artifact fill reads its body at the main installation's speed; the body of a pass-through, that of a xorb included, is cut when the client takes a chunk
   slower than 10 s or, after a grace period of 30 s, averages less than 64 KiB per second. A write probe takes the class of the
   caller (a caller that presented a credential takes an authenticated slot, so `anonymous_share: 0` does not refuse its write
   with `503`).
@@ -2150,11 +2153,13 @@ is a tree of its own beside the layout below, `catalogue/documents/<h0h1>/<h2h3>
   sealed, and the volume backend spools its fills on the pod's temporary volume.
 - A fill is spooled to the pod's temporary volume (`tmp`, bucket backend) or to a temporary directory of the cache volume, and
   is written or renamed to its content address only after verification (R-BAS-021). The fills in progress of a replica hold
-  together at most `bastion.cache.spool_max_bytes`; a write that would pass it makes that fill unkept (the answer is passed
-  through, `quader_bastion_cache_errors_total{op="spool"}`) and gives its bytes back at once. The chart sizes the `tmp` volume from
+  together at most `bastion.cache.spool_max_bytes`. A fill takes its announced size from it before its first byte. One that does not fit is
+  not started: the answer is passed through and not kept, counted in `quader_bastion_cache_errors_total{op="spool"}`, and for a minute the
+  callers of that file are passed through without asking for room again ([Q-BAS-69370](#q-bas-69370--a-file-takes-its-whole-size-from-the-temporary-storage-before-its-first-byte)). A
+  download that has begun is cut only when the storage itself refuses a write. The chart sizes the `tmp` volume from
   the spool and refuses a volume the spool does not fit
   ([Q-BAS-131](#q-bas-131--the-bytes-of-the-fills-in-progress-are-bounded-and-the-chart-sizes-the-volumes-from-the-bound),
-  [H-450](#h-450--a-fill-that-does-not-fit-the-spool-is-passed-through-unkept-and-a-request-answered-from-the-spool-fails)).
+  [H-450](#h-450--a-large-file-for-which-the-temporary-storage-has-no-room-is-served-and-not-kept-and-a-volume-something-else-fills-is-not-watched)).
 - The bucket's client fails fast: three attempts and at most 2 s of backoff, not the object store's five attempts and 20 s, so a
   failing bucket is a miss within seconds ([Q-BAS-89](#q-bas-89--the-bucket-backend-reaches-s3-through-a-plain-adapter-and-fails-fast)).
 - The backend is gated at the first readiness only (R-STOR-035's pattern); a failing backend afterwards turns hits into misses
@@ -2187,6 +2192,12 @@ Acceptance criteria:
 - With `backend: volume`, killing a pod with an ephemeral volume loses its cache and nothing else; a persistent volume keeps it
   across a rollout.
 - The bucket's access log of the e2e run shows only the five operations above.
+- *Added on 2026-12-30 (Q-BAS-69370):* a file the spool has no room for arrives whole and is not kept, and the file beside it is kept
+  (`TestR_BAS_030_AFileTheSpoolHasNoRoomForIsPassedThrough`); its callers take no room for a minute, then two share one request and it is
+  kept (`TestR_BAS_030_AFileThatFoundNoRoomAsksForItAgainAfterAMinute`); a `Range` or a condition gets the whole file
+  (`TestR_BAS_021_AFilePassedThroughAnswersARangeWhole`), a xorb its own bytes (`TestR_HF_034_AXorbOfAFileTheCacheTakesNoFillOf`,
+  `TestR_BAS_025_AXorbOfAPassedFileDoesNotHoldItsSlotForAClientThatDoesNotTakeIt`); every end of a fill gives its room back
+  (`TestR_BAS_030_AFillTakesItsAnnouncedSizeAtItsStart`). A handover without room: `TestR_BAS_075_ADirectReadThatFails`.
 
 ### R-BAS-031 · Size, eviction by last access and sweeps
 Priority: **MVP** · Covers: quader-only
@@ -3074,8 +3085,8 @@ carries an address, a token, a path or a repository's name):
 - `class` of `quader_bastion_fill_bytes_total` is R-BAS-090's (2026-11-26): the budget class of the caller whose request started the fill
   ([Q-BAS-307](#q-bas-307--the-class-of-a-fills-bytes-is-the-class-of-the-request-that-started-it)).
 - `quader_bastion_cache_sweeps_total` and `quader_bastion_cache_no_room_total` are R-BAS-089's (2026-11-26): the sweeps a replica ran, by
-  `interval` (its timer) or `size` (an area passed its high mark between two timed sweeps, or a fill found no room), and the fills it passed
-  through unkept for want of room. A rate of `size` sweeps near one a second, or a rising `no_room`, says that fills arrive faster than the
+  `interval` (its timer) or `size` (an area passed its high mark between two timed sweeps, or a fill found no room), and the fills it served
+  from their spool and did not keep because their area had no room. A rate of `size` sweeps near one a second, or a rising `no_room`, says that fills arrive faster than the
   sweep frees room: the cache churns.
 - `quader_bastion_cache_protected_bytes` is R-BAS-098's (built 2026-11-26): the bytes of an area that were served twice and that the last
   sweep of the replica protected, at most 80 % of the area's limit. A sweep of the timer sets it for both areas, a sweep the size started
@@ -3471,7 +3482,7 @@ config:
       backend: volume                   # volume | bucket
       max_bytes: 20GiB
       max_object_bytes: 2GiB
-      spool_max_bytes: 2GiB             # the fills in progress of a replica hold at most this in temporary storage; at least max_object_bytes
+      spool_max_bytes: 2GiB             # the files that arrive hold at most this in temporary storage, each its whole size from its start; one without room is served and not kept; at least max_object_bytes
       documents_max_bytes: 2GiB
       private_documents_max_bytes: 256MiB  # per replica, memory
       metadata_revalidate_after: 1m
@@ -4189,7 +4200,7 @@ address, committed, the last 64 KiB of every transfer withheld until then. Three
   a fill read by a handover holds it for the handover's answer only (R-BAS-074). *Revised on 2026-11-26 (R-BAS-097):* a fill is paced
   by the registration's throughput, so at the cap it holds its slot and its spool longer. *Built by E10 (2026-11-26);* the time a fill
   waits for the cap is no stall.
-  The defaults of `max_object_bytes` and `spool_max_bytes` (2 GiB each) stay; a layer above them is passed through on every request, and
+  The defaults of `max_object_bytes` and `spool_max_bytes` (2 GiB each) stay; a layer above them, or one the spool has no room for (R-BAS-030), is passed through on every request, and
   the manual's sizing of the cache names images and Hugging Face models
   ([Q-BAS-575](#q-bas-575--a-bastion-keeps-a-hugging-face-file-above-2-gib-only-when-its-operator-sizes-the-cache-for-it)).
 - **A xorb** of a Hugging Face file (R-BAS-021) is synthesized from the spool as it grows and leaves without a withheld tail; from a
@@ -5018,7 +5029,7 @@ Priority: **P1** · Covers: quader-only
   is not cooling down (R-BAS-075); and the request is no probe (R-BAS-014), no conditional request of a caller that follows a running fill
   (R-BAS-054), no continuation and no forward that replaces a failed handover (R-BAS-075).
 - `n` is the smaller of `bastion.cache.max_object_bytes` and the bytes the spool can take at that moment (`spool_max_bytes` less the fills
-  in progress, R-BAS-030), so that the main installation hands over only what the Bastion would keep
+  in progress; none for a file that was refused for want of room within the last minute, R-BAS-030), so that the main installation hands over only what the Bastion would keep
   ([Q-BAS-233](#q-bas-233--only-artifacts-the-bastion-keeps-are-handed-over)). A larger artifact is streamed by the main installation and
   passed through as today (R-BAS-021); the manual's sizing says to raise both values for images with large layers (R-BAS-078).
 - The offer says nothing about the caller. The main installation ignores it on every answer it does not apply to ([storage.md](storage.md)
@@ -5033,7 +5044,8 @@ Acceptance criteria:
 *As built on 2026-11-23, the Bastion's side (package 3 of [the build plan](../developer/bastion-handover.md)):* `offerFor` in
 [engine/handover.go](../../internal/bastion/engine/handover.go) decides the offer of every forward the read flow sends (`send` in
 [forward.go](../../internal/bastion/engine/forward.go)); the size is `min(max_object_bytes, Cache.SpoolRoom())`, the spool's room being
-`spool_max_bytes` less what the fills in progress hold. `mainclient.Forward.Offer` carries it, set after the copy of the caller's headers, which
+`spool_max_bytes` less what the fills in progress hold; none for a file that was refused for want of room within the last minute
+([Q-BAS-69370](#q-bas-69370--a-file-takes-its-whole-size-from-the-temporary-storage-before-its-first-byte)). `mainclient.Forward.Offer` carries it, set after the copy of the caller's headers, which
 drops a caller's own `Quader-Bastion-Handover`. No offer also on a core route of the registry root and on a key marked after a digest that failed
 (R-BAS-075; [Q-BAS-292](#q-bas-292--the-forward-that-replaces-a-handover-counts-no-second-miss-and-a-core-route-carries-no-offer)). The
 handshake's member reaches the engine as `link.State.Handover` and `quader_bastion_handover_enabled`. The test covers the continuation and the
@@ -5213,7 +5225,7 @@ plain reader hashes as it reads and ends in `handover.ErrDigest` instead of the 
 `blobcrypt.NewReader` with the digest checked, over a data key built with `blobcrypt.KeyFromBytes` from the handed one (whose copy and
 `HandoverKey` are destroyed at once) after `blobcrypt.StoredSize(size)` was compared with `storedSize`. The engine's `onHandover` closes the
 handover answer's body before anything else, prepares the fill (`newFillRun`, shared with a fill from the main installation, so the entry carries
-the marking's package, counting and repository), checks the spool's room, opens the read with the fill's detached context and hands it to
+the marking's package, counting and repository) and starts the fill, which takes the room, opens the read with the fill's detached context and hands it to
 `runFill`, which the waiters of the flight follow as any fill. The cache keeps the plaintext through `cache.Fill`, sealed under its own key where it
 has one. Tests: `TestR_BAS_074_TheLinkClientSendsNothingOfQuaders`, `TestR_BAS_074_TheLinkClientsRefusals`,
 `TestR_BAS_074_ThePlainAndTheEncryptedRead`, `TestR_BAS_074_TheTrustIsReadAgain` (`internal/bastion/handover`, against the TLS store of
@@ -6499,8 +6511,8 @@ The owner's choices (c) of [Q-LIM-305](usage-and-limits.md#q-lim-305--a-bastion-
 | `bytesPerDay` | cached and uncached bytes |
 | `refusedPerHour` | refusals of the subject at the Bastion, then a block (R-LIM-025) |
 
-- **A download is a marking class.** An answer of the class `artifact`, and a file under `/files/`, is a transfer (R-LIM-007): it is
-  checked before it starts against the hour and day figures, paced
+- **A download is a marking class.** An answer of the class `artifact`, a file under `/files/` and a xorb are a transfer
+  (R-LIM-007), kept or passed through: it is checked before it starts against the hour and day figures, paced
   ([Q-BAS-330](#q-bas-330--a-hit-is-paced-by-the-callers-cached-bytes-per-second-never-below-64-kib-a-second)) and counted as a parallel
   transfer. The paced transfers of a replica hold at most half of its `max_in_flight`; one beyond waits as a lease does and is then refused
   ([Q-BAS-551](#q-bas-551--a-replicas-paced-transfers-hold-at-most-half-of-its-request-slots)). A `shared` or `private` document, a page of the web interface and documentation are counted only, as R-LIM-007 says of a
@@ -11470,8 +11482,10 @@ Status: **Decided by the development agent** — selected from the options below
 **Choice:** (a). A fetch whose result is not shareable (a `private` document, a `pass` answer, a refusal, an oversized document, an artifact
 that cannot be kept) marks its cache key for one minute; requests for a marked key are not collapsed, so no waiter pays a second round trip for
 nothing (R-BAS-025). An artifact cannot be kept when it is above `bastion.cache.max_object_bytes`, has no length or no content address, varies by what
-cannot be keyed, or when its fill cannot be started (the spool's file cannot be created); its `HEAD` marks nothing, since the `GET` after it
-may be kept. A fill that has started and whose spool takes no more bytes is cut, not passed through, and marks nothing (Q-BAS-123). A waiter
+cannot be keyed, or when its fill cannot be started (the spool has no room for its size, or its file cannot be created); its `HEAD` marks nothing, since
+the `GET` after it may be kept. Want of room has a mark of its own beside this one: while it stands, the file's callers do not ask for room
+again ([Q-BAS-69370](#q-bas-69370--a-file-takes-its-whole-size-from-the-temporary-storage-before-its-first-byte)). A fill that has started
+and whose storage refuses a write is cut, not passed through, and marks nothing (Q-BAS-123). A waiter
 whose leader left a shareable result decides again with it and does not wait twice.
 
 **Rationale:** collapsing is for results every caller can use; for the others it only serialises callers. The development agent would revisit (a) if
@@ -12315,7 +12329,7 @@ For the waiters:
 | (a) A waiter that has waited 30 s answers `503 busy` with `Retry-After: 1` (chosen) | The retry joins the fetch again or finds the entry | No extra load on a main installation that is slow | The caller retries |
 | (b) It makes its own request | N requests after the wait | The caller is served | A slow main installation gets the multiplied load the collapsing exists to avoid |
 
-For the body of a pass-through, which cannot be spooled (an answer above `max_object_bytes`, without `Content-Length`, a document above the limit): the client must take each 32 KiB chunk within 10 s,
+For the body of a pass-through, which cannot be spooled (an answer above `max_object_bytes`, without `Content-Length`, a document above the limit, a file the spool has no room for): the client must take each 32 KiB chunk within 10 s,
 and after a grace period of 30 s it must have averaged 64 KiB per second, or the transfer is cut and the body closed (chosen over a total time, which would cut a legitimate large download on a slow link).
 
 **Choice:** (a), (a), and the floor.
@@ -12323,7 +12337,7 @@ and after a grace period of 30 s it must have averaged 64 KiB per second, or the
 **Rationale:** a slot is the scarce thing, and the only party that should decide how long it is held is the main installation. The values are constants of the engine (`collapseWaitMax`, `paceGraceMax`,
 `paceMinRate`, `paceChunkMax`, `fillStallMax` for a main installation that sends no byte for 60 s) and not keys: no operator has asked to tune them. The development agent would revisit it if
 a deployment needs another floor, and the pass-through at the floor is the gap H-471. A spool that cannot take the bytes now cuts the transfer instead of passing them on unverified, which closes
-the gap H-459 of the first build.
+the gap H-459 of the first build; since 2026-12-30 a file the spool has no room for is not started (Q-BAS-131).
 
 **Applied in the spec:** R-BAS-021, R-BAS-025; code: `engine.fillRun`, `engine.fillSpool`, `engine.serveFill`, `engine.waitLeader`, `engine.passThrough`, `engine.handle`, `engine.mainHold`;
 `TestR_BAS_025_ClientsThatReadSlowlyDoNotHoldTheBudgetSlots`, `TestR_BAS_025_AWaiterOfACollapsedFetchIsNotHeldByTheLeadersClient`, `TestR_BAS_021_R_BAS_025_TheFillOutlivesTheClientThatStartedIt`,
@@ -12522,12 +12536,16 @@ Context: the bucket backend spools fills into `/tmp`, an `emptyDir` of 1 GiB, wh
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) A run-time bound on the bytes of all fills in progress, a chart that sizes `tmp` from it and refuses a volume that cannot hold it (chosen) | `bastion.cache.spool_max_bytes` (2 GiB, at least `max_object_bytes`); a fill that would pass it is passed through unkept and gives its bytes back; the default `tmp.sizeLimit` is the spool plus 256 MiB with the bucket backend; the volume backend's `cacheVolume.size` must hold `max_bytes` plus the spool | The pod can no longer fill the volume with fills, whatever the traffic | A burst of large cold artifacts keeps fewer of them |
+| (a) A run-time bound on the bytes of all fills in progress, a chart that sizes `tmp` from it and refuses a volume that cannot hold it (chosen) | `bastion.cache.spool_max_bytes` (2 GiB, at least `max_object_bytes`); a fill takes its announced size before the first byte, and one that does not fit is passed through and not kept; the default `tmp.sizeLimit` is the spool plus 256 MiB with the bucket backend; the volume backend's `cacheVolume.size` must hold `max_bytes` plus the spool | The pod can no longer fill the volume with fills, whatever the traffic | A burst of large cold artifacts keeps fewer of them |
 | (b) Only the chart validation (`tmp.sizeLimit` ≥ `max_object_bytes` × concurrent fills) | A volume of 64 GiB and more | No code | A volume sized for the worst case of a rare burst, and nothing holds if the budget or the traffic changes |
 | (c) Only the run-time bound | No chart change | Small | The chart default still evicts at its first large object |
 
-**Choice:** (a). **Rationale:** the run-time bound is the only thing that keeps the promise whatever the configuration; the chart makes the numbers agree so that the bound is a rare event and not the normal one. The development agent would revisit it if
-fills of objects near `max_object_bytes` are common (the bound would be raised, or a fill would reserve its announced size up front, which the engine's call does not give the cache yet).
+**Choice:** (a). **Rationale:** the run-time bound is the only thing that keeps the promise whatever the configuration; the chart makes the numbers agree so that the bound is a rare event and not the normal one.
+
+*Amended on 2026-12-30:* a fill reserves its announced size at its start. Before, it took room write by write, so a file could be cut on its
+way for want of room; now it is served without being kept
+([Q-BAS-69370](#q-bas-69370--a-file-takes-its-whole-size-from-the-temporary-storage-before-its-first-byte)). The development agent
+would raise the default if `quader_bastion_cache_errors_total{op="spool"}` rises in ordinary use.
 
 **Applied in the spec:** R-BAS-030, R-BAS-045, R-BAS-046, H-450; code: [cache/spool.go](../../internal/bastion/cache/spool.go), [cache/fill.go](../../internal/bastion/cache/fill.go), [chart helpers](../../deploy/helm/quader-bastion/templates/_helpers.tpl),
 `TestR_BAS_021_R_BAS_030_TheFillsInProgressNeverHoldMoreThanTheSpoolBudget`, `TestR_BAS_030_TheSpoolFitsTheTemporaryVolume`.
@@ -19076,7 +19094,8 @@ every Xet route is `Volatile` (Q-HF-100), so nothing of a Xet read was kept.
   and the caller's `Range`. A file at most that size is answered as the stored file: `200` or `304` with its SHA-256 as the `ETag`, marked
   artifact, no download counted (the download is counted at the reconstruction, Q-HF-101). The Bastion keeps it under a target no request's path can
   be (the repository's address, a NUL byte, `xet/<sha256>`), one per file and repository, and answers the xorb from the kept entry, from a running fill or
-  from the body as it arrives. A larger file is answered with the main installation's own xorb, passed through.
+  from the body as it arrives. A larger file is answered with the main installation's own xorb, passed through, and so is one the spool has no room
+  for ([Q-BAS-69370](#q-bas-69370--a-file-takes-its-whole-size-from-the-temporary-storage-before-its-first-byte)).
 - **The main installation's side.** `xetXorb` serves the stored file after the checks of its download (`Items.Check`, the malware gate
   included). The ask is read on a recognized forward of a `GET` only, and taken off every other request.
 - **No handover** is offered for a xorb: the reader gets the synthesized xorb, not the file.
@@ -20606,6 +20625,36 @@ Tests: `TestR_BAS_012_ANarrowedDefaultEndpointReachesABastion` (`bastion`),
 `TestR_BAS_015_ANarrowedDefaultEndpointIsRecordedAtTheStartAndAtTheStop` (`bastioniface`),
 `TestR_BAS_012_EveryKeyOfAnEndpointIsClassified`, `TestR_BAS_012_TheStopIsRecordedAfterTheLastAnswer`.
 
+### Q-BAS-69370 · A file takes its whole size from the temporary storage before its first byte
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-SPOOLRESERVE-1) — selected from the options below; it stands
+until the owner objects.
+
+Context: R-BAS-021, R-BAS-030, Q-BAS-131. The fills in progress share `bastion.cache.spool_max_bytes`, and the main installation announces
+the length of every file the Bastion keeps. Room was taken write by write, so want of room showed after the first byte.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A fill reserves its announced size at its start; a file that does not fit is passed through, and its key is marked for a minute (chosen) | A download that has begun is not cut for want of room | While a file near `max_object_bytes` arrives, files beside it can find no room and are served without being kept |
+| (b) A queue for room | Every file is kept | A client waits without a byte, for as long as another file takes |
+| (c) A larger default of `spool_max_bytes` | Nothing to build | A larger volume on every Bastion, and the same cut at another size |
+
+**Choice:** (a). `quader_bastion_cache_errors_total{op="spool"}` counts a refusal once; a larger `spool_max_bytes` keeps more.
+
+- **The mark is one of its own** (`noRoom`), beside the mark of Q-BAS-86, which is also set for answers that say nothing about room. While it
+  stands, the file's callers, who are not collapsed, ask for no room, so they cannot take it several times for one file, and their forwards
+  carry no offer of a handover (R-BAS-072). After it one caller tries again and the others follow.
+- **A xorb of such a file** is asked for alone (`max-size=1`), as the main installation answers it for a file above the largest object, unless
+  the file is kept or on its way: each would otherwise read the file from its start (Q-BAS-570). Such an answer renews no mark.
+- **A xorb read from a body as it arrives** holds its budget slot at the pace of every pass-through (Q-BAS-123).
+- **A download passed through is checked as a kept one** (R-BAS-096): an artifact, a file below `/files/` and a xorb, before the first byte
+  (`TestR_BAS_096_ADownloadPassedThroughForWantOfRoomIsCheckedAsAKeptOne`).
+
+**Applied in the spec:** R-BAS-021, R-BAS-025, R-BAS-030, R-BAS-054, R-BAS-072, R-BAS-096, Q-BAS-86, Q-BAS-123, Q-BAS-131,
+Q-BAS-570, H-450, H-471, H-1244. Code: `Cache.NewFill` of [fill.go](../../internal/bastion/cache/fill.go), `engine.fillSpool`,
+`engine.markNoRoom`, `engine.offerFor`, `engine.onHandover`, `engine.sourceAsk`, `engine.passThrough` and `paceFloor` of
+[forward.go](../../internal/bastion/engine/forward.go). Tests: those named in R-BAS-030, and the one above.
+
 ## What this does not cover
 
 ### H-382 · A volumetric attack on bandwidth is not absorbed by the Bastion
@@ -20811,21 +20860,20 @@ What makes it real: a reader of a large object and a client that ranges through 
 *Kept on 2026-12-02 by the development agent (decision #75):* every byte served is verified (Q-BAS-82), which is revisited only if a client
 is found that ranges through large cached objects. Package clients resume a download; they do not seek through it.
 
-### H-450 · A fill that does not fit the spool is passed through unkept, and a request answered from the spool fails
+### H-450 · A large file for which the temporary storage has no room is served and not kept, and a volume something else fills is not watched
 
-Stage: R-BAS-021 and R-BAS-030 (the spool of a fill, [Q-BAS-131](#q-bas-131--the-bytes-of-the-fills-in-progress-are-bounded-and-the-chart-sizes-the-volumes-from-the-bound)). Subject: the large artifacts a replica keeps, and
-the callers that ask for them with `Range` or a conditional header.
+Stage: R-BAS-021 and R-BAS-030 (the spool of a fill, [Q-BAS-131](#q-bas-131--the-bytes-of-the-fills-in-progress-are-bounded-and-the-chart-sizes-the-volumes-from-the-bound)).
+Subject: the large artifacts a replica keeps, and the small ones that arrive beside them.
 
-Live on every Bastion. The fills in progress of a replica hold together at most `bastion.cache.spool_max_bytes` (2 GiB by default) in
-temporary storage, and the chart sizes the volume from it, so the pod is not evicted for a burst of cold requests for large artifacts. What
-the bound costs: a fill that would pass it is passed through unkept and counted in `quader_bastion_cache_errors_total{op="spool"}`, so
-under a burst of large cold artifacts the cache keeps fewer of them (a client retrying later finds the spool free); and a request with
-`Range` or a conditional header, which is answered from the spool, answers `502 bad_gateway`; one whose spool fails during the transfer is cut (Q-BAS-123). A spool file lives until the last client of its fill is done, so a
-slow client keeps its file for as long as it reads.
-With the volume backend the spool is a directory of the cache volume: the chart checks that `cacheVolume.size` holds `max_bytes` plus
-the spool, but nothing watches what else a volume holds, and a volume (`emptyDir`) filled by something else is still evicted. What makes
-it real: several concurrent fills of objects near `max_object_bytes` (two of 1.5 GiB pass 2 GiB), or `spool_max_bytes` set to the
-size of `max_object_bytes` while artifacts of that size are common.
+Live on every Bastion. The fills in progress of a replica hold together at most `bastion.cache.spool_max_bytes`, and each takes its whole
+size at its start. A file that does not fit is passed through: its callers get it whole, each from the main installation (R-BAS-025), and
+nothing of it is kept until a later request finds room. A spool file lives until the last client of its fill is done, so a slow client keeps
+its file, and with it the file's whole size of the spool, for as long as it reads. What holds: the storage stays within its bound, a download
+that has begun is not cut for want of room, and the counter names every refusal. With the volume backend the spool is a directory of the
+cache volume: the chart checks that `cacheVolume.size` holds `max_bytes` plus the spool, and nothing watches what else a volume holds; a
+write the volume refuses cuts the transfer, and an `emptyDir` over its limit is evicted. What makes it real: one file near `max_object_bytes`
+that arrives slowly or that a client reads slowly, several large files at one time, or something else that writes to the volume. A larger
+`spool_max_bytes`, with the volume to match, narrows the first two.
 
 ### H-452 · The entries of evicted bytes stay until they are read and are not counted in the cache size
 
@@ -20954,9 +21002,9 @@ at once; a lower `events_per_second` bounds it.
 Stage: R-BAS-025, the pass-through of a response that is not kept (Q-BAS-123). Subject: the slots of the budget.
 
 Live on every Bastion. A fill frees its slot when the main installation's body ends; the body of a pass-through (an answer above `max_object_bytes`, one without `Content-Length`, a document above the
-limit) is read at the pace of the client and holds the slot meanwhile. A client that takes each chunk within 10 s and averages 64 KiB per second after the first 30 s is not cut, so a reader at that rate of
+limit, a file the spool has no room for, R-BAS-030) is read at the pace of the client and holds the slot meanwhile. A client that takes each chunk within 10 s and averages 64 KiB per second after the first 30 s is not cut, so a reader at that rate of
 an object of 2 GiB holds one slot for about nine hours. Readers from many addresses can take the share of anonymous callers this way (H-388 is the same budget). The Bastion does not cut by total time,
-because it would cut a large download on a slow link. What makes it real: an attacker with a credential, or anonymous access on, a repository that serves an object above the limit or without a length,
+because it would cut a large download on a slow link. What makes it real: an attacker with a credential, or anonymous access on, a repository that serves an object above the limit or without a length, or a spool without room,
 and one connection per slot.
 
 ### H-472 · A fill goes on after its client has left
@@ -21040,10 +21088,10 @@ answers carried in the token service's answer ([Q-BAS-245](#q-bas-245--when-the-
 Stage: R-BAS-054, R-BAS-025, R-BAS-030. Subject: the availability of misses at the Bastion for other callers.
 
 Live wherever large layers are readable through a Bastion, and anonymously where they are `public`. A fill holds
-its budget slot until the main installation's body ends and its bytes in the spool until it commits; a layer of 2 GiB at 100 MB/s holds
+its budget slot until the main installation's body ends and its whole size in the spool until it commits; a layer of 2 GiB at 100 MB/s holds
 both for about twenty seconds. Sixteen anonymous requests for distinct cold layers hold the anonymous share of the default budget
-(64 slots, a quarter), and the spool of 2 GiB holds one such layer, so a further cold layer is passed through unkept
-([H-450](#h-450--a-fill-that-does-not-fit-the-spool-is-passed-through-unkept-and-a-request-answered-from-the-spool-fails)).
+(64 slots, a quarter), and the spool of 2 GiB holds one such layer, so a further cold layer is passed through and not kept
+([H-450](#h-450--a-large-file-for-which-the-temporary-storage-has-no-room-is-served-and-not-kept-and-a-volume-something-else-fills-is-not-watched)).
 What bounds it: the per-address request and miss limits, `max_object_bytes`, and the 60 s without a byte after which a fill is
 abandoned. What makes it real: an attacker below the limits, from several addresses, naming distinct large layers that exist; [H-472](#h-472--a-fill-goes-on-after-its-client-has-left)
 says that it need not wait for them. Narrowed by the handover (R-BAS-074): a fill read from the object store frees its budget slot with the
@@ -21152,7 +21200,7 @@ Bastion sends its bucket, and the CPU of a walk of a large volume.
 
 Live on every Bastion; it matters for a bucket of many objects. A sweep lists the area twice and the markers once. While fills arrive faster
 than a sweep frees room (a flood of distinct artifacts, H-2290), or the backend fails, a replica sweeps once a second: on a bucket of 18 GiB
-of objects of 100 KiB that is about 540 requests of `ListObjectsV2` a second per replica, and fills are passed through unkept between two
+of objects of 100 KiB that is about 540 requests of `ListObjectsV2` a second per replica, and fills are served and not kept between two
 sweeps. `quader_bastion_cache_sweeps_total{trigger="size"}` shows it. What makes it real: a sustained churn of distinct artifacts above the
 rate one sweep evicts.
 

@@ -332,8 +332,8 @@ type Metrics struct {
 	CacheEvictions *prometheus.CounterVec
 	CacheCorrupt   prometheus.Counter
 	CacheErrors    *prometheus.CounterVec
-	// CacheSweeps counts the sweeps this replica ran by what started them; CacheNoRoom counts the fills passed through unkept by
-	// area because their bytes would have taken the area past its limit (R-BAS-089).
+	// CacheSweeps counts the sweeps this replica ran by what started them; CacheNoRoom counts by area the fills
+	// served from their spool and not kept because their bytes would have taken the area past its limit (R-BAS-089).
 	CacheSweeps *prometheus.CounterVec
 	CacheNoRoom *prometheus.CounterVec
 	// CacheProtected is the bytes of the objects of an area that were served twice and are evicted last, as the last sweep of
@@ -448,7 +448,7 @@ func New(reg prometheus.Registerer) (*Metrics, error) {
 		CacheCorrupt:         prometheus.NewCounter(prometheus.CounterOpts{Name: CacheCorruptTotal, Help: "Cached objects whose verification failed (R-BAS-032)."}),
 		CacheErrors:          counter(CacheErrorsTotal, "Errors of the cache backend by operation.", "op"),
 		CacheSweeps:          counter(CacheSweepsTotal, "Sweeps of the cache this replica ran, by what started them (interval, size) (R-BAS-089).", "trigger"),
-		CacheNoRoom:          counter(CacheNoRoomTotal, "Fills passed through unkept because their area had no room for them, by area (R-BAS-089).", "area"),
+		CacheNoRoom:          counter(CacheNoRoomTotal, "Fills served from their spool and not kept because their area had no room for them, by area (R-BAS-089).", "area"),
 		CacheProtected:       gauge(CacheProtectedBytes, "Bytes of the objects served twice that the last sweep of this replica protected, by area (R-BAS-098).", "area"),
 		Refused:              counter(RefusedTotal, "Requests the Bastion refused itself, by reason (R-BAS-029).", "reason"),
 		Blocks:               counter(BlocksTotal, "Blocks set on addresses, by reason.", "reason"),

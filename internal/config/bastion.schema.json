@@ -283,7 +283,7 @@
             },
             "spool_max_bytes": {
               "default": "2GiB",
-              "description": "The bytes all fills in progress of a replica may hold in temporary storage together; a fill that would pass it is passed through and not kept (Q-BAS-131). At least max_object_bytes. With the bucket backend the chart sizes the pod's tmp volume from it.",
+              "description": "The bytes all fills in progress of a replica may hold in temporary storage together (Q-BAS-131). A file takes its whole size at its start; one that does not fit is served and not kept. Raise it when large files are fetched at the same time. At least max_object_bytes. With the bucket backend the chart sizes the pod's tmp volume from it.",
               "type": [
                 "string",
                 "integer"

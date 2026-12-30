@@ -99,6 +99,7 @@ thresholds come from the Bastion's gauges, not from chart values.
 | `quader_bastion_throughput_wait_seconds_total{class}` | Bastion | Seconds downloads waited for the cap: rising by one a second per download means the cap sets the pace |
 | `quader_bastion_throughput_refused_total{class, reason}` | Bastion | Downloads refused at the cap (`busy`) or for a used-up hour (`hour`) |
 | `quader_bastion_cache_no_room_total{area}` | Bastion | Files served without being kept: rising for long, the cache churns; raise `bastion.cache.max_bytes` |
+| `quader_bastion_cache_errors_total{op="spool"}` | Bastion | Files served without being kept because the temporary storage had no room for their size; raise `bastion.cache.spool_max_bytes` |
 
 `sum by (class) (rate(quader_bastion_forwarded_bytes_total{bastion="partners"}[5m]))` *(example)* is the bandwidth a Bastion takes.
 

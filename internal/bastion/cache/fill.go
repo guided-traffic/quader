@@ -34,31 +34,45 @@ type Fill struct {
 	segments *segmentHasher
 	n        int64
 	done     bool
-	// reserved is what the fill holds of the spool budget; the file's removal gives it back.
+	// reserved is what the fill holds of the spool budget: the announced size from its start, and the bytes beyond it as they are
+	// written. The file's removal gives it back.
 	reserved int64
-	// refused is set when the spool budget refused a write: the fill gave its bytes back at once, so that the
-	// fills that still fit are not held back by one that cannot finish, and it can no longer be committed.
+	// refused is set when the spool budget refused a write beyond the announced size: the fill gave its bytes back at once, so that
+	// the fills that still fit are not held back by one that cannot finish, and it can no longer be committed.
 	refused bool
 }
 
 // NewFill starts a fill for the bytes of an artifact or a shared document whose announced length is size (-1 when the answer
-// announced none). The fill refuses bytes past bastion.cache.max_object_bytes (artifact) or bastion.cache.documents_max_bytes
-// (document) with [ErrTooLarge]; the bytes of all fills in progress together may not pass bastion.cache.spool_max_bytes, and a
-// write that would is refused with [ErrSpoolFull]. The caller then passes the answer through and keeps nothing. A size that
-// would take the area over its high mark starts a sweep at once (R-BAS-089).
+// announced none). All fills in progress together hold at most bastion.cache.spool_max_bytes, and a fill takes its announced size
+// from it here, before its first byte: a size without room is refused with [ErrSpoolFull], one past bastion.cache.max_object_bytes
+// (artifact) or bastion.cache.documents_max_bytes (document) with [ErrTooLarge], and the caller passes the answer through and keeps
+// nothing. A write takes room only for bytes beyond the announced size and is refused with the same errors; a fill it breaks is cut.
+// A size that would take the area over its high mark starts a sweep at once (R-BAS-089).
 func (c *Cache) NewFill(kind EntryKind, size int64) (*Fill, error) {
 	limit := int64(c.cfg.MaxObjectBytes)
 	if kind == EntryDocument {
 		limit = int64(c.cfg.DocumentsMaxBytes)
 	}
+	if size > limit {
+		return nil, ErrTooLarge
+	}
+	reserved := max(size, 0)
+	if !c.spool.reserve(reserved) {
+		c.m.CacheErrors.WithLabelValues(metrics.OpSpool).Inc()
+		return nil, ErrSpoolFull
+	}
 	f, err := os.CreateTemp(c.back.spoolDir, "fill-*")
 	if err != nil {
+		c.spool.release(reserved)
 		return nil, c.back.fail(metrics.OpPut, err)
 	}
 	c.expect(kind, size)
 	// The fill is flushed every 32 MiB while it arrives (Q-STOR-486): an object of up to 2 GiB would otherwise leave its dirty pages in
 	// the Bastion's memory until the machine's write-back.
-	return &Fill{c: c, kind: kind, limit: limit, size: size, f: f, w: syncwrite.NewWriter(f, syncwrite.Every), name: f.Name(), h: sha256.New()}, nil
+	return &Fill{
+		c: c, kind: kind, limit: limit, size: size, reserved: reserved,
+		f: f, w: syncwrite.NewWriter(f, syncwrite.Every), name: f.Name(), h: sha256.New(),
+	}, nil
 }
 
 // Keep makes the temporary file outlive [Fill.Commit], so that a caller can still answer from it when the
@@ -76,7 +90,7 @@ func (f *Fill) Keep() {
 func (f *Fill) ForRanges() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.size >= 0 && f.size <= f.limit && f.c.back.seal == nil {
+	if f.size >= 0 && f.c.back.seal == nil {
 		f.segments = newSegmentHasher(f.size)
 	}
 }
@@ -99,7 +113,8 @@ func (f *Fill) Write(p []byte) (int, error) {
 	if f.n+int64(len(p)) > f.limit {
 		return 0, ErrTooLarge
 	}
-	if f.refused || !f.c.spool.reserve(int64(len(p))) {
+	beyond := max(f.n+int64(len(p))-f.reserved, 0)
+	if f.refused || !f.c.spool.reserve(beyond) {
 		if !f.refused {
 			f.refused = true
 			f.c.m.CacheErrors.WithLabelValues(metrics.OpSpool).Inc()
@@ -108,11 +123,11 @@ func (f *Fill) Write(p []byte) (int, error) {
 		}
 		return 0, ErrSpoolFull
 	}
-	f.reserved += int64(len(p))
+	f.reserved += beyond
 	n, err := f.w.Write(p)
-	if short := int64(len(p) - n); short > 0 {
-		f.c.spool.release(short)
-		f.reserved -= short
+	if over := f.reserved - max(f.size, f.n+int64(n)); over > 0 {
+		f.c.spool.release(over)
+		f.reserved -= over
 	}
 	f.h.Write(p[:n])
 	if f.segments != nil {

@@ -71,7 +71,7 @@ func (e *engine) ask(q *rq, kind mainclient.Kind, validator string, bl *baseline
 	hold := e.newHold(q.ctx())
 	q.hold = hold
 	q.offer = e.offerFor(q, kind, bl)
-	source, sourceRange := e.sourceAsk(q)
+	source, sourceRange := e.sourceAsk(q, bl)
 	resp, err := e.d.Main.Do(hold.ctx, mainclient.Forward{
 		Request: e.forwardRequest(q), Class: e.budgetClass(q), Kind: kind, ClientAddress: q.clientText, IfNoneMatch: validator,
 		Offer: q.offer, ForHead: q.asGet, Source: source, SourceRange: sourceRange,
@@ -402,7 +402,8 @@ func (e *engine) passThrough(q *rq, resp *mainclient.Response, pre []byte, class
 		e.passXorb(q, resp, pre)
 		return
 	}
-	if class == metrics.ClassArtifact && (resp.Status == http.StatusOK || resp.Status == http.StatusPartialContent) && !e.admitTransfer(q, false) {
+	if (class == metrics.ClassArtifact || q.fam == familyFiles || q.xorb != nil) &&
+		(resp.Status == http.StatusOK || resp.Status == http.StatusPartialContent) && !e.admitTransfer(q, false) {
 		return
 	}
 	q.finish(class, result)
@@ -418,27 +419,12 @@ func (e *engine) passThrough(q *rq, resp *mainclient.Response, pre []byte, class
 		}
 	}
 	buf := make([]byte, 32<<10)
-	began, sent := time.Now(), int64(len(pre))
-	rc := http.NewResponseController(q.out)
-	// The waits of the throughput and of the subject's pace are no slowness of the client (R-BAS-097, Q-BAS-330).
-	waited := func() time.Duration { return q.out.paced }
-	if resp.Pacing != nil {
-		waited = func() time.Duration { return resp.Pacing.Waited() + q.out.paced }
-	}
-	q.out.deadline = e.paceChunk
+	q.out.floor = e.newFloor(q.out, resp, int64(len(pre)))
 	for {
 		n, err := resp.Body.Read(buf)
 		if n > 0 {
-			_ = rc.SetWriteDeadline(time.Now().Add(e.paceChunk)) // a chunk that the client does not take in time ends the transfer
 			if _, werr := q.out.Write(buf[:n]); werr != nil {
 				return
-			}
-			sent += int64(n)
-			if e.tooSlow(began, sent, waited()) {
-				// The budget slot is held until the body ends: a client that takes the body slower than the
-				// floor does not keep it (R-BAS-025, Q-BAS-123).
-				e.log.Warn("a pass-through transfer is cut: the client takes it slower than the floor", "bytes", sent, "after", time.Since(began).Round(time.Second).String())
-				panic(http.ErrAbortHandler)
 			}
 		}
 		if err == io.EOF {
@@ -447,6 +433,47 @@ func (e *engine) passThrough(q *rq, resp *mainclient.Response, pre []byte, class
 		if err != nil {
 			panic(http.ErrAbortHandler)
 		}
+	}
+}
+
+// paceFloor is the pace a pass-through asks of its client: the budget slot is held until the body ends, so a client that takes a chunk
+// too late, or the body slower than the floor, does not keep it (R-BAS-025, Q-BAS-123). The waits of the throughput and of the
+// subject's pace are no slowness of the client (R-BAS-097, Q-BAS-330).
+type paceFloor struct {
+	e      *engine
+	began  time.Time
+	sent   int64
+	pacing mainclient.Pacing // the throughput's pacing of the answer's body, nil without a cap
+	idle   time.Duration     // the waits before began
+}
+
+// newFloor starts the pace of the answer resp written to w, of which the client has sent bytes already.
+func (e *engine) newFloor(w *countingWriter, resp *mainclient.Response, sent int64) *paceFloor {
+	p := &paceFloor{e: e, began: time.Now(), sent: sent, pacing: resp.Pacing}
+	p.idle = p.waited(w)
+	return p
+}
+
+// waited is how long the transfer has waited for the throughput and for the subject's pace since the floor began.
+func (p *paceFloor) waited(w *countingWriter) time.Duration {
+	d := w.paced - p.idle
+	if p.pacing != nil {
+		d += p.pacing.Waited()
+	}
+	return d
+}
+
+// before gives the next chunk its time: one that the client does not take in it ends the transfer.
+func (p *paceFloor) before(w *countingWriter) {
+	_ = http.NewResponseController(w.ResponseWriter).SetWriteDeadline(time.Now().Add(p.e.paceChunk))
+}
+
+// after counts n written bytes and cuts the transfer when the client has fallen below the floor.
+func (p *paceFloor) after(w *countingWriter, n int) {
+	p.sent += int64(n)
+	if p.e.tooSlow(p.began, p.sent, p.waited(w)) {
+		p.e.log.Warn("a pass-through transfer is cut: the client takes it slower than the floor", "bytes", p.sent, "after", time.Since(p.began).Round(time.Second).String())
+		panic(http.ErrAbortHandler)
 	}
 }
 
@@ -473,9 +500,13 @@ func (e *engine) onPass(q *rq, resp *mainclient.Response, sent time.Time, bl *ba
 		e.forward(q, mainclient.KindForward, "", nil)
 		return
 	}
-	if resp.Status >= http.StatusBadRequest || q.marked() {
+	switch {
+	case resp.Status >= http.StatusBadRequest || q.marked():
 		e.markVolatileFor(q) // a refusal and an answer to a loop mark are this caller's: another caller is answered otherwise
-	} else {
+	case q.xorb != nil && q.xorb.alone:
+		// The xorb came alone because it was asked for so. The marks of its file end by themselves (markNoRoom), and the file is then
+		// asked for once.
+	default:
 		e.markVolatile(q.cacheKey) // a search or another answer that is nobody's to share
 	}
 	keepable := resp.Status == http.StatusForbidden && !noStore(resp.Header)

@@ -9,8 +9,8 @@ import (
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
 )
 
-// ErrNoRoom: the bytes of a fill would take its area past its limit (R-BAS-089). The fill is not kept, the caller passes the
-// answer through as for [ErrSpoolFull], and a sweep is started.
+// ErrNoRoom: the bytes of a fill would take its area past its limit (R-BAS-089). The bytes are not kept, the
+// fill's callers are answered from its spool, and a sweep is started.
 var ErrNoRoom = errors.New("cache: the area of the fill has no room for its bytes")
 
 // The areas of the estimate, by index.
@@ -164,7 +164,7 @@ func (c *Cache) admit(ctx context.Context, kind EntryKind, sha string, plain int
 		return 0, nil
 	}
 	c.m.CacheNoRoom.WithLabelValues(areaLabel(area)).Inc()
-	c.log.Debug("a fill is passed through unkept: its area has no room", "area", areaLabel(area), "bytes", stored,
+	c.log.Debug("a fill is not kept: its area has no room", "area", areaLabel(area), "bytes", stored,
 		"estimate", c.est.bytes(area), "limit", limit)
 	c.wantSweep()
 	return 0, ErrNoRoom

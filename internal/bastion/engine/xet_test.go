@@ -4,10 +4,16 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/base64"
+	"fmt"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -314,3 +320,145 @@ func TestR_BAS_032_AXorbOfAReplacedFileIsServedFromTheMainInstallation(t *testin
 	replace(0)
 	good("replaced, found before the first byte", 6) // the conditional request, then the file
 }
+
+// longFile is a file of size bytes no test holds in memory: the byte at offset i is 'a' + i%23.
+type longFile struct{ size int64 }
+
+func (f longFile) ReadAt(p []byte, off int64) (int, error) {
+	for i := range p {
+		if off+int64(i) >= f.size {
+			return i, io.EOF
+		}
+		p[i] = byte('a' + (off+int64(i))%23)
+	}
+	return len(p), nil
+}
+
+// xorb is the bytes [first, last] of the file's xorb n, or the whole xorb for a last below 0.
+func (f longFile) xorb(t *testing.T, n, first, last int64) []byte {
+	t.Helper()
+	if last < 0 {
+		_, _, total := xet.SynthXorbSpan(f.size, n)
+		last = total - 1
+	}
+	off, length := xet.SynthFileRange(f.size, n, first, last)
+	var out bytes.Buffer
+	if err := xet.WriteSynthXorb(&out, io.NewSectionReader(f, off, length), f.size, n, first, last); err != nil {
+		t.Fatal(err)
+	}
+	return out.Bytes()
+}
+
+// TestR_HF_034_AXorbOfAFileTheCacheTakesNoFillOf: a xorb of a file the cache takes no fill of is answered from the file as it arrives,
+// the caller's range with 206 and the whole xorb with 200, byte for byte. Where the temporary storage had no room for the file, the
+// next xorbs are asked for alone for a minute, and the file is asked for again after it. Unit tier; a file of two xorbs that is made as
+// it is read, answers of up to 100 KiB.
+func TestR_HF_034_AXorbOfAFileTheCacheTakesNoFillOf(t *testing.T) {
+	file := longFile{size: xet.SynthXorbChunks*64<<10 + 100<<10}
+	etag := `"` + strings.Repeat("c", 64) + `"`
+	link := func(n int) string {
+		return xetBase() + "xorbs/" + strings.Trim(etag, `"`) + "/" + itoa(n) + "?" + grantQuery(epoch.Add(time.Hour))
+	}
+	for name, c := range map[string]struct {
+		cfg    func(*configT)
+		broken bool
+	}{
+		"no room for it":               {cfg: smallSpool},
+		"no temporary file for a fill": {broken: true, cfg: func(*configT) {}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t, options{cfg: []func(*configT){c.cfg}})
+			if c.broken {
+				if err := os.RemoveAll(filepath.Join(h.cache.dir, "tmp")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			h.main.doFn = func(f mainclient.Forward) (*mainclient.Response, error) {
+				sub := tokenSubject("gr", nil)
+				if f.Source.MaxSize < file.size { // the xorb alone, as for a file above the ask
+					var n, first, last int64 = 0, 0, -1
+					if strings.HasSuffix(f.Request.URL.Path, "/1") {
+						n = 1
+					}
+					status := http.StatusOK
+					if f.SourceRange != "" {
+						status = http.StatusPartialContent
+						if _, err := fmt.Sscanf(f.SourceRange, "bytes=%d-%d", &first, &last); err != nil {
+							return nil, err
+						}
+					}
+					return resp(status, marking(iface.ClassPass, iface.ReadFull, xetRepo, sub), http.Header{}, string(file.xorb(t, n, first, last))), nil
+				}
+				r := resp(http.StatusOK, marking(iface.ClassArtifact, iface.ReadFull, xetRepo, sub), http.Header{"Etag": {etag}}, "")
+				r.Header.Set("Content-Length", strconv.FormatInt(file.size, 10))
+				r.Body = io.NopCloser(io.NewSectionReader(file, 0, file.size))
+				return r, nil
+			}
+			ask := func(what string, n int, rng string, want []byte, alone bool) {
+				t.Helper()
+				status, hdr := http.StatusOK, []string{}
+				if rng != "" {
+					status, hdr = http.StatusPartialContent, []string{"Range", rng}
+				}
+				if w := h.get(link(n), hdr...); w.Code != status || !bytes.Equal(w.Body.Bytes(), want) {
+					t.Errorf("%s: %d with %d bytes, want %d with the xorb's %d", what, w.Code, w.Body.Len(), status, len(want))
+				}
+				size := int64(h.e.cfg.Cache.MaxObjectBytes)
+				if alone {
+					size = 1
+				}
+				reqs := h.main.requests()
+				if got := reqs[len(reqs)-1]; got.Source.MaxSize != size || got.SourceRange != rng {
+					t.Errorf("%s: asked for a source of at most %d bytes and the range %q, want %d and %q", what, got.Source.MaxSize, got.SourceRange, size, rng)
+				}
+			}
+			ask("the first xorb's range", 0, "bytes=65000-70000", file.xorb(t, 0, 65000, 70000), false)
+			ask("the last xorb's range", 1, "bytes=10-40000", file.xorb(t, 1, 10, 40000), !c.broken)
+			h.clock.advance(volatileTTL / 2)
+			ask("the last xorb", 1, "", file.xorb(t, 1, 0, -1), !c.broken)
+			h.clock.advance(volatileTTL/2 + time.Second)
+			if key := xorbTarget(xetRepo, strings.Trim(etag, `"`)); !c.broken && h.e.isVolatile(key) {
+				t.Error("a xorb asked for alone renewed the mark of its file, whose next callers would each ask for the room")
+			}
+			ask("the last xorb after the mark's minute", 1, "", file.xorb(t, 1, 0, -1), false)
+		})
+	}
+}
+
+// TestR_BAS_025_AXorbOfAPassedFileDoesNotHoldItsSlotForAClientThatDoesNotTakeIt: the xorb read from a file the cache takes no fill of
+// is held to the pace of every pass-through: a client that takes no chunk is cut, and the body, which holds the budget slot, is
+// closed. Unit tier over a local connection, under a second; the bytes a socket's buffers take.
+func TestR_BAS_025_AXorbOfAPassedFileDoesNotHoldItsSlotForAClientThatDoesNotTakeIt(t *testing.T) {
+	file := longFile{size: xet.SynthXorbChunks * 64 << 10}
+	h := newHarness(t, options{})
+	if err := os.RemoveAll(filepath.Join(h.cache.dir, "tmp")); err != nil {
+		t.Fatal(err)
+	}
+	h.e.paceChunk, h.e.paceGrace, h.e.paceMinRate = 300*time.Millisecond, 400*time.Millisecond, 1<<20
+	closed := make(chan struct{})
+	h.main.doFn = func(mainclient.Forward) (*mainclient.Response, error) {
+		r := resp(http.StatusOK, marking(iface.ClassArtifact, iface.ReadFull, xetRepo, tokenSubject("gr", nil)),
+			http.Header{"Etag": {`"` + strings.Repeat("c", 64) + `"`}}, "")
+		r.Header.Set("Content-Length", strconv.FormatInt(file.size, 10))
+		r.Body = readCloser{Reader: io.NewSectionReader(file, 0, file.size), Closer: closerFunc(sync.OnceFunc(func() { close(closed) }))}
+		return r, nil
+	}
+	srv := httptest.NewServer(h.e)
+	t.Cleanup(srv.Close)
+	c, err := net.Dial("tcp", srv.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	fmt.Fprintf(c, "GET %sxorbs/%s/0?%s HTTP/1.1\r\nHost: packages.example.com\r\n\r\n", xetBase(), strings.Repeat("c", 64), grantQuery(epoch.Add(time.Hour)))
+	select {
+	case <-closed:
+	case <-time.After(15 * time.Second):
+		t.Fatal("the body of a client that takes no byte is still open")
+	}
+}
+
+// closerFunc is a Close that calls the function.
+type closerFunc func()
+
+func (f closerFunc) Close() error { f(); return nil }

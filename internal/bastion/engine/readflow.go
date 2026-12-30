@@ -450,6 +450,20 @@ func (e *engine) markVolatileFor(q *rq) {
 	e.volatile.put(volatileKeyOf(q), e.now().Add(volatileTTL), 0)
 }
 
+// foundNoRoom reports whether the spool had no room for the file of a cache key within the last minute: its callers are passed through
+// without asking for room again (Q-BAS-131).
+func (e *engine) foundNoRoom(key string) bool {
+	until, ok := e.noRoom.get(key)
+	return ok && e.now().Before(until)
+}
+
+// markNoRoom marks a cache key whose file the spool has no room for, for every caller. Its fetches are not collapsed while the mark
+// stands, since none of them leaves anything to share; both marks end together, so one caller then tries again and the others follow.
+func (e *engine) markNoRoom(key string) {
+	e.noRoom.put(key, e.now().Add(volatileTTL), 0)
+	e.markVolatile(key)
+}
+
 // remoteLock takes the fetch lock across replicas when Valkey and the bucket backend make a fetch of one
 // replica useful to the others (R-BAS-025). held is true when the caller fetches; a lock that cannot be taken
 // for any reason other than another holder only makes this replica fetch itself.

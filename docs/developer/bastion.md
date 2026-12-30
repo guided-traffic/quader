@@ -693,8 +693,10 @@ spools the body below the volume or the pod's temporary directory. `fillSpool` t
 engine (`background`; in the request while the engine drains): the body of the response (the slot of the budget is freed when it ends), the context of the request to the
 main installation (`mainHold`, below) and the end of the flight of the collapsed
 fetch (`handle`: the waiters wake at the commit and not when the leader's client is done). `run` reads at the main installation's speed, with a 60 s stall bound, writes the spool,
-checks the length and `Fill.Commit` checks the SHA-256 against the content address of the `ETag`, writes the entry, and then `fillOK`; a mismatch, a wrong length or a spool that
-cannot take the bytes is `fillFailed` and keeps nothing. A fill that cannot be started (`NewFill` fails) is passed through and marks its key (Q-BAS-86). The client of the request
+checks the length and `Fill.Commit` checks the SHA-256 against the content address of the `ETag`, writes the entry, and then `fillOK`; a mismatch, a wrong length or a storage that
+refuses a write is `fillFailed` and keeps nothing. A fill that cannot be started (`NewFill` fails) is passed through and marks its key (Q-BAS-86); for
+want of room (`ErrSpoolFull`) it sets a second mark (`markNoRoom`), under which the key's callers are passed through without `NewFill`, offer no
+handover and ask for a xorb alone (Q-BAS-69370). The client of the request
 is served by `serveFill` from the spool at its own pace (`streamFill`): its conditionals and its `Range` are answered at once from the answer's validator, date and length
 (Q-BAS-172), then everything of its range but the last 64 KiB while the fill runs, the rest at `fillOK`, a cut connection (`http.ErrAbortHandler`) at `fillFailed`. `Fill.Keep`
 leaves the spool readable after the commit, so a backend that refuses the commit does not fail the request (R-BAS-030). The spool file is removed when the goroutine and every
@@ -712,7 +714,7 @@ decides who ends the request to the main installation; a hard disable ends it in
 | taken | `take` in `fillSpool` and `onHandover`; `ok == false` (ended already) starts no fill (`abandonFill`) | the fill's `end` |
 
 The body of a **pass-through** (`passThrough`) cannot be spooled and holds its slot at the client's pace: each chunk has a write deadline of 10 s
-and after 30 s the average must reach 64 KiB per second (`tooSlow`), or the transfer is cut (H-471). It holds no other caller: `passThrough`
+and after 30 s the average must reach 64 KiB per second (`paceFloor`, which `passXorb` sets as well), or the transfer is cut (H-471). It holds no other caller: `passThrough`
 ends the flight and the fetch lock first (`handle.done`), so what an answer leaves for others is written before the call; `serveSource` does
 the same for a document served from memory. With the shared stores the end of the fetch lock is two Valkey commands before the leader's status
 line, each bounded by the Valkey client's command timeout. The bounds are fields of `engine` set from the constants in
@@ -772,8 +774,8 @@ SHA-256, the entry with the marking's package and counting.
 
 | Step | Where | What it does |
 |---|---|---|
-| Offer | `offerFor`, called by `send` in [forward.go](../../internal/bastion/engine/forward.go) | `Quader-Bastion-Handover: accept; max-size=<n>` on a `GET` forwarded on a miss or as the Bastion's own conditional request, while `link.State().Handover`, not cooling down and the key not marked; `n = min(max_object_bytes, Cache.SpoolRoom())`. Never on a `HEAD`, a probe, a core route of `/v2/`, a follower's conditional request (`bl.run`), a continuation, or the forward that replaces a failed handover (`rq.noOffer`) |
-| Answer | `process` → `onHandover` | the class `handover` is never passed on: its empty body is closed at once (the budget slot is free), the value checked (`checkHandover`: `iface.Handover.Check` with the engine's clock, the offer, the `ETag`, `refusedHosts`, and a `Vary` the Bastion can key on), the fill prepared and the spool's room checked |
+| Offer | `offerFor`, called by `send` in [forward.go](../../internal/bastion/engine/forward.go) | `Quader-Bastion-Handover: accept; max-size=<n>` on a `GET` forwarded on a miss or as the Bastion's own conditional request, while `link.State().Handover`, not cooling down and the key marked neither by `markNoOffer` nor by `markNoRoom`; `n = min(max_object_bytes, Cache.SpoolRoom())`. Never on a `HEAD`, a probe, a core route of `/v2/`, a follower's conditional request (`bl.run`), a continuation, or the forward that replaces a failed handover (`rq.noOffer`) |
+| Answer | `process` → `onHandover` | the class `handover` is never passed on: its empty body is closed at once (the budget slot is free), the value checked (`checkHandover`: `iface.Handover.Check` with the engine's clock, the offer, the `ETag`, `refusedHosts`, and a `Vary` the Bastion can key on), and the fill started, which takes the room |
 | Direct read | `handover.Client.Open` with the hold's detached context, then `runFill` | the link client's one `GET`, checked up to the first 64 KiB of verified plaintext (Q-BAS-291); the fill reads the rest at the store's speed, `quader_bastion_fill_bytes_total{source="store"}` |
 | Before the first byte | `fallback` | the forward without the offer through `send` (no second miss of the guard, Q-BAS-292); the cooldown (`handoverCooldown`, 60 s) for a failure of the network or the store (`handover.Error.Cooldown`) and for a value the Bastion refuses (`checkHandover`'s `refused`, Q-BAS-293), not for a cache or spool of its own that cannot take the fill |
 | After the first byte | `fillRun.run` → `turnToMain` | a digest that differs (`handover.ErrDigest`) fails the fill and marks the key (`markNoOffer`, for `artifact_revalidate_after`); any other break closes the read and continues the spool with `mainclient.Forward{RangeFrom, IfRange}`; `continues` accepts only the `206` of the rest with the fill's `ETag`. The stall bound ends the direct read first (`fillRun.stall`), the request to the main installation after the turn |
@@ -1458,7 +1460,7 @@ and `DeleteObject`; the default is the artifact area, and the wrong area is a mi
 | Call | What it does |
 |---|---|
 | `Ready(ctx)` | checks the backend (write, read, delete a probe) until one check succeeds, then answers nil without a request: the gate of the first readiness only |
-| `NewFill(kind, size)` → `Fill` | spools a response while it is streamed (`Write`, running `SHA256`, `Size`); `size` is the announced length (`-1` for none), and one that would take the area over its high mark asks for a sweep at once; `Commit(ctx, sha)` verifies, admits the bytes against the area's room, commits under the address and removes the spool, `Abort()` discards; refuses bytes past `max_object_bytes` (artifact) or `documents_max_bytes` (document) with `ErrTooLarge`, a write that would take the fills in progress of the replica past `spool_max_bytes` with `ErrSpoolFull` (the fill gives its bytes back at once and cannot be committed; the engine passes the answer through unkept), and a commit that would take its area past its limit with `ErrNoRoom` (R-BAS-089: counted, a sweep asked for; a kept fill still answers from its file, so the engine serves the caller and keeps nothing) |
+| `NewFill(kind, size)` → `Fill` | spools a response while it is streamed (`Write`, running `SHA256`, `Size`); `size` is the announced length (`-1` for none), taken from the spool's room before the first byte: without room `NewFill` answers `ErrSpoolFull`, counted once, and the engine passes the answer through; one that would take the area over its high mark asks for a sweep at once; `Commit(ctx, sha)` verifies, admits the bytes against the area's room, commits under the address and removes the spool, `Abort()` discards; refuses a size or bytes past `max_object_bytes` (artifact) or `documents_max_bytes` (document) with `ErrTooLarge`, a write beyond the announced size without room with `ErrSpoolFull` (the fill gives its room back at once and cannot be committed), and a commit that would take its area past its limit with `ErrNoRoom` (R-BAS-089: counted, a sweep asked for; a kept fill still answers from its file, so the engine serves the caller and keeps nothing) |
 | `StoreEntry(ctx, cacheKey, entry)` | signs (HMAC over every field and the cache key) and stores; write the entry after `Commit` |
 | `LookupEntry(ctx, cacheKey)` | `ErrNotFound` is a miss: no entry, a failed signature (entry deleted, `evictions{stale}`), bytes gone (entry deleted, `evictions{missing}`), a size that differs from the entry's (counted corrupt, object deleted); any other error is the backend's: serve a miss |
 | `Open(ctx, cacheKey, entry)` | full read through the verifying reader; the last 64 KiB are released only after the SHA-256 and size matched; a mismatch returns `ErrCorrupt` from `Read`, deletes the object and the entry of the key, counts `quader_bastion_cache_corrupt_total`; a body longer than the entry is refused at once |
@@ -1483,10 +1485,10 @@ flowchart LR
 
 **The spool budget** ([spool.go](../../internal/bastion/cache/spool.go), [Q-BAS-131](../spec/bastion.md#q-bas-131--the-bytes-of-the-fills-in-progress-are-bounded-and-the-chart-sizes-the-volumes-from-the-bound)).
 `bastion.cache.spool_max_bytes` (2 GiB, at least `max_object_bytes`) bounds the bytes that all fills in progress of a replica hold in temporary storage:
-the bucket backend's `tmp` volume, or the `tmp` directory of the cache volume. A fill reserves before it writes and gives back when its file is removed
-(`Commit`, `Abort`); a refusal counts in `quader_bastion_cache_errors_total{op="spool"}`. The chart sizes `tmp.sizeLimit` from it (spool plus 256 MiB with the bucket
+the bucket backend's `tmp` volume, or the `tmp` directory of the cache volume. A fill reserves its announced size in `NewFill`, bytes beyond it before
+it writes them, and gives all of it back when its file is removed (`Commit`, `Abort`); a refusal counts in `quader_bastion_cache_errors_total{op="spool"}`. The chart sizes `tmp.sizeLimit` from it (spool plus 256 MiB with the bucket
 backend) and refuses a volume that cannot hold it ([helm-chart.md](helm-chart.md#the-bastion-chart)); what is left open is
-[H-450](../spec/bastion.md#h-450--a-fill-that-does-not-fit-the-spool-is-passed-through-unkept-and-a-request-answered-from-the-spool-fails).
+[H-450](../spec/bastion.md#h-450--a-large-file-for-which-the-temporary-storage-has-no-room-is-served-and-not-kept-and-a-volume-something-else-fills-is-not-watched).
 A fill's file, the spool of a stored object and a sealed object are written through `internal/syncwrite`, flushed to the disk every 32 MiB, so
 an object of 2 GiB never leaves its dirty pages in the pod's memory at once ([storage.md](../spec/storage.md) Q-STOR-486).
 

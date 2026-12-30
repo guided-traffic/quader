@@ -16,6 +16,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/bastion/cache"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastion/mainclient"
 	"github.com/guided-traffic/quader/internal/bastion/shared"
@@ -374,6 +375,17 @@ func TestR_BAS_025_APassThroughHoldsNoOtherCallerOfItsKey(t *testing.T) {
 				if err := os.RemoveAll(filepath.Join(h.cache.dir, "tmp")); err != nil {
 					t.Fatal(err)
 				}
+			},
+			class: iface.ClassArtifact, repo: "web/npm-all", status: http.StatusOK, etag: address, path: same(tgz), key: tgz,
+		},
+		"an artifact the spool has no room for": {
+			cfg: smallSpool,
+			setup: func(t *testing.T, h *harness) {
+				beside, err := h.cache.NewFill(cache.EntryArtifact, 1<<20-1<<10)
+				if err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(beside.Abort)
 			},
 			class: iface.ClassArtifact, repo: "web/npm-all", status: http.StatusOK, etag: address, path: same(tgz), key: tgz,
 		},

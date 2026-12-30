@@ -150,6 +150,9 @@ type engine struct {
 	priv     *lruCache[*privDoc]
 	vary     *lruCache[[]string]
 	volatile *lruCache[time.Time]
+	// noRoom marks the cache keys whose file found no room in the spool (Q-BAS-131). It stands beside volatile, which is also set for
+	// answers that say nothing about room.
+	noRoom *lruCache[time.Time]
 
 	checks, fetches *group
 
@@ -251,6 +254,7 @@ func newFlow(d Deps) (*engine, error) {
 	e.priv = newLRU[*privDoc](0, int64(e.cfg.Cache.PrivateDocumentsMaxBytes), nil)
 	e.vary = newLRU[[]string](varyEntries, 0, nil)
 	e.volatile = newLRU[time.Time](volatileEntries, 0, nil)
+	e.noRoom = newLRU[time.Time](volatileEntries, 0, nil)
 	e.op = newOperation()
 	e.watchDisable()
 	return e, nil
@@ -341,5 +345,6 @@ func (e *engine) janitor() {
 	e.neg.retain(func(_ lruKey, n *negEntry) bool { return now.Before(n.StoredAt.Add(e.cfg.Cache.NegativePeriod)) })
 	running := func(_ lruKey, until time.Time) bool { return now.Before(until) }
 	e.volatile.retain(running)
+	e.noRoom.retain(running)
 	e.noOffer.retain(running)
 }

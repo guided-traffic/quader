@@ -7819,8 +7819,8 @@ day:**
 - **The Bastion** (its own chart): the fills in progress hold at most `bastion.cache.spool_max_bytes` (2GiB by default). Where they are
   spooled into the pod's `tmp` volume (the bucket backend, or the volume backend with a cache key) the chart sizes that volume from the
   budget plus a headroom; with the volume backend they lie on the cache volume, whose default `cacheVolume.size` (25Gi) lies above the
-  cache's `max_bytes` (20GiB) plus that budget (Q-BAS-131). With those sizes the volume cannot fill from the fills; a fill beyond the budget is passed
-  through unkept and counted in `quader_bastion_cache_errors_total{op="spool"}`. Unchanged.
+  cache's `max_bytes` (20GiB) plus that budget (Q-BAS-131). With those sizes the volume cannot fill from the fills; a file without room for its
+  size is passed through, not kept, and counted in `quader_bastion_cache_errors_total{op="spool"}`. Unchanged.
 - **The loader of the image scanner's database** (`vuln-scanner-grype` or `vuln-scanner-trivy`, container `database`) keeps its own
   budget, `dir_budget`, in the volume `grype-db` or `trivy-db` (R-VULN-049, R-VULN-057; Grype's loader holds 20 times the archive before
   its import); a database that does not fit beside the newest replaces it, and a pod's older database shows on the System

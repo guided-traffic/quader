@@ -43,6 +43,8 @@ const (
 // xorbView is a xorb request the Bastion answers from the file it keeps (Q-BAS-570): n is the number of the xorb in the file.
 type xorbView struct {
 	n int64
+	// alone is set when the forward asked for the xorb and not for its file, for which the spool had no room (sourceAsk).
+	alone bool
 }
 
 // xetRest is the part of a request's path below its repository's address when it is a Xet read of a Hugging Face repository,
@@ -123,12 +125,18 @@ func xorbTarget(repo, sha string) string {
 }
 
 // sourceAsk is the ask for the source a xorb's forward carries (Q-BAS-570): the largest file the cache keeps, none for every other
-// request. A file above it is answered with the xorb, which is passed through.
-func (e *engine) sourceAsk(q *rq) (iface.SourceAsk, string) {
+// request. A file above it is answered with the xorb, which is passed through. While the spool has no room for the file and nothing
+// of it is kept or on its way, the ask is one byte, so that a xorb is not read from the start of a file nobody keeps.
+func (e *engine) sourceAsk(q *rq, bl *baseline) (iface.SourceAsk, string) {
 	if q.xorb == nil {
 		return iface.SourceAsk{}, ""
 	}
-	return iface.SourceAsk{MaxSize: int64(e.cfg.Cache.MaxObjectBytes)}, q.r.Header.Get("Range")
+	size := int64(e.cfg.Cache.MaxObjectBytes)
+	q.xorb.alone = e.foundNoRoom(q.cacheKey) && (bl == nil || bl.ent == nil && bl.run == nil)
+	if q.xorb.alone {
+		size = 1
+	}
+	return iface.SourceAsk{MaxSize: size}, q.r.Header.Get("Range")
 }
 
 // serveXorb answers a xorb request from the file of size bytes the Bastion keeps (Q-BAS-570), as the main installation answers it
@@ -218,7 +226,7 @@ func (e *engine) serveXorbFill(q *rq, r *fillRun, label string, cached bool) {
 }
 
 // passXorb answers a xorb request from the main installation's answer of the source when the cache took no fill of it: the range
-// of the file read from the body as it arrives.
+// of the file read from the body as it arrives, at the pace of every pass-through (R-BAS-025).
 func (e *engine) passXorb(q *rq, resp *mainclient.Response, pre []byte) {
 	size := contentLength(resp.Header)
 	if size < 0 {
@@ -231,6 +239,7 @@ func (e *engine) passXorb(q *rq, resp *mainclient.Response, pre []byte) {
 		if _, err := io.CopyN(io.Discard, body, off); err != nil {
 			return nil, err
 		}
+		q.out.floor = e.newFloor(q.out, resp, 0) // from here on the client's pace decides how long the budget slot is held
 		return io.NopCloser(io.LimitReader(body, length)), nil
 	}
 	if !e.serveXorb(q, size, open, metrics.SourceMain, false) {

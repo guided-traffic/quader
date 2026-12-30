@@ -47,8 +47,9 @@ func mainHosts(base string, urls ...string) []string {
 
 // offerFor is the offer of R-BAS-072 on a forward, or the zero offer, which sends nothing: a GET forwarded on a miss or as
 // the Bastion's own conditional request, while the last handshake said handover: true, the replica is not cooling down and
-// the cache key is not marked; never on a probe (which does not come here), a core route of the registry root, the
-// conditional request of a caller that follows a running fill, a continuation or a forward that replaces a failed handover.
+// the cache key is not marked, for bytes that failed their digest or for want of room in the spool; never on a probe (which does
+// not come here), a core route of the registry root, the conditional request of a caller that follows a running fill, a
+// continuation or a forward that replaces a failed handover.
 // The size is the smaller of max_object_bytes and what the spool of fills can take now, so the main installation hands over
 // only what the Bastion keeps (Q-BAS-233).
 func (e *engine) offerFor(q *rq, kind mainclient.Kind, bl *baseline) iface.HandoverOffer {
@@ -57,7 +58,7 @@ func (e *engine) offerFor(q *rq, kind mainclient.Kind, bl *baseline) iface.Hando
 		kind != mainclient.KindForward && kind != mainclient.KindConditional,
 		bl != nil && bl.run != nil:
 		return iface.HandoverOffer{}
-	case !e.d.Link.State().Handover, e.coolingDown(), e.marked(q.cacheKey):
+	case !e.d.Link.State().Handover, e.coolingDown(), e.marked(q.cacheKey), e.foundNoRoom(q.cacheKey):
 		return iface.HandoverOffer{}
 	}
 	return iface.HandoverOffer{MaxSize: min(int64(e.cfg.Cache.MaxObjectBytes), e.d.Cache.SpoolRoom())}
@@ -124,13 +125,13 @@ func (e *engine) onHandover(q *rq, resp *mainclient.Response, sent time.Time) {
 	}
 	e.putURL(q, resp.Marking, sent, answerVal{Allowed: true})
 	fill, err := e.d.Cache.NewFill(cache.EntryArtifact, h.Size)
-	if err != nil {
-		e.fallback(q, h.Connection, errors.New("the cache cannot start a fill"), false)
+	if errors.Is(err, cache.ErrSpoolFull) {
+		e.markNoRoom(q.cacheKey) // the fallback's answer is passed through without asking for room again
+		e.fallback(q, h.Connection, errors.New("the spool of fills cannot take the blob now"), false)
 		return
 	}
-	if e.d.Cache.SpoolRoom() < h.Size {
-		fill.Abort()
-		e.fallback(q, h.Connection, errors.New("the spool of fills cannot take the blob now"), false)
+	if err != nil {
+		e.fallback(q, h.Connection, errors.New("the cache cannot start a fill"), false)
 		return
 	}
 	end, ok := q.hold.take()

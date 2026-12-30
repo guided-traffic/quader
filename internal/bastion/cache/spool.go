@@ -6,10 +6,10 @@ import (
 )
 
 // spoolBudget bounds the bytes that the fills in progress of a replica hold in temporary storage together
-// (bastion.cache.spool_max_bytes, Q-BAS-131). A fill reserves the bytes before it writes them and gives them
-// back when its file is removed; a write that would pass the budget is refused with [ErrSpoolFull] and the
-// caller passes the answer through unkept, so the temporary storage of the pod never fills beyond what the
-// chart sized it for (an emptyDir over its sizeLimit evicts the pod). A limit of zero or less is no limit.
+// (bastion.cache.spool_max_bytes, Q-BAS-131). A fill reserves its announced size when it starts, bytes beyond it before it
+// writes them, and gives all of it back when its file is removed. A fill whose size does not fit is refused with [ErrSpoolFull]
+// before its first byte and the caller passes the answer through unkept, so the temporary storage of the pod never fills beyond
+// what the chart sized it for (an emptyDir over its sizeLimit evicts the pod). A limit of zero or less is no limit.
 type spoolBudget struct {
 	mu    sync.Mutex
 	limit int64

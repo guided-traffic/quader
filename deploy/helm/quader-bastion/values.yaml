@@ -105,7 +105,7 @@ config:
       # spool_max_bytes to at least as much, and max_bytes for several models. A file above huggingface.xet_read_threshold (50 GB) is
       # read by Xet and kept only with max_object_bytes above 50 GB.
       max_object_bytes: 2GiB
-      spool_max_bytes: 2GiB             # the fills in progress of a replica hold at most this in temporary storage; at least max_object_bytes
+      spool_max_bytes: 2GiB             # the files that arrive hold at most this in temporary storage, each its whole size from its start; one without room is served and not kept; at least max_object_bytes
       documents_max_bytes: 2GiB         # a share of max_bytes for metadata
       private_documents_max_bytes: 256MiB  # per replica, memory
       metadata_revalidate_after: 1m

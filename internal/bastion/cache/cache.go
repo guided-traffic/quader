@@ -44,10 +44,12 @@ var (
 	ErrMismatch = errors.New("cache: the bytes do not match their content address")
 	// ErrCorrupt: stored bytes failed verification while they were served (R-BAS-032); the object is deleted.
 	ErrCorrupt = errors.New("cache: stored bytes failed verification")
-	// ErrTooLarge: a fill grew past the limit of its kind (bastion.cache.max_object_bytes, documents_max_bytes).
+	// ErrTooLarge: a fill's announced size or its bytes are past the limit of its kind (bastion.cache.max_object_bytes,
+	// documents_max_bytes).
 	ErrTooLarge = errors.New("cache: the object is larger than the cache keeps")
-	// ErrSpoolFull: the fills in progress hold bastion.cache.spool_max_bytes together and this one would pass it
-	// (Q-BAS-131); the caller passes the answer through and keeps nothing, like for [ErrTooLarge].
+	// ErrSpoolFull: with this one the fills in progress would hold more than bastion.cache.spool_max_bytes together (Q-BAS-131).
+	// From [Cache.NewFill] the caller passes the answer through and keeps nothing, like for [ErrTooLarge]; from a write beyond the
+	// announced size the fill is cut.
 	ErrSpoolFull = errors.New("cache: the fills in progress hold the temporary storage the cache may use")
 	// ErrInvalid: a content address, key hash or replica name that is not of the layout's form.
 	ErrInvalid = errors.New("cache: invalid name")

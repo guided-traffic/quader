@@ -7,11 +7,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/bastion/budget"
+	"github.com/guided-traffic/quader/internal/bastion/cache"
 	"github.com/guided-traffic/quader/internal/bastion/guard"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastion/mainclient"
@@ -24,8 +26,9 @@ import (
 // The budgets of the Bastion's place in the request flow (R-BAS-096, R-LIM-044): the site double, the local shared state and the
 // harness's clock; an artifact of 64 bytes and a document of a few bytes.
 
-// budgetSite is a site harness whose requests are charged at a place whose every rule has the figures f, in the mode.
-func budgetSite(t *testing.T, f iface.Figures, mode iface.LimitsMode) (*siteHarness, *usage.Buffer) {
+// budgetSite is a site harness whose requests are charged at a place whose every rule has the figures f, in the mode. cfg changes the
+// Bastion's configuration file.
+func budgetSite(t *testing.T, f iface.Figures, mode iface.LimitsMode, cfg ...func(*configT)) (*siteHarness, *usage.Buffer) {
 	t.Helper()
 	clk := &testClock{t: epoch}
 	st := shared.NewLocal(1, clk.now)
@@ -35,7 +38,7 @@ func budgetSite(t *testing.T, f iface.Figures, mode iface.LimitsMode) (*siteHarn
 	}
 	use := usage.New(0)
 	b := budget.New(budget.Options{Limiter: st.Limiter, Counters: st.Budget, Usage: use, Metrics: m, MaxInFlight: 1024, Now: clk.now})
-	s := newSiteHarness(t, options{clock: clk, state: st, m: m, budgets: b})
+	s := newSiteHarness(t, options{cfg: cfg, clock: clk, state: st, m: m, budgets: b})
 	c := settings.Builtin()
 	c.Revision = 2
 	c.Limits.Mode = mode
@@ -114,6 +117,62 @@ func TestR_LIM_044_ABastionInAuditServesPastTheBudgetAndStillHoldsItsFloodProtec
 	s.guard.mu.Unlock()
 	if w := s.get("/api/npm/web/npm-all/p.tgz"); w.Code != http.StatusTooManyRequests || problemCode(w) != iface.CodeRateLimited {
 		t.Fatalf("an address past the flood figure in Audit: %d %s", w.Code, w.Body)
+	}
+}
+
+// TestR_BAS_096_ADownloadPassedThroughForWantOfRoomIsCheckedAsAKeptOne: a caller over its bytes of the day is refused before the first
+// byte of a file below /files/ that is kept as a document and of a xorb, also while the temporary storage has no room for them: the
+// file is passed through then, and the xorb comes alone once its file is marked. Unit tier, milliseconds; a file of 100 KiB.
+func TestR_BAS_096_ADownloadPassedThroughForWantOfRoomIsCheckedAsAKeptOne(t *testing.T) {
+	file := payload(100 << 10)
+	etag := http.Header{"Etag": {`"` + sha(file) + `"`}}
+	xorb := xetBase() + "xorbs/" + sha(file) + "/0?" + grantQuery(epoch.Add(time.Hour))
+	for name, c := range map[string]struct {
+		path   string
+		grant  bool // the path's grant is the credential
+		answer func(mainclient.Forward, iface.Subject) *mainclient.Response
+	}{
+		"a file kept as a document": {"/files/web/npm-all/tools/w.bin", false, func(_ mainclient.Forward, sub iface.Subject) *mainclient.Response {
+			return resp(http.StatusOK, marking(iface.ClassShared, iface.ReadFull, "web/npm-all", sub), etag.Clone(), string(file))
+		}},
+		"a xorb": {xorb, true, func(f mainclient.Forward, sub iface.Subject) *mainclient.Response {
+			if f.Source.MaxSize < int64(len(file)) {
+				return resp(http.StatusOK, marking(iface.ClassPass, iface.ReadFull, xetRepo, sub), nil, "the xorb alone")
+			}
+			return resp(http.StatusOK, marking(iface.ClassArtifact, iface.ReadFull, xetRepo, sub), etag.Clone(), string(file))
+		}},
+	} {
+		for _, room := range []bool{true, false} {
+			t.Run(name+", room "+strconv.FormatBool(room), func(t *testing.T) {
+				s, _ := budgetSite(t, iface.Figures{BytesPerDay: limitOf(1)}, iface.ModeEnforce, smallSpool)
+				s.e.docMemory = 512
+				auth := []string{"Authorization", bearer(s.full)}
+				if w := s.get("/api/npm/web/npm-all/p.tgz", auth...); w.Code != http.StatusOK {
+					t.Fatalf("the download that spends the figure: %d %s", w.Code, w.Body)
+				}
+				s.e.wg.Wait()
+				if !room {
+					other, err := s.cache.NewFill(cache.EntryArtifact, s.cache.SpoolRoom())
+					if err != nil {
+						t.Fatal(err)
+					}
+					defer other.Abort()
+				}
+				s.main.doFn = func(f mainclient.Forward) (*mainclient.Response, error) {
+					sub, _, _ := s.site.subject(s.full)
+					return c.answer(f, sub), nil
+				}
+				if c.grant {
+					auth = nil
+				}
+				for i := range 2 { // the first finds no room, the second is asked for under the mark
+					if w := s.get(c.path, auth...); w.Code != http.StatusTooManyRequests {
+						t.Errorf("request %d over the figure: %d with %d bytes, want 429 before the first byte", i+1, w.Code, w.Body.Len())
+					}
+					s.e.wg.Wait()
+				}
+			})
+		}
 	}
 }
 

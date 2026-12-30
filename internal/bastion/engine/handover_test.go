@@ -23,6 +23,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
+	"github.com/guided-traffic/quader/internal/bastion/cache"
 	"github.com/guided-traffic/quader/internal/bastion/handover"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastion/mainclient"
@@ -442,7 +443,8 @@ func TestR_BAS_074_TheDirectReadAndItsVerification(t *testing.T) {
 // caller receives, counts fallback and starts the cooldown; a cut after 128 KiB of a plain object and a flipped third
 // segment of an encrypted one continue with Range: bytes=131072- and If-Range, without the offer, and the caller receives
 // the whole blob; a plain object replaced by other bytes of the same length cuts every caller before its last 64 KiB,
-// keeps nothing, and the next miss of the key sends no offer.
+// keeps nothing, and the next miss of the key sends no offer; a blob the spool has no room for ends in a forward without the offer
+// whose bytes the caller receives, refused once, and is taken when it fits.
 func TestR_BAS_075_ADirectReadThatFails(t *testing.T) {
 	t.Run("a refused link falls back and cools down", func(t *testing.T) {
 		x := newHandoverRig(t, options{})
@@ -560,6 +562,38 @@ func TestR_BAS_075_ADirectReadThatFails(t *testing.T) {
 			}
 		})
 	}
+	t.Run("a blob the spool has no room for falls back and its key offers nothing for a minute", func(t *testing.T) {
+		x := newHandoverRig(t, options{cfg: []func(*configT){smallSpool}})
+		blob := payload(700 << 10)
+		x.hand(t, hoTgz, blob, true)
+		var beside *cache.Fill // takes the room between the offer and the handover
+		x.mutate = func(*iface.Handover) {
+			var err error
+			if beside, err = x.cache.NewFill(cache.EntryArtifact, 500<<10); err != nil {
+				t.Error(err)
+			}
+		}
+		whole := func(what string) {
+			t.Helper()
+			if w := x.get(hoTgz, "Authorization", bearer(x.full)); w.Code != http.StatusOK || !bytes.Equal(w.Body.Bytes(), blob) {
+				t.Fatalf("%s: %d, %d bytes", what, w.Code, w.Body.Len())
+			}
+		}
+		whole("the fallback")
+		if fw := x.forwards(); len(fw) != 2 || fw[0].Offer.MaxSize == 0 || fw[1].Offer.MaxSize != 0 || x.handovers(metrics.HandoverFallback) != 1 ||
+			x.spoolRefusals() != 1 || readCounter(x.m.HandoverCooldown) != 0 || x.keysLeft() != 0 {
+			t.Fatalf("forwards %+v, fallback %v, refusals %v, %d keys left", fw, x.handovers(metrics.HandoverFallback), x.spoolRefusals(), x.keysLeft())
+		}
+		beside.Abort()
+		x.mutate = nil
+		if whole("the next miss"); x.lastForward(t).Offer.MaxSize != 0 || x.spoolRefusals() != 1 || x.cache.SpoolRoom() != 1<<20 {
+			t.Fatalf("the next miss: %+v, refusals %v, room %d", x.lastForward(t).Offer, x.spoolRefusals(), x.cache.SpoolRoom())
+		}
+		x.clock.advance(volatileTTL + time.Second)
+		if whole("a miss after the mark's minute"); x.handovers(metrics.HandoverRead) != 1 {
+			t.Fatalf("a blob that fits the spool was not taken: %+v", x.lastForward(t))
+		}
+	})
 	t.Run("a replaced plain object cuts every caller and marks the key", func(t *testing.T) {
 		x := newHandoverRig(t, options{})
 		blob := payload(192 << 10)

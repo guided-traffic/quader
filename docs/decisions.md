@@ -19610,10 +19610,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-532 questions on [spec/bastion.md](spec/bastion.md).
+533 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 532 questions</summary>
+<summary>Q-BAS: 533 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20149,6 +20149,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-60700](spec/bastion.md#q-bas-60700--a-ranged-read-of-a-kept-object-is-checked-against-segment-digests-taken-from-one-verified-read) | A ranged read of a kept object is checked against segment digests taken from one verified read | Decided by the development agent on 2026-12-28 | (b) The first ranged read verifies the whole object and keeps the SHA-256 of its segments; every range is checked against them | [ADR-245](#adr-245--the-bastions-cache-is-encrypted-in-the-stored-format-under-one-key-from-its-chart) |
 | [Q-BAS-69350](spec/bastion.md#q-bas-69350--an-update-that-can-end-a-full-read-shape-drops-every-permission-answer) | An update that can end a full read shape drops every permission answer | Decided by the development agent on 2026-12-30 (package SRF-MEMBERADDEDFEED-1) | (a) Both ways a member joins, and another upstream address of a remote, are `grants` entries; `repository.updated` names the members it added in `membersAdded` and says `anotherAddress` | — |
 | [Q-BAS-69360](spec/bastion.md#q-bas-69360--a-narrowed-configuration-of-the-default-endpoint-is-recorded-at-a-replicas-start-and-at-an-old-replicas-stop) | A narrowed configuration of the default endpoint is recorded at a replica's start and at an old replica's stop | Decided by the development agent on 2026-12-30 (package SRF-CONFIGSHAPEFEED-1) | (a) A replica compares its values with the recorded ones (`system_state` `default_endpoint_access`) at its start and at its stop, and records `endpoint.access.changed` when they narrow | — |
+| [Q-BAS-69370](spec/bastion.md#q-bas-69370--a-file-takes-its-whole-size-from-the-temporary-storage-before-its-first-byte) | A file takes its whole size from the temporary storage before its first byte | Decided by the development agent on 2026-12-30 (package SRF-SPOOLRESERVE-1) | (a) A fill reserves its announced size at its start; a file that does not fit is passed through, and its key is marked for a minute | — |
 
 </details>
 

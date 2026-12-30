@@ -81,6 +81,92 @@ func TestR_BAS_021_R_BAS_030_TheFillsInProgressNeverHoldMoreThanTheSpoolBudget(t
 	}
 }
 
+// TestR_BAS_030_AFillTakesItsAnnouncedSizeAtItsStart: a fill holds its announced size before its first byte and until its file is
+// removed, one whose size does not fit or is past the limit of its kind is refused, leaves no file and holds nothing, and only bytes
+// beyond the announced size are judged by the budget again. Unit tier, a few hundred bytes.
+func TestR_BAS_030_AFillTakesItsAnnouncedSizeAtItsStart(t *testing.T) {
+	r := newRig(t, func(c *config.BastionCache) { c.SpoolMaxBytes = 500; c.MaxObjectBytes = 600; c.MaxBytes = 1200 })
+	start := func(size int64) *Fill {
+		t.Helper()
+		f, err := r.NewFill(EntryArtifact, size)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+	held := func(what string, want int64) {
+		t.Helper()
+		if got := r.spool.Held(); got != want {
+			t.Fatalf("held = %d %s, want %d", got, what, want)
+		}
+	}
+	refused := func(size int64, want error, counted float64) {
+		t.Helper()
+		before := val(t, r.m.CacheErrors.WithLabelValues("spool"))
+		if f, err := r.NewFill(EntryArtifact, size); !errors.Is(err, want) || f != nil {
+			t.Fatalf("a fill of %d = %v, want %v", size, err, want)
+		}
+		if got := val(t, r.m.CacheErrors.WithLabelValues("spool")) - before; got != counted {
+			t.Fatalf("a refused fill of %d counted %v in quader_bastion_cache_errors_total{op=spool}, want %v", size, got, counted)
+		}
+	}
+	data := payload(1, 300)
+
+	a := start(300)
+	held("at the start of a fill of 300", 300)
+	refused(300, ErrSpoolFull, 1)
+	refused(601, ErrTooLarge, 0)
+	if left, _ := os.ReadDir(r.back.s.tmpDir()); len(left) != 1 {
+		t.Fatalf("%d spool files, want the first fill's alone", len(left))
+	}
+	if _, err := a.Write(data); err != nil {
+		t.Fatal(err)
+	}
+	held("after the announced bytes", 300)
+	if err := a.Commit(context.Background(), digest(data)); err != nil {
+		t.Fatal(err)
+	}
+	held("after the commit", 0)
+
+	b := start(300)
+	b.Abort()
+	held("after an abort before the first byte", 0)
+
+	k := start(300)
+	k.Keep()
+	if _, err := k.Write(data); err != nil {
+		t.Fatal(err)
+	}
+	if err := k.Commit(context.Background(), digest(data)); err != nil {
+		t.Fatal(err)
+	}
+	held("by a kept fill after its commit", 300)
+	k.Abort()
+	held("after a kept fill's abort", 0)
+
+	over := start(300)
+	for _, w := range []struct {
+		n    int
+		held int64
+		err  error
+	}{{250, 300, nil}, {150, 400, nil}, {150, 0, ErrSpoolFull}} {
+		if _, err := over.Write(make([]byte, w.n)); !errors.Is(err, w.err) {
+			t.Fatalf("a write of %d = %v, want %v", w.n, err, w.err)
+		}
+		held("after a write beyond the announced size", w.held)
+	}
+	over.Abort()
+	held("after the abort of a refused fill", 0)
+
+	if err := os.RemoveAll(r.back.s.tmpDir()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.NewFill(EntryArtifact, 300); err == nil || errors.Is(err, ErrSpoolFull) {
+		t.Fatalf("a fill whose file cannot be created = %v", err)
+	}
+	held("after a file that could not be created", 0)
+}
+
 // A fill that ends, committed or aborted, gives its bytes back, also when it was kept.
 func TestR_BAS_021_AFillGivesItsSpoolBytesBackWhenItEnds(t *testing.T) {
 	r := newRig(t, func(c *config.BastionCache) { c.SpoolMaxBytes = 1000 })

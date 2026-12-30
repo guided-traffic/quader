@@ -122,14 +122,14 @@ type rq struct {
 
 // countingWriter counts the body bytes served by their source (quader_bastion_bytes_served_total) and charges them to the
 // request's subject (R-BAS-096): bytes of the cache as cached bytes, every other as uncached. A download in Enforce is paced to
-// its subject's bytes per second before its bytes are written (Q-BAS-330); paced is how long it waited, and deadline, when set,
-// is the write deadline a pass-through gives each chunk, renewed after a wait.
+// its subject's bytes per second before its bytes are written (Q-BAS-330); paced is how long it waited, and floor, when set, is the
+// pace a pass-through asks of its client.
 type countingWriter struct {
 	http.ResponseWriter
-	q        *rq
-	source   string
-	paced    time.Duration
-	deadline time.Duration
+	q      *rq
+	source string
+	paced  time.Duration
+	floor  *paceFloor
 }
 
 func (c *countingWriter) Write(p []byte) (int, error) {
@@ -137,10 +137,10 @@ func (c *countingWriter) Write(p []byte) (int, error) {
 	if ch != nil {
 		if waited := ch.Pace(c.q.ctx(), len(p)); waited > 0 {
 			c.paced += waited
-			if c.deadline > 0 {
-				_ = http.NewResponseController(c.ResponseWriter).SetWriteDeadline(time.Now().Add(c.deadline))
-			}
 		}
+	}
+	if c.floor != nil {
+		c.floor.before(c)
 	}
 	n, err := c.ResponseWriter.Write(p)
 	if n > 0 {
@@ -148,6 +148,9 @@ func (c *countingWriter) Write(p []byte) (int, error) {
 		if ch != nil {
 			ch.Served(c.q.ctx(), c.source == metrics.SourceCache, int64(n))
 		}
+	}
+	if c.floor != nil && err == nil {
+		c.floor.after(c, n)
 	}
 	return n, err
 }

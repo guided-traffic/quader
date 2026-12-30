@@ -222,8 +222,8 @@ func (r *fillRun) run(body io.ReadCloser, end, flightDone func()) {
 				return
 			}
 			if _, werr := r.fill.Write(buf[:n]); werr != nil {
-				// The spool cannot take the bytes, so the transfer cannot be verified: it is cut, never
-				// passed on unverified.
+				// The storage refuses the bytes, so the transfer cannot be verified: it is cut, never passed on
+				// unverified. Room for them was taken when the fill started.
 				e.log.Warn("the spool of a fill could not be written", "error", werr)
 				fail()
 				return
@@ -282,9 +282,17 @@ func (e *engine) fillSpool(q *rq, resp *mainclient.Response, pre []byte, sha str
 	if kind == cache.EntryDocument {
 		class = metrics.ClassShared
 	}
+	if e.foundNoRoom(q.cacheKey) {
+		e.passThroughRest(q, resp, pre, resp.Body, class)
+		return
+	}
 	fill, err := e.d.Cache.NewFill(kind, size)
 	if err != nil {
-		e.markVolatile(q.cacheKey)
+		if errors.Is(err, cache.ErrSpoolFull) {
+			e.markNoRoom(q.cacheKey)
+		} else {
+			e.markVolatile(q.cacheKey)
+		}
 		e.passThroughRest(q, resp, pre, resp.Body, class)
 		return
 	}

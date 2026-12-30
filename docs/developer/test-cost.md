@@ -9720,3 +9720,17 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `bastion` | `TestR_BAS_012_ANarrowedDefaultEndpointReachesABastion`: the world, one replica more, two Bastions of one replica | 6 s | three npm and two NuGet packages of a few bytes | the shard of `bastion`: about 6 s |
 
 No client and no end-to-end case. With 25 formats nothing grows.
+
+## 526. What a file's whole size taken from the temporary storage adds (SRF-SPOOLRESERVE-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastion/cache` | `TestR_BAS_030_AFillTakesItsAnnouncedSizeAtItsStart` | under 0.01 s | 300 bytes a fill | none |
+| Unit, `internal/bastion/engine` | `TestR_BAS_030_AFileTheSpoolHasNoRoomForIsPassedThrough`, `TestR_BAS_030_AFileThatFoundNoRoomAsksForItAgainAfterAMinute`, `TestR_BAS_021_AFilePassedThroughAnswersARangeWhole`, a case each of `TestR_BAS_025_APassThroughHoldsNoOtherCallerOfItsKey` and `TestR_BAS_075_ADirectReadThatFails` | 0.05 s | files of 700 KiB in memory: the smallest spool the setting allows is 1 MiB | none |
+| Unit, `internal/bastion/engine` | `TestR_BAS_096_ADownloadPassedThroughForWantOfRoomIsCheckedAsAKeptOne`, four cases | 0.02 s | a file of 100 KiB in memory | none |
+| Unit, `internal/bastion/engine` | `TestR_HF_034_AXorbOfAFileTheCacheTakesNoFillOf` | 0.3 s | a file of two xorbs made as it is read, answers of up to 100 KiB | none |
+| Unit, `internal/bastion/engine` | `TestR_BAS_025_AXorbOfAPassedFileDoesNotHoldItsSlotForAClientThatDoesNotTakeIt` | 0.3 s, the bound it waits for | what a socket's buffers take | none |
+
+No integration, no client. With 25 formats nothing grows.
