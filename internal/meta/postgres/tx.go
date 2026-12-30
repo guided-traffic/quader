@@ -107,7 +107,8 @@ func beginOptions(ctx context.Context) pgx.TxOptions {
 // (SQLSTATE 57P01, a refused or timed-out connection, a standby) is retried
 // until retry.max_elapsed, and the failure that outlasts it is the database
 // being unavailable (errs.Unavailable, `database_unavailable`, 503). Any other
-// error is returned as it is.
+// error is returned as it is, also one that only looks like a lost connection
+// while fn's connection stands (judge).
 //
 // fn runs on one pooled connection, outside a transaction: it may issue several
 // statements, but they do not see one snapshot, and it must consume every row it
@@ -170,11 +171,9 @@ func readOnce(ctx context.Context, pool *pgxpool.Pool, fn func(q.DBTX) error) er
 		}
 		return fmt.Errorf("%w: %w", errStatementBound, err)
 	}
-	if conn.Conn().IsClosed() || classify(err) == retryFailover {
+	lost, err := judge(err, conn.Conn().IsClosed())
+	if lost {
 		Destroy(conn)
-		if err != nil && classify(err) == retryNo {
-			err = &connClosedError{err: err}
-		}
 		return err
 	}
 	conn.Release()
@@ -346,14 +345,7 @@ func attempt(ctx context.Context, pool *pgxpool.Pool, body func(pgx.Tx) (*txn, e
 
 	t, err = body(tx)
 	if err != nil {
-		if conn.Conn().IsClosed() {
-			broken = true
-			if classify(err) == retryNo {
-				err = &connClosedError{err: err}
-			}
-		} else if classify(err) == retryFailover {
-			broken = true
-		}
+		broken, err = judge(err, conn.Conn().IsClosed())
 		return nil, err
 	}
 	finished = true

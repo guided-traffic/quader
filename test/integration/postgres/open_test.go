@@ -7,12 +7,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"net"
 	"reflect"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -637,6 +640,87 @@ func TestFailoverRetry(t *testing.T) {
 			t.Fatalf("count = %d, took %s, err = %v", count, took, err)
 		}
 	})
+}
+
+// TestR_ARCH_019_AFunctionsOwnErrorIsNoLostConnection: an error of the function that only has the shape of a lost connection is the function's
+// own while the connection stands, and the loss of the connection itself still runs the work again, directly and through the pooler.
+func TestR_ARCH_019_AFunctionsOwnErrorIsNoLostConnection(t *testing.T) {
+	st := getStack(t)
+	cfg, _, admin := migrated(t, st)
+	cfg.Pool.MaxConns, cfg.Pool.MinConns = 2, 0 // one of them is the control connection: the request pool holds one
+	cfg.Retry.MaxElapsed = time.Second
+	db := open(t, cfg, "pod-own-error", meta.RoleWeb)
+	ctx := ctxT(t, 30*time.Second)
+
+	type run func(d *postgres.DB, fn func(q.DBTX) error) error
+	ways := map[string]run{
+		"a transaction": func(d *postgres.DB, fn func(q.DBTX) error) error {
+			return d.InTx(ctx, func(tx meta.Tx) error {
+				ptx, _ := postgres.Unwrap(tx)
+				return fn(ptx)
+			})
+		},
+		"a read": func(d *postgres.DB, fn func(q.DBTX) error) error { return d.Read(ctx, fn) },
+	}
+	backend := func(t *testing.T, c q.DBTX) (pid int32) {
+		t.Helper()
+		if err := c.QueryRow(ctx, "SELECT pg_backend_pid()").Scan(&pid); err != nil {
+			t.Fatal(err)
+		}
+		return pid
+	}
+	for way, do := range ways {
+		for name, cause := range map[string]error{
+			"an unexpected end":    fmt.Errorf("read the stored document: %w", io.ErrUnexpectedEOF),
+			"a refused connection": fmt.Errorf("get the object: %w", &net.OpError{Op: "dial", Net: "tcp", Err: syscall.ECONNREFUSED}),
+		} {
+			t.Run(way+" returns "+name+" of its function unchanged and keeps its connection", func(t *testing.T) {
+				var before, after int32
+				calls := 0
+				err := do(db, func(c q.DBTX) error { calls++; before = backend(t, c); return cause })
+				if calls != 1 || !errors.Is(err, cause) || postgres.IsUnavailable(err) {
+					t.Errorf("calls = %d, err = %v (unavailable %v), want one call and the function's error", calls, err, postgres.IsUnavailable(err))
+				}
+				if err := do(db, func(c q.DBTX) error { after = backend(t, c); return nil }); err != nil || after != before {
+					t.Errorf("the next one ran on backend %d (%v), want %d again", after, err, before)
+				}
+			})
+		}
+	}
+
+	for name, d := range map[string]*postgres.DB{"the server": db, "the pooler": openPooled(t, st, cfg, admin)} {
+		for way, do := range ways {
+			t.Run("R-HA-015 "+way+" whose backend ended behind "+name+" runs again", func(t *testing.T) {
+				calls := 0
+				err := do(d, func(c q.DBTX) error {
+					if calls++; calls == 1 {
+						scalar[bool](t, admin, "SELECT pg_terminate_backend($1)", backend(t, c))
+					}
+					_, err := c.Exec(ctx, "SELECT 1")
+					return err
+				})
+				// Behind the pooler the next statement of a read, which is no transaction, may find another server connection.
+				if err != nil || calls != 2 && (way == "a transaction" || d == db) {
+					t.Fatalf("calls = %d, err = %v", calls, err)
+				}
+			})
+		}
+	}
+}
+
+// openPooled opens a DB behind the transaction-mode pooler, with the role defaults it needs there.
+func openPooled(t *testing.T, st stack, cfg config.Database, admin *pgx.Conn) *postgres.DB {
+	t.Helper()
+	for _, stmt := range []string{
+		"statement_timeout = '30s'", "lock_timeout = '5s'", "idle_in_transaction_session_timeout = '60s'", "client_connection_check_interval = '1s'", "search_path = quader",
+	} {
+		if _, err := admin.Exec(context.Background(), fmt.Sprintf("ALTER ROLE %s IN DATABASE %s SET %s", st.user, cfg.Name, stmt)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pooled := st.pooled(cfg)
+	pooled.Retry.MaxElapsed = 10 * time.Second
+	return open(t, pooled, "pod-own-error-pooled", meta.RoleWeb)
 }
 
 // loadPooler keeps many clients busy on PgBouncer so that sequential statements

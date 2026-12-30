@@ -6543,6 +6543,9 @@ Priority: **MVP** · Covers: HA-062
     with the jittered backoff of `meta.InTx` until `database.retry.max_elapsed` or the request deadline,
     destroys the connection that failed so the retry finds the new primary, and ends as `503`
     `database_unavailable` (R-ARCH-023) when the bound is used up. Any other error is returned unchanged.
+    An error of the function that only looks like a lost connection (an unexpected end, a refused or reset connection) is the
+    function's own unless the driver has closed the transaction's connection: it is returned unchanged, and the connection goes back
+    to the pool ([Q-ARCH-150030](#q-arch-150030--the-driver-says-whether-a-functions-error-is-a-lost-connection)).
     A read through `DB.Read` is not one snapshot: a handler that needs several statements to agree uses
     `meta.InTx`. A read that is best effort by nature (the installation facts of `GET /api/v1/system/info`)
     bounds the whole call with its own short context, so it never waits out the retry bound.
@@ -23499,6 +23502,24 @@ say what a handler serves. Where content leaves the host the path is known.
 
 **Applied in the spec:** R-ARCH-008, Q-ARCH-140600 (its table); [authorization.md](authorization.md) R-AUTHZ-008;
 [formats/vsx.md](formats/vsx.md) R-VSX-002, R-VSX-008.
+
+### Q-ARCH-150030 · The driver says whether a function's error is a lost connection
+
+Status: **Decided by the development agent on 2026-12-30** — it stands until the owner objects. Built: `judge`
+([retry.go](../../internal/meta/postgres/retry.go)). Test: `TestR_ARCH_019_JudgeAsksTheDriver` (unit),
+`TestR_ARCH_019_AFunctionsOwnErrorIsNoLostConnection` (integration, `postgres`).
+
+Context: a transaction runs again when its connection is lost. An unexpected end or a refused connection was taken for that whoever
+produced it, so a stored document that did not unpack was answered as an unavailable database.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Ask the driver whether the connection is closed (chosen) | It closes the connection on every error of its network, so the answer is a fact; one place for every function | None found |
+| (b) Every port that reads something else hides the cause of its error | Nothing changes in the database layer | Each new port can forget it, and the log loses the cause |
+| (c) Name the packages whose errors count | Explicit | A list of imports that ages |
+
+**Choice:** (a). What the server itself says (an SQLSTATE), a failed connect and an error the driver calls safe to retry keep their meaning: they
+have more than a shape. `BEGIN`, the commit and the wait for a connection have no function's error in them and are judged as before.
 
 ## What this does not cover
 

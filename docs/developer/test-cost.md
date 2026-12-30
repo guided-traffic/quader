@@ -10656,3 +10656,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Docs shot, `bastion-signs` | one region in both schemes, its text compared by the renders | 4 s when taken | 26 KB of pictures | nothing beside the screen's own renders |
 
 With 25 formats nothing grows.
+
+## 607. What asking the driver about a function's error adds (SRF-TXEOFRETRY-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/meta/postgres` | nine cases of `judge`, three rows more of `TestClassify` | under 0.01 s | none | none measurable |
+| Unit, `internal/formatdata/rpm` | a cut entry keeps its cause | under 0.01 s | one entry of under a kilobyte | none measurable |
+| Integration, `postgres` | `TestR_ARCH_019_AFunctionsOwnErrorIsNoLostConnection`: four errors of a function's own, four ended backends, directly and through the pooler; a database of its own | 0.7 s | none | `integration` about 0.7 s |
+
+No client and no end-to-end case. With 25 formats the same.

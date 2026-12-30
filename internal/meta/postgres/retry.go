@@ -120,20 +120,50 @@ func classify(err error) retryKind {
 	if errors.As(err, &ce) {
 		return retryFailover
 	}
-	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) ||
-		errors.Is(err, syscall.ECONNRESET) || errors.Is(err, syscall.EPIPE) ||
-		errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, net.ErrClosed) {
-		return retryFailover
-	}
-	var ne net.Error
-	if errors.As(err, &ne) {
-		return retryFailover
-	}
 	var cc *connClosedError
 	if errors.As(err, &cc) {
 		return retryFailover
 	}
+	var own *functionError
+	if errors.As(err, &own) {
+		return retryNo
+	}
+	if looksLost(err) {
+		return retryFailover
+	}
 	return retryNo
+}
+
+// looksLost reports an error with the shape of a lost connection: an unexpected end, a refused, reset or closed connection, any other
+// error of the network. The shape does not say whose connection it was.
+func looksLost(err error) bool {
+	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) ||
+		errors.Is(err, syscall.ECONNRESET) || errors.Is(err, syscall.EPIPE) ||
+		errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, net.ErrClosed) {
+		return true
+	}
+	var ne net.Error
+	return errors.As(err, &ne)
+}
+
+// judge says what the error err of a function that ran on a connection means: whether the connection is lost, and the error the retry
+// sees. closed is what the driver says of the connection when the function has returned: it closes the connection on every error of its
+// network. An error that only looks like a lost connection is therefore the function's own while the connection stands (Q-ARCH-150030).
+func judge(err error, closed bool) (lost bool, _ error) {
+	if err == nil {
+		return closed, nil
+	}
+	kind := classify(err)
+	if closed {
+		if kind == retryNo {
+			err = &connClosedError{err: err}
+		}
+		return true, err
+	}
+	if own := (&functionError{err: err}); kind == retryFailover && classify(own) == retryNo {
+		return false, own
+	}
+	return kind == retryFailover, err
 }
 
 // IsFailoverError reports whether err is what a failover or a restart of the server or pooler produces (a connection that is gone,
@@ -162,6 +192,13 @@ type connClosedError struct{ err error }
 
 func (e *connClosedError) Error() string { return e.err.Error() }
 func (e *connClosedError) Unwrap() error { return e.err }
+
+// functionError marks an error that a function produced itself while its connection stood: a stored document that does not unpack, a request
+// to another service that failed. It is no lost connection, whatever it looks like (Q-ARCH-150030).
+type functionError struct{ err error }
+
+func (e *functionError) Error() string { return e.err.Error() }
+func (e *functionError) Unwrap() error { return e.err }
 
 // outcomeUnknownError is a COMMIT that lost its connection: the server may or
 // may not have committed. It is never retried, because the work may not be

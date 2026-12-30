@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
+	"io"
 	"strings"
 	"testing"
 
@@ -103,6 +105,10 @@ func TestR_RPM_002_AMovedRowIsTheOneAnUploadWrites(t *testing.T) {
 	}
 	if _, err := relocated(1, 3, []q.RpmRowsToMoveRow{{Path: path}}); err == nil {
 		t.Error("a row above the depth moved")
+	}
+	cut := render(t, name).Primary
+	if _, err := relocated(1, 1, []q.RpmRowsToMoveRow{{Path: path, PrimaryXml: cut[:len(cut)/2]}}); !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Errorf("a cut frame: %v, want the refusal with its cause", err)
 	}
 }
 

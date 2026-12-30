@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -341,6 +342,9 @@ func TestClassify(t *testing.T) {
 		{"statement timeout is not retried", pg("57014"), retryNo},
 		{"io.EOF", io.EOF, retryFailover},
 		{"a closed connection", &connClosedError{err: errors.New("x")}, retryFailover},
+		{"a function's own io.EOF", fmt.Errorf("fill: %w", &functionError{err: io.EOF}), retryNo},
+		{"a function's own refused connection", &functionError{err: syscall.ECONNREFUSED}, retryNo},
+		{"a function's own error on a closed connection", &connClosedError{err: &functionError{err: io.EOF}}, retryFailover},
 		{"an unknown error", errors.New("boom"), retryNo},
 		{"an unknown commit outcome", &outcomeUnknownError{err: io.EOF}, retryNo},
 	}
@@ -350,6 +354,32 @@ func TestClassify(t *testing.T) {
 				t.Fatalf("classify = %d, want %d", got, c.want)
 			}
 		})
+	}
+}
+
+// TestR_ARCH_019_JudgeAsksTheDriver: what an error of a transaction's function means depends on whether the driver has closed the connection.
+func TestR_ARCH_019_JudgeAsksTheDriver(t *testing.T) {
+	boom, shutdown := errors.New("boom"), &pgconn.PgError{Code: "57P01"}
+	for _, c := range []struct {
+		name             string
+		err              error
+		closed, wantLost bool
+		want             retryKind
+	}{
+		{"no error", nil, false, false, retryNo},
+		{"no error on a closed connection", nil, true, true, retryNo},
+		{"the shape of a lost connection while the connection stands", io.ErrUnexpectedEOF, false, false, retryNo},
+		{"a deadline of the function's own", context.DeadlineExceeded, false, false, retryNo},
+		{"the shape of a lost connection on a closed one", io.ErrUnexpectedEOF, true, true, retryFailover},
+		{"any error on a closed connection", boom, true, true, retryFailover},
+		{"what the server says is no shape", shutdown, false, true, retryFailover},
+		{"a serialization failure", pg40001(), false, false, retrySerialization},
+		{"an unknown error", boom, false, false, retryNo},
+	} {
+		lost, err := judge(c.err, c.closed)
+		if lost != c.wantLost || classify(err) != c.want || !errors.Is(err, c.err) {
+			t.Errorf("%s: lost = %v, kind = %d, err = %v; want %v, %d and the cause", c.name, lost, classify(err), err, c.wantLost, c.want)
+		}
 	}
 }
 

@@ -155,8 +155,7 @@ func relocated(repoID int64, depth int, rs []q.RpmRowsToMoveRow) (q.RpmRerootPar
 		}
 		frame, size, err := repodata.RelocatePrimary(r.PrimaryXml, href)
 		if err != nil {
-			// Not wrapped: the transaction would take the end of a damaged frame for a lost connection and run again until its retries end.
-			return arg, fmt.Errorf("rpm: the entry of %s cannot move to the root %q: %s", r.Path, root, err.Error())
+			return arg, fmt.Errorf("rpm: the entry of %s cannot move to the root %q: %w", r.Path, root, err)
 		}
 		arg.ItemIds = append(arg.ItemIds, r.ItemID)
 		arg.Roots = append(arg.Roots, root)
