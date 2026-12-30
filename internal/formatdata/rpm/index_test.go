@@ -36,6 +36,7 @@ func TestR_RPM_021_AReindexOfAVirtualRepositoryMergesItsRootsAgain(t *testing.T)
 		{"an automatic build of changed inputs", built, "inputs-2", automatic, false},
 		{"an automatic build whose members' generations were recorded before a member published", q.RpmRootRow{Root: built.Root, ChangeSeq: 4, BuiltSeq: 4, Generation: 3, Inputs: long + "earlier"}, long + "later", automatic, true},
 		{"an automatic build of a root marked since", q.RpmRootRow{Root: built.Root, ChangeSeq: 5, BuiltSeq: 4, Generation: 3, Inputs: fp}, fp, automatic, false},
+		{"an automatic build after one that failed", q.RpmRootRow{Root: built.Root, ChangeSeq: 4, BuiltSeq: 4, Generation: 3, State: indexjob.StateFailed, Inputs: fp}, fp, automatic, false},
 		{"the first build", q.RpmRootRow{Root: built.Root, Inputs: fp}, fp, automatic, false},
 	} {
 		if got := inputsUnchanged(c.row, c.fp, c.args.Full); got != c.want {

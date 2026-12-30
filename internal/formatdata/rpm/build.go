@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
@@ -17,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/openpgp"
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repokeys"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -36,12 +38,14 @@ type Indexer struct {
 	Log          *slog.Logger
 	// Sleep waits for d or until ctx ends; nil waits on a timer. A test replaces it.
 	Sleep func(ctx context.Context, d time.Duration) error
+	// clock reads the database's time; nil asks the database. A test replaces it.
+	clock func(ctx context.Context) (time.Time, error)
 	// Observe receives the shared measurements of the index builds (R-REPO-081); nil records none.
 	Observe indexjob.Observer
 	// BeforeCommit, if set, runs after a root is rendered and signed and before its publication (fault injection of the tests,
 	// R-RPM-012): an error stops the build of the root there.
 	BeforeCommit func(root string) error
-	// read reads a local repository's root and writes its lists; nil is readRoot. A unit test gives the rows without a database.
+	// read reads a root and, with spools, writes a local repository's lists; nil is readRoot. A unit test gives the rows without a database.
 	read func(ctx context.Context, repoID int64, root string, spools *indexjob.Spools) (rootInput, error)
 	// Remote is the runtime of the job rpm-remote-parse (R-RPM-016); nil fails its jobs permanently. A virtual repository's build reads its
 	// remote members through its Background and Read.
@@ -147,7 +151,7 @@ func (x *Indexer) settledRoots(ctx context.Context, repo buildRepo, full bool) (
 	repoID := repo.ref.ID
 	for {
 		if err := x.Store.moveRows(ctx, repoID); err != nil {
-			return repo, nil, now, x.moveFailed(ctx, repo, err)
+			return repo, nil, now, x.moveFailed(ctx, repo, err, full)
 		}
 		var moving bool
 		err := x.Store.o.DB.InTx(ctx, func(tx meta.Tx) error {
@@ -181,21 +185,17 @@ func (x *Indexer) settledRoots(ctx context.Context, repo buildRepo, full bool) (
 	}
 }
 
-// moveFailed records on every root that waits for a build why the packages could not move, which holds the builds back, and returns err so
-// that the job is retried.
-func (x *Indexer) moveFailed(ctx context.Context, repo buildRepo, err error) error {
+// moveFailed records on every root the build is for, except the retired ones, which no build renders, why the packages could not move, which
+// holds the builds back, and returns err so that the job is retried.
+func (x *Indexer) moveFailed(ctx context.Context, repo buildRepo, err error, full bool) error {
 	x.log().Error("the packages could not move to the roots of the folder depth", "repository", repo.name, "error", err)
 	var due []q.RpmDueRootsRow
 	rerr := x.Store.run(ctx, nil, func(qs *q.Queries) (err error) {
-		due, err = qs.RpmDueRoots(ctx, q.RpmDueRootsParams{RepoID: repo.ref.ID})
+		due, err = qs.RpmDueRoots(ctx, q.RpmDueRootsParams{RepoID: repo.ref.ID, Every: full})
 		return err
 	})
-	reason := reasonOf(err)
-	err = errors.Join(err, rerr)
-	for _, d := range due {
-		err = errors.Join(err, x.Store.failRoot(ctx, repo.ref.ID, d.Root, d.ChangeSeq, reason))
-	}
-	return err
+	due = slices.DeleteFunc(due, func(d q.RpmDueRootsRow) bool { return d.RetiredUs != 0 })
+	return errors.Join(x.failRoots(ctx, repo, due, err), rerr)
 }
 
 // retireRoots retires the roots a build no longer lists (Q-RPM-46) and enqueues the build that ends them once their keep has passed.
@@ -239,16 +239,16 @@ func (x *Indexer) buildRoots(ctx context.Context, repo buildRepo, roots []q.RpmD
 	if len(roots) == 0 {
 		return false, nil
 	}
-	if keys, err := x.signingKeys(ctx, repo, roots); err != nil || len(keys) == 0 {
-		return false, err
+	if _, err := x.checkKey(ctx, repo.ref.ID); err != nil {
+		return false, x.failRoots(ctx, repo, roots, err)
 	}
 	var first error
 	for _, d := range roots {
 		started := time.Now()
-		outcome, readSeq, err := x.buildRoot(ctx, repo, d.Root, full)
+		outcome, failedSeq, err := x.buildRoot(ctx, repo, d.Root, full)
 		if errors.Is(err, errNoSigningKey) {
 			// The key was withdrawn while the root was read: recorded and not retried, as for a repository without one.
-			d.ChangeSeq = max(d.ChangeSeq, readSeq)
+			d.ChangeSeq = max(d.ChangeSeq, failedSeq)
 			first = cmpOr(first, x.withoutKey(ctx, repo, []q.RpmDueRootsRow{d}))
 			continue
 		}
@@ -258,10 +258,10 @@ func (x *Indexer) buildRoots(ctx context.Context, repo buildRepo, roots []q.RpmD
 			continue
 		}
 		x.log().Error("the build of a root failed", "repository", repo.name, "root", d.Root, "error", err)
-		if readSeq == 0 {
-			readSeq = d.ChangeSeq
+		if failedSeq == 0 {
+			failedSeq = indexjob.FailedSeq(d.ChangeSeq, d.BuiltSeq)
 		}
-		if ferr := x.Store.failRoot(ctx, repo.ref.ID, d.Root, readSeq, reasonOf(err)); ferr != nil {
+		if ferr := x.Store.failRoot(ctx, repo.ref.ID, d.Root, failedSeq, reasonOf(err)); ferr != nil {
 			err = errors.Join(err, ferr)
 		}
 		first = cmpOr(first, err)
@@ -269,20 +269,46 @@ func (x *Indexer) buildRoots(ctx context.Context, repo buildRepo, roots []q.RpmD
 	return published, first
 }
 
-// signingKeys opens the keys that sign a repository's roots; without a primary key it fails the roots with no_signing_key, which a key
-// change fixes by enqueueing a build again (R-RPM-006), and returns none.
-func (x *Indexer) signingKeys(ctx context.Context, repo buildRepo, roots []q.RpmDueRootsRow) ([]*openpgp.Key, error) {
-	keys, err := x.openKeys(ctx, repo.ref.ID)
-	if err != nil || len(keys) > 0 {
-		return keys, err
+// checkKey returns the fingerprints of the keys that would sign now, and errNoSigningKey when there is none, which ends a build before it
+// reads anything; the secrets are cleared at once.
+func (x *Indexer) checkKey(ctx context.Context, repoID int64) ([]string, error) {
+	signing, err := x.Store.signingKeys(ctx, repoID)
+	fps := make([]string, 0, len(signing))
+	for _, sk := range signing {
+		clear(sk.Secret)
+		fps = append(fps, sk.Fingerprint)
 	}
-	return nil, x.withoutKey(ctx, repo, roots)
+	if err == nil && len(signing) == 0 {
+		err = errNoSigningKey
+	}
+	return fps, err
 }
 
-// withoutKey fails roots with no_signing_key.
+// rootKeys opens the keys that sign a root, errNoSigningKey without one.
+func (x *Indexer) rootKeys(ctx context.Context, repoID int64) ([]*openpgp.Key, error) {
+	keys, err := x.openKeys(ctx, repoID)
+	if err == nil && len(keys) == 0 {
+		err = errNoSigningKey
+	}
+	return keys, err
+}
+
+// failRoots records on every root why no build of it can begin, and returns err so that the job is retried; one without a key is not.
+func (x *Indexer) failRoots(ctx context.Context, repo buildRepo, roots []q.RpmDueRootsRow, err error) error {
+	if errors.Is(err, errNoSigningKey) {
+		return x.withoutKey(ctx, repo, roots)
+	}
+	reason := reasonOf(err)
+	for _, d := range roots {
+		err = errors.Join(err, x.Store.failRoot(ctx, repo.ref.ID, d.Root, indexjob.FailedSeq(d.ChangeSeq, d.BuiltSeq), reason))
+	}
+	return err
+}
+
+// withoutKey fails roots with no_signing_key, which a key change fixes by enqueueing a build again (R-RPM-006).
 func (x *Indexer) withoutKey(ctx context.Context, repo buildRepo, roots []q.RpmDueRootsRow) error {
 	for _, d := range roots {
-		if err := x.Store.failRoot(ctx, repo.ref.ID, d.Root, max(d.ChangeSeq, d.BuiltSeq+1), reasonOf(errNoSigningKey)); err != nil {
+		if err := x.Store.failRoot(ctx, repo.ref.ID, d.Root, indexjob.FailedSeq(d.ChangeSeq, d.BuiltSeq), reasonOf(errNoSigningKey)); err != nil {
 			return err
 		}
 	}
@@ -334,10 +360,7 @@ func (x *Indexer) openKeys(ctx context.Context, repoID int64) ([]*openpgp.Key, e
 // openKeys opens the keys that sign a repository's repomd.xml, for a build (Indexer) or for the generation of an endpoint with exposure
 // rules (SignRepoMD); the secrets are cleared as soon as the keys are parsed.
 func (s *Store) openKeys(ctx context.Context, repoID int64) ([]*openpgp.Key, error) {
-	if s.o.Keys == nil {
-		return nil, errors.New("rpm: the data port reads the signing keys from a custody it was not given")
-	}
-	signing, err := s.o.Keys.Signers(ctx, repoID)
+	signing, err := s.signingKeys(ctx, repoID)
 	if err != nil {
 		return nil, err
 	}
@@ -353,6 +376,14 @@ func (s *Store) openKeys(ctx context.Context, repoID int64) ([]*openpgp.Key, err
 	return out, nil
 }
 
+// signingKeys returns the keys that sign a repository's roots with their secrets, which the caller clears.
+func (s *Store) signingKeys(ctx context.Context, repoID int64) ([]repokeys.SigningKey, error) {
+	if s.o.Keys == nil {
+		return nil, errors.New("rpm: the data port reads the signing keys from a custody it was not given")
+	}
+	return s.o.Keys.Signers(ctx, repoID)
+}
+
 // earliestOf is the first time every key can sign (Q-DEB-40).
 func earliestOf(keys []*openpgp.Key) time.Time {
 	var t time.Time
@@ -362,6 +393,14 @@ func earliestOf(keys []*openpgp.Key) time.Time {
 		}
 	}
 	return t
+}
+
+// reader is what reads a root.
+func (x *Indexer) reader() func(context.Context, int64, string, *indexjob.Spools) (rootInput, error) {
+	if x.read != nil {
+		return x.read
+	}
+	return x.readRoot
 }
 
 // readRoot reads a root in a REPEATABLE READ snapshot of its own and holds no transaction afterwards. With spools it writes the root's
@@ -420,6 +459,9 @@ func (x *Indexer) readRoot(ctx context.Context, repoID int64, root string, spool
 }
 
 func (x *Indexer) databaseNow(ctx context.Context) (time.Time, error) {
+	if x.clock != nil {
+		return x.clock(ctx)
+	}
 	var us int64
 	err := x.Store.run(ctx, nil, func(qs *q.Queries) (err error) {
 		us, err = qs.RpmDatabaseNow(ctx)
@@ -428,23 +470,28 @@ func (x *Indexer) databaseNow(ctx context.Context) (time.Time, error) {
 	return time.UnixMicro(us).UTC(), err
 }
 
-// chooseDate picks the revision of a generation, waiting for the database clock when the rules ask for a time that would run ahead of
-// it (R-RPM-012). The wait holds no transaction.
-func (x *Indexer) chooseDate(ctx context.Context, now time.Time, previous *time.Time, earliest time.Time) (time.Time, error) {
-	for i := 0; i < maxDateWaits; i++ {
-		date, wait := indexbuild.PickDate(now, previous, earliest)
+// signersAndDate opens the keys that sign a root, once it was read or merged, and chooses the revision of its generation (R-RPM-012). When the
+// rules ask for a time that would run ahead of the database's clock, it waits and opens the keys again, so a key withdrawn meanwhile signs
+// nothing (Q-DEB-63060). The wait holds no transaction.
+func (x *Indexer) signersAndDate(ctx context.Context, repoID int64, in rootInput) ([]*openpgp.Key, time.Time, error) {
+	now := in.now
+	for range maxDateWaits {
+		keys, err := x.rootKeys(ctx, repoID)
+		if err != nil {
+			return nil, time.Time{}, err
+		}
+		date, wait := indexbuild.PickDate(now, indexjob.MicrosTime(in.row.PublishedUs), earliestOf(keys))
 		if wait <= 0 {
-			return date, nil
+			return keys, date, nil
 		}
 		if err := x.sleep(ctx, wait+10*time.Millisecond); err != nil {
-			return time.Time{}, err
+			return nil, time.Time{}, err
 		}
-		var err error
 		if now, err = x.databaseNow(ctx); err != nil {
-			return time.Time{}, err
+			return nil, time.Time{}, err
 		}
 	}
-	return time.Time{}, errors.New("rpm: the clock of the database does not reach the time a revision may carry")
+	return nil, time.Time{}, errors.New("rpm: the clock of the database does not reach the time a revision may carry")
 }
 
 func (x *Indexer) publisher() (indexjob.Port, error) {
@@ -460,41 +507,30 @@ func (x *Indexer) publisher() (indexjob.Port, error) {
 
 // buildRoot renders, signs and publishes one root (R-RPM-005, R-RPM-006, R-RPM-011): the generation's content-addressed files, its
 // repomd.xml and repomd.xml.asc, and the removal of the files of the generations the retention gives up, in the one transaction of the
-// publication with the record of the generation. No transaction is held while it signs or waits. readSeq is the change_seq it read; the
-// keys are opened after it, since a change of the keys raises it: a build that read the raised number signs with the new ones, and one
-// whose key is withdrawn by then ends with errNoSigningKey.
-func (x *Indexer) buildRoot(ctx context.Context, repo buildRepo, root string, full bool) (outcome string, readSeq int64, err error) {
+// publication with the record of the generation. No transaction is held while it signs or waits. The keys are opened after the root was read,
+// since a change of the keys raises its change_seq: a build that read the raised number signs with the new ones, and one whose key is
+// withdrawn by then ends with errNoSigningKey. failedSeq is the number a failure is recorded under, 0 when the root was not read.
+func (x *Indexer) buildRoot(ctx context.Context, repo buildRepo, root string, full bool) (outcome string, failedSeq int64, err error) {
 	pub, err := x.publisher()
 	if err != nil {
 		return indexbuild.OutcomeFailed, 0, err
 	}
 	spools := indexjob.NewSpools(pub, x.Log)
 	defer spools.Close()
-	read := x.read
-	if read == nil {
-		read = x.readRoot
-	}
-	in, err := read(ctx, repo.ref.ID, root, spools)
+	in, err := x.reader()(ctx, repo.ref.ID, root, spools)
 	if err != nil {
 		return indexbuild.OutcomeFailed, 0, err
 	}
 	if !in.found {
 		return indexbuild.OutcomeUnchanged, 0, nil
 	}
-	readSeq = in.row.ChangeSeq
-	keys, err := x.openKeys(ctx, repo.ref.ID)
-	if err == nil && len(keys) == 0 {
-		err = errNoSigningKey
-	}
+	failedSeq = indexjob.FailedSeq(in.row.ChangeSeq, in.row.BuiltSeq)
+	keys, date, err := x.signersAndDate(ctx, repo.ref.ID, in)
 	if err != nil {
-		return indexbuild.OutcomeFailed, readSeq, err
+		return indexbuild.OutcomeFailed, failedSeq, err
 	}
-	date, err := x.chooseDate(ctx, in.now, indexjob.MicrosTime(in.row.PublishedUs), earliestOf(keys))
-	if err != nil {
-		return indexbuild.OutcomeFailed, readSeq, err
-	}
-	outcome, err = x.publishRoot(ctx, pub, repo, root, in, readSeq, assemble(in.lists, in.docs, date), date, keys, full, nil)
-	return outcome, readSeq, err
+	outcome, err = x.publishRoot(ctx, pub, repo, root, in, in.row.ChangeSeq, assemble(in.lists, in.docs, date), date, keys, full, nil)
+	return outcome, failedSeq, err
 }
 
 // publishRoot signs a rendered generation of a root and publishes it (R-RPM-006, R-RPM-012): the generation's content-addressed files,

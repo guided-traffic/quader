@@ -556,7 +556,7 @@ func (q *Queries) RpmRetireRoot(ctx context.Context, arg RpmRetireRootParams) (i
 }
 
 const rpmRoot = `-- name: RpmRoot :many
-SELECT root, change_seq, built_seq, generation,
+SELECT root, change_seq, built_seq, generation, state,
        COALESCE((extract(epoch FROM published_at) * 1000000)::bigint, 0)::bigint AS published_us,
        COALESCE((extract(epoch FROM dirty_since) * 1000000)::bigint, 0)::bigint AS dirty_us,
        COALESCE((extract(epoch FROM retired_at) * 1000000)::bigint, 0)::bigint AS retired_us, inputs
@@ -574,6 +574,7 @@ type RpmRootRow struct {
 	ChangeSeq   int64
 	BuiltSeq    int64
 	Generation  int64
+	State       string
 	PublishedUs int64
 	DirtyUs     int64
 	RetiredUs   int64
@@ -595,6 +596,7 @@ func (q *Queries) RpmRoot(ctx context.Context, arg RpmRootParams) ([]RpmRootRow,
 			&i.ChangeSeq,
 			&i.BuiltSeq,
 			&i.Generation,
+			&i.State,
 			&i.PublishedUs,
 			&i.DirtyUs,
 			&i.RetiredUs,

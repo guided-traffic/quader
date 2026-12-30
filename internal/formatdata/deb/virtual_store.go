@@ -50,7 +50,7 @@ func (s virtualStore) VirtualInputs(ctx context.Context, tx meta.Tx, repoID int6
 	}
 	for _, r := range suites {
 		vs := rows.VirtualSuite{Suite: rows.Suite{
-			RepoID: repoID, Suite: r.Suite, ChangeSeq: r.ChangeSeq, BuiltSeq: r.BuiltSeq, Generation: r.Generation,
+			RepoID: repoID, Suite: r.Suite, ChangeSeq: r.ChangeSeq, BuiltSeq: r.BuiltSeq, Generation: r.Generation, State: r.State,
 			ReleaseDate: indexjob.MicrosTime(r.ReleaseUs), CheckedAt: indexjob.MicrosTime(r.CheckedUs), Inputs: r.Inputs, Hold: holds[r.Suite],
 		}}
 		for _, g := range gens {

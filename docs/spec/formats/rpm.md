@@ -1228,7 +1228,9 @@ repository (package RPM-REINDEX): `KeepsIndex` of [index.go](../../../internal/f
 - **Inputs.** A root records the fingerprint of what its merge read: the `serving_version` of the virtual, of each nested one and of each
   member (R-REPO-011), the claims, the
   signing keys and each member's `repomd.xml`. A build whose inputs did not change publishes nothing and records the check (Q-RPM-68), so
-  the refresh does not make clients download new metadata every interval. Besides the triggers above, a change of the virtual or of a
+  the refresh does not make clients download new metadata every interval; one after a failed build publishes. The keys are opened after the
+  members are merged, as a local build does (R-RPM-012): a key withdrawn meanwhile signs nothing, and the record names the keys that signed
+  ([Q-DEB-63060](debian.md#q-deb-63060--a-merge-opens-its-signing-keys-after-the-last-member)). Besides the triggers above, a change of the virtual or of a
   member, a claim and a key change enqueue the build at once; a change of only a description or notes enqueues none.
 - **The reindex** (R-REPO-016) of a virtual repository is this build, full: every root is merged, signed and published again whether or
   not its inputs changed, and it answers `202` with the job `rpm-index`, as a local repository's does. A remote answers `400`.
@@ -1241,6 +1243,8 @@ Acceptance criteria:
   and a reindex of the remote member answers `400`.
 - Unit `TestR_RPM_021_AReindexOfAVirtualRepositoryMergesItsRootsAgain` (`formatdata/rpm`): a local and a virtual repository keep an index
   of their own and a remote does not; a reindex's build of a root whose inputs did not change publishes, an automatic one records the check.
+- Unit `TestR_RPM_021_AKeyWithdrawnDuringAMergeSignsNothing` (`formatdata/rpm`): nothing is published, and a root of a repository without a
+  key is not read. `TestR_RPM_006_AKeyWithdrawnWhileABuildWaitsSignsNothing`: the same during the wait for the clock.
 - Unit `TestR_RPM_021_AListTooLargeToMergeFailsUnderAName` (`formatdata/rpm`), with lowered bounds: a local member's file above the bound
   of a stored file reads `member_invalid` with the member's name, a merged list above its bound with the virtual's.
 

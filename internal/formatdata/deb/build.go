@@ -198,7 +198,9 @@ func (x *Indexer) endSuite(ctx context.Context, repo IndexRepo, row rows.Suite, 
 		x.built(repo.Ref.Class, outcome, started)
 		return nil
 	}
-	name, failure := repo.Project+"/"+repo.Key, rows.BuildFailure{RepoID: row.RepoID, Suite: row.Suite, ReadSeq: row.ChangeSeq, Reason: reasonOf(err)}
+	name, failure := repo.Project+"/"+repo.Key, rows.BuildFailure{
+		RepoID: row.RepoID, Suite: row.Suite, ReadSeq: indexjob.FailedSeq(row.ChangeSeq, row.BuiltSeq), Reason: reasonOf(err),
+	}
 	if errors.Is(err, errNoSigningKey) {
 		x.log().Warn("the index of a suite was not built: its repository has no primary signing key", "repository", name, "suite", row.Suite)
 		return x.Store.FailBuild(ctx, failure)
@@ -244,16 +246,44 @@ func reasonOf(err error) string {
 // errNoSigningKey ends the build of a suite whose repository has no primary key (R-DEB-016).
 var errNoSigningKey = errors.New("deb: the repository has no primary signing key")
 
-// checkKey ends a build with errNoSigningKey before it writes anything when there is no key; the secrets are cleared at once.
-func (x *Indexer) checkKey(ctx context.Context, repoID int64) error {
+// checkKey returns the fingerprints of the keys that would sign now, and errNoSigningKey when there is none, which ends a build before it
+// writes anything; the secrets are cleared at once.
+func (x *Indexer) checkKey(ctx context.Context, repoID int64) ([]string, error) {
 	signing, err := x.Store.signingKeys(ctx, repoID)
+	fps := make([]string, 0, len(signing))
 	for _, sk := range signing {
 		clear(sk.Secret)
+		fps = append(fps, sk.Fingerprint)
 	}
 	if err == nil && len(signing) == 0 {
 		err = errNoSigningKey
 	}
-	return err
+	return fps, err
+}
+
+// signersAndDate opens the keys that sign a suite, once its index files are written, and chooses the date of its Release (Q-DEB-30). Both go by
+// the database's time now, not the snapshot's: a key made since then is not one of the future. When the rules ask for a date that would run
+// ahead of that time, it waits and opens the keys again, so a key withdrawn meanwhile signs nothing (Q-DEB-63060). The wait holds no
+// transaction.
+func (x *Indexer) signersAndDate(ctx context.Context, row rows.Suite) ([]*openpgp.Key, time.Time, error) {
+	for range maxDateWaits {
+		now, err := x.databaseNow(ctx)
+		if err != nil {
+			return nil, time.Time{}, err
+		}
+		keys, err := x.suiteKeys(ctx, row.RepoID, now)
+		if err != nil {
+			return nil, time.Time{}, err
+		}
+		date, wait := indexbuild.PickDate(now, row.ReleaseDate, earliestOf(keys))
+		if wait <= 0 {
+			return keys, date, nil
+		}
+		if err := x.sleep(ctx, wait+10*time.Millisecond); err != nil {
+			return nil, time.Time{}, err
+		}
+	}
+	return nil, time.Time{}, errors.New("deb: the clock of the database does not reach the time a Release may be dated")
 }
 
 // suiteKeys opens the keys that sign a suite, errNoSigningKey without one.
@@ -292,25 +322,6 @@ func earliestOf(keys []*openpgp.Key) time.Time {
 		}
 	}
 	return t
-}
-
-// chooseDate picks the Release Date, waiting for the database clock when the rules ask for a date that would run ahead of it
-// (Q-DEB-30). The wait holds no transaction.
-func (x *Indexer) chooseDate(ctx context.Context, now time.Time, previous *time.Time, earliest time.Time) (time.Time, error) {
-	for i := 0; i < maxDateWaits; i++ {
-		date, wait := indexbuild.PickDate(now, previous, earliest)
-		if wait <= 0 {
-			return date, nil
-		}
-		if err := x.sleep(ctx, wait+10*time.Millisecond); err != nil {
-			return time.Time{}, err
-		}
-		var err error
-		if now, err = x.databaseNow(ctx); err != nil {
-			return time.Time{}, err
-		}
-	}
-	return time.Time{}, errors.New("deb: the clock of the database does not reach the time a Release may be dated")
 }
 
 func componentsOf(files map[string]string) []string {
@@ -354,7 +365,7 @@ func (x *Indexer) publishSuite(
 	if pub == nil {
 		return indexbuild.OutcomeFailed, errors.New("deb: the publication port is not available on this replica")
 	}
-	if err := x.checkKey(ctx, bs.Suite.RepoID); err != nil {
+	if _, err := x.checkKey(ctx, bs.Suite.RepoID); err != nil {
 		return indexbuild.OutcomeFailed, err
 	}
 	if len(bs.Keys) == 0 && full {
@@ -373,16 +384,7 @@ func (x *Indexer) publishSuite(
 	if err != nil {
 		return indexbuild.OutcomeFailed, err
 	}
-	// The database's time now, not the snapshot's: a key made since then is not one of the future.
-	now, err := x.databaseNow(ctx)
-	if err != nil {
-		return indexbuild.OutcomeFailed, err
-	}
-	keys, err := x.suiteKeys(ctx, bs.Suite.RepoID, now)
-	if err != nil {
-		return indexbuild.OutcomeFailed, err
-	}
-	date, err := x.chooseDate(ctx, now, bs.Suite.ReleaseDate, earliestOf(keys))
+	keys, date, err := x.signersAndDate(ctx, bs.Suite)
 	if err != nil {
 		return indexbuild.OutcomeFailed, err
 	}

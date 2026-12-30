@@ -41,7 +41,7 @@ SELECT root, change_seq, built_seq, generation,
 
 -- name: RpmRoot :many
 -- One root's row, read again in the snapshot its build lists.
-SELECT root, change_seq, built_seq, generation,
+SELECT root, change_seq, built_seq, generation, state,
        COALESCE((extract(epoch FROM published_at) * 1000000)::bigint, 0)::bigint AS published_us,
        COALESCE((extract(epoch FROM dirty_since) * 1000000)::bigint, 0)::bigint AS dirty_us,
        COALESCE((extract(epoch FROM retired_at) * 1000000)::bigint, 0)::bigint AS retired_us, inputs

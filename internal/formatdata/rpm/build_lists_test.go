@@ -49,9 +49,11 @@ func (k oneKey) Signers(context.Context, int64) ([]repokeys.SigningKey, error) {
 	return []repokeys.SigningKey{{Secret: bytes.Clone(k.secret)}}, nil
 }
 
-func newKey(t *testing.T) oneKey {
+func newKey(t *testing.T) oneKey { return keyMade(t, time.Now().Add(-time.Hour)) }
+
+func keyMade(t *testing.T, created time.Time) oneKey {
 	t.Helper()
-	secret, _, _, err := openpgp.Generate("test", time.Now().Add(-time.Hour))
+	secret, _, _, err := openpgp.Generate("test", created)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,6 +224,63 @@ func TestR_RPM_006_AKeyWithdrawnDuringABuildSignsNothing(t *testing.T) {
 			err, published, db.n, port.Publications, port.Spools)
 	}
 	port.Empty("a build without a key")
+}
+
+// TestR_RPM_006_AKeyWithdrawnWhileABuildWaitsSignsNothing: a build waits for the clock when its key was made a moment ago, and opens the keys
+// again after the wait, a local repository's as a virtual one's. The clock is the test's.
+func TestR_RPM_006_AKeyWithdrawnWhileABuildWaitsSignsNothing(t *testing.T) {
+	rows, _ := packagesOf(2)
+	for _, class := range []string{"local", "virtual"} {
+		port, key, waited, now := indexjobtest.New(t), keyMade(t, time.Now()), false, time.Now()
+		key.none = func() bool { return waited }
+		vb, _ := virtualOf(repodata.DefaultLimits(), memberFiles{})
+		x := vb.x
+		x.Store, x.Publisher = &Store{o: Options{Keys: key}}, func() indexjob.Port { return port }
+		x.clock = func(context.Context) (time.Time, error) { return now, nil }
+		x.Sleep = func(_ context.Context, d time.Duration) error { waited, now = true, now.Add(d); return nil }
+		var err error
+		if class == "local" {
+			x.read = rootOf(2, inPages(rows, 2))
+			err = buildOne(t, x)
+		} else {
+			x.read = func(context.Context, int64, string, *indexjob.Spools) (rootInput, error) {
+				return rootInput{row: q.RpmRootRow{ChangeSeq: 7}, now: now, found: true}, nil
+			}
+			_, err = vb.root(t.Context(), buildRepo{ref: vb.vr.Ref}, q.RpmDueRootsRow{ChangeSeq: 7}, false)
+		}
+		if !waited || !errors.Is(err, errNoSigningKey) || port.Publications != 0 {
+			t.Errorf("%s: waited %v, %d publications, the build says %v", class, waited, port.Publications, err)
+		}
+		port.Empty("a wait after which no key is left")
+	}
+}
+
+// TestR_RPM_021_AKeyWithdrawnDuringAMergeSignsNothing: a virtual repository's key is opened once a root's members are merged, so one withdrawn
+// while the merge writes signs no generation, and a root of a repository without a key reads none of its members. The record of a root
+// names the keys that sign it. A root no member holds, whose lists are empty; milliseconds.
+func TestR_RPM_021_AKeyWithdrawnDuringAMergeSignsNothing(t *testing.T) {
+	port, key := indexjobtest.New(t), newKey(t)
+	key.none = func() bool { return port.Spools > 0 }
+	vb, _ := virtualOf(repodata.DefaultLimits(), memberFiles{})
+	read := false
+	vb.x.Store, vb.x.Publisher = &Store{o: Options{Keys: key}}, func() indexjob.Port { return port }
+	vb.x.read = func(context.Context, int64, string, *indexjob.Spools) (rootInput, error) {
+		read = true
+		return rootInput{row: q.RpmRootRow{ChangeSeq: 7}, now: time.Now(), found: true}, nil
+	}
+	repo, root := buildRepo{ref: vb.vr.Ref}, q.RpmDueRootsRow{ChangeSeq: 7}
+	if _, err := vb.root(t.Context(), repo, root, false); !errors.Is(err, errNoSigningKey) || port.Publications != 0 || port.Spools == 0 {
+		t.Errorf("a key withdrawn during the merge: the root's build says %v, %d publications, %d files spooled", err, port.Publications, port.Spools)
+	}
+	port.Empty("a merge without a key")
+
+	read = false
+	if _, err := vb.root(t.Context(), repo, root, false); !errors.Is(err, errNoSigningKey) || read {
+		t.Errorf("a repository without a key: the root's build says %v, the root was read: %v", err, read)
+	}
+	if a, b := vb.recorded("", "merges", []string{"A"}), vb.recorded("", "merges", []string{"B"}); a == b || len(a) != inputsPart {
+		t.Errorf("the records of two keys are %q and %q, want two different ones of %d characters", a, b, inputsPart)
+	}
 }
 
 // TestR_RPM_012_ABuildHoldsNoList: what a build holds does not grow with the root: 5,000 packages, lists of 10 MiB each, need no more than

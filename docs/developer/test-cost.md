@@ -10588,3 +10588,16 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/formats/npm` | `TestR_EP_018_ASearchLinksNoProjectOfAMemberOnAnEndpointWithRules`, `TestR_EP_018_ASearchOrdersEqualHitsByNameOnAnEndpointWithRules` | under 0.01 s | two hits and three names, in memory | none measurable |
 
 No integration case, no client. With 25 formats the same: two cases of one format.
+
+## 601. What the late signing keys and the state of a failed full build add (SRF-VIRTKEYSLATE-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/deb` | a key withdrawn and one replaced, during a merge and during the wait for the clock, which is the test's; the table of `suiteUnchanged` | under 0.1 s | seven packages' paragraphs | none measurable |
+| Unit, `internal/formatdata/rpm` | a key withdrawn during a merge and during the wait for the clock; a row more of `inputsUnchanged` | 0.01 s | two packages of a hundred bytes | none measurable |
+| Unit, `internal/formatdata/apk` | a key withdrawn between directories | 0.1 s, an RSA key | two directories of one package | none measurable |
+| Integration, `postgres` | `TestR_REPO_081_AFailedFullBuildSaysSo`: three reindexes of one unit per format on a clone | 1.3 s, most of it the clone | three rows | `integration` about 1.3 s |
+
+No client and no end-to-end case. A further format with signed indexes adds three rows to the table, a few milliseconds.

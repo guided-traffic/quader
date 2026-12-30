@@ -106,12 +106,12 @@ An unreadable directory is named with the reason; **Try again** reads it. **Read
 
 ## The repository's settings
 
-**Signing keys** lists the key with its key file's address and **Copy**; during a rotation, which needs a recent sign-in, the next
-too. The fingerprint and the key id `apk adbdump` prints stand behind the key's button. **Indexes** lists the architecture
-directories with package counts and states; **Rebuild all indexes** builds them. A virtual repository has none: it merges at each
-request.
+**Signing keys** lists the key, its file's address and **Copy**; during a rotation, which needs a recent sign-in, the next
+too. The key's button shows the fingerprint and the key id of `apk adbdump`. **Indexes** lists the architecture
+directories with package counts and states; a **Failed** one keeps serving its last index. **Rebuild all indexes** builds them. A virtual
+repository merges at each request.
 
-After a restore, a directory that lost a package since answers `503` until its indexes are rebuilt. `apk` says so and upgrades nothing;
+After a restore, a directory that lost a package since answers `503` until its indexes are rebuilt. `apk` then upgrades nothing;
 repeat the command ([Requests answered 503](../operate/troubleshooting.md#requests-answered-503)).
 
 ## A version's page

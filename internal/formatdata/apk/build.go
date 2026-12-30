@@ -26,6 +26,8 @@ type Indexer struct {
 	Log       *slog.Logger
 	// Observe receives the shared measurements of the index builds (R-REPO-081); nil records none.
 	Observe indexjob.Observer
+	// read reads a directory; nil is readDir. A unit test gives the rows without a database.
+	read func(ctx context.Context, repoID int64, dir string, full bool) (dirInput, bool, error)
 }
 
 // buildRepo is the repository of a build.
@@ -51,6 +53,16 @@ func (x *Indexer) log() *slog.Logger {
 	return slog.New(slog.DiscardHandler)
 }
 
+// errNoSigningKey ends the build of a directory whose repository has no primary key (R-APK-009).
+var errNoSigningKey = errors.New("apk: the repository has no primary signing key")
+
+func reasonOf(err error) string {
+	if errors.Is(err, errNoSigningKey) {
+		return indexjob.ReasonNoSigningKey
+	}
+	return indexjob.Reason(err)
+}
+
 // Build runs one build: the directories with changes (every directory when full) are read, rendered from their rows, signed with every
 // signing key and published one after the other, each in one transaction of its own, so that a build holds the packages of one directory,
 // which its bounds hold (R-APK-009, Q-APK-1593). A directory that holds no live package loses its two indexes and its
@@ -70,39 +82,38 @@ func (x *Indexer) Build(ctx context.Context, repoID int64, args indexjob.Args) e
 		}
 		return err
 	}
-	signers, fingerprints, err := x.signers(ctx, repoID)
-	if err != nil {
-		return err
-	}
-	if len(signers) == 0 {
-		for _, d := range due {
-			if err := x.Store.failDir(ctx, repoID, d.Dir, d.ChangeSeq, indexjob.ReasonNoSigningKey); err != nil {
-				return err
-			}
-		}
-		x.log().Warn("the indexes of a repository were not built: it has no primary signing key", "repository", repo.name)
-		return nil
+	return x.buildDirs(ctx, repo, due, args.Full)
+}
+
+// buildDirs builds the directories due one after the other and returns the first failure. One without a key to sign with is recorded and
+// not retried.
+func (x *Indexer) buildDirs(ctx context.Context, repo buildRepo, due []q.ApkDueDirsRow, full bool) error {
+	read := x.read
+	if read == nil {
+		read = x.readDir
 	}
 	var first error
 	for _, r := range due {
 		started := time.Now()
-		d, ok, err := x.read(ctx, repoID, r.Dir, args.Full)
+		d, ok, err := read(ctx, repo.ref.ID, r.Dir, full)
 		if err != nil {
 			return errors.Join(first, err)
 		}
 		if !ok {
 			continue // another build published it meanwhile, or dropped it
 		}
-		// The keys were opened after the list was read and before the directory was: the pair answers for the change the list names, so a
-		// change of the keys in between is built again.
-		d.row.ChangeSeq = min(d.row.ChangeSeq, r.ChangeSeq)
-		outcome, err := x.buildDir(ctx, repo, d, signers, fingerprints, args.Full)
-		indexjob.Built(x.Observe, repo.ref.Class, outcome, started)
+		outcome, err := x.buildDir(ctx, repo, d, full)
 		if err == nil {
+			indexjob.Built(x.Observe, repo.ref.Class, outcome, started)
 			continue
 		}
-		x.log().Error("the build of a directory failed", "repository", repo.name, "dir", d.row.Dir, "error", err)
-		if ferr := x.Store.failDir(ctx, repoID, d.row.Dir, d.row.ChangeSeq, indexjob.Reason(err)); ferr != nil {
+		ferr := x.Store.failDir(ctx, repo.ref.ID, d.row.Dir, indexjob.FailedSeq(d.row.ChangeSeq, d.row.BuiltSeq), reasonOf(err))
+		if errors.Is(err, errNoSigningKey) {
+			x.log().Warn("the indexes of a directory were not built: its repository has no primary signing key", "repository", repo.name, "dir", d.row.Dir)
+			err = ferr
+		} else {
+			indexjob.Built(x.Observe, repo.ref.Class, outcome, started)
+			x.log().Error("the build of a directory failed", "repository", repo.name, "dir", d.row.Dir, "error", err)
 			err = errors.Join(err, ferr)
 		}
 		if first == nil {
@@ -136,9 +147,9 @@ func (x *Indexer) due(ctx context.Context, repoID int64, full bool) (due []q.Apk
 	return due, err
 }
 
-// read reads a directory and its live rows in one REPEATABLE READ snapshot and holds no transaction afterwards; ok is false for a
+// readDir reads a directory and its live rows in one REPEATABLE READ snapshot and holds no transaction afterwards; ok is false for a
 // directory that is due no more.
-func (x *Indexer) read(ctx context.Context, repoID int64, dir string, full bool) (d dirInput, ok bool, err error) {
+func (x *Indexer) readDir(ctx context.Context, repoID int64, dir string, full bool) (d dirInput, ok bool, err error) {
 	err = x.Store.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		d, ok = dirInput{}, false
 		if err := indexjob.Snapshot(ctx, tx); err != nil {
@@ -188,19 +199,23 @@ func packageOf(r q.ApkDirPackagesRow) rows.Package {
 	}
 }
 
-// signers opens the keys that sign, the primary first (R-APK-012), with their fingerprints.
-func (x *Indexer) signers(ctx context.Context, repoID int64) ([]dirindex.Signer, []string, error) {
-	return x.Store.signers(ctx, repoID)
-}
-
 // indexPaths are the paths of a directory's two indexes.
 func indexPaths(dir string) (v2, v3 string) {
 	return dir + "/" + dirindex.FileV2, dir + "/" + dirindex.FileV3
 }
 
-// buildDir renders, signs and publishes one directory, or drops it when it holds no live package. Nothing is held while it renders and
-// signs; the publication writes the blobs before its one transaction.
-func (x *Indexer) buildDir(ctx context.Context, repo buildRepo, d dirInput, signers []dirindex.Signer, fps []string, full bool) (string, error) {
+// buildDir renders, signs and publishes one directory, or drops it when it holds no live package. The keys, the primary first (R-APK-012),
+// are opened after the directory was read, since a change of the keys raises its change_seq: a build that read the raised number signs with
+// the new ones, and one whose key is withdrawn by then ends with errNoSigningKey. No transaction is held while it renders and signs; the
+// publication writes the blobs before its one transaction.
+func (x *Indexer) buildDir(ctx context.Context, repo buildRepo, d dirInput, full bool) (string, error) {
+	signers, fps, err := x.Store.signers(ctx, repo.ref.ID)
+	if err == nil && len(signers) == 0 {
+		err = errNoSigningKey
+	}
+	if err != nil {
+		return indexbuild.OutcomeFailed, err
+	}
 	pub := x.publisher()
 	v2, v3 := indexPaths(d.row.Dir)
 	if len(d.pkgs) == 0 {

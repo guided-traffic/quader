@@ -1693,10 +1693,13 @@ Priority: **P2** · Covers: PKG-DEB-023
 - A build whose inputs did not change (each member's published generation or stored release digest and `Date`, the files a remote
   member holds that the previous generation kept listing (R-DEB-025), the `serving_version` of the repository, of each nested one and
   of each member (R-REPO-011), a digest of the claim revisions of the Debian
-  repositories, the fingerprints of the signing keys, recorded in `deb_suites.inputs`) commits only its check time (Q-DEB-65). The
+  repositories, the fingerprints of the signing keys, recorded in `deb_suites.inputs`) commits only its check time (Q-DEB-65), unless the
+  suite's last build failed or its keys changed since the generation: it then publishes. The
   record, and a failure's `<member>`, name each member as `virtual.members` writes it (`debian`, `upstream/debian`), so no two
   members share one.
 - Each index file is merged as a stream (R-DEB-025); no build holds a whole index in memory.
+- The keys are opened after the members are merged, as a local build does (R-DEB-010): a key withdrawn meanwhile signs nothing, and the
+  recorded inputs name the keys that signed ([Q-DEB-63060](#q-deb-63060--a-merge-opens-its-signing-keys-after-the-last-member)).
 - **Delay bound** (proposed): from a local member's publication to the virtual repository's, p99 at most
   `deb.virtual_index_interval` + 60 s, with a remote member whose index holds 70,000 paragraphs and `deb.compression: ["xz"]` (the
   speed of the xz writer on such an index is not measured yet; the bound test is where it is).
@@ -1708,6 +1711,9 @@ Acceptance criteria:
   request in between.
 - The stub stopped after `debian` stored its release: the next build of `apt` publishes from the stored copy. The stub stopped for a
   suite `debian` never stored: the build fails with `member_unavailable: debian` and the previous generation is served.
+- Unit (`formatdata/deb`, `TestR_DEB_026_TheKeysThatSignAMergeAreThoseAfterIt`, `TestR_DEB_026_AnUnchangedSuiteRecordsItsCheckOnly`): a key
+  withdrawn or replaced during the merge; which build records its check only. `TestR_DEB_016_AKeyWithdrawnWhileABuildWaitsSignsNothing`: the
+  same during the wait for the clock.
 
 ### R-DEB-027 · Virtual repository: reads, the gate and member paths
 Priority: **P2** · Covers: PKG-DEB-023
@@ -6327,6 +6333,30 @@ the budget is shared with the replica's other jobs.
 `TestR_DEB_010_ParagraphsAreReadInBatches`, `TestR_DEB_010_EveryWayOutEmptiesTheSpool`, `TestR_DEB_011_APublishedSuite`,
 `TestR_DEB_016_AKeyWithdrawnDuringABuildSignsNothing`, `TestR_DEB_016_ARepositoryWithoutAKeySpoolsNothing`,
 `TestR_DEB_016_AKeyMadeAfterTheSnapshotSigns` (unit), the build cases of `deblocal` and `debvirtual`.
+
+### Q-DEB-63060 · A merge opens its signing keys after the last member
+
+Status: **Decided by the development agent** on 2026-12-30 (SRF-VIRTKEYSLATE-1) — selected from the options below; it stands until the owner
+objects. **Built.** R-DEB-026, [rpm.md](rpm.md) R-RPM-021, [alpine.md](alpine.md) R-APK-009.
+
+Context: a virtual repository's build named its keys as an input of the merge and therefore opened them before it, for all of its suites or
+roots; an Alpine build opened them once for all of its directories.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Compare the inputs with the fingerprints of the start, open the keys once the unit's members are merged or its rows are read, and record the fingerprints that signed (chosen) | A key withdrawn meanwhile signs nothing; no secret is held during a merge; the record and the signatures name the same keys | The custody is asked twice per suite and root |
+| (b) Open them early and ask again before the publication whether they still sign | The merge starts with its final fingerprint | The secrets are held for the whole merge; a changed key throws the merge away |
+| (c) Leave it: the change queues the next build | Nothing to build | The build under way signs with keys that are no longer in force |
+
+**Choice:** (a).
+
+**Rationale:** it is the order of the local builds ([Q-DEB-53720](#q-deb-53720--a-build-holds-the-keys-of-one-suite-and-one-batch-of-paragraphs-and-its-index-files-go-to-the-spool)).
+A build that follows a change of the keys publishes also where the merge before it had the new keys already, so that the suite's numbers
+meet. A virtual Alpine repository signs at each request and stores no index. A build that has to wait for the time it may date its index with
+(Q-DEB-30, Q-DEB-40) opens the keys again after the wait, local or virtual, Debian or RPM.
+
+**Applied:** `virtualSuite` of [virtual_build.go](../../../internal/formatdata/deb/virtual_build.go), `virtualBuild.root` of
+[virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go), `buildDir` of [build.go](../../../internal/formatdata/apk/build.go).
 
 ## What this does not cover
 

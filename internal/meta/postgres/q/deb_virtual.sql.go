@@ -409,7 +409,7 @@ func (q *Queries) DebVirtualRepositories(ctx context.Context) ([]int64, error) {
 
 const debVirtualSuiteRows = `-- name: DebVirtualSuiteRows :many
 
-SELECT suite, change_seq, built_seq, generation,
+SELECT suite, change_seq, built_seq, generation, state,
        COALESCE((extract(epoch FROM release_date) * 1000000)::bigint, 0)::bigint AS release_us,
        COALESCE((extract(epoch FROM checked_at) * 1000000)::bigint, 0)::bigint AS checked_us,
        COALESCE(inputs, '{}'::jsonb)::jsonb AS inputs
@@ -423,6 +423,7 @@ type DebVirtualSuiteRowsRow struct {
 	ChangeSeq  int64
 	BuiltSeq   int64
 	Generation int64
+	State      string
 	ReleaseUs  int64
 	CheckedUs  int64
 	Inputs     json.RawMessage
@@ -430,7 +431,7 @@ type DebVirtualSuiteRowsRow struct {
 
 // Statements of the build of a virtual Debian repository's indexes (R-DEB-025, R-DEB-026, T-17 WP8). The suite rows and the
 // generations are written by deb_build.sql; the remote members' rows are deb_remote.sql.
-// The suites a virtual repository has, with the inputs its last build compared and the time of the check.
+// The suites a virtual repository has, with the state its last build left, the inputs it compared and the time of the check.
 func (q *Queries) DebVirtualSuiteRows(ctx context.Context, repoID int64) ([]DebVirtualSuiteRowsRow, error) {
 	rows, err := q.db.Query(ctx, debVirtualSuiteRows, repoID)
 	if err != nil {
@@ -445,6 +446,7 @@ func (q *Queries) DebVirtualSuiteRows(ctx context.Context, repoID int64) ([]DebV
 			&i.ChangeSeq,
 			&i.BuiltSeq,
 			&i.Generation,
+			&i.State,
 			&i.ReleaseUs,
 			&i.CheckedUs,
 			&i.Inputs,

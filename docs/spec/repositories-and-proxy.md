@@ -7514,6 +7514,9 @@ flowchart LR
     reason such as `no_signing_key`) and the published time, raised in the pre-commit step of a change and read in one `REPEATABLE READ`
     snapshot; a build commits only while `built_seq` is still below the `change_seq` it read. The columns are the same in each format's
     unit table (Q-REPO-657).
+  - **A failed build** ([Q-REPO-111790](#q-repo-111790--a-failed-full-build-is-the-state-of-a-unit-without-changes-too)): the generation stays and the
+    state is `failed` with the reason. A full build that fails says so too, also for a unit without changes; the next build that publishes ends
+    it. For a virtual repository that is its next build, whether or not its members changed.
   - **The time rule** (Q-DEB-30): an index's time is the build's PostgreSQL time minus 60 s, at least the previous one plus a second,
     and never before the earliest signature time of the key that signs it.
   - **The retention rule**: a superseded generation's files stay for the format's keep period and the three newest generations always;
@@ -7534,7 +7537,9 @@ Acceptance criteria:
 
 - Unit (the shared leaf): the time rule against a clock and a key's earliest signature; the retention rule over generations; the answer of a
   withheld index, with and without a failed build. An architecture test fails a format that raises units and withholds none.
-- Integration: Debian's existing build cases pass unchanged on the shared parts; RPM's `rpmlocal` cases use them.
+- Integration: Debian's existing build cases pass unchanged on the shared parts; RPM's `rpmlocal` cases use them. `postgres`,
+  `TestR_REPO_081_AFailedFullBuildSaysSo`: a reindex without a key and one whose keys do not read, for a unit without changes of each format;
+  a newer build that published meanwhile keeps `current`.
 
 ## Deferred
 
@@ -18268,6 +18273,29 @@ client without a name, and one only the stored file answers, has no such window.
 ([Q-REPO-31370](#q-repo-31370--a-transfer-its-own-client-slowed-does-not-count-toward-the-circuit)).
 
 **Applied in the spec:** R-REPO-026, R-REPO-041, H-2927, H-5145, H-5150; [storage.md](storage.md) R-STOR-004, R-STOR-118, H-14.
+
+### Q-REPO-111790 · A failed full build is the state of a unit without changes too
+
+Status: **Decided by the development agent** on 2026-12-30 (SRF-VIRTKEYSLATE-1, SRF-DEBNOKEYSTATE-1) — selected from the options below; it
+stands until the owner objects. **Built:** `FailedSeq` of [units.go](../../internal/formatdata/indexjob/units.go), used by the builds of Debian,
+RPM and Alpine. Tests: the acceptance criteria of R-REPO-081.
+
+Context: a failure is written only while the unit's `built_seq` is below the number the build read, so that a slower build does not overwrite
+a newer one's state. A full build of a unit without changes reads the number that is built already, and its failure was written nowhere.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Record it under the number after the built one: `max(change_seq, built_seq + 1)` (chosen) | One rule for every kind of build; a newer build that published meanwhile still wins | A unit whose index is right reads `failed` until a build publishes |
+| (b) Raise `change_seq` with every reindex | The state follows from the numbers | A waiting client's number moves without a change; a restore's full builds write every unit first |
+| (c) Show the failed job beside the state | The state says only what the index holds | Two places to look, and the job names no unit |
+
+| How a virtual unit leaves `failed` | For | Against |
+|---|---|---|
+| (a) Its next build publishes, whether or not the inputs changed (chosen) | The state ends once the cause has passed | One merge more after a failure |
+| (b) A check of unchanged inputs sets it back to `current` | No merge | A failed reindex is hidden by the next check |
+| (c) Only a change of a member ends it | As before | A member that was away for a moment leaves the unit `failed` for as long as it does not change |
+
+**Choice:** (a) of each table.
 
 ### Q-REPO-8400 · A client of a remote repository is built only for the configuration version that is stored
 

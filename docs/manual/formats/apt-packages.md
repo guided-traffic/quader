@@ -117,9 +117,9 @@ Quader cannot tell which clients replaced their key file: announce promotions. A
 
 **Who:** the project's Owner, and holders of `repositories:write-config`; **Signing keys** and **Indexes** need manage on the repository, also without reading its configuration
 
-A local or virtual repository gets its first key at its creation. Its sections **Signing keys** and **Indexes** show the keys and each suite's state: **current**, **pending** or **failed** with a reason, such as `no_signing_key` after a restore. **End of life** says whether a suite's release is supported. **Rebuild all indexes** rebuilds every suite.
+A local or virtual repository is created with a key. **Signing keys** and **Indexes** show the keys and each suite's state: **current**, **pending** or **failed** with a reason, like `no_signing_key` after a restore; a failed suite keeps serving its last index. **End of life** says whether its release is supported. **Rebuild all indexes** rebuilds all.
 
-A remote's **Indexes** list the suites it fetched, each with its **End of life**; a version's **Package details** name it too.
+A remote's **Indexes** list the suites it fetched, each with **End of life**; a version's **Package details** name it too.
 
 In **Debian (APT) settings**:
 

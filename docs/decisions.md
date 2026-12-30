@@ -21068,10 +21068,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-174 questions on [spec/formats/debian.md](spec/formats/debian.md).
+175 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 174 questions</summary>
+<summary>Q-DEB: 175 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21249,6 +21249,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-37510](spec/formats/debian.md#q-deb-37510--the-rollback-floors-survive-a-restore-without-remote-caches-and-a-release-below-one-is-refused-where-none-is-stored) | The rollback floors survive a restore without remote caches, and a release below one is refused where none is stored | Decided by the development agent on 2026-12-27 (package GAP-2) | (a) for both. | — |
 | [Q-DEB-45090](spec/formats/debian.md#q-deb-45090--a-rollback-floor-belongs-to-the-address-its-release-was-verified-from) | A rollback floor belongs to the address its release was verified from | Decided by the development agent on 2026-12-28 (SRF-DEBFLOORURL-1) | (a) for each. | [ADR-937](#adr-937--a-fill-names-the-upstream-address-its-document-was-fetched-from) |
 | [Q-DEB-53720](spec/formats/debian.md#q-deb-53720--a-build-holds-the-keys-of-one-suite-and-one-batch-of-paragraphs-and-its-index-files-go-to-the-spool) | A build holds the keys of one suite and one batch of paragraphs, and its index files go to the spool | Decided by the development agent on 2026-12-30 (SRF-DEBBUILDMEM-1) | (a) for each. | — |
+| [Q-DEB-63060](spec/formats/debian.md#q-deb-63060--a-merge-opens-its-signing-keys-after-the-last-member) | A merge opens its signing keys after the last member | Decided by the development agent on 2026-12-30 (SRF-VIRTKEYSLATE-1) | (a) Compare the inputs with the fingerprints of the start, open the keys once the unit's members are merged or its rows are read, and record the fingerprints that signed | — |
 
 </details>
 
@@ -23585,10 +23586,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-438 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+439 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 438 questions</summary>
+<summary>Q-REPO: 439 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24030,6 +24031,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-93830](spec/repositories-and-proxy.md#q-repo-93830--the-reconcile-plans-again-under-the-locks-of-the-rows-it-writes) | The reconcile plans again under the locks of the rows it writes | Decided by the development agent on 2026-12-29 (package SRF-RECONCILEPLANLOCK-1) | (a) Plan, lock the plan's rows, also when it is one, read and plan again, and apply the second plan to the rows held | — |
 | [Q-REPO-102370](spec/repositories-and-proxy.md#q-repo-102370--a-batch-takes-the-locks-of-all-its-entries-before-the-first-one-runs) | A batch takes the locks of all its entries before the first one runs | Decided by the development agent on 2026-12-29 (package SRF-BATCHLOCKORDER-1) | (a) One pass over the entries takes their locks before the first savepoint | — |
 | [Q-REPO-102450](spec/repositories-and-proxy.md#q-repo-102450--the-first-client-of-a-staged-file-reads-the-window-which-waits-for-it-alone) | The first client of a staged file reads the window, which waits for it alone | Decided by the development agent on 2026-12-30 | (a) of each table. | — |
+| [Q-REPO-111790](spec/repositories-and-proxy.md#q-repo-111790--a-failed-full-build-is-the-state-of-a-unit-without-changes-too) | A failed full build is the state of a unit without changes too | Decided by the development agent on 2026-12-30 (SRF-VIRTKEYSLATE-1, SRF-DEBNOKEYSTATE-1) | (a) of each table. | — |
 
 </details>
 

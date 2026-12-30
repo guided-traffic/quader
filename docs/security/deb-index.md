@@ -34,11 +34,10 @@ a file out of an index. What a holder of `deploy` stores, the build can write an
 architectures and an index past their bounds are refused at the write
 ([Q-DEB-2720](../spec/formats/debian.md#q-deb-2720--a-local-debian-repository-stores-what-its-index-build-writes-and-its-virtual-repositories-read)).
 
-**Keys.** The build of a local repository asks the key store for the opened secrets once per suite, when the suite's index files are
-written, so a key withdrawn before that signs nothing; a check before the first file, whose secrets are cleared unread, ends the build of a
-repository without a key. The build of a virtual repository asks once, before it merges its suites, because the keys'
-fingerprints are an input of the merge (R-DEB-026). A build parses the secrets, clears the byte slices at once, and holds the parsed keys until the
-suite is published, a virtual repository's until its last one is. They are not logged (a `Key` prints as its fingerprint) and are not passed to the publication port. A build with no usable
+**Keys.** The build of a local or virtual repository asks the key store for the opened secrets once per suite, when the suite's index files
+are written, so a key withdrawn before that signs nothing ([Q-DEB-63060](../spec/formats/debian.md#q-deb-63060--a-merge-opens-its-signing-keys-after-the-last-member)); a
+build that waits for the clock asks again after the wait. A check before the first file, whose secrets are cleared unread, ends the build of a suite without a key and gives a merge the fingerprints it
+compares. A build parses the secrets, clears the byte slices at once, and holds the parsed keys until the suite is published. They are not logged (a `Key` prints as its fingerprint) and are not passed to the publication port. A build with no usable
 primary key marks the suites `failed` with `no_signing_key` and publishes nothing, so clients keep the last generation ([R-DEB-010](../spec/formats/debian.md#r-deb-010--index-builds-a-job-a-consistent-snapshot-a-delay-bound)).
 
 ## Times

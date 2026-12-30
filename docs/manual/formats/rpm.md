@@ -75,24 +75,24 @@ older metadata: a mirror is behind, or the vendor took a release back.
 A remote answers `502` for metadata that send dnf to another server (`createrepo_c --baseurl`), a package list whose zchunk form
 differs from the plain one, and a `comps.xml`, `updateinfo.xml` or `modules.yaml` that is not one.
 
-A package whose metadata Quader cannot read is left out; the log says why. Yum of Enterprise Linux 7 and older is not
-supported.
+A package whose metadata Quader cannot read is left out; the log says why. Yum of Enterprise Linux 7 and older is unsupported.
 
 Beside packages it serves what `repomd.xml` names, key files, `.treeinfo` and `.discinfo`. Fetch others (boot images) through
 a [generic](files-remote-and-virtual.md) remote.
 
 A saved remote without **Upstream keys** whose upstream signs says so under **Upstream**. Paste the vendor's key
-file: one valid key is enough, weak ones (RSA, DSA below 2048 bits) are refused.
+file: one valid key suffices, weak ones (RSA, DSA below 2048 bits) are refused.
 
-If all have expired, look for a newer file; only for an unchanging archive, switch on
+If all have expired, find a newer file; only for an unchanging archive, switch on
 **Accept signatures of expired keys**. Leap 15.6's Backports need it from 2027-05-09.
 
 The tab **Upstream** lists the folders a lookup reads (a preset's, else the address), **Read the index** beside unread ones. A
-typed lookup reads them in turn until one lists the package, charged to you; **Try again** reads a folder that failed.
+typed lookup reads them in turn until one lists the package, charged to you; **Try again** reads a failed folder.
 **Read another root** takes a path like `10/HighAvailability/x86_64/os`.
 
-**Upload package** on a local repository's page asks for the file and the folder, offers the known ones and refuses one above the
-depth. **Indexes** in the settings lists each folder's state and offers **Rebuild all indexes**.
+**Upload package** on a local repository's page asks for the file and folder, offers known ones and refuses one above the
+depth. The settings' **Indexes** list each folder's state and **Rebuild all indexes**; a **Failed** folder keeps serving its last
+index.
 
 ## A version's page
 

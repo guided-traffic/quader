@@ -2,8 +2,8 @@
 -- generations are written by deb_build.sql; the remote members' rows are deb_remote.sql.
 
 -- name: DebVirtualSuiteRows :many
--- The suites a virtual repository has, with the inputs its last build compared and the time of the check.
-SELECT suite, change_seq, built_seq, generation,
+-- The suites a virtual repository has, with the state its last build left, the inputs it compared and the time of the check.
+SELECT suite, change_seq, built_seq, generation, state,
        COALESCE((extract(epoch FROM release_date) * 1000000)::bigint, 0)::bigint AS release_us,
        COALESCE((extract(epoch FROM checked_at) * 1000000)::bigint, 0)::bigint AS checked_us,
        COALESCE(inputs, '{}'::jsonb)::jsonb AS inputs

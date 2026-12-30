@@ -159,10 +159,6 @@ func (x *Indexer) buildVirtual(ctx context.Context, repo buildRepo, args indexjo
 	if len(todo) == 0 {
 		return first
 	}
-	keys, err := x.signingKeys(ctx, repo, todo)
-	if err != nil || len(keys) == 0 {
-		return cmpOr(first, err)
-	}
 	claims, err := x.Store.claimsFingerprint(ctx)
 	if err != nil {
 		return cmpOr(first, err)
@@ -170,17 +166,21 @@ func (x *Indexer) buildVirtual(ctx context.Context, repo buildRepo, args indexjo
 	vb := &virtualBuild{
 		x: x, vr: vr, published: published, members: members[repo.ref.ID], allowed: map[string]map[string]bool{}, ups: map[int64]discover.Upstream{},
 		lim:  repodata.DefaultLimits(),
-		base: vr.Fingerprint + "|claims:" + claims + "|keys:" + fmt.Sprint(fingerprints(keys)),
+		base: vr.Fingerprint + "|claims:" + claims,
 	}
 	for _, d := range todo {
 		started := time.Now()
-		outcome, err := vb.root(ctx, repo, d, keys, args.Full)
+		outcome, err := vb.root(ctx, repo, d, args.Full)
+		if errors.Is(err, errNoSigningKey) {
+			first = cmpOr(first, x.withoutKey(ctx, repo, []q.RpmDueRootsRow{d}))
+			continue
+		}
 		indexjob.Built(x.Observe, repo.ref.Class, outcome, started)
 		if err == nil {
 			continue
 		}
 		x.log().Error("the build of a root of a virtual repository failed", "repository", repo.name, "root", d.Root, "error", err)
-		if ferr := x.Store.failRoot(ctx, repo.ref.ID, d.Root, max(d.ChangeSeq, d.BuiltSeq+1), reasonOf(err)); ferr != nil {
+		if ferr := x.Store.failRoot(ctx, repo.ref.ID, d.Root, indexjob.FailedSeq(d.ChangeSeq, d.BuiltSeq), reasonOf(err)); ferr != nil {
 			err = errors.Join(err, ferr)
 		}
 		var me *memberError
@@ -281,17 +281,24 @@ func (u *unreadEntries) log(l *slog.Logger, repository, root string) {
 }
 
 // root builds one root: it reads the members' repomd.xml, and merges, signs and publishes them when they or the configuration changed
-// since the root's last generation; otherwise it records the check.
-func (vb *virtualBuild) root(ctx context.Context, repo buildRepo, d q.RpmDueRootsRow, keys []*openpgp.Key, full bool) (string, error) {
+// since the root's last generation; otherwise it records the check. The inputs are compared with the keys of its start; the keys are opened
+// once the members are merged, as a local build does (buildRoot): a key withdrawn meanwhile signs nothing (errNoSigningKey), and the record
+// names the keys that signed.
+func (vb *virtualBuild) root(ctx context.Context, repo buildRepo, d q.RpmDueRootsRow, full bool) (string, error) {
 	x := vb.x
-	in, err := x.readRoot(ctx, repo.ref.ID, d.Root, nil)
-	if err != nil || !in.found {
-		return indexbuild.OutcomeUnchanged, err
-	}
-	inputs, fp, err := vb.inputs(ctx, d.Root)
+	signers, err := x.checkKey(ctx, repo.ref.ID)
 	if err != nil {
 		return indexbuild.OutcomeFailed, err
 	}
+	in, err := x.reader()(ctx, repo.ref.ID, d.Root, nil)
+	if err != nil || !in.found {
+		return indexbuild.OutcomeUnchanged, err
+	}
+	inputs, merges, err := vb.inputs(ctx, d.Root)
+	if err != nil {
+		return indexbuild.OutcomeFailed, err
+	}
+	fp := vb.recorded(d.Root, merges, signers)
 	if in.hold.Token == "" && inputsUnchanged(in.row, fp, full) {
 		return indexbuild.OutcomeUnchanged, x.Store.recordInputs(ctx, nil, repo.ref.ID, d.Root, fp)
 	}
@@ -311,20 +318,21 @@ func (vb *virtualBuild) root(ctx context.Context, repo buildRepo, d q.RpmDueRoot
 	if err != nil {
 		return indexbuild.OutcomeFailed, err
 	}
-	date, err := x.chooseDate(ctx, in.now, indexjob.MicrosTime(in.row.PublishedUs), earliestOf(keys))
+	keys, date, err := x.signersAndDate(ctx, repo.ref.ID, in)
 	if err != nil {
 		return indexbuild.OutcomeFailed, err
 	}
+	fp = vb.recorded(d.Root, merges, fingerprints(keys))
 	return x.publishRoot(ctx, pub, repo, d.Root, in, readSeq, assemble(merged, attached, date), date, keys, full, func(ctx context.Context, tx meta.Tx) error {
 		return x.Store.recordInputs(ctx, tx, repo.ref.ID, d.Root, fp)
 	})
 }
 
-// inputsUnchanged reports whether a virtual root's build only records its check (Q-RPM-68): it has a generation, nothing changed since
-// it and the fingerprint of what the merge would read is the one recorded with it. A full build (a restore's fix-up, a reindex,
+// inputsUnchanged reports whether a virtual root's build only records its check (Q-RPM-68): its last build published, nothing changed since
+// and the fingerprint of what the merge would read is the one recorded with it. A full build (a restore's fix-up, a reindex,
 // R-REPO-016) merges and publishes again whatever its inputs are.
 func inputsUnchanged(row q.RpmRootRow, inputs string, full bool) bool {
-	return !full && row.Generation > 0 && mergedFingerprint(row.Inputs) == mergedFingerprint(inputs) && row.ChangeSeq <= row.BuiltSeq
+	return !full && row.Generation > 0 && row.State != indexjob.StateFailed && mergedFingerprint(row.Inputs) == mergedFingerprint(inputs) && row.ChangeSeq <= row.BuiltSeq
 }
 
 // inputsPart is the length of each half of rpm_roots.inputs (Q-RPM-204): 128 bits of the fingerprint of what the merge read, in hexadecimal,
@@ -334,7 +342,14 @@ const inputsPart = 32
 func mergedFingerprint(inputs string) string { return inputs[:min(len(inputs), inputsPart)] }
 func mergedMembers(inputs string) string     { return inputs[min(len(inputs), inputsPart):] }
 
-// inputs reads each member's repomd.xml of a root, in the members' order, and what the merge would read as rpm_roots.inputs records it.
+// recorded is rpm_roots.inputs of a root: the fingerprint of what the merge reads and of the keys that sign it, then the members'
+// generations.
+func (vb *virtualBuild) recorded(root, merges string, signers []string) string {
+	sum := sha256.Sum256(fmt.Appendf(nil, "%s|keys:%v", merges, signers))
+	return mergedFingerprint(hex.EncodeToString(sum[:])) + vb.members[root]
+}
+
+// inputs reads each member's repomd.xml of a root, in the members' order, and a digest of them and of the configuration.
 func (vb *virtualBuild) inputs(ctx context.Context, root string) ([]memberInput, string, error) {
 	h := sha256.New()
 	h.Write([]byte(vb.base))
@@ -355,7 +370,7 @@ func (vb *virtualBuild) inputs(ctx context.Context, root string) ([]memberInput,
 		fmt.Fprintf(h, "|%s:%x", m.Name, sum)
 		out = append(out, memberInput{m: m, index: i, md: parsed, up: up})
 	}
-	return out, mergedFingerprint(hex.EncodeToString(h.Sum(nil))) + vb.members[root], nil
+	return out, hex.EncodeToString(h.Sum(nil)), nil
 }
 
 // repoMD reads a member's repomd.xml of a root: a local member's published one, a remote member's snapshot of a root of rpm.paths. ok is

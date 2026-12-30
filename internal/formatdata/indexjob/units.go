@@ -38,6 +38,11 @@ func StateOf(stored string, change, built int64) string {
 	return StateCurrent
 }
 
+// FailedSeq is the number a failed build of a unit is recorded under, from the unit's change and built as the build read them: the state is
+// written while built is below it, so a full build says that it failed for a unit without changes too, and a newer build that published
+// meanwhile keeps its state (R-REPO-081).
+func FailedSeq(change, built int64) int64 { return max(change, built+1) }
+
 // pollEvery is how often the wait of an index state read looks at the unit's row.
 const pollEvery = 250 * time.Millisecond
 

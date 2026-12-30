@@ -24,7 +24,6 @@ import (
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
-	"github.com/guided-traffic/quader/internal/openpgp"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 )
 
@@ -212,37 +211,17 @@ func (x *Indexer) buildVirtual(ctx context.Context, vr VirtualRepo, args indexjo
 			return err
 		}
 	}
-	keys, err := x.openKeys(ctx, vr.Ref.ID, in.Now)
-	if err != nil {
-		return err
-	}
 	byName := map[string]rows.VirtualSuite{}
 	for _, s := range in.Suites {
 		byName[s.Suite.Suite] = s
 	}
-	if len(keys) == 0 {
-		for _, s := range wanted {
-			vs := byName[s]
-			if ferr := x.Store.FailBuild(ctx, rows.BuildFailure{RepoID: vr.Ref.ID, Suite: s, ReadSeq: vs.Suite.BuiltSeq + 1, Reason: indexjob.ReasonNoSigningKey}); ferr != nil {
-				return ferr
-			}
-		}
-		x.log().Warn("the indexes of a virtual repository were not built: it has no primary signing key", "repository", vr.Project+"/"+vr.Key)
-		return nil
-	}
+	repo := IndexRepo{Ref: vr.Ref, Project: vr.Project, Key: vr.Key, Settings: vr.Settings}
 	var first error
 	for _, s := range wanted {
 		vs := byName[s]
 		started := time.Now()
-		outcome, err := x.virtualSuite(ctx, vr, in, vs, keys, args.Full)
-		x.built("virtual", outcome, started)
-		if err == nil {
-			continue
-		}
-		x.log().Error("the build of a suite of a virtual repository failed", "repository", vr.Project+"/"+vr.Key, "suite", s, "error", err)
-		if ferr := x.Store.FailBuild(ctx, rows.BuildFailure{RepoID: vr.Ref.ID, Suite: s, ReadSeq: vs.Suite.BuiltSeq + 1, Reason: reasonOf(err)}); ferr != nil {
-			err = errors.Join(err, ferr)
-		}
+		outcome, err := x.virtualSuite(ctx, vr, in, vs, args.Full)
+		err = x.endSuite(ctx, repo, vs.Suite, outcome, err, started)
 		var me *memberError
 		if first == nil && !errors.As(err, &me) {
 			// A member that may not be merged is a state the next change of the member fixes; any other failure is retried.
@@ -255,7 +234,7 @@ func (x *Indexer) buildVirtual(ctx context.Context, vr VirtualRepo, args indexjo
 		if slices.Contains(wanted, vs.Suite.Suite) || pub == nil {
 			continue
 		}
-		if err := x.dropSuite(ctx, pub, IndexRepo{Ref: vr.Ref, Project: vr.Project, Key: vr.Key}, vs.Suite, generationsOf(vs.Generations)); err != nil && first == nil {
+		if err := x.dropSuite(ctx, pub, repo, vs.Suite, generationsOf(vs.Generations)); err != nil && first == nil {
 			first = err
 		}
 	}
@@ -289,14 +268,27 @@ func (x *Indexer) memberInputs(ctx context.Context, vr VirtualRepo, in rows.Virt
 	return parts, validUntil, nil
 }
 
-// virtualSuite merges, signs and publishes one suite of a virtual repository, or records that its inputs did not change.
-func (x *Indexer) virtualSuite(ctx context.Context, vr VirtualRepo, in rows.VirtualInputs, vs rows.VirtualSuite, keys []*openpgp.Key, full bool) (string, error) {
+// suiteUnchanged reports whether the build of a virtual suite only records its check (R-DEB-026): the suite's last build published, no
+// change of its row waits for a build, no restore withholds its index and the fingerprint of the inputs is the one recorded with it. A full
+// build merges and publishes again whatever its inputs are.
+func suiteUnchanged(row rows.Suite, recorded, inputs string, full bool) bool {
+	return !full && row.Hold == "" && row.Generation > 0 && row.State != indexjob.StateFailed && row.ChangeSeq <= row.BuiltSeq && recorded == inputs
+}
+
+// virtualSuite merges, signs and publishes one suite of a virtual repository, or records that its inputs did not change. It compares the
+// inputs with the keys of its start and opens the keys once the members are merged, as a local build does (publishSuite): a key withdrawn
+// meanwhile signs nothing, and the record names the keys that signed.
+func (x *Indexer) virtualSuite(ctx context.Context, vr VirtualRepo, in rows.VirtualInputs, vs rows.VirtualSuite, full bool) (string, error) {
 	suite := vs.Suite.Suite
 	var prev virtualInputs
 	_ = json.Unmarshal(vs.Suite.Inputs, &prev) //nolint:errcheck // inputs we wrote; an unreadable record is no record
 	pub := x.publisher()
 	if pub == nil {
 		return indexbuild.OutcomeFailed, errors.New("deb: the publication port is not available on this replica")
+	}
+	signers, err := x.checkKey(ctx, vr.Ref.ID)
+	if err != nil {
+		return indexbuild.OutcomeFailed, err
 	}
 	curr := virtualInputs{Members: map[string]memberRecord{}}
 	parts, validUntil, err := x.memberInputs(ctx, vr, in, suite, prev, &curr)
@@ -307,13 +299,12 @@ func (x *Indexer) virtualSuite(ctx context.Context, vr VirtualRepo, in rows.Virt
 	if err := x.stillHeld(ctx, vr, prev, &curr); err != nil {
 		return indexbuild.OutcomeFailed, err
 	}
-	signers := fingerprints(keys)
 	curr.Fingerprint = fingerprintOf(vr, suite, curr.Members, validUntil, signers)
 	raw, err := json.Marshal(curr)
 	if err != nil {
 		return indexbuild.OutcomeFailed, err
 	}
-	if !full && vs.Suite.Hold == "" && vs.Suite.Generation > 0 && prev.Fingerprint == curr.Fingerprint {
+	if suiteUnchanged(vs.Suite, prev.Fingerprint, curr.Fingerprint, full) {
 		err := x.Store.virtualStore.o.DB.InTx(ctx, func(tx meta.Tx) error {
 			return x.Store.RecordCheck(ctx, tx, vr.Ref.ID, suite, raw, time.Now())
 		})
@@ -335,7 +326,7 @@ func (x *Indexer) virtualSuite(ctx context.Context, vr VirtualRepo, in rows.Virt
 			}
 		}
 	}
-	date, err := x.chooseDate(ctx, in.Now, vs.Suite.ReleaseDate, earliestOf(keys))
+	keys, date, err := x.signersAndDate(ctx, vs.Suite)
 	if err != nil {
 		return indexbuild.OutcomeFailed, err
 	}
@@ -356,7 +347,7 @@ func (x *Indexer) virtualSuite(ctx context.Context, vr VirtualRepo, in rows.Virt
 		rec.Held = sortedHeld(sm.held[name])
 		curr.Members[name] = rec
 	}
-	curr.Fingerprint = fingerprintOf(vr, suite, curr.Members, validUntil, signers)
+	curr.Fingerprint = fingerprintOf(vr, suite, curr.Members, validUntil, fingerprints(keys))
 	if raw, err = json.Marshal(curr); err != nil {
 		return indexbuild.OutcomeFailed, err
 	}

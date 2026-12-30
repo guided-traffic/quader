@@ -415,6 +415,8 @@ directory's previous pair of indexes or its new pair, never one of each. What ap
 - **A directory without a live package** loses both indexes and its row in the build after its last package left (R-APK-006).
 - **A build never reads a package file**: everything it lists comes from the data port's rows. It reads, renders and publishes one directory
   after the other, so it holds the packages of one (Q-APK-1593).
+- **The keys are opened for each directory after it was read**, as a local build of the other formats does: a key withdrawn meanwhile signs
+  nothing ([Q-DEB-63060](debian.md#q-deb-63060--a-merge-opens-its-signing-keys-after-the-last-member)).
 - **A directory has a size** (Q-APK-1590): its live packages take no more than Quader's own readers take of one directory's index. An upload
   or a restore that would pass a bound is `409` `apk_directory_full` with the members `directory`, `list` (`v2`, `v3` or `decoded`) and `limit`,
   and changes nothing. Each package's row keeps what its entries take, the directory's row the sums, written in the pre-commit step that
@@ -445,6 +447,8 @@ Acceptance criteria:
 - Unit (`apkindex`, `adb`, `dirindex`, milliseconds): an entry's counted size is what the writer writes and the decoder spends; a directory at
   its bounds, lowered, is read, one byte past them refused.
 - Unit (`internal/formats/apk`, milliseconds): an upload, a move to the trash and a restore each mark the file's directory and no other.
+- Unit (`internal/formatdata/apk`, `TestR_APK_009_AKeyWithdrawnDuringABuildSignsNothing`): a key withdrawn between two directories signs the
+  first alone.
 - Integration (`apkvirtual`): after a restore whose replay deletes, brings back and moves packages and withholds the key, no index lists a
   package that answers `404`, before and after the builds, in the local and the virtual repository.
 

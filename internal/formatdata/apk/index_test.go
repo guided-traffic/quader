@@ -10,15 +10,22 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 	"testing"
+	"time"
 
+	"github.com/guided-traffic/quader/internal/formatdata/indexjob/indexjobtest"
 	"github.com/guided-traffic/quader/internal/formats/apk/dirindex"
 	"github.com/guided-traffic/quader/internal/formats/apk/rows"
+	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/repokeys"
 )
 
 // custody is the custody as the port reads it: the repository's signers in their order, each secret a fresh copy, kept to see that the
 // port clears it.
 type custody struct {
+	// none, when set and true, says that the keys are withdrawn.
+	none   func() bool
 	keys   []*rsa.PrivateKey
 	handed [][]byte
 }
@@ -28,6 +35,9 @@ func (c *custody) List(context.Context, int64) (repokeys.Listing, error) {
 }
 
 func (c *custody) Signers(context.Context, int64) ([]repokeys.SigningKey, error) {
+	if c.none != nil && c.none() {
+		return nil, nil
+	}
 	var out []repokeys.SigningKey
 	for i, k := range c.keys {
 		der, err := x509.MarshalPKCS8PrivateKey(k)
@@ -93,5 +103,39 @@ func TestR_APK_012_ThePortsSignersSignTheIndexesAsTheKeysDid(t *testing.T) {
 	}
 	if !bytes.Equal(after.V2, before.V2) || !bytes.Equal(after.V3, before.V3) {
 		t.Fatal("the indexes signed through the port differ from those the keys themselves signed")
+	}
+}
+
+// states counts the transactions that record a state.
+type states struct{ n int }
+
+func (s *states) InTx(context.Context, func(meta.Tx) error) error { s.n++; return nil }
+
+// TestR_APK_009_AKeyWithdrawnDuringABuildSignsNothing: the keys are opened for each directory after it was read, so one withdrawn while a
+// directory is read signs neither that one nor a later one, and one there again signs: a directory without a key is recorded and not
+// retried. Two directories of one package, one RSA key; about 0.1 s.
+func TestR_APK_009_AKeyWithdrawnDuringABuildSignsNothing(t *testing.T) {
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pkg := rows.Package{Name: "hello", Version: "1.0-r0", Format: rows.FormatV2, PackageArch: "noarch", Identity: bytes.Repeat([]byte{1}, 20), Size: 1024}
+	due := []q.ApkDueDirsRow{{Dir: "v3.25/main/aarch64", ChangeSeq: 1}, {Dir: "v3.25/main/x86_64", ChangeSeq: 1}}
+	for name, c := range map[string]struct {
+		withdrawn    int // the number of directories read when the key goes, 0 for never
+		publications int
+	}{"the key stays": {0, 2}, "it goes while the second is read": {2, 1}, "it goes while the first is read": {1, 0}} {
+		read, db, port := 0, &states{}, indexjobtest.New(t)
+		keys := &custody{keys: []*rsa.PrivateKey{key}, none: func() bool { return c.withdrawn > 0 && read >= c.withdrawn }}
+		x := &Indexer{Store: &Store{o: Options{Keys: keys, DB: db}}, Publisher: func() items.Publisher { return port }}
+		x.read = func(_ context.Context, _ int64, dir string, _ bool) (dirInput, bool, error) {
+			read++
+			return dirInput{row: q.ApkDueDirsRow{Dir: dir, ChangeSeq: 1}, pkgs: []rows.Package{pkg}, now: time.Now()}, true, nil
+		}
+		err := x.buildDirs(t.Context(), buildRepo{ref: items.RepoRef{ID: 1, Class: "local"}, name: "os/alpine"}, due, false)
+		if err != nil || port.Publications != c.publications || db.n != 2-c.publications {
+			t.Errorf("%s: %d publications, %d states recorded, the build says %v; want %d publications and a state for each other directory",
+				name, port.Publications, db.n, err, c.publications)
+		}
 	}
 }

@@ -58,8 +58,9 @@ func readerOf(entries map[int64]rows.IndexEntry) entrySource {
 
 // oneKey is a custody of one signing key; none, when set and true, says that it is withdrawn.
 type oneKey struct {
-	secret []byte
-	none   func() bool
+	secret, public []byte
+	fingerprint    string
+	none           func() bool
 }
 
 func (oneKey) PublicBlock(context.Context, int64) ([]byte, [32]byte, error) {
@@ -70,18 +71,18 @@ func (k oneKey) Signers(context.Context, int64) ([]repokeys.SigningKey, error) {
 	if k.none != nil && k.none() {
 		return nil, nil
 	}
-	return []repokeys.SigningKey{{Secret: bytes.Clone(k.secret)}}, nil
+	return []repokeys.SigningKey{{Key: repokeys.Key{Fingerprint: k.fingerprint}, Secret: bytes.Clone(k.secret)}}, nil
 }
 
 func newKey(t *testing.T) oneKey { return keyMade(t, time.Now().Add(-time.Hour)) }
 
 func keyMade(t *testing.T, created time.Time) oneKey {
 	t.Helper()
-	secret, _, _, err := openpgp.Generate("test", created)
+	secret, public, fp, err := openpgp.Generate("test", created)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return oneKey{secret: secret}
+	return oneKey{secret: secret, public: public, fingerprint: fp}
 }
 
 // indexerOf is an indexer on the keys and the database of o, whose clock is the test's.
