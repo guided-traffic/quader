@@ -13,7 +13,9 @@ the code they share. The entries down to the one on the renders and the pipeline
 What is built stands as a package in [the queue](plans/security-fixes-plan.md#the-order-of-the-follow-ups).
 
 - **Is a clean file refused once its last check has failed?** No where the scanner failed, yes where the stored bytes are at
-  fault: a broken scanner would otherwise stop downloads of files that were found clean (SRF-CLEANFAILED-1).
+  fault: a broken scanner would otherwise stop downloads of files that were found clean (SRF-CLEANFAILED-1). As built it holds
+  for one such check: the file is checked again a day later, and a second check without a result makes it not checkable
+  ([Q-MAL-68190](../spec/malware-scanning.md#q-mal-68190--a-clean-verdict-outlives-one-check-without-a-result)).
 - **Does a client's audit name the advisories of versions copied from an upstream?** Yes; the versions the installation
   published itself stay withheld, which is what his rule of 2026-12-02 protects (SRF-AUDITCOPIED-1).
 - **The bound of the entries of a Maven package:** the one Go modules have, at once, without a measurement; Cargo's and
@@ -199,7 +201,8 @@ What a check opens, and what it says.
   (SRF-SPARSECHECK-1). His ceiling of a file inside an archive (Q-MAL-10) is read as one on the bytes of the content; he was
   told and may object.
 - **Every kind of archive inside a zip** is opened, once a survey shows that no clean archive turns (SRF-ZIPMEMBERKINDS-1).
-- **A model saved by an old joblib** is no find where it lies open, as it is none inside an archive (SRF-OLDJOBLIB-1).
+- **A model saved by an old joblib** is no find where it names its array files plainly beside it, in an archive as well
+  (SRF-OLDJOBLIB-1).
 - **The memory limit of `clamd`'s container** follows the scans at a time on a measured figure, or the page says why not
   (SRF-CLAMDMEMSLOTS-1).
 - **An image without packages** has no best grade; it says that there was nothing to check (SRF-NOPACKAGES-1).
