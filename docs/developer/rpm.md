@@ -298,7 +298,7 @@ flowchart LR
 | `almalinux-10.asc` | `EE6D B7B9 8F5B F5ED D9DA 0DE5 DEE5 C11C C2A1 E572` | `https://repo.almalinux.org/almalinux/RPM-GPG-KEY-AlmaLinux-10` | `https://almalinux.org/security/` |
 | `centos-official.asc` | `99DB 70FA E1D7 CE22 7FB6 4882 05B5 55B3 8483 C65D` | `https://www.centos.org/keys/RPM-GPG-KEY-CentOS-Official-SHA256` | `https://www.centos.org/keys/`; the same bytes as `RPM-GPG-KEY-centosofficial-SHA256` of the `centos-stream-release` package's dist-git on gitlab.com |
 | `opensuse.asc` | `AD48 5664 E901 B867 051A B15F 35A2 F86E 29B7 00A4` | `https://download.opensuse.org/tumbleweed/repo/oss/repodata/repomd.xml.key`, the same bytes as the content host's | `https://keys.openpgp.org` (the same fingerprint); on 2026-12-17 the same bytes as `gpg-pubkey-29b700a4-6a17fa38.asc` of the `openSUSE-build-key` package on src.opensuse.org |
-| `opensuse-backports-sle15.asc` | `F044 C2C5 07A1 262B 538A AADD 8A49 EB03 25DB 7AE0` | `https://build.opensuse.org/projects/openSUSE:Backports:SLE-15-SP6/signing_keys/download?kind=gpg` | the same bytes as Leap 15.6's `update/leap/15.6/backports/repodata/repomd.xml.key` and `gpg-pubkey-25db7ae0-645bae34.asc` of Leap 16.0's `openSUSE-build-key` |
+| `opensuse-backports-sle15.asc` | `F044 C2C5 07A1 262B 538A AADD 8A49 EB03 25DB 7AE0` | `https://build.opensuse.org/projects/openSUSE:Backports:SLE-15-SP6/signing_keys/download?kind=gpg` | the same bytes as Leap 15.6's `update/leap/15.6/backports/repodata/repomd.xml.key` and `gpg-pubkey-25db7ae0-645bae34.asc` of Leap 16.0's `openSUSE-build-key`; on 2026-12-30 both places served the same bytes still, which expire on 2027-05-09 |
 | `opensuse-backports-sle16.asc` | `BF3F 9A67 D3A2 FF98 A73F 5E07 488C 583D 287A 0027` | `https://build.opensuse.org/projects/openSUSE:Backports:SLE-16.0/signing_keys/download?kind=gpg` | the same bytes as `gpg-pubkey-287a0027-682477e3.asc` of Leap 16.0's `openSUSE-build-key` |
 | `suse-sle12-sle15.asc` | `FEAB 5025 39D8 46DB 2C09 61CA 70AF 9E81 39DB 7C82` | `gpg-pubkey-39db7c82-66c5d91a.asc` of Leap 16.0's `suse-build-key`, SUSE's package | `https://www.suse.com/support/security/keys/`: the same key packets |
 | `suse-sle15.asc` | `7F00 9157 B127 B994 D5CF BE76 F74F 09BC 3FA1 D6CE` | `https://updates.suse.com/SUSE/Products/SLE-BCI/15-SP6/x86_64/product/repodata/repomd.xml.key` | the same bytes as Leap 15.6's `update/leap/15.6/sle/repodata/repomd.xml.key`; the same fingerprint on SUSE's keys page |
@@ -320,6 +320,7 @@ Enterprise 16's with expiries of 2027; SUSE's own files carry the extended ones 
 with `gpg --show-keys` only, check the fingerprint at the second place, replace the file and the pinned fingerprint in
 [keys_test.go](../../internal/formats/rpm/keys/keys_test.go), and update this table; a key added or removed changes the anchor's count in
 [snapshot_test.go](../../internal/signatures/shipped/snapshot_test.go) too. The test fails 90 days before a key expires.
+A key its distribution no longer renews stays, so that what it signed keeps its signer's name; the test lists it as ended, with its date.
 
 ## Setup and screens
 

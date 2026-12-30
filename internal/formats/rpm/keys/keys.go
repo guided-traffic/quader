@@ -18,7 +18,7 @@
 //     which sign Leap 15.6's packages of SUSE Linux Enterprise 15 SP6 and Leap 16.0's of SUSE Linux Enterprise 16.
 //
 // How each was obtained and where its fingerprint was checked is in docs/developer/rpm.md (The presets' keys); TestR_RPM_017_TheKeysOfThePresets
-// pins every fingerprint and fails 90 days before a key expires. A key change of a distribution is a release of Quader.
+// pins every fingerprint and fails 90 days before a key expires that its distribution has not ended. A key change of a distribution is a release of Quader.
 package keys
 
 import _ "embed" // the key files

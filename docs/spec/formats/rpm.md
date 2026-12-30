@@ -3272,7 +3272,7 @@ The presets' keys):
 | SuSE Package Signing Key (SUSE Linux Enterprise 12 and 15) | `FEAB 5025 39D8 46DB 2C09 61CA 70AF 9E81 39DB 7C82` | 2028-10-02 |
 | SUSE Package Signing Key (SUSE Linux Enterprise 15 since 2023) | `7F00 9157 B127 B994 D5CF BE76 F74F 09BC 3FA1 D6CE` | 2029-03-05 |
 | SUSE 16 Package Signing Key | `1C59 D66F CD52 563A 1693 3DBC FEC2 8EAF 09D9 EA69` | 2029-08-01 |
-| openSUSE:Backports OBS Project (SUSE Linux Enterprise 15 SP6) | `F044 C2C5 07A1 262B 538A AADD 8A49 EB03 25DB 7AE0` | 2027-05-09 |
+| openSUSE:Backports OBS Project (SUSE Linux Enterprise 15 SP6) | `F044 C2C5 07A1 262B 538A AADD 8A49 EB03 25DB 7AE0` | 2027-05-09, not renewed (looked up on 2026-12-30) |
 | openSUSE Backports for SUSE Linux 16 | `BF3F 9A67 D3A2 FF98 A73F 5E07 488C 583D 287A 0027` | 2036-04-26 |
 
 SUSE's keys page still lists the 2023 key and the key of SUSE Linux Enterprise 16 with their earlier expiries (2027-01-18, 2027-05-09);

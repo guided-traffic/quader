@@ -9877,3 +9877,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/avatar` | `TestR_API_055_AFreeSlotIsTakenWhateverTheClockSays`, `TestR_API_055_AReplicasDecodeHasTheDeadline` | under 0.01 s each | none | none measurable |
 
 With 25 formats nothing grows.
+
+## 539. What a preset's ended key adds (2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rpm/keys` | `TestR_RPM_018_AnEndedKeyKeepsThePresetsTextValid` | under 0.01 s | the embedded key files | none measurable |
+
+With 25 formats nothing grows.

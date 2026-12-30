@@ -15,8 +15,8 @@ it moves the packages in the background; uploads go on. A folder holds about twi
 
 ## Configure the client
 
-**Set up client** has two tabs: **DNF**, also for yum, and **zypper**. **Folder** offers the
-repository's folders, the one published last in the field; type any other with dnf's variables (`$releasever`, `$basearch`). The
+**Set up client** has the tabs **DNF**, also for yum, and **zypper**. **Folder** offers the
+repository's folders, the one published last in the field; type another with dnf's variables (`$releasever`, `$basearch`). The
 snippet fetches the repository's key into `/etc/pki/rpm-gpg/`, writes the `.repo` file readable by root alone and adds the
 token from `QUADER_TOKEN`, never on a command line.
 
@@ -63,31 +63,32 @@ The stage **Signature** of **Test connection**, for any other remote:
 | signs its `repomd.xml` | a key that verifies it | passes and names the key |
 | signs nothing | empty | passes |
 
-At the top of a mirror's tree the test fails: enter a folder such as `10/BaseOS/x86_64/os` and choose **Try a folder**.
+At the top of a mirror's tree the test fails: enter a folder such as `10/BaseOS/x86_64/os`, then **Try a folder**.
 
 A key Quader ships is offered first; openSUSE's file holds an expired copy.
 
 A remote's **Indexes** list its folders with **Revision** and **Last change**. RPM metadata never expire: an old revision may mean a stale
-mirror. **Update refused** says why; clients keep the stored state. For a vendor's new key, compare the
-fingerprint, then add it to the **Upstream keys**.
+mirror. **Update refused** says why; clients keep the stored state. Compare the fingerprint of a
+vendor's new key, then add it to **Upstream keys**.
 
-A remote answers `502` for metadata that send dnf to another server (`createrepo_c --baseurl`), for a package list whose zchunk form
-differs from the plain one, and for a `comps.xml`, `updateinfo.xml` or `modules.yaml` that is not one.
+A remote answers `502` for metadata that send dnf to another server (`createrepo_c --baseurl`), a package list whose zchunk form
+differs from the plain one, and a `comps.xml`, `updateinfo.xml` or `modules.yaml` that is not one.
 
-A package whose metadata Quader cannot read is left out; the log says why. The yum of Enterprise Linux 7 and older is not
+A package whose metadata Quader cannot read is left out; the log says why. Yum of Enterprise Linux 7 and older is not
 supported.
 
 Beside packages it serves what `repomd.xml` names, key files, `.treeinfo` and `.discinfo`. Fetch others (boot images) through
 a [generic](files-remote-and-virtual.md) remote.
 
 A saved remote without **Upstream keys** whose upstream signs says so under **Upstream** once it fetched metadata.
-Paste the vendor's key file: one valid key is enough, expired ones are passed over. Weak keys (RSA, DSA below 2048 bits)
+Paste the vendor's key file; one valid key is enough. Weak keys (RSA, DSA below 2048 bits)
 are refused.
 
 If all have expired, look for a newer file; only for an unchanging archive, switch on
-**Accept signatures of expired keys**: they verify what they signed while valid.
+**Accept signatures of expired keys**: they verify what they signed while valid. Leap 15.6's Backports need it from 2027-05-09:
+openSUSE does not renew their key.
 
-The tab **Upstream** lists the folders a lookup reads (a preset's, else the address), **Read the index** beside each unread one. A
+The tab **Upstream** lists the folders a lookup reads (a preset's, else the address), **Read the index** beside unread ones. A
 typed lookup reads them in turn until one lists the package, charged to you; **Try again** reads a folder that failed.
 **Read another root** takes a path such as `10/HighAvailability/x86_64/os`.
 
@@ -163,7 +164,7 @@ Quader answers a refusal with one line `<code>: <message>`, which `curl` prints;
 |---|---|
 | `rpm_package_exists` | the path holds other bytes: build a new release |
 | `rpm_nevra_exists` | the same name, version and architecture lie elsewhere in the folder |
-| `rpm_root_full` | the folder is full: delete packages, or publish into another folder |
+| `rpm_root_full` | the folder is full: delete packages, or publish into another |
 | `rpm_path_depth` | the path lies above the folder depth: upload at the depth |
 | `rpm_file_name` | the file is not named `<name>-<version>-<release>.<arch>.rpm` |
 | `rpm_name_invalid`, `rpm_malformed` | the answer names the fault |
