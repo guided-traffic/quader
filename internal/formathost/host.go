@@ -421,26 +421,49 @@ func (h *Host) Authorize(ctx context.Context, rq *formats.Request, t formats.Tar
 // the coordinate of each path completed by the format's Classify, then the repository's include and exclude patterns and, on a remote
 // repository, the refusal of a name a global claim covers, for each path as Authorize applies them; it writes no audit event.
 func (h *Host) PathsAllowed(ctx context.Context, rq *formats.Request, a formats.Action, paths []string) ([]bool, error) {
-	f, known := h.o.lookup(rq.Repo.Format)
+	decide, err := h.PathsDecision(ctx, rq, a)
+	if err != nil {
+		return nil, err
+	}
+	return decide(paths)
+}
+
+// PathsDecision implements [formats.Host]: PathsAllowed with the claims of a remote repository read before it returns. The decision point
+// decides on the request's index and the patterns are the repository's row, so the function it returns asks the database for nothing.
+func (h *Host) PathsDecision(ctx context.Context, rq *formats.Request, a formats.Action) (func(paths []string) ([]bool, error), error) {
+	refused, err := h.claimRefusals(ctx, rq, a)
+	if err != nil {
+		return nil, err
+	}
 	var classify authz.Classifier
-	if known {
+	if f, known := h.o.lookup(rq.Repo.Format); known {
 		classify = func(p string) (string, string) {
 			info := f.Classify(formats.Path{Path: p})
 			return info.Package, info.Version
 		}
 	}
-	notePaths(ctx, rq, paths, classify)
-	out, err := h.o.Decider.PathsAllowedOn(ctx, rq.Index, rq.Subject, h.coordinate(rq, formats.Target{}), a, paths, classify)
-	if err != nil {
-		return nil, err
+	base := h.coordinate(rq, formats.Target{})
+	return func(paths []string) ([]bool, error) {
+		notePaths(ctx, rq, paths, classify)
+		out, err := h.o.Decider.PathsAllowedOn(ctx, rq.Index, rq.Subject, base, a, paths, classify)
+		if err != nil {
+			return nil, err
+		}
+		h.rules(rq, a, paths, out, classify, refused)
+		if slices.Contains(out, false) {
+			bastionmain.NoteUnknown(ctx) // a path refused as Authorize refuses one: a 404 of the request is never absent (R-BAS-013)
+		}
+		return out, nil
+	}, nil
+}
+
+// claimRefusals is the refusal of the names a global claim covers, for the listing form of the action a; nil where no name is asked for
+// one (claimedName).
+func (h *Host) claimRefusals(ctx context.Context, rq *formats.Request, a formats.Action) (func(name string) bool, error) {
+	if !h.asksClaims(rq, []formats.Action{a}) {
+		return nil, nil
 	}
-	if out, err = h.rules(ctx, rq, a, paths, out, classify); err != nil {
-		return nil, err
-	}
-	if slices.Contains(out, false) {
-		bastionmain.NoteUnknown(ctx) // a path refused as Authorize refuses one: a 404 of the request is never absent (R-BAS-013)
-	}
-	return out, nil
+	return h.o.Refusal.RemoteRefusals(ctx, *rq.Repo, nil)
 }
 
 // notePackage notes the package a decision of the request names. A member of a virtual repository whose names have two spellings decides
@@ -474,11 +497,11 @@ func notePaths(ctx context.Context, rq *formats.Request, paths []string, classif
 	}
 }
 
-// rules narrows out (what the decision point allowed, or everything) by the repository's patterns and the refusal of a claimed name.
-func (h *Host) rules(ctx context.Context, rq *formats.Request, a formats.Action, paths []string, out []bool, classify authz.Classifier) ([]bool, error) {
-	var err error
+// rules narrows out (what the decision point allowed, or everything) by the repository's patterns and the refusal of a claimed name,
+// which refused decides, each name once.
+func (h *Host) rules(rq *formats.Request, a formats.Action, paths []string, out []bool, classify authz.Classifier, refused func(name string) bool) {
 	actions := []formats.Action{a}
-	refused := map[string]bool{}
+	seen := map[string]bool{}
 	for i, p := range paths {
 		if !out[i] {
 			continue
@@ -492,17 +515,14 @@ func (h *Host) rules(ctx context.Context, rq *formats.Request, a formats.Action,
 			continue
 		}
 		if name := h.claimedName(rq, t); name != "" {
-			r, seen := refused[name]
-			if !seen {
-				if r, err = h.o.Refusal.RemoteRefused(ctx, *rq.Repo, name, nil); err != nil {
-					return nil, err
-				}
-				refused[name] = r
+			r, known := seen[name]
+			if !known {
+				r = refused(name)
+				seen[name] = r
 			}
 			out[i] = !r
 		}
 	}
-	return out, nil
 }
 
 // removalAllowed decides `delete` on every file a removal of the request takes - the files of a folder the format names
@@ -575,7 +595,7 @@ func (h *Host) admits(rq *formats.Request, t formats.Target) bool {
 // that names none the routing name the format derives for its path (R-REPO-003). Empty where nothing is asked: a write, a repository that
 // is not remote, a path without either name, a host without the refusal.
 func (h *Host) claimedName(rq *formats.Request, t formats.Target) string {
-	if rq.Repo.Class != repository.Remote || h.o.Refusal == nil || writes(t.Actions) {
+	if !h.asksClaims(rq, t.Actions) {
 		return ""
 	}
 	if t.Package != "" || t.Path == "" {
@@ -586,6 +606,12 @@ func (h *Host) claimedName(rq *formats.Request, t formats.Target) string {
 		return ""
 	}
 	return f.Classify(formats.Path{Path: t.Path}).RoutingName
+}
+
+// asksClaims reports whether the refusal of a claimed name applies to the actions of the request at all: a read of a remote repository, on
+// a host with the refusal.
+func (h *Host) asksClaims(rq *formats.Request, as []formats.Action) bool {
+	return rq.Repo.Class == repository.Remote && h.o.Refusal != nil && !writes(as)
 }
 
 // writes reports whether any action changes state.

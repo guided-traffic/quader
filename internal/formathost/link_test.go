@@ -484,6 +484,10 @@ func (r linkRouter) RemoteRefused(_ context.Context, m repository.Repository, _ 
 	return r.refused[m.Name], nil
 }
 
+func (r linkRouter) RemoteRefusals(_ context.Context, m repository.Repository, _ *repository.Repository) (func(name string) bool, error) {
+	return func(string) bool { return r.refused[m.Name] }, nil
+}
+
 func mustPackages(t *testing.T) *packages.Store {
 	t.Helper()
 	pk, err := packages.NewStore(nopRunner{})

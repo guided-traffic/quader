@@ -155,6 +155,7 @@ type Route struct {
 }
 func (rt *Routing) Route(ctx context.Context, virtual Repository, req RouteRequest) (Route, error)
 func (rt *Routing) RemoteRefused(ctx context.Context, remote Repository, name string, via *Repository) (bool, error)
+func (rt *Routing) RemoteRefusals(ctx context.Context, remote Repository, via *Repository) (func(name string) bool, error) // for many names: the claims read first, then in memory
 func (rt *Routing) RefusesSome(ctx context.Context, remote Repository) (bool, error) // can RemoteRefused refuse any name of it now
 func (rt *Routing) CoveredByOwnClaim(ctx context.Context, local Repository, name string) (bool, error)
 func (rt *Routing) ClaimsFor(ctx context.Context, format, name string) ([]ClaimMatch, error) // most specific first

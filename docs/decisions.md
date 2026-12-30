@@ -21900,10 +21900,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HELM
 
-50 questions on [spec/formats/helm.md](spec/formats/helm.md).
+51 questions on [spec/formats/helm.md](spec/formats/helm.md).
 
 <details>
-<summary>Q-HELM: 50 questions</summary>
+<summary>Q-HELM: 51 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21957,6 +21957,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HELM-901](spec/formats/helm.md#q-helm-901--a-remotes-fill-reads-the-archive-and-a-copy-takes-only-one-an-upload-would-take) | A remote's fill reads the archive, and a copy takes only one an upload would take | Decided by the development agent on 2026-12-25 | (a) The fill reads the archive with the upload's reader; the copy takes only an archive the fill could read | [ADR-670](#adr-670--a-charts-readme-and-values-are-kept-with-its-row-not-in-a-replica-cache) |
 | [Q-HELM-3810](spec/formats/helm.md#q-helm-3810--a-remote-reads-an-index-chart-by-chart-up-to-128-mib) | A remote reads an index chart by chart, up to 128 MiB | Decided by the development agent on 2026-12-25 | (a) Cut the index at its charts, parse about 1 MiB of charts at a time, prove each cut with a marker key | — |
 | [Q-HELM-11660](spec/formats/helm.md#q-helm-11660--an-image-of-a-chart-leads-to-the-version-held-here) | An image of a chart leads to the version held here | Decided by the development agent on 2026-12-28 | (a) Each reference resolved to the repository it points at: an address of this installation, or a remote of the reference's registry | [ADR-938](#adr-938--a-format-reads-the-texts-other-formats-documents-name-its-artifacts-by) |
+| [Q-HELM-20980](spec/formats/helm.md#q-helm-20980--an-index-prepares-its-read-decision-before-it-reads-its-rows) | An index prepares its read decision before it reads its rows | Decided by the development agent on 2026-12-30 | (a) What the decision needs is read first, and each batch is decided in memory | — |
 
 </details>
 

@@ -54,6 +54,10 @@ type Host interface {
 	// remote repository, the refusal of a name a global claim covers, as Authorize does. It writes no audit event: a list that omits entries
 	// is not a refusal. The request's own target stays an Authorize; only the filtering of lists and the checks of a cascade use this.
 	PathsAllowed(ctx context.Context, rq *Request, a Action, paths []string) ([]bool, error)
+	// PathsDecision is PathsAllowed in two steps: what it needs from the database is read before it returns, and the function it returns
+	// decides in memory. A handler that decides while it reads rows uses it: the rows' transaction holds a connection, and a decision
+	// that waits for a second one can wait for itself.
+	PathsDecision(ctx context.Context, rq *Request, a Action) (func(paths []string) ([]bool, error), error)
 	// CheckOwnership is the ownership rule of R-AUTHZ-018 asked before a body is read: the
 	// early, read-only form of what [PackageWriter.Claim] decides in the commit transaction. It
 	// locks and claims nothing and refuses a caller who is not allowed to write the package, so

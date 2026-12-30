@@ -32,14 +32,14 @@ const (
 	indexCacheControl = "private, max-age=0, must-revalidate"
 )
 
-// filterBatch is how many rows an index decides at once (PathsAllowed): a batch closes at a chart's boundary, so that a chart's versions
+// filterBatch is how many rows an index decides at once (PathsDecision): a batch closes at a chart's boundary, so that a chart's versions
 // are sorted together, and holds whole charts only.
 const filterBatch = 512
 
 // handleIndex is GET and HEAD of `index.yaml` of a local repository (R-HELM-006, R-HELM-007): rendered from the repository's live rows,
 // keyed by its revision, filtered by what the caller may read.
 //
-//	read scope ─▶ revision (one indexed query) ─▶ key ─▶ If-None-Match? 304 ─▶ rendition cache? ─▶ else render: rows ─▶ PathsAllowed ─▶ Writer
+//	read scope ─▶ revision (one indexed query) ─▶ key ─▶ If-None-Match? 304 ─▶ rendition cache? ─▶ else render: PathsDecision ─▶ rows, decided by the batch ─▶ Writer
 //
 // A caller who reads the whole repository gets the rendition every such caller gets: its ETag is a hash of the key, so a 304 costs the
 // revision's query alone. A caller whose read depends on the chart renders on every request, dated by the entries it sees, and its ETag
@@ -147,7 +147,8 @@ func serveIndex(ctx context.Context, rq *formats.Request, w http.ResponseWriter,
 
 // renderIndex reads the index's rows in one snapshot and writes the index of those the caller may read: each chart's versions in
 // R-HELM-004's order, a batch of whole charts decided at once. newest is the latest upload time of the entries written; with
-// byEntries the index's `generated` is that time and not the revision's (Q-HELM-44).
+// byEntries the index's `generated` is that time and not the revision's (Q-HELM-44). The decision is prepared before the rows are read
+// (Host.PathsDecision) and then runs in memory, since the read holds a connection.
 func renderIndex(ctx context.Context, rq *formats.Request, source indexSource, ctxPath string, byEntries bool) ([]byte, rows.Revision, time.Time, error) {
 	var (
 		buf    bytes.Buffer
@@ -156,11 +157,15 @@ func renderIndex(ctx context.Context, rq *formats.Request, source indexSource, c
 		batch  []pending
 		newest time.Time
 	)
+	decide, err := rq.Host.PathsDecision(ctx, rq, formats.ActionRead)
+	if err != nil {
+		return nil, rows.Revision{}, time.Time{}, err
+	}
 	flush := func() error {
 		if len(batch) == 0 {
 			return nil
 		}
-		t, err := writeBatch(ctx, rq, iw, batch)
+		t, err := writeBatch(iw, batch, decide)
 		if t.After(newest) {
 			newest = t
 		}
@@ -230,14 +235,14 @@ func entryOf(r *rows.IndexRow) (pending, error) {
 	return pending{name: r.Name, ver: v, path: ArchivePath(r.Name, r.Display), e: e}, nil
 }
 
-// writeBatch decides the read of a batch's archives (R-AUTHZ-016: the index lists what the caller may read) and writes those allowed,
+// writeBatch decides with decide the read of a batch's archives (R-AUTHZ-016: the index lists what the caller may read) and writes those allowed,
 // each chart's versions in R-HELM-004's order. newest is the latest upload time of the entries it wrote.
-func writeBatch(ctx context.Context, rq *formats.Request, iw *index.Writer, batch []pending) (newest time.Time, err error) {
+func writeBatch(iw *index.Writer, batch []pending, decide func(paths []string) ([]bool, error)) (newest time.Time, err error) {
 	paths := make([]string, len(batch))
 	for i := range batch {
 		paths[i] = batch[i].path
 	}
-	allowed, err := rq.Host.PathsAllowed(ctx, rq, formats.ActionRead, paths)
+	allowed, err := decide(paths)
 	if err != nil {
 		return time.Time{}, err
 	}

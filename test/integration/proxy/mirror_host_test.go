@@ -81,6 +81,10 @@ func (c claims) RemoteRefused(_ context.Context, _ repository.Repository, name s
 	return c[name], nil
 }
 
+func (c claims) RemoteRefusals(context.Context, repository.Repository, *repository.Repository) (func(name string) bool, error) {
+	return func(name string) bool { return c[name] }, nil
+}
+
 // mirrorHost builds the host on a replica's engine: a decision point that records (it is not started; it records the populate event and
 // decides nothing here), the item store and the package store.
 func (r *replica) mirrorHost(refusal formathost.RemoteRefuser) *formathost.MirrorHost {

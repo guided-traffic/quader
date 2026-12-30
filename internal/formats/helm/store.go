@@ -43,7 +43,7 @@ type Store interface {
 	// with the revision the rows were read at (the zero Revision for none), then row for each version, by chart name byte for byte and
 	// each chart's newest upload first. A read that is retried calls begin again, and row with the rows from the start; an error of
 	// either ends the read with it. row must not keep its argument. begin is called at each start; row asks nothing of the database, since
-	// the read holds a connection: a repository's own index (renderIndex) still decides a full batch in it, whose claims may be read.
+	// the read holds a connection.
 	IndexRows(ctx context.Context, repoID int64, begin func(rows.Revision) error, row func(*rows.IndexRow) error) error
 	// StoredVersions lists at most limit live versions of a chart (their canonical forms), the newest upload first.
 	StoredVersions(ctx context.Context, repoID int64, name string, limit int) ([]string, error)

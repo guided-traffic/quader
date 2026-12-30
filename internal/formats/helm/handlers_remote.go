@@ -19,7 +19,7 @@ import (
 // brings the upstream's index up to date when it may fill the remote anywhere (formats.Request.WithRepositoryFill, Q-HELM-43): its grants
 // name charts and no index.
 //
-//	read scope ─▶ Metadata(index.yaml) ─▶ revision ─▶ key (rules, endpoint) ─▶ If-None-Match? 304 ─▶ rendition? ─▶ else render: rows ─▶ rules ─▶ PathsAllowed
+//	read scope ─▶ Metadata(index.yaml) ─▶ revision ─▶ key (rules, endpoint) ─▶ If-None-Match? 304 ─▶ rendition? ─▶ else render: PathsDecision ─▶ rows ─▶ rules ─▶ decided by the batch
 func (f *Format) handleRemoteIndex(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	all, err := indexReader(ctx, rq)
 	if err != nil {

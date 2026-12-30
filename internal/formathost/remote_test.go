@@ -96,16 +96,23 @@ func TestVirtualRemotesPopulate(t *testing.T) {
 }
 
 type refuser struct {
-	names   map[string]bool
-	asked   []string
-	viaNil  bool
-	failure error
+	names    map[string]bool
+	asked    []string
+	prepared int // the calls of RemoteRefusals, each of which may read the claims
+	viaNil   bool
+	failure  error
 }
 
 func (r *refuser) RemoteRefused(_ context.Context, _ repository.Repository, name string, via *repository.Repository) (bool, error) {
 	r.asked = append(r.asked, name)
 	r.viaNil = via == nil
 	return r.names[name], r.failure
+}
+
+func (r *refuser) RemoteRefusals(_ context.Context, _ repository.Repository, via *repository.Repository) (func(name string) bool, error) {
+	r.prepared++
+	r.viaNil = via == nil
+	return func(name string) bool { r.asked = append(r.asked, name); return r.names[name] }, r.failure
 }
 
 func TestR_REPO_023_ARemoteRepositoryRefusesANameAGlobalClaimCoversEvenWhenAddressedDirectly(t *testing.T) {
@@ -213,6 +220,64 @@ func TestR_REPO_023_ARemoteRefusesAFileOfNoPackageByItsRoutingName(t *testing.T)
 	}
 	if len(ref.asked) != 0 {
 		t.Errorf("asked %q", ref.asked)
+	}
+}
+
+// keepingBack allows every path of a listing but one.
+type keepingBack struct {
+	fakeDecider
+	path string
+}
+
+func (d *keepingBack) PathsAllowedOn(_ context.Context, _ *authz.Index, _ authz.Subject, _ authz.Coordinate, _ authz.Action, paths []string, _ authz.Classifier) ([]bool, error) {
+	out := make([]bool, len(paths))
+	for i, p := range paths {
+		out[i] = p != d.path
+	}
+	return out, nil
+}
+
+// TestR_ARCH_019_APathsDecisionReadsTheClaimsBeforeItReturns: the claims are read before PathsDecision returns and never by the function it
+// returns, which decides a path as PathsAllowed does; a removal and a repository of another class read none. Unit, no data.
+func TestR_ARCH_019_APathsDecisionReadsTheClaimsBeforeItReturns(t *testing.T) {
+	h := newTestHost(t, &keepingBack{path: "lodash/hidden"})
+	h.o.Formats = func(string) (formats.Format, bool) { return routedFormat{}, true }
+	ref := &refuser{names: map[string]bool{"acme": true}}
+	h.o.Refusal = ref
+	rq := testRequest(formats.Metadata)
+	rq.Repo.Class = repository.Remote
+
+	decide, err := h.PathsDecision(t.Context(), rq, formats.ActionRead)
+	if err != nil || ref.prepared != 1 {
+		t.Fatalf("the claims were read %d times before PathsDecision returned, want 1 (%v)", ref.prepared, err)
+	}
+	paths := []string{"acme/1", "lodash/hidden", "lodash/1", "index.json"}
+	for range 2 {
+		got, err := decide(paths)
+		if err != nil || !slices.Equal(got, []bool{false, false, true, true}) {
+			t.Errorf("decided %v, %v", got, err)
+		}
+	}
+	if ref.prepared != 1 {
+		t.Errorf("the function read the claims: %d reads", ref.prepared)
+	}
+	if want, err := h.PathsAllowed(t.Context(), rq, formats.ActionRead, paths); err != nil || !slices.Equal(want, []bool{false, false, true, true}) {
+		t.Errorf("PathsAllowed = %v, %v; want what PathsDecision decided", want, err)
+	}
+
+	ref.prepared = 0
+	for what, c := range map[string]struct {
+		rq *formats.Request
+		a  formats.Action
+	}{"a removal": {rq, formats.ActionDelete}, "a local repository": {testRequest(formats.Metadata), formats.ActionRead}} {
+		if got, err := h.PathsAllowed(t.Context(), c.rq, c.a, paths); err != nil || !slices.Equal(got, []bool{true, false, true, true}) || ref.prepared != 0 {
+			t.Errorf("%s: %v, %v, the claims read %d times; want no claim asked", what, got, err, ref.prepared)
+		}
+	}
+	// A failure to read the claims is a failure to serve, not an admission.
+	ref.failure = errs.E(errs.Unavailable, errs.CodeUnavailable, "claims not loaded")
+	if _, err := h.PathsDecision(t.Context(), rq, formats.ActionRead); errs.KindOf(err) != errs.Unavailable {
+		t.Errorf("err = %v", err)
 	}
 }
 

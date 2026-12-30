@@ -269,7 +269,7 @@ Priority: **P1** · Covers: PKG-HELM-005, PKG-HELM-006, PKG-HELM-007, PKG-HELM-0
 Status: **Built** (HELM-1: the model and the streaming writer, `Writer`, `Write`, `Sort` and `ArchiveURL` of
 [index/](../../../internal/formats/helm/index/index.go); unit `TestR_HELM_006_*`; HELM-2: the repository's revision
 `helm_index_revisions.revision`, raised by every commit, removal and restore ([hooks.go](../../../internal/formats/helm/hooks.go)); HELM-3:
-the rendering from the rows of one statement, the rendition and the ETag of its key, `304`, the filter by `PathsAllowed` in batches of
+the rendering from the rows of one statement, the rendition and the ETag of its key, `304`, the filter by `PathsDecision` in batches of
 whole charts, the headers ([handlers_local.go](../../../internal/formats/helm/handlers_local.go)); unit `TestR_HELM_006_*`, integration
 `TestR_HELM_006_R_HELM_007_TheIndexOfALocalRepository`; NAME-INDEX: a caller whose grants name charts reads the index of those, `indexReader`
 of [handlers_local.go](../../../internal/formats/helm/handlers_local.go), unit `TestR_HELM_006_ACallerWhoReadsSomeChartsGetsTheIndexOfThose`).
@@ -296,7 +296,8 @@ of [handlers_local.go](../../../internal/formats/helm/handlers_local.go), unit `
 - **Filtered by the caller**: an entry whose archive path the caller may not read (R-AUTHZ-005, hidden existence R-AUTHZ-016) is left out.
   A caller whose grants name charts reads the index of those: `index.yaml` names no chart and is classified `NameFiltered`, so such a
   caller's read is decided on the repository, where any of its grants holds, and once without a package, so that the index belongs to no
-  chart (R-BAS-081); a caller who reads no chart gets the refusal of the index's path (Q-HELM-43).
+  chart (R-BAS-081); a caller who reads no chart gets the refusal of the index's path (Q-HELM-43). The decision is prepared before the rows
+  are read, the claims of a remote (R-REPO-023) included, so a rendering holds one connection and waits for no second (Q-HELM-20980).
 - **Headers**: `Content-Type: application/yaml` (RFC 9512), `Cache-Control: private, max-age=0, must-revalidate`, a strong `ETag` of the
   rendition's key and `Last-Modified` the revision's time; for a caller whose read depends on the chart the key without the revision with
   the body's digest, and the newest listed entry's time (Q-HELM-30, Q-HELM-44); a matching `If-None-Match` answers `304` (clients other
@@ -1925,6 +1926,25 @@ wait for the grades of 64 images, and the list reads itself again by itself. On 
 digest a reference pins is a detail with a copy action (R-UI-283). While nothing is held the block keeps the plain list.
 
 **Applied in the spec:** R-HELM-021, R-HELM-022, R-OCI-060; [ADR-938](../../decisions.md#adr-938--a-format-reads-the-texts-other-formats-documents-name-its-artifacts-by).
+
+### Q-HELM-20980 · An index prepares its read decision before it reads its rows
+
+Status: **Decided by the development agent on 2026-12-30** (package SRF-HELMROWS-1) — selected from the options below; it stands until the
+owner objects. **Built:** `renderIndex` of [handlers_local.go](../../../internal/formats/helm/handlers_local.go), `Host.PathsDecision` of
+[host.go](../../../internal/formathost/host.go), `Routing.RemoteRefusals` of [routing.go](../../../internal/repository/routing.go).
+
+Context: an index is written from rows that arrive inside one transaction, and each batch of them is filtered by the caller. For a remote
+the filter asks for the claims, which are read from the database where the replica does not hold them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) What the decision needs is read first, and each batch is decided in memory (chosen) | One connection per rendering; one snapshot, the order, the bytes and the `ETag` stay; one index is decided under one state of the claims | The contract gains `Host.PathsDecision` |
+| (b) Collect the rows and decide after, as the virtual index does | No new method | A remote's index may hold 100,000 versions; R-HELM-006 keeps it at its bytes |
+| (c) Write every row and cut the refused ones out after | No new method | A caller who reads three charts renders the whole index, and the cut must repair chart headings |
+| (d) Read in pages, each in its own transaction | No long read | Two pages can be of two revisions |
+
+**Choice:** (a). `PathsAllowed` is `PathsDecision` and one use of it, so there is one decision. **Applied in the spec:** R-HELM-006,
+R-ARCH-008.
 
 ## What this does not cover
 

@@ -4361,6 +4361,10 @@ type Host interface {
 	// by the format's Classify, the repository's include and exclude patterns and (remote) the refusal of a claimed name applied as Authorize applies them, and no audit event. The filtering of a list and the checks of a cascade use it; the request's own target
 	// stays an Authorize (ADR-168, Q-OCI-76).
 	PathsAllowed(ctx context.Context, rq *Request, a Action, paths []string) ([]bool, error)
+	// PathsDecision is PathsAllowed in two steps: what it needs from the database is read before it returns, and the function it returns
+	// decides in memory. A handler that decides while it reads rows uses it: the rows' transaction holds a connection, and a decision
+	// that waits for a second one can wait for itself.
+	PathsDecision(ctx context.Context, rq *Request, a Action) (func(paths []string) ([]bool, error), error)
 	// CheckOwnership asks the ownership rule of R-AUTHZ-018 before a body is read, read-only: nothing is
 	// locked or claimed, and the commit decides again (Q-ARCH-226).
 	CheckOwnership(ctx context.Context, rq *Request, t Target, w OwnershipWrite) error

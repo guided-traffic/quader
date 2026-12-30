@@ -24,7 +24,7 @@ flowchart LR
   X["DELETE api/charts/&lt;name&gt;/&lt;version&gt;"] --> R
   R["remove, trash, restore"] --> HR["hooks.go: the row's state,<br/>the version, the revision;<br/>Cascade of the .prov"]
   G["GET charts/&lt;name&gt;/&lt;archive&gt;[.prov]"] --> S["read decision, the stored item"]
-  I["GET index.yaml"] --> IX["handlers_local.go: revision → key → 304<br/>or rendition, else IndexRows →<br/>PathsAllowed per batch → index.Writer"]
+  I["GET index.yaml"] --> IX["handlers_local.go: revision → key → 304<br/>or rendition, else IndexRows →<br/>PathsDecision, then per batch → index.Writer"]
   DP["PUT/DELETE …/deprecation"] --> DE["deprecation.go: deploy, lock,<br/>helm_versions.chart deprecated,<br/>revision, event"]
   CP["copy or move of a version<br/>(the archive and its .prov linked)"] --> CO["copy.go OnItemsCopied: package lock,<br/>revision row, the upload's checks,<br/>version, helm_versions row copied, event"]
 ```
@@ -125,7 +125,8 @@ flowchart LR
 ```
 
 - **The claims after the rows.** `part` reads a member's rows first and asks for the claims of their charts then: the claims may be read
-  from the database, and the rows' transaction holds a connection.
+  from the database, and the rows' transaction holds a connection. A repository's own index has too many rows to keep: `renderIndex`
+  prepares its decision first (`Host.PathsDecision`) and decides each batch in memory.
 - **The claim lines.** A kept rendition starts with one line per decision of `searchguard.KeepsPackage` it made (`<member> <0|1> <name>`), then a NUL,
   then the body. A hit asks the resolver again for each line, in memory; a claim set or dropped by hand, which raises no member's
   revision, renders anew.

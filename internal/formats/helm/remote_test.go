@@ -6,6 +6,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -301,5 +303,50 @@ func TestR_API_086_ARemotesFillWritesTheRowsOfWhoItDependsOn(t *testing.T) {
 	}
 	if m.KubeVersion != ">=1.25.0-0" || len(m.Dependencies) != 1 || m.Dependencies[0].Name != "redis" || m.Dependencies[0].Version != "^17.0.0" {
 		t.Errorf("PutVersionFacts got %s, want the entry's kubeVersion and its dependency redis ^17.0.0", facts)
+	}
+}
+
+// readingHost is a Host that refuses to decide while the port hands over rows: the decision may read the claims from the database, and the
+// rows' transaction holds a connection.
+type readingHost struct {
+	formats.Host
+	st *vstore
+}
+
+var errDecidedWhileReading = errors.New("a decision was prepared while the rows are read")
+
+func (h readingHost) PathsAllowed(ctx context.Context, rq *formats.Request, a formats.Action, paths []string) ([]bool, error) {
+	if h.st.reading {
+		return nil, errDecidedWhileReading
+	}
+	return h.Host.PathsAllowed(ctx, rq, a, paths)
+}
+
+func (h readingHost) PathsDecision(ctx context.Context, rq *formats.Request, a formats.Action) (func(paths []string) ([]bool, error), error) {
+	if h.st.reading {
+		return nil, errDecidedWhileReading
+	}
+	return h.Host.PathsDecision(ctx, rq, a)
+}
+
+// TestR_HELM_006_TheIndexOfARemoteWaitsForNoSecondConnection: an index of more charts than one batch prepares its decision before it reads
+// the rows, so the rendering waits for no second connection while it holds one. Unit, 513 rows of about 150 bytes; milliseconds.
+func TestR_HELM_006_TheIndexOfARemoteWaitsForNoSecondConnection(t *testing.T) {
+	const charts = filterBatch + 1
+	st := &vstore{listed: map[int64][]rows.IndexRow{}, revs: map[int64]int64{}}
+	o := hostOptions()
+	o.Class, o.RemoteURL, o.Data, o.Remote, o.Resolver = formats.Remote, kitUpstream, st, vfetcher{}, &vresolver{}
+	h := formattest.NewHost(New(), o)
+	for i := range charts {
+		st.listed[h.Ref().ID] = append(st.listed[h.Ref().ID], vrowOf(fmt.Sprintf("chart-%03d", i), "1.0.0", "c"))
+	}
+	rq, err := h.NewRequest(t.Context(), http.MethodGet, fileIndex, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rq.Host = readingHost{Host: h, st: st}
+	r := h.ServeRequest(rq, false)
+	if got, _ := indexVersions(t, r); len(got) != charts {
+		t.Errorf("the index lists %d charts, want %d", len(got), charts)
 	}
 }

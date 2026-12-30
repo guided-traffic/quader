@@ -64,10 +64,13 @@ type AutoClaimer interface {
 
 // RemoteRefuser decides the remote refusal of R-REPO-023: a remote repository answers
 // 404 for a name a global namespace claim covers, also when it is addressed directly.
-// The composition root binds it over repository.Routing.RemoteRefused. Unbound, the
+// RemoteRefusals is the refusal for many names of one remote: what it needs from the
+// database is read before it returns, and the function it returns decides in memory.
+// The composition root binds repository.Routing. Unbound, the
 // refusal does not apply (a replica without the routing has no claims).
 type RemoteRefuser interface {
 	RemoteRefused(ctx context.Context, remote repository.Repository, name string, via *repository.Repository) (bool, error)
+	RemoteRefusals(ctx context.Context, remote repository.Repository, via *repository.Repository) (func(name string) bool, error)
 }
 
 // Signaler attaches a signal to the transaction, published after the commit

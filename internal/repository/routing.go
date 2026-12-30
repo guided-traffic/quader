@@ -430,14 +430,37 @@ func (rt *Routing) RemoteRefused(ctx context.Context, remote Repository, name st
 	if _, ok := rt.cat.NormalizeName(remote.Format, name); !ok {
 		return true, nil
 	}
-	if !rt.refusal() {
-		return false, nil
-	}
-	idx, err := rt.index(ctx)
+	refused, err := rt.RemoteRefusals(ctx, remote, via)
 	if err != nil {
 		return false, err
 	}
-	return remoteRefused(rt.cat, idx, remote, name, via), nil
+	return refused(name), nil
+}
+
+// RemoteRefusals is RemoteRefused for many names of the remote repository, decided under one state of the claims: the claim index is read
+// before it returns, not at all with the refusal off, and the function it returns decides in memory. A caller that decides names while it
+// reads rows asks it first: a miss of the index reads the database on a connection of its own.
+func (rt *Routing) RemoteRefusals(ctx context.Context, remote Repository, via *Repository) (func(name string) bool, error) {
+	if remote.Class != Remote {
+		return func(string) bool { return false }, nil
+	}
+	var idx *claimIndex
+	if rt.refusal() {
+		var err error
+		if idx, err = rt.index(ctx); err != nil {
+			return nil, err
+		}
+	}
+	return func(name string) bool {
+		if name == "" {
+			return false
+		}
+		if idx == nil {
+			_, ok := rt.cat.NormalizeName(remote.Format, name)
+			return !ok
+		}
+		return remoteRefused(rt.cat, idx, remote, name, via)
+	}, nil
 }
 
 // RefusesSome reports whether RemoteRefused can refuse any name of the remote repository now: the refusal is on and a global claim of its

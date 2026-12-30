@@ -792,7 +792,20 @@ func (h *Host) ReadableAnonymously(_ context.Context, rq *formats.Request) bool 
 // PathsAllowed implements formats.Host: the Allow function of the options decides each path with the coordinate the format's Classify
 // gives it, and nothing is recorded as an Authorize call (the listing form writes no audit event). Each path is one of the request's
 // decisions, in the package Classify places it in (check 21).
-func (h *Host) PathsAllowed(_ context.Context, rq *formats.Request, a formats.Action, paths []string) ([]bool, error) {
+func (h *Host) PathsAllowed(ctx context.Context, rq *formats.Request, a formats.Action, paths []string) ([]bool, error) {
+	decide, err := h.PathsDecision(ctx, rq, a)
+	if err != nil {
+		return nil, err
+	}
+	return decide(paths)
+}
+
+// PathsDecision implements formats.Host over the same decision as PathsAllowed, whose call each path is recorded as.
+func (h *Host) PathsDecision(_ context.Context, rq *formats.Request, a formats.Action) (func(paths []string) ([]bool, error), error) {
+	return func(paths []string) ([]bool, error) { return h.pathsAllowed(rq, a, paths), nil }, nil
+}
+
+func (h *Host) pathsAllowed(rq *formats.Request, a formats.Action, paths []string) []bool {
 	out := h.allowedPaths(repoOf(h, rq), a, paths)
 	if h.opts.RefuseArtifacts && a == formats.ActionRead && rq != nil && rq.Route != nil && rq.Route.Kind.RequestKind() == formats.KindArtifact {
 		out = make([]bool, len(paths))
@@ -801,7 +814,7 @@ func (h *Host) PathsAllowed(_ context.Context, rq *formats.Request, a formats.Ac
 		info := h.f.Classify(formats.Path{Path: p})
 		h.noteDecision(Decision{Via: "PathsAllowed", Package: info.Package, Version: info.Version, Path: p, Allowed: out[i]})
 	}
-	return out, nil
+	return out
 }
 
 // repoOf is the repository a question of the request is about: the member's or the Host's own, which a nil request stands for.

@@ -395,6 +395,7 @@ formats.Host: method Logins() CommandLineLogins
 formats.Host: method Markup() Markup
 formats.Host: method Packages() PackageStore
 formats.Host: method PathsAllowed(context.Context, *Request, Action, []string) ([]bool, error)
+formats.Host: method PathsDecision(context.Context, *Request, Action) (func([]string) ([]bool, error), error)
 formats.Host: method ReadableAnonymously(context.Context, *Request) bool
 formats.Host: method Readings() ReadingCache
 formats.Host: method RecordRefusal(context.Context, *Request, *rules.Refusal)

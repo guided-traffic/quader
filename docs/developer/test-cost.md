@@ -10532,3 +10532,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `internal/formats` | `TestR_EP_018_NoCacheStatusOnAnEndpointWithRules`: one answer more, whose status line the server writes | under 0.01 s | none | none measurable |
 
 OCI's own case of the wording is gone. No integration case, no client. With 25 formats the same: the boundary is one function.
+
+## 596. What a Helm index's prepared decision adds (SRF-HELMROWS-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/helm` | `TestR_HELM_006_TheIndexOfARemoteWaitsForNoSecondConnection`: one row more than a batch, and a host that refuses to prepare a decision while rows are read | 0.01 s | 513 rows of about 150 bytes, in memory | none measurable |
+| Unit, `internal/formathost` | `TestR_ARCH_019_APathsDecisionReadsTheClaimsBeforeItReturns` | under 0.01 s | none | none measurable |
+| Unit, `internal/repository` | `TestR_ARCH_019_TheRefusalsOfARemoteReadTheClaimsOnce` | under 0.01 s | one claim | none measurable |
+
+No integration case, no client. With 25 formats the same: the decision is the host's.
