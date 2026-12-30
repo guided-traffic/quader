@@ -4,6 +4,12 @@ package coordination
 
 import (
 	"context"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"path/filepath"
+	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -29,14 +35,39 @@ type heldEnqueue struct {
 }
 
 func (rep *replica) holdEnqueue(ctx context.Context, spec jobs.EnqueueSpec, release <-chan struct{}) *heldEnqueue {
+	return rep.holdEnqueueAs(ctx, spec, release, "", "")
+}
+
+// gatedEnqueue is the text of EnqueueCoalesced as the product sends it, and the same with one condition more: it waits for the advisory lock
+// of the key gate before it takes the waiting job's row.
+func gatedEnqueue(t *testing.T, gate int) (sent, gated string) {
+	t.Helper()
+	const before = "AND NOT EXISTS (SELECT 1 FROM ins)"
+	sent = generatedQuery(t, "jobs.sql.go", "enqueueCoalesced")
+	gated = strings.Replace(sent, before, before+" AND pg_advisory_xact_lock_shared("+strconv.Itoa(gate)+")::text IS NOT NULL", 1)
+	if gated == sent {
+		t.Fatalf("EnqueueCoalesced has no %q: put the gate where it takes the waiting job's row", before)
+	}
+	return sent, gated
+}
+
+// holdEnqueueAs is holdEnqueue with the statement run in place of sent, when that is not "": the connection prepares run under the text the
+// product sends, and pgx takes a prepared statement of that name first.
+func (rep *replica) holdEnqueueAs(ctx context.Context, spec jobs.EnqueueSpec, release <-chan struct{}, sent, run string) *heldEnqueue {
 	h := &heldEnqueue{enqueued: make(chan jobs.Result, 1), done: make(chan error, 1)}
 	go func() {
 		err := rep.db.InTx(ctx, func(tx meta.Tx) error {
+			ptx, _ := postgres.Unwrap(tx)
+			if sent != "" {
+				if _, err := ptx.Conn().Prepare(ctx, sent, run); err != nil {
+					return err
+				}
+				defer func() { _ = ptx.Conn().Deallocate(ctx, sent) }()
+			}
 			res, err := rep.queue.Enqueue(ctx, tx, spec)
 			if err != nil {
 				return err
 			}
-			ptx, _ := postgres.Unwrap(tx)
 			if err := ptx.QueryRow(ctx, `SELECT pg_backend_pid()`).Scan(&h.pid); err != nil {
 				return err
 			}
@@ -50,12 +81,41 @@ func (rep *replica) holdEnqueue(ctx context.Context, spec jobs.EnqueueSpec, rele
 	return h
 }
 
+// generatedQuery is the text of a constant of the generated queries, as the product sends it.
+func generatedQuery(t *testing.T, file, name string) string {
+	t.Helper()
+	f, err := parser.ParseFile(token.NewFileSet(), filepath.Join("../../../internal/meta/postgres/q", file), nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range f.Decls {
+		g, ok := d.(*ast.GenDecl)
+		if !ok || g.Tok != token.CONST {
+			continue
+		}
+		for _, sp := range g.Specs {
+			v := sp.(*ast.ValueSpec)
+			if v.Names[0].Name != name {
+				continue
+			}
+			text, err := strconv.Unquote(v.Values[0].(*ast.BasicLit).Value)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return text
+		}
+	}
+	t.Fatalf("%s holds no constant %s", file, name)
+	return ""
+}
+
 // TestR_ARCH_016_ACoalescedEnqueueSharesTheWaitingJob: an enqueue of a coalesce kind that finds the key's waiting job and neither moves
 // nor merges it takes the job's row FOR KEY SHARE (Q-ARCH-1310). Two such enqueues do not wait for each other, which every upload into
 // one Debian repository did for its index job. The claim takes the job while enqueues share it, and the run waits for those before its
-// handler starts, so it reads the enqueuer's change (Q-ARCH-384, Q-ARCH-1313).
+// handler starts, so it reads the enqueuer's change (Q-ARCH-384, Q-ARCH-1313). An enqueue that meets a job whose run has begun already
+// queues the next one.
 //
-// Integration, in process against the stack; a few job rows, about 10 s.
+// Integration, in process against the stack; a few job rows, about 12 s.
 func TestR_ARCH_016_ACoalescedEnqueueSharesTheWaitingJob(t *testing.T) {
 	e := newEnv(t)
 	type run struct {
@@ -225,6 +285,76 @@ func TestR_ARCH_016_ACoalescedEnqueueSharesTheWaitingJob(t *testing.T) {
 		t.Logf("%d enqueues shared the job, %d came after its claim and queued the next one", shared, after)
 		e.waitState(web, first.Job.ID, jobs.StateSucceeded, 10*time.Second)
 	})
+
+	// The job's run began while the enqueue's statement ran, which waits at a lock of the test: that run read before the enqueue commits, so
+	// another one has to follow (Q-ARCH-131440).
+	runOf := func(t *testing.T, id string) run {
+		t.Helper()
+		for deadline := time.After(15 * time.Second); ; {
+			select {
+			case r := <-started:
+				if r.id == id { // else a job the stream above left behind
+					return r
+				}
+			case <-deadline:
+				t.Fatalf("the job %s did not run", id)
+			}
+		}
+	}
+	for _, tc := range []struct {
+		name  string
+		delay time.Duration // the enqueue's; the waiting job is due in an hour
+	}{
+		{"an enqueue that shares a job whose run has begun leaves a job of its own", 2 * time.Hour},
+		{"so does one that would move the job to an earlier time", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := e.at(t)
+			key := "share:claimed:" + tc.delay.String()
+			first, err := web.enqueueTx(ctx, jobs.EnqueueSpec{Kind: "it.share", DedupKey: key, Delay: time.Hour})
+			if err != nil || !first.Created {
+				t.Fatalf("first: %+v, %v", first, err)
+			}
+			const gate = 5248
+			e.exec(`SELECT pg_advisory_lock($1)`, gate)
+			release := make(chan struct{})
+			sent, gated := gatedEnqueue(t, gate)
+			held := web.holdEnqueueAs(ctx, jobs.EnqueueSpec{Kind: "it.share", DedupKey: key, Delay: tc.delay}, release, sent, gated)
+			t.Cleanup(func() {
+				_, _ = e.admin.Exec(context.Background(), `SELECT pg_advisory_unlock_all()`)
+				select {
+				case <-release:
+				default:
+					close(release)
+				}
+			})
+			waitFor(t, "the enqueue waiting between its insert and the row's lock", 10*time.Second, func() bool {
+				return e.scalar(`SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted
+					AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`) == 1
+			})
+			e.exec(`UPDATE job SET run_at = now() WHERE id = $1`, first.Job.ID)
+			runOf(t, first.Job.ID)
+			e.exec(`SELECT pg_advisory_unlock($1)`, gate)
+			var res jobs.Result
+			select {
+			case res = <-held.enqueued:
+			case err := <-held.done:
+				t.Fatalf("the enqueue: %v", err)
+			}
+			close(release)
+			if err := <-held.done; err != nil {
+				t.Fatal(err)
+			}
+			if !res.Created || res.Job.ID == first.Job.ID {
+				t.Fatalf("the enqueue shares job %s, whose run began before the enqueue committed, and %d other jobs of the key exist: no run reads its change",
+					res.Job.ID, e.scalar(`SELECT count(*) FROM job WHERE dedup_key = $1 AND id <> $2`, key, first.Job.ID))
+			}
+			e.exec(`UPDATE job SET run_at = now() WHERE id = $1`, res.Job.ID)
+			if r := runOf(t, res.Job.ID); r.at.Before(held.committing) {
+				t.Fatalf("the next job ran at %s, before the enqueuer began its commit at %s", r.at, held.committing)
+			}
+		})
+	}
 }
 
 // TestR_ARCH_016_TheRunOfAnExclusiveJobWaitsForTheEnqueuesThatSharedIt: an enqueue of a coalesce kind shares the waiting job of its

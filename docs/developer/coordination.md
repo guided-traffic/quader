@@ -253,7 +253,7 @@ the log says the write was given up and the lease is left to expire, which the r
 A coalesced job that would return to `queued` while another waits ends `cancelled` with `error.code = superseded`.
 
 An enqueue of a `coalesce` kind that meets the waiting job of its key **adjusts** it (`insertJob` / `adjustWaiting` in
-[queue.go](../../internal/jobs/queue.go), Q-ARCH-384): under `LockWaitingJobByKey` it runs `AdjustWaitingJob` (`run_at = LEAST(run_at,
+[queue.go](../../internal/jobs/queue.go), Q-ARCH-384): under the row lock it runs `AdjustWaitingJob` (`run_at = LEAST(run_at,
 now() + delay)`, the arguments replaced when `EnqueueSpec.MergeArgs` returned a change), reports `Result.Moved` / `Result.Merged` and, for a
 move, wakes the workers; with `EnqueueSpec.KeepRetry` (the Debian gate's parse and the shadowing check's fetches of Debian and Helm remotes, Q-DEB-163,
 Q-DEB-41, Q-HELM-20) a job that waits for its retry (`attempt > 0`)
@@ -263,8 +263,14 @@ the existing job as before; a kind that is not `coalesce` refuses `MergeArgs`. A
 enqueue asks for an earlier run time; only then does it run `AdjustWaitingJob` under the row lock. Enqueuers of one key that move nothing
 share the row and wait for no other's commit; they share any waiting job of the key, whatever its mode. The claim takes the job while they
 hold it, and its run waits for those that took the row before the claim (`Worker.awaitEnqueuers`, Q-ARCH-1313, Q-ARCH-1361); an enqueue
-after the claim finds no waiting job and queues the next one. `Queue.Running(ctx, tx, key)` reads the running job of a key, for
-a caller that must tell it from the waiting one (the Debian reindex).
+after the claim finds no waiting job and queues the next one. An enqueue that shared the job reads its state once more (`JobIsQueued`,
+Q-ARCH-131440) and queues the next one when it no longer waits. `Queue.Running(ctx, tx, key)` reads the running job of a key, for a caller
+that must tell it from the waiting one (the Debian reindex).
+
+An enqueue never fails because the key's jobs are claimed or end while it runs (Q-ARCH-131440). After `enqueueTurns` turns `insertOrLock`
+ends the search: `InsertOrLockWaitingJob` inserts the waiting job or locks the one that waits, and the claim passes it by until the commit.
+An enqueue with `MergeArgs` takes that way at once; `EnqueueNow` has no transaction to hold the lock and refuses `MergeArgs`. An
+`exclusive` enqueue whose job ended before it was read, at every turn, returns the newest job of the key (`LastJobByKey`).
 
 Liveness: the loops are watched as `jobs.claim`, `jobs.reaper`, `jobs.scheduler` (while the lease is held), `cluster.leases`, `cluster.changes`,
 `cluster.signals`, `cluster.registry` and, on `worker` and `all`, `blob.usage_fold` (the usage fold of R-STOR-003, which beats while it waits, so `storage.usage.fold_interval` needs no validation against the bound). Each call carries a deadline of `min(health.watchdog_timeout / 2, 10 s)` (`cluster.CallTimeout`), and the claim

@@ -26,7 +26,8 @@ RETURNING *;
 -- mode. The run of a claimed job with a key takes its row FOR UPDATE first (AwaitJobEnqueuers, Q-ARCH-1313, Q-ARCH-1361), so it waits
 -- for the enqueuer's commit and reads its change; enqueuers that share the row do not wait for each other, and only one that moves the
 -- job updates it (AdjustWaitingJob). No row comes back when the insert met a waiting job that this statement's
--- snapshot does not hold yet; the caller runs it again.
+-- snapshot does not hold yet; the caller runs it again, at last as InsertOrLockWaitingJob. A job that was claimed while the statement ran may
+-- come back as queued: the caller asks JobIsQueued before it relies on the job.
 WITH ins AS (
     INSERT INTO job (id, kind, queue, args, priority, run_at, max_attempts, dedup_key, dedup_mode,
                      task, scheduled_for, target_kind, target_key, created_by, traceparent)
@@ -80,13 +81,29 @@ SELECT (EXISTS (SELECT 1 FROM job
                  WHERE dedup_key = sqlc.arg(dedup_key)::text AND state = 'queued'
                    AND run_at <= now() + make_interval(secs => sqlc.arg(within_secs)::float8)))::bool AS due;
 
--- name: LockWaitingJobByKey :many
--- The waiting job of a coalesce key, locked: an enqueue that finds it changes its run time or its arguments (Q-ARCH-384), and two
--- enqueues doing so wait for each other.
+-- name: InsertOrLockWaitingJob :many
+-- The waiting job of a coalesce key, inserted, or the one that waits, locked until the transaction ends (Q-ARCH-131440). PostgreSQL inserts
+-- or locks, whatever ends or is claimed meanwhile, so exactly one row comes back: the job of the given id when it was inserted. The claim
+-- passes a locked job by, and an enqueue that locks it too waits for this one's end; one that shares it (EnqueueCoalesced) does not.
+INSERT INTO job (id, kind, queue, args, priority, run_at, max_attempts, dedup_key, dedup_mode,
+                 target_kind, target_key, created_by, traceparent)
+VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(kind)::text, sqlc.arg(queue)::text, sqlc.arg(args)::text::jsonb,
+        sqlc.arg(priority)::smallint,
+        now() + make_interval(secs => sqlc.arg(delay_secs)::float8),
+        sqlc.arg(max_attempts)::int,
+        sqlc.arg(dedup_key)::text, 'coalesce',
+        NULLIF(sqlc.arg(target_kind)::text, ''), NULLIF(sqlc.arg(target_key)::text, ''),
+        NULLIF(sqlc.arg(created_by)::text, '')::uuid, NULLIF(sqlc.arg(traceparent)::text, ''))
+ON CONFLICT (dedup_key) WHERE dedup_key IS NOT NULL AND state = 'queued' DO UPDATE SET run_at = job.run_at
+RETURNING *;
+
+-- name: LastJobByKey :many
+-- The newest job of a dedup key in any state: what an exclusive enqueue met when each job that refused it ended before it was read
+-- (Q-ARCH-131440). A job stays for jobs.retention after its end, so the one that refused an insert is there.
 SELECT * FROM job
- WHERE dedup_key = sqlc.arg(dedup_key)::text AND state = 'queued'
- LIMIT 1
-   FOR UPDATE;
+ WHERE dedup_key = sqlc.arg(dedup_key)::text
+ ORDER BY created_at DESC, id DESC
+ LIMIT 1;
 
 -- name: AdjustWaitingJob :many
 -- Moves a waiting job to an earlier run time and replaces its arguments (Q-ARCH-384). LEAST keeps a run time that is earlier already;
@@ -98,6 +115,10 @@ UPDATE job
        args = CASE WHEN sqlc.arg(set_args)::bool THEN sqlc.arg(args)::text::jsonb ELSE args END
  WHERE id = sqlc.arg(id)::text::uuid AND state = 'queued'
 RETURNING *;
+
+-- name: JobIsQueued :one
+-- Whether a job still waits, in a statement of its own after EnqueueCoalesced shared its row (Q-ARCH-131440).
+SELECT EXISTS (SELECT 1 FROM job WHERE id = sqlc.arg(id)::text::uuid AND state = 'queued') AS queued;
 
 -- name: GetJob :many
 SELECT * FROM job WHERE id = sqlc.arg(id)::text::uuid;

@@ -9802,3 +9802,17 @@ table of [section 3](#3-per-test) and in the runs of [build-and-test.md](build-a
 | Performance run, nightly | V-4 is read from the median of the samples it has | the same | the same | nothing |
 
 No client and no end-to-end case. With 25 formats the same: the evaluation of a commit is one path for every format.
+
+## 533. What an enqueue that shares a claimed job adds (SRF-JOBWAKE-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) against the integration stack [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `coordination` | two subtests of `TestR_ARCH_016_ACoalescedEnqueueSharesTheWaitingJob`: an enqueue whose statement waits at a lock of the test while the job's run begins, one that moves nothing and one that asks for an earlier time | about 1 s for the first, most of it the worker's poll of a second, and under 0.1 s for the second | four job rows | `integration` about 1.1 s |
+| Integration, `coordination` | `TestR_ARCH_016_AnEnqueueEndsHoweverOftenTheKeysJobChanges`: the key's job is claimed or ends at every turn of an enqueue, held by advisory locks | 2.3 s, 1 s of it the worker's poll in each of two subtests | about ten job rows | `integration` about 2.3 s |
+
+An enqueue that merges its arguments into a waiting job runs one statement less.
+
+The product runs one read by primary key more for each enqueue that shares a waiting job. No client and no end-to-end case. With 25 formats
+the same.

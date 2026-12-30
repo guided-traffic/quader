@@ -449,7 +449,8 @@ type EnqueueCoalescedRow struct {
 // mode. The run of a claimed job with a key takes its row FOR UPDATE first (AwaitJobEnqueuers, Q-ARCH-1313, Q-ARCH-1361), so it waits
 // for the enqueuer's commit and reads its change; enqueuers that share the row do not wait for each other, and only one that moves the
 // job updates it (AdjustWaitingJob). No row comes back when the insert met a waiting job that this statement's
-// snapshot does not hold yet; the caller runs it again.
+// snapshot does not hold yet; the caller runs it again, at last as InsertOrLockWaitingJob. A job that was claimed while the statement ran may
+// come back as queued: the caller asks JobIsQueued before it relies on the job.
 func (q *Queries) EnqueueCoalesced(ctx context.Context, arg EnqueueCoalescedParams) ([]EnqueueCoalescedRow, error) {
 	rows, err := q.db.Query(ctx, enqueueCoalesced,
 		arg.ID,
@@ -968,6 +969,113 @@ func (q *Queries) InsertJob(ctx context.Context, arg InsertJobParams) ([]Job, er
 	return items, nil
 }
 
+const insertOrLockWaitingJob = `-- name: InsertOrLockWaitingJob :many
+INSERT INTO job (id, kind, queue, args, priority, run_at, max_attempts, dedup_key, dedup_mode,
+                 target_kind, target_key, created_by, traceparent)
+VALUES ($1::text::uuid, $2::text, $3::text, $4::text::jsonb,
+        $5::smallint,
+        now() + make_interval(secs => $6::float8),
+        $7::int,
+        $8::text, 'coalesce',
+        NULLIF($9::text, ''), NULLIF($10::text, ''),
+        NULLIF($11::text, '')::uuid, NULLIF($12::text, ''))
+ON CONFLICT (dedup_key) WHERE dedup_key IS NOT NULL AND state = 'queued' DO UPDATE SET run_at = job.run_at
+RETURNING id, kind, queue, args, state, priority, run_at, attempt, max_attempts, dedup_key, dedup_mode, task, scheduled_for, target_kind, target_key, locked_by, locked_until, progress_done, progress_total, progress_unit, checkpoint, result, error, created_by, traceparent, created_at, started_at, finished_at, ran_by
+`
+
+type InsertOrLockWaitingJobParams struct {
+	ID          string
+	Kind        string
+	Queue       string
+	Args        string
+	Priority    int16
+	DelaySecs   float64
+	MaxAttempts int32
+	DedupKey    string
+	TargetKind  string
+	TargetKey   string
+	CreatedBy   string
+	Traceparent string
+}
+
+// The waiting job of a coalesce key, inserted, or the one that waits, locked until the transaction ends (Q-ARCH-131440). PostgreSQL inserts
+// or locks, whatever ends or is claimed meanwhile, so exactly one row comes back: the job of the given id when it was inserted. The claim
+// passes a locked job by, and an enqueue that locks it too waits for this one's end; one that shares it (EnqueueCoalesced) does not.
+func (q *Queries) InsertOrLockWaitingJob(ctx context.Context, arg InsertOrLockWaitingJobParams) ([]Job, error) {
+	rows, err := q.db.Query(ctx, insertOrLockWaitingJob,
+		arg.ID,
+		arg.Kind,
+		arg.Queue,
+		arg.Args,
+		arg.Priority,
+		arg.DelaySecs,
+		arg.MaxAttempts,
+		arg.DedupKey,
+		arg.TargetKind,
+		arg.TargetKey,
+		arg.CreatedBy,
+		arg.Traceparent,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Job{}
+	for rows.Next() {
+		var i Job
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Queue,
+			&i.Args,
+			&i.State,
+			&i.Priority,
+			&i.RunAt,
+			&i.Attempt,
+			&i.MaxAttempts,
+			&i.DedupKey,
+			&i.DedupMode,
+			&i.Task,
+			&i.ScheduledFor,
+			&i.TargetKind,
+			&i.TargetKey,
+			&i.LockedBy,
+			&i.LockedUntil,
+			&i.ProgressDone,
+			&i.ProgressTotal,
+			&i.ProgressUnit,
+			&i.Checkpoint,
+			&i.Result,
+			&i.Error,
+			&i.CreatedBy,
+			&i.Traceparent,
+			&i.CreatedAt,
+			&i.StartedAt,
+			&i.FinishedAt,
+			&i.RanBy,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const jobIsQueued = `-- name: JobIsQueued :one
+SELECT EXISTS (SELECT 1 FROM job WHERE id = $1::text::uuid AND state = 'queued') AS queued
+`
+
+// Whether a job still waits, in a statement of its own after EnqueueCoalesced shared its row (Q-ARCH-131440).
+func (q *Queries) JobIsQueued(ctx context.Context, id string) (bool, error) {
+	row := q.db.QueryRow(ctx, jobIsQueued, id)
+	var queued bool
+	err := row.Scan(&queued)
+	return queued, err
+}
+
 const jobKeyDue = `-- name: JobKeyDue :one
 SELECT (EXISTS (SELECT 1 FROM job
                  WHERE dedup_key = $1::text AND state IN ('running', 'cancelling'))
@@ -1027,17 +1135,17 @@ func (q *Queries) JobQueueGauges(ctx context.Context) ([]JobQueueGaugesRow, erro
 	return items, nil
 }
 
-const lockWaitingJobByKey = `-- name: LockWaitingJobByKey :many
+const lastJobByKey = `-- name: LastJobByKey :many
 SELECT id, kind, queue, args, state, priority, run_at, attempt, max_attempts, dedup_key, dedup_mode, task, scheduled_for, target_kind, target_key, locked_by, locked_until, progress_done, progress_total, progress_unit, checkpoint, result, error, created_by, traceparent, created_at, started_at, finished_at, ran_by FROM job
- WHERE dedup_key = $1::text AND state = 'queued'
+ WHERE dedup_key = $1::text
+ ORDER BY created_at DESC, id DESC
  LIMIT 1
-   FOR UPDATE
 `
 
-// The waiting job of a coalesce key, locked: an enqueue that finds it changes its run time or its arguments (Q-ARCH-384), and two
-// enqueues doing so wait for each other.
-func (q *Queries) LockWaitingJobByKey(ctx context.Context, dedupKey string) ([]Job, error) {
-	rows, err := q.db.Query(ctx, lockWaitingJobByKey, dedupKey)
+// The newest job of a dedup key in any state: what an exclusive enqueue met when each job that refused it ended before it was read
+// (Q-ARCH-131440). A job stays for jobs.retention after its end, so the one that refused an insert is there.
+func (q *Queries) LastJobByKey(ctx context.Context, dedupKey string) ([]Job, error) {
+	rows, err := q.db.Query(ctx, lastJobByKey, dedupKey)
 	if err != nil {
 		return nil, err
 	}
