@@ -10892,3 +10892,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/auth/registrytoken` | the signer's key IDs in `TestR_ARCH_021_RegistryTokenKeyRingRotation` | under 1 ms | two keys of 32 bytes | none measurable |
 
 With 25 formats the same: a ring knows no format.
+
+## 628. What the members' IDs in a membership event add (SRF-FEEDSCRUB-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastionmain` | two rows more of `TestR_BAS_015_TheMappingTableOfTheFeed`: a member without an ID, a list that does not read | under 1 ms | literals | none measurable |
+| Unit, `internal/auth/principal` | `TestR_BAS_015_AMembershipEventNamesEachMemberByID`: two members against the event's schema | under 0.01 s | literals | none measurable |
+
+With 25 formats the same: a member knows no format.

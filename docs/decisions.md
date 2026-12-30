@@ -19654,10 +19654,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-550 questions on [spec/bastion.md](spec/bastion.md).
+551 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 550 questions</summary>
+<summary>Q-BAS: 551 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19728,7 +19728,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-65](spec/bastion.md#q-bas-65--the-recognition-admits-an-interface-route-on-its-own-proof-throttles-tokens-it-cannot-place-and-counts-the-bastion-in-the-read-class) | The recognition admits an interface route on its own proof, throttles tokens it cannot place, and counts the Bastion in the read class | Decided by the development agent | (a) The authentication step of the chain admits a recognized interface route as the registration, the recognition applies the failed-credential throttle itself, and the registration is a principal of the kind `bastion` for the rate limits | — |
 | [Q-BAS-66](spec/bastion.md#q-bas-66--the-check-runs-the-credential-through-the-endpoints-authentication-stage) | The check runs the credential through the endpoint's authentication stage | Decided by the development agent | (a) The handler hands the credential to the authentication stage of the default endpoint in a request of its own and turns the verdict into the subject | — |
 | [Q-BAS-67](spec/bastion.md#q-bas-67--a-download-event-that-breaks-its-contract-is-dropped-and-counted-the-batch-is-refused-only-when-it-is-too-large) | A download event that breaks its contract is dropped and counted; the batch is refused only when it is too large | Decided by the development agent | (a) Drop and count the single event; refuse only a batch above `max_batch` | — |
-| [Q-BAS-68](spec/bastion.md#q-bas-68--the-feed-advances-over-every-event-it-consumed-is-cut-at-event-boundaries-and-resolves-member-names-when-it-is-read) | The feed advances over every event it consumed, is cut at event boundaries and resolves member names when it is read | Decided by the development agent | (a) The cursor names the last audit event consumed, a page is cut between events, names become IDs at read time, and a target that cannot be read drops every answer | — |
+| [Q-BAS-68](spec/bastion.md#q-bas-68--the-feed-advances-over-every-event-it-consumed-and-is-cut-at-event-boundaries) | The feed advances over every event it consumed and is cut at event boundaries | Decided by the development agent | (a) The cursor names the last audit event consumed, a page is cut between events, and a target that cannot be read drops every answer | — |
 | [Q-BAS-69](spec/bastion.md#q-bas-69--the-last-contact-is-remembered-per-replica-bounded-per-registration-and-its-event-is-asynchronous) | The last contact is remembered per replica, bounded per registration, and its event is asynchronous | Decided by the development agent | (a) The statement of `BastionContactUpsert` enforces the minute, the replica remembers its own writes, and the rows of a registration are capped at 256 | — |
 | [Q-BAS-70](spec/bastion.md#q-bas-70--absent-is-derived-from-the-notes-of-the-cores-lookups-and-only-for-a-full-reader) | `absent` is derived from the notes of the core's lookups, and only for a full reader | Decided by the development agent | (a) The remote engine marks the `NotFound` it answers for an upstream 404 or 410 (`errs.WithAbsent`); the host's local lookups and the remote wrappers note into a per-request record whether something was found missing for every subject or something made the 404 mean less; the Mark stage sets `absent` for a `404` of a read route when the shape is `full`, something was missing and nothing was unknown | — |
 | [Q-BAS-71](spec/bastion.md#q-bas-71--the-mark-stage-is-an-edge-package-and-learns-the-caller-from-the-authentication-stage) | The Mark stage is an edge package and learns the caller from the authentication stage | Decided by the development agent | (a) `internal/api/bastionmark` (edge) implements `Stages.Mark`; the chain's authentication stage reports the caller it accepted through a generic hook in the context (`caller.WithPrincipalNote`) | — |
@@ -20211,6 +20211,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-96630](spec/bastion.md#q-bas-96630--a-handshake-without-an-answer-counts-like-a-missed-feed-poll) | A handshake without an answer counts like a missed feed poll | Decided by the development agent on 2026-12-30 (package SRF-BASTIONHANDSHAKE503-1) | (a), judged where a handshake ends and at the end of each tick. | — |
 | [Q-BAS-106140](spec/bastion.md#q-bas-106140--a-stored-file-a-documents-route-answers-is-a-transfer-and-stays-a-document) | A stored file a document's route answers is a transfer and stays a document | Decided by the development agent on 2026-12-30 | (a), as `Quader-Bastion-Transfer: true`, interface version 40. | — |
 | [Q-BAS-106170](spec/bastion.md#q-bas-106170--a-key-taken-out-of-the-key-ring-is-a-narrowing-of-the-default-endpoint) | A key taken out of the key ring is a narrowing of the default endpoint | Decided by the development agent on 2026-12-31 | (a). | — |
+| [Q-BAS-106180](spec/bastion.md#q-bas-106180--a-membership-event-names-its-members-by-id-and-the-feed-looks-no-name-up) | A membership event names its members by ID, and the feed looks no name up | Decided by the development agent on 2026-12-31 | (a). | — |
 
 </details>
 

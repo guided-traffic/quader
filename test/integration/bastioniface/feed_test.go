@@ -241,7 +241,7 @@ func TestR_BAS_015_AnUnpublishNamesTheRepositoryAndEveryVirtualRepositoryIncludi
 // TestR_BAS_015_TheRealIdentityEventsAreMappedAndAnAddedMemberIsNamed: events written by the real services, not by the
 // test. A user or service account created and a group's own creation yield no entry; the members a group is created with are
 // added members and yield one principal entry naming them, since a member added may take the group's rule at a Bastion's place
-// (Q-BAS-553); a member removed (named in the event, the entry carries the ID) and a user disabled yield one each. The settings
+// (Q-BAS-553); a member removed (the event and the entry carry its ID) and a user disabled yield one each. The settings
 // and grants entries of a lowered level are the project service's events (work package 1e).
 func TestR_BAS_015_TheRealIdentityEventsAreMappedAndAnAddedMemberIsNamed(t *testing.T) {
 	s, _, bst := feedSite(t, siteOpts{})

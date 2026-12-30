@@ -18,6 +18,7 @@ func TestR_BAS_015_TheMappingTableOfTheFeed(t *testing.T) {
 	const (
 		tok1, tok2 = "0192f1c4-0000-7000-8000-0000000000a1", "0192f1c4-0000-7000-8000-0000000000a2"
 		u1, sa1    = "0192f1c4-0000-7000-8000-0000000000c1", "0192f1c4-0000-7000-8000-0000000000c2"
+		u2         = "0192f1c4-0000-7000-8000-0000000000c3"
 	)
 	cases := []struct {
 		name string
@@ -58,25 +59,35 @@ func TestR_BAS_015_TheMappingTableOfTheFeed(t *testing.T) {
 		},
 		{"user.groups.synced that changed no group yields none", FeedEvent{Action: audit.EventUserGroupsSynced, ResourceID: u1, Details: []byte(`{"added":[],"removed":[]}`)}, nil},
 		{
-			"group.members.changed names the removed and the added members",
+			"group.members.changed names every removed and every added member by its ID, whatever its name reads",
 			FeedEvent{
 				Action:  audit.EventGroupMembersChanged,
-				Details: []byte(`{"added":[{"member":"carol","source":"api"}],"removed":[{"member":"alice","source":"api"},{"member":"ci-bot","source":"api"},{"member":"alice","source":"scim"}]}`),
+				Details: []byte(`{"added":[{"member":"carol","memberId":"` + u2 + `","source":"api"}],"removed":[{"member":"alice","memberId":"` + u1 + `","source":"api"},{"member":"…","memberId":"` + sa1 + `","source":"api"},{"member":"alice","memberId":"` + u1 + `","source":"scim"}]}`),
 			},
-			[]rawEntry{{kind: iface.FeedPrincipal, names: []string{"alice", "ci-bot", "carol"}}},
+			[]rawEntry{{kind: iface.FeedPrincipal, principals: []string{u1, sa1, u2}}},
+		},
+		{
+			"group.members.changed with a member that has no ID drops every answer",
+			FeedEvent{Action: audit.EventGroupMembersChanged, Details: []byte(`{"added":[],"removed":[{"member":"alice","memberId":"` + u1 + `","source":"api"},{"member":"ci-bot","source":"api"}]}`)},
+			[]rawEntry{{kind: iface.FeedGrants}},
+		},
+		{
+			"group.members.changed whose list does not read drops every answer",
+			FeedEvent{Action: audit.EventGroupMembersChanged, Details: []byte(`{"added":[],"removed":"alice"}`)},
+			[]rawEntry{{kind: iface.FeedGrants}},
 		},
 		{
 			"R-BAS-096 group.members.changed that only added members names them, whose rule at a Bastion's place may change",
-			FeedEvent{Action: audit.EventGroupMembersChanged, Details: []byte(`{"added":[{"member":"carol","source":"api"}],"removed":[]}`)},
-			[]rawEntry{{kind: iface.FeedPrincipal, names: []string{"carol"}}},
+			FeedEvent{Action: audit.EventGroupMembersChanged, Details: []byte(`{"added":[{"member":"carol","memberId":"` + u2 + `","source":"api"}],"removed":[]}`)},
+			[]rawEntry{{kind: iface.FeedPrincipal, principals: []string{u2}}},
 		},
 		{
 			"R-AUTH-044 an addition to a group that marks its members external narrows the added member",
 			FeedEvent{
 				Action:  audit.EventGroupMembersChanged,
-				Details: []byte(`{"added":[{"member":"carol","source":"manual"}],"removed":[{"member":"alice","source":"manual"}],"membersExternal":true}`),
+				Details: []byte(`{"added":[{"member":"carol","memberId":"` + u2 + `","source":"manual"}],"removed":[{"member":"alice","memberId":"` + u1 + `","source":"manual"}],"membersExternal":true}`),
 			},
-			[]rawEntry{{kind: iface.FeedPrincipal, names: []string{"alice", "carol"}}},
+			[]rawEntry{{kind: iface.FeedPrincipal, principals: []string{u1, u2}}},
 		},
 		{
 			"R-AUTH-044 user.groups.synced that joined a group marking its members external narrows the user",
@@ -422,11 +433,6 @@ func TestR_BAS_015_TheEntriesOfOneEventHaveIDsOfTheirOwn(t *testing.T) {
 	got := lookups{}.entries(ev, mapEvent(ev, "default"))
 	if len(got) != 2 || got[0].ID != ev.ID || got[0].Kind != iface.FeedSettings || got[1].ID != ev.ID+":1" || got[1].Kind != iface.FeedGrants {
 		t.Errorf("entries = %+v", got)
-	}
-	// Members that no longer resolve to an ID drop every answer instead of naming nobody.
-	gone := FeedEvent{ID: "0192f2a0-0000-7000-8000-000000000002", Action: audit.EventGroupMembersChanged, Details: []byte(`{"removed":[{"member":"ghost"}]}`)}
-	if es := (lookups{ids: map[string][]string{}}).entries(gone, mapEvent(gone, "default")); len(es) != 1 || es[0].Kind != iface.FeedGrants {
-		t.Errorf("a removed member without an ID: %+v", es)
 	}
 	// A rule of a Bastion's place deleted: the handshake, then the rule entry naming it (Q-BAS-553).
 	rule := FeedEvent{ID: "0192f2a0-0000-7000-8000-000000000005", Action: audit.EventBastionConfigurationChanged, Details: []byte(`{"parts":["rules"],"rule":"r1","resolveAgain":["r1"]}`)}

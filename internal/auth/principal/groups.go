@@ -588,17 +588,17 @@ func (m *Manager) PatchMembers(ctx context.Context, c Caller, group, source stri
 	return out, DBErr("principal.PatchMembers", err)
 }
 
+// memberRefJSON is a changed membership in the details of group.members.changed and, when it was removed, in its journal entry: the
+// member's name for people, its ID for whoever acts on it, the feed of the Bastions (bastion.md R-BAS-015) and a restore's replay, so a
+// principal created later under a reused name never matches (R-AUTHZ-031 "Identity by ID").
 type memberRefJSON struct {
-	Member string `json:"member"`
-	Source string `json:"source"`
-}
-
-// journalMember is a removed membership in the journal entry: the member by ID (the name is for display), so a principal
-// created later under a reused name never matches (R-AUTHZ-031 "Identity by ID").
-type journalMember struct {
 	Member   string `json:"member"`
 	MemberID string `json:"memberId"`
 	Source   string `json:"source"`
+}
+
+func (ch memberChange) ref() memberRefJSON {
+	return memberRefJSON{Member: ch.name, MemberID: ch.id, Source: ch.source}
 }
 
 // changeMembers applies membership changes of one group, records the change in
@@ -618,7 +618,6 @@ func (m *Manager) changeMembers(ctx context.Context, tx meta.Tx, qs *q.Queries, 
 		return err
 	}
 	var added, removed []memberRefJSON
-	var removedIDs []journalMember
 	var ids []string
 	var applied []memberChange // those that changed a row
 	for _, ch := range changes {
@@ -637,7 +636,7 @@ func (m *Manager) changeMembers(ctx context.Context, tx meta.Tx, qs *q.Queries, 
 				return err
 			}
 			if len(rows) > 0 {
-				added = append(added, memberRefJSON{Member: ch.name, Source: ch.source})
+				added = append(added, ch.ref())
 				ids = append(ids, ch.id)
 				applied = append(applied, ch)
 			}
@@ -649,8 +648,7 @@ func (m *Manager) changeMembers(ctx context.Context, tx meta.Tx, qs *q.Queries, 
 		}
 		if len(rows) > 0 {
 			applied = append(applied, ch)
-			removed = append(removed, memberRefJSON{Member: ch.name, Source: ch.source})
-			removedIDs = append(removedIDs, journalMember{Member: ch.name, MemberID: ch.id, Source: ch.source})
+			removed = append(removed, ch.ref())
 			ids = append(ids, ch.id)
 		}
 	}
@@ -666,13 +664,13 @@ func (m *Manager) changeMembers(ctx context.Context, tx meta.Tx, qs *q.Queries, 
 	type entry struct {
 		Group   string          `json:"group"`
 		GroupID string          `json:"groupId"`
-		Removed []journalMember `json:"removed"`
+		Removed []memberRefJSON `json:"removed"`
 		// ExternalAdded are the users the group made external by joining it, by source: a restore to a point before does not bring
 		// the membership back and marks them themselves (Q-AUTH-27980).
 		ExternalAdded map[string][]string `json:"externalAdded,omitempty"`
 	}
 	d := map[string]any{"added": orEmpty(added), "removed": orEmpty(removed)}
-	e := entry{Group: g.name, GroupID: g.id, Removed: orEmpty(removedIDs)}
+	e := entry{Group: g.name, GroupID: g.id, Removed: orEmpty(removed)}
 	marks, err := qs.IdentityGroupMarksExternal(ctx, g.id)
 	if err != nil {
 		return err

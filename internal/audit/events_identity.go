@@ -59,7 +59,7 @@ const (
 
 // JSON Schema fragments shared by several events. Every array declares maxItems (R-OPS-014).
 const (
-	eventSchemaMemberships    = `{"type":"array","maxItems":1000,"items":{"type":"object","properties":{"group":{"type":"string"},"member":{"type":"string"},"source":{"type":"string"}}}}`
+	eventSchemaMemberships    = `{"type":"array","maxItems":1000,"items":{"type":"object","properties":{"member":{"type":"string"},"memberId":{"type":"string"},"source":{"type":"string"}},"required":["member","memberId","source"]}}`
 	eventSchemaNames          = `{"type":"array","maxItems":1000,"items":{"type":"string"}}`
 	eventSchemaScope          = `{"type":"object"}`
 	eventSchemaSettingsValues = `{"type":"object","properties":{"patDefaultTTLSeconds":{"type":["integer","null"]},"patMaxTTLSeconds":{"type":["integer","null"]},"satDefaultTTLSeconds":{"type":["integer","null"]},"satMaxTTLSeconds":{"type":["integer","null"]},"expiryNoticeSeconds":{"type":["integer","null"]}}}`

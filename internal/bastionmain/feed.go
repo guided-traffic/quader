@@ -185,8 +185,6 @@ type rawEntry struct {
 	digest string
 	// gated, with kind content, names the repositories whose signature gate is on when the feed is read (R-SIG-075, Q-SIG-94).
 	gated bool
-	// names, with kind principal, are member names that still need their IDs.
-	names []string
 	// rules, with kind rule, are the rule IDs of a Bastion's place the entry names (Q-BAS-553).
 	rules []string
 }
@@ -350,18 +348,33 @@ func mapGroupsSynced(ev FeedEvent, d *detailsDoc, _ string) []rawEntry {
 
 // mapMembersChanged: a removed member loses the group's grants; an added member may take the group's rule at a Bastion's place
 // (Q-BAS-553), which its kept answers do not name, and becomes external when the group marks its members so (R-AUTH-044). Both
-// drop what a Bastion keeps for the member, so its next request asks again.
+// drop what a Bastion keeps for the member, so its next request asks again. The event names each member by its ID beside its name; a list
+// that does not read and a member without an ID cannot be named to a Bastion: grants.
 func mapMembersChanged(_ FeedEvent, d *detailsDoc, _ string) []rawEntry {
-	members := removedMembers(d.Removed)
-	for _, m := range removedMembers(d.Added) {
-		if !slices.Contains(members, m) {
-			members = append(members, m)
+	var ids []string
+	for _, raw := range []json.RawMessage{d.Removed, d.Added} {
+		if len(raw) == 0 {
+			continue
+		}
+		var refs []struct {
+			ID string `json:"memberId"`
+		}
+		if json.Unmarshal(raw, &refs) != nil {
+			return grantsEntry()
+		}
+		for _, r := range refs {
+			if r.ID == "" {
+				return grantsEntry()
+			}
+			if !slices.Contains(ids, r.ID) {
+				ids = append(ids, r.ID)
+			}
 		}
 	}
-	if len(members) == 0 {
+	if len(ids) == 0 {
 		return nil
 	}
-	return []rawEntry{{kind: iface.FeedPrincipal, names: members}}
+	return []rawEntry{{kind: iface.FeedPrincipal, principals: ids}}
 }
 
 // mapConfigurationChanged: a registration's configuration changed (R-BAS-093), so every Bastion handshakes again and applies its own
@@ -704,23 +717,6 @@ func hasEntries(raw json.RawMessage) bool {
 	return json.Unmarshal(raw, &a) == nil && len(a) > 0
 }
 
-// removedMembers reads the member names of the removed (or added) list of group.members.changed.
-func removedMembers(raw json.RawMessage) []string {
-	var refs []struct {
-		Member string `json:"member"`
-	}
-	if json.Unmarshal(raw, &refs) != nil {
-		return nil
-	}
-	var out []string
-	for _, r := range refs {
-		if r.Member != "" && !slices.Contains(out, r.Member) {
-			out = append(out, r.Member)
-		}
-	}
-	return out
-}
-
 // Position returns the feed position of the handshake (R-BAS-010): the newest journaled event within the
 // lookback, or the database clock as a synthetic cursor when there is none. A Bastion that starts from it
 // misses nothing: the lookback re-sends the entries whose commit became visible after a later one's.
@@ -910,19 +906,17 @@ func (f *Feed) reset(ctx context.Context, qs *q.Queries, ans *iface.FeedAnswer) 
 }
 
 // lookups holds the results of the queries the mapped entries need: the virtual closure of every repository
-// named by a content entry, the repositories (with their closure) that hold the blob of a content entry, and the IDs
-// of the members named by a membership event.
+// named by a content entry, and the repositories (with their closure) that hold the blob of a content entry.
 type lookups struct {
 	closure map[string][]string
 	blobs   map[string][]string
-	ids     map[string][]string
 	// gated are the repositories whose signature gate is on, with the virtual ones above them, read once when an entry needs them.
 	gated []string
 }
 
 func (f *Feed) lookups(ctx context.Context, qs *q.Queries, mapped [][]rawEntry) (lookups, error) {
-	l := lookups{closure: map[string][]string{}, blobs: map[string][]string{}, ids: map[string][]string{}}
-	var repos, names, digests []string
+	l := lookups{closure: map[string][]string{}, blobs: map[string][]string{}}
+	var repos, digests []string
 	needGated := false
 	for _, es := range mapped {
 		for _, e := range es {
@@ -932,11 +926,6 @@ func (f *Feed) lookups(ctx context.Context, qs *q.Queries, mapped [][]rawEntry) 
 			}
 			if e.digest != "" && !slices.Contains(digests, e.digest) {
 				digests = append(digests, e.digest)
-			}
-			for _, n := range e.names {
-				if n = memberName(n); !slices.Contains(names, n) {
-					names = append(names, n)
-				}
 			}
 		}
 	}
@@ -963,15 +952,6 @@ func (f *Feed) lookups(ctx context.Context, qs *q.Queries, mapped [][]rawEntry) 
 	if needGated {
 		if err := l.gatedRepositories(ctx, qs); err != nil {
 			return l, err
-		}
-	}
-	if len(names) > 0 {
-		rows, err := qs.BastionPrincipalIDsByName(ctx, names)
-		if err != nil {
-			return l, err
-		}
-		for _, r := range rows {
-			l.ids[r.Name] = append(l.ids[r.Name], r.ID)
 		}
 	}
 	return l, nil
@@ -1018,10 +998,6 @@ func (l lookups) blobHolders(ctx context.Context, qs *q.Queries, digest string) 
 	return nil
 }
 
-// memberName is the name a member reference of a membership event has in the principal table: a service account
-// is referenced as "sa:<name>", a user by its name, which holds no colon.
-func memberName(ref string) string { return strings.TrimPrefix(ref, "sa:") }
-
 // entries builds the wire entries of one event: the first has the event's ID, the others "<ID>:1", "<ID>:2".
 func (l lookups) entries(ev FeedEvent, es []rawEntry) []iface.FeedEntry {
 	var out []iface.FeedEntry
@@ -1041,19 +1017,6 @@ func (l lookups) entries(ev FeedEvent, es []rawEntry) []iface.FeedEntry {
 			fe.Tokens = e.tokens
 		case iface.FeedPrincipal:
 			fe.Principals = e.principals
-			if len(e.names) > 0 {
-				for _, n := range e.names {
-					for _, id := range l.ids[memberName(n)] {
-						if !slices.Contains(fe.Principals, id) {
-							fe.Principals = append(fe.Principals, id)
-						}
-					}
-				}
-				if len(fe.Principals) == 0 {
-					// Members that cannot be named by ID any more: every answer is dropped instead.
-					fe.Kind = iface.FeedGrants
-				}
-			}
 		case iface.FeedContent:
 			fe.Repositories = l.closure[e.repository]
 			if e.digest != "" {

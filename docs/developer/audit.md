@@ -133,22 +133,22 @@ of 0 turns deduplication off. The table holds at most `async_buffer` open window
 ## The Bastion feed over the journal
 
 The revocation feed of the Bastion interface (R-BAS-015, [Q-BAS-29](../spec/bastion.md#q-bas-29--the-feed-reads-the-journals-events-from-the-audit-table),
-[Q-BAS-68](../spec/bastion.md#q-bas-68--the-feed-advances-over-every-event-it-consumed-is-cut-at-event-boundaries-and-resolves-member-names-when-it-is-read))
+[Q-BAS-68](../spec/bastion.md#q-bas-68--the-feed-advances-over-every-event-it-consumed-and-is-cut-at-event-boundaries))
 reads the journaled events from `audit_event` itself, not from `revocation_outbox` (which a worker ships and deletes) and adds no write path.
 It lives in [bastionmain/feed.go](../../internal/bastionmain/feed.go), over the queries of
-[bastion_feed.sql](../../internal/meta/postgres/queries/bastion_feed.sql) and [bastion_feed_names.sql](../../internal/meta/postgres/queries/bastion_feed_names.sql).
+[bastion_feed.sql](../../internal/meta/postgres/queries/bastion_feed.sql).
 
 - **The list of actions** is `feedActions()`: the subset of the registry that the table of R-BAS-015 maps. A test checks that every name is a
   registered, transactional event and that each journaled type the table names is in it. A new event type that narrows access needs a row in the table, a
   case in `mapEvent` and an entry in the list, or the Bastion keeps what it should drop.
 - **A poll** is `BastionFeedCursorState` (does the cursor's event exist, the database clock, the retention), `BastionFeedBehind` (the events within the
   lookback up to and including the cursor, at most `4 × max_page + 1`) and `BastionFeedAhead` (the events after it, `limit + 1`), all by the primary key
-  `(occurred_at, id)`; a `content` entry adds `BastionVirtualClosure` per repository and a membership event one `BastionPrincipalIDsByName`.
+  `(occurred_at, id)`; a `content` entry adds `BastionVirtualClosure` per repository.
 - **`reset`** is the cursor's event gone within the retention, a cursor in the future beyond the lookback, a cursor before the retention, or more than
   `4 × max_page` events behind it. The test deletes the cursor's row to stand for a point-in-time restore.
 - **The fields an event must carry** for its entry: `resource_id` (the token, user or service account ID), `repository` (`npm.unpublish`,
   `package.deleted`), `details.predecessor` (`token.rotated`), `details.tokenIds` (`ci.token.revoked`), `details.principal` and `details.principalId`
-  (`authz.role.unbound`), `details.removed[].member` (`group.members.changed`), `details.endpoint` (`endpoint.exposure.*`) and `details.before` and
+  (`authz.role.unbound`), `details.removed[].memberId` and `details.added[].memberId` (`group.members.changed`), `details.endpoint` (`endpoint.exposure.*`) and `details.before` and
   `details.after` of a level (`authz.project.visibility_changed`) and of the external flag (`user.external_changed`). Changing one of them in its producer changes the feed.
 
 ## Query

@@ -1122,7 +1122,7 @@ the content events below ([Q-BAS-29](#q-bas-29--the-feed-reads-the-journals-even
 | `token.revoked`, `ci.token.revoked`, `token.rotated` | `{"kind": "token", "tokens": [<token ID>]}` (for `token.rotated`, the predecessor) |
 | `file.link.revoked` (a publisher's revoke and the delete of a file, [storage.md](storage.md) R-STOR-112) | `{"kind": "token", "tokens": [<link ID>, …]}`: every link it names; the interface is unchanged (a link is a credential of its own route, which a Bastion does not serve yet) |
 | `user.disabled`, `user.deleted`, `serviceaccount.disabled`, `serviceaccount.deleted` | `{"kind": "principal", "principals": [<ID>]}` |
-| `group.members.changed`, `user.groups.synced` | `principal` with every removed and every added member: a removal narrows the member's grants, an addition may give it its group's rule at a Bastion's place, which its kept answers do not name ([Q-BAS-553](#q-bas-553--a-rule-created-or-deleted-at-a-bastions-place-and-a-joined-group-stale-the-answers-at-once)) |
+| `group.members.changed`, `user.groups.synced` | `principal` with the ID of every removed and every added member, which the event carries ([Q-BAS-106180](#q-bas-106180--a-membership-event-names-its-members-by-id-and-the-feed-looks-no-name-up)); an entry without an ID yields `grants`. A removal narrows the member's grants, an addition may give it its group's rule at a Bastion's place, which its kept answers do not name ([Q-BAS-553](#q-bas-553--a-rule-created-or-deleted-at-a-bastions-place-and-a-joined-group-stale-the-answers-at-once)) |
 | `authz.role.unbound` of a user or service account | `principal` with that principal |
 | `group.deleted`, `authz.role.unbound` of a group, `authz.policy.deleted`, `authz.policy.updated`, `authz.settings.changed`, the `ci.issuer.*` and `ci.mapping.*` disables, deletions and updates, `endpoint.exposure.deleted` and `.updated` of the default endpoint | `{"kind": "grants"}`: every permission answer of every caller; `authz.settings.changed` that changed `visibility.artifacts` yields `settings` as well; one whose changed members are levels only (`visibility.artifacts`, `visibility.wiki`) and none of them lower than before yields no `grants`: a raise opens reads and makes no kept answer wrong |
 | `settings.auth.changed` | `{"kind": "settings"}` |
@@ -1206,7 +1206,7 @@ An input of the read shape that can take a `full` away has a row in this table.
   entries of the whole lifetime of an answer (R-BAS-026,
   [Q-BAS-33](#q-bas-33--a-replica-starts-with-the-feed-history-of-an-answers-lifetime)).
 - Entries carry IDs, never names or secrets. The feed costs one indexed query per poll and replica.
-- **Cursor and cuts in detail** ([Q-BAS-68](#q-bas-68--the-feed-advances-over-every-event-it-consumed-is-cut-at-event-boundaries-and-resolves-member-names-when-it-is-read)).
+- **Cursor and cuts in detail** ([Q-BAS-68](#q-bas-68--the-feed-advances-over-every-event-it-consumed-and-is-cut-at-event-boundaries)).
   The cursor names the last audit event the read consumed, also one that yielded no entry; a page ends between events, so the two
   entries of one event are never separated; the member names of a membership event become IDs when the feed is read, and an event
   whose target cannot be read drops every answer (`grants`).
@@ -11273,20 +11273,18 @@ carries both. The development agent would revisit it if the owner wants a metric
 **Applied in the spec:** R-BAS-016; code: [downloads.go](../../internal/bastionmain/downloads.go), [events_bastion_iface.go](../../internal/audit/events_bastion_iface.go),
 [events_files.go](../../internal/audit/events_files.go) (`origin`, `bastion`, `replica`), [event.go](../../internal/audit/event.go) (`Event.At`).
 
-### Q-BAS-68 · The feed advances over every event it consumed, is cut at event boundaries and resolves member names when it is read
+### Q-BAS-68 · The feed advances over every event it consumed and is cut at event boundaries
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-BAS-150](#q-bas-150--the-handshake-reports-whether-the-main-installation-serves-anonymous-reads-at-all)**: `settings.auth.changed` yields `settings` only; a lowered project level yields `settings` and `grants` (R-BAS-015).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The cursor names the last audit event consumed, a page is cut between events, names become IDs at read time, and a target that cannot be read drops every answer (chosen) | Two queries (behind and ahead) over `audit_event`; at most one lookup of the virtual closure per repository and one of member names per page | The cursor never stalls on an event that yields no entry; an event with two entries is never split; no new write path | A read does up to two small extra queries |
+| (a) The cursor names the last audit event consumed, a page is cut between events, and a target that cannot be read drops every answer (chosen) | Two queries (behind and ahead) over `audit_event`; at most one lookup of the virtual closure per repository | The cursor never stalls on an event that yields no entry; an event with two entries is never split; no new write path | A read does a small extra query |
 | (b) The cursor names the last entry | As the specification reads | Literal | An event that yields no entry (a membership event that only added members) would be re-read forever once it is the last one |
-| (c) Store the names resolved at write time | The producers put member IDs in the journal | No lookup at read | Changes the events of the identity area for the Bastion |
 
 **Choice:** (a). The table of R-BAS-015 is `mapEvent` in [feed.go](../../internal/bastionmain/feed.go). Details the table leaves open:
 `authz.role.unbound` reads the principal reference of the event (`user:` and `sa:` give a `principal` entry with `principalId`, every other
-reference a `grants` entry); `group.members.changed` entries come from the removed members only and the names are looked up in the principal table
-(`sa:<name>` for a service account) — members that no longer resolve give `grants`; `user.groups.synced` is a `principal` entry for the
+reference a `grants` entry); `group.members.changed` carries the IDs of its members ([Q-BAS-106180](#q-bas-106180--a-membership-event-names-its-members-by-id-and-the-feed-looks-no-name-up)); `user.groups.synced` is a `principal` entry for the
 user only when groups were removed; an exposure event names the endpoint, and only the default endpoint's reaches the feed;
 `settings.auth.changed` yields `settings` and, when `anonymousAccess` went from on (or unknown) to off, `grants`; a token event whose ID cannot be
 read yields `grants`; a withdrawal event without a repository yields no entry and a warning in the log. The entries behind the cursor
@@ -11299,10 +11297,10 @@ amended by the review); the vulnerability events join with M4b.
 
 **Rationale:** each choice keeps a Bastion from keeping an answer an event may have narrowed, and from stalling. The development agent
 would revisit the count of events behind the cursor if journaled events become so frequent that the bound is reached in normal operation
-(Q-BAS-49's condition), and `grants` for an unresolvable member if the identity area records member IDs.
+(Q-BAS-49's condition).
 
 **Applied in the spec:** R-BAS-015, R-BAS-010 (the cursor of the handshake); code: [feed.go](../../internal/bastionmain/feed.go),
-[bastion_feed_names.sql](../../internal/meta/postgres/queries/bastion_feed_names.sql), [bastion_feed_api.go](../../internal/api/v1/bastion_feed_api.go).
+[bastion_feed_api.go](../../internal/api/v1/bastion_feed_api.go).
 
 ### Q-BAS-69 · The last contact is remembered per replica, bounded per registration, and its event is asynchronous
 
@@ -21335,6 +21333,28 @@ records a narrowing, which is right, since it refuses every registry token of th
 endpoint events. Code: `EndpointAccess` of [access.go](../../internal/bastionmain/access.go), `Signer.KeyIDs` of
 [token.go](../../internal/auth/registrytoken/token.go). Tests: `TestR_BAS_015_TheMappingTableOfTheFeed`,
 `TestR_BAS_012_EveryKeyOfAnEndpointIsClassified`, `TestR_ARCH_021_RegistryTokenKeyRingRotation`.
+
+### Q-BAS-106180 · A membership event names its members by ID, and the feed looks no name up
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-FEEDSCRUB-1) — selected from the options below; it stands
+until the owner objects.
+
+Context: R-BAS-015. A `principal` entry carries IDs. `group.members.changed` is written for people, who know a member by its name, and for
+the feed.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The event carries each member's ID beside its name (chosen)** | The producer has the ID at hand; the entry names exactly the members that changed, whatever became of their names since; the feed asks one query less | 50 bytes more a member in the audit log |
+| (b) The feed looks the names up when it is read | The event stays as short as people need it | A name can belong to another principal by then, or to none |
+
+**Choice:** (a). A member without an ID, or a list that does not read, yields `grants`. The journal entry of the event has carried the
+IDs for the replay after a restore from the start; both now share one form (`memberRefJSON`).
+
+**Applied in the spec:** R-BAS-015; [identity-and-authentication.md](identity-and-authentication.md), the identity events. Code:
+`mapMembersChanged` of [feed.go](../../internal/bastionmain/feed.go), `changeMembers` of
+[groups.go](../../internal/auth/principal/groups.go). Tests: `TestR_BAS_015_TheMappingTableOfTheFeed`,
+`TestR_BAS_015_AMembershipEventNamesEachMemberByID`,
+`TestR_BAS_015_TheRealIdentityEventsAreMappedAndAnAddedMemberIsNamed` (`bastioniface`).
 
 ## What this does not cover
 
