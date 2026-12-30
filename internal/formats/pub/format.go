@@ -109,9 +109,13 @@ func (f *Format) IngestOptions(*formats.Request) formats.IngestOptions {
 	return formats.IngestOptions{MediaType: mediaArchive}
 }
 
-// limits are the bounds of an untrusted input of the format (R-ARCH-028).
-func (f *Format) limits() untrusted.Limits {
-	return untrusted.DefaultLimits().Tighten(f.Descriptor().Limits)
+// limits are the bounds of an archive that is published or that a remote fetched (R-PUB-004).
+func (f *Format) limits() untrusted.Limits { return archiveLimits(f.Descriptor().Limits) }
+
+func archiveLimits(by untrusted.Limits) untrusted.Limits {
+	l := untrusted.DefaultLimits()
+	l.Entries = archive.MaxEntries
+	return l.Tighten(by)
 }
 
 // Inspect reads the identity of an archive that reached the repository by its path (R-PUB-004): the archive must read, its pubspec must

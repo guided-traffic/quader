@@ -10697,3 +10697,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 
 The kit's rule on the order of the two locks runs in the fills the kit makes anyway. No client and no end-to-end case. A further format whose
 document's fill writes onto versions adds one name to the unit check.
+
+## 610. What the entries of a pub archive add (SRF-PUBENTRIES-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/pub` | the bounds an archive is read with | under 0.01 s | none; no archive is built | none measurable |
+
+No integration and no end-to-end case. With 25 formats the same.

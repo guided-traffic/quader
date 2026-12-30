@@ -37,6 +37,9 @@ const (
 	// MaxUnpackedBytes bounds the declared sizes of the files, and so what the archive inflates to: pub.dev's bound of a package,
 	// pub_package_reader's maxUncompressedSize, which counts every byte the gzip stream inflates to (Q-PUB-50).
 	MaxUnpackedBytes = 256 << 20
+	// MaxEntries is the number of entries a publish and a remote's fill admit, pub.dev's bound of the files of a package, in place of the
+	// default of R-ARCH-028 (Q-PUB-18940). The caller sets it in the bounds it hands to Read.
+	MaxEntries = 65_536
 	// MaxTextBytes bounds what is kept of README.md, CHANGELOG.md and the license file each; a longer file is cut.
 	MaxTextBytes = 512 << 10
 )

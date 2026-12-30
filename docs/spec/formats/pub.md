@@ -249,7 +249,8 @@ flowchart LR
 
 - **The tar.gz** through `untrusted`'s reader ([tar.go](../../../internal/formats/untrusted/tar.go) `NewTarGz` [V]), at most 100 MiB
   compressed (Q-PUB-8; above, `413 payload_too_large` and nothing more is read), its files at most 256 MiB, pub.dev's bound of what a
-  package inflates to (Q-PUB-50; a header past it is refused before its content is inflated), and within the other bounds of R-ARCH-028.
+  package inflates to (Q-PUB-50; a header past it is refused before its content is inflated), and within the other bounds of R-ARCH-028,
+  but at most 65,536 entries, pub.dev's number ([Q-PUB-18940](#q-pub-18940--a-package-archive-holds-at-most-65536-entries)).
   The ratio of 100:1 holds for the archive as it is read, beyond the first 128 KiB, so one file that compresses far better behind other
   content is read; `pubspec.yaml` and what is kept of the README, the CHANGELOG and the license each hold it by themselves
   ([Q-PUB-64](#q-pub-64--the-compression-ratio-of-a-package-archive-is-the-archives-not-a-files)).
@@ -681,7 +682,7 @@ what it stored.
   | It reads, and its pubspec names another package or version | `502 upstream_package_mismatch` |
   | Every entry is within the rules; the pubspec alone is not one Quader takes: past 256 KiB, YAML the reader refuses, a name or a version pub's grammar refuses (`v0.0.1`) | stored, `pub.unread` |
   | A rule of R-PUB-004 is broken, an entry a client would write through a link of the archive included, or the archive is cut off | `502 content_refused` |
-  | A bound is crossed: 100 MiB as sent, 256 MiB unpacked, 10,000 entries, 100:1 over the whole archive (Q-PUB-64), the bytes of the names and of the link targets | `502 upstream_item_too_large` |
+  | A bound is crossed: 100 MiB as sent, 256 MiB unpacked, 65,536 entries, 100:1 over the whole archive (Q-PUB-64), the bytes of the names and of the link targets | `502 upstream_item_too_large` |
   | The reader's deadline, the memory guard, a failure of the spool | the fetch fails |
 
   A `502` stores nothing. The last two begin with Quader's refusal, name the path and say which entry and rule, and the failed download is
@@ -1881,7 +1882,7 @@ the larger bound ([architecture.md](../architecture.md) Q-ARCH-1395).
 
 | Option | For | Against |
 |---|---|---|
-| (a) The declared sizes of the files at most 256 MiB, so the inflated stream at most that and the entries' headers (chosen) | Quader inflates no more for a package than pub.dev accepts; a bomb of any shape costs at most about 277 MiB of inflation, not 2 GiB | An archive whose headers, not files, take it past 256 MiB is accepted where pub.dev refuses it |
+| (a) The declared sizes of the files at most 256 MiB, so the inflated stream at most that and the entries' headers (chosen) | Quader inflates no more for a package than pub.dev accepts; a bomb of any shape costs at most about 385 MiB of inflation (Q-PUB-18940), not 2 GiB | An archive whose headers, not files, take it past 256 MiB is accepted where pub.dev refuses it |
 | (b) R-ARCH-028's 2 GiB | Nothing to set | Eight times what any package pub.dev holds can inflate to |
 | (c) The inflated stream at most 256 MiB, counted as pub.dev counts it | pub.dev's rule to the byte | A cap of its own in the shared reader beside `StreamBytes`, for the headers of a package |
 
@@ -2321,6 +2322,24 @@ a newer advisory left the time as it was, though the answer had changed.
 **Choice:** (a). A package whose only advisory was withdrawn names no time: it has no advisory, and the client asks nothing.
 **Applied in the spec:** R-PUB-020; [ADR-929](../../decisions.md#adr-929--a-format-reads-when-an-advisory-of-a-package-was-withdrawn-and-the-internal-names-while-the-scanning-is-off).
 
+### Q-PUB-18940 · A package archive holds at most 65,536 entries
+
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it stands until the owner objects.
+Built: `MaxEntries` of [archive.go](../../../internal/formats/pub/archive/archive.go), `limits` of
+[format.go](../../../internal/formats/pub/format.go); test `TestR_PUB_004_AnArchiveHoldsAsManyEntriesAsTheRegistryAdmits`.
+
+Context: an archive was held to the 10,000 entries of R-ARCH-028. pub.dev admits 65,536 files [V-doc: `pub_package_reader`]; the largest of
+1,397 archives read holds 6,828.
+
+| Option | For | Against |
+|---|---|---|
+| (a) 65,536, the registry's number (chosen) | What the registry serves, a remote serves, and a package it takes can be published | The entries' headers may inflate to 128 MiB beside the files' 256 MiB |
+| (b) 10,000 | The shared default | A package between the two numbers could be neither published nor cached |
+| (c) PyPI's 150,000 ([Q-PYPI-380](pypi.md#q-pypi-380--a-distribution-holds-at-most-150000-entries)) | One number for two formats | No upstream serves it |
+
+**Choice:** (a). The read keeps the entries' names alone, and those, the links and the work of following them have bounds of their own
+whatever the count. **Applied in the spec:** R-PUB-004, R-PUB-016.
+
 ## What this does not cover
 
 ### H-4322 · `dart pub token add` keeps the token in a file of the user's configuration
@@ -2347,7 +2366,6 @@ none of 1,397 archives of pub.dev is refused (Q-PUB-64).
 |---|---|---|
 | 100:1 over the archive as it is read | a small package with a large file of zeros or of one repeated line among its first files | 67.6:1, `flutter_pdfview` 1.0.0+11; its PDF at about twice the size would be refused |
 | 100:1 for each text kept in memory | a README, CHANGELOG or license of one repeated line, beyond 128 KiB | none near it |
-| 10,000 entries, where pub.dev admits 65,536 files [V-doc: `pub_package_reader`] | a package of very many files | 6,828 entries |
 
 A private pub server that takes what pub.dev refuses makes a broken rule real.
 

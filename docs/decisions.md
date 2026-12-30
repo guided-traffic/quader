@@ -23446,10 +23446,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PUB
 
-68 questions on [spec/formats/pub.md](spec/formats/pub.md).
+69 questions on [spec/formats/pub.md](spec/formats/pub.md).
 
 <details>
-<summary>Q-PUB: 68 questions</summary>
+<summary>Q-PUB: 69 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23521,6 +23521,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PUB-2420](spec/formats/pub.md#q-pub-2420--the-pubspec-is-read-as-the-yaml-reader-of-the-pinned-sdk-reads-it) | The pubspec is read as the YAML reader of the pinned SDK reads it | Decided by the development agent on 2026-12-26 | (a) The revision the pinned SDK's `DEPS` names | — |
 | [Q-PUB-2421](spec/formats/pub.md#q-pub-2421--what-the-yaml-modules-scanner-reads-otherwise-is-put-right-from-the-source-or-refused) | What the YAML module's scanner reads otherwise is put right from the source, or refused | Decided by the development agent on 2026-12-26 | (a) The three wide line separators masked before the module reads and put back after; a key before a flow indicator, the blank lines of a plain scalar and a block's last line put right in the walk; the other forms refused with their line | — |
 | [Q-PUB-9490](spec/formats/pub.md#q-pub-9490--a-withdrawal-moves-the-time-of-the-advisories-that-are-left) | A withdrawal moves the time of the advisories that are left | Decided by the development agent on 2026-12-27 | (a) The later of the newest `modified` served and the last withdrawal of a record that names the package, the withdrawal's time being the later of the record's `withdrawn` and `modified` | [ADR-929](#adr-929--a-format-reads-when-an-advisory-of-a-package-was-withdrawn-and-the-internal-names-while-the-scanning-is-off) |
+| [Q-PUB-18940](spec/formats/pub.md#q-pub-18940--a-package-archive-holds-at-most-65536-entries) | A package archive holds at most 65,536 entries | Decided by the development agent on 2026-12-30 | (a) 65,536, the registry's number | — |
 
 </details>
 

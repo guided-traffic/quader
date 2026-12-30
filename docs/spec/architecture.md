@@ -8320,8 +8320,9 @@ Priority: **MVP** · Covers: quader-only
   page ([formats/npm.md](formats/npm.md) R-NPM-007, [formats/nuget.md](formats/nuget.md)
   R-NUGET-005), and runs within the same deadline. A pass that digests each entry as it streams sets its entries and inflated bytes on
   the tar reader with `PassBounds` (what it reads into memory stays bounded as above, [formats/conan.md](formats/conan.md) Q-CONAN-39;
-  conda sets the entries alone, for a walk that keeps three files of `info/`, [formats/conda.md](formats/conda.md) Q-CONDA-86, and so does
-  PyPI, which keeps the one metadata file, [formats/pypi.md](formats/pypi.md) Q-PYPI-380), and on a zip with `NewZipDeclared` ([formats/cran.md](formats/cran.md) Q-CRAN-46, Q-PYPI-380,
+  conda sets the entries alone, for a walk that keeps three files of `info/`, [formats/conda.md](formats/conda.md) Q-CONDA-86, and so do
+  PyPI, which keeps the one metadata file, [formats/pypi.md](formats/pypi.md) Q-PYPI-380, and pub, [formats/pub.md](formats/pub.md)
+  Q-PUB-18940), and on a zip with `NewZipDeclared` ([formats/cran.md](formats/cran.md) Q-CRAN-46, Q-PYPI-380,
   [formats/go.md](formats/go.md) Q-GO-24, Q-GO-350 and Q-GO-781).
 - Archive entries that two readers could resolve differently (duplicate names, link entries in
   place of a manifest, a ZIP member whose headers disagree) are rejected by
