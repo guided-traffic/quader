@@ -1,6 +1,7 @@
 package ollama
 
 import (
+	"cmp"
 	"context"
 	"net/http"
 	"strconv"
@@ -82,6 +83,11 @@ func (f *Format) remoteManifestGet(ctx context.Context, rq *formats.Request, w h
 	}
 	body, err := doc.Bytes(ctx)
 	if err != nil {
+		return err
+	}
+	if err := refuseEmbedded(ctx, rq, name, DigestText(doc.Digest), func() ([]byte, string, error) {
+		return body, cmp.Or(doc.MediaType, documentType(body)), nil
+	}); err != nil {
 		return err
 	}
 	recordTagFetch(ctx, rq, name, doc.Digest)

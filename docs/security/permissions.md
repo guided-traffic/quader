@@ -474,7 +474,8 @@ a version stay documents where they are read out of the stored file; the routes 
 pinned list there. It reads a tag's manifest, as the page shows it, and no blob; at the main installation its reads count as no
 download and start none ([Q-AUTHZ-42960](../spec/authorization.md#q-authz-42960--a-download-is-counted-for-a-caller-who-may-download-the-item));
 what a Bastion reports of such a read is [H-5267](bastion.md#h-5267--a-bastion-reports-a-read-of-metadata-alone-that-it-answers-from-a-counted-entry-as-a-download).
-Exposure rules bind the auditor as every subject (R-EP-013). A token carries the capability only when its scope
+A manifest that embeds a blob's content is refused to it as the blob is
+([Q-OCI-47190](../spec/formats/oci.md#q-oci-47190--a-manifest-that-embeds-a-blobs-content-is-refused-by-its-tag-to-who-may-not-read-the-blob)). Exposure rules bind the auditor as every subject (R-EP-013). A token carries the capability only when its scope
 lists the system item `content:metadata-read`, and its repository part narrows it like a grant (R-AUTHZ-013).
 Tests: `TestR_AUTHZ_011_AuditorReadsMetadataNeverArtifacts`, `TestR_AUTHZ_011_AuditorReadsNpmMetadata`,
 `TestR_ARCH_008_AReadDecisionIsAskedByWhatItNames`, `TestR_STOR_015_ADownloadIsCountedForACallerWhoMayDownload`; which of a format's

@@ -38,6 +38,8 @@ URL with a password in a label). This page says how that content is read, who se
   ([Q-AUTHZ-42960](../spec/authorization.md#q-authz-42960--a-download-is-counted-for-a-caller-who-may-download-the-item)); what a
   Bastion reports of such a read is
   [H-5267](bastion.md#h-5267--a-bastion-reports-a-read-of-metadata-alone-that-it-answers-from-a-counted-entry-as-a-download).
+  A manifest that embeds a blob's content is refused to it as the blob is
+  ([Q-OCI-47190](../spec/formats/oci.md#q-oci-47190--a-manifest-that-embeds-a-blobs-content-is-refused-by-its-tag-to-who-may-not-read-the-blob)).
 - **Held by the gates of a download.** A caller who may read the blob still sees no configuration while a download of it would not be
   served to that caller now: the malware gate (R-MAL-013), the vulnerability block (R-VULN-015), a remote's delivery rules (R-CUR-003)
   or the signature gate (R-SIG-061) refuses it, or a check it would wait for is still running. The question is asked of the serve point

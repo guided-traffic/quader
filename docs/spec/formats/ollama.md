@@ -161,6 +161,9 @@ Below `<root>` (relative paths, `<ref>` a tag or a digest):
 - A pull is a read by a caller who may download the model. A read of a tag's manifest by a caller who is refused its content
   (`content:metadata-read` alone) is the read of a document: at the main installation it counts no download, lists no tag and
   starts no background download ([Q-AUTHZ-42960](../authorization.md#q-authz-42960--a-download-is-counted-for-a-caller-who-may-download-the-item); kit `TestR_OLL_003_AReaderOfMetadataReadsAManifestByItsTagAndPullsNothing`).
+  A manifest that embeds a blob's content (`data`, other than `{}`) is refused to a caller who may not read that blob
+  ([oci.md](oci.md#q-oci-47190--a-manifest-that-embeds-a-blobs-content-is-refused-by-its-tag-to-who-may-not-read-the-blob) Q-OCI-47190;
+  kit `TestR_OLL_003_AManifestThatEmbedsABlobIsReadByWhoMayReadTheBlob`).
 - There is no tags list, no catalog, no referrers and no `DELETE`: Ollama sends none of them, and `registry.ollama.ai` answers none
   [V-live]. Every other path below `<root>` answers 404 `NAME_UNKNOWN`. `/v2/`, `/v2/_catalog` and `/v2/_token` on a bound host stay the
   core's (R-OCI-003, [R-EP-022](../endpoints.md#r-ep-022--the-v2-of-a-host-bound-to-a-repository-of-a-format-that-declares-it)).

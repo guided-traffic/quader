@@ -516,7 +516,9 @@ Priority: **P1** · Covers: PKG-DOCKER-017, PKG-OCI-007
   is no attachment passes on its own verified signature or on that of an index of the name that lists it, and is refused `403 DENIED` with
   the gate's text otherwise, or answered `503 UNAVAILABLE` with `Retry-After` while its signatures are being checked. Blobs are not judged.
 - A reader of metadata (`content:metadata-read` alone) reads a manifest by its tag, never by its digest, and that read is no pull
-  (Q-OCI-222; kit `TestR_OCI_009_AReaderOfMetadataReadsAManifestByItsTagAndPullsNothing`).
+  (Q-OCI-222; kit `TestR_OCI_009_AReaderOfMetadataReadsAManifestByItsTagAndPullsNothing`). A manifest that embeds a blob's content (`data`,
+  other than `{}`) is refused to a caller who may not read that blob ([Q-OCI-47190](#q-oci-47190--a-manifest-that-embeds-a-blobs-content-is-refused-by-its-tag-to-who-may-not-read-the-blob);
+  kit `TestR_OCI_009_AManifestThatEmbedsABlobIsReadByWhoMayReadTheBlob`).
 
 Acceptance criteria:
 
@@ -1090,6 +1092,7 @@ Priority: **P1** · Covers: PKG-DOCKER-022, PKG-OCI-009
   pass-through is sent ([Q-OCI-128](#q-oci-128--a-remote-that-cannot-ask-its-upstream-answers-with-what-it-stores)).
 - Referrers of a remote are passed through to the upstream's referrers API as a volatile query, cached for the metadata period, limited to
   1,000 descriptors as the local class's page is and filtered for the caller (Q-OCI-123);
+  a descriptor is listed without content it embeds (`data`), which the client fetches by the digest (Q-OCI-47190);
   an upstream 404 is answered 404, so that the client falls back to the tag schema through the same remote (Q-OCI-15), and so is an answer that
   cannot be had (offline, circuit open, a caller who may not fill, or an upstream that was asked and failed, [Q-OCI-204](#q-oci-204--the-referrers-of-a-remote-whose-upstream-was-asked-and-failed-are-404)): an empty index would say that nothing refers to the digest (Q-OCI-128). The
   manifests a client then fetches by digest are cached like every manifest. Quader writes no receipt referrer in a remote and appends
@@ -7500,6 +7503,41 @@ R-REPO-019 and R-REPO-023. Code: `ruleFor` and `pinFor` of [ruling.go](../../../
 `TestR_REPO_018_ANestedPinRuleOnEitherNameDecidesTheDockerHubMember`, `TestR_CUR_002_AClaimOnEitherNameKeepsBothWordsFromDockerHub`,
 `TestR_CUR_002_AnExcludePatternOfADockerHubRemoteKeepsBothWords`, `TestR_REPO_048_AClaimOnEitherNameCountsForTheShadowingChecks`,
 `TestR_REPO_023_TheRefusedNamesAreWhatTheRemoteRefuses`.
+
+### Q-OCI-47190 · A manifest that embeds a blob's content is refused by its tag to who may not read the blob
+
+Status: **Decided by the development agent on 2026-12-30** (package SRF-TAGMANIFESTREAD-1) — selected from the options below; it stands until
+the owner objects.
+
+Context: a descriptor may carry the bytes its digest names (`data` of the image specification). The manifest of a tag is a document, which
+`content:metadata-read` alone reads; a config, a layer and a manifest by its digest are artifacts, which it does not.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The tag's `GET` answers such a manifest as the `GET` of the embedded target, for a caller who may not read that target (chosen)** | The content has one decision, wherever it lies; everyone who may pull is served as before and nothing is parsed for them | That caller does not read the document of such an image by its tag |
+| (b) The registry refuses a manifest with `data` | Nothing to decide at the read | The image specification allows it, and artifacts without a config use it |
+| (c) `data` is taken out of the answer | The caller reads the rest | The bytes no longer have the digest the client verifies |
+
+**Choice:** (a).
+
+| Case | Answer to a caller who may not read the embedded target |
+|---|---|
+| `GET` of the tag, `data` other than `{}` in the config, a layer, an index entry or the subject | the refusal of the target's `GET` |
+| `data` of `{}` alone (the specification's empty descriptor) | served |
+| `HEAD` of the tag | served: it carries no bytes |
+
+The question whether a caller may read the manifest by its digest comes first, in memory; only where it is refused is the body read. A
+virtual repository asks it in the member that serves. An Ollama manifest has the same rule ([ollama.md](ollama.md) R-OLL-003); the
+member is found there whatever the case of its letters.
+
+A remote's referrers list is made by Quader and has no digest to keep, so its descriptors are listed without `data` for every caller; a
+client fetches the manifest by its digest (R-OCI-024). A local repository's list carries none.
+
+**Applied in the spec:** R-OCI-009, R-OCI-024, [ollama.md](ollama.md) R-OLL-003. Code: `refuseEmbedded` and `withoutContent` of
+[embedded.go](../../../internal/formats/oci/embedded.go), `Manifest.Embedded` of [manifest.go](../../../internal/formats/oci/manifest/manifest.go),
+`refuseEmbedded` of [handlers_manifest.go](../../../internal/formats/ollama/handlers_manifest.go). Tests:
+`TestR_OCI_009_AManifestThatEmbedsABlobIsReadByWhoMayReadTheBlob`, `TestR_OCI_024_AReferrerIsListedWithoutItsContent`,
+`TestR_OLL_003_AManifestThatEmbedsABlobIsReadByWhoMayReadTheBlob`.
 
 ### H-5166 · A chart's dependency on a chart of the other kind of repository is not under Used by
 

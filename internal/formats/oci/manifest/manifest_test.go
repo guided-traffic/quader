@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -205,6 +206,36 @@ func TestParseValidDocuments(t *testing.T) {
 		}
 		if m.EffectiveArtifactType() != "application/vnd.example+json" {
 			t.Fatalf("artifact type = %q", m.EffectiveArtifactType())
+		}
+	})
+	t.Run("what the document carries the content of", func(t *testing.T) {
+		const mt = "application/vnd.oci.image.layer.v1.tar"
+		desc := func(mediaType, content, data string) string {
+			return fmt.Sprintf(`{"mediaType":%q,"digest":%q,"size":%d%s}`, mediaType, dg(content), len(content), data)
+		}
+		x, y, empty := `,"data":"eA=="`, `,"data":"eQ=="`, `,"data":"e30="`
+		for _, c := range []struct {
+			doc, mediaType string
+			want           []Reference
+		}{
+			{
+				`{"schemaVersion":2,"config":` + desc(mt, "{}", empty) + `,"layers":[` + desc(mt, "z", "") + `,` + desc(mt, "x", x) + `],"subject":` + desc(tImage, "y", y) + `}`,
+				tImage,
+				[]Reference{{Digest: dg("x"), Kind: KindBlob, Size: 1}, {Digest: dg("y"), Kind: KindManifest, Size: 1}},
+			},
+			{
+				`{"schemaVersion":2,"manifests":[` + desc(tImage, "x", x) + `,` + desc(mt, "y", y) + `]}`,
+				MediaTypeImageIndex,
+				[]Reference{{Digest: dg("x"), Kind: KindManifest, Size: 1}, {Digest: dg("y"), Kind: KindBlob, Size: 1}},
+			},
+		} {
+			m, err := parse(t, c.doc, c.mediaType)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := m.Embedded(); !slices.Equal(got, c.want) {
+				t.Errorf("%s: %+v, want %+v", c.mediaType, got, c.want)
+			}
 		}
 	})
 	t.Run("unknown fields are accepted and ignored", func(t *testing.T) {

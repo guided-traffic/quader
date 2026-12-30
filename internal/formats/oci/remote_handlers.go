@@ -224,6 +224,11 @@ func (f *Format) remoteManifestGet(ctx context.Context, rq *formats.Request, w h
 	if err != nil {
 		return err
 	}
+	if err := f.refuseEmbedded(ctx, rq, name, "sha256:"+hex.EncodeToString(doc.Digest[:]), func() ([]byte, string, error) {
+		return body, cmp.Or(doc.MediaType, fetchedMediaType(body)), nil
+	}); err != nil {
+		return err
+	}
 	// The download is counted before the answer's status line, so that the host's note of it travels with the answer (a Bastion
 	// reports the hits of what the main installation counted, R-BAS-059); the bytes are in memory, and a 200 follows.
 	recordTagFetch(ctx, rq, name, doc.Digest)
@@ -680,7 +685,8 @@ func (f *Format) remoteReferrerList(ctx context.Context, rq *formats.Request, cl
 }
 
 // readableReferrers keeps the descriptors of the upstream's answer that name a manifest the caller may read, and that match the
-// artifactType filter: an upstream that ignores the filter is filtered here, so the answer is what OCI-Filters-Applied says.
+// artifactType filter: an upstream that ignores the filter is filtered here, so the answer is what OCI-Filters-Applied says. A descriptor is
+// listed without the content it carries (withoutContent).
 func (f *Format) readableReferrers(ctx context.Context, rq *formats.Request, name, artifactType string, in []json.RawMessage) ([]json.RawMessage, error) {
 	type desc struct {
 		Digest       string `json:"digest"`
@@ -694,6 +700,10 @@ func (f *Format) readableReferrers(ctx context.Context, rq *formats.Request, nam
 			continue
 		}
 		if artifactType != "" && d.ArtifactType != artifactType {
+			continue
+		}
+		raw, err := withoutContent(raw)
+		if err != nil {
 			continue
 		}
 		keep = append(keep, raw)

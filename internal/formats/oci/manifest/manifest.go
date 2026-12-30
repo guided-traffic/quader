@@ -117,6 +117,9 @@ type Descriptor struct {
 	// Path is the file path the descriptor's annotations name (R-OCI-049): org.cncf.model.filepath, org.cnai.model.filepath, else
 	// org.opencontainers.image.title; "" for none. Untrusted text, never a file-system path.
 	Path string
+	// Embeds says that the document carries the content itself (data), other than the empty object `{}` of the image specification's empty
+	// descriptor.
+	Embeds bool
 }
 
 // pathAnnotations are the annotations that name a layer's file, in the order they are read (formats/oci.md R-OCI-049, Q-OCI-302).
@@ -229,6 +232,30 @@ func (m *Manifest) References() []Reference {
 			add(d, KindBlob)
 		}
 	}
+	return out
+}
+
+// Embedded lists what the document carries the content of ([Descriptor.Embeds]), the subject included, in the order of the document. The
+// subject is a manifest.
+func (m *Manifest) Embedded() []Reference {
+	var out []Reference
+	add := func(d *Descriptor, kind Kind) {
+		if d != nil && d.Embeds {
+			out = append(out, Reference{Digest: d.Digest, Kind: kind, Size: d.Size})
+		}
+	}
+	add(m.Config, KindBlob)
+	for i := range m.Layers {
+		add(&m.Layers[i], KindBlob)
+	}
+	for i := range m.Manifests {
+		kind := KindBlob
+		if IsManifestType(m.Manifests[i].MediaType) {
+			kind = KindManifest
+		}
+		add(&m.Manifests[i], kind)
+	}
+	add(m.Subject, KindManifest)
 	return out
 }
 
@@ -660,6 +687,7 @@ func (p *parser) descriptor(n node, where string, platform bool) (Descriptor, er
 		if err := checkData(v, d, where); err != nil {
 			return Descriptor{}, err
 		}
+		d.Embeds = v.s != emptyObject
 	}
 	if v, ok := n.obj["artifactType"]; ok {
 		if v.kind != kindString || !ValidMediaType(v.s) {
@@ -674,6 +702,9 @@ func (p *parser) descriptor(n node, where string, platform bool) (Descriptor, er
 	}
 	return d, nil
 }
+
+// emptyObject is `{}` as the data of a descriptor holds it.
+const emptyObject = "e30="
 
 // checkData verifies the embedded content of a descriptor (the image specification's `data` field): standard base64 of exactly the
 // bytes the descriptor's size and digest name. A client that trusts the embedded bytes would otherwise read content the digest does not

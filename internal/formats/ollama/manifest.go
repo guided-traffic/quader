@@ -51,6 +51,8 @@ type Descriptor struct {
 	Digest    string
 	Sum       [32]byte
 	Size      int64
+	// Embeds says that the document carries content beside the digest (embeds).
+	Embeds bool
 }
 
 // Child is one entry of a list: a model the client fetches as a blob of the name (Q-OLL-8).
@@ -60,6 +62,8 @@ type Child struct {
 	Sum       [32]byte
 	Runner    string
 	Format    string
+	// Embeds says that the document carries content beside the digest (embeds).
+	Embeds bool
 }
 
 // Manifest is what the reader read of a model or a list.
@@ -116,6 +120,27 @@ func (m *Manifest) Blobs() []Descriptor {
 			seen[l.Sum] = true
 			out = append(out, l)
 		}
+	}
+	return out
+}
+
+// Embedded are the digests of what the document carries content of, the config first. Each is a blob: Ollama fetches a list's children as
+// blobs too (Q-OLL-8).
+func (m *Manifest) Embedded() []string {
+	var out []string
+	add := func(digest string, embeds bool) {
+		if embeds {
+			out = append(out, digest)
+		}
+	}
+	if m.Config != nil {
+		add(m.Config.Digest, m.Config.Embeds)
+	}
+	for i := range m.Layers {
+		add(m.Layers[i].Digest, m.Layers[i].Embeds)
+	}
+	for i := range m.Children {
+		add(m.Children[i].Digest, m.Children[i].Embeds)
 	}
 	return out
 }
@@ -263,6 +288,7 @@ func (m *Manifest) readList(obj fields) error {
 			}
 			*f.dst = v
 		}
+		c.Embeds = o.embeds()
 		m.Children = append(m.Children, c)
 	}
 	if n := len(named.list); n > maxListModels {
@@ -283,7 +309,19 @@ func descriptorOf(n node, what string) (Descriptor, error) {
 	if d.Size, err = o.integer("size", true); err != nil {
 		return Descriptor{}, err
 	}
+	d.Embeds = o.embeds()
 	return d, nil
+}
+
+// embeds reports whether a descriptor has a data member, as the image specification names embedded content, that is not the empty object
+// `{}`, whatever the case of its letters.
+func (o fields) embeds() bool {
+	for k, v := range o {
+		if strings.EqualFold(k, "data") && (v.kind != kindString || v.s != "e30=") {
+			return true
+		}
+	}
+	return false
 }
 
 func typeAndDigest(o fields, what string) (mt, digest string, sum [32]byte, err error) {

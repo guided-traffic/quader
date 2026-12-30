@@ -182,7 +182,16 @@ func (f *Format) handleManifestGet(ctx context.Context, rq *formats.Request, w h
 	if err := refuseBlockedImage(ctx, rq, name, [32]byte(it.Digests.SHA256)); err != nil {
 		return err
 	}
-	vw := validatorWriter{ResponseWriter: w, digest: digestOf(it.Digests.SHA256)}
+	dgst := digestOf(it.Digests.SHA256)
+	if path != ManifestPath(name, dgst) {
+		if err := f.refuseEmbedded(ctx, rq, name, dgst, func() ([]byte, string, error) {
+			body, err := readItem(ctx, rq, it)
+			return body, it.MediaType, err
+		}); err != nil {
+			return err
+		}
+	}
+	vw := validatorWriter{ResponseWriter: w, digest: dgst}
 	return rq.Host.Items().Serve(ctx, storedValidators(rq), vw, it, formats.ServeStored)
 }
 

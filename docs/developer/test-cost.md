@@ -10506,6 +10506,17 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Unit, `internal/formathost` | four route kinds, served or recorded by the format, by a caller with read and one who reads metadata alone; a probe's populate | under 0.01 s | an item of a few bytes in memory | none measurable |
-| Kit, `internal/formats/oci` and `internal/formats/ollama` | `GET` and `HEAD` of a tag's manifest by a reader of metadata, local and remote, and the manifest by digest | under 0.01 s each | manifests of under 1 KiB | under 0.2 s |
+| Kit, `internal/formats/oci` and `internal/formats/ollama` | `GET` and `HEAD` of a tag's manifest by a reader of metadata, local, remote and virtual, and the manifest by digest | under 0.01 s each | manifests of under 1 KiB | under 0.2 s |
 
 No integration case, no client and no end-to-end case. The host decides the count once for every format, so a further format adds nothing.
+
+## 594. What a manifest that embeds a blob's content adds (SRF-TAGMANIFESTREAD-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/oci/manifest` | what a manifest and an index carry the content of | under 0.01 s | two documents of under 1 KiB | none measurable |
+| Kit, `internal/formats/oci` and `internal/formats/ollama` | `GET` and `HEAD` of a tag whose manifest embeds a config, a layer or `{}`, local, remote and virtual, by a caller with read and one who reads metadata alone; a remote's referrer that carries content | under 0.01 s each | manifests of under 1 KiB | under 0.2 s |
+
+No integration case, no client and no end-to-end case. Only a format whose documents can embed a file's content needs such a case.

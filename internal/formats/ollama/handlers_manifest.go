@@ -94,6 +94,64 @@ func serveStoredAt(ctx context.Context, rq *formats.Request, w http.ResponseWrit
 	return rq.Host.Items().Serve(ctx, storedValidators(rq), vw, it, formats.ServeStored)
 }
 
+// serveTag serves the manifest a tag names in the request's repository, unless it embeds content the caller may not read (refuseEmbedded).
+func serveTag(ctx context.Context, rq *formats.Request, w http.ResponseWriter, name, tag string) error {
+	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), formats.Path{Path: TagPath(name, tag)})
+	if err != nil {
+		return err
+	}
+	if !found || it.Folder || len(it.Digests.SHA256) != 32 {
+		return errManifestUnknown()
+	}
+	digest := digestOf(it.Digests.SHA256)
+	if err := refuseEmbedded(ctx, rq, name, digest, func() ([]byte, string, error) {
+		body, err := readItem(ctx, rq, it)
+		return body, it.MediaType, err
+	}); err != nil {
+		return err
+	}
+	return rq.Host.Items().Serve(ctx, storedValidators(rq), validatorWriter{ResponseWriter: w, digest: digest}, it, formats.ServeStored)
+}
+
+// refuseEmbedded decides the GET of a tag whose manifest may carry the content of a blob it names for a caller who may not read the manifest
+// by its digest, as one who reads metadata alone may not (R-OLL-003, formats/oci.md Q-OCI-47190): the refusal is the one the GET of the
+// first embedded blob answers. read gives the manifest's bytes and type, and nothing is read for any other caller or for a HEAD. A manifest
+// that cannot be read here is refused as its digest is.
+func refuseEmbedded(ctx context.Context, rq *formats.Request, name, digest string, read func() ([]byte, string, error)) error {
+	if rq.Method != http.MethodGet {
+		return nil
+	}
+	byDigest := ManifestPath(name, digest)
+	file := *rq
+	file.Route = &formats.Route{Name: rq.Route.Name, Method: rq.Route.Method, Kind: formats.Download}
+	may, err := rq.Host.PathsAllowed(ctx, &file, formats.ActionRead, []string{byDigest})
+	if err != nil || len(may) == 1 && may[0] {
+		return err
+	}
+	body, mediaType, err := read()
+	if err != nil {
+		return err
+	}
+	release, err := chargeParse(ctx, body)
+	if err != nil {
+		return err
+	}
+	defer release()
+	paths := []string{byDigest}
+	if m, err := Parse(body, mediaType); err == nil {
+		paths = paths[:0]
+		for _, d := range m.Embedded() {
+			paths = append(paths, BlobPath(name, d))
+		}
+	}
+	for _, p := range paths {
+		if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: name, Path: p, Actions: []formats.Action{formats.ActionRead}}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // handleManifestGet is GET and HEAD of a manifest by tag or by digest (R-OLL-003): the stored bytes with their type, whatever Accept
 // says, so that the digest Ollama computes of the body is the stored one. A tag or a digest outside the grammar names no manifest. A
 // remote repository answers from its upstream (remote_handlers.go), a virtual one from its members (virtual.go).
@@ -121,6 +179,9 @@ func (f *Format) handleManifestGet(ctx context.Context, rq *formats.Request, w h
 	target := formats.Target{Package: name, Version: version, Path: path, Actions: []formats.Action{formats.ActionRead}}
 	if err := rq.Host.Authorize(ctx, rq, target); err != nil {
 		return err
+	}
+	if version != "" {
+		return serveTag(ctx, rq, w, name, version)
 	}
 	return serveStored(ctx, rq, w, path, "", errManifestUnknown)
 }

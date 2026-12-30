@@ -39,6 +39,7 @@ names what is missing.
 | [errors.go](../../internal/formats/oci/errors.go) | `WriteError`: the distribution specification's error list `{"errors":[{"code":…}]}` for every row of R-OCI-008; a conflict is `409 DENIED` |
 | [handlers_manifest.go](../../internal/formats/oci/handlers_manifest.go) | The pull of a manifest and the push by tag or by digest: the order of the checks, the tag decision (`commitTag`), the reference check (`checkReferences`), the validator translation |
 | [handlers_blob.go](../../internal/formats/oci/handlers_blob.go) | The pull of a blob of a name (local class) |
+| [embedded.go](../../internal/formats/oci/embedded.go) | Content a document embeds (`data`): the decision at the `GET` of a tag, and a remote's referrers without it (Q-OCI-47190) |
 | [remote.go](../../internal/formats/oci/remote.go) | The remote adapter: `UpstreamRequest` (namespace prefix, `Accept`), `UpstreamQuery`, `AcceptResponse`, `PrepareFill`, `OnFill`, `InspectFill`, `BeforeArtifact`, `SharedSource`, `Rewrite`; see [the remote class](#the-remote-class-r-oci-021-to-r-oci-025) |
 | [remote_auth.go](../../internal/formats/oci/remote_auth.go), [remote_revalidate.go](../../internal/formats/oci/remote_revalidate.go) | The `Authenticator` (challenge parser, scope from the request, token document) and the `Revalidator` (the `HEAD` and its digest) |
 | [remote_handlers.go](../../internal/formats/oci/remote_handlers.go) | What a client sees of a remote repository: manifests, blobs, the tags list window, referrers; the `library/` mapping |
@@ -210,7 +211,9 @@ virtual classes are the sections below. The security view is [oci-manifests.md](
 
 **Pull** ([handlers_manifest.go](../../internal/formats/oci/handlers_manifest.go) `handleManifestGet`, [handlers_blob.go](../../internal/formats/oci/handlers_blob.go)).
 The tag or digest is validated, the read is decided for the name (and the tag), the item is looked up and served by the core
-(`Items().Serve`: serve check, conditionals, ranges, verifying reader, statistics). The response is the stored bytes whatever `Accept` says.
+(`Items().Serve`: serve check, conditionals, ranges, verifying reader, statistics). The `GET` of a tag first asks `refuseEmbedded`
+([embedded.go](../../internal/formats/oci/embedded.go), Q-OCI-47190), which reads the body only for a caller who may not read the manifest by its
+digest. The response is the stored bytes whatever `Accept` says.
 `validatorWriter` sets `Docker-Content-Digest` and the `ETag` `"sha256:<hex>"` on a status line that carries the item, and
 `storedValidators` turns the request's `If-None-Match`, `If-Match` and `If-Range` into the hex form the item store compares (Q-OCI-62).
 A blob is `application/octet-stream` and is found only under the name that holds its item.
