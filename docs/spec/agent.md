@@ -223,7 +223,7 @@ area `agent`); [agent-trail.spec.ts](../../web/src/app/core/agent-trail.spec.ts)
   | `Opened since the previous question:` a line per view | `trail`, its last 10 | |
 
   Every text is cut at 120 characters and loses angle brackets and line breaks; the block is cut at 4 KiB at a line's end, with a line
-  that says so. A view is cut, never refused. The view grants nothing: it is the browser's report, the server reads nothing for it, and
+  that says so. A view is cut, never refused; one of more than 16,384 values is left out. The view grants nothing: it is the browser's report, the server reads nothing for it, and
   every read still goes through the caller's rights (R-AGENT-006).
 - A UI session takes a turn, and a caller without a credential where the setting lets visitors in; a request with a token is refused
   `403 session_required`. CSRF is checked as on every unsafe method of `/api/v1` (R-API-006)
@@ -260,7 +260,7 @@ Built (package AG-7): `Runner` and its one `dispatch` in [loop.go](../../interna
 [internal/agent/tools](../../internal/agent/tools/tools.go) (R-AGENT-010). Tests: the unit tests of `internal/agent` against the stub of
 [test/agentstub](../../test/agentstub/stub.go), `TestR_AGENT_003_*` of `internal/agent` (a read tool then text, `form_fill`, an unknown
 tool, eleven tool calls, `reasoning_content`, the cut at 32 KiB, a failing endpoint, an endpoint that sends too much in a turn, in one
-event or in text and tool calls, 34 tool calls in one message, the history a turn hands the browser).
+event or in text and tool calls, 34 tool calls in one message, the history a turn hands the browser, more than 1 MiB of results).
 
 - The loop runs on `github.com/openai/openai-go/v4` with the endpoint's base URL
   ([Q-AGENT-10](#q-agent-10--the-chat-client-is-openai-go-v4-and-the-loop-is-written-in-quader)): it streams the completion, assembles
@@ -280,8 +280,12 @@ event or in text and tool calls, 34 tool calls in one message, the history a tur
   and tool calls that a turn keeps of the model's messages ([Q-AGENT-75](#q-agent-75--one-event-of-the-model-endpoint-is-bounded-in-bytes-and-values-what-a-turn-keeps-of-its-messages-in-bytes)).
   Past a bound the turn ends with `error` `agent_model_failed`, whose detail names the bound, and the test's stage fails with the same
   words. Of one message at most 32 tool calls are run; each further one, a UI action too, is answered to the model with a tool error. A
-  message that names a 1025th ends the turn. The messages of `done` hold the calls that were run and their answers, no others, so the
-  next turn takes what this one wrote ([Q-AGENT-8850](#q-agent-8850--the-browsers-history-holds-the-tool-calls-a-turn-ran)).
+  message that names a 1025th ends the turn. The messages of `done` hold these 32 calls at most, with their answers, so the next turn
+  takes what this one wrote ([Q-AGENT-8850](#q-agent-8850--the-browsers-history-holds-the-tool-calls-a-turn-ran)).
+- A turn keeps at most 1 MiB of its tools' results. The last one before the bound is cut to what is left; each further tool is not run and
+  answered to the model with a tool error that asks it to answer with what it has. A UI action has no result and still ends the turn. A
+  text of more than 16,384 values is not decoded: a read tool's answer gives the sentence that asks for less, a call's arguments a tool
+  error ([Q-AGENT-8860](#q-agent-8860--a-turn-keeps-1-mib-of-its-tools-results-and-decodes-no-text-of-more-than-16384-values)).
 - An error of the endpoint is shown as its status, whatever its body; an error it streams as its type and its code
   ([Q-AGENT-76](#q-agent-76--an-error-of-the-model-endpoint-reaches-a-user-as-its-status-or-its-type-and-code)).
 
@@ -297,6 +301,9 @@ Acceptance criteria:
   message of 34 tool calls runs 32, and the model's next call holds 34 results.
 - The history with the messages of `done` and the browser's answers of the actions passes the next turn's check, also after a message of
   more calls than a turn runs, with a call without an id or with one without a name.
+- A turn that asks for 96 reads of 30,000 bytes keeps exactly 1 MiB of results: 35 reads run, the last is cut, and 61 calls are answered as
+  not run. After 32 results of 32 KiB a UI action still ends the turn.
+- An answer of the API with 20,000 small values gives the sentence that asks for less; one with 10,000 is filtered as before.
 
 ### R-AGENT-004 · The agent reads and prepares; the user's click saves
 Priority: **P1** · Covers: quader-only
@@ -857,8 +864,10 @@ address `TestR_AGENT_020_TheDocsSearchCA*` of `internal/app` and `internal/confi
   ([Q-AGENT-18](#q-agent-18--the-installations-agent-is-an-mcp-client-of-docs-search)).
 - The address is the chart's own pod when `docsSearch.enabled` sets it (configuration `agent.docs_search_url`, which then leads:
   `409 managed_by_config`), else `docsSearchUrl` of the setting (the central endpoint, for example), else none: the agent then has no
-  docs tools. Nothing leaves an installation by default. One answer of either is read up to 1 MiB; a larger one is a tool error that names
-  the bound and nothing of the answer ([Q-AGENT-73](#q-agent-73--what-the-model-endpoint-and-the-docs-search-send-is-bounded-in-bytes-a-messages-tool-calls-in-number)).
+  docs tools. Nothing leaves an installation by default. One answer of either is read up to 1 MiB and 16,384 values; a larger one is a tool
+  error that names the bound and nothing of the answer
+  ([Q-AGENT-73](#q-agent-73--what-the-model-endpoint-and-the-docs-search-send-is-bounded-in-bytes-a-messages-tool-calls-in-number),
+  [Q-AGENT-8860](#q-agent-8860--a-turn-keeps-1-mib-of-its-tools-results-and-decodes-no-text-of-more-than-16384-values)).
   Either address is `https`, or `http` to a loopback address
   ([Q-AGENT-29](#q-agent-29--the-docs-searchs-address-follows-the-endpoints-rule)).
 - The connection is a client of the outbound factory with the purpose `docs_search`, the address policy on.
@@ -2236,10 +2245,51 @@ ended with an action handed the browser every call the model had named, so each 
 | (c) The turn ends with an error | Nothing odd is stored | A turn that could do its work fails |
 
 **Choice:** (a). The model of the same turn still gets an answer for every call, and a call among the 32 that is answered as not run
-is held with that answer. A call without a name is left out as well, since it could not run, and a call without an id gets one of
-Quader's before it is answered: an action's answer from the browser has to name it.
+([Q-AGENT-8860](#q-agent-8860--a-turn-keeps-1-mib-of-its-tools-results-and-decodes-no-text-of-more-than-16384-values)) is held with
+that answer. A call without a name is left out as well, since it could not run, and a call without an id gets one of Quader's before
+it is answered: an action's answer from the browser has to name it.
 
 **Applied in the spec:** R-AGENT-003.
+
+### Q-AGENT-8860 · A turn keeps 1 MiB of its tools' results and decodes no text of more than 16,384 values
+
+Status: **Decided by the development agent on 2026-12-30** — it stands until the owner objects. Built: `answer` and `keep` of
+[loop.go](../../internal/agent/loop.go), `ValueCounter` of [values.go](../../internal/agent/tools/values.go), used by `eventBody`,
+`boundedAnswer`, `Registry.Answer`, `Registry.Arguments` and `Runner.Run`. Tests: `TestR_AGENT_003_ATurnKeepsAtMost1MiBOfToolResults`,
+`TestR_AGENT_003_AViewOfTooManyValuesIsLeftOut`, `TestR_AGENT_003_ATextOfTooManyValuesIsNotDecoded`,
+`TestR_AGENT_020_ADocsAnswerOfTooManyValuesIsNotDecoded`.
+
+Context: [Q-AGENT-75](#q-agent-75--one-event-of-the-model-endpoint-is-bounded-in-bytes-and-values-what-a-turn-keeps-of-its-messages-in-bytes)
+bounds what the model endpoint sends. What Quader's own tools and the docs search add was bounded for each call only, and in bytes only.
+
+*What bounds the turn's results*
+
+| Option | For | Against |
+|---|---|---|
+| (a) 1 MiB for the turn's results together (chosen) | Bounds what adds up, by the number a conversation may carry anyway; a turn still reads 32 full results or hundreds of small ones; the model is told and answers | A turn that gathers more ends its reading early |
+| (b) Fewer tools of one message | No new number | Takes parallel reads from honest turns, and several messages still add up |
+| (c) Fewer calls of the model | No new number | Ends honest turns of several steps |
+| (d) Charge what a turn keeps to the replica's memory guard | Would close H-5047 for the tools | Needs measured factors; a package of its own once the bounds are in |
+
+*What bounds a text that is decoded*
+
+| Option | For | Against |
+|---|---|---|
+| (a) The values of one event, 16,384, counted over the whole text before it is decoded (chosen) | One number for whatever a turn decodes whole; an answer of the API with more values is longer than the 32 KiB the model reads, and the sentence that asks for less helps it more than a cut JSON; an honest answer of the docs search has under two hundred | One pass over the text first |
+| (b) Fewer bytes for an answer of the docs search | One number changes | A page is 64 KiB, sent twice, and the bytes do not bound what is decoded |
+| (c) Leave it | No code | Most of what a turn took beside the endpoint's part |
+
+**Choice:** (a) and (a), constants without a setting. An error's text counts as a result; the lines Quader adds, that a result was
+cut or a tool not run, do not. A docs answer is counted across its empty lines, which end an event of the model's stream but may
+stand between the values of one JSON text. The arguments of a call and the browser's view are decoded whole too, so they have the
+same bound; a view past it is left out, and the turn then decodes it neither for its block nor for `ui_state`, as a view is never
+refused ([Q-AGENT-59](#q-agent-59--the-views-opened-since-the-previous-turn-the-last-10-cut-and-never-refused)). The bound is of
+what a turn decodes after its request was read: the request's body, with the history and the view in it, is read under the API's
+rules for a body (R-API-003) within its 1 MiB.
+**Rationale:** the bound that was missing is the turn's, and the count of values is the one that holds what decoding takes. No turn is
+charged to the memory guard: [H-5047](../security/agent.md#h-5047--what-a-turn-holds-in-memory-is-bounded-and-not-charged-to-the-replicas-memory-guard) stays.
+
+**Applied in the spec:** R-AGENT-002, R-AGENT-003, R-AGENT-020.
 
 ## What this does not cover
 

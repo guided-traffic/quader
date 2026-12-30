@@ -163,6 +163,8 @@ Both are trusted with content, not with a replica's memory: an event, an error's
 when they are decoded. Past a bound Quader stops reading
 ([Q-AGENT-73](../spec/agent.md#q-agent-73--what-the-model-endpoint-and-the-docs-search-send-is-bounded-in-bytes-a-messages-tool-calls-in-number),
 [Q-AGENT-75](../spec/agent.md#q-agent-75--one-event-of-the-model-endpoint-is-bounded-in-bytes-and-values-what-a-turn-keeps-of-its-messages-in-bytes)).
+What a turn's own tools read has bounds of the same kind
+([Q-AGENT-8860](../spec/agent.md#q-agent-8860--a-turn-keeps-1-mib-of-its-tools-results-and-decodes-no-text-of-more-than-16384-values)).
 
 | Bound | Value | Past it |
 |---|---|---|
@@ -173,7 +175,10 @@ when they are decoded. Past a bound Quader stops reading
 | The models list of the endpoint test, read entry by entry | 8 MiB | **Models** says so, and the tool call decides |
 | Tool calls run of one message | 32 | each further call is answered to the model with a tool error |
 | Tool calls one message may name | 1,024 | the turn ends with `agent_model_failed` |
-| Bytes of one answer of the docs search, at the configured address and at the administrator's | 1 MiB | a tool error without the answer's text |
+| One answer of the docs search, at the configured address and at the administrator's, before it is decoded | 1 MiB and 16,384 values | a tool error without the answer's text |
+| One answer of a read tool, before it is decoded | 1 MiB and 16,384 values | the model reads that it is to ask for less |
+| Values of a tool call's arguments; of the view the browser sends | 16,384 | a tool error; the turn is taken without the view |
+| Tools' results a turn keeps, all together | 1 MiB | the result is cut to what is left, and each further tool is answered to the model as not run |
 
 An error the endpoint streams reaches the user and the log as its type and code only, as its message may repeat the conversation; the
 administrator who tests the endpoint reads the message, cut at 1 KiB and without the key

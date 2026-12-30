@@ -174,6 +174,9 @@ func (r *Registry) Arguments(name, raw string) (map[string]any, error) {
 	if strings.TrimSpace(raw) == "" {
 		raw = "{}"
 	}
+	if TooManyValues(raw) {
+		return nil, fmt.Errorf("the arguments hold more than %d values", MaxValues)
+	}
 	v, err := jsonschema.UnmarshalJSON(strings.NewReader(raw))
 	if err != nil {
 		return nil, fmt.Errorf("the arguments are not JSON: %w", err)
@@ -414,7 +417,7 @@ func (r *Registry) Request(name string, args map[string]any) (string, error) {
 
 // Answer is what the model reads of a Read tool's answer: the status and the body, where an operation of the document answered,
 // without its secret members (R-AGENT-005). An answer that cannot be read whole as JSON is not passed on: it may have been cut
-// before a secret member was seen.
+// before a secret member was seen. One of more than MaxValues values is not decoded and answered the same way.
 func (r *Registry) Answer(name string, args map[string]any, status int, body []byte) string {
 	head := fmt.Sprintf("HTTP %d\n", status)
 	t, ok := r.Lookup(name)
@@ -430,11 +433,15 @@ func (r *Registry) Answer(name string, args map[string]any, status int, body []b
 	if o == nil {
 		return "Error: no read operation is named " + id
 	}
+	const unread = "The answer could not be read whole as JSON: it is too large or cut. Ask for less: a smaller limit, a narrower query."
+	if TooManyValues(body) {
+		return head + unread
+	}
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.UseNumber()
 	var v any
 	if err := dec.Decode(&v); err != nil || dec.More() {
-		return head + "The answer could not be read whole as JSON: it is too large or cut. Ask for less: a smaller limit, a narrower query."
+		return head + unread
 	}
 	return head + marshal(idx.filterAnswer(o, v))
 }

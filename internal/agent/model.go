@@ -18,6 +18,7 @@ import (
 	"github.com/openai/openai-go/v4/option"
 	"github.com/openai/openai-go/v4/packages/ssestream"
 
+	"github.com/guided-traffic/quader/internal/agent/tools"
 	"github.com/guided-traffic/quader/internal/observability"
 )
 
@@ -39,13 +40,13 @@ const MaxModelBytes = 64 << 20
 type bounds struct {
 	total  int64 // bytes of one turn, or of one endpoint test
 	event  int64 // bytes of one event of a stream
-	values int   // values of one event: the commas and opening brackets outside strings
+	values int   // values of one event, as tools.ValueCounter counts them
 	kept   int64 // bytes of text and tool calls kept of the model's messages in one turn
 	list   int64 // bytes of a models list
 }
 
 func modelBounds() bounds {
-	return bounds{total: MaxModelBytes, event: 2 << 20, values: 16 << 10, kept: 2 << 20, list: 8 << 20}
+	return bounds{total: MaxModelBytes, event: 2 << 20, values: tools.MaxValues, kept: 2 << 20, list: 8 << 20}
 }
 
 // maxErrorBody is how much of an error answer is read. Only its status is used; the endpoint test shows the start of what was read.
@@ -70,11 +71,14 @@ func (e *tooLargeError) Error() string {
 	return "it sent more than " + sizeText(e.max) + e.of + " in " + e.in + ", and Quader stopped reading"
 }
 
-// tooManyError is an event past the bound of its values.
-type tooManyError struct{ max int }
+// tooManyError is the read of a text past the bound of its values.
+type tooManyError struct {
+	max int
+	of  string // what holds them: "one event"
+}
 
 func (e *tooManyError) Error() string {
-	return "it sent one event of more than " + grouped(e.max) + " values, and Quader stopped reading"
+	return "it sent " + e.of + " of more than " + grouped(e.max) + " values, and Quader stopped reading"
 }
 
 // pastBound reports whether err is a bound of Quader's.
@@ -164,21 +168,17 @@ func (b *countedBody) Read(p []byte) (int, error) {
 
 // eventBody fails the read of a stream at the byte that takes one event past a bound, so that the event's end never reaches the library
 // and nothing of the event is decoded. An event is what stands between two empty lines, however many lines it has. The values are
-// counted beside the bytes because the bytes alone do not bound what an event takes when it is decoded: they are the commas and opening
-// brackets outside strings. A line end closes every string, as JSON has none inside one, so a quote in a comment or another field hides
-// nothing.
+// counted beside the bytes because the bytes alone do not bound what an event takes when it is decoded.
 type eventBody struct {
 	io.ReadCloser
 	maxBytes  int64
 	maxValues int
 
-	bytes   int64
-	values  int
-	line    int  // bytes of the line so far
-	cr      bool // the line so far is one carriage return
-	str     bool
-	escaped bool
-	err     error
+	bytes  int64
+	values tools.ValueCounter
+	line   int  // bytes of the line so far
+	cr     bool // the line so far is one carriage return
+	err    error
 }
 
 func (b *eventBody) Read(p []byte) (int, error) {
@@ -196,39 +196,26 @@ func (b *eventBody) Read(p []byte) (int, error) {
 
 // take counts one byte; its error is the bound the byte crosses.
 func (b *eventBody) take(c byte) error {
+	b.values.Take(c)
 	if c == '\n' {
 		empty := b.line == 0 || (b.line == 1 && b.cr)
-		b.line, b.cr, b.str, b.escaped = 0, false, false, false
+		b.line, b.cr = 0, false
 		if empty {
-			b.bytes, b.values = 0, 0
+			b.bytes, b.values = 0, tools.ValueCounter{}
 			return nil
 		}
 	} else {
 		b.cr = b.line == 0 && c == '\r'
 		b.line++
-		b.scan(c)
 	}
 	b.bytes++
 	switch {
 	case b.bytes > b.maxBytes:
 		return &tooLargeError{max: b.maxBytes, in: "one event"}
-	case b.values > b.maxValues:
-		return &tooManyError{max: b.maxValues}
+	case b.values.N > b.maxValues:
+		return &tooManyError{max: b.maxValues, of: "one event"}
 	}
 	return nil
-}
-
-func (b *eventBody) scan(c byte) {
-	switch {
-	case b.escaped:
-		b.escaped = false
-	case b.str:
-		b.escaped, b.str = c == '\\', c != '"'
-	case c == '"':
-		b.str = true
-	case c == ',' || c == '{' || c == '[':
-		b.values++
-	}
 }
 
 // maxNamedCalls bounds the tool calls one message of the model may name; a message past it ends the turn (Q-AGENT-73). The bytes alone

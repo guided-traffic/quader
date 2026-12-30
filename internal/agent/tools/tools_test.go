@@ -319,3 +319,27 @@ func TestR_AGENT_003_TheRegistryRefusesAToolItCannotOffer(t *testing.T) {
 		t.Errorf("a document that cannot be read: %s", got)
 	}
 }
+
+// TestR_AGENT_003_ATextOfTooManyValuesIsNotDecoded: a read's answer and a call's arguments are counted before they are decoded; what
+// stands inside a string is no value.
+func TestR_AGENT_003_ATextOfTooManyValuesIsNotDecoded(t *testing.T) {
+	r := fixture(t)
+	list := func(n int) string { return strings.TrimSuffix(strings.Repeat("1,", n), ",") }
+	read := map[string]any{"operation": "listProjects"}
+	const refusal = "HTTP 200\nThe answer could not be read whole as JSON: it is too large or cut. Ask for less: a smaller limit, a narrower query."
+	for name, tc := range map[string]struct {
+		body string
+		ok   bool
+	}{
+		"10,000 values":                           {`{"items":[` + list(10_000) + `]}`, true},
+		"text of commas and brackets":             {`{"items":["` + strings.Repeat(`,[{\"`, 10_000) + `"]}`, true},
+		"20,000 values":                           {`{"items":[` + list(20_000) + `]}`, false},
+		"20,000 values, an empty line in between": {`{"items":[` + list(10_000) + ",\n\n" + list(10_000) + `]}`, false},
+	} {
+		got := r.Answer("api_read", read, 200, []byte(tc.body))
+		if tc.ok != (got == "HTTP 200\n"+tc.body) || !tc.ok && got != refusal {
+			t.Errorf("%s: %.200s", name, got)
+		}
+	}
+	refused(t, r, "api_read", `{"operation":"listProjects","params":{"q":[`+list(20_000)+`]}}`, "the arguments hold more than 16384 values")
+}

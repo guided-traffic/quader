@@ -492,6 +492,102 @@ func TestR_AGENT_003_AMessageRunsAtMost32ToolCalls(t *testing.T) {
 	}
 }
 
+// TestR_AGENT_003_ATurnKeepsAtMost1MiBOfToolResults: the results a turn keeps are bounded for the turn, not only each for itself. A tool
+// past the bound is not run and answered with a line that says so, the last result before it is cut to what is left, Quader's own lines do
+// not count, and a UI action, which has no result, still ends the turn.
+func TestR_AGENT_003_ATurnKeepsAtMost1MiBOfToolResults(t *testing.T) {
+	const spent = "Error: not run: this turn's tool results reached 1 MiB; answer with what you have, or ask the user to narrow the question."
+	reads := func(n int) (r agentstub.Reply) {
+		for i := range n {
+			r.Calls = append(r.Calls, agentstub.Call{ID: "c" + strconv.Itoa(i), Name: "api_read", Arguments: `{"operation":"listProjects"}`})
+		}
+		return r
+	}
+	navigate := agentstub.Call{ID: "a", Name: "ui_navigate", Arguments: `{"route":"/projects"}`}
+	kept := func(t *testing.T, body []byte) (results []string, spents int) {
+		t.Helper()
+		var b struct {
+			Messages []Message `json:"messages"`
+		}
+		if err := json.Unmarshal(body, &b); err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range b.Messages {
+			switch {
+			case m.Role == "tool" && m.Content == spent:
+				spents++
+			case m.Role == "tool":
+				results = append(results, m.Content)
+			}
+		}
+		return results, spents
+	}
+	// An answer of 30,000 bytes as the model reads it, so the 35th read passes 1 MiB by 1,424 bytes.
+	small := `{"key":"` + strings.Repeat("x", 30_000-len("HTTP 200\n")-len(`{"key":""}`)) + `"}`
+
+	t.Run("reads past the bound are not run", func(t *testing.T) {
+		h := newHarness(t)
+		h.stub.Script(reads(MaxToolCalls), reads(MaxToolCalls), reads(MaxToolCalls), agentstub.Reply{Text: "ok"})
+		rd := &reader{status: 200, body: small}
+		s := h.turn(rd)
+		results, spents := kept(t, h.stub.Bodies()[3])
+		size := 0
+		for _, res := range results {
+			text, _, _ := strings.Cut(res, "\n[Quader cut this result at ")
+			size += len(text)
+		}
+		if size != 1<<20 || len(rd.paths) != 35 || len(results) != 35 || spents != 3*MaxToolCalls-35 {
+			t.Errorf("%d reads ran, %d results of %d bytes are kept, %d calls were not run", len(rd.paths), len(results), size, spents)
+		}
+		if last := results[len(results)-1]; !strings.HasSuffix(last, "\n[Quader cut this result at 28576 of its 30000 bytes.]") {
+			t.Errorf("the last result ends in %q", last[max(0, len(last)-80):])
+		}
+		if s.last("done") == "" || !strings.HasSuffix(s.last("tool"), `"outcome":"error"}`) {
+			t.Errorf("done %q, the last tool event %s", s.last("done"), s.last("tool"))
+		}
+	})
+	t.Run("32 results of 32 KiB fit, and an action after them runs", func(t *testing.T) {
+		h := newHarness(t)
+		more := reads(1)
+		more.Calls = append(more.Calls, navigate, agentstub.Call{ID: "b", Name: "ui_navigate", Arguments: `{"route":"/nowhere"}`})
+		h.stub.Script(reads(MaxToolCalls), more)
+		rd := &reader{status: 200, body: `{"key":"` + strings.Repeat("x", MaxToolResult) + `"}`}
+		s := h.turn(rd)
+		if results, spents := kept(t, h.stub.Bodies()[1]); len(rd.paths) != MaxToolCalls || len(results) != MaxToolCalls || spents != 0 {
+			t.Errorf("%d reads ran, %d results, %d not run", len(rd.paths), len(results), spents)
+		}
+		var d Done
+		if err := json.Unmarshal([]byte(s.last("done")), &d); err != nil || d.Awaiting != "actions" || len(d.Messages) != 3 || d.Messages[1].Content != spent || d.Messages[2].Content != spent {
+			t.Errorf("%v, action %s, done %.300s", err, s.last("action"), s.last("done"))
+		}
+	})
+	t.Run("errors a tool names count, whatever their length", func(t *testing.T) {
+		h := newHarness(t)
+		h.stub.Script(agentstub.Reply{Calls: []agentstub.Call{{ID: "u", Name: strings.Repeat("n", 2*MaxToolResult), Arguments: `{}`}}}, agentstub.Reply{Text: "ok"})
+		h.turn(&reader{})
+		if results, _ := kept(t, h.stub.Bodies()[1]); len(results) != 1 || len(results[0]) > MaxToolResult+100 {
+			t.Errorf("an unknown tool's answer has %d bytes", len(results[0]))
+		}
+	})
+}
+
+// TestR_AGENT_003_AViewOfTooManyValuesIsLeftOut: the turn is taken without it, as without a view.
+func TestR_AGENT_003_AViewOfTooManyValuesIsLeftOut(t *testing.T) {
+	for n, want := range map[int]bool{tools.MaxValues / 2: true, tools.MaxValues: false} {
+		h := newHarness(t)
+		h.stub.Script(agentstub.Reply{Calls: []agentstub.Call{{ID: "v", Name: "ui_state", Arguments: `{}`}}}, agentstub.Reply{Text: "ok"})
+		view := `{"title":"Projects","route":"/projects","more":[` + strings.TrimSuffix(strings.Repeat("1,", n), ",") + `]}`
+		s := &sink{}
+		h.runner.Run(context.Background(), h.conn, Turn{
+			Principal: "p1", Messages: []Message{{Role: "user", Content: "q"}}, View: json.RawMessage(view), Reader: &reader{},
+		}, s)
+		first, second := string(h.stub.Bodies()[0]), string(h.stub.Bodies()[1])
+		if s.last("done") == "" || strings.Contains(first, `Page: \"Projects\"`) != want || strings.Contains(second, `\"title\":\"Projects\"`) != want {
+			t.Errorf("a view of %d values: done %q, the model read it: %v", n, s.last("done"), !want)
+		}
+	}
+}
+
 // TestR_AGENT_003_ATurnHandsTheBrowserAHistoryTheNextTurnTakes: a turn that ends with an action hands the browser the calls that were run
 // and their answers, so the history the browser sends next, with its own answer of the action, passes the next turn's check: for a message
 // with more calls than a turn runs, for a call without an id and for one without a name.

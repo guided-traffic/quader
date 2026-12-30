@@ -30,6 +30,9 @@ const (
 	MaxBody = 1 << 20
 	// MaxToolResult is the bound of a tool's result as the model reads it.
 	MaxToolResult = 32 << 10
+	// MaxTurnResults bounds the tools' results a turn keeps, all together (Q-AGENT-8860): as much as a conversation may carry (MaxBody),
+	// 32 results of MaxToolResult. A tool past it is not run.
+	MaxTurnResults = 1 << 20
 	// MaxReadAnswer is the bound of a read tool's answer as the server keeps it: enough that the registry reads it whole and takes
 	// its secret members out before it is cut to MaxToolResult (R-AGENT-005).
 	MaxReadAnswer = 1 << 20
@@ -210,6 +213,7 @@ type turnState struct {
 	sent      atomic.Int64 // bytes of the calls, for an endpoint that reports no usage
 	got       received     // bytes of the answers: the same, and the turn's bound of them
 	kept      kept         // bytes kept of the model's messages, every call's together
+	results   int          // bytes kept of the tools' results, against MaxTurnResults
 	prompt    int64
 	complete  int64
 	estimated bool
@@ -224,6 +228,9 @@ func (r *Runner) Run(ctx context.Context, c Connection, t Turn, sink Sink) {
 	defer release()
 	ctx, cancel := context.WithTimeout(ctx, TurnTimeout)
 	defer cancel()
+	if tools.TooManyValues(t.View) {
+		t.View = nil // a view is cut, never refused (Q-AGENT-59); the turn reads nothing of this one, neither for its block nor for ui_state
+	}
 	st := &turnState{c: c, t: t, reg: r.o.Tools, day: Day(r.o.Now()), sink: sink, release: release}
 	st.got.max, st.got.in = r.bounds.total, "one turn"
 	st.kept.max, st.kept.in = r.bounds.kept, "one turn"
@@ -275,13 +282,7 @@ func (r *Runner) loop(ctx context.Context, st *turnState) (string, error) {
 		reply := []Message{assistantOf(msg)}
 		var actions []Action
 		for i, tc := range msg.ToolCalls {
-			var res string
-			var act *Action
-			if i < MaxToolCalls {
-				res, act = r.dispatch(ctx, st, tc)
-			} else {
-				res = r.notRun(st, tc)
-			}
+			res, act := r.answer(ctx, st, i, tc)
 			if act != nil {
 				actions = append(actions, *act)
 				continue
@@ -433,7 +434,37 @@ func (r *Runner) callError(ctx context.Context, err error) error {
 	return modelFailed(0, why)
 }
 
-// dispatch is the one point every tool call passes (R-AGENT-003): it looks the tool up, checks its arguments against the schema and
+// answer is what the model reads of the call i of its message, or the call's UI action. A call past MaxToolCalls, and one past
+// MaxTurnResults that is no UI action, which has no result, is not run.
+func (r *Runner) answer(ctx context.Context, st *turnState, i int, tc openai.ChatCompletionMessageToolCallUnion) (string, *Action) {
+	if i >= MaxToolCalls {
+		return r.notRun(st, tc, "at most "+strconv.Itoa(MaxToolCalls)+" tool calls of one message are run; call the tool again in your next message."), nil
+	}
+	if tool, _ := st.reg.Lookup(tc.Function.Name); st.results >= MaxTurnResults && tool.Kind != tools.Action {
+		return r.notRun(st, tc, resultsSpent), nil
+	}
+	res, act := r.dispatch(ctx, st, tc)
+	if act != nil {
+		return "", act
+	}
+	return st.keep(res), nil
+}
+
+// resultsSpent is why a tool is not run once the turn holds MaxTurnResults.
+const resultsSpent = "this turn's tool results reached 1 MiB; answer with what you have, or ask the user to narrow the question."
+
+// keep counts a tool's result, an error's text too, and cuts it to MaxToolResult and to what is left of the turn's. The lines Quader adds,
+// that a result was cut or a tool not run, are not counted. An error of a UI action has nothing left to stand in once the bound is reached.
+func (st *turnState) keep(res string) string {
+	left := min(MaxToolResult, MaxTurnResults-st.results)
+	if left <= 0 {
+		return "Error: not run: " + resultsSpent
+	}
+	st.results += min(len(res), left)
+	return cut(res, left)
+}
+
+// dispatch is the one point every tool call that is run passes (R-AGENT-003): it looks the tool up, checks its arguments against the schema and
 // runs it. A server tool's result is the text the model reads; a UI action is returned for the browser. A tool the registry does not
 // hold, or arguments its schema refuses, are a tool error for the model, and the turn goes on.
 func (r *Runner) dispatch(ctx context.Context, st *turnState, tc openai.ChatCompletionMessageToolCallUnion) (string, *Action) {
@@ -446,7 +477,7 @@ func (r *Runner) dispatch(ctx context.Context, st *turnState, tc openai.ChatComp
 	args, err := st.reg.Arguments(name, tc.Function.Arguments)
 	if err != nil {
 		r.toolEvent(st, name, name, "error")
-		return cut("Error: "+err.Error(), MaxToolResult), nil
+		return "Error: " + err.Error(), nil
 	}
 	switch tool.Kind {
 	case tools.Action:
@@ -454,19 +485,19 @@ func (r *Runner) dispatch(ctx context.Context, st *turnState, tc openai.ChatComp
 		return "", &Action{ID: tc.ID, Tool: name, Arguments: args}
 	case tools.View:
 		r.toolEvent(st, name, name, "ok")
-		return cut(st.reg.State(st.t.View), MaxToolResult), nil
+		return st.reg.State(st.t.View), nil
 	case tools.Catalog:
 		text := st.reg.Catalog(args)
 		r.toolEvent(st, name, name, outcomeOf(text))
-		return cut(text, MaxToolResult), nil
+		return text, nil
 	case tools.Docs:
 		text, err := r.o.Docs.Call(ctx, st.c.DocsSearchURL, name, args)
 		if err != nil {
 			r.toolEvent(st, name, name, "error")
-			return cut("Error: "+err.Error(), MaxToolResult), nil
+			return "Error: " + err.Error(), nil
 		}
 		r.toolEvent(st, name, name, "ok")
-		return cut(text, MaxToolResult), nil
+		return text, nil
 	}
 	path, err := st.reg.Request(name, args)
 	if err != nil {
@@ -479,17 +510,17 @@ func (r *Runner) dispatch(ctx context.Context, st *turnState, tc openai.ChatComp
 		outcome = "error"
 	}
 	r.toolEvent(st, name, name, outcome)
-	return cut(st.reg.Answer(name, args, status, body), MaxToolResult), nil
+	return st.reg.Answer(name, args, status, body), nil
 }
 
-// notRun answers a tool call past MaxToolCalls: the protocol wants an answer for every call of a message.
-func (r *Runner) notRun(st *turnState, tc openai.ChatCompletionMessageToolCallUnion) string {
+// notRun answers a tool call that is not run, and says why: the protocol wants an answer for every call of a message.
+func (r *Runner) notRun(st *turnState, tc openai.ChatCompletionMessageToolCallUnion, why string) string {
 	name, label := tc.Function.Name, tc.Function.Name
 	if _, ok := st.reg.Lookup(name); !ok {
 		label = "unknown"
 	}
 	r.toolEvent(st, label, name, "error")
-	return "Error: not run: at most " + strconv.Itoa(MaxToolCalls) + " tool calls of one message are run; call the tool again in your next message."
+	return "Error: not run: " + why
 }
 
 // outcomeOf is the outcome of a server tool's text: an error where the registry refused.

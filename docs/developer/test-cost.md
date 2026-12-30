@@ -9777,3 +9777,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/agent` | `TestR_AGENT_003_ATurnHandsTheBrowserAHistoryTheNextTurnTakes`: three scripted turns against the stub of a model endpoint | 0.02 s | a few kilobytes | none measurable |
 
 No integration case, no client and no end-to-end case. With 25 formats the same.
+
+## 531. What the bounds of a turn's tool results and decoded texts add (SRF-AGENTHELD-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/agent` | `TestR_AGENT_003_ATurnKeepsAtMost1MiBOfToolResults`: three scripted turns; `TestR_AGENT_003_AViewOfTooManyValuesIsLeftOut`: two; `TestR_AGENT_020_ADocsAnswerOfTooManyValuesIsNotDecoded`: seven answers of a docs search in process | 0.09 s together | up to 1 MiB of generated text | none measurable |
+| Unit, `internal/agent/tools` | `TestR_AGENT_003_ATextOfTooManyValuesIsNotDecoded`: four answers and one call's arguments | 0.01 s | 60 KB of generated text | none measurable |
+
+No integration case, no client and no end-to-end case. With 25 formats the same.

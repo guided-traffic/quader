@@ -145,13 +145,13 @@ func identified(calls []openai.ChatCompletionMessageToolCallUnion) {
 	}
 }
 
-// inHistory reports whether the call i of a model's message is one the history holds, with its answer: a call the turn ran. One past
-// MaxToolCalls was not run and one without a name could not be, and CheckHistory takes neither (Q-AGENT-8850).
+// inHistory reports whether the call i of a model's message is one the history holds, with its answer: one of the first MaxToolCalls that
+// has a name. CheckHistory takes no other (Q-AGENT-8850).
 func inHistory(i int, c openai.ChatCompletionMessageToolCallUnion) bool {
 	return i < MaxToolCalls && c.Function.Name != ""
 }
 
-// assistantOf is the history's form of the model's message: its text and the tool calls the turn ran.
+// assistantOf is the history's form of the model's message: its text and the tool calls inHistory names.
 func assistantOf(m openai.ChatCompletionMessage) Message {
 	out := Message{Role: "assistant", Content: m.Content}
 	for i, c := range m.ToolCalls {

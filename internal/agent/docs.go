@@ -9,6 +9,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/guided-traffic/quader/internal/agent/tools"
 	"github.com/guided-traffic/quader/internal/buildinfo"
 )
 
@@ -19,7 +20,7 @@ type Docs interface {
 }
 
 // MaxDocsAnswer bounds one answer of the docs search (R-AGENT-020, Q-AGENT-73). Its largest page is 64 KiB of text, which the answer
-// carries twice.
+// carries twice. Its values are bounded too (tools.MaxValues, Q-AGENT-8860): ten hits of seven members are under two hundred.
 const MaxDocsAnswer = 1 << 20
 
 // MCPDocs is the MCP client of docs-search over streamable HTTP (Q-AGENT-18), on the outbound clients of the purpose docs_search: one
@@ -44,12 +45,12 @@ func (d MCPDocs) ClientFor(endpoint string) *http.Client {
 	return d.Client
 }
 
-// boundedAnswers is a client's transport that fails the read of an answer past max bytes, each answer on its own. large is set once one
-// passed it: the MCP library keeps only the words of a read's error.
+// boundedAnswers is a client's transport that fails the read of an answer past max bytes or tools.MaxValues values, each answer on its own.
+// past is set once one passed a bound: the MCP library keeps only the words of a read's error.
 type boundedAnswers struct {
-	next  http.RoundTripper
-	max   int64
-	large atomic.Pointer[tooLargeError]
+	next http.RoundTripper
+	max  int64
+	past atomic.Pointer[string]
 }
 
 func (t *boundedAnswers) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -60,24 +61,46 @@ func (t *boundedAnswers) RoundTrip(r *http.Request) (*http.Response, error) {
 	return resp, err
 }
 
+// boundedAnswer counts the values of the whole answer, an event stream's too: an empty line, which ends an event of the model's stream,
+// may stand between the values of one JSON text. The read stops at the value that passes the bound, so nothing past it
+// reaches the library.
 type boundedAnswer struct {
 	countedBody
-	t *boundedAnswers
+	t      *boundedAnswers
+	values tools.ValueCounter
 }
 
 func (b *boundedAnswer) Read(p []byte) (int, error) {
+	if b.values.N > tools.MaxValues {
+		return 0, b.many()
+	}
 	n, err := b.countedBody.Read(p)
-	var large *tooLargeError
-	if errors.As(err, &large) {
-		b.t.large.Store(large)
+	for i, c := range p[:n] {
+		if b.values.Take(c); b.values.N > tools.MaxValues {
+			return i, b.many()
+		}
+	}
+	if pastBound(err) {
+		b.t.stopped(err)
 	}
 	return n, err
 }
 
+func (b *boundedAnswer) many() error {
+	err := &tooManyError{max: tools.MaxValues, of: "one answer"}
+	b.t.stopped(err)
+	return err
+}
+
+func (t *boundedAnswers) stopped(err error) {
+	what := err.Error()
+	t.past.Store(&what)
+}
+
 // failed is the error of a call the model reads: what, or the bound an answer passed.
 func (t *boundedAnswers) failed(what string) error {
-	if large := t.large.Load(); large != nil {
-		return errors.New("the manual's search failed: " + large.Error())
+	if past := t.past.Load(); past != nil {
+		return errors.New("the manual's search failed: " + *past)
 	}
 	return errors.New(what)
 }
