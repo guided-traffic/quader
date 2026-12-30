@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The report of the scan of the images the chart runs and Quader does not build (job upstream-image-scan of release.yml,
-# Q-ARCH-596, H-1003, H-1109):
+# The report of the scan of the images the chart runs and Quader does not build, the base of the docs search's database among them
+# (job upstream-image-scan of release.yml, Q-ARCH-596, H-1003, H-1109):
 #
 #   upstream-image-report.sh <label> <image> <trivy json report> [<label> <image> <report>]...
 #

@@ -365,6 +365,19 @@ image-docs-search: ## Build the docs search's image (IMAGE_DOCS_SEARCH, VERSION,
 		-f Containerfile -t $(IMAGE_DOCS_SEARCH) .
 	-docker image prune --force --filter dangling=true --filter label=$(IMAGE_BUILD_LABEL)
 
+.PHONY: image-docs-search-program
+image-docs-search-program: ## Build the docs search's image without its model as the release's gate scans it (IMAGE_DOCS_SEARCH, VERSION, IMAGE_ARCH) with the Containerfile's target docs-search-program: nothing is downloaded but the bases and the Go modules
+	docker buildx build --load --platform linux/$(IMAGE_ARCH) --target docs-search-program \
+		--build-arg NODE_BUILD_IMAGE=$(NODE_BUILD_IMAGE) \
+		--build-arg GO_BUILD_IMAGE=$(GO_BUILD_IMAGE) \
+		--build-arg RUNTIME_BASE_IMAGE=$(RUNTIME_BASE_IMAGE) \
+		--build-arg VERSION=$(VERSION) \
+		--build-arg COMMIT=$(COMMIT) \
+		--build-arg DATE=$(DATE) \
+		--label $(IMAGE_BUILD_LABEL) \
+		-f Containerfile -t $(IMAGE_DOCS_SEARCH) .
+	-docker image prune --force --filter dangling=true --filter label=$(IMAGE_BUILD_LABEL)
+
 .PHONY: docs-search-check
 docs-search-check: ## The nightly's check of the index build on this machine's platform (the job docs-search-index of the nightly, R-AGENT-016): the Containerfile's target docs-search-eval builds the index as docs-search-index does, checks the model's card and fails when the product's ranking of the measurement's questions falls below the hit@5 floors (Q-AGENT-26); nothing is kept but the build cache
 	docker buildx build --platform linux/$(IMAGE_ARCH) --target docs-search-eval --progress=plain --output type=cacheonly \

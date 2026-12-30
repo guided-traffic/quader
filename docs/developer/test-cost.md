@@ -9897,3 +9897,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/tools/ciworkflows` | `TestR_HA_033_EveryBuilderNamesThePinnedBuildKit` | 0.05 s | none | none measurable |
 
 With 25 formats nothing grows.
+
+## 541. What the scan of every published image adds (SRF-DOCSIMAGESCAN-1, 2026-12-30)
+
+The unit tests are measured on the development machine (`darwin/arm64`) [V]; the job's share is an estimate [I].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/tools/ciworkflows` | `TestEveryPublishedImageIsScannedBeforeTheRelease`, `TestTheDocsSearchImageAddsDataAloneToTheScannedOne` | 0.03 s | none | none measurable |
+| Job `container-scan` | two image builds of one Go binary each, four scans | about 2 to 4 min | the images' layers | that job alone |
+| Job `upstream-image-scan` | one scan | about 20 s and the pull | the base image | that job alone |
+
+With 25 formats nothing grows.

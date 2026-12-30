@@ -23,8 +23,9 @@
 #                         checked against their SHA-256
 #   docs-search-build     quader-docs-search for TARGETOS/TARGETARCH, GOEXPERIMENT=simd and the tag NODOWNLOAD (no hugot downloader)
 #   docs-search-indexer   quader-docs-search for the build platform without commit and date, and the model's SPDX document
-#   docs-search           the image guidedtraffic/quader-docs-search (--target docs-search): the distroless base, the binary, the model
-#                         and its SPDX document, which the SBOM generator reads into the image's SBOM
+#   docs-search-program   the distroless base and the binary: what the job container-scan scans before a release
+#   docs-search           the image guidedtraffic/quader-docs-search (--target docs-search): docs-search-program, the model and its SPDX
+#                         document, which the SBOM generator reads into the image's SBOM
 #   docs-search-index     the index build, once per build on the build platform: PostgreSQL with pgvector (DOCS_SEARCH_POSTGRES_IMAGE),
 #                         `quader-docs-search index` over the manual the binary embeds, the data directory frozen and read-only
 #   docs-search-evaluator hack/docs-search-eval for the build platform
@@ -217,14 +218,17 @@ RUN GOEXPERIMENT=simd CGO_ENABLED=0 go run -trimpath -buildvcs=false -tags NODOW
 
 # The docs search (R-AGENT-017): the binary and the model's files, 8443 with TLS, 8081 the probes; `serve` by default. model.spdx.json
 # names the model (repository, revision, licence, the files' SHA-256); the SBOM generator's syft reads it into the image's SBOM.
-FROM ${RUNTIME_BASE_IMAGE} AS docs-search
+FROM ${RUNTIME_BASE_IMAGE} AS docs-search-program
 COPY --from=docs-search-build /out/quader-docs-search /usr/local/bin/quader-docs-search
-COPY --from=docs-search-model /model /usr/share/quader-docs-search/model
-COPY --from=docs-search-indexer /out/model.spdx.json /usr/share/quader-docs-search/model.spdx.json
 USER 65532:65532
 EXPOSE 8443 8081
 ENTRYPOINT ["/usr/local/bin/quader-docs-search"]
 CMD ["serve"]
+
+# Data alone, so that what container-scan read in docs-search-program holds for the released image.
+FROM docs-search-program AS docs-search
+COPY --from=docs-search-model /model /usr/share/quader-docs-search/model
+COPY --from=docs-search-indexer /out/model.spdx.json /usr/share/quader-docs-search/model.spdx.json
 
 # The index build (R-AGENT-016), on the build platform once for every platform: a cluster of the C locale (its text ordering is the
 # same on every architecture), the index written by `quader-docs-search index` after the model's card check, every row frozen, and the

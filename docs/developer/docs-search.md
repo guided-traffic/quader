@@ -94,6 +94,7 @@ sequenceDiagram
 |---|---|
 | `make docs-search-index` | builds `guidedtraffic/quader-docs-search-postgres:<DEV_TAG>` for `IMAGE_ARCH` as the release does: the model downloaded and checked, the whole manual embedded on this machine, PostgreSQL loaded |
 | `make image-docs-search` | builds `guidedtraffic/quader-docs-search:<DEV_TAG>`: the binary, the model's files and their SPDX document |
+| `make image-docs-search-program` | builds the same image without the model, which the job `container-scan` scans before a release |
 | `make docs-search-check` | the nightly's check for `IMAGE_ARCH`: the index built as above, then the card and the product's ranking of the 54 questions of [hack/docs-search-eval](../../hack/docs-search-eval/README.md) against the hit@5 floors; keeps nothing but the build cache |
 | `test/integration/run.sh ./test/integration/docssearch/` | the integration area (a stub embedder, a throwaway container of `DOCS_SEARCH_POSTGRES_IMAGE`) |
 | `make chart-lint`, `make chart-test` | the chart's value sets and its render cases (`TestR_AGENT_019_*`, about 0.4 s of the chart tests) |

@@ -1234,9 +1234,10 @@ jobs:
       - name: make sbom-generator-check
         run: make sbom-generator-check
 
-  # Trivy on the built images (the product's and the Bastion's), as valkey-operator's container job runs it: vulnerabilities of the OS
-  # and the libraries (fixed ones only), secrets and misconfigurations. A finding of CRITICAL or HIGH
-  # fails the job.
+  # Trivy on every image a release builds (the product's, the Bastion's, the documentation's and the docs search's program), as
+  # valkey-operator's container job runs it: vulnerabilities of the OS and the libraries (fixed ones only), secrets and
+  # misconfigurations. A finding of CRITICAL or HIGH fails the job. The docs search's database is its publisher's image and data:
+  # upstream-image-scan reports on that image.
   container-scan:
     name: Container Scan (Trivy, built image)
     runs-on: self-hosted
@@ -1287,6 +1288,13 @@ jobs:
       - name: make image-bastion (for the scan)
         run: make image-bastion IMAGE_BASTION=quader-bastion:scan
 
+      - name: make image-docs (for the scan)
+        run: make image-docs IMAGE_DOCS=quader-docs:scan
+
+      # Without the model, 390 MB of data: the released image adds nothing else to this one.
+      - name: make image-docs-search-program (for the scan)
+        run: make image-docs-search-program IMAGE_DOCS_SEARCH=quader-docs-search:scan
+
       # The scanner's own analyser: make trivy takes the binary out of TRIVY_IMAGE of tools/versions.env by its index digest (the
       # image the chart's init container copies into every scanner pod, R-HA-070) and checks that it names the pin's tag; trivy-action
       # then installs nothing (skip-setup-trivy), so the scan does not depend on setup-trivy's cache or its silent download.
@@ -1313,8 +1321,7 @@ jobs:
           scanners: vuln,secret,misconfig
           skip-setup-trivy: true
 
-      # The same gate on the Bastion's image; it runs after a failed scan of the product's image too, so that one run names the
-      # findings of both.
+      # The same gate on the other images; each runs after a failed scan too, so that one run names the findings of all.
       - name: Run Trivy vulnerability scan of the Bastion image
         if: always() && steps.trivy_install.outcome == 'success'
         uses: aquasecurity/trivy-action@v0.36.0
@@ -1322,6 +1329,36 @@ jobs:
           TRIVY_IGNOREFILE: .trivyignore.yaml
         with:
           image-ref: quader-bastion:scan
+          format: table
+          exit-code: '1'
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+          scanners: vuln,secret,misconfig
+          skip-setup-trivy: true
+
+      - name: Run Trivy vulnerability scan of the documentation image
+        if: always() && steps.trivy_install.outcome == 'success'
+        uses: aquasecurity/trivy-action@v0.36.0
+        env:
+          TRIVY_IGNOREFILE: .trivyignore.yaml
+        with:
+          image-ref: quader-docs:scan
+          format: table
+          exit-code: '1'
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+          scanners: vuln,secret,misconfig
+          skip-setup-trivy: true
+
+      - name: Run Trivy vulnerability scan of the docs search image
+        if: always() && steps.trivy_install.outcome == 'success'
+        uses: aquasecurity/trivy-action@v0.36.0
+        env:
+          TRIVY_IGNOREFILE: .trivyignore.yaml
+        with:
+          image-ref: quader-docs-search:scan
           format: table
           exit-code: '1'
           ignore-unfixed: true
@@ -1356,6 +1393,30 @@ jobs:
           scanners: vuln,secret,misconfig
           skip-setup-trivy: true
 
+      - name: Run Trivy scan of the documentation image (SARIF output)
+        if: always() && steps.trivy_install.outcome == 'success'
+        uses: aquasecurity/trivy-action@v0.36.0
+        env:
+          TRIVY_IGNOREFILE: .trivyignore.yaml
+        with:
+          image-ref: quader-docs:scan
+          format: sarif
+          output: trivy-results-docs.sarif
+          scanners: vuln,secret,misconfig
+          skip-setup-trivy: true
+
+      - name: Run Trivy scan of the docs search image (SARIF output)
+        if: always() && steps.trivy_install.outcome == 'success'
+        uses: aquasecurity/trivy-action@v0.36.0
+        env:
+          TRIVY_IGNOREFILE: .trivyignore.yaml
+        with:
+          image-ref: quader-docs-search:scan
+          format: sarif
+          output: trivy-results-docs-search.sarif
+          scanners: vuln,secret,misconfig
+          skip-setup-trivy: true
+
       # Both analysers the image scanning can run, each on the fixture image against its fixture database (R-VULN-041, R-VULN-057): the
       # one test of each real binary below the end-to-end tier, which runs only the default tool. The pinned Trivy is already here; the
       # step runs after a failed scan too, so one run names both.
@@ -1373,6 +1434,8 @@ jobs:
           path: |
             trivy-results.sarif
             trivy-results-bastion.sarif
+            trivy-results-docs.sarif
+            trivy-results-docs-search.sarif
           if-no-files-found: warn
           retention-days: 30
 
@@ -1386,7 +1449,8 @@ jobs:
           docker run --rm --pull never --network none --cgroupns host -v /sys/fs/cgroup:/cg:ro --entrypoint sh "$BUILDKIT_IMAGE" -c 'p=$(sed -n "s|^0::||p" /proc/self/cgroup); d=${p%/*}; pod=${d%/*}; g() { awk "{ if (\$1 == \"max\") print \"no limit\"; else printf \"%.1f GiB\", \$1 / 1073741824 }" "/cg$1/$2" 2>/dev/null || echo unknown; }; echo "memory.peak: the Docker containers of the job $(g "$d" memory.peak), the runner pod $(g "$pod" memory.peak) of its memory.max $(g "$pod" memory.max)"' || true
 
   # The images the chart runs and Quader does not build (H-1003, H-1109, Q-ARCH-596): the analyser of the image scanning
-  # (TRIVY_IMAGE) and ClamAV (CLAMAV_IMAGE), by the digests tools/versions.env pins and the chart's values hold to. The job
+  # (TRIVY_IMAGE), ClamAV (CLAMAV_IMAGE) and the base of the docs search's database (DOCS_SEARCH_POSTGRES_IMAGE, to which a release
+  # adds only the index), by the digests tools/versions.env pins and the chart's values and the image build hold to. The job
   # reports and gates nothing: Semantic Release does not need it and a finding does not fail it, because a finding in an
   # upstream build is fixed by the publisher and a raise of the pin, not in this repository, and must not hold Quader's releases.
   # The findings of CRITICAL or HIGH with a fix go into the job summary, with a warning per image, and as SARIF into the artifact
@@ -1471,14 +1535,32 @@ jobs:
           scanners: vuln
           skip-setup-trivy: true
 
-      # TRIVY_IMAGE and CLAMAV_IMAGE are in the job's environment through load-pins.
+      - name: Scan the base of the docs search's database image
+        if: always() && steps.trivy_install.outcome == 'success'
+        timeout-minutes: 10
+        uses: aquasecurity/trivy-action@v0.36.0
+        env:
+          TRIVY_IGNOREFILE: .trivyignore-upstream.yaml
+        with:
+          image-ref: ${{ env.DOCS_SEARCH_POSTGRES_IMAGE }}
+          format: json
+          output: trivy-upstream-docs-search-postgres.json
+          exit-code: '0'
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+          scanners: vuln
+          skip-setup-trivy: true
+
+      # The three pins are in the job's environment through load-pins.
       - name: The findings in the job summary
         if: always()
         timeout-minutes: 5
         run: |
           .github/scripts/upstream-image-report.sh \
             analyser "$TRIVY_IMAGE" trivy-upstream-analyser.json \
-            clamav "$CLAMAV_IMAGE" trivy-upstream-clamav.json
+            clamav "$CLAMAV_IMAGE" trivy-upstream-clamav.json \
+            docs-search-postgres "$DOCS_SEARCH_POSTGRES_IMAGE" trivy-upstream-docs-search-postgres.json
 
       - name: Upload the reports
         if: always()

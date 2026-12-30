@@ -7038,7 +7038,8 @@ Priority: **P1** · Covers: HA-056
   and Release proves the generator before any release (Q-HA-166). Docker Scout reports on the five images of the release
   in a job of its own, `scout-report`, after the jobs that push them: its tables go to the job's summary, its token only reads, no job
   waits for it, and it has no verdict (the workflow sets no `exit-code` input). The scan that holds a release back is the job
-  `container-scan` of Test and Release, of the product's and the Bastion's image before the release ([Q-HA-4320](#q-ha-4320--the-docker-scout-report-of-a-release-is-a-job-nothing-waits-for)).
+  `container-scan` of Test and Release, of the product's, the Bastion's, the documentation's and the docs search's image before the
+  release; `upstream-image-scan` reports on the base of the docs search's database ([Q-HA-4320](#q-ha-4320--the-docker-scout-report-of-a-release-is-a-job-nothing-waits-for)).
   The chart has neither a signature nor an attestation: `helm package` runs without `--sign`, and the
   pipeline makes no chart SBOM or provenance. Nothing is signed, and nothing in the cluster checks an
   attestation. To read the provenance of a release:
