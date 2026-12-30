@@ -288,8 +288,9 @@ type Package struct {
 	Format string
 	// Name is the display name; Key the normalized name the list statement sorts on and the
 	// cursor carries (R-API-029).
-	Name          string
-	Key           string
+	Name string
+	Key  string
+	// Description is the latest version's; a list carries at most 500 characters of it (listed), Service.Package all of it.
 	Description   *string
 	LatestVersion string
 	// Kind is what the latest version is in the format's words, from the summary's metadata (an OCI artifact's kind: image,

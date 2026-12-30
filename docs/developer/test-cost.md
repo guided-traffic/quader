@@ -10623,3 +10623,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/oci` | `TestR_OCI_024_ALinkIsSetOnlyIfAReadableTagFollows`, eight cases | under 0.01 s | lists of at most six tags | none measurable |
 
 No integration case, no client and no end-to-end case.
+
+## 604. What the short description of a list of packages adds (SRF-APKVERSIONTEXT-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/packages/view` | `TestR_API_029_AListCarriesAShortDescription` | under 0.01 s | two texts of 2,000 and 500 characters | none measurable |
+| Integration, `packages` | one read more in `TestR_API_029_ListFiltersAndSorts`: the package's own answer beside the list's | under 0.01 s | one description of 2,000 characters | none measurable |
+
+The cut stands behind every format: a further one adds nothing.

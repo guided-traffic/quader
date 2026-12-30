@@ -26163,7 +26163,8 @@ type PackageSummary struct {
 	// Deprecation The deprecation of `latestVersion` (R-API-085); absent when it is not deprecated.
 	Deprecation *PackageDeprecation `json:"deprecation,omitempty"`
 
-	// Description The description of the latest version.
+	// Description The description of the latest version. A list has at most 500 characters of it, the last an ellipsis where it is cut; a read
+	// of the package has it whole.
 	Description *string `json:"description"`
 
 	// DownloadCount The downloads of the visible versions, summed.

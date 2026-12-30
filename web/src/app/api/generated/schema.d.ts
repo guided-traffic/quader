@@ -22253,7 +22253,10 @@ export interface components {
              *     (R-ANS-056, Q-UI-1261).
              */
             key?: string;
-            /** @description The description of the latest version. */
+            /**
+             * @description The description of the latest version. A list has at most 500 characters of it, the last an ellipsis where it is cut; a read
+             *     of the package has it whole.
+             */
             description: string | null;
             latestVersion: string;
             /**

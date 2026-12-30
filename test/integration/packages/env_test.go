@@ -185,6 +185,9 @@ func publishBody(t testing.TB, s spec) []byte {
 	return b
 }
 
+// longDescription is the description of @team-b/core, 2,000 characters.
+var longDescription = "the core of team b, it holds the needle-word" + strings.Repeat(" é", 978)
+
 // seed publishes the common data. The versions of npm-team are newer than the ones of
 // npm-local, so a caller who reads only npm-local sees an older latest version.
 func (e *env) seed() {
@@ -198,7 +201,7 @@ func (e *env) seed() {
 	e.publish("npm-local", spec{Name: "left-pad", Version: "1.0.0", Description: "pads strings on the left", Keywords: []string{"string"}})
 	e.publish("npm-team", ui("1.4.0", ""))
 	e.publish("npm-team", ui("1.5.0", ""))
-	e.publish("npm-team", spec{Name: "@team-b/core", Version: "0.1.0", Description: "the core of team b, it holds the needle-word"})
+	e.publish("npm-team", spec{Name: "@team-b/core", Version: "0.1.0", Description: longDescription})
 	e.publish("npm-team", spec{Name: "secret-tool", Version: "9.9.9", Keywords: []string{"needle-kw"}})
 }
 

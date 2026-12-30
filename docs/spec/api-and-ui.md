@@ -2138,7 +2138,9 @@ remain as their owners define them.)
 ```
 
 `createdAt` is the publication time of the first visible version, `updatedAt` that of the latest visible one;
-`versionCount` and `downloadCount` count visible versions only (Q-API-159).
+`versionCount` and `downloadCount` count visible versions only (Q-API-159). `description` is the latest version's: a list has at most
+500 characters of it, the last an ellipsis where it is cut; a read of the package has it whole
+([Q-API-94810](#q-api-94810--a-list-of-packages-carries-at-most-500-characters-of-a-description)).
 
 Data model (not built: the README is rendered on demand, its tag is computed from the three inputs below and each replica keeps the
 rendering by the same inputs in memory, Q-API-167; the table is added when a profile asks for it):
@@ -15290,6 +15292,8 @@ list and 800 px of the main installation's, and every other column stood at its 
   finishes loading, which moves the lines without changing a width that is its column's), never guessed by its length; a description that fits has no toggle. The toggle is a button with `aria-expanded`, named "Show more of the description of
   <name>"; it opens nothing else of the row (a package's versions), and the row's chevron does not open it
   ([Q-UI-1659](#q-ui-1659--a-cut-description-opens-by-a-word-under-it-in-its-own-cell)).
+- **A package's text is the list's.** It has at most 500 characters
+  ([Q-API-94810](#q-api-94810--a-list-of-packages-carries-at-most-500-characters-of-a-description)); the package's page shows it whole.
 - **One line in the repository list.** The repository list's table shows the description in one line, cut with an ellipsis, without
   **Show more**; a cut description carries its whole text as its title; its cards keep two lines and **Show more** (R-UI-292,
   [Q-UI-2335](#q-ui-2335--in-the-table-a-repositorys-description-is-one-line-with-its-whole-text-as-the-title)).
@@ -46991,6 +46995,26 @@ carries the headers of its `GET`.
 
 **Applied in the spec:** R-API-017, Q-API-560. Code: [compress.go](../../internal/httpserver/compress.go),
 [answer_marks.go](../../internal/api/v1/answer_marks.go).
+
+### Q-API-94810 · A list of packages carries at most 500 characters of a description
+
+Status: **Decided by the development agent** on 2026-12-30 (SRF-APKVERSIONTEXT-1) — selected from the options below; it stands until the owner
+objects. **Built.** R-API-029, R-UI-275.
+
+Context: the list carried the latest version's description whole, for every format. Only a format's manifest bounds it, and a page has up to
+200 packages. A row shows two lines of it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The list cuts it at 500 characters, the last an ellipsis; `GET /api/v1/packages/{packageId}` and `…/lookup` answer it whole (chosen) | A page's size follows the number of its rows; one place for every format | One member says less in a list than in a read of the package |
+| (b) Cut it in every answer of the package | One rule | The heading of the package's and the version's page reads it there, and most formats' version details hold it nowhere else |
+| (c) A bound at the upload | Nothing to cut | Refuses packages for a long text, and a remote's come from the upstream |
+
+**Choice:** (a). 500 characters are more than the two lines of a row, and **Show more** still opens something. The cut falls on a
+character's boundary. The search is not cut, so a list may show a package for a word past the cut.
+
+**Applied:** `listed` of [service.go](../../internal/packages/view/service.go). Tests: `TestR_API_029_AListCarriesAShortDescription` (unit) and
+`TestR_API_029_ListFiltersAndSorts` (integration area `packages`).
 
 ## What this does not cover
 

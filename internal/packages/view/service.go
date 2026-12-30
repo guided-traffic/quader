@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -693,7 +694,22 @@ func (s *Service) List(ctx context.Context, sc Scope, f Filter, o Order, after *
 		p.HasAfter, p.AfterName, p.AfterFormat, p.AfterRelevance, p.AfterGrade = true, after.Name, after.Format, after.Relevance, after.Grade
 		p.AfterTime = stamp(&after.Time)
 	}
-	return s.packages(ctx, sc, p, withheld, f.HasRepositories, repos)
+	pkgs, err := s.packages(ctx, sc, p, withheld, f.HasRepositories, repos)
+	return listed(pkgs), err
+}
+
+// maxListedDescription is how many characters of a description a list carries (Q-API-94810).
+const maxListedDescription = 500
+
+// listed cuts the packages' descriptions to what a list carries: a longer one ends with an ellipsis. Package answers it whole.
+func listed(pkgs []Package) []Package {
+	for i := range pkgs {
+		if d := pkgs[i].Description; d != nil && utf8.RuneCountInString(*d) > maxListedDescription {
+			short := string([]rune(*d)[:maxListedDescription-1]) + "…"
+			pkgs[i].Description = &short
+		}
+	}
+	return pkgs
 }
 
 // walks reports whether the list statement reads the page's packages first, in the order of the name (the walk of PackageViewList,

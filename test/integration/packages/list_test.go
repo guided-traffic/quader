@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 // TestR_API_029_ListFiltersAndSorts: the list across repositories with its filters and
@@ -32,6 +33,15 @@ func TestR_API_029_ListFiltersAndSorts(t *testing.T) {
 		}
 		if ui["description"] != "Shared UI components" || !slices.Equal(toStrings(ui["keywords"]), []string{"ui", "components"}) {
 			t.Fatalf("description %v keywords %v", ui["description"], ui["keywords"])
+		}
+		// A list carries at most 500 characters of a description, the package's own read all of it (Q-API-94810).
+		core := pkgByName(items, "@team-b/core")
+		short, _ := core["description"].(string)
+		if n := utf8.RuneCountInString(short); n != 500 || !strings.HasPrefix(longDescription, strings.TrimSuffix(short, "…")) || !strings.HasSuffix(short, "…") {
+			t.Errorf("a description of 2,000 characters is listed with %d: %q", n, short)
+		}
+		if whole := e.get(e.tokE, "/api/v1/packages/"+core["id"].(string)).JSON(t)["description"]; whole != longDescription {
+			t.Errorf("the package's own read: %v; want the whole description", whole)
 		}
 		if ui["id"] == "" || !strings.HasPrefix(ui["id"].(string), "pkg_") {
 			t.Fatalf("id %v", ui["id"])
