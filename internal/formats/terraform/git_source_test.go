@@ -337,5 +337,8 @@ func TestR_TF_017_AnObjectMadeForACollisionRefusesTheCommit(t *testing.T) {
 		if objs != nil || errs.KindOf(e) != errs.UpstreamFailed || !strings.Contains(e.Error(), "blob made for a SHA-1 collision") {
 			t.Errorf("%s: %d objects, %v, want 502 that names the blob", tc.name, len(objs), e)
 		}
+		if _, refused := errs.RefusalOf(e); !refused {
+			t.Errorf("%s: %v is not read as Quader's refusal (R-CUR-034)", tc.name, e)
+		}
 	}
 }

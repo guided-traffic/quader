@@ -172,7 +172,11 @@ func readConda(ctx context.Context, src Source, f FileName, l untrusted.Limits, 
 	for i := range entries {
 		e := &entries[i]
 		if _, ok := members[e.Name]; !ok || e.Dir {
-			return infoFiles{}, invalid("the member %s is not one of a .conda named %s", quote(e.Name), f.String())
+			const why = "the member %s is not one of a .conda named %s"
+			if memberOfAnother(e.Name) {
+				return infoFiles{}, elsewhere(why, quote(e.Name), f.String())
+			}
+			return infoFiles{}, invalid(why, quote(e.Name), f.String())
 		}
 		if e.Size != e.CompressedSize {
 			return infoFiles{}, invalid("the member %s is compressed; a .conda's members are stored", quote(e.Name))
@@ -194,6 +198,11 @@ func readConda(ctx context.Context, src Source, f FileName, l untrusted.Limits, 
 		}
 		return infoMember(ctx, rc, lim, work), nil
 	})
+}
+
+// memberOfAnother reports whether name is one a .conda of another file name holds: its info or pkg member.
+func memberOfAnother(name string) bool {
+	return strings.HasSuffix(name, ".tar.zst") && (strings.HasPrefix(name, "info-") || strings.HasPrefix(name, "pkg-"))
 }
 
 // checkMetadata reads metadata.json: a JSON object whose conda_pkg_format_version is 2, or no byte at all, which conda-package-handling

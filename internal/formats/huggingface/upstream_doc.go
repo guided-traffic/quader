@@ -106,7 +106,7 @@ func refusedDoc(err error, what, shape string) error {
 		}
 		return upstreamBroken(what+" past a bound of Quader's"+detail, errs.WithCause(err))
 	case untrusted.IsRefused(err):
-		return upstreamBroken(what + " that is no " + shape)
+		return upstreamBroken(what+" that is no "+shape, errs.WithCause(err))
 	}
 	return err
 }

@@ -696,7 +696,8 @@ integration `TestR_GENERIC_021_AStoredFileIsKeptWithinThePeriodAndAMissingOneIsR
   `cache.metadataTtlSeconds` (3600) after it was read (R-REPO-027). A request within the period is served the target's stored file
   without an upstream request; after it, the remote asks the upstream for the requested path again with a `HEAD` that follows redirects
   within the origin: the same target refreshes the entry, another one is fetched and stored under its own path, and the earlier
-  target stays stored as the fixed file it is. The last same-origin hop of a chain names the file; a redirect to another origin after it
+  target stays stored as the fixed file it is. A background download of such a path does not follow it and ends with
+  `upstream_moved` ([remote-curation.md](../remote-curation.md) R-CUR-034). The last same-origin hop of a chain names the file; a redirect to another origin after it
   (an asset host, an object store's signed URL) delivers the bytes and is never kept; the `HEAD` follows it once, without a credential,
   for the digest only (R-GENERIC-013). The first fetch of a name costs three upstream exchanges (the `GET` whose answer shows the move
   and is not stored, the `HEAD`, the target's `GET`), a path that does not move one. An upstream that does not answer leaves the last target in use within

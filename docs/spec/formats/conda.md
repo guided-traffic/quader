@@ -686,7 +686,7 @@ without channel relations (SRF-CONDARELATIONS-1): [relations.go](../../../intern
   records 0.7 s, measured on the development machine.
 - **An index names no address of its own** (Q-CONDA-79, Q-CONDA-80): before a changed index is stored it is read to its end, and one with a
   `base_url`, `url` or `urls` that is not empty, at any depth, or with a second `info` or section, is refused: `502 upstream_error` says
-  which member and where, and a stored copy stays served (R-REPO-029, H-4103). A single record past its bound, or that is no object, is no
+  which member and where, a refusal of Quader's own on the tab **Downloads** (R-CUR-034), and a stored copy stays served (R-REPO-029, H-4103). A single record past its bound, or that is no object, is no
   reason to refuse it: the index is stored and served as it came (Q-CONDA-36220). A `304` reads nothing. conda-forge's `linux-64` of 2026-12-24
   (62,698,494 bytes, 486,760,666 inflated, 842,566 records) took 2.0 s of one core and 25 MB of the whole process, its `noarch` 0.9 s,
   measured on the development machine.

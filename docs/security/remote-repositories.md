@@ -126,7 +126,7 @@ Nothing of an answer is stored or completed to a client before these checks ([fe
 | Check | Answer, and what is left behind |
 |---|---|
 | `checksumPolicy: require` and no announced SHA-256 or stronger digest, before any byte is fetched | `502 upstream_digest_missing` |
-| The format's check of status and headers (`AcceptResponse`) | its refusal; nothing stored |
+| The format's check of status and headers (`AcceptResponse`), which for some documents reads the body | its refusal; nothing stored; remembered (below) where the body was read |
 | A media type of `proxy.blocked_content_types` (`text/html`, `application/xhtml+xml` by default; a malformed parameter does not hide the type) while `integrity.blockUnexpectedContentTypes` is on (the default), unless the format expects the type or the repository allows it | `502 upstream_content_type_blocked`; counts toward the circuit |
 | An announced length above the effective limit (`limits.maxArtifactBytes`, else `proxy.max_artifact_bytes`, 10 GiB by default; for a document the smallest of `limits.maxMetadataBytes`, `proxy.max_metadata_bytes`, 256 MiB by default, and the format's bound, so a repository never raises what the operator set), or a body that crosses it | `502 upstream_item_too_large`; a body that crossed it is remembered (below), and a raised limit applies at once |
 | The announced digests (SHA-256, SHA-512, SHA-1, and MD5 where an index names no other, as CRAN's: compared alike, never counted as strong for `require`, [Q-ARCH-1458](../spec/architecture.md#q-arch-1458--a-remotes-file-is-held-to-an-announced-md5-and-the-search-hint-cranindex-is-added)) against those computed while spooling, under `verify-if-available` (the default) and `require`; under `ignore` and `pass-through` only for a format whose descriptor sets `VerifyAnnouncedDigests` (**always verified** in [format-capabilities.md](../developer/format-capabilities.md#mirror-versions-and-the-stored-copy); such a format therefore refuses those two policies) and for a path named by its digest (Debian's by-hash files, `DigestAddressed`); a NuGet remote, or a Debian remote's other files, with `ignore` stores what came whatever its upstream announced | `502 upstream_integrity_mismatch`, the event `proxy.integrity_mismatch`, `quader_remote_integrity_failures_total`; nothing stored, remembered once the same bytes were refused twice (below) |
@@ -138,8 +138,8 @@ Nothing of an answer is stored or completed to a client before these checks ([fe
 **A refused file is not fetched at every request** ([refused.go](../../internal/proxy/refused.go),
 [Q-REPO-744](../spec/repositories-and-proxy.md#q-repo-744--a-replica-remembers-for-five-minutes-that-it-refused-a-file)). A client that
 asks again after a `502` would make Quader transfer the whole file each time, at the cost of the upstream's rate limit and the remote's
-account. For 5 minutes the replica answers with its refusal instead: at once after one of its own rules or bounds, after the second
-refusal of the same bytes where the cause may be a damaged transfer. A note can only refuse, it stands in the replica's memory where
+account. For 5 minutes the replica answers with its refusal instead: at once after a refusal of one of its readers, rules or bounds,
+after the second refusal of the same bytes where the cause may be a damaged transfer. A note can only refuse, it stands in the replica's memory where
 nobody else can write one, and it ends with a changed setting, another announced digest, cleared misses and a restart. An upstream's
 `401` or `403` of a file is not remembered.
 

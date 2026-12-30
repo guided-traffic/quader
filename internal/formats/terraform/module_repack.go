@@ -61,10 +61,11 @@ func acceptGitHubArchive(p formats.Path, resp *http.Response) {
 // rewrite, which log records. Closing the reader stops the rewrite and closes body.
 func stripTopDirectory(log *slog.Logger, body io.ReadCloser, l untrusted.Limits, p formats.Path, skip func(name string) bool) io.ReadCloser {
 	pr, pw := io.Pipe()
+	src := &arriving{ReadCloser: body}
 	var err error
 	panics.Go(log, "the rewrite of a module archive of a Terraform remote", func() {
 		var left leftOut
-		if left, err = repackModule(context.Background(), body, pw, l, skip); err == nil {
+		if left, err = repackModule(context.Background(), src, pw, l, skip); err == nil {
 			logLeftOut(log, p, left)
 		}
 	}, func(panicked error) {
@@ -73,7 +74,7 @@ func stripTopDirectory(log *slog.Logger, body io.ReadCloser, l untrusted.Limits,
 		case panicked != nil:
 			err = errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's module archive could not be rewritten.", errs.WithCause(panicked))
 		case err != nil:
-			err = refusedArchive(p, err)
+			err = refusedArchive(p, src.failure(err))
 		}
 		_ = pw.CloseWithError(err)
 	})
@@ -318,9 +319,10 @@ func (k *keptBody) reader() io.Reader {
 }
 
 // refusedArchive is the error of an upstream archive Quader refuses: 502 naming the rule, as the format's archive checks name it. A
-// cancelled read stays what it is.
+// cancelled read stays what it is, and so does an error no reader typed: the transfer or the replica's copy failed, not the archive.
 func refusedArchive(p formats.Path, err error) error {
-	if errors.Is(err, context.Canceled) || errors.Is(err, io.ErrClosedPipe) {
+	var typed *errs.Error
+	if errors.Is(err, context.Canceled) || errors.Is(err, io.ErrClosedPipe) || !asErr(err, &typed) {
 		return err
 	}
 	s, _ := ParsePath(p.Path)
@@ -329,7 +331,7 @@ func refusedArchive(p formats.Path, err error) error {
 	var ee *errs.Error
 	if asErr(e, &ee) && ee.Kind != errs.Internal {
 		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed,
-			"The upstream served an archive of "+m.Display()+" "+s.Version+" that Quader refuses: "+ee.Detail, errs.WithCause(err))
+			"The upstream served an archive of "+m.Display()+" "+s.Version+" that Quader refuses: "+ee.Detail, errs.WithCause(err), errs.WithOwnRule())
 	}
 	return e
 }

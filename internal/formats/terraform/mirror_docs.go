@@ -324,8 +324,8 @@ func discoveryURL(upstream *url.URL) *url.URL {
 }
 
 // upstreamBroken is the 502 of an upstream document that is not what the protocol sends.
-func upstreamBroken(what string) error {
-	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The upstream did not answer "+what+".")
+func upstreamBroken(what string, opts ...errs.Option) error {
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The upstream did not answer "+what+".", opts...)
 }
 
 // sameBytes compares two digests.

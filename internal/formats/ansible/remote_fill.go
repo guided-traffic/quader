@@ -70,7 +70,8 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 				return nil, boundCrossed(t.ns+"."+t.name+" "+t.version, ce.Detail, err)
 			}
 			return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed,
-				"The upstream served an archive for "+t.ns+"."+t.name+" "+t.version+" that Quader refuses (invalid_archive): "+ce.Detail, errs.WithCause(err))
+				"The upstream served an archive for "+t.ns+"."+t.name+" "+t.version+" that Quader refuses (invalid_archive): "+ce.Detail, errs.WithCause(err),
+				errs.WithOwnRule())
 		}
 		return nil, err
 	}

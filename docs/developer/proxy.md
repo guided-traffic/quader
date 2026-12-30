@@ -715,8 +715,9 @@ discovery document a fetch needs first: a copy `withStatus` makes of a `limits.B
 ends: a new way out of `fetcher.artifact` needs neither, since `end` is deferred. A reader learns of a refusal before the flight has left the
 engine's table, so `holdCut` waits for the flight before the handler cuts: the client's next request leads a flight of its own.
 
-A new place that refuses what the upstream sent ends with `fetcher.refuse`; before a byte of the body was read, with `clientFailure`
-alone (`admitBody`). A format whose `AcceptResponse` finds that the upstream has the document under another name returns an error that wraps
+A new place that refuses what the upstream sent ends with `fetcher.refuse`, also where `AcceptResponse` read of the body;
+before a byte of it was read, with `clientFailure` alone (`admitBody`). `accept` hashes from the first byte, so a refusal knows whether the
+same bytes were refused before, and keeps the transfer's own failure, which `admitBody` judges in place of what the format says of it. A format whose `AcceptResponse` finds that the upstream has the document under another name returns an error that wraps
 `errs.ErrUpstreamMoved`: `admitBody` stores nothing and counts no failure, `metadataAnswer` does not fall back to the stored copy, and
 `mapFill` and `mapGate` of [mirror_host.go](../../internal/formathost/mirror_host.go) end the package of a pass (R-REPO-029, R-REPO-039). The class `Describe` gives the refusal decides whether it is remembered at once: give `content_refused` or `bound` only
 to what the bytes alone decide.
@@ -873,7 +874,11 @@ job remote-download (queue downloads, one attempt, exclusive per row)
   document renewed (Q-PYPI-7170); `Sent` says whether a request went out. `Describe(ctx, err)` reads
   it: a format's unspecific code (`upstream_error`, `upstream_failed`, an error of no shape of Quader's) after a success read whole is
   `upstream_invalid` at `parse`, after any other answer the class of its status. A bound marked with `errs.WithBound` anywhere in the
-  cause chain is `bound`, side `quader`, whatever code a wrapper gave it; each format marks its own bounds where it decides them
+  cause chain is `bound`, side `quader`, whatever code a wrapper gave it; a refusal of a reader's anywhere in the chain (`errs.RefusalOf`: `content_refused`, a mark
+  `errs.WithOwnRule`, or an error of the kind Invalid or Unprocessable below the wrapper's) is `content_refused` with the reader's own
+  sentence, unless the wrapper's code has a class of its own (`refusedByReader`,
+  [Q-CUR-46470](../spec/remote-curation.md#q-cur-46470--what-a-reader-of-quaders-refuses-is-quaders-refusal-whatever-its-wrapper-says)).
+  Each format marks its own bounds where it decides them
   ([formats.md](formats.md#how-to-add-a-format), Q-CUR-317), the shared readers theirs, which say who raises them (Q-CUR-27530; a document's depth and bytes carry none: H-4538). Every code
   raised with an upstream kind has a row of `codeRows`; `TestR_CUR_034_EveryUpstreamCodeHasItsClass` reads the syntax trees of the formats and the engine and fails a code
   without one. `Failure.Recourse` decides the retry (`settle` and the bulk's expansion in the queue, Q-CUR-312).

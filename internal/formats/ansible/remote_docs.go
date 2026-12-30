@@ -30,7 +30,7 @@ func unreadDocument(what, why string, err error) error {
 	if e, ok := errs.As(err); ok && untrusted.IsTooLarge(err) {
 		return invalidDocument(what, e.Detail, errs.WithCause(err))
 	}
-	return invalidDocument(what, why)
+	return invalidDocument(what, why, errs.WithCause(err))
 }
 
 // upstreamCollection is the part of a collection document of the public Galaxy that quader reads.

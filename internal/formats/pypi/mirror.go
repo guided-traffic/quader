@@ -124,7 +124,7 @@ func admittedList(body []byte, sc discover.Scope, after string) ([]string, error
 		out = append(out, name)
 	})
 	if err != nil {
-		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's project list is no list of a simple index: "+err.Error()+".")
+		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's project list is no list of a simple index: "+err.Error()+".", errs.WithCause(err))
 	}
 	sort.Strings(out)
 	return out, nil

@@ -130,6 +130,27 @@ func TestFillHook(t *testing.T) {
 		}
 	})
 
+	t.Run("R-REPO-040 what a reader refuses under a format's code is answered from memory at the second request", func(t *testing.T) {
+		e := newEnv(t)
+		up := e.upstream()
+		up.Set("/"+path, proxytest.Route{Body: tarball[:1000], Type: "application/octet-stream"})
+		rem := e.remote("hook-reader", up)
+		a := e.newReplica("a", replicaOpts{})
+		ad := &proxytest.Adapter{Inspect: func(string, *items.Spooled) (any, error) {
+			return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageMismatch, "The upstream served another package than the one asked for.",
+				errs.WithCause(errs.E(errs.Unprocessable, errs.CodeContentRefused, "a name stands twice")))
+		}}
+		for i := range 2 {
+			s := a.artifact(rem, path, func(rq *proxy.Request) { rq.Adapter = ad })
+			if s.status != http.StatusBadGateway || !strings.Contains(string(s.body), errs.CodeUpstreamPackageMismatch) {
+				t.Fatalf("request %d: %d %s, want the format's 502", i+1, s.status, s.body)
+			}
+		}
+		if n := up.Count("GET", "/"+path); n != 1 {
+			t.Fatalf("the upstream saw %d GETs, want 1", n)
+		}
+	})
+
 	t.Run("R-NUGET-015 over two replicas every request gets the 502 and each replica asks the upstream and the hook at most once", func(t *testing.T) {
 		e := newEnv(t)
 		up := e.upstream()

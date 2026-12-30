@@ -169,6 +169,9 @@ func TestR_VSX_014_AVsixThatIsNotTheOneAskedForIsNotStored(t *testing.T) {
 		if e, ok := errs.As(err); !ok || e.Code != errs.CodeUpstreamPackageMismatch || e.Kind != errs.UpstreamFailed {
 			t.Errorf("%s: %v, want 502 upstream_package_mismatch", c.name, err)
 		}
+		if _, refused := errs.RefusalOf(err); refused != (c.name == "no zip") {
+			t.Errorf("%s: %v is read as a reader's refusal: %t (R-CUR-034)", c.name, err, refused)
+		}
 	}
 	// A member above its bound is the upstream's .vsix refused by Quader's bound: the wrapper keeps the leaf's mark (R-CUR-034).
 	_, err := inspect(t, rc, asked, spool(vsixWithLargePackage(t)))

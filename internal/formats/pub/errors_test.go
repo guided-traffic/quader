@@ -98,9 +98,9 @@ func TestR_PUB_005_ErrorsAreThePubJSONWithTheChallenge(t *testing.T) {
 	t.Run("a refusal of the upload is the XML the client prints there", func(t *testing.T) {
 		w := httptest.NewRecorder()
 		f.WriteError(w, httptest.NewRequest(http.MethodPost, "/api/pub/it/main/"+pathUpload, nil),
-			errs.E(errs.Invalid, errs.CodePubInvalidUpload, "The part <file> is missing & needed."))
+			errs.E(errs.Invalid, errs.CodePubInvalidUpload, "The part <file> of \"a's\"\x01 is missing & needed."))
 		const want = `<?xml version="1.0" encoding="UTF-8"?><Error><Code>pub_invalid_upload</Code>` +
-			`<Message>The part &lt;file&gt; is missing &amp; needed.</Message></Error>`
+			`<Message>The part &lt;file&gt; of "a's"` + "\uFFFD" + ` is missing &amp; needed.</Message></Error>`
 		if w.Code != http.StatusBadRequest || w.Body.String() != want || w.Header().Get("Content-Type") != "application/xml" {
 			t.Fatalf("%d %q %s", w.Code, w.Header().Get("Content-Type"), w.Body)
 		}

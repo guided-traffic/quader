@@ -221,6 +221,9 @@ func TestR_CONDA_014_AShardNamesNoPlaceOfItsOwn(t *testing.T) {
 			!strings.Contains(e.Detail, "H-4103") {
 			t.Errorf("%s: %v, want a 502 that says %s", c.name, err, c.at)
 		}
+		if _, refused := errs.RefusalOf(err); !refused {
+			t.Errorf("%s: %v is not read as Quader's refusal (R-CUR-034)", c.name, err)
+		}
 	}
 }
 

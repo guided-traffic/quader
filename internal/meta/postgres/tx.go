@@ -68,7 +68,7 @@ var _ meta.Runner = (*DB)(nil)
 // the Before hooks last, inside the transaction, and the After hooks once COMMIT
 // succeeded; the OnRollback hooks run when an attempt ends without a commit. A
 // retried attempt registers its hooks again; the hooks of a failed attempt are
-// dropped.
+// dropped. Any other failure of the database is typed as Read's is.
 func (db *DB) InTx(ctx context.Context, fn func(meta.Tx) error) error {
 	return db.transact(ctx, db.main, func(ptx pgx.Tx) (*txn, error) {
 		t := &txn{tx: ptx}
@@ -107,8 +107,9 @@ func beginOptions(ctx context.Context) pgx.TxOptions {
 // (SQLSTATE 57P01, a refused or timed-out connection, a standby) is retried
 // until retry.max_elapsed, and the failure that outlasts it is the database
 // being unavailable (errs.Unavailable, `database_unavailable`, 503). Any other
-// error is returned as it is, also one that only looks like a lost connection
-// while fn's connection stands (judge).
+// failure of the database is Quader's own (errs.Internal), its cause kept (failed);
+// an error of fn's own is returned as it is, also one that only looks like a lost
+// connection while fn's connection stands (judge).
 //
 // fn runs on one pooled connection, outside a transaction: it may issue several
 // statements, but they do not see one snapshot, and it must consume every row it
@@ -128,6 +129,24 @@ func (db *DB) Read(ctx context.Context, fn func(q.DBTX) error) error {
 	}
 	if err != nil && IsStatementTimeout(err) {
 		return Unavailable(err)
+	}
+	return failed(err)
+}
+
+// failed types a failure of the database that nothing below has mapped as Quader's own (errs.Internal), its cause kept: the function's
+// caller above may be one that takes an error of no shape of Quader's for another party's, as the proxy engine takes a format's for the
+// upstream's (Q-CUR-46470). A row that is not there, the end of the context and the function's own errors stay as they are.
+func failed(err error) error {
+	if _, ok := errs.As(err); ok || err == nil {
+		return err
+	}
+	var (
+		server  *pgconn.PgError
+		connect *pgconn.ConnectError
+		scan    pgx.ScanArgError
+	)
+	if errors.As(err, &server) || errors.As(err, &connect) || errors.As(err, &scan) || errors.Is(err, pgx.ErrTxClosed) {
+		return errs.E(errs.Internal, errs.CodeInternal, "Quader's own database failed.", errs.WithCause(err))
 	}
 	return err
 }
@@ -293,7 +312,7 @@ func (db *DB) transact(ctx context.Context, pool *pgxpool.Pool, body func(pgx.Tx
 		if IsStatementTimeout(err) {
 			return Unavailable(err)
 		}
-		return err
+		return failed(err)
 	}
 	if committed != nil {
 		committed.RunAfter()

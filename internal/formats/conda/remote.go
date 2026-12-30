@@ -388,7 +388,7 @@ func checked(ctx context.Context, what string, err error) error {
 	}
 	if a, ok := errors.AsType[*repodata.AddressError](err); ok {
 		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's "+what+" names a place of its own for its files, "+a.Error()+
-			": a client would fetch them from there and not from Quader. A Conda remote serves no such channel (formats/conda.md H-4103).", errs.WithCause(err))
+			": a client would fetch them from there and not from Quader. A Conda remote serves no such channel (formats/conda.md H-4103).", errs.WithCause(err), errs.WithOwnRule())
 	}
 	return invalidUpstream(what, err)
 }

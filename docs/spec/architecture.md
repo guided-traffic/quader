@@ -6578,7 +6578,9 @@ Priority: **MVP** · Covers: HA-062
     (SQLSTATE `57P01`, `57P02`, `57P03`, `25006`, `53300`, class `08`, a refused or timed-out connection)
     with the jittered backoff of `meta.InTx` until `database.retry.max_elapsed` or the request deadline,
     destroys the connection that failed so the retry finds the new primary, and ends as `503`
-    `database_unavailable` (R-ARCH-023) when the bound is used up. Any other error is returned unchanged.
+    `database_unavailable` (R-ARCH-023) when the bound is used up. Any other error of the database is `internal`, the driver's kept as its
+    cause, so a caller that asks for its SQLSTATE still finds it; no row, the end of the request and an error of the function itself are
+    returned unchanged. A transaction ends the same way.
     An error of the function that only looks like a lost connection (an unexpected end, a refused or reset connection) is the
     function's own unless the driver has closed the transaction's connection: it is returned unchanged, and the connection goes back
     to the pool ([Q-ARCH-150030](#q-arch-150030--the-driver-says-whether-a-functions-error-is-a-lost-connection)).

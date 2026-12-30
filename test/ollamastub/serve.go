@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -134,13 +135,23 @@ func (s *Server) serveRegistryManifest(w http.ResponseWriter, r *http.Request, m
 		return
 	}
 	h := w.Header()
-	h.Set("Content-Type", mf.MediaType)
+	h.Set("Content-Type", s.typeOf(m, mf))
 	h.Set("Content-Length", strconv.Itoa(len(mf.Body)))
 	h.Set("Vary", "Accept, User-Agent")
 	w.WriteHeader(http.StatusOK)
 	if r.Method == http.MethodGet {
 		_, _ = w.Write(mf.Body)
 	}
+}
+
+// typeOf is the type a manifest is served as: its own, or a list's while Mode.Mislabel names the model.
+func (s *Server) typeOf(m *model, mf *Manifest) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if slices.ContainsFunc(s.mode.Mislabel, func(n string) bool { return strings.EqualFold(n, m.name) }) {
+		return MediaList
+	}
+	return mf.MediaType
 }
 
 func (s *Server) manifestOf(m *model, ref string) *Manifest {

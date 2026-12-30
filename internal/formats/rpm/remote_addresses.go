@@ -52,7 +52,8 @@ func passedOn(p string, err error) error {
 	case err == nil:
 		return nil
 	case errors.Is(err, repodata.ErrInvalid):
-		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's "+p+" "+refusedFor(err)+" It is not stored.", errs.WithCause(err))
+		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's "+p+" "+refusedFor(err)+" It is not stored.", errs.WithCause(err),
+			errs.WithOwnRule())
 	case untrusted.IsTooLarge(err):
 		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "Quader refused the upstream's "+p+": "+detailOf(err)+
 			". It is not stored.", errs.WithCause(err))

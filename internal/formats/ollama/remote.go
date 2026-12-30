@@ -182,13 +182,13 @@ var errRefused = errors.New("ollama: the upstream's manifest is refused")
 // manifestRefused is the refusal of an upstream's manifest: a bad upstream document, 502, nothing stored (R-OLL-012). The reader's own
 // error (nil where the answer's type refused it) stays in the cause beside errRefused, so a bound it carries is found
 // (remote-curation.md R-CUR-034).
-func manifestRefused(why string, reader error) error {
+func manifestRefused(why string, reader error, opts ...errs.Option) error {
 	cause := errRefused
 	if reader != nil {
 		cause = fmt.Errorf("%w: %w", errRefused, reader)
 	}
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The upstream served a manifest the registry does not accept (MANIFEST_INVALID): "+why+".",
-		errs.WithCause(cause))
+		append(opts, errs.WithCause(cause))...)
 }
 
 // documentType is the mediaType member of a manifest's document, "" when it has none or is no JSON object.
@@ -214,13 +214,14 @@ func fetchedType(contentType string, data []byte) (string, error) {
 	switch {
 	case ct == TypeModel || ct == TypeList:
 		if doc != "" && doc != ct {
-			return "", manifestRefused("the document reads as "+strconv.Quote(cut(doc))+" and was served as "+ct, nil)
+			return "", manifestRefused("the document reads as "+strconv.Quote(cut(doc))+" and was served as "+ct, nil, errs.WithOwnRule())
 		}
 		return ct, nil
 	case ct == "application/json" && (doc == TypeModel || doc == TypeList):
 		return doc, nil
 	case ct == "application/json":
-		return "", manifestRefused("it was served as application/json and its mediaType names neither a model nor a model list", nil)
+		return "", manifestRefused("it was served as application/json and its mediaType names neither a model nor a model list", nil,
+			errs.WithOwnRule())
 	}
 	return "", manifestRefused("it was served as "+strconv.Quote(cut(contentType))+", neither a model, a model list nor JSON", nil)
 }

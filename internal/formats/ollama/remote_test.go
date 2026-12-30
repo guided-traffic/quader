@@ -46,10 +46,17 @@ func TestR_OLL_012_TheTypeOfAFetchedManifest(t *testing.T) {
 			t.Errorf("%s: stored as %q, want refused", c.name, got)
 		case c.want == "" && errCode(err) != errs.CodeUpstreamFailed:
 			t.Errorf("%s: refused with %v, want upstream_failed", c.name, err)
+		case c.want == "" && isRefusal(err) != (c.name == "a model served as a list" || c.name == "JSON without a manifest's type"):
+			t.Errorf("%s: %v is read as Quader's refusal: %t (R-CUR-034)", c.name, err, isRefusal(err))
 		case c.want != "" && (err != nil || got != c.want):
 			t.Errorf("%s: %q, %v; want %q", c.name, got, err, c.want)
 		}
 	}
+}
+
+func isRefusal(err error) bool {
+	_, ok := errs.RefusalOf(err)
+	return ok
 }
 
 // TestR_OLL_011_TheSignedTokenRequest: a Bearer challenge whose realm is on the upstream's host is answered with Ollama's signed token

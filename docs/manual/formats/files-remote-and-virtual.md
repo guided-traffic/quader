@@ -22,7 +22,7 @@ it from then on. Once an hour, when the file is read, it asks the server whether
 | A stored file | When it is read after the metadata period, one hour by default, a small request asks the server for the file's digest, size, date and tag. Where they differ, the new file replaces the stored one, together with its checksum and signature files |
 | The server does not answer, or no longer has the file | The stored file is served |
 | A server that states none of the four | The stored file stays; delete it, and the next download fetches the new one |
-| A name that redirects | A path the server redirects within its own host, such as `releases/latest/download/<file>`, is asked again after the metadata period, one hour by default |
+| A name that redirects | A path the server redirects within its own host, such as `releases/latest/download/<file>`, is asked again after the metadata period, one hour by default. A download in the background does not follow it |
 | A missing file | Remembered for half an hour: asking again answers `404` without asking the server |
 | A folder | Lists what the repository has stored, never the server's folder |
 | `<file>.sha256` and the others | The server's checksum file where it has one, else the digest Quader computed; `404` for a file the repository's rules do not deliver |

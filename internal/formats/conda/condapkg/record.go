@@ -255,13 +255,13 @@ func (ix *Index) decodeNoarch() error {
 // and a noarch package in noarch.
 func (ix Index) Check(f FileName, subdir string) error {
 	if ix.Name != f.Name || ix.Version != f.Version || ix.Build != f.Build {
-		return invalid("info/index.json names %s, the file name %s", quote(ix.Name+"-"+ix.Version+"-"+ix.Build), quote(f.Stem()))
+		return elsewhere("info/index.json names %s, the file name %s", quote(ix.Name+"-"+ix.Version+"-"+ix.Build), quote(f.Stem()))
 	}
 	if ix.Subdir != subdir {
-		return invalid("info/index.json names the subdir %s, the path %s", quote(ix.Subdir), quote(subdir))
+		return elsewhere("info/index.json names the subdir %s, the path %s", quote(ix.Subdir), quote(subdir))
 	}
 	if ix.Noarch != "" && subdir != Noarch {
-		return invalid("a noarch package lies in noarch, not in %s", quote(subdir))
+		return elsewhere("a noarch package lies in noarch, not in %s", quote(subdir))
 	}
 	return nil
 }

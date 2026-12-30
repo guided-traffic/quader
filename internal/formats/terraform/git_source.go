@@ -74,6 +74,8 @@ func writePkt(b *bytes.Buffer, s string) {
 type gitError struct {
 	detail string
 	server bool
+	// rule says that the commit is one Quader does not store, not an answer that breaks the protocol.
+	rule bool
 }
 
 func (e *gitError) Error() string { return e.detail }

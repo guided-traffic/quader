@@ -164,7 +164,7 @@ func readProviderParts(body io.Reader, boundary string, rel providerRelease, spo
 			break
 		}
 		if err != nil {
-			return nil, errs.E(errs.Invalid, errs.CodeInvalid, "The multipart body of a provider publish is malformed.", errs.WithCause(err))
+			return nil, malformedParts(err)
 		}
 		pre.left = -1 // the parser reads ahead; the bound holds for the preamble and the first part's headers
 		f, err := providerPart(part, rel, seen)
@@ -172,6 +172,10 @@ func readProviderParts(body io.Reader, boundary string, rel providerRelease, spo
 			return nil, err
 		}
 		if err := out.take(f, part, spool); err != nil {
+			var typed *errs.Error
+			if errors.Is(err, io.ErrUnexpectedEOF) && !asErr(err, &typed) {
+				return nil, malformedParts(err) // the body ended inside the part
+			}
 			return nil, err
 		}
 	}
@@ -185,6 +189,10 @@ func readProviderParts(body io.Reader, boundary string, rel providerRelease, spo
 		out.Protocols = []string{"5.0"}
 	}
 	return out, nil
+}
+
+func malformedParts(err error) error {
+	return errs.E(errs.Invalid, errs.CodeInvalid, "The multipart body of a provider publish is malformed.", errs.WithCause(err))
 }
 
 func providerPart(part *multipart.Part, rel providerRelease, seen map[string]bool) (providerFile, error) {

@@ -13,9 +13,10 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/errs"
-	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/outbound"
@@ -196,7 +197,7 @@ func withExchange(e *errs.Error, x Exchange) *errs.Error {
 // Quader refused an address the upstream named, that address as the target, and where a bound of Quader's refused it, the bound.
 //
 // The class comes, in this order, from a bound mark anywhere in the error's cause chain (errs.WithBound: always Quader's bound), from
-// the reader's refusal of an archive a client would write through its own link (untrusted.ErrThroughLink: always Quader's), from the row
+// what a reader of Quader's refused under the code of a format's wrapper (errs.RefusalOf, Q-CUR-46470: always Quader's), from the row
 // of the error's code ([codeRows]), and for a code that says only that something of the upstream failed (upstream_error,
 // upstream_failed, an error of no shape of Quader's) from the attempt's last answer in ctx's [AttemptLog] (Q-CUR-311): a success the
 // format refused is upstream_invalid at parse, any other status the class of its status. The caller sets the file, the attempt, the
@@ -259,14 +260,14 @@ func describe(ctx context.Context, err error) remotecuration.Failure {
 		if b.Entry != "" { // the upstream's word: in the detail alone, never in the plain sentence nor in the bound
 			engine = remotecuration.AtEntry(observability.Scrub(b.Entry))
 		}
-	case ok && errors.Is(err, untrusted.ErrThroughLink):
-		// Quader's own refusal of an archive (architecture.md Q-ARCH-1597), whatever code the format's answer gave it: the failure has the
-		// reader's code, since a screen reads upstream_package_mismatch as the upstream's fault.
-		f.Class, f.Step, f.Code = remotecuration.ClassContentRefused, remotecuration.StepParse, errs.CodeContentRefused
+	case ok && !exchanged && refusedByReader(&f, ee, err):
 		if seen && last.Success() {
 			answerFacts(&f, last)
+			if row, known := codeRows()[ee.Code]; !known || row.unspecific {
+				refusedExcerpt(&f, last)
+			}
 		}
-		engine = ee.Detail
+		engine = f.Detail
 	case !ok:
 		if !seen || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			f.Detail = "The download failed inside Quader: " + truncate(observability.Scrub(err.Error()), 300)
@@ -285,6 +286,43 @@ func describe(ctx context.Context, err error) remotecuration.Failure {
 	f = sided(f)
 	f.Detail = describeDetail(f, engine)
 	return f
+}
+
+// refusedByReader gives f the class of what a reader of Quader's refused of the answer (errs.RefusalOf, Q-CUR-46470), with the reader's
+// own words as f's detail, and reports whether it did: where the code of the format's answer says only that something of the upstream
+// failed, names another package, or has no row and is a reader's. A code with a row of its own (an integrity check, a gate, a format's
+// invalid document) keeps it.
+func refusedByReader(f *remotecuration.Failure, ee *errs.Error, err error) bool {
+	row, known := codeRows()[ee.Code]
+	switch {
+	case known && !row.unspecific && ee.Code != errs.CodeUpstreamPackageMismatch && ee.Code != errs.CodeContentRefused:
+		return false
+	case !known && ee.Kind != errs.Invalid && ee.Kind != errs.Unprocessable:
+		return false
+	}
+	refusal, ok := errs.RefusalOf(err)
+	if !ok {
+		return false
+	}
+	f.Class, f.Step, f.Code = remotecuration.ClassContentRefused, remotecuration.StepParse, errs.CodeContentRefused
+	f.Detail = readerSays(refusal.Detail)
+	return true
+}
+
+// readerSays is a reader's refusal as a sentence after another: a reader words it as a sentence, or as a clause without a capital letter
+// and without a full stop.
+func readerSays(detail string) string {
+	detail = strings.TrimSpace(observability.Scrub(detail))
+	if detail == "" {
+		return ""
+	}
+	if !strings.HasSuffix(detail, ".") {
+		detail += "."
+	}
+	if r, _ := utf8.DecodeRuneInString(detail); !unicode.IsUpper(r) {
+		detail = "The reason: " + detail
+	}
+	return detail
 }
 
 // boundStep is the step of a refusal at a bound that no exchange names. answered says that the attempt's last answer was a success.
@@ -315,8 +353,10 @@ func byCode(f *remotecuration.Failure, ee *errs.Error, exchanged bool, last Answ
 		f.Class, f.Step = remotecuration.ClassUpstreamInvalid, remotecuration.StepParse
 		answerFacts(f, last)
 		refusedExcerpt(f, last)
-	case ee.Code == errs.CodeUpstreamBodyShort && seen, ee.Code == errs.CodeContentRefused && seen && last.Success():
+	case ee.Code == errs.CodeUpstreamBodyShort && seen, ee.Code == errs.CodeUpstreamMoved && seen:
 		answerFacts(f, last)
+	case (f.Class == remotecuration.ClassIntegrity || ee.Code == errs.CodeUpstreamPackageMismatch) && !exchanged && seen && last.Success():
+		answerFacts(f, last) // the answer whose bytes do not hold
 	case f.Class == remotecuration.ClassUpstreamInvalid && !exchanged && seen && last.Success():
 		// A format's own code of a document it refused (npm_invalid_upstream_document): the answer it refused (R-CUR-035).
 		answerFacts(f, last)
@@ -473,6 +513,7 @@ func codeRows() map[string]codeRow {
 		errs.CodeInsecureRedirect:         {class: remotecuration.ClassUpstreamUnexpected, step: remotecuration.StepStatus},
 		errs.CodeForeignHostDenied:        {class: remotecuration.ClassUpstreamUnexpected, step: remotecuration.StepStatus},
 		errs.CodeUpstreamPackageMismatch:  {class: remotecuration.ClassUpstreamUnexpected, step: remotecuration.StepStatus},
+		errs.CodeUpstreamMoved:            {class: remotecuration.ClassUpstreamUnexpected, step: remotecuration.StepStatus},
 
 		errs.CodeNPMInvalidUpstreamDocument:   {class: remotecuration.ClassUpstreamInvalid, step: remotecuration.StepParse},
 		errs.CodeNuGetInvalidUpstreamDocument: {class: remotecuration.ClassUpstreamInvalid, step: remotecuration.StepParse},

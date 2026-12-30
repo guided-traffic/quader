@@ -40,7 +40,7 @@ func documentRefused(what, shape string, err error) error {
 	if e, ok := errs.As(err); ok && untrusted.IsTooLarge(err) {
 		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "Quader does not read "+what+" of the upstream: "+e.Detail+".", errs.WithCause(err))
 	}
-	return upstreamBroken(what + " (" + shape + ")")
+	return upstreamBroken(what+" ("+shape+")", errs.WithCause(err))
 }
 
 // listReader reads the lists of an upstream's document that passed checkUpstream.

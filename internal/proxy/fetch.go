@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptrace"
 	"net/url"
@@ -11,6 +12,7 @@ import (
 	"strconv"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
@@ -872,14 +874,19 @@ func (f *fetcher) admitBody(ctx context.Context, resp *http.Response) (flightRes
 	if f.res.stage.Whole && f.res.continuing() {
 		return flightResult{}, true // the first answer passed these checks, and no byte is read
 	}
-	// A refusal here costs a request and no body: a client's failed download, and nothing to remember (Q-REPO-744).
+	// A refusal before the body costs a request and no transfer: a client's failed download, and nothing to remember (Q-REPO-744).
 	refused := func(err error) (flightResult, bool) {
 		f.clientFailure(ctx, err)
 		return flightResult{err: err, status: resp.StatusCode}, false
 	}
-	if err := f.accept(resp); err != nil {
-		if errors.Is(err, errs.ErrUpstreamMoved) {
+	if read, err := f.accept(resp); err != nil {
+		switch {
+		case errors.Is(err, errs.ErrUpstreamMoved):
 			return flightResult{err: err, status: resp.StatusCode}, false // the format asks for the file where it is: no download failed
+		case read && f.read.err != nil:
+			return f.transportFailure(ctx, f.read.err, false), false // the transfer broke off while the format read it
+		case read:
+			return f.refuse(ctx, asUpstreamError(err), f.read.sum(), resp.StatusCode), false // the format read the body itself
 		}
 		return refused(asUpstreamError(err))
 	}
@@ -942,10 +949,16 @@ func (r Request) spoolKey() string {
 }
 
 // asUpstreamError keeps an *errs.Error and gives any other error of an adapter the
-// shape of an upstream error.
+// shape of an upstream error, but one of the replica's own disk, from which a hook
+// reads the spooled body: that is Quader's (Q-CUR-46470).
 func asUpstreamError(err error) error {
 	if _, ok := errs.As(err); ok {
 		return err
+	}
+	var file *fs.PathError
+	var sys syscall.Errno
+	if errors.As(err, &file) && errors.As(file.Err, &sys) {
+		return errs.E(errs.Internal, errs.CodeInternal, "Quader could not read its own copy of the file.", errs.WithCause(err))
 	}
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream answered with something the format cannot use.", errs.WithCause(err))
 }

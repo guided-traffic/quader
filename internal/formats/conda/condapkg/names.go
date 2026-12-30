@@ -7,6 +7,7 @@
 package condapkg
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -100,6 +101,15 @@ func separator(c byte) bool { return c == '.' || c == '-' || c == '_' }
 // invalid is the refusal of a file Quader does not read as a conda package: 400 conda_invalid_package with the reason.
 func invalid(format string, args ...any) *errs.Error {
 	return errs.E(errs.Invalid, errs.CodeCondaInvalidPackage, "The file is not a conda package Quader reads: "+fmt.Sprintf(format, args...)+".")
+}
+
+// ErrAnotherPath is under the refusal of a package that reads and belongs at another path than the one it came from.
+var ErrAnotherPath = errors.New("conda: the package belongs at another path")
+
+func elsewhere(format string, args ...any) *errs.Error {
+	e := invalid(format, args...)
+	e.Err = ErrAnotherPath
+	return e
 }
 
 // quote keeps an attacker-chosen string from filling an error message.

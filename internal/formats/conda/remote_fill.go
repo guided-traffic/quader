@@ -2,6 +2,7 @@ package conda
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"strings"
 
@@ -131,6 +132,9 @@ func (f *Format) inspectFile(ctx context.Context, cp condaPath, fx fetch, known 
 	rec, about, err := f.read(ctx, sp, cp)
 	if err != nil {
 		if e, ok := errs.As(err); ok && (e.Kind == errs.Invalid || e.Kind == errs.TooLarge || e.Code == untrusted.CodeRefused) {
+			if errors.Is(err, condapkg.ErrAnotherPath) {
+				err = errors.New(e.Detail) // another package, which no reader refused (errs.RefusalOf)
+			}
 			return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageMismatch, "The upstream's "+cp.file.String()+
 				" is not the conda package its path names: "+strings.TrimSuffix(e.Detail, ".")+". It is not stored.", errs.WithCause(err))
 		}

@@ -56,7 +56,7 @@ func parseConfig(doc []byte) (*upstreamConfig, error) {
 		AuthRequired bool    `json:"auth-required"`
 	}
 	if err := untrusted.UnmarshalJSON(doc, untrusted.Limits{DocumentBytes: maxDiscoveryBytes}, &in); err != nil {
-		return nil, notAConfig(err.Error())
+		return nil, notAConfig(err.Error(), errs.WithCause(err))
 	}
 	if in.DL == nil || *in.DL == "" {
 		return nil, notAConfig("it names no dl")
@@ -88,8 +88,8 @@ func webURL(raw string) (*url.URL, error) {
 }
 
 // notAConfig is the 502 of an upstream's config.json that Cargo could not read either.
-func notAConfig(why string) error {
-	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's config.json is no sparse registry's configuration: "+why+".")
+func notAConfig(why string, opts ...errs.Option) error {
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's config.json is no sparse registry's configuration: "+why+".", opts...)
 }
 
 // expandDL is a .crate's address from a dl template (R-CARGO-015): the markers replaced by the crate's name as its line spells it, the

@@ -230,7 +230,8 @@ func hasRootConfig(names []string) bool {
 	return false
 }
 
-// archiveError keeps a bound crossed (413) and turns every other refusal of the readers into the format's 422 with the reader's rule.
+// archiveError keeps a bound crossed (413) and turns every other refusal of the readers into the format's 422 with the reader's rule. An
+// error no reader typed is the source's and stays what it is.
 func archiveError(err error) error {
 	var e *errs.Error
 	switch {
@@ -246,7 +247,7 @@ func archiveError(err error) error {
 	case asErr(err, &e):
 		return err
 	}
-	return invalidArchive("The archive cannot be read: " + err.Error())
+	return err
 }
 
 func quote(s string) string {

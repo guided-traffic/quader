@@ -266,7 +266,7 @@ func checkPair(root string, p fetchedPair, keys upstreamKeys) (rows.RemoteRoot, 
 	md, err := readRepoMD(p.repoMD)
 	if err != nil {
 		return rows.RemoteRoot{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError,
-			"The upstream's repomd.xml of "+rootName(root)+" "+refusedFor(err), errs.WithCause(err))
+			"The upstream's repomd.xml of "+rootName(root)+" "+refusedFor(err), errs.WithCause(err), errs.WithOwnRule())
 	}
 	signer, err := verifyPair(p.repoMD, p.sig, keys)
 	if err != nil {

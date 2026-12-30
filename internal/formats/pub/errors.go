@@ -1,16 +1,15 @@
 package pub
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
-	"encoding/xml"
 	"errors"
 	"mime"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -184,13 +183,19 @@ func jsonError(code, text string) []byte {
 // xmlError is the body of a refusal of the upload: the error document of a storage service, which dart pub reads for <Code> and
 // <Message>.
 func xmlError(code, text string) []byte {
-	var b bytes.Buffer
-	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?><Error><Code>`)
-	_ = xml.EscapeText(&b, []byte(code)) // a bytes.Buffer never fails a write
-	b.WriteString(`</Code><Message>`)
-	_ = xml.EscapeText(&b, []byte(text))
-	b.WriteString(`</Message></Error>`)
-	return b.Bytes()
+	return []byte(`<?xml version="1.0" encoding="UTF-8"?><Error><Code>` + elementText(code) + `</Code><Message>` + elementText(text) +
+		`</Message></Error>`)
+}
+
+// elementText is s as the text of an XML element: what is markup there is escaped, a quote is none, and U+FFFD stands for what XML 1.0
+// admits nowhere.
+func elementText(s string) string {
+	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(strings.Map(func(r rune) rune {
+		if r == '\t' || r == '\n' || r == '\r' || r >= ' ' && r != 0xFFFE && r != 0xFFFF {
+			return r // a surrogate is no rune of a string: it reads as U+FFFD
+		}
+		return utf8.RuneError
+	}, s))
 }
 
 // acceptsVersion2 reports whether a request's Accept admits version 2 of the API (R-PUB-005, Q-PUB-3): no Accept, a range that admits

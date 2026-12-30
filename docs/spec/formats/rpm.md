@@ -823,7 +823,7 @@ costs only itself, and a namespace is known by its name, `stream` of [stream.go]
 - **No other server** ([Q-RPM-212](#q-rpm-212--a-repository-whose-metadata-send-its-clients-to-another-server-is-refused),
   [Q-RPM-213](#q-rpm-213--a-metadata-file-is-examined-by-a-scan-for-the-one-element-while-it-is-fetched)).
   dnf takes a file from another server when its `location` has an `xml:base` or an absolute `href`; the rules, the digests and the rows of
-  the remote then see nothing of it. The remote refuses such metadata, `502` `upstream_error` naming the address:
+  the remote then see nothing of it. The remote refuses such metadata, `502` `upstream_error` naming the address, a refusal of Quader's own on the tab **Downloads** (R-CUR-034):
 
   | What names another server | What a client gets |
   |---|---|

@@ -88,6 +88,10 @@ describe('The sentence of a download failure', () => {
     expect(says({ class: 'upstream_unexpected', code: 'upstream_package_mismatch' })).toContain(
       'another package',
     );
+    // R-CUR-034: a path that moved is no status Quader does not expect.
+    expect(says({ class: 'upstream_unexpected', code: 'upstream_moved', status: 302 })).toBe(
+      'The upstream answers this path with a redirect to another of its paths. A download in the background does not follow it; the file is stored under the other path when someone asks for it.',
+    );
     expect(says({ class: 'upstream_unexpected', code: 'npm_invalid_upstream_document' })).toBe(
       says({ class: 'upstream_unexpected', code: 'nuget_invalid_upstream_document' }),
     );
@@ -132,6 +136,10 @@ describe('The sentence of a download failure', () => {
     );
     expect(says({ class: 'content_refused', code: 'upstream_content_type_blocked' })).toContain(
       'a page in place of the file',
+    );
+    // R-CUR-034: what a reader of Quader's refuses is said once, whatever the reason.
+    expect(says({ class: 'content_refused', code: 'content_refused', status: 200 })).toBe(
+      'Quader does not accept what the upstream sent for this file, so nothing was stored. Asking again changes nothing until the upstream publishes it differently; the technical details say what Quader refused.',
     );
     expect(says({ class: 'bound', code: 'npm_too_large' })).toBe(
       says({ class: 'bound', code: 'upstream_item_too_large' }),
@@ -838,7 +846,7 @@ describe('The sentence of a download failure', () => {
     const translations = Object.fromEntries(
       [...german.matchAll(unit)].map((m) => [m[1]!, xml(ph(m[2]!))]),
     );
-    expect(Object.keys(translations)).toHaveLength(95 + BOUND_KEYS.length);
+    expect(Object.keys(translations)).toHaveLength(96 + BOUND_KEYS.length);
     const english = BOUND_KEYS.map((k) => boundWords(k));
     loadTranslations(translations);
     try {
@@ -858,6 +866,12 @@ describe('The sentence of a download failure', () => {
       );
       expect(says({ class: 'bound', code: 'bulk_max_versions' })).toBe(
         'Der Sammeldownload hat so viele Versionen eingereiht, wie seine Grenze erlaubt, und reiht keine weiteren ein.',
+      );
+      expect(says({ class: 'content_refused', code: 'content_refused', status: 200 })).toBe(
+        'Quader nimmt nicht an, was der Upstream für diese Datei gesendet hat; es wurde nichts gespeichert. Ein weiterer Versuch ändert nichts, solange der Upstream sie nicht anders veröffentlicht; die technischen Details sagen, was Quader abgelehnt hat.',
+      );
+      expect(says({ class: 'upstream_unexpected', code: 'upstream_moved', status: 302 })).toContain(
+        'einer Weiterleitung auf einen anderen seiner Pfade',
       );
       // Q-CUR-330: the bound's key is worded in the screen's language; an unknown key reads without a name.
       expect(

@@ -143,8 +143,54 @@ func TestR_CUR_034_AFailureSaysWhoseItIs(t *testing.T) {
 			t.Errorf("class %s side %s step %s code %s status %d recourse %s, want content_refused, quader, parse, content_refused, 200, repeats",
 				got.Class, got.Side, got.Step, got.Code, got.Status, got.Recourse(false))
 		}
-		if !strings.HasPrefix(got.Detail, "Quader refuses what ") || !strings.Contains(got.Detail, says) {
+		if !strings.HasPrefix(got.Detail, "Quader does not accept what ") || !strings.Contains(got.Detail, says) {
 			t.Errorf("detail %q", got.Detail)
+		}
+	})
+
+	// Q-CUR-46470: a verdict of one of Quader's readers is read under every code a format's answer gives it; a code that says more than
+	// that something failed keeps its class.
+	t.Run("what a reader refuses is Quader's refusal under every wrapper", func(t *testing.T) {
+		srv := serve(t, http.StatusOK, "application/octet-stream", "an archive")
+		ctx := WithAttemptLog(context.Background())
+		if err := fetchRecorded(ctx, t, srv.URL+"/a.tar.gz"); err != nil {
+			t.Fatal(err)
+		}
+		reader := errs.E(errs.Unprocessable, "no_row", "a name stands twice")
+		wrap := func(code string, cause error) error {
+			return errs.E(errs.UpstreamFailed, code, "The wrapper's words.", errs.WithCause(cause))
+		}
+		const says = "The reason: a name stands twice."
+		for _, c := range []struct {
+			name   string
+			err    error
+			class  remotecuration.FailureClass
+			step   remotecuration.FailureStep
+			detail string
+		}{
+			{"under another package", wrap(errs.CodeUpstreamPackageMismatch, reader), remotecuration.ClassContentRefused, remotecuration.StepParse, says},
+			{"under an unspecific code", wrap(errs.CodeUpstreamError, reader), remotecuration.ClassContentRefused, remotecuration.StepParse, says},
+			{"under two wrappers", wrap(errs.CodeUpstreamFailed, fmt.Errorf("b: %w", wrap(errs.CodeUpstreamError, reader))), remotecuration.ClassContentRefused, remotecuration.StepParse, says},
+			{"beside another error", wrap(errs.CodeUpstreamError, errors.Join(errors.New("x"), reader)), remotecuration.ClassContentRefused, remotecuration.StepParse, says},
+			{"under the reader's code", wrap(errs.CodeContentRefused, reader), remotecuration.ClassContentRefused, remotecuration.StepParse, "The wrapper's words."},
+			{
+				"a format's own rule", errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "Quader does not read this.", errs.WithOwnRule()),
+				remotecuration.ClassContentRefused, remotecuration.StepParse, "Quader does not read this.",
+			},
+			{"another package with a raw cause", wrap(errs.CodeUpstreamPackageMismatch, errors.New("x")), remotecuration.ClassUpstreamUnexpected, remotecuration.StepStatus, "The wrapper's words."},
+			{"an unspecific code with a raw cause", wrap(errs.CodeUpstreamError, errors.New("x")), remotecuration.ClassUpstreamInvalid, remotecuration.StepParse, "The wrapper's words."},
+			{"an integrity check", wrap(errs.CodeUpstreamIntegrityMismatch, reader), remotecuration.ClassIntegrity, remotecuration.StepVerify, "The wrapper's words."},
+			{"a format's invalid document", wrap(errs.CodeNPMInvalidUpstreamDocument, reader), remotecuration.ClassUpstreamInvalid, remotecuration.StepParse, "The wrapper's words."},
+			{"a path that moved", wrap(errs.CodeUpstreamMoved, errors.Join(errs.ErrUpstreamMoved, reader)), remotecuration.ClassUpstreamUnexpected, remotecuration.StepStatus, "The wrapper's words."},
+		} {
+			got := Describe(ctx, c.err)
+			if got.Class != c.class || got.Step != c.step || got.Side != c.class.Side() || !strings.Contains(got.Detail, c.detail) {
+				t.Errorf("%s: class %s step %s side %s detail %q, want %s at %s with %q", c.name, got.Class, got.Step, got.Side, got.Detail,
+					c.class, c.step, c.detail)
+			}
+			if got.Status != http.StatusOK || !strings.HasPrefix(got.Address, srv.URL) {
+				t.Errorf("%s: status %d, address %q: the failure does not name the answer", c.name, got.Status, got.Address)
+			}
 		}
 	})
 

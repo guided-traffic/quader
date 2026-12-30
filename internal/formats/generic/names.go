@@ -40,7 +40,7 @@ const maxNameHops = 5
 // movedAnswer is the refusal AcceptResponse gives a file's answer that came through a redirect within the upstream's origin: the handler
 // asks the name and serves its target. It reaches a client only where no handler asks (a background download of the path).
 func movedAnswer() error {
-	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError,
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamMoved,
 		"The upstream answers this path with a redirect to another of its paths; the file is fetched under that path.", errs.WithCause(errs.ErrUpstreamMoved))
 }
 

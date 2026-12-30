@@ -118,7 +118,7 @@ func readPage(e extension, offset int, doc []byte) (upstreamPage, error) {
 		return upstreamPage{}, notADocument("list of the versions of "+e.id(), err)
 	}
 	if pg.Offset != offset || pg.TotalSize < 0 {
-		return upstreamPage{}, notADocument("list of the versions of "+e.id(), errs.E(errs.Invalid, errs.CodeInvalid, "another offset"))
+		return upstreamPage{}, notADocument("list of the versions of "+e.id(), errs.E(errs.Invalid, errs.CodeInvalid, "it answers another offset than the one asked for"))
 	}
 	for _, o := range pg.Extensions {
 		if err := o.of(e); err != nil {

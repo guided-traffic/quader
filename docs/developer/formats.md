@@ -1394,8 +1394,14 @@ and writes its row there.
    (what was counted, the bound, the count: exact where known, else where the reader stopped), and a wrapper of its fill keeps the cause
    (`%w` or `errs.WithCause`): the download queue then says that Quader refused it and does not retry
    ([R-CUR-034](../spec/remote-curation.md#r-cur-034--a-failure-says-whose-it-is-and-whether-another-attempt-can-change-it), Q-CUR-317).
+   A reader's refusal of what an upstream sent needs only its cause kept in the same way. A rule of the format's own that has no reader's
+   error as its cause (an address in an index, a type Quader does not serve) is marked with `errs.WithOwnRule()`
+   ([Q-CUR-46470](../spec/remote-curation.md#q-cur-46470--what-a-reader-of-quaders-refuses-is-quaders-refusal-whatever-its-wrapper-says));
+   a wrapper that says "another package" does it only where the package is another one, and then leaves the cause out. A format that reads
+   the body while it arrives hands the body's own failure on as it came, without a type (`arriving` of
+   [module_transcode.go](../../internal/formats/terraform/module_transcode.go)): it is the transfer's, not the file's.
    Other bytes of a file it fetched are refused with an integrity code of `proxy.Describe`, never as the upstream's failure.
-   **Held:** kit check 28 for the integrity code. **Not held:** the mark of a bound, which only the format's unit test of each site asks.
+   **Held:** kit check 28 for the integrity code. **Not held:** the mark of a bound and of a rule, which only the format's unit test of each site asks.
    Give every route at least one example; a name that two routes could both match needs a `Route.Match` that tells them apart.
    A `Download` route whose clients all check a digest declares it in `Route.ClientDigest`, with its evidence, and gets its row in
    `TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck` ([What a signed link needs of a format](#what-a-signed-link-needs-of-a-format));

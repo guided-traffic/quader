@@ -891,6 +891,10 @@ const (
 	CodeUpstreamPackageMismatch = "upstream_package_mismatch"
 )
 
+// CodeUpstreamMoved is the 502 of a path the upstream answers with a redirect to another of its paths, for a download that does not follow
+// it (formats/generic.md R-GENERIC-021); its cause is [ErrUpstreamMoved].
+const CodeUpstreamMoved = "upstream_moved"
+
 // Codes of the OCI registry protocol (R-OCI-008): the format's WriteError renders each as the distribution specification's code
 // next to it, so a handler names the outcome and the shape of the answer stays the format's.
 const (
@@ -1897,7 +1901,7 @@ var registry = []CodeInfo{
 	{CodeNotCachedOnlyIfCached, UpstreamTimeout, "Not cached", "The request carried Cache-Control: only-if-cached and the path is not in the cache (RFC 9111 section 5.2.1.7)."},
 	// <<< M2 proxy
 	// >>> M2 untrusted
-	{CodeContentRefused, Unprocessable, "Content refused", "The package content has a structure Quader does not read: duplicate names, link entries, a document type declaration, names two readers would resolve differently, an archive entry that is encrypted or that the archive describes in two ways, or a document that is not well-formed. A pub remote answers it with 502 for an upstream's archive Quader refuses by a rule: the detail names the entry and the rule, and nothing is stored."},
+	{CodeContentRefused, Unprocessable, "Content refused", "The package content has a structure Quader does not read: duplicate names, link entries, a document type declaration, names two readers would resolve differently, an archive entry that is encrypted or that the archive describes in two ways, or a document that is not well-formed. A pub remote answers it with 502 for an upstream's archive Quader refuses by a rule: the detail names the entry and the rule, and nothing is stored. A failed download has this code whenever a reader or a rule of Quader's refuses what the upstream sent, also where the client was answered with a code of the format."},
 	// <<< M2 untrusted
 	// >>> M2 ownership
 	{CodePackageOwnedByOtherOwner, Forbidden, "Package owned by another owner", "The action is granted, but the package name is owned and the caller is none of its owners and holds no manage on it; an owner or a holder of manage adds the caller as an owner."},
@@ -2023,6 +2027,7 @@ var registry = []CodeInfo{
 	{CodeNuGetNotImplemented, NotImplemented, "NuGet operation not implemented", "The operation is part of the NuGet v3 protocol and is not served by this build of Quader yet."},
 	{CodeNuGetInvalidUpstreamDocument, UpstreamFailed, "Invalid NuGet upstream document", "The upstream answered a NuGet metadata request (version list, registration index or page) with a document that is not what the request promises. The previous copy, if any, is kept and served."},
 	{CodeUpstreamPackageMismatch, UpstreamFailed, "Upstream served another package", "The upstream answered a package request with a package file or a package's metadata that declares another package or version: a NuGet .nupkg whose ID or version is not the one asked for (or whose archive Quader's reader refuses, so that they cannot be checked), a Debian package file whose control data names another package or version than the signed index that lists it, a Conda shard that lists a record of another package than the name its shard index gives it, or a VS Code extension's .vsix whose package.json or extension.vsixmanifest names another extension, version or target platform (or that Quader's reader refuses). Nothing is stored."},
+	{CodeUpstreamMoved, UpstreamFailed, "Upstream moved the path", "The upstream answers the path with a redirect to another of its own paths. A client's request follows it; a download in the background does not, so nothing is stored under this path. The file is stored under the other path when a client asks for it."},
 	// <<< M3 nuget
 	{CodeTerraformInvalidName, Unprocessable, "Invalid Terraform module address", "A module namespace or name is 1 to 64 ASCII letters, digits, - and _, starting and ending with a letter or a digit; a target system is 1 to 64 lower-case letters and digits."},
 	{CodeTerraformInvalidVersion, Unprocessable, "Invalid Terraform version", "A version is a semantic version 2.0.0 of at most 128 characters without build metadata; a leading v of an upload is dropped."},

@@ -38,6 +38,9 @@ func TestR_APK_015_AnIndexThatSendsApkElsewhereIsRefused(t *testing.T) {
 			strings.Contains(e.Detail, "no apk index") {
 			t.Errorf("the fill of %s: %v, want 502 %s naming the spec", file, err, errs.CodeUpstreamError)
 		}
+		if _, refused := errs.RefusalOf(err); !refused {
+			t.Errorf("the fill of %s: %v is not read as Quader's refusal (R-CUR-034)", file, err)
+		}
 		a := formats.ProbeAnswer{Address: "https://apk.upstream.test/" + path, Status: http.StatusOK, Body: doc}
 		if v := (remoteAdapter{f: New()}).ProbeVerify(a, trusted); v.Code != probeIndexUnreadable || !strings.Contains(v.Message, spec) ||
 			strings.Contains(v.Message, "no index apk reads") {

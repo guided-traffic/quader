@@ -612,7 +612,7 @@ sequenceDiagram
   `<url><project>/`. There is no index suffix and no scoped path: each is a URL of its own.
 - **Asking the upstream** (Q-PYPI-11): `Accept: application/vnd.pypi.simple.v1+json, application/vnd.pypi.simple.v1+html;q=0.2,
   text/html;q=0.01`. The page is stored as it came (R-REPO-043), JSON or HTML, and served in the form the client asks (R-PYPI-006). An
-  answer of another type, or one that does not parse as a page, answers `502 upstream_error` and stores nothing. A major `api-version`
+  answer of another type, or one that does not parse as a page, answers `502 upstream_error` and stores nothing; what Quader's reader refuses of a page is Quader's refusal (R-CUR-034). A major `api-version`
   above 1 is refused alike; a higher minor version is read. A page above 64 MiB or 100,000 files (links, in HTML) is refused in Quader's
   name, the files counted while they are read
   ([Q-ARCH-1583](../architecture.md#q-arch-1583--a-pypi-page-is-read-up-to-100000-files-a-terraform-list-up-to-20000-versions)).

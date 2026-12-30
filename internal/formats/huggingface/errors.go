@@ -185,7 +185,8 @@ func entryNotFound(commit, path string) error {
 
 // upstreamBroken is the 502 of an upstream document the format refuses (R-HF-016): nothing of it is stored.
 func upstreamBroken(detail string, opts ...errs.Option) error {
-	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The upstream sent a document Quader refuses: "+detail+".", opts...)
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The upstream sent a document Quader refuses: "+detail+".",
+		append(opts, errs.WithOwnRule())...)
 }
 
 // maxQuoted bounds what a message repeats of a name, in bytes: a branch's or a tag's name whole, not a line of 16 MiB in the body and in

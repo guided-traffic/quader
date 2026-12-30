@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
+	"errors"
 	"io"
 	"log/slog"
 	"strings"
@@ -55,16 +56,17 @@ func parsePackingNote(n string) packing {
 // one. The tar inside passes the fill's inspection as any stored archive does. A refusal is the reader's error.
 func transcodeArchive(log *slog.Logger, body io.ReadCloser, note packing, l untrusted.Limits, p formats.Path) io.ReadCloser {
 	pr, pw := io.Pipe()
+	src := &arriving{ReadCloser: body}
 	var err error
 	panics.Go(log, "the transcoding of a module archive of a Terraform remote", func() {
-		err = transcode(context.Background(), body, pw, note, l)
+		err = transcode(context.Background(), src, pw, note, l)
 	}, func(panicked error) {
 		_ = body.Close()
 		switch {
 		case panicked != nil:
 			err = errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's module archive could not be transcoded.", errs.WithCause(panicked))
 		case err != nil:
-			err = refusedArchive(p, err)
+			err = refusedArchive(p, src.failure(err))
 		}
 		_ = pw.CloseWithError(err)
 	})
@@ -112,6 +114,29 @@ func decodeReason(err error) string {
 		return strings.TrimSuffix(e.Detail, ".")
 	}
 	return err.Error()
+}
+
+// arriving is an upstream's body that a rewrite reads: it keeps the body's first failure, which is the transfer's, whatever a reader above
+// it makes of it (remote-curation.md R-CUR-034).
+type arriving struct {
+	io.ReadCloser
+	err error
+}
+
+func (a *arriving) Read(p []byte) (int, error) {
+	n, err := a.ReadCloser.Read(p)
+	if err != nil && !errors.Is(err, io.EOF) && a.err == nil {
+		a.err = err
+	}
+	return n, err
+}
+
+// failure is the body's own failure when it had one, else err.
+func (a *arriving) failure(err error) error {
+	if a.err != nil {
+		return a.err
+	}
+	return err
 }
 
 // contextReader stops a read once ctx ends.

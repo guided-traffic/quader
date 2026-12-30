@@ -141,8 +141,12 @@ func TestR_CONAN_017_AnAnswerThatIsNoneOfItsPathsIsNotStored(t *testing.T) {
 		{"a list in place of the binaries", ref + "/search", `[]`},
 		{"JSON too deep", ref + "/search", strings.Repeat(`{"a":`, 100_000) + "1" + strings.Repeat("}", 100_000)},
 	} {
-		if got := upstreamCode(fill(c.path, c.body)); got != errs.CodeUpstreamError {
+		err := fill(c.path, c.body)
+		if got := upstreamCode(err); got != errs.CodeUpstreamError {
 			t.Errorf("%s: %q, want 502 upstream_error", c.name, got)
+		}
+		if _, refused := errs.RefusalOf(err); c.name == "a web page" && !refused {
+			t.Errorf("%s: %v is not read as Quader's refusal (R-CUR-034)", c.name, err)
 		}
 	}
 	if got := upstreamCode(fill(ref+"/revisions", strings.Repeat(" ", maxAnswerBytes+1))); got != errs.CodeUpstreamItemTooLarge {

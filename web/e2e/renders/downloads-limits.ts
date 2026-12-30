@@ -74,7 +74,7 @@ function limitRows(): Row[] {
     refused(7, 'Contoso.Tools.Installer', '0.9.0', 2_097_152, {
       class: 'content_refused',
       code: 'content_refused',
-      detail: 'Quader refuses what api.nuget.org sent: an entry of the archive lies below a link of it. Another attempt ends the same.',
+      detail: 'Quader does not accept what api.nuget.org sent for this file. The reason: its .nuspec is no valid XML document. Another attempt ends the same.',
     }),
   ];
 }

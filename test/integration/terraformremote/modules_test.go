@@ -236,7 +236,8 @@ func fetchedOnce(t *testing.T, e *modEnv, repo string) {
 }
 
 // refusedArchive: an archive with a file at its root beside the top directory is refused with 502 upstream_failed naming the rule; no
-// item and no row of the version is stored, and a later request fetches again (R-TF-017, Q-TF-61).
+// item and no row of the version is stored, and the next request gets the same answer without a new transfer (R-TF-017, Q-TF-61,
+// R-REPO-040).
 func refusedArchive(t *testing.T, e *modEnv, repo string) {
 	e = e.at(t)
 	e.stub.SetMode(terraformstub.Mode{LooseArchive: []string{modName}})
@@ -249,8 +250,8 @@ func refusedArchive(t *testing.T, e *modEnv, repo string) {
 			t.Fatalf("archive, request %d: %d %s", i+1, a.Status, a.Body)
 		}
 	}
-	if n := e.stub.Counts().OfKind(terraformstub.KindCodeload, http.MethodGet); n != 2 {
-		t.Errorf("the codeload route was asked %d times, want twice: a refusal is not cached", n)
+	if n := e.stub.Counts().OfKind(terraformstub.KindCodeload, http.MethodGet); n != 1 {
+		t.Errorf("the codeload route was asked %d times, want once: the refusal is remembered", n)
 	}
 	id := e.repoID(repo)
 	if n := e.st.Number(`SELECT count(*) FROM items WHERE repo_id = $1 AND path LIKE 'modules/%/archive.tar.gz'`, id); n != 0 {

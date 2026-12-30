@@ -132,6 +132,9 @@ func TestR_PYPI_029_ARemoteServesTheProvenanceItsPageNames(t *testing.T) {
 		if e, ok := errs.As(err); !ok || e.Code != errs.CodeUpstreamError {
 			t.Errorf("%s: %v, want upstream_error", name, err)
 		}
+		if _, refused := errs.RefusalOf(err); refused != (name == "no object" || name == "no JSON at all") {
+			t.Errorf("%s: %v is read as Quader's reader's refusal: %t (R-CUR-034)", name, err, refused)
+		}
 		// R-CUR-034: the size is Quader's bound, which a download names as Quader's and does not retry; the form is the upstream's.
 		if b, bounded := errs.BoundOf(err); bounded != (name == "over 256 KiB") || bounded && (b.Limit != maxProvenanceBytes || b.Value != int64(len(doc))) {
 			t.Errorf("%s: the bound %+v (%t), want the bound of %d bytes only for the provenance over it", name, b, bounded, maxProvenanceBytes)

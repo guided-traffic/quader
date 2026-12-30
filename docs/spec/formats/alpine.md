@@ -627,7 +627,7 @@ flowchart LR
   | Open | the file's frame: the signatures and the digest they cover; of a v2 index the names in its tar and the rules of Q-APK-4662 | `MaxDocumentBytes` (64 MiB), 64 MiB uncompressed, 64 KiB for a signature; no compression ratio (Q-APK-16630) | `502 upstream_error` with the reader's reason (Q-APK-42) |
   | Verify | a signature with `apk.upstreamKeys` (R-APK-016) | R-APK-016's keys | `502 apk_upstream_signature_invalid` |
   | Decode | the entries (R-APK-007, R-APK-008); one that does not read is left out | 256 MiB of what they decode to, 64 bytes for an identity and a commit of a v3 index (Q-APK-82) | `502 upstream_error` with the reader's reason where no entry reads; past the 256 MiB it names Quader's bound `apk_decoded_bytes` (R-CUR-034) |
-  | Place | the `pkgname-spec` of a v3 index | none, or a relative pattern below the directory (Q-APK-84) | `502 upstream_error` naming the value: apk would fetch the packages past Quader |
+  | Place | the `pkgname-spec` of a v3 index | none, or a relative pattern below the directory (Q-APK-84) | `502 upstream_error` naming the value: apk would fetch the packages past Quader; a refusal of Quader's own (R-CUR-034) |
 
   **An entry that does not read costs only its package** (Q-APK-8170): it gets no row, its package answers `404` unless the remote stored it
   before, and the fill writes the number of such entries and the first reason to the log. The index is passed through with it, as the upstream signed it.

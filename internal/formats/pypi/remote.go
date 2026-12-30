@@ -261,7 +261,7 @@ func prepareProvenance(path string, body io.ReaderAt, size int64) error {
 		Bundles []json.RawMessage `json:"attestation_bundles"`
 	}
 	if err := untrusted.UnmarshalJSON(doc, untrusted.Limits{}, &obj); err != nil || obj.Version != 1 || obj.Bundles == nil {
-		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's provenance of "+file+" is no provenance object of PEP 740.")
+		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's provenance of "+file+" is no provenance object of PEP 740.", errs.WithCause(err))
 	}
 	return nil
 }
@@ -272,7 +272,7 @@ func pageRefused(project string, err error) error {
 	if e, ok := errs.As(err); ok && untrusted.IsTooLarge(err) {
 		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "Quader does not read the upstream's page of "+project+": "+e.Detail+".", errs.WithCause(err))
 	}
-	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's page of "+project+" is no page of a simple index: "+err.Error()+".")
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's page of "+project+" is no page of a simple index: "+err.Error()+".", errs.WithCause(err))
 }
 
 // OnFill keeps the engine's order of fetches, records the page's yanks on the versions the remote holds (recordPageYanks, Q-PYPI-63)

@@ -317,5 +317,5 @@ func (f *Format) checkArchetypes(ctx context.Context, r io.Reader) error {
 		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "Quader refused the upstream's "+archetypes.Name+": "+detail+".",
 			errs.WithCause(err))
 	}
-	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's "+archetypes.Name+" is no archetype catalogue: "+detail+".")
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's "+archetypes.Name+" is no archetype catalogue: "+detail+".", errs.WithCause(err))
 }

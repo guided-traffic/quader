@@ -613,6 +613,10 @@ export function answerSentence(code: string, host: string | null): ValueText | n
       return plain(
         $localize`:@@downloads.why.package-mismatch:The upstream answered with another package than the one asked for; nothing was stored.`,
       );
+    case 'upstream_moved':
+      return plain(
+        $localize`:@@downloads.why.moved:The upstream answers this path with a redirect to another of its paths. A download in the background does not follow it; the file is stored under the other path when someone asks for it.`,
+      );
     case 'npm_invalid_upstream_document':
     case 'nuget_invalid_upstream_document':
       return plain(
@@ -806,7 +810,7 @@ export function classSentence(
       );
     case 'content_refused':
       return plain(
-        $localize`:@@downloads.why.class.content-refused:The file has a structure Quader does not read, so it was not stored.`,
+        $localize`:@@downloads.why.class.content-refused:Quader does not accept what the upstream sent for this file, so nothing was stored. Asking again changes nothing until the upstream publishes it differently; the technical details say what Quader refused.`,
       );
     case 'gate_refused':
       return plain(

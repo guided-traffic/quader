@@ -11010,3 +11010,17 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Render | `repository-shared-links` and `repository-consumer-shared-links` | locally with the other renders | the links the seed has | none |
 
 No integration, no client and no end-to-end case: the list has its own tests (R-API-088). With 25 formats the same.
+
+## 638. What a reader's refusal that stays Quader's adds (SRF-REFUSALKIND-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/proxy` | rows of `TestR_CUR_034_AFailureSaysWhoseItIs` and `TestR_REPO_040_AFileQuaderRefusedIsNotFetchedAtEveryRequest`: a verdict under each kind of wrapper, a body read in the check of the head, a failed read of the database, a full disk | 0.1 s | answers of a few hundred bytes | none measurable |
+| Unit, the formats | one assertion at a format's existing test of a refused file; two cases of CRAN and Conda where a package is another one | microseconds | 1 KB | none measurable |
+| Unit, `internal/formats/pub`, `web` | the upload's error document; two sentences and a code's | milliseconds | none | none measurable |
+| Unit, `internal/proxy`, `internal/formats/terraform` | `TestR_REPO_040_ATransferThatBrokeOffIsNotRemembered`, `TestR_CUR_034_ATransferThatBreaksOffIsNoRefusalOfTheArchive`: a body that ends early under a reader and in the check of the head, and under each rewrite of a module | below 0.1 s | 80 KB in memory; archives below 1 KB | none measurable |
+| Integration, `proxy`, `ollamaremote`, `postgres` | a wrapped refusal and a manifest asked twice, the upstream asked once; an error of the driver with its cause | 0.7 s in all | below 1 KB each | `integration` 0.7 s |
+
+No client and no end-to-end case. A further format adds one assertion.

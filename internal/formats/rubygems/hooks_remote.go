@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"strings"
 	"time"
 
@@ -89,7 +90,7 @@ func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext
 	if full.Name != g.Spec.Name || full.Version.String() != g.Spec.Version.String() || !servedAs(full.Platform, g.Spec, sum) {
 		if err := names.ReadsBack(g.Spec.Full()); err != nil {
 			return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageMismatch, "The upstream's "+gemFile(p.Path)+
-				" is not stored: its name reads as another gem's.", errs.WithCause(err))
+				" is not stored: its name reads as another gem's.", errs.WithCause(errors.New(err.Error()))) // another gem, no reader's refusal
 		}
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageMismatch,
 			"The upstream's "+gemFile(p.Path)+" is the gem "+g.Spec.Full().String()+"; it is not stored.")

@@ -224,7 +224,7 @@ func (remoteAdapter) AcceptResponse(p formats.Path, resp *http.Response) error {
 	case t.isManifest():
 		if schema1Type(resp.Header.Get("Content-Type")) {
 			return errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed,
-				"The upstream served a manifest of "+schema1Words+", which the registry does not serve (MANIFEST_INVALID).")
+				"The upstream served a manifest of "+schema1Words+", which the registry does not serve (MANIFEST_INVALID).", errs.WithOwnRule())
 		}
 		// A manifest is read within 4 MiB before it is spooled, not after (R-OCI-020).
 		if resp.ContentLength > MaxDocumentBytes {
@@ -310,7 +310,7 @@ func (b *typeBody) Read(p []byte) (int, error) {
 		b.done = true
 		if got := fetchedMediaType(b.buf.Bytes()); got != b.want {
 			return n, errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The upstream served a manifest the registry does not accept "+
-				"(MANIFEST_INVALID): the document reads as "+quoteType(got)+" and was served as "+b.want+"; it was not stored.")
+				"(MANIFEST_INVALID): the document reads as "+quoteType(got)+" and was served as "+b.want+"; it was not stored.", errs.WithOwnRule())
 		}
 	}
 	return n, err
@@ -538,7 +538,7 @@ func schemaOne(data []byte) bool {
 func (f *Format) readFetched(name string, data []byte) (*fillManifest, error) {
 	if schemaOne(data) {
 		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed,
-			"The upstream served a manifest of "+schema1Words+", which the registry does not serve (MANIFEST_INVALID).")
+			"The upstream served a manifest of "+schema1Words+", which the registry does not serve (MANIFEST_INVALID).", errs.WithOwnRule())
 	}
 	m, err := manifest.Parse(data, fetchedMediaType(data), f.parseLimits())
 	if err != nil {

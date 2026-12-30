@@ -298,8 +298,8 @@ func (pr *packResolver) name(o *gitObject) error {
 	h.Write(o.data)
 	sum, attack := h.CollisionResistantSum(nil)
 	if attack {
-		return &gitError{detail: "The commit holds a " + typeName(o.typ) + " made for a SHA-1 collision, so its id does not say which content " +
-			"it names."}
+		return &gitError{rule: true, detail: "The commit holds a " + typeName(o.typ) + " made for a SHA-1 collision, so its id does not say " +
+			"which content it names."}
 	}
 	o.id, o.done = hexOID(sum), true
 	pr.byID[o.id] = o
@@ -370,7 +370,7 @@ func applyDelta(base, delta []byte, budget int64) ([]byte, error) {
 
 // gitTooLarge is a pack past a bound.
 func gitTooLarge(what string) error {
-	return &gitError{detail: "The Git repository's commit is past a bound of Quader: " + what + "."}
+	return &gitError{rule: true, detail: "The Git repository's commit is past a bound of Quader: " + what + "."}
 }
 
 // commitTree is the tree a commit names, peeling a tag first.
@@ -436,7 +436,7 @@ func treeArchive(ctx context.Context, objs map[string]*gitObject, oid string, w 
 		}
 	}
 	if written == 0 {
-		return leftOut{}, &gitError{detail: "The commit's tree is empty: it holds no module."}
+		return leftOut{}, &gitError{rule: true, detail: "The commit's tree is empty: it holds no module."}
 	}
 	if err := tw.Close(); err != nil {
 		return leftOut{}, err
@@ -477,7 +477,7 @@ func (g *gitTree) read(ctx context.Context, id, prefix string, depth int) error 
 		data = data[nul+1+sha1.Size:]
 		path := prefix + entry
 		if entry == "" || entry == "." || entry == ".." || strings.EqualFold(entry, ".git") || strings.ContainsAny(entry, "/\\\x00") || hasControl(entry) {
-			return &gitError{detail: "The commit's tree has an entry named " + quote(path) + ", which no archive of Quader holds."}
+			return &gitError{rule: true, detail: "The commit's tree has an entry named " + quote(path) + ", which no archive of Quader holds."}
 		}
 		if len(g.order) == g.b.Entries {
 			return gitTooLarge("more than " + strconv.Itoa(g.b.Entries) + " entries")
@@ -502,7 +502,7 @@ func (g *gitTree) entry(path, mode, id string) error {
 	case "40000", "040000":
 		return gitTreeRefused(g.tree.add(path, treeNode{dir: true, mode: 0o755}))
 	case "160000":
-		return &gitError{detail: "The commit's tree has the submodule " + quote(path) + ", which the clients' clone fetches and Quader does not."}
+		return &gitError{rule: true, detail: "The commit's tree has the submodule " + quote(path) + ", which the clients' clone fetches and Quader does not."}
 	case "100644", "100664", "120000":
 	case "100755":
 		n.mode = 0o755
@@ -524,16 +524,24 @@ func (g *gitTree) entry(path, mode, id string) error {
 func gitTreeRefused(err error) error {
 	var e *errs.Error
 	if asErr(err, &e) {
-		return &gitError{detail: e.Detail}
+		return &gitError{rule: true, detail: e.Detail}
 	}
 	return err
+}
+
+// because is what the 502 of e keeps of err: the cause, and the mark of a rule of Quader's (errs.WithOwnRule).
+func (e *gitError) because(err error) []errs.Option {
+	if e.rule {
+		return []errs.Option{errs.WithCause(err), errs.WithOwnRule()}
+	}
+	return []errs.Option{errs.WithCause(err)}
 }
 
 // gitFailure is the 502 of a Git answer Quader cannot use, naming the rule; every other error stays what it is.
 func gitFailure(err error) error {
 	var g *gitError
 	if errors.As(err, &g) {
-		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, g.detail, errs.WithCause(err))
+		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, g.detail, g.because(err)...)
 	}
 	return err
 }
@@ -558,7 +566,7 @@ func acceptGitPack(p formats.Path, req *http.Request, resp *http.Response) error
 	if resp.Request != nil {
 		log = observability.LoggerFrom(resp.Request.Context())
 	}
-	body := resp.Body
+	body := &arriving{ReadCloser: resp.Body}
 	pr, pw := io.Pipe()
 	var err error
 	panics.Go(log, "the archive of a Git commit of a Terraform remote", func() {
@@ -572,7 +580,7 @@ func acceptGitPack(p formats.Path, req *http.Request, resp *http.Response) error
 		case panicked != nil:
 			err = errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The Git repository's commit could not be written as an archive.", errs.WithCause(panicked))
 		case err != nil:
-			err = refusedGit(p, err)
+			err = refusedGit(p, body.failure(err))
 		}
 		_ = pw.CloseWithError(err)
 	})
@@ -606,5 +614,5 @@ func refusedGit(p formats.Path, err error) error {
 	}
 	s, _ := ParsePath(p.Path)
 	m, _ := SplitPackage(s.Package)
-	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The Git repository of "+m.Display()+" "+s.Version+" cannot be stored: "+g.detail, errs.WithCause(err))
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The Git repository of "+m.Display()+" "+s.Version+" cannot be stored: "+g.detail, g.because(err)...)
 }

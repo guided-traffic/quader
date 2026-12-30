@@ -35,7 +35,7 @@ func checkPkgnameSpec(spec string) error {
 	}
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "Quader refuses the upstream's index: its pkgname-spec, which tells apk where to "+
 		"fetch every package, "+fault+" ("+strconv.Quote(shown)+"). Quader takes only an index whose packages are below its own directory.",
-		errs.WithCause(errSentElsewhere))
+		errs.WithCause(errSentElsewhere), errs.WithOwnRule())
 }
 
 // pkgnameSpecFault says what is wrong with a pkgname-spec, "" for none.

@@ -2836,9 +2836,16 @@ Decided by the owner on 2026-12-20, after a model's download failed on Quader's 
   whose status is no success takes the class of its status (R-REPO-029's `classifyStatus`); no answer leaves the class to the transport's
   error, as today, and without one to the code's own (`upstream_error`, retried). Every fetch of a format is such an exchange, a Terraform
   module's over SSH included. The circuit keeps counting a success the format refused as an answer: the upstream is reachable.
-- **An archive a client would write through one of its own links** ([architecture.md](architecture.md) Q-ARCH-1597) is `content_refused` at
-  `parse`, Quader's refusal and not retried, whatever code the format's answer carries; the detail names the entry and the link.
-- **A body cut short** is `network` at `body`, code `upstream_body_short`, with `received` and `expected`.
+- **What a reader of Quader's refuses is Quader's refusal** ([Q-CUR-46470](#q-cur-46470--what-a-reader-of-quaders-refuses-is-quaders-refusal-whatever-its-wrapper-says)):
+  an archive or a document a reader of Quader's refuses, and one a rule of the format refuses, is `content_refused` at `parse`, not
+  retried, whatever code the format's answer carries, and the detail says the reader's own reason. A code with a class of its own keeps
+  it: a digest, a signature, a gate, a format's code for an invalid document. The client reads the format's answer unchanged.
+- **A moved path** a background download does not follow is `upstream_moved`, class `upstream_unexpected`.
+- **A failed integrity check** and a package that is another one say the address and the status of the answer that carried them.
+- **An error of Quader's database or of the replica's disk** while a file is checked or stored is `internal`, never the upstream's, and is
+  retried.
+- **A body cut short** is `network` at `body`, code `upstream_body_short`, with `received` and `expected`, also where a format reads or
+  rewrites the body while it arrives: the failure of a transfer is no reader's refusal and is never remembered as one.
 - **Every code has its row.** Each code the engine or a format raises with an upstream kind has its own row in the classification
   (`classOf` of [failure.go](../../internal/proxy/failure.go)); a code without one fails a test. The rows that change:
 
@@ -2853,6 +2860,7 @@ Decided by the owner on 2026-12-20, after a model's download failed on Quader's 
   | `deb_index_mismatch`, `terraform_upstream_unverified` | `upstream_error`, retried | `integrity`, not retried |
   | `terraform_module_source_refused` | `upstream_error`, retried | `content_refused`, not retried |
   | `content_refused` | step `verify` | step `parse` |
+  | a reader's refusal under `upstream_package_mismatch` or an unspecific code | the wrapper's class | `content_refused`, `parse`, not retried |
   | `quota_exceeded` | `storage`, retried | `storage`, not retried |
   | `download_timeout` | `bound`, never retried | `bound`, retried while each attempt stores something |
 
@@ -3073,6 +3081,8 @@ Made in the same change as this page, each named in a decision block below or on
 - Q-CUR-330 to Q-CUR-332 and Q-CUR-334 (2026-12-21, DL-WHY-9): R-CUR-009 (`failed`, `unknown.upstream`), R-CUR-034 (the bound's key),
   R-CUR-036; [api-and-ui.md](api-and-ui.md) R-UI-299 and Q-UI-2505; [operations-and-observability.md](operations-and-observability.md)
   R-OPS-051 and R-OPS-052 (the unit's failure); [../security/remote-curation.md](../security/remote-curation.md) closes H-4583.
+- Q-CUR-46470 (2026-12-30): R-CUR-034 (a reader's refusal, a moved path, an integrity check's answer) and the words of `content_refused` and
+  `upstream_moved`; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-040.
 - The format pages: R-NPM-037, R-NPM-049, R-NUGET-016, R-NUGET-035, R-OCI-017, R-OCI-038, R-DEB-036, R-ANS-017, R-ANS-047, and the
   sections "Mirror discovery" and the mirror settings (R-OCI-026, R-DEB-024, R-ANS-021), whose include patterns become
   `remote.mirror.include`.
@@ -4511,6 +4521,7 @@ an opened bulk, as the list's dash. The codes and their sentences:
 | `upstream_unexpected_status` | The upstream answered with a status Quader does not expect here. Check the upstream's address in the repository's settings; the start of its answer may say more. | Der Upstream hat mit einem Status geantwortet, den Quader hier nicht erwartet. Prüfen Sie die Adresse des Upstreams in den Einstellungen des Repositorys; der Anfang seiner Antwort kann mehr verraten. |
 | `too_many_redirects` | The upstream redirected the request more often than this installation allows. Check the upstream's address in the repository's settings. | Der Upstream hat die Anfrage öfter weitergeleitet, als diese Installation erlaubt. Prüfen Sie die Adresse des Upstreams in den Einstellungen des Repositorys. |
 | `upstream_package_mismatch` | The upstream answered with another package than the one asked for; nothing was stored. | Der Upstream hat mit einem anderen Paket als dem angefragten geantwortet; es wurde nichts gespeichert. |
+| `upstream_moved` | The upstream answers this path with a redirect to another of its paths. A download in the background does not follow it; the file is stored under the other path when someone asks for it. | Der Upstream antwortet für diesen Pfad mit einer Weiterleitung auf einen anderen seiner Pfade. Ein Download im Hintergrund folgt ihr nicht; die Datei wird unter dem anderen Pfad gespeichert, sobald jemand sie abruft. |
 | `npm_invalid_upstream_document`, `nuget_invalid_upstream_document` | The upstream's document of the package is not valid; nothing was stored. A later attempt succeeds once the upstream corrects it. | Das Dokument des Upstreams zu diesem Paket ist ungültig; es wurde nichts gespeichert. Ein späterer Versuch gelingt, sobald der Upstream es korrigiert. |
 | `upstream_timeout` | The upstream did not answer in time. A later attempt may succeed. | Der Upstream hat nicht rechtzeitig geantwortet. Ein späterer Versuch kann gelingen. |
 | `source_network_unavailable` | This replica has no address in the network the repository sends its requests from; another replica may have one. An administrator checks the repository's source network. | Dieses Replikat hat keine Adresse in dem Netz, aus dem das Repository seine Anfragen sendet; ein anderes Replikat hat vielleicht eine. Ein Administrator prüft das Quellnetz des Repositorys. |
@@ -4550,7 +4561,7 @@ an opened bulk, as the list's dash. The codes and their sentences:
 | class `egress_denied` (`egress_denied`; with the host / without) | This installation does not allow requests to {host}. An administrator decides which addresses Quader may reach. | Diese Installation erlaubt keine Anfragen an {host}. Ein Administrator legt fest, welche Adressen Quader erreichen darf. |
 |  | This installation does not allow requests to the upstream's address. An administrator decides which addresses Quader may reach. | Diese Installation erlaubt keine Anfragen an die Adresse des Upstreams. Ein Administrator legt fest, welche Adressen Quader erreichen darf. |
 | class `integrity` | The file failed its integrity check, so it was not stored. | Die Datei hat ihre Integritätsprüfung nicht bestanden; sie wurde nicht gespeichert. |
-| class `content_refused` (`content_refused`) | The file has a structure Quader does not read, so it was not stored. | Die Datei hat eine Struktur, die Quader nicht liest; sie wurde nicht gespeichert. |
+| class `content_refused` (`content_refused`) | Quader does not accept what the upstream sent for this file, so nothing was stored. Asking again changes nothing until the upstream publishes it differently; the technical details say what Quader refused. | Quader nimmt nicht an, was der Upstream für diese Datei gesendet hat; es wurde nichts gespeichert. Ein weiterer Versuch ändert nichts, solange der Upstream sie nicht anders veröffentlicht; die technischen Details sagen, was Quader abgelehnt hat. |
 | class `gate_refused` | A check of this repository refused the file before it was fetched. | Eine Prüfung dieses Repositorys hat die Datei abgelehnt, bevor sie geladen wurde. |
 | class `circuit_open` (`circuit_open`, `upstream_assumed_offline`) | The upstream failed several times in a row and counts as unavailable for a while; the next attempt waits for it. | Der Upstream ist mehrmals hintereinander gescheitert und gilt eine Weile als nicht verfügbar; der nächste Versuch wartet darauf. |
 | bound `repository_document_bytes` | Quader refused a document of the upstream: its size in bytes is {value}, more than the {limit} the repository allows. A Maintainer or Owner can raise it through the API, as limits.maxMetadataBytes of the repository. | Quader hat ein Dokument des Upstreams abgelehnt: seine Größe in Bytes ist {value}, mehr als die {limit}, die das Repository erlaubt. Ein Maintainer oder Eigentümer kann die Grenze über die API anheben, als limits.maxMetadataBytes des Repositorys. |
@@ -7680,6 +7691,46 @@ as before.
 `mayTake` of [upstream-package.ts](../../web/src/app/features/repositories/upstream/upstream-package.ts). Tests:
 `TestR_CUR_009_ThePackageSaysWhetherItsFilesMayBeDownloaded`, and "who may not download the package is offered no Request" of
 [remote-upstream.spec.ts](../../web/src/app/features/repositories/upstream/remote-upstream.spec.ts).
+
+### Q-CUR-46470 · What a reader of Quader's refuses is Quader's refusal, whatever its wrapper says
+
+Status: **Decided by the development agent on 2026-12-30** — it stands until the owner objects. Built: `errs.RefusalOf` and
+`errs.WithOwnRule` ([errs.go](../../internal/errs/errs.go)), `describe` ([failure.go](../../internal/proxy/failure.go)), `accept` and
+`admitBody` ([refused.go](../../internal/proxy/refused.go), [fetch.go](../../internal/proxy/fetch.go)), `failed`
+([tx.go](../../internal/meta/postgres/tx.go)). Test: `TestR_CUR_034_AFailureSaysWhoseItIs` and
+`TestR_REPO_040_AFileQuaderRefusedIsNotFetchedAtEveryRequest` (unit), one assertion at each format's test of a refused file,
+`TestR_REPO_040_ATransferThatBrokeOffIsNotRemembered` and `TestR_CUR_034_ATransferThatBreaksOffIsNoRefusalOfTheArchive` (unit),
+`TestFillHook` (integration, `proxy`), `TestR_OLL_012_*` (`ollamaremote`), `TestRead` (`postgres`).
+
+Context: a format answers its client in its own words and code when a reader refuses a file. The failed download took its class from that
+code, so a refusal of Quader's could read as the upstream's, against R-UI-299.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The verdict is read once, where a failure is described, through the cause chain, with one mark for a rule that has no reader's error as its cause (chosen) | One place; a new format is covered without a line of its own; no client's answer changes | A file that is damaged at the upstream reads "Quader does not accept" too; the details say what was refused |
+| (b) Each adapter marks its own refusals | Each format says exactly what it means | About 250 places; one forgotten calls Quader's rule the upstream's, and nothing shows it |
+| (c) Each place tells a rule of Quader's from a broken file | The sentence would be exact | A reader cannot tell a damaged archive from one its client still reads |
+| (d) A code per format | A search finds the format | Many codes for one sentence |
+
+**Choice:** (a). It goes before the classification by the last answer of
+[Q-CUR-311](#q-cur-311--an-unspecific-code-is-classified-by-the-exchange-the-attempt-saw-and-a-bound-by-a-mark-it-carries), as a bound's mark
+does; a parser's error without a type stays what Q-CUR-311 makes of it. A bound stays a bound.
+
+- **One neutral sentence.** The class says whose refusal it is, that asking again changes nothing, and where the reason stands. The reason
+  is the reader's own sentence, in the details.
+- **It is remembered at the first refusal**, five minutes on the replica
+  ([Q-REPO-744](repositories-and-proxy.md#q-repo-744--a-replica-remembers-for-five-minutes-that-it-refused-a-file)), also where the format
+  read the body while it checked the answer's head. A corrected file under the same address waits that long at most; a person's **Retry**
+  asks at once.
+- **A transfer that breaks off is the connection's failure.** A format that reads the body while it arrives hands the body's own error on
+  without a type; the engine keeps the first failure of a body that the check of the head reads. What a reader had said of the half file is
+  not believed.
+- **Quader's own database** is typed where a transaction and a read end, with its cause kept: `internal`, `500`, not remembered. A marker
+  read by the engine alone would have been a second vocabulary beside `errs`; making every untyped error of a hook Quader's would have
+  retried what a parser refuses.
+
+**Applied in the spec:** R-CUR-034; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-040 and Q-REPO-744;
+[architecture.md](architecture.md) R-ARCH-019.
 
 ## What this does not cover
 

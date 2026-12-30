@@ -333,7 +333,7 @@ The format's `WriteError` renders every refusal in the form the client prints (Q
   `401` names `dart pub token add <repo>` and the token page of the person's settings (`ui/user-settings/tokens`); of a `403` the missing
   permission and the repository.
 - **The upload's `POST`** answers a refusal with `<?xml version="1.0" encoding="UTF-8"?><Error><Code><code></Code><Message><sentence></Message></Error>`,
-  `application/xml`, the only body the client prints there [V-doc, V-run]; `<` and `&` do not occur in a sentence. A `401` or `403` of the
+  `application/xml`, the only body the client prints there [V-doc, V-run]; `&`, `<` and `>` are escaped in a sentence, a quote stands as it is, and a character XML does not know is U+FFFD. A `401` or `403` of the
   upload takes the challenge as above, which the client reads before the body [V-doc].
 - **Other statuses** on reads (`404`, `409`, `5xx`) carry the JSON body; the client prints the status line [V-doc]. The malware gate's and
   the vulnerability block's refusals are `403` with their sentence in the challenge (R-MAL-016's row).

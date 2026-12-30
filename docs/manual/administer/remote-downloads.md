@@ -85,7 +85,7 @@ downloads the image anyway. Through a virtual repository, the serving member dow
 
 The tab shows only packages you may read.
 
-Point at or tap a figure for its meaning. Quader retries only where that can help: not at its bound or a wrong digest. The trace ID
+Point at or tap a figure for its meaning. Quader retries only where that can help: not after its refusal or a wrong digest. The trace ID
 finds the attempt in the log. The upstream's answer and headers go to Maintainers, Owners and the
 row's starter, its address also to readers of the settings; others read its name, also on the tab **Upstream**.
 

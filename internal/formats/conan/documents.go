@@ -99,8 +99,8 @@ type docAnswer struct {
 }
 
 // badAnswer is the 502 of an upstream's document that is none of its path's: nothing is stored, and the document stored before stays.
-func badAnswer(d document, why string) error {
-	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's answer about "+d.l.ref.String()+" is not one of a Conan remote: "+why+".")
+func badAnswer(d document, why string, opts ...errs.Option) error {
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's answer about "+d.l.ref.String()+" is not one of a Conan remote: "+why+".", opts...)
 }
 
 // answerTooLarge is the 502 of an upstream's JSON answer of size bytes, above the bound.
@@ -141,7 +141,7 @@ func unmarshalAnswer(d document, body []byte, v any) error {
 	lim := untrusted.DefaultLimits()
 	lim.DocumentBytes = maxAnswerBytes
 	if err := untrusted.UnmarshalJSON(body, lim, v); err != nil {
-		return badAnswer(d, "its JSON does not read")
+		return badAnswer(d, "its JSON does not read", errs.WithCause(err))
 	}
 	return nil
 }

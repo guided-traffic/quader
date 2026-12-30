@@ -342,6 +342,9 @@ func TestR_HEX_017_ATarballIsHeldToItsRelease(t *testing.T) {
 	refusedAs(t, "another release's tarball", err, errs.CodeUpstreamPackageMismatch, "inner checksum", errs.BoundKey{})
 	_, err = inspect(hextest.Tarball("{<<\"name\">>,<<\"kit_core\">>}.\n", hextest.Link("lib/a.ex", "b.ex")))
 	refusedAs(t, "a tarball with a hard link", err, errs.CodeUpstreamPackageMismatch, "not a tarball Quader reads", errs.BoundKey{})
+	if _, refused := errs.RefusalOf(err); !refused {
+		t.Errorf("a tarball with a hard link: %v is not read as Quader's refusal (R-CUR-034)", err)
+	}
 	_, err = inspect(hextest.Tarball(strings.Repeat("% a comment\n", 1<<18), nil))
 	refusedAs(t, "a tarball whose metadata.config is past its bound", err, errs.CodeUpstreamItemTooLarge, path, errs.BoundHexTarballMemberBytes)
 }

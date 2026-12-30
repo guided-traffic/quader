@@ -74,7 +74,7 @@ func (f Failure) classSentence(where string) string {
 	case ClassConfiguration:
 		return "The remote's own configuration stops the request; a Maintainer or an administrator corrects it in the repository's settings."
 	case ClassContentRefused:
-		return "Quader refuses what " + orTheUpstream(where) + " sent for this file."
+		return "Quader does not accept what " + orTheUpstream(where) + " sent for this file."
 	case ClassGateRefused:
 		return "A gate of Quader refused the file before it was fetched."
 	case ClassCircuitOpen:

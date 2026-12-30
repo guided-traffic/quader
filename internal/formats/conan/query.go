@@ -116,7 +116,7 @@ func readResults(body []byte) ([]refs.Ref, error) {
 	lim := untrusted.DefaultLimits()
 	lim.DocumentBytes = maxAnswerBytes
 	if err := untrusted.UnmarshalJSON(body, lim, &in); err != nil || in.Results == nil || len(in.Results) > maxAnswerEntries {
-		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's answer to the search is not one of a Conan remote.")
+		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's answer to the search is not one of a Conan remote.", errs.WithCause(err))
 	}
 	out := make([]refs.Ref, 0, len(in.Results))
 	for _, s := range in.Results {

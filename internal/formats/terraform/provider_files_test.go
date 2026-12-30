@@ -165,6 +165,13 @@ func TestR_TF_006_AMultipartBodyThatIsNoReleaseIsRefused(t *testing.T) {
 			t.Errorf("readProviderParts = %v, want 400", err)
 		}
 	})
+	t.Run("a body that ends inside a part", func(t *testing.T) {
+		body := "--b\r\nContent-Disposition: form-data; name=\"f\"; filename=\"terraform-provider-inventory_0.3.0_SHA256SUMS\"\r\n\r\nsums"
+		_, err := readProviderParts(strings.NewReader(body), "b", inventory, nil)
+		if e, ok := errs.As(err); !ok || e.Kind != errs.Invalid {
+			t.Errorf("readProviderParts = %v, want 400", err)
+		}
+	})
 }
 
 func TestR_TF_006_TheManifestNamesTheProtocols(t *testing.T) {

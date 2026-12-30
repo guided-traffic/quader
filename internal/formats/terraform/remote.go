@@ -338,7 +338,8 @@ func (remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext, 
 		var ee *errs.Error
 		if asErr(err, &ee) && ee.Kind != errs.Internal {
 			return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed,
-				"The upstream served a zip of "+s.Provider.Display()+" "+s.Version+" that Quader refuses: "+ee.Detail, errs.WithCause(err))
+				"The upstream served a zip of "+s.Provider.Display()+" "+s.Version+" that Quader refuses: "+ee.Detail, errs.WithCause(err),
+				errs.WithOwnRule())
 		}
 		return nil, err
 	}

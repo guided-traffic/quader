@@ -91,6 +91,8 @@ func TestR_GEMS_003_AGemWhoseFileReadsAsAnotherIsRefused(t *testing.T) {
 	a := remoteAdapter{f: New()}
 	if ins, err := a.InspectFill(ctx, h.FillContext(), formats.Path{Path: p}, formattest.Spool(gem)); codeOf(err) != errs.CodeUpstreamPackageMismatch {
 		t.Errorf("fill: %+v %v", ins, err)
+	} else if _, refused := errs.RefusalOf(err); refused {
+		t.Errorf("fill: another gem is read as a refusal of Quader's reader (R-CUR-034): %v", err)
 	}
 }
 

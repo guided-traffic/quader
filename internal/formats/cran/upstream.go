@@ -370,7 +370,7 @@ func archiveRefused(err error) error {
 	if e, ok := errs.As(err); ok && e.Kind == errs.TooLarge {
 		code = errs.CodeUpstreamItemTooLarge
 	}
-	return errs.E(errs.UpstreamFailed, code, detail+".", errs.WithCause(err))
+	return errs.E(errs.UpstreamFailed, code, detail+".", errs.WithCause(err), errs.WithOwnRule())
 }
 
 // readUpstreamArchive reads an upstream's archive.rds by the strict reader, one data frame at a time (Q-CRAN-21, Q-CRAN-121), and charges

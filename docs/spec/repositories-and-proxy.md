@@ -5303,10 +5303,10 @@ Priority: **MVP** · Covers: quader-only
 
   | Refusal | Remembered |
   |---|---|
-  | `502` of the class `content_refused` or `bound` (R-CUR-034) after bytes of the body were read: a rule or a bound of Quader's own | at the first |
+  | `502` of the class `content_refused` or `bound` (R-CUR-034) after bytes of the body were read: a reader, a rule or a bound of Quader's own, whatever code the format answers | at the first |
   | `502` of the class `integrity`, `upstream_invalid` or `upstream_unexpected` whose body was read whole | when the same bytes (their SHA-256) are refused a second time |
   | every other: no `502`; a failure that may pass; a secret, a quota or a gate; a cut or cancelled fetch | never |
-  | before a byte of the body was read: an announced length, the format's check of the head, a media type | never: it costs one request |
+  | before a byte of the body was read: an announced length, a media type, the format's check of the head where it reads no body | never: it costs one request |
 
   - It ends early with a change of the repository's settings, with other digests announced for the file, with an invalidation of scope
     `negative` or `all` (R-REPO-045), with a fetch that stores the path, and with the process.
@@ -16798,6 +16798,11 @@ Runs, the engine against a loopback stub, seven requests one after another:
 Two installs with the pub client through a pub remote, 14 requests, gave the same: one transfer of an archive Quader refuses, two of an
 archive that does not match its listing's SHA-256.
 
+**Revised on 2026-12-30** by
+[Q-CUR-46470](remote-curation.md#q-cur-46470--what-a-reader-of-quaders-refuses-is-quaders-refusal-whatever-its-wrapper-says): the refusal
+of a format's reader is Quader's own in every format and held at the first, also where the format read the body in its check of the head.
+"The same bytes" are bytes read to their end; a body the format left unread counts for no second refusal.
+
 What remains: [H-5013](../security/remote-repositories.md#h-5013--a-refused-file-is-fetched-again-after-five-minutes-by-each-replica-for-itself).
 **Applied in the spec:** R-REPO-025, R-REPO-026, R-REPO-028, R-REPO-040, R-REPO-041, R-REPO-045, R-REPO-047.
 
@@ -16820,7 +16825,7 @@ failures only Quader can explain (R-UI-299).
 
 **Choice:** (a), under the throttle of [Q-CUR-19](remote-curation.md#q-cur-19--a-clients-failed-fetch-is-a-row-of-the-queue-aggregated-and-bounded).
 An answer that only says that the file lies at another path of the upstream (the generic format's redirect) is no failure: the format asks
-there. **Applied in the spec:** [remote-curation.md](remote-curation.md) R-CUR-011, [api-and-ui.md](api-and-ui.md) R-UI-299.
+there. A background download, which does not, ends with `upstream_moved`. **Applied in the spec:** [remote-curation.md](remote-curation.md) R-CUR-011, [api-and-ui.md](api-and-ui.md) R-UI-299.
 
 ### Q-API-629 · For whom a prefix is reserved is configuration
 

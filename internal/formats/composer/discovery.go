@@ -62,7 +62,7 @@ func parseRoot(doc []byte) (*upstreamRoot, error) {
 		Search      json.RawMessage `json:"search"`
 	}
 	if err := untrusted.UnmarshalJSON(doc, untrusted.Limits{DocumentBytes: maxDiscoveryBytes}, &in); err != nil {
-		return nil, notARoot(strings.TrimSuffix(err.Error(), "."))
+		return nil, notARoot(strings.TrimSuffix(err.Error(), "."), errs.WithCause(err))
 	}
 	if in.MetadataURL == nil || !strings.Contains(*in.MetadataURL, markerPackage) {
 		return nil, notARoot("it names no metadata-url, as a Composer 1 repository's does not; Quader reads Composer 2 repositories")
@@ -128,8 +128,8 @@ func filterLists(raw json.RawMessage) json.RawMessage {
 }
 
 // notARoot is the 502 of an upstream's packages.json that Composer 2 could not read either.
-func notARoot(why string) error {
-	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's packages.json is no Composer 2 repository's: "+why+".")
+func notARoot(why string, opts ...errs.Option) error {
+	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's packages.json is no Composer 2 repository's: "+why+".", opts...)
 }
 
 // resolve resolves an address of packages.json as Composer does (ComposerRepository::canonicalizeUrl): a path from "/" against the

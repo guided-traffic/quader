@@ -10,8 +10,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
@@ -43,15 +46,31 @@ func TestRead(t *testing.T) {
 		}
 	})
 
-	t.Run("R-ARCH-019 Read returns an error that is not a failover error at once, unmapped", func(t *testing.T) {
+	t.Run("R-CUR-034 a failure of the database that is no failover error is returned at once as Quader's own, its cause kept", func(t *testing.T) {
 		attempts := 0
 		err := db.Read(ctx, func(c q.DBTX) error {
 			attempts++
 			var n int
 			return c.QueryRow(ctx, "SELECT 1/0").Scan(&n)
 		})
-		if attempts != 1 || err == nil || errs.KindOf(err) == errs.Unavailable {
-			t.Fatalf("attempts = %d, err = %v", attempts, err)
+		if e, ok := errs.As(err); attempts != 1 || !ok || e.Kind != errs.Internal || !postgres.IsState(err, "22012") {
+			t.Fatalf("attempts = %d, err = %v, want internal with the division by zero as its cause", attempts, err)
+		}
+		err = db.InPgxTx(ctx, func(tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, "SELECT 1/0")
+			return err
+		})
+		if e, ok := errs.As(err); !ok || e.Kind != errs.Internal || !postgres.IsState(err, "22012") {
+			t.Fatalf("a transaction: %v, want internal with the division by zero as its cause", err)
+		}
+		// What is no failure of the database stays: a row that is not there and the function's own error.
+		own := errors.New("own")
+		if err := db.Read(ctx, func(q.DBTX) error { return own }); err != own { //nolint:errorlint // the same error, not one that wraps it
+			t.Errorf("the function's own error came back as %v", err)
+		}
+		var n int
+		if err := db.Read(ctx, func(c q.DBTX) error { return c.QueryRow(ctx, "SELECT 1 WHERE false").Scan(&n) }); err != pgx.ErrNoRows { //nolint:errorlint // as above
+			t.Errorf("no row came back as %v", err)
 		}
 	})
 

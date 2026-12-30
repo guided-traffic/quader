@@ -41,7 +41,7 @@ func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext,
 	}
 	_, _, archive, ok := splitExt(l.file)
 	if !ok {
-		return nil, notTheFile(l.file, "its name is no R package file's", nil)
+		return nil, notTheFile(l.file, "its name is no R package file's")
 	}
 	pkg, err := readSpool(ctx, sp, archive, untrusted.DefaultLimits().Tighten(a.f.Descriptor().Limits))
 	if err != nil {
@@ -49,22 +49,18 @@ func (a remoteAdapter) InspectFill(ctx context.Context, _ formats.RemoteContext,
 		if !errors.As(err, &pe) {
 			return nil, err
 		}
-		return nil, notTheFile(l.file, pe.Reason, err)
+		return nil, notTheFile(l.file, pe.Reason, errs.WithCause(err), errs.WithOwnRule())
 	}
 	if err := placed(l, pkg); err != nil {
 		e, _ := errs.As(err)
-		return nil, notTheFile(l.file, strings.TrimSuffix(e.Detail, "."), err)
+		return nil, notTheFile(l.file, strings.TrimSuffix(e.Detail, ".")) // another package: no reader refused it (errs.RefusalOf)
 	}
 	r := fileRow(l, pkg, sp)
 	return &formats.Inspection{Package: pkg.Name, Version: r.Version, Properties: propertiesOf(l, pkg), Payload: &filled{file: r}}, nil
 }
 
 // notTheFile is the 502 of a fetched file that is not the package its path names: nothing is stored.
-func notTheFile(file, why string, cause error) error {
-	opts := []errs.Option{}
-	if cause != nil {
-		opts = append(opts, errs.WithCause(cause))
-	}
+func notTheFile(file, why string, opts ...errs.Option) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageMismatch,
 		"The upstream's "+short(file)+" is not the R package its path names ("+short(why)+"); it is not stored.", opts...)
 }

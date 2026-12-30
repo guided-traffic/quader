@@ -69,7 +69,7 @@ func TestR_ANS_020_ARoleArchiveMustBeAGzipTarArchive(t *testing.T) {
 }
 
 // R-ANS-031, R-UI-299: an upstream's archive that crosses a bound of Quader's is refused in Quader's name and not as an error of the
-// upstream; one refused for what it is keeps the upstream's; a file that compresses far beyond the archive refuses neither kind.
+// upstream, and so is one its reader refuses for what it is; a file that compresses far beyond the archive refuses neither kind.
 // Milliseconds, archives up to 70 KB.
 func TestR_ANS_031_ABoundAnUpstreamsArchiveCrossesIsQuaders(t *testing.T) {
 	noise := make([]byte, 64<<10)
@@ -98,11 +98,11 @@ func TestR_ANS_031_ABoundAnUpstreamsArchiveCrossesIsQuaders(t *testing.T) {
 		},
 		{
 			"a collection with a file FILES.json does not list", collectionPath, collectiontest.Pack(unlisted),
-			errs.CodeUpstreamFailed, remotecuration.ClassUpstreamError, "The upstream served an archive",
+			errs.CodeUpstreamFailed, remotecuration.ClassContentRefused, "The upstream served an archive",
 		},
 		{
 			"a role that is no archive", rolePath, []byte("<html>"),
-			errs.CodeUpstreamFailed, remotecuration.ClassUpstreamError, "The upstream served a role archive",
+			errs.CodeUpstreamFailed, remotecuration.ClassContentRefused, "The upstream served a role archive",
 		},
 		{
 			"a collection with one file past the ratio", collectionPath,
@@ -125,7 +125,7 @@ func TestR_ANS_031_ABoundAnUpstreamsArchiveCrossesIsQuaders(t *testing.T) {
 			if !ok || e.Kind != errs.UpstreamFailed || e.Code != c.code || !strings.HasPrefix(e.Detail, c.begins) {
 				t.Fatalf("%v, want %s with %q", err, c.code, c.begins)
 			}
-			if f := proxy.Describe(context.Background(), err); f.Class != c.class || (f.Side == remotecuration.SideQuader) != (c.class == remotecuration.ClassBound) {
+			if f := proxy.Describe(context.Background(), err); f.Class != c.class || f.Side != remotecuration.SideQuader {
 				t.Errorf("class %s of side %s, want %s", f.Class, f.Side, c.class)
 			}
 		})

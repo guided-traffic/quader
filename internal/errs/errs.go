@@ -152,6 +152,9 @@ type Error struct {
 	// Bound is the bound of Quader's own that refused what an upstream sent ([WithBound], remote-curation.md R-CUR-034): nil for every
 	// other error. It is found through any wrapper that keeps the cause ([BoundOf]) and never leaves the process.
 	Bound *Bound
+	// ownRule marks the refusal of an upstream's answer by a rule of Quader's ([WithOwnRule]). It is found through any wrapper that keeps
+	// the cause ([RefusalOf]) and never leaves the process.
+	ownRule bool
 	// awaitsScan marks a refusal that the scan of the image ends ([WithAwaitsScan]). It is found through any wrapper that keeps the cause
 	// ([AwaitsScan]) and never leaves the process.
 	awaitsScan bool
@@ -307,6 +310,11 @@ func WithBound(key BoundKey, limit, value int64, opts ...BoundOption) Option {
 	return func(e *Error) { e.Bound = &b }
 }
 
+// WithOwnRule marks the refusal of an upstream's answer by a rule of Quader's that no reader's error under it says (remote-curation.md
+// R-CUR-034, [RefusalOf]): a format's own check of what it read, or a reader whose errors are none of this package. What a client of the
+// format reads is unchanged.
+func WithOwnRule() Option { return func(e *Error) { e.ownRule = true } }
+
 // WithAwaitsScan marks the refusal of an image that is not scanned yet and that its scan ends (vulnerability-scanning.md R-VULN-015,
 // Q-VULN-3850): a remote repository then starts the download of what the scan reads. What a client reads is unchanged.
 func WithAwaitsScan() Option { return func(e *Error) { e.awaitsScan = true } }
@@ -347,6 +355,43 @@ func BoundOf(err error) (Bound, bool) {
 		}
 	}
 	return Bound{}, false
+}
+
+// RefusalOf finds what a reader of Quader's refused of an upstream's answer, whatever code the wrappers above it give their client
+// (remote-curation.md R-CUR-034, Q-CUR-46470): the first error in the cause chain of err (every wrapper, a joined error's branches included)
+// that has the code content_refused, carries the mark of [WithOwnRule], or lies below another *Error and is of the kind Invalid or
+// Unprocessable. A crossed bound is found by its own mark ([BoundOf]). ok is false when there is none, and for an answer that only names the file's
+// other path ([ErrUpstreamMoved]).
+func RefusalOf(err error) (*Error, bool) {
+	if errors.Is(err, ErrUpstreamMoved) {
+		return nil, false
+	}
+	return refusalIn(err, false)
+}
+
+func refusalIn(err error, below bool) (*Error, bool) {
+	for err != nil {
+		if e, ok := err.(*Error); ok { //nolint:errorlint // the walk visits every error of the chain itself
+			if e.Code == CodeContentRefused || e.ownRule || below && (e.Kind == Invalid || e.Kind == Unprocessable) {
+				return e, true
+			}
+			below = true
+		}
+		switch u := err.(type) { //nolint:errorlint // the walk visits every error of the chain itself
+		case interface{ Unwrap() []error }:
+			for _, b := range u.Unwrap() {
+				if e, ok := refusalIn(b, below); ok {
+					return e, true
+				}
+			}
+			return nil, false
+		case interface{ Unwrap() error }:
+			err = u.Unwrap()
+		default:
+			return nil, false
+		}
+	}
+	return nil, false
 }
 
 // WithAbsent marks a NotFound as "missing for every subject" (see [Error.Absent]).

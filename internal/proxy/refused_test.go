@@ -4,12 +4,15 @@ import (
 	"context"
 	"crypto/sha256"
 	"errors"
+	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -31,6 +34,8 @@ type refusingAdapter struct {
 	accept, read, prepare error
 	hook                  func() error
 	streams               bool
+	// reads is how many bytes of the body the answer's check reads before it answers accept.
+	reads int64
 }
 
 func (a refusingAdapter) InspectsFill(string) bool { return a.hook != nil }
@@ -43,6 +48,9 @@ func (a refusingAdapter) InspectFill(context.Context, string, *items.Spooled) (a
 func (a refusingAdapter) AcceptResponse(_ string, resp *http.Response) error {
 	if a.read != nil {
 		resp.Body = &refusingBody{ReadCloser: resp.Body, err: a.read}
+	}
+	if a.reads > 0 {
+		_, _ = io.CopyN(io.Discard, resp.Body, a.reads)
 	}
 	return a.accept
 }
@@ -73,7 +81,9 @@ type refusedWorld struct {
 	now    time.Time
 	body   []byte
 	length bool
-	rec    *recordedFailures
+	// cut ends the connection after half of the announced body.
+	cut bool
+	rec *recordedFailures
 	// client is the client of the last request.
 	client *clientWriter
 }
@@ -87,6 +97,10 @@ func newRefusedWorld(t *testing.T) *refusedWorld {
 			rw.Header().Set("Content-Length", strconv.Itoa(len(w.body)))
 		} else {
 			rw.(http.Flusher).Flush()
+		}
+		if w.cut {
+			_, _ = rw.Write(w.body[:refusedSize/2])
+			return // fewer bytes than announced: the server closes the connection
 		}
 		_, _ = rw.Write(w.body)
 	})
@@ -132,6 +146,9 @@ func (w *refusedWorld) wantGets(t *testing.T, n int64, after string) {
 var (
 	errRefusedContent = errs.E(errs.UpstreamFailed, errs.CodeContentRefused, "Quader refused the archive: entry \"a/x\" lies below the link \"a\".")
 	errRefusedPackage = errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageMismatch, "The archive holds another package.")
+	// errReaderRefused is a reader's refusal under the code a format's answer gives it.
+	errReaderRefused = errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageMismatch, "The upstream served another package than the one asked for.",
+		errs.WithCause(errs.E(errs.Invalid, "no_row", "a name stands twice")))
 )
 
 // R-REPO-040, R-REPO-041, R-CUR-011: of seven requests for a file Quader refused, one fetches where Quader's own rule or bound refused
@@ -168,6 +185,17 @@ func TestR_REPO_040_AFileQuaderRefusedIsNotFetchedAtEveryRequest(t *testing.T) {
 			rq.Adapter = refusingAdapter{streams: true, hook: func() error { return errRefusedContent }}
 		}, false, 1, 1, refusedCls, quader},
 		{"a format's reader refuses the content", func(rq *Request) { rq.Adapter = refusingAdapter{read: errRefusedContent} }, false, 1, 1, refusedCls, quader},
+		{"a fill hook gives a reader's refusal a code of its own", hook(errReaderRefused), false, 1, 1, refusedCls, quader},
+		{
+			"a fill hook refuses by a rule of its own", hook(errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "Quader does not read this.", errs.WithOwnRule())),
+			false, 1, 1, refusedCls, quader,
+		},
+		{"the answer's check reads the body and refuses it", func(rq *Request) {
+			rq.Adapter = refusingAdapter{reads: refusedSize + 1, accept: errReaderRefused}
+		}, false, 1, 1, refusedCls, quader},
+		{"the answer's check refuses the body at its first bytes", func(rq *Request) {
+			rq.Adapter = refusingAdapter{reads: 512, accept: errReaderRefused}
+		}, false, 1, 1, refusedCls, quader},
 		{"the size limit is crossed while the body is read", limited, true, 1, 1, remotecuration.ClassBound, quader},
 		{"a document crosses a bound", document(errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "Too many versions.",
 			errs.WithBound(errs.BoundModelLayers, 1, 2))), false, 1, 1, remotecuration.ClassBound, quader},
@@ -185,6 +213,13 @@ func TestR_REPO_040_AFileQuaderRefusedIsNotFetchedAtEveryRequest(t *testing.T) {
 			false, 2, 2, remotecuration.ClassUpstreamInvalid, upstreams,
 		},
 
+		{"the answer's check reads the whole body and finds another package", func(rq *Request) {
+			rq.Adapter = refusingAdapter{reads: refusedSize + 1, accept: errRefusedPackage}
+		}, false, 2, 2, remotecuration.ClassUpstreamUnexpected, upstreams},
+		{"the answer's check reads a part and finds another package", func(rq *Request) {
+			rq.Adapter = refusingAdapter{reads: 512, accept: errRefusedPackage}
+		}, false, 7, 7, remotecuration.ClassUpstreamUnexpected, upstreams},
+
 		{
 			"a fill hook cannot read a secret", hook(errs.E(errs.UpstreamFailed, errs.CodeUpstreamSecretUnavailable, "No secret.")), false, 7, 7,
 			remotecuration.ClassConfiguration, quader,
@@ -195,13 +230,14 @@ func TestR_REPO_040_AFileQuaderRefusedIsNotFetchedAtEveryRequest(t *testing.T) {
 			remotecuration.ClassUpstreamInvalid, upstreams,
 		},
 		{"an error inside Quader", hook(errs.E(errs.Internal, errs.CodeInternal, "x")), false, 7, 7, remotecuration.ClassInternal, quader},
+		{"a fill hook cannot read the spool", hook(fmt.Errorf("read: %w", &fs.PathError{Op: "read", Path: "spool", Err: syscall.EIO})), false, 7, 7, remotecuration.ClassInternal, quader},
 		{"a replica without room", hook(errs.E(errs.Unavailable, errs.CodeServerBusy, "Busy.")), false, 7, 0, "", ""},
 		{
 			"the format refuses the answer before its body", func(rq *Request) { rq.Adapter = refusingAdapter{accept: errRefusedContent} }, false, 7, 7,
 			refusedCls, quader,
 		},
 		{"the answer only names another path", func(rq *Request) {
-			rq.Adapter = refusingAdapter{accept: errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "It moved.", errs.WithCause(errs.ErrUpstreamMoved))}
+			rq.Adapter = refusingAdapter{accept: errs.E(errs.UpstreamFailed, errs.CodeUpstreamMoved, "It moved.", errs.WithCause(errs.ErrUpstreamMoved))}
 		}, false, 7, 0, "", ""},
 		{"the announced length is above the limit", limited, false, 7, 7, remotecuration.ClassBound, quader},
 	} {
@@ -225,6 +261,50 @@ func TestR_REPO_040_AFileQuaderRefusedIsNotFetchedAtEveryRequest(t *testing.T) {
 			if w.items.commits.Load() != 0 {
 				t.Error("a refused file was stored")
 			}
+		})
+	}
+}
+
+// wrappingAdapter is a format that reads the body while it arrives and gives what it meets a code of its own: in the answer's check, or,
+// where it streams, in a reader around the body that hands the transfer's failure on.
+type wrappingAdapter struct {
+	refusingAdapter
+	stream bool
+}
+
+func (a wrappingAdapter) AcceptResponse(_ string, resp *http.Response) error {
+	if a.stream {
+		resp.Body = &refusingBody{ReadCloser: resp.Body, err: errRefusedContent}
+		return nil
+	}
+	if _, err := io.ReadAll(resp.Body); err != nil {
+		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The document could not be read.", errs.WithCause(err))
+	}
+	return errRefusedContent
+}
+
+// R-REPO-040, R-CUR-034: a transfer that ends before the announced length is the connection's failure, whatever a format that reads the
+// body says of it: the next request asks the upstream again.
+func TestR_REPO_040_ATransferThatBrokeOffIsNotRemembered(t *testing.T) {
+	for name, stream := range map[string]bool{"a reader around the body": true, "the answer's check": false} {
+		t.Run(name, func(t *testing.T) {
+			w := newRefusedWorld(t)
+			w.cut = true
+			rq := w.artifact("pkg/a.tgz")
+			rq.Adapter = wrappingAdapter{stream: stream}
+			for range 2 {
+				if got, cut := w.ask(t, http.MethodGet, rq); !cut && (got == nil || got.Code != errs.CodeUpstreamBodyShort) {
+					t.Errorf("the client reads %v, want %s", got, errs.CodeUpstreamBodyShort)
+				}
+			}
+			w.wantGets(t, 2, "two requests")
+			if len(w.rec.got) != 2 || w.rec.got[0].Class != remotecuration.ClassNetwork || w.rec.got[0].Step != remotecuration.StepBody {
+				t.Errorf("the failed downloads are %+v", w.rec.got)
+			}
+			w.cut = false
+			w.ask(t, http.MethodGet, rq)
+			w.ask(t, http.MethodGet, rq)
+			w.wantGets(t, 3, "two requests for the whole file, which Quader refuses")
 		})
 	}
 }

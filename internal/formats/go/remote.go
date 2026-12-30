@@ -164,7 +164,7 @@ func readInfo(doc []byte, module string) (string, error) {
 		Time    time.Time `json:"Time"`
 	}
 	if err := untrusted.UnmarshalJSON(doc, untrusted.Limits{DocumentBytes: MaxDocumentBytes}, &in); err != nil {
-		return "", errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's answer for "+module+" is no version's .info: "+err.Error()+".")
+		return "", errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's answer for "+module+" is no version's .info: "+err.Error()+".", errs.WithCause(err))
 	}
 	if err := version.Check(module, in.Version); err != nil {
 		return "", errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's answer for "+module+" names no version of it: "+err.Error()+".")

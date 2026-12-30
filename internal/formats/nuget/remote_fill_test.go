@@ -65,6 +65,9 @@ func TestR_NUGET_015_APackageWhoseIdentityCannotBeCheckedIs502AndStoresNothing(t
 		if got != nil || !ok || e.Kind != errs.UpstreamFailed || e.Code != errs.CodeUpstreamPackageMismatch {
 			t.Errorf("%s: %+v %v, want 502 upstream_package_mismatch and no inspection", name, got, err)
 		}
+		if _, refused := errs.RefusalOf(err); !refused {
+			t.Errorf("%s: %v is not read as Quader's refusal (R-CUR-034)", name, err)
+		}
 	}
 	// The refusal of a second end record is the reader's ErrLocalMismatch (Q-NUGET-89), which is
 	// none of the three refusals that pass as "no package" (Q-NUGET-84), also for the package the

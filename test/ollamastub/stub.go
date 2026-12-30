@@ -91,12 +91,17 @@ type Mode struct {
 	Gone []string `json:"gone,omitempty"`
 	// Corrupt serves the blobs with their last byte changed, wherever they are served.
 	Corrupt []string `json:"corrupt,omitempty"`
+	// Mislabel serves the models' manifests as model lists.
+	Mislabel []string `json:"mislabel,omitempty"`
 	// Down answers 503 to every request but the control API's and the proxy's.
 	Down bool `json:"down,omitempty"`
 }
 
 func (m Mode) clone() Mode {
-	return Mode{Challenge: m.Challenge, RealmElsewhere: m.RealmElsewhere, Gone: slices.Clone(m.Gone), Corrupt: slices.Clone(m.Corrupt), Down: m.Down}
+	return Mode{
+		Challenge: m.Challenge, RealmElsewhere: m.RealmElsewhere, Gone: slices.Clone(m.Gone), Corrupt: slices.Clone(m.Corrupt),
+		Mislabel: slices.Clone(m.Mislabel), Down: m.Down,
+	}
 }
 
 // TokenRequest is a token request the stub granted.

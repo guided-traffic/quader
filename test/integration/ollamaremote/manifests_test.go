@@ -32,6 +32,7 @@ func TestR_OLL_012_ManifestsAndListsByTag(t *testing.T) {
 	e := newEnv(t)
 	e.remote("hub", e.hub(), nil)
 	e.remote("reg", e.registry(), nil)
+	e.remote("refusing", e.registry(), nil)
 	e.remote("moving", e.registry(), map[string]any{"cache": map[string]any{"metadataTtlSeconds": int(period / time.Second)}})
 
 	t.Run("R-OLL-012 a manifest labelled application/json is stored and served with the type its document names", func(t *testing.T) {
@@ -120,6 +121,22 @@ func TestR_OLL_012_ManifestsAndListsByTag(t *testing.T) {
 		}
 		if n := asked() - before; n != 0 {
 			t.Errorf("the lookup asked %d times for what the remote holds", n)
+		}
+	})
+
+	t.Run("R-REPO-040 a manifest Quader refuses is answered from memory at the second request", func(t *testing.T) {
+		e := e.at(t)
+		e.stub.SetMode(ollamastub.Mode{Mislabel: []string{ollamastub.ModelSmol}})
+		t.Cleanup(func() { e.stub.SetMode(ollamastub.Mode{}) })
+		p := manifestPath(ollamastub.ModelSmol, ollamastub.TagSmol)
+		before := e.stub.Counts()
+		for i := range 2 {
+			if a := e.get("refusing", p); a.Status != http.StatusBadGateway || !strings.Contains(string(a.Body), "was served as") {
+				t.Fatalf("read %d: %d %s, want the 502 of a manifest that is not what it was served as", i+1, a.Status, a.Body)
+			}
+		}
+		if n := e.stub.Counts().Requests("GET", "/v2/"+p) - before.Requests("GET", "/v2/"+p); n != 1 {
+			t.Fatalf("the upstream was asked %d times, want once", n)
 		}
 	})
 

@@ -490,14 +490,16 @@ function listFailure(cls: Failure['class'], code: string, file: string, bound: F
         ? 'https://registry.ollama.ai/v2'
         : file.includes('/-/')
           ? 'https://registry.npmjs.org'
-          : 'https://registry-1.docker.io/v2';
-  const quader = cls === 'bound' || cls === 'integrity';
+          : file.startsWith('releases/')
+            ? 'https://downloads.contoso.example'
+            : 'https://registry-1.docker.io/v2';
+  const quader = cls === 'bound' || cls === 'integrity' || cls === 'content_refused';
   const connection = cls === 'network' || cls === 'tls';
-  const status: Partial<Record<Failure['class'], number>> = { upstream_error: 503, upstream_not_found: 404, bound: 200, integrity: 200 };
+  const status: Partial<Record<Failure['class'], number>> = { upstream_error: 503, upstream_not_found: 404, bound: 200, integrity: 200, content_refused: 200, upstream_unexpected: 200 };
   return {
     class: cls,
     side: quader ? 'quader' : connection ? 'connection' : 'upstream',
-    step: cls === 'bound' ? 'parse' : cls === 'integrity' ? 'verify' : connection ? 'connect' : 'status',
+    step: cls === 'bound' || cls === 'content_refused' ? 'parse' : cls === 'integrity' ? 'verify' : connection ? 'connect' : 'status',
     code,
     retry: null,
     bound: cls === 'bound' ? bound : null,
@@ -530,15 +532,16 @@ export const downloadsExpected = [
 /**
  * The last finished downloads, each failure of another kind as the panel's row carries it (the queue's list form, Q-CUR-331): the
  * owner's model above Quader's layer bound, a 503 of npm's registry, a certificate the installation does not trust, a file whose digest
- * did not match, a connection reset, a tag the upstream does not have, an archive past Quader's ratio and a layer above the repository's
- * limit; one download that completed beside them. The rows of the queue
+ * did not match, a connection reset, a tag the upstream does not have, an archive past Quader's ratio, a layer above the repository's
+ * limit, a package Quader's reader refuses and a path the upstream moved; one download that completed beside them. The rows of the queue
  * lead to their row on the tab Downloads (`?row=`).
  */
 function failedFinished(): Finished[] {
   const iconsPackage = 'v3-flatcontainer/contoso.assets.icons/3.2.0/contoso.assets.icons.3.2.0.nupkg';
+  const toolsPackage = 'v3-flatcontainer/contoso.tools.installer/0.9.0/contoso.tools.installer.0.9.0.nupkg';
   const modelLayer = `${OWNERS_IMAGE}/_blobs/${DIGEST.replace('7a1b', '8c9d')}`;
-  const failed = (n: number, over: Partial<Finished>): Finished =>
-    finished({ id: `0193d1b0-0000-7000-8000-0000000000f${n}`, outcome: 'failed', durationSeconds: 1.2, finishedAt: ago(30 + n * 40), ...over });
+  const failed = (n: number | string, over: Partial<Finished>): Finished =>
+    finished({ id: `0193d1b0-0000-7000-8000-0000000000f${n}`, outcome: 'failed', durationSeconds: 1.2, finishedAt: ago(30 + parseInt(`${n}`, 16) * 40), ...over });
   return [
     failed(1, {
       repository: { project: 'platform', key: 'ollama-library', format: 'ollama' },
@@ -615,6 +618,25 @@ function failedFinished(): Finished[] {
         key: 'repository_artifact_bytes', limit: 5_368_709_120, value: 7_516_192_768, raisedBy: 'repository', setting: 'limits.maxArtifactBytes',
       }),
     }),
+    failed('a', {
+      repository: { project: 'dotnet', key: 'nuget-org', format: 'nuget' },
+      name: 'Contoso.Tools.Installer',
+      version: '0.9.0',
+      path: toolsPackage,
+      bytes: 2_097_152,
+      total: 2_097_152,
+      failure: listFailure('content_refused', 'content_refused', toolsPackage),
+    }),
+    failed('b', {
+      repository: { project: 'platform', key: 'contoso-downloads', format: 'generic' },
+      name: 'releases/latest/agent-linux-amd64.tar.gz',
+      path: 'releases/latest/agent-linux-amd64.tar.gz',
+      origin: 'queue',
+      queueOrigin: 'person',
+      queueRow: '0193a1b2-0000-7000-8000-000000000f0b',
+      by: { id: '0193a1b2-0000-7000-8000-0000000000aa', name: 'Priya Raman' },
+      failure: listFailure('upstream_unexpected', 'upstream_moved', 'releases/latest/agent-linux-amd64.tar.gz'),
+    }),
     finished({
       id: '0193d1b0-0000-7000-8000-0000000000f7',
       name: 'lodash',
@@ -629,14 +651,14 @@ function failedFinished(): Finished[] {
   ];
 }
 
-/** The panel with nothing running and the last finished downloads, eight of them failed, each saying why in a sentence (R-UI-299). */
+/** The panel with nothing running and the last finished downloads, ten of them failed, each saying why in a sentence (R-UI-299). */
 export async function* downloadsPanelFailedWalk(page: Page): AsyncGenerator<string> {
   await expect(button(page)).toBeVisible();
   await page.evaluate((key) => localStorage.removeItem(key), HIDDEN_KEY);
   await answer(page, { running: [], runningCount: 0, finished: failedFinished(), listStatus: 200 });
   await reload(page);
   await openPanel(page);
-  await expect(drawer(page).locator('[data-testid="upstream-downloads-why"]')).toHaveCount(8);
+  await expect(drawer(page).locator('[data-testid="upstream-downloads-why"]')).toHaveCount(10);
   yield '';
   const first = page.viewportSize();
   await wholeDrawer(page);

@@ -22,7 +22,7 @@ import (
 // or until something that can change it changed. The note lives in the replica's memory alone: a release that relaxes a rule starts
 // without any, and nobody else can write one.
 //
-//	refused ──▶ Quader's own rule or bound on the bytes ──────────────────────────▶ holds
+//	refused ──▶ Quader's own rule, reader or bound on the bytes ──────────────────▶ holds
 //	        └─▶ integrity, invalid, not the package asked ──▶ the same bytes again ─▶ holds
 //	        └─▶ anything that may pass, no 502, no byte read ─▶ nothing is noted
 
@@ -40,7 +40,7 @@ type refusalKey struct {
 
 // refusal is what is remembered of one.
 type refusal struct {
-	// err is the answer without its cause, its headers and its Retry-After; side is whose failure it was.
+	// err is the answer without its headers and its Retry-After, its cause a reader's refusal alone; side is whose failure it was.
 	err  *errs.Error
 	side remotecuration.FailureSide
 	// sentAt is when the refused fetch sent its request (what an invalidation ends), decidedAt when Quader refused the answer.
@@ -54,8 +54,13 @@ type refusal struct {
 	holds bool
 }
 
-// heldRefusal is the cause of a remembered refusal's answer.
-type heldRefusal struct{ side remotecuration.FailureSide }
+// heldRefusal is the cause of a remembered refusal's answer; reader is what a reader of Quader's refused, nil for any other refusal.
+type heldRefusal struct {
+	side   remotecuration.FailureSide
+	reader error
+}
+
+func (h *heldRefusal) Unwrap() error { return h.reader }
 
 func (*heldRefusal) Error() string {
 	return "proxy: the replica remembers that it refused what the upstream sent, and did not ask it again"
@@ -92,7 +97,7 @@ func (e *Engine) refusedBefore(rq Request) error {
 	if c.ForwardDetail != "" {
 		c.ForwardDetail = follow(c.ForwardDetail, says)
 	}
-	c.Err = &heldRefusal{side: n.side}
+	c.Err = &heldRefusal{side: n.side, reader: n.err.Err}
 	return &c
 }
 
@@ -149,13 +154,16 @@ func (f *fetcher) noteRefusal(ctx context.Context, err error, got [32]byte) {
 }
 
 // bare is what is kept of a refusal's answer: its cause chain may hold a request, its Retry-After would invite the attempt that repeats
-// it. The bound that refused it stays, since the failure's class rests on it.
+// it. The bound that refused it and the words of the reader that did stay, since the failure's class rests on them.
 func bare(ee *errs.Error) *errs.Error {
 	c := *ee
 	if b, ok := errs.BoundOf(ee); ok {
 		c.Bound = &b
 	}
 	c.Err, c.RetryAfter, c.Headers = nil, 0, nil
+	if r, ok := errs.RefusalOf(ee); ok && r != ee {
+		c.Err = errs.E(r.Kind, r.Code, r.Detail, errs.WithOwnRule())
+	}
 	return &c
 }
 
@@ -204,20 +212,25 @@ func spoken(d time.Duration) string {
 	return strconv.Itoa(m) + " min " + strconv.Itoa(s) + " s"
 }
 
-// readBody hashes a body that a format's reader wraps, so that a refusal at its end can name the bytes it refused.
+// readBody hashes a body that a format's reader wraps, so that a refusal at its end can name the bytes it refused, and keeps the failure
+// of the transfer, which is no refusal whatever the format says of it.
 type readBody struct {
 	io.ReadCloser
 	n     int64
-	h     hash.Hash // nil hashes nothing
+	h     hash.Hash
 	whole bool
+	err   error
 }
 
 func (b *readBody) Read(p []byte) (int, error) {
 	n, err := b.ReadCloser.Read(p)
 	b.n += int64(n)
-	if b.h != nil {
-		b.h.Write(p[:n])
-		b.whole = b.whole || err == io.EOF
+	b.h.Write(p[:n])
+	switch {
+	case err == io.EOF:
+		b.whole = true
+	case err != nil && b.err == nil:
+		b.err = err
 	}
 	return n, err
 }
@@ -230,18 +243,17 @@ func (b *readBody) sum() (d [32]byte) {
 	return d
 }
 
-// accept asks the format whether it takes the answer (Adapter.AcceptResponse). A body the format wraps in a reader of its own is hashed
-// under that reader; one it leaves alone, or has read itself, is not.
-func (f *fetcher) accept(resp *http.Response) error {
+// accept asks the format whether it takes the answer (Adapter.AcceptResponse). A body the format reads, or wraps in a reader of its own,
+// is hashed from its first byte; one it leaves alone is not. read says that the format took bytes of it.
+func (f *fetcher) accept(resp *http.Response) (read bool, err error) {
 	body := resp.Body
-	under := &readBody{ReadCloser: body}
+	under := &readBody{ReadCloser: body, h: sha256.New()}
 	resp.Body, f.read = under, nil
-	err := f.rq.Adapter.AcceptResponse(f.rq.Path, resp)
-	switch {
-	case resp.Body == io.ReadCloser(under):
+	err = f.rq.Adapter.AcceptResponse(f.rq.Path, resp)
+	if read = under.n > 0; read || resp.Body != io.ReadCloser(under) {
+		f.read = under
+	} else {
 		resp.Body = body
-	case under.n == 0:
-		under.h, f.read = sha256.New(), under
 	}
-	return err
+	return read, err
 }

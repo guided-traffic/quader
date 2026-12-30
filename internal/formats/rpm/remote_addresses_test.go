@@ -55,6 +55,9 @@ func refusedNaming(t *testing.T, label string, err error, names string) {
 	if e, ok := errs.As(err); !ok || e.Kind != errs.UpstreamFailed || e.Code != errs.CodeUpstreamError || !strings.Contains(e.Detail, names) {
 		t.Errorf("%s: %v; want 502 upstream_error naming %s", label, err, names)
 	}
+	if _, refused := errs.RefusalOf(err); !refused {
+		t.Errorf("%s: %v is not read as Quader's refusal (R-CUR-034)", label, err)
+	}
 }
 
 // TestR_RPM_016_ARepoMDThatSendsItsClientsElsewhereIsNoSnapshot: a repomd.xml whose location has an xml:base, an absolute address or a
