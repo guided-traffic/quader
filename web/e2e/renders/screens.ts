@@ -179,6 +179,7 @@ import {
   bastionProjects,
   bastionProjectsPage,
   bastionSharing,
+  bastionSigns,
   bastionStates,
   bastionsHandover,
   bastionsRead,
@@ -9119,6 +9120,8 @@ export const screens: readonly Screen[] = [
   { id: 'admin-bastions-states', path: '/ui/admin/bastions', kinds: admins, walk: bastionStates, de: true },
   // Whether a Bastion's limits are shared: through its Valkey, per replica, its Valkey unreachable or refused (R-BAS-137, Q-UI-1667).
   { id: 'admin-bastions-sharing', path: '/ui/admin/bastions', kinds: admins, walk: bastionSharing, de: true },
+  // What the main installation noticed about a Bastion (R-BAS-9350, Q-UI-94880): the folded heads, a card's blocks with their details.
+  { id: 'admin-bastions-signs', path: '/ui/admin/bastions', kinds: admins, walk: bastionSigns, de: true },
   // A Bastion's projects (W-41's C2, Q-UI-1637): the card's section empty and with two, its search, and the page with twelve.
   { id: 'admin-bastions-projects', path: '/ui/admin/bastions', kinds: admins, walk: bastionProjects, de: true, tables: 'quader-bastion-card quader-data-table' },
   { id: 'admin-bastion-projects', path: `/ui/admin/bastions/${seededBastion.name}/projects`, kinds: admins, walk: bastionProjectsPage, de: true },

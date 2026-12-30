@@ -13283,7 +13283,9 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   2026-12-30* those of single replicas are counted: "1 of 2 replicas cannot reach Valkey and counts alone", "1 of 3 replicas not heard
   for 12 minutes", "1 of 3 replicas has an older configuration", "1 of 2 replicas runs" ([Q-UI-85430](#q-ui-85430--a-figure-of-a-bastions-state-says-whose-it-is-the-replicas-one-replicas-or-one-deployments), [Q-UI-85440](#q-ui-85440--replicas-lists-what-runs-with-how-a-replica-is-out-of-step-the-earlier-ones-stand-behind-one-closed-line)). A healthy
   card's head has none, and an open card shows the lines themselves instead. Inside an open card, **Replicas** and **Tokens** still open
-  by themselves on a warning.
+  by themselves on a warning. **A sign is named before every other warning** ([Q-UI-94880](#q-ui-94880--a-bastions-signs-stand-first-on-its-card-and-the-acts-that-help-stand-once-under-them)),
+  one entry per kind: "Does what no Bastion does" (`certain`, in the error's colour with its sign), "An attack passes through it"
+  (`through`), "Behaves unusually" (`likely`). The badge keeps **Connected**: it says the line, not the behaviour.
 - **Head** ([Q-UI-1641](#q-ui-1641--a-bastions-head-names-its-host-in-grey-one-state-badge-and-its-own-acts-at-the-right)): the fold's
   chevron and the name; the host of each deployment in the muted colour (each base URL its replicas reported within the last 24 hours, the
   host alone, "pkgs-eu.example.com · pkgs-us.example.com", each on a line of its own at 390 px; none before the first contact); the state
@@ -13304,6 +13306,15 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   acts; in the narrow layout (390 px) the acts take a line of their own under the title, as before. Under the head, only when there is
   one, also while folded: an act's refusal, and the token shown once.
 - **Under the head**, folding with the card: the description, one muted line; **Created** is the last line of **Details**.
+- **Signs** ([bastion.md](bastion.md#r-bas-9350--the-main-installation-notices-what-no-bastion-does) R-BAS-9350,
+  [Q-UI-94880](#q-ui-94880--a-bastions-signs-stand-first-on-its-card-and-the-acts-that-help-stand-once-under-them)), only while one is open,
+  before the main settings: one block per sign in the API's order, a line at its start in the tone's colour. It says what happened, how often
+  ("41 times since 14:05, last 2 minutes ago", a time of another day with its date), what helps, and holds **Acknowledge**, which closes the
+  sign without a dialog. A closed **Details** holds **Seen**, **Expected**, **Replica** and **Address**, each left out where the sign does not
+  say it, and for a holder of `audit:read` the link **Audit log of this Bastion** from the sign's first minute on. A route's pattern is shown
+  as code. Under the blocks stand **Disable…** and **Rotate token** once, the card's own acts, while a `certain` sign is open. A sign of the
+  kind `through` begins with "This can come from a client outside. The Bastion itself need not be the cause." and offers neither. A reader
+  without `endpoints:write` sees the blocks and no act.
 - **Main settings**, rows of name and control ([Q-UI-1621](#q-ui-1621--a-bastions-main-settings-are-rows-of-name-and-control-a-reader-reads-the-word),
   `<quader-setting>` of R-UI-267), each with its help behind the info sign after its name: **Web interface** and **Documentation**
   (W-35's switches, [bastion.md](bastion.md) R-BAS-102, in the card's plain view by
@@ -13582,6 +13593,11 @@ Acceptance criteria:
   warning, one silent for 12 minutes warns; both fail when the card reads the browser's clock. Go
   `TestR_BAS_133_TheRegistrationCarriesTheServersTimeItsStateWasJudgedAt` (microseconds): `asOf` is the read's time in UTC for both
   readers, and the state is judged at it.
+- The signs: Vitest ([bastion-signs.spec.ts](../../web/src/app/features/bastions/bastion-signs.spec.ts), eighteen cases, about 1.4 s): every
+  rule's and every seen detail's words, the head's order and tone, the blocks and their details with axe, the acts and who has them, the
+  audit log's link, and **Acknowledge**, which sends `firstAt` back to the microsecond, refused and answered `409 sign_reopened`. Rendered:
+  `admin-bastions-signs` in English and German, light and dark, at 1,440, 1,024 and 390 px: the folded heads, a card with two signs, its
+  details, and the declared, the disabled and the attacked one; `admin-bastions-read` with one sign and no act.
 
 ### R-UI-241 · A Bastion's limits page
 Priority: **MVP** · Covers: quader-only
@@ -50258,3 +50274,25 @@ most running replicas have, the newest of several. The line of the earlier repli
 `listOrder` and `contactHealth` of [bastion-state.ts](../../web/src/app/features/bastions/bastion-state.ts), `ownFigures` and
 `belowMinimumLines` of [bastion-shared-state.ts](../../web/src/app/features/bastions/bastion-shared-state.ts), `headWarnings` of
 [bastion-fold.ts](../../web/src/app/features/bastions/bastion-fold.ts). Tests: as in Q-UI-85430.
+
+### Q-UI-94880 · A Bastion's signs stand first on its card, and the acts that help stand once under them
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-BASTIONSIGNCARD-1) — selected from the options below; it
+stands until the owner objects. R-UI-240, [bastion.md](bastion.md) R-BAS-9350.
+
+Context: the main installation notices what no Bastion does, and only the API and an alert said so. Who opens the page after the alert asks what
+happened, whether it goes on and what to do.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A block per sign first on the card, Disable… and Rotate token once under all of them (chosen)** | What happened stands above everything it puts in doubt; each act stands once and opens the dialog the card has | The acts are not beside the sentence that names them |
+| (b) The acts in every block | The act beside its reason | Four signs show eight buttons that do two things |
+| (c) A page of its own for the signs of all Bastions | Room for a history | The audit log is the history; the page would be empty at nearly every installation, and the acts are the card's |
+
+**Choice:** (a). The folded head names a sign before every other warning. **Acknowledge** has no dialog: nothing is lost, the event keeps the sign
+and a later case opens it again. A refusal because the sign was opened again since reads the list again, so the card shows what the refusal
+speaks of. The two acts are not offered for the kind `through` alone, which a client outside can cause.
+
+**Applied in the spec:** R-UI-240, R-BAS-9350. Code: [bastion-signs.ts](../../web/src/app/features/bastions/bastion-signs.ts), `headWarnings` of
+[bastion-fold.ts](../../web/src/app/features/bastions/bastion-fold.ts), `acknowledgeSign` of
+[bastions-api.ts](../../web/src/app/api/bastions-api.ts). Tests: [bastion-signs.spec.ts](../../web/src/app/features/bastions/bastion-signs.spec.ts).

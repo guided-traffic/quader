@@ -25151,10 +25151,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1314 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1315 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1314 questions</summary>
+<summary>Q-UI: 1315 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -26472,6 +26472,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-76560](spec/api-and-ui.md#q-ui-76560--a-scripts-name-and-program-follow-the-rule-of-its-text-and-the-texts-of-a-file-have-one-bound) | A script's name and program follow the rule of its text, and the texts of a file have one bound | Decided by the development agent on 2026-12-29 (package SRF-INSTALLSCRIPTS-3) | (a). | — |
 | [Q-UI-85430](spec/api-and-ui.md#q-ui-85430--a-figure-of-a-bastions-state-says-whose-it-is-the-replicas-one-replicas-or-one-deployments) | A figure of a Bastion's state says whose it is: the replicas', one replica's, or one deployment's | Decided by the development agent on 2026-12-30 (package SRF-BASTIONSTATESHOWN-1) | (a). | — |
 | [Q-UI-85440](spec/api-and-ui.md#q-ui-85440--replicas-lists-what-runs-with-how-a-replica-is-out-of-step-the-earlier-ones-stand-behind-one-closed-line) | Replicas lists what runs, with how a replica is out of step; the earlier ones stand behind one closed line | Decided by the development agent on 2026-12-30 (package SRF-BASTIONSTATESHOWN-1) | (a). | — |
+| [Q-UI-94880](spec/api-and-ui.md#q-ui-94880--a-bastions-signs-stand-first-on-its-card-and-the-acts-that-help-stand-once-under-them) | A Bastion's signs stand first on its card, and the acts that help stand once under them | Decided by the development agent on 2026-12-30 (package SRF-BASTIONSIGNCARD-1) | (a). | — |
 
 </details>
 

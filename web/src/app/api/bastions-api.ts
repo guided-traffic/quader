@@ -22,6 +22,8 @@ export type BastionTokenSummary = Schema<'BastionTokenSummary'>;
 /** What applying a preset to a Bastion's limits writes (R-LIM-046), as the server applies it. */
 export type BastionPreset = Schema<'BastionPreset'>;
 export type BastionContact = Schema<'BastionContact'>;
+/** An open sign on the registration (R-BAS-9350): what was done with the Bastion's token that no healthy Bastion does, or that is unusual. */
+export type BastionSign = Schema<'BastionSign'>;
 /** A replica's last handover of one connection that did not end in a read (R-BAS-075): outcome, time, the store's status, reason. */
 export type BastionHandoverFailure = Schema<'BastionHandoverFailure'>;
 /** The way a Bastion is disabled (R-BAS-133): soft lets what runs finish, hard cuts it. */
@@ -99,6 +101,8 @@ export abstract class BastionsApi {
   abstract createToken(name: string, body: NewBastionToken, idempotencyKey: string): Promise<BastionTokenCreated>;
   /** Invalidates a token at once, for good, the declared one included (R-BAS-133, Q-UI-1642): the last resort of a leak. */
   abstract invalidateToken(name: string, id: string): Promise<void>;
+  /** Closes the opening of the rule's sign that `firstAt` names, the very text the API gave (`endpoints:write`, R-BAS-9350). */
+  abstract acknowledgeSign(name: string, rule: BastionSign['rule'], firstAt: string): Promise<void>;
   /** One page of the projects the Bastion allows (`endpoints:read`, R-BAS-134), by key, with the totals of the whole list. */
   abstract projects(name: string, query?: BastionProjectQuery): Promise<BastionProjectList>;
   /** Allows the project's repositories to be distributed through the Bastion (`endpoints:write`); idempotent. */
@@ -157,6 +161,11 @@ export class HttpBastionsApi extends BastionsApi {
 
   override async invalidateToken(name: string, id: string): Promise<void> {
     await this.client.delete(`/api/v1/bastions/${seg(name)}/tokens/${seg(id)}`);
+  }
+
+  override async acknowledgeSign(name: string, rule: BastionSign['rule'], firstAt: string): Promise<void> {
+    const body: Schema<'BastionSignAcknowledgement'> = { firstAt };
+    await this.client.post(`/api/v1/bastions/${seg(name)}/signs/${seg(rule)}/acknowledge`, body);
   }
 
   override async projects(name: string, query: BastionProjectQuery = {}): Promise<BastionProjectList> {

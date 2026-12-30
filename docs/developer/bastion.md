@@ -2513,5 +2513,6 @@ The tests, by requirement (the file is the one to read; every name carries the I
    nothing that another package owns.
 6. A new rule of the signs of a Bastion (R-BAS-9350): a constant and its kind in [sign.go](../../internal/bastionmain/sign.go), its judgement in
    [watch_rules.go](../../internal/bastionmain/watch_rules.go), its sentence in three places (the table of R-BAS-9350, [the manual](../manual/bastion/run-a-bastion.md#when-a-bastion-does-what-no-bastion-does),
-   the enumeration of the API), and a unit test at its bound and below it. Go through what a healthy Bastion does during a rollout of either
+   the enumeration of the API), its words on the card in [bastion-signs.ts](../../web/src/app/features/bastions/bastion-signs.ts) (`signSentence`,
+   `signRemedy`, `seenText`, `expectedText`; one without them does not compile) with their German targets, and a unit test at its bound and below it. Go through what a healthy Bastion does during a rollout of either
    side, a restart, an outage of the database and with a wrong address: none of them may open a `certain` sign.

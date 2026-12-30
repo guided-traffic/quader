@@ -119,6 +119,7 @@ found with a second word gets an entry there and its row here.
 | connected account (at a CI provider), provider connection, connect, disconnect (an account), callback URL | verbundenes Konto, Anbieterverbindung, verbinden, trennen, Callback-URL |
 | inline grant, signing key, issuance (of a token) | Inline-Berechtigung, Signaturschlüssel, Ausstellung |
 | Bastion (the read-only cache instance), registration (of a Bastion), handshake, grace period | Bastion (plural Bastionen), Registrierung, Handshake, Karenzzeit |
+| sign (on a Bastion: what the main installation noticed about it) | Auffälligkeit |
 | direct reads from the object store (a Bastion's handover per blob), main installation | direkte Lesezugriffe auf den Objektspeicher, Hauptinstallation |
 | finding (a version affected by an advisory), advisory | Befund, Advisory |
 | vulnerability, malicious package | Schwachstelle, schädliches Paket |

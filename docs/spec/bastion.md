@@ -9730,7 +9730,7 @@ name and the address of the first call (of `token_elsewhere` inside a forward fr
 `POST /api/v1/bastions/{name}/signs/{rule}/acknowledge` (`endpoints:write`) closes it and ends the alert; a CI token never does
 ([Q-AUTHZ-448](authorization.md#q-authz-448--the-guard-is-a-list-of-operations-and-a-check-of-the-principal-a-write-changes)). The body names the
 opening that was read by its `firstAt`: a sign that was closed and opened again since answers `409 sign_reopened` and stays open, so nobody
-closes what nobody read. There is no screen for the signs.
+closes what nobody read. The Bastion's card shows its open signs first and acknowledges them ([api-and-ui.md](api-and-ui.md) R-UI-240).
 
 **No request waits for a sign.** A request adds its case to the replica's memory. The replica writes the first case of a rule at once and
 further ones at most once a minute per row; a failed write keeps its count for the next one, and a stop writes the counts that wait. What a
@@ -9744,7 +9744,7 @@ handshake's contact either.
 [watch_rules.go](../../internal/bastionmain/watch_rules.go) (the four rules), called by
 [recognize.go](../../internal/bastionmain/recognize.go), by the check, the catalogue's handlers and
 [stage.go](../../internal/auth/stage.go) (`Options.BastionToken`); [bastion_signs_api.go](../../internal/api/v1/bastion_signs_api.go);
-[sign_gauge.go](../../internal/bastionmain/sign_gauge.go), [_rules.tpl](../../deploy/helm/quader/templates/_rules.tpl);
+[sign_gauge.go](../../internal/bastionmain/sign_gauge.go), [bastion-signs.ts](../../web/src/app/features/bastions/bastion-signs.ts), [_rules.tpl](../../deploy/helm/quader/templates/_rules.tpl);
 [events_bastion_iface.go](../../internal/audit/events_bastion_iface.go), migration
 [00406_bastion_sign.sql](../../internal/meta/postgres/migrations/00406_bastion_sign.sql).
 
@@ -9760,7 +9760,8 @@ handshake's contact either.
 `TestR_BAS_9350_TheOpenSignsAreReadWithEndpointsRead` (`internal/api/v1`). Check 19 of the format contract's kit holds that a read route with
 a body is a `POST`. Integration, area `bastionreg`: `TestR_BAS_9350_ASignIsOneRowWithItsEvents`
 ([signs_test.go](../../test/integration/bastionreg/signs_test.go)). Each alert fires for its kind alone
-([rules_test.yaml](../../deploy/helm/quader/tests/rules_test.yaml)).
+([rules_test.yaml](../../deploy/helm/quader/tests/rules_test.yaml)). Vitest: the card's words and **Acknowledge**
+([bastion-signs.spec.ts](../../web/src/app/features/bastions/bastion-signs.spec.ts)).
 
 ## Deferred
 

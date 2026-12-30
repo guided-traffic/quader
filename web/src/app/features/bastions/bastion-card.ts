@@ -1,7 +1,7 @@
 import { Component, DestroyRef, LOCALE_ID, computed, effect, inject, input, linkedSignal, output, signal, untracked, viewChild } from '@angular/core';
 import { QuaderDialog } from '../../shared/ui/dialog';
 import { firstValueFrom } from 'rxjs';
-import { Bastion, BastionDisableMode, BastionsApi, BastionTokenCreated, BastionTokenSummary } from '../../api/bastions-api';
+import { Bastion, BastionDisableMode, BastionSign, BastionsApi, BastionTokenCreated, BastionTokenSummary } from '../../api/bastions-api';
 import { ApiError } from '../../api/problem';
 import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
@@ -27,6 +27,7 @@ import { BastionHandover } from './bastion-handover';
 import { BastionLimits } from './bastion-limits';
 import { BastionProjects, CARD_PROJECTS } from './bastion-projects';
 import { BastionReplicas } from './bastion-replicas';
+import { BastionSigns } from './bastion-signs';
 import { BastionSwitches } from './bastion-switches';
 import { belowMinimumLines } from './bastion-shared-state';
 import { ContactHealth, TokenHealth, behindText, contactHealth, headHosts, judgedAt, newestContact, silentText, sinceText, tokenExpiry, tokenHealth } from './bastion-state';
@@ -66,7 +67,7 @@ export function stateBadge(state: Bastion['state']): StateBadge {
  * Q-BAS-511) with the downloads a soft disable still lets run, while folded the warnings inside that the badge does not say (Q-UI-1665),
  * the mark **Helm configuration** of a declared registration with its help (Q-UI-1629), and at its end the Bastion's own acts:
  * **Disable…** (soft or hard, R-BAS-133), **Enable**, **Disable hard…** while a soft disable drains, and **Delete**, offered unavailable with its reason on a declared registration (R-UI-270). Under the head, folding with
- * the card, the description; the main settings, the rows of its web interface (`<quader-bastion-switches>`, R-BAS-102, R-BAS-104) and of
+ * the card, the description; the open signs of its registration (`<quader-bastion-signs>`, R-BAS-9350), only while there is one; the main settings, the rows of its web interface (`<quader-bastion-switches>`, R-BAS-102, R-BAS-104) and of
  * its direct reads from the object store (`<quader-bastion-handover>`, R-BAS-071); **Limits** with **Details** (its first group the web
  * interface's **Hide repositories**, R-BAS-131) and, at their end, **Created** (`<quader-bastion-limits>`, R-UI-240, R-UI-243), with the
  * closed section **Projects** before **Details** (`<quader-bastion-projects>`, R-BAS-134, Q-UI-1637); and the closed sections **Replicas** (`<quader-bastion-replicas>`) and **Tokens** with **Issue token** or **Rotate token** and
@@ -83,6 +84,7 @@ export function stateBadge(state: Bastion['state']): StateBadge {
     BastionLimits,
     BastionProjects,
     BastionReplicas,
+    BastionSigns,
     BastionSwitches,
     DataTable,
     Disclosure,
@@ -125,14 +127,16 @@ export function stateBadge(state: Bastion['state']): StateBadge {
           }
           @if (!open() && warnings().length > 0) {
             <!-- A fold never hides a warning (Q-UI-1665): what the badge does not say, the first warning's words and how many more, each
-                 named by the tooltip. A line of the warning's colour, not a badge: the head holds one state badge (Q-UI-1641). -->
+                 named by the tooltip. A line of the first warning's colour, not a badge: the head holds one state badge (Q-UI-1641). A
+                 sign stands before every other warning, in the error's colour where no healthy Bastion causes it (Q-UI-94880). -->
             <span
               class="head-warning"
+              [class.tone-bad]="warnings()[0]!.tone === 'bad'"
               data-testid="bastion-head-warning"
               [attr.tabindex]="warnings().length > 1 ? 0 : null"
               [quaderTooltip]="warningsTip()"
               [quaderTooltipPin]="true"
-              ><span class="material-icons" aria-hidden="true">warning</span>{{ warnings()[0]!.text }}@if (warnings().length > 1) {<span
+              ><span class="material-icons" aria-hidden="true">{{ warnings()[0]!.tone === 'bad' ? 'error' : 'warning' }}</span>{{ warnings()[0]!.text }}@if (warnings().length > 1) {<span
                   class="more"
                   aria-hidden="true"
                   >+{{ warnings().length - 1 }}</span
@@ -200,6 +204,16 @@ export function stateBadge(state: Bastion['state']): StateBadge {
             <!-- What the administrator wrote, in their language: never translated (R-UI-214). -->
             <p class="description" translate="no" data-testid="bastion-description">{{ bastion().description }}</p>
           }
+
+          <!-- What the main installation noticed about it (R-BAS-9350), before everything else and only while a sign is open. -->
+          <quader-bastion-signs
+            [bastion]="bastion()"
+            [busy]="busy()"
+            [rotateReason]="rotateReason"
+            (acknowledge)="acknowledge($event)"
+            (disable)="disable()"
+            (rotate)="issue()"
+          />
 
           <!-- The main settings, rows of name and control (Q-UI-1620, Q-UI-1621): what the internet sees first (Q-UI-1616), then the
                direct reads. -->
@@ -476,6 +490,9 @@ export function stateBadge(state: Bastion['state']): StateBadge {
     .head-warning {
       color: var(--quader-status-warn);
       font-size: var(--quader-text-muted-size);
+    }
+    .head-warning.tone-bad {
+      color: var(--quader-status-bad);
     }
     .head-warning > .material-icons {
       margin-block: calc((var(--quader-line) - 1rem) / 2);
@@ -936,6 +953,18 @@ export class BastionCard {
     });
     if (answer === null) return;
     await this.act(() => this.api.invalidateToken(this.bastion().name, t.id), $localize`:@@bastion.invalidated:Token invalidated.`);
+  }
+
+  /**
+   * **Acknowledge** a sign (R-BAS-9350), without a dialog: nothing is lost, and a new case opens it again. One that was opened again since
+   * it was read stays open, and the list is read again so that the card shows what the refusal speaks of.
+   */
+  protected async acknowledge(sign: BastionSign): Promise<void> {
+    await this.act(
+      () => this.api.acknowledgeSign(this.bastion().name, sign.rule, sign.firstAt),
+      $localize`:@@bastion.sign.acknowledged:Acknowledged. If it happens again, it is shown again.`,
+    );
+    if (this.actionError()?.code === 'sign_reopened') this.changed.emit();
   }
 
   private async act(run: () => Promise<void>, done: string): Promise<void> {

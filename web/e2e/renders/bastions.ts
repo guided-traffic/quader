@@ -882,6 +882,113 @@ export async function* bastionSharing(page: Page): AsyncGenerator<string> {
   await page.unroute(projectsUrl);
 }
 
+/** An open sign of a registration (R-BAS-9350), its last call two minutes ago, its times to the microsecond as the API writes them. */
+function sign(over: Pick<Schema<'BastionSign'>, 'rule' | 'seen'> & Partial<Schema<'BastionSign'>>): Schema<'BastionSign'> {
+  return {
+    kind: 'certain',
+    firstAt: at(-1 / 12).replace('Z', '913Z'),
+    lastAt: at(-2 / 1440).replace('Z', '482Z'),
+    count: 41,
+    expected: {},
+    replica: 'quader-bastion-6f8b9c7d4f-k2m4x',
+    address: '192.0.2.70',
+    ...over,
+  };
+}
+
+/**
+ * Bastions with open signs (R-BAS-9350): `artifacts` made calls no Bastion makes and uses its web interface after it was switched off, the
+ * latter with a pod name of 63 characters and an IPv6 address; `dmz-bonn` has a certain sign and a likely one, so its folded head counts
+ * one more; `partners`, declared in the Helm configuration and disabled, whose token was used elsewhere once; `dmz-leipzig`, through which
+ * an attack passes; `dmz-essen`, healthy.
+ */
+function signRegistrations(): Schema<'BastionList'> {
+  const id = (n: number): string => `0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a${n}`;
+  const one = (name: string, n: number, over: Partial<Bastion>): Bastion =>
+    healthy(name, id(n), [contact(`quader-bastion-${n}7c6d5b4-k2m4x`, '192.0.2.70', `https://packages.${name}.example.com`, 1)], over);
+  return {
+    items: [
+      one('artifacts', 80, {
+        switches: { handover: false, gui: false, docs: false, hideRepositories: false },
+        catalogue: null,
+        signs: [
+          sign({ rule: 'forbidden_call', seen: { what: 'method', family: 'api', method: 'DELETE' } }),
+          sign({
+            rule: 'switched_off',
+            firstAt: at(-1.2).replace('Z', '204Z'),
+            count: 1212,
+            seen: { switch: 'gui', calls: 212 },
+            expected: { since: at(-1.25), withinSeconds: 300 },
+            replica: 'quader-bastion-dmz-frankfurt-edge-partners-eu1-6f8b9c7d4f-x2k4q',
+            address: '2001:0db8:85a3:0000:0000:8a2e:0370:7334',
+          }),
+        ],
+      }),
+      one('dmz-bonn', 81, {
+        signs: [
+          sign({ rule: 'forbidden_call', count: 3, seen: { what: 'credential' } }),
+          sign({ rule: 'no_handshake', kind: 'likely', count: 57, seen: { calls: 57 }, expected: { handshakeWithinSeconds: 60 }, replica: 'build-agent-7' }),
+        ],
+      }),
+      one('partners', 82, {
+        description: 'The partner network',
+        declared: { since: at(-2), secretName: 'quader-bastion-token' },
+        disabled: { mode: 'hard', at: at(-2 / 24) },
+        state: 'disabled',
+        tokens: [{ ...token('0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e82', '', 'qdr_bst_Lm4c', 2, 0), expiresAt: null, declared: true }],
+        signs: [sign({ rule: 'token_elsewhere', count: 1, seen: { route: 'GET /api/v1/projects/{key}', method: 'GET' }, replica: '', address: '203.0.113.7' })],
+      }),
+      one('dmz-leipzig', 83, {
+        signs: [sign({ rule: 'no_handshake', kind: 'through', count: 900, seen: { names: 257 }, expected: { handshakeWithinSeconds: 60 }, replica: 'build-agent-257' })],
+      }),
+      one('dmz-essen', 84, {}),
+    ],
+  };
+}
+
+/**
+ * **Admin area › Bastions**, what the main installation noticed about a Bastion (R-BAS-9350, R-UI-240, Q-UI-94880): every card folded, a
+ * sign first in the head of each that has one; `artifacts` opened, its two blocks with **Acknowledge** and the acts once under them
+ * (`open`), then with both **Details** (`details`); then `partners`, disabled and declared, and `dmz-leipzig`, whose attack comes from
+ * outside, with their details (`others`). Locators are the markup's: the walk renders in German too. Nothing is saved.
+ */
+export async function* bastionSigns(page: Page): AsyncGenerator<string> {
+  await clearFolds(page);
+  const registrations = signRegistrations();
+  await page.route('**/api/v1/bastions', (route) => respond<'BastionList'>(route, registrations));
+  await answerProjects(page);
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+  await expect(page.locator('main quader-bastion-card')).toHaveCount(registrations.items.length);
+  const marks = page.locator('main [data-testid="bastion-head-warning"]');
+  await expect(marks).toHaveCount(4);
+  yield '';
+  const signsOf = (name: string): Locator => cardOf(page, name).locator('[data-testid="bastion-signs"]');
+  const details = async (name: string): Promise<void> => {
+    for (const toggle of await signsOf(name).locator('quader-disclosure button[aria-expanded="false"]').all().then((all) => all.reverse())) {
+      await toggle.click();
+      await settleAct(page);
+    }
+    await expect(signsOf(name).locator('quader-disclosure button[aria-expanded="false"]')).toHaveCount(0);
+  };
+  await openCards(page, 'artifacts');
+  await expect(signsOf('artifacts').locator('[data-testid="bastion-sign"]')).toHaveCount(2);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  yield 'open';
+  await details('artifacts');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  yield 'details';
+  await cardOf(page, 'artifacts').locator('.head button.fold').click();
+  await settleAct(page);
+  await openCards(page, 'dmz-bonn', 'partners', 'dmz-leipzig');
+  for (const name of ['dmz-bonn', 'partners', 'dmz-leipzig']) await details(name);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  yield 'others';
+  await clearFolds(page);
+  await page.unroute('**/api/v1/bastions');
+  await page.unroute(projectsUrl);
+}
+
 /** A project a Bastion allows (R-BAS-134), allowed `days` ago by `by`, with the repositories whose Owner chose the Bastion. */
 function allowed(project: string, displayName: string, days: number, repositories: readonly string[], by = 'root'): Schema<'BastionProject'> {
   return { project, displayName, allowedAt: at(-days), allowedBy: by, repositories: [...repositories] };
@@ -1017,13 +1124,18 @@ export async function* bastionLimitsPage(page: Page): AsyncGenerator<string> {
 }
 
 /** The registrations and the connections' states as the walk wants them, then the page loaded again. */
-async function answer(page: Page, frankfurtOn: boolean, connections: readonly Connection[], handovers: readonly NonNullable<Report['handovers']>[number][] = []): Promise<void> {
+async function answer(
+  page: Page,
+  frankfurtOn: boolean,
+  connections: readonly Connection[],
+  handovers: readonly NonNullable<Report['handovers']>[number][] = [],
+  signs: readonly Schema<'BastionSign'>[] = [],
+): Promise<void> {
   const list = '**/api/v1/bastions';
   const settings = '**/api/v1/download-links/settings';
   await page.unroute(list);
-  await page.route(list, (route) =>
-    respond<'BastionList'>(route, registrations(frankfurtOn, handovers)),
-  );
+  const items = registrations(frankfurtOn, handovers).items.map((b, i) => (i === 0 ? { ...b, signs: [...signs] } : b));
+  await page.route(list, (route) => respond<'BastionList'>(route, { items }));
   await page.unroute(projectsUrl);
   await answerProjects(page);
   await page.unroute(settings);
@@ -1073,7 +1185,10 @@ export async function* bastionsHandover(page: Page): AsyncGenerator<string> {
  * then the limits as text, the details of `dmz-frankfurt-edge` opened (R-UI-240).
  */
 export async function* bastionsRead(page: Page): AsyncGenerator<string> {
-  await answer(page, true, blocked);
+  // One open sign (R-BAS-9350): an auditor reads it with its details and has no act.
+  await answer(page, true, blocked, [], [sign({ rule: 'forbidden_call', seen: { what: 'method', family: 'api', method: 'DELETE' } })]);
+  await expect(page.locator('main [data-testid="bastion-sign"]')).toHaveCount(1);
+  await expect(page.locator('main [data-testid="bastion-sign-acknowledge"], main [data-testid="bastion-sign-acts"]')).toHaveCount(0);
   await expect(page.locator('main [data-testid="bastion-handover-reasons"]')).toBeVisible();
   yield 'reasons';
   const details = page.locator('main quader-bastion-card').first().locator('quader-bastion-limits quader-disclosure.details button[aria-expanded]').first();

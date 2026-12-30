@@ -1,0 +1,255 @@
+import { Bastion, BastionSign, BastionsApi } from '../../api/bastions-api';
+import { ApiError } from '../../api/problem';
+import {
+  FakeBastionsApi,
+  inDays,
+  sampleBastion,
+  sampleBastionContact,
+  sampleBastionSign,
+  sampleBastionToken,
+} from '../../api/testing/fakes-bastions';
+import { Notifier } from '../../core/notifier';
+import { formatTime } from '../../shared/time-format';
+import { seriousViolations } from '../../testing/axe';
+import { answerOf, browserStorage, buttonByText, renderScreen, settle, text, unavailableReason } from '../../testing/screen';
+import { headWarnings } from './bastion-fold';
+import { BastionList } from './bastion-list';
+import { expectedText, seenText, signRemedy, signSentence } from './bastion-signs';
+
+const WRITER = ['endpoints:read', 'endpoints:write', 'tokens:revoke', 'audit:read'];
+const RULES: readonly BastionSign['rule'][] = ['forbidden_call', 'token_elsewhere', 'no_handshake', 'switched_off'];
+const elsewhere = (over: Partial<BastionSign> = {}): BastionSign =>
+  sampleBastionSign({ rule: 'token_elsewhere', seen: { route: 'GET /api/v1/projects/{key}', method: 'GET' }, replica: '', ...over });
+
+const overlay = (): HTMLElement => document.querySelector('.cdk-overlay-container') as HTMLElement;
+const blocks = (root: HTMLElement): HTMLElement[] => [...root.querySelectorAll<HTMLElement>('[data-testid="bastion-sign"]')];
+const acts = (root: HTMLElement): HTMLElement | null => root.querySelector<HTMLElement>('[data-testid="bastion-sign-acts"]');
+const acknowledgeButtons = (root: HTMLElement): HTMLButtonElement[] => [...root.querySelectorAll<HTMLButtonElement>('[data-testid="bastion-sign-acknowledge"]')];
+
+/** The page with this one Bastion, its card open. */
+async function openCard(bastion: Bastion, capabilities: readonly string[] = WRITER) {
+  browserStorage.clear('local');
+  const screen = await renderScreen(BastionList, {
+    capabilities,
+    setup: (g) => void ((g(BastionsApi) as FakeBastionsApi).bastions = [bastion]),
+  });
+  screen.root.querySelector<HTMLButtonElement>('.head h2 button.fold')!.click();
+  await settle(screen.fixture);
+  return { ...screen, api: screen.get(BastionsApi) as FakeBastionsApi };
+}
+
+describe("What a Bastion's signs say (R-BAS-9350)", () => {
+  const now = Date.parse('2026-12-28T14:00:00Z');
+  const seen = (over: Partial<BastionSign>): string => {
+    const s = seenText(sampleBastionSign(over), now, 'en');
+    return s === null ? '' : [s.text, s.route].filter((p) => p !== undefined && p !== '').join(' ').replace(/\u00a0/g, ' ');
+  };
+
+  it('R-BAS-9350 every rule has a sentence and what helps, no two alike', () => {
+    expect(new Set(RULES.map(signSentence)).size).toBe(RULES.length);
+    expect(new Set(RULES.map(signRemedy)).size).toBe(RULES.length);
+    expect(signSentence('forbidden_call')).toBe('It made a call that no Bastion makes.');
+  });
+
+  it('R-BAS-9350 a forbidden call names its method and where it went, or what about it no Bastion does', () => {
+    const call = (s: BastionSign['seen']): string => seen({ seen: s });
+    expect(call({ what: 'method', family: 'api', method: 'DELETE' })).toBe('a request with the method DELETE to package or API addresses');
+    expect(call({ what: 'path', family: 'files', method: 'GET' })).toBe('a request with the method GET to file addresses');
+    expect(call({ what: 'path', family: 'registry', method: 'PUT' })).toBe('a request with the method PUT to the registry');
+    expect(call({ what: 'method', family: 'link', method: 'POST' })).toBe('a request with the method POST to a download link');
+    expect(call({ what: 'path', family: 'interface', method: 'GET' })).toBe('a request with the method GET to the Bastion interface');
+    expect(call({ what: 'method', family: 'other', method: 'OTHER' })).toBe('a request with an unknown method to another address');
+    expect(call({ what: 'interfaceRoute' })).toBe('a call of the Bastion interface that it does not have');
+    expect(call({ what: 'interfaceMethod' })).toBe('a call of the Bastion interface that it does not have');
+    expect(call({ what: 'credential' })).toBe('a session or an API key on a passed-on request');
+    expect(call({ what: 'checkCredential' })).toBe('a question about a value that is no token of a client');
+    // What the sign does not say is left out, never written as an empty sentence.
+    expect(call({})).toBe('');
+    expect(call({ what: 'method', family: 'api' })).toBe('');
+  });
+
+  it("R-BAS-9350 a token used elsewhere names the method once and the route's pattern, whether the pattern begins with the method or not", () => {
+    expect(seenText(elsewhere(), now, 'en')).toEqual({ text: 'GET', route: '/api/v1/projects/{key}' });
+    expect(seen({ rule: 'token_elsewhere', seen: { route: '/v2/', method: 'GET' } })).toBe('GET /v2/');
+    expect(seen({ rule: 'token_elsewhere', seen: { route: '/v2/', method: 'OTHER' } })).toBe('/v2/');
+    expect(seen({ rule: 'token_elsewhere', seen: {} })).toBe('');
+  });
+
+  it('R-BAS-9350 requests without a handshake are counted, one in the singular, and names past the bound are "more than" it', () => {
+    expect(seen({ rule: 'no_handshake', seen: { calls: 57 } })).toBe('57 requests under this name');
+    expect(seen({ rule: 'no_handshake', seen: { calls: 1 } })).toBe('1 request under this name');
+    expect(seen({ rule: 'no_handshake', seen: { names: 257 } })).toBe('more than 256 names within an hour');
+    expect(seen({ rule: 'no_handshake', seen: {} })).toBe('');
+  });
+
+  it('R-BAS-9350 the use of what was switched off says what and since when, with its date on another day', () => {
+    const since = '2026-12-28T13:58:00.123456Z';
+    const off = (what: NonNullable<BastionSign['seen']['switch']>, at = since): string => seen({ rule: 'switched_off', seen: { switch: what, calls: 212 }, expected: { since: at, withinSeconds: 300 } });
+    const time = formatTime(since, { part: 'minutes' });
+    expect(off('disabled')).toBe(`212 requests after it was disabled at ${time}`);
+    expect(off('gui')).toBe(`212 requests after its web interface was switched off at ${time}`);
+    expect(off('docs')).toBe(`212 requests after its documentation was switched off at ${time}`);
+    expect(off('handover')).toBe(`212 requests after its direct reads were switched off at ${time}`);
+    const before = '2026-12-20T13:58:00.123456Z';
+    expect(off('disabled', before)).toBe(`212 requests after it was disabled on ${formatTime(before, { part: 'date' })} at ${formatTime(before, { part: 'minutes' })}`);
+    expect(seen({ rule: 'switched_off', seen: { switch: 'gui', calls: 3 }, expected: {} })).toBe('');
+  });
+
+  it('R-BAS-9350 what a healthy Bastion does stands beside it', () => {
+    const expected = (over: Partial<BastionSign>): string | null => expectedText(sampleBastionSign(over), 'en');
+    expect(expected({})).toBe("only what the Bastion's own release would pass on");
+    expect(expected({ seen: { what: 'credential' } })).toBe("a client's token or none");
+    expect(expected({ seen: { what: 'checkCredential' } })).toBe("a client's token or none");
+    expect(expected({ rule: 'token_elsewhere' })).toBe('only calls of the Bastion interface and passed-on requests');
+    expect(expected({ rule: 'no_handshake', expected: { handshakeWithinSeconds: 60 } })).toBe('a handshake at least every minute');
+    expect(expected({ rule: 'no_handshake', expected: { handshakeWithinSeconds: 120 } })).toBe('a handshake at least every 2 minutes');
+    expect(expected({ rule: 'switched_off', expected: { since: inDays(-1), withinSeconds: 300 } })).toBe('none after 5 minutes');
+    expect([expected({ rule: 'no_handshake' }), expected({ rule: 'switched_off' })]).toEqual([null, null]);
+  });
+});
+
+describe("A Bastion's signs at its folded head (R-UI-240)", () => {
+  it('R-UI-240 the signs stand before every other warning, one entry per kind, the most serious first, and only a certain one in the tone of an error', () => {
+    const [certain, second, through, likely] = [
+      sampleBastionSign(),
+      elsewhere(),
+      sampleBastionSign({ rule: 'no_handshake', kind: 'through' }),
+      sampleBastionSign({ rule: 'switched_off', kind: 'likely' }),
+    ];
+    const heads = (signs: BastionSign[]) => headWarnings(sampleBastion({ egress: [], signs }), Date.now(), null, 'en').map((w) => [w.kind, w.tone]);
+    expect(heads([likely!, through!, certain!, second!])).toEqual([
+      ['sign-certain', 'bad'],
+      ['sign-through', 'warn'],
+      ['sign-likely', 'warn'],
+      ['egress-unlisted', 'warn'],
+    ]);
+    expect(heads([])).toEqual([['egress-unlisted', 'warn']]);
+  });
+
+  it('R-UI-240 a folded card with a sign and a warning names the sign in its head with +1, and opens nothing by itself', async () => {
+    browserStorage.clear('local');
+    const { root } = await renderScreen(BastionList, {
+      setup: (g) =>
+        void ((g(BastionsApi) as FakeBastionsApi).bastions = [
+          sampleBastion({ signs: [sampleBastionSign()], contacts: [sampleBastionContact()], tokens: [sampleBastionToken({ expiresAt: inDays(20) })] }),
+        ]),
+    });
+    const mark = root.querySelector<HTMLElement>('[data-testid="bastion-head-warning"]')!;
+    expect(text(mark)).toBe('errorDoes what no Bastion does+1');
+    expect(mark.classList).toContain('tone-bad');
+    expect(text(root.querySelector('[data-testid="bastion-state"]')!)).toBe('check_circleConnected');
+    expect(root.querySelector('.head h2 button.fold')!.getAttribute('aria-expanded')).toBe('false');
+  });
+});
+
+describe("A Bastion's signs on its open card (R-UI-240, R-BAS-9350)", () => {
+  it('R-UI-240 the signs are the first section of the card, one block each with what happened, how often and what helps, the details closed; passes axe', async () => {
+    const yesterday = inDays(-1.5).replace('Z', '001Z');
+    const { fixture, root } = await openCard(sampleBastion({ signs: [sampleBastionSign({ firstAt: yesterday, count: 1041 }), elsewhere({ count: 1 })] }));
+    const section = root.querySelector<HTMLElement>('[data-testid="bastion-signs"]')!;
+    expect(root.querySelector('quader-bastion-card h3')).toBe(section.querySelector('h3'));
+    expect(text(section.querySelector('h3')!)).toBe('Signsinfo');
+    const [many, once] = blocks(root);
+    expect(text(many!.querySelector('.what')!)).toBe('errorIt made a call that no Bastion makes.');
+    // The first time lies on another day, so it carries its date; both times have their full form as the title.
+    expect(text(many!.querySelector('.often')!)).toMatch(new RegExp(`^1,041 times since ${formatTime(yesterday, { part: 'stamp' }).replace(/[.()]/g, '\\$&')}, last 2 minutes ago$`));
+    expect([...many!.querySelectorAll('.often time')].map((t) => t.getAttribute('title'))).toEqual([formatTime(yesterday), expect.stringMatching(/\d{4}/)]);
+    expect(text(many!)).toContain('If nobody was testing:');
+    expect(text(once!.querySelector('.often')!)).toBe('Once, 2 minutes ago');
+    const details = [...section.querySelectorAll<HTMLButtonElement>('quader-disclosure button[aria-expanded]')];
+    expect(details.map((d) => d.getAttribute('aria-expanded'))).toEqual(['false', 'false']);
+    for (const d of details) d.click();
+    await settle(fixture);
+    const facts = (block: HTMLElement): string[] => [...block.querySelectorAll('dl.facts > *')].map((e) => text(e));
+    expect(facts(many!)).toEqual([
+      'Seen',
+      'a request with the method DELETE to package or API addresses',
+      'Expected',
+      "only what the Bastion's own release would pass on",
+      'Replica',
+      'quader-bastion-7d9c-x2k4q',
+      'Address',
+      '198.51.100.20',
+    ]);
+    // The rule names no replica: the line is left out.
+    expect(facts(once!)).toEqual(['Seen', 'GET /api/v1/projects/{key}', 'Expected', 'only calls of the Bastion interface and passed-on requests', 'Address', '198.51.100.20']);
+    expect(await seriousViolations(root)).toEqual([]);
+  });
+
+  it('R-UI-240 a card without a sign has no section for them', async () => {
+    const { root } = await openCard(sampleBastion({ signs: [] }));
+    expect(root.querySelector('[data-testid="bastion-signs"]')).toBeNull();
+    expect(acts(root)).toBeNull();
+  });
+
+  it('R-UI-240 Disable… and Rotate token stand once under the blocks and open the dialogs of the card', async () => {
+    const { fixture, root } = await openCard(sampleBastion({ signs: [sampleBastionSign(), elsewhere()] }));
+    expect([...acts(root)!.querySelectorAll('button')].map((b) => text(b))).toEqual(['Disable… partners', 'Rotate token partners']);
+    await answerOf(fixture, () => buttonByText(acts(root)!, 'Rotate token partners').click());
+    expect(overlay().querySelector('quader-bastion-token-dialog')).toBeTruthy();
+  });
+
+  it('R-UI-240 the acts follow the Bastion: no Disable… while it is disabled, Rotate token unavailable with its reason on a declared one, Issue token without a token', async () => {
+    const signs = [sampleBastionSign()];
+    const off = await openCard(sampleBastion({ signs, state: 'disabled', disabled: { mode: 'hard', at: inDays(-1) }, declared: { since: inDays(-2), secretName: 'quader-bastion-token' } }));
+    const [rotate, ...others] = [...acts(off.root)!.querySelectorAll('button')];
+    expect(others).toEqual([]);
+    expect(unavailableReason(rotate!)).toBe('Its token is set in bastions.declared of the Helm configuration: put a new value into its Secret.');
+    const none = await openCard(sampleBastion({ signs, tokens: [] }));
+    expect([...acts(none.root)!.querySelectorAll('button')].map((b) => text(b))).toEqual(['Disable… partners', 'Issue token partners']);
+  });
+
+  it('R-UI-240 an attack that passes through a Bastion says that it need not be the cause, and offers neither act', async () => {
+    const { root } = await openCard(sampleBastion({ signs: [sampleBastionSign({ kind: 'through' })] }));
+    expect(text(blocks(root)[0]!)).toMatch(/^This can come from a client outside\. The Bastion itself need not be the cause\./);
+    expect(blocks(root)[0]!.classList).not.toContain('tone-bad');
+    expect(acts(root)).toBeNull();
+    expect(acknowledgeButtons(root)).toHaveLength(1);
+  });
+
+  it('R-UI-240 endpoints:read alone sees the signs with their details and no act, and no way to an audit log it may not read', async () => {
+    const { root } = await openCard(sampleBastion({ signs: [sampleBastionSign()] }), ['endpoints:read']);
+    expect(blocks(root)).toHaveLength(1);
+    expect([...root.querySelectorAll('[data-testid="bastion-signs"] button')].map((b) => text(b))).toEqual(['info', expect.stringMatching(/Details$/)]);
+    expect(root.querySelector('[data-testid="bastion-signs"] a')).toBeNull();
+  });
+
+  it("R-UI-240 the link to the audit log names the registration and a range of its own from the sign's first minute", async () => {
+    const firstAt = new Date(2026, 11, 20, 13, 58, 41).toISOString().replace('Z', '913Z');
+    const { root } = await openCard(sampleBastion({ signs: [sampleBastionSign({ firstAt })] }));
+    const link = root.querySelector<HTMLAnchorElement>('[data-testid="bastion-signs"] a')!;
+    const url = new URL(link.href);
+    expect(text(link)).toBe('Audit log of this Bastion');
+    expect(url.pathname).toMatch(/\/admin\/audit$/);
+    expect(Object.fromEntries(url.searchParams)).toEqual({ resourceType: 'bastion', resourceId: sampleBastion().id, range: 'custom', from: '2026-12-20T13:58' });
+  });
+
+  it("R-BAS-9350 Acknowledge sends the sign's first time back as the API gave it, to the microsecond, says so, and the block goes with the next read", async () => {
+    const firstAt = inDays(-1 / 24).replace(/\.\d+Z$/, '.123456Z');
+    const { fixture, root, api, get } = await openCard(sampleBastion({ signs: [sampleBastionSign({ firstAt }), elsewhere()] }));
+    const said = vi.spyOn(get(Notifier), 'status');
+    const [button] = acknowledgeButtons(root);
+    expect(text(button!)).toBe('Acknowledge It made a call that no Bastion makes.');
+    await answerOf(fixture, () => button!.click());
+    expect(api.calls).toContain(`acknowledgeSign partners forbidden_call ${firstAt}`);
+    expect(said).toHaveBeenCalledWith('Acknowledged. If it happens again, it is shown again.');
+    expect(blocks(root).map((b) => text(b.querySelector('.what')!))).toEqual(['errorIts token was used as an ordinary credential.']);
+  });
+
+  it('R-BAS-9350 a refused Acknowledge stands under the head and leaves the block', async () => {
+    const { fixture, root, api } = await openCard(sampleBastion({ signs: [sampleBastionSign()] }));
+    api.failure = new ApiError(403, { code: 'forbidden' }, 'req-1');
+    await answerOf(fixture, () => acknowledgeButtons(root)[0]!.click());
+    expect(root.querySelector('quader-bastion-card quader-error-notice')).toBeTruthy();
+    expect(blocks(root)).toHaveLength(1);
+    expect(acknowledgeButtons(root)[0]!.disabled).toBe(false);
+  });
+
+  it('R-BAS-9350 a sign opened again since it was read stays open: the refusal stands under the head and the card shows the new opening', async () => {
+    const { fixture, root, api } = await openCard(sampleBastion({ signs: [sampleBastionSign()] }));
+    api.bastions = [sampleBastion({ signs: [sampleBastionSign({ firstAt: inDays(-1 / 1440).replace('Z', '777Z'), count: 1 })] })];
+    await answerOf(fixture, () => acknowledgeButtons(root)[0]!.click());
+    expect(root.querySelector('quader-bastion-card quader-error-notice')).toBeTruthy();
+    expect(text(blocks(root)[0]!.querySelector('.often')!)).toBe('Once, 2 minutes ago');
+  });
+});

@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { Bastion } from '../../api/bastions-api';
+import { Bastion, BastionSign } from '../../api/bastions-api';
 import { DownloadLinkConnection } from '../../api/download-links-api';
 import { BrowserStorage } from '../../core/storage';
 import { SessionStore } from '../../core/session-store';
@@ -14,6 +14,9 @@ import { unlistedContacts } from './egress';
  */
 export interface HeadWarning {
   readonly kind:
+    | 'sign-certain'
+    | 'sign-through'
+    | 'sign-likely'
     | 'catalogue'
     | 'handover'
     | 'edge'
@@ -29,11 +32,28 @@ export interface HeadWarning {
     | 'token-expired'
     | 'token-soon';
   readonly text: string;
+  /** The colour and the sign the head shows it with: `bad` for what no healthy Bastion does, `warn` for everything else. */
+  readonly tone: 'bad' | 'warn';
+}
+
+/** The tone of a sign of this kind (R-BAS-9350), at the folded head and at its block of the open card alike. */
+export function signTone(kind: BastionSign['kind']): HeadWarning['tone'] {
+  return kind === 'certain' ? 'bad' : 'warn';
+}
+
+/** The open signs, one entry per kind however many rules it has, the most serious kind first. */
+function signWarnings(b: Bastion): HeadWarning[] {
+  const kinds: readonly { readonly kind: BastionSign['kind']; readonly warning: Omit<HeadWarning, 'tone'> }[] = [
+    { kind: 'certain', warning: { kind: 'sign-certain', text: $localize`:@@bastion.head-warning.sign-certain:Does what no Bastion does` } },
+    { kind: 'through', warning: { kind: 'sign-through', text: $localize`:@@bastion.head-warning.sign-through:An attack passes through it` } },
+    { kind: 'likely', warning: { kind: 'sign-likely', text: $localize`:@@bastion.head-warning.sign-likely:Behaves unusually` } },
+  ];
+  return kinds.filter((k) => (b.signs ?? []).some((s) => s.kind === k.kind)).map((k) => ({ ...k.warning, tone: signTone(k.kind) }));
 }
 
 /**
- * The warnings of a Bastion's card beyond its state (R-UI-240, Q-UI-1665), in the order the card shows their lines: the web interface
- * that builds nothing, a connection whose files still come through the main installation (one the main installation cannot hand over, or
+ * The warnings of a Bastion's card beyond its state (R-UI-240, Q-UI-1665), in the order the card shows their lines: its signs first
+ * (R-BAS-9350: what no Bastion does, an attack that passes through it, what is unusual), then the web interface that builds nothing, a connection whose files still come through the main installation (one the main installation cannot hand over, or
  * one whose last handover at a replica failed), the edge's figure below the flood figures, an
  * address the Bastion connects from that is not listed (or none listed after a contact), a Valkey that replicas cannot reach or that is
  * refused as the main installation's (the lines of **Now**, Q-UI-85430), the replicas (different versions, a deployment silent beside
@@ -43,7 +63,7 @@ export interface HeadWarning {
  * beside **Connected**; a standing fact of the deployment (a catalogue a restart loses) is no warning (Q-UI-1661).
  */
 export function headWarnings(b: Bastion, now: number, connections: readonly DownloadLinkConnection[] | null, locale: string): HeadWarning[] {
-  const out: HeadWarning[] = [];
+  const out: Omit<HeadWarning, 'tone'>[] = [];
   const note = catalogueNote(b)?.kind;
   if (note === 'refused' || note === 'unlisted' || note === 'no-url') {
     out.push({ kind: 'catalogue', text: $localize`:@@bastion.head-warning.catalogue:Web interface not built` });
@@ -79,7 +99,7 @@ export function headWarnings(b: Bastion, now: number, connections: readonly Down
   const tokens = tokenHealth(b, now).kind;
   if (tokens === 'expired') out.push({ kind: 'token-expired', text: $localize`:@@bastion.head-warning.token-expired:Token expired` });
   if (tokens === 'soon') out.push({ kind: 'token-soon', text: $localize`:@@bastion.head-warning.token-soon:Token expires soon` });
-  return out;
+  return [...signWarnings(b), ...out.map((w) => ({ ...w, tone: 'warn' as const }))];
 }
 
 /** A sentence of the card as the head writes it, among the others' few words: without its full stop. */

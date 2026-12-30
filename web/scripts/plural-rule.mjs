@@ -55,6 +55,7 @@ export const NEVER_ONE = new Map([
   ['downloads.why.archive-entries', 'a bound of the readers, thousands; nuget.archive.max_entries at 1 would refuse every package'],
   ['bastion.replicas.ok-half', 'two addresses share the Bastion (sharing 2)'],
   ['bastion.replicas.ok-part', 'more than two addresses share the Bastion'],
+  ['bastion.sign.seen.names', 'the bound of names of the main installation, a constant (256)'],
   ['bastion.projects.all', 'shown when the projects are more than the rows shown'],
   ['file-links.count.partial', 'shown while a next page exists, so the total is more than a page'],
   ['general.banner.message-hint', 'a bound of characters, a constant'],

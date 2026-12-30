@@ -8,6 +8,7 @@ import {
   BastionProject,
   BastionProjectList,
   BastionProjectQuery,
+  BastionSign,
   BastionsApi,
   BastionView,
   BastionTokenCreated,
@@ -142,6 +143,22 @@ export function sampleBastion(over: Partial<Bastion> = {}): Bastion {
     earlierReplicas: null,
     belowMinimum: [],
     signs: [],
+    ...over,
+  };
+}
+
+/** An open sign of the rule (R-BAS-9350), seen a few times today, its times to the microsecond as the API writes them. */
+export function sampleBastionSign(over: Partial<BastionSign> = {}): BastionSign {
+  return {
+    rule: 'forbidden_call',
+    kind: 'certain',
+    firstAt: inDays(-1 / 24).replace('Z', '913Z'),
+    lastAt: inDays(-2 / 1440).replace('Z', '482Z'),
+    count: 41,
+    seen: { what: 'method', family: 'api', method: 'DELETE' },
+    expected: {},
+    replica: 'quader-bastion-7d9c-x2k4q',
+    address: '198.51.100.20',
     ...over,
   };
 }
@@ -453,6 +470,16 @@ export class FakeBastionsApi extends BastionsApi {
     const list = this.allowed.get(name) ?? [];
     if (!list.some((p) => p.project === project)) throw problem(404, 'not_found');
     this.allowed.set(name, list.filter((p) => p.project !== project));
+  }
+
+  /** Closes the opening `firstAt` names, compared as text; another one is `409 sign_reopened`, a closed sign no error (R-BAS-9350). */
+  override async acknowledgeSign(name: string, rule: BastionSign['rule'], firstAt: string): Promise<void> {
+    this.fail();
+    this.calls.push(`acknowledgeSign ${name} ${rule} ${firstAt}`);
+    const current = this.find(name);
+    const open = current.signs.find((s) => s.rule === rule);
+    if (open && open.firstAt !== firstAt) throw problem(409, 'sign_reopened');
+    this.bastions = this.bastions.map((b) => (b.name === name ? { ...b, signs: b.signs.filter((s) => s.rule !== rule) } : b));
   }
 
   override async invalidateToken(name: string, id: string): Promise<void> {

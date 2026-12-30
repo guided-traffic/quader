@@ -10634,3 +10634,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `packages` | one read more in `TestR_API_029_ListFiltersAndSorts`: the package's own answer beside the list's | under 0.01 s | one description of 2,000 characters | none measurable |
 
 The cut stands behind every format: a further one adds nothing.
+
+## 605. What the signs on a Bastion's card add (SRF-BASTIONSIGNCARD-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Vitest, `bastion-signs.spec.ts` | eighteen cases: the words, the head, the blocks with one axe pass, the acts, **Acknowledge** | 1.4 s together | a few hundred bytes | about 1.5 s in the job `web` |
+| Renders, `admin-bastions-signs` | four states, English and German; one sign more in `admin-bastions-read` | 32 s a language on a busy machine | answered in the browser | about 30 s in one part of `ui-layout` that renders the screen |
+
+With 25 formats nothing grows.
