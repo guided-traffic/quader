@@ -9977,3 +9977,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/malware/scanner` | `TestR_MAL_007_AFirstReadThatIsCutGoesOn`, eleven calls; the stand-in cuts by bytes, not by a clock, and one call ends at its own time of 60 ms | 0.13 s | blobs of under 8 KiB | none measurable |
 
 No client, no integration case and no end-to-end case. With 25 formats the same: the read is one for every format.
+
+## 548. What the way back to a confirmed signature set adds (SRF-LOADERBACKFAIL-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/malware/database` | `TestR_MAL_007_AWayBackThatFailsIsNoLoadedVersion`, nine cases against the fake `clamd`; a `clamd` that stays away is waited for 50 ms | 0.6 s | sets of a few hundred bytes | about 0.6 s |
+| Unit, `internal/malware/scanner` | five calls more in `TestR_MAL_005_EveryAnswerMapsToItsRow` | under 0.02 s | bytes | none measurable |
+
+No client, no integration case and no end-to-end case. With 25 formats the same: the scanner has one loader.
