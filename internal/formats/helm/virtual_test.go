@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
@@ -296,6 +297,61 @@ func TestR_HELM_017_AChartBesideAProtectedPrefixIsListed(t *testing.T) {
 	r, err = h.Serve(t.Context(), http.MethodGet, fileIndex, nil, false, func(rq *http.Request) { rq.Header.Set("If-None-Match", etag) })
 	if err != nil || r.Code != http.StatusNotModified {
 		t.Errorf("a revalidation: %v %d, want 304", err, r.Code)
+	}
+}
+
+// TestR_REPO_005_TheIndexOfAVirtualRepositoryFollowsItsPatterns: the index lists no chart the repository's own exclude pattern refuses or
+// its include list leaves out, and a changed pattern ends the kept rendition: the validator of the index before it answers no 304. Unit, two rows.
+func TestR_REPO_005_TheIndexOfAVirtualRepositoryFollowsItsPatterns(t *testing.T) {
+	st := &vstore{listed: map[int64][]rows.IndexRow{vRemote.ID: {vrowOf("corp-core", "1.0.0", "core"), vrowOf("tiny", "1.0.0", "tiny")}}, revs: map[int64]int64{}}
+	h, etag := virtualHost(st, &vresolver{}, nil, nil), ""
+	for _, c := range []struct{ include, exclude, want []string }{
+		{nil, nil, []string{"corp-core", "tiny"}},
+		{nil, []string{"corp-*"}, []string{"tiny"}},
+		{[]string{"corp-*"}, nil, []string{"corp-core"}},
+	} {
+		h.SetPatterns(t, c.include, c.exclude)
+		r, err := h.Serve(t.Context(), http.MethodGet, fileIndex, nil, false, func(rq *http.Request) { rq.Header.Set("If-None-Match", etag) })
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, _ := indexVersions(t, r)
+		if names := slices.Sorted(maps.Keys(got)); !slices.Equal(names, c.want) {
+			t.Errorf("include %q, exclude %q: the index lists %q, want %q", c.include, c.exclude, names, c.want)
+		}
+		etag = r.Header().Get("ETag")
+	}
+}
+
+// TestR_REPO_005_ANestedVirtualRepositorysChangedPatternEndsAKeptIndex: the exclude pattern of a nested virtual repository changes no version
+// of the addressed one, and the kept rendition ends all the same, since its decisions are asked again: the validator of the index before it
+// answers no 304. Unit, two rows.
+func TestR_REPO_005_ANestedVirtualRepositorysChangedPatternEndsAKeptIndex(t *testing.T) {
+	st := &vstore{listed: map[int64][]rows.IndexRow{vRemote.ID: {vrowOf("corp-core", "1.0.0", "core"), vrowOf("tiny", "1.0.0", "tiny")}}, revs: map[int64]int64{}}
+	h := virtualHost(st, &vresolver{}, nil, nil)
+	addressed, members := *h.Repo(), slices.Clone(h.Repo().Members())
+	inner := formattest.NewHost(New(), formattest.HostOptions{Class: formats.Virtual, RepoKey: "helm-inner", Data: st, Members: members})
+	nested := func(exclude ...string) {
+		inner.SetPatterns(t, nil, exclude)
+		n := *inner.Repo()
+		n.Lifecycle = repository.Active
+		*h.Repo() = repository.Assemble(addressed, []repository.Repository{n}, nil, 0)
+	}
+	get := func(etag string) *formattest.Response {
+		r, err := h.Serve(t.Context(), http.MethodGet, fileIndex, nil, false, func(rq *http.Request) { rq.Header.Set("If-None-Match", etag) })
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	nested()
+	etag := get("").Header().Get("ETag")
+	if r := get(etag); r.Code != http.StatusNotModified {
+		t.Fatalf("a revalidation without a change: %d, want 304: the rendition is not kept", r.Code)
+	}
+	nested("corp-*")
+	if got, _ := indexVersions(t, get(etag)); len(got) != 1 || got["tiny"] == nil {
+		t.Errorf("after the exclude of corp-* on the nested repository the index lists %v, want tiny alone", got)
 	}
 }
 

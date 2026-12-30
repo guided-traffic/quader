@@ -104,7 +104,7 @@ func (s condaBuildSource) BuildRepository(ctx context.Context, id int64, subdir 
 	if err != nil {
 		return condaformat.BuildRepo{}, false, err
 	}
-	out.Admitted, out.Rules = route.Admitted, nil
+	out.Admitted, out.Nested, out.Rules = route.Admitted, condaformat.NestedServing(&formats.Request{Repo: &repo}), nil
 	own := map[string]repository.Repository{}
 	for _, m := range repo.Members() {
 		own[m.Name.String()] = m

@@ -941,7 +941,8 @@ unit `TestR_COMPOSER_022_TheFilterListsOfTheServedMembersAreJoined`, integration
   `policy.malware.block` blocks [V-doc]. A list name Composer reserves is dropped by Composer itself [V-doc].
 - **A virtual repository** announces the union of its remote members' lists, each list as the first member in the resolution order names
   it, a member whose root document cannot be read left out (Q-COMPOSER-49); a document joins the `filter` entries of the members whose
-  entries it serves, each list's entries in the members' order and an entry once.
+  entries it serves, each list's entries in the members' order and an entry once. The union counts a member the caller may not read. A
+  list's name is a word its upstream chose; it names no package and no member.
 - **Quader acts on no list itself**: a marked version is stored, scanned and served as any other (H-4219); Quader's own protection is the
   malware gate (R-MAL-013), the advisories of `MAL-` records (R-COMPOSER-021) and the delivery rules (R-CUR-001).
 

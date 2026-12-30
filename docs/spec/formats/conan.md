@@ -2480,8 +2480,8 @@ protected name. A virtual repository judged a pattern of one name and each hit b
 | `boost-secret`, `boost-secret/*` | no |
 | `boost*`, `boost-*`, `*boost-secret*` | no |
 
-**Applied in the spec:** R-CONAN-019, R-CONAN-021. Code: `Names` of [pattern.go](../../../internal/formats/conan/refs/pattern.go), `nameKept` of
-[virtual_read.go](../../../internal/formats/conan/virtual_read.go), `KeepsName` of
+**Applied in the spec:** R-CONAN-019, R-CONAN-021. Code: `Names` of [pattern.go](../../../internal/formats/conan/refs/pattern.go), `virtualSearch` and `searchMember` of
+[virtual_read.go](../../../internal/formats/conan/virtual_read.go), `KeepsPackage` and `KeepsName` of
 [searchguard.go](../../../internal/formats/searchguard/searchguard.go). Tested by `TestR_CONAN_019_APatternOfAProtectedNameStaysHere` and
 `TestR_CONAN_021_AHitIsJudgedByItsExactName` (unit).
 

@@ -194,6 +194,25 @@ func (r Repository) Through(member qname.Repo) []Repository {
 	return slices.Clone(r.virt.chainOf(member))
 }
 
+// AdmitsThrough reports whether the include and exclude patterns on the way from a virtual repository to its effective member admit the
+// name of a package: the repository's own, those of every nested virtual repository on the member's chain, both in the member's names, and
+// the member's (R-REPO-005, R-REPO-018), as they decide the package's request (routeOf). The name is in the format's canonical form.
+// Patterns that match paths say nothing of a name, and a repository of another class has no such way. It reads compiled patterns alone.
+func (r Repository) AdmitsThrough(member qname.Repo, name string) bool {
+	if r.virt == nil {
+		return true
+	}
+	m := Repository{Name: member}
+	for i := range r.virt.members {
+		if r.virt.members[i].Name == member {
+			m = r.virt.members[i]
+			break
+		}
+	}
+	refuses := func(w Repository) bool { return w.adm.ofNames() && !w.AdmitsFor(m, name) }
+	return !refuses(r) && !refuses(m) && !slices.ContainsFunc(r.virt.chainOf(member), refuses)
+}
+
 // Virtual returns the virtual section of a virtual repository as the snapshot
 // holds it: the members in order, the deploy target, the merged-metadata period
 // and the pin rules. ok is false for a repository of another class.

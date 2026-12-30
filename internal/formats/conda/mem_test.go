@@ -534,7 +534,7 @@ func (t *twin) IndexedNames(_ context.Context, repoID int64) ([]rows.IndexedName
 func (t *twin) Update(_ context.Context, fn func(tx formats.Tx) error) error { return fn(nil) }
 
 // buildsFor makes the twin build what a request of the Host asks for at once, as the job conda-index would: the Host's repository, a
-// remote under its rules or a virtual repository over the Host's members, read without a claim.
+// remote under its rules or a virtual repository over the Host's members with its patterns, read without a claim.
 func (t *twin) buildsFor(h *formattest.Host) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -555,11 +555,14 @@ func (s hostSource) BuildRepository(_ context.Context, id int64, subdir string) 
 	if repo.Class != formats.Virtual || subdir == "" {
 		return out, true, nil
 	}
-	out.Rules = nil
+	out.Rules, out.Nested = nil, NestedServing(&formats.Request{Repo: repo})
 	for _, m := range repo.Members() {
 		id, _ := strconv.ParseInt(m.ID, 10, 64)
 		ref := formats.RepoRef{ID: id, Name: m.Name, Class: m.Class, Format: formats.ID(m.Format)}
 		out.Members = append(out.Members, BuildMember{Ref: ref, Serving: m.Serving, Rules: m.Delivery()})
+	}
+	out.KeepsPackage = func(_ context.Context, m formats.RepoRef, name string) (bool, error) {
+		return !repo.AdmitsThrough(m.Name, name), nil
 	}
 	return out, true, nil
 }

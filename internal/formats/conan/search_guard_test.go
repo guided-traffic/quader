@@ -100,3 +100,35 @@ func TestR_CONAN_021_AHitIsJudgedByItsExactName(t *testing.T) {
 		t.Errorf("%d %s", res.Code, res.Body)
 	}
 }
+
+// TestR_REPO_005_TheSearchOfAVirtualRepositoryFollowsItsPatterns: the search of a virtual repository lists no recipe its own exclude
+// pattern refuses or its include list leaves out, a local member's as little as a remote one's. Unit, two rows and a short answer.
+func TestR_REPO_005_TheSearchOfAVirtualRepositoryFollowsItsPatterns(t *testing.T) {
+	o := hostOptions()
+	o.Class, o.Members = formats.Virtual, []repository.Repository{vrepo(vLocal), vrepo(vRemote)}
+	o.Resolver = formattest.Claimed{Prefix: "none-", Planned: []formats.PlannedMember{
+		{Member: vLocal, Tier: formats.TierLocal}, {Member: vRemote, Tier: formats.TierRemote, Position: 1, MayFill: true},
+	}}
+	o.Remote = &formattest.MemRemote{Queries: func(context.Context, *formats.Request, formats.Query) (*formats.QueryResult, error) {
+		return &formats.QueryResult{Body: []byte(`{"results":["corp-far/1.0","zlib/1.3"]}`)}, nil
+	}}
+	h := formattest.NewHost(New(), o)
+	for i, name := range []string{"corp-near", "fmt"} {
+		if err := heldRecipe(h, vLocal, int64(i), name, "1.0"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct {
+		include, exclude []string
+		want             string
+	}{
+		{nil, nil, `{"results":["corp-far/1.0","corp-near/1.0","fmt/1.0","zlib/1.3"]}`},
+		{nil, []string{"corp-*"}, `{"results":["fmt/1.0","zlib/1.3"]}`},
+		{[]string{"corp-*"}, nil, `{"results":["corp-far/1.0","corp-near/1.0"]}`},
+	} {
+		h.SetPatterns(t, c.include, c.exclude)
+		if res := read(t, h, pathSearch+"?q=*"); res.Body.String() != c.want {
+			t.Errorf("include %q, exclude %q: %d %s, want %s", c.include, c.exclude, res.Code, res.Body, c.want)
+		}
+	}
+}

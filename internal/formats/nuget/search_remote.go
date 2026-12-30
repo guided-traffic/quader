@@ -155,7 +155,7 @@ func keepsQuery(ctx context.Context, s searchSource, terms []rows.SearchTerm) (b
 			words = append(words, t)
 			continue
 		}
-		if away, err := searchguard.KeepsPackage(ctx, s.rq, s.ref, t.Value); err != nil || away {
+		if away, err := searchguard.KeepsQuery(ctx, s.rq, s.ref, t.Value); err != nil || away {
 			return away, err
 		}
 	}

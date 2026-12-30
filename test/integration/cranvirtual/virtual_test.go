@@ -227,4 +227,25 @@ func TestR_CRAN_020_AVirtualRepositoryMergesItsMembers(t *testing.T) {
 			t.Fatalf("got %d %q, want 405 %q", a.Status, a.Body, want)
 		}
 	})
+
+	t.Run("a package the virtual repository's exclude pattern refuses is neither listed nor served", func(t *testing.T) {
+		e := e.at(t)
+		if a := e.st.Do(e.r, http.MethodPatch, "/api/v1/projects/"+project+"/repositories/"+all, e.admin, map[string]any{"excludePatterns": []string{"acmeh*"}},
+			"Content-Type", "application/merge-patch+json", "If-Match", "*"); a.Status != http.StatusOK {
+			t.Fatalf("the pattern: %d %s", a.Status, snippet(a.Body))
+		}
+		want := []string{"acmeboot 1.3-32 4.7.0/Recommended", "acmetool 2.0.0"}
+		a := e.get(e.admin, all, src+"/PACKAGES")
+		for deadline := time.Now().Add(10 * time.Second); !slices.Equal(listed(t, a.Body), want) && time.Now().Before(deadline); a = e.get(e.admin, all, src+"/PACKAGES") {
+			time.Sleep(100 * time.Millisecond)
+		}
+		if got := listed(t, a.Body); a.Status != http.StatusOK || !slices.Equal(got, want) {
+			t.Errorf("got %d %q, want %q", a.Status, got, want)
+		}
+		for s, code := range map[*crantest.Spec]int{&hello12: http.StatusNotFound, &tool: http.StatusOK} {
+			if a := e.get(e.admin, all, src+"/"+crantest.SourceFile(*s)); a.Status != code {
+				t.Errorf("%s: %d, want %d", s.Name, a.Status, code)
+			}
+		}
+	})
 }

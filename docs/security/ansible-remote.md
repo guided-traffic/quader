@@ -132,7 +132,7 @@ by the package name `role/<id>`: its versions and archive, and each role of a lo
 [role_search.go](../../internal/formats/ansible/role_search.go);
 [Q-ANS-36](../spec/formats/ansible.md#q-ans-36--a-role-is-a-package-of-the-cores-name-machinery-named-role-and-its-id)).
 
-Live today for every remote of the format. An operator who limits a remote to `acme.*` hides every role, because no role is named `acme.…`; an
+Live today for every remote of the format, and for the patterns of a virtual repository above one. An operator who limits a remote to `acme.*` hides every role, because no role is named `acme.…`; an
 operator who wants to hide one role writes `role/16`, the upstream's id. What makes it real: a repository that must serve roles of some owners
 only. A role that is excluded answers 404 like any package that is not admitted.
 

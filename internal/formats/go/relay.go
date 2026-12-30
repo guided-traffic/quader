@@ -233,7 +233,7 @@ func relayed(config json.RawMessage, name string) (id string, ok bool) {
 }
 
 // virtualPrivate reports whether a module is the virtual repository's own to the database name: a local member holds a version of it
-// that no verified record of the relayed database proves, or a claim, a pin rule or a pattern keeps it from a remote member that relays
+// that no verified record of the relayed database proves, or a claim, a pin rule or an exclude pattern keeps it from a remote member that relays
 // name (R-REPO-023). The relayed database is the one a remote member's setting identifies, not its name alone (Q-GO-23370): of two
 // members that relay two databases of one name, which one answers depends on the caller, so a version needs a record of each. A version
 // copied from a remote that verified it carries the record (Q-GO-42): the database's log holds its path already, so a local member
@@ -262,7 +262,7 @@ func virtualPrivate(ctx context.Context, rq *formats.Request, module, name strin
 		if _, ok := relayed(m.Config, name); !ok {
 			continue
 		}
-		away, err := searchguard.KeepsPackage(ctx, rq, mrq.RepoRef(), module)
+		away, err := searchguard.KeepsQuery(ctx, rq, mrq.RepoRef(), module)
 		if err != nil || away {
 			return away, err
 		}

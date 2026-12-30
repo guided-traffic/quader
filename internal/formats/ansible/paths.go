@@ -70,7 +70,7 @@ func DocsDocumentPath(namespace, name, ver string) string {
 // PackageDocumentPath implements the contract: the canonical path of the document that stands for a normalized package name
 // upstream, the collection document (R-REPO-029, R-REPO-048). ok is false for a string that is no collection name.
 func (f *Format) PackageDocumentPath(name string) (formats.Path, bool) {
-	if id, ok := strings.CutPrefix(name, RolePrefix); ok && digits(id, maxRoleIDDigits) {
+	if id, ok := strings.CutPrefix(name, RolePrefix); ok && roleNumber(id) {
 		return formats.Path{Path: RoleVersionsDocumentPath(id)}, true
 	}
 	ns, n, ok := collection.SplitName(name)
@@ -175,7 +175,7 @@ func RoleArchivePath(id, ref string) string {
 // role has no version a grant could name, so the paths carry none.
 func classifyRole(rest []string) formats.PathInfo {
 	meta := formats.PathInfo{Kind: formats.PathMetadata}
-	if len(rest) != 2 || !digits(rest[0], maxRoleIDDigits) {
+	if len(rest) != 2 || !roleNumber(rest[0]) {
 		return meta
 	}
 	meta.Package = RolePackage(rest[0])
@@ -202,9 +202,10 @@ func roleRefOK(s string) bool {
 	return true
 }
 
-// digits reports whether s is one to max decimal digits.
-func digits(s string, max int) bool {
-	if s == "" || len(s) > max {
+// roleNumber reports whether s is a role's id as the upstream writes it: one to 12 decimal digits, the first not 0, so that a role has
+// one name to the patterns, the rules and the grants.
+func roleNumber(s string) bool {
+	if s == "" || len(s) > maxRoleIDDigits || s[0] == '0' {
 		return false
 	}
 	for i := 0; i < len(s); i++ {

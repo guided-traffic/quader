@@ -267,12 +267,14 @@ type Resolver interface {
 	// directly the plan is the repository itself, and none where a global claim covers the name
 	// (R-REPO-023); whether the caller may fill it is the request's own check.
 	Plan(ctx context.Context, rq *Request, p Path, info PathInfo) (*VirtualPlan, error)
-	// KeepsAway reports whether a claim, a pin rule or an include/exclude pattern in effect for
-	// the request keeps a search term away from a member: the name term (a normalized package
-	// name) is not served by the member, or term is the literal stem of a prefix pattern that
-	// would keep names away from it (R-NUGET-016 withheld queries). The member is one of
-	// the Plan's, or the repository of a request that is not virtual. It reads the replica's
-	// in-memory index and runs no database query.
+	// KeepsAway reports whether a claim, a pin rule or an exclude pattern in effect for the
+	// request keeps a search term away from a member: the name term (a normalized package name)
+	// is not served by the member, or term is the literal stem of a prefix pattern that would
+	// keep names away from it (R-NUGET-016 withheld queries). The exclude patterns are those of
+	// the addressed repository, of every virtual repository on the member's chain and of the
+	// member; an include list keeps no term. The member is one of the Plan's, or the repository
+	// of a request that is not virtual. It reads the replica's in-memory index and runs no
+	// database query.
 	KeepsAway(ctx context.Context, rq *Request, member RepoRef, term string) (bool, error)
 	// ReadScope is the read scope of the request's caller for the repositories by key, for the
 	// rows of a listing.

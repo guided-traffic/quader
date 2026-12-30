@@ -754,7 +754,7 @@ flowchart LR
   through its first member in the resolution order that relays the database. A repository that does not relay the database, or a caller
   who may not fill and finds no cached answer, gets `404`: with the go command's database at the repository, that fails the check.
 - **A lookup of a private path is not sent**: a path the remote's `privatePaths` match, a module a local member of the virtual holds,
-  or one a claim keeps from the relaying member (that very path, not the stem of a claimed prefix, [Q-CUR-2660](../remote-curation.md#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself)), answers `404`, and the database never sees it. The check covers every member, whatever
+  or one a claim, a pin rule or an exclude pattern keeps from the relaying member (no include list; that very path, not the stem of a claimed prefix, [Q-CUR-2660](../remote-curation.md#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself)), answers `404`, and the database never sees it. The check covers every member, whatever
   the caller may read in it (Q-GO-35); a module that a local member holds is private for every version, the remote member's included,
   unless every live version the member holds carries a `verified` record of the relayed database, told by its identity
   ([Q-GO-23370](#q-go-23370--a-record-carries-the-identity-of-the-database-that-made-it)), with the version's own two

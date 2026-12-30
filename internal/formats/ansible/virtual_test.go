@@ -1152,6 +1152,54 @@ func TestR_ANS_022_TheRoleVersionsAndTheArchiveAreAskedOfTheMemberTheIdNamesWith
 	}
 }
 
+// TestR_REPO_005_ARoleTheVirtualRepositorysPatternsRefuseIsNeitherListedNorServed: the include and exclude patterns of a virtual repository
+// decide a role by its package role/<id>, the upstream's number, as a remote's own do (Q-ANS-36): the lookup and the search leave it out,
+// and its versions and its archive are not found. Unit, no payload.
+func TestR_REPO_005_ARoleTheVirtualRepositorysPatternsRefuseIsNeitherListedNorServed(t *testing.T) {
+	for _, c := range []struct {
+		name             string
+		include, exclude []string
+		served           bool
+	}{
+		{"no pattern", nil, nil, true},
+		{"an exclude of the role", nil, []string{"role/16"}, false},
+		{"an exclude of another role", nil, []string{"role/17"}, true},
+		{"an include of the role", []string{"role/1*"}, nil, true},
+		{"an include of another role", []string{"role/17"}, nil, false},
+	} {
+		t.Run("R-REPO-005 "+c.name, func(t *testing.T) {
+			w, asked := roleWorld(t)
+			withHandler(t, formats.Remote, routeRoleSearch, func(_ context.Context, _ *formats.Request, rw http.ResponseWriter) error {
+				_, _ = rw.Write([]byte(`{"count":1,"results":[{"id":16,"url":"/api/v1/roles/16/"}]}`))
+				return nil
+			})
+			w.h.SetPatterns(t, c.include, c.exclude)
+			for _, l := range []struct{ path, query string }{{"v1/roles/", "owner__username=geerlingguy&name=pip"}, {"v1/search/roles/", "autocomplete=pip"}} {
+				r := w.get(l.path, query(l.query))
+				if listed := strings.Contains(r.Body.String(), `"count":1`); r.Code != http.StatusOK || listed != c.served || strings.Contains(r.Body.String(), "-16") != c.served {
+					t.Errorf("%s: %d %s, want the role listed: %v", l.path, r.Code, r.Body, c.served)
+				}
+			}
+			*asked = nil
+			id := memberTag(3) + "-16"
+			for _, path := range []string{"v1/roles/" + id + "/versions/", "v1/roles/archives/" + id + "/1.0.0.tar.gz"} {
+				if r := w.get(path); (r.Code == http.StatusOK) != c.served || !c.served && r.Code != http.StatusNotFound {
+					t.Errorf("%s: %d %s, want it served: %v", path, r.Code, r.Body, c.served)
+				}
+			}
+			if (len(*asked) == 0) == c.served {
+				t.Errorf("the member is asked %v, want it asked: %v", *asked, c.served)
+			}
+			*asked = nil
+			for _, path := range []string{"v1/roles/" + memberTag(3) + "-016/versions/", "v1/roles/archives/" + memberTag(3) + "-016/1.0.0.tar.gz"} {
+				if r := w.get(path); r.Code != http.StatusNotFound || len(*asked) != 0 {
+					t.Errorf("%s: %d %s, the member is asked %v, want 404 and nothing asked: no role's number starts with 0", path, r.Code, r.Body, *asked)
+				}
+			}
+		})
+	}
+}
+
 func TestR_ANS_030_TheConflictCounterIsRegisteredOnBindAndItsSeriesLeaveWithTheRepository(t *testing.T) {
 	m := observability.NewMetrics("web")
 	m.Repos().UpdateRepositories([]observability.RepoLabel{{Name: "it/virt"}})

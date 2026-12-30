@@ -106,7 +106,7 @@ func roleVersionProbe(ctx context.Context, u discover.Upstream, id, ref string) 
 // roleIDOf is the id of a role's package name, "" for another name.
 func roleIDOf(name string) string {
 	id, ok := strings.CutPrefix(strings.TrimSpace(strings.ToLower(name)), RolePrefix)
-	if !ok || !digits(id, maxRoleIDDigits) {
+	if !ok || !roleNumber(id) {
 		return ""
 	}
 	return id
@@ -182,7 +182,7 @@ func roleByName(ctx context.Context, u discover.Upstream, full string, rq discov
 	}
 	for _, r := range page.Results {
 		id := strconv.FormatInt(r.ID, 10)
-		if r.ID < 1 || !digits(id, maxRoleIDDigits) {
+		if r.ID < 1 || !roleNumber(id) {
 			continue
 		}
 		info, err := rolePackageInfo(ctx, u, id, rq)

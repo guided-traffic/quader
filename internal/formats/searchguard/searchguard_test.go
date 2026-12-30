@@ -1,6 +1,8 @@
 package searchguard
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"slices"
 	"strconv"
@@ -106,6 +108,69 @@ func TestR_CUR_002_AnExactNameIsKeptOnlyWhereItIsProtectedItself(t *testing.T) {
 					t.Errorf("%s: kept from its claimant: %v %v", c.name, own, err)
 				}
 			}
+		}
+	}
+}
+
+// planned counts the resolutions a guard asks for and answers them as the core does: the repository's patterns decide a name's admission.
+type planned struct {
+	formattest.Claimed
+	plans *int
+}
+
+func (p planned) Plan(ctx context.Context, rq *formats.Request, path formats.Path, info formats.PathInfo) (*formats.VirtualPlan, error) {
+	*p.plans++
+	out, err := p.Claimed.Plan(ctx, rq, path, info)
+	if out != nil {
+		out.Admitted = rq.Repo.Admits(info.RoutingName, false)
+	}
+	return out, err
+}
+
+func (p planned) KeepsAway(ctx context.Context, rq *formats.Request, m formats.RepoRef, term string) (bool, error) {
+	away, err := p.Claimed.KeepsAway(ctx, rq, m, term)
+	return away || rq.Repo.Name.Key == "all" && term == "corp-x", err // the exclude pattern's name, as the core keeps it
+}
+
+// TestR_CUR_002_ThePatternsOfAVirtualRepositoryDecideAListedName: through a virtual repository a list leaves out what its exclude pattern
+// refuses and what its include list does not name, without a resolution. A name a query sends, and a name the patterns are not written
+// for (KeepsName), is kept by the exclude pattern alone. A repository without patterns asks for no resolution. The kit's in-memory host.
+func TestR_CUR_002_ThePatternsOfAVirtualRepositoryDecideAListedName(t *testing.T) {
+	remote := formats.RepoRef{ID: 3, Name: qname.Repo{Project: "it", Key: "remote"}, Class: formats.Remote, Format: "test"}
+	plans := 0
+	res := planned{plans: &plans, Claimed: formattest.Claimed{Prefix: "none-", Planned: []formats.PlannedMember{{Member: remote, Tier: formats.TierRemote, MayFill: true}}}}
+	h := formattest.NewHost(testformat.New(), formattest.HostOptions{
+		Class: formats.Virtual, RepoKey: "all", Resolver: res, Data: &testformat.MemStore{},
+		Members: []repository.Repository{{ID: "3", Name: remote.Name, Class: remote.Class, Format: "test", Lifecycle: repository.Active}},
+	})
+	for _, c := range []struct {
+		name             string
+		include, exclude []string
+		pkg              string
+		listed, sent     bool // kept from a list, kept from a query
+		plans            int  // of the three questions
+	}{
+		{"no pattern", nil, nil, "left-pad", false, false, 0},
+		{"an excluded name", nil, []string{"corp-*"}, "corp-x", true, true, 2},
+		{"a name beside the exclude", nil, []string{"corp-*"}, "left-pad", false, false, 0},
+		{"a name the include list lacks", []string{"react*"}, nil, "left-pad", true, false, 0},
+		{"a name of the include list", []string{"react*"}, nil, "react-dom", false, false, 0},
+	} {
+		h.SetPatterns(t, c.include, c.exclude)
+		rq, err := h.NewRequest(t.Context(), http.MethodGet, "left-pad/-/left-pad-1.0.0.tgz", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		plans = 0
+		listed, err1 := KeepsPackage(t.Context(), rq, remote, c.pkg)
+		sent, err2 := KeepsQuery(t.Context(), rq, remote, c.pkg)
+		named, err3 := KeepsName(t.Context(), rq, remote, formats.PathInfo{Kind: formats.PathMetadata}, c.pkg)
+		if err := errors.Join(err1, err2, err3); err != nil {
+			t.Fatal(err)
+		}
+		if listed != c.listed || sent != c.sent || named != c.sent || plans != c.plans {
+			t.Errorf("%s: %s is kept from a list %v, from a query %v, by its name %v, with %d resolutions; want %v, %v, %v and %d",
+				c.name, c.pkg, listed, sent, named, plans, c.listed, c.sent, c.sent, c.plans)
 		}
 	}
 }

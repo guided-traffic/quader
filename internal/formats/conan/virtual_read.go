@@ -122,7 +122,7 @@ func virtualFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter
 // for it, a local member over its rows, a remote member through its upstream with what it holds (searchUpstream), the local members first
 // and each tier by position, and each reference is named once. A name a claim, a pin rule or a pattern of the virtual repository keeps away
 // from a member is not taken from it (R-REPO-023), and a remote member is not asked for a pattern that spells one (R-CUR-002). One name, of
-// a hit or of a pattern, is judged exactly (nameKept). A remote member that could not be asked leaves the answer partial. The members are
+// a hit or of a pattern, is judged exactly. A remote member that could not be asked leaves the answer partial. The members are
 // planned anywhere in each (the search's PathInfo.NameFiltered): a caller whose grants name packages searches a member as it would
 // directly, and readable keeps the hits to those packages.
 func virtualSearch(ctx context.Context, rq *formats.Request, st Store, p refs.Pattern) ([]refs.Ref, bool, error) {
@@ -158,7 +158,7 @@ func virtualSearch(ctx context.Context, rq *formats.Request, st Store, p refs.Pa
 			}
 			away, asked := kept[r.Name]
 			if !asked {
-				if away, err = nameKept(ctx, rq, m.Member, r.Name); err != nil {
+				if away, err = searchguard.KeepsPackage(ctx, rq, m.Member, r.Name); err != nil {
 					return nil, false, err
 				}
 				kept[r.Name] = away
@@ -173,11 +173,6 @@ func virtualSearch(ctx context.Context, rq *formats.Request, st Store, p refs.Pa
 		}
 	}
 	return out, partial, nil
-}
-
-// nameKept reports whether the configuration in effect for the search keeps the recipes of exactly this name away from the member.
-func nameKept(ctx context.Context, rq *formats.Request, member formats.RepoRef, name string) (bool, error) {
-	return searchguard.KeepsName(ctx, rq, member, (&Format{}).Classify(rq.Path), name)
 }
 
 // searchMember is the search of one member of a virtual repository as a request made for it; partial says that a remote member answered
@@ -196,7 +191,7 @@ func searchMember(ctx context.Context, rq *formats.Request, st Store, p refs.Pat
 		return found, false, err
 	}
 	if name := oneName(p); name != "" {
-		if away, err := nameKept(ctx, rq, m.Member, name); err != nil || away {
+		if away, err := searchguard.KeepsName(ctx, rq, m.Member, (&Format{}).Classify(rq.Path), name); err != nil || away {
 			return nil, false, err
 		}
 	}

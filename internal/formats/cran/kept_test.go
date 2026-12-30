@@ -404,3 +404,22 @@ func TestR_CRAN_020_AFilteredMergeIsKeptPerReadsOfTheMembers(t *testing.T) {
 		})
 	}
 }
+
+// TestR_REPO_005_TheListsOfAVirtualRepositoryFollowItsPatterns: no list of a virtual repository names a package its own exclude pattern
+// refuses or its include list leaves out, and a changed pattern ends the kept list. Unit, rows of a few hundred bytes.
+func TestR_REPO_005_TheListsOfAVirtualRepositoryFollowItsPatterns(t *testing.T) {
+	for _, p := range keptLists {
+		h, _ := threeMembers(t, &memberCaller{}, nil)
+		all := []string{"acmeboot", "acmefar", "acmehello", "acmetool"}
+		for _, c := range []struct{ include, exclude, want []string }{
+			{nil, nil, all},
+			{nil, []string{"acmeh*"}, []string{"acmeboot", "acmefar", "acmetool"}},
+			{[]string{"acmeh*"}, nil, []string{"acmehello"}},
+		} {
+			h.SetPatterns(t, c.include, c.exclude)
+			if got := listedOf(t, answered(t, h, p, http.StatusOK).Body.Bytes(), slices.Clone(all)...); !slices.Equal(got, c.want) {
+				t.Errorf("%s, include %q, exclude %q: the list names %q, want %q", p, c.include, c.exclude, got, c.want)
+			}
+		}
+	}
+}

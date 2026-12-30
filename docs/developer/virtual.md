@@ -560,16 +560,17 @@ A format whose request is not a document of one package (NuGet's search, R-NUGET
 | Method | Answers | Behind it |
 |---|---|---|
 | `Plan(rq, path, info)` | the members that take part for this caller, in resolution order, each with tier, position and `MayFill`; `Admitted` false when the virtual repository's patterns refuse the request; of a remote addressed directly itself, and no member where a global claim covers the name (Q-ANS-1360) | `Resolver.Plan`: the route, then the per-member read and populate check; `planRemote` of the bridge, `Resolver.RemoteRefused` |
-| `KeepsAway(rq, member, term)` | whether a claim, pin rule or exclude pattern keeps the term, or the stem of a prefix pattern, away from the member (R-NUGET-016, Q-NUGET-17) | `Router.KeepsAway`, [withheld.go](../../internal/repository/withheld.go): the claim index and the compiled patterns, no query; a pin rule or a claim counts whether or not a pattern refuses the name as well |
+| `KeepsAway(rq, member, term)` | whether a claim, a pin rule or an exclude pattern (the addressed repository's, a nested one's on the chain, the member's) keeps the term, or the stem of a prefix pattern, away from the member (R-NUGET-016, Q-NUGET-17, Q-CUR-18710) | `Router.KeepsAway`, [withheld.go](../../internal/repository/withheld.go): the claim index and the compiled patterns, no query; a pin rule or a claim counts whether or not a pattern refuses the name as well |
 | `ReadScope(rq, repos)` | the unaudited read scope of the caller for a listing: `ReadAll`, `ReadRows` (ask `MayRead` per package) or `ReadNone`, each row decided as a read through `rq.Addressed()`, so the virtual repository's exposure and the lift of a scope that names it apply; a key it does not reach, or whose first place in the resolution order lies in a nested virtual repository the caller may not read, is `ReadNone` (Q-AUTHZ-168, Q-AUTHZ-25210); `ReadSet` is the caller's read of one repository as a value with a fingerprint, for a filtered document that is kept (Q-ARCH-80570) | `authz.ReadScoper` (`NewResolver` takes it) |
 
 One exact name is asked of [searchguard.go](../../internal/formats/searchguard/searchguard.go), never of `KeepsAway`, which also holds a protected prefix's stem (Q-CUR-2660):
 
-| Function | The name stays where `KeepsAway` holds it and | For |
+| Function | The name is kept from the member where | For |
 |---|---|---|
-| `KeepsPackage` | the member's delivery rules do not deliver it, or its own plan leaves the member out | the package a request names, a search's hit, a merged index's name |
-| `Routing.KeepsPackage` ([withheld.go](../../internal/repository/withheld.go)) | the same, over the name's route | an index built without a request (Conda, RubyGems) |
-| `KeepsName` | its own plan leaves the member out | a format that holds the name to the delivery rules itself (Conan, Ansible) |
+| `KeepsPackage` | a pattern of the virtual repository, of a nested one on the member's chain or of the member refuses it (`Repository.AdmitsThrough`, no resolution), or `KeepsQuery` keeps it | the package a request names, a search's hit, a merged index's name |
+| `KeepsQuery` | `KeepsAway` holds it, and the member's delivery rules do not deliver it or its own plan leaves the member out | an exact name a query sends upstream (NuGet's one ID, Go's checksum lookup): an include list keeps none |
+| `Routing.KeepsPackage` ([withheld.go](../../internal/repository/withheld.go)) | the same as `KeepsPackage`, over the name's route | an index built without a request (Conda, RubyGems) |
+| `KeepsName` | `KeepsAway` holds it, and its own plan leaves the member out | a format that holds the name to the delivery rules itself (Conan, Ansible) |
 
 `KeepsAway` refuses a member that is neither of the request's virtual repository nor the request's own repository. A term that is no name of the format
 keeps nothing away, include patterns do not protect, and a global claim keeps a name from a remote addressed directly only while `proxy.claims.remote_refusal` is on.

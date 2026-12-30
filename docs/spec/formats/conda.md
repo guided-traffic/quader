@@ -1026,7 +1026,8 @@ sequenceDiagram
   to its file already, so they are written without the check above and count toward neither the 2,000,000 records nor `StreamBytes`. Its
   names count toward the 500,000 (H-5082), which bounds the choice of R-CONDA-017 as well (Q-CONDA-28090).
 - **When**: a request reads the remote members' classic indexes through their engines, then the fingerprint of the members' stored
-  states (their revisions and stored indexes, their `serving_version` (R-REPO-011), rules and the format's claims). A build of the same fingerprint is served. One
+  states (their revisions and stored indexes, their `serving_version` (R-REPO-011), rules and the format's claims, with the `serving_version` of the repository and
+  of every nested virtual one the members are reached through). A build of the same fingerprint is served. One
   of an older state is served too, and the next build is asked for, at least `conda.virtual_index_interval` after the last (default
   `60s`; 10 s to 1 h). So the first request after a change still reads the old build (Q-CONDA-15), and a file just published is found by a
   client without shards only once a later one stands; a client that reads shards finds a local member's file at once. With no build the

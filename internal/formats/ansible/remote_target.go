@@ -120,7 +120,7 @@ func parseRoleTarget(rest []string) (target, error) {
 	switch {
 	case len(rest) == 1 && rest[0] == "lookup"+jsonSuffix:
 		return target{kind: kindRoleLookup}, nil
-	case len(rest) == 2 && digits(rest[0], maxRoleIDDigits):
+	case len(rest) == 2 && roleNumber(rest[0]):
 		if rest[1] == roleVersionsDocument {
 			return target{kind: kindRoleVersions, roleID: rest[0]}, nil
 		}

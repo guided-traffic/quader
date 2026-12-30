@@ -899,7 +899,7 @@ serves the three role operations of the client, in the `v1` shape:
 | Versions of a role | `v1/roles/<id>/versions/?page_size=50` and its `next_link` pages | `roles/<id>/versions.json`, variant `page=<n>` |
 | Role archive | `v1/roles/archives/<id>/<ref>.tar.gz` | item `roles/<id>/<ref>.tar.gz` |
 
-- `<id>` is the upstream's numeric id (digits, at most 12), `<ref>` the version name (`[A-Za-z0-9._+-]{1,128}`); the owner and role
+- `<id>` is the upstream's numeric id (digits, at most 12, the first not 0, so that a role has one name to the patterns and rules), `<ref>` the version name (`[A-Za-z0-9._+-]{1,128}`); the owner and role
   parameters follow the grammar `[A-Za-z0-9._-]{1,64}`; anything else is 400 in the `v1` shape.
 - **Translation.** `download_url` of each served version entry is rewritten to the role archive route of this repository and
   `next_link`/`previous_link` to this repository's address. A version entry whose `download_url` is not an `https` URL on a host of
@@ -1011,7 +1011,8 @@ A virtual repository serves local and remote Ansible repositories behind one ser
   ([Q-ANS-19](#q-ans-19--role-ids-in-a-virtual-repository-name-their-member)); the role `id` of the served document is rewritten to `<member tag>-<upstream id>`, the tag 8 hex digits of a
   hash of the member's row ID, so the id names no member key and survives a rename (the part after the last `-` is digits), and the versions and archive routes decode it to the member and its id; an id that names a member not in the
   repository, or a member without `v1`, is 404. Local members take no part. A member that a claim or a pin rule keeps the name from is not
-  asked for it, by a lookup or by a search (Q-ANS-1360).
+  asked for it, by a lookup or by a search (Q-ANS-1360). The include and exclude patterns, claims and pin rules in effect read a role by its
+  package `role/<id>` too (Q-ANS-36): one they keep from the member is in no lookup and no search, and its versions and archive are 404.
   Different roles that two members hold under one owner and name are not merged: the first answers, the second is never offered. The ids of
   the versions inside a role document (`summary_fields.versions[].id`) stay the upstream's; the client uses none of them as a route.
 - A virtual repository lists `v1` in its discovery document when any remote member's upstream has it.

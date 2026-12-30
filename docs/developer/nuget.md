@@ -687,7 +687,7 @@ A feed of more pages names every version of the ID only when it is read whole: `
 second host, `BadDigest`, and a `Search()` capped at 40 entries a page.
 
 **Search.** `handleSearch` sends a remote repository to `runRemoteSearch`. A query goes to the upstream unless `forwardSearch` is off, the request is the cache view or comes through an endpoint
-that fills no caches, or a name of the query is protected (`withheldNames` hands each term, each phrase word and each run of ID characters to `Resolver.KeepsAway`, Q-NUGET-80; `keepsQuery` asks `searchguard.KeepsPackage` for a term that is one whole ID, Q-CUR-2660). The format
+that fills no caches, or a name of the query is protected (`withheldNames` hands each term, each phrase word and each run of ID characters to `Resolver.KeepsAway`, Q-NUGET-80; `keepsQuery` asks `searchguard.KeepsQuery` for a term that is one whole ID, Q-CUR-2660). The format
 calls `Host.Remote().Query` with the path `v3/search` (which `Classify` answers as a volatile path without a package, so the populate check is the repository's), the parameters as
 `ParseParams` left them and `nuget.search.remote_result_ttl`; the host resolves the service index on the way (`internal/formathost/query.go`, Q-ARCH-282) and `UpstreamQuery` maps the
 query to its search resource. The answer is the upstream's as received and is filtered on every use: a result is converted into a `rows.SearchHit` whose latest version carries the

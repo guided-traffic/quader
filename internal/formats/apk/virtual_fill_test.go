@@ -164,3 +164,30 @@ func TestR_APK_018_ATooLargeMergedPackagesAdbIsRefusedByName(t *testing.T) {
 		}
 	}
 }
+
+// TestR_REPO_005_TheIndexesOfAVirtualRepositoryFollowItsPatterns: neither index lists a package the repository's own exclude pattern
+// refuses or its include list leaves out, and a changed pattern ends the kept merge. In-memory host, two packages of about 600 bytes.
+func TestR_REPO_005_TheIndexesOfAVirtualRepositoryFollowItsPatterns(t *testing.T) {
+	o, foo, tool := storedOptions(t)
+	if err := o.Data.(*twin).PutPackage(t.Context(), nil, storedRow(2, tool)); err != nil {
+		t.Fatal(err)
+	}
+	h := formattest.NewHost(New(), o)
+	first, second := "libfoo-1.0-r0@"+string(foo.info.Hash[:2]), "tool-3.0-r0@"+string(tool.info.Hash[:2])
+	for _, c := range []struct{ include, exclude, want []string }{
+		{nil, nil, []string{first, second}},
+		{nil, []string{"libf*"}, []string{second}},
+		{[]string{"libf*"}, nil, []string{first}},
+	} {
+		h.SetPatterns(t, c.include, c.exclude)
+		for _, index := range []string{IndexV2, IndexV3} {
+			r := must(get(h, remoteDir+"/"+index))
+			if r.Code != http.StatusOK {
+				t.Fatalf("%s: %d %s", index, r.Code, r.Body)
+			}
+			if _, names := mergedEntries(t, r.Body.Bytes(), index == IndexV3); !slices.Equal(names, c.want) {
+				t.Errorf("include %q, exclude %q: %s lists %q, want %q", c.include, c.exclude, index, names, c.want)
+			}
+		}
+	}
+}

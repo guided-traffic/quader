@@ -1627,8 +1627,8 @@ Priority: **MVP** · Covers: PKG-NUGET-024, PKG-NUGET-028
   `acme` (Q-NUGET-80). A term is protected when, for a package whose `lower_id` equals
   the term, an exclude pattern of the remote, a namespace claim in effect for the request or a pin
   rule in effect for the request would keep the package away from this remote (R-REPO-005,
-  R-REPO-023; through a virtual repository the claims and pin rules in effect in that virtual
-  repository, on the remote directly the `global` claims when remote refusal is on). Whether a pattern
+  R-REPO-023; through a virtual repository the claims, pin rules and exclude patterns in effect in that
+  virtual repository, on the remote directly the `global` claims when remote refusal is on). Whether a pattern
   would refuse the package as well plays no part. A term is also
   protected when it equals the literal part of such a prefix pattern without the `*` and without a
   trailing `.`, `-` or `_` (for `Acme.*`: `acme`); a `packageid:` term and autocomplete's `id` that are one whole ID name that package

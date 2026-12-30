@@ -31,7 +31,7 @@ func nameRune(r rune) bool {
 // normalizeName folds a request's "<ns>.<name>" to lower case and checks it.
 func normalizeName(s string) (string, bool) {
 	l := strings.ToLower(s)
-	if id, ok := strings.CutPrefix(l, RolePrefix); ok && digits(id, maxRoleIDDigits) {
+	if id, ok := strings.CutPrefix(l, RolePrefix); ok && roleNumber(id) {
 		// The package of a role of a remote's upstream (R-ANS-020, Q-ANS-36): no collection name has a slash.
 		return l, true
 	}

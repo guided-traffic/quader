@@ -20824,10 +20824,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-202 questions on [spec/remote-curation.md](spec/remote-curation.md).
+203 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 202 questions</summary>
+<summary>Q-CUR: 203 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21033,6 +21033,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-2660](spec/remote-curation.md#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself) | An exact name is kept from a member only where it is protected itself | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-CUR-9860](spec/remote-curation.md#q-cur-9860--a-lookup-passes-over-a-level-whose-read-failed-lately-and-names-it) | A lookup passes over a level whose read failed lately and names it | Decided by the development agent on 2026-12-27 | (a). | [ADR-931](#adr-931--a-miss-names-every-level-whose-index-is-not-read-and-the-format-contract-rises-to-38) |
 | [Q-CUR-18550](spec/remote-curation.md#q-cur-18550--the-catalogue-remembers-a-folder-the-upstream-refuses-or-does-not-have) | The catalogue remembers a folder the upstream refuses or does not have | Decided by the development agent on 2026-12-30 (package SRF-REFUSEDFOLDERNOTE-1), selected from the options below | (a) The catalogue notes a folder once it is settled as refused or missing in every form, for `notFoundTtlSeconds` | [ADR-951](#adr-951--the-forms-of-an-index-an-upstream-refuses-are-noted-in-one-type-of-the-contract) |
+| [Q-CUR-18710](spec/remote-curation.md#q-cur-18710--a-virtual-repositorys-own-patterns-decide-its-lists-and-its-search-words) | A virtual repository's own patterns decide its lists and its search words | Decided by the development agent on 2026-12-30 | (c). | — |
 
 </details>
 

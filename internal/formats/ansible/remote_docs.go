@@ -292,7 +292,7 @@ func renderRoleLookup(doc []byte, repo string, owner, name string, keep func(pkg
 	kept := results[:0]
 	for _, r := range results {
 		var id int64
-		if json.Unmarshal(r["id"], &id) != nil || id < 1 || !digits(strconv.FormatInt(id, 10), maxRoleIDDigits) {
+		if json.Unmarshal(r["id"], &id) != nil || id < 1 || !roleNumber(strconv.FormatInt(id, 10)) {
 			continue // a role without a usable id cannot be addressed
 		}
 		sid := strconv.FormatInt(id, 10)

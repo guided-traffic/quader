@@ -34,7 +34,7 @@ import (
 // one function (fingerprint) names their state.
 
 // buildRenderVersion is part of a build's fingerprint: a change of what a build writes, or of what the fingerprint takes, raises it.
-const buildRenderVersion = 4
+const buildRenderVersion = 5
 
 // buildWait is how long a request without a build waits for the first one: below conda's read timeout of 60 s [V-doc].
 const buildWait = 50 * time.Second
@@ -57,6 +57,8 @@ type BuildRepo struct {
 	Serving int64
 	// Admitted is false when a virtual repository's own patterns refuse the subdir: it has no index of it to build.
 	Admitted bool
+	// Nested are the nested virtual repositories a virtual repository's members are reached through (NestedServing).
+	Nested []string
 	// Members are a virtual repository's members that take part in the subdir, in the resolution order (R-REPO-019 steps 1 to 3 and 5):
 	// its local and remote members that are switched on and active.
 	Members []BuildMember
@@ -65,6 +67,16 @@ type BuildRepo struct {
 	// KeepsPackage is repository.Routing.KeepsPackage of a virtual repository: whether its claims, pin rules and patterns or the member's
 	// delivery rules keep the package of exactly this name from a member, as searchguard.KeepsPackage answers a request.
 	KeepsPackage func(ctx context.Context, member formats.RepoRef, name string) (bool, error)
+}
+
+// NestedServing are the nested virtual repositories the members of the addressed repository are reached through, each with its serving version: their
+// patterns, pin rules and switches decide the choice as well (R-REPO-018), so they are part of the state of a build.
+func NestedServing(rq *formats.Request) []string {
+	var out []string
+	for _, n := range rq.Repo.Nested() {
+		out = append(out, n.ID+":"+strconv.FormatInt(n.Serving, 10))
+	}
+	return out
 }
 
 // BuildMember is a member of a virtual repository's build.
@@ -141,9 +153,9 @@ func storedOf(docs []rows.StoredDocument, subdir string) stored {
 	return s
 }
 
-// fingerprint names the state a build of a subdir is made from: the repository, its serving version and the claims of the format, and of
-// each member in the resolution order its id, serving version, delivery rules and stored state. A build is current while it is the same.
-func fingerprint(ref formats.RepoRef, serving int64, rs *rules.Set, claims, subdir string, ms []mstate) string {
+// fingerprint names the state a build of a subdir is made from: the repository, its serving version, those of the nested virtual
+// repositories (NestedServing) and the claims of the format, and of each member in the resolution order its id, serving version, delivery rules and stored state. A build is current while it is the same.
+func fingerprint(ref formats.RepoRef, serving int64, nested []string, rs *rules.Set, claims, subdir string, ms []mstate) string {
 	h := sha256.New()
 	put := func(ss ...string) {
 		for _, s := range ss {
@@ -153,7 +165,8 @@ func fingerprint(ref formats.RepoRef, serving int64, rs *rules.Set, claims, subd
 	}
 	doc := func(d rows.StoredDocument) string { return hex.EncodeToString(d.SHA256[:]) }
 	put(strconv.Itoa(buildRenderVersion), strconv.FormatInt(ref.ID, 10), string(ref.Class), strconv.FormatInt(serving, 10), rs.Fingerprint(),
-		claims, subdir)
+		claims, subdir, strconv.Itoa(len(nested)))
+	put(nested...)
 	for _, s := range ms {
 		put(strconv.FormatInt(s.m.Ref.ID, 10), string(s.m.Ref.Class), strconv.FormatInt(s.m.Serving, 10), s.m.Rules.Fingerprint(),
 			strconv.FormatInt(s.sub.rev.Revision, 10))
@@ -231,7 +244,7 @@ func buildSubdir(ctx context.Context, st Store, r BuildRepo, subdir string, rein
 	if err != nil {
 		return err
 	}
-	fp := fingerprint(r.Ref, r.Serving, r.Rules, claims, subdir, states)
+	fp := fingerprint(r.Ref, r.Serving, r.Nested, r.Rules, claims, subdir, states)
 	old, found, err := st.Build(ctx, r.Ref.ID, subdir)
 	switch {
 	case err != nil:

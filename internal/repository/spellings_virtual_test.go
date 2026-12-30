@@ -116,6 +116,37 @@ func TestR_REPO_005_AVirtualRepositorysPatternsDecideEachMemberInItsNames(t *tes
 	}
 }
 
+// TestR_CUR_002_AnExcludePatternKeepsAnImageInBothItsNamesFromDockerHub (formats/oci.md R-OCI-027): an exclude pattern of a virtual
+// repository on either name of an official image keeps the image from the list and the search of its Docker Hub member under both, and from
+// a member whose names have one spelling under the name as written. The fixture's in-memory snapshot; microseconds, no data.
+func TestR_CUR_002_AnExcludePatternKeepsAnImageInBothItsNamesFromDockerHub(t *testing.T) {
+	f := newRouteFixture(t)
+	f.cat = spelledCatalog()
+	info, _ := f.cat.Lookup("img")
+	f.repo("ghcr", Remote, "img")
+	f.repo("hub", Remote, "img", func(r *Repository, _ *admLists) { r.spell, _ = SpellingsOn(info, "https://hub.test") })
+	rt := &Routing{cat: f.cat, refusal: func() bool { return true }}
+	idx := buildClaimIndex(nil, nil)
+	for _, pattern := range []string{"busybox", "library/busybox"} {
+		v := f.virtual("without-"+strings.ReplaceAll(pattern, "/", "-"), "img", []string{"ghcr", "hub"}, nil, exclude(pattern, "library/tool-*"))
+		for name, want := range map[string]struct{ list, word map[string]bool }{
+			"busybox":         {map[string]bool{"hub": true, "ghcr": pattern == "busybox"}, map[string]bool{"hub": true, "ghcr": pattern == "busybox"}},
+			"library/busybox": {map[string]bool{"hub": true, "ghcr": pattern != "busybox"}, map[string]bool{"hub": true, "ghcr": pattern != "busybox"}},
+			"tool":            {map[string]bool{}, map[string]bool{"hub": true}},
+			"billing":         {map[string]bool{}, map[string]bool{}},
+		} {
+			for _, m := range []string{"hub", "ghcr"} {
+				if got := keepsPackage(rt, idx, v, f.repos[m], name); got != want.list[m] {
+					t.Errorf("without %s, %s in the list of %s is kept: %v, want %v", pattern, name, m, got, want.list[m])
+				}
+				if got := keepsAway(rt, idx, &v, f.repos[m], name, true); got != want.word[m] {
+					t.Errorf("without %s, the word %s is kept from %s: %v, want %v", pattern, name, m, got, want.word[m])
+				}
+			}
+		}
+	}
+}
+
 // TestR_OCI_027_APinRuleAndAClaimDecideAnImageUnderTheNameAsTyped: a pin rule of a virtual repository and a claim in effect in it are
 // looked up for the image name the client typed, for every member: they join the two spellings of an official image for none, the Docker Hub
 // member included. The fixture's in-memory snapshot; microseconds, no data.

@@ -464,6 +464,17 @@ func NewAdmission(subject PatternSubject, include, exclude []string) (*Admission
 // restricts reports whether either list holds a pattern; a nil Admission has none.
 func (a *Admission) restricts() bool { return a != nil && len(a.include)+len(a.exclude) > 0 }
 
+// ofNames reports whether the lists hold a pattern and match names; both lists are of one subject (NewAdmission).
+func (a *Admission) ofNames() bool {
+	if !a.restricts() {
+		return false
+	}
+	if len(a.include) > 0 {
+		return a.include[0].subject == SubjectName
+	}
+	return a.exclude[0].subject == SubjectName
+}
+
 // Admits reports whether a canonical path (or a normalized name) is admitted:
 // it matches at least one include pattern, if there are any, and no exclude
 // pattern. A nil Admission admits everything.

@@ -326,3 +326,19 @@ func upstreamURL(t *testing.T) *url.URL {
 	}
 	return u
 }
+
+// TestR_REPO_005_TheArchetypesOfAVirtualRepositoryFollowItsPatterns: the catalogue lists no artifact the repository's own exclude pattern
+// refuses or its include list leaves out. Unit over the twin and a fake upstream, two entries.
+func TestR_REPO_005_TheArchetypesOfAVirtualRepositoryFollowItsPatterns(t *testing.T) {
+	up := &formattest.MemRemote{Docs: map[string][]byte{archetypes.Name: catalogueOf("up", "org.acme:lib:1.0", "org.corp:core:1.0")}}
+	o := hostOptions()
+	virtualOptions(&o, &keptMembers{plan: membersPlan()}, up)
+	h := formattest.NewHost(New(), o)
+	twinOf(h).bind(h)
+	const lib, core = "org.acme:lib:1.0 = up", "org.corp:core:1.0 = up"
+	wantArchetypes(t, h, lib, core)
+	h.SetPatterns(t, nil, []string{"org.corp:*"})
+	wantArchetypes(t, h, lib)
+	h.SetPatterns(t, []string{"org.corp:*"}, nil)
+	wantArchetypes(t, h, core)
+}

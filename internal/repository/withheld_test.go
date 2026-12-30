@@ -2,6 +2,7 @@ package repository
 
 import (
 	"log/slog"
+	"slices"
 	"testing"
 
 	rc "github.com/guided-traffic/quader/internal/remotecuration"
@@ -154,6 +155,73 @@ func TestR_CUR_002_AMergeKeepsAnExactNameOnlyWhereItIsProtectedItself(t *testing
 	}
 }
 
+// TestR_CUR_002_AVirtualRepositorysPatternsDecideItsListsAndItsSearchWords (R-REPO-005, R-REPO-018): a merged list keeps every name that
+// the patterns of the addressed virtual repository, of a nested one on the member's chain or of the member refuse, so that it names what
+// the name's own request serves; an exclude pattern also keeps its name and its stem from the member as search words, an include list keeps
+// no word. The fixture's in-memory snapshot; microseconds, no data.
+func TestR_CUR_002_AVirtualRepositorysPatternsDecideItsListsAndItsSearchWords(t *testing.T) {
+	f := newRouteFixture(t)
+	f.repo("local", Local, "npmlike")
+	f.repo("remote", Remote, "npmlike")
+	f.repo("narrow", Local, "npmlike", include("react*"))
+	members := []string{"local", "remote", "narrow"}
+	f.virtual("plain", "npmlike", members, nil)
+	for key, opt := range map[string]repoOpt{"shut": exclude("corp-*"), "view": include("react*"), "tail": exclude("*-corp")} {
+		f.virtual(key, "npmlike", members, nil, opt)
+		f.virtual("over-"+key, "npmlike", []string{key}, nil)
+	}
+	rt := &Routing{cat: f.cat, refusal: func() bool { return true }}
+	idx := buildClaimIndex(f.rows, slog.New(slog.DiscardHandler))
+	for _, c := range []struct {
+		via, name    string
+		listed, word bool // kept from the list, kept as a word
+	}{
+		{"plain", "corp-x", false, false},
+		{"shut", "corp-x", true, true},
+		{"shut", "corp", false, true},
+		{"shut", "left-pad", false, false},
+		{"view", "left-pad", true, false},
+		{"view", "react", false, false},
+		{"tail", "x-corp", true, true},
+		{"tail", "corp", false, false},
+	} {
+		for _, key := range []string{c.via, "over-" + c.via} {
+			via, ok := f.repos[key]
+			if !ok {
+				continue // plain has no repository above it
+			}
+			for _, m := range []string{"local", "remote"} {
+				member := f.repos[m]
+				if got := keepsPackage(rt, idx, via, member, c.name); got != c.listed {
+					t.Errorf("through %s the package %q is kept from the list of %s: %v, want %v", key, c.name, m, got, c.listed)
+				}
+				if got := keepsAway(rt, idx, &via, member, c.name, true); got != c.word {
+					t.Errorf("through %s the word %q is kept from %s: %v, want %v", key, c.name, m, got, c.word)
+				}
+				r := f.route(via, c.name)
+				if serves := r.Admitted && slices.Contains(memberKeys(r), m); serves == c.listed {
+					t.Errorf("through %s the request of %q asks %s: %v, and its list keeps it: %v", key, c.name, m, serves, c.listed)
+				}
+			}
+		}
+	}
+	if !keepsPackage(rt, idx, f.repos["plain"], f.repos["narrow"], "left-pad") || keepsPackage(rt, idx, f.repos["plain"], f.repos["narrow"], "react") {
+		t.Error("a list names a member's package that the member's own include list refuses, or lacks one it admits")
+	}
+}
+
+// TestR_CUR_002_APathPatternDecidesNoName: the patterns of a format that match paths say nothing of a name. In memory; microseconds.
+func TestR_CUR_002_APathPatternDecidesNoName(t *testing.T) {
+	f := newRouteFixture(t)
+	f.repo("remote", Remote, "pathfmt")
+	v := f.virtual("all", "pathfmt", []string{"remote"}, nil, exclude("corp-x", "corp-*"), include("releases/**"))
+	rt := &Routing{cat: f.cat, refusal: func() bool { return true }}
+	idx := buildClaimIndex(f.rows, slog.New(slog.DiscardHandler))
+	if keepsPackage(rt, idx, v, f.repos["remote"], "corp-x") || keepsAway(rt, idx, &v, f.repos["remote"], "corp-x", true) {
+		t.Error("a path pattern keeps a name")
+	}
+}
+
 func TestR_REPO_023_KeepsAwayAWithheldTerm(t *testing.T) {
 	f := newRouteFixture(t)
 	local := f.repo("local", Local, "npmlike")
@@ -260,22 +328,27 @@ func guardedVirtuals(t *testing.T) *routeFixture {
 
 // TestR_REPO_023_AClaimOrAPinRuleKeepsANameWhateverThePatternsSay: a name a claim or a pin rule keeps from a member of a virtual
 // repository is kept from it as a search word and in a merged list, whether or not the patterns of the repository or of a nested one refuse
-// the name as well; it is never kept from the claimant, and a name that only an include list refuses is kept from nobody. The fixture's
-// in-memory snapshot; microseconds, no data.
+// the name as well. It is kept from the claimant only where those patterns refuse it: both lists in a merged list, an exclude list alone as
+// a word (R-CUR-002). The fixture's in-memory snapshot; microseconds, no data.
 func TestR_REPO_023_AClaimOrAPinRuleKeepsANameWhateverThePatternsSay(t *testing.T) {
 	f := guardedVirtuals(t)
 	rt := &Routing{cat: f.cat, refusal: func() bool { return true }}
 	idx := buildClaimIndex(f.rows, slog.New(slog.DiscardHandler))
-	for _, c := range []struct{ via, claimant, remote string }{
-		{"plain", "own", "up"}, {"view", "own", "up"}, {"shut", "own", "up"}, {"outer", "own2", "up2"},
+	held := []string{"corp-billing", "partner", "vendor-sdk"}
+	every := append([]string{"left-pad"}, held...)
+	for _, c := range []struct {
+		via, claimant, remote string
+		excluded, refused     []string // the names an exclude pattern of the way refuses, and those any pattern of it does
+	}{
+		{"plain", "own", "up", nil, nil}, {"view", "own", "up", nil, every}, {"shut", "own", "up", held, held}, {"outer", "own2", "up2", nil, every},
 	} {
 		via := f.repos[c.via]
-		for name, kept := range map[string]bool{"corp-billing": true, "partner": true, "vendor-sdk": true, "left-pad": false} {
-			for member, want := range map[string]bool{c.remote: kept, c.claimant: false} {
-				if got := keepsAway(rt, idx, &via, f.repos[member], name, true); got != want {
+		for _, name := range every {
+			for member, claimed := range map[string]bool{c.remote: slices.Contains(held, name), c.claimant: false} {
+				if got, want := keepsAway(rt, idx, &via, f.repos[member], name, true), claimed || slices.Contains(c.excluded, name); got != want {
 					t.Errorf("through %s the word %q is kept from %s: %v, want %v", c.via, name, member, got, want)
 				}
-				if got := keepsPackage(rt, idx, via, f.repos[member], name); got != want {
+				if got, want := keepsPackage(rt, idx, via, f.repos[member], name), claimed || slices.Contains(c.refused, name); got != want {
 					t.Errorf("through %s the package %q is kept from the list of %s: %v, want %v", c.via, name, member, got, want)
 				}
 			}

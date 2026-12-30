@@ -1072,7 +1072,8 @@ Status: **Built** (2026-12-21, package VSX-12): `readRemotePart` of [virtual.go]
   virtual would ask for it blocks it by a rule, no local member holds it and no claim or pin rule keeps it away from those members; a
   publisher `<ns>` when every such remote member blocks `<ns>.*`, no local member holds an extension of `<ns>` and no claim or pin rule of
   `<ns>.*` keeps its names away from them (Q-VSX-97); and an extension whose every version the virtual lists carries an open malicious
-  finding. A local member counts whether or not the caller reads it. A publisher blocked in a remote member whose namespace a local
+  finding. A local member counts whether or not the caller reads it. An editor would otherwise remove the organization's own extension.
+  That a blocked name is not listed can tell that some member holds it, which R-AUTHZ-009 rule 4 accepts for every format. A publisher blocked in a remote member whose namespace a local
   member also uses is not listed (H-4447).
 - **A readme** is read by the wiki level of the member the version comes from (R-AUTHZ-034), whatever the virtual's own: a reader without
   that member's wiki gets the version without one.

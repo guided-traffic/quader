@@ -376,6 +376,8 @@ Priority: **MVP** · Covers: REPO-011, RMT-034
   for admitted requests); upstream fetching (a remote repository never asks its upstream for
   anything it does not admit, also when addressed directly); deploys to a local repository
   (refused with 403 `not_admitted`); copy and move targets ([storage.md](storage.md)).
+- A merged index and a search of a virtual repository name only what its patterns admit
+  ([Q-CUR-18710](remote-curation.md#q-cur-18710--a-virtual-repositorys-own-patterns-decide-its-lists-and-its-search-words)).
 - Patterns MUST apply to every caller on package-protocol and `/files/` requests, administrators
   included: they are routing rules, and an administrator's build must not fetch an internal name
   from a public upstream either. Under `/files/` and in the items API the name patterns of a format
@@ -14527,7 +14529,7 @@ or being deleted is not expanded at all, so a repository below it that the list 
 so such a repository shows at its first place there and resolves at its later one. The grant index
 asks each nested repository's gate on the path of the first occurrence (R-AUTHZ-009 rule 2), computes the reach of the scope lift
 once per index with a visited set, and `KeepsAway`, which a search or a list of a whole virtual repository asks per name, holds the
-exclude patterns and pin rules on the chain as the routing does, and a pin rule or a claim whatever a pattern on the way says.
+exclude patterns and pin rules of the requested repository and on the chain as the routing does, and a pin rule or a claim whatever a pattern on the way says.
 **Applied in the spec:** R-REPO-018.
 
 ### Q-REPO-589 · The exposure check of a first publish and its confirmation follow the effective members

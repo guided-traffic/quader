@@ -449,6 +449,27 @@ func remoteRepository(f formats.Format, o HostOptions) *repository.Repository {
 	return &r
 }
 
+// SetPatterns gives the addressed repository include and exclude patterns, compiled as the format's own (R-REPO-005), under the next
+// version of its configuration; its members and everything else stay. A fixture that assembles the repository itself calls it afterwards.
+func (h *Host) SetPatterns(t testing.TB, include, exclude []string) {
+	t.Helper()
+	cat := catalog.NewRegistry()
+	cat.Register(formats.CatalogEntry(h.f))
+	cfg, err := json.Marshal(map[string][]string{"includePatterns": include, "excludePatterns": exclude})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := repository.Build(1, h.repo.Version+1, h.repo.Name, h.repo.Class, h.repo.Format, cfg, cat)
+	if err != nil {
+		t.Fatalf("formattest: the patterns do not build: %v", err)
+	}
+	r.ID, r.Lifecycle, r.Config = h.repo.ID, h.repo.Lifecycle, h.repo.Config
+	if ms := h.repo.Members(); len(ms) > 0 {
+		r = repository.Assemble(r, ms, nil, 0)
+	}
+	*h.repo = r
+}
+
 // Format returns the format the Host serves.
 func (h *Host) Format() formats.Format { return h.f }
 

@@ -14,6 +14,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/searchguard"
 )
 
 // Roles through a virtual repository (R-ANS-022, Q-ANS-19). A role exists only in a remote member whose upstream has the v1 API (R-ANS-020),
@@ -45,7 +46,7 @@ func memberTag(repoID int64) string {
 // decodeRoleID reads the id of a served role: the part after the last "-" is the upstream's id (digits), the rest the member's tag.
 func decodeRoleID(s string) (member, id string, ok bool) {
 	i := strings.LastIndexByte(s, '-')
-	if i <= 0 || !digits(s[i+1:], maxRoleIDDigits) {
+	if i <= 0 || !roleNumber(s[i+1:]) {
 		return "", "", false
 	}
 	return s[:i], s[i+1:], true
@@ -112,7 +113,7 @@ func errNoSuchRole() error {
 
 // virtualRolesFind answers the lookup of a role by the first remote member whose answer is not empty (Q-ANS-19) and gives the roles of
 // the answer the id of that member. A member a claim or a pin rule of the virtual repository keeps the role's name away from (roleNameKept)
-// is not asked and has none.
+// is not asked and has none, and a role the virtual repository keeps from the member (rolesKept) is not in its answer.
 func (f *Format) virtualRolesFind(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	members, err := f.remoteMembers(ctx, rq, RoleLookupDocument)
 	if err != nil {
@@ -143,7 +144,7 @@ func (f *Format) virtualRolesFind(ctx context.Context, rq *formats.Request, w ht
 			}
 			continue
 		}
-		body, count, err := rewriteRoleFind(c.buf.Bytes(), memberTag(m.planned.Member.ID))
+		body, count, err := rewriteRoleFind(c.buf.Bytes(), memberTag(m.planned.Member.ID), rolesKept(ctx, rq, m.planned.Member))
 		if err != nil {
 			if failure == nil {
 				failure = err
@@ -171,7 +172,8 @@ func (f *Format) virtualRolesFind(ctx context.Context, rq *formats.Request, w ht
 // virtualRoleSearch answers `ansible-galaxy role search` through the first remote member that answers it (R-ANS-056), with the roles
 // of the answer given the id of that member, as a lookup's are. A member whose upstream has no v1 API is passed over; the member's own
 // patterns, rules and the caller's read of it decide the hits, as for a search of the member itself. A member the virtual repository keeps
-// a word of the search away from (roleSearchKept) is not asked; where no other answers, the search finds no role.
+// a word of the search away from (roleSearchKept) is not asked; where no other answers, the search finds no role. A role the virtual
+// repository keeps from the member (rolesKept) is left out of the hits.
 func (f *Format) virtualRoleSearch(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	params, err := roleSearchParams(rq.URL.Query())
 	if err != nil {
@@ -205,7 +207,7 @@ func (f *Format) virtualRoleSearch(ctx context.Context, rq *formats.Request, w h
 			}
 			continue
 		}
-		body, _, err := rewriteRoleFind(c.buf.Bytes(), memberTag(m.planned.Member.ID))
+		body, _, err := rewriteRoleFind(c.buf.Bytes(), memberTag(m.planned.Member.ID), rolesKept(ctx, rq, m.planned.Member))
 		if err != nil {
 			return err
 		}
@@ -229,8 +231,15 @@ func noRolesCapture() *capture {
 	return c
 }
 
-// rewriteRoleFind gives the roles of a lookup answer the id of the member and returns the number of roles.
-func rewriteRoleFind(body []byte, member string) ([]byte, int, error) {
+// rolesKept reports of a role's upstream id whether the virtual repository keeps the role from the member: its patterns, pin rules and
+// claims read the package role/<id> (Q-ANS-36), as the member's own patterns and rules do in the member's handler.
+func rolesKept(ctx context.Context, rq *formats.Request, member formats.RepoRef) func(id string) (bool, error) {
+	return func(id string) (bool, error) { return searchguard.KeepsPackage(ctx, rq, member, RolePackage(id)) }
+}
+
+// rewriteRoleFind gives the roles of a lookup or a search the id of the member, leaves out those kept from it, with the count lowered, and
+// returns the number of roles.
+func rewriteRoleFind(body []byte, member string, kept func(id string) (bool, error)) ([]byte, int, error) {
 	var doc map[string]json.RawMessage
 	if err := json.Unmarshal(body, &doc); err != nil {
 		return nil, 0, errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "A member's role lookup is not a document the registry reads.", errs.WithCause(err))
@@ -241,15 +250,25 @@ func rewriteRoleFind(body []byte, member string) ([]byte, int, error) {
 			return nil, 0, errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "A member's role lookup is not a document the registry reads.", errs.WithCause(err))
 		}
 	}
+	served := results[:0]
 	for _, r := range results {
 		var id json.Number
-		if json.Unmarshal(r["id"], &id) != nil || !digits(id.String(), maxRoleIDDigits) {
-			continue
+		if json.Unmarshal(r["id"], &id) == nil && roleNumber(id.String()) {
+			away, err := kept(id.String())
+			if err != nil {
+				return nil, 0, err
+			}
+			if away {
+				continue
+			}
+			r["id"], _ = json.Marshal(encodeRoleID(member, id.String())) //nolint:errcheck // a string
 		}
-		enc, _ := json.Marshal(encodeRoleID(member, id.String()))
-		r["id"] = enc
+		served = append(served, r)
 	}
-	if results != nil {
+	if len(served) < len(results) {
+		keptCount(doc, len(results), len(served))
+	}
+	if results = served; results != nil {
 		enc, err := json.Marshal(results)
 		if err != nil {
 			return nil, 0, wrapInternal(err)
@@ -277,19 +296,24 @@ func writeCaptured(w http.ResponseWriter, c *capture) error {
 }
 
 // roleMember finds the remote member a served role id names among the members the caller may read, and the request for it with the
-// parameters of the route set to the upstream's own. An id that names a member not in the repository, or one without a v1 API, is 404.
-func (f *Format) roleMember(ctx context.Context, rq *formats.Request, path string, extra formats.Params) (*formats.Request, string, error) {
+// parameters of the route set to the upstream's own. An id that names a member not in the repository, one without a v1 API or a role the
+// virtual repository keeps from the member is 404.
+func (f *Format) roleMember(ctx context.Context, rq *formats.Request, extra formats.Params) (*formats.Request, string, error) {
 	member, id, ok := decodeRoleID(rq.Params.Get(paramID))
 	if !ok {
 		return nil, "", errNoSuchRole()
 	}
-	members, err := f.remoteMembers(ctx, rq, path)
+	members, err := f.remoteMembers(ctx, rq, RoleLookupDocument)
 	if err != nil {
 		return nil, "", err
 	}
 	for _, m := range members {
 		if memberTag(m.planned.Member.ID) != member {
 			continue
+		}
+		// The members are planned on a path that names no role, so the role is asked for itself.
+		if away, err := rolesKept(ctx, rq, m.planned.Member)(id); err != nil || away {
+			return nil, "", cmp.Or(err, errNoSuchRole())
 		}
 		params := formats.Params{paramID: id}
 		for k, v := range extra {
@@ -302,7 +326,7 @@ func (f *Format) roleMember(ctx context.Context, rq *formats.Request, path strin
 
 // virtualRoleVersions answers the versions of a role from the member its id names.
 func (f *Format) virtualRoleVersions(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	mrq, member, err := f.roleMember(ctx, rq, RoleLookupDocument, nil)
+	mrq, member, err := f.roleMember(ctx, rq, nil)
 	if err != nil {
 		return err
 	}
@@ -322,7 +346,7 @@ func (f *Format) virtualRoleVersions(ctx context.Context, rq *formats.Request, w
 
 // virtualRoleArchive serves the archive of a role from the member its id names; the member's handler streams it with its own headers.
 func (f *Format) virtualRoleArchive(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	mrq, _, err := f.roleMember(ctx, rq, RoleLookupDocument, formats.Params{paramFile: rq.Params.Get(paramFile)})
+	mrq, _, err := f.roleMember(ctx, rq, formats.Params{paramFile: rq.Params.Get(paramFile)})
 	if err != nil {
 		return err
 	}

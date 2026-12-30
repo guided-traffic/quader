@@ -329,6 +329,32 @@ func TestR_PYPI_017_AProjectBesideAProtectedPrefixIsListed(t *testing.T) {
 	}
 }
 
+// TestR_REPO_005_TheProjectListOfAVirtualRepositoryFollowsItsPatterns: the list names no project the repository's own exclude pattern
+// refuses or its include list leaves out. In-memory host, two rows.
+func TestR_REPO_005_TheProjectListOfAVirtualRepositoryFollowsItsPatterns(t *testing.T) {
+	tw := newTwin()
+	h := formattest.NewHost(New(), formattest.HostOptions{Class: formats.Virtual, RepoKey: "py-all", Data: tw, Resolver: virtualResolver{}})
+	*h.Repo() = repository.Assemble(*h.Repo(), []repository.Repository{repoOf(vLocal), repoOf(vRemote)}, nil, 60)
+	for _, r := range []rows.File{
+		{RepoID: vLocal.ID, Project: "corp-core", Filename: "corp_core-1.0.tar.gz", Version: "1"},
+		{RepoID: vRemote.ID, Project: "six", Filename: "six-1.16.0.tar.gz", Version: "1.16"},
+	} {
+		if err := tw.PutFile(t.Context(), nil, r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct {
+		include, exclude []string
+		corp, six        bool
+	}{{nil, nil, true, true}, {nil, []string{"Corp.*"}, false, true}, {[]string{"corp-*"}, nil, true, false}} {
+		h.SetPatterns(t, c.include, c.exclude)
+		body := get(t, h, "simple/", "", "").Body.String()
+		if corp, six := strings.Contains(body, ">corp-core<"), strings.Contains(body, ">six<"); corp != c.corp || six != c.six {
+			t.Errorf("include %q, exclude %q: the list names corp-core %v and six %v, want %v and %v", c.include, c.exclude, corp, six, c.corp, c.six)
+		}
+	}
+}
+
 // TestR_PYPI_029_AVirtualServesEachFilesProvenanceFromItsMember: a virtual repository's page names each file's provenance at its own
 // address, the provenance of the member the page takes the file from; its `.provenance` is served from that member, a local member's
 // item or a remote member's document, and a file whose member names none is 404 although the other member names one. In-memory host,

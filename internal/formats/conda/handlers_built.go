@@ -26,7 +26,7 @@ const buildRetry = 10 * time.Second
 // built finds the build a request of a subdir is served from: the stored build of the same members, asked for again when the members'
 // state moved on since (the old one is served meanwhile, Q-CONDA-15); without one, the build is asked for and the request waits for it up to
 // buildWait, then answers 503. ok is false when the stored build is of other members than the request's.
-func built(ctx context.Context, st Store, ref formats.RepoRef, serving int64, rs *rules.Set, ms []BuildMember, subdir string) (rows.Build, bool, error) {
+func built(ctx context.Context, st Store, ref formats.RepoRef, serving int64, nested []string, rs *rules.Set, ms []BuildMember, subdir string) (rows.Build, bool, error) {
 	claims, err := st.ClaimsFingerprint(ctx)
 	if err != nil {
 		return rows.Build{}, false, err
@@ -35,7 +35,7 @@ func built(ctx context.Context, st Store, ref formats.RepoRef, serving int64, rs
 	if err != nil {
 		return rows.Build{}, false, err
 	}
-	fp, ids := fingerprint(ref, serving, rs, claims, subdir, states), memberIDs(ms)
+	fp, ids := fingerprint(ref, serving, nested, rs, claims, subdir, states), memberIDs(ms)
 	asked := false
 	ask := func() error {
 		if asked {
@@ -170,7 +170,7 @@ func (f *Format) virtualBuilt(ctx context.Context, rq *formats.Request, v *vview
 			}
 		}
 	}
-	return built(ctx, st, rq.RepoRef(), rq.Repo.Serving, nil, ms, v.subdir)
+	return built(ctx, st, rq.RepoRef(), rq.Repo.Serving, NestedServing(rq), nil, ms, v.subdir)
 }
 
 // remoteBuilt is the build a request of a remote's classic index under delivery rules is served from (R-CONDA-015): the remote is its
@@ -181,6 +181,6 @@ func remoteBuilt(ctx context.Context, rq *formats.Request, set *rules.Set, subdi
 		return rows.Build{}, err
 	}
 	ref := rq.RepoRef()
-	b, _, err := built(ctx, st, ref, rq.Repo.Serving, set, []BuildMember{{Ref: ref, Serving: rq.Repo.Serving, Rules: set}}, subdir)
+	b, _, err := built(ctx, st, ref, rq.Repo.Serving, nil, set, []BuildMember{{Ref: ref, Serving: rq.Repo.Serving, Rules: set}}, subdir)
 	return b, err
 }

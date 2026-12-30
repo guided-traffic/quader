@@ -241,6 +241,26 @@ func TestR_GO_014_AModuleBesideAProtectedPrefixIsLookedUp(t *testing.T) {
 	}
 }
 
+// TestR_GO_014_AnIncludeListMakesNoModulePrivate: a lookup of a module the virtual repository's include list does not name is relayed: the
+// list says what the repository delivers, and a 404 would call a public module private (R-CUR-002). Unit, one lookup line.
+func TestR_GO_014_AnIncludeListMakesNoModulePrivate(t *testing.T) {
+	l := newFakeLog(t)
+	l.hold("git.example.com/acme/lib", "v1.0.0", "h1:zip", "h1:mod")
+	o := hostOptions()
+	o.Class, o.RepoKey, o.RepoID, o.Remote = formats.Virtual, "go-all", 10, &formattest.MemRemote{Queries: l.query}
+	o.Resolver = formattest.Claimed{Prefix: "none-", Planned: []formats.PlannedMember{{Member: vRemote, Tier: formats.TierRemote, MayFill: true}}}
+	o.Members = []repository.Repository{{
+		ID: strconv.FormatInt(vRemote.ID, 10), Name: vRemote.Name, Class: vRemote.Class, Format: string(ID), Lifecycle: repository.Active, Version: 1,
+		Config: []byte(`{"go":{"checksumDatabase":"` + l.vkey + ` https://` + l.name + `/"}}`),
+	}}
+	h := formattest.NewHost(New(), o)
+	h.SetPatterns(t, []string{"golang.org/*"}, nil)
+	res, err := h.Serve(t.Context(), http.MethodGet, "sumdb/"+l.name+"/lookup/git.example.com/acme/lib@v1.0.0", nil, false)
+	if err != nil || res.Code != http.StatusOK {
+		t.Errorf("%v %d %s, want the database's line", err, res.Code, res.Body)
+	}
+}
+
 // TestR_GO_014_AModuleTheRulesRefuseIsNoQuery: a branch's .info of a module the delivery rules block and a lookup of a version they refuse
 // answer their 403 and ask neither the upstream nor the checksum database; a version beside it is looked up. Unit, one lookup line.
 func TestR_GO_014_AModuleTheRulesRefuseIsNoQuery(t *testing.T) {

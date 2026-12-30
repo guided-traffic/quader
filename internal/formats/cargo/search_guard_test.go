@@ -184,3 +184,35 @@ func TestR_CARGO_014_TheTotalCountsWhatTheSearchCouldList(t *testing.T) {
 		}
 	}
 }
+
+// TestR_REPO_005_TheSearchOfAVirtualRepositoryFollowsItsPatterns: the search of a virtual repository lists no crate its own exclude
+// pattern refuses or its include list leaves out, in either spelling of a separator. Unit, an upstream answer of two crates.
+func TestR_REPO_005_TheSearchOfAVirtualRepositoryFollowsItsPatterns(t *testing.T) {
+	o := hostOptions()
+	o.Class, o.Resolver, o.Members = formats.Virtual, union(), []repository.Repository{vrepo(vLocal), vrepo(vSecond), vrepo(vRemote)}
+	o.Remote = &formattest.MemRemote{Queries: func(context.Context, *formats.Request, formats.Query) (*formats.QueryResult, error) {
+		return &formats.QueryResult{Body: []byte(`{"crates":[{"name":"corp_core"},{"name":"http-new"}],"meta":{"total":2}}`)}, nil
+	}}
+	h := formattest.NewHost(New(), o)
+	for _, c := range []struct {
+		include, exclude []string
+		want             string
+	}{{nil, nil, "corp_core http-new"}, {nil, []string{"corp-*"}, "http-new"}, {[]string{"corp-*"}, nil, "corp_core"}} {
+		h.SetPatterns(t, c.include, c.exclude)
+		res, err := send(h, http.MethodGet, pathCrates+"?q=new", nil)
+		if err != nil || res.Code != http.StatusOK {
+			t.Fatal(err, res.Code)
+		}
+		var a searchAnswer
+		if err := json.Unmarshal(res.Body.Bytes(), &a); err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, x := range a.Crates {
+			got = append(got, x.Name)
+		}
+		if strings.Join(got, " ") != c.want {
+			t.Errorf("include %q, exclude %q: the search lists %q, want %q", c.include, c.exclude, got, c.want)
+		}
+	}
+}

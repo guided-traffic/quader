@@ -204,7 +204,9 @@ Priority: **P1** · Covers: quader-only
   pattern or name covers. The catalogue asks only the first half (`Protects`, R-CUR-008), and with it a namespace a block covers whole
   ([Q-CUR-278](#q-cur-278--a-namespace-a-block-covers-whole-is-kept-from-the-upstream-in-search-and-listing)): it is where a person finds
   what no rule allows yet (R-CUR-009). Its lookup by exact name is guarded the same way and, for a reader in mode `onlyAllowed`, hides what
-  the search hides ([Q-CUR-280](#q-cur-280--a-lookup-is-guarded-and-hides-from-a-reader-what-the-search-hides)).
+  the search hides ([Q-CUR-280](#q-cur-280--a-lookup-is-guarded-and-hides-from-a-reader-what-the-search-hides)). An exclude pattern of the
+  addressed virtual repository keeps its name and its stem from every member's upstream, as one of a nested repository does. An include list
+  keeps no word: it says what is delivered.
 - **The search guard holds for every query of a client** ([Q-CUR-1350](#q-cur-1350--a-query-names-no-package-the-remote-keeps-from-its-upstream-and-a-search-text-is-read-word-by-word)): a query about one
   package (a version range, a branch, a page of tags) is not sent where the rules do not deliver the package or, on a remote addressed
   directly, a global claim covers it; a free text is read word by word, and one word kept away keeps the whole text here. Both are
@@ -212,7 +214,10 @@ Priority: **P1** · Covers: quader-only
   Ansible's role lookup, is held to the same guard (Q-ANS-1360). Background work and the catalogue ask for themselves.
 - **One exact name is judged for itself** ([Q-CUR-2660](#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself)):
   a package a request names, a hit of a search and a name of a merged index are kept from a member only where a rule, a claim, a pin rule
-  or a pattern keeps that very name from it. The stem of a protected prefix (`acme` of `acme-*`) protects a typed word alone.
+  or a pattern keeps that very name from it. The stem of a protected prefix (`acme` of `acme-*`) protects a typed word alone. Through a
+  virtual repository its own include and exclude patterns, and those of every virtual repository on the member's chain, decide such a name
+  as well, in the member's names (R-REPO-005): a list names nothing the same repository refuses
+  ([Q-CUR-18710](#q-cur-18710--a-virtual-repositorys-own-patterns-decide-its-lists-and-its-search-words)).
 - **The mirror's scope** is `remote.mirror.include` (R-CUR-017), no longer the include patterns.
 
 Acceptance criteria:
@@ -7353,7 +7358,8 @@ Code: `withheld` of [query.go](../../internal/formathost/query.go), [searchguard
 ### Q-CUR-2660 · An exact name is kept from a member only where it is protected itself
 
 Status: **Decided by the development agent on 2026-12-25** (package SRF-STEMNAMES-1) — selected from the options below; it stands until
-the owner objects.
+the owner objects. Amended by [Q-CUR-18710](#q-cur-18710--a-virtual-repositorys-own-patterns-decide-its-lists-and-its-search-words): the patterns are
+asked before `KeepsAway`'s shortcut.
 
 Context: `Resolver.KeepsAway` answers for a typed word, so it also keeps the stem of a protected prefix: with a claim of `acme-*` the word
 `acme` stays here, since a person may type it on the way to `acme-core`. The formats asked the same question about exact names, the hits of
@@ -7393,7 +7399,8 @@ flowchart LR
   that keeps it, once `KeepsAway` holds the name.
 - A kept merge holds the answers for its names and is served while each is still the same, as before.
 - Who may read the member is no part of the answer for a caller who reads anything in it; the format decides that per name.
-- A name `KeepsAway` lets pass is not asked again, so mode `onlyAllowed` costs no resolution for the names no rule allows.
+- A name `KeepsAway` lets pass is not asked again, beyond the match of the patterns, so mode `onlyAllowed` costs no resolution for the
+  names no rule allows.
 
 **Applied in the spec:** R-CUR-002; [formats/nuget.md](formats/nuget.md) R-NUGET-016, R-NUGET-018; [formats/npm.md](formats/npm.md)
 R-NPM-037; [formats/cargo.md](formats/cargo.md) R-CARGO-014; [formats/vsx.md](formats/vsx.md) R-VSX-031;
@@ -7494,6 +7501,50 @@ flowchart LR
 **Applied in the spec:** R-CUR-008, R-CONDA-016, R-APK-017; [decisions.md](../decisions.md) ADR-951. Code:
 [folder_notes.go](../../internal/formathost/folder_notes.go), `Folders.Done` of
 [folders.go](../../internal/mirror/discover/folders.go).
+
+### Q-CUR-18710 · A virtual repository's own patterns decide its lists and its search words
+
+Status: **Decided by the development agent on 2026-12-30** (package SRF-VIRTEXCLUDETERM-1) — selected from the options below; it stands
+until the owner objects. Amends [Q-CUR-2660](#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself).
+
+Context: the search guard read the exclude patterns of a nested virtual repository and not those of the addressed one, so a word the
+addressed repository excludes went to a member's upstream. A list asked for the name's resolution, which knows the patterns, only where a
+claim, a pin rule or a delivery rule already kept the name: it could name a package the same repository answers with `404`.
+
+| Option | For | Against |
+|---|---|---|
+| (a) As it is | No work | A client picks a listed version and gets `404` |
+| (b) Resolve every name of a merged list | No rule of its own | A resolution for each of a list's names |
+| **(c) Both halves in the core: a list's name is matched against the patterns, and an exclude pattern keeps its word here (chosen)** | One place; a further format gets it without a line | A match per name, only where a repository has patterns |
+
+**Choice:** (c).
+
+| Pattern of the addressed repository, of a nested one on the member's chain, or of the member | A list's name | A word or a name a search sends to an upstream |
+|---|---|---|
+| exclude `corp-*` | `corp-x` is not listed | `corp-x` and the word `corp` stay here |
+| include `react*` | only its names are listed | nothing stays here: the list says what is delivered, not what is secret |
+
+- A pattern is read in the member's names, as for a request: for a member that is a remote of Docker Hub in both names of an official image
+  ([Q-OCI-29060](formats/oci.md#q-oci-29060--a-rule-of-a-virtual-repository-is-read-in-the-names-of-the-member-it-decides)).
+- A format whose patterns match paths has no name to match: nothing changes there.
+- `KeepsQuery` is the question for an exact name that is sent (NuGet's one whole ID, the module of a Go checksum lookup). It asks no include
+  list: a NuGet query names several IDs, and a `404` would call a public Go module private. `KeepsName` asks none either: a role's name is
+  not the package an include list names.
+- A kept merge is keyed by the repository's version and asks its name decisions again when it is read, so none outlives a changed
+  pattern, a nested repository's included. A stored build (Conda, RubyGems) is of the serving versions of the repository, of the nested
+  ones and of the members, so the change of any of them asks for the next build.
+
+**Applied in the spec:** R-CUR-002; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-005, Q-REPO-588;
+[formats/go.md](formats/go.md) R-GO-014.
+Code: `AdmitsThrough` of [virtual.go](../../internal/repository/virtual.go), `keepsPackage` and `keptFromMember` of
+[withheld.go](../../internal/repository/withheld.go), `KeepsPackage` and `KeepsQuery` of
+[searchguard.go](../../internal/formats/searchguard/searchguard.go), `virtualSearch` of
+[virtual_read.go](../../internal/formats/conan/virtual_read.go), `rolesKept` of
+[virtual_roles.go](../../internal/formats/ansible/virtual_roles.go). Tests:
+`TestR_CUR_002_AVirtualRepositorysPatternsDecideItsListsAndItsSearchWords`,
+`TestR_CUR_002_ThePatternsOfAVirtualRepositoryDecideAListedName`, a `TestR_REPO_005_…OfAVirtualRepositoryFollow…` in each format with a
+merged list or a search of its own and `TestR_REPO_005_ARoleTheVirtualRepositorysPatternsRefuseIsNeitherListedNorServed` (unit), the last
+subtest of the area `cranvirtual` (integration).
 
 ## What this does not cover
 

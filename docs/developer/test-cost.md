@@ -9988,3 +9988,18 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/malware/scanner` | five calls more in `TestR_MAL_005_EveryAnswerMapsToItsRow` | under 0.02 s | bytes | none measurable |
 
 No client, no integration case and no end-to-end case. With 25 formats the same: the scanner has one loader.
+
+## 549. What the patterns of a virtual repository in its lists and searches add (SRF-VIRTEXCLUDETERM-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository`, `internal/formats/searchguard` | the names and words the patterns of an addressed, a nested and a member repository keep, in both names of an official image; a path pattern; no resolution without a pattern | under 0.01 s each | none | none measurable |
+| Unit, one case in each of nine formats with a merged list or a search of its own | the list with no pattern, an exclude and an include | 0.15 s in Hex, 0.1 s in Alpine, under 0.05 s in the others | two to four packages of under a kilobyte | none measurable |
+| Unit, `internal/formats/ansible` | a role in the lookup, the search, its versions and its archive, under no pattern, an exclude and an include, and its number with a zero before it | under 0.02 s | none | none measurable |
+| Unit, `internal/formats/helm`, `internal/formats/conda` | a changed pattern of a nested virtual repository: a kept index ends, a stored build is followed by the next | under 0.05 s each | two and five packages of under a kilobyte | none measurable |
+| Unit, `internal/formats/go`, `internal/formats/nuget` | an include list withholds no lookup and no query | under 0.01 s each | one lookup line | none measurable |
+| Integration, `cranvirtual` | one subtest: the index without the excluded package, and its file `404` | 0.2 s | none beyond the set's | `integration` about 0.2 s |
+
+No client and no end-to-end case. A further format with a merged list adds one unit case.

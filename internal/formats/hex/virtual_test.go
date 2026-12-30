@@ -335,6 +335,28 @@ func TestR_HEX_019_TheListsAndTheInformationAreOfWhatTheMembersHold(t *testing.T
 	}
 }
 
+// TestR_REPO_005_TheListsOfAVirtualRepositoryFollowItsPatterns: names and versions of a virtual repository name no package its own exclude
+// pattern refuses or its include list leaves out. In-memory host, two rows.
+func TestR_REPO_005_TheListsOfAVirtualRepositoryFollowItsPatterns(t *testing.T) {
+	h, up := vhost(t, vplan{})
+	hold(t, up.tw, vMirror, "1.0.0")
+	if err := up.tw.PutRelease(t.Context(), nil, rows.Release{RepoID: vLocal.ID, Name: "corp_core", Version: "1.0.0", ItemID: 1 << 40}); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		include, exclude []string
+		corp, other      bool
+	}{{nil, nil, true, true}, {nil, []string{"corp_*"}, false, true}, {[]string{"corp_*"}, nil, true, false}} {
+		h.SetPatterns(t, c.include, c.exclude)
+		for _, p := range []string{pathNames, pathVersions} {
+			d := document(t, h, p)
+			if corp, other := strings.Contains(d, "corp_core"), strings.Contains(d, vPackage); corp != c.corp || other != c.other {
+				t.Errorf("include %q, exclude %q: %s names corp_core %v and %s %v, want %v and %v", c.include, c.exclude, p, corp, vPackage, other, c.corp, c.other)
+			}
+		}
+	}
+}
+
 // TestR_REPO_065_WhatAProbeOfHexIsThroughAVirtualRepository: a HEAD of a remote's tarball through a virtual repository tells the host of
 // one probe of the release, of the member that serves it; a GET, and a HEAD of a release the local holds, tell none (R-HEX-019).
 func TestR_REPO_065_WhatAProbeOfHexIsThroughAVirtualRepository(t *testing.T) {

@@ -89,7 +89,7 @@ func roleFacts(raw json.RawMessage) (rows.Role, bool) {
 		return rows.Role{}, false
 	}
 	id, err := strconv.ParseInt(u.ID.String(), 10, 64)
-	if err != nil || id < 1 || !digits(u.ID.String(), maxRoleIDDigits) {
+	if err != nil || id < 1 || !roleNumber(u.ID.String()) {
 		return rows.Role{}, false
 	}
 	owner := u.Username

@@ -485,6 +485,50 @@ func TestR_CONDA_017_AClaimMovesEveryValidatorOfAChoice(t *testing.T) {
 	}
 }
 
+// TestR_REPO_005_TheIndexesOfAVirtualRepositoryFollowItsPatterns: an index merged for a request lists no package the repository's own
+// exclude pattern refuses or its include list leaves out, and a changed pattern moves its validator. Unit tier, packages of a few hundred bytes.
+func TestR_REPO_005_TheIndexesOfAVirtualRepositoryFollowItsPatterns(t *testing.T) {
+	for _, ix := range []string{FileShardIndex, FileRepodata} {
+		x, etag := newViewFixture(t, heldIndexBytes), ""
+		x.caller.lacks = true
+		for _, c := range []struct{ include, exclude, want []string }{
+			{nil, nil, []string{"acme-hello", "acme-lib", "acme-other", "acme-tool"}},
+			{nil, []string{"acme-l*", "acme-t*"}, []string{"acme-hello", "acme-other"}},
+			{[]string{"acme-l*", "acme-t*"}, nil, []string{"acme-lib", "acme-tool"}},
+		} {
+			x.h.SetPatterns(t, c.include, c.exclude)
+			r := x.get(ix, etag, http.StatusOK)
+			got := slices.DeleteFunc(listed(t, ix, r.Body.Bytes()), func(n string) bool { return n == "" })
+			if !slices.Equal(got, c.want) {
+				t.Errorf("%s, include %q, exclude %q: the index lists %q, want %q", ix, c.include, c.exclude, got, c.want)
+			}
+			etag = r.Header().Get("ETag")
+		}
+	}
+}
+
+// TestR_REPO_005_ANestedVirtualRepositorysChangedPatternAsksForTheNextBuild: the exclude pattern of a nested virtual repository raises the
+// serving version of that one alone, and the stored build of the addressed repository is of an older state all the same (NestedServing): the
+// request after the change asks for the next build, which lists no package the pattern refuses. Unit tier, packages of a few hundred bytes.
+func TestR_REPO_005_ANestedVirtualRepositorysChangedPatternAsksForTheNextBuild(t *testing.T) {
+	x := newViewFixture(t, heldIndexBytes)
+	addressed, members := *x.h.Repo(), slices.Clone(x.h.Repo().Members())
+	inner := formattest.NewHost(New(), formattest.HostOptions{Class: formats.Virtual, RepoID: 31, RepoKey: "inner", Data: newTwin(), Members: members})
+	for i, c := range []struct{ exclude, want []string }{
+		{nil, []string{"acme-hello", "acme-lib", "acme-other", "acme-tool"}},
+		{[]string{"acme-l*", "acme-t*"}, []string{"acme-hello", "acme-other"}},
+	} {
+		inner.SetPatterns(t, nil, c.exclude)
+		n := *inner.Repo()
+		n.Lifecycle, n.Serving = repository.Active, int64(i+1)
+		*x.h.Repo() = repository.Assemble(addressed, []repository.Repository{n}, nil, 0)
+		x.get(FileRepodata, "", http.StatusOK) // the build of the state before, and the one of this state asked for
+		if got := listed(t, FileRepodata, x.get(FileRepodata, "", http.StatusOK).Body.Bytes()); !slices.Equal(got, c.want) {
+			t.Errorf("exclude %q on the nested repository: the index lists %q, want %q", c.exclude, got, c.want)
+		}
+	}
+}
+
 // TestR_CONDA_018_AMergeIsNamedByTheIndexesItReads: the request's merge reads the remote member's classic index, which may change while
 // its shard index, by which the names are chosen, stays; the merge's validator changes with it. Unit tier, milliseconds.
 func TestR_CONDA_018_AMergeIsNamedByTheIndexesItReads(t *testing.T) {

@@ -26,6 +26,8 @@ const stemSeparators = ".-_"
 //   - through a virtual repository (via), its pin rule for the name does not list the member, or,
 //     without a pin rule, a claim in effect in that repository covers the name and the member is
 //     not one of the claimants (R-REPO-019 step 3), whatever a pattern says of the name,
+//   - through a virtual repository, an exclude pattern of it or of a nested one on the member's
+//     chain matches the name, in the member's names (R-REPO-005, R-REPO-018),
 //   - on a remote repository addressed directly (via is nil), a global claim covers the name and
 //     the remote refusal is on (R-REPO-023),
 //   - or the term is the literal stem of a prefix pattern of one of those sources: the literal
@@ -42,9 +44,10 @@ func (rt *Routing) KeepsAway(ctx context.Context, via *Repository, member Reposi
 }
 
 // KeepsPackage reports whether the configuration in effect in the virtual repository keeps the package of exactly this name away from a
-// member: what KeepsAway keeps, without the stems of a protected prefix (`acme` of `acme-*`), which protect a typed word only. The member's
-// delivery rules and the name's own route decide, as they decide the package's request. A build of a merged index, which has no request,
-// asks it; a request asks searchguard.KeepsPackage (remote-curation.md Q-CUR-2660).
+// member: the patterns on the way to the member refuse the name, an include list among them (Repository.AdmitsThrough), or KeepsAway keeps
+// it, without the stems of a protected prefix (`acme` of `acme-*`), which protect a typed word only. The member's delivery rules and the
+// name's own route decide those, as they decide the package's request. A build of a merged index, which has no request, asks it; a request
+// asks searchguard.KeepsPackage (remote-curation.md Q-CUR-2660).
 func (rt *Routing) KeepsPackage(ctx context.Context, via, member Repository, name string) (bool, error) {
 	idx, err := rt.index(ctx)
 	if err != nil {
@@ -55,6 +58,9 @@ func (rt *Routing) KeepsPackage(ctx context.Context, via, member Repository, nam
 
 // keepsPackage is KeepsPackage on the claim index.
 func keepsPackage(rt *Routing, idx *claimIndex, via, member Repository, name string) bool {
+	if n, ok := rt.cat.NormalizeName(member.Format, name); ok && !via.AdmitsThrough(member.Name, n) {
+		return true
+	}
 	if !keepsAway(rt, idx, &via, member, name, true) {
 		return false
 	}
@@ -144,7 +150,7 @@ func keepsAway(rt *Routing, idx *claimIndex, via *Repository, member Repository,
 		return false
 	}
 	stems := stemCandidates(name)
-	if info.PatternSubject == SubjectName && (member.adm.excludes(name) || member.adm.hasStem(stems)) {
+	if info.PatternSubject == SubjectName && member.adm.keepsWord(name) {
 		return true
 	}
 	// A remote's delivery rules (remote-curation.md R-CUR-002 "The search guard"): a term a blocking rule matches, or the stem of a
@@ -170,8 +176,8 @@ func keepsAway(rt *Routing, idx *claimIndex, via *Repository, member Repository,
 	return false
 }
 
-// keptFromMember is the part of KeepsAway that depends on the virtual repository's pin rules and
-// the claims in effect in it.
+// keptFromMember is the part of KeepsAway that depends on the virtual repository: its pin rules, the claims in effect in it and the
+// exclude patterns on the way to the member. An include list keeps no word: it says what is delivered, not what is secret.
 func keptFromMember(rt *Routing, idx *claimIndex, via *Repository, member Repository, name string, stems []string) bool {
 	r := routeOf(rt.cat, idx, rt.refusal(), func(int64) qname.Repo { return qname.Repo{} }, *via, RouteRequest{Name: name})
 	if _, kept := r.keptOut[member.Name]; kept {
@@ -182,19 +188,19 @@ func keptFromMember(rt *Routing, idx *claimIndex, via *Repository, member Reposi
 			return true
 		}
 	}
-	// The exclude patterns of every nested virtual repository on the member's chain keep a name and its stems from the member as the
-	// member's own do (R-REPO-018, Q-REPO-588).
-	chain := via.virt.chainOf(member.Name)
+	// The exclude patterns of the virtual repository and of every nested one on the member's chain keep a name and its stems from the
+	// member, in the member's names (R-REPO-018, Q-REPO-588).
+	path := slices.Concat([]Repository{*via}, via.virt.chainOf(member.Name))
 	if info, ok := rt.cat.Lookup(member.Format); ok && info.PatternSubject == SubjectName {
-		for _, c := range chain {
-			if c.adm.excludes(name) || c.adm.hasStem(stems) {
+		canonical, other := member.Spellings(name)
+		for _, w := range path {
+			if w.adm.keepsWord(canonical) || other != "" && w.adm.keepsWord(other) {
 				return true
 			}
 		}
 	}
 	// The pin rules of the virtual repository and of every nested one on the member's chain: a rule that lists neither the next
 	// repository on the chain nor the member keeps its stems from the member.
-	path := slices.Concat([]Repository{*via}, chain)
 	for i, w := range path {
 		if w.virt == nil {
 			continue
@@ -236,6 +242,11 @@ func (a *Admission) excludes(s string) bool {
 		}
 	}
 	return false
+}
+
+// keepsWord reports whether an exclude pattern matches the name or has it as its stem.
+func (a *Admission) keepsWord(name string) bool {
+	return a.excludes(name) || a.hasStem(stemCandidates(name))
 }
 
 // hasStem reports whether an exclude pattern is a prefix pattern whose literal is one of the
