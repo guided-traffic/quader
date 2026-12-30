@@ -22990,10 +22990,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-202 questions on [spec/formats/oci.md](spec/formats/oci.md).
+203 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 202 questions</summary>
+<summary>Q-OCI: 203 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23199,6 +23199,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-29060](spec/formats/oci.md#q-oci-29060--a-rule-of-a-virtual-repository-is-read-in-the-names-of-the-member-it-decides) | A rule of a virtual repository is read in the names of the member it decides | Decided by the development agent on 2026-12-28 | (a) Per member, in the member's names | [ADR-327](#adr-327--a-package-name-may-have-two-spellings-in-a-remote-and-every-rule-matches-both) |
 | [Q-OCI-37920](spec/formats/oci.md#q-oci-37920--a-claim-or-a-pin-rule-on-either-name-of-an-official-image-decides-both-for-a-docker-hub-member) | A claim or a pin rule on either name of an official image decides both for a Docker Hub member | Decided by the development agent on 2026-12-30 | (b). | — |
 | [Q-OCI-47190](spec/formats/oci.md#q-oci-47190--a-manifest-that-embeds-a-blobs-content-is-refused-by-its-tag-to-who-may-not-read-the-blob) | A manifest that embeds a blob's content is refused by its tag to who may not read the blob | Decided by the development agent on 2026-12-30 | (a). | — |
+| [Q-OCI-47280](spec/formats/oci.md#q-oci-47280--a-page-of-tags-links-to-a-next-page-only-if-the-caller-finds-a-tag-there) | A page of tags links to a next page only if the caller finds a tag there | Decided by the development agent on 2026-12-30 (SRF-OCITAGSLINK-1) | (a) A full page goes on until it finds one more tag the caller may read, and links only then; what it walks past counts against the budgets of today | — |
 
 </details>
 

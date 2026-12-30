@@ -3764,13 +3764,14 @@ the lists of CRAN and RubyGems and the indexes of a remote and a virtual Conda r
 a Conda repository, a virtual one's index is meant only where it is kept for a read set; made for one request it states no time and has
 the `ETag` of its bytes. So does a CRAN list. A remote Conda repository's shard index made for one request keeps its upstream's
 `created_at`, and its `Last-Modified` and validator move with the upstream's document. A remote Ansible repository's lists have a validator
-made from the upstream's documents. A page of OCI's tags list that is exactly filled has a `Link` to a next page, and a validator over it,
-whenever the repository holds a further tag, shown or not. RPM's `repomd.xml` on an endpoint with rules is made from its bytes, which state
-the published tree's revision, the one its signature is dated by (Q-RPM-93). Live for every such document. A consumer can tell that something in the
-package or the repository changed, though not what, and downloads the list once more. The name of a hidden package or version is in none of
-them, and the `ETag` cannot be computed outside the installation where a read set is part of it (Q-ARCH-88660). NuGet's documents on an
-endpoint with rules, Helm's index and a local Conda repository's follow what they show, dates included. What makes it real: release timing
-that is itself confidential.
+made from the upstream's documents. A page of OCI's tags list has a `Link` without a tag behind it only where more than 10,000 tags the
+caller may not read follow it, or where the pages one request may ask of an upstream hold none. The time such a page takes still
+grows with the tags it reads past, within the same bounds. RPM's `repomd.xml` on an endpoint with rules is made from its bytes,
+which state the published tree's revision, the one its signature is dated by (Q-RPM-93). Live for every such document. A consumer
+can tell that something in the package or the repository changed, though not what, and downloads the list once more. The name of a
+hidden package or version is in none of them, and the `ETag` cannot be computed outside the installation where a read set is part of
+it (Q-ARCH-88660). NuGet's documents on an endpoint with rules, Helm's index and a local Conda repository's follow what they show,
+dates included. What makes it real: release timing that is itself confidential.
 
 ### H-61 · Exposure follows the members of an addressed virtual repository
 

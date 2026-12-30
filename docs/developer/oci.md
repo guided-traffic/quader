@@ -498,10 +498,10 @@ read handlers of the local class hand a request addressed to a remote repository
 - **Revalidation.** `RevalidationRequest` clones the engine's `GET` into a `HEAD` (same URL and `Accept`) for a tag; `Unchanged` compares
   `Docker-Content-Digest` with the stored digest (and the type, when the `HEAD` names one). The tags list is revalidated by the engine's conditional `GET`.
 - **The tags list.** `remoteTagsList` fills the page from a `tagSource`: the stored document's window after `last` (byte order, deduplicated, tags outside the
-  grammar dropped), decided in chunks with the listing-form check until `n` readable tags are found (the `Link` names the last tag listed, never a hidden one;
+  grammar dropped), decided in chunks with the listing-form check until `n` readable tags and one more are found (the `Link` names the last tag listed, never a hidden one;
   the scan budget is the local class's), and, when the stored list was cut, the upstream's pages after the last tag taken (`pass`, `n` 1,000, passed through as
-  queries). The upstream's `Link` does not reach the format, so the `Link` is Quader's: set whenever the stored list was cut or a pass-through page was used,
-  and a page that is empty ends the list. When the upstream cannot be asked (`unreachable`: offline, the circuit open, a caller who may not fill) the stored
+  queries). The upstream's `Link` does not reach the format, so the `Link` is Quader's: set only if that further
+  tag was found or a budget ended first (Q-OCI-47280); a page that is empty ends the list. When the upstream cannot be asked (`unreachable`: offline, the circuit open, a caller who may not fill) the stored
   window answers; referrers answer 404 (Q-OCI-128).
 - **The upstream test** requests `/v2/` at the root of the host (Q-REPO-281); a `401` with a Bearer challenge is reachable, and the token service's answer is
   what the stage Credential judges (`catalog.Facts.ProbeChallengeReachable`, Q-REPO-280, R-REPO-064), unless `authMode` is `bearer`: the credential is

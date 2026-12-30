@@ -468,7 +468,8 @@ type tagSource struct {
 
 // page fills a page of at most n readable tags, in chunks, with one listing-form check per chunk (no audit event per entry,
 // R-AUTHZ-016), and returns it with the tag a following page starts after: the last tag listed, never a tag the caller may not read.
-// next is empty when nothing follows. It stops at the scan budget of the local class, so a long run of hidden tags is not walked.
+// next is empty when no further tag the caller may read follows: a full page goes on until it finds one (Q-OCI-47280). It stops at the scan
+// budget of the local class, so a long run of hidden tags is not walked.
 func (s *tagSource) page(ctx context.Context, n int) (tags []string, next string, err error) {
 	tags = []string{}
 	scanned := 0
@@ -488,6 +489,9 @@ func (s *tagSource) page(ctx context.Context, n int) (tags []string, next string
 			}
 			s.passes++
 			more, ok, err := s.pass(ctx)
+			if err != nil && len(tags) == n {
+				return tags, tags[n-1], nil //nolint:nilerr // the page is whole; the next request tells of the upstream's failure
+			}
 			if err != nil {
 				return nil, "", err
 			}
@@ -496,7 +500,7 @@ func (s *tagSource) page(ctx context.Context, n int) (tags []string, next string
 			}
 			s.chunk = more
 		}
-		take := s.chunk[:min(len(s.chunk), max(n-len(tags), 64), MaxPage)]
+		take := s.chunk[:min(len(s.chunk), tagChunk(n-len(tags)))]
 		allowed, err := readableMask(ctx, s.rq, s.client, take)
 		if err != nil {
 			return nil, "", err
@@ -507,14 +511,10 @@ func (s *tagSource) page(ctx context.Context, n int) (tags []string, next string
 			if !allowed[i] {
 				continue
 			}
-			tags = append(tags, t)
 			if len(tags) == n {
-				s.chunk = s.chunk[i+1:]
-				if len(s.chunk) > 0 || s.cut {
-					next = t
-				}
-				return tags, next, nil
+				return tags, tags[n-1], nil
 			}
+			tags = append(tags, t)
 		}
 		s.chunk = s.chunk[len(take):]
 		if scanned >= tagsScanBudget {

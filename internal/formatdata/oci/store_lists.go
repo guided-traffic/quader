@@ -45,7 +45,7 @@ func (s *Store) Tags(ctx context.Context, repoID int64, name, after string, limi
 	}
 	err := s.read(ctx, nil, func(qs *q.Queries) error {
 		paths, err := qs.OCITagPage(ctx, q.OCITagPageParams{
-			RepoID: repoID, Parent: dir, AfterPath: afterPath, MaxRows: int32(limit + 1), //nolint:gosec // limit is bounded by the caller (1,000)
+			RepoID: repoID, Parent: dir, AfterPath: afterPath, MaxRows: int32(limit + 1), //nolint:gosec // limit is bounded by the caller (1,001)
 		})
 		if err != nil {
 			return err

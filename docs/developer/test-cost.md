@@ -10612,3 +10612,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `apkremote` | two steps in the subtest of the change of the keys: the package refused, then fetched once | under 0.1 s | the stub's tree | none measurable |
 
 No client and no end-to-end case; no format but Alpine reads such rows.
+
+## 603. What the Link of a page of tags adds (SRF-OCITAGSLINK-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/oci` | `TestR_OCI_015_ALinkIsSetOnlyIfAReadableTagFollows` | 0.2 s, most of it 10,500 tag names in memory | tag names alone | none measurable |
+| Unit, `internal/formats/oci` | `TestR_OCI_024_ALinkIsSetOnlyIfAReadableTagFollows`, eight cases | under 0.01 s | lists of at most six tags | none measurable |
+
+No integration case, no client and no end-to-end case.

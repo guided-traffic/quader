@@ -30,6 +30,7 @@ func upstreamTags(all []string, q formats.Query) *formats.QueryResult {
 
 type pagingFixture struct {
 	*fixture
+	remote *formattest.MemRemote
 	passed []formats.Query
 }
 
@@ -59,7 +60,7 @@ func newPaging(t *testing.T, hidden ...string) *pagingFixture {
 		},
 	})
 	tw.host = h
-	pf.fixture = &fixture{t: t, f: New(), h: h, twin: tw}
+	pf.fixture, pf.remote = &fixture{t: t, f: New(), h: h, twin: tw}, m
 	return pf
 }
 
@@ -249,5 +250,43 @@ func TestR_OCI_024_ReferrersOfAnUpstreamThatFailedAre404(t *testing.T) {
 			pf := &pagingFixture{fixture: &fixture{t: t, f: New(), h: h, twin: tw}}
 			pf.wantStatus(pf.get("app/referrers/"+sha([]byte("x"))), http.StatusNotFound, "NAME_UNKNOWN")
 		})
+	}
+}
+
+// TestR_OCI_024_ALinkIsSetOnlyIfAReadableTagFollows: a full page of a remote has a Link when a further tag the caller may read follows, in the
+// stored list or in what the upstream still has of a cut one; the upstream is asked only for a cut list. Where it cannot say, a full page
+// is answered all the same: with a Link when the request failed, without one when the upstream cannot be asked. Unit tier, milliseconds.
+func TestR_OCI_024_ALinkIsSetOnlyIfAReadableTagFollows(t *testing.T) {
+	for _, c := range []struct {
+		path, hidden, tags, next string
+		asked                    int
+	}{
+		{"whole/tags/list?n=2", "c,d", "a,b", "", 0},
+		{"whole/tags/list?n=2", "c", "a,b", "b", 0},
+		{"cut/tags/list?n=2", "c,d,e,f", "a,b", "", 2},
+		{"cut/tags/list?n=2", "c,d,e", "a,b", "b", 1},
+		{"cut/tags/list?n=3", "", "a,b,c", "c", 1},
+		{"cut/tags/list?n=2", "", "a,b", "b", 0},
+	} {
+		pf := newPaging(t, strings.Split(c.hidden, ",")...)
+		tags, link := pf.list(c.path)
+		if strings.Join(tags, ",") != c.tags || lastOf(link) != c.next || (c.next == "") != (link == "") || len(pf.passed) != c.asked {
+			t.Errorf("%s without %q: tags %v link %q, %d upstream pages; want %s, next %q, %d", c.path, c.hidden, tags, link, len(pf.passed), c.tags, c.next, c.asked)
+		}
+	}
+	for name, c := range map[string]struct {
+		err  error
+		next string
+	}{
+		"a failed request": {errs.E(errs.UpstreamTimeout, errs.CodeUpstreamTimeout, "The upstream did not answer in time."), "c"},
+		"offline":          {formats.ErrOffline, ""},
+	} {
+		pf := newPaging(t)
+		pf.remote.Queries = func(context.Context, *formats.Request, formats.Query) (*formats.QueryResult, error) {
+			return nil, c.err
+		}
+		if tags, link := pf.list("cut/tags/list?n=3"); strings.Join(tags, ",") != "a,b,c" || lastOf(link) != c.next {
+			t.Errorf("%s: tags %v link %q, want the full page and next %q", name, tags, link, c.next)
+		}
 	}
 }

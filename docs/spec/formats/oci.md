@@ -721,6 +721,8 @@ Priority: **P1** · Covers: PKG-DOCKER-022, PKG-OCI-006
 - `GET …/<name>/tags/list?n=<int>&last=<tag>` answers `{"name": "<p>/<r>/<name>", "tags": [...]}` in lexical (byte) order;
   `n` caps the page at 1,000 and defaults to 1,000; `last` starts after that tag. When more tags follow, the answer carries
   `Link: </v2/<p>/<r>/<name>/tags/list?n=<n>&last=<last tag>>; rel="next"`. `n=0` answers an empty list.
+- A `Link` is set only if a further tag the caller may read follows, or if none was found within the 10,000 tags one request reads
+  ([Q-OCI-47280](#q-oci-47280--a-page-of-tags-links-to-a-next-page-only-if-the-caller-finds-a-tag-there)).
 - A name the repository holds no tag of, but some manifest of, answers an empty list; a name it holds nothing of answers 404
   `NAME_UNKNOWN`.
 - Only tags the caller may read are listed (R-OCI-006).
@@ -729,7 +731,8 @@ Priority: **P1** · Covers: PKG-DOCKER-022, PKG-OCI-006
 
 Acceptance criteria:
 
-- With the tags `a`, `b`, `c`, `n=2` answers `a`, `b` and a `Link` to `last=b`; following it answers `c` without `Link`.
+- With the tags `a`, `b`, `c`, `n=2` answers `a`, `b` and a `Link` to `last=b`; following it answers `c` without `Link`. For a caller who may
+  not read `c` the first answer has no `Link` (`TestR_OCI_015_ALinkIsSetOnlyIfAReadableTagFollows`, unit).
 - The conformance suite's content-discovery category passes (R-OCI-035).
 
 ### R-OCI-016 · Referrers API
@@ -1087,7 +1090,9 @@ Priority: **P1** · Covers: PKG-DOCKER-022, PKG-OCI-009
   chunks, as the local class does (Q-OCI-76): a tag the caller may not read is in no page and its name in no `Link`, and the `Link` names the last
   tag listed. When the upstream cut its answer and the window reaches the end of the stored tags, the page is continued with the upstream's own
   pages after the last tag taken, at most eight for one request of a client (Q-OCI-150), passed through as volatile queries (R-ARCH-013, `n` 1,000, kept for the metadata period); the upstream's `Link`
-  does not reach the format, so Quader's `Link` is set whenever the stored list was cut or a pass-through page was used, and a page that is empty
+  does not reach the format, so Quader's `Link` is set only if a further tag the caller may read follows, or if none was found within the eight
+  upstream pages or the 10,000 tags one request reads, or the upstream failed while a full page asked it for one
+  ([Q-OCI-47280](#q-oci-47280--a-page-of-tags-links-to-a-next-page-only-if-the-caller-finds-a-tag-there)). An empty page of the upstream
   ends the list. Offline, with the circuit open, or for a caller who may not fill the repository, the stored window answers and no
   pass-through is sent ([Q-OCI-128](#q-oci-128--a-remote-that-cannot-ask-its-upstream-answers-with-what-it-stores)).
 - Referrers of a remote are passed through to the upstream's referrers API as a volatile query, cached for the metadata period, limited to
@@ -1103,7 +1108,8 @@ Priority: **P1** · Covers: PKG-DOCKER-022, PKG-OCI-009
 Acceptance criteria:
 
 - `curl …/docker-hub/library/alpine/tags/list?n=5` answers the stub's first five tags and a `Link` to Quader's address; the
-  stub records one request for the document within the period.
+  stub records one request for the document within the period. A full page links only to a page with a tag of the caller's
+  (`TestR_OCI_024_ALinkIsSetOnlyIfAReadableTagFollows`, unit).
 - Against a stub without the referrers API, `GET …/referrers/<d>` answers 404; against one with it, the stub's index.
 
 ### R-OCI-025 · Remote repository: Docker Hub
@@ -7090,6 +7096,31 @@ Code: `IsImage` of [signatures_gate.go](../../../internal/formats/oci/signatures
 [manifest/cacheconfig.go](../../../internal/formats/oci/manifest/cacheconfig.go), `describeCacheConfig` of
 [describe.go](../../../internal/formatdata/oci/describe.go), migration
 [00367](../../../internal/meta/postgres/migrations/00367_oci_cache_config_unread.sql).
+
+### Q-OCI-47280 · A page of tags links to a next page only if the caller finds a tag there
+
+Status: **Decided by the development agent** on 2026-12-30 (SRF-OCITAGSLINK-1) — selected from the options below; it stands until the owner
+objects. **Built.** R-OCI-015, R-OCI-024. Completes Q-OCI-76 and Q-OCI-150.
+
+Context: a page that was full had a `Link`, and a validator over it, whenever the image had a further tag, also one the caller may not read.
+A virtual repository's list and the referrers link only to an entry the caller finds.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A full page goes on until it finds one more tag the caller may read, and links only then; what it walks past counts against the budgets of today (chosen) | The answer depends on what the caller may read alone; a client follows no `Link` to an empty page | A full page before many hidden tags reads them, within the budget; a full page at the end of a cut list asks the upstream for the next page, which the client's next request then finds cached |
+| (b) Leave it | One chunk less to read | The answer changes with tags the caller may not read, and a client asks for an empty page |
+| (c) A `Link` on every full page | One statement a page | Every list whose length is a multiple of `n` ends with an empty page, for every caller |
+
+**Choice:** (a).
+
+**Rationale:** where a budget ends first the list may go on, so the `Link` stays and names the last tag listed. The store is asked
+for one tag more than the page has room for, so a caller who reads every tag costs one statement a page; once the page is full it is
+asked for a thousand tags at a time. A remote asks its upstream only while its list is cut: if that request fails, the full page is
+answered with a `Link` and the next request tells of the failure; if the upstream cannot be asked, the list ends at the stored
+window (Q-OCI-128).
+
+**Applied:** `visibleTags` of [handlers_tags.go](../../../internal/formats/oci/handlers_tags.go), `tagSource.page` of
+[remote_handlers.go](../../../internal/formats/oci/remote_handlers.go).
 
 ## What this does not cover
 

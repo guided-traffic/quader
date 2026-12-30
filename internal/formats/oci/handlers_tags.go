@@ -143,15 +143,25 @@ func (f *Format) handleTagsList(ctx context.Context, rq *formats.Request, w http
 // tagsScanBudget bounds the tags one request reads past without listing them (the ones the caller may not read).
 const tagsScanBudget = 10 * MaxPage
 
+// tagChunk is how many tags a list decides at once: what the page has room for and one more, at least 64. A full page looks for that one
+// further tag alone and takes MaxPage at a time.
+func tagChunk(room int) int {
+	if room == 0 {
+		return MaxPage
+	}
+	return max(room+1, 64)
+}
+
 // visibleTags reads the tags of the name after the cursor in chunks, decides the chunk for the caller with one listing-form check (no audit
-// event per entry, R-AUTHZ-016) and keeps the readable ones until n are found. The cursor of the next page is the last tag **listed**, never
-// a tag the caller may not read: a hidden name must not reach the caller in a Link (Q-OCI-76). A page that reaches the end of its budget
-// without a single readable tag cannot go on without naming a hidden tag, and is refused instead.
+// event per entry, R-AUTHZ-016) and keeps the readable ones until n are found and one more: only that one, or the end of the budget, says
+// that a next page follows, so that the answer does not tell of a tag the caller may not read (Q-OCI-47280). The cursor of the next page is
+// the last tag **listed**, never a tag the caller may not read: a hidden name must not reach the caller in a Link (Q-OCI-76). A page that
+// reaches the end of its budget without a single readable tag cannot go on without naming a hidden tag, and is refused instead.
 func visibleTags(ctx context.Context, rq *formats.Request, st Store, repoID int64, name, last string, n int) (tags []string, next string, err error) {
 	tags = []string{}
 	cursor, scanned := last, 0
 	for {
-		page, err := st.Tags(ctx, repoID, name, cursor, min(MaxPage, max(n-len(tags), 64)))
+		page, err := st.Tags(ctx, repoID, name, cursor, tagChunk(n-len(tags)))
 		if err != nil {
 			return nil, "", err
 		}
@@ -171,14 +181,10 @@ func visibleTags(ctx context.Context, rq *formats.Request, st Store, repoID int6
 			if !allowed[i] {
 				continue
 			}
-			tags = append(tags, t)
 			if len(tags) == n {
-				// More follow when this chunk goes on or the store has a further page.
-				if i < len(page.Tags)-1 || page.Next != "" {
-					next = t
-				}
-				return tags, next, nil
+				return tags, tags[n-1], nil
 			}
+			tags = append(tags, t)
 		}
 		if page.Next == "" {
 			return tags, "", nil
