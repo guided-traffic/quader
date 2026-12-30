@@ -7837,7 +7837,7 @@ Priority: **P1** · Covers: RET-011, RET-012, RET-018
 - **One run per rule** (the unique index of the open runs; a second trigger answers `409 cleanup_run_active`). **At most
   `cleanup.max_concurrent_runs` run across the replicas**: every start of a waiting run happens in a transaction that first locks the
   one row of `cleanup_run_gate` and counts the running runs, from the transaction that queues a run, from a run's end and from the
-  dispatch; a run beyond the limit waits as `queued` ([Q-STOR-550](#q-stor-550--a-full-gate-leaves-a-run-queued-and-its-start-comes-from-a-runs-end-or-the-dispatch)).
+  dispatch. A transaction that takes both the gate and a run's row takes the gate first. A run beyond the limit waits as `queued` ([Q-STOR-550](#q-stor-550--a-full-gate-leaves-a-run-queued-and-its-start-comes-from-a-runs-end-or-the-dispatch)).
 - **The projects take turns** ([Q-STOR-869](#q-stor-869--the-projects-take-turns-at-the-cleanups-waiting-places-slots-and-dispatch)):
   one project's runs keep no other project's from starting. The instance-wide rules together count as one project.
 

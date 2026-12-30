@@ -140,7 +140,7 @@ func (e *turnsEnv) fill() cleanup.Run {
 
 // clear removes the runs and the rules a subtest left.
 func (e *turnsEnv) clear() {
-	e.st.Exec(`DELETE FROM cleanup_runs WHERE status IN ('queued', 'running')`)
+	e.st.Exec(`DELETE FROM cleanup_runs WHERE status IN ('queued', 'running', 'stopping')`)
 	e.st.Exec(`DELETE FROM cleanup_rules WHERE key ~ '^(a|b|c|d|all)-[0-9]$'`)
 }
 
@@ -229,6 +229,95 @@ func (e *env) projectTurns(t *testing.T) {
 		}
 		if running, queued := te.open("running"), te.open("queued"); running != "a-2" || queued != "a-3" {
 			t.Fatalf("running %q, waiting %q; want a-2 and a-3", running, queued)
+		}
+	})
+
+	// The order of the locks is what is asserted: a deadlock with a trigger, which waits for the run's row with the gate held, is retried
+	// by InTx and shows as time only.
+	t.Run("a run's end locks the gate before the run's row", func(t *testing.T) {
+		te := te.in(t)
+		defer te.clear()
+		te.settings.MaxConcurrentRuns, te.settings.QueueSize = 1, 2
+		a1 := te.preview(te.rule("qa", "a-1"), cleanup.StatusRunning)
+		release := testenv.HoldLocks(t, te.st.Database(), `SELECT 1 FROM quader.cleanup_run_gate WHERE id = 1 FOR UPDATE`)
+		ended := make(chan error, 1)
+		go func() {
+			ended <- te.svc.RunJob(t.Context(), &jobs.Run{Job: jobs.Job{Args: json.RawMessage(`{"run":"` + a1.ID + `"}`)}})
+		}()
+		for end := time.Now().Add(10 * time.Second); te.st.Number(`SELECT count(*) FROM pg_locks l JOIN pg_stat_activity a USING (pid)
+			WHERE NOT l.granted AND a.datname = current_database() AND a.query LIKE '%CleanupGateLock%'`) == 0; time.Sleep(10 * time.Millisecond) {
+			if time.Now().After(end) {
+				t.Fatal("the run's end never waited for the gate")
+			}
+		}
+		free := te.st.Number(`SELECT count(*) FROM (SELECT 1 FROM cleanup_runs WHERE id = $1::uuid FOR UPDATE SKIP LOCKED) r`, a1.ID)
+		release()
+		if err := <-ended; err != nil {
+			t.Fatal(err)
+		}
+		if free != 1 {
+			t.Fatal("the run's end holds the run's row while it waits for the gate")
+		}
+		if run, err := te.svc.GetRun(t.Context(), a1.ID); err != nil || run.Status != cleanup.StatusCompleted {
+			t.Fatalf("a-1 ended %q, %v; want completed", run.Status, err)
+		}
+	})
+
+	// The run that ends was queued after the one that waits, as the turns of the projects allow. Its end holds its row and wants that of the
+	// waiting run, which it starts; the disable-all wants both rows. Two sessions that wait for each other are what is asserted: InTx retries
+	// the one PostgreSQL ends, so nobody gets an error.
+	t.Run("a run's end and the disable-all take the runs' rows without waiting for each other", func(t *testing.T) {
+		te := te.in(t)
+		defer te.clear()
+		te.settings.MaxConcurrentRuns, te.settings.QueueSize = 1, 2
+		b1 := te.preview(te.rule("qb", "b-1"), cleanup.StatusRunning)
+		a1 := te.preview(te.rule("qa", "a-1"), cleanup.StatusQueued)
+		te.st.Exec(`UPDATE cleanup_runs SET queued_at = queued_at - interval '1 hour' WHERE id = $1::uuid`, a1.ID)
+		waiting := func(want int64) {
+			t.Helper()
+			for end := time.Now().Add(10 * time.Second); te.st.Number(`SELECT count(DISTINCT l.pid) FROM pg_locks l JOIN pg_stat_activity a USING (pid)
+				WHERE NOT l.granted AND a.datname = current_database()`) != want; time.Sleep(5 * time.Millisecond) {
+				if time.Now().After(end) {
+					t.Fatalf("no moment with %d sessions that wait for a lock", want)
+				}
+			}
+		}
+		gate := testenv.HoldLocks(t, te.st.Database(), `SELECT 1 FROM quader.cleanup_run_gate WHERE id = 1 FOR UPDATE`)
+		done := make(chan error, 2)
+		go func() {
+			done <- te.svc.RunJob(t.Context(), &jobs.Run{Job: jobs.Job{Args: json.RawMessage(`{"run":"` + b1.ID + `"}`)}})
+		}()
+		waiting(1) // the end of b-1, for the gate
+		row := testenv.HoldLocks(t, te.st.Database(), `SELECT 1 FROM quader.cleanup_runs WHERE id = $1::uuid FOR UPDATE`, b1.ID)
+		gate()
+		for te.st.Number(`SELECT count(*) FROM (SELECT 1 FROM cleanup_run_gate WHERE id = 1 FOR UPDATE SKIP LOCKED) g`) == 1 {
+			time.Sleep(time.Millisecond) // until the end of b-1 has the gate
+		}
+		waiting(1) // the end of b-1, for its row
+		go func() {
+			_, err := te.svc.DisableAll(t.Context(), cleanup.Caller{Actor: cleanup.SystemActor})
+			done <- err
+		}()
+		waiting(2)
+		row()
+		crossed := false
+		for ended := 0; ended < 2; {
+			select {
+			case err := <-done:
+				if err != nil {
+					t.Fatal(err)
+				}
+				ended++
+			case <-time.After(5 * time.Millisecond):
+				crossed = crossed || te.st.Number(`SELECT count(*) FROM pg_stat_activity a, unnest(pg_blocking_pids(a.pid)) b
+					WHERE a.datname = current_database() AND a.pid = ANY (pg_blocking_pids(b))`) > 0
+			}
+		}
+		if crossed {
+			t.Error("the run's end and the disable-all waited for each other")
+		}
+		if got := te.open("queued") + te.open("running"); got != "" {
+			t.Fatalf("%q still wait or run after the disable-all", got)
 		}
 	})
 

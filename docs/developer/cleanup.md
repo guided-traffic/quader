@@ -35,7 +35,10 @@ flowchart LR
 - **Every removal is evaluated twice**: on the page the run read, then again in the transaction that holds the package's row, with the
   format's protections read again after the lock. An execution of marks removes only marked units the rule still selects.
 - **Runs are rows, jobs only carry them.** A run gets its job only when a slot under `cleanup.max_concurrent_runs` is free; the start
-  happens under the lock of `cleanup_run_gate`, in the transaction that queues a run, at a run's end and in the dispatch.
+  happens under the lock of `cleanup_run_gate`, in the transaction that queues a run, at a run's end and in the dispatch. A
+  transaction that takes both the gate and a run's row takes the gate first: queueing a run of the same rule waits for that row with the
+  gate held, and a run's end starts others. A change of one run's row alone that takes nothing after it (`Stop`, the progress) needs no
+  gate; the disable-all takes the rows of many and locks it.
 - **The projects take turns** (Q-STOR-869) at the waiting places (`CleanupRunsWaiting`), at a free slot (`CleanupRunsQueued`) and in a
   dispatch (`CleanupRulesDue`, `CleanupRulesWithDueMarks`); the order is the statements', the instance-wide rules are one project more.
   Code that ends a run passes its ID to `startQueued`, so that the slot goes to another project first.

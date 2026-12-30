@@ -1265,10 +1265,14 @@ func (x *executor) filePage(ctx context.Context, repo repository.Repository, uni
 	}
 }
 
-// finish ends a run: its status and counters, cleanup.run.finished, and the start of the runs that wait for its slot.
+// finish ends a run: its status and counters, cleanup.run.finished, and the start of the runs that wait for its slot. The gate is locked
+// before the run's row: a trigger holds it while it waits for the row of its rule's open run.
 func (s *Service) finish(ctx context.Context, run Run, status, code, detail string, c Counters) error {
 	var ended Run
 	err := s.inTx(ctx, func(tx meta.Tx, qs *q.Queries) error {
+		if _, err := qs.CleanupGateLock(ctx); err != nil {
+			return err
+		}
 		if err := qs.CleanupRunProgress(ctx, q.CleanupRunProgressParams{
 			ID: run.ID, Evaluated: c.Evaluated, Selected: c.Selected, Marked: c.Marked,
 			Unmarked: c.Unmarked, Removed: c.Removed, Unmatched: c.Unmatched, Failed: c.Failed, Kept: c.Kept,

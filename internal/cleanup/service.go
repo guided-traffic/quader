@@ -456,13 +456,17 @@ type Disabled struct {
 
 // DisableAll disables every enabled rule, of every scope, and stops every open run the way POST …/stop stops one (R-STOR-041,
 // R-API-043): a queued run ends stopped at once, a running one before its next batch. The rules are disabled first, in the same
-// transaction, so a run a trigger queued while the rule was locked is read and stopped too, and no new run of a disabled rule follows.
+// transaction, so a run a trigger queued while the rule was locked is read and stopped too, and no new run of a disabled rule follows. The gate is
+// locked before the runs' rows, as every transaction that takes both does: a run's end holds its own row while it starts another.
 func (s *Service) DisableAll(ctx context.Context, c Caller) (Disabled, error) {
 	var d Disabled
 	err := s.inTx(ctx, func(tx meta.Tx, qs *q.Queries) error {
 		d = Disabled{}
 		var err error
 		if d.Rules, err = qs.CleanupRulesDisableAll(ctx, q.CleanupRulesDisableAllParams{Actor: c.PrincipalID, NowUs: s.o.Now().UnixMicro()}); err != nil {
+			return err
+		}
+		if _, err := qs.CleanupGateLock(ctx); err != nil {
 			return err
 		}
 		ids, err := qs.CleanupRunsOpen(ctx)

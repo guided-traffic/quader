@@ -9571,3 +9571,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `condaremote` | two subtests: a channel that answers `403` for the indexes it does not have, and a search of it once the stored index is past its period | 0.4 s | two packages of under a kilobyte | `integration` about 0.4 s |
 
 No client and no end-to-end case. With 25 formats the same: Alpine has no integration case, since the engine's part is shown once.
+
+## 514. What a contained panic in every job and the order of a cleanup run's locks add (SRF-PANIC-1, SRF-CLEANLOCK-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `cleanup` | two subtests of `TestR_STOR_040_DeleteRulesTimesAndTheGate`: a run's end waits for the held gate and holds no run's row meanwhile; a run's end and the disable-all do not wait for each other | 0.05 s and 0.08 s | three rules and three runs, rows only | `integration` under 0.2 s |
+
+No client and no end-to-end case. With 25 formats nothing grows: no format is named.
