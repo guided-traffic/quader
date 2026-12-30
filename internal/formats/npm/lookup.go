@@ -94,9 +94,8 @@ func LookupVersion(ctx context.Context, rq *formats.Request, pkg, version string
 // the virtual repository's plan for the version's tarball (its patterns, claims and pin rules, the members the caller may read), local
 // members before remote ones and each tier in member order, as the tarball's walk tries them (R-REPO-019 step 6).
 func lookupMembers(ctx context.Context, rq *formats.Request, n name.Name, version string) ([]lookupMember, *formats.VirtualPlan, error) {
-	tarball := TarballPath(n, version)
 	if rq.Repo.Class != formats.Virtual {
-		if !rq.Repo.Admits(tarball, false) {
+		if !rq.Repo.Admits(n.String(), false) { // npm's patterns match names (R-REPO-005)
 			return nil, nil, nil
 		}
 		away, err := searchguard.KeepsPackage(ctx, rq, rq.RepoRef(), n.String())
@@ -105,7 +104,7 @@ func lookupMembers(ctx context.Context, rq *formats.Request, n name.Name, versio
 		}
 		return []lookupMember{{ref: rq.RepoRef(), delivers: rulesViewOf(rq)}}, nil, nil
 	}
-	p := formats.Path{Path: tarball}
+	p := formats.Path{Path: TarballPath(n, version)}
 	plan, err := rq.Host.Resolver().Plan(ctx, rq, p, (&Format{}).Classify(p))
 	if err != nil || !plan.Admitted {
 		return nil, plan, err

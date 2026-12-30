@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"net/http"
+	"slices"
 	"testing"
 	"time"
 
@@ -37,11 +38,12 @@ func (s lookupScope) Shape(r qname.Repo) formats.ReadShape {
 
 func (s lookupScope) MayRead(r qname.Repo, _, _ string) bool { return !s.refuse[r] }
 
-// lookupResolver plans the members a test gives, keeps no name away, and reads by scope.
+// lookupResolver plans the members a test gives, keeps the names of away, and reads by scope.
 type lookupResolver struct {
 	formats.Resolver
 	plan  *formats.VirtualPlan
 	scope lookupScope
+	away  []string
 	asked []string
 }
 
@@ -54,8 +56,8 @@ func (r *lookupResolver) ReadScope(context.Context, *formats.Request, []qname.Re
 	return r.scope, nil
 }
 
-func (r *lookupResolver) KeepsAway(context.Context, *formats.Request, formats.RepoRef, string) (bool, error) {
-	return false, nil
+func (r *lookupResolver) KeepsAway(_ context.Context, _ *formats.Request, _ formats.RepoRef, name string) (bool, error) {
+	return slices.Contains(r.away, name), nil
 }
 
 // storedOf is the stored version of a tarball's bytes in a repository.
@@ -103,6 +105,33 @@ func TestR_NPM_039_TheLookupAnswersWhatTheRepositoryStores(t *testing.T) {
 	} {
 		if _, err := lookupOn(t, h, c.pkg, c.version); errs.KindOf(err) != errs.NotFound {
 			t.Errorf("%s: %v", c.name, err)
+		}
+	}
+}
+
+// TestR_NPM_039_TheRepositorysPatternsDecideTheLookupByThePackagesName: the include and exclude patterns of a repository match the names
+// of npm's packages (R-REPO-005), so a stored version is looked up where they admit the package, as its tarball is served. The resolver keeps
+// an excluded name away, as the repository's own does. Unit, no payload.
+func TestR_NPM_039_TheRepositorysPatternsDecideTheLookupByThePackagesName(t *testing.T) {
+	for _, pkg := range []string{"left-pad", "@acme/ui"} {
+		for _, c := range []struct {
+			name             string
+			include, exclude []string
+			found            bool
+		}{
+			{"no pattern", nil, nil, true},
+			{"an include of the package", []string{pkg}, nil, true},
+			{"an include of another one", []string{"react"}, nil, false},
+			{"an exclude of the package", nil, []string{pkg}, false},
+			{"an exclude of another one", nil, []string{"react"}, true},
+		} {
+			twin := npmtest.New()
+			h := formattest.NewHost(New(), formattest.HostOptions{RepoKey: "npm-local", RepoID: 7, Data: twin, Resolver: &lookupResolver{away: c.exclude}})
+			h.SetPatterns(t, c.include, c.exclude)
+			twin.SetStored(pkg, "1.2.0", storedOf(7, "tarball bytes", ""))
+			if _, err := lookupOn(t, h, pkg, "1.2.0"); (err == nil) != c.found || !c.found && errs.KindOf(err) != errs.NotFound {
+				t.Errorf("%s with %s: %v, want it found: %v", pkg, c.name, err, c.found)
+			}
 		}
 	}
 }

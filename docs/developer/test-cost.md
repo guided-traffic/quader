@@ -10017,3 +10017,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 
 No integration case, no client and no end-to-end case. With 25 formats nothing grows: an official image of Docker Hub is the only name
 with two spellings.
+
+## 551. What npm's lookup of a stored version under include and exclude patterns adds (SRF-NPMLOOKUPINCLUDE-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/npm` | a plain and a scoped package, each under no pattern and under an include and an exclude of it and of another one | under 0.01 s | none | none measurable |
+
+No integration case, no client and no end-to-end case. No other format has a lookup of its own.
