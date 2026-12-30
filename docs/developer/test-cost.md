@@ -10351,3 +10351,13 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `helmlocal` | `TestR_HELM_012_AnActOfSeveralChartsTakesTheirPackageRowsFirst`: a copy, a restore and a permanent removal held at one item's row, a copy with a refused version; a stack of its own | 4.5 s, 2.8 s of it the stack | fifteen charts of a few hundred bytes | `integration` about 4.5 s |
 
 No client and no end-to-end case. With 25 formats nothing grows: a further format with a lock pass adds one unit case.
+
+## 580. What the near screens of the render selection add (SRF-RENDERSELECT-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web, `node:test`, `render-selection.test.mjs` | nine cases: the order of the near screens, the marks that count, the turns, the room for every reason, the report and its file | 0.03 s together, the whole file 0.4 s | the fixture app in memory, a few kilobytes | none measurable |
+
+The gate renders no longer than before: the budget stays at 20 minutes. With 25 formats the same.

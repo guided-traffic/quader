@@ -9,10 +9,11 @@
 //   --base    the landing's base, default origin/main (the merge base of it and the head is taken)
 //   --head    the landing's tip, default the working tree with its untracked files (what the renders render)
 //   --tree    the checkout whose web/ sources are read, default this repository; a replay of an old range names a tree unpacked
-//             from its tip (`git archive -o tip.tar <tip> web/src web/e2e`, then tar -x)
+//             from its tip (`git archive -o tip.tar <tip> web/src web/e2e internal docs/manual tools`, then tar -x)
 //   --budget  the local minutes both languages' renders may take besides the docs shots, default 20; past it the selection is cut
 //   --out     writes grep-en.txt, grep-de.txt, grep-shots.txt (the docs shots alone, for a grep chosen by hand) and selection.txt
-//             there for the gate and renders.sh; the report goes to stdout as well
+//             there for the gate and renders.sh, and near-left.txt when the budget leaves near screens out, an ID a line; the report goes
+//             to stdout as well
 //   --json    the selection as JSON on stdout
 //
 // The unit is a declaration: a top-level function, class, variable or statement of a module, a template, a component's stylesheet. A
@@ -32,9 +33,16 @@
 //   - the apps' build (web/package.json but its scripts, its lock, angular.json, the apps' tsconfig, index.html, web/public, the
 //     Bastion's build-embed.mjs) and the render run (deploy/ui-dev, the renders' Playwright configuration) every screen.
 // Every docs shot whose screen a change reaches is checked, outside the budget: a stale shot fails CI's layout legs. Within the budget
-// every reached screen renders as every kind of user. Past it the screens whose entries in screens.ts changed come first, then the
-// reasons smallest first while they fit; each other one renders its cheapest screen, and the rest of the budget a spread of the cut
-// screens. Other Go code reaches no screen: a changed answer of the API shows in CI's legs after the push.
+// every reached screen renders as every kind of user. Past it, in this order while they fit:
+//   1. the screens whose entries in screens.ts changed;
+//   2. the near screens of each reason of web/src, one of each reason in turn: those whose walk names a mark (a custom element, a class
+//      or a test ID that at most three files carry) on a changed line, then of a changed declaration, then those whose ID holds two
+//      neighbouring words of the changed file's name. They were made to show what changed; a component that most pages carry reaches
+//      hundreds of screens beside them;
+//   3. the reasons, smallest first;
+//   4. the cheapest screen of each reason that has none, whose minutes the steps 2 and 3 leave free;
+//   5. a spread of the screens that were cut.
+// Other Go code reaches no screen: a changed answer of the API shows in CI's legs after the push.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, resolve } from 'node:path';
@@ -214,11 +222,14 @@ export function marksOf(text) {
   return marks;
 }
 
-/** The marks a walk's text names: custom elements, classes of its selectors, test IDs. */
-export function walkMarks(text) {
+/**
+ * The marks a walk's text names: custom elements, test IDs, and the classes of the selectors in its strings (outside them `.length` or
+ * `.fallback` is a member of an object, which a quoted word of the app may equal).
+ */
+export function walkMarks(text, strings) {
   const marks = new Set();
   for (const m of text.matchAll(/\b(quader-[\w-]+)/g)) marks.add(m[1]);
-  for (const m of text.matchAll(/(?:^|[\s>+~(,:*\]a-z'"`])\.([a-zA-Z][\w-]*)/g)) marks.add(`.${m[1]}`);
+  for (const s of strings) for (const m of s.matchAll(/(?:^|[\s>+~(,:*\])a-z])\.([a-zA-Z][\w-]*)/g)) marks.add(`.${m[1]}`);
   for (const m of text.matchAll(/data-testid="([^"]+)"|getByTestId\(\s*['"`]([^'"`]+)['"`]/g)) marks.add(`#${m[1] ?? m[2]}`);
   return marks;
 }
@@ -280,7 +291,9 @@ export function declGraph(tree, files) {
       const messages = new Set();
       let component = false;
       const selectors = [];
+      const strings = [];
       const visit = (n) => {
+        if (ts.isStringLiteralLike(n) || ts.isTemplateHead(n) || ts.isTemplateMiddleOrTemplateTail(n)) strings.push(n.text);
         // A type runs nothing; a class's `extends` does.
         if (ts.isTypeNode(n) && !(ts.isExpressionWithTypeArguments(n) && n.parent?.token === ts.SyntaxKind.ExtendsKeyword)) return;
         if (ts.isInterfaceDeclaration(n) || ts.isTypeAliasDeclaration(n)) return;
@@ -310,7 +323,7 @@ export function declGraph(tree, files) {
         ts.forEachChild(n, visit);
       };
       visit(node);
-      const marks = file.startsWith('web/e2e/') ? walkMarks(node.getText()) : marksOf(node.getText());
+      const marks = file.startsWith('web/e2e/') ? walkMarks(node.getText(), strings) : marksOf(node.getText());
       for (const s of selectors) if (/^quader-[\w-]+$/.test(s)) marks.add(s);
       return { uses, messages, marks, ...(component ? { component, selectors } : {}) };
     };
@@ -427,10 +440,16 @@ export function forward(decls, given, stop = () => false) {
   return out;
 }
 
+/** @type {WeakMap<Map<string, Decl>, Map<string, string[]>>} for each graph, the declarations that name each one directly */
+const namedBy = new WeakMap();
+
 /** The declarations that name any of the given ones, through others, the given ones included; `stop(key)` ones are not followed. */
 export function users(decls, given, stop = () => false) {
-  const reverse = new Map();
-  for (const d of decls.values()) for (const u of d.uses) (reverse.get(u) ?? reverse.set(u, []).get(u)).push(d.key);
+  let reverse = namedBy.get(decls);
+  if (!reverse) {
+    namedBy.set(decls, (reverse = new Map()));
+    for (const d of decls.values()) for (const u of d.uses) (reverse.get(u) ?? reverse.set(u, []).get(u)).push(d.key);
+  }
   const out = new Set(given);
   const stack = [...given];
   while (stack.length) {
@@ -1008,9 +1027,10 @@ export function screenMarks(decls, aligned) {
 /**
  * @typedef {{ id: string, path: string, kinds: readonly string[], de?: boolean | readonly string[], walk?: unknown }} Screen
  * @typedef {{ id: string, screen: string, kind: string, state: string, region: string }} Shot
- * @typedef {{ what: string, lang: 'both' | 'de', screens: Set<string> | 'all', shots: Set<string>, sample: boolean, first?: boolean }} Reason
+ * @typedef {{ what: string, lang: 'both' | 'de', screens: Set<string> | 'all', shots: Set<string>, sample: boolean, first?: boolean, near: string[] }} Reason
  * `sample`: the reason reaches the shell, where its walks name not every screen that shows it; it renders one screen at least.
  * `first`: the screens whose own entries changed, taken before every other reason when the budget is short.
+ * `near`: of its screens those made to show what changed, the nearest first.
  */
 
 /** The files outside web/ that make the documentation site's pages. */
@@ -1037,6 +1057,12 @@ function onlyScripts(c) {
 /** The docs shots whose region holds a part of the shell: the whole page, or `main` with the legal footer at its end. */
 const shellShot = (s) => s.region === 'body' || s.region === 'main';
 
+/** The neighbouring words of a file's name in pairs, as an ID holds them: `malware-mark.ts` gives `malware-mark`. */
+const wordPairs = (file) => {
+  const words = posix.basename(file).replace(/\.\w+$/, '').split(/[-._]+/).filter(Boolean);
+  return words.slice(1).map((w, i) => `${words[i]}-${w}`);
+};
+
 /**
  * The reasons a range selects screens for, one per changed file (and per file of changed German words): what changed, in which
  * language, and which screens (or every screen) and docs shots it reaches.
@@ -1059,6 +1085,39 @@ export function reasons({ tree, changes, screens, shots }) {
   /** The files whose declarations carry a mark. */
   const carrying = (m) => carriers.get(m) ?? carriers.set(m, new Set([...decls.values()].filter((d) => d.marks.has(m)).map((d) => d.file))).get(m);
   const globalStyles = new Set([...styles.get('main'), ...styles.get('bastion')]);
+  /** The marks that tell a component from others: at most DISTINCT files carry them. */
+  const telling = (marks) => [...marks].filter((m) => carrying(m).size <= DISTINCT);
+  /** The marks of a component: its class's (an inline template and the selector among them), its template's and its stylesheet's. */
+  const marksOfPart = (k) => [...decls.get(k).marks, ...[...decls.get(k).uses].filter((u) => u.endsWith('#file')).flatMap((u) => [...decls.get(u).marks])];
+  /**
+   * The near screens of a reason, of those it reaches, in groups: the walk names a telling mark on a changed line; the walk names one of a
+   * touched declaration; the ID holds two neighbouring words of the file's name; and where no touched declaration has a telling mark (a
+   * function, a table of words), the walk names one of the components that use them, the nearest ones. Within a group the screens that
+   * name the most marks come first, then by ID.
+   */
+  const nearOf = (ids, file, lineMarks, keys) => {
+    const own = keys.flatMap((k) => telling(decls.get(k).marks));
+    const around = own.length ? [] : [...users(decls, keys, component)].filter(component);
+    const words = wordPairs(file).map((w) => new RegExp(`(^|-)${w}`));
+    const naming = (marks) => {
+      const of = new Set(marks);
+      return (id) => [...(walks.get(id) ?? [])].filter((m) => of.has(m)).length;
+    };
+    const groups = [naming(telling(lineMarks)), naming(own), (id) => (words.some((w) => w.test(id)) ? 1 : 0), naming(telling(around.flatMap(marksOfPart)))];
+    const placed = [];
+    for (const id of ids) {
+      const counts = groups.map((count) => count(id));
+      const group = counts.findIndex((n) => n > 0);
+      if (group >= 0) placed.push({ id, group, n: counts[group] });
+    }
+    return placed.sort((a, b) => a.group - b.group || b.n - a.n || a.id.localeCompare(b.id)).map((x) => x.id);
+  };
+  /** The marks on the given lines of a text that hold code. */
+  const marksOn = (path, text, lines) => {
+    if (text === null) return [];
+    const [src, code] = [text.split('\n'), codeLines(path, text)];
+    return [...new Set(lines)].filter(code).flatMap((l) => [...marksOf(src[l - 1])]);
+  };
 
   /**
    * The screens and shots a set of declarations reaches: the screens whose page reaches one; for one of a shell, the screens whose
@@ -1078,7 +1137,7 @@ export function reasons({ tree, changes, screens, shots }) {
       // The shell's components that use what changed, the nearest ones: a component stands for the components it holds.
       const parts = [...users(decls, inShell, (k) => component(k) && !inShell.includes(k))].filter((k) => component(k) && reached.has(k));
       parts.forEach((k) => out.parts.add(k));
-      const marks = new Set(parts.flatMap((k) => [...decls.get(k).marks, ...[...decls.get(k).uses].filter((u) => u.endsWith('#file')).flatMap((u) => [...decls.get(u).marks])]).filter((m) => carrying(m).size <= DISTINCT));
+      const marks = new Set(telling(parts.flatMap(marksOfPart)));
       for (const s of onApp) if ([...(walks.get(s.id) ?? [])].some((m) => marks.has(m))) out.screens.add(s.id);
       for (const s of shots) if (shellShot(s) && appOfScreen.get(s.screen) === a) out.shots.add(s.id);
       out.sample = true;
@@ -1088,10 +1147,11 @@ export function reasons({ tree, changes, screens, shots }) {
 
   /** @type {Reason[]} */
   const out = [];
-  const push = (what, lang, r) => {
+  const germanScreens = new Set(screens.filter((s) => s.de).map((s) => s.id));
+  const push = (what, lang, r, near = () => []) => {
     const parts = r.parts ? [...r.parts].map((k) => k.slice(k.indexOf('#') + 1)) : [];
     const note = parts.length ? ` (in the shell: ${parts.slice(0, 3).join(', ')}${parts.length > 3 ? ', …' : ''})` : '';
-    if (r.screens === 'all' || r.screens.size || r.shots.size || r.sample) out.push({ what: `${what}${note}`, lang, screens: r.screens, shots: r.shots, sample: r.sample, first: r.first === true });
+    if (r.screens === 'all' || r.screens.size || r.shots.size || r.sample) out.push({ what: `${what}${note}`, lang, screens: r.screens, shots: r.shots, sample: r.sample, first: r.first === true, near: r.screens === 'all' ? [] : near(r.screens).filter((id) => lang !== 'de' || germanScreens.has(id)) });
   };
   const all = { screens: 'all', shots: new Set(), sample: false };
   /** The declaration of a file that holds a line, on the new side or (`old`) by its name on the old one. */
@@ -1127,13 +1187,15 @@ export function reasons({ tree, changes, screens, shots }) {
           sample: x.sample && y.sample,
           parts: new Set([...x.parts, ...y.parts]),
         }));
-        push(`${p}, the rule ${r.selector}`, 'both', both);
+        push(`${p}, the rule ${r.selector}`, 'both', both, (ids) => nearOf(ids, p, r.marks, []));
       }
     } else if (p.startsWith('web/src/') && [...decls.values()].some((d) => d.file === p)) {
       const keys = [...touchedDecls(decls, c)];
       keys.forEach((k) => touchedApp.add(k));
       const after = c.after();
-      push(p, 'both', withRoutes(reach(keys), p, after === null ? [] : c.added.filter(codeLines(p, after))));
+      push(p, 'both', withRoutes(reach(keys), p, after === null ? [] : c.added.filter(codeLines(p, after))), (ids) =>
+        nearOf(ids, p, [...marksOn(p, after, c.added), ...marksOn(p, c.before(), c.removed)], keys.filter((k) => !routeTables.has(k))),
+      );
     } else if (BUILD.some((r) => r.test(p)) && !(p === 'web/package.json' && onlyScripts(c))) {
       push(`${p}, the build of the apps`, 'both', all);
     } else if (RUN.some((r) => r.test(p))) {
@@ -1171,7 +1233,7 @@ export function reasons({ tree, changes, screens, shots }) {
     }
     for (const [file, { ids, keys, lines }] of perFile) {
       const what = `${lang === 'de' ? 'German' : 'English'} words of ${ids.length === 1 ? `the message ${ids[0]}` : `${ids.length} messages (${ids.slice(0, 2).join(', ')}, …)`} in ${file}`;
-      push(what, lang, keys.size ? withRoutes(reach([...keys]), file, lines) : all);
+      push(what, lang, keys.size ? withRoutes(reach([...keys]), file, lines) : all, (ids) => nearOf(ids, file, marksOn(file, tree.read(file), lines), [...keys].filter((k) => !routeTables.has(k))));
     }
   }
 
@@ -1225,9 +1287,11 @@ export function pairsOf(screen, lang) {
 /**
  * The selection: the pairs of screen and kind of user each language renders and the docs shots the English pass checks, with a line
  * per reason. Every docs shot of a reached screen renders as its kind of user, outside the budget: a stale shot turns the push red,
- * whose run costs more than the shot's seconds. Within the budget every reached screen renders as each of its kinds. Past it the
- * reasons are taken while they fit, the screens whose own entries changed first and then the smallest; each other one renders its
- * cheapest screen unless one of its screens renders already. A reason of the shell renders one screen at least.
+ * whose run costs more than the shot's seconds. Within the budget every reached screen renders as each of its kinds. Past it, each step
+ * while it fits: the reasons of the screens whose own entries changed, whole; the near screens, one of each reason in turn, as every
+ * kind of user and in both languages; the other reasons, whole, the smallest first; the cheapest screen of every reason none of whose
+ * screens renders yet (a reason of the shell renders one at least), which the two steps before it leave room for and which renders
+ * even without; a spread of the screens that were cut.
  */
 export function select({ reasons: rs, screens, shots, budgetMinutes = 20, cost = COST }) {
   const byId = new Map(screens.map((s) => [s.id, s]));
@@ -1242,54 +1306,72 @@ export function select({ reasons: rs, screens, shots, budgetMinutes = 20, cost =
     const passes = (sel.en.size ? 1 : 0) + (sel.de.size ? 1 : 0);
     return (pairs * cost.secondsPerPair + passes * cost.secondsPerPass) / 60;
   };
-  const pairs = (r) => ({ en: r.lang === 'de' ? [] : ids(r).flatMap((id) => pairsOf(byId.get(id), 'en')), de: ids(r).flatMap((id) => pairsOf(byId.get(id), 'de')) });
+  /** The pairs of screens in the languages of a reason: both, or German for German words. */
+  const pairs = (r, of) => ({ en: r.lang === 'de' ? [] : of.flatMap((id) => pairsOf(byId.get(id), 'en')), de: of.flatMap((id) => pairsOf(byId.get(id), 'de')) });
+  const plus = (sel, p) => ({ en: new Set([...sel.en, ...p.en]), de: new Set([...sel.de, ...p.de]) });
+  const rendered = (sel) => ({ en: new Set([...sel.en].map(screenOf)), de: new Set([...sel.de].map(screenOf)) });
   /** Whether a screen renders in the language of a reason: in English for one of both languages, in German for one of German words. */
-  const renders = (sel, id, r) => [...(r.lang === 'de' ? sel.de : sel.en)].some((x) => x.startsWith(`${id} as `));
+  const renders = (done, id, r) => (r.lang === 'de' ? done.de : done.en).has(id);
+  /** Whether a screen renders as all a reason asks for: every kind of user, in both languages or in German. */
+  const whole = (sel, id, r) => {
+    const p = pairs(r, [id]);
+    return p.en.every((x) => sel.en.has(x)) && p.de.every((x) => sel.de.has(x));
+  };
   const shotsOf = (r) => chosen.filter((s) => r.shots.has(s.id) || (r.lang !== 'de' && (r.screens === 'all' || r.screens.has(s.screen)))).map((s) => s.id);
-  const sel = { en: new Set(shotPairs), de: new Set() };
-  const full = { en: new Set(sel.en), de: new Set() };
-  for (const r of rs) {
-    const p = pairs(r);
-    p.en.forEach((x) => full.en.add(x));
-    p.de.forEach((x) => full.de.add(x));
-  }
+  /** @type {{ en: Set<string>, de: Set<string> }} */
+  let sel = { en: new Set(shotPairs), de: new Set() };
+  const full = rs.reduce((x, r) => plus(x, pairs(r, ids(r))), sel);
   const fits = minutes(full) <= budgetMinutes;
   const order = rs
-    .map((r, i) => ({ r, i, n: pairs(r).en.length + pairs(r).de.length }))
-    .sort((a, b) => Number(b.r.first === true) - Number(a.r.first === true) || a.n - b.n || a.i - b.i);
-  for (const { r } of order) {
-    const p = pairs(r);
-    const trial = { en: new Set([...sel.en, ...p.en]), de: new Set([...sel.de, ...p.de]) };
-    if (fits || minutes(trial) <= budgetMinutes) {
-      sel.en = trial.en;
-      sel.de = trial.de;
+    .map((r, i) => ({ r, i, n: pairs(r, ids(r)).en.length + pairs(r, ids(r)).de.length }))
+    .sort((a, b) => a.n - b.n || a.i - b.i)
+    .map(({ r }) => r);
+  // The one screen a reason renders at least, and the screens any of which stands for it. A reason of the shell whose walks name none of
+  // its parts takes a screen of its docs shots, or any.
+  const least = order.map((r) => {
+    const of = ids(r).length ? ids(r) : r.sample ? shotsOf(r).map((id) => shots.find((s) => s.id === id).screen) : [];
+    return { r, of, cheapest: cheapestOf(of.length || !r.sample ? of : screens.map((s) => s.id), byId, r) };
+  });
+  /** A selection with the one screen of every reason none of whose screens it renders. */
+  const withLeast = (from) => {
+    const next = { en: new Set(from.en), de: new Set(from.de) };
+    const done = rendered(from);
+    for (const { r, of, cheapest } of least) {
+      if (!cheapest || of.some((id) => renders(done, id, r))) continue;
+      const [lang, pair] = cheapest;
+      next[lang].add(pair);
+      done[lang].add(screenOf(pair));
     }
-    // Past the budget, a reason none of whose screens renders yet, or one of the shell whose walks name none of its parts and none of
-    // whose shots renders: its cheapest screen, as one kind of user.
-    const candidates = ids(r).length ? ids(r) : r.sample ? [...new Set([...shotsOf(r).map((id) => shots.find((s) => s.id === id).screen), ...screens.map((s) => s.id)])] : [];
-    if (candidates.length && !candidates.slice(0, ids(r).length || shotsOf(r).length).some((id) => renders(sel, id, r))) addCheapest(sel, candidates, byId, r);
-  }
-  // What the budget leaves is filled with the other screens of the reasons that were cut, a screen of each in turn, spread over each
-  // reason's screens in the order of their IDs (which groups them by area and format): a representative set, not the first ones.
-  if (!fits) {
-    const queues = order
-      .map(({ r }) => ({ r, todo: spread(ids(r).filter((id) => !renders(sel, id, r)).sort()) }))
-      .filter((q) => q.todo.length);
-    while (queues.length) {
-      for (let i = 0; i < queues.length; i++) {
-        const { r, todo } = queues[i];
-        const id = todo.shift();
-        const s = byId.get(id);
-        const trial = { en: new Set([...sel.en, ...(r.lang === 'de' ? [] : pairsOf(s, 'en'))]), de: new Set([...sel.de, ...pairsOf(s, 'de')]) };
-        if (!renders(sel, id, r) && minutes(trial) <= budgetMinutes) {
-          sel.en = trial.en;
-          sel.de = trial.de;
+    return next;
+  };
+  if (fits) sel = withLeast(full);
+  else {
+    /** Takes screens of a reason whole when they fit, with room for `beside` what else has to render. */
+    const take = (r, of, beside = withLeast) => {
+      const trial = plus(sel, pairs(r, of));
+      const ok = minutes(beside(trial)) <= budgetMinutes;
+      if (ok) sel = trial;
+      return ok;
+    };
+    /** Takes one screen of each queue in turn; one that does not fit ends its queue: the next would cost as much, as often as not. */
+    const inTurn = (queues, done) => {
+      for (let open = queues.filter((q) => q.todo.length); open.length; open = open.filter((q) => q.todo.length)) {
+        for (const q of open) {
+          while (q.todo.length && done(q.todo[0], q.r)) q.todo.shift();
+          if (q.todo.length && !take(q.r, [q.todo.shift()])) q.todo = [];
         }
-        // A screen that does not fit ends its reason's turn: the next of it would cost as much or more, as often as not.
-        if (todo.length === 0 || minutes(trial) > budgetMinutes) queues.splice(i--, 1);
       }
-    }
+    };
+    for (const r of order) if (r.first) take(r, ids(r), (x) => x);
+    inTurn(order.map((r) => ({ r, todo: [...r.near] })), (id, r) => whole(sel, id, r));
+    for (const r of order) take(r, ids(r));
+    sel = withLeast(sel);
+    // What the budget leaves is filled with the other screens of the reasons that were cut, spread over each reason's screens in the
+    // order of their IDs (which groups them by area and format): a representative set, not the first ones.
+    const done = rendered(sel);
+    inTurn(order.map((r) => ({ r, todo: spread(ids(r).filter((id) => !renders(done, id, r)).sort()) })), (id, r) => renders(rendered(sel), id, r));
   }
+  const done = rendered(sel);
   return {
     en: sel.en,
     de: sel.de,
@@ -1299,9 +1381,20 @@ export function select({ reasons: rs, screens, shots, budgetMinutes = 20, cost =
     minutes: minutes(sel),
     full: minutes(full),
     cut: !fits,
-    lines: rs.map((r) => ({ what: r.what, lang: r.lang, screens: ids(r).length, rendered: ids(r).filter((id) => renders(sel, id, r)).length, shots: shotsOf(r) })),
+    lines: rs.map((r) => ({
+      what: r.what,
+      lang: r.lang,
+      screens: ids(r).length,
+      rendered: ids(r).filter((id) => renders(done, id, r)).length,
+      near: r.near.length,
+      nearLeft: r.near.filter((id) => !whole(sel, id, r)),
+      shots: shotsOf(r),
+    })),
   };
 }
+
+/** The screen of a pair `<screen> as <kind>`. */
+const screenOf = (pair) => pair.slice(0, pair.indexOf(' as '));
 
 /** A list in an order that spreads it: its first element, its middle one, its quarters, its eighths and so on, each element once. */
 export function spread(list) {
@@ -1313,13 +1406,15 @@ export function spread(list) {
   return out;
 }
 
-/** Adds the cheapest of the screens: one without a walk, then the fewest kinds of user, as its first kind (in German for a German reason). */
-function addCheapest(sel, candidates, byId, r) {
+/**
+ * The cheapest of the screens, as the language and the pair to render: one without a walk, then the fewest kinds of user, as its first
+ * kind (in German for a German reason); null for none.
+ */
+function cheapestOf(candidates, byId, r) {
   const cost = (s) => (s.walk ? 100 : 0) + s.kinds.length;
   const s = candidates.map((id) => byId.get(id)).filter((x) => r.lang !== 'de' || pairsOf(x, 'de').length).sort((a, b) => cost(a) - cost(b) || a.id.localeCompare(b.id))[0];
-  if (!s) return;
-  if (r.lang === 'de') sel.de.add(pairsOf(s, 'de')[0]);
-  else sel.en.add(`${s.id} as ${s.kinds[0]}`);
+  if (!s) return null;
+  return r.lang === 'de' ? ['de', pairsOf(s, 'de')[0]] : ['en', `${s.id} as ${s.kinds[0]}`];
 }
 
 /** The Playwright grep of a set of pairs: the tests of render.spec.ts titled `<screen> as <kind>`, exactly; null for none. */
@@ -1387,6 +1482,24 @@ export async function loadScreens(treeRoot) {
 // ---------------------------------------------------------------------------------------------------------------------------------
 // The command.
 
+/** The near screens a selection leaves out, of every reason, sorted. */
+export const nearLeft = (sel) => [...new Set(sel.lines.flatMap((l) => l.nearLeft))].sort();
+
+/**
+ * The files of --out: the greps, the report, and near-left.txt with the near screens the budget left out, an ID a line; a selection that
+ * leaves none out has no such file, also where an earlier one wrote it.
+ */
+export function writeSelection(dir, sel, text) {
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'grep-en.txt'), grepOf(sel.en) ?? '');
+  writeFileSync(join(dir, 'grep-de.txt'), grepOf(sel.de) ?? '');
+  writeFileSync(join(dir, 'grep-shots.txt'), shotsGrepOf(sel.shots) ?? '');
+  writeFileSync(join(dir, 'selection.txt'), `${text}\n`);
+  const left = nearLeft(sel);
+  if (left.length) writeFileSync(join(dir, 'near-left.txt'), `${left.join('\n')}\n`);
+  else rmSync(join(dir, 'near-left.txt'), { force: true });
+}
+
 /** The report: what each language renders and what it costs within the budget, the docs shots' minutes outside it, a line per reason. */
 export function report(sel, { range, problems = [], outside = [] }) {
   const out = [
@@ -1397,7 +1510,8 @@ export function report(sel, { range, problems = [], outside = [] }) {
   for (const l of sel.lines) {
     const n = l.screens === l.rendered ? `${l.screens} screens` : `${l.screens} screens, ${l.rendered} rendered`;
     const shots = l.shots.length ? `; docs shots ${l.shots.slice(0, 5).join(', ')}${l.shots.length > 5 ? ` and ${l.shots.length - 5} more` : ''}` : '';
-    out.push(`  ${l.what}${l.lang === 'de' ? ' (German pass)' : ''}: ${n}${shots}`);
+    const left = l.nearLeft.length ? `${l.near - l.nearLeft.length} rendered; not rendered: ${l.nearLeft.slice(0, 8).join(', ')}${l.nearLeft.length > 8 ? `, and ${l.nearLeft.length - 8} more` : ''}` : 'all rendered';
+    out.push(`  ${l.what}${l.lang === 'de' ? ' (German pass)' : ''}: ${n}${l.near ? `; near: ${l.near}, ${left}` : ''}${shots}`);
   }
   if (outside.length) out.push(`  ${outside.length} other changed files reach no screen (Go code, scripts, specs, docs): ${outside.slice(0, 3).join(', ')}${outside.length > 3 ? ', …' : ''}`);
   for (const p of problems) out.push(`  note: ${p}`);
@@ -1425,13 +1539,7 @@ async function main(argv) {
     process.stdout.write(`${JSON.stringify({ range, en: [...sel.en].sort(), de: [...sel.de].sort(), shots: [...sel.shots].sort(), minutes: sel.minutes, shotMinutes: sel.shotMinutes, full: sel.full, cut: sel.cut, lines: sel.lines, problems }, null, 1)}\n`);
     return;
   }
-  if (args.out) {
-    mkdirSync(args.out, { recursive: true });
-    writeFileSync(join(args.out, 'grep-en.txt'), grepOf(sel.en) ?? '');
-    writeFileSync(join(args.out, 'grep-de.txt'), grepOf(sel.de) ?? '');
-    writeFileSync(join(args.out, 'grep-shots.txt'), shotsGrepOf(sel.shots) ?? '');
-    writeFileSync(join(args.out, 'selection.txt'), `${text}\n`);
-  }
+  if (args.out) writeSelection(args.out, sel, text);
   process.stdout.write(`${text}\n`);
 }
 

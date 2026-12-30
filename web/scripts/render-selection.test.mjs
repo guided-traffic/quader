@@ -2,8 +2,11 @@
 // tables, a shell, a shared component, a global stylesheet, a translation file and a render harness. Each test names a change and the
 // screens, the languages and the docs shots it must select, and none it must not.
 import assert from 'node:assert/strict';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
-import { change, codeLines, grepOf, memoryTree, parseDiff, reasons, report, select, shotsGrepOf } from './render-selection.mjs';
+import { change, codeLines, grepOf, memoryTree, parseDiff, reasons, report, select, shotsGrepOf, writeSelection } from './render-selection.mjs';
 
 const app = {
   'web/src/main.ts': "import { App } from './app/app';\nimport { appConfig } from './app/app.config';\nbootstrapApplication(App, appConfig);\n",
@@ -176,20 +179,37 @@ const base = {
   'web/src/locale/messages.de.xlf': xlf(german, true),
 };
 
-/** The reasons of a set of edits of the base tree: per file, a replacement of one exact text. */
-function derive(edits) {
-  const files = { ...base };
+/** The reasons of a set of edits of a tree, the base one if none is named: per file, a replacement of one exact text. */
+function derive(edits, on = { files: base, screens }) {
+  const files = { ...on.files };
   const changes = [];
   for (const [path, [from, to]] of Object.entries(edits)) {
-    const before = base[path] ?? null;
+    const before = on.files[path] ?? null;
     const after = to === null ? null : from === null ? to : before.replace(from, to);
     assert.ok(from === null || before.includes(from), `${path} holds ${from}`);
     if (after === null) delete files[path];
     else files[path] = after;
     changes.push(change(path, before, after));
   }
-  return reasons({ tree: memoryTree(files), changes, screens, shots });
+  return reasons({ tree: memoryTree(files), changes, screens: on.screens, shots });
 }
+
+/**
+ * The base tree with more screens, each an admin's: `walks` names each one's ID and the selector its walk names (none for a screen
+ * without a walk), and `more` files the tree gets besides. The screens stand on the user list, one marked `audit` on the audit log.
+ */
+function withScreens(walks, more = {}) {
+  const added = walks.map(({ id, walk, audit, de }) => ({ id, path: audit ? '/ui/admin/audit' : '/ui/admin/users', kinds: ['admin'], ...(de ? { de } : {}), ...(walk ? { walk } : {}) }));
+  const entry = (s) => `  { id: '${s.id}', path: '${s.path}', kinds: ['admin'],${s.de ? ' de: true,' : ''}${s.walk ? ` walk: async (page) => page.locator('${s.walk}').click()` : ''} },\n`;
+  const file = 'web/e2e/renders/screens.ts';
+  return { files: { ...base, ...more, [file]: base[file].replace('];\n', `${added.map(entry).join('')}];\n`) }, screens: [...screens, ...added] };
+}
+
+/** A budget of so many pairs of screen and kind of user, a pair a minute. */
+const pairsBudget = (n) => ({ budgetMinutes: n, cost: { secondsPerPair: 60, secondsPerPass: 0 } });
+
+/** The screens of a language's pairs besides the docs shots' own (users, login), sorted. */
+const beside = (pairs) => [...new Set([...pairs].map((x) => x.split(' as ')[0]))].filter((id) => !shots.some((s) => s.screen === id)).sort();
 
 /** The screens of every reason of a language (`both` or `de`), sorted; `all` when a reason reaches every screen. */
 function reached(r, lang = 'both') {
@@ -381,13 +401,126 @@ test('past the budget the screens whose own entries changed come before a smalle
 });
 
 test("past the budget what is left is filled with a spread of the cut reason's screens", () => {
-  const r = derive({ 'web/src/app/shared/value-list.ts': ['class="value-list"', 'class="value-list tight"'] });
+  // A guard has no mark and no component that uses it: none of its screens is near.
+  const r = derive({ 'web/src/app/core/guard.ts': ['=> true', '=> false'] });
+  assert.deepEqual(r.reasons[0].near, []);
   // The reason's five pairs besides the shot's (users as admin) do not fit in three minutes; two of its screens do, three pairs.
   const sel = select({ reasons: r.reasons, screens, shots, budgetMinutes: 3, cost: { secondsPerPair: 60, secondsPerPass: 0 } });
   assert.equal(sel.cut, true);
   assert.deepEqual([...sel.en].sort(), ['audit as admin', 'home as admin', 'users as admin']);
   assert.deepEqual([...sel.de], ['audit as admin']);
   assert.equal(sel.minutes, 3);
+});
+
+test('past the budget a screen whose walk names a changed shared component comes before the spread', () => {
+  const on = withScreens([...Array.from({ length: 12 }, (_, i) => ({ id: `list-${String(i).padStart(2, '0')}` })), { id: 'list-open', walk: '.value-list' }]);
+  const r = derive({ 'web/src/app/shared/value-list.ts': ['class="value-list"', 'class="value-list tight"'] }, on);
+  const one = select({ reasons: r.reasons, screens: on.screens, shots, ...pairsBudget(1) });
+  assert.deepEqual(beside(one.en), ['list-open']);
+  const two = select({ reasons: r.reasons, screens: on.screens, shots, ...pairsBudget(2) });
+  assert.deepEqual(beside(two.en), ['list-open', 'users-open']);
+  // Two walks name the component, by its class on the changed line and by its element.
+  assert.deepEqual(r.reasons[0].near, ['list-open', 'users-open']);
+});
+
+/** A component with two lines, on the user list. */
+const card = {
+  'web/src/app/shared/card.ts': [
+    "@Component({ selector: 'quader-card', template: `",
+    '  <p class="card-head">Head</p>',
+    '  <p class="card-foot">Foot</p>',
+    '` })',
+    'export class Card {}',
+    '',
+  ].join('\n'),
+  'web/src/app/features/users/user-list.ts': "import { Card } from '../../shared/card';\n@Component({ selector: 'quader-user-list', imports: [Card], templateUrl: './user-list.html' })\nexport class UserList {}\n",
+};
+
+test('a mark on a changed line comes before a mark elsewhere in the same declaration, then the words of the file\'s name', () => {
+  const on = withScreens([{ id: 'a-foot', walk: '.card-foot' }, { id: 'a-both', walk: '.card-foot, quader-card' }, { id: 'z-head', walk: '.card-head' }, { id: 'the-user-lists' }], card);
+  assert.deepEqual(derive({ 'web/src/app/shared/card.ts': ['Head</p>', 'Top</p>'] }, on).reasons[0].near, ['z-head', 'a-both', 'a-foot']);
+  assert.deepEqual(derive({ 'web/src/app/features/users/user-list.html': ['Users</h1>', 'All users</h1>'] }, on).reasons[0].near, ['users-open', 'the-user-lists']);
+});
+
+test('a mark that more than three files carry makes no screen near', () => {
+  const row = (n) => ({ [`web/src/app/shared/row${n}.ts`]: `@Component({ selector: 'quader-row${n}', template: '<p class="shared-row"></p>' })\nexport class Row${n} {}\n` });
+  const near = (files) => derive({ 'web/src/app/shared/card.ts': ['class="card-head"', 'class="card-head shared-row"'] }, withScreens([{ id: 'rows', walk: '.shared-row' }], { ...card, ...files })).reasons[0].near;
+  assert.deepEqual(near({ ...row(1), ...row(2) }), ['rows']);
+  assert.deepEqual(near({ ...row(1), ...row(2), ...row(3) }), []);
+});
+
+test('a changed function without marks takes those of the component that calls it, not those of the page above', () => {
+  const calls = {
+    'web/src/app/shared/total.ts': 'export const total = (n) => n + 1;\n',
+    'web/src/app/shared/value-list.ts': `import { total } from './total';\n${app['web/src/app/shared/value-list.ts'].replace("word('a')", 'total(1)')}`,
+  };
+  const on = withScreens([{ id: 'open-title', walk: '.users-title' }, { id: 'open-values', walk: '.value-list' }], calls);
+  const [r] = derive({ 'web/src/app/shared/total.ts': ['n + 1', 'n + 2'] }, on).reasons;
+  assert.ok(r.screens.has('open-title'));
+  assert.deepEqual(r.near, ['open-values', 'users-open']);
+});
+
+test("changed German words make the German screens near whose walks name a mark of the message's line", () => {
+  const list = 'web/src/app/shared/value-list.ts';
+  const file = 'web/src/locale/messages.de.xlf';
+  const on = withScreens([{ id: 'open-head', walk: '.fold', de: true }, { id: 'open-english', walk: '.fold' }], { [list]: app[list].replace("word('a')", "{ class: 'fold', text: $localize`:@@fold:Fold` }") });
+  const unit = '<unit id="fold"><note category="location">src/app/shared/value-list.ts:5</note><source>Fold</source><target>Falten</target></unit>';
+  on.files[file] = on.files[file].replace('</file>', `${unit}</file>`);
+  const [r] = derive({ [file]: ['Falten', 'Zuklappen'] }, on).reasons;
+  assert.equal(r.lang, 'de');
+  // Not the ones that render in English alone.
+  assert.deepEqual(r.near, ['open-head']);
+});
+
+test("a rule of the global stylesheet makes the screens near whose walks name its class", () => {
+  const on = withScreens([{ id: 'open-title', walk: '.users-title' }]);
+  assert.deepEqual(derive({ 'web/src/styles/main.scss': ['font-size: 2rem;', 'font-size: 3rem;'] }, on).reasons[0].near, ['open-title']);
+});
+
+test('two reasons share the budget for their near screens in turn, and a near screen brings its German pair', () => {
+  const on = withScreens([
+    { id: 'a1', walk: '.value-list', de: true },
+    { id: 'a2', walk: '.value-list' },
+    { id: 'b1', walk: '.users-title' },
+    { id: 'b2', walk: '.users-title' },
+  ]);
+  const r = derive({
+    'web/src/app/shared/value-list.ts': ['class="value-list"', 'class="value-list tight"'],
+    'web/src/app/features/users/user-list.html': ['class="users-title"', 'class="users-title wide"'],
+  }, on);
+  const sel = select({ reasons: r.reasons, screens: on.screens, shots, ...pairsBudget(3) });
+  assert.deepEqual(beside(sel.en), ['a1', 'b1']);
+  assert.deepEqual([...sel.de], ['a1 as admin']);
+});
+
+test('the near screens leave the budget what the one screen of every other reason takes', () => {
+  const on = withScreens([{ id: 'b1', walk: '.users-title' }, { id: 'b2', walk: '.users-title' }, { id: 'log-1', audit: true }]);
+  const r = derive({
+    'web/src/app/features/users/user-list.html': ['class="users-title"', 'class="users-title wide"'],
+    'web/src/app/features/audit/audit-log.ts': ['class="audit"', 'class="audit wide"'],
+  }, on);
+  const sel = select({ reasons: r.reasons, screens: on.screens, shots, ...pairsBudget(2) });
+  assert.deepEqual(beside(sel.en), ['b1', 'log-1']);
+  assert.equal(sel.minutes, 2);
+});
+
+test('the report names the near screens the budget left out, and near-left.txt holds them; no file when none is left', () => {
+  const on = withScreens(Array.from({ length: 12 }, (_, i) => ({ id: `open-${String(i).padStart(2, '0')}`, walk: '.value-list' })));
+  const r = derive({ 'web/src/app/shared/value-list.ts': ['class="value-list"', 'class="value-list tight"'] }, on);
+  const out = mkdtempSync(join(tmpdir(), 'render-selection-'));
+  try {
+    const cut = select({ reasons: r.reasons, screens: on.screens, shots, ...pairsBudget(3) });
+    assert.match(report(cut, { range: 'a..b' }), /: 16 screens, 4 rendered; near: 13, 3 rendered; not rendered: open-03, open-04, open-05, open-06, open-07, open-08, open-09, open-10, and 2 more; docs shots users-list$/m);
+    writeSelection(out, cut, 'the report');
+    assert.equal(readFileSync(join(out, 'near-left.txt'), 'utf8'), ['open-03', 'open-04', 'open-05', 'open-06', 'open-07', 'open-08', 'open-09', 'open-10', 'open-11', 'users-open', ''].join('\n'));
+    assert.equal(readFileSync(join(out, 'selection.txt'), 'utf8'), 'the report\n');
+    const whole = select({ reasons: r.reasons, screens: on.screens, shots, ...pairsBudget(60) });
+    assert.match(report(whole, { range: 'a..b' }), /: 16 screens; near: 13, all rendered; docs shots users-list$/m);
+    writeSelection(out, whole, 'the report');
+    assert.ok(!existsSync(join(out, 'near-left.txt')));
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
 });
 
 test('the docs shots render outside the budget, and the report gives their minutes a line of their own', () => {

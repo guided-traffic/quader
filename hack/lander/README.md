@@ -35,8 +35,9 @@ STOP=1 make lander-gate IT=...         # stop at the first failed check
 The renders are the screens the landing shows (the owner's rule of 2026-12-07: renders of the touched screens only, CI's layout legs
 check every screen after the push). Without `GREP` they follow from the change ([Which screens a landing
 renders](../../docs/developer/web-ui.md#which-screens-a-landing-renders)): every screen whose page, shell, stylesheet rule, words or
-render walk the change touches, within a budget of 20 minutes of rendering; past it each reason renders one screen at least and the
-rest of the budget a spread of the screens that were cut. Every docs shot of those screens renders besides, outside the budget, since a
+render walk the change touches, within a budget of 20 minutes of rendering; past it the screens made to show what changed come first,
+then each reason renders one screen at least and the rest of the budget a spread of the screens that were cut. `near-left.txt` beside
+`selection.txt` names those of the first kind the budget left out: render the ones that matter. Every docs shot of those screens renders besides, outside the budget, since a
 stale shot turns the push red; the gate prints their minutes on a line of their own. A `GREP` chosen by hand missed screens twice (CI
 runs 48408451589 and 48451818771); it is for a rerun of one screen, and its English pass still compares every docs shot the change
 reaches ([web-ui.md](../../docs/developer/web-ui.md#which-screens-a-landing-renders)).

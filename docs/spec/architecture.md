@@ -23376,6 +23376,36 @@ serve a stored file, as Maven's does for a snapshot's base-version name.
 Bastion's handover stay with routes of the kind `Download`: they are a way of delivery, and the file streams without them. The response class of
 the answer stays the route's. **Applied in the spec:** R-MAL-013, R-LIM-007, R-LIM-036, R-MVN-008.
 
+### Q-ARCH-140630 · Past the budget a landing renders the screens made to show what changed first
+
+Status: **Decided by the development agent on 2026-12-30** — it stands until the owner objects. Built: `nearOf` in `reasons`, `select`,
+`report` and `writeSelection` of [render-selection.mjs](../../web/scripts/render-selection.mjs). Tests:
+[render-selection.test.mjs](../../web/scripts/render-selection.test.mjs). Hard rule 11 of
+[rules.md](../projektplan/rules.md#2--hard-rules).
+
+Context: the lander's gate renders the screens a change reaches within 20 minutes. A shared component reaches most pages, so its landing is
+cut, and what the budget left was spread over the reached screens by ID. Three landings changed a component and did not render the
+screen written to show it; each time the selection had reached it:
+
+| Landing | Left out, found by hand | The whole reach | Near screens | Now |
+|---|---|---:|---:|---|
+| `107ccdd43..64564ea94` | `malware-marks-file` | 306 min | 28 | all 28 render |
+| `afd61f11b..dfe1f7633` | `repository-settings-deb-remote-index`, in German | 302 min | 112 | 61 render, this one first of its reason |
+| `02a1dd6a8..49aa1a6ec` | `package-oci-branch-commit-tags`, in German | 299 min | 577 | 59 render, this one first of its reason |
+
+| Option | For | Against |
+|---|---|---|
+| (a) First the screens whose walk names a mark of what changed, or whose ID holds the changed file's words, one of each reason in turn (chosen) | A walk that names a component was written to show it; known from the sources already; the same 20 minutes | A walk names the component, not always the state that changed; a landing of a dozen packages still leaves near screens out |
+| (b) A higher budget | No new rule | Every landing waits longer for the rare one that needs it; 300 minutes is out of reach either way |
+| (c) The author renders by hand what the change touched | Nothing to build | It rested on memory and missed screens |
+| (d) A list of a component's screens in the code | Exact | One more list to keep, wrong when nobody does |
+
+**Choice:** (a). A mark counts when at most three files carry it, the rule the shell's reach uses. The nearest come first: a mark on a changed
+line, a mark of a changed declaration, the words of the file's name, and last, where no changed declaration has a mark, the marks of the
+component that uses it: they show the user of the changed function, not the function. The near screens leave free what the one screen of
+every other reason takes, so the budget holds. The report names the near screens it leaves out and the gate does not fail for them: the author
+decides from a list.
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation

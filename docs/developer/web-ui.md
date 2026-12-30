@@ -932,7 +932,7 @@ the screen `failure-ci-claim-tester`), and a landing left the docs shots `remote
 ```shell
 node web/scripts/render-selection.mjs                       # the change from origin/main to the working tree: a line per reason
 node web/scripts/render-selection.mjs --base main~3 --json  # another base; the selection as JSON
-node web/scripts/render-selection.mjs --out .out/sel       # grep-en.txt, grep-de.txt and selection.txt, as the gate writes them
+node web/scripts/render-selection.mjs --out .out/sel       # grep-en.txt, grep-de.txt, selection.txt and near-left.txt, as the gate writes them
 ```
 
 The derivation is static: it parses the TypeScript of `web/src` and of the render harness, the route tables, the global stylesheets
@@ -974,18 +974,38 @@ the shots already.
 | `make docs-shots GREP=…` | — | none: the shots are taken |
 
 **The budget.** Within 20 minutes of local rendering besides the docs shots (`--budget`; the passes' starts count in it) every reached
-screen renders as every kind of user. Past it the screens whose own entries in `screens.ts` changed come first, then the reasons
-smallest first while they fit; every other reason renders its cheapest screen (one without a walk, as its first kind). What the budget
-leaves is filled with the other screens of the cut reasons, a screen of each in turn, spread over each one's screens in the order of
-their IDs (first, middle, quarters, …), which groups them by area and format: a representative set rather than the first ones. A file
-that most screens show (a table of the shell's problem messages, `value-list.ts`, `paged-resource.ts`, a seed's data) reaches 400 to
-700 screens and cuts its landing; each reason's line says how many of its screens render:
+screen renders as every kind of user. Past it the screens are taken in this order, each step while it fits
+([Q-ARCH-140630](../spec/architecture.md#q-arch-140630--past-the-budget-a-landing-renders-the-screens-made-to-show-what-changed-first)):
+
+| Step | Screens |
+|---|---|
+| 1 | those whose own entries in `screens.ts` changed |
+| 2 | the **near** screens of each reason, one of each reason in turn, as every kind of user and in both languages |
+| 3 | the other reasons whole, smallest first |
+| 4 | the cheapest screen (one without a walk, as its first kind) of each reason that has none yet; steps 2 and 3 leave its minutes free |
+| 5 | the other screens of the cut reasons, a screen of each in turn, spread over the order of their IDs (first, middle, quarters, …), which groups them by area and format |
+
+The near screens were made to show what changed: their walk names a mark (a custom element, a class or a test ID that at most three files
+carry) on a changed line, or else in a changed declaration; or their ID holds two neighbouring words of the changed file's name
+(`malware-mark.ts`, `malware-marks-file`). Where no changed declaration has such a mark (a function, a table of words), those come last
+whose walk names one of the component that uses it. A near screen shows the component, not always the state that changed.
+
+A file that most screens show (a table of the shell's problem messages, `value-list.ts`, `malware-mark.ts`, a seed's data) reaches 400 to
+1,200 screens and cuts its landing; each reason's line says how many of its screens render and names near ones that do not:
 
 ```text
-render selection of d36f741970 (d36f74197)..de8625c424: 115 pairs of screen and kind of user in English, 61 in German, about 20 min within the budget (cut from about 173 min)
+render selection of d36f741970 (d36f74197)..de8625c424: 116 pairs of screen and kind of user in English, 60 in German, about 20 min within the budget (cut from about 173 min)
   the docs shots: 60 checked as 59 pairs, about 7 min outside the budget
-  web/src/app/features/ci/claim-tester.ts: 4 screens
-  web/src/app/shared/value-list.ts: 597 screens, 80 rendered; docs shots remote-upstream-package, vulnerabilities-report, … and 47 more
+  web/src/app/features/ci/claim-tester.ts: 4 screens, 2 rendered; near: 2, all rendered
+  web/src/app/shared/signatures/anchor-table.ts: 10 screens, 2 rendered; near: 3, 1 rendered; not rendered: failure-signature-root, project-settings-anchors
+  web/src/app/shared/value-list.ts: 597 screens, 83 rendered; docs shots remote-upstream-package, vulnerabilities-report, … and 47 more
+```
+
+`near-left.txt` of the selection names the near screens the budget left out, an ID a line; the gate does not fail for them. A landing's
+author renders those that matter with `make ui-renders GREP=…`, or all of them:
+
+```shell
+make ui-renders GREP="$(sed 's/.*/ & as /' .out/lander/selection/near-left.txt | paste -sd'|' -)"
 ```
 
 `COST` of the script holds what a pair of screen and kind of user and a pass's start cost locally, measured on 2026-12-10 with an
@@ -997,10 +1017,11 @@ languages, 982 and 509 pairs of 704 screens, would take about 180 minutes.
 
 | Landing | Changed files | The widest reason reaches | Renders, pairs in English and German | Docs shots checked, minutes | Minutes in the budget, whole and cut | Derived in |
 |---|---|---|---|---|---|---|
-| `52d5c0b11..9334800105`, red run 48408451589 | 96 | 684 of 704 screens (`problem-messages-ci.ts`) | 131 and 45, with `failure-ci-claim-tester` in both | 60, 7 | 169, cut to 20 | 2.3 s |
-| `d36f74197..de8625c42`, red run 48451818771 | 185 | 704 (`signatures.ts` of the seed) | 115 and 61, with `explain`, `repository-npm-remote-downloads`, `cleanup-tab-npm` | 60, 7 | 173, cut to 20 | 4.9 s |
-| `80adbeac5` alone, a fix of the install command | 8 | 188 (`version-command.ts`, every version's page) | 55 and 67 | 5, 1 | 58, cut to 20 | 1.5 s |
-| `85c51c9ff` alone, a registry's cache | 37 | 687 (`problem-messages.ts`) | 137 and 39 | 60, 7 | 170, cut to 20 | 2.0 s |
+| `52d5c0b11..9334800105`, red run 48408451589 | 96 | 684 of 704 screens (`problem-messages-ci.ts`) | 132 and 44, with `failure-ci-claim-tester` in both | 60, 7 | 169, cut to 20 | 2.3 s |
+| `d36f74197..de8625c42`, red run 48451818771 | 185 | 704 (`signatures.ts` of the seed) | 116 and 60, with `explain`, `repository-npm-remote-downloads`, `cleanup-tab-npm` | 60, 7 | 173, cut to 20 | 4.9 s |
+| `80adbeac5` alone, a fix of the install command | 8 | 188 (`version-command.ts`, every version's page) | 70 and 52 | 5, 1 | 58, cut to 20 | 1.5 s |
+| `85c51c9ff` alone, a registry's cache | 37 | 687 (`problem-messages.ts`) | 138 and 38 | 60, 7 | 170, cut to 20 | 2.0 s |
+| `107ccdd43..64564ea94`, whose screen `malware-marks-file` an earlier selection left out | 251 | 1,237 of 1,237 (the seed's `malware.ts`); 889 (`malware-mark.ts`) | 173 and 47, all 28 near screens (54 pairs) among them, `malware-marks-file` in both | 106, 12 | 306, cut to 20 | 2.8 s |
 
 The two red pushes replayed: the first selects `failure-ci-claim-tester` through `claim-tester.ts` and through the harness's
 `ci-derived.ts`; the second checks the docs shots `remote-downloads`, `explain-access` and `cleanup-tab`, through `value-list.ts` and
@@ -1014,7 +1035,7 @@ show an error (about 690), and is cut. A docs shot that depends on the time of d
 in the day, has one (a date); no selection finds that, a mask of `ariaOf` in [docs-shots.ts](../../web/e2e/renders/docs-shots.ts) does.
 
 Held by [render-selection.test.mjs](../../web/scripts/render-selection.test.mjs) (`make web-test`, about 0.4 s, an app of a few
-kilobytes in memory): the reach of each kind of change above, the budget's cut, the grep and the diff's lines.
+kilobytes in memory): the reach of each kind of change above, the near screens, the budget's order and cut, the greps and the diff's lines.
 
 ### Dialog states
 
