@@ -74,7 +74,7 @@ What a remote's folders and a repository's patterns mean.
   (SRF-VIRTEXCLUDETERM-1).
 - **A claim on one name of an official image:** holds for the Docker Hub member under both names, by one lookup for every reader
   (SRF-SPELLEDCLAIM-1).
-- **A Conda lookup that meets a refused folder** goes on with the next (SRF-CONDALOOKUP-1).
+- **A Conda lookup that meets a refused folder** goes on with the next (SRF-INDEXFORMREFUSED-1).
 - **A merged Alpine index that grows too large** is not foreseen at the upload: a sum there would make one repository depend on
   its neighbours and tell how full they are. The plain index and every package stay served.
 - **The names of Composer's filter lists and of a virtual VS Code repository's own extensions:** an accepted limit; they name no
