@@ -720,7 +720,8 @@ export interface DocPages {
     | 'a-backup-no-trusted-key-signed'
     | 'encrypt-the-database-files'
     | 'restore-it-all-the-same'
-    | 'sign-the-backups';
+    | 'sign-the-backups'
+    | 'what-the-restore-knows-of-the-backup';
   'operate/runbook':
     | 'a-signing-key-believed-taken'
     | 'alerts'

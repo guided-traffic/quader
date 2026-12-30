@@ -161,7 +161,8 @@ SELECT EXISTS (SELECT 1 FROM backup_run WHERE hold = 'pinned' AND lease_expires_
 SELECT count(*)::bigint FROM revocation_outbox;
 
 -- name: OldestRevocationOutbox :many
-SELECT at FROM revocation_outbox ORDER BY id LIMIT 1;
+-- By the time first: the record of a completed backup has a random id, which says nothing of when it was written (R-BAK-014).
+SELECT at FROM revocation_outbox ORDER BY at, id LIMIT 1;
 
 -- name: ClaimRevocationOutbox :many
 -- The shipper takes rows in id order after a position (R-HA-054), each with the connections that hold its object already

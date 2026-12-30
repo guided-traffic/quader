@@ -120,7 +120,8 @@ type AdoptReport struct {
 // Journal is the revocation journal of the source as the restore needs it.
 type Journal interface {
 	// Check reads the entries a replay would apply with the credentials and the key ring of the restore, and returns the objects it
-	// would leave out (R-BAK-020 check 8). A *journal.KeysError says that the key ring cannot authenticate all of them.
-	Check(ctx context.Context, opts journal.ReplayOptions) ([]journal.Unreadable, error)
+	// would leave out and the records of completed backups (R-BAK-020 check 8). A *journal.KeysError says that the key ring cannot
+	// authenticate all of them.
+	Check(ctx context.Context, opts journal.ReplayOptions) (journal.CheckResult, error)
 	journal.Replayer
 }

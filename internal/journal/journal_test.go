@@ -208,6 +208,25 @@ func TestRegistry(t *testing.T) {
 		}()
 		Register(Handler{Domain: "other", Events: []string{"test.two"}, Apply: h.Apply})
 	})
+	t.Run("R-HA-054 a handler applies an entry or only records it, never neither and never both", func(t *testing.T) {
+		Register(Handler{Domain: "test", Events: []string{"test.record"}, Record: true})
+		if got, ok := HandlerFor("test.record"); !ok || !got.Record {
+			t.Errorf("HandlerFor(test.record) = %+v, %v", got, ok)
+		}
+		for name, bad := range map[string]Handler{
+			"neither": {Domain: "test", Events: []string{"test.neither"}},
+			"both":    {Domain: "test", Events: []string{"test.both"}, Record: true, Apply: h.Apply},
+		} {
+			func() {
+				defer func() {
+					if recover() == nil {
+						t.Errorf("%s: no panic", name)
+					}
+				}()
+				Register(bad)
+			}()
+		}
+	})
 }
 
 func TestSummary(t *testing.T) {

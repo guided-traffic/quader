@@ -265,13 +265,14 @@ func (b *fakeBlobs) ClaimMarker(_ context.Context, installation, connection, inc
 type fakeJournal struct {
 	reach   error
 	leftOut []journal.Unreadable
+	records []journal.Object
 	checked journal.ReplayOptions
 	replay  int
 }
 
-func (j *fakeJournal) Check(_ context.Context, opts journal.ReplayOptions) ([]journal.Unreadable, error) {
+func (j *fakeJournal) Check(_ context.Context, opts journal.ReplayOptions) (journal.CheckResult, error) {
 	j.checked = opts
-	return j.leftOut, j.reach
+	return journal.CheckResult{LeftOut: j.leftOut, Records: j.records}, j.reach
 }
 
 func (j *fakeJournal) Replay(context.Context, journal.ReplayOptions) (*journal.Summary, error) {
@@ -423,6 +424,7 @@ func (e *env) restorer() *Restorer {
 	cfg.Database.MigrationWait = time.Second
 	cfg.Copy.Concurrency = 3
 	cfg.Copy.ServerSide = "auto"
+	cfg.RevocationJournal.ReplayMargin = replayMargin
 	return New(Deps{
 		Session: e.sess, Target: e.mem, Layout: e.layout, Connections: e.connections(), Keys: e.ring, Config: cfg, Out: &e.out, Pod: "pod",
 		TargetBucket: "backups", Trusted: e.trusted,

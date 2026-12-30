@@ -43,8 +43,8 @@ type GrantChecker interface {
 	CheckGrants(ctx context.Context) error
 }
 
-// Events writes the audit events of the run into the source database (R-BAK-014). A failure is logged, never fatal: the
-// backup itself is the record.
+// Events writes the audit events of the run into the source database (R-BAK-014). A failure is logged, never fatal: the backup exists
+// without its event.
 type Events interface {
 	Record(ctx context.Context, ev audit.Event) error
 }
@@ -149,6 +149,9 @@ func New(d Deps) (*Pipeline, error) {
 	}
 	if d.Registry == nil {
 		d.Registry = tables.Default()
+	}
+	if d.Sleep == nil {
+		d.Sleep = backup.Sleep
 	}
 	if d.AbortTimeout <= 0 {
 		d.AbortTimeout = 8 * time.Second
@@ -261,14 +264,7 @@ func (r *runState) finish(ctx, hctx context.Context, err error) (*backup.Result,
 		r.res.Outcome = string(state)
 		r.res.DurationSeconds = int64(r.d.Now().Sub(r.started).Seconds())
 		raw, _ := marshal(r.res)
-		var ferr error
-		for attempt := 0; attempt < 3; attempt++ {
-			if ferr = r.d.Store.Finish(cctx, r.runID, state, raw, nil); ferr == nil || errors.Is(ferr, backup.ErrSuperseded) {
-				break
-			}
-			time.Sleep(time.Duration(attempt+1) * 500 * time.Millisecond)
-		}
-		if ferr != nil {
+		if ferr := r.attempts(cctx, func() error { return r.d.Store.Finish(cctx, r.runID, state, raw, nil) }); ferr != nil {
 			// The manifest exists: the backup is complete. The run row is what is wrong.
 			r.d.Log.Error("the backup is complete but its run record could not be finished", "backup", r.id, "err", ferr)
 			return nil, classify(fmt.Errorf("finish the run record: %w", ferr))
@@ -279,9 +275,12 @@ func (r *runState) finish(ctx, hctx context.Context, err error) (*backup.Result,
 		if state == backup.StateCompletedWithWarning {
 			outcome = audit.Warning
 		}
-		r.event(cctx, audit.Event{
+		r.completed(cctx, audit.Event{
 			Type: audit.EventBackupCompleted, Actor: actor(), Outcome: outcome,
-			Details: mustJSON(map[string]any{"backupId": string(r.id), "outcome": string(state), "databaseBytes": r.res.DatabaseBytes, "blobsCopied": r.res.BlobsCopied, "damaged": r.res.DamagedBlobs}),
+			Details: mustJSON(map[string]any{
+				"backupId": string(r.id), "outcome": string(state), "databaseBytes": r.res.DatabaseBytes, "blobsCopied": r.res.BlobsCopied,
+				"damaged": r.res.DamagedBlobs, "snapshotAt": r.snapInfo.At.UTC().Format(time.RFC3339Nano), "manifestSha256": r.manifestSHA256,
+			}),
 		})
 		r.d.Log.Info("backup run finished", "backup", r.id, "outcome", state, "copied", r.res.BlobsCopied, "damaged", r.res.DamagedBlobs)
 		return r.res, nil

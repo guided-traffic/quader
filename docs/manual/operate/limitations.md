@@ -53,7 +53,7 @@ This page lists what a user meets; the open gaps with their causes end each page
 | Bringing back an Alpine remote's directories changed since the backup. Only a mirror that would keep a directory taken off since is disabled | Compare them with the directories the remote should name when the replay's output and the restore's report warn of them; the repository's page does not |
 | Showing the last value of a setting tightened more than once since the backup: the `suspended` line names, under `setBy`, the ID of the entry that set it | Find the event of that ID in the `log: audit` stream: it leads to the day and the entry |
 | Verifying on a schedule, restoring one repository, restoring onto a prefix that holds objects, a target other than S3 | [Backup and restore](backup-and-restore.md#check-that-a-backup-restores) by hand |
-| Proving a backup authentic without a [signing key](protect-backups.md#sign-the-backups); noticing that somebody deleted the newest backups before a restore | Set the key; Object Lock, few writers, and compare with the runs |
+| Proving a backup authentic without a [signing key](protect-backups.md#sign-the-backups); stopping a restore when newer backups are missing: it warns | Set the key; Object Lock, few writers, and [read the restore's first lines](protect-backups.md#what-the-restore-knows-of-the-backup) |
 | Noticing an encrypted blob damaged before its first backup | `quader backup verify --deep --key-ring <dir>` |
 
 ### Trust anchors after a restore

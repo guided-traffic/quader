@@ -73,14 +73,14 @@ func TestR_BAK_015_TheBackupLoginWritesItsOwnAuditEventsAndNoOthers(t *testing.T
 			t.Fatalf("backup_record_event(%v) = %v, want 42501", bad, err)
 		}
 	}
-	if _, err := c.Exec(ctx, `SELECT quader.backup_record_event('system.backup.completed', 'success', 'pod-1', '', '{"backupId": "x"}')`); err != nil {
+	if _, err := c.Exec(ctx, `SELECT quader.backup_record_event('system.backup.completed', 'success', 'pod-1', '', $1)`, completed("7f3a", `, "further": "x"`)); err != nil {
 		t.Fatal(err)
 	}
 	if got := scalarText(in, `SELECT actor_type || '/' || actor_name || '/' || category || '/' || replica FROM quader.audit_event WHERE action = 'system.backup.completed'`); got != "system/backup/system/pod-1" {
 		t.Fatalf("event = %s", got)
 	}
 	// R-BAK-014: warning is the outcome of a run that completed with warnings, and of no other event of the lane (above).
-	if _, err := c.Exec(ctx, `SELECT quader.backup_record_event('system.backup.completed', 'warning', 'pod-2', '', '{"backupId": "y"}')`); err != nil {
+	if _, err := c.Exec(ctx, `SELECT quader.backup_record_event('system.backup.completed', 'warning', 'pod-2', '', $1)`, completed("7f3b", "")); err != nil {
 		t.Fatal(err)
 	}
 	if got := scalarText(in, `SELECT outcome FROM quader.audit_event WHERE action = 'system.backup.completed' AND replica = 'pod-2'`); got != "warning" {
@@ -90,6 +90,61 @@ func TestR_BAK_015_TheBackupLoginWritesItsOwnAuditEventsAndNoOthers(t *testing.T
 	// audit_event through the caller's.
 	if got := scalarText(in, `SELECT array_to_string(proconfig, ';') FROM pg_proc WHERE proname = 'backup_record_event'`); !strings.HasPrefix(got, "search_path=quader, pg_temp") {
 		t.Fatalf("proconfig = %q", got)
+	}
+	wantCompletionRecords(t, in, c, role)
+}
+
+// completed are the details of a completed backup with the given end of its ID; more adds members.
+func completed(end, more string) string {
+	return `{"backupId": "20261028T020000Z-` + end + `", "snapshotAt": "2026-10-28T02:00:01.5Z", "manifestSha256": "` + strings.Repeat("ab", 32) + `"` + more + `}`
+}
+
+// wantCompletionRecords: the two completed backups c recorded left one row each in revocation_outbox, with the id and the time of the
+// audit row and the three members the function takes, a further one of the details left out. A missing or malformed value is refused and
+// writes neither row, the other events of the lane write no outbox row, and the login has no INSERT on the table (R-BAK-014, R-BAK-015).
+func wantCompletionRecords(t *testing.T, in *install, c *pgx.Conn, role string) {
+	t.Helper()
+	ctx := context.Background()
+	const records = `SELECT count(*) FROM quader.revocation_outbox o JOIN quader.audit_event a ON a.id = o.id AND a.occurred_at = o.at AND a.action = o.event`
+	if got := in.number(records); got != 2 || in.number(`SELECT count(*) FROM quader.revocation_outbox`) != 2 {
+		t.Fatalf("%d outbox rows belong to an audit row, want both", got)
+	}
+	want := `{"backupId": "20261028T020000Z-7f3a", "snapshotAt": "2026-10-28T02:00:01.5Z", "manifestSha256": "` + strings.Repeat("ab", 32) + `"}`
+	if got := in.number(`SELECT count(*) FROM quader.revocation_outbox WHERE event = 'system.backup.completed' AND entry = '` + want + `'::jsonb`); got != 1 {
+		t.Fatalf("%d outbox rows hold exactly the three members", got)
+	}
+	id, at, sum := `"backupId": "20261028T020000Z-7f3a"`, `"snapshotAt": "2026-10-28T02:00:01Z"`, `"manifestSha256": "`+strings.Repeat("ab", 32)+`"`
+	for name, details := range map[string]string{
+		"nothing":                "{}",
+		"no object":              `["backupId"]`,
+		"no backup ID":           `{` + at + `, ` + sum + `}`,
+		"no time":                `{` + id + `, ` + sum + `}`,
+		"no digest":              `{` + id + `, ` + at + `}`,
+		"another backup ID":      `{"backupId": "x", ` + at + `, ` + sum + `}`,
+		"a time of another zone": `{` + id + `, "snapshotAt": "2026-10-28T02:00:01+02:00", ` + sum + `}`,
+		"a word for a time":      `{` + id + `, "snapshotAt": "now", ` + sum + `}`,
+		"a day that is none":     `{` + id + `, "snapshotAt": "2026-02-30T02:00:01Z", ` + sum + `}`,
+		"a digest in capitals":   `{` + id + `, ` + at + `, "manifestSha256": "` + strings.Repeat("AB", 32) + `"}`,
+		"a longer digest":        `{` + id + `, ` + at + `, "manifestSha256": "` + strings.Repeat("ab", 33) + `"}`,
+	} {
+		if _, err := c.Exec(ctx, `SELECT quader.backup_record_event('system.backup.completed', 'success', 'pod-3', '', $1)`, details); err == nil || !strings.Contains(err.Error(), "42501") {
+			t.Errorf("a completed backup with %s = %v, want 42501", name, err)
+		}
+	}
+	for action, outcome := range map[string]string{"system.backup.failed": "failure", "system.backup.deleted": "success", "system.backup.target_adopted": "success"} {
+		if _, err := c.Exec(ctx, `SELECT quader.backup_record_event($1, $2, 'pod-4', '', '{}')`, action, outcome); err != nil {
+			t.Errorf("%s: %v", action, err)
+		}
+	}
+	if got := in.number(`SELECT count(*) FROM quader.audit_event WHERE replica = 'pod-3'`); got != 0 {
+		t.Errorf("a refused call left %d audit rows", got)
+	}
+	if got := in.number(`SELECT count(*) FROM quader.revocation_outbox`); got != 2 {
+		t.Errorf("%d outbox rows after the refused calls and the other events, want 2", got)
+	}
+	if in.can(role, `SELECT has_table_privilege($1, 'quader.revocation_outbox', 'INSERT') OR has_table_privilege($1, 'quader.revocation_outbox', 'UPDATE')
+		OR has_table_privilege($1, 'quader.revocation_outbox', 'DELETE')`) {
+		t.Error("the backup role may write revocation_outbox")
 	}
 }
 

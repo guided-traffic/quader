@@ -325,6 +325,8 @@ type Authenticity struct {
 	KeyID string
 	// Detail says for SignatureInvalid what does not hold.
 	Detail string
+	// ManifestSHA256 is the SHA-256 of the manifest's bytes the judgement was made on, in lowercase hexadecimal digits.
+	ManifestSHA256 string
 }
 
 // Verified reports a manifest signed with a trusted key.
@@ -386,6 +388,7 @@ func (e *AuthenticityError) Error() string {
 // no manifest.sig.
 func OpenManifest(id ID, raw, sig []byte, trusted *TrustedKeys, req Requirement) (*Manifest, Authenticity, error) {
 	a := authenticate(id, raw, sig, trusted)
+	a.ManifestSHA256 = ManifestSHA256(raw)
 	if !a.Verified() && (req == RequireVerified || req == RequireVerifiedIfTrusting && !trusted.Empty()) {
 		return nil, a, &AuthenticityError{BackupID: id, Authenticity: a, Trusted: trusted.IDs()}
 	}
@@ -397,6 +400,12 @@ func OpenManifest(id ID, raw, sig []byte, trusted *TrustedKeys, req Requirement)
 		return nil, a, fmt.Errorf("the manifest of backup %s names backup %s", id, m.BackupID)
 	}
 	return m, a, nil
+}
+
+// ManifestSHA256 is the digest of a manifest's bytes as the revocation journal records it for a completed backup (R-BAK-014).
+func ManifestSHA256(raw []byte) string {
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:])
 }
 
 func authenticate(id ID, raw, sig []byte, trusted *TrustedKeys) Authenticity {

@@ -235,6 +235,32 @@ const (
 	LocationReused = "reused"
 )
 
+// The values of RestoreReport.BackupRecord.
+const (
+	// RecordSame: the journal records the backup with the manifest the target holds.
+	RecordSame = "same"
+	// RecordNone: the journal holds no record of the backup, or the manifest says that its source kept no journal.
+	RecordNone = "none"
+	// RecordDifferent: it records the backup with another manifest, which --accept-unauthenticated accepted.
+	RecordDifferent = "different"
+)
+
+// NewerBackups are the completed backups the journal records whose snapshot is later than the restored one.
+type NewerBackups struct {
+	Count int `json:"count"`
+	// Missing counts those of the newest 20 that the target does not hold.
+	Missing int `json:"missing"`
+	// Newest is absent when there is none.
+	Newest *NewestBackup `json:"newest,omitempty"`
+}
+
+// NewestBackup is the newest recorded backup and whether the target holds its manifest.
+type NewestBackup struct {
+	ID         format.ID `json:"id"`
+	SnapshotAt time.Time `json:"snapshotAt"`
+	InTarget   bool      `json:"inTarget"`
+}
+
 // RestoreReport is the summary a finished restore prints (R-BAK-021 step 9).
 type RestoreReport struct {
 	BackupID   format.ID `json:"backupId"`
@@ -255,6 +281,10 @@ type RestoreReport struct {
 	// JournalStores are the stores the manifest names for the journal, as it names them: set for a backup that is not verified, when the
 	// restore reads the journal. An empty endpoint is the configured one (R-BAK-035, Q-BAK-1971).
 	JournalStores []format.ConnectionRef `json:"journalStores,omitempty"`
+	// BackupRecord is what the source's revocation journal records of the backup, one of the Record values, and NewerBackups the newer
+	// completed backups it names; both are absent where the restore read no record (R-BAK-020 check 8).
+	BackupRecord string        `json:"backupRecord,omitempty"`
+	NewerBackups *NewerBackups `json:"newerBackups,omitempty"`
 	// Phases holds the duration of each restore phase in seconds, for the drill (R-BAK-029 scenario 9).
 	Phases map[string]float64 `json:"phasesSeconds,omitempty"`
 	// Checked is true for --check, which changed nothing.

@@ -10244,3 +10244,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `backup` | two repositories and one replay more in `TestR_REPO_061_ATightenedSettingClosesTheRepositoryAndARemovedKeyIsGoneAgain` | under 0.1 s, estimated from the 0.02 s of a replay [J] | rows without content | `integration (backup)` the same |
 
 No client and no end-to-end case. With 25 formats the same.
+
+## 571. What the record of a completed backup adds (SRF-BACKUPWITNESS-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/backup/restore` | `TestR_BAK_020_ARestoreComparesTheBackupWithItsRecord`, `TestR_BAK_020_ARestoreNamesTheNewerBackupsTheJournalRecords`, `TestR_BAK_014_TheRestoredEventNamesTheRecordAndTheNewerBackups` | 0.15 s | the package's backup of two blobs, at most 24 records | none measurable |
+| Unit, `internal/journal`, `internal/journal/replay`, `internal/backup/create` | a case of `TestRegistry`, `TestR_HA_054_ARecordIsPassedOverByTheReplayAndHandedToItsReader`, the event's digest in two existing tests, `TestR_BAK_014_TheCompletedEventIsTriedAsOftenAsTheRunRow` | 0.02 s | four entries | none measurable |
+| Integration, `backup` | the function's record in `TestR_BAK_015_TheBackupLoginWritesItsOwnAuditEventsAndNoOthers`; one `--check` more in `TestR_BAK_029_RevocationsSurviveTheRestore` | 0.06 s and 1.0 s | none of its own | `integration (backup)` about 1 s |
+
+No client and no end-to-end case. With 25 formats the same. A backup adds one object of about 460 bytes to the journal.

@@ -19529,10 +19529,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAK
 
-99 questions on [spec/backup-and-restore.md](spec/backup-and-restore.md).
+100 questions on [spec/backup-and-restore.md](spec/backup-and-restore.md).
 
 <details>
-<summary>Q-BAK: 99 questions</summary>
+<summary>Q-BAK: 100 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19635,6 +19635,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAK-1970](spec/backup-and-restore.md#q-bak-1970--with---json-standard-output-is-the-document-and-nothing-else) | With `--json`, standard output is the document and nothing else | Decided by the development agent on 2026-12-25 (package SRF-BAK-2) | (a) The document on standard output, the text on standard error | — |
 | [Q-BAK-1971](spec/backup-and-restore.md#q-bak-1971--an-unauthenticated-restore-names-the-stores-it-reads-the-journal-from) | An unauthenticated restore names the stores it reads the journal from | Decided by the development agent on 2026-12-25 (package SRF-BAK-2, finding SR-158) | (a) Name each store in the warning before it is asked, and in the report | — |
 | [Q-BAK-8520](spec/backup-and-restore.md#q-bak-8520--the-dev-object-store-has-one-login-per-role) | The dev object store has one login per role | Decided by the development agent on 2026-12-27 (package GAP-38) | (b) One login per principal of R-BAK-015, and one each for the archive, the restored installation, the Bastion and the Jobs that make and empty buckets | — |
+| [Q-BAK-17350](spec/backup-and-restore.md#q-bak-17350--a-completed-backup-is-recorded-in-the-revocation-journal-and-a-restore-refuses-a-manifest-that-differs-from-its-record) | A completed backup is recorded in the revocation journal, and a restore refuses a manifest that differs from its record | Decided by the development agent on 2026-12-30 (package SRF-BACKUPWITNESS-1) | (a), and refuse. | — |
 
 </details>
 

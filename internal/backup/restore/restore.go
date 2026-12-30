@@ -278,7 +278,7 @@ func (r *Restorer) run(ctx context.Context, opts backup.RestoreOptions) (*backup
 	r.progress()
 	rep := &backup.RestoreReport{
 		BackupID: opts.ID, SnapshotAt: m.SnapshotAt, Signature: auth.State, SignatureKeyID: auth.KeyID, Journal: "replayed", Phases: map[string]float64{},
-		ExistingBlobs: opts.ExistingBlobsMode(), Connections: r.reportConnections(st),
+		ExistingBlobs: opts.ExistingBlobsMode(), Connections: r.reportConnections(st), BackupRecord: st.record, NewerBackups: st.newer,
 	}
 	if !auth.Verified() && readsJournal(m, opts) {
 		rep.JournalStores = m.Source.Connections
@@ -751,6 +751,12 @@ func restoredDetails(st *state, opts backup.RestoreOptions, rep *backup.RestoreR
 	}
 	if !st.auth.Verified() {
 		d["acceptedUnauthenticated"] = true
+	}
+	if st.record != "" {
+		d["backupRecord"] = st.record
+	}
+	if st.newer != nil {
+		d["newerBackups"] = st.newer.Count
 	}
 	if rep.Blobs != nil {
 		d["blobs"] = rep.Blobs

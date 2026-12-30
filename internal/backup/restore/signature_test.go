@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/backup"
 	"github.com/guided-traffic/quader/internal/backup/format"
 	"github.com/guided-traffic/quader/internal/backup/listing/fixture"
+	"github.com/guided-traffic/quader/internal/journal"
 )
 
 // forgeItems is what whoever may write to the target does (SR-002): it replaces a table file and the manifest that records its digest,
@@ -100,6 +101,7 @@ func TestR_BAK_035_TheRestoreRecordsWhatItTookUnauthenticated(t *testing.T) {
 		t.Errorf("verified: %v", d)
 	}
 	// The flag changes nothing for a backup whose signature holds.
+	e.jrn.records = []journal.Object{e.own()}
 	rep, err := e.restorer().Restore(context.Background(), backup.RestoreOptions{ID: e.id, Check: true, AcceptUnauthenticated: true})
 	if err != nil || rep.Signature != format.SignatureVerified || strings.Contains(e.out.String(), "WARNING") {
 		t.Errorf("report %+v, %v, output %q", rep, err, e.out.String())
@@ -151,7 +153,9 @@ func TestR_BAK_035_AnUnauthenticatedRestoreNamesTheStoresItReadsTheJournalFrom(t
 	e = newEnv(t)
 	e.m.Source.Connections = stores
 	e.putManifest()
-	if rep, err = e.restorer().Restore(context.Background(), accept); err != nil || rep.JournalStores != nil || e.out.Len() != 0 {
+	e.jrn.records = []journal.Object{e.own()}
+	if rep, err = e.restorer().Restore(context.Background(), accept); err != nil || rep.JournalStores != nil ||
+		strings.Contains(e.out.String(), "WARNING") || strings.Contains(e.out.String(), "journal is read from") {
 		t.Errorf("a verified backup: %v, report %+v, output %q", err, rep, e.out.String())
 	}
 }

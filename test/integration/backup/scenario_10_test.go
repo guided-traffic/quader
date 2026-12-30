@@ -136,8 +136,8 @@ func TestR_BAK_029_RevocationsSurviveTheRestore(t *testing.T) {
 	if err := e.manager.DisableUser(ctx, caller, "bob", principal.DisableOptions{Reason: "admin", RevokeTokens: true}); err != nil {
 		t.Fatal(err)
 	}
-	if n, err := e.shipper.Ship(ctx); err != nil || n < 2 {
-		t.Fatalf("Ship = %d, %v; want at least the revocation and the disable", n, err)
+	if n, err := e.shipper.Ship(ctx); err != nil || n < 3 {
+		t.Fatalf("Ship = %d, %v; want at least the backup's record, the revocation and the disable", n, err)
 	}
 
 	src := in.sourceOf(t, r, res.BackupID)
@@ -145,6 +145,13 @@ func TestR_BAK_029_RevocationsSurviveTheRestore(t *testing.T) {
 		t.Fatalf("the manifest names the journal %v at %+v, want it at %q", src.m.Source.RevocationJournal, c, e.prefix)
 	}
 	dst := src.destination()
+
+	// R-BAK-020 check 8: the shipped record of the backup is the one of its manifest.
+	r0, _ := dst.restorer(restorerOptions{journalFn: realJournal(dst.cfg)})
+	if rep, err := r0.Restore(ctx, backup.RestoreOptions{ID: src.id, Check: true}); err != nil || rep.BackupRecord != backup.RecordSame ||
+		rep.NewerBackups == nil || rep.NewerBackups.Count != 0 || len(rep.JournalLeftOut) != 0 {
+		t.Fatalf("--check = %+v, %v; want the backup recorded with its manifest and no newer one", rep, err)
+	}
 
 	// kill during the replay: the first entry is applied, the pod ends
 	rctx, cancel := context.WithCancel(ctx)
@@ -190,6 +197,13 @@ func TestR_BAK_029_RevocationsSurviveTheRestore(t *testing.T) {
 	}
 	if st := s.Text(`SELECT status FROM principal WHERE name = 'bob'`); st != "disabled" {
 		t.Errorf("bob's status is %q in the restored database, want disabled", st)
+	}
+	// the record of the backup takes nothing away: it has a line of check 8 and none of the replay
+	if !strings.Contains(out.String(), "is recorded in the source's revocation journal with this manifest") || strings.Contains(out.String(), audit.EventBackupCompleted) {
+		t.Errorf("the resumed restore does not say that the backup is recorded, or replays its record:\n%s", out.String())
+	}
+	if got := s.Text(`SELECT coalesce(max(details->>'backupRecord'), '') FROM audit_event WHERE action = 'system.restored'`); got != backup.RecordSame {
+		t.Errorf("system.restored records the backup's record as %q, want %q", got, backup.RecordSame)
 	}
 	// the resumed pass: the entry the killed pod applied is already in effect, the other is applied now
 	if !strings.Contains(out.String(), "already in effect") || !strings.Contains(out.String(), "applied") {

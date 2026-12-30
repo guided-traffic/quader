@@ -117,6 +117,16 @@ type Handler struct {
 	// applied, for a handler that decides by a later entry; its result is Env.Survey of every Apply. It gets the entries alone and
 	// changes nothing. An Apply that finds no result takes the careful side.
 	Survey func(entries []Object) any
+	// Record says that the events' entries are records for a reader and take nothing away. A replay passes them over without a
+	// transaction, a line or a count, and [CheckResult] hands them to the reader. Such a handler has no Apply.
+	Record bool
+}
+
+// CheckResult is what a look at the journal before a replay found: what the replay would leave out, and the entries of the handlers
+// that only record, in the replay's order. Every copy of an entry whose signed copies differ is among them.
+type CheckResult struct {
+	LeftOut []Unreadable
+	Records []Object
 }
 
 var reg = struct {
@@ -125,13 +135,13 @@ var reg = struct {
 	frozen bool
 }{by: map[string]Handler{}}
 
-// Register adds a handler. It panics on an event registered twice, a handler without events or function, or a registration
-// after [Freeze]: all are programming errors found at start-up.
+// Register adds a handler. It panics on an event registered twice, a handler without events, one that has neither a function nor the
+// mark Record or that has both, or a registration after [Freeze]: all are programming errors found at start-up.
 func Register(h Handler) {
 	reg.mu.Lock()
 	defer reg.mu.Unlock()
-	if len(h.Events) == 0 || h.Apply == nil || h.Domain == "" {
-		panic("journal: Register needs a domain, events and an Apply function")
+	if len(h.Events) == 0 || h.Domain == "" || (h.Apply == nil) != h.Record {
+		panic("journal: Register needs a domain, events and either an Apply function or the mark Record")
 	}
 	if reg.frozen {
 		panic(fmt.Sprintf("journal: Register(%s) after the registry was frozen", h.Domain))

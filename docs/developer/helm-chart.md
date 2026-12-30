@@ -1449,9 +1449,10 @@ Security notes ([backup and restore](../security/backup-and-restore.md#who-holds
 - **The backup pod** holds the target's credential, the backup's database login (`secrets.databaseBackup`, else the runtime login) and
   a read-only login of each connection: the entry's `backupSource` with static keys, otherwise the identity of the ServiceAccount
   `<fullname>-backup`. It never holds the key ring, a Valkey credential or, with static keys, the runtime credential of a connection,
-  so a compromised backup pod can read the installation's content but cannot write or delete a blob or a journal entry. It holds the key
+  so a compromised backup pod can read the installation's content but cannot write or delete a blob or a journal entry, apart from the
+  record of a completed backup (R-BAK-014). It holds the key
   that signs backups (`backup.signing.existingSecret`), so it can write a backup a restore takes
-  ([H-4766](../security/backup-and-restore.md#h-4766--the-backup-pod-can-sign-a-backup-of-its-own-making)). Give the target
+  ([H-4766](../security/backup-and-restore.md#h-4766--a-backup-pod-taken-over-during-its-run-signs-and-records-a-backup-of-its-own-making)). Give the target
   credential no right to delete object versions, and the target bucket Object Lock where the store offers it: the backup then cannot
   destroy what the lock keeps.
 - **The restore Job** holds the key ring (`secrets.encryption`, which check 3 opens against the backup), the owner login

@@ -69,6 +69,8 @@ const (
 	CodeMissingPoolObject  = "missing_pool_object"
 	// CodeNotAuthenticated is a backup no trusted key signed, which a restore refuses (R-BAK-034).
 	CodeNotAuthenticated = "backup_not_authenticated"
+	// CodeRecordMismatch is a backup whose manifest differs from its record in the source's revocation journal (R-BAK-020 check 8).
+	CodeRecordMismatch = "backup_record_mismatch"
 	// CodeRecordRefused is a verification whose login may not write its record (Q-BAK-85, H-555).
 	CodeRecordRefused = "record_refused"
 	// CodeForeignWriter is a restore onto existing blob stores that found objects written there after its own writing: another

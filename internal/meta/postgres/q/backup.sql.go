@@ -855,9 +855,10 @@ func (q *Queries) MarkBackupPoolDamage(ctx context.Context, arg MarkBackupPoolDa
 }
 
 const oldestRevocationOutbox = `-- name: OldestRevocationOutbox :many
-SELECT at FROM revocation_outbox ORDER BY id LIMIT 1
+SELECT at FROM revocation_outbox ORDER BY at, id LIMIT 1
 `
 
+// By the time first: the record of a completed backup has a random id, which says nothing of when it was written (R-BAK-014).
 func (q *Queries) OldestRevocationOutbox(ctx context.Context) ([]pgtype.Timestamptz, error) {
 	rows, err := q.db.Query(ctx, oldestRevocationOutbox)
 	if err != nil {

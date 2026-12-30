@@ -1039,7 +1039,7 @@ Priority: **MVP** · Covers: OPS-032
 | `3` | Refused: another target-writing run is alive (R-BAK-010) | `create`, `delete` |
 | `4` | Refused: the target belongs to another installation or incarnation, or an adoption's condition does not hold | `create`, `delete` |
 | `5` | Findings: `verify` found missing, damaged or mismatching objects | `verify` |
-| `6` | Restore or format precondition not met (R-BAK-020; unknown manifest format; a restore of a backup no trusted key signed, `backup_not_authenticated`) | `restore`, `verify` |
+| `6` | Restore or format precondition not met (R-BAK-020; unknown manifest format; a restore of a backup no trusted key signed, `backup_not_authenticated`, or whose manifest differs from its record in the journal, `backup_record_mismatch`) | `restore`, `verify` |
 | `75` | Temporary failure: database or target unreachable, lock or migration wait timed out, restore in progress, stalled, interrupted by `SIGTERM`; retrying later is useful | all |
 
 - A failed or interrupted `create` leaves objects under `backups/<id>/` without a manifest and
@@ -1159,17 +1159,25 @@ R-HA-045 takes them over (cross-page):
 **Audit events** (catalog of
 [operations-and-observability.md](operations-and-observability.md) R-OPS-016, cross-page), actor
 `system:backup`, written to the source database by the run:
-`system.backup.completed` (`backupId`, `outcome`, `databaseBytes`, `blobsCopied`, `damaged`),
+`system.backup.completed` (`backupId`, `outcome`, `databaseBytes`, `blobsCopied`, `damaged`, `snapshotAt`, `manifestSha256`),
 `system.backup.failed` (`backupId`, `code`), `system.backup.deleted` (`backupId`, `reason`:
 `retention` or `manual`), `system.backup.target_adopted` (`previousIncarnation`). `system.backup.completed` has the
 outcome `success` for a run that ended `completed` and `warning` for one that ended `completed_with_warnings`
 ([Q-BAK-61](#q-bak-61--the-completed-event-of-a-run-with-warnings-is-a-warning)): the backup exists, and the audit log marks the
 run as one an administrator should look at; `system.backup.failed` has the outcome `failure`. A restore writes
 `system.restored` into the restored database with `source: "backup"`, `backupId`, `snapshotAt` (R-BAK-021), and what the restore knew of
-the backup's maker: `signature`, `signatureKeyId` and, where the operator took it without, `acceptedUnauthenticated` (R-BAK-035).
+the backup's maker: `signature`, `signatureKeyId` and, where the operator took it without, `acceptedUnauthenticated` (R-BAK-035),
+`backupRecord` (`same`, `none`, `different`) and `newerBackups`, a number (R-BAK-020 check 8).
+
+`system.backup.completed` is journaled (R-HA-054): its entry `{backupId, snapshotAt, manifestSha256}` is the record that a restore
+compares with (R-BAK-020 check 8). `backup_record_event()` builds the entry itself from the three values, whose form it checks, for this
+event alone. The replay changes nothing for it and prints no line. The run tries to record it three times, as it does its run row; after
+that it still ends completed, and its log names the backup as not recorded.
 
 Acceptance criteria:
 
+- A completed event that fails once is recorded by the next attempt; one that always fails leaves the run completed and a log line
+  that names the backup (`TestR_BAK_014_TheCompletedEventIsTriedAsOftenAsTheRunRow`).
 - After a successful run, `quader_backup_last_success_timestamp_seconds` on every web and worker
   replica equals the run's `finished_at` within 30 s plus one scrape.
 - With `backup.expected_interval: 1h` and the CronJob suspended, `QuaderBackupStale` fires 90
@@ -1230,7 +1238,8 @@ Priority: **MVP** · Covers: OPS-033
   The backup writes its audit events through `backup_record_event()`, a `SECURITY DEFINER` function of the schema owner that
   accepts the four events of R-BAK-014 with the outcome `success` or `failure`, and `system.backup.completed` also with
   `warning` (Q-BAK-61), and writes them as the actor `system:backup` (Q-BAK-50); the login has no `INSERT` on `audit_event`,
-  so a compromised backup pod cannot write any other event. The migration records the role it granted (`system_state` key `backup_role`) and, when `database.backup_role` names another
+  so a compromised backup pod cannot write any other event. For `system.backup.completed` the function also writes the journal's record of
+  the backup (R-BAK-014) and refuses a missing or malformed value; the login has no `INSERT` on `revocation_outbox`. The migration records the role it granted (`system_state` key `backup_role`) and, when `database.backup_role` names another
   role or none, revokes from the former role exactly what it granted.
 
   The default privileges cover tables the owner creates between two migration runs, such as the
@@ -1456,8 +1465,17 @@ but check 7's probe object, MUST check, and exit `6` naming the first failed che
    authenticate one of them: the message names the key ID, how many entries name it, and the way on without them,
    `--without-journal-key <key id>` ([Q-HA-589](ha-and-helm.md#q-ha-589--the-replay-applies-signed-entries-alone-reports-every-other-object-and-stops-only-for-a-key)).
 
+   The check also reads the journal's records of completed backups. The chosen backup's record holds the SHA-256 of its manifest: the same
+   digest is one line, no record a warning, another digest (or two records that differ) refuses with `backup_record_mismatch`, which
+   `--accept-unauthenticated` lifts (R-BAK-035). Records of newer backups are named with whether the target holds them (the newest 20 are
+   looked up); they never refuse, since an older backup may be chosen on purpose. A manifest whose source kept no journal gets the warning
+   too, and `--skip-revocation-journal` reads no record. The records are looked for from the snapshot on, or from the time in the backup's
+   ID where the manifest names a much later snapshot. A record never stands in for the signature (R-BAK-034)
+   ([Q-BAK-17350](#q-bak-17350--a-completed-backup-is-recorded-in-the-revocation-journal-and-a-restore-refuses-a-manifest-that-differs-from-its-record)).
+
 `--check` runs these checks (it takes the lock too) and exits `0` or `6`, without changes. It lists the journal's objects that carry no
-signature of this installation (`journalLeftOut` with `--json`).
+signature of this installation (`journalLeftOut` with `--json`). A restore's and a check's `--json` hold what the records say as
+`backupRecord` and `newerBackups` (`count`, `missing`, `newest` with `id`, `snapshotAt` and `inTarget`).
 
 Acceptance criteria:
 
@@ -1472,6 +1490,9 @@ Acceptance criteria:
 - With the source's journal prefix unreachable, the restore exits `6` naming check 8; with
   `--skip-revocation-journal` it proceeds, prints H-37's warning and records the skip in
   `system.restored`.
+- A backup whose manifest differs from its record in the journal exits `6` with `backup_record_mismatch`, and nothing is written; one
+  without a record, and one older than others the journal records, is restored with a warning
+  (`TestR_BAK_020_ARestoreComparesTheBackupWithItsRecord`, `TestR_BAK_020_ARestoreNamesTheNewerBackupsTheJournalRecords`).
 
 ### R-BAK-021 · Restore procedure
 Priority: **MVP** · Covers: OPS-035, OPS-039
@@ -2402,6 +2423,7 @@ Priority: **P1** · Covers: quader-only
 does the same.
 
 - The flag is for a backup that was made without a key, or whose public key is lost. It changes nothing for one that verifies.
+  It also lifts a manifest that differs from its record in the journal; the restore prints the difference.
 - The restore prints a warning before it writes anything: which of the reasons it is, and that whoever can write to the target decided
   what is loaded.
 - The same warning names, before the restore asks any of them, each store the manifest makes it read the revocation journal from:
@@ -3277,7 +3299,8 @@ Status: **Decided by the development agent** — selected from the options below
 **Rationale:** The remaining forgery, a false `system.backup.completed`, is the one H-555 already names for the run record. The development agent would revisit this if the events gain fields that need the registry's schema check.
 
 Since then: the function also accepts the outcome `warning`, for `system.backup.completed` alone
-([Q-BAK-61](#q-bak-61--the-completed-event-of-a-run-with-warnings-is-a-warning)).
+([Q-BAK-61](#q-bak-61--the-completed-event-of-a-run-with-warnings-is-a-warning)), checks three values of that event and writes the
+journal's record of the backup from them (Q-BAK-17350).
 
 **Applied:** R-BAK-015; `internal/meta/postgres/backup_grants.go`, `internal/backup/pgevents.go`, `internal/backup/pgfacts.go`; `test/integration/backup/create_audit_test.go`.
 
@@ -4456,6 +4479,34 @@ table of the logins is in [local-profile.md](../developer/local-profile.md#the-l
 `TestR_BAK_015_EachRoleOfTheDevStoreHasALoginForItsOwnBucket`, and the drill, whose blob check also has each login of the restored
 namespace refused a write to a bucket that is not its own.
 
+### Q-BAK-17350 · A completed backup is recorded in the revocation journal, and a restore refuses a manifest that differs from its record
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-BACKUPWITNESS-1) — selected from the options below; it stands
+until the owner objects.
+
+Context: a signature says who made a backup, not that it is the newest one, nor that the installation completed it. The revocation journal
+lies in the blob buckets, under other credentials than the target, and check 8 reads it before anything is written.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A record per completed backup in the journal: ID, snapshot, SHA-256 of the manifest (chosen) | Names each newer backup and tells a changed manifest from the completed one; signed with the key ring, which the backup pod does not hold | Shares the journal's fate: whoever deletes in both buckets removes it |
+| (b) Compare the backup's age with the newest entry of the journal | Nothing new is written | Says that time passed, not that a backup is missing |
+| (c) Each manifest names the one before | No second place | Shows a gap, not a cut at the end |
+| (d) A second signature by the verifying pod | Two keys to steal | The second key vouches for the same bytes |
+
+| A manifest that differs from its record | For | Against |
+|---|---|---|
+| Refuse, `--accept-unauthenticated` lifts it (chosen) | The installation's own signed record contradicts the backup | Whoever holds the backup's database role can make a genuine backup need the flag |
+| Warn | Never stops a recovery | One line among many |
+
+**Choice:** (a), and refuse. A missing record and newer backups warn: a record may be older than the journal keeps, and an older backup may
+be chosen on purpose. **Applied in the spec:** R-BAK-014, R-BAK-015, R-BAK-020 check 8, R-BAK-035, R-HA-054, R-BAS-015.
+
+**Built:** migration `00405_backup_completion_record.sql`, [create.go](../../internal/backup/create/create.go),
+[witness.go](../../internal/backup/restore/witness.go), `Handler.Record` in [replay.go](../../internal/journal/replay.go). **Tests:** the two
+of R-BAK-020, `TestR_BAK_015_TheBackupLoginWritesItsOwnAuditEventsAndNoOthers`, `TestR_BAK_029_RevocationsSurviveTheRestore`,
+`TestR_HA_054_ARecordIsPassedOverByTheReplayAndHandedToItsReader`.
+
 ## What this does not cover
 
 ### H-46 · Backup integrity is not authenticated
@@ -4467,7 +4518,7 @@ revocation journal with its journal credential (Q-BAK-1971).
 
 | Installation | State |
 |---|---|
-| `backup.signing.key_file` set and its public key in `trusted_keys` | **Closed** on 2026-12-23 for every backup written since (R-BAK-033, R-BAK-034); what the signature does not say is [H-4765](../security/backup-and-restore.md#h-4765--a-signature-does-not-say-that-a-backup-is-the-newest-one) and [H-4766](../security/backup-and-restore.md#h-4766--the-backup-pod-can-sign-a-backup-of-its-own-making) |
+| `backup.signing.key_file` set and its public key in `trusted_keys` | **Closed** on 2026-12-23 for every backup written since (R-BAK-033, R-BAK-034); what the signature does not say is [H-4765](../security/backup-and-restore.md#h-4765--a-restore-does-not-notice-removed-newer-backups-when-the-journal-lost-their-records-too) and [H-4766](../security/backup-and-restore.md#h-4766--a-backup-pod-taken-over-during-its-run-signs-and-records-a-backup-of-its-own-making) |
 | No signing key (the default) | **Live**, and real at a restore: it takes the backup only with `--accept-unauthenticated` (R-BAK-035). The sizes its table files are read up to (R-BAK-003) are the forger's, too. Every run warns, and so do the chart's notes |
 | Either | A backup written before the key was set stays unsigned until it is deleted |
 

@@ -59,6 +59,7 @@ func (r *runState) finalize(ctx context.Context) error {
 	if _, err := r.d.Target.Put(pctx, r.layout.Manifest(r.id), body, target.PutOptions{ContentType: "application/json"}); err != nil {
 		return classify(fmt.Errorf("write the manifest: %w", err))
 	}
+	r.manifestSHA256 = format.ManifestSHA256(body)
 	r.clearMarks(ctx)
 	r.res.DatabaseBytes = listing.DatabaseBytes(m)
 	r.res.BlobsCopied, r.res.BytesCopied, r.res.DamagedBlobs = m.Blobs.Copied, m.Blobs.CopiedBytes, int64(len(m.Blobs.Damaged))

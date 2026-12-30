@@ -78,7 +78,7 @@ a rewriting `ALTER TABLE` from outside the runner away from the snapshot. The sn
 with the blob copy. Every connection of the run is named `quader:<pod>:backup` and goes to the session host; a standby is refused.
 The statements assemble identifiers from the catalog with `pgx.Identifier`, never a value. The role writes only `backup_run` and
 `backup_blob_pin`, and writes its audit events through `backup_record_event()`, which accepts the four events of the lane with the outcome `success` or
-`failure`, `system.backup.completed` also with `warning`, and no other ([Q-BAK-50](../spec/backup-and-restore.md#q-bak-50--the-backup-login-writes-its-audit-events-through-a-function-not-through-insert-on-the-audit-trail)); a role that is no
+`failure`, `system.backup.completed` also with `warning`, and no other, and writes for a completed backup its record in the journal ([Q-BAK-50](../spec/backup-and-restore.md#q-bak-50--the-backup-login-writes-its-audit-events-through-a-function-not-through-insert-on-the-audit-trail)); a role that is no
 longer `database.backup_role` loses what the migration granted it ([R-BAK-015](../spec/backup-and-restore.md#r-bak-015--credentials-and-privileges-of-the-backup-role)).
 
 The target marker keeps a run from writing into another installation's target: it is read at the start and again before the
@@ -453,6 +453,7 @@ the event name and the subject quoted, because both come from the object; the su
 | `artifact.deployed` of an OCI or Ollama tag | Points a tag of a local repository at another manifest the restored database holds under its name, live or in the trash can, also at one that was deleted because it was malicious. No byte comes in that the repository never held | Push the tag again; delete the image or model that came back |
 | `artifact.deleted` | Moves the files it names of a local repository of any format to the trash can: the version, image or model answers 404 | Restore it from the trash can within its retention |
 | `repository.signing_key.promoted`, `repository.signing_key.retired` | Withholds the signing key it names: the repository publishes no new index | Reinstate the key ([repository-signing-keys.md](repository-signing-keys.md#the-withheld-state-and-the-replay-of-a-restore)) |
+| `system.backup.completed` | Makes check 8 refuse a genuine backup, or name one that never was | Compare with the run history, then `--accept-unauthenticated` |
 | `system.storage.keys_destroyed` | Destroys the storage keys of a retired connection that the operator still kept, never of a configured one (Q-HA-417): what the provider still holds of it cannot be read any more | An export or a backup that holds the keys, read with the offline tool |
 
 ## What a restore trusts
@@ -489,7 +490,7 @@ flowchart LR
 | Makes many newer backups, so that retention deletes the genuine ones | They fill no place, and the pool sweep stops | Retention deletes the genuine ones |
 | Names a store of their own as the source's journal in a manifest | Never read: no field is used before the signature held | The restore names the store in its warning and sends its journal request there, signed with its journal credential ([Q-BAK-1971](../spec/backup-and-restore.md#q-bak-1971--an-unauthenticated-restore-names-the-stores-it-reads-the-journal-from)) |
 | Changes a pool object | Found where the restore streams, not where the store copies ([H-558](../spec/backup-and-restore.md#h-558--a-server-side-copy-into-the-blob-store-is-checked-by-size-not-by-content)) | The same |
-| Deletes a backup, or offers an older one | Not seen by the signature ([H-4765](#h-4765--a-signature-does-not-say-that-a-backup-is-the-newest-one)) | The same |
+| Deletes a backup, or offers an older one | The restore names the newer backups the journal records and whether the target holds them ([H-4765](#h-4765--a-restore-does-not-notice-removed-newer-backups-when-the-journal-lost-their-records-too)) | The same |
 
 - **One gate.** `format.OpenManifest` ([signing.go](../../internal/backup/format/signing.go)) is the only way to a decoded manifest; it
   judges the signature over the stored bytes first. Every command reads through it (R-BAK-034).
@@ -593,8 +594,10 @@ The gaps of the backup itself:
 
 - [H-46](../spec/backup-and-restore.md#h-46--backup-integrity-is-not-authenticated): backup integrity is not authenticated where no
   signing key is set (the default) and in backups written before one was; closed for every backup written with one.
-- [H-4765](#h-4765--a-signature-does-not-say-that-a-backup-is-the-newest-one): a signature does not say that a backup is the newest one.
-- [H-4766](#h-4766--the-backup-pod-can-sign-a-backup-of-its-own-making): the backup pod can sign a backup of its own making.
+- [H-4765](#h-4765--a-restore-does-not-notice-removed-newer-backups-when-the-journal-lost-their-records-too): a restore does not notice
+  removed newer backups when the journal lost their records too.
+- [H-4766](#h-4766--a-backup-pod-taken-over-during-its-run-signs-and-records-a-backup-of-its-own-making): a backup pod taken over during its
+  run signs and records a backup of its own making.
 - [H-47](../spec/backup-and-restore.md#h-47--the-backup-role-can-read-everything-and-delete-backups): the backup role can read everything and delete backups.
 - [H-48](../spec/backup-and-restore.md#h-48--database-files-are-readable-to-every-reader-of-the-target-without-recipients): database files
   are readable to every reader of the target where `backup.encryption.recipients_file` is not set (the default), and in backups written
@@ -629,28 +632,32 @@ The mechanisms of this page add:
 - [H-4698](#h-4698--a-replayed-entry-that-queues-an-undeclared-kind-outside-a-formats-code-stops-the-replay): a replayed entry that queues
   an undeclared kind outside a format's code stops the replay.
 
-### H-4765 · A signature does not say that a backup is the newest one
+### H-4765 · A restore does not notice removed newer backups when the journal lost their records too
 
-Component: the signature of a backup (R-BAK-033) and the target. Subject: how far back a restore goes. Whoever may delete in the target can
-remove the newest backups, their signatures with them; what is left is genuine and older, and restoring it brings back what was revoked
-since where the journal does not say otherwise. **Live** in every installation. A restore names its backup by ID and never takes "the
-newest" by itself, `QuaderBackupTargetBehind` fires when the target's newest backup is older than the runs say (R-BAK-014), and the run
-history names every backup written.
+Component: the records of completed backups in the revocation journal (R-BAK-020 check 8) and the target. Subject: how far back a restore
+goes. The signature says who made a backup, not that it is the newest. The restore names newer backups from the journal's records, which lie
+under other credentials than the target. Whoever may delete in both removes backup and record. **Live** in every installation whose journal
+bucket keeps no versions; also for a restore with `--skip-revocation-journal`, which reads no record, with `--without-journal-key` for the
+records that key signed, and for a backup whose record was not written or not shipped before the installation was lost. What bounds it: `QuaderBackupTargetBehind` fires while the installation lives (R-BAK-014), and
+with versioning and the journal's own read credential a deleted record is still read (R-HA-054). What makes it real: one person holds delete
+rights on both buckets. The warning does not stop a restore.
 
-Mitigation: Object Lock on the target (R-BAK-015), and compare the ID and the snapshot time with the run history or the audit log stream
-before a restore.
+Mitigation: Object Lock on the target (R-BAK-015), versioning on the journal's bucket, separate credentials, and the audit log stream, which
+names every completed backup.
 
-### H-4766 · The backup pod can sign a backup of its own making
+### H-4766 · A backup pod taken over during its run signs and records a backup of its own making
 
-Component: the backup pod, which holds the signing key, the target's writer credential and read access to the whole database. Subject:
-every principal a later restore creates. Whoever took over a backup pod, or reads the Secret of `backup.signing.existingSecret`, can write
-a forged backup that verifies; with read access alone the Secret is worth nothing without a writer of the target. **Dormant until a
-restore takes such a backup.** A signature says which key signed, not when: every backup of a stolen key verifies until the key leaves
-`trusted_keys`, and with the key all genuine backups it signed are refused as well.
+Component: the backup pod, which holds the signing key, the target's writer credential, read access to the whole database and the database
+role that records a completed backup. Subject: every principal a later restore creates. Whoever takes over the pod during a run, or holds the
+signing key, the writer credential and the database role together, can write a backup that verifies and has a matching record. With the key
+and the writer credential alone the forged backup has no record or another one: the restore warns or refuses (R-BAK-020 check 8). With the
+database role alone somebody can record a false digest, so that a genuine backup is refused until `--accept-unauthenticated`. **Dormant until
+a restore takes such a backup.** A backup of a stolen key verifies until the key leaves `trusted_keys`.
 
 Mitigation: restrict `get` on Secrets in the namespace. After an intrusion make a new key (`quader backup keygen`), exchange the Secret and
-the element of `trusted_keys`, take a backup, and restore an older one only with `--accept-unauthenticated` after its ID and time were
-compared with the run history.
+the element of `trusted_keys`, change the role's password, and take a backup. An older backup then needs `--accept-unauthenticated`. Its
+record says that the journal holds this manifest, which whoever held the pod could write as well: take a backup completed before the
+intrusion began, by the audit log stream.
 
 ### H-4751 · Whoever holds the key ring can sign an entry that a later restore applies
 

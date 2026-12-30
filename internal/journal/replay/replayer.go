@@ -76,7 +76,7 @@ func New(o Options) *Replayer {
 //     stay, and running the replay again reports them as already in effect;
 //   - a journal that cannot be listed ends the replay with an error, because an incomplete journal is not a journal.
 //
-// It prints one line per entry to opts.Out and writes system.restore.journal_replayed with the counts.
+// It prints one line per entry to opts.Out, none for the entry of a handler that only records, and writes system.restore.journal_replayed with the counts.
 func (r *Replayer) Replay(ctx context.Context, opts journal.ReplayOptions) (*journal.Summary, error) {
 	from := opts.RestoredTo
 	if newest, ok, err := r.newest(ctx); err != nil {
@@ -90,6 +90,7 @@ func (r *Replayer) Replay(ctx context.Context, opts journal.ReplayOptions) (*jou
 	if err != nil {
 		return nil, err
 	}
+	entries, _ = splitRecords(entries)
 	sum := &journal.Summary{Counts: map[journal.Outcome]int{}}
 	for _, u := range unreadable {
 		u.Key, u.Reason = observability.Scrub(u.Key), observability.Scrub(u.Reason)
@@ -135,10 +136,23 @@ func (r *Replayer) Replay(ctx context.Context, opts journal.ReplayOptions) (*jou
 }
 
 // Check reads the journal as a replay of a database restored to opts.RestoredTo would and applies nothing: it returns the objects the
-// replay would leave out, or the error that would stop it, a [*journal.KeysError] among them.
-func (r *Replayer) Check(ctx context.Context, opts journal.ReplayOptions) ([]journal.Unreadable, error) {
-	_, bad, err := r.entries(ctx, opts.RestoredTo, opts)
-	return bad, err
+// replay would leave out and the entries that are records, or the error that would stop the replay, a [*journal.KeysError] among them.
+func (r *Replayer) Check(ctx context.Context, opts journal.ReplayOptions) (journal.CheckResult, error) {
+	entries, bad, err := r.entries(ctx, opts.RestoredTo, opts)
+	_, records := splitRecords(entries)
+	return journal.CheckResult{LeftOut: bad, Records: records}, err
+}
+
+// splitRecords takes the entries of the handlers that only record out of the ones a replay applies; both keep their order.
+func splitRecords(entries []journal.Object) (apply, records []journal.Object) {
+	for _, o := range entries {
+		if h, ok := journal.HandlerFor(o.Event); ok && h.Record {
+			records = append(records, o)
+		} else {
+			apply = append(apply, o)
+		}
+	}
+	return apply, records
 }
 
 // survey asks every handler that has one for its look over its entries and returns the results by event. A survey that panics is logged and

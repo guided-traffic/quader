@@ -26,6 +26,10 @@ type state struct {
 	anchored bool
 	journal  Journal
 	leftOut  []journal.Unreadable // what the replay leaves out of the journal: as check 8 found it, then as step 8 did
+	// record is what the journal's records say of the backup, a backup.Record* value, and newer the newer backups they name; empty and
+	// nil where check 8 read no record (R-BAK-020).
+	record string
+	newer  *backup.NewerBackups
 	// keys are the backup's storage keys and opened those that are not destroyed, opened with the key ring by check 3 (R-BAK-031);
 	// drawn are the keys the restore drew for an encrypted sink whose id the backup holds none of (Q-BAK-82).
 	keys   backup.SealedKeys
@@ -336,9 +340,13 @@ func readsJournal(m *format.Manifest, opts backup.RestoreOptions) bool {
 
 // checkJournal is check 8, unless the restore skips the journal: the source's revocation journal can be listed on at least one of its
 // connections, and the key ring authenticates every entry of the replay window that names a key (ha-and-helm.md Q-HA-589). It runs
-// before anything is changed, so a missing key costs a second start and not a restored installation without its revocations.
+// before anything is changed, so a missing key costs a second start and not a restored installation without its revocations. It also
+// compares the backup with the journal's records of completed backups, of which it reads none with --skip-revocation-journal.
 func (r *Restorer) checkJournal(ctx context.Context, st *state, opts backup.RestoreOptions) error {
 	if !readsJournal(st.m, opts) {
+		if !opts.SkipRevocationJournal {
+			r.warnNotRecorded(st)
+		}
 		return nil
 	}
 	if r.d.Journal == nil {
@@ -349,8 +357,11 @@ func (r *Restorer) checkJournal(ctx context.Context, st *state, opts backup.Rest
 		return err
 	}
 	j, err := r.d.Journal(ctx, r.journalEnv(st, opts, rec))
+	look := r.checkOptions(st, opts)
+	var found journal.CheckResult
 	if err == nil {
-		st.leftOut, err = j.Check(ctx, r.replayOptions(st, opts))
+		found, err = j.Check(ctx, look)
+		st.leftOut = found.LeftOut
 	}
 	var ke *journal.KeysError
 	switch {
@@ -362,7 +373,17 @@ func (r *Restorer) checkJournal(ctx context.Context, st *state, opts backup.Rest
 			strings.Join(sourceJournals(st.m.Source.Connections), ", "), err))
 	}
 	st.journal = j
-	return nil
+	return r.checkRecords(ctx, st, opts, found.Records, look.RestoredTo)
+}
+
+// checkOptions are the replay's options for check 8. The window starts at the snapshot, or at the time the backup's ID names where a
+// manifest puts its snapshot more than the margin after it: the backup's record must lie in the window whatever time the manifest gives.
+func (r *Restorer) checkOptions(st *state, opts backup.RestoreOptions) journal.ReplayOptions {
+	o := r.replayOptions(st, opts)
+	if t := st.id.Time().Add(o.Margin); t.Before(o.RestoredTo) {
+		o.RestoredTo = t
+	}
+	return o
 }
 
 // replayOptions are the window and the flags of the journal's replay, the same for check 8 and step 8.

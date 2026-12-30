@@ -173,10 +173,12 @@ the same-bucket check of R-BAK-002 what it compares against the source.
    group, and let `Apply` act on `Object.Parts` together (Q-BAK-138; the item store's `filesPart` is the example).
 5. Test with the cases of the owning page's acceptance criteria: `applied`, `already in effect`, `subject unknown`, `skipped`,
    `suspended`.
-6. A handler that decides by a later entry sets `Handler.Survey`: it gets the handler's entries before any is applied, reads no database,
+6. An event whose entry is read and never replayed sets `Handler.Record` in place of `Apply`: the replay passes it over without a line or a
+   count, and `Check` returns it in `CheckResult.Records`.
+7. A handler that decides by a later entry sets `Handler.Survey`: it gets the handler's entries before any is applied, reads no database,
    and `Apply` finds its result in `Env.Survey`, or nil, for which it takes the careful side (`surveySettings` of
    [journal_replay_settings.go](../../internal/repository/journal_replay_settings.go) is the example).
-7. Work the handler queues goes through `jobs.EnqueueTx` with a declared kind, or through a format's port, whose kinds are declared
+8. Work the handler queues goes through `jobs.EnqueueTx` with a declared kind, or through a format's port, whose kinds are declared
    (Q-ARCH-1513). A kind only a registry knows stops the replay at the entry, also when it runs again.
 
 **A restore fix-up.** Add a file to `internal/backup/fixup/` that calls `fixup.Register(fixup.Fixup{Name, Order, Apply})` from
@@ -214,6 +216,7 @@ test fails otherwise (R-BAK-004).
 |---|---|
 | [restore/restore.go](../../internal/backup/restore/restore.go) | `Restorer`: the lock, the checks, the nine steps, the stall watchdog, the exit mapping, the summary |
 | [restore/checks.go](../../internal/backup/restore/checks.go) | checks 1 to 8 of R-BAK-020, each an exit 6 that names its number; check 1 opens the manifest with `RequireVerified`, or with `AcceptUnauthenticated` for `--accept-unauthenticated` (R-BAK-035); `sourceJournals`: the stores the journal is read from, for the warning and the error of check 8 |
+| [restore/witness.go](../../internal/backup/restore/witness.go) | the records of completed backups in the journal: the handler that only records, the entry's strict reader, and what check 8 says of the chosen backup and of newer ones |
 | [restore/blobs.go](../../internal/backup/restore/blobs.go) | step 3: workers, server-side copy with the fall-back to streaming; `blobList`, which every step opens the list with and whose `Drain` compares the SHA-256 (Q-BAK-148) |
 | [restore/source.go](../../internal/backup/restore/source.go) | the table files as the load's source; the canary rows of check 3 |
 | [restore/ports.go](../../internal/backup/restore/ports.go) | `Session` (implemented by `postgres.RestoreSession`), `BlobStore` (`s3target.BlobSink`), `Journal`, `AdoptEnv`/`AdoptReport` |
@@ -599,7 +602,7 @@ opens the connections when the run starts, with the run's context (a SIGTERM end
 
 | File | Responsibility |
 |---|---|
-| [create.go](../../internal/backup/create/create.go) | `Deps`, `New`, `Create`: facts, grants, the run row, `finish` (completed, warnings, failed, interrupted; audit events, `system.backup.completed` with the outcome `warning` for a run that ended `completed_with_warnings`, which `backup_record_event()` accepts for that event alone since migration 00084; hold and pins released by `Finish`) |
+| [create.go](../../internal/backup/create/create.go) | `Deps`, `New`, `Create`: facts, grants, the run row, `finish` (completed, warnings, failed, interrupted; audit events, `system.backup.completed` with the outcome `warning` for a run that ended `completed_with_warnings`, which `backup_record_event()` accepts for that event alone; its `snapshotAt` and `manifestSha256` become the journal's record of the backup, R-BAK-014; hold and pins released by `Finish`) |
 | [run.go](../../internal/backup/create/run.go) | the phase machine, the snapshot phase with the `all` hold in the `onLocked` callback, cleanup of open uploads and the snapshot |
 | [preflight.go](../../internal/backup/create/preflight.go) | the probe and the encryption check (R-BAK-026), the marker, adoption, the listing that finds the previous backup (the newest one that is not refused, R-BAK-034) |
 | [diff.go](../../internal/backup/create/diff.go) | the merge of the referenced set with the previous list: the provisional blob list (`blobs.pending.zst`, `+` for each digest the copy decides), pins in batches, a re-pooled pin with the pool object it inherits (R-BAK-032, Q-BAK-80, Q-BAK-81), the reservoir of the spot check, hold `all` to `pinned` |

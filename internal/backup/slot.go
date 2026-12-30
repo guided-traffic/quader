@@ -21,7 +21,7 @@ import (
 // sleep is time.Sleep in production; tests pass a fake.
 func AcquireSlot(ctx context.Context, store RunStore, r NewRun, t Timing, sleep func(context.Context, time.Duration) error) (Run, error) {
 	if sleep == nil {
-		sleep = sleepCtx
+		sleep = Sleep
 	}
 	var deadline time.Time
 	for {
@@ -53,7 +53,8 @@ func AcquireSlot(ctx context.Context, store RunStore, r NewRun, t Timing, sleep 
 	}
 }
 
-func sleepCtx(ctx context.Context, d time.Duration) error {
+// Sleep waits for d or until ctx ends, whose error it returns.
+func Sleep(ctx context.Context, d time.Duration) error {
 	tm := time.NewTimer(d)
 	defer tm.Stop()
 	select {

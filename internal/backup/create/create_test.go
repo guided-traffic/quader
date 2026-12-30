@@ -3,6 +3,7 @@ package create
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"syscall"
@@ -64,8 +65,33 @@ func TestR_BAK_009_PhasesAndManifest(t *testing.T) {
 	if got := e.events.outcomes(audit.EventBackupCompleted); !slices.Equal(got, []audit.Outcome{audit.Success}) {
 		t.Fatalf("R-BAK-014: a run that completed is recorded with %v, want success", got)
 	}
+	e.wantRecorded(res.BackupID)
 	if !e.snap.released || !e.snap.closed {
 		t.Fatal("the migration lock and the snapshot must be released after the export")
+	}
+}
+
+// TestR_BAK_014_TheCompletedEventIsTriedAsOftenAsTheRunRow: the event of a completed backup is its record in the revocation journal, so a
+// statement that fails once does not lose it. When every attempt fails, the run completes all the same and the log names the backup.
+func TestR_BAK_014_TheCompletedEventIsTriedAsOftenAsTheRunRow(t *testing.T) {
+	for _, c := range []struct{ failures, calls, recorded int }{{0, 1, 1}, {1, 2, 1}, {99, 3, 0}} {
+		e := newEnv(t)
+		e.addBlob("alpha")
+		e.events.failures = c.failures
+		p := e.build()
+		var log strings.Builder
+		p.d.Log = slog.New(slog.NewTextHandler(&log, nil))
+		res, err := p.Create(t.Context(), backup.CreateOptions{})
+		if err != nil || e.runs.finished != backup.StateCompleted {
+			t.Fatalf("%d failures: %v, run %s; want the run to complete", c.failures, err, e.runs.finished)
+		}
+		if got := len(e.events.outcomes(audit.EventBackupCompleted)); got != c.recorded || e.events.calls != c.calls {
+			t.Errorf("%d failures: %d events recorded in %d attempts, want %d in %d", c.failures, got, e.events.calls, c.recorded, c.calls)
+		}
+		named := strings.Contains(log.String(), `msg="the backup is complete but not recorded in the revocation journal" backup=`+res.BackupID)
+		if named != (c.recorded == 0) {
+			t.Errorf("%d failures: the log names the backup as not recorded: %v\n%s", c.failures, named, log.String())
+		}
 	}
 }
 
@@ -220,6 +246,7 @@ func TestR_BAK_006_SourceDamage(t *testing.T) {
 		if got := e.events.outcomes(audit.EventBackupCompleted); !slices.Equal(got, []audit.Outcome{audit.Warning}) {
 			t.Fatalf("R-BAK-014: a run that completed with warnings is recorded with %v, want warning", got)
 		}
+		e.wantRecorded(res.BackupID)
 	})
 	t.Run("an object of the right size with other content is corrupt", func(t *testing.T) {
 		e := newEnv(t)

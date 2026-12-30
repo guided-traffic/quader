@@ -70,7 +70,22 @@ A backup made without a key, or one whose public key is lost, is restored only w
 > its log stream `audit` first, and look through the administrators and tokens afterwards.
 
 The Job's log names the stores the revocation journal is read from, as the backup names them: one you do not know means a forged backup.
-The audit event `system.restored` records the acceptance.
+The audit event `system.restored` records the acceptance. The restore still prints when the journal
+[records the backup with another manifest](#what-the-restore-knows-of-the-backup): then choose another one.
+
+## What the restore knows of the backup
+
+The revocation journal records every completed backup. A restore, also one with `--check`, compares the chosen backup with its record
+before anything is written. The log says one of the first three lines, and the fourth when there are newer backups:
+
+| Line | Do |
+|---|---|
+| **is recorded … with this manifest** | Nothing more where the signature verified. Without a verified signature it says only that the installation's database recorded this manifest: compare its ID and time with the runs |
+| **is not recorded** | Compare its ID and time with the runs or the log stream `audit`: the journal lost its record or never got one, or somebody else wrote it |
+| **with another manifest**, exit `6`; a `WARNING` line where the backup was accepted without a signature | Choose another backup: this one was changed, or somebody else wrote it. [Accept it](#restore-it-all-the-same) only when you know why |
+| **newer backups were completed** | Restore the newest unless you want an older one. If the target does not hold it, find out who deleted it |
+
+With `restore.skipRevocationJournal: true` it compares nothing.
 
 ## Encrypt the database files
 

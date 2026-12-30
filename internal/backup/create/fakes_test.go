@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"sort"
@@ -339,15 +341,23 @@ func (s *fakeSource) Ref(c backup.SourceCopy) target.ObjectRef {
 	return target.ObjectRef{Bucket: c.Connection, Key: c.Key, Size: c.StoredSize}
 }
 
+// recEvents records the events; the next failures calls fail instead.
 type recEvents struct {
-	mu  sync.Mutex
-	evs []audit.Event
+	mu       sync.Mutex
+	evs      []audit.Event
+	failures int
+	calls    int
 }
 
 func (r *recEvents) Record(_ context.Context, ev audit.Event) error {
 	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.calls++
+	if r.failures > 0 {
+		r.failures--
+		return errors.New("the connection is gone")
+	}
 	r.evs = append(r.evs, ev)
-	r.mu.Unlock()
 	return nil
 }
 
@@ -372,6 +382,37 @@ func (r *recEvents) outcomes(typ string) []audit.Outcome {
 		}
 	}
 	return out
+}
+
+// wantRecorded holds the run's completed event to what the target holds: the snapshot of the backup's manifest and the SHA-256 of the
+// bytes under its key, from which the journal's record is built (R-BAK-014).
+func (e *env) wantRecorded(id string) {
+	e.t.Helper()
+	raw, ok := e.mem.Data("quader/backups/" + id + "/manifest.json")
+	if !ok {
+		e.t.Fatalf("the target holds no manifest of %s", id)
+	}
+	e.events.mu.Lock()
+	defer e.events.mu.Unlock()
+	for _, ev := range e.events.evs {
+		if ev.Type != audit.EventBackupCompleted {
+			continue
+		}
+		var d struct {
+			BackupID       string    `json:"backupId"`
+			SnapshotAt     time.Time `json:"snapshotAt"`
+			ManifestSHA256 string    `json:"manifestSha256"`
+		}
+		if err := json.Unmarshal(ev.Details, &d); err != nil {
+			e.t.Fatal(err)
+		}
+		sum := sha256.Sum256(raw)
+		if d.BackupID != id || !d.SnapshotAt.Equal(e.manifest(id).SnapshotAt) || d.ManifestSHA256 != hex.EncodeToString(sum[:]) {
+			e.t.Errorf("R-BAK-014: the completed event records %+v, not the manifest the target holds", d)
+		}
+		return
+	}
+	e.t.Errorf("R-BAK-014: no completed event of %s", id)
 }
 
 // env bundles a pipeline with its fakes.

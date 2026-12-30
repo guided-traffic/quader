@@ -1488,9 +1488,25 @@
         <source>No trusted key signed the backup, so nothing of it was used.</source>
       </segment>
     </unit>
-    <unit id="problem.backup.missing-pool-object">
+    <unit id="problem.backup.record-mismatch">
       <notes>
         <note category="location">src/app/core/http/problem-messages-backup.ts:76</note>
+      </notes>
+      <segment>
+        <source>The revocation journal records this backup with another manifest, so nothing of it was used.</source>
+      </segment>
+    </unit>
+    <unit id="problem.backup.foreign-writer">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages-backup.ts:78</note>
+      </notes>
+      <segment>
+        <source>The blob stores hold objects this restore did not write: another installation still writes into them.</source>
+      </segment>
+    </unit>
+    <unit id="problem.backup.missing-pool-object">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages-backup.ts:80</note>
       </notes>
       <segment>
         <source>A blob that the backup lists is missing in the target.</source>
@@ -77551,7 +77567,7 @@
         <note category="location">src/app/features/system/backups/manual-run-panel.ts:34,35</note>
       </notes>
       <segment>
-        <source>The run appears in the list below once its pod has started.</source>
+        <source>The run appears in the list of runs once its pod has started.</source>
       </segment>
     </unit>
     <unit id="backups.manual.trigger">

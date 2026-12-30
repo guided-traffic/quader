@@ -72,6 +72,10 @@ export function describeBackupProblem(code: string | null): string | null {
       return $localize`:@@problem.backup.record-refused:The verification's database login may not write its record. It must be the replicas' login, not the backup's.`;
     case 'backup_not_authenticated':
       return $localize`:@@problem.backup.not-authenticated:No trusted key signed the backup, so nothing of it was used.`;
+    case 'backup_record_mismatch':
+      return $localize`:@@problem.backup.record-mismatch:The revocation journal records this backup with another manifest, so nothing of it was used.`;
+    case 'foreign_writer':
+      return $localize`:@@problem.backup.foreign-writer:The blob stores hold objects this restore did not write: another installation still writes into them.`;
     case 'missing_pool_object':
       return $localize`:@@problem.backup.missing-pool-object:A blob that the backup lists is missing in the target.`;
     default:

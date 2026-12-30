@@ -619,6 +619,7 @@ describe('The failure codes of the backup job (R-UI-042)', () => {
     'database_not_empty', 'blob_prefix_not_empty', 'owner_privilege_missing', 'backup_grant_missing',
     'target_same_bucket', 'encryption_mismatch', 'database_in_recovery', 'migration_wait', 'table_lock_timeout',
     'catalog_changed', 'missing_pool_object', 'identity_mismatch', 'record_refused', 'backup_not_authenticated',
+    'backup_record_mismatch', 'foreign_writer',
   ];
 
   it('R-UI-042 every failure code of the job has a translated sentence', () => {

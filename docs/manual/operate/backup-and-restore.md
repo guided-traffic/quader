@@ -89,7 +89,7 @@ from `quader-backup`. A complete backup has `<prefix>/backups/<id>/manifest.json
 
 ## Restore a backup
 
-A restore goes into a new installation with an empty schema and prefixes, and applies the migrations and the revocation journal.
+A restore goes into a new, empty installation and applies the migrations and the revocation journal.
 It exits `6` naming the first check that fails:
 
 | Check | Holds when |
@@ -124,6 +124,7 @@ helm upgrade quader quader/quader -n quader -f values.yaml \
 ```
 
 Set the same zero on every pool. An interrupted restore resumes in the Job's next pod; `restore.extraArgs: [--check]` only checks.
+Its log [compares the backup with the revocation journal](protect-backups.md#what-the-restore-knows-of-the-backup).
 After an exit without retry, fix the cause, delete the Job and repeat the install as `helm upgrade`.
 
 | Exit | Means |
@@ -195,7 +196,7 @@ are not replayed: repeat them from the log stream `audit`.
 ## Read an encrypted bucket without Quader
 
 With the export of the storage keys, the key ring's files and read access to the bucket, `quader admin storage offline` reads an
-encrypted connection from any machine, without a database:
+encrypted connection without a database:
 
 ```shell
 # example: one line per object, one blob by its SHA-256, a whole copy

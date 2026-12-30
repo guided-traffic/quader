@@ -52,6 +52,9 @@ type runState struct {
 	sequences  []format.Sequence
 	copied     copyStats
 
+	// manifestSHA256 is the digest of the manifest as finalize wrote it, which the run's audit event records (R-BAK-014).
+	manifestSHA256 string
+
 	writersMu sync.Mutex
 	writers   []target.ObjectWriter
 
@@ -227,6 +230,31 @@ func (r *runState) forget(w target.ObjectWriter) {
 			r.writers = append(r.writers[:i], r.writers[i+1:]...)
 			return
 		}
+	}
+}
+
+// attempts calls f up to three times, with a pause before each repetition, until it succeeds or the run turns out to be another's.
+func (r *runState) attempts(ctx context.Context, f func() error) error {
+	for n := 1; ; n++ {
+		err := f()
+		if err == nil || errors.Is(err, backup.ErrSuperseded) || n == 3 {
+			return err
+		}
+		if r.d.Sleep(ctx, time.Duration(n)*500*time.Millisecond) != nil {
+			return err
+		}
+	}
+}
+
+// completed records system.backup.completed, whose entry is the backup's record in the revocation journal (R-BAK-014): without it a
+// restore warns that the backup is not recorded. An attempt whose answer was lost leaves a second record with the same digest, which a
+// restore reads as one.
+func (r *runState) completed(ctx context.Context, ev audit.Event) {
+	if r.d.Events == nil {
+		return
+	}
+	if err := r.attempts(ctx, func() error { return r.d.Events.Record(ctx, ev) }); err != nil {
+		r.d.Log.Error("the backup is complete but not recorded in the revocation journal", "backup", r.id, "event", ev.Type, "err", err)
 	}
 }
 

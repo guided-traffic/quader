@@ -1278,7 +1278,7 @@ restore:
   skipRevocationJournal: false          # only when the source's bucket is gone (R-BAK-024)
   existingBlobs: refuse                 # refuse (empty blob prefixes only) | reuse (onto this installation's blob prefixes once the installation that wrote them is stopped; leaves deletions paused, R-BAK-025)
   deep: false                           # read and hash every object the restore keeps, and write again one that is not its blob (R-BAK-025)
-  acceptUnauthenticated: ""             # the ID of restore.backupId once more restores that backup although no key of config.backup.signing.trusted_keys signed it: whoever can write to the target then decides what is loaded; recorded in system.restored (R-BAK-035)
+  acceptUnauthenticated: ""             # the ID of restore.backupId once more restores that backup although no key of config.backup.signing.trusted_keys signed it, or its manifest differs from its record in the revocation journal: whoever can write to the target then decides what is loaded; recorded in system.restored (R-BAK-035)
   extraArgs: []                         # appended to quader backup restore; example: [--check] for a run of the preconditions only
   identity:
     existingSecret: ""                  # your Secret whose key identity.txt (the output of age-keygen -pq) opens a backup encrypted to backup.encryption's recipients; mounted in the restore Job only (R-BAK-027); example: quader-backup-identity

@@ -211,7 +211,7 @@
   - button "Copy the command"
   - paragraph: The installation does not say its namespace or its CronJob name. Replace the placeholders in angle brackets.
   - list:
-    - listitem: The run appears in the list below once its pod has started.
+    - listitem: The run appears in the list of runs once its pod has started.
     - listitem:
       - text: It records the trigger
       - code: schedule
