@@ -63,5 +63,5 @@ func (v *answerVal) cost() int64 {
 func (n *negEntry) cost() int64 { return int64(costEntry+len(n.Repository)) + n.Refusal.cost() }
 
 func (d *privDoc) cost() int64 {
-	return costOfAnswer(d.Answer) + costOfHeader(d.Header) + int64(cap(d.Body)+len(d.ETag)+len(d.Signature))
+	return costOfAnswer(d.Answer) + costOfHeader(d.Header) + int64(cap(d.Body)+len(d.ETag)+len(d.Download)+len(d.Signature))
 }

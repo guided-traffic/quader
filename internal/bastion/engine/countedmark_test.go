@@ -68,3 +68,59 @@ func TestR_BAS_059_AnArtifactsCountedMarkHoldsUntilItsRevalidation(t *testing.T)
 		})
 	}
 }
+
+// TestR_BAS_059_ACallersCopyOfACountedAnswerIsReportedAsAnEntryIs: what the main installation counted as a download when it answered is
+// reported at every later serve from what the Bastion kept of it, a caller's own copy included: a token's after its 304, the anonymous
+// caller's while it is fresh, the copy that answers once every reader shares the document. A copy of an answer it did not count is
+// not. Unit tier, milliseconds; a body of a few bytes.
+func TestR_BAS_059_ACallersCopyOfACountedAnswerIsReportedAsAnEntryIs(t *testing.T) {
+	const body = "the manifest a tag names"
+	for _, c := range []struct {
+		name           string
+		token, counted bool
+		shared         bool   // the second read finds a document every reader shares
+		moved          string // the repository the second read's answer names, if another than the first's
+		want           int    // the downloads two more reads report
+	}{
+		{"a token's copy", true, true, false, "", 2},
+		{"the anonymous caller's copy", false, true, false, "", 2},
+		{"a copy that became every reader's", true, true, true, "", 1}, // the read after it is a fill, which the main installation counts
+		{"a token's copy of an answer that is no download", true, false, false, "", 0},
+		{"a token's copy whose path another repository answers since", true, true, false, "web/npm-other", 0},
+		{"a copy that became every reader's at another repository", true, true, true, "web/npm-other", 0},
+	} {
+		t.Run("R-BAS-059 "+c.name, func(t *testing.T) {
+			s := newSiteHarness(t, options{})
+			sub, hdr := iface.Subject{Kind: iface.SubjectAnonymous}, []string(nil)
+			if c.token {
+				sub, hdr = tokenSubject("part", nil), []string{"Authorization", bearer(s.part)}
+			}
+			m, repo := &movingFile{class: iface.ClassPrivate, read: iface.ReadPartial, body: body}, "web/npm-all"
+			s.main.doFn = func(f mainclient.Forward) (*mainclient.Response, error) {
+				r, err := m.answer(sub)(f)
+				r.Marking.Counted, r.Marking.Repository = r.Marking.Counted && c.counted, repo
+				return r, err
+			}
+			for i := range 3 {
+				if i == 1 && c.moved != "" {
+					repo = c.moved
+				}
+				if i == 1 && c.shared {
+					m.class, m.read = iface.ClassShared, iface.ReadFull
+				}
+				if w := s.get(npmDoc, hdr...); w.Code != http.StatusOK || w.Body.String() != body {
+					t.Fatalf("read %d: %d %q", i+1, w.Code, w.Body)
+				}
+			}
+			got := s.dl.list()
+			if len(got) != c.want {
+				t.Fatalf("%d downloads reported, want %d: %+v", len(got), c.want, got)
+			}
+			for _, ev := range got {
+				if ev.Repository != "web/npm-all" || ev.SHA256 != sha([]byte(body)) || ev.TokenID != sub.TokenID || ev.Path != npmDoc {
+					t.Errorf("reported as %+v", ev)
+				}
+			}
+		})
+	}
+}

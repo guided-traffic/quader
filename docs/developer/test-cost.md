@@ -10802,3 +10802,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/api/bastionmark` | `TestR_BAS_013_AStoredFileOnADocumentsRouteIsMarkedATransfer`: 13 rows | under 0.01 s | none | none measurable |
 
 No integration case, no client. With 25 formats the same: no test names a format.
+
+## 619. What the report of a caller's own copy adds at a Bastion (SRF-BASTIONTRANSFER-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastion/engine` | `TestR_BAS_059_ACallersCopyOfACountedAnswerIsReportedAsAnEntryIs`: 6 rows | 0.01 s | a body of a few bytes | none measurable |
+
+No integration case, no client. With 25 formats the same: no test names a format.

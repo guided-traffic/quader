@@ -1849,9 +1849,9 @@ last download and the event `artifact.downloaded` of the main installation, not 
 asked of the main installation at every read. Where the main installation answers the Bastion's own condition with `304`, the
 Bastion answers with the shared entry's bytes, and an entry whose fill was counted reports that answer as a download; the three then
 name a caller who may not download. Live with a Bastion in front, for a document that counts as a download, the manifest of an
-image's or a model's tag. No byte beyond the document that caller may read is served, and no limit or verdict is passed. What holds: the
-main installation counts none of its own answers to such a caller
-([Q-AUTHZ-42960](../spec/authorization.md#q-authz-42960--a-download-is-counted-for-a-caller-who-may-download-the-item)).
-A `304` names no count (R-BAS-059), so the Bastion cannot tell this caller from one who may download. What
-would close it: a statement about the caller on a `304`. What makes it real: an entry
-filled by a caller who may pull, and a token that holds `content:metadata-read` alone.
+image's or a model's tag. No byte beyond the document that caller may read is served, and no limit or verdict is passed. What holds:
+the main installation counts none of its own answers to such a caller
+([Q-AUTHZ-42960](../spec/authorization.md#q-authz-42960--a-download-is-counted-for-a-caller-who-may-download-the-item)), and a
+caller's own copy is reported only where that caller's own answer was counted. A `304` names no count (R-BAS-059), so the Bastion
+cannot tell this caller from one who may download. What would close it: a statement about the caller on a `304`. What makes it real:
+an entry filled by a caller who may pull, and a token that holds `content:metadata-read` alone.

@@ -2,6 +2,8 @@ package engine
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"io"
 	"net/http"
 	"strconv"
@@ -593,7 +595,10 @@ func (e *engine) onPrivate(q *rq, resp *mainclient.Response, sent time.Time, bl 
 		d.Transfer = resp.Marking.Transfer
 		if !q.otherCaller {
 			// Confirmed for the repository the marking names, as an entry is (renewed, Q-BAS-580).
-			d.ObtainedAt, d.Repository = sent, decidedFor(q, resp.Marking)
+			if repo := decidedFor(q, resp.Marking); repo != d.Repository {
+				d.Repository, d.Download = repo, "" // a count of the other repository's
+			}
+			d.ObtainedAt = sent
 			e.privPut(q.cred.key, q.cacheKey, &d)
 			if newer := e.pairUp(q, half{priv: &d}); newer != nil && e.serveHalf(q, newer, metrics.ResultChecked) {
 				return
@@ -645,6 +650,10 @@ func (e *engine) onPrivate(q *rq, resp *mainclient.Response, sent time.Time, bl 
 	}
 	if kept {
 		d := &privDoc{Answer: answerBase(answers.URL, sent, sub, decidedFor(q, resp.Marking)), Status: resp.Status, Header: replayHeader(resp.Header, q.facts.ReplayHeaders), Body: body, ETag: resp.Header.Get("Etag"), Transfer: resp.Marking.Transfer}
+		if resp.Marking.Counted {
+			sum := sha256.Sum256(body)
+			d.Download = hex.EncodeToString(sum[:])
+		}
 		e.privPut(q.cred.key, q.cacheKey, d)
 		_ = resp.Body.Close() // the slot is free for the other half
 		if newer := e.pairUp(q, half{priv: d}); newer != nil && e.serveHalf(q, newer, metrics.ResultMiss) {
@@ -685,8 +694,11 @@ func (e *engine) onShared(q *rq, resp *mainclient.Response, sent time.Time, bl *
 		// no condition, as a 200. The copy itself is gone (process); the shared entry is not this caller's to
 		// renew (R-BAS-023, Q-BAS-107).
 		_ = resp.Body.Close()
-		src := bytesSource(bl.priv.Header, bl.priv.Body)
+		src := e.copySource(bl.priv)
 		src.transfer = resp.Marking.Transfer
+		if decidedFor(q, resp.Marking) != bl.priv.Repository {
+			src.download = nil // a count of the other repository's
+		}
 		if e.serveSource(q, src) {
 			q.finish(metrics.ClassShared, metrics.ResultChecked)
 			return

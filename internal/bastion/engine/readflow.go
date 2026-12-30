@@ -266,9 +266,19 @@ func (e *engine) fromAnonymousCopy(q *rq) bool {
 	return e.freshCopy(q, d) && e.paired(q, half{priv: d}) && e.servePrivate(q, d, metrics.ResultHit)
 }
 
+// copySource is the source of a caller's private copy; a serve of one whose answer the main installation counted as a download is
+// reported, as one of an entry is (R-BAS-059).
+func (e *engine) copySource(d *privDoc) *source {
+	src := bytesSource(d.Header, d.Body)
+	if d.Download != "" {
+		src.download = func(q *rq) { e.downloadEvent(q, d.Repository, d.Download) }
+	}
+	return src
+}
+
 // servePrivate serves the caller's private copy of a document.
 func (e *engine) servePrivate(q *rq, d *privDoc, result string) bool {
-	src := bytesSource(d.Header, d.Body)
+	src := e.copySource(d)
 	src.transfer = d.Transfer
 	if !e.serveSource(q, src) {
 		return false

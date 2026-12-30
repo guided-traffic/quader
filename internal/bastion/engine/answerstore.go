@@ -473,6 +473,9 @@ type privDoc struct {
 	ETag   string
 	// Transfer is what [cache.Entry.Transfer] is of a shared document.
 	Transfer bool
+	// Download is the SHA-256 of Body, hex, where the main installation counted the answer as a download, and empty otherwise: a serve
+	// of the copy is reported with it, as one of a counted entry is (R-BAS-059).
+	Download string
 	// Signature is what [cache.Entry.Signature] is of a shared document; kept for the anonymous caller's copies only.
 	Signature string
 }
