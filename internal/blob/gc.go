@@ -1100,6 +1100,9 @@ func (r *run) finishRows(ctx context.Context) error {
 // within handover_delay is taken over with a compare-and-set claim, so that two
 // runs that read the same row cannot both delete its object, and is then
 // finished under the same hand-over deadline as a row this run claimed itself.
+// The run's own claims whose delete had no known outcome are not read: the next
+// run takes them over, because a store in trouble is not asked again and again
+// within one run.
 func (r *run) finishEligible(ctx context.Context) (int, error) {
 	if p, err := r.paused(ctx); err != nil || p {
 		r.res.Paused = p
@@ -1111,6 +1114,10 @@ func (r *run) finishEligible(ctx context.Context) (int, error) {
 		deleted bool
 	}
 	var rows []row
+	own := make([][]byte, 0, len(r.claimed)) // never nil: NULL would leave out every row
+	for d := range r.claimed {
+		own = append(own, d.Bytes())
+	}
 	err := r.c.db.InTx(ctx, func(tx meta.Tx) error {
 		rows = rows[:0]
 		qs, err := queries(tx)
@@ -1118,7 +1125,7 @@ func (r *run) finishEligible(ctx context.Context) (int, error) {
 			return err
 		}
 		rs, err := qs.EligibleBlobs(ctx, q.EligibleBlobsParams{
-			HandoverSecs: r.c.cfg.HandoverDelay.Seconds(), SettleSecs: r.c.cfg.DeleteSettle.Seconds(),
+			Own: own, HandoverSecs: r.c.cfg.HandoverDelay.Seconds(), SettleSecs: r.c.cfg.DeleteSettle.Seconds(),
 			Batch: int32(min(r.c.cfg.BatchSize, math.MaxInt32)), //nolint:gosec // bounded by the min
 		})
 		if err != nil {
@@ -1136,9 +1143,6 @@ func (r *run) finishEligible(ctx context.Context) (int, error) {
 	}
 	var toDelete, toDrop []Digest
 	for _, x := range rows {
-		if _, mine := r.claimed[x.d]; mine {
-			continue
-		}
 		if x.deleted {
 			toDrop = append(toDrop, x.d)
 		} else {

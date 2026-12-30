@@ -6,12 +6,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/blobtest"
 	"github.com/guided-traffic/quader/internal/config"
 )
 
@@ -402,6 +404,74 @@ func TestGCDrain(t *testing.T) {
 			}
 		}
 	})
+}
+
+// A run whose deletes had no known outcome still drops the rows that wait behind its own claims.
+func TestR_STOR_024_ARunsUnfinishedClaimsHoldNoOtherRowBack(t *testing.T) {
+	ctx := context.Background()
+	p := newPG(t)
+	m := newMemConns(t, p, 100, func(c *config.Storage) { // the circuit stays closed: the run goes on after a failed delete
+		c.GC.BatchSize, c.GC.DeleteSettle, c.GC.HandoverDelay = 2, 400*time.Millisecond, 2*time.Second
+	})
+	own := []blob.Digest{commit(t, m.seed, memData(16, 1)), commit(t, m.seed, memData(16, 2))}
+	left := func(n byte, deletedAt string) blob.Digest {
+		d := blob.Digest{n}
+		p.exec(t, `INSERT INTO quader.blobs (sha256, sha1, md5, sha512, size, state, object_deleted_at) VALUES ($1, $2, $3, $4, 1, 'deleting', `+deletedAt+`)`,
+			d.Bytes(), make([]byte, 20), make([]byte, 16), make([]byte, 64))
+		return d
+	}
+	for _, s := range []*blobtest.Store{m.a, m.b} {
+		s.SetFault(func(op, key string) error {
+			if op == "delete" || op == "delete_many" {
+				return transient(op, key)
+			}
+			return nil
+		})
+	}
+	// While the run is held after its deletes, its claims pass handover_delay and two rows of another run arrive: one whose delete has
+	// settled, one that run still works on.
+	var settled, foreign blob.Digest
+	var once sync.Once
+	c := m.collector()
+	c.Fault = func(point string) error {
+		if point == "record:after" {
+			once.Do(func() {
+				time.Sleep(m.cfg.GC.HandoverDelay + 50*time.Millisecond)
+				settled, foreign = left(0xf1, "now() - interval '1 minute'"), left(0xf2, "NULL")
+			})
+		}
+		return nil
+	}
+	res, err := c.Run(ctx, blob.RunOptions{Mode: blob.GCFull})
+	if err != nil || res.Deleted != 0 || settled == (blob.Digest{}) {
+		t.Fatalf("run %+v, err %v, held %v: want no delete with a known outcome", res, err, settled != (blob.Digest{}))
+	}
+	if _, _, ok := p.state(t, settled); ok {
+		t.Error("the settled row of another run waits behind the run's own claims")
+	}
+	if st, _, ok := p.state(t, foreign); !ok || st != "deleting" {
+		t.Errorf("the row another run works on is %q, want it left alone", st)
+	}
+	for _, d := range own {
+		if st, _, ok := p.state(t, d); !ok || st != "deleting" {
+			t.Errorf("the run's own claim is %q, want deleting", st)
+		}
+		if _, ok := m.a.Data(key(d)); !ok {
+			t.Error("the object of a claim whose delete failed is gone")
+		}
+	}
+
+	m.a.SetFault(nil)
+	m.b.SetFault(nil)
+	time.Sleep(m.cfg.GC.DeleteSettle + 50*time.Millisecond) // handed over: the next run takes them after delete_settle
+	if res, err = m.collector().Run(ctx, blob.RunOptions{Mode: blob.GCIncremental}); err != nil || res.Deleted != 2 {
+		t.Fatalf("the next run %+v, err %v: want the two claims finished", res, err)
+	}
+	for _, d := range own {
+		if _, _, ok := p.state(t, d); ok {
+			t.Error("a claim of the run before remains")
+		}
+	}
 }
 
 // fakeRun is the part of the job framework's handle that RunJob uses.

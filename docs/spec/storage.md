@@ -3761,7 +3761,8 @@ reclaimed: rules 1–4 above do not rely on the queue, so safety is the same wit
 run before new candidates, and before a run ends it waits up to `delete_settle` to finish (6) for
 the rows it deleted, in as many batches as they need (Q-STOR-216), and (4)–(6) for handed-over rows
 that became eligible meanwhile, so an upload waiting for such a row (R-STOR-005) is not left until
-the next scheduled run. With several
+the next scheduled run. A pass reads only rows the run can finish: its own claims whose delete had no known
+outcome are left out before the batch is counted, and the next run takes them over. With several
 `worker` replicas and node drains at any time (INV-12), a collection run regularly moves from one
 worker to another (R-ARCH-016), so the hand-over has rules of its own:
 

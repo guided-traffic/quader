@@ -10158,3 +10158,13 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Integration, `postgres` | no case more: `TestInTx` reads the kind of the error it had | none | none | none |
 
 No client and no end-to-end case. With 25 formats the same: the retry is one path for every write.
+
+## 563. What a collection run behind its own unfinished claims adds (2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) against the integration stack, with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `blob` | `TestR_STOR_024_ARunsUnfinishedClaimsHoldNoOtherRowBack`: two runs over two stores in memory; 2 s of it is the hand-over delay the first run has to pass | 3.9 s | two blobs of 16 bytes on two stores, two rows without an object | `integration` about 4 s |
+
+No client and no end-to-end case. With 25 formats the same: the collection knows no format.

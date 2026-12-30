@@ -258,13 +258,14 @@ func (q *Queries) DropBlobRows(ctx context.Context, arg DropBlobRowsParams) erro
 
 const eligibleBlobs = `-- name: EligibleBlobs :many
 SELECT sha256, size, (object_deleted_at IS NOT NULL)::boolean AS object_deleted FROM blobs
- WHERE state = 'deleting' AND (
-       (object_deleted_at IS NULL AND state_changed_at < now() - make_interval(secs => $1::float8))
-    OR (object_deleted_at IS NOT NULL AND object_deleted_at < now() - make_interval(secs => $2::float8)))
- ORDER BY state_changed_at LIMIT $3
+ WHERE state = 'deleting' AND NOT (sha256 = ANY($1::bytea[])) AND (
+       (object_deleted_at IS NULL AND state_changed_at < now() - make_interval(secs => $2::float8))
+    OR (object_deleted_at IS NOT NULL AND object_deleted_at < now() - make_interval(secs => $3::float8)))
+ ORDER BY state_changed_at LIMIT $4
 `
 
 type EligibleBlobsParams struct {
+	Own          [][]byte
 	HandoverSecs float64
 	SettleSecs   float64
 	Batch        int32
@@ -277,9 +278,16 @@ type EligibleBlobsRow struct {
 }
 
 // The rows earlier runs left: object deleted and settled (step 6), or claimed and
-// not finished within handover_delay (steps 4 to 6).
+// not finished within handover_delay (steps 4 to 6). own are the run's own
+// unfinished claims: they are left out before the limit, so that a full batch of
+// them holds back no other row (R-STOR-024). An empty list, never NULL.
 func (q *Queries) EligibleBlobs(ctx context.Context, arg EligibleBlobsParams) ([]EligibleBlobsRow, error) {
-	rows, err := q.db.Query(ctx, eligibleBlobs, arg.HandoverSecs, arg.SettleSecs, arg.Batch)
+	rows, err := q.db.Query(ctx, eligibleBlobs,
+		arg.Own,
+		arg.HandoverSecs,
+		arg.SettleSecs,
+		arg.Batch,
+	)
 	if err != nil {
 		return nil, err
 	}

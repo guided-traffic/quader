@@ -79,9 +79,11 @@ DELETE FROM blob_copy_queue
 
 -- name: EligibleBlobs :many
 -- The rows earlier runs left: object deleted and settled (step 6), or claimed and
--- not finished within handover_delay (steps 4 to 6).
+-- not finished within handover_delay (steps 4 to 6). own are the run's own
+-- unfinished claims: they are left out before the limit, so that a full batch of
+-- them holds back no other row (R-STOR-024). An empty list, never NULL.
 SELECT sha256, size, (object_deleted_at IS NOT NULL)::boolean AS object_deleted FROM blobs
- WHERE state = 'deleting' AND (
+ WHERE state = 'deleting' AND NOT (sha256 = ANY(@own::bytea[])) AND (
        (object_deleted_at IS NULL AND state_changed_at < now() - make_interval(secs => @handover_secs::float8))
     OR (object_deleted_at IS NOT NULL AND object_deleted_at < now() - make_interval(secs => @settle_secs::float8)))
  ORDER BY state_changed_at LIMIT @batch;
