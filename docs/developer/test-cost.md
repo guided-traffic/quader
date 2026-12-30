@@ -9637,3 +9637,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 
 No client and no end-to-end case. With 25 formats nothing grows. The pinned ClamAV's answer for such a tar was measured once by hand
 (malware-scanning.md R-MAL-030).
+
+## 519. What a joblib file of before 0.10 that lies open adds (SRF-OLDJOBLIB-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/malware/modelcheck` | `TestR_MAL_044_AnArrayWrapperOfBeforeJoblib010IsJudgedByTheFileItNames`: 20 pickles for each of the two module paths, open and in a zip; `TestR_MAL_044_AFileNamedAsAnArrayIsWalkedAsAPickle`: five files; two walks more in `TestR_MAL_044_ManyStringsLeaveRoomForTheImports` | 0.01 s together | pickles of under 200 bytes | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows.
