@@ -163,6 +163,15 @@ func refetchFailed(ctx context.Context, damage string, cause error) *errs.Error 
 	return lostContent(ctx, damage, why, cause)
 }
 
+// refillFailed is the answer for a request whose document or HEAD, asked before the fetch, failed: a refusal of step 9a is the 429 it is
+// for any fetch (R-LIM-022), whose Retry-After is the caller's window; anything else is [refetchFailed].
+func refillFailed(ctx context.Context, damage string, err error) error {
+	if isBudget(err) {
+		return err
+	}
+	return refetchFailed(ctx, damage, err)
+}
+
 // lostOr is the answer of a request that found nothing to serve and may not, or cannot, fetch: miss, the answer of an
 // uncached item, unless the stored item is lost (damage, its blob's content state, is not empty) and the request is a client's.
 // A mirror's pass keeps miss, whose outcomes it reads (an open circuit is a wait, R-REPO-054).
@@ -257,11 +266,11 @@ func (e *Engine) refillArtifact(ctx context.Context, rq Request, w http.Response
 		if errs.KindOf(err) == errs.NotFound {
 			return lostContent(ctx, damage, "the upstream's document of the package no longer names it", nil)
 		}
-		return refetchFailed(ctx, damage, err)
+		return refillFailed(ctx, damage, err)
 	}
 	if r.Method == http.MethodHead {
 		if err := e.head(ctx, rq, w); err != nil {
-			return refetchFailed(ctx, damage, err)
+			return refillFailed(ctx, damage, err)
 		}
 		return nil
 	}
@@ -275,6 +284,8 @@ func (e *Engine) refillArtifact(ctx context.Context, rq Request, w http.Response
 	}
 	fwd := CacheStatus{Forwarded: "uri-miss", FwdStatus: res.status}
 	switch {
+	case st.budget != nil:
+		return withStatus(st.budget, CacheStatus{})
 	case st.share != nil:
 		return withStatus(refetchFailed(ctx, damage, st.share), failedStatus(st.share, res.status))
 	case res.err != nil:

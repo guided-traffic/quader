@@ -38,6 +38,20 @@ func (s liveItems) Live(_ context.Context, _ items.RepoRef, path string) (items.
 	return items.Item{Path: path, Kind: items.KindFile, ContentStatus: "ok"}, ok, nil
 }
 
+// requestsPerHour is a limits engine under which every anonymous address has n upstream requests in an hour; its counters are in memory.
+func requestsPerHour(n int64) *limits.Engine {
+	var figures limits.Figures
+	figures[limits.UpstreamRequestsPerHour] = n
+	x := limits.NewIndex(limits.Snapshot{
+		Profiles: []limits.Profile{{ID: "p", Key: "few", Name: "few", Figures: figures}},
+		Rules:    []limits.Rule{{ID: "r", Place: limits.InstancePlace(), WhoKind: limits.WhoEvery, WhoRef: limits.EveryAnonymous, Profile: "few"}},
+		Settings: limits.Settings{Mode: limits.ModeEnforce, BlockSeconds: 900, Version: 1},
+	})
+	return limits.NewEngine(limits.Options{
+		Store: kv.NewMemoryLimits(), Index: func() *limits.Index { return x }, Replica: "r1", Share: func() int { return 1 },
+	})
+}
+
 // R-LIM-022, R-REPO-026: the refusal of a caller's upstream budget answers that caller alone, also where the fetch it leads met it at the
 // discovery document: a request that waited for the fetch fetches under its own budget. In-memory counters and a loopback upstream,
 // bodies of bytes; milliseconds.
@@ -46,16 +60,7 @@ func TestR_LIM_022_ABudgetMetAtTheDiscoveryDocumentIsItsCallersOwn(t *testing.T)
 	w.body = []byte("{}")
 	w.e.o.Items = liveItems{w.items}
 	w.e.o.Blobs = storeAway{} // a document is served as it was fetched: each fetch reads its own
-	var figures limits.Figures
-	figures[limits.UpstreamRequestsPerHour] = 2 // the discovery document and the file
-	x := limits.NewIndex(limits.Snapshot{
-		Profiles: []limits.Profile{{ID: "p", Key: "two", Name: "two", Figures: figures}},
-		Rules:    []limits.Rule{{ID: "r", Place: limits.InstancePlace(), WhoKind: limits.WhoEvery, WhoRef: limits.EveryAnonymous, Profile: "two"}},
-		Settings: limits.Settings{Mode: limits.ModeEnforce, BlockSeconds: 900, Version: 1},
-	})
-	le := limits.NewEngine(limits.Options{
-		Store: kv.NewMemoryLimits(), Index: func() *limits.Index { return x }, Replica: "r1", Share: func() int { return 1 },
-	})
+	le := requestsPerHour(2)  // the discovery document and the file
 	ask := func(client, path string, held <-chan struct{}) <-chan error {
 		done := make(chan error, 1)
 		go func() {

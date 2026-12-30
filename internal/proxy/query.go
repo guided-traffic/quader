@@ -222,12 +222,6 @@ func (e *Engine) mayContact(ctx context.Context, p Populate) bool {
 	return false
 }
 
-// isBudget reports a refusal of step 9a (R-LIM-022).
-func isBudget(err error) bool {
-	var be *limits.BudgetError
-	return errors.As(err, &be)
-}
-
 // queryOnce runs fn once for the identical queries in flight on this replica. A request that
 // waited is told so; one whose leader ended before the contact did asks again, and so does one of
 // another caller than a leader that was refused for its caller's part of the fetch slots.

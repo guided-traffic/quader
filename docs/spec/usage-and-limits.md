@@ -1156,6 +1156,8 @@ R-REPO-025 gains a step between 9 and 10:
   ([Q-LIM-9](#q-lim-9--an-expired-document-is-served-stale-within-maxstaleseconds-when-the-upstream-budget-is-used-up)): within it
   (or with `0`, unbounded) the stale document is served with `Cache-Status: quader; hit; detail=stale-budget`; beyond it the answer
   is 429.
+- A file whose stored copy is lost and that is fetched again (R-STOR-027) meets 9a like a miss: without room the answer is the
+  `429`, not the `503` of the lost copy.
 - A follower of a flight does not pass 9a: it pays cached bytes only (R-LIM-006). A request that becomes the leader of its own fetch
   after waiting passes 9a then.
 - Background requests (`proxy.PriorityBackground`) skip 9a; W-25's background download passes it for its triggering caller

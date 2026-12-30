@@ -10267,3 +10267,13 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Chart, `test/chart` | four renders more in `TestR_HA_023_TheBaseBackupAlertsReadTheBackupToolsMetric`; one name more in `TestR_HA_023_PlatformChecks` | 0.3 s each | none | none measurable |
 
 No integration case, no client and no end-to-end case. With 25 formats the same.
+
+## 573. What a lost file under a used-up download limit adds (SRF-REFILLLIMIT-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/proxy` | a `GET`, a `HEAD` and a file whose document is read first, of a caller at its limit; another caller who waited for the same fetch | 0.05 s in all | two bytes a file | none measurable |
+
+No integration case, no client and no end-to-end case. With 25 formats the same: every format's files go through the one refill.

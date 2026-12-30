@@ -3847,9 +3847,9 @@ sequenceDiagram
   validators. An artifact keeps its recorded digest (R-REPO-041): an upstream that serves other bytes now repairs nothing. A
   client's request that cannot fill it (the cache view, `only-if-cached`, offline, an open circuit, a negative entry, the
   populate check, an upstream failure) is answered `503 content_unavailable` with `Retry-After`, never the `404` of an uncached
-  item and never `500`. Its sentence names the damage (every stored copy damaged, or none there just now), why the remote did not
-  fetch it, for a failed fetch whose failure it was (the upstream's, the connection's or Quader's), and the request ID; the download
-  queue's client failure names the damaged or missing copy as the cause of the fetch ([Q-REPO-701](#q-repo-701--a-lost-items-answer-names-the-damage-and-whose-the-failed-fetch-was),
+  item and never `500`; a refusal of the caller's download limit is the `429` it is for any fetch (step 9a). The sentence of the `503`
+  names the damage (every stored copy damaged, or none there just now), why the remote did not fetch it, for a failed fetch whose
+  failure it was (the upstream's, the connection's or Quader's), and the request ID; the download queue's client failure names the damaged or missing copy as the cause of the fetch ([Q-REPO-701](#q-repo-701--a-lost-items-answer-names-the-damage-and-whose-the-failed-fetch-was),
   [storage.md](storage.md) Q-STOR-847). A mirror's pass and a row of the download queue that fill it again name that cause in their
   failure as well, and the answer of the backoff after an unrepaired fill ends with the request ID
   ([Q-REPO-702](#q-repo-702--a-background-refetch-names-its-cause-and-the-backoffs-answer-the-request-id)). A document the upstream answers 404 or 410 is marked gone as on any refresh (R-REPO-029), and its
@@ -10723,7 +10723,8 @@ item as a cache miss and fetches it again; nothing implemented it, and no read m
   that keeps the stored document (npm keeps a stored document newer than the upstream's, R-NPM-024) leaves it lost: `503`. A
   `404` or `410` marks the document gone as on any refresh (R-REPO-029), and the answer is the format's `404`.
 - **Answers.** A client's request that cannot fill a lost item is answered `503 content_unavailable` with `Retry-After`: the
-  cause's (an open circuit's), else 30 s as for any missing object (R-STOR-012). The detail names why it was not filled (the cache
+  cause's (an open circuit's), else 30 s as for any missing object (R-STOR-012); but a refusal of the caller's download limit is the
+  `429` it is for any fetch (R-LIM-022). The detail names why it was not filled (the cache
   view, offline, the circuit, the upstream's answer, the populate check, other content upstream). Never the `404` of an uncached
   item (the item exists, R-HA-024) and never `500`. A mirror's pass keeps the outcomes of a miss, which it reads (an open circuit is
   a wait, R-REPO-054). An object store that is unavailable during the fill keeps its own `503 object_store_unavailable`.

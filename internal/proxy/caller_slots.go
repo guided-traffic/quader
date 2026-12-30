@@ -9,6 +9,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/limits"
 )
 
 // The part of the fetch slots one caller holds (repositories-and-proxy.md R-REPO-040, Q-REPO-38290 to Q-REPO-38330): the client fetches a
@@ -122,6 +123,13 @@ func (r *slotRefusal) answer(a slotAsk, timeout time.Duration) error {
 // (storage.md R-STOR-004), of the staged fills (R-STOR-118) or of the fetch slots. Such a refusal is no answer for another caller.
 func ownShare(err error) bool {
 	return errors.Is(err, blob.ErrSpoolShare) || errors.Is(err, errStagedShare) || errors.Is(err, errCallerSlots)
+}
+
+// isBudget reports a refusal of step 9a (R-LIM-022): the caller's download limit, or the remote's ceiling of the caller's class, has no
+// room. It is no answer for another caller either.
+func isBudget(err error) bool {
+	var be *limits.BudgetError
+	return errors.As(err, &be)
 }
 
 // contest tells the request that fetches for others that one of them is another caller's. A nil contest tells nothing.
