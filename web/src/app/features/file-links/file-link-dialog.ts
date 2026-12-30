@@ -34,7 +34,7 @@ export interface FileLinkDialogData {
  * each address it works at (every deployment of a Bastion that distributes the repository first, then this installation, bastion.md
  * R-BAS-139). Below, the file's links a page at a time with **Load more** and their number, those nobody ended first as the API orders
  * them: each with its hint, who made it when, how often and when it was last used, and its state; a link whose creator can no longer
- * publish there is paused with the sentence why (Q-UI-1865). The caller's own live link is shown again
+ * download or publish it is paused with the sentence why (Q-UI-1865). The caller's own live link is shown again
  * with **Show link**; every live link, the caller's or another's, is revoked with **Revoke** after the product's confirmation (Q-UI-1866).
  * The list reads itself again while the dialog is open, so a count that changes by others' downloads changes here (R-UI-213).
  */

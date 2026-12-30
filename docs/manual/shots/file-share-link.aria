@@ -17,7 +17,7 @@
     - text: Paused Created <time> ·
     - time: <time>
     - text: by noor Not used yet
-    - paragraph: The person who created it can no longer publish here. It opens again when they can.
+    - paragraph: The person who created it can no longer download or publish this file. It opens again when they can.
     - button "More actions for the link qdr_lnk_<link>…"
   - listitem:
     - code: qdr_lnk_<link>…

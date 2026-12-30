@@ -30,7 +30,7 @@ export function linkAddresses(link: Pick<RevealedFileLink, 'url' | 'address'>, d
 }
 
 /**
- * The state of a link in a word (R-UI-278): it opens the file, it is paused because its creator can no longer publish there (Q-UI-1865),
+ * The state of a link in a word (R-UI-278): it opens the file, it is paused because its creator can no longer download or publish it (Q-UI-1865),
  * a publisher revoked it, or its file was deleted.
  */
 export function linkStateWord(state: FileLinkState): string {
@@ -47,16 +47,16 @@ export function linkStateWord(state: FileLinkState): string {
 }
 
 /**
- * Why a link in its state does not open its file although nobody ended it (Q-UI-1865): its creator no longer holds `deploy` there, and the
- * link opens again when that access returns; null for every other state.
+ * Why a link in its state does not open its file although nobody ended it (Q-UI-1865): its creator no longer holds `read` and `deploy` there, and
+ * the link opens again when that access returns; null for every other state.
  */
 export function linkStateReason(state: FileLinkState): string | null {
   return state === 'creatorWithoutAccess'
-    ? $localize`:@@file-links.state.creator-without-access.reason:The person who created it can no longer publish here. It opens again when they can.`
+    ? $localize`:@@file-links.state.creator-without-access.reason:The person who created it can no longer download or publish this file. It opens again when they can.`
     : null;
 }
 
-/** Whether a link is not ended: it opens its file, or would once its creator may publish again. Such a link can be revoked. */
+/** Whether a link is not ended: it opens its file, or would once its creator may read and publish it again. Such a link can be revoked. */
 export function linkLive(link: Pick<FileLink, 'state'>): boolean {
   return link.state === 'active' || link.state === 'creatorWithoutAccess';
 }

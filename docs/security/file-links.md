@@ -13,9 +13,9 @@ under which ceilings, what keeps it out of other hands, and what a holder, a gue
 |---|---|
 | A token of the type `lnk` in the format of every token: 256 random bits, 232 after the public hint, a CRC-32 that a scanner and a Bastion check offline ([identity-and-authentication.md](../spec/identity-and-authentication.md) R-AUTH-022) | [format.go](../../internal/auth/token/format.go) |
 | The database knows it by its SHA-256 and keeps it sealed by the key ring, so its creator is shown it again ([Q-STOR-535](../spec/storage.md#q-stor-535--a-link-is-stored-sealed-and-shown-again)) | [filelinks.go](../../internal/filelinks/filelinks.go), column `file_link.sealed_secret` registered with `internal/secrets` |
-| Only a person in a session with a recent sign-in makes one; every token, a CI token included, is `403 session_required` before anything is read ([Q-STOR-644](../spec/storage.md#q-stor-644--only-a-person-makes-a-link-through-a-session-with-a-recent-sign-in)) | [file_links_api.go](../../internal/api/v1/file_links_api.go) `linkSession`, `x-quader-recent-auth` of `createFileLink` |
+| Only a person in a session with a recent sign-in makes one, with `read` of the file beside `deploy` on its path; every token, a CI token included, is `403 session_required` before anything is read ([Q-STOR-644](../spec/storage.md#q-stor-644--only-a-person-makes-a-link-through-a-session-with-a-recent-sign-in)) | [file_links_api.go](../../internal/api/v1/file_links_api.go) `linkSession`, `x-quader-recent-auth` of `createFileLink` |
 | Only its creator is shown it again, in a session with a recent sign-in and the creation's rights now ([Q-STOR-646](../spec/storage.md#q-stor-646--a-link-is-shown-again-to-its-creator-only)); the list and the read have no member for it, so only the creation's and the reveal's answers hold it and stay uncompressed against a guess from their length ([Q-API-576](../spec/api-and-ui.md#q-api-576--the-list-and-the-read-of-links-answer-a-schema-without-the-link)) | [file_links_api.go](../../internal/api/v1/file_links_api.go) `RevealFileLink`, [pg.go](../../internal/filelinks/pg.go) `Sealed`, `FileLink` and `RevealedFileLink` of [openapi.yaml](../../api/openapi.yaml) |
-| It opens only while its creator is an active user whose own decision allows `deploy` on the file's path, decided at every request; a creator who is not a user, or unknown, opens nothing ([Q-STOR-645](../spec/storage.md#q-stor-645--a-link-opens-only-while-its-creator-may-deploy-to-its-path)) | [auth/link.go](../../internal/auth/link.go) `linkCreator`, [authz/link.go](../../internal/authz/link.go) `creatorMayDeploy` |
+| It opens only while its creator is an active user whose own decision allows `read` of the artifact and `deploy` on the file's path, decided at every request; a creator who is not a user, or unknown, opens nothing ([Q-STOR-645](../spec/storage.md#q-stor-645--a-link-opens-only-while-its-creator-may-deploy-to-its-path), [Q-STOR-70150](../spec/storage.md#q-stor-70150--a-link-is-made-shown-again-and-opened-with-its-creators-read-of-the-file-beside-deploy)) | [auth/link.go](../../internal/auth/link.go) `linkCreator`, [authz/link.go](../../internal/authz/link.go) `creatorMayShare` |
 | It is a credential of its route's path only: in `Authorization` it is an unknown token, refused without a lookup | [validate.go](../../internal/auth/token/validate.go) |
 | On the route, the stage reads the link and nothing else: `Authorization`, the session cookie, the API-key header and a client certificate are ignored, valid or not | [link.go](../../internal/auth/link.go) `byLink` |
 | The link subject reads the artifact at one path of one local repository; no listing, no description, no other path, no write, no fill | [authz/link.go](../../internal/authz/link.go) |
@@ -39,7 +39,7 @@ under which ceilings, what keeps it out of other hands, and what a holder, a gue
 | Redirect to the object store | `/files/` hands a client no signed link; a handover per blob goes to a Bastion only and carries the object's link, never the file's |
 | The malware and signature gates | A file a gate refuses or waits for is the one refusal: through a link a file behind a strict gate is not available until its check passed |
 | A token, a CI job, a narrow token | Makes no link and is shown none: a leaked or short-lived credential mints no permanent public one (R-AUTH-027) |
-| Another publisher of the repository | Lists and revokes every link of the files it may deploy to, and is shown none of them again: one credential no longer collects every publisher's links |
+| Another publisher of the repository | Lists and revokes every link of the files it may deploy to, also one it may not read, and is shown none of them again: one credential no longer collects every publisher's links |
 | A creator removed from the project, a group or a policy, disabled or deleted | The link opens nothing from the next request on, the one refusal; it is listed `creatorWithoutAccess` and opens again when the access returns ([Q-STOR-647](../spec/storage.md#q-stor-647--a-link-whose-creator-lost-access-stays-and-comes-back-with-the-access)); a Bastion drops its kept answer at the feed's `grants` entry or the `principal` entry that names the creator, and asks again ([Q-BAS-22830](../spec/bastion.md#q-bas-22830--the-marking-of-a-link-names-its-creator)) |
 | A taken-over Bastion | It sees the links that pass through it and can mint none: no key that makes links leaves the main installation ([Q-STOR-533](../spec/storage.md#q-stor-533--a-link-is-a-token-in-the-path-of-a-route-of-its-own-not-a-signed-address)) |
 | A holder of the database and the key ring | Reads every live link, as every stored secret ([Q-STOR-535](../spec/storage.md#q-stor-535--a-link-is-stored-sealed-and-shown-again)) |
@@ -53,7 +53,7 @@ under which ceilings, what keeps it out of other hands, and what a holder, a gue
    │        its creator in the principal cache ──none/unknown──▶ the same, failure counted
    ├─ route: name is the file's? ──no──▶ 404
    ├─ decision: exposure, distribution, the link's one file ──no──▶ 404
-   │           its creator an active user who may deploy there ──no──▶ 404
+   │           its creator an active user who may read and deploy there ──no──▶ 404
    ├─ Stat: patterns, the item, the format, the gates ──no──▶ 404
    └─ limits, then 200 with the link's headers
 ```
@@ -117,17 +117,17 @@ real: a link revoked because it leaked while the Bastion is cut off; the operato
 Component: the link's item ([Q-STOR-536](../spec/storage.md#q-stor-536--a-link-follows-its-item-and-a-delete-ends-it)). Subject: a link to
 a file that is overwritten in place. Live for every link of a repository that allows an overwrite. A link opens the item it was made for,
 and an overwrite keeps the item, so its holder downloads the new bytes too, also those another publisher wrote, for as long as the link's
-creator may deploy to the path. That is the publisher's purpose (a stable download address); what makes it a risk: a link sent for one
+creator may read it and deploy to the path. That is the publisher's purpose (a stable download address); what makes it a risk: a link sent for one
 release of a file that later holds something its holder must not read. The publisher's lever is the revoke, or a new path per release.
 
 ### H-5025 · A file or a repository may have any number of links
 
 Component: the links' rows (`Create` of [filelinks.go](../../internal/filelinks/filelinks.go), R-STOR-112). Subject: the publisher who
 looks through the links to revoke some, and the database's size. Live for every repository whose files can be shared by link. A person
-who may deploy creates links without a limit, and ended links are kept. The list hides none: it is read page by page, the links nobody revoked first
+who may read and deploy creates links without a limit, and ended links are kept. The list hides none: it is read page by page, the links nobody revoked first
 ([Q-API-36300](../spec/api-and-ui.md#q-api-36300--the-links-of-a-file-are-a-paged-list-those-nobody-revoked-first)).
 
 What limits it: only a person in a session creates a link, never a token or a CI job; each creation is an audit event; a link ends with
-its file and opens nothing while its creator may not deploy. A bound on live links would refuse a real use, a link per customer or ticket
+its file and opens nothing while its creator may not read or deploy. A bound on live links would refuse a real use, a link per customer or ticket
 over years. What makes it real: a publisher who creates links by the thousand before leaving; taking the right to deploy away stops them
 all at once.

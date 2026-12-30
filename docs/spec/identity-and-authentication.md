@@ -2331,7 +2331,7 @@ Priority: **MVP** · Covers: TOK-002, TOK-004, TOK-006
 | Service-account token (SAT) | `qdr_sat_` | service account; each SAT is a secret of one technical token (R-AUTH-045), which the UI and the API name a technical token | administrators, Owners of the account's project, owners (P1), `quader admin` |
 | CI token (CIT) | `qdr_cit_` | CI identity mapping | the CI exchange only ([ci-federation.md](ci-federation.md)) |
 | Bastion token (BST) | `qdr_bst_` | Bastion registration (principal kind `bastion`) | holders of `endpoints:write`, `quader admin bastion token create`; accepted only by the Bastion interface ([bastion.md](bastion.md) R-BAS-004, R-BAS-005; phase 5b) |
-| Link to a stored file (LNK) | `qdr_lnk_` | none: the link subject of one file | whoever may deploy to the file's path; read only from the path of `/files/-/<link>/<name>`, an unknown token in a header ([storage.md](storage.md) R-STOR-112, R-STOR-113); shown again from its sealed copy ([Q-STOR-535](storage.md#q-stor-535--a-link-is-stored-sealed-and-shown-again)), the one exception to "exactly once" below |
+| Link to a stored file (LNK) | `qdr_lnk_` | none: the link subject of one file | whoever may read the file and deploy to its path; read only from the path of `/files/-/<link>/<name>`, an unknown token in a header ([storage.md](storage.md) R-STOR-112, R-STOR-113); shown again from its sealed copy ([Q-STOR-535](storage.md#q-stor-535--a-link-is-stored-sealed-and-shown-again)), the one exception to "exactly once" below |
 
 **Format.** The format is exact, so independent implementations and secret scanners agree:
 

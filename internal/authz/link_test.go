@@ -7,7 +7,7 @@ import (
 )
 
 // linkSub is the link subject of a request on the link route, as edge.SubjectOf builds it: the one file the link opens, or none, made by
-// alice, a developer who may deploy everywhere in the fixtures.
+// alice, a developer who may read and deploy everywhere in the fixtures.
 func linkSub(endpoint, repo, path string) Subject {
 	return linkBy(endpoint, repo, path, creatorOf(aliceSub))
 }
@@ -26,14 +26,17 @@ func creatorOf(sub Subject) *LinkCreator {
 	return &LinkCreator{ID: sub.ID, Kind: sub.Kind, Name: sub.Name, Active: true, Groups: sub.Groups}
 }
 
-// TestR_STOR_112_ALinkOpensOnlyWhileItsCreatorMayDeploy: a link opens its file only while its creator is an active user whose own
-// decision allows deploy on the file's path (Q-STOR-645): a creator who may deploy opens it, also on an endpoint and through a Bastion
-// that bind the request and not the creator; a creator without deploy, a disabled one, an unknown one, a service account and a CI
-// mapping that may deploy open nothing, each with the refusal of a link that opens nothing. The creator's access comes back with its
-// grant: nothing is stored about the refusal.
-func TestR_STOR_112_ALinkOpensOnlyWhileItsCreatorMayDeploy(t *testing.T) {
+// TestR_STOR_112_ALinkOpensOnlyWhileItsCreatorMayReadAndDeploy: a link opens its file only while its creator is an active user whose own
+// decision allows read of the artifact and deploy on the file's path (Q-STOR-645, Q-STOR-70150): a creator who may do both opens it, also
+// on an endpoint and through a Bastion that bind the request and not the creator; a creator who holds one of the two or neither, a
+// disabled one, an unknown one, a service account and a CI mapping that may do both open nothing, each with the refusal of a link that
+// opens nothing. The creator's access comes back with its grant: nothing is stored about the refusal.
+func TestR_STOR_112_ALinkOpensOnlyWhileItsCreatorMayReadAndDeploy(t *testing.T) {
+	const idDepositor, idReader = "user-depositor", "user-reader"
 	f := exposureFixture().levels("generic-local", "private", "private").distribute(bastionPartners, "generic-other").
-		policy(policyDef{name: "bot-deploy", selectors: []string{"@any"}, entries: map[string][]string{idBot: {"read", "deploy"}}})
+		policy(policyDef{name: "bot-deploy", selectors: []string{"@any"}, entries: map[string][]string{
+			idBot: {"read", "deploy"}, idDepositor: {"deploy"}, idReader: {"read"},
+		}})
 	e := newTestEngine(t, f, func(o *Options) { o.Ceiling = exposureCeiling() })
 	const file = "releases/1.0/app.zip"
 	disabled := creatorOf(aliceSub)
@@ -42,9 +45,11 @@ func TestR_STOR_112_ALinkOpensOnlyWhileItsCreatorMayDeploy(t *testing.T) {
 	bot := &LinkCreator{ID: idBot, Kind: principal.KindServiceAccount, Name: "ci-bot", Active: true}
 	n := 0
 	runAuthzCases(t, e, []authzCase{
-		{"a creator who may deploy opens the file", linkSub("default", "generic-local", file), read("generic-local", "", file), Allow, ReasonAllowLink, ""},
+		{"a creator who may read and deploy opens the file", linkSub("default", "generic-local", file), read("generic-local", "", file), Allow, ReasonAllowLink, ""},
 		{"through a Bastion's endpoint the creator's own decision counts", through(linkSub("default", "generic-other", file), bastionPartners), read("generic-other", "", file), Allow, ReasonAllowLink, ""},
-		{"a creator without deploy", linkBy("default", "generic-local", file, creatorOf(carolSub)), read("generic-local", "", file), DenyHidden, ReasonNoGrant, Read},
+		{"a creator with deploy alone", linkBy("default", "generic-local", file, creatorOf(userSub(idDepositor, "depositor"))), read("generic-local", "", file), DenyHidden, ReasonNoGrant, Read},
+		{"a creator with read alone", linkBy("default", "generic-local", file, creatorOf(userSub(idReader, "reader"))), read("generic-local", "", file), DenyHidden, ReasonNoGrant, Read},
+		{"a creator with neither", linkBy("default", "generic-local", file, creatorOf(carolSub)), read("generic-local", "", file), DenyHidden, ReasonNoGrant, Read},
 		{"a disabled creator", linkBy("default", "generic-local", file, disabled), read("generic-local", "", file), DenyHidden, ReasonNoGrant, Read},
 		{"an unknown creator", linkBy("default", "generic-local", file, nil), read("generic-local", "", file), DenyHidden, ReasonNoGrant, Read},
 		{"a service account that may deploy", linkBy("default", "generic-local", file, bot), read("generic-local", "", file), DenyHidden, ReasonNoGrant, Read},

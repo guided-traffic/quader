@@ -207,7 +207,7 @@ func TestR_STOR_113_TheLinkRouteServesItsFileAndRefusesEverythingElseAlike(t *te
 				}
 				uses := &noted{}
 				got := ask(t, tc.p, newTree(), tc.f, uses, m, tc.target, ceil...)
-				// A refused link opened nothing, so it is not marked: a decision that refuses (its creator may no longer deploy there)
+				// A refused link opened nothing, so it is not marked: a decision that refuses (its creator may no longer read or deploy there)
 				// leaves it refused before the lookup at a throttled address (Q-STOR-542).
 				if len(uses.opened) != 0 || len(uses.ids) != 0 {
 					t.Fatalf("a refused link was marked %v or counted %v", uses.opened, uses.ids)

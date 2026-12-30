@@ -69,7 +69,7 @@ func linkCreator(c *auth.LinkCreator) *caller.LinkCreator {
 // TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIsDeleted: in a private repository the publisher creates a
 // link in a signed-in session, a token makes none; anonymous curl fetches the file through it whatever else it sends, an overwrite serves
 // the new bytes, the publisher is shown the link again and a read of the link never carries it; a revoke ends it and so does the delete of
-// the file, journaled, and a later upload to the path opens nothing of it. A link opens its file only while its creator may deploy there:
+// the file, journaled, and a later upload to the path opens nothing of it. A link opens its file only while its creator may read and deploy there:
 // when the creator leaves the group that gave it deploy, the list shows creatorWithoutAccess and the link answers as an unknown one, and it
 // opens again when the creator is back. Every refusal is one answer, byte for byte but for the request ID, and names nothing.
 func TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIsDeleted(t *testing.T) {
@@ -197,7 +197,7 @@ func TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIs
 		t.Fatalf("list %v", list)
 	}
 
-	// Q-STOR-645, Q-STOR-647: a link opens its file while its creator may deploy there. dev deploys through the group devs; out of
+	// Q-STOR-645, Q-STOR-647: a link opens its file while its creator may read and deploy there. dev does through the group devs; out of
 	// it, its link is listed as creatorWithoutAccess to whoever manages it and answers as an unknown link; back in, it opens again.
 	dev := e.user("dev", "devs")
 	e.grant(a, "devs-deploy", []string{"generic-local"}, authz.PatternLists{}, map[string][]string{"group:devs": {"read", "deploy"}})
@@ -233,7 +233,7 @@ func TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIs
 	if st := stateOf(); st != "creatorWithoutAccess" {
 		t.Fatalf("dev's link after dev left devs: %v", devLink)
 	}
-	same("a link whose creator may no longer deploy", a.get("", devAddress))
+	same("a link whose creator lost access", a.get("", devAddress))
 	e.rejoin(dev)
 	if got := a.get("", devAddress); got.status != http.StatusOK || stateOf() != "active" {
 		t.Fatalf("dev's link with dev back in devs: %d, %v", got.status, devLink)

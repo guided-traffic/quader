@@ -98,7 +98,7 @@ describe('Share by link (R-UI-278)', () => {
     expect(buttons(paused!)).toEqual(['More actions for the link qdr_lnk_Gon3…']);
     expect(text(paused!.querySelector('.badge')!)).toBe('Paused');
     expect(text(paused!.querySelector('[data-testid="link-reason"]')!)).toBe(
-      'The person who created it can no longer publish here. It opens again when they can.',
+      'The person who created it can no longer download or publish this file. It opens again when they can.',
     );
     expect(own!.querySelector('[data-testid="link-reason"]')).toBeNull();
     await expectAccessible(d.root);

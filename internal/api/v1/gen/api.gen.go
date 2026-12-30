@@ -22134,13 +22134,13 @@ type FileLink struct {
 	// RevokedBy `<kind>:<name>` of who revoked the link or deleted its file; null while it is live.
 	RevokedBy *string `json:"revokedBy"`
 
-	// State `active` opens the file; `creatorWithoutAccess` opens nothing while its creator may not deploy to the file, is no longer an
+	// State `active` opens the file; `creatorWithoutAccess` opens nothing while its creator may not read or deploy to the file, is no longer an
 	// active user, or is gone, and opens again when the access returns (storage.md Q-STOR-647); `revoked` was revoked;
 	// `fileDeleted` ended with the delete of its file.
 	State FileLinkState `json:"state"`
 }
 
-// FileLinkState `active` opens the file; `creatorWithoutAccess` opens nothing while its creator may not deploy to the file, is no longer an
+// FileLinkState `active` opens the file; `creatorWithoutAccess` opens nothing while its creator may not read or deploy to the file, is no longer an
 // active user, or is gone, and opens again when the access returns (storage.md Q-STOR-647); `revoked` was revoked;
 // `fileDeleted` ended with the delete of its file.
 type FileLinkState string
@@ -29614,7 +29614,7 @@ type RevealedFileLink struct {
 	// RevokedBy `<kind>:<name>` of who revoked the link or deleted its file; null while it is live.
 	RevokedBy *string `json:"revokedBy"`
 
-	// State `active` opens the file; `creatorWithoutAccess` opens nothing while its creator may not deploy to the file, is no longer an
+	// State `active` opens the file; `creatorWithoutAccess` opens nothing while its creator may not read or deploy to the file, is no longer an
 	// active user, or is gone, and opens again when the access returns (storage.md Q-STOR-647); `revoked` was revoked;
 	// `fileDeleted` ended with the delete of its file.
 	State RevealedFileLinkState `json:"state"`
@@ -29623,7 +29623,7 @@ type RevealedFileLink struct {
 	Url string `json:"url"`
 }
 
-// RevealedFileLinkState `active` opens the file; `creatorWithoutAccess` opens nothing while its creator may not deploy to the file, is no longer an
+// RevealedFileLinkState `active` opens the file; `creatorWithoutAccess` opens nothing while its creator may not read or deploy to the file, is no longer an
 // active user, or is gone, and opens again when the access returns (storage.md Q-STOR-647); `revoked` was revoked;
 // `fileDeleted` ended with the delete of its file.
 type RevealedFileLinkState string

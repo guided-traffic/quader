@@ -17107,7 +17107,7 @@ paths:
         newest first, page by page (R-API-010): with `path` the links of that file and their `total`, without it every link of the
         repository whose file's path the caller may deploy to, without a total. One request reads a bounded number of the
         repository's links, so a page may be short, or empty, while `nextCursor` is set. Live, revoked,
-        ended with their file and those whose creator may no longer deploy there (`creatorWithoutAccess`, Q-STOR-647) are listed
+        ended with their file and those whose creator may no longer read or deploy there (`creatorWithoutAccess`, Q-STOR-647) are listed
         alike, each with its state, who created and revoked it, whether the caller created it, and how often it was downloaded. No
         entry has the link itself, so the answer is compressed (R-API-017): its creator is shown it again with
         `POST …/links/{linkId}/reveal`. Needs `deploy` on the path, or on the repository without one; the entries are decided per
@@ -17178,9 +17178,9 @@ paths:
         for another base URL, such as a Bastion's that distributes the repository. The link is a token of the type `lnk`
         (R-AUTH-022); the file's own name follows it for the downloader and is no part of the secret. A link follows its file: an
         overwrite serves the new bytes, a delete ends it for good. It has no expiry; it opens the file only while its creator may
-        deploy there (Q-STOR-645); revoke it with `DELETE …/links/{linkId}`. Only a person in a signed-in session makes one, with a
+        read and deploy there (Q-STOR-645); revoke it with `DELETE …/links/{linkId}`. Only a person in a signed-in session makes one, with a
         recent sign-in (`401 reauthentication_required`, R-API-007): every token is answered `403 session_required` before anything
-        is read (Q-STOR-644). Needs `deploy` on the path, decided on the coordinate the format gives it; where an administrator
+        is read (Q-STOR-644). Needs `read` of the artifact and `deploy` on the path (Q-STOR-70150), decided on the coordinate the format gives it; where an administrator
         restricted the level `public` to administrators (R-AUTHZ-037), `security-settings:write` as well, because a link opens the
         file wider than its repository's level (`403 visibility_level_restricted`). A file of a remote or virtual repository and an
         OCI repository have no links (`422 not_applicable` with the reason); a path that holds no stored file answers `404`.
@@ -17335,7 +17335,7 @@ paths:
         One live link of the repository with the link itself in `url` and `address`, so that a publisher who lost it gets it back
         without breaking what he sent out (R-API-088, storage.md Q-STOR-535); a revoked one, or one whose file was deleted, answers
         `404` as its revoke does (Q-API-577). Only the link's creator is shown it (Q-STOR-646), in a signed-in session with a recent sign-in
-        (`401 reauthentication_required`, R-API-007) and with the rights of a creation now: `deploy` on the link's file and, while
+        (`401 reauthentication_required`, R-API-007) and with the rights of a creation now: `read` of the link's file (without it `404`, Q-STOR-70150), `deploy` on it and, while
         `public` is restricted to administrators, `security-settings:write` (`403 visibility_level_restricted`). Every token is
         answered `403 session_required` before anything is read; anyone else who may manage the link `403 forbidden`; a link the
         caller may not manage answers `404` like a missing one. A `POST`, so that no `GET` answer carries a credential.
@@ -47209,7 +47209,7 @@ components:
           type: string
           enum: [active, creatorWithoutAccess, revoked, fileDeleted]
           description: |
-            `active` opens the file; `creatorWithoutAccess` opens nothing while its creator may not deploy to the file, is no longer an
+            `active` opens the file; `creatorWithoutAccess` opens nothing while its creator may not read or deploy to the file, is no longer an
             active user, or is gone, and opens again when the access returns (storage.md Q-STOR-647); `revoked` was revoked;
             `fileDeleted` ended with the delete of its file.
         createdAt:
@@ -47259,7 +47259,7 @@ components:
           type: string
           enum: [active, creatorWithoutAccess, revoked, fileDeleted]
           description: |
-            `active` opens the file; `creatorWithoutAccess` opens nothing while its creator may not deploy to the file, is no longer an
+            `active` opens the file; `creatorWithoutAccess` opens nothing while its creator may not read or deploy to the file, is no longer an
             active user, or is gone, and opens again when the access returns (storage.md Q-STOR-647); `revoked` was revoked;
             `fileDeleted` ended with the delete of its file.
         createdAt:

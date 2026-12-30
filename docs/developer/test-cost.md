@@ -10747,3 +10747,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `mavenlocal` | a POM that depends on the longest name, its list and the filter | under 0.1 s | 1.3 KB | none measurable |
 
 No client and no end-to-end case. With 25 formats the same.
+
+## 614. What a link that needs its creator's read adds (SRF-LINKNEEDSREAD-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/authz` | two rows more of `TestR_STOR_112_ALinkOpensOnlyWhileItsCreatorMayReadAndDeploy`: a creator with `deploy` alone, with `read` alone | under 1 ms | none | none measurable |
+| Unit, `internal/files` | `TestR_STOR_112_ALinkNeedsReadOfItsFileBesideDeploy`: the creation refused alike at four targets, the list and the state | under 0.01 s | none | none measurable |
+| Unit, `internal/api/v1` | `TestR_API_088_ALinkIsShownAndOpensOnlyWithReadOfItsFile`: the state, the reveal, the revoke | under 0.01 s | none | none measurable |
+
+With 25 formats the same: a link knows no format.

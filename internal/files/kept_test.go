@@ -565,7 +565,7 @@ func TestR_EP_014_EveryReadAsksWhatIsKept(t *testing.T) {
 		"commitSpec":  "a deploy's check of what it overwrites",
 		"Deployed":    "the caller's own deploy, just stored",
 		"Delete":      "a delete, which needs the right to delete the path",
-		"LinkTarget":  "a link's creation in a local repository, which needs the right to deploy the path",
+		"LinkTarget":  "a link's creation in a local repository, which needs the right to deploy and to read the path",
 		"sidecarPath": "the upload of a checksum file",
 	}
 	pkgs, err := filepath.Glob("*.go")

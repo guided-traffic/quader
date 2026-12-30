@@ -56,8 +56,8 @@ describe('Share by link (R-UI-278)', () => {
     ]);
   });
 
-  it('R-UI-278 says why a link whose creator can no longer publish is paused, and nothing for another state', () => {
-    expect(linkStateReason('creatorWithoutAccess')).toBe('The person who created it can no longer publish here. It opens again when they can.');
+  it('R-UI-278 says why a link whose creator can no longer download or publish is paused, and nothing for another state', () => {
+    expect(linkStateReason('creatorWithoutAccess')).toBe('The person who created it can no longer download or publish this file. It opens again when they can.');
     expect(['active', 'revoked', 'fileDeleted'].map((s) => linkStateReason(s as FileLink['state']))).toEqual([null, null, null]);
   });
 

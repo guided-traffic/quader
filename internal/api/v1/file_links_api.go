@@ -29,8 +29,9 @@ import (
 // declares deploy on the repository, or on the path where it names one, which the shared step decides first; the handler decides again
 // on the coordinate the format gives the file's path (files.Service.LinkTarget, MayLink), so whoever may deploy to a file lists and
 // revokes its links (Q-STOR-534). A link the caller may not manage is the 404 of a missing one. Only a person in a signed-in session
-// makes a link (Q-STOR-644), and only its creator is shown it again (Q-STOR-646); a link opens its file while its creator may deploy
-// there (Q-STOR-645), which the list shows as the state of each link (Q-STOR-647).
+// makes a link (Q-STOR-644), and only its creator is shown it again (Q-STOR-646), each with read of the file beside deploy
+// (Q-STOR-70150); a link opens its file while its creator may read and deploy there (Q-STOR-645, files.Service.CreatorMayOpen), which
+// the list shows as the state of each link (Q-STOR-647).
 
 // linkServices returns the files service, the links' service and the repository, or the error to answer.
 func (s *Server) linkServices(r *http.Request, repoKey qname.Repo) (*files.Service, *filelinks.Service, repository.Repository, error) {
@@ -246,11 +247,12 @@ func (s *Server) mayLink(r *http.Request, svc *files.Service, repoKey qname.Repo
 	return out, nil
 }
 
-// creatorPath is one creator's question of the list: may it deploy to the path.
+// creatorPath is one creator's question of the list: may it read and deploy to the path.
 type creatorPath struct{ creator, path string }
 
 // creatorsMayLink decides for the live links of the list whether each opens its file: its creator, read once from the principal cache,
-// an active user whose own decision allows deploy on the path (Q-STOR-645), each creator's paths in one question on the request's index.
+// an active user whose own decision allows read of the artifact and deploy on the path (Q-STOR-645, Q-STOR-70150), each creator's paths
+// in one question on the request's index.
 // A link whose creator is unknown, is not a user or is not active opens nothing.
 func (s *Server) creatorsMayLink(r *http.Request, svc *files.Service, repoKey qname.Repo, list []filelinks.Link) (map[creatorPath]bool, error) {
 	byCreator := map[string][]string{}
@@ -280,7 +282,7 @@ func (s *Server) creatorsMayLink(r *http.Request, svc *files.Service, repoKey qn
 			continue
 		}
 		c.Access, c.Subject = as, as.Subject
-		allowed, err := svc.MayLink(r.Context(), c, repoKey, paths)
+		allowed, err := svc.CreatorMayOpen(r.Context(), c, repoKey, paths)
 		if err != nil {
 			return nil, err
 		}
@@ -362,8 +364,9 @@ func errNotTheCreator() error {
 
 // RevealFileLink implements POST /api/v1/projects/{projectKey}/repositories/{repoKey}/links/{linkId}/reveal (R-API-088, Q-STOR-646):
 // a live link with the link itself, to its creator in a signed-in session who holds the creation's rights now: deploy on the file
-// (fileLink) and, while public is restricted, security-settings:write (filelinks.Service.Reveal). Its creator holds deploy there, so a
-// link shown again is active; one that is no longer live answers the 404 its revoke answers (Q-API-577).
+// (fileLink), read of it and, while public is restricted, security-settings:write (filelinks.Service.Reveal). Its creator holds deploy and
+// read there, so a link shown again is active; one that opens nothing, because it is no longer live (Q-API-577) or because its creator
+// may not read its file, answers the 404 of a missing one.
 func (s *Server) RevealFileLink(w http.ResponseWriter, r *http.Request, projectKey, repoKeyText string, linkID openapi_types.UUID) {
 	repoKey := qname.Repo{Project: projectKey, Key: repoKeyText}
 	ctx := r.Context()
@@ -380,6 +383,9 @@ func (s *Server) RevealFileLink(w http.ResponseWriter, r *http.Request, projectK
 	if err == nil && linkState(l) != gen.FileLinkStateActive {
 		err = authz.NotFound()
 	}
+	if err == nil {
+		err = s.mayOpenLink(r, repoKey, l.Path)
+	}
 	secret := ""
 	if err == nil {
 		var admin, found bool
@@ -395,6 +401,26 @@ func (s *Server) RevealFileLink(w http.ResponseWriter, r *http.Request, projectK
 		return
 	}
 	writeJSON(w, r, http.StatusOK, revealedFileLinkView(r, l, p.ID, secret))
+}
+
+// mayOpenLink refuses the caller a link of its own that would open nothing: it may not read the file any more (Q-STOR-70150).
+func (s *Server) mayOpenLink(r *http.Request, repoKey qname.Repo, path string) error {
+	svc, err := s.filesService()
+	if err != nil {
+		return err
+	}
+	c, err := s.filesCaller(r, repoKey)
+	if err != nil {
+		return err
+	}
+	opens, err := svc.CreatorMayOpen(r.Context(), c, repoKey, []string{path})
+	if err != nil {
+		return err
+	}
+	if !opens[0] {
+		return authz.NotFound()
+	}
+	return nil
 }
 
 // RevokeFileLink implements DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/links/{linkId} (R-API-088): whoever may manage
@@ -417,8 +443,8 @@ func (s *Server) RevokeFileLink(w http.ResponseWriter, r *http.Request, projectK
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// linkState is the state of a link by its row: active, revoked, or ended with its file. Whether an active one's creator may still deploy
-// there is the list's question (creatorsMayLink).
+// linkState is the state of a link by its row: active, revoked, or ended with its file. Whether an active one's creator may still read and
+// deploy there is the list's question (creatorsMayLink).
 func linkState(l filelinks.Link) gen.FileLinkState {
 	switch {
 	case l.RevokedAt != nil && l.RevokedReason == filelinks.ReasonRevoked:

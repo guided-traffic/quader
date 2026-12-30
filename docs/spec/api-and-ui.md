@@ -3538,17 +3538,17 @@ The publisher's operations of the links of [storage.md](storage.md) R-STOR-112, 
 
 | Operation | Answer | Decided on |
 |---|---|---|
-| `POST …/links?path=` (`createFileLink`) | `201`, a `RevealedFileLink`: `url` at the request's base URL, `address` (`/files/-/<link>/<name>`) for any base URL, a Bastion's included | a session with a recent sign-in, every token `403 session_required` ([storage.md](storage.md) Q-STOR-644); `deploy` on the path's coordinate; `security-settings:write` too while `public` is restricted (R-AUTHZ-037) |
+| `POST …/links?path=` (`createFileLink`) | `201`, a `RevealedFileLink`: `url` at the request's base URL, `address` (`/files/-/<link>/<name>`) for any base URL, a Bastion's included | a session with a recent sign-in, every token `403 session_required` ([storage.md](storage.md) Q-STOR-644); `read` of the artifact and `deploy` on the path's coordinate ([storage.md](storage.md) Q-STOR-70150); `security-settings:write` too while `public` is restricted (R-AUTHZ-037) |
 | `GET …/links?path=` (`listFileLinks`) | a page (R-API-010) of the file's links with their `total`, or without `path` of the repository's of the paths the caller may deploy to, without a total; those nobody revoked first, each half newest first ([Q-API-36300](#q-api-36300--the-links-of-a-file-are-a-paged-list-those-nobody-revoked-first)); never the link | `deploy` on the path, or on the repository and then per path |
 | `GET …/links/{linkId}` (`getFileLink`) | one link as the list shows it; never the link | `deploy` on the link's file |
-| `POST …/links/{linkId}/reveal` (`revealFileLink`) | a live link as a `RevealedFileLink`, `url` and `address` again; a revoked one or one whose file is gone `404`, as its revoke ([Q-API-577](#q-api-577--the-reveal-of-a-link-that-ended-answers-404)) | its creator alone, in a session with a recent sign-in, holding the creation's rights now; another who may manage it `403 forbidden`, a token `403 session_required` ([storage.md](storage.md) Q-STOR-646) |
+| `POST …/links/{linkId}/reveal` (`revealFileLink`) | a live link as a `RevealedFileLink`, `url` and `address` again; a revoked one or one whose file is gone `404`, as its revoke ([Q-API-577](#q-api-577--the-reveal-of-a-link-that-ended-answers-404)) | its creator alone, in a session with a recent sign-in, holding the creation's rights now (`read` of the artifact and `deploy`; without `read` `404`); another who may manage it `403 forbidden`, a token `403 session_required` ([storage.md](storage.md) Q-STOR-646) |
 | `DELETE …/links/{linkId}` (`revokeFileLink`) | `204`; a revoked one, one whose file is gone, or one the caller may not manage: `404` | `deploy` on the link's file, its creator or not |
 
 A link entry (`FileLink`) carries its ID, the file's path and name, the hint, its state, who created it and when, whether the caller did
 (`createdByCaller`), who revoked it and when, the downloads and the last use; `RevealedFileLink` adds `url` and `address`, the only members
 marked `x-quader-secret`, so the list and the read are compressed and only the creation and the reveal are not (R-API-017,
 [Q-API-576](#q-api-576--the-list-and-the-read-of-links-answer-a-schema-without-the-link)). The state is `active`, `creatorWithoutAccess` (live, but its
-creator may no longer deploy to its file, so it opens nothing until that access returns; decided once per creator of the page, [storage.md](storage.md)
+creator may no longer read or deploy to its file, so it opens nothing until that access returns; decided once per creator of the page, [storage.md](storage.md)
 Q-STOR-645, Q-STOR-647), `revoked` or `fileDeleted`. A remote, a virtual and an OCI repository answer the creation `422 not_applicable`
 with the reason, a path without a stored file `404`. The screens are R-UI-278.
 
@@ -15567,14 +15567,14 @@ gefunden werden können." A publisher makes and ends a link ([storage.md](storag
 
 - **Who.** A reader who may `deploy` in the repository that holds the file (R-API-088), the repository local, not disabled and no
   system repository, the file no image's (Q-STOR-538); absent, never disabled, for anyone else. A visitor without a session asks nothing
-  (R-UI-224). The server decides `deploy` on the file's path when the link is made and answers its words where patterns refuse it.
+  (R-UI-224). The server decides `read` of the file and `deploy` on its path when the link is made and answers its words where a grant refuses it.
 - **The dialog.** One sentence of what a link does; **Create link**; the new link at once, for each address it works at with the copy
   button of the product: every deployment of a Bastion that distributes the repository first, the internet-facing ones, then this
   installation (the repository's member `bastions`, R-UI-271). Making a link needs a recent sign-in, which the session's re-authentication
   asks as for any such act ([storage.md](storage.md) Q-STOR-644). Below, how many links the file has and the links, a page at a time with
   **Load more**, those nobody revoked first ([Q-UI-35810](#q-ui-35810--the-dialog-says-how-many-links-a-file-has-and-loads-more-on-demand)): the hint, the state
   (**Active**, **Paused**, **Revoked**, **File deleted**), who created it when, the downloads ("Not used yet") and the last use, who ended
-  it when. A paused link says why: "The person who created it can no longer publish here. It opens again when they can."
+  it when. A paused link says why: "The person who created it can no longer download or publish this file. It opens again when they can."
   ([Q-UI-1865](#q-ui-1865--a-link-whose-creator-can-no-longer-publish-is-paused-with-the-sentence-why)). **Show link** shows the caller's
   own live link again with its addresses, and no other row has it; one that ended meanwhile shows the failure instead
   ([Q-API-577](#q-api-577--the-reveal-of-a-link-that-ended-answers-404)); **Revoke** behind the row's menu, on every live link, the caller's or
@@ -41432,12 +41432,12 @@ of the claim it ignored, and marks a claim group `fromClaim`; a project's record
 Status: **Decided by the development agent** (2026-12-09, with [storage.md](storage.md) Q-STOR-645 and Q-STOR-647); it stands until the
 owner objects.
 
-Context: a live link whose creator may no longer deploy to its file opens nothing, and opens again when that access returns. The list must
+Context: a live link whose creator may no longer read or deploy to its file opens nothing, and opens again when that access returns. The list must
 not call it **Active**, and a publisher who sees it must know why it stopped and that nobody ended it.
 
 | Option | What | For | Against |
 |---|---|---|---|
-| (a) The word **Paused** in the state's badge, and below the row the sentence "The person who created it can no longer publish here. It opens again when they can." (chosen) | One short word in the column every state uses, the reason where the row has room | A plain user reads that the link stops for now and why, without the API's term | A sentence more per such row |
+| (a) The word **Paused** in the state's badge, and below the row the sentence "The person who created it can no longer download or publish this file. It opens again when they can." (chosen) | One short word in the column every state uses, the reason where the row has room | A plain user reads that the link stops for now and why, without the API's term | A sentence more per such row |
 | (b) The word alone, the reason in a tooltip | A quieter row | | A touch screen and a screen reader miss a tooltip; the reason is the point |
 | (c) Listed as ended beside **Revoked** | | | It is not ended: it comes back, and a revoke ends it for good |
 

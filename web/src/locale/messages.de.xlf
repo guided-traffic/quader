@@ -26065,8 +26065,8 @@
         <note category="location">src/app/features/file-links/file-link-model.ts:55</note>
       </notes>
       <segment>
-        <source>The person who created it can no longer publish here. It opens again when they can.</source>
-        <target>Die Person, die ihn erstellt hat, kann hier nicht mehr veröffentlichen. Er öffnet die Datei wieder, sobald sie es kann.</target>
+        <source>The person who created it can no longer download or publish this file. It opens again when they can.</source>
+        <target>Die Person, die ihn erstellt hat, kann diese Datei nicht mehr herunterladen oder veröffentlichen. Er öffnet sich wieder, sobald sie es kann.</target>
       </segment>
     </unit>
     <unit id="group-create.title">

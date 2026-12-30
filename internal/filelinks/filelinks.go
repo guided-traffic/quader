@@ -297,8 +297,8 @@ func (s *Service) Get(ctx context.Context, repoID int64, id string) (Link, bool,
 }
 
 // Reveal opens the secret of a live link of the repository again for its creator (Q-STOR-535, Q-STOR-646); false for a link that is
-// revoked or not there. The caller decided that it is the link's creator and may deploy to the link's file; c.Admin is the rest of the
-// creation's rights, read with the installation's restricted levels as a creation reads them.
+// revoked or not there. The caller decided that it is the link's creator and may read and deploy to the link's file; c.Admin is the
+// rest of the creation's rights, read with the installation's restricted levels as a creation reads them.
 func (s *Service) Reveal(ctx context.Context, c Caller, repoID int64, id string) (string, bool, error) {
 	if s.o.Store == nil || s.o.Ring == nil {
 		return "", false, unavailable()
@@ -362,8 +362,8 @@ func (s *Service) event(c Caller, repo qname.Repo, typ, id, path string, d map[s
 //
 // A link that opened its file on any replica within the marker's window passes a throttled address as a token the replica holds does
 // (R-AUTH-038): it is still looked up, so a revoke ends it at its commit; only the throttle's refusal before the lookup is lifted. The
-// lookup writes no mark: a link the decision refuses (its creator may no longer deploy there) opened nothing, so the route marks the link
-// with [Service.Opened] once the decision allowed its file (Q-STOR-542).
+// lookup writes no mark: a link the decision refuses (its creator may no longer read or deploy there) opened nothing, so the route
+// marks the link with [Service.Opened] once the decision allowed its file (Q-STOR-542).
 func (s *Service) ResolveLink(ctx context.Context, hash [32]byte, req token.Request) (Found, error) {
 	if req.Throttle != nil && req.Throttle.Exceeded(ctx) && (s.o.Recent == nil || !s.o.Recent.Seen(ctx, hash[:])) {
 		return Found{}, &token.ThrottledError{RetryAfter: req.RetryAfter}

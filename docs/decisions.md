@@ -24555,10 +24555,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-429 questions on [spec/storage.md](spec/storage.md).
+430 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 429 questions</summary>
+<summary>Q-STOR: 430 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24990,6 +24990,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-51500](spec/storage.md#q-stor-51500--whoever-chooses-a-repositorys-sets-sees-every-set-without-its-repositories) | Whoever chooses a repository's sets sees every set, without its repositories | Decided by the development agent on 2026-12-28 (package GAP-66) | (a) A list of its own at the repository, for a holder of `manage` there | — |
 | [Q-STOR-51501](spec/storage.md#q-stor-51501--the-count-of-a-recursive-change-is-asked-before-it-and-stops-at-the-bound) | The count of a recursive change is asked before it and stops at the bound | Decided by the development agent on 2026-12-28 (package GAP-66) | (a) An operation of its own that decides and counts as the change does | — |
 | [Q-STOR-60750](spec/storage.md#q-stor-60750--an-act-of-several-packages-takes-all-their-package-rows-before-its-first-unit) | An act of several packages takes all their package rows before its first unit | Decided by the development agent on 2026-12-30 (package SRF-COPYLOCKORDER-1) | (b) All package rows first, through one hook the platform calls once per act | — |
+| [Q-STOR-70150](spec/storage.md#q-stor-70150--a-link-is-made-shown-again-and-opened-with-its-creators-read-of-the-file-beside-deploy) | A link is made, shown again and opened with its creator's read of the file beside deploy | Decided by the development agent on 2026-12-30 | (a) `read` of the artifact and `deploy`, when a link is made, shown again and at every use; list and revoke with `deploy` | — |
 | [Q-STOR-70210](spec/storage.md#q-stor-70210--a-formats-property-is-cut-where-it-is-written) | A format's property is cut where it is written | Decided by the development agent on 2026-12-30 (package SRF-LONGTEXT-1) | (a) The shared writer cuts every value | — |
 
 </details>
@@ -26119,7 +26120,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1862](spec/api-and-ui.md#q-ui-1862--the-grants-that-follow-the-jobs-subject-are-a-closed-disclosure-at-the-end-of-the-grants) | The grants that follow the job's subject are a closed disclosure at the end of the grants | Decided by the development agent | (a) A closed disclosure **Grants that follow the job's subject** at the end of the grants, open when one of its members is set or a refusal names one | — |
 | [Q-UI-1863](spec/api-and-ui.md#q-ui-1863--the-login-provider-is-chosen-from-the-sign-in-list-and-a-provider-of-another-server-is-refused-at-the-field) | The login provider is chosen from the sign-in list, and a provider of another server is refused at the field | Decided by the development agent | (a) The providers of the sign-in list, the save's refusal at the select | — |
 | [Q-UI-1864](spec/api-and-ui.md#q-ui-1864--an-issued-token-shows-what-it-derived-in-its-detail-and-a-bound-one-is-marked-in-the-list) | An issued token shows what it derived in its detail, and a bound one is marked in the list | Decided by the development agent | (a) Rows of the detail, a badge in the list for a bound token, a line in the CI view's fold of the mapping | — |
-| [Q-UI-1865](spec/api-and-ui.md#q-ui-1865--a-link-whose-creator-can-no-longer-publish-is-paused-with-the-sentence-why) | A link whose creator can no longer publish is paused, with the sentence why | Decided by the development agent | (a) The word **Paused** in the state's badge, and below the row the sentence "The person who created it can no longer publish here. It opens again when they can." | — |
+| [Q-UI-1865](spec/api-and-ui.md#q-ui-1865--a-link-whose-creator-can-no-longer-publish-is-paused-with-the-sentence-why) | A link whose creator can no longer publish is paused, with the sentence why | Decided by the development agent | (a) The word **Paused** in the state's badge, and below the row the sentence "The person who created it can no longer download or publish this file. It opens again when they can." | — |
 | [Q-UI-1866](spec/api-and-ui.md#q-ui-1866--show-link-only-on-the-callers-own-link-every-live-link-is-revoked) | Show link only on the caller's own link; every live link is revoked | Decided by the development agent | (a) **Show link** on the caller's own live link alone; every live row, the caller's or another's, keeps **Revoke** in its menu | — |
 | [Q-UI-1867](spec/api-and-ui.md#q-ui-1867--the-key-type-of-a-key-request-is-a-field-behind-more-options-ecdsa-p-256-its-value) | The key type of a key request is a field behind More options, ECDSA P-256 its value | Decided by the development agent | (a) A select **Key type** in the form's **More options**, after the e-mail address: "ECDSA P-256" and "ECDSA P-384", the first its value | — |
 | [Q-UI-1868](spec/api-and-ui.md#q-ui-1868--the-identitys-facts-name-its-key-and-say-when-npm-packages-are-not-signed-with-it) | The identity's facts name its key, and say when npm packages are not signed with it | Decided by the development agent | (a) A fact **Key** with the type ("ECDSA P-384"), and for a key that is not P-256 under it "npm packages are not signed with this key type: npm's client takes an ECDSA P-256 key alone."; the fact **npm key ID** only where there is one | — |

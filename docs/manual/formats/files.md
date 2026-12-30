@@ -122,7 +122,7 @@ curl -fsSLO "https://quader.example.com/files/web/partner-drops/acme/2026-12/7f3
 
 ## Share a file by link
 
-**Who:** whoever may upload to the repository, signed in in the browser
+**Who:** whoever may download and upload the file, signed in in the browser
 
 **Share by link** stands on a file's page, at the end of its row, and at a version's file of an npm, NuGet, Ansible or Debian
 repository. It makes a link that opens the file to anyone who holds it, without signing in:
@@ -138,7 +138,7 @@ The link's random part is the secret, so it also works for a private repository,
 | Make one | **Create link** in the browser; a token or a pipeline makes none. A sign-in older than an hour is asked again |
 | Lost it | **Show link** shows a link you made again; another person's link is not shown to you |
 | End it | **Revoke** in the row's menu, yours or another's; deleting the file ends its links too |
-| **Paused** | The person who made it can no longer upload there (removed from the project, disabled): it opens nothing until they can again |
+| **Paused** | Its creator can no longer download or upload it (removed from the project, disabled): it opens nothing until they can again |
 | Found one somewhere | Hand it in at `POST /api/v1/tokens/revoke`, as a leaked token: it is revoked, no sign-in needed |
 
 - A link has no expiry and can be passed on: revoke it to end it.

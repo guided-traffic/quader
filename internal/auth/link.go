@@ -39,7 +39,7 @@ type Link struct {
 type LinkCredential struct {
 	Link
 	// Creator is the link's creator with its status, its external flag and its groups, read at this request (Q-STOR-645): the decision
-	// point opens the file only while the creator is an active user who may deploy to its path. Nil whenever Refusal is set.
+	// point opens the file only while the creator is an active user who may read it and deploy to its path. Nil whenever Refusal is set.
 	Creator *LinkCreator
 	// Refusal is "" for a link that opens its file; otherwise one of the Link* reasons.
 	Refusal string

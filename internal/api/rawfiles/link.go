@@ -129,7 +129,7 @@ func (h *Handler) serveLink(w http.ResponseWriter, r *http.Request) {
 	var served func()
 	if h.uses != nil {
 		// The decision allowed the link's read and the path holds its item: the link opened its file, and only now is it marked
-		// (Q-STOR-542), so a link whose creator may no longer deploy there never passes a throttled address.
+		// (Q-STOR-542), so a link whose creator may no longer read or deploy there never passes a throttled address.
 		h.uses.Opened(r.Context(), linkSecretOf(r.URL.EscapedPath()))
 		id := p.Credential.TokenID
 		served = func() { h.uses.NoteUse(id) }

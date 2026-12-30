@@ -474,7 +474,8 @@ re-upload `200`, a new file `201`, different content on an existing file `403` w
 file `409 path_conflict` naming the ancestor; so such a principal learns that a path holds a file, and, by uploading a guess,
 whether the file holds exactly those bytes. Hiding it would make the deploy answer like a new file and lose the status semantics
 that clients rely on. What makes it real: a drop box whose readers keep files the depositors must not confirm, such as a shared
-inbox for reports. The mitigation is a path pattern of its own for every depositor.
+inbox for reports. The mitigation is a path pattern of its own for every depositor. A depositor without `read` makes no link to a file there
+([file-links.md](file-links.md)).
 
 The registry's form is a manifest push (step 6, `checkReferences` of
 [handlers_manifest.go](../../internal/formats/oci/handlers_manifest.go)) by a principal that may push to an image name and not pull it: the

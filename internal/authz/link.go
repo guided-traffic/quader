@@ -9,14 +9,14 @@ import (
 // The link subject (R-AUTHZ-044, storage.md R-STOR-113): a request on /files/-/<link>/<name>, whose credential is the link in its path.
 // Like the certificate subject it is never a row of the principal table, a grant, a role, a membership or an owner record, and never
 // internal or external. The decision point decides it by one fixed rule that no binding, policy or level widens: read of the artifact at
-// the one path of the one local repository the link names, while the link's creator may deploy there, and nothing else: no listing, no
+// the one path of the one local repository the link names, while the link's creator may read and deploy there, and nothing else: no listing, no
 // description of an item, no other path, no write, no capability, no fill of a remote. Every ceiling that binds a caller binds it: the
 // endpoint's exposure (R-EP-013) here, a Bastion's distribution (R-AUTHZ-043) before every rule of a subject, and the checks of a stored
 // file (patterns, the format's serve-time check, the malware gate, the vulnerability block, the signature gate) and the limits after the
 // decision, as for every download.
 
-// The creator (storage.md R-STOR-112, Q-STOR-645): the link opens its file only while whoever created it is an active user whose own
-// decision allows deploy on the file's path, decided at every request on the index of the request. The creator's own decision is its
+// The creator (storage.md R-STOR-112, Q-STOR-645, Q-STOR-70150): the link opens its file only while whoever created it is an active user
+// whose own decision allows read of the artifact and deploy on the file's path (no action implies another), decided at every request on the index of the request. The creator's own decision is its
 // grants, its project roles and its capabilities: no token scope, no endpoint's exposure and no Bastion's distribution, which belong to a
 // request and not to a person. A creator who is not a user (a service account, a CI mapping) or is no longer active opens nothing; the
 // list of links decides the same question with LinkCreatorSubject (R-API-088).
@@ -41,14 +41,19 @@ func LinkCreatorSubject(c *LinkCreator) (Subject, bool) {
 	return Subject{Kind: c.Kind, ID: c.ID, Name: c.Name, Groups: c.Groups, External: c.External}, true
 }
 
-// creatorMayDeploy reports whether the link's creator may deploy to the coordinate the link reads: the same path, package and version.
-func (e *Engine) creatorMayDeploy(idx *Index, l *LinkTarget, c Coordinate) bool {
+// creatorMayShare reports whether the link's creator may both deploy to the coordinate the link reads and read the artifact there: the
+// same path, package and version, asked twice.
+func (e *Engine) creatorMayShare(idx *Index, l *LinkTarget, c Coordinate) bool {
 	sub, ok := LinkCreatorSubject(l.Creator)
 	if !ok {
 		return false
 	}
 	w := c // the path, the package and the version the format gave the read
 	w.Kind, w.Actions, w.Listing, w.Part, w.Addressed = KindWrite, []Action{Deploy}, false, PartArtifacts, qname.Repo{}
+	if e.evaluate(idx, sub, w).Outcome != Allow {
+		return false
+	}
+	w.Kind, w.Actions = KindArtifact, []Action{Read}
 	return e.evaluate(idx, sub, w).Outcome == Allow
 }
 
@@ -81,7 +86,7 @@ func (e *Engine) decideLink(idx *Index, sub Subject, c Coordinate, actions []Act
 			return Decision{Outcome: DenyHidden, Reason: ReasonNoGrant, Missing: a, Target: targetOf(c), Epoch: epoch}
 		}
 	}
-	if !e.creatorMayDeploy(idx, sub.Link, c) {
+	if !e.creatorMayShare(idx, sub.Link, c) {
 		return Decision{Outcome: DenyHidden, Reason: ReasonNoGrant, Missing: Read, Target: targetOf(c), Epoch: epoch}
 	}
 	return Decision{Outcome: Allow, Reason: ReasonAllowLink, Epoch: epoch, Target: targetOf(c), Sources: []string{sourceLink}}

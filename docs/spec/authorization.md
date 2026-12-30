@@ -4060,8 +4060,8 @@ external (R-AUTHZ-030), named by the link's public hint, decided by a fixed rule
   listing, no wiki, no write, no capability, never `populate`. The repository's level plays no part: a link to a file of a `private`
   repository is what a link is for. A link that opens nothing reads nothing.
 - **The creator** ([storage.md](storage.md) Q-STOR-645): the read is allowed only while the link's creator, which the stage reads from the
-  principal cache with its status and groups, is an active user whose own decision allows `deploy` on the coordinate the read names (the
-  path, the package and the version the format gave it). That decision is the creator's grants, roles and capabilities alone: no token
+  principal cache with its status and groups, is an active user whose own decision allows `read` of the artifact and `deploy` on the coordinate the
+  read names (the path, the package and the version the format gave it). That decision is the creator's grants, roles and capabilities alone: no token
   scope, no endpoint rule, no Bastion ceiling, which belong to a request and bind the holder's. A creator who is not a user (a service
   account, a CI mapping) or none opens nothing; the break-glass administrator counts as a user.
 - **The ceilings** bind it as every subject: a Bastion's distribution first (R-AUTHZ-043), the endpoint's exposure before the rule
@@ -4080,9 +4080,9 @@ Acceptance criteria:
   distribution): `TestR_AUTHZ_044_TheLinkSubjectReadsExactlyOneFile` (the file of a private repository; another path, a listing, a
   description, the wiki, a deploy, another repository, through a virtual repository, a remote repository and a link that opens nothing
   refused; a further endpoint's exposure and a Bastion's distribution bind it; no role, no capability, not internal; the shape).
-- Unit ([link_test.go](../../internal/authz/link_test.go), milliseconds): `TestR_STOR_112_ALinkOpensOnlyWhileItsCreatorMayDeploy` (a
-  creator who may deploy opens the file, through a Bastion as well; without `deploy`, disabled, unknown, a service account or a CI mapping
-  that may deploy: nothing; the creator's subject carries no request's ceiling).
+- Unit ([link_test.go](../../internal/authz/link_test.go), milliseconds): `TestR_STOR_112_ALinkOpensOnlyWhileItsCreatorMayReadAndDeploy` (a
+  creator who may read and deploy opens the file, through a Bastion as well; with one of the two or neither, disabled, unknown, a service
+  account or a CI mapping that may do both: nothing; the creator's subject carries no request's ceiling).
 
 ### R-AUTHZ-045 · A grant that narrows a Debian, RPM or apk repository by package says that its clients get no index
 Priority: **P1** · Covers: quader-only

@@ -17,6 +17,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/api/edge/edgetest"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -50,10 +51,12 @@ func (linkRepos) ByName(_ context.Context, name qname.Repo) (repository.Reposito
 	return repository.Repository{ID: "7", Name: name, Class: repository.Local, Format: "generic"}, nil
 }
 
-// linkDecider allows deploy on every path but those below withheld to the principals of its set and nothing to anyone else.
+// linkDecider allows deploy on every path but those below withheld to the principals of its set, and the read of their artifacts to those
+// not among the unread; nothing to anyone else.
 type linkDecider struct {
 	authz.Decider
 	deployers map[string]bool
+	unread    map[string]bool
 	withheld  string
 }
 
@@ -65,10 +68,11 @@ func (linkDecider) Know(_ context.Context, idx *authz.Index, _ authz.Subject, _ 
 	return idx, nil
 }
 
-func (d linkDecider) PathsAllowedOn(_ context.Context, _ *authz.Index, sub authz.Subject, _ authz.Coordinate, a authz.Action, paths []string, _ authz.Classifier) ([]bool, error) {
+func (d linkDecider) PathsAllowedOn(_ context.Context, _ *authz.Index, sub authz.Subject, base authz.Coordinate, a authz.Action, paths []string, _ authz.Classifier) ([]bool, error) {
 	out := make([]bool, len(paths))
+	asked := a == authz.Deploy || a == authz.Read && base.Kind == authz.KindArtifact && !d.unread[sub.ID]
 	for i, p := range paths {
-		out[i] = a == authz.Deploy && d.deployers[sub.ID] && (d.withheld == "" || !strings.HasPrefix(p, d.withheld))
+		out[i] = asked && d.deployers[sub.ID] && (d.withheld == "" || !strings.HasPrefix(p, d.withheld))
 	}
 	return out, nil
 }
@@ -94,6 +98,10 @@ func (linkRows) Get(_ context.Context, _ int64, id string) (filelinks.Link, bool
 
 func (linkRows) Sealed(context.Context, int64, string, bool) (string, bool, error) {
 	return "qdr_lnk_7Hq2secret", true, nil
+}
+
+func (linkRows) Revoke(context.Context, int64, string, string, func(string) audit.Event) (bool, error) {
+	return true, nil
 }
 
 type plainRing struct{}
@@ -235,6 +243,36 @@ func TestR_API_088_OnlyASessionMakesAndRevealsALink(t *testing.T) {
 	}
 	if w, _ := call(alice, http.MethodPost, linkEnded); w.Code != http.StatusNotFound || strings.Contains(w.Body.String(), "secret") {
 		t.Errorf("the creator's reveal of a link that ended with its file: %d %s, want 404", w.Code, w.Body.String())
+	}
+}
+
+// TestR_API_088_ALinkIsShownAndOpensOnlyWithReadOfItsFile: a creator who may deploy to the file and no longer read it (Q-STOR-70150) has
+// his link listed as creatorWithoutAccess, is not shown it again (404, without the link), and revokes it. Unit tier, no body.
+func TestR_API_088_ALinkIsShownAndOpensOnlyWithReadOfItsFile(t *testing.T) {
+	s := New(Options{})
+	linkOptions(t, linkAlice)(&s.o)
+	s.o.FilesDecider = linkDecider{deployers: map[string]bool{linkAlice: true}, unread: map[string]bool{linkAlice: true}}
+	var id openapi_types.UUID
+	if err := id.UnmarshalText([]byte(linkID)); err != nil {
+		t.Fatal(err)
+	}
+	call := func(serve func(http.ResponseWriter, *http.Request, string, string, openapi_types.UUID)) *httptest.ResponseRecorder {
+		p := httpcaller.Principal{
+			Kind: httpcaller.KindUser, ID: linkAlice, Name: "alice",
+			Credential: httpcaller.Credential{Method: httpcaller.MethodSession, SessionID: "0193a7c4-5e21-7c3a-9b1e-2f4d6a8c0e99"},
+		}
+		w := httptest.NewRecorder()
+		serve(w, httptest.NewRequest(http.MethodPost, "/", nil).WithContext(httpcaller.WithPrincipal(t.Context(), p)), "it", "files-local", id)
+		return w
+	}
+	if w := call(s.GetFileLink); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"state":"creatorWithoutAccess"`) {
+		t.Errorf("the read: %d %s, want the state creatorWithoutAccess", w.Code, w.Body.String())
+	}
+	if w := call(s.RevealFileLink); w.Code != http.StatusNotFound || strings.Contains(w.Body.String(), "secret") {
+		t.Errorf("the reveal: %d %s, want 404", w.Code, w.Body.String())
+	}
+	if w := call(s.RevokeFileLink); w.Code != http.StatusNoContent {
+		t.Errorf("the revoke: %d %s, want 204", w.Code, w.Body.String())
 	}
 }
 
