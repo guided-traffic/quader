@@ -153,6 +153,7 @@ jobs:
         uses: docker/setup-buildx-action@v4
         with:
           cache-binary: false
+          driver-opts: image=${{ env.BUILDKIT_IMAGE }}
 
       - name: Log in to Docker Hub (base image pulls)
         if: steps.leg.outputs.run == 'true'
@@ -1091,6 +1092,7 @@ jobs:
         uses: docker/setup-buildx-action@v4
         with:
           cache-binary: false
+          driver-opts: image=${{ env.BUILDKIT_IMAGE }}
 
       - name: Log in to Docker Hub (the dev profile's images)
         if: steps.leg.outputs.run == 'true'
@@ -1322,6 +1324,7 @@ jobs:
         uses: docker/setup-buildx-action@v4
         with:
           cache-binary: false
+          driver-opts: image=${{ env.BUILDKIT_IMAGE }}
 
       - name: Log in to Docker Hub (the dev profile's images)
         if: steps.leg.outputs.run == 'true'
@@ -1601,6 +1604,7 @@ jobs:
         uses: docker/setup-buildx-action@v4
         with:
           cache-binary: false
+          driver-opts: image=${{ env.BUILDKIT_IMAGE }}
 
       - name: Log in to Docker Hub (the dev profile's images)
         if: steps.leg.outputs.run == 'true'
@@ -1802,6 +1806,7 @@ jobs:
         uses: docker/setup-buildx-action@v4
         with:
           cache-binary: false
+          driver-opts: image=${{ env.BUILDKIT_IMAGE }}
 
       - name: Log in to Docker Hub (the dev profile's images)
         if: steps.leg.outputs.run == 'true'
@@ -2247,6 +2252,7 @@ jobs:
         uses: docker/setup-buildx-action@v4
         with:
           cache-binary: false
+          driver-opts: image=${{ env.BUILDKIT_IMAGE }}
 
       - name: Log in to Docker Hub (base image pulls)
         if: steps.leg.outputs.run == 'true'
@@ -2721,6 +2727,7 @@ jobs:
         uses: docker/setup-buildx-action@v4
         with:
           cache-binary: false
+          driver-opts: image=${{ env.BUILDKIT_IMAGE }}
 
       - name: Log in to Docker Hub (the dev profile's images)
         if: steps.leg.outputs.run == 'true'
@@ -2947,6 +2954,7 @@ jobs:
         uses: docker/setup-buildx-action@v4
         with:
           cache-binary: false
+          driver-opts: image=${{ env.BUILDKIT_IMAGE }}
 
       - name: Log in to Docker Hub (the dev profile's images)
         if: steps.leg.outputs.run == 'true'
@@ -3196,6 +3204,7 @@ jobs:
         uses: docker/setup-buildx-action@v4
         with:
           cache-binary: false
+          driver-opts: image=${{ env.BUILDKIT_IMAGE }}
 
       - name: Log in to Docker Hub (the dev profile's images)
         if: steps.leg.outputs.run == 'true'
@@ -3401,6 +3410,7 @@ jobs:
         uses: docker/setup-buildx-action@v4
         with:
           cache-binary: false
+          driver-opts: image=${{ env.BUILDKIT_IMAGE }}
 
       - name: Log in to Docker Hub (the dev profile's images)
         if: steps.leg.outputs.run == 'true'
@@ -3601,6 +3611,7 @@ jobs:
         uses: docker/setup-buildx-action@v4
         with:
           cache-binary: false
+          driver-opts: image=${{ env.BUILDKIT_IMAGE }}
 
       - name: Log in to Docker Hub (the dev profile's images)
         if: steps.leg.outputs.run == 'true'
@@ -3809,6 +3820,7 @@ jobs:
         uses: docker/setup-buildx-action@v4
         with:
           cache-binary: false
+          driver-opts: image=${{ env.BUILDKIT_IMAGE }}
 
       - name: Log in to Docker Hub (the dev profile's images)
         if: steps.leg.outputs.run == 'true'
@@ -4034,6 +4046,7 @@ jobs:
         uses: docker/setup-buildx-action@v4
         with:
           cache-binary: false
+          driver-opts: image=${{ env.BUILDKIT_IMAGE }}
 
       - name: Log in to Docker Hub (the dev profile's images and the published releases)
         if: steps.leg.outputs.run == 'true'

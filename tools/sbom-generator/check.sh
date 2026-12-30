@@ -26,7 +26,7 @@ trap cleanup EXIT
 
 "$here/registry.sh" start >/dev/null
 "$here/registry.sh" buildkitd-config > "$tmp/buildkitd.toml"
-docker buildx create --name "$builder" --driver docker-container --buildkitd-config "$tmp/buildkitd.toml" --bootstrap >/dev/null
+docker buildx create --name "$builder" --driver docker-container --driver-opt "image=$BUILDKIT_IMAGE" --buildkitd-config "$tmp/buildkitd.toml" --bootstrap >/dev/null
 export BUILDX_BUILDER="$builder"
 
 ref="$("$here/registry.sh" up)"

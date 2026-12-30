@@ -9887,3 +9887,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/rpm/keys` | `TestR_RPM_018_AnEndedKeyKeepsThePresetsTextValid` | under 0.01 s | the embedded key files | none measurable |
 
 With 25 formats nothing grows.
+
+## 540. What the check of the builders' BuildKit adds (SRF-BUILDKITPIN-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/tools/ciworkflows` | `TestR_HA_033_EveryBuilderNamesThePinnedBuildKit` | 0.05 s | none | none measurable |
+
+With 25 formats nothing grows.

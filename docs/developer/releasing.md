@@ -332,6 +332,9 @@ composite refuses an empty version.
 The `docker/setup-buildx-action` step that follows runs with `cache-binary: false` and without `version`, so it never
 downloads or caches the binary. Its cache of the binary is the entry whose paths broke the restore of run 42465102401: the
 action stores paths relative to the workspace, so an entry saved in one workspace layout does not extract in another.
+BuildKit is pinned the same way: every job that starts a builder names `BUILDKIT_IMAGE` of `tools/versions.env`, and
+`TestR_HA_033_EveryBuilderNamesThePinnedBuildKit` refuses a step that does not. A job with `driver: docker` builds with the BuildKit of
+the runner's daemon.
 
 Every download of both workflows, what determines it and what caches it, is in
 [What the jobs fetch and what is cached](#what-the-jobs-fetch-and-what-is-cached).
