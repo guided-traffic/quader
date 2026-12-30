@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -56,6 +57,9 @@ func counterValue(t *testing.T, reg *prometheus.Registry, name string, labels ma
 // saves its cursor every 100 ms is released by the graceful shutdown of its
 // worker and finishes on the other worker from its cursor, its attempt count
 // unchanged (R-ARCH-016, R-ARCH-024).
+//
+// The other worker claims nothing until the test has read the released row: from the release on any worker may take the job. The first
+// run does not count past half of the total, so that it cannot finish before it is released.
 func TestDrainResumesFromCursor(t *testing.T) {
 	e := newEnv(t)
 	const total = 40
@@ -71,12 +75,16 @@ func TestDrainResumesFromCursor(t *testing.T) {
 			}
 			starts <- startInfo{replica: rep.name, resumed: resumed, cursor: st.N, attempt: run.Attempt}
 			for st.N < total {
+				var step <-chan time.Time // none for a first run at half of the total: it waits for the shutdown
+				if resumed || st.N < total/2 {
+					step = time.After(100 * time.Millisecond)
+				}
 				select {
 				case <-ctx.Done():
 					// The shutdown: persist the cursor, then return.
 					_ = run.SaveCheckpoint(context.WithoutCancel(ctx), st)
 					return ctx.Err()
-				case <-time.After(100 * time.Millisecond):
+				case <-step:
 				}
 				st.N++
 				if err := run.SaveCheckpoint(ctx, st); err != nil {
@@ -90,10 +98,9 @@ func TestDrainResumesFromCursor(t *testing.T) {
 		}})
 	}
 	web := e.newReplica("drain-web", replicaOpts{role: "web", kinds: kinds})
-	w := map[string]*replica{
-		"drain-a": e.newReplica("drain-a", replicaOpts{role: "worker", kinds: kinds}),
-		"drain-b": e.newReplica("drain-b", replicaOpts{role: "worker", kinds: kinds}),
-	}
+	var otherReady atomic.Bool
+	claimer := e.newReplica("drain-a", replicaOpts{role: "worker", kinds: kinds})
+	other := e.newReplica("drain-b", replicaOpts{role: "worker", kinds: kinds, ready: otherReady.Load})
 	res, err := web.enqueueTx(context.Background(), jobs.EnqueueSpec{Kind: "it.cursor"})
 	if err != nil {
 		t.Fatal(err)
@@ -106,12 +113,8 @@ func TestDrainResumesFromCursor(t *testing.T) {
 	case <-time.After(15 * time.Second):
 		t.Fatal("the job did not start")
 	}
-	if first.resumed || first.attempt != 1 {
-		t.Fatalf("first start: %+v", first)
-	}
-	claimer, other := w[first.replica], "drain-a"
-	if first.replica == "drain-a" {
-		other = "drain-b"
+	if first.replica != claimer.name || first.resumed || first.attempt != 1 {
+		t.Fatalf("first start: %+v, want attempt 1 on %s", first, claimer.name)
 	}
 
 	cursor := func() int {
@@ -128,12 +131,13 @@ func TestDrainResumesFromCursor(t *testing.T) {
 		claimer.stop() // Drain, Settle, Quiesce, Stop: the order of R-ARCH-024
 		var state string
 		var attempt int
-		var lockedBy *string
-		if err := e.admin.QueryRow(context.Background(), `SELECT state, attempt, locked_by::text FROM job WHERE id = $1::uuid`, id).Scan(&state, &attempt, &lockedBy); err != nil {
+		var lockedBy string
+		if err := e.admin.QueryRow(context.Background(), `SELECT state, attempt, coalesce(locked_by::text, '') FROM job WHERE id = $1::uuid`, id).Scan(&state, &attempt, &lockedBy); err != nil {
 			t.Fatal(err)
 		}
-		if state != jobs.StateQueued || attempt != 0 || lockedBy != nil {
-			t.Fatalf("after the release: state %s attempt %d locked_by %v, want queued, 0 (the interrupted attempt is not counted), nil", state, attempt, lockedBy)
+		if state != jobs.StateQueued || attempt != 0 || lockedBy != "" {
+			t.Fatalf("after the release: state %s attempt %d locked_by %q (%s is %s, %s is %s), want queued, 0 (the interrupted attempt is not counted), none",
+				state, attempt, lockedBy, claimer.name, claimer.uid, other.name, other.uid)
 		}
 		if c := cursor(); c < 8 || c >= total {
 			t.Fatalf("checkpoint at the release = %d", c)
@@ -144,6 +148,7 @@ func TestDrainResumesFromCursor(t *testing.T) {
 	})
 
 	released := cursor()
+	otherReady.Store(true)
 	t.Run("E0.14 the job finishes on the other worker from its cursor with attempt unchanged", func(t *testing.T) {
 		e := e.at(t)
 		var second startInfo
@@ -152,8 +157,8 @@ func TestDrainResumesFromCursor(t *testing.T) {
 		case <-time.After(15 * time.Second):
 			t.Fatal("the other worker did not pick the job up")
 		}
-		if second.replica != other || !second.resumed || second.cursor != released {
-			t.Fatalf("second start %+v, want a resume on %s at cursor %d", second, other, released)
+		if second.replica != other.name || !second.resumed || second.cursor != released {
+			t.Fatalf("second start %+v, want a resume on %s at cursor %d", second, other.name, released)
 		}
 		if second.attempt != first.attempt {
 			t.Fatalf("attempt %d after the drain, was %d: a drain must not cost an attempt", second.attempt, first.attempt)
@@ -164,9 +169,9 @@ func TestDrainResumesFromCursor(t *testing.T) {
 		}
 		mu.Lock()
 		defer mu.Unlock()
-		if finished[other] != total {
+		if finished[other.name] != total {
 			t.Fatalf("finished = %v", finished)
 		}
-		t.Logf("released at cursor %d on %s, resumed and finished on %s, attempt %d", released, first.replica, other, j.Attempt)
+		t.Logf("released at cursor %d on %s, resumed and finished on %s, attempt %d", released, claimer.name, other.name, j.Attempt)
 	})
 }
