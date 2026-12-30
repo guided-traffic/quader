@@ -2030,11 +2030,13 @@ Answers the Bastion already holds stay valid for a configurable grace period bey
 owner's W-35 B.2b (R-BAS-111, built by W-35's P7):* the web interface has no grace period: its public catalogue is served whatever the
 age of its last confirmation, which the pages show; the package answers below keep theirs.
 
-- **Unreachable** ([Q-BAS-44](#q-bas-44--unreachable-means-a-failed-handshake-or-a-stale-feed)) is a state of each replica: it
-  begins when the handshake fails (connect or TLS error, timeout, `5xx`, `401 bastion_token_invalid`, `400
-  bastion_interface_mismatch`, a base URL mismatch) or when no feed poll has succeeded for `bastion.main.unreachable_after`, and
-  ends when a handshake and a feed poll succeed again. Forward errors alone do not begin it (a `401 bastion_token_invalid` to a forward is a forward error, Q-BAS-121), and neither does one failed feed
-  poll. A disable is no unreachable state: the disabled Bastion keeps its handshake and its feed and stops by its configuration
+- **Unreachable** ([Q-BAS-44](#q-bas-44--unreachable-means-a-failed-handshake-or-a-stale-feed),
+  [Q-BAS-96630](#q-bas-96630--a-handshake-without-an-answer-counts-like-a-missed-feed-poll)) is a state of each replica. It begins when no
+  handshake was answered (connect or TLS error, timeout, `5xx`) or no feed poll succeeded for `bastion.main.unreachable_after`, or at once
+  when the main installation refuses the handshake (`401 bastion_token_invalid`, `400 bastion_interface_mismatch`, a base URL mismatch, an
+  answer the Bastion cannot use). It ends when a handshake and a feed poll succeed again. Forward errors alone do not begin it (a
+  `401 bastion_token_invalid` to a forward is a forward error, Q-BAS-121), and neither does one failed feed poll or one unanswered
+  handshake, which is asked again at every poll. A disable is no unreachable state: the disabled Bastion keeps its handshake and its feed and stops by its configuration
   (R-BAS-133). Every call of the link ends after `unreachable_after`, so a connection that swallows the request is a failed call at that time
   and not at `response_header_timeout`. A replica starts unreachable, since its start; the first poll that succeeds after a failed one is followed by a
   handshake; a `401 bastion_token_invalid` or a mismatch in the answer to any request begins the state at once
@@ -9069,8 +9071,8 @@ Priority: **MVP** · Covers: DIST-025
   registration reads `disabled` `{mode, at}` or null, `state`, `running` and `asOf`, the server's time at which `state` was judged
   ([api-and-ui.md](api-and-ui.md) Q-UI-1701); `state`, `running` and `asOf` also for a holder of `limits:read`.
 - **Told within seconds.** `bastion.disabled` and `bastion.enabled` map to the feed's `settings` entry (R-BAS-015): every replica
-  handshakes again within one poll of the feed (`bastions.feed.poll_interval`, 2 s, plus a round trip: about 3 s) and applies its
-  registration's configuration whole. The change area `bastion_configuration` brings it into every main replica's snapshot of the
+  handshakes again within one poll of the feed (`bastions.feed.poll_interval`, 2 s, plus a round trip: about 3 s) and, once a handshake
+  is answered, applies its registration's configuration whole. The change area `bastion_configuration` brings it into every main replica's snapshot of the
   registrations within the bound of R-ARCH-018 (2 s).
 - **The main installation refuses the disabled Bastion's work** ([Q-BAS-513](#q-bas-513--while-disabled-the-main-installation-refuses-the-bastions-work-and-keeps-its-line-open)).
   From its snapshot, the recognition stage (R-BAS-008) answers a forward, the check and the three catalogue routes of a disabled
@@ -10585,6 +10587,9 @@ Status: **Decided by the development agent** — selected from the options below
 **Rationale:** the grace period only works if the replicas stay in the Service. The development agent would revisit this if a
 real failure leaves the feed working while fetches fail; a forward error counter would join the condition.
 
+*Amended on 2026-12-30* by [Q-BAS-96630](#q-bas-96630--a-handshake-without-an-answer-counts-like-a-missed-feed-poll): only a refused
+handshake decides at once.
+
 **Applied in the spec:** R-BAS-027, R-BAS-043.
 
 ### Q-BAS-45 · Downloads are buffered in memory and spooled at shutdown
@@ -11440,6 +11445,9 @@ address policy (H-446).
 **Rationale:** Q-BAS-44 puts reachability on the handshake and the feed, and R-BAS-043 puts the drain in the server. The development
 agent would revisit this if the engine needs to react to a change of state within a request, which a `Watch` on the link already
 allows.
+
+*Amended on 2026-12-30* by [Q-BAS-96630](#q-bas-96630--a-handshake-without-an-answer-counts-like-a-missed-feed-poll): in (a), a handshake
+without an answer begins unreachable when none was answered for `unreachable_after`.
 
 **Applied in the spec:** R-BAS-027, R-BAS-028, R-BAS-043; H-446; code: `internal/bastion/link`, `internal/bastion/server`, `internal/bastion/mainclient`.
 
@@ -21059,6 +21067,39 @@ its method and its credentials, but for a path that the host's binding decides. 
 [recognize.go](../../internal/bastionmain/recognize.go), [bastion_catalogue_api.go](../../internal/api/v1/bastion_catalogue_api.go). Tests:
 `TestR_BAS_008_ARefusalIsCountedOnceByItsReason`, `TestR_BAS_102_WhatIsSwitchedOffIsReportedOnce`,
 `TestR_BAS_008_TheRecognizeStageIsInTheChainOfTheComposedReplica`.
+
+### Q-BAS-96630 · A handshake without an answer counts like a missed feed poll
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-BASTIONHANDSHAKE503-1) — selected from the options below; it
+stands until the owner objects.
+
+Context: one handshake that met a slow moment of the main installation cut the replica off: a new token and every file not cached got `503`
+although the main installation answered again. After a change of the settings all replicas handshake at once, so one such moment could cut
+all of them off together.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Unreachable when no handshake was answered for `unreachable_after`, counted from the sending of the first one without an answer; a refusal still decides at once (chosen) | One number decides for both calls; a refused token and another interface version act as before | Where a handshake is the first to notice an outage, a miss gets `502` or `504` for about `unreachable_after` before the `503` |
+| (b) At once when the feed poll of the same tick fails too | Fast in an outage | One slow moment fails both |
+| (c) At once for the handshake after a settings entry only | A change is never applied late | It is the case that cuts all replicas off together |
+| (d) A number of attempts, or an interval of its own | Can be tuned | A second number for the same question |
+
+**Choice:** (a), judged where a handshake ends and at the end of each tick. A handshake that is swallowed whole decides when it is
+cut, at `unreachable_after`. Where earlier handshakes failed at once, the state begins with the first handshake that ends or tick
+that closes after `unreachable_after`: at most one poll interval and one call's cut later, 22 s with the defaults.
+
+**Rationale:** the unreachable state is the lenient one. Only in it does an answer live for the grace period and is a kept file
+served without asking, so entering it later serves nothing longer: an answer ends at `period + grace_period` after it was obtained,
+whenever the state began. Revocations, withdrawals and narrowed permissions travel with the feed, which keeps its own clock. A
+disabled registration's forwards are refused by the main installation itself (R-BAS-133). One thing differs: when limits were
+lowered and the handshake that brings them gets no answer, forwards run under the earlier figures until the state begins:
+`unreachable_after` after the first unanswered handshake was sent, and at most one poll interval and one call's cut more.
+
+**Applied in the spec:** R-BAS-027, R-BAS-133. Code: [link.go](../../internal/bastion/link/link.go). Tests:
+`TestR_BAS_027_AnUnansweredHandshakeLeavesTheReplicaReachableWhileTheFeedArrives`,
+`TestR_BAS_027_NoAnsweredHandshakeForUnreachableAfterBeginsUnreachable`,
+`TestR_BAS_027_AMainInstallationThatAnswersNothingBeginsUnreachableAtUnreachableAfter`,
+`TestR_BAS_027_ASwallowedHandshakeIsJudgedWhereItEnds`, `TestR_BAS_027_AStartingReplicaNeedsAnAnsweredHandshake`.
 
 ## What this does not cover
 

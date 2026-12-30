@@ -10383,3 +10383,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 
 The job `web` gains `make web-audit`, one request to the npm registry, not measured here and ended after three minutes at the latest. With 25
 formats the same.
+
+## 583. What a handshake without an answer adds (SRF-BASTIONHANDSHAKE503-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) with the race detector and other work beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastion/link` | an unanswered handshake beside an arriving feed, the time without an answer, a starting replica: a fake clock | 0.1 s | none | none measurable |
+| Unit, `internal/bastion/link` | nothing answers: a refused connection and requests that end at once with the error of a timeout, in place of the same causes of an older case | 0.02 s | none | none measurable |
+| Unit, `internal/bastion/link` | a handshake that is never answered, on the real clock with `unreachable_after` at 300 ms | 0.6 s | none | 0.6 s |
+
+No integration case and no client: the behaviour is the link's alone. With 25 formats the same.

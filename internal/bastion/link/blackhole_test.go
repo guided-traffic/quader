@@ -28,3 +28,33 @@ func TestR_BAS_027_ACallThatTheMainInstallationNeverAnswersIsCutAtUnreachableAft
 		t.Fatalf("the replica is still reachable after %v of no feed answer:\n%s", took, r.logs.String())
 	}
 }
+
+// TestR_BAS_027_ASwallowedHandshakeIsJudgedWhereItEnds: a handshake that the main installation never answers has used up
+// unreachable_after when it is cut, so the replica is unreachable then and not only after the feed poll of the same tick, which
+// is swallowed as long.
+func TestR_BAS_027_ASwallowedHandshakeIsJudgedWhereItEnds(t *testing.T) {
+	r := newRig(t, rigOpts{
+		realTime: true, timeout: 30 * time.Second,
+		mutate: func(c *link.Config) {
+			c.UnreachableAfter = 300 * time.Millisecond
+			c.PollInterval = 100 * time.Millisecond
+		},
+	})
+	// The first connection can take longer than this test's unreachable_after; the next tick uses it.
+	for end := time.Now().Add(30 * time.Second); !r.l.State().Reachable; r.tick() {
+		if time.Now().After(end) {
+			t.Fatalf("not reachable:\n%s", r.logs.String())
+		}
+	}
+	polls := r.main.Calls("feed")
+	atOnce := false
+	r.l.Watch(func(st link.State) {
+		atOnce = !st.Reachable && r.main.Calls("feed") == polls
+	})
+	r.main.SetDelay(20 * time.Second)
+	r.l.RequestHandshake()
+	r.tick()
+	if r.l.State().Reachable || !atOnce {
+		t.Fatalf("reachable %v, judged before the feed poll %v:\n%s", r.l.State().Reachable, atOnce, r.logs.String())
+	}
+}

@@ -622,13 +622,16 @@ backend's first `Check`; it never depends on the main installation (Q-BAS-44).
 stateDiagram-v2
     [*] --> Unreachable: start (since = start)
     Unreachable --> Reachable: a handshake and a feed poll succeed after the state began
-    Reachable --> Unreachable: a handshake fails (connect, TLS, timeout, 5xx, 401, 400 mismatch) or the base URL differs
+    Reachable --> Unreachable: a handshake is refused (401, 400 mismatch, the base URL differs, an answer the replica cannot use)
+    Reachable --> Unreachable: no handshake answered (connect, TLS, timeout, 5xx) for unreachable_after
     Reachable --> Unreachable: no feed poll succeeded for unreachable_after
     Reachable --> Unreachable: 401 bastion_token_invalid to a call of the interface's own, or a version mismatch in any answer
 ```
 
 Handshake: at start, every `handshake_interval`, on `RequestHandshake` (a settings entry, a reloaded token) and at every tick
-while the handshake of the unreachable state is outstanding, and on the first successful poll after a failed one. Feed poll: every
+while one is owed (the last got no answer, or the replica is unreachable), and on the first successful poll after a failed one. The time
+without an answer counts from the sending of the first unanswered handshake and is judged where a handshake ends (`fail`) and at the end of
+the tick (`evaluate`), by one helper ([Q-BAS-96630](../spec/bastion.md#q-bas-96630--a-handshake-without-an-answer-counts-like-a-missed-feed-poll)). Feed poll: every
 `feed.poll_interval`, paged while `more`. While unreachable a tick is a handshake and a feed probe and nothing else. Entries are
 applied by ID with the receipt time; `reset` empties the log and starts the history at the reset. The decisions are
 [Q-BAS-75 to Q-BAS-79](../spec/bastion.md#q-bas-75--the-anonymous-cap-of-the-budget-is-the-share-rounded-down-at-least-one-slot).

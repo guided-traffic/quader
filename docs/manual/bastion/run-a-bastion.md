@@ -75,6 +75,9 @@ secrets:
 
 ## While the main installation is unreachable
 
+That is so for a replica when its handshake or its poll for revocations got no answer for `bastion.main.unreachable_after` (10 seconds),
+and at once when its token or its version is refused. One slow answer changes nothing.
+
 A replica serves cached artifacts and metadata to callers whose token it has checked, for the answer period plus the grace period
 (`bastion.answers.period`, `bastion.answers.grace_period` in [configuration](../reference/configuration.md#bastion)). A token it has not
 seen, and anything not cached, gets `503` with `Retry-After: 30`; one that was rejected before keeps its `401`. After both periods every

@@ -1,16 +1,17 @@
 // Package link is a replica's standing connection to the main installation (R-BAS-010, R-BAS-026 to R-BAS-028,
-// Q-BAS-33, Q-BAS-44): the handshake at start, at an interval, after a failure and after a settings entry; the
+// Q-BAS-33, Q-BAS-44, Q-BAS-96630): the handshake at start, at an interval, after a failure and after a settings entry; the
 // poll of the revocation feed that keeps answers/FeedLog current; the state reachable or unreachable that the
 // grace period hangs on; and the mismatch and token-lifetime signals. The request flow reads the result through
 // [Link.State] and [Link.AnswerState] and never talks to the main installation about any of it.
 //
-// The state machine, in the words of Q-BAS-44:
+// The state machine, in the words of Q-BAS-44 and Q-BAS-96630:
 //
 //   - A replica starts unreachable (since its start). It ends that state when a handshake and a feed poll have
 //     both succeeded after the state began.
-//   - It becomes unreachable when a handshake fails (a connect or TLS error, a timeout, a 5xx, 401
-//     bastion_token_invalid, 400 bastion_interface_mismatch, a base URL the main installation does not honour)
-//     or when no feed poll succeeded for unreachable_after. A failing forward alone does not.
+//   - It becomes unreachable at once when the main installation refuses a handshake (401 bastion_token_invalid,
+//     400 bastion_interface_mismatch, a base URL it does not honour, an answer the replica cannot use).
+//   - It becomes unreachable when no handshake was answered (a connect or TLS error, a timeout, a 5xx) or no feed
+//     poll succeeded for unreachable_after. One call without an answer does not, and neither does a failing forward.
 //   - Unreachable, the link sends nothing but a handshake and a feed probe every poll interval.
 //
 // Every request of the link goes through the client without a slot of the budget (R-BAS-025).
@@ -165,11 +166,14 @@ type Link struct {
 	handshakeDue  bool
 	pollFailed    bool
 	nextHandshake time.Time
-	lastWarn      time.Time
-	watchers      []func(State)
-	feedHooks     []func([]iface.FeedEntry)
-	failLog       map[string]time.Time
-	mainVersion   int
+	// unansweredSince is when the first handshake that got no answer was sent, since the last one the replica accepted; zero when
+	// none is owed (Q-BAS-96630).
+	unansweredSince time.Time
+	lastWarn        time.Time
+	watchers        []func(State)
+	feedHooks       []func([]iface.FeedEntry)
+	failLog         map[string]time.Time
+	mainVersion     int
 }
 
 // New returns a link in the state a replica starts in: unreachable since now, no history, no handshake.
@@ -359,6 +363,7 @@ func (l *Link) takeHandshakeDue() bool {
 
 // handshake calls the main installation and applies the answer.
 func (l *Link) handshake(ctx context.Context) {
+	sent := l.now()
 	ctx, cancel := l.callContext(ctx)
 	defer cancel()
 	hs, err := l.o.Client.Handshake(ctx)
@@ -375,11 +380,14 @@ func (l *Link) handshake(ctx context.Context) {
 		}
 	}
 	if err != nil {
-		l.fail("handshake", err)
 		l.mu.Lock()
 		l.handshakeDue = false
 		l.needHandshake = true
+		if unanswered(err) && l.unansweredSince.IsZero() {
+			l.unansweredSince = sent
+		}
 		l.mu.Unlock()
+		l.fail("handshake", err)
 		return
 	}
 	now := l.now()
@@ -394,6 +402,7 @@ func (l *Link) handshake(ctx context.Context) {
 	l.st.Formats, l.st.BoundRepository, l.st.BoundFormat = hs.Formats, hs.BoundRepository, hs.BoundFormat
 	l.st.Handover = hs.Configuration.Switches.Handover
 	l.st.InterfaceMismatch = false
+	l.unansweredSince = time.Time{}
 	l.nextHandshake = now.Add(l.cfg.HandshakeInterval)
 	mismatch := !sameOrigin(hs.ResponseBaseURL, l.cfg.BaseURL)
 	l.st.BaseURLMismatch = mismatch
@@ -567,15 +576,23 @@ func (l *Link) applyReset(received time.Time, next iface.Cursor) {
 	l.feed([]iface.FeedEntry{{Kind: iface.FeedGrants, At: received}})
 }
 
-// fail handles the error of a handshake or a feed read. A failed handshake begins the unreachable state; a
-// failed feed read does not by itself, only the absence of a successful one for unreachable_after does
-// (evaluate). A refused token and an interface mismatch begin it whichever request met them.
+// unanswered reports an error that says the main installation did not answer: a connect or TLS error, a timeout, a 5xx. The end
+// of the replica's own context says nothing about it.
+func unanswered(err error) bool {
+	return errors.Is(err, mainclient.ErrUnreachable) && !errors.Is(err, context.Canceled)
+}
+
+// fail handles the error of a handshake or a feed read. A handshake the main installation refused, or answered with what the
+// replica cannot use, begins the unreachable state at once. One without an answer begins it when none was answered for
+// unreachable_after, judged here and not only in evaluate: a handshake that was swallowed has used that time up, and the feed
+// poll of the same tick may be swallowed as long. A failed feed read begins nothing by itself (evaluate). A refused token and
+// an interface mismatch begin the state whichever request met them.
 func (l *Link) fail(what string, err error) {
 	if errors.Is(err, context.Canceled) {
 		return // the replica is stopping; that says nothing about the main installation
 	}
 	var mm *mainclient.MismatchError
-	unreachable := what == "handshake"
+	why, unreachable := what, what == "handshake" && !unanswered(err)
 	switch {
 	case errors.As(err, &mm):
 		l.mismatch(mm.Main)
@@ -585,10 +602,27 @@ func (l *Link) fail(what string, err error) {
 		unreachable = true
 	default:
 		l.logEvery(what, slog.LevelWarn, "request to the main installation failed", "request", what, "error", err)
+		if what == "handshake" && !unreachable {
+			l.mu.Lock()
+			unreachable = l.handshakeOverdueLocked(l.now())
+			l.mu.Unlock()
+			why = l.handshakeOverdue()
+		}
 	}
 	if unreachable {
-		l.markUnreachable(what)
+		l.markUnreachable(why)
 	}
+}
+
+// handshakeOverdueLocked reports that no handshake was answered for unreachable_after, counted from the sending of the first one
+// without an answer.
+func (l *Link) handshakeOverdueLocked(now time.Time) bool {
+	return !l.unansweredSince.IsZero() && now.Sub(l.unansweredSince) >= l.cfg.UnreachableAfter
+}
+
+// handshakeOverdue is the reason the log gives for it.
+func (l *Link) handshakeOverdue() string {
+	return "no handshake answered for " + l.cfg.UnreachableAfter.String()
 }
 
 // Note tells the link of an error a request of the flow got. Only a refused token and an interface mismatch
@@ -646,7 +680,7 @@ func (l *Link) markUnreachable(why string) {
 	l.notify()
 }
 
-// evaluate applies the two conditions of Q-BAS-44 and refreshes the gauges that follow the clock.
+// evaluate applies the conditions of Q-BAS-44 and Q-BAS-96630 that follow the clock and refreshes the gauges that do.
 func (l *Link) evaluate() {
 	now := l.now()
 	l.mu.Lock()
@@ -655,6 +689,7 @@ func (l *Link) evaluate() {
 	if reachable && l.lastPollOK.IsZero() {
 		stale = true
 	}
+	overdue := reachable && l.handshakeOverdueLocked(now)
 	back := !reachable && !l.needHandshake && !l.needPoll
 	lagFrom := l.lastPollOK
 	if lagFrom.IsZero() {
@@ -665,6 +700,8 @@ func (l *Link) evaluate() {
 	switch {
 	case stale:
 		l.markUnreachable("no feed poll succeeded for " + l.cfg.UnreachableAfter.String())
+	case overdue:
+		l.markUnreachable(l.handshakeOverdue())
 	case back:
 		l.markReachable(now)
 	}

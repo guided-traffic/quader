@@ -50,21 +50,19 @@ func TestR_BAS_027_AReplicaStartsUnreachableAndBecomesReachableWithAHandshakeAnd
 	}
 }
 
-// TestR_BAS_027_AFailedHandshakeBeginsUnreachableForEveryCause: a connect error, a timeout, a 5xx, a refused
-// token, an interface mismatch and a base URL the main installation does not honour each begin the state, with
-// the metrics and since; the cause gone, the next handshake and poll end it.
-func TestR_BAS_027_AFailedHandshakeBeginsUnreachableForEveryCause(t *testing.T) {
+// TestR_BAS_027_ARefusedHandshakeBeginsUnreachableForEveryCause: a refused token, an interface mismatch, a base URL the
+// main installation does not honour and an answer the replica cannot use each begin the state at once, with the metrics and
+// since; the cause gone, the next handshake and poll end it.
+func TestR_BAS_027_ARefusedHandshakeBeginsUnreachableForEveryCause(t *testing.T) {
 	causes := []struct {
 		name  string
 		cause func(r *rig)
 		heal  func(r *rig)
 	}{
-		{"connect error", func(r *rig) { r.faulty.SetDown(true) }, func(r *rig) { r.faulty.SetDown(false) }},
-		{"timeout", func(r *rig) { r.faulty.SetSilent(true) }, func(r *rig) { r.faulty.SetSilent(false) }},
-		{"5xx", func(r *rig) { r.main.Force("handshake", http.StatusServiceUnavailable) }, func(r *rig) { r.main.Force("handshake", 0) }},
 		{"token refused", func(r *rig) { r.main.Revoke(r.token) }, func(r *rig) { r.newToken() }},
 		{"interface mismatch", func(r *rig) { r.main.SetVersion(iface.InterfaceVersion + 1) }, func(r *rig) { r.main.SetVersion(iface.InterfaceVersion) }},
 		{"base URL not honoured", func(r *rig) { r.main.SetBaseURLHonoured(false) }, func(r *rig) { r.main.SetBaseURLHonoured(true) }},
+		{"an answer that is none", func(r *rig) { r.main.Force("handshake", http.StatusNotFound) }, func(r *rig) { r.main.Force("handshake", 0) }},
 	}
 	for _, tc := range causes {
 		t.Run(tc.name, func(t *testing.T) {
@@ -81,9 +79,6 @@ func TestR_BAS_027_AFailedHandshakeBeginsUnreachableForEveryCause(t *testing.T) 
 			if r.gauge("reachable") != 0 || r.gauge("since") != float64(r.clock.Now().Unix()) {
 				t.Errorf("metrics: reachable %v since %v", r.gauge("reachable"), r.gauge("since"))
 			}
-			if n := maintest.Value(r.m.MainRequests.WithLabelValues("handshake", "timeout")); (n == 1) != (tc.name == "timeout") {
-				t.Errorf("%v handshakes ended with a timeout", n)
-			}
 			tc.heal(r)
 			r.tickAfter(2 * time.Second)
 			if st := r.l.State(); !st.Reachable || !st.UnreachableSince.IsZero() {
@@ -93,6 +88,139 @@ func TestR_BAS_027_AFailedHandshakeBeginsUnreachableForEveryCause(t *testing.T) 
 				t.Errorf("metrics after: reachable %v since %v", r.gauge("reachable"), r.gauge("since"))
 			}
 		})
+	}
+}
+
+// TestR_BAS_027_AnUnansweredHandshakeLeavesTheReplicaReachableWhileTheFeedArrives: a handshake that got no answer counts like
+// a missed feed poll. The replica stays reachable without a gap and without a word to its watchers, asks again at every tick
+// and goes on once the main installation answers.
+func TestR_BAS_027_AnUnansweredHandshakeLeavesTheReplicaReachableWhileTheFeedArrives(t *testing.T) {
+	r := newRig(t, rigOpts{})
+	r.connect()
+	r.smu.Lock()
+	told := len(r.states)
+	r.smu.Unlock()
+	r.main.Force("handshake", http.StatusServiceUnavailable)
+	r.clock.Advance(time.Second)
+	r.l.RequestHandshake()
+	hs := r.main.Calls("handshake")
+	reachable := func(when string) {
+		t.Helper()
+		if st := r.l.State(); !st.Reachable || !st.UnreachableSince.IsZero() || r.gauge("reachable") != 1 || r.gauge("since") != 0 {
+			t.Fatalf("%s: %+v, reachable %v since %v", when, st, r.gauge("reachable"), r.gauge("since"))
+		}
+	}
+	r.tick()
+	reachable("after one unanswered handshake")
+	for range 3 {
+		r.tickAfter(2 * time.Second)
+		reachable("while the feed arrives")
+	}
+	if got := r.main.Calls("handshake") - hs; got != 4 {
+		t.Errorf("%d handshakes in four ticks, want one per tick", got)
+	}
+	r.main.Force("handshake", 0)
+	r.tickAfter(2 * time.Second)
+	reachable("after the answer")
+	// The answered handshake ended the count: the next unanswered one starts its own.
+	r.main.Force("handshake", http.StatusServiceUnavailable)
+	r.clock.Advance(4 * time.Second)
+	r.l.RequestHandshake()
+	r.tick()
+	reachable("after another unanswered handshake")
+	r.smu.Lock()
+	defer r.smu.Unlock()
+	if len(r.states) != told {
+		t.Errorf("the watchers were told of %+v", r.states[told:])
+	}
+}
+
+// TestR_BAS_027_NoAnsweredHandshakeForUnreachableAfterBeginsUnreachable: the feed answers and the handshake does not. The time
+// counts from the sending of the first unanswered handshake, whatever asks for another in between; one handshake and one poll
+// end the state.
+func TestR_BAS_027_NoAnsweredHandshakeForUnreachableAfterBeginsUnreachable(t *testing.T) {
+	r := newRig(t, rigOpts{})
+	r.connect()
+	r.main.Force("handshake", http.StatusServiceUnavailable)
+	r.clock.Advance(time.Second)
+	r.l.RequestHandshake()
+	r.tick()
+	r.clock.Advance(5 * time.Second)
+	r.l.RequestHandshake()
+	r.tick()
+	r.tickAfter(5*time.Second - time.Millisecond)
+	if !r.l.State().Reachable {
+		t.Fatalf("unreachable before unreachable_after:\n%s", r.logs.String())
+	}
+	r.tickAfter(time.Millisecond)
+	st := r.l.State()
+	if st.Reachable || !st.UnreachableSince.Equal(r.clock.Now()) {
+		t.Fatalf("not unreachable at unreachable_after: %+v", st)
+	}
+	if r.gauge("reachable") != 0 || r.gauge("since") != float64(r.clock.Now().Unix()) {
+		t.Errorf("metrics: reachable %v since %v", r.gauge("reachable"), r.gauge("since"))
+	}
+	if r.logs.count("no handshake answered for 10s") != 1 {
+		t.Errorf("the log does not say why:\n%s", r.logs.String())
+	}
+	r.main.Force("handshake", 0)
+	r.tickAfter(2 * time.Second)
+	if !r.l.State().Reachable {
+		t.Fatalf("not reachable after one handshake and one poll:\n%s", r.logs.String())
+	}
+}
+
+// TestR_BAS_027_AMainInstallationThatAnswersNothingBeginsUnreachableAtUnreachableAfter: a connect error and a timeout of every
+// call do not begin the state at the first tick, and do at unreachable_after.
+func TestR_BAS_027_AMainInstallationThatAnswersNothingBeginsUnreachableAtUnreachableAfter(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		cause func(r *rig, on bool)
+	}{
+		{"connect error", func(r *rig, on bool) { r.faulty.SetDown(on) }},
+		{"timeout", func(r *rig, on bool) { r.faulty.SetSilent(on) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRig(t, rigOpts{})
+			r.connect()
+			tc.cause(r, true)
+			r.clock.Advance(time.Second)
+			r.l.RequestHandshake()
+			r.tick()
+			if !r.l.State().Reachable {
+				t.Fatalf("one tick without an answer made the replica unreachable:\n%s", r.logs.String())
+			}
+			if n := maintest.Value(r.m.MainRequests.WithLabelValues("handshake", "timeout")); (n == 1) != (tc.name == "timeout") {
+				t.Errorf("%v handshakes ended with a timeout", n)
+			}
+			r.tickAfter(9 * time.Second)
+			if st := r.l.State(); st.Reachable || !st.UnreachableSince.Equal(r.clock.Now()) {
+				t.Fatalf("not unreachable at unreachable_after: %+v", st)
+			}
+			tc.cause(r, false)
+			r.tickAfter(2 * time.Second)
+			if !r.l.State().Reachable {
+				t.Fatalf("not reachable after the cause is gone:\n%s", r.logs.String())
+			}
+		})
+	}
+}
+
+// TestR_BAS_027_AStartingReplicaNeedsAnAnsweredHandshake: a replica that starts while its handshakes get no answer stays
+// unreachable although it reads the feed to its end, and is reachable one tick after the handshake is answered.
+func TestR_BAS_027_AStartingReplicaNeedsAnAnsweredHandshake(t *testing.T) {
+	r := newRig(t, rigOpts{})
+	r.main.Force("handshake", http.StatusServiceUnavailable)
+	for range 3 {
+		r.tickAfter(2 * time.Second)
+		if st := r.l.State(); st.Reachable || st.Handshaken || st.HistoryStart.IsZero() {
+			t.Fatalf("a starting replica without an answered handshake: %+v", st)
+		}
+	}
+	r.main.Force("handshake", 0)
+	r.tickAfter(2 * time.Second)
+	if !r.l.State().Reachable {
+		t.Fatalf("not reachable after the first answered handshake:\n%s", r.logs.String())
 	}
 }
 
@@ -188,9 +316,9 @@ func TestR_BAS_027_WhileUnreachableOnlyHandshakeAndFeedAreSent(t *testing.T) {
 	r := newRig(t, rigOpts{})
 	r.connect()
 	r.main.Force("handshake", http.StatusServiceUnavailable)
-	r.clock.Advance(time.Second)
 	r.l.RequestHandshake()
 	r.tick()
+	r.tickAfter(10 * time.Second)
 	if r.l.State().Reachable {
 		t.Fatal("still reachable")
 	}

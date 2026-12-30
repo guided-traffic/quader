@@ -799,7 +799,7 @@
                 },
                 "unreachable_after": {
                   "default": "10s",
-                  "description": "No successful feed poll for this long makes the replica treat the main installation as unreachable; at least 3 x bastion.feed.poll_interval (R-BAS-027).",
+                  "description": "No answered handshake or no successful feed poll for this long makes the replica treat the main installation as unreachable; at least 3 x bastion.feed.poll_interval (R-BAS-027).",
                   "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
                   "type": "string",
                   "x-quader-env": "QUADER_BASTION_MAIN_UNREACHABLE_AFTER",
