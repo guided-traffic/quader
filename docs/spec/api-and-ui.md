@@ -41896,15 +41896,17 @@ the catalog, and most name none, so the installation's limit holds.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) **Largest file in bytes** in the disclosure **Upstream details** of every remote, beside the cache periods: the format's default as the value in the field, a format without one an empty field whose hint says "Empty: the installation's limit"; the create writes it only where it differs from the format's default, the settings page names it in its patch (chosen) | one field built once for every format, where the details of the upstream already are | a plain user sees the default and never needs it; the rule "a default is a value in the field" | the web does not know the installation's limit, so that field stays empty |
+| (a) **Largest file in bytes** in the disclosure **Upstream details** of every remote, beside the cache periods: the format's default as the value in the field, a format without one an empty field; the hint of every format says "Empty: the installation's limit"; the create writes it only where it differs from the format's default, the settings page names it in its patch (chosen) | one field built once for every format, where the details of the upstream already are | a plain user sees the default and never needs it; the rule "a default is a value in the field" | the web does not know the installation's limit, so that field stays empty |
 | (b) A field of the Hugging Face form alone | | nothing for other formats | the member every remote has, offered by one |
 | (c) A field of the main form | | seen at once | an expert's setting in the standard flow |
 
 **Choice:** (a). The field is as wide as a number of bytes (`field-w-bytes`), takes digits only (`inputmode="numeric"`), and an emptied
-field shows the default again once it is left, as the periods do. The connection test sends no limit: it fetches nothing.
+field is the installation's limit (`null`); a stored `null` shows the field empty. The connection test sends no limit: it fetches
+nothing.
 **Applied:** R-UI-021, formats/huggingface.md R-HF-014; [upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts),
 [upstream-model.ts](../../web/src/app/features/repositories/upstream-model.ts). Tests: `upstream-settings.spec.ts`
-(`R-HF-014 the largest file holds the format default; …`, `R-HF-014 a format without an artifact limit of its own shows the field empty, …`).
+(`R-HF-014 the largest file holds the format default; …`, `R-HF-014 a format without an artifact limit of its own shows the field empty, …`,
+`R-REPO-040 a stored null is the installation's limit: …`).
 
 ### Q-UI-1958 · The render check hash-primary reads the page's text for the shapes of a hash outside the detail places
 

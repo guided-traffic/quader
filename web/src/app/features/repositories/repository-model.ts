@@ -163,8 +163,9 @@ function upstreamFormOf(repo: Repository): UpstreamForm {
     unusedRetentionDays: r.cache?.unusedRetentionHours ? r.cache.unusedRetentionHours / 24 : null,
     offline: r.availability?.mode === 'offline',
     downloadOnProbe: r.downloadOnProbe ?? true,
-    maxArtifactBytes: r.limits?.maxArtifactBytes ?? null,
-    // A document without the member (a form not saved yet) follows the preset; a stored null is no limit (R-REPO-3270).
+    // A document without the member (a form not saved yet) follows the format's default; a stored null is the installation's limit
+    // (R-REPO-040). The pace likewise follows the preset, and its stored null is no limit (R-REPO-3270).
+    maxArtifactBytes: r.limits?.maxArtifactBytes === undefined ? null : (r.limits.maxArtifactBytes ?? ''),
     requestsPerMinute: r.limits?.maxUpstreamRequestsPerMinute === undefined ? null : (r.limits.maxUpstreamRequestsPerMinute ?? ''),
     privateAddresses: r.privateAddresses ?? null,
     proxyMode: (r.outboundProxy?.mode as UpstreamForm['proxyMode'] | undefined) ?? 'default',

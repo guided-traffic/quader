@@ -52,6 +52,43 @@ func TestR_REPO_040_AFormatsDefaultArtifactLimitIsTheValueInTheField(t *testing.
 	})
 }
 
+// TestR_REPO_040_AMergePatchTakesTheArtifactLimitAway: a merge patch says null by removing the member, and null is the installation's
+// limit as in a PUT, not the format's default; a patch that takes the limits away as a whole asks for their defaults.
+func TestR_REPO_040_AMergePatchTakesTheArtifactLimitAway(t *testing.T) {
+	limit := int64(50_000_000_000)
+	cat := testCatalog()
+	cat.Register(catalog.Entry{Facts: catalog.Facts{
+		ID: "bigfiles", Classes: []Class{Remote}, Layout: "bigfiles", ProtocolBasePath: "/api/bigfiles/{project}/{key}/",
+		PatternSubject: SubjectName, PackageNames: true, DefaultMaxArtifactBytes: &limit,
+	}, Names: lower{}})
+	for name, c := range map[string]struct {
+		stored, patch string
+		want          *int64
+	}{
+		"null takes the limit away":                      {`{}`, `{"remote":{"limits":{"maxArtifactBytes":null}}}`, nil},
+		"a stored null stays with a patch of the limits": {`{"maxArtifactBytes":null}`, `{"remote":{"limits":{"maxConcurrentFetches":8}}}`, nil},
+		"null for the limits brings the default back":    {`{"maxArtifactBytes":7}`, `{"remote":{"limits":null}}`, &limit},
+		"a stored value stays with a patch of the url":   {`{"maxArtifactBytes":7}`, `{"remote":{"url":"https://other.example/"}}`, ptr64(7)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cur, err := DecodeDocument([]byte(`{"key":"models","class":"remote","format":"bigfiles","remote":{"url":"https://hub.example/","limits":` + c.stored + `}}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, v := validate(cat, &cur, true); v.err() != nil {
+				t.Fatal(v.err())
+			}
+			nd := patched(t, cur, c.patch)
+			if _, v := validate(cat, &nd, false); v.err() != nil {
+				t.Fatal(v.err())
+			}
+			if got := settingsOf(t, nd).Limits.MaxArtifactBytes; deref(got) != deref(c.want) {
+				t.Fatalf("maxArtifactBytes = %v, want %v", deref(got), deref(c.want))
+			}
+		})
+	}
+}
+
 func ptr64(n int64) *int64 { return &n }
 
 func deref(p *int64) any {

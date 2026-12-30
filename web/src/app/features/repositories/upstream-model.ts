@@ -58,8 +58,8 @@ export interface UpstreamForm {
   /** `remote.downloadOnProbe`: a request for one version without its content starts the download in the background (R-REPO-065). */
   readonly downloadOnProbe: boolean;
   /**
-   * `remote.limits.maxArtifactBytes` (R-REPO-040, Q-UI-1950): null follows the default, the format's own limit or else the
-   * installation's. A text that is no number stays text for the server to reject.
+   * `remote.limits.maxArtifactBytes` (R-REPO-040, Q-UI-1950): null follows the format's default, which stands in the
+   * field; '' is the installation's limit. A text that is no number stays text for the server to reject.
    */
   readonly maxArtifactBytes: number | string | null;
   /**
@@ -480,11 +480,10 @@ export function upstreamOf(
   // is a patch of its own.
   if (!form.downloadOnProbe || write === 'structural') out['downloadOnProbe'] = form.downloadOnProbe;
   // The artifact limit (R-REPO-040, Q-UI-1950): a create writes it only where it differs from the default, which the server stores
-  // itself; the settings page always, a field that follows the default as the default, so that the patch names every change.
-  const limit = form.maxArtifactBytes === '' ? null : form.maxArtifactBytes;
+  // itself; the settings page always, so that the patch names every change. An emptied field is null, the installation's limit.
+  const limit = form.maxArtifactBytes === '' ? null : (form.maxArtifactBytes ?? defaults.maxArtifactBytes);
   const limits: JsonObject = {};
-  if (write === 'structural') limits['maxArtifactBytes'] = limit ?? defaults.maxArtifactBytes;
-  else if (limit !== null && limit !== defaults.maxArtifactBytes) limits['maxArtifactBytes'] = limit;
+  if (write === 'structural' || limit !== defaults.maxArtifactBytes) limits['maxArtifactBytes'] = limit;
   // The pace (R-REPO-3270) in the same way: the server stores the preset's for the host, and an emptied field is no limit.
   const presets = presetPace(defaults.presets, effectiveUrl(form, defaults));
   const pace = form.requestsPerMinute === '' ? null : (form.requestsPerMinute ?? presets);

@@ -37108,7 +37108,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:104</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:159</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:722,724</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:716,718</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:351,352</note>
       </notes>
       <segment>
@@ -37120,7 +37120,7 @@
         <note category="location">src/app/features/repositories/conflict-fields.ts:108</note>
         <note category="location">src/app/features/repositories/repository-detail.html:368,370</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:161</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:1002,1004</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:996,998</note>
       </notes>
       <segment>
         <source>Offline</source>
@@ -37130,7 +37130,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:113</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:163</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:797,799</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:791,793</note>
       </notes>
       <segment>
         <source>Start the download when a version is asked for</source>
@@ -37140,7 +37140,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:116</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:165</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:833,835</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:827,829</note>
       </notes>
       <segment>
         <source>Reach private addresses</source>
@@ -37150,7 +37150,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:120</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:166</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:854,855</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:848,849</note>
       </notes>
       <segment>
         <source>Outbound proxy</source>
@@ -37160,7 +37160,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:122</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:167</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:888,889</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:882,883</note>
       </notes>
       <segment>
         <source>Client certificate</source>
@@ -37169,7 +37169,7 @@
     <unit id="upstream.client-certificate.none">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:122</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:1478</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:1473</note>
       </notes>
       <segment>
         <source>None</source>
@@ -37179,7 +37179,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:124</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:168</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:925,926</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:919,920</note>
       </notes>
       <segment>
         <source>Custom headers</source>
@@ -50030,7 +50030,7 @@
     <unit id="repo.no-copy.ahead">
       <notes>
         <note category="location">src/app/features/repositories/repository-detail.ts:688</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:802,803</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:796,797</note>
       </notes>
       <segment>
         <source>While this repository keeps no copy of downloaded artifacts, nothing is downloaded ahead.</source>
@@ -53503,7 +53503,7 @@
     <unit id="repo.warning.unused-cache-removed">
       <notes>
         <note category="location">src/app/features/repositories/repository-warnings.ts:61</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:776,779</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:770,773</note>
       </notes>
       <segment>
         <source>Cached content no client used for this period is removed. What the upstream no longer has cannot be fetched again.</source>
@@ -56187,7 +56187,7 @@
     <unit id="upstream.unused">
       <notes>
         <note category="location">src/app/features/repositories/upstream-settings.ts:155</note>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:747,748</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:741,742</note>
       </notes>
       <segment>
         <source>Remove cached content no client used</source>
@@ -56517,23 +56517,15 @@
     </unit>
     <unit id="upstream.max-artifact.hint-installation">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:707,709</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:705,707</note>
       </notes>
       <segment>
         <source>A larger file of the upstream is refused before it is fetched. Empty: the installation&apos;s limit.</source>
       </segment>
     </unit>
-    <unit id="upstream.max-artifact.hint">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:710,712</note>
-      </notes>
-      <segment>
-        <source>A larger file of the upstream is refused before it is fetched.</source>
-      </segment>
-    </unit>
     <unit id="upstream.pace.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:737,739</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:731,733</note>
         <note category="location">src/app/features/upstream/upstream-registry.html:353,355</note>
       </notes>
       <segment>
@@ -56542,7 +56534,7 @@
     </unit>
     <unit id="upstream.unused.never">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:755,756</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:749,750</note>
       </notes>
       <segment>
         <source>Never: keep all cached content</source>
@@ -56550,7 +56542,7 @@
     </unit>
     <unit id="upstream.unused.after">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:756,758</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:750,752</note>
       </notes>
       <segment>
         <source>After a period without use</source>
@@ -56558,7 +56550,7 @@
     </unit>
     <unit id="upstream.unused.days">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:770,772</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:764,766</note>
       </notes>
       <segment>
         <source>days</source>
@@ -56566,7 +56558,7 @@
     </unit>
     <unit id="upstream.download-on-probe.files">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:795,797</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:789,791</note>
       </notes>
       <segment>
         <source>Start the download when a file is asked for without its content</source>
@@ -56574,7 +56566,7 @@
     </unit>
     <unit id="upstream.download-on-probe.hint-files">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:805,808</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:799,802</note>
       </notes>
       <segment>
         <source> A client that asks for a file with HEAD, without downloading it, starts its download in the background while it is within its limits; the download does not count against the client&apos;s limits. </source>
@@ -56582,7 +56574,7 @@
     </unit>
     <unit id="upstream.download-on-probe.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:810,812</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:804,806</note>
       </notes>
       <segment>
         <source> A client that asks for one version without downloading it, such as for an image&apos;s manifest, starts its download in the background while it is within its limits; the download does not count against the client&apos;s limits. </source>
@@ -56590,7 +56582,7 @@
     </unit>
     <unit id="upstream.private-addresses.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:837,839</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:831,833</note>
       </notes>
       <segment>
         <source>Allows the upstream and its further hosts to be in a private network, such as 10.0.0.0/8 or 192.168.0.0/16.</source>
@@ -56598,7 +56590,7 @@
     </unit>
     <unit id="upstream.private-addresses.restricted">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:841,843</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:835,837</note>
       </notes>
       <segment>
         <source>Only an administrator who may change the settings of every repository sets it.</source>
@@ -56606,7 +56598,7 @@
     </unit>
     <unit id="upstream.proxy.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:870,871</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:864,865</note>
       </notes>
       <segment>
         <source>The installation default is the proxy an administrator set for remote repositories, or none.</source>
@@ -56614,7 +56606,7 @@
     </unit>
     <unit id="upstream.proxy.restricted">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:872,873</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:866,867</note>
       </notes>
       <segment>
         <source>Only an administrator who may change the settings of every repository chooses another.</source>
@@ -56622,7 +56614,7 @@
     </unit>
     <unit id="upstream.proxy.manage">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:874,876</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:868,870</note>
       </notes>
       <segment>
         <source>Outbound proxies</source>
@@ -56630,7 +56622,7 @@
     </unit>
     <unit id="upstream.client-certificate.unmatched">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:906,907</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:900,901</note>
       </notes>
       <segment>
         <source>Presented only to <ph id="0" equiv="INTERPOLATION" disp="{{ u.hosts }}"/>, not to the upstream host <ph id="1" equiv="INTERPOLATION_1" disp="{{ u.host }}"/>: choose another certificate or none.</source>
@@ -56638,7 +56630,7 @@
     </unit>
     <unit id="upstream.client-certificate.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:910,911</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:904,905</note>
       </notes>
       <segment>
         <source>Presented to an upstream that asks who connects (mutual TLS).</source>
@@ -56646,7 +56638,7 @@
     </unit>
     <unit id="upstream.client-certificate.restricted">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:912,913</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:906,907</note>
       </notes>
       <segment>
         <source>Only an administrator who may change the settings of every repository chooses one.</source>
@@ -56654,7 +56646,7 @@
     </unit>
     <unit id="upstream.client-certificate.manage">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:914,917</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:908,911</note>
       </notes>
       <segment>
         <source>Client certificates</source>
@@ -56662,7 +56654,7 @@
     </unit>
     <unit id="upstream.headers.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:926,927</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:920,921</note>
       </notes>
       <segment>
         <source>Sent with every request to the upstream and to the hosts that receive the credential.</source>
@@ -56670,7 +56662,7 @@
     </unit>
     <unit id="upstream.headers.name">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:929,931</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:923,925</note>
       </notes>
       <segment>
         <source>Header name</source>
@@ -56678,7 +56670,7 @@
     </unit>
     <unit id="upstream.headers.value">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:942,944</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:936,938</note>
       </notes>
       <segment>
         <source>Header value</source>
@@ -56686,7 +56678,7 @@
     </unit>
     <unit id="upstream.headers.sensitive">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:962,964</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:956,958</note>
       </notes>
       <segment>
         <source>Sensitive</source>
@@ -56694,7 +56686,7 @@
     </unit>
     <unit id="upstream.headers.remove">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:965</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:959</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -56702,7 +56694,7 @@
     </unit>
     <unit id="upstream.headers.none">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:972,974</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:966,968</note>
       </notes>
       <segment>
         <source>No custom header.</source>
@@ -56710,7 +56702,7 @@
     </unit>
     <unit id="upstream.headers.add">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:976,977</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:970,971</note>
       </notes>
       <segment>
         <source>Add header</source>
@@ -56718,7 +56710,7 @@
     </unit>
     <unit id="upstream.offline.hint">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:1005,1007</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:999,1001</note>
       </notes>
       <segment>
         <source> The upstream is not contacted: clients get what is already stored. </source>
@@ -56726,7 +56718,7 @@
     </unit>
     <unit id="upstream.credential-hosts">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:1301</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:1295</note>
         <note category="location">src/app/features/upstream/upstream-registry.ts:397</note>
       </notes>
       <segment>
@@ -56735,7 +56727,7 @@
     </unit>
     <unit id="upstream.unused.days-label">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:1427</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:1422</note>
       </notes>
       <segment>
         <source>Days without use</source>
@@ -56743,7 +56735,7 @@
     </unit>
     <unit id="upstream.client-certificate.not-for">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:1479</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:1474</note>
       </notes>
       <segment>
         <source>not for <ph id="0" equiv="host" disp="host"/></source>
@@ -56751,7 +56743,7 @@
     </unit>
     <unit id="upstream.headers.stored">
       <notes>
-        <note category="location">src/app/features/repositories/upstream-settings.ts:1491</note>
+        <note category="location">src/app/features/repositories/upstream-settings.ts:1486</note>
       </notes>
       <segment>
         <source>Stored; type to replace</source>

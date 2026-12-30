@@ -17,7 +17,8 @@ func storedPreset(t *testing.T) Document {
 	d, err := DecodeDocument([]byte(`{"key":"npmjs","class":"remote","format":"npmlike","description":"npm public registry",
 		"disabled":false,"visibility":{"artifacts":"internal","wiki":"internal"},
 		"remote":{"url":"https://registry.example.org/","extraHosts":[],"authMode":"basic","username":"u","password":{"set":true},
-		"mode":"pullThrough","cacheFillAction":"read","availability":{"mode":"online","failureThreshold":5,"circuitOpenSeconds":30}}}`))
+		"mode":"pullThrough","cacheFillAction":"read","availability":{"mode":"online","failureThreshold":5,"circuitOpenSeconds":30},
+		"limits":{"maxArtifactBytes":1000}}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,6 +92,7 @@ func TestR_REPO_069_AMergePatchOfAWellKnownRepositoryChangesOnlyTheNarrowingSett
 		},
 		{"the url", wellknown.KindPreset, `{"remote":{"url":"https://registry.example.com/"}}`, []string{"/remote/url"}},
 		{"the mode", wellknown.KindPreset, `{"remote":{"mode":"mirror"}}`, []string{"/remote/mode"}},
+		{"the largest file taken away", wellknown.KindPreset, `{"remote":{"limits":{"maxArtifactBytes":null}}}`, []string{"/remote/limits"}},
 		{"the account", wellknown.KindPreset, `{"remote":{"password":{"value":"s3cret"},"username":"v"}}`, []string{"/remote/password", "/remote/username"}},
 		{
 			"the state and the level", wellknown.KindPreset, `{"disabled":true,"visibility":{"artifacts":"private","wiki":"private"}}`,

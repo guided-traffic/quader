@@ -574,23 +574,31 @@ func patchedDocument(cur Document, apply Patcher) (Document, error) {
 	if err != nil {
 		return Document{}, err
 	}
-	if err := keepNoPace(&d, cur); err != nil {
+	if err := keepNoLimit(&d, cur); err != nil {
 		return Document{}, err
 	}
 	return d, nil
 }
 
-// keepNoPace writes the pace a patch took out of a remote's limits as null, no pace (R-REPO-3270): a merge patch says null by removing
-// the member (R-API-013), and a missing one is the pace of the preset on the upstream's host. A patch that removes the limits as a whole
-// asks for their defaults and gets the preset's.
-func keepNoPace(d *Document, cur Document) error {
-	const pace = "maxUpstreamRequestsPerMinute"
+// keepNoLimit writes the limits a patch took out of a remote's as null: no largest file but the installation's (R-REPO-040), no pace
+// (R-REPO-3270). A merge patch says null by removing the member (R-API-013), and a missing one is a default: the format's largest file,
+// the pace of the preset on the upstream's host. A patch that removes the limits as a whole asks for their defaults and gets them.
+func keepNoLimit(d *Document, cur Document) error {
 	limits := objectMembers(objectMembers(d.Remote)["limits"])
-	_, had := objectMembers(objectMembers(cur.Remote)["limits"])[pace]
-	if _, has := limits[pace]; limits == nil || has || !had {
+	if limits == nil {
 		return nil
 	}
-	limits[pace] = json.RawMessage("null")
+	before := objectMembers(objectMembers(cur.Remote)["limits"])
+	taken := false
+	for _, k := range []string{"maxArtifactBytes", "maxUpstreamRequestsPerMinute"} { // the members whose null differs from their absence (present)
+		_, had := before[k]
+		if _, has := limits[k]; had && !has {
+			limits[k], taken = json.RawMessage("null"), true
+		}
+	}
+	if !taken {
+		return nil
+	}
 	return setRemote(d, map[string]any{"limits": limits})
 }
 

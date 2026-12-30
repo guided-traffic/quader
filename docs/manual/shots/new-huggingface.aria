@@ -26,7 +26,7 @@
   - paragraph: How long a "not found" answer of the upstream is remembered.
   - text: Largest file in bytes
   - textbox "Largest file in bytes": "161061273600"
-  - paragraph: A larger file of the upstream is refused before it is fetched.
+  - paragraph: "A larger file of the upstream is refused before it is fetched. Empty: the installation's limit."
   - text: Requests to the upstream per minute, at most
   - textbox "Requests to the upstream per minute, at most"
   - paragraph: "Requests beyond it wait for their turn, and what is stored is served at once. Remotes of the same upstream host share it. Empty: no limit."

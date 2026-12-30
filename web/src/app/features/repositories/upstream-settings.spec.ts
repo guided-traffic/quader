@@ -182,12 +182,28 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
       expect(upstreamOf(hub({}), hf, 'sparse')).toEqual({});
       expect(upstreamOf(hub({ maxArtifactBytes: 161_061_273_600 }), hf, 'sparse')).toEqual({});
       expect(upstreamOf(hub({ maxArtifactBytes: 2_000_000_000 }), hf, 'sparse')).toEqual({ limits: { maxArtifactBytes: 2_000_000_000 } });
-      // The edit form names the member, an emptied field as the format default, so the merge patch carries only a change.
+      // The edit form names the member, one the document does not hold as the format default, so the merge patch carries only a change.
       expect(upstreamOf(hub({ maxArtifactBytes: null }), hf, 'structural')['limits']).toEqual({ maxArtifactBytes: 161_061_273_600, maxUpstreamRequestsPerMinute: null });
+      // An emptied field is the installation's limit, null, on a create and on the edit form (Q-UI-1950).
+      expect(upstreamOf(hub({ maxArtifactBytes: '' }), hf, 'sparse')).toEqual({ limits: { maxArtifactBytes: null } });
+      expect(upstreamOf(hub({ maxArtifactBytes: '' }), hf, 'structural')['limits']).toEqual({ maxArtifactBytes: null, maxUpstreamRequestsPerMinute: null });
+      expect(upstreamOf(up({ maxArtifactBytes: '' }), defaults, 'sparse')).toEqual({});
       // The test of the connection sends no limit: it fetches nothing.
       expect(upstreamTestBody(hub({ maxArtifactBytes: 2_000_000_000 }), HUGGINGFACE_FORMAT)['remote']).not.toHaveProperty('limits');
       const stored = { key: 'hf', class: 'remote', format: 'huggingface', remote: { url: 'https://huggingface.co/', limits: { maxArtifactBytes: 7 } } };
       expect(formOf(stored as unknown as Repository).upstream.maxArtifactBytes).toBe(7);
+    });
+
+    it("R-REPO-040 a stored null is the installation's limit: the form holds it apart from the format default and writes it back", () => {
+      const hf = upstreamDefaultsOf(HUGGINGFACE_FORMAT);
+      const remote = (limits: object | undefined): Repository =>
+        ({ key: 'hf', class: 'remote', format: 'huggingface', remote: { url: 'https://huggingface.co/', limits } }) as unknown as Repository;
+      const form = formOf(remote({ maxArtifactBytes: null, maxUpstreamRequestsPerMinute: null })).upstream;
+      expect(form.maxArtifactBytes).toBe('');
+      // Another member saved: the limit stays null and does not become the format default.
+      expect(upstreamOf({ ...form, metadataTtl: 600 }, hf, 'structural')['limits']).toEqual({ maxArtifactBytes: null, maxUpstreamRequestsPerMinute: null });
+      expect(formOf(remote({})).upstream.maxArtifactBytes).toBeNull();
+      expect(formOf(remote(undefined)).upstream.maxArtifactBytes).toBeNull();
     });
 
     it('R-REPO-3270 the pace is written where it differs from the preset of the URL\'s host; an emptied field is no limit, always named on the edit form', () => {
@@ -977,6 +993,17 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
       type(limit, '2000000000');
       await settle(r.fixture);
       expect(created(r, HUGGINGFACE_FORMAT)).toEqual({ limits: { maxArtifactBytes: 2_000_000_000 } });
+      // Emptied it is the installation's limit, as the hint says, and stays empty once it is left (Q-UI-1950).
+      expect(text(r.root.querySelector('#d-remote-max-artifact')!)).toBe(
+        "A larger file of the upstream is refused before it is fetched. Empty: the installation's limit.",
+      );
+      limit.dispatchEvent(new Event('focus'));
+      type(limit, '');
+      await settle(r.fixture);
+      limit.dispatchEvent(new Event('blur'));
+      await settle(r.fixture);
+      expect(limit.value).toBe('');
+      expect(created(r, HUGGINGFACE_FORMAT)).toEqual({ limits: { maxArtifactBytes: null } });
       await expectAccessible(r.root);
     });
 

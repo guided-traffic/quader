@@ -969,7 +969,7 @@ func repositoryFields() []field {
 							name:        "max_artifact_bytes",
 							json:        "maxArtifactBytes",
 							kind:        kindInt,
-							description: "`null` is the system value `proxy.max_artifact_bytes`.",
+							description: "`null` is the system value `proxy.max_artifact_bytes`. An omitted member is the format's default; a merge patch with `null` stores `null`.",
 							min:         bound(1),
 						},
 						{

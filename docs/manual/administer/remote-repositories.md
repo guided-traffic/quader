@@ -37,7 +37,7 @@ The group **Upstream** of the creation form and the settings page:
 | Registries of this installation | Kept by an administrator ([Upstream registries](upstream-registries.md#registries-of-this-installation)); in the creation form only |
 | **Upstream URL** | `http` or `https`, without user information or a query; plain `http` is saved with a warning |
 | **Authentication** | **None**, **Username and password** or **Bearer token**; the line under the password names the hosts receiving it |
-| **Upstream details** | **Further hosts**, each with **Receives the credential** (then one host or `*.example.com`, never `*.com`); **Metadata cache period in seconds**, **Negative cache period in seconds** and **Largest file in bytes**; [**Requests to the upstream per minute, at most**](download-limits.md#an-upstreams-limit-per-minute); [**Start the download when a version is asked for**](remote-downloads.md#downloads-a-client-only-asked-about); [**Outbound proxy**](outbound-proxies.md); on the settings page **Offline** |
+| **Upstream details** | **Further hosts**, each with **Receives the credential** (then one host or `*.example.com`, never `*.com`); **Metadata cache period in seconds**, **Negative cache period in seconds** and **Largest file in bytes** (empty: the installation's limit); [**Requests to the upstream per minute, at most**](download-limits.md#an-upstreams-limit-per-minute); [**Start the download when a version is asked for**](remote-downloads.md#downloads-a-client-only-asked-about); [**Outbound proxy**](outbound-proxies.md); on the settings page **Offline** |
 | **Offline** | The upstream is not contacted; stored content is served, anything else answers `404 not_cached_offline` |
 
 A pressed registry brings its further hosts (Docker Hub `auth.docker.io`, GitLab `gitlab.com`, both receiving the credential). Cache
@@ -45,8 +45,8 @@ periods start at the format's values. A registry whose provider attaches terms s
 Saving such an address (or one on `repo.anaconda.com`) asks to confirm them, audited. Packagist asks for a
 contact: an administrator [sets one](outbound-proxies.md#a-contact-address-for-registries-that-ask).
 
-**The password is write-only.** Sealed when saved: leave the field empty to keep it or
-tick **Remove the stored password**. A new URL or receiving host needs it typed again; a new URL or further host, a recent sign-in.
+**The password is write-only.** Sealed when saved: an empty field keeps it,
+**Remove the stored password** removes it. A new URL or receiving host needs it typed again; a new URL or further host, a recent sign-in.
 A changed URL, host or credential discards cached metadata and remembered misses, not stored files.
 **Invalidate cache** (section **Cache**, `manage`) does this by hand, narrowed in **Advanced** to a path prefix, metadata or misses
 ([refused files](../operate/troubleshooting.md#a-remotes-file-is-refused) too). After a new URL, a Helm, CRAN, Debian, RPM, Alpine or

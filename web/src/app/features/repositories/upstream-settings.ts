@@ -681,8 +681,8 @@ export function upstreamAuthLabel(mode: string): string {
             }
           </div>
 
-          <!-- The artifact limit (R-REPO-040, Q-UI-1950): the format's own as the value in the field (Q-HF-11); a format without one
-               leaves it empty, which is the installation's limit. -->
+          <!-- The artifact limit (R-REPO-040, Q-UI-1950): the format's own as the value in the field (Q-HF-11); empty is the
+               installation's limit. -->
           <div class="field">
             <label class="field-label" for="f-remote-limits-maxArtifactBytes" i18n="@@upstream.max-artifact"
               >Largest file in bytes</label
@@ -699,17 +699,11 @@ export function upstreamAuthLabel(mode: string): string {
               aria-describedby="d-remote-max-artifact"
               (input)="set({ maxArtifactBytes: number($any($event.target).value) })"
               (focus)="periodFocused.set(true)"
-              (blur)="periodFocused.set(false); leavePeriod('maxArtifactBytes')"
+              (blur)="periodFocused.set(false)"
             />
-            <p id="d-remote-max-artifact" class="hint">
-              @if (periodDefaults().maxArtifactBytes === null) {
-                <ng-container i18n="@@upstream.max-artifact.hint-installation"
-                  >A larger file of the upstream is refused before it is fetched. Empty: the installation's limit.</ng-container
-                >
-              } @else {
-                <ng-container i18n="@@upstream.max-artifact.hint">A larger file of the upstream is refused before it is fetched.</ng-container>
-              }
-            </p>
+            <p id="d-remote-max-artifact" class="hint" i18n="@@upstream.max-artifact.hint-installation"
+              >A larger file of the upstream is refused before it is fetched. Empty: the installation's limit.</p
+            >
             @for (e of problems('/remote/limits/maxArtifactBytes'); track $index) {
               <p class="field-error">{{ message(e) }}</p>
             }
@@ -1417,7 +1411,8 @@ export class UpstreamSettings {
 
   /**
    * A period shows its default while it holds none: the default is a value in the field (R-UI-084). A field the user empties
-   * stays empty while it is edited (the form holds '', which is written as the default) and shows the default again once left.
+   * stays empty while it is edited (the form holds '', which is written as the default) and shows the default again once left. The
+   * largest file starts the same way; emptied it stays empty, the installation's limit (Q-UI-1950).
    */
   protected shown(value: number | string | null, fallback: number | null): string {
     const v = value ?? fallback;
@@ -1431,7 +1426,7 @@ export class UpstreamSettings {
     return v === undefined ? '' : (v as number | string);
   }
 
-  protected leavePeriod(member: 'metadataTtl' | 'notFoundTtl' | 'maxArtifactBytes'): void {
+  protected leavePeriod(member: 'metadataTtl' | 'notFoundTtl'): void {
     if (this.upstream()[member] === '') this.set({ [member]: null });
   }
 

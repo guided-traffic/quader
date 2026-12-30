@@ -3519,7 +3519,8 @@ type RemoteSettings struct {
 		ChecksumPolicy *RemoteSettingsIntegrityChecksumPolicy `json:"checksumPolicy,omitempty"`
 	} `json:"integrity,omitempty"`
 	Limits *struct {
-		// MaxArtifactBytes `null` is the system value `proxy.max_artifact_bytes`.
+		// MaxArtifactBytes `null` is the system value `proxy.max_artifact_bytes`. An omitted member is the format's default; a merge patch with
+		// `null` stores `null`.
 		MaxArtifactBytes     *int64 `json:"maxArtifactBytes,omitempty"`
 		MaxConcurrentFetches *int   `json:"maxConcurrentFetches,omitempty"`
 

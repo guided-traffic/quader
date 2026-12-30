@@ -5276,7 +5276,9 @@ Priority: **MVP** · Covers: quader-only
 
   The refusal names the limit that applied, its value and who raises it, and marks it for a failed download
   ([Q-CUR-27530](remote-curation.md#q-cur-27530--a-failed-download-names-a-remedy-only-where-its-bound-says-who-raises-it)). For `maxArtifactBytes` a format
-  may declare a default (`DefaultMaxArtifactBytes`), which a document that omits the member stores as its value; an explicit `null` keeps the system value (Q-HF-11).
+  may declare a default (`DefaultMaxArtifactBytes`), which a document that omits the member stores as its value; an explicit `null`
+  keeps the system value (Q-HF-11), also in a merge patch, where `null` for `limits` as a whole brings the default back (`keepNoLimit`
+  of [service.go](../../internal/repository/service.go)).
 - **A refused file is not fetched at every request**
   ([Q-REPO-744](#q-repo-744--a-replica-remembers-for-five-minutes-that-it-refused-a-file)). For 5 minutes after a refusal its replica
   answers a client's requests for the path (repository, path, variant) with the same status, code and sentence, and asks nothing of the
@@ -5469,7 +5471,7 @@ flowchart TD
 - **Who sets it**
   ([Q-REPO-8413](#q-repo-8413--no-remote-has-a-pace-by-default-and-a-preset-may-carry-its-upstreams)): whoever writes the remote's settings,
   in its **Upstream details**; for a well-known repository it is part of the address (R-REPO-069), set and reset on the registry's page.
-  An emptied field is `null`, no pace, also in a merge patch and on the host of a preset with one (`keepNoPace` of
+  An emptied field is `null`, no pace, also in a merge patch and on the host of a preset with one (`keepNoLimit` of
   [service.go](../../internal/repository/service.go)); `null` for `limits` as a whole brings the preset's back. A remote whose `url` is
   changed keeps the pace it has.
 

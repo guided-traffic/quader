@@ -10186,3 +10186,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 
 No client or end-to-end case: the event itself is shown by the tests of `internal/authz`. The product asks once more per repository that
 holds the content and once more per linked deploy, in memory and without a statement. With 25 formats the same.
+
+## 566. What a remote's largest file size that is taken away adds (2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository` | `TestR_REPO_040_AMergePatchTakesTheArtifactLimitAway`, four cases, and a row more in the table of the well-known repositories | under 0.01 s | none | none measurable |
+| Vitest, `upstream-settings.spec.ts` | one test and the assertions of two more | under 0.1 s | none | none measurable |
+
+No integration, client or end-to-end case, and no render more. With 25 formats the same: the setting is one for every remote.

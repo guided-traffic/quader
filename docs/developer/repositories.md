@@ -216,7 +216,7 @@ The `remote` section of a remote repository (R-REPO-024) is validated in the sam
   `ExtraHosts` of `PresetFor(url)` for a preset's URL and none for any other, `DefaultMetadataTTLSeconds`, `DefaultNotFoundTTLSeconds`,
   `DefaultMaxArtifactBytes` for an omitted `limits.maxArtifactBytes`, whose explicit `null` keeps the system value (`present[int64]`, Q-HF-11),
   `Facts.PresetPace` of the URL's host for an omitted `limits.maxUpstreamRequestsPerMinute`, whose explicit `null` is none (R-REPO-3270):
-  a merge patch says `null` by removing the member, so `patchedDocument` writes it back as `null` (`keepNoPace`);
+  a merge patch says `null` by removing the member, so `patchedDocument` writes it back as `null` for both members (`keepNoLimit`);
   `checkMirrorBound` refuses an unbounded mirror of every preset's URL, R-REPO-062), checks every range and
   enumeration, and **replaces `d.Remote` with the canonical section**: every member present, the URL normalized, the secret fields
   reduced to `{"set": true}` or their reference. The plaintext of a request goes into `Settings.pending` and never into a JSON form

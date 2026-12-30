@@ -23856,7 +23856,8 @@ export interface components {
             limits?: {
                 /**
                  * Format: int64
-                 * @description `null` is the system value `proxy.max_artifact_bytes`.
+                 * @description `null` is the system value `proxy.max_artifact_bytes`. An omitted member is the format's default; a merge patch with
+                 *     `null` stores `null`.
                  */
                 maxArtifactBytes?: number | null;
                 /**
