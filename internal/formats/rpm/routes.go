@@ -90,6 +90,8 @@ func (f *Format) buildRoutes() []formats.Route {
 			Name: routeRepoMDGet, Method: http.MethodGet, Template: "/{root...}/repodata/repomd.xml", Action: read, Kind: formats.Metadata,
 			Examples: []string{"repodata/" + RepoMD, "el10/x86_64/repodata/" + RepoMD, "el10/x86_64/repodata/" + RepoMDSig},
 			Match:    matchKind(isRepoMD, kindRepodata), Handler: f.handleRepoMD,
+			// The cut of an endpoint's or a caller's root is made of the root's stored lists, and its repomd.xml names their digests.
+			ContentAsDocument: formats.ContentAsDocument{What: "the published lists of the root, for the repomd.xml of their cut", Decided: "Q-RPM-93"},
 		},
 		{
 			Name: routeRepoMDKeyGet, Method: http.MethodGet, Template: "/{root...}/repodata/repomd.xml.key", Action: read,

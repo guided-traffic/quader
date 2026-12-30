@@ -160,6 +160,10 @@ func (c *linkServe) serve() *httptest.ResponseRecorder {
 		Route: &route, Subject: authz.Subject{Name: "anonymous", Endpoint: "default"},
 	}
 	defer h.Begin(rq)()
+	// The handler asks for the file it serves, as every format does (Q-ARCH-149870).
+	if err := h.Authorize(rq.Context(), rq, formats.Target{Path: c.row.Path, Actions: []formats.Action{formats.ActionRead}}); err != nil {
+		c.t.Fatal(err)
+	}
 	it := formats.Item{Ref: formats.ItemRef{ID: c.row.ID, Repo: formats.RepoRef{ID: 3, Name: linkHolder, Class: formats.Local, Format: "probe"}, Path: c.row.Path}, Handle: handle{it: c.row}}
 	rec := httptest.NewRecorder()
 	if err := h.Items().Serve(ctx, rq, rec, it, formats.ServeStored); err != nil {

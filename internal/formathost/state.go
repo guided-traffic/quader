@@ -23,9 +23,15 @@ import (
 // travels in the context of the request, so that a request derived from it
 // ([formats.Request.Member]) shares it.
 type requestState struct {
+	// route and addressed are the route and the repository the request came in on.
+	route     *formats.Route
+	addressed qname.Repo
+
 	mu      sync.Mutex
 	allowed []allowedWrite
-	spools  []*spooled
+	// reads are the artifact reads the request was allowed on a route that is no Download: what it may be handed (handsOut).
+	reads  []contentRead
+	spools []*spooled
 	// read is the first read the request was allowed that names a version: the version a download names where its item's path names
 	// none (the tag a remote's manifest was fetched by, which is counted on the manifest's digest; R-OPS-054).
 	read struct{ pkg, version string }
@@ -102,6 +108,12 @@ func (st *requestState) readVersion() string {
 	return st.read.version
 }
 
+// contentRead is an allowed read that was asked as an artifact.
+type contentRead struct {
+	repo      qname.Repo
+	path, pkg string
+}
+
 type allowedWrite struct {
 	c authz.Coordinate
 	d authz.Decision
@@ -112,7 +124,10 @@ type stateKey struct{}
 // Begin implements [formats.Host]: it gives the request its state and returns the
 // function that releases what the request holds, its spool files, on every path.
 func (h *Host) Begin(rq *formats.Request) func() {
-	st := &requestState{}
+	st := &requestState{route: rq.Route}
+	if rq.Repo != nil {
+		st.addressed = rq.Repo.Name
+	}
 	rq.Request = rq.WithContext(context.WithValue(rq.Context(), stateKey{}, st))
 	return st.finish
 }
@@ -131,8 +146,51 @@ func stateOf(rq *formats.Request) *requestState {
 	if rq == nil || rq.Request == nil {
 		return nil
 	}
-	st, _ := rq.Context().Value(stateKey{}).(*requestState)
+	return stateIn(rq.Context())
+}
+
+// stateIn is the state of the request a context belongs to, nil for a job's or a pass's.
+func stateIn(ctx context.Context) *requestState {
+	st, _ := ctx.Value(stateKey{}).(*requestState)
 	return st
+}
+
+// allowRead remembers an allowed read of a request that must have asked for the content it is handed (handsOut).
+func (st *requestState) allowRead(c authz.Coordinate) {
+	if c.Kind != authz.KindArtifact || st.route == nil || st.route.Kind == formats.Download {
+		return
+	}
+	r := contentRead{repo: c.Repository, path: c.Path, pkg: c.Package}
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	if !slices.Contains(st.reads, r) {
+		st.reads = append(st.reads, r)
+	}
+}
+
+// handsOut holds what a request is handed to its decisions (Q-ARCH-149870), as decided holds a commit: the content at path of the
+// repository holder, whose format's Classify is classify, leaves the host on a reading route that is no Download only if the request holds an allowed read asked as an
+// artifact on the path, or on the package the format places the path in, of the holder or of the repository the client addressed. A
+// route that hands out content without one is a defect of the format and answers an internal error, unless the route declares that it
+// reads content as a document. It reads the request's state alone, no query; a context of no request (a job, a pass) is not held.
+func (st *requestState) handsOut(holder qname.Repo, path string, classify func(formats.Path) formats.PathInfo) error {
+	if st == nil || !formats.NeedsArtifactRead(st.route, path, classify) {
+		return nil
+	}
+	pkg := classify(formats.Path{Path: path}).Package
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	if slices.ContainsFunc(st.reads, func(r contentRead) bool {
+		return (r.repo == holder || r.repo == st.addressed) && (r.path == path || pkg != "" && r.pkg == pkg)
+	}) {
+		return nil
+	}
+	return errs.E(errs.Internal, errs.CodeInternal, "The format serves "+path+" and asked for no permission to read it.")
+}
+
+// handsOutItem is handsOut for a stored item.
+func (h *Host) handsOutItem(st *requestState, it formats.Item) error {
+	return st.handsOut(it.Ref.Repo.Name, it.Ref.Path, h.classifier(string(it.Ref.Repo.Format)))
 }
 
 // allow remembers an allowed write decision; one coordinate is recorded once.

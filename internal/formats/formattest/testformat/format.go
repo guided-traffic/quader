@@ -1981,16 +1981,23 @@ func (f Format) search(ctx context.Context, rq *formats.Request, w http.Response
 	f.strip(w)
 	w.Header().Set("Content-Type", "application/json")
 	if f.has(string(SearchReadsPackages)) {
+		// The answer holds a file's bytes, so the file is what the read names (architecture.md Q-ARCH-149870).
+		if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: "left-pad", Path: echoedTarball, Actions: []formats.Action{formats.ActionRead}}); err != nil {
+			return err
+		}
 		return f.echo(ctx, rq, w)
 	}
 	_, err := w.Write([]byte(`{"objects":[],"total":0}`))
 	return err
 }
 
+// echoedTarball is the stored file whose bytes echo answers.
+const echoedTarball = "left-pad/-/left-pad-1.0.0.tgz"
+
 // echo writes the bytes of the stored tarball of left-pad 1.0.0, if there is one, into
 // the response: package-derived content in an answer that is no stored item.
 func (f Format) echo(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
-	it, ok, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), formats.Path{Path: "left-pad/-/left-pad-1.0.0.tgz"})
+	it, ok, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), formats.Path{Path: echoedTarball})
 	if err != nil || !ok {
 		return err
 	}

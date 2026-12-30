@@ -38,6 +38,13 @@ func ReadsContent(r *Route, path string, classify func(Path) PathInfo) bool {
 	return classify(Path{Path: path}).Kind == Content
 }
 
+// NeedsArtifactRead reports whether what a request on the route r is handed at path needs an allowed read asked as an artifact first: a path
+// that reads stored content (ReadsContent) on a route that is no Download, whose own coarse check asked no artifact. The host and the kit
+// ask it where stored content leaves the store (architecture.md Q-ARCH-149870).
+func NeedsArtifactRead(r *Route, path string, classify func(Path) PathInfo) bool {
+	return r != nil && r.Kind != Download && ReadsContent(r, path, classify)
+}
+
 // DecisionKind is the request kind the decision point is asked with for a target on the route r: the route's own, raised to
 // [KindArtifact] for a read whose target names stored content (ReadsContent, architecture.md Q-ARCH-140600). A target of the wiki part
 // and one that asks no read keep the route's kind. classify is the [Format.Classify] of the format of the repository decided.

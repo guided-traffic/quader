@@ -18566,10 +18566,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-537 questions on [spec/architecture.md](spec/architecture.md).
+538 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 537 questions</summary>
+<summary>Q-ARCH: 538 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19110,6 +19110,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-140630](spec/architecture.md#q-arch-140630--past-the-budget-a-landing-renders-the-screens-made-to-show-what-changed-first) | Past the budget a landing renders the screens made to show what changed first | Decided by the development agent on 2026-12-30 | (a) First the screens whose walk names a mark of what changed, or whose ID holds the changed file's words, one of each reason in turn | — |
 | [Q-ARCH-140640](spec/architecture.md#q-arch-140640--no-package-of-the-web-workspace-runs-a-script-while-it-is-installed) | No package of the web workspace runs a script while it is installed | Decided by the development agent on 2026-12-30 | (a) `ignore-scripts=true` in `web/.npmrc` | — |
 | [Q-ARCH-140650](spec/architecture.md#q-arch-140650--the-advisories-of-the-web-workspaces-packages-are-reported-and-gate-nothing) | The advisories of the web workspace's packages are reported and gate nothing | Decided by the development agent on 2026-12-30 | (a) A report in the job `web` that gates nothing, as for the images Quader does not build ([Q-ARCH-596](spec/architecture.md#q-arch-596--the-images-the-chart-runs-are-scanned-in-a-job-of-their-own-that-reports-and-gates-nothing)). | — |
+| [Q-ARCH-149870](spec/architecture.md#q-arch-149870--a-read-of-stored-content-needs-an-allowed-artifact-decision-on-its-path-or-its-package) | A read of stored content needs an allowed artifact decision on its path or its package | Decided by the development agent on 2026-12-30 | (a). | — |
 
 </details>
 

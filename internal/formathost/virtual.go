@@ -158,6 +158,9 @@ func (r *resolver) Artifact(ctx context.Context, rq *formats.Request, p formats.
 	if err != nil {
 		return err
 	}
+	if err := stateOf(rq).handsOut(rq.Repo.Name, p.Path, f.Classify); err != nil {
+		return err
+	}
 	c := callerOf(rq)
 	plan, err := r.e.Plan(ctx, c, *rq.Repo, r.descriptorOf(rq, p, info, ""))
 	if err != nil {

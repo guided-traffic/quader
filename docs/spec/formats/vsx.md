@@ -147,7 +147,8 @@ The routes are Open VSX's own paths below the repository URL (Q-VSX-3), so every
 | `vscode/gallery/{ns}/{ext}/latest`, `vscode/gallery/vscode/{ns}/{ext}/latest` | `GET` | Metadata | The extension with its newest version, in the query's shape (R-VSX-008, Q-VSX-59) |
 | `vscode/item?itemName=<id>` | `GET` | Computed | `302` to the extension's page in Quader (R-VSX-008) |
 | `vscode/asset/{ns}/{ext}/{v}/Microsoft.VisualStudio.Services.VSIXPackage` | `GET` | Download | The `.vsix` (R-VSX-008) |
-| `vscode/asset/{ns}/{ext}/{v}/{assetType}[/{path...}]` | `GET` | Metadata | Another file of the version, or a file inside its `.vsix` (R-VSX-008, Q-VSX-64) |
+| `vscode/asset/{ns}/{ext}/{v}/Microsoft.VisualStudio.Code.WebResources/{path...}` | `GET` | Metadata | A file inside the `.vsix`, the editor's web resources (R-VSX-008, Q-VSX-64) |
+| `vscode/asset/{ns}/{ext}/{v}/{assetType}[/{path...}]` | `GET` | Metadata | Another file of the version, a document (R-VSX-008, Q-VSX-64) |
 | `vscode/unpkg/{ns}/{ext}/{v}/{path...}` | `GET` | Metadata | A file inside the `.vsix`, the editor's web resources (R-VSX-008, Q-VSX-64) |
 | `vscode/control` | `GET` | Computed | The control manifest (R-VSX-023) |
 | `api/{ns}/{ext}`, `api/{ns}/{ext}/{v}`, `api/{ns}/{ext}/{tp}`, `api/{ns}/{ext}/{tp}/{v}` | `GET` | Metadata | Open VSX's extension document (R-VSX-010) |
@@ -367,7 +368,10 @@ and of a web resource are the file route's (VSX-6, integration `vsxremote`, `adv
   the reading of that member alone (Q-VSX-16920).
 - A web resource and an `unpkg` path are parts of the `.vsix` and are decided as its download ([architecture.md](../architecture.md)
   Q-ARCH-140600). The manifest and the other named files of a version are documents, decided on their own paths, also where an upstream lists no
-  manifest and it is read out of the stored `.vsix`. Unit `TestR_VSX_008_AMemberIsDecidedAsTheDownloadOfItsVSIX`.
+  manifest and it is read out of the stored `.vsix`. Unit `TestR_VSX_008_AMemberIsDecidedAsTheDownloadOfItsVSIX`. The routes of the
+  documents declare that they read content as a document; the web resources and `unpkg` declare nothing, so the host hands them a `.vsix`
+  only after a read of it was allowed ([architecture.md](../architecture.md) Q-ARCH-149870). A `.vsix` that is not stored is fetched for a
+  document only where the caller may read the `.vsix` (R-AUTHZ-008).
 - **A version's readme is the repository's wiki** (R-AUTHZ-034, Q-VSX-73, Q-VSX-86). A caller who reads the artifacts and not the wiki
   gets no readme anywhere: no answer of the gallery or of Open VSX's API lists it, `Content.Details` and the `readme` below `file/` are
   `404`, and so is the readme's member through `unpkg` and `WebResources`. The changelog, the licence and the icon stay artifacts, and the
@@ -3535,8 +3539,8 @@ from delivery, so VSCodium and code-server do not remove what they installed of 
 
 Component: the asset's metadata route and `unpkg` (R-VSX-008, Q-VSX-64). Subject: a member of a version whose `.vsix` is not yet
 stored, read by VS Code for the Web. **Live** for every remote: the `.vsix`, at most 256 MiB (Q-VSX-28), is fetched and stored under the
-metadata admission and limits of the request, not the download's; its checks, the malware gate's and the vulnerability block's marks
-included, decide the member before a byte of it is served.
+metadata admission of the request, not the download's; the fill is asked as an artifact's (R-AUTHZ-008), and its checks, the malware gate's
+and the vulnerability block's marks included, decide the member before a byte of it is served.
 
 ### H-4579 · The release age is the upstream's word
 

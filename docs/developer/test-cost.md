@@ -10474,3 +10474,17 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `bastionreg` | the registration's read and list and a later opening's acknowledgement, in the test of the row | milliseconds | none | none measurable |
 
 With 25 formats nothing grows.
+
+## 591. What holding a route to a decision on the content it serves adds (SRF-METAREADCONTENT-2, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Kit, `internal/formats/formattest/testformat` | `TestR_ARCH_008_ARouteAsksForTheContentItServes`: three route kinds, ten services that hand out content, seven decisions | 0.02 s | one file of 7 bytes in memory | none measurable |
+| Unit, `internal/formathost` | the state's rule for eleven requests, the same ten services of the host, the kind of a fill for four route kinds | under 0.01 s each | none | none measurable |
+| Archtest | `CheckBlobReaders` and `CheckUpstreamExchangers` over a fixture and the module's typed load, which the package's other checks share | 0.2 s | none | `unit` about 0.2 s |
+
+No integration case, no client and no end-to-end case. The rule lives in the kit's Host, so every format's tests run it at no case and no time
+of their own; a further format adds a line to `blobReaders` for each function that opens a blob, and one to
+`upstreamExchangers` for each that passes an upstream's answer on.

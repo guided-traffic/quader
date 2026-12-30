@@ -1200,6 +1200,8 @@ the remote request path (R-REPO-025, step 9) is this setting.
   contacting the upstream. Through a virtual repository the member counts as a miss, and npm
   restricts the remote member's document to versions whose tarballs are cached
   ([formats/npm.md](formats/npm.md)). Only populating requests record negative-cache entries.
+- The `read` is asked by what the fill stores: a file is an artifact on every route, a document keeps the route's kind
+  ([architecture.md](architecture.md) Q-ARCH-149870; unit `TestR_AUTHZ_008_AFillOfAFileIsDecidedAsAnArtifact`).
 - Evicting cached content needs `delete`; invalidating cached metadata needs `manage`.
 - **A mirror populates as the system.** A remote in mode `mirror` fills its cache in background passes without a caller
   ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-053): the decision to mirror is the populate decision, so

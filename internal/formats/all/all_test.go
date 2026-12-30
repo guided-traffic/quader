@@ -377,6 +377,12 @@ func TestR_ARCH_008_TheRoutesThatReadContentAsADocument(t *testing.T) {
 		"clamav.signature.get": "Q-CLAMAV-2",
 		"npm.attestations.get": "R-SIG-028",
 		"oci.referrers":        "Q-OCI-140",
+		// The cut of a root's repomd.xml is made of the root's stored lists.
+		"rpm.repomd.get": "Q-RPM-93",
+		// A version's manifest, readme, licence and icon are members of its stored .vsix.
+		"vsx.file.document":          "R-VSX-008",
+		"vsx.file.platform.document": "R-VSX-008",
+		"vsx.gallery.asset.document": "R-VSX-008",
 	}
 	got := map[string]string{}
 	for _, f := range formats.List() {

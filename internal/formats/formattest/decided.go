@@ -1,6 +1,7 @@
 package formattest
 
 import (
+	"context"
 	"slices"
 	"sync"
 
@@ -9,17 +10,24 @@ import (
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
-// The Host holds a request's writes to its decisions as the production host does (formathost's requestState.covers and recheck,
-// Q-ARCH-1580), so that a handler that stores a file nobody was asked about fails in the format's own unit tests.
+// The Host holds what a request writes and which stored content it is handed to its decisions, as the production host does (formathost's
+// requestState.covers and recheck, Q-ARCH-1580; requestState.handsOut, Q-ARCH-149870), so that a handler that stores or answers a file
+// nobody was asked about fails in the format's own unit tests. The second holds in every test that serves a route: it is no
+// check of a number, since no fixture could name the route that forgets it.
 
-// decisions are the writes a request was allowed, shared by every request derived from it through its context.
+// decisions are the writes and the artifact reads a request was allowed, shared by every request derived from it through its context.
+// route and addressed are the route and the repository the request came in on.
 type decisions struct {
+	route     *formats.Route
+	addressed qname.Repo
+
 	mu      sync.Mutex
 	allowed []decision
 }
 
 type decision struct {
 	repo qname.Repo
+	kind formats.RequestKind
 	t    formats.Target
 }
 
@@ -33,13 +41,13 @@ func decisionsOf(rq *formats.Request) *decisions {
 	return d
 }
 
-func (d *decisions) allow(rq *formats.Request, t formats.Target) {
+func (d *decisions) allow(rq *formats.Request, kind formats.RequestKind, t formats.Target) {
 	if d == nil {
 		return
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	d.allowed = append(d.allowed, decision{repo: rq.Repo.Name, t: t})
+	d.allowed = append(d.allowed, decision{repo: rq.Repo.Name, kind: kind, t: t})
 }
 
 // holds reports whether the request was allowed one of the actions on its repository, on a target ok accepts.
@@ -107,4 +115,24 @@ func (h *Host) mayCommit(rq *formats.Request, c formats.Commit) error {
 		}
 	}
 	return nil
+}
+
+// mayHandOut refuses the stored content at path of the repository holder to a request on a reading route that is no Download and that
+// holds no allowed read of it asked as an artifact, on the holder or on the repository the client addressed: one on the path, or on the
+// package the format's Classify places the path in. A context of no request, a document's path and a route that declares that it reads
+// content as a document pass.
+func (h *Host) mayHandOut(ctx context.Context, holder qname.Repo, path string) error {
+	d, _ := ctx.Value(decisionsKey{}).(*decisions)
+	if d == nil || !formats.NeedsArtifactRead(d.route, path, h.f.Classify) {
+		return nil
+	}
+	pkg := h.f.Classify(formats.Path{Path: path}).Package
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if slices.ContainsFunc(d.allowed, func(a decision) bool {
+		return a.kind == formats.KindArtifact && (a.repo == holder || a.repo == d.addressed) && (a.t.Path == path || pkg != "" && a.t.Package == pkg)
+	}) {
+		return nil
+	}
+	return undecided("The format serves " + path + " and asked for no permission to read it.")
 }

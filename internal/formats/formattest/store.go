@@ -966,6 +966,9 @@ func (s itemStore) Serve(ctx context.Context, rq *formats.Request, w http.Respon
 	if !ok {
 		return errs.E(errs.Internal, errs.CodeInternal, "The item was not read by this host.")
 	}
+	if err := s.h.mayHandOut(ctx, it.Ref.Repo.Name, it.Ref.Path); err != nil {
+		return err
+	}
 	if err := s.h.f.ServeCheck(ctx, s.h, it.Ref.Repo, it.Ref, mode); err != nil {
 		s.h.noteUnknown() // a serve-time refusal is never a negative entry (R-BAS-013)
 		return err
@@ -1029,19 +1032,25 @@ func (s itemStore) RecordDownload(_ context.Context, _ *formats.Request, it form
 	s.h.recorded = append(s.h.recorded, it.Ref.Path)
 }
 
-func (s itemStore) Open(_ context.Context, it formats.Item) (io.ReadCloser, error) {
+func (s itemStore) Open(ctx context.Context, it formats.Item) (io.ReadCloser, error) {
 	rec, ok := it.Handle.(*itemRec)
 	if !ok {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "The item was not read by this host.")
+	}
+	if err := s.h.mayHandOut(ctx, it.Ref.Repo.Name, it.Ref.Path); err != nil {
+		return nil, err
 	}
 	s.h.noteRead(rec.data)
 	return io.NopCloser(bytes.NewReader(rec.data)), nil
 }
 
-func (s itemStore) OpenRange(_ context.Context, it formats.Item, offset, length int64) (io.ReadCloser, error) {
+func (s itemStore) OpenRange(ctx context.Context, it formats.Item, offset, length int64) (io.ReadCloser, error) {
 	rec, ok := it.Handle.(*itemRec)
 	if !ok {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "The item was not read by this host.")
+	}
+	if err := s.h.mayHandOut(ctx, it.Ref.Repo.Name, it.Ref.Path); err != nil {
+		return nil, err
 	}
 	if offset < 0 || length <= 0 || offset+length > int64(len(rec.data)) {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "A range outside the item's content.")
@@ -1225,9 +1234,12 @@ func (i ingestor) Close(formats.Spooled) {}
 
 // Stored is the spool of a live file of the Host's repository that its Items().Stat read: the in-memory Host holds the bytes and
 // spools them again, which a commit stores under the same content address as the production host's link of the blob.
-func (i ingestor) Stored(_ context.Context, _ *formats.Request, it formats.Item) (formats.Spooled, error) {
+func (i ingestor) Stored(ctx context.Context, _ *formats.Request, it formats.Item) (formats.Spooled, error) {
 	rec, ok := it.Handle.(*itemRec)
 	h := i.h
+	if err := h.mayHandOut(ctx, it.Ref.Repo.Name, it.Ref.Path); err != nil {
+		return nil, err
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if !ok || it.Folder || it.Ref.Repo.ID != h.ref.ID || rec.removed {

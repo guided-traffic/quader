@@ -86,7 +86,7 @@ only writer is `Member` (Q-ARCH-252, [Q-AUTHZ-165](../spec/authorization.md)).
 | [inpackage.go](../../internal/formats/inpackage.go) | `inPackage`, the test of a path pattern inside a package that `CatalogEntry` derives into `catalog.Entry.InPackage` from the format's `Classify` and `PackageDocumentPath` (Q-AUTHZ-255) |
 | [setup.go](../../internal/formats/setup.go) | `Client`, `SetupTemplate` (with `VersionSpec` and `InString`), `SetupData`, the four spellings of the token reference (`SetupTokenRef`, `SetupTokenRefWin`, `SetupTokenRefPS`, `SetupTokenRefProp`) and `SetupPackageRef` with its parts `SetupPackageHeadRef` and `SetupPackageLeafRef` (before and after the name's last `/` or `:`), `SetupVersionRef` |
 | [guide.go](../../internal/formats/guide.go) | `GuideSection`, `GuideData`, the topics (`GuideTopics`, `RequiredGuideTopics`), `GuideRepositoryPlaceholder`, `ExecuteGuide` (the one parser the API and the kit use), `AppliesTo` |
-| [decision.go](../../internal/formats/decision.go) | `DecisionKind`, the request kind a decision is asked with, `ReadsContent`, whether a request reads stored content, and the declaration `ContentAsDocument` (Q-ARCH-140600) |
+| [decision.go](../../internal/formats/decision.go) | `DecisionKind`, the request kind a decision is asked with, `ReadsContent`, whether a request reads stored content, `NeedsArtifactRead`, whether what a request is handed needs a decision first (Q-ARCH-149870), and the declaration `ContentAsDocument` (Q-ARCH-140600) |
 | [serve.go](../../internal/formats/serve.go) | `ServeMode`, `ServeRoute`, `ServeConstant`, `RouteKind.WrapsContent`, `Base` |
 | [signatures.go](../../internal/formats/signatures.go) | `SignatureAdapter` (the declaration with what Quader attests, the detector, the classification of the gate, `Gate`, and what Quader's receipt attestation is about, `AttestationSubjects`; every format returns it from `Signatures()`), `GateKind`, `GateItem`, `GateSubject`, `GateNoneFor`, `AttestationItem`, `AttestationSubject`, `AttestNoneFor`, the optional `AttestationReferrer` with `ReferrerFile` and the reasons `ReferrerHidesSignature`, `ReferrerNoAPI` (OCI), `SignatureDeclaration` (with `ReadToSign` and `ArtifactName` for the gate, Q-SIG-211, Q-SIG-213), `SignatureKind`, `SignatureCandidate`, `SignatureLocator`, `SignatureEvent`, `SignatureContent`, the roles, schemes, sources and locators of signatures.md, `NoSignatures`, `MaxSignatureRaw` ([signatures.md](signatures.md)) |
 | [deprecation.go](../../internal/formats/deprecation.go) | `Deprecation` and `DeprecationAlternate` (the state `ViewData` carries with the summary), the optional `DeprecationFinder` (the stored versions that are deprecated, for the list's filter) and `Deprecator` (the write of the management operation, decided by the format through `Host.Write`), `DeprecationSubject`, `DeprecationChange`, `MaxDeprecationMessage` (R-API-085, ADR-286). Which formats implement which: [format-capabilities.md](format-capabilities.md#packages-and-versions); a format with the finder alone reads a deprecation its own documents carry (an OCI Helm chart's `Chart.yaml`, Q-API-444; a Go module's `go.mod`); a format that gains a deprecation adds the two methods and its summary member |
@@ -342,6 +342,17 @@ answers `500` and stores nothing
 ([Q-ARCH-1580](../spec/architecture.md#q-arch-1580--a-commit-needs-an-allowed-decision-on-its-path-or-its-package)). The kit's Host does the same
 ([formattest/decided.go](../../internal/formats/formattest/decided.go)): a test that commits with a request of `NewRequest` calls
 `h.Authorize` first, one that seeds without a request passes nil, a copy's test uses `h.WriteCopy`.
+
+**Ask for what you serve.** On a route that is no `Download`, `Items().Serve`, `Open` and `OpenRange`, `Ingest().Stored`, the
+remote's `Artifact`, document reads and `Query`, and `Resolver().Artifact` hand out a path of the class `Content` only after an
+allowed `read` of that path, or of a file of the same package (`requestState.handsOut`); else the request answers `500` and serves
+nothing
+([Q-ARCH-149870](../spec/architecture.md#q-arch-149870--a-read-of-stored-content-needs-an-allowed-artifact-decision-on-its-path-or-its-package)).
+The kit's Host does the same (`mayHandOut` of [formattest/decided.go](../../internal/formats/formattest/decided.go)), so a handler
+that decides on a document and serves a file fails your format's own tests. A route that builds a document out of stored content
+declares `ContentAsDocument`. A function of a data port that opens a blob needs a line in
+[blobreaders.go](../../internal/archtest/blobreaders.go) that names what calls it, and one that calls `Remote().Exchange` a line
+there that names what it reads.
 
 A link an answer hands a person to a screen of the web interface (npm's `links.npm`, Hugging Face's redirect, NuGet's licence page, a
 delivery refusal's "Ask for it at") is `rq.Host.Links(rq).Page(route)`, never `Base()` and a hand-written path: the screens live below
@@ -1033,6 +1044,8 @@ line was out (`ServeRequest` hands the route a writer that tells the host), for 
 - `Ingest().Commit` of the same content at the same path is an identical commit that runs no hook; other content without `MayOverwrite` is refused, unless it is the content `MayReplace` names;
 - `Authorize` asks with the request kind of `formats.DecisionKind`, which `h.Authorizations()` lists as `Kind`; `HostOptions.RefuseArtifacts` refuses every read asked as an
   artifact, as the decision point does for a caller who reads metadata alone (R-AUTHZ-010, Q-ARCH-140600);
+- the host hands a route that is no `Download` stored content only after `Authorize` allowed a read of it, and answers an internal error
+  otherwise (Q-ARCH-149870);
 - `HostOptions.Now` is the clock of the items, versions and revisions the host stores; unset, it is the wall clock;
 - `HostOptions.Endpoint` is the endpoint of every request the host builds; with `Rules`, `HostOptions.ExposureRules` are its exposure
   rules as an administrator writes them, checked as the API checks them, and the host decides every target of `Authorize`,

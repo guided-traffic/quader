@@ -1202,6 +1202,7 @@ formats.Lookup: func(string) (Format, bool)
 formats.MatchRoutes: func([]Route, string, string) (*Route, Params, error)
 formats.MemberDelivery: func(*Request, RepoRef) *MemberRules
 formats.NameShapeError: func(string) error
+formats.NeedsArtifactRead: func(*Route, string, func(Path) PathInfo) bool
 formats.NoCommandLineLogins: func() CommandLineLogins
 formats.NoDownloadGrants: func() DownloadGrants
 formats.NoFileHandover: func() FileHandover

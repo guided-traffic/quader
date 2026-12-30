@@ -20,6 +20,7 @@ const (
 	routeItem             = "vsx.gallery.item"
 	routeAsset            = "vsx.gallery.asset"
 	routeAssetDocument    = "vsx.gallery.asset.document"
+	routeAssetResource    = "vsx.gallery.asset.resource"
 	routeUnpkg            = "vsx.gallery.unpkg"
 	routeControl          = "vsx.control.get"
 	routeExtension        = "vsx.extension.get"
@@ -98,6 +99,7 @@ const (
 	resItem
 	resAsset
 	resAssetDocument
+	resAssetResource
 	resUnpkg
 	resControl
 	resExtension
@@ -232,8 +234,8 @@ func fileOrDocument(tail []string, p formats.Params, document, vsixFile, otherFi
 
 // parseGallery reads what follows vscode/: gallery/<ns>/<ext>/latest, gallery/vscode/<ns>/<ext>/latest (the form VS Code builds from
 // the resource template of its gallery's manifest, Q-VSX-59), asset/<ns>/<ext>/<v>/<type>[/<path>], unpkg/<ns>/<ext>/<v>/<path>. The
-// asset of the type VSIXPackage is the .vsix, a download; every other asset is a document of the version or a member of its .vsix
-// (Q-VSX-64).
+// asset of the type VSIXPackage is the .vsix, a download; a path below WebResources is a member of the .vsix, and every other asset a
+// document of the version (Q-VSX-64).
 func parseGallery(tail []string) (resource, formats.Params) {
 	if tail[0] == "gallery" && len(tail) == 5 && tail[1] == "vscode" && tail[4] == aliasLatest {
 		return resGalleryVSCode, extensionParams(tail[2], tail[3])
@@ -253,6 +255,9 @@ func parseGallery(tail []string) (resource, formats.Params) {
 		p[paramPath] = strings.Join(tail[5:], "/")
 		if p[paramAsset] == assetVSIX && p[paramPath] == "" {
 			return resAsset, p
+		}
+		if p[paramAsset] == assetWebResources && p[paramPath] != "" {
+			return resAssetResource, p
 		}
 		return resAssetDocument, p
 	case "unpkg":
@@ -339,6 +344,11 @@ func (f *Format) buildRoutes() []formats.Route {
 		}
 		return r
 	}
+	// document is a route of a version's documents: a stored .vsix holds them, and their reads name the document (R-VSX-008, Q-VSX-57).
+	document := func(r formats.Route) formats.Route {
+		r.ContentAsDocument = formats.ContentAsDocument{What: "a document of the version, read out of its stored .vsix", Decided: "R-VSX-008"}
+		return r
+	}
 	routes := []formats.Route{
 		route(routeQuery, http.MethodPost, "/vscode/gallery/extensionquery", formats.Metadata, resQuery, f.handleQuery,
 			"vscode/gallery/extensionquery"),
@@ -349,9 +359,10 @@ func (f *Format) buildRoutes() []formats.Route {
 		route(routeItem, http.MethodGet, "/vscode/item", formats.Computed, resItem, f.handleItem, "vscode/item"),
 		route(routeAsset, http.MethodGet, "/vscode/asset/{ns}/{ext}/{version}/"+assetVSIX, formats.Download, resAsset, f.handleAsset,
 			"vscode/asset/"+exNS+"/"+exExt+"/"+exV+"/"+assetVSIX),
-		route(routeAssetDocument, http.MethodGet, "/vscode/asset/{ns}/{ext}/{version}/{asset}/{path...}", formats.Metadata, resAssetDocument,
-			f.handleAsset, "vscode/asset/"+exNS+"/"+exExt+"/"+exV+"/"+assetWebResources+"/extension/package.json",
-			"vscode/asset/"+exNS+"/"+exExt+"/"+exV+"/Microsoft.VisualStudio.Services.Content.Details"),
+		document(route(routeAssetDocument, http.MethodGet, "/vscode/asset/{ns}/{ext}/{version}/{asset}/{path...}", formats.Metadata,
+			resAssetDocument, f.handleAsset, "vscode/asset/"+exNS+"/"+exExt+"/"+exV+"/Microsoft.VisualStudio.Services.Content.Details")),
+		route(routeAssetResource, http.MethodGet, "/vscode/asset/{ns}/{ext}/{version}/"+assetWebResources+"/{path...}", formats.Metadata,
+			resAssetResource, f.handleAsset, "vscode/asset/"+exNS+"/"+exExt+"/"+exV+"/"+assetWebResources+"/extension/package.json"),
 		route(routeUnpkg, http.MethodGet, "/vscode/unpkg/{ns}/{ext}/{version}/{path...}", formats.Metadata, resUnpkg, f.handleUnpkg,
 			"vscode/unpkg/"+exNS+"/"+exExt+"/"+exV+"/extension/package.json"),
 		route(routeControl, http.MethodGet, "/vscode/control", formats.Computed, resControl, f.handleControl, "vscode/control"),
@@ -369,10 +380,10 @@ func (f *Format) buildRoutes() []formats.Route {
 			exBase+"/"+exV+"/file/"+exNS+"."+exExt+"-"+exV+".vsix"),
 		route(routeTargetFile, http.MethodGet, ext+"/{platform}/{version}/file/{name...}", formats.Download, resTargetFile, f.handleFile,
 			exBase+"/"+exTP+"/"+exV+"/file/"+exNS+"."+exExt+"-"+exV+"@"+exTP+".vsix"),
-		route(routeFileDocument, http.MethodGet, ext+"/{version}/file/{name...}", formats.Metadata, resFileDocument, f.handleFileDocument,
-			exBase+"/"+exV+"/file/"+exNS+"."+exExt+"-"+exV+".sha256", exBase+"/"+exV+"/file/package.json"),
-		route(routeTargetDocument, http.MethodGet, ext+"/{platform}/{version}/file/{name...}", formats.Metadata, resTargetDocument,
-			f.handleFileDocument, exBase+"/"+exTP+"/"+exV+"/file/"+exNS+"."+exExt+"-"+exV+"@"+exTP+".sigzip"),
+		document(route(routeFileDocument, http.MethodGet, ext+"/{version}/file/{name...}", formats.Metadata, resFileDocument,
+			f.handleFileDocument, exBase+"/"+exV+"/file/"+exNS+"."+exExt+"-"+exV+".sha256", exBase+"/"+exV+"/file/package.json")),
+		document(route(routeTargetDocument, http.MethodGet, ext+"/{platform}/{version}/file/{name...}", formats.Metadata, resTargetDocument,
+			f.handleFileDocument, exBase+"/"+exTP+"/"+exV+"/file/"+exNS+"."+exExt+"-"+exV+"@"+exTP+".sigzip")),
 		route(routeSearch, http.MethodGet, "/"+pathSearch, formats.Volatile, resSearch, f.handleSearch, pathSearch),
 		route(routeQueryV1, http.MethodGet, "/"+pathQueryV1, formats.Metadata, resQueryV1, f.handleQueryV1, pathQueryV1),
 		route(routeQueryV2, http.MethodGet, "/"+pathQueryV2, formats.Metadata, resQueryV2, f.handleQueryV2, pathQueryV2),

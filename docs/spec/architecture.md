@@ -1608,6 +1608,14 @@ download route ([Q-ARCH-140600](#q-arch-140600--a-read-decision-is-asked-by-what
 `TestR_ARCH_008_AReadDecisionIsAskedByWhatItNames`, `TestR_ARCH_008_RegisterRefusesADocumentDeclarationItCannotHold`,
 `TestR_ARCH_008_TheRoutesThatReadContentAsADocument`.
 
+**A read of stored content needs a decision.** A read of stored content needs an allowed artifact decision on its path or its package; the
+host and the kit refuse a route that serves content without one, unless the route declares that it reads content as a document
+([Q-ARCH-149870](#q-arch-149870--a-read-of-stored-content-needs-an-allowed-artifact-decision-on-its-path-or-its-package)). The functions of the
+data ports that open a stored blob are a pinned list with what calls each, and so are the functions of the formats that pass an
+upstream's answer on unstored. Unit `TestR_ARCH_008_AStateHandsOutTheContentThatWasAskedFor`,
+`TestR_ARCH_008_EveryDoorOfTheHostHoldsTheContentARouteDidNotAskFor`, `TestR_ARCH_008_ARouteAsksForTheContentItServes` (kit),
+`TestR_ARCH_008_TheDataPortsThatOpenAStoredBlobAreAList`, `TestR_ARCH_008_TheFunctionsThatPassAnUpstreamsAnswerOnAreAList`.
+
 ```go
 package formats
 
@@ -1931,6 +1939,10 @@ func (c ContentAsDocument) Declared() bool
 // ReadsContent reports whether a request on the route r that names path reads stored content: every request of a Download route, and one
 // of a Metadata, Computed or Volatile route whose path classify gives as Content, unless the route declares ContentAsDocument.
 func ReadsContent(r *Route, path string, classify func(Path) PathInfo) bool
+
+// NeedsArtifactRead reports whether what a request on the route r is handed at path needs an allowed read asked as an artifact first: a
+// path that reads stored content (ReadsContent) on a route that is no Download (Q-ARCH-149870). It is an addition: ContractVersion stays 41.
+func NeedsArtifactRead(r *Route, path string, classify func(Path) PathInfo) bool
 
 // DecisionKind is the request kind the decision point is asked with for a target on the route r: the route's own, raised to KindArtifact
 // for a read that names stored content (ReadsContent). A target of the wiki part and one that asks no read keep the route's kind.
@@ -23351,6 +23363,8 @@ what a single request reads. The path does: the format's `Classify` places every
 | ClamAV, the database and its detached signature | the database of the version in use | [Q-CLAMAV-2](formats/clamav.md) |
 | OCI, the referrers of a manifest | a list; the decision names the manifest | [Q-OCI-140](formats/oci.md) |
 | npm, the attestations of a version | the stored Sigstore bundle | [R-SIG-028](signatures.md) |
+| Open VSX, the assets of a version and the files beside its `.vsix` | the manifest, the readme, the licence and the icon, members of the stored `.vsix`; a member a caller names has a route of its own without a declaration | [R-VSX-008](formats/vsx.md) |
+| RPM, a root's `repomd.xml` and its signature | the root's published lists, to make the `repomd.xml` of an endpoint's or a caller's cut | [Q-RPM-93](formats/rpm.md) |
 
 **Applied in the spec:** R-ARCH-008; [authorization.md](authorization.md) R-AUTHZ-010, Q-AUTHZ-172;
 [formats/huggingface.md](formats/huggingface.md) R-HF-034; [formats/vsx.md](formats/vsx.md) R-VSX-008;
@@ -23445,6 +23459,42 @@ these packages: they are inside the embedded build. Few of them reach a browser:
 build from the tests: what the workspace's dependencies or Angular's build need, through others, is the build's. What a version ends is
 updated by Renovate, an Angular package with its whole set; an `overrides` entry stands only where a direct dependency does not allow the
 fixed version yet.
+
+### Q-ARCH-149870 · A read of stored content needs an allowed artifact decision on its path or its package
+
+Status: **Decided by the development agent on 2026-12-30** (package SRF-METAREADCONTENT-2) — selected from the options below; it stands
+until the owner objects. **Built:** `requestState.handsOut` of [state.go](../../internal/formathost/state.go), asked by
+`Items().Serve`, `Open` and `OpenRange`, `Ingest().Stored`, `Remote().Artifact`, `Metadata`, `MetadataSince`, `EnsureCurrent` and
+`Query`, and `Resolver().Artifact`; the kit's `Host.mayHandOut` of [decided.go](../../internal/formats/formattest/decided.go);
+`CheckBlobReaders` and `CheckUpstreamExchangers` of [blobreaders.go](../../internal/archtest/blobreaders.go).
+
+Context: Q-ARCH-140600 asks a decision by the path it names, so it depends on a handler naming the path it serves. A route table cannot
+say what a handler serves. Where content leaves the host the path is known.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The host hands out content on a reading route that is no `Download` only if the request holds an allowed artifact read of the path, or of the package `Classify` gives it (chosen)** | The mirror of Q-ARCH-1580; holds for every format and every new route; no query, the state is the request's own; the kit's Host does the same, so an omission fails a format's own unit tests | A decision on one file of a package covers its other files: the format's own check stays responsible for that |
+| (b) The host decides the path itself when it hands it out | No format can forget it | It does not know the package and the version the exposure rules need, and a second decision writes a second audit event |
+| (c) A rule over the route tables | No run-time check | The table does not say what a handler serves |
+
+**Choice:** (a). What follows:
+
+- **What is held.** A path of the class `Content`, on a route of the kind `Metadata`, `Computed` or `Volatile` without `ContentAsDocument`.
+  A `Download` asks for the artifact by its kind, and a write is held by Q-ARCH-1580.
+- **What covers it.** An allowed read asked as an artifact, on the repository that holds the file or on the virtual repository the client
+  addressed. A decision on the wiki part covers nothing.
+- **What an omission answers.** `500`, nothing served, no upstream asked: "The format serves `<path>` and asked for no permission to read it."
+- **A context of no request is not held**: a job, a pass and a hook read for the system.
+- **A fill is asked by what it stores.** The populate check of a path of the class `Content` is asked as an artifact on every route, a declared
+  one included ([authorization.md](authorization.md) R-AUTHZ-008).
+- **The data ports are a list.** A data port opens a blob by its digest and hands out no path, so the host cannot hold it. Every function that
+  does so is a line of `blobReaders` with the job, the screen or the route that calls it, and a new one is a reviewed line.
+- **What an upstream answers past the store is a list.** `Remote().Exchange` names no path and stores nothing. Every function of a format that
+  calls it is a line of `upstreamExchangers` with what it reads: a list of advisories, an address, never a file.
+- `ContractVersion` stays 41: the rule holds what the contract already asked of a handler.
+
+**Applied in the spec:** R-ARCH-008, Q-ARCH-140600 (its table); [authorization.md](authorization.md) R-AUTHZ-008;
+[formats/vsx.md](formats/vsx.md) R-VSX-002, R-VSX-008.
 
 ## What this does not cover
 

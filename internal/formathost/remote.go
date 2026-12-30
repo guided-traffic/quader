@@ -59,6 +59,9 @@ var _ formats.RemoteFetcher = (*remote)(nil)
 
 // Metadata implements [formats.RemoteFetcher].
 func (r *remote) Metadata(ctx context.Context, rq *formats.Request, p formats.Path, variant string) (*formats.RemoteDocument, error) {
+	if err := r.handsOut(rq, p); err != nil {
+		return nil, err
+	}
 	preq, err := r.request(ctx, rq, p, variant, proxy.Metadata)
 	if err != nil {
 		return nil, err
@@ -76,6 +79,9 @@ func (r *remote) MetadataSince(ctx context.Context, rq *formats.Request, p forma
 
 // since is MetadataSince with the engine's document, which has the upstream's validators.
 func (r *remote) since(ctx context.Context, rq *formats.Request, p formats.Path, variant string, since time.Time) (*formats.RemoteDocument, *proxy.Document, error) {
+	if err := r.handsOut(rq, p); err != nil {
+		return nil, nil, err
+	}
 	preq, err := r.request(ctx, rq, p, variant, proxy.Metadata)
 	if err != nil {
 		return nil, nil, err
@@ -92,6 +98,9 @@ type artifactFlow struct{}
 
 // Artifact implements [formats.RemoteFetcher].
 func (r *remote) Artifact(ctx context.Context, rq *formats.Request, p formats.Path, expected formats.Digests, w http.ResponseWriter) error {
+	if err := r.handsOut(rq, p); err != nil {
+		return err
+	}
 	ctx = context.WithValue(ctx, artifactFlow{}, true)
 	preq, err := r.request(ctx, rq, p, "", proxy.Artifact)
 	if err != nil {
@@ -179,6 +188,11 @@ func (r *remote) Artifact(ctx context.Context, rq *formats.Request, p formats.Pa
 	err = r.e.Artifact(ctx, preq, bastionmain.CountingWriter(rq.Request, w), rq.Request)
 	noteRemote(rq, err)
 	return err
+}
+
+// handsOut is requestState.handsOut for a path of the remote repository the request is on.
+func (r *remote) handsOut(rq *formats.Request, p formats.Path) error {
+	return stateOf(rq).handsOut(rq.Repo.Name, p.Path, r.h.classifier(rq.Repo.Format))
 }
 
 // deliveredEvent is the download of a body the remote engine gave its client from the transfer (proxy.Request.Streamed). A stored
@@ -272,6 +286,9 @@ func (r *remote) Cached(ctx context.Context, rq *formats.Request, p formats.Path
 
 // EnsureCurrent implements [formats.RemoteFetcher].
 func (r *remote) EnsureCurrent(ctx context.Context, rq *formats.Request, p formats.Path, variant string) (*formats.RemoteDocument, formats.Currency, error) {
+	if err := r.handsOut(rq, p); err != nil {
+		return nil, 0, err
+	}
 	preq, err := r.request(ctx, rq, p, variant, proxy.Metadata)
 	if err != nil {
 		return nil, 0, err
@@ -822,9 +839,15 @@ type populate struct {
 
 var _ proxy.Populate = (*populate)(nil)
 
+// populateCoordinate is the read a fill of the path is decided on. A path of the class [formats.Content] is asked as an artifact on every
+// route, one that declares that it reads content as a document included: what the fill fetches and stores is the file.
 func populateCoordinate(rq *formats.Request, info formats.PathInfo, p formats.Path) authz.Coordinate {
+	kind := rq.Route.Kind.RequestKind()
+	if info.Kind == formats.Content {
+		kind = authz.KindArtifact
+	}
 	return authz.Coordinate{
-		Repository: rq.Repo.Name, Class: rq.Repo.Class, Format: rq.Repo.Format, Kind: rq.Route.Kind.RequestKind(),
+		Repository: rq.Repo.Name, Class: rq.Repo.Class, Format: rq.Repo.Format, Kind: kind,
 		Path: p.Path, Package: info.Package, Version: info.Version, Actions: []formats.Action{formats.ActionRead},
 		Addressed: rq.Addressed(),
 	}

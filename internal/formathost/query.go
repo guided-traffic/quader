@@ -22,6 +22,9 @@ import (
 // (Q-ARCH-282). A query about a package the remote keeps from its upstream is not sent: it answers
 // ErrOffline, as for a remote that may not ask (withheld, R-CUR-002).
 func (r *remote) Query(ctx context.Context, rq *formats.Request, q formats.Query) (*formats.QueryResult, error) {
+	if err := r.handsOut(rq, q.Path); err != nil {
+		return nil, err
+	}
 	rem, err := proxy.NewRemote(*rq.Repo)
 	if err != nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "The repository is not a usable remote repository.", errs.WithCause(err))

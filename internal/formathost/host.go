@@ -412,6 +412,7 @@ func (h *Host) Authorize(ctx context.Context, rq *formats.Request, t formats.Tar
 		} else if t.Version != "" {
 			st.noteRead(t.Package, t.Version)
 		}
+		st.allowRead(c)
 	}
 	return nil
 }

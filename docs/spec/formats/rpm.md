@@ -3145,7 +3145,9 @@ index at the request through the data port (R-APK-018).
 
 **Choice:** (a). The signing time is the source's revision, or the keys' earliest signing time where that is later. The attached
 documents are left out: an advisory, a group or a module names packages the endpoint may hide. Concurrent first requests share one cut
-since [architecture.md](../architecture.md) Q-ARCH-1360. **Applied in the spec:** R-RPM-029.
+since [architecture.md](../architecture.md) Q-ARCH-1360. The route of `repomd.xml` reads the published lists to make the cut's own, so it
+declares that it reads content as a document ([architecture.md](../architecture.md) Q-ARCH-140600); the cut lists are downloads.
+**Applied in the spec:** R-RPM-029.
 
 ### Q-RPM-94 · Without keys, an upstream that signs fails the stage Signature
 

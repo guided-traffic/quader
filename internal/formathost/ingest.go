@@ -142,6 +142,9 @@ func (i ingestor) Stored(ctx context.Context, rq *formats.Request, it formats.It
 	if st == nil {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "The request was not prepared by the format dispatcher.")
 	}
+	if err := i.h.handsOutItem(st, it); err != nil {
+		return nil, err
+	}
 	if err := i.h.admitQuota(ctx, rq, *rq.Repo, hd.it.Size); err != nil {
 		return nil, err
 	}
@@ -572,6 +575,9 @@ func (s itemStore) Check(ctx context.Context, rq *formats.Request, it formats.It
 // conditional headers, Range, Repr-Digest and the streaming of the generic layer,
 // and the download statistics.
 func (s itemStore) Serve(ctx context.Context, rq *formats.Request, w http.ResponseWriter, it formats.Item, mode formats.ServeMode) error {
+	if err := s.h.handsOutItem(stateOf(rq), it); err != nil {
+		return err
+	}
 	row, err := s.row(ctx, it)
 	if err != nil {
 		return err
@@ -657,6 +663,9 @@ func (s itemStore) RecordDownload(ctx context.Context, rq *formats.Request, it f
 
 // Open implements [formats.ItemStore].
 func (s itemStore) Open(ctx context.Context, it formats.Item) (io.ReadCloser, error) {
+	if err := s.h.handsOutItem(stateIn(ctx), it); err != nil {
+		return nil, err
+	}
 	row, err := s.row(ctx, it)
 	if err != nil {
 		return nil, err
@@ -670,6 +679,9 @@ func (s itemStore) Open(ctx context.Context, it formats.Item) (io.ReadCloser, er
 func (s itemStore) OpenRange(ctx context.Context, it formats.Item, offset, length int64) (io.ReadCloser, error) {
 	if offset < 0 || length <= 0 || offset+length > it.Size {
 		return nil, errs.E(errs.Internal, errs.CodeInternal, "formathost: a range outside the item's content")
+	}
+	if err := s.h.handsOutItem(stateIn(ctx), it); err != nil {
+		return nil, err
 	}
 	row, err := s.row(ctx, it)
 	if err != nil {

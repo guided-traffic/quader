@@ -607,7 +607,7 @@ func (h *Host) id() int64 {
 
 // Begin implements formats.Host: the request gets the state its allowed write decisions are kept in (decided.go); nothing is to release.
 func (h *Host) Begin(rq *formats.Request) func() {
-	rq.Request = rq.WithContext(context.WithValue(rq.Context(), decisionsKey{}, &decisions{}))
+	rq.Request = rq.WithContext(context.WithValue(rq.Context(), decisionsKey{}, &decisions{route: rq.Route, addressed: rq.Repo.Name}))
 	return func() {}
 }
 
@@ -626,7 +626,7 @@ func (h *Host) Authorize(_ context.Context, rq *formats.Request, t formats.Targe
 	}
 	h.noteDecision(Decision{Via: "Authorize", Package: t.Package, Version: t.Version, Path: t.Path, Allowed: err == nil})
 	if err == nil {
-		decisionsOf(rq).allow(rq, t)
+		decisionsOf(rq).allow(rq, kind, t)
 	}
 	return err
 }
@@ -938,26 +938,46 @@ func (r notingRemote) note(p formats.Path, err error) {
 }
 
 func (r notingRemote) Metadata(ctx context.Context, rq *formats.Request, p formats.Path, variant string) (*formats.RemoteDocument, error) {
+	if err := r.h.mayHandOut(ctx, rq.Repo.Name, p.Path); err != nil {
+		return nil, err
+	}
 	d, err := r.RemoteFetcher.Metadata(ctx, rq, p, variant)
 	r.note(p, err)
 	return d, err
 }
 
 func (r notingRemote) MetadataSince(ctx context.Context, rq *formats.Request, p formats.Path, variant string, since time.Time) (*formats.RemoteDocument, error) {
+	if err := r.h.mayHandOut(ctx, rq.Repo.Name, p.Path); err != nil {
+		return nil, err
+	}
 	d, err := r.RemoteFetcher.MetadataSince(ctx, rq, p, variant, since)
 	r.note(p, err)
 	return d, err
 }
 
 func (r notingRemote) EnsureCurrent(ctx context.Context, rq *formats.Request, p formats.Path, variant string) (*formats.RemoteDocument, formats.Currency, error) {
+	if err := r.h.mayHandOut(ctx, rq.Repo.Name, p.Path); err != nil {
+		return nil, 0, err
+	}
 	d, c, err := r.RemoteFetcher.EnsureCurrent(ctx, rq, p, variant)
 	r.note(p, err)
 	return d, c, err
 }
 
+// Query holds the path of a pass-through as the other reads of the remote are held; its answer is no stored file, so nothing is noted.
+func (r notingRemote) Query(ctx context.Context, rq *formats.Request, q formats.Query) (*formats.QueryResult, error) {
+	if err := r.h.mayHandOut(ctx, rq.Repo.Name, q.Path.Path); err != nil {
+		return nil, err
+	}
+	return r.RemoteFetcher.Query(ctx, rq, q)
+}
+
 // Artifact serves a file the Host holds at the path as the remote engine serves its cache: through the Host's item store, with the
 // serve checks, the admission of a download and the content address (R-LIM-021, R-STOR-012). Any other file the fake engine answers.
 func (r notingRemote) Artifact(ctx context.Context, rq *formats.Request, p formats.Path, d formats.Digests, w http.ResponseWriter) error {
+	if err := r.h.mayHandOut(ctx, rq.Repo.Name, p.Path); err != nil {
+		return err
+	}
 	r.h.mu.Lock()
 	rec, cached := r.h.items[p.Path]
 	cached = cached && !rec.removed
@@ -977,9 +997,22 @@ func (r notingRemote) Artifact(ctx context.Context, rq *formats.Request, p forma
 // Resolver implements formats.Host.
 func (h *Host) Resolver() formats.Resolver {
 	if h.opts.Resolver != nil {
-		return h.opts.Resolver
+		return heldResolver{h.opts.Resolver, h}
 	}
 	return Resolver{}
+}
+
+// heldResolver holds a virtual repository's artifact to the request's decisions before the test's resolver answers it (decided.go).
+type heldResolver struct {
+	formats.Resolver
+	h *Host
+}
+
+func (r heldResolver) Artifact(ctx context.Context, rq *formats.Request, p formats.Path, info formats.PathInfo, w http.ResponseWriter) error {
+	if err := r.h.mayHandOut(ctx, rq.Repo.Name, p.Path); err != nil {
+		return err
+	}
+	return r.Resolver.Artifact(ctx, rq, p, info, w)
 }
 
 // Resolver is the resolver of a Host without one: virtual resolution is not supported, and the read scope of a

@@ -275,6 +275,15 @@ names answers `500` and stores nothing, and so does a write transaction of a req
 version of a package covers its other versions here; the format's own check holds them apart. Test:
 `TestR_AUTHZ_015_AFormatStoresOnlyWhatItAskedToWrite` (unit).
 
+A read is held the same way where the content leaves the host: a route that is no download gets a stored file, a part of it or a
+fill of it only after an allowed artifact read of its path or of a file of its package, else `500` and nothing served
+([Q-ARCH-149870](../spec/architecture.md#q-arch-149870--a-read-of-stored-content-needs-an-allowed-artifact-decision-on-its-path-or-its-package)).
+A decision on one file of a package covers its other files here; the format's own check holds them apart. Not held: a route that
+declares that it reads content as a document, a format's data port that opens a blob by its digest, and an upstream's answer a
+format passes on unstored; each is a pinned list ([all_test.go](../../internal/formats/all/all_test.go),
+[blobreaders.go](../../internal/archtest/blobreaders.go)). Tests: `TestR_ARCH_008_AStateHandsOutTheContentThatWasAskedFor`,
+`TestR_ARCH_008_EveryDoorOfTheHostHoldsTheContentARouteDidNotAskFor` (unit), `TestR_ARCH_008_ARouteAsksForTheContentItServes` (kit).
+
 A refused write commits no item: a spooled body is removed when the request ends, as an aborted upload's is, and the parts of an upload
 session ([upload-sessions.md](upload-sessions.md)) stay staged until the session expires, as an abandoned session's do. The re-check and the
 commit are two steps, so a change in the milliseconds between them does not stop the write; that lies inside the bounds above and
