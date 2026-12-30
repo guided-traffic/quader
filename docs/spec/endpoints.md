@@ -1618,6 +1618,8 @@ type ExposureView interface {
   keeps the failure's kind, code, `Retry-After` and headers and replaces its detail by one that
   names the addressed repository and the code's title; a missing item is the engine's one `404`
   ([Q-EP-56](#q-ep-56--how-a-members-failure-is-reported-on-an-endpoint-with-rules)).
+  The files address holds to the same: a member's refusal or failure is worded as the addressed
+  repository's, and an entry of a merged folder carries no `resolvedFrom`.
 - **No cache state.** On an endpoint with `exposure: rules` no answer of a format route carries
   `Cache-Status` ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-047), whoever set it:
   the format, the remote or the virtual engine, or the headers of an error
@@ -2469,7 +2471,14 @@ which the format boundary drops on an endpoint with rules (Q-EP-60).
 in each format. The development agent would revisit this if customers need to tell an upstream failure from a Quader failure on a
 rules endpoint, which the code still does, or if the code itself becomes sensitive (then (b)).
 
-**Applied in the spec:** R-EP-018 ("Only the addressed repository is named"). Code: `virtual.Caller.asAddressed`.
+**Amended 2026-12-30** (package SRF-FILESRULENAME-1): the wording is one function, `errs.AsAddressed`, which the engine, the walks of OCI,
+Hex, Hugging Face and Ollama and the files address ask, for a member's refusal by its delivery rules as for its failure. The refusal is
+recorded for the member as before.
+
+**Applied in the spec:** R-EP-018 ("Only the addressed repository is named"). Code: `AsAddressed` of
+[member.go](../../internal/errs/member.go), `virtual.Caller.asAddressed`, `files.Caller.Rules`. Tests:
+`TestR_EP_018_TheFilesAddressNamesNoMemberOnAnEndpointWithRules`, `TestR_EP_018_AWalkOnAnEndpointWithRulesWordsAMembersAnswerAsItsOwn`,
+`TestR_EP_018_AMembersAnswerIsWordedAsTheAddressedRepositorys`.
 
 ### Q-EP-57 · A write to a format that cannot be exposed
 

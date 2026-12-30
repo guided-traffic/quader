@@ -302,19 +302,16 @@ func (p *vpackage) missing(rq *formats.Request, gone error) error {
 	return cmp.Or(asAddressed(rq, p.refusal), p.plan.Unknown(gone))
 }
 
-// asAddressed words a member's answer as the addressed repository's on an endpoint with exposure rules (R-EP-018), keeping its kind, code,
-// Retry-After and headers.
+// asAddressed words a member's answer as the addressed repository's on an endpoint with exposure rules (errs.AsAddressed, R-EP-018); a
+// member's 404 is the format's own there.
 func asAddressed(rq *formats.Request, err error) error {
-	e, ok := errs.As(err)
 	switch {
-	case !rq.Endpoint.Rules || !ok:
+	case !rq.Endpoint.Rules:
 		return err
-	case e.Kind == errs.NotFound:
+	case errs.KindOf(err) == errs.NotFound:
 		return notServed("file")
 	}
-	out := errs.E(e.Kind, e.Code, rq.Repo.Name.String()+" could not answer the request.", errs.WithCause(err), errs.WithRetryAfter(e.RetryAfter))
-	out.Headers = maps.Clone(e.Headers)
-	return out
+	return errs.AsAddressed(err, rq.Repo.Name.String())
 }
 
 // handleVirtualPackage is GET and HEAD of packages/<name> of a virtual repository (R-HEX-019): the union by version of the members,

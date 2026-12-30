@@ -8,12 +8,15 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/qname"
+	rc "github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -146,13 +149,30 @@ func TestAMemberThatFailsDoesNotMakeTheItemUnknown(t *testing.T) {
 	}
 }
 
-func TestAFailureOnAnEndpointWithRulesNamesNoMember(t *testing.T) {
-	rq := rqWith(true)
-	rq.Repo = &repository.Repository{Name: qname.Repo{Project: "it", Key: "virtual"}}
-	down := errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The upstream of docker-hub did not answer.")
-	err := walk(context.Background(), rq, httptest.NewRecorder(), []step{{memberOf("hub"), func(http.ResponseWriter) error { return down }}}, errManifestUnknown)
-	if e, _ := errs.As(err); e == nil || e.Kind != errs.UpstreamFailed || e.Detail == down.Detail {
-		t.Fatalf("err = %v", err)
+// TestR_EP_018_AWalkOnAnEndpointWithRulesWordsAMembersAnswerAsItsOwn: a member's failure and a member's refusal by its delivery rules name
+// the virtual repository, and keep the code and what the refusal's record reads; on any other endpoint both name the member. Unit tier,
+// microseconds.
+func TestR_EP_018_AWalkOnAnEndpointWithRulesWordsAMembersAnswerAsItsOwn(t *testing.T) {
+	refused := &rules.Refusal{RepoID: 2, Repo: qname.Repo{Project: "it", Key: "hub"}, Name: "library/app", Version: "1", Reason: rc.ReasonBlocked, Kind: rules.KindArtifact}
+	for _, c := range []struct {
+		member error
+		code   string
+	}{
+		{errs.E(errs.UpstreamFailed, errs.CodeUpstreamFailed, "The upstream of it/hub did not answer."), errs.CodeUpstreamFailed},
+		{refused.Err(nil), errs.CodeNotAllowedInRepository},
+	} {
+		for _, onRules := range []bool{true, false} {
+			rq := rqWith(onRules)
+			rq.Repo = &repository.Repository{Name: qname.Repo{Project: "it", Key: "virtual"}}
+			steps := []step{{memberOf("hub"), func(http.ResponseWriter) error { return c.member }}}
+			e, ok := errs.As(walk(context.Background(), rq, httptest.NewRecorder(), steps, errManifestUnknown))
+			if !ok || e.Code != c.code || strings.Contains(e.Detail, "it/hub") == onRules || strings.Contains(e.Detail, "it/virtual") != onRules {
+				t.Errorf("%s on an endpoint with rules %v: %v", c.code, onRules, e)
+			}
+			if rf, _ := rules.RefusalOf(e); c.code == errs.CodeNotAllowedInRepository && rf != refused {
+				t.Errorf("the refusal's record is lost: %v", rf)
+			}
+		}
 	}
 }
 

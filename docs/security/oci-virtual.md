@@ -28,8 +28,8 @@ Dependency confusion is closed in step 3: a claim of an image name for a local m
 public image of the same name does not replace an internal one. For a Docker Hub member a claim on either name of an official image covers both.
 A first push of a name that a remote member serves is a shadowing decision of the writer (R-REPO-048), made on the deployment target with the same check as for any format; a writer who holds `manage` decides it and the push claims the name (`autoClaim`).
 
-`Quader-Resolved-From` names the member that served an item. It is never sent on an endpoint with exposure rules, and a member's failure is worded as the addressed
-repository's there, so the code of a failure does not tell that the virtual repository reaches an upstream beyond what H-294 says for every format.
+`Quader-Resolved-From` names the member that served an item. It is never sent on an endpoint with exposure rules, and a member's failure or refusal is worded as the
+addressed repository's there, so the code of a failure does not tell that the virtual repository reaches an upstream beyond what H-294 says for every format.
 
 Each pull's walk is counted in `quader_virtual_resolutions_total` through `Resolver.Resolved` (R-REPO-047, ADR-321):
 

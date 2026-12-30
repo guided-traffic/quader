@@ -10290,3 +10290,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/config` | the bound switched off, below a second and at one | 0.01 s | three lines of configuration | none measurable |
 
 No integration case, no client and no end-to-end case. With 25 formats the same: one server writes every answer.
+
+## 575. What a files address without members' names adds (SRF-FILESRULENAME-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/rawfiles` | a refusal, a failure, a file and a merged folder as JSON and as HTML, each through an endpoint with rules and through one without | 0.02 s | none | none measurable |
+| Unit, `internal/errs` | the wording of a refusal, a failure, a 404 and an error that is no answer | microseconds | none | none measurable |
+| Unit, `internal/formats/oci` | a walk with a refusal and with a failure; the referrers, a tag and the tags of an image a member's rules block | 0.01 s | a list of four tags | none measurable |
+
+No integration case, no client and no end-to-end case. With 25 formats the same: a format that walks the members itself asks the one function.

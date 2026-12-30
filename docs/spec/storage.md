@@ -2819,7 +2819,8 @@ Priority: **P1** · Covers: ART-028, ART-042
   ([Q-STOR-719](#q-stor-719--a-folder-of-a-virtual-repository-of-a-format-whose-protocol-is-files-lists-its-members-folders-merged);
   built: `mergedChildren` of [children_merged.go](../../internal/files/children_merged.go)): the union of the same folder of each member the
   caller may read, a name once from the member that would serve it (local members' items, then remote members' stored items, each in
-  member order), each entry with `resolvedFrom`; pages in the byte order of the path, the cursor the last path, or the member's sealed
+  member order), each entry with `resolvedFrom`, except on an endpoint with exposure rules
+  ([endpoints.md](endpoints.md) R-EP-018); pages in the byte order of the path, the cursor the last path, or the member's sealed
   position where a member's page ended at the scan limit on a row the caller may not read (Q-STOR-62). Such a folder asked without its
   slash is `301` to the listing (Q-STOR-21) when no member serves a file of that name and a member the caller may list holds the folder
   ([formats/generic.md](formats/generic.md) R-GENERIC-029). A virtual repository of another

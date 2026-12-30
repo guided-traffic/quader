@@ -13,8 +13,9 @@ import (
 // The merged folder of a virtual repository whose format's protocol is /files/ (storage.md R-STOR-017, Q-STOR-719; formats/generic.md
 // R-GENERIC-029): the union of the same folder of each member the caller may read. A name stands once, from the member that would serve
 // it (the local members, then the remote members' stored files, each in member order, as servingMember walks them); each entry carries
-// resolvedFrom. An entry is listed when the virtual repository's grants and patterns and the member's admit it, so a level that reads an
-// unlisted member lists nothing of it (R-GENERIC-018). No upstream is asked.
+// resolvedFrom, except for a caller of an endpoint with exposure rules, who learns of no member (endpoints.md R-EP-018). An entry is
+// listed when the virtual repository's grants and patterns and the member's admit it, so a level that reads an unlisted member lists
+// nothing of it (R-GENERIC-018). No upstream is asked.
 //
 // Pages are in the byte order of the path. Each page asks every listed member for a page after the cursor and merges them up to the
 // lowest frontier among the members that have more, where a member's frontier is its last entry or, when its page ended at the store's
@@ -64,7 +65,13 @@ func (s *Service) mergedChildren(ctx context.Context, c Caller, v repository.Rep
 			return items.ChildrenPage{}, err
 		}
 	}
-	return mergePages(v, members, pages, cq.Limit), nil
+	page := mergePages(v, members, pages, cq.Limit)
+	if c.Rules {
+		for i := range page.Items {
+			page.Items[i].ResolvedFrom = ""
+		}
+	}
+	return page, nil
 }
 
 // listedMembers are the members whose folder the listing merges, in the order a read through the virtual repository walks them:

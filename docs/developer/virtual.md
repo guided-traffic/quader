@@ -466,7 +466,7 @@ populate, which counts as a miss), else the failure of the first member that fai
 request.
 
 On an endpoint with rules (`Caller.Rules`) no answer names a member (R-EP-018, Q-EP-56): `Artifact` and `Metadata` pass every error through
-`Caller.asAddressed`, which keeps kind, code, `Retry-After` and headers, writes a detail that names the virtual repository, keeps the
+`Caller.asAddressed` (`errs.AsAddressed`), which keeps kind, code, `Retry-After` and headers, writes a detail that names the virtual repository, keeps the
 member's error as the logged cause, and turns a `NotFound` into the engine's one `404`.
 
 **Members of every format.** A virtual repository of a format whose protocol is `/files/` (`repository.AnyFormatMembers`) lists

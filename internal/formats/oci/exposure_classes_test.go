@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/authz"
@@ -13,6 +14,8 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/oci/rows"
 	"github.com/guided-traffic/quader/internal/qname"
+	rc "github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -138,6 +141,37 @@ func TestR_OCI_057_AVirtualTagsListNamesOnlyWhatTheEndpointExposes(t *testing.T)
 	})
 	*h.Repo() = repository.Assemble(*h.Repo(), []repository.Repository{member}, nil, 60)
 	wantExposedTags(t, h)
+}
+
+// TestR_EP_018_AVirtualRepositorysRefusedDocumentsNameNoMemberOnAnEndpointWithRules: the image name is blocked by the delivery rules of the
+// only member; what the virtual repository answers for its referrers, its tags and a manifest names that member on an endpoint without
+// rules at most, and never on one with them. Unit, the kit's in-memory engine and a list of four tags; milliseconds.
+func TestR_EP_018_AVirtualRepositorysRefusedDocumentsNameNoMemberOnAnEndpointWithRules(t *testing.T) {
+	member, err := repository.WithRules(
+		repository.Repository{ID: "2", Name: qname.Repo{Project: "it", Key: "docker-hub"}, Class: repository.Remote, Format: string(ID), Lifecycle: "active"},
+		rc.AllExceptBlocked, []rules.Rule{{Kind: rc.KindPackage, Name: "app", Effect: rc.Block}}, rules.Canon{},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, _ := exposedHost(formats.Virtual, func(o *formattest.HostOptions) {
+		o.RepoKey = "docker-all"
+		o.Remote = &formattest.MemRemote{Docs: map[string][]byte{TaglistPath("app"): taglistDoc("app", exposedTags...)}}
+		o.Resolver = remoteMemberResolver{member: formats.RepoRef{ID: 2, Name: member.Name, Class: formats.Remote, Format: ID}}
+	})
+	*h.Repo() = repository.Assemble(*h.Repo(), []repository.Repository{member}, nil, 60)
+	h.UseEndpoint(t, formats.EndpointFacts{Name: "customers", Rules: true, ExposureFingerprint: "fp"}, appAt1)
+	for path, code := range map[string]int{
+		"app/referrers/" + digestText(exposedA): http.StatusForbidden, "app/manifests/1.0": http.StatusForbidden, "app/tags/list": 0,
+	} {
+		resp, err := h.Serve(context.Background(), http.MethodGet, path, nil, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if code != 0 && resp.Code != code || strings.Contains(resp.Body.String(), "docker-hub") {
+			t.Errorf("%s: %d %s, want %d and no member's name", path, resp.Code, resp.Body, code)
+		}
+	}
 }
 
 // TestR_OCI_057_AStoredPathIsExposedAsTheProtocolAnswersIt: what the raw view of the files asks of a stored path (formats.PathExposer) is

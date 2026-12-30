@@ -1178,8 +1178,8 @@ Virtual resolution follows R-REPO-019 with these format rules (Q-OCI-18):
   a claim of `acme/*` for `docker-local` keeps every remote member from serving `acme/app` through `docker` (dependency
   confusion for images). For a member that is a remote of Docker Hub a claim or a pin rule on `nginx` or on `library/nginx` decides both
   names, since they are one image there; for every other member it decides the name as written ([Q-OCI-37920](#q-oci-37920--a-claim-or-a-pin-rule-on-either-name-of-an-official-image-decides-both-for-a-docker-hub-member)).
-- `Quader-Resolved-From` names the member that answered (R-REPO-019); an endpoint with exposure rules sends none and words a member's failure as the
-  addressed repository's (R-EP-018).
+- `Quader-Resolved-From` names the member that answered (R-REPO-019); an endpoint with exposure rules sends none and words a member's failure and a
+  member's refusal by its delivery rules as the addressed repository's (R-EP-018).
 - Tag resolution by push time across members (PKG-DOCKER-040) is not offered
   ([Q-OCI-316](#q-oci-316--no-tag-resolution-by-push-time)).
 - **How the walk answers** ([Q-OCI-160](#q-oci-160--the-virtual-class-walks-the-members-itself-and-merges-one-document-the-tags-list),

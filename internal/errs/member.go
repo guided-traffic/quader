@@ -1,5 +1,11 @@
 package errs
 
+import (
+	"maps"
+	"net/http"
+	"strings"
+)
+
 // The two lists that let the walk of a virtual read go on past a member, the one rule of every format: the engine that npm, NuGet,
 // Ansible Galaxy and generic files resolve through (internal/virtual), OCI's own walk (internal/formats/oci) and the files address of a
 // virtual repository (internal/files, storage.md Q-STOR-21500) ask them (repositories-and-proxy.md R-REPO-019 steps 4 and 7,
@@ -72,4 +78,23 @@ func IsMemberFailure(err error) bool {
 func ContentLost(err error) bool {
 	e, ok := As(err)
 	return ok && (e.Code == CodeContentUnavailable || e.Code == CodeBlobUnreadable)
+}
+
+// AsAddressed words a member's refusal or failure as the answer of repo, the virtual repository the caller addressed, for an endpoint
+// with exposure rules, where no answer names a member (endpoints.md R-EP-018, Q-EP-56). The kind, the code, Retry-After and the headers
+// stay, so a client acts on it as before; the detail names repo and the code's title; err stays the cause, which the log and the record
+// of a refusal read and no client does. A 404 is returned as it is, for the caller to put its own in its place, and so is an error that
+// is no [Error], whose answer has no detail.
+func AsAddressed(err error, repo string) error {
+	e, ok := As(err)
+	if !ok || e.Kind == NotFound {
+		return err
+	}
+	title := http.StatusText(e.Status())
+	if info, found := Lookup(e.Code); found {
+		title = info.Title
+	}
+	out := E(e.Kind, e.Code, repo+" could not answer the request: "+strings.ToLower(title)+".", WithCause(err), WithRetryAfter(e.RetryAfter))
+	out.Headers = maps.Clone(e.Headers)
+	return out
 }

@@ -1045,7 +1045,8 @@ the union of the same folder of each member the caller may read ([Q-GENERIC-31](
 storage.md Q-STOR-719):
 
 - A name stands once, from the member that would serve it: local members before remote members' stored files, each tier in member
-  order; each entry carries `resolvedFrom`. A folder in two members is one folder.
+  order; each entry carries `resolvedFrom`, except on an endpoint with exposure rules ([endpoints.md](../endpoints.md) R-EP-018). A
+  folder in two members is one folder.
 - Only stored files: no upstream is listed. Checksum files are not listed (R-STOR-010). A member's unlisted setting holds
   (R-GENERIC-018): a caller who reads an unlisted member only by its level lists none of its entries.
 - Pages are in the byte order of the path, as R-STOR-017's listing is; the cursor is the last path, and each page asks every readable

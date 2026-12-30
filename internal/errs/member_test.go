@@ -1,8 +1,11 @@
 package errs
 
 import (
+	"errors"
 	"fmt"
+	"maps"
 	"testing"
+	"time"
 )
 
 // TestR_REPO_019_AnItemHeldBackIsAnsweredByTheCodeOrTheMark: a member's refusal holds its stored item back when it is 403
@@ -30,5 +33,44 @@ func TestR_REPO_019_AnItemHeldBackIsAnsweredByTheCodeOrTheMark(t *testing.T) {
 	}
 	if IsMemberMiss(marked) || IsMemberFailure(marked) || IsRuleRefusal(marked) {
 		t.Error("the mark puts the refusal into one of the walk's lists")
+	}
+}
+
+// TestR_EP_018_AMembersAnswerIsWordedAsTheAddressedRepositorys: the kind, the code, Retry-After and the headers stay, the detail names the
+// addressed repository and the code's title and not the member, and the member's error stays the cause; a 404, an error that is no answer
+// and no error are returned as they are. Unit, microseconds.
+func TestR_EP_018_AMembersAnswerIsWordedAsTheAddressedRepositorys(t *testing.T) {
+	missing, foreign := E(NotFound, CodeNotFound, "it/hub holds no such file."), errors.New("it/hub: connection reset")
+	for _, c := range []struct {
+		name string
+		err  error
+		same bool
+		want string
+	}{
+		{"a missing item", missing, true, ""},
+		{"an error that is no answer", foreign, true, ""},
+		{"no error", nil, true, ""},
+		{
+			"a refusal", E(Forbidden, CodeNotAllowedInRepository, "ui is not allowed in it/hub.", WithHeader("Cache-Control", "no-store"), WithForwardDetail("ui is not allowed.")),
+			false, "it/all could not answer the request: not allowed in this repository.",
+		},
+		{
+			"a failure", fmt.Errorf("walk: %w", E(UpstreamTimeout, CodeUpstreamTimeout, "The upstream of it/hub did not answer.", WithRetryAfter(3*time.Second))),
+			false, "it/all could not answer the request: upstream timeout.",
+		},
+		{"a code without a title", E(Forbidden, "a_code_of_no_registry", "it/hub refused."), false, "it/all could not answer the request: forbidden."},
+	} {
+		got := AsAddressed(c.err, "it/all")
+		if c.same {
+			if got != c.err { //nolint:errorlint // the very error is returned
+				t.Errorf("%s: %v, want it as it was", c.name, got)
+			}
+			continue
+		}
+		e, _ := As(got)
+		was, _ := As(c.err)
+		if e == nil || e.Kind != was.Kind || e.Code != was.Code || e.RetryAfter != was.RetryAfter || !maps.Equal(e.Headers, was.Headers) || e.Detail != c.want || !errors.Is(got, was) {
+			t.Errorf("%s: %+v, want %q with the rest of the member's answer", c.name, e, c.want)
+		}
 	}
 }

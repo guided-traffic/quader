@@ -104,7 +104,8 @@ func (s *Service) ownItem(ctx context.Context, c Caller, repoKey qname.Repo, rep
 // throughMembers resolves a read of a file through the virtual repository v: the first of the items it can answer (servingItems) that
 // passes its own checks, each decided as a read through v, of what the member stores (R-STOR-012, Q-STOR-795). An item that does not
 // pass lets the walk go on or ends it by the one rule of every format (memberWalk, R-REPO-019 step 7, Q-STOR-21500). When none serves,
-// the answer is the first failure, then the first refusal, then the 404 of a missing path.
+// the answer is the first failure, then the first refusal, then the 404 of a missing path. A member's answer names the member, except to a
+// caller of an endpoint with exposure rules, who reads it as the virtual repository's (Caller.asAddressed).
 func (s *Service) throughMembers(ctx context.Context, c Caller, repoKey qname.Repo, v repository.Repository, p repository.Cleaned, class PathClass) (Resolved, error) {
 	var walk memberWalk
 	for sv, err := range s.servingItems(ctx, c, v, p.Path, true) {
@@ -113,13 +114,22 @@ func (s *Service) throughMembers(ctx context.Context, c Caller, repoKey qname.Re
 		}
 		res, err := s.resolve(ctx, c, repoKey, v, p, sv)
 		if err == nil || !walk.passes(ctx, sv.repo, err) {
-			return res, err
+			return res, c.asAddressed(repoKey, err)
 		}
 	}
 	if err := cmp.Or(walk.failure, walk.refusal); err != nil {
-		return Resolved{}, err
+		return Resolved{}, c.asAddressed(repoKey, err)
 	}
 	return s.nothingAt(ctx, c, repoKey, v, p, class)
+}
+
+// asAddressed words a member's refusal or failure as the answer of the virtual repository repo for a caller of an endpoint with exposure
+// rules (errs.AsAddressed, R-EP-018); the refusal's record still reads the member's rule, from the cause.
+func (c Caller) asAddressed(repo qname.Repo, err error) error {
+	if !c.Rules {
+		return err
+	}
+	return errs.AsAddressed(err, repo.String())
 }
 
 // memberWalk is what a read through a virtual repository keeps of the members that hold the file and did not serve it: the first failure

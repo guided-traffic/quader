@@ -3,10 +3,8 @@ package virtual
 import (
 	"cmp"
 	"context"
-	"maps"
 	"net/http"
 	"slices"
-	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -172,32 +170,17 @@ func (t *trackWriter) Unwrap() http.ResponseWriter { return t.ResponseWriter }
 
 // >>> WP2.9 exposure
 
-// asAddressed reports a failure as the addressed repository's on an endpoint with exposure rules
-// (R-EP-018): no problem body there names a repository other than the addressed one, and a member's
-// failure names its member ("The upstream of npm-remote did not answer in time."). The kind, the
-// code, Retry-After and the headers of the answer stay, so a client acts on it as before; the
-// detail names the virtual repository and the code's title; the member's error stays the cause,
-// which is logged and never rendered. A missing item is the engine's one 404 (R-EP-013). On any
-// other endpoint the error is unchanged: there the members are the caller's to see (R-REPO-019).
+// asAddressed words a member's refusal or failure as the virtual repository's on an endpoint with exposure rules (errs.AsAddressed,
+// R-EP-018); a missing item is the engine's one 404 (R-EP-013). On any other endpoint the error is unchanged: there the members are the
+// caller's to see (R-REPO-019).
 func (c Caller) asAddressed(p *Plan, err error) error {
-	if !c.Rules || err == nil {
+	switch {
+	case !c.Rules || err == nil:
 		return err
-	}
-	e, ok := errs.As(err)
-	if !ok {
-		return err // rendered as an internal error, with the generic detail
-	}
-	if e.Kind == errs.NotFound {
+	case errs.KindOf(err) == errs.NotFound:
 		return notFound()
 	}
-	title := http.StatusText(e.Status())
-	if info, found := errs.Lookup(e.Code); found {
-		title = info.Title
-	}
-	out := errs.E(e.Kind, e.Code, p.Virtual.Name.String()+" could not answer the request: "+strings.ToLower(title)+".",
-		errs.WithCause(err), errs.WithRetryAfter(e.RetryAfter))
-	out.Headers = maps.Clone(e.Headers)
-	return out
+	return errs.AsAddressed(err, p.Virtual.Name.String())
 }
 
 // <<< WP2.9 exposure

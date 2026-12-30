@@ -23,7 +23,7 @@ import (
 // name, so a name such as `javascript:x` stays a relative path. The listing holds
 // the entries the caller may read, in pages of storage.listing limits: the
 // `limit` and `cursor` query parameters of the management API. A virtual repository whose format's protocol is /files/ lists its
-// members' folders merged, each entry naming its member (resolvedFrom).
+// members' folders merged, each entry naming its member (resolvedFrom), which an endpoint with exposure rules leaves out (R-EP-018).
 func (h *Handler) index(w http.ResponseWriter, r *http.Request, caller files.Caller, key qname.Repo, p repository.Cleaned) {
 	lq, err := edge.ParseList(r, edge.ListSpec{}, h.paging)
 	if err != nil {

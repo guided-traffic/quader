@@ -144,8 +144,10 @@ same rules (R-EP-018, [developer/endpoints.md](../developer/endpoints.md#package
   upstream's signature, is exposed whole, and a rule that would narrow it is refused (Q-APK-75). The cut is signed with the keys of the
   whole directory, so its signature does not say which endpoint it belongs to ([H-4192](../spec/formats/alpine.md#h-4192--a-client-cannot-tell-an-endpoints-cut-from-the-whole-directory-by-its-signature)).
   A caller who may not fill a remote member, on any endpoint, gets of it only the packages it stored (Q-APK-49).
-- **Member names.** On an endpoint with rules no answer carries `Quader-Resolved-From`, and a member's failure is reported as the
-  addressed repository's, with its code and `Retry-After` (Q-EP-56; H-294).
+- **Member names.** On an endpoint with rules no answer carries `Quader-Resolved-From`. The virtual engine, the files address and the
+  walks of OCI and Hex word a member's failure, and its refusal by delivery rules, as the addressed repository's, with the code and
+  `Retry-After` (`errs.AsAddressed`, Q-EP-56; H-294): an answer there names the repository the caller addressed and no other. A merged
+  folder's entries carry no `resolvedFrom`.
 - **Cache state.** On an endpoint with rules no answer of a format route carries `Cache-Status`: `formats.ServeRoute` removes it
   when the status line goes out, whoever set it, the npm handlers, the remote engine, the virtual merge or the headers of an error
   ([serve.go](../../internal/formats/serve.go), Q-EP-60). It would tell that the repository proxies an upstream, when an item was

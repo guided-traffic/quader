@@ -157,7 +157,7 @@ func walk(ctx context.Context, rq *formats.Request, w http.ResponseWriter, steps
 	case failure != nil:
 		return asAddressed(rq, failure)
 	case refusal != nil:
-		return refusal
+		return asAddressed(rq, refusal)
 	}
 	return unknown()
 }
@@ -174,14 +174,13 @@ func servedBy(m vmember, cacheStatus string) formats.ResolutionSource {
 	return formats.ResolvedCache
 }
 
-// asAddressed words a member's failure as the addressed repository's on an endpoint with exposure rules (R-EP-018), keeping its kind,
-// code and Retry-After.
+// asAddressed words a member's refusal or failure as the addressed repository's on an endpoint with exposure rules (errs.AsAddressed,
+// R-EP-018); on any other the member's answer stands.
 func asAddressed(rq *formats.Request, err error) error {
-	e, ok := errs.As(err)
-	if !rq.Endpoint.Rules || !ok {
+	if !rq.Endpoint.Rules {
 		return err
 	}
-	return errs.E(e.Kind, e.Code, rq.Repo.Name.String()+" could not answer the request.", errs.WithCause(err), errs.WithRetryAfter(e.RetryAfter))
+	return errs.AsAddressed(err, rq.Repo.Name.String())
 }
 
 // virtualManifestGet is GET and HEAD of a manifest through a virtual repository. A tag is asked of the local members, then of every

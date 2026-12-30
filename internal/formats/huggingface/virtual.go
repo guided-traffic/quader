@@ -190,7 +190,7 @@ func (f Format) resolvePackage(ctx context.Context, rq *formats.Request, id, rev
 	case w.failure != nil:
 		return resolved{}, asAddressed(rq, w.failure)
 	case w.refusal != nil:
-		return resolved{}, w.refusal
+		return resolved{}, asAddressed(rq, w.refusal)
 	}
 	return resolved{}, plan.Unknown(repoNotFound(id))
 }
@@ -360,12 +360,11 @@ func (w *resolvedWriter) Write(b []byte) (int, error) {
 
 func (w *resolvedWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
-// asAddressed words a member's failure as the addressed repository's on an endpoint with exposure rules (R-EP-018), keeping its kind,
-// code and Retry-After.
+// asAddressed words a member's refusal or failure as the addressed repository's on an endpoint with exposure rules (errs.AsAddressed,
+// R-EP-018); on any other the member's answer stands.
 func asAddressed(rq *formats.Request, err error) error {
-	e, ok := errs.As(err)
-	if !rq.Endpoint.Rules || !ok {
+	if !rq.Endpoint.Rules {
 		return err
 	}
-	return errs.E(e.Kind, e.Code, rq.Repo.Name.String()+" could not answer the request.", errs.WithCause(err), errs.WithRetryAfter(e.RetryAfter))
+	return errs.AsAddressed(err, rq.Repo.Name.String())
 }

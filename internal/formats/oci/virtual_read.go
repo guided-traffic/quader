@@ -127,7 +127,8 @@ type step struct {
 // walk in which every member said "not found".
 //
 // A refusal of a member's delivery rules is a miss whose first one is the answer when nothing serves, after a failure and before "not
-// found": "not found" would hide the act that changes the answer (remote-curation.md R-CUR-004, Q-CUR-8). Its text names that member.
+// found": "not found" would hide the act that changes the answer (remote-curation.md R-CUR-004, Q-CUR-8). Its text names that member;
+// on an endpoint with exposure rules a refusal and a failure are worded as the virtual repository's (R-EP-018).
 //
 // A pull's walk is a resolution of the virtual repository and is counted in quader_virtual_resolutions_total (R-REPO-047) by the tier
 // that served it, or none when nothing served; a walk that a member's refusal ends counts nothing, as the engine's own walk does.
@@ -168,7 +169,7 @@ func walkSteps(ctx context.Context, rq *formats.Request, w http.ResponseWriter, 
 		return formats.ResolvedNone, asAddressed(rq, failure)
 	}
 	if refusal != nil {
-		return formats.ResolvedNone, refusal
+		return formats.ResolvedNone, asAddressed(rq, refusal)
 	}
 	return formats.ResolvedNone, unknown()
 }
@@ -186,17 +187,13 @@ func servedBy(m vmember, cacheStatus string) formats.ResolutionSource {
 	return formats.ResolvedCache
 }
 
-// asAddressed words a member's failure as the addressed repository's on an endpoint with exposure rules (R-EP-018): no answer there names a
-// member. The kind, the code and Retry-After stay, so the client acts on it as before; the member's error stays the cause.
+// asAddressed words a member's refusal or failure as the addressed repository's on an endpoint with exposure rules (errs.AsAddressed,
+// R-EP-018); on any other the member's answer stands.
 func asAddressed(rq *formats.Request, err error) error {
 	if !rq.Endpoint.Rules {
 		return err
 	}
-	e, ok := errs.As(err)
-	if !ok {
-		return err
-	}
-	return errs.E(e.Kind, e.Code, rq.Repo.Name.String()+" could not answer the request.", errs.WithCause(err), errs.WithRetryAfter(e.RetryAfter))
+	return errs.AsAddressed(err, rq.Repo.Name.String())
 }
 
 // virtualManifestGet is GET and HEAD of a manifest through a virtual repository.
@@ -687,7 +684,7 @@ func (f *Format) virtualReferrers(ctx context.Context, rq *formats.Request, w ht
 			return asAddressed(rq, failure)
 		}
 		if refusal != nil {
-			return refusal
+			return asAddressed(rq, refusal)
 		}
 		return plan.Unknown(errs.E(errs.NotFound, errs.CodeOCINameUnknown, "No member of the repository serves referrers for this digest."))
 	}
