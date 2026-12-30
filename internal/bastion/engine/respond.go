@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/bastion/forwardable"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastion/mainclient"
 	"github.com/guided-traffic/quader/internal/bastion/metrics"
@@ -96,9 +97,9 @@ func (e *engine) problem(q *rq, err *errs.Error) {
 	shape := facts.ErrorShape
 	r := q.r
 	switch q.fam {
-	case familyRegistry:
+	case forwardable.FamilyRegistry:
 		shape = iface.ErrorShapeDistribution
-	case familyLink:
+	case forwardable.FamilyLink:
 		r = maskedLink(r) // no answer of the link route echoes the link (R-BAS-139)
 	}
 	writeShaped(q.w, r, shape, err)

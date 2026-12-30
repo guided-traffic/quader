@@ -454,6 +454,9 @@ func layerTable() []layerRule {
 		// Whether a Bastion's downloads are known to a sweep that deletes by a last download (R-BAS-140): pure, over iface. The main
 		// installation's decision, so it lives beside the main side's packages and stays out of the Bastion's tree.
 		{"internal/bastionmain/servedknown", layerLeaf},
+		// The one reading of a forward both sides judge by (R-BAS-003, R-BAS-014): over iface and qname, outside iface, which imports the
+		// standard library only.
+		{"internal/bastion/forwardable", layerLeaf},
 		// The bounds of the public catalogue's transfer (R-BAS-101, Q-BAS-345): figures both sides read, outside the interface's
 		// shape so that a measurement moves them without a raise.
 		{"internal/bastion/cataloguebounds", layerLeaf},

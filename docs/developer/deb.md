@@ -519,7 +519,7 @@ and a re-verification record a release under the keys and the address their tran
 one that spans the change is checked again (`checkRelease` in `OnFill`, Q-DEB-133); the update journals
 `upstreamKeysRemoved` in `repository.narrowed`; the replay is step 8 and disables a remote left without keys.
 
-**Dispatcher.** `deb <URL> ./` requests `<URL>/./InRelease`; the router has no redirect for it (`HandleUncleaned`), the dispatcher cleans the path after
+**Dispatcher.** `deb <URL> ./` requests `<URL>/./InRelease`, also through a Bastion; the router has no redirect for it (`HandleUncleaned`), the dispatcher cleans the path after
 dropping the first `.` segment and hands the format the path as received, and `Format.Match` reads the leading `./` (Q-ARCH-385, Q-DEB-39).
 
 ### The archive keys of the presets

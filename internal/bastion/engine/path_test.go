@@ -1,86 +1,79 @@
 package engine
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/bastion/forwardable"
+	"github.com/guided-traffic/quader/internal/bastion/iface"
+	"github.com/guided-traffic/quader/internal/bastion/mainclient"
+	"github.com/guided-traffic/quader/internal/bastion/maintest"
 )
 
-// TestR_BAS_003_R_BAS_018_APathIsClassifiedAsTheMainInstallationsRouterWillRouteIt: the router of the main
-// installation decodes every segment before it compares it, so /api/%761/users reaches the management API there.
-// The Bastion classifies by the same reading or refuses what it cannot read the same way: for every spelling,
-// a path the Bastion serves is a path the router sends to the package families (Q-BAS-121, security finding P1).
-func TestR_BAS_003_R_BAS_018_APathIsClassifiedAsTheMainInstallationsRouterWillRouteIt(t *testing.T) {
-	mux := http.NewServeMux()
-	routed := func(name string) http.HandlerFunc {
-		return func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(name)) }
+// TestR_BAS_003_TheEngineForwardsWhatTheSharedCasesSay: the recorded cases of what a forward is refused for (R-BAS-009,
+// internal/bastion/forwardable) through the request flow. A refused path answers 404 and a refused method 403 read_only without a request
+// to the main installation; every other case is forwarded with the path as received, and a credential no Bastion forwards is left out.
+func TestR_BAS_003_TheEngineForwardsWhatTheSharedCasesSay(t *testing.T) {
+	s := newSiteHarness(t, options{})
+	s.main.doFn = func(mainclient.Forward) (*mainclient.Response, error) {
+		return resp(http.StatusNotFound, marking(iface.ClassPass, "", "", tokenSubject("full", nil)), nil, ""), nil
 	}
-	// The shape of the main installation's routes that matter: the management API under /api/v1/, the package
-	// families under /api/<format>/<project>/<key>/ and
-	// /files/<project>/<key>/.
-	mux.HandleFunc("/api/v1/{rest...}", routed("management"))
-	for _, format := range []string{"npm", "nuget", "mk", "np%m", "np"} {
-		mux.HandleFunc("/api/"+format+"/{project}/{key}/{rest...}", routed("package"))
+	s.main.checkFn = func(req iface.CheckRequest) (iface.CheckAnswer, error) {
+		return iface.CheckAnswer{Subject: tokenSubject("full", nil), Repositories: map[string]iface.RepositoryRead{req.Repositories[0]: {Read: iface.ReadFull}}}, nil
 	}
-	mux.HandleFunc("/files/{project}/{key}/{rest...}", routed("package"))
-	mux.HandleFunc("/", routed("other"))
-
-	rows := []struct {
-		path   string
-		served bool
-	}{
-		{"/api/npm/web/npm-all/lodash", true},
-		{"/api/npm/web/npm-all/%40acme%2Fsdk", true},
-		{"/api/nuget/web/nuget-all/v3/index.json", true},
-		{"/api/npm/other/npm-all/lodash", true}, // the same key in a second project is another repository
-		{"/files/web/raw-all/a/b.txt", true},
-		{"/files/web/raw-all/a%20b.txt", true},
-		{"/api/npm/web/npm-all/", true},
-		{"/api/npm/npm-all/l", false}, // three segments after /api/npm: a protocol path needs the project and the key
-		{"/api/npm/web", false},
-		{"/api/npm/web/", false},
-		{"/api/npm/web/npm-all~cache/lodash", false},
-		{"/files/raw-all/a/b.txt", false},
-		{"/files/web", false},
-		{"/api/v1/users", false},
-		{"/api/v1/web/users", false},
-		{"/api/%761/web/users", false},
-		{"/api/%76%31/web/users", false},
-		{"/api/%761/bastion/handshake", false},
-		{"/api/v%31/bastion/feed", false},
-		{"/api/np%6d/web/npm-all/lodash", false},
-		{"/api/npm/we%62/npm-all/lodash", false},
-		{"/api/npm/web/npm%2Dall/lodash", false},
-		{"/api/npm/web/%6Epm-all/lodash", false},
-		{"/%61pi/npm/web/npm-all/lodash", false},
-		{"/%66iles/web/raw-all/a", false},
-		{"/files/we%62/raw-all/a", false},
-		{"/files/web/raw%2Dall/a", false},
-		{"/api/./v1/users", false},
-		{"/api/../api/v1/users", false},
-		{"/api/npm/web/npm-all/../../v1/users", false},
-		{"/api//v1/users", false},
-		{"/api/%2e/v1/users", false},
-		{"/api/%2e%2e/v1/users", false},
-		{"/api/v1", false},
-		{"/files/web/raw-all/%2e%2e/%2e%2e/x", true}, // the router does not clean an encoded dot segment
-	}
-	for _, row := range rows {
-		t.Run(row.path, func(t *testing.T) {
-			_, _, ok := classifyPath(row.path)
-			if ok != row.served {
-				t.Fatalf("classifyPath(%q) = %v, want %v", row.path, ok, row.served)
+	_, cases := maintest.ForwardCases(t, "../forwardable/testdata/refused.txt")
+	bound := "-"
+	for _, c := range cases {
+		if c.Bound != bound {
+			if bound = c.Bound; bound == "-" {
+				s.bind("", "")
+			} else {
+				s.bind(maintest.BoundRepository, bound)
 			}
-			if !ok {
-				return
+		}
+		hdr := []string{"Authorization", bearer(s.full)}
+		for name, vs := range c.Header() {
+			if name != "Authorization" {
+				hdr = append(hdr, name, strings.Join(vs, "; "))
 			}
-			req := httptest.NewRequest(http.MethodGet, row.path, nil)
-			rec := httptest.NewRecorder()
-			mux.ServeHTTP(rec, req)
-			if rec.Code != http.StatusOK || rec.Body.String() != "package" {
-				t.Fatalf("the Bastion serves %q, the router answers %d %q", row.path, rec.Code, rec.Body.String())
+		}
+		var body io.Reader
+		if c.Method == http.MethodPost {
+			body = strings.NewReader("{}")
+		}
+		before := len(s.main.requests())
+		w := s.do(c.Method, c.Path, body, hdr...)
+		s.e.wg.Wait()
+		sent := s.main.requests()[before:]
+		switch want := forwardable.Reason(c.Verdict); {
+		case strings.HasPrefix(c.Path, iface.LinkPrefix):
+			// The link of the case is none: the flow answers it by its form (link_test.go).
+			if len(sent) != 0 {
+				t.Errorf("%s: %d requests", c.Name(), len(sent))
 			}
-		})
+		case strings.Contains(c.Path, ";build.number"):
+			// The Bastion cuts matrix parameters from the address before it classifies it (Q-MVN-51).
+			if len(sent) == 0 || strings.Contains(sent[0].Target, ";") {
+				t.Errorf("%s: %d, forwarded %+v", c.Name(), w.Code, sent)
+			}
+		case want == forwardable.ReasonPath, want == forwardable.ReasonMethod:
+			status := map[forwardable.Reason]int{forwardable.ReasonPath: http.StatusNotFound, forwardable.ReasonMethod: http.StatusForbidden}[want]
+			if w.Code != status || len(sent) != 0 {
+				t.Errorf("%s: %d and %d requests, want %d and none", c.Name(), w.Code, len(sent), status)
+			}
+		default:
+			if len(sent) == 0 || sent[0].Target != c.Path {
+				t.Errorf("%s: %d, forwarded %+v", c.Name(), w.Code, sent)
+				continue
+			}
+			if h := sent[0].Header; forwardable.HoldsCredential(h) {
+				t.Errorf("%s: the forward carries %v", c.Name(), h)
+			}
+		}
 	}
 }
 
@@ -96,5 +89,37 @@ func TestR_BAS_003_AnEncodedSpellingOfTheManagementAPIIsNeverForwarded(t *testin
 	}
 	if n := s.main.count(); n != 0 {
 		t.Fatalf("the main installation saw %d requests", n)
+	}
+}
+
+// TestR_BAS_003_TheDirectoryOfAFlatRepositoryAtItsRootIsServed: an APT source of a flat repository at the repository's root names the
+// directory "./", which stands in the path of every request; the main installation serves it (formats/debian.md R-DEB-003), and so does
+// the Bastion: the forward carries the path as received, and the second request is answered from the cache. The real client against
+// the in-process main installation, a few bytes.
+func TestR_BAS_003_TheDirectoryOfAFlatRepositoryAtItsRootIsServed(t *testing.T) {
+	const path, doc = "/api/deb/web/apt/./InRelease", "Suite: stable\n"
+	m := maintest.New(t)
+	m.SetAnonymous(true)
+	m.SetForward(func(w http.ResponseWriter, _ *http.Request) {
+		m.Mark(w, marking(iface.ClassShared, iface.ReadFull, "web/apt", iface.Subject{Kind: iface.SubjectAnonymous}))
+		w.Header().Set("Etag", `"r1"`)
+		w.Header().Set("Content-Type", "text/plain")
+		_, _ = w.Write([]byte(doc))
+	})
+	cfg := testConfig(t, func(c *configT) { c.Bastion.Replicas = 1 })
+	e, _, _ := newWireEngine(t, m, cfg, &testClock{t: time.Now().UTC().Truncate(time.Second)})
+	for i := range 2 {
+		r := httptest.NewRequest(http.MethodGet, "https://packages.example.com/", nil)
+		r.URL.Path, r.URL.RawPath, r.RequestURI = path, path, path
+		r.RemoteAddr = "203.0.113.7:4711"
+		w := httptest.NewRecorder()
+		e.ServeHTTP(w, r)
+		e.wg.Wait()
+		if w.Code != http.StatusOK || w.Body.String() != doc {
+			t.Fatalf("request %d: %d %s, %d forwards", i+1, w.Code, w.Body, len(m.Forwards()))
+		}
+	}
+	if fw := m.Forwards(); len(fw) != 1 || fw[0].Path != path {
+		t.Fatalf("the main installation received %+v, want one forward of %s", fw, path)
 	}
 }

@@ -11,6 +11,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/bastion/answers"
 	"github.com/guided-traffic/quader/internal/bastion/cache"
+	"github.com/guided-traffic/quader/internal/bastion/forwardable"
 	"github.com/guided-traffic/quader/internal/bastion/guard"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastion/mainclient"
@@ -235,7 +236,7 @@ func (e *engine) process(q *rq, resp *mainclient.Response, sent time.Time, bl *b
 		// The waiters of firstRead decide again with the answers this marking taught, not after the serve (Q-BAS-123).
 		q.endFirst()
 	}
-	if q.fam == familyLink && m.Class == iface.ClassPass && resp.Status == http.StatusNotFound && bl != nil && bl.ent != nil {
+	if q.fam == forwardable.FamilyLink && m.Class == iface.ClassPass && resp.Status == http.StatusNotFound && bl != nil && bl.ent != nil {
 		// The link opens nothing any more: its entry, which only its own URL answer reached, goes (R-BAS-139).
 		e.dropEntry(q.ctx(), q.cacheKey)
 	}
@@ -321,7 +322,7 @@ func (e *engine) recordSubject(q *rq, resp *mainclient.Response, sent time.Time)
 func (e *engine) recordAnswers(q *rq, resp *mainclient.Response, sent time.Time) {
 	m, ctx := resp.Marking, q.ctx()
 	sub := m.Subject
-	if q.fam == familyLink {
+	if q.fam == forwardable.FamilyLink {
 		e.recordLink(q, resp, sent)
 		return
 	}
@@ -402,7 +403,7 @@ func (e *engine) passThrough(q *rq, resp *mainclient.Response, pre []byte, class
 		e.passXorb(q, resp, pre)
 		return
 	}
-	if (class == metrics.ClassArtifact || q.fam == familyFiles || q.xorb != nil) &&
+	if (class == metrics.ClassArtifact || q.fam == forwardable.FamilyFiles || q.xorb != nil) &&
 		(resp.Status == http.StatusOK || resp.Status == http.StatusPartialContent) && !e.admitTransfer(q, false) {
 		return
 	}

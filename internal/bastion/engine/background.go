@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/guided-traffic/quader/internal/bastion/answers"
+	"github.com/guided-traffic/quader/internal/bastion/forwardable"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 )
 
@@ -30,7 +31,7 @@ func (e *engine) refreshShape(q *rq, shape *answerVal) {
 // every anonymous caller shares, and a none answers their challenge at the Bastion from then on (Q-BAS-560).
 func (e *engine) learnShape(q *rq, status int, m iface.Marking) {
 	accepted := m.Subject.Kind == iface.SubjectToken || m.Subject.Kind == iface.SubjectAnonymous || anonymousRefusal(q, status)
-	if q.repo == "" || q.fam == familyLink || status == http.StatusTooManyRequests || status >= http.StatusInternalServerError ||
+	if q.repo == "" || q.fam == forwardable.FamilyLink || status == http.StatusTooManyRequests || status >= http.StatusInternalServerError ||
 		!accepted || (m.Read.Valid() && m.Repository == q.repo && !q.otherCaller) {
 		return
 	}

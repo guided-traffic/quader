@@ -296,7 +296,8 @@ Priority: **MVP** · Covers: DIST-024
   path on a bound host, [Q-BAS-563](#q-bas-563--a-bastion-serves-a-bound-host-of-every-format-and-reads-a-signed-token-request-and-a-download-grant-as-credentials-it-passes-on)). The main
   installation's router decodes every segment before it compares it, so `/api/%761/users` is `/api/v1/users` there: a path
   whose family, format, project or key segment contains a percent-encoding, and a path with a `.` or `..` segment, answer `404`
-  from the Bastion as well ([Q-BAS-121](#q-bas-121--a-path-is-classified-as-the-main-installations-router-will-read-it-and-a-token-refusal-on-a-forward-is-no-statement-about-the-bastions-token)).
+  from the Bastion as well. One `./` directly after the repository's key below `/api/<format>/` is served: an APT source of a flat
+  repository at its root names the directory so ([formats/debian.md](formats/debian.md) R-DEB-003) ([Q-BAS-121](#q-bas-121--a-path-is-classified-as-the-main-installations-router-will-read-it-and-a-token-refusal-on-a-forward-is-no-statement-about-the-bastions-token)).
 - *Revised on 2026-11-26 (W-35, R-BAS-101 to R-BAS-103):* while its registration's switch `gui` is on, a Bastion also serves its read-only
   web interface below `/ui/`, `/` as a redirect to it, and `/robots.txt` and `/sitemap.xml` at the host root, from the catalogue it mirrors
   and never by a request to the main installation (W-35's packages P9 and P10). *Built by P9 on 2026-11-26:* `/`, `/ui` and everything
@@ -656,7 +657,8 @@ The Bastion interface has a version of its own, separate from the release number
 [Q-BAS-20](#q-bas-20--the-bastion-interface-has-a-version-of-its-own-equal-on-both-sides)).
 
 - The version is a positive integer, `iface.InterfaceVersion` in `internal/bastion/iface`, starting at 1. It is raised by every change of the
-  interface: a route, a request or response field, a header, a marking value, a feed entry kind, or the meaning of any of them
+  interface: a route, a request or response field, a header, a marking value, a feed entry kind, or the meaning of any of them, or
+  what `internal/bastion/forwardable` refuses
   ([Q-BAS-26](#q-bas-26--every-change-of-the-interface-raises-its-version)). Nothing is added "within" a version: equality is the
   rule, so neither side has to read a field it does not know.
 - Main installation and Bastion talk only when both speak the same version. Every request of the Bastion carries
@@ -726,8 +728,9 @@ The Bastion interface has a version of its own, separate from the release number
   built on 2026-12-27 by GAP-5); 37, the format table's `pairedDocuments` and its seventh error shape `erlang-term` (R-BAS-023, R-BAS-095,
   [Q-BAS-45060](#q-bas-45060--a-bastion-keeps-a-document-and-its-signature-as-one-pair), [formats/hex.md](formats/hex.md) Q-HEX-8120, built on 2026-12-28 by GAP-57); 38, what the
   status says of the shared state, the replica's configuration, its share of the throughput and its goodbye (R-BAS-137,
-  [Q-BAS-78250](#q-bas-78250--the-replicas-that-share-their-state-count-its-blocks-and-refused-callers-in-two-sorted-sets), built on 2026-12-30). The version is
-  `iface.InterfaceVersion`; the comment beside it names the same list.
+  [Q-BAS-78250](#q-bas-78250--the-replicas-that-share-their-state-count-its-blocks-and-refused-callers-in-two-sorted-sets), built on 2026-12-30); 39, one
+  leading `./` below `/api/<format>/` is a forward's path, and what a forward is refused for is recorded with the version (R-BAS-003,
+  built on 2026-12-30). The version is `iface.InterfaceVersion`; the comment beside it names the same list.
 
 Acceptance criteria:
 
@@ -737,6 +740,8 @@ Acceptance criteria:
   `503` afterwards.
 - Adding a field to the check answer without raising the version fails `TestR_BAS_009_TheInterfaceChangesOnlyWithItsVersion`,
   and `-update-interface` refuses to regenerate.
+- Changing what the classification refuses without raising the version fails
+  `TestR_BAS_009_WhatIsRefusedChangesOnlyWithTheInterfaceVersion`, and `-update-forwardable` refuses to regenerate.
 
 ### R-BAS-010 · Handshake
 Priority: **MVP** · Covers: RMT-040
@@ -1408,7 +1413,7 @@ Q-BAS-17). Each request passes these steps in order; the first that answers ends
    table says `matrixParameters` (R-BAS-057; Maven, [formats/maven.md](formats/maven.md) Q-MVN-51) are cut as the main installation's
    dispatcher cuts them (`qname.CutAddressMatrix`): the request is the address without them, its cache key and its forward included,
    so a read is served as that address and a write is refused as every write (step 5); another format's key with `;` is no key. A family, format, project or key segment that is percent-encoded
-   and a `.` or `..` segment are not classified: the path answers `404 not_found` (Q-BAS-121). *Revised on 2026-11-27 (H-2448,
+   and a `.` or `..` segment, but one leading `./` below `/api/<format>/`, are not classified: the path answers `404 not_found` (Q-BAS-121). *Revised on 2026-11-27 (H-2448,
    [Q-BAS-525](#q-bas-525--every-request-past-the-host-and-the-block-list-takes-one-token-of-its-addresss-request-limit)):* the step reads
    the path, its credential and the form of `POST /v2/_token` (R-BAS-051), because they choose the class of the limit, and answers
    what it refuses (`404`, a form above 16 KiB `413`) only after the request limit of step 4 has counted the request.
@@ -3944,7 +3949,7 @@ the open gaps H-1242, H-1244 to H-1246 and H-1296 of [What this does not cover](
 
 | Fact | Read in |
 |---|---|
-| The Bastion classifies a path with `qname.ParseAddress`, which reads `/api/<format>/…` with any format segment and `/files/…`, and nothing below `/v2/` | `classifyPath` in [request.go](../../internal/bastion/engine/request.go) (lines 264 to 292), [address.go](../../internal/qname/address.go) (lines 86 to 119); `ParseRegistryAddress` exists beside it and is not called by the Bastion (lines 23 to 41) |
+| The Bastion classifies a path with `qname.ParseAddress`, which reads `/api/<format>/…` with any format segment and `/files/…`, and nothing below `/v2/` | `classifyAddress` in [forwardable.go](../../internal/bastion/forwardable/forwardable.go), [address.go](../../internal/qname/address.go) (lines 86 to 119); `ParseRegistryAddress` exists beside it and is not called by the Bastion (lines 23 to 41) |
 | The main installation's backstop forwards `/files/…` and `/api/<format>/…` with any format but `v1`, and answers `404 not_found` to every other forward, `/v2/…` included | `forwardablePath` in [recognize.go](../../internal/bastionmain/recognize.go) (lines 199 to 211) |
 | So Debian, Ansible Galaxy and the ClamAV definitions reach the main installation through a Bastion today and are marked by kind like npm; nothing in `internal/bastion` or `internal/bastionmain` refuses `/api/deb/…`. Not verified by a run: whether an `apt update` succeeds through a Bastion today | the two rows above; no run |
 | The feed maps no withdrawal of OCI, Debian or Ansible Galaxy: `oci.manifest.deleted`, the four `deb.*` events and the two `ansible.*` events are in `noFeedEntry`, with Q-OCI-23, Q-DEB-26 and Q-ANS-25 as reasons, so a withdrawn Debian package stays servable from a Bastion's cache for up to `artifact_revalidate_after` today | `noFeedEntry` in [feed.go](../../internal/bastionmain/feed.go) (lines 74 to 97) |
@@ -4503,7 +4508,7 @@ sequenceDiagram
   (`RecognizeOptions.BoundPath` of [recognize.go](../../internal/bastionmain/recognize.go)), and the token service verifies R-AUTH-050's
   signature over the realm's host, the Bastion's for a forward ([stage.go](../../internal/auth/stage.go)). The Bastion validates the
   binding at the handshake (`ValidateBinding` of [wire.go](../../internal/bastion/iface/wire.go)), classifies the bound format's
-  prefixes (`classifyBound` and `classifyRegistry` of [family.go](../../internal/bastion/engine/family.go)) and reads the signed token
+  prefixes (`classifyBound` and `classifyRegistry` of [forwardable.go](../../internal/bastion/forwardable/forwardable.go)) and reads the signed token
   request and the download grant (`signedRequest`, `grantCredential` and `grantTarget` of
   [credential.go](../../internal/bastion/engine/credential.go)). *Found while building:* before, a read with a grant and no
   `Authorization` was the anonymous caller's: refused while `anonymousReads` was false, and while it was true the main installation's
@@ -12360,7 +12365,10 @@ refusal of the Bastion's own token: the replica turned unreachable, once per pol
 installation refuses a forward outside the mirrored families in parallel (its side of the same finding). The development agent would revisit the first choice if a format needs an encoded
 segment in the first three positions of its paths, and the second if the interface gains a header that marks the answers to its own calls.
 
-**Applied in the spec:** R-BAS-003, R-BAS-006, R-BAS-018, R-BAS-027; code: `engine.classifyPath`, `mainclient.classify`, `link.Guard`;
+*Revised on 2026-12-30:* one leading `./` of the rest below `/api/<format>/` is served (R-BAS-003): the main installation drops it
+([formats/debian.md](formats/debian.md) R-DEB-003).
+
+**Applied in the spec:** R-BAS-003, R-BAS-006, R-BAS-018, R-BAS-027; code: `forwardable.Path`, `mainclient.classify`, `link.Guard`;
 `TestR_BAS_003_R_BAS_018_APathIsClassifiedAsTheMainInstallationsRouterWillRouteIt`, `TestR_BAS_003_AnEncodedSpellingOfTheManagementAPIIsNeverForwarded`,
 `TestR_BAS_003_R_BAS_006_AnEncodedSpellingOfTheInterfaceRoutesCannotTurnTheReplicaUnreachable`, `TestR_BAS_006_R_BAS_021_ATokenRefusalAnswerToAForwardIsNoRefusalOfTheBastionsToken`,
 `TestR_BAS_006_R_BAS_021_ARefusalOfTheTokenOnAForwardDoesNotMakeTheReplicaUnreachable`.
@@ -13552,7 +13560,7 @@ only for a binding to a repository that does not exist or is not of the format, 
 | (c) No bound host at the Bastion | Defer | Nothing to classify | Against Q-BAS-178 |
 
 **Choice:** (a); the criterion of R-BAS-057 is corrected. **Applied in the spec:** R-BAS-057; code: `classifyRegistry` in
-[family.go](../../internal/bastion/engine/family.go).
+[forwardable.go](../../internal/bastion/forwardable/forwardable.go).
 
 ### Q-BAS-196 · The Bastion's own registry challenge names no scope
 
@@ -19029,7 +19037,7 @@ and the parts it then reads carry no `Authorization`.
 **Applied in the spec:** R-BAS-003, R-BAS-050, R-BAS-051, R-BAS-057, H-1248 (closed on 2026-12-15 by Q-BAS-579 and Q-BAS-580); [identity-and-authentication.md](identity-and-authentication.md)
 R-AUTH-050; [endpoints.md](endpoints.md) R-EP-022; [formats/ollama.md](formats/ollama.md) R-OLL-001. Code: `ValidateBinding` of
 [wire.go](../../internal/bastion/iface/wire.go), [signedrequest.go](../../internal/bastion/iface/signedrequest.go),
-[downloadgrant.go](../../internal/bastion/iface/downloadgrant.go), `classifyBound` of [family.go](../../internal/bastion/engine/family.go),
+[downloadgrant.go](../../internal/bastion/iface/downloadgrant.go), `classifyBound` of [forwardable.go](../../internal/bastion/forwardable/forwardable.go),
 `signedRequest` and `grantCredential` of [credential.go](../../internal/bastion/engine/credential.go), `bastionBoundRepository` of
 [wire_bastion.go](../../internal/app/wire_bastion.go), `signedURL` of [stage.go](../../internal/auth/stage.go). Interface version 26.
 

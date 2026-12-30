@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/registrytoken"
+	"github.com/guided-traffic/quader/internal/bastion/forwardable"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastion/mainclient"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -233,8 +234,9 @@ func TestR_HF_034_ABastionSynthesizesAXorbFromTheFileItKeeps(t *testing.T) {
 func TestR_BAS_021_AXorbIsKeptAsTheFileWhateverNamesIt(t *testing.T) {
 	sum := strings.Repeat("c", 64)
 	target := func(method, path string) (string, bool) {
-		q := &rq{r: httptest.NewRequest(method, "https://packages.example.com"+path, nil), fam: familyAPI}
-		q.format, q.repo, _ = classifyPath(q.r.URL.EscapedPath())
+		q := &rq{r: httptest.NewRequest(method, "https://packages.example.com"+path, nil), fam: forwardable.FamilyAPI}
+		c, _ := forwardable.Path(q.r.URL.EscapedPath(), true, formatTable(), forwardable.Binding{})
+		q.format, q.repo = c.Format, c.Repo
 		q.target = q.r.URL.EscapedPath()
 		if g, present, ok := grantCredential(q.r, false); present {
 			q.cred, q.credOK, q.hasAuth = g, ok, true

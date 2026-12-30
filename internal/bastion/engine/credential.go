@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/bastion/forwardable"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastion/mainclient"
 )
@@ -137,13 +138,13 @@ func authorization(h http.Header) (token, method string, present bool) {
 // /api/cargo/… and /api/rubygems/… only, the formats whose routes read it at the main installation (R-CARGO-009, R-GEMS-008,
 // ADR-740): checked like any token, keyed apart from the same token under another scheme and forwarded unchanged; on every other path
 // it is refused without a request, as the main installation refuses it without a lookup.
-func parseCredential(h http.Header, fam family, format string) (c credential, ok bool) {
+func parseCredential(h http.Header, fam forwardable.Family, format string) (c credential, ok bool) {
 	token, method, present := authorization(h)
 	if !present {
 		return credential{anonymous: true, key: anonymousKey}, true
 	}
 	if method == "bare" {
-		if fam != familyAPI || !slices.Contains(bareTokenFormats(), format) {
+		if fam != forwardable.FamilyAPI || !slices.Contains(bareTokenFormats(), format) {
 			return credential{method: method}, false
 		}
 		c, ok := parseToken(token, "bare_token")
@@ -152,13 +153,13 @@ func parseCredential(h http.Header, fam family, format string) (c credential, ok
 		}
 		return c, ok
 	}
-	if fam == familyAPI && format == hubSpellingFormat && method != "token" && strings.HasPrefix(token, mainclient.HubSpellingPrefix) {
+	if fam == forwardable.FamilyAPI && format == hubSpellingFormat && method != "token" && strings.HasPrefix(token, mainclient.HubSpellingPrefix) {
 		if raw, ok := mainclient.FromHubSpelling(token); ok {
 			token = raw
 		}
 	}
 	if method == "token" {
-		if fam != familyAPI {
+		if fam != forwardable.FamilyAPI {
 			return credential{method: method}, false
 		}
 		c, ok := parseToken(token, method)
@@ -167,7 +168,7 @@ func parseCredential(h http.Header, fam family, format string) (c credential, ok
 		}
 		return c, ok
 	}
-	if fam == familyRegistry && method == "bearer" && strings.HasPrefix(token, iface.RegistryTokenPrefix) {
+	if fam == forwardable.FamilyRegistry && method == "bearer" && strings.HasPrefix(token, iface.RegistryTokenPrefix) {
 		switch {
 		case !iface.RegistryTokenWellFormed(token):
 			return credential{method: method, registry: true}, false
@@ -200,7 +201,7 @@ func parsePassword(token, method string) (credential, bool) {
 // value is forwarded unchanged. ok is false for every other request, whose credential parseCredential has read.
 func signedRequest(h http.Header, core, method string) (credential, bool) {
 	v := strings.TrimSpace(h.Get("Authorization"))
-	if core != coreToken || method != http.MethodGet || !iface.SignedTokenRequestWellFormed(v) {
+	if core != forwardable.CoreToken || method != http.MethodGet || !iface.SignedTokenRequestWellFormed(v) {
 		return credential{}, false
 	}
 	return credential{token: v, key: credentialKey("Signed " + v), method: "signed", signed: true}, true
@@ -257,7 +258,7 @@ func parseToken(token, method string) (credential, bool) {
 // (R-OCI-004, R-BAS-051); on the token service and every other family Basic for the package clients, Bearer for a
 // browser, which Fetch Metadata headers reveal (the choice of internal/auth, Q-AUTH-173).
 func (e *engine) challenge(q *rq, rejected bool) string {
-	if q.fam == familyRegistry && q.core != coreToken {
+	if q.fam == forwardable.FamilyRegistry && q.core != forwardable.CoreToken {
 		return e.registryChallenge(registryScope(q.r.URL.EscapedPath()), rejected)
 	}
 	if q.r.Header.Get("Sec-Fetch-Mode") != "" || q.r.Header.Get("Sec-Fetch-Dest") != "" {

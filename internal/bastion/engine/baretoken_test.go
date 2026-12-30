@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/auth/token"
+	"github.com/guided-traffic/quader/internal/bastion/forwardable"
 	"github.com/guided-traffic/quader/internal/formats"
 )
 
@@ -33,14 +34,14 @@ func TestR_BAS_019_ABareTokenIsReadOnThePathsOfTheFormatsThatDeclareIt(t *testin
 	header := func(v string) http.Header { return http.Header{"Authorization": {v}} }
 	var c credential
 	for _, format := range bareTokenFormats() {
-		got, ok := parseCredential(header(raw), familyAPI, format)
+		got, ok := parseCredential(header(raw), forwardable.FamilyAPI, format)
 		if !ok || got.token != raw || got.key != credentialKey("Bare "+raw) || got.hint != raw[:hintLength] || got.method != "bare_token" {
 			t.Fatalf("a bare token on the path of %s: %+v %v", format, got, ok)
 		}
 		c = got
 	}
 	for _, v := range []string{"Bearer " + raw, "Token " + raw} {
-		if o, ok := parseCredential(header(v), familyAPI, "cargo"); !ok || o.key == c.key {
+		if o, ok := parseCredential(header(v), forwardable.FamilyAPI, "cargo"); !ok || o.key == c.key {
 			t.Fatalf("%s: %+v %v, shares the bare token's answers", v[:6], o, ok)
 		}
 	}
@@ -48,16 +49,16 @@ func TestR_BAS_019_ABareTokenIsReadOnThePathsOfTheFormatsThatDeclareIt(t *testin
 	for _, tc := range []struct {
 		name   string
 		v      string
-		fam    family
+		fam    forwardable.Family
 		format string
 	}{
-		{"another format's path", raw, familyAPI, "npm"},
-		{"a Galaxy path", raw, familyAPI, "ansible"},
-		{"the files family", raw, familyFiles, ""},
-		{"the registry root", raw, familyRegistry, ""},
-		{"a wrong checksum", bad, familyAPI, "rubygems"},
-		{"no Quader token", "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ4In0.c2ln", familyAPI, "cargo"},
-		{"a Bastion token", newToken(t, token.TypeBST), familyAPI, "rubygems"},
+		{"another format's path", raw, forwardable.FamilyAPI, "npm"},
+		{"a Galaxy path", raw, forwardable.FamilyAPI, "ansible"},
+		{"the files family", raw, forwardable.FamilyFiles, ""},
+		{"the registry root", raw, forwardable.FamilyRegistry, ""},
+		{"a wrong checksum", bad, forwardable.FamilyAPI, "rubygems"},
+		{"no Quader token", "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ4In0.c2ln", forwardable.FamilyAPI, "cargo"},
+		{"a Bastion token", newToken(t, token.TypeBST), forwardable.FamilyAPI, "rubygems"},
 	} {
 		if got, ok := parseCredential(header(tc.v), tc.fam, tc.format); ok {
 			t.Errorf("%s: %+v read as a credential", tc.name, got)

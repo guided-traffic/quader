@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/bastion/cache"
+	"github.com/guided-traffic/quader/internal/bastion/forwardable"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastion/mainclient"
 	"github.com/guided-traffic/quader/internal/bastion/metrics"
@@ -50,7 +51,7 @@ type xorbView struct {
 // xetRest is the part of a request's path below its repository's address when it is a Xet read of a Hugging Face repository,
 // "api/xet/read/…"; ok is false for every other path.
 func xetRest(q *rq) (rest string, ok bool) {
-	if q.fam != familyAPI || q.format != xetFormat || q.repo == "" {
+	if q.fam != forwardable.FamilyAPI || q.format != xetFormat || q.repo == "" {
 		return "", false
 	}
 	rest, ok = strings.CutPrefix(q.r.URL.EscapedPath(), "/api/"+xetFormat+"/"+q.repo+"/")

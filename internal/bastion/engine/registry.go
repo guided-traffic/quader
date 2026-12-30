@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/bastion/catalogue"
+	"github.com/guided-traffic/quader/internal/bastion/forwardable"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastion/link"
 	"github.com/guided-traffic/quader/internal/bastion/mainclient"
@@ -30,7 +31,7 @@ const maxTokenForm = 16 << 10
 // (Q-BAS-525). The Bastion keeps nothing of the form beyond the request and logs none of it. Every other request passes
 // unchanged.
 func (e *engine) readTokenForm(q *rq) {
-	if q.refusal != nil || q.core != coreToken || q.r.Method != http.MethodPost {
+	if q.refusal != nil || q.core != forwardable.CoreToken || q.r.Method != http.MethodPost {
 		return
 	}
 	limit := min(int64(maxTokenForm), int64(e.cfg.Main.MaxForwardedBody))
@@ -99,7 +100,7 @@ type tokenAnswer struct {
 // POST whose form holds no password and that carries no Authorization header. An anonymous registry token presented with it is
 // no credential (Q-BAS-168). Neither scope nor service is read: the token grants nothing.
 func anonymousTokenRequest(q *rq) bool {
-	return q.core == coreToken && !q.hasAuth && (q.r.Method == http.MethodGet || q.r.Method == http.MethodPost)
+	return q.core == forwardable.CoreToken && !q.hasAuth && (q.r.Method == http.MethodGet || q.r.Method == http.MethodPost)
 }
 
 // answerAnonymousToken answers an anonymous token request itself, without a request to the main installation (R-BAS-094,

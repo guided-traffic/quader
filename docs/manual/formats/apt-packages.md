@@ -65,7 +65,7 @@ A version's page names its maintainer scripts under the links. **Details** says 
 
 ## Remote or virtual: who signs, what is listed
 
-APT checks every index's signature, so the class decides whom the client trusts.
+APT checks every index's signature, so the class decides whom clients trust.
 
 | | Remote | Virtual |
 |---|---|---|
@@ -77,7 +77,7 @@ APT checks every index's signature, so the class decides whom the client trusts.
 
 Rules decide a file by its package, whatever its name; where only allowed packages pass, one of unknown package is refused.
 
-A reader who may not fill a remote member (`remote.cacheFillAction: deploy`, or an endpoint without cache fill) gets an index of what it has cached, signed with the same key. Reading a virtual index needs read on every member (`403 deb_members_unreadable`); a new upload reaches it within [`deb.virtual_index_interval`](../reference/configuration.md#deb). Point clients at a remote to mirror an archive without a key exchange; at a virtual repository when builds must keep what the upstream removed or the remote has delivery rules ([Curating a remote repository](../security/remote-curation.md)). Through a Bastion the snippets name its address.
+A reader who may not fill a remote member (`remote.cacheFillAction: deploy`, or an endpoint without cache fill) gets an index of what it has cached, signed with the same key. A virtual index needs read on every member (`403 deb_members_unreadable`); a new upload reaches it within [`deb.virtual_index_interval`](../reference/configuration.md#deb). Point clients at a remote to mirror an archive without a key exchange; at a virtual repository when builds must keep what upstream removed or the remote has delivery rules ([Curating a remote repository](../security/remote-curation.md)). Through a Bastion snippets name its address, and `./` sources work.
 
 A virtual repository's guide says how the system's own sources (`debian.sources`, `ubuntu.sources`) read through it. It needs a remote member per archive they name, such as the presets **Debian** and **Debian security updates**; `URIs` becomes its address, `Signed-By` its key.
 

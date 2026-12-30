@@ -1,4 +1,4 @@
-interface version 38
+interface version 39
 const APIPrefix = "/api/"
 const APIv1Prefix = "/api/v1/"
 const BearerScheme = "Bearer"

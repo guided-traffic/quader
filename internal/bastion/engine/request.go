@@ -14,6 +14,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/guided-traffic/quader/internal/bastion/budget"
+	"github.com/guided-traffic/quader/internal/bastion/forwardable"
 	"github.com/guided-traffic/quader/internal/bastion/guard"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastion/metrics"
@@ -60,7 +61,7 @@ type rq struct {
 	refusalReason string
 
 	format, repo string
-	fam          family
+	fam          forwardable.Family
 	core         string
 	facts        iface.HandshakeFormat
 	classified   bool
@@ -190,13 +191,13 @@ func (e *engine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !e.stepLimits(q) || !e.stepRefusal(q) || !e.stepDisabled(q) {
 		return
 	}
-	if q.fam == familyLink {
+	if q.fam == forwardable.FamilyLink {
 		e.serveLink(q)
 		return
 	}
 	switch r.Method {
 	case http.MethodGet, http.MethodHead:
-		if q.core == coreVersion && !q.hasAuth {
+		if q.core == forwardable.CoreVersion && !q.hasAuth {
 			e.versionChallenge(q)
 			return
 		}
@@ -228,9 +229,9 @@ func (e *engine) core(q *rq) {
 	switch {
 	case anonymousTokenRequest(q):
 		e.answerAnonymousToken(q)
-	case q.core == coreCatalog && q.cred.anonymous:
+	case q.core == forwardable.CoreCatalog && q.cred.anonymous:
 		e.answerAnonymousCatalog(q)
-	case q.core == coreToken && !q.hasAuth:
+	case q.core == forwardable.CoreToken && !q.hasAuth:
 		e.refuse(q, errs.E(errs.MethodNotAllowed, errs.CodeMethodNotAllowed, "The token service answers GET and POST.", errs.WithAllow(http.MethodGet, http.MethodPost)), metrics.RefusedNotServed)
 	default:
 		e.passCore(q)
@@ -413,10 +414,10 @@ func (e *engine) readPath(q *rq) {
 	e.cutMatrix(q)
 	c, ok := e.classifyRq(q)
 	if !ok {
-		q.fam = c.fam
+		q.fam = c.Family
 		q.refusal, q.refusalReason = errs.E(errs.NotFound, errs.CodeNotFound, "Nothing is served at this address."), metrics.RefusedNotServed
 	}
-	if q.fam == familyLink {
+	if q.fam == forwardable.FamilyLink {
 		// The link in the path is the request's one credential (R-BAS-139): Authorization is not read, every answer carries the
 		// route's headers, and the cache key holds the link's SHA-256, never the link.
 		q.sw.link = true
@@ -475,11 +476,11 @@ func (e *engine) stepRefusal(q *rq) bool {
 }
 
 // classifyRq classifies the request's path once and keeps the result on the request.
-func (e *engine) classifyRq(q *rq) (pathClass, bool) {
+func (e *engine) classifyRq(q *rq) (forwardable.Class, bool) {
 	c, ok := e.classify(q.r.URL.EscapedPath())
 	if ok {
 		q.classified = true
-		q.fam, q.core, q.format, q.repo, q.facts = c.fam, c.core, c.format, c.repo, c.facts
+		q.fam, q.core, q.format, q.repo, q.facts = c.Family, c.Core, c.Format, c.Repo, c.Facts
 		e.findPair(q)
 	}
 	return c, ok
@@ -492,31 +493,11 @@ func (e *engine) factsOf(q *rq) iface.HandshakeFormat {
 		return q.facts
 	}
 	c, ok := e.classify(q.r.URL.EscapedPath())
-	q.fam = c.fam
+	q.fam = c.Family
 	if !ok {
-		return iface.HandshakeFormats(nil).Lookup(c.format)
+		return iface.HandshakeFormats(nil).Lookup(c.Format)
 	}
-	return c.facts
-}
-
-// classifyPath reads the family, the format and the qualified repository name "<projectKey>/<repoKey>" from the
-// path as received, through qname.ParseAddress, whose key rules are INV-5's; the Bastion reads no other part of a
-// path (R-BAS-018). The main installation's router decodes every segment before it compares it (net/http.ServeMux),
-// so a segment that names the family, the format, the project or the key in an encoded spelling
-// (/api/%761/users is /api/v1/users there) is not one the Bastion can classify by what it received: such a path is
-// not served, and so is a path with a dot segment, which the router answers with a redirect to the cleaned path
-// (R-BAS-003, Q-BAS-121). A path with one segment after the format (/api/npm/web) is no address, and a key with the
-// cache suffix is no repository key: the cache view is not served.
-func classifyPath(p string) (format, repo string, ok bool) {
-	a, ok := qname.ParseAddress(p)
-	if !ok || a.CacheView || a.DotSegments() {
-		return "", "", false
-	}
-	format = string(a.Family)
-	if a.Family == qname.FamilyAPI {
-		format = a.Format
-	}
-	return format, a.Repo.String(), true
+	return c.Facts
 }
 
 // stepLimits is step 4, first half: the per-address request limit of the class (R-BAS-035), asked for every request that passed

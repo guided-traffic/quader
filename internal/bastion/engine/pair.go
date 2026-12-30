@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/bastion/cache"
+	"github.com/guided-traffic/quader/internal/bastion/forwardable"
 	"github.com/guided-traffic/quader/internal/bastion/mainclient"
 	"github.com/guided-traffic/quader/internal/qname"
 )
@@ -64,7 +65,7 @@ func (h half) sum() string {
 
 // findPair sets the request's pairing from its format's facts.
 func (e *engine) findPair(q *rq) {
-	if q.fam != familyAPI || len(q.facts.PairedDocuments) == 0 || q.r.URL.RawQuery != "" {
+	if q.fam != forwardable.FamilyAPI || len(q.facts.PairedDocuments) == 0 || q.r.URL.RawQuery != "" {
 		return
 	}
 	path := q.r.URL.EscapedPath()

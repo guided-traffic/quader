@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/auth/token"
+	"github.com/guided-traffic/quader/internal/bastion/forwardable"
 	"github.com/guided-traffic/quader/internal/formats"
 )
 
@@ -29,7 +30,7 @@ func TestR_BAS_019_ATokenInTheHubsSpellingIsReadOnTheRoutesThatDeclareIt(t *test
 	header := func(v string) http.Header { return http.Header{"Authorization": {v}} }
 	basicOf := func(pw string) string { return "Basic " + base64.StdEncoding.EncodeToString([]byte("hf:"+pw)) }
 	for v, key := range map[string]string{"Bearer " + hub: credentialKey(raw), basicOf(hub): credentialKey("Basic " + raw)} {
-		c, ok := parseCredential(header(v), familyAPI, hubSpellingFormat)
+		c, ok := parseCredential(header(v), forwardable.FamilyAPI, hubSpellingFormat)
 		if !ok || c.token != raw || c.key != key || c.hint != raw[:hintLength] {
 			t.Errorf("%s on the format's path: %+v %v, want the token %s", v[:6], c, ok, raw[:hintLength])
 		}
@@ -38,13 +39,13 @@ func TestR_BAS_019_ATokenInTheHubsSpellingIsReadOnTheRoutesThatDeclareIt(t *test
 	for _, tc := range []struct {
 		name   string
 		v      string
-		fam    family
+		fam    forwardable.Family
 		format string
 	}{
-		{"another format's path", "Bearer " + hub, familyAPI, "npm"},
-		{"the registry root", "Bearer " + hub, familyRegistry, ""},
-		{"a wrong checksum", "Bearer " + bad, familyAPI, hubSpellingFormat},
-		{"the scheme Token", "Token " + hub, familyAPI, hubSpellingFormat},
+		{"another format's path", "Bearer " + hub, forwardable.FamilyAPI, "npm"},
+		{"the registry root", "Bearer " + hub, forwardable.FamilyRegistry, ""},
+		{"a wrong checksum", "Bearer " + bad, forwardable.FamilyAPI, hubSpellingFormat},
+		{"the scheme Token", "Token " + hub, forwardable.FamilyAPI, hubSpellingFormat},
 	} {
 		if c, ok := parseCredential(header(tc.v), tc.fam, tc.format); ok {
 			t.Errorf("%s: %+v read as a credential", tc.name, c)

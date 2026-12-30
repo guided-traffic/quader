@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/bastion/answers"
+	"github.com/guided-traffic/quader/internal/bastion/forwardable"
 	"github.com/guided-traffic/quader/internal/bastion/guard"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastion/mainclient"
@@ -231,7 +232,7 @@ func TestR_BAS_036_ARejectedCredentialCountsOncePerAnswerPeriod(t *testing.T) {
 
 	for _, checkFirst := range []bool{true, false} {
 		s = coreSite(t, nil)
-		cred, _ := parseCredential(http.Header{"Authorization": {bearer(s.bad)}}, familyAPI, "npm")
+		cred, _ := parseCredential(http.Header{"Authorization": {bearer(s.bad)}}, forwardable.FamilyAPI, "npm")
 		check := func() {
 			s.e.recordCheck(context.Background(), cred, "web/npm-all", "203.0.113.7", checkResult{
 				answer: iface.CheckAnswer{Subject: iface.Subject{Kind: iface.SubjectInvalid}}, sentAt: s.clock.now(),

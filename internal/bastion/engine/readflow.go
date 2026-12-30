@@ -5,6 +5,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/bastion/answers"
 	"github.com/guided-traffic/quader/internal/bastion/cache"
+	"github.com/guided-traffic/quader/internal/bastion/forwardable"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastion/mainclient"
 	"github.com/guided-traffic/quader/internal/bastion/metrics"
@@ -240,7 +241,7 @@ func (e *engine) serveEntry(q *rq, ent cache.Entry, result string) bool {
 	if ent.Counted {
 		src.download = func(q *rq) { e.downloadEvent(q, ent.Repository, ent.SHA256) }
 	}
-	src.transfer = ent.Kind == cache.EntryArtifact || q.fam == familyFiles
+	src.transfer = ent.Kind == cache.EntryArtifact || q.fam == forwardable.FamilyFiles
 	if !e.serveSource(q, src) {
 		return false
 	}

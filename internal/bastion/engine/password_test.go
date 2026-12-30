@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/bastion/forwardable"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastion/mainclient"
 )
@@ -105,7 +106,7 @@ func TestR_BAS_019_ATokenIsServedInBothFormsWherePasswordsAreAccepted(t *testing
 // Bearer, the scheme Token and the form without a scheme have each their own, and none is the token.
 func TestR_BAS_019_AnswersAreKeyedByThePresentation(t *testing.T) {
 	raw := newToken(t, "pat")
-	key := func(auth string, fam family, format string) string {
+	key := func(auth string, fam forwardable.Family, format string) string {
 		t.Helper()
 		c, ok := parseCredential(http.Header{"Authorization": {auth}}, fam, format)
 		if !ok || c.token != raw {
@@ -118,18 +119,18 @@ func TestR_BAS_019_AnswersAreKeyedByThePresentation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	form := &rq{e: h.e, r: r, core: coreToken}
+	form := &rq{e: h.e, r: r, core: forwardable.CoreToken}
 	h.e.readTokenForm(form)
 	if !form.credOK || form.cred.token != raw || form.cred.method != "form" {
 		t.Fatalf("the token form is read as %+v", form.cred)
 	}
-	password := key(basicOf(raw), familyAPI, "npm")
-	if other := key(basicOf(raw), familyRegistry, ""); other != password || form.cred.key != password {
+	password := key(basicOf(raw), forwardable.FamilyAPI, "npm")
+	if other := key(basicOf(raw), forwardable.FamilyRegistry, ""); other != password || form.cred.key != password {
 		t.Error("the password's key differs between a package path, the registry root and the token form")
 	}
 	seen := map[string]string{raw: "the token"}
 	for name, k := range map[string]string{
-		"password": password, "Bearer": key(bearer(raw), familyAPI, "npm"), "Token": key("Token "+raw, familyAPI, "ansible"), "no scheme": key(raw, familyAPI, "cargo"),
+		"password": password, "Bearer": key(bearer(raw), forwardable.FamilyAPI, "npm"), "Token": key("Token "+raw, forwardable.FamilyAPI, "ansible"), "no scheme": key(raw, forwardable.FamilyAPI, "cargo"),
 	} {
 		if other, dup := seen[k]; dup {
 			t.Errorf("%s and %s share a key", name, other)

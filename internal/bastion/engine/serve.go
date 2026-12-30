@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/bastion/cache"
+	"github.com/guided-traffic/quader/internal/bastion/forwardable"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastion/metrics"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -276,7 +277,7 @@ func (e *engine) downloadEvent(q *rq, repo, sha string) {
 		At: e.now(), TokenID: q.subject.TokenID, PrincipalID: q.subject.PrincipalID, ClientAddress: q.clientText,
 		Repository: repo, Path: q.r.URL.Path, SHA256: sha, UserAgent: clipText(q.r.UserAgent()), Replica: e.d.Replica,
 	}
-	if q.fam == familyLink {
+	if q.fam == forwardable.FamilyLink {
 		// The link never leaves the Bastion: the event names the link by its ID and the route by the file's name (R-BAS-139).
 		ev.TokenID, ev.PrincipalID, ev.LinkID, ev.Path = "", "", q.subject.TokenID, linkDownloadPath(q.r)
 	}

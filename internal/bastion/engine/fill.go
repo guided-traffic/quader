@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/bastion/cache"
+	"github.com/guided-traffic/quader/internal/bastion/forwardable"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastion/mainclient"
 	"github.com/guided-traffic/quader/internal/bastion/metrics"
@@ -426,7 +427,7 @@ func (e *engine) serveFill(q *rq, r *fillRun, repo, label string, fromCache bool
 	hdr.Set("Content-Length", strconv.FormatInt(length, 10))
 	// A download is checked before its first byte, a hit's against the cached bytes, the fill's own caller's against the uncached
 	// (R-BAS-096); a refused caller leaves the fill running into the cache.
-	if q.r.Method != http.MethodHead && (r.kind == cache.EntryArtifact || q.fam == familyFiles) && !e.admitTransfer(q, fromCache) {
+	if q.r.Method != http.MethodHead && (r.kind == cache.EntryArtifact || q.fam == forwardable.FamilyFiles) && !e.admitTransfer(q, fromCache) {
 		return
 	}
 	copyHeader(q.w.Header(), hdr)
@@ -501,7 +502,7 @@ func (e *engine) followFill(q *rq, r *fillRun) (again bool) {
 	}
 	defer r.release()
 	ctx := q.ctx()
-	if q.fam == familyLink {
+	if q.fam == forwardable.FamilyLink {
 		q.repo = r.ent.Repository // a link names its repository only through what was kept for it (attemptLink)
 	}
 	shape := e.answers.shape(ctx, q.cred.key, q.repo)

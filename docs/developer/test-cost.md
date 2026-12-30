@@ -10092,3 +10092,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Renders | `admin-bastions-sharing`: ten Bastions instead of five, four pictures instead of three | 53 s instead of 23 s | answered in the browser | the leg of `ui-layout` that holds the screen 30 s |
 
 No integration case, no client and no end-to-end case. With 25 formats nothing grows.
+
+## 557. What one classification of a forward adds (SRF-BASTIONFORWARD-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastion/forwardable` | the recorded cases with their verdicts and the interface version, the agreement with a router | under 0.01 s | 114 lines | none measurable |
+| Unit, `internal/bastion/engine` | the same cases through the engine; a flat Debian repository at its root, cold and warm | 0.03 s | bytes | none measurable |
+| Integration, `bastion` | one case in `TestR_BAS_055_DebianThroughABastion`: index, package list and package of a flat remote at its root, twice | 0.6 s | about 10 KB | under a second |
+
+No client and no end-to-end case. With 25 formats nothing grows.

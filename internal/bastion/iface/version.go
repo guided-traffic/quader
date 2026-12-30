@@ -145,4 +145,7 @@ package iface
 // together ([SharedState.Blocked], [SharedState.Limited]), the deployment's fewest replicas ([SharedState.MinReplicas]), the revision of
 // the configuration in force ([ReplicaStatus.Configuration]), the share of the throughput the replica holds itself to
 // ([ThroughputStatus.ShareBytesPerSecond]) and the replica's goodbye ([ReplicaStatus.Leaving]).
-const InterfaceVersion = 38
+//
+// Version 39 (R-BAS-003): one leading "./" below /api/<format>/ is a forward's path. What a forward is refused for is recorded with the
+// version (internal/bastion/forwardable), and a change of it is a change of the interface.
+const InterfaceVersion = 39

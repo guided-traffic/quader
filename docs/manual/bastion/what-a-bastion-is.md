@@ -45,7 +45,7 @@ the project `web` *(examples)*:
 | npm, pnpm, Yarn | `https://packages.example.com/api/npm/web/npm-all/` |
 | `dotnet`, `nuget` | `https://packages.example.com/api/nuget/web/nuget-all/v3/index.json` |
 | Docker, Podman, Kubernetes | `packages.example.com/web/docker-local/myapp:1.0` |
-| APT | `https://packages.example.com/api/deb/web/apt/`, its key `signing-key.asc` through the Bastion |
+| APT | `https://packages.example.com/api/deb/web/apt/`, its key `signing-key.asc` through the Bastion; a source with the directory `./` works as at the main installation |
 | `ansible-galaxy` | `https://packages.example.com/api/ansible/web/galaxy/` |
 | freshclam | `PrivateMirror https://packages.example.com/api/clamav/upstream/clamav` |
 | `huggingface_hub`, `hf` | `HF_ENDPOINT=https://packages.example.com/api/huggingface/web/hf-models`; a file read by Xet is served through the Bastion too |

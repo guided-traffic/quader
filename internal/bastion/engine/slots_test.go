@@ -38,6 +38,43 @@ func (s *site) handler() http.HandlerFunc {
 	}
 }
 
+// newWireEngine builds the engine over the real client, with a budget of one slot, and the in-process main installation m: what a test
+// asks of the bytes on the wire and of the slots.
+func newWireEngine(t *testing.T, m *maintest.Main, cfg *configT, clk *testClock) (*engine, *metrics.Metrics, *testCache) {
+	t.Helper()
+	dir := t.TempDir()
+	bm, err := metrics.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tc := newTestCache(t, cfg, bm, clk.now)
+	holder := mainclient.NewHolder(mainclient.Token{Value: m.NewToken(), Hint: "qdr_bst_test"})
+	client, err := mainclient.New(mainclient.Options{
+		URL: m.URL(), BaseURL: "https://packages.example.com", Replica: "bastion-0", Release: "test", Tokens: holder,
+		Budget: mainclient.NewBudget(mainclient.BudgetOptions{
+			MaxConcurrent: 1, Replicas: 1, AnonymousShare: 0.5, QueueTimeout: 300 * time.Millisecond, Metrics: bm,
+		}),
+		ConnectTimeout: time.Second, ResponseHeaderTimeout: 2 * time.Second, CAFile: m.CAFile(dir), Metrics: bm,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(client.Close)
+	lnk := link.New(link.Options{Client: client, Config: link.ConfigFrom(cfg), Metrics: bm, Now: clk.now, Tokens: holder})
+	lnk.Tick(context.Background())
+	if !lnk.Reachable() {
+		t.Fatal("the link did not become reachable against the in-process main installation")
+	}
+	e, err := New(Deps{
+		Config: cfg, Metrics: bm, Replica: "bastion-0", Release: "test", Now: clk.now, Main: lnk.Guard(client), Link: lnk,
+		Cache: tc.Cache, Shared: shared.NewLocal(1, clk.now), Guard: newGuard(), Downloads: &fakeDownloads{},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return e.(*engine), bm, tc
+}
+
 // TestR_BAS_025_EveryPathClosesTheResponseBodyAndSoReleasesItsSlot: a slot of the budget is held until the
 // response body ends or is closed (mainclient.SlotBudget), so the engine has to close every body on every path.
 // The engine runs over the real client and a budget of one slot against the in-process main installation, and
@@ -47,7 +84,6 @@ func (s *site) handler() http.HandlerFunc {
 // After each request no slot is in use; at the end, a request still gets the one slot at once, and the main
 // installation never saw two requests at a time.
 func TestR_BAS_025_EveryPathClosesTheResponseBodyAndSoReleasesItsSlot(t *testing.T) {
-	dir := t.TempDir()
 	m := maintest.New(t)
 	m.SetAnonymous(true)
 	st := newSite("web/npm-all")
@@ -73,36 +109,7 @@ func TestR_BAS_025_EveryPathClosesTheResponseBodyAndSoReleasesItsSlot(t *testing
 		c.Bastion.Cache.MetadataRevalidateAfter = time.Second
 	})
 	clk := &testClock{t: time.Now().UTC().Truncate(time.Second)}
-	bm, err := metrics.New(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tc := newTestCache(t, cfg, bm, clk.now)
-	holder := mainclient.NewHolder(mainclient.Token{Value: m.NewToken(), Hint: "qdr_bst_test"})
-	client, err := mainclient.New(mainclient.Options{
-		URL: m.URL(), BaseURL: "https://packages.example.com", Replica: "bastion-0", Release: "test", Tokens: holder,
-		Budget: mainclient.NewBudget(mainclient.BudgetOptions{
-			MaxConcurrent: 1, Replicas: 1, AnonymousShare: 0.5, QueueTimeout: 300 * time.Millisecond, Metrics: bm,
-		}),
-		ConnectTimeout: time.Second, ResponseHeaderTimeout: 2 * time.Second, CAFile: m.CAFile(dir), Metrics: bm,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(client.Close)
-	lnk := link.New(link.Options{Client: client, Config: link.ConfigFrom(cfg), Metrics: bm, Now: clk.now, Tokens: holder})
-	lnk.Tick(context.Background())
-	if !lnk.Reachable() {
-		t.Fatal("the link did not become reachable against the in-process main installation")
-	}
-	dl := &fakeDownloads{}
-	e, err := New(Deps{
-		Config: cfg, Metrics: bm, Replica: "bastion-0", Release: "test", Now: clk.now, Main: lnk.Guard(client), Link: lnk,
-		Cache: tc.Cache, Shared: shared.NewLocal(1, clk.now), Guard: newGuard(), Downloads: dl,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e, bm, tc := newWireEngine(t, m, cfg, clk)
 
 	inFlight := func() float64 {
 		return readCounter(bm.MainInFlight.WithLabelValues("authenticated")) + readCounter(bm.MainInFlight.WithLabelValues("anonymous"))
@@ -125,7 +132,7 @@ func TestR_BAS_025_EveryPathClosesTheResponseBodyAndSoReleasesItsSlot(t *testing
 		}()
 		// What the request left in the background (the check that learns a refused caller's shape, Q-BAS-544) holds its own
 		// slot until it ends.
-		e.(*engine).wg.Wait()
+		e.wg.Wait()
 		if n := inFlight(); n != 0 {
 			t.Fatalf("%s: %v slots are still in use after the request", name, n)
 		}
