@@ -235,7 +235,7 @@ func condaBlobs(s *blob.Store) condadata.BlobReader {
 	return npmBlobReader{s}
 }
 
-// cranBlobs is the blob reader of the CRAN data port: a remote's stored source index the shadowing check reads, verified against the
+// cranBlobs is the blob reader of the CRAN data port: a remote's stored package lists the shadowing check reads, verified against the
 // digest (formats/cran.md R-CRAN-019).
 func cranBlobs(s *blob.Store) crandata.BlobReader {
 	if s == nil {

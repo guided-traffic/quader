@@ -2,7 +2,10 @@
 // its store (internal/formatdata/cran, domain) both import it, and neither imports the other. It is a leaf: the standard library only.
 package rows
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // The states of a file's row: live, or in the trash with its item.
 const (
@@ -68,9 +71,12 @@ type ViewFile struct {
 	File
 }
 
-// StoredDocument is the source index a remote stores (R-CRAN-019's shadowing check): its path below the repository and its blob.
+// StoredDocument is a package list a remote stores (R-CRAN-019's shadowing check): its path below the repository and its blob.
 type StoredDocument struct {
 	Path   string
 	SHA256 [32]byte
 	Size   int64
 }
+
+// Source reports the list of the source packages, src/contrib's.
+func (d StoredDocument) Source() bool { return strings.HasPrefix(d.Path, "src/") }

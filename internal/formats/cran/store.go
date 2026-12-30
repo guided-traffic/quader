@@ -53,10 +53,10 @@ type Store interface {
 	VersionCounts(ctx context.Context, tx formats.Tx, repoID int64, name, canon string) (live, trashed int64, err error)
 	// FileByItem reads the row of a package file by its item, in any state; found is false for none (R-CRAN-014).
 	FileByItem(ctx context.Context, tx formats.Tx, repoID, itemID int64) (r rows.File, found bool, err error)
-	// RemoteSourceIndex reads the source index a remote stores, PACKAGES.gz, else PACKAGES (Q-CRAN-18), a copy its upstream deleted
-	// included (R-REPO-029); found is false for a remote that stores neither (R-CRAN-019's shadowing check). OpenDocument reads it as it
-	// is stored, verified against its digest as it is read.
-	RemoteSourceIndex(ctx context.Context, repoID int64) (d rows.StoredDocument, found bool, err error)
+	// RemoteIndexes lists the package lists a remote stores, one per contrib directory, its PACKAGES.gz, else its PACKAGES (Q-CRAN-18), the
+	// source list first, a copy its upstream deleted included (R-REPO-029); none for a remote that stores no list (R-CRAN-019's shadowing
+	// check). OpenDocument reads one as it is stored, verified against its digest as it is read.
+	RemoteIndexes(ctx context.Context, repoID int64) ([]rows.StoredDocument, error)
 	OpenDocument(ctx context.Context, d rows.StoredDocument) (io.ReadCloser, error)
 	// QueueIndexFill queues the background fill of a remote's source index, once per repository while one waits (the job
 	// cran-remote-index, R-CRAN-019).

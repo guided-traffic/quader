@@ -17,10 +17,11 @@ import (
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
 
-// A CRAN remote's source index for the shadowing check (formats/cran.md R-CRAN-019, Q-CRAN-77; repositories-and-proxy.md R-REPO-048): the
-// stored PACKAGES.gz, else PACKAGES, by its blob, and the job that fills it in the background when the check finds neither stored.
+// A CRAN remote's package lists for the shadowing check (formats/cran.md R-CRAN-019, Q-CRAN-77; repositories-and-proxy.md R-REPO-048): the
+// stored PACKAGES.gz, else PACKAGES, of each contrib directory, by its blob, and the job that fills the source list in the background when
+// the check finds none stored.
 //
-//	shadowing check ─▶ RemoteSourceIndex: none stored ─▶ QueueIndexFill ─▶ job cran-remote-index ─▶ the index through the remote, stored
+//	shadowing check ─▶ RemoteIndexes: no source list ─▶ QueueIndexFill ─▶ job cran-remote-index ─▶ the index through the remote, stored
 
 // IndexFillJobKind fills a remote's source index in the background (queue index, coalesced per repository): the shadowing check of a
 // remote that stores none queues it and waits for it (R-CRAN-019, R-REPO-048).
@@ -80,7 +81,7 @@ func (s *Store) IndexFillHandler(bg Background, fill func(ctx context.Context, u
 		if err := json.Unmarshal(run.Args, &a); err != nil {
 			return jobs.Permanent(fmt.Errorf("cran-remote-index: the arguments do not read: %w", err))
 		}
-		if _, stored, err := s.RemoteSourceIndex(ctx, a.RepoID); err != nil || stored {
+		if lists, err := s.RemoteIndexes(ctx, a.RepoID); err != nil || (len(lists) > 0 && lists[0].Source()) {
 			return err
 		}
 		up, err := bg.Upstream(ctx, a.RepoID, run.ID)
@@ -110,19 +111,22 @@ func (s *Store) QueueIndexFill(ctx context.Context, repoID int64) error {
 	})
 }
 
-// RemoteSourceIndex implements the port.
-func (s *Store) RemoteSourceIndex(ctx context.Context, repoID int64) (rows.StoredDocument, bool, error) {
-	var got []q.CranRemoteSourceIndexRow
+// RemoteIndexes implements the port.
+func (s *Store) RemoteIndexes(ctx context.Context, repoID int64) ([]rows.StoredDocument, error) {
+	var got []q.CranRemoteIndexesRow
 	err := s.run(ctx, nil, func(qs *q.Queries) (err error) {
-		got, err = qs.CranRemoteSourceIndex(ctx, repoID)
+		got, err = qs.CranRemoteIndexes(ctx, repoID)
 		return err
 	})
-	if err != nil || len(got) == 0 || len(got[0].BlobSha256) != 32 {
-		return rows.StoredDocument{}, false, err
+	if err != nil {
+		return nil, err
 	}
-	d := rows.StoredDocument{Path: got[0].Path, Size: got[0].Size}
-	copy(d.SHA256[:], got[0].BlobSha256)
-	return d, true, nil
+	out := make([]rows.StoredDocument, len(got))
+	for i, r := range got {
+		out[i] = rows.StoredDocument{Path: r.Path, Size: r.Size}
+		copy(out[i].SHA256[:], r.BlobSha256)
+	}
+	return out, nil
 }
 
 // OpenDocument implements the port: a stored index as it is stored, verified against its digest as it is read.

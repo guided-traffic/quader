@@ -16,18 +16,18 @@ import (
 func TestR_CRAN_024_TheCurrentVersionOfARemoteIsItsStoredIndexs(t *testing.T) {
 	h := remoteHost(&formattest.MemRemote{})
 	tw := h.FormatData(ID).(*twin)
-	index := func(specs ...crantest.Spec) twinIndex {
+	index := func(specs ...crantest.Spec) []twinIndex {
 		es := make([]string, len(specs))
 		for i, s := range specs {
 			es[i] = crantest.Entry(s, crantest.Build(s), "")
 		}
-		return twinIndex{path: dirSources + "/" + FilePackages, body: crantest.Index(es...)}
+		return []twinIndex{{path: dirSources + "/" + FilePackages, body: crantest.Index(es...)}}
 	}
 	const lists, twice, without, other, broken = 21, 22, 23, 24, 25
 	tw.indexes[lists] = index(crantest.Source(kitPackage, "1.10.0"), crantest.Source(kitOther, "9.0.0"))
 	tw.indexes[twice] = index(crantest.Source(kitPackage, "1.9.0"), crantest.Source(kitPackage, "1.10.0"), crantest.Source(kitPackage, "1.2.0"))
 	tw.indexes[other] = index(crantest.Source(kitOther, "2.0.0"))
-	tw.indexes[broken] = twinIndex{path: dirSources + "/" + FilePackagesGz, body: []byte("not gzip")}
+	tw.indexes[broken] = []twinIndex{{path: dirSources + "/" + FilePackagesGz, body: []byte("not gzip")}}
 	var refs []formats.RepoRef
 	for _, id := range []int64{lists, twice, without, other, broken} {
 		refs = append(refs, formats.RepoRef{ID: id, Class: formats.Remote, Format: ID})

@@ -175,14 +175,14 @@ func (*Format) ViewCurrent(ctx context.Context, ports formats.DataPorts, pkg str
 		return nil, err
 	}
 	for _, r := range remotes {
-		d, found, err := st.RemoteSourceIndex(ctx, r.ID)
+		lists, err := st.RemoteIndexes(ctx, r.ID)
 		if err != nil {
 			return nil, err
 		}
-		if !found {
+		if !hasSourceIndex(lists) {
 			continue
 		}
-		x, err := storedSourceIndex(ctx, formats.ReadingsOf(ports), st, d)
+		x, err := remoteIndex(ctx, formats.ReadingsOf(ports), st, lists[0])
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, err

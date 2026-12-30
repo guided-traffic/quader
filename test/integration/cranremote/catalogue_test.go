@@ -6,14 +6,19 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
+	"github.com/guided-traffic/quader/internal/config"
+	crandata "github.com/guided-traffic/quader/internal/formatdata/cran"
 	"github.com/guided-traffic/quader/internal/formats/cran/crantest"
 	"github.com/guided-traffic/quader/internal/jobs"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/mirror"
 	"github.com/guided-traffic/quader/test/cranstub"
 	"github.com/guided-traffic/quader/test/integration/testenv"
@@ -22,12 +27,12 @@ import (
 
 // The cases of R-CRAN-019 that only the stack shows, run in the installation of TestR_CRAN_015_… (remote_test.go) after the remote's own:
 // a mirror pass of the name its include names; the shadowing check of a local's first upload of a name a remote's index lists, with the
-// remote's index filled by the job cran-remote-index; the connection test's stages index and file over a root that serves its files from a
+// remote's index filled by the job cran-remote-index, and of one only a stored list of built packages has; the connection test's stages index and file over a root that serves its files from a
 // second host, and over a root whose file differs from its entry; and a remote that fetches a file a redirect serves from that second
 // host without an extra host; a local's first upload beside an offline remote that stores no index, which passes without a request to
 // its upstream. The repositories are written before the replica starts (catalogueRepos). The hints, the stages' verdicts, the names and
 // the plan's reading are the unit tests' (internal/formats/cran). Packages of 300 to 700 bytes; seven requests to the stub for the
-// mirror, three for the shadowing check, three per connection test, none for the offline remote.
+// mirror, four for the shadowing check, three per connection test, none for the offline remote.
 
 // The stub's roots of these cases.
 const (
@@ -38,6 +43,9 @@ const (
 	rootOffline  = "offline"  // the upstream of the offline remote member, never asked
 )
 
+// builtOnly is a package rootShadow lists among its built packages alone.
+var builtOnly = crantest.Windows("acmebuilt", "1.0.0", "4.6.1")
+
 // catalogueRepos writes the repositories of these cases as rows, since the replica starts after them: a mirror of acmehello alone, whose
 // first pass the test starts; a local beside a remote of the stub in a virtual repository, its members written into virtual_members (the
 // shadowing check reads the stored members alone, R-REPO-048); a remote of the root whose files come from the second host, with no extra
@@ -46,7 +54,7 @@ const (
 func catalogueRepos(e *tenv) (uploader string) {
 	e.t.Helper()
 	e.stub.SetRoot(rootMirrored, cranstub.Options{}, cranstub.Root{Current: []crantest.Spec{hello11, tool}})
-	e.stub.SetRoot(rootShadow, cranstub.Options{}, cranstub.Root{Current: []crantest.Spec{tool}})
+	e.stub.SetRoot(rootShadow, cranstub.Options{}, cranstub.Root{Current: []crantest.Spec{tool}, Binaries: []crantest.Spec{builtOnly}})
 	e.stub.SetRoot(rootFiles, cranstub.Options{NoGz: true, SHA256: true, FileHost: true}, cranstub.Root{Current: []crantest.Spec{hello11}})
 	e.stub.SetRoot(rootTampered, cranstub.Options{Tampered: []string{crantest.SourceFile(tamper)}}, cranstub.Root{Current: []crantest.Spec{tamper}})
 	e.repo("cran-mirror", rootMirrored)
@@ -121,6 +129,29 @@ func (e *tenv) connectionTest(root string) map[string]stage {
 	return out
 }
 
+// storedLists are the paths of the package lists a remote stores, as the data port hands them to the shadowing check.
+func (e *tenv) storedLists(repoID int64) ([]string, error) {
+	loaded, err := config.Load(config.Options{Environ: e.st.Environ(), Command: config.CommandAdmin})
+	if err != nil {
+		return nil, err
+	}
+	db, err := postgres.Open(e.t.Context(), loaded.Config.Database, "cran-lists", meta.RoleWeb, testenv.Quiet())
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
+	st, err := crandata.New(crandata.Options{DB: db})
+	if err != nil {
+		return nil, err
+	}
+	lists, err := st.RemoteIndexes(e.t.Context(), repoID)
+	var out []string
+	for _, d := range lists {
+		out = append(out, d.Path)
+	}
+	return out, err
+}
+
 // catalogueCases are the subtests of R-CRAN-019 over the repositories of catalogueRepos.
 func catalogueCases(t *testing.T, e *tenv, uploader string) {
 	t.Run("R-CRAN-019 a mirror pass stores the source package of the name its include names and asks for no other name", func(t *testing.T) {
@@ -152,6 +183,15 @@ func catalogueCases(t *testing.T, e *tenv, uploader string) {
 		up := func(s crantest.Spec) testenv.Answer {
 			return e.st.Do(e.r, http.MethodPut, "/api/cran/"+project+"/cran-local/"+src+"/"+crantest.SourceFile(s), uploader, crantest.Build(s))
 		}
+		if a := e.get("cran-shadow", cranstub.Binaries+"/PACKAGES"); a.Status != http.StatusOK {
+			t.Fatalf("the remote's list of built packages: %d %s", a.Status, snippet(a.Body))
+		}
+		if a := up(crantest.Source(builtOnly.Name, "0.1.0")); a.Status != http.StatusForbidden || !strings.Contains(string(a.Body), "shadows_remote_package") {
+			t.Errorf("a first upload of a name only the stored list of built packages has: %d %s, want 403 shadows_remote_package", a.Status, snippet(a.Body))
+		}
+		if n := e.requests(cranstub.KindIndex, "/"+rootShadow+"/"+src+"/PACKAGES.gz"); n != 0 {
+			t.Errorf("the remote's source index was asked %d times for a name a stored list has, want never", n)
+		}
 		if a := up(crantest.Source(tool.Name, "0.1.0")); a.Status != http.StatusForbidden || !strings.Contains(string(a.Body), "shadows_remote_package") {
 			t.Errorf("a first upload of a name the remote's index lists: %d %s, want 403 shadows_remote_package", a.Status, snippet(a.Body))
 		}
@@ -160,6 +200,18 @@ func catalogueCases(t *testing.T, e *tenv, uploader string) {
 		}
 		if a := up(crantest.Source("acmeown", "0.1.0")); a.Status != http.StatusCreated {
 			t.Errorf("a first upload of a name no remote lists: %d %s, want 201", a.Status, snippet(a.Body))
+		}
+		// The lists the check reads: the source list first, and a directory's PACKAGES.gz before its PACKAGES, which stands alone where
+		// there is no other. Two rows are written beside the two the remote stored.
+		id := e.repoID("cran-shadow")
+		for to, from := range map[string]string{src + "/PACKAGES": src + "/PACKAGES.gz", "bin/windows/contrib/4.5/PACKAGES": cranstub.Binaries + "/PACKAGES.gz"} {
+			e.st.Exec(`INSERT INTO remote_cache_entries (repo_id, path, kind, blob_sha256, upstream_url, fetched_at, validated_at, expires_at, last_used_at)
+				SELECT repo_id, $2, kind, blob_sha256, upstream_url, fetched_at, validated_at, expires_at, last_used_at
+				  FROM remote_cache_entries WHERE repo_id = $1 AND path = $3`, id, to, from)
+		}
+		got, err := e.storedLists(id)
+		if want := []string{src + "/PACKAGES.gz", "bin/windows/contrib/4.5/PACKAGES", cranstub.Binaries + "/PACKAGES.gz"}; err != nil || !slices.Equal(got, want) {
+			t.Errorf("the lists the remote stores: %v, %v, want %v", got, err, want)
 		}
 	})
 

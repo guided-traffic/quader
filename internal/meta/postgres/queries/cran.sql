@@ -118,13 +118,13 @@ SELECT item_id, repo_id, dir, file, name, version, version_canon, sha256, md5, s
 FROM cran_files
 WHERE repo_id = sqlc.arg(repo_id)::bigint AND item_id = sqlc.arg(item_id)::bigint;
 
--- name: CranRemoteSourceIndex :many
--- The source index a remote stores, PACKAGES.gz first, else PACKAGES, its blob and its size (R-CRAN-019, the shadowing check). A copy
--- the upstream deleted is still served and counts (R-REPO-029); an absence is no row of this table.
-SELECT e.path, e.blob_sha256, b.size
+-- name: CranRemoteIndexes :many
+-- The package lists a remote stores (R-CRAN-019, the shadowing check): one per contrib directory, its PACKAGES.gz, else its PACKAGES,
+-- with the blob and its size; the source list first. A copy the upstream deleted is still served and counts (R-REPO-029); an absence is
+-- no row of this table.
+SELECT DISTINCT ON (e.path NOT LIKE 'src/%', regexp_replace(e.path, '/[^/]*$', '')) e.path, e.blob_sha256, b.size
   FROM remote_cache_entries e
   JOIN blobs b ON b.sha256 = e.blob_sha256
  WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.variant = '' AND e.kind = 'metadata'
-   AND e.path IN ('src/contrib/PACKAGES.gz', 'src/contrib/PACKAGES')
- ORDER BY e.path DESC
- LIMIT 1;
+   AND e.path ~ '^(src/contrib|bin/.+/contrib/[^/]+)/PACKAGES(\.gz)?$'
+ ORDER BY e.path NOT LIKE 'src/%', regexp_replace(e.path, '/[^/]*$', ''), e.path DESC;

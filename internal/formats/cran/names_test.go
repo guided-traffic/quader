@@ -37,7 +37,7 @@ func TestR_CRAN_019_TheShadowingCheckReadsTheSourceIndex(t *testing.T) {
 	}
 	a, b := crantest.Source(kitPackage, kitKept), crantest.Source(kitOther, "2.0.0")
 	doc := crantest.Index(crantest.Entry(a, crantest.Build(a), ""), crantest.Entry(b, crantest.Build(b), ""))
-	tw.indexes[h.Ref().ID] = twinIndex{path: dirSources + "/" + FilePackages, body: doc}
+	tw.indexes[h.Ref().ID] = []twinIndex{{path: dirSources + "/" + FilePackages, body: doc}}
 	for name, want := range map[string]bool{kitPackage: true, kitOther: true, strings.ToUpper(kitPackage): false, "absent": false} {
 		if served, known := ask(name); served != want || !known {
 			t.Errorf("%s: served %v known %v, want served %v and known", name, served, known, want)
@@ -102,7 +102,7 @@ func TestR_CRAN_019_AnOfflineRemoteServesOnlyWhatItStores(t *testing.T) {
 		t.Errorf("offline, a name the remote holds a file of: served %v known %v, want served", served, known)
 	}
 	a := crantest.Source(kitPackage, kitKept)
-	tw.indexes[h.Ref().ID] = twinIndex{path: dirSources + "/" + FilePackages, body: crantest.Index(crantest.Entry(a, crantest.Build(a), ""))}
+	tw.indexes[h.Ref().ID] = []twinIndex{{path: dirSources + "/" + FilePackages, body: crantest.Index(crantest.Entry(a, crantest.Build(a), ""))}}
 	for name, want := range map[string]bool{kitPackage: true, "absent": false} {
 		if served, known := ask(name, true); served != want || !known {
 			t.Errorf("offline with a stored index, %s: served %v known %v, want served %v and known", name, served, known, want)
@@ -110,6 +110,47 @@ func TestR_CRAN_019_AnOfflineRemoteServesOnlyWhatItStores(t *testing.T) {
 	}
 	if len(tw.fills) != 1 {
 		t.Errorf("fills %v, want only the online question's", tw.fills)
+	}
+}
+
+// TestR_CRAN_019_TheShadowingCheckReadsEveryStoredList: a name that stands in a stored list of built packages alone is served, whether or
+// not the source list is stored and online or offline, and no fill is queued for it; a name no stored list has is not served where the
+// source list is stored, and unknown where it is not. A list that cannot be read never makes a name another list has "not served", nor a
+// name no readable list has: that is an error, and the check stays open (R-CRAN-019, R-REPO-048, Q-CRAN-77). Milliseconds; lists of an entry.
+func TestR_CRAN_019_TheShadowingCheckReadsEveryStoredList(t *testing.T) {
+	entry := func(sp crantest.Spec) []byte { return crantest.Index(crantest.Entry(sp, crantest.Build(sp), "")) }
+	source := twinIndex{path: dirSources + "/" + FilePackages, body: entry(crantest.Source(kitOther, "2.0.0"))}
+	windows := twinIndex{path: "bin/windows/contrib/4.6/" + FilePackagesGz, body: crantest.Gzip(entry(crantest.Windows("builtonly", "1.0.0", "4.6.0")))}
+	damaged := twinIndex{path: "bin/windows/contrib/4.5/" + FilePackagesGz, body: []byte("not gzip")}
+	damagedSource := twinIndex{path: dirSources + "/" + FilePackagesGz, body: []byte("not gzip")}
+	for _, c := range []struct {
+		name          string
+		lists         []twinIndex
+		offline       bool
+		ask           string
+		served, known bool
+		fails         bool
+		fills         int
+	}{
+		{name: "beside a source list that lacks it", lists: []twinIndex{source, windows}, ask: "builtonly", served: true, known: true},
+		{name: "without a source list", lists: []twinIndex{windows}, ask: "builtonly", served: true, known: true},
+		{name: "offline without a source list", lists: []twinIndex{windows}, offline: true, ask: "builtonly", served: true, known: true},
+		{name: "in no list", lists: []twinIndex{source, windows}, ask: "absent", known: true},
+		{name: "in no list, no source list stored", lists: []twinIndex{windows}, ask: "absent", fills: 1},
+		{name: "offline, in no list, no source list stored", lists: []twinIndex{windows}, offline: true, ask: "absent", known: true},
+		{name: "beside a damaged list", lists: []twinIndex{source, damaged, windows}, ask: "builtonly", served: true, known: true},
+		{name: "beside a damaged source list", lists: []twinIndex{damagedSource, windows}, ask: "builtonly", served: true, known: true},
+		{name: "in no list that can be read", lists: []twinIndex{source, damaged, windows}, ask: "absent", fails: true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h := remoteHost(&formattest.MemRemote{})
+			tw := h.FormatData(ID).(*twin)
+			tw.indexes[h.Ref().ID] = c.lists
+			served, known, err := h.Format().Remote().(remoteAdapter).ServesName(t.Context(), h, formats.NameQuery{Remote: h.Ref(), Name: c.ask, Offline: c.offline})
+			if served != c.served || known != c.known || (err != nil) != c.fails || len(tw.fills) != c.fills {
+				t.Errorf("served %v known %v, %v, fills %v; want served %v known %v, an error %v, %d fills", served, known, err, tw.fills, c.served, c.known, c.fails, c.fills)
+			}
+		})
 	}
 }
 

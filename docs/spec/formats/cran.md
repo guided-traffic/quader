@@ -778,8 +778,11 @@ flowchart LR
   upstream's when none is stored, kept per replica and never stored), the versions newest first; `Search` matches names containing the
   term, ignoring case, the name the term spells first, then by name, 50 to a page (the search hint `cranIndex`); `VersionProbe` names
   the source package's path of the version.
-- **The shadowing check** (R-REPO-048, Q-CRAN-77) asks whether the remote holds a file of the name, else whether the source index it
-  stores (`PACKAGES.gz`, else `PACKAGES`) lists it, compared as written. Without a stored index:
+- **The shadowing check** (R-REPO-048, Q-CRAN-77) asks whether the remote holds a file of the name, else whether a package list it
+  stores names it: the source list, and the list of every platform and R version its clients have read. Of each directory it reads
+  `PACKAGES.gz`, else `PACKAGES`; names are compared as written. A stored list that cannot be read hides no other: a name another list
+  has is served, and a name none of the others has leaves the check unknown, `503 shadow_check_unavailable`. Without a stored source
+  list, for a name no other stored list has:
 
 | The remote | Answer | Why |
 |---|---|---|
@@ -865,7 +868,7 @@ Priority: **P2** · Covers: PKG-CRAN-006
 
 Status: **Built** (2026-12-21, package CRAN-9): the dispatcher's way to the deploy target (R-REPO-021), the refusal's sentence in
 [errors.go](../../../internal/formats/cran/errors.go), the remote's `NameServer` of the shadowing check in
-[names.go](../../../internal/formats/cran/names.go) over the remote's stored source index (R-CRAN-019, Q-CRAN-77); integration area
+[names.go](../../../internal/formats/cran/names.go) over the package lists the remote stores (R-CRAN-019, Q-CRAN-77); integration area
 `cranvirtual`.
 
 - A `PUT` below `<virtual>` and the screen's upload go to the virtual's deploy target as an upload to that local repository
@@ -2324,9 +2327,12 @@ test (H-4571). **Applied in the spec:** R-CRAN-019's connection test.
 
 Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-8, the offline case added in package CRAN-FIX —
 selected from the options below; it stands until the owner objects. Built: [names.go](../../../internal/formats/cran/names.go),
-`RemoteSourceIndex`, `OpenDocument` and the job `cran-remote-index` of [formatdata/cran](../../../internal/formatdata/cran/remote_index.go),
-the query `CranRemoteSourceIndex`. Tests: `TestR_CRAN_019_TheShadowingCheckReadsTheSourceIndex`, `…_AnOfflineRemoteServesOnlyWhatItStores`,
-the integration area `cranremote`.
+`RemoteIndexes`, `OpenDocument` and the job `cran-remote-index` of [formatdata/cran](../../../internal/formatdata/cran/remote_index.go),
+the query `CranRemoteIndexes`. Tests: `TestR_CRAN_019_TheShadowingCheckReadsTheSourceIndex`, `…_TheShadowingCheckReadsEveryStoredList`,
+`…_AnOfflineRemoteServesOnlyWhatItStores`, the integration area `cranremote`.
+
+Amended: every stored list decides, not the source list alone; only the source list is fetched for the check. A name can stand in the
+list of built packages of a platform and R version and in no source list.
 
 Context: a CRAN root has no document per package, so the check needs a `NameServer` (R-REPO-048, Q-ARCH-1342). A remote stores its source
 index when a client or the catalogue reads it; a remote nobody read yet stores none.
@@ -2818,6 +2824,13 @@ without **manage** is `503 shadow_check_unavailable` until the upstream answers;
 the name the moment it is back, so "not served" would let the upload shadow it, the dependency confusion the check exists to stop
 (R-REPO-048: an unreachable upstream fails closed). An offline remote is not
 affected: it serves only what it stores (Q-CRAN-77).
+
+### H-5262 · A name an upstream lists only among built packages no client has read is not compared
+
+Component: the shadowing check (R-REPO-048, R-CRAN-019, Q-CRAN-77, `ServesName` of [names.go](../../../internal/formats/cran/names.go)).
+Subject: a caller with **deploy** on a local CRAN repository that a virtual repository shares with a CRAN remote. **Live** for a name
+the upstream lists in no source list and only in the list of a platform and R version the remote has not stored. What would end it: a
+list of the platforms and R versions of a tree that the remote can read.
 
 ### H-4571 · The connection test fetches one package file
 

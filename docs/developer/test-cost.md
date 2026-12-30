@@ -10302,3 +10302,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/oci` | a walk with a refusal and with a failure; the referrers, a tag and the tags of an image a member's rules block | 0.01 s | a list of four tags | none measurable |
 
 No integration case, no client and no end-to-end case. With 25 formats the same: a format that walks the members itself asks the one function.
+
+## 576. What the shadowing check over every stored CRAN list adds (SRF-CRANSHADOWBIN-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/cran` | nine sets of stored lists: a name in a list of built packages alone, with and without a source list, offline, beside a damaged list, in none | under 0.01 s | five lists of one entry | none measurable |
+| Integration, area `cranremote`, inside the case of the shadowing check | the list of built packages read through the remote, one refused upload, the query's order and its two forms | under 0.1 s; the area 9.5 s | one built package more on the stub, two rows | none measurable |
+
+No new area, no client and no end-to-end case. With 25 formats the same: the check is CRAN's own.

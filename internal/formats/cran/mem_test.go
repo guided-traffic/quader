@@ -29,11 +29,11 @@ type twin struct {
 	published []rows.Published
 	// indexes are the source indexes the remotes store, by repository: the path and the bytes; fills the repositories whose index fill
 	// was queued.
-	indexes map[int64]twinIndex
+	indexes map[int64][]twinIndex
 	fills   []int64
 }
 
-// twinIndex is a source index a remote of the twin stores.
+// twinIndex is a package list a remote of the twin stores, the source list first.
 type twinIndex struct {
 	path string
 	body []byte
@@ -42,7 +42,7 @@ type twinIndex struct {
 var _ Store = (*twin)(nil)
 
 func newTwin() *twin {
-	return &twin{files: map[int64]rows.File{}, names: map[string]string{}, revs: map[string]rows.Revision{}, indexes: map[int64]twinIndex{}}
+	return &twin{files: map[int64]rows.File{}, names: map[string]string{}, revs: map[string]rows.Revision{}, indexes: map[int64][]twinIndex{}}
 }
 
 func (t *twin) VersionFile(_ context.Context, _ formats.Tx, repoID int64, dir, name, canon string) (rows.File, bool, error) {
@@ -236,22 +236,24 @@ func (t *twin) FileByItem(_ context.Context, _ formats.Tx, repoID, itemID int64)
 	return r, ok && r.RepoID == repoID, nil
 }
 
-func (t *twin) RemoteSourceIndex(_ context.Context, repoID int64) (rows.StoredDocument, bool, error) {
+func (t *twin) RemoteIndexes(_ context.Context, repoID int64) ([]rows.StoredDocument, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	x, ok := t.indexes[repoID]
-	if !ok {
-		return rows.StoredDocument{}, false, nil
+	var out []rows.StoredDocument
+	for _, x := range t.indexes[repoID] {
+		out = append(out, rows.StoredDocument{Path: x.path, SHA256: sha256.Sum256(x.body), Size: int64(len(x.body))})
 	}
-	return rows.StoredDocument{Path: x.path, SHA256: sha256.Sum256(x.body), Size: int64(len(x.body))}, true, nil
+	return out, nil
 }
 
 func (t *twin) OpenDocument(_ context.Context, d rows.StoredDocument) (io.ReadCloser, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	for _, x := range t.indexes {
-		if sha256.Sum256(x.body) == d.SHA256 {
-			return io.NopCloser(bytes.NewReader(x.body)), nil
+	for _, lists := range t.indexes {
+		for _, x := range lists {
+			if sha256.Sum256(x.body) == d.SHA256 {
+				return io.NopCloser(bytes.NewReader(x.body)), nil
+			}
 		}
 	}
 	return nil, fmt.Errorf("no stored document %x", d.SHA256)

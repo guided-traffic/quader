@@ -16,7 +16,7 @@ func TestR_CRAN_015_RemotesOfOneContentShareItsReading(t *testing.T) {
 	h := remoteHost(&formattest.MemRemote{})
 	tw := h.FormatData(ID).(*twin)
 	spec := crantest.Source(kitPackage, "1.10.0")
-	one := twinIndex{path: dirSources + "/" + FilePackages, body: crantest.Index(crantest.Entry(spec, crantest.Build(spec), ""))}
+	one := []twinIndex{{path: dirSources + "/" + FilePackages, body: crantest.Index(crantest.Entry(spec, crantest.Build(spec), ""))}}
 	tw.indexes[21], tw.indexes[22] = one, one
 	charged := func(id int64) int64 {
 		var work formattest.WorkLedger
