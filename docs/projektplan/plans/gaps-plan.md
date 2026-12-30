@@ -152,8 +152,8 @@ and H-1026 and adds H-5217 and H-5221, which left 1,161; chain 68 removes H-791 
 chain 69 removes and adds none, narrows H-5218 and H-82 and amends H-10, H-440 and H-5204, which left 1,162; chain 70 removes
 H-4017 and H-5083, narrows H-4137 and H-5145, each with a new title, amends H-14, H-1111, H-2927, H-3062, H-3087, H-5068, H-5100
 and H-5150 and adds H-5228, H-5231 and H-5232, which left 1,163; chain 71 removes none, narrows H-313, H-385, H-4044, H-4113,
-H-4130 and, with a new title, H-450, extends H-60 and H-486, amends H-471, H-1244, H-2271 and H-2306 and adds H-5241, which
-leaves 1,164.
+H-4130 and, with a new title, H-450, extends H-60 and H-486, amends H-471, H-1244, H-2271 and H-2306 and adds H-5241, which left
+1,164; chain 72 removes H-5203 and H-5220, narrows H-5179 and amends H-80, which leaves 1,162.
 
 **The packages:** other work has finished none of them. GAP-47 was taken over by SRF-RANGEWAIT-1, which landed with chain 38;
 its rest went into SRF-RANGESTAGED-1, which landed with chain 61, and SRF-RANGEOTHERREPLICA-1 with SRF-HOLDERPACE-1, which
@@ -414,9 +414,10 @@ for the whole file on another replica then fetches beside it at once (Q-REPO-853
 waits at most that time and is then fetched by its own replica, as before, so H-2928 stands as chain 61 left it; its rest is
 SRF-PARTFOLLOWS-1 of [the fix run](security-fixes-plan.md#the-queue). The second change of GAP-43a closes H-2544, for the Docker
 Hub member of a virtual repository alone (Q-OCI-29060). What it leaves out stands in two new headings: a rule joins the two
-names of an official image for that member only (`H-5198`), and a pin rule and a claim name an image as it is typed (`H-5203`).
-GAP-60b closes H-4151 and narrows H-4150, as planned (Q-CONDA-52480, Q-CONDA-52490). H-4040 was no gap: the key of a project and
-of a repository has two characters or more, so nothing had to be reserved.
+names of an official image for that member only (`H-5198`), and a pin rule and a claim named an image as it is typed (`H-5203`,
+closed with chain 72 by SRF-SPELLEDCLAIM-1). GAP-60b closes H-4151 and narrows H-4150, as planned (Q-CONDA-52480,
+Q-CONDA-52490). H-4040 was no gap: the key of a project and of a repository has two characters or more, so nothing had to be
+reserved.
 
 **Built otherwise than planned, with chain 63:** GAP-20b narrows H-4110 and does not close it, and H-4036 is narrowed once more;
 both have a new title. The plan had the check fetch the index of the upload's own folder. A first upload is now compared with
@@ -588,7 +589,10 @@ Three small Bastion and limits fixes.
 - **Closes:** H-2544 (closed by GAP-43a with chain 62), [H-2276](../../spec/bastion.md#h-2276--a-dotnet-restore-of-more-than-1000-packages-from-one-address-meets-the-edges-defaults). **Narrows:** [H-2275](../../spec/bastion.md#h-2275--the-ratelimit-field-of-the-write-and-endpoint-classes-names-more-than-a-nuget-or-galaxy-clients-longest-wait).
 - **Cut on 2026-12-28:** GAP-43a is the two changes of the code (H-2544, H-2275), GAP-43b the measurement (H-2276).
 - **Landed, the first change of GAP-43a** (R-LIM-020), with chain 60: the `t` of the download limits' RateLimit members, a block's included, is at most the longest wait the path's format declares, as `Retry-After` is. The fields of an upload and of an endpoint's class are left (SRF-RATELIMITCLASSES-1).
-- **Landed, the second change of GAP-43a** (Q-OCI-29060), with chain 62, together with SRF-SPELLEDMEMBER-1 and SRF-SPELLEDGUARD-1: it closes H-2544. A rule on the virtual repository is read, for each member, in that member's own names, and a claim and a pin rule name an image as it is typed (`H-5198`, `H-5203`). A [question for the owner](../open.md#4--waiting-for-the-owner) belongs to it and holds nothing back.
+- **Landed, the second change of GAP-43a** (Q-OCI-29060), with chain 62, together with SRF-SPELLEDMEMBER-1 and
+  SRF-SPELLEDGUARD-1: it closes H-2544. A rule on the virtual repository is read, for each member, in that member's own names,
+  and a claim and a pin rule named an image as it is typed until SRF-SPELLEDCLAIM-1 (`H-5198`; `H-5203` is closed with chain
+  72). A [question for the owner](../open.md#4--waiting-for-the-owner) belongs to it and holds nothing back.
 - **Left, GAP-43b:** the measurement, on a quiet host.
 - **Change, as planned:** A virtual OCI repository decides an official image's short name as the one package `library/<name>` when a member is a Docker Hub remote (Q-OCI-279). The limits' writer caps the RateLimit `t` at the format's `Retry-After` cap. One measurement, run once on a quiet host and written into the page: a signed-in `dotnet restore` of 1,000 packages through a Bastion behind its edge; the default rises if it passes 2,500 a second.
 - **Files:** `internal/formats/oci/` (the virtual's decision), `internal/bastionmain/shape.go`, `internal/limits/httplimit/httplimit.go`, `deploy/helm/quader-bastion/values.yaml`; spec `bastion.md`, `formats/oci.md`; `docs/developer/bastion.md`.

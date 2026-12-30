@@ -39,6 +39,57 @@ It becomes SRF-BASTIONWATCH-1, in five packages and a measurement ([open.md](ope
   disables the Bastion.
 - **The limits a Bastion was handed** are watched and not enforced. Their thresholds rest on a measurement of a healthy Bastion.
 
+- **A sign never disables a Bastion by itself:** the main installation refuses the call a sign names, a disable cuts every
+  client of the Bastion off, and an administrator disables it on its card.
+- **A Bastion's own report is not compared with the main installation's count:** the two differ on a healthy Bastion too, since
+  a report arrives later and names what was served, and the main installation judges by its own count. The measurement of a
+  healthy Bastion writes the difference down as one number.
+
+## 2026-12-30 · What the decision pipeline decided: rows that need no package
+
+Eleven rows of [the queue](plans/security-fixes-plan.md#the-queue) and three open points of [open.md](open.md) were read against
+the code on 2026-12-30. Each holds already or was decided without a change, so nothing is built; he can reverse any of them.
+
+- **Does a remote refuse a model for the size of a small file?** No: not for its configuration, its template or another small
+  file. The bound of 4 MiB holds for a manifest alone, no setting raises it, and SRF-BOUNDSENTENCE-1 will name it on the screen
+  (SRF-OLLKEY-1).
+- **The first signing key of a repository** stays in the transaction that creates it (Q-REPO-61160): the repository and its key
+  are stored together or not at all, no other change waits for a repository that does not exist yet, and SRF-KEYGENBOUND-1
+  bounds how many RSA keys a replica makes at once (SRF-FIRSTKEYTX-1).
+- **Does a publish read every member of a zip to its end?** Of a zip's content a publish reads only the members the format needs
+  for its facts; a member no format needs is stored unread, so a member that was already damaged when the archive was packed is
+  reported by the client that unpacks it, not at the publish. The sentence comes to R-ARCH-028 with SRF-READCHARGE-1
+  (SRF-ZIPREADONCE-1).
+- **How long storing a large staged file takes, before a replica has stored its first one:** a cautious figure is assumed
+  (Q-REPO-731), and the first stored file replaces it. A wrong guess makes another replica fetch a very large file itself; every
+  client gets its file either way (SRF-STAGEDSETTLE-1).
+- **The key of a nested virtual repository needs no chain of its own:** a member list never names a nested virtual repository
+  itself, only the repositories below it, and those carry the whole chain. What a Bastion may keep is asked level by level
+  (SRF-NESTEDKEYCHAIN-1).
+- **What a Bastion's endpoint keeps of an image's digests** changes with no setting: it is computed from the tags, manifests and
+  references a repository stores, a new upstream address removes none of them, and every tag fetched from it raises the revision
+  that is part of the key (SRF-REACHKEYSETTINGS-1).
+- **A catalogue answer that is being written when its Bastion is disabled** was read whole before its first byte, so nothing is
+  read for the Bastion after that. Every later request is refused (R-BAS-133; SRF-CATREVOKEOPEN-1).
+- **Whoever runs the storage hears of a stored file whose bytes no longer have their checksum:** the malware check reads a file
+  as a download does, so the copy is marked damaged, and the metric, the audit event `system.storage.blob_damaged`, the storage
+  page and the list of damaged files show it. Where `storage.download.verify` is off, the scrub reports it within its period
+  (SRF-DIGESTTOLD-1).
+- **No loop of a link to a scanner ends with the start-up's context:** each runs on a context of its own that only the
+  component's stop ends (SRF-SCANNERSTOP-1).
+- **`packages.adb` and `packages.adb.asc` of OpenWrt** are no pair in the sense of R-BAS-023, whose rule rests on the main
+  installation replacing both halves in one step. An Alpine remote fetches each for itself, with its own period (R-APK-015), and
+  a virtual or a local repository has no `.asc` (SRF-APKADBPAIR-1).
+- **What the first download of a Terraform provider fetches beside it** is meant and bounded (R-TF-024): the version's
+  documentation, in a job of its own and never on the install's path, one request at a time, at most 5,000 pages and 30 minutes
+  an attempt (SRF-TFDOCSFILL-1).
+- **A provider's documentation that was left in part** is taken up again by the daily task `describe` (Q-TF-116), and a page the
+  upstream does not serve leaves the count (Q-TF-117).
+- **The mark of a deleted version on a stored file** stands only where the run that deleted the version names the file, so a
+  manifest two tags share carries no mark of one of them.
+- **The change log's rows are written by one function**, in the last stage before the audit rows and in one order (R-ARCH-018),
+  so they come after every lock a first publish takes and wait for none another transaction holds.
+
 ## 2026-12-29 · What the decision pipeline decided: the questions that waited for the owner
 
 The questions that were open on the evening of 2026-12-29 went through the [decision pipeline](decision-pipeline.md), grouped by
