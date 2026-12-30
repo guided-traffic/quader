@@ -2590,3 +2590,11 @@ and `disable_confirmed_at` (when it first confirmed the disable in force). Rows 
 counts for nothing ([Q-BAS-78240](../spec/bastion.md#q-bas-78240--the-main-installation-says-which-replica-runs-is-silent-or-is-an-earlier-one)).
 `principal.revision_at` is the time a Bastion registration's revision last moved, written by the trigger `principal_revision_time`: the
 revision is raised by triggers and by the restore, so no statement could set it everywhere. Expand phase only, nothing is filled.
+
+## The signs of a Bastion (00406)
+
+[00406_bastion_sign](../../internal/meta/postgres/migrations/00406_bastion_sign.sql) creates `bastion_sign`: one row per registration and rule
+for what no Bastion does ([bastion.md](../spec/bastion.md#r-bas-9350--the-main-installation-notices-what-no-bastion-does) R-BAS-9350), open
+while `closed_at` is NULL and gone with the registration. `event_at` and `event_count` keep the hourly event to one across the replicas. The
+rules are a list in Go, so a new one needs no step. Exported as data: a restore brings back the signs open at its point. Expand phase only,
+nothing is filled.

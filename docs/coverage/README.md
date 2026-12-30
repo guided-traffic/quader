@@ -22,8 +22,8 @@ regenerated.
 | P1 features covered by spec requirements | 81.9% (421 of 514) | measured from `Covers:` lines |
 | In-scope features covered (MVP, P1, P2, Later) | 50.4% (1,076 of 2,136) | measured from `Covers:` lines |
 | Catalog features | 2,208 on 58 pages | measured from catalog headings |
-| Spec requirements | 2,111 on 45 pages (755 MVP, 860 P1, 495 P2, 1 Out of scope) | measured from spec headings |
-| Requirements covering no catalog feature | 853 (`quader-only`) | measured from `Covers:` lines |
+| Spec requirements | 2,112 on 45 pages (755 MVP, 861 P1, 495 P2, 1 Out of scope) | measured from spec headings |
+| Requirements covering no catalog feature | 854 (`quader-only`) | measured from `Covers:` lines |
 <!-- coverage-gen:end headline -->
 
 **What the owner constraints of 2026-10-28 changed.** The tables were regenerated on 2026-10-29,

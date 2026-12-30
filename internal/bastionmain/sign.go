@@ -1,0 +1,261 @@
+package bastionmain
+
+import (
+	"context"
+	"errors"
+	"net/netip"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/auth/principal"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+)
+
+// The signs of a registration (R-BAS-9350): what only a Bastion that no longer behaves like one can cause. A sign is one row per
+// registration and rule (bastion_sign), open until an administrator acknowledges it. Nothing hangs on a sign but its row, its audit
+// events, its metric and its alert (Q-BAS-96560).
+
+// SignKind says how sure a sign is.
+type SignKind string
+
+// The kinds of a sign.
+const (
+	// SignCertain is what no healthy Bastion causes, whatever its clients send; only an administrator closes it.
+	SignCertain SignKind = "certain"
+	// SignLikely is unusual for a Bastion and can have a harmless cause; it closes by itself after signQuiet too.
+	SignLikely SignKind = "likely"
+	// SignThrough is an attack that passes through the Bastion, whose clients can cause it; it closes like a likely one.
+	SignThrough SignKind = "through"
+)
+
+// SignRule is what a sign stands for.
+type SignRule string
+
+// The rules. A new one is a constant here with its kind in signKinds; the table needs no step for it.
+const (
+	// SignForbiddenCall is a call that no Bastion makes.
+	SignForbiddenCall SignRule = "forbidden_call"
+	// SignTokenElsewhere is the Bastion token as an ordinary credential on a route of the main installation.
+	SignTokenElsewhere SignRule = "token_elsewhere"
+	// SignNoHandshake is work under a replica name that made no handshake.
+	SignNoHandshake SignRule = "no_handshake"
+	// SignSwitchedOff is use of what an administrator switched off.
+	SignSwitchedOff SignRule = "switched_off"
+)
+
+// signKinds are the rules with their kinds.
+func signKinds() map[SignRule]SignKind {
+	return map[SignRule]SignKind{
+		SignForbiddenCall: SignCertain, SignTokenElsewhere: SignCertain, SignNoHandshake: SignCertain, SignSwitchedOff: SignCertain,
+	}
+}
+
+// Kind is the rule's kind, "" for a value that is no rule.
+func (r SignRule) Kind() SignKind { return signKinds()[r] }
+
+// SignSeen is what a sign saw, as the row and the API hold it: it names no path, no package or repository and no credential. A rule sets
+// its own members alone.
+type SignSeen struct {
+	// What, Family and Method are of a forbidden call: what of it no Bastion sends, the family of its path and its method.
+	What   string `json:"what,omitempty"`
+	Family string `json:"family,omitempty"`
+	Method string `json:"method,omitempty"`
+	// Route is the pattern of the route the token was presented on.
+	Route string `json:"route,omitempty"`
+	// Switch is what was switched off.
+	Switch string `json:"switch,omitempty"`
+	// Calls counts the calls, Names the replica names, that together made the case.
+	Calls int64 `json:"calls,omitempty"`
+	Names int64 `json:"names,omitempty"`
+}
+
+// SignExpected is what a Bastion does instead.
+type SignExpected struct {
+	// HandshakeWithinSeconds is how often a replica makes its handshake.
+	HandshakeWithinSeconds int `json:"handshakeWithinSeconds,omitempty"`
+	// Since is when it was switched off and WithinSeconds how long a Bastion may go on using it.
+	Since         *time.Time `json:"since,omitempty"`
+	WithinSeconds int        `json:"withinSeconds,omitempty"`
+}
+
+// Case is one occurrence of a rule.
+type Case struct {
+	// Bastion is the registration's name, BastionID its principal ID and TokenID the ID of the token the call carried.
+	Bastion, BastionID, TokenID string
+	Rule                        SignRule
+	Seen                        SignSeen
+	Expected                    SignExpected
+	// Replica is the name the caller gave itself (the clipped Quader-Bastion-Replica) and Address where it called from; each may be empty.
+	Replica string
+	Address netip.Addr
+	At      time.Time
+}
+
+// Cases are the occurrences of one rule at one registration that are written together: Case is the one that is shown, Count how many
+// there were, FirstAge and LastAge how long ago the first and the last were. The ages are placed by the database's clock, so no
+// replica's own clock reaches a row.
+type Cases struct {
+	Case
+	Count             int64
+	FirstAge, LastAge time.Duration
+}
+
+const (
+	// signEventEvery is the least time between two events of a sign that goes on.
+	signEventEvery = time.Hour
+	// signQuiet closes a sign that is not certain once it was not seen for so long.
+	signQuiet = 24 * time.Hour
+	// foreignKeyViolation is the SQLSTATE of a sign of a registration that was deleted meanwhile.
+	foreignKeyViolation = "23503"
+)
+
+// The reasons of bastion.sign.closed.
+const (
+	SignAcknowledged = "acknowledged"
+	SignQuiet        = "quiet"
+)
+
+// SignDatabase is what [Signs] needs of the database; *postgres.DB implements it.
+type SignDatabase interface {
+	meta.Runner
+	Reader
+}
+
+// Signs is the one writer of the table bastion_sign: every opening, continuation and closing is written with its audit event in one
+// transaction.
+type Signs struct {
+	db  SignDatabase
+	rec audit.Recorder
+}
+
+// NewSigns returns the signs over db.
+func NewSigns(db SignDatabase, rec audit.Recorder) *Signs {
+	if rec == nil {
+		rec = audit.Nop{}
+	}
+	return &Signs{db: db, rec: rec}
+}
+
+// Raise writes cases of a rule. The first case of a rule, and the first one younger than the sign's closing, opens the sign; one
+// older than the closing changes nothing; any other adds to the open sign, with one event an hour. A registration deleted meanwhile is no
+// error.
+func (s *Signs) Raise(ctx context.Context, c Cases) error {
+	kind := c.Rule.Kind()
+	if kind == "" || c.Count < 1 {
+		return errors.New("bastionmain: a sign needs a rule and a count")
+	}
+	seen, expected := string(mustJSON(c.Seen)), string(mustJSON(c.Expected))
+	addr := ""
+	if c.Address.IsValid() {
+		addr = c.Address.Unmap().WithZone("").String()
+	}
+	err := s.db.InTx(ctx, func(tx meta.Tx) error {
+		qs := principal.Queries(tx)
+		opened, err := qs.BastionSignInsert(ctx, q.BastionSignInsertParams{
+			BastionID: c.BastionID, Rule: string(c.Rule), Kind: string(kind), FirstAgeSecs: c.FirstAge.Seconds(), LastAgeSecs: c.LastAge.Seconds(),
+			Count: c.Count, Seen: seen, Expected: expected, Replica: c.Replica, Address: addr,
+		})
+		if err != nil {
+			return err
+		}
+		if len(opened) > 0 {
+			return s.opened(ctx, tx, c, kind, addr, opened[0].Time)
+		}
+		rows, err := qs.BastionSignLock(ctx, q.BastionSignLockParams{
+			LastAgeSecs: c.LastAge.Seconds(), EventSecs: signEventEvery.Seconds(), BastionID: c.BastionID, Rule: string(c.Rule),
+		})
+		switch {
+		case err != nil || len(rows) == 0 || !rows[0].Younger:
+			return err // no row: the registration was deleted between the two statements
+		case !rows[0].Open:
+			first, err := qs.BastionSignReopen(ctx, q.BastionSignReopenParams{
+				Kind: string(kind), FirstAgeSecs: c.FirstAge.Seconds(), LastAgeSecs: c.LastAge.Seconds(), Count: c.Count, Seen: seen,
+				Expected: expected, Replica: c.Replica, Address: addr, BastionID: c.BastionID, Rule: string(c.Rule),
+			})
+			if err != nil {
+				return err
+			}
+			return s.opened(ctx, tx, c, kind, addr, first.Time)
+		}
+		added, err := qs.BastionSignAdd(ctx, q.BastionSignAddParams{
+			Count: c.Count, LastAgeSecs: c.LastAge.Seconds(), EventDue: rows[0].EventDue, BastionID: c.BastionID, Rule: string(c.Rule),
+		})
+		if err != nil || !rows[0].EventDue {
+			return err
+		}
+		return s.event(ctx, tx, audit.EventBastionSignContinued, c, addr, map[string]any{
+			"rule": c.Rule, "count": added.SinceEvent, "lastAt": added.LastAt.Time.UTC(),
+		})
+	})
+	if postgres.IsState(err, foreignKeyViolation) {
+		return nil
+	}
+	return err
+}
+
+func (s *Signs) opened(ctx context.Context, tx meta.Tx, c Cases, kind SignKind, addr string, first time.Time) error {
+	return s.event(ctx, tx, audit.EventBastionSignOpened, c, addr, map[string]any{
+		"rule": c.Rule, "kind": kind, "seen": c.Seen, "expected": c.Expected, "replica": c.Replica, "address": addr, "firstAt": first.UTC(),
+	})
+}
+
+// event writes an event of the registration's own doing.
+func (s *Signs) event(ctx context.Context, tx meta.Tx, typ string, c Cases, addr string, details map[string]any) error {
+	return s.rec.RecordTx(ctx, tx, audit.Event{
+		Type: typ, Outcome: audit.Success,
+		Actor:   BastionActor(Recognition{BastionID: c.BastionID, Bastion: c.Bastion, TokenID: c.TokenID}),
+		Source:  audit.Source{ClientAddr: addr},
+		Subject: audit.Subject{Kind: "bastion", ID: c.BastionID, Name: c.Bastion}, Details: mustJSON(details),
+	})
+}
+
+// Acknowledge closes the open sign of a rule on an administrator's word (R-BAS-9350). A sign that is closed already, or was never open,
+// changes nothing; a registration or a rule that does not exist is a 404.
+func (s *Signs) Acknowledge(ctx context.Context, c principal.Caller, name string, rule SignRule) error {
+	if rule.Kind() == "" {
+		return principal.NotFound("The sign")
+	}
+	err := s.db.InTx(ctx, func(tx meta.Tx) error {
+		qs := principal.Queries(tx)
+		regs, err := qs.BastionLock(ctx, name)
+		if err != nil {
+			return err
+		}
+		if len(regs) == 0 {
+			return notFound()
+		}
+		counts, err := qs.BastionSignAcknowledge(ctx, q.BastionSignAcknowledgeParams{BastionID: regs[0].ID, Rule: string(rule)})
+		if err != nil || len(counts) == 0 {
+			return err
+		}
+		return s.closed(ctx, tx, c.Actor, c.Source, regs[0].ID, name, rule, counts[0], SignAcknowledged)
+	})
+	return principal.DBErr("bastion.sign.acknowledge", err)
+}
+
+// CloseQuiet closes the signs that are not certain and were not seen for signQuiet. Every replica runs it once an hour.
+func (s *Signs) CloseQuiet(ctx context.Context) error {
+	return s.db.InTx(ctx, func(tx meta.Tx) error {
+		rows, err := principal.Queries(tx).BastionSignCloseQuiet(ctx, signQuiet.Seconds())
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			actor := audit.Actor{Kind: "bastion", ID: r.BastionID, Name: r.Name}
+			if err := s.closed(ctx, tx, actor, audit.Source{}, r.BastionID, r.Name, SignRule(r.Rule), r.Count, SignQuiet); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (s *Signs) closed(ctx context.Context, tx meta.Tx, by audit.Actor, src audit.Source, id, name string, rule SignRule, count int64, reason string) error {
+	return s.rec.RecordTx(ctx, tx, audit.Event{
+		Type: audit.EventBastionSignClosed, Outcome: audit.Success, Actor: by, Source: src,
+		Subject: audit.Subject{Kind: "bastion", ID: id, Name: name},
+		Details: mustJSON(map[string]any{"rule": rule, "count": count, "reason": reason}),
+	})
+}

@@ -15,8 +15,8 @@ rendered from it ([checklist.md there](https://github.com/guided-traffic/quader/
 requirement lists the feature in its `Covers:` line. *open*: no requirement does. For entries with priority
 *Out of scope*, open is the intended end state.
 
-**Totals.** 2,208 catalog features on 58 pages: 1,076 specified, 1,132 open. 2,111 spec
-requirements: 1,258 cover catalog features, 853 cover none (`quader-only`, [listed at the
+**Totals.** 2,208 catalog features on 58 pages: 1,076 specified, 1,132 open. 2,112 spec
+requirements: 1,258 cover catalog features, 854 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -2922,7 +2922,7 @@ Requirements whose `Covers:` line says `quader-only`: Quader's own design work t
 catalog feature measures. They count toward the requirement total, not toward any share.
 
 <details>
-<summary>853 requirements</summary>
+<summary>854 requirements</summary>
 
 | Requirement | Title | Priority | Spec page |
 |---|---|---|---|
@@ -3279,6 +3279,7 @@ catalog feature measures. They count toward the requirement total, not toward an
 | R-BAS-138 | The deployments of one registration share its ceiling, slots and throughput | P1 | [bastion.md](../spec/bastion.md) |
 | R-BAS-139 | A Bastion serves a link to one file and refuses it as the main installation does | P1 | [bastion.md](../spec/bastion.md) |
 | R-BAS-140 | A Bastion's cache hits count as downloads at the main installation | P1 | [bastion.md](../spec/bastion.md) |
+| R-BAS-9350 | The main installation notices what no Bastion does | P1 | [bastion.md](../spec/bastion.md) |
 | R-CI-029 | CI state across replicas, Valkey outages and restores | MVP | [ci-federation.md](../spec/ci-federation.md) |
 | R-CI-030 | Background tasks of the CI exchange | MVP | [ci-federation.md](../spec/ci-federation.md) |
 | R-CI-032 | Writes where the CI system asserts no protection | MVP | [ci-federation.md](../spec/ci-federation.md) |

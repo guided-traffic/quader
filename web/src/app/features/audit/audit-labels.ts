@@ -129,6 +129,12 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.bastion.project.allowed:Project allowed for a Bastion`;
     case 'bastion.project.removed':
       return $localize`:@@audit.action.bastion.project.removed:Project taken off a Bastion`;
+    case 'bastion.sign.closed':
+      return $localize`:@@audit.action.bastion.sign.closed:Sign on a Bastion closed`;
+    case 'bastion.sign.continued':
+      return $localize`:@@audit.action.bastion.sign.continued:Sign on a Bastion goes on`;
+    case 'bastion.sign.opened':
+      return $localize`:@@audit.action.bastion.sign.opened:Sign on a Bastion opened`;
     case 'bastion.updated':
       return $localize`:@@audit.action.bastion.updated:Bastion changed`;
     case 'ci_account.connected':

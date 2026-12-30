@@ -645,6 +645,22 @@ type BastionServed struct {
 	LostAt     pgtype.Timestamptz
 }
 
+type BastionSign struct {
+	BastionID  pgtype.UUID
+	Rule       string
+	Kind       string
+	FirstAt    pgtype.Timestamptz
+	LastAt     pgtype.Timestamptz
+	Count      int64
+	Seen       json.RawMessage
+	Expected   json.RawMessage
+	Replica    string
+	Address    *netip.Addr
+	EventAt    pgtype.Timestamptz
+	EventCount int64
+	ClosedAt   pgtype.Timestamptz
+}
+
 type BastionSpooledEvent struct {
 	ID        pgtype.UUID
 	KeepUntil pgtype.Timestamptz

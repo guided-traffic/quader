@@ -9666,6 +9666,50 @@ Acceptance criteria:
   declared token's revocation answers `409 managed_by_config` by ID, and a report of its value revokes nothing (Q-BAS-517); a run without the declaration releases the registration and keeps it and its issued token.
 - Chart: `TestR_BAS_127_TheDeclaredBastionsReachTheMigrationJobAlone`. Web: the card's case of `bastions.spec.ts`.
 
+## Signs of a Bastion that no longer behaves like one
+
+A Bastion stands in the internet with a token of the main installation. A pod that was taken over still speaks with that token, so the main
+installation looks at what the token does.
+
+### R-BAS-9350 · The main installation notices what no Bastion does
+Priority: **P1** · Covers: quader-only
+
+A Bastion judges a client's request with the function the main installation judges its forward with (R-BAS-014), introduces every replica by a
+handshake (R-BAS-010) and learns a change of its registration within a minute (R-BAS-015). What contradicts that opens a **sign** on the
+registration.
+
+| Kind | What it says | It ends |
+|---|---|---|
+| `certain` | No healthy Bastion causes it, whatever its clients send | when an administrator acknowledges it |
+| `likely` | Unusual for a Bastion; it can have a harmless cause | the same, or 24 hours after it was last seen |
+| `through` | An attack passes through the Bastion; its clients can cause it | the same, or 24 hours after it was last seen |
+
+**No act of Quader hangs on a sign.** It refuses what it refuses anyway, records, warns and leaves the disable to a person
+([Q-BAS-96560](#q-bas-96560--a-certain-sign-disables-nothing-by-itself)). No automatic act may ever hang on a sign of the kind `likely` or
+`through`: a client outside could cause it.
+
+```mermaid
+flowchart LR
+  C[A case] --> R{Open row of the rule?}
+  R -- no --> O[Row opened<br>bastion.sign.opened]
+  R -- yes --> A[Counted<br>bastion.sign.continued once an hour]
+  O --> E[Closed by an administrator, or quiet for a day where the kind allows it<br>bastion.sign.closed]
+  A --> E
+  E -- a later case --> O
+```
+
+One row per registration and rule (`bastion_sign`) keeps the first and the last time, the count, what was seen and what was expected. It names no
+path, package or credential. The times are the database's: a replica hands over how long ago a case was. A case older than the acknowledgement
+does not open the sign again, a later one does. The row and its event are one transaction; the events
+([R-OPS-016](operations-and-observability.md)) are not journaled and reach no Bastion's feed.
+
+**Code:** [sign.go](../../internal/bastionmain/sign.go) (`Signs`, the table's one writer; the rules and their kinds),
+[events_bastion_iface.go](../../internal/audit/events_bastion_iface.go), migration
+[00406_bastion_sign.sql](../../internal/meta/postgres/migrations/00406_bastion_sign.sql).
+
+**Tests.** Integration, area `bastionreg`: `TestR_BAS_9350_ASignIsOneRowWithItsEvents`
+([signs_test.go](../../test/integration/bastionreg/signs_test.go)).
+
 ## Deferred
 
 | Item | Note |
@@ -21100,6 +21144,25 @@ lowered and the handshake that brings them gets no answer, forwards run under th
 `TestR_BAS_027_NoAnsweredHandshakeForUnreachableAfterBeginsUnreachable`,
 `TestR_BAS_027_AMainInstallationThatAnswersNothingBeginsUnreachableAtUnreachableAfter`,
 `TestR_BAS_027_ASwallowedHandshakeIsJudgedWhereItEnds`, `TestR_BAS_027_AStartingReplicaNeedsAnAnsweredHandshake`.
+
+### Q-BAS-96560 · A certain sign disables nothing by itself
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-BASTIONSIGNS-1) — selected from the options below; it
+stands until the owner objects.
+
+Context: a sign of the kind `certain` (R-BAS-9350) says that no healthy Bastion causes what was seen. The main installation could answer it with
+the disable of R-BAS-133.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Nothing acts; the sign is a row, an event, a metric and an alert (chosen) | The refusal already takes the call away; the disable stays a person's decision | A holder of the token goes on with what a Bastion may do until a person acts |
+| (b) A certain sign disables the registration | Ends the use at once | Cuts every client of the Bastion off; an administrator who tries the token by hand would cause it |
+| (c) A switch per registration | Each operator chooses | One setting more that nobody has a figure for, with the failure of (b) where it is on |
+
+**Choice:** (a). What a certain sign sees is refused, or answered as before, so the disable would end only what the Bastion may do anyway. Whether
+that is worth an outage for every client is judged by who knows if somebody was testing.
+
+**Applied in the spec:** R-BAS-9350. Code: [sign.go](../../internal/bastionmain/sign.go).
 
 ## What this does not cover
 

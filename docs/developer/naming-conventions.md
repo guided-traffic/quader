@@ -684,7 +684,7 @@ release name of at most 28, or 35 if it contains `quader`); the message names th
 | Registration principal | kind `bastion`; API reference `bastion:<name>` | holds no policy entry, role, ownership or membership: every such write answers `422 principal_not_allowed` |
 | Bastion token | `qdr_bst_…` (57 characters) | owner is the registration; always expires; at most `auth.tokens.max_active_per_principal.bst` unrevoked per registration; `created_via` `api`, `ui` or `admin-cli`; hint `qdr_bst_` and four characters |
 | Commands | `quader admin bastion create <name>`, `quader admin bastion token create <name> [--ttl <duration>]`, `quader admin bastion token revoke <name> <token-id>` | from an `api` pod, actor `admin-cli` |
-| Tables | `bastion` (its column `handover`, the switch of the handover per blob, off for a new registration, migration 00110), `bastion_contact` (transient) | migrations 00032 to 00034, 00110 |
+| Tables | `bastion` (its column `handover`, the switch of the handover per blob, off for a new registration, migration 00110), `bastion_contact` (transient), `bastion_sign` (the signs of R-BAS-9350) | migrations 00032 to 00034, 00110, 00406 |
 | Limiter of the download intake | `bastion.download_events`, bucket `bastion:<registration ID>`, a batch charged by its events in units of 100 (`bastions.downloads.events_per_second`, `events_burst`) | cluster scope ([R-BAS-016](../spec/bastion.md)) |
 
 ## Projects

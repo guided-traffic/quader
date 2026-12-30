@@ -1,8 +1,8 @@
 package audit
 
 // The events of the Bastion interface that the main installation writes itself (R-BAS-010, R-BAS-016, R-BAS-138): the
-// change of what a Bastion replica reports about itself, the count of download events a Bastion lost, and a deployment
-// that joined a registration. The first two are asynchronous: they record access to the interface and never gate a change.
+// change of what a Bastion replica reports about itself, the count of download events a Bastion lost, a deployment
+// that joined a registration, and the signs of a registration (R-BAS-9350). The first two are asynchronous: they record access to the interface and never gate a change.
 // The join is transactional, written with the contact that caused it, since the feed maps it to a settings entry that makes
 // every Bastion handshake again for the new count. The events of the registration lifecycle (bastion.created and the like)
 // belong to the registration service (R-BAS-004). The actor is the Bastion registration (kind bastion) with the Bastion token
@@ -13,6 +13,9 @@ const (
 	EventBastionContact            = "bastion.contact"
 	EventBastionDownloadsDropped   = "bastion.downloads.dropped"
 	EventBastionDeploymentsChanged = "bastion.deployments.changed"
+	EventBastionSignOpened         = "bastion.sign.opened"
+	EventBastionSignContinued      = "bastion.sign.continued"
+	EventBastionSignClosed         = "bastion.sign.closed"
 )
 
 func init() {
@@ -40,5 +43,24 @@ func init() {
 		Name: EventBastionDeploymentsChanged, Category: CategorySystem, Mode: Transactional,
 		Schema: `{"type":"object","required":["before","after"],"properties":{"before":{"type":"integer","minimum":0},` +
 			`"after":{"type":"integer","minimum":1},"responseBaseUrl":{"type":"string"},"replica":{"type":"string"}}}`,
+	})
+	// The signs of a registration (R-BAS-9350), each written with the row it is about: what no healthy Bastion does, once
+	// when the sign opens, once an hour while it goes on, and once when an administrator acknowledges it or it was quiet for a day.
+	// seen and expected hold no path, no package and no credential. No feed entry: a Bastion learns nothing of its signs.
+	Register(EventType{
+		Name: EventBastionSignOpened, Category: CategorySystem, Mode: Transactional,
+		Schema: `{"type":"object","required":["rule","kind","seen","expected","replica","address","firstAt"],"properties":{` +
+			`"rule":{"type":"string"},"kind":{"enum":["certain","likely","through"]},"seen":{"type":"object"},"expected":{"type":"object"},` +
+			`"replica":{"type":"string"},"address":{"type":"string"},"firstAt":{"type":"string"}}}`,
+	})
+	Register(EventType{
+		Name: EventBastionSignContinued, Category: CategorySystem, Mode: Transactional,
+		Schema: `{"type":"object","required":["rule","count","lastAt"],"properties":{"rule":{"type":"string"},` +
+			`"count":{"type":"integer","minimum":1},"lastAt":{"type":"string"}}}`,
+	})
+	Register(EventType{
+		Name: EventBastionSignClosed, Category: CategorySystem, Mode: Transactional,
+		Schema: `{"type":"object","required":["rule","count","reason"],"properties":{"rule":{"type":"string"},` +
+			`"count":{"type":"integer","minimum":1},"reason":{"enum":["acknowledged","quiet"]}}}`,
 	})
 }

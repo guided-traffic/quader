@@ -27,6 +27,8 @@ import "github.com/guided-traffic/quader/internal/backup/tables"
 //     usage it guards is transient too, so after a restore a report sent again is counted as the new one it then is.
 //   - bastion_deleted_token (00373): data. What a rejection reads of a deleted registration's tokens (Q-BAS-15533): hashes, as
 //     api_token's, and like its revoked rows restored with their point, so a use after a restore is still logged.
+//   - bastion_sign (00406): data. What a registration did that no Bastion does (R-BAS-9350). A restore brings back the signs open at its
+//     point; an administrator looks again.
 //
 // The registration has no revision column of its own: principal.revision is its ETag (00013).
 func init() {
@@ -42,4 +44,5 @@ func init() {
 	tables.Register("bastion_served", tables.Data, tables.Options{})
 	tables.Register("bastion_usage_report", tables.Transient, tables.Options{})
 	tables.Register("bastion_deleted_token", tables.Data, tables.Options{})
+	tables.Register("bastion_sign", tables.Data, tables.Options{})
 }

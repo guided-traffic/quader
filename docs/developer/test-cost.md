@@ -10419,3 +10419,13 @@ Measured on the development machine (`darwin/arm64`) with other work beside it [
 | Integration, `proxy` | the two applications of a change that names no version, in the test's order; it waits for no poll | 0.4 s | three answers of a few bytes | none measurable |
 
 No client and no end-to-end case. With 25 formats the same: the rules' writer is one for every format.
+
+## 586. What the row of a Bastion's sign adds (SRF-BASTIONSIGNS-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `bastionreg` | one test of the row and its events against PostgreSQL | 0.5 s | none | about a second |
+
+With 25 formats nothing grows.
