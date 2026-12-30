@@ -278,15 +278,8 @@ its base URL is a host of `endpoints.default.hostRoots` of the chart `quader`, s
 
 1. Within a minute of the start the card's head says **Connected**, followed by the host its replicas reported; it must be your
    `base_url`. **Replicas** lists each replica with its last contact.
-2. The **Replicas** line says how the limits count:
-
-| The line | Means |
-|---|---|
-| "… · limits shared through Valkey" | The replicas count together |
-| "… · limits per replica" | No Valkey: each replica counts its share alone |
-| "Valkey unreachable: the replicas count their limits alone." | Check the Valkey |
-| "The configured Valkey is the main installation's; this Bastion does not use it." | Configure a Valkey of its own and roll out |
-
+2. The line under **Now** says whether the replicas share their limits, blocks and cache
+   ([Whose the figures are](run-a-bastion.md#whose-the-figures-are)).
 3. From outside your network, read a package with the snippets of **Set up client**; a second read comes from the cache.
 
 Metrics and alerts: [Run a Bastion](run-a-bastion.md).

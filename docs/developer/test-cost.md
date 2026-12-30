@@ -10080,3 +10080,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Chart | rows in `TestR_BAS_025_ReplicasAreRenderedIntoTheConfiguration` | no new render | none | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows.
+
+## 556. What saying whose a Bastion's state is adds (SRF-BASTIONSTATESHOWN-1, the page, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Vitest | nineteen cases of `bastions.spec.ts` in place of three, two of `bastion-limits-page.spec.ts` | 2 s together, most of it six axe passes; eleven are plain unit cases of 0 ms | at most 100 objects in memory | the job `web` about 1 s |
+| Vitest | one case of `table-group.spec.ts` | under 5 ms | twenty objects | none measurable |
+| Renders | `admin-bastions-sharing`: ten Bastions instead of five, four pictures instead of three | 53 s instead of 23 s | answered in the browser | the leg of `ui-layout` that holds the screen 30 s |
+
+No integration case, no client and no end-to-end case. With 25 formats nothing grows.

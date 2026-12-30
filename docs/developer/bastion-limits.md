@@ -301,8 +301,8 @@ At most four builders at once (rule 10 of the project plan). The waves are the o
   ([bastion-limits-page.ts](../../web/src/app/features/bastions/bastion-limits-page.ts)) with `orderBastionRules` of `limit-rules.ts`; the
   overview's **Place** and **By place** of a caller's page and of the profile's own usage ([usage-places.ts](../../web/src/app/features/usage/usage-places.ts)). Decisions
   Q-UI-1485 to Q-UI-1489 and Q-UI-1593; the mode's dialog previews the Bastion's place (`modePreview('bastion:<name>')`). With E9b's report the state line takes the cache's fill,
-  capacity and protected bytes from one replica (the bucket backend reports the whole Bastion's cache in each; *since E19* it adds up the
-  replicas whose `cache.shared` is false and takes the shared one once) and names the block reasons
+  capacity and protected bytes from one replica (the bucket backend reports the whole Bastion's cache in each; *since 2026-12-30* it names
+  the fullest of the caches replicas hold alone and adds up nothing, `bastion-shared-state.ts`, Q-UI-85430) and names the block reasons
   of its closed list (`refusals`, `failed_auth`, `refused_requests`) in words, on the card and on **Blocks** (`blockReasonText`). A
   declared registration (R-BAS-127) shows the section as every other card; its addresses are text there as well. Tests: Vitest, 19 cases in `bastions.spec.ts`,
   `bastion-limits-page.spec.ts` and `usage.spec.ts`, about 2.5 s together, fixtures only.
@@ -339,6 +339,13 @@ At most four builders at once (rule 10 of the project plan). The waves are the o
   `headWarnings` of [bastion-fold.ts](../../web/src/app/features/bastions/bastion-fold.ts): the warnings the state badge does not say,
   each a `kind` and a few words, in the card's order. The head of a folded card shows the first one with "+n" and a tooltip naming each
   (`.head-warning`). **Replicas** and **Tokens** still open themselves on a warning.
+- **Changed on 2026-12-30** (R-UI-240, R-UI-241, Q-UI-85430, Q-UI-85440): whose each figure is.
+  [bastion-shared-state.ts](../../web/src/app/features/bastions/bastion-shared-state.ts) groups the running replicas' reports by base URL
+  (`deploymentStates`) and reads from them the figures (`bastionState`: the shared one, or the highest of one replica, with its place), the
+  sentence under **Now** (`stateLines`, drawn by `<quader-bastion-state-lines>` on the card and on **Blocks**), what a replica holds alone
+  (`ownFigures`) and the lines of `belowMinimum`. The open **Replicas** is
+  [bastion-replicas.ts](../../web/src/app/features/bastions/bastion-replicas.ts), its order `outOfStep` and `listOrder` of
+  `bastion-state.ts`. The browser decides none of `presence`, `behind` and `belowMinimum`: the server sends them.
 
 ### E13 · Egress addresses on the registration
 

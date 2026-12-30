@@ -23,7 +23,8 @@ import { seriousViolations } from '../../testing/axe';
 import { DraftStore } from '../../shared/drafts';
 import { answerOf, browserStorage, button, buttonByText, renderScreen, settle, storedText, text, type, typeAndLeave, typeInto, unavailableReason } from '../../testing/screen';
 import { ADDRESS_MARKS, breakParts } from '../../shared/break-parts';
-import { BASTION_TOKEN_WARN_DAYS, bastionState, contactHealth, deployments, headHosts, hostOf, sharing, tokenExpiry, tokenHealth } from './bastion-state';
+import { BASTION_TOKEN_WARN_DAYS, contactHealth, deployments, headHosts, hostOf, tokenExpiry, tokenHealth } from './bastion-state';
+import { BastionState, bastionState, stateLines } from './bastion-shared-state';
 import { handoverRows } from './bastion-handover';
 import { formatTime } from '../../shared/time-format';
 import { plainText } from '../../shared/value-list';
@@ -75,7 +76,8 @@ describe('Bastions screen (R-BAS-007)', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     const rows = partners.querySelectorAll('table')[0]!.querySelectorAll('tbody tr');
     expect(rows).toHaveLength(2);
-    const first = text(rows[0]!);
+    // By name (R-UI-240): m8v2j stands before x2k4q.
+    const first = text(rows[1]!);
     for (const part of ['quader-bastion-7d9c-x2k4q', '198.51.100.20', '0.15.0']) {
       expect(first).toContain(part);
     }
@@ -87,7 +89,7 @@ describe('Bastions screen (R-BAS-007)', () => {
       'Last contact',
     ]);
     expect(partners.querySelector('tr.group-row')).toBeNull();
-    const facts = rows[0]!.querySelector('th [data-testid="bastion-contact-facts"]')!;
+    const facts = rows[1]!.querySelector('th [data-testid="bastion-contact-facts"]')!;
     expect([...facts.children].map((c) => text(c))).toEqual(['198.51.100.20', 'Version 0.15.0']);
     expect(partners.querySelector('table caption')?.textContent?.trim()).toBe('Replicas of partners');
     const time = rows[0]!.querySelector('td time')!;
@@ -455,7 +457,7 @@ describe('Bastions screen (R-BAS-007)', () => {
     expect(look('f-unconfirmed')).toEqual([
       'warningDisable not confirmed',
       'badge state warn',
-      'No replica has confirmed it yet. The main installation refuses its requests; its replicas serve from their cache until their next contact, at most their grace period.',
+      'Not every replica has confirmed it. The main installation refuses the Bastion\'s requests; a replica that has not learned of the disable serves from its cache until its next contact, at most for its grace period.',
     ]);
     // A badge with a tooltip is reached by the keyboard; one without is not.
     expect(badge('c-lost').getAttribute('tabindex')).toBe('0');
@@ -1201,6 +1203,7 @@ describe("A Bastion's limits, throughput, switches and state on its card (R-UI-2
       limited: 2,
       blocked: 1,
       blocks: [{ address: '203.0.113.9/32', until: inDays(0.01), reason: 'refusals' }],
+      sharedState: sampleSharedState({ blocked: 1, limited: 3 }),
       ...over,
     });
   const withProfiles = (g: <A>(token: abstract new (...args: never[]) => A) => A): void => {
@@ -1290,7 +1293,7 @@ describe("A Bastion's limits, throughput, switches and state on its card (R-UI-2
     expect(help['About Preset']).toBe(
       "Internet: strict limits, administrators too. Partner network: the installation's own profiles. Internal: no limits, everything counted. A choice first shows what it replaces.",
     );
-    expect(help['About Now']).toBe("What the Bastion's replicas reported in the last 5\u00a0minutes, added up.");
+    expect(help['About Now']).toBe("What the Bastion's running replicas reported in the last 5\u00a0minutes.");
     // Nothing that explains a setting is a paragraph: the web interface's row has no line under it.
     expect(rows[0]!.querySelector('[below]')).toBeNull();
     const body = text(partners);
@@ -1326,33 +1329,33 @@ describe("A Bastion's limits, throughput, switches and state on its card (R-UI-2
     const parts = (name: string): string[] =>
       [...limitsOf(root, name).querySelectorAll('[data-testid="bastion-now"] .state-line')[0]!.querySelectorAll(':scope > span')].map((s) => text(s));
     expect(parts('partners')).not.toContain('21 MB/s from the main installation');
-    expect(text(limitsOf(root, 'partners').querySelector('[data-testid="bastion-throughput-row"]')!)).toContain('21 MB/s of 200 MB/s');
+    expect(text(limitsOf(root, 'partners').querySelector('[data-testid="bastion-throughput-row"]')!)).toContain('21 of 200 MB/s');
     expect(parts('standby')).toContain('21 MB/s from the main installation');
     expect(limitsOf(root, 'standby').querySelector('[role="meter"]')).toBeNull();
   });
 
-  it("R-UI-240 on the volume backend the state line adds up each replica's own cache", async () => {
+  it("R-UI-240 on the volume backend the state line names the fullest replica's cache, and that it is one replica's", async () => {
     const own = (replica: string, bytes: number): Bastion['status'][number] =>
       report(replica, { cache: { shared: false, bytes, capacityBytes: 10e9, hits: 970, misses: 30, evictions: 4, protectedBytes: 2e9 } });
     const { root } = await renderScreen(BastionList, {
       capabilities: ADMIN,
       setup: (g) =>
         void ((g(BastionsApi) as FakeBastionsApi).bastions = [
-          sampleBastion({ status: [own('quader-bastion-7d9c-x2k4q', 7e9), own('quader-bastion-7d9c-m8v2j', 5e9)] }),
+          sampleBastion({ status: [own('quader-bastion-7d9c-x2k4q', 5e9), own('quader-bastion-7d9c-m8v2j', 7e9)] }),
         ]),
     });
     const state = limitsOf(root, 'partners').querySelector('[data-testid="bastion-now"]')!;
     // One line of parts (W-41 D27): the callers are its last part, no second line.
     expect(state.querySelectorAll('.state-line')).toHaveLength(1);
     expect([...state.querySelector('.state-line')!.querySelectorAll(':scope > span')].map((s) => text(s))).toEqual([
-      'Cache 12.0 of 20.0 GB',
+      'Cache 7.0 of 10.0 GB at one replica',
       '97 % hits',
-      '4.0 GB protected',
-      '4 callers limited · 1 address blocked',
+      '2.0 GB protected',
+      '3 callers limited · 1 address blocked',
     ]);
   });
 
-  it("R-UI-240 on the bucket backend the state line takes the cache once and adds up each replica's reads and callers of the last five minutes, with the meter and the link to the blocks", async () => {
+  it("R-UI-240 on the bucket backend the state line takes the cache once, adds up the reads of the last five minutes and names what the replicas count together, with the meter and the link to the blocks", async () => {
     const { root } = await renderScreen(BastionList, {
       capabilities: ADMIN,
       setup: (g) =>
@@ -1366,22 +1369,38 @@ describe("A Bastion's limits, throughput, switches and state on its card (R-UI-2
       'Cache 7.0 of 10.0 GB',
       '97 % hits',
       '4.5 GB protected',
-      '4 callers limited · 1 address blocked',
+      '3 callers limited · 1 address blocked',
     ]);
     // The meter stands under the field it measures (W-39 D13).
     const row = limitsOf(root, 'partners').querySelector('[data-testid="bastion-throughput-row"]')!;
     const meter = row.querySelector('[role="meter"]')!;
     expect(meter.getAttribute('aria-valuenow')).toBe('21');
-    expect(text(row)).toContain('41 MB/s of 200 MB/s');
+    expect(text(row)).toContain('41 of 200 MB/s');
     // The bar is the data colour below 70 %, never green.
     expect(row.querySelector('.fill.warn, .fill.bad')).toBeNull();
     const callers = state.querySelector<HTMLAnchorElement>('[data-testid="bastion-state-callers"]')!;
-    // The address once though both replicas name it; why each is blocked is the tab Blocks' (the card names no reason).
-    expect(text(callers)).toBe('4 callers limited · 1 address blocked');
+    // What both count through Valkey, once: neither the sum of 2 and 2 nor the 2 of one; why each is blocked is the tab Blocks' (the card names no reason).
+    expect(text(callers)).toBe('3 callers limited · 1 address blocked');
     expect(text(state)).not.toContain('Too many requests');
     expect(callers.getAttribute('href')).toBe('/admin/bastions/partners/limits/blocks');
     // A report older than five minutes is no state.
     expect(text(limitsOf(root, 'standby').querySelector('[data-testid="bastion-no-report"]')!)).toBe('No report in the last 5 minutes');
+  });
+
+  it("R-UI-240 without Valkey the meter is the busiest replica's: one of two at its share reads 100 %, not half", async () => {
+    const alone = (replica: string, rate: number): Bastion['status'][number] =>
+      report(replica, {
+        throughput: { limited: rate > 0, shareBytesPerSecond: 100e6, bytesPerSecondByClass: { anonymous: rate, signedIn: 0, catalogue: 0 } },
+        sharedState: sampleSharedState({ state: 'per_replica' }),
+      });
+    const { root } = await renderScreen(BastionList, {
+      capabilities: ADMIN,
+      setup: (g) =>
+        void ((g(BastionsApi) as FakeBastionsApi).bastions = [sampleBastion({ status: [alone('quader-bastion-7d9c-x2k4q', 100e6), alone('quader-bastion-7d9c-m8v2j', 0)] })]),
+    });
+    const row = limitsOf(root, 'partners').querySelector('[data-testid="bastion-throughput-row"]')!;
+    expect(row.querySelector('[role="meter"]')!.getAttribute('aria-valuenow')).toBe('100');
+    expect(text(row)).toContain('100 of 100 MB/s at the busiest replica');
   });
 
   it('R-UI-240 warns where a per-address request figure lies above the edge figure a replica reported, and not below it', async () => {
@@ -1628,7 +1647,7 @@ describe("A Bastion's limits, throughput, switches and state on its card (R-UI-2
     expect(rows).toEqual(['bastion-gui-row', 'bastion-docs-row']);
     expect(standby.querySelector('[data-testid="bastion-gui-row"]')!.nextElementSibling!.getAttribute('data-testid')).toBe('bastion-docs-row');
     // It is no warning either, so the head of a folded card does not name it (Q-UI-1665).
-    expect(headWarnings(lost, Date.now(), null)).toEqual([]);
+    expect(headWarnings(lost, Date.now(), null, 'en')).toEqual([]);
   });
 
   it("R-BAS-104 the card says what the main installation last built for the web interface, and why it builds nothing with what to do", async () => {
@@ -1779,7 +1798,7 @@ describe('Several Bastions, each a card that folds (R-UI-240)', () => {
 
   it('R-UI-240 the head names each warning of the card beyond its state, in the order of the card, and none of a healthy one', () => {
     const now = Date.now();
-    const kinds = (b: Bastion, connections: readonly DownloadLinkConnection[] | null = null): string[] => headWarnings(b, now, connections).map((w) => w.kind);
+    const kinds = (b: Bastion, connections: readonly DownloadLinkConnection[] | null = null): string[] => headWarnings(b, now, connections, 'en').map((w) => w.kind);
     expect(kinds(sampleBastion())).toEqual([]);
     // The state is the badge's: Contact lost and Disable not confirmed are not repeated, and a replica that reports beside a contact an
     // hour old is heard, as the badge Connected says (R-BAS-133): no line beside it says otherwise.
@@ -1810,6 +1829,18 @@ describe('Several Bastions, each a card that folds (R-UI-240)', () => {
     expect(
       kinds(sampleBastion({ contacts: [sampleBastionContact(), sampleBastionContact({ replica: 'quader-bastion-us-1', baseUrl: 'https://pkgs-us.example.com', contactAt: inDays(-1 / 24) })] })),
     ).toEqual(['deployment']);
+    // A silent replica beside a current one, also after 6 days, and one with an older configuration (R-UI-240).
+    const names = (b: Bastion): string[] => headWarnings(b, now, null, 'en').map((w) => w.text);
+    const quiet = (days: number): Bastion => sampleBastion({ contacts: [sampleBastionContact(), sampleBastionContact({ replica: 'b', contactAt: inDays(-days - 0.0001) })] });
+    expect(kinds(quiet(6))).toEqual(['silent']);
+    expect(names(quiet(6))).toEqual(['1 of 2\u00a0replicas not heard for 6 days']);
+    expect(names(quiet(12 / 1440))).toEqual(['1 of 2\u00a0replicas not heard for 12 minutes']);
+    const behind = (n: number): string[] =>
+      names(sampleBastion({ status: sampleBastion().contacts.map((c, i) => sampleBastionReport(c.replica, { behind: i < n })) }));
+    expect([behind(1), behind(2), behind(0)]).toEqual([['1 of 2\u00a0replicas has an older configuration'], ['2 of 2\u00a0replicas have an older configuration'], []]);
+    expect(names(sampleBastion({ contacts: [sampleBastionContact()], status: [sampleBastionReport('quader-bastion-7d9c-x2k4q', { behind: true })] }))).toEqual([
+      'The replica has an older configuration',
+    ]);
     // The Bastion's Valkey (Q-UI-1667): unreachable or the main installation's warns; shared or per replica does not.
     const valkey = (state: Bastion['status'][number]['sharedState']['state']): Bastion =>
       sampleBastion({ status: [sharedReport('quader-bastion-7d9c-x2k4q', state), sharedReport('quader-bastion-7d9c-m8v2j', 'shared')] });
@@ -1877,6 +1908,9 @@ describe("A Bastion's replicas and tokens, one line each (R-UI-240)", () => {
       deployments: 1,
       sharing: 1,
       silentDeployments: [],
+      total: 2,
+      silentReplicas: null,
+      behind: 0,
     });
     // A replica of an earlier rollout beside current ones is no warning: only the current ones are compared; a deployment last heard
     // more than a day ago is no deployment of the warning either.
@@ -1946,7 +1980,7 @@ describe("A Bastion's replicas and tokens, one line each (R-UI-240)", () => {
       baseUrl: 'https://old.example.com',
     });
     const b = sampleBastion({ contacts: [...sampleBastion().contacts, gone], status: [{ ...sharedReport('old', 'refused'), presence: 'earlier' }] });
-    expect(headWarnings(b, Date.now(), null)).toEqual([]);
+    expect(headWarnings(b, Date.now(), null, 'en')).toEqual([]);
     expect(unlistedContacts(b)).toEqual([]);
     expect(deployments(b).map((d) => d.host)).toEqual(['packages.example.com']);
     // Its host stays in the head for the day a deployment that was taken down is named (Q-UI-1641).
@@ -1960,7 +1994,7 @@ describe("A Bastion's replicas and tokens, one line each (R-UI-240)", () => {
     expect(contactHealth({ ...b, contacts: left(6) }, now)).toEqual({ kind: 'silent', since: minutesAgo(6), warn: true });
   });
 
-  it('R-UI-240 the deployments: grouped by base URL, the hosts of the last 24 hours in the head, each bucket counted once', () => {
+  it('R-UI-240 the deployments: grouped by base URL, the hosts of the last 24 hours in the head, the fullest bucket with its host', () => {
     const contacts = [
       contact('eu-1', 1, { baseUrl: 'https://pkgs-eu.example.com' }),
       contact('us-1', 2, { baseUrl: 'https://pkgs-us.example.com:8443/bastion' }),
@@ -1978,14 +2012,11 @@ describe("A Bastion's replicas and tokens, one line each (R-UI-240)", () => {
     expect(headHosts({ contacts }, now)).toEqual(['pkgs-eu.example.com', 'pkgs-us.example.com:8443']);
     expect(headHosts({ contacts: [] }, now)).toEqual([]);
     expect(hostOf('https://pkgs.example.com:443/')).toBe('pkgs.example.com');
-    // The bucket of each deployment once, the two deployments' buckets added (F1 of W-41): 7 + 5 GB, not the larger alone.
+    // Two deployments have two buckets, each a state of its own: the fullest, with its host, never the two added up.
     const shared = (replica: string, bytes: number): Bastion['status'][number] =>
       sampleBastionReport(replica, { cache: { shared: true, bytes, capacityBytes: 10e9, hits: 1, misses: 0, evictions: 0, protectedBytes: 0 } });
-    const state = bastionState(
-      { contacts, status: [shared('eu-1', 7e9), shared('eu-2', 7e9), shared('us-1', 5e9)] },
-      Date.now(),
-    )!;
-    expect([state.cacheBytes, state.capacityBytes]).toEqual([12e9, 20e9]);
+    const state = bastionState({ ...sampleBastion(), contacts, status: [shared('eu-1', 5e9), shared('eu-2', 5e9), shared('us-1', 7e9)] }, Date.now())!;
+    expect(state.cache).toMatchObject({ bytes: 7e9, capacityBytes: 10e9, oneReplica: false, host: 'pkgs-us.example.com:8443' });
   });
 
   it('R-UI-240 W-39 the tokens: none, none expires, the next expiry, soon, expired', () => {
@@ -2104,86 +2135,259 @@ describe("A Bastion's replicas and tokens, one line each (R-UI-240)", () => {
   });
 });
 
-describe("Whether a Bastion's limits are shared (R-BAS-137)", () => {
-  const replicas = ['quader-bastion-7d9c-x2k4q', 'quader-bastion-7d9c-m8v2j'];
-  const both = (state: Bastion['status'][number]['sharedState']['state'], n = 2): Bastion['status'] => replicas.map((r) => sharedReport(r, state, n));
+describe("Whose a Bastion's state is (R-BAS-137, R-UI-240)", () => {
+  const [A, B] = ['quader-bastion-7d9c-x2k4q', 'quader-bastion-7d9c-m8v2j'] as const;
+  type Report = Bastion['status'][number];
+  type State = Report['sharedState']['state'];
+  const GB = 1e9;
+  /** A report with a cache of its own (`volume`) or the deployment's bucket. */
+  const held = (replica: string, state: State, over: Partial<Report> = {}, bucket = false): Report =>
+    sampleBastionReport(replica, {
+      cache: { shared: bucket, bytes: 4 * GB, capacityBytes: 8 * GB, hits: 9, misses: 1, evictions: 0, protectedBytes: GB },
+      sharedState: sampleSharedState({ state }),
+      ...over,
+    });
+  const EU = 'https://pkgs-eu.example.com';
+  const US = 'https://pkgs-us.example.com';
+  const pair = [sampleBastionContact({ replica: 'eu-1', baseUrl: EU }), sampleBastionContact({ replica: 'eu-2', baseUrl: EU }), sampleBastionContact({ replica: 'us-1', baseUrl: US })];
+  const stateOf = (status: Report[], over: Partial<Bastion> = {}): BastionState => bastionState(sampleBastion({ status, ...over }), Date.now())!;
+  const lines = (status: Report[], over: Partial<Bastion> = {}): [string, boolean][] => stateLines(stateOf(status, over).deployments).map((l) => [plain(l.text), l.warn]);
+  const plain = (t: string): string => t.replaceAll('\u00a0', ' ');
   const section = (root: HTMLElement, name: string): HTMLElement => card(root, name).querySelector<HTMLElement>('[data-testid="bastion-replicas"]')!;
-  const fold = (root: HTMLElement, name: string): HTMLButtonElement => card(root, name).querySelector<HTMLButtonElement>('.head h2 button.fold')!;
+  const now = (root: HTMLElement, name: string): HTMLElement => card(root, name).querySelector<HTMLElement>('[data-testid="bastion-now"]')!;
+  const callers = (root: HTMLElement, name: string): string => text(now(root, name).querySelector('[data-testid="bastion-state-callers"]')!);
+  const said = (root: HTMLElement, name: string): string[] => [...now(root, name).querySelectorAll('[data-testid="bastion-state-line"]')].map((l) => text(l));
+  const opened = (el: Element): string | null => el.querySelector('button[aria-expanded]')!.getAttribute('aria-expanded');
+  const show = (bastions: Bastion[], capabilities?: string[]) =>
+    renderScreen(BastionList, { ...(capabilities ? { capabilities } : {}), setup: (g) => void ((g(BastionsApi) as FakeBastionsApi).bastions = bastions) });
 
-  it('R-BAS-137 the word of the replicas: shared, per replica above one replica, a warning before it, nothing without a report', () => {
-    const now = Date.now();
-    expect(sharing({ status: [] }, now)).toBeNull();
-    expect(sharing({ status: both('shared') }, now)).toEqual({ kind: 'shared' });
-    expect(sharing({ status: both('per_replica', 3) }, now)).toEqual({ kind: 'per-replica', replicas: 3 });
-    // One replica without Valkey divides nothing: no word.
-    expect(sharing({ status: [sharedReport('a', 'per_replica', 1)] }, now)).toBeNull();
-    // A replica still counting alone beside one that shares (a rollout to Valkey): per replica.
-    expect(sharing({ status: [sharedReport('a', 'shared'), sharedReport('b', 'per_replica')] }, now)).toEqual({ kind: 'per-replica', replicas: 2 });
-    // A warning of one replica is the Bastion's; the main installation's Valkey before an unreachable one.
-    expect(sharing({ status: [sharedReport('a', 'shared'), sharedReport('b', 'unavailable')] }, now)).toEqual({ kind: 'unavailable' });
-    expect(sharing({ status: [sharedReport('a', 'unavailable'), sharedReport('b', 'refused')] }, now)).toEqual({ kind: 'refused' });
-    // A report older than five minutes is no state now.
-    expect(sharing({ status: [sharedReport('a', 'refused', 2, inDays(-10 / 1440))] }, now)).toBeNull();
+  it.each<[string, Report[], Partial<Bastion>, [string, boolean][]]>([
+    ['Valkey and a bucket', [held(A, 'shared', {}, true), held(B, 'shared', {}, true)], {}, [['Shared by 2 replicas: limits, blocks and cache.', false]]],
+    ['Valkey and volumes', [held(A, 'shared'), held(B, 'shared')], {}, [['Limits and blocks are shared by 2 replicas; each has its own cache.', false]]],
+    ['no Valkey, volumes', [held(A, 'per_replica'), held(B, 'per_replica')], {}, [['Each of 2 replicas has its own limits, blocks and cache. Shown: the highest of one replica.', false]]],
+    ['no Valkey, a bucket', [held(A, 'per_replica', {}, true), held(B, 'per_replica', {}, true)], {}, [['Each of 2 replicas has its own limits and blocks; the cache is shared. Shown: the highest of one replica.', false]]],
+    ['one replica', [held(A, 'per_replica')], {}, [['One replica holds this state.', false]]],
+    ['a rollout to Valkey', [held(A, 'shared'), held(B, 'per_replica')], {}, [['1 of 2 replicas has no Valkey and counts alone.', false]]],
+    ['one without its Valkey', [held(A, 'shared'), held(B, 'unavailable')], {}, [['1 of 2 replicas cannot reach Valkey and counts alone.', true]]],
+    ['none reaches Valkey', [held(A, 'unavailable'), held(B, 'unavailable')], {}, [['No replica reaches Valkey: each counts alone.', true]]],
+    ["the main installation's Valkey", [held(A, 'unavailable'), held(B, 'refused')], {}, [["The configured Valkey is the main installation's; this Bastion does not use it.", true]]],
+    [
+      'a pair of deployments',
+      [held('eu-1', 'shared', {}, true), held('eu-2', 'shared', {}, true), held('us-1', 'per_replica')],
+      { contacts: pair },
+      [
+        ['2 deployments, each with its own state.', false],
+        ['pkgs-eu.example.com: Shared by 2 replicas: limits, blocks and cache.', false],
+        ['pkgs-us.example.com: One replica holds this state.', false],
+      ],
+    ],
+    // Neither an earlier replica nor a report older than five minutes is part of the state.
+    ['what does not run', [held(A, 'per_replica'), held(B, 'refused', { presence: 'earlier' }), held('c', 'refused', { presence: 'silent', reportedAt: inDays(-1 / 24) })], {}, [['One replica holds this state.', false]]],
+  ])('R-UI-240 the line under Now says whose the state is: %s', (_case, status, over, expected) => {
+    expect(lines(status, over)).toEqual(expected);
   });
 
-  it('R-BAS-137 the line says shared or per replica with its meaning behind the sign, nothing for one replica; neither opens the section', async () => {
+  it('R-UI-240 every open card says it once under Now, its meaning behind the sign, and warns only of a Valkey a replica cannot use', async () => {
     browserStorage.clear('local');
-    const { fixture, root } = await renderScreen(BastionList, {
-      setup: (g) =>
-        void ((g(BastionsApi) as FakeBastionsApi).bastions = [
-          sampleBastion({ status: both('shared') }),
-          sampleBastion({ id: 'b-2', name: 'edge', status: both('per_replica', 3) }),
-          sampleBastion({ id: 'b-3', name: 'solo', contacts: [sampleBastionContact()], status: [sharedReport(replicas[0]!, 'per_replica', 1)] }),
-        ]),
-    });
-    for (const name of ['partners', 'edge', 'solo']) {
-      fold(root, name).click();
-      await settle(fixture);
-    }
-    const note = (name: string): Element => section(root, name).querySelector('.note')!;
-    expect(text(note('partners'))).toBe('Last contact 1 minute ago · version 0.15.0 · limits shared through Valkey');
-    expect(text(note('edge'))).toBe('Last contact 1 minute ago · version 0.15.0 · limits per replica');
-    expect(text(note('solo'))).toBe('Last contact 1 minute ago · version 0.15.0');
-    for (const name of ['partners', 'edge', 'solo']) {
-      expect(note(name).classList).not.toContain('warning');
-      expect(section(root, name).querySelector('button[aria-expanded]')!.getAttribute('aria-expanded')).toBe('false');
-    }
-    // The heading's sign comes first; the column's sign of the table follows it.
-    expect(signs(section(root, 'partners'))[0]).toEqual(['About Replicas', "The replicas count every limit and block together, through the Bastion's own Valkey."]);
-    expect(signs(section(root, 'edge'))[0]).toEqual([
-      'About Replicas',
+    const { root } = await show([
+      sampleBastion({ status: [held(A, 'shared'), held(B, 'shared')] }),
+      sampleBastion({ id: 'b-2', name: 'edge', status: [held(A, 'per_replica', { sharedState: sampleSharedState({ state: 'per_replica', replicas: 3 }) }), held(B, 'per_replica')] }),
+      sampleBastion({ id: 'b-3', name: 'solo', contacts: [sampleBastionContact()], status: [held(A, 'per_replica', { sharedState: sampleSharedState({ state: 'per_replica', replicas: 1 }) })] }),
+      sampleBastion({ id: 'b-4', name: 'mixed', status: [held(A, 'shared'), held(B, 'unavailable')] }),
+      sampleBastion({ id: 'b-5', name: 'wrong', status: [held(A, 'refused'), held(B, 'refused')] }),
+    ]);
+    const mark = (name: string): string => text(card(root, name).querySelector('.head [data-testid="bastion-head-warning"]') ?? document.createElement('p'));
+    expect(['partners', 'edge', 'solo'].map(mark)).toEqual(['', '', '']);
+    expect(mark('mixed')).toBe('warning1 of 2 replicas cannot reach Valkey and counts alone');
+    expect(mark('wrong')).toBe('warningValkey of the main installation');
+    expect(said(root, 'solo')).toEqual(['One replica holds this state.']);
+    expect(said(root, 'mixed')).toEqual(['warning1 of 2 replicas cannot reach Valkey and counts alone.']);
+    const help = (name: string): string => described(now(root, name).querySelector('button.help-sign')!);
+    expect(help('partners')).toBe("The replicas count every limit and block together, through the Bastion's own Valkey.");
+    expect(help('edge')).toBe(
       "Without Valkey each replica counts alone: each figure divided by 3\u00a0replicas, and a block holds only on the replica that set it. A Valkey of the Bastion's own shares them.",
-    ]);
-    expect(signs(section(root, 'solo')).map(([name]) => name)).not.toContain('About Replicas');
+    );
+    expect(help('solo')).toBe('Without Valkey the one replica counts alone, at the whole of each figure.');
+    expect(help('mixed')).toBe("While the Bastion's Valkey cannot be reached, each replica counts alone at its share of each figure.");
+    expect(help('wrong')).toContain('give it a Valkey of its own');
+    // Said once: the line of Replicas names neither, and stays closed.
+    for (const name of ['partners', 'edge', 'solo', 'mixed', 'wrong']) {
+      expect(text(section(root, name).querySelector('.note')!)).toBe('Last contact 1 minute ago · version 0.15.0');
+      expect(opened(section(root, name))).toBe('false');
+    }
     expect(await seriousViolations(root)).toEqual([]);
-    browserStorage.clear('local');
   });
 
-  it('R-BAS-137 a Valkey unreachable or refused warns: the folded head names it, and the open card opens Replicas on its line', async () => {
-    browserStorage.clear('local');
-    const { fixture, root } = await renderScreen(BastionList, {
-      setup: (g) =>
-        void ((g(BastionsApi) as FakeBastionsApi).bastions = [
-          sampleBastion({ status: both('unavailable') }),
-          sampleBastion({ id: 'b-2', name: 'edge', status: [sharedReport(replicas[0]!, 'refused'), sharedReport(replicas[1]!, 'refused')] }),
-        ]),
-    });
-    const mark = (name: string): HTMLElement => card(root, name).querySelector<HTMLElement>('.head [data-testid="bastion-head-warning"]')!;
-    expect(text(mark('partners'))).toBe('warningValkey unreachable');
-    expect(text(mark('edge'))).toBe('warningValkey of the main installation');
-    for (const name of ['partners', 'edge']) {
-      fold(root, name).click();
-      await settle(fixture);
-      expect(section(root, name).querySelector('button[aria-expanded]')!.getAttribute('aria-expanded')).toBe('true');
-    }
-    expect(text(section(root, 'partners').querySelector('.note.warning')!)).toBe('warningValkey unreachable: the replicas count their limits alone.');
-    expect(text(section(root, 'edge').querySelector('.note.warning')!)).toBe("warningThe configured Valkey is the main installation's; this Bastion does not use it.");
-    expect(signs(section(root, 'edge'))[0]).toEqual([
-      'About Replicas',
-      "A Bastion never uses the main installation's Valkey: give it a Valkey of its own. Until then each replica counts alone.",
+  it('R-UI-240 the figures of Now: the highest of one replica without Valkey, the shared count with it, the larger of a mix and of a pair', async () => {
+    const counts = (limited: number, blocked: number) => ({ limited, blocked });
+    const both = { state: 'shared', limited: 5, blocked: 4 } as const;
+    const { root } = await show([
+      sampleBastion({ status: [held(A, 'per_replica', counts(3, 0)), held(B, 'per_replica', counts(2, 1))] }),
+      sampleBastion({ id: 'b-2', name: 'edge', status: [held(A, 'shared', { ...counts(3, 1), sharedState: sampleSharedState(both) }), held(B, 'unavailable', counts(9, 1))] }),
+      sampleBastion({ id: 'b-3', name: 'zero', status: [held(A, 'per_replica'), held(B, 'per_replica')] }),
+      sampleBastion({
+        id: 'b-4',
+        name: 'pair',
+        contacts: pair,
+        status: [held('eu-1', 'shared', { sharedState: sampleSharedState(both) }), held('eu-2', 'shared', { sharedState: sampleSharedState({ ...both, blocked: 3 }) }), held('us-1', 'per_replica', counts(6, 2))],
+      }),
     ]);
-    expect(await seriousViolations(root)).toEqual([]);
+    // No sum of 3 and 2 callers: one caller may be limited at both.
+    expect(callers(root, 'partners')).toBe('3 callers limited at one replica · 1 address blocked at one replica');
+    expect(callers(root, 'edge')).toBe('9 callers limited at one replica · 4 addresses blocked');
+    expect(callers(root, 'zero')).toBe('0 callers limited · 0 addresses blocked');
+    expect(callers(root, 'pair')).toBe('6 callers limited at pkgs-us.example.com · 4 addresses blocked at pkgs-eu.example.com');
+  });
+
+  it('R-UI-240 a shared state nobody counted says at least what one replica knows, or that it is not known, and never 0', async () => {
+    const lost = sampleSharedState({ blocked: null, limited: null });
+    const { root } = await show([
+      sampleBastion({ status: [held(A, 'shared', { blocked: 3, limited: 1, sharedState: lost }), held(B, 'shared', { blocked: 2, sharedState: lost })] }),
+      sampleBastion({ id: 'b-2', name: 'edge', status: [held(A, 'shared', { sharedState: lost }), held(B, 'shared', { sharedState: lost })] }),
+      // One that counted speaks for both where the other knows of nothing itself.
+      sampleBastion({ id: 'b-3', name: 'half', status: [held(A, 'shared', { sharedState: lost }), held(B, 'shared')] }),
+      // A replica without a count that knows of blocks may hold one the others' number lacks.
+      ...[1, 5].map((blocked) =>
+        sampleBastion({
+          id: `b-owes-${blocked}`,
+          name: `owes-${blocked}`,
+          status: [held(A, 'shared', { sharedState: sampleSharedState({ blocked: 3 }) }), held(B, 'shared', { blocked, sharedState: lost })],
+        }),
+      ),
+    ]);
+    expect(callers(root, 'partners')).toBe('at least 1 caller limited · at least 3 addresses blocked');
+    expect(callers(root, 'edge')).toBe('callers limited: not known · addresses blocked: not known');
+    expect(callers(root, 'half')).toBe('0 callers limited · 0 addresses blocked');
+    expect(['owes-1', 'owes-5'].map((name) => callers(root, name))).toEqual([
+      '0 callers limited · at least 3 addresses blocked',
+      '0 callers limited · at least 5 addresses blocked',
+    ]);
+    expect(described(now(root, 'edge').querySelector('button.help-sign')!)).toContain('its user may not use the commands');
+  });
+
+  it('R-UI-240 the open list: silent first, then out of step, then by name; what a replica holds alone stands at it alone', async () => {
     browserStorage.clear('local');
+    const c = (replica: string, over: Partial<Bastion['contacts'][number]> = {}) => sampleBastionContact({ replica, release: '0.426.1', ...over });
+    const own = (replica: string, state: State = 'per_replica', over: Partial<Report> = {}): Report =>
+      held(replica, state, {
+        limited: 3,
+        blocked: 1,
+        cache: { shared: false, bytes: 7.1 * GB, capacityBytes: 7.5 * GB, hits: 0, misses: 0, evictions: 0, protectedBytes: 0 },
+        throughput: { limited: false, shareBytesPerSecond: 100e6, bytesPerSecondByClass: { anonymous: 10e6, signedIn: 8e6, catalogue: 0 } },
+        ...over,
+      });
+    const { root } = await show([
+      sampleBastion({
+        contacts: [c('a'), c('b', { release: '0.425.0' }), c('c'), c('d', { contactAt: inDays(-12 / 1440) }), c('e')],
+        status: [own('a'), own('b'), own('c', 'per_replica', { behind: true }), own('e')],
+      }),
+      sampleBastion({ id: 'b-2', name: 'edge', contacts: [c('a'), c('b')], status: [own('a', 'shared', {}), own('b', 'unavailable')] }),
+      sampleBastion({ id: 'b-3', name: 'bucket', contacts: [c('a'), c('b')], status: [held('a', 'shared', {}, true), held('b', 'shared', {}, true)] }),
+      sampleBastion({ id: 'b-4', name: 'solo', contacts: [c('a')], status: [own('a')] }),
+    ]);
+    const rows = (name: string): [string, string, string][] =>
+      [...section(root, name).querySelectorAll('[data-testid="bastion-replica"]')].map((r) => {
+        const spans = (id: string): string => [...r.querySelectorAll(`[data-testid="${id}"] > span`)].map((s) => text(s)).join(' | ');
+        return [text(r.querySelector('th > span')!), spans('bastion-contact-facts'), spans('bastion-replica-figures')];
+      });
+    const alone = '3 callers limited | 1 address blocked | 18 of 100 MB/s | Cache 7.1 of 7.5 GB';
+    expect(rows('partners')).toEqual([
+      ['d', '198.51.100.20 | Version 0.426.1 | not heard for 12 minutes', ''],
+      ['b', '198.51.100.20 | Version 0.425.0, the others 0.426.1', alone],
+      ['c', '198.51.100.20 | Version 0.426.1 | older configuration', alone],
+      ['a', '198.51.100.20 | Version 0.426.1', alone],
+      ['e', '198.51.100.20 | Version 0.426.1', alone],
+    ]);
+    expect([...section(root, 'partners').querySelectorAll('.out-of-step')].map((e) => text(e))).toEqual([
+      'not heard for 12 minutes',
+      'Version 0.425.0, the others 0.426.1',
+      'older configuration',
+    ]);
+    expect(rows('edge').map((r) => r[2])).toEqual(['Cache 7.1 of 7.5 GB', `counts alone | ${alone}`]);
+    expect(rows('bucket').map((r) => r[2])).toEqual(['', '']);
+    // One replica: its figures stand in Now.
+    expect(rows('solo').map((r) => r[2])).toEqual(['']);
+    // The rate has no word beside it (R-UI-300).
+    expect(described(section(root, 'partners').querySelector('.figure[tabindex="0"]')!)).toBe('Read now from the main installation and the object store: 18 of 100\u00a0MB/s');
+    expect(text(section(root, 'partners').querySelector('.note.warning')!)).toBe(
+      'warningThe replicas run different versions: 0.426.1, 0.425.0. 1 of 5 replicas not heard for 12 minutes. 1 of 5 replicas has an older configuration.',
+    );
+    expect(await seriousViolations(root)).toEqual([]);
+  });
+
+  it('R-UI-240 of 34 replicas 20 stand in the open list, a silent one among them, and Show all 34 grows the page', async () => {
+    const many = Array.from({ length: 34 }, (_, i) => sampleBastionContact({ replica: `r-${i}`, ...(i === 33 ? { contactAt: inDays(-1) } : {}) }));
+    const { fixture, root } = await show([sampleBastion({ contacts: many })]);
+    const names = (): string[] => [...section(root, 'partners').querySelectorAll('[data-testid="bastion-replica"] th > span:first-child')].map((n) => text(n));
+    expect(names()).toHaveLength(20);
+    expect(names().slice(0, 3)).toEqual(['r-33', 'r-0', 'r-1']);
+    buttonByText(section(root, 'partners'), 'Show all 34').click();
+    await settle(fixture);
+    expect(names()).toHaveLength(34);
+    expect(section(root, 'partners').querySelector('[data-testid="bastion-replicas-all"]')).toBeNull();
+  });
+
+  it('R-UI-240 the earlier replicas stand behind one closed line with their number and their time, no line without one, and no warning opens it', async () => {
+    const gone = Array.from({ length: 20 }, (_, i) => sampleBastionContact({ replica: `old-${i}`, presence: 'earlier', contactAt: inDays(-(i + 1) / 24), release: '0.425.0' }));
+    const count = { count: 24, from: '2026-12-24T09:00:00Z', to: '2026-12-30T09:00:00Z' };
+    const bastions = [
+      // Two versions: Replicas warns and opens, the fold in it does not.
+      sampleBastion({ contacts: [sampleBastionContact(), sampleBastionContact({ replica: 'b', release: '0.14.2' }), ...gone], earlierReplicas: count }),
+      sampleBastion({ id: 'b-2', name: 'edge' }),
+      sampleBastion({ id: 'b-3', name: 'empty', contacts: gone, earlierReplicas: { ...count, count: 1, from: count.to } }),
+    ];
+    const { root } = await show(bastions, ['endpoints:read', 'audit:read']);
+    const fold = (name: string, r = root): HTMLElement | null => section(r, name).querySelector<HTMLElement>('[data-testid="bastion-earlier"]');
+    expect(opened(section(root, 'partners'))).toBe('true');
+    const line = fold('partners')!;
+    expect(opened(line)).toBe('false');
+    const day = (at: string): string => formatTime(at, { part: 'date' });
+    expect(text(line.querySelector('button')!)).toBe('chevron_right24 earlier replicas');
+    expect(text(line.querySelector('.hint')!)).toBe(`Last heard ${day(count.from)} to ${day(count.to)}`);
+    expect(signs(line)[0]).toEqual([
+      'About 24\u00a0earlier replicas',
+      'Replicas that said goodbye or were replaced. Each is kept for 7\u00a0days after it was last heard, and while the Bastion is disabled for as long as it has not confirmed that.',
+    ]);
+    const rows = [...line.querySelectorAll('tbody tr')].map((r) => [...r.querySelectorAll('th, td')].map((c) => text(c)));
+    expect(rows).toHaveLength(20);
+    expect(rows[0]).toEqual(['old-0', '0.425.0', '1 hour ago']);
+    const link = line.querySelector<HTMLAnchorElement>('a')!;
+    expect(text(link)).toBe('All contacts in the audit log');
+    expect(link.getAttribute('href')).toBe(`/admin/audit?action=bastion.contact&resourceType=bastion&resourceId=${bastions[0]!.id}`);
+    expect(fold('edge')).toBeNull();
+    // Nothing runs: the open list says so, and one replica on one day reads in the singular.
+    expect(text(section(root, 'empty'))).toContain('No replica runs now.');
+    expect(text(fold('empty')!.querySelector('button')!)).toBe('chevron_right1 earlier replica');
+    expect(text(fold('empty')!.querySelector('.hint')!)).toBe(`Last heard ${day(count.to)}`);
+    expect(await seriousViolations(root)).toEqual([]);
+    // Without the audit permission there is no link that would lead to a refusal.
+    const reader = await show(bastions, ['endpoints:read']);
+    expect(fold('partners', reader.root)!.querySelector('a')).toBeNull();
+  });
+
+  it('R-UI-240 R-BAS-133 fewer replicas than there should be: a fixed number as a share, a scaled one never as a total, each deployment by its host', async () => {
+    const below = (fixed: boolean, running = 1, baseUrl: string | null = EU) => ({ baseUrl, running, minimum: 2, fixed });
+    const { root } = await show([
+      sampleBastion({ belowMinimum: [below(true)] }),
+      sampleBastion({ id: 'b-2', name: 'scaled', belowMinimum: [below(false)] }),
+      sampleBastion({ id: 'b-3', name: 'pair', contacts: pair, belowMinimum: [below(true), { ...below(false), baseUrl: US }] }),
+      sampleBastion({ id: 'b-4', name: 'whole' }),
+    ]);
+    const note = (name: string): string => text(section(root, name).querySelector('.note')!);
+    const mark = (name: string): string => text(card(root, name).querySelector('.head [data-testid="bastion-head-warning"]') ?? document.createElement('p'));
+    expect(note('partners')).toBe('warning1 of 2 replicas runs.');
+    expect(mark('partners')).toBe('warning1 of 2 replicas runs');
+    expect(note('scaled')).toBe('warning1 replica runs, at least 2 should.');
+    expect(note('scaled')).not.toMatch(/ of /);
+    expect(note('pair')).toBe('warningpkgs-eu.example.com: 1 of 2 replicas runs. pkgs-us.example.com: 1 replica runs, at least 2 should.');
+    expect(mark('pair')).toBe('warningpkgs-eu.example.com: 1 of 2 replicas runs+1');
+    expect(mark('whole')).toBe('');
+    // Where the number comes from stands behind the sign, and only beside the line.
+    expect(signs(section(root, 'partners'))[0]).toEqual([
+      'About Replicas',
+      "How many replicas should run comes from the Bastion's Helm chart. Look at their own state in its cluster: the main installation sees only those that reach it.",
+    ]);
+    expect(signs(section(root, 'whole')).map(([name]) => name)).not.toContain('About Replicas');
   });
 });
 

@@ -19,10 +19,36 @@ in the warning colour, with "+1" where there are more; open the card for the lin
 | "Deployment without contact" | One deployment silent beside another | Look at that deployment |
 | "Address not listed", "No address listed" | Its callers count as one address | [List the address](set-up-a-bastion.md#the-addresses-a-bastion-connects-from) |
 | "Ingress below the flood figures" | The edge refuses before the Bastion's figures | Raise `edgeLimit.requestsPerSecond` |
-| "Valkey unreachable", "Valkey of the main installation" | Each replica counts alone | Restore Valkey, or give it [one of its own](set-up-a-bastion.md#a-valkey-of-the-bastions-own) |
+| "1 of 3 replicas not heard for 12 minutes" | A replica reached the main installation before and does not now. It may still serve | Look at that pod and its network. The warning ends when it is heard or replaced, at the latest after 7 days. While the Bastion is disabled, the warning of a replica that has not confirmed it ends only when it confirms or says goodbye, or when the deployment runs its full number |
+| "1 of 3 replicas has an older configuration" | A change of the card has not reached it within three minutes | Read that replica's log; restart it |
+| "1 of 2 replicas runs", "1 replica runs, at least 2 should" | Fewer than the chart asks for, for ten minutes | Find why the pods do not start: `kubectl get pods` in the Bastion's namespace |
+| "1 of 2 replicas cannot reach Valkey and counts alone", "Valkey of the main installation" | Those replicas hold their own limits and blocks | Restore Valkey, or give it [one of its own](set-up-a-bastion.md#a-valkey-of-the-bastions-own) |
 | "Web interface not built" | No base URL reported, one missing from `additional_base_urls`, or no request without a credential admitted | [Switch it on](web-interface.md#switch-it-on) |
 | "Files through the main installation" | A connection the direct reads cannot use, or whose last direct read failed | [What it needs](direct-reads.md#what-it-needs) |
 | "Token expires soon", "Token expired" | Under 30 days left, or none | [Renew the token](#renew-the-token) |
+
+Open, **Replicas** lists the replicas that run or are silent, those to look at first. Under a name stand its address and version, how it
+differs from the others, and the limits, blocks and cache it holds alone. Replicas that a rollout replaced stand behind one closed line,
+such as "14 earlier replicas", for 7 days; holders of `audit:read` get a link to every contact in the audit log.
+
+### Whose the figures are
+
+The line under **Now** says who counts the callers limited and the addresses blocked, and who keeps the cache:
+
+| The line | Means |
+|---|---|
+| "Shared by 2 replicas: limits, blocks and cache." | The replicas count together and share one bucket |
+| "Limits and blocks are shared by 2 replicas; each has its own cache." | The replicas count together; each has a volume |
+| "Each of 2 replicas has its own limits, blocks and cache. …" | No Valkey: each replica counts its share alone, and the figures are the highest of one replica |
+| "One replica holds this state." | One replica runs |
+| "1 of 2 replicas cannot reach Valkey and counts alone." | Check the Valkey and that pod's network |
+| "The configured Valkey is the main installation's; this Bastion does not use it." | Configure a Valkey of its own and roll out |
+
+"At least 3 addresses blocked" or "not known" means that not every replica could count them through Valkey; the blocks hold. **Rules of this Bastion** under
+**Details** has the tab **Blocks** with each address. "3 more blocks hold; the replica that set them no longer runs." are blocks no running
+replica can name; each ends at its time.
+
+### Its metrics
 
 Every replica serves its metrics on the ops listener, port 8081, which the chart's ServiceMonitor scrapes:
 
@@ -130,10 +156,13 @@ quader admin bastion disable partners --hard
 quader admin bastion enable partners
 ```
 
-While disabled it answers every new request `503` with `Retry-After`, which looks like a short outage to clients and search engines.
-Its pods stay ready and its cache stays. The head says **Disabling** while downloads run, **Disabled** once every replica confirmed, or
-**Disable not confirmed** after 15 seconds without confirmation: the Bastion then serves its cache for the grace period and applies the
-disable at its next contact. A disable survives a restore to an earlier point. **Enable** reverses it.
+While disabled it answers every new request `503` with `Retry-After`, which looks like a short outage to clients and search engines. Its
+pods stay ready and its cache stays. The head says **Disabling** while downloads run, **Disabled** once every replica confirmed, or
+**Disable not confirmed** when a replica has not confirmed 15 seconds after the disable. **Replicas** names it as not heard. It may be cut
+off: it then serves its cache for the grace period and applies the disable at its next contact. Look for its pod in the Bastion's cluster.
+If the pod runs, restore its network or delete it. If it is gone, nothing serves. The state stays until the deployment runs its full number
+of replicas (with autoscaling, the maximum), or until you enable or delete the Bastion. The main installation cannot see that a pod stopped
+without a goodbye. A disable survives a restore to an earlier point. **Enable** reverses it.
 
 If you suspect it was taken over, also **Invalidate** its tokens (a declared token: put a new value into its Secret and roll out) and
 stop its deployment: a Bastion that ignores the disable serves on what it holds.

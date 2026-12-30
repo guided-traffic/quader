@@ -1,6 +1,6 @@
 import { formatNumber } from '@angular/common';
 import { Bastion, BastionTokenSummary } from '../../api/bastions-api';
-import { formatCount } from '../limits/figures';
+import { formatDuration } from '../../shared/access/duration';
 import { inNetworks } from './egress';
 import { standing } from './presence';
 
@@ -15,23 +15,6 @@ export interface ReportedBlock {
   readonly until: string;
   readonly reason: string;
   readonly replica: string;
-}
-
-/** The state of a Bastion now, from the replicas that reported within the last five minutes (R-UI-240, R-LIM-045). */
-export interface BastionState {
-  readonly replicas: number;
-  readonly cacheBytes: number;
-  readonly capacityBytes: number;
-  /** Hits against hits and misses; null before the first request. */
-  readonly hitRatio: number | null;
-  readonly protectedBytes: number;
-  /** What the replicas read from the main installation and the object store now, every class together. */
-  readonly bytesPerSecond: number;
-  /** A replica's cap holds a read back now (R-BAS-097). */
-  readonly throughputLimited: boolean;
-  readonly limited: number;
-  /** The addresses blocked now: each address once, however many replicas name it. */
-  readonly blocked: number;
 }
 
 /**
@@ -50,85 +33,12 @@ export function freshReports(bastion: Pick<Bastion, 'status'>, now: number): Rep
 }
 
 /**
- * The cache's figure f over the reports (R-UI-240, Q-BAS-480): a replica on the volume backend reports a cache of its own, and those
- * are added up; the replicas on the bucket backend (`shared`) report their deployment's bucket alike, which counts once per deployment,
- * as the largest of their values, and the deployments' buckets add up (Q-UI-1643: a pair of deployments has two buckets). A report's
- * deployment is the base URL of its replica's contact.
+ * Every active block the replicas reported within the last hour, the one ending last first; an address per replica (R-UI-241). A block
+ * of an earlier replica that counted alone is left out: it ended with that replica's memory.
  */
-function cacheFigure(reports: readonly ReplicaStatus[], deploymentOf: (replica: string) => string, f: (s: ReplicaStatus) => number): number {
-  const shared = new Map<string, number>();
-  let own = 0;
-  for (const s of reports) {
-    if (!s.cache.shared) {
-      own += f(s);
-      continue;
-    }
-    const d = deploymentOf(s.replica);
-    shared.set(d, Math.max(shared.get(d) ?? 0, f(s)));
-  }
-  return own + [...shared.values()].reduce((t, v) => t + v, 0);
-}
-
-/**
- * The card's state (R-UI-240, Q-UI-1489): the cache's fill, capacity and protected bytes are the sum of the replicas' own caches on
- * the volume backend and each deployment's bucket once on the bucket backend, as each report says (Q-BAS-480, Q-UI-1643); the hits and misses, the
- * reads and the callers limited are each replica's own and are added up. An address blocked at several replicas counts once; where
- * the replicas name fewer blocks than they count (a replica names at most 100), the larger count stands. Null where no replica
- * reported in the last five minutes.
- */
-export function bastionState(bastion: Pick<Bastion, 'status' | 'contacts'>, now: number): BastionState | null {
-  const reports = freshReports(bastion, now);
-  if (reports.length === 0) return null;
-  const urls = new Map(bastion.contacts.map((c) => [c.replica, c.baseUrl]));
-  const deploymentOf = (replica: string): string => urls.get(replica) ?? '';
-  const sum = (f: (s: ReplicaStatus) => number): number => reports.reduce((t, s) => t + f(s), 0);
-  const hits = sum((s) => s.cache.hits);
-  const misses = sum((s) => s.cache.misses);
-  const addresses = new Set(reports.flatMap((s) => s.blocks.map((b) => b.address)));
-  return {
-    replicas: reports.length,
-    cacheBytes: cacheFigure(reports, deploymentOf, (s) => s.cache.bytes),
-    capacityBytes: cacheFigure(reports, deploymentOf, (s) => s.cache.capacityBytes),
-    hitRatio: hits + misses > 0 ? hits / (hits + misses) : null,
-    protectedBytes: cacheFigure(reports, deploymentOf, (s) => s.cache.protectedBytes),
-    bytesPerSecond: sum((s) => s.throughput.bytesPerSecondByClass.anonymous + s.throughput.bytesPerSecondByClass.signedIn + s.throughput.bytesPerSecondByClass.catalogue),
-    throughputLimited: reports.some((s) => s.throughput.limited),
-    limited: sum((s) => s.limited),
-    blocked: Math.max(addresses.size, ...reports.map((s) => s.blocked)),
-  };
-}
-
-/**
- * How a Bastion's replicas count their limits and blocks (R-BAS-137, Q-UI-1667), from the reports of the last five minutes: `refused`
- * where a replica refused its Valkey as the main installation's, otherwise `unavailable` where one cannot use its Valkey now (both
- * warnings), `shared` where every replica shares through its Valkey, `per-replica` where they count alone and the Bastion runs more
- * than one replica (`replicas`, the divisor of each figure). Null without a report, and for one replica without Valkey: nothing is
- * divided, so the line says nothing.
- */
-export type Sharing =
-  | { readonly kind: 'shared' }
-  | { readonly kind: 'per-replica'; readonly replicas: number }
-  | { readonly kind: 'unavailable' }
-  | { readonly kind: 'refused' };
-
-export function sharing(bastion: Pick<Bastion, 'status'>, now: number): Sharing | null {
-  const states = freshReports(bastion, now).map((s) => s.sharedState);
-  if (states.length === 0) return null;
-  if (states.some((s) => s.state === 'refused')) return { kind: 'refused' };
-  if (states.some((s) => s.state === 'unavailable')) return { kind: 'unavailable' };
-  if (states.every((s) => s.state === 'shared')) return { kind: 'shared' };
-  const replicas = Math.max(...states.map((s) => s.replicas));
-  return replicas > 1 ? { kind: 'per-replica', replicas } : null;
-}
-
-/** A warning of the section **Replicas** about the Bastion's Valkey (Q-UI-1667). */
-export function sharingWarns(s: Sharing | null): boolean {
-  return s?.kind === 'unavailable' || s?.kind === 'refused';
-}
-
-/** Every active block the replicas reported within the last hour, the one ending last first; an address per replica (R-UI-241). */
 export function reportedBlocks(bastion: Pick<Bastion, 'status'>, now: number): ReportedBlock[] {
   return bastion.status
+    .filter((s) => s.presence !== 'earlier' || s.sharedState.state === 'shared')
     .flatMap((s) => s.blocks.map((b) => ({ ...b, replica: s.replica })))
     .filter((b) => Date.parse(b.until) > now)
     .sort((a, b) => b.until.localeCompare(a.until) || a.address.localeCompare(b.address));
@@ -151,6 +61,13 @@ export function blockReasonText(reason: string): string {
   }
 }
 
+/** The time since `iso` in whole minutes, hours or days: "20 minutes", "3 hours". */
+export function sinceText(iso: string, now: number, locale: string): string {
+  const seconds = Math.max(60, Math.floor((now - Date.parse(iso)) / 1000));
+  const unit = seconds >= 86_400 ? 86_400 : seconds >= 3_600 ? 3_600 : 60;
+  return formatDuration(Math.floor(seconds / unit) * unit, locale);
+}
+
 /** "14.0 GB": one decimal, as the state line reads (R-UI-240). */
 export function gigabytes(bytes: number, locale: string): string {
   return `${formatNumber(bytes / 1e9, locale, '1.1-1')}\u00a0GB`;
@@ -159,35 +76,6 @@ export function gigabytes(bytes: number, locale: string): string {
 /** "41 MB/s": whole megabytes a second. */
 export function megabytesPerSecond(bytes: number, locale: string): string {
   return `${formatNumber(bytes / 1e6, locale, '1.0-0')}\u00a0MB/s`;
-}
-
-/**
- * The parts of the row **Now**, each a phrase of its own (R-UI-240). The read rate stands only where `withRead` says so: where a maximum
- * throughput is set, the meter under its field says the rate already.
- */
-export function stateParts(s: BastionState, locale: string, withRead = true): string[] {
-  const used = formatNumber(s.cacheBytes / 1e9, locale, '1.1-1');
-  const parts = [$localize`:@@bastion.state.cache:Cache ${used}:used: of ${gigabytes(s.capacityBytes, locale)}:capacity:`];
-  if (s.hitRatio !== null) {
-    parts.push($localize`:@@bastion.state.hits:${formatNumber(s.hitRatio * 100, locale, '1.0-0')}:percent:\u00a0% hits`);
-  }
-  parts.push($localize`:@@bastion.state.protected:${gigabytes(s.protectedBytes, locale)}:bytes: protected`);
-  if (withRead) parts.push($localize`:@@bastion.state.read:${megabytesPerSecond(s.bytesPerSecond, locale)}:rate: from the main installation`);
-  return parts;
-}
-
-/** "4 callers limited", "1 caller limited": the row says **Now**. */
-export function limitedText(n: number, locale: string): string {
-  return n === 1
-    ? $localize`:@@bastion.state.limited-one:1\u00a0caller limited`
-    : $localize`:@@bastion.state.limited:${formatCount(n, locale)}:count:\u00a0callers limited`;
-}
-
-/** "1 address blocked", "3 addresses blocked". */
-export function blockedText(n: number, locale: string): string {
-  return n === 1
-    ? $localize`:@@bastion.state.blocked-one:1\u00a0address blocked`
-    : $localize`:@@bastion.state.blocked:${formatCount(n, locale)}:count:\u00a0addresses blocked`;
 }
 
 /**
@@ -329,6 +217,45 @@ function deploymentsOf(all: readonly BastionContact[]): Deployment[] {
 }
 
 /**
+ * The version the replicas that run should all have: the one most of them run, the newest of several. A replica on another one is out of
+ * step (R-UI-240); empty where they agree.
+ */
+export function commonRelease(contacts: readonly BastionContact[]): string {
+  const runs = new Map<string, number>();
+  for (const c of contacts) if (c.presence === 'running') runs.set(c.release, (runs.get(c.release) ?? 0) + 1);
+  if (runs.size < 2) return '';
+  return [...runs.entries()].sort((a, b) => b[1] - a[1] || b[0].localeCompare(a[0], 'en', { numeric: true }))[0]![0];
+}
+
+/** How a row of **Replicas** is out of step: not heard, on another version than the others, on an older configuration. */
+export interface OutOfStep {
+  readonly silent: boolean;
+  /** The version the others run; empty where this one runs it too. */
+  readonly others: string;
+  readonly behind: boolean;
+}
+
+/** The order of the open list (R-UI-240): the silent replicas first, then those out of step, then by name. */
+export function listOrder(step: (c: BastionContact) => OutOfStep): (a: BastionContact, b: BastionContact) => number {
+  const rank = (c: BastionContact): number => {
+    const s = step(c);
+    return s.silent ? 0 : s.others || s.behind ? 1 : 2;
+  };
+  return (a, b) => rank(a) - rank(b) || a.replica.localeCompare(b.replica, 'en', { numeric: true });
+}
+
+/** How a contact is out of step beside the registration's other replicas. */
+export function outOfStep(bastion: Pick<Bastion, 'contacts' | 'status'>): (c: BastionContact) => OutOfStep {
+  const common = commonRelease(bastion.contacts);
+  const behind = new Set(bastion.status.filter((s) => s.behind).map((s) => s.replica));
+  return (c) => ({
+    silent: c.presence === 'silent',
+    others: c.presence === 'running' && common !== '' && c.release !== common ? common : '',
+    behind: behind.has(c.replica),
+  });
+}
+
+/**
  * The hosts the card's head names (R-UI-240, Q-UI-1641): each deployment that reported a base URL and made contact within the last 24
  * hours, by host, one whose replicas all said goodbye included; none before the first contact. Neither a registration nor its declaration holds the Bastion's public address: the base
  * URL its replicas report is the one the main installation knows.
@@ -365,7 +292,9 @@ export function heardAt(bastion: Pick<Bastion, 'contacts' | 'status'>): (c: Bast
  * once), the number of deployments they report, the deployments that divide the registration's figures (`sharing`, those whose contact
  * lies within `DEPLOYMENT_WINDOW_MS` and came from a network the registration lists once it lists any, as the main installation counts
  * them, Q-UI-1668, Q-BAS-15531), and the deployments heard within 24 hours but not
- * in the last five minutes beside a current one (`silentDeployments`, each a warning). An earlier replica counts for nothing of it.
+ * in the last five minutes beside a current one (`silentDeployments`, each a warning). Of the replicas that run or are silent
+ * (`total`) it counts the silent ones of every other deployment with the time the latest of them was heard (`silentReplicas`), and
+ * those that apply an older configuration, as the main installation judges it (`behind`). An earlier replica counts for nothing of it.
  * Different base URLs are no warning: they are a pair of deployments.
  */
 export type ContactHealth =
@@ -380,6 +309,9 @@ export type ContactHealth =
       readonly deployments: number;
       readonly sharing: number;
       readonly silentDeployments: readonly { readonly host: string; readonly since: string }[];
+      readonly total: number;
+      readonly silentReplicas: { readonly count: number; readonly since: string } | null;
+      readonly behind: number;
     };
 
 export function contactHealth(bastion: Pick<Bastion, 'contacts' | 'disabled' | 'egress' | 'status'>, now: number): ContactHealth {
@@ -396,11 +328,14 @@ export function contactHealth(bastion: Pick<Bastion, 'contacts' | 'disabled' | '
   const releases = [...new Set(current.map((c) => c.release))];
   const silentDeployments = deployments(bastion)
     .filter((d) => d.host !== '')
-    .map((d) => ({ host: d.host, since: latest(d.contacts) }))
+    .map((d) => ({ baseUrl: d.baseUrl, host: d.host, since: latest(d.contacts) }))
     .filter((d) => {
       const age = now - Date.parse(d.since);
       return age > REPORT_FRESH_MS && age <= DEPLOYMENT_HEARD_MS;
     });
+  // One fact, one warning: the replicas of a deployment named above are not counted again.
+  const named = new Set(silentDeployments.map((d) => d.baseUrl));
+  const silent = bastion.contacts.filter((c) => c.presence === 'silent' && !named.has(c.baseUrl));
   const live = new Set(current.map((c) => c.baseUrl).filter((u) => u !== '')).size;
   const counted = (c: BastionContact): boolean => bastion.egress.length === 0 || inNetworks(c.clientAddress ?? '', bastion.egress);
   const sharing = new Set(
@@ -414,8 +349,32 @@ export function contactHealth(bastion: Pick<Bastion, 'contacts' | 'disabled' | '
     releases,
     deployments: live,
     sharing,
-    silentDeployments,
+    silentDeployments: silentDeployments.map(({ host, since }) => ({ host, since })),
+    total: standing(bastion.contacts).length,
+    silentReplicas: silent.length > 0 ? { count: silent.length, since: latest(silent) } : null,
+    behind: bastion.status.filter((s) => s.behind).length,
   };
+}
+
+type CurrentHealth = Extract<ContactHealth, { kind: 'current' }>;
+
+/** "1 of 3 replicas not heard for 12 minutes" (R-UI-240): the silent replicas of the card; empty for none. */
+export function silentText(h: CurrentHealth, now: number, locale: string): string {
+  if (!h.silentReplicas) return '';
+  const { count, since } = h.silentReplicas;
+  const duration = sinceText(since, now, locale);
+  return count === 1
+    ? $localize`:@@bastion.replicas.silent-one:1 of ${h.total}:count:\u00a0replicas not heard for ${duration}:duration:`
+    : $localize`:@@bastion.replicas.silent-some:${count}:silent: of ${h.total}:count:\u00a0replicas not heard for ${duration}:duration:`;
+}
+
+/** "1 of 3 replicas has an older configuration" (R-UI-240); empty for none. */
+export function behindText(h: CurrentHealth): string {
+  if (h.behind === 0) return '';
+  if (h.total === 1) return $localize`:@@bastion.replicas.behind-single:The replica has an older configuration`;
+  return h.behind === 1
+    ? $localize`:@@bastion.replicas.behind-one:1 of ${h.total}:count:\u00a0replicas has an older configuration`
+    : $localize`:@@bastion.replicas.behind:${h.behind}:behind: of ${h.total}:count:\u00a0replicas have an older configuration`;
 }
 
 /**

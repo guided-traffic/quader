@@ -18,12 +18,13 @@
 - textbox "Maximum throughput of dmz-frankfurt-edge in MB/s": "150"
 - button "Save" [disabled]
 - meter "Throughput of dmz-frankfurt-edge against its maximum"
-- text: 132 MB/s of 150 MB/s Close to the limit Now
+- text: 66 of 75 MB/s at the busiest replica Close to the limit Now
 - button "About Now"
 - paragraph:
-  - text: Cache 14.0 of 20.0 GB · 97 % hits · 9.0 GB protected ·
-  - link "4 callers limited · 2 addresses blocked":
+  - text: Cache 7.0 of 10.0 GB at one replica · 97 % hits · 4.5 GB protected ·
+  - link "2 callers limited at one replica · 2 addresses blocked at one replica":
     - /url: /ui/admin/bastions/dmz-frankfurt-edge/limits/blocks
+- paragraph: "Each of 2 replicas has its own limits, blocks and cache. Shown: the highest of one replica."
 - heading "Projects No project may distribute through it yet. About Projects" [level=3]:
   - button "Projects No project may distribute through it yet."
   - button "About Projects"

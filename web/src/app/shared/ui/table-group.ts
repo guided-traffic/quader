@@ -249,14 +249,25 @@ interface Member extends GroupTable {
    * or `table`, those it shares only with the tables of its own columns, or its own alone. Null for a table that stacks.
    */
   readonly apply: (widths: readonly number[] | null, start: number, scope: LineScope, joined: boolean) => void;
+  /** What the table was handed last, as text; undefined for a table that has just reported, which laid itself out without the group's. */
+  given?: string;
+}
+
+/** Hands the table its lines, unless it stands in them already: each hand-over lays the table out again. */
+function hand(m: Member, widths: readonly number[] | null, start: number, scope: LineScope, joined: boolean): void {
+  const given = `${widths?.join(' ')} ${start} ${scope} ${joined}`;
+  if (m.given === given) return;
+  m.given = given;
+  m.apply(widths, start, scope, joined);
 }
 
 /**
  * The groups of data tables on the page (R-UI-277): the tables under one group name share their column lines, every one where their
  * columns are the same, the leading ones they agree on where their columns differ (`groupLines`). A table reports what it measured
- * whenever it measures itself; the group computes the widths again and hands them to each of its tables, the others without measuring
- * them again. Each table reports its columns' ids with its widths, so a table whose columns change (a list that gains a column with its
- * data) never takes widths that are not its columns'.
+ * whenever it measures itself; the group computes the widths again and hands them to that table and to each other one whose lines they
+ * change, without measuring it again. Handed to every table each time, the work of a page grew with the square of its tables: ten
+ * Bastions with their closed lists held a page of a phone's width for 17 s (2026-12-30). Each table reports its columns' ids with its
+ * widths, so a table whose columns change (a list that gains a column with its data) never takes widths that are not its columns'.
  */
 @Injectable({ providedIn: 'root' })
 export class TableGroups {
@@ -293,15 +304,15 @@ export class TableGroups {
     const { joined, shown } = pairForm(members);
     const start = groupStart(shown.map((m) => m.extents));
     if (shown.some((m) => m.extents.stacks)) {
-      for (const m of members) m.apply(null, start, 'group', m.joined !== undefined);
+      for (const m of members) hand(m, null, start, 'group', m.joined !== undefined);
       return;
     }
     const lines = groupLines(shown);
     members.forEach((m, i) => {
       const together = joined && m.joined !== undefined;
       const l = lines[i];
-      if (l) m.apply(l.widths, l.start, l.scope, together);
-      else m.apply(null, start, 'group', together);
+      if (l) hand(m, l.widths, l.start, l.scope, together);
+      else hand(m, null, start, 'group', together);
     });
   }
 }

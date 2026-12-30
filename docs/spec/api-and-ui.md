@@ -13275,8 +13275,9 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   its head names it in the line after the badge, in the warning's colour with its sign: the first warning in the card's order and "+1",
   "+2" for more, the tooltip naming each ("Address not listed · Token expires soon"). The words: "Web interface not built", "Files through
   the main installation", "Ingress below the flood figures", "Address not listed", "No address listed", "Different versions",
-  "Deployment without contact", "Valkey unreachable", "Valkey of the main installation" (Q-UI-1667), "Token expired", "Token expires
-  soon". A healthy
+  "Deployment without contact", "Valkey of the main installation" (Q-UI-1667), "Token expired", "Token expires soon". *Since
+  2026-12-30* those of single replicas are counted: "1 of 2 replicas cannot reach Valkey and counts alone", "1 of 3 replicas not heard
+  for 12 minutes", "1 of 3 replicas has an older configuration", "1 of 2 replicas runs" ([Q-UI-85430](#q-ui-85430--a-figure-of-a-bastions-state-says-whose-it-is-the-replicas-one-replicas-or-one-deployments), [Q-UI-85440](#q-ui-85440--replicas-lists-what-runs-with-how-a-replica-is-out-of-step-the-earlier-ones-stand-behind-one-closed-line)). A healthy
   card's head has none, and an open card shows the lines themselves instead. Inside an open card, **Replicas** and **Tokens** still open
   by themselves on a warning.
 - **Head** ([Q-UI-1641](#q-ui-1641--a-bastions-head-names-its-host-in-grey-one-state-badge-and-its-own-acts-at-the-right)): the fold's
@@ -13285,8 +13286,9 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   as one badge ([bastion.md](bastion.md) [Q-BAS-511](bastion.md#q-bas-511--the-bastions-state-is-one-of-six-computed-by-the-main-installation)):
   **Connected** (green, the one positive state), **No contact yet**, **Contact lost** (warning; its tooltip "No replica has made contact
   for 12 minutes."), **Disabling** with "3 downloads still running" muted after it, **Disabled** (its tooltip "Soft, since …" or "Hard,
-  since …"), **Disable not confirmed** (warning; its tooltip says the main installation refuses its requests and its replicas serve from
-  their cache until their next contact); for a registration of the Helm configuration the mark **Helm configuration** with a lock and its
+  since …"), **Disable not confirmed** (warning; its tooltip says that not every replica confirmed it, that the main
+  installation refuses the Bastion's requests and that a replica which has not learned of the disable serves from its cache until its next
+  contact); for a registration of the Helm configuration the mark **Helm configuration** with a lock and its
   help ("Its description, its addresses and its token are set in bastions.declared of the Helm configuration and changed there.",
   [Q-UI-1629](#q-ui-1629--a-declared-bastion-registration-shows-a-badge-helm-configuration-with-its-help)); and at the head's end the
   Bastion's own acts: **Disable…** (its dialog asks **Soft**, "No new requests. Downloads that have started finish.", or **Hard**, "No new
@@ -13317,8 +13319,33 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   against it, warning and danger colours, never green) and **Now** (from the replicas' reported status of the last 5 minutes, R-LIM-045,
   live with R-UI-213's `live()`: "Cache 14.0 of 20.0 GB · 97 % hits · 9.0 GB protected", the read rate "41 MB/s from the main
   installation" only where no maximum is set, and "4 callers limited · 1 address blocked" linking to R-UI-241's **Blocks**, one line of
-  parts that breaks between two parts and never inside one (W-41), or "No report in the last 5 minutes"). The cache's figures add each
-  deployment's bucket once ([Q-UI-1643](#q-ui-1643--a-pair-of-deployments-under-one-registration-is-legitimate-on-the-card)).
+  parts that breaks between two parts and never inside one (W-41), or "No report in the last 5 minutes"). *Changed on 2026-12-30
+  ([Q-UI-85430](#q-ui-85430--a-figure-of-a-bastions-state-says-whose-it-is-the-replicas-one-replicas-or-one-deployments)):* a figure says whose it is, and one that each replica holds alone is never added up. Under the figures one sentence says whose the
+  state is, on every card, also with one replica:
+
+  | The replicas that run | The sentence under **Now** |
+  |---|---|
+  | Share a Valkey and a bucket | "Shared by 2 replicas: limits, blocks and cache." |
+  | Share a Valkey, each with a volume | "Limits and blocks are shared by 2 replicas; each has its own cache." |
+  | No Valkey, each with a volume | "Each of 2 replicas has its own limits, blocks and cache. Shown: the highest of one replica." |
+  | No Valkey, one bucket | "Each of 2 replicas has its own limits and blocks; the cache is shared. Shown: the highest of one replica." |
+  | One replica | "One replica holds this state." |
+  | A rollout to or from a Valkey | "1 of 2 replicas has no Valkey and counts alone." |
+  | Some cannot reach Valkey (warning) | "1 of 2 replicas cannot reach Valkey and counts alone." |
+  | None reaches it (warning) | "No replica reaches Valkey: each counts alone." |
+  | Refused (warning) | "The configured Valkey is the main installation's; this Bastion does not use it." |
+  | Two deployments | "2 deployments, each with its own state.", then the sentence of each after its host |
+
+  What it means stands behind the row's sign. A Bastion without Valkey gets no warning for that.
+
+  | Figure | Shared | Each replica its own |
+  |---|---|---|
+  | Callers limited, addresses blocked | The count of the shared state. Where a replica that shares it reports no count, the figure is never below what that replica knows itself, and says "at least" where that replica knows of any: "at least 3 addresses blocked". Where no replica could count: what one replica knows itself, with "at least", and "addresses blocked: not known" where that is 0. Never a "0" nobody counted | The highest of one replica: "3 callers limited at one replica" |
+  | Cache | The bucket, once | The fullest by its share: "Cache 7.1 of 7.5 GB at one replica" |
+  | The meter | The deployment's rate against its share | The busiest replica's rate against its own share: "18 of 100 MB/s at the busiest replica" |
+  | Hits | Over all requests | Over all requests |
+
+  A mix shows the larger of the two, a pair of deployments the larger of the two with its host ("at pkgs-eu.example.com").
 - **Projects** ([bastion.md](bastion.md) R-BAS-134, [Q-UI-1637](#q-ui-1637--a-bastions-projects-are-a-closed-section-of-its-card-of-ten-rows-and-a-page-of-all)),
   a closed section after **Now** with its help ("The projects whose owners may distribute their repositories through this Bastion. A new
   Bastion allows none."), the number of projects allowed and one line: "5 repositories distributed", "1 repository distributed", "No
@@ -13351,16 +13378,28 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   its rows grouped by deployment under a row "pkgs-eu.example.com · 2 replicas" where there are several. Without a contact, "No replica
   has made contact yet." in the section's place. *Amended on 2026-11-28 ([bastion.md](bastion.md) R-BAS-137,
   [Q-UI-1667](#q-ui-1667--a-bastions-card-says-in-its-replicas-line-whether-its-limits-are-shared-and-warns-when-its-valkey-is-unreachable-or-refused)):*
-  the healthy line ends with how the replicas count their limits, "· limits shared through Valkey" or "· limits per replica" (nothing for
-  one replica without Valkey), its meaning behind the sign after **Replicas**; its two warnings are "Valkey unreachable: the replicas count
-  their limits alone." and "The configured Valkey is the main installation's; this Bastion does not use it.". *Amended on 2026-11-28
+  how the replicas count their limits stood at the end of this line; since 2026-12-30 **Now** says it, once. *Amended on 2026-11-28
   ([bastion.md](bastion.md) R-BAS-138, [Q-UI-1668](#q-ui-1668--a-pairs-card-says-that-each-deployment-holds-its-share-of-the-limits)):*
   a pair's line says the share each deployment holds, "2 addresses · each holds half of the ceiling, slots and throughput · last contact
   …", "1/3" for three, counted from the deployments heard within 3 minutes as the main installation counts them; the help of **Maximum
   throughput** says that several deployments divide it, the slots and the anonymous ceiling equally. The figures shown stay the
   registration's. *Changed on 2026-12-30 ([bastion.md](bastion.md) [Q-BAS-78240](bastion.md#q-bas-78240--the-main-installation-says-which-replica-runs-is-silent-or-is-an-earlier-one)):* the count, its tooltip
-  "2 replicas run now", the table, the counts of the groups, the sums of **Now** and every warning and offer of the card leave out the
-  replicas that were replaced. The server says which those are; the browser computes nothing of it.
+  "2 replicas run now", the table, the counts of the groups, the figures of **Now** and every warning and offer of the card leave out the
+  replicas that were replaced. The server says which those are; the browser computes nothing of it. *Extended on 2026-12-30
+  ([Q-UI-85440](#q-ui-85440--replicas-lists-what-runs-with-how-a-replica-is-out-of-step-the-earlier-ones-stand-behind-one-closed-line)):*
+  - **The warnings** also name, counted: a silent replica ("1 of 3 replicas not heard for 12 minutes.", for as long as it is silent), one
+    with an older configuration ("1 of 3 replicas has an older configuration."), and a deployment that runs fewer replicas than it should
+    ("1 of 2 replicas runs."; an autoscaled one, whose total nobody knows, "1 replica runs, at least 2 should."; the host before it where
+    there are several). The main installation judges all three ([bastion.md](bastion.md) R-BAS-133). Beside the last the sign of
+    **Replicas** says that the number comes from the Bastion's chart and that the replicas' own state is seen in its cluster.
+  - **The open list** holds the replicas that run or are silent: the silent first, then those out of step, then by name. Beside the address
+    and the version stands how a row is out of step, in the warning's colour: "not heard for 12 minutes", "Version 0.425.0, the others
+    0.426.1", "older configuration". Under it stands what the replica holds alone: "3 callers limited · 1 address blocked · 18 of 100 MB/s",
+    "Cache 7.1 of 7.5 GB", and "counts alone" before them where the others share. What the replicas share stands in **Now** only. At most
+    20 rows, then "Show all 34", which grows the page (R-UI-215). Where nothing runs, "No replica runs now.".
+  - **The earlier replicas**, those that said goodbye or were replaced, stand under the list behind one closed line, "14 earlier replicas",
+    and under it "Last heard 24.12.2026 to 30.12.2026" in the viewer's date format. Open, it lists the 20 heard last with version and last contact, and for a
+    holder of `audit:read` the link "All contacts in the audit log". Without one there is no line, and no warning opens it.
 - **Tokens** ([Q-UI-1623](#q-ui-1623--a-bastions-tokens-are-one-line-the-mark-says-expires-soon-without-a-number),
   [Q-UI-1642](#q-ui-1642--the-tokens-acts-say-what-they-do-and-stand-among-the-tokens)), a closed section with the count and one line:
   "The next expires in 12 months", "None expires", or a warning, which opens the section by itself: "“partners 2026” expires in 3 weeks."
@@ -13427,10 +13466,9 @@ card's plain view ([bastion-card.ts](../../web/src/app/features/bastions/bastion
 once per load while a registration exists and the viewer holds `settings:read`, for the key line and the reasons. **Limits** is
 `<quader-bastion-limits>` ([bastion-limits.ts](../../web/src/app/features/bastions/bastion-limits.ts)): the edge warning
 ([Q-UI-1486](#q-ui-1486--the-edge-warning-stands-in-plain-view-not-under-the-flood-figures-in-details)) and R-UI-243's warnings, then
-the four rows; the state is summed over the replicas that reported in the last five minutes
-([Q-UI-1489](#q-ui-1489--the-state-line-takes-the-cache-once-adds-up-each-replicas-own-figures-and-counts-a-blocked-address-once);
-*since W34-E19* the cache's fill, capacity and protected bytes added up over the replicas whose cache is their own and the shared
-bucket's once, [Q-BAS-480](bastion.md#q-bas-480--a-replicas-status-says-whether-its-cache-is-the-bastions-and-the-card-adds-up-only-caches-of-their-own));
+the four rows; the state comes from the replicas that run and reported in the last five minutes, by `bastionState` and `stateLines` of
+[bastion-shared-state.ts](../../web/src/app/features/bastions/bastion-shared-state.ts) ([Q-UI-85430](#q-ui-85430--a-figure-of-a-bastions-state-says-whose-it-is-the-replicas-one-replicas-or-one-deployments));
+the open section **Replicas** is `<quader-bastion-replicas>` ([bastion-replicas.ts](../../web/src/app/features/bastions/bastion-replicas.ts));
 the meter is the usage overview's `<quader-usage-meter>`; the preset's dialog
 ([bastion-preset-dialog.ts](../../web/src/app/features/bastions/bastion-preset-dialog.ts)) reads the presets' table from `GET
 /api/v1/bastions/presets` ([Q-UI-1485](#q-ui-1485--the-screen-holds-the-presets-table-to-name-what-a-preset-replaces)); the mode's
@@ -13510,14 +13548,20 @@ Acceptance criteria:
   warnings not repeated; a Bastion just created opens; **Hide repositories** first in **Details**, its merge patch, a reader's word); "R-BAS-133 Disable… asks soft or hard …", "… the hard way …", "… Disable hard… while a soft disable lets three downloads finish
   …", "R-BAS-133 each state is one badge …" (six states, their words, tones and tooltips, axe); "R-BAS-006 R-BAS-133 invalidates a token
   …", "R-BAS-007 Issue token while there is none, Rotate token once there is one …"; the declared registration's unavailable **Delete**
-  and **Rotate token** and the declared token's **Invalidate**; `deployments`, `headHosts`, `hostOf` and a pair's two buckets added as
-  plain unit cases; a pair of deployments grouped and without a warning.
-- Vitest, Bastion Valkey P4 (about 1 s more): "Whether a Bastion's limits are shared (R-BAS-137)", three cases (`sharing` per state as
-  plain unit cases; the line for shared, per replica and one replica with its sign, no section opened; each Valkey warning in the folded head
-  and opening **Replicas** on its line; axe), and the two warnings in the case of `headWarnings`.
+  and **Rotate token** and the declared token's **Invalidate**; `deployments`, `headHosts`, `hostOf` and the fuller of a pair's two buckets
+  as plain unit cases; a pair of deployments grouped and without a warning.
+- Vitest, whose the state is (about 2 s, fixtures of a few hundred bytes): "Whose a Bastion's state is (R-BAS-137, R-UI-240)", eighteen
+  cases: the sentence under **Now** per case of the table, eleven plain unit cases; every open card says it once, its meaning behind the
+  sign, a warning only for a Valkey a replica cannot use, axe; the figures of separate, mixed, zero and paired states; a count nobody made
+  ("at least", "not known", never 0); the open list's order, words and figures, axe; 34 replicas, 20 shown, **Show all 34**; the earlier
+  replicas' closed line, its rows and its link with and without `audit:read`, axe; fewer replicas than there should be. And "R-UI-240
+  without Valkey the meter is the busiest replica's: one of two at its share reads 100 %, not half". The counted warnings stand in the case
+  of `headWarnings`.
 - Rendered (rule 11): `admin-bastions`, `admin-bastions-read`, `admin-bastions-limits` in both schemes, at 1,440, 1,024 and 390 px,
   `admin-bastions-limits` in English and German, with the states `replicas-open` (a section its warning opened) and `help` (a help
   sign tapped) and four registrations: one with warnings in every row, one declared, one never contacted, one healthy;
+  `admin-bastions-sharing` in English and German: ten Bastions, one per case of whose the state is, a count nobody made, replicas out of
+  step, fewer than there should be (a fixed and an autoscaled number), and 14 earlier replicas, their line closed and open;
   `admin-bastions-states` in English and German, light and dark, at the three widths: five Bastions folded but the unconfirmed one, the
   healthy pair `artifacts` opened, the dialog **Disable…**, and a declared registration's **Delete** with its reason pinned.
 - Vitest, W-41's C2 ([bastion-projects.spec.ts](../../web/src/app/features/bastions/bastion-projects.spec.ts), "A Bastion's projects on
@@ -13545,7 +13589,11 @@ of `limits:read`; reached from the card's **Rules of this Bastion**.
   first, marked **From the preset**, then the rules of single callers, groups and addresses with **Add rule**; the "who" field searches people
   as every person field does (R-UI-150).
 - **Blocks**: the active blocks the replicas reported (at most 100 each, R-LIM-045), address, until, reason, replica; read-only, since a
-  Bastion's blocks are its own.
+  Bastion's blocks are its own. *Since 2026-12-30* ([Q-UI-85430](#q-ui-85430--a-figure-of-a-bastions-state-says-whose-it-is-the-replicas-one-replicas-or-one-deployments)) how many addresses are blocked stands above
+  them, as the card's **Now** says it, with whose the state is and which deployment runs fewer replicas than it should: a holder of
+  `limits:read` alone has no card. Where the replicas share the state and count more than they list, "3 more blocks hold; the replica that
+  set them no longer runs." stands under the list; where a replica lists its 100, "3 more blocks hold.". Without Valkey a block of an
+  earlier replica is left out: it ended with that replica's memory.
 - Which budget counts what (this Bastion's rules count what it serves; the installation's own rules count what the installation serves,
   including what this Bastion fetches) is the manual's, not a sentence over the table (*amended on 2026-11-28*,
   [Q-UI-1661](#q-ui-1661--a-coloured-line-only-for-what-to-act-on-now-or-what-is-wrong-now-a-standing-fact-goes-behind-the-sign-or-into-the-manual)).
@@ -13555,16 +13603,19 @@ the registration (and again every minute while seen, R-UI-213) for the tab **Blo
 (the one ending last first, an ended block left out, the reason in words, a code outside the closed list as it came); the tab **Rules** is `<quader-limit-rules>` with the place `bastion`, whose
 `orderBastionRules` puts the preset's five kind rules first and marks them **From the preset** instead of **Built-in**; the rule dialog offers
 **Every administrator** at a Bastion's place as at the instance (R-LIM-043). The route guards the page with `limits:read`; the trail's step
-of the Bastion's name leads to its card on the list. A holder of `limits:read` without `endpoints:read` reads the rules, and **Blocks**
-shows the registration's `403` with every fact of it (R-UI-216). English and German.
+of the Bastion's name leads to its card on the list. A holder of `limits:read` without `endpoints:read` reads both tabs, the replicas'
+contacts and so the hosts left out ([bastion.md](bastion.md) R-BAS-093); a registration that cannot be read shows its answer with every
+fact of it (R-UI-216). English and German.
 
 Acceptance criteria:
 
 - Vitest (about 1 s): the kind rules come first and cannot be deleted; a rule for a technical token is added with one `POST` to
   `…/bastions/partners/limits/assignments`; the blocks of two replicas are listed.
 - Rendered: both tabs, both schemes, wide and narrow.
-- *As built:* [bastion-limits-page.spec.ts](../../web/src/app/features/bastions/bastion-limits-page.spec.ts), five cases, about 0.5 s:
-  no sentence over the table (since 2026-11-28), also **Every administrator** among the kinds, a reader without **Add rule**, and the empty and the refused tab **Blocks**.
+- *As built:* [bastion-limits-page.spec.ts](../../web/src/app/features/bastions/bastion-limits-page.spec.ts), eight cases, about 0.7 s:
+  no sentence over the table (since 2026-11-28), also **Every administrator** among the kinds, a reader without **Add rule**, and the empty and the refused tab **Blocks**;
+  the figure and the sentences above the blocks for a holder of `limits:read` alone, the blocks no replica names, and an earlier replica's
+  block with and without Valkey.
 
 ### R-UI-242 · Usage through a Bastion
 Priority: **P1** · Covers: quader-only
@@ -15370,6 +15421,11 @@ schade, einfach verschenkt". A rule for every page; "ähnlicher Inhalt" and "wen
   table had when the group's share reached it (a rest counted in pixels at that moment stayed in one list of Settings › Storage after the
   page's scrollbar went, and the browser spread the 15 px over its columns: Connection 3 px off the other's on the CI runner). So every
   column but the first starts at the same x on the page. No page sets a width in pixels for this.
+- **A report reaches the tables it changes.** A table that measures itself takes the group's lines; another table of the group gets them
+  again only where they changed. So a page lays its tables out about as often as it has tables, not that number squared (measured
+  2026-12-30 with ten Bastions and their closed lists at 390 px: 2,643 layouts and 17.6 s to load before, 542 layouts and 5.3 s after;
+  at 1,440 px 1.0 s). What is left at 390 px is the browser's: a table that stands as cards is measured as a table, and each change
+  between the two restyles the whole page.
 - **Shared in the room the page keeps.** The page's panel reserves its scrollbar's room whether it scrolls or not (R-UI-215, since
   2026-12-02), so a table's room does not change when the page starts or stops scrolling, and a group shares its lines in the rooms its
   tables have; a table with more room gives the rest to its last column. Shared by a room that changed with the scrollbar, a group that
@@ -15453,7 +15509,8 @@ Acceptance criteria:
   details pass `facts-lines`.
 - Unit ([table-group.spec.ts](../../web/src/app/shared/ui/table-group.spec.ts), milliseconds, no layout): the shared widths with and
   without room for the natural widths, the preferring column, a group that stacks, a hidden column, the groups' reports and leaving,
-  the leading columns shared, a shared preferring column and the fall back to each set's lines (`R-UI-277 …`, eleven tests);
+  a report that changes no other table, the leading columns shared, a shared preferring column and the fall back to each set's lines
+  (`R-UI-277 …`, fourteen tests);
   ([data-table.spec.ts](../../web/src/app/shared/ui/data-table.spec.ts), jsdom with the browser's widths given): `R-UI-277 tables of one
   group and the same columns share their column widths; a table of other columns keeps its own` and `R-UI-277 the widths a
   table of a group takes do not depend on its room at the moment of the share: its last column is the browser's` and `R-UI-277 a table
@@ -37864,7 +37921,9 @@ rate and the callers limited are each replica's own.
 **Choice:** (a). **Applied in the spec:** R-UI-240. *Revised on 2026-11-26 by W34-E19 ([Q-BAS-480](bastion.md#q-bas-480--a-replicas-status-says-whether-its-cache-is-the-bastions-and-the-card-adds-up-only-caches-of-their-own), interface
 version 9):* each report says whether its cache is the Bastion's shared bucket (`cache.shared`); the line adds the fill, capacity and
 protected bytes of the replicas whose cache is their own (the volume backend) and takes the largest shared value once (the bucket
-backend), so option (a)'s "Against" is gone.
+backend), so option (a)'s "Against" is gone. *Superseded on 2026-12-30 by
+[Q-UI-85430](#q-ui-85430--a-figure-of-a-bastions-state-says-whose-it-is-the-replicas-one-replicas-or-one-deployments):* nothing a replica holds
+alone is added up any more, neither its cache nor its callers.
 
 ### Q-UI-1510 · One word per state: Checked, Malware, Not checkable, Unchecked, Released
 
@@ -39797,7 +39856,9 @@ Bastion runs, nor that its Valkey was unreachable or refused.
 unreachable Valkey, and a mix of shared and per-replica replicas (a rollout) reads "per replica". **Applied in the spec:** R-UI-240,
 [bastion.md](bastion.md) R-BAS-137; code: [bastion-state.ts](../../web/src/app/features/bastions/bastion-state.ts),
 [bastion-card.ts](../../web/src/app/features/bastions/bastion-card.ts), [bastion-fold.ts](../../web/src/app/features/bastions/bastion-fold.ts);
-the manual: [What a Bastion is](../manual/bastion/what-a-bastion-is.md).
+the manual: [What a Bastion is](../manual/bastion/what-a-bastion-is.md). *Superseded in its place and words on 2026-12-30 by
+[Q-UI-85430](#q-ui-85430--a-figure-of-a-bastions-state-says-whose-it-is-the-replicas-one-replicas-or-one-deployments):* the row
+**Now** says whose the state is, also of one replica and of a mix. What stays: no warning for a Bastion without Valkey, and the two warnings.
 
 ### Q-UI-1668 · A pair's card says that each deployment holds its share of the limits
 
@@ -50119,3 +50180,53 @@ Context: the lint knew a count by the name of its `$localize` placeholder
 | (c) A no-break space after every colon | No list | A name or a sentence would hang on the label's last word and break elsewhere |
 
 **Choice:** (a). **Applied in the spec:** R-UI-045.
+
+### Q-UI-85430 · A figure of a Bastion's state says whose it is: the replicas', one replica's, or one deployment's
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-BASTIONSTATESHOWN-1) — selected from the options below; it
+stands until the owner objects. R-UI-240, R-UI-241, [bastion.md](bastion.md) R-BAS-137. It replaces
+[Q-UI-1489](#q-ui-1489--the-state-line-takes-the-cache-once-adds-up-each-replicas-own-figures-and-counts-a-blocked-address-once) and the
+place and words of
+[Q-UI-1667](#q-ui-1667--a-bastions-card-says-in-its-replicas-line-whether-its-limits-are-shared-and-warns-when-its-valkey-is-unreachable-or-refused).
+
+Context: **Now** added up what each replica reported. Without Valkey that is wrong where it matters: of two replicas, one at its share of the
+throughput and one idle, the meter said 50 %, and a caller limited at both counted twice. With Valkey each replica's count was a part of the
+shared one. Nothing on the figures said which of the two a reader sees.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Shared figures once, from the shared state; separate ones as the highest of one replica, which the figure says; one sentence under them on every card (chosen)** | The figure warns when one replica is at its bound; the card says without a click how the Bastion counts | One line more on the card |
+| (b) A sum, with the word "together" | Short | Hides the replica at its bound; counts a caller twice |
+| (c) A column per replica in **Now** | Exact | A table on the plain path; it stands in **Replicas** |
+
+**Choice:** (a). A count the replicas share but not every one could make is said as such: "at least 3", never below what a replica that
+could not count knows itself, or "not known", never 0. The sentence carries a warning only where a replica has a Valkey it cannot use. A pair of deployments is two states: the larger
+figure with its host, never their sum. The tab **Blocks** says the same above its list.
+
+**Applied in the spec:** R-UI-240, R-UI-241, [bastion.md](bastion.md) R-BAS-137. Code: `bastionState`, `stateLines`, `countNow`, `rateNow`,
+`cacheNow` and `unnamedBlocks` of [bastion-shared-state.ts](../../web/src/app/features/bastions/bastion-shared-state.ts),
+[bastion-state-lines.ts](../../web/src/app/features/bastions/bastion-state-lines.ts). Tests: "Whose a Bastion's state is (R-BAS-137,
+R-UI-240)" of [bastions.spec.ts](../../web/src/app/features/bastions/bastions.spec.ts) and the two cases of **Blocks** in
+[bastion-limits-page.spec.ts](../../web/src/app/features/bastions/bastion-limits-page.spec.ts).
+
+### Q-UI-85440 · Replicas lists what runs, with how a replica is out of step; the earlier ones stand behind one closed line
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-BASTIONSTATESHOWN-1) — selected from the options below; it
+stands until the owner objects. R-UI-240, [bastion.md](bastion.md) R-BAS-010, R-BAS-133.
+
+Context: the replicas a rollout replaced are kept for 7 days. Mixed with those that run they hid the one that matters: the silent one, the one
+on an older version or configuration, the one that counts alone.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The open list is what runs or is silent, what needs a look first and in words; earlier replicas behind one closed line with their number and dates (chosen)** | A row that warns stands on top; the history stays one click away | A second table inside the section |
+| (b) One table with a column **State** | One table | Up to 256 rows, nearly all of them past |
+| (c) No earlier replicas on the card, the audit log alone | Shortest | A reader without `audit:read` cannot see that a rollout happened |
+
+**Choice:** (a). A replica shows only what it holds alone; shared figures stand once in **Now**. The version a row is compared with is the one
+most running replicas have, the newest of several. The line of the earlier replicas never warns and no warning opens it.
+
+**Applied in the spec:** R-UI-240. Code: [bastion-replicas.ts](../../web/src/app/features/bastions/bastion-replicas.ts), `outOfStep`,
+`listOrder` and `contactHealth` of [bastion-state.ts](../../web/src/app/features/bastions/bastion-state.ts), `ownFigures` and
+`belowMinimumLines` of [bastion-shared-state.ts](../../web/src/app/features/bastions/bastion-shared-state.ts), `headWarnings` of
+[bastion-fold.ts](../../web/src/app/features/bastions/bastion-fold.ts). Tests: as in Q-UI-85430.

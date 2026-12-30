@@ -5,7 +5,6 @@ import { Bastion, BastionDisableMode, BastionsApi, BastionTokenCreated, BastionT
 import { ApiError } from '../../api/problem';
 import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
-import { formatDuration } from '../../shared/access/duration';
 import { TokenSecret } from '../../shared/access/token-secret';
 import { Confirm } from '../../shared/confirm-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
@@ -27,8 +26,10 @@ import { BastionFold, headWarnings } from './bastion-fold';
 import { BastionHandover } from './bastion-handover';
 import { BastionLimits } from './bastion-limits';
 import { BastionProjects, CARD_PROJECTS } from './bastion-projects';
+import { BastionReplicas } from './bastion-replicas';
 import { BastionSwitches } from './bastion-switches';
-import { ContactHealth, Deployment, Sharing, TokenHealth, contactHealth, deployments, headHosts, heardAt, judgedAt, newestContact, sharing, sharingWarns, tokenExpiry, tokenHealth } from './bastion-state';
+import { belowMinimumLines } from './bastion-shared-state';
+import { ContactHealth, TokenHealth, behindText, contactHealth, headHosts, judgedAt, newestContact, silentText, sinceText, tokenExpiry, tokenHealth } from './bastion-state';
 import { ADDRESS_MARKS, PartsText } from '../../shared/break-parts';
 import { Busy } from '../../shared/ui/busy';
 import { AgentMarks, FillOutcome, lacks } from '../../shared/agent-fill';
@@ -68,7 +69,7 @@ export function stateBadge(state: Bastion['state']): StateBadge {
  * the card, the description; the main settings, the rows of its web interface (`<quader-bastion-switches>`, R-BAS-102, R-BAS-104) and of
  * its direct reads from the object store (`<quader-bastion-handover>`, R-BAS-071); **Limits** with **Details** (its first group the web
  * interface's **Hide repositories**, R-BAS-131) and, at their end, **Created** (`<quader-bastion-limits>`, R-UI-240, R-UI-243), with the
- * closed section **Projects** before **Details** (`<quader-bastion-projects>`, R-BAS-134, Q-UI-1637); and the closed sections **Replicas**, grouped by deployment where there are several, and **Tokens** with **Issue token** or **Rotate token** and
+ * closed section **Projects** before **Details** (`<quader-bastion-projects>`, R-BAS-134, Q-UI-1637); and the closed sections **Replicas** (`<quader-bastion-replicas>`) and **Tokens** with **Issue token** or **Rotate token** and
  * **Invalidate** per token (Q-UI-1642), one line each, which turn into a warning and open by themselves (Q-UI-1622, Q-UI-1623). A change
  * reads the registration for its `ETag` first, because the list carries none (R-API-012). A token's value is shown once through
  * `<quader-token-secret>` and lives in this card's signal only (R-UI-043). Which acts show follows the capabilities of R-BAS-004:
@@ -81,6 +82,7 @@ export function stateBadge(state: Bastion['state']): StateBadge {
     BastionHandover,
     BastionLimits,
     BastionProjects,
+    BastionReplicas,
     BastionSwitches,
     DataTable,
     Disclosure,
@@ -214,8 +216,8 @@ export function stateBadge(state: Bastion['state']): StateBadge {
             <p details-end class="created" data-testid="bastion-created" i18n="@@bastion.created">Created <quader-time-ago [at]="bastion().createdAt" absolute="title" [now]="now()" /></p>
           </quader-bastion-limits>
 
-          <!-- The replicas, one line (Q-UI-1622): a warning opens the section by itself; none yet is a plain line in its place. The line
-               says whether the limits are shared, its meaning behind the sign (Q-UI-1667). -->
+          <!-- The replicas, one line (Q-UI-1622): a warning opens the section by itself; none yet is a plain line in its place. Whether
+               they share the state is said once, in Now (Q-UI-85430). -->
           @if (contacts().kind === 'none') {
             <div class="section-plain" data-testid="bastion-replicas">
               <h3 i18n="@@bastion.replicas.heading">Replicas</h3>
@@ -228,39 +230,12 @@ export function stateBadge(state: Bastion['state']): StateBadge {
               heading="Replicas"
               [level]="3"
               [count]="contactsCount(running())"
-              [help]="sharingHelp()"
+              [help]="belowMinimumHelp()"
               [note]="contactsNote()"
               [noteTone]="contactsWarn() ? 'warn' : 'muted'"
               [(expanded)]="replicasOpen"
             >
-              <quader-data-table [caption]="contactsCaption()" [columns]="contactColumns" [empty]="groups().length === 0" [emptyText]="noneRuns" group="bastion-replicas">
-                @for (d of groups(); track d.baseUrl) {
-                  <!-- A pair of deployments under one registration (Q-UI-1643): the replicas grouped by the base URL they report. -->
-                  @if (groups().length > 1) {
-                    <tr class="group-row">
-                      <th scope="rowgroup" colspan="2" data-testid="bastion-deployment">{{ groupLabel(d) }}</th>
-                    </tr>
-                  }
-                  @for (c of d.contacts; track c.replica) {
-                    <tr>
-                      <!-- The replica's name, and under it what is the same for most rows (Q-UI-959): the address it connected from and its
-                           version. A name of 63 characters breaks after its hyphens. -->
-                      <th scope="row" class="wrap-name replica">
-                        <span translate="no">{{ c.replica }}</span>
-                        <span class="secondary"
-                          ><span class="dot-separated" data-testid="bastion-contact-facts"
-                            >@if (c.clientAddress; as v) {<span translate="no"><quader-parts-text [value]="v" [marks]="addressMarks" /></span>}<span
-                              i18n="@@bastion.contact.release"
-                              >Version <span translate="no">{{ c.release }}</span></span
-                            ></span
-                          ></span
-                        >
-                      </th>
-                      <td><quader-time-ago [at]="heard()(c).at" absolute="title" [now]="now()" /></td>
-                    </tr>
-                  }
-                }
-              </quader-data-table>
+              <quader-bastion-replicas [bastion]="bastion()" />
             </quader-disclosure>
           }
 
@@ -572,16 +547,6 @@ export function stateBadge(state: Bastion['state']): StateBadge {
     .section-actions {
       margin-block-end: var(--quader-space-3);
     }
-    /* A replica's name (a pod name has up to 63 characters) breaks after its hyphens, an address (IPv6 has 39) after its colons and
-       dots (breakParts), and anywhere where a part is still longer than its room, so that no value widens its column. */
-    th.replica {
-      overflow-wrap: anywhere;
-    }
-    tr.group-row > th {
-      padding-block-start: var(--quader-space-3);
-      font-weight: 600;
-      overflow-wrap: anywhere;
-    }
     /* A token's mark stands on a line of its own under the expiry: after a line break the badge, 20 px on a line of 16, touched the
        time above it. */
     .expiry-mark {
@@ -627,26 +592,14 @@ export class BastionCard {
   protected readonly canRevoke = computed(() => this.session.has('endpoints:write') || this.session.has('tokens:revoke'));
   protected readonly nameId = computed(() => `bastion-${this.bastion().name}`);
   protected readonly bodyId = computed(() => `bastion-${this.bastion().name}-body`);
-  protected readonly contactsCaption = computed(() => $localize`:@@bastion.contacts-caption:Replicas of ${this.bastion().name}:name:`);
   protected readonly tokensCaption = computed(() => $localize`:@@bastion.tokens-caption:Tokens of ${this.bastion().name}:name:`);
 
   /*
-   * The tables have one form at every width but the narrow one (Q-UI-959): each column declares its least width and its values fit it
-   * or break inside it, so the rows stack by the card's width alone, never by a long value. What is the same for most rows stands
-   * under the row's name, as the reference's list of runners does: a replica's address and version, a token's hint and creation. A
-   * token's description takes the room the others leave. A time is relative, its date and time its title (Q-UI-431). The replicas'
-   * base URL is their deployment's: the head names its host and a pair's groups name it (Q-UI-1643).
+   * The table has one form at every width but the narrow one (Q-UI-959): each column declares its least width and its values fit it or
+   * break inside it, so the rows stack by the card's width alone, never by a long value. What is the same for most rows stands under the
+   * row's name, as the reference's list of runners does: a token's hint and creation. A token's description takes the room the others
+   * leave. A time is relative, its date and time its title (Q-UI-431).
    */
-  protected readonly contactColumns: readonly TableColumn[] = [
-    {
-      id: 'replica',
-      label: $localize`:@@bastion.col.replica:Replica`,
-      help: $localize`:@@bastion.help.replica:Under its name: the address the main installation saw it connect from, and its version.`,
-      width: '16rem',
-      prefer: true,
-    },
-    { id: 'time', label: $localize`:@@bastion.col.time:Last contact`, width: '7.5rem' },
-  ];
   protected readonly tokenColumns: readonly TableColumn[] = [
     // In German the table needed 669 px of the card's 615 at 1,024 px (measured 2026-11-28: "Zuletzt verwendet" with its sign and
     // "Ungültig machen" fix their columns), so the description, which takes the room the others leave, starts at 6 rem: 605 px.
@@ -663,7 +616,7 @@ export class BastionCard {
     { id: 'actions', label: $localize`:@@bastion.col.actions:Actions`, hideLabel: true },
   ];
 
-  /** The table's one line where every replica said goodbye or was replaced, and what a badge of 0 says. */
+  /** What a badge of 0 says, as the open list does. */
   protected readonly noneRuns = $localize`:@@bastion.replicas.none-runs:No replica runs now.`;
 
   /** An address breaks after its dots, slashes and colons, each piece whole while it fits (`PartsText`). */
@@ -673,7 +626,6 @@ export class BastionCard {
   protected readonly now = computed(() => judgedAt(this.bastion()));
 
   protected readonly hosts = computed(() => headHosts(this.bastion(), this.now()));
-  protected readonly groups = computed<Deployment[]>(() => deployments(this.bastion()));
   protected readonly badge = computed(() => stateBadge(this.bastion().state));
   protected readonly badgeClass = computed(() => {
     const tone = this.badge().tone;
@@ -697,7 +649,7 @@ export class BastionCard {
           : $localize`:@@bastion.state.disabled-soft-tip:Soft, since ${since}:time:`;
       }
       case 'disableUnconfirmed':
-        return $localize`:@@bastion.state.unconfirmed-tip:No replica has confirmed it yet. The main installation refuses its requests; its replicas serve from their cache until their next contact, at most their grace period.`;
+        return $localize`:@@bastion.state.unconfirmed-tip:Not every replica has confirmed it. The main installation refuses the Bastion's requests; a replica that has not learned of the disable serves from its cache until its next contact, at most for its grace period.`;
       default:
         return '';
     }
@@ -714,37 +666,34 @@ export class BastionCard {
   /** The replicas that run now, the number beside **Replicas**. */
   protected readonly running = computed(() => this.bastion().contacts.filter((c) => c.presence === 'running').length);
   protected readonly contacts = computed<ContactHealth>(() => contactHealth(this.bastion(), this.now()));
-  /** When each replica was last heard, by a contact or a status report (R-BAS-133): the column **Last contact**. */
-  protected readonly heard = computed(() => heardAt(this.bastion()));
   protected readonly tokens = computed<TokenHealth>(() => tokenHealth(this.bastion(), this.now()));
-  /** How the replicas count their limits (R-BAS-137, Q-UI-1667): a word of the healthy line, or a warning about the Valkey. */
-  protected readonly shared = computed<Sharing | null>(() => sharing(this.bastion(), this.now()));
+  /** The deployments that run fewer replicas than they should, one line each, as the main installation judged them (R-BAS-133). */
+  private readonly belowMinimum = computed(() => belowMinimumLines(this.bastion(), this.locale));
+  /** The warnings of the line of **Replicas** (R-UI-240): any of them turns it into a warning and opens the section. */
+  private readonly replicaWarnings = computed<string[]>(() => {
+    const h = this.contacts();
+    const out: string[] = [];
+    if (h.kind === 'current') {
+      if (h.releases.length > 1) {
+        out.push($localize`:@@bastion.replicas.releases:The replicas run different versions: ${h.releases.join(', ')}:versions:.`);
+      }
+      for (const d of h.silentDeployments) {
+        out.push($localize`:@@bastion.replicas.address-silent:${d.host}:host:: no contact for ${this.duration(d.since)}:duration:.`);
+      }
+      out.push(...[silentText(h, this.now(), this.locale), behindText(h)].filter((t) => t !== '').map((t) => `${t}.`));
+    }
+    return [...out, ...this.belowMinimum()];
+  });
   protected readonly contactsWarn = computed(() => {
     const h = this.contacts();
-    return (
-      (h.kind === 'silent' && h.warn) ||
-      (h.kind === 'current' && (h.releases.length > 1 || h.silentDeployments.length > 0 || sharingWarns(this.shared())))
-    );
+    return (h.kind === 'silent' && h.warn) || this.replicaWarnings().length > 0;
   });
-  /** What the word of the line means, behind the sign of **Replicas** (Q-UI-1667); none while the line says nothing of it. */
-  protected readonly sharingHelp = computed(() => {
-    const s = this.shared();
-    switch (s?.kind) {
-      case 'shared':
-        return $localize`:@@bastion.replicas.shared-help:The replicas count every limit and block together, through the Bastion's own Valkey.`;
-      case 'per-replica':
-        if (s.replicas === 1) {
-          return $localize`:@@bastion.replicas.per-replica-help-one:Without Valkey the one replica counts alone, at the whole of each figure.`;
-        }
-        return $localize`:@@bastion.replicas.per-replica-help:Without Valkey each replica counts alone: each figure divided by ${s.replicas}:count:\u00a0replicas, and a block holds only on the replica that set it. A Valkey of the Bastion's own shares them.`;
-      case 'unavailable':
-        return $localize`:@@bastion.replicas.unavailable-help:While the Bastion's Valkey cannot be reached, each replica counts alone at its share of each figure.`;
-      case 'refused':
-        return $localize`:@@bastion.replicas.refused-help:A Bastion never uses the main installation's Valkey: give it a Valkey of its own. Until then each replica counts alone.`;
-      default:
-        return '';
-    }
-  });
+  /** Where the number of the line for fewer replicas comes from, behind the sign of **Replicas**; no sign without that line. */
+  protected readonly belowMinimumHelp = computed(() =>
+    this.belowMinimum().length === 0
+      ? ''
+      : $localize`:@@bastion.below.help:How many replicas should run comes from the Bastion's Helm chart. Look at their own state in its cluster: the main installation sees only those that reach it.`,
+  );
   protected readonly tokensWarn = computed(() => {
     const k = this.tokens().kind;
     return k === 'expired' || k === 'soon';
@@ -763,7 +712,7 @@ export class BastionCard {
   });
 
   /** The warnings of the card the state badge does not say (Q-UI-1665): the head of a folded card names them. */
-  protected readonly warnings = computed(() => headWarnings(this.bastion(), this.now(), this.connections()));
+  protected readonly warnings = computed(() => headWarnings(this.bastion(), this.now(), this.connections(), this.locale));
   /** The tooltip of the head's warning where it has more than one: each warning's words. */
   protected readonly warningsTip = computed(() => {
     const w = this.warnings();
@@ -791,24 +740,8 @@ export class BastionCard {
           ? $localize`:@@bastion.replicas.silent:No replica has made contact for ${this.duration(h.since)}:duration:.`
           : $localize`:@@bastion.replicas.quiet:Last contact ${this.ago(h.since)}:time:`;
       case 'current': {
-        const warnings: string[] = [];
-        if (h.releases.length > 1) {
-          warnings.push($localize`:@@bastion.replicas.releases:The replicas run different versions: ${h.releases.join(', ')}:versions:.`);
-        }
-        for (const d of h.silentDeployments) {
-          warnings.push($localize`:@@bastion.replicas.address-silent:${d.host}:host:: no contact for ${this.duration(d.since)}:duration:.`);
-        }
-        const shared = this.shared();
-        if (shared?.kind === 'unavailable') {
-          warnings.push($localize`:@@bastion.replicas.valkey-unavailable:Valkey unreachable: the replicas count their limits alone.`);
-        } else if (shared?.kind === 'refused') {
-          warnings.push($localize`:@@bastion.replicas.valkey-refused:The configured Valkey is the main installation's; this Bastion does not use it.`);
-        }
-        if (warnings.length > 0) return warnings.join(' ');
-        const line = this.currentLine(h);
-        if (shared?.kind === 'shared') return `${line} · ${$localize`:@@bastion.replicas.shared:limits shared through Valkey`}`;
-        if (shared?.kind === 'per-replica') return `${line} · ${$localize`:@@bastion.replicas.per-replica:limits per replica`}`;
-        return line;
+        const warnings = this.replicaWarnings();
+        return warnings.length > 0 ? warnings.join(' ') : this.currentLine(h);
       }
     }
   });
@@ -904,14 +837,6 @@ export class BastionCard {
       : $localize`:@@bastion.replicas.ok:Last contact ${ago}:time: · version ${h.release}:release:`;
   }
 
-  /** "pkgs-eu.example.com · 2 replicas": the head of a deployment's rows. */
-  protected groupLabel(d: Deployment): string {
-    const host = d.host || $localize`:@@bastion.replicas.no-base-url:No base URL reported`;
-    return d.contacts.length === 1
-      ? $localize`:@@bastion.replicas.group-one:${host}:host: · 1\u00a0replica`
-      : $localize`:@@bastion.replicas.group:${host}:host: · ${d.contacts.length}:count:\u00a0replicas`;
-  }
-
   /** A token as the screen names it: the declared one by the screen's words, every other by its description. */
   protected tokenName(t: BastionTokenSummary): string {
     return t.declared ? this.helmTokenName : t.description;
@@ -924,9 +849,7 @@ export class BastionCard {
 
   /** "20 minutes", "3 hours": how long since `iso`, in whole minutes, hours or days. */
   private duration(iso: string): string {
-    const seconds = Math.max(60, Math.floor((this.now() - Date.parse(iso)) / 1000));
-    const unit = seconds >= 86_400 ? 86_400 : seconds >= 3_600 ? 3_600 : 60;
-    return formatDuration(Math.floor(seconds / unit) * unit, this.locale);
+    return sinceText(iso, this.now(), this.locale);
   }
 
   protected secretNote(s: BastionTokenCreated): string {

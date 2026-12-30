@@ -6,6 +6,7 @@ import { FakeLimitsApi, sampleBastionProfiles, sampleProfiles } from '../../api/
 import { seriousViolations } from '../../testing/axe';
 import { buttonByText, choosePrincipal, renderScreen, settle, text, typeInto } from '../../testing/screen';
 import { BastionBlocksTab, BastionPageState, BastionRulesTab } from './bastion-limits-page';
+import { unnamedBlocks } from './bastion-shared-state';
 import { blockReasonText } from './bastion-state';
 
 const overlay = (): HTMLElement => document.querySelector('.cdk-overlay-container') as HTMLElement;
@@ -92,6 +93,50 @@ describe("A Bastion's limits page (R-UI-241)", () => {
     ]);
     expect(root.querySelector('button')).toBeNull();
     expect(await seriousViolations(root)).toEqual([]);
+  });
+
+  it('R-UI-241 above the blocks stands how many hold and whose they are; those no replica names any more are said under them, a block of an earlier replica only with Valkey', async () => {
+    const block = (address: string) => ({ address, until: inDays(0.01), reason: 'refusals' });
+    const shown = async (state: 'shared' | 'per_replica', over: Partial<Bastion> = {}, named = 1): Promise<HTMLElement> => {
+      const sharedState = sampleSharedState(state === 'shared' ? { blocked: 4 } : { state });
+      const live = Array.from({ length: named }, (_, i) => block(`203.0.113.${i}/32`));
+      const bastion = sampleBastion({
+        status: [
+          sampleBastionReport('quader-bastion-7d9c-x2k4q', { blocked: named, blocks: live, sharedState }),
+          sampleBastionReport('quader-bastion-7d9c-m8v2j', { sharedState }),
+          sampleBastionReport('quader-bastion-5f4b-old', { presence: 'earlier', blocked: 1, blocks: [block('198.51.100.7/32')], sharedState }),
+        ],
+        ...over,
+      });
+      // Who holds limits:read alone reads the replicas' figures here: that viewer has no card.
+      return (await renderScreen(BastionBlocksTab, { capabilities: ['limits:read'], providers: [BastionPageState], setup: (g) => onPage(g, bastion) })).root;
+    };
+    const part = (root: HTMLElement, id: string): string[] => [...root.querySelectorAll(`[data-testid="${id}"]`)].map((e) => text(e));
+    const addresses = (root: HTMLElement): string[] => [...root.querySelectorAll('tbody th')].map((h) => text(h));
+
+    const shared = await shown('shared', { belowMinimum: [{ baseUrl: null, running: 1, minimum: 2, fixed: true }] });
+    expect(text(shared.querySelector('.figure')!)).toBe('4 addresses blocked');
+    expect(part(shared, 'bastion-state-line')).toEqual(['Limits and blocks are shared by 2 replicas; each has its own cache.', 'warning1 of 2 replicas runs.']);
+    // The earlier replica's block holds on in Valkey: listed, so two of the four are named.
+    expect(addresses(shared)).toEqual(['198.51.100.7/32', '203.0.113.0/32']);
+    expect(part(shared, 'bastion-blocks-more')).toEqual(['2 more blocks hold; the replica that set them no longer runs.']);
+    expect(await seriousViolations(shared)).toEqual([]);
+
+    const alone = await shown('per_replica');
+    expect(text(alone.querySelector('.figure')!)).toBe('1 address blocked at one replica');
+    expect(addresses(alone)).toEqual(['203.0.113.0/32']);
+    expect(part(alone, 'bastion-blocks-more')).toEqual([]);
+    // Every one named: no line, never a negative one.
+    expect(part(await shown('shared', {}, 3), 'bastion-blocks-more')).toEqual([]);
+  });
+
+  it('R-UI-241 a replica names at most 100 blocks: the rest hold, and nothing is said of who set them', () => {
+    const blocks = Array.from({ length: 100 }, (_, i) => ({ address: `203.0.113.${i}/32`, until: inDays(0.01), reason: 'refusals' }));
+    const of = (n: number, blocked: number | null) =>
+      unnamedBlocks(sampleBastion({ status: [sampleBastionReport('quader-bastion-7d9c-x2k4q', { blocks: blocks.slice(0, n), sharedState: sampleSharedState({ blocked }) })] }), Date.now());
+    expect(of(100, 130)).toEqual({ count: 30, gone: false });
+    expect(of(2, 3)).toEqual({ count: 1, gone: true });
+    expect(of(2, null)).toEqual({ count: 0, gone: true });
   });
 
   it('R-UI-241 each reason of the closed list reads in words, and a code outside it stands as it came', () => {

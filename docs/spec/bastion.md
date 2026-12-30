@@ -2607,21 +2607,21 @@ figure is:
 | `configuration.revision` | the configuration the replica applies; 0 is the built-in one | |
 | `leaving` | the goodbye of R-BAS-010 | |
 
-| `state` | The replica counts its limits and blocks | The card ([api-and-ui.md](api-and-ui.md) R-UI-240, [Q-UI-1667](api-and-ui.md#q-ui-1667--a-bastions-card-says-in-its-replicas-line-whether-its-limits-are-shared-and-warns-when-its-valkey-is-unreachable-or-refused)) |
+| `state` | The replica counts its limits and blocks | The card's row **Now** ([api-and-ui.md](api-and-ui.md) R-UI-240, [Q-UI-85430](api-and-ui.md#q-ui-85430--a-figure-of-a-bastions-state-says-whose-it-is-the-replicas-one-replicas-or-one-deployments)) |
 |---|---|---|
-| `shared` | through the Bastion's Valkey, with every replica | "· limits shared through Valkey" |
-| `per_replica` | alone, each figure ÷ `replicas` (no Valkey configured) | "· limits per replica"; nothing with one replica |
-| `unavailable` | alone, until its Valkey answers again | warning "Valkey unreachable: the replicas count their limits alone." |
+| `shared` | through the Bastion's Valkey, with every replica | "Shared by 2 replicas: limits, blocks and cache.", or with a cache per replica "Limits and blocks are shared by 2 replicas; each has its own cache." |
+| `per_replica` | alone, each figure ÷ `replicas` (no Valkey configured) | "Each of 2 replicas has its own limits, blocks and cache. Shown: the highest of one replica."; with one replica "One replica holds this state." |
+| `unavailable` | alone, until its Valkey answers again | warning "1 of 2 replicas cannot reach Valkey and counts alone." |
 | `refused` | alone, for the life of the process: its Valkey is the main installation's | warning "The configured Valkey is the main installation's; this Bastion does not use it." |
 
 The main installation stores the status as it came (R-LIM-045) and refuses a status that names its replica with another word, with
-`replicas` below 1, with a minimum above `replicas`, with a negative count or with a count beside another state than `shared` (`422`); a batch without a replica's state carries none. The card reads the reports of the last five minutes: one
-replica's warning is the Bastion's, `refused` before `unavailable`.
+`replicas` below 1, with a minimum above `replicas`, with a negative count or with a count beside another state than `shared` (`422`); a batch without a replica's state carries none. The card reads the reports of the last five minutes of the replicas that run. A
+warning names how many replicas it is, `refused` before `unavailable`.
 
 *Built on 2026-11-28 (Bastion Valkey P4):* `iface.SharedState`, `iface.Sharing` and its `Validate` rule in
 [usage.go](../../internal/bastion/iface/usage.go) (`shared.Sharing` is the same type), the member in `status` of
 [status.go](../../internal/bastion/server/status.go), the document's `BastionReplicaStatus.sharedState` in
-[openapi.yaml](../../api/openapi.yaml); the card's `sharing` of [bastion-state.ts](../../web/src/app/features/bastions/bastion-state.ts).
+[openapi.yaml](../../api/openapi.yaml); the card's `stateLines` of [bastion-shared-state.ts](../../web/src/app/features/bastions/bastion-shared-state.ts).
 
 Acceptance criteria:
 
@@ -2640,9 +2640,8 @@ Acceptance criteria:
 - Integration, no new case: `TestR_BAS_096_ASubjectOverItsBudgetIsRefusedInItsFormatsShapeAndItsUsageAndStateReachTheMainInstallation`
   (`bastion`) asserts `per_replica` of one replica at the registration, `TestR_LIM_045_ABatchsUsageAndStateAreStored` (`bastionreg`) the
   member through the intake.
-- Vitest ([bastions.spec.ts](../../web/src/app/features/bastions/bastions.spec.ts), "Whether a Bastion's limits are shared (R-BAS-137)",
-  three cases, about 1 s): `sharing` per state; the line for shared, per replica and one replica with its sign; each warning in the folded
-  head and opening **Replicas**; axe. `headWarnings` names both warnings (R-UI-240's case).
+- Vitest ([bastions.spec.ts](../../web/src/app/features/bastions/bastions.spec.ts), "Whose a Bastion's state is (R-BAS-137, R-UI-240)",
+  eighteen cases, about 2 s; R-UI-240 lists them).
 
 ## Abuse protection
 
@@ -7244,8 +7243,8 @@ headers were copied, which drop every `Quader-*` header, so a caller's own value
   figures, and the upstream request and the uncached bytes of a fill it causes at a remote repository, count as every forward's.
 
 **The status's `cache.shared`** (`iface.CacheStatus.Shared`), always present: `true` when the replica's cache is the Bastion's bucket (the
-bucket backend), `false` for the replica's own volume. The card adds `bytes`, `capacityBytes` and `protectedBytes` over the replicas whose
-cache is their own and takes the largest of the shared ones once (R-UI-240, Q-UI-1489 as revised).
+bucket backend), `false` for the replica's own volume. The card shows a bucket once and, of caches of their own,
+the fullest, which it says ([api-and-ui.md](api-and-ui.md) R-UI-240, Q-UI-85430).
 
 **What a Bastion of version 8 and a main installation of version 9 do with each other** (R-BAS-009's rule, unchanged): they do not talk;
 the handshake answers `400 bastion_interface_mismatch` with `"interfaceVersion": 9`, as for every raise. Main installation and Bastions
@@ -17418,8 +17417,10 @@ where each replica has its own. The status said neither.
 | (c) A Bastion-wide figure in the contact of the handshake | | Sent once per handshake | The card reads the status, not the contacts, for the state; two sources for one line |
 
 **Choice:** (a). **Applied in the spec:** the wire's table of whose figure it is (Q-BAS-474), [api-and-ui.md](api-and-ui.md) R-UI-240 and
-Q-UI-1489; code: `reporting.sharedCache` in [status.go](../../internal/bastion/server/status.go), `cacheFigure` in
-[bastion-state.ts](../../web/src/app/features/bastions/bastion-state.ts).
+Q-UI-1489; code: `reporting.sharedCache` in [status.go](../../internal/bastion/server/status.go). *Changed on 2026-12-30
+([Q-UI-85430](api-and-ui.md#q-ui-85430--a-figure-of-a-bastions-state-says-whose-it-is-the-replicas-one-replicas-or-one-deployments)):*
+the member stays; the card names the fullest of the replicas' own caches and adds up none (`cacheNow` of
+[bastion-shared-state.ts](../../web/src/app/features/bastions/bastion-shared-state.ts)).
 
 ### Q-BAS-481 · The GET of a HEAD records nothing a HEAD does not and is charged at the main installation as the HEAD
 

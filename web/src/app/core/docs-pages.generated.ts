@@ -594,10 +594,12 @@ export interface DocPages {
   'bastion/run-a-bastion':
     | 'alerts'
     | 'disable-or-delete-a-bastion'
+    | 'its-metrics'
     | 'its-state-on-the-card'
     | 'renew-the-token'
     | 'the-traffic-between-the-two-sides'
-    | 'while-the-main-installation-is-unreachable';
+    | 'while-the-main-installation-is-unreachable'
+    | 'whose-the-figures-are';
   'operate/overview':
     | 'any-replica-any-request'
     | 'one-binary-several-roles'

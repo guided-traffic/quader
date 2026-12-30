@@ -6,11 +6,11 @@ Set what a Bastion lets each client address do and draw from the main installati
 
 ## Two stages
 
-**Who:** `limits:write` changes the preset, the mode, the throughput and the figures; `endpoints:write` the addresses and switches
+**Who:** `limits:write` changes preset, mode, throughput and figures; `endpoints:write` the addresses and switches
 **Where:** main installation, **Admin area › Bastions**, the section **Limits** of a card; the chart `quader-bastion` for the edge
 
 A request passes the coarse limit of HAProxy Ingress (`edgeLimit` of the chart), then the Bastion's own limits per client address,
-which know credentials and misses. The Bastion's figures belong to its registration, not to its chart. Every replica receives them
+which know credentials and misses. The Bastion's figures belong to its registration, not to its chart, and reach every replica
 within seconds, without a restart. A replica that starts without reaching the main installation uses the figures it stored last,
 or strict defaults.
 
@@ -34,7 +34,7 @@ Without a Valkey of its own each replica holds its share: every figure divided b
 
 All anonymous clients together may send the main installation 100 requests a second, a burst of 2,000 and 36,000 an hour by default.
 What the Bastion serves from its cache does not count. Above it an anonymous client gets `503` with a time to retry; signed-in
-clients and cached content are served on. The hour holds about 75 cold `npm ci` of 475 packages.
+clients and cached content are served. The hour holds about 75 cold `npm ci` of 475 packages.
 
 ## Anonymous clients and remote repositories
 
@@ -57,7 +57,7 @@ At the cap running downloads slow down and share it. A new download that would w
 | **Preset** | **Internet** (strict, administrators too; a new registration's), **Partner network** (the installation's profiles), **Internal** (no limits, everything counted). Its dialog names each rule and figure it replaces; **Custom** means one differs |
 | **Mode** | **Enforce**, or **Audit**, which counts and refuses nothing by the limits; flood protection, ceiling, slots and throughput still hold. **Switch to Enforce** first shows what this Bastion's own rules would have limited in the last 24 hours |
 | **Maximum throughput** | MB/s, empty for unlimited, with a bar of the throughput now |
-| **Now** | The replicas' last five minutes: cache, hits, callers limited, addresses blocked, which leads to the blocks |
+| **Now** | The last five minutes: cache, hits, callers limited, addresses blocked, which leads to the blocks; [whose they are](run-a-bastion.md#whose-the-figures-are) |
 | **Details** | **Hide repositories**, the flood figures per class, the timeout after failed sign-ins, the networks without flood protection, the slots, the anonymous ceiling, the throughput's classes, the addresses, and **Rules of this Bastion** |
 
 Two budgets count a download through a Bastion: the rules of the Bastion's place count what the Bastion serves, and the installation's

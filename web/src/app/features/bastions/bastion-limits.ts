@@ -20,7 +20,9 @@ import { stateOfRatio } from '../usage/usage-words';
 import { BastionEgress } from './bastion-egress';
 import { BastionLimitDetails } from './bastion-limit-details';
 import { BastionPresetDialog, PresetDialogData } from './bastion-preset-dialog';
-import { bastionState, blockedText, edgeBelowFigures, judgedAt, limitedText, megabytesPerSecond, stateParts } from './bastion-state';
+import { bastionState, blockedText, limitedText, meterText, stateHelp, stateLines, stateParts } from './bastion-shared-state';
+import { BastionStateLines } from './bastion-state-lines';
+import { edgeBelowFigures, judgedAt, megabytesPerSecond } from './bastion-state';
 import { PRESET_NAMES, PresetName, modeName, presetLabel } from './presets';
 import { AgentMark, AgentMarks } from '../../shared/agent-fill';
 import { FillField, UNITS, converted } from '../../shared/agent-fill-map';
@@ -38,7 +40,7 @@ const MB = 1e6;
  *   throughput** in MB/s, 200 for a new registration, empty for unlimited (Q-BAS-455), the field, its unit and **Save** on one
  *   line and the meter's bar under the field (Q-UI-1662); **Now**, the replicas' state, live with the list (R-UI-213), the read rate only where no
  *   maximum is set, and the callers limited and the addresses blocked with a link to the Bastion's **Blocks**, all on one line of
- *   parts (W-41 D27), or "No report in the last 5 minutes".
+ *   parts (W-41 D27), under it whose the state is, the replicas' together or each one's (Q-UI-85430), or "No report in the last 5 minutes".
  * - What the card puts after the rows (`[before-details]`: its section **Projects**, R-BAS-134).
  * - **Details**, closed, with its note: what the card puts first (`[details-start]`: the web interface's **Hide repositories**), the
  *   flood figures, the slots, the anonymous ceiling and the throughput by class (`<quader-bastion-limit-details>`), the addresses the Bastion connects from (R-UI-243), the link to the rules of the Bastion's
@@ -51,7 +53,7 @@ const MB = 1e6;
 @Component({
   selector: 'quader-bastion-limits',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AgentMark, BastionEgress, BastionLimitDetails, Busy, Disclosure, ErrorNotice, RouterLink, Setting, UsageMeter],
+  imports: [AgentMark, BastionEgress, BastionLimitDetails, BastionStateLines, Busy, Disclosure, ErrorNotice, RouterLink, Setting, UsageMeter],
   template: `
     <h3 [id]="headingId()" i18n="@@bastion.limits.heading">Limits</h3>
 
@@ -147,7 +149,7 @@ const MB = 1e6;
     </quader-setting>
 
     <!-- What the replicas reported in the last five minutes, live with the list (R-UI-213). -->
-    <quader-setting label="Now" i18n-label="@@bastion.row.now" [help]="nowHelp" data-testid="bastion-now">
+    <quader-setting label="Now" i18n-label="@@bastion.row.now" [help]="nowHelp()" data-testid="bastion-now">
       @if (state(); as s) {
         <!-- One line of parts (W-41 D27), each whole, the callers' link the last of them; a narrow card breaks between two parts. -->
         <p class="state-line">
@@ -155,11 +157,19 @@ const MB = 1e6;
             <span>{{ p }}</span>
           }
           @if (canReadRules()) {
-            <span><a [routerLink]="blocksLink()" data-testid="bastion-state-callers">{{ callersText() }}</a></span>
+            <span class="callers"
+              ><a [routerLink]="blocksLink()" data-testid="bastion-state-callers"
+                >@for (c of callers(); track $index; let last = $last) {<span>{{ c }}</span>@if (!last) {&ngsp;· }}</a
+              ></span
+            >
           } @else {
-            <span data-testid="bastion-state-callers">{{ callersText() }}</span>
+            <span class="callers" data-testid="bastion-state-callers"
+              >@for (c of callers(); track $index; let last = $last) {<span>{{ c }}</span>@if (!last) {&ngsp;· }}</span
+            >
           }
         </p>
+        <!-- Whose the state is (Q-UI-85430), on every card: one sentence, a warning where a replica cannot use the Bastion's Valkey. -->
+        <quader-bastion-state-lines [lines]="lines()" />
       } @else {
         <p class="muted state-line" data-testid="bastion-no-report" i18n="@@bastion.state.none">No report in the last 5&nbsp;minutes</p>
       }
@@ -202,11 +212,17 @@ const MB = 1e6;
       column-gap: 0.25em;
       margin: 0;
     }
-    /* The parts of the line, each whole, separated by a dot; a narrow card breaks between them, never inside one. */
+    /* The parts of the line, separated by a dot: it breaks between two parts, inside one only where that is longer than a line. */
     .state-line > span:not(:last-child)::after {
       content: ' · ';
     }
     .state-line > span {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    /* The callers' link is two phrases: it breaks between them where the card has no room for both. */
+    .state-line > .callers > span,
+    .state-line > .callers > a > span {
       white-space: nowrap;
     }
     /* The meter under the field (Q-UI-1662): its bar as wide as the field, its figure where the unit stands after the field. */
@@ -214,6 +230,7 @@ const MB = 1e6;
       --quader-meter-bar: 0 0 var(--quader-field-width-number);
       --quader-meter-bar-max: none;
       --quader-meter-gap: var(--quader-space-3);
+      --quader-meter-figure-wrap: normal;
     }
     .muted {
       color: var(--quader-text-muted);
@@ -279,7 +296,6 @@ export class BastionLimits {
   protected readonly presetHelp = $localize`:@@bastion.help.preset:Internet: strict limits, administrators too. Partner network: the installation's own profiles. Internal: no limits, everything counted. A choice first shows what it replaces.`;
   protected readonly modeHelp = $localize`:@@bastion.help.mode:Enforce applies the download limits at this Bastion; Audit only counts them. Flood protection, ceiling, slots and throughput hold in both.`;
   protected readonly throughputHelp = $localize`:@@bastion.help.throughput:The Bastion's share of the link between the two networks: only what it does not hold crosses it. Several deployments divide it, the slots and the anonymous ceiling equally. Empty is unlimited.`;
-  protected readonly nowHelp = $localize`:@@bastion.help.now:What the Bastion's replicas reported in the last 5\u00a0minutes, added up.`;
 
   protected readonly canLimits = computed(() => this.session.has('limits:write'));
   protected readonly canReadRules = computed(() => this.session.has('limits:read'));
@@ -308,26 +324,26 @@ export class BastionLimits {
     // The read rate only where no maximum is set: with one, the meter under the field says it (F6 of W-39).
     return s ? stateParts(s, this.locale, this.cap() === null) : [];
   });
+  /** Whose the limits, the blocks and the cache are, and what that means behind the row's sign (R-BAS-137, Q-UI-85430). */
+  protected readonly lines = computed(() => stateLines(this.state()?.deployments ?? []));
+  protected readonly nowHelp = computed(() => stateHelp(this.state()));
   protected readonly edge = computed(() => edgeBelowFigures(this.bastion()));
 
   private readonly cap = computed(() => this.bastion().limits.throughput.bytesPerSecond);
+  /** The rate closest to its share: a deployment's where its replicas share the state, else its busiest replica's (Q-UI-85430). */
   protected readonly meterRatio = computed(() => {
-    const s = this.state();
-    const cap = this.cap();
-    return s && cap ? s.bytesPerSecond / cap : null;
+    const rate = this.state()?.rate;
+    return rate?.shareBytesPerSecond ? rate.bytesPerSecond / rate.shareBytesPerSecond : null;
   });
   protected readonly meterState = computed(() => stateOfRatio(this.meterRatio(), 'enforce'));
   protected readonly meterLabel = computed(() => $localize`:@@bastion.state.meter:Throughput of ${this.bastion().name}:name: against its maximum`);
   protected readonly meterText = computed(() => {
     const s = this.state();
-    const cap = this.cap();
-    return s && cap
-      ? $localize`:@@bastion.state.meter-text:${megabytesPerSecond(s.bytesPerSecond, this.locale)}:rate: of ${megabytesPerSecond(cap, this.locale)}:cap:`
-      : '';
+    return s ? meterText(s.rate, this.locale) : '';
   });
-  protected readonly callersText = computed(() => {
+  protected readonly callers = computed(() => {
     const s = this.state();
-    return s ? `${limitedText(s.limited, this.locale)} · ${blockedText(s.blocked, this.locale)}` : '';
+    return s ? [limitedText(s.limited, this.locale), blockedText(s.blocked, this.locale)] : [];
   });
 
   /** The field's text: the server's figure in MB/s, empty for unlimited; set again whenever the server's figure changes. */

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, Injectable, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injectable, LOCALE_ID, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { BastionView, BastionsApi } from '../../api/bastions-api';
 import { LimitPlace } from '../../api/limits-api';
@@ -10,7 +10,10 @@ import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { PageHeader } from '../../shared/ui/page-header';
 import { TabStrip } from '../../shared/ui/tab-strip';
 import { TimeAgo } from '../../shared/ui/time-ago';
+import { formatCount } from '../limits/figures';
 import { LimitRules } from '../limits/limit-rules';
+import { bastionState, belowMinimumLines, blockedText, stateLines, unnamedBlocks } from './bastion-shared-state';
+import { BastionStateLines } from './bastion-state-lines';
 import { ReportedBlock, blockReasonText, judgedAt, reportedBlocks } from './bastion-state';
 
 /**
@@ -124,13 +127,21 @@ export class BastionRulesTab {
 
 /**
  * The tab **Blocks** of a Bastion's limits page (R-UI-241): the active blocks the replicas reported (at most 100 each, R-LIM-045), with
- * the address, its end, the reason and the replica; read-only, since a Bastion's blocks are its own and end there.
+ * the address, its end, the reason and the replica; read-only, since a Bastion's blocks are its own and end there. Above them stands how
+ * many addresses are blocked and whose the state is, as the card's row **Now** says it (Q-UI-85430), and which deployment runs fewer
+ * replicas than it should: a holder of `limits:read` alone has no card. Under them stands how many blocks hold that no replica names.
  */
 @Component({
   selector: 'quader-bastion-blocks-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DataTable, TimeAgo],
+  imports: [BastionStateLines, DataTable, TimeAgo],
   template: `
+    @if (blocked(); as text) {
+      <div class="state" data-testid="bastion-blocks-state">
+        <p class="figure">{{ text }}</p>
+        <quader-bastion-state-lines [lines]="lines()" />
+      </div>
+    }
     <quader-data-table
       [caption]="caption()"
       [columns]="columns"
@@ -152,8 +163,21 @@ export class BastionRulesTab {
         </tr>
       }
     </quader-data-table>
+    @if (more(); as text) {
+      <p class="hint more" data-testid="bastion-blocks-more">{{ text }}</p>
+    }
   `,
   styles: `
+    .state {
+      margin-block-end: var(--quader-space-3);
+    }
+    .state > .figure {
+      margin: 0;
+      font-weight: 600;
+    }
+    .more {
+      margin-block: var(--quader-space-3) 0;
+    }
     td.replica {
       overflow-wrap: anywhere;
     }
@@ -176,6 +200,33 @@ export class BastionBlocksTab {
   protected readonly blocks = computed<readonly ReportedBlock[]>(() => {
     const b = this.state.bastion();
     return b ? reportedBlocks(b, judgedAt(b)) : [];
+  });
+  private readonly locale = inject(LOCALE_ID);
+  private readonly shown = computed(() => {
+    const b = this.state.bastion();
+    return b ? bastionState(b, judgedAt(b)) : null;
+  });
+  /** "3 addresses blocked", or that nobody could count them, as the head of the tab; empty without a report. */
+  protected readonly blocked = computed(() => {
+    const s = this.shown();
+    const text = s ? blockedText(s.blocked, this.locale) : '';
+    return text.charAt(0).toLocaleUpperCase(this.locale) + text.slice(1);
+  });
+  protected readonly lines = computed(() => {
+    const b = this.state.bastion();
+    const below = b ? belowMinimumLines(b, this.locale).map((text) => ({ text, warn: true })) : [];
+    return [...stateLines(this.shown()?.deployments ?? []), ...below];
+  });
+  /** The blocks the replicas count together and none of them names: those that set them no longer run. */
+  protected readonly more = computed(() => {
+    const b = this.state.bastion();
+    if (!b) return '';
+    const { count, gone } = unnamedBlocks(b, judgedAt(b));
+    if (count === 0) return '';
+    if (!gone) return count === 1 ? $localize`:@@bastion.blocks.more-one:1\u00a0more block holds.` : $localize`:@@bastion.blocks.more:${formatCount(count, this.locale)}:count:\u00a0more blocks hold.`;
+    return count === 1
+      ? $localize`:@@bastion.blocks.more-gone-one:1\u00a0more block holds; the replica that set it no longer runs.`
+      : $localize`:@@bastion.blocks.more-gone:${formatCount(count, this.locale)}:count:\u00a0more blocks hold; the replica that set them no longer runs.`;
   });
   /** The blocks are judged at the server's time of the read, never the browser's (Q-UI-1701). */
   protected readonly now = computed(() => {

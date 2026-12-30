@@ -147,10 +147,26 @@ describe('Table groups', () => {
     expect(a).toHaveLength(2);
     groups.report('replicas', {}, member('name state', table(300, [280, 280], [10, 10])), () => undefined);
     expect(a.at(-1)).toEqual([225, 75]);
+    const handed = b.length;
     groups.leave('replicas', tb);
     expect(a.at(-1)).toEqual([200, 100]);
     // The table that left is handed nothing more.
-    expect(b).toHaveLength(2);
+    expect(b).toHaveLength(handed);
+  });
+
+  it('R-UI-277 a report that leaves the lines of the group as they are is handed back to the table that reported alone', () => {
+    // Twenty tables of the same columns, as the closed sections of ten cards hold them: handing every report to every table laid each of
+    // them out again, 400 times for one pass over the page.
+    const groups = new TableGroups();
+    let handed = 0;
+    const tables = Array.from({ length: 20 }, () => ({}));
+    const pass = (t: TableExtents): void => tables.forEach((o) => groups.report('g', o, member('a b', t), () => handed++));
+    for (const t of [table(300, [100, 100], [50, 50]), { ...table(100, [100, 100], [50, 50]), stacks: true }]) {
+      pass(t);
+      handed = 0;
+      pass(t);
+      expect(handed).toBe(20);
+    }
   });
 
   it('R-UI-277 tables of a group that agree on their first two or more columns share those widths and lay out the rest in what is left', () => {

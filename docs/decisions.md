@@ -25121,10 +25121,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1312 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1314 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1312 questions</summary>
+<summary>Q-UI: 1314 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -26440,6 +26440,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-68050](spec/api-and-ui.md#q-ui-68050--the-scripts-a-package-file-carries-are-one-facility-of-the-host) | The scripts a package file carries are one facility of the host | Decided by the development agent on 2026-12-29 (package SRF-INSTALLSCRIPTS-2) | (a). | [ADR-949](#adr-949--the-format-contract-gains-the-scripts-of-a-package-file) |
 | [Q-UI-68060](spec/api-and-ui.md#q-ui-68060--a-backup-carries-the-scripts-of-the-package-files) | A backup carries the scripts of the package files | Decided by the development agent on 2026-12-29 (package SRF-INSTALLSCRIPTS-2) | (a). | — |
 | [Q-UI-76560](spec/api-and-ui.md#q-ui-76560--a-scripts-name-and-program-follow-the-rule-of-its-text-and-the-texts-of-a-file-have-one-bound) | A script's name and program follow the rule of its text, and the texts of a file have one bound | Decided by the development agent on 2026-12-29 (package SRF-INSTALLSCRIPTS-3) | (a). | — |
+| [Q-UI-85430](spec/api-and-ui.md#q-ui-85430--a-figure-of-a-bastions-state-says-whose-it-is-the-replicas-one-replicas-or-one-deployments) | A figure of a Bastion's state says whose it is: the replicas', one replica's, or one deployment's | Decided by the development agent on 2026-12-30 (package SRF-BASTIONSTATESHOWN-1) | (a). | — |
+| [Q-UI-85440](spec/api-and-ui.md#q-ui-85440--replicas-lists-what-runs-with-how-a-replica-is-out-of-step-the-earlier-ones-stand-behind-one-closed-line) | Replicas lists what runs, with how a replica is out of step; the earlier ones stand behind one closed line | Decided by the development agent on 2026-12-30 (package SRF-BASTIONSTATESHOWN-1) | (a). | — |
 
 </details>
 

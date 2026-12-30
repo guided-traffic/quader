@@ -51,7 +51,8 @@ let nextDisclosureId = 1;
     </ng-template>
     <div class="disclosure">
       @if (inline()) {
-        <ng-container [ngTemplateOutlet]="toggle" />
+        <!-- One line with the sign after the toggle, as the headings have it; without a help the toggle stands by itself. -->
+        <div class="inline-line" [class.with-help]="!!help()"><ng-container [ngTemplateOutlet]="toggle" /><quader-help [text]="help()" [about]="heading()" /></div>
       } @else if (level() === 3) {
         <h3 class="heading" [class.with-help]="!!help()"><ng-container [ngTemplateOutlet]="toggle" /><quader-help [text]="help()" [about]="heading()" /></h3>
       } @else {
@@ -85,7 +86,8 @@ let nextDisclosureId = 1;
       font-weight: 600;
     }
     /* The sign (24 px) on the middle of the toggle's line, making it no taller (R-UI-175). */
-    .heading.with-help {
+    .heading.with-help,
+    .inline-line.with-help {
       display: flex;
       align-items: center;
     }

@@ -4,7 +4,8 @@ import { DownloadLinkConnection } from '../../api/download-links-api';
 import { BrowserStorage } from '../../core/storage';
 import { SessionStore } from '../../core/session-store';
 import { handoverRows } from './bastion-handover';
-import { catalogueNote, contactHealth, edgeBelowFigures, sharing, tokenHealth } from './bastion-state';
+import { belowMinimumLines, deploymentStates, stateLines } from './bastion-shared-state';
+import { behindText, catalogueNote, contactHealth, edgeBelowFigures, silentText, tokenHealth } from './bastion-state';
 import { unlistedContacts } from './egress';
 
 /**
@@ -18,10 +19,13 @@ export interface HeadWarning {
     | 'edge'
     | 'egress-unlisted'
     | 'egress-empty'
-    | 'versions'
-    | 'deployment'
     | 'valkey-unavailable'
     | 'valkey-refused'
+    | 'versions'
+    | 'deployment'
+    | 'silent'
+    | 'behind'
+    | 'below-minimum'
     | 'token-expired'
     | 'token-soon';
   readonly text: string;
@@ -31,13 +35,14 @@ export interface HeadWarning {
  * The warnings of a Bastion's card beyond its state (R-UI-240, Q-UI-1665), in the order the card shows their lines: the web interface
  * that builds nothing, a connection whose files still come through the main installation (one the main installation cannot hand over, or
  * one whose last handover at a replica failed), the edge's figure below the flood figures, an
- * address the Bastion connects from that is not listed (or none listed after a contact), the replicas (different versions, a deployment
- * silent beside another, a Valkey unreachable or refused as the main installation's, Q-UI-1667) and a token expired or about to expire.
+ * address the Bastion connects from that is not listed (or none listed after a contact), a Valkey that replicas cannot reach or that is
+ * refused as the main installation's (the lines of **Now**, Q-UI-85430), the replicas (different versions, a deployment silent beside
+ * another, replicas silent, on an older configuration, or fewer than there should be) and a token expired or about to expire.
  * The same rules as the lines themselves. The state **Contact lost** or **Disable not confirmed** is the badge's and not repeated: no
  * replica heard while the registration is not disabled is **Contact lost** by the same rule (`contactHealth`), so the head never says it
  * beside **Connected**; a standing fact of the deployment (a catalogue a restart loses) is no warning (Q-UI-1661).
  */
-export function headWarnings(b: Bastion, now: number, connections: readonly DownloadLinkConnection[] | null): HeadWarning[] {
+export function headWarnings(b: Bastion, now: number, connections: readonly DownloadLinkConnection[] | null, locale: string): HeadWarning[] {
   const out: HeadWarning[] = [];
   const note = catalogueNote(b)?.kind;
   if (note === 'refused' || note === 'unlisted' || note === 'no-url') {
@@ -54,20 +59,32 @@ export function headWarnings(b: Bastion, now: number, connections: readonly Down
   } else if (b.egress.length === 0 && b.contacts.length > 0) {
     out.push({ kind: 'egress-empty', text: $localize`:@@bastion.head-warning.egress-empty:No address listed` });
   }
+  for (const l of stateLines(deploymentStates(b, now))) {
+    if (l.kind === 'refused') out.push({ kind: 'valkey-refused', text: $localize`:@@bastion.head-warning.valkey-refused:Valkey of the main installation` });
+    if (l.kind === 'unavailable') out.push({ kind: 'valkey-unavailable', text: words(l.text) });
+  }
   const contacts = contactHealth(b, now);
-  if (contacts.kind === 'current' && contacts.releases.length > 1) {
-    out.push({ kind: 'versions', text: $localize`:@@bastion.head-warning.versions:Different versions` });
+  if (contacts.kind === 'current') {
+    if (contacts.releases.length > 1) {
+      out.push({ kind: 'versions', text: $localize`:@@bastion.head-warning.versions:Different versions` });
+    }
+    if (contacts.silentDeployments.length > 0) {
+      out.push({ kind: 'deployment', text: $localize`:@@bastion.head-warning.deployment:Deployment without contact` });
+    }
+    const [silent, behind] = [silentText(contacts, now, locale), behindText(contacts)];
+    if (silent) out.push({ kind: 'silent', text: silent });
+    if (behind) out.push({ kind: 'behind', text: behind });
   }
-  if (contacts.kind === 'current' && contacts.silentDeployments.length > 0) {
-    out.push({ kind: 'deployment', text: $localize`:@@bastion.head-warning.deployment:Deployment without contact` });
-  }
-  const shared = sharing(b, now)?.kind;
-  if (shared === 'unavailable') out.push({ kind: 'valkey-unavailable', text: $localize`:@@bastion.head-warning.valkey-unavailable:Valkey unreachable` });
-  if (shared === 'refused') out.push({ kind: 'valkey-refused', text: $localize`:@@bastion.head-warning.valkey-refused:Valkey of the main installation` });
+  for (const line of belowMinimumLines(b, locale)) out.push({ kind: 'below-minimum', text: words(line) });
   const tokens = tokenHealth(b, now).kind;
   if (tokens === 'expired') out.push({ kind: 'token-expired', text: $localize`:@@bastion.head-warning.token-expired:Token expired` });
   if (tokens === 'soon') out.push({ kind: 'token-soon', text: $localize`:@@bastion.head-warning.token-soon:Token expires soon` });
   return out;
+}
+
+/** A sentence of the card as the head writes it, among the others' few words: without its full stop. */
+function words(sentence: string): string {
+  return sentence.replace(/\.$/, '');
 }
 
 /**

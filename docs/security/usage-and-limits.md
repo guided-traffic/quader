@@ -261,7 +261,7 @@ and a caller pinned to one replica its share only; a replica's restart starts it
 memory holds at most 100,000 counters (`maxLocalCounters` in [bytes.go](../../internal/bastion/shared/bytes.go)), about ten per subject that
 moves bytes; a flood from more addresses than that empties them, and every subject starts its windows again. With Valkey the counters are
 shared and survive a replica, not Valkey's loss.
-*Narrowed on 2026-11-28 (R-BAS-137, as H-2449):* a Bastion's own Valkey is a documented setup, each replica's status carries `sharedState`, and the card's **Replicas** line says "limits per replica" or warns when the Valkey is unreachable or refused as the main installation's. Open: without Valkey every budget still holds per replica and a restart still forgets it.
+*Narrowed on 2026-11-28 (R-BAS-137, as H-2449):* a Bastion's own Valkey is a documented setup, each replica's status carries `sharedState`, and the card says under **Now** whose the limits are, and warns when the Valkey is unreachable or refused as the main installation's. Open: without Valkey every budget still holds per replica and a restart still forgets it.
 
 *Kept on 2026-12-02 by the development agent (decision #56, as H-2449):* Valkey stays optional for a Bastion (the owner, 2026-11-28), so no
 chart rule requires it.

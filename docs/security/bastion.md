@@ -1572,7 +1572,7 @@ so requests decided at the same instant may each pass a full hour: at most the r
 anonymous slots (16 by default), beyond the figure. What makes it real: an operator who sizes the ceiling from the main installation's
 capacity and runs several replicas without Valkey errs toward less, never toward more, except for the in-flight overshoot. Valkey closes
 the first; the second is the cost of counting without a script (the Bastion's Valkey user runs none).
-*Narrowed on 2026-11-28 (R-BAS-137, as H-2449):* a Bastion's own Valkey is a documented setup, each replica's status carries `sharedState`, and the card's **Replicas** line says "limits per replica" or warns when the Valkey is unreachable or refused as the main installation's. Open: without Valkey the ceiling is still a share per replica; the in-flight overshoot of the hour stays with Valkey too.
+*Narrowed on 2026-11-28 (R-BAS-137, as H-2449):* a Bastion's own Valkey is a documented setup, each replica's status carries `sharedState`, and the card says under **Now** whose the limits are, and warns when the Valkey is unreachable or refused as the main installation's. Open: without Valkey the ceiling is still a share per replica; the in-flight overshoot of the hour stays with Valkey too.
 
 *Kept on 2026-12-02 by the development agent (decision #56, as H-2449):* Valkey stays optional for a Bastion (the owner, 2026-11-28), so no
 chart rule requires it.
@@ -1587,7 +1587,7 @@ running fewer replicas reads below the figure, never above it. While Valkey cann
 to what it already claimed of the same slice in Valkey: during the slice of the failure, at most its share more than the figure [derived].
 What makes it real: an operator who sizes the figure to the link and runs several replicas without Valkey errs toward less, except for the
 slice of a failure. Valkey closes it, as for the anonymous ceiling (H-2356).
-*Narrowed on 2026-11-28 (R-BAS-137, as H-2449):* a Bastion's own Valkey is a documented setup, each replica's status carries `sharedState`, and the card's **Replicas** line says "limits per replica" or warns when the Valkey is unreachable or refused as the main installation's. Open: without Valkey the shares still hold per replica, and the slice of a Valkey failure still allows a share more.
+*Narrowed on 2026-11-28 (R-BAS-137, as H-2449):* a Bastion's own Valkey is a documented setup, each replica's status carries `sharedState`, and the card says under **Now** whose the limits are, and warns when the Valkey is unreachable or refused as the main installation's. Open: without Valkey the shares still hold per replica, and the slice of a Valkey failure still allows a share more.
 
 *Kept on 2026-12-02 by the development agent (decision #56, as H-2449):* Valkey stays optional for a Bastion (the owner, 2026-11-28), so no
 chart rule requires it.
@@ -1663,9 +1663,10 @@ configured value divided by `bastion.replicas`
 figure; but a block or a timeout one replica sets does not hold at the others until each has counted enough itself. What makes it real: a
 flood or a guesser against several replicas and no Valkey; in the test of 2026-11-27 one replica set the failed-authentication timeout after
 20 failures while the other had not. Configuring Valkey closes it; this page does not require it.
-*Narrowed on 2026-11-28 (R-BAS-137):* the setup is visible: each replica's status carries `sharedState`, and the card's **Replicas** line
-says "limits per replica" or warns when the Valkey is unreachable or refused as the main installation's. *Since 2026-12-30* each replica also
-reports what it holds alone, its share of the throughput included, so a reader need not add up figures that hide the one that differs.
+*Narrowed on 2026-11-28 (R-BAS-137):* the setup is visible: each replica's status carries `sharedState`, and the card says under
+**Now** that each replica has its own limits, or warns when the Valkey is unreachable or refused as the main installation's. *Since
+2026-12-30* **Now** shows the highest of one replica and never a sum, and **Replicas** what each holds alone, its share of the throughput
+included.
 
 *Kept on 2026-12-02 by the development agent (decision #56):* Valkey stays optional for a Bastion (the owner, 2026-11-28), so no chart rule
 requires it.

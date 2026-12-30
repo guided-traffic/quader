@@ -74,8 +74,9 @@ import { stateTone, stateWord } from './usage-words';
     .fill.bad {
       background: var(--quader-status-bad);
     }
+    /* On one line; a place whose figure is a phrase ("… at the busiest replica") lets it wrap (--quader-meter-figure-wrap). */
     .figure {
-      white-space: nowrap;
+      white-space: var(--quader-meter-figure-wrap, nowrap);
       font-variant-numeric: tabular-nums;
     }
     /* The state is the house's status badge: its icon and its word, as wide as they are (never colour alone). */
