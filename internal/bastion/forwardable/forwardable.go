@@ -9,6 +9,7 @@ package forwardable
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/bastion/iface"
@@ -94,6 +95,15 @@ func Path(escaped string, handshaken bool, table iface.HandshakeFormats, b Bindi
 		return Class{Family: FamilyLink, Format: string(qname.FamilyFiles), Facts: iface.HandshakeFormats(nil).Lookup(string(qname.FamilyFiles))}, true
 	}
 	return classifyAddress(escaped, table)
+}
+
+// ByBinding reports whether the binding of the host decides whether an escaped path is a forward's: a path below /v2/ that is no core
+// route, and a path a format declares below /.well-known/. [Path] reads every other path the same on every host.
+func ByBinding(escaped string, table iface.HandshakeFormats) bool {
+	if BelowRegistryRoot(escaped) {
+		return CoreRoute(escaped) == ""
+	}
+	return strings.HasPrefix(escaped, BoundPathPrefix) && slices.ContainsFunc(table, func(f iface.HandshakeFormat) bool { return hasBoundPrefix(f, escaped) })
 }
 
 // BelowRegistryRoot reports whether an escaped path lies below the registry root: /v2 or below /v2/.
@@ -191,12 +201,7 @@ func classifyAddress(p string, table iface.HandshakeFormats) (Class, bool) {
 
 // hasBoundPrefix reports whether a format's entry names the bound-host prefix p.
 func hasBoundPrefix(f iface.HandshakeFormat, p string) bool {
-	for _, b := range f.BoundPrefixes {
-		if b == p {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(f.BoundPrefixes, p)
 }
 
 // dotSegments reports whether an escaped path has a "." or ".." segment.

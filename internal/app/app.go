@@ -123,6 +123,9 @@ type App struct {
 	// bastionMetrics (wire_bastion.go).
 	bastionMx     *bastionmain.Metrics
 	bastionMxOnce sync.Once
+	// bastionFmt is the format table of the Bastion interface, built once (bastionFormats).
+	bastionFmt     iface.HandshakeFormats
+	bastionFmtOnce sync.Once
 	// markup is the shared state of the replica's README renderers, built once by markupWork (wire_markup.go).
 	markup     *readme.Work
 	markupOnce sync.Once

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/guided-traffic/quader/internal/bastion/forwardable"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/errs"
 )
@@ -50,10 +51,13 @@ type RecognizeOptions struct {
 	// (httpserver.Endpoint.ServesRequest, Q-ARCH-306). An interface path or a forward of a family it does not serve is answered
 	// like a path without a route, so the answers tell no replica's role (R-ARCH-005). Nil serves every family.
 	Serves func(path string) bool
-	// BoundPath reports whether an unescaped path is a bound path a format declares (endpoints.md R-EP-006): a Bastion forwards it
-	// from a host the handshake names bound to a repository of that format (R-BAS-057, Q-BAS-563), and its route tells the marking
-	// its kind as a route below /api/<format>/ does. Nil admits none.
-	BoundPath func(path string) bool
+	// Formats is the table of the formats this installation serves, as the handshake hands it to the Bastions (R-BAS-057): what a
+	// Bastion classifies a path with. Nil is an empty table.
+	Formats func() iface.HandshakeFormats
+	// Binding is the binding of the host a request reached (R-BAS-057, Q-BAS-563), as the handshake names it to the Bastion; the
+	// request carries what Forwarded resolved. It is asked only where the binding decides whether a path is a forward's. Nil binds
+	// no host.
+	Binding func(r *http.Request) (forwardable.Binding, error)
 	// Problem renders an error as the problem details of the management API, whatever the path: the
 	// answers of this stage concern the Bastion, never the caller, so a package route does not render
 	// them in its format's shape (R-BAS-008). The composition root passes errs.Write with the request's ID
@@ -97,11 +101,12 @@ const maxReplicaName = 253
 //   - A request with a valid token whose Quader-Bastion-Interface is missing or not [iface.InterfaceVersion]
 //     answers 400 bastion_interface_mismatch with the member interfaceVersion, and is served in no other way.
 //   - An interface path of a family the endpoint does not serve ([RecognizeOptions.Serves]) is no interface call: the request
-//     stays ordinary.
-//   - A forward whose path is not one of the package clients' families (/api/<format>/, /files/, the registry root /v2/ and a
-//     format's declared bound path, decoded as the router decodes it), or is one the endpoint does not serve, answers 404 not_found:
-//     a Bastion forwards nothing else, and no other route runs for it, with the caller's credential or without one (R-BAS-014,
-//     R-BAS-051, Q-BAS-115, Q-BAS-563).
+//     stays ordinary. One that is none of the interface's routes as spelled there ([iface.Routes]) answers 404, another method of a
+//     route 405.
+//   - A forward is judged by the function the Bastion classifies with (internal/bastion/forwardable, R-BAS-014, Q-BAS-87320), over the
+//     format table of the handshake and the binding of the request's own host: a path no Bastion forwards, or of a family the endpoint
+//     does not serve, answers 404 not_found, a write 403 read_only, and one with a credential no Bastion forwards 400
+//     malformed_request. No stage behind this one runs for it, so no credential of it is ever checked.
 //   - Otherwise the request carries a [Recognition]; every answer to it has Quader-Bastion-Interface. On an
 //     interface route the validated token is taken out of Authorization, so no later stage sees it; on a
 //     forwarded request Quader-Bastion-Authorization is taken out of the request the stages behind receive
@@ -109,21 +114,20 @@ const maxReplicaName = 253
 //     headers are re-derived with the networks of the Bastion's own registration trusted, when the request came from one
 //     ([Recognition.FromEgress], [RecognizeOptions.Forwarded]).
 //   - A forward, the check and a catalogue route of a registration an administrator has disabled answer 503 bastion_disabled
-//     (R-BAS-133): the Bastion gets nothing new while it is disabled, and learns the disable from its handshake, which, like the feed
-//     and the download intake, answers as before. A forward is tracked while it runs, and a hard disable cancels it.
+//     (R-BAS-133), after what no Bastion sends is refused: the Bastion gets nothing new while it is disabled, and learns the disable
+//     from its handshake, which, like the feed and the download intake, answers as before. A forward is tracked while it runs, and a
+//     hard disable cancels it.
 //   - The offer of a handover per blob, Quader-Bastion-Handover, is read into the Recognition of a forwarded GET
 //     ([Recognition.Offer], R-BAS-072) and taken out of every request, recognized or not, before the stages behind: the
 //     serve point decides a handover on the Recognition alone, so an ordinary caller that sends the header gets the file
 //     (R-BAS-073, storage.md R-STOR-095 step 1).
 //
-// The 401, 404, 429 and 400 answers are written by o.Problem as the management API's problem details, also on
-// a package route. Interface requests are counted by registration, operation and outcome.
+// Every refusal is written by o.Problem as the management API's problem details, also on a package route. Interface requests are counted by registration, operation and outcome.
 func Recognize(o RecognizeOptions) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			segs := routingSegments(r.URL.EscapedPath())
 			forward := len(r.Header.Values(iface.HeaderAuthorization)) > 0
-			route := !forward && interfacePath(segs) && o.serves(r.URL.Path)
+			route := !forward && interfacePath(routingSegments(r.URL.EscapedPath())) && o.serves(r.URL.Path)
 			raw := bastionCredential(r, route)
 			if !strings.HasPrefix(raw, iface.TokenPrefix) {
 				// An ordinary request that sends the offer or the statement of a HEAD gets what any request gets: neither header
@@ -153,22 +157,10 @@ func Recognize(o RecognizeOptions) func(http.Handler) http.Handler {
 				return
 			}
 			w.Header().Set(iface.HeaderInterface, strconv.Itoa(iface.InterfaceVersion))
-			if refusedWhileDisabled(route, r.URL.Path) && o.disabled(tok.BastionID) != "" {
-				o.count(tok.Name, op, OutcomeRefused)
-				o.problem(w, r, disabledError())
-				return
-			}
 			if !route {
 				// Every answer to a forward reaches a caller of the Bastion: its problems name nothing of this installation
 				// (R-BAS-099, Q-BAS-321).
 				r = r.WithContext(errs.WithBastionForward(r.Context()))
-			}
-			if !route && ((!forwardablePath(segs) && !o.boundPath(r.URL.Path)) || !o.serves(r.URL.Path)) {
-				// The route-family backstop: whatever the Bastion sent, a forward reaches no route of the management
-				// API, the login tree or the UI, nor one of a family this endpoint does not serve. The answer is the one every
-				// path without a route gets.
-				o.problem(w, r, errs.E(errs.NotFound, errs.CodeNotFound, "No route matches the request path."))
-				return
 			}
 			rec := Recognition{
 				Bastion: tok.Name, BastionID: tok.BastionID, TokenID: tok.TokenID, TokenExpiresAt: tok.ExpiresAt,
@@ -199,12 +191,14 @@ func Recognize(o RecognizeOptions) func(http.Handler) http.Handler {
 			r2.Header.Del(iface.HeaderHandover)
 			r2.Header.Del(iface.HeaderForHead)
 			r2.Header.Del(iface.HeaderSource)
-			if !route {
-				o.forward(w, r2, next, tok.BastionID)
+			// Judged after the forwarded headers count, because the binding is the one of the host they name.
+			if err := o.refusal(r2, route, tok.BastionID); err != nil {
+				o.count(tok.Name, op, OutcomeRefused)
+				o.problem(w, r2, err)
 				return
 			}
-			if op == "" {
-				next.ServeHTTP(w, r2)
+			if !route {
+				o.forward(w, r2, next, tok.BastionID)
 				return
 			}
 			sw := &statusWriter{ResponseWriter: w}
@@ -212,6 +206,80 @@ func Recognize(o RecognizeOptions) func(http.Handler) http.Handler {
 			o.count(tok.Name, op, outcomeOf(sw.status))
 		})
 	}
+}
+
+// refusal judges a recognized request and returns the answer to one this installation does not serve, nil for one it serves.
+func (o RecognizeOptions) refusal(r *http.Request, route bool, bastionID string) error {
+	if route {
+		return o.routeRefusal(r, bastionID)
+	}
+	return o.forwardRefusal(r, bastionID)
+}
+
+// routeRefusal judges an interface call: the routes of [iface.Routes] as spelled there with their one method, and while the registration
+// is disabled only those that tell the Bastion so (R-BAS-133): the handshake, the feed and the download intake, so the Bastion learns the
+// disable, confirms it and reports the downloads a soft disable lets finish.
+func (o RecognizeOptions) routeRefusal(r *http.Request, bastionID string) error {
+	at, ok := iface.RouteAt(r.URL.EscapedPath())
+	switch {
+	case !ok:
+		return noRouteError()
+	case r.Method != at.Method:
+		return errs.E(errs.MethodNotAllowed, errs.CodeMethodNotAllowed, "The resource does not support this method.", errs.WithAllow(at.Method))
+	case (at.Operation == iface.OperationCheck || at.Operation == iface.OperationCatalogue) && o.disabled(bastionID) != "":
+		return disabledError()
+	}
+	return nil
+}
+
+// forwardRefusal judges a forward as the Bastion judged it before it sent it (R-BAS-014, Q-BAS-87320): what it refuses is what no Bastion
+// of this interface version sends.
+func (o RecognizeOptions) forwardRefusal(r *http.Request, bastionID string) error {
+	if !o.serves(r.URL.Path) {
+		return noRouteError()
+	}
+	switch o.unforwardable(r) {
+	case forwardable.ReasonPath:
+		return noRouteError()
+	case forwardable.ReasonMethod:
+		return errs.E(errs.Forbidden, errs.CodeReadOnly, errs.ReadOnlyDetail)
+	case forwardable.ReasonCredential:
+		return errs.E(errs.Invalid, errs.CodeInvalid, "The request carries a credential that a Bastion does not forward.", errs.WithBadRequest())
+	}
+	if o.disabled(bastionID) != "" {
+		return disabledError()
+	}
+	return nil
+}
+
+// unforwardable says what of a forward no Bastion sends, "" for nothing. A binding that cannot be read leaves the path and the method to
+// the dispatcher, which reads the binding again and answers the failure.
+func (o RecognizeOptions) unforwardable(r *http.Request) forwardable.Reason {
+	var table iface.HandshakeFormats
+	if o.Formats != nil {
+		table = o.Formats()
+	}
+	path := r.URL.EscapedPath()
+	var b forwardable.Binding
+	if o.Binding != nil && forwardable.ByBinding(path, table) {
+		var err error
+		if b, err = o.Binding(r); err != nil {
+			if forwardable.HoldsCredential(r.Header) {
+				return forwardable.ReasonCredential
+			}
+			return ""
+		}
+	}
+	c, ok := forwardable.Path(path, true, table, b)
+	if !ok {
+		return forwardable.ReasonPath
+	}
+	return forwardable.Refused(r.Method, path, r.Header, c)
+}
+
+// noRouteError is the answer every path without a route gets, so it tells nothing of this installation.
+func noRouteError() error {
+	return errs.E(errs.NotFound, errs.CodeNotFound, "No route matches the request path.")
 }
 
 // forward serves a recognized forward while it is tracked as in flight for its registration, so that a hard disable cancels it
@@ -236,13 +304,6 @@ func (o RecognizeOptions) disabled(bastionID string) iface.DisableMode {
 		return ""
 	}
 	return o.Disabled(bastionID)
-}
-
-// refusedWhileDisabled reports whether a disabled registration's request is refused (R-BAS-133): a forward, the check and the
-// catalogue routes; the handshake, the feed and the download intake are answered, so the Bastion learns the disable, confirms it and
-// reports the downloads a soft disable lets finish.
-func refusedWhileDisabled(route bool, path string) bool {
-	return !route || path == iface.PathCheck || path == iface.PathCatalogue || strings.HasPrefix(path, iface.PathCatalogue+"/")
 }
 
 // disabledError is the 503 of a disabled registration's refused request (R-BAS-133): a problem of the interface, which the Bastion
@@ -286,29 +347,6 @@ func routingSegments(escaped string) []string {
 // interfacePath reports whether the routing segments lie below iface.PathPrefix (/api/v1/bastion/).
 func interfacePath(segs []string) bool {
 	return len(segs) >= 4 && segs[0] == "api" && segs[1] == "v1" && segs[2] == "bastion"
-}
-
-// forwardablePath reports whether the routing segments lie in a family a Bastion forwards: /files/…,
-// /api/<format>/…, where <format> is any segment but v1, and the registry root /v2 and /v2/… (R-BAS-003, R-BAS-014,
-// R-BAS-051). Every route of these families tells the marking stage its kind before it decides or reads a body (the
-// format dispatcher, below /v2/ through its registry handler, the raw file handler, the registry's token service and
-// catalog); the registry's version check answers GET and HEAD only and decides nothing. No route of any other family
-// does.
-func forwardablePath(segs []string) bool {
-	switch {
-	case len(segs) >= 2 && segs[0] == "files":
-		return true
-	case len(segs) >= 2 && segs[0] == "api":
-		return segs[1] != "" && segs[1] != "v1"
-	case len(segs) >= 1 && segs[0] == "v2":
-		return true
-	}
-	return false
-}
-
-// boundPath reports whether path is a format's declared bound path ([RecognizeOptions.BoundPath]).
-func (o RecognizeOptions) boundPath(path string) bool {
-	return o.BoundPath != nil && o.BoundPath(path)
 }
 
 // serves reports whether the endpoint serves the family of path ([RecognizeOptions.Serves]).
@@ -392,23 +430,14 @@ func bastionCredential(r *http.Request, route bool) string {
 	return strings.TrimSpace(rest)
 }
 
-// operationOf names the interface operation of a route request, "" for a path below the prefix that no
-// operation serves and for a forwarded request.
+// operationOf names the interface operation of a route request, "" for a path below the prefix that is no route and for a forwarded
+// request.
 func operationOf(r *http.Request, route bool) string {
 	if !route {
 		return ""
 	}
-	switch r.URL.Path {
-	case iface.PathHandshake:
-		return iface.OperationHandshake
-	case iface.PathCheck:
-		return iface.OperationCheck
-	case iface.PathFeed:
-		return iface.OperationFeed
-	case iface.PathDownloads:
-		return iface.OperationDownloads
-	}
-	return ""
+	at, _ := iface.RouteAt(r.URL.EscapedPath())
+	return at.Operation
 }
 
 // outcomeOf is the outcome label of an answered interface request.

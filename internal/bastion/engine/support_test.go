@@ -105,6 +105,7 @@ type recorded struct {
 type fakeMain struct {
 	mu       sync.Mutex
 	reqs     []recorded
+	refused  []string // the forwards the main installation would refuse
 	doFn     func(f mainclient.Forward) (*mainclient.Response, error)
 	checkFn  func(req iface.CheckRequest) (iface.CheckAnswer, error)
 	delay    time.Duration
@@ -226,6 +227,15 @@ func (m *fakeMain) Check(ctx context.Context, class mainclient.Class, req iface.
 	return m.checkFn(req)
 }
 
+// judge keeps a forward the main installation would refuse (R-BAS-014); the harness's stop fails the test with it.
+func (m *fakeMain) judge(r *http.Request) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if reason := maintest.Unforwardable(r.Method, r.URL.EscapedPath(), r.Header, m.hs.Formats, m.hs.BoundRepository, m.hs.BoundFormat); reason != "" {
+		m.refused = append(m.refused, r.Method+" "+r.URL.EscapedPath()+": "+string(reason))
+	}
+}
+
 func (m *fakeMain) Do(ctx context.Context, f mainclient.Forward) (*mainclient.Response, error) {
 	done, err := m.enter(ctx, f.Class)
 	if err != nil {
@@ -235,6 +245,7 @@ func (m *fakeMain) Do(ctx context.Context, f mainclient.Forward) (*mainclient.Re
 	// The main installation receives what the real client sends of the caller's header (mainclient.ForwardedHeader).
 	f.Request = f.Request.Clone(ctx)
 	f.Request.Header = mainclient.ForwardedHeader(f.Request.Header, f.Body != nil)
+	m.judge(f.Request)
 	r := recorded{
 		Kind: f.Kind, Class: f.Class, Method: f.Request.Method, Target: f.Request.URL.RequestURI(), Header: f.Request.Header.Clone(), INM: f.IfNoneMatch, Addr: f.ClientAddress,
 		Offer: f.Offer, RangeFrom: f.RangeFrom, IfRange: f.IfRange, ForHead: f.ForHead, Source: f.Source, SourceRange: f.SourceRange,
@@ -650,6 +661,11 @@ func (h *harness) stop() {
 	defer cancel()
 	if err := h.e.Drain(ctx); err != nil {
 		h.t.Errorf("the engine's background work still runs %s after the test: %v", stopWithin, err)
+	}
+	h.main.mu.Lock()
+	defer h.main.mu.Unlock()
+	if len(h.main.refused) > 0 {
+		h.t.Errorf("the engine forwarded what the main installation refuses: %q", h.main.refused)
 	}
 }
 

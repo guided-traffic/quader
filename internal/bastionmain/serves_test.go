@@ -23,7 +23,7 @@ func servesOnPackages(p string) bool { return !strings.HasPrefix(p, "/api/v1/") 
 // without a route does, so the answers tell no replica's role (R-ARCH-005).
 func TestR_BAS_008_TheRecognitionAsksWhetherTheEndpointServesTheFamily(t *testing.T) {
 	interfaceCall := func() *http.Request {
-		return forwarded(iface.PathPrefix+"check", "Authorization", "Bearer "+tokValid, iface.HeaderInterface, version())
+		return forwarded(iface.PathHandshake, "Authorization", "Bearer "+tokValid, iface.HeaderInterface, version())
 	}
 	forward := func() *http.Request {
 		return forwarded("/files/web/files-local/a.zip", iface.HeaderAuthorization, "Bearer "+tokValid, iface.HeaderInterface, version())

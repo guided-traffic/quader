@@ -595,8 +595,9 @@ installation's ingress or its Service.
   address and the Bastion's host.
 - **Forward or interface call.** A request that carries `Quader-Bastion-Authorization` is a forward, whatever its path; a request
   without it whose path the router decodes to a route below `/api/v1/bastion/` is an interface call, with the Bastion token in
-  `Authorization`. A forward of a path outside `/api/<format>/` and `/files/` answers `404 not_found` before authentication
+  `Authorization`. A forward of a path no Bastion forwards answers `404 not_found` before authentication
   (R-BAS-014, [Q-BAS-115](#q-bas-115--a-request-with-quader-bastion-authorization-is-a-forward-and-a-forward-reaches-only-the-package-families)).
+  A path below `/api/v1/bastion/` that is none of the interface's routes as spelled there answers `404`, another method `405`.
   Both ask the endpoint whether it serves the path's family (`RecognizeOptions.Serves`, `Endpoint.ServesRequest`): on a `packages`
   replica an interface path stays an ordinary request, on an `api` replica a forward answers the same `404`, so the answers tell
   no replica's role.
@@ -621,7 +622,8 @@ installation's ingress or its Service.
   `x-quader-permission: {bastion: true}` (`<n>` is 8 since the wire of [interface version 8](#the-interface-version-8-the-shared-wire)), which the shared authorization step admits on the recognition result alone
   ([Q-BAS-52](#q-bas-52--recognition-and-marking-are-one-chain-stage-before-authentication-the-dispatcher-tells-an-observer-about-the-route));
   they are not part of the management API's v1 promise but of the interface version (R-ARCH-025).
-- Main side metrics: `quader_bastion_interface_requests_total{bastion, operation, outcome}`,
+- Main side metrics: `quader_bastion_interface_requests_total{bastion, operation, outcome}` (`operation` `handshake`, `check`, `feed`,
+  `downloads` or `catalogue`),
   `quader_bastion_forwarded_requests_total{bastion, class, egress}` (`class` of R-BAS-013, `egress` `listed` or `unlisted` of R-BAS-017) and `quader_bastion_forwarded_bytes_total{bastion, class}`
   (the caller's class, `anonymous` or `authenticated`, R-BAS-090); `bastion` is the registration name, bounded by
   `bastions.max_registrations`.
@@ -729,8 +731,8 @@ The Bastion interface has a version of its own, separate from the release number
   [Q-BAS-45060](#q-bas-45060--a-bastion-keeps-a-document-and-its-signature-as-one-pair), [formats/hex.md](formats/hex.md) Q-HEX-8120, built on 2026-12-28 by GAP-57); 38, what the
   status says of the shared state, the replica's configuration, its share of the throughput and its goodbye (R-BAS-137,
   [Q-BAS-78250](#q-bas-78250--the-replicas-that-share-their-state-count-its-blocks-and-refused-callers-in-two-sorted-sets), built on 2026-12-30); 39, one
-  leading `./` below `/api/<format>/` is a forward's path, and what a forward is refused for is recorded with the version (R-BAS-003,
-  built on 2026-12-30). The version is `iface.InterfaceVersion`; the comment beside it names the same list.
+  leading `./` below `/api/<format>/` is a forward's path, what a forward is refused for is recorded with the version, and the main installation refuses it by the same function (R-BAS-003,
+  R-BAS-008, R-BAS-014, built on 2026-12-30). The version is `iface.InterfaceVersion`; the comment beside it names the same list.
 
 Acceptance criteria:
 
@@ -1064,19 +1066,26 @@ Acceptance criteria:
 Priority: **MVP** · Covers: quader-only
 
 A Bastion refuses every write itself and sends none to the main installation ([R-BAS-095](#r-bas-095--writes-are-refused-by-the-bastion-itself),
-the owner's [Q-BAS-336](#q-bas-336--the-bastion-refuses-a-write-itself)). This requirement is the main installation's side: two backstops
-for a forward that should not reach it, so that a defect of a Bastion writes nothing. *Corrected to the code on 2026-11-29:* until then the
+the owner's [Q-BAS-336](#q-bas-336--the-bastion-refuses-a-write-itself)). This requirement is the main installation's side: what it refuses
+a forward for, so that a defect of a Bastion writes nothing and a Bastion's token reaches nothing a Bastion does not ask for.
+
+Main installation and Bastion judge a forward with one function (`internal/bastion/forwardable`,
+[Q-BAS-87320](#q-bas-87320--the-main-installation-refuses-a-forward-with-the-bastions-own-classification)), so what the main installation
+refuses here is what a Bastion of the same interface version has refused itself. A change of what the function refuses raises the interface
+version (R-BAS-009). The path is judged by the binding of the request's own host, which the Bastion's forwarded headers name only when the
+request came from a network of its registration (R-BAS-017). *Corrected to the code on 2026-11-29:* until then the
 text described the write probe of the interface up to version 8 (Q-BAS-38, Q-BAS-81, Q-BAS-108, Q-BAS-118, Q-BAS-351), which E15 removed
 on 2026-11-26 with `bastionmain.IsProbe`, the probe's admission for routing and the probes' replay cache at the Bastion.
 
 | A forward (Bastion token in `Quader-Bastion-Authorization`) | Answer | Where |
 |---|---|---|
-| a path outside `/api/<format>/`, `/files/` and the registry root `/v2/`, judged as the router decodes it segment by segment (`/api/%76%31/tokens` is `/api/v1/tokens`), any method, any credential | `404 not_found` as problem details, before authentication; never `bastion_token_invalid` ([Q-BAS-115](#q-bas-115--a-request-with-quader-bastion-authorization-is-a-forward-and-a-forward-reaches-only-the-package-families)) | the recognition, `bastionmain` |
-| a write without a credential where the endpoint refuses anonymous requests | `401`, the authentication stage's, as for a read | the authentication stage |
-| a method other than `GET` and `HEAD` on a route whose kind is `Upload`, `Delete` or `Admin`, or whose coarse action is not `read` ([Q-BAS-74](#q-bas-74--a-write-is-a-route-of-a-writing-kind-or-a-coarse-action-other-than-read)) | `403 read_only` in the format's error shape (R-ARCH-023) with `errs.ReadOnlyDetail`, "This address is read-only: it serves downloads and accepts no uploads.", which names no address; after the route match, before any decision, handler or body read; marked `pass` | the marking stage's route observer, `bastionmark` |
+| a path that the Bastion's own classification refuses (`forwardable.Path`), any method, any credential | `404 not_found` as problem details, before authentication; never `bastion_token_invalid` ([Q-BAS-115](#q-bas-115--a-request-with-quader-bastion-authorization-is-a-forward-and-a-forward-reaches-only-the-package-families)) | the recognition, `bastionmain` |
+| a method other than `GET` and `HEAD` that is no read route with a body of the format table | `403 read_only` as problem details, before authentication, with `errs.ReadOnlyDetail`: "This address is read-only: it serves downloads and accepts no uploads.", which names no address | the recognition |
+| a session cookie of the web interface or the header `X-NuGet-ApiKey` | `400 malformed_request`, before authentication: a Bastion forwards neither | the recognition |
+| a `GET` or `HEAD` of a route whose kind is `Upload`, `Delete` or `Admin` ([Q-BAS-571](#q-bas-571--a-xet-upload-through-a-bastion-is-refused-at-its-first-request-the-write-tokens)), which a Bastion does forward; and any other method that matched a route that does not read ([Q-BAS-74](#q-bas-74--a-write-is-a-route-of-a-writing-kind-or-a-coarse-action-other-than-read)) | `403 read_only` in the format's error shape (R-ARCH-023) with the same detail; after the route match, before any decision, handler or body read; marked `pass` | the marking stage's route observer, `bastionmark` |
 | a read route that takes a body (`readWithBody`: npm's bulk audit, the registry's `POST /v2/_token`) | served as the caller's own request | the format's handler |
 
-The test is the route's kind and action, not the method: npm's family of unimplemented endpoints (`Admin`, whatever the method) is `403
+The observer's test is the route's kind and action, not the method: npm's family of unimplemented endpoints (`Admin`, whatever the method) is `403
 read_only` to a forward, where a direct client gets its `404` or `501`.
 
 Acceptance criteria:
@@ -1084,9 +1093,14 @@ Acceptance criteria:
 - A forward of the management API, the interface, the login tree or the UI, plainly or with escapes the router decodes, answers `404
   not_found` and runs no stage behind the recognition (`TestR_BAS_014_AForwardReachesOnlyThePackageFamilies`), through the real chain too
   (`TestR_BAS_014_AForwardOutsideThePackageFamiliesReachesNoRoute`, `test/integration/bastioniface`).
-- A forwarded write with a credential is refused `403 read_only` with the neutral detail and reaches no handler, in the fake format and in
-  the real ones (`TestR_BAS_095_TheBackstopRefusesAForwardedWrite`, `TestR_BAS_095_TheBackstopInRealFormats`); without a credential and
-  with anonymous access off it is the authentication stage's `401` (`TestR_BAS_095_AForwardedWriteIsTheAuthenticationStagesAndThenTheBackstops`).
+- A forwarded write is refused `403 read_only` with the neutral detail before the authentication, with a credential and without one
+  (`TestR_BAS_095_AForwardedWriteIsRefusedBeforeTheAuthentication`); one that reached the marking all the same meets no handler, in the
+  fake format and in the real ones (`TestR_BAS_095_TheBackstopRefusesAForwardedWrite`, `TestR_BAS_095_TheBackstopInRealFormats`).
+- The recorded cases of `internal/bastion/forwardable` have the same verdict in the function, through the Bastion's engine and through the
+  recognition (`TestR_BAS_009_WhatIsRefusedChangesOnlyWithTheInterfaceVersion`, `TestR_BAS_003_TheEngineForwardsWhatTheSharedCasesSay`,
+  `TestR_BAS_014_AForwardIsJudgedAsTheBastionJudgesIt`).
+- No read of a registered format is refused: every example of every route that reads, at every address it has
+  (`TestR_BAS_014_EveryReadRouteOfEveryFormatIsAForward`).
 - A write to `/files/` is refused by the observer before any decision (`TestR_BAS_014_FilesWritesAreRefusedByTheObserver`).
 
 ### R-BAS-015 · Revocation feed
@@ -3950,7 +3964,7 @@ the open gaps H-1242, H-1244 to H-1246 and H-1296 of [What this does not cover](
 | Fact | Read in |
 |---|---|
 | The Bastion classifies a path with `qname.ParseAddress`, which reads `/api/<format>/…` with any format segment and `/files/…`, and nothing below `/v2/` | `classifyAddress` in [forwardable.go](../../internal/bastion/forwardable/forwardable.go), [address.go](../../internal/qname/address.go) (lines 86 to 119); `ParseRegistryAddress` exists beside it and is not called by the Bastion (lines 23 to 41) |
-| The main installation's backstop forwards `/files/…` and `/api/<format>/…` with any format but `v1`, and answers `404 not_found` to every other forward, `/v2/…` included | `forwardablePath` in [recognize.go](../../internal/bastionmain/recognize.go) (lines 199 to 211) |
+| The main installation's backstop forwards `/files/…` and `/api/<format>/…` with any format but `v1`, and answers `404 not_found` to every other forward, `/v2/…` included | the backstop of [recognize.go](../../internal/bastionmain/recognize.go) |
 | So Debian, Ansible Galaxy and the ClamAV definitions reach the main installation through a Bastion today and are marked by kind like npm; nothing in `internal/bastion` or `internal/bastionmain` refuses `/api/deb/…`. Not verified by a run: whether an `apt update` succeeds through a Bastion today | the two rows above; no run |
 | The feed maps no withdrawal of OCI, Debian or Ansible Galaxy: `oci.manifest.deleted`, the four `deb.*` events and the two `ansible.*` events are in `noFeedEntry`, with Q-OCI-23, Q-DEB-26 and Q-ANS-25 as reasons, so a withdrawn Debian package stays servable from a Bastion's cache for up to `artifact_revalidate_after` today | `noFeedEntry` in [feed.go](../../internal/bastionmain/feed.go) (lines 74 to 97) |
 | The dispatcher calls the marking's observer for a route below `/v2/` as for one below `/api/<format>/`: both end in `serveRoute` | [dispatcher.go](../../internal/api/dispatch/dispatcher.go) (lines 268 to 338) |
@@ -4054,7 +4068,7 @@ repository ([Q-BAS-165](#q-bas-165--the-registry-root-is-a-path-family-of-the-ba
   are gone. *Built by E14a:* an anonymous `GET` or `POST` of the token service is answered by the Bastion (`answerAnonymousToken` in
   [registry.go](../../internal/bastion/engine/registry.go)); an anonymous `HEAD` is the token service's `405` there
   ([Q-BAS-436](#q-bas-436--an-anonymous-token-request-is-one-without-a-credential-and-the-bastion-reads-neither-its-scope-nor-its-service)). *Today, until E15
-  lands:* a token request with a credential is forwarded, and a `POST` with one is probed first. *Built on 2026-11-22 (package B):* `forwardablePath` admits `/v2` and `/v2/…`
+  lands:* a token request with a credential is forwarded, and a `POST` with one is probed first. *Built on 2026-11-22 (package B):* the recognition admits `/v2` and `/v2/…`
   ([recognize.go](../../internal/bastionmain/recognize.go)); the token service and the catalog call the marking's observer through
   `tellRoute` ([bastion.go](../../internal/api/registry/bastion.go)) only for the methods they answer, so a probe of any other method gets the
   route's own `405` ([Q-BAS-189](#q-bas-189--the-core-routes-below-v2-tell-the-marking-their-kind-only-for-the-methods-they-answer)); the
@@ -4071,7 +4085,7 @@ Acceptance criteria:
   request log; `GET /v2/web/docker` and `/v2/%77eb/docker/app/manifests/1` answer `404` `NAME_UNKNOWN` without a request
   (`TestR_BAS_051_TheRegistryRootIsAPathFamilyOfTheBastion`). A valid token is forwarded each time, also after a `429` or a `503`
   (`TestR_BAS_051_AUsableCredentialIsForwardedOnTheRegistrysCoreRoutes`).
-- Unit (`internal/bastionmain`): `forwardablePath` admits `/v2/web/docker/app/manifests/1`, `/v2/_token` and `/v2/` and still refuses
+- Unit (`internal/bastionmain`): the recognition admits `/v2/web/docker/app/manifests/1`, `/v2/_token` and `/v2/` and still refuses
   `/api/%76%31/tokens`; the probe of `POST /v2/_token` answers `403` (since interface version 8, a probe of a read route is refused) and the probe of `POST /v2/web/docker-local/app/blobs/uploads/`
   answers `403` `DENIED` in the distribution's shape whose message is the read-only sentence of R-BAS-099 row 1
   (`TestR_BAS_051_TheMainInstallationForwardsTheRegistryRoot`). *As built, in three packages, since the domain package of the backstop
@@ -4505,7 +4519,7 @@ sequenceDiagram
 - *Built on 2026-12-14 by RS-21 (interface version 26, [Q-BAS-563](#q-bas-563--a-bastion-serves-a-bound-host-of-every-format-and-reads-a-signed-token-request-and-a-download-grant-as-credentials-it-passes-on)):* the main installation names a binding of every format
   with bound prefixes and its format (`bastionBoundRepository` of [wire_bastion.go](../../internal/app/wire_bastion.go): the match of
   `/v2/` first, then the format of each declared path), its backstop admits a declared bound path from a Bastion
-  (`RecognizeOptions.BoundPath` of [recognize.go](../../internal/bastionmain/recognize.go)), and the token service verifies R-AUTH-050's
+  (`RecognizeOptions.Binding` of [recognize.go](../../internal/bastionmain/recognize.go)), and the token service verifies R-AUTH-050's
   signature over the realm's host, the Bastion's for a forward ([stage.go](../../internal/auth/stage.go)). The Bastion validates the
   binding at the handshake (`ValidateBinding` of [wire.go](../../internal/bastion/iface/wire.go)), classifies the bound format's
   prefixes (`classifyBound` and `classifyRegistry` of [forwardable.go](../../internal/bastion/forwardable/forwardable.go)) and reads the signed token
@@ -12183,8 +12197,12 @@ it doing so, because the forwarded credential is the caller's. The development a
 Bastion needs to tell a refused forward from an unknown path (that raises the interface version), and the family rule if a format
 mounts a route outside `/api/<format>/`.
 
+*Revised on 2026-12-30:* a forward's path is judged by the Bastion's own classification
+([Q-BAS-87320](#q-bas-87320--the-main-installation-refuses-a-forward-with-the-bastions-own-classification)), in place of the families
+named here. What makes a request a forward or an interface call stands.
+
 **Applied in the spec:** R-BAS-008, R-BAS-014; code: [recognize.go](../../internal/bastionmain/recognize.go) (`routingSegments`,
-`interfacePath`, `forwardablePath`), `TestR_BAS_014_AForwardReachesOnlyThePackageFamilies`,
+`interfacePath`), `TestR_BAS_014_AForwardReachesOnlyThePackageFamilies`,
 `TestR_BAS_008_AnInterfaceCallCarriesNoQuaderBastionAuthorization`, `TestR_BAS_014_AForwardOutsideThePackageFamiliesReachesNoRoute`
 (through the real chain and the routes of the management API).
 
@@ -19016,7 +19034,7 @@ and the parts it then reads carry no `Authorization`.
   the format of each declared path whose binding its dispatcher honours.
 - **The classification.** The bound format's declared path is served on an exact match of the path as received. For a format with `/v2/`,
   every path below `/v2/` but the core routes is served as the repository. The Recognize backstop of the main installation admits a declared
-  bound path from a Bastion (`RecognizeOptions.BoundPath`), because its families did not include `/.well-known/`.
+  bound path from a Bastion (`RecognizeOptions.Binding`), because its families did not include `/.well-known/`.
 - **The signed token request.** It is read on `GET /v2/_token` only, as at the main installation. Its form is a 32-byte ed25519 key's SSH
   wire blob and a 64-byte signature in standard base64 (`iface.SignedTokenRequestWellFormed`). Another form is refused `401 invalid_token`
   without a request and counted. The value and the query are forwarded unchanged. No answer is kept, because each request is new (`ts`,
@@ -20938,6 +20956,36 @@ there, because it has its own warning. Without a running replica nothing is name
 **Applied in the spec:** R-BAS-025, R-BAS-133. Code: `BelowMinimum` of [state.go](../../internal/bastionmain/state.go), the chart's
 `quader-bastion.minReplicas`. Tests: `TestR_BAS_133_ADeploymentThatRunsTooFewReplicasIsNamed`,
 `TestR_BAS_133_TheDocumentNamesADeploymentThatRunsTooFewReplicas`, `TestR_BAS_025_ReplicasAreRenderedIntoTheConfiguration`.
+
+### Q-BAS-87320 · The main installation refuses a forward with the Bastion's own classification
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-BASTIONFORWARD-1) — selected from the options below; it
+stands until the owner objects.
+
+Context: the Bastion and the main installation each had a reading of their own of the paths a Bastion forwards, and the main
+installation's was the wider one.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One function on both sides, its verdicts held to the interface version (chosen) | Neither side can drift from the other, and a refused forward is certain not to come from a Bastion of the same version | A change of what is refused raises the interface version |
+| (b) A rule of the main installation's own | The Bastion's package stays private to it | Two readings of one path |
+| (c) Leave the wider reading and count what comes through it | Nothing is refused | The token reaches what no release needs |
+
+**Choice:** (a). The function has two halves: `Path` reads the path over the format table and the host's binding, `Refused` the
+method and the two credentials a Bastion never forwards. The main installation asks both before the authentication, so no refusal
+depends on a caller's credential, and answers in this order: version, a family the endpoint does not serve, path, method,
+credential, a disabled registration. The binding is the one of the request's own host, read only for a path it decides; when it
+cannot be read, a credential no Bastion forwards is still refused and every other request goes on to the dispatcher, which reads the
+binding again: it answers the failure, or serves the request as it reads it then. `testdata/refused.txt` records the verdicts under
+the interface version, and its generator refuses a changed verdict under an unchanged one. The interface's own routes are a table of
+`iface` for the same reason: a spelling or a method that no Bastion sends is answered `404` or `405` without a handler.
+
+**Applied in the spec:** R-BAS-003, R-BAS-008, R-BAS-009, R-BAS-014, Q-BAS-115. Code:
+[forwardable.go](../../internal/bastion/forwardable/forwardable.go), `Routes` of [routes.go](../../internal/bastion/iface/routes.go),
+`refusal` of [recognize.go](../../internal/bastionmain/recognize.go), `bastionBinding` of
+[wire_bastion.go](../../internal/app/wire_bastion.go). Tests: those of R-BAS-014,
+`TestR_BAS_014_AForwardIsJudgedByTheBindingOfItsOwnHost`, `TestR_BAS_008_AnInterfaceRouteAnswersItsOwnSpellingAndMethod`; the doubles of
+the main installation fail every test of the Bastion whose forward it would refuse.
 
 ## What this does not cover
 

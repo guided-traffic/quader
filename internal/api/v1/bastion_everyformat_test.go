@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/auth/registrytoken"
 	"github.com/guided-traffic/quader/internal/auth/token"
+	"github.com/guided-traffic/quader/internal/bastion/forwardable"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastion/maintest"
 	"github.com/guided-traffic/quader/internal/bastion/settings"
@@ -213,6 +215,68 @@ func TestR_BAS_095_TheBuiltInFormatTableIsTheHandshakesOfThisRelease(t *testing.
 			t.Errorf("%s: POST %s is no read route with a body", id, path)
 		}
 	}
+}
+
+// TestR_BAS_014_EveryReadRouteOfEveryFormatIsAForward: the classification both sides refuse a forward with (internal/bastion/forwardable)
+// refuses no read of a registered format: every example path of every route that reads, with GET and HEAD or the method it takes a body
+// with, below /api/<format>/, for the registry root below /v2/ too, and for a bound host at the host's root. A route that writes, and
+// a login, is refused with every method that is no GET or HEAD. No client runs; the examples are the ones the contract requires of every route.
+func TestR_BAS_014_EveryReadRouteOfEveryFormatIsAForward(t *testing.T) {
+	table := BastionFormatTable(formats.List())
+	reads, writes := map[string]int{}, 0
+	for _, f := range formats.List() {
+		d := f.Descriptor()
+		id := string(d.ID)
+		for _, rt := range f.Routes() {
+			methods := []string{rt.Method}
+			if rt.Method == http.MethodGet {
+				methods = append(methods, http.MethodHead)
+			}
+			// A Bastion offers no command-line login (R-BAS-003).
+			login := strings.HasPrefix(rt.Name, "npm.login") || rt.Name == "npm.logout"
+			reading := !login && rt.Kind != formats.Upload && rt.Kind != formats.Delete && rt.Kind != formats.Admin && rt.Action == formats.ActionRead
+			for _, ex := range rt.Examples {
+				for _, method := range methods {
+					want := forwardable.Reason("")
+					if !reading && method != http.MethodGet && method != http.MethodHead {
+						want = forwardable.ReasonMethod
+						writes++
+					} else {
+						reads[id]++
+					}
+					for _, at := range placesOf(d, ex) {
+						if got := maintest.Unforwardable(method, at.path, http.Header{}, table, at.bound, id); got != want {
+							t.Errorf("%s %s %s (%s, bound %q): refused for %q, want %q", id, method, at.path, rt.Name, at.bound, got, want)
+						}
+					}
+				}
+			}
+		}
+		if len(f.Routes()) > 0 && reads[id] == 0 {
+			t.Errorf("%s has no read among its examples", id)
+		}
+	}
+	if len(reads) < 20 || writes < 20 {
+		t.Fatalf("%d formats, %d writes: the route tables look empty", len(reads), writes)
+	}
+}
+
+// place is one address a route's example has: its path from the host root and the repository its host is bound to, "" for none.
+type place struct{ path, bound string }
+
+// placesOf are the addresses of an example path of the format d.
+func placesOf(d formats.Descriptor, example string) []place {
+	if slices.Contains(d.BoundPrefixes(), "/"+example) {
+		return []place{{"/" + example, "web/repo"}}
+	}
+	if d.ServedAtFiles() {
+		return []place{{"/files/web/repo/" + example, ""}}
+	}
+	out := []place{{"/api/" + string(d.ID) + "/web/repo/" + example, ""}}
+	if d.RegistryRoot {
+		out = append(out, place{"/v2/web/repo/" + example, ""}, place{"/v2/" + example, "web/repo"})
+	}
+	return out
 }
 
 // patStore knows one personal access token of one user, by its string and by the SHA-256 a registry token binds.

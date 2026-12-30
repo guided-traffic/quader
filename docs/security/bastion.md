@@ -89,6 +89,7 @@ API key (R-BAS-005).
 | Submit download events for its cached downloads, marked with its registration (R-BAS-016), and its count of cache hits per content, which moves the download statistics of the content in the repositories its registration distributes (R-BAS-140, [H-2582](#h-2582--a-bastion-token-moves-the-download-statistics-of-the-repositories-its-registration-distributes)) | Submit any other audit event type; move the statistics of a repository its registration does not distribute |
 | Make the main installation mark its forwarded responses and refuse a forwarded write (R-BAS-013, R-BAS-095's backstop) | Turn an anonymous forwarded request into anything but anonymous |
 | Read its registration's configuration in the handshake (R-BAS-093) and, while the registration's web interface is on, its public catalogue (R-BAS-101) | Read another registration's configuration or catalogue, or a catalogue while `gui` is off |
+| Have a forward of a package client's read decided as the caller's own request | Forward a path, a method, a session cookie or an API key that no Bastion forwards (R-BAS-014, [Q-BAS-87320](../spec/bastion.md#q-bas-87320--the-main-installation-refuses-a-forward-with-the-bastions-own-classification)) |
 
 While its registration is disabled (R-BAS-133) the token keeps the handshake, the feed and the download intake, and gets `503
 bastion_disabled` for a forward, the check and the catalogue: the Bastion learns its disable over the line it keeps, and gets nothing new

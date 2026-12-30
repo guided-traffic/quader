@@ -10104,3 +10104,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `bastion` | one case in `TestR_BAS_055_DebianThroughABastion`: index, package list and package of a flat remote at its root, twice | 0.6 s | about 10 KB | under a second |
 
 No client and no end-to-end case. With 25 formats nothing grows.
+
+## 558. What the main installation's refusal of a forward adds (SRF-BASTIONFORWARD-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastionmain` | four tests: the recorded cases, the two credentials, the interface's routes, the binding | under 0.03 s together | bytes | none measurable |
+| Unit, `internal/api/v1` | every example of every format's routes through the classification, no request | under 0.01 s | none | none measurable |
+| Unit, `internal/bastion/{engine,server,roletest}`; integration, `bastion` | the doubles of the main installation judge each forward of the existing tests | not measurable | none | none measurable |
+
+No client and no end-to-end case. A format adds the examples of its own routes, a few microseconds.

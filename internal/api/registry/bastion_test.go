@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth"
 	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
+	"github.com/guided-traffic/quader/internal/bastion/maintest"
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/oci"
@@ -245,7 +246,7 @@ func TestR_BAS_051_ABastionsHostReachesTheTokenServicesServiceCheck(t *testing.T
 		Authenticate: httpcaller.Stage(func(*http.Request) (httpcaller.Principal, error) { return httpcaller.AnonymousPrincipal(), nil }),
 		Bastion: bastionmain.Stages{
 			Recognize: bastionmain.Recognize(bastionmain.RecognizeOptions{
-				Tokens: oneBastion{},
+				Tokens: oneBastion{}, Formats: maintest.Formats,
 				Forwarded: func(r *http.Request) context.Context {
 					return httpserver.WithResolved(r.Context(), withEgress.Resolve(r))
 				},

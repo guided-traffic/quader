@@ -221,10 +221,9 @@ func TestR_BAS_133_ADisabledRegistrationsWorkIsRefused(t *testing.T) {
 		})
 	}
 	for name, r := range map[string]*http.Request{
-		"the handshake":         route(http.MethodGet, iface.PathHandshake),
-		"the feed":              route(http.MethodGet, iface.PathFeed),
-		"the download intake":   route(http.MethodPost, iface.PathDownloads),
-		"an unknown path below": route(http.MethodGet, iface.PathPrefix+"other"),
+		"the handshake":       route(http.MethodGet, iface.PathHandshake),
+		"the feed":            route(http.MethodGet, iface.PathFeed),
+		"the download intake": route(http.MethodPost, iface.PathDownloads),
 	} {
 		t.Run("answered: "+name, func(t *testing.T) {
 			if w, seen := run(t, o, r); w.Code != http.StatusOK || seen == nil {

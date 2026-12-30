@@ -1,5 +1,7 @@
 package iface
 
+import "net/http"
+
 // The routes of the interface on the main installation's default endpoint
 // (R-BAS-008, Q-BAS-25). The Bastion token is the Authorization: Bearer
 // credential on these routes.
@@ -49,9 +51,39 @@ const (
 	OperationCheck     = "check"
 	OperationFeed      = "feed"
 	OperationDownloads = "downloads"
-	// OperationCatalogue names the three catalogue routes together: one kind of request of the web interface's sync.
+	// OperationCatalogue names the catalogue's routes together: one kind of request of the web interface's sync.
 	OperationCatalogue = "catalogue"
 )
+
+// Route is one route of the interface: its path as a Bastion spells it, its one method and its operation.
+type Route struct {
+	Path, Method, Operation string
+}
+
+// Routes returns the routes of the interface. The main installation answers a request of a Bastion below [PathPrefix] on these alone, as
+// spelled here (R-BAS-008).
+func Routes() []Route {
+	return []Route{
+		{PathHandshake, http.MethodGet, OperationHandshake},
+		{PathCheck, http.MethodPost, OperationCheck},
+		{PathFeed, http.MethodGet, OperationFeed},
+		{PathDownloads, http.MethodPost, OperationDownloads},
+		{PathCatalogue, http.MethodGet, OperationCatalogue},
+		{PathCataloguePublic, http.MethodGet, OperationCatalogue},
+		{PathCatalogueDocument, http.MethodGet, OperationCatalogue},
+		{PathCatalogueDocuments, http.MethodPost, OperationCatalogue},
+	}
+}
+
+// RouteAt returns the route of an escaped path, false for a path that is none as spelled.
+func RouteAt(escaped string) (Route, bool) {
+	for _, r := range Routes() {
+		if r.Path == escaped {
+			return r, true
+		}
+	}
+	return Route{}, false
+}
 
 // The families of the mirrored URL space (R-BAS-003, R-BAS-018). The Bastion
 // serves a path only below one of them: /api/<format>/<projectKey>/<repoKey>/…

@@ -291,10 +291,11 @@ func CheckBastionModules(module string, graph Graph) []Violation {
 const productCmd = "cmd/quader"
 
 // productBastionAllowed are the packages of the Bastion's tree the product's binary may link: the wire contract the main
-// installation's side speaks (internal/bastion/iface) and the figures of the public catalogue's transfer both sides read
-// (internal/bastion/cataloguebounds). Both are leaves (layers.go).
+// installation's side speaks (internal/bastion/iface), what a Bastion forwards, which both sides judge by one function
+// (internal/bastion/forwardable, R-BAS-014), and the figures of the public catalogue's transfer both sides read
+// (internal/bastion/cataloguebounds). All three are leaves (layers.go).
 func productBastionAllowed() []string {
-	return []string{"internal/bastion/iface", "internal/bastion/cataloguebounds"}
+	return []string{"internal/bastion/iface", "internal/bastion/forwardable", "internal/bastion/cataloguebounds"}
 }
 
 // CheckProductHoldsNoBastion implements the reverse rule of R-BAS-001: the dependency closure of the product's binary holds of the

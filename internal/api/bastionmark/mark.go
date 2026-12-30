@@ -165,8 +165,8 @@ func (s *state) setRoute(mt bastionmain.RouteMatch) {
 // observer is the bastionmain.RouteObserver of one recognized request.
 type observer struct{ st *state }
 
-// Matched is the backstop of R-BAS-095: a Bastion refuses every write itself, so a forward of a write that reaches the main
-// installation is a defect of the Bastion, and the Bastion token makes it read_only before any decision, handler or body read.
+// Matched is the backstop of R-BAS-095 behind the recognition, which refuses a forward's path and method as the Bastion does
+// (R-BAS-014): it judges the route the request matched, and makes a write read_only before any decision, handler or body read.
 // The one forward of a method other than GET and HEAD that passes is a read route that takes a body, which the Bastion sends with
 // its body as the format table's readWithBody lists it. A GET or HEAD of a route that writes (the kinds upload, delete and admin)
 // is refused too (Q-BAS-571): it begins a write the Bastion would refuse at its next request, as a Hugging Face client's request

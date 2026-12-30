@@ -15,20 +15,14 @@ import (
 // The contract tests of the Bastion operations (R-BAS-004, R-BAS-008, R-BAS-009): the document, the
 // declaration form of the interface routes and the stubs that answer until their work packages fill them (the registration operations are built).
 
-// TestR_BAS_008_TheInterfaceOperationsAreTaggedAndVersioned: exactly the eight interface routes carry the
-// permission form {bastion: true} and x-quader-bastion-interface equal to the interface version of this build.
+// TestR_BAS_008_TheInterfaceOperationsAreTaggedAndVersioned: exactly the interface's routes (iface.Routes), which the recognition answers
+// alone, carry the permission form {bastion: true} and x-quader-bastion-interface equal to the interface version of this build; an
+// operation's ID begins with the operation it is counted as.
 func TestR_BAS_008_TheInterfaceOperationsAreTaggedAndVersioned(t *testing.T) {
 	doc := testDocument(t)
-	want := map[string]string{
-		"GET " + iface.PathHandshake:  "bastionHandshake",
-		"POST " + iface.PathCheck:     "bastionCheck",
-		"GET " + iface.PathFeed:       "bastionFeed",
-		"POST " + iface.PathDownloads: "bastionDownloads",
-		// W-35's catalogue (R-BAS-101).
-		"GET " + iface.PathCatalogue:           "bastionCatalogue",
-		"GET " + iface.PathCatalogueDocument:   "bastionCatalogueDocument",
-		"POST " + iface.PathCatalogueDocuments: "bastionCatalogueDocuments",
-		"GET " + iface.PathCataloguePublic:     "bastionCataloguePublic",
+	want := map[string]string{}
+	for _, r := range iface.Routes() {
+		want[r.Method+" "+r.Path] = "bastion" + strings.ToUpper(r.Operation[:1]) + r.Operation[1:]
 	}
 	got := map[string]string{}
 	for pattern, op := range doc.Operations() {
@@ -47,8 +41,8 @@ func TestR_BAS_008_TheInterfaceOperationsAreTaggedAndVersioned(t *testing.T) {
 		t.Fatalf("interface operations = %v, want %v", got, want)
 	}
 	for pattern, id := range want {
-		if got[pattern] != id {
-			t.Errorf("%s = %q, want %q", pattern, got[pattern], id)
+		if !strings.HasPrefix(got[pattern], id) {
+			t.Errorf("%s = %q, want an operation of %q", pattern, got[pattern], id)
 		}
 	}
 }

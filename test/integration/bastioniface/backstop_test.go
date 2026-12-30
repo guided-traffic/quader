@@ -15,8 +15,8 @@ import (
 // stage and the real routes of the management API (Q-BAS-115). A forward - a request with the Bastion token in
 // Quader-Bastion-Authorization - whose path the router decodes to a route of /api/v1/ answers 404 not_found and runs
 // nothing with the caller's credential, also when the path decodes to an interface route; that answer is never
-// bastion_token_invalid, which a Bastion would read as the refusal of its own token. The same paths without the
-// forward header are routed as the router decodes them, which proves the escapes reach those routes.
+// bastion_token_invalid, which a Bastion would read as the refusal of its own token. Without the forward header an ordinary
+// request's path is routed as the router decodes it, and an interface call is answered in the route's own spelling alone.
 func TestR_BAS_014_AForwardOutsideThePackageFamiliesReachesNoRoute(t *testing.T) {
 	e := newEnv(t)
 	s := e.newSite(siteOpts{})
@@ -43,8 +43,8 @@ func TestR_BAS_014_AForwardOutsideThePackageFamiliesReachesNoRoute(t *testing.T)
 	if rp := s.do(call{method: http.MethodGet, path: "/api/%76%31/tokens", header: http.Header{"Authorization": {"Bearer " + caller}}}); rp.Status == http.StatusNotFound {
 		t.Errorf("GET /api/%%76%%31/tokens with the caller's own token: %d %s, want the token list's answer", rp.Status, rp.Body)
 	}
-	if rp := s.iface(bst, http.MethodGet, "/api/%761/bastion/handshake", nil); rp.Status != http.StatusOK {
-		t.Errorf("the handshake on a path the router decodes to it, as an interface call: %d %s", rp.Status, rp.Body)
+	if rp := s.iface(bst, http.MethodGet, "/api/%761/bastion/handshake", nil); rp.Status != http.StatusNotFound || rp.code() != errs.CodeNotFound {
+		t.Errorf("the handshake on a path the router decodes to it, as an interface call: %d %s, want 404", rp.Status, rp.Body)
 	}
 	// A forward of a package family is served.
 	if rp := s.do(packageRequest("/api/npm/it/npm-all/lodash", "Authorization", "Bearer "+caller, iface.HeaderAuthorization, "Bearer "+bst, iface.HeaderInterface, v)); rp.Status != http.StatusOK {

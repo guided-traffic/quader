@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/bastion/forwardable"
+	"github.com/guided-traffic/quader/internal/bastion/iface"
 )
 
 // ForwardCase is one line of internal/bastion/forwardable/testdata/refused.txt: a request, and whether a Bastion forwards it.
@@ -24,6 +25,17 @@ const ForwardServed = "served"
 
 // BoundRepository is the repository a case's bound host names.
 const BoundRepository = "team/bound"
+
+// Unforwardable is the main installation's judgement of a forward (R-BAS-014) over a handshake's format table and binding: the reason it
+// refuses the request for, "" for a forward a Bastion sends. The doubles of the main installation fail a test whose Bastion sends one it
+// would refuse.
+func Unforwardable(method, escaped string, h http.Header, table iface.HandshakeFormats, bound, boundFormat string) forwardable.Reason {
+	c, ok := forwardable.Path(escaped, true, table, forwardable.Bind(bound, boundFormat, table))
+	if !ok {
+		return forwardable.ReasonPath
+	}
+	return forwardable.Refused(method, escaped, h, c)
+}
 
 // ForwardCases reads the cases of a file and the interface version of its first line. The tests of the package, of the Bastion's
 // engine and of the main installation's recognition run over the one file.

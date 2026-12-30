@@ -12,8 +12,7 @@ import (
 
 // TestR_BAS_014_AForwardReachesOnlyThePackageFamilies is the route-family backstop (Q-BAS-115): a request that
 // carries Quader-Bastion-Authorization with a valid Bastion token is a forward whatever its path, and a forward
-// whose path, decoded segment by segment as the router decodes it, lies outside /api/<format>/ and /files/
-// answers 404 not_found before any stage behind runs - never bastion_token_invalid, which a Bastion reads as the
+// whose path lies outside /api/<format>/ and /files/ answers 404 not_found before any stage behind runs - never bastion_token_invalid, which a Bastion reads as the
 // refusal of its own token. The paths are the management API, the interface itself, the login tree and the UI,
 // spelled plainly and with escapes the router decodes.
 func TestR_BAS_014_AForwardReachesOnlyThePackageFamilies(t *testing.T) {
@@ -37,7 +36,7 @@ func TestR_BAS_014_AForwardReachesOnlyThePackageFamilies(t *testing.T) {
 			}
 		}
 	}
-	for _, path := range []string{"/api/npm/web/npm-all/lodash", "/api/%6Epm/npm-all/lodash", "/api/nuget/web/nuget-v3/v3/index.json", "/files/web/files-local/a.zip", "/files/web/files-local/"} {
+	for _, path := range []string{"/api/npm/web/npm-all/lodash", "/api/nuget/web/nuget-v3/v3/index.json", "/files/web/files-local/a.zip", "/files/web/files-local/"} {
 		r := forwarded(path, iface.HeaderAuthorization, "Bearer "+tokValid, iface.HeaderInterface, version())
 		w, seen := run(t, RecognizeOptions{Tokens: &fakeTokens{}}, r)
 		if seen == nil {
@@ -51,19 +50,14 @@ func TestR_BAS_014_AForwardReachesOnlyThePackageFamilies(t *testing.T) {
 }
 
 // TestR_BAS_051_TheMainInstallationForwardsTheRegistryRoot is the main installation's side of R-BAS-051: the backstop
-// admits the registry root as a family a Bastion forwards - a repository route, the three core routes, the root without
-// its slash and a segment the router decodes to v2 - and still refuses the management API however it is spelled, and a
-// /v2 whose encoded slash the router keeps in one segment. Named by the decision until the Bastion's side (package C of
-// Every format) proves the requirement.
+// admits the registry root as a family a Bastion forwards - a repository route, the three core routes and the root without
+// its slash - and refuses a path that is none of them.
 func TestR_BAS_051_TheMainInstallationForwardsTheRegistryRoot(t *testing.T) {
 	admitted := []string{
 		"/v2/web/docker/app/manifests/1", "/v2/web/docker-local/app/blobs/uploads/", "/v2/_token", "/v2/_catalog", "/v2/", "/v2",
-		"/%76%32/_token", "/v2/library/alpine/manifests/3",
+		"/v2/library/alpine/manifests/3",
 	}
 	for _, path := range admitted {
-		if !forwardablePath(routingSegments(path)) {
-			t.Errorf("%s: not admitted", path)
-		}
 		r := forwarded(path, iface.HeaderAuthorization, "Bearer "+tokValid, iface.HeaderInterface, version())
 		w, seen := run(t, RecognizeOptions{Tokens: &fakeTokens{}}, r)
 		if seen == nil {
@@ -75,13 +69,13 @@ func TestR_BAS_051_TheMainInstallationForwardsTheRegistryRoot(t *testing.T) {
 		}
 	}
 	for _, path := range []string{"/api/%76%31/tokens", "/api/v1/tokens", "/v2%2Fweb/docker/app/manifests/1", "/v3/x", "/v"} {
-		if forwardablePath(routingSegments(path)) {
-			t.Errorf("%s: admitted", path)
+		w, seen := run(t, RecognizeOptions{Tokens: &fakeTokens{}}, aForward(http.MethodGet, path, nil))
+		if seen != nil || w.Code != http.StatusNotFound {
+			t.Errorf("%s: %d, reached the stages behind the recognition: %v", path, w.Code, seen != nil)
 		}
 	}
-	t.Run("a forwarded registry write is recognized as a forward, for the marking's backstop to refuse", func(t *testing.T) {
-		// A Bastion refuses every write itself (R-BAS-095); one that reaches the main installation anyway is a defect, which the
-		// recognition passes on like any forward, with or without a body or a credential, so that the marking refuses it.
+	t.Run("a forwarded registry write is refused with or without a body or a credential", func(t *testing.T) {
+		// A Bastion refuses every write itself (R-BAS-095); one that reaches the main installation anyway is a defect.
 		for name, edit := range map[string]func(*http.Request){
 			"no body":        func(*http.Request) {},
 			"a body":         func(r *http.Request) { r.ContentLength = 2 },
@@ -91,12 +85,9 @@ func TestR_BAS_051_TheMainInstallationForwardsTheRegistryRoot(t *testing.T) {
 			w := forwarded("/v2/web/docker-local/app/blobs/uploads/", iface.HeaderAuthorization, "Bearer "+tokValid, iface.HeaderInterface, version())
 			w.Method = http.MethodPost
 			edit(w)
-			_, seen := run(t, RecognizeOptions{Tokens: &fakeTokens{}}, w)
-			if seen == nil {
-				t.Fatalf("a write with %s was refused by the recognition", name)
-			}
-			if rec, ok := RecognitionFrom(seen.Context()); !ok || rec.Route {
-				t.Errorf("a write with %s: recognition %+v", name, rec)
+			got, seen := run(t, RecognizeOptions{Tokens: &fakeTokens{}}, w)
+			if seen != nil || got.Code != http.StatusForbidden || problem(t, got)["code"] != errs.CodeReadOnly {
+				t.Errorf("a write with %s: %d %s", name, got.Code, got.Body)
 			}
 		}
 	})
@@ -105,7 +96,7 @@ func TestR_BAS_051_TheMainInstallationForwardsTheRegistryRoot(t *testing.T) {
 // TestR_BAS_008_AnInterfaceCallCarriesNoQuaderBastionAuthorization: the interface accepts the Bastion token in
 // Authorization only on a request without Quader-Bastion-Authorization (Q-BAS-115). With that header the request is
 // a forward, also when its path decodes to an interface route, and a forward never reaches an interface handler;
-// without it a path the router decodes to an interface route is one.
+// without it a path the router decodes to an interface route is an interface call, answered 404 as it is no route as spelled.
 func TestR_BAS_008_AnInterfaceCallCarriesNoQuaderBastionAuthorization(t *testing.T) {
 	t.Run("the Bastion token in both headers on the handshake is a forward, refused", func(t *testing.T) {
 		r := forwarded(iface.PathHandshake, "Authorization", "Bearer "+tokValid, iface.HeaderAuthorization, "Bearer "+tokValid, iface.HeaderInterface, version())
@@ -125,14 +116,11 @@ func TestR_BAS_008_AnInterfaceCallCarriesNoQuaderBastionAuthorization(t *testing
 			t.Fatal("the request was recognized")
 		}
 	})
-	t.Run("a path the router decodes to the handshake is the handshake", func(t *testing.T) {
+	t.Run("a path the router decodes to the handshake is an interface call and no route", func(t *testing.T) {
 		r := forwarded("/api/%761/bastion/handshake", "Authorization", "Bearer "+tokValid, iface.HeaderInterface, version())
 		w, seen := run(t, RecognizeOptions{Tokens: &fakeTokens{}}, r)
-		if seen == nil {
-			t.Fatalf("status %d %s", w.Code, w.Body)
-		}
-		if rec, _ := RecognitionFrom(seen.Context()); !rec.Route || seen.Header.Get("Authorization") != "" {
-			t.Fatalf("recognition %+v, Authorization %q", rec, seen.Header.Get("Authorization"))
+		if seen != nil || w.Code != http.StatusNotFound || w.Header().Get(iface.HeaderInterface) != version() {
+			t.Fatalf("status %d %s, reached %v", w.Code, w.Body, seen != nil)
 		}
 	})
 	t.Run("a path whose encoded slash the router keeps in one segment is no interface route", func(t *testing.T) {
@@ -164,7 +152,8 @@ func TestR_BAS_017_TheForwardedHeadersAreReDerivedOnlyAfterTheTokenCheck(t *test
 	run(t, o, forwarded("/api/npm/web/npm-all/x", iface.HeaderAuthorization, "Bearer "+tokRevoked, iface.HeaderInterface, version()))
 	run(t, o, forwarded("/api/npm/web/npm-all/x", iface.HeaderAuthorization, "Bearer "+pat, "X-Forwarded-For", "192.0.2.1"))
 	run(t, o, forwarded("/api/v1/tokens", iface.HeaderAuthorization, "Bearer "+tokValid, iface.HeaderInterface, version()))
-	if calls != 1 {
-		t.Fatalf("re-derived %d times; only the recognized forward of a package family is", calls)
+	if calls != 2 {
+		// The forward of a path no Bastion sends is judged by the binding of the host it names, so it is resolved too.
+		t.Fatalf("re-derived %d times; only the two requests with a valid token are", calls)
 	}
 }

@@ -19637,10 +19637,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-540 questions on [spec/bastion.md](spec/bastion.md).
+541 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 540 questions</summary>
+<summary>Q-BAS: 541 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20184,6 +20184,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-78250](spec/bastion.md#q-bas-78250--the-replicas-that-share-their-state-count-its-blocks-and-refused-callers-in-two-sorted-sets) | The replicas that share their state count its blocks and refused callers in two sorted sets | Decided by the development agent on 2026-12-30 (package SRF-BASTIONSTATESHOWN-1) | (a) Two sorted sets under the deployment's prefix, the entry written with the block, read as a number every 5 seconds | — |
 | [Q-BAS-78260](spec/bastion.md#q-bas-78260--a-replica-is-behind-when-it-reports-a-lower-revision-three-minutes-after-the-change) | A replica is behind when it reports a lower revision three minutes after the change | Decided by the development agent on 2026-12-30 (package SRF-BASTIONSTATESHOWN-1) | (a) The replica reports its revision; the main installation compares it with the registration's, after a grace | — |
 | [Q-BAS-78270](spec/bastion.md#q-bas-78270--a-deployment-below-its-smallest-number-of-replicas-is-named-ten-minutes-after-its-last-movement) | A deployment below its smallest number of replicas is named ten minutes after its last movement | Decided by the development agent on 2026-12-30 (package SRF-BASTIONSTATESHOWN-1) | (a) The Bastion reports the smallest number its chart gives it; the main installation names a deployment that runs fewer, once nothing moved for 10 minutes | — |
+| [Q-BAS-87320](spec/bastion.md#q-bas-87320--the-main-installation-refuses-a-forward-with-the-bastions-own-classification) | The main installation refuses a forward with the Bastion's own classification | Decided by the development agent on 2026-12-30 (package SRF-BASTIONFORWARD-1) | (a) One function on both sides, its verdicts held to the interface version | — |
 
 </details>
 

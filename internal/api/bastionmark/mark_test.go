@@ -730,8 +730,8 @@ func TestR_BAS_090_TheBytesOfRecognizedForwardsAreCountedByRegistrationAndClass(
 	}
 }
 
-// TestR_BAS_095_TheBackstopRefusesAForwardedWrite: a Bastion refuses every write itself, so a forward of a write that reaches the
-// main installation is a defect; the marking refuses it after routing and before any decision, handler or body read, in the
+// TestR_BAS_095_TheBackstopRefusesAForwardedWrite: a Bastion refuses every write itself, and the recognition refuses a forward of one;
+// a write that passed both all the same is refused by the marking after routing and before any decision, handler or body read, in the
 // format's shape with the detail that names no address.
 func TestR_BAS_095_TheBackstopRefusesAForwardedWrite(t *testing.T) {
 	t.Run("every write route of the fake format is refused with read_only and no address", func(t *testing.T) {

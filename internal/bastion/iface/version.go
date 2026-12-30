@@ -146,6 +146,7 @@ package iface
 // the configuration in force ([ReplicaStatus.Configuration]), the share of the throughput the replica holds itself to
 // ([ThroughputStatus.ShareBytesPerSecond]) and the replica's goodbye ([ReplicaStatus.Leaving]).
 //
-// Version 39 (R-BAS-003): one leading "./" below /api/<format>/ is a forward's path. What a forward is refused for is recorded with the
-// version (internal/bastion/forwardable), and a change of it is a change of the interface.
+// Version 39 (R-BAS-003, R-BAS-008, R-BAS-014): the main installation refuses a forward by the function the Bastion classifies with
+// (internal/bastion/forwardable), one leading "./" below /api/<format>/ is a forward's path, and an interface route is answered in its own
+// spelling and method alone ([Routes]). A change of what that function refuses is a change of the interface.
 const InterfaceVersion = 39

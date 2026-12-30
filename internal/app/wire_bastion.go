@@ -15,6 +15,7 @@ import (
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
 	"github.com/guided-traffic/quader/internal/auth"
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/bastion/forwardable"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/bastionmain/catalogue"
@@ -174,7 +175,8 @@ func (a *App) bastionRecognize(ep *httpserver.Endpoint, forwarded func(*http.Req
 	}
 	return bastionmain.Recognize(bastionmain.RecognizeOptions{
 		Tokens: a.bastionAuthenticator(), Metrics: a.bastionMetrics(), Throttle: a.bastionThrottle(), Egress: snap.Egress,
-		Disabled: snap.Disabled, InFlight: inflight, Serves: serves, BoundPath: a.bastionBoundPath(),
+		Disabled: snap.Disabled, InFlight: inflight, Serves: serves,
+		Formats: a.bastionFormats, Binding: a.bastionBinding,
 		Source: func(r *http.Request) (string, string) {
 			src := caller.SourceFrom(r.Context())
 			return src.ClientAddr, src.UserAgent
@@ -320,7 +322,7 @@ func (a *App) bastionServices(rt *endpointRuntime) v1.BastionServices {
 			Spooled: bastionmain.NewSpooledLedger(in.db), Served: in.db,
 		}),
 		// The handshake's format table (R-BAS-057) and the binding of the Bastion's host as the match of /v2/ reads it.
-		Formats:         v1.BastionFormatTable(formats.List()),
+		Formats:         a.bastionFormats(),
 		BoundRepository: a.bastionBoundRepository(),
 		Configuration:   a.bastionConfiguration(),
 		// The public catalogue the builder keeps (R-BAS-101, wire_bastion_catalogue.go).
@@ -641,14 +643,24 @@ func (a *App) bastionBoundRepository() func(*http.Request) (qname.Repo, string, 
 	}
 }
 
-// bastionBoundPath reports whether a path is a bound path a format declares (dispatch.Dispatcher.BoundPathFormat): the one path
-// outside the package families a Bastion forwards (R-BAS-057, Q-BAS-563); none on a replica without a format host. The dispatcher is
-// read per request: the endpoints' chains are built before the format host's area.
-func (a *App) bastionBoundPath() func(string) bool {
-	return func(p string) bool {
-		disp := part[formatHostArea](a.parts).disp
-		return disp != nil && disp.BoundPathFormat(p) != nil
+// bastionFormats is the format table of the handshake (R-BAS-057), which the recognition judges a forward by as well (R-BAS-014).
+func (a *App) bastionFormats() iface.HandshakeFormats {
+	a.bastionFmtOnce.Do(func() { a.bastionFmt = v1.BastionFormatTable(formats.List()) })
+	return a.bastionFmt
+}
+
+// bastionBinding is the binding of the host a forward reached, by the reading the handshake names it with (R-BAS-014); none on a replica
+// without a format host. The dispatcher is read per request: the endpoints' chains are built before the format host's area.
+func (a *App) bastionBinding(r *http.Request) (forwardable.Binding, error) {
+	bound := a.bastionBoundRepository()
+	if bound == nil {
+		return forwardable.Binding{}, nil
 	}
+	repo, format, ok, err := bound(r)
+	if err != nil || !ok {
+		return forwardable.Binding{}, err
+	}
+	return forwardable.Bind(repo.String(), format, a.bastionFormats()), nil
 }
 
 // formatID is the ID of a format, "" for none.

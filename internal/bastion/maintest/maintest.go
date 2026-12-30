@@ -6,8 +6,8 @@
 // What it models of the main installation: the Bastion token check (401 bastion_token_invalid), the interface
 // version check (400 bastion_interface_mismatch), the handshake with the response base URL derived from the
 // forwarded headers of R-BAS-017, the feed with its lookback, entry IDs, paging and reset (R-BAS-015), the
-// downloads intake, the registration's switch of the handover and the rule that only a forward that offered gets one
-// (R-BAS-071, R-BAS-073), and the recording of every request the Bastion sent. A forward handler marks a response, its
+// downloads intake, the judgement of a forward, which fails the test when the main installation would refuse it (R-BAS-014), the
+// registration's switch of the handover and the rule that only a forward that offered gets one (R-BAS-071, R-BAS-073), and the recording of every request the Bastion sent. A forward handler marks a response, its
 // package and the caller's shape on it included (R-BAS-082), with [Main.Mark], and answers with a handover instead of the
 // bytes with [Main.HandOver]. What it does not model: users,
 // policies, repositories, formats. The check answer and the forwarded answer are functions the test sets, and so are
@@ -780,7 +780,11 @@ func (m *Main) forwardOp(w http.ResponseWriter, r *http.Request) {
 	m.mu.Lock()
 	m.forwards = append(m.forwards, Forwarded{Method: r.Method, Path: r.URL.EscapedPath(), Query: r.URL.RawQuery, Header: r.Header.Clone(), Body: body, At: m.now()})
 	h := m.forward
+	reason := Unforwardable(r.Method, r.URL.EscapedPath(), r.Header, m.formats, m.bound, m.boundFormat)
 	m.mu.Unlock()
+	if reason != "" {
+		m.t.Errorf("the Bastion forwarded what the main installation refuses (%s): %s %s", reason, r.Method, r.URL.EscapedPath())
+	}
 	h(w, r)
 }
 

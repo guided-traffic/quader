@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strconv"
 	"strings"
 	"testing"
@@ -15,6 +16,7 @@ import (
 	dto "github.com/prometheus/client_model/go"
 
 	"github.com/guided-traffic/quader/internal/bastion/iface"
+	"github.com/guided-traffic/quader/internal/bastion/maintest"
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
@@ -56,6 +58,9 @@ func run(t *testing.T, o RecognizeOptions, r *http.Request) (*httptest.ResponseR
 	if o.Problem == nil {
 		o.Problem = func(w http.ResponseWriter, r *http.Request, err error) { errs.Write(w, r, err, "req-1", nil) }
 	}
+	if o.Formats == nil {
+		o.Formats = maintest.Formats
+	}
 	var seen *http.Request
 	h := Recognize(o)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		seen = r
@@ -72,6 +77,15 @@ func forwarded(path string, hdr ...string) *http.Request {
 		r.Header.Set(hdr[i], hdr[i+1])
 	}
 	return r
+}
+
+// unescaped is the decoded form of an escaped path, as the server's request parser gives it.
+func unescaped(path string) string {
+	p, err := url.PathUnescape(path)
+	if err != nil {
+		return path
+	}
+	return p
 }
 
 func version() string { return strconv.Itoa(iface.InterfaceVersion) }
@@ -332,7 +346,11 @@ func TestR_BAS_008_InterfaceRequestsAreCountedByRegistrationOperationAndOutcome(
 		h.ServeHTTP(httptest.NewRecorder(), r)
 	}
 	good := func(path string) *http.Request {
-		return forwarded(path, "Authorization", "Bearer "+tokValid, iface.HeaderInterface, version())
+		r := forwarded(path, "Authorization", "Bearer "+tokValid, iface.HeaderInterface, version())
+		if at, ok := iface.RouteAt(path); ok {
+			r.Method = at.Method
+		}
+		return r
 	}
 	serve(good(iface.PathHandshake))
 	serve(good(iface.PathHandshake))
@@ -346,6 +364,12 @@ func TestR_BAS_008_InterfaceRequestsAreCountedByRegistrationOperationAndOutcome(
 	serve(forwarded(iface.PathHandshake, "Authorization", "Bearer "+tokValid))
 	serve(good("/api/v1/bastion/unknown"))
 	status = http.StatusOK
+	serve(good(iface.PathCatalogue))
+	serve(good(iface.PathCataloguePublic))
+	serve(good(iface.PathCatalogueDocuments))
+	wrong := good(iface.PathCatalogue)
+	wrong.Method = http.MethodHead
+	serve(wrong)
 	serve(forwarded("/api/npm/web/npm-all/x", iface.HeaderAuthorization, "Bearer "+tokValid, iface.HeaderInterface, version()))
 
 	for _, c := range []struct {
@@ -356,6 +380,8 @@ func TestR_BAS_008_InterfaceRequestsAreCountedByRegistrationOperationAndOutcome(
 		{"partners", iface.OperationCheck, OutcomeRefused, 1},
 		{"partners", iface.OperationFeed, OutcomeError, 1},
 		{"partners", iface.OperationDownloads, OutcomeNotServed, 1},
+		{"partners", iface.OperationCatalogue, OutcomeOK, 3},
+		{"partners", iface.OperationCatalogue, OutcomeRefused, 1},
 		{UnknownBastion, iface.OperationFeed, OutcomeInvalid, 1},
 		{"partners", iface.OperationHandshake, OutcomeMismatch, 1},
 	} {
@@ -372,7 +398,7 @@ func TestR_BAS_008_InterfaceRequestsAreCountedByRegistrationOperationAndOutcome(
 		t.Fatal(err)
 	}
 	for _, f := range families {
-		if f.GetName() == MetricInterfaceRequests && len(f.GetMetric()) != 6 {
+		if f.GetName() == MetricInterfaceRequests && len(f.GetMetric()) != 8 {
 			t.Errorf("%d series: a forwarded request or an unknown path was counted as an interface request", len(f.GetMetric()))
 		}
 	}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastionmain"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/npm"
 	"github.com/guided-traffic/quader/internal/formats/nuget"
@@ -41,8 +43,8 @@ func (r refusingTokens) Validate(context.Context, string) (token.Info, error) {
 
 // realStageChain is the chain of the default endpoint with anonymous access off (the default), the real
 // authentication stage of internal/auth behind the Bastion's wrapper of the composition root
-// (v1.BastionRouteAuth), the Mark stage, and the real format dispatcher and raw file handler. The recognition is
-// a stand-in: the request is recognized as a forward of the Bastion edge-1. tokens is the token store.
+// (v1.BastionRouteAuth), the real recognition, the Mark stage, and the real format dispatcher and raw file handler.
+// Every request is a forward of the Bastion edge-1. tokens is the token store.
 func realStageChain(t *testing.T, tokens token.Validator) (http.Handler, *rig) {
 	t.Helper()
 	r := &rig{t: t, shapes: &shapes{read: iface.ReadFull}, decider: &fakeDecider{}}
@@ -73,41 +75,59 @@ func realStageChain(t *testing.T, tokens token.Validator) (http.Handler, *rig) {
 		return caller.Principal{Kind: caller.PrincipalKind(res.Principal.Kind), ID: res.Principal.ID, Name: res.Principal.Name}, nil
 	}
 	marker := New(Options{Shapes: r.shapes})
-	recognize := func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-			rec := bastionmain.Recognition{Bastion: "edge-1", Interface: iface.InterfaceVersion}
-			next.ServeHTTP(w, req.WithContext(bastionmain.WithRecognition(req.Context(), rec)))
-		})
-	}
-	return httpserver.Chain{
+	chain := httpserver.Chain{
 		Router: router, Authenticate: caller.Stage(v1.BastionRouteAuth(credential, nil)),
-		Bastion: func(next http.Handler) http.Handler { return recognize(marker.Stage()(next)) },
-	}.Handler(), r
+		Bastion: bastionmain.Stages{
+			Recognize: bastionmain.Recognize(bastionmain.RecognizeOptions{Tokens: edge1{}, Formats: func() iface.HandshakeFormats { return v1.BastionFormatTable(fs) }}),
+			Mark:      marker.Stage(),
+		}.Chain(),
+	}.Handler()
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		req.Header.Set(iface.HeaderAuthorization, "Bearer "+iface.TokenPrefix+"edge")
+		req.Header.Set(iface.HeaderInterface, strconv.Itoa(iface.InterfaceVersion))
+		chain.ServeHTTP(w, req)
+	}), r
 }
 
-// TestR_BAS_095_AForwardedWriteIsTheAuthenticationStagesAndThenTheBackstops: a Bastion refuses every write itself, so the
-// main installation admits no forward for routing alone (Q-BAS-118 is superseded by Q-BAS-336). With anonymous access off, a
-// forwarded write without a credential is refused 401 by the authentication stage like a read, whatever its body (one with a
-// credential reaches the route match and the backstop's 403 read_only, TestR_BAS_095_TheBackstopRefusesAForwardedWrite). No
-// handler runs and no decision is asked.
-func TestR_BAS_095_AForwardedWriteIsTheAuthenticationStagesAndThenTheBackstops(t *testing.T) {
+// edge1 is an authenticator that knows every Bastion token as the registration edge-1's.
+type edge1 struct{}
+
+func (edge1) Authenticate(context.Context, string, bastionmain.AuthRequest) (bastionmain.BastionToken, error) {
+	return bastionmain.BastionToken{Name: "edge-1", BastionID: "0192f1c4-0000-7000-8000-0000000000b1"}, nil
+}
+
+// TestR_BAS_095_AForwardedWriteIsRefusedBeforeTheAuthentication: a Bastion refuses every write itself, so a forward of one is refused
+// 403 read_only by the recognition, with a credential that nothing looks up and without one, whatever its body (R-BAS-014). A read
+// without a credential is the authentication stage's 401 where anonymous access is off. No handler runs and no decision is asked.
+func TestR_BAS_095_AForwardedWriteIsRefusedBeforeTheAuthentication(t *testing.T) {
 	h, r := realStageChain(t, noTokens{t})
-	do := func(method, path, body string) *httptest.ResponseRecorder {
+	pat, err := token.Generate(token.TypePAT)
+	if err != nil {
+		t.Fatal(err)
+	}
+	do := func(method, path, body, credential string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		if credential != "" {
+			req.Header.Set("Authorization", "Bearer "+credential)
+		}
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
 		return rec
 	}
-	for _, c := range []struct{ method, path, body string }{
-		{http.MethodPut, "/api/npm/web/npm-all/lodash", ""},
-		{http.MethodPut, "/api/npm/web/npm-all/lodash", "{}"},
-		{http.MethodPut, "/api/nuget/web/nuget-v3/v3/package", ""},
-		{http.MethodPut, "/files/web/files-local/a/b.zip", ""},
-		{http.MethodGet, "/api/npm/web/npm-all/lodash", ""},
+	for _, c := range []struct{ method, path, body, credential string }{
+		{http.MethodPut, "/api/npm/web/npm-all/lodash", "", ""},
+		{http.MethodPut, "/api/npm/web/npm-all/lodash", "{}", ""},
+		{http.MethodPut, "/api/npm/web/npm-all/lodash", "{}", pat},
+		{http.MethodPut, "/api/nuget/web/nuget-v3/v3/package", "", ""},
+		{http.MethodPut, "/files/web/files-local/a/b.zip", "", pat},
 	} {
-		if rec := do(c.method, c.path, c.body); rec.Code != http.StatusUnauthorized {
-			t.Errorf("%s %s without a credential, body %q: %d %s", c.method, c.path, c.body, rec.Code, rec.Body.String())
+		rec := do(c.method, c.path, c.body, c.credential)
+		if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), `"code":"`+errs.CodeReadOnly+`"`) {
+			t.Errorf("%s %s, body %q: %d %s", c.method, c.path, c.body, rec.Code, rec.Body.String())
 		}
+	}
+	if rec := do(http.MethodGet, "/api/npm/web/npm-all/lodash", "", ""); rec.Code != http.StatusUnauthorized {
+		t.Errorf("a read without a credential: %d %s", rec.Code, rec.Body.String())
 	}
 	if len(r.reached) != 0 {
 		t.Fatalf("a handler ran: %v", r.reached)

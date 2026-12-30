@@ -255,6 +255,8 @@ func RegistryTokenExpiry(s string) (time.Time, bool)
 func RegistryTokenGrant(s string) (RegistryGrant, bool)
 func RegistryTokenWellFormed(s string) bool
 func RegistryTokenXet(s string) bool
+func RouteAt(escaped string) (Route, bool)
+func Routes() []Route
 func SharingStates() []Sharing
 func SignedTokenRequestWellFormed(v string) bool
 func SourceAskFrom(h http.Header) (SourceAsk, bool)
@@ -586,6 +588,10 @@ type ReplicaStatus: field Throughput ThroughputStatus `json:"throughput"`
 type RepositoryRead struct
 type RepositoryRead: field Read Read `json:"read"`
 type RepositoryRead: field Status int `json:"status,omitempty"`
+type Route struct
+type Route: field Method string
+type Route: field Operation string
+type Route: field Path string
 type ServedReport struct
 type ServedReport: field ID string `json:"id,omitempty"`
 type ServedReport: field Lost int64 `json:"lost,omitempty"`
