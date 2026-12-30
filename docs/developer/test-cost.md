@@ -10208,3 +10208,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/all` | the declared routes of every format against one table | 0.05 s, the building of every format's routes | none | none measurable |
 
 No integration case, no client and no end-to-end case. A further format adds a row to the table only where it declares a route.
+
+## 568. What the format kit's refusal of artifact reads adds (SRF-METAREADCONTENT-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/huggingface` | a file, its reconstruction and a xorb for a caller who may and one who may not read artifacts, in a local and a remote repository | 0.01 s | files of a few dozen bytes | none measurable |
+| Unit, `internal/formats/vsx` | the `.vsix`, two paths of its members and two documents, the same way | 0.02 s | one `.vsix` of a few kilobytes | none measurable |
+| Unit, `internal/formats/maven` | a build's file by its own and by its base-version name, the same way, and through a virtual repository | under 0.01 s | a file of a few dozen bytes | none measurable |
+
+No integration case, no client and no end-to-end case. The refusal is an option of the kit's Host and costs a format nothing that does not
+use it.

@@ -1030,6 +1030,8 @@ line was out (`ServeRequest` hands the route a writer that tells the host), for 
 - `Claim` on a writer bound to no request (`Seed`) answers an internal error; `SetProperties` refuses a key outside the descriptor's `PropertyPrefix`;
 - a commit (its lead and its companions), a link and a fill at a path the item store refuses answer `400 invalid_path` ([Q-ARCH-1960](../spec/architecture.md#q-arch-1960--the-item-store-holds-every-path-it-writes-to-the-rules-of-a-requests-own-path));
 - `Ingest().Commit` of the same content at the same path is an identical commit that runs no hook; other content without `MayOverwrite` is refused, unless it is the content `MayReplace` names;
+- `Authorize` asks with the request kind of `formats.DecisionKind`, which `h.Authorizations()` lists as `Kind`; `HostOptions.RefuseArtifacts` refuses every read asked as an
+  artifact, as the decision point does for a caller who reads metadata alone (R-AUTHZ-010, Q-ARCH-140600);
 - `HostOptions.Now` is the clock of the items, versions and revisions the host stores; unset, it is the wall clock;
 - `HostOptions.Endpoint` is the endpoint of every request the host builds; with `Rules`, `HostOptions.ExposureRules` are its exposure
   rules as an administrator writes them, checked as the API checks them, and the host decides every target of `Authorize`,

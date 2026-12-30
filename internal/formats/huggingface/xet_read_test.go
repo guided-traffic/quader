@@ -567,3 +567,50 @@ func TestR_HF_034_ABastionsAskForTheSourceGetsTheStoredFile(t *testing.T) {
 		t.Fatalf("violations: %v", v)
 	}
 }
+
+// TestR_HF_034_AXetReadIsDecidedAsADownloadOfItsFile: a caller who may read no artifact gets of a reconstruction and of a xorb the status
+// of the file's own download, 404, in a local and a remote repository that hold the file: no link is signed, no download is started,
+// recorded or served. The token route, which names no file, answers either caller (R-HF-034, R-AUTHZ-010, Q-ARCH-140600). Unit tier,
+// milliseconds; the fixture's files of a few dozen bytes.
+func TestR_HF_034_AXetReadIsDecidedAsADownloadOfItsFile(t *testing.T) {
+	sum := weightsSHA256(keptCommit)
+	for _, class := range []formats.Class{formats.Local, formats.Remote} {
+		for _, refused := range []bool{false, true} {
+			links, m := &countedLinks{}, upstream()
+			o := formattest.HostOptions{Grants: links, XetTokens: fixedXetTokens{}, RefuseArtifacts: refused}
+			var h *formattest.Host
+			if class == formats.Local {
+				h = xetLocalHost(t, New(), o)
+			} else {
+				r := &storedRemote{MemRemote: m}
+				o.Class, o.RemoteURL, o.Remote, o.Data = class, hubURL, r, &memStore{}
+				h = formattest.NewHost(Format{}, o)
+				r.h = h
+				if err := fillCommit(testModel, keptCommit)(h); err != nil {
+					t.Fatal(err)
+				}
+			}
+			want := http.StatusOK
+			if refused {
+				want = http.StatusNotFound
+			}
+			for _, p := range []string{
+				testModel + "/resolve/" + keptCommit + "/model.gguf",
+				xetCase(keptCommit, "v1/reconstructions/"+sum), xetCase(keptCommit, "xorbs/"+sum+"/0"),
+			} {
+				if resp := get(t, h, http.MethodGet, p); resp.Code != want {
+					t.Errorf("%s, artifacts refused %v, %s: %d, want %d", class, refused, p, resp.Code, want)
+				}
+				if got := h.ServedPaths(); refused && len(got) != 0 {
+					t.Errorf("%s: %s served %v", class, p, got)
+				}
+			}
+			if got := h.RecordedDownloads(); refused && (links.signed != 0 || len(got) != 0 || len(m.ProbesSeen()) != 0) {
+				t.Errorf("%s: %d links signed, downloads %v, started %v", class, links.signed, got, m.ProbesSeen())
+			}
+			if resp := get(t, h, http.MethodGet, "api/models/"+testModel+"/xet-read-token/"+keptCommit); resp.Code != http.StatusOK {
+				t.Errorf("%s, artifacts refused %v: the token route answers %d", class, refused, resp.Code)
+			}
+		}
+	}
+}

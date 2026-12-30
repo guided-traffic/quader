@@ -397,3 +397,49 @@ func TestR_VSX_012_ASearchForAProtectedExtensionStaysHere(t *testing.T) {
 		}
 	}
 }
+
+// TestR_VSX_008_AMemberIsDecidedAsTheDownloadOfItsVSIX: a caller who may read no artifact gets of a web resource and an unpkg path the
+// status of the .vsix's own download, 404, in a local and a remote repository that hold it, and nothing is served; the version's documents
+// answer, a manifest the upstream does not list, which is read from the .vsix, among them (R-VSX-008, R-AUTHZ-010, Q-ARCH-140600). Unit
+// tier, milliseconds; one .vsix of a few kilobytes.
+func TestR_VSX_008_AMemberIsDecidedAsTheDownloadOfItsVSIX(t *testing.T) {
+	for _, class := range []formats.Class{formats.Local, formats.Remote} {
+		for _, refused := range []bool{false, true} {
+			o, s, seed := localOptions(), localSpec(kitKept, ""), publishedSpecs(localSpec(kitKept, ""))
+			if class == formats.Remote {
+				up := kitRemote(kitKept, kitRefused)
+				object := vsxtest.Object(kitUpstream, kitSpec(kitKept, ""), signer(kitSpec(kitKept, "")), kitPublished)
+				delete(object["files"].(map[string]any), "manifest")
+				up.Docs[extension{ns: kitNamespace, name: kitName}.page(0)] = vsxtest.Page(0, 1, object)
+				o, s = remoteOptions(), kitSpec(kitKept, "")
+				o.Remote, seed = up, filledVSIX(s)
+			}
+			o.RefuseArtifacts = refused
+			h := formattest.NewHost(New(), o)
+			if err := seed(h); err != nil {
+				t.Fatal(err)
+			}
+			answers := func(p string, want int) {
+				t.Helper()
+				resp, err := h.Serve(context.Background(), http.MethodGet, p, nil, false)
+				if err != nil || resp.Code != want {
+					t.Errorf("%s, artifacts refused %v, %s: %v %d, want %d", class, refused, p, err, resp.Code, want)
+				}
+				if got := h.ServedPaths(); want != http.StatusOK && len(got) != 0 {
+					t.Errorf("%s: %s served %v", class, p, got)
+				}
+			}
+			content := http.StatusOK
+			if refused {
+				content = http.StatusNotFound
+			}
+			answers(assetPath(s, assetVSIX), content)
+			answers(assetPath(s, assetWebResources)+"/extension/package.json", content)
+			answers("vscode/unpkg/kit/core/"+kitKept+"/extension/package.json", content)
+			answers(assetPath(s, assetManifest), http.StatusOK)
+			if class == formats.Local { // the fixture's upstream lists no readme
+				answers(assetPath(s, assetDetails), http.StatusOK)
+			}
+		}
+	}
+}

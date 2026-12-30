@@ -367,7 +367,7 @@ and of a web resource are the file route's (VSX-6, integration `vsxremote`, `adv
   the reading of that member alone (Q-VSX-16920).
 - A web resource and an `unpkg` path are parts of the `.vsix` and are decided as its download ([architecture.md](../architecture.md)
   Q-ARCH-140600). The manifest and the other named files of a version are documents, decided on their own paths, also where an upstream lists no
-  manifest and it is read out of the stored `.vsix`.
+  manifest and it is read out of the stored `.vsix`. Unit `TestR_VSX_008_AMemberIsDecidedAsTheDownloadOfItsVSIX`.
 - **A version's readme is the repository's wiki** (R-AUTHZ-034, Q-VSX-73, Q-VSX-86). A caller who reads the artifacts and not the wiki
   gets no readme anywhere: no answer of the gallery or of Open VSX's API lists it, `Content.Details` and the `readme` below `file/` are
   `404`, and so is the readme's member through `unpkg` and `WebResources`. The changelog, the licence and the icon stay artifacts, and the

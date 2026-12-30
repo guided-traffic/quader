@@ -9,11 +9,15 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // stamp makes the twin record p as stored at, so that a document's times are the golden file's.
@@ -294,5 +298,77 @@ func TestR_MVN_010_APluginsPrefixSurvivesItsPOMAndTheNewerBuildWins(t *testing.T
 	}
 	if next, changed, err := withJAR(merged, &jarFacts{prefix: "new", build: 3}); err != nil || !changed || !strings.Contains(string(next), `"goalPrefix":"new"`) {
 		t.Fatalf("a newer build's prefix = %s %v %v, want it taken", next, changed, err)
+	}
+}
+
+// plannedTiers is planned with the walk of the tiers.
+type plannedTiers struct {
+	planned
+	tiers *tiers
+}
+
+func (p plannedTiers) Artifact(ctx context.Context, rq *formats.Request, at formats.Path, info formats.PathInfo, w http.ResponseWriter) error {
+	return p.tiers.Artifact(ctx, rq, at, info, w)
+}
+
+// TestR_MVN_008_ABaseVersionNameIsDecidedAsTheDownloadOfItsBuild: a caller who may read no artifact gets of a snapshot's base-version name
+// (and of its checksum file) the status of the build's own name, 404, from a local, a remote and a virtual repository, and nothing is served or
+// fetched; the snapshot version's maven-metadata.xml answers (R-MVN-008, R-AUTHZ-010, Q-ARCH-140600). Unit, milliseconds; a file of a few
+// dozen bytes.
+func TestR_MVN_008_ABaseVersionNameIsDecidedAsTheDownloadOfItsBuild(t *testing.T) {
+	const dir, build = "org/acme/kit/2.0-SNAPSHOT/", "org/acme/kit/2.0-SNAPSHOT/kit-2.0-20261213.101500-3.jar"
+	for _, class := range []formats.Class{formats.Local, formats.Remote, formats.Virtual} {
+		for _, refused := range []bool{false, true} {
+			up, walk := kitRemote(), &tiers{}
+			up.Docs[dir+"maven-metadata.xml"] = []byte(`<metadata><groupId>org.acme</groupId><artifactId>kit</artifactId>
+<version>2.0-SNAPSHOT</version><versioning><snapshot><timestamp>20261213.101500</timestamp><buildNumber>3</buildNumber></snapshot>
+<snapshotVersions><snapshotVersion><extension>jar</extension><value>2.0-20261213.101500-3</value></snapshotVersion></snapshotVersions>
+</versioning></metadata>`)
+			up.Artifacts[build] = jarOf("build 3")
+			o := hostOptions()
+			o.RefuseArtifacts = refused
+			switch class {
+			case formats.Remote:
+				o.Class, o.RemoteURL, o.Remote = class, kitUpstream, up
+			case formats.Virtual:
+				// The local member holds the build in the Host's own rows, and the walk of the tiers answers its file.
+				o.Class, o.Resolver, o.Remote, o.RepoID = class, plannedTiers{tiers: walk}, up, vLocal.ID
+				o.Members = []repository.Repository{{
+					ID: strconv.FormatInt(vLocal.ID, 10), Name: vLocal.Name, Class: vLocal.Class, Format: string(ID), Lifecycle: repository.Active, Version: 1,
+				}}
+			}
+			h := newHostOf(o)
+			if class != formats.Remote {
+				mustPut(t, h, build, jarOf("build 3"), http.StatusCreated, "")
+			}
+			want := http.StatusOK
+			if refused {
+				want = http.StatusNotFound
+			}
+			names := []string{build, dir + "kit-2.0-SNAPSHOT.jar", dir + "kit-2.0-SNAPSHOT.jar.sha1"}
+			if class != formats.Local {
+				names = names[:2] // the checksum is the upstream's or the engine's, which this fixture has none of
+			}
+			for _, p := range names {
+				resp, err := get(h, p)
+				if err != nil || resp.Code != want {
+					t.Errorf("%s, artifacts refused %v, %s: %v %v, want %d", class, refused, p, resp.Code, err, want)
+				}
+				if got := h.ServedPaths(); refused && (len(got) != 0 || len(walk.told) != 0 || slices.Contains(up.Asked(), "artifact "+build)) {
+					t.Errorf("%s: %s served %v, asked the members %v and the upstream %v", class, p, got, walk.told, up.Asked())
+				}
+			}
+			for _, a := range h.Authorizations() {
+				if a.Target.Path == build && a.Target.Actions[0] == formats.ActionRead && a.Kind != formats.KindArtifact {
+					t.Errorf("%s: %s asked the build's file as %s", class, a.Route, a.Kind)
+				}
+			}
+			if class == formats.Virtual {
+				continue // its document is the merge's, which TestR_MVN_016 reads
+			}
+			if resp, err := get(h, dir+"maven-metadata.xml"); err != nil || resp.Code != http.StatusOK {
+				t.Errorf("%s, artifacts refused %v: maven-metadata.xml answers %v %v", class, refused, resp.Code, err)
+			}
+		}
 	}
 }

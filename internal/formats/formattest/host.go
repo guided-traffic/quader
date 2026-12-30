@@ -89,6 +89,10 @@ type HostOptions struct {
 	Files formats.FileHandover
 	// Allow decides Authorize; nil allows every target.
 	Allow func(formats.Target) error
+	// RefuseArtifacts refuses every read the Host decides as one of an artifact, as the decision point does for a caller who reads
+	// metadata alone (authorization.md R-AUTHZ-010, content:metadata-read): the kind of a decision is formats.DecisionKind's, as the
+	// production host asks it (architecture.md Q-ARCH-140600). A listing (PathsAllowed) keeps its route's kind.
+	RefuseArtifacts bool
 	// Reader is the request's caller as its read scope sees it, for a test of what a format makes for a caller whose read depends on the
 	// package; nil leaves the scope to Allow and the endpoint, and it states no read set.
 	Reader func() Reader
@@ -334,7 +338,9 @@ func (w statusLine) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 // AuthorizeCall is one call of Host.Authorize.
 type AuthorizeCall struct {
-	Route  string
+	Route string
+	// Kind is the request kind the decision was asked with (formats.DecisionKind).
+	Kind   formats.RequestKind
 	Target formats.Target
 	// Repo is the repository the request acted on and Addressed the repository the client
 	// addressed (they differ on a request derived for a member, Q-ARCH-252).
@@ -605,14 +611,15 @@ func (h *Host) Begin(rq *formats.Request) func() {
 	return func() {}
 }
 
-// Authorize implements formats.Host.
+// Authorize implements formats.Host. The request kind is the production host's (formats.DecisionKind).
 func (h *Host) Authorize(_ context.Context, rq *formats.Request, t formats.Target) error {
+	kind := formats.DecisionKind(rq.Route, t, h.f.Classify)
 	h.mu.Lock()
-	h.authz = append(h.authz, AuthorizeCall{Route: rq.Route.Name, Target: t, Repo: rq.Repo.Name.String(), Addressed: rq.Addressed().String()})
+	h.authz = append(h.authz, AuthorizeCall{Route: rq.Route.Name, Kind: kind, Target: t, Repo: rq.Repo.Name.String(), Addressed: rq.Addressed().String()})
 	refuse := h.refuse
 	h.mu.Unlock()
 	var err error
-	if refuse != nil && refuse(rq.Route.Name, t) || t.Part == authz.PartWiki && h.wikiDenied(rq) {
+	if refuse != nil && refuse(rq.Route.Name, t) || t.Part == authz.PartWiki && h.wikiDenied(rq) || h.opts.RefuseArtifacts && kind == formats.KindArtifact {
 		err = refusal(t)
 	} else {
 		err = h.authorizeAt(rq.Repo.Name, t)
@@ -786,6 +793,9 @@ func (h *Host) ReadableAnonymously(_ context.Context, rq *formats.Request) bool 
 // decisions, in the package Classify places it in (check 21).
 func (h *Host) PathsAllowed(_ context.Context, rq *formats.Request, a formats.Action, paths []string) ([]bool, error) {
 	out := h.allowedPaths(repoOf(h, rq), a, paths)
+	if h.opts.RefuseArtifacts && a == formats.ActionRead && rq != nil && rq.Route != nil && rq.Route.Kind.RequestKind() == formats.KindArtifact {
+		out = make([]bool, len(paths))
+	}
 	for i, p := range paths {
 		info := h.f.Classify(formats.Path{Path: p})
 		h.noteDecision(Decision{Via: "PathsAllowed", Package: info.Package, Version: info.Version, Path: p, Allowed: out[i]})

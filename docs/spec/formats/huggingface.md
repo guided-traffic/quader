@@ -1600,7 +1600,7 @@ Below `<repo URL>/api/xet/read/{id}/{commit}`, the read token's `casUrl`
 
 - **Who reads it:** the reconstruction and each xorb are decided as a download of the file they belong to
   ([architecture.md](../architecture.md) Q-ARCH-140600): a caller who may not download the file gets the `404` of a missing one, no link and no
-  background download.
+  background download. Unit `TestR_HF_034_AXetReadIsDecidedAsADownloadOfItsFile`.
 - **The v1 answer** for bytes a to b: `offset_into_first_range` is a − 65,536 · ⌊a / 65,536⌋; one term per xorb the range touches
   (`hash`, `unpacked_length`, `range` `{start, end}` of chunk indexes within the xorb, `end` exclusive); `fetch_info[hash]` one entry with
   that `range`, the xorb's `url` and `url_range` `{start, end}`, the bytes of those chunks in the xorb, `end` inclusive [V-code].
