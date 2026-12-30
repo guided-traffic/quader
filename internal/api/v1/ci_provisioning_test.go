@@ -72,6 +72,7 @@ var provisioningGuard = map[string]string{
 	"rescanMalware":             "starts a malware rescan of stored content",
 	"recheckDamagedBlob":        "starts a recheck of a stored blob",
 	"acknowledgeStorageFinding": "settles a storage finding, the operator's triage",
+	"acknowledgeBastionSign":    "settles a sign on a Bastion, the operator's triage (R-BAS-9350)",
 	"putLogLevelOverride":       "raises or lowers what every replica logs, the operator's diagnosis (R-OPS-012)",
 	"deleteLogLevelOverride":    "ends the operator's log-level override (R-OPS-012)",
 	"putWorkerSlots":            "sets how much the running workers do at once, the operator's load lever (R-ARCH-016)",

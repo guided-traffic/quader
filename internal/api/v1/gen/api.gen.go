@@ -895,6 +895,177 @@ func (e BastionRepositoryReadStatus) Valid() bool {
 	}
 }
 
+// Defines values for BastionSignKind.
+const (
+	Certain BastionSignKind = "certain"
+	Likely  BastionSignKind = "likely"
+	Through BastionSignKind = "through"
+)
+
+// Valid indicates whether the value is a known member of the BastionSignKind enum.
+func (e BastionSignKind) Valid() bool {
+	switch e {
+	case Certain:
+		return true
+	case Likely:
+		return true
+	case Through:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BastionSignRule.
+const (
+	BastionSignRuleForbiddenCall  BastionSignRule = "forbidden_call"
+	BastionSignRuleNoHandshake    BastionSignRule = "no_handshake"
+	BastionSignRuleSwitchedOff    BastionSignRule = "switched_off"
+	BastionSignRuleTokenElsewhere BastionSignRule = "token_elsewhere"
+)
+
+// Valid indicates whether the value is a known member of the BastionSignRule enum.
+func (e BastionSignRule) Valid() bool {
+	switch e {
+	case BastionSignRuleForbiddenCall:
+		return true
+	case BastionSignRuleNoHandshake:
+		return true
+	case BastionSignRuleSwitchedOff:
+		return true
+	case BastionSignRuleTokenElsewhere:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BastionSignSeenFamily.
+const (
+	BastionSignSeenFamilyApi       BastionSignSeenFamily = "api"
+	BastionSignSeenFamilyFiles     BastionSignSeenFamily = "files"
+	BastionSignSeenFamilyInterface BastionSignSeenFamily = "interface"
+	BastionSignSeenFamilyLink      BastionSignSeenFamily = "link"
+	BastionSignSeenFamilyOther     BastionSignSeenFamily = "other"
+	BastionSignSeenFamilyRegistry  BastionSignSeenFamily = "registry"
+)
+
+// Valid indicates whether the value is a known member of the BastionSignSeenFamily enum.
+func (e BastionSignSeenFamily) Valid() bool {
+	switch e {
+	case BastionSignSeenFamilyApi:
+		return true
+	case BastionSignSeenFamilyFiles:
+		return true
+	case BastionSignSeenFamilyInterface:
+		return true
+	case BastionSignSeenFamilyLink:
+		return true
+	case BastionSignSeenFamilyOther:
+		return true
+	case BastionSignSeenFamilyRegistry:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BastionSignSeenMethod.
+const (
+	CONNECT BastionSignSeenMethod = "CONNECT"
+	DELETE  BastionSignSeenMethod = "DELETE"
+	GET     BastionSignSeenMethod = "GET"
+	HEAD    BastionSignSeenMethod = "HEAD"
+	OPTIONS BastionSignSeenMethod = "OPTIONS"
+	OTHER   BastionSignSeenMethod = "OTHER"
+	PATCH   BastionSignSeenMethod = "PATCH"
+	POST    BastionSignSeenMethod = "POST"
+	PUT     BastionSignSeenMethod = "PUT"
+	TRACE   BastionSignSeenMethod = "TRACE"
+)
+
+// Valid indicates whether the value is a known member of the BastionSignSeenMethod enum.
+func (e BastionSignSeenMethod) Valid() bool {
+	switch e {
+	case CONNECT:
+		return true
+	case DELETE:
+		return true
+	case GET:
+		return true
+	case HEAD:
+		return true
+	case OPTIONS:
+		return true
+	case OTHER:
+		return true
+	case PATCH:
+		return true
+	case POST:
+		return true
+	case PUT:
+		return true
+	case TRACE:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BastionSignSeenSwitch.
+const (
+	BastionSignSeenSwitchDisabled BastionSignSeenSwitch = "disabled"
+	BastionSignSeenSwitchDocs     BastionSignSeenSwitch = "docs"
+	BastionSignSeenSwitchGui      BastionSignSeenSwitch = "gui"
+	BastionSignSeenSwitchHandover BastionSignSeenSwitch = "handover"
+)
+
+// Valid indicates whether the value is a known member of the BastionSignSeenSwitch enum.
+func (e BastionSignSeenSwitch) Valid() bool {
+	switch e {
+	case BastionSignSeenSwitchDisabled:
+		return true
+	case BastionSignSeenSwitchDocs:
+		return true
+	case BastionSignSeenSwitchGui:
+		return true
+	case BastionSignSeenSwitchHandover:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BastionSignSeenWhat.
+const (
+	BastionSignSeenWhatCheckCredential BastionSignSeenWhat = "checkCredential"
+	BastionSignSeenWhatCredential      BastionSignSeenWhat = "credential"
+	BastionSignSeenWhatInterfaceMethod BastionSignSeenWhat = "interfaceMethod"
+	BastionSignSeenWhatInterfaceRoute  BastionSignSeenWhat = "interfaceRoute"
+	BastionSignSeenWhatMethod          BastionSignSeenWhat = "method"
+	BastionSignSeenWhatPath            BastionSignSeenWhat = "path"
+)
+
+// Valid indicates whether the value is a known member of the BastionSignSeenWhat enum.
+func (e BastionSignSeenWhat) Valid() bool {
+	switch e {
+	case BastionSignSeenWhatCheckCredential:
+		return true
+	case BastionSignSeenWhatCredential:
+		return true
+	case BastionSignSeenWhatInterfaceMethod:
+		return true
+	case BastionSignSeenWhatInterfaceRoute:
+		return true
+	case BastionSignSeenWhatMethod:
+		return true
+	case BastionSignSeenWhatPath:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BastionSubjectKind.
 const (
 	BastionSubjectKindAnonymous        BastionSubjectKind = "anonymous"
@@ -16720,6 +16891,11 @@ type Bastion struct {
 	// Running The requests the replicas that confirm the disable still run (R-BAS-133); 0 while the Bastion is not disabled.
 	Running int64 `json:"running"`
 
+	// Signs The open signs (R-BAS-9350): what the main installation saw something do with the Bastion's token that no healthy Bastion
+	// does, or that is unusual for one. The kind `certain` first, then `likely`, then `through`, within a kind the one seen last
+	// first; empty for none. A sign does not raise the ETag, as a contact does not.
+	Signs *[]BastionSign `json:"signs,omitempty"`
+
 	// State The Bastion's state as the main installation knows it (R-BAS-133). While it works: `connected` when a replica was heard
 	// within 5 minutes, `noContact` before any replica was heard, `contactLost` otherwise. While disabled, by every replica that is
 	// not an `earlier` one: `disabling` while one has not confirmed the disable yet (at most 15 seconds) or the confirming ones
@@ -17566,6 +17742,105 @@ type BastionRepositoryReadRead string
 
 // BastionRepositoryReadStatus Set with `none`: the status the caller would receive for a read of the repository.
 type BastionRepositoryReadStatus int
+
+// BastionSign An open sign on a Bastion's registration (R-BAS-9350), one per rule. It names no path, package or repository and no credential.
+// An administrator closes it with `POST /api/v1/bastions/{name}/signs/{rule}/acknowledge`; one of the kinds `likely` and `through`
+// also closes 24 hours after it was last seen.
+type BastionSign struct {
+	// Address The address the first call came from; of `token_elsewhere` inside a forward from a listed network the one the forwarding Bastion
+	// names. Null when it is not known.
+	Address *string `json:"address"`
+
+	// Count How many calls made it since it opened.
+	Count int64 `json:"count"`
+
+	// Expected What a healthy Bastion does instead; empty where the rule needs no figure.
+	Expected BastionSignExpected `json:"expected"`
+
+	// FirstAt When it was seen first since it opened. An acknowledgement repeats it.
+	FirstAt time.Time `json:"firstAt"`
+
+	// Kind `certain`: no healthy Bastion causes it, whatever its clients send. `likely`: unusual for a Bastion, with a possibly harmless
+	// cause. `through`: an attack passes through the Bastion; its clients can cause it.
+	Kind BastionSignKind `json:"kind"`
+
+	// LastAt When it was seen last. A replica writes a sign that goes on at most once a minute.
+	LastAt time.Time `json:"lastAt"`
+
+	// Replica The replica name the first call gave itself, `unknown` for none, empty where the rule knows none. The caller chooses it; show it as text.
+	Replica string `json:"replica"`
+
+	// Rule What a sign stands for (R-BAS-9350). `forbidden_call`: a call no Bastion makes. `token_elsewhere`: the Bastion's token as an
+	// ordinary credential on a route of the main installation. `no_handshake`: work under a replica name that made no handshake, or
+	// under very many such names. `switched_off`: lasting use of what was switched off.
+	Rule BastionSignRule `json:"rule"`
+
+	// Seen What the first call of the sign showed; each rule sets its own members alone.
+	Seen BastionSignSeen `json:"seen"`
+}
+
+// BastionSignKind `certain`: no healthy Bastion causes it, whatever its clients send. `likely`: unusual for a Bastion, with a possibly harmless
+// cause. `through`: an attack passes through the Bastion; its clients can cause it.
+type BastionSignKind string
+
+// BastionSignAcknowledgement defines model for BastionSignAcknowledgement.
+type BastionSignAcknowledgement struct {
+	// FirstAt The `firstAt` of the sign, unchanged as the registration's `signs` gave it; it names the opening that was read.
+	FirstAt time.Time `json:"firstAt"`
+}
+
+// BastionSignExpected What a healthy Bastion does instead; empty where the rule needs no figure.
+type BastionSignExpected struct {
+	// HandshakeWithinSeconds Of `no_handshake`, how often a replica makes its handshake.
+	HandshakeWithinSeconds *int `json:"handshakeWithinSeconds,omitempty"`
+
+	// Since Of `switched_off`, since when it is off, as the replica that saw the call knows it.
+	Since *time.Time `json:"since,omitempty"`
+
+	// WithinSeconds Of `switched_off`, how long a Bastion may go on using it.
+	WithinSeconds *int `json:"withinSeconds,omitempty"`
+}
+
+// BastionSignRule What a sign stands for (R-BAS-9350). `forbidden_call`: a call no Bastion makes. `token_elsewhere`: the Bastion's token as an
+// ordinary credential on a route of the main installation. `no_handshake`: work under a replica name that made no handshake, or
+// under very many such names. `switched_off`: lasting use of what was switched off.
+type BastionSignRule string
+
+// BastionSignSeen What the first call of the sign showed; each rule sets its own members alone.
+type BastionSignSeen struct {
+	// Calls Of `no_handshake` and `switched_off`, the calls that made the sign.
+	Calls *int64 `json:"calls,omitempty"`
+
+	// Family Of `forbidden_call`, the family of the path.
+	Family *BastionSignSeenFamily `json:"family,omitempty"`
+
+	// Method Of `forbidden_call` and `token_elsewhere`, the method.
+	Method *BastionSignSeenMethod `json:"method,omitempty"`
+
+	// Names Of `no_handshake`, how many replica names without a handshake called within an hour.
+	Names *int64 `json:"names,omitempty"`
+
+	// Route Of `token_elsewhere`, the pattern of the route the token was used on.
+	Route *string `json:"route,omitempty"`
+
+	// Switch Of `switched_off`, what was used: the Bastion itself, its web interface, its documentation or its direct reads.
+	Switch *BastionSignSeenSwitch `json:"switch,omitempty"`
+
+	// What Of `forbidden_call`, what of the call no Bastion sends.
+	What *BastionSignSeenWhat `json:"what,omitempty"`
+}
+
+// BastionSignSeenFamily Of `forbidden_call`, the family of the path.
+type BastionSignSeenFamily string
+
+// BastionSignSeenMethod Of `forbidden_call` and `token_elsewhere`, the method.
+type BastionSignSeenMethod string
+
+// BastionSignSeenSwitch Of `switched_off`, what was used: the Bastion itself, its web interface, its documentation or its direct reads.
+type BastionSignSeenSwitch string
+
+// BastionSignSeenWhat Of `forbidden_call`, what of the call no Bastion sends.
+type BastionSignSeenWhat string
 
 // BastionSlots The requests in flight to the main installation across the Bastion's replicas (R-BAS-025).
 type BastionSlots struct {
@@ -40004,6 +40279,9 @@ type CreateBastionLimitAssignmentJSONRequestBody = LimitAssignmentWrite
 // ReplaceBastionLimitAssignmentJSONRequestBody defines body for ReplaceBastionLimitAssignment for application/json ContentType.
 type ReplaceBastionLimitAssignmentJSONRequestBody = LimitAssignmentWrite
 
+// AcknowledgeBastionSignJSONRequestBody defines body for AcknowledgeBastionSign for application/json ContentType.
+type AcknowledgeBastionSignJSONRequestBody = BastionSignAcknowledgement
+
 // CreateBastionTokenJSONRequestBody defines body for CreateBastionToken for application/json ContentType.
 type CreateBastionTokenJSONRequestBody = NewBastionToken
 
@@ -41925,6 +42203,9 @@ type ServerInterface interface {
 	// AllowBastionProject Allow a project for a Bastion
 	// (PUT /api/v1/bastions/{name}/projects/{projectKey})
 	AllowBastionProject(w http.ResponseWriter, r *http.Request, name string, projectKey ProjectKey)
+	// AcknowledgeBastionSign Acknowledge a sign on a Bastion
+	// (POST /api/v1/bastions/{name}/signs/{rule}/acknowledge)
+	AcknowledgeBastionSign(w http.ResponseWriter, r *http.Request, name string, rule BastionSignRule)
 	// CreateBastionToken Issue a Bastion token
 	// (POST /api/v1/bastions/{name}/tokens)
 	CreateBastionToken(w http.ResponseWriter, r *http.Request, name string, params CreateBastionTokenParams)
@@ -46136,6 +46417,41 @@ func (siw *ServerInterfaceWrapper) AllowBastionProject(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AllowBastionProject(w, r, name, projectKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AcknowledgeBastionSign operation middleware
+func (siw *ServerInterfaceWrapper) AcknowledgeBastionSign(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "rule" -------------
+	var rule BastionSignRule
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rule", r.PathValue("rule"), &rule, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rule", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AcknowledgeBastionSign(w, r, name, rule)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -75377,6 +75693,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/bastions/{name}", wrapper.UpdateBastion)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/bastions/{name}/tokens", wrapper.CreateBastionToken)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/bastions/{name}/tokens/{id}", wrapper.RevokeBastionToken)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/bastions/{name}/signs/{rule}/acknowledge", wrapper.AcknowledgeBastionSign)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/bastions/{name}/projects", wrapper.ListBastionProjects)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/bastions/{name}/projects/{projectKey}", wrapper.RemoveBastionProject)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/bastions/{name}/projects/{projectKey}", wrapper.AllowBastionProject)

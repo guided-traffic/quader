@@ -376,11 +376,12 @@ Priority: **MVP** · Covers: DIST-025
 | Operation | Capability | Answer |
 |---|---|---|
 | `POST /api/v1/bastions` `{"name", "description"}` | `endpoints:write` | `201` with the registration |
-| `GET /api/v1/bastions`, `GET /api/v1/bastions/{name}` | `endpoints:read`; `GET /api/v1/bastions/{name}` also `limits:read`, which reads `id`, `name`, `limits`, `status`, `state`, `running`, `asOf` and `belowMinimum` only (R-BAS-093, R-BAS-133) | name, description, `disabled`, `state` and `running` (R-BAS-133), its tokens (ID, hint, `expiresAt`, `createdAt`, `lastUsedAt`), and the last contact of R-BAS-010: time, client address, Bastion release, interface version, reported base URL, replica; the read of one is always answered in full, `If-None-Match` is not honoured ([Q-BAS-78242](#q-bas-78242--a-registrations-read-is-always-answered-in-full)) |
+| `GET /api/v1/bastions`, `GET /api/v1/bastions/{name}` | `endpoints:read`; `GET /api/v1/bastions/{name}` also `limits:read`, which reads `id`, `name`, `limits`, `status`, `state`, `running`, `asOf` and `belowMinimum` only (R-BAS-093, R-BAS-133) | name, description, `disabled`, `state` and `running` (R-BAS-133), its tokens (ID, hint, `expiresAt`, `createdAt`, `lastUsedAt`), and the last contact of R-BAS-010: time, client address, Bastion release, interface version, reported base URL, replica; the open `signs` (R-BAS-9350); the read of one is always answered in full, `If-None-Match` is not honoured ([Q-BAS-78242](#q-bas-78242--a-registrations-read-is-always-answered-in-full)) |
 | `PATCH /api/v1/bastions/{name}` `{"description", "disabled"}` | `endpoints:write` | `200`; `disabled` is `soft`, `hard` or `null`, or the member as a read answers it, whose `at` is ignored (R-BAS-133, [Q-BAS-78243](#q-bas-78243--a-change-accepts-the-disable-as-a-read-answers-it)) |
 | `DELETE /api/v1/bastions/{name}` | `endpoints:write` | `204`; revokes its tokens (`token.revoked`, journaled) |
 | `POST /api/v1/bastions/{name}/tokens` `{"description", "ttlSeconds"}` | `endpoints:write`; a session needs a recent authentication ([api-and-ui.md](api-and-ui.md) R-API-007) | `201` with the token secret, once (R-AUTH-022); `409 managed_by_config` for a declared registration (R-BAS-133) |
 | `DELETE /api/v1/bastions/{name}/tokens/{id}` | `endpoints:write` or `tokens:revoke` | `204`; `token.revoked`, journaled (R-HA-054); `409 managed_by_config` for the declared token of R-BAS-127 (Q-BAS-517) |
+| `POST /api/v1/bastions/{name}/signs/{rule}/acknowledge` `{"firstAt"}` | `endpoints:write` | `204`, also for a sign that is closed already; `bastion.sign.closed`; `409 sign_reopened` where the open sign has another opening than the one named; `404` for an unknown registration or rule (R-BAS-9350) |
 
 - `quader admin bastion create <name>`, `quader admin bastion disable <name> [--hard]`, `quader admin bastion enable <name>`
   (R-BAS-133), `quader admin bastion token create <name> --ttl <duration>` and
@@ -9722,16 +9723,27 @@ does not open the sign again, a later one does. The row and its event are one tr
 `QuaderBastionForbiddenBehaviour` (`certain`, critical), `QuaderBastionSuspicious` (`likely`) and `QuaderBastionAttackPassing` (`through`), both
 warnings ([ha-and-helm.md](ha-and-helm.md) R-HA-045).
 
+**An administrator reads and acknowledges it.** The registration's document (`GET /api/v1/bastions/{name}`, the list as well) names the open
+signs in `signs` for a holder of `endpoints:read`: the rule, the kind, the first and the last time, the count, `seen`, `expected`, the replica
+name and the address of the first call (of `token_elsewhere` inside a forward from a listed network the address the forwarding Bastion names). A holder of `limits:read` alone does not read them. A sign does not raise the `ETag`.
+`POST /api/v1/bastions/{name}/signs/{rule}/acknowledge` (`endpoints:write`) closes it and ends the alert; a CI token never does
+([Q-AUTHZ-448](authorization.md#q-authz-448--the-guard-is-a-list-of-operations-and-a-check-of-the-principal-a-write-changes)). The body names the
+opening that was read by its `firstAt`: a sign that was closed and opened again since answers `409 sign_reopened` and stays open, so nobody
+closes what nobody read. There is no screen for the signs.
+
 **No request waits for a sign.** A request adds its case to the replica's memory. The replica writes the first case of a rule at once and
 further ones at most once a minute per row; a failed write keeps its count for the next one, and a stop writes the counts that wait. What a
 replica still judged is not written at a stop and is lost with a replica that dies: a path, a `POST` or a check's value that waited for the look
 at the replicas, a token whose lookup had not run, the minutes a name or a switch was watched, and at most a minute's count of an open sign.
+The rules that judge a time (`no_handshake`, `switched_off`) start it anew after a failed write, because a database that takes no write takes no
+handshake's contact either.
 
 **Code:** [sign.go](../../internal/bastionmain/sign.go) (`Signs`, the table's one writer; the rules and their kinds),
 [watch.go](../../internal/bastionmain/watch.go) (`Watch`, what a replica collects),
 [watch_rules.go](../../internal/bastionmain/watch_rules.go) (the four rules), called by
 [recognize.go](../../internal/bastionmain/recognize.go), by the check, the catalogue's handlers and
-[stage.go](../../internal/auth/stage.go) (`Options.BastionToken`); [sign_gauge.go](../../internal/bastionmain/sign_gauge.go), [_rules.tpl](../../deploy/helm/quader/templates/_rules.tpl);
+[stage.go](../../internal/auth/stage.go) (`Options.BastionToken`); [bastion_signs_api.go](../../internal/api/v1/bastion_signs_api.go);
+[sign_gauge.go](../../internal/bastionmain/sign_gauge.go), [_rules.tpl](../../deploy/helm/quader/templates/_rules.tpl);
 [events_bastion_iface.go](../../internal/audit/events_bastion_iface.go), migration
 [00406_bastion_sign.sql](../../internal/meta/postgres/migrations/00406_bastion_sign.sql).
 
@@ -9743,7 +9755,8 @@ at the replicas, a token whose lookup had not run, the minutes a name or a switc
 `TestR_BAS_9350_AnOrdinaryUseOfTheTokenIsLookedUpAside`; `TestR_BAS_9350_AStageReportsABastionToken` (`internal/auth`),
 `TestR_BAS_9350_ABastionTokenOnAnOrdinaryRouteIsAnsweredBeforeItsLookup` and
 `TestR_BAS_9350_AMissOnAnOrdinaryRouteHoldsBackNoBastion` (`internal/app`),
-`TestR_BAS_9350_ACheckOfAValueNoBastionSendsIsReported` (`internal/api/v1`). Check 19 of the format contract's kit holds that a read route with
+`TestR_BAS_9350_ACheckOfAValueNoBastionSendsIsReported`, `TestR_BAS_9350_AnAdministratorAcknowledgesASign` and
+`TestR_BAS_9350_TheOpenSignsAreReadWithEndpointsRead` (`internal/api/v1`). Check 19 of the format contract's kit holds that a read route with
 a body is a `POST`. Integration, area `bastionreg`: `TestR_BAS_9350_ASignIsOneRowWithItsEvents`
 ([signs_test.go](../../test/integration/bastionreg/signs_test.go)). Each alert fires for its kind alone
 ([rules_test.yaml](../../deploy/helm/quader/tests/rules_test.yaml)).

@@ -43,8 +43,14 @@ UPDATE bastion_sign
  WHERE bastion_id = sqlc.arg(bastion_id)::text::uuid AND rule = sqlc.arg(rule)::text
 RETURNING first_at;
 
--- name: BastionSignAcknowledge :many
--- Close an open sign of the registration on an administrator's word. No row when it is closed already or there is none.
+-- name: BastionSignOpened :many
+-- When the open sign of a rule was seen first, which names its opening, locked. No row when it is closed or there is none.
+SELECT first_at FROM bastion_sign
+ WHERE bastion_id = sqlc.arg(bastion_id)::text::uuid AND rule = sqlc.arg(rule)::text AND closed_at IS NULL
+   FOR UPDATE;
+
+-- name: BastionSignAcknowledge :one
+-- Close the open sign of a rule on an administrator's word.
 UPDATE bastion_sign SET closed_at = now()
  WHERE bastion_id = sqlc.arg(bastion_id)::text::uuid AND rule = sqlc.arg(rule)::text AND closed_at IS NULL
 RETURNING count;
@@ -56,7 +62,7 @@ UPDATE bastion_sign s SET closed_at = now()
   FROM principal p
  WHERE p.id = s.bastion_id AND s.kind <> 'certain' AND s.closed_at IS NULL
    AND s.last_at < now() - make_interval(secs => sqlc.arg(quiet_secs)::float8)
-RETURNING s.bastion_id::text AS bastion_id, p.name, s.rule, s.count;
+RETURNING s.bastion_id::text AS bastion_id, p.name, s.rule, s.count, s.first_at;
 
 -- name: BastionSignList :many
 -- The open signs of one registration, or of every registration for an empty bastion_id: certain first, then likely, then through, the one

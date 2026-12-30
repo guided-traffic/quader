@@ -391,6 +391,14 @@ func (a *App) bastionWatch() *bastionmain.Watch {
 	return a.bastionWatcher
 }
 
+// bastionSigns are the signs of the registrations (R-BAS-9350), nil without a database.
+func (a *App) bastionSigns() v1.BastionSigns {
+	if db := a.database(); db != nil {
+		return bastionmain.NewSigns(db, a.auditRecorder())
+	}
+	return nil
+}
+
 // registerBastionSignGauge adds quader_bastion_sign_open to the gauges read from PostgreSQL on every replica with the main pool.
 func (a *App) registerBastionSignGauge() {
 	if db := a.database(); db != nil {

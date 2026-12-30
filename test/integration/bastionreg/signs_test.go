@@ -21,8 +21,8 @@ import (
 )
 
 // TestR_BAS_9350_ASignIsOneRowWithItsEvents: the row of a rule at a registration against PostgreSQL: two replicas that raise it at once
-// open it once and count both, an hour later it says that it goes on, an acknowledgement closes it, only a younger case opens it again, a
-// sign that is not certain closes after a quiet day, and the registration takes its signs with it.
+// open it once and count both, an hour later it says that it goes on, an acknowledgement closes the opening it names and no
+// later one, only a younger case opens it again, a sign that is not certain closes after a quiet day, and the registration takes its signs with it.
 func TestR_BAS_9350_ASignIsOneRowWithItsEvents(t *testing.T) {
 	e := newEnv(t)
 	r := e.newReplica("web-1", replicaOpts{})
@@ -107,6 +107,22 @@ func TestR_BAS_9350_ASignIsOneRowWithItsEvents(t *testing.T) {
 		t.Fatalf("the gauge says %q", got)
 	}
 
+	// The registration shows it, read alone and in the list.
+	alone, err := r.regs.Get(ctx, "edge")
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, err := r.regs.List(ctx)
+	if err != nil || len(all) != 1 {
+		t.Fatalf("the list = %d registrations, %v", len(all), err)
+	}
+	for how, got := range map[string][]bastionmain.Sign{"alone": alone.Signs, "in the list": all[0].Signs} {
+		if len(got) != 1 || got[0].Rule != bastionmain.SignForbiddenCall || got[0].Kind != bastionmain.SignCertain || got[0].Count != 5 ||
+			got[0].Seen.What != "path" || got[0].Replica != "edge-0" || got[0].Address != "198.51.100.20" || got[0].FirstAt.IsZero() {
+			t.Fatalf("the signs %s = %+v", how, got)
+		}
+	}
+
 	// The names that made a handshake, as the rule of the missing one asks for them.
 	if err := bastionmain.NewContacts(bastionmain.ContactOptions{DB: r.db}).Record(ctx, bastionmain.Recognition{
 		Bastion: "edge", BastionID: reg.ID, Replica: "edge-0", Interface: iface.InterfaceVersion,
@@ -125,13 +141,15 @@ func TestR_BAS_9350_ASignIsOneRowWithItsEvents(t *testing.T) {
 		t.Fatalf("bastion.sign.continued = %v", d)
 	}
 
-	// The acknowledgement, once; an older case after it changes nothing, a younger one opens the sign anew.
+	// The acknowledgement of the opening that was read, once; an older case after it changes nothing, a younger one opens the sign anew.
+	read := alone.Signs[0].FirstAt
 	for range 2 {
-		if err := signs.Acknowledge(ctx, admin, "edge", bastionmain.SignForbiddenCall); err != nil {
+		if err := signs.Acknowledge(ctx, admin, "edge", bastionmain.SignForbiddenCall, read); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if d := events("bastion.sign.closed", 1)[0].Details; d["reason"] != "acknowledged" || d["count"] != float64(10) {
+	if d := events("bastion.sign.closed", 1)[0].Details; d["reason"] != "acknowledged" || d["count"] != float64(10) ||
+		d["firstAt"] != read.UTC().Format(time.RFC3339Nano) {
 		t.Fatalf("bastion.sign.closed = %v", d)
 	}
 	if n := e.number(`SELECT count(*) FROM audit_event WHERE action = 'bastion.sign.closed' AND actor_name = 'alice'`); n != 1 {
@@ -140,6 +158,9 @@ func TestR_BAS_9350_ASignIsOneRowWithItsEvents(t *testing.T) {
 	if got := gauge(); got != "" {
 		t.Fatalf("the gauge says %q of a closed sign", got)
 	}
+	if got, err := r.regs.Get(ctx, "edge"); err != nil || len(got.Signs) != 0 {
+		t.Fatalf("a closed sign is shown: %+v, %v", got.Signs, err)
+	}
 	raise(cases(bastionmain.SignForbiddenCall, 1, time.Minute))
 	events("bastion.sign.opened", 1)
 	raise(cases(bastionmain.SignForbiddenCall, 2, 0))
@@ -147,8 +168,17 @@ func TestR_BAS_9350_ASignIsOneRowWithItsEvents(t *testing.T) {
 	if n := count(bastionmain.SignForbiddenCall); n != 2 {
 		t.Fatalf("the sign opened again with %d, want 2", n)
 	}
+	// The first opening's acknowledgement does not close the second, which nobody read.
+	err = signs.Acknowledge(ctx, admin, "edge", bastionmain.SignForbiddenCall, read)
+	if got, ok := errs.As(err); !ok || got.Kind != errs.Conflict || got.Code != errs.CodeSignReopened {
+		t.Errorf("acknowledging the opening before = %v, want 409 %s", err, errs.CodeSignReopened)
+	}
+	events("bastion.sign.closed", 1)
+	if n := count(bastionmain.SignForbiddenCall); n != 2 {
+		t.Errorf("the second opening has %d calls, want 2", n)
+	}
 	for name, rule := range map[string]bastionmain.SignRule{"edge": "other", "none": bastionmain.SignForbiddenCall} {
-		err := signs.Acknowledge(ctx, admin, name, rule)
+		err := signs.Acknowledge(ctx, admin, name, rule, read)
 		if got, ok := errs.As(err); !ok || got.Kind != errs.NotFound {
 			t.Errorf("acknowledging %s of %s = %v, want a 404", rule, name, err)
 		}

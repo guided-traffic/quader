@@ -8970,8 +8970,8 @@ maintenance mode (`putSystemMaintenance`), the log-level override (`putLogLevelO
 [Q-API-544](api-and-ui.md#q-api-544--the-log-level-override-is-written-with-settingswrite-and-never-by-a-ci-token)), the global
 offline switch (`putProxyOffline`, which stops every remote repository's upstream traffic,
 [Q-API-551](api-and-ui.md#q-api-551--the-offline-switch-answers-its-own-state-and-the-configurations-apart)), a malware
-rescan (`rescanMalware`), a blob's recheck (`recheckDamagedBlob`) and a storage finding's acknowledgement
-(`acknowledgeStorageFinding`). The banner, the time format and the storage, OCI and download-link settings
+rescan (`rescanMalware`), a blob's recheck (`recheckDamagedBlob`), and the acknowledgement of a storage finding
+(`acknowledgeStorageFinding`) and of a sign on a Bastion (`acknowledgeBastionSign`). The banner, the time format and the storage, OCI and download-link settings
 are configuration and stay admitted (Q-AUTHZ-445 administers the configuration, not the operation). A CI token's write of a group or a service account that holds a system role, directly or through a group,
 answers 403 `ci_token_restricted` ([auth_services.go](../../internal/api/v1/auth_services.go)).
 

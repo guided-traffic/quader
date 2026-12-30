@@ -91,6 +91,7 @@ func toBastion(b bastionmain.Registration) gen.Bastion {
 	out.Tokens, out.Contacts = &tokens, &contacts
 	out.BelowMinimum = belowMinimumOf(b, out.AsOf, true)
 	out.Catalogue = catalogueOutcome(b.Catalogue)
+	out.Signs = bastionSigns(b.Signs)
 	for i, st := range b.Status {
 		out.Status[i].Handovers = handoversOf(st)
 	}
@@ -297,6 +298,7 @@ type bastionPatchBody struct {
 	Running   json.RawMessage `json:"running"`
 	AsOf      json.RawMessage `json:"asOf"`
 	Catalogue json.RawMessage `json:"catalogue"`
+	Signs     json.RawMessage `json:"signs"`
 
 	EarlierReplicas json.RawMessage `json:"earlierReplicas"`
 	BelowMinimum    json.RawMessage `json:"belowMinimum"`

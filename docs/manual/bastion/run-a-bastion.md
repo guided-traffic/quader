@@ -122,7 +122,8 @@ thresholds come from the Bastion's gauges, not from chart values.
 ## When a Bastion does what no Bastion does
 
 The main installation keeps a **sign** when something works with a Bastion's token in a way no healthy Bastion does. The audit log shows it
-as **Sign on a Bastion opened**, and `QuaderBastionForbiddenBehaviour` fires.
+as **Sign on a Bastion opened**, and `QuaderBastionForbiddenBehaviour` fires. `GET /api/v1/bastions/{name}` lists the open signs in `signs`:
+what was seen, what was expected, when, how often, and the name and the address of the first call.
 
 | Sign | What was seen |
 |---|---|
@@ -132,7 +133,9 @@ as **Sign on a Bastion opened**, and `QuaderBastionForbiddenBehaviour` fires.
 | `switched_off` | Use that goes on for three minutes of what was switched off more than five minutes ago: the Bastion, its web interface, its documentation or its direct reads |
 
 Nothing is switched off by itself. If nobody was testing: disable the Bastion, give it a new token and invalidate the old one, rebuild its
-pods, and replace the credentials that were used through it.
+pods, and replace the credentials that were used through it. Then acknowledge the sign with
+`POST /api/v1/bastions/{name}/signs/{rule}/acknowledge` and the sign's `firstAt` as you read it, `{"firstAt": "…"}` (`endpoints:write`): the
+alert ends. If it happens again, it opens again. `409 sign_reopened` means that it did already: read the registration again.
 
 An administrator who tries the Bastion's token by hand causes `token_elsewhere` too.
 

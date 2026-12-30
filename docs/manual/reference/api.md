@@ -1038,7 +1038,7 @@ Package ownership: who may change a package name in a local repository whose `pa
 Registrations of Bastions on the main installation and their tokens: the principal of the kind `bastion`, its `bst` tokens and the last contact of each replica.
 
 <details>
-<summary>11 operations</summary>
+<summary>12 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -1050,6 +1050,7 @@ Registrations of Bastions on the main installation and their tokens: the princip
 | Delete a Bastion registration | `DELETE` `/api/v1/bastions/{name}` | `endpoints:write` |
 | Issue a Bastion token | `POST` `/api/v1/bastions/{name}/tokens` | `endpoints:write`; a recent sign-in |
 | Revoke a Bastion token | `DELETE` `/api/v1/bastions/{name}/tokens/{id}` | Signed in |
+| Acknowledge a sign on a Bastion | `POST` `/api/v1/bastions/{name}/signs/{rule}/acknowledge` | `endpoints:write` |
 | List the projects a Bastion allows | `GET` `/api/v1/bastions/{name}/projects` | `endpoints:read` |
 | Allow a project for a Bastion | `PUT` `/api/v1/bastions/{name}/projects/{projectKey}` | `endpoints:write`; a recent sign-in |
 | Take a project off a Bastion's list | `DELETE` `/api/v1/bastions/{name}/projects/{projectKey}` | `endpoints:write` |

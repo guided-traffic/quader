@@ -605,6 +605,8 @@ const (
 	// CodeBastionBaseURLUnknown: client-setup for a Bastion whose reported base URL is not an additional base
 	// URL of the installation (409).
 	CodeBastionBaseURLUnknown = iface.CodeBaseURLUnknown
+	// CodeSignReopened: the acknowledgement of a sign on a Bastion that was closed and opened again since it was read (409, R-BAS-9350).
+	CodeSignReopened = "sign_reopened"
 	// CodeBastionNotImplemented answers an operation of the Bastion work that is not built yet; it leaves with
 	// the last stub.
 	CodeBastionNotImplemented = iface.CodeNotImplemented
@@ -1799,6 +1801,7 @@ var registry = []CodeInfo{
 	{CodeBastionInterfaceMismatch, Invalid, "Bastion interface mismatch", "The request names another version of the Bastion interface than this installation speaks, or none; the member interfaceVersion is this installation's. Upgrade the Bastion or the installation so that they speak the same version."},
 	{CodeReadOnly, Forbidden, "Read-only", "The address serves downloads and accepts no uploads: a Bastion refuses every write, and the detail names no other address (R-BAS-095, R-BAS-099)."},
 	{CodeBastionBaseURLUnknown, Conflict, "Bastion base URL unknown", "No base URL the Bastion's deployments reported within the last 24 hours is an entry of server.additional_base_urls, or the address asked for is not one of them (R-BAS-135); add the Bastion's base URL there, and the snippets are rendered on it."},
+	{CodeSignReopened, Conflict, "Sign opened again", "The open sign on the Bastion has another opening than firstAt names: it was closed and opened again since it was read, or firstAt was not sent as it was read. Nothing was closed; read the registration again and send its firstAt unchanged."},
 	{CodeBastionNotImplemented, NotImplemented, "Bastion operation not implemented", "The operation is part of the Bastion work and is not built in this release yet."},
 	{CodeBastionDisabled, Unavailable, "Bastion disabled", "An administrator has disabled the Bastion's registration: the main installation answers none of its forwards, checks and catalogue reads until it is enabled again. It concerns the Bastion, not the caller, and the Bastion never passes it on (R-BAS-133)."},
 	{CodePrincipalNotAllowed, Unprocessable, "Principal not allowed", "A Bastion registration holds no grant, role, ownership or group membership: it owns Bastion tokens only. Nor can anonymous or authenticated be named in a policy, a role binding, a membership or an owner record: a visibility level opens content to everyone or to every internal user."},

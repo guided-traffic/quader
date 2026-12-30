@@ -12,7 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const bastionSignAcknowledge = `-- name: BastionSignAcknowledge :many
+const bastionSignAcknowledge = `-- name: BastionSignAcknowledge :one
 UPDATE bastion_sign SET closed_at = now()
  WHERE bastion_id = $1::text::uuid AND rule = $2::text AND closed_at IS NULL
 RETURNING count
@@ -23,25 +23,12 @@ type BastionSignAcknowledgeParams struct {
 	Rule      string
 }
 
-// Close an open sign of the registration on an administrator's word. No row when it is closed already or there is none.
-func (q *Queries) BastionSignAcknowledge(ctx context.Context, arg BastionSignAcknowledgeParams) ([]int64, error) {
-	rows, err := q.db.Query(ctx, bastionSignAcknowledge, arg.BastionID, arg.Rule)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []int64{}
-	for rows.Next() {
-		var count int64
-		if err := rows.Scan(&count); err != nil {
-			return nil, err
-		}
-		items = append(items, count)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+// Close the open sign of a rule on an administrator's word.
+func (q *Queries) BastionSignAcknowledge(ctx context.Context, arg BastionSignAcknowledgeParams) (int64, error) {
+	row := q.db.QueryRow(ctx, bastionSignAcknowledge, arg.BastionID, arg.Rule)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const bastionSignAdd = `-- name: BastionSignAdd :one
@@ -88,7 +75,7 @@ UPDATE bastion_sign s SET closed_at = now()
   FROM principal p
  WHERE p.id = s.bastion_id AND s.kind <> 'certain' AND s.closed_at IS NULL
    AND s.last_at < now() - make_interval(secs => $1::float8)
-RETURNING s.bastion_id::text AS bastion_id, p.name, s.rule, s.count
+RETURNING s.bastion_id::text AS bastion_id, p.name, s.rule, s.count, s.first_at
 `
 
 type BastionSignCloseQuietRow struct {
@@ -96,6 +83,7 @@ type BastionSignCloseQuietRow struct {
 	Name      string
 	Rule      string
 	Count     int64
+	FirstAt   pgtype.Timestamptz
 }
 
 // Close every open sign that is not certain and was last seen quiet_secs ago. Of two replicas that run it at once the second waits for the
@@ -114,6 +102,7 @@ func (q *Queries) BastionSignCloseQuiet(ctx context.Context, quietSecs float64) 
 			&i.Name,
 			&i.Rule,
 			&i.Count,
+			&i.FirstAt,
 		); err != nil {
 			return nil, err
 		}
@@ -282,6 +271,38 @@ func (q *Queries) BastionSignLock(ctx context.Context, arg BastionSignLockParams
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const bastionSignOpened = `-- name: BastionSignOpened :many
+SELECT first_at FROM bastion_sign
+ WHERE bastion_id = $1::text::uuid AND rule = $2::text AND closed_at IS NULL
+   FOR UPDATE
+`
+
+type BastionSignOpenedParams struct {
+	BastionID string
+	Rule      string
+}
+
+// When the open sign of a rule was seen first, which names its opening, locked. No row when it is closed or there is none.
+func (q *Queries) BastionSignOpened(ctx context.Context, arg BastionSignOpenedParams) ([]pgtype.Timestamptz, error) {
+	rows, err := q.db.Query(ctx, bastionSignOpened, arg.BastionID, arg.Rule)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.Timestamptz{}
+	for rows.Next() {
+		var first_at pgtype.Timestamptz
+		if err := rows.Scan(&first_at); err != nil {
+			return nil, err
+		}
+		items = append(items, first_at)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

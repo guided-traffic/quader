@@ -1528,6 +1528,14 @@
         <source>This Bastion does not distribute the repository.</source>
       </segment>
     </unit>
+    <unit id="problem.bastion.sign-reopened">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages-bastion.ts:15</note>
+      </notes>
+      <segment>
+        <source>This sign was closed and appeared again since you opened the page. Nothing was closed. Read what it shows now, then acknowledge it.</source>
+      </segment>
+    </unit>
     <unit id="problem.ci.discovery-unreachable">
       <notes>
         <note category="location">src/app/core/http/problem-messages-ci.ts:12</note>

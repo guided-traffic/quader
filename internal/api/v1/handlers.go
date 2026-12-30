@@ -338,6 +338,8 @@ type Options struct {
 	// Bastions is the registration service behind /api/v1/bastions (R-BAS-004); nil answers its operations
 	// with 503.
 	Bastions *bastionmain.Registrations
+	// BastionSigns acknowledges the signs on them (R-BAS-9350); nil answers 503.
+	BastionSigns BastionSigns
 	// >>> package 2
 	// Bastion holds the services of the operations of the Bastion interface (bastion_services.go); a
 	// member that is nil answers them with 503.

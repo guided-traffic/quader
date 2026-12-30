@@ -10463,3 +10463,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `bastionreg` | the gauge and the names that made a handshake, in the test of the row | milliseconds | none | none measurable |
 
 With 25 formats nothing grows.
+
+## 590. What reading and acknowledging a sign adds (SRF-BASTIONSIGNS-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | two tests: the operation's answers, the registration's member for its two readers | 0.02 s together | none | none measurable |
+| Integration, `bastionreg` | the registration's read and list and a later opening's acknowledgement, in the test of the row | milliseconds | none | none measurable |
+
+With 25 formats nothing grows.

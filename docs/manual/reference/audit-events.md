@@ -297,7 +297,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `bastion.contact` | after the request | `clientAddress`, `interfaceVersion`, `release`, `replica`, `responseBaseUrl` |
 | `bastion.deployments.changed` | with the change | `after`, `before`, `replica`, `responseBaseUrl` |
 | `bastion.downloads.dropped` | after the request | `count`, `expired`, `invalid`, `replica`, `reported`, `since` |
-| `bastion.sign.closed` | with the change | `count`, `reason`, `rule` |
+| `bastion.sign.closed` | with the change | `count`, `firstAt`, `reason`, `rule` |
 | `bastion.sign.continued` | with the change | `count`, `lastAt`, `rule` |
 | `bastion.sign.opened` | with the change | `address`, `expected`, `firstAt`, `kind`, `replica`, `rule`, `seen` |
 | `limits.usage.set_aside` | after the request | `bucketStart`, `count`, `counts`, `day`, `error`, `figure`, `mode`, `place`, `repository`, `subject`, `subjectKind`, `table` |

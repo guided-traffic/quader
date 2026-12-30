@@ -787,6 +787,7 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `PATCH /api/v1/bastions/{name}` | `updateBastion` | authenticated; `limits:write` for the member `limits`, `endpoints:write` for every other member, decided in the handler (a patch of both needs both) · `If-Match`; a change of `limits.mode` needs a recent sign-in |
 | `POST /api/v1/bastions/{name}/tokens` | `createBastionToken` | `endpoints:write` · recent sign-in · idempotent · the secret once |
 | `DELETE /api/v1/bastions/{name}/tokens/{id}` | `revokeBastionToken` | authenticated; `endpoints:write` or `tokens:revoke`, decided in the handler |
+| `POST /api/v1/bastions/{name}/signs/{rule}/acknowledge` | `acknowledgeBastionSign` | `endpoints:write`; the `firstAt` that was read; `409 sign_reopened` for a later opening |
 | `GET /api/v1/bastions/{name}/projects` | `listBastionProjects` | `endpoints:read` |
 | `PUT /api/v1/bastions/{name}/projects/{projectKey}` | `allowBastionProject` | `endpoints:write` · recent sign-in |
 | `DELETE /api/v1/bastions/{name}/projects/{projectKey}` | `removeBastionProject` | `endpoints:write` |

@@ -171,6 +171,7 @@ var rightsNotWidening = map[string]string{
 	"createBastion":                                "a new Bastion allows no project and has no token",
 	"deleteBastion":                                "takes the Bastion",
 	"removeBastionProject":                         "takes a project from the Bastion",
+	"acknowledgeBastionSign":                       "closes a sign and its alert, widens nothing; the event names who did it (R-BAS-9350)",
 	"putLogLevelOverride":                          "ends by itself, and is needed during a fault",
 	"deleteLogLevelOverride":                       "ends an override",
 	"createSupportBundle":                          "collects what the administrator reads anyway, redacted",

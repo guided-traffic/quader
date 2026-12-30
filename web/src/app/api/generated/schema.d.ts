@@ -9168,6 +9168,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bastions/{name}/signs/{rule}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Acknowledge a sign on a Bastion
+         * @description Closes the open sign of the rule on the registration (R-BAS-9350): an administrator has seen it, and its alert ends. A case
+         *     after the acknowledgement opens the sign again. It disables, revokes and repairs nothing. The body names the opening that was
+         *     read by its `firstAt`: a sign that was closed and opened again since answers `409 sign_reopened` and stays open. Idempotent: a
+         *     sign that is closed already, or was never open, answers `204` and records nothing; otherwise records `bastion.sign.closed` with
+         *     the reason `acknowledged`. `404` for a registration or a rule that does not exist.
+         */
+        post: operations["acknowledgeBastionSign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/bastions/{name}/projects": {
         parameters: {
             query?: never;
@@ -24664,7 +24688,8 @@ export interface components {
          *           "edgeLimit": "rps=200; connections=1000",
          *           "catalogueKept": null
          *         }
-         *       ]
+         *       ],
+         *       "signs": []
          *     }
          */
         Bastion: {
@@ -24736,6 +24761,126 @@ export interface components {
              *     replica's first contact or goodbye, nor of a deployment without a running replica.
              */
             belowMinimum: components["schemas"]["BastionBelowMinimum"][];
+            /**
+             * @description The open signs (R-BAS-9350): what the main installation saw something do with the Bastion's token that no healthy Bastion
+             *     does, or that is unusual for one. The kind `certain` first, then `likely`, then `through`, within a kind the one seen last
+             *     first; empty for none. A sign does not raise the ETag, as a contact does not.
+             */
+            signs?: components["schemas"]["BastionSign"][];
+        };
+        /**
+         * @description What a sign stands for (R-BAS-9350). `forbidden_call`: a call no Bastion makes. `token_elsewhere`: the Bastion's token as an
+         *     ordinary credential on a route of the main installation. `no_handshake`: work under a replica name that made no handshake, or
+         *     under very many such names. `switched_off`: lasting use of what was switched off.
+         * @enum {string}
+         */
+        BastionSignRule: "forbidden_call" | "token_elsewhere" | "no_handshake" | "switched_off";
+        /**
+         * @description An open sign on a Bastion's registration (R-BAS-9350), one per rule. It names no path, package or repository and no credential.
+         *     An administrator closes it with `POST /api/v1/bastions/{name}/signs/{rule}/acknowledge`; one of the kinds `likely` and `through`
+         *     also closes 24 hours after it was last seen.
+         * @example {
+         *       "rule": "forbidden_call",
+         *       "kind": "certain",
+         *       "firstAt": "2026-11-02T10:06:12Z",
+         *       "lastAt": "2026-11-02T10:09:40Z",
+         *       "count": 3,
+         *       "seen": {
+         *         "what": "method",
+         *         "family": "api",
+         *         "method": "DELETE"
+         *       },
+         *       "expected": {},
+         *       "replica": "quader-bastion-7d9c-x2k4q",
+         *       "address": "198.51.100.20"
+         *     }
+         */
+        BastionSign: {
+            rule: components["schemas"]["BastionSignRule"];
+            /**
+             * @description `certain`: no healthy Bastion causes it, whatever its clients send. `likely`: unusual for a Bastion, with a possibly harmless
+             *     cause. `through`: an attack passes through the Bastion; its clients can cause it.
+             * @enum {string}
+             */
+            kind: "certain" | "likely" | "through";
+            /**
+             * Format: date-time
+             * @description When it was seen first since it opened. An acknowledgement repeats it.
+             */
+            firstAt: string;
+            /**
+             * Format: date-time
+             * @description When it was seen last. A replica writes a sign that goes on at most once a minute.
+             */
+            lastAt: string;
+            /**
+             * Format: int64
+             * @description How many calls made it since it opened.
+             */
+            count: number;
+            seen: components["schemas"]["BastionSignSeen"];
+            expected: components["schemas"]["BastionSignExpected"];
+            /** @description The replica name the first call gave itself, `unknown` for none, empty where the rule knows none. The caller chooses it; show it as text. */
+            replica: string;
+            /**
+             * @description The address the first call came from; of `token_elsewhere` inside a forward from a listed network the one the forwarding Bastion
+             *     names. Null when it is not known.
+             */
+            address: string | null;
+        };
+        BastionSignAcknowledgement: {
+            /**
+             * Format: date-time
+             * @description The `firstAt` of the sign, unchanged as the registration's `signs` gave it; it names the opening that was read.
+             */
+            firstAt: string;
+        };
+        /** @description What the first call of the sign showed; each rule sets its own members alone. */
+        BastionSignSeen: {
+            /**
+             * @description Of `forbidden_call`, what of the call no Bastion sends.
+             * @enum {string}
+             */
+            what?: "path" | "method" | "credential" | "interfaceRoute" | "interfaceMethod" | "checkCredential";
+            /**
+             * @description Of `forbidden_call`, the family of the path.
+             * @enum {string}
+             */
+            family?: "api" | "files" | "registry" | "link" | "interface" | "other";
+            /**
+             * @description Of `forbidden_call` and `token_elsewhere`, the method.
+             * @enum {string}
+             */
+            method?: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE" | "CONNECT" | "OPTIONS" | "TRACE" | "OTHER";
+            /** @description Of `token_elsewhere`, the pattern of the route the token was used on. */
+            route?: string;
+            /**
+             * @description Of `switched_off`, what was used: the Bastion itself, its web interface, its documentation or its direct reads.
+             * @enum {string}
+             */
+            switch?: "disabled" | "gui" | "docs" | "handover";
+            /**
+             * Format: int64
+             * @description Of `no_handshake` and `switched_off`, the calls that made the sign.
+             */
+            calls?: number;
+            /**
+             * Format: int64
+             * @description Of `no_handshake`, how many replica names without a handshake called within an hour.
+             */
+            names?: number;
+        };
+        /** @description What a healthy Bastion does instead; empty where the rule needs no figure. */
+        BastionSignExpected: {
+            /** @description Of `no_handshake`, how often a replica makes its handshake. */
+            handshakeWithinSeconds?: number;
+            /**
+             * Format: date-time
+             * @description Of `switched_off`, since when it is off, as the replica that saw the call knows it.
+             */
+            since?: string;
+            /** @description Of `switched_off`, how long a Bastion may go on using it. */
+            withinSeconds?: number;
         };
         /**
          * @description What a stored replica is now, as the main installation decides it from what it heard (Q-BAS-78240). `running`: heard within 5
@@ -52229,6 +52374,48 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             501: components["responses"]["NotImplemented"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    acknowledgeBastionSign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                /** @description The rule of the sign, as the registration's `signs` name it. */
+                rule: components["schemas"]["BastionSignRule"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "firstAt": "2026-11-02T10:06:12.482913Z"
+                 *     }
+                 */
+                "application/json": components["schemas"]["BastionSignAcknowledgement"];
+            };
+        };
+        responses: {
+            /** @description The sign is closed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
         };
     };

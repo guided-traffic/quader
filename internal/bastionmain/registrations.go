@@ -76,6 +76,9 @@ type Registration struct {
 	// Catalogue is the builder's last outcome for the registration's public catalogue (R-BAS-104), nil while the builder holds no
 	// state for it.
 	Catalogue *CatalogueOutcome
+	// Signs are the open signs (R-BAS-9350): the certain ones first, then the likely ones, then those of an attack that passes through, the
+	// one seen last first within a kind.
+	Signs []Sign
 }
 
 // CatalogueOutcome is what the builder of the public catalogue last did for a registration, read from the state it keeps
@@ -351,6 +354,13 @@ func load(ctx context.Context, qs *q.Queries, name string) (Registration, error)
 	for _, st := range states {
 		out.Status = append(out.Status, stateOf(st.Replica, st.ReportedAt.Time, st.Status))
 	}
+	signs, err := qs.BastionSignList(ctx, g.ID)
+	if err != nil {
+		return Registration{}, err
+	}
+	for _, sg := range signs {
+		out.Signs = append(out.Signs, signOf(sg))
+	}
 	return out, nil
 }
 
@@ -481,6 +491,10 @@ func (r *Registrations) List(ctx context.Context) ([]Registration, error) {
 		if err != nil {
 			return err
 		}
+		signs, err := qs.BastionSignList(ctx, "")
+		if err != nil {
+			return err
+		}
 		out = make([]Registration, 0, len(rows))
 		byID := map[string]int{}
 		for _, g := range rows {
@@ -508,6 +522,11 @@ func (r *Registrations) List(ctx context.Context) ([]Registration, error) {
 		for _, st := range states {
 			if i, ok := byID[st.BastionID]; ok {
 				out[i].Status = append(out[i].Status, stateOf(st.Replica, st.ReportedAt.Time, st.Status))
+			}
+		}
+		for _, sg := range signs {
+			if i, ok := byID[sg.BastionID]; ok {
+				out[i].Signs = append(out[i].Signs, signOf(sg))
 			}
 		}
 		for _, t := range toks {

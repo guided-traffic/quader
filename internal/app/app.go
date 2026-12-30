@@ -871,8 +871,9 @@ func (a *App) apiOptions(doc *v1.Document, bastion v1.BastionServices, legal *le
 		// The imprint and the privacy notice of ui.legal, rendered once above (R-UI-225).
 		Legal: legal,
 		// The operations of the Bastion work answer 501 until their packages are built (wire_bastion.go).
-		Bastions: a.bastionRegistrations(),
-		Bastion:  bastion,
+		Bastions:     a.bastionRegistrations(),
+		BastionSigns: a.bastionSigns(),
+		Bastion:      bastion,
 		// The vulnerability scanning's operations (wire_vuln_api.go).
 		Vuln: part[vulnAPIArea](a.parts).services,
 		// The backup runs, the summary and the backup block of the system information (wire_backup_gauges.go).

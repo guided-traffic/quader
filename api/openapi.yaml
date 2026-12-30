@@ -23898,6 +23898,66 @@ paths:
           $ref: "#/components/responses/NotImplemented"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /api/v1/bastions/{name}/signs/{rule}/acknowledge:
+    post:
+      operationId: acknowledgeBastionSign
+      tags: [bastions]
+      summary: Acknowledge a sign on a Bastion
+      description: |
+        Closes the open sign of the rule on the registration (R-BAS-9350): an administrator has seen it, and its alert ends. A case
+        after the acknowledgement opens the sign again. It disables, revokes and repairs nothing. The body names the opening that was
+        read by its `firstAt`: a sign that was closed and opened again since answers `409 sign_reopened` and stays open. Idempotent: a
+        sign that is closed already, or was never open, answers `204` and records nothing; otherwise records `bastion.sign.closed` with
+        the reason `acknowledged`. `404` for a registration or a rule that does not exist.
+      x-quader-permission:
+        permission: endpoints:write
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^[a-z][a-z0-9-]{0,19}$"
+            x-quader-reserved-names: [presets]
+        - name: rule
+          in: path
+          required: true
+          description: The rule of the sign, as the registration's `signs` name it.
+          schema:
+            $ref: "#/components/schemas/BastionSignRule"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BastionSignAcknowledgement"
+            example:
+              firstAt: "2026-11-02T10:06:12.482913Z"
+      responses:
+        "204":
+          description: The sign is closed.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /api/v1/bastions/{name}/projects:
     get:
       operationId: listBastionProjects
@@ -51406,6 +51466,14 @@ components:
             replica's first contact or goodbye, nor of a deployment without a running replica.
           items:
             $ref: "#/components/schemas/BastionBelowMinimum"
+        signs:
+          type: array
+          description: |
+            The open signs (R-BAS-9350): what the main installation saw something do with the Bastion's token that no healthy Bastion
+            does, or that is unusual for one. The kind `certain` first, then `likely`, then `through`, within a kind the one seen last
+            first; empty for none. A sign does not raise the ETag, as a contact does not.
+          items:
+            $ref: "#/components/schemas/BastionSign"
       example:
         id: 0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a40
         name: partners
@@ -51452,6 +51520,124 @@ components:
             baseUrl: https://packages.example.com
             edgeLimit: rps=200; connections=1000
             catalogueKept: null
+        signs: []
+    BastionSignRule:
+      type: string
+      enum: [forbidden_call, token_elsewhere, no_handshake, switched_off]
+      description: |
+        What a sign stands for (R-BAS-9350). `forbidden_call`: a call no Bastion makes. `token_elsewhere`: the Bastion's token as an
+        ordinary credential on a route of the main installation. `no_handshake`: work under a replica name that made no handshake, or
+        under very many such names. `switched_off`: lasting use of what was switched off.
+    BastionSign:
+      type: object
+      description: |
+        An open sign on a Bastion's registration (R-BAS-9350), one per rule. It names no path, package or repository and no credential.
+        An administrator closes it with `POST /api/v1/bastions/{name}/signs/{rule}/acknowledge`; one of the kinds `likely` and `through`
+        also closes 24 hours after it was last seen.
+      required: [rule, kind, firstAt, lastAt, count, seen, expected, replica, address]
+      properties:
+        rule:
+          $ref: "#/components/schemas/BastionSignRule"
+        kind:
+          type: string
+          enum: [certain, likely, through]
+          description: |
+            `certain`: no healthy Bastion causes it, whatever its clients send. `likely`: unusual for a Bastion, with a possibly harmless
+            cause. `through`: an attack passes through the Bastion; its clients can cause it.
+        firstAt:
+          type: string
+          format: date-time
+          description: When it was seen first since it opened. An acknowledgement repeats it.
+        lastAt:
+          type: string
+          format: date-time
+          description: When it was seen last. A replica writes a sign that goes on at most once a minute.
+        count:
+          type: integer
+          format: int64
+          minimum: 1
+          description: How many calls made it since it opened.
+        seen:
+          $ref: "#/components/schemas/BastionSignSeen"
+        expected:
+          $ref: "#/components/schemas/BastionSignExpected"
+        replica:
+          type: string
+          maxLength: 253
+          description: The replica name the first call gave itself, `unknown` for none, empty where the rule knows none. The caller chooses it; show it as text.
+        address:
+          description: |
+            The address the first call came from; of `token_elsewhere` inside a forward from a listed network the one the forwarding Bastion
+            names. Null when it is not known.
+          type: [string, "null"]
+      example:
+        rule: forbidden_call
+        kind: certain
+        firstAt: "2026-11-02T10:06:12Z"
+        lastAt: "2026-11-02T10:09:40Z"
+        count: 3
+        seen: {what: method, family: api, method: DELETE}
+        expected: {}
+        replica: quader-bastion-7d9c-x2k4q
+        address: 198.51.100.20
+    BastionSignAcknowledgement:
+      type: object
+      additionalProperties: false
+      required: [firstAt]
+      properties:
+        firstAt:
+          type: string
+          format: date-time
+          description: The `firstAt` of the sign, unchanged as the registration's `signs` gave it; it names the opening that was read.
+    BastionSignSeen:
+      type: object
+      description: What the first call of the sign showed; each rule sets its own members alone.
+      properties:
+        what:
+          type: string
+          enum: [path, method, credential, interfaceRoute, interfaceMethod, checkCredential]
+          description: Of `forbidden_call`, what of the call no Bastion sends.
+        family:
+          type: string
+          enum: [api, files, registry, link, interface, other]
+          description: Of `forbidden_call`, the family of the path.
+        method:
+          type: string
+          enum: [GET, HEAD, POST, PUT, PATCH, DELETE, CONNECT, OPTIONS, TRACE, OTHER]
+          description: Of `forbidden_call` and `token_elsewhere`, the method.
+        route:
+          type: string
+          description: Of `token_elsewhere`, the pattern of the route the token was used on.
+        switch:
+          type: string
+          enum: [disabled, gui, docs, handover]
+          description: "Of `switched_off`, what was used: the Bastion itself, its web interface, its documentation or its direct reads."
+        calls:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Of `no_handshake` and `switched_off`, the calls that made the sign.
+        names:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Of `no_handshake`, how many replica names without a handshake called within an hour.
+    BastionSignExpected:
+      type: object
+      description: What a healthy Bastion does instead; empty where the rule needs no figure.
+      properties:
+        handshakeWithinSeconds:
+          type: integer
+          minimum: 1
+          description: Of `no_handshake`, how often a replica makes its handshake.
+        since:
+          type: string
+          format: date-time
+          description: Of `switched_off`, since when it is off, as the replica that saw the call knows it.
+        withinSeconds:
+          type: integer
+          minimum: 1
+          description: Of `switched_off`, how long a Bastion may go on using it.
     BastionReplicaPresence:
       type: string
       enum: [running, silent, earlier]

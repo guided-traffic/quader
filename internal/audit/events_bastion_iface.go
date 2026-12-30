@@ -60,7 +60,7 @@ func init() {
 	})
 	Register(EventType{
 		Name: EventBastionSignClosed, Category: CategorySystem, Mode: Transactional,
-		Schema: `{"type":"object","required":["rule","count","reason"],"properties":{"rule":{"type":"string"},` +
+		Schema: `{"type":"object","required":["rule","firstAt","count","reason"],"properties":{"rule":{"type":"string"},"firstAt":{"type":"string"},` +
 			`"count":{"type":"integer","minimum":1},"reason":{"enum":["acknowledged","quiet"]}}}`,
 	})
 }

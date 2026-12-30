@@ -510,7 +510,8 @@ where the code is, for all three kinds.
 
 A Bastion registration is a principal of the kind `bastion` plus a row of the table `bastion`; its tokens are `api_token` rows of the type
 `bst`. The API is `listBastions`, `createBastion`, `getBastion`, `updateBastion`, `deleteBastion`, `createBastionToken` and
-`revokeBastionToken` in [bastion_registrations_api.go](../../internal/api/v1/bastion_registrations_api.go); the rules are
+`revokeBastionToken` in [bastion_registrations_api.go](../../internal/api/v1/bastion_registrations_api.go), and `acknowledgeBastionSign` in
+[bastion_signs_api.go](../../internal/api/v1/bastion_signs_api.go); the rules are
 `bastionmain.Registrations`, which the handlers and `quader admin bastion` call. What differs from a service account:
 
 - **The token API does not see a `bst` token** (`IdentityListTokens` and `IdentityTokenRow` exclude it): it is issued, listed and
