@@ -60,7 +60,7 @@ func TestR_BAS_027_AFailedHandshakeBeginsUnreachableForEveryCause(t *testing.T) 
 		heal  func(r *rig)
 	}{
 		{"connect error", func(r *rig) { r.faulty.SetDown(true) }, func(r *rig) { r.faulty.SetDown(false) }},
-		{"timeout", func(r *rig) { r.main.SetDelay(time.Second) }, func(r *rig) { r.main.SetDelay(0) }},
+		{"timeout", func(r *rig) { r.faulty.SetSilent(true) }, func(r *rig) { r.faulty.SetSilent(false) }},
 		{"5xx", func(r *rig) { r.main.Force("handshake", http.StatusServiceUnavailable) }, func(r *rig) { r.main.Force("handshake", 0) }},
 		{"token refused", func(r *rig) { r.main.Revoke(r.token) }, func(r *rig) { r.newToken() }},
 		{"interface mismatch", func(r *rig) { r.main.SetVersion(iface.InterfaceVersion + 1) }, func(r *rig) { r.main.SetVersion(iface.InterfaceVersion) }},
@@ -68,7 +68,7 @@ func TestR_BAS_027_AFailedHandshakeBeginsUnreachableForEveryCause(t *testing.T) 
 	}
 	for _, tc := range causes {
 		t.Run(tc.name, func(t *testing.T) {
-			r := newRig(t, rigOpts{timeout: 200 * time.Millisecond})
+			r := newRig(t, rigOpts{})
 			r.connect()
 			tc.cause(r)
 			r.clock.Advance(time.Second)
@@ -80,6 +80,9 @@ func TestR_BAS_027_AFailedHandshakeBeginsUnreachableForEveryCause(t *testing.T) 
 			}
 			if r.gauge("reachable") != 0 || r.gauge("since") != float64(r.clock.Now().Unix()) {
 				t.Errorf("metrics: reachable %v since %v", r.gauge("reachable"), r.gauge("since"))
+			}
+			if n := maintest.Value(r.m.MainRequests.WithLabelValues("handshake", "timeout")); (n == 1) != (tc.name == "timeout") {
+				t.Errorf("%v handshakes ended with a timeout", n)
 			}
 			tc.heal(r)
 			r.tickAfter(2 * time.Second)

@@ -867,13 +867,19 @@ func GenerateTokenWithPrefix(t testing.TB, prefix string) string {
 type Faulty struct {
 	Next http.RoundTripper
 	down atomic.Bool
-	fail atomic.Int64
+	// silent makes every request end as one that got no answer in time.
+	silent atomic.Bool
+	fail   atomic.Int64
 	// after counts the requests that still pass before the link is cut, plus one; zero means no cut is planned.
 	after atomic.Int64
 }
 
 // SetDown cuts or restores the link.
 func (f *Faulty) SetDown(down bool) { f.down.Store(down) }
+
+// SetSilent makes every request end at once with the error of a timeout, or restores the link: a main installation that does not
+// answer, without a wait and without a short timeout of the client, which would also bound the requests that are to succeed.
+func (f *Faulty) SetSilent(silent bool) { f.silent.Store(silent) }
 
 // FailNext makes the next n requests fail.
 func (f *Faulty) FailNext(n int) { f.fail.Store(int64(n)) }
@@ -887,11 +893,18 @@ func (f *Faulty) RoundTrip(r *http.Request) (*http.Response, error) {
 	if f.cutNow() {
 		f.down.Store(true)
 	}
-	if f.down.Load() || f.take() {
+	var err error
+	switch {
+	case f.down.Load() || f.take():
+		err = &net.OpError{Op: "dial", Net: "tcp", Err: fmt.Errorf("maintest: link cut")}
+	case f.silent.Load():
+		err = &net.OpError{Op: "read", Net: "tcp", Err: os.ErrDeadlineExceeded}
+	}
+	if err != nil {
 		if r.Body != nil {
 			_ = r.Body.Close()
 		}
-		return nil, &net.OpError{Op: "dial", Net: "tcp", Err: fmt.Errorf("maintest: link cut")}
+		return nil, err
 	}
 	return f.Next.RoundTrip(r)
 }
