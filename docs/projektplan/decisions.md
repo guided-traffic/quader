@@ -29,7 +29,7 @@ werden. Wenn eine Bastion API Calls gegen Quader nutzt, die nicht dem vorgesehen
 bemerkt werden, das muss zu Audit Events und zu Alarmen führen."
 
 It becomes five packages and a measurement ([open.md](open.md#1--next-in-this-order)); the first, SRF-BASTIONFORWARD-1, landed
-with chain 73, and SRF-BASTIONSIGNS-1 follows it. What is built:
+with chain 73, and SRF-BASTIONSIGNS-1 with chain 75. What is built:
 
 - **What it judges by:** what the main installation sees itself, not what a Bastion reports of itself.
 - **Three kinds of signs, each with an audit event and an alarm:** certain ones, a call that no Bastion makes for example, which
