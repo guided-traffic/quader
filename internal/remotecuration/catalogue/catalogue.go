@@ -930,14 +930,14 @@ func (e *Engine) fail(t Target, call string, err error, st Settings, ctx context
 		return budgetError(after, "The upstream of "+t.Repo+" rate limits Quader; the catalogue does not retry within the call.")
 	}
 	if ee, ok := errs.As(err); ok {
+		if tooLarge := tooLargeAnswer(ee, err); tooLarge != nil {
+			e.o.Metrics.count(t.Repo, call, OutcomeTooLarge)
+			return tooLarge
+		}
 		switch ee.Code {
 		case errs.CodeCatalogueBudgetExhausted:
 			e.o.Metrics.count(t.Repo, call, OutcomeBudget)
 			return ee
-		case errs.CodeCatalogueAnswerTooLarge, errs.CodeUpstreamItemTooLarge:
-			e.o.Metrics.count(t.Repo, call, OutcomeTooLarge)
-			return errs.E(errs.UpstreamFailed, errs.CodeCatalogueAnswerTooLarge,
-				fmt.Sprintf("An answer of the upstream is larger than proxy.catalogue.max_document_bytes (%d bytes); Quader does not read it for browsing.", st.MaxDocumentBytes))
 		case errs.CodeCatalogueNotOffered:
 			e.o.Metrics.count(t.Repo, call, OutcomeNotOffered)
 			return ee
@@ -952,6 +952,19 @@ func (e *Engine) fail(t Target, call string, err error, st Settings, ctx context
 	e.o.Metrics.count(t.Repo, call, OutcomeUpstreamError)
 	e.o.Log.Warn("a call of the upstream catalogue failed", "repository", t.Repo, "call", call, "error", err)
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream's answer could not be read for the catalogue: "+cut(observability.Scrub(err.Error())))
+}
+
+// tooLargeAnswer is the catalogue's refusal of an answer past a bound, nil for any other error. It names the bound that was crossed in the
+// words of whoever applied it (R-CUR-008, Q-CUR-27540): the catalogue's setting where the lent upstream applied that one, else a format's
+// own bound, which that setting does not raise. The mark stays with the cause.
+func tooLargeAnswer(ee *errs.Error, err error) error {
+	if ee.Code == errs.CodeCatalogueAnswerTooLarge {
+		return ee
+	}
+	if _, over := errs.BoundOf(err); !over && ee.Code != errs.CodeUpstreamItemTooLarge {
+		return nil
+	}
+	return errs.E(errs.UpstreamFailed, errs.CodeCatalogueAnswerTooLarge, ee.Detail, errs.WithCause(err))
 }
 
 // turnOff turns a capability off for the cache period: the next calls answer catalogue_not_offered with the reason, and the caps name

@@ -295,12 +295,28 @@ func TestR_CUR_008_TheCatalogueEngine(t *testing.T) {
 			t.Fatalf("bob's request: %v", err)
 		}
 	})
-	t.Run("R-CUR-008 an answer above the bound answers 502 catalogue_answer_too_large", func(t *testing.T) {
-		l := &fakeLender{err: errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, "65 MiB")}
-		e := newEngine(t, &fakeCatalogue{}, l, defaults(), func() time.Time { return t0 })
-		_, err := e.Package(ctx, tgt, "big", discover.VersionsRequest{})
-		if code(err) != errs.CodeCatalogueAnswerTooLarge || !strings.Contains(err.Error(), "max_document_bytes") {
-			t.Fatalf("%v", err)
+	t.Run("R-CUR-008 an answer above a bound answers 502 catalogue_answer_too_large with the bound that was crossed", func(t *testing.T) {
+		const formats, setting = "The upstream item is larger than the limit of it/main: 4194304 bytes.", "A document of the upstream is larger than proxy.catalogue.max_document_bytes (67108864 bytes)."
+		ownBound := errs.WithBound(errs.BoundUpstreamDocumentBytes, 4<<20, 4<<20+1)
+		for name, c := range map[string]struct {
+			err    error
+			detail string
+			bound  int64
+		}{
+			"the format's own bound":             {errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, formats, ownBound), formats, 4 << 20},
+			"a bound under another code":         {errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, formats, errs.WithCause(errs.E(errs.TooLarge, errs.CodeTooLarge, "x", ownBound))), formats, 4 << 20},
+			"a refusal without a bound's mark":   {errs.E(errs.UpstreamFailed, errs.CodeUpstreamItemTooLarge, formats), formats, 0},
+			"the catalogue's own bound, as said": {errs.E(errs.UpstreamFailed, errs.CodeCatalogueAnswerTooLarge, setting), setting, 0},
+		} {
+			e := newEngine(t, &fakeCatalogue{}, &fakeLender{err: c.err}, defaults(), func() time.Time { return t0 })
+			_, err := e.Package(ctx, tgt, "big", discover.VersionsRequest{})
+			ee, _ := errs.As(err)
+			if code(err) != errs.CodeCatalogueAnswerTooLarge || ee.Kind != errs.UpstreamFailed || ee.Detail != c.detail {
+				t.Errorf("%s: %v, want %s with %q", name, err, errs.CodeCatalogueAnswerTooLarge, c.detail)
+			}
+			if b, ok := errs.BoundOf(err); ok != (c.bound > 0) || b.Limit != c.bound {
+				t.Errorf("%s: the answer carries the bound %+v, want a limit of %d", name, b, c.bound)
+			}
 		}
 	})
 	t.Run("R-CUR-008 a host the upstream refuses stays refused as foreign_host_denied", func(t *testing.T) {

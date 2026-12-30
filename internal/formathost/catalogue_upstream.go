@@ -185,7 +185,7 @@ func (c *catalogueUpstream) Get(ctx context.Context, target *url.URL, accept str
 		return nil, err
 	}
 	res, err := c.pu.Get(ctx, target, accept, c.bound(max))
-	return res, catalogueError(c.pu.repo, err)
+	return res, c.refusal(err)
 }
 
 // Head implements [discover.Header].
@@ -284,7 +284,7 @@ func (c *catalogueUpstream) held(ctx context.Context, path, variant string) (mem
 	case !d.found:
 		return memoDocument{}, nil
 	case int64(len(d.body)) > c.max:
-		return memoDocument{}, tooLargeForCatalogue(c.max)
+		return memoDocument{}, tooLargeForCatalogue(c.max, int64(len(d.body)), nil)
 	}
 	current := d.doc.Current() && !d.outdated
 	return memoDocument{doc: d.body, found: true, current: current, past: !current && d.doc.GoneAt.IsZero(), validators: d.validators}, nil
@@ -362,7 +362,7 @@ func (c *catalogueUpstream) ask(ctx context.Context, path, variant string, v dis
 		Exchange:   exchangerOf(caps, &c.pu.repo, c.pu.settings),
 	}, c.Document)
 	if err != nil {
-		return discover.KeepAnswer{}, catalogueError(c.pu.repo, err)
+		return discover.KeepAnswer{}, c.refusal(err)
 	}
 	switch res.Status {
 	case http.StatusOK:
@@ -440,7 +440,20 @@ func paceSentence(repo repository.Repository) string {
 	return "The requests of " + repo.Name.String() + " to its upstream in the last minute leave no turn for the catalogue: they reached limits.maxUpstreamRequestsPerMinute" + limit + "."
 }
 
-func tooLargeForCatalogue(bound int64) error {
+// refusal is catalogueError of a request of the call. An answer past the catalogue's own bound names its setting; one past a smaller bound
+// that the format gave, or that the repository or the installation sets, keeps the engine's words (Q-CUR-27540).
+func (c *catalogueUpstream) refusal(err error) error {
+	if b, ok := errs.BoundOf(err); ok && b.Key == errs.BoundUpstreamDocumentBytes && b.Limit == c.max {
+		return tooLargeForCatalogue(c.max, b.Value, err)
+	}
+	return catalogueError(c.pu.repo, err)
+}
+
+// tooLargeForCatalogue is the refusal of a document of size bytes past the catalogue's own bound, which an operator raises; cause is the
+// engine's refusal, nil for a stored document.
+func tooLargeForCatalogue(bound, size int64, cause error) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeCatalogueAnswerTooLarge,
-		fmt.Sprintf("A document of the upstream is larger than proxy.catalogue.max_document_bytes (%d bytes).", bound))
+		fmt.Sprintf("A document of the upstream is larger than proxy.catalogue.max_document_bytes (%d bytes); Quader does not read it for browsing.", bound),
+		errs.WithBound(errs.BoundUpstreamDocumentBytes, bound, size, errs.RaisedBy(errs.RaisedByOperator, "proxy.catalogue.max_document_bytes")),
+		errs.WithCause(cause))
 }

@@ -58,13 +58,22 @@ func TestR_COMPOSER_015_ASmallDocumentThatUnfoldsPastTheBoundIsRefused(t *testin
 			t.Errorf("%s: %d bytes gave %v with the bound %+v, want 502 with %s", c.name, len(c.doc), err, b, c.key)
 			continue
 		}
-		if e, _ := errs.As(err); !strings.HasPrefix(e.Detail, "Quader refused the upstream's document of "+kitPackage) {
-			t.Errorf("%s: %q does not say that Quader refused the document", c.name, e.Detail)
+		if e, _ := errs.As(err); e.Code != errs.CodeUpstreamItemTooLarge || !strings.HasPrefix(e.Detail, "Quader refused the upstream's document of "+kitPackage) {
+			t.Errorf("%s: %s %q does not say that Quader refused the document at a bound", c.name, e.Code, e.Detail)
 		}
 		res, err := mergeOf(ctx, t, c.doc)
 		if err != nil || len(res.LeftOut) != 1 {
 			t.Errorf("%s: the merge gave %v and left out %v, want the member left out", c.name, err, res.LeftOut)
 		}
+	}
+}
+
+// TestR_CUR_008_ADocumentThatIsNoneIsTheUpstreams: a document Composer could not read either stays upstream_error, with no bound.
+func TestR_CUR_008_ADocumentThatIsNoneIsTheUpstreams(t *testing.T) {
+	err := prepareFill(context.Background(), []byte(`{"packages":7}`))
+	e, _ := errs.As(err)
+	if _, over := errs.BoundOf(err); over || e == nil || e.Code != errs.CodeUpstreamError {
+		t.Errorf("no Composer document gave %v (a bound: %t), want upstream_error without one", err, over)
 	}
 }
 

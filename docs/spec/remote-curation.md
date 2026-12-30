@@ -857,7 +857,8 @@ Priority: **P1** · Covers: ART-044
 - **Bounds on untrusted answers.** A document the catalogue reads is at most `proxy.catalogue.max_document_bytes` (64 MiB) and is
   parsed as a stream; a call takes at most `proxy.catalogue.timeout` (20 s); a page holds at most 50 hits, 200 entries of a level or
   100 versions; a text from the upstream (a description) is cut at 1,000 characters and shown as text, never as markup. Above a bound the
-  call answers `502 catalogue_answer_too_large` with the bound in the detail, and the screen says it (R-CUR-018).
+  call answers `502 catalogue_answer_too_large`; the detail names the bound that was crossed, and `proxy.catalogue.max_document_bytes` only
+  where it was that one ([Q-CUR-27540](#q-cur-27540--a-call-of-the-catalogue-names-the-bound-that-was-crossed)), and the screen says it (R-CUR-018).
 - **What a search tells the upstream:** the query, from Quader's address, with the repository's credential where the upstream receives
   it ([../security/remote-curation.md](../security/remote-curation.md)). The search guard of R-CUR-002 withholds a term a block, an
   exclude pattern, their stems or a global claim protects, and a namespace one of them covers whole (`acme` of `acme/*`, `@acme` and
@@ -7599,6 +7600,26 @@ rate limit, as [Q-CUR-172](#q-cur-172--the-limits-time-is-the-upstreams-else-the
 [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-040, Q-REPO-742; [api-and-ui.md](api-and-ui.md) R-UI-299. Tested by
 `TestR_CUR_034_AnArchivePastTheRatioIsQuadersRefusalInEveryFormat`, `TestR_CUR_034_ALimitOnTheSizeOfAFileSaysWhoRaisesIt`,
 `TestR_CUR_034_EveryBoundOfAnArchiveIsMarked`, `TestR_CUR_034_EveryBoundNamesAKeyOfTheList` (unit) and `download-words.spec.ts`.
+
+### Q-CUR-27540 · A call of the catalogue names the bound that was crossed
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-CATWORDING-1), selected from the options below; it stands until
+the owner objects.
+
+Context: the engine answered every answer past a bound with the name of `proxy.catalogue.max_document_bytes`. A format reads some answers
+under a smaller bound of its own, and a repository can have one: whoever then raised the setting named changed nothing.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Whoever applies a bound words it, and the engine passes the words on with their mark (chosen)** | True in every case; a new bound of a format needs nothing in the catalogue | The detail of a format's bound is the remote engine's sentence |
+| (b) One sentence without a name | Never false | Nobody learns which bound it was, or that a setting raises it |
+| (c) The engine compares the mark's limit with its setting | One place | It does not know which bound was in force where two are equal; an unmarked refusal stays wrong |
+
+**Choice:** (a). The lent upstream names the setting where the catalogue's own bound was in force, and marks it as an operator's. An error with
+a bound, whatever its code, or with the code `upstream_item_too_large` becomes `catalogue_answer_too_large` with its own detail and itself
+as the cause, and is counted `too_large`. Composer's document past a bound is `upstream_item_too_large` (502 as before); only one Composer could
+not read either is `upstream_error`. **Applied in the spec:** R-CUR-008. Tested by `TestR_CUR_008_TheCatalogueEngine`,
+`TestR_CUR_008_ACallNamesTheBoundThatWasCrossed`, `TestR_CUR_008_ADocumentThatIsNoneIsTheUpstreams` (unit).
 
 ## What this does not cover
 

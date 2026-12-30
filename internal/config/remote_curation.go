@@ -22,7 +22,7 @@ type ProxyCatalogue struct {
 	RequestsPerMinutePerPerson int           `yaml:"requests_per_minute_per_person" default:"30" validate:"min=1,max=100000" doc:"Upstream requests of the catalogue per person and minute across repositories and replicas (R-CUR-008)."`
 	CacheBytes                 ByteSize      `yaml:"cache_bytes" default:"32MiB" validate:"min=0" doc:"Per replica: the parsed pages of the catalogue's answers (names and facts, never a document's bytes), and as much again for the whole documents and lists a format keeps parsed, such as a Helm remote's index it does not store or an image's tags; 0 turns both off (R-CUR-008)."`
 	CacheTTL                   time.Duration `yaml:"cache_ttl" default:"300s" validate:"min=0s,max=1h" doc:"How long a parsed answer of the catalogue is kept, and after which a kept document is checked with the upstream again; 0s keeps no answer and checks at every call (R-CUR-008)."`
-	MaxDocumentBytes           ByteSize      `yaml:"max_document_bytes" default:"64MiB" validate:"min=1KiB" doc:"The largest upstream document the catalogue reads; a larger one answers 502 catalogue_answer_too_large (R-CUR-008)."`
+	MaxDocumentBytes           ByteSize      `yaml:"max_document_bytes" default:"64MiB" validate:"min=1KiB" doc:"The largest upstream document the catalogue reads; a larger one answers 502 catalogue_answer_too_large. A format can read an answer under a smaller bound of its own; the answer then names that one (R-CUR-008)."`
 	Timeout                    time.Duration `yaml:"timeout" default:"20s" validate:"min=1s,max=5m" doc:"How long one catalogue call may take before it answers 502 catalogue_answer_too_large (R-CUR-008)."`
 }
 

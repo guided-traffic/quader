@@ -10040,3 +10040,15 @@ Measured on the development machine (`darwin/arm64`) with other work running bes
 | Unit, `web` | each key with each ending in both languages | under 0.1 s | none | under 1 s |
 
 No integration case, no client and no end-to-end case. A new format that reads an archive at a fill adds one row of a crafted archive.
+
+## 553. What a call of the catalogue that names the bound it crossed adds (SRF-CATWORDING-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/remotecuration/catalogue` | four cases in place of one in `TestR_CUR_008_TheCatalogueEngine` | under 0.01 s | none | none measurable |
+| Unit, `internal/formathost` | `TestR_CUR_008_ACallNamesTheBoundThatWasCrossed`: six bounds over an engine that refuses | under 0.01 s | none | none measurable |
+| Unit, `internal/formats/composer` | `TestR_CUR_008_ADocumentThatIsNoneIsTheUpstreams`, an assertion more in `TestR_COMPOSER_015_ASmallDocumentThatUnfoldsPastTheBoundIsRefused` | under 0.01 s | a document of 14 bytes | none measurable |
+
+No integration case, no client and no end-to-end case. With 25 formats the same.

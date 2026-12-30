@@ -242,14 +242,14 @@ func compactJSON(raw json.RawMessage) json.RawMessage {
 // notADocument is the 502 of an upstream document Composer could not read either, or one past a bound of Quader's, which the sentence
 // says (remote-curation.md R-CUR-034); the stored one stays.
 func notADocument(name string, cause error) error {
-	detail := "The upstream's document of " + name + " is no Composer 2 metadata document"
+	code, detail := errs.CodeUpstreamError, "The upstream's document of "+name+" is no Composer 2 metadata document"
 	if _, over := errs.BoundOf(cause); over {
-		detail = "Quader refused the upstream's document of " + name
+		code, detail = errs.CodeUpstreamItemTooLarge, "Quader refused the upstream's document of "+name
 	}
 	if e, ok := errs.As(cause); ok && e.Detail != "" {
 		detail += ": " + strings.TrimSuffix(e.Detail, ".")
 	}
-	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, detail+".", errs.WithCause(cause))
+	return errs.E(errs.UpstreamFailed, code, detail+".", errs.WithCause(cause))
 }
 
 // heldEntry reads a stored version's row as the entry it was stored with (R-COMPOSER-015, R-REPO-079): the upstream's entry as it came,

@@ -4200,7 +4200,7 @@
             },
             "max_document_bytes": {
               "default": "64MiB",
-              "description": "The largest upstream document the catalogue reads; a larger one answers 502 catalogue_answer_too_large (R-CUR-008).",
+              "description": "The largest upstream document the catalogue reads; a larger one answers 502 catalogue_answer_too_large. A format can read an answer under a smaller bound of its own; the answer then names that one (R-CUR-008).",
               "type": [
                 "string",
                 "integer"

@@ -20824,10 +20824,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-204 questions on [spec/remote-curation.md](spec/remote-curation.md).
+205 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 204 questions</summary>
+<summary>Q-CUR: 205 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21035,6 +21035,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-18550](spec/remote-curation.md#q-cur-18550--the-catalogue-remembers-a-folder-the-upstream-refuses-or-does-not-have) | The catalogue remembers a folder the upstream refuses or does not have | Decided by the development agent on 2026-12-30 (package SRF-REFUSEDFOLDERNOTE-1), selected from the options below | (a) The catalogue notes a folder once it is settled as refused or missing in every form, for `notFoundTtlSeconds` | [ADR-951](#adr-951--the-forms-of-an-index-an-upstream-refuses-are-noted-in-one-type-of-the-contract) |
 | [Q-CUR-18710](spec/remote-curation.md#q-cur-18710--a-virtual-repositorys-own-patterns-decide-its-lists-and-its-search-words) | A virtual repository's own patterns decide its lists and its search words | Decided by the development agent on 2026-12-30 | (c). | — |
 | [Q-CUR-27530](spec/remote-curation.md#q-cur-27530--a-failed-download-names-a-remedy-only-where-its-bound-says-who-raises-it) | A failed download names a remedy only where its bound says who raises it | Decided by the development agent on 2026-12-30 (package SRF-BOUNDSENTENCE-1), selected from the options below | (a) in each. | — |
+| [Q-CUR-27540](spec/remote-curation.md#q-cur-27540--a-call-of-the-catalogue-names-the-bound-that-was-crossed) | A call of the catalogue names the bound that was crossed | Decided by the development agent on 2026-12-30 (package SRF-CATWORDING-1), selected from the options below | (a). | — |
 
 </details>
 
