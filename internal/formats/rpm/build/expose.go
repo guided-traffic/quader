@@ -1,6 +1,7 @@
 package build
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -34,7 +35,7 @@ func Expose(open Source, keep Keep) ([]File, error) {
 
 // expose is Expose of a root whose members' files were read within lim.
 func expose(open Source, keep Keep, lim repodata.Limits) ([]File, error) {
-	merged := Merged{{}, {}, {}}
+	var merged [3]repodata.Chunker
 	// Of a package that is kept, Expose holds the checksum alone: the sum of the rows is bounded by nothing but their number (Q-RPM-209).
 	lim.LocationBytes, lim.KeptBytes = maxPublishedLocation, math.MaxInt64
 	// A virtual repository wrote the location of a member's element anew, which makes the element and that token longer by at most this.
@@ -47,7 +48,7 @@ func expose(open Source, keep Keep, lim repodata.Limits) ([]File, error) {
 			if keep(p) {
 				kept[p.Checksum] = true
 				listed++
-				merged[repodata.Primary].Add(p.Raw)
+				return merged[repodata.Primary].Add(p.Raw)
 			}
 			return nil
 		})
@@ -60,7 +61,7 @@ func expose(open Source, keep Keep, lim repodata.Limits) ([]File, error) {
 		err := read(open, k, func(r io.Reader) error {
 			_, err := repodata.ReadPackageIDs(r, k, lim, nil, func(id string, raw []byte) error {
 				if kept[id] {
-					merged[k].Add(raw)
+					return merged[k].Add(raw)
 				}
 				return nil
 			})
@@ -73,11 +74,32 @@ func expose(open Source, keep Keep, lim repodata.Limits) ([]File, error) {
 			return nil, fmt.Errorf("rpm: the published %s lists %d of the %d packages its primary keeps", k.Type(), merged[k].Total, listed)
 		}
 	}
-	for _, c := range merged {
-		c.Flush()
+	files := make([]File, len(merged))
+	for k := range merged {
+		if files[k], err = inMemory(repodata.Kind(k), &merged[k]); err != nil {
+			return nil, err
+		}
 	}
-	g, err := RenderMerged(merged, nil, time.Unix(0, 0))
-	return g.Files, err
+	return files, nil
+}
+
+// inMemory writes the list of the elements c collected; the memory is the request's.
+func inMemory(k repodata.Kind, c *repodata.Chunker) (File, error) {
+	if err := c.Flush(); err != nil {
+		return File{}, err
+	}
+	var body bytes.Buffer
+	w, err := repodata.NewWriter(&body, k, c.Total)
+	if err != nil {
+		return File{}, err
+	}
+	for i, f := range c.Frames {
+		if err := w.AddChunk(f, c.Counts[i]); err != nil {
+			return File{}, err
+		}
+	}
+	d, err := w.Close()
+	return File{Path: d.Location, Body: body.Bytes(), Media: MediaZstd}, err
 }
 
 // ExposedRepoMD is the repomd.xml that names the files Expose wrote, with revision and timestamps at, as a build writes them (R-RPM-005,

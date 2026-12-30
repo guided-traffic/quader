@@ -280,7 +280,7 @@ Priority: **P2** · Covers: PKG-RPM-004, PKG-RPM-005, PKG-RPM-009, PKG-RPM-010
 
 Built (RPM-3: `Render`, `Frame`, `Writer`, `Attached` and `RepoMD` of [repodata](../../../internal/formats/rpm/repodata/render.go),
 unit `TestR_RPM_005_*` against `createrepo_c`'s goldens; 2026-12-17, package RPM-5: the build that writes and publishes the files,
-`Render` of the leaf [build](../../../internal/formats/rpm/build/build.go) and the job of
+`Assemble` of the leaf [build](../../../internal/formats/rpm/build/build.go) and the job of
 [build.go](../../../internal/formatdata/rpm/build.go), unit `TestR_RPM_011_RenderAGeneration`, integration
 `TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot`). Built (2026-12-18, package RPM-12): dnf 4, dnf5 and zypper read
 the metadata in the e2e set `rpm`, `TestR_RPM_032_R_RPM_023_R_RPM_024_TheClients` of [rpm_test.go](../../../test/e2e/rpm_test.go).
@@ -578,8 +578,9 @@ sequenceDiagram
     Q->>B: run
     B->>DB: due roots (change_seq > built_seq)
     loop each root, a snapshot of its own
-        B->>DB: REPEATABLE READ: frames, documents, generations
-        B->>B: render, sign repomd.xml with the primary key
+        B->>DB: REPEATABLE READ: documents, generations, frames in pages
+        B->>B: each page into the three lists in the spool
+        B->>B: repomd.xml, signed with the primary key
         B->>DB: one transaction: files, built_seq, generation, removals
     end
 ```
@@ -591,10 +592,14 @@ sequenceDiagram
 - **A build** first moves the packages a change of the depth left in other roots (Q-RPM-35380). It then
   lists the roots whose `change_seq` exceeds their `built_seq` (every root for a reindex) and builds each by itself
   (Q-RPM-47): it reads the root's row, its live packages' frames in the order of their paths, its attached documents and its generations
-  in a `REPEATABLE READ` snapshot of its own, writes the root's files (R-RPM-005), signs `repomd.xml` (R-RPM-006) and hands them to the
+  in a `REPEATABLE READ` snapshot of its own, writes the root's files (R-RPM-005), signs `repomd.xml` (R-RPM-006) with the keys read after
+  the snapshot and hands them to the
   publication port, which commits them in one transaction with the root's `built_seq` and generation: a reader sees a root's previous
   generation or its new one, never a mixture. A root whose build fails keeps its published generation and reads `failed` with the
   reason; the others are built.
+- **A build holds a page of packages and no list** (Q-RPM-51830). In the snapshot it counts the live packages, which the head of each list
+  states, then reads their frames in pages of at most 8 MiB or 2,000 packages. Each page goes into `primary`, `filelists` and `other`, which
+  are written to the replica's spool and published from there. A build whose pages hold another number than the count publishes nothing.
 - **What a root lists is summed as it changes**: a package's row keeps the size of its three entries, counted while they are written, and
   what a reader keeps of it; the root's row keeps the sums over its live packages and their number, written by the triggers that raise
   `change_seq`, so they are exact whatever runs side by side (Q-RPM-4250). A backup carries both.
@@ -1190,7 +1195,7 @@ Priority: **P2** · Covers: PKG-RPM-013, PKG-RPM-015
 Built (2026-12-17, package RPM-8): [virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go),
 [virtual_store.go](../../../internal/formatdata/rpm/virtual_store.go), the task `rpm-index-refresh` of
 [index.go](../../../internal/formatdata/rpm/index.go), the wiring of [wire_rpm_virtual.go](../../../internal/app/wire_rpm_virtual.go),
-migration `00306_rpm_virtual.sql`; unit `TestR_RPM_019_RenderAMergedGeneration`, integration `rpmvirtual`. The reindex of a virtual
+migration `00306_rpm_virtual.sql`; unit `TestR_RPM_019_*`, `TestR_RPM_021_*`, integration `rpmvirtual`. The reindex of a virtual
 repository (package RPM-REINDEX): `KeepsIndex` of [index.go](../../../internal/formatdata/rpm/index.go) and `inputsUnchanged` of
 [virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go), [Q-RPM-102](#q-rpm-102--a-virtual-repository-is-reindexed-by-its-own-build).
 
@@ -1198,6 +1203,8 @@ repository (package RPM-REINDEX): `KeepsIndex` of [index.go](../../../internal/f
   whatever its members are. A remote member's upstream signature is checked by that remote (R-RPM-017) before the virtual merges it.
 - **The build** is the job of R-RPM-012 for the virtual: a local member's generation and a remote member's changed `repomd.xml` enqueue
   it; the periodic task enqueues it at most every `rpm.virtual_index_interval` to look at remote members' metadata whose period passed.
+  The merged lists go to the replica's spool as they are merged, `primary`'s elements into a file of their own first, since its head
+  states the number of packages (Q-RPM-51830).
   A remote member's metadata are decompressed, merged and compressed again: the build's cost grows with the remote root's size (Fedora's
   `Everything`, 1.2 GB uncompressed, takes seconds of CPU [I]).
 - **A member that fails** with a stored copy contributes it; one without fails the build, which keeps the previous generation (Q-DEB-21's
@@ -3972,7 +3979,7 @@ bound together was published on, and those readers refused it, without a word to
 
 | Option | For | Against |
 |---|---|---|
-| **(a) The sums kept with the root, and a refusal at each write that adds to it (chosen)** | The publisher holds the package and reads what helps; no reader changes; one row read per write, no list; it caps what the local build holds (H-4017) | A folder can be full |
+| **(a) The sums kept with the root, and a refusal at each write that adds to it (chosen)** | The publisher holds the package and reads what helps; no reader changes; one row read per write, no list; it caps what the local build writes | A folder can be full |
 | (b) Higher bounds, or a merge and a cut that keep nothing | No upload is refused | The bounds are memory and time; a merge that keeps nothing is a second design of the virtual, for lists 2.4 times those of the largest root measured |
 | (c) The virtual and the cut leave a root out that is too large | The others go on | A package missing without a word makes a client install another one (Q-RPM-2900) |
 | (d) A setting | An installation with memory to spare goes further | The bounds are constants of every installation that reads the list; the setting would promise what they do not keep |
@@ -4770,6 +4777,43 @@ until the owner objects.
 **Choice:** (a). A restore needs no second read: a backup carries the scripts
 ([Q-UI-68060](../api-and-ui.md#q-ui-68060--a-backup-carries-the-scripts-of-the-package-files)). **Applied in the spec:** R-RPM-8530.
 
+### Q-RPM-51830 · A build reads its packages in pages and writes its lists to the spool
+
+Status: **Decided by the development agent** on 2026-12-30 (SRF-RPMBUILDSTREAM-1) — selected from the options below; it stands until the owner
+objects. **Built.** R-RPM-012, R-RPM-021.
+
+Context: a root has a size (Q-RPM-4250), and a full one is large: three lists of up to 256 MiB each. What a build holds in memory must not
+follow it.
+
+| Question | Option | For | Against |
+|---|---|---|---|
+| What a build holds | **(a) A page of frames; each list goes from the writer to the spool and from there to the publication (chosen)** | Memory does not follow the root; every published file is the same byte for byte | The replica needs spool room for the lists of one root |
+| | (b) Every list, bounded by the size of a root | Nothing to build | Memory follows the root |
+| Where the pages are read | **(a) In the root's snapshot (chosen)** | The count in the heads and the three lists are of one moment; a build ends whatever is uploaded meanwhile | The connection is held for the read of one root, whose size is bounded (Q-RPM-4250), and waits for nothing but the replica's own disk |
+| | (b) Outside, given up when the number differs | No transaction across the read | A root uploaded to without pause is never built |
+| | (c) Outside, after the paths of the snapshot | Exact | The build holds the path of every package of the root |
+| How a page ends | **(a) At 8 MiB of frames or 2,000 packages, in the statement; the first package always passes (chosen)** | Bounded whatever an entry's size; the walk of the paths ends with the page | A sum over the sizes in the statement |
+| | (b) At a number of packages | Simpler | Large entries add up |
+| The merged lists of a virtual | **(a) To the spool as they are merged; `primary`, whose count the merge ends with, by a file of its own that is copied behind the head (chosen)** | No list in memory | `primary` takes its room twice for the time of the copy |
+| | (b) Compressed chunks in memory | One pass | They follow the members' roots |
+| When the signing keys are opened | **(a) After the root's lists are written (chosen)** | A change of the keys raises `change_seq`, so a build that read the raised number signs with the new ones; a key withdrawn while the lists are written signs nothing, and the root ends with `no_signing_key` as one of a repository without a key | One read per root |
+| | (b) Once, before the first root | One read | A change during a long build is counted as built with the keys of before |
+
+**Choice:** (a) for each.
+
+**Rationale:** nothing is compressed in a build (Q-RPM-6), so the snapshot lasts as long as reading and writing the frames; the spool is the
+replica's own disk and refuses a file it has no room for at once, so no connection waits (R-ARCH-019). Debian's build compresses and
+therefore reads outside its snapshot ([Q-DEB-53720](debian.md#q-deb-53720--a-build-holds-the-keys-of-one-suite-and-one-batch-of-paragraphs-and-its-index-files-go-to-the-spool)).
+The cut an endpoint with rules serves stays in memory: it is a request's, and bounded as one (Q-RPM-35381).
+
+**Applied:** [build_lists.go](../../../internal/formatdata/rpm/build_lists.go), `readRoot` and `buildRoot` of
+[build.go](../../../internal/formatdata/rpm/build.go), `lists` of [virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go),
+`Assemble` of the leaf [build](../../../internal/formats/rpm/build/build.go), `RpmRootFrames` of
+[rpm_index.sql](../../../internal/meta/postgres/queries/rpm_index.sql), [indexjob/spool.go](../../../internal/formatdata/indexjob/spool.go).
+Tests: `TestR_RPM_012_APublishedRoot`, `TestR_RPM_012_EveryWayOutEmptiesTheSpool`, `TestR_RPM_012_ABuildHoldsNoList`,
+`TestR_RPM_006_AKeyWithdrawnDuringABuildSignsNothing`, `TestR_RPM_021_AMergeHoldsNoList`, `TestR_RPM_021_AFaultOfTheSpoolIsNoMembersFault` (unit), the pages in `TestR_RPM_012_TheSumsOfARoot`
+(`postgres`), the builds of `rpmlocal` and `rpmvirtual`.
+
 ## What this does not cover
 
 ### H-4001 · Fedora's and EPEL's metadata are unsigned; their remotes trust TLS
@@ -4859,13 +4903,11 @@ such a host pointed at a remote or at a copy made through one, together with an 
 TLS protects them (H-4001). What would end it: a decision to serve those clients, with a reader that holds the form to the XML list. For one
 installation, a virtual repository over the remote ends it: Quader writes its root, which names no database.
 
-### H-4017 · A build holds one root's metadata in memory
+### H-5232 · A build's lists take spool room on no caller's share
 
-Component: the build (R-RPM-012). Subject: a root of many packages. A build reads the root's frames, renders its three files and hands
-them to the publication port in memory. The frames take 24 MB for 10,000 packages and 242 MB for 100,000 at the sizes of Fedora's
-(Q-RPM-4250), and the build holds them about twice, in the rows and in the files, beside the replica's other work. A full root (R-RPM-009)
-caps it. Live since RPM-5. The build's memory is not measured. What makes it real: a root of 100,000 packages on a replica with a tight memory limit; roots by release
-and architecture keep each small (H-4008).
+Component: the build (R-RPM-012, R-RPM-021). Subject: a replica that claims jobs. The lists of the root a build writes are in the replica's
+spool until the publication, counted on no caller's share (`storage.spool.max_principal_percent`) and bounded by the spool's budget alone;
+a spool without room fails the build. Live.
 
 ### H-5068 · The members of a virtual root together may pass the bounds of its merge
 
@@ -4874,15 +4916,14 @@ bounded by the readers' bounds, and by half of the two the members share: the ro
 (Q-RPM-4250). Members whose roots pass them together stop the virtual's root: it keeps its last good generation and reads `member_invalid`,
 the log naming the virtual. Each member goes on. Live since RPM-8. What makes it real: holders of `deploy` on two members of one virtual
 who mean harm, or members that are large together; Fedora's `Everything`, the largest real root measured, takes an eighth of the rows and a
-fifth of a list. What would end it: a merge that keeps no rows and writes its lists as it reads them.
+fifth of a list. What would end it: a merge that keeps no rows, and readers that take a larger list.
 
-### H-4137 · A virtual's build holds a member's file and the merged files in memory
+### H-4137 · A virtual's build holds a member's file in memory
 
-Component: the virtual's build (R-RPM-021). Subject: a root of a large remote member. The build reads each file of a member whole as it is
-compressed (at most 256 MiB, one at a time) before it streams it, and keeps the merged `primary`, `filelists` and `other` compressed in
-chunks of a MiB, and the merged attached documents as they are (at most 256 MiB each), until it publishes; a root of Fedora's `Everything`
-holds tens of MB at once [I]. Not measured. Live since RPM-8. What makes it
-real: a virtual over a large root on a replica with a tight memory limit, beside H-4017.
+Component: the virtual's build (R-RPM-021). Subject: a root of a large member. The build reads each file of a member whole as it is
+compressed, at most 256 MiB and one at a time, before it streams it; the merged attached documents are held too (R-RPM-020). The merged
+`primary`, `filelists` and `other` are not: they go to the spool (Q-RPM-51830). Live since RPM-8, within the bound of a
+member's file. What would end it: a reader that streams a member's file from the store and the upstream.
 
 ### H-4120 · A package is held to its row only once a parse names it
 

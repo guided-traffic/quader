@@ -20,7 +20,6 @@ import (
 	rpmformat "github.com/guided-traffic/quader/internal/formats/rpm"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
-	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/repokeys"
@@ -39,7 +38,7 @@ func (a *App) startRPMIndexer(ports map[formats.ID]any) {
 		Store:        st,
 		MetadataKeep: a.cfg.RPM.MetadataKeep,
 		Observe:      a.indexObserver(rpmformat.ID),
-		Publisher: func() items.Publisher {
+		Publisher: func() indexjob.Port {
 			if s, ok := a.itemStore.get(); ok {
 				return s
 			}

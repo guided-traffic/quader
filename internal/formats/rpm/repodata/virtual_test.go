@@ -12,7 +12,9 @@ import (
 // writeChunks writes the chunker's frames as one file of the kind, as a virtual repository's build does, and reads it back decompressed.
 func writeChunks(t *testing.T, k repodata.Kind, c *repodata.Chunker) *bytes.Reader {
 	t.Helper()
-	c.Flush()
+	if err := c.Flush(); err != nil {
+		t.Fatal(err)
+	}
 	var file bytes.Buffer
 	w, err := repodata.NewWriter(&file, k, c.Total)
 	if err != nil {
@@ -23,7 +25,7 @@ func writeChunks(t *testing.T, k repodata.Kind, c *repodata.Chunker) *bytes.Read
 			t.Fatal(err)
 		}
 	}
-	d, err := w.Close(fileTime)
+	d, err := w.Close()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,9 +56,7 @@ func TestR_RPM_019_AMergedFileIsTheMembersElements(t *testing.T) {
 	golden := testdata(t, "createrepo", "primary.xml")
 	_, err := repodata.ReadPrimary(bytes.NewReader(golden), repodata.DefaultLimits(), nil, func(p repodata.PackageRow) error {
 		ids[p.Checksum] = true
-		merged[repodata.Primary].Add(repodata.Relocate(p.Raw, p.LocationSpan, prefix+p.Location))
-		merged[repodata.Primary].Flush()
-		return nil
+		return errors.Join(merged[repodata.Primary].Add(repodata.Relocate(p.Raw, p.LocationSpan, prefix+p.Location)), merged[repodata.Primary].Flush())
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -67,9 +67,7 @@ func TestR_RPM_019_AMergedFileIsTheMembersElements(t *testing.T) {
 				if !ids[id] {
 					t.Errorf("%s names %s, which primary does not", k.Type(), id)
 				}
-				merged[k].Add(bytes.Clone(raw))
-				merged[k].Flush()
-				return nil
+				return errors.Join(merged[k].Add(bytes.Clone(raw)), merged[k].Flush())
 			})
 		if err != nil || n != 2 {
 			t.Fatalf("%s: %d packages, %v", k.Type(), n, err)

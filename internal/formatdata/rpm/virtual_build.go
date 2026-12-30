@@ -284,7 +284,7 @@ func (u *unreadEntries) log(l *slog.Logger, repository, root string) {
 // since the root's last generation; otherwise it records the check.
 func (vb *virtualBuild) root(ctx context.Context, repo buildRepo, d q.RpmDueRootsRow, keys []*openpgp.Key, full bool) (string, error) {
 	x := vb.x
-	in, err := x.readRoot(ctx, repo.ref.ID, d.Root, false)
+	in, err := x.readRoot(ctx, repo.ref.ID, d.Root, nil)
 	if err != nil || !in.found {
 		return indexbuild.OutcomeUnchanged, err
 	}
@@ -301,7 +301,13 @@ func (vb *virtualBuild) root(ctx context.Context, repo buildRepo, d q.RpmDueRoot
 			return indexbuild.OutcomeFailed, err
 		}
 	}
-	merged, attached, err := vb.merge(ctx, d.Root, inputs)
+	pub, err := x.publisher()
+	if err != nil {
+		return indexbuild.OutcomeFailed, err
+	}
+	spools := indexjob.NewSpools(pub, x.Log)
+	defer spools.Close()
+	merged, attached, err := vb.merge(ctx, d.Root, inputs, spools)
 	if err != nil {
 		return indexbuild.OutcomeFailed, err
 	}
@@ -309,11 +315,7 @@ func (vb *virtualBuild) root(ctx context.Context, repo buildRepo, d q.RpmDueRoot
 	if err != nil {
 		return indexbuild.OutcomeFailed, err
 	}
-	gen, err := build.RenderMerged(merged, attached, date)
-	if err != nil {
-		return indexbuild.OutcomeFailed, err
-	}
-	return x.publishRoot(ctx, repo, d.Root, in, readSeq, gen, date, keys, full, func(ctx context.Context, tx meta.Tx) error {
+	return x.publishRoot(ctx, pub, repo, d.Root, in, readSeq, assemble(merged, attached, date), date, keys, full, func(ctx context.Context, tx meta.Tx) error {
 		return x.Store.recordInputs(ctx, tx, repo.ref.ID, d.Root, fp)
 	})
 }
@@ -485,23 +487,24 @@ func (vb *virtualBuild) keeps(ctx context.Context, m VirtualMember, name, versio
 
 // merge merges the members' metadata of a root (R-RPM-019, R-RPM-020). A package is listed when each of its three entries reads: primary is
 // chosen first, so where filelists or other then lacks a chosen package for an entry that does not read, the lists are merged once more
-// without it, and the next member that has the package may give it (Q-RPM-9710).
-func (vb *virtualBuild) merge(ctx context.Context, root string, inputs []memberInput) (build.Merged, []build.Attached, error) {
-	var merged build.Merged
+// without it, and the next member that has the package may give it (Q-RPM-9710). The merged lists are in spools, which holds nothing else.
+func (vb *virtualBuild) merge(ctx context.Context, root string, inputs []memberInput, spools *indexjob.Spools) (spooledLists, []build.Attached, error) {
+	var merged spooledLists
 	var unread *unreadEntries
 	dropped := map[entryOf]bool{}
 	for again := false; ; again = true {
 		unread = &unreadEntries{dropped: dropped}
-		m, missing, err := vb.lists(ctx, root, inputs, unread)
+		spools.Close() // the files of the first merge
+		m, missing, err := vb.lists(ctx, root, inputs, unread, spools)
 		if err != nil {
-			return build.Merged{}, nil, err
+			return spooledLists{}, nil, err
 		}
 		if missing == nil {
 			merged = m
 			break
 		}
 		if again {
-			return build.Merged{}, nil, missing
+			return spooledLists{}, nil, missing
 		}
 	}
 	attached, err := vb.attached(ctx, root, inputs, unread)
@@ -513,30 +516,72 @@ func (vb *virtualBuild) merge(ctx context.Context, root string, inputs []memberI
 
 // lists merges primary, then filelists and other after its choice, without the packages unread dropped before. missing is the fault of a
 // merge whose filelists or other lacks chosen packages because their entries do not read; they are then in unread.dropped.
-func (vb *virtualBuild) lists(ctx context.Context, root string, inputs []memberInput, unread *unreadEntries) (_ build.Merged, missing, err error) {
-	merged := build.Merged{{}, {}, {}}
-	choice, err := vb.primary(ctx, root, inputs, unread, merged[repodata.Primary])
+//
+// The head of a list states the number of its packages, which the end of primary's merge gives: filelists and other go into the spool as
+// they are merged, primary's frames wait there in a file of their own and are copied behind its head last.
+func (vb *virtualBuild) lists(
+	ctx context.Context, root string, inputs []memberInput, unread *unreadEntries, spools *indexjob.Spools,
+) (out spooledLists, missing, err error) {
+	var merged [len(out.data)]repodata.Chunker
+	var files [len(out.data)]listFile
+	staged := spools.File(ctx)
+	merged[repodata.Primary].To = func(frame []byte, _ int) error {
+		_, err := staged.Write(frame)
+		return err
+	}
+	choice, err := vb.primary(ctx, root, inputs, unread, &merged[repodata.Primary])
 	if err != nil {
-		return build.Merged{}, nil, err
+		return out, nil, err
 	}
 	for _, k := range []repodata.Kind{repodata.Filelists, repodata.Other} {
-		lacks, err := vb.follow(ctx, root, inputs, choice, k, unread, merged[k])
+		if files[k], err = newListFile(ctx, spools, k, choice.Count()); err != nil {
+			return out, nil, err
+		}
+		merged[k].To = files[k].AddChunk
+		lacks, err := vb.follow(ctx, root, inputs, choice, k, unread, &merged[k])
 		if err != nil {
-			return build.Merged{}, nil, err
+			return out, nil, err
 		}
 		missing = cmpOr(missing, lacks)
 	}
 	if missing != nil {
-		return build.Merged{}, missing, nil
+		return out, missing, nil
 	}
-	for k, c := range merged {
-		c.Flush()
-		if c.Bytes > vb.lim.MergedBytes() {
-			return build.Merged{}, nil, vb.together(fmt.Errorf("the %s of the members of %s together holds more than %d bytes, the most Quader merges",
+	for k := range merged {
+		if err := merged[k].Flush(); err != nil {
+			return out, nil, err
+		}
+		if merged[k].Bytes > vb.lim.MergedBytes() {
+			return out, nil, vb.together(fmt.Errorf("the %s of the members of %s together holds more than %d bytes, the most Quader merges",
 				repodata.Kind(k).Type(), rootName(root), vb.lim.MergedBytes()))
 		}
 	}
-	return merged, nil, nil
+	if files[repodata.Primary], err = stagedPrimary(ctx, spools, staged, choice.Count()); err != nil {
+		return out, nil, err
+	}
+	for k := range files {
+		if err := out.finish(repodata.Kind(k), files[k]); err != nil {
+			return out, nil, err
+		}
+	}
+	return out, nil, nil
+}
+
+// stagedPrimary copies the frames of primary's merge, which hold count packages, behind the head that states count, and gives their room
+// of the spool back.
+func stagedPrimary(ctx context.Context, spools *indexjob.Spools, staged *indexjob.SpoolFile, count int) (listFile, error) {
+	frames, err := staged.Finish()
+	if err != nil {
+		return listFile{}, err
+	}
+	f, err := newListFile(ctx, spools, repodata.Primary, count)
+	if err != nil {
+		return f, err
+	}
+	if err := f.AddChunks(frames.Reader(), count); err != nil {
+		return f, err
+	}
+	return f, frames.Close()
 }
 
 // primary chooses the packages of the merge and writes their entries of primary to out.
@@ -556,7 +601,7 @@ func (vb *virtualBuild) primary(ctx context.Context, root string, inputs []membe
 		if !in.local() {
 			left = func(why error) { unread.add(in.m.Name, repodata.Primary.Type(), why) }
 		}
-		var keepErr error
+		var own error // a fault of the build's, not of the member's file
 		_, err = repodata.ReadPrimary(r, vb.lim, left, func(p repodata.PackageRow) error {
 			if kept += p.KeptBytes(); kept > vb.lim.KeptBytes {
 				return nil // nothing more is kept; the read goes on, so that a member that passes the bound by itself is named
@@ -566,17 +611,17 @@ func (vb *virtualBuild) primary(ctx context.Context, root string, inputs []membe
 			}
 			keep, err := vb.keeps(ctx, in.m, p.Name, p.EVR.String())
 			if err != nil {
-				keepErr = err
+				own = err
 				return err
 			}
 			if !keep || !choice.Take(in.index, repodata.Candidate{Name: p.Name, Arch: p.Arch, EVR: p.EVR, PkgID: p.Checksum}) {
 				return nil
 			}
-			out.Add(repodata.Relocate(p.Raw, p.LocationSpan, "members/"+in.m.Key+"/"+p.Location))
-			return nil
+			own = out.Add(repodata.Relocate(p.Raw, p.LocationSpan, "members/"+in.m.Key+"/"+p.Location))
+			return own
 		})
-		if keepErr != nil {
-			return nil, keepErr
+		if own != nil {
+			return nil, own
 		}
 		if err != nil {
 			return nil, &memberError{reason: ReasonMemberInvalid, member: in.m.Name, err: err}
@@ -615,13 +660,18 @@ func (vb *virtualBuild) follow(
 				}
 			}
 		}
-		if _, err := repodata.ReadPackageIDs(r, k, vb.lim, left, func(id string, raw []byte) error {
+		var own error // a fault of the build's, not of the member's file
+		_, err = repodata.ReadPackageIDs(r, k, vb.lim, left, func(id string, raw []byte) error {
 			if choice.Chosen(in.index, id) && !seen[id] {
 				seen[id] = true
-				out.Add(raw)
+				own = out.Add(raw)
 			}
-			return nil
-		}); err != nil {
+			return own
+		})
+		if own != nil {
+			return nil, own
+		}
+		if err != nil {
 			return nil, &memberError{reason: ReasonMemberInvalid, member: in.m.Name, err: err}
 		}
 		if missing := choice.Missing(in.index, seen); len(missing) <= n {

@@ -1,11 +1,10 @@
 // Package build holds the rules of a local RPM repository's index build that need no database (formats/rpm.md R-RPM-002, R-RPM-005,
-// R-RPM-011, R-RPM-012): the root of a package path at the folder depth, the files of one generation of a root from its packages' frames
-// and its attached documents, which files a build gives up, and when a root that left the depth goes. It is a leaf: the format cuts an
+// R-RPM-011, R-RPM-012): the root of a package path at the folder depth, the files of one generation of a root beside its lists and the
+// repomd.xml that names them all, which files a build gives up, and when a root that left the depth goes. It is a leaf: the format cuts an
 // upload's root with it, the data port's job builds, moves and retires roots with it.
 package build
 
 import (
-	"bytes"
 	"slices"
 	"strings"
 	"time"
@@ -70,65 +69,34 @@ type File struct {
 	Media string
 }
 
-// Generation is what one build writes for a root, unsigned: the content-addressed files, repomd.xml naming them, and the map of their
-// paths to their SHA-256 that the retention rule keeps per generation.
+// Lists are the entries of a generation's primary, filelists and other in repomd.xml, by their kind, without the build's time. Their
+// files grow with the root: a build writes them to the replica's spool and never holds one (R-RPM-012).
+type Lists [3]repodata.Data
+
+// Generation is what one build writes for a root beside its lists, unsigned: the content-addressed files of its attached documents,
+// repomd.xml naming every file, and the map of all their paths to their SHA-256 that the retention rule keeps per generation.
 type Generation struct {
 	Files  []File
 	RepoMD []byte
 	Hashed map[string]string
 }
 
-// Render writes one generation of a root (R-RPM-005, R-RPM-011): primary, filelists and other of the packages' frames in their order,
-// concatenated between a head and a tail frame without decompressing anything (Q-RPM-6), and each attached document, the group file
-// plain and compressed, the others compressed; repomd.xml names them with revision and timestamps at the build's time (R-RPM-012). An
-// empty root renders three files of no package.
-func Render(pkgs []Frames, attached []Attached, at time.Time) (Generation, error) {
-	return render(func(repodata.Kind) int { return len(pkgs) }, func(k repodata.Kind, w *repodata.Writer) error {
-		for _, p := range pkgs {
-			if err := w.Add(p.Of(k)); err != nil {
-				return err
-			}
-		}
-		return nil
-	}, attached, at)
-}
-
-// Merged are a virtual repository's merged primary, filelists and other of one root (R-RPM-019): each the package elements its members
-// chose, compressed in chunks.
-type Merged [3]*repodata.Chunker
-
-// RenderMerged writes one generation of a virtual repository's root as Render writes a local one's: the merged files' chunks between
-// a head and a tail frame, and the merged advisories, groups and modules as its attached documents (R-RPM-020).
-func RenderMerged(m Merged, attached []Attached, at time.Time) (Generation, error) {
-	return render(func(k repodata.Kind) int { return m[k].Total }, func(k repodata.Kind, w *repodata.Writer) error {
-		for i, f := range m[k].Frames {
-			if err := w.AddChunk(f, m[k].Counts[i]); err != nil {
-				return err
-			}
-		}
-		return nil
-	}, attached, at)
-}
-
-func render(count func(repodata.Kind) int, add func(repodata.Kind, *repodata.Writer) error, attached []Attached, at time.Time) (Generation, error) {
+// Assemble completes one generation of a root whose lists are written (R-RPM-005, R-RPM-011): each attached document, the group file
+// plain and compressed, the others compressed, and repomd.xml, which names them and the lists with revision and timestamps at the
+// build's time (R-RPM-012).
+func Assemble(lists Lists, attached []Attached, at time.Time) Generation {
 	ts := at.Unix()
 	g := Generation{Hashed: map[string]string{}}
-	var data []repodata.Data
-	for _, k := range []repodata.Kind{repodata.Primary, repodata.Filelists, repodata.Other} {
-		var buf bytes.Buffer
-		w, err := repodata.NewWriter(&buf, k, count(k))
-		if err != nil {
-			return Generation{}, err
-		}
-		if err := add(k, w); err != nil {
-			return Generation{}, err
-		}
-		d, err := w.Close(ts)
-		if err != nil {
-			return Generation{}, err
-		}
-		g.add(d, buf.Bytes(), MediaZstd)
+	data := make([]repodata.Data, 0, len(lists)+len(attached)+1)
+	for _, d := range lists {
+		d.Timestamp = ts
 		data = append(data, d)
+		g.Hashed[d.Location] = d.Checksum
+	}
+	add := func(body []byte, d repodata.Data, media string) {
+		data = append(data, d)
+		g.Files = append(g.Files, File{Path: d.Location, Body: body, Media: media})
+		g.Hashed[d.Location] = d.Checksum
 	}
 	for _, kind := range repodata.AttachedKinds() {
 		i := slices.IndexFunc(attached, func(a Attached) bool { return a.Name == kind.Name })
@@ -137,20 +105,13 @@ func render(count func(repodata.Kind) int, add func(repodata.Kind, *repodata.Wri
 		}
 		if kind.Plain != "" {
 			body, d := repodata.Attached(kind.Plain, kind.Name, attached[i].Body, false, ts)
-			g.add(d, body, MediaXML)
-			data = append(data, d)
+			add(body, d, MediaXML)
 		}
 		body, d := repodata.Attached(kind.Zst, kind.Name, attached[i].Body, true, ts)
-		g.add(d, body, MediaZstd)
-		data = append(data, d)
+		add(body, d, MediaZstd)
 	}
 	g.RepoMD = repodata.RepoMD(ts, data)
-	return g, nil
-}
-
-func (g *Generation) add(d repodata.Data, body []byte, media string) {
-	g.Files = append(g.Files, File{Path: d.Location, Body: body, Media: media})
-	g.Hashed[d.Location] = d.Checksum
+	return g
 }
 
 // GivenUp are the paths, relative to the root, that a build removes: those of the dropped generations that no kept generation (the new

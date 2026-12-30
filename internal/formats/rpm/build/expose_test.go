@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmfile"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmtest"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rpmtest/rpmtree"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmver"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
@@ -23,7 +24,7 @@ import (
 // view give the same files, and a view that keeps nothing gives three files of no package. Microseconds; three packages of a few hundred
 // bytes.
 func TestR_RPM_029_AnEndpointsGenerationListsWhatItExposes(t *testing.T) {
-	published, err := build.Render(exposeFrames(t,
+	published, err := rpmtree.Render(exposeFrames(t,
 		rpmtest.Spec{Name: "quader-hello", Version: "1.0", Release: "1"},
 		rpmtest.Spec{Name: "quader-hello", Version: "2.0", Release: "1"},
 		rpmtest.Spec{Name: "quader-tool", Version: "0.5", Release: "3", Epoch: 2, HasEpoch: true},
@@ -107,11 +108,11 @@ func TestR_RPM_029_MetadataAVirtualPublishedReadBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	local, err := build.Render([]build.Frames{e.Frames}, nil, time.Unix(1, 0))
+	local, err := rpmtree.Render([]build.Frames{e.Frames}, nil, time.Unix(1, 0))
 	if err != nil {
 		t.Fatal(err)
 	}
-	merged := build.Merged{{}, {}, {}}
+	var primary []byte
 	body, location, err := sourceOf(t, local)(repodata.Primary)
 	if err != nil {
 		t.Fatal(err)
@@ -121,17 +122,12 @@ func TestR_RPM_029_MetadataAVirtualPublishedReadBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	if n, err := repodata.ReadPrimary(r, repodata.DefaultLimits(), nil, func(p repodata.PackageRow) error {
-		merged[repodata.Primary].Add(repodata.Relocate(p.Raw, p.LocationSpan, "members/"+strings.Repeat("k", 64)+"/"+p.Location))
+		primary = append(repodata.Relocate(p.Raw, p.LocationSpan, "members/"+strings.Repeat("k", 64)+"/"+p.Location), '\n')
 		return nil
 	}); err != nil || n != 1 {
 		t.Fatalf("a member with the longest values: %d packages, %v", n, err)
 	}
-	merged[repodata.Filelists].Add([]byte(unzstd(t, e.Filelists)))
-	merged[repodata.Other].Add([]byte(unzstd(t, e.Other)))
-	for _, c := range merged {
-		c.Flush()
-	}
-	virtual, err := build.RenderMerged(merged, nil, time.Unix(1, 0))
+	virtual, err := rpmtree.Render([]build.Frames{{Primary: repodata.Frame(primary), Filelists: e.Filelists, Other: e.Other}}, nil, time.Unix(1, 0))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,20 +150,16 @@ func TestR_RPM_029_AMembersLargestElementIsStillCut(t *testing.T) {
 	element := `<package type="rpm"><name>a</name><arch>noarch</arch><version epoch="0" ver="1" rel="1"/><checksum type="sha256" pkgid="YES">` +
 		id + `</checksum><location href='` + strings.Repeat(`"`, repodata.MaxLocationBytes) + `'/><description></description></package>`
 	element = strings.Replace(element, "<description>", "<description>"+strings.Repeat("a", lim.ElementBytes-len(element)), 1)
-	merged := build.Merged{{}, {}, {}}
+	var primary []byte
 	n, err := repodata.ReadPrimary(strings.NewReader(string(repodata.Primary.Head(1))+element+string(repodata.Primary.Tail())), lim, nil, func(p repodata.PackageRow) error {
-		merged[repodata.Primary].Add(repodata.Relocate(p.Raw, p.LocationSpan, "members/"+strings.Repeat("k", 64)+"/"+p.Location))
+		primary = append(repodata.Relocate(p.Raw, p.LocationSpan, "members/"+strings.Repeat("k", 64)+"/"+p.Location), '\n')
 		return nil
 	})
 	if err != nil || n != 1 {
 		t.Fatalf("a member's element of the whole bound: %d packages, %v", n, err)
 	}
-	merged[repodata.Filelists].Add([]byte(`<package pkgid="` + id + `"/>`))
-	merged[repodata.Other].Add([]byte(`<package pkgid="` + id + `"/>`))
-	for _, c := range merged {
-		c.Flush()
-	}
-	virtual, err := build.RenderMerged(merged, nil, time.Unix(1, 0))
+	other := repodata.Frame([]byte(`<package pkgid="` + id + `"/>`))
+	virtual, err := rpmtree.Render([]build.Frames{{Primary: repodata.Frame(primary), Filelists: other, Other: other}}, nil, time.Unix(1, 0))
 	if err != nil {
 		t.Fatal(err)
 	}

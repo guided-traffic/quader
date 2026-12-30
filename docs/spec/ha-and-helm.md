@@ -4931,7 +4931,7 @@ worker:
       maxUnavailable: 0
   terminationGracePeriodSeconds: 300    # jobs persist their cursor before exit
   spool:
-    sizeLimit: 5Gi                      # also the working space of the image scanning's detection (config.vulnerabilities.images.scan_dir below this spool), admitted through the spool budget (sizeLimit minus spool.headroom): the unpacked database (1.6 GiB on 2026-11-10, validated with 2 GiB) and 512 MiB for the rest, validated for the pool that claims the queue vuln; the images are analysed in the scanner's spool (Q-HA-318). Workers spool only cache fills of jobs, the artifacts of a mirror pass (at most the background share B of a repository at a time, each up to the repository maxArtifactBytes), one advisory archive while a sync runs (config.vulnerabilities.sources.osv.max_archive_size, validated), the compressed indexes of the one Debian suite an index job builds and, from P1, the nuget-symbol-index job's one extracted PDB at a time (formats/nuget.md)
+    sizeLimit: 5Gi                      # also the working space of the image scanning's detection (config.vulnerabilities.images.scan_dir below this spool), admitted through the spool budget (sizeLimit minus spool.headroom): the unpacked database (1.6 GiB on 2026-11-10, validated with 2 GiB) and 512 MiB for the rest, validated for the pool that claims the queue vuln; the images are analysed in the scanner's spool (Q-HA-318). Workers spool only cache fills of jobs, the artifacts of a mirror pass (at most the background share B of a repository at a time, each up to the repository maxArtifactBytes), one advisory archive while a sync runs (config.vulnerabilities.sources.osv.max_archive_size, validated), the compressed indexes of the one Debian suite or RPM root an index job builds and, from P1, the nuget-symbol-index job's one extracted PDB at a time (formats/nuget.md)
   resources:
     requests:
       cpu: 500m
@@ -6169,7 +6169,8 @@ Priority: **MVP** · Covers: HA-005
   `ui.deploy.max_upload_bytes` (Q-UI-106), so its spool needs that bound plus headroom. Remote-cache fills use the
   spool too (R-STOR-004). Example: 20 concurrent uploads of 500 MB, plus 2 GiB, needs about 12 GiB.
   A `worker` pod spools only the cache fills of jobs, the compressed indexes of the one suite a `deb-index` job builds
-  ([formats/debian.md](formats/debian.md) R-DEB-010) and, from P1, the `nuget-symbol-index` job,
+  ([formats/debian.md](formats/debian.md) R-DEB-010), the lists of the one root an `rpm-index` job builds
+  ([formats/rpm.md](formats/rpm.md) R-RPM-012) and, from P1, the `nuget-symbol-index` job,
   which spools one extracted PDB at a time ([formats/nuget.md](formats/nuget.md) R-NUGET-021), so
   its default is smaller.
 - A `worker` spool also holds one advisory archive while a sync runs ([vulnerability-scanning.md](vulnerability-scanning.md)

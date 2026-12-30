@@ -67,10 +67,11 @@ func build(t *testing.T, k repodata.Kind, fs []repodata.Frames) ([]byte, repodat
 			t.Fatal(err)
 		}
 	}
-	d, err := w.Close(fileTime)
+	d, err := w.Close()
 	if err != nil {
 		t.Fatal(err)
 	}
+	d.Timestamp = fileTime
 	sum := sha256.Sum256(file.Bytes())
 	if d.Checksum != hex.EncodeToString(sum[:]) || d.Size != int64(file.Len()) || d.Location != "repodata/"+d.Checksum+"-"+k.Type()+".xml.zst" {
 		t.Errorf("the entry of %s does not describe the file: %+v", k.Type(), d)
@@ -180,7 +181,7 @@ func TestR_RPM_005_FramesConcatenateToOneDocument(t *testing.T) {
 	}
 	var file bytes.Buffer
 	w, _ := repodata.NewWriter(&file, repodata.Primary, 1)
-	if _, err := w.Close(1); err == nil {
+	if _, err := w.Close(); err == nil {
 		t.Error("a file with fewer frames than its head announced closed")
 	}
 	if !bytes.Equal(file.Bytes(), repodata.Frame(repodata.Primary.Head(1))) {

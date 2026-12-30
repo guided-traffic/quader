@@ -23983,10 +23983,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-142 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+143 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 142 questions</summary>
+<summary>Q-RPM: 143 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24132,6 +24132,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-51700](spec/formats/rpm.md#q-rpm-51700--a-package-whose-scripts-pass-a-bound-has-unread-scripts) | A package whose scripts pass a bound has unread scripts | Decided by the development agent on 2026-12-29 | (b). | — |
 | [Q-RPM-51710](spec/formats/rpm.md#q-rpm-51710--a-trigger-is-named-with-what-it-watches) | A trigger is named with what it watches | Decided by the development agent on 2026-12-29 | (b). | — |
 | [Q-RPM-51720](spec/formats/rpm.md#q-rpm-51720--a-package-uploaded-before-its-scripts-were-read-stays-pending) | A package uploaded before its scripts were read stays pending | Decided by the development agent on 2026-12-29 | (a). | — |
+| [Q-RPM-51830](spec/formats/rpm.md#q-rpm-51830--a-build-reads-its-packages-in-pages-and-writes-its-lists-to-the-spool) | A build reads its packages in pages and writes its lists to the spool | Decided by the development agent on 2026-12-30 (SRF-RPMBUILDSTREAM-1) | (a) for each. | — |
 
 </details>
 

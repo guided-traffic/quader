@@ -649,26 +649,48 @@ func (q *Queries) RpmRootDocuments(ctx context.Context, arg RpmRootDocumentsPara
 }
 
 const rpmRootFrames = `-- name: RpmRootFrames :many
-SELECT primary_xml, filelists_xml, other_xml
-  FROM rpm_packages
- WHERE repo_id = $1::bigint AND root = $2::text AND state = 'live'
- ORDER BY path
+SELECT s.path, s.primary_xml, s.filelists_xml, s.other_xml
+  FROM (SELECT p.path, p.primary_xml, p.filelists_xml, p.other_xml, row_number() OVER w AS n,
+               sum(octet_length(p.primary_xml)::bigint + octet_length(p.filelists_xml) + octet_length(p.other_xml)) OVER w AS through
+          FROM (SELECT path, primary_xml, filelists_xml, other_xml
+                  FROM rpm_packages
+                 WHERE repo_id = $1::bigint AND root = $2::text AND state = 'live'
+                   AND path > $3::text AND path < $4::text
+                 ORDER BY path
+                 LIMIT $5::int) p
+        WINDOW w AS (ORDER BY p.path ROWS UNBOUNDED PRECEDING)) s
+ WHERE s.n = 1 OR s.through <= $6::bigint
+ ORDER BY s.path
 `
 
 type RpmRootFramesParams struct {
-	RepoID int64
-	Root   string
+	RepoID   int64
+	Root     string
+	After    string
+	Before   string
+	MaxRows  int32
+	MaxBytes int64
 }
 
 type RpmRootFramesRow struct {
+	Path         string
 	PrimaryXml   []byte
 	FilelistsXml []byte
 	OtherXml     []byte
 }
 
-// The live packages' frames of the root a build lists, by path: a build reads no package file (R-RPM-012).
+// The next live packages' frames of the root a build lists, by path (R-RPM-012, Q-RPM-51830): those after a path and before the end of
+// the root's paths, at most max_rows and max_bytes of frames, and always the first. The size of a frame is read without the frame, and
+// the walk of the paths ends with the page.
 func (q *Queries) RpmRootFrames(ctx context.Context, arg RpmRootFramesParams) ([]RpmRootFramesRow, error) {
-	rows, err := q.db.Query(ctx, rpmRootFrames, arg.RepoID, arg.Root)
+	rows, err := q.db.Query(ctx, rpmRootFrames,
+		arg.RepoID,
+		arg.Root,
+		arg.After,
+		arg.Before,
+		arg.MaxRows,
+		arg.MaxBytes,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -676,7 +698,12 @@ func (q *Queries) RpmRootFrames(ctx context.Context, arg RpmRootFramesParams) ([
 	items := []RpmRootFramesRow{}
 	for rows.Next() {
 		var i RpmRootFramesRow
-		if err := rows.Scan(&i.PrimaryXml, &i.FilelistsXml, &i.OtherXml); err != nil {
+		if err := rows.Scan(
+			&i.Path,
+			&i.PrimaryXml,
+			&i.FilelistsXml,
+			&i.OtherXml,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -724,6 +751,23 @@ func (q *Queries) RpmRootGenerations(ctx context.Context, arg RpmRootGenerations
 		return nil, err
 	}
 	return items, nil
+}
+
+const rpmRootPackages = `-- name: RpmRootPackages :one
+SELECT count(*) FROM rpm_packages WHERE repo_id = $1::bigint AND root = $2::text AND state = 'live'
+`
+
+type RpmRootPackagesParams struct {
+	RepoID int64
+	Root   string
+}
+
+// The number of live packages of the root a build lists, which the head of each list states before the first of them is read.
+func (q *Queries) RpmRootPackages(ctx context.Context, arg RpmRootPackagesParams) (int64, error) {
+	row := q.db.QueryRow(ctx, rpmRootPackages, arg.RepoID, arg.Root)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const rpmRootSeqs = `-- name: RpmRootSeqs :many

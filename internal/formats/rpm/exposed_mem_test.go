@@ -19,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmfile"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmtest"
+	"github.com/guided-traffic/quader/internal/formats/rpm/rpmtest/rpmtree"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
@@ -136,7 +137,7 @@ func publish(at time.Time) func(h *formattest.Host) error {
 		}
 		t.mu.Unlock()
 		for _, root := range roots {
-			gen, err := build.Render(byRoot[root], attached[root], at)
+			gen, err := rpmtree.Render(byRoot[root], attached[root], at)
 			if err != nil {
 				return err
 			}
@@ -181,7 +182,7 @@ func publishedWith(root string, at time.Time, attached []build.Attached, hrefs [
 			}
 			frames = append(frames, e.Frames)
 		}
-		gen, err := build.Render(frames, attached, at)
+		gen, err := rpmtree.Render(frames, attached, at)
 		if err != nil {
 			return err
 		}

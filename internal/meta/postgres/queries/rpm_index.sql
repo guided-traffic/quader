@@ -48,12 +48,26 @@ SELECT root, change_seq, built_seq, generation,
   FROM rpm_roots
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = sqlc.arg(root)::text;
 
+-- name: RpmRootPackages :one
+-- The number of live packages of the root a build lists, which the head of each list states before the first of them is read.
+SELECT count(*) FROM rpm_packages WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = sqlc.arg(root)::text AND state = 'live';
+
 -- name: RpmRootFrames :many
--- The live packages' frames of the root a build lists, by path: a build reads no package file (R-RPM-012).
-SELECT primary_xml, filelists_xml, other_xml
-  FROM rpm_packages
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = sqlc.arg(root)::text AND state = 'live'
- ORDER BY path;
+-- The next live packages' frames of the root a build lists, by path (R-RPM-012, Q-RPM-51830): those after a path and before the end of
+-- the root's paths, at most max_rows and max_bytes of frames, and always the first. The size of a frame is read without the frame, and
+-- the walk of the paths ends with the page.
+SELECT s.path, s.primary_xml, s.filelists_xml, s.other_xml
+  FROM (SELECT p.path, p.primary_xml, p.filelists_xml, p.other_xml, row_number() OVER w AS n,
+               sum(octet_length(p.primary_xml)::bigint + octet_length(p.filelists_xml) + octet_length(p.other_xml)) OVER w AS through
+          FROM (SELECT path, primary_xml, filelists_xml, other_xml
+                  FROM rpm_packages
+                 WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = sqlc.arg(root)::text AND state = 'live'
+                   AND path > sqlc.arg(after)::text AND path < sqlc.arg(before)::text
+                 ORDER BY path
+                 LIMIT sqlc.arg(max_rows)::int) p
+        WINDOW w AS (ORDER BY p.path ROWS UNBOUNDED PRECEDING)) s
+ WHERE s.n = 1 OR s.through <= sqlc.arg(max_bytes)::bigint
+ ORDER BY s.path;
 
 -- name: RpmRootDocuments :many
 -- The attached documents of the root a build lists (R-RPM-011).

@@ -191,7 +191,7 @@ func TestR_RPM_016_ReadPrimaryRows(t *testing.T) {
 	for _, f := range frames(t) {
 		_ = w.Add(f.Primary)
 	}
-	d, _ := w.Close(1)
+	d, _ := w.Close()
 	dr, err := repodata.Decompress(&file, d.Location, 1<<20)
 	if err != nil {
 		t.Fatal(err)

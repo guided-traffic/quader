@@ -9612,3 +9612,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 
 No client and no end-to-end case. With 25 formats nothing grows. The stand-in of a build's publication port (`indexjobtest`) is shared:
 another format's build adds its own case and no fixture.
+
+## 517. What the streamed build of the RPM metadata adds (SRF-RPMBUILDSTREAM-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/rpm` | `TestR_RPM_012_ABuildHoldsNoList`: the live heap of a build of 500 and of 5,000 packages | 0.1 s, 0.3 s with race and coverage | one frame of 2 KiB, written 16,500 times | none measurable |
+| Unit, `internal/formatdata/rpm` | `TestR_RPM_021_AMergeHoldsNoList`: the live heap after a merge of 120 packages | 0.1 s, 1.5 s with race and coverage | 1.5 MiB of generated metadata, merged twice | `unit` about 2 s |
+| Unit, `internal/formatdata/rpm` | `TestR_RPM_012_APublishedRoot`, `TestR_RPM_012_EveryWayOutEmptiesTheSpool`, `TestR_RPM_006_AKeyWithdrawnDuringABuildSignsNothing`, `TestR_RPM_021_AFaultOfTheSpoolIsNoMembersFault` | under 0.1 s | packages of a hundred bytes | none measurable |
+| Integration, `postgres` | the pages of a root in `TestR_RPM_012_TheSumsOfARoot` | under 0.1 s | the rows the test holds | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows.

@@ -9,11 +9,15 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math/rand/v2"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
+	"github.com/guided-traffic/quader/internal/formatdata/indexjob/indexjobtest"
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
@@ -71,6 +75,41 @@ func onePackage(files memberFiles, key string) {
 	files[key+"/other.xml"] = `<otherdata xmlns="http://linux.duke.edu/metadata/other"><package pkgid="` + id + `"/></otherdata>`
 }
 
+// mergeOf merges the members of the top and returns its lists, decompressed, by their kind. Whatever the merge says, the spool is empty once
+// its files are closed; after a merge it holds the three lists and nothing else.
+func mergeOf(t *testing.T, vb *virtualBuild, in []memberInput) (out [3]string, err error) {
+	t.Helper()
+	port := indexjobtest.New(t)
+	spools := indexjob.NewSpools(port, nil)
+	defer func() {
+		spools.Close()
+		port.Empty("a merge")
+	}()
+	merged, _, err := vb.merge(t.Context(), "", in, spools)
+	if err != nil {
+		return out, err
+	}
+	var size int64
+	for k, body := range merged.bodies {
+		r, err := repodata.Decompress(body.Reader(), merged.data[k].Location, 1<<20)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := io.ReadAll(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n := strings.Count(string(b), "<package "); !strings.Contains(string(b), fmt.Sprintf(` packages="%d"`, n)) {
+			t.Errorf("the merged %s of %d packages states another number:\n%s", repodata.Kind(k).Type(), n, b)
+		}
+		out[k], size = string(b), size+body.Size
+	}
+	if port.Reserved() != size {
+		t.Errorf("after a merge the spool holds %d bytes, its lists have %d", port.Reserved(), size)
+	}
+	return out, nil
+}
+
 // memberFailure is the member a merge names as the cause, and its message.
 func memberFailure(t *testing.T, err error) (member, message string) {
 	t.Helper()
@@ -94,14 +133,14 @@ func TestR_RPM_019_TheMembersOfARootShareTheSumOfTheirRows(t *testing.T) {
 
 	lim.KeptBytes = 2 * row
 	vb, in := virtualOf(lim, files)
-	merged, _, err := vb.merge(t.Context(), "", in)
-	if err != nil || merged[repodata.Primary].Total != 2 {
+	merged, err := mergeOf(t, vb, in)
+	if err != nil || strings.Count(merged[repodata.Primary], "<package ") != 2 {
 		t.Fatalf("two members at the bound: %v", err)
 	}
 
 	lim.KeptBytes--
 	vb, in = virtualOf(lim, files)
-	_, _, err = vb.merge(t.Context(), "", in)
+	_, err = mergeOf(t, vb, in)
 	if member, message := memberFailure(t, err); member != "os/all" || !strings.Contains(message, "more than 681 bytes") || !strings.Contains(message, "os/b") {
 		t.Errorf("two members past the bound together name %s: %s; want the virtual repository, the bound and where it was passed", member, message)
 	}
@@ -109,7 +148,7 @@ func TestR_RPM_019_TheMembersOfARootShareTheSumOfTheirRows(t *testing.T) {
 	lim.KeptBytes = row
 	files["b/primary.xml"] = strings.Replace(files["b/primary.xml"], "p.rpm", "longer.rpm", 1)
 	vb, in = virtualOf(lim, files)
-	_, _, err = vb.merge(t.Context(), "", in)
+	_, err = mergeOf(t, vb, in)
 	if member, message := memberFailure(t, err); member != "os/b" {
 		t.Errorf("a member past the bound by itself names %s: %s; want os/b", member, message)
 	}
@@ -127,27 +166,27 @@ func TestR_RPM_021_AListTooLargeToMergeFailsUnderAName(t *testing.T) {
 	lim := repodata.DefaultLimits()
 	lim.FileBytes = int64(len(files["b/filelists.xml"]))
 	vb, in := virtualOf(lim, files)
-	merged, _, err := vb.merge(t.Context(), "", in)
+	merged, err := mergeOf(t, vb, in)
 	if err != nil {
 		t.Fatalf("the members at the bound of a stored file: %v", err)
 	}
 
 	lim.FileBytes--
 	vb, in = virtualOf(lim, files)
-	_, _, err = vb.merge(t.Context(), "", in)
+	_, err = mergeOf(t, vb, in)
 	if member, message := memberFailure(t, err); member != "os/b" || !strings.Contains(message, fmt.Sprintf("its filelists.xml is larger than %d bytes", lim.FileBytes)) {
 		t.Errorf("a member's file past the bound names %s: %s", member, message)
 	}
 
 	lim = repodata.DefaultLimits()
-	lim.Bytes += merged[repodata.Primary].Bytes - lim.MergedBytes()
+	lim.Bytes += int64(len(merged[repodata.Primary])-len(repodata.Primary.Head(2))-len(repodata.Primary.Tail())) - lim.MergedBytes()
 	vb, in = virtualOf(lim, files)
-	if _, _, err := vb.merge(t.Context(), "", in); err != nil {
+	if _, err := mergeOf(t, vb, in); err != nil {
 		t.Fatalf("a merged list at its bound: %v", err)
 	}
 	lim.Bytes--
 	vb, in = virtualOf(lim, files)
-	_, _, err = vb.merge(t.Context(), "", in)
+	_, err = mergeOf(t, vb, in)
 	if member, message := memberFailure(t, err); member != "os/all" || !strings.Contains(message, "the primary of the members of the top of the tree together holds more than") {
 		t.Errorf("a merged list past the bound names %s: %s", member, message)
 	}
@@ -162,13 +201,13 @@ func TestR_RPM_019_AMemberThatNamesTheZchunkFormsAloneIsMerged(t *testing.T) {
 	for i := range in[0].md.Data {
 		in[0].md.Data[i].Type += "_zck" // the location's extension says how the file is compressed
 	}
-	merged, _, err := vb.merge(t.Context(), "", in)
+	merged, err := mergeOf(t, vb, in)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, k := range []repodata.Kind{repodata.Primary, repodata.Filelists, repodata.Other} {
-		if merged[k].Total != 1 {
-			t.Errorf("the merged %s holds %d packages, want 1", k.Type(), merged[k].Total)
+		if n := strings.Count(merged[k], "<package "); n != 1 {
+			t.Errorf("the merged %s holds %d packages, want 1", k.Type(), n)
 		}
 	}
 }
@@ -212,7 +251,7 @@ func TestR_RPM_019_ARemoteMembersRefusedIndexFailsUnderItsName(t *testing.T) {
 		vb.x.Remote = &RemoteParse{Read: func(context.Context, discover.Upstream, string, int64) ([]byte, bool, error) {
 			return nil, false, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The file is refused.", errs.WithCause(cause))
 		}}
-		_, _, err := vb.merge(t.Context(), "", in)
+		_, err := mergeOf(t, vb, in)
 		var me *memberError
 		if !errors.As(err, &me) || me.reason != want || me.member != "os/a" {
 			t.Errorf("%v: %v; want %s of os/a", cause, err, want)
@@ -307,7 +346,7 @@ func TestR_RPM_019_APackageOfARemoteMemberThatDoesNotReadCostsOnlyItself(t *test
 		}
 		var log bytes.Buffer
 		vb.x.Log = slog.New(slog.NewTextHandler(&log, nil))
-		merged, _, err := vb.merge(t.Context(), "", in)
+		merged, err := mergeOf(t, vb, in)
 		if strings.HasPrefix(c.want, "os/") {
 			if member, message := memberFailure(t, err); member != c.want {
 				t.Errorf("%s: the failure names %s: %s; want %s", label, member, message, c.want)
@@ -320,17 +359,9 @@ func TestR_RPM_019_APackageOfARemoteMemberThatDoesNotReadCostsOnlyItself(t *test
 		}
 		for k, list := range merged {
 			var got []string
-			r, err := repodata.Decompress(bytes.NewReader(slices.Concat(list.Frames...)), ".zst", 1<<20)
-			if err != nil {
-				t.Fatal(err)
-			}
-			body, err := io.ReadAll(r)
-			if err != nil {
-				t.Fatal(err)
-			}
 			for m, id := range ids {
 				for _, n := range []string{"w", "x", "y", "z"} {
-					if strings.Contains(string(body), id(n)) {
+					if strings.Contains(list, id(n)) {
 						got = append(got, m+n)
 					}
 				}
@@ -344,4 +375,83 @@ func TestR_RPM_019_APackageOfARemoteMemberThatDoesNotReadCostsOnlyItself(t *test
 			t.Errorf("%s: the log says %q, want %q", label, &log, c.log)
 		}
 	}
+}
+
+// TestR_RPM_021_AFaultOfTheSpoolIsNoMembersFault: a merge whose lists the replica's spool does not take fails as itself, so that the job is
+// retried, and never under a member's name, whichever of its files it was: primary's elements, filelists, other or primary. Two packages.
+func TestR_RPM_021_AFaultOfTheSpoolIsNoMembersFault(t *testing.T) {
+	files, full := memberFiles{}, errors.New("the spool is full")
+	onePackage(files, "a")
+	onePackage(files, "b")
+	for n := 1; n <= 4; n++ {
+		vb, in := virtualOf(repodata.DefaultLimits(), files)
+		port := indexjobtest.New(t)
+		port.SpoolErr = func(i int) error {
+			if i == n {
+				return full
+			}
+			return nil
+		}
+		spools := indexjob.NewSpools(port, nil)
+		_, _, err := vb.merge(t.Context(), "", in, spools)
+		var me *memberError
+		if !errors.Is(err, full) || errors.As(err, &me) {
+			t.Errorf("file %d: the merge says %v", n, err)
+		}
+		spools.Close()
+		port.Empty("a merge the spool stopped")
+	}
+}
+
+// TestR_RPM_021_AMergeHoldsNoList: once its members are read, a merge of 120 packages with descriptions of 4 KiB that hardly compress
+// holds none of its lists, which are in the spool. 1.5 MiB of generated metadata, merged twice.
+func TestR_RPM_021_AMergeHoldsNoList(t *testing.T) {
+	files := memberFiles{}
+	for m, key := range []string{"a", "b"} {
+		var primary, ids strings.Builder
+		for i := range 60 {
+			id := fmt.Sprintf("%064x", m*60+i)
+			fmt.Fprintf(&primary, `<package type="rpm"><name>%s%d</name><arch>noarch</arch><version epoch="0" ver="1" rel="1"/><checksum type="sha256" `+
+				`pkgid="YES">%s</checksum><description>%s</description><location href="%d.rpm"/></package>`, key, i, id, noise(m*60+i, 4<<10), i)
+			fmt.Fprintf(&ids, `<package pkgid="%s"><version epoch="0" ver="%s" rel="1"/></package>`, id, noise(-m*60-i-1, 4<<10))
+		}
+		files[key+"/primary.xml"] = string(repodata.Primary.Head(60)) + primary.String() + string(repodata.Primary.Tail())
+		files[key+"/filelists.xml"] = string(repodata.Filelists.Head(60)) + ids.String() + string(repodata.Filelists.Tail())
+		files[key+"/other.xml"] = string(repodata.Other.Head(60)) + ids.String() + string(repodata.Other.Tail())
+	}
+	port := indexjobtest.New(t)
+	merge := func() (spooledLists, *indexjob.Spools) {
+		vb, in := virtualOf(repodata.DefaultLimits(), files)
+		spools := indexjob.NewSpools(port, nil)
+		merged, _, err := vb.merge(t.Context(), "", in, spools)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return merged, spools
+	}
+	_, first := merge() // the encoder every merge shares takes its window once
+	first.Close()
+	peak := indexjobtest.NewPeak()
+	merged, spools := merge()
+	defer spools.Close()
+	peak.Sample()
+	runtime.KeepAlive(files)
+	var size int64
+	for _, b := range merged.bodies {
+		size += b.Size
+	}
+	t.Logf("held after the merge: %d KiB of lists of %d KiB", peak.Bytes()>>10, size>>10)
+	if peak.Bytes() > size/3 {
+		t.Errorf("a merge holds %d bytes once its lists of %d are written", peak.Bytes(), size)
+	}
+}
+
+// noise is a text of n letters that hardly compresses.
+func noise(seed, n int) string {
+	r := rand.New(rand.NewPCG(uint64(seed), 1)) //nolint:gosec // the same text in every run
+	b := make([]byte, n)
+	for i := range b {
+		b[i] = 'a' + byte(r.IntN(26))
+	}
+	return string(b)
 }

@@ -27,10 +27,10 @@ const maxDateWaits = 4
 // Indexer builds and publishes the metadata of a local rpm repository (R-RPM-005, R-RPM-006, R-RPM-011, R-RPM-012): the handler of the
 // job rpm-index.
 type Indexer struct {
-	// Store holds the rows and reads the keys; Publisher is the publication port of the item store (Q-STOR-182), asked when a build
-	// runs because the item store is built after the data port.
+	// Store holds the rows and reads the keys; Publisher is the publication port of the item store (Q-STOR-182) with its spool, asked
+	// when a build runs because the item store is built after the data port.
 	Store     *Store
-	Publisher func() items.Publisher
+	Publisher func() indexjob.Port
 	// MetadataKeep is rpm.metadata_keep: how long a superseded generation's files, and a retired root's, stay; 0 is DefaultMetadataKeep.
 	MetadataKeep time.Duration
 	Log          *slog.Logger
@@ -41,6 +41,8 @@ type Indexer struct {
 	// BeforeCommit, if set, runs after a root is rendered and signed and before its publication (fault injection of the tests,
 	// R-RPM-012): an error stops the build of the root there.
 	BeforeCommit func(root string) error
+	// read reads a local repository's root and writes its lists; nil is readRoot. A unit test gives the rows without a database.
+	read func(ctx context.Context, repoID int64, root string, spools *indexjob.Spools) (rootInput, error)
 	// Remote is the runtime of the job rpm-remote-parse (R-RPM-016); nil fails its jobs permanently. A virtual repository's build reads its
 	// remote members through its Background and Read.
 	Remote *RemoteParse
@@ -62,11 +64,11 @@ type buildRepo struct {
 	depth int
 }
 
-// rootInput is what the build of one root reads in a REPEATABLE READ snapshot of its own: the root's row, its live packages' frames in
-// the order of their paths, its attached documents, its generations and the database's time.
+// rootInput is what the build of one root reads in a REPEATABLE READ snapshot of its own: the root's row, the lists of its live packages
+// in the order of their paths, written to the spool as they are read, its attached documents, its generations and the database's time.
 type rootInput struct {
 	row   q.RpmRootRow
-	pkgs  []build.Frames
+	lists spooledLists
 	docs  []build.Attached
 	gens  []indexbuild.Generation
 	now   time.Time
@@ -237,14 +239,19 @@ func (x *Indexer) buildRoots(ctx context.Context, repo buildRepo, roots []q.RpmD
 	if len(roots) == 0 {
 		return false, nil
 	}
-	keys, err := x.signingKeys(ctx, repo, roots)
-	if err != nil || len(keys) == 0 {
+	if keys, err := x.signingKeys(ctx, repo, roots); err != nil || len(keys) == 0 {
 		return false, err
 	}
 	var first error
 	for _, d := range roots {
 		started := time.Now()
-		outcome, readSeq, err := x.buildRoot(ctx, repo, d.Root, keys, full)
+		outcome, readSeq, err := x.buildRoot(ctx, repo, d.Root, full)
+		if errors.Is(err, errNoSigningKey) {
+			// The key was withdrawn while the root was read: recorded and not retried, as for a repository without one.
+			d.ChangeSeq = max(d.ChangeSeq, readSeq)
+			first = cmpOr(first, x.withoutKey(ctx, repo, []q.RpmDueRootsRow{d}))
+			continue
+		}
 		indexjob.Built(x.Observe, repo.ref.Class, outcome, started)
 		published = published || outcome == indexbuild.OutcomePublished
 		if err == nil {
@@ -269,19 +276,30 @@ func (x *Indexer) signingKeys(ctx context.Context, repo buildRepo, roots []q.Rpm
 	if err != nil || len(keys) > 0 {
 		return keys, err
 	}
+	return nil, x.withoutKey(ctx, repo, roots)
+}
+
+// withoutKey fails roots with no_signing_key.
+func (x *Indexer) withoutKey(ctx context.Context, repo buildRepo, roots []q.RpmDueRootsRow) error {
 	for _, d := range roots {
-		if err := x.Store.failRoot(ctx, repo.ref.ID, d.Root, max(d.ChangeSeq, d.BuiltSeq+1), indexjob.ReasonNoSigningKey); err != nil {
-			return nil, err
+		if err := x.Store.failRoot(ctx, repo.ref.ID, d.Root, max(d.ChangeSeq, d.BuiltSeq+1), reasonOf(errNoSigningKey)); err != nil {
+			return err
 		}
 	}
 	x.log().Warn("the metadata of a repository were not built: it has no primary signing key", "repository", repo.name)
-	return nil, nil
+	return nil
 }
+
+// errNoSigningKey ends the build of a root whose repository has no primary key (R-RPM-006).
+var errNoSigningKey = errors.New("rpm: the repository has no primary signing key")
 
 func reasonOf(err error) string {
 	var me *memberError
 	if errors.As(err, &me) {
 		return me.reason
+	}
+	if errors.Is(err, errNoSigningKey) {
+		return indexjob.ReasonNoSigningKey
 	}
 	if errors.Is(err, openpgp.ErrTooEarly) {
 		return "key_too_young"
@@ -346,8 +364,10 @@ func earliestOf(keys []*openpgp.Key) time.Time {
 	return t
 }
 
-// readRoot reads a root in a REPEATABLE READ snapshot of its own and holds no transaction afterwards.
-func (x *Indexer) readRoot(ctx context.Context, repoID int64, root string, withRows bool) (rootInput, error) {
+// readRoot reads a root in a REPEATABLE READ snapshot of its own and holds no transaction afterwards. With spools it writes the root's
+// lists there and reads its attached documents: all of one moment, so the lists name the same packages and their number. The transaction
+// waits for nothing but the replica's own disk (R-ARCH-019): the spool refuses a file it has no room for at once.
+func (x *Indexer) readRoot(ctx context.Context, repoID int64, root string, spools *indexjob.Spools) (rootInput, error) {
 	var in rootInput
 	err := x.Store.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		in = rootInput{}
@@ -368,14 +388,10 @@ func (x *Indexer) readRoot(ctx context.Context, repoID int64, root string, withR
 			return err
 		}
 		in.hold = indexjob.Hold{Unit: root, Token: holds[root]}
-		if withRows {
-			frames, err := qs.RpmRootFrames(ctx, q.RpmRootFramesParams{RepoID: repoID, Root: root})
-			if err != nil {
+		if spools != nil {
+			spools.Close() // the files of an attempt the transaction repeats
+			if in.lists, err = readLists(ctx, qs, spools, repoID, root); err != nil {
 				return err
-			}
-			in.pkgs = make([]build.Frames, len(frames))
-			for i, f := range frames {
-				in.pkgs[i] = build.Frames{Primary: f.PrimaryXml, Filelists: f.FilelistsXml, Other: f.OtherXml}
 			}
 			docs, err := qs.RpmRootDocuments(ctx, q.RpmRootDocumentsParams{RepoID: repoID, Root: root})
 			if err != nil {
@@ -431,8 +447,8 @@ func (x *Indexer) chooseDate(ctx context.Context, now time.Time, previous *time.
 	return time.Time{}, errors.New("rpm: the clock of the database does not reach the time a revision may carry")
 }
 
-func (x *Indexer) publisher() (items.Publisher, error) {
-	var pub items.Publisher
+func (x *Indexer) publisher() (indexjob.Port, error) {
+	var pub indexjob.Port
 	if x.Publisher != nil {
 		pub = x.Publisher()
 	}
@@ -444,22 +460,40 @@ func (x *Indexer) publisher() (items.Publisher, error) {
 
 // buildRoot renders, signs and publishes one root (R-RPM-005, R-RPM-006, R-RPM-011): the generation's content-addressed files, its
 // repomd.xml and repomd.xml.asc, and the removal of the files of the generations the retention gives up, in the one transaction of the
-// publication with the record of the generation. Nothing is held while it renders, signs or waits. readSeq is the change_seq it read.
-func (x *Indexer) buildRoot(ctx context.Context, repo buildRepo, root string, keys []*openpgp.Key, full bool) (outcome string, readSeq int64, err error) {
-	in, err := x.readRoot(ctx, repo.ref.ID, root, true)
-	if err != nil || !in.found {
-		return indexbuild.OutcomeUnchanged, 0, err
+// publication with the record of the generation. No transaction is held while it signs or waits. readSeq is the change_seq it read; the
+// keys are opened after it, since a change of the keys raises it: a build that read the raised number signs with the new ones, and one
+// whose key is withdrawn by then ends with errNoSigningKey.
+func (x *Indexer) buildRoot(ctx context.Context, repo buildRepo, root string, full bool) (outcome string, readSeq int64, err error) {
+	pub, err := x.publisher()
+	if err != nil {
+		return indexbuild.OutcomeFailed, 0, err
+	}
+	spools := indexjob.NewSpools(pub, x.Log)
+	defer spools.Close()
+	read := x.read
+	if read == nil {
+		read = x.readRoot
+	}
+	in, err := read(ctx, repo.ref.ID, root, spools)
+	if err != nil {
+		return indexbuild.OutcomeFailed, 0, err
+	}
+	if !in.found {
+		return indexbuild.OutcomeUnchanged, 0, nil
 	}
 	readSeq = in.row.ChangeSeq
+	keys, err := x.openKeys(ctx, repo.ref.ID)
+	if err == nil && len(keys) == 0 {
+		err = errNoSigningKey
+	}
+	if err != nil {
+		return indexbuild.OutcomeFailed, readSeq, err
+	}
 	date, err := x.chooseDate(ctx, in.now, indexjob.MicrosTime(in.row.PublishedUs), earliestOf(keys))
 	if err != nil {
 		return indexbuild.OutcomeFailed, readSeq, err
 	}
-	gen, err := build.Render(in.pkgs, in.docs, date)
-	if err != nil {
-		return indexbuild.OutcomeFailed, readSeq, err
-	}
-	outcome, err = x.publishRoot(ctx, repo, root, in, readSeq, gen, date, keys, full, nil)
+	outcome, err = x.publishRoot(ctx, pub, repo, root, in, readSeq, assemble(in.lists, in.docs, date), date, keys, full, nil)
 	return outcome, readSeq, err
 }
 
@@ -467,18 +501,17 @@ func (x *Indexer) buildRoot(ctx context.Context, repo buildRepo, root string, ke
 // its repomd.xml and repomd.xml.asc, and the removal of the files of the generations the retention gives up, in the one transaction of
 // the publication with the record of the generation and, for a virtual repository, of its inputs (record).
 func (x *Indexer) publishRoot(
-	ctx context.Context, repo buildRepo, root string, in rootInput, readSeq int64, gen build.Generation, date time.Time,
+	ctx context.Context, pub items.Publisher, repo buildRepo, root string, in rootInput, readSeq int64, gen generation, date time.Time,
 	keys []*openpgp.Key, full bool, record func(ctx context.Context, tx meta.Tx) error,
 ) (string, error) {
-	pub, err := x.publisher()
-	if err != nil {
-		return indexbuild.OutcomeFailed, err
-	}
 	sig, err := openpgp.DetachSign(gen.RepoMD, keys, date)
 	if err != nil {
 		return indexbuild.OutcomeFailed, err
 	}
-	files := make([]items.GeneratedFile, 0, len(gen.Files)+2)
+	files := make([]items.GeneratedFile, 0, len(gen.Hashed)+2)
+	for k, d := range gen.lists.data {
+		files = append(files, indexjob.GeneratedSpooled(build.Under(root, d.Location), gen.lists.bodies[k], build.MediaZstd, date))
+	}
 	for _, f := range gen.Files {
 		files = append(files, indexjob.Generated(build.Under(root, f.Path), f.Body, f.Media, date))
 	}
@@ -577,7 +610,7 @@ func (x *Indexer) retireRoot(ctx context.Context, repo buildRepo, d q.RpmDueRoot
 	if !gone {
 		return indexbuild.OutcomeUnchanged, wait, nil
 	}
-	in, err := x.readRoot(ctx, repo.ref.ID, d.Root, false)
+	in, err := x.readRoot(ctx, repo.ref.ID, d.Root, nil)
 	if err != nil || !in.found {
 		return indexbuild.OutcomeFailed, 0, err
 	}

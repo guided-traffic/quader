@@ -130,7 +130,7 @@ type Data struct {
 	Size int64
 	// Location is the file's path below the root: repodata/<sha256>-<name>.
 	Location string
-	// Timestamp is the build's time (R-RPM-012).
+	// Timestamp is the build's time (R-RPM-012), which the file itself does not depend on: a build sets it with repomd.xml.
 	Timestamp int64
 }
 
@@ -163,6 +163,19 @@ func (fw *Writer) AddChunk(frame []byte, n int) error {
 	return fw.write(frame)
 }
 
+// AddChunks copies frames that hold n packages' entries together, one after the other: the merged file of a virtual repository whose
+// count was known only once it was merged.
+func (fw *Writer) AddChunks(frames io.Reader, n int) error {
+	fw.added += n
+	_, err := io.Copy(rawWriter{fw}, frames)
+	return err
+}
+
+// rawWriter writes frames to a Writer without counting their packages.
+type rawWriter struct{ fw *Writer }
+
+func (w rawWriter) Write(b []byte) (int, error) { return len(b), w.fw.write(b) }
+
 func (fw *Writer) write(b []byte) error {
 	n, err := fw.w.Write(b)
 	fw.n += int64(n)
@@ -170,9 +183,9 @@ func (fw *Writer) write(b []byte) error {
 	return err
 }
 
-// Close writes the end of the file and returns its entry for repomd.xml, stamped with timestamp. It fails when the frames added are
-// not the count the head announced.
-func (fw *Writer) Close(timestamp int64) (Data, error) {
+// Close writes the end of the file and returns its entry for repomd.xml, whose Timestamp is the caller's to set. It fails when the
+// frames added are not the count the head announced.
+func (fw *Writer) Close() (Data, error) {
 	if fw.added != fw.count {
 		return Data{}, fmt.Errorf("repodata: %d frames written to a %s file of %d packages", fw.added, fw.kind.Type(), fw.count)
 	}
@@ -181,7 +194,7 @@ func (fw *Writer) Close(timestamp int64) (Data, error) {
 	}
 	sum := hex.EncodeToString(fw.sum.Sum(nil))
 	return Data{
-		Type: fw.kind.Type(), Checksum: sum, Size: fw.n, Timestamp: timestamp,
+		Type: fw.kind.Type(), Checksum: sum, Size: fw.n,
 		Location: "repodata/" + sum + "-" + fw.kind.Type() + ".xml.zst",
 	}, nil
 }
@@ -247,35 +260,42 @@ func RepoMD(revision int64, files []Data) []byte {
 const chunkBytes = 1 << 20
 
 // Chunker collects the package elements a virtual repository merges into one of its files (R-RPM-019) as zstd frames of about a MiB
-// each, so that a build holds the merged file compressed: each element followed by a line feed, as createrepo_c writes them.
+// each: each element followed by a line feed, as createrepo_c writes them.
 type Chunker struct {
+	// To takes each frame and the number of its packages as it is cut; nil keeps them in Frames and Counts.
+	To     func(frame []byte, n int) error
 	buf    []byte
 	n      int
 	Frames [][]byte
-	// Counts are the packages of each frame; Total their sum.
+	// Counts are the packages of each frame kept; Total those of every frame.
 	Counts []int
 	Total  int
 	// Bytes is the size of the merged elements, uncompressed.
 	Bytes int64
 }
 
-// Add appends one package element.
-func (c *Chunker) Add(raw []byte) {
+// Add appends one package element. It fails when To does.
+func (c *Chunker) Add(raw []byte) error {
 	c.buf = append(append(c.buf, raw...), '\n')
 	c.n++
 	c.Total++
 	c.Bytes += int64(len(raw)) + 1
 	if len(c.buf) >= chunkBytes {
-		c.Flush()
+		return c.Flush()
 	}
+	return nil
 }
 
-// Flush compresses what was added since the last frame into a frame of its own.
-func (c *Chunker) Flush() {
+// Flush compresses what was added since the last frame into a frame of its own. It fails when To does.
+func (c *Chunker) Flush() error {
 	if c.n == 0 {
-		return
+		return nil
 	}
-	c.Frames = append(c.Frames, Frame(c.buf))
-	c.Counts = append(c.Counts, c.n)
+	frame, n := Frame(c.buf), c.n
 	c.buf, c.n = c.buf[:0], 0
+	if c.To != nil {
+		return c.To(frame, n)
+	}
+	c.Frames, c.Counts = append(c.Frames, frame), append(c.Counts, n)
+	return nil
 }

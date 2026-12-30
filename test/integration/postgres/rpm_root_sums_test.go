@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -29,7 +30,7 @@ const (
 // TestR_RPM_012_TheSumsOfARoot: a root's row keeps the sums of its live packages. The step that adds them fills them for packages stored
 // before it, a trashed one left out, and every statement keeps them: one that writes, trashes, moves or removes packages of several
 // roots, the cascade of an item's and of a repository's deletion included. A write that changes no listing raises no change mark, and two
-// transactions that open the same root both count. The step runs a second time on a clone that lost its columns; a dozen rows of a few
+// transactions that open the same root both count. A build reads the packages it lists in pages (rpmPages). The step runs a second time on a clone that lost its columns; a dozen rows of a few
 // bytes, under a second.
 func TestR_RPM_012_TheSumsOfARoot(t *testing.T) {
 	st := getStack(t)
@@ -95,6 +96,7 @@ func TestR_RPM_012_TheSumsOfARoot(t *testing.T) {
 	sized(admin, local, "el10/x86_64", "more")
 	sized(admin, local, "el10/s390x", "first")
 	holds("the uploads")
+	rpmPages(t, admin, local)
 	marks := `SELECT string_agg(change_seq::text, ' ' ORDER BY repo_id, root) FROM quader.rpm_roots`
 	before := scalar[string](t, admin, marks)
 	mustExec(t, admin, `UPDATE quader.rpm_packages SET primary_bytes = primary_bytes + 1`)
@@ -136,4 +138,47 @@ func TestR_RPM_012_TheSumsOfARoot(t *testing.T) {
 
 	mustExec(t, admin, `DELETE FROM quader.repositories WHERE id = $1`, other)
 	holds("a repository's deletion")
+}
+
+// rpmPages reads the live packages of el10/x86_64, whose frames are 30, 24 and 24 bytes, as a build does (Q-RPM-51830): by path, no page
+// above its bytes or its rows, a package above the bytes in a page of its own, and none of another root, of the trash or beyond the
+// root's paths.
+func rpmPages(t *testing.T, c *pgx.Conn, repo int64) {
+	t.Helper()
+	for _, b := range []struct {
+		rows  int32
+		bytes int64
+		want  string
+	}{
+		{10, 1000, "hello more tool |"},
+		{10, 54, "hello more |tool |"},
+		{10, 53, "hello |more tool |"},
+		{10, 1, "hello |more |tool |"},
+		{2, 1000, "hello more |tool |"},
+	} {
+		var got strings.Builder
+		for after := "el10/x86_64/"; ; {
+			page, err := q.New(c).RpmRootFrames(t.Context(), q.RpmRootFramesParams{
+				RepoID: repo, Root: "el10/x86_64", After: after, Before: "el10/x86_640", MaxRows: b.rows, MaxBytes: b.bytes,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(page) == 0 {
+				break
+			}
+			for _, p := range page {
+				after = p.Path
+				name := strings.TrimSuffix(strings.TrimPrefix(p.Path, "el10/x86_64/"), ".rpm")
+				if len(p.PrimaryXml) != len(name) || len(p.FilelistsXml) != 2*len(name) || len(p.OtherXml) != 3*len(name) {
+					t.Errorf("%s has frames of %d, %d and %d bytes", p.Path, len(p.PrimaryXml), len(p.FilelistsXml), len(p.OtherXml))
+				}
+				got.WriteString(name + " ")
+			}
+			got.WriteString("|")
+		}
+		if got.String() != b.want {
+			t.Errorf("pages of %d packages and %d bytes: %s, want %s", b.rows, b.bytes, &got, b.want)
+		}
+	}
 }

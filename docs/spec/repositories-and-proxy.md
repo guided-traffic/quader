@@ -7499,8 +7499,8 @@ flowchart LR
     and never before the earliest signature time of the key that signs it.
   - **The retention rule**: a superseded generation's files stay for the format's keep period and the three newest generations always;
     removals run only inside the job.
-  - **The spool** of a build's index files (`indexjob.Spools`, [formats/debian.md](formats/debian.md) Q-DEB-53720): a file that grows with
-    the repository goes to the replica's spool as it is written and from there to the publication, never whole in memory. Debian uses it.
+  - **The spool** of a build's index files (`indexjob.Spools`, [formats/debian.md](formats/debian.md) Q-DEB-53720, [formats/rpm.md](formats/rpm.md) Q-RPM-51830): a file that grows with
+    the repository goes to the replica's spool as it is written and from there to the publication, never whole in memory. Debian and RPM use it.
   - **The publication** through the item store's port (Q-STOR-182), one transaction per build; RPM publishes each root in a transaction
     of its own ([formats/rpm.md](formats/rpm.md) Q-RPM-47).
   - **The withheld index after a restore** ([Q-ARCH-1534](architecture.md#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index)): where a restore's replay
