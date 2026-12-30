@@ -10232,3 +10232,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/maven` | a build's file by its two names and the snapshot's document against a refusing admission | under 0.01 s | a file of a few dozen bytes | none measurable |
 
 No integration case, no client and no end-to-end case. The rule is asked once at the serve point, so a further format adds nothing.
+
+## 570. What comparing the last journaled value of a setting adds (SRF-REPLAYAGAIN-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/journal/replay` | `TestR_HA_054_AHandlerLooksOverItsEntriesBeforeTheFirstIsApplied` | under 0.01 s | five entries of under 200 bytes | none measurable |
+| Unit, `internal/repository` | `TestR_REPO_061_TheLastJournaledValueOfASettingDecides`, 14 cases; two lists more in `TestR_REPO_061_AReportedSettingIsTheEntrysNote` | under 0.01 s | none | none measurable |
+| Integration, `backup` | two repositories and one replay more in `TestR_REPO_061_ATightenedSettingClosesTheRepositoryAndARemovedKeyIsGoneAgain` | under 0.1 s, estimated from the 0.02 s of a replay [J] | rows without content | `integration (backup)` the same |
+
+No client and no end-to-end case. With 25 formats the same.

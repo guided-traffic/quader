@@ -30,6 +30,7 @@ func init() {
 		Domain: "repository",
 		Events: []string{EventNarrowed, EventClaimsChanged},
 		Apply:  replayRepository,
+		Survey: surveySettings,
 	})
 }
 
@@ -94,6 +95,8 @@ type replayer struct {
 	changed   []string // the parts that changed the repository
 	suspended []string // the parts that disabled it
 	notes     []string // what a part found and only reports (Q-REPO-8300)
+	// setBy names, by the pointer of a setting that closes it, the later entry whose value decided (Q-REPO-61150).
+	setBy map[string]string
 }
 
 // open locks the repository of the entry and reads it. A repository that is missing or being deleted is unknown; a stored
@@ -741,9 +744,13 @@ func (r *replayer) outcome(parts []string) journal.Result {
 	switch {
 	case len(r.suspended) > 0:
 		res := r.o.Result(journal.Suspended, r.subject)
-		res.Detail, _ = json.Marshal(map[string]any{
+		detail := map[string]any{
 			"repository": r.subject, "parts": parts, "suspendedBy": strings.Join(r.suspended, ", "), "entry": r.o.Entry,
-		})
+		}
+		if len(r.setBy) > 0 {
+			detail["setBy"] = r.setBy
+		}
+		res.Detail, _ = json.Marshal(detail)
 		return res
 	case len(r.changed) > 0:
 		res := r.o.Result(journal.Applied, r.subject)

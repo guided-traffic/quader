@@ -173,7 +173,10 @@ the same-bucket check of R-BAK-002 what it compares against the source.
    group, and let `Apply` act on `Object.Parts` together (Q-BAK-138; the item store's `filesPart` is the example).
 5. Test with the cases of the owning page's acceptance criteria: `applied`, `already in effect`, `subject unknown`, `skipped`,
    `suspended`.
-6. Work the handler queues goes through `jobs.EnqueueTx` with a declared kind, or through a format's port, whose kinds are declared
+6. A handler that decides by a later entry sets `Handler.Survey`: it gets the handler's entries before any is applied, reads no database,
+   and `Apply` finds its result in `Env.Survey`, or nil, for which it takes the careful side (`surveySettings` of
+   [journal_replay_settings.go](../../internal/repository/journal_replay_settings.go) is the example).
+7. Work the handler queues goes through `jobs.EnqueueTx` with a declared kind, or through a format's port, whose kinds are declared
    (Q-ARCH-1513). A kind only a registry knows stops the replay at the entry, also when it runs again.
 
 **A restore fix-up.** Add a file to `internal/backup/fixup/` that calls `fixup.Register(fixup.Fixup{Name, Order, Apply})` from

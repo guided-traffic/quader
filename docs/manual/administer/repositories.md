@@ -15,10 +15,10 @@ Classes, keys and addresses: [Repositories](../use/repositories.md). A remote's 
 
 **Who:** the project's Owner, and in every project holders of `repositories:write-config` (admin, repository-admin)
 
-1. In the project's **Repositories**, select **New repository**, choose **One repository** and pick the format's tile.
+1. In the project's **Repositories**, select **New repository**, choose **One repository** and the format's tile.
 2. Choose the **Class**: **Local**, **Remote** or **Virtual**. A class the format lacks says why.
 3. Keep or change the suggested **Key**, part of every address. Key, class and format never change.
-4. A remote repository adds its **Upstream**, a virtual one its **Members** and **Deployment target**.
+4. A remote adds its **Upstream**, a virtual one its **Members** and **Deployment target**.
 5. Select **Create repository**, or **Show as API request** for JSON and curl.
 
 **Repository set** creates three: `<format>-local`, `-remote` and `-virtual` over both.
@@ -116,8 +116,8 @@ Pin rules, package ownership and these members have no field: change the **Store
 
 A restore re-applies what narrowed a repository since the restore point: patterns, pin rules, claims, removed members and
 upstream keys, stricter ownership, security, delivery and download-link settings.
-A repository that could serve more, or whose upstream, upload or format settings were tightened, is disabled and listed
-`suspended` with the change. Set it again, replaced credentials included, and enable it
+A repository that could serve more, or whose upstream, upload or format settings were tightened, even if loosened again, is
+disabled and listed `suspended` with the change. Set it again, replaced credentials included, and enable it
 ([Backup and restore](../operate/backup-and-restore.md)).
 
 ## Edit, disable or delete
@@ -127,10 +127,10 @@ opened it** offers **Copy my changes**, **Reload (discard mine)** and **Overwrit
 upstream address or host, and a looser malware, signature or vulnerability setting ask for a recent sign-in.
 
 **Advanced** holds **Disable repository**, **Move to another project** ([Projects](projects.md)) and **Delete repository**.
-A disabled remote keeps its cache: **Delete cache** there empties it in a background job and needs `delete`
+A disabled remote keeps its cache: **Delete cache** empties it in a background job and needs `delete`
 ([Permissions](permissions.md#actions)); without the right to change the settings, **Advanced** shows it alone, as on a well-known registry.
 Deleting is final and asks for the key and a recent sign-in. A member or target of a virtual repository is refused; **Delete** in
-the list's row menu then offers **Also remove it from the virtual repositories that include it**. A local or remote repository's
+the list's row menu offers **Also remove it from the virtual repositories that include it**. A local or remote repository's
 content goes in a background job.
 
 ## File operations

@@ -1022,9 +1022,10 @@ administrator enables it again.
 8. `upstreamKeysRemoved`: the named keys leave the restored key text and the read-only list beside it; other keys stay. What the
    removed keys had verified is dropped as an update drops it. A remote that verifies less with the keys left is disabled: one without
    a key, and a Hex remote whose root keys fell below two ([Q-REPO-61180](#q-repo-61180--the-upstream-keys-of-every-format-are-one-part-and-a-remote-left-with-weaker-keys-is-disabled)).
-9. `settingsTightened`, judged on the restored document before step 8 changes it: where a restored setting is looser than the journaled
-   value by the setting's rule, or a restored credential is older than the journaled write, the repository is disabled. No setting is
-   written; the printed entry names each with its value ([Q-REPO-61150](#q-repo-61150--a-setting-tightened-after-the-backup-disables-its-repository-after-a-restore-until-an-administrator-has-looked-at-it)).
+9. `settingsTightened`, judged on the restored document before step 8 changes it: where a restored setting is looser than the last
+   journaled value of the setting by its rule, or a restored credential is older than the journaled write, the repository is disabled. No
+   setting is written; the printed entry names each with its value ([Q-REPO-61150](#q-repo-61150--a-setting-tightened-after-the-backup-disables-its-repository-after-a-restore-until-an-administrator-has-looked-at-it)),
+   and `setBy` the ID of the later entry where that one set the value compared.
    A setting whose rule closes nothing for the difference found is reported: the entry's note names the repository and the journaled value, and
    the repository stays as restored
    ([Q-REPO-8300](#q-repo-8300--a-restored-list-of-an-alpine-remotes-directories-closes-the-remote-only-where-a-mirror-would-keep-a-directory-taken-off-and-is-reported-otherwise):
@@ -13692,9 +13693,16 @@ the offline mode, the upload limit and the formats' own switches as they were at
   source. The restored row is compared by its own time. A write that sends the stored value again replaces nothing and records nothing, so
   a client that repeats its whole configuration writes no entry.
 - **What the binary's catalog or a declared account writes is left out**: `quader migrate` writes it again before a replica serves.
-- **A second replay** closes a repository again only while one of its settings is looser than a value an entry since the backup carries, by
-  that setting's rule. Each entry is compared on its own, so a setting changed more than once since the backup is compared with each of its
-  values.
+- **The last journaled value of a setting decides** (*amended on 2026-12-30*). The replay finds, over all entries since the backup, the last
+  one that names a setting of a repository, and compares the restored value with that one's. A remote whose address was changed and changed
+  back stays open.
+  A value that was tightened and then loosened still closes the repository where the restored one is looser than the tightened one: a
+  loosening is not journaled (R-HA-054), so the replay does not know of it. The report prints the entry. Every entry that names the
+  setting is compared with that last value, so where the replay rolls the last entry back, an entry before it still closes the
+  repository by its value. An entry that does not read decides for no other; nor does one that carries a pin rule or whose patterns
+  not every kind of format takes, which is compared with its own value.
+- **A second replay** compares the same last values. It closes a repository again only while one of its settings is looser than the last
+  value an entry since that restore point carries, also where an administrator chose the looser value after the first replay.
 
 **Applied in the spec:** R-REPO-061; [ha-and-helm.md](ha-and-helm.md) R-HA-054. Code:
 [tightened.go](../../internal/repository/tightened.go) (`settingRules`, one row per setting, read by the writer and the replay),
@@ -18041,9 +18049,10 @@ is compared with nothing of it while it is closed.
 | (d) Journaled in either mode; closed where the remote is a mirror and its restored list holds a directory the journaled one lacks; reported in the entry's note otherwise (chosen) | The mirror fetches nothing an administrator took off; the remote stays compared and served; the administrator reads that the list changed and to which | Until then the comparison uses the backup's list |
 | (e) A closed member counts as undetermined for the check | First publishes beside it are refused until it is enabled | A state of its own beside `disabled`, which a member an administrator disabled and a placeholder (R-REPO-072) must not have |
 
-**Choice:** (d). The note names the repository and the journaled list as it reads. Each entry is compared with the remote's list on its own:
-of several notes for one remote the last holds the newest list, and a change to the list the remote has now has none, so the note asks to
-compare the list with the directories the remote should name. An entry with nothing else to do is `skipped`, as an entry whose reason is its
+**Choice:** (d). The note names the repository and the journaled list as it reads. Only the last journaled list is compared
+with the remote's
+([Q-REPO-61150](#q-repo-61150--a-setting-tightened-after-the-backup-disables-its-repository-after-a-restore-until-an-administrator-has-looked-at-it)),
+so there is one note for one remote. An entry with nothing else to do is `skipped`, as an entry whose reason is its
 note is elsewhere ([ha-and-helm.md](ha-and-helm.md) R-HA-054). **Applied in the spec:** R-REPO-061, Q-REPO-61150;
 [formats/alpine.md](formats/alpine.md) H-4036.
 

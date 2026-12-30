@@ -56,7 +56,9 @@ func publicKeyPEM(t *testing.T) string {
 // TestR_REPO_061_ATightenedSettingClosesTheRepositoryAndARemovedKeyIsGoneAgain: after a restore to t, a remote that went offline after t
 // and one whose credential was replaced after t are disabled for an administrator's review; a key taken out of apk.upstreamKeys after t
 // is out of the restored list again and the repository serves on. A setting that was loosened, and a save that repeats the stored
-// credential, write no entry. About two seconds; five repositories without content.
+// credential, write no entry. The last journaled value of a setting decides: a remote whose address was changed and changed back stays
+// open, one whose limit was lowered and raised again is disabled, since the raise is not journaled, and so is one an administrator gave
+// another address than the last journaled one, at the next replay. About two seconds; seven repositories without content.
 func TestR_REPO_061_ATightenedSettingClosesTheRepositoryAndARemovedKeyIsGoneAgain(t *testing.T) {
 	withPassword := func(offline, file string) string {
 		return `"remote":{"url":"https://upstream.example.test/","authMode":"basic","username":"reader","password":{"secretRef":{"file":"upstream.example.test/` +
@@ -77,6 +79,8 @@ func TestR_REPO_061_ATightenedSettingClosesTheRepositoryAndARemovedKeyIsGoneAgai
 	raw("resaved", "npm", withPassword("online", "old"))
 	raw("loosened", "npm", withPassword("offline", "old"))
 	raw("alpine", "apk", `"remote":{"url":"https://upstream.example.test/"},"apk":{"upstreamKeys":`+string(keys)+`}`)
+	raw("back", "npm", `"remote":{"url":"https://upstream.example.test/"}`)
+	raw("limit", "npm", `"remote":{"url":"https://upstream.example.test/","limits":{"maxArtifactBytes":100}}`)
 	w.snapshot()
 	mode := func(v string) func(map[string]any) {
 		return func(m map[string]any) { m["availability"].(map[string]any)["mode"] = v }
@@ -94,13 +98,24 @@ func TestR_REPO_061_ATightenedSettingClosesTheRepositoryAndARemovedKeyIsGoneAgai
 	})
 	w.change("loosened", "remote", mode("online"))
 	w.change("alpine", "apk", func(m map[string]any) { m["upstreamKeys"] = kept })
-	store := w.ship(3)
+	address := func(url string) func(map[string]any) { return func(m map[string]any) { m["url"] = url } }
+	limit := func(n int) func(map[string]any) {
+		return func(m map[string]any) { m["limits"].(map[string]any)["maxArtifactBytes"] = n }
+	}
+	w.change("back", "remote", address("https://other.example.test/"))
+	w.change("back", "remote", address("https://upstream.example.test/"))
+	w.change("limit", "remote", limit(50))
+	w.change("limit", "remote", limit(200))
+	store := w.ship(6)
 	w.src.close()
 
 	rst := w.tw.open(w.tw.restored)
 	sum, _ := rst.replay(store, w.tw.copied, rst.changes)
 	got := outcomes(sum)
-	for key, want := range map[string]journal.Outcome{"offline": journal.Suspended, "rotated": journal.Suspended, "alpine": journal.Applied} {
+	if o := got["repository.narrowed web/back"]; !slices.Equal(o, []journal.Outcome{journal.AlreadyInEffect, journal.AlreadyInEffect}) || rst.disabledRepo("back") {
+		t.Errorf("back: %v, disabled %v; want both entries already in effect and the repository open", o, rst.disabledRepo("back"))
+	}
+	for key, want := range map[string]journal.Outcome{"offline": journal.Suspended, "rotated": journal.Suspended, "alpine": journal.Applied, "limit": journal.Suspended} {
 		if o := got["repository.narrowed web/"+key]; !slices.Equal(o, []journal.Outcome{want}) {
 			t.Errorf("%s: %v, want %s", key, o, want)
 		}
@@ -123,5 +138,15 @@ func TestR_REPO_061_ATightenedSettingClosesTheRepositoryAndARemovedKeyIsGoneAgai
 			t.Errorf("the suspension does not name the part: %s", r.Detail)
 		}
 	}
-	secondPass(t, rst, store, w.tw.copied, 3)
+	secondPass(t, rst, store, w.tw.copied, 6)
+
+	(&narrowWorld{t: t, svc: repositories(t, rst)}).change("back", "remote", address("https://third.example.test/"))
+	sum, _ = rst.replay(store, w.tw.copied, rst.changes)
+	if o := outcomes(sum)["repository.narrowed web/back"]; !slices.Equal(o, []journal.Outcome{journal.Suspended, journal.AlreadyInEffect}) || !rst.disabledRepo("back") {
+		t.Errorf("back with a third address: %v, disabled %v; want the first entry to close it by the value of the last", o, rst.disabledRepo("back"))
+	}
+	back := slices.DeleteFunc(slices.Clone(sum.Results), func(r journal.Result) bool { return r.Subject != "web/back" })
+	if len(back) != 2 || !strings.Contains(string(back[0].Detail), `"setBy":{"/remote/url":"`+back[1].ID+`"}`) {
+		t.Errorf("back with a third address: %+v; want the first result to name the entry of the second", back)
+	}
 }

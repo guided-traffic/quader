@@ -209,12 +209,10 @@ func mirrorKeepsMore(mirror bool, restored, journaled any) bool {
 	return mirror && entryLost(restored, journaled)
 }
 
-// directoriesReported is the note of an apk remote whose directories are others than the journaled ones. Each entry is compared with the
-// remote's list on its own, at a second replay with the one an administrator set meanwhile, so the note says neither whose list the remote
-// has nor that the entry's is the one to set.
-const directoriesReported = "%s: its directories (apk.mirror.directories) are not the list a journaled change set: %s. " +
-	"Compare them with the directories the remote should name: of several such warnings the last is the newest list, and a change to the " +
-	"list it has now has none."
+// directoriesReported is the note of an apk remote whose directories are others than the last journaled ones. A second replay compares the
+// list an administrator set meanwhile, so the note says neither whose list the remote has nor that the entry's is the one to set.
+const directoriesReported = "%s: its directories (apk.mirror.directories) are not the list the last journaled change set: %s. " +
+	"Compare them with the directories the remote should name."
 
 // scopeNarrowed: a list whose emptiness means everything lost a pattern that no pattern of the new one covers.
 func scopeNarrowed(before, after any) bool {

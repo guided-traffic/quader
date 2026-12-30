@@ -422,7 +422,7 @@ The replay of an entry that was overwritten, and of one below a delete marker, r
 
 Only a holder of the key ring can sign an entry ([H-4751](#h-4751--whoever-holds-the-key-ring-can-sign-an-entry-that-a-later-restore-applies)). The handlers below
 bound what such an entry does: none grants a permission; each can deny something. The replay prints one line per entry with its outcome; it prints the detail of a result only when the
-result is `suspended` (for a repository: the repository, the parts, the part that suspended it and the whole entry).
+result is `suspended` (for a repository: the repository, the parts, the part that suspended it, the whole entry, and the ID of a later entry whose value decided).
 An `applied` repository or claims result prints no detail beyond the names of the parts in the result itself, so the administrator
 reads what an applied entry changed from the audit trail of the source and from the repository, not from the output. A line prints
 the event name and the subject quoted, because both come from the object; the subject, the detail and the note pass the scrubber (R-OPS-013), in the output and in the stored report. Every recovery is a change that widens, which is never journaled, so a later restore does not undo it.
@@ -433,7 +433,7 @@ the event name and the subject quoted, because both come from the object; the su
 | `repository.narrowed` `include` | Replaces the restored include list by its intersection with the entry's, or disables the repository when none is shared: names outside both lists become unreachable | Edit the list; enable the repository |
 | `repository.narrowed` `vulnerabilities` | Raises a member to the more blocking of both values, for example `onMissingData: block` and `enabled: true`: versions of an ecosystem whose advisory data is incomplete are refused (`vulnerability_data_missing`), and a rescan is queued | Set the member back; lowering it needs `repositories:write-config` (R-VULN-002) |
 | `repository.narrowed` `membersRemoved`, `pinsAdded`, `pinMembersRemoved` | Takes members out of a virtual repository or its pin rules, or disables it: the names of a member that is gone are unreachable through that address | Add the members back; enable the repository |
-| `repository.narrowed` `settingsTightened` | Disables the repository the entry names; it writes no setting | Enable the repository |
+| `repository.narrowed` `settingsTightened` | Disables the repository the entry names. Dated after a genuine entry that names the same setting, it decides in that entry's place: with the restored value in it, the repository stays open with the setting an administrator had tightened. It writes no setting | Enable the repository; compare the entries of one setting in the replay's output with the `log: audit` stream |
 | `repository.narrowed` `upstreamKeysRemoved` | Takes keys out of a remote's upstream keys, and disables it when it would verify less | Save the keys again; enable the repository |
 | `repository.claims_changed` | Creates claims on a local repository (the limits of 1,000 manual and 10,000 automatic claims do not stop a replayed claim, and the replay warns about a repository above one): a broad `global` claim such as `**` makes the claimant the only source of every name of the format in every virtual repository and refuses every name at the remote repositories of the format; a manual claim that overlaps another repository's claim disables the claimant, whose claim stays in effect | Replace the claims (`PUT …/claims`, a `global` claim needs `repositories:write-config`) |
 | `group.updated` with `renamedFrom` | Detaches any group from group synchronization and deletes its `oidc:*` memberships: the members the provider filled lose the group's grants until recovery | `PATCH /api/v1/groups/<name>` with `{"syncDetached": false}`; the next sign-in of each member refills the group |
@@ -656,7 +656,10 @@ compared with the run history.
 
 Component: the signature of the journal's entries ([Q-HA-588](../spec/ha-and-helm.md#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)). Subject: the accounts, tokens, repositories, tags, version numbers and signing keys
 of the restored database. Every replica holds the key ring and the runtime S3 credential, so whoever took over a running pod can sign an entry and store
-it. What it can do is [the table above](#what-a-wrong-entry-can-do-and-how-an-administrator-recovers): it denies, narrows or withholds, and it grants no permission. The same intruder
+it. What it can do is [the table above](#what-a-wrong-entry-can-do-and-how-an-administrator-recovers): it denies, narrows or withholds, and it grants no permission. One entry keeps something open:
+a `repository.narrowed` dated after a genuine one decides for the setting both name
+([Q-REPO-61150](../spec/repositories-and-proxy.md#q-repo-61150--a-setting-tightened-after-the-backup-disables-its-repository-after-a-restore-until-an-administrator-has-looked-at-it)),
+so a repository can keep the restored value of a setting that was tightened since the backup. The same intruder
 can do more at once with the pod's database login. What the journal adds is the time: the entry acts at the next restore, and it may
 name a time after the intrusion ended. **Dormant until a restore replays such an entry.**
 

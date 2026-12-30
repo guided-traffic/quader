@@ -9,6 +9,7 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -261,10 +263,135 @@ func TestR_REPO_061_ALooserRestoredSettingClosesTheRepository(t *testing.T) {
 	}
 }
 
+// entryOf is an entry of repository.narrowed of the repository replayOf restores, at the n-th second.
+func entryOf(n int, repositoryID, members string) journal.Object {
+	return journal.Object{
+		V: journal.Version, ID: fmt.Sprintf("00000000-0000-7000-8000-%012d", n), At: time.Unix(int64(n), 0).UTC(), Event: EventNarrowed,
+		Entry: json.RawMessage(`{"repositoryId":"` + repositoryID + `",` + members + `}`),
+	}
+}
+
+// rolledBack marks an entry whose transaction the replay rolls back after the survey took it: the database refuses a value of it, or its
+// handler panics.
+func rolledBack(o journal.Object) journal.Object { o.Warning = rolledBackNote; return o }
+
+const rolledBackNote = "rolled back"
+
+// dotted is the name rule of a format that refuses a name without a dot, as a module path's.
+type dotted struct{}
+
+func (dotted) Normalize(name string) (string, bool) { return name, strings.Contains(name, ".") }
+
+func tightenedValues(values string) string { return `"settingsTightened":{"values":{` + values + `}}` }
+
+// TestR_REPO_061_TheLastJournaledValueOfASettingDecides: every entry of a replay that names a setting of a repository compares the restored
+// value with that of the last one, also where the replay rolls the last one back, and the result names the entry that set the value. What
+// was tightened and then loosened closes the repository still, since no entry says that it was loosened. A later entry hides neither
+// another setting, nor another repository, nor anything where the replay refuses it. Without a survey every value is compared.
+func TestR_REPO_061_TheLastJournaledValueOfASettingDecides(t *testing.T) {
+	url := func(to string) string { return tightenedValues(`"/remote/url":"https://` + to + `.test/"`) }
+	const limit = `"/remote/limits/maxArtifactBytes":50`
+	cat := vulnCatalog()
+	cat.Register(catalog.Entry{Facts: catalog.Facts{
+		ID: "modules", Classes: []Class{Local, Remote, Virtual}, Layout: "modules", ProtocolBasePath: "/api/modules/{project}/{key}/",
+		PatternSubject: SubjectName, PackageNames: true, PinsAndClaims: true,
+	}, Names: dotted{}})
+	for _, c := range []struct {
+		name, restored string
+		entries        []journal.Object
+		closed         bool
+	}{
+		{"an address changed and changed back", `"remote":{"url":"https://a.test/"}`, []journal.Object{entryOf(1, "9", url("b")), entryOf(2, "9", url("a"))}, false},
+		{"an address changed twice", `"remote":{"url":"https://a.test/"}`, []journal.Object{entryOf(1, "9", url("b")), entryOf(2, "9", url("c"))}, true},
+		{"an address changed twice, the last entry rolled back", `"remote":{"url":"https://a.test/"}`, []journal.Object{entryOf(1, "9", url("b")), rolledBack(entryOf(2, "9", url("c")))}, true},
+		{
+			"a last entry whose pattern one kind of format takes", `"remote":{"url":"https://b.test/"}`,
+			[]journal.Object{entryOf(1, "9", url("b")), entryOf(2, "9", url("c")+`,"excludeAdded":["a//b"]`)},
+			true,
+		},
+		{"a limit lowered, then raised without an entry", `"remote":{"limits":{"maxArtifactBytes":100}}`, []journal.Object{entryOf(1, "9", tightenedValues(limit))}, true},
+		{
+			"a mirror paused, then resumed without an entry", `"remote":{"mode":"mirror"}`,
+			[]journal.Object{entryOf(1, "9", tightenedValues(`"/remote/mirror/paused":true`))},
+			true,
+		},
+		{"a user name emptied, then set again without an entry", `"remote":{"username":"a"}`, []journal.Object{entryOf(1, "9", tightenedValues(`"/remote/username":null`))}, true},
+		{
+			"another setting of the earlier entry", `"remote":{"url":"https://a.test/","limits":{"maxArtifactBytes":100}}`,
+			[]journal.Object{entryOf(1, "9", tightenedValues(`"/remote/url":"https://b.test/",`+limit)), entryOf(2, "9", url("a"))},
+			true,
+		},
+		{"a later entry of another repository", `"remote":{"url":"https://a.test/"}`, []journal.Object{entryOf(1, "9", url("b")), entryOf(2, "8", url("a"))}, true},
+		{
+			"a later entry that does not read", `"remote":{"url":"https://a.test/"}`,
+			[]journal.Object{entryOf(1, "9", url("b")), entryOf(2, "9", tightenedValues(`"/remote/url":"https://a.test/","/remote/forwardAuthOnRedirect":"no"`))},
+			true,
+		},
+		{
+			"a later entry whose pattern is refused", `"remote":{"url":"https://a.test/"}`,
+			[]journal.Object{entryOf(1, "9", url("b")), entryOf(2, "9", url("a")+`,"excludeAdded":["a//b"]`)},
+			true,
+		},
+		{
+			"a later entry whose pin rule is refused", `"remote":{"url":"https://a.test/"}`,
+			[]journal.Object{entryOf(1, "9", url("b")), entryOf(2, "9", url("a")+`,"pinsAdded":[{"pattern":"a?","members":[]}]`)},
+			true,
+		},
+		{
+			"a later entry whose pin rule the format refuses", `"remote":{"url":"https://a.test/"}`,
+			[]journal.Object{entryOf(1, "9", url("b")), entryOf(2, "9", url("a")+`,"pinsAdded":[{"pattern":"foo","members":[]}]`)},
+			true,
+		},
+		{
+			"differing copies of the last entry", `"remote":{"url":"https://a.test/"}`,
+			[]journal.Object{entryOf(1, "9", url("b")), entryOf(2, "9", url("a")), entryOf(2, "9", url("c"))},
+			true,
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			replay := func(survey any) *replayer {
+				r := replayOf(t, Remote, "modules", c.restored)
+				r.cat, r.env.Survey = cat, survey
+				r.info, r.known = cat.Lookup(r.format)
+				for _, o := range c.entries {
+					e, id, why := readNarrowed(o)
+					if why != "" || id != r.id || r.checkPatterns(e) != "" || o.Warning == rolledBackNote {
+						continue
+					}
+					r.o = o
+					if err := r.settingsTightened(e.SettingsTightened); err != nil {
+						t.Fatal(err)
+					}
+				}
+				return r
+			}
+			if r := replay(surveySettings(c.entries)); r.disabled != c.closed {
+				t.Errorf("disabled %v, want %v", r.disabled, c.closed)
+			}
+			if r := replay(nil); !r.disabled {
+				t.Error("without a survey the repository stays open, want each value compared")
+			}
+		})
+	}
+	twice := []journal.Object{entryOf(1, "9", url("b")), entryOf(2, "9", url("c"))}
+	for i, want := range []string{`"setBy":{"/remote/url":"` + twice[1].ID + `"}`, ""} {
+		r := replayOf(t, Remote, "npm", `"remote":{"url":"https://a.test/"}`)
+		r.o, r.env.Survey = twice[i], surveySettings(twice)
+		e, _, _ := readNarrowed(r.o)
+		if err := r.settingsTightened(e.SettingsTightened); err != nil {
+			t.Fatal(err)
+		}
+		res := r.outcome([]string{partSettingsTightened})
+		if detail := string(res.Detail); res.Outcome != journal.Suspended || !strings.Contains(detail, want) || want == "" && strings.Contains(detail, "setBy") {
+			t.Errorf("entry %d: %s %s, want it suspended with %q", i+1, res.Outcome, detail, want)
+		}
+	}
+}
+
 // TestR_REPO_061_AReportedSettingIsTheEntrysNote: an entry of which a setting is reported and nothing else was done is skipped with the
 // note, and the document is not written (Q-REPO-8300); beside a part that changed the repository the entry is applied, with the same
 // note, and so is one whose repository a replaced credential of the same entry closes, or that was disabled before. The note holds the list
-// as it reads, not the entry's text, in ASCII on one line, and a long one is cut.
+// as it reads, not the entry's text, in ASCII on one line, and a long one is cut. Of two journaled lists the last is reported.
 func TestR_REPO_061_AReportedSettingIsTheEntrysNote(t *testing.T) {
 	report := func(list string) *replayer {
 		r := replayOf(t, Remote, "apk", `"apk":{"mirror":{"directories":["a/x86_64"]}}`)
@@ -295,7 +422,7 @@ func TestR_REPO_061_AReportedSettingIsTheEntrysNote(t *testing.T) {
 		"[\"a/x86_64\",\n\t\"b/x86_64\"]": list, "null": "no directories", "[]": "no directories", "[\"a\\nb\"]": `["a\nb"]`,
 		"[\"a\u202eb\u009bc\"]": `["a\u202eb\u009bc"]`,
 	} {
-		if note := report(raw).notes[0]; !strings.Contains(note, " set: "+want+". ") || strings.ContainsAny(note, "\n\t\u202e\u009b") {
+		if note := report(raw).notes[0]; !strings.Contains(note, " the last journaled change set: "+want+". ") || strings.ContainsAny(note, "\n\t\u202e\u009b") {
 			t.Errorf("the note of %q is %q, want one line that names %s", raw, note, want)
 		}
 	}
@@ -318,6 +445,22 @@ func TestR_REPO_061_AReportedSettingIsTheEntrysNote(t *testing.T) {
 	}
 	if res, err := r.finish(parts); err != nil || !r.disabled || res.Outcome != journal.Skipped || !strings.Contains(res.Note, list) {
 		t.Errorf("disabled before: %+v, %v, want skipped with the note", res, err)
+	}
+	lists := []journal.Object{
+		entryOf(1, "9", tightenedValues(`"/apk/mirror/directories":["c/x86_64"]`)), entryOf(2, "9", tightenedValues(`"/apk/mirror/directories":`+list)),
+	}
+	r = replayOf(t, Remote, "apk", `"apk":{"mirror":{"directories":["a/x86_64"]}}`)
+	r.env.Survey = surveySettings(lists)
+	var outcomes []journal.Outcome
+	for _, r.o = range lists {
+		e, _, _ := readNarrowed(r.o)
+		if err := r.settingsTightened(e.SettingsTightened); err != nil {
+			t.Fatal(err)
+		}
+		outcomes = append(outcomes, r.outcome(parts).Outcome)
+	}
+	if len(r.notes) != 1 || !strings.Contains(r.notes[0], list) || !slices.Equal(outcomes, []journal.Outcome{journal.AlreadyInEffect, journal.Skipped}) {
+		t.Errorf("two lists: notes %q, outcomes %v; want the last list alone, and the entry before it already in effect", r.notes, outcomes)
 	}
 	long := `["` + strings.Repeat("a", 600) + `"]`
 	if r := report(long); len(r.notes) != 1 || strings.Contains(r.notes[0], strings.Repeat("a", 513)) || !strings.Contains(r.notes[0], "…") {

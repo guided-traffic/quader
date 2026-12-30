@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"slices"
 
+	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/wellknown"
 )
 
@@ -43,25 +44,103 @@ func allOf[T any](list []T, ok func(T) bool) bool {
 	return !slices.ContainsFunc(list, func(v T) bool { return !ok(v) })
 }
 
+// lastSettings holds, for a setting of a repository, the last entry of the replay that names it and the value it carries, more than one
+// where signed copies of that entry differ (Q-REPO-61150).
+type (
+	lastSettings map[settingOf]lastSetting
+	settingOf    struct {
+		repository int64
+		pointer    string
+	}
+	lastSetting struct {
+		entry  journal.Object // its time and ID alone
+		values []json.RawMessage
+	}
+)
+
+// surveySettings is the handler's look over the replay's entries before the first is applied (journal.Handler.Survey). An entry the
+// replay may refuse for what it reads in it decides for no other.
+func surveySettings(entries []journal.Object) any {
+	all := lastSettings{}
+	for _, o := range entries {
+		if o.Event != EventNarrowed {
+			continue
+		}
+		e, id, why := readNarrowed(o)
+		if why != "" || e.SettingsTightened == nil || !patternsRead(e) {
+			continue
+		}
+		for pointer, value := range e.SettingsTightened.Values {
+			last := all[settingOf{id, pointer}]
+			if last.entry.ID != o.ID {
+				last.values = nil
+			}
+			last.entry = journal.Object{ID: o.ID, At: o.At}
+			last.values = append(last.values, value)
+			all[settingOf{id, pointer}] = last
+		}
+	}
+	return all
+}
+
+// patternsRead reports whether every format takes the entry's patterns (replayer.checkPatterns asks the repository's, which the survey does
+// not know). A pin-rule pattern has the name rule of its format to pass, so an entry with one is in doubt; an update of a remote writes none.
+func patternsRead(e narrowedEntry) bool {
+	for _, subject := range []PatternSubject{SubjectName, SubjectPath} {
+		for _, p := range slices.Concat(e.Include, e.ExcludeAdded) {
+			if _, err := CompilePattern(subject, p); err != nil {
+				return false
+			}
+		}
+	}
+	return len(e.PinsAdded) == 0 && len(e.PinMembersRemoved) == 0
+}
+
+// lastOf returns the values a restored setting is compared with and the ID of the entry that set them: those of the last entry that names
+// it. An entry after that one, which the survey left out and the replay applies all the same, is the last itself, and without a survey
+// every entry is.
+func (r *replayer) lastOf(pointer string, own json.RawMessage) (values []json.RawMessage, id string) {
+	all, _ := r.env.Survey.(lastSettings)
+	last, ok := all[settingOf{r.id, pointer}]
+	if !ok || last.entry.Less(r.o) {
+		return []json.RawMessage{own}, r.o.ID
+	}
+	return last.values, last.entry.ID
+}
+
+// settingTightened compares one restored setting. The last entry reports what closing would not take back, so there is one note for it.
+func (r *replayer) settingTightened(rule settingRule, own json.RawMessage) {
+	values, last := r.lastOf(rule.pointer, own)
+	closes := func(v json.RawMessage) bool { return rule.tightened(r.doc, v) && rule.closesAt(r.doc, v) }
+	switch {
+	case slices.ContainsFunc(values, closes):
+		r.suspend(partSettingsTightened)
+		if last != r.o.ID {
+			if r.setBy == nil {
+				r.setBy = map[string]string{}
+			}
+			r.setBy[rule.pointer] = last
+		}
+	case last == r.o.ID && rule.tightened(r.doc, own):
+		r.notes = append(r.notes, rule.note(r.subject, own))
+	}
+}
+
 // settingsTightened replays the part settingsTightened: where a restored setting is looser than the one the update wrote, or a restored
-// credential is older than the write that replaced or removed it, the repository is disabled. A setting that closing would not take back
-// is reported in the entry's note instead, and the repository stays open (Q-REPO-8300). The entry names the settings and their
-// values, so an administrator sets them again and enables it. Nothing is written into the settings themselves: a URL, a credential or a
+// credential is older than the write that replaced or removed it, the repository is disabled. Every entry that names a setting compares it
+// with the value of the last one: after that the setting was only loosened, or not changed (Q-REPO-61150). So the comparison is made also
+// where the replay refuses or rolls back the last entry. A setting that closing would not take back is reported in the entry's note
+// instead, and the repository stays open (Q-REPO-8300). The entry names the settings and their values, and the result the later entry that
+// set one, so an administrator sets them again and enables it. Nothing is written into the settings themselves: a URL, a credential or a
 // host list of another day may not fit the rest of the restored section.
 func (r *replayer) settingsTightened(t *tightenedSettings) error {
 	if t.empty() {
 		return nil
 	}
 	for _, rule := range settingRules() {
-		after, ok := t.Values[rule.pointer]
-		if !ok || !rule.tightened(r.doc, after) {
-			continue
+		if own, ok := t.Values[rule.pointer]; ok {
+			r.settingTightened(rule, own)
 		}
-		if rule.closesAt(r.doc, after) {
-			r.suspend(partSettingsTightened)
-			continue // a setting after it may have a note
-		}
-		r.notes = append(r.notes, rule.note(r.subject, after))
 	}
 	if len(t.Credentials) == 0 {
 		return nil

@@ -71,6 +71,8 @@ type Env struct {
 	// artifact.restored and the events that store a file withhold files and bring them back through (storage.md Q-STOR-792). The
 	// restore and `quader admin post-restore` set it; a replay without it reports those entries skipped.
 	Content Content
+	// Survey is what the handler's own Survey returned; nil for a handler without one, and where the survey failed.
+	Survey any
 }
 
 // Content is what the platform's replay of a removal, a restore and a stored file asks of the item store (storage.md R-STOR-022,
@@ -111,6 +113,10 @@ type Handler struct {
 	// once, in one transaction, with Object.Parts set. It verifies what it can of an entry, and one it does not answer for is applied
 	// alone.
 	PartOf func(o Object) (Part, bool)
+	// Survey looks once over the handler's entries of the replay, in the replay's order, before the first entry of any handler is
+	// applied, for a handler that decides by a later entry; its result is Env.Survey of every Apply. It gets the entries alone and
+	// changes nothing. An Apply that finds no result takes the careful side.
+	Survey func(entries []Object) any
 }
 
 var reg = struct {

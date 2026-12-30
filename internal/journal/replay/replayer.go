@@ -100,6 +100,7 @@ func (r *Replayer) Replay(ctx context.Context, opts journal.ReplayOptions) (*jou
 	env := journal.Env{
 		Now: r.o.Now(), RestoredTo: opts.RestoredTo, Notifier: r.o.Notifier, StorageConnections: r.o.StorageConnections, Content: r.o.Content,
 	}
+	surveys := r.survey(entries)
 	var held groups
 	for _, o := range entries {
 		if w := observability.Scrub(o.Warning); w != "" {
@@ -110,6 +111,7 @@ func (r *Replayer) Replay(ctx context.Context, opts journal.ReplayOptions) (*jou
 		if !ready {
 			continue
 		}
+		env.Survey = surveys[o.Event]
 		res, err := r.apply(ctx, env, o)
 		if err != nil {
 			return sum, fmt.Errorf("journal: replaying %s %s: %w", strconv.Quote(o.Event), o.ID, err)
@@ -137,6 +139,36 @@ func (r *Replayer) Replay(ctx context.Context, opts journal.ReplayOptions) (*jou
 func (r *Replayer) Check(ctx context.Context, opts journal.ReplayOptions) ([]journal.Unreadable, error) {
 	_, bad, err := r.entries(ctx, opts.RestoredTo, opts)
 	return bad, err
+}
+
+// survey asks every handler that has one for its look over its entries and returns the results by event. A survey that panics is logged and
+// leaves nil, which its handler takes for the careful side.
+func (r *Replayer) survey(entries []journal.Object) map[string]any {
+	own := map[string][]journal.Object{} // by the handler's first event, which no other handler has
+	for _, o := range entries {
+		if h, ok := journal.HandlerFor(o.Event); ok && h.Survey != nil {
+			own[h.Events[0]] = append(own[h.Events[0]], o)
+		}
+	}
+	out := map[string]any{}
+	for first, list := range own {
+		h, _ := journal.HandlerFor(first)
+		res := r.surveyed(h, list)
+		for _, event := range h.Events {
+			out[event] = res
+		}
+	}
+	return out
+}
+
+func (r *Replayer) surveyed(h journal.Handler, entries []journal.Object) (res any) {
+	defer func() {
+		if p := recover(); p != nil {
+			r.o.Log.Error("journal survey panicked", "domain", h.Domain, "panic", fmt.Sprint(p))
+			res = nil
+		}
+	}()
+	return h.Survey(entries)
 }
 
 // entries reads the replay window that starts opts.Margin before from, and fails when the key ring cannot authenticate all of it.
