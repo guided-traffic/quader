@@ -9957,3 +9957,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 
 One render more of the version page, answered in the browser. No integration case, no client and no end-to-end case. With 25 formats
 nothing grows.
+
+## 546. What a find before a bound adds (SRF-FINDBEFOREBOUND-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/malware/scanner` | `TestR_MAL_008_AFindBeforeABoundCounts`, nine calls | 0.05 s | blobs of under 4 KiB that unpack to 128 KiB | none measurable |
+
+No client, no integration case and no end-to-end case. With 25 formats the same: the walk is one for every format.
