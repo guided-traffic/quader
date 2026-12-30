@@ -65,6 +65,9 @@ type Format struct {
 	// maxListed bounds the files of one reading of a classic index (maxListedFiles), maxNames the names of one choice of a virtual
 	// repository (repodata.MaxMergedNames); a test lowers them.
 	maxListed, maxNames int
+	// merges holds a place for each filtered classic index that is made to be held (kept.go). The format is one value of the process, whose
+	// heap the places are for.
+	merges chan struct{}
 	// now is the clock the seven days of a replaced shard are counted on (shardsSince); a test sets it to its twin's.
 	now func() time.Time
 }
@@ -75,20 +78,41 @@ var _ formats.Format = (*Format)(nil)
 type Bounds struct {
 	// HeldIndex is what a request holds at most of a classic index, and of its compressed form (index_classic.go).
 	HeldIndex int
+	// KeptIndex is what the replica's rendition cache keeps at most of one document, 0 for nothing: a filtered index past it is not held
+	// (kept.go). The composition root sets it ([Format.SetKeptIndex]).
+	KeptIndex int
 	// Shard is what an upload or a restore lets a name's shard hold at most: what Quader reads of one (Q-CONDA-1591).
 	Shard untrusted.Limits
 }
 
 // DefaultBounds are the bounds of [New].
-func DefaultBounds() Bounds { return Bounds{HeldIndex: heldIndexBytes, Shard: shardLimits()} }
+func DefaultBounds() Bounds {
+	return Bounds{HeldIndex: heldIndexBytes, KeptIndex: heldIndexBytes, Shard: shardLimits()}
+}
 
 // SetBounds replaces the bounds before the format serves, so that a test crosses them with a few bytes.
 func (f *Format) SetBounds(b Bounds) { f.bounds = b }
+
+// SetKeptIndex sets [Bounds].KeptIndex before the format serves. Replicas of one process share the format, so the value it has is not
+// written again.
+func (f *Format) SetKeptIndex(n int) {
+	if f.bounds.KeptIndex != n {
+		f.bounds.KeptIndex = n
+	}
+}
+
+// Bounds are the bounds the format serves with.
+func (f *Format) Bounds() Bounds { return f.bounds }
+
+// heldFiltered is what a request holds at most of a filtered index: no more than the cache keeps of it, so that no index is made to be held
+// at every request (Q-CONDA-78090).
+func (f *Format) heldFiltered() int { return min(f.bounds.HeldIndex, f.bounds.KeptIndex) }
 
 // New creates the format.
 func New() *Format {
 	f := &Format{
 		relations: &relationsCache{}, pending: &pendingFetches{}, bounds: DefaultBounds(), maxListed: maxListedFiles, maxNames: repodata.MaxMergedNames,
+		merges: make(chan struct{}, maxMerges),
 	}
 	f.routes = f.buildRoutes()
 	f.now = time.Now

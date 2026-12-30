@@ -48,7 +48,8 @@ func (f *Format) handleShardIndex(ctx context.Context, rq *formats.Request, w ht
 	if err != nil || x == nil {
 		return err
 	}
-	r, err := renderShardIndex(ctx, x.st, rq.RepoRef().ID, x.cp.subdir, x.filter)
+	defer x.release()
+	r, err := renderShardIndex(ctx, x.st, rq.RepoRef().ID, x.cp.subdir, x.shows())
 	switch {
 	case err != nil:
 		return err
@@ -78,6 +79,7 @@ func (f *Format) handleRepodata(ctx context.Context, rq *formats.Request, w http
 	if err != nil || x == nil {
 		return err
 	}
+	defer x.release()
 	return x.classic(ctx, f.bounds.HeldIndex)
 }
 
@@ -88,12 +90,27 @@ type indexAnswer struct {
 	st    Store
 	cp    condaPath
 	media string
-	// key names the rendering of a caller who reads the whole repository (all), and filter the names any other caller reads. changed is
+	// key names the rendering of a caller who reads the whole repository (all), and read what any other caller reads. changed is
 	// when the rows of the key's revision changed.
 	key     formats.RenditionKey
 	all     bool
-	filter  nameFilter
+	read    *namesRead
 	changed time.Time
+}
+
+// shows is the filter of the names the index lists, nil for a caller who reads the whole repository.
+func (x *indexAnswer) shows() nameFilter {
+	if x.read == nil {
+		return nil
+	}
+	return x.read.reads
+}
+
+// release gives back what the caller's filter holds, once the answer ended.
+func (x *indexAnswer) release() {
+	if x.read != nil {
+		x.read.release()
+	}
 }
 
 // openIndex answers a request of an index from its validator or its rendition, or says what to render, nil for an answered one
@@ -123,8 +140,7 @@ func (f *Format) openIndex(ctx context.Context, rq *formats.Request, w http.Resp
 		Settings: strconv.FormatInt(rq.Repo.Version, 10), RenderVersion: RenderVersion,
 	}}
 	if !all {
-		names, err := callerFilter(ctx, rq, st, cp.subdir)
-		x.filter = names.reads
+		x.read, err = callerFilter(ctx, rq, st, cp.subdir)
 		return x, err
 	}
 	rev, err := st.Revision(ctx, x.key.Repo.ID)

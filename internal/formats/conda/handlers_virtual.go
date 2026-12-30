@@ -54,7 +54,7 @@ func partial(w http.ResponseWriter, v *vview) {
 
 // handleVirtualShardIndex is GET and HEAD of `<subdir>/repodata_shards.msgpack.zst` of a virtual repository (R-CONDA-017): the names the
 // choice lists in the subdir, each with its member's shard's hash. A subdir in which a member has no shard index is 404, so the client
-// reads the classic index; a platform subdir no member lists a name in is 404 too, an empty subdir.
+// reads the classic index; a platform subdir in which the caller is shown no name is 404 too, as a local repository's.
 func (f *Format) handleVirtualShardIndex(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	cp, ok := parsePath(rq.Path.Path)
 	if !ok {
@@ -64,15 +64,16 @@ func (f *Format) handleVirtualShardIndex(ctx context.Context, rq *formats.Reques
 	if err != nil {
 		return err
 	}
-	switch {
-	case !v.c.shards:
+	if !v.c.shards {
 		return errs.NotFoundBecause("a member of the virtual repository has no shard index of " + cp.subdir + ": its classic index lists the channel")
-	case cp.subdir != noarch && !v.c.listed():
-		return notFound(cp.path())
 	}
 	reads, err := v.reads(ctx, rq)
 	if err != nil {
 		return err
+	}
+	defer reads.release()
+	if cp.subdir != noarch && !v.c.listed(reads.show()) {
+		return notFound(cp.path())
 	}
 	partial(w, v)
 	body, etag, err := v.shardIndex(ctx, rq, cp, reads)
@@ -135,13 +136,17 @@ func choiceETag(source [32]byte, what []byte) string {
 // memberRead is what the caller reads of one member of a view.
 type memberRead struct {
 	names nameFilter // nil: every name
+	// files are the files of a local member the caller's filter decided and lets pass, for an index that lists files; nil for a member read
+	// whole and for a remote one, whose names decide.
+	files *namesRead
 	// mark is the read in a key: "*" for the member read whole, "-" for nothing of it, a remote member's read set as the host names it, a
 	// local one's names the caller reads; nil where the caller's read scope states no read set. It is asked for a keyed answer alone.
 	mark func() string
 }
 
 // vreads is what the caller reads of a view's members, each in its place. It is the one value the view's indexes are filtered by, their
-// keys are made from and a shard is decided by, so no index lists a name whose shard the caller is refused.
+// keys are made from and a shard is decided by, so no index lists a name whose shard the caller is refused. The zero value reads every
+// member whole.
 type vreads struct {
 	members []memberRead
 	// seal is the read scope's: what the members' marks stand in a key as (Q-ARCH-88660).
@@ -149,8 +154,8 @@ type vreads struct {
 }
 
 // reads is the caller's read of the view's members: a name of a member passes when the caller may read it there as the member's own
-// indexes decide it (callerFilter; remoteFilter's read set, else its question).
-func (v *vview) reads(ctx context.Context, rq *formats.Request) (vreads, error) {
+// indexes decide it (callerFilter; remoteFilter's read set, else its question). The caller releases it once the answer ended.
+func (v *vview) reads(ctx context.Context, rq *formats.Request) (_ vreads, err error) {
 	names := make([]qname.Repo, len(v.ms))
 	for i, m := range v.ms {
 		names[i] = m.pm.Member.Name
@@ -161,6 +166,11 @@ func (v *vview) reads(ctx context.Context, rq *formats.Request) (vreads, error) 
 	}
 	is := func(mark string) func() string { return func() string { return mark } }
 	out := make([]memberRead, len(v.ms))
+	defer func() {
+		if err != nil {
+			vreads{members: out}.release()
+		}
+	}()
 	for i, m := range v.ms {
 		repo := m.pm.Member.Name
 		switch shape := scope.Shape(repo); {
@@ -177,7 +187,7 @@ func (v *vview) reads(ctx context.Context, rq *formats.Request) (vreads, error) 
 			if err != nil {
 				return vreads{}, err
 			}
-			out[i] = memberRead{names: read.reads, mark: read.fingerprint}
+			out[i] = memberRead{names: read.reads, files: read, mark: read.fingerprint}
 		default:
 			if set, ok := scope.ReadSet(repo); ok {
 				out[i] = memberRead{names: set.Reads, mark: set.Fingerprint}
@@ -187,6 +197,27 @@ func (v *vview) reads(ctx context.Context, rq *formats.Request) (vreads, error) 
 		}
 	}
 	return vreads{members: out, seal: scope.Seal}, nil
+}
+
+// release gives back what the filters of the local members hold.
+func (r vreads) release() {
+	for _, m := range r.members {
+		if m.files != nil {
+			m.files.release()
+		}
+	}
+}
+
+// showsFile is shows for a record of an index that lists files.
+func (r vreads) showsFile(member int, f condapkg.FileName) bool {
+	if member >= len(r.members) {
+		return true
+	}
+	m := r.members[member]
+	if m.files != nil {
+		return m.files.readsFile(f)
+	}
+	return m.names == nil || m.names(f.Name)
 }
 
 // shows says whether the caller sees a name chosen from the member.
@@ -239,8 +270,14 @@ func (f *Format) handleVirtualShard(ctx context.Context, rq *formats.Request, w 
 		return firstErr(err, gone)
 	}
 	m := v.ms[at]
-	if reads, err := v.reads(ctx, rq); err != nil || !reads.shows(at, name) {
-		return firstErr(err, gone)
+	reads, err := v.reads(ctx, rq)
+	if err != nil {
+		return err
+	}
+	shown := reads.shows(at, name)
+	reads.release() // the shard is sent at its client's pace, and only the decision needs the filter
+	if !shown {
+		return gone
 	}
 	partial(w, v)
 	if !rq.Endpoint.Rules {
@@ -415,8 +452,8 @@ func (f *Format) serveMemberFile(ctx context.Context, rq *formats.Request, w htt
 // handleVirtualRepodata is GET and HEAD of `<subdir>/repodata.json` and `.json.zst` of a virtual repository (R-CONDA-017, R-CONDA-018): the
 // build of the members' classic indexes (handlers_built.go) for a caller who reads every member whole. Any other request (a caller whose
 // read of a member depends on the name, members that are not the build's, a member left out) gets the members' indexes merged for it, each
-// record from the member its name is chosen from, shown as that member's indexes show it (serveMerged, Q-CONDA-8280). A platform subdir no
-// member lists a name in is 404.
+// record from the member its name is chosen from, shown as that member's indexes show it (serveMerged, Q-CONDA-8280). A platform subdir in
+// which the caller is shown no name is 404.
 func (f *Format) handleVirtualRepodata(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	cp, ok := parsePath(rq.Path.Path)
 	if !ok {
@@ -426,12 +463,13 @@ func (f *Format) handleVirtualRepodata(ctx context.Context, rq *formats.Request,
 	if err != nil {
 		return err
 	}
-	if cp.subdir != noarch && !v.c.listed() {
-		return notFound(cp.path())
-	}
 	reads, err := v.reads(ctx, rq)
 	if err != nil {
 		return err
+	}
+	defer reads.release()
+	if cp.subdir != noarch && !v.c.listed(reads.show()) {
+		return notFound(cp.path())
 	}
 	b, ok, err := f.virtualBuilt(ctx, rq, v, reads)
 	if err != nil {
@@ -448,7 +486,7 @@ func (f *Format) handleVirtualRepodata(ctx context.Context, rq *formats.Request,
 // it is sent, with a validator for a caller who reads its members whole and none for any other.
 func (f *Format) serveMerged(ctx context.Context, rq *formats.Request, w http.ResponseWriter, cp condaPath, v *vview, reads vreads) error {
 	show := reads.show()
-	members, docs, err := f.classicMembers(ctx, rq, v, show)
+	members, docs, err := f.classicMembers(ctx, rq, v, reads)
 	if err != nil {
 		return err
 	}
@@ -462,7 +500,7 @@ func (f *Format) serveMerged(ctx context.Context, rq *formats.Request, w http.Re
 	}
 	source := v.source("merge", v.c.seen(show), docs)
 	if set != "" {
-		return x.serve(ctx, rq, w, cp, source, set, f.bounds.HeldIndex)
+		return x.serve(ctx, rq, w, cp, source, set, f.heldFiltered(), f.merges)
 	}
 	etag := choiceETag(source, []byte(cp.path()))
 	if ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
@@ -474,13 +512,13 @@ func (f *Format) serveMerged(ctx context.Context, rq *formats.Request, w http.Re
 // classicMembers are the members of the request's merge of the view's subdir: a remote member's classic index looked up through its engine,
 // for this request alone and before any render callers share. docs is the digest of the indexes found, each in its member's place: the names
 // may be chosen by a member's shard index, so the choice's key names no classic index.
-func (f *Format) classicMembers(ctx context.Context, rq *formats.Request, v *vview, show func(int, string) bool) (ms []repodata.Member, docs [32]byte, err error) {
+func (f *Format) classicMembers(ctx context.Context, rq *formats.Request, v *vview, reads vreads) (ms []repodata.Member, docs [32]byte, err error) {
 	st, err := hostPort(rq.Host)
 	if err != nil {
 		return nil, docs, err
 	}
 	h := sha256.New()
-	ms, err = v.mergeMembers(st, show, func(m *vmember) (func(context.Context) (io.ReadCloser, error), error) {
+	ms, err = v.mergeMembers(st, reads, func(m *vmember) (func(context.Context) (io.ReadCloser, error), error) {
 		var doc *formats.RemoteDocument
 		var zst bool
 		var err error
@@ -501,9 +539,9 @@ func (f *Format) classicMembers(ctx context.Context, rq *formats.Request, v *vvi
 }
 
 // mergeMembers are the members of the merge of the view's subdir, the request's and the build's: each member's records of it (a local's
-// from its rows, a remote's from the classic index remote opens) and what it keeps, the records of the names chosen from it that show
-// lets pass (nil: every name) and, of a remote, that its rules deliver.
-func (v *vview) mergeMembers(st Store, show func(int, string) bool,
+// from its rows, a remote's from the classic index remote opens) and what it keeps, the records of the names chosen from it that reads
+// shows and, of a remote, that its rules deliver.
+func (v *vview) mergeMembers(st Store, reads vreads,
 	remote func(m *vmember) (func(context.Context) (io.ReadCloser, error), error),
 ) ([]repodata.Member, error) {
 	out := make([]repodata.Member, len(v.ms))
@@ -515,7 +553,7 @@ func (v *vview) mergeMembers(st Store, show func(int, string) bool,
 		set := m.set
 		out[i].Keep = func(fn condapkg.FileName) bool {
 			p, ok := v.c.picks[fn.Name]
-			return ok && p.member == i && p.inSub && (show == nil || show(i, fn.Name)) &&
+			return ok && p.member == i && p.inSub && reads.showsFile(i, fn) &&
 				(set == nil || set.Decide(fn.Name, fn.Version).Delivered)
 		}
 		if !m.local() {

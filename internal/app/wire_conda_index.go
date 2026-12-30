@@ -8,6 +8,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	condadata "github.com/guided-traffic/quader/internal/formatdata/conda"
+	"github.com/guided-traffic/quader/internal/formathost"
 	"github.com/guided-traffic/quader/internal/formats"
 	condaformat "github.com/guided-traffic/quader/internal/formats/conda"
 	"github.com/guided-traffic/quader/internal/jobs"
@@ -33,6 +34,16 @@ func (a *App) bindCondaBuilds(in infra, ports map[formats.ID]any) {
 		b.Blobs = in.blobs
 	}
 	st.BindBuilds(b)
+}
+
+// boundCondaIndexes tells the Conda format how large an index the rendition cache of the budget keeps, so that it holds no filtered index the
+// cache would drop (formats/conda.md Q-CONDA-78090).
+func boundCondaIndexes(budget int64) {
+	if f, ok := formats.Lookup(string(condaformat.ID)); ok {
+		if conda, ok := f.(*condaformat.Format); ok {
+			conda.SetKeptIndex(int(formathost.LargestRendition(budget)))
+		}
+	}
 }
 
 // startCondaIndex builds the handler of the job conda-index on a replica that claims jobs; the kind is registered earlier, with a handler

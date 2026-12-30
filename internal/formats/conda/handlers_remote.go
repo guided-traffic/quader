@@ -219,10 +219,10 @@ func (f *Format) handleRemoteRepodata(ctx context.Context, rq *formats.Request, 
 		if err != nil {
 			return err
 		}
-		return filteredBuild(st, b, cp, classicKeep(nil, view.reads)).serve(ctx, rq, w, cp, b.Doc.SHA256, view.fingerprint(), f.bounds.HeldIndex)
+		return filteredBuild(st, b, cp, classicKeep(nil, view.reads)).serve(ctx, rq, w, cp, b.Doc.SHA256, view.fingerprint(), f.heldFiltered(), f.merges)
 	}
 	if view != nil {
-		return filteredDoc(doc, storedZst, cp, classicKeep(nil, view.reads)).serve(ctx, rq, w, cp, doc.Digest, view.fingerprint(), f.bounds.HeldIndex)
+		return filteredDoc(doc, storedZst, cp, classicKeep(nil, view.reads)).serve(ctx, rq, w, cp, doc.Digest, view.fingerprint(), f.heldFiltered(), f.merges)
 	}
 	return f.serveClassic(ctx, rq, w, doc, storedZst, wantZst)
 }

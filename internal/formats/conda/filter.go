@@ -8,8 +8,15 @@ import (
 	"slices"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/conda/condapkg"
+	"github.com/guided-traffic/quader/internal/formats/conda/rows"
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
+
+// listedReadBytes is what a listed file weighs in the caller's filter beside its texts: its place in the listing and in the set, and the
+// room the set's map leaves free.
+const listedReadBytes = 128
 
 // filterBatch is how many file paths the caller's filter decides at once (PathsAllowed).
 const filterBatch = 512
@@ -41,17 +48,28 @@ func readAccess(ctx context.Context, rq *formats.Request, path string) (all bool
 	return false, nil, notFound(path)
 }
 
-// namesRead are the names of a subdir of a local repository, each with whether the caller may read every live file of it (callerFilter).
-type namesRead map[string]bool
+// namesRead is what a caller whose read depends on the package reads of a subdir of a local repository (callerFilter): each name with
+// whether the caller may read every live file of it, and the files it may read. What it holds is charged to the request until release.
+type namesRead struct {
+	names, files map[string]bool
+	work         *workmem.Meter
+}
 
-func (n namesRead) reads(name string) bool { return n[name] }
+func (n *namesRead) reads(name string) bool { return n.names[name] }
+
+// readsFile is reads for an index that lists files: a file is one the filter decided, so one stored since is not listed.
+func (n *namesRead) readsFile(f condapkg.FileName) bool {
+	return n.names[f.Name] && n.files[f.String()]
+}
+
+func (n *namesRead) release() { n.work.Release() }
 
 // fingerprint names the set in the key of a virtual repository's filtered index (vreads.fingerprint) by the names the caller reads. They are what the
 // repository's own index lists the caller; a name it leaves out is not told by the digest either (Q-CONDA-60750).
-func (n namesRead) fingerprint() string {
+func (n *namesRead) fingerprint() string {
 	h := sha256.New()
-	for _, name := range slices.Sorted(maps.Keys(n)) {
-		if n[name] {
+	for _, name := range slices.Sorted(maps.Keys(n.names)) {
+		if n.names[name] {
 			hashText(h, name)
 		}
 	}
@@ -60,29 +78,45 @@ func (n namesRead) fingerprint() string {
 
 // callerFilter is the filter of a caller whose read depends on the package (Q-CONDA-37): a name passes when the subdir holds a live file
 // of it and the caller may read every one of them. A shard lists every file of its name and is one set of bytes for every caller, named by
-// its hash, so a name is shown whole or not at all; a name whose files the caller reads only in part is left out, never cut.
-func callerFilter(ctx context.Context, rq *formats.Request, st Store, subdir string) (namesRead, error) {
+// its hash, so a name is shown whole or not at all; a name whose files the caller reads only in part is left out, never cut. The caller
+// releases what it returns once the answer ended.
+func callerFilter(ctx context.Context, rq *formats.Request, st Store, subdir string) (*namesRead, error) {
 	listed, err := st.Listing(ctx, rq.RepoRef().ID, subdir)
 	if err != nil {
 		return nil, err
 	}
-	allowed := namesRead{}
+	n := &namesRead{names: map[string]bool{}, files: map[string]bool{}, work: workmem.NewMeter(ctx, classicChargeStep)}
+	if err := n.decide(ctx, rq, subdir, listed); err != nil {
+		n.release()
+		return nil, err
+	}
+	return n, nil
+}
+
+// decide asks for the caller's read of each listed file.
+func (n *namesRead) decide(ctx context.Context, rq *formats.Request, subdir string, listed []rows.Listed) error {
 	for start := 0; start < len(listed); start += filterBatch {
 		batch := listed[start:min(start+filterBatch, len(listed))]
 		paths := make([]string, len(batch))
 		for i, l := range batch {
+			if err := n.work.Add(listedReadBytes + int64(len(l.Name)+len(l.File))); err != nil {
+				return err
+			}
 			paths[i] = filePath(subdir, l.File)
 		}
 		ok, err := rq.Host.PathsAllowed(ctx, rq, formats.ActionRead, paths)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		for i, l := range batch {
-			prev, seen := allowed[l.Name]
-			allowed[l.Name] = ok[i] && (prev || !seen)
+			prev, seen := n.names[l.Name]
+			n.names[l.Name] = ok[i] && (prev || !seen)
+			if ok[i] {
+				n.files[l.File] = true
+			}
 		}
 	}
-	return allowed, nil
+	return nil
 }
 
 // callerView is what a caller whose read depends on the package reads of a remote: the one value its indexes are filtered by and its

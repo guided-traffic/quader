@@ -217,7 +217,7 @@ func TestR_CONDA_010_WhatARenderHoldsDoesNotGrow(t *testing.T) {
 		"a merge": func(st Store, w *discard) error {
 			v := &vview{subdir: "linux-64", ms: []*vmember{{pm: formats.PlannedMember{Tier: formats.TierLocal}}}}
 			v.c = &vchoice{picks: map[string]vpick{"acme": {member: 0, inSub: true}}}
-			members, err := v.mergeMembers(st, nil, nil)
+			members, err := v.mergeMembers(st, vreads{}, nil)
 			if err != nil {
 				return err
 			}

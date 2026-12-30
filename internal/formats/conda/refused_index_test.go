@@ -329,7 +329,7 @@ func TestR_CONDA_017_AMemberStaysWithoutARefusedSubdir(t *testing.T) {
 			if _, named := v.c.picks["acme-other"]; v.partial != c.left || named == c.left {
 				t.Errorf("left out %t, acme-other chosen %t; want left out %t", v.partial, named, c.left)
 			}
-			if _, _, err := x.f.classicMembers(t.Context(), rq, v, nil); err != nil {
+			if _, _, err := x.f.classicMembers(t.Context(), rq, v, vreads{}); err != nil {
 				t.Errorf("the merge of the classic indexes: %v", err)
 			}
 			if c.in != platform || c.left {

@@ -921,6 +921,7 @@ func (a *App) wireFormatHost(_ context.Context, in infra, fm formatsArea, repo r
 	if err != nil {
 		return formatHostArea{}, err
 	}
+	boundCondaIndexes(int64(a.cfg.Cache.RenditionBytes))
 	// The virtual engine is the Host's Resolver (virtual resolution as a format meets it).
 	resolver, err := formathost.NewResolver(ve.engine, a.readScoper(), nil, in.readSets)
 	if err != nil {

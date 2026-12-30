@@ -51,8 +51,11 @@ func NewRenditionCache(reg *cache.Registry, budget int64) (formats.RenditionCach
 
 func (r *renditions) Get(k formats.RenditionKey) ([]byte, bool) { return r.c.Get(k) }
 
+// LargestRendition is the length of the largest document a rendition cache of the budget keeps: an eighth of it (Q-ARCH-1360).
+func LargestRendition(budget int64) int64 { return budget / 8 }
+
 func (r *renditions) Put(k formats.RenditionKey, doc []byte) {
-	if int64(len(doc)) > r.budget/8 {
+	if int64(len(doc)) > LargestRendition(r.budget) {
 		return
 	}
 	r.c.Set(k, doc)

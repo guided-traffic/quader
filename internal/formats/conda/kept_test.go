@@ -66,6 +66,13 @@ func (r *sourceRemote) Metadata(ctx context.Context, rq *formats.Request, p form
 // request; held is the bound of a held index.
 func viewHost(t *testing.T, ruled bool, held int, who *formattest.Reader) (*formattest.Host, *sourceRemote) {
 	t.Helper()
+	f := New()
+	f.bounds.HeldIndex = held
+	return viewHostOver(t, f, ruled, who)
+}
+
+func viewHostOver(t *testing.T, f *Format, ruled bool, who *formattest.Reader) (*formattest.Host, *sourceRemote) {
+	t.Helper()
 	remote := &sourceRemote{MemRemote: kitRemote(kitKept)}
 	o := hostOptions()
 	o.Class, o.RemoteURL, o.Remote = formats.Remote, kitUpstream, remote
@@ -73,8 +80,6 @@ func viewHost(t *testing.T, ruled bool, held int, who *formattest.Reader) (*form
 	if ruled {
 		o.Delivery = &formattest.DeliveryRules{Mode: rc.AllExceptBlocked, Rules: []rules.Rule{{Kind: rc.KindPackage, Name: "acme-blocked", Effect: rc.Block}}}
 	}
-	f := New()
-	f.bounds.HeldIndex = held
 	h := formattest.NewHost(f, o)
 	if ruled {
 		tw := twinOf(h)
@@ -233,6 +238,29 @@ func TestR_CONDA_015_CallersOfOneReadSetShareARender(t *testing.T) {
 				t.Errorf("two callers read the stored index %d times, want %d", both, want)
 			}
 		})
+	}
+}
+
+// TestR_CONDA_015_AFilteredIndexTakesAPlace: a remote's stored index and its build, filtered for a caller with a read set, are rendered in
+// one of the replica's places (Q-CONDA-78090), and for one without, whose index is sent while it is written, in none. Unit tier, the kit's
+// upstream of two packages, milliseconds.
+func TestR_CONDA_015_AFilteredIndexTakesAPlace(t *testing.T) {
+	for _, ruled := range []bool{false, true} {
+		for set, want := range map[string]int{"kit": 1, "": 0} {
+			f, most := New(), 0
+			who := formattest.Reader{Set: set, Reads: func(n string) bool {
+				most = max(most, len(f.merges))
+				return n == kitPackage
+			}}
+			h, _ := viewHostOver(t, f, ruled, &who)
+			r, err := get(h, noarch+"/"+FileRepodata)
+			if got := listed(t, FileRepodata, must(t, r, err, http.StatusOK).Body.Bytes()); !slices.Equal(got, []string{kitPackage}) {
+				t.Errorf("the index lists %v", got)
+			}
+			if most != want || len(f.merges) != 0 {
+				t.Errorf("under rules %v, read set %q: %d places taken, want %d, and %d after it", ruled, set, most, want, len(f.merges))
+			}
+		}
 	}
 }
 

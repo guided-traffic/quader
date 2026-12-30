@@ -5,6 +5,9 @@ import (
 	"cmp"
 	"context"
 	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -45,21 +48,30 @@ var (
 	viewRemote = qname.Repo{Project: "it", Key: "remote"}
 )
 
-// viewFixture is a virtual repository over a local member with acme-hello and acme-tool, an empty local one and a remote one with another
+// viewFixture is a virtual repository over a local member with acme-hello and acme-tool in noarch and acme-platform in linux-64, an empty local one and a remote one with another
 // acme-hello, acme-other and acme-lib, whose shard index has an entry with an empty name besides.
 type viewFixture struct {
-	t      *testing.T
-	f      *Format
-	h      *formattest.Host
-	tw     *twin
-	up     *sourceRemote
-	caller viewCaller
+	t  *testing.T
+	f  *Format
+	h  *formattest.Host
+	tw *twin
+	up *sourceRemote
+	// caller is the caller of a request, unless callers names another one by the request's X-Caller.
+	caller  viewCaller
+	callers map[string]viewCaller
+	// opened, when set, runs before a document of the remote member is opened, with the X-Caller of the request it is opened for.
+	opened func(caller string) error
+	// unread is a version whose files of the local member no caller may read.
+	unread string
 	// away names, per member, the package a claim keeps from it.
 	away map[qname.Repo]string
 	// refuse, when set, answers a request to the engine of the remote member for the caller of the name before the upstream does.
 	refuse func(caller, path string) error
 	// unnamed is the hash of the shard of the empty name.
 	unnamed [32]byte
+	// bounded makes the host's cache keep no document of more than keeps bytes, none at all at 0.
+	bounded bool
+	keeps   int
 	// rendering counts the shared renders that run, renders those that ran.
 	rendering, renders atomic.Int64
 }
@@ -69,7 +81,8 @@ func newViewFixture(t *testing.T, held int) *viewFixture {
 	spec := func(name, version string) condatest.Spec {
 		return condatest.Spec{Name: name, Version: version, Build: "py_0", Noarch: "python"}
 	}
-	b := newBuildFixture(t, []condatest.Spec{spec("acme-hello", "1.0"), spec("acme-tool", "1.0")}, nil)
+	platform := condatest.Spec{Name: "acme-platform", Version: "1.0", Build: "h0_0", Subdir: "linux-64"}
+	b := newBuildFixture(t, []condatest.Spec{spec("acme-hello", "1.0"), spec("acme-tool", "1.0"), platform}, nil)
 	c := condatest.NewChannel([]condatest.Spec{spec("acme-hello", "2.0"), spec("acme-other", "1.0"), spec("acme-lib", "1.0")}, condatest.ChannelOptions{})
 	x := &viewFixture{t: t, f: New(), tw: b.t, up: &sourceRemote{MemRemote: &formattest.MemRemote{Docs: maps.Clone(c.Docs), Artifacts: maps.Clone(c.Shards)}}}
 	ix, err := repodata.ReadShardIndex(c.Docs[noarch+"/"+FileShardIndex], shardLimits())
@@ -92,7 +105,7 @@ func newViewFixture(t *testing.T, held int) *viewFixture {
 	o := hostOptions()
 	o.Class, o.RepoID, o.RepoKey, o.Data, o.Remote, o.Resolver = formats.Virtual, 30, "all", x.tw, viewRemoteOf{x.up, x}, viewResolver{x: x}
 	o.Allow = func(tg formats.Target) error {
-		if cp, ok := parsePath(tg.Path); ok && cp.kind == kindFile && x.caller.local != nil && !x.caller.local(cp.file.Name) {
+		if cp, ok := parsePath(tg.Path); ok && cp.kind == kindFile && x.caller.local != nil && (!x.caller.local(cp.file.Name) || cp.file.Version == x.unread) {
 			return notFound(tg.Path)
 		}
 		return nil
@@ -112,6 +125,14 @@ func newViewFixture(t *testing.T, held int) *viewFixture {
 	return x
 }
 
+// callerOf is the caller of the request.
+func (x *viewFixture) callerOf(rq *formats.Request) viewCaller {
+	if c, ok := x.callers[rq.Header.Get("X-Caller")]; ok {
+		return c
+	}
+	return x.caller
+}
+
 // viewRemoteOf is the engine of the remote member: no render that callers share may call it.
 type viewRemoteOf struct {
 	*sourceRemote
@@ -119,7 +140,7 @@ type viewRemoteOf struct {
 }
 
 func (r viewRemoteOf) called(rq *formats.Request, path string) error {
-	if r.x.rendering.Load() != 0 {
+	if r.x.callers == nil && r.x.rendering.Load() != 0 { // with several callers another one's render may run
 		r.x.t.Errorf("a shared render asked the engine of the remote member for %s", path)
 	}
 	if r.x.refuse != nil {
@@ -132,7 +153,18 @@ func (r viewRemoteOf) Metadata(ctx context.Context, rq *formats.Request, p forma
 	if err := r.called(rq, p.Path); err != nil {
 		return nil, err
 	}
-	return r.sourceRemote.Metadata(ctx, rq, p, variant)
+	d, err := r.sourceRemote.Metadata(ctx, rq, p, variant)
+	if err != nil || r.x.opened == nil {
+		return d, err
+	}
+	out := *d
+	out.Open = func(ctx context.Context) (io.ReadCloser, error) {
+		if err := r.x.opened(rq.Header.Get("X-Caller")); err != nil {
+			return nil, err
+		}
+		return d.Open(ctx)
+	}
+	return &out, nil
 }
 
 func (r viewRemoteOf) Artifact(ctx context.Context, rq *formats.Request, p formats.Path, want formats.Digests, w http.ResponseWriter) error {
@@ -152,7 +184,7 @@ func (r viewResolver) Plan(_ context.Context, rq *formats.Request, _ formats.Pat
 	out := &formats.VirtualPlan{Admitted: true}
 	for i, m := range rq.Repo.Members() {
 		away := r.x.away[m.Name] != "" && r.x.away[m.Name] == cmp.Or(info.Package, info.RoutingName)
-		if away || m.Name == viewThird && r.x.caller.lacks {
+		if away || m.Name == viewThird && r.x.callerOf(rq).lacks {
 			continue
 		}
 		mrq, err := rq.Member(&m)
@@ -172,8 +204,8 @@ func (r viewResolver) KeepsAway(_ context.Context, _ *formats.Request, m formats
 	return name != "" && name == r.x.away[m.Name], nil
 }
 
-func (r viewResolver) ReadScope(context.Context, *formats.Request, []qname.Repo) (formats.ReadScope, error) {
-	return viewScope{caller: r.x.caller}, nil
+func (r viewResolver) ReadScope(_ context.Context, rq *formats.Request, _ []qname.Repo) (formats.ReadScope, error) {
+	return viewScope{caller: r.x.callerOf(rq)}, nil
 }
 
 // viewScope answers as the decision point does, a question without a name included: it is one about the repository.
@@ -237,12 +269,24 @@ func (r viewRenditions) Load(ctx context.Context, k formats.RenditionKey, render
 	if k.Repo.ID == 30 && !strings.HasPrefix(k.ReadSet, "sealed ") {
 		r.x.t.Errorf("an index of the virtual repository is kept under the marks %q, which the host did not seal", k.ReadSet)
 	}
-	return r.RenditionCache.Load(ctx, k, func(ctx context.Context) ([]byte, error) {
+	counted := func(ctx context.Context) ([]byte, error) {
 		r.x.renders.Add(1)
 		r.x.rendering.Add(1)
 		defer r.x.rendering.Add(-1)
 		return render(ctx)
-	})
+	}
+	if !r.x.bounded {
+		return r.RenditionCache.Load(ctx, k, counted)
+	}
+	doc, ok := r.Get(k)
+	if ok {
+		return doc, nil
+	}
+	doc, err := counted(ctx)
+	if err == nil && len(doc) <= r.x.keeps {
+		r.RenditionCache.Put(k, doc)
+	}
+	return doc, err
 }
 
 func (r viewRenditions) Put(k formats.RenditionKey, doc []byte) {
@@ -250,7 +294,9 @@ func (r viewRenditions) Put(k formats.RenditionKey, doc []byte) {
 	if k.Repo.ID == 30 && !strings.HasSuffix(k.Variant, "#streamed") {
 		r.x.t.Errorf("a document of the virtual repository was put under %q outside a joined render", k.Variant)
 	}
-	r.RenditionCache.Put(k, doc)
+	if !r.x.bounded || len(doc) <= r.x.keeps {
+		r.RenditionCache.Put(k, doc)
+	}
 }
 
 // ask sends a GET of the path as the caller of the name, revalidating etag where it is not "".
@@ -259,7 +305,11 @@ func (x *viewFixture) ask(caller, path, etag string) (*httptest.ResponseRecorder
 }
 
 func (x *viewFixture) send(method, caller, path, etag string) (*httptest.ResponseRecorder, error) {
-	rq, err := x.h.NewRequest(x.t.Context(), method, path, nil)
+	return x.sendIn(x.t.Context(), method, caller, path, etag)
+}
+
+func (x *viewFixture) sendIn(ctx context.Context, method, caller, path, etag string) (*httptest.ResponseRecorder, error) {
+	rq, err := x.h.NewRequest(ctx, method, path, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -268,20 +318,31 @@ func (x *viewFixture) send(method, caller, path, etag string) (*httptest.Respons
 	if etag != "" {
 		rq.Header.Set("If-None-Match", etag)
 	}
-	if x.caller.system {
+	if x.callerOf(rq).system {
 		rq.Subject = authz.Subject{Kind: principal.KindSystem}
 	}
 	w := httptest.NewRecorder()
 	cp, _ := parsePath(path)
 	switch cp.kind {
 	case kindShardIndex:
-		err = x.f.handleShardIndex(x.t.Context(), rq, w)
+		err = x.f.handleShardIndex(ctx, rq, w)
 	case kindShard:
-		err = x.f.handleShard(x.t.Context(), rq, w)
+		err = x.f.handleShard(ctx, rq, w)
 	default:
-		err = x.f.handleRepodata(x.t.Context(), rq, w)
+		err = x.f.handleRepodata(ctx, rq, w)
 	}
 	return w, err
+}
+
+// waitRendering waits until n shared renders run, those that wait for a place included.
+func (x *viewFixture) waitRendering(n int64) {
+	x.t.Helper()
+	for end := time.Now().Add(10 * time.Second); x.rendering.Load() != n; time.Sleep(time.Millisecond) {
+		if time.Now().After(end) {
+			x.t.Errorf("%d renders run, want %d", x.rendering.Load(), n)
+			return
+		}
+	}
 }
 
 func (x *viewFixture) get(name, etag string, want int) *httptest.ResponseRecorder {
@@ -692,5 +753,171 @@ func TestR_CONDA_017_NothingIsKeptWhereTheHostSealsNothing(t *testing.T) {
 	}
 	if n := x.renders.Load(); n != 0 {
 		t.Errorf("%d renders to keep", n)
+	}
+}
+
+// TestR_CONDA_018_AReplicaMakesABoundedNumberOfFilteredIndexesAtOnce: of two callers more than maxMerges, each of a read set of its own,
+// maxMerges have their index rendered and the others wait until one ends (Q-CONDA-78090). Meanwhile a kept index, its 304, a HEAD and the
+// indexes that are sent while they are written are answered, and a caller who leaves ends its wait. No order of the goroutines changes what
+// is asserted. Unit tier, six packages of a few hundred bytes, milliseconds.
+func TestR_CONDA_018_AReplicaMakesABoundedNumberOfFilteredIndexesAtOnce(t *testing.T) {
+	const path, all = noarch + "/" + FileRepodata, maxMerges + 2
+	x := newViewFixture(t, heldIndexBytes)
+	reads := func(set string) viewCaller { return viewCaller{remote: among("acme-other"), set: set} }
+	x.callers = map[string]viewCaller{"kept": reads("kept"), "large": reads("large"), "unkeyed": reads(""), "gone": reads("gone")}
+	for i := range all {
+		x.callers[fmt.Sprint("caller-", i)] = reads(fmt.Sprint("set-", i))
+	}
+	ask := func(method, caller, etag string, want int) *httptest.ResponseRecorder {
+		t.Helper()
+		w, err := x.send(method, caller, path, etag)
+		if err != nil || w.Code != want {
+			t.Fatalf("%s for %q: %d, %v; want %d", method, caller, w.Code, err, want)
+		}
+		return w
+	}
+	etag := ask(http.MethodGet, "kept", "", http.StatusOK).Header().Get("ETag")
+	x.f.bounds.HeldIndex = 100
+	ask(http.MethodGet, "large", "", http.StatusOK) // marked as past the bound
+	x.f.bounds.HeldIndex = heldIndexBytes
+
+	var held, most atomic.Int64
+	entered, release := make(chan struct{}, 2*all), make(chan struct{})
+	x.opened = func(caller string) error {
+		if !strings.HasPrefix(caller, "caller-") {
+			return nil
+		}
+		n := held.Add(1)
+		for m := most.Load(); n > m && !most.CompareAndSwap(m, n); m = most.Load() {
+		}
+		entered <- struct{}{}
+		<-release
+		held.Add(-1)
+		return nil
+	}
+	done := make(chan error, all)
+	for i := range all {
+		go func() { _, err := x.ask(fmt.Sprint("caller-", i), path, ""); done <- err }()
+	}
+	for range maxMerges {
+		<-entered
+	}
+	if n := len(x.f.merges); n != maxMerges {
+		t.Errorf("%d indexes are rendered with %d places taken", maxMerges, n)
+	}
+	ask(http.MethodGet, "kept", "", http.StatusOK)
+	ask(http.MethodGet, "kept", etag, http.StatusNotModified)
+	ask(http.MethodHead, "gone", "", http.StatusOK)
+	for _, caller := range []string{"large", "unkeyed"} {
+		if w := ask(http.MethodGet, caller, "", http.StatusOK); w.Header().Get("Content-Length") != "" {
+			t.Errorf("the index for %q was held", caller)
+		}
+	}
+	x.waitRendering(all)
+	gone, leave := context.WithCancel(t.Context())
+	left := make(chan error, 1)
+	go func() { _, err := x.sendIn(gone, http.MethodGet, "gone", path, ""); left <- err }()
+	x.waitRendering(all + 1)
+	leave()
+	if err := <-left; !errors.Is(err, context.Canceled) {
+		t.Errorf("a caller who left while its index waited: %v", err)
+	}
+	close(release)
+	for range all {
+		if err := <-done; err != nil {
+			t.Error(err)
+		}
+	}
+	if n := most.Load(); n != maxMerges {
+		t.Errorf("%d indexes were rendered at once, want %d", n, maxMerges)
+	}
+	if n := len(x.f.merges); n != 0 {
+		t.Errorf("%d places are taken after the last rendering", n)
+	}
+}
+
+// TestR_CONDA_018_ARenderingGivesItsPlaceBack: a rendering that fails gives its place back, and one past the bound before the index is sent
+// while it is written (Q-CONDA-78090). Unit tier, milliseconds.
+func TestR_CONDA_018_ARenderingGivesItsPlaceBack(t *testing.T) {
+	x := newViewFixture(t, 100)
+	x.caller = viewCaller{remote: among("acme-other"), set: "other"}
+	var taken []int
+	failure := errors.New("not read")
+	x.opened = func(string) error { taken = append(taken, len(x.f.merges)); return failure }
+	if _, err := x.ask("", noarch+"/"+FileRepodata, ""); !errors.Is(err, failure) || len(x.f.merges) != 0 || !slices.Equal(taken, []int{1}) {
+		t.Errorf("a rendering that failed: %v, %d places taken after it, %v in it", err, len(x.f.merges), taken)
+	}
+	taken, failure = nil, nil
+	x.get(FileRepodata, "", http.StatusOK)
+	if len(taken) < 2 || taken[0] != 1 || taken[len(taken)-1] != 0 || len(x.f.merges) != 0 {
+		t.Errorf("the places taken at each read of an index past the bound: %v, %d after it", taken, len(x.f.merges))
+	}
+}
+
+// TestR_CONDA_018_AnIndexTheCacheDoesNotKeepIsHeldAtMostOnce: an index larger than what the rendition cache keeps of one document takes a
+// place for its first request alone, which finds that out, and where the cache keeps nothing for none (Q-CONDA-78090): it is sent while it is
+// written, with the bytes and the validator of a held one. Unit tier, an index of under two kilobytes, milliseconds.
+func TestR_CONDA_018_AnIndexTheCacheDoesNotKeepIsHeldAtMostOnce(t *testing.T) {
+	for _, name := range indexNames[1:] {
+		for keeps, want := range map[int][]int{100: {1, 0, 0}, 0: {0, 0, 0}} {
+			x := newViewFixture(t, heldIndexBytes)
+			x.caller = viewCaller{remote: among("acme-other"), set: "other"}
+			held := x.get(name, "", http.StatusOK)
+			x.h.ForgetRenditions()
+			x.bounded, x.keeps = true, keeps
+			x.f.SetKeptIndex(keeps)
+			most := 0
+			x.opened = func(string) error { most = max(most, len(x.f.merges)); return nil }
+			var taken []int
+			for range want {
+				most = 0
+				w := x.get(name, "", http.StatusOK)
+				taken = append(taken, most)
+				if !bytes.Equal(w.Body.Bytes(), held.Body.Bytes()) || w.Header().Get("ETag") != held.Header().Get("ETag") {
+					t.Errorf("%s, a cache that keeps %d bytes: the index is not the held one: %v, %v", name, keeps, w.Header(), held.Header())
+				}
+			}
+			if !slices.Equal(taken, want) || len(x.f.merges) != 0 {
+				t.Errorf("%s, a cache that keeps %d bytes: places taken per request %v, want %v; %d after them", name, keeps, taken, want, len(x.f.merges))
+			}
+			x.get(name, held.Header().Get("ETag"), http.StatusNotModified)
+		}
+	}
+}
+
+// TestR_CONDA_017_APlatformSubdirIsEmptyWhereTheCallerIsShownNothing: a caller who may read none of the names a platform subdir lists gets
+// 404 for each of its indexes, as from a local repository, and 200 for noarch's; one who may read a name of it, and one who reads the
+// members whole, get the subdir's. Unit tier, seven packages of a few hundred bytes, milliseconds.
+func TestR_CONDA_017_APlatformSubdirIsEmptyWhereTheCallerIsShownNothing(t *testing.T) {
+	x := newViewFixture(t, heldIndexBytes)
+	x.up.NegativeMisses = true // the remote's upstream has no linux-64
+	if err := x.tw.RequestBuild(t.Context(), 30, "linux-64"); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		who    string
+		caller viewCaller
+		linux  int
+	}{
+		{"who reads no name of it", viewCaller{local: among("acme-hello")}, http.StatusNotFound},
+		{"who reads nothing", viewCaller{local: among(), remote: among(), set: "none"}, http.StatusNotFound},
+		{"who reads its name", viewCaller{local: among("acme-platform")}, http.StatusOK},
+		{"who reads the members whole", viewCaller{}, http.StatusOK},
+	} {
+		x.caller = c.caller
+		for _, name := range indexNames {
+			for _, method := range []string{http.MethodGet, http.MethodHead} {
+				for subdir, want := range map[string]int{"linux-64": c.linux, noarch: http.StatusOK} {
+					w, err := x.send(method, "", subdir+"/"+name, "")
+					got := w.Code
+					if errs.KindOf(err) == errs.NotFound {
+						got, err = http.StatusNotFound, nil
+					}
+					if got != want || err != nil {
+						t.Errorf("a caller %s: %s %s/%s: %d, %v; want %d", c.who, method, subdir, name, got, err, want)
+					}
+				}
+			}
+		}
 	}
 }

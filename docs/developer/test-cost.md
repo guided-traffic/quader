@@ -9734,3 +9734,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/bastion/engine` | `TestR_BAS_025_AXorbOfAPassedFileDoesNotHoldItsSlotForAClientThatDoesNotTakeIt` | 0.3 s, the bound it waits for | what a socket's buffers take | none |
 
 No integration, no client. With 25 formats nothing grows.
+
+## 527. What the bounded pace of filtered Conda indexes adds (SRF-CONDAMERGEPACE-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conda` | eight tests: renderings beside each other and the places they give back, an index of a remote among them, one the cache does not keep; the files a caller's filter decided, local and virtual; a platform subdir the caller is shown nothing of; the filter's charge, and that a shard is sent without it | 1.0 s together, 0.5 s of it the one that waits for a place | one to seven packages of under a kilobyte | none measurable |
+| Unit, `internal/app` | one test: the wiring gives the format the cache's bound | 0.04 s | none | none measurable |
+
+No integration case, no client and no end-to-end case. With 25 formats nothing grows.

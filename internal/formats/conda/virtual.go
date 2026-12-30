@@ -653,10 +653,11 @@ func (c *vchoice) index(subdir string, show func(member int, name string) bool) 
 	return repodata.WriteShardIndex(repodata.ShardIndex{Info: repodata.IndexInfo{Subdir: subdir, CreatedAt: c.changed}, Shards: shards})
 }
 
-// listed reports whether the choice lists a name in the subdir: a platform subdir without one has no index (404).
-func (c *vchoice) listed() bool {
-	for _, p := range c.picks {
-		if p.inSub {
+// listed reports whether the choice lists a name in the subdir that show lets pass (nil: every name): a platform subdir without one has no
+// index (404).
+func (c *vchoice) listed(show func(member int, name string) bool) bool {
+	for name, p := range c.picks {
+		if p.inSub && (show == nil || show(p.member, name)) {
 			return true
 		}
 	}

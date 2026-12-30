@@ -110,8 +110,8 @@ func (x *indexAnswer) stream() (io.Writer, error) {
 	return x.w, nil
 }
 
-// writeClassic writes the classic index of the subdir to w: the live records the caller's filter lets pass, in the form Classic, every
-// .tar.bz2 file before the first .conda one, each group by file name. found is false for a subdir other than noarch without a record,
+// writeClassic writes the classic index of the subdir to w: the live records of the files the caller's filter decided and lets pass, in the
+// form Classic, every .tar.bz2 file before the first .conda one, each group by file name. found is false for a subdir other than noarch without a record,
 // of which nothing is written. The index is of the revision its first page was read at; oneRevision is false when a commit came between
 // two pages, and then no rendition is kept: the validator it is sent with is one no later request finds current.
 func (x *indexAnswer) writeClassic(ctx context.Context, w io.Writer) (found, oneRevision bool, err error) {
@@ -130,8 +130,8 @@ func (x *indexAnswer) writeClassic(ctx context.Context, w io.Writer) (found, one
 		return nil
 	}
 	var keep func(condapkg.FileName) bool
-	if x.filter != nil {
-		keep = func(f condapkg.FileName) bool { return x.filter(f.Name) }
+	if x.read != nil {
+		keep = x.read.readsFile
 	}
 	var cw *repodata.Writer
 	add := func(e repodata.Entry) error {

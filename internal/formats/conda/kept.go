@@ -21,8 +21,8 @@ import (
 //
 //	key ─ If-None-Match names it? 304, nothing opened
 //	    ├ a kept rendering?      ─▶ sent with its length
-//	    ├ marked as too large?   ─▶ streamed while it is written, with the key's ETag
-//	    └ else rendered once per key in flight into a hold
+//	    ├ marked as too large, or a cache that keeps nothing? ─▶ streamed while it is written, with the key's ETag
+//	    └ else rendered once per key in flight into a hold, at most maxMerges at a time (Q-CONDA-78090)
 //	        ├ fits ─▶ kept and sent
 //	        └ passes the bound, or no room for the hold ─▶ marked, streamed
 //
@@ -80,8 +80,11 @@ func (x filteredIndex) stream(ctx context.Context, method string, w http.Respons
 }
 
 // serve answers the request of the classic index at cp from the source of the digest: kept under the caller's read set, or, with "" for
-// none, streamed for the caller alone.
-func (x filteredIndex) serve(ctx context.Context, rq *formats.Request, w http.ResponseWriter, cp condaPath, source [32]byte, readSet string, limit int) error {
+// none, streamed for the caller alone. An index it renders to hold at most limit bytes of takes a place of merges; limit is no more than the
+// cache keeps, and at 0 the index is streamed at once.
+func (x filteredIndex) serve(ctx context.Context, rq *formats.Request, w http.ResponseWriter, cp condaPath, source [32]byte, readSet string,
+	limit int, merges chan struct{},
+) error {
 	key, ok := filteredKey(rq, formats.RenditionKey{
 		Repo: rq.RepoRef(), Variant: cp.path() + "@" + hex.EncodeToString(source[:]) + "#merge" + strconv.Itoa(buildRenderVersion),
 		Encoding: "identity", RenderVersion: RenderVersion,
@@ -92,6 +95,9 @@ func (x filteredIndex) serve(ctx context.Context, rq *formats.Request, w http.Re
 	etag := keyETag(key, nil)
 	if ifNoneMatch(rq.Header.Get("If-None-Match"), etag) {
 		return notModified(w, etag, x.changed)
+	}
+	if limit <= 0 {
+		return x.stream(ctx, rq.Method, w, etag)
 	}
 	renditions, tooLarge := rq.Host.Renditions(), key
 	tooLarge.Variant += "#streamed"
@@ -106,7 +112,7 @@ func (x filteredIndex) serve(ctx context.Context, rq *formats.Request, w http.Re
 		// The stored index is read by the request that renders: what that request alone is refused is no answer for those who wait
 		// (Q-CONDA-44240), and nothing here renders after a Load that failed for another reason than its size or a commit.
 		body, err = renditions.Load(ctx, key, func(ctx context.Context) ([]byte, error) {
-			h, err := x.hold(ctx, limit)
+			h, err := x.holdInTurn(ctx, limit, merges)
 			if err != nil {
 				return nil, err
 			}
@@ -126,12 +132,27 @@ func (x filteredIndex) serve(ctx context.Context, rq *formats.Request, w http.Re
 	return writeIndex(w, rq.Method, classicMedia(x.zst), body, etag, x.changed)
 }
 
+// maxMerges bounds the filtered classic indexes one replica makes to hold at once (Q-CONDA-78090): so many held renderings fit beside the
+// replica's full caches.
+const maxMerges = 3
+
 // errNotHeld ends a rendering that is not held whole: each request of it streams its own, so none waits for another's client.
 var errNotHeld = errors.New("conda: the rendering is not held")
 
 // errMoved ends a rendering a commit to a member came into: it is of no one state, so it is not kept. Each request of it streams its own, as
 // a local repository's does (indexAnswer.writeClassic): the validator is one no later request finds current.
 var errMoved = errors.New("conda: a member changed while the index was rendered")
+
+// holdInTurn is hold in a place of merges, taken for the rendering alone and waited for as long as ctx lasts.
+func (x filteredIndex) holdInTurn(ctx context.Context, limit int, merges chan struct{}) (*held, error) {
+	select {
+	case merges <- struct{}{}:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	defer func() { <-merges }()
+	return x.hold(ctx, limit)
+}
 
 // hold renders the index into a hold of at most limit bytes, which the caller releases; errNotHeld says that the index passes the limit
 // or that the memory guard has no room for it, errMoved that a member changed meanwhile. Held and streamed go through one compressor path,
