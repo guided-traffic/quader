@@ -21,7 +21,7 @@ sequenceDiagram
     R->>M: chat completion, streamed, tools of the registry
     M-->>R: text pieces, tool calls
     R-->>B: text, usage
-    R->>R: dispatch each tool call, at most 32 of a message
+    R->>R: dispatch each tool call, at most 32 of a message (done holds these)
     alt api_read
       R->>A: GET with the turn's request context
       A-->>R: the answer this session gets, its secret members removed, cut at 32 KiB

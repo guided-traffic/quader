@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 
+	"github.com/google/uuid"
 	"github.com/openai/openai-go/v4"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -31,11 +32,9 @@ type FunctionCall struct {
 	Arguments string `json:"arguments"`
 }
 
-// The bounds of a history (Q-AGENT-17): the request body's bound of 1 MiB is the edge's; these bound what one body may hold.
-const (
-	maxMessages  = 500
-	maxToolCalls = 32
-)
+// maxMessages bounds a history (Q-AGENT-17), beside the request body's 1 MiB; one message holds at most MaxToolCalls tool calls, as many
+// as a turn runs of one and so hands the browser.
+const maxMessages = 500
 
 // CheckHistory holds the history of a turn to R-AGENT-002: at least one message, the roles user, assistant and tool only (a system
 // message is refused: the instructions are the server's), a user message with text, a tool message naming the call it answers, an
@@ -60,8 +59,8 @@ func CheckHistory(msgs []Message) error {
 				return badMessage(p+"/tool_call_id", "a tool message names the call it answers")
 			}
 		case "assistant":
-			if len(m.ToolCalls) > maxToolCalls {
-				return badMessage(p+"/tool_calls", "at most "+strconv.Itoa(maxToolCalls)+" tool calls")
+			if len(m.ToolCalls) > MaxToolCalls {
+				return badMessage(p+"/tool_calls", "at most "+strconv.Itoa(MaxToolCalls)+" tool calls")
 			}
 			for j, c := range m.ToolCalls {
 				if c.ID == "" || c.Function.Name == "" || (c.Type != "" && c.Type != "function") {
@@ -137,10 +136,28 @@ func assistantParam(m Message) openai.ChatCompletionMessageParamUnion {
 	return openai.ChatCompletionMessageParamUnion{OfAssistant: &a}
 }
 
-// assistantOf is the history's form of the model's message: its text and its tool calls.
+// identified gives each call the endpoint sent without an id one of Quader's: its answer, an action's from the browser too, names it.
+func identified(calls []openai.ChatCompletionMessageToolCallUnion) {
+	for i := range calls {
+		if calls[i].ID == "" {
+			calls[i].ID = "call_" + uuid.NewString()
+		}
+	}
+}
+
+// inHistory reports whether the call i of a model's message is one the history holds, with its answer: a call the turn ran. One past
+// MaxToolCalls was not run and one without a name could not be, and CheckHistory takes neither (Q-AGENT-8850).
+func inHistory(i int, c openai.ChatCompletionMessageToolCallUnion) bool {
+	return i < MaxToolCalls && c.Function.Name != ""
+}
+
+// assistantOf is the history's form of the model's message: its text and the tool calls the turn ran.
 func assistantOf(m openai.ChatCompletionMessage) Message {
 	out := Message{Role: "assistant", Content: m.Content}
-	for _, c := range m.ToolCalls {
+	for i, c := range m.ToolCalls {
+		if !inHistory(i, c) {
+			continue
+		}
 		out.ToolCalls = append(out.ToolCalls, ToolCall{ID: c.ID, Type: "function", Function: FunctionCall{Name: c.Function.Name, Arguments: c.Function.Arguments}})
 	}
 	return out

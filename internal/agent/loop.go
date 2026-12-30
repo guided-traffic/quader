@@ -270,6 +270,7 @@ func (r *Runner) loop(ctx context.Context, st *turnState) (string, error) {
 		if len(msg.ToolCalls) == 0 {
 			return OutcomeAnswered, r.finish(st, Done{Messages: []Message{assistantOf(msg)}})
 		}
+		identified(msg.ToolCalls)
 		msgs = append(msgs, msg.ToParam())
 		reply := []Message{assistantOf(msg)}
 		var actions []Action
@@ -286,7 +287,9 @@ func (r *Runner) loop(ctx context.Context, st *turnState) (string, error) {
 				continue
 			}
 			msgs = append(msgs, openai.ToolMessage(res, tc.ID))
-			reply = append(reply, toolMessage(tc.ID, res))
+			if inHistory(i, tc) {
+				reply = append(reply, toolMessage(tc.ID, res))
+			}
 		}
 		if len(actions) > 0 {
 			st.release()

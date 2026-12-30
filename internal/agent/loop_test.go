@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
 	"strconv"
@@ -488,6 +489,59 @@ func TestR_AGENT_003_AMessageRunsAtMost32ToolCalls(t *testing.T) {
 	}
 	if n := strings.Count(second, "Error: not run: at most 32 tool calls of one message are run"); n != 2 {
 		t.Errorf("%d calls were answered as not run, want 2", n)
+	}
+}
+
+// TestR_AGENT_003_ATurnHandsTheBrowserAHistoryTheNextTurnTakes: a turn that ends with an action hands the browser the calls that were run
+// and their answers, so the history the browser sends next, with its own answer of the action, passes the next turn's check: for a message
+// with more calls than a turn runs, for a call without an id and for one without a name.
+func TestR_AGENT_003_ATurnHandsTheBrowserAHistoryTheNextTurnTakes(t *testing.T) {
+	read := agentstub.Call{ID: "r", Name: "api_read", Arguments: `{"operation":"listProjects"}`}
+	action := agentstub.Call{ID: "a", Name: "ui_navigate", Arguments: `{"route":"/projects"}`}
+	many := []agentstub.Call{action}
+	for i := range MaxToolCalls + 1 {
+		c := read
+		c.ID += strconv.Itoa(i)
+		many = append(many, c)
+	}
+	for _, tc := range []struct {
+		name           string
+		calls          []agentstub.Call
+		asked, answers int // the calls and the server's answers in the reply
+	}{
+		{"more calls than a turn runs", many, MaxToolCalls, MaxToolCalls - 1},
+		{"calls without an id", []agentstub.Call{{Name: read.Name, Arguments: read.Arguments}, {Name: action.Name, Arguments: action.Arguments}}, 2, 1},
+		{"a call without a name", []agentstub.Call{{ID: "n", Arguments: `{}`}, read, action}, 2, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t)
+			h.stub.Script(agentstub.Reply{Calls: tc.calls})
+			s := h.turn(&reader{status: 200, body: `{"items":[]}`})
+			var d Done
+			var a Action
+			if err := errors.Join(json.Unmarshal([]byte(s.last("done")), &d), json.Unmarshal([]byte(s.last("action")), &a)); err != nil || d.Awaiting != "actions" {
+				t.Fatalf("%v, events:\n%s", err, s.all())
+			}
+			if len(d.Messages) != 1+tc.answers || len(d.Messages[0].ToolCalls) != tc.asked {
+				t.Errorf("the reply holds %d calls and %d answers, want %d and %d", len(d.Messages[0].ToolCalls), len(d.Messages)-1, tc.asked, tc.answers)
+			}
+			history := append([]Message{{Role: "user", Content: "q"}}, d.Messages...)
+			history = append(history, toolMessage(a.ID, `{"done":true}`))
+			if err := CheckHistory(history); err != nil {
+				e, _ := errs.As(err)
+				t.Fatalf("the next turn refuses the history of this one: %+v", e.Fields)
+			}
+			// Every call of the history has one answer, as the browser finds it by its id.
+			answered := map[string]int{}
+			for _, m := range history {
+				answered[m.ToolCallID]++
+			}
+			for _, c := range d.Messages[0].ToolCalls {
+				if answered[c.ID] != 1 {
+					t.Errorf("the call %q has %d answers", c.ID, answered[c.ID])
+				}
+			}
+		})
 	}
 }
 

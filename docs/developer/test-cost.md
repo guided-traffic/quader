@@ -9767,3 +9767,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formathost` | two tests: what an entry weighs and when its document is copied; every text field of the key | under 0.01 s together | one slice of 64 KiB, the others of a kilobyte | none measurable |
 
 No integration case, no client and no end-to-end case. With 25 formats nothing grows.
+
+## 530. What the history a turn hands the browser adds (SRF-AGENTHISTORY-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/agent` | `TestR_AGENT_003_ATurnHandsTheBrowserAHistoryTheNextTurnTakes`: three scripted turns against the stub of a model endpoint | 0.02 s | a few kilobytes | none measurable |
+
+No integration case, no client and no end-to-end case. With 25 formats the same.

@@ -17882,10 +17882,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 <!-- coverage-gen:begin decisions -->
 ### Q-AGENT
 
-64 questions on [spec/agent.md](spec/agent.md).
+65 questions on [spec/agent.md](spec/agent.md).
 
 <details>
-<summary>Q-AGENT: 64 questions</summary>
+<summary>Q-AGENT: 65 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17953,6 +17953,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AGENT-75](spec/agent.md#q-agent-75--one-event-of-the-model-endpoint-is-bounded-in-bytes-and-values-what-a-turn-keeps-of-its-messages-in-bytes) | One event of the model endpoint is bounded in bytes and values, what a turn keeps of its messages in bytes | Decided by the development agent on 2026-12-24 | (c), (b) and (c), constants without a setting. | — |
 | [Q-AGENT-76](spec/agent.md#q-agent-76--an-error-of-the-model-endpoint-reaches-a-user-as-its-status-or-its-type-and-code) | An error of the model endpoint reaches a user as its status, or its type and code | Decided by the development agent on 2026-12-24 | (b) No error body reaches the library, at most 64 KiB of it are read; a streamed error gives the turn and the log line its type and code, the endpoint test its words | — |
 | [Q-AGENT-77](spec/agent.md#q-agent-77--quader-reads-the-models-list-itself-as-a-stream-up-to-8-mib) | Quader reads the models list itself, as a stream, up to 8 MiB | Decided by the development agent on 2026-12-24 | (d), for the request without the key and the one with it, which goes to the endpoint's origin only (Q-AGENT-28). | — |
+| [Q-AGENT-8850](spec/agent.md#q-agent-8850--the-browsers-history-holds-the-tool-calls-a-turn-ran) | The browser's history holds the tool calls a turn ran | Decided by the development agent on 2026-12-30 | (a) `done` holds the calls that were run and their answers; the turn and the check share one constant | — |
 
 </details>
 

@@ -260,7 +260,7 @@ Built (package AG-7): `Runner` and its one `dispatch` in [loop.go](../../interna
 [internal/agent/tools](../../internal/agent/tools/tools.go) (R-AGENT-010). Tests: the unit tests of `internal/agent` against the stub of
 [test/agentstub](../../test/agentstub/stub.go), `TestR_AGENT_003_*` of `internal/agent` (a read tool then text, `form_fill`, an unknown
 tool, eleven tool calls, `reasoning_content`, the cut at 32 KiB, a failing endpoint, an endpoint that sends too much in a turn, in one
-event or in text and tool calls, 34 tool calls in one message).
+event or in text and tool calls, 34 tool calls in one message, the history a turn hands the browser).
 
 - The loop runs on `github.com/openai/openai-go/v4` with the endpoint's base URL
   ([Q-AGENT-10](#q-agent-10--the-chat-client-is-openai-go-v4-and-the-loop-is-written-in-quader)): it streams the completion, assembles
@@ -280,7 +280,8 @@ event or in text and tool calls, 34 tool calls in one message).
   and tool calls that a turn keeps of the model's messages ([Q-AGENT-75](#q-agent-75--one-event-of-the-model-endpoint-is-bounded-in-bytes-and-values-what-a-turn-keeps-of-its-messages-in-bytes)).
   Past a bound the turn ends with `error` `agent_model_failed`, whose detail names the bound, and the test's stage fails with the same
   words. Of one message at most 32 tool calls are run; each further one, a UI action too, is answered to the model with a tool error. A
-  message that names a 1025th ends the turn.
+  message that names a 1025th ends the turn. The messages of `done` hold the calls that were run and their answers, no others, so the
+  next turn takes what this one wrote ([Q-AGENT-8850](#q-agent-8850--the-browsers-history-holds-the-tool-calls-a-turn-ran)).
 - An error of the endpoint is shown as its status, whatever its body; an error it streams as its type and its code
   ([Q-AGENT-76](#q-agent-76--an-error-of-the-model-endpoint-reaches-a-user-as-its-status-or-its-type-and-code)).
 
@@ -294,6 +295,8 @@ Acceptance criteria:
 - With the bounds lowered, a longer stream, several shorter ones of one turn, an event past its bytes or its values and more text and
   tool calls than a turn keeps end it with `agent_model_failed` and the bound in the detail; 1,024 whole tool calls in one event pass. A
   message of 34 tool calls runs 32, and the model's next call holds 34 results.
+- The history with the messages of `done` and the browser's answers of the actions passes the next turn's check, also after a message of
+  more calls than a turn runs, with a call without an id or with one without a name.
 
 ### R-AGENT-004 · The agent reads and prepares; the user's click saves
 Priority: **P1** · Covers: quader-only
@@ -2091,7 +2094,8 @@ and error bodies into memory, so either operator could fill the replica that ran
 
 **Choice:** (a), without a setting. The bound is the turn's, not the call's: the counter is the turn's, and one number then says what a turn
 can hold. A tool call past the 32nd is answered, not run, as the protocol wants an answer for every call and a model that fans out widely
-can go on in its next message.
+can go on in its next message. The browser is handed the calls that were run alone
+([Q-AGENT-8850](#q-agent-8850--the-browsers-history-holds-the-tool-calls-a-turn-ran)).
 
 A message that names a tool call past the 1024th ends the turn: the bytes alone do not bound what a turn keeps of tool calls, because a
 call's number, not the count of calls sent, decides how much is kept. What one event and a turn's messages take is bounded by
@@ -2216,6 +2220,26 @@ many it lists and why, and the tool call decides, as for an endpoint that lists 
 member of it.
 
 **Applied in the spec:** R-AGENT-001.
+
+### Q-AGENT-8850 · The browser's history holds the tool calls a turn ran
+
+Status: **Decided by the development agent on 2026-12-30** — it stands until the owner objects. Built: `assistantOf`, `inHistory` and
+`identified` of [history.go](../../internal/agent/history.go). Test: `TestR_AGENT_003_ATurnHandsTheBrowserAHistoryTheNextTurnTakes`.
+
+Context: of a message with more than 32 tool calls 32 are run, and a history with more than 32 calls in one message is refused. A turn that
+ended with an action handed the browser every call the model had named, so each later turn of the conversation was refused.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `done` holds the calls that were run and their answers; the turn and the check share one constant (chosen) | Writer and checker agree by construction; the history stays small | The history says 32 where the model said more: it is the record of what was done, which a later turn needs |
+| (b) The check takes 1,024 calls | One line | Every later request carries up to 992 calls that did nothing |
+| (c) The turn ends with an error | Nothing odd is stored | A turn that could do its work fails |
+
+**Choice:** (a). The model of the same turn still gets an answer for every call, and a call among the 32 that is answered as not run
+is held with that answer. A call without a name is left out as well, since it could not run, and a call without an id gets one of
+Quader's before it is answered: an action's answer from the browser has to name it.
+
+**Applied in the spec:** R-AGENT-003.
 
 ## What this does not cover
 
