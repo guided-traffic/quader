@@ -84,6 +84,13 @@ func readCatalogueBatch(w http.ResponseWriter, r *http.Request) (req iface.Catal
 	return req, paths, nil
 }
 
+// refused reports a request that a handler refuses for what the registration is switched to.
+func (b BastionServices) refused(rec bastionmain.Recognition, reason bastionmain.RefusalReason) {
+	if b.Refused != nil {
+		b.Refused(rec, reason)
+	}
+}
+
 // catalogueSwitches answers the recognized registration and its switches, or writes the refusal and reports false: 503 without the
 // interface's services or the catalogue's reader, the configuration's error, and 404 not_found while the web interface is off.
 func (s *Server) catalogueSwitches(w http.ResponseWriter, r *http.Request) (bastionmain.Recognition, iface.Switches, bool) {
@@ -99,6 +106,7 @@ func (s *Server) catalogueSwitches(w http.ResponseWriter, r *http.Request) (bast
 		return rec, iface.Switches{}, false
 	}
 	if !c.Switches.GUI {
+		b.refused(rec, bastionmain.RefusedSwitchedOff)
 		httpserver.Problem(w, r, errs.E(errs.NotFound, errs.CodeNotFound, "The web interface of this Bastion is off: it has no catalogue."))
 		return rec, iface.Switches{}, false
 	}
@@ -157,6 +165,9 @@ func (s *Server) BastionCatalogueDocuments(w http.ResponseWriter, r *http.Reques
 	}
 	defer releaseDocs()
 	asked := batchPaths(req.Paths, sw.Docs)
+	if len(asked) < len(req.Paths) {
+		s.o.Bastion.refused(rec, bastionmain.RefusedSwitchedOff) // once for the batch, whose other paths are answered
+	}
 	docs, err := s.o.Bastion.Catalogue.Batch(r.Context(), rec.BastionID, asked, cataloguebounds.BatchMaxBytes)
 	if err != nil {
 		httpserver.Problem(w, r, errs.Wrap(err, "api.BastionCatalogueDocuments"))

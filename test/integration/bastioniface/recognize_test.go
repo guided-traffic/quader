@@ -12,6 +12,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
+	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
 )
@@ -138,7 +139,7 @@ func TestR_BAS_008_AnInterfaceRouteTakesAnyOtherCredentialAsNoBastion(t *testing
 }
 
 // TestR_BAS_008_InterfaceRequestsAreCounted: quader_bastion_interface_requests_total by registration, operation
-// and outcome through the real chain.
+// and outcome through the real chain, and the refused version in quader_bastion_refused_requests_total.
 func TestR_BAS_008_InterfaceRequestsAreCounted(t *testing.T) {
 	e := newEnv(t)
 	s := e.newSite(siteOpts{})
@@ -153,7 +154,7 @@ func TestR_BAS_008_InterfaceRequestsAreCounted(t *testing.T) {
 	}
 	got := map[string]float64{}
 	for _, f := range families {
-		if f.GetName() != "quader_bastion_interface_requests_total" {
+		if f.GetName() != bastionmain.MetricInterfaceRequests && f.GetName() != bastionmain.MetricRefusedRequests {
 			continue
 		}
 		for _, m := range f.GetMetric() {
@@ -168,6 +169,7 @@ func TestR_BAS_008_InterfaceRequestsAreCounted(t *testing.T) {
 		"bastion=partners,operation=handshake,outcome=ok,":                 2,
 		"bastion=partners,operation=handshake,outcome=interface_mismatch,": 1,
 		"bastion=partners,operation=feed,outcome=refused,":                 1,
+		"bastion=partners,reason=version,":                                 1,
 	}
 	for k, v := range want {
 		if got[k] != v {

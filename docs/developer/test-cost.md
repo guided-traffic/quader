@@ -10135,3 +10135,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `bastioniface` | the existing cases ask one name each: five requests more, one case less | milliseconds | bytes | none measurable |
 
 With 25 formats nothing grows.
+
+## 561. What counting the refusals of a Bastion costs (SRF-BASTIONFORWARD-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastionmain` | one test of 18 requests, each with a registry of its own | 0.01 s | none | none measurable |
+| Unit, `internal/api/v1` | one test of seven requests | 0.1 s | bytes | none measurable |
+| Integration, `bastioniface` | a registration, its token and two refused requests more in the test of the composed replica | not measured apart; the whole test takes 2.5 s | bytes | none measurable |
+
+With 25 formats nothing grows.

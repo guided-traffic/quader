@@ -131,6 +131,45 @@ func TestR_BAS_102_TheCatalogueRoutesAnswerByTheSwitches(t *testing.T) {
 	}
 }
 
+// TestR_BAS_102_WhatIsSwitchedOffIsReportedOnce: a catalogue route while the web interface is off, and a batch that names documentation
+// while the documentation is off, are reported once each for the registration, however many paths the batch names; what the switches
+// allow is not.
+func TestR_BAS_102_WhatIsSwitchedOffIsReportedOnce(t *testing.T) {
+	const docs = `{"paths":["index/0","packages/p1/versions/v1/readme","packages/p2/versions/v1/readme"]}`
+	for name, c := range map[string]struct {
+		sw                   iface.Switches
+		method, target, body string
+		want                 int
+	}{
+		"the changes with gui off":           {iface.Switches{}, http.MethodGet, iface.PathCatalogue + "?after=0", "", 1},
+		"the public set with gui off":        {iface.Switches{}, http.MethodGet, iface.PathCataloguePublic, "", 1},
+		"a batch with gui off":               {iface.Switches{}, http.MethodPost, iface.PathCatalogueDocuments, docs, 1},
+		"documentation with docs off":        {iface.Switches{GUI: true}, http.MethodPost, iface.PathCatalogueDocuments, docs, 1},
+		"documentation with docs on":         {iface.Switches{GUI: true, Docs: true}, http.MethodPost, iface.PathCatalogueDocuments, docs, 0},
+		"a batch without documentation":      {iface.Switches{GUI: true}, http.MethodPost, iface.PathCatalogueDocuments, `{"paths":["index/0"]}`, 0},
+		"the changes with the web interface": {iface.Switches{GUI: true}, http.MethodGet, iface.PathCatalogue + "?after=0", "", 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var got []string
+			s := newSetup(t, func(o *Options) {
+				o.Bastion = BastionServices{
+					Feed: stillFeed{}, AnonymousReads: func(context.Context, string) bool { return false }, Catalogue: cataloguetest.New(),
+					Configuration: func(context.Context, bastionmain.Recognition) (iface.Configuration, error) {
+						return newConfiguration(t, 3, c.sw), nil
+					},
+					Refused: func(rec bastionmain.Recognition, reason bastionmain.RefusalReason) {
+						got = append(got, rec.Bastion+" "+string(reason))
+					},
+				}
+			}, nil)
+			w := asBastion(s, c.method, c.target, c.body)
+			if len(got) != c.want || c.want == 1 && got[0] != "partners switched_off" {
+				t.Errorf("reported %v, want %d; answered %d %s", got, c.want, w.Code, w.Body)
+			}
+		})
+	}
+}
+
 // TestR_BAS_093_TheHandshakeCarriesTheConfigurationAndRecordsTheContact: the handshake answers the registration's configuration
 // (a new registration's, valid and with the handover's switch), and refuses a malformed contact header.
 func TestR_BAS_093_TheHandshakeCarriesTheConfigurationAndRecordsTheContact(t *testing.T) {

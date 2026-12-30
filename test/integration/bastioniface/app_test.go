@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -20,11 +21,13 @@ import (
 // TestR_BAS_008_TheRecognizeStageIsInTheChainOfTheComposedReplica: a replica composed by app.New (the real chain
 // with every stage, the format routes and the document validator) answers an invalid Bastion token with the
 // problem details of the management API, on an interface route and on a package route, counts it, and leaves a
-// request with a token of another type alone. Until the registrations of work package 1 are wired, every Bastion
-// token is invalid, which is what this test can prove of the wiring. Its start records the default endpoint's host_roots with
+// request with a token of another type alone. What it refuses of a registration is counted by its reason. Its start records the default endpoint's host_roots with
 // endpoint.host_roots.changed, the event of the feed's settings entry (R-BAS-057, Q-BAS-579).
 func TestR_BAS_008_TheRecognizeStageIsInTheChainOfTheComposedReplica(t *testing.T) {
 	s := testenv.NewStack(t, testenv.StackOptions{Valkey: true, Name: "bif"})
+	ada := s.User("ada")
+	s.Bind("admin", ada)
+	admin := s.Token(ada, scope.Scope{Inherit: true, Admin: true})
 	r := s.Start(t, testenv.ReplicaOptions{
 		Name: "bif-web-1", Role: "web", Env: []string{`QUADER_SERVER_ADDITIONAL_BASE_URLS=["https://mirror.example.com"]`},
 		Endpoints: `{"default":{"host_roots":{"mirror.example.com":"` + testenv.DefaultProject + `/docker-hub"}}}`,
@@ -67,8 +70,27 @@ func TestR_BAS_008_TheRecognizeStageIsInTheChainOfTheComposedReplica(t *testing.
 		t.Errorf("a token of another type was taken for a Bastion token: %d %s", a.Status, a.Body)
 	}
 
+	// What a registration's own requests are refused for, by the recognition and by a handler (R-BAS-102: a new registration's web
+	// interface is off), is counted by its reason.
+	if a := s.Do(r, http.MethodPost, "/api/v1/bastions", admin, map[string]any{"name": "partners"}); a.Status != http.StatusCreated {
+		t.Fatalf("the registration: %d %s", a.Status, a.Body)
+	}
+	a = s.Do(r, http.MethodPost, "/api/v1/bastions/partners/tokens", admin, map[string]any{"ttlSeconds": 86400})
+	own, _ := a.JSON(t)["token"].(string)
+	if a.Status != http.StatusCreated || own == "" {
+		t.Fatalf("the Bastion token: %d", a.Status)
+	}
+	if a := s.Do(r, http.MethodGet, iface.PathCataloguePublic, own, nil, iface.HeaderInterface, v); a.Status != http.StatusNotFound {
+		t.Errorf("the catalogue while the web interface is off: %d %s", a.Status, a.Body)
+	}
+	if a := s.Do(r, http.MethodGet, "/api/npm/it", "", nil, iface.HeaderAuthorization, "Bearer "+own, iface.HeaderInterface, v); a.Status != http.StatusNotFound {
+		t.Errorf("a forward of a path that names no repository: %d %s", a.Status, a.Body)
+	}
+
 	m := r.Metrics(t)
 	for _, want := range []string{
+		`quader_bastion_refused_requests_total{bastion="partners",reason="switched_off"} 1`,
+		`quader_bastion_refused_requests_total{bastion="partners",reason="path"} 1`,
 		`quader_bastion_interface_requests_total{bastion="unknown",operation="handshake",outcome="invalid_token"} 1`,
 	} {
 		if !strings.Contains(m, want) {

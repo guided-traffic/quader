@@ -119,6 +119,7 @@ thresholds come from the Bastion's gauges, not from chart values.
 |---|---|---|
 | `quader_bastion_forwarded_bytes_total{bastion, class}` | Main installation | Bytes sent to the Bastion, by anonymous or authenticated client |
 | `quader_bastion_forwarded_requests_total{bastion, class, egress}` | Main installation | Its requests by answer, and from a `listed` or `unlisted` address |
+| `quader_bastion_refused_requests_total{bastion, reason}` | Main installation | Its requests that were refused. `version`, `disabled`, `switched_off` and `not_served` follow an upgrade, a switch or a replica's role; a few of `path` a change of its host's binding, a few of `method` or `path` an upgrade of the main installation. A Bastion never sends what counts as `credential`: if it, `method` or `path` go on, look at who uses its token |
 | `quader_http_requests_shed_total{reason="work_share"}` | Main installation | Catalogue reads refused above the share of a replica's memory one Bastion may hold; the Bastion retries. If it stays, look at who uses its token |
 | `quader_bastion_fill_bytes_total{source, class}` | Bastion | Bytes of the cache's fills from `main` or the `store` |
 | `quader_bastion_bytes_served_total{source}` | Bastion | Bytes sent to clients from the `cache` or the `main` installation |

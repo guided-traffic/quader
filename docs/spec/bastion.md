@@ -627,6 +627,16 @@ installation's ingress or its Service.
   `quader_bastion_forwarded_requests_total{bastion, class, egress}` (`class` of R-BAS-013, `egress` `listed` or `unlisted` of R-BAS-017) and `quader_bastion_forwarded_bytes_total{bastion, class}`
   (the caller's class, `anonymous` or `authenticated`, R-BAS-090); `bastion` is the registration name, bounded by
   `bastions.max_registrations`.
+- **Every refusal of a recognized Bastion is counted by its reason**
+  ([Q-BAS-87350](#q-bas-87350--what-the-main-installation-refuses-of-a-bastion-is-counted-by-its-reason)):
+  `quader_bastion_refused_requests_total{bastion, reason}`, once per refused request, a forward and an interface call alike, beside
+  the outcome of an interface call. `path` (a path no Bastion forwards or no route of the interface), `method` (a write, or another
+  method of an interface route), `credential` (R-BAS-014), `disabled` (R-BAS-133), `version` (R-BAS-009), `not_served` (a route
+  family this replica or endpoint does not serve; a forward of one whose path, method or credential no Bastion sends counts as that,
+  where the host's binding does not decide the path, and is answered the same `404`) and `switched_off` (the catalogue while the web
+  interface is off, and a batch that names documentation while the documentation is off, once for the batch, R-BAS-102). A `GET` of
+  a route that writes and what a handler answers a forward are not counted: a client sends both through a healthy Bastion
+  (Q-BAS-571).
 - **Recognition in detail** ([Q-BAS-65](#q-bas-65--the-recognition-admits-an-interface-route-on-its-own-proof-throttles-tokens-it-cannot-place-and-counts-the-bastion-in-the-read-class)).
   The token is the Bearer credential of the first line of the header, and only a value that starts with `qdr_bst_` is looked at; any
   other credential leaves the request ordinary. The stages behind the recognition receive the request without the Bastion token. A
@@ -21021,6 +21031,33 @@ written as a list, with a bound of its own in the main installation's configurat
 [background.go](../../internal/bastion/engine/background.go), `iface.CheckRequest` and `iface.CheckAnswer` in
 [wire.go](../../internal/bastion/iface/wire.go). Tests: `TestR_BAS_011_ACheckNamesOneRepository`,
 `TestR_BAS_011_ACheckAnswersTheSubjectAndTheShapes`.
+
+### Q-BAS-87350 · What the main installation refuses of a Bastion is counted by its reason
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-BASTIONFORWARD-1) — selected from the options below; it
+stands until the owner objects.
+
+Context: an interface call was counted by its outcome, `refused` for every reason, and a refused forward was not counted at all. A Bastion of
+the same interface version refuses these requests itself (Q-BAS-87320), so an administrator wants to see one that arrives.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One counter by registration and reason, for forwards and interface calls (chosen) | One series says what a registration's token is refused for; at most seven series per registration | One metric more |
+| (b) More outcomes of `quader_bastion_interface_requests_total` | No new metric | It has no place for a forward, and a refusal by a handler and one before it would share a series |
+| (c) A log line per refusal | Names the request | A flood of refused requests becomes a flood of lines |
+
+**Choice:** (a). Some reasons occur in a healthy installation and say so in their name: `version` while the two sides are upgraded,
+`disabled` while an administrator keeps the registration disabled, `switched_off` for the seconds a Bastion needs to learn a switch,
+`not_served` when a route sends a forward to a replica of another role, `path` in the moment before a changed binding of the host
+has reached the Bastion, and `method` or `path` while replicas of two releases of the main installation differ in a format's table.
+`credential` does not. So that `not_served` says nothing else, a forward of a family that is not served is still judged by its path,
+its method and its credentials, but for a path that the host's binding decides. The count of a handler's refusal goes through
+`BastionServices.Refused`, one place for all of them.
+
+**Applied in the spec:** R-BAS-008. Code: [metrics.go](../../internal/bastionmain/metrics.go),
+[recognize.go](../../internal/bastionmain/recognize.go), [bastion_catalogue_api.go](../../internal/api/v1/bastion_catalogue_api.go). Tests:
+`TestR_BAS_008_ARefusalIsCountedOnceByItsReason`, `TestR_BAS_102_WhatIsSwitchedOffIsReportedOnce`,
+`TestR_BAS_008_TheRecognizeStageIsInTheChainOfTheComposedReplica`.
 
 ## What this does not cover
 

@@ -21,7 +21,7 @@ import (
 // R-BAS-016). The composition root fills it; a member that is nil answers the operations that need it with
 // 503 unavailable instead of a panic.
 type BastionServices struct {
-	// Config is the bastions section: the bounds of a check, the feed and the intake.
+	// Config is the bastions section: the bounds of the feed and the intake.
 	Config config.Bastions
 	// Release is the release of this installation and BaseURL its server.base_url (the handshake's
 	// installation member).
@@ -58,6 +58,9 @@ type BastionServices struct {
 	Deployments func(ctx context.Context, bastionID string) (int, error)
 	// Catalogue reads the public catalogue the builder keeps (R-BAS-101, *catalogue.DB); nil answers the catalogue routes with 503.
 	Catalogue catalogue.Reader
+	// Refused is told of a request of the recognized registration that a handler refuses for what the registration is switched to
+	// (R-BAS-102), so that it is counted beside the recognition's own refusals; nil counts nothing.
+	Refused func(rec bastionmain.Recognition, reason bastionmain.RefusalReason)
 	// SubjectLimits names what the Bastion of the registration bastionID charges a signed-in caller against (R-BAS-096, Q-BAS-328):
 	// the subject's key and the rule of the Bastion's place; nil names nothing, and the check answer carries no member limits.
 	SubjectLimits func(ctx context.Context, p httpcaller.Principal, bastionID string) *iface.SubjectLimits

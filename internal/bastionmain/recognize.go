@@ -20,7 +20,7 @@ type RecognizeOptions struct {
 	// Tokens validates a Bastion token (work package 1). Nil makes every Bastion token invalid: a main
 	// installation that cannot validate one recognizes no Bastion.
 	Tokens TokenAuthenticator
-	// Metrics counts the interface requests; nil counts nothing.
+	// Metrics counts the interface requests and the refusals; nil counts nothing.
 	Metrics *Metrics
 	// Throttle returns the failed-credential throttle of the request's client address (R-AUTH-038), nil for
 	// none. The authenticator asks it when the token is not in the replica's cache and refuses the lookup
@@ -122,7 +122,8 @@ const maxReplicaName = 253
 //     serve point decides a handover on the Recognition alone, so an ordinary caller that sends the header gets the file
 //     (R-BAS-073, storage.md R-STOR-095 step 1).
 //
-// Every refusal is written by o.Problem as the management API's problem details, also on a package route. Interface requests are counted by registration, operation and outcome.
+// Every refusal is written by o.Problem as the management API's problem details, also on a package route. Interface requests are counted by registration, operation and outcome,
+// and what is refused of a recognized Bastion, forward or interface call, by registration and [RefusalReason].
 func Recognize(o RecognizeOptions) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -150,6 +151,7 @@ func Recognize(o RecognizeOptions) func(http.Handler) http.Handler {
 			}
 			if v := r.Header.Values(iface.HeaderInterface); len(v) != 1 || strings.TrimSpace(v[0]) != strconv.Itoa(iface.InterfaceVersion) {
 				o.count(tok.Name, op, OutcomeMismatch)
+				o.Metrics.CountRefusal(tok.Name, RefusedVersion)
 				w.Header().Set(iface.HeaderInterface, strconv.Itoa(iface.InterfaceVersion))
 				o.problem(w, r, errs.E(errs.Invalid, errs.CodeBastionInterfaceMismatch,
 					"The Bastion speaks another version of the Bastion interface than this installation ("+strconv.Itoa(iface.InterfaceVersion)+").",
@@ -192,13 +194,14 @@ func Recognize(o RecognizeOptions) func(http.Handler) http.Handler {
 			r2.Header.Del(iface.HeaderForHead)
 			r2.Header.Del(iface.HeaderSource)
 			// Judged after the forwarded headers count, because the binding is the one of the host they name.
-			if err := o.refusal(r2, route, tok.BastionID); err != nil {
+			if reason, err := o.refusal(r2, route, tok.BastionID); err != nil {
 				o.count(tok.Name, op, OutcomeRefused)
+				o.Metrics.CountRefusal(tok.Name, reason)
 				o.problem(w, r2, err)
 				return
 			}
 			if !route {
-				o.forward(w, r2, next, tok.BastionID)
+				o.forward(w, r2, next, rec)
 				return
 			}
 			sw := &statusWriter{ResponseWriter: w}
@@ -208,8 +211,9 @@ func Recognize(o RecognizeOptions) func(http.Handler) http.Handler {
 	}
 }
 
-// refusal judges a recognized request and returns the answer to one this installation does not serve, nil for one it serves.
-func (o RecognizeOptions) refusal(r *http.Request, route bool, bastionID string) error {
+// refusal judges a recognized request and returns the answer to one this installation does not serve with its reason, nil for
+// one it serves.
+func (o RecognizeOptions) refusal(r *http.Request, route bool, bastionID string) (RefusalReason, error) {
 	if route {
 		return o.routeRefusal(r, bastionID)
 	}
@@ -219,47 +223,56 @@ func (o RecognizeOptions) refusal(r *http.Request, route bool, bastionID string)
 // routeRefusal judges an interface call: the routes of [iface.Routes] as spelled there with their one method, and while the registration
 // is disabled only those that tell the Bastion so (R-BAS-133): the handshake, the feed and the download intake, so the Bastion learns the
 // disable, confirms it and reports the downloads a soft disable lets finish.
-func (o RecognizeOptions) routeRefusal(r *http.Request, bastionID string) error {
+func (o RecognizeOptions) routeRefusal(r *http.Request, bastionID string) (RefusalReason, error) {
 	at, ok := iface.RouteAt(r.URL.EscapedPath())
 	switch {
 	case !ok:
-		return noRouteError()
+		return RefusedPath, noRouteError()
 	case r.Method != at.Method:
-		return errs.E(errs.MethodNotAllowed, errs.CodeMethodNotAllowed, "The resource does not support this method.", errs.WithAllow(at.Method))
+		return RefusedMethod, errs.E(errs.MethodNotAllowed, errs.CodeMethodNotAllowed, "The resource does not support this method.", errs.WithAllow(at.Method))
 	case (at.Operation == iface.OperationCheck || at.Operation == iface.OperationCatalogue) && o.disabled(bastionID) != "":
-		return disabledError()
+		return RefusedDisabled, disabledError()
 	}
-	return nil
+	return "", nil
 }
 
 // forwardRefusal judges a forward as the Bastion judged it before it sent it (R-BAS-014, Q-BAS-87320): what it refuses is what no Bastion
 // of this interface version sends.
-func (o RecognizeOptions) forwardRefusal(r *http.Request, bastionID string) error {
+func (o RecognizeOptions) forwardRefusal(r *http.Request, bastionID string) (RefusalReason, error) {
 	if !o.serves(r.URL.Path) {
-		return noRouteError()
+		return o.notServed(r), noRouteError()
 	}
 	switch o.unforwardable(r) {
 	case forwardable.ReasonPath:
-		return noRouteError()
+		return RefusedPath, noRouteError()
 	case forwardable.ReasonMethod:
-		return errs.E(errs.Forbidden, errs.CodeReadOnly, errs.ReadOnlyDetail)
+		return RefusedMethod, errs.E(errs.Forbidden, errs.CodeReadOnly, errs.ReadOnlyDetail)
 	case forwardable.ReasonCredential:
-		return errs.E(errs.Invalid, errs.CodeInvalid, "The request carries a credential that a Bastion does not forward.", errs.WithBadRequest())
+		return RefusedCredential, errs.E(errs.Invalid, errs.CodeInvalid, "The request carries a credential that a Bastion does not forward.", errs.WithBadRequest())
 	}
 	if o.disabled(bastionID) != "" {
-		return disabledError()
+		return RefusedDisabled, disabledError()
 	}
-	return nil
+	return "", nil
+}
+
+// notServed is the reason of a forward of a family this endpoint does not serve: what no Bastion sends of it, else [RefusedNotServed].
+// A path the host's binding decides is [RefusedNotServed], because a replica that serves no package family reads no binding. The answer
+// is the same for each.
+func (o RecognizeOptions) notServed(r *http.Request) RefusalReason {
+	path, table := r.URL.EscapedPath(), o.table()
+	if !forwardable.ByBinding(path, table) {
+		if reason := judge(r, path, table, forwardable.Binding{}); reason != "" {
+			return RefusalReason(reason)
+		}
+	}
+	return RefusedNotServed
 }
 
 // unforwardable says what of a forward no Bastion sends, "" for nothing. A binding that cannot be read leaves the path and the method to
 // the dispatcher, which reads the binding again and answers the failure.
 func (o RecognizeOptions) unforwardable(r *http.Request) forwardable.Reason {
-	var table iface.HandshakeFormats
-	if o.Formats != nil {
-		table = o.Formats()
-	}
-	path := r.URL.EscapedPath()
+	path, table := r.URL.EscapedPath(), o.table()
 	var b forwardable.Binding
 	if o.Binding != nil && forwardable.ByBinding(path, table) {
 		var err error
@@ -270,6 +283,19 @@ func (o RecognizeOptions) unforwardable(r *http.Request) forwardable.Reason {
 			return ""
 		}
 	}
+	return judge(r, path, table, b)
+}
+
+// table is the format table of the handshake, nil without a source.
+func (o RecognizeOptions) table() iface.HandshakeFormats {
+	if o.Formats == nil {
+		return nil
+	}
+	return o.Formats()
+}
+
+// judge asks the classification for the path of a forward, then for its method and its credentials.
+func judge(r *http.Request, path string, table iface.HandshakeFormats, b forwardable.Binding) forwardable.Reason {
 	c, ok := forwardable.Path(path, true, table, b)
 	if !ok {
 		return forwardable.ReasonPath
@@ -284,14 +310,15 @@ func noRouteError() error {
 
 // forward serves a recognized forward while it is tracked as in flight for its registration, so that a hard disable cancels it
 // (R-BAS-133). A hard disable the snapshot took between the stage's check and the tracking is caught by the check after it.
-func (o RecognizeOptions) forward(w http.ResponseWriter, r *http.Request, next http.Handler, bastionID string) {
+func (o RecognizeOptions) forward(w http.ResponseWriter, r *http.Request, next http.Handler, rec Recognition) {
 	if o.InFlight == nil {
 		next.ServeHTTP(w, r)
 		return
 	}
-	ctx, done := o.InFlight.Track(r.Context(), bastionID)
+	ctx, done := o.InFlight.Track(r.Context(), rec.BastionID)
 	defer done()
-	if o.disabled(bastionID) == iface.DisableHard {
+	if o.disabled(rec.BastionID) == iface.DisableHard {
+		o.Metrics.CountRefusal(rec.Bastion, RefusedDisabled)
 		o.problem(w, r, disabledError())
 		return
 	}

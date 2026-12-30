@@ -19637,10 +19637,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-543 questions on [spec/bastion.md](spec/bastion.md).
+544 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 543 questions</summary>
+<summary>Q-BAS: 544 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20187,6 +20187,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-87320](spec/bastion.md#q-bas-87320--the-main-installation-refuses-a-forward-with-the-bastions-own-classification) | The main installation refuses a forward with the Bastion's own classification | Decided by the development agent on 2026-12-30 (package SRF-BASTIONFORWARD-1) | (a) One function on both sides, its verdicts held to the interface version | — |
 | [Q-BAS-87330](spec/bastion.md#q-bas-87330--a-bastion-reads-the-catalogues-documents-in-batches-only) | A Bastion reads the catalogue's documents in batches only | Decided by the development agent on 2026-12-30 (package SRF-BASTIONFORWARD-1) | (a) The route goes | — |
 | [Q-BAS-87340](spec/bastion.md#q-bas-87340--a-check-names-one-repository) | A check names one repository | Decided by the development agent on 2026-12-30 (package SRF-BASTIONFORWARD-1) | (a) `repository` is one name and the answer holds one shape; `bastions.check.max_repositories` goes | — |
+| [Q-BAS-87350](spec/bastion.md#q-bas-87350--what-the-main-installation-refuses-of-a-bastion-is-counted-by-its-reason) | What the main installation refuses of a Bastion is counted by its reason | Decided by the development agent on 2026-12-30 (package SRF-BASTIONFORWARD-1) | (a) One counter by registration and reason, for forwards and interface calls | — |
 
 </details>
 

@@ -326,7 +326,10 @@ func (a *App) bastionServices(rt *endpointRuntime) v1.BastionServices {
 		BoundRepository: a.bastionBoundRepository(),
 		Configuration:   a.bastionConfiguration(),
 		// The public catalogue the builder keeps (R-BAS-101, wire_bastion_catalogue.go).
-		Catalogue:     catalogue.NewDB(in.db),
+		Catalogue: catalogue.NewDB(in.db),
+		Refused: func(rec bastionmain.Recognition, reason bastionmain.RefusalReason) {
+			a.bastionMetrics().CountRefusal(rec.Bastion, reason)
+		},
 		SubjectLimits: a.bastionSubjectLimits(),
 		Holds:         a.bastionHolds(),
 	}

@@ -110,7 +110,7 @@ func (m *Main) CatalogueBatches() [][]string {
 	return append([][]string(nil), m.cat.batches...)
 }
 
-// catalogueOp answers the four catalogue routes (R-BAS-101) for the registration's switches.
+// catalogueOp answers the three catalogue routes (R-BAS-101) for the registration's switches.
 func (m *Main) catalogueOp(w http.ResponseWriter, r *http.Request) {
 	m.mu.Lock()
 	cfg := Configuration(m.handover)
