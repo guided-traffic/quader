@@ -135,6 +135,11 @@ type Subject struct {
 	// upstream, also in a collapsed or fanned-out decision (Q-AUTHZ-153). A
 	// subject without an endpoint has no such ceiling.
 	CacheFill bool
+	// ExposureRules says that the endpoint serves under exposure rules (R-EP-012), set by the same conversion from the same endpoint:
+	// no answer to the subject names a member of a virtual repository there (R-EP-018). It words answers and decides nothing, the
+	// ceiling reads Endpoint. Whoever answers a request reads it here, so no caller can forget to say it. A job's subject, which
+	// answers nobody, does not carry it.
+	ExposureRules bool
 	// TokenID and SessionID identify the credential for audit.
 	TokenID   string
 	SessionID string

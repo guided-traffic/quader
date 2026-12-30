@@ -92,15 +92,12 @@ func ForMembers(d Descriptor, v repository.Repository, classify func(format stri
 	return d
 }
 
-// Caller is who asks, as resolution needs it: the subject (which carries the endpoint and
-// whether the endpoint fills caches, R-EP-019), the index the request began on, and whether the
-// endpoint has exposure rules.
+// Caller is who asks, as resolution needs it: the subject, which carries the endpoint, whether the
+// endpoint fills caches (R-EP-019) and whether it has exposure rules, where the Quader-Resolved-From
+// header is never sent (R-EP-018), and the index the request began on.
 type Caller struct {
 	Subject authz.Subject
 	Index   *authz.Index
-	// Rules is true for an endpoint with exposure: rules; the Quader-Resolved-From header is
-	// never sent there (R-EP-018).
-	Rules bool
 	// Publish is the path the caller's write stores: a publish's, the first file's of a restored unit, a copy's first target (Q-STOR-8240);
 	// "" for a configuration change. The indexes a format keeps beside its packages are asked for by its directory (R-REPO-048, ADR-940).
 	Publish string

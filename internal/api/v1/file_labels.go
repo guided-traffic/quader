@@ -52,7 +52,7 @@ func (s *Server) childrenLabels(ctx context.Context, repo qname.Repo, folder str
 			continue
 		}
 		f := labelledFile{repo: repo, path: path.Join(folder, c.Path), to: &reps[i].Label}
-		if c.ResolvedFrom != "" {
+		if !c.Member.IsZero() {
 			f.repo = c.Member
 		}
 		files = append(files, f)

@@ -25,7 +25,7 @@ func memberTimeout() error {
 func TestR_EP_018_AFailureNamesOnlyTheAddressedRepository(t *testing.T) {
 	onRules := func(w *world, d virtual.Descriptor) (virtual.Caller, *virtual.Plan) {
 		c, p := w.plan(alice, d)
-		c.Rules = true
+		c.Subject.ExposureRules = true
 		return c, p
 	}
 	check := func(t *testing.T, err error) {

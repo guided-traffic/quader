@@ -10812,3 +10812,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/bastion/engine` | `TestR_BAS_059_ACallersCopyOfACountedAnswerIsReportedAsAnEntryIs`: 6 rows | 0.01 s | a body of a few bytes | none measurable |
 
 No integration case, no client. With 25 formats the same: no test names a format.
+
+## 620. What the exposure mode on the subject adds (SRF-MEMBERNAMESAPI-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/edge` | `TestR_EP_018_TheSubjectCarriesTheEndpointsExposureMode` | under 0.01 s | none | none measurable |
+| Unit, `internal/files` | one case in `TestR_STOR_012_AFilesReadOfAVirtualRepositoryResolvesThroughItsMembers` | under 0.01 s | none, a store without bytes | none measurable |
+
+No integration case, no client. With 25 formats the same: the mode is the endpoint's.

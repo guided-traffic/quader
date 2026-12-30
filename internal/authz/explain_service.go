@@ -266,7 +266,7 @@ func (w Who) subject(endpoint string) Subject {
 // explained is the caller's own subject for its explanation: the credential as it is, with the endpoint of the question in place of
 // the request's, and nothing a renewed write carried.
 func (s Subject) explained(endpoint string) Subject {
-	s.Endpoint, s.CacheFill, s.MinEpoch, s.Narrowed = endpoint, endpoint != "", 0, nil
+	s.Endpoint, s.CacheFill, s.ExposureRules, s.MinEpoch, s.Narrowed = endpoint, endpoint != "", false, 0, nil
 	return s
 }
 

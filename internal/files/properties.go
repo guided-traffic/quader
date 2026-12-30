@@ -38,7 +38,8 @@ type PropertiesView struct {
 	Properties properties.Set
 	// Reserved are the namespaces no client writes (quader. and every format's).
 	Reserved []string
-	// ResolvedFrom names the member that holds the item, for a read through a virtual repository (as Quader-Resolved-From names it).
+	// ResolvedFrom names the member that holds the item, for a read through a virtual repository (as Quader-Resolved-From names it); ""
+	// on an endpoint with exposure rules (R-EP-018).
 	ResolvedFrom string
 }
 
@@ -68,7 +69,7 @@ func (s *Service) Properties(ctx context.Context, c Caller, repoKey qname.Repo, 
 	if !found {
 		return PropertiesView{}, notFound()
 	}
-	view.ResolvedFrom = sv.from(repo)
+	view.ResolvedFrom = sv.from(c, repo)
 	if view.Properties, err = s.items.Properties(ctx, sv.item.ID, keys); err != nil {
 		return PropertiesView{}, err
 	}
@@ -85,9 +86,9 @@ type served struct {
 }
 
 // from names the member that served the read as Quader-Resolved-From and resolvedFrom name it (R-REPO-019); "" for the virtual
-// repository's own item.
-func (sv served) from(v repository.Repository) string {
-	if sv.repo.ID == v.ID {
+// repository's own item, and for a caller of an endpoint with exposure rules, whom no answer tells a member (R-EP-018).
+func (sv served) from(c Caller, v repository.Repository) string {
+	if sv.repo.ID == v.ID || c.Subject.ExposureRules {
 		return ""
 	}
 	return repository.MemberRef(v.Name.Project, sv.repo.Name)

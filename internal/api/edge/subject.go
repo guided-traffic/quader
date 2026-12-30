@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/bastionmain"
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
 )
@@ -83,9 +84,9 @@ func SubjectOf(ctx context.Context) authz.Subject {
 		s.CertSerial = c.Serial // the certificate subject's serial, which its audit events name (Q-CLAMAV-12)
 	}
 	if ep := httpserver.EndpointFrom(ctx); ep != nil {
-		// The endpoint's cache-fill policy travels with its name, so the populate
-		// check reads one source (R-EP-019, Q-AUTHZ-153).
-		s.Endpoint, s.CacheFill = ep.Name(), ep.CacheFill()
+		// The endpoint's cache-fill policy and its exposure mode travel with its name, so the populate check and
+		// whoever words an answer read one source (R-EP-019, Q-AUTHZ-153, R-EP-018).
+		s.Endpoint, s.CacheFill, s.ExposureRules = ep.Name(), ep.CacheFill(), ep.ExposureMode() == config.ExposureRules
 	}
 	return s
 }

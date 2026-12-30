@@ -10,7 +10,6 @@ import (
 
 	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
-	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
@@ -69,7 +68,7 @@ func (s *Server) repositoryGuide(ctx context.Context, ps PackageServices, repoKe
 		requiresAuth = len(keys) == 0
 	}
 	in := guideInput{
-		Format: f, Class: repo.Class, Client: client, Anonymous: acc.Subject.Anonymous, ExposureRules: exposureRules(ctx),
+		Format: f, Class: repo.Class, Client: client, Anonymous: acc.Subject.Anonymous, ExposureRules: acc.Subject.ExposureRules,
 		TokenEnvVar: ps.TokenEnvVar, MayPublish: mayPublish,
 		Data: formats.SetupData{
 			RegistryURL: registry, ImagePrefix: imagePrefix(f, registry), Repository: repoKey.String(), Project: repoKey.Project, Key: repoKey.Key, Endpoint: acc.Subject.Endpoint,
@@ -197,7 +196,7 @@ func formatGuide(ctx context.Context, ps PackageServices, format string, class f
 	// The guide of a class teaches publishing to a signed-in reader of a class that
 	// takes it, with the placeholders of the address (R-API-070); it names no target.
 	return renderGuide(ps.Guides, guideInput{
-		Format: f, Class: class, Client: client, Anonymous: sub.Anonymous, ExposureRules: exposureRules(ctx), TokenEnvVar: ps.TokenEnvVar,
+		Format: f, Class: class, Client: client, Anonymous: sub.Anonymous, ExposureRules: sub.ExposureRules, TokenEnvVar: ps.TokenEnvVar,
 		MayPublish: !sub.Anonymous && class != formats.Remote,
 		// A class's guide names a credential for a signed-in reader, as for a repository that asks for one (ADR-749).
 		Data: formats.SetupData{
@@ -232,13 +231,6 @@ func guideClient(f formats.Format, client string) error {
 		return refusedParam(errs.NotOneOf("client", ids...))
 	}
 	return nil
-}
-
-// exposureRules reports whether the endpoint the request arrived on serves under
-// exposure rules.
-func exposureRules(ctx context.Context) bool {
-	ep := httpserver.EndpointFrom(ctx)
-	return ep != nil && ep.ExposureMode() == config.ExposureRules
 }
 
 // guideInput is everything a guide is made of.

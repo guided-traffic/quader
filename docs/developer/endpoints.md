@@ -279,8 +279,9 @@ remote / virtual handler ─► merge or rewrite ─► the format's own filter 
   change misses every cached rendition and fails every earlier validator.
 - **Member names** (Q-EP-56). `formats.ServeRoute` words the error of every virtual route on an endpoint with rules
   (`addressedAnswer` of [addressed.go](../../internal/formats/addressed.go)) and removes `Quader-Resolved-From`; a format does nothing for
-  it. The virtual engine and the files address (`files.Caller.Rules`, set by `rawfiles`), which does not pass the boundary, ask the same
-  function, `errs.AsAddressed`; the files address also lists a merged folder without `resolvedFrom`.
+  it. The virtual engine and the files service, whose answers do not all pass the boundary, ask the same function, `errs.AsAddressed`;
+  the files service also lists a merged folder without `resolvedFrom`. No caller sets the mode: it is `Subject.ExposureRules`, which
+  `edge.SubjectOf` fills from the listener's endpoint.
 
   | The error | The answer | The log |
   |---|---|---|

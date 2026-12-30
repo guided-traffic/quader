@@ -196,7 +196,7 @@ func (r *Resolver) plan(ctx context.Context, c Caller, v repository.Repository, 
 	if !p.Admitted {
 		return p, nil
 	}
-	if !c.Rules {
+	if !c.Subject.ExposureRules {
 		// An endpoint with exposure rules names no member in an answer (R-EP-018), so its 404 names no placeholder either.
 		r.waitingFor(ctx, c, p, coord)
 	}

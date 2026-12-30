@@ -168,13 +168,13 @@ func TestR_REPO_019_ArtifactTiers(t *testing.T) {
 		vt.Put(w.arts.LocalItems, "npm-local", tgz, "x")
 		vt.Put(w.arts.UpstreamItems, "npm-remote", "right-pad/-/1.0.0.tgz", "y")
 		c, p := w.plan(alice, artifactOf("left-pad", "1.0.0"))
-		c.Rules = true
+		c.Subject.ExposureRules = true
 		rec := httptest.NewRecorder()
 		if err := w.r.Artifact(context.Background(), c, p, w.arts, rec); err != nil {
 			t.Fatal(err)
 		}
 		c, p = w.plan(alice, artifactOf("right-pad", "1.0.0"))
-		c.Rules = true
+		c.Subject.ExposureRules = true
 		rec2 := httptest.NewRecorder()
 		if err := w.r.Artifact(context.Background(), c, p, w.arts, rec2); err != nil {
 			t.Fatal(err)

@@ -111,7 +111,7 @@ func (r *resolver) format(rq *formats.Request) (formats.Format, error) {
 }
 
 func callerOf(rq *formats.Request) virtual.Caller {
-	return virtual.Caller{Subject: rq.Subject, Index: rq.Index, Rules: rq.Endpoint.Rules}
+	return virtual.Caller{Subject: rq.Subject, Index: rq.Index}
 }
 
 func (r *resolver) descriptorOf(rq *formats.Request, p formats.Path, info formats.PathInfo, variant string) virtual.Descriptor {

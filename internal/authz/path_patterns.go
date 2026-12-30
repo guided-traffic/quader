@@ -122,7 +122,7 @@ func (e *Engine) readableByAny(ctx context.Context, idx *Index, readers []Subjec
 	}
 	readable := map[qname.Repo]bool{}
 	for _, sub := range readers {
-		sub.Endpoint, sub.CacheFill = "", false
+		sub.Endpoint, sub.CacheFill, sub.ExposureRules = "", false, false
 		names, err := e.ReadableOn(ctx, idx, sub, keys)
 		if err != nil {
 			continue // no answer is no read: the repositories stay out

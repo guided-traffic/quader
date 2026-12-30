@@ -121,6 +121,21 @@ func TestR_STOR_012_AFilesReadOfAVirtualRepositoryResolvesThroughItsMembers(t *t
 			}
 		}
 	})
+	t.Run("R-EP-018 the subject of an endpoint with exposure rules is told no member, with nothing else set", func(t *testing.T) {
+		const path = "left-pad/-/left-pad-2.0.0.tgz"
+		for rules, want := range map[bool]string{false: "pkg-remote", true: ""} {
+			svc := packageVirtualFixture(t, &packageSeam{})
+			c := caller2(&grants{access: access{allow: true}})
+			c.Subject.ExposureRules = rules
+			res, err := svc.Stat(ctx, c, qr("pkg-all"), file(path))
+			if err != nil || res.ResolvedFrom != want || res.Repo.Name != qr("pkg-remote") {
+				t.Errorf("rules %v: from %q of %v, %v; want %q", rules, res.ResolvedFrom, res.Repo.Name, err, want)
+			}
+			if view, err := svc.Properties(ctx, c, qr("pkg-all"), path, nil); err != nil || view.ResolvedFrom != want {
+				t.Errorf("rules %v: the properties from %q, %v; want %q", rules, view.ResolvedFrom, err, want)
+			}
+		}
+	})
 	t.Run("R-STOR-016 a description through the virtual repository is the item it serves", func(t *testing.T) {
 		svc := packageVirtualFixture(t, &packageSeam{})
 		everyone := caller2(&grants{access: access{allow: true}})

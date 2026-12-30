@@ -151,6 +151,22 @@ func TestR_EP_019_TheSubjectCarriesTheEndpointsCacheFill(t *testing.T) {
 	})
 }
 
+// TestR_EP_018_TheSubjectCarriesTheEndpointsExposureMode: whoever answers a request reads from the subject whether a member of a virtual
+// repository may be named, also from the anonymous subject made of it for the same endpoint. Unit, milliseconds.
+func TestR_EP_018_TheSubjectCarriesTheEndpointsExposureMode(t *testing.T) {
+	alice := caller.Principal{Kind: caller.KindUser, ID: "u1", Name: "alice"}
+	for endpoint, rules := range map[string]bool{"default": false, "customers": true} {
+		var s authz.Subject
+		serve(t, endpoint, alice, func(r *http.Request) { s = SubjectFrom(r) })
+		if anon := AnonymousOf(s); s.ExposureRules != rules || anon.ExposureRules != rules || !anon.Anonymous {
+			t.Errorf("%s: rules %v, anonymous %v, want %v", endpoint, s.ExposureRules, anon.ExposureRules, rules)
+		}
+	}
+	if SubjectOf(context.Background()).ExposureRules {
+		t.Error("a context outside a request has exposure rules")
+	}
+}
+
 func TestR_OPS_015_ActorFrom(t *testing.T) {
 	a := ActorFrom(caller.Principal{
 		Kind: caller.KindServiceAccount, ID: "id1", Name: "sa1",

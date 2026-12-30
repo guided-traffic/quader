@@ -194,7 +194,7 @@ func ClosedToAnonymous(ctx context.Context) bool {
 // AnonymousOf is the subject of a caller without a credential on the endpoint sub came on and through its Bastion (R-API-030, Cargo's
 // auth-required): the endpoint's exposure and the Bastion's distribution apply as for any anonymous request.
 func AnonymousOf(sub authz.Subject) authz.Subject {
-	return authz.Subject{Anonymous: true, Endpoint: sub.Endpoint, CacheFill: sub.CacheFill, Bastion: sub.Bastion}
+	return authz.Subject{Anonymous: true, Endpoint: sub.Endpoint, CacheFill: sub.CacheFill, ExposureRules: sub.ExposureRules, Bastion: sub.Bastion}
 }
 
 // ReadableByCertificate filters repository keys to those a certificate subject on the named endpoint may read, on the request's index:

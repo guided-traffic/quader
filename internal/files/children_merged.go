@@ -66,7 +66,7 @@ func (s *Service) mergedChildren(ctx context.Context, c Caller, v repository.Rep
 		}
 	}
 	page := mergePages(v, members, pages, cq.Limit)
-	if c.Rules {
+	if c.Subject.ExposureRules {
 		for i := range page.Items {
 			page.Items[i].ResolvedFrom = ""
 		}

@@ -1668,10 +1668,17 @@ func (h *Host) NewRequest(ctx context.Context, method, escapedPath string, body 
 	}
 	rq := &formats.Request{
 		Request: hr, Repo: h.repo, Route: route, Params: params, Path: clean, Escaped: escapedPath,
-		Subject: h.opts.Subject, Uploaders: h.opts.Subject.Internal(), Host: h, Log: slog.New(slog.DiscardHandler), Endpoint: h.opts.Endpoint,
+		Subject: h.subject(), Uploaders: h.opts.Subject.Internal(), Host: h, Log: slog.New(slog.DiscardHandler), Endpoint: h.opts.Endpoint,
 	}
 	h.Begin(rq)
 	return rq, nil
+}
+
+// subject is the subject of the Host's requests: it carries the mode of the Host's endpoint, as the server's conversion sets it.
+func (h *Host) subject() authz.Subject {
+	s := h.opts.Subject
+	s.ExposureRules = h.opts.Endpoint.Rules
+	return s
 }
 
 // bareRequest builds a request for a path whether or not a route matches it, for
@@ -1686,7 +1693,7 @@ func (h *Host) bareRequest(ctx context.Context, method, escapedPath string) *for
 	clean, _ := repository.CleanPath(escapedPath)
 	rq = &formats.Request{
 		Request: hr, Repo: h.repo, Route: &formats.Route{Name: "formattest"}, Path: clean, Escaped: escapedPath,
-		Subject: h.opts.Subject, Uploaders: h.opts.Subject.Internal(), Host: h, Log: slog.New(slog.DiscardHandler), Endpoint: h.opts.Endpoint,
+		Subject: h.subject(), Uploaders: h.opts.Subject.Internal(), Host: h, Log: slog.New(slog.DiscardHandler), Endpoint: h.opts.Endpoint,
 	}
 	h.Begin(rq)
 	return rq

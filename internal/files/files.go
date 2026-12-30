@@ -221,9 +221,6 @@ type Caller struct {
 	// Page builds the link in the text of a refusal of the delivery rules (R-CUR-004): a page of the web interface on its origin
 	// (httpserver.RequestInfo.Page, endpoints.md Q-EP-111); nil names the page's path alone.
 	Page rules.Page
-	// Rules says that the request came through an endpoint with exposure rules, where no answer names a member of a virtual repository
-	// (endpoints.md R-EP-018).
-	Rules bool
 	// Recheck authenticates the request's credential again and begins a holder on
 	// the index the replica holds now, with the key made known. A deploy decides
 	// again after its body arrived, and that decision must see a grant removed, a

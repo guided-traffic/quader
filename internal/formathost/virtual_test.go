@@ -287,7 +287,7 @@ func newBridge(t *testing.T) *bridge {
 	rq := &formats.Request{
 		Request:  httptest.NewRequest(http.MethodGet, "/api/virtfmt/all/x", nil),
 		Repo:     &v,
-		Subject:  authz.Subject{Name: "alice", Endpoint: "customers", CacheFill: true},
+		Subject:  authz.Subject{Name: "alice", Endpoint: "customers", CacheFill: true, ExposureRules: true},
 		Endpoint: formats.EndpointFacts{Name: "customers", Rules: true, CacheFill: true},
 		Host:     host,
 	}
@@ -312,7 +312,7 @@ func TestR_ARCH_015_BridgeArtifact(t *testing.T) {
 		t.Fatalf("body %q mode %v stat %v", w.Body.String(), b.host.items.served, b.host.items.statRepo)
 	}
 	c, d := b.eng.caller, b.eng.plan
-	if !c.Rules || c.Subject.Endpoint != "customers" {
+	if !c.Subject.ExposureRules || c.Subject.Endpoint != "customers" {
 		t.Fatalf("caller = %+v", c)
 	}
 	if d.Format != "virtfmt" || d.Path != "left-pad/-/1.0.0.tgz" || d.Kind != catalog.KindArtifact || d.Package != "left-pad" || d.Version != "1.0.0" {

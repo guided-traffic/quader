@@ -2465,7 +2465,7 @@ failure when no other member had the item (R-REPO-019 step 7) or a member's docu
 | (b) Collapse every member failure into one `502 upstream_failed` | One answer for every failure | Reveals the least | Loses `Retry-After` of a `503 upstream_assumed_offline` and the timeout status, so clients retry at the wrong pace |
 | (c) Remove member keys from the detail by text replacement | Keep the detail, cut the names | Most detail kept | Misses a key that appears in another form (a URL, a host) and mangles words that contain a key; a string filter is not a boundary |
 
-**Choice:** (a), applied by the virtual engine at the exit of `Artifact` and `Metadata` when `Caller.Rules` is set; a `NotFound` of a
+**Choice:** (a), applied by the virtual engine at the exit of `Artifact` and `Metadata` when the subject carries the mode (`Subject.ExposureRules`); a `NotFound` of a
 member is the engine's one `404`, so a hidden and a missing item stay byte-identical (R-EP-013). On an endpoint without rules the error
 is unchanged, because there the members are the caller's to see (R-REPO-019). The headers kept no longer include `Cache-Status`,
 which the format boundary drops on an endpoint with rules (Q-EP-60).
@@ -2487,7 +2487,7 @@ what was answered, in the member's own words.
 
 **Applied in the spec:** R-EP-018 ("Only the addressed repository is named"). Code: `AsAddressed` of
 [member.go](../../internal/errs/member.go), `addressedAnswer` of [addressed.go](../../internal/formats/addressed.go),
-`virtual.Caller.asAddressed`, `files.Caller.Rules`. Tests: `TestR_EP_018_AVirtualRoutesErrorNamesNoMember`,
+`virtual.Caller.asAddressed`, `files.Caller.asAddressed`, `Subject.ExposureRules`. Tests: `TestR_EP_018_AVirtualRoutesErrorNamesNoMember`,
 `TestR_EP_018_AGemsInfoNamesNoMemberOnAnEndpointWithRules`, `TestR_EP_018_TheFilesAddressNamesNoMemberOnAnEndpointWithRules`,
 `TestR_EP_018_AMembersAnswerIsWordedAsTheAddressedRepositorys`.
 

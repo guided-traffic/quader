@@ -226,7 +226,7 @@ func boundUser(sub Subject, id string) *Subject {
 	}
 	return &Subject{
 		Kind: p.Kind, ID: p.ID, Name: p.Name, Groups: slices.Clone(p.Groups), External: p.External,
-		Endpoint: sub.Endpoint, CacheFill: sub.CacheFill, Bastion: sub.Bastion,
+		Endpoint: sub.Endpoint, CacheFill: sub.CacheFill, ExposureRules: sub.ExposureRules, Bastion: sub.Bastion,
 	}
 }
 

@@ -37,7 +37,8 @@ type Resolved struct {
 	// [SidecarBody], not the file.
 	Sidecar sidecar.Algorithm
 	// ResolvedFrom names the member of a virtual repository whose file a read through it serves (throughMembers), as
-	// Quader-Resolved-From names it (R-REPO-019); "" for a read of the repository's own item. Repo is then that member.
+	// Quader-Resolved-From names it (R-REPO-019); "" for a read of the repository's own item and on an endpoint with
+	// exposure rules, where no answer names it (R-EP-018). Repo is the member in every case.
 	ResolvedFrom string
 }
 
@@ -126,7 +127,7 @@ func (s *Service) throughMembers(ctx context.Context, c Caller, repoKey qname.Re
 // asAddressed words a member's refusal or failure as the answer of the virtual repository repo for a caller of an endpoint with exposure
 // rules (errs.AsAddressed, R-EP-018); the refusal's record still reads the member's rule, from the cause.
 func (c Caller) asAddressed(repo qname.Repo, err error) error {
-	if !c.Rules {
+	if !c.Subject.ExposureRules {
 		return err
 	}
 	return errs.AsAddressed(err, repo.String())
@@ -214,7 +215,7 @@ func (s *Service) resolve(ctx context.Context, c Caller, repoKey qname.Repo, add
 	if err != nil {
 		return Resolved{}, err
 	}
-	return Resolved{Repo: holder, Item: it, Decided: decided, ResolvedFrom: sv.from(addressed)}, nil
+	return Resolved{Repo: holder, Item: it, Decided: decided, ResolvedFrom: sv.from(c, addressed)}, nil
 }
 
 // Folder reports whether a path asked without its trailing slash names a folder the caller may list (R-STOR-017): a folder of the

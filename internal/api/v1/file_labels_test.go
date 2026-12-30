@@ -28,13 +28,15 @@ func TestR_UI_283_AFolderNamesAFileAtAContentAddress(t *testing.T) {
 			{Child: items.Child{Path: "acme-1.0.gem", Kind: items.KindFile}},
 			{Child: items.Child{Path: "acme-1.0-a6fa4896.gem", Kind: items.KindFolder}},
 			{Child: items.Child{Path: "acme-1.0-a6fa4896.gem", Kind: items.KindFile, ResolvedFrom: "gems", Member: member}},
+			// An endpoint with exposure rules is not told the member, whose file it is all the same (R-EP-018).
+			{Child: items.Child{Path: "acme-1.0-a6fa4896.gem", Kind: items.KindFile, Member: member}},
 		}
 	}
 	calls := 0
 	s := &Server{o: Options{FileNames: namerFunc(func(files []formats.FileRef) (map[formats.FileRef]string, error) {
 		calls++
-		if len(files) != 3 {
-			t.Errorf("asked for %v, want the three files", files)
+		if len(files) != 4 {
+			t.Errorf("asked for %v, want the four files", files)
 		}
 		return map[formats.FileRef]string{
 			{Repo: all, Path: "gems/acme-1.0-a6fa4896.gem"}:    "arm64-darwin, Ruby 4.0",
@@ -45,7 +47,7 @@ func TestR_UI_283_AFolderNamesAFileAtAContentAddress(t *testing.T) {
 	if err := s.childrenLabels(context.Background(), all, "gems", got); err != nil || calls != 1 {
 		t.Fatalf("error %v after %d reads, want one read", err, calls)
 	}
-	for i, want := range []string{"arm64-darwin, Ruby 4.0", "", "", "java"} {
+	for i, want := range []string{"arm64-darwin, Ruby 4.0", "", "", "java", "java"} {
 		if l := derefStr(got[i].Label); l != want {
 			t.Errorf("entry %d has the label %q, want %q", i, l, want)
 		}

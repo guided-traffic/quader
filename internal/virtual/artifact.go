@@ -34,7 +34,7 @@ func (r *Resolver) Artifact(ctx context.Context, c Caller, p *Plan, t Tiers, w h
 		return notFound()
 	}
 	serve := func(m Member, hit Hit, source string) error {
-		if !c.Rules {
+		if !c.Subject.ExposureRules {
 			w.Header().Set(ResolvedFromHeader, repository.MemberRef(repo.Project, m.Repo.Name))
 		}
 		r.m.resolved(repo.String(), source)
@@ -74,7 +74,7 @@ func (r *Resolver) Artifact(ctx context.Context, c Caller, p *Plan, t Tiers, w h
 			continue
 		}
 		tw := &trackWriter{ResponseWriter: w}
-		if !c.Rules {
+		if !c.Subject.ExposureRules {
 			tw.Header().Set(ResolvedFromHeader, repository.MemberRef(repo.Project, m.Repo.Name))
 		}
 		found, err := t.RemoteFetch(ctx, m, d, tw)
@@ -175,7 +175,7 @@ func (t *trackWriter) Unwrap() http.ResponseWriter { return t.ResponseWriter }
 // caller's to see (R-REPO-019).
 func (c Caller) asAddressed(p *Plan, err error) error {
 	switch {
-	case !c.Rules || err == nil:
+	case !c.Subject.ExposureRules || err == nil:
 		return err
 	case errs.KindOf(err) == errs.NotFound:
 		return notFound()
@@ -245,7 +245,7 @@ func (r *Resolver) cacheTier(ctx context.Context, c Caller, p *Plan, t Tiers, w 
 			continue
 		}
 		tw := &trackWriter{ResponseWriter: w}
-		if !c.Rules {
+		if !c.Subject.ExposureRules {
 			tw.Header().Set(ResolvedFromHeader, repository.MemberRef(repo.Project, m.Repo.Name))
 		}
 		herr := hit(tw)

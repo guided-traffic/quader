@@ -166,7 +166,7 @@ func TestR_REPO_072_A404NamesThePlaceholderOnlyWhereItWouldHaveBeenAsked(t *test
 	t.Run("R-REPO-072 R-EP-018 an endpoint with exposure rules names no placeholder", func(t *testing.T) {
 		w, _ := upstreamWorld(t, wellknown.StateNotSwitchedOn, "internal")
 		c := w.caller(ciToken)
-		c.Rules = true
+		c.Subject.ExposureRules = true
 		p, err := w.r.Plan(t.Context(), c, w.v, artifactOf("lodash", "4.17.21"))
 		if err != nil {
 			t.Fatal(err)
