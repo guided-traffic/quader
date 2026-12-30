@@ -3632,7 +3632,7 @@ objects. Its entry in the decision log: [ADR-554](../../decisions.md#adr-554--th
 | (b) The Bastion reads the file by `resolve` | A route that serves files already | No contract change | A xorb link carries a grant, no Quader token: the Bastion has no credential for `resolve` |
 | (c) Nothing kept; every xorb passed through | As before | Nothing to build | The largest files cross the connection once per reader and xorb |
 
-**Choice:** (a). `Items.Serve` asks the malware gate for a `Download` route only, so the handler calls `Items.Check` first. **Applied in the
+**Choice:** (a). A ranged read asks no gate, so the handler calls `Items.Check` first, for the file and for the xorb. **Applied in the
 spec:** R-HF-034, Q-HF-100.
 
 ### Q-HF-121 · A local or a virtual repository's download example names a model of the repository

@@ -474,7 +474,7 @@ func (f Format) xetXorb(ctx context.Context, rq *formats.Request, w http.Respons
 	case it.Size != size:
 		return errs.E(errs.Internal, errs.CodeInternal, fmt.Sprintf("huggingface: the stored file has %d bytes, its listing %d", it.Size, size))
 	}
-	// The checks of a download, the malware gate's included, which a serve of a volatile route does not ask by itself.
+	// The checks of a download, the malware gate's included, which a ranged read does not ask by itself.
 	if err := rq.Host.Items().Check(ctx, rq, it); err != nil {
 		return err
 	}

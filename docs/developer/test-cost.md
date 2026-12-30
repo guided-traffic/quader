@@ -10221,3 +10221,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 
 No integration case, no client and no end-to-end case. The refusal is an option of the kit's Host and costs a format nothing that does not
 use it.
+
+## 569. What the gate and the limits of a stored file on every route add (SRF-METAREADCONTENT-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formathost` | four route kinds by three cases (content, a document, a declared route): served, with an infected verdict and with the hour used up; the held fill and the gate of the body beside each | 0.01 s | an item of a few bytes in memory | none measurable |
+| Unit, `internal/formats/maven` | a build's file by its two names and the snapshot's document against a refusing admission | under 0.01 s | a file of a few dozen bytes | none measurable |
+
+No integration case, no client and no end-to-end case. The rule is asked once at the serve point, so a further format adds nothing.

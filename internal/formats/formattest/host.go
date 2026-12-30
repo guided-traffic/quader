@@ -96,8 +96,8 @@ type HostOptions struct {
 	// Reader is the request's caller as its read scope sees it, for a test of what a format makes for a caller whose read depends on the
 	// package; nil leaves the scope to Allow and the endpoint, and it states no read set.
 	Reader func() Reader
-	// Admit is the admission of the download limits that Host.Serve runs for a GET of a Download route before the status line
-	// (usage-and-limits.md R-LIM-021, R-LIM-036); nil admits. Check 16 refuses with it.
+	// Admit is the admission of the download limits that Host.Serve runs for a GET that downloads a stored file (formats.ReadsContent) before the
+	// status line (usage-and-limits.md R-LIM-021, R-LIM-036); nil admits. Check 16 refuses with it.
 	Admit func(ctx context.Context, rq *formats.Request) error
 	// Check answers ItemStore.Check, the checks of a download decided at a document (signatures.md Q-SIG-241); nil passes every item.
 	Check func(ctx context.Context, rq *formats.Request, it formats.Item) error

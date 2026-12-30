@@ -128,8 +128,8 @@ every built-in figure that bounds normal use, and tells him so. No built-in figu
 | Cached bytes | Bytes of a response body that Quader sent to the caller from what it already held (R-LIM-006). |
 | Uncached bytes | Bytes Quader received from an upstream in an exchange the caller led (R-LIM-006). |
 | Upstream request | One exchange the remote engine starts with an upstream for the caller, a revalidation included (R-LIM-006). |
-| Transfer | A response whose body is content: the answer of a route of the kind `Download` to a `GET` with a body (R-LIM-007). Only transfers are checked before they start, slowed and counted as parallel. This page's mechanics also call one a *download*; what a person asks for and calls a download (a pull of an image with its layers, an install with its packages) is many transfers (decision 23). |
-| Document | A response body of a route of the kind `Metadata`, `Computed` or `Volatile` (an npm package document, a NuGet registration, an APT index, an OCI manifest of a tag). |
+| Transfer | A response whose body is content: the answer to a `GET` that serves a stored file, with a body (R-LIM-007). Only transfers are checked before they start, slowed and counted as parallel. This page's mechanics also call one a *download*; what a person asks for and calls a download (a pull of an image with its layers, an install with its packages) is many transfers (decision 23). |
+| Document | Any other response body of a route of the kind `Metadata`, `Computed` or `Volatile` (an npm package document, a NuGet registration, an APT index, an OCI manifest of a tag). |
 | Refused request | A request the decision point refused, whose credential failed, or whose repository does not exist (R-LIM-008). |
 | Block | The state of a budget key whose refused requests passed their limit: every request charged to it is answered 429 for the block's time (R-LIM-025). |
 | Probe | A request that names exactly one version or file without fetching its content; it starts the background download of that version ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-065). This page fixes how that download is charged (R-LIM-037). |
@@ -414,6 +414,10 @@ Priority: **MVP** · Covers: BEYOND-030
 - Only downloads are checked before they start against `cachedBytesPerHour` and `bytesPerDay` (R-LIM-021), slowed (R-LIM-023) and
   counted as parallel (R-LIM-024). A document is never refused by those two budgets and never slowed; its bytes count (R-LIM-006).
   A document that needs the upstream meets step 9a like every request that does (R-LIM-022).
+- A download is a served path that its format classifies as content, on a route of any kind, unless the route declares that it serves it as
+  a document ([Q-ARCH-140610](architecture.md#q-arch-140610--at-the-serve-point-a-download-is-what-is-served)). So a Maven
+  snapshot's file asked by its base-version name is a transfer, and a database of ClamAV is a document. Unit
+  `TestR_MAL_013_AStoredFileIsADownloadWhateverItsRoute`.
 - What a route's kind is, each format declares already; R-LIM-036 makes it the declaration of this page and holds it in a test.
 
 ### R-LIM-008 · A refused request
@@ -2296,7 +2300,7 @@ The rule that holds every format, built and future, to these figures is part of 
 ([Q-LIM-24](#q-lim-24--the-format-contract-moves-to-version-6-hostserve-admits-and-the-route-kind-is-the-declaration)):
 
 - **The route's kind is the declaration** (R-LIM-007): `Download` is a download; `Metadata`, `Computed` and `Volatile` are
-  documents; `Upload`, `Delete` and `Admin` are writes. A format already declares a kind for every route (R-ARCH-008); it now also
+  documents, but for a stored file such a route serves at a path the format classifies as content (Q-ARCH-140610); `Upload`, `Delete` and `Admin` are writes. A format already declares a kind for every route (R-ARCH-008); it now also
   decides what is checked, paced and counted.
 - **`Host.Serve` may refuse** before the status line: it runs the admission of R-LIM-021 for a download and returns the 429 error
   without writing, which the format returns to the dispatcher like any error of `Serve`. A format answers the body of a `Download`

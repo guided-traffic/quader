@@ -23335,6 +23335,26 @@ what a single request reads. The path does: the format's `Classify` places every
 [formats/huggingface.md](formats/huggingface.md) R-HF-034; [formats/vsx.md](formats/vsx.md) R-VSX-008;
 [formats/maven.md](formats/maven.md) R-MVN-008.
 
+### Q-ARCH-140610 · At the serve point a download is what is served
+
+Status: **Decided by the development agent on 2026-12-30** (package SRF-METAREADCONTENT-1) — selected from the options below; it stands
+until the owner objects. **Built:** `Host.gatesDownload` of [malware.go](../../internal/formathost/malware.go), asked by `itemStore.Serve`, the
+held fill and the body gate of a remote's file, and the answer of a file that is still arriving.
+
+Context: the malware gate and the admission of the download limits ask about downloads and leave documents alone
+([malware-scanning.md](malware-scanning.md) R-MAL-013, [usage-and-limits.md](usage-and-limits.md) R-LIM-007). A route that is no `Download` can
+serve a stored file, as Maven's does for a snapshot's base-version name.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The rule of Q-ARCH-140600 on the served path: content by the format's `Classify`, on a route of any reading kind that declares nothing else (chosen)** | One question for the decision, the gate and the limits; an index and a manifest by its tag stay documents | One `Classify` per served item on such a route |
+| (b) Every serve of a stored item is a download | No exception | A strict gate would hold the indexes and tags no client can wait for ([Q-MAL-51](malware-scanning.md)) |
+| (c) The format makes such a request one of the kind `Download` | Nothing changes at the serve point | Each format repeats it, and a new one can forget it |
+
+**Choice:** (a). A declared route stays a document for both, so no byte figure refuses a ClamAV database (Q-CLAMAV-2). The signed links and a
+Bastion's handover stay with routes of the kind `Download`: they are a way of delivery, and the file streams without them. The response class of
+the answer stays the route's. **Applied in the spec:** R-MAL-013, R-LIM-007, R-LIM-036, R-MVN-008.
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation

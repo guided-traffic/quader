@@ -30,7 +30,8 @@ a body, the usage store behind the overview, the API and the screens. The techni
   (`seedAuditMode`), so the seed's own requests are never refused and the pictures show what Audit records; an integration test
   of another mechanism that sends more than a profile admits (hundreds of parallel transfers of one user) asks for `audit` with
   `Stack.LimitsMode` of [testenv](../../test/integration/testenv/stack.go) before its replica starts.
-- **The format contract is version 6.** A route's kind decides what is counted; `Host.Serve` admits downloads, and check 16 of the
+- **The format contract is version 6.** A route's kind decides what is counted; `Host.Serve` admits downloads, a stored file on a route of another kind
+  included (`gatesDownload`, Q-ARCH-140610), and check 16 of the
   format kit fails a format that writes a download's body itself
   ([R-LIM-036](../spec/usage-and-limits.md#r-lim-036--the-format-contract-version-6)).
 

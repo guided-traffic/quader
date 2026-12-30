@@ -954,7 +954,7 @@ func (s itemStore) Serve(ctx context.Context, rq *formats.Request, w http.Respon
 		return nil
 	}
 	// The admission of a download, before the status line and before any byte, as the production Host's (R-LIM-021).
-	if a := s.h.opts.Admit; a != nil && rq != nil && rq.Route != nil && rq.Route.Kind == formats.Download && rq.Method == http.MethodGet {
+	if a := s.h.opts.Admit; a != nil && rq != nil && rq.Method == http.MethodGet && formats.ReadsContent(rq.Route, it.Ref.Path, s.h.f.Classify) {
 		if err := a(ctx, rq); err != nil {
 			return err
 		}

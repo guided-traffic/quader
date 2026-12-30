@@ -69,7 +69,8 @@ type linkServe struct {
 	method string
 	route  formats.Route
 	ctx    func(context.Context) context.Context
-	used   bool // the caller's cachedBytesPerHour is used up before the download
+	used   bool           // the caller's cachedBytesPerHour is used up before the download
+	format formats.Format // the format "probe" is registered as; nil leaves it unregistered
 }
 
 var (
@@ -119,7 +120,11 @@ func newLinkServe(t *testing.T) *linkServe {
 func (c *linkServe) serve() *httptest.ResponseRecorder {
 	c.t.Helper()
 	pk := mustPackages(c.t)
-	h, err := New(Options{Runner: nopRunner{}, Decider: &fakeDecider{}, Items: c.items, Packages: pk, Repos: c.repos, Links: c.links, Malware: c.malw})
+	o := Options{Runner: nopRunner{}, Decider: &fakeDecider{}, Items: c.items, Packages: pk, Repos: c.repos, Links: c.links, Malware: c.malw}
+	if c.format != nil {
+		o.Formats = func(string) (formats.Format, bool) { return c.format, true }
+	}
+	h, err := New(o)
 	if err != nil {
 		c.t.Fatal(err)
 	}

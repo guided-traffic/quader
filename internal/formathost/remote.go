@@ -148,7 +148,7 @@ func (r *remote) Artifact(ctx context.Context, rq *formats.Request, p formats.Pa
 	preq.Expected = proxy.Digests{SHA256: expected.SHA256, SHA512: expected.SHA512, SHA1: expected.SHA1, MD5: expected.MD5}
 	// Where the malware gate is strict, the fill is held and its body reaches no client before its verdict (R-MAL-015); a body the
 	// engine gives its client itself, streamed or unstored, passes only as the gate decides on its digest's row (R-MAL-013, Q-REPO-726).
-	if preq.HoldFill, err = r.h.holdFill(ctx, rq); err != nil {
+	if preq.HoldFill, err = r.h.holdFill(ctx, rq, p.Path); err != nil {
 		return err
 	}
 	if preq.BodyGate, err = r.h.bodyGate(ctx, rq, p.Path); err != nil {

@@ -28,7 +28,7 @@ func (h *Host) arriving(rq *formats.Request, path string, repoID int64) *proxy.A
 			charge := limits.FromContext(ctx)
 			charge.Served(repoID)
 			o := edge.ServeOptions{Served: f.Served}
-			if rq.Route != nil && rq.Route.Kind == formats.Download && !f.Counted {
+			if !f.Counted && h.gatesDownload(rq, rq.Repo.Format, path) {
 				o.Admit = func() error { return charge.Admit(ctx) }
 			}
 			return edge.ServeArriving(w, rq.Request, edge.ArrivingFile{Path: path, MediaType: f.MediaType, Size: f.Size, SHA256: f.SHA256},

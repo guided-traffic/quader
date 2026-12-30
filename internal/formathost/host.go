@@ -165,8 +165,8 @@ type Options struct {
 	// read in. A host without either reads no block and refuses nothing (a replica that has not wired the scanning).
 	Enforce *enforce.Enforcer
 	Repos   repository.Reader
-	// Malware is the download gate of the malware scanning (malware-scanning.md R-MAL-013): every stored item of a route of the
-	// kind Download passes it after the format's serve-time check and before the vulnerability block. nil refuses nothing (a
+	// Malware is the download gate of the malware scanning (malware-scanning.md R-MAL-013): every stored item a request
+	// downloads passes it after the format's serve-time check and before the vulnerability block. nil refuses nothing (a
 	// replica that has not wired the scanning). Repos gives it the repositories' settings (R-MAL-020).
 	Malware *gate.Gate
 	// Links is the delivery by signed links of the object store (storage.md R-STOR-070): a download of a route whose clients check a

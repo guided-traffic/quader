@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/proxy"
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // TestR_LIM_006_AFileItsReadersOwnFetchPaidForIsNotAdmittedAgain: the first client of a file, whose fetch step 9a admitted and charged,
@@ -38,6 +39,7 @@ func TestR_LIM_006_AFileItsReadersOwnFetchPaidForIsNotAdmittedAgain(t *testing.T
 		ctx := limits.WithCharge(context.Background(), eng.Begin(who, repo))
 		rq := &formats.Request{
 			Request: httptest.NewRequest(http.MethodGet, "/x", nil).WithContext(ctx), Route: &formats.Route{Kind: formats.Download},
+			Repo: &repository.Repository{Name: repo, Format: "generic"},
 		}
 		rec := httptest.NewRecorder()
 		err := (&Host{}).arriving(rq, "pkg/a.tgz", 7).Serve(ctx, rec, proxy.ArrivingFile{

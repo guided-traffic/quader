@@ -608,11 +608,11 @@ func (s itemStore) Serve(ctx context.Context, rq *formats.Request, w http.Respon
 		return err
 	}
 	// The download limits learn the repository that served (a virtual repository's member, R-LIM-006) and admit a download
-	// before its status line (R-LIM-021): the route's kind is the declaration of what a download is (R-LIM-007, R-LIM-036).
+	// before its status line (R-LIM-021): what is served says whether it is one (gatesDownload, R-LIM-007, R-LIM-036).
 	charge := limits.FromContext(ctx)
 	charge.Served(row.RepoID)
 	var admit func() error
-	if rq.Route != nil && rq.Route.Kind == formats.Download {
+	if s.h.gatesDownload(rq, string(it.Ref.Repo.Format), row.Path) {
 		admit = func() error { return charge.Admit(ctx) }
 	}
 	// An object that cannot be opened is returned unwritten: the format's dispatcher answers it, and the remote engine

@@ -18566,10 +18566,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-533 questions on [spec/architecture.md](spec/architecture.md).
+534 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 533 questions</summary>
+<summary>Q-ARCH: 534 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19106,6 +19106,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-131450](spec/architecture.md#q-arch-131450--after-three-turns-an-enqueue-inserts-the-waiting-job-or-locks-the-one-that-waits) | After three turns an enqueue inserts the waiting job or locks the one that waits | Decided by the development agent on 2026-12-30 | (a) After three turns one statement that inserts the waiting job or locks the one that waits, `INSERT … ON CONFLICT DO UPDATE` | — |
 | [Q-ARCH-140440](spec/architecture.md#q-arch-140440--a-write-that-lost-every-repeat-to-other-changes-answers-503) | A write that lost every repeat to other changes answers 503 | Decided by the development agent on 2026-12-30 | (a) `503 unavailable` with `Retry-After: 1` and a sentence that says this change was not stored | — |
 | [Q-ARCH-140600](spec/architecture.md#q-arch-140600--a-read-decision-is-asked-by-what-it-names) | A read decision is asked by what it names | Decided by the development agent on 2026-12-30 | (a). | — |
+| [Q-ARCH-140610](spec/architecture.md#q-arch-140610--at-the-serve-point-a-download-is-what-is-served) | At the serve point a download is what is served | Decided by the development agent on 2026-12-30 | (a). | — |
 
 </details>
 

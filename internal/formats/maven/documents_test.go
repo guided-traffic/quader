@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -369,6 +370,30 @@ func TestR_MVN_008_ABaseVersionNameIsDecidedAsTheDownloadOfItsBuild(t *testing.T
 			if resp, err := get(h, dir+"maven-metadata.xml"); err != nil || resp.Code != http.StatusOK {
 				t.Errorf("%s, artifacts refused %v: maven-metadata.xml answers %v %v", class, refused, resp.Code, err)
 			}
+		}
+	}
+}
+
+// TestR_MAL_013_ABaseVersionNameMeetsTheGatesOfItsBuildsDownload: a build's file asked by its base-version name is a download as by its own
+// name: the host's admission is asked once for each and its refusal is the answer; the snapshot version's document asks none (R-MVN-008,
+// R-LIM-007, Q-ARCH-140610). Unit, milliseconds; a file of a few dozen bytes.
+func TestR_MAL_013_ABaseVersionNameMeetsTheGatesOfItsBuildsDownload(t *testing.T) {
+	const dir, build = "org/acme/kit/2.0-SNAPSHOT/", "org/acme/kit/2.0-SNAPSHOT/kit-2.0-20261213.101500-3.jar"
+	asked, o := 0, hostOptions()
+	o.Admit = func(context.Context, *formats.Request) error {
+		asked++
+		return errs.E(errs.Forbidden, errs.CodeMalwareFound, "refused")
+	}
+	h := newHostOf(o)
+	mustPut(t, h, build, jarOf("build 3"), http.StatusCreated, "")
+	for _, c := range []struct {
+		path         string
+		status, asks int
+	}{{build, http.StatusForbidden, 1}, {dir + "kit-2.0-SNAPSHOT.jar", http.StatusForbidden, 1}, {dir + "maven-metadata.xml", http.StatusOK, 0}} {
+		asked = 0
+		resp, err := get(h, c.path)
+		if err != nil || resp.Code != c.status || asked != c.asks {
+			t.Errorf("%s: %v %v, asked %d times, want %d and %d", c.path, resp.Code, err, asked, c.status, c.asks)
 		}
 	}
 }

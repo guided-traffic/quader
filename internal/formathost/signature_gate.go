@@ -111,7 +111,7 @@ func (s hostSignatures) Refuse(ctx context.Context, rq *formats.Request, repo fo
 // answer ends the request and, in a virtual repository, the resolution (R-MAL-018, R-SIG-065). decided reports whether every check
 // that applies passed at its first decision on a decided state, the condition of a signed link (storage.md R-STOR-070 step 6).
 func (h *Host) serveChecks(ctx context.Context, rq *formats.Request, repo formats.RepoRef, row items.Item) (decided bool, err error) {
-	return h.checks(ctx, rq, repo, row, gatesDownload(rq))
+	return h.checks(ctx, rq, repo, row, h.gatesDownload(rq, string(repo.Format), row.Path))
 }
 
 // checks is serveChecks with the malware gate's question decided by the caller: download says whether the request is a download of the
