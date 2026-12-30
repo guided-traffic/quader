@@ -10429,3 +10429,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `bastionreg` | one test of the row and its events against PostgreSQL | 0.5 s | none | about a second |
 
 With 25 formats nothing grows.
+
+## 587. What the watch of the Bastions' signs adds (SRF-BASTIONSIGNS-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastionmain` | two tests, one with a driven clock | under 0.01 s | none | none measurable |
+
+With 25 formats nothing grows.

@@ -126,6 +126,9 @@ type App struct {
 	// bastionFmt is the format table of the Bastion interface, built once (bastionFormats).
 	bastionFmt     iface.HandshakeFormats
 	bastionFmtOnce sync.Once
+	// bastionWatcher is the watch of the signs of the Bastions, built once (bastionWatch).
+	bastionWatcher     *bastionmain.Watch
+	bastionWatcherOnce sync.Once
 	// markup is the shared state of the replica's README renderers, built once by markupWork (wire_markup.go).
 	markup     *readme.Work
 	markupOnce sync.Once
@@ -559,6 +562,12 @@ func (a *App) bootstrap(ctx context.Context) error {
 	// A narrowed default endpoint does too, before it answers and after the last answer of the old configuration (R-BAS-012).
 	if err := a.startEndpointAccess(ctx); err != nil {
 		return err
+	}
+	// What no Bastion does is written as a sign on its registration (R-BAS-9350).
+	if w := a.bastionWatch(); w != nil {
+		if err := a.startComponent(ctx, w); err != nil {
+			return err
+		}
 	}
 
 	// Step 9: the client listener.

@@ -361,6 +361,21 @@ func (a *App) recordBoundHosts(ctx context.Context) {
 	}
 }
 
+// bastionWatch is the replica's watch of the signs of the Bastions (R-BAS-9350), built once: nil on a replica without a client listener
+// or a database, which serves no Bastion, and a nil watch notes nothing.
+func (a *App) bastionWatch() *bastionmain.Watch {
+	a.bastionWatcherOnce.Do(func() {
+		in := part[infra](a.parts)
+		if !a.sub.ClientListener || in.db == nil {
+			return
+		}
+		a.bastionWatcher = bastionmain.NewWatch(bastionmain.WatchOptions{
+			Signs: bastionmain.NewSigns(in.db, a.auditRecorder()), Log: a.log.With("component", "bastion"),
+		})
+	})
+	return a.bastionWatcher
+}
+
 // startEndpointAccess starts the component that tells the Bastions when a rollout narrowed whom the default endpoint answers
 // (R-BAS-012): a replica with a client listener and a database that serves the default endpoint has one.
 func (a *App) startEndpointAccess(ctx context.Context) error {

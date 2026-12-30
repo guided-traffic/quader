@@ -9703,11 +9703,17 @@ path, package or credential. The times are the database's: a replica hands over 
 does not open the sign again, a later one does. The row and its event are one transaction; the events
 ([R-OPS-016](operations-and-observability.md)) are not journaled and reach no Bastion's feed.
 
+**No request waits for a sign.** A request adds its case to the replica's memory. The replica writes the first case of a rule at once and
+further ones at most once a minute per row; a failed write keeps its count for the next one, and a stop writes the counts that
+wait. At most a minute's count of an open sign is lost with a replica that dies.
+
 **Code:** [sign.go](../../internal/bastionmain/sign.go) (`Signs`, the table's one writer; the rules and their kinds),
+[watch.go](../../internal/bastionmain/watch.go) (`Watch`, what a replica collects),
 [events_bastion_iface.go](../../internal/audit/events_bastion_iface.go), migration
 [00406_bastion_sign.sql](../../internal/meta/postgres/migrations/00406_bastion_sign.sql).
 
-**Tests.** Integration, area `bastionreg`: `TestR_BAS_9350_ASignIsOneRowWithItsEvents`
+**Tests.** Unit ([watch_test.go](../../internal/bastionmain/watch_test.go)): `TestR_BAS_9350_TheWatchWritesARuleOnceAMinute`,
+`TestR_BAS_9350_TheFirstCaseWakesTheWriter`. Integration, area `bastionreg`: `TestR_BAS_9350_ASignIsOneRowWithItsEvents`
 ([signs_test.go](../../test/integration/bastionreg/signs_test.go)).
 
 ## Deferred
