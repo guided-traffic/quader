@@ -1,6 +1,7 @@
 package rpmfile
 
 import (
+	"bytes"
 	"cmp"
 	"slices"
 	"strings"
@@ -98,6 +99,22 @@ type moment struct {
 // moments are the moments of a trigger in the order they are shown.
 var moments = [...]moment{{senseTriggerPreIn, "prein"}, {senseTriggerIn, "in"}, {senseTriggerUn, "un"}, {senseTriggerPostUn, "postun"}}
 
+// isScriptText reports whether tag holds texts of scripts. No list of the metadata takes one and scripttext bounds what is kept of it, so
+// the header's own size is the bound of its length (Q-RPM-60580).
+func isScriptText(tag uint32) bool {
+	for _, s := range scriptlets {
+		if s.body == tag {
+			return true
+		}
+	}
+	for _, t := range triggers {
+		if t.body == tag {
+			return true
+		}
+	}
+	return false
+}
+
 // watches stands between a trigger's name and what it watches, as in a spec file.
 const watches = " -- "
 
@@ -138,9 +155,9 @@ func WithoutVersions(name string) string {
 // readScripts keeps the scripts the package runs when it is installed, upgraded, removed or verified, and those it runs for other packages
 // and files (R-RPM-8530). A script is there when the header names its text or the program that runs it, in whatever kind of package: a
 // header marked as a source package is read like any other, so "none" is said only of a header that holds none. Tags that do not fit
-// together leave the package's scripts unread and refuse nothing: no part of them is kept, since it would read as if it were all. Every
-// bound of the header holds before this, so a text is a copy of at most one header string; the scripts are counted and their kept texts
-// summed as they are added, and nothing is kept past a bound.
+// together leave the package's scripts unread and refuse nothing: no part of them is kept, since it would read as if it were all. A text
+// is read where it lies in the header, so one that is not kept is not copied; the scripts are counted and their kept texts summed as they
+// are added, and nothing is kept past a bound.
 func readScripts(p *Package, h, _ *header) error {
 	r := scriptReader{h: h}
 	if r.scriptlets() && r.triggers() {
@@ -158,7 +175,7 @@ type scriptReader struct {
 
 func (r *scriptReader) scriptlets() bool {
 	for _, s := range scriptlets {
-		body, err := r.h.str(s.body, false)
+		text, held, err := r.h.typed(s.body, typeString)
 		if err != nil {
 			return false
 		}
@@ -166,12 +183,16 @@ func (r *scriptReader) scriptlets() bool {
 		if err != nil || (ok && prog.count > scripttext.MaxInterpreter) {
 			return false
 		}
-		if !ok && !r.h.has(s.body) {
+		if !ok && !held {
 			continue
 		}
 		var interpreter string
 		if ok {
 			interpreter = strings.Join(r.h.strs(prog), " ")
+		}
+		var body []byte
+		if held {
+			body = r.h.store[text.offset : text.end-1]
 		}
 		if !r.add(s.name, interpreter, body) {
 			return false
@@ -181,11 +202,11 @@ func (r *scriptReader) scriptlets() bool {
 }
 
 // add keeps one script by the rules every format's scripts have.
-func (r *scriptReader) add(name, interpreter, body string) bool {
+func (r *scriptReader) add(name, interpreter string, body []byte) bool {
 	if len(r.out) == scripttext.MaxScripts {
 		return false
 	}
-	s, err := scripttext.Of(name, true, int64(len(body)), strings.NewReader(body))
+	s, err := scripttext.Of(name, true, int64(len(body)), bytes.NewReader(body))
 	if r.texts += len(s.Text); err != nil || r.texts > scripttext.MaxTexts {
 		return false
 	}
@@ -199,13 +220,11 @@ func (r *scriptReader) triggers() bool {
 		if !r.h.has(t.body) && !r.h.has(t.name) {
 			continue
 		}
-		if e, ok, err := r.h.typed(t.body, typeStringArray); !ok || err != nil || e.count > scripttext.MaxScripts {
+		texts, ok, err := r.h.typed(t.body, typeStringArray)
+		if !ok || err != nil || texts.count > scripttext.MaxScripts {
 			return false
 		}
-		bodies, err := r.h.strArray(t.body)
-		if err != nil {
-			return false
-		}
+		bodies := slices.Collect(r.h.views(texts))
 		progs, err := r.h.strArray(t.prog)
 		if err != nil || (progs != nil && len(progs) != len(bodies)) {
 			return false

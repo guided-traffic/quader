@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"os"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -191,6 +192,63 @@ func TestR_RPM_8530_ScriptsThatDoNotFitTogether(t *testing.T) {
 		if read != c.read || (len(got) > 0) != c.read {
 			t.Errorf("%s: %d scripts, read %t, want %t", what, len(got), read, c.read)
 		}
+	}
+}
+
+// TestR_RPM_8530_AScriptOfAnyLengthIsNamed: the length of a script refuses no package. One above the bound of a string of the header is
+// kept as text, one above the bound of a kept text is named with its size, and the package's other scripts are kept; the same for the
+// text of a trigger. Unit, milliseconds, at most 400 KiB, since the size is what is tested.
+func TestR_RPM_8530_AScriptOfAnyLengthIsNamed(t *testing.T) {
+	script := func(n int) string { return strings.Repeat("a", n) }
+	for _, c := range []struct {
+		size int
+		kind string
+	}{{MaxStringBytes + 1, scripttext.Text}, {scripttext.Max, scripttext.Text}, {scripttext.Max + 1, scripttext.TooLarge}} {
+		spec := rpmtest.Spec{
+			Scriptlets: append(sh("%pre"), rpmtest.Scriptlet{Name: "%post", Program: []string{"/bin/sh"}, Body: script(c.size)}),
+			Triggers: []rpmtest.Trigger{
+				{Name: "%triggerin", Program: "/bin/sh", Body: "b\n", Watches: []rpmtest.Dependency{{Name: "bash"}}},
+				{Name: "%triggerun", Program: "/bin/sh", Body: script(c.size), Watches: []rpmtest.Dependency{{Name: "bash"}}},
+			},
+		}
+		p, err := Read(t.Context(), bytes.NewReader(rpmtest.Build(spec)))
+		if err != nil || !p.ScriptsRead || len(p.Scripts) != 4 {
+			t.Errorf("scripts of %d bytes: %v", c.size, err)
+			continue
+		}
+		for i, s := range p.Scripts {
+			if i%2 == 0 {
+				if s.Kind != scripttext.Text || s.Text == "" {
+					t.Errorf("beside a script of %d bytes: %s is %s", c.size, s.Name, s.Kind)
+				}
+				continue
+			}
+			if s.Kind != c.kind || s.Size != int64(c.size) || (len(s.Text) == c.size) != (c.kind == scripttext.Text) {
+				t.Errorf("%s of %d bytes is %s of %d with %d bytes of text; want %s", s.Name, c.size, s.Kind, s.Size, len(s.Text), c.kind)
+			}
+		}
+	}
+}
+
+// TestR_RPM_8530_ALongScriptIsNotCopied: the reader of the scripts allocates nothing of a text it does not keep. Unit, milliseconds, a
+// header of 1 MiB. What is bounded is the allocations of the scripts' step alone, thousands of times below the text.
+func TestR_RPM_8530_ALongScriptIsNotCopied(t *testing.T) {
+	const size = 1 << 20
+	hdr := rpmtest.Header(63, []rpmtest.Entry{rpmtest.String(1024, strings.Repeat("a", size)), rpmtest.String(1086, "/bin/sh")})
+	h, _, err := readHeader(bytes.NewReader(hdr), "header", MaxHeaderBytes, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var p Package
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	err = readScripts(&p, h, nil)
+	runtime.ReadMemStats(&after)
+	if err != nil || len(p.Scripts) != 1 || p.Scripts[0].Kind != scripttext.TooLarge || p.Scripts[0].Size != size {
+		t.Fatalf("the script is %+v, %v", p.Scripts, err)
+	}
+	if n := after.TotalAlloc - before.TotalAlloc; n > size/4 {
+		t.Errorf("a script of %d bytes that is not kept allocates %d bytes", size, n)
 	}
 }
 

@@ -3,6 +3,7 @@ package rpmfile_test
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/binary"
@@ -12,6 +13,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -249,6 +252,8 @@ func TestR_RPM_003_TagsAreReadAsRpmtagDeclaresThem(t *testing.T) {
 		"the name an INT32":           append(identity()[1:], rpmtest.Int32(1000, 1)),
 		"the epoch a string":          append(identity(), rpmtest.String(1003, "1")),
 		"a string past 64 KiB":        append(identity(), rpmtest.String(1004, long)),
+		"a description past 64 KiB":   append(identity(), rpmtest.String(1005, long)),
+		"a program past 64 KiB":       append(identity(), rpmtest.String(1086, long)),
 		"a string without its NUL":    append(identity(), rpmtest.Entry{Tag: 1020, Type: rpmtest.TypeString, Data: []byte("abc"), Count: 1}),
 		"more strings than the store": append(identity(), rpmtest.Entry{Tag: 1117, Type: rpmtest.TypeStringArray, Data: []byte("a\x00"), Count: 1 << 20}),
 		"names without flags": append(identity(), rpmtest.Strings(1049, "a", "b"), rpmtest.Int32(1048, 0),
@@ -276,9 +281,74 @@ func TestR_RPM_003_TagsAreReadAsRpmtagDeclaresThem(t *testing.T) {
 			wantMalformed(t, "a misaligned INT32", setUint32(data, at+8, binary.BigEndian.Uint32(data[at+8:])+1))
 		}
 	}
-	// A tag twice.
-	dup := rpmtest.Header(0, append(identity(), rpmtest.String(1000, "y")))
-	wantMalformed(t, "a tag twice", rpmtest.FileOf(rpmtest.Lead("x", false), rpmtest.Signature(dup, nil), dup, nil))
+}
+
+// second is header with one index entry more, for a tag its entries hold: at the offset of the first's data plus by, with the type and the
+// count given, 0 for the first's.
+func second(entries []rpmtest.Entry, tag, by, typ, count uint32) []byte {
+	hdr := rpmtest.Header(0, entries)
+	n := binary.BigEndian.Uint32(hdr[8:])
+	out := setUint32(hdr[:16], 8, n+1)
+	for raw := range slices.Chunk(hdr[16:16+16*n], 16) {
+		out = append(out, raw...)
+		if binary.BigEndian.Uint32(raw) == tag {
+			again := setUint32(raw, 8, binary.BigEndian.Uint32(raw[8:])+by)
+			again = setUint32(again, 4, cmp.Or(typ, binary.BigEndian.Uint32(raw[4:])))
+			out = append(out, setUint32(again, 12, cmp.Or(count, binary.BigEndian.Uint32(raw[12:])))...)
+		}
+	}
+	out = append(out, hdr[16+16*n:]...)
+	return rpmtest.FileOf(rpmtest.Lead("x", false), rpmtest.Signature(out, nil), out, nil)
+}
+
+// TestR_RPM_003_AnEqualSecondEntryIsReadOnce: a header whose index names a tag again with the first entry's type, count and data reads as the
+// header without that entry, whether the entry has data of its own or names the first's; one that differs in any of the three, a region tag
+// that stands twice and a second entry whose data lie in another tag's are refused. Unit, microseconds, headers under a kilobyte.
+func TestR_RPM_003_AnEqualSecondEntryIsReadOnce(t *testing.T) {
+	entries := func(more ...rpmtest.Entry) []rpmtest.Entry {
+		return append(append(identity(), rpmtest.Int32(1006, 7), rpmtest.Strings(1049, "a", "b"), rpmtest.Int32(1048, 1, 2), rpmtest.Strings(1050, "", "1"),
+			rpmtest.Bin(5097, []byte("bytes"))), more...)
+	}
+	read := func(file []byte) *rpmfile.Package {
+		t.Helper()
+		p, err := rpmfile.Read(t.Context(), bytes.NewReader(file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		p.HeaderStart, p.HeaderEnd, p.Signatures = 0, 0, rpmfile.Signatures{}
+		return p
+	}
+	once := read(header(entries()...))
+	for name, file := range map[string][]byte{
+		"a string":                     header(entries(rpmtest.String(1044, "x-1-1.src.rpm"))...),
+		"a string three times":         header(entries(rpmtest.String(1000, "x"), rpmtest.String(1000, "x"))...),
+		"a number":                     header(entries(rpmtest.Int32(1006, 7))...),
+		"a list of strings":            header(entries(rpmtest.Strings(1049, "a", "b"))...),
+		"bytes":                        header(entries(rpmtest.Bin(5097, []byte("bytes")))...),
+		"a string at the first's data": second(entries(), 1044, 0, 0, 0),
+		"numbers at the first's data":  second(entries(), 1048, 0, 0, 0),
+		"a tag Quader does not read":   header(entries(rpmtest.String(5099, "other"), rpmtest.String(5099, "other"))...),
+	} {
+		if p := read(file); !reflect.DeepEqual(p, once) {
+			t.Errorf("%s: %+v\nwant\n%+v", name, p, once)
+		}
+	}
+	for name, file := range map[string][]byte{
+		"other data":                          header(entries(rpmtest.String(1000, "y"))...),
+		"data that go on":                     header(entries(rpmtest.String(1000, "xy"))...),
+		"a list in another order":             header(entries(rpmtest.Strings(1049, "b", "a"))...),
+		"the third entry differs":             header(entries(rpmtest.String(1000, "x"), rpmtest.String(1000, "y"))...),
+		"another type of the same bytes":      header(entries(rpmtest.Entry{Tag: 1044, Type: rpmtest.TypeI18NString, Data: []byte("x-1-1.src.rpm\x00"), Count: 1})...),
+		"another type at the first's data":    second(entries(), 1044, 0, rpmtest.TypeI18NString, 0),
+		"another count":                       header(entries(rpmtest.Strings(1049, "a"))...),
+		"another count at the first's data":   second(entries(), 1049, 0, 0, 1),
+		"equal data in another tag's":         second(append(identity(), rpmtest.String(5098, "x")), 1000, 27, 0, 0),
+		"equal data in the first's and more":  second(append(identity(), rpmtest.Bin(5097, []byte("aa")), rpmtest.Bin(5098, []byte("aa"))), 5097, 1, 0, 0),
+		"a region tag twice":                  header(entries(rpmtest.Bin(63, make([]byte, 16)))...),
+		"a region tag twice at the same data": second(entries(rpmtest.Bin(63, make([]byte, 16))), 63, 0, 0, 0),
+	} {
+		wantMalformed(t, name, file)
+	}
 }
 
 // oneString is a package file whose header names one string of size bytes by n entries of a tag each.
@@ -420,6 +490,8 @@ func FuzzR_RPM_003_Read(f *testing.F) {
 	f.Add([]byte{0xed, 0xab, 0xee, 0xdb, 3})
 	f.Add(oneString(1000, 1<<10))
 	f.Add(oneDirectory(1100, rpmfile.MaxStringBytes))
+	f.Add(header(append(identity(), identity()...)...))
+	f.Add(header(append(identity(), rpmtest.String(1024, strings.Repeat("a", rpmfile.MaxStringBytes+1)))...))
 	limit := int64(rpmfile.LeadBytes + rpmfile.MaxSignatureBytes + 7 + rpmfile.MaxHeaderBytes)
 	f.Fuzz(func(t *testing.T, data []byte) {
 		if s, err := rpmfile.ReadSignatures(bytes.NewReader(data)); err == nil {

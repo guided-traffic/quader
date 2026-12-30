@@ -9919,3 +9919,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/tools/ciworkflows` | `TestOnlyThePublishingWorkflowHoldsTheWritingRegistryToken`, now per job of build.yml | 0.03 s | none | none measurable |
 
 With 25 formats nothing grows.
+
+## 543. What reading a repeated entry and a long script adds (SRF-RPMHEADERREAL-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rpm/rpmfile` | `TestR_RPM_003_AnEqualSecondEntryIsReadOnce`, three cases of `TestR_RPM_003_AnIndexWalksItsStoreAtMostTwice` with 10,000 entries, two seeds of the fuzz target | under 0.01 s | headers under 1 KiB, indexes of 160 KiB | none measurable |
+| Unit, `internal/formats/rpm/rpmfile` | `TestR_RPM_8530_AScriptOfAnyLengthIsNamed`, `TestR_RPM_8530_ALongScriptIsNotCopied` | under 0.01 s | at most 1 MiB in memory: the size is what is tested | none measurable |
+| Unit, `internal/formats/rpm`, `internal/formatdata/rpm` | `TestR_RPM_009_AHeaderThatRepeatsAnEntryUploads`, a refusal more of `TestR_RPM_009_WhatAnUploadRefuses`, a case of `TestR_RPM_026_ACachedFileIsDescribedByItsHeader` | under 0.01 s | packages of a few hundred bytes | none measurable |
+
+No integration case, no client and no end-to-end case. With 25 formats nothing grows.

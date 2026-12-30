@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"iter"
 	"slices"
 )
 
@@ -24,6 +25,12 @@ const (
 )
 
 const headerMagic = "\x8e\xad\xe8\x01"
+
+// The region tags (HEADERIMAGE, HEADERSIGNATURES, HEADERIMMUTABLE): they say where a part of the header ends and are no value of it.
+const (
+	firstRegionTag = 61
+	lastRegionTag  = 63
+)
 
 // entry is one index entry of a header: its type, the offset of its data in the store and its count.
 type entry struct {
@@ -82,14 +89,26 @@ func readHeader(r io.Reader, part string, maxBytes int64, charge func(n int64) e
 
 // readIndex checks the entries of index and keeps them by tag. Entries that do not overlap can never hold more data than the store has,
 // so it refuses the entry that takes their sum past it: it walks less than twice the store, whatever the index names.
+//
+// An entry that repeats an earlier one of its tag, its type, its count and the bytes of its data, is read once: no reader finds two
+// values in it. It names the first's data, or it has data of its own, which are checked, walked and kept apart from every other entry's.
+// A tag with two values and a region tag that stands twice are refused (Q-RPM-60580).
 func (h *header) readIndex(index []byte) error {
+	var repeated []entry
 	for raw := range slices.Chunk(index, 16) {
 		tag := binary.BigEndian.Uint32(raw[0:4])
 		e := entry{typ: binary.BigEndian.Uint32(raw[4:8]), offset: binary.BigEndian.Uint32(raw[8:12]), count: binary.BigEndian.Uint32(raw[12:16])}
-		if _, dup := h.entries[tag]; dup {
-			return malformed(h.part, fmt.Sprintf("the tag %d is in the index twice", tag))
+		first, again := h.entries[tag]
+		if again && tag >= firstRegionTag && tag <= lastRegionTag {
+			return malformed(h.part, fmt.Sprintf("the region tag %d is in the index twice", tag))
 		}
-		end, err := h.check(e)
+		if again && (e.typ != first.typ || e.count != first.count) {
+			return h.twoValues(tag)
+		}
+		if again && e.offset == first.offset {
+			continue
+		}
+		end, err := h.check(tag, e)
 		if err != nil {
 			return malformed(h.part, fmt.Sprintf("the tag %d: %s", tag, err))
 		}
@@ -97,14 +116,26 @@ func (h *header) readIndex(index []byte) error {
 		if h.walked += uint64(end - e.offset); h.walked > uint64(len(h.store)) {
 			return h.overlap()
 		}
-		h.entries[tag] = e
+		switch {
+		case !again:
+			h.entries[tag] = e
+		case bytes.Equal(h.store[e.offset:e.end], h.store[first.offset:first.end]):
+			repeated = append(repeated, e)
+		default:
+			return h.twoValues(tag)
+		}
 	}
-	return h.checkOverlap()
+	return h.checkOverlap(repeated)
+}
+
+func (h *header) twoValues(tag uint32) error {
+	return malformed(h.part, fmt.Sprintf("the tag %d is in the index twice with different content", tag))
 }
 
 // check holds one entry to its type: a known type, a count of at least one, an offset aligned as rpm aligns the type and data that
-// end inside the store; a string at most MaxStringBytes and ended by a NUL. It returns the offset past the entry's data.
-func (h *header) check(e entry) (uint32, error) {
+// end inside the store; a string ended by a NUL and, but for a script's text, at most MaxStringBytes long. It returns the offset past
+// the entry's data.
+func (h *header) check(tag uint32, e entry) (uint32, error) {
 	size := uint64(len(h.store))
 	off := uint64(e.offset)
 	if e.count == 0 {
@@ -130,7 +161,11 @@ func (h *header) check(e entry) (uint32, error) {
 		if e.typ == typeString && e.count != 1 {
 			return 0, errors.New("a string has a count other than 1")
 		}
-		return h.checkStrings(off, uint64(e.count))
+		longest := uint64(MaxStringBytes)
+		if isScriptText(tag) {
+			longest = size
+		}
+		return h.checkStrings(off, uint64(e.count), longest)
 	default:
 		return 0, fmt.Errorf("the type %d is not one of rpm's", e.typ)
 	}
@@ -144,21 +179,21 @@ func (h *header) check(e entry) (uint32, error) {
 	return uint32(end), nil //nolint:gosec // G115: end is at most the store's size, which fits 32 bits
 }
 
-// checkStrings walks count NUL-ended strings from off, each at most MaxStringBytes.
-func (h *header) checkStrings(off, count uint64) (uint32, error) {
+// checkStrings walks count NUL-ended strings from off, each at most longest bytes long.
+func (h *header) checkStrings(off, count, longest uint64) (uint32, error) {
 	size := uint64(len(h.store))
 	if count > size-off {
 		return 0, errors.New("the count of strings is larger than the data store left")
 	}
 	for range count {
 		rest := h.store[off:]
-		if uint64(len(rest)) > MaxStringBytes+1 {
-			rest = rest[:MaxStringBytes+1]
+		if uint64(len(rest)) > longest+1 {
+			rest = rest[:longest+1]
 		}
 		n := bytes.IndexByte(rest, 0)
 		if n < 0 {
-			if len(rest) > MaxStringBytes {
-				return 0, fmt.Errorf("a string is longer than %d bytes", MaxStringBytes)
+			if uint64(len(rest)) > longest {
+				return 0, fmt.Errorf("a string is longer than %d bytes", longest)
 			}
 			return 0, errors.New("a string runs past the data store")
 		}
@@ -167,9 +202,13 @@ func (h *header) checkStrings(off, count uint64) (uint32, error) {
 	return uint32(off), nil //nolint:gosec // G115: off is at most the store's size
 }
 
-// checkOverlap refuses entries whose data overlap: a string that runs into another entry's data would read differently in rpm.
-func (h *header) checkOverlap() error {
-	spans := make([][2]uint32, 0, len(h.entries))
+// checkOverlap refuses entries whose data overlap, those of a repeated entry included: a string that runs into another entry's data
+// would read differently in another reader.
+func (h *header) checkOverlap(repeated []entry) error {
+	spans := make([][2]uint32, 0, len(h.entries)+len(repeated))
+	for _, e := range repeated {
+		spans = append(spans, [2]uint32{e.offset, e.end})
+	}
 	for _, e := range h.entries {
 		spans = append(spans, [2]uint32{e.offset, e.end})
 	}
@@ -220,14 +259,25 @@ func (h *header) typed(tag uint32, types ...uint32) (entry, bool, error) {
 	return entry{}, false, malformed(h.part, fmt.Sprintf("the tag %d has the type %d, not the type rpm declares", tag, e.typ))
 }
 
-// strs returns the strings of a STRING, STRING_ARRAY or I18NSTRING entry.
+// views yields the strings of a STRING, STRING_ARRAY or I18NSTRING entry as they lie in the store, not copied.
+func (h *header) views(e entry) iter.Seq[[]byte] {
+	return func(yield func([]byte) bool) {
+		off := e.offset
+		for range e.count {
+			n := uint32(bytes.IndexByte(h.store[off:], 0)) //nolint:gosec // G115: check found the NUL inside the store
+			if !yield(h.store[off : off+n]) {
+				return
+			}
+			off += n + 1
+		}
+	}
+}
+
+// strs returns copies of the strings of a STRING, STRING_ARRAY or I18NSTRING entry.
 func (h *header) strs(e entry) []string {
 	out := make([]string, 0, e.count)
-	off := e.offset
-	for range e.count {
-		n := uint32(bytes.IndexByte(h.store[off:], 0)) //nolint:gosec // G115: check found the NUL inside the store
-		out = append(out, string(h.store[off:off+n]))
-		off += n + 1
+	for b := range h.views(e) {
+		out = append(out, string(b))
 	}
 	return out
 }

@@ -640,8 +640,6 @@ freshness without a body or makes the engine fetch ([Q-OCI-81](../spec/formats/o
   `.mod` with the checksum database when it is stored and at a lookup, not when it is served.
 - [H-4120](../spec/formats/rpm.md#h-4120--a-package-is-held-to-its-row-only-once-a-parse-names-it): an RPM package fetched before its
   root's parse is checked against its row only by that parse.
-- [H-5220](../spec/formats/rpm.md#h-5220--a-package-whose-header-is-not-read-shows-no-scripts): an RPM package whose header the reader refuses is
-  served without a description, with its scripts unread.
 - [H-5022](../spec/formats/rpm.md#h-5022--a-remote-passes-the-sqlite-form-of-the-package-lists-on-without-reading-it): an RPM remote passes the
   SQLite databases some upstreams offer beside their package lists on without reading them; no supported client reads them.
 - [H-5063](../spec/formats/rpm.md#h-5063--a-file-whose-upstream-names-only-a-sha-1-checksum-is-held-to-sha-1): an RPM

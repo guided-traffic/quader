@@ -13,6 +13,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/klauspost/compress/zstd"
+
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
@@ -139,6 +141,7 @@ func TestR_RPM_009_WhatAnUploadRefuses(t *testing.T) {
 		{"a version of 257 bytes", "el10/x86_64/a-1-1.noarch.rpm", pkg("a", strings.Repeat("1", 257), "1", "noarch"), http.StatusUnprocessableEntity, "rpm_malformed"},
 		{"another file name", "el10/x86_64/world-1.0-1.noarch.rpm", good, http.StatusUnprocessableEntity, "rpm_file_name"},
 		{"a vendor's file name", "el10/x86_64/hello_current_x86_64.rpm", good, http.StatusUnprocessableEntity, "rpm_file_name"},
+		{"a tag twice with two values", "el10/x86_64/hello-1.0-1.noarch.rpm", twice("hello-1.0-1.src.rpm", "world-1.0-1.src.rpm"), http.StatusUnprocessableEntity, "rpm_malformed"},
 		{"above the depth", "el10/hello-1.0-1.noarch.rpm", good, http.StatusUnprocessableEntity, "rpm_path_depth"},
 		{"below repodata/", "el10/x86_64/repodata/hello-1.0-1.noarch.rpm", good, http.StatusConflict, "generated_item"},
 	}
@@ -154,6 +157,35 @@ func TestR_RPM_009_WhatAnUploadRefuses(t *testing.T) {
 	}
 	if tw := twinOf(h); len(tw.rows) != 0 || len(tw.published) != 0 {
 		t.Errorf("a refused upload wrote: %d rows", len(tw.rows))
+	}
+}
+
+// twice is the package hello-1.0-1.noarch whose header names its source package in two entries.
+func twice(first, second string) []byte {
+	hdr := rpmtest.Header(63, []rpmtest.Entry{
+		rpmtest.String(1000, "hello"), rpmtest.String(1001, "1.0"), rpmtest.String(1002, "1"), rpmtest.String(1022, "noarch"),
+		rpmtest.String(1044, first), rpmtest.String(1044, second),
+	})
+	return rpmtest.FileOf(rpmtest.Lead("hello-1.0-1", false), rpmtest.Signature(hdr, nil), hdr, nil)
+}
+
+// TestR_RPM_009_AHeaderThatRepeatsAnEntryUploads: a package whose header repeats an entry unchanged is stored, and its row and its entry of
+// primary name the value once. Unit, milliseconds, a package of a few hundred bytes.
+func TestR_RPM_009_AHeaderThatRepeatsAnEntryUploads(t *testing.T) {
+	h := newHost(t, 2)
+	mustServe(t, h, http.MethodPut, "el10/x86_64/hello-1.0-1.noarch.rpm", twice("hello-1.0-1.src.rpm", "hello-1.0-1.src.rpm"), http.StatusCreated, "")
+	row := onlyRow(t, twinOf(h))
+	z, err := zstd.NewReader(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer z.Close()
+	primary, err := z.DecodeAll(row.Primary, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(primary), "hello-1.0-1.src.rpm"); n != 1 || row.SourceRPM != "hello-1.0-1.src.rpm" {
+		t.Errorf("the row names the source package %q, primary %d times", row.SourceRPM, n)
 	}
 }
 

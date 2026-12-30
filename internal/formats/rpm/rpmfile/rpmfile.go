@@ -31,7 +31,7 @@ const (
 	MaxFileListBytes = 64 << 20
 	// MaxIndexEntries bounds the index entries of a header.
 	MaxIndexEntries = 1_000_000
-	// MaxStringBytes bounds one string of a header.
+	// MaxStringBytes bounds one string of a header but the text of a script, which the header's own bound holds.
 	MaxStringBytes = 64 << 10
 	// ChangelogEntries is how many of the newest changelog entries are read.
 	ChangelogEntries = 10

@@ -100,7 +100,7 @@ depth. **Indexes** in the settings lists each folder's state and offers **Rebuil
 | Tab | What it shows |
 |---|---|
 | **Files** | each `.rpm` with its folder; source packages too |
-| **Details** | the description; **Dependencies**, the requirements and provides of one architecture; the five newest changes; **Package details** such as build time and vendor, and each scriptlet rpm runs as root, when and with its text |
+| **Details** | the description; **Dependencies**, the requirements and provides of one architecture; the five newest changes; **Package details**; each scriptlet rpm runs as root, when, and its text up to 128 KiB |
 | **Signatures** | the package's header signature and the key that made it: **Verified · public** for a package of Rocky Linux, AlmaLinux 9 and 10, CentOS Stream, openSUSE Tumbleweed and Leap; a remote's own **Upstream keys** match a signature and trust no signer |
 
 A remote's version shows the same seconds after its first download. A package Quader cannot read shows only its file name and the

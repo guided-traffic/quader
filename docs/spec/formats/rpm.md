@@ -216,16 +216,18 @@ Priority: **P2** · Covers: quader-only
 Built (RPM-3): `Read` of [rpmfile.go](../../../internal/formats/rpm/rpmfile/rpmfile.go) and [header.go](../../../internal/formats/rpm/rpmfile/header.go),
 the writer of test packages [rpmtest.go](../../../internal/formats/rpm/rpmtest/rpmtest.go); unit `TestR_RPM_003_*` and
 `FuzzR_RPM_003_Read`. The `422` of an upload is the format's (RPM-4), which maps the reader's `rpmfile.ErrMalformed`. The bound of the
-file list, the bound of the walk and the charge: package SRF-RPMHDR-1.
+file list, the bound of the walk and the charge: package SRF-RPMHDR-1. The entry that repeats another and a script's text: package
+SRF-RPMHEADERREAL-1 (2026-12-30).
 
 - Quader reads an RPM file with its own bounded reader (`internal/formats/rpm/rpmfile`, Q-RPM-3): the lead (96 bytes, magic
   `ed ab ee db`, major version 3 or 4), the signature header and the header, both in the header structure of rpm (magic `8e ad e8`,
   index entries and a data store), aligned as rpm aligns them. It never decompresses the payload: everything the metadata need is in
   the header.
 - **Bounds**, declared and refused with `422` `rpm_malformed` when exceeded: the signature header at most 64 KiB, the header at most
-  32 MiB and 1,000,000 index entries (a kernel's debug package lists about 60,000 files [I]), a string at most 64 KiB, an array at
-  most 1,000,000 values, the joined paths of the file list at most 64 MiB (Q-RPM-206); offsets inside the data store and aligned for their type; types and counts as `rpmtag.h` declares them. A
-  header two readers could read differently is refused too: a tag twice, the data of two tags overlapping, the arrays of one list of
+  32 MiB and 1,000,000 index entries (a kernel's debug package lists about 60,000 files [I]), a string at most 64 KiB but the text of a script, which the header's own
+  bound holds (R-RPM-8530), an array at most 1,000,000 values, the joined paths of the file list at most 64 MiB (Q-RPM-206); offsets inside the data store and aligned for their type; types and counts as `rpmtag.h` declares them. A
+  header two readers could read differently is refused too: a tag in two entries that differ in type, count or data (an entry that repeats
+  another's type, count and data is read once; a region tag, 61 to 63, stands once; Q-RPM-60580), the data of two tags overlapping, the arrays of one list of
   different lengths, a file in a directory the list lacks, the file list of rpm before 4.0.4 (Q-RPM-36). A size is checked before
   anything is allocated from it, and a header is read into memory as its bytes arrive. A fuzz target holds the reader to the bounds.
 - **Time and memory follow the header's size.** Entries that do not overlap hold no more bytes than the data store has, so the reader
@@ -249,7 +251,8 @@ Acceptance criteria:
   --queryformat` printed for them; a truncated file, an offset outside the store, a count over a bound and a header of 33 MiB of
   declared size are refused without reading past the bound; 1,000 index entries that name the same bytes are refused after at most
   twice the store was walked; 1,100 files in one directory name of 64 KiB are refused before a path is joined, a file list of exactly
-  64 MiB reads; the charges come before what they charge; the fuzz target runs its seed corpus.
+  64 MiB reads; the charges come before what they charge; the fuzz target runs its seed corpus. An equal second entry of a tag is read
+  once and a differing one refused (`TestR_RPM_003_AnEqualSecondEntryIsReadOnce`, `TestR_RPM_009_AHeaderThatRepeatsAnEntryUploads`).
 
 ### R-RPM-004 · Names, versions and architectures
 Priority: **P2** · Covers: quader-only
@@ -1417,8 +1420,7 @@ members.
 - **What is read**: each script's text and the program that runs it (`/bin/sh`, `<lua>`, any other with its arguments). A script that is a
   program alone, as `%post -p /sbin/ldconfig` writes it, has no text. A trigger is named with what it watches, `%triggerin -- systemd >= 250`
   (Q-RPM-51710). A trigger's entry names one moment of its kind; an entry with none, with several or with another does not fit together. Of
-  the host's kinds an RPM script has `text` alone: a header's string ends at its first NUL and has at most 64 KiB (R-RPM-003), under the
-  128 KiB a text is kept to. A script's flags are not read: the row shows the text as the header holds it and does not say whether rpm
+  the host's kinds an RPM script has `text`, or `too_large` for a text above 128 KiB. A script's flags are not read: the row shows the text as the header holds it and does not say whether rpm
   expands macros or query formats in it before it runs it.
 - **The state** of a file's scripts is `read`, `unread` (the header could not be read, its script entries do not fit together, or they
   pass the host's bounds, Q-RPM-51700) or `pending` (not read yet). A header whose scripts are unread is no reason to refuse the package.
@@ -1444,7 +1446,8 @@ Acceptance criteria (unit unless another tier is named):
 - Every script of a package rpmbuild made, and each kind with its program and text (`TestR_RPM_8530_TheScriptsOfAPackageRpmbuildMade`,
   `TestR_RPM_8530_TheScriptsOfAPackage`, which also reads a header marked as a source package); entries that do not fit together, a trigger
   of several moments or of one its kind has not, and texts past the sum as they are kept (`TestR_RPM_8530_ScriptsThatDoNotFitTogether`); a
-  long list of watched names (`TestR_RPM_8530_ATriggersNameFitsTheFacility`).
+  long list of watched names (`TestR_RPM_8530_ATriggersNameFitsTheFacility`); a script of any length
+  (`TestR_RPM_8530_AScriptOfAnyLengthIsNamed`), one that is not kept not copied (`TestR_RPM_8530_ALongScriptIsNotCopied`).
 - "None" is said only of a header without scripts (`TestR_RPM_8530_NoneIsSaidOnlyOfAHeaderWithoutScripts`), the labels and which source
   package is left out (`TestR_RPM_8530_AFilesLabel`), a source package never the first file
   (`TestR_RPM_8530_ASourcePackageIsNeverTheFirstFile`), `runs` with up to 32 names and with more
@@ -2260,7 +2263,7 @@ overlapping data [I]. A header of 1,000,000 entries may hold arrays of 8,000,000
 
 | Option | For | Against |
 |---|---|---|
-| (a) Refuse a tag twice, overlapping data, arrays of one list of different lengths, a directory index outside the list, the file list of rpm before 4.0.4; every array at most 1,000,000 values (chosen) | What Quader lists is what rpm installs; a crafted header cannot show one thing to the screen and another to dnf; the memory of a read is bounded by its bytes | A package no tool of the last twenty years writes is refused, not repaired |
+| (a) Refuse a tag twice (since [Q-RPM-60580](#q-rpm-60580--an-entry-that-repeats-another-is-read-once-and-a-scripts-text-has-the-headers-bound) only one with two values), overlapping data, arrays of one list of different lengths, a directory index outside the list, the file list of rpm before 4.0.4; every array at most 1,000,000 values (chosen) | What Quader lists is what rpm installs; a crafted header cannot show one thing to the screen and another to dnf; the memory of a read is bounded by its bytes | A package no tool of the last twenty years writes is refused, not repaired |
 | (b) Read as `createrepo_c` reads | Every package `createrepo_c` indexes is taken | Quader's reading follows another program's accidents |
 
 **Choice:** (a). **Applied in the spec:** R-RPM-003.
@@ -4734,7 +4737,7 @@ Context: an upstream's metadata list no script, so the header of the stored file
 | **(b) The job `rpm-remote-describe` keeps them with the description (chosen)** | It reads that header already, once per file; the client waits for nothing; the scripts and the description are written in one transaction | The page says for seconds that the scripts are being read |
 | (c) Local packages only | Nothing for a remote | Most packages an installation serves are a remote's |
 
-**Choice:** (b). `DescribeReader` rises to 2, so the task `describe` has every package cached before read again. **Applied in the spec:**
+**Choice:** (b). A raised `DescribeReader` has the task `describe` read every package cached before again. **Applied in the spec:**
 R-RPM-8530.
 
 ### Q-RPM-51700 · A package whose scripts pass a bound has unread scripts
@@ -4813,6 +4816,39 @@ The cut an endpoint with rules serves stays in memory: it is a request's, and bo
 Tests: `TestR_RPM_012_APublishedRoot`, `TestR_RPM_012_EveryWayOutEmptiesTheSpool`, `TestR_RPM_012_ABuildHoldsNoList`,
 `TestR_RPM_006_AKeyWithdrawnDuringABuildSignsNothing`, `TestR_RPM_021_AMergeHoldsNoList`, `TestR_RPM_021_AFaultOfTheSpoolIsNoMembersFault` (unit), the pages in `TestR_RPM_012_TheSumsOfARoot`
 (`postgres`), the builds of `rpmlocal` and `rpmvirtual`.
+
+### Q-RPM-60580 · An entry that repeats another is read once, and a script's text has the header's bound
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-RPMHEADERREAL-1) — selected from the options below; it stands
+until the owner objects. **Built.** R-RPM-003, R-RPM-8530.
+
+Context: Quader refuses a header two readers could read differently (Q-RPM-36), and a string of more than 64 KiB, since a header's values go
+into the metadata, whose readers take a token of at most 256 KiB. A build may write an entry twice, unchanged, and a longer script.
+
+*A tag in two entries*
+
+| Option | For | Against |
+|---|---|---|
+| **(a) An entry that repeats another's type, count and data is read once; one that differs in any of the three stays refused; a region tag (61 to 63) stands once (chosen)** | No reader of the file finds two values of the tag, whichever entry it takes; no list to keep | Wider than one tag |
+| (b) A list of tags | The narrowest change | An equal entry of a tag outside the list is refused for no reason |
+| (c) The first entry is read | Reads everything | Two values of one tag in one header |
+| (d) Refuse every second entry | Nothing to build | A package whose header repeats an entry unchanged does not upload |
+
+*The length of a script's text*
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The twelve tags of script texts are held to the header's size alone; the host's facility bounds what is kept of a text (chosen)** | A text up to 128 KiB is shown whole, a longer one named with its size; no new number; a display's bound never decides what uploads (Q-RPM-51700); memory stays the header's, charged | The reader knows which tags are script texts |
+| (b) A higher bound for every tag | One number | Every value of the metadata grows with it |
+| (c) Script texts up to 128 KiB, refused above | A number that exists | A longer script refuses the package, though the facility would name it |
+| (d) The package is accepted, its scripts `unread` | No long string is read | The page says "could not be read" of a script it could show |
+
+**Choice:** (a) for both. A second entry names the first's data, or has data of its own, which are checked as any entry's, counted in the
+walk and kept apart from every other tag's. A region tag says where a part of the header ends and is no value, so an equal one is refused
+too. A text that is not kept is not copied out of the header. `DescribeReader` rises to 3: the task `describe` reads every cached file again.
+
+**Applied:** `readIndex` and `checkStrings` of [header.go](../../../internal/formats/rpm/rpmfile/header.go), `isScriptText` of
+[rpmfile/scripts.go](../../../internal/formats/rpm/rpmfile/scripts.go).
 
 ## What this does not cover
 
@@ -4962,18 +4998,6 @@ cut's `repomd.xml` is signed with the key that signs the whole tree on an endpoi
 other; the signature binds the metadata to the repository, not to the endpoint. Live since RPM-EP. What makes it real: an interception
 TLS does not stop that hands a client the other endpoint's metadata; a client then lists packages the endpoint does not serve (their
 download answers `404`) or misses some it does. What would end it: a key per endpoint, named by that endpoint's setup.
-
-### H-5220 · A package whose header is not read shows no scripts
-
-Component: R-RPM-003, R-RPM-8530, R-RPM-030. Subject: an RPM package whose header Quader's reader refuses. Two of its refusals meet packages
-that current distributions publish: a header that holds one tag in two index entries, also where both hold the same value, and a header with
-a string of more than 64 KiB, which the text of a script can be. Live. An upload of such a package answers `422` `rpm_malformed` and nothing
-is stored. A remote serves it as its upstream does, held to the checksum of the upstream's metadata (R-RPM-016); the page of its version has
-no description and says that its scripts could not be read, `runs` is absent, and the check of its header signature ends as malformed, since
-the content is no package Quader reads. What makes it real: a repository of such a distribution's packages, where a person decides to install
-without the page naming what the package runs. What helps: `rpm -qp --scripts --triggers --filetriggers <file>` on a machine that holds the
-file prints them. What would end it: a reader that takes a second entry of a tag whose type, count and data are the first's, and the text of a
-script at any length the header's own bound allows.
 
 ### H-4177 · A record of Rocky Linux that names its CVEs in `related` only carries no KEV or EPSS flag
 
