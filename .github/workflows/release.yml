@@ -704,6 +704,14 @@ jobs:
       - name: make web-embed-test (the embedded notices)
         run: make web-embed-test
 
+      # The npm registry's advisories on the packages of web/package-lock.json, into the job's summary, with a warning for a heavy one
+      # that a version ends. It reports and holds nothing back (Q-ARCH-140650): this job gates Semantic Release (Q-ARCH-457), an advisory
+      # appears without a change of ours, and the registry's answer does not decide whether a fix can be released. Renovate brings the version.
+      - name: make web-audit (the advisories of the web's packages, reported, not gating)
+        timeout-minutes: 3
+        continue-on-error: true
+        run: make web-audit
+
       # The reports the coverage evidence reads (artifact test-web): the Angular unit tests' JUnit (angular.json), the lint rules'
       # and the embedded build's go test -json stream. Uploaded whatever became of the steps before, so a red test still vetoes.
       - name: Upload the test reports

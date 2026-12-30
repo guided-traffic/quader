@@ -23425,6 +23425,27 @@ workstation, ran whatever a version of a package brought.
 **Choice:** (a). A tool that one day needs its script fails the build, which names it; then that one package is allowed by name. A package's code
 still runs in the build and the tests that use it.
 
+### Q-ARCH-140650 · The advisories of the web workspace's packages are reported and gate nothing
+
+Status: **Decided by the development agent on 2026-12-30** — it stands until the owner objects. Built: `make web-audit`,
+[audit-report.mjs](../../web/scripts/audit-report.mjs), its step in the job `web` of
+[release.yml](../../.github/workflows/release.yml). Test: [audit-report.test.mjs](../../web/scripts/audit-report.test.mjs) (`make web-test`).
+
+Context: the install of the web workspace prints a count of advisories that nobody reads, and the scan of the finished image does not see
+these packages: they are inside the embedded build. Few of them reach a browser: those its notices name (`3rdpartylicenses.txt`).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A step of the job `web` that writes a table (browser, build, tests and tools) into the job's summary and warns of a heavy one in the first two groups that a version ends (chosen) | What a browser gets stands first; nothing waits for the registry | A person has to read it |
+| (b) The same, failing the job | Nobody can miss it | The job gates Semantic Release ([Q-ARCH-457](#q-arch-457--until-the-first-stable-release-a-minimal-set-of-jobs-gates-semantic-release)): an advisory comes without a change of ours, and the registry's answer would decide whether a fix can be released |
+| (c) The count npm prints | Nothing to build | It says neither what reaches a browser nor what ends it |
+
+**Choice:** (a) A report in the job `web` that gates nothing, as for the images Quader does not build
+([Q-ARCH-596](#q-arch-596--the-images-the-chart-runs-are-scanned-in-a-job-of-their-own-that-reports-and-gates-nothing)). The lock file tells the
+build from the tests: what the workspace's dependencies or Angular's build need, through others, is the build's. What a version ends is
+updated by Renovate, an Angular package with its whole set; an `overrides` entry stands only where a direct dependency does not allow the
+fixed version yet.
+
 ## What this does not cover
 
 ### H-1 · Format code runs in-process without isolation

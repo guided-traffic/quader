@@ -216,7 +216,7 @@ web-lint: ## ESLint, the type check of web/e2e (the renders' answers against the
 	cd web && npm run lint
 
 .PHONY: web-test
-web-test: ## Angular unit tests, the R-UI-046 lint-rule tests and the tests of the render selection, the renders' egress check, the count of Vitest's workers, the report of a crashed build and the check of an install in web/ (after web-ci; the workers follow the run's memory, WEB_TEST_MEMORY where a container cannot see it); .out/test-web.xml and .out/test-web-lint.xml (JUnit) for the coverage generator
+web-test: ## Angular unit tests, the R-UI-046 lint-rule tests and the tests of the render selection, the renders' egress check, the count of Vitest's workers, the report of a crashed build, the check of an install and the report of the advisories in web/ (after web-ci; the workers follow the run's memory, WEB_TEST_MEMORY where a container cannot see it); .out/test-web.xml and .out/test-web-lint.xml (JUnit) for the coverage generator
 	cd web && npm test && npm run test:lint
 
 .PHONY: web-i18n
@@ -238,6 +238,12 @@ web-embed-test: ## The notices of the embedded build of both applications (after
 	@mkdir -p .out
 	@set -o pipefail; QUADER_UI_BUILT=1 go test -count=1 -json -run 'TestR_UI_001_ThirdPartyNotices|TestR_BAS_116_TheEmbeddedBundleCarriesItsNotices' \
 	  ./internal/webui/ ./internal/bastion/gui/ | tee .out/test-web-embed.json | $(TESTLOG)
+
+# npm audit exits 1 on any finding, and with an error object as its answer when the registry cannot be read: the script reads both, and
+# neither fails the target.
+.PHONY: web-audit
+web-audit: ## What the npm registry's advisories say of web/package-lock.json, those of packages a browser gets first (after web-embed, whose notices name them; asks the registry; CI: web, gates nothing; web/scripts/audit-report.mjs)
+	cd web && { npm audit --json || true; } | node scripts/audit-report.mjs
 
 .PHONY: web
 web: web-ci web-embed ## web-ci, then web-embed (what a local build of the UI needs)

@@ -22,7 +22,7 @@ leads to the placeholder screen any more. Requirements: [R-UI-002 to R-UI-005](.
 | Path | Responsibility |
 |---|---|
 | [web/package.json](../../web/package.json), `package-lock.json` | Exact versions (no `^`/`~`), committed lockfile. `overrides` lets openapi-typescript 7 (peer `typescript ^5`) install next to TypeScript 6, which Angular 22 uses |
-| [web/.nvmrc](../../web/.nvmrc) | The one Node.js version for local runs and CI. Angular 22.2 requires `^22.22.3 \|\| ^24.15.0 \|\| >=26.0.0` (`engines` in package.json) |
+| [web/.nvmrc](../../web/.nvmrc) | The one Node.js version for local runs and CI. Angular 22.3 requires `^22.22.3 \|\| ^24.15.0 \|\| >=26.0.0` (`engines` in package.json) |
 | [web/angular.json](../../web/angular.json) | Locales (`en` source, `de`), `baseHref: /ui/`, `localize: true`, `i18nMissingTranslation: error`, bundle budgets, the Vitest unit-test builder |
 | [web/tsconfig.json](../../web/tsconfig.json) | `strict`, `noUncheckedIndexedAccess`, `strictTemplates`, extended diagnostics as errors |
 | [web/src/index.html](../../web/src/index.html) | Root element `<quader-root ngCspNonce="QUADER_CSP_NONCE">`; `internal/webui` replaces the literal on every response |
@@ -56,7 +56,7 @@ Run in `web/` after `nvm use` (or any Node matching `.nvmrc`).
 | `npm run start:local` | Dev server of the `local` configuration: HTTPS, and every path outside `/ui/` proxied to the Quader of the [UI development profile](#local-ui-development) |
 | `npm run lint` | ESLint (including the four R-UI-046 rules) and `scripts/check-rules.mjs` |
 | `npm test` | Vitest through `@angular/build:unit-test`, jsdom, single run, headless, with as many workers as the run's memory holds ([The web tests' memory](build-and-test.md#the-web-tests-memory)); `src/test-setup.ts` raises the per-test timeout to 30 s, because the accessibility check of a large screen takes several seconds on a shared CI runner (the default of 5 s guards against hangs, it is no budget) |
-| `npm run test:lint` | The tests of the four R-UI-046 lint rules (`scripts/lint-rules.test.mjs`, `node --test`), of the render selection, the renders' egress check, the count of Vitest's workers and the report of a crashed build (`scripts/build-crash.mjs`); `make web-test` runs it after `npm test`. `npm test` writes `.out/test-web.xml` and this writes `.out/test-web-lint.xml`, the JUnit reports of the coverage generator ([coverage.md](coverage.md#report-formats)) |
+| `npm run test:lint` | The tests of the four R-UI-046 lint rules (`scripts/lint-rules.test.mjs`, `node --test`), of the render selection, the renders' egress check, the count of Vitest's workers, the report of a crashed build (`scripts/build-crash.mjs`), the check of an install and the report of the advisories (`scripts/audit-report.mjs`); `make web-test` runs it after `npm test`. `npm test` writes `.out/test-web.xml` and this writes `.out/test-web-lint.xml`, the JUnit reports of the coverage generator ([coverage.md](coverage.md#report-formats)) |
 | `npm run test:coverage` | The same with a V8 coverage report (`src/app/**`, generated code excluded) |
 | `npm run extract-i18n` | Rewrites `src/locale/messages.xlf`; then add the `<target>` units to `messages.de.xlf` |
 | `make web-i18n` | Extracts into `src/locale/messages.xlf` and rewrites `messages.de.xlf` in the extraction's order with its location notes, dropping the units the extraction no longer has and keeping every target ([i18n-check.mjs](../../web/scripts/i18n-check.mjs) `--write`); it still fails on a unit without a German text and on a unit whose English source changed, which a person writes. The last step of a UI change |
@@ -75,6 +75,7 @@ Run in `web/` after `nvm use` (or any Node matching `.nvmrc`).
 and `renders.sh` (`make ui-renders`, `make docs-shots`) call it before they start a dev server, `make web-ci` and the jobs of the pipeline call it with `--ci`. Its `npm ci` gets three attempts of
 at most 300 s, and one that left out a package the lock file names for this platform has failed
 ([installed-packages.mjs](../../web/scripts/installed-packages.mjs)): npm says nothing of an optional package whose download broke off.
+What only a module of another platform needs is not one of them.
 
 | `web/node_modules` | What happens |
 |---|---|

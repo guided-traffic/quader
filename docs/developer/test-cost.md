@@ -10371,3 +10371,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/tools/ciworkflows` | `TestTheWebWorkspaceRunsNoInstallScripts` reads four files of the tree | under 0.01 s | none | none measurable |
 
 With 25 formats the same.
+
+## 582. What the report of the web workspace's advisories adds (SRF-WEBAUDIT-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web, `node:test`, `audit-report.test.mjs` | four cases: the three groups with the warning, a package two groups use, the words of an advisory, an answer that is none | 0.003 s together, the whole file 0.1 s | answers and lock files of a few entries, a few kilobytes | none measurable |
+| Web, `node:test`, `installed-packages.test.mjs` | one case more: what only another platform's module needs | under 1 ms | a lock file of nine entries | none measurable |
+
+The job `web` gains `make web-audit`, one request to the npm registry, not measured here and ended after three minutes at the latest. With 25
+formats the same.

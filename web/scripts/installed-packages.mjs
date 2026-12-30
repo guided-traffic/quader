@@ -18,10 +18,40 @@ function allows(list, value) {
   return list.includes(value) || list.every((name) => name.startsWith('!'));
 }
 
-/** The sentence that names what the install left out, or nothing. */
+/** The path in the lock file under which a package at `from` finds `name`, as Node.js looks it up: in its own folder first, then in each one above. */
+export function found(packages, from, name) {
+  for (let dir = from; ; dir = dir.slice(0, Math.max(0, dir.lastIndexOf('node_modules/') - 1))) {
+    const path = `${dir && `${dir}/`}node_modules/${name}`;
+    if (packages[path]) return path;
+    if (!dir) return undefined;
+  }
+}
+
+/**
+ * The packages npm leaves out on this machine: the optional ones of another platform, and with them each optional package that nothing
+ * but a package left out asks for, the rule of npm's own optional set. A package nothing in the file asks for is not left out.
+ */
+function leftOut(packages, machine) {
+  const askers = new Map();
+  for (const [from, entry] of Object.entries(packages)) {
+    for (const name of Object.keys({ ...entry.dependencies, ...entry.devDependencies, ...entry.optionalDependencies, ...entry.peerDependencies })) {
+      const path = found(packages, from, name);
+      if (path) askers.set(path, [...(askers.get(path) ?? []), from]);
+    }
+  }
+  const out = new Set(Object.keys(packages).filter((path) => !fits(packages[path], machine)));
+  for (let before = -1; before !== out.size; ) {
+    before = out.size;
+    for (const [path, from] of askers) if (packages[path].optional && from.every((asker) => out.has(asker))) out.add(path);
+  }
+  return out;
+}
+
+/** The sentence that names what the install left out though this machine needs it, or nothing. */
 export function check(lock, machine, exists) {
   if (!lock.packages) return 'package-lock.json names no packages';
-  const wanted = Object.entries(lock.packages).filter(([path, entry]) => path !== '' && !entry.link && fits(entry, machine));
+  const out = leftOut(lock.packages, machine);
+  const wanted = Object.entries(lock.packages).filter(([path, entry]) => path !== '' && !entry.link && !out.has(path));
   const missing = wanted.filter(([path]) => !exists(`${path}/package.json`));
   if (missing.length === 0) return '';
   const names = missing.map(([path, entry]) => `${entry.name ?? path.split('node_modules/').at(-1)}@${entry.version}`);

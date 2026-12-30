@@ -46,6 +46,28 @@ test('a package without a platform was left out: it is named, a nested one by it
   );
 });
 
+test('what only a module of another platform needs is not missing, also through a second package; what this platform shares with it is', () => {
+  const wasm = {
+    packages: {
+      '': { dependencies: { rolldown: '1' }, devDependencies: { lint: '1' } },
+      'node_modules/rolldown': { version: '1.0.0', optionalDependencies: { '@rolldown/wasm': '1', '@rolldown/linux': '1' } },
+      'node_modules/@rolldown/linux': { version: '1.0.0', optional: true, os: ['linux'] },
+      'node_modules/@rolldown/wasm': { version: '1.0.0', optional: true, cpu: ['wasm32'], dependencies: { runtime: '1', shared: '1' } },
+      'node_modules/@rolldown/wasm/node_modules/runtime': { version: '1.0.0', optional: true, dependencies: { util: '1' } },
+      'node_modules/util': { version: '1.0.0', optional: true },
+      'node_modules/shared': { version: '1.0.0', optional: true },
+      'node_modules/runtime': { version: '2.0.0', optional: true },
+      'node_modules/lint': { version: '1.0.0', optionalDependencies: { shared: '1', runtime: '2' } },
+    },
+  };
+  const brought = ['rolldown', '@rolldown/linux', 'shared', 'runtime', 'lint'].map((name) => `node_modules/${name}`);
+  assert.equal(checked(brought, linux, wasm), '');
+  assert.equal(
+    checked(['node_modules/rolldown', 'node_modules/lint'], linux, wasm),
+    'npm ci left out 3 of the 5 packages the lock file names for linux/x64 (glibc): @rolldown/linux@1.0.0, shared@1.0.0, runtime@2.0.0',
+  );
+});
+
 test('a lock file without packages is no answer', () => {
   assert.equal(checked([], linux, { dependencies: {} }), 'package-lock.json names no packages');
 });
