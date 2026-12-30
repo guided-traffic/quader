@@ -137,35 +137,25 @@ type catalogueFile struct {
 	path, version string
 }
 
-// catalogueNames are the names of the subdirs' shard indexes, sorted; without any, the names of their classic indexes. A subdir whose shard
-// index the upstream refuses is read from its classic index in either case; one it refuses in every form is skipped where another subdir
-// was read (discover.Folders).
+// catalogueNames are the names of each subdir's shard index, or of its classic index where it has none or the upstream refuses it, sorted. A
+// subdir refused in every form is skipped where another subdir was read (discover.Folders).
 func catalogueNames(ctx context.Context, u discover.Upstream) ([]string, error) {
 	set := map[string]bool{}
-	sharded := false
-	refused := map[string]error{}
 	var read discover.Folders
 	for _, sub := range catalogueSubdirs() {
 		ix, found, err := catalogueIndex(ctx, u, &read, sub)
-		if errs.IsUpstreamForbidden(err) {
-			refused[sub] = err
-			continue
-		}
-		if err != nil {
+		if err != nil && !errs.IsUpstreamForbidden(err) {
 			return nil, err
 		}
-		sharded = sharded || found
+		if !found {
+			err = eachClassicRecord(ctx, u, &read, sub, err, func(fn condapkg.FileName, _ []byte) { set[fn.Name] = true })
+			if err != nil && !read.Hold(err) {
+				return nil, err
+			}
+			continue
+		}
 		for n := range ix.shards {
 			set[n] = true
-		}
-	}
-	for _, sub := range catalogueSubdirs() {
-		if sharded && refused[sub] == nil {
-			continue
-		}
-		err := eachClassicRecord(ctx, u, &read, sub, refused[sub], func(fn condapkg.FileName, _ []byte) { set[fn.Name] = true })
-		if err != nil && !read.Hold(err) {
-			return nil, err
 		}
 	}
 	if err := read.Settle(ctx, u); err != nil {

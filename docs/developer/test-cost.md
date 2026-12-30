@@ -9672,3 +9672,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/malware/modelcheck` | `TestR_MAL_044_AZipOfArraysHoldsNothingElse`: six zips, each as a blob, as a tar's entry, in a compressed tar and as a stream; one case fewer in `TestR_MAL_044_ANumPyFilesObjectsAreWalkedAsAPickle` | 0.01 s | zips of under 2 KiB | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows.
+
+## 522. What the search of a platform without a shard index adds (SRF-CONDALOOKUP-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conda` | a case more in `TestR_CONDA_016_ARefusedSubdirIsReadBesideShardedOnes`: a subdir that has a classic index alone beside one with shards | under 0.01 s | two indexes of under a kilobyte | none measurable |
+
+No integration case, no client and no end-to-end case. With 25 formats the same.

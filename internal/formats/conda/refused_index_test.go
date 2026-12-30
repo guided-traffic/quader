@@ -238,17 +238,21 @@ func TestR_CONDA_016_TheCatalogueReadsTheIndexTheUpstreamServes(t *testing.T) {
 	}
 }
 
-// TestR_CONDA_016_ARefusedSubdirIsReadBesideShardedOnes: in a channel that has shard indexes, a subdir whose shard index is refused adds
-// the names of its classic index. Unit tier, microseconds.
+// TestR_CONDA_016_ARefusedSubdirIsReadBesideShardedOnes: in a channel that has shard indexes, a subdir whose shard index is refused or missing
+// adds the names of its classic index. Unit tier, microseconds.
 func TestR_CONDA_016_ARefusedSubdirIsReadBesideShardedOnes(t *testing.T) {
 	docs := map[string][]byte{shardsPath: kitChannel(kitKept).Docs[shardsPath], "linux-64/" + FileRepodata: []byte(classicOf("b-1-0.conda"))}
-	u, _, err := formattest.CatalogueUpstream(formattest.CatalogueCase{Base: kitUpstream, Documents: docs, Refused: refusals("linux-64/" + FileShardIndex)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	names, err := catalogueNames(t.Context(), u)
-	if err != nil || !slices.Contains(names, "b") || !slices.Contains(names, kitPackage) {
-		t.Errorf("names %v, %v; want those of both subdirs", names, err)
+	for name, refused := range map[string]map[string]error{"refused": refusals("linux-64/" + FileShardIndex), "no shard index": nil} {
+		t.Run(name, func(t *testing.T) {
+			u, _, err := formattest.CatalogueUpstream(formattest.CatalogueCase{Base: kitUpstream, Documents: docs, Refused: refused})
+			if err != nil {
+				t.Fatal(err)
+			}
+			names, err := catalogueNames(t.Context(), u)
+			if err != nil || !slices.Contains(names, "b") || !slices.Contains(names, kitPackage) {
+				t.Errorf("names %v, %v; want those of both subdirs", names, err)
+			}
+		})
 	}
 }
 
