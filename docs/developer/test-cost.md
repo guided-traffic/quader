@@ -10759,3 +10759,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/api/v1` | `TestR_API_088_ALinkIsShownAndOpensOnlyWithReadOfItsFile`: the state, the reveal, the revoke | under 0.01 s | none | none measurable |
 
 With 25 formats the same: a link knows no format.
+
+## 615. What the read of an ask for an allow adds (SRF-REQUESTFETCH-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/remotecuration/requests` | `TestR_CUR_015_AnAskNeedsReadOfWhatItAsksFor`: a refused read of four subjects, before the rules and the upstream | under 1 ms | none | none measurable |
+| Unit, `internal/api/v1` | `TestR_CUR_005_AnAskNeedsReadOfTheArtifactAskedFor`: five asks over the real decision point | 0.02 s | none | none measurable |
+
+With 25 formats the same: an ask is decided without its format's code.

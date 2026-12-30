@@ -24,7 +24,7 @@ who can make Quader download how much, and what is kept of content that no clien
 
 | Party | Trusted with | Not trusted with |
 |---|---|---|
-| A reader of the repository (signed in) | browsing the catalogue (in mode `onlyAllowed`: what is delivered; a lookup of anything else names it without its versions), asking for an allow, downloading one delivered version at its own charge | the rules' notes; examination fetches; bulks; what a request's examination found, its own included |
+| A reader of the repository (signed in) | browsing the catalogue (in mode `onlyAllowed`: what is delivered; a lookup of anything else names it without its versions), asking for an allow of what they may download, downloading one delivered version at its own charge | the rules' notes; examination fetches; bulks; what a request's examination found, its own included |
 | A holder of `manage` (Maintainer, Owner) and the administrator | the rules, requests, examination fetches and bulks within their bounds | the mode and the repository's switches (configuration: Owner, `repositories:write-config`); a gate's release (triage) |
 | The upstream and the hosts its preset declares | the answers the catalogue shows, as text within bounds | anything stored by a catalogue call; a host a person names |
 
@@ -271,7 +271,7 @@ What the tab Upstream shows of a package that is not stored (R-CUR-028): the fac
 | Who | What | Bound | Charged to |
 |---|---|---|---|
 | A reader who may populate | one delivered version, through the management API | the person's upstream budget and the remote's ceiling (R-LIM-037), one row per version, the waiting rows of the repository | the person |
-| A reader who asks for an allow | the examination of the version asked (of a package, its newest) | 20 open requests per person and repository; the person's budget | the person |
+| A reader of the package who asks for an allow | the examination of the version asked (of a package, its newest) | 20 open requests per person and repository; the person's budget | the person |
 | A reader who may populate, or a holder of `manage` | the index of one level of a Debian, RPM or apk remote (Read the index, [remote-curation.md](../spec/remote-curation.md) Q-CUR-270), by a click on it or on the button a lookup offers, or by the screen at once when the person asks a lookup with the tab's field that no read index answers (Q-CUR-297, Q-CUR-301) | the person's upstream budget, one row per level while it waits or runs (`409 already_queued` otherwise) and none for an hour after it failed (`409 index_read_failed`) unless the person sends **Try again**, the waiting rows of the repository, the format's bounds of an index (R-DEB-023, R-RPM-016, R-APK-015); the screen reads the levels the remote names, one after the other, each once: a name no level lists reads them all, once per remote. Measured on 2026-12-19, compressed: Debian's `stable` 20,699,584 bytes (one suite); Rocky's four roots 12,575,659, Alma's 18,902,014, CentOS Stream's three 6,167,279, openSUSE's three 17,614,542, Fedora's one 16,301,442, EPEL's one 4,608,607; Alpine's two directories 3,052,440, OpenWrt's seven 1,392,584 | the person |
 | A holder of `manage` | one version for examination; every version of a package; a sub-section | per bulk 10,000 versions and 100 GiB, the waiting rows (10,000) and at most four running rows per repository, never more than its background share, the background share of the fetch slots, the upstream's throttling | nobody: system work, recorded with the person ([H-1725](#h-1725--a-holder-of-manage-can-make-quader-fetch-up-to-a-bulks-bound-without-a-ceiling)) |
 | A holder of `manage` | a sync: every version of a package or a sub-section again at every interval ([remote-curation.md](../spec/remote-curation.md) R-CUR-027) | a bulk's bounds per run, one run of a sync at a time, the repository's interval (at least five minutes, an hour by default), 100 syncs per repository, `remote.syncs.maxBytes` and `remote.syncs.paused` (configuration), only what the rules deliver | nobody: system work, the run's event names `system:download-sync` ([H-2030](../spec/remote-curation.md#h-2030--a-syncs-reads-of-the-upstream-have-no-budget-over-time)) |
@@ -325,8 +325,9 @@ sequenceDiagram
   what the version's runs recorded and the package rows link to it, and of an image's manifests and layers those only the examination
   fetched and no client downloaded: a layer another stored image shares stays (Q-CUR-140).
 - Who removes it: the holders of `manage` and the administrator (a discard, a decline), and the task as `system:examination-cleanup`.
-  A reader who asks for an allow starts an examination charged to the reader's own budget, at most one per entry it opens and 20 open
-  entries per repository; none for a name the search guard withholds.
+  A reader of the package who asks for an allow starts an examination charged to the reader's own budget, at most one per entry it opens
+  and 20 open entries per repository; none for a name the search guard withholds. A caller who reads metadata alone starts none
+  ([Q-CUR-36950](../spec/remote-curation.md#q-cur-36950--an-ask-needs-read-of-the-artifact-it-asks-for)).
 - Who sees it: whoever reads the repository sees a version a person downloaded ahead as not delivered, with its verdicts
   ([H-1729](#h-1729--a-reader-learns-what-is-being-examined)). What a request's examination stored, its rows and bulks and the entry's
   examination are the deciders' alone until an allow delivers it or a decline discards it (R-CUR-015,

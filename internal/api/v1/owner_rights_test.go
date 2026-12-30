@@ -135,7 +135,8 @@ var ownerRightsExempt = map[string]string{
 	"deleteRemoteDownloadSync": "manage through the decision point with the scope (R-CUR-005, R-CUR-027)",
 	// <<< T-24 downloads
 	// >>> T-24 requests
-	"askDeliveryRequest": "read on the repository and no manage, through the decision point with the scope (requestSetup, R-CUR-005); " +
+	"askDeliveryRequest": "read on the repository and of the artifact asked for, and no manage, through the decision point with the scope " +
+		"(requestSetup, readsSubject, R-CUR-005); " +
 		"the examination it starts is charged to the caller's budget",
 	"allowDeliveryRequest":    "manage on the repository or the role admin, through the decision point with the scope (requestDecider, R-CUR-005)",
 	"declineDeliveryRequest":  "as allowDeliveryRequest",

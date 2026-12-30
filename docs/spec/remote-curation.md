@@ -358,7 +358,7 @@ Priority: **P1** · Covers: SEC-035
 | See the queue and the syncs | `read`, of the names they may read (below) | the same |
 | Retry a row | `manage`, or `admin`; the person who started it, or for a row a probe or a client caused anyone, while they may download that version (a delivered one, with the populate right): the right a start of the row asks, decided at the retry | the same |
 | Cancel a row | the person who started it, `manage`, or `admin`; a row a probe or a client caused: who may download that version | the same |
-| Ask for an allow (a request) | a signed-in caller with `read` who may not set rules | the same |
+| Ask for an allow (a request) | a signed-in caller with `read` of the artifact asked for who may not set rules ([Q-CUR-36950](#q-cur-36950--an-ask-needs-read-of-the-artifact-it-asks-for)) | the same |
 | See the requests | `manage` or `admin` see all; a person sees the entries they asked in | the same |
 | Allow or decline a request; discard what was examined | as adding a rule | `admin` |
 
@@ -394,7 +394,8 @@ Acceptance criteria:
   retry of every failed row by a manager whose token reads one name leaves the others failed.
 - Unit (`internal/api/v1`, milliseconds, the decision point over a queue in memory): `TestR_CUR_005_TheQueueShowsOnlyTheNamesTheCallerReads`
   (every operation of the queue and the syncs, per caller), `TestR_CUR_005_ADownloadIsNotStartedOnRulesNobodyRead` (`503`, no row),
-  `TestR_CUR_005_AReadOfTheIndexShowsToEveryReader`.
+  `TestR_CUR_005_AReadOfTheIndexShowsToEveryReader`, `TestR_CUR_005_AnAskNeedsReadOfTheArtifactAskedFor` (an auditor and a token of another
+  name: `404`, no transaction).
 
 ### R-CUR-006 · The rules' storage, limits, propagation and API
 Priority: **P1** · Covers: SEC-037
@@ -1550,8 +1551,11 @@ CREATE INDEX remote_delivery_request_askers_principal ON remote_delivery_request
   and its count; what clients asked for and the rules refused counts in the entry of the same subject (`refusals`, R-CUR-004), so a
   subject that only clients asked for is an entry with no asker. The list tells them apart: "asked by 3 people", "refused to clients 214
   times", or both (the owner's addition of the development agent, T-24 item 5).
-- **Asking** (`POST delivery-requests`, `{"name", "version"?, "note"?}`): the caller may read the repository and may not set rules; a
-  subject the rules deliver answers `409 already_delivered`. An ask tells the asker no more of the upstream than the asker's own lookup
+- **Asking** (`POST delivery-requests`, `{"name", "version"?, "note"?}`): the caller may not set rules and may read the artifact of
+  the name and version asked for, decided before the rules, the guard and the upstream are asked: a name he may not read answers `404` like
+  a missing one, and `content:metadata-read` alone asks for nothing
+  ([Q-CUR-36950](#q-cur-36950--an-ask-needs-read-of-the-artifact-it-asks-for)). A subject the rules deliver answers
+  `409 already_delivered`. An ask tells the asker no more of the upstream than the asker's own lookup
   (R-CUR-009, [Q-CUR-282](#q-cur-282--a-readers-ask-asks-the-upstream-nothing-the-deciders-allow-checks-the-name)):
 
   | Mode, name | The upstream is asked | Answer for a name the upstream lacks |
@@ -1627,6 +1631,8 @@ Acceptance criteria:
   asks for a blocked name and for one the stub lacks answer `201`, the blocked one not examined and never asked of the stub; the
   Maintainer's allow of the missing one answers `404 catalogue_not_found` and leaves the entry open without a rule. While the first entry
   waits, the Developer's entry has no examination and the Developer's package lookup of `@acme/b` answers `404`.
+- Unit (`internal/remotecuration/requests`, `TestR_CUR_015_AnAskNeedsReadOfWhatItAsksFor`, microseconds, a stub catalogue): a refused read is
+  the answer for a blocked version, a delivered name and a guarded one alike, and the upstream is not asked.
 - Unit (`internal/remotecuration/requests`, `TestR_CUR_015_AnAskTellsTheAskerNoMoreOfTheUpstreamThanALookup`,
   `TestR_CUR_015_AnAllowOfASubjectTheUpstreamLacksAllowsNothing`, microseconds, a stub catalogue that fails the test when asked for a
   reader's ask): each row of the table above; an allow looks up only an open entry its examination stored nothing of. Unit
@@ -7624,6 +7630,26 @@ a bound, whatever its code, or with the code `upstream_item_too_large` becomes `
 as the cause, and is counted `too_large`. Composer's document past a bound is `upstream_item_too_large` (502 as before); only one Composer could
 not read either is `upstream_error`. **Applied in the spec:** R-CUR-008. Tested by `TestR_CUR_008_TheCatalogueEngine`,
 `TestR_CUR_008_ACallNamesTheBoundThatWasCrossed`, `TestR_CUR_008_ADocumentThatIsNoneIsTheUpstreams` (unit).
+
+### Q-CUR-36950 · An ask needs read of the artifact it asks for
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-REQUESTFETCH-1), selected from the options below; it stands until
+the owner objects.
+
+Context: an ask writes an entry and starts the examination, a fetch from the upstream (R-CUR-015). The read of the repository, which every
+operation of the requests starts with, is a read of metadata: `content:metadata-read` passes it, and so does a read of some names.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `read` of the artifact of the name and version asked for (chosen)** | One rule: who could not download it once allowed does not ask for it | An auditor files no request, whose result he could not use |
+| (b) An ask without that read writes the entry and starts no examination | An auditor may ask | It still writes; one more reason of `examinationRefused`; a name outside the asker's still answers what the rules and the upstream say of it |
+
+**Choice:** (a). It is decided on the canonical name and version, before the rules, the guard and the upstream are asked, so its
+refusal says nothing of the subject. The populate right is not asked: who may not fill the cache is whom a request serves. The read
+is decided on the package, without a path, as a download ahead decides it: a reader whose grant or token narrows paths asks for
+nothing, and a pattern of names decides as it does for a download. The lists, an entry's view and the withdrawal keep the read of
+the repository. **Applied in the spec:** R-CUR-005, R-CUR-015. Tested by `TestR_CUR_015_AnAskNeedsReadOfWhatItAsksFor` and
+`TestR_CUR_005_AnAskNeedsReadOfTheArtifactAskedFor` (unit).
 
 ## What this does not cover
 

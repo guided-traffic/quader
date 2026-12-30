@@ -122,11 +122,15 @@ func hiddenOrigin(manager bool) string {
 // the endpoint's cache_fill, asked without the session cookie's refusal: the POST needs the session's CSRF token, so it is an act the
 // person meant, not a navigation or an image.
 func downloadPopulate(ctx context.Context, acc *edge.Access, key qname.Repo, name, version string) bool {
-	c := authz.Coordinate{
+	return acc.MayPopulateAct(ctx, versionRead(key, name, version)).Allowed()
+}
+
+// versionRead is the read of the artifact of a version of a remote repository; an empty version is the package's.
+func versionRead(key qname.Repo, name, version string) authz.Coordinate {
+	return authz.Coordinate{
 		Repository: key, Class: repository.Remote, Kind: authz.KindArtifact, Package: name, Version: version,
 		Actions: []authz.Action{authz.Read},
 	}
-	return acc.MayPopulateAct(ctx, c).Allowed()
 }
 
 // levelIndex is the level of a start that reads the upstream's index of a level of the catalogue (Read the index, formats/debian.md

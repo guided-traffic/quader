@@ -225,7 +225,9 @@ func (s *Server) AskDeliveryRequest(w http.ResponseWriter, r *http.Request, proj
 	t := requests.Target{Repo: repo}
 	var sub requests.Subject
 	if err == nil {
-		sub, err = s.o.DeliveryRequests.Requests.Check(ctx, t, c, requests.AskInput{Name: in.Name, Version: strOf(in.Version), Note: strOf(in.Note)})
+		sub, err = s.o.DeliveryRequests.Requests.Check(ctx, t, c, requests.AskInput{
+			Name: in.Name, Version: strOf(in.Version), Note: strOf(in.Note), Reads: readsSubject(ctx, acc, key),
+		})
 	}
 	if err != nil {
 		httpserver.Problem(w, r, errs.Wrap(err, "api.askDeliveryRequest"))
@@ -259,6 +261,12 @@ func (s *Server) requestViewTx(ctx context.Context, tx meta.Tx, acc *edge.Access
 		return nil, err
 	}
 	return s.requestView(ctx, acc, t, manager, v), nil
+}
+
+// readsSubject decides an ask's read (Q-CUR-36950): the artifact of the name and version, as a download of it once allowed is decided. The
+// right to fill the cache is not asked: who may not is whom a request serves.
+func readsSubject(ctx context.Context, acc *edge.Access, key qname.Repo) func(name, version string) error {
+	return func(name, version string) error { return acc.Decide(ctx, versionRead(key, name, version)).Err() }
 }
 
 // requestDecider is the setup of an allow, a decline and a discard: what writing a rule needs (R-CUR-005), and the product's rules of a

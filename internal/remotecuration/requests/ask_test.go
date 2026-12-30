@@ -2,6 +2,7 @@ package requests
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -135,6 +136,12 @@ func TestR_CUR_015_AnAskTellsTheAskerNoMoreOfTheUpstreamThanALookup(t *testing.T
 		t.Run(c.name, func(t *testing.T) {
 			l := &stubLookup{t: t, withheld: []string{"@acme/secret"}, has: []string{"express", "lodash@4.17.20"}, upstream: c.upstream}
 			s := &Service{o: Options{Lookup: l, Catalog: npmLike()}}
+			c.in.Reads = func(name, version string) error {
+				if want := (Subject{Name: c.in.Name, Version: c.in.Version}); (Subject{Name: name, Version: version}) != want {
+					t.Errorf("the read of %q %q is decided, want %q %q", name, version, want.Name, want.Version)
+				}
+				return nil
+			}
 			got, err := s.Check(ctx, c.target, reader, c.in)
 			if codeOf(err) != c.code || (c.code == "" && err != nil) {
 				t.Fatalf("Check = %+v, %v; want the code %q", got, err, c.code)
@@ -144,6 +151,40 @@ func TestR_CUR_015_AnAskTellsTheAskerNoMoreOfTheUpstreamThanALookup(t *testing.T
 			}
 			if c.upstream && len(l.asked) != 1 {
 				t.Errorf("the upstream was asked %q, want once", l.asked)
+			}
+		})
+	}
+}
+
+// TestR_CUR_015_AnAskNeedsReadOfWhatItAsksFor: who may not read the artifact asked for gets that refusal, before the rules, the search
+// guard and the upstream are asked, so a delivered name, a blocked version and a guarded name answer alike; an ask without the decision
+// is an error of the program (Q-CUR-36950). A stub catalogue in process; microseconds, no data.
+func TestR_CUR_015_AnAskNeedsReadOfWhatItAsksFor(t *testing.T) {
+	ctx := context.Background()
+	reader := Caller{PrincipalID: "0194c3a0-0000-7000-8000-000000000001"}
+	all := remoteWith(t, rc.AllExceptBlocked, rules.Rule{Kind: rc.KindVersion, Name: "lodash", Version: "4.17.20", Effect: rc.Block})
+	only := remoteWith(t, rc.OnlyAllowed, rules.Rule{Kind: rc.KindPackage, Name: "left-pad", Effect: rc.Allow})
+	refusal := errs.E(errs.NotFound, errs.CodeNotFound, "not found")
+	for _, c := range []struct {
+		name   string
+		target Target
+		in     AskInput
+	}{
+		{"a blocked version", all, AskInput{Name: "lodash", Version: "4.17.20"}},
+		{"a delivered name", only, AskInput{Name: "left-pad"}},
+		{"a guarded name", only, AskInput{Name: "@acme/secret"}},
+		{"a name of no rule", only, AskInput{Name: "express"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			l := &stubLookup{t: t, withheld: []string{"@acme/secret"}, has: []string{"lodash@4.17.20"}}
+			s := &Service{o: Options{Lookup: l, Catalog: npmLike()}}
+			c.in.Reads = func(string, string) error { return refusal }
+			if got, err := s.Check(ctx, c.target, reader, c.in); !errors.Is(err, refusal) || got != (Subject{}) {
+				t.Errorf("Check = %+v, %v; want the refusal of the read", got, err)
+			}
+			c.in.Reads = nil
+			if got, err := s.Check(ctx, c.target, reader, c.in); err == nil || codeOf(err) != "" || got != (Subject{}) {
+				t.Errorf("Check without the decision = %+v, %v; want an error of the program", got, err)
 			}
 		})
 	}

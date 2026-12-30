@@ -11268,8 +11268,9 @@ export interface paths {
          *     or of the newest versions of a package that are no prereleases (`proxy.delivery.examine_versions_per_request`), charged to the
          *     caller (R-CUR-010); a refusal by the caller's budget, or a name the guard withholds, starts nothing and the entry says so in
          *     `examinationRefused`. The answer shows the examination only to those who decide; the asker reads `examination` null, `examined`
-         *     empty and `examinationRefused` null (Q-CUR-283). Writes `remote.request.created`. Needs `read` on the repository and no right to set its rules: a holder of
-         *     `manage` or the system role `admin` sets the rule instead (`403`).
+         *     empty and `examinationRefused` null (Q-CUR-283). Writes `remote.request.created`. Needs `read` of the package, or of the
+         *     version, asked for (a reader of metadata alone is refused with `404`, as for a name the caller may not read) and no right to set
+         *     the repository's rules: a holder of `manage` or the system role `admin` sets the rule instead (`403`).
          */
         post: operations["askDeliveryRequest"];
         delete?: never;

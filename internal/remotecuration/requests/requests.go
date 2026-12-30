@@ -230,6 +230,9 @@ type Charge func(ctx context.Context) (ticket []byte, err error)
 // AskInput is an ask (POST delivery-requests).
 type AskInput struct {
 	Name, Version, Note string
+	// Reads decides whether the caller may read the artifact of a name and version in their canonical forms, the version empty for a
+	// package; its error is the ask's answer (Q-CUR-36950).
+	Reads func(name, version string) error
 }
 
 // Asked is the answer of an ask: the entry, whether the ask opened it or joined it, and what started for its examination.
@@ -269,7 +272,8 @@ type Subject struct {
 }
 
 // Check reads an ask before it is written (R-CUR-015 "Asking"): the note's bound, the subject in the format's canonical forms (422
-// invalid_name, invalid_version), a subject the rules deliver (409 already_delivered), and the search guard. An ask tells the asker no
+// invalid_name, invalid_version), the caller's read of its artifact, decided before anything is said of the subject (Q-CUR-36950), a
+// subject the rules deliver (409 already_delivered), and the search guard. An ask tells the asker no
 // more of the upstream than the asker's own lookup would (Q-CUR-282): in mode onlyAllowed, and for a name the guard withholds, nothing is
 // asked of the upstream and any well-formed name becomes an entry; in mode allExceptBlocked the catalogue's lookup checks any other
 // subject (404 catalogue_not_found). It holds no transaction, so the lookup's upstream call holds none either.
@@ -287,6 +291,12 @@ func (s *Service) Check(ctx context.Context, t Target, c Caller, in AskInput) (S
 	}
 	// An ask names the package by its canonical spelling, as its rule will (Q-OCI-279).
 	name, _ = t.Repo.Spellings(name)
+	if in.Reads == nil {
+		return Subject{}, errors.New("requests: an ask carries no decision of the caller's read")
+	}
+	if err := in.Reads(name, version); err != nil {
+		return Subject{}, err
+	}
 	if t.Repo.Delivery().Decide(name, version).Delivered {
 		return Subject{}, errs.E(errs.Conflict, errs.CodeAlreadyDelivered,
 			strings.TrimSpace(name+" "+version)+" is delivered by "+t.Repo.Name.String()+"; there is nothing to ask for.")

@@ -6,7 +6,7 @@ Choose what a remote repository delivers of its upstream, ask for a package that
 
 ## What a remote repository delivers
 
-**Who:** Maintainers and Owners of the project and administrators set rules; whoever may read the repository asks
+**Who:** Maintainers and Owners of the project and administrators set rules; whoever may download from the repository asks
 **Formats:** all; [generic](../formats/files-remote-and-virtual.md) by paths, without requests
 
 Every remote repository has a delivery mode, set in the section **Delivery** of its settings
