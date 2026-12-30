@@ -10256,3 +10256,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `backup` | the function's record in `TestR_BAK_015_TheBackupLoginWritesItsOwnAuditEventsAndNoOthers`; one `--check` more in `TestR_BAK_029_RevocationsSurviveTheRestore` | 0.06 s and 1.0 s | none of its own | `integration (backup)` about 1 s |
 
 No client and no end-to-end case. With 25 formats the same. A backup adds one object of about 460 bytes to the journal.
+
+## 572. What the alert on a shorter recovery window adds (SRF-RECOVERABLEPOINT-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Chart, `test/chart` | eight groups of `rules_test.yaml`: the alert `QuaderDatabaseRecoveryWindowShort` fires in three and stays silent in five, one of which shows the missing metric named | 0.1 s to 0.4 s each, 1.8 s summed; they run beside each other, 0.2 s of the package's 30 s | one to three series of 100 to 370 samples | the chart's job about 1 s, the others nothing |
+| Chart, `test/chart` | four renders more in `TestR_HA_023_TheBaseBackupAlertsReadTheBackupToolsMetric`; one name more in `TestR_HA_023_PlatformChecks` | 0.3 s each | none | none measurable |
+
+No integration case, no client and no end-to-end case. With 25 formats the same.

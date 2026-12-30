@@ -5595,6 +5595,9 @@
             "baseBackupTimestamp": {
               "type": "string"
             },
+            "firstRecoverabilityPoint": {
+              "type": "string"
+            },
             "extraRules": {
               "type": "array",
               "items": {

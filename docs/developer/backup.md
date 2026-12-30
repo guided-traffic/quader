@@ -330,7 +330,7 @@ database gauges (`exportBackupCheck` in [wire_backup_check.go](../../internal/ap
 `object_versioning`, `noncurrent_expiry`, each over the bucket of every connection of the configuration, `platform.ConnectionBucket`,
 with the connection in the result, its detail and the label); a setting the credential may not read is unknown and has no series
 (`s3.ErrProtectionUnknown`). `base_backup` is always unknown and stands in the report while WAL is archived: no code sees PostgreSQL's base
-backups, so two alerts of the chart read the backup tool's metric ([helm-chart.md](helm-chart.md#the-prometheusrule), Q-HA-35010). `quader admin backup check` runs the same checks on demand over every connection and exits 5 when one fails. The bucket reads are `VersioningStatus` and `NoncurrentExpiries` of
+backups, so three alerts of the chart read the backup tool's metrics ([helm-chart.md](helm-chart.md#the-prometheusrule), Q-HA-35010, Q-HA-51880). `quader admin backup check` runs the same checks on demand over every connection and exits 5 when one fails. The bucket reads are `VersioningStatus` and `NoncurrentExpiries` of
 [internal/blob/s3/protection.go](../../internal/blob/s3/protection.go); a rule counts when it reaches the connection's blobs or journal (Q-HA-27140). Tests: `TestR_HA_023_*` in `internal/backup/platform` and
 `test/integration/backup/platform_check_test.go`.
 

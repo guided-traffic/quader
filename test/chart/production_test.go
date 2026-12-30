@@ -145,7 +145,8 @@ func TestR_HA_045_ProductionExample(t *testing.T) {
 	}
 	for _, a := range alertSeverities() {
 		// The example declares no point-in-time recovery, which the alerts on PostgreSQL's base backups wait for (R-HA-023).
-		if want := !strings.HasPrefix(a.name, "QuaderDatabaseBaseBackup"); have[a.name] != want {
+		pitr := strings.HasPrefix(a.name, "QuaderDatabaseBaseBackup") || a.name == "QuaderDatabaseRecoveryWindowShort"
+		if want := !pitr; have[a.name] != want {
 			t.Errorf("alert %s rendered with the production example: %t, want %t", a.name, have[a.name], want)
 		}
 	}

@@ -155,11 +155,11 @@ With the old installation stopped, `--set restore.existingBlobs=reuse` keeps the
 This needs PostgreSQL archived outside the connections' buckets, and each connection's bucket versioned or a
 `storage.gc.grace_period` that covers the window. Declare `config.backup.recovery_window` and `object_versioning`: with neither, Quader
 does not start. The daily `backup-check` checks both (`QuaderBackupCheckFailed`), but cannot see base backups:
-`QuaderDatabaseBaseBackupStale` reads their age from CloudNativePG's Barman Cloud plugin. Scrape the PostgreSQL pods, or set
-`metrics.prometheusRule.baseBackupTimestamp` for another tool.
+[three alerts](protect-backups.md#watch-postgresqls-base-backups) do.
 
 1. Upgrade with `postRestore.hold=true` and every role and pool at zero, delete running backup Jobs, wait 30 seconds.
-2. Recover PostgreSQL into a new cluster at *t* (CloudNativePG: `bootstrap.recovery` with `recoveryTarget.targetTime`).
+2. Recover PostgreSQL into a new cluster at *t* (CloudNativePG: `bootstrap.recovery` with `recoveryTarget.targetTime`). Give it a new name:
+   under the old one `QuaderDatabaseRecoveryWindowShort` fires for up to eight days.
 3. Still on hold, upgrade with the new `config.database.host`, `postRestore.enabled=true` and `postRestore.restoredTo=<t>`. Its Job ends
    sessions, verifies blobs, replays the journal from *t*, pauses deletions and queues builds of the Debian, RPM and Alpine indexes.
 4. If it reported missing blobs, `quader admin storage restore-versions --before <t>` removes the newer delete markers.

@@ -21550,10 +21550,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HA
 
-326 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
+327 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
 
 <details>
-<summary>Q-HA: 326 questions</summary>
+<summary>Q-HA: 327 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21883,6 +21883,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-35010](spec/ha-and-helm.md#q-ha-35010--the-age-of-the-newest-base-backup-comes-from-the-backup-tools-metric-read-by-two-alerts-of-the-chart) | The age of the newest base backup comes from the backup tool's metric, read by two alerts of the chart | Decided by the development agent | 1 (a) and 2 (c). | — |
 | [Q-HA-35020](spec/ha-and-helm.md#q-ha-35020--an-update-whose-object-is-already-within-its-after-state-is-in-effect) | An update whose object is already within its after-state is in effect | Decided by the development agent | (A) The rule gets a case: an object that grants nothing beyond the after-state is `already in effect` | — |
 | [Q-HA-43040](spec/ha-and-helm.md#q-ha-43040--the-default-memory-limit-of-an-api-pod-is-2gi) | The default memory limit of an `api` pod is 2Gi | Decided by the development agent on 2026-12-28 | (a), in `values.yaml`, for `api` in the three profiles, for `packages` in the profile `small`, which had 1280Mi as well, and in `ci/endpoints-pool.yaml`. | — |
+| [Q-HA-51880](spec/ha-and-helm.md#q-ha-51880--a-recovery-window-that-became-shorter-is-read-from-the-backup-tools-oldest-recoverable-point-once-it-has-moved) | A recovery window that became shorter is read from the backup tool's oldest recoverable point, once it has moved | Decided by the development agent on 2026-12-30 (package SRF-RECOVERABLEPOINT-1) | (a) A warning when the oldest point is younger than the window and moved forward within eight days | — |
 
 </details>
 

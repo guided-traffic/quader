@@ -1839,6 +1839,7 @@ tests:
     interval: 1m
     input_series:
       - {series: "barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace=\"default\",pod=\"quader-db-1\"}", values: "0x200"}
+      - {series: "barman_cloud_cloudnative_pg_io_first_recoverability_point{namespace=\"default\",pod=\"quader-db-1\"}", values: "0x200"}
     alert_rule_test:
       - {eval_time: 185m, alertname: QuaderDatabaseBaseBackupUnwatched, exp_alerts: []}
       - eval_time: 185m
@@ -1856,21 +1857,118 @@ tests:
     alert_rule_test:
       - {eval_time: 290m, alertname: QuaderDatabaseBaseBackupStale, exp_alerts: []}
 
-  - name: "QuaderDatabaseBaseBackupUnwatched fires when no series of the release's namespace has existed for an hour, and resolves with the first"
+  - name: "QuaderDatabaseBaseBackupUnwatched fires for each of the two metrics without a series of the release's namespace for an hour, and resolves with the first"
     interval: 1m
     input_series:
       - {series: "barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace=\"default\",pod=\"quader-db-1\"}", values: "_x90 0x60"}
       - {series: "barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace=\"other\",pod=\"other-db-1\"}", values: "0x150"}
+      - {series: "barman_cloud_cloudnative_pg_io_first_recoverability_point{namespace=\"default\",pod=\"quader-db-1\"}", values: "_x90 0x60"}
+      - {series: "barman_cloud_cloudnative_pg_io_first_recoverability_point{namespace=\"other\",pod=\"other-db-1\"}", values: "0x150"}
     alert_rule_test:
       - {eval_time: 55m, alertname: QuaderDatabaseBaseBackupUnwatched, exp_alerts: []}
       - eval_time: 65m
         alertname: QuaderDatabaseBaseBackupUnwatched
         exp_alerts:
-          - exp_labels: {severity: "warning"}
+          - exp_labels: {severity: "warning", value: "baseBackupTimestamp"}
             exp_annotations:
               summary: "No metric tells how old the newest base backup of PostgreSQL is."
               description: "The installation declares config.backup.recovery_window, and for an hour this Prometheus has held no series for metrics.prometheusRule.baseBackupTimestamp, so no alert would tell that base backups stopped (R-HA-023). The default reads the metric of the Barman Cloud plugin of CloudNativePG in the namespace of the release. Have this Prometheus scrape the PostgreSQL pods, and name their namespace in the expression if it is another one; or set the expression to the metric of your backup tool; or set it to an empty string if base backups are watched elsewhere."
+          - exp_labels: {severity: "warning", value: "firstRecoverabilityPoint"}
+            exp_annotations:
+              summary: "No metric tells how far back PostgreSQL can be recovered."
+              description: "The installation declares config.backup.recovery_window, and for an hour this Prometheus has held no series for metrics.prometheusRule.firstRecoverabilityPoint, so no alert would tell that the recovery window became shorter (R-HA-023). The default reads the metric of the Barman Cloud plugin of CloudNativePG in the namespace of the release. Have this Prometheus scrape the PostgreSQL pods, and name their namespace in the expression if it is another one; or set the expression to the metric of your backup tool; or set it to an empty string if the window is watched elsewhere."
       - {eval_time: 100m, alertname: QuaderDatabaseBaseBackupUnwatched, exp_alerts: []}
+
+  # The oldest point PostgreSQL can be recovered to is a UNIX time too, 0 before the first base backup, and every PostgreSQL pod exports it.
+  - name: "QuaderDatabaseRecoveryWindowShort fires once for all pods when the oldest point moves forward inside the window for an hour"
+    interval: 1m
+    input_series:
+      - {series: "barman_cloud_cloudnative_pg_io_first_recoverability_point{namespace=\"default\",pod=\"quader-db-1\"}", values: "0x59 3600x119 7200x59 10800x59 14400x59"}
+      - {series: "barman_cloud_cloudnative_pg_io_first_recoverability_point{namespace=\"default\",pod=\"quader-db-2\"}", values: "0x60 3600x119 7200x59 10800x59 14400x59"}
+    alert_rule_test:
+      - {eval_time: 235m, alertname: QuaderDatabaseRecoveryWindowShort, exp_alerts: []}
+      - eval_time: 250m
+        alertname: QuaderDatabaseRecoveryWindowShort
+        exp_alerts:
+          - exp_labels: {severity: "warning"}
+            exp_annotations:
+              summary: "The oldest point PostgreSQL can be recovered to has moved inside the declared recovery window."
+              description: "The backup tool's metric gives an oldest recoverable point younger than config.backup.recovery_window, and that point moved forward within the last eight days (R-HA-023). A restore to a time before it is not possible. Known causes: the backup tool's retention is shorter than the window, base backups were deleted, or PostgreSQL was recovered into a cluster of the same name, whose archive begins anew; after such a recovery the alert ends by itself, at the latest after eight days. Look at the backup tool's retention and its list of base backups. metrics.prometheusRule.firstRecoverabilityPoint holds the expression this alert reads."
+
+  - name: "QuaderDatabaseRecoveryWindowShort stays silent while the oldest point moves forward and stays older than the window, and for another namespace"
+    interval: 1m
+    input_series:
+      - {series: "barman_cloud_cloudnative_pg_io_first_recoverability_point{namespace=\"default\",pod=\"quader-db-1\"}", values: "0x59 3600x189 7200x59 10800x59"}
+      - {series: "barman_cloud_cloudnative_pg_io_first_recoverability_point{namespace=\"default\",pod=\"quader-db-2\"}", values: "0x60 3600x189 7200x59 10800x59"}
+      - {series: "barman_cloud_cloudnative_pg_io_first_recoverability_point{namespace=\"other\",pod=\"other-db-1\"}", values: "0x59 3600x119 7200x59 10800x59 14400x59"}
+    alert_rule_test:
+      - {eval_time: 175m, alertname: QuaderDatabaseRecoveryWindowShort, exp_alerts: []}
+      - {eval_time: 315m, alertname: QuaderDatabaseRecoveryWindowShort, exp_alerts: []}
+      - {eval_time: 365m, alertname: QuaderDatabaseRecoveryWindowShort, exp_alerts: []}
+
+  - name: "QuaderDatabaseRecoveryWindowShort stays silent before the first base backup"
+    interval: 1m
+    input_series:
+      - {series: "barman_cloud_cloudnative_pg_io_first_recoverability_point{namespace=\"default\",pod=\"quader-db-1\"}", values: "0x200"}
+    alert_rule_test:
+      - {eval_time: 195m, alertname: QuaderDatabaseRecoveryWindowShort, exp_alerts: []}
+
+  - name: "QuaderDatabaseRecoveryWindowShort stays silent for a first base backup that stands still while it is younger than the window"
+    interval: 1m
+    input_series:
+      - {series: "barman_cloud_cloudnative_pg_io_first_recoverability_point{namespace=\"default\",pod=\"quader-db-1\"}", values: "0x59 3600x119"}
+    alert_rule_test:
+      - {eval_time: 125m, alertname: QuaderDatabaseRecoveryWindowShort, exp_alerts: []}
+      - {eval_time: 175m, alertname: QuaderDatabaseRecoveryWindowShort, exp_alerts: []}
+
+  - name: "QuaderDatabaseRecoveryWindowShort stays silent after a recovery into a cluster of another name"
+    interval: 1m
+    input_series:
+      - {series: "barman_cloud_cloudnative_pg_io_first_recoverability_point{namespace=\"default\",pod=\"quader-db-1\"}", values: "0x59 3600x119"}
+      - {series: "barman_cloud_cloudnative_pg_io_first_recoverability_point{namespace=\"default\",pod=\"quader-new-1\"}", values: "_x200 0x39 14400x110"}
+    alert_rule_test:
+      - {eval_time: 305m, alertname: QuaderDatabaseRecoveryWindowShort, exp_alerts: []}
+      - {eval_time: 345m, alertname: QuaderDatabaseRecoveryWindowShort, exp_alerts: []}
+
+  - name: "QuaderDatabaseRecoveryWindowShort fires after the archive of the same cluster began anew, with a scrape that read 0"
+    interval: 1m
+    input_series:
+      - {series: "barman_cloud_cloudnative_pg_io_first_recoverability_point{namespace=\"default\",pod=\"quader-db-1\"}", values: "0x59 3600x119 _x20 0 12000x110"}
+    alert_rule_test:
+      - eval_time: 265m
+        alertname: QuaderDatabaseRecoveryWindowShort
+        exp_alerts:
+          - exp_labels: {severity: "warning"}
+            exp_annotations:
+              summary: "The oldest point PostgreSQL can be recovered to has moved inside the declared recovery window."
+              description: "The backup tool's metric gives an oldest recoverable point younger than config.backup.recovery_window, and that point moved forward within the last eight days (R-HA-023). A restore to a time before it is not possible. Known causes: the backup tool's retention is shorter than the window, base backups were deleted, or PostgreSQL was recovered into a cluster of the same name, whose archive begins anew; after such a recovery the alert ends by itself, at the latest after eight days. Look at the backup tool's retention and its list of base backups. metrics.prometheusRule.firstRecoverabilityPoint holds the expression this alert reads."
+
+  - name: "QuaderDatabaseRecoveryWindowShort fires after the archive of the same cluster began anew, with no scrape that read 0"
+    interval: 1m
+    input_series:
+      - {series: "barman_cloud_cloudnative_pg_io_first_recoverability_point{namespace=\"default\",pod=\"quader-db-1\"}", values: "0x59 3600x119 _x20 12000x110"}
+    alert_rule_test:
+      - eval_time: 265m
+        alertname: QuaderDatabaseRecoveryWindowShort
+        exp_alerts:
+          - exp_labels: {severity: "warning"}
+            exp_annotations:
+              summary: "The oldest point PostgreSQL can be recovered to has moved inside the declared recovery window."
+              description: "The backup tool's metric gives an oldest recoverable point younger than config.backup.recovery_window, and that point moved forward within the last eight days (R-HA-023). A restore to a time before it is not possible. Known causes: the backup tool's retention is shorter than the window, base backups were deleted, or PostgreSQL was recovered into a cluster of the same name, whose archive begins anew; after such a recovery the alert ends by itself, at the latest after eight days. Look at the backup tool's retention and its list of base backups. metrics.prometheusRule.firstRecoverabilityPoint holds the expression this alert reads."
+
+  - name: "QuaderDatabaseBaseBackupUnwatched names the one value whose metric is missing, and QuaderDatabaseRecoveryWindowShort stays silent"
+    interval: 1m
+    input_series:
+      - {series: "barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace=\"default\",pod=\"quader-db-1\"}", values: "0x100"}
+    alert_rule_test:
+      - {eval_time: 65m, alertname: QuaderDatabaseRecoveryWindowShort, exp_alerts: []}
+      - eval_time: 65m
+        alertname: QuaderDatabaseBaseBackupUnwatched
+        exp_alerts:
+          - exp_labels: {severity: "warning", value: "firstRecoverabilityPoint"}
+            exp_annotations:
+              summary: "No metric tells how far back PostgreSQL can be recovered."
+              description: "The installation declares config.backup.recovery_window, and for an hour this Prometheus has held no series for metrics.prometheusRule.firstRecoverabilityPoint, so no alert would tell that the recovery window became shorter (R-HA-023). The default reads the metric of the Barman Cloud plugin of CloudNativePG in the namespace of the release. Have this Prometheus scrape the PostgreSQL pods, and name their namespace in the expression if it is another one; or set the expression to the metric of your backup tool; or set it to an empty string if the window is watched elsewhere."
 
 
   # === R-HA-054, R-HA-045: a journal row that was set aside =====================================================

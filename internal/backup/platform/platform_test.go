@@ -114,7 +114,7 @@ func TestR_HA_023_PlatformChecks(t *testing.T) {
 		if i < 0 || rep.Results[i].Status != platform.StatusUnknown {
 			t.Fatalf("results = %+v, want base_backup unknown", rep.Results)
 		}
-		for _, alert := range []string{"QuaderDatabaseBaseBackupStale", "QuaderDatabaseBaseBackupUnwatched"} {
+		for _, alert := range []string{"QuaderDatabaseBaseBackupStale", "QuaderDatabaseRecoveryWindowShort", "QuaderDatabaseBaseBackupUnwatched"} {
 			if !strings.Contains(rep.Results[i].Detail, alert) {
 				t.Errorf("detail %q does not name %s", rep.Results[i].Detail, alert)
 			}

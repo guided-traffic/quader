@@ -984,6 +984,10 @@ metrics:
     # Cloud plugin of CloudNativePG, whose PostgreSQL pods your Prometheus must scrape; "" renders neither alert.
     # example: max(cnpg_collector_last_available_backup_timestamp{namespace="quader"}) for the operator's own backups without the plugin
     baseBackupTimestamp: max(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="{{ .Release.Namespace }}"})
+    # With config.backup.recovery_window declared: a PromQL expression, rendered as a template, for the UNIX time of the oldest point PostgreSQL can be
+    # recovered to, one series per PostgreSQL pod, 0 when there is none. One alert fires when the point moved forward and is younger than the
+    # window, one when it has no value. The default reads the Barman Cloud plugin of CloudNativePG (read at v0.15.1); "" renders neither alert.
+    firstRecoverabilityPoint: max by (pod) (barman_cloud_cloudnative_pg_io_first_recoverability_point{namespace="{{ .Release.Namespace }}"})
     extraRules: []                      # appended after the alerts of the chart
 
 # ── Network policy: ingress rules only, one policy per Deployment, each rule with its port ─

@@ -1970,7 +1970,7 @@ backup alerts' expressions.
 | Backup job | A run hangs | `quader_backup_running_seconds` | `QuaderBackupRunningLong` |
 | Backup job | Garbage collection held by a run | `quader_backup_gc_hold{mode="all"}` | `QuaderBackupGlobalHoldLong` |
 | Backup job | Platform protection missing | `quader_backup_check_ok` | `QuaderBackupCheckFailed` |
-| Backup job | PostgreSQL's newest base backup is older than the declared recovery window, or its age is not known | the backup tool's metric, `metrics.prometheusRule.baseBackupTimestamp` | `QuaderDatabaseBaseBackupStale`, `QuaderDatabaseBaseBackupUnwatched` ([ha-and-helm.md](ha-and-helm.md) R-HA-023) |
+| Backup job | PostgreSQL's newest base backup is older than the declared recovery window, the oldest point one can recover to moved inside it, or one of the two is not known | the backup tool's metrics, `metrics.prometheusRule.baseBackupTimestamp` and `firstRecoverabilityPoint` | `QuaderDatabaseBaseBackupStale`, `QuaderDatabaseRecoveryWindowShort`, `QuaderDatabaseBaseBackupUnwatched` ([ha-and-helm.md](ha-and-helm.md) R-HA-023) |
 | Backup job | A backup is complete but not whole: its snapshot references blobs that were missing or corrupt in the source | `quader_backup_source_blobs_damaged` | `QuaderBackupSourceDamage` (R-BAK-014) |
 | Backup job | A stored backup no longer matches its manifest, or the target holds no complete backup | `quader_backup_last_verify_findings` | `QuaderBackupVerifyFindings` (R-BAK-014) |
 | Backup job | No verification of the target was recorded within 1.5 verify intervals | `quader_backup_last_verify_timestamp_seconds`, `quader_backup_verify_expected_interval_seconds` | `QuaderBackupVerifyStale` (Q-BAK-85) |

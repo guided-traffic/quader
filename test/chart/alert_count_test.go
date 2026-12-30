@@ -11,8 +11,8 @@ import (
 	"testing"
 )
 
-// rulesAlertCounts counts the alerts of templates/_rules.tpl: all of them, and those outside every {{- if}} block, which render
-// whatever switch is set.
+// rulesAlertCounts counts the alerts of templates/_rules.tpl by name, since one alert may have a rule per value it reads: all of them,
+// and those outside every {{- if}} block, which render whatever switch is set.
 func rulesAlertCounts(t *testing.T) (all, always int) {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join(chartDir, "templates", "_rules.tpl"))
@@ -20,6 +20,7 @@ func rulesAlertCounts(t *testing.T) (all, always int) {
 		t.Fatal(err)
 	}
 	depth := 0
+	seen := map[string]bool{}
 	for _, l := range strings.Split(string(raw), "\n") {
 		l = strings.TrimSpace(l)
 		switch {
@@ -27,7 +28,8 @@ func rulesAlertCounts(t *testing.T) (all, always int) {
 			depth++
 		case (strings.HasPrefix(l, "{{- end") || strings.HasPrefix(l, "{{ end")) && depth > 0:
 			depth--
-		case strings.HasPrefix(l, "- alert: "):
+		case strings.HasPrefix(l, "- alert: ") && !seen[l]:
+			seen[l] = true
 			all++
 			if depth == 0 {
 				always++
@@ -42,8 +44,12 @@ func rulesAlertCounts(t *testing.T) (all, always int) {
 func TestR_HA_045_TheDocumentsCountTheAlerts(t *testing.T) {
 	t.Parallel()
 	all, always := rulesAlertCounts(t)
-	if all != len(alertSeverities()) {
-		t.Fatalf("_rules.tpl holds %d alerts, alertSeverities %d", all, len(alertSeverities()))
+	names := map[string]bool{}
+	for _, a := range alertSeverities() {
+		names[a.name] = true
+	}
+	if all != len(names) {
+		t.Fatalf("_rules.tpl holds %d alerts, alertSeverities %d", all, len(names))
 	}
 	cases := []struct {
 		name, file string

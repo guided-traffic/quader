@@ -447,7 +447,8 @@ func TestR_HA_060_BackupOffByDefault(t *testing.T) {
 			}
 			return out
 		}
-		off := names(renderedRules(t, "backup.enabled=false"))
+		offRules := renderedRules(t, "backup.enabled=false")
+		off := names(offRules)
 		for n := range runs {
 			if off[n] {
 				t.Errorf("%s is rendered with backup.enabled: false; without the CronJob no run succeeds and it would fire on every such installation", n)
@@ -458,8 +459,8 @@ func TestR_HA_060_BackupOffByDefault(t *testing.T) {
 				t.Errorf("%s is missing with backup.enabled: false; the platform check and the journal do not depend on the backup", n)
 			}
 		}
-		if len(off) != len(alertSeverities())-len(runs) {
-			t.Errorf("%d alerts with the backup off, want %d", len(off), len(alertSeverities())-len(runs))
+		if len(offRules) != len(alertSeverities())-len(runs) {
+			t.Errorf("%d rules with the backup off, want %d", len(offRules), len(alertSeverities())-len(runs))
 		}
 		on := names(renderedRules(t))
 		for n := range runs {

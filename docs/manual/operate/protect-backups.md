@@ -87,6 +87,27 @@ before anything is written. The log says one of the first three lines, and the f
 
 With `restore.skipRevocationJournal: true` it compares nothing.
 
+## Watch PostgreSQL's base backups
+
+[Recovery to a point in time](backup-and-restore.md#restore-to-a-point-in-time) needs PostgreSQL's base backups, which Quader cannot see.
+With `config.backup.recovery_window` declared, three alerts read the backup tool's metrics:
+
+| Alert | Fires when |
+|---|---|
+| `QuaderDatabaseBaseBackupStale` | The newest base backup is older than the window, or none exists |
+| `QuaderDatabaseRecoveryWindowShort` | The oldest point you can recover to moved inside the window |
+| `QuaderDatabaseBaseBackupUnwatched` | One of the two metrics is missing; the label `value` names the chart value that reads it |
+
+- Let your Prometheus scrape the PostgreSQL pods: the defaults read CloudNativePG's Barman Cloud plugin. For another tool, set
+  `metrics.prometheusRule.baseBackupTimestamp` and `metrics.prometheusRule.firstRecoverabilityPoint`.
+- Set the backup tool's retention to at least `recovery_window`. The documentation of the Barman Cloud plugin (v0.15.1) says that the
+  newest base backup from before the retention's start is kept. If `QuaderDatabaseRecoveryWindowShort` still fires, make the retention
+  longer by one interval of the base backups.
+- After a recovery into a cluster of the same name, `QuaderDatabaseRecoveryWindowShort` fires for up to eight days and ends by itself.
+- `QuaderDatabaseRecoveryWindowShort` ends eight days after the point last moved, also while the point is still inside the window: act while
+  it fires.
+- None of the three checks that a restore works.
+
 ## Encrypt the database files
 
 With age recipients, every later table file is encrypted; the backup pod holds only the public keys. The manifest, the blob digests, the

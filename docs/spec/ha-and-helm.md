@@ -3758,10 +3758,16 @@ The platform layer is recommended, not required; its checks and rules are MVP (Q
   The result is exported as the gauge `quader_backup_check_ok{check}` by the daily task
   `backup-check` (default schedule `40 5 * * *`,
   [operations-and-observability.md](operations-and-observability.md) R-OPS-019).
-- **Base backups.** With a declared `backup.recovery_window` two alerts of the chart (R-HA-045) read the backup tool's metric of its newest
-  base backup, the expression `metrics.prometheusRule.baseBackupTimestamp`: one when it is older than the window or none exists, one when
-  the metric is not there
-  ([Q-HA-35010](#q-ha-35010--the-age-of-the-newest-base-backup-comes-from-the-backup-tools-metric-read-by-two-alerts-of-the-chart)).
+- **Base backups.** With a declared `backup.recovery_window` three alerts of the chart (R-HA-045) read the backup tool's metrics.
+  `metrics.prometheusRule.baseBackupTimestamp` is the time of the newest base backup: one alert fires when it is older than the window or
+  none exists. `metrics.prometheusRule.firstRecoverabilityPoint` is the oldest point one can recover to: one fires when it is younger than
+  the window and moved forward within eight days. A new installation is not reported: its first base backup stands still. A recovery into a
+  cluster of another name is not reported either. One into a cluster of the same name is, for at most eight days: the metric cannot tell it
+  from the deletion of every base backup. The third alert fires when one of the two metrics is not there, and names which
+  ([Q-HA-35010](#q-ha-35010--the-age-of-the-newest-base-backup-comes-from-the-backup-tools-metric-read-by-two-alerts-of-the-chart),
+  [Q-HA-51880](#q-ha-51880--a-recovery-window-that-became-shorter-is-read-from-the-backup-tools-oldest-recoverable-point-once-it-has-moved)).
+  None of them says that the WAL after the oldest base backup is whole, that this base backup is free of errors, or that a restore works
+  ([H-564](#h-564--the-base-backup-alerts-are-tested-as-rules-on-a-metric-of-the-backup-tool-and-nothing-shows-that-a-restore-works)).
 
 **Status.** Built (phase 7): the task `backup-check` (`40 5 * * *`, kind `backup-check` in the `maintenance` queue), the command
 `quader admin backup check` and the gauge, in [internal/backup/platform](../../internal/backup/platform); the startup rule below is
@@ -5889,6 +5895,7 @@ metrics:
     labels: {}
     disabledAlerts: []                  # example: [QuaderSpoolNearlyFull]
     baseBackupTimestamp: max(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="{{ .Release.Namespace }}"})   # the backup tool's time of PostgreSQL's newest base backup (R-HA-023); "" renders neither alert
+    firstRecoverabilityPoint: max by (pod) (barman_cloud_cloudnative_pg_io_first_recoverability_point{namespace="{{ .Release.Namespace }}"})   # the backup tool's oldest point PostgreSQL can be recovered to (R-HA-023); "" renders neither alert
     extraRules: []
 
 # ── Migrations and restore ─────────────────────────────────────────────────
@@ -6806,7 +6813,7 @@ the IPv6 client address of the `curl -6` request.
 ### R-HA-045 · Monitoring integration
 Priority: **MVP** · Covers: HA-055
 
-**Status.** The PrometheusRule is rendered by the main chart with `metrics.prometheusRule.{enabled,labels,disabledAlerts,baseBackupTimestamp,extraRules}`
+**Status.** The PrometheusRule is rendered by the main chart with `metrics.prometheusRule.{enabled,labels,disabledAlerts,baseBackupTimestamp,firstRecoverabilityPoint,extraRules}`
 (`disabledAlerts` refuses a name that is no alert), checked by `promtool check rules` and tested by `promtool test rules`
 ([deploy/helm/quader/tests/rules_test.yaml](../../deploy/helm/quader/tests/rules_test.yaml), `make chart-test`), one test in which the alert fires and one in
 which it stays silent per alert. It carries the eight alerts of the vulnerability scanning ([vulnerability-scanning.md](vulnerability-scanning.md)
@@ -6842,8 +6849,10 @@ two gauges that have no series until the event happened (Q-OPS-180) are handled 
 as `or vector(0)`, and `QuaderBackupStale` has a clause for a backup that never succeeded ([Q-OPS-182](operations-and-observability.md#q-ops-182--the-clause-of-quaderbackupstale-for-a-backup-that-never-succeeded-reads-its-window-from-the-chart)).
 The six alerts of the backup runs are rendered only while `backup.enabled` is true
 ([Q-HA-17](#q-ha-17--the-backup-cronjob-is-off-by-default)): with the backup off no run ever succeeds, and that clause would fire one
-interval after every such installation started. `QuaderDatabaseBaseBackupStale` and `QuaderDatabaseBaseBackupUnwatched` (R-HA-023) are
-rendered while `config.backup.recovery_window` is declared and `metrics.prometheusRule.baseBackupTimestamp` is not empty; their metric is the
+interval after every such installation started. `QuaderDatabaseBaseBackupStale`, `QuaderDatabaseRecoveryWindowShort` and
+`QuaderDatabaseBaseBackupUnwatched` (R-HA-023) are rendered while `config.backup.recovery_window` is declared, each while its value is not
+empty: `metrics.prometheusRule.baseBackupTimestamp` for the first, `firstRecoverabilityPoint` for the second, and for the third one rule
+per value, told apart by the label `value`. Their metrics are the
 backup tool's ([H-564](#h-564--the-base-backup-alerts-are-tested-as-rules-on-a-metric-of-the-backup-tool-and-nothing-shows-that-a-restore-works)). `QuaderBackupCheckFailed` and the journal's alerts are rendered either way, because the
 platform check and the journal serve the platform restore as well.
 
@@ -6912,7 +6921,8 @@ templates over metrics the MVP already exports, so the change adds no backend wo
 | `QuaderDeletionsPaused` | `time() - max(quader_deletions_paused_since_timestamp_seconds) > 86400`: the deletion pause (R-HA-025) has been set for a day, so nothing is deleted and storage only grows; the gauge has no series while deletions run, every `web` and `worker` replica reads it from PostgreSQL, and a pause whose time cannot be read reports 0 and fires ([backup-and-restore.md](backup-and-restore.md) Q-BAK-130). The time itself is the hold, so no `for` | 0m | warning |
 | `QuaderBackupCheckFailed` | `min(quader_backup_check_ok) == 0` | 1h | critical |
 | `QuaderDatabaseBaseBackupStale` | `time() - (<baseBackupTimestamp>) > <backup.recovery_window in seconds>`: PostgreSQL's newest base backup is older than the declared window, or its time is 0 because there is none (R-HA-023) | 1h | critical |
-| `QuaderDatabaseBaseBackupUnwatched` | `absent(<baseBackupTimestamp>)`: this Prometheus has no such metric (R-HA-023) | 1h | warning |
+| `QuaderDatabaseRecoveryWindowShort` | `max((time() - (<firstRecoverabilityPoint>)) < <backup.recovery_window in seconds> and (<firstRecoverabilityPoint>) > min_over_time(((<firstRecoverabilityPoint>) > 0)[8d:1h]))`: the oldest point PostgreSQL can be recovered to is younger than the declared window and moved forward within eight days (R-HA-023). With base backups a month apart it fires for eight days of each month | 1h | warning |
+| `QuaderDatabaseBaseBackupUnwatched` | `absent(<baseBackupTimestamp>)` with `value="baseBackupTimestamp"`, `absent(<firstRecoverabilityPoint>)` with `value="firstRecoverabilityPoint"`: this Prometheus has no such metric (R-HA-023) | 1h | warning |
 | `QuaderRevocationJournalBacklog` | `max by (connection) (quader_revocation_journal_pending) > 0` (R-HA-054, per connection) | 15m | warning |
 | `QuaderRevocationJournalQuarantined` | `sum(increase(quader_revocation_journal_quarantined_total[1h])) > 0`: an outbox row that could not be encoded was set aside, so a change is missing from the journal (R-HA-054, Q-HA-162) | 0m | critical |
 | `QuaderAuditEventsDropped` | `sum by (reason) (increase(quader_audit_events_dropped_total[1h])) > 0`: an access event never reached the audit table and is in the log stream only ([operations-and-observability.md](operations-and-observability.md) R-OPS-015). One event is a loss, so no `for`, critical like the other losses, and the hour keeps it visible; one alert per `reason` (`buffer_full`, `refused`, `shutdown`), which names what to look at | 0m | critical |
@@ -15603,14 +15613,18 @@ design.
 
 ### H-564 · The base backup alerts are tested as rules on a metric of the backup tool, and nothing shows that a restore works
 
-Component: `QuaderDatabaseBaseBackupStale` and `QuaderDatabaseBaseBackupUnwatched` ([_rules.tpl](../../deploy/helm/quader/templates/_rules.tpl),
-[Q-HA-35010](#q-ha-35010--the-age-of-the-newest-base-backup-comes-from-the-backup-tools-metric-read-by-two-alerts-of-the-chart)). Subject: whether a
-point-in-time restore would work.
+Component: `QuaderDatabaseBaseBackupStale`, `QuaderDatabaseRecoveryWindowShort` and `QuaderDatabaseBaseBackupUnwatched`
+([_rules.tpl](../../deploy/helm/quader/templates/_rules.tpl),
+[Q-HA-35010](#q-ha-35010--the-age-of-the-newest-base-backup-comes-from-the-backup-tools-metric-read-by-two-alerts-of-the-chart),
+[Q-HA-51880](#q-ha-51880--a-recovery-window-that-became-shorter-is-read-from-the-backup-tools-oldest-recoverable-point-once-it-has-moved)).
+Subject: whether a point-in-time restore would work.
 
 - The alerts read a metric Quader does not export; its name is the backup tool's. `promtool test rules` feeds given series to the expressions.
   No test runs a Prometheus beside a database that archives: the profile `alerts` has no platform layer, the set `backup-pitr` no Prometheus.
 - Without the Prometheus operator nothing warns of base backups that stopped; `quader admin backup check` says `base_backup unknown`.
 - A tool that reports a base backup the archive no longer holds is believed.
+- The oldest recoverable point is the end of the oldest completed base backup the tool lists. Whether that base backup is free of errors and
+  the WAL after it is whole, no alert says.
 - No part of an installation tries a restore: the drill of R-HA-025 runs nightly on the dev stack.
 
 Live whenever `backup.recovery_window` is declared. What makes it real: a restore that fails although every check and alert is quiet. What
@@ -16078,3 +16092,32 @@ replica's own 64 MiB they are 880,803,840 bytes. At 1280Mi the heap gate's low-w
 
 **Applied in the spec:** R-HA-029, R-HA-036, R-HA-050, the values reference. Tests: `TestChart` (the cases of R-HA-029),
 `TestR_HA_050_SizingProfiles`.
+
+### Q-HA-51880 · A recovery window that became shorter is read from the backup tool's oldest recoverable point, once it has moved
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-RECOVERABLEPOINT-1) — selected from the options below; it stands
+until the owner objects.
+
+Context: R-HA-023 promises a recovery window of at least `backup.recovery_window`. The backup tool keeps it, with a retention of its own.
+The alert on the newest base backup says nothing about how far back one can go. The Barman Cloud plugin of CloudNativePG exports the oldest
+recoverable point in UNIX seconds, 0 before the first base backup (read at v0.15.1).
+
+| Option | For | Against |
+|---|---|---|
+| (a) A warning when the oldest point is younger than the window and moved forward within eight days (chosen) | Found before a restore needs it; a new installation is silent | Also speaks after a recovery into a cluster of the same name |
+| (b) A warning whenever the oldest point is younger than the window | One comparison | Every new installation is reported for its whole first window |
+| (c) As (a), but silent for eight days after every value 0 | Silent after that recovery too | Silent after every base backup was deleted, the case it is for |
+| (d) A sentence in the manual | Nothing to build | Only who reads it knows |
+
+A missing metric is one warning with one rule per value, not one rule for both: who replaced one expression has to learn which one is left.
+
+**Choice:** (a). Each pod's point is compared with that pod's own history, so a cluster of another name begins one of its own, and the zeros
+are left out of the history. The warning ends at the latest eight days after the point last moved.
+
+**Rationale:** a point that stands still lost nothing, and a point that moved and is still older than the window kept the promise. The
+development agent would revisit this if the backup tool exported its retention.
+
+**Applied in the spec:** R-HA-023, R-HA-045, H-564. **Built:** `metrics.prometheusRule.firstRecoverabilityPoint`,
+[_rules.tpl](../../deploy/helm/quader/templates/_rules.tpl), [platform.go](../../internal/backup/platform/platform.go). **Tests:**
+`TestR_HA_023_TheBaseBackupAlertsReadTheBackupToolsMetric`, the cases of `QuaderDatabaseRecoveryWindowShort` in
+[rules_test.yaml](../../deploy/helm/quader/tests/rules_test.yaml).

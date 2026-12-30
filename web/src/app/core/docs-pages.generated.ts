@@ -721,6 +721,7 @@ export interface DocPages {
     | 'encrypt-the-database-files'
     | 'restore-it-all-the-same'
     | 'sign-the-backups'
+    | 'watch-postgresqls-base-backups'
     | 'what-the-restore-knows-of-the-backup';
   'operate/runbook':
     | 'a-signing-key-believed-taken'

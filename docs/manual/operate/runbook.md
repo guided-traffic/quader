@@ -1,6 +1,6 @@
 # Runbook
 
-Start from an alert or a symptom and act; every alert of the chart's PrometheusRule is here once.
+Start from an alert or a symptom and act; every alert of the chart is here once.
 
 ## Start here
 
@@ -22,7 +22,7 @@ Do not restart Quader when a dependency fails: readiness returns by itself; a re
 
 ## Alerts
 
-Severity **C** is critical, **W** a warning. A cause in the platform goes to its team; otherwise give the maintainers the alert,
+**C** is critical, **W** a warning. A cause in the platform goes to its team; otherwise give the maintainers the alert,
 `/readyz?verbose=1` and the replica's log.
 
 ### Replicas, jobs and PostgreSQL
@@ -96,7 +96,7 @@ The first eight need `backup.enabled: true`, those on base backups a declared `c
 | Alert | Sev. | Means | Do |
 |---|---|---|---|
 | `QuaderBackupStale` | C | No backup succeeded within 1.5 expected intervals, or ever | The [Backups tab](backup-and-restore.md#the-backups-tab), the CronJob (suspended, late), its last log |
-| `QuaderBackupFailed` | C | The newest run failed, none succeeded since | Its error and the [exit code](backup-and-restore.md#restore-a-backup) |
+| `QuaderBackupFailed` | C | The newest run failed | Its error and the [exit code](backup-and-restore.md#restore-a-backup) |
 | `QuaderBackupRunningLong` | W | A run lasts over half the interval | Its progress; a stalled run ends itself |
 | `QuaderBackupGlobalHoldLong` | W | A backup holds garbage collection for 30 minutes | The active run |
 | `QuaderBackupSourceDamage` | C | The newest backup found blobs damaged or missing | [Storage](storage.md#availability); `quader admin storage restore-versions` or a new upload, then back up |
@@ -104,8 +104,9 @@ The first eight need `backup.enabled: true`, those on base backups a declared `c
 | `QuaderBackupTargetBehind` | C | The newest backup in the target was past its overdue bound when verified | The runs against `quader backup list`; the target's lifecycle rules, the backup's login ([verify](backup-and-restore.md#check-that-a-backup-restores)) |
 | `QuaderBackupVerifyStale` | W | No recent verification | The CronJob `quader-backup-verify` and its last pod; exit `2` naming H-555: its login may not write the record |
 | `QuaderBackupCheckFailed` | C | A declared platform protection does not hold; `check` names it | `quader admin backup check` ([point in time](backup-and-restore.md#restore-to-a-point-in-time)) |
-| `QuaderDatabaseBaseBackupStale` | C | PostgreSQL's newest base backup is older than the recovery window, or none exists | The backup tool's last runs; take one |
-| `QuaderDatabaseBaseBackupUnwatched` | W | No metric tells its age | [Scrape it](backup-and-restore.md#restore-to-a-point-in-time) |
+| `QuaderDatabaseBaseBackupStale` | C | No base backup is younger than the recovery window | The backup tool's last runs; take one |
+| `QuaderDatabaseRecoveryWindowShort` | W | The oldest recoverable point entered the window | [Retention](protect-backups.md#watch-postgresqls-base-backups) |
+| `QuaderDatabaseBaseBackupUnwatched` | W | `value` names the expression without metric | [Scrape it](protect-backups.md#watch-postgresqls-base-backups) |
 | `QuaderRevocationJournalBacklog` | W | Journal entries wait over 15 minutes | Workers on queue `journal`; the object store; write access to `_journal/` |
 | `QuaderRevocationJournalQuarantined` | C | A change could not be journaled | The shipper's log; repair the change and back up again |
 
@@ -177,7 +178,7 @@ The worker calls a `vuln-scanner-<tool>` pod per image, which pulls the image an
 | `database_loading` | No pod holds the database in use yet | Minutes after a new database; for long, `kubectl logs <pod> -c database` |
 | `scanner_busy` | Every slot is taken | Raise `vulnScanner<Tool>.replicaCount` |
 | `scanner_disk_failed` | A pod could not write its spool | The pod's `spool` volume and node |
-| `scanner_versions_differ` | Two analyser versions answer during a rollout | Nothing; images are analysed again after it |
+| `scanner_versions_differ` | Two analyser versions answer during a rollout | Nothing; images are analysed again |
 
 A certificate refused on a link must list `TLS Web Client Authentication` beside server authentication
 ([TLS](tls-and-certificates.md#the-links-of-the-image-scanning)).
