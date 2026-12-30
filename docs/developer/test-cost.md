@@ -10733,3 +10733,17 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `mavenlocal` | two requests more in the case of the long names: a read and an upload of a checksum file | under 0.1 s | 40 bytes | none measurable |
 
 No client and no end-to-end case. With 25 formats the same.
+
+## 613. What the longest package name adds (SRF-LONGNAME-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/packages/dependents`, `internal/vuln/triage`, `internal/formats/all` | a name at its bound and past it, and the bound's constants compared | under 0.01 s each | strings of 2 KB | none measurable |
+| Unit, `internal/api/v1` | the filters `dependsOn`, `name` and `namespace` at the bound and past it | under 0.01 s | strings of 1 KB | none measurable |
+| Unit, `internal/remotecuration/catalogue` | a lookup and a README call at the bound and past it, a fake upstream in process | under 0.01 s | strings of 1 KB | none measurable |
+| Integration, `postgres` | the widest dependency in the table's keys | 0.2 s, the migrations of a database included | one row of 2.3 KB | `integration` 0.2 s |
+| Integration, `mavenlocal` | a POM that depends on the longest name, its list and the filter | under 0.1 s | 1.3 KB | none measurable |
+
+No client and no end-to-end case. With 25 formats the same.

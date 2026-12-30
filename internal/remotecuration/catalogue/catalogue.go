@@ -502,25 +502,28 @@ func (e *Engine) Versions(ctx context.Context, t Target, name string, rq discove
 // partialRetry is the Retry-After of a call that needs a list whole and found a part of it (Q-CUR-299).
 const partialRetry = 10 * time.Second
 
-// lookupName is the refusal of a lookup's name, empty or longer than 512 bytes.
+// MaxNameBytes bounds the package name of a lookup and of a README call: the longest name a package has (Q-REPO-746).
+const MaxNameBytes = 1024
+
+// lookupName is the refusal of a lookup's name, empty or longer than MaxNameBytes.
 func lookupName(name string) errs.FieldError {
 	if name == "" {
 		return errs.Required("/name", "a package name")
 	}
-	return errs.AtMost("/name", 512, errs.UnitBytes)
+	return errs.AtMost("/name", MaxNameBytes, errs.UnitBytes)
 }
 
-// CheckName reads the name of a lookup: trimmed, not empty and at most 512 bytes; 422 validation_failed on /name otherwise.
+// CheckName reads the name of a lookup: trimmed, not empty and at most MaxNameBytes; 422 validation_failed on /name otherwise.
 func CheckName(name string) (string, error) {
 	name = strings.TrimSpace(name)
-	if name == "" || len(name) > 512 {
-		return "", errs.E(errs.Invalid, errs.CodeValidation, "A lookup names a package of at most 512 bytes.",
+	if name == "" || len(name) > MaxNameBytes {
+		return "", errs.E(errs.Invalid, errs.CodeValidation, "A lookup names a package of at most 1,024 bytes.",
 			errs.WithFields(lookupName(name)))
 	}
 	return name, nil
 }
 
-// Read reads a lookup's text as the repository's format reads it (R-CUR-029, Q-CUR-286): trimmed and at most 512 bytes, then, where the
+// Read reads a lookup's text as the repository's format reads it (R-CUR-029, Q-CUR-286): trimmed and at most MaxNameBytes, then, where the
 // format's catalogue is a discover.LookupReader, the name a copied command or a page's address holds, the name's shapes and the version
 // it names; a text of no shape the format reads is its validation_failed on /name, before any request. A format without the reader keeps the text.
 func (e *Engine) Read(t Target, text string) (discover.Typed, error) {
@@ -723,12 +726,12 @@ const MaxReadmeVersionBytes = 256
 // holds (Q-CUR-280).
 func (e *Engine) Readme(ctx context.Context, t Target, name, version string) (discover.Readme, error) {
 	name, version = strings.TrimSpace(name), strings.TrimSpace(version)
-	if name == "" || len(name) > 512 || len(version) > MaxReadmeVersionBytes {
+	if name == "" || len(name) > MaxNameBytes || len(version) > MaxReadmeVersionBytes {
 		f := lookupName(name)
-		if name != "" && len(name) <= 512 {
+		if name != "" && len(name) <= MaxNameBytes {
 			f = errs.AtMost("/version", MaxReadmeVersionBytes, errs.UnitBytes)
 		}
-		return discover.Readme{}, errs.E(errs.Invalid, errs.CodeValidation, "A README names a package of at most 512 bytes and a version of at most 256.",
+		return discover.Readme{}, errs.E(errs.Invalid, errs.CodeValidation, "A README names a package of at most 1,024 bytes and a version of at most 256.",
 			errs.WithFields(f))
 	}
 	cat, err := e.catalogue(t)

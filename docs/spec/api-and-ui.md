@@ -3223,7 +3223,9 @@ a package; Quader stores every version's dependencies and showed them one way on
 
 **What is kept** ([Q-API-455](#q-api-455--who-depends-on-what-is-one-side-table-written-where-a-versions-facts-are-written)): one row of
 `package_dependencies` (migration 00139) per name a stored version depends on, with the range it asks for as written and the kind its format
-names it by, and per name a Debian version provides. Each format has one extractor (`Dependencies` of `internal/formatdata/<format>`), which
+names it by, and per name a Debian version provides. A name of up to 1,024 bytes is kept, the longest a package has
+([Q-REPO-746](repositories-and-proxy.md#q-repo-746--every-name-a-local-repository-takes-fits-a-claim-whose-pattern-has-up-to-1024-bytes),
+[Q-API-69930](#q-api-69930--a-package-name-has-one-bound-1024-bytes-wherever-it-is-kept-or-asked-for)). Each format has one extractor (`Dependencies` of `internal/formatdata/<format>`), which
 reads the format's own stored row where that row is written, in the same transaction:
 
 | Format | Kinds | A name is matched | Written for a local version | Written for a remote's cached version |
@@ -3304,7 +3306,8 @@ Acceptance criteria:
 
 - Unit (`internal/formatdata/npm`, `nuget`, `deb`, `ansible`: `TestR_API_086_…`, microseconds each): what each format's extractor reads of
   its stored row (a versioned Debian `Provides` as its version alone); `internal/packages/dependents`: a row is kept once within the bounds
-  of the table.
+  of the table, a name of 1,024 bytes included; `internal/api/v1` (`TestR_API_086_TheFiltersTakeTheLongestName`): the filters take it.
+- Integration, the longest name: `TestR_API_086_TheWidestDependencyIsStored` (area `postgres`) and a case of the area `mavenlocal`.
 - Unit, the reading of a range (`TestR_API_086_NpmRangeHoldsAsNpmInstalls`, `…_NuGetRangeHoldsAsRestoreResolves`,
   `…_DebRangeHoldsAsDpkgCompares`, `…_AnsibleRequirementHoldsAsGalaxyResolves`, microseconds each; the Ansible table compared case by
   case with ansible-core 2.21.6, NuGet's pre-release rule with the .NET SDK 10.0.403); kit check 11 runs each format's `Ranges` or holds
@@ -49597,6 +49600,29 @@ until the owner objects. It replaces the member `maintainerScripts` of `…/cont
 
 **Choice:** (a). A Bastion keeps the answer inside the version's contents document, for the file that document is about
 ([bastion.md](bastion.md) R-BAS-106): the interface between the installations stays as it is. **Applied in the spec:** R-API-029.
+
+### Q-API-69930 · A package name has one bound, 1,024 bytes, wherever it is kept or asked for
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-LONGNAME-1) — selected from the options below; it stands until the
+owner objects. Built: `MaxName` of [dependents.go](../../internal/packages/dependents/dependents.go), migration
+[00407](../../internal/meta/postgres/migrations/00407_dependency_name_bytes.sql), `dependsOnFilter`, `namesFilter` and `namespaceFilter` of
+`internal/api/v1`, `MaxNameBytes` of [catalogue.go](../../internal/remotecuration/catalogue/catalogue.go), `maxPackage` of
+[journal_replay.go](../../internal/vuln/triage/journal_replay.go).
+
+Context: a package with a name of up to 1,024 bytes is stored (Q-REPO-746). A dependency on a name above 256 characters was left out of
+**Used by**, the list refused it as a filter, a remote's **Upstream** did not look up a name above 512 bytes, and the replay of a vulnerability's
+block after a restore skipped one.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) 1,024 bytes everywhere, the bound of a claim (chosen)** | What is stored is found; one number, and a unit test compares the constants | A migration of one check |
+| (b) A bound per place, as before | Nothing to build | A stored package is missing where it is used, and nothing says so |
+| (c) The stored names cut to 256 | A smaller key | Two long names of one group become one, and the page names a package that does not exist |
+
+**Choice:** (a). `Reader` rises to 3, so the task `describe` reads every version once more and adds what was left out. The widest row has
+about 2,330 bytes in the primary key, of 2,704 allowed. A Bastion's interface keeps its 512 bytes ([bastion.md](bastion.md) R-BAS-082): an
+answer about a longer name names no package there and is served all the same. The search text `q` keeps its 256 characters: it is a part of a
+name. **Applied in the spec:** R-API-086.
 
 ### Q-API-640 · A search text holds at most 256 characters in every list
 

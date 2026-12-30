@@ -5,10 +5,14 @@ package mavenlocal
 import (
 	"crypto/sha1" //nolint:gosec // G505: the checksum file Maven reads
 	"encoding/hex"
+	"encoding/json"
 	"math/rand/v2"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
+
+	"github.com/guided-traffic/quader/internal/packages/view"
 )
 
 // letters are n letters and digits that do not compress, so an index holds every one of them.
@@ -64,6 +68,7 @@ func longNames(t *testing.T, e *env) {
 	if n := claims(repo, name); n != 1 {
 		t.Errorf("%d claims of the name of 1024 bytes, want 1", n)
 	}
+	usedAndFound(t, e, name, version)
 	long := e.put(e.tokA, strings.Join(group, "/")+"x/"+artifact+"/"+version+"/"+file, []byte("PK"))
 	if status(t, long, http.StatusBadRequest, "invalid_path"); !strings.HasPrefix(string(long.Body), "invalid_path: The package name groupId:artifactId is longer than 1024 bytes.") {
 		t.Errorf("the refusal of a name of 1025 bytes: %q", long.Body)
@@ -89,4 +94,24 @@ func longNames(t *testing.T, e *env) {
 		t.Fatalf("the restore: %d %s", a.Status, a.Body)
 	}
 	status(t, e.send(http.MethodGet, "/api/maven"+at, e.tokC, nil), http.StatusOK, "")
+}
+
+// usedAndFound: a POM that depends on the stored name of 1,024 bytes is in the list of its dependents and in the package list filtered by
+// dependsOn (R-API-086). One upload of 1.3 KB and two reads.
+func usedAndFound(t *testing.T, e *env, name, version string) {
+	t.Helper()
+	group, artifact, _ := strings.Cut(name, ":")
+	pom := `<project><modelVersion>4.0.0</modelVersion><groupId>com.example</groupId><artifactId>uses-long</artifactId><version>1.0</version>` +
+		`<dependencies><dependency><groupId>` + group + `</groupId><artifactId>` + artifact + `</artifactId><version>1</version></dependency></dependencies></project>`
+	status(t, e.put(e.tokA, "com/example/uses-long/1.0/uses-long-1.0.pom", []byte(pom)), http.StatusCreated, "")
+	for what, path := range map[string]string{
+		"its dependents":        "/" + url.PathEscape(view.ID("maven", name)) + "/versions/" + url.PathEscape(version) + "/dependents",
+		"the list by dependsOn": "?format=maven&dependsOn=" + url.QueryEscape(name),
+	} {
+		a := e.st.Do(e.r, http.MethodGet, "/api/v1/packages"+path, e.tokC, nil)
+		var list struct{ Items []struct{ Name string } }
+		if a.Status != http.StatusOK || json.Unmarshal(a.Body, &list) != nil || len(list.Items) != 1 || list.Items[0].Name != "com.example:uses-long" {
+			t.Errorf("%s: %d %.300s, want com.example:uses-long alone", what, a.Status, a.Body)
+		}
+	}
 }

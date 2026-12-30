@@ -28,7 +28,7 @@ type Typed struct {
 // search guard and before any request, so that the guard is asked about the name the upstream is asked for and a text of no shape reaches
 // no upstream. A catalogue without it is handed the trimmed text.
 type LookupReader interface {
-	// ReadLookup reads text, trimmed and at most 512 bytes, at the upstream whose base URL is base: the name the repository stores and
+	// ReadLookup reads text, trimmed and at most 1,024 bytes, at the upstream whose base URL is base: the name the repository stores and
 	// the version the text names. A text of no shape the format reads is the format's shape error (formats.NameShapeError, validation_failed on /name).
 	// Reading a name it answered answers the same name.
 	ReadLookup(base *url.URL, text string) (Typed, error)

@@ -168,9 +168,13 @@ func TestR_VULN_026_AReplayedBlockEntryIsReadStrictly(t *testing.T) {
 			}
 		})
 	}
-	raw, _ := json.Marshal(goodEntry())
-	if _, ok := readBlockEntry(journal.Object{Entry: raw}); !ok {
-		t.Fatal("the complete entry must read")
+	longest := goodEntry()
+	longest["package"] = strings.Repeat("a", 1024) // the longest name a package has
+	for what, m := range map[string]map[string]string{"the complete entry": goodEntry(), "an entry of the longest package name": longest} {
+		raw, _ := json.Marshal(m)
+		if _, ok := readBlockEntry(journal.Object{Entry: raw}); !ok {
+			t.Errorf("%s must read", what)
+		}
 	}
 }
 

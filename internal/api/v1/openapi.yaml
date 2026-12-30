@@ -10644,7 +10644,7 @@ paths:
           description: A namespace of the repository's format (`acme`, `@acme`, `team/app`); a new name of it is what `publish` answers.
           schema:
             type: string
-            maxLength: 256
+            maxLength: 1024
       responses:
         "200":
           description: The holders of the coordinate.
@@ -19222,7 +19222,7 @@ paths:
             otherwise `422 validation_failed`.
           schema:
             type: string
-            maxLength: 256
+            maxLength: 1024
         - name: signed
           in: query
           description: "`true`: only the packages whose latest visible version carries a verified signature (R-SIG-009, R-ANS-057)."
@@ -19242,7 +19242,7 @@ paths:
             `ansible`, `pypi`, `helm`, `oci` and others, which the refusal lists); otherwise `422 validation_failed`. What `GET /api/v1/packages/{packageId}/versions/{version}/dependents` lists past its bound.
           schema:
             type: string
-            maxLength: 256
+            maxLength: 1024
         - name: name
           in: query
           description: |
@@ -19360,7 +19360,7 @@ paths:
           description: The namespace (`acme`, `@acme`, `team/app`).
           schema:
             type: string
-            maxLength: 256
+            maxLength: 1024
         - name: project
           in: query
           description: A project key; only that project's repositories are named.
@@ -34192,7 +34192,7 @@ paths:
           schema:
             type: string
             minLength: 1
-            maxLength: 512
+            maxLength: 1024
         - name: filter
           in: query
           description: A substring of the version or of the name of a tag that points at it (npm's dist-tags), case-insensitive, applied by Quader (Q-CUR-182).
@@ -34320,7 +34320,7 @@ paths:
           schema:
             type: string
             minLength: 1
-            maxLength: 512
+            maxLength: 1024
         - name: version
           in: query
           description: The version, as `about.version` of the lookup names it; without it the format reads its newest.

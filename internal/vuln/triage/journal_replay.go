@@ -74,7 +74,7 @@ func readBlockEntry(o journal.Object) (vuln.BlockEntry, bool) {
 const (
 	maxRepository = 256
 	maxEcosystem  = 64
-	maxPackage    = 512
+	maxPackage    = repository.MaxClaimPatternLength // the longest name a package has (Q-REPO-746)
 	maxVersion    = 256
 	maxAdvisory   = 256
 )

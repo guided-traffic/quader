@@ -8,6 +8,8 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/go/modpath"
 	"github.com/guided-traffic/quader/internal/formats/maven2/layout"
 	vsxnames "github.com/guided-traffic/quader/internal/formats/vsx/names"
+	"github.com/guided-traffic/quader/internal/packages/dependents"
+	"github.com/guided-traffic/quader/internal/remotecuration/catalogue"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -39,6 +41,10 @@ func TestR_REPO_023_NoFormatsNameIsLongerThanAClaim(t *testing.T) {
 		if longest > repository.MaxClaimPatternLength {
 			t.Errorf("%s has up to %d bytes, a claim at most %d", what, longest, repository.MaxClaimPatternLength)
 		}
+	}
+	if dependents.MaxName != repository.MaxClaimPatternLength || catalogue.MaxNameBytes != repository.MaxClaimPatternLength {
+		t.Errorf("a dependency's name has up to %d bytes and a lookup's %d, a claim's %d", dependents.MaxName, catalogue.MaxNameBytes,
+			repository.MaxClaimPatternLength)
 	}
 	for _, f := range formats.List() {
 		e, id := formats.CatalogEntry(f), f.Descriptor().ID

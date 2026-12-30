@@ -21,16 +21,19 @@ import (
 
 // Reader is the version of the extractors: a version whose dependencies an older one read is read again by the task describe.
 // Raise it when an extractor reads more or other names. 2: a Debian version's versioned Provides keeps the version alone ("2.0", not
-// "= 2.0"), which the marks of "Used by" hold a dependent's constraint against (Q-API-490).
-const Reader = 2
+// "= 2.0"), which the marks of "Used by" hold a dependent's constraint against (Q-API-490). 3: a name above 256 characters is kept.
+const Reader = 3
 
 // Which formats name dependencies is the format's declaration (formats.DependencyRanges, R-API-086, Q-API-490), which this domain
 // package does not import: a format that declares it has a [Source] in the task describe's wiring, which a test of internal/app holds.
 
-// The bounds of a row (the table's checks) and of a version: a name or a kind beyond them is no name of a package or a kind of a format,
+// MaxName is the longest name of a package in bytes: a name takes an exact claim, and a claim's pattern has 1,024 (Q-REPO-746). The table's
+// check holds the same.
+const MaxName = 1024
+
+// The other bounds of a row (the table's checks) and of a version: a name or a kind beyond them is no name of a package or a kind of a format,
 // and is not kept; a range is cut at a character boundary.
 const (
-	maxName    = 256
 	maxKind    = 64
 	maxRange   = 256
 	maxPerItem = 2000
@@ -57,7 +60,7 @@ func clean(in []Dependency) []Dependency {
 	for _, d := range in {
 		d.Name, d.Kind = strings.TrimSpace(storedtext.Clean(d.Name)), strings.TrimSpace(storedtext.Clean(d.Kind))
 		d.Range = storedtext.Cut(strings.TrimSpace(d.Range), maxRange)
-		if d.Name == "" || utf8.RuneCountInString(d.Name) > maxName || utf8.RuneCountInString(d.Kind) > maxKind {
+		if d.Name == "" || len(d.Name) > MaxName || utf8.RuneCountInString(d.Kind) > maxKind {
 			continue
 		}
 		k := key{d.Name, d.Kind, d.Range, d.Provides}

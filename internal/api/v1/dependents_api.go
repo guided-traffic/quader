@@ -8,6 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/packages/dependents"
 	"github.com/guided-traffic/quader/internal/packages/view"
 )
 
@@ -79,8 +80,8 @@ func dependsOnFilter(formatNames []string, raw string) (string, error) {
 		return "", refusedParam(errs.InvalidValue("dependsOn", errs.ReasonNeedsOther,
 			"needs exactly one format whose versions name dependencies ("+strings.Join(dependencyFormats(), ", ")+")"))
 	}
-	if len(raw) > 256 {
-		return "", refusedParam(errs.AtMost("dependsOn", 256, errs.UnitCharacters))
+	if len(raw) > dependents.MaxName {
+		return "", refusedParam(errs.AtMost("dependsOn", dependents.MaxName, errs.UnitBytes))
 	}
 	norm, ok := normalizeName(formatNames[0], raw)
 	if !ok {

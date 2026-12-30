@@ -1550,6 +1550,8 @@ with their version, so they are in neither list of the purge's convention test a
 which the read walks for the repositories the caller may read alone (Q-API-458). Both tables are derived and registered `transient`
 ([tables_dependencies.go](../../internal/meta/postgres/tables_dependencies.go)): a backup does not export them, and the task
 `describe` reads the formats' stored rows again after a restore. Expand phase only.
+[00407_dependency_name_bytes](../../internal/meta/postgres/migrations/00407_dependency_name_bytes.sql) bounds a name at 1,024 bytes
+instead of 256 characters and holds the reckoning of the widest key (Q-API-69930).
 
 ## The search of Ansible Galaxy collections (00138)
 

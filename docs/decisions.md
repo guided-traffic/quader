@@ -18147,10 +18147,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-296 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
+297 questions on [spec/api-and-ui.md](spec/api-and-ui.md), [spec/bastion.md](spec/bastion.md), [spec/formats/ansible.md](spec/formats/ansible.md), [spec/operations-and-observability.md](spec/operations-and-observability.md), [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) and [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-API: 296 questions</summary>
+<summary>Q-API: 297 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18449,6 +18449,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-51940](spec/api-and-ui.md#q-api-51940--the-list-by-content-takes-a-text-one-of-its-tags-holds) | The list by content takes a text one of its tags holds | Decided by the development agent on 2026-12-28 (package GAP-70) | (a) `q` on the list by content, asked per image of the tags the caller may read | — |
 | [Q-API-52000](spec/api-and-ui.md#q-api-52000--the-projects-list-filters-by-level-and-leaves-the-built-in-project-out) | The projects list filters by level and leaves the built-in project out | Decided by the development agent on 2026-12-28 (package GAP-66) | (a) `visibility=` as the repositories take it; the built-in project `upstream` matches no level | — |
 | [Q-API-60450](spec/api-and-ui.md#q-api-60450--the-scripts-of-a-package-file-have-an-operation-of-their-own) | The scripts of a package file have an operation of their own | Decided by the development agent on 2026-12-29 (package SRF-INSTALLSCRIPTS-2) | (a). | — |
+| [Q-API-69930](spec/api-and-ui.md#q-api-69930--a-package-name-has-one-bound-1024-bytes-wherever-it-is-kept-or-asked-for) | A package name has one bound, 1,024 bytes, wherever it is kept or asked for | Decided by the development agent on 2026-12-30 (package SRF-LONGNAME-1) | (a). | — |
 | [Q-API-94810](spec/api-and-ui.md#q-api-94810--a-list-of-packages-carries-at-most-500-characters-of-a-description) | A list of packages carries at most 500 characters of a description | Decided by the development agent on 2026-12-30 (SRF-APKVERSIONTEXT-1) | (a). 500 characters are more than the two lines of a row, and **Show more** still opens something. | — |
 
 </details>

@@ -97,6 +97,25 @@ func TestR_CUR_028_TheReadmeCall(t *testing.T) {
 			t.Fatal("ServesReadme of a documented format is false")
 		}
 	})
+	t.Run("R-CUR-028 the lookup and the README take the longest name a package has", func(t *testing.T) {
+		longest := strings.Repeat("n", 1024)
+		if _, err := e.Readme(ctx, tg, longest, "1.0.0"); err != nil {
+			t.Errorf("the README of a name of 1,024 bytes: %v", err)
+		}
+		if _, err := e.Package(ctx, tg, longest, discover.VersionsRequest{}); err != nil {
+			t.Errorf("the lookup of a name of 1,024 bytes: %v", err)
+		}
+		before, _ := l.totals()
+		if _, err := e.Readme(ctx, tg, longest+"n", "1.0.0"); code(err) != errs.CodeValidation {
+			t.Errorf("the README of a name of 1,025 bytes: %v, want validation_failed", err)
+		}
+		if _, err := e.Package(ctx, tg, longest+"n", discover.VersionsRequest{}); code(err) != errs.CodeValidation {
+			t.Errorf("the lookup of a name of 1,025 bytes: %v, want validation_failed", err)
+		}
+		if after, _ := l.totals(); after != before {
+			t.Errorf("the refused names sent %d requests, want none", after-before)
+		}
+	})
 	t.Run("R-CUR-028 the README spends the budget like every request", func(t *testing.T) {
 		st := defaults()
 		st.RequestsPerMinutePerPerson = 1

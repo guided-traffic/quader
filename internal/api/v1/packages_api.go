@@ -24,6 +24,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/packages/dependents"
 	"github.com/guided-traffic/quader/internal/packages/readme"
 	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -337,7 +338,7 @@ func namesFilter(formatNames []string, raw []string) ([]string, error) {
 	}
 	out := make([]string, 0, len(raw))
 	for _, r := range raw {
-		if len(r) > 256 {
+		if len(r) > dependents.MaxName {
 			continue
 		}
 		if norm, ok := normalizeName(formatNames[0], r); ok && !slices.Contains(out, norm) {
@@ -355,8 +356,8 @@ func namespaceFilter(formatNames []string, ns, namePrefix string) (string, error
 	if namePrefix != "" {
 		return "", refusedParam(errs.InvalidValue("namespace", errs.ReasonExactlyOne, "cannot be combined with namePrefix"))
 	}
-	if len(ns) > 256 {
-		return "", refusedParam(errs.AtMost("namespace", 256, errs.UnitCharacters))
+	if len(ns) > dependents.MaxName {
+		return "", refusedParam(errs.AtMost("namespace", dependents.MaxName, errs.UnitBytes))
 	}
 	f, ok := formats.Lookup(formatNames[0])
 	if !ok || f.Descriptor().Namespaces == nil {
