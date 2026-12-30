@@ -17,9 +17,9 @@ import (
 )
 
 // The audit in mode local (R-VULN-017): quader answers the bulk endpoint from its own advisory data, on local, remote and
-// virtual repositories, and sends nothing out. A virtual repository answers itself and consults no member. The names the
-// installation treats as internal are withheld (R-VULN-010), the advisories of the others are read in one query for the
-// whole body and an advisory is listed when it affects at least one requested version of the name (R-VULN-009).
+// virtual repositories, and sends nothing out. A virtual repository answers itself and consults no member. Of the names the
+// installation treats as internal only the versions copied from an upstream are audited (R-VULN-010), the advisories are read in
+// one query for the whole body and an advisory is listed when it affects at least one audited version of the name (R-VULN-009).
 
 // auditEcosystem is the OSV ecosystem of npm.
 const auditEcosystem = "npm"
@@ -108,25 +108,25 @@ func (f *Format) handleAuditLocal(ctx context.Context, rq *formats.Request, w ht
 	if err != nil {
 		return err
 	}
-	ask := make([]string, 0, len(names))
+	copies, err := requestedCopies(ctx, rq, data, body, internal)
+	if err != nil {
+		return err
+	}
+	ask, withheld := make([]string, 0, len(names)), 0
 	for _, n := range names {
-		if !internal[n] {
-			ask = append(ask, n)
+		if internal[n] && len(copies[n]) == 0 {
+			withheld++
+			continue
 		}
+		ask = append(ask, n)
 	}
 	found, err := data.ForNames(ctx, auditEcosystem, ask)
 	if err != nil {
 		return err
 	}
-	out, err := renderLocalAudit(ctx, body, ask, found)
+	out, err := renderLocalAudit(ctx, body, copies, ask, found)
 	if err != nil {
 		return err
-	}
-	withheld := 0
-	for n := range body {
-		if internal[n] {
-			withheld++
-		}
 	}
 	notice := ""
 	if withheld > 0 {
@@ -137,6 +137,40 @@ func (f *Format) handleAuditLocal(ctx context.Context, rq *formats.Request, w ht
 	}
 	auditHeaders(w, headerValue(notice))
 	return writeJSON(w, http.StatusOK, out)
+}
+
+// requestedCopies returns, of each internal name, the requested versions that are an upstream's copy the caller is served, as sent; no
+// key for a name without one. Stored and requested versions are compared in their canonical form.
+func requestedCopies(ctx context.Context, rq *formats.Request, data formats.VulnerabilityData, body map[string][]string, internal map[string]bool) (map[string][]string, error) {
+	var claimed []string
+	for n, is := range internal {
+		if is {
+			claimed = append(claimed, n)
+		}
+	}
+	if len(claimed) == 0 {
+		return nil, nil
+	}
+	sort.Strings(claimed)
+	marked, err := data.UpstreamVersions(ctx, rq, ID, claimed)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]string{}
+	for n, vs := range marked {
+		is := make(map[string]bool, len(vs))
+		for _, v := range vs {
+			if c, ok := semver.Clean(v); ok {
+				is[c] = true
+			}
+		}
+		for _, v := range body[n] {
+			if c, ok := semver.Clean(v); ok && is[c] {
+				out[n] = append(out[n], v)
+			}
+		}
+	}
+	return out, nil
 }
 
 // checkLocalBounds refuses a body whose versions the local audit would have to evaluate in a number that no lockfile has.
@@ -268,8 +302,9 @@ func versionLess(a, b requestedVersion) bool {
 }
 
 // renderLocalAudit builds the answer: for each asked name the advisories that affect a requested version, with the ids of
-// one answer assigned together (Q-VULN-17). A name without an advisory is absent.
-func renderLocalAudit(ctx context.Context, body map[string][]string, ask []string, found map[string][]advisory.Advisory) (map[string][]localAdvisory, error) {
+// one answer assigned together (Q-VULN-17). A name without an advisory is absent. Of a name in copies only those versions are
+// matched, and vulnerable_versions names the affected ones alone: a range would reach the repository's own versions (R-VULN-010).
+func renderLocalAudit(ctx context.Context, body, copies map[string][]string, ask []string, found map[string][]advisory.Advisory) (map[string][]localAdvisory, error) {
 	type hit struct {
 		g        advisoryGroup
 		text     string
@@ -281,7 +316,11 @@ func renderLocalAudit(ctx context.Context, body map[string][]string, ask []strin
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		versions := requestedVersions(body[n])
+		requested, copied := copies[n]
+		if !copied {
+			requested = body[n]
+		}
+		versions := requestedVersions(requested)
 		for _, g := range groupAdvisories(found[n]) {
 			// The ranges of an entry are normalized and sorted once, not once per requested version.
 			prepared := make([]*match.Entry, len(g.entries))
@@ -305,7 +344,11 @@ func renderLocalAudit(ctx context.Context, body map[string][]string, ask []strin
 			if len(affected) == 0 {
 				continue
 			}
-			hits[n] = append(hits[n], hit{g: g, text: vulnerableVersions(g.entries, affected), affected: affected})
+			entries := g.entries
+			if copied {
+				entries = nil // no range: vulnerableVersions then names the affected versions one by one
+			}
+			hits[n] = append(hits[n], hit{g: g, text: vulnerableVersions(entries, affected), affected: affected})
 			canonicals = append(canonicals, g.head.CanonicalID)
 		}
 	}

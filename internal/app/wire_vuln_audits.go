@@ -21,7 +21,7 @@ func (a *App) wireAudits(in infra, repo repositoryArea, vir virtualArea, out *vu
 	}
 	// The internal-names rule is the evaluation's (R-VULN-010), scoped to the claim holders the audited repository reaches.
 	rule := evaluate.ClaimRule{Claims: vir.routing, Repos: repo.reader}
-	out.names = rule
+	out.names = evaluate.AuditRule{ClaimRule: rule, Router: vir.routing, Copies: store.NewAPI(in.db)}
 	cfg := a.cfg.Vulnerabilities
 	if !cfg.Enabled {
 		return nil

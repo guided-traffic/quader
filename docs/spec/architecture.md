@@ -1654,8 +1654,12 @@ package formats
 // Version 37 is the block of an image on /files/ (ADR-930, vulnerability-scanning.md Q-VULN-16590): ImageScanned gains ImageManifest.
 // Version 38 is every level a miss leaves unread (ADR-931, remote-curation.md Q-CUR-9860): discover.PackageInfo.UnreadIndexes replaces
 // NextIndex and names every level of the remote whose index Quader has not read, so that a lookup passes over one whose read failed.
+// Version 39 is the copy that asks the upstream which files a version has (ADR-933, storage.md Q-STOR-36070): CopyFetcher.CopyFetches
+// takes the data ports and the repository and answers a CopyFetch for each file, which may be optional or a listing to read first.
+// Version 40 is the index sets of a name server (ADR-945, repositories-and-proxy.md Q-REPO-8170): NameIndexer.NameIndexes takes the
+// question and the host and answers every set the remote has not stored, several for one publish.
 // A format declares the literal it was written against.
-const ContractVersion = 38
+const ContractVersion = 40
 
 // The types of other packages under the names a format spells them: one type each, no mirrors
 // (Q-ARCH-188, Q-ARCH-189). A format imports this package and nothing else of the core.
@@ -3318,6 +3322,9 @@ type VulnerabilityData interface {
 	// a local repository the audit reaches, the repository itself or a local member of a virtual one. The audit withholds them.
 	// It answers while the scanning is off too, for a format that passes an upstream's advisories through (R-NUGET-023).
 	InternalNames(ctx context.Context, format ID, repo qname.Repo, names []string) (map[string]bool, error)
+	// UpstreamVersions returns, of names internal for an audit through the request's repository, the versions marked as an upstream's
+	// that the caller is served through it (R-VULN-010, ADR-952). A name without one has no key. One statement, none for no names.
+	UpstreamVersions(ctx context.Context, rq *Request, format ID, names []string) (map[string][]string, error)
 	// CountAudit counts one audit in quader_vuln_audit_requests_total (R-VULN-024), so that a format imports no metric package.
 	CountAudit(format ID, mode, outcome string)
 	// Enabled reports whether the installation's vulnerabilities.enabled is true, which an audit mode local needs (R-VULN-017).

@@ -225,6 +225,66 @@ func (q *Queries) VulnClaimedMatches(ctx context.Context, arg VulnClaimedMatches
 	return items, nil
 }
 
+const vulnCopiedVersions = `-- name: VulnCopiedVersions :many
+WITH h AS (
+    SELECT unnest($1::bigint[]) AS repo_id, unnest($2::text[]) AS name
+), copied AS (
+    SELECT DISTINCT p.name, pv.version
+      FROM h
+      JOIN packages p ON p.repo_id = h.repo_id AND p.name = h.name
+      JOIN package_versions pv ON pv.package_id = p.id
+     WHERE pv.trashed_at IS NULL AND pv.upstream
+)
+SELECT p.repo_id, p.name, pv.version, pv.upstream
+  FROM copied c
+  JOIN h ON h.name = c.name
+  JOIN packages p ON p.repo_id = h.repo_id AND p.name = h.name
+  JOIN package_versions pv ON pv.package_id = p.id AND pv.version = c.version
+ WHERE pv.trashed_at IS NULL
+ ORDER BY p.name, pv.version, p.repo_id
+`
+
+type VulnCopiedVersionsParams struct {
+	RepoIds []int64
+	Names   []string
+}
+
+type VulnCopiedVersionsRow struct {
+	RepoID   int64
+	Name     string
+	Version  string
+	Upstream bool
+}
+
+// The live versions a copy brought out of a remote (package_versions.upstream, R-REPO-023) of the given holders, and beside each what the
+// other holders of its name hold under that version, theirs or a copy too: a client audit names the copies of a claimed name that its
+// repository serves, and one holder's own version may stand before another's copy (R-VULN-010). repo_ids and names are parallel arrays, one
+// holder per entry; one statement however many.
+func (q *Queries) VulnCopiedVersions(ctx context.Context, arg VulnCopiedVersionsParams) ([]VulnCopiedVersionsRow, error) {
+	rows, err := q.db.Query(ctx, vulnCopiedVersions, arg.RepoIds, arg.Names)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []VulnCopiedVersionsRow{}
+	for rows.Next() {
+		var i VulnCopiedVersionsRow
+		if err := rows.Scan(
+			&i.RepoID,
+			&i.Name,
+			&i.Version,
+			&i.Upstream,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const vulnDismissalsEndedLock = `-- name: VulnDismissalsEndedLock :many
 SELECT f.id::text AS id, f.repo_id, (rp.key || '/' || r.key)::text AS repo_key, r.format, f.ecosystem, f.package_name, f.version, f.advisory_id, f.kind, f.severity,
        f.status, COALESCE(f.dismissal_reason, '')::text AS dismissal_reason, COALESCE(f.comment, '')::text AS comment,

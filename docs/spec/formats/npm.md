@@ -2410,7 +2410,9 @@ names, each with a list of versions:
   repositories (a virtual repository in `forward` forwards through its first forwarding member, as
   above). With `npm.audit.mode: local` ("mode `local`" in the text of this page) Quader answers the bulk endpoint from its own advisory data on local,
   remote and virtual repositories and sends nothing out; a virtual repository answers itself and
-  consults no member. The body bounds and the request handling above apply in every mode;
+  consults no member. Of a claimed name it names the versions copied from an upstream one by one, and a claimed name is counted as
+  withheld when none of its requested versions is an upstream's copy
+  ([Q-VULN-41130](../vulnerability-scanning.md#q-vuln-41130--an-audit-names-the-upstreams-copies-under-a-claimed-name)). The body bounds and the request handling above apply in every mode;
   `providerURL` and `timeout` apply to `forward` only. A document that sets no `mode` is `local` while the
   installation's `vulnerabilities.enabled` is `true` and its OSV source is not `off` (R-VULN-025);
   otherwise it is the default above: `forward` on remote and virtual repositories, `disabled` on

@@ -5642,7 +5642,9 @@ Priority: **P1** · Covers: quader-only
   and each `MayRead` row of the read scope that `formathost/virtual.go` hands out (a format asks the wiki through `Host.WikiReadable`,
   [Q-BAS-265](#q-bas-265--the-read-scope-a-format-meets-has-mayread-rows-only)). A name asked of a read set
   ([architecture.md](architecture.md#q-arch-80570--a-callers-read-of-a-repository-is-a-value-a-rendition-key-can-carry) Q-ARCH-80570) is such
-  a row; its fingerprint stands for every name and is a decision that names no package.
+  a row; its fingerprint stands for every name and is a decision that names no package. So is the question for the upstream's copies of
+  internal names (`UpstreamVersions`, [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-010), unless the response is already
+  that of the one package asked (`NoteNamed`).
 - **The response's package is P** exactly when at least one decision named P, every decision named P, and none named no package. The record
   is read at the status line, as `absent` and `counted` are. A decision of a Docker Hub member of the addressed virtual repository names
   either spelling of the image (`NotePackageEither`): it agrees with a P that is one of the two, and alone it names no package.

@@ -1159,6 +1159,7 @@ formats.VulnerabilityData: method Page(context.Context, string, func(context.Con
 formats.VulnerabilityData: method PageKey(context.Context, string, ID, qname.Repo) (string, error)
 formats.VulnerabilityData: method RefuseImage(context.Context, *Request, RepoRef, string, [32]byte) error
 formats.VulnerabilityData: method State(string) advisory.DataState
+formats.VulnerabilityData: method UpstreamVersions(context.Context, *Request, ID, []string) (map[string][]string, error)
 formats.XetTokens: method Issue(*Request, string, bool) (string, time.Time, error)
 formats.Yank: field Reason string
 formats.YankChange: field Package string

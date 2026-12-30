@@ -666,6 +666,33 @@ func (a *API) UpstreamHolders(ctx context.Context, holders []Candidate) ([]Candi
 	return out, err
 }
 
+// CopiedVersion is a live version of a package that some repository of a question holds as an upstream's; Upstream says whether RepoID
+// does, or holds a version of its own under the same name and version.
+type CopiedVersion struct {
+	RepoID        int64
+	Name, Version string
+	Upstream      bool
+}
+
+// CopiedVersions returns the versions a copy brought out of a remote (R-REPO-023) of the holders, each a repository and a package name
+// whose Version is not read, with what every other holder of the name holds under that version: one statement however many, none for none.
+func (a *API) CopiedVersions(ctx context.Context, holders []Candidate) ([]CopiedVersion, error) {
+	if len(holders) == 0 {
+		return nil, nil
+	}
+	repos, names, _ := holderArrays(holders)
+	var rows []q.VulnCopiedVersionsRow
+	err := a.db.Read(ctx, func(db q.DBTX) (err error) {
+		rows, err = q.New(db).VulnCopiedVersions(ctx, q.VulnCopiedVersionsParams{RepoIds: repos, Names: names})
+		return err
+	})
+	out := make([]CopiedVersion, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, CopiedVersion{RepoID: r.RepoID, Name: r.Name, Version: r.Version, Upstream: r.Upstream})
+	}
+	return out, err
+}
+
 // GradeCounts returns the open findings of the versions of one format in scope, per repository, version and severity, in one
 // statement however many versions (R-VULN-039). An image's versions are its tags: [API.ImageGradeCounts] counts them.
 func (a *API) GradeCounts(ctx context.Context, sc Scope, format string, pairs []NameVersion, f Filter) ([]GradeCount, error) {

@@ -9816,3 +9816,16 @@ An enqueue that merges its arguments into a waiting job runs one statement less.
 
 The product runs one read by primary key more for each enqueue that shares a waiting job. No client and no end-to-end case. With 25 formats
 the same.
+
+## 534. What naming the upstream's copies in the audits of npm and pub adds (SRF-AUDITCOPIED-1, 2026-12-29)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/vuln/evaluate`, `internal/formathost` | `TestR_VULN_010_TheCopiesOfAnAuditAreThoseOfTheHoldersThatServeTheName`, `TestR_VULN_010_TheUpstreamsVersionsAreThoseTheCallerIsServed`, `TestR_BAS_081_AnAnswerThatNamesCopiesBelongsToAPackageOnlyWhereItIsAboutIt` | under 0.01 s each | none | none measurable |
+| Unit, `internal/formats/npm`, `internal/formats/pub` | one test each: a claimed name with a copy and a version of its own, and without a copy | under 0.01 s each | none | none measurable |
+| Integration, `vulnfindings` | `TestR_VULN_010_AnAuditNamesTheCopiesTheCallerIsServed`: five requests on one replica | 2.4 s, most of it the stack and the replica's start | one advisory, five version rows, no file | `integration` about 2.5 s |
+
+No client and no end-to-end case. A further format that audits by version adds one unit test; the port, the read and the statement are shown
+once. With 25 formats nothing measurable.

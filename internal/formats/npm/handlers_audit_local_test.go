@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/npm/npmtest"
+	"github.com/guided-traffic/quader/internal/formats/npm/semver"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/vuln/advisory"
 )
@@ -26,6 +27,9 @@ type scanning struct {
 	byDef    bool
 	advs     map[string][]advisory.Advisory
 	internal map[string]bool
+	// copies are the versions of internal names that are an upstream's; copiesAsked are the names they were asked for.
+	copies      map[string][]string
+	copiesAsked [][]string
 	// through records the repositories the internal names were asked for.
 	through []qname.Repo
 	asked   [][]string
@@ -68,6 +72,17 @@ func (s *scanning) InternalNames(_ context.Context, _ formats.ID, repo qname.Rep
 	for _, n := range names {
 		if s.internal[n] {
 			out[n] = true
+		}
+	}
+	return out, nil
+}
+
+func (s *scanning) UpstreamVersions(_ context.Context, _ *formats.Request, _ formats.ID, names []string) (map[string][]string, error) {
+	s.copiesAsked = append(s.copiesAsked, slices.Clone(names))
+	out := map[string][]string{}
+	for _, n := range names {
+		if vs := s.copies[n]; len(vs) > 0 {
+			out[n] = vs
 		}
 	}
 	return out, nil
@@ -306,6 +321,49 @@ func TestR_VULN_017_InternalNamesAreWithheld(t *testing.T) {
 	r = audit(t, h, auditBulkPath, `{"@acme/ui":["1.0.0"]}`)
 	if n := r.Header().Get("npm-notice"); !strings.HasSuffix(n, "; advisory data is 2 days old") || strings.ContainsAny(n, "\r\n") {
 		t.Errorf("stale notice %q", n)
+	}
+}
+
+// TestR_VULN_017_AClaimedNameAnswersForTheUpstreamsCopies: of a name the claims make internal the versions copied from an upstream are
+// audited and the repository's own are not: the answer names exactly the affected copies, read as a range too, and the name counts as
+// withheld only where none of its requested versions is a copy.
+func TestR_VULN_017_AClaimedNameAnswersForTheUpstreamsCopies(t *testing.T) {
+	const ui = "@acme/ui"
+	every := vulnAdvisory("GHSA-aaaa-aaaa-0009", ui, advisory.SeverityHigh, advisory.Affected{EveryVersion: true})
+	early := vulnAdvisory("GHSA-aaaa-aaaa-0010", ui, advisory.SeverityHigh, advisory.Affected{Ranges: []advisory.Range{rng(intro("0"), fixed("1.1.0"))}})
+	for _, c := range []struct {
+		name, body string
+		want       []string // vulnerable_versions of each advisory listed
+		notice     string
+	}{
+		{"copies and an own version", `{"@acme/ui":["v1.0.0","1.2.0","2.0.0"],"plain":["1.0.0"]}`, []string{"=1.0.0 || =1.2.0", "=1.0.0"}, ""},
+		{"a copy one of the advisories affects", `{"@acme/ui":["1.2.0","2.0.0"]}`, []string{"=1.2.0"}, ""},
+		{
+			"own versions alone", `{"@acme/ui":["2.0.0"],"plain":["1.0.0"]}`, nil,
+			"Quader audited 1 of 2 packages from its own advisory data; 1 internal names were not matched against public advisories",
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			data := newScanning(every, early)
+			data.internal[ui], data.copies = true, map[string][]string{ui: {"1.0.0", "1.2.0", "3.0.0"}}
+			r := audit(t, localHost(t, formats.Local, `{}`, data), auditBulkPath, c.body)
+			var got []string
+			for _, a := range decodeAnswer(t, r)[ui] {
+				got = append(got, a.VulnerableVersions)
+				rg, err := semver.ParseRange(a.VulnerableVersions, semver.Options{})
+				if err != nil || rg.SatisfiesString("2.0.0") {
+					t.Errorf("%q reaches the repository's own 2.0.0 (%v)", a.VulnerableVersions, err)
+				}
+			}
+			if !slices.Equal(got, c.want) || r.Header().Get("npm-notice") != c.notice {
+				t.Errorf("the answer names %q with the notice %q; want %q and %q", got, r.Header().Get("npm-notice"), c.want, c.notice)
+			}
+		})
+	}
+	data := newScanning(every)
+	audit(t, localHost(t, formats.Local, `{}`, data), auditBulkPath, `{"plain":["1.0.0"]}`)
+	if len(data.copiesAsked) != 0 {
+		t.Errorf("a body without a claimed name asked for copies: %v", data.copiesAsked)
 	}
 }
 

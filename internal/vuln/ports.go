@@ -77,9 +77,10 @@ type Advisories interface {
 	LastWithdrawn(ctx context.Context, ecosystem string, names []string) (map[string]time.Time, error)
 }
 
-// InternalNames is the rule of the internal names of a client audit (R-VULN-010); evaluate.ClaimRule implements it. It reads the
-// replica's claim index and snapshot, so a call costs no query, and it needs no advisory data: it is wired while the scanning is
-// off too, where a NuGet repository passes its upstream's vulnerability pages through (R-NUGET-023).
+// InternalNames is the rule of the internal names of a client audit (R-VULN-010); evaluate.AuditRule implements it. The names and the
+// reach come from the replica's claim index and snapshot without a query, the copies of an upstream's versions from one statement. It needs
+// no advisory data: it is wired while the scanning is off too, where a NuGet repository passes its upstream's vulnerability pages through
+// (R-NUGET-023).
 type InternalNames interface {
 	// InternalNames reports which of the names are internal for a client audit through the repository (R-VULN-010): covered
 	// by a namespace claim of a local repository the audit reaches (the repository itself when local, a local member of a
@@ -88,4 +89,16 @@ type InternalNames interface {
 	// ReachKey is the text of the holders an audit through the repository honours: two repositories with the same key
 	// withhold the same names, so it keys a cached audit answer (the NuGet page, R-VULN-018).
 	ReachKey(ctx context.Context, format string, repo qname.Repo) (string, error)
+	// HeldCopies returns, of names internal for an audit through the repository, the versions that a local repository serving the name
+	// through it holds as an upstream's (R-REPO-023), and beside each what the other serving ones hold under that version. The entries of
+	// one name and version follow each other in the order the audited repository serves them: the first one its caller reads is what the
+	// caller is served. One statement, none for no names.
+	HeldCopies(ctx context.Context, format string, repo qname.Repo, names []string) ([]HeldCopy, error)
+}
+
+// HeldCopy is a version of a package as one local repository holds it: Upstream is false for a version of the repository's own.
+type HeldCopy struct {
+	Repo          qname.Repo
+	Name, Version string
+	Upstream      bool
 }

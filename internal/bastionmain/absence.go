@@ -204,6 +204,15 @@ func NotePackageEither(ctx context.Context, canonical, other string) {
 	}
 }
 
+// NoteNamed records that the answer says something of the packages by name, on top of what the decisions of these names note: unless
+// every decision so far named the one package asked, the answer is about others too, so it belongs to none (R-BAS-081). A no-op like
+// NotePackage.
+func NoteNamed(ctx context.Context, names []string) {
+	if a := absenceFrom(ctx); a != nil && (len(names) != 1 || a.Package() != names[0]) {
+		a.notePackage("")
+	}
+}
+
 // NotesPackages reports whether the request records the packages of its decisions: a recognized Bastion request. A caller
 // that would compute a package only to note it asks first, so an ordinary request pays nothing for it.
 func NotesPackages(ctx context.Context) bool { return absenceFrom(ctx) != nil }

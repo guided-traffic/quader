@@ -23,10 +23,11 @@ import (
 //	GET api/packages/<name>/advisories      ─▶ the same listing ─▶ advisoriesOf ─▶ {"advisories": [...], "advisoriesUpdated": …}, else 404
 //
 // advisoriesOf answers nothing while the installation does not answer from its own data (LocalByDefault: vulnerabilities.enabled and the
-// OSV source not off) or the ecosystem's data is not complete, and for a name internal for the repository (R-VULN-010: a claim of a local
-// the repository reaches), whose public advisories are withheld. Otherwise the advisories are the name's records that are not withdrawn,
-// one per canonical identifier, and advisoriesUpdated is the newest modified of them or, when it is later, the time the last record of the
-// name was withdrawn (Q-PUB-9490), the same in the listing and in the answer, so that a client's cached answer follows a withdrawal too.
+// OSV source not off) or the ecosystem's data is not complete. The advisories are the name's records that are not withdrawn, one per
+// canonical identifier; of a name internal for the repository (R-VULN-010: a claim of a local the repository reaches) those alone that
+// affect a version copied from an upstream, each naming these versions only (ofCopies). advisoriesUpdated is the newest modified of them
+// or, when it is later, the time the last record of the name was withdrawn (Q-PUB-9490), the same in the listing and in the answer, so
+// that a client's cached answer follows a withdrawal too.
 
 // The modes and outcomes of quader_vuln_audit_requests_total (R-VULN-024) for an answer of the route.
 const (
@@ -52,14 +53,25 @@ func advisoriesOf(ctx context.Context, rq *formats.Request, name string) ([]advi
 		return nil, nil, nil
 	}
 	internal, err := d.InternalNames(ctx, ID, rq.Repo.Name, []string{name})
-	if err != nil || internal[name] {
+	if err != nil {
 		return nil, nil, err
+	}
+	var copies []string
+	if internal[name] {
+		marked, err := d.UpstreamVersions(ctx, rq, ID, []string{name})
+		if err != nil || len(marked[name]) == 0 {
+			return nil, nil, err
+		}
+		copies = marked[name]
 	}
 	found, err := d.ForNames(ctx, advisoryEcosystem, []string{name})
 	if err != nil {
 		return nil, nil, err
 	}
 	list := found[name]
+	if internal[name] {
+		list = ofCopies(name, list, copies)
+	}
 	if len(list) == 0 {
 		return nil, nil, nil
 	}
@@ -74,6 +86,31 @@ func advisoriesOf(ctx context.Context, rq *formats.Request, name string) ([]advi
 		}
 	}
 	return list, &updated, nil
+}
+
+// ofCopies returns the advisories of an internal name that affect one of its versions copied from an upstream, each with these versions
+// alone and no range: a range would reach the repository's own versions, whose advisories are withheld (R-VULN-010).
+func ofCopies(name string, list []advisory.Advisory, copies []string) []advisory.Advisory {
+	var out []advisory.Advisory
+	for _, a := range list {
+		var hit []string
+		for _, e := range a.Affected {
+			if e.Name != name {
+				continue
+			}
+			m := match.Prepare((*Format)(nil), e)
+			for _, v := range copies {
+				if !slices.Contains(hit, v) && m.Affects(v).Affected {
+					hit = append(hit, v)
+				}
+			}
+		}
+		if len(hit) > 0 {
+			a.Affected = []advisory.Affected{{Name: name, Versions: hit}}
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 // handleAdvisories is GET and HEAD of api/packages/<name>/advisories on every class (R-PUB-020): the advisories of the listing the caller

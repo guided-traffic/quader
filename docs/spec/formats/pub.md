@@ -843,7 +843,11 @@ advisories are answered ([formats/composer.md](composer.md) Q-COMPOSER-25):
   ([vulnerability.go](../../../internal/formats/vulnerability.go) `VulnerabilityData` [V]), a listing whose name has at least one
   advisory carries `advisoriesUpdated`: the newest `modified` of those advisories, or the time a record that names the package was last
   withdrawn where that is later ([Q-PUB-9490](#q-pub-9490--a-withdrawal-moves-the-time-of-the-advisories-that-are-left)). A name internal for the repository (R-VULN-010: a
-  claim of a local the repository reaches) has none: its public advisories are withheld. A local claims every name published to it
+  claim of a local the repository reaches) has none, its public advisories are withheld, unless the caller reads a version of it copied
+  from an upstream that an advisory affects: then the listing carries the time and the answer holds those advisories, with these versions
+  alone and no range ([Q-VULN-41130](../vulnerability-scanning.md#q-vuln-41130--an-audit-names-the-upstreams-copies-under-a-claimed-name)).
+  The time is that of the advisories the answer holds: a copy made or removed later changes the answer, and `advisoriesUpdated` only where
+  the newest of those advisories is then another ([H-5241](#h-5241--advisoriesupdated-does-not-move-when-a-copy-under-a-claimed-name-is-made-or-removed)). A local claims every name published to it
   (R-REPO-023), so its own packages get advisories only where it sets `matchPublicAdvisories: always` and so declares them public packages,
   vendored copies for example (R-VULN-010); through a remote every name has its public advisories. Otherwise the listing carries no
   `advisoriesUpdated` and the client asks nothing [V-doc].
@@ -861,7 +865,8 @@ advisories are answered ([formats/composer.md](composer.md) Q-COMPOSER-25):
 Acceptance criteria:
 
 - Unit (`pub`): the rendering of a record with ranges only, with versions only, a withdrawn record left out, the display URL; the time of a
-  withdrawal beside another advisory, and none where the withdrawn record was the only one.
+  withdrawal beside another advisory, and none where the withdrawn record was the only one; of a claimed name with an upstream's copy, one
+  time in the listing and the answer and that version alone, and `404` without a copy.
 - Integration (`publocal`, the scanning's test source with two `Pub` records): `advisoriesUpdated` on the listing of an affected name in a
   local with `matchPublicAdvisories: always`, the answer's versions joined; a second record of the name, withdrawn, that dates the answer; a name the private local claims by its publish without; the
   data off (a replica whose OSV source is off): no `advisoriesUpdated` and `404`.
@@ -2366,3 +2371,10 @@ of a name, with no local holding or claiming it. Live since PUB-9. The member th
 names the earlier member's until it expires (two minutes for pub.dev): the client refuses that download with "wrong content-hash", and a
 lockfile written before names the other archive. What makes it real: a mirror that rebuilds packages beside pub.dev. A claim or a pin of
 the name to one member closes it.
+
+### H-5241 · `advisoriesUpdated` does not move when a copy under a claimed name is made or removed
+
+Component: R-PUB-020 with Q-VULN-41130. Subject: versions copied out of a remote into a local repository whose claims cover the name.
+Live. The answer names the copies as they are at the request; the time in the listing is the newest `modified` of the advisories the
+answer holds, or a later withdrawal, so a new copy that one of these advisories affects leaves it as it was. What makes it real: a
+client that asks for the advisories again only when that time moves.

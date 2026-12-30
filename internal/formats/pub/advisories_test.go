@@ -22,6 +22,7 @@ type fakeData struct {
 	byDefault, complete bool
 	records             map[string][]advisory.Advisory
 	internal            map[string]bool
+	copies              map[string][]string // of an internal name, the versions that are an upstream's
 	counted             []string
 }
 
@@ -40,6 +41,16 @@ func (d *fakeData) InternalNames(_ context.Context, _ formats.ID, _ qname.Repo, 
 	out := map[string]bool{}
 	for _, n := range names {
 		out[n] = d.internal[n]
+	}
+	return out, nil
+}
+
+func (d *fakeData) UpstreamVersions(_ context.Context, _ *formats.Request, _ formats.ID, names []string) (map[string][]string, error) {
+	out := map[string][]string{}
+	for _, n := range names {
+		if vs := d.copies[n]; len(vs) > 0 {
+			out[n] = vs
+		}
 	}
 	return out, nil
 }
@@ -297,6 +308,47 @@ func TestR_PUB_020_NoAdvisoriesWithoutTheDataOrForAnInternalName(t *testing.T) {
 			}
 			if len(d.counted) != 1 || (d.counted[0] != "local/refused" && d.counted[0] != "disabled/refused") {
 				t.Errorf("counted %v", d.counted)
+			}
+		})
+	}
+}
+
+// TestR_PUB_020_AClaimedNameAnswersForTheUpstreamsCopies: of a name a claim makes internal the listing dates and the answer holds the
+// advisories that affect a version copied from an upstream, with these versions alone and no range; an advisory that affects none of them
+// counts nowhere, and without one the listing names no time and the route answers 404. Two archives of about 400 bytes per case,
+// milliseconds.
+func TestR_PUB_020_AClaimedNameAnswersForTheUpstreamsCopies(t *testing.T) {
+	both := record("GHSA-pub0-pub0-0001", "acme_core", at(10), advisory.Affected{Ranges: before("9.0.0"), Versions: []string{"2.0.0"}})
+	own := record("GHSA-pub0-pub0-0002", "acme_core", at(12), advisory.Affected{Versions: []string{"2.0.0"}})
+	for name, c := range map[string]struct {
+		records []advisory.Advisory
+		copies  []string
+		want    string // the time of the listing and of the answer, "" for none
+	}{
+		"an advisory of both versions":     {[]advisory.Advisory{both, own}, []string{"1.0.0"}, timeText(at(10))},
+		"an advisory of the own one alone": {[]advisory.Advisory{own}, []string{"1.0.0"}, ""},
+		"no version is an upstream's":      {[]advisory.Advisory{both, own}, nil, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := advisoriesHost(t, &fakeData{
+				byDefault: true, complete: true, records: map[string][]advisory.Advisory{"acme_core": c.records},
+				internal: map[string]bool{"acme_core": true}, copies: map[string][]string{"acme_core": c.copies},
+			}, "1.0.0", "2.0.0")
+			a, code := advisoriesOfCore(t, h)
+			if got := listingUpdated(t, h); got != c.want || a.AdvisoriesUpdated != c.want {
+				t.Errorf("the listing names %q and the answer %q, want %q", got, a.AdvisoriesUpdated, c.want)
+			}
+			if c.want == "" {
+				if code != http.StatusNotFound {
+					t.Errorf("the advisories answer %d, want 404", code)
+				}
+				return
+			}
+			if len(a.Advisories) != 1 || a.Advisories[0].ID != both.ID || len(a.Advisories[0].Affected) != 1 {
+				t.Fatalf("advisories %+v; want the one that affects the copy", a.Advisories)
+			}
+			if e := a.Advisories[0].Affected[0]; !slices.Equal(e.Versions, []string{"1.0.0"}) || len(e.Ranges) != 0 {
+				t.Errorf("it names %v with %d ranges; want 1.0.0 alone", e.Versions, len(e.Ranges))
 			}
 		})
 	}

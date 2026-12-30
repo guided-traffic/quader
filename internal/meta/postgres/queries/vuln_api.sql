@@ -558,6 +558,28 @@ SELECT p.repo_id, p.name, pv.version
   JOIN package_versions pv ON pv.package_id = p.id AND pv.version = h.version
  WHERE pv.trashed_at IS NULL AND pv.upstream;
 
+-- name: VulnCopiedVersions :many
+-- The live versions a copy brought out of a remote (package_versions.upstream, R-REPO-023) of the given holders, and beside each what the
+-- other holders of its name hold under that version, theirs or a copy too: a client audit names the copies of a claimed name that its
+-- repository serves, and one holder's own version may stand before another's copy (R-VULN-010). repo_ids and names are parallel arrays, one
+-- holder per entry; one statement however many.
+WITH h AS (
+    SELECT unnest(sqlc.arg(repo_ids)::bigint[]) AS repo_id, unnest(sqlc.arg(names)::text[]) AS name
+), copied AS (
+    SELECT DISTINCT p.name, pv.version
+      FROM h
+      JOIN packages p ON p.repo_id = h.repo_id AND p.name = h.name
+      JOIN package_versions pv ON pv.package_id = p.id
+     WHERE pv.trashed_at IS NULL AND pv.upstream
+)
+SELECT p.repo_id, p.name, pv.version, pv.upstream
+  FROM copied c
+  JOIN h ON h.name = c.name
+  JOIN packages p ON p.repo_id = h.repo_id AND p.name = h.name
+  JOIN package_versions pv ON pv.package_id = p.id AND pv.version = c.version
+ WHERE pv.trashed_at IS NULL
+ ORDER BY p.name, pv.version, p.repo_id;
+
 -- name: VulnRuntimeNeeds :many
 -- The runtimes the given holders declare (package_runtimes, R-VULN-038): repo_ids, names and versions are parallel arrays, one holder per
 -- entry, which VulnGradeHolders read in the caller's scope; one statement however many holders (R-VULN-039).
