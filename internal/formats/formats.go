@@ -111,8 +111,10 @@ import (
 // asked again once the listings are read. [ClosureItem].Document is an addition.
 // Version 40 is the index sets of a name server (repositories-and-proxy.md Q-REPO-8170, ADR-945): [NameIndexer.NameIndexes] takes the
 // question and the host and answers every set the remote has not stored, several for one publish.
+// Version 41 is the kind of a read decision (architecture.md Q-ARCH-140600): [Host.Authorize] asks a read as an artifact when its target is
+// a path the format's Classify gives as Content, whatever the kind of the route, unless the route declares [Route.ContentAsDocument].
 // A format declares the literal it was written against in [Descriptor.ContractVersion], and Register panics on a mismatch.
-const ContractVersion = 40
+const ContractVersion = 41
 
 // The types of other packages under the names a format spells them: one type
 // each, no mirrors (Q-ARCH-188, Q-ARCH-189). A format imports this package and
@@ -1274,7 +1276,7 @@ func checkAdapter(id ID, class string, listed, present bool) error {
 // checkRoutes is the ambiguity check of R-ARCH-010 (kit check 1) and the rules
 // that make a route table servable.
 // routeChecks are the checks of one route that checkRoutes runs in order, each on its own declaration.
-var routeChecks = []func(Descriptor, *Route) error{checkDownloadGrant, checkUploadGrant, checkFilesRoute, checkConstant, checkCoarseCheckExceptions}
+var routeChecks = []func(Descriptor, *Route) error{checkDownloadGrant, checkUploadGrant, checkFilesRoute, checkConstant, checkCoarseCheckExceptions, checkContentAsDocument}
 
 func checkRoutes(f Format, d Descriptor) error {
 	routes := f.Routes()
@@ -1401,7 +1403,7 @@ func checkConstant(d Descriptor, r *Route) error {
 	case r.APIKey || r.AuthScheme != AuthSchemeNone || r.HubTokenSpelling || r.DownloadGrant || r.RegistryTokenGrant ||
 		r.DownloadGrantTTL != 0 || r.XetToken || r.UploadGrant:
 		return fail("declares a credential or a grant, which the authentication stage never reads on it")
-	case r.Identity || r.AnswersAnonymous || r.Wiki || r.ClientDigest.Checks:
+	case r.Identity || r.AnswersAnonymous || r.Wiki || r.ClientDigest.Checks || r.ContentAsDocument.Declared():
 		return fail("declares a decision of its own, which it never reaches")
 	}
 	if why := constantFault(r.Constant); why != "" {

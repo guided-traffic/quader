@@ -316,14 +316,28 @@ func (h *Host) protocolBase(id string) (template, boundBase string) {
 }
 
 // coordinate completes a target into the coordinate the decision point decides:
-// the repository, its class and format and the request kind of the route come from
-// the request, so a format names none of them (Q-ARCH-189).
-func coordinate(rq *formats.Request, t formats.Target) authz.Coordinate {
+// the repository, its class and format come from the request, so a format names none
+// of them (Q-ARCH-189). The request kind is the route's, raised to an artifact for a
+// read of a path that the repository's format classifies as content (Q-ARCH-140600).
+func (h *Host) coordinate(rq *formats.Request, t formats.Target) authz.Coordinate {
+	return coordinateOf(rq, t, h.classifier(rq.Repo.Format))
+}
+
+// coordinateOf is coordinate with the Classify of the repository's format; nil for a target that asks no read.
+func coordinateOf(rq *formats.Request, t formats.Target, classify func(formats.Path) formats.PathInfo) authz.Coordinate {
 	return authz.Coordinate{
 		Repository: rq.Repo.Name, Class: rq.Repo.Class, Format: rq.Repo.Format,
-		Kind: rq.Route.Kind.RequestKind(), Path: t.Path, Package: t.Package, Version: t.Version, Actions: t.Actions,
+		Kind: formats.DecisionKind(rq.Route, t, classify), Path: t.Path, Package: t.Package, Version: t.Version, Actions: t.Actions,
 		Addressed: rq.Addressed(), Part: t.Part,
 	}
+}
+
+// classifier is the Classify of a registered format, nil for another.
+func (h *Host) classifier(format string) func(formats.Path) formats.PathInfo {
+	if f, known := h.o.lookup(format); known {
+		return f.Classify
+	}
+	return nil
 }
 
 // WikiReadable implements [formats.Host]: authz.Decider.WikiReadableOn on the request's index (R-AUTHZ-034). It is a
@@ -331,8 +345,9 @@ func coordinate(rq *formats.Request, t formats.Target) authz.Coordinate {
 // the package.
 func (h *Host) WikiReadable(ctx context.Context, rq *formats.Request, t formats.Target) bool {
 	notePackage(ctx, rq, t.Package) // a decision of the response's package (R-BAS-081)
-	c := coordinate(rq, t)
-	c.Actions = []authz.Action{authz.Read}
+	wiki := t
+	wiki.Part, wiki.Actions = authz.PartWiki, []formats.Action{formats.ActionRead}
+	c := h.coordinate(rq, wiki)
 	if !h.o.Decider.WikiReadableOn(rq.Index, rq.Subject, c) {
 		bastionmain.NoteUnknown(ctx) // a refusal is never a negative entry (R-BAS-013)
 		return false
@@ -366,7 +381,7 @@ func (h *Host) Authorize(ctx context.Context, rq *formats.Request, t formats.Tar
 		bastionmain.NoteUnknown(ctx)
 		return authz.Unauthenticated()
 	}
-	c := coordinate(rq, t)
+	c := h.coordinate(rq, t)
 	d := h.o.Decider.DecideOn(ctx, rq.Index, rq.Subject, c)
 	if !d.Allowed() {
 		bastionmain.NoteUnknown(ctx) // a refusal is never a negative entry (R-BAS-013)
@@ -414,7 +429,7 @@ func (h *Host) PathsAllowed(ctx context.Context, rq *formats.Request, a formats.
 		}
 	}
 	notePaths(ctx, rq, paths, classify)
-	out, err := h.o.Decider.PathsAllowedOn(ctx, rq.Index, rq.Subject, coordinate(rq, formats.Target{}), a, paths, classify)
+	out, err := h.o.Decider.PathsAllowedOn(ctx, rq.Index, rq.Subject, h.coordinate(rq, formats.Target{}), a, paths, classify)
 	if err != nil {
 		return nil, err
 	}
@@ -527,7 +542,7 @@ func (h *Host) CheckOwnership(ctx context.Context, rq *formats.Request, t format
 	if h.o.Ownership == nil {
 		return errs.E(errs.Internal, errs.CodeInternal, "Package ownership is not wired on this replica; the write is refused.")
 	}
-	return h.o.Ownership.Precheck(ctx, OwnershipCheck{Index: rq.Index, Subject: rq.Subject, Coordinate: coordinate(rq, t), Write: w})
+	return h.o.Ownership.Precheck(ctx, OwnershipCheck{Index: rq.Index, Subject: rq.Subject, Coordinate: h.coordinate(rq, t), Write: w})
 }
 
 // patternSubject returns what the repository's patterns are matched against for a

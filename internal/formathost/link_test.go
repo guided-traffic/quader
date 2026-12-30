@@ -44,7 +44,7 @@ func (l *linkItems) CommitLinked(_ context.Context, spec items.CommitSpec, d blo
 
 // mayDeploy gives the request the allowed deploy decision on a path that a format asks for before it links to it.
 func mayDeploy(rq *formats.Request, path string) {
-	stateOf(rq).allow(coordinate(rq, formats.Target{Path: path, Actions: []formats.Action{formats.ActionDeploy}}), authz.Decision{Outcome: authz.Allow})
+	stateOf(rq).allow(coordinateOf(rq, formats.Target{Path: path, Actions: []formats.Action{formats.ActionDeploy}}, nil), authz.Decision{Outcome: authz.Allow})
 }
 
 // linkRepos is the repository reader of a link: it knows the repositories by name.

@@ -150,7 +150,8 @@ func (f *Format) serveVersionDocument(ctx context.Context, rq *formats.Request, 
 		}
 		if o.Files[l.kind.upstreamFile()] == "" {
 			if l.kind == fileManifest {
-				return f.serveMember(ctx, rq, w, l.as(fileVSIX), vsix.PackageMember)
+				// The manifest is a document of the version, and its own read was decided above (Q-VSX-52).
+				return f.answerMember(ctx, rq, w, l.as(fileVSIX), vsix.PackageMember)
 			}
 			return notFound(l.kind.upstreamFile() + " of " + l.ext.id() + " " + l.version)
 		}
@@ -213,9 +214,8 @@ func documentMedia(k fileKind, body []byte) string {
 // .vsix; a member that is not there, a folder and one above maxWebResourceBytes are not answered, and neither is the readme for a caller
 // who may not read the repository's wiki (Q-VSX-73). A virtual answers as the member whose version it lists.
 func (f *Format) serveMember(ctx context.Context, rq *formats.Request, w http.ResponseWriter, l location, member string) error {
-	what := "file " + short(member) + " in " + l.fileName()
 	if !strings.HasPrefix(member, memberPrefix) || strings.HasSuffix(member, "/") {
-		return notFound(what)
+		return notFound(memberName(l, member))
 	}
 	if rq.RepoRef().Class == formats.Virtual {
 		return f.fromMember(ctx, rq, w, l, rules.KindArtifact, func(mrq *formats.Request) error { return f.serveMember(ctx, mrq, w, l, member) })
@@ -223,6 +223,17 @@ func (f *Format) serveMember(ctx context.Context, rq *formats.Request, w http.Re
 	if err := readable(ctx, rq, l, rules.KindArtifact); err != nil {
 		return err
 	}
+	return f.answerMember(ctx, rq, w, l, member)
+}
+
+// memberName names a member of a .vsix in a refusal.
+func memberName(l location, member string) string {
+	return "file " + short(member) + " in " + l.fileName()
+}
+
+// answerMember is serveMember once the read is decided, on the .vsix or on the document the member is.
+func (f *Format) answerMember(ctx context.Context, rq *formats.Request, w http.ResponseWriter, l location, member string) error {
+	what := memberName(l, member)
 	it, err := storedVSIX(ctx, rq, l)
 	if err != nil {
 		return err

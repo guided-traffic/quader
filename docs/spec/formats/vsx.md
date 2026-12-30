@@ -365,6 +365,9 @@ and of a web resource are the file route's (VSX-6, integration `vsxremote`, `adv
   that is not there or lies outside `extension/` is `404`; a version not yet stored is filled first, and a member is read only from a
   `.vsix` whose stored check holds. Each replica keeps the zip directories of the archives read last, so the next member of a `.vsix` costs
   the reading of that member alone (Q-VSX-16920).
+- A web resource and an `unpkg` path are parts of the `.vsix` and are decided as its download ([architecture.md](../architecture.md)
+  Q-ARCH-140600). The manifest and the other named files of a version are documents, decided on their own paths, also where an upstream lists no
+  manifest and it is read out of the stored `.vsix`.
 - **A version's readme is the repository's wiki** (R-AUTHZ-034, Q-VSX-73, Q-VSX-86). A caller who reads the artifacts and not the wiki
   gets no readme anywhere: no answer of the gallery or of Open VSX's API lists it, `Content.Details` and the `readme` below `file/` are
   `404`, and so is the readme's member through `unpkg` and `WebResources`. The changelog, the licence and the icon stay artifacts, and the
@@ -2203,7 +2206,8 @@ serves them from the `.vsix`.
 | (b) The members unpacked at the fill and stored as items | One read per file | A copy of every web extension; many small items |
 
 **Choice:** (a). **Applied in the spec:** R-VSX-008. Built: `serveMember` and `readMember` of
-[assets.go](../../../internal/formats/vsx/assets.go); unit `TestR_VSX_008_AMemberIsReadFromTheStoredVSIX`.
+[assets.go](../../../internal/formats/vsx/assets.go); unit `TestR_VSX_008_AMemberIsReadFromTheStoredVSIX`. *Amended on 2026-12-30:* a web
+resource and an `unpkg` path are parts of the `.vsix` and are decided as its download.
 
 ### Q-VSX-54 · A search's page is at most 100 hits, each read as a lookup
 

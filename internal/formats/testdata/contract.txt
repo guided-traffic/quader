@@ -1,4 +1,4 @@
-contract version 40
+contract version 41
 formats.AWSKey: field ID string
 formats.AWSKey: field Secret string
 formats.AWSKey: field Token string
@@ -163,6 +163,9 @@ formats.Companion: field Spooled Spooled
 formats.ConstantAnswer: field Body string
 formats.ConstantAnswer: field ContentType string
 formats.ConstantAnswer: field Page string
+formats.ContentAsDocument: field Decided string
+formats.ContentAsDocument: field What string
+formats.ContentAsDocument: method Declared() bool
 formats.CopiedItem: field Replaced []byte
 formats.CopiedItem: field SHA256 []byte
 formats.CopiedItem: field Size int64
@@ -845,6 +848,7 @@ formats.Route: field AuthScheme AuthScheme
 formats.Route: field Classes []Class
 formats.Route: field ClientDigest ClientDigest
 formats.Route: field Constant *ConstantAnswer
+formats.Route: field ContentAsDocument ContentAsDocument
 formats.Route: field DownloadGrant bool
 formats.Route: field DownloadGrantTTL time.Duration
 formats.Route: field Examples []string
@@ -1174,6 +1178,7 @@ formats.CatalogEntry: func(Format) catalog.Entry
 formats.CheckPath: func(string) error
 formats.CleanPath: func(string) (Path, error)
 formats.CommitReread: func(context.Context, Tx, Format, CommitEvent, VersionID, func(context.Context) (string, VersionID, error)) (string, error)
+formats.DecisionKind: func(*Route, Target, func(Path) PathInfo) RequestKind
 formats.DefaultSignatureFetchLimits: func() SignatureFetchLimits
 formats.Delivery: func(*Request) *rules.Set
 formats.DeliveryView: func(*Request) ExposureView
@@ -1211,6 +1216,7 @@ formats.PrereleaseRuleOf: func(string) discover.PrereleaseRule
 formats.ProbeFiles: func(Probe) []discover.Item
 formats.ProbeFromPlan: func(discover.Plan, string) (Probe, bool)
 formats.ReadingsOf: func(any) ReadingCache
+formats.ReadsContent: func(*Route, string, func(Path) PathInfo) bool
 formats.RefreshDocument: func(context.Context, PageRefresh) error
 formats.RefusalFrom: func(*http.Request) (Refusal, bool)
 formats.RefusalOf: func(*Request, *rules.Set, string, string, rc.Reason, rules.RefusalKind) error
@@ -1253,7 +1259,7 @@ formats.AuthSchemeNone: value AuthScheme = ""
 formats.AuthSchemeToken: value AuthScheme = "token"
 formats.Computed: value = (repeated, place 2 of its group)
 formats.Content: value PathKind = iota + 1 (place 0 of its group)
-formats.ContractVersion: value = 40
+formats.ContractVersion: value = 41
 formats.Current: value Currency = iota + 1 (place 0 of its group)
 formats.Delete: value = (repeated, place 4 of its group)
 formats.DeprecatePackage: value DeprecationSubject = "package"

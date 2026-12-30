@@ -47,8 +47,8 @@ func TestR_AUTHZ_013_AMemberRequestCarriesTheOutermostAddressedKeyIntoBothCoordi
 		t.Fatal("deriving a member request changed the request it came from")
 	}
 
-	if c := coordinate(mrq, formats.Target{Package: "left-pad", Actions: []formats.Action{formats.ActionRead}}); c.Repository != qr("member-remote") || c.Addressed != qr("all") {
-		t.Fatalf("coordinate() = repository %q addressed %q", c.Repository, c.Addressed)
+	if c := coordinateOf(mrq, formats.Target{Package: "left-pad", Actions: []formats.Action{formats.ActionRead}}, nil); c.Repository != qr("member-remote") || c.Addressed != qr("all") {
+		t.Fatalf("coordinateOf() = repository %q addressed %q", c.Repository, c.Addressed)
 	}
 	if c := populateCoordinate(mrq, formats.PathInfo{Package: "left-pad"}, formats.Path{Path: "left-pad"}); c.Repository != qr("member-remote") || c.Addressed != qr("all") {
 		t.Fatalf("populateCoordinate() = repository %q addressed %q", c.Repository, c.Addressed)
@@ -125,7 +125,7 @@ func TestR_AUTHZ_013_TheDeployTargetReadCarriesNoAddressedKey(t *testing.T) {
 	if got := mrq.WriteTarget(&target).Addressed(); got != qr("team-local") {
 		t.Fatalf("addressed %q after the write re-target of a member request", got)
 	}
-	if c := coordinate(trq, formats.Target{Package: "left-pad", Actions: []formats.Action{formats.ActionRead}}); c.Addressed != qr("team-local") {
-		t.Fatalf("coordinate() addressed %q", c.Addressed)
+	if c := coordinateOf(trq, formats.Target{Package: "left-pad", Actions: []formats.Action{formats.ActionRead}}, nil); c.Addressed != qr("team-local") {
+		t.Fatalf("coordinateOf() addressed %q", c.Addressed)
 	}
 }

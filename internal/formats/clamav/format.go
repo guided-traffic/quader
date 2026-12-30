@@ -98,6 +98,7 @@ func (f Format) Routes() []formats.Route {
 		{
 			Name: RouteContainer, Method: http.MethodGet, Template: "/{db}.cvd", Examples: []string{"daily.cvd", "main.cvd", "bytecode.cvd"},
 			Action: formats.ActionRead, Kind: formats.Metadata, PackageParam: paramDB, Handler: f.container,
+			ContentAsDocument: formats.ContentAsDocument{What: "the database of the version in use", Decided: "Q-CLAMAV-2"},
 			Match: func(p string) (formats.Params, bool) {
 				m := containerRoute.FindStringSubmatch(p)
 				if m == nil {
@@ -109,6 +110,7 @@ func (f Format) Routes() []formats.Route {
 		{
 			Name: RouteSignature, Method: http.MethodGet, Template: "/{db}-{version}.cvd.sign", Examples: []string{"daily-28190.cvd.sign", "main-63.cvd.sign"},
 			Action: formats.ActionRead, Kind: formats.Metadata, PackageParam: paramDB, Handler: f.signature,
+			ContentAsDocument: formats.ContentAsDocument{What: "the detached signature of a stored database", Decided: "Q-CLAMAV-2"},
 			Match: func(p string) (formats.Params, bool) {
 				m := signatureRoute.FindStringSubmatch(p)
 				if m == nil {

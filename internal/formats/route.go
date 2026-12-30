@@ -20,7 +20,8 @@ import (
 )
 
 // RouteKind says what a route does, which fixes the content headers its response
-// carries (R-ARCH-007) and the request kind of its coarse check (R-REPO-003).
+// carries (R-ARCH-007) and the request kind of its coarse check (R-REPO-003). The
+// kind of a decision on a target is [DecisionKind]'s.
 type RouteKind uint8
 
 const (
@@ -216,6 +217,11 @@ type Route struct {
 	// and Evidence; kit check 20 holds a declaring route to answers through Items().Serve that are the stored blob under its content
 	// address. The zero value is "does not check": the route streams.
 	ClientDigest ClientDigest
+	// ContentAsDocument says that the route reads stored content as a document of its package (Q-ARCH-140600): a read decision whose
+	// target is a path the format classifies as Content is asked as the route's kind instead of as an artifact, and what the route serves
+	// is no download. It names what is read and the requirement or decision of the spec that allows it. Register refuses it on a route
+	// that is no GET of the kind Metadata, Computed or Volatile, or without both texts.
+	ContentAsDocument ContentAsDocument
 	// Constant is the one answer the route gives every caller of every repository name (architecture.md Q-ARCH-1500, ADR-907): a
 	// fixed path a client reads without its credential while its other requests carry one (Mix's daily installs/hex-1.x.csv,
 	// formats/hex.md R-HEX-009), or an address a client prints for a person to open in a browser (cargo login's me, formats/cargo.md
@@ -558,7 +564,7 @@ type EndpointFacts struct {
 
 // Target is what a format asks the decision point inside the addressed
 // repository. The host completes the coordinate - repository, class, format, the
-// request kind of the route - so a format can name neither another repository nor
+// request kind ([DecisionKind]) - so a format can name neither another repository nor
 // another endpoint (Q-ARCH-189). The values are normalized.
 type Target struct {
 	Package, Version, Path string

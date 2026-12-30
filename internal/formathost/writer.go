@@ -232,7 +232,7 @@ func (w *writer) Claim(ctx context.Context, t formats.Target, ow formats.Ownersh
 		return errs.E(errs.Internal, errs.CodeInternal, "Package ownership is not wired on this replica; the write is refused.")
 	}
 	if err := w.d.own.EnforceTx(ctx, w.tx, OwnershipCheck{
-		Index: w.req.Index, Subject: w.req.Subject, Coordinate: coordinate(w.req, t), Write: ow,
+		Index: w.req.Index, Subject: w.req.Subject, Coordinate: coordinateOf(w.req, t, nil), Write: ow,
 	}); err != nil {
 		return err
 	}

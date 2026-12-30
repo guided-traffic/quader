@@ -382,7 +382,7 @@ func (h *Host) routedMembers(ctx context.Context, srq *formats.Request, idx *aut
 	if !route.Admitted {
 		return nil, nil
 	}
-	coord := coordinate(srq, formats.Target{Package: pkg, Path: path})
+	coord := h.coordinate(srq, formats.Target{Package: pkg, Path: path})
 	var out []repository.Repository
 	for _, m := range route.Members {
 		usable, _ := h.o.Decider.MemberUsableOn(ctx, idx, srq.Subject, m.Name, coord)

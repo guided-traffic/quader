@@ -574,6 +574,40 @@ func TestR_STOR_071_RegisterRefusesADeclarationItCannotHold(t *testing.T) {
 	})
 }
 
+// TestR_ARCH_008_RegisterRefusesADocumentDeclarationItCannotHold: a route declares that it reads content as a document only as a GET of
+// the kind Metadata, Computed or Volatile, with what it reads and the requirement or decision that allows it (Q-ARCH-140600). Unit
+// tier, microseconds, no data.
+func TestR_ARCH_008_RegisterRefusesADocumentDeclarationItCannotHold(t *testing.T) {
+	validate := func(edit func(*Route)) error {
+		d := valid("probe-document")
+		d.ProtocolBasePath = "/api/probe-document/{project}/{key}/"
+		r := route("doc.get", http.MethodGet, "/{name}", "a")
+		r.Kind, r.ContentAsDocument = Metadata, ContentAsDocument{What: "the file as a document", Decided: "R-ARCH-008"}
+		edit(&r)
+		return Validate(fake{d: d, routes: []Route{r}})
+	}
+	for _, k := range []RouteKind{Metadata, Computed, Volatile} {
+		if err := validate(func(r *Route) { r.Kind = k }); err != nil {
+			t.Errorf("a declaring GET of the kind %s: %v", k, err)
+		}
+	}
+	for name, c := range map[string]struct {
+		want string
+		edit func(*Route)
+	}{
+		"a Download route":             {"only a GET of the kind metadata", func(r *Route) { r.Kind = Download }},
+		"an Upload route":              {"only a GET of the kind metadata", func(r *Route) { r.Method, r.Kind, r.Action = http.MethodPut, Upload, ActionDeploy }},
+		"a POST":                       {"only a GET of the kind metadata", func(r *Route) { r.Method = http.MethodPost }},
+		"no word of what is read":      {"without saying what it reads", func(r *Route) { r.ContentAsDocument.What = " " }},
+		"no decision":                  {"without saying what it reads", func(r *Route) { r.ContentAsDocument.Decided = "" }},
+		"a decision that is no number": {"without saying what it reads", func(r *Route) { r.ContentAsDocument.Decided = "as before" }},
+	} {
+		if err := validate(c.edit); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: Validate = %v, want it to say %q", name, err, c.want)
+		}
+	}
+}
+
 // TestR_EP_021_RegisterTakesTheDownloadGrantOnlyOnARead: a route declares the download grant only as a GET of the kind Download or
 // Computed, and not in the format of the registry root, whose routes the stage's match does not reach (ADR-340).
 func TestR_EP_021_RegisterTakesTheDownloadGrantOnlyOnARead(t *testing.T) {

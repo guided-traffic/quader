@@ -1422,7 +1422,7 @@ lists as system scope items (R-AUTH-025) use the same names; the others extend t
 | `audit:read` | yes | yes | yes | — | — |
 | `endpoints:read`, `endpoints:write`: endpoints and their exposure rules ([endpoints.md](endpoints.md) R-EP-016), and Bastion registrations with their tokens ([bastion.md](bastion.md) R-BAS-004) | yes, yes | yes, yes | yes, — | yes, — | — |
 | `vulnerabilities:triage`, from M4b: change the status of vulnerability findings, which sets, lifts or restores download blocks (a block on a confirmed finding, the dismissal of a malicious one); effective only together with `read` on the finding's repository or `content:metadata-read` ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-013, Q-VULN-8, Q-VULN-20). Together with `content:metadata-read` only, also grant and withdraw the release of a blob the malware scanning refuses, which holds in every repository ([malware-scanning.md](malware-scanning.md) R-MAL-021, Q-MAL-21) | yes | yes | yes | — | — |
-| `content:metadata-read`: read the metadata of every repository (package lists, versions, documents, search, package pages, vulnerability findings), never an artifact (owner, [Q-AUTHZ-172](#q-authz-172--the-auditor-reads-every-repositorys-metadata-and-triages-but-downloads-nothing)) | yes | — | yes | — | — |
+| `content:metadata-read`: read the metadata of every repository (package lists, versions, documents, search, package pages, vulnerability findings), never an artifact (owner, [Q-AUTHZ-172](#q-authz-172--the-auditor-reads-every-repositorys-metadata-and-triages-but-downloads-nothing)). The kind of a request is what it reads: a request that reads a stored artifact, or a part of one, through a route of any kind is an artifact request | yes | — | yes | — | — |
 | `limits:read`, `limits:write`: download limits, their profiles, rules, ceilings, project maxima, the mode and blocks ([usage-and-limits.md](usage-and-limits.md) R-LIM-016, R-AUTHZ-040); `limits:write` also a project's storage quota ([storage.md](storage.md) R-STOR-029) | yes, yes | yes, — | yes, — | — | — |
 | `usage:read`: the usage of every caller, with addresses ([usage-and-limits.md](usage-and-limits.md) R-LIM-029, R-AUTHZ-040) | yes | yes | yes | — | — |
 
@@ -5686,6 +5686,9 @@ neither download, upload nor change artifacts; the role is bound to a group thro
 
 **Applied in the spec:** R-AUTHZ-010 (the capability `content:metadata-read`, the triage row), R-AUTHZ-011 (the auditor
 paragraph, its priority).
+
+**Amended 2026-12-30:** "Downloads nothing" holds by what a request names: a format's route that serves a package document decides as an
+artifact as soon as its target is a stored artifact ([architecture.md](architecture.md) Q-ARCH-140600).
 
 ### Q-AUTHZ-173 · A project administrator creates remote repositories
 

@@ -135,7 +135,8 @@ Subject (who, groups, credential scope, MinEpoch)  +  Coordinate (repository, pa
   items that one of the subject's roles grants, and `content:bypass` is never a system item. `content:bypass` makes
   `Decide` allow every action except where the ceiling refuses. `content:metadata-read` (the auditor's, Q-AUTHZ-172) makes
   `allowedAction` allow `read` on a coordinate of kind `metadata` or `search` (`metadataKind`) when the token scope admits it,
-  before the grants; an artifact, a write and a coordinate without a kind fall through to the grants. The gate of a virtual
+  before the grants; an artifact, a write and a coordinate without a kind fall through to the grants. A format's host asks a read as an
+  artifact when the target's path is content by `Classify`, whatever the route's kind (`formats.DecisionKind`, Q-ARCH-140600). The gate of a virtual
   repository is decided with the request's kind for the same reason. `evalState.metadata` carries the capability; the read
   scope of a listing (`readShape` in [visible.go](../../internal/authz/visible.go)) treats it like `content:bypass` for
   listing, and `MayRead` decides its rows as metadata reads. `nestedGateShut` is the one question a single read

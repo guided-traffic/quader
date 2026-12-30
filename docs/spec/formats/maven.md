@@ -389,7 +389,8 @@ integration `TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploy
   (R-MVN-010).
 - **A read by the base-version name** `<a>-<base>-SNAPSHOT[-<c>].<ext>` on a local or a virtual answers the bytes of the newest build that
   holds a file of that classifier and extension among the files the caller may read, with that file's `ETag`; `404` when no build has
-  one. The read is decided on the name's path and on the build file's own, so a path pattern that excludes the file refuses it. Its
+  one. The read is decided on the name's path and on the build file's own, so a path pattern that excludes the file refuses it. The read
+  is decided as a download of the build's file ([architecture.md](../architecture.md) Q-ARCH-140600). Its
   checksum files answer that file's digests. Maven 3 never asks it; the Maven 2 clients, Ivy and sbt do: Coursier asks the base-version
   POM before any document, in sbt 1 and 2 (R-MVN-027).
 - A deploy of a base-version file name is stamped by Quader: the build is a row as every other, marked as stamped by Quader (R-MVN-028,

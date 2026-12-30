@@ -1,6 +1,7 @@
 package all
 
 import (
+	"maps"
 	"strings"
 	"testing"
 
@@ -364,6 +365,29 @@ func TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck(t *testing.T) {
 		if !seen[id] {
 			t.Errorf("%s is listed and not registered", id)
 		}
+	}
+}
+
+// TestR_ARCH_008_TheRoutesThatReadContentAsADocument pins every registered route that declares that it reads content as a document
+// (Route.ContentAsDocument, Q-ARCH-140600), with the requirement or decision that allows it: a read on such a route is no artifact read,
+// so a declaration is a reviewed line here. Unit tier, milliseconds, no data.
+func TestR_ARCH_008_TheRoutesThatReadContentAsADocument(t *testing.T) {
+	want := map[string]string{
+		"clamav.container.get": "Q-CLAMAV-2",
+		"clamav.signature.get": "Q-CLAMAV-2",
+		"npm.attestations.get": "R-SIG-028",
+		"oci.referrers":        "Q-OCI-140",
+	}
+	got := map[string]string{}
+	for _, f := range formats.List() {
+		for _, r := range f.Routes() {
+			if r.ContentAsDocument.Declared() {
+				got[r.Name] = r.ContentAsDocument.Decided
+			}
+		}
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("the routes that read content as a document are %v, want %v", got, want)
 	}
 }
 

@@ -71,7 +71,7 @@ func (h *Host) readProperties(ctx context.Context, rq *formats.Request, st *requ
 	}
 	st.mu.Unlock()
 	if len(targets) == 0 {
-		targets = []authz.Coordinate{coordinate(rq, formats.Target{Actions: []formats.Action{formats.ActionAnnotate}})}
+		targets = []authz.Coordinate{h.coordinate(rq, formats.Target{Actions: []formats.Action{formats.ActionAnnotate}})}
 	}
 	for _, c := range targets {
 		d := h.o.Decider.DecideOn(ctx, rq.Index, rq.Subject, c)

@@ -209,9 +209,15 @@ func (f *Format) buildRoutes() []formats.Route {
 
 		route(routeTagsList, http.MethodGet, "/{name...}/tags/list", formats.Metadata, read,
 			matchTagsList, []string{"app/tags/list", "team/app/tags/list"}, f.handleTagsList),
-		route(routeReferrers, http.MethodGet, "/{name...}/referrers/{digest}", formats.Volatile, read,
-			matchReferrers, []string{"app/referrers/" + dgst}, f.handleReferrers),
+		readsAsDocument(route(routeReferrers, http.MethodGet, "/{name...}/referrers/{digest}", formats.Volatile, read,
+			matchReferrers, []string{"app/referrers/" + dgst}, f.handleReferrers), "the list of a manifest's referrers, decided on the manifest", "Q-OCI-140"),
 	}
+}
+
+// readsAsDocument declares that the route reads content as a document, with the decision that allows it (Q-ARCH-140600).
+func readsAsDocument(r formats.Route, what, decided string) formats.Route {
+	r.ContentAsDocument = formats.ContentAsDocument{What: what, Decided: decided}
+	return r
 }
 
 // named refuses a request whose image name is outside the grammar of R-OCI-002, or whose whole name as the client sends it is above

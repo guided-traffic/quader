@@ -10197,3 +10197,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Vitest, `upstream-settings.spec.ts` | one test and the assertions of two more | under 0.1 s | none | none measurable |
 
 No integration, client or end-to-end case, and no render more. With 25 formats the same: the setting is one for every remote.
+
+## 567. What the kind of a read decision adds (SRF-METAREADCONTENT-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formathost`, `internal/formats` | the kind asked for a table of route kinds, path classes, parts and declarations; the declarations `Register` refuses | under 0.01 s each | none | none measurable |
+| Unit, `internal/formats/all` | the declared routes of every format against one table | 0.05 s, the building of every format's routes | none | none measurable |
+
+No integration case, no client and no end-to-end case. A further format adds a row to the table only where it declares a route.

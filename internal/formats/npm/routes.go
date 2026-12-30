@@ -101,9 +101,10 @@ func (f *Format) buildRoutes() []formats.Route {
 		// The keys of the registry and the attestations of a version (signatures.md R-SIG-028): documents of every class, the same for
 		// every caller who may read them, so a Bastion keeps them as shared (R-SIG-033).
 		route("keys.get", http.MethodGet, "/-/npm/v1/keys", formats.Metadata, read, matchKeys, []string{KeysPath}, f.handleKeys),
-		route("attestations.get", http.MethodGet, "/-/npm/v1/attestations/{name}@{version}", formats.Metadata, read, matchAttestations,
+		// The bundle is a stored file, read as a document of its version (Q-ARCH-140600).
+		readsAsDocument(route("attestations.get", http.MethodGet, "/-/npm/v1/attestations/{name}@{version}", formats.Metadata, read, matchAttestations,
 			[]string{"-/npm/v1/attestations/lodash@1.0.0", "-/npm/v1/attestations/@acme%2fui@1.2.0", "-/npm/v1/attestations/@acme/ui@1.2.0"},
-			f.handleAttestations),
+			f.handleAttestations), "the attestations of a version, its stored Sigstore bundle", "R-SIG-028"),
 
 		// npm login and logout (R-NPM-020, R-NPM-021): identity routes, whose caller logs in and may hold no right on the
 		// repository yet; the host's command-line login answers them (ADR-334).
@@ -142,6 +143,11 @@ func (f *Format) buildRoutes() []formats.Route {
 // identity marks a route of npm's own login command (ADR-334).
 func identity(r formats.Route) formats.Route {
 	r.Identity = true
+	return r
+}
+
+func readsAsDocument(r formats.Route, what, decided string) formats.Route {
+	r.ContentAsDocument = formats.ContentAsDocument{What: what, Decided: decided}
 	return r
 }
 

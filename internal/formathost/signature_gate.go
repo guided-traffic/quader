@@ -280,7 +280,7 @@ func (h *Host) readableMembers(ctx context.Context, rq *formats.Request, v repos
 	if f, ok := h.o.Formats(v.Format); ok {
 		pkg = f.Classify(formats.Path{Path: path}).Package
 	}
-	coord := coordinate(rq, formats.Target{Package: pkg, Path: path})
+	coord := h.coordinate(rq, formats.Target{Package: pkg, Path: path})
 	var out []sgate.Repo
 	for _, m := range v.Members() {
 		if rq.Index != nil {

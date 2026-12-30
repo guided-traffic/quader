@@ -38,7 +38,7 @@ an attacker who controls one of the inputs gains. The mechanics are in
 | No implication | `deploy` does not imply `read`, `manage` does not imply `deploy`; presets are expanded when written | [action.go](../../internal/authz/action.go) |
 | Token scope | Intersected with the owner's rights at use time; never grants; a malformed element admits nothing. An element that admits `read` on a virtual repository also admits `read` on the members reached through it, for that request only (Q-AUTHZ-163, below) | `scopeAdmits`, `scopeAdmitsThrough` |
 | Roles through tokens | A token exercises roles only with `admin: true` (and only if the owner holds `admin` at that moment) or through `system` items the owner's roles grant; `content:bypass` is never an item | `capabilities` |
-| Metadata read | `content:metadata-read` allows `read` on a coordinate of kind metadata or search of every repository and nothing else: no artifact, no write, no coordinate without a kind; the repository part of a token scope narrows it like a grant (Q-AUTHZ-172, [below](#the-auditor)) | `allowedAction`, `metadataKind` |
+| Metadata read | `content:metadata-read` allows `read` on a coordinate of kind metadata or search of every repository and nothing else: no artifact, no write, no coordinate without a kind; the repository part of a token scope narrows it like a grant (Q-AUTHZ-172, [below](#the-auditor)). It downloads no stored file and no part of one: not by a download route, and not by a route of another kind whose answer is a stored file, a range of it or a member a caller names in it ([Q-ARCH-140600](../spec/architecture.md#q-arch-140600--a-read-decision-is-asked-by-what-it-names)). What a format names as a document of a version stays a document where it is read out of the stored file (an extension's manifest, readme, licence and icon; a NuGet package's icon, licence and readme); the routes that answer a stored file itself as a document are a pinned list there | `allowedAction`, `metadataKind`, `DecisionKind` of [decision.go](../../internal/formats/decision.go) |
 | `anonymous` and `authenticated` | No policy entry, role binding, project membership or owner record names either: 422 `principal_not_allowed`, and the database refuses the row (`AI009`). A visibility level is the one way to open content to everyone or to every internal user ([visibility.md](visibility.md), Q-AUTHZ-279) | `LevelPrincipalNotAllowed`, `Ref.IsLevelPrincipal`, [00075_principal_builtins.sql](../../internal/meta/postgres/migrations/00075_principal_builtins.sql) |
 | Endpoint ceiling | Consulted first for every action and every subject, `content:bypass` included; nil is none | [ceiling.go](../../internal/authz/ceiling.go) |
 | A Bastion's distribution | A subject that came through a Bastion (a forward, the check's caller, the catalogue's renderer) reads only the repositories that Bastion distributes and writes nothing: consulted before every rule of the subject, administrators, `content:bypass`, system and certificate subjects included, and answered as a missing repository ([spec/authorization.md](../spec/authorization.md) R-AUTHZ-043) | [distribution.go](../../internal/authz/distribution.go) |
@@ -453,13 +453,19 @@ that reads the file. Tests: `TestR_AUTHZ_010_BindingsFromTheConfiguration`, `Tes
 The role `auditor` (R-AUTHZ-011, Q-AUTHZ-172) reads the configuration, the identities, the policies and bindings, the token
 metadata, the settings and the audit log, and through `content:metadata-read` the metadata of every repository. The decision
 point allows that capability `read` on the request kinds metadata and search only ([decide.go](../../internal/authz/decide.go),
-`allowedAction`): the repository list, package lists and pages, versions, the format's documents (an npm package document, a
-NuGet version list, registration and search) and the folder listings of raw repositories. An artifact (a tarball, a `.nupkg`,
-a `.nuspec`, a raw file) is refused like a missing one, every write with 403, and a coordinate without a request kind is no
-metadata read. The gate of a virtual repository is decided with the request's kind, so an artifact through a virtual
-repository stops at the gate. Exposure rules bind the auditor as every subject (R-EP-013). A token carries the capability only
-when its scope lists the system item `content:metadata-read`, and its repository part narrows it like a grant (R-AUTHZ-013).
-Tests: `TestR_AUTHZ_011_AuditorReadsMetadataNeverArtifacts`, `TestR_AUTHZ_011_AuditorReadsNpmMetadata`; which of a format's
+`allowedAction`): the repository list, package lists and pages, versions, the format's documents (an npm package document, a NuGet
+version list, registration and search) and the folder listings of raw repositories. An artifact (a tarball, a `.nupkg`, a `.nuspec`,
+a raw file) is refused like a missing one, every write with 403, and a coordinate without a request kind is no metadata read. The
+gate of a virtual repository is decided with the request's kind, so an artifact through a virtual repository stops at the gate. It
+downloads no stored file and no part of one: not by a download route, and not by a route of another kind whose answer is a stored
+file, a range of it or a member a caller names in it (a model's Xet ranges, an extension's web resources, a snapshot by its
+base-version name), since the kind of a read decision is what the read names
+([Q-ARCH-140600](../spec/architecture.md#q-arch-140600--a-read-decision-is-asked-by-what-it-names)). The documents a format names of
+a version stay documents where they are read out of the stored file; the routes that answer a stored file itself as a document are a
+pinned list there. Exposure rules bind the auditor as every subject (R-EP-013). A token carries the capability only when its scope
+lists the system item `content:metadata-read`, and its repository part narrows it like a grant (R-AUTHZ-013).
+Tests: `TestR_AUTHZ_011_AuditorReadsMetadataNeverArtifacts`, `TestR_AUTHZ_011_AuditorReadsNpmMetadata`,
+`TestR_ARCH_008_AReadDecisionIsAskedByWhatItNames`; which of a format's
 paths are metadata and which are artifacts is its classification, held for every format by check 3 of R-ARCH-010.
 
 What the auditor learns is everything the metadata says: every repository key, every package name and version, the dist-tags
