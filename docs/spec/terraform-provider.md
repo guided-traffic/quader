@@ -397,7 +397,10 @@ Built (TFP-5, 2026-12-11): [policy.go](../../internal/tfprovider/policy.go), [ci
 - `quader_project_policy`: `project`, `name` (both force a new resource), `description`, and typed as the API's:
   `repositories` (selectors), `packages` and `paths` (`include`, `exclude`), `entries` (a set of `principal` with its `actions`).
   An entry's preset (`read`, `write`, `maintain`, `full`) is compared with the actions the server expands it to. An update is a merge
-  patch of the description, the resource set and the entries.
+  patch of the description, the resource set and the entries. The entry a mapping's save writes into the policy it lists (`read`,
+  [ci-federation.md](ci-federation.md) R-CI-013) is the mapping's: the policy's resource shows it in the computed `mapping_entries`, plans no
+  change for it and keeps it when it writes the entries. An entry with other actions that the code does not name is a change
+  ([Q-TFP-17370](#q-tfp-17370--the-entry-a-mapping-writes-into-its-policy-is-no-change-of-the-policys-plan)).
 - `quader_project_ci_mapping` and `quader_ci_mapping`: `issuer`, `name` (both force a new resource; the project mapping also
   `project`), `description`, `priority` (required, unique in the tier), `enabled`, `match` as JSON (a condition is recursive, so it is
   no typed block), `labels` (the picker's display texts), `max_ttl_seconds`, `allow_unprotected_refs`, and `grants` typed as the API's:
@@ -429,6 +432,8 @@ Acceptance criteria:
 
 - A project CI mapping created from a pick's conditions (`conditions:from-pick`) is planned empty after its create; a reordered
   `match` is no change.
+- A policy and a mapping that lists it, both in the code, are planned empty after the apply, and a change of the policy's entries keeps
+  the mapping's (`TestR_TFP_009_AMappingAndItsPolicySideBySide`).
 
 ### R-TFP-010 · Data sources
 Priority: **P1** · Covers: quader-only
@@ -1301,6 +1306,29 @@ Status: **Decided by the development agent on 2026-12-28** — selected from the
 and the marker included. The first `412`, to a request sent once, is never read again.
 
 **Applied in the spec:** R-TFP-004.
+
+### Q-TFP-17370 · The entry a mapping writes into its policy is no change of the policy's plan
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-MAPPINGPOLICYPLAN-1) — selected from the options below; it stands
+until the owner objects.
+
+Context: a mapping's save adds `ci:<issuer>/<project>/<mapping>` with `read` to each policy of its `grants.policies` (R-CI-013), and an
+entry of that principal is what makes the mapping list the policy. In the code the mapping names the policy, so the policy comes first and
+cannot name the mapping, which does not exist yet.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The policy's resource leaves an entry of a CI mapping with exactly `read` out of `entries`, shows it in the computed `mapping_entries` and keeps it when it writes (chosen) | the mapping's code decides whether it lists the policy, the policy's code decides everything else | both stand side by side and the plan is empty; what gives more than `read` is still a change | a `read` entry of a mapping that is not in the code shows in `mapping_entries` alone |
+| (b) A mapping's save writes no entry; the policy's code names the mapping | one owner of the list | no exception | a grant of the mapping's screen needs an edit of the policy; the code needs two applies |
+| (c) The code ignores changes of `entries` | nothing to build | | every other change of who holds the policy is hidden too |
+
+**Choice:** (a). An empty plan is the requirement; `mapping_entries` is what a reader of a plan or an output sees of it, and an update's plan
+says which entries stay. An entry that gives a mapping more and that the code does not name is planned away, and the apply leaves what
+the mapping's save wrote, `read`: the same for an entry the code gave more and names no longer. An entry the code names is the code's, one
+with `read` included, and goes with it.
+
+**Applied in the spec:** R-TFP-009. Code: `policyState`, `mappingsKept` and `ModifyPlan` of [policy.go](../../internal/tfprovider/policy.go).
+Tests: `TestR_TFP_009_AMappingsEntryIsTheMappings`, `TestR_TFP_009_AMappingAndItsPolicySideBySide` (`tfprovider`).
 
 ## What this does not cover
 

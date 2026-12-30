@@ -38,7 +38,7 @@ resource "quader_project_policy" "publish" {
 ### Optional
 
 - `description` (String) What the policy is for. Unset keeps the server's value.
-- `entries` (Attributes Set) The actions given to principals, at most one entry per principal. A preset (read, write, maintain, full) is compared with the actions the server expands it to, so it plans no change. (see [below for nested schema](#nestedatt--entries))
+- `entries` (Attributes Set) The actions given to principals, at most one entry per principal. A preset (read, write, maintain, full) is compared with the actions the server expands it to, so it plans no change. A CI mapping that lists this policy in grants.policies is a member of it with read: that entry is no change of this policy's plan, whether the mapping is in the code or not, and stands in mapping_entries. Name a mapping here only to give it more, and only once the mapping exists; an entry that gave more and is taken out again leaves it read. An entry named here with read alone goes when it is taken out, and the mapping lists the policy no more. (see [below for nested schema](#nestedatt--entries))
 - `packages` (Attributes) Package-name globs that narrow the selected repositories. (see [below for nested schema](#nestedatt--packages))
 - `paths` (Attributes) Path globs that narrow the selected repositories; a package or a folder, never a file. (see [below for nested schema](#nestedatt--paths))
 - `repositories` (List of String) Repository selectors of the project: a bare key (npm-internal), a key pattern (npm-*) or a class (@any-local, @any-remote, @any-virtual, @any), each optionally with a format (@any-local:npm).
@@ -47,6 +47,7 @@ resource "quader_project_policy" "publish" {
 
 - `id` (String) The import ID: <project>/<name>.
 - `managed_by_pipeline` (Boolean) Whether the object carries the marker of a provisioning pipeline, which Quader's screens show as a notice. With a provisioning token an unmarked object, for example an imported one, plans the marker; with any other token it plans nothing.
+- `mapping_entries` (Set of String) The CI mappings that list this policy in grants.policies and that entries does not name: each is a member of the policy with read, which its own resource or screen decides.
 
 <a id="nestedatt--entries"></a>
 ### Nested Schema for `entries`

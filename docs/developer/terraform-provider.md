@@ -45,7 +45,7 @@ flowchart LR
 | [repository.go](../../internal/tfprovider/repository.go) | `quader_repository`: the schema from the table, `validateBlocks` (another class's or format's block refused at plan), `ModifyPlan` (a secret's `_set`), create, merge-patch update, delete with its job in `timeouts.delete`, import `<project>/<key>` |
 | [repository_secret.go](../../internal/tfprovider/repository_secret.go) | when an update sends a write-only value (R-TFP-008): `secretWrite.send`, `credentialDestinations`; of the headers `namedToSend` and `plannedSealed`; the version stored beside a value, `plannedVersion`, `storedVersion`, `validateVersion` (Q-TFP-7780) |
 | [repository_data.go](../../internal/tfprovider/repository_data.go) | data sources `quader_repository` and `quader_repository_defaults` |
-| [policy.go](../../internal/tfprovider/policy.go) | `quader_project_policy`: create, merge patch of the description, the resource set and the entries, import `<project>/<name>`; `expandActions`, the server's presets |
+| [policy.go](../../internal/tfprovider/policy.go) | `quader_project_policy`: create, merge patch of the description, the resource set and the entries, import `<project>/<name>`; `expandActions`, the server's presets; `mapping_entries`, the `read` entries the saves of CI mappings wrote, which `mappingsKept` keeps in a write (Q-TFP-17370) |
 | [ci_mapping.go](../../internal/tfprovider/ci_mapping.go) | `quader_project_ci_mapping` and `quader_ci_mapping`, one type with `project` set or not: `mappingSchema`, the five operations of either tier, replace with `If-Match`, import `<project>/<issuer>/<name>` or `<issuer>/<name>`; `matchForm`, `conditionValidator` |
 | [theme.go](../../internal/tfprovider/theme.go) | `quader_default_theme`, the installation's theme (api-and-ui.md R-UI-294): `PUT`, then `GET /api/v1/system/theme`; the import ID `default_theme`; a destroy only forgets it; a theme the Helm values declare answers the values' 409 |
 | [ci_issuer_data.go](../../internal/tfprovider/ci_issuer_data.go) | data source `quader_ci_issuer` |
@@ -106,7 +106,8 @@ the server refuse to keep a stored secret.
 
 `quader_repository` keeps the server's value of what the code leaves out. A policy and a CI mapping do not for what they grant
 (Q-TFP-25): their selectors, patterns, entries, condition and grants are optional and not computed, so a grant removed from the code is
-removed on the server; only `description`, `enabled` and `labels` are computed. What the server writes back in its own form is compared
+removed on the server; only `description`, `enabled` and `labels` are computed. The one entry of a policy that is not the code's is the
+`read` a mapping's save wrote (`mapping_entries`, Q-TFP-17370). What the server writes back in its own form is compared
 in that form (Q-TFP-26):
 
 ```mermaid

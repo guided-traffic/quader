@@ -86,6 +86,7 @@ type policyModel struct {
 	Packages     types.Object `tfsdk:"packages"`
 	Paths        types.Object `tfsdk:"paths"`
 	Entries      types.Set    `tfsdk:"entries"`
+	Mappings     types.Set    `tfsdk:"mapping_entries"`
 	Managed      types.Bool   `tfsdk:"managed_by_pipeline"`
 }
 
@@ -150,13 +151,22 @@ func (r *policyResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 					listvalidator.ValueStringsAre(stringvalidator.UTF8LengthAtMost(policySelectorMax)),
 				},
 			},
+			"mapping_entries": schema.SetAttribute{
+				Computed: true, ElementType: types.StringType,
+				Description: "The CI mappings that list this policy in grants.policies and that entries does not name: each is a member " +
+					"of the policy with read, which its own resource or screen decides.",
+			},
 			attrManagedByPipeline: managedByPipelineAttribute(),
 			"packages":            patternAttribute("Package-name globs that narrow the selected repositories."),
 			"paths":               patternAttribute("Path globs that narrow the selected repositories; a package or a folder, never a file."),
 			"entries": schema.SetNestedAttribute{
 				Optional: true,
 				Description: "The actions given to principals, at most one entry per principal. A preset (read, write, maintain, " +
-					"full) is compared with the actions the server expands it to, so it plans no change.",
+					"full) is compared with the actions the server expands it to, so it plans no change. A CI mapping that lists this " +
+					"policy in grants.policies is a member of it with read: that entry is no change of this policy's plan, whether the mapping is " +
+					"in the code or not, and stands in mapping_entries. Name a mapping here only to give it more, and only once the mapping exists; an entry that gave more " +
+					"and is taken out again leaves it read." +
+					" An entry named here with read alone goes when it is taken out, and the mapping lists the policy no more.",
 				Validators:    []validator.Set{setvalidator.SizeAtMost(policyEntriesMax)},
 				PlanModifiers: []planmodifier.Set{sameSetInForm{form: entriesForm, what: "the server's expanded actions"}},
 				NestedObject: schema.NestedAttributeObject{Attributes: map[string]schema.Attribute{
@@ -187,9 +197,55 @@ func (r *policyResource) Configure(_ context.Context, req resource.ConfigureRequ
 	r.api = configured(req.ProviderData, &resp.Diagnostics)
 }
 
-// ModifyPlan plans the marker of a provisioning pipeline on a policy that has none (R-TFP-013).
+// ModifyPlan plans the marker of a provisioning pipeline on a policy that has none (R-TFP-013), and the entries of CI mappings a change
+// leaves beside the code's (R-TFP-009).
 func (r *policyResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	planMarker(ctx, req, resp)
+	if req.Plan.Raw.IsNull() || resp.Diagnostics.HasError() {
+		return
+	}
+	var plan, state policyModel
+	resp.Diagnostics.Append(resp.Plan.Get(ctx, &plan)...)
+	if !req.State.Raw.IsNull() {
+		resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	}
+	if _, ok := entriesForm(plan.Entries); !ok || plan.Entries.IsUnknown() || !plan.Mappings.IsUnknown() || resp.Diagnostics.HasError() {
+		return
+	}
+	resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("mapping_entries"), principalSet(mappingsKept(plan, state)))...)
+}
+
+// mappingEntry reports an entry as the save of a CI mapping writes it into the policy the mapping lists (R-CI-013): read, no more.
+func mappingEntry(principal string, actions []string) bool {
+	return ofMapping(principal) && slices.Equal(expandActions(actions), []string{"read"})
+}
+
+func ofMapping(principal string) bool { return strings.HasPrefix(principal, "ci:") }
+
+// mappingsKept are the CI mappings whose entry stays with read when the plan's entries are written: those of the state the plan names no
+// entry for, and those it names no more after they had more than read. An entry with read that the code named goes with the code.
+func mappingsKept(plan, state policyModel) []string {
+	kept := strs(state.Mappings)
+	for _, e := range *entriesOf(state.Entries) {
+		if ofMapping(e.Principal) && !mappingEntry(e.Principal, e.Actions) {
+			kept = append(kept, e.Principal)
+		}
+	}
+	named := *entriesOf(plan.Entries)
+	kept = slices.DeleteFunc(kept, func(p string) bool {
+		return slices.ContainsFunc(named, func(e policyEntry) bool { return e.Principal == p })
+	})
+	slices.Sort(kept)
+	return slices.Compact(kept)
+}
+
+// principalSet is a set of principals; none is the empty set.
+func principalSet(names []string) types.Set {
+	elems := make([]attr.Value, len(names))
+	for i, n := range names {
+		elems[i] = types.StringValue(n)
+	}
+	return types.SetValueMust(types.StringType, elems)
 }
 
 // policyDoc is a policy as the API answers it, and the part of a body the provider writes.
@@ -237,8 +293,12 @@ func entriesOf(v types.Set) *[]policyEntry {
 		p, _ := a["principal"].(types.String)
 		out = append(out, policyEntry{Principal: p.ValueString(), Actions: strs(a["actions"])})
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Principal < out[j].Principal })
+	sortEntries(out)
 	return &out
+}
+
+func sortEntries(es []policyEntry) {
+	sort.Slice(es, func(i, j int) bool { return es[i].Principal < es[j].Principal })
 }
 
 // entriesForm is the server's form of a set of entries: each principal with its expanded actions, ordered by principal. false
@@ -267,7 +327,8 @@ func entriesForm(v types.Set) (string, bool) {
 }
 
 // policyState is the state of an answer. prior is the plan or the state: an entry whose actions the server expanded from the
-// prior's presets keeps the prior's spelling, and a list the prior left out stays null (Q-TFP-26).
+// prior's presets keeps the prior's spelling, and a list the prior left out stays null (Q-TFP-26). The entry a CI mapping's save wrote,
+// which the prior does not name as such, is the mapping's and stands in mapping_entries (Q-TFP-17370).
 func policyState(project string, d policyDoc, prior policyModel) policyModel {
 	m := policyModel{
 		ID: types.StringValue(project + "/" + d.Name), Project: types.StringValue(project), Name: types.StringValue(d.Name),
@@ -280,20 +341,28 @@ func policyState(project string, d policyDoc, prior policyModel) policyModel {
 	m.Repositories = stringList(res.Repositories, prior.Repositories)
 	m.Packages = patterns(res.Packages.Include, res.Packages.Exclude, prior.Packages)
 	m.Paths = patterns(res.Paths.Include, res.Paths.Exclude, prior.Paths)
-	var entries []policyEntry
-	if d.Entries != nil {
-		entries = *d.Entries
-	}
-	if len(entries) == 0 && !emptyCollection(prior.Entries) {
-		m.Entries = types.SetNull(types.ObjectType{AttrTypes: entryTypes()})
-		return m
-	}
 	spelled := map[string]attr.Value{}
 	for _, e := range prior.Entries.Elements() {
 		a := objectAttrs(e)
 		if p, ok := a["principal"].(types.String); ok && known(p) {
 			spelled[p.ValueString()] = a["actions"]
 		}
+	}
+	var entries []policyEntry
+	var mappings []string
+	if d.Entries != nil {
+		for _, e := range *d.Entries {
+			if mappingEntry(e.Principal, e.Actions) && !mappingEntry(e.Principal, strs(spelled[e.Principal])) {
+				mappings = append(mappings, e.Principal)
+				continue
+			}
+			entries = append(entries, e)
+		}
+	}
+	m.Mappings = principalSet(mappings)
+	if len(entries) == 0 && !emptyCollection(prior.Entries) {
+		m.Entries = types.SetNull(types.ObjectType{AttrTypes: entryTypes()})
+		return m
 	}
 	elems := make([]attr.Value, 0, len(entries))
 	for _, e := range entries {
@@ -396,10 +465,14 @@ func (r *policyResource) answered(
 	r.keep(ctx, project, d, prior, st, diags)
 }
 
-// keep writes the state of a write's document: the marker as planned, which Terraform holds the apply to.
+// keep writes the state of a write's document: the marker and the mappings' entries as planned, which Terraform holds the apply to. A
+// mapping saved since the write shows in the next read.
 func (r *policyResource) keep(ctx context.Context, project string, d policyDoc, plan policyModel, st stateSetter, diags *diag.Diagnostics) {
 	next := policyState(project, d, plan)
 	next.Managed = markedAfter(plan.Managed, d.ManagedBy != nil)
+	if !plan.Mappings.IsUnknown() {
+		next.Mappings = plan.Mappings
+	}
 	diags.Append(st.Set(ctx, next)...)
 }
 
@@ -450,7 +523,8 @@ func (r *policyResource) Read(ctx context.Context, req resource.ReadRequest, res
 	resp.Diagnostics.Append(resp.State.Set(ctx, policyState(project, d, state))...)
 }
 
-// policyPatch is the merge patch from the state to the plan: the description, the resource set whole, the entries whole.
+// policyPatch is the merge patch from the state to the plan: the description, the resource set whole, the entries whole with those of the
+// CI mappings that stay (mappingsKept).
 func policyPatch(plan, state policyModel) policyDoc {
 	var patch policyDoc
 	if known(plan.Description) && !plan.Description.Equal(state.Description) {
@@ -460,7 +534,12 @@ func policyPatch(plan, state policyModel) policyDoc {
 		patch.Resources = resourcesOf(plan)
 	}
 	if !plan.Entries.Equal(state.Entries) {
-		patch.Entries = entriesOf(plan.Entries)
+		entries := *entriesOf(plan.Entries)
+		for _, p := range mappingsKept(plan, state) {
+			entries = append(entries, policyEntry{Principal: p, Actions: []string{"read"}})
+		}
+		sortEntries(entries)
+		patch.Entries = &entries
 	}
 	return patch
 }

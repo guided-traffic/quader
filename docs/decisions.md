@@ -25116,10 +25116,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TFP
 
-40 questions on [spec/terraform-provider.md](spec/terraform-provider.md).
+41 questions on [spec/terraform-provider.md](spec/terraform-provider.md).
 
 <details>
-<summary>Q-TFP: 40 questions</summary>
+<summary>Q-TFP: 41 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25163,6 +25163,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TFP-7790](spec/terraform-provider.md#q-tfp-7790--a-nullable-member-left-out-is-cleared) | A nullable member left out is cleared | Decided by the development agent on 2026-12-28 | (a) A member that may be `null` and whose default is `null` is optional and not computed | [ADR-345](#adr-345--the-providers-repository-resource-is-generated-from-the-document-and-keeps-its-password-write-only) |
 | [Q-TFP-7800](spec/terraform-provider.md#q-tfp-7800--an-unmarked-object-plans-its-marker) | An unmarked object plans its marker | Decided by the development agent on 2026-12-28 | (a) The answer says that the token's writes mark; the provider plans the computed attribute `managed_by_pipeline` on an object without a marker, and the update writes the object as it is | [ADR-348](#adr-348--what-a-provisioning-pipeline-writes-is-marked-in-one-table-by-the-edges-decision-and-the-services-transactions) |
 | [Q-TFP-7810](spec/terraform-provider.md#q-tfp-7810--a-412-after-the-providers-own-repeat-is-a-success-when-the-object-is-as-planned) | A `412` after the provider's own repeat is a success when the object is as planned | Decided by the development agent on 2026-12-28 | (a) After a `412` to a request the provider had sent before, it reads the object and compares it with the plan | [ADR-344](#adr-344--the-terraform-provider-sends-every-request-through-one-client-of-its-own-and-keeps-the-apis-guards) |
+| [Q-TFP-17370](spec/terraform-provider.md#q-tfp-17370--the-entry-a-mapping-writes-into-its-policy-is-no-change-of-the-policys-plan) | The entry a mapping writes into its policy is no change of the policy's plan | Decided by the development agent on 2026-12-31 | (a) The policy's resource leaves an entry of a CI mapping with exactly `read` out of `entries`, shows it in the computed `mapping_entries` and keeps it when it writes | — |
 
 </details>
 

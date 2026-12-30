@@ -10903,3 +10903,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/auth/principal` | `TestR_BAS_015_AMembershipEventNamesEachMemberByID`: two members against the event's schema | under 0.01 s | literals | none measurable |
 
 With 25 formats the same: a member knows no format.
+
+## 629. What a mapping beside its policy adds (SRF-MAPPINGPOLICYPLAN-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/tfprovider` | `TestR_TFP_009_AMappingsEntryIsTheMappings`: seven policies through the provider's protocol, in process | 0.1 s | a few hundred bytes | none measurable |
+| Integration, `tfprovider` | `TestR_TFP_009_AMappingAndItsPolicySideBySide`: a project, a policy and a mapping, two applies with the pinned Terraform | 5.7 s | rows only, no artifact | `integration` 5.7 s |
+
+With 25 formats the same: neither resource knows a format.

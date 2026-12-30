@@ -41,6 +41,72 @@ func (e *env) wantEntries(project, name string, want map[string][]string) resour
 	}
 }
 
+// TestR_TFP_009_AMappingAndItsPolicySideBySide: a policy and the CI mapping that lists it, both in the code. The plan after the apply is
+// empty, the mapping's entry stands in mapping_entries, and a change of the policy's entries keeps it, so the mapping lists the policy on.
+func TestR_TFP_009_AMappingAndItsPolicySideBySide(t *testing.T) {
+	e := newEnv(t, "alice")
+	issuer := e.do("POST", "/api/v1/ci/issuers", map[string]any{
+		"name": "gitlab-side", "kind": "gitlab", "issuer": "https://gitlab.example.com", "availableToProjects": true, "validate": false,
+	})
+	if issuer.Status != http.StatusCreated {
+		t.Fatalf("the issuer answered %d %s", issuer.Status, issuer.Body)
+	}
+	side := func(entries string) string {
+		return config(e.endpoint(), e.token, `resource "quader_project" "p" {
+  key          = "tfp-side"
+  display_name = "Side by side"
+}
+
+resource "quader_project_policy" "publish" {
+  project      = quader_project.p.key
+  name         = "publish"
+  repositories = ["@any-local"]
+`+entries+`
+}
+
+resource "quader_project_ci_mapping" "release" {
+  project  = quader_project.p.key
+  issuer   = "gitlab-side"
+  name     = "release"
+  priority = 10
+  match    = jsonencode({ all = [{ claim = "project_id", equals = "4711" }, { claim = "ref_protected", equals = "true" }] })
+  grants   = { policies = [quader_project_policy.publish.name] }
+}`)
+	}
+	const principal = "ci:gitlab-side/tfp-side/release"
+	lists := func(*terraform.State) error {
+		a := e.do("GET", "/api/v1/projects/tfp-side/ci/mappings/gitlab-side/release", nil)
+		if a.Status != http.StatusOK {
+			return fmt.Errorf("the mapping answered %d", a.Status)
+		}
+		if got := fmt.Sprint(a.JSON(e.t)["grants"].(map[string]any)["policies"]); got != "[publish]" {
+			return fmt.Errorf("the mapping lists the policies %s, want publish", got)
+		}
+		return nil
+	}
+	empty := resource.ConfigPlanChecks{PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}}
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: providers(),
+		Steps: []resource.TestStep{
+			{
+				Config:           side(""),
+				Check:            resource.ComposeAggregateTestCheckFunc(lists, e.wantEntries("tfp-side", "publish", map[string][]string{principal: {"read"}})),
+				ConfigPlanChecks: empty,
+			},
+			{
+				Config: side(`  entries = [{ principal = "user:alice", actions = ["write"] }]`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					lists,
+					e.wantEntries("tfp-side", "publish", map[string][]string{principal: {"read"}, "user:alice": {"annotate", "deploy", "read"}}),
+					resource.TestCheckResourceAttr("quader_project_policy.publish", "mapping_entries.0", principal),
+					resource.TestCheckResourceAttr("quader_project_policy.publish", "entries.#", "1"),
+				),
+				ConfigPlanChecks: empty,
+			},
+		},
+	})
+}
+
 // TestR_TFP_009_AProjectPolicysLifeCycle: a project policy with a preset and a package pattern is created and planned empty (the
 // server's expanded actions are the preset), its entries and patterns are changed in place, an import block imports it without a
 // change, and the destroy deletes it. On the role api, with the administrator's token.
