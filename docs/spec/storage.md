@@ -3303,6 +3303,8 @@ Priority: **P1** · Covers: ART-021, ART-022, ART-023, ART-024, ART-025
   [Q-STOR-872](#q-stor-872--a-property-key-shows-every-character-it-holds-and-a-reserved-namespace-is-reserved-in-every-letter-case)).
   A stored key that breaks the rule on hidden characters or on the letter case is read and removed by its exact bytes, never set.
   A new format reserves its own by declaring it.
+- A format's own property is cut at 2,400 characters; the file keeps the whole text
+  ([Q-STOR-70210](#q-stor-70210--a-formats-property-is-cut-where-it-is-written)).
 - Writable in local repositories and remote caches. Through a virtual repository the read answers the properties of the item it
   serves: the first member the routing admits for the path (local members in order, then the remote members' caches; no upstream is
   asked) that holds the path and whose item the caller may read, named by `resolvedFrom`; a write answers `422 not_applicable`
@@ -17245,6 +17247,27 @@ root's. In which order does an act of several packages take its rows?
 
 **Applied in the spec:** R-STOR-019, R-STOR-023, [architecture.md](architecture.md) R-ARCH-008,
 [formats/helm.md](formats/helm.md) R-HELM-012, [formats/cran.md](formats/cran.md) R-CRAN-014, [formats/rpm.md](formats/rpm.md) R-RPM-013.
+
+### Q-STOR-70210 · A format's property is cut where it is written
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-LONGTEXT-1) — selected from the options below; it stands until
+the owner objects. **Built:** `properties` of [writer.go](../../internal/packages/writer.go) with `MaxValueLength` of
+[properties.go](../../internal/properties/properties.go). Tests: unit `TestR_STOR_020_AFormatsPropertyIsCutAtTheLongestValue`, integration
+`TestR_ARCH_028_WhatAPackageSaysOfItselfIsStoredCleaned`.
+
+Context: a format writes facts of an artifact as properties of its file: a summary, a license, a requirement. The artifact's author sets
+their length, a property holds 2,400 characters, and a longer one failed the commit.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The shared writer cuts every value (chosen) | One place; a new format has it | The property search does not find words past the cut |
+| (b) Each format cuts its own | A format could choose what stays | One forgotten value refuses a package |
+| (c) A longer column | Nothing is cut | A text of any length in every reading of a file's properties |
+
+**Choice:** (a). A property is shown and searched; a list is cut where it stands, also inside a member. No rule of Quader's and no
+client's answer rests on a value that can be longer: those that are read back (a mark, a stamp, a kind, a checksum, a module's
+subdirectory of at most 255 bytes) are short.
+**Applied in the spec:** R-STOR-020.
 
 ### H-4810 · A file that a copy adds to a held PyPI file or gem is stored and not named
 

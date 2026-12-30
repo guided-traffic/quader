@@ -10707,3 +10707,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/pub` | the bounds an archive is read with | under 0.01 s | none; no archive is built | none measurable |
 
 No integration and no end-to-end case. With 25 formats the same.
+
+## 611. What a very long text in a package's metadata adds (SRF-LONGTEXT-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/packages` | a property is cut at the longest value | under 0.01 s | three texts, 10 KB | none measurable |
+| Unit, `internal/formats/pypi/dist` | a `Requires-Python` at its bound and past it | under 0.01 s | two texts of 8 KB | none measurable |
+| Integration, `packages` | one property more in `TestR_ARCH_028_WhatAPackageSaysOfItselfIsStoredCleaned` | under 0.01 s | 6 KB | none measurable |
+
+The writer is shared, so no format has a case of its own. With 25 formats the same.

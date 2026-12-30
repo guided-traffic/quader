@@ -165,6 +165,21 @@ func TestR_PYPI_005_TheFieldsOfTheMetadata(t *testing.T) {
 	}
 }
 
+// TestR_PYPI_005_ARequiresPythonIsBounded: a Requires-Python of 4,096 characters, of several bytes each, is read whole, one of 4,097 is
+// refused by its name and not cut: a cut condition is another one. Two texts of 8 KB, microseconds.
+func TestR_PYPI_005_ARequiresPythonIsBounded(t *testing.T) {
+	longest := strings.Repeat("ü", 4096)
+	m, err := ParseMetadata([]byte(metadata("six", "1.0") + "Requires-Python: " + longest + "\n"))
+	if err != nil || m.RequiresPython != longest {
+		t.Fatalf("4,096 characters: %d bytes read, %v", len(m.RequiresPython), err)
+	}
+	_, err = ParseMetadata([]byte(metadata("six", "1.0") + "Requires-Python: " + longest + "x\n"))
+	wantCode(t, err, errs.CodeInvalidDistribution)
+	if e, _ := errs.As(err); e.Detail != "The metadata's Requires-Python is longer than 4,096 characters." {
+		t.Errorf("the refusal says %q", e.Detail)
+	}
+}
+
 // TestR_PYPI_005_AMetadataThatDisagreesWithTheFileNameIsRefused: the file name, the metadata and the wheel's .dist-info directory are
 // one project and one version (Q-PYPI-7); a disagreement of the metadata is invalid_filename, of the directory invalid_distribution.
 func TestR_PYPI_005_AMetadataThatDisagreesWithTheFileNameIsRefused(t *testing.T) {

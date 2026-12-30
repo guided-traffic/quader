@@ -3,6 +3,7 @@ package packages
 import (
 	"encoding/json"
 	"maps"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -73,5 +74,23 @@ func TestR_API_029_APackageNameHoldsNoControlCharacter(t *testing.T) {
 		if err := checkName(name); err != nil {
 			t.Errorf("%q: %v", name, err)
 		}
+	}
+}
+
+// TestR_STOR_020_AFormatsPropertyIsCutAtTheLongestValue: a property of 2,401 characters, some of several bytes and one the database refuses,
+// is written as its first 2,400; one of 2,400 stays whole. A few kilobytes, microseconds.
+func TestR_STOR_020_AFormatsPropertyIsCutAtTheLongestValue(t *testing.T) {
+	whole := "\U0001F4E6\x00" + strings.Repeat("\u00fc", 2398)
+	doc, err := properties(map[string]string{"npm.whole": whole, "npm.long": whole + "x", "npm.short": ""})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]string
+	if err := json.Unmarshal([]byte(doc), &got); err != nil {
+		t.Fatal(err)
+	}
+	want := "\U0001F4E6\uFFFD" + strings.Repeat("\u00fc", 2398)
+	if !maps.Equal(got, map[string]string{"npm.whole": want, "npm.long": want, "npm.short": ""}) {
+		t.Errorf("the lengths are %d and %d characters, want 2,400 both", len([]rune(got["npm.whole"])), len([]rune(got["npm.long"])))
 	}
 }

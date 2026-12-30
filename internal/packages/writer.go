@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/packages/scripts"
+	itemprops "github.com/guided-traffic/quader/internal/properties"
 	"github.com/guided-traffic/quader/internal/storedtext"
 )
 
@@ -374,8 +375,8 @@ func (w *Writer) ItemsWithProperty(ctx context.Context, key string, items []int6
 }
 
 // SetProperties replaces the properties of an item below the writer's namespace
-// prefix; a key outside it is refused. The package the item belongs to, if any,
-// changes with them.
+// prefix; a key outside it is refused, a value longer than a property's is cut. The
+// package the item belongs to, if any, changes with them.
 func (w *Writer) SetProperties(ctx context.Context, item int64, props map[string]string) error {
 	if w.prefix == "" {
 		return errs.E(errs.Internal, errs.CodeInternal, "packages: this writer has no property namespace")
@@ -436,9 +437,14 @@ func attributes(raw json.RawMessage) (string, error) {
 	return string(storedtext.JSON(raw)), nil
 }
 
-// properties is the properties of an item as the JSON object the statement takes, cleaned as attributes are.
+// properties is the properties of an item as the JSON object the statement takes, cleaned as attributes are. A value is cut at the longest
+// one the table holds: a property is shown and searched, and the file keeps the whole text (storage.md R-STOR-020).
 func properties(props map[string]string) (string, error) {
-	raw, err := json.Marshal(props)
+	held := make(map[string]string, len(props))
+	for k, v := range props {
+		held[k] = storedtext.Cut(v, itemprops.MaxValueLength)
+	}
+	raw, err := json.Marshal(held)
 	if err != nil {
 		return "", err
 	}

@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/meta"
@@ -17,8 +18,9 @@ import (
 )
 
 // TestR_ARCH_028_WhatAPackageSaysOfItselfIsStoredCleaned: a version whose attributes, properties, dependencies and runtime hold U+0000 and
-// bytes that are no UTF-8 is written by the shared writers in one transaction and reads back with U+FFFD in their place. In process,
-// without a replica: one version, one file row, a few hundred bytes; about 0.05 s beside the stack.
+// bytes that are no UTF-8 is written by the shared writers in one transaction and reads back with U+FFFD in their place, and a property of
+// 3,000 characters with its first 2,400 (R-STOR-020). In process, without a replica: one version, one file row, 3 KB; about 0.05 s beside
+// the stack.
 func TestR_ARCH_028_WhatAPackageSaysOfItselfIsStoredCleaned(t *testing.T) {
 	st, ctx := testenv.NewStack(t, testenv.StackOptions{Name: "cleaned"}), context.Background()
 	st.Repository("npm-local", "local", "npm", `{}`)
@@ -47,7 +49,7 @@ func TestR_ARCH_028_WhatAPackageSaysOfItselfIsStoredCleaned(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if err := w.SetProperties(ctx, item, map[string]string{"npm.license": "MIT\x00"}); err != nil {
+		if err := w.SetProperties(ctx, item, map[string]string{"npm.license": "MIT\x00", "npm.long": strings.Repeat("ü", 3000)}); err != nil {
 			return err
 		}
 		qs, err := deprows.Queries(tx)
@@ -63,7 +65,8 @@ func TestR_ARCH_028_WhatAPackageSaysOfItselfIsStoredCleaned(t *testing.T) {
 	}
 	for _, c := range []struct{ query, want string }{
 		{`SELECT (attributes ->> 'description') || '|' || (attributes ->> 'author') FROM package_versions`, "a\uFFFDb\uFFFD|Caf\uFFFD"},
-		{`SELECT key || '|' || value FROM item_properties`, "npm.license|MIT\uFFFD"},
+		{`SELECT key || '|' || value FROM item_properties WHERE key = 'npm.license'`, "npm.license|MIT\uFFFD"},
+		{`SELECT value FROM item_properties WHERE key = 'npm.long'`, strings.Repeat("ü", 2400)},
 		{`SELECT name || '|' || kind || '|' || range FROM package_dependencies`, "b\uFFFD|k\uFFFD|@ https://e.test/\uFFFD\uFFFD"},
 		{`SELECT product || '|' || declared FROM package_runtimes`, "nodejs|>=20\uFFFD\uFFFD"},
 	} {

@@ -8,6 +8,7 @@ import (
 	"io"
 	"path"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/pypi/names"
@@ -15,10 +16,12 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
-// The bounds of the core metadata a distribution carries (R-PYPI-005): the file, and each of its lines with its continuations.
+// The bounds of the core metadata a distribution carries (R-PYPI-005): the file, each of its lines with its continuations, and the
+// characters of its Requires-Python, which every reading of the project's page carries (Q-PYPI-17870).
 const (
-	MaxMetadataBytes = 4 << 20
-	MaxLineBytes     = 64 << 10
+	MaxMetadataBytes  = 4 << 20
+	MaxLineBytes      = 64 << 10
+	MaxRequiresPython = 4096
 )
 
 // MaxEntries bounds the entries of a distribution, folders included, in place of the 10,000 of R-ARCH-028 (Q-PYPI-380): real ones hold up
@@ -279,7 +282,8 @@ func refusal(ctx context.Context, err error) error {
 // ParseMetadata reads a core metadata file: header fields of the email message format, `Name: value`, a line that starts with white
 // space continuing the field before it, and a body after the first empty line that is the description (metadata version 2.1). The
 // fields Metadata-Version, Name and Version are required; Name must be a valid project name and Version a PEP 440 version. A line with
-// its continuations longer than MaxLineBytes, and a file longer than MaxMetadataBytes, is refused.
+// its continuations longer than MaxLineBytes, a file longer than MaxMetadataBytes and a Requires-Python longer than MaxRequiresPython are
+// refused.
 func ParseMetadata(raw []byte) (Metadata, error) {
 	if len(raw) > MaxMetadataBytes {
 		return Metadata{}, invalidMetadata(fmt.Sprintf("is larger than %d bytes", MaxMetadataBytes))
@@ -348,6 +352,8 @@ func ParseMetadata(raw []byte) (Metadata, error) {
 		return Metadata{}, invalidMetadata("has no Name")
 	case version == "":
 		return Metadata{}, invalidMetadata("has no Version")
+	case utf8.RuneCountInString(m.RequiresPython) > MaxRequiresPython:
+		return Metadata{}, errs.E(errs.Invalid, errs.CodeInvalidDistribution, "The metadata's Requires-Python is longer than 4,096 characters.")
 	}
 	if err := names.Check(m.Name); err != nil {
 		return Metadata{}, errs.E(errs.Invalid, errs.CodeInvalidName, "The metadata's Name "+quote(m.Name)+" is no project name: "+err.Error()+".")

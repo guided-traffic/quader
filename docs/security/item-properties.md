@@ -23,7 +23,7 @@ them, what a writer cannot reach, and what the bounds keep a writer from doing t
 
 | Bound | Value | What it keeps |
 |---|---|---|
-| A key, a value | 255 and 2,400 characters, no control characters (a value may hold a tab) | the index of `item_properties` and the search's `key=value` form |
+| A key, a value | 255 and 2,400 characters, no control characters (a value may hold a tab); a format's own value is cut there | the index of `item_properties` and the search's `key=value` form |
 | A key's characters | none that is not displayed (Unicode Cf, Zl, Zp: zero-width characters, bidirectional controls, U+FEFF); `400` or `422` as for any malformed key, but for the removal of a stored one ([Q-STOR-872](../spec/storage.md#q-stor-872--a-property-key-shows-every-character-it-holds-and-a-reserved-namespace-is-reserved-in-every-letter-case)) | what a reader sees is the whole key |
 | Values per item | `storage.properties.max_values_per_item`, 1,000 by default | one item's rows; a change past it is rolled back (`422 property_values_exceeded`) |
 | Items of a recursive change | `storage.properties.max_recursive_items`, 100,000 by default | one transaction's size; counted before a row is read (`422 property_subtree_too_large`); the count asked beforehand stops there |

@@ -251,6 +251,8 @@ kit) is refused by `Inspect` with `422 content_refused`, as every format's is (R
   `Version`, `Summary`, `Requires-Python`, `Requires-Dist`, `Provides-Extra`, `License-Expression` (else `License`, else the
   `License ::` classifiers), `Classifier`, `Keywords`, `Project-URL`, `Home-page`, `Author`, `Maintainer`, `Description` with
   `Description-Content-Type`. The rest stays in the file. A wheel's three tags are read from its name.
+- A `Requires-Python` of more than 4,096 characters is refused with `400 invalid_distribution`; a remote stores the file without its facts
+  (R-PYPI-012, [Q-PYPI-17870](#q-pypi-17870--a-requires-python-past-its-bound-is-refused-not-cut)).
 - The properties `pypi.name` (the display name), `pypi.version` and `pypi.summary` are set on the file, so the property search and the
   package search find it (PKG-PYPI-021).
 - The reader is the format's, on `internal/formats/untrusted`: a zip or tar with an entry beyond its bound, a path outside the
@@ -2221,6 +2223,23 @@ Context: installing a source distribution runs the package's build code; a wheel
 | (b) Read `setup.py` or the build backend's name | Says more | Proves nothing: any backend runs code. Quader reads no build script (H-3253) |
 
 **Choice:** (a). **Applied in the spec:** R-PYPI-021.
+
+### Q-PYPI-17870 · A `Requires-Python` past its bound is refused, not cut
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-LONGTEXT-1) — selected from the options below; it stands until the
+owner objects. **Built:** `ParseMetadata` of [metadata.go](../../../internal/formats/pypi/dist/metadata.go). Test:
+`TestR_PYPI_005_ARequiresPythonIsBounded`.
+
+Context: a header line may have 64 KiB, the row of a file holds 4,096 characters of `Requires-Python`. A longer one could not be
+stored. The longest of 99,013 files of 34 projects of the public index has 53 characters [V].
+
+| Option | For | Against |
+|---|---|---|
+| (a) Refuse it in the reader (chosen) | An upload learns what is wrong. A remote keeps the file as one whose metadata is not read | A file on a remote's page of the project has no facts |
+| (b) Cut it | The file is stored with its facts | A cut condition is another condition |
+| (c) A wider column | Nothing is refused | Up to 64 KiB of one file in every reading of the project's page, for a text no real file has |
+
+**Choice:** (a). **Applied in the spec:** R-PYPI-005.
 
 ## What this does not cover
 

@@ -1042,7 +1042,8 @@ line was out (`ServeRequest` hands the route a writer that tells the host), for 
 - the read stores and the writer refuse a repository outside the request's scope with an internal error (Q-ARCH-260);
 - a transaction (`Write`, `Ingest().Commit`, `Remove`, `Restore`, `Seed`) is undone as a whole when its function or a `Before` hook fails: rows and notifications vanish;
   a commit sends the notifications and runs the `After` hooks;
-- `Claim` on a writer bound to no request (`Seed`) answers an internal error; `SetProperties` refuses a key outside the descriptor's `PropertyPrefix`;
+- `Claim` on a writer bound to no request (`Seed`) answers an internal error; `SetProperties` refuses a key outside the descriptor's
+  `PropertyPrefix`. Hand a property's text over whole: the platform's writer cuts it at 2,400 characters (Q-STOR-70210), the kit's keeps it;
 - a commit (its lead and its companions), a link and a fill at a path the item store refuses answer `400 invalid_path` ([Q-ARCH-1960](../spec/architecture.md#q-arch-1960--the-item-store-holds-every-path-it-writes-to-the-rules-of-a-requests-own-path));
 - `Ingest().Commit` of the same content at the same path is an identical commit that runs no hook; other content without `MayOverwrite` is refused, unless it is the content `MayReplace` names;
 - `Authorize` asks with the request kind of `formats.DecisionKind`, which `h.Authorizations()` lists as `Kind`; `HostOptions.RefuseArtifacts` refuses every read asked as an

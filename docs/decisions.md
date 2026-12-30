@@ -23527,10 +23527,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PYPI
 
-54 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
+55 questions on [spec/formats/pypi.md](spec/formats/pypi.md).
 
 <details>
-<summary>Q-PYPI: 54 questions</summary>
+<summary>Q-PYPI: 55 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23588,6 +23588,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PYPI-380](spec/formats/pypi.md#q-pypi-380--a-distribution-holds-at-most-150000-entries) | A distribution holds at most 150,000 entries | Decided by the development agent on 2026-12-25 | (b) 150,000 for a wheel and a source distribution, a bound of the pass as conda's ([Q-CONDA-86](spec/formats/conda.md#q-conda-86--what-info-holds-is-bounded-as-a-pass-that-keeps-nothing-in-both-forms)) | — |
 | [Q-PYPI-7170](spec/formats/pypi.md#q-pypi-7170--a-copy-says-why-the-page-was-not-renewed-through-the-one-classification-and-the-refusal-is-a-conflict) | A copy says why the page was not renewed through the one classification, and the refusal is a conflict | Decided by the development agent on 2026-12-27 | (a) The background upstream gets `Renew`, which returns why the page was not renewed, classified and worded by the functions of a file's failed fetch; PyPI puts it under its refusal as the cause, and the host reads it there | [ADR-580](#adr-580--a-copy-out-of-a-pypi-remote-asks-the-remotes-upstream-for-what-the-copy-needs-and-the-remote-lacks) |
 | [Q-PYPI-8410](spec/formats/pypi.md#q-pypi-8410--the-page-says-by-the-files-that-an-installation-builds) | The page says by the files that an installation builds | Decided by the development agent on 2026-12-29 (package SRF-INSTALLSCRIPTS-1) | (a). | — |
+| [Q-PYPI-17870](spec/formats/pypi.md#q-pypi-17870--a-requires-python-past-its-bound-is-refused-not-cut) | A `Requires-Python` past its bound is refused, not cut | Decided by the development agent on 2026-12-30 (package SRF-LONGTEXT-1) | (a) Refuse it in the reader | — |
 
 </details>
 
@@ -24552,10 +24553,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-428 questions on [spec/storage.md](spec/storage.md).
+429 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 428 questions</summary>
+<summary>Q-STOR: 429 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24987,6 +24988,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-51500](spec/storage.md#q-stor-51500--whoever-chooses-a-repositorys-sets-sees-every-set-without-its-repositories) | Whoever chooses a repository's sets sees every set, without its repositories | Decided by the development agent on 2026-12-28 (package GAP-66) | (a) A list of its own at the repository, for a holder of `manage` there | — |
 | [Q-STOR-51501](spec/storage.md#q-stor-51501--the-count-of-a-recursive-change-is-asked-before-it-and-stops-at-the-bound) | The count of a recursive change is asked before it and stops at the bound | Decided by the development agent on 2026-12-28 (package GAP-66) | (a) An operation of its own that decides and counts as the change does | — |
 | [Q-STOR-60750](spec/storage.md#q-stor-60750--an-act-of-several-packages-takes-all-their-package-rows-before-its-first-unit) | An act of several packages takes all their package rows before its first unit | Decided by the development agent on 2026-12-30 (package SRF-COPYLOCKORDER-1) | (b) All package rows first, through one hook the platform calls once per act | — |
+| [Q-STOR-70210](spec/storage.md#q-stor-70210--a-formats-property-is-cut-where-it-is-written) | A format's property is cut where it is written | Decided by the development agent on 2026-12-30 (package SRF-LONGTEXT-1) | (a) The shared writer cuts every value | — |
 
 </details>
 
