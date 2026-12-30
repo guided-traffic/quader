@@ -17904,10 +17904,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 <!-- coverage-gen:begin decisions -->
 ### Q-AGENT
 
-66 questions on [spec/agent.md](spec/agent.md).
+67 questions on [spec/agent.md](spec/agent.md).
 
 <details>
-<summary>Q-AGENT: 66 questions</summary>
+<summary>Q-AGENT: 67 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -17977,6 +17977,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AGENT-77](spec/agent.md#q-agent-77--quader-reads-the-models-list-itself-as-a-stream-up-to-8-mib) | Quader reads the models list itself, as a stream, up to 8 MiB | Decided by the development agent on 2026-12-24 | (d), for the request without the key and the one with it, which goes to the endpoint's origin only (Q-AGENT-28). | — |
 | [Q-AGENT-8850](spec/agent.md#q-agent-8850--the-browsers-history-holds-the-tool-calls-a-turn-ran) | The browser's history holds the tool calls a turn ran | Decided by the development agent on 2026-12-30 | (a) `done` holds the calls that were run and their answers; the turn and the check share one constant | — |
 | [Q-AGENT-8860](spec/agent.md#q-agent-8860--a-turn-keeps-1-mib-of-its-tools-results-and-decodes-no-text-of-more-than-16384-values) | A turn keeps 1 MiB of its tools' results and decodes no text of more than 16,384 values | Decided by the development agent on 2026-12-30 | (a) and (a), constants without a setting. | — |
+| [Q-AGENT-18430](spec/agent.md#q-agent-18430--the-browser-sends-the-part-of-a-long-conversation-that-one-turn-takes) | The browser sends the part of a long conversation that one turn takes | Decided by the development agent on 2026-12-31 | (a). | — |
 
 </details>
 

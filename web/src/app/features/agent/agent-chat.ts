@@ -1,5 +1,5 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
-import { AgentAction, AgentApi, AgentEvent, AgentMessage } from '../../api/agent-api';
+import { AgentAction, AgentApi, AgentEvent, AgentMessage, AgentView } from '../../api/agent-api';
 import { ApiError } from '../../api/problem';
 import { agentHistoryKey } from '../../core/agent-history-key';
 import { AgentStatus, VISITOR } from '../../core/agent-status';
@@ -12,6 +12,12 @@ import { AgentViewer } from './agent-view';
  * model that keeps asking for actions stops here and the user asks again.
  */
 export const MAX_ACTION_ROUNDS = 8;
+
+/** What a turn takes (R-AGENT-002): the bytes of its request and the messages of its conversation. */
+export const MAX_TURN_BYTES = 1_048_576;
+export const MAX_TURN_MESSAGES = 500;
+/** What stands in place of a tool result that is not sent (R-AGENT-008); the model reads it, so it is English. */
+export const LEFT_OUT = '[Left out: the conversation is longer than one turn takes.]';
 
 /** The window on which the panel takes the whole width (agent-panel.scss): it covers the view it fills. */
 const COVERING = '(max-width: 35.99rem)';
@@ -47,13 +53,18 @@ export function entriesOf(history: readonly AgentMessage[]): AgentEntry[] {
     if (m.content) out.push({ kind: 'assistant', text: m.content });
     for (const call of m.tool_calls ?? []) {
       const name = call.function.name;
-      if (name !== 'ui_navigate' && name !== 'form_fill') continue;
+      if (!isAction(name)) continue;
       const result = results.get(call.id);
       if (result === undefined) continue;
       out.push(actionEntry(name, call.function.arguments ?? '', result));
     }
   }
   return out;
+}
+
+/** Whether the tool is one the browser carries out (R-AGENT-011). */
+function isAction(tool: string): boolean {
+  return tool === 'ui_navigate' || tool === 'form_fill';
 }
 
 function actionEntry(tool: string, args: string, result: string): AgentEntry {
@@ -79,8 +90,8 @@ function parse(text: string): Record<string, unknown> {
 
 /**
  * The conversation of the signed-in user, or of a visitor, with the assistant (R-AGENT-008, R-AGENT-013): a user's kept in local storage
- * under the user's key, in memory alone where storage is blocked, a visitor's in memory alone for the page's life; sent whole with each
- * turn. A turn streams its answer; the actions it ends with are carried
+ * under the user's key, in memory alone where storage is blocked, a visitor's in memory alone for the page's life; sent with each turn as
+ * far as a turn takes it (`sendable`). A turn streams its answer; the actions it ends with are carried
  * out in the browser (`AgentViewer`) and their results sent with the next turn, until the model answers without one.
  */
 @Injectable({ providedIn: 'root' })
@@ -97,9 +108,10 @@ export class AgentChat {
   private readonly _wait = signal<AgentWait | null>(null);
   private readonly _failure = signal<ApiError | null>(null);
   private readonly _bounded = signal(false);
+  private readonly _leftOut = signal(0);
   private running: AbortController | null = null;
 
-  /** The conversation's messages, as each turn sends them. */
+  /** The conversation's messages, whole; a turn sends what it takes of them. */
   readonly history = this._history.asReadonly();
   /** The lines the panel shows. */
   readonly entries = computed(() => entriesOf(this._history()));
@@ -112,6 +124,11 @@ export class AgentChat {
   readonly failure = this._failure.asReadonly();
   /** The last question took `MAX_ACTION_ROUNDS` rounds of actions and stopped. */
   readonly bounded = this._bounded.asReadonly();
+  /** The line of `entries` that is the first question the last turn sent; -1 while it sent them all. */
+  readonly readFrom = computed(() => {
+    let left = this._leftOut();
+    return left === 0 ? -1 : this.entries().findIndex((e) => e.kind === 'user' && left-- === 0);
+  });
 
   constructor() {
     // Each signed-in user reads their own conversation; signing out (or another user signing in) leaves nothing of the last in memory.
@@ -121,7 +138,9 @@ export class AgentChat {
         this.stop();
         this._failure.set(null);
         this._bounded.set(false);
-        this._history.set(p === null ? [] : this.read(p));
+        const history = p === null ? [] : this.read(p);
+        this._history.set(history);
+        this._leftOut.set(sendable(history, null).leftOut);
       });
     });
   }
@@ -141,6 +160,7 @@ export class AgentChat {
     this._failure.set(null);
     this._bounded.set(false);
     this._history.set([]);
+    this._leftOut.set(0);
     const p = this.principal();
     if (p !== null && p !== VISITOR) this.storage.remove('local', agentHistoryKey(p));
   }
@@ -203,8 +223,11 @@ export class AgentChat {
     const actions: AgentAction[] = [];
     let failure: ApiError | null = null;
     let done = false;
+    const view = this.viewer.view();
+    const { messages, leftOut } = sendable(this._history(), view);
+    this._leftOut.set(leftOut);
     await this.api.turn(
-      { messages: this._history(), view: this.viewer.view() },
+      { messages, view },
       (event: AgentEvent) => {
         if (signal.aborted) return;
         switch (event.kind) {
@@ -265,14 +288,19 @@ export class AgentChat {
 
   /**
    * Writes the history under the user's key; blocked storage keeps it in memory for the page's life, and so does a visitor's
-   * conversation always (Q-AGENT-61): a visitor has no key of their own, and nothing of it stays in the browser.
+   * conversation always (Q-AGENT-61): a visitor has no key of their own, and nothing of it stays in the browser. Storage that takes no
+   * more gets the history with its oldest tool results left out.
    */
   private save(): void {
     const p = this.principal();
     if (p === null || p === VISITOR) return;
     const history = this._history();
     if (history.length === 0) this.storage.remove('local', agentHistoryKey(p));
-    else this.storage.set('local', agentHistoryKey(p), JSON.stringify(history));
+    else if (!this.storage.set('local', agentHistoryKey(p), JSON.stringify(history))) {
+      const kept = [...history];
+      leaveOutResults(kept, 0, bytes(kept) - MAX_TURN_BYTES);
+      this.storage.set('local', agentHistoryKey(p), JSON.stringify(kept));
+    }
   }
 }
 
@@ -296,6 +324,60 @@ export function completed(history: readonly AgentMessage[]): AgentMessage[] {
     }
   }
   return out;
+}
+
+const encoder = new TextEncoder();
+
+/** The bytes of a value as a request carries it. */
+function bytes(value: unknown): number {
+  return encoder.encode(JSON.stringify(value)).length;
+}
+
+/**
+ * Leaves tool results out of `messages`, from index `from` on, the oldest first, until `over` bytes are gone, and answers how many are
+ * still over. A result shorter than the line in its place stays, and so do the browser's own answers of its actions: the panel reads them.
+ */
+function leaveOutResults(messages: AgentMessage[], from: number, over: number): number {
+  const actions = new Set<string>();
+  for (let i = from; i < messages.length && over > 0; i++) {
+    const m = messages[i]!;
+    for (const call of m.tool_calls ?? []) if (isAction(call.function.name)) actions.add(call.id);
+    if (m.role !== 'tool' || actions.has(m.tool_call_id ?? '')) continue;
+    const short: AgentMessage = { ...m, content: LEFT_OUT };
+    const gain = bytes(m) - bytes(short);
+    if (gain <= 0) continue;
+    messages[i] = short;
+    over -= gain;
+  }
+  return over;
+}
+
+/**
+ * What a turn takes of a history (R-AGENT-008, Q-AGENT-18430): past its messages the oldest questions are left out, each with everything up
+ * to the next; past its bytes first the oldest tool results, then the oldest questions. The last question always stays, and so does the
+ * answer of every tool call sent. `leftOut` counts the questions left out.
+ */
+export function sendable(history: readonly AgentMessage[], view: AgentView | null): { readonly messages: AgentMessage[]; readonly leftOut: number } {
+  const messages = [...history];
+  let first = 0;
+  let leftOut = 0;
+  /** Leaves the oldest question out and answers the bytes that go with it; 0 when it is the last. */
+  const leaveOutQuestion = (): number => {
+    const next = messages.findIndex((m, i) => i > first && m.role === 'user');
+    if (next < 0) return 0;
+    const gone = messages.slice(first, next).reduce((sum, m) => sum + bytes(m) + 1, 0);
+    first = next;
+    leftOut++;
+    return gone;
+  };
+  while (messages.length - first > MAX_TURN_MESSAGES && leaveOutQuestion() > 0);
+  let over = leaveOutResults(messages, first, bytes({ messages: messages.slice(first), view }) - MAX_TURN_BYTES);
+  while (over > 0) {
+    const gone = leaveOutQuestion();
+    if (gone === 0) break;
+    over -= gone;
+  }
+  return { messages: messages.slice(first), leftOut };
 }
 
 /** A tool message that answers a `form_fill` the form took. */

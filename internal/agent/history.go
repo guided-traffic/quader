@@ -36,6 +36,13 @@ type FunctionCall struct {
 // as a turn runs of one and so hands the browser.
 const maxMessages = 500
 
+// A tool call's id and its tool's name are bounded as the document bounds them (AgentToolCall): a turn hands the browser no call past
+// them, so the next turn takes what this one wrote.
+const (
+	maxCallID   = 256
+	maxToolName = 64
+)
+
 // CheckHistory holds the history of a turn to R-AGENT-002: at least one message, the roles user, assistant and tool only (a system
 // message is refused: the instructions are the server's), a user message with text, a tool message naming the call it answers, an
 // assistant's tool calls with an id and a name, and the last message the user's or a tool's. A fault is refused at its message's
@@ -136,19 +143,20 @@ func assistantParam(m Message) openai.ChatCompletionMessageParamUnion {
 	return openai.ChatCompletionMessageParamUnion{OfAssistant: &a}
 }
 
-// identified gives each call the endpoint sent without an id one of Quader's: its answer, an action's from the browser too, names it.
+// identified gives each call the endpoint sent without an id, or with one longer than maxCallID, one of Quader's: its answer, an
+// action's from the browser too, names it.
 func identified(calls []openai.ChatCompletionMessageToolCallUnion) {
 	for i := range calls {
-		if calls[i].ID == "" {
+		if calls[i].ID == "" || len(calls[i].ID) > maxCallID {
 			calls[i].ID = "call_" + uuid.NewString()
 		}
 	}
 }
 
 // inHistory reports whether the call i of a model's message is one the history holds, with its answer: one of the first MaxToolCalls that
-// has a name. CheckHistory takes no other (Q-AGENT-8850).
+// has a name a tool can have. The next turn takes no other (Q-AGENT-8850).
 func inHistory(i int, c openai.ChatCompletionMessageToolCallUnion) bool {
-	return i < MaxToolCalls && c.Function.Name != ""
+	return i < MaxToolCalls && c.Function.Name != "" && len(c.Function.Name) <= maxToolName
 }
 
 // assistantOf is the history's form of the model's message: its text and the tool calls inHistory names.

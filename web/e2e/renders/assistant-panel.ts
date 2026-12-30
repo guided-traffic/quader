@@ -56,6 +56,11 @@ const words = {
     filled: 'The form is filled in. Check the fields with the mark, then click **Create repository**.',
     description: 'The packages of registry.npmjs.org, cached for the web team.',
     another: 'And a virtual repository beside it?',
+    reviewQuestion: 'Which versions in my projects are deprecated?',
+    review: 'I read the packages of your 14 projects. Three versions are deprecated, all in **web-frontend**: `left-pad` 1.3.0, `request` 2.88.2 and `har-validator` 5.1.5.',
+    nextQuestion: 'And which of them did somebody download this month?',
+    next: 'Only `request` 2.88.2, 41 times, last by the service account **ci-web**.',
+    everything: 'List every version of every package in all projects with its size.',
     there: 'Are you there?',
   },
   de: {
@@ -72,6 +77,11 @@ const words = {
     filled: 'Das Formular ist ausgefüllt. Prüfen Sie die markierten Felder und klicken Sie dann auf **Repository anlegen**.',
     description: 'Die Pakete von registry.npmjs.org, zwischengespeichert für das Web-Team.',
     another: 'Und ein virtuelles Repository daneben?',
+    reviewQuestion: 'Welche Versionen in meinen Projekten sind veraltet?',
+    review: 'Ich habe die Pakete Ihrer 14 Projekte gelesen. Drei Versionen sind veraltet, alle in **web-frontend**: `left-pad` 1.3.0, `request` 2.88.2 und `har-validator` 5.1.5.',
+    nextQuestion: 'Und welche davon hat diesen Monat jemand heruntergeladen?',
+    next: 'Nur `request` 2.88.2, 41 Mal, zuletzt vom Dienstkonto **ci-web**.',
+    everything: 'Nennen Sie jede Version jedes Pakets in allen Projekten mit ihrer Größe.',
     there: 'Sind Sie da?',
   },
 }[locale];
@@ -156,14 +166,18 @@ export async function afterFill(page: Page): Promise<boolean> {
   return narrow;
 }
 
-export async function* assistantPanel(page: Page): AsyncGenerator<string> {
-  await expect(page.locator('main form[data-agent-form="createProjectRepository"]')).toBeVisible();
-  // Each width loads the screen again in the same browser, whose storage keeps the conversation of the width before (R-AGENT-008).
+/** Opens the panel on no conversation: each width loads the screen again in the same browser, whose storage keeps the one before (R-AGENT-008). */
+async function openPanel(page: Page): Promise<void> {
   await page.evaluate(() => {
     for (const key of Object.keys(localStorage)) if (key.startsWith('quader.agent.')) localStorage.removeItem(key);
   });
   await page.locator('.assistant-toggle').click();
   await expect(page.locator('quader-agent-panel #agent-field')).toBeFocused();
+}
+
+export async function* assistantPanel(page: Page): AsyncGenerator<string> {
+  await expect(page.locator('main form[data-agent-form="createProjectRepository"]')).toBeVisible();
+  await openPanel(page);
   yield 'panel';
 
   const release = await holdCalls(page, TURNS, 'POST', (route) => textTurn(route, words.howTo));
@@ -206,6 +220,59 @@ export async function* assistantPanel(page: Page): AsyncGenerator<string> {
   await expect(page.locator('quader-agent-panel [data-testid="agent-off"]')).toBeVisible();
   yield 'off';
   await page.unroute(TURNS, isOff);
+}
+
+const tooLarge: Problem = {
+  type: 'https://quader.dev/problems/payload_too_large',
+  title: 'Content too large',
+  status: 413,
+  code: 'payload_too_large',
+  detail: 'The request body is too large.',
+};
+
+export const assistantLongExpected = [
+  { match: /^POST \/api\/v1\/agent\/turns answered 413$/, why: 'the walk answers a question that gathered more than a turn takes (R-AGENT-008)' },
+];
+
+/** The messages of a turn that read much before it answered: 250 reads with their results, which the panel does not show. */
+function readsBefore(text: string): Message[] {
+  const reads = Array.from({ length: 250 }, (_, i): Message[] => [
+    {
+      role: 'assistant',
+      content: '',
+      tool_calls: [{ id: `read-${i}`, type: 'function', function: { name: 'api_read', arguments: '{"operation":"listVersions"}' } }],
+    },
+    { role: 'tool', tool_call_id: `read-${i}`, content: '{"items":[]}' },
+  ]);
+  return [...reads.flat(), { role: 'assistant', content: text }];
+}
+
+/**
+ * A conversation longer than one turn takes (R-AGENT-008): the line above the first question the assistant still reads, then a question
+ * whose own answers are more than a turn takes.
+ */
+export async function* assistantLong(page: Page): AsyncGenerator<string> {
+  await openPanel(page);
+  let turn = 0;
+  const turns = (route: Route): Promise<void> =>
+    turn++ === 0
+      ? stream(route, [{ name: 'text', data: { text: words.review } }, usage, { name: 'done', data: { messages: readsBefore(words.review) } }])
+      : textTurn(route, words.next);
+  await page.route(TURNS, turns);
+  await ask(page, words.reviewQuestion);
+  await expect(page.locator('quader-agent-panel [data-testid="agent-answer"]')).toHaveCount(1);
+  await ask(page, words.nextQuestion);
+  await expect(page.locator('quader-agent-panel [data-testid="agent-answer"]')).toHaveCount(2);
+  await expect(page.locator('quader-agent-panel [data-testid="agent-left-out"]')).toBeVisible();
+  yield 'line';
+  await page.unroute(TURNS, turns);
+
+  const refused = (route: Route): Promise<void> => problem(route, tooLarge);
+  await page.route(TURNS, refused);
+  await ask(page, words.everything);
+  await expect(page.locator('quader-agent-panel [data-testid="agent-refusal"]')).toBeVisible();
+  yield 'too-large';
+  await page.unroute(TURNS, refused);
 }
 
 /**

@@ -50789,7 +50789,7 @@ components:
         content:
           type: string
           description: The text; a tool's result the server ran is cut at 32 KiB before it is returned (R-AGENT-002).
-          maxLength: 65536
+          maxLength: 1048576
         tool_calls:
           type: array
           maxItems: 32
@@ -50820,7 +50820,7 @@ components:
             arguments:
               type: string
               description: The arguments, a JSON object as text.
-              maxLength: 16384
+              maxLength: 1048576
     SecretField:
       type: object
       additionalProperties: false

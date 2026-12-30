@@ -286,6 +286,7 @@ event or in text and tool calls, 34 tool calls in one message, the history a tur
   answered to the model with a tool error that asks it to answer with what it has. A UI action has no result and still ends the turn. A
   text of more than 16,384 values is not decoded: a read tool's answer gives the sentence that asks for less, a call's arguments a tool
   error ([Q-AGENT-8860](#q-agent-8860--a-turn-keeps-1-mib-of-its-tools-results-and-decodes-no-text-of-more-than-16384-values)).
+  A rest of less than 64 bytes counts as spent.
 - An error of the endpoint is shown as its status, whatever its body; an error it streams as its type and its code
   ([Q-AGENT-76](#q-agent-76--an-error-of-the-model-endpoint-reaches-a-user-as-its-status-or-its-type-and-code)).
 
@@ -300,7 +301,7 @@ Acceptance criteria:
   tool calls than a turn keeps end it with `agent_model_failed` and the bound in the detail; 1,024 whole tool calls in one event pass. A
   message of 34 tool calls runs 32, and the model's next call holds 34 results.
 - The history with the messages of `done` and the browser's answers of the actions passes the next turn's check, also after a message of
-  more calls than a turn runs, with a call without an id or with one without a name.
+  more calls than a turn runs, with a call whose id is missing or too long or whose name is.
 - A turn that asks for 96 reads of 30,000 bytes keeps exactly 1 MiB of results: 35 reads run, the last is cut, and 61 calls are answered as
   not run. After 32 results of 32 KiB a UI action still ends the turn.
 - An answer of the API with 20,000 small values gives the sentence that asks for less; one with 10,000 is filtered as before.
@@ -412,7 +413,12 @@ Built (package AG-9): `AgentChat` of [agent-chat.ts](../../web/src/app/features/
 - The panel keeps the conversation in local storage through `BrowserStorage` (`web/src/app/core/storage.ts`) under the key
   `quader.agent.<principal id>`: the user's ID names the user, the installation's origin, whose storage it is, names the installation
   ([Q-AGENT-48](#q-agent-48--the-conversation-is-kept-under-the-users-id-and-a-call-the-browser-did-not-answer-is-answered-before-the-next-question)).
-  It sends the whole history with each turn.
+- The browser sends what one turn takes, 1 MiB and 500 messages: past it the oldest tool results are replaced by a line that says so, then
+  the oldest questions are left out with their answers. The last question always stays. The conversation it keeps and shows is whole, and
+  the panel marks where the part begins that the assistant reads. A question whose own answers are more than a turn takes is refused, and
+  the panel says to ask more narrowly in a new conversation
+  ([Q-AGENT-18430](#q-agent-18430--the-browser-sends-the-part-of-a-long-conversation-that-one-turn-takes)).
+- Local storage that takes no more keeps the conversation with its oldest tool results replaced the same way, down to 1 MiB.
 - Sign-out, and a sign-out in another tab, remove the key; so does a session that ends without one: the server ends it during use
   (`401 session_expired`, the dialog "Your session has ended"), or a load finds it ended or none, which removes every conversation
   of the browser, and a load signed in as another user removes the conversations of the others. Another user in the same browser
@@ -428,6 +434,8 @@ Built (package AG-9): `AgentChat` of [agent-chat.ts](../../web/src/app/features/
 Acceptance criteria:
 
 - A web unit test: after sign-out the key is gone; a second user's panel starts empty.
+- A web unit test: after a turn with many results that ends in an action, the next turn's body has at most 1 MiB, ends with the action's
+  result and holds an answer for every call.
 
 ### R-AGENT-009 · Per-user limits of turns and tokens, and what each user used
 Priority: **P1** · Covers: quader-only
@@ -1416,7 +1424,7 @@ whether a cut turn resumes.
 
 **Choice:** (a). A cut turn is sent again; its tokens are charged once per call that happened.
 
-**Rationale:** the history is the browser's (Q-AGENT-12) and each turn sends it whole; carrying only the last round keeps it short.
+**Rationale:** the history is the browser's (Q-AGENT-12) and each turn sends what a turn takes of it (Q-AGENT-18430); carrying only the last round keeps it short.
 The development agent would revisit this if answers suffer from the missing earlier rounds.
 
 **Applied in the spec:** R-AGENT-002; [api-and-ui.md](api-and-ui.md) R-API-051 names the turn as a stream that does not resume.
@@ -2247,7 +2255,8 @@ ended with an action handed the browser every call the model had named, so each 
 **Choice:** (a). The model of the same turn still gets an answer for every call, and a call among the 32 that is answered as not run
 ([Q-AGENT-8860](#q-agent-8860--a-turn-keeps-1-mib-of-its-tools-results-and-decodes-no-text-of-more-than-16384-values)) is held with
 that answer. A call without a name is left out as well, since it could not run, and a call without an id gets one of Quader's before
-it is answered: an action's answer from the browser has to name it.
+it is answered: an action's answer from the browser has to name it. A call whose name is longer than a tool's can be is left out as well,
+and an id of more than 256 characters is replaced, as the document bounds both.
 
 **Applied in the spec:** R-AGENT-003.
 
@@ -2290,6 +2299,30 @@ rules for a body (R-API-003) within its 1 MiB.
 charged to the memory guard: [H-5047](../security/agent.md#h-5047--what-a-turn-holds-in-memory-is-bounded-and-not-charged-to-the-replicas-memory-guard) stays.
 
 **Applied in the spec:** R-AGENT-002, R-AGENT-003, R-AGENT-020.
+
+### Q-AGENT-18430 · The browser sends the part of a long conversation that one turn takes
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-AGENTREPLYSIZE-1) — selected from the options below; it stands
+until the owner objects.
+
+Context: a turn takes 1 MiB and 500 messages (R-AGENT-002). The browser keeps the conversation, and the conversation only grows.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The browser sends what fits: the oldest tool results become a line, then the oldest questions go; the panel marks where the part begins that the assistant reads (chosen)** | A conversation goes on; one rule in the one place that knows the request's exact size; what goes first is what the panel never shows | The assistant forgets the beginning, and the panel has to say so |
+| (b) The server holds the reply of a turn that ends in an action to what the request has left | No change of the panel | A conversation still ends at its bound, and close to it the look-ups are cut without a word to the user |
+| (c) Nothing is shortened; the panel says to start a new conversation | Words only | The thread is lost |
+
+**Choice:** (a). The results of the browser's own actions stay: they are small, and the panel's line about the action is read from them.
+The messages are counted first, so a conversation of many short ones keeps the results it can send. The same shortening serves local
+storage, of which a browser gives an installation 5 Mi characters (measured on 2026-12-31 in the three engines of the renders). The
+document's bounds of a message's text and of a call's arguments are the request's 1 MiB, so the body is the one bound.
+
+**Applied in the spec:** R-AGENT-003, R-AGENT-008. Code: `sendable` of [agent-chat.ts](../../web/src/app/features/agent/agent-chat.ts),
+the line and the sentence of [agent-panel.ts](../../web/src/app/features/agent/agent-panel.ts), `spent` of
+[loop.go](../../internal/agent/loop.go), `identified` and `inHistory` of [history.go](../../internal/agent/history.go). Tests: the
+`R-AGENT-008` tests of [agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts),
+`TestR_AGENT_003_ATurnHandsTheBrowserAHistoryTheNextTurnTakes`, `TestR_AGENT_003_ATurnKeepsAtMost1MiBOfToolResults`.
 
 ## What this does not cover
 

@@ -4231,9 +4231,18 @@
         <target> Fragen Sie zu Quader: zu Ihren Projekten und Repositorys oder dazu, wie Sie einen Client einrichten. Der Assistent liest, was Sie lesen dürfen, kennt die Seite, auf der Sie sind, und kann für Sie Ansichten öffnen und Formulare ausfüllen. Er speichert nie: Sie prüfen ein Formular und speichern es selbst. </target>
       </segment>
     </unit>
+    <unit id="agent.left-out">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:76,78</note>
+      </notes>
+      <segment>
+        <source> The assistant no longer reads the questions above this line: the conversation is longer than it can take. </source>
+        <target> Die Fragen oberhalb dieser Linie liest der Assistent nicht mehr: Das Gespräch ist länger, als er aufnehmen kann. </target>
+      </segment>
+    </unit>
     <unit id="agent.wait.answer">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:94,96</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:99,101</note>
       </notes>
       <segment>
         <source>Waiting for the answer.</source>
@@ -4242,7 +4251,7 @@
     </unit>
     <unit id="agent.wait.reading">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:97,99</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:102,104</note>
       </notes>
       <segment>
         <source>Looking it up in Quader.</source>
@@ -4251,7 +4260,7 @@
     </unit>
     <unit id="agent.wait.acting">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:100,102</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:105,107</note>
       </notes>
       <segment>
         <source>Opening the view and filling in the form.</source>
@@ -4260,7 +4269,7 @@
     </unit>
     <unit id="agent.off">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:105,106</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:110,111</note>
       </notes>
       <segment>
         <source>The assistant is off: no language model service is set up.</source>
@@ -4269,7 +4278,7 @@
     </unit>
     <unit id="agent.off.settings">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:108,110</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:113,115</note>
       </notes>
       <segment>
         <source>Set it up in the admin area</source>
@@ -4278,7 +4287,7 @@
     </unit>
     <unit id="agent.not-allowed">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:114,116</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:119,121</note>
       </notes>
       <segment>
         <source> The assistant is not available to you: its setting does not let you in. </source>
@@ -4287,7 +4296,7 @@
     </unit>
     <unit id="agent.field">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:124,126</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:129,131</note>
       </notes>
       <segment>
         <source>Your question</source>
@@ -4296,7 +4305,7 @@
     </unit>
     <unit id="agent.field.hint">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:139,140</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:144,145</note>
       </notes>
       <segment>
         <source>Enter sends, Shift+Enter starts a new line.</source>
@@ -4305,7 +4314,7 @@
     </unit>
     <unit id="agent.stop">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:141,143</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:146,148</note>
       </notes>
       <segment>
         <source>Stop</source>
@@ -4314,7 +4323,7 @@
     </unit>
     <unit id="agent.send">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:151,152</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:156,157</note>
       </notes>
       <segment>
         <source> Send </source>
@@ -4323,7 +4332,7 @@
     </unit>
     <unit id="agent.limit">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:177</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:182</note>
       </notes>
       <segment>
         <source>You have used the assistant&apos;s budget for today. It returns at midnight UTC.</source>
@@ -4332,7 +4341,7 @@
     </unit>
     <unit id="agent.limit.in">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:178</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:183</note>
       </notes>
       <segment>
         <source>You have used the assistant&apos;s budget for today. It returns at midnight UTC, in <ph id="0" equiv="wait" disp="durationText(wait)"/>.</source>
@@ -4341,7 +4350,7 @@
     </unit>
     <unit id="agent.running">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:181</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:186</note>
       </notes>
       <segment>
         <source>Your previous question is still being answered, in this tab or another one. Ask again once it has finished.</source>
@@ -4350,7 +4359,7 @@
     </unit>
     <unit id="agent.cut">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:186</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:195</note>
       </notes>
       <segment>
         <source>The answer broke off. Ask again.</source>
@@ -4359,7 +4368,7 @@
     </unit>
     <unit id="agent.action.opened">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:240</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:249</note>
       </notes>
       <segment>
         <source>Opened <ph id="0" equiv="path" disp="e.detail"/>.</source>
@@ -4368,7 +4377,7 @@
     </unit>
     <unit id="agent.action.not-opened">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:241</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:250</note>
       </notes>
       <segment>
         <source>Could not open <ph id="0" equiv="path" disp="e.detail"/>.</source>
@@ -4377,7 +4386,7 @@
     </unit>
     <unit id="agent.action.filled">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:244</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:253</note>
       </notes>
       <segment>
         <source>Filled in the form. Check the fields with the mark and save it yourself.</source>
@@ -4386,16 +4395,25 @@
     </unit>
     <unit id="agent.action.not-filled">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:245</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:254</note>
       </notes>
       <segment>
         <source>Could not fill in the form.</source>
         <target>Das Formular konnte nicht ausgefüllt werden.</target>
       </segment>
     </unit>
+    <unit id="agent.too-large">
+      <notes>
+        <note category="location">src/app/features/agent/agent-panel.ts:259</note>
+      </notes>
+      <segment>
+        <source>This question has gathered more than the assistant can take. Start a new conversation and ask more narrowly.</source>
+        <target>Zu dieser Frage ist mehr zusammengekommen, als der Assistent aufnehmen kann. Beginnen Sie ein neues Gespräch und fragen Sie enger gefasst.</target>
+      </segment>
+    </unit>
     <unit id="agent.bounded">
       <notes>
-        <note category="location">src/app/features/agent/agent-panel.ts:250</note>
+        <note category="location">src/app/features/agent/agent-panel.ts:263</note>
       </notes>
       <segment>
         <source>The assistant took too many steps for this question. Ask again, more narrowly.</source>

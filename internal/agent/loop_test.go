@@ -127,10 +127,15 @@ type reader struct {
 	status int
 	body   string
 	paths  []string
+	// at, when set, is the body of the n-th read, from 0, in place of body.
+	at func(n int) string
 }
 
 func (r *reader) Read(_ context.Context, path string) (int, []byte) {
 	r.paths = append(r.paths, path)
+	if r.at != nil {
+		return r.status, []byte(r.at(len(r.paths) - 1))
+	}
 	return r.status, []byte(r.body)
 }
 
@@ -546,6 +551,23 @@ func TestR_AGENT_003_ATurnKeepsAtMost1MiBOfToolResults(t *testing.T) {
 			t.Errorf("done %q, the last tool event %s", s.last("done"), s.last("tool"))
 		}
 	})
+	t.Run("a rest of less than 64 bytes runs no tool", func(t *testing.T) {
+		for rest, want := range map[int]int{minToolResult - 1: MaxToolCalls, minToolResult: MaxToolCalls + 1} {
+			h := newHarness(t)
+			h.stub.Script(reads(MaxToolCalls), reads(1), agentstub.Reply{Text: "ok"})
+			rd := &reader{status: 200, at: func(n int) string {
+				size := MaxToolResult
+				if n == MaxToolCalls-1 {
+					size -= rest
+				}
+				return `{"key":"` + strings.Repeat("x", size-len("HTTP 200\n")-len(`{"key":""}`)) + `"}`
+			}}
+			h.turn(rd)
+			if _, spents := kept(t, h.stub.Bodies()[2]); len(rd.paths) != want || spents != MaxToolCalls+1-want {
+				t.Errorf("with %d bytes left %d reads ran and %d were not run, want %d reads", rest, len(rd.paths), spents, want)
+			}
+		}
+	})
 	t.Run("32 results of 32 KiB fit, and an action after them runs", func(t *testing.T) {
 		h := newHarness(t)
 		more := reads(1)
@@ -589,8 +611,9 @@ func TestR_AGENT_003_AViewOfTooManyValuesIsLeftOut(t *testing.T) {
 }
 
 // TestR_AGENT_003_ATurnHandsTheBrowserAHistoryTheNextTurnTakes: a turn that ends with an action hands the browser the calls that were run
-// and their answers, so the history the browser sends next, with its own answer of the action, passes the next turn's check: for a message
-// with more calls than a turn runs, for a call without an id and for one without a name.
+// and their answers, so the history the browser sends next, with its own answer of the action, passes the next turn's check and the
+// document's bounds of a call: for a message with more calls than a turn runs, for a call without an id or with a long one, and for one
+// without a name or with a longer one than a tool's.
 func TestR_AGENT_003_ATurnHandsTheBrowserAHistoryTheNextTurnTakes(t *testing.T) {
 	read := agentstub.Call{ID: "r", Name: "api_read", Arguments: `{"operation":"listProjects"}`}
 	action := agentstub.Call{ID: "a", Name: "ui_navigate", Arguments: `{"route":"/projects"}`}
@@ -608,6 +631,8 @@ func TestR_AGENT_003_ATurnHandsTheBrowserAHistoryTheNextTurnTakes(t *testing.T) 
 		{"more calls than a turn runs", many, MaxToolCalls, MaxToolCalls - 1},
 		{"calls without an id", []agentstub.Call{{Name: read.Name, Arguments: read.Arguments}, {Name: action.Name, Arguments: action.Arguments}}, 2, 1},
 		{"a call without a name", []agentstub.Call{{ID: "n", Arguments: `{}`}, read, action}, 2, 1},
+		{"a long id", []agentstub.Call{{ID: strings.Repeat("r", 300), Name: read.Name, Arguments: read.Arguments}, action}, 2, 1},
+		{"a long name", []agentstub.Call{{ID: "n", Name: strings.Repeat("n", 100), Arguments: `{}`}, read, action}, 2, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newHarness(t)
@@ -633,6 +658,9 @@ func TestR_AGENT_003_ATurnHandsTheBrowserAHistoryTheNextTurnTakes(t *testing.T) 
 				answered[m.ToolCallID]++
 			}
 			for _, c := range d.Messages[0].ToolCalls {
+				if len(c.ID) > maxCallID || len(c.Function.Name) > maxToolName {
+					t.Errorf("the call has an id of %d and a name of %d characters", len(c.ID), len(c.Function.Name))
+				}
 				if answered[c.ID] != 1 {
 					t.Errorf("the call %q has %d answers", c.ID, answered[c.ID])
 				}

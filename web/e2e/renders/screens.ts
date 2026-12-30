@@ -118,7 +118,7 @@ import {
 import { certificateList, certificatePage, partnerCertificate, remoteCertificate } from './client-certificates';
 import { gatewayProxy, proxyEditor, proxyList } from './outbound-proxies';
 import { assistantSettings, assistantUsage } from './assistant';
-import { assistantExpected, assistantPanel, assistantVisitor } from './assistant-panel';
+import { assistantExpected, assistantLong, assistantLongExpected, assistantPanel, assistantVisitor } from './assistant-panel';
 import {
   assistantFillsAuthSettings,
   assistantFillsBastion,
@@ -7600,6 +7600,8 @@ export const screens: readonly Screen[] = [
   { id: 'deprecation-packages-composer', path: `${O}/packages?deprecated=true`, kinds: ['plain'], de: true },
   { id: 'deprecation-search-composer', path: `/ui/search?q=${encodeURIComponent(composerAbandoned.name)}&kind=package`, kinds: ['plain'], walk: abandonedSuggestion, de: true },
   { id: 'deprecation-search-npm', path: `/ui/search?q=${encodeURIComponent(deprecatedNpm.name)}&kind=package`, kinds: ['plain'], walk: deprecatedHit, de: true },
+  // A conversation with the assistant that is longer than one turn takes (R-AGENT-008).
+  { id: 'assistant-long', path: '/ui/projects', kinds: ['power'], de: true, walk: assistantLong, expected: assistantLongExpected },
   // The assistant fills a dialog by its map and a settings page by its own hook, opening the dialog and the sections (R-AGENT-011, R-AGENT-014).
   { id: 'assistant-fill-deprecation', path: ver(O, nugetPackage, nugetPackage.versions[0]), kinds: ['power'], de: true, walk: assistantFillsDialog },
   { id: 'assistant-fill-settings', path: `${P}/repositories/assets/settings`, kinds: ['power'], de: true, walk: assistantFillsSettings },

@@ -116,6 +116,15 @@
   }
 }
 
+// Where the part of a long conversation begins that the assistant reads (R-AGENT-008): the line, and what it says under it.
+.agent-left-out {
+  margin: 0;
+  padding-block-start: var(--quader-space-2);
+  border-block-start: 1px solid var(--quader-border-strong);
+  color: var(--quader-text-muted);
+  font-size: var(--quader-text-muted-size);
+}
+
 .agent-notice {
   margin: 0;
   padding: var(--quader-space-3);

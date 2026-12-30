@@ -71,6 +71,11 @@ import { AgentText } from './agent-markdown';
         </div>
       }
       @for (e of chat.entries(); track $index) {
+        @if ($index === chat.readFrom()) {
+          <p class="agent-left-out" data-testid="agent-left-out" i18n="@@agent.left-out">
+            The assistant no longer reads the questions above this line: the conversation is longer than it can take.
+          </p>
+        }
         @switch (e.kind) {
           @case ('user') {
             <p class="agent-question" data-testid="agent-question">{{ e.text }}</p>
@@ -181,7 +186,11 @@ export class AgentPanel {
         return $localize`:@@agent.running:Your previous question is still being answered, in this tab or another one. Ask again once it has finished.`;
       case 'agent_turn_bounded':
         return boundedText();
+      case 'payload_too_large':
+        return tooLargeText();
       default:
+        // The question's own messages, which are never left out, are more than a turn takes (R-AGENT-008).
+        if (f?.problem?.errors?.some((e) => e.pointer === '/messages')) return tooLargeText();
         return f && f.status === 0 && f.problem === null
           ? $localize`:@@agent.cut:The answer broke off. Ask again.`
           : null;
@@ -244,6 +253,10 @@ export class AgentPanel {
       ? $localize`:@@agent.action.filled:Filled in the form. Check the fields with the mark and save it yourself.`
       : $localize`:@@agent.action.not-filled:Could not fill in the form.`;
   }
+}
+
+function tooLargeText(): string {
+  return $localize`:@@agent.too-large:This question has gathered more than the assistant can take. Start a new conversation and ask more narrowly.`;
 }
 
 function boundedText(): string {

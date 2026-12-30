@@ -33,6 +33,8 @@ const (
 	// MaxTurnResults bounds the tools' results a turn keeps, all together (Q-AGENT-8860): as much as a conversation may carry (MaxBody),
 	// 32 results of MaxToolResult. A tool past it is not run.
 	MaxTurnResults = 1 << 20
+	// minToolResult is the least a tool's result is run for: a smaller rest of MaxTurnResults counts as spent.
+	minToolResult = 64
 	// MaxReadAnswer is the bound of a read tool's answer as the server keeps it: enough that the registry reads it whole and takes
 	// its secret members out before it is cut to MaxToolResult (R-AGENT-005).
 	MaxReadAnswer = 1 << 20
@@ -440,7 +442,7 @@ func (r *Runner) answer(ctx context.Context, st *turnState, i int, tc openai.Cha
 	if i >= MaxToolCalls {
 		return r.notRun(st, tc, "at most "+strconv.Itoa(MaxToolCalls)+" tool calls of one message are run; call the tool again in your next message."), nil
 	}
-	if tool, _ := st.reg.Lookup(tc.Function.Name); st.results >= MaxTurnResults && tool.Kind != tools.Action {
+	if tool, _ := st.reg.Lookup(tc.Function.Name); st.spent() && tool.Kind != tools.Action {
 		return r.notRun(st, tc, resultsSpent), nil
 	}
 	res, act := r.dispatch(ctx, st, tc)
@@ -450,16 +452,19 @@ func (r *Runner) answer(ctx context.Context, st *turnState, i int, tc openai.Cha
 	return st.keep(res), nil
 }
 
-// resultsSpent is why a tool is not run once the turn holds MaxTurnResults.
+// spent reports whether the turn has less than minToolResult left of MaxTurnResults.
+func (st *turnState) spent() bool { return MaxTurnResults-st.results < minToolResult }
+
+// resultsSpent is why a tool is not run once the turn's results are spent.
 const resultsSpent = "this turn's tool results reached 1 MiB; answer with what you have, or ask the user to narrow the question."
 
 // keep counts a tool's result, an error's text too, and cuts it to MaxToolResult and to what is left of the turn's. The lines Quader adds,
 // that a result was cut or a tool not run, are not counted. An error of a UI action has nothing left to stand in once the bound is reached.
 func (st *turnState) keep(res string) string {
-	left := min(MaxToolResult, MaxTurnResults-st.results)
-	if left <= 0 {
+	if st.spent() {
 		return "Error: not run: " + resultsSpent
 	}
+	left := min(MaxToolResult, MaxTurnResults-st.results)
 	st.results += min(len(res), left)
 	return cut(res, left)
 }

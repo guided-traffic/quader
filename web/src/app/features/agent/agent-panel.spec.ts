@@ -2,7 +2,7 @@ import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { describe, expect, it, vi } from 'vitest';
-import { AgentApi, eventOf } from '../../api/agent-api';
+import { AgentApi, AgentMessage, AgentView, eventOf } from '../../api/agent-api';
 import { EventReader } from '../../api/event-stream';
 import { ApiError } from '../../api/problem';
 import { FakeAgentApi, actionTurn, answerTurn } from '../../api/testing/fakes-agent';
@@ -15,7 +15,7 @@ import { SessionStore } from '../../core/session-store';
 import { BrowserStorage } from '../../core/storage';
 import { AgentForms, AgentMark, AgentMarks, withoutSecrets } from '../../shared/agent-fill';
 import { button, renderScreen, settle, text } from '../../testing/screen';
-import { AgentChat, completed, entriesOf } from './agent-chat';
+import { AgentChat, LEFT_OUT, MAX_TURN_BYTES, MAX_TURN_MESSAGES, completed, entriesOf, sendable } from './agent-chat';
 import { blocks } from './agent-markdown';
 import { AgentPanel } from './agent-panel';
 import { AgentViewer } from './agent-view';
@@ -34,6 +34,14 @@ async function panel(setup?: (agent: FakeAgentApi, get: Get) => void) {
       setup?.(fake(get), get);
     },
   });
+  await TestBed.inject(AgentStatus).refresh();
+  await settle(r.fixture);
+  return r;
+}
+
+/** The panel of a user whose browser keeps a conversation. */
+async function panelKeeping() {
+  const r = await renderScreen(AgentPanel, { setup: (get) => (fake(get).isAvailable = true) });
   await TestBed.inject(AgentStatus).refresh();
   await settle(r.fixture);
   return r;
@@ -282,6 +290,143 @@ describe('The conversation in the browser (R-AGENT-008)', () => {
     expect(out).toHaveLength(3);
     expect(out[2]).toMatchObject({ role: 'tool', tool_call_id: 'c1' });
     expect(completed(out)).toEqual(out);
+  });
+});
+
+const bytes = (value: unknown): number => new TextEncoder().encode(JSON.stringify(value)).length;
+const question = (content: string): AgentMessage => ({ role: 'user', content });
+const answered = (content: string): AgentMessage => ({ role: 'assistant', content });
+/** A message that calls the tool `name` once for each result, and the results. */
+const called = (id: string, name: string, ...results: string[]): AgentMessage[] => [
+  {
+    role: 'assistant',
+    content: '',
+    tool_calls: results.map((_, i) => ({ id: `${id}${i}`, type: 'function' as const, function: { name, arguments: '{}' } })),
+  },
+  ...results.map((content, i): AgentMessage => ({ role: 'tool', tool_call_id: `${id}${i}`, content })),
+];
+
+describe('What a turn takes of a long conversation (R-AGENT-008)', () => {
+  const view = { title: 'Projects', route: '/projects', params: {}, query: {}, forms: [], trail: [] } satisfies AgentView;
+  const kib = (n: number): string => 'x'.repeat(n * 1024);
+  const sent = (history: readonly AgentMessage[]) => {
+    const out = sendable(history, view);
+    expect(out.messages.at(-1)).toEqual(history.at(-1));
+    return { ...out, size: bytes({ messages: out.messages, view }) };
+  };
+
+  it('R-AGENT-008 the turn after an action with many results is one the server takes', async () => {
+    const results = Array.from({ length: 31 }, () => '"'.repeat(32 * 1024));
+    const [calls, ...answers] = called('r', 'api_read', ...results);
+    const action = { id: 'go', type: 'function' as const, function: { name: 'ui_navigate', arguments: '{"route":"/projects"}' } };
+    const messages = [{ ...calls!, tool_calls: [...calls!.tool_calls!, action] }, ...answers];
+    const r = await panel((agent) => {
+      agent.turns = [
+        {
+          events: [
+            { kind: 'action', action: { id: 'go', tool: 'ui_navigate', arguments: { route: '/projects' } } },
+            { kind: 'done', awaiting: true, messages },
+          ],
+        },
+        answerTurn('Here they are.'),
+      ];
+    });
+    await ask(r, 'Which packages are the largest?');
+    const second = fake(r.get).sent[1]!;
+    expect(bytes(second)).toBeLessThanOrEqual(MAX_TURN_BYTES);
+    expect(second.messages.at(-1)).toMatchObject({ role: 'tool', tool_call_id: 'go' });
+    const asked = second.messages.flatMap((m) => m.tool_calls ?? []).map((c) => c.id);
+    expect(second.messages.filter((m) => m.role === 'tool').map((m) => m.tool_call_id)).toEqual(asked);
+    // The conversation the browser keeps and shows is whole.
+    expect(TestBed.inject(AgentChat).history()[2]).toEqual(answers[0]);
+    expect(r.root.querySelector('[data-testid="agent-left-out"]')).toBeNull();
+  });
+
+  it('R-AGENT-008 a conversation a turn takes is sent as it is', () => {
+    const history = [question('a'), ...called('r', 'api_read', kib(32)), answered('b'), question('c')];
+    expect(sent(history)).toMatchObject({ messages: history, leftOut: 0 });
+  });
+
+  it('R-AGENT-008 the oldest tool results go first, as many as needed, and an action keeps its own', () => {
+    const history = [
+      question('a'),
+      ...called('go', 'ui_navigate', JSON.stringify({ done: true, path: `/${kib(1)}` })),
+      ...called('r', 'api_read', kib(500), kib(500)),
+      ...called('s', 'api_read', kib(500)),
+      question('b'),
+    ];
+    const out = sent(history);
+    expect(out.size).toBeLessThanOrEqual(MAX_TURN_BYTES);
+    expect(out.leftOut).toBe(0);
+    const tools = out.messages.filter((m) => m.role === 'tool').map((m) => m.content);
+    expect(tools).toEqual([history[2]!.content, LEFT_OUT, kib(500), kib(500)]);
+  });
+
+  it('R-AGENT-008 then the oldest questions go with their answers', () => {
+    const history = [question('a'), answered(kib(600)), question('b'), ...called('r', 'api_read', kib(32)), answered(kib(600)), question('c')];
+    const out = sent(history);
+    expect(out.size).toBeLessThanOrEqual(MAX_TURN_BYTES);
+    expect(out).toMatchObject({ leftOut: 1, messages: [question('b'), {}, { content: LEFT_OUT }, {}, question('c')] });
+  });
+
+  it('R-AGENT-008 more messages than a turn takes leave out the oldest questions and no result', () => {
+    const rounds = Array.from({ length: 167 }, (_, i) => [question(`${i}`), ...called(`r${i}-`, 'api_read', kib(1))]).flat();
+    const history = rounds.slice(0, MAX_TURN_MESSAGES + 1);
+    const out = sent(history);
+    expect(out).toMatchObject({ leftOut: 1, messages: history.slice(3) });
+  });
+
+  it('R-AGENT-008 one question alone stays, also where its own answers are more than a turn takes', () => {
+    const history = [question('a'), answered(kib(1100)), ...called('r', 'api_read', kib(32))];
+    expect(sendable(history, view)).toMatchObject({ leftOut: 0, messages: [question('a'), {}, {}, { content: LEFT_OUT }] });
+  });
+
+  it('R-AGENT-008 the panel marks the first question the assistant reads, also after a reload, and a new conversation has no mark', async () => {
+    const r = await panel((agent) => (agent.turns = [answerTurn(kib(600)), answerTurn(kib(600)), answerTurn('Three.')]));
+    const mark = (): Element | null => r.root.querySelector('[data-testid="agent-left-out"]');
+    await ask(r, 'First?');
+    await ask(r, 'Second?');
+    expect(mark()).toBeNull();
+    await ask(r, 'Third?');
+    expect(text(mark()!)).toBe('The assistant no longer reads the questions above this line: the conversation is longer than it can take.');
+    expect(text(mark()!.nextElementSibling!)).toBe('Second?');
+    expect(r.root.querySelectorAll('[data-testid="agent-question"]')).toHaveLength(3);
+    const kept = new BrowserStorage().get('local', agentHistoryKey(ALICE))!;
+
+    button(r.root, 'New conversation').click();
+    await settle(r.fixture);
+    expect(mark()).toBeNull();
+
+    new BrowserStorage().set('local', agentHistoryKey(ALICE), kept);
+    TestBed.resetTestingModule();
+    const again = await renderScreen(AgentPanel);
+    expect(text(again.root.querySelector('[data-testid="agent-left-out"]')!.nextElementSibling!)).toBe('Second?');
+  });
+
+  it('R-AGENT-008 a question that gathered more than a turn takes says what helps', async () => {
+    const large = new ApiError(413, { code: 'payload_too_large', status: 413 }, null);
+    const many = new ApiError(422, { code: 'validation_failed', status: 422, errors: [{ pointer: '/messages', code: 'invalid_value' }] }, null);
+    const r = await panel((agent) => (agent.turns = [{ refusal: large }, { refusal: many }]));
+    for (const q of ['Everything?', 'All of it?']) {
+      await ask(r, q);
+      expect(text(r.root.querySelector('[data-testid="agent-refusal"]')!)).toBe(
+        'This question has gathered more than the assistant can take. Start a new conversation and ask more narrowly.',
+      );
+    }
+  });
+
+  it('R-AGENT-008 local storage that takes no more keeps the conversation with its oldest results replaced', async () => {
+    const storage = new BrowserStorage();
+    storage.clear('local');
+    const history = [question('a'), ...called('r', 'api_read', kib(900), kib(900)), answered('b')];
+    storage.set('local', agentHistoryKey(ALICE), JSON.stringify(history));
+    const r = await panelKeeping();
+    const set = vi.spyOn(TestBed.inject(BrowserStorage), 'set').mockReturnValueOnce(false);
+    await ask(r, 'c');
+    expect(set).toHaveBeenCalledTimes(3); // the question whole, then shortened; the answer
+    const shortened = JSON.parse(set.mock.calls[1]![2]) as AgentMessage[];
+    expect(shortened.map((m) => m.content)).toEqual(['a', '', LEFT_OUT, kib(900), 'b', 'c']);
+    expect(TestBed.inject(AgentChat).history()[2]!.content).toBe(kib(900));
   });
 });
 

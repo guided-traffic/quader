@@ -10914,3 +10914,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `tfprovider` | `TestR_TFP_009_AMappingAndItsPolicySideBySide`: a project, a policy and a mapping, two applies with the pinned Terraform | 5.7 s | rows only, no artifact | `integration` 5.7 s |
 
 With 25 formats the same: neither resource knows a format.
+
+## 630. What the part of a long conversation a turn takes adds (SRF-AGENTREPLYSIZE-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit, `agent-panel.spec.ts` | nine `R-AGENT-008` tests of `sendable`, the panel's line and its sentence | 0.2 s | at most 2 MiB of text made in memory | none measurable |
+| Unit, `internal/agent` | two cases of `TestR_AGENT_003_ATurnHandsTheBrowserAHistoryTheNextTurnTakes`, one of `TestR_AGENT_003_ATurnKeepsAtMost1MiBOfToolResults` | 0.05 s | 2 MiB in memory | none measurable |
+| Renders | `assistant-long`, one kind of user, two states | 4.4 s | none, answered in the browser | one leg of `ui-layout` 4.4 s |
+
+With 25 formats the same: the assistant's panel knows no format.

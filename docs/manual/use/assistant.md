@@ -51,5 +51,6 @@ While the answer comes, the panel shows what it waits for: the answer, a look-up
 
 Each user has a number of questions and tokens a day. At the limit the panel says when it returns: at midnight UTC. One question is
 answered at a time: a question from another tab is refused until the first has its answer. A question that needs very much reading is
-answered from what the assistant read up to a fixed amount; ask more narrowly for the rest. When the assistant is switched off, the panel
+answered from what the assistant read up to a fixed amount; ask more narrowly for the rest. In a very long conversation the assistant
+reads only the later part; a line in the panel shows where it begins. When the assistant is switched off, the panel
 says so, with a link to its settings for an administrator.
