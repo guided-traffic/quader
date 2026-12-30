@@ -1516,7 +1516,7 @@ tests:
           - exp_labels: {severity: "critical", bastion: "partners", reason: "token_elsewhere"}
             exp_annotations:
               summary: "The Bastion partners did something no Bastion does (token_elsewhere)."
-              description: "The main installation refuses such a call or works on as before; nothing is disabled by itself (R-BAS-9350). Read the registration's `signs` with GET /api/v1/bastions/{name}, and the audit events bastion.sign.opened. If nobody was testing, disable the Bastion under Admin area, Bastions, give it a new token, invalidate the old one and rebuild its pods. The alert ends when an administrator acknowledges the sign."
+              description: "The main installation refuses such a call or works on as before; nothing is disabled by itself (R-BAS-9350). Open its card under Admin area, Bastions; it names what was seen and what was expected. If nobody was testing, disable the Bastion there, give it a new token, invalidate the old one and rebuild its pods. The alert ends when an administrator acknowledges the sign."
       - {eval_time: 15m, alertname: QuaderBastionSuspicious, exp_alerts: []}
       - {eval_time: 15m, alertname: QuaderBastionAttackPassing, exp_alerts: []}
       - {eval_time: 30m, alertname: QuaderBastionForbiddenBehaviour, exp_alerts: []}
@@ -1536,7 +1536,7 @@ tests:
           - exp_labels: {severity: "warning", bastion: "partners", reason: "example"}
             exp_annotations:
               summary: "The Bastion partners behaves unusually (example)."
-              description: "It may have a harmless cause: read the registration's `signs`, what was seen and what was expected. The alert ends when an administrator acknowledges the sign, or 24 hours after it was last seen."
+              description: "It may have a harmless cause. Open its card under Admin area, Bastions; it names what was seen and what was expected. The alert ends when an administrator acknowledges the sign, or 24 hours after it was last seen."
       - {eval_time: 15m, alertname: QuaderBastionForbiddenBehaviour, exp_alerts: []}
       - {eval_time: 15m, alertname: QuaderBastionAttackPassing, exp_alerts: []}
       - {eval_time: 30m, alertname: QuaderBastionSuspicious, exp_alerts: []}
@@ -1556,7 +1556,7 @@ tests:
           - exp_labels: {severity: "warning", bastion: "partners", reason: "example"}
             exp_annotations:
               summary: "An attack passes through the Bastion partners (example)."
-              description: "It can come from a client outside; the Bastion itself need not be the cause. Look at the addresses it blocks and at its flood limits before you disable it. The alert ends when an administrator acknowledges the sign, or 24 hours after it was last seen."
+              description: "It can come from a client outside; the Bastion itself need not be the cause. Open its card under Admin area, Bastions; it names what was seen and what was expected. Look at the addresses it blocks and at its flood limits before you disable it. The alert ends when an administrator acknowledges the sign, or 24 hours after it was last seen."
       - {eval_time: 15m, alertname: QuaderBastionForbiddenBehaviour, exp_alerts: []}
       - {eval_time: 15m, alertname: QuaderBastionSuspicious, exp_alerts: []}
       - {eval_time: 30m, alertname: QuaderBastionAttackPassing, exp_alerts: []}

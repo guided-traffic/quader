@@ -10645,3 +10645,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Renders, `admin-bastions-signs` | four states, English and German; one sign more in `admin-bastions-read` | 32 s a language on a busy machine | answered in the browser | about 30 s in one part of `ui-layout` that renders the screen |
 
 With 25 formats nothing grows.
+
+## 606. What the alerts' texts and the manual's picture of the signs add (SRF-BASTIONSIGNCARD-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Promtool, `rules_test.yaml` | the texts of three cases that exist | none | none | nothing |
+| Docs shot, `bastion-signs` | one region in both schemes, its text compared by the renders | 4 s when taken | 26 KB of pictures | nothing beside the screen's own renders |
+
+With 25 formats nothing grows.

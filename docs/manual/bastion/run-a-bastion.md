@@ -122,8 +122,11 @@ thresholds come from the Bastion's gauges, not from chart values.
 ## When a Bastion does what no Bastion does
 
 The main installation keeps a **sign** when something works with a Bastion's token in a way no healthy Bastion does. The audit log shows it
-as **Sign on a Bastion opened**, and `QuaderBastionForbiddenBehaviour` fires. `GET /api/v1/bastions/{name}` lists the open signs in `signs`:
-what was seen, what was expected, when, how often, and the name and the address of the first call.
+as **Sign on a Bastion opened**, and `QuaderBastionForbiddenBehaviour` fires. The Bastion's card under **Admin area › Bastions** shows it:
+"Does what no Bastion does" on the folded card, and inside what happened, how often and what helps. **Details** holds what was seen, what was
+expected, and the name and the address of the first call.
+
+![Two signs on the card of a Bastion, each with Acknowledge, and under them Disable and Rotate token](../shots/bastion-signs.light.webp)
 
 | Sign | What was seen |
 |---|---|
@@ -133,11 +136,14 @@ what was seen, what was expected, when, how often, and the name and the address 
 | `switched_off` | Use that goes on for three minutes of what was switched off more than five minutes ago: the Bastion, its web interface, its documentation or its direct reads |
 
 Nothing is switched off by itself. If nobody was testing: disable the Bastion, give it a new token and invalidate the old one, rebuild its
-pods, and replace the credentials that were used through it. Then acknowledge the sign with
-`POST /api/v1/bastions/{name}/signs/{rule}/acknowledge` and the sign's `firstAt` as you read it, `{"firstAt": "…"}` (`endpoints:write`): the
-alert ends. If it happens again, it opens again. `409 sign_reopened` means that it did already: read the registration again.
+pods, and replace the credentials that were used through it. Choose **Acknowledge** once you know the cause (`endpoints:write`): the alert
+ends. If it happens again, the sign opens again.
 
 An administrator who tries the Bastion's token by hand causes `token_elsewhere` too.
+
+The same over the API: `GET /api/v1/bastions/{name}` lists the open signs in `signs`, and
+`POST /api/v1/bastions/{name}/signs/{rule}/acknowledge` with the sign's `firstAt` as you read it, `{"firstAt": "…"}`, acknowledges one.
+`409 sign_reopened` means that it opened again since: read the registration again.
 
 ## The traffic between the two sides
 

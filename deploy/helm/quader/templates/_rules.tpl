@@ -583,7 +583,7 @@ the alert and the report banner agree (R-VULN-004). It is a duration parsed by q
     severity: critical
   annotations:
     summary: "The Bastion {{ "{{ $labels.bastion }}" }} did something no Bastion does ({{ "{{ $labels.reason }}" }})."
-    description: "The main installation refuses such a call or works on as before; nothing is disabled by itself (R-BAS-9350). Read the registration's `signs` with GET /api/v1/bastions/{name}, and the audit events bastion.sign.opened. If nobody was testing, disable the Bastion under Admin area, Bastions, give it a new token, invalidate the old one and rebuild its pods. The alert ends when an administrator acknowledges the sign."
+    description: "The main installation refuses such a call or works on as before; nothing is disabled by itself (R-BAS-9350). Open its card under Admin area, Bastions; it names what was seen and what was expected. If nobody was testing, disable the Bastion there, give it a new token, invalidate the old one and rebuild its pods. The alert ends when an administrator acknowledges the sign."
 - alert: QuaderBastionSuspicious
   expr: max by (bastion, reason) (quader_bastion_sign_open{ {{ $ns }},kind="likely" }) == 1
   for: 5m
@@ -591,7 +591,7 @@ the alert and the report banner agree (R-VULN-004). It is a duration parsed by q
     severity: warning
   annotations:
     summary: "The Bastion {{ "{{ $labels.bastion }}" }} behaves unusually ({{ "{{ $labels.reason }}" }})."
-    description: "It may have a harmless cause: read the registration's `signs`, what was seen and what was expected. The alert ends when an administrator acknowledges the sign, or 24 hours after it was last seen."
+    description: "It may have a harmless cause. Open its card under Admin area, Bastions; it names what was seen and what was expected. The alert ends when an administrator acknowledges the sign, or 24 hours after it was last seen."
 - alert: QuaderBastionAttackPassing
   expr: max by (bastion, reason) (quader_bastion_sign_open{ {{ $ns }},kind="through" }) == 1
   for: 5m
@@ -599,7 +599,7 @@ the alert and the report banner agree (R-VULN-004). It is a duration parsed by q
     severity: warning
   annotations:
     summary: "An attack passes through the Bastion {{ "{{ $labels.bastion }}" }} ({{ "{{ $labels.reason }}" }})."
-    description: "It can come from a client outside; the Bastion itself need not be the cause. Look at the addresses it blocks and at its flood limits before you disable it. The alert ends when an administrator acknowledges the sign, or 24 hours after it was last seen."
+    description: "It can come from a client outside; the Bastion itself need not be the cause. Open its card under Admin area, Bastions; it names what was seen and what was expected. Look at the addresses it blocks and at its flood limits before you disable it. The alert ends when an administrator acknowledges the sign, or 24 hours after it was last seen."
 {{- if .Values.backup.enabled }}
 - alert: QuaderBackupStale
   expr: time() - max(quader_backup_last_success_timestamp_seconds{ {{ $ns }} }) > 1.5 * max(quader_backup_expected_interval_seconds{ {{ $ns }} }) or (max(absent(quader_backup_last_success_timestamp_seconds{ {{ $ns }} })) and on() max(quader_backup_expected_interval_seconds{ {{ $ns }} } offset {{ $interval }}s))

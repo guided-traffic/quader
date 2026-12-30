@@ -302,9 +302,10 @@ export const docsShots: readonly DocsShot[] = [
   },
   { id: 'cleanup-editor', screen: 'cleanup-editor-npm', kind: 'power', state: '', region: 'main form.cleanup-editor' },
   { id: 'admin-dashboard', screen: 'admin-dashboard', kind: 'admin', state: '', region: 'main quader-dashboard', maskNumbers: true, masks: [SCRUB_STATE] },
-  // Bastion (docs/manual/bastion/): the card of a healthy registration opened, the section Limits of one that warns, the row of the
+  // Bastion (docs/manual/bastion/): the card of a healthy registration opened, a card's open signs, the section Limits of one that warns, the row of the
   // direct reads with the connections a Bastion cannot read, and a project's packages on a Bastion's web interface.
   { id: 'bastion-card', screen: 'admin-bastions-states', kind: 'admin', state: 'open', region: 'main quader-bastion-card >> nth=0', height: 690 },
+  { id: 'bastion-signs', screen: 'admin-bastions-signs', kind: 'admin', state: 'open', region: 'main quader-bastion-card >> nth=0 >> quader-bastion-signs' },
   { id: 'bastion-limits', screen: 'admin-bastions-limits', kind: 'admin', state: 'open', region: 'main quader-bastion-card >> nth=0 >> quader-bastion-limits' },
   { id: 'bastion-handover', screen: 'admin-bastions', kind: 'admin', state: 'reasons', region: 'main quader-bastion-card >> nth=0 >> quader-bastion-handover' },
   { id: 'bastion-package', screen: 'bastion-package', kind: 'anonymous', state: '', region: 'main', height: 400, maskNumbers: true },
