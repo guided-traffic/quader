@@ -100,8 +100,9 @@ func (a *Absence) documentRoute() bool {
 	return k != nil && (*k == KindMetadata || *k == KindComputed)
 }
 
-// downloads reports whether the host noted that the request is served a stored file as a download (NoteDownload).
-func (a *Absence) downloads() bool { return a != nil && a.download.Load() }
+// Downloads reports whether the host noted that the request is served a stored file as a download (NoteDownload). The marking states it
+// for the answer of a document's route (Quader-Bastion-Transfer, R-BAS-013).
+func (a *Absence) Downloads() bool { return a != nil && a.download.Load() }
 
 // volatileRoute reports whether the request matched a volatile route, whose answer is one caller's (the class pass, R-BAS-013).
 func (a *Absence) volatileRoute() bool {

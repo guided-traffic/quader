@@ -241,7 +241,7 @@ func (e *engine) serveEntry(q *rq, ent cache.Entry, result string) bool {
 	if ent.Counted {
 		src.download = func(q *rq) { e.downloadEvent(q, ent.Repository, ent.SHA256) }
 	}
-	src.transfer = ent.Kind == cache.EntryArtifact || q.fam == forwardable.FamilyFiles
+	src.transfer = ent.Kind == cache.EntryArtifact || ent.Transfer || q.fam == forwardable.FamilyFiles
 	if !e.serveSource(q, src) {
 		return false
 	}
@@ -269,6 +269,7 @@ func (e *engine) fromAnonymousCopy(q *rq) bool {
 // servePrivate serves the caller's private copy of a document.
 func (e *engine) servePrivate(q *rq, d *privDoc, result string) bool {
 	src := bytesSource(d.Header, d.Body)
+	src.transfer = d.Transfer
 	if !e.serveSource(q, src) {
 		return false
 	}

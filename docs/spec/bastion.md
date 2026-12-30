@@ -985,6 +985,7 @@ recognized Bastion request; no format code is involved, because the dispatcher k
 | `Quader-Bastion-Subject` | `token=<token ID>; principal=<principal ID>; expires=<unix seconds>` (`expires` left out for a token that does not expire, [Q-BAS-49](#q-bas-49--the-interface-is-one-package-of-wire-types-four-details-of-the-contract-are-fixed-in-it)), or `anonymous`, or, for a link that opens its file, `link=<link ID>; principal=<principal ID of its creator>` (R-BAS-139), or `invalid` when the main installation accepted no caller; the status says why (below) |
 | `Quader-Bastion-Interface` | the main installation's interface version |
 | `Quader-Bastion-Counted` | `download` on a `200` whose serving counts a download at the main installation (R-BAS-059, Q-BAS-186); absent otherwise |
+| `Quader-Bastion-Transfer` | `true` on a `200` or a `304` of a document's route (`Metadata`, `Computed`) whose answer is a stored file the main installation serves as a download (R-LIM-007), such as a snapshot's file by its base-version name; it stays when the class of that answer is `pass`; absent otherwise ([Q-BAS-106140](#q-bas-106140--a-stored-file-a-documents-route-answers-is-a-transfer-and-stays-a-document)) |
 | `Quader-Bastion-Package` | the package the response belongs to (R-BAS-081), percent-encoded: every byte outside `A–Z a–z 0–9 - . _ ~ @ /` as `%XX` with upper-case hexadecimal digits; decoded 1 to 512 bytes of valid UTF-8 without a control character. Present on a `200` or `304` of a `Download`, `Metadata` or `Computed` route, and on a handover's `200` (R-BAS-073), whose request named exactly one package; absent everywhere else, every refusal and every `404` included (R-BAS-082) |
 | `Quader-Bastion-Package-Read` | `full` or `partial`, exactly when `Quader-Bastion-Package` is present: `full` when `Quader-Bastion-Read` is `full` or the caller's package shape (R-BAS-080, with a registry token's grant applied) is `full` (R-BAS-082) |
 
@@ -1677,6 +1678,8 @@ and the Bastion keeps what may be kept (owner, Q-BAS-7):
   `HEAD` carry `Quader-Bastion-For-Head: true`, and the main installation answers them as the `GET`s they are, marking included, but
   records no download for them, as for the `HEAD` they stand for (R-BAS-059); *until then it counted that `GET` as the document's download
   where it counts the `GET` of that document*.
+  A `HEAD` of an answer marked `Quader-Bastion-Transfer` is passed on as an artifact's is, and revalidates what is kept by a conditional
+  `HEAD` (*since interface version 40, Q-BAS-106140*).
   A `HEAD` the Bastion answers is never reported as one (R-BAS-059). Code: [headfill.go](../../internal/bastion/engine/headfill.go)
   (`fillForHead`, `admitFill`, `headAsGet`), `rq.asGet` and `sentMethod` in [forward.go](../../internal/bastion/engine/forward.go).
 - **Errors.** An answer that carries the marking is the main installation's own, whatever its status, and is passed on
@@ -1815,6 +1818,10 @@ for the metadata period with each caller for whom the main installation confirme
   caller with a conditional request on every use: the Bastion keeps the caller's last copy in memory only, under (credential
   key, cache key), at most `bastion.cache.private_documents_max_bytes` per replica (a copy counts its body, its headers and a fixed
   overhead), and sends its validator; `304` serves the copy. The cache key holds the values of the headers the copy's own `Vary` names (R-BAS-018). A private copy is never written to the cache backend or to Valkey.
+- **A stored file a document's route answers** (`Quader-Bastion-Transfer`, *since interface version 40*) is kept, shared and revalidated
+  as the document it is asked as, since which file the name answers depends on the caller and on the time; it is admitted, paced and leased
+  as the transfer it is (R-BAS-096). Every `304` says anew whether what is kept is one. Its `HEAD` is answered from what is kept or passed
+  on; no `GET` is sent for it ([Q-BAS-106140](#q-bas-106140--a-stored-file-a-documents-route-answers-is-a-transfer-and-stays-a-document)).
 - **Search** and every other `pass` answer (`Volatile` routes, such as npm's `-/whoami` and Hugging Face's `api/whoami-v2`) go to the main installation per caller on every
   request and are never kept ([Q-BAS-41](#q-bas-41--search-results-go-to-the-main-installation-per-caller)).
 - **`HEAD`** (*added on 2026-11-26 by [Q-BAS-475](#q-bas-475--a-head-of-a-document-is-answered-from-what-the-bastion-keeps),
@@ -1851,6 +1858,9 @@ Acceptance criteria:
   caller's copy; within the period a pair costs no request, after it one conditional request a half
   (`TestR_BAS_023_ADocumentIsServedWithTheSignatureOfItsOwnGeneration`, `TestR_BAS_023_AHalfOfAnotherGenerationIsNeverServedFromTheCache`,
   `TestR_BAS_023_ClientsAtOnceLeaveNoMixedPair`).
+- Unit (`internal/bastion/engine`): a partial reader of a name marked `Quader-Bastion-Transfer` gets its own rendition before and after a
+  full reader's is kept (`TestR_BAS_023_AMarkedFileStaysEachCallersOwnRendition`), and its `HEAD` sends no `GET`
+  (`TestR_BAS_021_AHeadOfAMarkedFileSendsNoGet`).
 
 ### R-BAS-024 · Negative cache
 Priority: **MVP** · Covers: quader-only
@@ -6587,12 +6597,12 @@ The owner's choices (c) of [Q-LIM-305](usage-and-limits.md#q-lim-305--a-bastion-
 | `bytesPerDay` | cached and uncached bytes |
 | `refusedPerHour` | refusals of the subject at the Bastion, then a block (R-LIM-025) |
 
-- **A download is a marking class.** An answer of the class `artifact`, a file under `/files/` and a xorb are a transfer
-  (R-LIM-007), kept or passed through: it is checked before it starts against the hour and day figures, paced
+- **A download is what the marking says.** An answer of the class `artifact`, a document's answer marked `Quader-Bastion-Transfer`
+  (R-BAS-013), a file under `/files/` and a xorb are a transfer (R-LIM-007), kept or passed through: it is checked before it starts against the hour and day figures, paced
   ([Q-BAS-330](#q-bas-330--a-hit-is-paced-by-the-callers-cached-bytes-per-second-never-below-64-kib-a-second)) and counted as a parallel
   transfer. The paced transfers of a replica hold at most half of its `max_in_flight`; one beyond waits as a lease does and is then refused
-  ([Q-BAS-551](#q-bas-551--a-replicas-paced-transfers-hold-at-most-half-of-its-request-slots)). A `shared` or `private` document, a page of the web interface and documentation are counted only, as R-LIM-007 says of a
-  document. The `GET` a `HEAD` sends for a document (the fill of a cold `HEAD`, the conditional `GET` that revalidates a kept one) is
+  ([Q-BAS-551](#q-bas-551--a-replicas-paced-transfers-hold-at-most-half-of-its-request-slots)). Any other `shared` or `private` document, a page of the web interface and documentation are counted only, as R-LIM-007 says
+  of a document. The `GET` a `HEAD` sends for a document (the fill of a cold `HEAD`, the conditional `GET` that revalidates a kept one) is
   admitted by the caller's `uncachedBytesPerHour` and its body charged to the caller's uncached bytes, though the caller receives none of
   it
   ([Q-BAS-549](#q-bas-549--the-get-of-a-head-is-paid-from-the-callers-uncached-bytes)).
@@ -6712,7 +6722,9 @@ Acceptance criteria:
   `TestR_BAS_096_PacedTransfersHoldAtMostHalfOfTheSlots` (Q-BAS-551),
   `TestR_BAS_096_AHitIsPacedToItsSubjectsFigureNeverBelowTheFloor`, `TestR_BAS_096_RefusedRequestsAboveTheirFigureBlockTheSubject`,
   `TestR_BAS_096_TheSubjectsOfARequest` (a technical token's two secrets, a token without limits, one `/64`, an address rule) and
-  `TestR_BAS_096_TheBudgetsFiguresAreTheInterfaces`; unit (`internal/bastion/engine`, 0.05 s, an artifact of 64 bytes):
+  `TestR_BAS_096_TheBudgetsFiguresAreTheInterfaces`; unit (`internal/bastion/engine`, 0.05 s, a file of 64 bytes):
+  `TestR_BAS_096_AStoredFileOnADocumentsRouteIsAdmittedAsTheTransferItIs` and
+  `TestR_BAS_096_EveryRoadOfAStoredFileOnADocumentsRouteIsAdmitted` (every place a Bastion serves such a file from),
   `TestR_BAS_096_ASubjectOverItsCachedBytesIsRefusedAHitBeforeItStartsAndServedADocument` and
   `TestR_BAS_096_ATokenWhoseCallerIsLearnedFromTheAnswerIsCountedThenAndChargedByItsKey`; since Q-BAS-549
   `TestR_BAS_096_TheGetOfAColdHeadIsPaidFromTheCallersUncachedBytes` and
@@ -21253,14 +21265,49 @@ gate and the limits take for a download since [architecture.md](architecture.md)
 | (b) The statement never holds on a route that can serve a stored file | No note | A route table does not say what a route serves |
 
 **Choice:** (a). A `HEAD` through a Bastion for such a file, which the Bastion answers by a `GET` that keeps it, is one download at the main
-installation; where the limits refuse that `GET`, the client gets the `HEAD`'s own answer (Q-BAS-478). The marking and the interface version
-are unchanged.
+installation; where the limits refuse that `GET`, the client gets the `HEAD`'s own answer (Q-BAS-478). A Bastion of interface version 40 sends
+no such `GET`: it passes the `HEAD` on ([Q-BAS-106140](#q-bas-106140--a-stored-file-a-documents-route-answers-is-a-transfer-and-stays-a-document)).
+The note stays for one that does.
 
 **Applied in the spec:** the wire of interface version 9. Code: `NoteDownload` of [absence.go](../../internal/bastionmain/absence.go),
 `ForHead` of [recognition.go](../../internal/bastionmain/recognition.go), the serve point of
 [ingest.go](../../internal/formathost/ingest.go) and the remote's `Artifact` of [remote.go](../../internal/formathost/remote.go). Tests:
 `TestR_BAS_059_AStoredFileOnADocumentsRouteIsTheDownloadABastionsStatementDoesNotTakeAway`,
 `TestR_BAS_059_AMissOfAStoredFileIsADownloadBeforeTheEngineAdmitsIt`, `TestR_BAS_059_TheStatementOfAHeadHoldsOnADocumentsRouteOnly`.
+
+### Q-BAS-106140 · A stored file a document's route answers is a transfer and stays a document
+
+Status: **Decided by the development agent on 2026-12-30** (package SRF-BASTIONTRANSFER-1) — selected from the options below; it stands
+until the owner objects.
+
+Context: a document's route can answer with a stored file, as Maven's does for a snapshot's file by its base-version name. Such an answer
+has two natures and the class carries one. Who may have it, how long the name is trusted and whether it is served while the main
+installation is away are a document's rules; what it takes from its caller's budget is an artifact's.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A transfer mark beside the class, kept with the entry, the copy and the fill (chosen)** | Rights, freshness, sharing and serving while the main installation is away stay the document's, the limits become the artifact's; one rule of what a download is (`gatesDownload`), stated by the side that owns it | One member of the marking, one field of what is kept; the interface version rises |
+| (b1) The class `pass`: the Bastion keeps nothing | No field | The name is not served while the main installation is away, which carries every byte; the Bastion's own place still only counts it |
+| (b2) The bytes under their content address, the name asked at every use | No question of sharing | A round trip a read, and the hit after the `304` is still to be admitted |
+| (c1) The class `artifact` | No field | A name whose file depends on who asks would be shared as if it did not, and trusted for an artifact's period |
+| (c2) The class `artifact` for full readers only | Rights hold | An artifact's period for a moving name; a partial reader's copies stay without a check |
+| (c3) Read `Quader-Bastion-Counted` as a transfer | No field | The manifest of a tag is counted and is no transfer (R-LIM-007) |
+| (c4) The Bastion classifies the path by the format's table | No member per answer | The format's `Classify` a second time, at the Bastion, growing with every format |
+| (d) No mark | Nothing to build | Two rules of what a download is, one at each installation |
+
+**Choice:** (a), as `Quader-Bastion-Transfer: true`, interface version 40. The main installation sets it from the note its host makes of a
+download, on the `200` and the `304` of a document's route, `pass` included: such an answer (the installation's own loop mark on the
+request, or a caller without a read shape) is passed through and is the same bytes. An `artifact` and a `handover` say it by their class; a
+`Volatile` route's answer is never marked. The Bastion keeps the mark with the entry, the copy and the fill, takes it anew from every `304`,
+and asks it wherever it writes a body. It sends no `GET` for the `HEAD` of a marked answer.
+
+**Applied in the spec:** R-BAS-013, R-BAS-021, R-BAS-023, R-BAS-096, usage-and-limits.md R-LIM-007. Code: `Marking.Transfer` of
+[marking.go](../../internal/bastion/iface/marking.go), `marking` of [mark.go](../../internal/api/bastionmark/mark.go), `Entry.Transfer` of
+[cache.go](../../internal/bastion/cache/cache.go), `serveSource` of [serve.go](../../internal/bastion/engine/serve.go), `readsAsGet` of
+[headfill.go](../../internal/bastion/engine/headfill.go). Tests: `TestR_BAS_013_AStoredFileOnADocumentsRouteIsMarkedATransfer`,
+`TestR_BAS_013_TheMarkingSaysThatADocumentsAnswerIsATransfer`, `TestR_BAS_096_AStoredFileOnADocumentsRouteIsAdmittedAsTheTransferItIs`,
+`TestR_BAS_096_EveryRoadOfAStoredFileOnADocumentsRouteIsAdmitted`, `TestR_BAS_023_AMarkedFileStaysEachCallersOwnRendition`,
+`TestR_BAS_021_AHeadOfAMarkedFileSendsNoGet`.
 
 ## What this does not cover
 

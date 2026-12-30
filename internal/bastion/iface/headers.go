@@ -51,6 +51,10 @@ const (
 	// it on the entry and reports every serve of that entry from its cache. It is
 	// a member of the [Marking] ([Marking.Counted]).
 	HeaderCounted = "Quader-Bastion-Counted"
+	// HeaderTransfer is [TransferFile] on a 200 or 304 of a document's route whose answer is a stored file the main
+	// installation serves as a download (R-BAS-013, R-LIM-007): the Bastion keeps and shares it as the document it is
+	// asked as and admits it as the transfer it is (R-BAS-096). It is a member of the [Marking] ([Marking.Transfer]).
+	HeaderTransfer = "Quader-Bastion-Transfer"
 	// HeaderPackage is the package the response belongs to (R-BAS-081, R-BAS-082), percent-encoded by the rule of
 	// [Marking.Set]: present on a 200 or 304 of a Download, Metadata or Computed route whose request named exactly one
 	// package, absent everywhere else. It is a member of the [Marking] ([Marking.Package]).
@@ -95,6 +99,8 @@ const (
 	// CountedDownload is the value of [HeaderCounted]: serving the response
 	// counted a download (R-BAS-059).
 	CountedDownload = "download"
+	// TransferFile is the one value of [HeaderTransfer].
+	TransferFile = "true"
 	// BearerScheme is the scheme of the Bastion token in [HeaderAuthorization] and
 	// in Authorization on the interface routes.
 	BearerScheme = "Bearer"

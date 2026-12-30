@@ -82,6 +82,12 @@ type Marking struct {
 	// installation's rule for every format, and the Bastion reports every serve of
 	// such an entry from its cache.
 	Counted bool
+	// Transfer says that the answer of a document's route is a stored file the
+	// main installation serves as a download ([HeaderTransfer], R-LIM-007). The
+	// class says who may be served what is kept and for how long; this says that
+	// its bytes are a transfer (R-BAS-096). An artifact and a handover are one by
+	// their class and do not carry it.
+	Transfer bool
 	// Package is the package the response belongs to, decoded ([HeaderPackage],
 	// R-BAS-081, R-BAS-082); empty for a response that belongs to none.
 	Package string
@@ -92,7 +98,8 @@ type Marking struct {
 
 // Set writes the marking headers. A marking without a repository (a response
 // that addresses none, class pass) leaves [HeaderRepository] and [HeaderRead]
-// out; one that counted no download leaves [HeaderCounted] out. A package is
+// out; one that counted no download leaves [HeaderCounted] out, and one that is
+// no stored file on a document's route [HeaderTransfer]. A package is
 // written percent-encoded with its shape, which is [ReadPartial] unless
 // PackageRead is [ReadFull]; a marking without a package, or with a name
 // outside the bounds of [ValidPackage], leaves both package headers out, so the
@@ -112,6 +119,9 @@ func (m Marking) Set(h http.Header) {
 	h.Set(HeaderInterface, strconv.Itoa(m.Interface))
 	if m.Counted {
 		h.Set(HeaderCounted, CountedDownload)
+	}
+	if m.Transfer {
+		h.Set(HeaderTransfer, TransferFile)
 	}
 	if ValidPackage(m.Package) {
 		read := ReadPartial
@@ -183,16 +193,28 @@ func ParseMarking(h http.Header) (m Marking, ok bool, err error) {
 		}
 		m.Interface = n
 	}
-	if v := h.Values(HeaderCounted); len(v) > 0 {
-		if len(v) != 1 || v[0] != CountedDownload {
-			return Marking{}, true, fmt.Errorf("%w: %s %q", ErrMarking, HeaderCounted, v)
-		}
-		m.Counted = true
+	if m.Counted, err = parseSwitch(h, HeaderCounted, CountedDownload); err != nil {
+		return Marking{}, true, err
+	}
+	if m.Transfer, err = parseSwitch(h, HeaderTransfer, TransferFile); err != nil {
+		return Marking{}, true, err
 	}
 	if m.Package, m.PackageRead, err = parsePackage(h); err != nil {
 		return Marking{}, true, err
 	}
 	return m, true, nil
+}
+
+// parseSwitch reads a member that is there with its one value or not at all.
+func parseSwitch(h http.Header, name, value string) (bool, error) {
+	v := h.Values(name)
+	if len(v) == 0 {
+		return false, nil
+	}
+	if len(v) != 1 || v[0] != value {
+		return false, fmt.Errorf("%w: %s %q", ErrMarking, name, v)
+	}
+	return true, nil
 }
 
 // parsePackage reads [HeaderPackage] and [HeaderPackageRead] (R-BAS-082). Both

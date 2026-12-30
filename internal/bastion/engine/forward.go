@@ -343,12 +343,14 @@ func (e *engine) recordAnswers(q *rq, resp *mainclient.Response, sent time.Time)
 	}
 }
 
-// renewed is the entry a 304 renews: validated at sent, with the package of the marking, and counted when either serving was. A
-// marking of another repository than the entry's (a bound path after the binding moved, Q-BAS-580) makes it that repository's entry,
-// since the main installation has just said the bytes are that repository's, and only that marking's count stands.
+// renewed is the entry a 304 renews: validated at sent, with the package and the transfer mark of the marking, which are the main
+// installation's last word on them, and counted when either serving was. A marking of another repository than the entry's (a bound path
+// after the binding moved, Q-BAS-580) makes it that repository's entry, since the main installation has just said the bytes are that
+// repository's, and only that marking's count stands.
 func renewed(ent cache.Entry, q *rq, m iface.Marking, sent time.Time) cache.Entry {
 	ent.ValidatedAt = sent
-	ent.Package = entryPackage(q, m) // replaced by every 304, cleared by one without a package (R-BAS-084)
+	ent.Transfer = m.Transfer || m.Class == iface.ClassArtifact // an artifact is a transfer by its class and carries no mark
+	ent.Package = entryPackage(q, m)                            // replaced by every 304, cleared by one without a package (R-BAS-084)
 	if m.Repository != "" && m.Repository != ent.Repository {
 		ent.Repository, ent.Counted = m.Repository, m.Counted
 		return ent
@@ -403,7 +405,7 @@ func (e *engine) passThrough(q *rq, resp *mainclient.Response, pre []byte, class
 		e.passXorb(q, resp, pre)
 		return
 	}
-	if (class == metrics.ClassArtifact || q.fam == forwardable.FamilyFiles || q.xorb != nil) &&
+	if (class == metrics.ClassArtifact || resp.Marking.Transfer || q.fam == forwardable.FamilyFiles || q.xorb != nil) &&
 		(resp.Status == http.StatusOK || resp.Status == http.StatusPartialContent) && !e.admitTransfer(q, false) {
 		return
 	}
@@ -588,6 +590,7 @@ func (e *engine) onPrivate(q *rq, resp *mainclient.Response, sent time.Time, bl 
 	if resp.Status == http.StatusNotModified && bl != nil && bl.priv != nil {
 		_ = resp.Body.Close()
 		d := *bl.priv
+		d.Transfer = resp.Marking.Transfer
 		if !q.otherCaller {
 			// Confirmed for the repository the marking names, as an entry is (renewed, Q-BAS-580).
 			d.ObtainedAt, d.Repository = sent, decidedFor(q, resp.Marking)
@@ -609,13 +612,15 @@ func (e *engine) onPrivate(q *rq, resp *mainclient.Response, sent time.Time, bl 
 		// request per read: since the anonymous caller never fills a remote repository, its shape on a public remote, and on a
 		// virtual repository over one, is partial (Q-BAS-531).
 		_ = resp.Body.Close()
+		ent := *bl.ent
+		ent.Transfer = resp.Marking.Transfer // for this serve: the entry itself takes the mark at its own renewal
 		if q.cred.anonymous {
-			e.putURL(q, resp.Marking, sent, answerVal{Allowed: true, SHA256: bl.ent.SHA256})
-			if newer := e.pairUp(q, half{ent: bl.ent}); newer != nil && e.serveHalf(q, newer, metrics.ResultChecked) {
+			e.putURL(q, resp.Marking, sent, answerVal{Allowed: true, SHA256: ent.SHA256})
+			if newer := e.pairUp(q, half{ent: &ent}); newer != nil && e.serveHalf(q, newer, metrics.ResultChecked) {
 				return
 			}
 		}
-		if !e.serveEntry(q, *bl.ent, metrics.ResultChecked) {
+		if !e.serveEntry(q, ent, metrics.ResultChecked) {
 			e.forward(q, mainclient.KindForward, "", nil)
 		}
 		return
@@ -639,7 +644,7 @@ func (e *engine) onPrivate(q *rq, resp *mainclient.Response, sent time.Time, bl 
 		return
 	}
 	if kept {
-		d := &privDoc{Answer: answerBase(answers.URL, sent, sub, decidedFor(q, resp.Marking)), Status: resp.Status, Header: replayHeader(resp.Header, q.facts.ReplayHeaders), Body: body, ETag: resp.Header.Get("Etag")}
+		d := &privDoc{Answer: answerBase(answers.URL, sent, sub, decidedFor(q, resp.Marking)), Status: resp.Status, Header: replayHeader(resp.Header, q.facts.ReplayHeaders), Body: body, ETag: resp.Header.Get("Etag"), Transfer: resp.Marking.Transfer}
 		e.privPut(q.cred.key, q.cacheKey, d)
 		_ = resp.Body.Close() // the slot is free for the other half
 		if newer := e.pairUp(q, half{priv: d}); newer != nil && e.serveHalf(q, newer, metrics.ResultMiss) {
@@ -655,7 +660,7 @@ func (e *engine) serveBuffered(q *rq, resp *mainclient.Response, body []byte, cl
 	h := replayHeader(resp.Header, q.facts.ReplayHeaders)
 	h.Del("Content-Length")
 	src := bytesSource(h, body)
-	src.label = metrics.SourceMain
+	src.label, src.transfer = metrics.SourceMain, resp.Marking.Transfer
 	q.finish(class, metrics.ResultMiss)
 	e.serveSource(q, src)
 }
@@ -681,6 +686,7 @@ func (e *engine) onShared(q *rq, resp *mainclient.Response, sent time.Time, bl *
 		// renew (R-BAS-023, Q-BAS-107).
 		_ = resp.Body.Close()
 		src := bytesSource(bl.priv.Header, bl.priv.Body)
+		src.transfer = resp.Marking.Transfer
 		if e.serveSource(q, src) {
 			q.finish(metrics.ClassShared, metrics.ResultChecked)
 			return
@@ -743,7 +749,7 @@ func (e *engine) storeDocument(q *rq, resp *mainclient.Response, body []byte, se
 	h := keepHeader(resp.Header, q.facts.ReplayHeaders)
 	ent = cache.Entry{
 		Kind: cache.EntryDocument, SHA256: sha, Size: int64(len(body)), Header: h, Repository: resp.Marking.Repository,
-		Status: resp.Status, ValidatedAt: sent, Counted: resp.Marking.Counted, Package: entryPackage(q, resp.Marking),
+		Status: resp.Status, ValidatedAt: sent, Counted: resp.Marking.Counted, Transfer: resp.Marking.Transfer, Package: entryPackage(q, resp.Marking),
 	}
 	return ent, e.saveEntry(ctx, q.baseKey, q.cacheKey, ent) == nil
 }

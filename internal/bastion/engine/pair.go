@@ -239,9 +239,10 @@ func (e *engine) fetchHalf(q *rq) (*half, int) {
 	}
 	kind, validator, bl := mainclient.KindForward, "", (*baseline)(nil)
 	if d := e.privGet(q.cred.key, q.cacheKey); d != nil && d.ETag != "" {
+		q.asGet = half{priv: d}.readsAsGet(e.docMemory)
 		kind, validator, bl = mainclient.KindConditional, d.ETag, &baseline{priv: d}
 	} else if ent, ok := e.loadEntry(q.ctx(), q.cacheKey); ok {
-		q.asGet = ent.Kind == cache.EntryDocument && ent.Size <= e.docMemory
+		q.asGet = half{ent: &ent}.readsAsGet(e.docMemory)
 		kind, validator, bl = mainclient.KindConditional, entryETag(ent), &baseline{ent: &ent}
 	}
 	e.send(q, kind, validator, bl)

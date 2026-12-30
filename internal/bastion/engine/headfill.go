@@ -14,16 +14,17 @@ import (
 // installation, because a HEAD's answer has no body to keep. The Bastion knows what a path is only from the marking of the main
 // installation's answer, so a HEAD miss is forwarded as a HEAD; when the marking names a document (shared or private) the
 // Bastion sends the GET that keeps it and answers the HEAD from that (Q-BAS-476). A HEAD of an artifact stays a HEAD: a GET of
-// it would be a download at the main installation. A document the Bastion holds already, as an entry or as the caller's copy,
-// is revalidated by a conditional GET, as a GET of it would be.
+// it would be a download at the main installation, and so would one of a stored file that a document's route answers, which the marking
+// calls a transfer (R-BAS-023). A document the Bastion holds already, as an entry or as the caller's copy, is revalidated by a
+// conditional GET, as a GET of it would be.
 
 // fillForHead answers a HEAD the main installation answered 200 for a document by the GET that keeps the document, and the
 // HEAD from what that GET kept (Q-BAS-476). It reports false, with nothing written, when the answer is to be passed on as it
-// is: the request is no HEAD or was sent as a GET already, the status is not 200, the answer declares no length or one above
+// is: the request is no HEAD or was sent as a GET already, the status is not 200, it is a transfer, it declares no length or one above
 // limit (the memory bound of the document's class, Q-BAS-477), its Vary cannot be keyed on, or the GET is not admitted or
 // fails before it is answered (Q-BAS-478).
 func (e *engine) fillForHead(q *rq, resp *mainclient.Response, limit int64) bool {
-	if q.r.Method != http.MethodHead || q.asGet || resp.Status != http.StatusOK {
+	if q.r.Method != http.MethodHead || q.asGet || resp.Status != http.StatusOK || resp.Marking.Transfer {
 		return false
 	}
 	if size := contentLength(resp.Header); size < 0 || size > limit {
@@ -114,11 +115,23 @@ func (e *engine) admitHeadRead(q *rq) bool {
 
 // headAsGet reports whether the conditional request of a HEAD is sent as a GET (Q-BAS-476): the caller's copy of a document,
 // or an entry of a document within the memory bound of a document, while the caller's uncached bytes of the hour admit it
-// (Q-BAS-549). A 304 renews what is kept, a 200 replaces it, as for a GET. The conditional request of an artifact, of a document
-// spooled above the memory bound, and of a caller past the figure stays a HEAD, which reads no body.
+// (Q-BAS-549). A 304 renews what is kept, a 200 replaces it, as for a GET. The conditional request of an artifact, of a document that is
+// a transfer or was spooled above the memory bound, and of a caller past the figure stays a HEAD, which reads no body.
 func (e *engine) headAsGet(q *rq, ent *cache.Entry, priv *privDoc) bool {
 	if q.r.Method != http.MethodHead {
 		return false
 	}
-	return (priv != nil || (ent != nil && ent.Kind == cache.EntryDocument && ent.Size <= e.docMemory)) && e.admitHeadRead(q)
+	return (half{ent: ent, priv: priv}).readsAsGet(e.docMemory) && e.admitHeadRead(q)
+}
+
+// readsAsGet reports whether what is kept is revalidated by a GET when no client waits for its bytes: a document within the memory
+// bound that is no transfer.
+func (h half) readsAsGet(docMemory int64) bool {
+	switch {
+	case h.priv != nil:
+		return !h.priv.Transfer
+	case h.ent != nil:
+		return h.ent.Kind == cache.EntryDocument && !h.ent.Transfer && h.ent.Size <= docMemory
+	}
+	return false
 }

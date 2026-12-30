@@ -103,11 +103,12 @@ type fillRun struct {
 	ent       cache.Entry
 	// hdr, etag and lastModified are what a caller served from the spool receives and is answered by: the headers the
 	// main installation's answer replays (no framing), its validator and its date. counted is its marking's
-	// Quader-Bastion-Counted (R-BAS-059).
+	// Quader-Bastion-Counted (R-BAS-059), transfer its Quader-Bastion-Transfer (R-BAS-096).
 	hdr          http.Header
 	etag         string
 	lastModified string
 	counted      bool
+	transfer     bool
 	// direct is the direct read of a handover that is the fill's source (R-BAS-074), nil for a fill from the main
 	// installation. Everything else of the fill is the same for both sources.
 	direct *directFill
@@ -338,7 +339,7 @@ func (e *engine) newFillRun(q *rq, resp *mainclient.Response, fill *cache.Fill, 
 	r := &fillRun{
 		e: e, fill: fill, kind: kind, sha: sha, size: size, notify: make(chan struct{}), refs: 2,
 		hdr: hdr, etag: resp.Header.Get("Etag"), lastModified: resp.Header.Get("Last-Modified"), counted: resp.Marking.Counted,
-		class: string(e.budgetClass(q)),
+		transfer: resp.Marking.Transfer, class: string(e.budgetClass(q)),
 	}
 	if _, keep := varyNames(resp.Header); keep {
 		r.base, r.key, r.ent = q.baseKey, q.cacheKey, e.spoolEntry(q, resp, sha, size, sent, kind)
@@ -394,7 +395,7 @@ func (e *engine) spoolEntry(q *rq, resp *mainclient.Response, sha string, size i
 	}
 	return cache.Entry{
 		Kind: kind, SHA256: sha, Size: size, Header: h, Repository: decidedFor(q, resp.Marking), Status: http.StatusOK, ValidatedAt: sent,
-		Counted: resp.Marking.Counted, Package: entryPackage(q, resp.Marking),
+		Counted: resp.Marking.Counted, Transfer: resp.Marking.Transfer, Package: entryPackage(q, resp.Marking),
 	}
 }
 
@@ -427,7 +428,7 @@ func (e *engine) serveFill(q *rq, r *fillRun, repo, label string, fromCache bool
 	hdr.Set("Content-Length", strconv.FormatInt(length, 10))
 	// A download is checked before its first byte, a hit's against the cached bytes, the fill's own caller's against the uncached
 	// (R-BAS-096); a refused caller leaves the fill running into the cache.
-	if q.r.Method != http.MethodHead && (r.kind == cache.EntryArtifact || q.fam == forwardable.FamilyFiles) && !e.admitTransfer(q, fromCache) {
+	if transfer := r.kind == cache.EntryArtifact || r.transfer || q.fam == forwardable.FamilyFiles; transfer && !e.admitTransfer(q, fromCache) {
 		return
 	}
 	copyHeader(q.w.Header(), hdr)

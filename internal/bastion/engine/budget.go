@@ -114,8 +114,8 @@ func (e *engine) chargeUpstream(q *rq) bool {
 	return true
 }
 
-// admitTransfer is the check before a download starts (R-BAS-096): an answer of the class artifact, a file below /files/ or a xorb, that
-// writes its bytes on a GET, kept or passed through. It reports false when it refused the request.
+// admitTransfer is the check before a download starts (R-BAS-096): an answer of the class artifact, one marked as a transfer, a file
+// below /files/ or a xorb, that writes its bytes on a GET, kept or passed through. It reports false when it refused the request.
 func (e *engine) admitTransfer(q *rq, cached bool) bool {
 	if q.charge == nil || q.r.Method != http.MethodGet {
 		return true

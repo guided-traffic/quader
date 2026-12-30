@@ -1,4 +1,4 @@
-interface version 39
+interface version 40
 const APIPrefix = "/api/"
 const APIv1Prefix = "/api/v1/"
 const BearerScheme = "Bearer"
@@ -106,6 +106,7 @@ const HeaderReplica = "Quader-Bastion-Replica"
 const HeaderRepository = "Quader-Bastion-Repository"
 const HeaderSource = "Quader-Bastion-Source"
 const HeaderSubject = "Quader-Bastion-Subject"
+const HeaderTransfer = "Quader-Bastion-Transfer"
 const LinkPrefix = "/files/-/"
 const MaxCatalogueFrameHeaderBytes = 8 << 10
 const MaxCataloguePathBytes = 4096
@@ -167,6 +168,7 @@ const SubjectToken SubjectKind = "token"
 const SyntheticCursorPrefix = "t:"
 const TokenPrefix = "qdr_bst_"
 const TokenTypeBST = "bst"
+const TransferFile = "true"
 const UserAgentPrefix = "quader-bastion/"
 func (CatalogueBatch) Validate(maxPaths int) error
 func (CatalogueChanges) MarshalJSON() ([]byte, error)
@@ -556,6 +558,7 @@ type Marking: field PackageRead Read
 type Marking: field Read Read
 type Marking: field Repository string
 type Marking: field Subject Subject
+type Marking: field Transfer bool
 type Operation struct
 type Operation: field Disabled *DisableMode `json:"disabled"`
 type Operation: field Running int64 `json:"running"`

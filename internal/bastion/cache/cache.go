@@ -86,6 +86,10 @@ type Entry struct {
 	// Counted is true when the main installation's marking said that serving the response counted a download
 	// (Quader-Bastion-Counted, R-BAS-059): every serve of the entry from the cache is then reported (R-BAS-039).
 	Counted bool `json:"counted,omitempty"`
+	// Transfer is true for a document whose bytes are a stored file the main installation serves as a download
+	// (Quader-Bastion-Transfer, R-BAS-013): it is kept, shared and revalidated as a document and admitted as a transfer (R-BAS-096).
+	// Every 200 and 304 for the key sets it anew. An artifact is a transfer by its kind.
+	Transfer bool `json:"transfer,omitempty"`
 	// Package is the package the entry belongs to (Quader-Bastion-Package, R-BAS-084): set from the marking of the 200 that
 	// filled the entry, replaced by every later 200 or 304 for the key and cleared by a marking without one. A caller whose
 	// package answer on it is full is served the entry like a full reader of the repository (R-BAS-085).

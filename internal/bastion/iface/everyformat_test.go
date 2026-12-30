@@ -241,6 +241,30 @@ func TestR_BAS_059_TheMarkingSaysWhenItCountedADownload(t *testing.T) {
 	}
 }
 
+// TestR_BAS_013_TheMarkingSaysThatADocumentsAnswerIsATransfer: Quader-Bastion-Transfer: true travels beside every class, a marking
+// without it says nothing, any other value is malformed, and the strip removes it with the rest (R-BAS-013, R-BAS-096).
+func TestR_BAS_013_TheMarkingSaysThatADocumentsAnswerIsATransfer(t *testing.T) {
+	for _, class := range []iface.Class{iface.ClassShared, iface.ClassPrivate, iface.ClassPass} {
+		for _, transfer := range []bool{true, false} {
+			h := http.Header{}
+			iface.Marking{Class: class, Subject: iface.Subject{Kind: iface.SubjectAnonymous}, Interface: iface.InterfaceVersion, Transfer: transfer}.Set(h)
+			if m, ok, err := iface.ParseMarking(h); err != nil || !ok || m.Transfer != transfer || (h.Get("Quader-Bastion-Transfer") == "true") != transfer {
+				t.Errorf("%s, a transfer %v: read as %+v (%v, %v) from %v", class, transfer, m, ok, err, h)
+			}
+			for _, v := range [][]string{{"false"}, {"TRUE"}, {""}, {iface.TransferFile, iface.TransferFile}} {
+				bad := h.Clone()
+				bad[iface.HeaderTransfer] = v
+				if _, _, err := iface.ParseMarking(bad); !errors.Is(err, iface.ErrMarking) {
+					t.Errorf("%s %q: %v, want ErrMarking", iface.HeaderTransfer, v, err)
+				}
+			}
+			if iface.StripMarking(h); len(h) != 0 {
+				t.Errorf("the strip leaves %v", h)
+			}
+		}
+	}
+}
+
 // TestR_BAS_095_AReadRouteWithABodyIsMatchedAsTheRouterMatchesIt: a request matches a declared read route that takes a body by
 // its method and its escaped path, a placeholder standing for one non-empty segment and a literal for itself, so a spelling the
 // table does not name is a write (R-BAS-095).

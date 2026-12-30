@@ -19654,10 +19654,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-548 questions on [spec/bastion.md](spec/bastion.md).
+549 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 548 questions</summary>
+<summary>Q-BAS: 549 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20209,6 +20209,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-96570](spec/bastion.md#q-bas-96570--the-bastion-token-at-an-ordinary-route-is-looked-up-after-the-refusal) | The Bastion token at an ordinary route is looked up after the refusal | Decided by the development agent on 2026-12-30 (package SRF-BASTIONSIGNS-1) | (a) A lookup after the answer is decided, behind a throttle of its own | — |
 | [Q-BAS-96610](spec/bastion.md#q-bas-96610--a-stored-file-is-the-download-it-is-whatever-a-bastion-states) | A stored file is the download it is, whatever a Bastion states | Decided by the development agent on 2026-12-30 | (a). | — |
 | [Q-BAS-96630](spec/bastion.md#q-bas-96630--a-handshake-without-an-answer-counts-like-a-missed-feed-poll) | A handshake without an answer counts like a missed feed poll | Decided by the development agent on 2026-12-30 (package SRF-BASTIONHANDSHAKE503-1) | (a), judged where a handshake ends and at the end of each tick. | — |
+| [Q-BAS-106140](spec/bastion.md#q-bas-106140--a-stored-file-a-documents-route-answers-is-a-transfer-and-stays-a-document) | A stored file a document's route answers is a transfer and stays a document | Decided by the development agent on 2026-12-30 | (a), as `Quader-Bastion-Transfer: true`, interface version 40. | — |
 
 </details>
 

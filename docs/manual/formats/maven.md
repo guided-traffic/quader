@@ -11,6 +11,7 @@ Maven Central.
 
 A package is `groupId:artifactId`, such as `org.acme:http-client`. A version is a release (`4.2.0`), which never changes once deployed,
 or a snapshot version (`4.3-SNAPSHOT`), which collects timestamped builds; a build resolves the snapshot version to its newest build.
+Through a Bastion a file asked by its `-SNAPSHOT` name counts against the download limits like every other file.
 
 ## Configure the client
 

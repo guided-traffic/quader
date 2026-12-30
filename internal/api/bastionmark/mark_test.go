@@ -446,6 +446,50 @@ func TestR_BAS_013_AnAnswerToTheOwnLoopMarkIsPass(t *testing.T) {
 	}
 }
 
+// TestR_BAS_013_AStoredFileOnADocumentsRouteIsMarkedATransfer: where the host noted a stored file served as a download, the answer of a
+// document's route says so beside its class, on a 200 and on a 304, for a HEAD, and on an answer the loop mark makes pass; a document
+// says nothing, and neither do an artifact, a handover, a volatile route and a refusal. Milliseconds, no data.
+func TestR_BAS_013_AStoredFileOnADocumentsRouteIsMarkedATransfer(t *testing.T) {
+	const handed = "v1.0"
+	file := func(ctx context.Context) { bastionmain.NoteDownload(ctx) }
+	handover := func(ctx context.Context) { bastionmain.NoteDownload(ctx); bastionmain.NoteHandover(ctx, handed) }
+	for _, tc := range []struct {
+		name, method, path, via string
+		status                  int
+		read                    iface.Read
+		notes                   func(context.Context)
+		class                   iface.Class
+		want                    bool
+	}{
+		{"a file for a full reader", "GET", "d/left-pad", "", 200, iface.ReadFull, file, iface.ClassShared, true},
+		{"a file for a partial reader", "GET", "d/left-pad", "", 200, iface.ReadPartial, file, iface.ClassPrivate, true},
+		{"a file on a computed route", "GET", "c/left-pad", "", 200, iface.ReadFull, file, iface.ClassShared, true},
+		{"a file validated for a full reader", "GET", "d/left-pad", "", 304, iface.ReadFull, file, iface.ClassShared, true},
+		{"a file validated for a partial reader", "GET", "d/left-pad", "", 304, iface.ReadPartial, file, iface.ClassPrivate, true},
+		{"a HEAD of a file", "HEAD", "d/left-pad", "", 200, iface.ReadFull, file, iface.ClassShared, true},
+		{"a file with the own loop mark", "GET", "d/left-pad", hopmark.Join([]hopmark.Mark{ownMark}), 200, iface.ReadFull, file, iface.ClassPass, true},
+		{"a file for a caller without a shape", "GET", "d/left-pad", "", 200, "", file, iface.ClassPass, true},
+		{"a document", "GET", "d/left-pad", "", 200, iface.ReadFull, nil, iface.ClassShared, false},
+		{"an artifact", "GET", "f/x.bin", "", 200, iface.ReadFull, file, iface.ClassArtifact, false},
+		{"a handover", "GET", "d/left-pad", "", 200, iface.ReadFull, handover, iface.ClassHandover, false},
+		{"a file on a volatile route", "GET", "s/left-pad", "", 200, iface.ReadFull, file, iface.ClassPass, false},
+		{"a refused file", "GET", "d/left-pad", "", 429, iface.ReadFull, file, iface.ClassPass, false},
+	} {
+		t.Run("R-BAS-013 "+tc.name, func(t *testing.T) {
+			r := newRig(t)
+			r.shapes.read, r.status, r.notes = tc.read, tc.status, tc.notes
+			hdr := []string{hRecognize, "forward-offer", hCred, "token"}
+			if tc.via != "" {
+				hdr = append(hdr, hopmark.Header, tc.via)
+			}
+			rec := r.do(tc.method, "/api/mk/web/mk-local/"+tc.path, hdr...)
+			if mark := markingOf(t, rec); rec.Code != tc.status || mark.Class != tc.class || mark.Transfer != tc.want {
+				t.Fatalf("%d %+v, want %d %s, a transfer %v", rec.Code, mark, tc.status, tc.class, tc.want)
+			}
+		})
+	}
+}
+
 // TestR_BAS_013_TheSameKeyInTwoProjectsIsMarkedWithItsProject: the marking and the shape question name the qualified
 // name of the addressed repository, so a Bastion keeps the answers of web/mk-local and data/mk-local apart
 // (Q-REPO-212).

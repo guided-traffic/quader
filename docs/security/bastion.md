@@ -655,6 +655,13 @@ Interface version 10 (built on 2026-11-27 by W35-P9e; [spec/bastion.md](../spec/
 | The public set names a project | The key, the display name and the description an anonymous caller of the main installation reads, their links rewritten to the Bastion's (R-BAS-107); no owner, no member count, no size | R-BAS-128, Q-BAS-423 |
 | The configuration carries the installation's form of a time, its theme and its language | A word of six values and two of two (`cold`, `warm`; `en`, `de`) the Bastion's rules accept or refuse (a configuration with another fails the handshake); they say nothing of the installation but how its public pages look anyway; the theme reaches the page's root element, and the language a redirect, only as one of these words; a change of the form or the theme is a `settings` entry of the feed, which names no registration ([H-2306](#h-2306--every-bastion-learns-when-some-catalogue-or-some-configuration-changed)) | R-BAS-093, R-BAS-128, Q-BAS-402 |
 
+Interface version 40 (built on 2026-12-30 by SRF-BASTIONTRANSFER-1;
+[Q-BAS-106140](../spec/bastion.md#q-bas-106140--a-stored-file-a-documents-route-answers-is-a-transfer-and-stays-a-document)) adds one member:
+
+| Change | What it means for trust | Held by |
+|---|---|---|
+| The marking says that a document's answer is a transfer | A Bastion checks such an answer, a hit included, against the caller's byte figures, paces it and counts it as a parallel transfer, as it does an artifact. The mark is the main installation's word about its own answer; a Bastion that ignores it serves its hits unchecked, as it can ignore every figure of its place ([H-2282](#h-2282--the-usage-and-the-state-a-bastion-reports-are-its-word)). It changes no right: who is served the entry is decided as for every document | R-BAS-013, R-BAS-023, R-BAS-096 |
+
 ## The builder of the public catalogue
 
 W-35's package P6, built on 2026-11-26 ([spec/bastion.md](../spec/bastion.md#the-builder-of-the-public-catalogue), R-BAS-104 to R-BAS-108).
@@ -1842,8 +1849,9 @@ last download and the event `artifact.downloaded` of the main installation, not 
 asked of the main installation at every read. Where the main installation answers the Bastion's own condition with `304`, the
 Bastion answers with the shared entry's bytes, and an entry whose fill was counted reports that answer as a download; the three then
 name a caller who may not download. Live with a Bastion in front, for a document that counts as a download, the manifest of an
-image's or a model's tag. No byte beyond the document that caller may read is served. What holds: the main installation counts none
-of its own answers to such a caller
-([Q-AUTHZ-42960](../spec/authorization.md#q-authz-42960--a-download-is-counted-for-a-caller-who-may-download-the-item)). What would
-close it: the Bastion reports a download only where the main installation counts one for that caller. What makes it real: an entry
+image's or a model's tag. No byte beyond the document that caller may read is served, and no limit or verdict is passed. What holds: the
+main installation counts none of its own answers to such a caller
+([Q-AUTHZ-42960](../spec/authorization.md#q-authz-42960--a-download-is-counted-for-a-caller-who-may-download-the-item)).
+A `304` names no count (R-BAS-059), so the Bastion cannot tell this caller from one who may download. What
+would close it: a statement about the caller on a `304`. What makes it real: an entry
 filled by a caller who may pull, and a token that holds `content:metadata-read` alone.

@@ -118,7 +118,7 @@ func RecognitionFrom(ctx context.Context) (Recognition, bool) {
 func ForHead(ctx context.Context) bool {
 	rec, ok := RecognitionFrom(ctx)
 	a := absenceFrom(ctx)
-	return ok && !rec.Route && rec.ForHead && a.documentRoute() && !a.downloads()
+	return ok && !rec.Route && rec.ForHead && a.documentRoute() && !a.Downloads()
 }
 
 // SourceMaxBytes is the largest stored file the request's Bastion takes as the source of a route's answer (R-BAS-021, Q-BAS-570):

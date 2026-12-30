@@ -19,6 +19,9 @@ endpoint's class).
 | The upstream's quota (Docker Hub's pull limit, a partner registry's rate) against all callers of one kind together | the ceilings of a remote for all anonymous and all signed-in callers ([R-LIM-015](../spec/usage-and-limits.md#r-lim-015--the-ceilings-of-a-remote-repository)), of which a remote of Docker Hub without an account starts with the anonymous one, and the upstream figures of each caller, checked before an exchange at step 9a of R-REPO-025 | bound mirror passes and other system work, which have their own bounds (R-REPO-052 to R-REPO-055); a probe's background download is the one system work a ceiling counts: it starts only while the caller and the ceiling of its class have room, and its own exchanges and uncached bytes count in that ceiling and not in the caller's budget, also when they carry it past the ceiling once started (R-LIM-015, R-LIM-037, H-2263) |
 | Names that are hidden from a caller | refused requests per hour and the block ([R-LIM-008](../spec/usage-and-limits.md#r-lim-008--a-refused-request), [R-LIM-025](../spec/usage-and-limits.md#r-lim-025--the-block-after-refused-requests)) | decide what a caller may read: the decision point does, before and independently of every figure |
 
+A stored file counts as a transfer whichever route answers it, at the main installation and at a Bastion
+([R-LIM-007](../spec/usage-and-limits.md#r-lim-007--a-transfer)).
+
 A limit never grants: a rule can only change how much of what the decision point admits a caller gets. A caller over a limit is
 refused with 429 or slowed; it is never given a 403 or a 404 by a limit, so a limit leaks nothing about what exists.
 

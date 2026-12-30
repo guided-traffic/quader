@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -96,6 +97,28 @@ func TestR_BAS_096_ASubjectOverItsCachedBytesIsRefusedAHitBeforeItStartsAndServe
 	}
 	if row.Requests != 5 || row.CachedBytes != 128 || row.UncachedBytes < 64 || row.UpstreamRequests < 1 || row.Limited["cachedBytesPerHour"] != 1 || row.Repository != "web/npm-all" {
 		t.Fatalf("the usage %+v", rep.Rows)
+	}
+}
+
+// TestR_BAS_096_AStoredFileOnADocumentsRouteIsAdmittedAsTheTransferItIs: at 100 cached bytes an hour a stored file of 64 bytes that a
+// document's route answers, marked as a transfer, is served by its fill and two hits; the third hit is refused 429 download_limit_reached
+// before its first byte, as an artifact's is, and the two hits are reported as the downloads they are. Unit tier, milliseconds.
+func TestR_BAS_096_AStoredFileOnADocumentsRouteIsAdmittedAsTheTransferItIs(t *testing.T) {
+	s, use := budgetSite(t, iface.Figures{CachedBytesPerHour: limitOf(100)}, iface.ModeEnforce)
+	m := &movingFile{class: iface.ClassShared, read: iface.ReadFull, transfer: true, body: string(payload(64))}
+	s.main.doFn = m.answer(iface.Subject{Kind: iface.SubjectAnonymous})
+	var codes []int
+	for range 4 {
+		codes = append(codes, s.get(npmDoc).Code)
+	}
+	if want := []int{200, 200, 200, 429}; !slices.Equal(codes, want) {
+		t.Errorf("answers %v, want %v", codes, want)
+	}
+	if n := len(s.dl.list()); n != 2 {
+		t.Errorf("%d downloads reported, want the two hits", n)
+	}
+	if row := anonymousRow(t, use); row.CachedBytes != 128 || row.Limited[budget.FigureCachedBytesPerHour] != 1 {
+		t.Errorf("the usage %+v", row)
 	}
 }
 

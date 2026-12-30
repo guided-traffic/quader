@@ -291,6 +291,9 @@ func (s *state) marking(status int, h http.Header) iface.Marking {
 			// (storage.md R-STOR-095 step 11): only the class handover explains the empty body (R-BAS-073).
 			mk.Class = iface.ClassHandover
 		}
+		// A stored file that a document's route answers is the transfer it is (R-LIM-007), a 304 included: an artifact and a handover say
+		// so by their class. It stays on an answer the loop mark makes pass, whose bytes the Bastion passes on (Q-BAS-106140).
+		mk.Transfer = s.absence.Downloads() && mk.Class != iface.ClassArtifact && mk.Class != iface.ClassHandover
 	case content && status == http.StatusNotFound && mk.Read == iface.ReadFull && s.absence.Absent():
 		// absent stays tied to a full shape on the repository (Q-BAS-243).
 		mk.Class = iface.ClassAbsent

@@ -150,4 +150,7 @@ package iface
 // (internal/bastion/forwardable), one leading "./" below /api/<format>/ is a forward's path, and an interface route is answered in its own
 // spelling and method alone ([Routes]); the check names one repository, and the route of a single catalogue document is gone. A change of
 // what that function refuses is a change of the interface.
-const InterfaceVersion = 39
+//
+// Version 40 (R-BAS-013, R-BAS-023, R-BAS-096, Q-BAS-106140): the marking's member [HeaderTransfer], a stored file that a document's route
+// answers, which a Bastion keeps as a document and admits as a transfer; it sends no GET for a HEAD of one.
+const InterfaceVersion = 40

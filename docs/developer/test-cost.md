@@ -10790,3 +10790,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/httpserver` | `TestR_ARCH_024_AnAnswerCutAfterItsHandlerReturnedIsCounted`: a peer that takes no byte (a download, an upload), an answer that went out whole, a dead connection, one its handler took over | 0.08 s | answers of 3 KiB | none measurable |
 
 With 25 formats the same: a listener knows no format.
+
+## 618. What a stored file on a document's route adds at a Bastion (SRF-BASTIONTRANSFER-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastion/engine` | `TestR_BAS_096_AStoredFileOnADocumentsRouteIsAdmittedAsTheTransferItIs`, `TestR_BAS_096_EveryRoadOfAStoredFileOnADocumentsRouteIsAdmitted` (16 roads), `TestR_BAS_023_AMarkedFileStaysEachCallersOwnRendition`, `TestR_BAS_021_AHeadOfAMarkedFileSendsNoGet` | 0.07 s | a file of 64 bytes | under 0.2 s |
+| Unit, `internal/bastion/iface` | `TestR_BAS_013_TheMarkingSaysThatADocumentsAnswerIsATransfer` | under 0.01 s | none | none measurable |
+| Unit, `internal/api/bastionmark` | `TestR_BAS_013_AStoredFileOnADocumentsRouteIsMarkedATransfer`: 13 rows | under 0.01 s | none | none measurable |
+
+No integration case, no client. With 25 formats the same: no test names a format.

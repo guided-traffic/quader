@@ -471,6 +471,8 @@ type privDoc struct {
 	Header http.Header
 	Body   []byte
 	ETag   string
+	// Transfer is what [cache.Entry.Transfer] is of a shared document.
+	Transfer bool
 	// Signature is what [cache.Entry.Signature] is of a shared document; kept for the anonymous caller's copies only.
 	Signature string
 }
