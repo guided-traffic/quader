@@ -98,7 +98,7 @@ func TestR_DEB_009_AFullIndexSaysWhatHelps(t *testing.T) {
 func TestR_DEB_009_WhatIsCountedIsWhatTheReadersRead(t *testing.T) {
 	const files = 4
 	member := func(name string) ([]byte, int64) {
-		var entries []rows.IndexEntry
+		var listed index.Plain
 		var sum int64
 		for i := range files {
 			b := rows.Binary{
@@ -110,15 +110,18 @@ func TestR_DEB_009_WhatIsCountedIsWhatTheReadersRead(t *testing.T) {
 				t.Fatal(err)
 			}
 			sum += n
-			entries = append(entries, rows.IndexEntry{
+			p, err := index.Paragraph(rows.IndexEntry{
 				Package: b.Package, Version: b.Version, Architecture: b.Architecture, Control: b.Control, Filename: b.Path, Size: b.Size,
 				MD5: strings.Repeat("a", 32), SHA256: strings.Repeat("b", 64),
 			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := listed.Paragraph(p); err != nil {
+				t.Fatal(err)
+			}
 		}
-		plain, err := index.Packages(entries)
-		if err != nil {
-			t.Fatal(err)
-		}
+		plain := listed.Bytes()
 		if int64(len(plain)) != sum-1 { // the last paragraph has no line after it
 			t.Fatalf("the files count %d bytes, their index has %d", sum, len(plain))
 		}
@@ -126,7 +129,7 @@ func TestR_DEB_009_WhatIsCountedIsWhatTheReadersRead(t *testing.T) {
 	}
 	seen := index.NewSeen(2 * files)
 	merge := func(plain []byte, most int64) error {
-		w, err := index.NewPackagesWriter(false)
+		w, err := index.NewPackagesWriter(io.Discard, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -4,12 +4,16 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ulikunitz/xz"
 
 	"github.com/guided-traffic/quader/internal/formats/deb/control"
 )
@@ -104,64 +108,51 @@ func TestMergeMemberIsBoundedByTheSeenSet(t *testing.T) {
 	}
 }
 
-// R-DEB-026: the same members and the same documents give the same bytes, plain and compressed.
-func TestMergeIsDeterministic(t *testing.T) {
+// R-DEB-011, R-DEB-026: both variants hold the index the Release lists by its uncompressed size and digests (Q-DEB-56), the bytes leave
+// through the writers given, and equal paragraphs give equal bytes: gzip carries no name and no time.
+func TestR_DEB_011_ThePackagesWriterStreamsTheVariants(t *testing.T) {
 	doc := para("a-pkg", "1.0", "amd64", "pool/a/a.deb") + "\n" + para("b-pkg", "1.0", "amd64", "pool/b/b.deb")
-	build := func() []byte {
-		w, err := NewPackagesWriter(true)
+	write := func() (File, []byte, []byte) {
+		var gz, x bytes.Buffer
+		w, err := NewPackagesWriter(&gz, &x)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if _, err := MergeMember(context.Background(), w, NewSeen(0), "m", strings.NewReader(doc), keepAll, nil); err != nil {
 			t.Fatal(err)
 		}
-		listed, files, err := w.Close("main/binary-amd64/Packages")
-		if err != nil {
-			t.Fatal(err)
+		listed, err := w.Close("main/binary-amd64/Packages")
+		if err != nil || w.Paragraphs() != 2 {
+			t.Fatalf("%d paragraphs: %v", w.Paragraphs(), err)
 		}
-		var all bytes.Buffer
-		all.WriteString(listed.SHA256)
-		for _, f := range files {
-			all.WriteString(f.Path + f.SHA256)
-		}
-		return all.Bytes()
+		return listed, gz.Bytes(), x.Bytes()
 	}
-	if !bytes.Equal(build(), build()) {
-		t.Error("two merges of the same document differ")
+	listed, gz, x := write()
+	var want Plain
+	if _, err := MergeMember(context.Background(), &want, NewSeen(0), "m", strings.NewReader(doc), keepAll, nil); err != nil {
+		t.Fatal(err)
 	}
-}
-
-// R-DEB-026: the compressed files hold the merged index and the Release lists the uncompressed one (Q-DEB-56).
-func TestPackagesWriterWritesTheVariants(t *testing.T) {
-	w, err := NewPackagesWriter(true)
+	zr, err := gzip.NewReader(bytes.NewReader(gz))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := MergeMember(context.Background(), w, NewSeen(0), "m", strings.NewReader(para("a-pkg", "1.0", "amd64", "pool/a/a.deb")), keepAll, nil); err != nil {
-		t.Fatal(err)
-	}
-	if w.Paragraphs() != 1 {
-		t.Errorf("paragraphs = %d", w.Paragraphs())
-	}
-	listed, files, err := w.Close("main/binary-amd64/Packages")
+	xr, err := xz.NewReader(bytes.NewReader(x))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if listed.Path != "main/binary-amd64/Packages" || len(files) != 2 {
-		t.Fatalf("listed %q, %d files", listed.Path, len(files))
-	}
-	for _, f := range files {
-		if f.Path != "main/binary-amd64/Packages.gz" && f.Path != "main/binary-amd64/Packages.xz" {
-			t.Errorf("file %q", f.Path)
+	for name, r := range map[string]io.Reader{"gz": zr, "xz": xr} {
+		if plain, err := io.ReadAll(r); err != nil || !bytes.Equal(plain, want.Bytes()) {
+			t.Errorf("%s holds %q (%v), want %q", name, plain, err, want.Bytes())
 		}
 	}
-	zr, err := gzip.NewReader(bytes.NewReader(files[0].Body))
-	if err != nil {
-		t.Fatal(err)
+	if sum := sha256.Sum256(want.Bytes()); listed.Path != "main/binary-amd64/Packages" || listed.Size != int64(len(want.Bytes())) || listed.SHA256 != hex.EncodeToString(sum[:]) {
+		t.Errorf("listed %+v", listed)
 	}
-	plain, _ := io.ReadAll(zr)
-	if int64(len(plain)) != listed.Size {
-		t.Errorf("the listed size %d is not the plain size %d", listed.Size, len(plain))
+	if gz[3] != 0 || !bytes.Equal(gz[4:8], []byte{0, 0, 0, 0}) {
+		t.Error("gzip carries a name or a time")
+	}
+	if l2, gz2, x2 := write(); l2 != listed || !bytes.Equal(gz, gz2) || !bytes.Equal(x, x2) {
+		t.Error("two files of equal paragraphs differ")
 	}
 }
 

@@ -205,11 +205,22 @@ type Suite struct {
 	MergedDates map[string]time.Time
 }
 
+// IndexKey is a file listed in a component of a suite as a build reads it in its snapshot (R-DEB-010): what decides which indexes list it
+// and where, without its paragraph, which the build reads when it writes them (IndexEntry).
+type IndexKey struct {
+	ItemID       int64
+	Component    string
+	Architecture string
+	Package      string
+	Version      string
+	// Filename is the canonical pool path, Bytes what the file's paragraph adds to an index (R-DEB-009).
+	Filename string
+	Bytes    int64
+}
+
 // IndexEntry is one paragraph of an index a build writes: the file's normalized paragraph and the fields the index computes from
 // the item (R-DEB-011).
 type IndexEntry struct {
-	Suite        string
-	Component    string
 	Architecture string
 	Package      string
 	Version      string
@@ -221,17 +232,11 @@ type IndexEntry struct {
 	SHA256   string
 }
 
-// BuildInputs are what a build reads in its snapshot (R-DEB-010): the suites it builds and the paragraphs of each.
-type BuildInputs struct {
-	Suites []BuildSuite
-	// Now is the database time of the snapshot.
-	Now time.Time
-}
-
-// BuildSuite is one suite of a build: its sequence numbers, the paragraphs of its coordinates and the generations published so far.
+// BuildSuite is one suite of a build as its snapshot read it (R-DEB-010): its sequence numbers, the keys of the files it lists and the
+// generations published so far.
 type BuildSuite struct {
-	Suite   Suite
-	Entries []IndexEntry
+	Suite Suite
+	Keys  []IndexKey
 	// Generations are the suite's published generations, oldest first; the one with SupersededAt nil is the current one.
 	Generations []GenerationRow
 	// Now is the database time of the snapshot.

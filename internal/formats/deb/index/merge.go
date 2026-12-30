@@ -27,26 +27,24 @@ const MaxMergedParagraphs = 1_000_000
 // ErrTooMany is the failure of a merge that would keep more paragraphs than the bound.
 var ErrTooMany = errors.New("index: the merged index would have more than 1,000,000 paragraphs")
 
-// PackagesWriter writes one merged Packages file as a stream (R-DEB-025, Q-DEB-38): each paragraph goes through the hashes of the
-// uncompressed content and into the compressed variants, and nothing of the plain index is kept, so the memory of a merge is the
-// compressed output and the set of hashes of the paragraphs kept. Equal paragraphs in equal order give equal bytes.
+// PackagesWriter writes one Packages file as a stream (R-DEB-010, R-DEB-025, Q-DEB-38): each paragraph goes through the hashes of the
+// uncompressed content and into the compressed variants, whose bytes leave through the writers the caller gave. Nothing of the file is
+// kept, plain or compressed; the writer holds the windows of the compressors. Equal paragraphs in equal order give equal bytes.
 type PackagesWriter struct {
 	plain, md5 hash.Hash
 	size       int64
-	gz         bytes.Buffer
 	zw         *gzip.Writer
-	xz         *bytes.Buffer
 	xw         *xz.Writer
 	n          int
 }
 
-// NewPackagesWriter starts a Packages file; withXZ adds the Packages.xz variant (deb.compression lists xz).
-func NewPackagesWriter(withXZ bool) (*PackagesWriter, error) {
+// NewPackagesWriter starts a Packages file: gz takes its Packages.gz and xzTo its Packages.xz, nil for a repository without that variant
+// (deb.compression lists xz).
+func NewPackagesWriter(gz, xzTo io.Writer) (*PackagesWriter, error) {
 	w := &PackagesWriter{plain: sha256.New(), md5: md5.New()} //nolint:gosec // see the import
-	w.zw, _ = gzip.NewWriterLevel(&w.gz, gzip.BestCompression)
-	if withXZ {
-		w.xz = &bytes.Buffer{}
-		xw, err := xz.NewWriter(w.xz)
+	w.zw, _ = gzip.NewWriterLevel(gz, gzip.BestCompression)   // the level is valid; no name and no time, so equal content gives equal bytes
+	if xzTo != nil {
+		xw, err := xz.NewWriter(xzTo)
 		if err != nil {
 			return nil, err
 		}
@@ -84,21 +82,18 @@ func (w *PackagesWriter) write(b []byte) error {
 // Paragraphs is the number of paragraphs written.
 func (w *PackagesWriter) Paragraphs() int { return w.n }
 
-// Close ends the file. base is the path of the uncompressed file relative to dists/<suite>/ ("main/binary-amd64/Packages"); listed is
-// its entry in the hash lists of the Release, files its compressed variants.
-func (w *PackagesWriter) Close(base string) (listed File, files []File, err error) {
+// Close ends the file and its compressed variants, whose writers the caller closes. listed is the entry of the uncompressed file in the
+// hash lists of the Release; base is its path relative to dists/<suite>/ ("main/binary-amd64/Packages").
+func (w *PackagesWriter) Close(base string) (listed File, err error) {
 	if err := w.zw.Close(); err != nil {
-		return File{}, nil, err
+		return File{}, err
 	}
-	listed = File{Path: base, Size: w.size, SHA256: hex.EncodeToString(w.plain.Sum(nil)), MD5: hex.EncodeToString(w.md5.Sum(nil))}
-	files = append(files, newFile(base+".gz", w.gz.Bytes()))
 	if w.xw != nil {
 		if err := w.xw.Close(); err != nil {
-			return File{}, nil, err
+			return File{}, err
 		}
-		files = append(files, newFile(base+".xz", w.xz.Bytes()))
 	}
-	return listed, files, nil
+	return File{Path: base, Size: w.size, SHA256: hex.EncodeToString(w.plain.Sum(nil)), MD5: hex.EncodeToString(w.md5.Sum(nil))}, nil
 }
 
 // Seen is the bounded set of the packages a merge kept, as 128-bit hashes of the package, version and architecture (Q-DEB-38).

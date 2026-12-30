@@ -250,7 +250,7 @@ func (x *Indexer) buildVirtual(ctx context.Context, vr VirtualRepo, args indexjo
 		}
 	}
 	// A suite no longer served (a suite taken out of deb.suites whose local members lost it) goes.
-	pub := x.Publisher()
+	pub := x.publisher()
 	for _, vs := range in.Suites {
 		if slices.Contains(wanted, vs.Suite.Suite) || pub == nil {
 			continue
@@ -294,7 +294,7 @@ func (x *Indexer) virtualSuite(ctx context.Context, vr VirtualRepo, in rows.Virt
 	suite := vs.Suite.Suite
 	var prev virtualInputs
 	_ = json.Unmarshal(vs.Suite.Inputs, &prev) //nolint:errcheck // inputs we wrote; an unreadable record is no record
-	pub := x.Publisher()
+	pub := x.publisher()
 	if pub == nil {
 		return indexbuild.OutcomeFailed, errors.New("deb: the publication port is not available on this replica")
 	}
@@ -320,12 +320,14 @@ func (x *Indexer) virtualSuite(ctx context.Context, vr VirtualRepo, in rows.Virt
 		return indexbuild.OutcomeUnchanged, err
 	}
 
+	spools := indexjob.NewSpools(pub, x.log())
+	defer spools.Close()
 	sm := &suiteMerge{
-		x: x, vr: vr, suite: suite, parts: parts, current: currentFiles(vs.Generations),
+		x: x, vr: vr, suite: suite, spools: spools, parts: parts, current: currentFiles(vs.Generations),
 		allowed: map[string]map[string]bool{}, held: map[string][]rows.HeldFile{},
 		cachedOnly: slices.ContainsFunc(parts, func(p memberInput) bool { return p.local == nil }),
 	}
-	var main, cached mergedFiles
+	var main, cached spooledFiles
 	for _, comp := range vr.Components {
 		for _, arch := range append(slices.Clone(archs), index.All) {
 			if err := sm.index(ctx, comp, arch, &main, &cached); err != nil {
@@ -339,13 +341,13 @@ func (x *Indexer) virtualSuite(ctx context.Context, vr VirtualRepo, in rows.Virt
 	}
 	set := vr.Settings
 	set.Description = vr.Project + "/" + vr.Key + " " + suite
-	built, err := index.Assemble(suite, archs, vr.Components, main.listed, main.files, set, date, validUntil)
+	built, err := main.assemble(suite, archs, vr.Components, set, date, validUntil)
 	if err != nil {
 		return indexbuild.OutcomeFailed, err
 	}
-	var cachedOnly *index.Suite
+	var cachedOnly *builtSuite
 	if sm.cachedOnly {
-		if cachedOnly, err = index.Assemble(suite, archs, vr.Components, cached.listed, cached.files, set, date, validUntil); err != nil {
+		if cachedOnly, err = cached.assemble(suite, archs, vr.Components, set, date, validUntil); err != nil {
 			return indexbuild.OutcomeFailed, err
 		}
 	}
@@ -381,9 +383,11 @@ func currentFiles(gens []rows.GenerationRow) map[string]string {
 // suiteMerge is the merge of one suite of a virtual repository: its members' inputs, the previous generation's files, the decisions on the
 // names asked so far and the files it kept listing that a remote member's upstream dropped (R-DEB-025).
 type suiteMerge struct {
-	x       *Indexer
-	vr      VirtualRepo
-	suite   string
+	x     *Indexer
+	vr    VirtualRepo
+	suite string
+	// spools takes the merged files.
+	spools  *indexjob.Spools
 	parts   []memberInput
 	current map[string]string
 	allowed map[string]map[string]bool
@@ -393,14 +397,6 @@ type suiteMerge struct {
 	held map[string][]rows.HeldFile
 	// cachedOnly says that the merge writes the cached-only index beside each index: a remote member takes part in the suite (Q-DEB-148).
 	cachedOnly bool
-}
-
-// mergedFiles collects the indexes of a suite's merge: the entries of the Release's hash lists and the files a generation publishes.
-type mergedFiles struct{ listed, files []index.File }
-
-func (f *mergedFiles) add(listed index.File, files []index.File) {
-	f.listed = append(f.listed, listed)
-	f.files = append(f.files, files...)
 }
 
 // keeps decides a member's paragraph: a remote member's delivery rules first, which read no row (R-DEB-036), then the patterns, pin rules
@@ -423,20 +419,20 @@ func (m *suiteMerge) keeps(ctx context.Context, mem VirtualMember, name, version
 // index merges the index of one component and architecture into main: the members' paragraphs in member order, then what a remote member
 // holds that no member lists now: the paragraphs its previous generation listed (mergeHeld), then the files whose suite and component the
 // member recorded when it cached them (mergeRecorded). With cachedOnly, the same pass writes the cached-only index into cached (Q-DEB-148).
-func (m *suiteMerge) index(ctx context.Context, comp, arch string, main, cached *mergedFiles) error {
+func (m *suiteMerge) index(ctx context.Context, comp, arch string, main, cached *spooledFiles) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	base := comp + "/binary-" + arch + "/Packages"
-	w, err := index.NewPackagesWriter(m.vr.Settings.XZ)
+	w, err := newPackagesFile(ctx, m.spools, m.vr.Settings.XZ)
 	if err != nil {
 		return err
 	}
 	seen := index.NewSeen(0)
 	var variant *index.Variant
-	var wv *index.PackagesWriter
+	var wv *packagesFile
 	if m.cachedOnly {
-		if wv, err = index.NewPackagesWriter(m.vr.Settings.XZ); err != nil {
+		if wv, err = newPackagesFile(ctx, m.spools, m.vr.Settings.XZ); err != nil {
 			return err
 		}
 		variant = &index.Variant{W: wv, Seen: index.NewSeen(0)}
@@ -472,20 +468,10 @@ func (m *suiteMerge) index(ctx context.Context, comp, arch string, main, cached 
 	if err := m.mergeRecorded(ctx, comp, arch, w, seen, variant); err != nil {
 		return err
 	}
-	listed, files, err := w.Close(base)
-	if err != nil {
+	if err := main.add(base, w); err != nil || wv == nil {
 		return err
 	}
-	main.add(listed, files)
-	if wv == nil {
-		return nil
-	}
-	listed, files, err = wv.Close(base)
-	if err != nil {
-		return err
-	}
-	cached.add(listed, files)
-	return nil
+	return cached.add(base, wv)
 }
 
 // variantOf is the cached-only index as one member's merge writes it: a local member's paragraphs as they are, a remote member's where

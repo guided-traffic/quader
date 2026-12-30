@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
+	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
 	"github.com/guided-traffic/quader/internal/formats"
 	debformat "github.com/guided-traffic/quader/internal/formats/deb"
 	"github.com/guided-traffic/quader/internal/formats/deb/index"
@@ -29,7 +30,7 @@ func (a *App) startDebIndexer(ports map[formats.ID]any) {
 		Observe: obs, Remote: remote, Virtual: debVirtualRepos{a: a, st: st}, Local: debMemberIndexes{a: a},
 		VirtualInterval: a.cfg.Deb.VirtualIndexInterval,
 		Store:           st,
-		Publisher: func() items.Publisher {
+		Publisher: func() indexjob.Port {
 			if s, ok := a.itemStore.get(); ok {
 				return s
 			}

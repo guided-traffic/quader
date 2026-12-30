@@ -53,24 +53,21 @@ func (q *Queries) DebApplyGeneration(ctx context.Context, arg DebApplyGeneration
 }
 
 const debBuildEntries = `-- name: DebBuildEntries :many
-SELECT c.suite, c.component, b.architecture, b.package, b.version, b.control, i.path AS filename, i.size::bigint AS size,
+SELECT b.item_id, b.architecture, b.package, b.version, b.control, i.path AS filename, i.size::bigint AS size,
        encode(bl.md5, 'hex')::text AS md5, encode(bl.sha256, 'hex')::text AS sha256
-  FROM deb_coordinates c
-  JOIN deb_binaries b ON b.item_id = c.item_id
+  FROM deb_binaries b
   JOIN items i ON i.id = b.item_id AND i.trashed_at IS NULL
   JOIN blobs bl ON bl.sha256 = i.blob_sha256
- WHERE c.repo_id = $1::bigint AND c.suite = ANY($2::text[])
- ORDER BY c.suite, c.component, b.package, b.version, b.architecture
+ WHERE b.repo_id = $1::bigint AND b.item_id = ANY($2::bigint[])
 `
 
 type DebBuildEntriesParams struct {
 	RepoID int64
-	Suites []string
+	Items  []int64
 }
 
 type DebBuildEntriesRow struct {
-	Suite        string
-	Component    string
+	ItemID       int64
 	Architecture string
 	Package      string
 	Version      string
@@ -81,9 +78,10 @@ type DebBuildEntriesRow struct {
 	Sha256       string
 }
 
-// The files listed in a suite, one row per coordinate: only live items, with the digests of their blobs. A build reads no package file (R-DEB-010).
+// The paragraphs of one batch of files and the digests of their blobs: only the items that are live now. A build reads no package file
+// (R-DEB-010).
 func (q *Queries) DebBuildEntries(ctx context.Context, arg DebBuildEntriesParams) ([]DebBuildEntriesRow, error) {
-	rows, err := q.db.Query(ctx, debBuildEntries, arg.RepoID, arg.Suites)
+	rows, err := q.db.Query(ctx, debBuildEntries, arg.RepoID, arg.Items)
 	if err != nil {
 		return nil, err
 	}
@@ -92,8 +90,7 @@ func (q *Queries) DebBuildEntries(ctx context.Context, arg DebBuildEntriesParams
 	for rows.Next() {
 		var i DebBuildEntriesRow
 		if err := rows.Scan(
-			&i.Suite,
-			&i.Component,
+			&i.ItemID,
 			&i.Architecture,
 			&i.Package,
 			&i.Version,
@@ -102,6 +99,107 @@ func (q *Queries) DebBuildEntries(ctx context.Context, arg DebBuildEntriesParams
 			&i.Size,
 			&i.Md5,
 			&i.Sha256,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const debBuildKeys = `-- name: DebBuildKeys :many
+SELECT b.item_id, c.component, b.architecture, b.package, b.version, i.path AS filename, b.index_bytes
+  FROM deb_coordinates c
+  JOIN deb_binaries b ON b.item_id = c.item_id
+  JOIN items i ON i.id = b.item_id AND i.trashed_at IS NULL
+ WHERE c.repo_id = $1::bigint AND c.suite = $2::text
+`
+
+type DebBuildKeysParams struct {
+	RepoID int64
+	Suite  string
+}
+
+type DebBuildKeysRow struct {
+	ItemID       int64
+	Component    string
+	Architecture string
+	Package      string
+	Version      string
+	Filename     string
+	IndexBytes   int64
+}
+
+// The files listed in a suite, one row per coordinate: only live items, without their control data, which DebBuildEntries reads a batch at a
+// time (R-DEB-010, Q-DEB-53720). The build sorts them: dpkg's order of versions is not the database's.
+func (q *Queries) DebBuildKeys(ctx context.Context, arg DebBuildKeysParams) ([]DebBuildKeysRow, error) {
+	rows, err := q.db.Query(ctx, debBuildKeys, arg.RepoID, arg.Suite)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DebBuildKeysRow{}
+	for rows.Next() {
+		var i DebBuildKeysRow
+		if err := rows.Scan(
+			&i.ItemID,
+			&i.Component,
+			&i.Architecture,
+			&i.Package,
+			&i.Version,
+			&i.Filename,
+			&i.IndexBytes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const debBuildSuite = `-- name: DebBuildSuite :many
+SELECT change_seq, built_seq, generation, COALESCE((extract(epoch FROM release_date) * 1000000)::bigint, 0)::bigint AS release_us,
+       COALESCE((extract(epoch FROM dirty_since) * 1000000)::bigint, 0)::bigint AS dirty_us
+  FROM deb_suites
+ WHERE repo_id = $1::bigint AND suite = $2::text AND ($3::boolean OR change_seq > built_seq)
+`
+
+type DebBuildSuiteParams struct {
+	RepoID int64
+	Suite  string
+	Every  bool
+}
+
+type DebBuildSuiteRow struct {
+	ChangeSeq  int64
+	BuiltSeq   int64
+	Generation int64
+	ReleaseUs  int64
+	DirtyUs    int64
+}
+
+// One suite in its build's snapshot, no row once another build published its changes.
+func (q *Queries) DebBuildSuite(ctx context.Context, arg DebBuildSuiteParams) ([]DebBuildSuiteRow, error) {
+	rows, err := q.db.Query(ctx, debBuildSuite, arg.RepoID, arg.Suite, arg.Every)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DebBuildSuiteRow{}
+	for rows.Next() {
+		var i DebBuildSuiteRow
+		if err := rows.Scan(
+			&i.ChangeSeq,
+			&i.BuiltSeq,
+			&i.Generation,
+			&i.ReleaseUs,
+			&i.DirtyUs,
 		); err != nil {
 			return nil, err
 		}
@@ -183,9 +281,7 @@ func (q *Queries) DebDropSuite(ctx context.Context, arg DebDropSuiteParams) erro
 }
 
 const debDueSuites = `-- name: DebDueSuites :many
-SELECT suite, change_seq, built_seq, generation, COALESCE((extract(epoch FROM release_date) * 1000000)::bigint, 0)::bigint AS release_us,
-       COALESCE((extract(epoch FROM dirty_since) * 1000000)::bigint, 0)::bigint AS dirty_us
-  FROM deb_suites
+SELECT suite FROM deb_suites
  WHERE repo_id = $1::bigint AND ($2::boolean OR change_seq > built_seq)
  ORDER BY suite
 `
@@ -195,36 +291,20 @@ type DebDueSuitesParams struct {
 	Every  bool
 }
 
-type DebDueSuitesRow struct {
-	Suite      string
-	ChangeSeq  int64
-	BuiltSeq   int64
-	Generation int64
-	ReleaseUs  int64
-	DirtyUs    int64
-}
-
-// The suites a build reads: the ones with changes not yet built, or every suite of a full build.
-func (q *Queries) DebDueSuites(ctx context.Context, arg DebDueSuitesParams) ([]DebDueSuitesRow, error) {
+// The suites a build is for: the ones with changes not yet built, or every suite of a full build. The build reads each in a snapshot of its own.
+func (q *Queries) DebDueSuites(ctx context.Context, arg DebDueSuitesParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, debDueSuites, arg.RepoID, arg.Every)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []DebDueSuitesRow{}
+	items := []string{}
 	for rows.Next() {
-		var i DebDueSuitesRow
-		if err := rows.Scan(
-			&i.Suite,
-			&i.ChangeSeq,
-			&i.BuiltSeq,
-			&i.Generation,
-			&i.ReleaseUs,
-			&i.DirtyUs,
-		); err != nil {
+		var suite string
+		if err := rows.Scan(&suite); err != nil {
 			return nil, err
 		}
-		items = append(items, i)
+		items = append(items, suite)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

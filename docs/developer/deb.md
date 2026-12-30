@@ -82,7 +82,7 @@ deployment target by the dispatcher before the format sees it (Q-DEB-67).
 | [store.go](../../internal/formats/deb/store.go), `store_*.go` | The data port: `Store` embeds one group per package (`LocalStore`, `KeyStore`, `BuildStore`, `RemoteStore`, `MirrorStore`, `VirtualStore`, `ViewStore`, `EventStore`) |
 | [rows](../../internal/formats/deb/rows/rows.go) | The values that cross the port (a leaf) |
 | [version](../../internal/formats/deb/version/version.go), [control](../../internal/formats/deb/control/control.go), [debfile](../../internal/formats/deb/debfile/debfile.go), [index](../../internal/formats/deb/index), [release](../../internal/formats/deb/release/release.go) | The leaf libraries: dpkg order, deb822, the package archive, the renderers of a local repository's indexes, the reader of an upstream's Release |
-| [../formatdata/deb](../../internal/formatdata/deb/port.go) | The implementation of the port: `port.go` composes one group per file (`local_store.go`, `keys_store.go`, `build_store.go`, `remote_store.go`, `mirror_store.go`, `virtual_store.go`, `view_store.go`, `events_store.go`), all built. `tables_deb.go` registers the tables and the revision columns, `jobs.go` the kinds and the task, `build.go`, `virtual_build.go`, `remote_parse.go`, `housekeeping.go`, `refresh.go`, `refresh_remote.go`, `refresh_virtual.go` the handlers, `describe.go` the job `deb-remote-describe` (R-DEB-037), `reseal.go` the key-ring walk |
+| [../formatdata/deb](../../internal/formatdata/deb/port.go) | The implementation of the port: `port.go` composes one group per file (`local_store.go`, `keys_store.go`, `build_store.go`, `remote_store.go`, `mirror_store.go`, `virtual_store.go`, `view_store.go`, `events_store.go`), all built. `tables_deb.go` registers the tables and the revision columns, `jobs.go` the kinds and the task, `build.go`, `build_index.go`, `virtual_build.go`, `remote_parse.go`, `housekeeping.go`, `refresh.go`, `refresh_remote.go`, `refresh_virtual.go` the handlers, `describe.go` the job `deb-remote-describe` (R-DEB-037), `reseal.go` the key-ring walk |
 | [untrusted/{ar,xz,zstd}.go](../../internal/formats/untrusted/ar.go) | `NewAr` (the bounded `ar` reader: at most the member count of the limits, a member is opened by a section reader, never extracted), `NewXZReader`/`NewXZReaderMax` and `NewZstdReader`/`NewZstdReaderMax` (the decompressed bytes and a dictionary or window of `MaxWindow` bounded, failing instead of cutting; Q-ARCH-382, Q-ARCH-1560) |
 | [servefacts](../../internal/servefacts/servefacts.go), `files.sql` | The kinds `index_unit` (every format's withheld index, Q-ARCH-1534) and `deb_remote` and the columns the item lookup returns for them (Q-ARCH-381) |
 | [items/publish.go](../../internal/items/publish.go) | `Publisher`, `GeneratedFile`, `ErrSuperseded`, `Store.Publish` ([the publication port](items.md#the-publication-port)) |
@@ -223,19 +223,34 @@ retention is due or that has changes no build published, for a virtual repositor
 run on `Handlers.Indexer`, the builder of the replica the registry belongs to; a process that starts two replicas has two (Q-DEB-121).
 
 **The job.** `deb-index` ([build.go](../../internal/formatdata/deb/build.go), `Indexer.Build`; [jobs.go](../../internal/formatdata/deb/jobs.go) dispatches a
-remote repository to the remote's handler, [below](#the-remote-class), and `Indexer.Build` a virtual one to `buildVirtual`, [below](#the-virtual-class)) reads the repository and the `indexjob.Args` from the job (`indexjob.Target`). One build: a `REPEATABLE READ` snapshot reads the suites whose `change_seq` exceeds `built_seq` (every suite for a full build) with their
-live, unwithheld files, the blobs' digests and the published generations; no transaction is open from there on. The keys are opened for the build
-([SigningKeys](#signing-keys)) and their secrets cleared at once; the `Date` is chosen with `index.PickDate` (the database time minus 60 s, one second
+remote repository to the remote's handler, [below](#the-remote-class), and `Indexer.Build` a virtual one to `buildVirtual`, [below](#the-virtual-class)) reads the repository and the `indexjob.Args` from the job (`indexjob.Target`). One build takes the suites whose `change_seq` exceeds `built_seq` (every suite for a full build) one after another
+([Q-DEB-53720](../spec/formats/debian.md#q-deb-53720--a-build-holds-the-keys-of-one-suite-and-one-batch-of-paragraphs-and-its-index-files-go-to-the-spool)):
+
+```mermaid
+flowchart LR
+  S["SuiteInputs: row, generations,<br/>keys (one snapshot)"] --> K["settings,<br/>checkKey"]
+  K --> W["writeIndexes: per component<br/>and architecture"]
+  R["IndexEntries: a batch,<br/>4 MiB or 2,000 files"] --> W
+  W -->|"index.PackagesWriter"| F["indexjob.SpoolFile<br/>.gz, .xz"]
+  F --> O["signing keys,<br/>Date"]
+  O --> P["Release, signatures,<br/>publishBuilt"]
+  P --> C["Spools.Close"]
+```
+
+No transaction is open after the snapshot. The settings are read after it and the keys ([SigningKeys](#signing-keys), their secrets cleared at
+once) once the index files are written, so a key withdrawn meanwhile signs nothing; `checkKey` ends a repository without a key before the first
+file. Keys and `Date` go by the database's time read then (`databaseNow`), not the snapshot's. A change of the
+settings or the keys raises `change_seq` in its own transaction. The `Date` is chosen with `index.PickDate` (the database time minus 60 s, one second
 after the previous `Date`, not before a key may sign, never later than the time minus 59 s: when the rules ask for more, the build waits on the
-database clock and reads it again); the suite is rendered, compressed, signed (`ClearSign`, `DetachSign`) and handed to the publication port
+database clock and reads it again); the suite is signed (`ClearSign`, `DetachSign`) and handed to the publication port
 ([items.Publisher](../../internal/items/publish.go)) through `indexjob.Publish`, whose commit writes the generation (`RecordGeneration`); a newer
-build that published first is the outcome `unchanged`. A build without a primary key marks the suites `failed` with `no_signing_key`; the other
+build that published first is the outcome `unchanged`. A build without a primary key marks the suite `failed` with `no_signing_key` and is not retried (`endSuite`); the other
 reasons are `key_too_young`, `interrupted` and `build_error` (`reasonOf`, the last two the frame's `indexjob.Reason`).
 
-**Renderers.** [formats/deb/index](../../internal/formats/deb/index) is pure and a leaf: `Packages` (the paragraphs ordered by name, dpkg version and
-architecture, the computed fields appended), `Gzip` and `XZ` (equal content, equal bytes), `Build` (the layout of a suite: every component, every
-architecture and `binary-all`; the `all` files under every architecture; the empty indexes of a component whose last file left), the `Release` text
-(with the checksums of each uncompressed `Packages`, Q-DEB-56), `Retain`, `GivenUp` and `PickDate`.
+**Renderers.** [formats/deb/index](../../internal/formats/deb/index) is pure and a leaf: `Paragraph` (the computed fields appended), `Sort` (by name, dpkg version,
+architecture and path) and `Listed` (the files of an architecture and those of `all`), `Lists` (the architectures and components of a suite, with
+the empty indexes of a component whose last file left), `PackagesWriter` (one `Packages` as a stream into the writers of its gzip and its xz; equal
+content, equal bytes), `Assemble` (the `Release` with the checksums of each uncompressed `Packages`, Q-DEB-56), `Retain`, `GivenUp` and `PickDate`.
 
 **What is stored.** Per generation, as generated items at `dists/<suite>/…`: `Release`, `InRelease`, `Release.gpg`, every `Packages.gz` (and `.xz` with
 `deb.compression: ["xz"]`) and the by-hash copy of each index file. Each suite is published in its own transaction (Q-DEB-53). `deb_generations.files`
@@ -585,7 +600,7 @@ tiers of R-REPO-019. A write is redirected by the dispatcher to the deploy targe
 | Read the inputs in one transaction: the suites, the local members' published generations and their files | `VirtualStore.VirtualInputs` ([virtual_store.go](../../internal/formatdata/deb/virtual_store.go)) |
 | For each member in the order of the routing: a local member's generation, or a remote member's verified release (`fetchRelease` through the background upstream, then the rules of R-DEB-025) | `memberInput`, `remoteMember`, `admitRelease` |
 | Fingerprint of the repositories' serving versions (`virtualState` of [virtual_state.go](../../internal/app/virtual_state.go), shared with RPM), the claim revisions, the keys and the members' records, with the held files the member still holds and each remote member's cache state; equal to the last one: commit the check time and stop | `stillHeld`, `CacheState`, `fingerprintOf`, `RecordCheck` |
-| For each component and architecture (and `all`): stream the members' indexes through `index.MergeMember` into `index.PackagesWriter` (gzip, xz when set); with a remote member in the suite the same pass writes the cached-only index (`index.Variant`: a remote member's paragraph only where `HeldLive` finds its file, asked per 500) | `openMemberIndex`, `variantOf`, [index/merge.go](../../internal/formats/deb/index/merge.go) |
+| For each component and architecture (and `all`): stream the members' indexes through `index.MergeMember` into `index.PackagesWriter` (gzip, xz when set), whose files go to the spool as in the local build (`packagesFile`); with a remote member in the suite the same pass writes the cached-only index (`index.Variant`: a remote member's paragraph only where `HeldLive` finds its file, asked per 500) | `openMemberIndex`, `variantOf`, [index/merge.go](../../internal/formats/deb/index/merge.go) |
 | Then stream the previous generation's index: a remote member's paragraph no member lists now, whose file the member holds, goes in unchanged, into both indexes; the record names the held files (Q-REPO-494) | `mergeHeld` ([virtual_held.go](../../internal/formatdata/deb/virtual_held.go)), `index.MergeHeld`, `HeldLive` |
 | Last, page through the files each remote member recorded for the suite and component (`deb_remote_coordinates`, of the architecture and `all`): one listed by nobody so far gets its control paragraph with the stored file's `Size` and digests; it joins the held files and, being cached, the cached-only index (Q-DEB-13: a virtual repository created after the drop) | `mergeRecorded`, `index.MergeRecorded`, `RecordedCandidates`, `RecordedFiles` |
 | Choose the `Date`, assemble the `Release` with the earliest `Valid-Until`, sign, publish through the port with the generation record (`inputs` included); the cached-only index is signed alike and published below `dists/<suite>/_cached/` with the generation's files | `index.Assemble`, `publishBuilt` and `signedSuite` (shared with the local build) |

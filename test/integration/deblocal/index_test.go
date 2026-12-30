@@ -22,6 +22,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats/deb/control"
 	"github.com/guided-traffic/quader/internal/openpgp"
+	"github.com/guided-traffic/quader/test/debstub/debgen"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -491,12 +492,24 @@ func TestR_DEB_014_ASuiteNamesItsReleaseWithItsEndOfLife(t *testing.T) {
 }
 
 // TestR_DEB_014_ASuiteNamesTheComponentsItsIndexLists: the index state names, per suite, the components its published generation lists, in
-// order, which the upload dialog offers (Q-DEB-152): `contrib` and `main` for a file uploaded to both. One upload of a few hundred bytes;
-// about 2 s.
+// order, which the upload dialog offers (Q-DEB-152): `contrib` and `main` for a file uploaded to both. The package of `all` is listed in the
+// index of each architecture of both, and each index is the file its Release names (R-DEB-011). Two uploads of a few hundred bytes; about
+// 2 s.
 func TestR_DEB_014_ASuiteNamesTheComponentsItsIndexLists(t *testing.T) {
 	e := newEnv(t)
-	a := e.mustUpload(e.tokA, "hello_2.10-3_amd64.deb", build(t, "hello", "2.10-3", nil), 201, []string{"stable"}, "main", "contrib")
+	e.mustUpload(e.tokA, "hello_2.10-3_amd64.deb", build(t, "hello", "2.10-3", nil), 201, []string{"stable"}, "main", "contrib")
+	all := build(t, "docs", "1.0-1", func(s *debgen.Spec) { s.Architecture = "all" })
+	a := e.mustUpload(e.tokA, "docs_1.0-1_all.deb", all, 201, []string{"stable"}, "main", "contrib")
 	if got := e.waitIndex("stable", seqOf(e, a, "stable")).Components; !slices.Equal(got, []string{"contrib", "main"}) {
 		t.Errorf("components of stable: %v", got)
+	}
+	rel, _ := e.release("stable")
+	for path, want := range map[string]int{
+		"main/binary-amd64/Packages.gz": 2, "contrib/binary-amd64/Packages.gz": 2,
+		"main/binary-all/Packages.gz": 1, "contrib/binary-all/Packages.gz": 1,
+	} {
+		if got := e.packagesOf("stable", rel, path); len(got) != want {
+			t.Errorf("%s lists %d packages, want %d", path, len(got), want)
+		}
 	}
 }

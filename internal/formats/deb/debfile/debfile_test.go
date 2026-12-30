@@ -204,10 +204,10 @@ func TestR_DEB_007_WhatIsStoredTheIndexCanList(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		_, err = index.Packages([]rows.IndexEntry{{
+		_, err = index.Paragraph(rows.IndexEntry{
 			Package: p.Name, Version: p.Version, Architecture: p.Architecture, Control: string(text),
 			Filename: "pool/h/hello/hello_2.10-3_amd64.deb", Size: 1, MD5: strings.Repeat("a", 32), SHA256: strings.Repeat("b", 64),
-		}})
+		})
 		return err
 	}
 	for name, ctl := range map[string]string{"at the bound": fields(room), "at the bound beside a computed field": fields(room) + "Filename: x\n"} {

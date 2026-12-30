@@ -68,71 +68,85 @@ func (s buildStore) WaitPublished(ctx context.Context, repoID int64, suite strin
 		indexjob.BuildDue(s.o.DB, repoID), seq, maxWait)
 }
 
-// GenerationInputs reads, in the build's snapshot tx, the suites whose change_seq exceeds their built_seq (every suite when full) with
-// the paragraphs of their coordinates and their published generations (R-DEB-010). tx must be new: the isolation level is set here.
-func (s buildStore) GenerationInputs(ctx context.Context, tx meta.Tx, repoID int64, full bool) (rows.BuildInputs, error) {
-	var out rows.BuildInputs
+// DueSuites names the suites a build is for: those whose change_seq exceeds their built_seq, every suite when full (R-DEB-010).
+func (s buildStore) DueSuites(ctx context.Context, repoID int64, full bool) ([]string, error) {
+	var out []string
+	err := s.read(ctx, nil, func(qs *q.Queries) (err error) {
+		out, err = qs.DebDueSuites(ctx, q.DebDueSuitesParams{RepoID: repoID, Every: full})
+		return err
+	})
+	return out, err
+}
+
+// SuiteInputs reads, in the build's snapshot tx, one suite with its published generations and the keys of the files it lists, never their
+// control data (R-DEB-010). due is false for a suite another build published meanwhile. tx must be new: the isolation level is set here.
+func (s buildStore) SuiteInputs(ctx context.Context, tx meta.Tx, repoID int64, suite string, full bool) (rows.BuildSuite, bool, error) {
+	var out rows.BuildSuite
 	if err := indexjob.Snapshot(ctx, tx); err != nil {
-		return out, err
+		return out, false, err
 	}
 	qs, err := txQueries(tx)
 	if err != nil {
-		return out, err
+		return out, false, err
 	}
 	now, err := qs.DebDatabaseNow(ctx)
 	if err != nil {
-		return out, err
+		return out, false, err
 	}
 	out.Now = time.UnixMicro(now).UTC()
 	holds, err := indexjob.ReadHolds(ctx, tx, repoID)
 	if err != nil {
-		return out, err
+		return out, false, err
 	}
-	due, err := qs.DebDueSuites(ctx, q.DebDueSuitesParams{RepoID: repoID, Every: full})
+	due, err := qs.DebBuildSuite(ctx, q.DebBuildSuiteParams{RepoID: repoID, Suite: suite, Every: full})
 	if err != nil || len(due) == 0 {
-		return out, err
+		return out, false, err
 	}
-	names := make([]string, 0, len(due))
-	for _, d := range due {
-		names = append(names, d.Suite)
+	d := due[0]
+	out.Suite = rows.Suite{
+		RepoID: repoID, Suite: suite, ChangeSeq: d.ChangeSeq, BuiltSeq: d.BuiltSeq, Generation: d.Generation,
+		ReleaseDate: indexjob.MicrosTime(d.ReleaseUs), DirtySince: indexjob.MicrosTime(d.DirtyUs), Hold: holds[suite],
 	}
-	entries, err := qs.DebBuildEntries(ctx, q.DebBuildEntriesParams{RepoID: repoID, Suites: names})
+	gens, err := qs.DebGenerationsOf(ctx, q.DebGenerationsOfParams{RepoID: repoID, Suites: []string{suite}})
 	if err != nil {
-		return out, err
+		return out, false, err
 	}
-	gens, err := qs.DebGenerationsOf(ctx, q.DebGenerationsOfParams{RepoID: repoID, Suites: names})
+	for _, g := range gens {
+		files := map[string]string{}
+		if err := json.Unmarshal(g.Files, &files); err != nil {
+			return out, false, err
+		}
+		out.Generations = append(out.Generations, rows.GenerationRow{Generation: g.Generation, SupersededAt: indexjob.MicrosTime(g.SupersededUs), Files: files})
+	}
+	keys, err := qs.DebBuildKeys(ctx, q.DebBuildKeysParams{RepoID: repoID, Suite: suite})
 	if err != nil {
-		return out, err
+		return out, false, err
 	}
-	for _, d := range due {
-		bs := rows.BuildSuite{
-			Suite: rows.Suite{
-				RepoID: repoID, Suite: d.Suite, ChangeSeq: d.ChangeSeq, BuiltSeq: d.BuiltSeq, Generation: d.Generation,
-				ReleaseDate: indexjob.MicrosTime(d.ReleaseUs), DirtySince: indexjob.MicrosTime(d.DirtyUs), Hold: holds[d.Suite],
-			},
-			Now: out.Now,
+	out.Keys = make([]rows.IndexKey, len(keys))
+	for i, k := range keys {
+		out.Keys[i] = rows.IndexKey{
+			ItemID: k.ItemID, Component: k.Component, Architecture: k.Architecture, Package: k.Package, Version: k.Version,
+			Filename: k.Filename, Bytes: k.IndexBytes,
 		}
-		for _, e := range entries {
-			if e.Suite == d.Suite {
-				bs.Entries = append(bs.Entries, rows.IndexEntry{
-					Suite: e.Suite, Component: e.Component, Architecture: e.Architecture, Package: e.Package, Version: e.Version,
-					Control: e.Control, Filename: e.Filename, Size: e.Size, MD5: e.Md5, SHA256: e.Sha256,
-				})
-			}
-		}
-		for _, g := range gens {
-			if g.Suite != d.Suite {
-				continue
-			}
-			files := map[string]string{}
-			if err := json.Unmarshal(g.Files, &files); err != nil {
-				return out, err
-			}
-			bs.Generations = append(bs.Generations, rows.GenerationRow{Generation: g.Generation, SupersededAt: indexjob.MicrosTime(g.SupersededUs), Files: files})
-		}
-		out.Suites = append(out.Suites, bs)
 	}
-	return out, nil
+	return out, true, nil
+}
+
+// IndexEntries reads the paragraphs of the files among items that are live, by item id (R-DEB-010): one batch, in a statement of its own.
+func (s buildStore) IndexEntries(ctx context.Context, repoID int64, items []int64) (map[int64]rows.IndexEntry, error) {
+	var out map[int64]rows.IndexEntry
+	err := s.read(ctx, nil, func(qs *q.Queries) error {
+		list, err := qs.DebBuildEntries(ctx, q.DebBuildEntriesParams{RepoID: repoID, Items: items})
+		out = make(map[int64]rows.IndexEntry, len(list))
+		for _, e := range list {
+			out[e.ItemID] = rows.IndexEntry{
+				Architecture: e.Architecture, Package: e.Package, Version: e.Version, Control: e.Control,
+				Filename: e.Filename, Size: e.Size, MD5: e.Md5, SHA256: e.Sha256,
+			}
+		}
+		return err
+	})
+	return out, err
 }
 
 // RecordGeneration writes a build's own rows in the publication's transaction (R-DEB-010). applied is false when a newer build has

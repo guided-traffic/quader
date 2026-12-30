@@ -609,9 +609,14 @@ The indexes of a suite are signed and stored in several compressed variants, so 
   of the repository writes are held for the commit only ([Q-DEB-157](#q-deb-157--a-change-of-a-suite-raises-its-change_seq-and-enqueues-the-index-build-in-the-transactions-pre-commit-step)). A change during a build leaves one job waiting,
   which builds what the running one missed. An enqueue whose run time is earlier than the waiting job's moves the waiting job to
   that earlier time, so "without delay" never waits behind a delayed job (Q-ARCH-384, built in the job queue).
-- **A build** reads, in one `REPEATABLE READ` snapshot, the suites whose `change_seq` exceeds their `built_seq` (every suite for a
-  full build) with their rows; renders each suite's files (R-DEB-011); compresses and signs them (R-DEB-016); and hands them to
-  the **publication port** of the item store (Q-STOR-182, ADR-170), which writes every new file's blob (R-STOR-005) outside any
+- **A build** takes the suites whose `change_seq` exceeds their `built_seq` (every suite for a full build) one after another
+  ([Q-DEB-53720](#q-deb-53720--a-build-holds-the-keys-of-one-suite-and-one-batch-of-paragraphs-and-its-index-files-go-to-the-spool)).
+  Of each it reads, in one `REPEATABLE READ` snapshot, its row, its generations and the **keys** of its files: name, version,
+  architecture, component and path, no control data. The settings are read after it. It writes one index at a time
+  (R-DEB-011): the paragraphs come in batches of at most 4 MiB or 2,000 files, outside every transaction, and the compressed files go
+  into the replica's spool as they are written. A file removed since the snapshot is left out; its removal raised `change_seq`, so the
+  next build follows. A repository without a key ends before the first index file. Once the index files are written, the build opens the
+  signing keys and chooses the `Date`, both by the database's time then, so a key withdrawn meanwhile signs nothing. It signs the suite (R-DEB-016) and hands it to the **publication port** of the item store (Q-STOR-182, ADR-170), which writes every new file's blob (R-STOR-005) outside any
   transaction and then commits **one transaction** that upserts the generated items at their plain paths and at the by-hash
   paths of **every** file of the generation (also those an earlier generation stored already, so no file of the generation can be
   missing after the commit), removes the by-hash paths retention gives up (R-DEB-012), and runs the build's own writes: it
@@ -1624,8 +1629,9 @@ flowchart LR
   (R-DEB-027), so the digest it checks and the bytes it gets come from one member (R-REPO-020).
 - **Order, by streaming** (Q-DEB-38). The merged index lists the members' paragraphs in member order and, within a member, in the
   member's own order; the build streams each member's index once and remembers the package, version and architecture it kept as
-  128-bit hashes (at most 1,000,000 per index, R-DEB-034), so memory stays bounded by that set and not by the index. Equal inputs
-  give equal bytes.
+  128-bit hashes (at most 1,000,000 per index, R-DEB-034). The merged files go into the replica's spool as they are written (R-DEB-010),
+  so memory stays bounded by that set and a remote member's compressed index ([H-5231](#h-5231--a-build-holds-the-keys-of-its-suite-and-a-remote-members-compressed-index)),
+  not by the merged index. Equal inputs give equal bytes.
 - **Signature.** The virtual repository's `Release` has its own `Origin`, `Label`, `Suite`, `Codename`, `Architectures` and
   `Components` and is signed with the virtual repository's own key (R-DEB-015, R-DEB-016). Its clients trust that key and no
   upstream's, which is why Quader merges only remote members whose upstream signatures it verified.
@@ -5848,7 +5854,7 @@ like the suites and the components beside them (Q-DEB-49).
 - **A change of `deb.architectures`** is held to the suite's bound too, and like one of `compression`, `origin` or `label` raises every
   suite, so the indexes follow the settings (R-DEB-008).
 
-**Applied in the spec:** R-DEB-005, R-DEB-006, R-DEB-007, R-DEB-008, R-DEB-009, R-DEB-010, R-DEB-013, R-DEB-032, R-DEB-034, H-5083.
+**Applied in the spec:** R-DEB-005, R-DEB-006, R-DEB-007, R-DEB-008, R-DEB-009, R-DEB-010, R-DEB-013, R-DEB-032, R-DEB-034.
 
 ### Q-DEB-1321 · The connection test of a Debian remote judges its upstream keys
 
@@ -6284,14 +6290,54 @@ address the record names; and a fetch that spans the change answers 503 also whe
 `TestR_DEB_019_TheRollbackFloorBelongsToTheAddressItWasVerifiedFrom` (`debremote`), `TestDebMigrations` (`postgres`),
 `TestR_DEB_019_AReleaseOfAnAddressTheRepositoryHasLeftIsNotRecorded`, `TestR_DEB_019_APairIsServedOnlyWhenItsRecordIsStored` (unit).
 
+### Q-DEB-53720 · A build holds the keys of one suite and one batch of paragraphs, and its index files go to the spool
+
+Status: **Decided by the development agent** on 2026-12-30 (SRF-DEBBUILDMEM-1) — selected from the options below; it stands until the owner
+objects. **Built.** R-DEB-010, R-DEB-011, R-DEB-025.
+
+Context: the indexes of a suite grow with the repository; what a build holds in memory while it writes them must not.
+
+| Question | Option | For | Against |
+|---|---|---|---|
+| What a build holds | **(a) The keys of one suite and a batch of paragraphs; one index at a time through a stream writer into the spool (chosen)** | Memory does not follow the data; the published text is the same byte for byte | The replica needs spool room for one suite's compressed indexes |
+| | (b) One suite at a time, else as before | Small | One suite still holds every form of every index |
+| | (c) A bound on a build's memory | Says no early | It can only fail the build of a repository that is in order |
+| | (d) Render inside the snapshot, row by row | Exact | A transaction held while an index is compressed, against R-ARCH-019 |
+| A file removed between the snapshot and its batch | **(a) Left out; the next build follows (chosen)** | A build ends whatever arrives meanwhile | The indexes of one generation may differ by that file until the next build |
+| | (b) Give the build up and start again | One generation is one moment | A repository that is changed without pause is never built |
+| How a batch ends | **(a) At 4 MiB of paragraphs or 2,000 files, at least one file (chosen)** | Bounded whatever the paragraphs' size | A number to keep, `index_bytes` (R-DEB-009) |
+| | (b) At a number of files | Simpler | Large paragraphs add up |
+| When the settings are read | **(a) After each suite's snapshot (chosen)** | A change raises `change_seq` in its transaction, so a build that read the raised number applies the change | Read once per suite |
+| | (b) Once, before the first suite | One read | A change during a long build is counted as built with the values of before |
+| When the signing keys are opened | **(a) Once a suite's index files are written, before its `Date` is chosen (chosen)** | A key withdrawn while the files are written signs nothing; no secret is held while a suite is compressed; a key made since the snapshot signs, since the database's time is read again | The custody is asked twice: a check before the first file ends a suite without a key |
+| | (b) After the suite's snapshot | The custody is asked once | A key withdrawn while the files are written signs one more generation |
+
+**Choice:** (a) for each.
+
+**Rationale:** the stream writer (Q-DEB-38), the spooled body of the publication port and the paragraph's size were there; what was missing
+is the loop between them. Compressing takes the time of a build, so the paragraphs are read outside the snapshot; a file's control data
+never changes, so one read later is the same. A small index takes the spool room of its bytes and no more (`indexjob.SpoolFile`), because
+the budget is shared with the replica's other jobs.
+
+**Applied:** `Indexer.Build` and `publishSuite` of [build.go](../../../internal/formatdata/deb/build.go),
+[build_index.go](../../../internal/formatdata/deb/build_index.go), `SuiteInputs` and `IndexEntries` of
+[build_store.go](../../../internal/formatdata/deb/build_store.go), `suiteMerge.index` of
+[virtual_build.go](../../../internal/formatdata/deb/virtual_build.go), [indexjob/spool.go](../../../internal/formatdata/indexjob/spool.go),
+`PackagesWriter` of [merge.go](../../../internal/formats/deb/index/merge.go). Tests: `TestR_DEB_010_ABuildHoldsNoIndex`,
+`TestR_DEB_010_ParagraphsAreReadInBatches`, `TestR_DEB_010_EveryWayOutEmptiesTheSpool`, `TestR_DEB_011_APublishedSuite`,
+`TestR_DEB_016_AKeyWithdrawnDuringABuildSignsNothing`, `TestR_DEB_016_ARepositoryWithoutAKeySpoolsNothing`,
+`TestR_DEB_016_AKeyMadeAfterTheSnapshotSigns` (unit), the build cases of `deblocal` and `debvirtual`.
+
 ## What this does not cover
 
-### H-5083 · The build of a local suite holds its indexes in memory
+### H-5231 · A build holds the keys of its suite and a remote member's compressed index
 
-Component: the job `deb-index` of a local repository (R-DEB-010): the snapshot's rows and the rendered index files. Subject: a replica that
-claims jobs. A build holds the paragraphs of the suites it renders and their index files until the publication. The size of one index is
-bounded (R-DEB-009), their sum is not, and the memory guard does not count it. Live; real for a repository with large suites in many
-components and architectures.
+Component: the job `deb-index` (R-DEB-010, R-DEB-025). Subject: a replica that claims jobs. A local build holds name, version,
+architecture, component and path of every file of the one suite it builds. The merge of a virtual repository holds the compressed index of
+the remote member it reads, one at a time. The index files a build writes are in neither: they are in the replica's spool from the first
+index until the publication, counted on no caller's share (`storage.spool.max_principal_percent`) and bounded by the spool's budget alone;
+a spool without room fails the build. Live. What a build holds in memory is bounded: the files of a suite by the bounds of its indexes
+(R-DEB-009), a member's index by the limits for untrusted content (R-DEB-034).
 
 ### H-620 · A holder of the stored-secret key ring and a database copy can sign for every Debian repository
 

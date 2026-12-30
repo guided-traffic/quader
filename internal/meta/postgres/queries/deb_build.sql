@@ -25,23 +25,36 @@ SELECT s.suite, s.change_seq, s.built_seq, s.generation, COALESCE((extract(epoch
  WHERE s.repo_id = sqlc.arg(repo_id)::bigint AND s.suite = sqlc.arg(suite)::text;
 
 -- name: DebDueSuites :many
--- The suites a build reads: the ones with changes not yet built, or every suite of a full build.
-SELECT suite, change_seq, built_seq, generation, COALESCE((extract(epoch FROM release_date) * 1000000)::bigint, 0)::bigint AS release_us,
-       COALESCE((extract(epoch FROM dirty_since) * 1000000)::bigint, 0)::bigint AS dirty_us
-  FROM deb_suites
+-- The suites a build is for: the ones with changes not yet built, or every suite of a full build. The build reads each in a snapshot of its own.
+SELECT suite FROM deb_suites
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND (sqlc.arg(every)::boolean OR change_seq > built_seq)
  ORDER BY suite;
 
--- name: DebBuildEntries :many
--- The files listed in a suite, one row per coordinate: only live items, with the digests of their blobs. A build reads no package file (R-DEB-010).
-SELECT c.suite, c.component, b.architecture, b.package, b.version, b.control, i.path AS filename, i.size::bigint AS size,
-       encode(bl.md5, 'hex')::text AS md5, encode(bl.sha256, 'hex')::text AS sha256
+-- name: DebBuildSuite :many
+-- One suite in its build's snapshot, no row once another build published its changes.
+SELECT change_seq, built_seq, generation, COALESCE((extract(epoch FROM release_date) * 1000000)::bigint, 0)::bigint AS release_us,
+       COALESCE((extract(epoch FROM dirty_since) * 1000000)::bigint, 0)::bigint AS dirty_us
+  FROM deb_suites
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND suite = sqlc.arg(suite)::text AND (sqlc.arg(every)::boolean OR change_seq > built_seq);
+
+-- name: DebBuildKeys :many
+-- The files listed in a suite, one row per coordinate: only live items, without their control data, which DebBuildEntries reads a batch at a
+-- time (R-DEB-010, Q-DEB-53720). The build sorts them: dpkg's order of versions is not the database's.
+SELECT b.item_id, c.component, b.architecture, b.package, b.version, i.path AS filename, b.index_bytes
   FROM deb_coordinates c
   JOIN deb_binaries b ON b.item_id = c.item_id
   JOIN items i ON i.id = b.item_id AND i.trashed_at IS NULL
+ WHERE c.repo_id = sqlc.arg(repo_id)::bigint AND c.suite = sqlc.arg(suite)::text;
+
+-- name: DebBuildEntries :many
+-- The paragraphs of one batch of files and the digests of their blobs: only the items that are live now. A build reads no package file
+-- (R-DEB-010).
+SELECT b.item_id, b.architecture, b.package, b.version, b.control, i.path AS filename, i.size::bigint AS size,
+       encode(bl.md5, 'hex')::text AS md5, encode(bl.sha256, 'hex')::text AS sha256
+  FROM deb_binaries b
+  JOIN items i ON i.id = b.item_id AND i.trashed_at IS NULL
   JOIN blobs bl ON bl.sha256 = i.blob_sha256
- WHERE c.repo_id = sqlc.arg(repo_id)::bigint AND c.suite = ANY(sqlc.arg(suites)::text[])
- ORDER BY c.suite, c.component, b.package, b.version, b.architecture;
+ WHERE b.repo_id = sqlc.arg(repo_id)::bigint AND b.item_id = ANY(sqlc.arg(items)::bigint[]);
 
 -- name: DebGenerationsOf :many
 SELECT suite, generation, COALESCE((extract(epoch FROM superseded_at) * 1000000)::bigint, 0)::bigint AS superseded_us, files

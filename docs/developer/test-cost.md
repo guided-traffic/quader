@@ -9598,3 +9598,17 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `proxy` | `TestR_REPO_026_TheFirstClientOfAStagedFileReadsItsWindow`: a file of three parts of the least size and a window of 1 MiB | 1.3 s | 15 MiB from memory | `integration` about 1.3 s |
 
 No client and no end-to-end case. With 25 formats nothing grows: a staged fill is the same for every format.
+
+## 516. What the streamed build of the Debian indexes adds (SRF-DEBBUILDMEM-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/indexjob` | `TestR_REPO_081_AFileOfABuildGoesThroughTheSpool`, `TestR_REPO_081_ASpoolThatFailsStopsTheWriter` | 0.1 s | 4 MiB written once | none measurable |
+| Unit, `internal/formatdata/deb` | `TestR_DEB_010_ABuildHoldsNoIndex`: the live heap of a build of 500 and of 5,000 files | 0.4 s, 4.8 s with race and coverage | generated paragraphs of 2 KiB | `unit` about 5 s |
+| Unit, `internal/formatdata/deb` | `TestR_DEB_011_APublishedSuite`, `TestR_DEB_010_EveryWayOutEmptiesTheSpool`, `TestR_DEB_010_ParagraphsAreReadInBatches`, `TestR_DEB_016_AKeyWithdrawnDuringABuildSignsNothing`, `TestR_DEB_016_ARepositoryWithoutAKeySpoolsNothing`, `TestR_DEB_016_AKeyMadeAfterTheSnapshotSigns` | under 0.1 s | a few paragraphs | none measurable |
+| Integration, `deblocal` | `TestR_DEB_014_ASuiteNamesTheComponentsItsIndexLists` uploads a package of `all` too and reads four indexes | about 1 s more | a few hundred bytes | `integration` about 1 s |
+
+No client and no end-to-end case. With 25 formats nothing grows. The stand-in of a build's publication port (`indexjobtest`) is shared:
+another format's build adds its own case and no fixture.

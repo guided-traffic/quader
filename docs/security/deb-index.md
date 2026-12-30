@@ -2,7 +2,7 @@
 
 Perspective: what turns the rows of a local Debian repository into the signed indexes its clients trust, and what that path lets in. The
 mechanisms are the renderers ([internal/formats/deb/index](../../internal/formats/deb/index)), the build job
-([build.go](../../internal/formatdata/deb/build.go)), the store behind it ([build_store.go](../../internal/formatdata/deb/build_store.go),
+([build.go](../../internal/formatdata/deb/build.go), [build_index.go](../../internal/formatdata/deb/build_index.go)), the store behind it ([build_store.go](../../internal/formatdata/deb/build_store.go),
 [deb_build.sql](../../internal/meta/postgres/queries/deb_build.sql)), the publication port ([items/publish.go](../../internal/items/publish.go)),
 the read routes ([handlers_dists.go](../../internal/formats/deb/handlers_dists.go)) and the index state read, the shared `GET …/index` of
 every format that builds its index ([index_state.go](../../internal/api/v1/index_state.go)), whose time and retention rules are the leaf
@@ -19,7 +19,7 @@ the rows, who can change them, and what a reader can fetch.
 |---|---|---|
 | Upload | a principal with `deploy` on the package name and its ownership ([R-DEB-004](../spec/formats/debian.md)) | the package's own control file, read under the bounds of R-DEB-034 |
 | The row | the upload's transaction | the normalized paragraph, written once from parsed fields |
-| The build | the job `deb-index`, on a replica that claims jobs | the rows of one snapshot; no package file is read |
+| The build | the job `deb-index`, on a replica that claims jobs | the rows of one snapshot per suite, and the paragraphs of the files that are live when they are read; no package file is read |
 | The signature | the repository's keys, opened for the build | the clock of the database for the `Date` and the signature time |
 | The commit | the publication port | the condition that the suite's `built_seq` is still below the number the build read |
 
@@ -34,8 +34,11 @@ a file out of an index. What a holder of `deploy` stores, the build can write an
 architectures and an index past their bounds are refused at the write
 ([Q-DEB-2720](../spec/formats/debian.md#q-deb-2720--a-local-debian-repository-stores-what-its-index-build-writes-and-its-virtual-repositories-read)).
 
-**Keys.** The build asks the key store for the opened secrets once, parses them, clears the byte slices at once, and holds the parsed keys for the
-length of the build only. They are not logged (a `Key` prints as its fingerprint) and are not passed to the publication port. A build with no usable
+**Keys.** The build of a local repository asks the key store for the opened secrets once per suite, when the suite's index files are
+written, so a key withdrawn before that signs nothing; a check before the first file, whose secrets are cleared unread, ends the build of a
+repository without a key. The build of a virtual repository asks once, before it merges its suites, because the keys'
+fingerprints are an input of the merge (R-DEB-026). A build parses the secrets, clears the byte slices at once, and holds the parsed keys until the
+suite is published, a virtual repository's until its last one is. They are not logged (a `Key` prints as its fingerprint) and are not passed to the publication port. A build with no usable
 primary key marks the suites `failed` with `no_signing_key` and publishes nothing, so clients keep the last generation ([R-DEB-010](../spec/formats/debian.md#r-deb-010--index-builds-a-job-a-consistent-snapshot-a-delay-bound)).
 
 ## Times
@@ -89,6 +92,6 @@ usable key for example, stays at 503 rather than show the backup's list. The rep
 - [H-624](../spec/formats/debian.md#h-624--quaders-own-release-files-carry-no-valid-until): Quader's own Release files carry no Valid-Until.
 - [H-721](../spec/formats/debian.md#h-721--the-index-of-a-deleted-package-stays-fetchable-by-hash-for-the-keep-time): the index of a deleted package stays fetchable by hash for the keep time.
 - [H-4751](backup-and-restore.md#h-4751--whoever-holds-the-key-ring-can-sign-an-entry-that-a-later-restore-applies): whoever holds the key ring can sign a journal entry that lists a stored package file in another suite at the next restore.
-- [H-5083](../spec/formats/debian.md#h-5083--the-build-of-a-local-suite-holds-its-indexes-in-memory): the build of a local suite holds its indexes in memory.
+- [H-5231](../spec/formats/debian.md#h-5231--a-build-holds-the-keys-of-its-suite-and-a-remote-members-compressed-index): a build holds the keys of its suite and a remote member's compressed index, and its index files take spool room on no caller's share.
 
 The gaps of the signing keys and of their restore (H-620, H-621, H-622, H-627, H-735) are on [repository-signing-keys.md](repository-signing-keys.md#what-this-does-not-cover).

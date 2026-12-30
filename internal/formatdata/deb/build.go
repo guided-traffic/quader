@@ -53,16 +53,18 @@ type Repos interface {
 
 // Indexer builds and publishes the indexes of a local repository (R-DEB-010): the handler of the job deb-index.
 type Indexer struct {
-	// Store holds the rows and the keys; Publisher is the publication port of the item store (Q-STOR-182), asked when a build runs
-	// because the item store is built after the data port.
+	// Store holds the rows and the keys; Publisher is the publication port of the item store (Q-STOR-182) with its spool, asked when a
+	// build runs because the item store is built after the data port.
 	Store     *Store
-	Publisher func() items.Publisher
+	Publisher func() indexjob.Port
 	Repos     Repos
 	// ByHashKeep is deb.by_hash_keep.
 	ByHashKeep time.Duration
 	Log        *slog.Logger
 	// Sleep waits for d or until ctx ends; nil waits on a timer. A test replaces it.
 	Sleep func(ctx context.Context, d time.Duration) error
+	// clock reads the database's time; nil asks the database. A test replaces it.
+	clock func(ctx context.Context) (time.Time, error)
 	// Virtual finds a virtual repository and the members that serve a name; Local reads the index files of a local member; Remote gives a
 	// remote member's release and index through the background path. Without Virtual the indexer builds local repositories only.
 	Virtual VirtualRepos
@@ -115,17 +117,19 @@ func (x *Indexer) log() *slog.Logger {
 	return slog.New(slog.DiscardHandler)
 }
 
-// snapshotInputs reads the suites a build is for in one REPEATABLE READ snapshot and holds no transaction afterwards.
-func (x *Indexer) snapshotInputs(ctx context.Context, repoID int64, full bool) (rows.BuildInputs, error) {
-	var in rows.BuildInputs
-	err := x.Store.buildStore.o.DB.InTx(ctx, func(tx meta.Tx) (err error) {
-		in, err = x.Store.GenerationInputs(ctx, tx, repoID, full)
+// snapshotSuite reads one suite a build is for in one REPEATABLE READ snapshot and holds no transaction afterwards.
+func (x *Indexer) snapshotSuite(ctx context.Context, repoID int64, suite string, full bool) (in rows.BuildSuite, due bool, err error) {
+	err = x.Store.buildStore.o.DB.InTx(ctx, func(tx meta.Tx) (err error) {
+		in, due, err = x.Store.SuiteInputs(ctx, tx, repoID, suite, full)
 		return err
 	})
-	return in, err
+	return in, due, err
 }
 
 func (x *Indexer) databaseNow(ctx context.Context) (time.Time, error) {
+	if x.clock != nil {
+		return x.clock(ctx)
+	}
 	var now time.Time
 	err := x.Store.buildStore.read(ctx, nil, func(qs *q.Queries) error {
 		t, err := qs.DebDatabaseNow(ctx)
@@ -135,9 +139,9 @@ func (x *Indexer) databaseNow(ctx context.Context) (time.Time, error) {
 	return now, err
 }
 
-// Build runs one build: the suites with changes (every suite when full) are rendered, signed and published, each in one transaction
-// of its own (R-DEB-010). A suite whose build fails keeps its generation and gets the state failed with the reason; the first failure
-// is returned so that the job is retried. A repository without a usable primary key publishes nothing and fails its suites with
+// Build runs one build: the suites with changes (every suite when full), one after another, each read, rendered, signed and published for
+// itself (R-DEB-010). A suite whose build fails keeps its generation and gets the state failed with the reason; the first failure is
+// returned so that the job is retried. A repository without a usable primary key publishes nothing and fails its suites with
 // no_signing_key, which a key change or a restore's replay fixes by enqueueing a build again (R-DEB-016).
 func (x *Indexer) Build(ctx context.Context, repoID int64, args indexjob.Args) error {
 	args = args.Normalized()
@@ -154,42 +158,72 @@ func (x *Indexer) Build(ctx context.Context, repoID int64, args indexjob.Args) e
 	if err != nil || !found {
 		return err
 	}
-	in, err := x.snapshotInputs(ctx, repoID, args.Full)
-	if err != nil || len(in.Suites) == 0 {
-		if err == nil {
-			x.built(repo.Ref.Class, indexbuild.OutcomeUnchanged, time.Now())
-		}
-		return err
-	}
-	keys, err := x.openKeys(ctx, repoID, in.Now)
+	due, err := x.Store.DueSuites(ctx, repoID, args.Full)
 	if err != nil {
 		return err
 	}
-	if len(keys) == 0 {
-		for _, s := range in.Suites {
-			if ferr := x.Store.FailBuild(ctx, rows.BuildFailure{RepoID: repoID, Suite: s.Suite.Suite, ReadSeq: s.Suite.ChangeSeq, Reason: indexjob.ReasonNoSigningKey}); ferr != nil {
-				return ferr
-			}
-		}
-		x.log().Warn("the indexes of a repository were not built: it has no primary signing key", "repository", repo.Project+"/"+repo.Key)
-		return nil
+	if len(due) == 0 {
+		x.built(repo.Ref.Class, indexbuild.OutcomeUnchanged, time.Now())
 	}
 	var first error
-	for _, s := range in.Suites {
-		started := time.Now()
-		outcome, err := x.buildSuite(ctx, repo, s, keys, args.Full)
-		x.built(repo.Ref.Class, outcome, started)
-		if err != nil {
-			x.log().Error("the build of a suite failed", "repository", repo.Project+"/"+repo.Key, "suite", s.Suite.Suite, "error", err)
-			if ferr := x.Store.FailBuild(ctx, rows.BuildFailure{RepoID: repoID, Suite: s.Suite.Suite, ReadSeq: s.Suite.ChangeSeq, Reason: reasonOf(err)}); ferr != nil {
-				err = errors.Join(err, ferr)
-			}
-			if first == nil {
-				first = err
-			}
+	for _, suite := range due {
+		if err := x.buildSuite(ctx, repoID, suite, args.Full); err != nil && first == nil {
+			first = err
 		}
 	}
 	return first
+}
+
+// buildSuite reads one suite in a snapshot and publishes it. The repository's settings are read after the snapshot, its signing keys once
+// the suite's index files are written: a change of either raises the suite's change_seq in its own transaction, so a build that read the
+// raised number has read the change too, however long the suites before it took.
+func (x *Indexer) buildSuite(ctx context.Context, repoID int64, suite string, full bool) error {
+	started := time.Now()
+	in, due, err := x.snapshotSuite(ctx, repoID, suite, full)
+	if err != nil || !due {
+		return err
+	}
+	repo, found, err := x.Repos.IndexRepo(ctx, repoID)
+	if err != nil || !found {
+		return err
+	}
+	outcome, err := x.publishSuite(ctx, x.publisher(), repo, in, x.entriesOf(repoID), full)
+	return x.endSuite(ctx, repo, in.Suite, outcome, err, started)
+}
+
+// endSuite records how the build of a suite ended. A suite that failed keeps its generation and the failure is returned, so that the job
+// is retried; one without a key to sign with is recorded and not retried, since the change that brings a key enqueues a build.
+func (x *Indexer) endSuite(ctx context.Context, repo IndexRepo, row rows.Suite, outcome string, err error, started time.Time) error {
+	if err == nil {
+		x.built(repo.Ref.Class, outcome, started)
+		return nil
+	}
+	name, failure := repo.Project+"/"+repo.Key, rows.BuildFailure{RepoID: row.RepoID, Suite: row.Suite, ReadSeq: row.ChangeSeq, Reason: reasonOf(err)}
+	if errors.Is(err, errNoSigningKey) {
+		x.log().Warn("the index of a suite was not built: its repository has no primary signing key", "repository", name, "suite", row.Suite)
+		return x.Store.FailBuild(ctx, failure)
+	}
+	x.built(repo.Ref.Class, indexbuild.OutcomeFailed, started)
+	x.log().Error("the build of a suite failed", "repository", name, "suite", row.Suite, "error", err)
+	if ferr := x.Store.FailBuild(ctx, failure); ferr != nil {
+		err = errors.Join(err, ferr)
+	}
+	return err
+}
+
+// publisher is the publication port with its spool, nil on a replica that has none.
+func (x *Indexer) publisher() indexjob.Port {
+	if x.Publisher == nil {
+		return nil
+	}
+	return x.Publisher()
+}
+
+// entriesOf reads the paragraphs of a repository's files a batch at a time.
+func (x *Indexer) entriesOf(repoID int64) entrySource {
+	return func(ctx context.Context, items []int64) (map[int64]rows.IndexEntry, error) {
+		return x.Store.IndexEntries(ctx, repoID, items)
+	}
 }
 
 func reasonOf(err error) string {
@@ -198,10 +232,37 @@ func reasonOf(err error) string {
 	case errors.As(err, &me):
 		return me.reason + ": " + me.member
 
+	case errors.Is(err, errNoSigningKey):
+		return indexjob.ReasonNoSigningKey
+
 	case errors.Is(err, openpgp.ErrTooEarly):
 		return "key_too_young"
 	}
 	return indexjob.Reason(err)
+}
+
+// errNoSigningKey ends the build of a suite whose repository has no primary key (R-DEB-016).
+var errNoSigningKey = errors.New("deb: the repository has no primary signing key")
+
+// checkKey ends a build with errNoSigningKey before it writes anything when there is no key; the secrets are cleared at once.
+func (x *Indexer) checkKey(ctx context.Context, repoID int64) error {
+	signing, err := x.Store.signingKeys(ctx, repoID)
+	for _, sk := range signing {
+		clear(sk.Secret)
+	}
+	if err == nil && len(signing) == 0 {
+		err = errNoSigningKey
+	}
+	return err
+}
+
+// suiteKeys opens the keys that sign a suite, errNoSigningKey without one.
+func (x *Indexer) suiteKeys(ctx context.Context, repoID int64, now time.Time) ([]*openpgp.Key, error) {
+	keys, err := x.openKeys(ctx, repoID, now)
+	if err == nil && len(keys) == 0 {
+		err = errNoSigningKey
+	}
+	return keys, err
 }
 
 // openKeys opens the secrets of the keys that sign. The secrets are cleared as soon as the keys are parsed.
@@ -281,52 +342,65 @@ func mediaOf(path string) string {
 	return mediaRelease
 }
 
-// buildSuite renders, signs and publishes one suite (R-DEB-010, R-DEB-016). The blobs are written by the port before its transaction;
-// nothing is held while this function renders, compresses, signs or waits.
-func (x *Indexer) buildSuite(ctx context.Context, repo IndexRepo, bs rows.BuildSuite, keys []*openpgp.Key, full bool) (string, error) {
-	outcome, err := x.publishSuite(ctx, repo, bs, keys, full)
-	if err != nil {
-		return indexbuild.OutcomeFailed, err
-	}
-	return outcome, nil
-}
-
-func (x *Indexer) publishSuite(ctx context.Context, repo IndexRepo, bs rows.BuildSuite, keys []*openpgp.Key, full bool) (string, error) {
+// publishSuite renders, signs and publishes one suite (R-DEB-010, R-DEB-016): its index files go into the spool one after another, their
+// paragraphs read in batches through read, and the spool is empty again when it returns. A repository without a key ends before the
+// first file. The signing keys are opened and the date chosen after the last, so a key withdrawn meanwhile signs nothing and no secret is
+// held while a suite is compressed. The blobs are written by the port before its transaction; no transaction is held while this function
+// renders, compresses, signs or waits.
+func (x *Indexer) publishSuite(
+	ctx context.Context, pub indexjob.Port, repo IndexRepo, bs rows.BuildSuite, read entrySource, full bool,
+) (string, error) {
 	suite := bs.Suite.Suite
-	gens := generationsOf(bs.Generations)
-	var current indexbuild.Generation
-	for _, g := range gens {
-		if g.SupersededAt == nil {
-			current = g
-		}
-	}
-	pub := x.Publisher()
 	if pub == nil {
 		return indexbuild.OutcomeFailed, errors.New("deb: the publication port is not available on this replica")
 	}
-	if len(bs.Entries) == 0 && full {
-		return indexbuild.OutcomePublished, x.dropSuite(ctx, pub, repo, bs.Suite, gens)
-	}
-	date, err := x.chooseDate(ctx, bs.Now, bs.Suite.ReleaseDate, earliestOf(keys))
-	if err != nil {
+	if err := x.checkKey(ctx, bs.Suite.RepoID); err != nil {
 		return indexbuild.OutcomeFailed, err
 	}
+	if len(bs.Keys) == 0 && full {
+		return indexbuild.OutcomePublished, x.dropSuite(ctx, pub, repo, bs.Suite, generationsOf(bs.Generations))
+	}
+	current := currentFiles(bs.Generations)
 	set := repo.Settings
 	set.Description = repo.Project + "/" + repo.Key + " " + suite
-	built, err := index.Build(suite, bs.Entries, componentsOf(current.Files), set, date)
+	archs, comps, err := index.Lists(suite, bs.Keys, componentsOf(current), set)
 	if err != nil {
 		return indexbuild.OutcomeFailed, err
 	}
-	return x.publishBuilt(ctx, pub, repo, bs.Suite, bs.Generations, bs.Now, built, nil, date, keys, full, nil, bs.Suite.DirtySince, current.Files)
+	spools := indexjob.NewSpools(pub, x.log())
+	defer spools.Close()
+	files, err := writeIndexes(ctx, spools, bs.Keys, archs, comps, set.XZ, read)
+	if err != nil {
+		return indexbuild.OutcomeFailed, err
+	}
+	// The database's time now, not the snapshot's: a key made since then is not one of the future.
+	now, err := x.databaseNow(ctx)
+	if err != nil {
+		return indexbuild.OutcomeFailed, err
+	}
+	keys, err := x.suiteKeys(ctx, bs.Suite.RepoID, now)
+	if err != nil {
+		return indexbuild.OutcomeFailed, err
+	}
+	date, err := x.chooseDate(ctx, now, bs.Suite.ReleaseDate, earliestOf(keys))
+	if err != nil {
+		return indexbuild.OutcomeFailed, err
+	}
+	built, err := files.assemble(suite, archs, comps, set, date, nil)
+	if err != nil {
+		return indexbuild.OutcomeFailed, err
+	}
+	return x.publishBuilt(ctx, pub, repo, bs.Suite, bs.Generations, bs.Now, built, nil, date, keys, full, nil, bs.Suite.DirtySince, current)
 }
 
 // publishBuilt signs a rendered suite and publishes it through the port in one transaction with the record of its generation (R-DEB-010,
 // R-DEB-016). row is the suite's row as the snapshot read it, gens its generations, currentFiles the index files of the generation it
 // replaces; inputs is what a virtual build compared (R-DEB-026). cachedOnly is a virtual suite's cached-only index or nil (Q-DEB-148): it
 // is signed like the suite and published below dists/<suite>/_cached/, and its files are the generation's under that prefix, so retention
-// keeps and gives up its by-hash copies as the suite's. The blobs are written by the port before its transaction.
+// keeps and gives up its by-hash copies as the suite's. The blobs are written by the port before its transaction, the index files from the
+// spool, which the caller empties afterwards.
 func (x *Indexer) publishBuilt(ctx context.Context, pub items.Publisher, repo IndexRepo, row rows.Suite, genRows []rows.GenerationRow, now time.Time,
-	built, cachedOnly *index.Suite, date time.Time, keys []*openpgp.Key, full bool, inputs json.RawMessage, dirty *time.Time, currentFiles map[string]string,
+	built, cachedOnly *builtSuite, date time.Time, keys []*openpgp.Key, full bool, inputs json.RawMessage, dirty *time.Time, currentFiles map[string]string,
 ) (string, error) {
 	suite := row.Suite
 	gens := generationsOf(genRows)
@@ -407,8 +481,8 @@ func (x *Indexer) publishBuilt(ctx context.Context, pub items.Publisher, repo In
 var releaseDocs = [...]string{"Release", "InRelease", "Release.gpg"}
 
 // signedSuite signs a rendered suite and returns its generated files below prefix+dir: the release documents, then each index file and
-// its by-hash copy, which it records in files by its path relative to prefix.
-func signedSuite(prefix, dir string, s *index.Suite, keys []*openpgp.Key, date time.Time, files map[string]string) ([]items.GeneratedFile, error) {
+// its by-hash copy, two paths of one spooled body, which it records in files by its path relative to prefix.
+func signedSuite(prefix, dir string, s *builtSuite, keys []*openpgp.Key, date time.Time, files map[string]string) ([]items.GeneratedFile, error) {
 	inRelease, err := openpgp.ClearSign(s.Release, keys, date)
 	if err != nil {
 		return nil, err
@@ -425,8 +499,8 @@ func signedSuite(prefix, dir string, s *index.Suite, keys []*openpgp.Key, date t
 	for _, f := range s.Files {
 		files[dir+f.Path] = f.SHA256
 		out = append(out,
-			indexjob.Generated(prefix+dir+f.Path, f.Body, mediaOf(f.Path), date),
-			indexjob.Generated(prefix+index.ByHashPath(dir+f.Path, f.SHA256), f.Body, mediaOf(f.Path), date))
+			indexjob.GeneratedSpooled(prefix+dir+f.Path, s.bodies[f.Path], mediaOf(f.Path), date),
+			indexjob.GeneratedSpooled(prefix+index.ByHashPath(dir+f.Path, f.SHA256), s.bodies[f.Path], mediaOf(f.Path), date))
 	}
 	return out, nil
 }

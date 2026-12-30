@@ -21004,10 +21004,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-173 questions on [spec/formats/debian.md](spec/formats/debian.md).
+174 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 173 questions</summary>
+<summary>Q-DEB: 174 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21184,6 +21184,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-30090](spec/formats/debian.md#q-deb-30090--a-debian-remote-names-the-suites-it-holds-with-the-end-of-life-of-their-releases) | A Debian remote names the suites it holds with the end of life of their releases | Decided by the development agent on 2026-12-27 (package GAP-30) | (a) `GET …/index` of a Debian remote answers an own list `upstream`: suite, the upstream's `Date`, when it was stored, the release | — |
 | [Q-DEB-37510](spec/formats/debian.md#q-deb-37510--the-rollback-floors-survive-a-restore-without-remote-caches-and-a-release-below-one-is-refused-where-none-is-stored) | The rollback floors survive a restore without remote caches, and a release below one is refused where none is stored | Decided by the development agent on 2026-12-27 (package GAP-2) | (a) for both. | — |
 | [Q-DEB-45090](spec/formats/debian.md#q-deb-45090--a-rollback-floor-belongs-to-the-address-its-release-was-verified-from) | A rollback floor belongs to the address its release was verified from | Decided by the development agent on 2026-12-28 (SRF-DEBFLOORURL-1) | (a) for each. | [ADR-937](#adr-937--a-fill-names-the-upstream-address-its-document-was-fetched-from) |
+| [Q-DEB-53720](spec/formats/debian.md#q-deb-53720--a-build-holds-the-keys-of-one-suite-and-one-batch-of-paragraphs-and-its-index-files-go-to-the-spool) | A build holds the keys of one suite and one batch of paragraphs, and its index files go to the spool | Decided by the development agent on 2026-12-30 (SRF-DEBBUILDMEM-1) | (a) for each. | — |
 
 </details>
 
