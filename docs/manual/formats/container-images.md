@@ -1,12 +1,10 @@
 # Container images (OCI)
 
-Push and pull container images and other OCI content with Docker, Podman and Kubernetes, and set up the repositories that hold them.
+Push and pull container images and every other OCI artifact (signatures, SBOMs, Helm charts) through the OCI distribution API with Docker, Podman and Kubernetes.
 
 ![Set up client of an OCI repository: the client, the token and the step Configure with the login](../shots/setup-oci.light.webp)
 
 ## Image references
-
-An OCI repository serves images and every other OCI artifact (signatures, SBOMs, Helm charts) through the OCI distribution API.
 
 | Part | Example | Rule |
 |---|---|---|
@@ -26,7 +24,7 @@ read -rs QUADER_TOKEN && export QUADER_TOKEN
 printf '%s' "${QUADER_TOKEN}" | docker login quader.example.com/web/docker --username quader --password-stdin   # example
 ```
 
-The client exchanges it at `/v2/_token` for a registry token (prefix `qdr_rgt_`) that lives [`oci.token_lifetime`](../reference/configuration.md#oci) and never holds more than your token; revoking your token ends it. Docker keeps one credential per host, so one login covers every repository there; Podman falls back to Docker's file. A **Public** repository pulls without a login. With a certificate of your own authority, put its CA into `/etc/docker/certs.d/<host>/ca.crt` (Podman: `/etc/containers/certs.d/<host>/ca.crt`).
+The client exchanges it at `/v2/_token` for a registry token (prefix `qdr_rgt_`) that lives [`oci.token_lifetime`](../reference/configuration.md#oci) and never holds more than your token; revoking your token ends it. Docker keeps one credential per host, so one login covers every repository there; Podman falls back to Docker's file. A **Public** repository pulls without a login. Put the CA of your own authority into `/etc/docker/certs.d/<host>/ca.crt` (Podman: `/etc/containers/certs.d/<host>/ca.crt`).
 
 | Operation | Permission |
 |---|---|
@@ -36,7 +34,7 @@ The client exchanges it at `/v2/_token` for a registry token (prefix `qdr_rgt_`)
 | Sign an image again (cosign's `.sig` or `.att` tag grows by a layer) | deploy |
 | Delete a tag, manifest or layer | delete |
 
-The first push of an image name makes you its owner: after that only owners, holders of manage and administrators push to it, move its tags or delete it.
+The first push of an image name makes you its owner: then only owners, holders of manage and administrators push, move its tags or delete it.
 
 ## Push and pull
 
@@ -55,8 +53,8 @@ Signing tools push signatures, attestations and SBOMs as referrers or cosign's `
 | Class | What a client meets |
 |---|---|
 | Local | What you push |
-| Remote | The images under their upstream names (`nginx` is `library/nginx` on Docker Hub and listed so; a permission or rule for either applies to both, through a virtual repository on this member only); a tag is asked again after the metadata period. No push or delete (`405 UNSUPPORTED`) |
-| Virtual | A tag from the first local member with it, then from the remotes in order; a digest wherever its bytes are; tags and referrers merged. `Quader-Resolved-From` names the member. Pushes go to the deployment target (`405 UNSUPPORTED` without one), no delete (`405`) |
+| Remote | The images under their upstream names (`nginx` is `library/nginx` on Docker Hub and listed so; a permission or rule for either applies to both); a tag is asked again after the metadata period. No push or delete (`405 UNSUPPORTED`) |
+| Virtual | A tag from the first local member with it, then from the remotes in order; a digest wherever its bytes are; tags and referrers merged. `Quader-Resolved-From` names the member. Pushes go to the deployment target (`405 UNSUPPORTED` without one), no delete (`405`). A claim on `nginx` covers Docker Hub's `library/nginx` |
 
 A remote lists a tag once pulled; a `HEAD` is no pull. A multi-platform image's size counts fetched platforms, marked **≥**. The tab **Upstream** lists no `sha256-…` attachment tag; on Docker Hub (its 500 newest tags) and Quay its image's tag shows **Signature**, **Attestation**, **SBOM** or **Attachment**. Thousands of tags load in place. A tag of 7–64 hex digits, alone or after `sha-`, stands under **Commit tags**, also on the image's page; an image only it names reads **Commit tag** with its date, also as **Latest**.
 
@@ -147,6 +145,8 @@ endpoints:                    # values of the chart, example
 ```
 
 On the bound host `/v2/<name>/…` is that repository with the name as sent. Whether an engine sends its `docker login` credential to a mirror is not verified; a repository anonymous readers may read needs none. A Bastion whose address is the bound host serves the mirror the same way ([Bastion](../bastion/set-up-a-bastion.md#a-docker-engine-mirror-through-a-bastion)).
+
+Where a claim has to hold, keep engines from reaching Docker Hub: what follows a mirror's `404` is theirs to decide.
 
 ## Not available
 

@@ -147,7 +147,7 @@ type RouteRequest struct {
 	Members map[string]RouteRequest
 }
 
-// RouteDecision says what narrowed the members of a request.
+// RouteDecision says what narrowed the members of a request, or decided one of them (Route.MemberDecisions).
 type RouteDecision struct {
 	// Kind is DecidedByPin, DecidedByClaim or "" when neither applies.
 	Kind string
@@ -175,15 +175,19 @@ type Route struct {
 	// The search guard reads it (keptFromMember). It does not read Dropped, which holds the one reason the explanation shows of a member,
 	// the first in the order of the steps.
 	keptOut map[qname.Repo]string
-	// Decision is the pin rule or claim that narrowed the members.
-	Decision RouteDecision
+	// Decision is the pin rule or claim that narrowed the members, for the name as typed. MemberDecisions are those of the members it is
+	// another one for: a member in which the name has two spellings is decided by a rule on either (formats/oci.md Q-OCI-37920). nil for none.
+	Decision        RouteDecision
+	MemberDecisions map[qname.Repo]RouteDecision
+	// decided are the members of MemberDecisions in the order of the member list.
+	decided []qname.Repo
 	// Placeholders are the members of the project upstream that are not active and that steps 2 and 3 would have kept, in
 	// list order: their patterns admit the request, no pin rule leaves them out and no claim takes the name elsewhere
 	// (R-REPO-072, Q-REPO-382). They take no part and are in Dropped as disabled; the virtual engine names the first one the
 	// caller would read in a 404.
 	Placeholders []Repository
 
-	// claims are the claims that decided the name (Decision of kind claim), which the shadowing check of a first publish records
+	// claims are the claims that decided the name as typed or for a remote member, which the shadowing check of a first publish records
 	// for a virtual repository with a remote member (ShadowBasis).
 	claims []claimHit
 }
@@ -231,33 +235,23 @@ func routeOf(cat *catalog.Registry, idx *claimIndex, refusal bool, nameOf func(i
 	}
 	out.Admitted = !unfoldable && admits(virtual, info, req)
 
-	var pin pinMatch
-	var claimed []claimHit
-	pinned := false
+	var typed ruling
 	if name != "" && !unfoldable {
-		if pin, pinned = virtual.virt.pins.best(name); pinned {
-			out.Decision = RouteDecision{Kind: DecidedByPin, Pattern: pin.pattern.String()}
-		} else if hits := mostSpecific(inEffect(idx.lookup(virtual.Format, name), virtual.virt)); len(hits) > 0 {
-			out.Decision = RouteDecision{Kind: DecidedByClaim, Pattern: hits[0].pattern.String()}
-			for _, h := range hits {
-				out.Decision.ClaimedBy = append(out.Decision.ClaimedBy, nameOf(h.repoID))
-			}
-			claimed = hits
-			out.claims = hits
-		}
+		typed = ruleOf(idx, virtual, name)
+		out.Decision = typed.decision(nameOf)
+		out.claims = slices.Clone(typed.claims)
 	}
 	for _, m := range virtual.virt.members {
 		// A placeholder is dropped as disabled (R-REPO-072); the reason it would have had besides says whether it would have
 		// been asked for the request had it been active.
 		chain := virtual.virt.chainOf(m.Name)
 		why := ""
-		switch {
-		case pinned && !pin.names(MemberRef(virtual.Name.Project, nextOnChain(chain, m))) && !pin.names(MemberRef(virtual.Name.Project, m.Name)):
-			why = DropPinnedOut
-		case !unfoldable && chainPinsOut(chain, m, name):
-			why = DropPinnedOut
-		case claimed != nil && !claimedBy(claimed, m.rid):
-			why = DropClaimedElsewhere
+		if name != "" && !unfoldable {
+			rule := ruleFor(idx, virtual, m, name, typed)
+			out.decideFor(m, rule, nameOf)
+			if why = rule.leavesOut(virtual, m, nextOnChain(chain, m)); why != DropPinnedOut && chainPinsOut(chain, m, name) {
+				why = DropPinnedOut
+			}
 		}
 		if why != "" {
 			if out.keptOut == nil {
@@ -304,17 +298,14 @@ func nextOnChain(chain []Repository, m Repository) qname.Repo {
 	return m.Name
 }
 
-// chainPinsOut reports whether the pin rule a nested virtual repository on the chain has for the folded name leaves the member out:
-// it lists neither the next repository on the chain nor the member.
+// chainPinsOut reports whether the pin rule a nested virtual repository on the chain has for the folded name, in the member's names, leaves
+// the member out: it lists neither the next repository on the chain nor the member.
 func chainPinsOut(chain []Repository, m Repository, name string) bool {
 	if name == "" {
 		return false
 	}
 	for i, c := range chain {
-		if c.virt == nil {
-			continue
-		}
-		pin, ok := c.virt.pins.best(name)
+		pin, ok := pinFor(c, m, name)
 		if !ok {
 			continue
 		}
@@ -428,8 +419,8 @@ func admitsFor(v, m Repository, info catalog.Entry, req RouteRequest) bool {
 // RemoteRefused reports whether a remote repository must answer 404 for a name
 // without asking its upstream or serving a cached copy: a global claim covers the
 // name and proxy.claims.remote_refusal is on, unless the request comes through a
-// virtual repository (via) whose pin rule for the name lists the remote
-// repository (R-REPO-023 "Remote refusal").
+// virtual repository (via) whose pin rule for the name, in the remote's names, lists the
+// remote repository (R-REPO-023 "Remote refusal").
 func (rt *Routing) RemoteRefused(ctx context.Context, remote Repository, name string, via *Repository) (bool, error) {
 	if remote.Class != Remote || name == "" {
 		return false, nil
@@ -470,7 +461,7 @@ func remoteRefused(cat *catalog.Registry, idx *claimIndex, remote Repository, na
 	}
 	name = n
 	// A name with two spellings in the remote (an official image of Docker Hub, formats/oci.md Q-OCI-279) is one package: a claim on
-	// either refuses it, and a pin rule names it in the spelling the client used at the virtual repository.
+	// either refuses it, and a pin rule on either decides whether the remote is asked all the same.
 	canonical, other := remote.Spellings(name)
 	if !globallyClaimed(idx, remote.Format, canonical) && (other == "" || !globallyClaimed(idx, remote.Format, other)) {
 		return false
@@ -479,10 +470,7 @@ func remoteRefused(cat *catalog.Registry, idx *claimIndex, remote Repository, na
 		// A pin rule that lists the remote repository itself, of the requested virtual repository or of a nested one on the remote's
 		// chain (R-REPO-018), lifts the refusal; one that lists a nested virtual repository does not name the remote.
 		for _, w := range slices.Concat([]Repository{*via}, via.virt.chainOf(remote.Name)) {
-			if w.virt == nil {
-				continue
-			}
-			if pin, ok := w.virt.pins.best(name); ok && pin.names(MemberRef(w.Name.Project, remote.Name)) {
+			if pin, ok := pinFor(w, remote, name); ok && pin.names(MemberRef(w.Name.Project, remote.Name)) {
 				return false
 			}
 		}
@@ -867,18 +855,25 @@ func (rt *Routing) ExposureSet(ctx context.Context, local Repository, name strin
 	if err != nil {
 		return nil, ShadowBasis{}, err
 	}
-	idx := all.without(deletingIn(snap))
+	out, claims := exposuresOf(rt.cat, all.without(deletingIn(snap)), rt.refusal(), snap, basis, local, name)
+	basis.claims = claims
+	return out, basis, nil
+}
+
+// exposuresOf is the exposure set on a snapshot and an index, and the claims the basis records.
+func exposuresOf(cat *catalog.Registry, idx *claimIndex, refusal bool, snap *snapshot, basis ShadowBasis, local Repository, name string) ([]Exposure, []basisClaim) {
 	var out []Exposure
+	var claims []basisClaim
 	for _, v := range snap.containing[local.rid] {
 		// A virtual repository of another format lists the repository as a member of any format (Q-REPO-543): it merges no
 		// document and routes by no name of the repository's format, so a remote member of it shadows nothing there.
 		if v.Disabled || v.Lifecycle != Active || v.Format != local.Format {
 			continue
 		}
-		route := routeOf(rt.cat, idx, rt.refusal(), snap.nameOf, v, RouteRequest{Name: name})
+		route := routeOf(cat, idx, refusal, snap.nameOf, v, RouteRequest{Name: name})
 		if _, remote := basis.versions[v.rid]; remote {
 			for _, h := range route.claims {
-				basis.claims = append(basis.claims, basisClaim{repo: h.repoID, pattern: h.pattern.String(), scope: h.scope})
+				claims = append(claims, basisClaim{repo: h.repoID, pattern: h.pattern.String(), scope: h.scope})
 			}
 		}
 		if !route.Admitted || !slices.ContainsFunc(route.Members, func(m Repository) bool { return m.rid == local.rid }) {
@@ -890,7 +885,7 @@ func (rt *Routing) ExposureSet(ctx context.Context, local Repository, name strin
 			}
 		}
 	}
-	return out, basis, nil
+	return out, claims
 }
 
 // AutoClaimResult is the outcome of [Routing.AutoClaim].

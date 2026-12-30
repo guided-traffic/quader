@@ -311,6 +311,15 @@ export class VirtualMembers {
     return x ? readPath(this.explainedPath(), x.descriptor.path) : null;
   });
 
+  /**
+   * Both names of the official image explained. A member has a rule of its own only where a name has two spellings, in a remote of Docker
+   * Hub (formats/oci.md Q-OCI-37920), and there they differ by `library/`.
+   */
+  protected readonly imageNames = computed(() => {
+    const short = (this.explanation()?.descriptor.package ?? '').replace(/^library\//, '');
+    return { short, long: `library/${short}` };
+  });
+
   protected classOf(key: string): MemberClass {
     if (key.startsWith('upstream/')) return 'remote';
     const c = this.classes().get(key) ?? this.allClasses().get(key);

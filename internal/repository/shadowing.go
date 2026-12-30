@@ -578,12 +578,10 @@ func joined(now, was Route, listed []Repository) []Repository {
 // claimsLost are the repositories other than l whose claim decided a name before and no longer does, besides those already
 // listed: the claim was removed or narrowed, or another claim outranks it now.
 func claimsLost(now, was Route, l qname.Repo, listed []qname.Repo) []qname.Repo {
-	if was.Decision.Kind != DecidedByClaim {
-		return nil
-	}
 	var out []qname.Repo
-	for _, c := range was.Decision.ClaimedBy {
-		if c != l && !slices.Contains(now.Decision.ClaimedBy, c) && !slices.Contains(listed, c) {
+	still := now.claimants()
+	for _, c := range was.claimants() {
+		if c != l && !slices.Contains(still, c) && !slices.Contains(listed, c) {
 			out = append(out, c)
 		}
 	}
@@ -613,11 +611,10 @@ func (s *Service) displaced(idx *claimIndex, snap *snapshot, v, l Repository, n 
 		}
 	}
 	var claimants []qname.Repo
-	if alone.Decision.Kind == DecidedByClaim {
-		for _, c := range alone.Decision.ClaimedBy {
-			if c != l.Name && !slices.Contains(now.Decision.ClaimedBy, c) {
-				claimants = append(claimants, c)
-			}
+	still := now.claimants()
+	for _, c := range alone.claimants() {
+		if c != l.Name && !slices.Contains(still, c) {
+			claimants = append(claimants, c)
 		}
 	}
 	return remotes, claimants

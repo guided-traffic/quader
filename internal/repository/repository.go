@@ -233,8 +233,8 @@ func (r Repository) AdmitsFor(member Repository, name string) bool {
 
 // Spellings returns the canonical spelling of a package name in the repository and its other spelling, "" when it has one: on an
 // OCI remote of Docker Hub without a namespace prefix `nginx` and `library/nginx` are one image, `library/nginx` (formats/oci.md
-// Q-OCI-279). Every other repository returns the name and "", a virtual one with such a remote as its member too: each member keeps its
-// own names (Q-OCI-29060).
+// Q-OCI-279). Every other repository returns the name and "", a virtual one with such a remote as its member too: its patterns, pin rules
+// and claims are read in each member's own names (Q-OCI-29060, Q-OCI-37920).
 func (r Repository) Spellings(name string) (canonical, other string) {
 	if r.spell == nil || name == "" {
 		return name, ""

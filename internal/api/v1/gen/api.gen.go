@@ -28814,13 +28814,7 @@ type RepositoryReindex struct {
 // RepositoryResolution defines model for RepositoryResolution.
 type RepositoryResolution struct {
 	// DecidedBy The claim or the pin rule that narrowed the members; absent when neither did.
-	DecidedBy *struct {
-		Claim *string `json:"claim,omitempty"`
-
-		// ClaimedBy The repositories with the most specific claim that the caller can read.
-		ClaimedBy *[]string `json:"claimedBy,omitempty"`
-		Pin       *string   `json:"pin,omitempty"`
-	} `json:"decidedBy,omitempty"`
+	DecidedBy *ResolutionRule `json:"decidedBy,omitempty"`
 
 	// Descriptor What the explanation read for the path asked (R-REPO-019).
 	Descriptor struct {
@@ -28840,8 +28834,12 @@ type RepositoryResolution struct {
 	// Members The members in the order of the member list, without those the caller cannot read; a member of the project
 	// `upstream` is listed to every caller (R-REPO-019).
 	Members []struct {
-		Class    RepositoryResolutionMembersClass    `json:"class"`
-		Decision RepositoryResolutionMembersDecision `json:"decision"`
+		Class RepositoryResolutionMembersClass `json:"class"`
+
+		// DecidedBy The claim or the pin rule that decides this member, where it is another one than the answer's `decidedBy`:
+		// the name has two spellings in the member, and a rule on either decides both (Q-OCI-37920).
+		DecidedBy *ResolutionRule                     `json:"decidedBy,omitempty"`
+		Decision  RepositoryResolutionMembersDecision `json:"decision"`
 
 		// Key The member as the member list writes it, the bare key or `upstream/<key>` (R-REPO-071).
 		Key string `json:"key"`
@@ -29093,6 +29091,18 @@ type RepositoryWarning struct {
 
 // RepositoryWarningCode defines model for RepositoryWarning.Code.
 type RepositoryWarningCode string
+
+// ResolutionRule The claim or the pin rule that decides a name through a virtual repository (R-REPO-019).
+type ResolutionRule struct {
+	// Claim The pattern of the claim.
+	Claim *string `json:"claim,omitempty"`
+
+	// ClaimedBy The repositories with the most specific claim that the caller can read.
+	ClaimedBy *[]string `json:"claimedBy,omitempty"`
+
+	// Pin The pattern of the pin rule.
+	Pin *string `json:"pin,omitempty"`
+}
 
 // RestoreMessage The outcome of one unit of a restore that was skipped (R-STOR-023).
 type RestoreMessage struct {

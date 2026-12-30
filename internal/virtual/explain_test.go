@@ -213,6 +213,29 @@ func TestR_REPO_019_Explanation(t *testing.T) {
 			t.Fatalf("decidedBy = %+v", ex.DecidedBy)
 		}
 	})
+
+	t.Run("R-REPO-019 a member decided by another rule names it in its line, with only the claimants the caller can read", func(t *testing.T) {
+		w := newWorld(t, three)
+		rule := repository.RouteDecision{Kind: repository.DecidedByClaim, Pattern: "nginx", ClaimedBy: []qname.Repo{qr("npm-local"), qr("npm-remote2")}}
+		w.router.MemberDecisions = map[string]repository.RouteDecision{"npm-local": rule, "npm-remote": rule}
+		for sub, want := range map[*authz.Subject]map[string][]string{
+			&bob:   {"npm-local": {"npm-local"}},
+			&alice: {"npm-local": {"npm-local", "npm-remote2"}, "npm-remote": {"npm-local", "npm-remote2"}, "npm-remote2": nil},
+		} {
+			ex, got := explained(t, w, *sub, metadataOf("library/nginx"))
+			if ex.DecidedBy != nil || len(got) != len(want) {
+				t.Fatalf("explanation = %+v", ex)
+			}
+			for _, m := range ex.Members {
+				switch by := want[m.Key]; {
+				case by == nil && m.DecidedBy != nil:
+					t.Errorf("%s: decidedBy = %+v", m.Key, m.DecidedBy)
+				case by != nil && (m.DecidedBy == nil || m.DecidedBy.Claim != "nginx" || !slices.Equal(m.DecidedBy.ClaimedBy, qrs(by))):
+					t.Errorf("%s: decidedBy = %+v, want nginx claimed by %v", m.Key, m.DecidedBy, by)
+				}
+			}
+		}
+	})
 }
 
 func mapsEqual(a, b map[string]string) bool {

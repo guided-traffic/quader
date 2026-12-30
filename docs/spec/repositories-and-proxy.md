@@ -1440,7 +1440,8 @@ For a request to virtual repository V with descriptor d (R-REPO-003) by caller c
    member of the project `upstream` that is not
    switched on is disabled and dropped here: a placeholder (R-REPO-072).
 3. Apply pin rules and namespace claims (R-REPO-023). They depend on the package name and on stored
-   configuration only, never on c's permissions. A name the format's name rule cannot fold is no name of the
+   configuration only, never on c's permissions. Each member is decided in its own names: a name with two spellings there is covered by a
+   claim or a pin rule on either ([formats/oci.md](formats/oci.md) Q-OCI-37920). A name the format's name rule cannot fold is no name of the
    format: V admits nothing under it, no remote member is consulted or served from its cache, and a remote
    repository addressed directly refuses it (Q-REPO-123).
 4. Drop members on which c does not hold `read` for d. Unreadable members are skipped silently; they
@@ -1528,7 +1529,8 @@ For a request to virtual repository V with descriptor d (R-REPO-003) by caller c
   (Q-REPO-114). `refused-claimed` is a remote member that refuses the name because of a global
   claim (R-REPO-023). `decidedBy` names the pattern of the claim (`claim`) or of the pin rule
   (`pin`) that narrowed the members; its `claimedBy` lists only the claimants the caller can read,
-  unless the caller holds `repositories:read-config`. When the virtual repository is disabled or
+  unless the caller holds `repositories:read-config`. A member that another claim or pin rule decides, because the name has two spellings
+  there ([formats/oci.md](formats/oci.md) Q-OCI-37920), carries a `decidedBy` of its own, cut the same way. When the virtual repository is disabled or
   its patterns do not admit the path, every member shows `disabled` or `not_admitted`. A member that patterns refuse shows
   `not_admitted`, also where a pin rule or a claim would leave it out as well: the steps are shown in their order.
   A member of the project `upstream` is listed as `upstream/<key>`, and a placeholder's entry carries `upstreamState` (`switched-off`, `not-switched-on` or `retired`,
@@ -1719,7 +1721,8 @@ Dependency confusion ([Birsan 2021](https://medium.com/@alex.birsan/dependency-c
 lets a public package with an internal package's name, usually with a higher version, win
 resolution. Tier order alone protects only names that currently exist internally; a name that is
 not published yet, was deleted or is misspelt falls through to the remote members. Quader closes
-this on the server with two mechanisms, both using name patterns (see Terms; most specific wins).
+this on the server with two mechanisms, both using name patterns (see Terms; most specific wins). A name with two spellings in a member
+is covered there by a claim or a pin rule on either ([formats/oci.md](formats/oci.md) Q-OCI-37920).
 Claim and pin-rule patterns are matched by the R-AUTHZ-005 matcher like every name pattern, but
 are limited to an exact name or a literal (possibly empty) followed by one trailing `*` or `**`,
 the forms for which most specific wins is a total order; any other pattern answers 422
@@ -1823,7 +1826,7 @@ patterns.
 - **Remote refusal.** With `proxy.claims.remote_refusal: true`, every remote repository of the format,
   also when addressed directly, answers 404 for a name covered by a `global` claim and does not
   serve cached copies of it, unless the request comes through a virtual repository whose pin rule
-  names that remote repository for n. The name of a file that belongs to no package is its routing name (R-REPO-003; NuGet's symbol
+  names that remote repository for n, in either spelling n has there. The name of a file that belongs to no package is its routing name (R-REPO-003; NuGet's symbol
   files, a Debian pool file of an unusual name;
   [formats/nuget.md](formats/nuget.md#q-nuget-266--a-remotes-symbol-file-is-decided-before-it-is-asked-for-and-a-global-claim-covers-its-routing-name) Q-NUGET-266).
   A name the format's name rule cannot fold is refused by every

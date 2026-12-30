@@ -1,11 +1,14 @@
 package repository
 
 import (
+	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -13,7 +16,7 @@ import (
 func spelledCatalog() *catalog.Registry {
 	reg := catalog.NewRegistry()
 	reg.Register(catalog.Entry{
-		Facts: catalog.Facts{ID: "img", Classes: []catalog.Class{catalog.Local, catalog.Remote, catalog.Virtual}, Layout: "img", PatternSubject: catalog.SubjectName, PackageNames: true},
+		Facts: catalog.Facts{ID: "img", Classes: []catalog.Class{catalog.Local, catalog.Remote, catalog.Virtual}, Layout: "img", PatternSubject: catalog.SubjectName, PackageNames: true, PinsAndClaims: true},
 		Names: lower{},
 		Spellings: func(up, name string) (string, string) {
 			rest, full := strings.CutPrefix(name, "library/")
@@ -147,34 +150,216 @@ func TestR_CUR_002_AnExcludePatternKeepsAnImageInBothItsNamesFromDockerHub(t *te
 	}
 }
 
-// TestR_OCI_027_APinRuleAndAClaimDecideAnImageUnderTheNameAsTyped: a pin rule of a virtual repository and a claim in effect in it are
-// looked up for the image name the client typed, for every member: they join the two spellings of an official image for none, the Docker Hub
-// member included. The fixture's in-memory snapshot; microseconds, no data.
-func TestR_OCI_027_APinRuleAndAClaimDecideAnImageUnderTheNameAsTyped(t *testing.T) {
+// hubFixture is a local repository own, a remote of another registry ghcr, a Docker Hub remote hub, whose names have two spellings, and one
+// below a namespace of Docker Hub, scoped, whose names have one.
+func hubFixture(t *testing.T) *routeFixture {
 	f := newRouteFixture(t)
 	f.cat = spelledCatalog()
 	info, _ := f.cat.Lookup("img")
+	at := func(url string) func(*Repository, *admLists) {
+		return func(r *Repository, _ *admLists) { r.spell, _ = SpellingsOn(info, url) }
+	}
 	f.repo("own", Local, "img")
-	f.repo("hub", Remote, "img", func(r *Repository, _ *admLists) { r.spell, _ = SpellingsOn(info, "https://hub.test") })
+	f.repo("other", Local, "img")
+	f.repo("ghcr", Remote, "img", at("https://ghcr.test"))
+	f.repo("scoped", Remote, "img", at("https://hub.test/acme"))
+	f.repo("hub", Remote, "img", at("https://hub.test"))
 	if canonical, other := f.repos["hub"].Spellings("busybox"); canonical != "library/busybox" || other != "busybox" {
 		t.Fatalf("the remote spells busybox as %q and %q", canonical, other)
 	}
-	members := []string{"own", "hub"}
+	return f
+}
+
+// TestR_OCI_027_APinRuleAndAClaimOnEitherNameDecideTheDockerHubMember: a pin rule of a virtual repository and a claim in effect in it on
+// either name of an official image decide the Docker Hub member under both; every other member is decided by the name as typed. The
+// fixture's in-memory snapshot; microseconds, no data.
+func TestR_OCI_027_APinRuleAndAClaimOnEitherNameDecideTheDockerHubMember(t *testing.T) {
+	f := hubFixture(t)
+	members := []string{"own", "ghcr", "scoped", "hub"}
 	pinned := f.virtual("pinned", "img", members, []PinRule{{Packages: []string{"library/busybox"}, Members: []string{"own"}}})
 	claimed := f.virtual("claimed", "img", members, nil)
-	check := func(v Repository, typed, kind, dropped string) {
+	check := func(v Repository, typed, kind, dropped string, asked ...string) {
 		t.Helper()
-		want := members
-		if dropped != "" {
-			want = members[:1]
-		}
-		if r := f.route(v, typed); !slices.Equal(memberKeys(r), want) || r.Decision.Kind != kind || r.Dropped[rn("hub")] != dropped {
-			t.Errorf("%s through %s asks %v, decided by %q, the remote dropped as %q; want %v, %q, %q", typed, v.Name, memberKeys(r), r.Decision.Kind, r.Dropped[rn("hub")], want, kind, dropped)
+		if r := f.route(v, typed); !slices.Equal(memberKeys(r), asked) || r.Decision.Kind != kind || r.Dropped[rn("hub")] != dropped {
+			t.Errorf("%s through %s asks %v, decided by %q, the remote dropped as %q; want %v, %q, %q", typed, v.Name, memberKeys(r), r.Decision.Kind, r.Dropped[rn("hub")], asked, kind, dropped)
 		}
 	}
-	check(pinned, "library/busybox", DecidedByPin, DropPinnedOut)
-	check(pinned, "busybox", "", "")
+	check(pinned, "library/busybox", DecidedByPin, DropPinnedOut, "own")
+	check(pinned, "busybox", "", DropPinnedOut, "own", "ghcr", "scoped")
 	f.claim("own", "busybox", ScopeMembers)
-	check(claimed, "busybox", DecidedByClaim, DropClaimedElsewhere)
-	check(claimed, "library/busybox", "", "")
+	check(claimed, "busybox", DecidedByClaim, DropClaimedElsewhere, "own")
+	check(claimed, "library/busybox", "", DropClaimedElsewhere, "own", "ghcr", "scoped")
+	check(claimed, "library/nginx", "", "", members...)
+}
+
+// TestR_OCI_027_TheMostSpecificRuleOfEitherNameDecidesTheDockerHubMember: a pin rule on either name comes before a claim on either, the
+// most specific match is compared on the canonical name, and the name as typed decides a tie (Q-OCI-37920). The fixture's in-memory
+// snapshot; microseconds, no data.
+func TestR_OCI_027_TheMostSpecificRuleOfEitherNameDecidesTheDockerHubMember(t *testing.T) {
+	pin := func(pattern string, members ...string) PinRule {
+		return PinRule{Packages: []string{pattern}, Members: members}
+	}
+	for _, c := range []struct {
+		name string
+		pins []PinRule
+		// own and other are the names a claim of each repository covers, "" for none.
+		own, other string
+		typed      string
+		asked      string
+		// hub is the rule that decides the Docker Hub member where it is another one than the name's, as kind, pattern and claimants.
+		hub string
+	}{
+		{"a pin rule on one name comes before a claim on the other", []PinRule{pin("library/nginx", "hub")}, "nginx", "", "nginx", "own hub", "pin library/nginx []"},
+		{"a pin rule that leaves the member out, as well", []PinRule{pin("nginx", "own")}, "library/nginx", "", "library/nginx", "own", "pin nginx []"},
+		{"an exact name comes before a wildcard of the other", []PinRule{pin("ngin*", "own"), pin("library/nginx", "hub")}, "", "", "nginx", "own hub", "pin library/nginx []"},
+		{"a claim, exact, before a wildcard of the other", nil, "library/ngin*", "nginx", "library/nginx", "own", "claim nginx [it/other]"},
+		{"a longer literal comes first, whatever the longer name has more", []PinRule{pin("library/*", "own"), pin("ngi*", "hub")}, "", "", "library/nginx", "own hub", "pin ngi* []"},
+		{"two wildcards of one length tie, the short name typed", []PinRule{pin("*", "own"), pin("library/*", "hub")}, "", "", "nginx", "own", ""},
+		{"two wildcards of one length tie, the long name typed", []PinRule{pin("*", "own"), pin("library/*", "hub")}, "", "", "library/nginx", "hub", ""},
+		{"two exact names tie, the short name typed", []PinRule{pin("nginx", "own"), pin("library/nginx", "hub")}, "", "", "nginx", "own", ""},
+		{"two exact names tie, the long name typed", []PinRule{pin("nginx", "own"), pin("library/nginx", "hub")}, "", "", "library/nginx", "hub", ""},
+		{"two exact claims tie by the name typed", nil, "nginx", "library/nginx", "nginx", "own", ""},
+		{"another registry and a namespace of Docker Hub keep the name as written", nil, "nginx", "", "library/nginx", "own other ghcr scoped", "claim nginx [it/own]"},
+		{"a name of two segments has one spelling", nil, "library/acme/tool", "", "acme/tool", "own other ghcr scoped hub", ""},
+	} {
+		t.Run("R-OCI-027 "+c.name, func(t *testing.T) {
+			f := hubFixture(t)
+			v := f.virtual("v", "img", []string{"own", "other", "ghcr", "scoped", "hub"}, c.pins)
+			if c.own != "" {
+				f.claim("own", c.own, ScopeMembers)
+			}
+			if c.other != "" {
+				f.claim("other", c.other, ScopeMembers)
+			}
+			r := f.route(v, c.typed)
+			got := ""
+			if d, ok := r.MemberDecisions[rn("hub")]; ok {
+				got = fmt.Sprintf("%s %s %v", d.Kind, d.Pattern, d.ClaimedBy)
+			}
+			if asked := strings.Join(memberKeys(r), " "); asked != c.asked || got != c.hub {
+				t.Errorf("%s asks %q, the Docker Hub member decided by %q; want %q, %q", c.typed, asked, got, c.asked, c.hub)
+			}
+			if d, ok := r.MemberDecisions[rn("ghcr")]; ok {
+				t.Errorf("a member with one spelling has a rule of its own: %+v", d)
+			}
+		})
+	}
+}
+
+// TestR_REPO_018_ANestedPinRuleOnEitherNameDecidesTheDockerHubMember: a pin rule of a nested virtual repository is read in the member's
+// names too, and a pin rule on either name that lists the remote lifts its refusal of a globally claimed image (R-REPO-023). The
+// fixture's in-memory snapshot; microseconds, no data.
+func TestR_REPO_018_ANestedPinRuleOnEitherNameDecidesTheDockerHubMember(t *testing.T) {
+	f := hubFixture(t)
+	f.virtual("inner", "img", []string{"own", "hub"}, []PinRule{{Packages: []string{"nginx"}, Members: []string{"own"}}, {Packages: []string{"library/redis"}, Members: []string{"hub"}}})
+	outer := f.virtual("outer", "img", []string{"inner", "ghcr"}, nil)
+	for typed, want := range map[string][]string{
+		"nginx": {"own", "ghcr"}, "library/nginx": {"own", "ghcr"},
+		"library/redis": {"hub", "ghcr"}, "redis": {"own", "hub", "ghcr"},
+	} {
+		if r := f.route(outer, typed); !slices.Equal(memberKeys(r), want) {
+			t.Errorf("%s asks %v, want %v", typed, memberKeys(r), want)
+		}
+	}
+	for _, claimed := range []string{"nginx", "library/redis"} {
+		f.claim("other", claimed, ScopeGlobal)
+	}
+	idx := buildClaimIndex(f.rows, slog.New(slog.DiscardHandler))
+	for typed, want := range map[string]bool{"nginx": true, "library/nginx": true, "redis": false, "library/redis": false} {
+		if got := remoteRefused(f.cat, idx, f.repos["hub"], typed, &outer); got != want {
+			t.Errorf("%s through the virtual repository is refused at the remote: %v, want %v", typed, got, want)
+		}
+		if !remoteRefused(f.cat, idx, f.repos["hub"], typed, nil) {
+			t.Errorf("%s addressed at the remote itself is not refused", typed)
+		}
+	}
+}
+
+// TestR_CUR_002_AClaimOnEitherNameKeepsBothWordsFromDockerHub: what a search sends to the Docker Hub member follows the route, for a claim
+// on either name of an official image, and a word that a claimed name of either spelling starts with stays here as well. The fixture's
+// in-memory snapshot; microseconds, no data.
+func TestR_CUR_002_AClaimOnEitherNameKeepsBothWordsFromDockerHub(t *testing.T) {
+	for _, claimed := range []string{"nginx", "library/nginx", "nginx-*", "library/nginx-*"} {
+		f := hubFixture(t)
+		v := f.virtual("v", "img", []string{"own", "ghcr", "hub"}, nil)
+		f.claim("own", claimed, ScopeMembers)
+		for word, away := range map[string]bool{"nginx": true, "library/nginx": true, "redis": false} {
+			if got := f.keeps(&v, f.repos["hub"], word, true); got != away {
+				t.Errorf("claim %s: the word %s is kept from the Docker Hub member: %v, want %v", claimed, word, got, away)
+			}
+		}
+	}
+}
+
+// TestR_CUR_002_AnExcludePatternOfADockerHubRemoteKeepsBothWords: an exclude pattern of the remote itself on either name of an official
+// image, or on what one starts with, keeps both words from its upstream, addressed directly and through a virtual repository. The fixture's
+// in-memory snapshot; microseconds, no data.
+func TestR_CUR_002_AnExcludePatternOfADockerHubRemoteKeepsBothWords(t *testing.T) {
+	f := hubFixture(t)
+	for i, pattern := range []string{"nginx", "library/nginx", "nginx-*", "library/nginx-*"} {
+		key := fmt.Sprintf("hub-%d", i)
+		f.repo(key, Remote, "img", func(r *Repository, a *admLists) { r.spell = f.repos["hub"].spell; a.exclude = []string{pattern} })
+		v := f.virtual("over-"+key, "img", []string{"own", key}, nil)
+		for word, away := range map[string]bool{"nginx": true, "library/nginx": true, "redis": false} {
+			if direct, through := f.keeps(nil, f.repos[key], word, true), f.keeps(&v, f.repos[key], word, true); direct != away || through != away {
+				t.Errorf("without %s, the word %s is kept: %v addressed directly, %v through a virtual repository; want %v", pattern, word, direct, through, away)
+			}
+		}
+	}
+}
+
+// hubSnapshot is a virtual repository over a local repository and a remote of Docker Hub.
+func hubSnapshot(t *testing.T, cat *catalog.Registry) *snapshot {
+	t.Helper()
+	sr := snapshotRows{projects: map[string]string{"": "it"}, rels: map[int64]*virtualRel{
+		rowInner: {members: []relRef{{rowLocal, "own"}, {rowRemote, "hub"}}},
+	}}
+	add := func(id int64, key string, class Class, config string) {
+		sr.rows = append(sr.rows, q.Repository{ID: id, Key: key, Format: "img", Class: string(class), Config: []byte(config), Lifecycle: string(Active), ConfigVersion: 7})
+	}
+	add(rowLocal, "own", Local, "{}")
+	add(rowRemote, "hub", Remote, `{"remote":{"url":"https://hub.test"}}`)
+	add(rowInner, "v", Virtual, "{}")
+	snap, _ := buildSnapshot(sr, cat, slog.New(slog.DiscardHandler))
+	if hub, ok := snap.byID(rowRemote); !ok || hub.spell == nil {
+		t.Fatal("the snapshot's remote has one spelling")
+	}
+	return snap
+}
+
+// TestR_REPO_048_AClaimOnEitherNameCountsForTheShadowingChecks: where nginx is claimed, a first publish of library/nginx shadows nothing at
+// the Docker Hub member and its basis records the claim, so that one removed in between is noticed; and a change that removes the claim
+// asks about a held library/nginx, as about a held nginx. An in-memory snapshot; microseconds, no data.
+func TestR_REPO_048_AClaimOnEitherNameCountsForTheShadowingChecks(t *testing.T) {
+	cat := spelledCatalog()
+	snap := hubSnapshot(t, cat)
+	local, _ := snap.byID(rowLocal)
+	index := func(patterns ...string) *claimIndex {
+		var rows []q.ListNamespaceClaimsRow
+		for _, p := range patterns {
+			rows = append(rows, q.ListNamespaceClaimsRow{RepoID: rowLocal, Format: "img", Pattern: p, Source: SourceAuto, Scope: ScopeMembers})
+		}
+		return buildClaimIndex(rows, slog.New(slog.DiscardHandler))
+	}
+	for name, other := range map[string]string{"nginx": "library/nginx", "library/nginx": "nginx"} {
+		basis := shadowBasisOf(snap, rowLocal)
+		if set, claims := exposuresOf(cat, index(), true, snap, basis, local, name); len(set) != 1 || len(claims) != 0 {
+			t.Errorf("unclaimed, %s is exposed as %v on the claims %v", name, set, claims)
+		}
+		set, claims := exposuresOf(cat, index(other), true, snap, basis, local, name)
+		if want := []basisClaim{{repo: rowLocal, pattern: other, scope: ScopeMembers}}; len(set) != 0 || !slices.Equal(claims, want) {
+			t.Errorf("with a claim on %s, %s is exposed as %v on the claims %v; want none, %v", other, name, set, claims, want)
+		}
+
+		s := &Service{cat: cat}
+		held := q.New(heldNames{names: []string{name, "redis"}})
+		cands, err := s.shadowCandidates(t.Context(), held, &shadowBase{before: snap, claims: index(other)}, snap, index(),
+			shadowScope{changed: []int64{rowLocal}, cause: causeClaims, names: s.coveredNames(snap, "img", []string{other})})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(cands) != 1 || cands[0].Name != name || len(cands[0].Remotes) != 1 || cands[0].Remotes[0].Name != rn("hub") {
+			t.Errorf("without the claim on %s the change asks %+v, want %s at the Docker Hub member", other, cands, name)
+		}
+	}
 }

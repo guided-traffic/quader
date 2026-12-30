@@ -19,13 +19,13 @@ the member decides the grants. The requirements are R-OCI-027 and R-OCI-028 in [
 |---|---|---|---|---|
 | 1 | `read` on the virtual repository itself (the gate), before any member is consulted | the virtual repository | the dispatcher's route-level decision | 404 as for a missing repository; 401 for an anonymous caller who cannot read every member |
 | 2 | The image name and the path under the endpoint's exposure rules, then the repository's own include and exclude patterns: refused is what no member that takes part could admit. `read` is not asked again with them: on a virtual repository it is the gate of step 1, decided without image name or path (`evaluate` of [decide.go](../../internal/authz/decide.go) asks the gate and skips the read of the addressed virtual repository), so a grant's package or path patterns on the virtual repository narrow nothing; the members' own grants decide the content (step 3, Q-AUTHZ-452) | the virtual repository | `Authorize` at the top of each handler of `virtual_read.go` (`Host.Authorize`: the decision, then `Repo.Admits`) | 404 `MANIFEST_UNKNOWN`/`NAME_UNKNOWN` |
-| 3 | The members that take part: the routing (the patterns of the virtual repository, of a nested one on the way and of the member, each read in the member's names; the claims and pin rules, read for the image name as the client typed it, H-5203), then the exposure rules, `read` and the right to fill per member | each member, decided as a read through the virtual repository | `Resolver.Plan` → `members` | a member the caller may not read takes no part, silently (R-AUTHZ-009 rule 2) |
+| 3 | The members that take part: the routing (the patterns of the virtual repository, of a nested one on the way and of the member, the claims and pin rules, each read in the member's names), then the exposure rules, `read` and the right to fill per member | each member, decided as a read through the virtual repository | `Resolver.Plan` → `members` | a member the caller may not read takes no part, silently (R-AUTHZ-009 rule 2) |
 | 4 | The path of the item in each member: a local member's tag or digest, a remote member's cache or upstream, the other spelling of a Docker Hub name | each member, on a request made for the member (`Request.Member`) | the handler of a direct request | a member that refuses the caller is a miss |
 | 5 | Every tag and every referrer of a list, once in its member and once on the virtual repository | member, then virtual repository | `PathsAllowed` (the listing form, no audit event per entry) | the entry is not listed and never named in a `Link` |
 | 6 | A remote member the caller may not fill contributes only the tags whose manifest it stored (R-OCI-027, Q-EP-97) | the member | `remoteMemberTags` (`HeldTags`), `Merge` (`Restricted`) | a tag the caller could not pull is not listed, and the list does not show what the member's upstream publishes beyond the cache |
 
 Dependency confusion is closed in step 3: a claim of an image name for a local member keeps every remote member from serving it through the virtual address, so a
-public image of the same name does not replace an internal one. The claim names the image as the client types it (H-5203).
+public image of the same name does not replace an internal one. For a Docker Hub member a claim on either name of an official image covers both.
 A first push of a name that a remote member serves is a shadowing decision of the writer (R-REPO-048), made on the deployment target with the same check as for any format; a writer who holds `manage` decides it and the push claims the name (`autoClaim`).
 
 `Quader-Resolved-From` names the member that served an item. It is never sent on an endpoint with exposure rules, and a member's failure is worded as the addressed
@@ -104,11 +104,3 @@ for a member that is a remote of Docker Hub. For every other member they are two
 therefore does not cover an image a local member stores as `library/nginx`, and an exclude of `library/nginx` not one stored as `nginx`. Who may publish to a local member
 can store an image under either name. An author who means both names in every member writes both; the check of an exposure rule says when a name is exposed in one kind of
 member only.
-
-### H-5203 · A pin rule and a claim decide an image through a virtual repository under the name as typed
-
-A pin rule of a virtual repository and a claim in effect in it are looked up for the image name as the client typed it, for every member (R-OCI-027). They join `nginx`
-and `library/nginx` for no member, the Docker Hub member included: a claim or a pin rule for `nginx` decides a pull of `nginx`, and a pull of `library/nginx` is routed as
-a name neither covers, which a Docker Hub member answers with the same official image. While `proxy.claims.remote_refusal` is on (the default), the same remote addressed
-by itself refuses both spellings of a name a global claim covers (Q-OCI-279). An author who means both names claims or pins both. Live today for a virtual repository with
-a Docker Hub member and a claim or a pin rule for a one-word name or a name below `library/`.

@@ -25,7 +25,8 @@ const stemSeparators = ".-_"
 //   - the delivery rules of a remote member keep it away (rules.Set.KeepsAway, R-CUR-002),
 //   - through a virtual repository (via), its pin rule for the name does not list the member, or,
 //     without a pin rule, a claim in effect in that repository covers the name and the member is
-//     not one of the claimants (R-REPO-019 step 3), whatever a pattern says of the name,
+//     not one of the claimants (R-REPO-019 step 3), whatever a pattern says of the name and in the
+//     member's names,
 //   - through a virtual repository, an exclude pattern of it or of a nested one on the member's
 //     chain matches the name, in the member's names (R-REPO-005, R-REPO-018),
 //   - on a remote repository addressed directly (via is nil), a global claim covers the name and
@@ -150,7 +151,7 @@ func keepsAway(rt *Routing, idx *claimIndex, via *Repository, member Repository,
 		return false
 	}
 	stems := stemCandidates(name)
-	if info.PatternSubject == SubjectName && member.adm.keepsWord(name) {
+	if info.PatternSubject == SubjectName && member.keepsWord(member, name) {
 		return true
 	}
 	// A remote's delivery rules (remote-curation.md R-CUR-002 "The search guard"): a term a blocking rule matches, or the stem of a
@@ -159,6 +160,10 @@ func keepsAway(rt *Routing, idx *claimIndex, via *Repository, member Repository,
 		if slices.ContainsFunc(stems, set.Blocks) || allowList && set.KeepsAway(name) {
 			return true
 		}
+	}
+	// The claims and pin rules cover a name in both its spellings in the member, so a word is their stem in either.
+	if second, ok := member.spelled(name); ok {
+		stems = append(stems, stemCandidates(second.second)...)
 	}
 	if via != nil && via.virt != nil {
 		return keptFromMember(rt, idx, via, member, name, stems)
@@ -192,11 +197,8 @@ func keptFromMember(rt *Routing, idx *claimIndex, via *Repository, member Reposi
 	// member, in the member's names (R-REPO-018, Q-REPO-588).
 	path := slices.Concat([]Repository{*via}, via.virt.chainOf(member.Name))
 	if info, ok := rt.cat.Lookup(member.Format); ok && info.PatternSubject == SubjectName {
-		canonical, other := member.Spellings(name)
-		for _, w := range path {
-			if w.adm.keepsWord(canonical) || other != "" && w.adm.keepsWord(other) {
-				return true
-			}
+		if slices.ContainsFunc(path, func(w Repository) bool { return w.keepsWord(member, name) }) {
+			return true
 		}
 	}
 	// The pin rules of the virtual repository and of every nested one on the member's chain: a rule that lists neither the next
@@ -247,6 +249,12 @@ func (a *Admission) excludes(s string) bool {
 // keepsWord reports whether an exclude pattern matches the name or has it as its stem.
 func (a *Admission) keepsWord(name string) bool {
 	return a.excludes(name) || a.hasStem(stemCandidates(name))
+}
+
+// keepsWord reports whether an exclude pattern of the repository keeps the word, in either of the names it has in the member.
+func (r Repository) keepsWord(member Repository, name string) bool {
+	canonical, other := member.Spellings(name)
+	return r.adm.keepsWord(canonical) || other != "" && r.adm.keepsWord(other)
 }
 
 // hasStem reports whether an exclude pattern is a prefix pattern whose literal is one of the

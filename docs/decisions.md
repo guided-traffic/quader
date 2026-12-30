@@ -22956,10 +22956,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-200 questions on [spec/formats/oci.md](spec/formats/oci.md).
+201 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 200 questions</summary>
+<summary>Q-OCI: 201 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23163,6 +23163,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-13060](spec/formats/oci.md#q-oci-13060--a-charts-dependency-in-oci-is-the-image-name-its-address-leads-to-on-this-installation) | A chart's dependency in OCI is the image name its address leads to on this installation | Decided by the development agent on 2026-12-27 | (a) The address is read when the tag is written, against the addresses of every endpoint, and the row holds the image name | — |
 | [Q-OCI-21020](spec/formats/oci.md#q-oci-21020--the-files-of-a-tar-layer-are-read-from-the-stored-layer-page-by-page) | The files of a tar layer are read from the stored layer, page by page | Decided by the development agent on 2026-12-28 | (a) Each page is read from the stored layer when it is asked for | — |
 | [Q-OCI-29060](spec/formats/oci.md#q-oci-29060--a-rule-of-a-virtual-repository-is-read-in-the-names-of-the-member-it-decides) | A rule of a virtual repository is read in the names of the member it decides | Decided by the development agent on 2026-12-28 | (a) Per member, in the member's names | [ADR-327](#adr-327--a-package-name-may-have-two-spellings-in-a-remote-and-every-rule-matches-both) |
+| [Q-OCI-37920](spec/formats/oci.md#q-oci-37920--a-claim-or-a-pin-rule-on-either-name-of-an-official-image-decides-both-for-a-docker-hub-member) | A claim or a pin rule on either name of an official image decides both for a Docker Hub member | Decided by the development agent on 2026-12-30 | (b). | — |
 
 </details>
 

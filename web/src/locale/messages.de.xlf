@@ -68317,9 +68317,27 @@
         <target>Entscheidung</target>
       </segment>
     </unit>
+    <unit id="virtual.member-decided-pin">
+      <notes>
+        <note category="location">src/app/features/repositories/virtual-members.html:147,148</note>
+      </notes>
+      <segment>
+        <source>Decided by the pin rule <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ pin }}"/></pc>:</pc> for this member <pc id="3" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="4" equiv="INTERPOLATION_1" disp="{{ imageNames().short }}"/></pc> and <pc id="5" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="6" equiv="INTERPOLATION_2" disp="{{ imageNames().long }}"/></pc> are one image.</source>
+        <target>Entschieden durch die Pin-Regel <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ pin }}"/></pc>:</pc> Für dieses Mitglied sind <pc id="3" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="4" equiv="INTERPOLATION_1" disp="{{ imageNames().short }}"/></pc> und <pc id="5" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="6" equiv="INTERPOLATION_2" disp="{{ imageNames().long }}"/></pc> ein Image.</target>
+      </segment>
+    </unit>
+    <unit id="virtual.member-decided-claim">
+      <notes>
+        <note category="location">src/app/features/repositories/virtual-members.html:149,150</note>
+      </notes>
+      <segment>
+        <source>Decided by the claim <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ claim }}"/></pc>:</pc> for this member <pc id="3" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="4" equiv="INTERPOLATION_1" disp="{{ imageNames().short }}"/></pc> and <pc id="5" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="6" equiv="INTERPOLATION_2" disp="{{ imageNames().long }}"/></pc> are one image.</source>
+        <target>Entschieden durch den Claim <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ claim }}"/></pc>:</pc> Für dieses Mitglied sind <pc id="3" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="4" equiv="INTERPOLATION_1" disp="{{ imageNames().short }}"/></pc> und <pc id="5" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="6" equiv="INTERPOLATION_2" disp="{{ imageNames().long }}"/></pc> ein Image.</target>
+      </segment>
+    </unit>
     <unit id="virtual.unreadable-one">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.html:152,154</note>
+        <note category="location">src/app/features/repositories/virtual-members.html:159,161</note>
       </notes>
       <segment>
         <source>One member is not shown because you may not read it.</source>
@@ -68328,7 +68346,7 @@
     </unit>
     <unit id="virtual.unreadable-many">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.html:154</note>
+        <note category="location">src/app/features/repositories/virtual-members.html:161</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ x.unreadableMembers }}"/> members are not shown because you may not read them.</source>
@@ -68517,7 +68535,7 @@
     </unit>
     <unit id="virtual.announce.target-cleared">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.ts:331</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:340</note>
       </notes>
       <segment>
         <source>The deployment target is now none.</source>
@@ -68526,7 +68544,7 @@
     </unit>
     <unit id="virtual.announce.discarded">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.ts:351</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:360</note>
       </notes>
       <segment>
         <source>Changes discarded.</source>
@@ -68535,7 +68553,7 @@
     </unit>
     <unit id="virtual.explain-not-applicable">
       <notes>
-        <note category="location">src/app/features/repositories/virtual-members.ts:385</note>
+        <note category="location">src/app/features/repositories/virtual-members.ts:394</note>
       </notes>
       <segment>
         <source>This path names no file or document that a member stores: the virtual repository answers it without its members, as it does a service index, a listing or a search. Explain the path of a package&apos;s file or document instead.</source>

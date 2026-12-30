@@ -8748,7 +8748,9 @@ export interface paths {
          *     stores (a service index, a listing, a search, a file the virtual repository hands to another
          *     repository, no route of the format) answers `422 not_applicable`. `decidedBy`
          *     names the claim or the pin rule that narrowed the members; its `claimedBy` lists only the
-         *     repositories the caller can read. A member the caller cannot read is not named: it counts in
+         *     repositories the caller can read. A member that another claim or pin rule decides carries a
+         *     `decidedBy` of its own: in a remote of Docker Hub `nginx` and `library/nginx` are one image, and a
+         *     rule on either decides both (Q-OCI-37920). A member the caller cannot read is not named: it counts in
          *     `unreadableMembers`, unless the caller holds `repositories:read-config`, who gets it as the
          *     decision `no-read` and a count of 0; a member of the project `upstream` is named to every caller,
          *     as `upstream/<key>`, and a placeholder (one that is not switched on) carries `upstreamState`
@@ -24454,6 +24456,15 @@ export interface components {
             /** @description The owner identities; `[]` only for a reservation already stored. */
             owners: string[];
         };
+        /** @description The claim or the pin rule that decides a name through a virtual repository (R-REPO-019). */
+        ResolutionRule: {
+            /** @description The pattern of the claim. */
+            claim?: string;
+            /** @description The pattern of the pin rule. */
+            pin?: string;
+            /** @description The repositories with the most specific claim that the caller can read. */
+            claimedBy?: string[];
+        };
         RepositoryResolution: {
             repository: string;
             /** @description What the explanation read for the path asked (R-REPO-019). */
@@ -24471,12 +24482,7 @@ export interface components {
                 version?: string;
             };
             /** @description The claim or the pin rule that narrowed the members; absent when neither did. */
-            decidedBy?: {
-                claim?: string;
-                pin?: string;
-                /** @description The repositories with the most specific claim that the caller can read. */
-                claimedBy?: string[];
-            };
+            decidedBy?: components["schemas"]["ResolutionRule"];
             /**
              * @description The members in the order of the member list, without those the caller cannot read; a member of the project
              *     `upstream` is listed to every caller (R-REPO-019).
@@ -24494,6 +24500,11 @@ export interface components {
                 upstreamState?: "switched-off" | "not-switched-on" | "retired";
                 /** @enum {string} */
                 decision: "disabled" | "not_admitted" | "pinned-out" | "claimed-elsewhere" | "refused-claimed" | "not-allowed" | "no-read" | "no-cache-fill" | "hit" | "miss" | "negative" | "offline" | "circuit-open";
+                /**
+                 * @description The claim or the pin rule that decides this member, where it is another one than the answer's `decidedBy`:
+                 *     the name has two spellings in the member, and a rule on either decides both (Q-OCI-37920).
+                 */
+                decidedBy?: components["schemas"]["ResolutionRule"];
             }[];
             /** @description The number of members the caller cannot read, which are not named. */
             unreadableMembers: number;

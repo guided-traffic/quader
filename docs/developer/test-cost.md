@@ -8941,7 +8941,7 @@ machine (`darwin/arm64`) with other work running beside it [V].
 | Unit, `internal/formats/oci` | `TestR_OCI_027_AnOfficialImageAndALocalImageOfTheSameNameThroughAVirtualRepository`: five rules, three images, every read of a pull | 0.02 s | manifests and layers of bytes | none measurable |
 | Unit, `internal/formathost` | three tests of `virtual_spellings_test.go`: both models over eight topologies, a mount, a write | 0.01 s | none | none measurable |
 | Unit, `internal/bastionmain`, `internal/formats` | one test each: the package typed, the view of a member's request | under 0.01 s each | none | none measurable |
-| Unit, `internal/repository` | `TestR_REPO_023_AClaimOrAPinRuleKeepsANameWhateverThePatternsSay`, `TestR_REPO_019_AMemberItsPatternsRefuseShowsNotAdmittedAlsoWhereAPinOrAClaimLeavesItOut`, `TestR_OCI_027_APinRuleAndAClaimDecideAnImageUnderTheNameAsTyped` | under 0.01 s each | none | none measurable |
+| Unit, `internal/repository` | `TestR_REPO_023_AClaimOrAPinRuleKeepsANameWhateverThePatternsSay`, `TestR_REPO_019_AMemberItsPatternsRefuseShowsNotAdmittedAlsoWhereAPinOrAClaimLeavesItOut`, `TestR_OCI_027_APinRuleAndAClaimOnEitherNameDecideTheDockerHubMember` (under another name until section 2960) | under 0.01 s each | none | none measurable |
 | Unit, `internal/app`, `internal/packages/view` | `TestR_EP_018_TheFilesViewReadsARuleInTheNamesOfTheRepositoryThatHoldsTheFile`, `TestR_REPO_005_AReferenceThroughAVirtualRepositoryIsPlacedWhereItsPatternsAdmitTheMember` | under 0.01 s each | none | none measurable |
 | Web, Vitest | two cases of the rule editor | under 0.1 s each | none | none measurable |
 | Renders | two states of `admin-endpoint-rule-new`, and its German pass | 8.5 s the whole screen in English, 21 s in German | two answers made in the browser | `ui-layout`: less than those times, in one of its parts |
@@ -10003,3 +10003,17 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `cranvirtual` | one subtest: the index without the excluded package, and its file `404` | 0.2 s | none beyond the set's | `integration` about 0.2 s |
 
 No client and no end-to-end case. A further format with a merged list adds one unit case.
+
+## 550. What a claim or a pin rule on either name of an official image adds (Q-OCI-37920, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository` | the rules in a table of twelve rows, a nested pin rule with the lifted refusal, the words of a search, the remote's own patterns, the shadowing checks; seven more names and one more route in `TestR_REPO_023_TheRefusedNamesAreWhatTheRemoteRefuses`, the statement against the question for 240 pairs of pin rules | under 0.02 s each | none | none measurable |
+| Unit, `internal/virtual` | one subtest of `TestR_REPO_019_Explanation`: the member's rule and its claimants | under 0.01 s | none | none measurable |
+| Web, Vitest | one case of the member editor | under 0.1 s | none | none measurable |
+| Renders | the key `repository-settings-oci-virtual`: one state more, a path explained, and the screen in German as well | 18 s in each language, 3 to 5 s of it the state | an answer made in the browser | a render leg about 5 s in English, 18 s in the German pass |
+
+No integration case, no client and no end-to-end case. With 25 formats nothing grows: an official image of Docker Hub is the only name
+with two spellings.

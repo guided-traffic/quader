@@ -141,7 +141,14 @@
           @for (m of x.members; track m.key) {
             <tr>
               <th scope="row" translate="no">{{ m.key }}</th>
-              <td>{{ decision(m) }}</td>
+              <td>
+                {{ decision(m) }}
+                @if (m.decidedBy?.pin; as pin) {
+                  <span class="own-rule" data-testid="vm-own-rule" i18n="@@virtual.member-decided-pin">Decided by the pin rule <span class="with-stop"><code translate="no">{{ pin }}</code>:</span> for this member <code translate="no">{{ imageNames().short }}</code> and <code translate="no">{{ imageNames().long }}</code> are one image.</span>
+                } @else if (m.decidedBy?.claim; as claim) {
+                  <span class="own-rule" data-testid="vm-own-rule" i18n="@@virtual.member-decided-claim">Decided by the claim <span class="with-stop"><code translate="no">{{ claim }}</code>:</span> for this member <code translate="no">{{ imageNames().short }}</code> and <code translate="no">{{ imageNames().long }}</code> are one image.</span>
+                }
+              </td>
             </tr>
           }
         </tbody>

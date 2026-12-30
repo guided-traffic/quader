@@ -4,7 +4,7 @@ Create, edit or delete a repository, and order a virtual one's members.
 
 ## Where repositories are
 
-**Your work › Repositories** lists the repositories of every project you see, filtered by project, format, class or
+**Your work › Repositories** lists every repository you see, filtered by project, format, class or
 **Disabled only**; the admin area has none. A project's **Repositories** shows its own and offers **New repository**.
 The badge **System** marks the two repositories Quader keeps for its scanners ([Upstream registries](upstream-registries.md#where-the-system-repositories-show)).
 
@@ -65,7 +65,7 @@ Under **Advanced settings**: [npm](../formats/npm.md#settings), [NuGet](../forma
 
 A virtual repository asks its members, repositories of its project and format, in order; the first answer wins. A virtual
 member's members stand in its place, under its rules.
-**Deployment target** names the local member that takes a publish; **None** makes it read-only. **Explain a path** shows each member's answer, a refusal by a remote's rules included, and the document it reads.
+**Deployment target** names the local member that takes a publish; **None** makes it read-only. **Explain a path** shows each member's answer, the rule or claim that keeps the path from it, and the document it reads.
 
 A member may also be a switched-on registry of the project Upstream, written `upstream/<key>`.
 One switched off later stays listed as a placeholder, skipped:
@@ -88,7 +88,7 @@ A public package could replace an internal namesake.
 | Shadowing check | A first publish of a name a remote member serves needs a claim or `manage` (`403 shadows_remote_package`), also of one held only as fetched copies. A change, switch-on, claim removal or delete that shadows lists the names first, audited, also those [not checked](../operate/limitations.md#remote-repositories-and-bastions) |
 | Pin rule of a virtual repository | Names come only from the listed members |
 
-A claim and a pin rule name an image as it is typed: with a Docker Hub member, claim or pin both `nginx` and `library/nginx`.
+A claim or pin rule on `nginx` or `library/nginx` covers both only for Docker Hub members.
 
 A virtual repository with local and remote members, no pin rule or claim, and the first-publish claim off warns
 `dependency_confusion_unprotected`.

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"slices"
+	"strings"
 
 	"github.com/guided-traffic/quader/internal/rowfilter"
 	"github.com/guided-traffic/quader/internal/textfold"
@@ -101,35 +102,68 @@ func refusedNames(rt *Routing, idx *claimIndex, remote Repository, through []Rep
 }
 
 // pinnedTo are the sets that hold for a name the virtual repository's pin rules leave to the remote: one per pattern of a rule that names
-// it, without the names a more specific pattern of a rule that does not name it takes (R-REPO-023 "most specific wins").
+// it, without the names a more specific pattern of a rule that does not name it takes (R-REPO-023 "most specific wins"). In a remote whose
+// names have two spellings the patterns are compared on the canonical name, as pinFor does; two that tie leave the name to the remote, since
+// the name as typed decides and either may be typed. A pattern as written is matched against either spelling of a row, so its set also
+// leaves out what outranks its long form.
 func pinnedTo(v, remote Repository, spelled bool) []rowfilter.Set {
 	if v.virt == nil || v.virt.pins == nil {
 		return nil
 	}
 	ref := MemberRef(v.Name.Project, remote.Name)
-	var to, away []ClaimPattern
+	var to []ClaimPattern
+	var away []rankedPattern
 	for _, es := range v.virt.pins.pats.byLiteral {
 		for _, e := range es {
 			if slices.Contains(v.virt.pins.rules[e.val].Members, ref) {
 				to = append(to, e.pat)
 			} else {
-				away = append(away, e.pat)
+				away = append(away, remote.ranked(e.pat)...)
 			}
 		}
 	}
 	slices.SortFunc(to, comparePatterns)
-	slices.SortFunc(away, comparePatterns)
+	slices.SortFunc(away, compareRanked)
 	var out []rowfilter.Set
 	for _, p := range to {
-		var above []ClaimPattern
-		for _, a := range away {
-			if a.moreSpecific(p) && a.Overlaps(p) {
-				above = append(above, a)
+		forms := remote.ranked(p)
+		for i, form := range forms {
+			var above []ClaimPattern
+			for _, a := range away {
+				if slices.ContainsFunc(forms[i:], func(f rankedPattern) bool { return a.rank > f.rank && a.Overlaps(f.ClaimPattern) }) {
+					above = append(above, a.ClaimPattern)
+				}
 			}
+			out = append(out, rowfilter.Set{NameInclude: claimRegexp([]ClaimPattern{form.ClaimPattern}), NameExclude: claimRegexp(above), Spelled: spelled})
 		}
-		out = append(out, rowfilter.Set{NameInclude: claimRegexp([]ClaimPattern{p}), NameExclude: claimRegexp(above), Spelled: spelled})
 	}
 	return out
+}
+
+// rankedPattern is a pattern with its rank on the canonical name of what it matches.
+type rankedPattern struct {
+	ClaimPattern
+	rank int
+}
+
+// ranked is the pattern as it covers canonical names of the repository: as written first and, where names have two spellings and it can match a
+// short one, with what the canonical name has more. A short name has one segment, so the second form never crosses a `/`.
+func (r Repository) ranked(p ClaimPattern) []rankedPattern {
+	out := []rankedPattern{{p, p.rank()}}
+	probe, ok := r.spelled("a")
+	if !ok || probe.typedExtra == 0 || strings.Contains(p.literal, "/") {
+		return out
+	}
+	long := ClaimPattern{literal: probe.second[:probe.typedExtra] + p.literal, kind: p.kind}
+	rank := long.rank()
+	if long.kind == claimGlobstar {
+		long.kind = claimStar
+	}
+	return append(out, rankedPattern{long, rank})
+}
+
+func compareRanked(a, b rankedPattern) int {
+	return cmp.Or(comparePatterns(a.ClaimPattern, b.ClaimPattern), cmp.Compare(a.rank, b.rank))
 }
 
 // globals are the patterns of the format's global claims, each once, sorted.

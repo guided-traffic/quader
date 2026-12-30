@@ -27,6 +27,8 @@ type Router struct {
 	// NotAdmitted makes the virtual repository's own patterns refuse the request.
 	NotAdmitted bool
 	Decision    repository.RouteDecision
+	// MemberDecisions are the route's, by member key.
+	MemberDecisions map[string]repository.RouteDecision
 	// Covered lists "<local key>/<name>" pairs a claim of the local repository covers.
 	Covered map[string]bool
 	// Exposure is the exposure set by local key.
@@ -50,6 +52,12 @@ func (r *Router) Route(_ context.Context, v repository.Repository, req repositor
 	r.Requests = append(r.Requests, req)
 	out := repository.Route{Admitted: !r.NotAdmitted, Dropped: map[qname.Repo]string{}, Decision: r.Decision}
 	for _, m := range v.Members() {
+		if d, ok := r.MemberDecisions[m.Name.Key]; ok {
+			if out.MemberDecisions == nil {
+				out.MemberDecisions = map[qname.Repo]repository.RouteDecision{}
+			}
+			out.MemberDecisions[m.Name] = d
+		}
 		why, ok := r.Dropped[m.Name.Key]
 		switch {
 		case m.Placeholder():

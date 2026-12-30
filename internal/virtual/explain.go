@@ -68,12 +68,15 @@ type Decided struct {
 
 // MemberDecision is one member's line. Key is the member as the member list writes it: the bare key of a member of the
 // virtual repository's project, upstream/<key> for a member of the project upstream (R-REPO-071). UpstreamState is the
-// state of a placeholder (R-REPO-072): a member of upstream that is not active.
+// state of a placeholder (R-REPO-072): a member of upstream that is not active. DecidedBy is the claim or the pin rule that decides
+// the member where it is another one than the answer's: in a Docker Hub remote a rule on either name of an official image decides both
+// (formats/oci.md Q-OCI-37920).
 type MemberDecision struct {
-	Key           string `json:"key"`
-	Class         string `json:"class"`
-	Decision      string `json:"decision"`
-	UpstreamState string `json:"upstreamState,omitempty"`
+	Key           string   `json:"key"`
+	Class         string   `json:"class"`
+	Decision      string   `json:"decision"`
+	DecidedBy     *Decided `json:"decidedBy,omitempty"`
+	UpstreamState string   `json:"upstreamState,omitempty"`
 }
 
 // Explain evaluates R-REPO-019 steps 1 to 6 for the caller and reports per member of the virtual
@@ -98,7 +101,7 @@ func (r *Resolver) Explain(ctx context.Context, c Caller, v repository.Repositor
 	if !readConfig {
 		ex.UnreadableMembers = p.Unreadable
 	}
-	ex.DecidedBy = r.decidedBy(ctx, c, p, readConfig)
+	ex.DecidedBy = r.decidedBy(ctx, c, p.Route.Decision, readConfig)
 	for _, m := range v.Members() {
 		line := MemberDecision{Key: repository.MemberRef(v.Name.Project, m.Name), Class: string(m.Class)}
 		if m.Placeholder() {
@@ -117,18 +120,20 @@ func (r *Resolver) Explain(ctx context.Context, c Caller, v repository.Repositor
 				continue
 			}
 			line.Decision = DecisionNoRead
-		} else if line.Decision, err = r.decide(ctx, c, p, m); err != nil {
-			return Explanation{}, err
+		} else {
+			if line.Decision, err = r.decide(ctx, c, p, m); err != nil {
+				return Explanation{}, err
+			}
+			line.DecidedBy = r.decidedBy(ctx, c, p.Route.MemberDecisions[m.Name], readConfig)
 		}
 		ex.Members = append(ex.Members, line)
 	}
 	return ex, nil
 }
 
-// decidedBy reports the claim or the pin rule that narrowed the members, with the claimants the
-// caller may know.
-func (r *Resolver) decidedBy(ctx context.Context, c Caller, p *Plan, readConfig bool) *Decided {
-	rd := p.Route.Decision
+// decidedBy reports the claim or the pin rule of a decision, with the claimants the caller may know;
+// nil for a decision without one.
+func (r *Resolver) decidedBy(ctx context.Context, c Caller, rd repository.RouteDecision, readConfig bool) *Decided {
 	switch rd.Kind {
 	case repository.DecidedByPin:
 		return &Decided{Pin: rd.Pattern}

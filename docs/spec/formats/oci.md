@@ -1176,16 +1176,16 @@ Virtual resolution follows R-REPO-019 with these format rules (Q-OCI-18):
 
 - Pin rules and namespace claims (R-REPO-023) apply to image names as the client addresses them at the virtual repository:
   a claim of `acme/*` for `docker-local` keeps every remote member from serving `acme/app` through `docker` (dependency
-  confusion for images). They join `nginx` and `library/nginx` for no member (H-5203). A remote member applies its own `library/` mapping
-  (R-OCI-025) after the claim decision.
+  confusion for images). For a member that is a remote of Docker Hub a claim or a pin rule on `nginx` or on `library/nginx` decides both
+  names, since they are one image there; for every other member it decides the name as written ([Q-OCI-37920](#q-oci-37920--a-claim-or-a-pin-rule-on-either-name-of-an-official-image-decides-both-for-a-docker-hub-member)).
 - `Quader-Resolved-From` names the member that answered (R-REPO-019); an endpoint with exposure rules sends none and words a member's failure as the
   addressed repository's (R-EP-018).
 - Tag resolution by push time across members (PKG-DOCKER-040) is not offered
   ([Q-OCI-316](#q-oci-316--no-tag-resolution-by-push-time)).
 - **How the walk answers** ([Q-OCI-160](#q-oci-160--the-virtual-class-walks-the-members-itself-and-merges-one-document-the-tags-list),
   [Q-OCI-162](#q-oci-162--a-miss-goes-on-to-the-next-member-a-failure-is-the-answer-only-when-nothing-serves)). The request is decided on the virtual
-  repository first (grants, the endpoint's exposure, the repository's patterns), then planned: the pin rules and the claims for the image name
-  as the client typed it, each repository's patterns in the names of the member they decide; every member answers
+  repository first (grants, the endpoint's exposure, the repository's patterns), then planned: the pin rules, the claims and each repository's
+  patterns in the names of the member they decide; every member answers
   through the handler a direct request meets, on a request made for the member, so the addressed repository of each decision stays the virtual one. A rule of the virtual repository is read in the names of the member it decides: `nginx` and `library/nginx` are one image
   for a Docker Hub remote and two for every other member ([Q-OCI-29060](#q-oci-29060--a-rule-of-a-virtual-repository-is-read-in-the-names-of-the-member-it-decides)). The walk goes on only at an answer it names ([Q-OCI-245](#q-oci-245--the-walk-goes-on-only-at-a-miss-or-a-failure-it-names)).
   A member that does not have the item (`404`), that the caller may not read in (`403 forbidden`), or whose cache the caller may not fill
@@ -5676,6 +5676,7 @@ packages, so a Bastion kept no package answer and asked the main installation on
 |---|---|
 | OCI's remote handlers | `Authorize` and `PathsAllowed` on `library/<n>` and its paths only (`gateRemote`, `readable`) |
 | The decision point (`authz`) | A pattern of a grant, a token scope, a CI grant and an exposure rule matches when it matches either spelling; an exclude of either refuses (`resourceSet.matchesIn`, `globSet.matchEither`) |
+| The routing | A pin rule of a virtual repository and a claim in effect in it, on either spelling, decide the Docker Hub member ([Q-OCI-37920](#q-oci-37920--a-claim-or-a-pin-rule-on-either-name-of-an-official-image-decides-both-for-a-docker-hub-member)) |
 | The repository model | A global claim of either spelling refuses the image (`remoteRefused`); a package or version rule compiles under the canonical spelling and a section matches either (`rules.Canon.Spelling`) |
 | The rules' store and the asks | A rule and an ask are written under the canonical spelling |
 | The mirror | Its scope (`remote.mirror.include`) covers a name when a pattern matches either spelling |
@@ -7428,7 +7429,7 @@ flowchart LR
 |---|---|
 | An exposure rule, a token's scope (Q-AUTHZ-163), the member's exposure view, the compiled rows of a list | The member's names (`namesIn`, `Request.Member`) |
 | The include and exclude patterns of the virtual repository and of a nested one on the way | The names of the member at the end of the chain (`AdmitsFor`); a write is read in the names of the deployment target |
-| A pin rule of the virtual repository, a claim in effect in it | The name the client typed, for every member (R-OCI-027): they join the two spellings for none ([H-5203](../../security/oci-virtual.md#h-5203--a-pin-rule-and-a-claim-decide-an-image-through-a-virtual-repository-under-the-name-as-typed)) |
+| A pin rule of the virtual repository, a claim in effect in it | The member's names; the most specific match of either, a pin rule before a claim ([Q-OCI-37920](#q-oci-37920--a-claim-or-a-pin-rule-on-either-name-of-an-official-image-decides-both-for-a-docker-hub-member)) |
 | The virtual repository itself, before a member is chosen; the check of an exposure rule | A name is admitted where a member that takes part could admit it (`memberNames`, `virtualState`). A disabled member takes no part. The check warns when the members differ (R-EP-016) |
 | The package of a response (R-BAS-081) | The name the client typed, whatever members the repository has: a response for `nginx` and one for `library/nginx` each belong to one package |
 
@@ -7440,9 +7441,8 @@ others. The refusal before the walk stays, since a name no member could admit is
 
 **Applied in the spec:** [R-OCI-025](#r-oci-025--remote-repository-docker-hub), [R-OCI-027](#r-oci-027--virtual-repository-resolution),
 [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-005 and R-REPO-019, [endpoints.md](../endpoints.md) R-EP-013, R-EP-016 and
-R-EP-018, [authorization.md](../authorization.md) R-AUTHZ-009, [bastion.md](../bastion.md) R-BAS-080 and R-BAS-081. The gaps:
-[H-5198](../../security/oci-virtual.md#h-5198--a-rule-of-a-virtual-repository-joins-nginx-and-librarynginx-only-for-its-docker-hub-member),
-[H-5203](../../security/oci-virtual.md#h-5203--a-pin-rule-and-a-claim-decide-an-image-through-a-virtual-repository-under-the-name-as-typed).
+R-EP-018, [authorization.md](../authorization.md) R-AUTHZ-009, [bastion.md](../bastion.md) R-BAS-080 and R-BAS-081. The gap:
+[H-5198](../../security/oci-virtual.md#h-5198--a-rule-of-a-virtual-repository-joins-nginx-and-librarynginx-only-for-its-docker-hub-member).
 Code: [index.go](../../../internal/authz/index.go), [exposure.go](../../../internal/authz/exposure.go),
 [repository.go](../../../internal/repository/repository.go), [routing.go](../../../internal/repository/routing.go),
 [absence.go](../../../internal/bastionmain/absence.go). Tests: `TestR_AUTHZ_005_ARuleOfAVirtualRepositoryIsReadInTheMembersNames`,
@@ -7451,6 +7451,49 @@ Code: [index.go](../../../internal/authz/index.go), [exposure.go](../../../inter
 `TestR_OCI_027_AnOfficialImageAndALocalImageOfTheSameNameThroughAVirtualRepository`,
 `TestR_OCI_027_BothModelsAgreeOnAVirtualRepositorysMembersWithTwoSpellings`, and through the stack
 `TestR_OCI_025_APatternOfEitherSpellingDecidesAnOfficialImage`.
+
+### Q-OCI-37920 · A claim or a pin rule on either name of an official image decides both for a Docker Hub member
+
+Status: **Decided by the development agent on 2026-12-30** (package SRF-SPELLEDCLAIM-1) — selected from the options below; it stands until
+the owner objects. Amends [Q-OCI-29060](#q-oci-29060--a-rule-of-a-virtual-repository-is-read-in-the-names-of-the-member-it-decides).
+
+Context: a pin rule and a claim were looked up once, for the name as typed, and applied to every member, while the patterns and a global
+claim at the remote itself read both names of an official image.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The name as typed for every member | No work | A public image answers for a claimed one, and nobody is told |
+| **(b) Both names, for the member in which they are one image (chosen)** | Patterns, claims and pin rules have one reading; the other members keep the name as written | Members of one request can be decided by different rules |
+| (c) Both names, for every member | One lookup | Changes what `library/…` means in a repository of one's own |
+| (d) A hint where a claim is written | Small | The protection depends on its reader |
+
+**Choice:** (b). For a member that is a remote of Docker Hub:
+
+1. A pin rule comes before a claim, whichever of the two names each covers.
+2. Among pin rules, and among claims, the most specific match of either name decides.
+3. "Most specific" is compared on the canonical name: an exact name before every wildcard, then the longer literal, where a match of the
+   short name counts as if its literal began with `library/`. So `*` and `library/*` are equal for `nginx`, and `ngi*` comes before `library/*`.
+4. On a tie the name as typed decides.
+
+Every other member is decided by the name as typed: a claim on `nginx` claims nothing in a local repository's `library/nginx`, and an
+automatic claim is the name that was pushed.
+
+| Reader | Follows the rules |
+|---|---|
+| A request, a merged list, the search guard (a word is held in both names) | per member |
+| The pin rules of a nested virtual repository; the lift of a remote refusal (R-REPO-023) | in the remote's names |
+| The names a remote refuses, as the lists show them | the same; where two pin rules tie the name is shown, since either name may be typed |
+| The shadowing check of a first publish and of a change (R-REPO-048) | the claims that decided for any member |
+| **Explain a path** | the answer names the rule of the name as typed; a member another rule decides names its own (`decidedBy`) |
+
+**Applied in the spec:** [R-OCI-027](#r-oci-027--virtual-repository-resolution), [repositories-and-proxy.md](../repositories-and-proxy.md)
+R-REPO-019 and R-REPO-023. Code: `ruleFor` and `pinFor` of [ruling.go](../../../internal/repository/ruling.go), `pinnedTo` of
+[refused_names.go](../../../internal/repository/refused_names.go), [explain.go](../../../internal/virtual/explain.go). Tests:
+`TestR_OCI_027_APinRuleAndAClaimOnEitherNameDecideTheDockerHubMember`,
+`TestR_OCI_027_TheMostSpecificRuleOfEitherNameDecidesTheDockerHubMember`,
+`TestR_REPO_018_ANestedPinRuleOnEitherNameDecidesTheDockerHubMember`, `TestR_CUR_002_AClaimOnEitherNameKeepsBothWordsFromDockerHub`,
+`TestR_CUR_002_AnExcludePatternOfADockerHubRemoteKeepsBothWords`, `TestR_REPO_048_AClaimOnEitherNameCountsForTheShadowingChecks`,
+`TestR_REPO_023_TheRefusedNamesAreWhatTheRemoteRefuses`.
 
 ### H-5166 · A chart's dependency on a chart of the other kind of repository is not under Used by
 

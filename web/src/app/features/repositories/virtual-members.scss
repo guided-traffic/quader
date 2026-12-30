@@ -61,6 +61,14 @@ table.decisions {
     border-block-end: 1px solid var(--quader-border);
   }
 
+  /* The rule that decides one member: a line of its own under the decision, whose names wrap anywhere. */
+  .own-rule {
+    display: block;
+    font: var(--quader-type-body-small);
+    color: var(--quader-text-muted);
+    overflow-wrap: anywhere;
+  }
+
   /* A member's name is one identifier, upstream/docker-hub too: it is not broken at its hyphen; the decision wraps instead. */
   tbody th {
     white-space: nowrap;

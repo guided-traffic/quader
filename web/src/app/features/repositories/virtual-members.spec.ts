@@ -321,6 +321,34 @@ describe('Virtual repository member editor (R-UI-022)', () => {
     await expectAccessible(root);
   });
 
+  it('R-UI-022 R-OCI-027 a member another claim or pin rule decides names it under its decision, whichever name of the image is explained', async () => {
+    const { fixture, root, api } = await render({ members: ['npm-local', 'npm-remote'] });
+    const line = async (typed: string, decidedBy: { claim?: string; pin?: string; claimedBy?: string[] }): Promise<string[]> => {
+      api.resolutionFor = (ref, path) => ({
+        repository: ref,
+        descriptor: { path, kind: 'metadata', package: typed, version: 'latest' },
+        members: [
+          { key: 'npm-local', class: 'local', decision: 'miss' },
+          { key: 'npm-remote', class: 'remote', decision: decidedBy.pin ? 'pinned-out' : 'claimed-elsewhere', decidedBy },
+        ],
+        unreadableMembers: 0,
+      });
+      type(root.querySelector<HTMLInputElement>('input[name="samplePath"]')!, `${typed}/manifests/latest`);
+      await settle(fixture);
+      button(root, 'Explain').click();
+      await settle(fixture);
+      return [...root.querySelectorAll('[data-testid="vm-explanation"] tbody td')].map((td) => text(td));
+    };
+    expect(await line('library/nginx', { claim: 'nginx', claimedBy: ['npm-local'] })).toEqual([
+      'Does not hold it',
+      'Not asked: another repository claims this name Decided by the claim nginx: for this member nginx and library/nginx are one image.',
+    ]);
+    await expectAccessible(root);
+    expect((await line('nginx', { pin: 'library/*' }))[1]).toBe(
+      'Not asked: a pin rule names other members for this package Decided by the pin rule library/*: for this member nginx and library/nginx are one image.',
+    );
+  });
+
   it('R-UI-022 R-REPO-019 a path that names nothing a member stores is said so, without Retry; the next path is explained', async () => {
     const { fixture, root, api } = await render({ members: ['npm-local'] });
     api.resolutionError = new ApiError(

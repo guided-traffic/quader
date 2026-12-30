@@ -156,14 +156,17 @@ func (c ClaimPattern) Match(name string) bool {
 // rank orders patterns that match one name: an exact name beats any wildcard
 // pattern, a longer literal beats a shorter one, and with equal literals a
 // trailing `*` beats `**` (R-REPO-023 "most specific wins").
-func (c ClaimPattern) rank() int {
+func (c ClaimPattern) rank() int { return c.rankIn(0) }
+
+// rankIn is rank on a longer spelling of the name the pattern matched: extra is what that one has more at its start (ruleFor).
+func (c ClaimPattern) rankIn(extra int) int {
 	switch c.kind {
 	case claimExact:
 		return 1 << 30
 	case claimStar:
-		return len(c.literal)*4 + 2
+		return (len(c.literal)+extra)*4 + 2
 	}
-	return len(c.literal)*4 + 1
+	return (len(c.literal)+extra)*4 + 1
 }
 
 func (c ClaimPattern) moreSpecific(o ClaimPattern) bool { return c.rank() > o.rank() }
@@ -675,22 +678,37 @@ func (s *Service) claimsBaseline(ctx context.Context, qs *q.Queries, row q.Repos
 	if err != nil {
 		return nil, shadowScope{}, err
 	}
-	var pats patSet[struct{}]
-	for _, p := range lost {
-		if cp, err := ParseClaimPattern(p); err == nil {
-			pats.add(cp, struct{}{})
-		}
-	}
-	sc := shadowScope{changed: []int64{row.ID}, cause: causeClaims, names: func(n string) bool {
-		if folded, ok := s.cat.NormalizeName(row.Format, n); ok {
-			n = folded
-		}
-		return len(pats.matches(n)) > 0
-	}}
+	sc := shadowScope{changed: []int64{row.ID}, cause: causeClaims, names: s.coveredNames(snap, row.Format, lost)}
 	if global {
 		sc.format = row.Format
 	}
 	return &shadowBase{before: snap, claims: buildClaimIndex(rows, s.log).without(deletingIn(snap))}, sc, nil
+}
+
+// coveredNames reports of a name of the format whether one of the claim patterns covers it. A claim decides a name in both its spellings
+// for a remote that has two (ruleFor), so with such a remote in the snapshot a pattern covers the name also through the other one.
+func (s *Service) coveredNames(snap *snapshot, format string, patterns []string) func(string) bool {
+	var pats patSet[struct{}]
+	for _, p := range patterns {
+		if cp, err := ParseClaimPattern(p); err == nil {
+			pats.add(cp, struct{}{})
+		}
+	}
+	var spelling []Repository
+	for _, r := range snap.list {
+		if r.Format == format && r.spell != nil {
+			spelling = append(spelling, r)
+		}
+	}
+	return func(n string) bool {
+		if folded, ok := s.cat.NormalizeName(format, n); ok {
+			n = folded
+		}
+		return len(pats.matches(n)) > 0 || slices.ContainsFunc(spelling, func(r Repository) bool {
+			second, ok := r.spelled(n)
+			return ok && len(pats.matches(second.second)) > 0
+		})
+	}
 }
 
 // splitClaims separates the claims of a repository into the manual ones

@@ -6652,7 +6652,8 @@ Priority: **MVP** · Covers: UI-032
   it adds its row. Where the stored path the explanation read (`descriptor.path`) is another document than the path asked, a line under
   it names it, "Reads `lodash`" for `lodash/1.2.0`; another spelling of the same path (a slash at either end, `%2f`) shows none
   ([Q-UI-2410](#q-ui-2410--what-the-explanation-read-and-a-refused-reads-own-sentence)). A member whose delivery rules refuse the path says so
-  ([Q-UI-3550](#q-ui-3550--explain-a-path-says-when-a-members-delivery-rules-refuse)). A path that names nothing a member stores
+  ([Q-UI-3550](#q-ui-3550--explain-a-path-says-when-a-members-delivery-rules-refuse)). A Docker Hub member that a rule on the image's other
+  name decides names it under its decision ([formats/oci.md](formats/oci.md#q-oci-37920--a-claim-or-a-pin-rule-on-either-name-of-an-official-image-decides-both-for-a-docker-hub-member) Q-OCI-37920). A path that names nothing a member stores
   (`422 not_applicable`) is said in a sentence of the screen's own, "This path names no file or document that a member stores: the
   virtual repository answers it without its members, …", without Retry
   ([Q-UI-2409](#q-ui-2409--a-refusal-of-the-request-as-it-was-asked-offers-no-retry)).

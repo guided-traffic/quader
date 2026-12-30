@@ -220,6 +220,7 @@ import {
   factsNugetTool,
   factsPowerShellModule,
 } from './facts';
+import { explainOfficialImage } from './virtual-explain';
 import { usedByMany, usedByNone, usedByTwo } from './used-by';
 import { bareRole, blockedRole, pipRole } from './roles';
 import { accountOfferWalk, registryAccountWalk } from './upstream-accounts';
@@ -8884,7 +8885,15 @@ export const screens: readonly Screen[] = [
     states: keepCopyStates,
     de: true,
   },
-  { id: 'repository-settings-oci-virtual', path: `${O}/repositories/containers/settings`, kinds: admins, walk: allSections },
+  // With a path explained whose Docker Hub member is decided by a claim on the image's other name (R-OCI-027).
+  {
+    id: 'repository-settings-oci-virtual',
+    path: `${O}/repositories/containers/settings`,
+    kinds: admins,
+    walk: withStates(allSections, { sections: explainOfficialImage }),
+    states: overlays('explained'),
+    de: ['admin'],
+  },
   { id: 'repository-settings-deb', path: `${O}/repositories/${longDebKey}/settings`, kinds: admins, walk: allSections, de: true },
   { id: 'repository-settings-nuget-remote', path: `${O}/repositories/nuget-org/settings`, kinds: admins, walk: storedPasswordAddress, de: true },
   // A Terraform remote's stored source keys, asked for again at another address and at a new host of Amazon S3 (Q-REPO-740, Q-TF-120).
