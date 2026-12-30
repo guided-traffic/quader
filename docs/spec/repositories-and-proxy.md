@@ -4061,7 +4061,8 @@ PostgreSQL advisory lock. The protocol:
     C -- passed --> P
   ```
 
-  - The status line (`200`, `206` with `Content-Range` against the announced length, `416`) goes out with the first byte that may leave.
+  - The status line (`200`, `206` with `Content-Range` against the announced length, `416`) goes out with the first byte that may leave,
+    and both reach the client also when the fetch fails right after: it has them, or the reason, never a closed connection alone.
     A reader's headers are those of a streamed answer (R-REPO-041); a condition by tag is answered where an announced SHA-256 binds the
     fetch.
   - The last 64 KiB of the **file** leave when the first client's would: once the file is checked and committed, or checked where the
@@ -4185,6 +4186,9 @@ Acceptance criteria (two replicas, counting stub upstream that delays every resp
   a refusal, a lost race and a refusing gate cut who has begun and give the others the reason or the stored file; a reader that stalls is
   dropped and the spool's budget is back; each case of the table above waits (`TestR_REPO_026_*`, `TestR_REPO_041_*`,
   `TestR_REPO_078_*`, `TestR_MAL_013_*`, `TestR_LIM_006_*`, `TestR_STOR_036_*` of [arriving_test.go](../../internal/proxy/arriving_test.go)).
+- Unit (`internal/proxy`, `TestR_REPO_026_AnAnswerThatHasBegunReachesItsClientWhenTheFetchFails`): the fetch fails between the first bytes
+  of an answer and its status line; the first client of a staged file, a part of one and the client of a spooled file have the status line
+  and those bytes, then the cut. `…AnAnswerTheFetchWritesReachesItsClientWhenTheFetchFails`: so has the first client the fetch writes to.
 - A staged file: the criteria of the read window in [storage.md](storage.md) R-STOR-118.
 - Unit (`internal/proxy`, `TestR_REPO_026_TheFirstClientOfASpooledFileDoesNotPaceItsFetch`): while the first client takes nothing, the
   file is fetched and stored and the slot is given back; the first client then gets the whole file.

@@ -47,6 +47,7 @@
 package hfstub
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -122,6 +123,7 @@ type Server struct {
 	mu     sync.Mutex
 	mode   Mode
 	models map[string]*model
+	cut    chan struct{}  // closed: the answers of LargeFile are cut now; nil: they never wait (HoldCut)
 	window time.Time      // the start of the rate-limit window
 	used   map[string]int // requests per bucket and caller in the window
 }
@@ -152,6 +154,7 @@ func New(cfg Config) (*Server, error) {
 func (s *Server) resetAllLocked() {
 	s.mode = Mode{}
 	s.models = defaultCorpus()
+	s.cut = nil
 	s.throttle.Clear()
 	s.resetCountsLocked()
 }
@@ -187,6 +190,30 @@ func (s *Server) SetMode(m Mode) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.mode = m.clone()
+}
+
+// HoldCut makes an answer of LargeFile stand still once its LargeStream bytes are sent, and be cut only when release is called: a test
+// reads those bytes first and does not depend on how soon the cut overtakes them. release may be called more than once.
+func (s *Server) HoldCut() (release func()) {
+	cut := make(chan struct{})
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.cut = cut
+	return sync.OnceFunc(func() { close(cut) })
+}
+
+// awaitCut waits until an answer of LargeFile may be cut, or its client has gone.
+func (s *Server) awaitCut(ctx context.Context) {
+	s.mu.Lock()
+	cut := s.cut
+	s.mu.Unlock()
+	if cut == nil {
+		return
+	}
+	select {
+	case <-cut:
+	case <-ctx.Done():
+	}
 }
 
 // Mode returns the switches.

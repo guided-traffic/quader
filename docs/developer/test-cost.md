@@ -9842,3 +9842,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `composerlocal` | one name more in the request of `TestR_COMPOSER_021_TheAdvisoriesAreAnsweredFromQuadersData` | none measurable | one affected entry, two version rows | none measurable |
 
 No client and no end-to-end case. With 25 formats a unit case each; the caller's read is shown once per answer that is cached.
+
+## 536. What the first bytes of an answer whose fetch fails add (2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/proxy` | `TestR_REPO_026_AnAnswerThatHasBegunReachesItsClientWhenTheFetchFails`, three cases | 0.03 s | 2,000 bytes a case | none measurable |
+| Unit, `internal/proxy` | `TestR_REPO_026_AnAnswerTheFetchWritesReachesItsClientWhenTheFetchFails` | 0.01 s | 65 KiB | none measurable |
+| Integration, `huggingfaceremote` | no case more: `TestR_HF_011_AFileOf49GB` reads its 128 KiB before the stub cuts them, 0.18 s for that case | none | as before | none |
+
+No client and no end-to-end case. With 25 formats nothing grows: every format's file is read while it arrives by the same reader.

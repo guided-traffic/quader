@@ -854,7 +854,7 @@ func (s *Server) serveCDN(w http.ResponseWriter, r *http.Request, rt route) {
 	h.Set("ETag", strconv.Quote(f.LFS.XetHash))
 	h.Set("Content-Disposition", disposition(f.Path))
 	if int64(len(f.Body)) < f.Size {
-		serveCut(w, r, f.Size, s.body(m, f))
+		s.serveCut(w, r, f.Size, s.body(m, f))
 		return
 	}
 	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(s.body(m, f)))
@@ -880,8 +880,8 @@ func (s *Server) byXet(objectID, xet string) (*model, *File) {
 }
 
 // serveCut answers a file that declares size bytes and of which only body exists: the status and lengths of the whole file (or of the
-// range asked for), the bytes of body the range covers, then the connection is cut, unless the range ends inside body.
-func serveCut(w http.ResponseWriter, r *http.Request, size int64, body []byte) {
+// range asked for), the bytes of body the range covers, then the connection is cut (HoldCut says when), unless the range ends inside body.
+func (s *Server) serveCut(w http.ResponseWriter, r *http.Request, size int64, body []byte) {
 	start, end := int64(0), size-1
 	status := http.StatusOK
 	if rg := r.Header.Get("Range"); rg != "" {
@@ -911,6 +911,7 @@ func serveCut(w http.ResponseWriter, r *http.Request, size int64, body []byte) {
 		return
 	}
 	_ = http.NewResponseController(w).Flush()
+	s.awaitCut(r.Context())
 	panic(http.ErrAbortHandler) // the rest of the declared length never comes
 }
 

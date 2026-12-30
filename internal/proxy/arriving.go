@@ -382,6 +382,8 @@ type arrivingReader struct {
 	passed   bool  // the window holds the reader's offset no more
 	lagged   bool  // passed, and before the file was stored: not for the window's end
 
+	first []byte // the byte open waited for, until the first Read takes it
+
 	blobs  BlobStore
 	stored io.ReadCloser // the rest of the answer once the window has let a reader go that had begun ([arrivingReader.goOn])
 }
@@ -394,22 +396,35 @@ func (r *arrivingReader) release() {
 	}
 }
 
-// open begins the answer at offset once its first byte may leave.
+// open begins the answer at offset once its first byte may leave, and keeps that byte for the first Read: the status line that follows goes
+// out with it, also when the fetch fails in between and the file can be read no more (R-REPO-026). It is one byte, so that a reader holds
+// no buffer while it waits.
 func (r *arrivingReader) open(offset, length int64) (io.ReadCloser, error) {
 	r.off, r.end = offset, offset+length
 	r.whole = offset == 0 && length == r.body.Length()
-	var first [1]byte
-	if _, err := r.next(first[:]); err != nil {
+	first := make([]byte, 1)
+	n, err := r.next(first)
+	if err != nil {
 		// A leader that comes only after the commit has its answer, which its fetch paid for, from the stored file.
 		if _, leads := r.body.(blob.Leader); !leads || !r.passed || r.openStored() != nil {
 			r.failed = true
 			return nil, err
 		}
 	}
+	r.first = first[:n]
+	r.took(n)
 	if r.a.isDecided() && r.a.unstored && r.rq.Uncounted != nil {
 		r.rq.Uncounted(r.ctx) // known before the status line (Q-BAS-576)
 	}
 	return r, nil
+}
+
+// took moves the reader on by n bytes, which it has now: the writer of a led window may replace them.
+func (r *arrivingReader) took(n int) {
+	r.off += int64(n)
+	if l, ok := r.body.(blob.Leader); ok {
+		l.Took(r.off)
+	}
 }
 
 // next reads what may leave at the reader's offset into p, which holds a byte or more, and waits for the first byte.
@@ -459,6 +474,11 @@ func (r *arrivingReader) waits() bool {
 }
 
 func (r *arrivingReader) Read(p []byte) (int, error) {
+	if len(r.first) > 0 {
+		n := copy(p, r.first)
+		r.first = r.first[n:]
+		return n, nil
+	}
 	if r.off >= r.end {
 		return 0, io.EOF
 	}
@@ -472,10 +492,7 @@ func (r *arrivingReader) Read(p []byte) (int, error) {
 	if r.passed {
 		n, err = r.goOn(p)
 	}
-	r.off += int64(n)
-	if l, ok := r.body.(blob.Leader); ok {
-		l.Took(r.off)
-	}
+	r.took(n)
 	r.broke = err
 	return n, err
 }
@@ -533,12 +550,14 @@ func (r *arrivingReader) WriteTo(w io.Writer) (int64, error) {
 	buf := blob.Buffer(int(min(arrivingChunk, r.end-r.off)))
 	defer blob.Release(buf)
 	var sent int64
-	for r.off < r.end {
+	for len(r.first) > 0 || r.off < r.end {
 		if sent > 0 && r.waits() {
 			r.flush()
 		}
 		n, err := r.Read(*buf)
 		if err != nil {
+			r.release() // the answer is cut now: a client that takes nothing does not hold the file for the flush
+			r.flush()
 			return sent, err
 		}
 		_ = r.ctl.SetWriteDeadline(time.Now().Add(writeTimeout))
@@ -554,12 +573,16 @@ func (r *arrivingReader) WriteTo(w io.Writer) (int64, error) {
 	return sent, nil
 }
 
-// flush hands the client what was written. No write is under way then, and the wait that follows is not the client's: over HTTP/2 a deadline
-// that passes ends the answer without one.
-func (r *arrivingReader) flush() {
-	_ = r.ctl.SetWriteDeadline(time.Now().Add(writeTimeout))
-	_ = r.ctl.Flush()
-	_ = r.ctl.SetWriteDeadline(time.Time{})
+// flush hands the client what was written.
+func (r *arrivingReader) flush() { flushTo(r.ctl) }
+
+// flushTo hands a client what was written to it: before its answer waits, and before it is cut, since the server drops with the connection
+// what it still buffers, the status line first. No write is under way then, and the wait that follows is not the client's: over HTTP/2 a
+// deadline that passes ends the answer without one.
+func flushTo(ctl *http.ResponseController) {
+	_ = ctl.SetWriteDeadline(time.Now().Add(writeTimeout))
+	_ = ctl.Flush()
+	_ = ctl.SetWriteDeadline(time.Time{})
 }
 
 // Close implements io.Closer: the file is let go with the answer.

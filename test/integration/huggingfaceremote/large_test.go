@@ -3,6 +3,7 @@
 package huggingfaceremote
 
 import (
+	"bytes"
 	"net/http"
 	"strconv"
 	"testing"
@@ -14,8 +15,10 @@ import (
 // TestR_HF_011_AFileOf49GB: the stub's large-F16.gguf is listed with 49,000,000,000 bytes and streams 128 KiB of them. On a remote with
 // the default limit of 50 GB and a replica whose spool budget is 1 GiB, the fill is admitted, since a fill above one part is staged in the
 // object store and the spool holds one part of it (storage.md R-STOR-118): the stub announces the length and stops after 128 KiB, the
-// client receives the bytes before the withheld 64 KiB and its connection is cut, nothing is stored, and the spool budget is free again.
-// On a remote whose limit is 10 GiB a HEAD answers 502 upstream_item_too_large without a request for the file. Integration, shard c;
+// client receives them all, since only the file's last 64 KiB are withheld, and then its connection is cut, nothing is stored, and the
+// spool budget is free again. The stub cuts once the client has them: what a client gets of a fetch that fails sooner is
+// TestR_REPO_026_AnAnswerThatHasBegunReachesItsClientWhenTheFetchFails of internal/proxy.
+// On a remote whose limit is 10 GiB a HEAD answers 502 upstream_item_too_large without a request for the file. Integration;
 // 128 KiB streamed, one replica.
 func TestR_HF_011_AFileOf49GB(t *testing.T) {
 	e := newEnv(t, nil)
@@ -31,9 +34,11 @@ func TestR_HF_011_AFileOf49GB(t *testing.T) {
 		if a := e.do(big, http.MethodHead, repo, path); a.Status != http.StatusOK || a.Header.Get("X-Linked-Size") != strconv.Itoa(hfstub.LargeSize) {
 			t.Fatalf("HEAD: %d %v %s", a.Status, a.Header, a.Body)
 		}
-		got := e.stream(big, repo, path)
-		if got.status != http.StatusOK || got.err == nil || len(got.body) == 0 || len(got.body) > hfstub.LargeStream {
-			t.Errorf("GET: %d, %d bytes, %v; want 200 cut after 1 to %d bytes: %.200s", got.status, len(got.body), got.err, hfstub.LargeStream, got.body)
+		cut := e.stub.HoldCut()
+		defer cut()
+		got := e.streamThen(big, repo, path, hfstub.LargeStream, cut)
+		if got.status != http.StatusOK || got.err == nil || !bytes.Equal(got.body, file(c, hfstub.LargeFile).Body) {
+			t.Errorf("GET: %d, %d bytes, %v; want 200 cut after the %d bytes the stub sent: %.200s", got.status, len(got.body), got.err, hfstub.LargeStream, got.body)
 		}
 		if n := e.stub.Counts().OfKind(hfstub.KindCDN, http.MethodGet); n == 0 {
 			t.Error("the stub's CDN was never asked for the file")

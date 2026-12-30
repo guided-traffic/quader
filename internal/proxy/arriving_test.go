@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -512,6 +513,61 @@ func TestR_REPO_041_ARefusedFileIsCompletedByNoReader(t *testing.T) {
 		t.Fatalf("the reader without a byte: %+v with status %d, want the reason of the refusal", out, inside.status)
 	}
 	w.idle(t)
+}
+
+// An answer that has begun reaches its client with its status line and its first bytes, however soon the fetch fails after them: a client
+// gets those or the reason of the failure, never a connection that closes without an answer. The fetch ends here between the first bytes
+// and the status line. The client has what was flushed to it, and nothing of a second piece that arrived in between; 2,000 bytes a request.
+func TestR_REPO_026_AnAnswerThatHasBegunReachesItsClientWhenTheFetchFails(t *testing.T) {
+	const piece = 1000
+	staged := func(t *testing.T) *arrivingWorld { return newWindowWorld(t, arrivingSize, nil) }
+	for _, c := range []struct {
+		name         string
+		world        func(*testing.T) *arrivingWorld
+		status, from int
+		hdr          []string
+	}{
+		{"the first client of a staged file", staged, http.StatusOK, 0, nil},
+		{"a part of a staged file", staged, http.StatusPartialContent, 100, []string{"Range", "bytes=100-"}},
+		{"a spooled file", newArrivingWorld, http.StatusOK, 0, nil},
+	} {
+		t.Run("R-REPO-026 "+c.name, func(t *testing.T) {
+			w, fails := c.world(t), make(chan struct{})
+			w.answers = func(rw http.ResponseWriter, _ *http.Request) {
+				rw.Header().Set("Content-Length", strconv.Itoa(arrivingSize))
+				_, _ = rw.Write(w.body[:piece])
+				rw.(http.Flusher).Flush()
+				<-fails
+				_, _ = rw.Write(w.body[piece : 2*piece])
+				rw.(http.Flusher).Flush()
+				panic(http.ErrAbortHandler)
+			}
+			r := w.get(func(rq *Request) {
+				ofAlice(rq)
+				serve := rq.Arriving.Serve
+				rq.Arriving.Serve = func(ctx context.Context, rw http.ResponseWriter, f ArrivingFile) error {
+					open := f.Open
+					f.Open = func(offset, length int64) (io.ReadCloser, error) {
+						body, err := open(offset, length)
+						fl := w.flightOf("pkg/a.bin")
+						close(fails)
+						<-fl.done
+						return body, err
+					}
+					return serve(ctx, rw, f)
+				}
+			}, c.hdr...)
+			out := within(t, "the end of the answer", 5*time.Second, r.done)
+			status, n := r.has()
+			if !out.cut || status != c.status || n == 0 || n > piece-c.from {
+				t.Fatalf("the answer ended %+v, its client with the status %d and %d bytes; want it cut after the status %d and 1 to %d bytes", out, status, n, c.status, piece-c.from)
+			}
+			if got := r.written.Bytes(); n != len(got) || !bytes.Equal(got, w.body[c.from:c.from+n]) {
+				t.Fatalf("the client has %d of the %d bytes written, or others than the file's", n, len(got))
+			}
+			w.idle(t)
+		})
+	}
 }
 
 // The cut of an answer reaches its client once the fetch has ended: a transfer damaged once heals at the client's next request, however

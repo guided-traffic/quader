@@ -182,6 +182,12 @@ type streamed struct {
 
 func (e *tenv) stream(r *testenv.Replica, repo, p string) streamed {
 	e.t.Helper()
+	return e.streamThen(r, repo, p, 0, func() {})
+}
+
+// streamThen is stream, and runs then once the client has the first n bytes of the body, or the read of them has failed.
+func (e *tenv) streamThen(r *testenv.Replica, repo, p string, n int, then func()) streamed {
+	e.t.Helper()
 	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, e.st.Origin(r.Addr("default"))+base(repo)+p, nil)
 	if err != nil {
 		e.t.Fatal(err)
@@ -193,8 +199,16 @@ func (e *tenv) stream(r *testenv.Replica, repo, p string) streamed {
 		return streamed{err: err}
 	}
 	defer res.Body.Close()
-	b, err := io.ReadAll(res.Body)
-	return streamed{status: res.StatusCode, header: res.Header, body: b, err: err}
+	first := make([]byte, n)
+	n, err = io.ReadFull(res.Body, first)
+	then()
+	got := streamed{status: res.StatusCode, header: res.Header, body: first[:n], err: err}
+	if err == nil {
+		var rest []byte
+		rest, got.err = io.ReadAll(res.Body)
+		got.body = append(got.body, rest...)
+	}
+	return got
 }
 
 // stored counts the live files of a repository below a model's commit.

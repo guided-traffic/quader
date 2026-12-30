@@ -616,8 +616,8 @@ R-STOR-114, R-STOR-118); integration `TestR_HF_011_AFileOf49GB` (HF-3).
 Acceptance criteria — "large" is tested by a declared size and a few streamed bytes, never by a large body:
 
 - Integration (`huggingfaceremote`): a listing entry of 49,000,000,000 bytes on a remote with the default limit, on a replica whose spool
-  budget is 1 GiB, is admitted (R-STOR-118); the stub announces that `Content-Length`, streams 128 KiB, twice the tail a remote withholds
-  until the body is verified, and stops: the client receives bytes and its connection is cut, nothing is stored, the budget is free again.
+  budget is 1 GiB, is admitted (R-STOR-118); the stub announces that `Content-Length`, streams 128 KiB, none of them
+  among the file's last 64 KiB, and stops once the client has them: its connection is cut, nothing is stored, the budget is free again.
   On a remote whose limit is 10 GiB it answers 502 `upstream_item_too_large` at the `HEAD`, without a request for the file.
 - Unit (internal/proxy): the leader's client of a verified body receives its last byte while the commit is held on purpose (R-REPO-078).
 

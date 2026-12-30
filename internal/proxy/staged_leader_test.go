@@ -1,6 +1,7 @@
 package proxy
 
 import (
+	"bytes"
 	"context"
 	"net/http"
 	"slices"
@@ -207,6 +208,28 @@ func TestR_REPO_026_AFirstClientWithoutAWindowOfItsOwnIsStreamedTo(t *testing.T)
 			w.counted(t, map[string]float64{windowRead: 1})
 		})
 	}
+}
+
+// The first client the fetch writes to has the status line and every byte that was written, too, when the fetch fails: the upstream ends
+// its transfer 1,000 bytes behind the 64 KiB that are withheld.
+func TestR_REPO_026_AnAnswerTheFetchWritesReachesItsClientWhenTheFetchFails(t *testing.T) {
+	const written = 1000
+	w := newWindowWorld(t, arrivingSize, nil)
+	w.answers = func(rw http.ResponseWriter, _ *http.Request) {
+		rw.Header().Set("Content-Length", strconv.Itoa(arrivingSize))
+		_, _ = rw.Write(w.body[:withheldTail+written])
+		rw.(http.Flusher).Flush()
+		panic(http.ErrAbortHandler)
+	}
+	first := w.get(func(rq *Request) {
+		ofAlice(rq)
+		rq.Arriving = nil // only the stored file answers it, so the fetch writes to it
+	})
+	out := within(t, "the end of the answer", 5*time.Second, first.done)
+	if status, n := first.has(); !out.cut || status != http.StatusOK || n != written || !bytes.Equal(first.written.Bytes(), w.body[:written]) {
+		t.Fatalf("the answer ended %+v, its client with the status %d and %d bytes; want it cut after the status 200 and the file's first %d", out, status, n, written)
+	}
+	w.idle(t)
 }
 
 // A file the object store did not take reaches its first client whole from the window, which stays until that one has it, and counts as
