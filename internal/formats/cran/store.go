@@ -38,6 +38,7 @@ type Store interface {
 	Revision(ctx context.Context, repoID int64, dir string) (rows.Revision, error)
 	// Directory reads, in one transaction, the revision of a contrib directory (the zero Revision for none), handed to begin, then each
 	// file of it whose item is live, by name and item, handed to file (R-CRAN-008, R-CRAN-009). A file's row is reused between calls.
+	// begin is called at each start of the read, which may start over; file asks nothing of the database.
 	Directory(ctx context.Context, repoID int64, dir string, begin func(rows.Revision) error, file func(*rows.File) error) error
 	// NameFiles lists the files of a name in a contrib directory whose items are live, oldest first, without their DESCRIPTION
 	// (R-CRAN-009).

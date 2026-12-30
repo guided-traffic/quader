@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"maps"
 	"net/http"
 	"slices"
@@ -125,6 +126,7 @@ type vstore struct {
 	listed  map[int64][]rows.IndexRow
 	revs    map[int64]int64
 	queries int
+	reading bool // rows are being handed over, in a transaction that holds a connection
 }
 
 func (s *vstore) Revision(_ context.Context, id int64) (rows.Revision, error) {
@@ -134,6 +136,8 @@ func (s *vstore) Revision(_ context.Context, id int64) (rows.Revision, error) {
 
 func (s *vstore) send(id int64, rs []rows.IndexRow, begin func(rows.Revision) error, row func(*rows.IndexRow) error) error {
 	s.queries++
+	s.reading = true
+	defer func() { s.reading = false }()
 	if err := begin(rows.Revision{Revision: s.revs[id], ChangedAt: time.Unix(1_700_000_000+s.revs[id], 0)}); err != nil {
 		return err
 	}
@@ -190,9 +194,13 @@ type vresolver struct {
 	away    map[string]bool // "<member key>/<chart>"
 	stem    string          // a chart away holds for a typed word alone: the stem of a protected prefix
 	narrow  bool
+	st      *vstore // the claims are refused while it hands over rows: they may be read from the database too
 }
 
 func (r *vresolver) Plan(_ context.Context, _ *formats.Request, _ formats.Path, info formats.PathInfo) (*formats.VirtualPlan, error) {
+	if r.st != nil && r.st.reading {
+		return nil, errors.New("the claims were asked while the rows are read")
+	}
 	n := info.RoutingName
 	return &formats.VirtualPlan{Admitted: true, Members: slices.DeleteFunc(slices.Clone(r.members), func(m formats.PlannedMember) bool {
 		return n != "" && n != r.stem && r.away[m.Member.Name.Key+"/"+n]
@@ -297,6 +305,20 @@ func TestR_HELM_017_AChartBesideAProtectedPrefixIsListed(t *testing.T) {
 	r, err = h.Serve(t.Context(), http.MethodGet, fileIndex, nil, false, func(rq *http.Request) { rq.Header.Set("If-None-Match", etag) })
 	if err != nil || r.Code != http.StatusNotModified {
 		t.Errorf("a revalidation: %v %d, want 304", err, r.Code)
+	}
+}
+
+// TestR_HELM_017_TheClaimsAreAskedAfterTheRowsAreRead: a render asks for the claims of a member's charts once its rows are read, so that it
+// waits for no second connection while it holds one, and a claimed chart is still not listed. Unit, two rows.
+func TestR_HELM_017_TheClaimsAreAskedAfterTheRowsAreRead(t *testing.T) {
+	st := &vstore{listed: map[int64][]rows.IndexRow{vRemote.ID: {vrowOf("acme", "1.0.0", "acme"), vrowOf("tiny", "1.0.0", "tiny")}}, revs: map[int64]int64{}}
+	h := virtualHost(st, &vresolver{st: st, away: map[string]bool{"helm-remote/acme": true}}, nil, nil)
+	r, err := h.Serve(t.Context(), http.MethodGet, fileIndex, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := indexVersions(t, r); len(got) != 1 || len(got["tiny"]) != 1 {
+		t.Errorf("the index lists %v, want tiny alone", got)
 	}
 }
 

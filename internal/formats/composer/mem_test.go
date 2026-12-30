@@ -32,6 +32,8 @@ type twin struct {
 	pending int64
 	// now is the clock of a version's row, the Host's (formattest.Clocked).
 	now func() time.Time
+	// lost is how many rows Entries hands over before it starts over, as a transaction repeated after a lost connection does.
+	lost int
 }
 
 // rowKey names a version row.
@@ -99,7 +101,7 @@ func (t *twin) PutVersion(_ context.Context, _ formats.Tx, v rows.Version) error
 	return nil
 }
 
-func (t *twin) Entries(_ context.Context, repoID int64, name string, visit func(*rows.Version) error) error {
+func (t *twin) Entries(_ context.Context, repoID int64, name string, begin func(), visit func(*rows.Version) error) error {
 	t.mu.Lock()
 	var live []rows.Version
 	for _, v := range t.versions {
@@ -109,9 +111,12 @@ func (t *twin) Entries(_ context.Context, repoID int64, name string, visit func(
 	}
 	t.mu.Unlock()
 	slices.SortStableFunc(live, func(a, b rows.Version) int { return bytes.Compare(b.SortKey, a.SortKey) })
-	for i := range live {
-		if err := visit(&live[i]); err != nil {
-			return err
+	for _, attempt := range [][]rows.Version{live[:min(t.lost, len(live))], live} {
+		begin()
+		for i := range attempt {
+			if err := visit(&attempt[i]); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

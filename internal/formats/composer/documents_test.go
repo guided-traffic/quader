@@ -21,6 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/composer/semver"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 const testRepo = "https://quader.example.com/api/composer/acme/php/"
@@ -240,6 +241,62 @@ func TestR_COMPOSER_005_GzipWhereTheRequestTakesIt(t *testing.T) {
 	} {
 		if got := acceptsGzip(h); got != want {
 			t.Errorf("%q: %v", h, got)
+		}
+	}
+}
+
+// TestR_COMPOSER_005_AReadThatStartsOverStartsTheDocumentOver: rows read again after a lost connection leave each version once in a local's
+// document, minified, in the document a virtual repository merges and among a remote's stored versions. Unit, two
+// versions, milliseconds.
+func TestR_COMPOSER_005_AReadThatStartsOverStartsTheDocumentOver(t *testing.T) {
+	st := newTwin()
+	for _, v := range []string{"1.0.0", "1.1.0"} {
+		if err := st.PutVersion(t.Context(), nil, rowOf(t, v, `{"description":"Hello"}`, time.Unix(1_790_000_000, 0))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h := formattest.NewHost(New(), formattest.HostOptions{Data: st})
+	p, lim := formats.Path{Path: "p2/acme/hello.json"}, untrusted.DefaultLimits()
+	type answers struct {
+		document, part string
+		held           []string
+	}
+	read := func(lost int) (a answers) {
+		st.lost = lost
+		doc, err := renderDocument(t.Context(), st, 1, "acme/hello", []string{"1.0.0", "1.1.0"}, testRepo, lim)
+		if err != nil {
+			t.Fatal(err)
+		}
+		part, _, ok, err := New().Virtual().(virtualAdapter).LocalDocument(t.Context(), &formats.Request{Host: h}, formats.RepoRef{ID: 1}, p, "")
+		if err != nil || !ok {
+			t.Fatalf("the member's document: %v %v", ok, err)
+		}
+		mem := workmem.NewMeter(t.Context(), 1)
+		defer mem.Release()
+		es, _, _, err := withHeld(t.Context(), mem, st, 1, "acme/hello", false, nil, lim)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range es {
+			a.held = append(a.held, e.normalized)
+		}
+		a.document, a.part = string(doc), string(part)
+		return a
+	}
+	want := read(0)
+	if n := len(listOf(t, []byte(want.document), "acme/hello")); n != 2 {
+		t.Fatalf("%d versions, want two", n)
+	}
+	for lost := 1; lost <= 2; lost++ {
+		got := read(lost)
+		if got.document != want.document {
+			t.Errorf("a read that starts over after %d rows renders\n%s\nwant\n%s", lost, got.document, want.document)
+		}
+		if got.part != want.part {
+			t.Errorf("a read that starts over after %d rows gives the merge\n%s\nwant\n%s", lost, got.part, want.part)
+		}
+		if !slices.Equal(got.held, want.held) {
+			t.Errorf("a read that starts over after %d rows holds %v, want %v", lost, got.held, want.held)
 		}
 	}
 }

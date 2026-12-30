@@ -123,9 +123,11 @@ func readmeText(r rows.Readme) []byte {
 	return r.Text
 }
 
-// Entries implements the port: the rows are read as they arrive, in one read transaction, and the row handed to visit is reused.
-func (s *Store) Entries(ctx context.Context, repoID int64, name string, visit func(*rows.Version) error) error {
+// Entries implements the port: the rows are read as they arrive, in one read transaction, and the row handed to visit is reused. begin runs
+// at the start of every attempt, because a retried transaction starts over.
+func (s *Store) Entries(ctx context.Context, repoID int64, name string, begin func(), visit func(*rows.Version) error) error {
 	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		begin()
 		ptx, ok := postgres.Unwrap(tx)
 		if !ok {
 			return errForeignTx

@@ -406,14 +406,7 @@ func (vm *vmerge) archivePart(ctx context.Context, held *workmem.Meter, m *vmemb
 		a, _, err := renderArchive(m.directory(ctx, vm.st, dirSources), nil)
 		return archiveOf(a), err
 	}
-	stored, files := map[string][]rows.File{}, 0
-	err := m.directory(ctx, vm.st, dirSources)(func(rows.Revision) error { return nil }, func(r *rows.File) error {
-		files++
-		c := *r
-		c.Description = nil
-		stored[r.Name] = append(stored[r.Name], c)
-		return nil
-	})
+	stored, files, err := filesByName(m.directory(ctx, vm.st, dirSources))
 	if err != nil {
 		return nil, err
 	}

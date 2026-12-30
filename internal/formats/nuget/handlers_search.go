@@ -286,8 +286,9 @@ func (b *scanBudget) refund(n int) { b.left.Add(int64(n)) }
 // version as one statement in one transaction, in rank order, a batch at a time as the rows
 // arrive (Q-NUGET-74): the repository is ranked once and every batch comes from one snapshot.
 // start runs at the beginning of every attempt, because a retried transaction starts over;
-// visit gets each batch, which it must not keep, and returns false to stop. The PostgreSQL store
-// implements it; a store without it is scanned in batches of Search with PerVersion.
+// visit gets each batch, which it must not keep, asks nothing of the database, and returns false
+// to stop. The PostgreSQL store implements it; a store without it is scanned in batches of
+// Search with PerVersion.
 type Scanner interface {
 	SearchScan(ctx context.Context, q rows.SearchQuery, batch int, start func(), visit func([]rows.SearchHit) (bool, error)) error
 }

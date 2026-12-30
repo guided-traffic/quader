@@ -149,7 +149,7 @@ func (a virtualAdapter) LocalDocument(ctx context.Context, rq *formats.Request, 
 	key := member.Name.String()
 	held := false
 	var x vdoc
-	err = st.Entries(ctx, member.ID, name, func(v *rows.Version) error {
+	err = st.Entries(ctx, member.ID, name, func() { held, x = false, vdoc{} }, func(v *rows.Version) error {
 		held = true
 		if (semver.ParseStability(v.Version) == semver.Dev) != dev {
 			return nil
@@ -291,13 +291,21 @@ func (a virtualAdapter) memberPart(ctx context.Context, texts *workmem.Meter, rq
 // address. What the appended entries hold is charged to mem after the walk: a wait for memory within it would hold a database connection.
 func withHeld(ctx context.Context, mem *workmem.Meter, st Store, repoID int64, name string, dev bool, listedEntries []remoteEntry, lim untrusted.Limits,
 ) ([]remoteEntry, map[string]bool, map[string]string, error) {
-	listed := make(map[string]bool, len(listedEntries))
-	for _, e := range listedEntries {
-		listed[e.normalized] = true
+	var (
+		listed, stored map[string]bool
+		sums           map[string]string
+		entries        []remoteEntry
+		held           int64
+	)
+	begin := func() {
+		listed = make(map[string]bool, len(listedEntries))
+		for _, e := range listedEntries {
+			listed[e.normalized] = true
+		}
+		stored, sums = map[string]bool{}, map[string]string{}
+		entries, held = slices.Clip(listedEntries), 0
 	}
-	stored, sums := map[string]bool{}, map[string]string{}
-	entries, held := slices.Clip(listedEntries), int64(0)
-	err := st.Entries(ctx, repoID, name, func(v *rows.Version) error {
+	err := st.Entries(ctx, repoID, name, begin, func(v *rows.Version) error {
 		r, ok := heldEntry(v, dev, lim)
 		if !ok {
 			return nil

@@ -10313,3 +10313,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, area `cranremote`, inside the case of the shadowing check | the list of built packages read through the remote, one refused upload, the query's order and its two forms | under 0.1 s; the area 9.5 s | one built package more on the stub, two rows | none measurable |
 
 No new area, no client and no end-to-end case. With 25 formats the same: the check is CRAN's own.
+
+## 577. What rows read a second time add (SRF-ROWSINTX-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/composer` | a read that starts over after one and after two rows: a local's document, a member's part of a merge, a remote's stored versions | under 0.01 s | two versions | none measurable |
+| Unit, `internal/formats/cran` | the same for the files a remote stores, holds and archives | under 0.01 s | two files of a few hundred bytes | none measurable |
+| Unit, `internal/formats/helm` | the claims of a virtual index, asked after the rows are read | under 0.01 s | two rows | none measurable |
+
+No integration case, no client and no end-to-end case. With 25 formats the same: a format that renders from a stream of rows adds one such
+case.

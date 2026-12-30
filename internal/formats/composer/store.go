@@ -24,7 +24,8 @@ type Store interface {
 	PutVersion(ctx context.Context, tx formats.Tx, v rows.Version) error
 	// Entries calls visit with each live version of a package, the newest first by the sort key, one row at a time (R-COMPOSER-005): a
 	// document is rendered while the rows are read, never with all of them in memory. An error of visit ends the read and is returned.
-	Entries(ctx context.Context, repoID int64, name string, visit func(*rows.Version) error) error
+	// begin is called at each start of the read, which may start over; visit asks nothing of the database.
+	Entries(ctx context.Context, repoID int64, name string, begin func(), visit func(*rows.Version) error) error
 	// StoredVersions lists at most limit live versions of a package as written, the newest upload first.
 	StoredVersions(ctx context.Context, repoID int64, name string, limit int) ([]string, error)
 	// RecordPublished records package.published of an upload or a copy in tx.

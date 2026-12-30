@@ -331,7 +331,8 @@ func (vi *virtualIndex) render(ctx context.Context) ([]byte, error) {
 
 // part reads the rows of the member at place i: a local member's versions, a remote member's upstream entries with what it stored, or what
 // a remote member stored alone, for a caller who may not fill it, for a member left out and for an upstream without an index. A chart kept
-// away from the member and a version its delivery rules hold back are not in it.
+// away from the member and a version its delivery rules hold back are not in it. The claims are asked after the rows are read: the answer
+// may be read from the database, and the rows' transaction holds a connection.
 func (vi *virtualIndex) part(ctx context.Context, i int) ([]ventry, error) {
 	m := vi.ms[i]
 	read := vi.st.IndexRows
@@ -339,26 +340,14 @@ func (vi *virtualIndex) part(ctx context.Context, i int) ([]ventry, error) {
 		read = vi.st.RemoteIndexRows
 	}
 	var (
-		out      []ventry
-		name     string
-		away     bool
-		changed  time.Time
-		rowError error
+		out     []ventry
+		changed time.Time
 	)
 	err := read(ctx, m.pm.Member.ID, func(r rows.Revision) error {
-		out, name = out[:0], ""
+		out = out[:0]
 		m.rev, changed = r, r.ChangedAt
 		return nil
 	}, func(r *rows.IndexRow) error {
-		if r.Name != name {
-			name = r.Name
-			if away, rowError = vi.keptAway(ctx, i, name); rowError != nil {
-				return rowError
-			}
-		}
-		if away {
-			return nil
-		}
 		e, ok := entryAt(r, i)
 		if !ok || !delivers(m.set, e.row.Name, e.canon) {
 			return nil
@@ -369,7 +358,21 @@ func (vi *virtualIndex) part(ctx context.Context, i int) ([]ventry, error) {
 		out = append(out, e)
 		return nil
 	})
-	return out, err
+	if err != nil {
+		return nil, err
+	}
+	kept := out[:0]
+	for _, e := range out {
+		away, err := vi.keptAway(ctx, i, e.row.Name)
+		if err != nil {
+			return nil, err
+		}
+		if !away {
+			kept = append(kept, e)
+		}
+	}
+	clear(out[len(kept):])
+	return kept, nil
 }
 
 // keptAway asks whether the claims, pin rules or patterns keep a chart from the member at place i, once per chart and member, and records

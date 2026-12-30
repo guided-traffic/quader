@@ -145,6 +145,7 @@ func renderDocument(ctx context.Context, st Store, repoID int64, name string, wa
 	}
 	buf := append([]byte(`{"minified":"`+minified+`","packages":{`), quoted...)
 	buf = append(buf, ":["...)
+	head := len(buf)
 	if len(want) > 0 {
 		wanted := make(map[string]bool, len(want))
 		for _, v := range want {
@@ -152,7 +153,9 @@ func renderDocument(ctx context.Context, st Store, repoID int64, name string, wa
 		}
 		var m minify.Minifier
 		n := 0
-		err := st.Entries(ctx, repoID, name, func(v *rows.Version) error {
+		// A read that starts over starts the document over.
+		begin := func() { buf, m, n = buf[:head], minify.Minifier{}, 0 }
+		err := st.Entries(ctx, repoID, name, begin, func(v *rows.Version) error {
 			if !wanted[v.Version] {
 				return nil
 			}

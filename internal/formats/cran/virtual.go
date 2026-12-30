@@ -199,7 +199,7 @@ func archivedBy(parts []varchive, name string, away func(member int, name string
 // storedFiles are the files read yields whose names the filter lets pass, copied: what a remote stores of a directory, for storedIndex.
 func storedFiles(read func(begin func(rows.Revision) error, file func(*rows.File) error) error, filter nameFilter) ([]*rows.File, error) {
 	var out []*rows.File
-	err := read(func(rows.Revision) error { return nil }, func(r *rows.File) error {
+	err := read(func(rows.Revision) error { out = nil; return nil }, func(r *rows.File) error {
 		if filter == nil || filter(r.Name) {
 			c := *r
 			out = append(out, &c)
@@ -207,6 +207,23 @@ func storedFiles(read func(begin func(rows.Revision) error, file func(*rows.File
 		return nil
 	})
 	return out, err
+}
+
+// filesByName are the files read yields by their names, copied without their DESCRIPTION, and how many they are: what a remote stores of the
+// sources, for joinedArchive.
+func filesByName(read func(begin func(rows.Revision) error, file func(*rows.File) error) error) (map[string][]rows.File, int, error) {
+	var (
+		out map[string][]rows.File
+		n   int
+	)
+	err := read(func(rows.Revision) error { out, n = map[string][]rows.File{}, 0; return nil }, func(r *rows.File) error {
+		n++
+		c := *r
+		c.Description = nil
+		out[r.Name] = append(out[r.Name], c)
+		return nil
+	})
+	return out, n, err
 }
 
 // storedIndex is what a remote lists to a caller who may not fill it, directly or as a member (R-AUTHZ-008, Q-REPO-113, Q-CRAN-81): of

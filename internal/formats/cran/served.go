@@ -174,7 +174,11 @@ func heldFiles(ctx context.Context, st Store, repoID int64, x *upstreamIndex, fi
 		}
 		best = newest{}
 	}
-	err := st.Directory(ctx, repoID, x.dir.String(), func(rows.Revision) error { return nil }, func(r *rows.File) error {
+	begin := func(rows.Revision) error {
+		out, cur, best = nil, "", newest{}
+		return nil
+	}
+	err := st.Directory(ctx, repoID, x.dir.String(), begin, func(r *rows.File) error {
 		if x.lists(r.Name) || (filter != nil && !filter(r.Name)) || (view != nil && !view.Version(r.Name, r.Version)) {
 			return nil
 		}
@@ -266,13 +270,8 @@ func (f *Format) handleRemoteArchive(ctx context.Context, rq *formats.Request, w
 		}
 	}
 	l.render = func(ctx context.Context, st Store, filter nameFilter) ([]byte, error) {
-		stored, files := map[string][]rows.File{}, 0
-		err := st.Directory(ctx, rq.RepoRef().ID, dirSources, func(rows.Revision) error { return nil }, func(r *rows.File) error {
-			files++
-			c := *r
-			c.Description = nil
-			stored[r.Name] = append(stored[r.Name], c)
-			return nil
+		stored, files, err := filesByName(func(begin func(rows.Revision) error, file func(*rows.File) error) error {
+			return st.Directory(ctx, rq.RepoRef().ID, dirSources, begin, file)
 		})
 		if err != nil {
 			return nil, err

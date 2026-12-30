@@ -31,6 +31,8 @@ type twin struct {
 	// was queued.
 	indexes map[int64][]twinIndex
 	fills   []int64
+	// lost is how many files Directory hands over before it starts over, as a transaction repeated after a lost connection does.
+	lost int
 }
 
 // twinIndex is a package list a remote of the twin stores, the source list first.
@@ -158,12 +160,14 @@ func (t *twin) Directory(_ context.Context, repoID int64, dir string, begin func
 	t.mu.Lock()
 	rev, files := t.revs[fmt.Sprint(repoID, "/", dir)], t.live(repoID, dir)
 	t.mu.Unlock()
-	if err := begin(rev); err != nil {
-		return err
-	}
-	for i := range files {
-		if err := file(&files[i]); err != nil {
+	for _, attempt := range [][]rows.File{files[:min(t.lost, len(files))], files} {
+		if err := begin(rev); err != nil {
 			return err
+		}
+		for i := range attempt {
+			if err := file(&attempt[i]); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

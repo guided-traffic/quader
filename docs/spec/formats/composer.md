@@ -249,6 +249,7 @@ unit `TestR_COMPOSER_005_TheVersionsOfAListAreBoundedTogether`, `TestR_COMPOSER_
 - **Minified** (Q-COMPOSER-3): each version after the first carries only the keys that differ from the version before it, `"__unset"`
   for a key it lacks, as composer/metadata-minifier 1.0.1 writes it [V-doc]. Measured for `monolog/monolog` with `source` dropped and
   `dist` rewritten: 77,578 bytes minified against 219,417 expanded, 8,459 against 9,216 with gzip [I: computed on the live document].
+  A read of the rows that starts over after a lost connection starts the document over.
 - **Compressed** when the request's `Accept-Encoding` takes gzip, which Composer's sends (`deflate, gzip, br, zstd` [V-run]); the format
   renders, compresses and caches a document once per revision of its inputs (the rendition cache, `RenditionCache` of
   [host.go](../../../internal/formats/host.go) [V]); the platform's compression of JSON answers covers `/api/v1/` only

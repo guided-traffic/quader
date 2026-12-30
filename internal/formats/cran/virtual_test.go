@@ -187,3 +187,31 @@ func exposedVirtual() *formattest.ExposedVirtual {
 		Package: "acmeexposed", Versions: versions, Hidden: "2.0", Documents: []string{"src/contrib/" + FilePackages},
 	}
 }
+
+// TestR_CRAN_020_AReadThatStartsOverListsEachFileOnce: a remote's files of a directory, read again after a lost connection, stand once in
+// what it stores, in what it still holds beside its upstream's index and in its archive. Unit, two files of a few hundred bytes.
+func TestR_CRAN_020_AReadThatStartsOverListsEachFileOnce(t *testing.T) {
+	st := newTwin()
+	for i, sp := range []crantest.Spec{crantest.Source("acmehello", "1.0.0"), crantest.Source("acmetool", "1.0.0")} {
+		st.files[int64(i+1)] = fileOf(t, int64(i+1), dirSources, crantest.SourceFile(sp), crantest.Build(sp))
+	}
+	repo := st.files[1].RepoID
+	directory := func(begin func(rows.Revision) error, file func(*rows.File) error) error {
+		return st.Directory(t.Context(), repo, dirSources, begin, file)
+	}
+	for lost := 0; lost <= 2; lost++ {
+		st.lost = lost
+		stored, err := storedFiles(directory, nil)
+		if err != nil || len(stored) != 2 {
+			t.Errorf("a read that starts over after %d files: %d stored files, %v, want 2", lost, len(stored), err)
+		}
+		held, err := heldFiles(t.Context(), st, repo, &upstreamIndex{dir: contribDir{kind: dirSource}, files: map[string]int{}}, nil, nil)
+		if err != nil || len(held) != 2 {
+			t.Errorf("a read that starts over after %d files: %d held files, %v, want 2", lost, len(held), err)
+		}
+		archived, n, err := filesByName(directory)
+		if err != nil || n != 2 || len(archived["acmehello"]) != 1 || len(archived["acmetool"]) != 1 {
+			t.Errorf("a read that starts over after %d files: %d files by name, %v, want 2", lost, n, err)
+		}
+	}
+}
