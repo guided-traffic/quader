@@ -22316,10 +22316,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MAL
 
-176 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
+177 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
 
 <details>
-<summary>Q-MAL: 176 questions</summary>
+<summary>Q-MAL: 177 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22499,6 +22499,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-59570](spec/malware-scanning.md#q-mal-59570--a-clamd-that-cannot-write-its-temporary-files-is-a-full-disk-of-its-replica) | A `clamd` that cannot write its temporary files is a full disk of its replica | Decided by the development agent on 2026-12-27 in building package GAP-16 | (a) `clamd`'s text; for a file of an unpacking also whether the volume has the room one call may need, asked of `clamd` itself; (d) `503` `scanner_disk_failed`: it rests, the call goes to another at once; the pod is not ready (reason `disk`) and takes no call until a small file, tried every 30 seconds, is written | — |
 | [Q-MAL-59580](spec/malware-scanning.md#q-mal-59580--two-scanners-or-the-only-one-put-a-signature-set-back) | Two scanners, or the only one, put a signature set back | Decided by the development agent on 2026-12-27 in building package GAP-16 | (a) A second scanner's refusal of the same version within 15 minutes, or the refusal of the only scanner that can scan; (d) Its loader ends its `clamd`, as before, and tries the set again after ten minutes; it rests meanwhile, its calls go to the others, and the audit log names it | — |
 | [Q-MAL-68190](spec/malware-scanning.md#q-mal-68190--a-clean-verdict-outlives-one-check-without-a-result) | A clean verdict outlives one check without a result | Decided by the development agent on 2026-12-30 in deciding package SRF-CLEANFAILED-1 | (d) As (b), once: the file is checked again a day later, and a second check without a result replaces the verdict | — |
+| [Q-MAL-77090](spec/malware-scanning.md#q-mal-77090--a-first-read-that-is-cut-goes-on-from-the-byte-it-reached) | A first read that is cut goes on from the byte it reached | Decided by the development agent on 2026-12-30 in deciding package SRF-SPLITATTEMPT-1 | (a) The first read goes on from the byte it reached, as every further one | — |
 
 </details>
 

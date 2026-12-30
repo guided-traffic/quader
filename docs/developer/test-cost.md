@@ -9967,3 +9967,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/malware/scanner` | `TestR_MAL_008_AFindBeforeABoundCounts`, nine calls | 0.05 s | blobs of under 4 KiB that unpack to 128 KiB | none measurable |
 
 No client, no integration case and no end-to-end case. With 25 formats the same: the walk is one for every format.
+
+## 547. What a first read that goes on adds (SRF-SPLITATTEMPT-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/malware/scanner` | `TestR_MAL_007_AFirstReadThatIsCutGoesOn`, eleven calls; the stand-in cuts by bytes, not by a clock, and one call ends at its own time of 60 ms | 0.13 s | blobs of under 8 KiB | none measurable |
+
+No client, no integration case and no end-to-end case. With 25 formats the same: the read is one for every format.
