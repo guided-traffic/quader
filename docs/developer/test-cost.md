@@ -9625,3 +9625,15 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `postgres` | the pages of a root in `TestR_RPM_012_TheSumsOfARoot` | under 0.1 s | the rows the test holds | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows.
+
+## 518. What a sparse entry past the bound adds (SRF-SPARSECHECK-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/malware/unpack` | `TestR_MAL_007_ASparseEntryPastTheBoundIsNotExpanded`, `TestR_MAL_008_ASparseEntryPastTheBoundOfTheBlobsOwnTarIsTold`, `TestR_MAL_007_ATarWithASparseEntryPastTheBoundThatBreaksIsHandedOnOnce`; two cases more in `TestR_MAL_008_ASparseEntryAndAnEntryThatBreaksOffAreBounded` | 0.03 s | tars of 3 to 5 KiB, one blob of 70 KiB; the holes are never made | none measurable |
+| Unit, `internal/malware/scanner` | `TestR_MAL_007_ASparseEntryPastTheBoundDoesNotEndTheCheck`, against the fake `clamd` | 0.03 s | seven blobs of at most 5 KiB | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows. The pinned ClamAV's answer for such a tar was measured once by hand
+(malware-scanning.md R-MAL-030).
