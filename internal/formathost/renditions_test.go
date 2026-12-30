@@ -2,13 +2,18 @@ package formathost
 
 import (
 	"bytes"
+	"container/list"
 	"context"
 	"errors"
+	"reflect"
 	"runtime"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
+	"unsafe"
 
+	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 )
@@ -185,7 +190,7 @@ func flightsOf(rc formats.RenditionCache) *flights[formats.RenditionKey, []byte]
 
 // TestR_ARCH_012_TheBudgetEvictsTheLeastRecentlyUsedRendition: renditions past the budget evict the one read least recently, never one
 // read since; a format whose keys are the digests of its inputs (Hex's signed resources, formats/hex.md Q-HEX-117) relies on it as its
-// only bound. Microseconds, nine documents of 900 bytes in a budget of 8,000.
+// only bound. Microseconds, seven documents of 700 bytes in a budget of 8,000.
 func TestR_ARCH_012_TheBudgetEvictsTheLeastRecentlyUsedRendition(t *testing.T) {
 	rc, err := NewRenditionCache(reg2(t), 8_000)
 	if err != nil {
@@ -194,14 +199,14 @@ func TestR_ARCH_012_TheBudgetEvictsTheLeastRecentlyUsedRendition(t *testing.T) {
 	key := func(i int) formats.RenditionKey {
 		return formats.RenditionKey{Repo: formats.RepoRef{ID: 1, Name: qr("k")}, Variant: "packages/p", Settings: string(rune('a' + i))}
 	}
-	doc := bytes.Repeat([]byte("x"), 900)
-	for i := range 6 { // 6 × (900 + 256) = 6,936 bytes
+	doc := bytes.Repeat([]byte("x"), 700)
+	for i := range 6 { // 6 × (700 + 14 of the key + 600 of the entry) = 7,884 bytes
 		rc.Put(key(i), doc)
 	}
 	if _, ok := rc.Get(key(0)); !ok {
 		t.Fatal("six renditions within the budget lost the first")
 	}
-	rc.Put(key(6), doc) // 8,092 bytes: the least recently read, key 1, goes
+	rc.Put(key(6), doc) // 9,198 bytes: the least recently read, key 1, goes
 	if _, ok := rc.Get(key(1)); ok {
 		t.Error("the least recently read rendition stayed past the budget")
 	}
@@ -209,5 +214,127 @@ func TestR_ARCH_012_TheBudgetEvictsTheLeastRecentlyUsedRendition(t *testing.T) {
 		if _, ok := rc.Get(key(i)); !ok {
 			t.Errorf("rendition %d, read or put since, was evicted", i)
 		}
+	}
+}
+
+// weightOf is what the rendition cache of reg weighs.
+func weightOf(t *testing.T, reg *cache.Registry) int64 {
+	t.Helper()
+	for _, s := range reg.Stats() {
+		if s.Name == RenditionCacheName {
+			return s.Bytes
+		}
+	}
+	t.Fatal("the rendition cache is not registered")
+	return 0
+}
+
+// entryBytes is what an entry of the rendition cache takes beside its document and its key's text: the key twice, in the map and in the entry,
+// with the document's slice, the entry's weight and time, the list's element and the map's pointer to it, and 64 bytes for the map's spare
+// room and the allocator's rounding.
+const entryBytes = int64(2*unsafe.Sizeof(formats.RenditionKey{})+unsafe.Sizeof([]byte(nil))+unsafe.Sizeof(int64(0))+unsafe.Sizeof(time.Time{})+
+	unsafe.Sizeof(list.Element{})+unsafe.Sizeof(&list.Element{})) + 64
+
+// TestR_ARCH_018_ARenditionWeighsTheMemoryItTakes: a kept document weighs its slice's capacity, its key's text and entryBytes; one with more
+// than a quarter of its memory unused is kept as a copy of its length, by Put and by Load, and the caller's slice stays as it was. The bound
+// of an eighth of the budget is on the document's length. Unit tier, microseconds, one slice of 64 KiB.
+func TestR_ARCH_018_ARenditionWeighsTheMemoryItTakes(t *testing.T) {
+	k := formats.RenditionKey{Variant: "v"}
+	const entry = 1 + entryBytes // the key's text and the entry
+	kept := func(t *testing.T, budget int64, put func(formats.RenditionCache)) ([]byte, int64) {
+		t.Helper()
+		reg := reg2(t)
+		rc, err := NewRenditionCache(reg, budget)
+		if err != nil {
+			t.Fatal(err)
+		}
+		put(rc)
+		b, _ := rc.Get(k)
+		return b, weightOf(t, reg)
+	}
+
+	roomy := append(make([]byte, 0, 64<<10), bytes.Repeat([]byte("x"), 1<<10)...)
+	for name, put := range map[string]func(formats.RenditionCache){
+		"Put": func(rc formats.RenditionCache) { rc.Put(k, roomy) },
+		"Load": func(rc formats.RenditionCache) {
+			b, err := rc.Load(t.Context(), k, func(context.Context) ([]byte, error) { return roomy, nil })
+			if err != nil || &b[0] != &roomy[0] {
+				t.Errorf("Load gave its caller another slice than the one rendered: %v", err)
+			}
+		},
+	} {
+		b, weight := kept(t, 1<<20, put)
+		if !bytes.Equal(b, roomy) || cap(b) != len(b) {
+			t.Errorf("%s: kept %d bytes in a slice of %d, want 1,024 in one of its length", name, len(b), cap(b))
+		}
+		if weight != 1<<10+entry {
+			t.Errorf("%s: weighs %d, want %d", name, weight, 1<<10+entry)
+		}
+	}
+	if len(roomy) != 1<<10 || cap(roomy) != 64<<10 {
+		t.Errorf("the caller's slice is now %d of %d", len(roomy), cap(roomy))
+	}
+
+	for _, c := range []struct {
+		name   string
+		len    int
+		copied bool
+	}{
+		{"an eighth unused", 896, false},
+		{"a quarter unused", 768, false},
+		{"more than a quarter unused", 767, true},
+	} {
+		doc := make([]byte, c.len, 1<<10)
+		b, weight := kept(t, 1<<20, func(rc formats.RenditionCache) { rc.Put(k, doc) })
+		want := 1<<10 + entry
+		if c.copied {
+			want = int64(c.len) + entry
+		}
+		if copied := &b[0] != &doc[0]; copied != c.copied || weight != want {
+			t.Errorf("%s: copied %v, weighs %d, want %v and %d", c.name, copied, weight, c.copied, want)
+		}
+	}
+
+	for size, want := range map[int]bool{1_000: true, 1_001: false} {
+		if b, _ := kept(t, 8_000, func(rc formats.RenditionCache) { rc.Put(k, make([]byte, size)) }); (b != nil) != want {
+			t.Errorf("a document of %d bytes in a budget of 8,000: kept %v, want %v", size, b != nil, want)
+		}
+	}
+}
+
+// TestR_ARCH_018_EveryTextOfARenditionsKeyWeighs: each text field of the key, those of the repository's reference included, adds its length,
+// so a field added to the key cannot be left out of the weight. Unit tier, microseconds, no document.
+func TestR_ARCH_018_EveryTextOfARenditionsKeyWeighs(t *testing.T) {
+	const text = "seventeen letters"
+	fields := 0
+	var each func(k *formats.RenditionKey, v reflect.Value, name string)
+	each = func(k *formats.RenditionKey, v reflect.Value, name string) {
+		switch v.Kind() {
+		case reflect.Struct:
+			for i := range v.NumField() {
+				each(k, v.Field(i), name+"."+v.Type().Field(i).Name)
+			}
+		case reflect.String:
+			fields++
+			v.SetString(text)
+			reg := reg2(t)
+			rc, err := NewRenditionCache(reg, 8_000)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rc.Put(*k, nil)
+			if got := weightOf(t, reg); got != int64(len(text))+entryBytes {
+				t.Errorf("%s: an entry of a key with this text alone weighs %d, want %d", name, got, int64(len(text))+entryBytes)
+			}
+			v.SetString("")
+		case reflect.Int, reflect.Int64: // no text
+		default:
+			t.Errorf("%s is a %s: say here and in the weight what it holds", name, v.Kind())
+		}
+	}
+	var k formats.RenditionKey
+	each(&k, reflect.ValueOf(&k).Elem(), "RenditionKey")
+	if fields < 9 {
+		t.Errorf("%d text fields found", fields)
 	}
 }

@@ -9757,3 +9757,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `condalocal` | an assertion in the case of a narrowed caller: two requests and a query | not measured apart; the area takes 13 s | none | none measurable |
 
 No client and no end-to-end case. With 25 formats nothing grows.
+
+## 529. What the weight of a kept rendition adds (SRF-RENDITIONWEIGHT-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formathost` | two tests: what an entry weighs and when its document is copied; every text field of the key | under 0.01 s together | one slice of 64 KiB, the others of a kilobyte | none measurable |
+
+No integration case, no client and no end-to-end case. With 25 formats nothing grows.

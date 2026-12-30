@@ -267,6 +267,11 @@ empty caches 1,114 slots for 1 GiB, 278 for 256 MiB and 2,228 for 2 GiB; with th
 container and 986 for 2 GiB, which is the floor the chart checks. The 80 % and 70 % of the heap gate are constants
 ([Q-ARCH-240](../spec/architecture.md#q-arch-240--a-replica-admits-what-its-memory-holds-memory-slots-and-a-heap-gate-in-step-4)).
 
+`cache.rendition_bytes` counts the memory of a document and its key, and one document may take an eighth of it
+([Q-ARCH-1360](../spec/architecture.md#q-arch-1360--the-rendition-cache-renders-a-key-once-while-in-flight-and-keeps-its-bound-of-an-eighth)):
+raise it where large lists are downloaded often, by callers who read only some of their packages above all, whose lists are documents of
+their own. A value above 0 that is too small for one entry, under about a kilobyte, keeps nothing: write 0 to turn the cache off.
+
 ## Remote curation keys
 
 The installation's keys of the curation of a remote repository ([remote_curation.go](../../internal/config/remote_curation.go),

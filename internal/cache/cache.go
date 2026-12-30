@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"slices"
 	"sync"
 	"time"
@@ -55,6 +56,17 @@ type entry[K comparable, V any] struct {
 	val    V
 	weight int64
 	at     time.Time
+}
+
+// entrySlack is what an entry takes beyond the sizes of its parts: its share of the map's spare room and the allocator's rounding.
+const entrySlack = 64
+
+// EntryBytes is what an entry of a Cache[K, V] takes beside what its key and its value point to, for a [Options].Weigh that counts memory:
+// the entry with its key and value, its list element, and the map's key and pointer.
+func EntryBytes[K comparable, V any]() int64 {
+	parts := reflect.TypeFor[entry[K, V]]().Size() + reflect.TypeFor[list.Element]().Size() + reflect.TypeFor[K]().Size() +
+		reflect.TypeFor[*list.Element]().Size()
+	return int64(parts) + entrySlack //nolint:gosec // the sizes of a few types
 }
 
 // Register creates a cache in the registry. It panics on a programming error: a

@@ -1774,7 +1774,7 @@
         },
         "rendition_bytes": {
           "default": "256MiB",
-          "description": "Per replica: rendered package documents.",
+          "description": "Per replica: rendered package documents, of all formats and repositories together; the least recently used goes first. One document may take an eighth of it. A larger one is served and not kept: it is made again when a client downloads it again.",
           "type": [
             "string",
             "integer"

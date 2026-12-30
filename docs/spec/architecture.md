@@ -6087,6 +6087,10 @@ Caches:
 - **A format keeps nothing parsed of its own.** What is worth keeping of a stored document from one request to the next goes through
   `Host.Readings()`, weighs its bytes and counts in `cache.reading_bytes`
   ([Q-ARCH-72510](#q-arch-72510--what-a-format-keeps-parsed-of-a-stored-document-lives-in-one-cache-of-the-core)).
+- **The rendition cache** (`cache.rendition_bytes`): an entry weighs the memory its document takes and its key's text; a document with
+  much unused memory is copied to its length before it is kept. The cache is one for all formats and repositories, the least recently used
+  leaving first ([Q-ARCH-122780](#q-arch-122780--a-kept-rendition-weighs-the-memory-it-takes)). Tests:
+  `TestR_ARCH_018_ARenditionWeighsTheMemoryItTakes`, `TestR_ARCH_018_EveryTextOfARenditionsKeyWeighs` (unit).
 - Caches live in the replica's memory. Valkey holds no shared copy of a cache that serves clients
   or decides access (R-ARCH-030, Q-ARCH-16).
 - **A fill never re-inserts an invalidated value.** A cache filled from PostgreSQL on a miss reads,
@@ -18850,7 +18854,8 @@ fill of a lost document every error is the reading request's own.
 The bound of
 one entry stays an eighth of the budget: the largest cut file measured, 17.6 MB of a root of 26,820 packages, lies below it at the
 default budget, and a larger bound would let one root's file push out a fifth or more of every other format's documents; an installation
-that serves larger roots raises `cache.rendition_bytes` (Q-RPM-35381). The method is an addition, recorded in
+that serves larger roots raises `cache.rendition_bytes` (Q-RPM-35381). What an entry weighs is
+[Q-ARCH-122780](#q-arch-122780--a-kept-rendition-weighs-the-memory-it-takes)'s. The method is an addition, recorded in
 [ADR-725](../decisions.md#adr-725--the-rendition-cache-renders-a-key-once-while-in-flight): `ContractVersion` stays. **Applied in the
 spec:** R-ARCH-012 and R-ARCH-008's contract block.
 
@@ -23116,6 +23121,30 @@ failure of an item to record:
 A file's malware check keeps its own rule: it fails at once, because its verdict opens a download (R-MAL-047).
 
 **Applied in the spec:** R-ARCH-028.
+
+### Q-ARCH-122780 · A kept rendition weighs the memory it takes
+
+Status: **Decided by the development agent on 2026-12-30** (package SRF-RENDITIONWEIGHT-1) — selected from the options below; it stands
+until the owner objects. **Built:** `renditionWeight` and `Put` of [renditions.go](../../internal/formathost/renditions.go), `EntryBytes` of
+[cache.go](../../internal/cache/cache.go). Tests:
+`TestR_ARCH_018_ARenditionWeighsTheMemoryItTakes`, `TestR_ARCH_018_EveryTextOfARenditionsKeyWeighs` (unit).
+
+Context: the admission of requests subtracts what the caches hold now
+([Q-ARCH-328](#q-arch-328--admission-charges-the-bytes-a-request-holds-and-the-caches-hold-now-not-a-worst-case-per-request-and-the-caches-budgets)),
+so an entry's weight has to be the memory it takes: a document written into a growing buffer may have memory it does not use, and a key has
+text of its own.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The document's length and a fixed amount for the entry | Nothing to build | Leaves out unused memory and the key |
+| (b) The slice's capacity, the key's text and a fixed amount | The memory held | Unused memory takes the place of documents |
+| **(c) (b), and a document with much unused memory is copied to its length before it is kept (chosen)** | Counted right and used well, in one place for every format | One short copy when such a document is kept |
+
+**Choice:** (c). An entry weighs its slice's capacity, the text fields of its key and what the entry itself takes. A document whose unused memory is more than
+a quarter of its capacity is copied. The bound of an eighth of the budget stays on the document's length, and the requests that wait for a
+rendering get the document as it was made.
+
+**Applied in the spec:** R-ARCH-018.
 
 ## What this does not cover
 

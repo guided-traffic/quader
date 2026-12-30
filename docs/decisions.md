@@ -18542,10 +18542,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-528 questions on [spec/architecture.md](spec/architecture.md).
+529 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 528 questions</summary>
+<summary>Q-ARCH: 529 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -19077,6 +19077,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-105540](spec/architecture.md#q-arch-105540--a-statement-that-reads-a-repositorys-settings-says-how-it-is-ordered-with-a-save) | A statement that reads a repository's settings says how it is ordered with a save | Decided by the development agent on 2026-12-29 | (a), with the sentence of (c) beside it: the test fails the build, the sentence says what to do then. | — |
 | [Q-ARCH-114060](spec/architecture.md#q-arch-114060--a-saved-retention-holds-for-the-next-removal-of-a-run) | A saved retention holds for the next removal of a run | Decided by the development agent on 2026-12-29 | (a) in both. | — |
 | [Q-ARCH-122640](spec/architecture.md#q-arch-122640--a-panic-in-one-items-work-of-a-job-is-that-items-failure) | A panic in one item's work of a job is that item's failure | Decided by the development agent on 2026-12-30 | (a). | — |
+| [Q-ARCH-122780](spec/architecture.md#q-arch-122780--a-kept-rendition-weighs-the-memory-it-takes) | A kept rendition weighs the memory it takes | Decided by the development agent on 2026-12-30 | (c). | — |
 
 </details>
 

@@ -48,7 +48,9 @@ auth:
     password_file: /var/run/secrets/quader/break-glass/password
     show_on_login_page: true             # no sign-in provider is configured, so the form is the way in
 cache:
-  rendition_bytes: 32MiB                 # default 256MiB; the caches are sized for the small memory limit of the server
+  # The caches are sized for the small memory limit of the server. One rendered document may take an eighth of rendition_bytes, 4 MiB here:
+  # a larger one is made again at each download.
+  rendition_bytes: 32MiB                 # default 256MiB
   reading_bytes: 32MiB                   # default 128MiB
 proxy:
   metadata_cache_bytes: 16MiB            # default 128MiB
