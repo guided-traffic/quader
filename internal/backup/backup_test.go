@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/backup/format"
@@ -102,17 +104,11 @@ func (f *fakeStore) Heartbeat(_ context.Context, _ string, _ State, p Progress, 
 	return nil
 }
 
-func (f *fakeStore) renewals() (renewed, plain int) {
+// recorded returns the heartbeats so far.
+func (f *fakeStore) recorded() []beat {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	for _, b := range f.beats {
-		if b.renew {
-			renewed++
-		} else {
-			plain++
-		}
-	}
-	return
+	return slices.Clone(f.beats)
 }
 
 func (f *fakeStore) Begin(_ context.Context, r NewRun) (Run, error) {
@@ -138,22 +134,32 @@ func (f *fakeStore) Active(context.Context) (Run, bool, time.Time, error) {
 
 func TestHandle(t *testing.T) {
 	timing := Timing{Lease: time.Second, Heartbeat: 10 * time.Millisecond, Stall: 80 * time.Millisecond, Finalize: 10 * time.Millisecond}
+	// On the test's own clock, which moves only when every goroutine waits: each heartbeat has ended before the test looks. Unit, no data.
 	t.Run("R-BAK-013 the lease is renewed only while the run makes progress", func(t *testing.T) {
-		f := &fakeStore{}
-		h, ctx := StartHandle(context.Background(), f, Run{ID: "r", State: StateCopying}, Timing{Lease: time.Second, Heartbeat: 10 * time.Millisecond, Stall: time.Minute, Finalize: 10 * time.Millisecond}, nil)
-		defer h.Stop()
-		for range 5 {
-			h.Update(func(p *Progress) { p.BlobsCopied++ })
-			time.Sleep(12 * time.Millisecond)
-		}
-		time.Sleep(60 * time.Millisecond) // idle: heartbeats continue without renewing
-		renewed, plain := f.renewals()
-		if renewed == 0 || plain == 0 {
-			t.Fatalf("renewed=%d plain=%d: want both progress heartbeats and idle ones", renewed, plain)
-		}
-		if ctx.Err() != nil {
-			t.Fatalf("the run was cancelled: %v", context.Cause(ctx))
-		}
+		synctest.Test(t, func(t *testing.T) {
+			const interval = 15 * time.Second
+			f := &fakeStore{}
+			h, ctx := StartHandle(t.Context(), f, Run{ID: "r", State: StateCopying}, Timing{Lease: 5 * time.Minute, Heartbeat: interval, Stall: 30 * time.Minute, Finalize: 30 * time.Second}, nil)
+			defer h.Stop()
+			time.Sleep(interval / 2) // the run reports its progress, and the test looks, between two heartbeats
+			var want []beat
+			copied := int64(0)
+			for _, updates := range []int{1, 0, 0, 3, 0} { // per interval; three in one renew once, not at the idle heartbeat after it too
+				for range updates {
+					h.Update(func(p *Progress) { p.BlobsCopied++ })
+					copied++
+				}
+				time.Sleep(interval)
+				synctest.Wait()
+				want = append(want, beat{renew: updates > 0, p: Progress{BlobsCopied: copied}})
+				if got := f.recorded(); !slices.Equal(got, want) {
+					t.Fatalf("heartbeats = %+v, want %+v", got, want)
+				}
+			}
+			if ctx.Err() != nil {
+				t.Fatalf("the run was cancelled: %v", context.Cause(ctx))
+			}
+		})
 	})
 	t.Run("R-BAK-013 a run without progress for stall_timeout cancels itself with ErrStalled", func(t *testing.T) {
 		f := &fakeStore{}
