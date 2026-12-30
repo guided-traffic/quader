@@ -202,8 +202,9 @@ flowchart LR
 
 - **Knowing a digest is not enough.** One of the files that hold the blob must be one the caller may list (the file search's rule,
   `KindMetadata` with `Listing: true`, so a reader of an unlisted repository's level who could fetch a known path gets nothing) and
-  download now: admitted by the patterns and the format, held by no gate (malware, vulnerability block, signatures, delivery rules)
-  ([storage.md](../spec/storage.md) Q-STOR-783, `linkable` of [deploy_checksum.go](../../internal/files/deploy_checksum.go)). The link
+  download now: admitted by the patterns and the format, held by no gate (malware, vulnerability block, signatures, delivery rules),
+  and read by the caller as an artifact, by the decision of its download: who reads metadata alone (`content:metadata-read`) lists the
+  file and links nothing ([storage.md](../spec/storage.md) Q-STOR-783, `linkable` of [deploy_checksum.go](../../internal/files/deploy_checksum.go)). The link
   gives the caller nothing a download and an upload would not.
 - **One answer for every refusal.** Unknown content, content only unreadable files hold, content held back and a switched-off
   installation answer the same `404 content_not_found` with the same body (Q-STOR-784, the integration cases `deployByChecksum` of
@@ -215,7 +216,7 @@ flowchart LR
 - **The source records a download.** The file the link was decided on gets the caller's `artifact.downloaded` (with
   `audit.record_downloads`) and counts a download, once the deploy stored a file
   ([Q-STOR-36060](../spec/storage.md#q-stor-36060--a-deploy-by-checksum-is-a-download-of-its-source)): who reads a file's downloads sees
-  who obtained its content.
+  who obtained its content. With `authz.audit.reads: all` the read is recorded too, as a download's is.
 
 ## Buffers and restarts
 

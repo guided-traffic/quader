@@ -10174,3 +10174,15 @@ No client and no end-to-end case. With 25 formats the same: the collection knows
 No test more. Two cases of the area `blob` that count the writes of one upload give the commit 15 s instead of 75 ms to insert its row, so
 a slow host no longer counts them twice. Nothing waits for the longer time: neither case runs a collection. Run time and data are the
 same (0.8 s and 0.4 s, 12 MiB and 300 KiB, measured on the development machine) [V], also with 25 formats.
+
+## 565. What the decision on the source of a deploy by checksum adds (2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/files` | an assertion and five cases more in `TestR_STOR_015_ADeployByChecksumIsADownloadOfItsSource` | under 0.01 s | none | none measurable |
+| Integration, `files` | a case more on the stack of `TestR_STOR_020_ItemProperties`: a caller who reads metadata alone | 0.7 s, most of it the declaration of the role | requests without a body | `integration` about 0.7 s |
+
+No client or end-to-end case: the event itself is shown by the tests of `internal/authz`. The product asks once more per repository that
+holds the content and once more per linked deploy, in memory and without a statement. With 25 formats the same.

@@ -84,7 +84,7 @@ func (s *Service) deployLinked(ctx context.Context, c Caller, repo repository.Re
 		// The body announces other content than the digest: it is uploaded, and its check answers the client.
 		return nothing()
 	}
-	source, ok, err := s.linkable(ctx, c, sha, refs)
+	source, holder, ok, err := s.linkable(ctx, c, sha, refs)
 	if err != nil {
 		return DeployResult{}, false, err
 	}
@@ -107,6 +107,13 @@ func (s *Service) deployLinked(ctx context.Context, c Caller, repo repository.Re
 	if err != nil {
 		return DeployResult{}, false, err
 	}
+	// The link gives the caller the content of the source, so the source is decided as its download is, an artifact read: linkable asked
+	// the same without an event, and this decision is the last word and is recorded where allowed reads are (R-AUTHZ-029), before the
+	// commit, as a download records it before the first byte. The listing form alone would admit a reader of metadata, who reads no
+	// artifact (Q-AUTHZ-172). The files that were only considered are not read and record nothing.
+	if _, err := c.decide(ctx, holder.Name, source.Path, s.classify(holder, source.Path, false), authz.KindArtifact, authz.Read); err != nil {
+		return nothing()
+	}
 	res, err := s.items.CommitLinked(ctx, spec, d)
 	if errs.KindOf(err) == errs.NotFound {
 		// The blob was collected or damaged since it was read: nothing to link, as if it had never been stored.
@@ -120,12 +127,13 @@ func (s *Service) deployLinked(ctx context.Context, c Caller, repo repository.Re
 	return out, true, err
 }
 
-// linkable returns the first of the files that hold the content sha which the caller may list and download now (storage.md Q-STOR-783),
-// false for none: its repository addressable, the path listed for the caller as the file search lists it (KindMetadata with Listing,
-// never a fetch by path, which a level admits on an unlisted repository), admitted by the repository's patterns, not hidden by its
-// format, and served by every gate of a download (malware, the vulnerability block, signatures, the delivery rules) without a wait.
-// Nothing is recorded here: a deploy that links records the download of the file (deployLinked).
-func (s *Service) linkable(ctx context.Context, c Caller, sha [32]byte, refs []items.Referrer) (items.Item, bool, error) {
+// linkable returns the first of the files that hold the content sha which the caller may list and download now (storage.md Q-STOR-783)
+// with its repository, false for none: its repository addressable, the path listed for the caller as the file search lists it and
+// read by the caller as an artifact, neither with an event (readable: a level admits a fetch by path on an unlisted repository, and a
+// reader of metadata lists what it may not fetch), admitted by the repository's patterns, not hidden by its format, and served by every
+// gate of a download (malware, the vulnerability block, signatures, the delivery rules) without a wait.
+// Nothing is recorded here: a deploy that links records the read and the download of the file (deployLinked).
+func (s *Service) linkable(ctx context.Context, c Caller, sha [32]byte, refs []items.Referrer) (items.Item, repository.Repository, bool, error) {
 	var order []int64
 	byRepo := map[int64][]string{}
 	for _, r := range refs {
@@ -140,30 +148,29 @@ func (s *Service) linkable(ctx context.Context, c Caller, sha [32]byte, refs []i
 			continue
 		}
 		if err != nil {
-			return items.Item{}, false, err
+			return items.Item{}, repository.Repository{}, false, err
 		}
 		if repo.Lifecycle == repository.Deleting || repo.Disabled || repo.Upstream.Closed() {
 			continue
 		}
 		paths := byRepo[id]
-		base := authz.Coordinate{Repository: repo.Name, Kind: authz.KindMetadata, Listing: true}
-		allowed, err := c.Access.PathsAllowed(ctx, base, authz.Read, paths, s.classifier(repo))
+		allowed, err := s.readable(ctx, c, repo, repo.Name, paths)
 		if err != nil {
-			return items.Item{}, false, err
+			return items.Item{}, repository.Repository{}, false, err
 		}
 		k := s.keptFrom(c, repo, nil, serves)
 		for j, p := range paths {
-			if j >= len(allowed) || !allowed[j] {
+			if !allowed[j] {
 				continue
 			}
 			it, found, code, err := s.asDownload(ctx, c, k, p, nil)
 			if err != nil {
-				return items.Item{}, false, err
+				return items.Item{}, repository.Repository{}, false, err
 			}
 			if found && code == "" && it.Digest == sha { // not a file replaced since the references were read
-				return it, true, nil
+				return it, repo, true, nil
 			}
 		}
 	}
-	return items.Item{}, false, nil
+	return items.Item{}, repository.Repository{}, false, nil
 }

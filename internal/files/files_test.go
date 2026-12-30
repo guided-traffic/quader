@@ -47,7 +47,11 @@ func TestRepositoryUploadLimit(t *testing.T) {
 // fields. Every decision of one request must arrive here: the generic layer has no
 // other way to decide.
 type access struct {
-	allow     bool
+	allow bool
+	// refuse is a repository Decide refuses although allow is set.
+	refuse qname.Repo
+	// unread is a repository whose files the caller lists and does not read as artifacts, in either form of the question.
+	unread    qname.Repo
 	overwrite bool
 	decides   []authz.Coordinate
 	paths     []string
@@ -60,17 +64,22 @@ type access struct {
 
 func (a *access) Decide(_ context.Context, c authz.Coordinate) authz.Decision {
 	a.decides = append(a.decides, c)
-	if !a.allow {
+	if !a.allow || (!a.refuse.IsZero() && c.Repository == a.refuse) || a.unreadable(c) {
 		return authz.Decision{Outcome: authz.DenyHidden}
 	}
 	return authz.Decision{Outcome: authz.Allow}
+}
+
+// unreadable reports whether c asks for an artifact of the repository unread names.
+func (a *access) unreadable(c authz.Coordinate) bool {
+	return !a.unread.IsZero() && c.Repository == a.unread && c.Kind == authz.KindArtifact
 }
 
 func (a *access) PathsAllowed(_ context.Context, base authz.Coordinate, act authz.Action, paths []string, classify authz.Classifier) ([]bool, error) {
 	a.paths = append(a.paths, string(act)+":"+base.Repository.String())
 	out := make([]bool, len(paths))
 	for i, p := range paths {
-		out[i] = act != authz.Overwrite || a.overwrite
+		out[i] = (act != authz.Overwrite || a.overwrite) && !a.unreadable(base)
 		if classify != nil {
 			pkg, version := classify(p)
 			a.classified = append(a.classified, p+"="+pkg+"@"+version)

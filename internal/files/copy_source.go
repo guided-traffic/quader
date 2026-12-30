@@ -38,8 +38,8 @@ func (c Caller) sees(ctx context.Context, at authz.Coordinate, dec authz.Decisio
 	return nil
 }
 
-// readable answers for each path of a repository whether the caller may read the file and find it in a listing: a copy names and takes
-// nothing else.
+// readable answers for each path of a repository whether the caller may read the file and find it in a listing: a copy and a
+// deploy by checksum name and take nothing else.
 func (s *Service) readable(ctx context.Context, c Caller, repo repository.Repository, name qname.Repo, paths []string) ([]bool, error) {
 	if len(paths) == 0 {
 		return nil, nil

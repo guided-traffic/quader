@@ -2,10 +2,12 @@ package files
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
@@ -22,6 +24,7 @@ func byChecksum(t *testing.T, st *store, mode ChecksumMode, enabled bool) (*Serv
 	svc, err := New(Options{Items: st, Repos: repos{
 		"generic-local": {ID: "5", Name: qr("generic-local"), Class: repository.Local, Format: "generic"},
 		"generic-other": {ID: "7", Name: qr("generic-other"), Class: repository.Local, Format: "generic"},
+		"generic-more":  {ID: "8", Name: qr("generic-more"), Class: repository.Local, Format: "generic"},
 	}, DeployByChecksum: config.StorageDeployByChecksum{Enabled: enabled, MaxCandidates: 7}})
 	if err != nil {
 		t.Fatal(err)
@@ -164,6 +167,16 @@ func TestR_STOR_008_DeployByChecksum(t *testing.T) {
 	})
 }
 
+// sourceReads are the decisions asked of the repositories that hold the content.
+func sourceReads(a *access) (out []authz.Coordinate) {
+	for _, c := range a.decides {
+		if c.Repository != qr("generic-local") {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
 // TestR_STOR_015_ADeployByChecksumIsADownloadOfItsSource: a linked deploy gives the caller the content of the file it was decided on, so
 // it is recorded as a download of that file by the caller, once and after the commit; a deploy that gives the caller nothing records none.
 func TestR_STOR_015_ADeployByChecksumIsADownloadOfItsSource(t *testing.T) {
@@ -171,7 +184,8 @@ func TestR_STOR_015_ADeployByChecksumIsADownloadOfItsSource(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			st := &store{}
 			svc, req := byChecksum(t, st, mode, true)
-			c := caller(&access{allow: true})
+			acc := &access{allow: true}
+			c := caller(acc)
 			c.Actor, c.Source = audit.Actor{Kind: "user", ID: "u-1", Name: "ci"}, audit.Source{ClientAddr: "192.0.2.7"}
 			c.Subject.Endpoint = "default"
 			if _, err := svc.Deploy(t.Context(), c, req); err != nil || len(st.served) != 1 {
@@ -183,6 +197,54 @@ func TestR_STOR_015_ADeployByChecksumIsADownloadOfItsSource(t *testing.T) {
 			}
 			if e.Actor != c.Actor || e.Source != c.Source || e.Endpoint != "default" || !e.CountStats || e.Delivery != "" {
 				t.Errorf("the download %+v", e)
+			}
+			// The decision on the file is a download's, so that it is recorded as a read (R-AUTHZ-029).
+			if got := sourceReads(acc); len(got) != 1 || got[0].Path != "shared/widget.bin" || got[0].Kind != authz.KindArtifact || got[0].Listing ||
+				!slices.Equal(got[0].Actions, []authz.Action{authz.Read}) {
+				t.Errorf("the decisions on the source: %+v, want one read of the file as an artifact", got)
+			}
+		})
+	}
+	t.Run("a file that is only considered is not read", func(t *testing.T) {
+		st, acc := &store{}, &access{allow: true}
+		svc, req := byChecksum(t, st, ChecksumExplicit, true)
+		// The first holder of the content is gone by the time its checks are asked: the second is the source.
+		st.referrers = []items.Referrer{{RepoID: 7, Path: "shared/gone.bin"}, {RepoID: 7, Path: "shared/widget.bin"}}
+		if _, err := svc.Deploy(t.Context(), caller(acc), req); err != nil {
+			t.Fatal(err)
+		}
+		if got := sourceReads(acc); len(got) != 1 || got[0].Path != "shared/widget.bin" {
+			t.Errorf("the decisions on the source: %+v, want the linked file's alone", got)
+		}
+	})
+	for name, mode := range map[string]ChecksumMode{"explicit": ChecksumExplicit, "transparent": ChecksumTransparent} {
+		t.Run("a file the caller lists and may not read as an artifact is passed over for the next one, "+name, func(t *testing.T) {
+			st, acc := &store{}, &access{allow: true, unread: qr("generic-other")}
+			svc, req := byChecksum(t, st, mode, true)
+			st.referrers = append(st.referrers, items.Referrer{RepoID: 8, Path: "mine/widget.bin"})
+			st.byPath["mine/widget.bin"] = items.Item{Path: "mine/widget.bin", ID: 42, Repository: qr("generic-more"), Kind: items.KindFile, Digest: st.stored.SHA256, Size: 6}
+			if _, err := svc.Deploy(t.Context(), caller(acc), req); err != nil || st.linked == nil || st.commit != nil {
+				t.Fatalf("err %v, linked %v, uploaded %v, want a link", err, st.linked != nil, st.commit != nil)
+			}
+			if len(st.served) != 1 || st.served[0].Item.ID != 42 {
+				t.Errorf("downloads %+v, want one of the second file", st.served)
+			}
+			if got := sourceReads(acc); len(got) != 1 || got[0].Repository != qr("generic-more") || got[0].Path != "mine/widget.bin" {
+				t.Errorf("the decisions on the sources: %+v, want the second file's alone", got)
+			}
+		})
+		t.Run("a source that is refused as a download is not linked, "+name, func(t *testing.T) {
+			st := &store{}
+			svc, req := byChecksum(t, st, mode, true)
+			_, err := svc.Deploy(t.Context(), caller(&access{allow: true, refuse: qr("generic-other")}), req)
+			if st.linked != nil || len(st.served) != 0 {
+				t.Errorf("linked %v, downloads %+v", st.linked != nil, st.served)
+			}
+			if mode == ChecksumExplicit && (err == nil || err.Error() != contentNotFound().Error() || st.commit != nil) {
+				t.Errorf("err %v, want the answer of unknown content", err)
+			}
+			if mode == ChecksumTransparent && (err != nil || st.commit == nil) {
+				t.Errorf("err %v, uploaded %v: want the body stored", err, st.commit != nil)
 			}
 		})
 	}

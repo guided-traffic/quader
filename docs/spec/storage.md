@@ -1291,7 +1291,8 @@ A client can create a file item from content Quader already stores without sendi
   over at most `storage.deploy_by_checksum.max_candidates` referencing items; if none of them is
   readable the answer is `404`, exactly as for unknown content.
 - A deploy that links is recorded as a download of the file it was decided on (R-STOR-015,
-  [Q-STOR-36060](#q-stor-36060--a-deploy-by-checksum-is-a-download-of-its-source)).
+  [Q-STOR-36060](#q-stor-36060--a-deploy-by-checksum-is-a-download-of-its-source)). The read of that file is decided and, with
+  `authz.audit.reads: all`, recorded as a download's is.
 - Downloads get the same shortcut through conditional requests (`If-None-Match` with the
   SHA-256 `ETag`, R-STOR-012).
 
@@ -15062,7 +15063,7 @@ signature rule.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The file search's rule (`read` on the path as a listing, Q-API-502) and a download served now: the patterns admit it, the format's serve check passes, no gate holds it; over at most `max_candidates` files in the order of the index (chosen) | A link gives the caller nothing a search plus a download would not; held content is not copied past its gate | A file among the referrers past the bound is not looked at |
+| (a) The file search's rule (`read` on the path as a listing, Q-API-502), `read` on the file as an artifact, and a download served now: the patterns admit it, the format's serve check passes, no gate holds it; over at most `max_candidates` files in the order of the index (chosen) | A link gives the caller nothing a search plus a download would not; held content is not copied past its gate | A file among the referrers past the bound is not looked at |
 | (b) `read` on the path alone | Fewest checks | Copies a file of an unlisted repository known by its digest, and content a gate holds back |
 | (c) Every referrer, no bound | Never misses a readable copy | One request reads every copy of a common blob |
 
@@ -17001,7 +17002,12 @@ on that file, so its downloads did not say who has its content.
 | (c) The source's path in the details of `artifact.deployed` | One event | Who reads the source's downloads still misses it |
 
 **Choice:** (a). The file is the first the caller may list and download (Q-STOR-783) that still holds the content. A refused deploy, and one
-that finds the same content at its path, gave the caller nothing and records none. **Applied in the spec:** R-STOR-008, R-STOR-015,
+that finds the same content at its path, gave the caller nothing and records none.
+
+The decision on the file is recorded as a read's (`authz.read.allowed`, [authorization.md](authorization.md) R-AUTHZ-029), before the
+commit; the files that were only considered record nothing. A file that is refused as a download then is not linked.
+
+**Applied in the spec:** R-STOR-008, R-STOR-015,
 [operations-and-observability.md](operations-and-observability.md) R-OPS-016.
 
 ### Q-STOR-36070 · A copy out of a remote reads the upstream's list first, and takes the documents its format names

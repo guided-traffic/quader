@@ -82,8 +82,8 @@ quader_curl --fail --request PUT --header "Quader-Deploy-By-Checksum: ?1" --head
 ```
 
 - **Download.** `ETag` is the SHA-256 in hexadecimal; compare a resumed copy with it, since Quader checks only a whole transfer. Each **Install** step also checks a download against its SHA-256. `?stats=false` keeps a download out of the statistics.
-- **Upload.** `201` stores a new or replaced file, `200` finds the same bytes. An upload by checksum counts as a download of its source. `If-None-Match: *` never replaces a file (`412` when the path exists); a `Repr-Digest` header has Quader check your SHA-256 (`409` if it differs).
-- **Media type.** Without `Content-Type`, Markdown, text, JSON, YAML, TOML and CSV are recognized by their extension, anything else is `application/octet-stream`. Every file is served as a download, never as a page.
+- **Upload.** `201` stores a new or replaced file, `200` finds the same bytes. An upload by checksum counts, and is audited, as a download of its source. `If-None-Match: *` never replaces a file (`412` when the path exists); a `Repr-Digest` header has Quader check your SHA-256 (`409` if it differs).
+- **Media type.** Without `Content-Type`, Markdown, text, JSON, YAML, TOML and CSV are recognized by their extension, anything else is `application/octet-stream`. Files are served as downloads, never as pages.
 - **List.** A page holds 1,000 entries (`limit` up to 10,000); `nextCursor` goes on as `cursor`.
 - **Properties.** The header `Quader-Properties` or `;key=value` right after the repository key (`/files/web/assets;build.number=17/…`) stores [properties](../use/properties.md) with the file; this needs **annotate** too.
 - **Checksum files.** `<file>.sha256`, `.sha512`, `.sha1` and `.md5` answer the file's checksum in hexadecimal; no list shows them. An uploaded one is checked: `201` when it matches, `409` when not. One uploaded before its file fails that file's upload if they differ.
