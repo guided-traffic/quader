@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgproto3"
 
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
@@ -364,14 +365,35 @@ func TestRetrier(t *testing.T) {
 		}
 		return &r, &slept
 	}
-	t.Run("R-ARCH-019 a serialization failure is repeated three times, then returned", func(t *testing.T) {
-		r, _ := newR()
-		calls := 0
-		err := r.do(context.Background(), func() error { calls++; return pg40001() })
-		if calls != 4 || classify(err) != retrySerialization {
-			t.Fatalf("calls = %d, err = %v", calls, err)
-		}
-	})
+	const contended = "Other changes of the same data were being stored at the same time. This change was not stored; send the request again."
+	for _, c := range []struct {
+		name, detail string
+		err          error
+	}{
+		{"a serialization failure", contended, pg40001()},
+		{"an overtaken decision", contended, fmt.Errorf("pre-commit: %w", meta.ErrConcurrentChange)},
+		{
+			"a deadlock a caller made an internal error", contended,
+			errs.E(errs.Internal, errs.CodeInternal, "The request failed.", errs.WithCause(&pgconn.PgError{Code: "40P01"})),
+		},
+		{
+			"an overtaken decision with a sentence of its own", "The list was changed; try again.",
+			errs.E(errs.Unavailable, errs.CodeUnavailable, "The list was changed; try again.", errs.WithRetryAfter(time.Second), errs.WithCause(meta.ErrConcurrentChange)),
+		},
+	} {
+		t.Run("R-ARCH-019 "+c.name+" is repeated three times, then answers that the request can be sent again", func(t *testing.T) {
+			r, _ := newR()
+			calls := 0
+			err := r.do(context.Background(), func() error { calls++; return c.err })
+			if calls != 4 || classify(err) != retrySerialization || !errors.Is(err, c.err) {
+				t.Fatalf("calls = %d, err = %v", calls, err)
+			}
+			e, ok := errs.As(err)
+			if !ok || e.Kind != errs.Unavailable || e.Code != errs.CodeUnavailable || e.Detail != c.detail || e.RetryAfter != time.Second {
+				t.Fatalf("err = %#v, want 503 unavailable with a Retry-After of a second and the detail %q", err, c.detail)
+			}
+		})
+	}
 	t.Run("R-ARCH-019 a retry that succeeds returns nil", func(t *testing.T) {
 		r, _ := newR()
 		calls := 0

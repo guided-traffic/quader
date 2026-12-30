@@ -123,6 +123,25 @@ func TestDBMetrics(t *testing.T) {
 		}
 	})
 
+	t.Run("R-OPS-007 a write that lost every repeat to other changes is counted once, one that succeeds is not", func(t *testing.T) {
+		m := observability.NewMetrics("api")
+		r := newR(NewMetrics(m))
+		calls := 0
+		_ = r.do(context.Background(), func() error { calls++; return &pgconn.PgError{Code: "40P01"} })
+		if err := r.do(context.Background(), func() error {
+			calls++
+			if calls <= 7 { // three of the second write's attempts
+				return &pgconn.PgError{Code: "40P01"}
+			}
+			return nil
+		}); err != nil || calls != 8 {
+			t.Fatalf("calls = %d, err = %v", calls, err)
+		}
+		if got := counterOf(t, m, "quader_db_retries_exhausted_total", ""); got != 1 {
+			t.Fatalf("quader_db_retries_exhausted_total = %v, want 1", got)
+		}
+	})
+
 	t.Run("R-OPS-007 a nil Metrics records nothing", func(t *testing.T) {
 		r := newR(nil)
 		calls := 0

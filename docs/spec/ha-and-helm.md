@@ -1595,7 +1595,7 @@ the function. S3 writes happen before the transaction and are idempotent by cont
 | Connection failure while acquiring or dialing, SQLSTATE class `08` | yes | — |
 | `57P01` admin_shutdown, `57P02` crash_shutdown, `57P03` cannot_connect_now | yes | Discard the connection |
 | `25006` read_only_sql_transaction | yes | Discard all pooled connections: the pool reached a demoted primary |
-| `40001` serialization_failure, `40P01` deadlock_detected | yes | — |
+| `40001` serialization_failure, `40P01` deadlock_detected | yes, three times | After three repeats `503` with `Retry-After` ([architecture.md](architecture.md) R-ARCH-019) |
 | `53300` too_many_connections | yes, with the backoff | Metric |
 | Connection lost after `COMMIT` was sent | no (outcome unknown) | Answer `503` with `Retry-After`; see below |
 | Anything else | no | — |
@@ -1642,7 +1642,7 @@ database:
 
 Metrics (R-OPS-007 conventions): `quader_db_retries_total{kind}` with `kind` in `connection`,
 `shutdown`, `read_only`, `serialization`, `too_many_connections`;
-`quader_db_pool_resets_total`; `quader_db_commit_unknown_total`.
+`quader_db_retries_exhausted_total`; `quader_db_pool_resets_total`; `quader_db_commit_unknown_total`.
 
 Acceptance criteria:
 

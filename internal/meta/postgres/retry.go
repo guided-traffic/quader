@@ -204,7 +204,8 @@ func jitter(d time.Duration) time.Duration {
 // do runs op until it succeeds, fails with an error that is not retryable, or
 // the bounds are used up: three repeats for serialization failures, and
 // retry.max_elapsed (cut short by the context deadline) for failover errors.
-// The error of an exhausted failover retry is the database being unavailable.
+// The error of an exhausted failover retry is the database being unavailable,
+// that of exhausted serialization retries the answer of contended.
 func (r retrier) do(ctx context.Context, op func() error) error {
 	return r.doCtx(ctx, func(context.Context) error { return op() })
 }
@@ -243,7 +244,8 @@ func (r retrier) doCtx(ctx context.Context, op func(context.Context) error) erro
 		case retrySerialization:
 			serial++
 			if serial > maxSerializationRetries {
-				return err
+				r.metrics.exhausted()
+				return contended(err)
 			}
 			r.metrics.retried(err)
 			if r.sleep(ctx, jitter(time.Duration(serial)*10*time.Millisecond)) != nil {
@@ -276,6 +278,18 @@ func (r retrier) doCtx(ctx context.Context, op func(context.Context) error) erro
 	}
 }
 
+// contended is the answer of a write that lost every repeat to other changes: 503 with Retry-After, because the same request can
+// succeed a moment later and this change was not stored (Q-ARCH-140440). A refusal that says more keeps its own sentence; an internal
+// error is what a caller made of an error it did not know. The cause stays in the chain for classify and IsState.
+func contended(err error) error {
+	if e, ok := errs.As(err); ok && e.Kind != errs.Internal {
+		return err
+	}
+	return errs.E(errs.Unavailable, errs.CodeUnavailable,
+		"Other changes of the same data were being stored at the same time. This change was not stored; send the request again.",
+		errs.WithRetryAfter(time.Second), errs.WithCause(err))
+}
+
 // Unavailable wraps a database failure as the 503 of R-ARCH-023.
 func Unavailable(err error) error {
 	var e *errs.Error
@@ -289,7 +303,8 @@ func Unavailable(err error) error {
 }
 
 // IsUnavailable reports whether err is a connectivity failure that survived
-// the retries, or a statement that the server cancelled for its timeout.
+// the retries, a statement that the server cancelled for its timeout, or a
+// write that lost every repeat to other changes.
 func IsUnavailable(err error) bool {
 	return errs.KindOf(err) == errs.Unavailable || classify(err) == retryFailover || IsStatementTimeout(err)
 }

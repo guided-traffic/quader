@@ -15,13 +15,14 @@ import (
 
 // Metrics are the Prometheus families of the database layer that the pools'
 // own counters cannot give (R-OPS-007, R-HA-009): the retried transactions by
-// kind, the commits with an unknown outcome, and the wait for a connection as a
+// kind, the writes that lost every repeat, the commits with an unknown outcome, and the wait for a connection as a
 // histogram per pool, and the statements that ran slow or, on request, the duration of each by the name of its query. A nil
 // *Metrics records nothing.
 type Metrics struct {
-	retries       *prometheus.CounterVec
-	commitUnknown prometheus.Counter
-	acquire       *prometheus.HistogramVec
+	retries          *prometheus.CounterVec
+	retriesExhausted prometheus.Counter
+	commitUnknown    prometheus.Counter
+	acquire          *prometheus.HistogramVec
 	// slow counts the statements slower than slowAfter; slowAfter 0 counts none.
 	slow      *prometheus.CounterVec
 	slowAfter time.Duration
@@ -47,6 +48,8 @@ func NewMetrics(m *observability.Metrics) *Metrics {
 	pm := &Metrics{
 		retries: m.NewCounterVec("quader_db_retries_total",
 			"Transactions and reads repeated after a retryable error, by kind (connection, shutdown, read_only, serialization, too_many_connections).", "kind"),
+		retriesExhausted: m.NewCounterVec("quader_db_retries_exhausted_total",
+			"Writes that lost all three repeats against other changes and answered 503 unavailable.").WithLabelValues(),
 		commitUnknown: m.NewCounterVec("quader_db_commit_unknown_total",
 			"Commits whose connection ended during COMMIT, so that the outcome is unknown; they are never repeated.").WithLabelValues(),
 		acquire: m.NewHistogramVec("quader_db_pool_acquire_duration_seconds",
@@ -95,6 +98,13 @@ func retryLabel(err error) string {
 func (m *Metrics) retried(err error) {
 	if m != nil {
 		m.retries.WithLabelValues(retryLabel(err)).Inc()
+	}
+}
+
+// exhausted counts a write that lost every repeat to other changes.
+func (m *Metrics) exhausted() {
+	if m != nil {
+		m.retriesExhausted.Inc()
 	}
 }
 

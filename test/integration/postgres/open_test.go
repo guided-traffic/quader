@@ -355,11 +355,11 @@ func TestInTx(t *testing.T) {
 		}
 	})
 
-	t.Run("R-ARCH-019 InTx retries a deadlock error up to three times and returns the error", func(t *testing.T) {
+	t.Run("R-ARCH-019 InTx retries a deadlock error up to three times and answers 503", func(t *testing.T) {
 		attempts := 0
 		err := db.InPgxTx(ctx, func(tx pgx.Tx) error { attempts++; return raise(ctx, tx, "40P01") })
 		var pe *pgconn.PgError
-		if attempts != 4 || !asPg(err, &pe) || pe.Code != "40P01" {
+		if attempts != 4 || !asPg(err, &pe) || pe.Code != "40P01" || errs.KindOf(err) != errs.Unavailable {
 			t.Fatalf("attempts = %d, err = %v", attempts, err)
 		}
 	})

@@ -10147,3 +10147,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `bastioniface` | a registration, its token and two refused requests more in the test of the composed replica | not measured apart; the whole test takes 2.5 s | bytes | none measurable |
 
 With 25 formats nothing grows.
+
+## 562. What the answer of a write that lost every repeat adds (2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) with other work running beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/meta/postgres` | four cases of `TestRetrier` in place of one, one of `TestDBMetrics`; the clock is the test's | under 0.01 s | none | none measurable |
+| Integration, `postgres` | no case more: `TestInTx` reads the kind of the error it had | none | none | none |
+
+No client and no end-to-end case. With 25 formats the same: the retry is one path for every write.

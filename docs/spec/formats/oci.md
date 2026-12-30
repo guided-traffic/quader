@@ -824,7 +824,7 @@ The content-management category of the distribution specification is supported (
   reaches the manifests that name them. A tag moved and deleted at the same moment, or a new manifest pushed by tag and by digest at once,
   can therefore wait on each other. PostgreSQL ends the cycle and the transaction runner repeats the loser up to three times
   ([architecture.md](../architecture.md) R-ARCH-019), counted by `quader_db_retries_total{kind="serialization"}`; a push that loses every
-  round answers `500`, and the client pushes again.
+  round answers `503 unavailable`, and the client pushes again.
 - A removal that has no request (a retention run, the purge of the trash, `/files/` through a job) runs the same hook with the same
   cascade, recorded as the system actor `removal` (Q-OCI-24).
 - The refusals and the cascade are the hook's (Q-OCI-73): a manifest an index of the name lists, and a blob a manifest references, are

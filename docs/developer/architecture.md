@@ -436,7 +436,7 @@ Metrics beyond the observability package: [wire_gauges.go](../../internal/app/wi
 background gauges `quader_jobs_queued{kind}`, `quader_jobs_oldest_queued_age_seconds{kind}` (both from the `JobQueueGauges` query) and
 `quader_valkey_primary_views` (the `ValkeyPrimaryViews` query over the replica registry). The database layer records what the pools'
 counters cannot give in [metrics.go](../../internal/meta/postgres/metrics.go): `quader_db_retries_total{kind}`,
-`quader_db_commit_unknown_total` and the histogram `quader_db_pool_acquire_duration_seconds{db_pool}`, which the pool tracer
+`quader_db_retries_exhausted_total`, `quader_db_commit_unknown_total` and the histogram `quader_db_pool_acquire_duration_seconds{db_pool}`, which the pool tracer
 (`stmtTracer`, a `pgxpool.AcquireTracer`) fills for the pools `request`, `control` and `lease`; `postgres.WithMetrics` hands them to `Open`.
 The same tracer, as a `pgx.QueryTracer`, times every statement: `quader_db_slow_queries_total{query}` counts those slower than
 `metrics.slow_query_threshold` (0 counts none), and `quader_db_query_duration_seconds{query}` exists only with `metrics.db_query_histograms`.

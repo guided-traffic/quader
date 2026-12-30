@@ -76,7 +76,8 @@ The connection string carries neither.
   reference check and full-sweep anti-join are built from the foreign keys to `blobs` read from the catalog
   (R-STOR-024 rule 3), every identifier quoted with `pgx.Identifier`, no value in the text. `postgres.LoadBlobRefs`
   reads the catalog once; the collector does that once per batch.
-- READ COMMITTED. SQLSTATE 40001 and 40P01 repeat the function up to three times. Failover errors (08xxx except
+- READ COMMITTED. SQLSTATE 40001 and 40P01 repeat the function up to three times; what loses all three becomes `errs.Unavailable`
+  (`unavailable`, 503, `Retry-After: 1`). Failover errors (08xxx except
   08P01, 57P01-03, 25006, 53300, closed or refused connections) repeat with exponential backoff until
   `retry.max_elapsed` and then become `errs.Unavailable` (`database_unavailable`, 503). A connection that proved
   wrong is destroyed, not returned to the pool. A COMMIT that loses its connection has an unknown outcome and is

@@ -45,7 +45,7 @@ defaults. It has no sign-in; the chart's NetworkPolicy admits it only from the n
 
 ## Metrics
 
-The families are named `quader_*`, beside the Go runtime's. With the Prometheus operator installed, the chart renders a ServiceMonitor
+The families are named `quader_*`, beside the Go runtime's. With the Prometheus operator the chart renders a ServiceMonitor
 that scrapes every pod of the ops Service and copies `role` and `pool` onto every series.
 
 ```yaml
@@ -61,7 +61,7 @@ metrics:
 | Readiness | `quader_ready`, `quader_build_info{role}` |
 | Requests | `quader_http_requests_total`, `quader_http_request_duration_seconds`, `quader_http_requests_shed_total{reason}` |
 | Jobs | `quader_jobs_queued`, `quader_jobs_oldest_queued_age_seconds`, `quader_jobs_slots_busy{queue}` |
-| PostgreSQL | `quader_db_pool_acquire_duration_seconds`, `quader_db_retries_total{kind}` |
+| PostgreSQL | `quader_db_pool_acquire_duration_seconds`, `quader_db_retries_total{kind}`, `quader_db_retries_exhausted_total` |
 | Change log | `quader_cluster_poll_last_success_timestamp_seconds` |
 | Valkey | `quader_valkey_available`, `quader_valkey_circuit_open` |
 | Object store | `quader_storage_s3_circuit_open{connection}`, `quader_storage_blobs_damaged_total` |

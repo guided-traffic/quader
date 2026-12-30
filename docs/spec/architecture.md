@@ -6462,7 +6462,9 @@ Priority: **MVP** · Covers: HA-062
     ([formats/debian.md](formats/debian.md) R-DEB-010, Q-DEB-57): one read of the suites and their files on the request pool,
     closed before anything is rendered or signed.
   - `meta.InTx` retries SQLSTATE `40001` and `40P01` up to three times, and so a transaction whose function or pre-commit step
-    returns `meta.ErrConcurrentChange`: a decision made without a lock that a concurrent commit overtook.
+    returns `meta.ErrConcurrentChange`: a decision made without a lock that a concurrent commit overtook. What loses all three
+    repeats answers `503 unavailable` with `Retry-After: 1`: this change was not stored, and the same request can be sent again
+    ([Q-ARCH-140440](#q-arch-140440--a-write-that-lost-every-repeat-to-other-changes-answers-503)).
   - **A row that every publish into a repository, or every publish of the instance, writes is taken in the pre-commit step**
     (`tx.Before`), so it is held for the commit only, not across the rest of the transaction: the claims version of the
     repository's row, a Debian suite's `change_seq`, the waiting row of a coalesced job (`index:<repository id>`, `malware-scan`;
@@ -23238,6 +23240,31 @@ answers as it would have a moment earlier. So the `409` of a task, of a mirror's
 queued or running when the request asked.
 
 **Applied in the spec:** R-ARCH-016.
+
+### Q-ARCH-140440 · A write that lost every repeat to other changes answers 503
+
+Status: **Decided by the development agent on 2026-12-30** — it stands until the owner objects. Built: `contended` of
+[retry.go](../../internal/meta/postgres/retry.go), the counter `quader_db_retries_exhausted_total` of
+[metrics.go](../../internal/meta/postgres/metrics.go). Tests: `TestRetrier` and `TestDBMetrics` (unit), `TestInTx` (integration
+`postgres`).
+
+Context: `meta.InTx` repeats a transaction that lost to another change up to three times (R-ARCH-019). What came back after the third
+repeat was the database's own error, which a client reads as `500 internal`, as if Quader were broken.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `503 unavailable` with `Retry-After: 1` and a sentence that says this change was not stored (chosen) | It says what happened and what helps; a client repeats it by itself. The writers that find a change themselves (`meta.ErrConcurrentChange` with a sentence of their own) answer so already | — |
+| (b) More repeats | Fewer requests come this far | The request holds its connection longer, and the end is the same |
+| (c) `500 internal` as it was | Nothing to build | Clients do not repeat it, and an operator looks for a fault that is none |
+| (d) `503 change_in_progress` | A code of its own | Its member `waitedFor` names what was waited for, which nobody knows here |
+
+**Choice:** (a). **Rationale:** the transaction was rolled back, so the same request is safe to send again and is likely to succeed. A
+refusal with a sentence of its own keeps it; an internal error that a caller made of the database's error is replaced. The error stays in
+the chain, so the log's line names the cause; the counter shows an operator how often it happens, background jobs included. An
+`Idempotency-Key` stores nothing for it: an answer of 500 and above rolls the claim of the key back with the transaction.
+
+**Applied in the spec:** R-ARCH-019; [ha-and-helm.md](ha-and-helm.md) R-HA-009;
+[operations-and-observability.md](operations-and-observability.md) R-OPS-008; [formats/oci.md](formats/oci.md) R-OCI-018.
 
 ## What this does not cover
 
