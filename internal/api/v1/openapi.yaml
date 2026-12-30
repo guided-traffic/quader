@@ -59099,6 +59099,8 @@ components:
             its states itself (`10-stream`). Empty for one that names none.
         refusal:
           $ref: "#/components/schemas/RpmUpstreamRefusal"
+        wentBack:
+          $ref: "#/components/schemas/RpmUpstreamWentBack"
     RpmUpstreamRefusal:
       type: object
       description: |
@@ -59129,6 +59131,23 @@ components:
           items:
             type: string
             maxLength: 128
+    RpmUpstreamWentBack:
+      type: object
+      description: |
+        That the upstream of an RPM root went back to older metadata, which clients get now (formats/rpm.md R-RPM-017). Absent while the
+        newest metadata it served are the stored ones, and for metadata that name no time.
+      required: [since, newest]
+      properties:
+        since:
+          type: string
+          format: date-time
+          description: When Quader stored the first of the older states.
+        newest:
+          type: string
+          format: date-time
+          description: |
+            The time of the newest metadata the upstream served before: that of their revision, or the newest one of their files where the
+            revision is a name.
     IndexUnit:
       type: object
       description: |

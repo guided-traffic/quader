@@ -2794,6 +2794,8 @@ type RpmRemoteRoot struct {
 	Refusal         string
 	RefusalCode     string
 	RefusedKeys     []string
+	NewestAt        pgtype.Timestamptz
+	WentBackAt      pgtype.Timestamptz
 }
 
 type RpmRoot struct {

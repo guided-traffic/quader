@@ -126,6 +126,20 @@ describe('Suites a remote repository holds', () => {
     await expectAccessible(r.root);
   });
 
+  it('R-UI-291 R-RPM-017 names a folder whose upstream went back to an older state, after a refusal where both stand', async () => {
+    const wentBack = { since: '2026-12-26T18:00:00Z', newest: '2026-12-25T04:10:00Z' };
+    const [refused, plain] = ROOTS.upstream!;
+    const index = { units: [], upstream: [plain!, refused!].map((u) => ({ ...u, rpm: { ...u.rpm!, wentBack } })) };
+    const { r } = await render(index, null, RPM_FORMAT);
+    const [back, both] = [...r.root.querySelectorAll('[data-testid="upstream-index-state"]')] as [Element, Element];
+    expect([...back.querySelectorAll('.badge')].map((b) => text(b))).toEqual(['historyOlder than before']);
+    expect(text(back)).toContain('went back to an older state, which clients get now');
+    expect([...back.querySelectorAll('time')].map((t) => t.getAttribute('datetime'))).toEqual([wentBack.since, wentBack.newest]);
+    expect([...both.querySelectorAll('.badge')].map((b) => text(b))).toEqual(['errorUpdate refused', 'historyOlder than before']);
+    expect(text(r.root)).not.toContain('Accepted');
+    await expectAccessible(r.root);
+  });
+
   it('R-UI-291 only a format whose remotes name what they hold has words for it', () => {
     expect(upstreamWords('deb')).not.toBeNull();
     expect(upstreamWords('rpm')).not.toBeNull();

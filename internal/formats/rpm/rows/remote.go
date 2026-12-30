@@ -19,6 +19,9 @@ type RemoteRoot struct {
 	// Revision is repomd.xml's revision; FetchedAt when the pair was fetched.
 	Revision  string
 	FetchedAt time.Time
+	// MadeAt is when the upstream made the metadata, by what repomd.xml says of itself; zero when it names no time or one more than a day
+	// after the fetch (Q-RPM-60590). A pair is stored with it; a read of the snapshot does not name it.
+	MadeAt time.Time
 	// ParsedSHA256 is the repomd.xml the rows were parsed of, zero before the first parse; Packages how many rows it wrote.
 	ParsedSHA256 [32]byte
 	Packages     int
@@ -46,6 +49,15 @@ func (r Refusal) Equal(o Refusal) bool {
 	return r.Code == o.Code && r.Detail == o.Detail && slices.Equal(r.Keys, o.Keys)
 }
 
+// WentBack says that an upstream serves older metadata of a root than it did before (R-RPM-017): Since is when the first of the older
+// states was stored, Newest the time of the newest one taken before. The zero value is a root whose newest metadata are served.
+type WentBack struct {
+	Since, Newest time.Time
+}
+
+// Set reports whether the upstream went back.
+func (w WentBack) Set() bool { return !w.Since.IsZero() }
+
 // RootState is what a remote holds of a root, without its documents (api-and-ui.md R-API-090).
 type RootState struct {
 	Root     string
@@ -54,6 +66,7 @@ type RootState struct {
 	StoredAt  time.Time
 	RefusedAt time.Time
 	Refusal   Refusal
+	WentBack  WentBack
 }
 
 // Parsed reports whether the rows are of the stored repomd.xml.

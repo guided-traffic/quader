@@ -140,8 +140,8 @@ var (
 // maxUpstreamRoots bounds the roots a remote's index state names.
 const maxUpstreamRoots = 1000
 
-// Upstream lists the roots a remote holds the metadata of, each with its revision and, where the upstream's newest metadata were not
-// taken, why (R-RPM-017).
+// Upstream lists the roots a remote holds the metadata of, each with its revision, why the upstream's newest metadata were not taken
+// where they were not, and since when it serves older ones than before where it does (R-RPM-017).
 func (x rpmIndex) Upstream(ctx context.Context, repoID int64) ([]v1.UpstreamUnit, error) {
 	rs, err := x.st.RemoteRootStates(ctx, repoID, maxUpstreamRoots)
 	if err != nil {
@@ -158,6 +158,9 @@ func upstreamRoot(r rows.RootState) v1.UpstreamUnit {
 	facts := &v1.RPMUpstreamFacts{Revision: r.Revision}
 	if r.Refusal.Set() {
 		facts.Refusal = &v1.RPMUpstreamRefusal{Since: r.RefusedAt, Code: r.Refusal.Code, Detail: r.Refusal.Detail, Keys: r.Refusal.Keys}
+	}
+	if r.WentBack.Set() {
+		facts.WentBack = &v1.RPMUpstreamWentBack{Since: r.WentBack.Since, Newest: r.WentBack.Newest}
 	}
 	out := v1.UpstreamUnit{Unit: r.Root, StoredAt: r.StoredAt, RPM: facts}
 	if at, ok := rpmformat.RevisionTime(r.Revision); ok {

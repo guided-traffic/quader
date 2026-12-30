@@ -9931,3 +9931,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/rpm`, `internal/formatdata/rpm` | `TestR_RPM_009_AHeaderThatRepeatsAnEntryUploads`, a refusal more of `TestR_RPM_009_WhatAnUploadRefuses`, a case of `TestR_RPM_026_ACachedFileIsDescribedByItsHeader` | under 0.01 s | packages of a few hundred bytes | none measurable |
 
 No integration case, no client and no end-to-end case. With 25 formats nothing grows.
+
+## 544. What an upstream that went back to older metadata adds (SRF-RPMREVISIONBACK-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rpm` | `TestR_RPM_017_AnUpstreamThatWentBackIsNamed`, sixteen cases with keys and without; `TestR_RPM_017_TheTimeOfAnIndex` over two stored fixtures | 0.01 s | `repomd.xml` of a few hundred bytes | none measurable |
+| Unit, `internal/api/v1` | a member more in a case of `TestR_API_090_OnlyARepositoryWithAnIndexOfItsOwnHasAState` | none measurable | none | none measurable |
+| Web unit | one case of `repository-upstream-index.spec.ts` | under 0.1 s | none | none measurable |
+| Integration `rpmremote` | the subtest "R-RPM-017 an upstream that goes back …": the statement that stores a pair, the index state and the counter | 2.2 s | the stub's metadata of about 2 KB, no package | 2.2 s on `integration` |
+
+A render of an existing screen shows two rows more. No client and no end-to-end case. With 25 formats nothing grows.

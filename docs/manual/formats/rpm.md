@@ -43,8 +43,8 @@ metadata_expire=300
 | `skip_if_unavailable=0` | dnf5 would otherwise skip a failing repository and report "No match for argument" |
 | `metadata_expire=300` | a new package is seen within five minutes |
 
-A next key needs a recent sign-in. Clients refetch the key file before the promotion. While it is announced, **Signing keys** shows the command, and
-**Promote** says for how many days.
+A next key needs a recent sign-in. Clients refetch the key file before the promotion: **Signing keys** shows the command, **Promote** for
+how many days it is announced.
 
 ![Signing keys of a local RPM repository during a rotation: the command that fetches the key file again, the primary key and the announced next key](../shots/rpm-signing-keys.light.webp)
 
@@ -65,11 +65,12 @@ The stage **Signature** of **Test connection**, for any other remote:
 
 At the top of a mirror's tree the test fails: enter a folder such as `10/BaseOS/x86_64/os`, then **Try a folder**.
 
-A key Quader ships is offered first; openSUSE's file holds an expired copy.
+A key Quader ships is offered first.
 
 A remote's **Indexes** list its folders with **Revision** and **Last change**. RPM metadata never expire: an old revision may mean a stale
 mirror. **Update refused** says why; clients keep the stored state. Compare the fingerprint of a
-vendor's new key, then add it to **Upstream keys**.
+vendor's new key, then add it to **Upstream keys**. **Older than before** means that the upstream went back to
+an older state: a mirror is behind, or the vendor took a release back.
 
 A remote answers `502` for metadata that send dnf to another server (`createrepo_c --baseurl`), a package list whose zchunk form
 differs from the plain one, and a `comps.xml`, `updateinfo.xml` or `modules.yaml` that is not one.
@@ -80,12 +81,11 @@ supported.
 Beside packages it serves what `repomd.xml` names, key files, `.treeinfo` and `.discinfo`. Fetch others (boot images) through
 a [generic](files-remote-and-virtual.md) remote.
 
-A saved remote without **Upstream keys** whose upstream signs says so under **Upstream** once it fetched metadata.
-Paste the vendor's key file; one valid key is enough. Weak keys (RSA, DSA below 2048 bits)
-are refused.
+A saved remote without **Upstream keys** whose upstream signs says so under **Upstream**. Paste the vendor's key
+file: one valid key is enough, weak ones (RSA, DSA below 2048 bits) are refused.
 
 If all have expired, look for a newer file; only for an unchanging archive, switch on
-**Accept signatures of expired keys**: they verify what they signed while valid. Leap 15.6's Backports need it from 2027-05-09:
+**Accept signatures of expired keys**. Leap 15.6's Backports need it from 2027-05-09:
 openSUSE does not renew their key.
 
 The tab **Upstream** lists the folders a lookup reads (a preset's, else the address), **Read the index** beside unread ones. A

@@ -35,15 +35,31 @@ var (
 )
 
 // Bind binds the format to the Host a replica built (the composition root calls it once per Host): the catalogue reads the rows of a
-// remote through the data port, and its calls are handed an upstream and no Host.
-func (f *Format) Bind(h formats.Host, _ *config.Config, _ *observability.Metrics) {
+// remote through the data port, and its calls are handed an upstream and no Host. The port counts in the replica's metrics, since a job
+// takes a snapshot too.
+func (f *Format) Bind(h formats.Host, _ *config.Config, m *observability.Metrics) {
 	a, ok := f.remote.(remoteAdapter)
 	if !ok {
 		return
 	}
 	if st, ok := h.FormatData(ID).(RemoteStore); ok && st != nil {
 		a.port.Store(&portBox{st: st})
+		if m != nil {
+			st.BindRollbackCounter(rollbackCounter(m))
+		}
 	}
+}
+
+// metricRollbacks counts the roots of a remote whose upstream went back to older metadata (R-RPM-017).
+const metricRollbacks = "quader_rpm_index_rollbacks_total"
+
+// rollbackCounter registers the family on a replica's registry; its series leave with the repository (R-OPS-007).
+func rollbackCounter(m *observability.Metrics) func(repo string) {
+	repos := m.Repos()
+	vec := m.NewCounterVec(metricRollbacks,
+		"Stored metadata of an RPM remote's root older than the newest stored from the same address (R-RPM-017).", "repo")
+	repos.DeleteOnForget(vec)
+	return func(repo string) { vec.WithLabelValues(repos.Value(metricRollbacks, repo)).Inc() }
 }
 
 // passPort is the data port and the repository of an upstream a catalogue call is handed.

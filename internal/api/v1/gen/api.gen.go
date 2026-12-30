@@ -29278,6 +29278,21 @@ type RpmUpstreamUnit struct {
 	// Revision The revision the stored `repomd.xml` names, as the upstream wrote it: the Unix time it was built at, unless the upstream names
 	// its states itself (`10-stream`). Empty for one that names none.
 	Revision string `json:"revision"`
+
+	// WentBack That the upstream of an RPM root went back to older metadata, which clients get now (formats/rpm.md R-RPM-017). Absent while the
+	// newest metadata it served are the stored ones, and for metadata that name no time.
+	WentBack *RpmUpstreamWentBack `json:"wentBack,omitempty"`
+}
+
+// RpmUpstreamWentBack That the upstream of an RPM root went back to older metadata, which clients get now (formats/rpm.md R-RPM-017). Absent while the
+// newest metadata it served are the stored ones, and for metadata that name no time.
+type RpmUpstreamWentBack struct {
+	// Newest The time of the newest metadata the upstream served before: that of their revision, or the newest one of their files where the
+	// revision is a name.
+	Newest time.Time `json:"newest"`
+
+	// Since When Quader stored the first of the older states.
+	Since time.Time `json:"since"`
 }
 
 // ScannerCall defines model for ScannerCall.

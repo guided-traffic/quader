@@ -923,7 +923,9 @@ unit `TestR_RPM_017_TheKeysOfThePresets`. Built (2026-12-18, package PGP-V3): ve
 `TestR_DEB_020_AnUpstreamsKeyFileIsTakenAsItIsPublished`, `TestR_DEB_020_AKeyWhoseSigningSubkeyHasEndedCountsAsExpired` (Q-RPM-1872). Built
 (2026-12-26, package SRF-EXPIREDARCHIVE-1): `rpm.acceptExpiredKeys` (Q-RPM-14500); unit
 `TestR_DEB_020_R_RPM_017_ARemoteThatAcceptsExpiredKeysRelaxesTheExpiryNowAlone`, `TestR_RPM_017_R_DEB_020_ARemoteIsToldToAcceptExpiredKeys`,
-`TestR_RPM_017_AnExpiredKeyVerifiesTheMetadataOfAnArchive`, a subtest of integration `rpmremote`.
+`TestR_RPM_017_AnExpiredKeyVerifiesTheMetadataOfAnArchive`, a subtest of integration `rpmremote`. Built (2026-12-30, package
+SRF-RPMREVISIONBACK-1): an upstream that went back to older metadata is named (Q-RPM-60590); unit
+`TestR_RPM_017_AnUpstreamThatWentBackIsNamed`, `TestR_RPM_017_TheTimeOfAnIndex`, a subtest of integration `rpmremote`.
 
 - **`rpm.upstreamKeys`** of a remote holds the OpenPGP keys that sign its upstream's `repomd.xml` (the key file as the upstream publishes
   it: armoured, 1 to 32 keys, at most 64 KiB, a details setting). A change of them is checked as one of `deb.upstreamKeys` is
@@ -953,7 +955,10 @@ unit `TestR_RPM_017_TheKeysOfThePresets`. Built (2026-12-18, package PGP-V3): ve
   each root with its revision, when it last changed and, where a newer pair was refused, since when, why and which keys that pair's signature
   names (`GET …/index`, the section **Indexes** of the settings). RPM metadata has no expiry, unlike Debian's `Valid-Until`: no client
   notices an upstream that stopped updating, so the revision's date is what tells an administrator. A root refused with nothing stored has
-  no row; it stands among the remote's failed downloads with `rpm_upstream_signature_invalid`.
+  no row; it stands among the remote's failed downloads with `rpm_upstream_signature_invalid`. Where the upstream went back to an older
+  state, the root says since when and from which date, until the newest state is reached again or the remote's address changes. The date is
+  the revision's, or, where the revision is a name, the newest time `repomd.xml` gives its files
+  ([Q-RPM-60590](#q-rpm-60590--an-older-index-is-taken-and-shown-not-refused)).
 - **Presets carry them** (Q-REPO-379's rule, Q-RPM-61): the release keys of Rocky Linux 8, 9 and 10, AlmaLinux 8, 9 and 10 and CentOS's
   signing key, which signs CentOS Stream 9 and 10, as the distributions publish them at the time of Quader's release; each verified with
   Quader's own check the `repomd.xml` of `BaseOS` of its release on 2026-12-17 [V-live]. Fedora and EPEL sign no metadata [V-live: no
@@ -979,6 +984,8 @@ Acceptance criteria:
 
 - Integration `rpmremote`: with the stub's key set, a `repomd.xml` signed by another key is not served (the old pair stays, or `502`);
   with no keys set the same file is served.
+- Integration `rpmremote`: an upstream that serves its earlier `repomd.xml` again is named with `wentBack` in the index state and counted
+  once; the newest one again ends it.
 - Unit (`internal/openpgp`, milliseconds, packets of half a kilobyte the test signs with an RSA fixture key): a version 3 signature
   verifies, and fails with a changed document, another key ID, a changed hash tag, a version 6 key of the same RSA key; MD5, SHA-1, a key
   other than RSA, a type other than a document's and a version 3 key are refused. Unit (`formats/rpm/keys`, milliseconds, Leap 15.6's
@@ -1380,8 +1387,7 @@ By "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-use
   details. A virtual's is its key, **Members**, **Deployment target**, and **Paths of remote members** once a remote member is chosen
   (R-RPM-019).
 - **The repository** lists its packages by name; its roots stand in **Indexes** (R-UI-291), each with its state, a remote's with their
-  revision, last change and a refusal, beside **Signing keys**
-  (R-UI-290) in its settings, and a version's files name their roots (Q-RPM-76).
+  revision, last change, a refusal and an upstream that went back (Q-RPM-60590), beside **Signing keys** (R-UI-290) in its settings, and a version's files name their roots (Q-RPM-76).
 - **A package** is named by its name; **a version** by its `<EVR>`, described by its first binary package (Q-RPM-74): the summary,
   the license, size, build time, the source RPM, the architectures, that package's requirements and provides named with its architecture, the five
   newest changelog entries and the signature (R-RPM-030); its files with their paths in the tab Files. The SHA-256 and a key's
@@ -4850,6 +4856,39 @@ too. A text that is not kept is not copied out of the header. `DescribeReader` r
 **Applied:** `readIndex` and `checkStrings` of [header.go](../../../internal/formats/rpm/rpmfile/header.go), `isScriptText` of
 [rpmfile/scripts.go](../../../internal/formats/rpm/rpmfile/scripts.go).
 
+### Q-RPM-60590 · An older index is taken and shown, not refused
+
+Status: **Decided by the development agent** on 2026-12-29 (package SRF-RPMREVISIONBACK-1) — selected from the options below; it stands
+until the owner objects. **Built.** R-RPM-017.
+
+Context: a remote stores every pair that reads and, with keys, verifies. An older one replaced the newer without a word: only the revision's
+date went back.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The older index is taken, and the folder says that the upstream went back, since when and from which date; a counter (chosen)** | Mirrors of different age behind one address and a distributor that takes a faulty state back are ordinary; clients go on installing; an administrator sees it | Seen, not stopped |
+| (b) An older index is refused, by default or by a setting | An older index never replaces a newer one | A kept index names packages the upstream no longer has, and installs end in `404` |
+| (c) As it was | Nothing to build | The date alone, which nobody compares |
+
+**Choice:** (a), for every RPM remote, with keys or without. No setting, no notification. The time of an index is its revision's; where the
+revision is a name, the newest timestamp of its files, if every one of them has one between 2000 and 2100. A time more than a day after the
+fetch counts as none named. The one statement that stores a pair decides, against the newest time stored of the root:
+
+| The pair's time | Newest time | Went back |
+|---|---|---|
+| before the newest | stays | stays if set, else now, counted once |
+| the newest or later | the pair's | ends |
+| none named, or one that has not come | stays | stays |
+
+A pair of another address never meets the newest time of the one before: the change of the address drops the root's row. So do the cache
+cleanup and a restore without the remote caches.
+
+**Applied:** `IndexTime` of [state.go](../../../internal/formats/rpm/state.go), `checkPair` of
+[remote_snapshot.go](../../../internal/formats/rpm/remote_snapshot.go), `RpmRemotePutRoot` of
+[rpm_remote.sql](../../../internal/meta/postgres/queries/rpm_remote.sql), `PutRemoteRoot` of
+[remote.go](../../../internal/formatdata/rpm/remote.go), `rpm.wentBack` of `GET …/index`; [api-and-ui.md](../api-and-ui.md) R-API-090,
+R-UI-291, Q-UI-28100.
+
 ## What this does not cover
 
 ### H-4001 · Fedora's and EPEL's metadata are unsigned; their remotes trust TLS
@@ -4901,11 +4940,14 @@ small.
 
 ### H-5179 · A remote takes an older signed repomd.xml again
 
-Component: the remote's signature check (R-RPM-017). Subject: a remote with `rpm.upstreamKeys` whose upstream, or somebody between the two,
-answers with a `repomd.xml` of last month and its valid signature. A key verifies it, so it replaces the newer one; dnf and zypper hold no
-date against it. Live since RPM-6. The section **Indexes** shows the revision, whose date then goes back (Q-RPM-27610); nothing refuses it.
-What makes it real: a mirror that is behind, or a TLS interception the outbound trust store accepts. What would end it: a rule for a
-revision that goes back, which must let an upstream take a faulty release back.
+Component: the remote's snapshot of a root (R-RPM-017). Subject: a remote whose upstream, or somebody between the two, answers with
+an older `repomd.xml` and its valid signature. Live. RPM metadata carry no expiry, so the older state is stored and served; the
+section **Indexes** says since when and from which date, and `quader_rpm_index_rollbacks_total` counts it
+([Q-RPM-60590](#q-rpm-60590--an-older-index-is-taken-and-shown-not-refused)). Nothing refuses it, since a mirror that is behind and
+a vendor that takes a release back look the same. What makes it real: a mirror that stays behind, or a TLS interception the outbound
+trust store accepts. Not covered: a root whose `repomd.xml` names neither a time as its revision nor a time for each of its files,
+or names one more than a day after its fetch, and the first pair stored after the root's row was dropped (the cache cleanup, a
+restore without the remote caches, a new address): the comparison starts with it.
 
 ### H-4986 · A repository whose metadata name another server is not served
 

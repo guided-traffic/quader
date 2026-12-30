@@ -363,18 +363,22 @@ func (q *Queries) RpmRemotePutPackages(ctx context.Context, arg RpmRemotePutPack
 	return err
 }
 
-const rpmRemotePutRoot = `-- name: RpmRemotePutRoot :execrows
+const rpmRemotePutRoot = `-- name: RpmRemotePutRoot :many
 INSERT INTO rpm_remote_roots (repo_id, root, repomd, repomd_sha256, signature, signature_sha256, keys_sha256, signed_by, revision,
-                              fetched_at)
+                              fetched_at, newest_at)
 VALUES ($1::bigint, $2::text, $3::bytea, $4::bytea,
         $5::bytea, $6::bytea, $7::bytea, $8::text,
-        $9::text, to_timestamp($10::bigint / 1000000.0))
+        $9::text, to_timestamp($10::bigint / 1000000.0),
+        to_timestamp(NULLIF($11::bigint, 0) / 1000000.0))
 ON CONFLICT (repo_id, root) DO UPDATE
    SET repomd = EXCLUDED.repomd, repomd_sha256 = EXCLUDED.repomd_sha256, signature = EXCLUDED.signature,
        signature_sha256 = EXCLUDED.signature_sha256, keys_sha256 = EXCLUDED.keys_sha256, signed_by = EXCLUDED.signed_by,
        revision = EXCLUDED.revision, fetched_at = EXCLUDED.fetched_at, refused_at = NULL, refusal = '',
-       refusal_code = '', refused_keys = '{}'
+       refusal_code = '', refused_keys = '{}', newest_at = GREATEST(rpm_remote_roots.newest_at, EXCLUDED.newest_at),
+       went_back_at = CASE WHEN EXCLUDED.newest_at IS NULL THEN rpm_remote_roots.went_back_at
+                           WHEN EXCLUDED.newest_at < rpm_remote_roots.newest_at THEN COALESCE(rpm_remote_roots.went_back_at, now()) END
  WHERE rpm_remote_roots.fetched_at <= EXCLUDED.fetched_at
+RETURNING (went_back_at IS NOT DISTINCT FROM now())::boolean AS went_back
 `
 
 type RpmRemotePutRootParams struct {
@@ -388,12 +392,15 @@ type RpmRemotePutRootParams struct {
 	SignedBy        string
 	Revision        string
 	FetchedUs       int64
+	MadeUs          int64
 }
 
 // Stores a verified pair as the root's snapshot, unless the stored pair was fetched later (R-REPO-026): a request that read an older
-// pair never overwrites a newer one. The refusal goes with the pair it was of; the rows stay until the parse of the new pair.
-func (q *Queries) RpmRemotePutRoot(ctx context.Context, arg RpmRemotePutRootParams) (int64, error) {
-	result, err := q.db.Exec(ctx, rpmRemotePutRoot,
+// pair never overwrites a newer one. The refusal goes with the pair it was of; the rows stay until the parse of the new pair. A pair made
+// before newest_at dates went_back_at once, one made then or later ends it, one that names no time (made_us 0) leaves both (Q-RPM-60590).
+// No row for a pair not stored; went_back says whether this pair is the first older one, by the transaction's own time.
+func (q *Queries) RpmRemotePutRoot(ctx context.Context, arg RpmRemotePutRootParams) ([]bool, error) {
+	rows, err := q.db.Query(ctx, rpmRemotePutRoot,
 		arg.RepoID,
 		arg.Root,
 		arg.Repomd,
@@ -404,11 +411,24 @@ func (q *Queries) RpmRemotePutRoot(ctx context.Context, arg RpmRemotePutRootPara
 		arg.SignedBy,
 		arg.Revision,
 		arg.FetchedUs,
+		arg.MadeUs,
 	)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return result.RowsAffected(), nil
+	defer rows.Close()
+	items := []bool{}
+	for rows.Next() {
+		var went_back bool
+		if err := rows.Scan(&went_back); err != nil {
+			return nil, err
+		}
+		items = append(items, went_back)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const rpmRemoteRefuseRoot = `-- name: RpmRemoteRefuseRoot :exec
@@ -578,7 +598,9 @@ func (q *Queries) RpmRemoteRootKeys(ctx context.Context, arg RpmRemoteRootKeysPa
 
 const rpmRemoteRootStates = `-- name: RpmRemoteRootStates :many
 SELECT root, revision, (extract(epoch FROM fetched_at) * 1000000)::bigint AS fetched_us,
-       COALESCE((extract(epoch FROM refused_at) * 1000000)::bigint, 0)::bigint AS refused_us, refusal, refusal_code, refused_keys
+       COALESCE((extract(epoch FROM refused_at) * 1000000)::bigint, 0)::bigint AS refused_us, refusal, refusal_code, refused_keys,
+       COALESCE((extract(epoch FROM went_back_at) * 1000000)::bigint, 0)::bigint AS went_back_us,
+       COALESCE((extract(epoch FROM newest_at) * 1000000)::bigint, 0)::bigint AS newest_us
   FROM rpm_remote_roots
  WHERE repo_id = $1::bigint
  ORDER BY root
@@ -598,6 +620,8 @@ type RpmRemoteRootStatesRow struct {
 	Refusal     string
 	RefusalCode string
 	RefusedKeys []string
+	WentBackUs  int64
+	NewestUs    int64
 }
 
 // What a remote holds of each root, by root, without the documents: the index state of a remote (api-and-ui.md R-API-090).
@@ -618,6 +642,8 @@ func (q *Queries) RpmRemoteRootStates(ctx context.Context, arg RpmRemoteRootStat
 			&i.Refusal,
 			&i.RefusalCode,
 			&i.RefusedKeys,
+			&i.WentBackUs,
+			&i.NewestUs,
 		); err != nil {
 			return nil, err
 		}

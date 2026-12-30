@@ -30050,6 +30050,7 @@ export interface components {
              */
             revision: string;
             refusal?: components["schemas"]["RpmUpstreamRefusal"];
+            wentBack?: components["schemas"]["RpmUpstreamWentBack"];
         };
         /**
          * @description Why a remote repository does not take the newest metadata of an RPM root and serves the stored ones (formats/rpm.md R-RPM-017).
@@ -30073,6 +30074,23 @@ export interface components {
              *     fingerprint. Empty for a refusal of another kind and for metadata without a signature.
              */
             keys: string[];
+        };
+        /**
+         * @description That the upstream of an RPM root went back to older metadata, which clients get now (formats/rpm.md R-RPM-017). Absent while the
+         *     newest metadata it served are the stored ones, and for metadata that name no time.
+         */
+        RpmUpstreamWentBack: {
+            /**
+             * Format: date-time
+             * @description When Quader stored the first of the older states.
+             */
+            since: string;
+            /**
+             * Format: date-time
+             * @description The time of the newest metadata the upstream served before: that of their revision, or the newest one of their files where the
+             *     revision is a name.
+             */
+            newest: string;
         };
         /**
          * @description One unit of an index (R-REPO-081): a Debian suite, an RPM root, an apk architecture directory. `state` is `current` while

@@ -56694,7 +56694,7 @@
     <unit id="index-state.col.state">
       <notes>
         <note category="location">src/app/features/repositories/repository-index-state.ts:249</note>
-        <note category="location">src/app/features/repositories/repository-upstream-index.ts:193</note>
+        <note category="location">src/app/features/repositories/repository-upstream-index.ts:208</note>
       </notes>
       <segment>
         <source>State</source>
@@ -56758,7 +56758,7 @@
     <unit id="index-state.col.published-at">
       <notes>
         <note category="location">src/app/features/repositories/repository-index-state.ts:266</note>
-        <note category="location">src/app/features/repositories/repository-upstream-index.ts:200</note>
+        <note category="location">src/app/features/repositories/repository-upstream-index.ts:215</note>
       </notes>
       <segment>
         <source>Published</source>
@@ -58870,15 +58870,34 @@
     <unit id="upstream-index.refused.since">
       <notes>
         <note category="location">src/app/features/repositories/repository-upstream-index.ts:118</note>
+        <note category="location">src/app/features/repositories/repository-upstream-index.ts:134</note>
       </notes>
       <segment>
         <source>Since</source>
         <target>Seit</target>
       </segment>
     </unit>
+    <unit id="upstream-index.state.went-back">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-upstream-index.ts:131,132</note>
+      </notes>
+      <segment>
+        <source>Older than before</source>
+        <target>Älter als zuvor</target>
+      </segment>
+    </unit>
+    <unit id="upstream-index.rpm.went-back">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-upstream-index.ts:136,137</note>
+      </notes>
+      <segment>
+        <source>The upstream served metadata of <pc id="0" equivStart="START_TAG_TIME" equivEnd="CLOSE_TAG_TIME" type="other" dispStart="&lt;time [attr.datetime]=&quot;w.newest&quot;&gt;" dispEnd="&lt;/time&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ w.newest | time }}"/></pc> before and went back to an older state, which clients get now. This happens when a mirror is behind or the vendor takes a release back. If it stays, check the upstream.</source>
+        <target>Der Upstream lieferte zuvor Metadaten vom <pc id="0" equivStart="START_TAG_TIME" equivEnd="CLOSE_TAG_TIME" type="other" dispStart="&lt;time [attr.datetime]=&quot;w.newest&quot;&gt;" dispEnd="&lt;/time&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ w.newest | time }}"/></pc> und ist zu einem älteren Stand zurückgekehrt, den Clients jetzt erhalten. Das kommt vor, wenn ein Mirror zurückliegt oder der Hersteller ein Release zurückzieht. Bleibt es dabei, prüfen Sie den Upstream.</target>
+      </segment>
+    </unit>
     <unit id="upstream-index.state.accepted">
       <notes>
-        <note category="location">src/app/features/repositories/repository-upstream-index.ts:130,131</note>
+        <note category="location">src/app/features/repositories/repository-upstream-index.ts:141,142</note>
       </notes>
       <segment>
         <source>Accepted</source>
@@ -58887,7 +58906,7 @@
     </unit>
     <unit id="upstream-index.rpm.col.revision">
       <notes>
-        <note category="location">src/app/features/repositories/repository-upstream-index.ts:185</note>
+        <note category="location">src/app/features/repositories/repository-upstream-index.ts:200</note>
       </notes>
       <segment>
         <source>Revision</source>
@@ -58896,7 +58915,7 @@
     </unit>
     <unit id="upstream-index.rpm.help.revision">
       <notes>
-        <note category="location">src/app/features/repositories/repository-upstream-index.ts:186</note>
+        <note category="location">src/app/features/repositories/repository-upstream-index.ts:201</note>
       </notes>
       <segment>
         <source>When the upstream wrote this metadata, or the name it gave the revision.</source>
@@ -58905,7 +58924,7 @@
     </unit>
     <unit id="upstream-index.rpm.col.changed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-upstream-index.ts:190</note>
+        <note category="location">src/app/features/repositories/repository-upstream-index.ts:205</note>
       </notes>
       <segment>
         <source>Last change</source>
@@ -58914,7 +58933,7 @@
     </unit>
     <unit id="upstream-index.rpm.help.changed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-upstream-index.ts:191</note>
+        <note category="location">src/app/features/repositories/repository-upstream-index.ts:206</note>
       </notes>
       <segment>
         <source>When Quader stored this state. It stays while the upstream sends the same metadata, or newer metadata that is refused.</source>
@@ -58923,7 +58942,7 @@
     </unit>
     <unit id="upstream-index.help.published">
       <notes>
-        <note category="location">src/app/features/repositories/repository-upstream-index.ts:201</note>
+        <note category="location">src/app/features/repositories/repository-upstream-index.ts:216</note>
       </notes>
       <segment>
         <source>The date the upstream gave the suite&apos;s release file.</source>
@@ -58932,7 +58951,7 @@
     </unit>
     <unit id="upstream-index.col.stored">
       <notes>
-        <note category="location">src/app/features/repositories/repository-upstream-index.ts:205</note>
+        <note category="location">src/app/features/repositories/repository-upstream-index.ts:220</note>
       </notes>
       <segment>
         <source>Stored</source>
@@ -58941,7 +58960,7 @@
     </unit>
     <unit id="upstream-index.help.stored">
       <notes>
-        <note category="location">src/app/features/repositories/repository-upstream-index.ts:206</note>
+        <note category="location">src/app/features/repositories/repository-upstream-index.ts:221</note>
       </notes>
       <segment>
         <source>When Quader stored this state of the suite.</source>
@@ -58950,7 +58969,7 @@
     </unit>
     <unit id="upstream-index.rpm.refused.keys-of">
       <notes>
-        <note category="location">src/app/features/repositories/repository-upstream-index.ts:230</note>
+        <note category="location">src/app/features/repositories/repository-upstream-index.ts:245</note>
       </notes>
       <segment>
         <source>Keys that signed the refused metadata of <ph id="0" equiv="unit" disp="unitName(unit)"/></source>

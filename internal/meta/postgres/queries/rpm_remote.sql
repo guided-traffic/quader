@@ -12,20 +12,26 @@ SELECT repomd, repomd_sha256, signature, signature_sha256, keys_sha256, signed_b
   FROM rpm_remote_roots
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND root = sqlc.arg(root)::text;
 
--- name: RpmRemotePutRoot :execrows
+-- name: RpmRemotePutRoot :many
 -- Stores a verified pair as the root's snapshot, unless the stored pair was fetched later (R-REPO-026): a request that read an older
--- pair never overwrites a newer one. The refusal goes with the pair it was of; the rows stay until the parse of the new pair.
+-- pair never overwrites a newer one. The refusal goes with the pair it was of; the rows stay until the parse of the new pair. A pair made
+-- before newest_at dates went_back_at once, one made then or later ends it, one that names no time (made_us 0) leaves both (Q-RPM-60590).
+-- No row for a pair not stored; went_back says whether this pair is the first older one, by the transaction's own time.
 INSERT INTO rpm_remote_roots (repo_id, root, repomd, repomd_sha256, signature, signature_sha256, keys_sha256, signed_by, revision,
-                              fetched_at)
+                              fetched_at, newest_at)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(root)::text, sqlc.arg(repomd)::bytea, sqlc.arg(repomd_sha256)::bytea,
         sqlc.narg(signature)::bytea, sqlc.narg(signature_sha256)::bytea, sqlc.arg(keys_sha256)::bytea, sqlc.arg(signed_by)::text,
-        sqlc.arg(revision)::text, to_timestamp(sqlc.arg(fetched_us)::bigint / 1000000.0))
+        sqlc.arg(revision)::text, to_timestamp(sqlc.arg(fetched_us)::bigint / 1000000.0),
+        to_timestamp(NULLIF(sqlc.arg(made_us)::bigint, 0) / 1000000.0))
 ON CONFLICT (repo_id, root) DO UPDATE
    SET repomd = EXCLUDED.repomd, repomd_sha256 = EXCLUDED.repomd_sha256, signature = EXCLUDED.signature,
        signature_sha256 = EXCLUDED.signature_sha256, keys_sha256 = EXCLUDED.keys_sha256, signed_by = EXCLUDED.signed_by,
        revision = EXCLUDED.revision, fetched_at = EXCLUDED.fetched_at, refused_at = NULL, refusal = '',
-       refusal_code = '', refused_keys = '{}'
- WHERE rpm_remote_roots.fetched_at <= EXCLUDED.fetched_at;
+       refusal_code = '', refused_keys = '{}', newest_at = GREATEST(rpm_remote_roots.newest_at, EXCLUDED.newest_at),
+       went_back_at = CASE WHEN EXCLUDED.newest_at IS NULL THEN rpm_remote_roots.went_back_at
+                           WHEN EXCLUDED.newest_at < rpm_remote_roots.newest_at THEN COALESCE(rpm_remote_roots.went_back_at, now()) END
+ WHERE rpm_remote_roots.fetched_at <= EXCLUDED.fetched_at
+RETURNING (went_back_at IS NOT DISTINCT FROM now())::boolean AS went_back;
 
 -- name: RpmRemoteRefuseRoot :exec
 -- Records why the last fetched pair of a root was not taken (R-RPM-017); the stored pair stays. refused_at is when the first of the
@@ -43,7 +49,9 @@ UPDATE rpm_remote_roots SET refused_at = NULL, refusal = '', refusal_code = '', 
 -- name: RpmRemoteRootStates :many
 -- What a remote holds of each root, by root, without the documents: the index state of a remote (api-and-ui.md R-API-090).
 SELECT root, revision, (extract(epoch FROM fetched_at) * 1000000)::bigint AS fetched_us,
-       COALESCE((extract(epoch FROM refused_at) * 1000000)::bigint, 0)::bigint AS refused_us, refusal, refusal_code, refused_keys
+       COALESCE((extract(epoch FROM refused_at) * 1000000)::bigint, 0)::bigint AS refused_us, refusal, refusal_code, refused_keys,
+       COALESCE((extract(epoch FROM went_back_at) * 1000000)::bigint, 0)::bigint AS went_back_us,
+       COALESCE((extract(epoch FROM newest_at) * 1000000)::bigint, 0)::bigint AS newest_us
   FROM rpm_remote_roots
  WHERE repo_id = sqlc.arg(repo_id)::bigint
  ORDER BY root

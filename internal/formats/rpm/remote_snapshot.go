@@ -25,7 +25,8 @@ import (
 //
 //	engine pair == snapshot, same keys ─▶ the snapshot, a refusal recorded before taken back
 //	engine pair == snapshot, new keys   ─▶ the snapshot once a key verifies it, with the time it was stored
-//	engine pair verifies (or no keys)   ─▶ stored as the snapshot; a changed repomd.xml enqueues rpm-remote-parse
+//	engine pair verifies (or no keys)   ─▶ stored as the snapshot; a changed repomd.xml enqueues rpm-remote-parse, and one older than the
+//	                                       newest stored is named as such in the index state (Q-RPM-60590)
 //	engine pair refused, snapshot held  ─▶ the snapshot, its refusal recorded (the keys the signature names), which the index state
 //	                                       of the remote shows (state.go)
 //	engine pair refused, none held      ─▶ 502 rpm_upstream_signature_invalid, or upstream_error for a repomd.xml that does not read
@@ -271,9 +272,13 @@ func checkPair(root string, p fetchedPair, keys upstreamKeys) (rows.RemoteRoot, 
 	if err != nil {
 		return rows.RemoteRoot{}, err
 	}
+	made, _ := IndexTime(md)
+	if made.After(p.fetchedAt.Add(maxMadeAhead)) {
+		made = time.Time{}
+	}
 	return rows.RemoteRoot{
 		Root: root, RepoMD: p.repoMD, Signature: p.sig, RepoMDSHA256: p.repoMDSum, SignatureSHA256: p.sigSum, KeysSHA256: keys.sum,
-		SignedBy: signer, Revision: truncate(md.Revision, 1024), FetchedAt: p.fetchedAt,
+		SignedBy: signer, Revision: truncate(md.Revision, 1024), FetchedAt: p.fetchedAt, MadeAt: made,
 	}, nil
 }
 

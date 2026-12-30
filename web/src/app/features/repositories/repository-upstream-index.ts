@@ -68,7 +68,7 @@ export function refusalText(code: string): string {
  * release its codename names and the server's verdict on its end of life (Q-VULN-340), the date the upstream gave its release file and
  * when Quader stored it; each folder of an RPM remote with its revision, when it last changed and, where the upstream's newer metadata
  * was refused, since when and why, the keys its signature names behind a button (R-UI-283) and the server's sentence under Technical
- * details (Q-RPM-27610). The upstream builds and signs these indexes, so there is no state of a build. The list is read again by itself
+ * details (Q-RPM-27610); where the upstream went back to an older state, since when and from which time (Q-RPM-60590). The upstream builds and signs these indexes, so there is no state of a build. The list is read again by itself
  * (R-UI-213).
  */
 @Component({
@@ -124,7 +124,18 @@ export function refusalText(code: string): string {
                         }
                       </p>
                       <quader-technical-details [text]="r.detail" [code]="r.code" />
-                    } @else {
+                    }
+                    @if (unit.rpm?.wentBack; as w) {
+                      <span class="badge warn" data-testid="upstream-index-went-back"
+                        ><span class="material-icons inline" aria-hidden="true">history</span>
+                        <ng-container i18n="@@upstream-index.state.went-back">Older than before</ng-container></span
+                      >
+                      <p class="since">
+                        <ng-container i18n="@@upstream-index.refused.since">Since</ng-container>&ngsp;<time [attr.datetime]="w.since">{{ w.since | time }}</time>
+                      </p>
+                      <p class="reason" i18n="@@upstream-index.rpm.went-back">The upstream served metadata of <time [attr.datetime]="w.newest">{{ w.newest | time }}</time> before and went back to an older state, which clients get now. This happens when a mirror is behind or the vendor takes a release back. If it stays, check the upstream.</p>
+                    }
+                    @if (!unit.rpm?.refusal && !unit.rpm?.wentBack) {
                       <span class="badge ok"
                         ><span class="material-icons inline" aria-hidden="true">check_circle</span>
                         <ng-container i18n="@@upstream-index.state.accepted">Accepted</ng-container></span
@@ -161,6 +172,10 @@ export function refusalText(code: string): string {
       margin: var(--quader-space-1) 0;
       max-width: 40rem;
       line-height: var(--quader-text-line);
+    }
+    /* The second state of a folder, below a refusal. */
+    quader-technical-details + .badge {
+      margin-block-start: var(--quader-space-3);
     }
   `,
 })

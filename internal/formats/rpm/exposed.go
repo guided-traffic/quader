@@ -90,6 +90,8 @@ func (f *Format) serveCut(ctx context.Context, rq *formats.Request, w http.Respo
 		return true, errs.NotFoundBecause("an endpoint with exposure rules serves no " + rq.Path.Path)
 	}
 	path := DirRepodata + "/" + rp.file
+	// No hold is asked here: a cut list is named by its digest and reached only through repomd.xml, which is read from the current state at
+	// each request and answers a hold (Q-RPM-99).
 	b, err := rq.Host.Renditions().Load(ctx, x.fileKey(path), func(ctx context.Context) ([]byte, error) {
 		b, ok, err := x.retained(ctx, path)
 		if err == nil && !ok {

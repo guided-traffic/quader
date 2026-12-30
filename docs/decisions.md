@@ -24018,10 +24018,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-RPM
 
-144 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
+145 questions on [spec/formats/rpm.md](spec/formats/rpm.md).
 
 <details>
-<summary>Q-RPM: 144 questions</summary>
+<summary>Q-RPM: 145 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24169,6 +24169,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-RPM-51720](spec/formats/rpm.md#q-rpm-51720--a-package-uploaded-before-its-scripts-were-read-stays-pending) | A package uploaded before its scripts were read stays pending | Decided by the development agent on 2026-12-29 | (a). | — |
 | [Q-RPM-51830](spec/formats/rpm.md#q-rpm-51830--a-build-reads-its-packages-in-pages-and-writes-its-lists-to-the-spool) | A build reads its packages in pages and writes its lists to the spool | Decided by the development agent on 2026-12-30 (SRF-RPMBUILDSTREAM-1) | (a) for each. | — |
 | [Q-RPM-60580](spec/formats/rpm.md#q-rpm-60580--an-entry-that-repeats-another-is-read-once-and-a-scripts-text-has-the-headers-bound) | An entry that repeats another is read once, and a script's text has the header's bound | Decided by the development agent on 2026-12-29 (package SRF-RPMHEADERREAL-1) | (a) for both. | — |
+| [Q-RPM-60590](spec/formats/rpm.md#q-rpm-60590--an-older-index-is-taken-and-shown-not-refused) | An older index is taken and shown, not refused | Decided by the development agent on 2026-12-29 (package SRF-RPMREVISIONBACK-1) | (a), for every RPM remote, with keys or without. | — |
 
 </details>
 

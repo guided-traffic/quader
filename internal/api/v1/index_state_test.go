@@ -153,7 +153,8 @@ func TestR_API_090_OnlyARepositoryWithAnIndexOfItsOwnHasAState(t *testing.T) {
 		`{"unit":"10/BaseOS/x86_64/os","publishedAt":"2024-06-30T10:00:00Z","storedAt":"2026-12-14T20:34:00Z","rpm":{"refusal":{` +
 		`"code":"rpm_upstream_signature_invalid","detail":"No key verifies it.","keys":["0123456789ABCDEF"],"since":"2026-12-15T08:00:00Z"},` +
 		`"revision":"1719741600"}},` +
-		`{"unit":"10/CRB/x86_64/os","storedAt":"2026-12-14T20:34:00Z","rpm":{"revision":"10-stream"}}]}`
+		`{"unit":"10/CRB/x86_64/os","storedAt":"2026-12-14T20:34:00Z","rpm":{"revision":"10-stream",` +
+		`"wentBack":{"newest":"2024-06-30T10:00:00Z","since":"2026-12-14T20:34:00Z"}}}]}`
 	if rec := read("rpm-remote"); rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != roots {
 		t.Errorf("rpm-remote: %d %s, want 200 with %s", rec.Code, rec.Body, roots)
 	}
@@ -191,7 +192,7 @@ func (heldSuites) Upstream(context.Context, int64) ([]UpstreamUnit, error) {
 }
 
 // heldRoots is an index state service whose remotes hold two roots of their upstream: one whose newer metadata were refused, one whose
-// revision is a name.
+// revision is a name and whose upstream went back to it.
 type heldRoots struct{ *stalledIndex }
 
 func (heldRoots) Upstream(context.Context, int64) ([]UpstreamUnit, error) {
@@ -201,7 +202,7 @@ func (heldRoots) Upstream(context.Context, int64) ([]UpstreamUnit, error) {
 			Since: time.Date(2026, 12, 15, 8, 0, 0, 0, time.UTC), Code: errs.CodeRPMUpstreamSignatureInvalid, Detail: "No key verifies it.",
 			Keys: []string{"0123456789ABCDEF"},
 		}}},
-		{Unit: "10/CRB/x86_64/os", StoredAt: stored, RPM: &RPMUpstreamFacts{Revision: "10-stream"}},
+		{Unit: "10/CRB/x86_64/os", StoredAt: stored, RPM: &RPMUpstreamFacts{Revision: "10-stream", WentBack: &RPMUpstreamWentBack{Since: stored, Newest: dated}}},
 	}, nil
 }
 

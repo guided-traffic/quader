@@ -3627,9 +3627,11 @@ sequenceDiagram
 
 - A Debian remote answers no unit and, in `upstream`, the suites it holds, each with the end of life of its release
   ([Q-DEB-30090](formats/debian.md#q-deb-30090--a-debian-remote-names-the-suites-it-holds-with-the-end-of-life-of-their-releases)); it has
-  no change number to wait for. An RPM remote answers the roots it holds the same way, each with its revision and a refusal of the
+  no change number to wait for. An RPM remote answers the roots it holds the same way, each with its revision, a refusal of the
   upstream's newer metadata
-  ([Q-RPM-27610](formats/rpm.md#q-rpm-27610--a-remote-names-the-folders-it-holds-with-their-revision-and-a-refusal)).
+  ([Q-RPM-27610](formats/rpm.md#q-rpm-27610--a-remote-names-the-folders-it-holds-with-their-revision-and-a-refusal)) and, where the upstream
+  went back to older metadata, `wentBack` with since when and from which time
+  ([Q-RPM-60590](formats/rpm.md#q-rpm-60590--an-older-index-is-taken-and-shown-not-refused)).
 - Any other remote, a repository of a format without a built index and one its format keeps no index of its own for (a virtual apk repository,
   which merges at each request), answer `422 not_applicable`, by the rule the reindex answers with
   ([Q-REPO-647](repositories-and-proxy.md#q-repo-647--a-remote-and-a-format-without-an-index-answer-400-not_applicable),
@@ -16344,7 +16346,8 @@ Built (2026-12-27, package GAP-30): a Debian remote's list is
 
 Built (2026-12-28, package GAP-31): the same component lists an RPM remote's folders
 ([Q-UI-28100](#q-ui-28100--an-rpm-remotes-folders-show-a-refusal-in-their-state)). Tests: one case more in
-`repository-upstream-index.spec.ts` (under 0.1 s). Rendered: `repository-settings-rpm-remote-index`.
+`repository-upstream-index.spec.ts` (under 0.1 s). Rendered: `repository-settings-rpm-remote-index`. Built (2026-12-30, package
+SRF-RPMREVISIONBACK-1): the state **Older than before**, one case more, the same render.
 
 The page asks, as it opens, `GET …/index` of a local, virtual, Debian remote or RPM remote repository whose format has `indexState` in the catalog, and, for whoever
 it offers the acts of `manage`, `GET …/reindex` of a repository whose format has `reindex`; a refusal is the answer, not an error:
@@ -49828,9 +49831,9 @@ objects. Built: `rpmColumns` and `refusalText` of
 |---|---|
 | **Revision** | the date the upstream wrote the metadata, or the name it gave the revision; its help says so. The sentence above the table says that RPM metadata has no expiry date |
 | **Last change** | when Quader stored the state |
-| **State** | **Accepted**, or **Update refused** with since when, why, and what helps: the vendor's new key into the upstream keys, or a corrected upstream. The keys the refused signature names stand behind the fingerprint's button (R-UI-283), the server's sentence and code under **Technical details** (R-UI-214) |
+| **State** | **Accepted**, or **Update refused** with since when, why, and what helps: the vendor's new key into the upstream keys, or a corrected upstream. The keys the refused signature names stand behind the fingerprint's button (R-UI-283), the server's sentence and code under **Technical details** (R-UI-214). **Older than before**, a warning, where the upstream went back to an older state: since when, the date it had before, and to check the upstream if it stays (Q-RPM-60590); beside a refusal it stands second |
 
-**Applied in the spec:** R-UI-291; [formats/rpm.md](formats/rpm.md) Q-RPM-27610.
+**Applied in the spec:** R-UI-291; [formats/rpm.md](formats/rpm.md) Q-RPM-27610, Q-RPM-60590.
 
 ### Q-UI-28110 · The failed test of a tree's top offers a folder to try
 

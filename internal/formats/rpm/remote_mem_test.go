@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
@@ -14,9 +15,13 @@ import (
 // remoteTwin is the remote class's part of the twin: the snapshots of the roots by repository and root, the rows of their packages,
 // and the parses the port was asked to enqueue (the roots to fetch of each, nil for none).
 type remoteTwin struct {
-	roots  map[string]rows.RemoteRoot
-	pkgs   []rows.RemotePackage
-	parses [][]string
+	roots map[string]rows.RemoteRoot
+	// made is what the snapshots say of their upstream's going back, by root as roots is.
+	made map[string]rows.WentBack
+	// rollbacks counts the roots that went back, as the replica's counter does.
+	rollbacks int
+	pkgs      []rows.RemotePackage
+	parses    [][]string
 	// stored are the paths of the files the remote stores, held the names it holds a live package file of below remoteRoot.
 	stored, held []string
 	// describe are the files the port was asked to queue the description of, "<item> <package>".
@@ -66,12 +71,41 @@ func (t *twin) PutRemoteRoot(_ context.Context, _ formats.Tx, repoID int64, _ st
 	if ok && old.FetchedAt.After(r.FetchedAt) {
 		return false, nil
 	}
+	if t.remote.made == nil {
+		t.remote.made = map[string]rows.WentBack{}
+	}
+	made := t.remote.made[k]
+	switch {
+	case !ok:
+		made = rows.WentBack{Newest: r.MadeAt}
+	case r.MadeAt.IsZero():
+	case r.MadeAt.Before(made.Newest):
+		if !made.Set() {
+			made.Since = time.Now()
+			t.remote.rollbacks++
+		}
+	default:
+		made = rows.WentBack{Newest: r.MadeAt}
+	}
+	t.remote.made[k] = made
 	r.ParsedSHA256, r.Packages = old.ParsedSHA256, old.Packages
 	t.remote.roots[k] = r
 	if r.ParsedSHA256 != r.RepoMDSHA256 {
 		t.remote.parses = append(t.remote.parses, nil)
 	}
 	return true, nil
+}
+
+func (t *twin) BindRollbackCounter(func(string)) {}
+
+// wentBack is what the snapshot of a root says of its upstream's going back, as the port's RemoteRootStates does.
+func (t *twin) wentBack(repoID int64, root string) rows.WentBack {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if w := t.remote.made[rootKey(repoID, root)]; w.Set() {
+		return w
+	}
+	return rows.WentBack{}
 }
 
 func (t *twin) RefuseRemoteRoot(_ context.Context, repoID int64, root string, why rows.Refusal) error {

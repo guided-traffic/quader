@@ -78,6 +78,14 @@ type RPMUpstreamFacts struct {
 	Revision string
 	// Refusal is why the remote does not take the upstream's newest metadata; nil while it holds them.
 	Refusal *RPMUpstreamRefusal
+	// WentBack says that the upstream serves older metadata than it did before; nil while the newest are served.
+	WentBack *RPMUpstreamWentBack
+}
+
+// RPMUpstreamWentBack is an upstream that went back to older metadata of a root (R-RPM-017).
+type RPMUpstreamWentBack struct {
+	// Since is when the first of the older states was stored, Newest the time of the newest one taken before.
+	Since, Newest time.Time
 }
 
 // RPMUpstreamRefusal is a refusal of an upstream's newer repomd.xml (R-RPM-017).
@@ -112,6 +120,9 @@ func rpmUpstreamBody(f *RPMUpstreamFacts) *gen.RpmUpstreamUnit {
 	out := &gen.RpmUpstreamUnit{Revision: f.Revision}
 	if r := f.Refusal; r != nil {
 		out.Refusal = &gen.RpmUpstreamRefusal{Since: r.Since.UTC(), Code: r.Code, Detail: r.Detail, Keys: append([]string{}, r.Keys...)}
+	}
+	if w := f.WentBack; w != nil {
+		out.WentBack = &gen.RpmUpstreamWentBack{Since: w.Since.UTC(), Newest: w.Newest.UTC()}
 	}
 	return out
 }

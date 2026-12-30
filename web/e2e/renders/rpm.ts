@@ -702,8 +702,8 @@ export async function* rpmRemoteSetup(page: Page): AsyncGenerator<string> {
 
 /**
  * What an RPM remote holds of its upstream (R-UI-291, Q-RPM-27610), answered in the browser: a folder whose newer metadata another key
- * signed, two of a mirror's current state, one whose revision is a name, and one whose newer metadata cannot be used; then a remote that
- * has fetched nothing yet.
+ * signed, two of a mirror's current state, one whose upstream went back to an older state, one whose revision is a name, and one that went
+ * back and whose newer metadata cannot be used; then a remote that has fetched nothing yet.
  */
 export async function* rpmRemoteIndex(page: Page): AsyncGenerator<string> {
   const index = `**/api/v1/projects/*/repositories/${rpmRepos.remote}/index`;
@@ -713,6 +713,10 @@ export async function* rpmRemoteIndex(page: Page): AsyncGenerator<string> {
     publishedAt: at(published),
     storedAt: at(stored),
     rpm: { revision: String(Math.floor(Date.now() / 1000 - published * 86_400)) },
+  });
+  const older = (unit: Schema<'IndexUpstreamUnit'>, wentBack: Schema<'RpmUpstreamWentBack'>): Schema<'IndexUpstreamUnit'> => ({
+    ...unit,
+    rpm: { revision: '', ...unit.rpm, wentBack },
   });
   const state: Schema<'IndexState'> = {
     units: [],
@@ -731,11 +735,15 @@ export async function* rpmRemoteIndex(page: Page): AsyncGenerator<string> {
       },
       held('10/BaseOS/x86_64/os', 1.3, 1.1),
       held('10/extras/x86_64/os', 412, 38),
+      older(held('10/updates/x86_64/os', 3.4, 0.6), { since: at(0.6), newest: at(1.2) }),
       { unit: '10-stream/CRB/x86_64/os', storedAt: at(12), rpm: { revision: '10-stream' } },
-      {
-        ...held('9/BaseOS/x86_64/os', 30, 29),
-        rpm: { revision: '1795000000', refusal: { since: at(0.2), code: 'upstream_error', detail: 'The upstream\'s repomd.xml does not read: it names no primary.', keys: [] } },
-      },
+      older(
+        {
+          ...held('9/BaseOS/x86_64/os', 30, 4),
+          rpm: { revision: '1795000000', refusal: { since: at(0.2), code: 'upstream_error', detail: 'The upstream\'s repomd.xml does not read: it names no primary.', keys: [] } },
+        },
+        { since: at(4), newest: at(16) },
+      ),
     ],
   };
   const open = async (answered: Schema<'IndexState'>): Promise<Locator> => {
@@ -747,7 +755,7 @@ export async function* rpmRemoteIndex(page: Page): AsyncGenerator<string> {
     return toggle.locator('xpath=ancestor::quader-disclosure[1]').locator('[data-testid="upstream-index-table"]');
   };
   const table = await open(state);
-  await expect(table.locator('tbody tr')).toHaveCount(5);
+  await expect(table.locator('tbody tr')).toHaveCount(6);
   await settled(page);
   yield 'index';
   await table.locator('quader-hash-details button').first().click();

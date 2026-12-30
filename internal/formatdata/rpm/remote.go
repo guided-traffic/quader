@@ -90,7 +90,9 @@ const settingsChanging = "The settings of the repository are being changed"
 // takes it exclusively and then drops every root (DropRemoteTree): a pair of the address before is stored before the drop, or refused here.
 func (s *Store) PutRemoteRoot(ctx context.Context, tx meta.Tx, repoID int64, upstream string, r rows.RemoteRoot) (bool, error) {
 	var stored bool
+	var wentBack string // the repository of a root that went back with this pair
 	err := s.runTx(ctx, tx, func(tx meta.Tx, qs *q.Queries) error {
+		stored, wentBack = false, "" // a retry of the transaction decides anew
 		if err := cluster.LockSettings(ctx, tx, []int64{repoID}, false, settingsChanging); err != nil {
 			return err
 		}
@@ -109,11 +111,19 @@ func (s *Store) PutRemoteRoot(ctx context.Context, tx meta.Tx, repoID int64, ups
 		if r.Signature != nil {
 			p.Signature, p.SignatureSha256 = r.Signature, r.SignatureSHA256[:]
 		}
-		n, err := qs.RpmRemotePutRoot(ctx, p)
-		if err != nil || n == 0 {
+		if !r.MadeAt.IsZero() {
+			p.MadeUs = r.MadeAt.UnixMicro()
+		}
+		put, err := qs.RpmRemotePutRoot(ctx, p)
+		if err != nil || len(put) == 0 {
 			return err
 		}
 		stored = true
+		if put[0] {
+			if wentBack, err = nameOf(ctx, qs, repoID); err != nil {
+				return err
+			}
+		}
 		if err := qs.RpmRemoteClearAbsent(ctx, q.RpmRemoteClearAbsentParams{RepoID: repoID, Root: r.Root}); err != nil {
 			return err
 		}
@@ -127,8 +137,23 @@ func (s *Store) PutRemoteRoot(ctx context.Context, tx meta.Tx, repoID int64, ups
 		// A remote member's changed repomd.xml is an input of the virtual repositories that list it (R-RPM-021).
 		return s.enqueueVirtualsOf(ctx, tx, qs, repoID)
 	})
+	if count := s.rollbacks.Load(); err == nil && wentBack != "" && count != nil {
+		(*count)(wentBack)
+	}
 	return stored, err
 }
+
+// nameOf is a repository's qualified name, "" for one that is gone.
+func nameOf(ctx context.Context, qs *q.Queries, repoID int64) (string, error) {
+	rs, err := qs.RpmRemoteRepo(ctx, repoID)
+	if err != nil || len(rs) == 0 {
+		return "", err
+	}
+	return qname.Repo{Project: rs[0].Project, Key: rs[0].Key}.String(), nil
+}
+
+// BindRollbackCounter implements the port.
+func (s *Store) BindRollbackCounter(count func(repo string)) { s.rollbacks.Store(&count) }
 
 // MarkRemoteRootAbsent records that the upstream at the address asked has no repomd.xml in a root (Q-RPM-70), so that the shadowing lookup
 // counts the root as serving nothing until the remote's period of a missing file has passed. It records nothing once the repository has
@@ -169,6 +194,9 @@ func (s *Store) RemoteRootStates(ctx context.Context, repoID int64, limit int) (
 			out[i] = rows.RootState{
 				Root: r.Root, Revision: r.Revision, StoredAt: fromMicros(r.FetchedUs), RefusedAt: fromMicros(r.RefusedUs),
 				Refusal: rows.Refusal{Code: r.RefusalCode, Detail: r.Refusal, Keys: r.RefusedKeys},
+			}
+			if r.WentBackUs != 0 {
+				out[i].WentBack = rows.WentBack{Since: fromMicros(r.WentBackUs), Newest: fromMicros(r.NewestUs)}
 			}
 		}
 		return err

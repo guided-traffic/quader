@@ -14,6 +14,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
@@ -81,6 +82,8 @@ type Store struct {
 	indexjob.Holds
 	// reading holds the one header rpm-remote-describe reads at a time.
 	reading chan struct{}
+	// rollbacks counts a root whose upstream went back to older metadata (BindRollbackCounter); nil on a port nobody bound.
+	rollbacks atomic.Pointer[func(repo string)]
 }
 
 // New creates the store.

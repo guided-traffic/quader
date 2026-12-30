@@ -84,7 +84,11 @@ type RemoteStore interface {
 	// PutRemoteRoot stores a verified pair as the root's snapshot and, when its repomd.xml is not the one the rows were parsed of,
 	// enqueues the parse, both in tx. stored is false when the stored pair was fetched later, which stays (R-REPO-026). upstream is the
 	// address the pair was fetched from: one the repository has left since is refused with 503 for a new try (R-RPM-018).
+	// It decides whether the upstream went back to older metadata, by the pair's MadeAt (R-RPM-017), and counts a root that did.
 	PutRemoteRoot(ctx context.Context, tx formats.Tx, repoID int64, upstream string, r rows.RemoteRoot) (stored bool, err error)
+	// BindRollbackCounter gives the port the counter of quader_rpm_index_rollbacks_total of the replica it is bound to: a job that takes a
+	// snapshot has no Host. A port nobody bound counts nothing.
+	BindRollbackCounter(count func(repo string))
 	// RefuseRemoteRoot records why the last fetched pair of a root was not taken; the stored pair stays (R-RPM-017).
 	RefuseRemoteRoot(ctx context.Context, repoID int64, root string, why rows.Refusal) error
 	// ClearRemoteRootRefusal takes the refusal back: the upstream answers the stored pair, whose repomd.xml has the SHA-256 repomd, again.
