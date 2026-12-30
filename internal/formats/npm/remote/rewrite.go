@@ -136,7 +136,8 @@ func leading() []string {
 }
 
 // Full renders the full document with every dist.tarball under prefix (R-NPM-025).
-// Every other member passes through unchanged. rev, when not empty, replaces _rev.
+// Every other member passes through unchanged, except _attachments, which is left out: the inline tarballs of a registry's database form
+// are content, not metadata (Q-NPM-23700). rev, when not empty, replaces _rev.
 // The result depends on the content of the document alone: two fills that stored one
 // document render the same bytes, and rendering the output again changes nothing.
 func (p *Parsed) Full(pkg, prefix, rev string) ([]byte, error) {
@@ -145,7 +146,7 @@ func (p *Parsed) Full(pkg, prefix, rev string) ([]byte, error) {
 		return nil, err
 	}
 	var o builder
-	written := map[string]bool{}
+	written := map[string]bool{"_attachments": true}
 	for _, k := range leading() {
 		switch {
 		case k == "versions":

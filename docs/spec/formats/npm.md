@@ -1723,6 +1723,9 @@ Priority: **MVP** · Covers: PKG-NPM-038
   ([pnpm's source at v11.0.0](https://github.com/pnpm/pnpm/blob/v11.0.0/resolving/npm-resolver/src/trustChecks.ts), which does not read
   `approver` yet);
   dropping the fields would trip that policy, forging them would defeat it.
+- One member is left out: `_attachments`, the inline tarballs of a registry's database form. It is content, which a reader of the document
+  may not hold and no check of a download saw; a local and a virtual document carry none either
+  ([Q-NPM-23700](#q-npm-23700--the-package-document-a-remote-serves-carries-no-inline-tarball)).
 - Local repositories never take these fields from clients (R-NPM-007), and name the publisher of a version, a copied one included, to
   internal callers only ([Q-NPM-1831](#q-npm-1831--a-version-copied-from-a-remote-is-treated-as-any-version-of-the-local-repository)).
 - Virtual repositories take all of them from the member whose version entry wins (R-NPM-030),
@@ -1746,6 +1749,8 @@ Priority: **MVP** · Covers: PKG-NPM-038
 
 Acceptance criteria:
 
+- Unit (`internal/formats/npm/remote`, `TestR_NPM_027_TheServedDocumentCarriesNoInlineTarball`, microseconds): an upstream document with
+  `_attachments` is served without the member and its data, and with an unknown member beside it.
 - For a package published upstream with provenance (for example `pnpm`), the full document through
   `npm-remote` and through `npm-all` has the upstream's `_npmUser` and `dist.attestations` for every
   version.
@@ -5326,6 +5331,8 @@ no document of a remote lists it either.
 **Rationale:** the contract says the size is what the upstream announced; an estimate is not that. The development agent could
 not verify that any registry still emits `_attachments` in the documents the full variant stores; the field costs nothing
 where it is absent. It would revisit (b) with the owner if a mirror of the public registry must be cut before its fetches.
+The served document does not carry the member ([Q-NPM-23700](#q-npm-23700--the-package-document-a-remote-serves-carries-no-inline-tarball)); the plan
+reads the upstream's.
 
 **Applied in the spec:** the section "Mirror discovery" (the plan bullet).
 
@@ -6856,6 +6863,24 @@ version pointed to it again, a removed tag was back, and a deprecation was gone.
 
 **Applied in the spec:** R-NPM-044, R-NPM-047, R-OPS-014, R-HA-054, H-51. NuGet has the same rule for its listing and its deprecations
 ([Q-NUGET-20170](nuget.md#q-nuget-20170--a-restore-repeats-nugets-listing-and-deprecations-in-their-order)).
+
+### Q-NPM-23700 · The package document a remote serves carries no inline tarball
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-NPMATTACH-1), selected from the options below; it stands until the
+owner objects.
+
+Context: a registry may answer its database form of a package document, whose `_attachments` holds the tarballs in base64. A remote passes
+every member it does not rewrite (R-NPM-027). No upstream is known to put tarballs into the document it answers.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The served document leaves the member out, whole (chosen)** | A document is metadata alone; the same form as the local and the virtual document; no client reads the member from a registry's answer | One exception to "every other member" |
+| (b) The entries stay without their `data` | A reader sees the tarballs' sizes | A third form of the document, for a figure nobody asks a Quader for |
+| (c) The member is cut when the document is received | Nothing downstream sees it | What is stored is the upstream's bytes by their digest, and the mirror's plan reads its sizes there (Q-NPM-74) |
+
+**Choice:** (a). `document.RenderVersion` is 5, so no kept rendition and no validator of another form is answered (R-NPM-013). The stored
+document is a cache entry without an item, so the files address does not serve it. **Applied in the spec:** R-NPM-027, Q-NPM-74. Tested by
+`TestR_NPM_027_TheServedDocumentCarriesNoInlineTarball` (unit).
 
 ## What this does not cover
 

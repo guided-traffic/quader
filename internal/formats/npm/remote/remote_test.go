@@ -223,6 +223,25 @@ func TestR_NPM_025_RewriteSetsTheTarballOfEveryVersionAndKeepsTheRest(t *testing
 	}
 }
 
+// TestR_NPM_027_TheServedDocumentCarriesNoInlineTarball (Q-NPM-23700): the member _attachments, the inline tarballs of a registry's
+// database form, is left out of the full document whole, and an unknown member beside it stays. Unit, a few hundred bytes, microseconds.
+func TestR_NPM_027_TheServedDocumentCarriesNoInlineTarball(t *testing.T) {
+	b := doc(t, "a", []string{"1.0.0"}, func(m map[string]any) {
+		m["_attachments"] = map[string]any{"a-1.0.0.tgz": map[string]any{"length": 3, "data": "QUJD"}}
+		m["_attached"] = "kept"
+	})
+	out, err := remote.Rewrite(b, "a", remote.TarballPrefix("https://quader.example.com/api/npm/npm-remote/", "a"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(out, []byte("_attachments")) || bytes.Contains(out, []byte("QUJD")) {
+		t.Errorf("the document carries an inline tarball: %s", out)
+	}
+	if !bytes.Contains(out, []byte(`"_attached":"kept"`)) {
+		t.Errorf("an unknown member is gone: %s", out)
+	}
+}
+
 // TestR_NPM_024_AKeyThatIsNoCanonicalVersionIsNoVersion (Q-NPM-180): a key of versions that is no SemVer version in its canonical form
 // names a tarball no client can fetch (R-NPM-015). Its entry is read past, whatever it holds, and no document lists it. The addresses
 // are built from an escaped version whatever they are asked for. Unit, a few hundred bytes, microseconds.

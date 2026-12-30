@@ -22626,10 +22626,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NPM
 
-133 questions on [spec/formats/npm.md](spec/formats/npm.md).
+134 questions on [spec/formats/npm.md](spec/formats/npm.md).
 
 <details>
-<summary>Q-NPM: 133 questions</summary>
+<summary>Q-NPM: 134 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22766,6 +22766,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NPM-3460](spec/formats/npm.md#q-npm-3460--the-allowance-beside-the-ratio-of-a-tarball-is-64-mib) | The allowance beside the ratio of a tarball is 64 MiB | Decided by the development agent on 2026-12-25 | (a) 64 MiB | — |
 | [Q-NPM-7690](spec/formats/npm.md#q-npm-7690--a-folder-entry-that-comes-again-and-a-plain-tar-have-one-reading-and-are-read) | A folder entry that comes again and a plain tar have one reading and are read | Decided by the development agent on 2026-12-26 | (a) Read the two shapes with one reading, name the others with their reason | — |
 | [Q-NPM-14280](spec/formats/npm.md#q-npm-14280--a-restore-repeats-npms-dist-tags-and-deprecations-act-by-act) | A restore repeats npm's dist-tags and deprecations act by act | Decided by the development agent on 2026-12-27 | (a) Each act is journaled with the version's integrity and repeated in the order of the acts | [ADR-118](#adr-118--a-restore-withholds-npm-versions-unpublished-after-the-snapshot) |
+| [Q-NPM-23700](spec/formats/npm.md#q-npm-23700--the-package-document-a-remote-serves-carries-no-inline-tarball) | The package document a remote serves carries no inline tarball | Decided by the development agent on 2026-12-30 (package SRF-NPMATTACH-1), selected from the options below | (a). | — |
 
 </details>
 

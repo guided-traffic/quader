@@ -226,8 +226,9 @@ publishes through the generic exchange as a pipeline step.
   installation's signing identity ([signatures.md](../spec/signatures.md) R-SIG-050; the key and who can use it:
   [artifact-signatures.md](artifact-signatures.md)).
 - **Remote repositories** pass `dist.signatures`, `dist.attestations` with its `url`, `_npmUser` with `trustedPublisher` and `approver`,
-  `deprecated` and every other member except `dist.tarball` through unchanged ([remote/rewrite.go](../../internal/formats/npm/remote/rewrite.go)
-  `Entry`, [R-NPM-027](../spec/formats/npm.md#r-npm-027--signatures-attestations-and-publisher-fields)). Quader does not check any of
+  `deprecated` and every other member through unchanged, except `dist.tarball`, which is rewritten, and `_attachments`, which is left out:
+  inline tarballs would reach a reader without the checks of a download ([remote/rewrite.go](../../internal/formats/npm/remote/rewrite.go)
+  `Entry` and `Full`, [R-NPM-027](../spec/formats/npm.md#r-npm-027--signatures-attestations-and-publisher-fields)). Quader does not check any of
   them cryptographically.
 - The keys endpoint (`GET -/npm/v1/keys`) answers a remote's upstream keys, a local repository's Quader's own keys while a signing
   identity is current (none otherwise), and a virtual repository the union by keyid; the attestations endpoint a remote's upstream document

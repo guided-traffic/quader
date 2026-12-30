@@ -10770,3 +10770,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/api/v1` | `TestR_CUR_005_AnAskNeedsReadOfTheArtifactAskedFor`: five asks over the real decision point | 0.02 s | none | none measurable |
 
 With 25 formats the same: an ask is decided without its format's code.
+
+## 616. What a remote's npm document without inline tarballs adds (SRF-NPMATTACH-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/npm/remote` | `TestR_NPM_027_TheServedDocumentCarriesNoInlineTarball`: one document of one version | under 1 ms | a few hundred bytes | none measurable |
+
+With 25 formats the same: the member is npm's alone.
