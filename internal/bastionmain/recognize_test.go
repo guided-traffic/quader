@@ -245,8 +245,8 @@ func TestR_BAS_059_OnlyARecognizedGetSaysItIsForAHead(t *testing.T) {
 
 // TestR_BAS_059_TheStatementOfAHeadHoldsOnADocumentsRouteOnly: a recognized GET that says it answers a HEAD is no download on a
 // metadata or a computed route, the routes of the documents a Bastion fills for a HEAD; on a download route, on a route of no
-// content and before a route is known it counts as the download it is, so that a Bastion token takes no artifact out of the count
-// (Q-BAS-482). Contexts only.
+// content, before a route is known and once the host noted a download it counts as the download it is, so that a Bastion token takes no
+// artifact out of the count (Q-BAS-482, Q-BAS-96610). Contexts only.
 func TestR_BAS_059_TheStatementOfAHeadHoldsOnADocumentsRouteOnly(t *testing.T) {
 	stated := WithRecognition(context.Background(), Recognition{Bastion: "partners", ForHead: true})
 	plain := WithRecognition(context.Background(), Recognition{Bastion: "partners"})
@@ -260,6 +260,9 @@ func TestR_BAS_059_TheStatementOfAHeadHoldsOnADocumentsRouteOnly(t *testing.T) {
 		}
 		if got := ForHead(ctx); got != c.want {
 			t.Errorf("route %q: ForHead = %v, want %v", c.kind, got, c.want)
+		}
+		if NoteDownload(ctx); ForHead(ctx) {
+			t.Errorf("route %q: ForHead holds for a download", c.kind)
 		}
 		other, b := WithAbsence(plain)
 		b.NoteRoute(c.kind)

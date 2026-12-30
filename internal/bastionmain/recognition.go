@@ -112,11 +112,13 @@ func RecognitionFrom(ctx context.Context) (Recognition, bool) {
 // artifact.downloaded and the download figures of the limits leave it out, as they leave out a HEAD. The statement holds only once
 // the request matched a route of a document (Q-BAS-482): a Bastion sends it for nothing else, and on a download route, or before the
 // route is known, the GET counts as the download it is, so that a Bastion token never takes an artifact's download out of the
-// count or out of the download figures. Any other request, and a request with the header that is no recognized forward, reports
+// count or out of the download figures. Nor does it hold once the host noted that it serves a stored file as a download ([NoteDownload],
+// Q-BAS-96610), which a route of a document can do. Any other request, and a request with the header that is no recognized forward, reports
 // false. It is read where a download is counted, never earlier, because the route is known only after the limits' stage.
 func ForHead(ctx context.Context) bool {
 	rec, ok := RecognitionFrom(ctx)
-	return ok && !rec.Route && rec.ForHead && absenceFrom(ctx).documentRoute()
+	a := absenceFrom(ctx)
+	return ok && !rec.Route && rec.ForHead && a.documentRoute() && !a.downloads()
 }
 
 // SourceMaxBytes is the largest stored file the request's Bastion takes as the source of a route's answer (R-BAS-021, Q-BAS-570):

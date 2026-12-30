@@ -1098,6 +1098,7 @@ What it costs, measured and derived:
 | Recognition | [recognize.go](../../internal/bastionmain/recognize.go) | reads the header of a recognized forwarded `GET` into `Recognition.ForHead` and removes it, as it removes the handover's offer; an ordinary request loses it too (`withoutOffer`) |
 | The route's kind | `setRoute` of [mark.go](../../internal/api/bastionmark/mark.go), `Absence.NoteRoute` | notes the kind of the matched route in the request's record |
 | The statement | `ForHead`, `StatesForHead` of [recognition.go](../../internal/bastionmain/recognition.go) | `ForHead` holds on a metadata or computed route only (Q-BAS-482): an artifact's `GET` counts whatever a Bastion token says |
+| A stored file | `NoteDownload` of [absence.go](../../internal/bastionmain/absence.go), called by the serve point and the remote's `Artifact` where `gatesDownload` holds | `ForHead` ends once a stored file is served as a download, on a route of any kind (Q-BAS-96610) |
 | The download recording | `Served` of [stats.go](../../internal/items/stats.go), `items.Options.NoDownload` wired in [wire_files.go](../../internal/app/wire_files.go) | records nothing for it: no statistics, no activity, no `artifact.downloaded` |
 | The limits | stage 7 of [ratelimit.go](../../internal/api/v1/ratelimit.go), `Charge.NoDownload` of [charge.go](../../internal/limits/charge.go) | asks `ForHead` where a download is counted (the route is unknown at stage 7): no cached bytes, no pacing, no admission, no parallel lease; request and upstream figures stay |
 

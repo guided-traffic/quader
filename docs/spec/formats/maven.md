@@ -392,7 +392,8 @@ integration `TestR_MVN_016_R_MVN_017_AVirtualRepositoryMergesItsMembersAndDeploy
   one. The read is decided on the name's path and on the build file's own, so a path pattern that excludes the file refuses it. The read
   is decided as a download of the build's file and passes every gate of a download ([architecture.md](../architecture.md) Q-ARCH-140600,
   Q-ARCH-140610; unit `TestR_MVN_008_ABaseVersionNameIsDecidedAsTheDownloadOfItsBuild`,
-  `TestR_MAL_013_ABaseVersionNameMeetsTheGatesOfItsBuildsDownload`). Its
+  `TestR_MAL_013_ABaseVersionNameMeetsTheGatesOfItsBuildsDownload`); a Bastion keeps its answer as a document
+  ([bastion.md](../bastion.md) R-BAS-023), since which build answers depends on what the caller may read and on what was deployed last. Its
   checksum files answer that file's digests. Maven 3 never asks it; the Maven 2 clients, Ivy and sbt do: Coursier asks the base-version
   POM before any document, in sbt 1 and 2 (R-MVN-027).
 - A deploy of a base-version file name is stamped by Quader: the build is a row as every other, marked as stamped by Quader (R-MVN-028,

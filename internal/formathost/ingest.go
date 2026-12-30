@@ -619,6 +619,7 @@ func (s itemStore) Serve(ctx context.Context, rq *formats.Request, w http.Respon
 	charge.Served(row.RepoID)
 	var admit func() error
 	if s.h.gatesDownload(rq, string(it.Ref.Repo.Format), row.Path) {
+		bastionmain.NoteDownload(ctx) // a Bastion's statement of a HEAD takes no stored file out of the count (Q-BAS-96610)
 		admit = func() error { return charge.Admit(ctx) }
 	}
 	// An object that cannot be opened is returned unwritten: the format's dispatcher answers it, and the remote engine

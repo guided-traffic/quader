@@ -10488,3 +10488,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 No integration case, no client and no end-to-end case. The rule lives in the kit's Host, so every format's tests run it at no case and no time
 of their own; a further format adds a line to `blobReaders` for each function that opens a blob, and one to
 `upstreamExchangers` for each that passes an upstream's answer on.
+
+## 592. What a stored file behind a Bastion's statement of a HEAD adds (SRF-METAREADCONTENT-2, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formathost` | three route kinds by a stored file and a document, with the hour free and used up; a remote's miss in three cases | under 0.01 s | an item of a few bytes in memory | none measurable |
+
+No integration case, no client and no end-to-end case. The host notes the download once for every format, so a further format adds nothing.

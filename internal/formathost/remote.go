@@ -102,6 +102,9 @@ func (r *remote) Artifact(ctx context.Context, rq *formats.Request, p formats.Pa
 		return err
 	}
 	ctx = context.WithValue(ctx, artifactFlow{}, true)
+	if r.h.gatesDownload(rq, rq.Repo.Format, p.Path) {
+		bastionmain.NoteDownload(ctx) // before the engine admits the miss, as the serve point before it admits the hit (Q-BAS-96610)
+	}
 	preq, err := r.request(ctx, rq, p, "", proxy.Artifact)
 	if err != nil {
 		return err

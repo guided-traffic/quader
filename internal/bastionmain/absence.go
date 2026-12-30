@@ -28,6 +28,8 @@ import (
 //   - [NoteUnstored] is called by the remote engine before the status line of an artifact it answers from a body it does
 //     not store (a pass-through, a body the object store could not take): such an answer counts no download, so the
 //     marking does not say counted (Q-BAS-576).
+//   - [NoteDownload] is called by the host before it serves or fetches a stored file as a download, whatever the route's kind: the
+//     statement that the GET answers a HEAD ([ForHead]) does not hold for it (Q-BAS-96610).
 //   - [NotePackage] is called by every rights decision the host makes for a format (R-BAS-081, Q-BAS-241):
 //     Host.Authorize, whether it allows or refuses, Host.WikiReadable, each path of Host.PathsAllowed in the package
 //     the format's Classify places it in, and each MayRead row of the read scope the host hands out. These are the
@@ -40,7 +42,7 @@ import (
 // A 404 is absent exactly when something was noted missing, nothing unknown, and the caller's read shape of
 // the addressed repository is full, so that no subject-dependent hiding exists to begin with.
 type Absence struct {
-	missing, unknown, counted, unstored atomic.Bool
+	missing, unknown, counted, unstored, download atomic.Bool
 
 	// kind is the kind of the route the request matched (NoteRoute), "" before the route is known.
 	kind atomic.Pointer[string]
@@ -97,6 +99,9 @@ func (a *Absence) documentRoute() bool {
 	k := a.kind.Load()
 	return k != nil && (*k == KindMetadata || *k == KindComputed)
 }
+
+// downloads reports whether the host noted that the request is served a stored file as a download (NoteDownload).
+func (a *Absence) downloads() bool { return a != nil && a.download.Load() }
 
 // volatileRoute reports whether the request matched a volatile route, whose answer is one caller's (the class pass, R-BAS-013).
 func (a *Absence) volatileRoute() bool {
@@ -232,6 +237,15 @@ func NoteCounted(ctx context.Context) {
 func NoteUnstored(ctx context.Context) {
 	if a := absenceFrom(ctx); a != nil {
 		a.unstored.Store(true)
+	}
+}
+
+// NoteDownload records that the request is served a stored file as a download, which a route of a document can do too (a snapshot's file
+// by its base-version name): the GET counts as the download it is, whatever a Bastion states of it ([ForHead], Q-BAS-96610). The host calls
+// it before the limits admit the file. It is a no-op on a request that is no recognized Bastion request.
+func NoteDownload(ctx context.Context) {
+	if a := absenceFrom(ctx); a != nil {
+		a.download.Store(true)
 	}
 }
 

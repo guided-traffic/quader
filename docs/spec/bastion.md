@@ -7262,7 +7262,8 @@ headers were copied, which drop every `Quader-*` header, so a caller's own value
   that is no recognized forward it is removed and means nothing.
 - The statement holds only once the request matched a route of a document, a metadata or a computed route (`bastionmain.ForHead`,
   [Q-BAS-482](#q-bas-482--the-main-installation-honours-the-statement-of-a-head-on-a-documents-route-only)); on a download route, the route of an artifact, which a Bastion never sends it for, the `GET` counts as the
-  download it is.
+  download it is. So does a `GET` whose answer is a stored file on a route of a document, such as a snapshot's file by its base-version
+  name ([Q-BAS-96610](#q-bas-96610--a-stored-file-is-the-download-it-is-whatever-a-bastion-states)).
 - Where it holds, the answer is the `GET`'s, marking included (`Counted` where the core counts that document, so a later serve from what
   the Bastion kept is reported, R-BAS-059), and the main installation records nothing a `HEAD` would not record
   ([Q-BAS-481](#q-bas-481--the-get-of-a-head-records-nothing-a-head-does-not-and-is-charged-at-the-main-installation-as-the-head)): no download statistics, no repository activity, no `artifact.downloaded` (`items.Options.NoDownload`),
@@ -21236,6 +21237,29 @@ Bastion's call, does not count as a use of the token, and is bounded.
 **Applied in the spec:** R-BAS-9350. Code: [stage.go](../../internal/auth/stage.go) (`Options.BastionToken`),
 [watch_rules.go](../../internal/bastionmain/watch_rules.go) (`TokenElsewhere`, `lookUp`),
 [wire_bastion.go](../../internal/app/wire_bastion.go) (`bastionTokenPresented`).
+
+### Q-BAS-96610 · A stored file is the download it is, whatever a Bastion states
+
+Status: **Decided by the development agent on 2026-12-30** (package SRF-METAREADCONTENT-2) — selected from the options below; it stands
+until the owner objects.
+
+Context: Q-BAS-482 lets the statement of a `HEAD` hold on a metadata or a computed route. Such a route can serve a stored file, which the
+gate and the limits take for a download since [architecture.md](architecture.md) Q-ARCH-140610: a snapshot's file by its base-version name.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The host notes a download before it admits or fetches the file, and the statement does not hold from then on (chosen)** | One rule of what a download is (`gatesDownload`), asked where the file is known; a document's `GET` for a `HEAD` stays no download | One more note in the request's record |
+| (b) The statement never holds on a route that can serve a stored file | No note | A route table does not say what a route serves |
+
+**Choice:** (a). A `HEAD` through a Bastion for such a file, which the Bastion answers by a `GET` that keeps it, is one download at the main
+installation; where the limits refuse that `GET`, the client gets the `HEAD`'s own answer (Q-BAS-478). The marking and the interface version
+are unchanged.
+
+**Applied in the spec:** the wire of interface version 9. Code: `NoteDownload` of [absence.go](../../internal/bastionmain/absence.go),
+`ForHead` of [recognition.go](../../internal/bastionmain/recognition.go), the serve point of
+[ingest.go](../../internal/formathost/ingest.go) and the remote's `Artifact` of [remote.go](../../internal/formathost/remote.go). Tests:
+`TestR_BAS_059_AStoredFileOnADocumentsRouteIsTheDownloadABastionsStatementDoesNotTakeAway`,
+`TestR_BAS_059_AMissOfAStoredFileIsADownloadBeforeTheEngineAdmitsIt`, `TestR_BAS_059_TheStatementOfAHeadHoldsOnADocumentsRouteOnly`.
 
 ## What this does not cover
 
