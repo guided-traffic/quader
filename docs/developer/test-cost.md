@@ -9662,3 +9662,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Renders | no screen and no picture more: a seeded clean file carries a later check, and the shot `malware-settings` counts its row | none | one row of the seed | none |
 
 No client and no end-to-end case. With 25 formats nothing grows.
+
+## 521. What a zip of arrays with a file that is none adds (SRF-NPZMEMBER-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/malware/modelcheck` | `TestR_MAL_044_AZipOfArraysHoldsNothingElse`: six zips, each as a blob, as a tar's entry, in a compressed tar and as a stream; one case fewer in `TestR_MAL_044_ANumPyFilesObjectsAreWalkedAsAPickle` | 0.01 s | zips of under 2 KiB | none measurable |
+
+No client and no end-to-end case. With 25 formats nothing grows.
