@@ -282,6 +282,8 @@ func (a *App) wireAuth(_ context.Context, id identityArea, lim limitsArea, ss se
 		Links: linkResolver{links: id.links},
 		// The grant of a download URL is checked against the host of the request's response base URL (R-EP-021).
 		GrantHost: grantHost,
+		// A Bastion's token on an ordinary route is a sign on its registration (wire_bastion.go, R-BAS-9350).
+		BastionToken: a.bastionTokenPresented,
 	}
 	grants, err := a.downloadGrants()
 	if err != nil {

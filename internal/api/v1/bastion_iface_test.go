@@ -14,6 +14,8 @@ import (
 
 	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/auth/registrytoken"
+	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastionmain"
@@ -81,6 +83,63 @@ const (
 	callerTokenID      = "0192f1c4-0000-7000-8000-0000000000e1"
 	checkedPrincipalID = "0192f1c4-0000-7000-8000-0000000000e2"
 )
+
+// TestR_BAS_9350_ACheckOfAValueNoBastionSendsIsReported: a check whose credential is no Quader token by its form, a Bastion token or a link
+// is reported for its registration, and answered as before; one of a value a Bastion lets leave, or of none, is not.
+func TestR_BAS_9350_ACheckOfAValueNoBastionSendsIsReported(t *testing.T) {
+	registry, err := registrySigner(t, 1).Issue(registrytoken.Claims{Anonymous: true, Endpoint: "default", IssuedAt: time.Now(), ExpiresAt: time.Now().Add(time.Minute)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	issue := func(typ token.Type) string {
+		raw, err := token.Generate(typ)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	pat := issue(token.TypePAT)
+	reported := 0
+	authn := func(*http.Request) (httpcaller.Principal, error) {
+		return httpcaller.Principal{}, errs.E(errs.Unauthenticated, errs.CodeInvalidToken, "The token is not valid.")
+	}
+	told := newCheckSetupWith(t, authn, func(b *BastionServices) {
+		b.CheckCredential = func(rec bastionmain.Recognition) {
+			if rec.Bastion == "partners" {
+				reported++
+			}
+		}
+	})
+	plain := newCheckSetup(t, authn)
+	for name, c := range map[string]struct {
+		credential string
+		want       int
+	}{
+		"a personal token":              {pat, 0},
+		"a service account's":           {issue(token.TypeSAT), 0},
+		"a CI token":                    {issue(token.TypeCIT), 0},
+		"a registry token":              {registry, 0},
+		"no credential":                 {"", 0},
+		"a Bastion token":               {issue(token.TypeBST), 1},
+		"a link":                        {issue(token.TypeLNK), 1},
+		"a token with a wrong checksum": {pat[:len(pat)-1] + "!", 1},
+		"a registry token cut short":    {registry[:strings.LastIndex(registry, ".")], 1},
+		"another word":                  {"password", 1},
+	} {
+		body := `{"clientAddress":"203.0.113.7","repository":"it/npm-all"}`
+		if c.credential != "" {
+			body = `{"credential":"` + c.credential + `","clientAddress":"203.0.113.7","repository":"it/npm-all"}`
+		}
+		reported = 0
+		w, before := told.post(iface.PathCheck, body), plain.post(iface.PathCheck, body)
+		if reported != c.want {
+			t.Errorf("%s: reported %d times, want %d", name, reported, c.want)
+		}
+		if w.Code != before.Code || w.Body.String() != before.Body.String() {
+			t.Errorf("%s: answered %d %s, want %d %s", name, w.Code, w.Body, before.Code, before.Body)
+		}
+	}
+}
 
 // checkSetup serves the interface routes behind a stand-in for the recognition stage.
 type checkSetup struct {

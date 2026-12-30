@@ -10439,3 +10439,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/bastionmain` | two tests, one with a driven clock | under 0.01 s | none | none measurable |
 
 With 25 formats nothing grows.
+
+## 588. What the four rules of the signs add (SRF-BASTIONSIGNS-1, 2026-12-30)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastionmain` | seven tests with a driven clock | 0.1 s together | none | none measurable |
+| Unit, `internal/auth`, `internal/app`, `internal/api/v1` | four tests: the stage, the lookup beside the answer, its budget, the check of ten values | 0.2 s together | bytes | none measurable |
+| Unit, `internal/bastion/catalogue` | three tests: rounds with the documentation off, switched on and switched off | 0.1 s together | bytes | none measurable |
+| Unit, the format contract's kit | one comparison in check 19, one defect of the test format | none | none | nothing |
+
+With 25 formats nothing grows.

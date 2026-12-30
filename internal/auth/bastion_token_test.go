@@ -70,3 +70,30 @@ func TestR_BAS_005_ABastionTokenIsNoCredentialOnAnyOtherRoute(t *testing.T) {
 		t.Fatalf("the token table was asked for a Bastion token: %d reads, %d transactions", db.reads.Load(), db.txs.Load())
 	}
 }
+
+// TestR_BAS_9350_AStageReportsABastionToken: a well-formed Bastion token is reported once in every form a credential is presented in, on an
+// endpoint that names other types too, and answered as any unknown token; a token of another type and a malformed one are not reported.
+func TestR_BAS_9350_AStageReportsABastionToken(t *testing.T) {
+	bst, pat := newToken(t, token.TypeBST), newToken(t, token.TypePAT)
+	var got []string
+	s := newStage(&fakeTokens{}, Options{APIKeyHeader: true, BastionToken: func(_ *http.Request, raw string) { got = append(got, raw) }})
+	rules := defaultRules()
+	rules.APIKeyRoute = func(*http.Request) bool { return true }
+	answer := func(name, header, value string) string {
+		t.Helper()
+		_, err := s.Authenticate(req(http.MethodGet, "/api/npm/web/npm-all/lodash", header, value), rules)
+		return name + ": " + wantErr(t, err, http.StatusUnauthorized, errs.CodeInvalidToken).Error()
+	}
+	for _, f := range []struct{ header, bst, pat string }{
+		{"Authorization", "Bearer " + bst, "Bearer " + pat}, {"Authorization", basic("x", bst), basic("x", pat)}, {HeaderAPIKey, bst, pat},
+	} {
+		got = nil
+		if a, b := answer(f.header, f.header, f.bst), answer(f.header, f.header, f.pat); a != b {
+			t.Errorf("a Bastion token is answered %q, an unknown one %q", a, b)
+		}
+		answer(f.header, f.header, f.bst[:len(f.bst)-1])
+		if len(got) != 1 || got[0] != bst {
+			t.Errorf("%s: %d tokens reported, want the Bastion's once", f.header, len(got))
+		}
+	}
+}

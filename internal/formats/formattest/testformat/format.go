@@ -222,6 +222,9 @@ const (
 	// StaleReadWithBody declares a read route that takes a body which no route of the format serves, so a Bastion would
 	// forward a write's body: check 19.
 	StaleReadWithBody Defect = "stale-read-with-body"
+	// PutReadsWithBody answers a search by PUT and declares it, and the main installation takes a Bastion's PUT as a sign: check 19
+	// (bastion.md R-BAS-9350).
+	PutReadsWithBody Defect = "put-reads-with-body"
 	// StalePairedDocuments declares a document paired with a signature no route of the format serves, so a Bastion would ask for the
 	// signature with every read of the document: check 19 (bastion.md R-BAS-023).
 	StalePairedDocuments Defect = "stale-paired-documents"
@@ -735,6 +738,9 @@ func (f Format) Descriptor() formats.Descriptor {
 	if f.has(string(StaleReadWithBody)) {
 		bastion.ReadWithBody = []catalog.BodyRoute{{Method: http.MethodPost, Template: "/-/search"}}
 	}
+	if f.has(string(PutReadsWithBody)) {
+		bastion.ReadWithBody = []catalog.BodyRoute{{Method: http.MethodPut, Template: "/-/search"}}
+	}
 	if f.has(string(StalePairedDocuments)) {
 		bastion.PairedDocuments = []catalog.DocumentPair{{Document: "index.json", Signature: "index.json.asc"}}
 	}
@@ -919,9 +925,13 @@ func (f Format) Routes() []formats.Route {
 	if f.has(string(NamesCaller)) {
 		rs = append(rs, f.whoamiRoute())
 	}
-	if f.has(string(UndeclaredReadWithBody)) {
+	if f.has(string(UndeclaredReadWithBody)) || f.has(string(PutReadsWithBody)) {
+		method := http.MethodPost
+		if f.has(string(PutReadsWithBody)) {
+			method = http.MethodPut
+		}
 		rs = append(rs, formats.Route{
-			Name: "tf.search.post", Method: http.MethodPost, Template: "/-/search", Examples: []string{"-/search"},
+			Name: "tf.search.post", Method: method, Template: "/-/search", Examples: []string{"-/search"},
 			Action: formats.ActionRead, Kind: formats.Volatile, Match: exact("-", "search"), Handler: f.search,
 		})
 	}

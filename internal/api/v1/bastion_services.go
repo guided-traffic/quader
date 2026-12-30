@@ -58,9 +58,11 @@ type BastionServices struct {
 	Deployments func(ctx context.Context, bastionID string) (int, error)
 	// Catalogue reads the public catalogue the builder keeps (R-BAS-101, *catalogue.DB); nil answers the catalogue routes with 503.
 	Catalogue catalogue.Reader
-	// Refused is told of a request of the recognized registration that a handler refuses for what the registration is switched to
-	// (R-BAS-102), so that it is counted beside the recognition's own refusals; nil counts nothing.
-	Refused func(rec bastionmain.Recognition, reason bastionmain.RefusalReason)
+	// SwitchedOff is told of a request of the recognized registration that a handler refuses because sw is off (R-BAS-102), so that it is
+	// counted beside the recognition's own refusals and watched (R-BAS-9350); nil tells nobody.
+	SwitchedOff func(rec bastionmain.Recognition, sw bastionmain.OffSwitch)
+	// CheckCredential is told of a check of a value no Bastion lets leave (R-BAS-9350); the check answers as before. Nil tells nobody.
+	CheckCredential func(rec bastionmain.Recognition)
 	// SubjectLimits names what the Bastion of the registration bastionID charges a signed-in caller against (R-BAS-096, Q-BAS-328):
 	// the subject's key and the rule of the Bastion's place; nil names nothing, and the check answer carries no member limits.
 	SubjectLimits func(ctx context.Context, p httpcaller.Principal, bastionID string) *iface.SubjectLimits

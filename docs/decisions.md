@@ -19645,10 +19645,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-546 questions on [spec/bastion.md](spec/bastion.md).
+547 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 546 questions</summary>
+<summary>Q-BAS: 547 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20197,6 +20197,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-87340](spec/bastion.md#q-bas-87340--a-check-names-one-repository) | A check names one repository | Decided by the development agent on 2026-12-30 (package SRF-BASTIONFORWARD-1) | (a) `repository` is one name and the answer holds one shape; `bastions.check.max_repositories` goes | — |
 | [Q-BAS-87350](spec/bastion.md#q-bas-87350--what-the-main-installation-refuses-of-a-bastion-is-counted-by-its-reason) | What the main installation refuses of a Bastion is counted by its reason | Decided by the development agent on 2026-12-30 (package SRF-BASTIONFORWARD-1) | (a) One counter by registration and reason, for forwards and interface calls | — |
 | [Q-BAS-96560](spec/bastion.md#q-bas-96560--a-certain-sign-disables-nothing-by-itself) | A certain sign disables nothing by itself | Decided by the development agent on 2026-12-30 (package SRF-BASTIONSIGNS-1) | (a) Nothing acts; the sign is a row, an event, a metric and an alert | — |
+| [Q-BAS-96570](spec/bastion.md#q-bas-96570--the-bastion-token-at-an-ordinary-route-is-looked-up-after-the-refusal) | The Bastion token at an ordinary route is looked up after the refusal | Decided by the development agent on 2026-12-30 (package SRF-BASTIONSIGNS-1) | (a) A lookup after the answer is decided, behind a throttle of its own | — |
 | [Q-BAS-96630](spec/bastion.md#q-bas-96630--a-handshake-without-an-answer-counts-like-a-missed-feed-poll) | A handshake without an answer counts like a missed feed poll | Decided by the development agent on 2026-12-30 (package SRF-BASTIONHANDSHAKE503-1) | (a), judged where a handshake ends and at the end of each tick. | — |
 
 </details>

@@ -55,6 +55,24 @@ type rig struct {
 	cat    *catalogue.Catalogue
 	// docsMax is the bound of the documentation index from the next restart on; 0 is the default.
 	docsMax int64
+	// onRead, when it is set, runs before each read of the change list.
+	onRead func()
+}
+
+// CatalogueChanges makes the rig the catalogue's source: the client, behind onRead.
+func (r *rig) CatalogueChanges(ctx context.Context, after int64, limit int) (iface.CatalogueChanges, error) {
+	if r.onRead != nil {
+		r.onRead()
+	}
+	return r.client.CatalogueChanges(ctx, after, limit)
+}
+
+func (r *rig) CataloguePublic(ctx context.Context) (iface.CataloguePublic, error) {
+	return r.client.CataloguePublic(ctx)
+}
+
+func (r *rig) CatalogueDocuments(ctx context.Context, paths []string, fn func(iface.CatalogueFrame, []byte) error) error {
+	return r.client.CatalogueDocuments(ctx, paths, fn)
 }
 
 func newRig(t *testing.T) *rig {
@@ -102,7 +120,7 @@ func (r *rig) restart(volume string) {
 		r.t.Fatal(err)
 	}
 	r.cat = catalogue.New(catalogue.Options{
-		Source: r.client, Store: r.store, PollInterval: time.Hour, StaleAfter: time.Hour, MaxBytes: 1 << 20, Metrics: r.m, Now: r.clock.Now,
+		Source: r, Store: r.store, PollInterval: time.Hour, StaleAfter: time.Hour, MaxBytes: 1 << 20, Metrics: r.m, Now: r.clock.Now,
 		DocsIndexMaxBytes: r.docsMax,
 	})
 }
@@ -537,6 +555,79 @@ func TestR_BAS_112_DocsOffHidesTheDocumentationAtOnce(t *testing.T) {
 	r.on(true, false)
 	if _, ok := r.doc(vpath("pkg_A1", "1.0.0", iface.CatalogueReadme)); ok {
 		t.Error("the README is served with docs off")
+	}
+	if _, ok := r.doc(vpath("pkg_A1", "1.0.0", iface.CatalogueVersion)); !ok {
+		t.Error("the version is not served with docs off")
+	}
+}
+
+// TestR_BAS_112_NoDocumentationIsAskedForWhileDocsIsOff: the change list names documentation until the main installation's builder ran
+// again, and a round with docs off asks for none of it, since the main installation takes such a batch as use of what is switched off
+// (R-BAS-9350).
+func TestR_BAS_112_NoDocumentationIsAskedForWhileDocsIsOff(t *testing.T) {
+	r := newRig(t)
+	r.publish(leftPad)
+	r.on(true, false)
+	r.tick()
+	for _, batch := range r.main.CatalogueBatches() {
+		for _, p := range batch {
+			if parsed, err := iface.ParseCataloguePath(p); err != nil || parsed.Documentation() {
+				t.Errorf("asked for %s: %v", p, err)
+			}
+		}
+	}
+	if _, ok := r.doc(vpath("pkg_A1", "1.0.0", iface.CatalogueVersion)); !ok || len(r.main.CatalogueBatches()) == 0 {
+		t.Error("the version is not served with docs off")
+	}
+}
+
+// TestR_BAS_112_DocumentationListedWhileDocsWasOffComesWithDocsOn: a replica can apply docs off while the main installation lists the
+// documentation already. What its round took out comes with the first round with docs on, also when the switch goes on while a round runs,
+// and the documents it holds are not fetched again.
+func TestR_BAS_112_DocumentationListedWhileDocsWasOffComesWithDocsOn(t *testing.T) {
+	readme := vpath("pkg_A1", "1.0.0", iface.CatalogueReadme)
+	for name, during := range map[string]bool{"between two rounds": false, "while a round runs": true} {
+		t.Run(name, func(t *testing.T) {
+			r := newRig(t)
+			r.publish(leftPad)
+			r.on(true, false)
+			if during {
+				r.onRead = func() { r.on(true, true) }
+			}
+			r.tick()
+			r.onRead = nil
+			r.on(true, true)
+			before := len(r.main.CatalogueBatches())
+			r.tick()
+			if _, ok := r.doc(readme); !ok {
+				t.Error("the README the main installation lists and holds is not served after docs went on")
+			}
+			for _, batch := range r.main.CatalogueBatches()[before:] {
+				for _, p := range batch {
+					if parsed, err := iface.ParseCataloguePath(p); err != nil || !parsed.Documentation() {
+						t.Errorf("fetched %s again: %v", p, err)
+					}
+				}
+			}
+		})
+	}
+}
+
+// TestR_BAS_112_ARoundEndsWhenDocsGoesOff: a round that started with docs on asks for no documentation once the switch is off, however long
+// it runs, and the next one serves the rest.
+func TestR_BAS_112_ARoundEndsWhenDocsGoesOff(t *testing.T) {
+	r := newRig(t)
+	r.publish(leftPad)
+	r.on(true, true)
+	r.onRead = func() { r.on(true, false) }
+	r.tick()
+	r.tick()
+	for _, batch := range r.main.CatalogueBatches() {
+		for _, p := range batch {
+			if parsed, err := iface.ParseCataloguePath(p); err != nil || parsed.Documentation() {
+				t.Errorf("asked for %s: %v", p, err)
+			}
+		}
 	}
 	if _, ok := r.doc(vpath("pkg_A1", "1.0.0", iface.CatalogueVersion)); !ok {
 		t.Error("the version is not served with docs off")

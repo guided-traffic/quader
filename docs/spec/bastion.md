@@ -7900,6 +7900,10 @@ The priority is the one of R-BAS-101 to R-BAS-108.
   that does not verify is not kept and fails the round; what the round fetched before stays in the store, so the next round asks only for
   what is left. A frame that is missing takes its path out of the state (the catalogue no longer holds it; its deletion follows in the
   list); a frame that names newer bytes for its path gives the path those.
+- **While `docs` is off** (R-BAS-102) the documentation the list still names is taken out the same way and no batch asks for it. A round
+  applies one value of the switch. The first round with `docs` on reads the list from 0, so what was taken out comes back; a round that has
+  `docs` on ends when it goes off (`TestR_BAS_112_NoDocumentationIsAskedForWhileDocsIsOff`,
+  `TestR_BAS_112_DocumentationListedWhileDocsWasOffComesWithDocsOn`, `TestR_BAS_112_ARoundEndsWhenDocsGoesOff`).
 - **A reset** (R-BAS-108). An answer with `reset` makes the round read the list from 0 into a state of its own; the old state is served,
   with its `confirmedAt`, until the new one is complete and swapped in, and nothing of the old one stays that the new catalogue does not hold.
 - **Throughput and budget** ([Q-BAS-381](#q-bas-381--the-syncs-reads-take-no-slot-are-paced-in-their-class-and-are-bounded-by-the-sync)).
@@ -9688,6 +9692,17 @@ registration.
 ([Q-BAS-96560](#q-bas-96560--a-certain-sign-disables-nothing-by-itself)). No automatic act may ever hang on a sign of the kind `likely` or
 `through`: a client outside could cause it.
 
+| Rule | Sign |
+|---|---|
+| `forbidden_call` | It made a call that no Bastion makes: a path, a method or a credential the shared classification refuses, a route or method the interface does not have, a check of a value no Bastion sends. A path, a `POST` or the value of a check counts only while every replica of the main installation runs one release and has for five minutes; the rest at once |
+| `token_elsewhere` | Its token was used as an ordinary credential on a route of the main installation. The answer is the one for an unknown token ([Q-BAS-96570](#q-bas-96570--the-bastion-token-at-an-ordinary-route-is-looked-up-after-the-refusal)) |
+| `no_handshake` | Something works with its token under a replica name that made no handshake for three minutes, or under more than 256 such names within an hour |
+| `switched_off` | It goes on using, for three minutes, what was switched off more than five minutes ago: the Bastion itself, its web interface, its documentation or its direct reads |
+
+All four are of the kind `certain`. A call of another interface version is counted (`quader_bastion_refused_requests_total{reason="version"}`)
+and never a sign, since every upgrade makes one. **A healthy Bastion opens none while something else is wrong**: a rollout of either side, a
+restart, an outage, a database that does not answer or a wrong address in its configuration.
+
 ```mermaid
 flowchart LR
   C[A case] --> R{Open row of the rule?}
@@ -9704,16 +9719,28 @@ does not open the sign again, a later one does. The row and its event are one tr
 ([R-OPS-016](operations-and-observability.md)) are not journaled and reach no Bastion's feed.
 
 **No request waits for a sign.** A request adds its case to the replica's memory. The replica writes the first case of a rule at once and
-further ones at most once a minute per row; a failed write keeps its count for the next one, and a stop writes the counts that
-wait. At most a minute's count of an open sign is lost with a replica that dies.
+further ones at most once a minute per row; a failed write keeps its count for the next one, and a stop writes the counts that wait. What a
+replica still judged is not written at a stop and is lost with a replica that dies: a path, a `POST` or a check's value that waited for the look
+at the replicas, a token whose lookup had not run, the minutes a name or a switch was watched, and at most a minute's count of an open sign.
 
 **Code:** [sign.go](../../internal/bastionmain/sign.go) (`Signs`, the table's one writer; the rules and their kinds),
 [watch.go](../../internal/bastionmain/watch.go) (`Watch`, what a replica collects),
+[watch_rules.go](../../internal/bastionmain/watch_rules.go) (the four rules), called by
+[recognize.go](../../internal/bastionmain/recognize.go), by the check, the catalogue's handlers and
+[stage.go](../../internal/auth/stage.go) (`Options.BastionToken`);
 [events_bastion_iface.go](../../internal/audit/events_bastion_iface.go), migration
 [00406_bastion_sign.sql](../../internal/meta/postgres/migrations/00406_bastion_sign.sql).
 
 **Tests.** Unit ([watch_test.go](../../internal/bastionmain/watch_test.go)): `TestR_BAS_9350_TheWatchWritesARuleOnceAMinute`,
-`TestR_BAS_9350_TheFirstCaseWakesTheWriter`. Integration, area `bastionreg`: `TestR_BAS_9350_ASignIsOneRowWithItsEvents`
+`TestR_BAS_9350_TheFirstCaseWakesTheWriter`; ([watch_rules_test.go](../../internal/bastionmain/watch_rules_test.go), a driven clock)
+`TestR_BAS_9350_AForbiddenCallIsASign`, `TestR_BAS_9350_ACheckOfAValueNoBastionSendsCountsAtOneRelease`,
+`TestR_BAS_9350_ARolloutLeavesNoSignBehind`, `TestR_BAS_9350_ANameWithoutAHandshake`,
+`TestR_BAS_9350_UseOfWhatIsSwitchedOff`, `TestR_BAS_9350_TheSnapshotKnowsSinceWhenASwitchIsOff`,
+`TestR_BAS_9350_AnOrdinaryUseOfTheTokenIsLookedUpAside`; `TestR_BAS_9350_AStageReportsABastionToken` (`internal/auth`),
+`TestR_BAS_9350_ABastionTokenOnAnOrdinaryRouteIsAnsweredBeforeItsLookup` and
+`TestR_BAS_9350_AMissOnAnOrdinaryRouteHoldsBackNoBastion` (`internal/app`),
+`TestR_BAS_9350_ACheckOfAValueNoBastionSendsIsReported` (`internal/api/v1`). Check 19 of the format contract's kit holds that a read route with
+a body is a `POST`. Integration, area `bastionreg`: `TestR_BAS_9350_ASignIsOneRowWithItsEvents`
 ([signs_test.go](../../test/integration/bastionreg/signs_test.go)).
 
 ## Deferred
@@ -21111,7 +21138,7 @@ the same interface version refuses these requests itself (Q-BAS-87320), so an ad
 has reached the Bastion, and `method` or `path` while replicas of two releases of the main installation differ in a format's table.
 `credential` does not. So that `not_served` says nothing else, a forward of a family that is not served is still judged by its path,
 its method and its credentials, but for a path that the host's binding decides. The count of a handler's refusal goes through
-`BastionServices.Refused`, one place for all of them.
+`BastionServices.SwitchedOff`, one place for all of them.
 
 **Applied in the spec:** R-BAS-008. Code: [metrics.go](../../internal/bastionmain/metrics.go),
 [recognize.go](../../internal/bastionmain/recognize.go), [bastion_catalogue_api.go](../../internal/api/v1/bastion_catalogue_api.go). Tests:
@@ -21169,6 +21196,28 @@ the disable of R-BAS-133.
 that is worth an outage for every client is judged by who knows if somebody was testing.
 
 **Applied in the spec:** R-BAS-9350. Code: [sign.go](../../internal/bastionmain/sign.go).
+
+### Q-BAS-96570 · The Bastion token at an ordinary route is looked up after the refusal
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-BASTIONSIGNS-1) — selected from the options below; it
+stands until the owner objects.
+
+Context: every route but the interface refuses a Bastion token by its type, before any lookup (R-BAS-005). So nobody learns which
+registration's token was tried there. A sign (R-BAS-9350) needs the registration.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A lookup after the answer is decided, behind a throttle of its own (chosen) | The answer and its time say nothing about the token; the sign names the registration | One lookup more for a value in a Bastion token's form |
+| (b) A sign or a count without a name | No lookup | Nobody knows which token to replace, and anyone can cause it with a value of that form |
+| (c) No sign | Nothing to build | A leaked token that is tried by hand stays unseen |
+
+**Choice:** (a). The stage hands the value over and goes on, so a valid, a revoked and an unknown token are answered alike. The lookup is the
+one of the interface with its cache, counts a miss on a budget of its own per address, so that nothing tried on an ordinary route holds back a
+Bastion's call, does not count as a use of the token, and is bounded.
+
+**Applied in the spec:** R-BAS-9350. Code: [stage.go](../../internal/auth/stage.go) (`Options.BastionToken`),
+[watch_rules.go](../../internal/bastionmain/watch_rules.go) (`TokenElsewhere`, `lookUp`),
+[wire_bastion.go](../../internal/app/wire_bastion.go) (`bastionTokenPresented`).
 
 ## What this does not cover
 
@@ -21238,7 +21287,7 @@ write content or issue a token. Since interface version 8 it also reads the regi
 configuration the handshake delivers
 ([H-2307](../security/bastion.md#h-2307--a-bastions-configuration-tells-its-holder-the-rules-and-networks-of-its-place)). What makes it
 real: a compromised Bastion pod or a leaked Secret; revoking the token ends it, and the last contact on the screen of R-BAS-007 shows
-unknown addresses.
+unknown addresses; a use that no Bastion makes opens a sign (R-BAS-9350).
 
 ### H-387 · The signing key and write access to the Bastion's Valkey or bucket together forge answers and entries
 
@@ -21336,7 +21385,9 @@ only after the token check, Q-BAS-116), in a budget of its own (the size of the 
 default). While the address is in throttled mode, a Bastion token that is in the replica's token cache, or whose marker says it was valid
 recently, passes; one that is neither - after a restart of the main installation's replica, or once the cache entry aged out - is refused
 `429` without a lookup, a valid one included. What makes it real: another workload behind the same egress address that sends
-many different rejected Bastion tokens to the main installation; a repeated one counts again in the two cases of R-AUTH-038.
+many different rejected Bastion tokens to the main installation; a repeated one counts again in the two cases of R-AUTH-038. A Bastion token
+tried on an ordinary route counts on another budget and holds back no Bastion
+([Q-BAS-96570](#q-bas-96570--the-bastion-token-at-an-ordinary-route-is-looked-up-after-the-refusal)).
 `auth.rate_limit.exempt_cidrs` with the Bastion's egress address closes it, at the price of letting that address guess tokens.
 ### H-446 · The connection to the main installation is not under the egress address policy
 

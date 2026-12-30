@@ -27,7 +27,10 @@ type Authenticator struct {
 	v BastionValidator
 }
 
-var _ TokenAuthenticator = (*Authenticator)(nil)
+var (
+	_ TokenAuthenticator = (*Authenticator)(nil)
+	_ TokenIdentifier    = (*Authenticator)(nil)
+)
 
 // NewAuthenticator creates the authenticator.
 func NewAuthenticator(v BastionValidator) *Authenticator {
@@ -41,6 +44,15 @@ func NewAuthenticator(v BastionValidator) *Authenticator {
 // last use of an accepted token records the address the request came from: the Bastion's own, not the caller's
 // it forwards for (R-BAS-017).
 func (a *Authenticator) Authenticate(ctx context.Context, raw string, req AuthRequest) (BastionToken, error) {
+	tok, err := a.Identify(ctx, raw, req)
+	if err == nil {
+		a.v.NoteUse(tok.TokenID, req.ClientAddr)
+	}
+	return tok, err
+}
+
+// Identify is Authenticate without a use of the token: a sign names the registration of a token by it (R-BAS-9350).
+func (a *Authenticator) Identify(ctx context.Context, raw string, req AuthRequest) (BastionToken, error) {
 	treq := token.Request{Source: audit.Source{ClientAddr: req.ClientAddr, UserAgent: req.UserAgent}, RetryAfter: throttleWindow}
 	if req.Throttle != nil {
 		treq.Throttle = req.Throttle
@@ -56,6 +68,5 @@ func (a *Authenticator) Authenticate(ctx context.Context, raw string, req AuthRe
 		}
 		return BastionToken{}, err
 	}
-	a.v.NoteUse(info.TokenID, req.ClientAddr)
 	return BastionToken{TokenID: info.TokenID, Hint: info.Hint, BastionID: info.BastionID, Name: info.Name, ExpiresAt: info.ExpiresAt}, nil
 }

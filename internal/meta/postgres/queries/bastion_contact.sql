@@ -163,3 +163,8 @@ SELECT bastion_id::text AS bastion_id, replica, reported_at, status
 -- name: BastionStatusPrune :execrows
 -- Drop the states not reported again for older_than_secs seconds (an hour, Q-BAS-443): with them go the addresses of their blocks.
 DELETE FROM bastion_status WHERE reported_at < now() - make_interval(secs => sqlc.arg(older_than_secs)::float8);
+
+-- name: BastionContactKnown :many
+-- Which of the names made a handshake with the registration (R-BAS-9350).
+SELECT replica FROM bastion_contact
+ WHERE bastion_id = sqlc.arg(bastion_id)::text::uuid AND replica = ANY (sqlc.arg(names)::text[]);

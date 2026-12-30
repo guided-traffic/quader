@@ -28,6 +28,7 @@ import (
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/limits/httplimit"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/qname"
 )
@@ -174,9 +175,9 @@ func (a *App) bastionRecognize(ep *httpserver.Endpoint, forwarded func(*http.Req
 		serves = ep.ServesRequest
 	}
 	return bastionmain.Recognize(bastionmain.RecognizeOptions{
-		Tokens: a.bastionAuthenticator(), Metrics: a.bastionMetrics(), Throttle: a.bastionThrottle(), Egress: snap.Egress,
+		Tokens: a.bastionAuthenticator(), Metrics: a.bastionMetrics(), Throttle: a.bastionThrottle(bastionmain.ThrottleScope), Egress: snap.Egress,
 		Disabled: snap.Disabled, InFlight: inflight, Serves: serves,
-		Formats: a.bastionFormats, Binding: a.bastionBinding,
+		Formats: a.bastionFormats, Binding: a.bastionBinding, Watch: a.bastionWatch(),
 		Source: func(r *http.Request) (string, string) {
 			src := caller.SourceFrom(r.Context())
 			return src.ClientAddr, src.UserAgent
@@ -279,10 +280,10 @@ func (a *App) downloadUnitOf(ctx context.Context, repo, path string) (pkg, versi
 	return u.Package, u.Version, u.Key
 }
 
-// bastionThrottle builds the failed-credential throttle of the request's client address for the recognition of
-// a Bastion token: the limiter and the exempt addresses of the authentication stage (R-AUTH-038). A replica
+// bastionThrottle builds the failed-credential throttle of the request's client address for a Bastion token, with
+// the budget scope names: the limiter and the exempt addresses of the authentication stage (R-AUTH-038). A replica
 // without the limiter (the shell profile) has none.
-func (a *App) bastionThrottle() func(*http.Request) bastionmain.Throttle {
+func (a *App) bastionThrottle(scope string) func(*http.Request) bastionmain.Throttle {
 	lim := part[limitsArea](a.parts).failures
 	if lim == nil {
 		return nil
@@ -290,7 +291,7 @@ func (a *App) bastionThrottle() func(*http.Request) bastionmain.Throttle {
 	exempt := a.cfg.Auth.RateLimit.ExemptPrefixes()
 	return func(r *http.Request) bastionmain.Throttle {
 		// A nil token.Throttle converts to a nil bastionmain.Throttle: no typed nil.
-		return auth.NewAddressThrottle(lim, clientAddr(r), exempt, bastionmain.ThrottleScope)
+		return auth.NewAddressThrottle(lim, clientAddr(r), exempt, scope)
 	}
 }
 
@@ -327,11 +328,13 @@ func (a *App) bastionServices(rt *endpointRuntime) v1.BastionServices {
 		Configuration:   a.bastionConfiguration(),
 		// The public catalogue the builder keeps (R-BAS-101, wire_bastion_catalogue.go).
 		Catalogue: catalogue.NewDB(in.db),
-		Refused: func(rec bastionmain.Recognition, reason bastionmain.RefusalReason) {
-			a.bastionMetrics().CountRefusal(rec.Bastion, reason)
+		SwitchedOff: func(rec bastionmain.Recognition, sw bastionmain.OffSwitch) {
+			a.bastionMetrics().CountRefusal(rec.Bastion, bastionmain.RefusedSwitchedOff)
+			a.bastionWatch().SwitchedOff(rec, sw)
 		},
-		SubjectLimits: a.bastionSubjectLimits(),
-		Holds:         a.bastionHolds(),
+		CheckCredential: a.bastionWatch().CheckCredential,
+		SubjectLimits:   a.bastionSubjectLimits(),
+		Holds:           a.bastionHolds(),
 	}
 }
 
@@ -369,11 +372,41 @@ func (a *App) bastionWatch() *bastionmain.Watch {
 		if !a.sub.ClientListener || in.db == nil {
 			return
 		}
-		a.bastionWatcher = bastionmain.NewWatch(bastionmain.WatchOptions{
-			Signs: bastionmain.NewSigns(in.db, a.auditRecorder()), Log: a.log.With("component", "bastion"),
-		})
+		o := bastionmain.WatchOptions{
+			Signs: bastionmain.NewSigns(in.db, a.auditRecorder()), OffSince: a.bastionSnapshot().OffSince, Log: a.log.With("component", "bastion"),
+			Known: bastionmain.ReplicasKnown(in.db),
+			Replicas: func(ctx context.Context) (out []cluster.ReplicaInfo, err error) {
+				err = in.db.Read(ctx, func(tx q.DBTX) error {
+					out, err = cluster.ListReplicas(ctx, tx, a.cfg.System)
+					return err
+				})
+				return out, err
+			},
+		}
+		if id := part[identityArea](a.parts); id.tokens != nil {
+			o.Tokens = bastionmain.NewAuthenticator(id.tokens)
+		}
+		a.bastionWatcher = bastionmain.NewWatch(o)
 	})
 	return a.bastionWatcher
+}
+
+// bastionTokenPresented hands a Bastion token that an ordinary request presented as its credential to the watch (R-BAS-9350). It leaves
+// out what a Bastion with a wrong address or route sends: a call below the interface's paths at an endpoint or a role that does not serve
+// them, and a path no route claims. The credential of a check is judged by the check itself.
+func (a *App) bastionTokenPresented(r *http.Request, raw string) {
+	if rec, ok := bastionmain.RecognitionFrom(r.Context()); ok && rec.Route {
+		return
+	}
+	if r.Pattern == "" || r.Pattern == httpserver.CatchAllPattern || bastionmain.InterfacePath(r.URL) {
+		return
+	}
+	src := caller.SourceFrom(r.Context())
+	req := bastionmain.AuthRequest{ClientAddr: src.ClientAddr, UserAgent: src.UserAgent}
+	if throttle := a.bastionThrottle(bastionmain.ElsewhereScope); throttle != nil {
+		req.Throttle = throttle(r)
+	}
+	a.bastionWatch().TokenElsewhere(bastionmain.Presented{Token: raw, Request: req, Route: r.Pattern, Method: r.Method})
 }
 
 // startEndpointAccess starts the component that tells the Bastions when a rollout narrowed whom the default endpoint answers

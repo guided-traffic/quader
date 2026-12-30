@@ -84,6 +84,9 @@ type Options struct {
 	// [HeaderAPIKey] on the routes of [EndpointRules.APIKeyRoute]. Off, the header
 	// is never read and only Authorization applies there (R-AUTH-033).
 	APIKeyHeader bool
+	// BastionToken is told of every well-formed Bastion token presented as a credential (R-BAS-9350). It must not wait: the stage answers
+	// the request as it answers any unknown token, whatever the token is. Nil tells nobody.
+	BastionToken func(r *http.Request, raw string)
 	// Registry verifies the registry tokens of the OCI token service (R-OCI-005): a Bearer value with the prefix qdr_rgt_
 	// on a route below /v2/ is one. Nil refuses every registry token as a malformed credential.
 	Registry *registrytoken.Signer
@@ -507,6 +510,9 @@ func (s *Stage) byToken(r *http.Request, path string, ep EndpointRules, raw stri
 	typ, err := token.Check(raw)
 	if err != nil {
 		return reject("malformed") // refused by its form, without a lookup: it counts nothing on the throttle (R-AUTH-038)
+	}
+	if typ == token.TypeBST && s.o.BastionToken != nil {
+		s.o.BastionToken(r, raw)
 	}
 	if len(ep.TokenTypes) > 0 && !slices.Contains(ep.TokenTypes, typ) {
 		ep.refused(r, Refusal{Reason: RefusedTokenType, TokenType: typ})

@@ -70,7 +70,8 @@ func keptKind(k formats.RouteKind) bool {
 //   - catalog.Facts.Bastion.ReadWithBody lists exactly the format's routes of a method other than GET and HEAD whose kind is a
 //     read (R-BAS-095): every example of such a route matches an entry of its method, and every entry matches an example of
 //     such a route. A Bastion refuses every other request of such a method as a write, so an undeclared read route would be
-//     refused at a Bastion, and a stale entry would forward a write's body;
+//     refused at a Bastion, and a stale entry would forward a write's body. Such a route is a POST: the main installation takes any
+//     other method of a Bastion as a sign (R-BAS-9350);
 //   - every name of catalog.Facts.Bastion.PairedDocuments is the end of the example of a GET route of the kind Metadata (R-BAS-023,
 //     Q-BAS-45060): a Bastion fetches a document's other half at that path before it answers.
 //
@@ -419,6 +420,10 @@ func (r *run) readWithBody(routes []formats.Route) {
 	for _, rt := range routes {
 		if !readsWithBody(rt) {
 			continue
+		}
+		if rt.Method != http.MethodPost {
+			r.failf("route %s (%s %s) reads with a body by another method than POST: the main installation takes any other method of a Bastion as a sign that it no longer behaves like one (R-BAS-9350)",
+				rt.Name, rt.Method, rt.Template)
 		}
 		for _, ex := range rt.Examples {
 			path := "/" + strings.TrimPrefix(ex, "/")

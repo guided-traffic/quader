@@ -139,15 +139,15 @@ func TestR_BAS_102_WhatIsSwitchedOffIsReportedOnce(t *testing.T) {
 	for name, c := range map[string]struct {
 		sw                   iface.Switches
 		method, target, body string
-		want                 int
+		want                 string
 	}{
-		"the changes with gui off":           {iface.Switches{}, http.MethodGet, iface.PathCatalogue + "?after=0", "", 1},
-		"the public set with gui off":        {iface.Switches{}, http.MethodGet, iface.PathCataloguePublic, "", 1},
-		"a batch with gui off":               {iface.Switches{}, http.MethodPost, iface.PathCatalogueDocuments, docs, 1},
-		"documentation with docs off":        {iface.Switches{GUI: true}, http.MethodPost, iface.PathCatalogueDocuments, docs, 1},
-		"documentation with docs on":         {iface.Switches{GUI: true, Docs: true}, http.MethodPost, iface.PathCatalogueDocuments, docs, 0},
-		"a batch without documentation":      {iface.Switches{GUI: true}, http.MethodPost, iface.PathCatalogueDocuments, `{"paths":["index/0"]}`, 0},
-		"the changes with the web interface": {iface.Switches{GUI: true}, http.MethodGet, iface.PathCatalogue + "?after=0", "", 0},
+		"the changes with gui off":           {iface.Switches{}, http.MethodGet, iface.PathCatalogue + "?after=0", "", "partners gui"},
+		"the public set with gui off":        {iface.Switches{}, http.MethodGet, iface.PathCataloguePublic, "", "partners gui"},
+		"a batch with gui off":               {iface.Switches{}, http.MethodPost, iface.PathCatalogueDocuments, docs, "partners gui"},
+		"documentation with docs off":        {iface.Switches{GUI: true}, http.MethodPost, iface.PathCatalogueDocuments, docs, "partners docs"},
+		"documentation with docs on":         {iface.Switches{GUI: true, Docs: true}, http.MethodPost, iface.PathCatalogueDocuments, docs, ""},
+		"a batch without documentation":      {iface.Switches{GUI: true}, http.MethodPost, iface.PathCatalogueDocuments, `{"paths":["index/0"]}`, ""},
+		"the changes with the web interface": {iface.Switches{GUI: true}, http.MethodGet, iface.PathCatalogue + "?after=0", "", ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var got []string
@@ -157,14 +157,14 @@ func TestR_BAS_102_WhatIsSwitchedOffIsReportedOnce(t *testing.T) {
 					Configuration: func(context.Context, bastionmain.Recognition) (iface.Configuration, error) {
 						return newConfiguration(t, 3, c.sw), nil
 					},
-					Refused: func(rec bastionmain.Recognition, reason bastionmain.RefusalReason) {
-						got = append(got, rec.Bastion+" "+string(reason))
+					SwitchedOff: func(rec bastionmain.Recognition, sw bastionmain.OffSwitch) {
+						got = append(got, rec.Bastion+" "+string(sw))
 					},
 				}
 			}, nil)
 			w := asBastion(s, c.method, c.target, c.body)
-			if len(got) != c.want || c.want == 1 && got[0] != "partners switched_off" {
-				t.Errorf("reported %v, want %d; answered %d %s", got, c.want, w.Code, w.Body)
+			if len(got) > 1 || strings.Join(got, "") != c.want {
+				t.Errorf("reported %v, want %q once; answered %d %s", got, c.want, w.Code, w.Body)
 			}
 		})
 	}

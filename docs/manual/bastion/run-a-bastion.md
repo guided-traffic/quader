@@ -116,6 +116,23 @@ thresholds come from the Bastion's gauges, not from chart values.
 | `QuaderBastionReplicasNotReady` | warning | Fewer than 2 replicas available for 5 minutes | A drain can now cut clients off: find why pods are not ready |
 | `QuaderBastionCallersPooled` (chart `quader`) | warning | A Bastion connects from an unlisted address | [List the address](set-up-a-bastion.md#the-addresses-a-bastion-connects-from) |
 
+## When a Bastion does what no Bastion does
+
+The main installation keeps a **sign** when something works with a Bastion's token in a way no healthy Bastion does. The audit log shows it
+as **Sign on a Bastion opened**.
+
+| Sign | What was seen |
+|---|---|
+| `forbidden_call` | A call no Bastion makes: another path, method or credential |
+| `token_elsewhere` | The Bastion's token used as an ordinary credential |
+| `no_handshake` | Work under a replica name that never introduced itself |
+| `switched_off` | Use that goes on for three minutes of what was switched off more than five minutes ago: the Bastion, its web interface, its documentation or its direct reads |
+
+Nothing is switched off by itself. If nobody was testing: disable the Bastion, give it a new token and invalidate the old one, rebuild its
+pods, and replace the credentials that were used through it.
+
+An administrator who tries the Bastion's token by hand causes `token_elsewhere` too.
+
 ## The traffic between the two sides
 
 | Series | Where | What it says |

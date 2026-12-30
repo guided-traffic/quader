@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -58,6 +59,9 @@ type RecognizeOptions struct {
 	// request carries what Forwarded resolved. It is asked only where the binding decides whether a path is a forward's. Nil binds
 	// no host.
 	Binding func(r *http.Request) (forwardable.Binding, error)
+	// Watch takes what a sign is made of (R-BAS-9350): the refused calls, the names that call and the use of what is switched off. It
+	// changes no answer; nil watches nothing.
+	Watch *Watch
 	// Problem renders an error as the problem details of the management API, whatever the path: the
 	// answers of this stage concern the Bastion, never the caller, so a package route does not render
 	// them in its format's shape (R-BAS-008). The composition root passes errs.Write with the request's ID
@@ -78,6 +82,10 @@ type Throttle interface {
 // their own, so the rejected credentials of the authentication stage never refuse a Bastion token and the other
 // way round.
 const ThrottleScope = "bastion:"
+
+// ElsewhereScope prefixes the bucket of the Bastion tokens tried on ordinary routes (R-BAS-9350): a miss there never holds back a
+// Bastion's call from the same address.
+const ElsewhereScope = "bastion-elsewhere:"
 
 // UnknownBastion is the bastion label of an interface request whose token named no registration.
 const UnknownBastion = "unknown"
@@ -177,6 +185,11 @@ func Recognize(o RecognizeOptions) func(http.Handler) http.Handler {
 				// The ask for a route's source (Q-BAS-570): a value the interface refuses, or more than one, is none.
 				rec.Source, rec.Sourced = iface.SourceAskFrom(r.Header)
 			}
+			if route && op == iface.OperationHandshake && r.Method == http.MethodGet {
+				o.Watch.Handshake(rec)
+			} else {
+				o.Watch.Called(rec)
+			}
 			// The stages behind this one get a request of their own: the credential that proved the
 			// Bastion is not in it, and the forwarded headers count with its registration's networks trusted.
 			ctx := WithRecognition(r.Context(), rec)
@@ -197,8 +210,12 @@ func Recognize(o RecognizeOptions) func(http.Handler) http.Handler {
 			if reason, err := o.refusal(r2, route, tok.BastionID); err != nil {
 				o.count(tok.Name, op, OutcomeRefused)
 				o.Metrics.CountRefusal(tok.Name, reason)
+				o.Watch.refusedCall(rec, r2, reason, func() bool { return o.sendable(r2) })
 				o.problem(w, r2, err)
 				return
+			}
+			if rec.Offered {
+				o.Watch.SwitchedOff(rec, OffHandover)
 			}
 			if !route {
 				o.forward(w, r2, next, rec)
@@ -286,6 +303,21 @@ func (o RecognizeOptions) unforwardable(r *http.Request) forwardable.Reason {
 	return judge(r, path, table, b)
 }
 
+// sendable reports whether a Bastion sends the forward under some binding of its host: a Bastion follows a changed binding from its next
+// handshake on, so what one binding allows is no sign.
+func (o RecognizeOptions) sendable(r *http.Request) bool {
+	path, table := r.URL.EscapedPath(), o.table()
+	if !forwardable.BelowRegistryRoot(path) && !strings.HasPrefix(path, forwardable.BoundPathPrefix) {
+		return false
+	}
+	if judge(r, path, table, forwardable.Binding{}) == "" {
+		return true
+	}
+	return slices.ContainsFunc(table, func(f iface.HandshakeFormat) bool {
+		return judge(r, path, table, forwardable.Bind("project/repository", f.ID, table)) == ""
+	})
+}
+
 // table is the format table of the handshake, nil without a source.
 func (o RecognizeOptions) table() iface.HandshakeFormats {
 	if o.Formats == nil {
@@ -319,6 +351,7 @@ func (o RecognizeOptions) forward(w http.ResponseWriter, r *http.Request, next h
 	defer done()
 	if o.disabled(rec.BastionID) == iface.DisableHard {
 		o.Metrics.CountRefusal(rec.Bastion, RefusedDisabled)
+		o.Watch.SwitchedOff(rec, OffDisabled)
 		o.problem(w, r, disabledError())
 		return
 	}
@@ -369,6 +402,11 @@ func routingSegments(escaped string) []string {
 		}
 	}
 	return parts
+}
+
+// InterfacePath reports whether a URL lies below the paths of the Bastion interface, as the router reads it or as it was written.
+func InterfacePath(u *url.URL) bool {
+	return interfacePath(routingSegments(u.EscapedPath())) || strings.HasPrefix(u.Path, iface.PathPrefix)
 }
 
 // interfacePath reports whether the routing segments lie below iface.PathPrefix (/api/v1/bastion/).

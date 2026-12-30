@@ -7,6 +7,8 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"github.com/guided-traffic/quader/internal/cluster"
 )
 
 const (
@@ -25,11 +27,24 @@ type SignWriter interface {
 	CloseQuiet(ctx context.Context) error
 }
 
-// WatchOptions configure a [Watch].
+// TokenIdentifier names the registration of a raw Bastion token without recording a use of it; *Authenticator implements it.
+type TokenIdentifier interface {
+	Identify(ctx context.Context, raw string, req AuthRequest) (BastionToken, error)
+}
+
+// WatchOptions configure a [Watch]. A nil function leaves out the rule that needs it.
 type WatchOptions struct {
 	Signs SignWriter
-	Log   *slog.Logger
-	Now   func() time.Time
+	// Tokens names the registration of a token presented at an ordinary route.
+	Tokens TokenIdentifier
+	// Replicas lists the replicas of the main installation (cluster.ListReplicas).
+	Replicas func(ctx context.Context) ([]cluster.ReplicaInfo, error)
+	// Known returns which of names made a handshake with the registration bastionID.
+	Known func(ctx context.Context, bastionID string, names []string) ([]string, error)
+	// OffSince returns since when a switch of a registration is off ([RegistrationSnapshot.OffSince]).
+	OffSince func(bastionID string, sw OffSwitch) (time.Time, bool)
+	Log      *slog.Logger
+	Now      func() time.Time
 }
 
 // Watch collects the cases of the rules of R-BAS-9350 on one replica and writes them as signs. What a request calls adds to memory and
@@ -39,11 +54,17 @@ type Watch struct {
 	o    WatchOptions
 	wake chan struct{}
 
-	mu    sync.Mutex
-	tally map[signKey]*tally
+	// presented are the tokens that wait for their lookup.
+	presented chan Presented
+
+	mu      sync.Mutex
+	tally   map[signKey]*tally
+	held    map[string]*waiting
+	callers map[string]*callers
 
 	writing sync.Mutex // one writer at a time: the loop, then the flush of the stop
-	quietAt time.Time
+	// The writer's own: when it last closed the quiet signs, when it last read the replicas, and when that last found no steady release.
+	quietAt, replicasAt, unsteadyAt time.Time
 
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
@@ -70,7 +91,10 @@ func NewWatch(o WatchOptions) *Watch {
 	if o.Log == nil {
 		o.Log = slog.New(slog.DiscardHandler)
 	}
-	return &Watch{o: o, wake: make(chan struct{}, 1), tally: map[signKey]*tally{}}
+	return &Watch{
+		o: o, wake: make(chan struct{}, 1), presented: make(chan Presented, maxLookups),
+		tally: map[signKey]*tally{}, held: map[string]*waiting{}, callers: map[string]*callers{},
+	}
 }
 
 // Note counts a case, whose time is now. The first one of a rule that this replica has not written lately wakes the writer.
@@ -79,6 +103,11 @@ func (w *Watch) Note(c Case) {
 		return
 	}
 	c.At = w.o.Now()
+	w.add(c, 1, c.At)
+}
+
+// add counts n cases of which c was the first and the last was at last.
+func (w *Watch) add(c Case, n int64, last time.Time) {
 	key := signKey{c.BastionID, c.Rule}
 	w.mu.Lock()
 	t, ok := w.tally[key]
@@ -89,8 +118,8 @@ func (w *Watch) Note(c Case) {
 	if t.n == 0 {
 		t.c = c
 	}
-	t.n++
-	t.last = c.At
+	t.n += n
+	t.last = last
 	w.mu.Unlock()
 	if !ok {
 		w.wakeUp()
@@ -103,6 +132,10 @@ func (w *Watch) wakeUp() {
 	default:
 	}
 }
+
+// stateful reports whether a rule judges a time: a case that was not written is dropped and its clock starts anew, because a database that
+// takes no write takes no contact of a healthy replica either.
+func (r SignRule) stateful() bool { return r == SignNoHandshake || r == SignSwitchedOff }
 
 // write writes what waits: a row at most once a minute, or everything with all. What was not written waits for the next call.
 func (w *Watch) write(ctx context.Context, all bool) {
@@ -119,18 +152,25 @@ func (w *Watch) write(ctx context.Context, all bool) {
 		err := w.o.Signs.Raise(wctx, Cases{Case: took.c, Count: took.n, FirstAge: now.Sub(took.c.At), LastAge: now.Sub(took.last)})
 		cancel()
 		w.mu.Lock()
-		if err == nil {
+		switch {
+		case err == nil:
 			t.writtenAt = now
-		} else {
+		case key.rule.stateful():
+			t.n = 0
+		default:
 			if t.n == 0 {
 				t.last = took.last
 			}
 			t.c, t.n = took.c, t.n+took.n
 		}
 		w.mu.Unlock()
-		if err != nil {
-			w.o.Log.Warn("a sign of a Bastion was not written; it is written with the next attempt", "bastion", took.c.Bastion, "rule", string(took.c.Rule), "error", err)
+		if err == nil {
+			continue
 		}
+		if key.rule.stateful() {
+			w.restart(key.bastionID)
+		}
+		w.o.Log.Warn("a sign of a Bastion was not written; the next attempt follows", "bastion", took.c.Bastion, "rule", string(key.rule), "error", err)
 	}
 }
 
@@ -172,7 +212,7 @@ func (w *Watch) quiet(ctx context.Context) {
 // Name implements the composition root's Component.
 func (w *Watch) Name() string { return "bastion-watch" }
 
-// Start runs the writer.
+// Start runs the writer and the lookups.
 func (w *Watch) Start(ctx context.Context) error {
 	lctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	w.cancel = cancel
@@ -185,9 +225,21 @@ func (w *Watch) Start(ctx context.Context) error {
 				return
 			case <-t.C:
 				w.quiet(lctx)
+				w.judgeCallers(lctx)
 			case <-w.wake:
 			}
+			w.judgeHeld(lctx)
 			w.write(lctx, false)
+		}
+	})
+	w.wg.Go(func() {
+		for {
+			select {
+			case <-lctx.Done():
+				return
+			case p := <-w.presented:
+				w.lookUp(lctx, p)
+			}
 		}
 	})
 	return nil

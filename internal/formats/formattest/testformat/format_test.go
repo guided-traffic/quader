@@ -272,6 +272,12 @@ func TestR_BAS_058_KitCheck19(t *testing.T) {
 			t.Fatalf("check 19: %v", res)
 		}
 	})
+	t.Run("R-BAS-9350 a read route with a body of another method than POST fails check 19", func(t *testing.T) {
+		res := check19(testformat.With(testformat.PutReadsWithBody), nil, nil)
+		if res.Passed() || !strings.Contains(strings.Join(res.Failures, "\n"), "route tf.search.post (PUT /-/search) reads with a body by another method than POST") {
+			t.Fatalf("check 19: %v", res)
+		}
+	})
 	t.Run("R-BAS-058 a route listed with its reason is exempt from the conditional duty", func(t *testing.T) {
 		if res := check19(testformat.With(testformat.DocumentIgnoresConditional), map[string]string{"tf.doc.get": "not built yet", "tf.all.get": "not built yet"}, nil); !res.Passed() {
 			t.Fatalf("check 19: %v", res)

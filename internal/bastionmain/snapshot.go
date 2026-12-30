@@ -44,8 +44,51 @@ type SnapshotRow struct {
 	ConfigurationErr error
 }
 
+// OffSwitch names what an administrator can switch off at a registration, as a sign of use after it says it (R-BAS-9350).
+type OffSwitch string
+
+// The switches a sign knows.
+const (
+	// OffDisabled is the registration itself (R-BAS-133), OffGUI the web interface, OffDocs its documentation and OffHandover the direct
+	// reads from the object store.
+	OffDisabled OffSwitch = "disabled"
+	OffGUI      OffSwitch = "gui"
+	OffDocs     OffSwitch = "docs"
+	OffHandover OffSwitch = "handover"
+)
+
+// offKey is a switch of a registration.
+type offKey struct {
+	bastionID string
+	sw        OffSwitch
+}
+
+// off are the switches of the row that are off. A row without a configuration names none: no handshake can tell its Bastion.
+func (r SnapshotRow) off() []OffSwitch {
+	if r.ConfigurationErr != nil {
+		return nil
+	}
+	out := make([]OffSwitch, 0, 4)
+	for _, s := range []struct {
+		sw  OffSwitch
+		off bool
+	}{
+		{OffDisabled, r.Disabled != ""},
+		{OffGUI, !r.Configuration.Switches.GUI},
+		{OffDocs, !r.Configuration.Switches.Docs},
+		{OffHandover, !r.Handover},
+	} {
+		if s.off {
+			out = append(out, s.sw)
+		}
+	}
+	return out
+}
+
 // snapshotState is one loaded set of rows, replaced whole.
 type snapshotState struct {
+	// offSince is since when, by this replica's clock, a switch is off: the load that found it off first.
+	offSince      map[offKey]time.Time
 	handover      map[string]bool
 	egress        map[string][]netip.Prefix
 	disabled      map[string]iface.DisableMode
@@ -58,6 +101,7 @@ type snapshotState struct {
 type RegistrationSnapshot struct {
 	load func(ctx context.Context) ([]SnapshotRow, error)
 	log  *slog.Logger
+	now  func() time.Time
 
 	state      atomic.Pointer[snapshotState]
 	loaded     atomic.Bool
@@ -114,7 +158,7 @@ func newRegistrationSnapshot(load func(context.Context) ([]SnapshotRow, error), 
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	s := &RegistrationSnapshot{load: load, log: log, kick: make(chan struct{}, 1)}
+	s := &RegistrationSnapshot{load: load, log: log, now: time.Now, kick: make(chan struct{}, 1)}
 	s.state.Store(&snapshotState{
 		handover: map[string]bool{}, egress: map[string][]netip.Prefix{}, disabled: map[string]iface.DisableMode{},
 		configuration: map[string]SnapshotRow{},
@@ -147,6 +191,16 @@ func (s *RegistrationSnapshot) Disabled(bastionID string) iface.DisableMode {
 		return ""
 	}
 	return s.state.Load().disabled[bastionID]
+}
+
+// OffSince returns since when, by this replica's clock, the switch sw of the registration bastionID is off; false while it is on and for
+// a registration the snapshot does not hold.
+func (s *RegistrationSnapshot) OffSince(bastionID string, sw OffSwitch) (time.Time, bool) {
+	if s == nil {
+		return time.Time{}, false
+	}
+	t, ok := s.state.Load().offSince[offKey{bastionID, sw}]
+	return t, ok
 }
 
 // WarnOverlap sets the networks of server.trusted_proxies a registration's network is compared with (Q-BAS-433): the networks the
@@ -274,12 +328,22 @@ func (s *RegistrationSnapshot) refresh(ctx context.Context) {
 // set replaces the snapshot with rows, reports a registration whose handover turned on after the first load and one that turned
 // disabled hard, and logs a network that a load brought and that overlaps server.trusted_proxies.
 func (s *RegistrationSnapshot) set(rows []SnapshotRow) {
+	now, held := s.now(), s.state.Load().offSince
 	next := &snapshotState{
+		offSince: map[offKey]time.Time{},
 		handover: make(map[string]bool, len(rows)), egress: make(map[string][]netip.Prefix, len(rows)),
 		disabled: make(map[string]iface.DisableMode, len(rows)), configuration: make(map[string]SnapshotRow, len(rows)),
 	}
 	for _, row := range rows {
 		next.configuration[row.ID] = row
+		for _, sw := range row.off() {
+			key := offKey{row.ID, sw}
+			since, was := held[key]
+			if !was {
+				since = now
+			}
+			next.offSince[key] = since
+		}
 		if row.Disabled != "" {
 			next.disabled[row.ID] = row.Disabled
 		}

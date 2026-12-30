@@ -598,6 +598,7 @@ export interface DocPages {
     | 'its-state-on-the-card'
     | 'renew-the-token'
     | 'the-traffic-between-the-two-sides'
+    | 'when-a-bastion-does-what-no-bastion-does'
     | 'while-the-main-installation-is-unreachable'
     | 'whose-the-figures-are';
   'operate/overview':

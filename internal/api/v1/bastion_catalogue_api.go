@@ -84,10 +84,10 @@ func readCatalogueBatch(w http.ResponseWriter, r *http.Request) (req iface.Catal
 	return req, paths, nil
 }
 
-// refused reports a request that a handler refuses for what the registration is switched to.
-func (b BastionServices) refused(rec bastionmain.Recognition, reason bastionmain.RefusalReason) {
-	if b.Refused != nil {
-		b.Refused(rec, reason)
+// switchedOff reports a request that a handler refuses because sw is off at the registration.
+func (b BastionServices) switchedOff(rec bastionmain.Recognition, sw bastionmain.OffSwitch) {
+	if b.SwitchedOff != nil {
+		b.SwitchedOff(rec, sw)
 	}
 }
 
@@ -106,7 +106,7 @@ func (s *Server) catalogueSwitches(w http.ResponseWriter, r *http.Request) (bast
 		return rec, iface.Switches{}, false
 	}
 	if !c.Switches.GUI {
-		b.refused(rec, bastionmain.RefusedSwitchedOff)
+		b.switchedOff(rec, bastionmain.OffGUI)
 		httpserver.Problem(w, r, errs.E(errs.NotFound, errs.CodeNotFound, "The web interface of this Bastion is off: it has no catalogue."))
 		return rec, iface.Switches{}, false
 	}
@@ -166,7 +166,7 @@ func (s *Server) BastionCatalogueDocuments(w http.ResponseWriter, r *http.Reques
 	defer releaseDocs()
 	asked := batchPaths(req.Paths, sw.Docs)
 	if len(asked) < len(req.Paths) {
-		s.o.Bastion.refused(rec, bastionmain.RefusedSwitchedOff) // once for the batch, whose other paths are answered
+		s.o.Bastion.switchedOff(rec, bastionmain.OffDocs) // once for the batch, whose other paths are answered
 	}
 	docs, err := s.o.Bastion.Catalogue.Batch(r.Context(), rec.BastionID, asked, cataloguebounds.BatchMaxBytes)
 	if err != nil {

@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/qname"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
+	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -65,6 +66,9 @@ func (s *Server) BastionCheck(w http.ResponseWriter, r *http.Request, _ gen.Bast
 	// other address the check is decided, throttled and logged as a request from the address the Bastion came from.
 	rec, _ := bastionmain.RecognitionFrom(ctx)
 	addr = rec.Caller(addr)
+	if req.Credential != nil && b.CheckCredential != nil && !bastionChecks(*req.Credential) {
+		b.CheckCredential(rec)
+	}
 
 	subject, p, err := s.checkSubject(r, req, addr)
 	if err != nil {
@@ -98,6 +102,13 @@ func (s *Server) BastionCheck(w http.ResponseWriter, r *http.Request, _ gen.Bast
 	sh.Read = bastionmain.CapRegistryShape(sh.Read, p.Credential.Registry != nil)
 	read := repositoryRead(sh, subject.Kind == iface.SubjectAnonymous)
 	writeInterface(w, r, http.StatusOK, iface.CheckAnswer{Subject: subject, Repository: &read})
+}
+
+// bastionChecks reports whether a Bastion asks about a credential (R-BAS-019): it answers its caller itself for a value that is no Quader
+// token by its form, for a Bastion token and for a link, and sends a registry token only in its form.
+func bastionChecks(raw string) bool {
+	typ, err := token.Check(raw)
+	return err == nil && typ != token.TypeBST && typ != token.TypeLNK || iface.RegistryTokenWellFormed(raw)
 }
 
 // checkHeld answers a signed-in caller whose next request stage 7 would refuse now, by its block (R-LIM-025) or a request figure

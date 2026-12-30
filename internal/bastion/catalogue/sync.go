@@ -17,6 +17,9 @@ import (
 // maxDocGzip bounds the compressed bytes of one document read from the store, as the client bounds a frame.
 const maxDocGzip = cataloguebounds.DocumentMaxBytes + cataloguebounds.DocumentMaxBytes/1024 + 1024
 
+// errDocsOff ends a round that would go on asking for documentation after the switch docs went off.
+var errDocsOff = errors.New("the switch docs went off while the round ran")
+
 // sync is one round of R-BAS-109: the public set, the change list to its end, the documents the store does not hold, verified,
 // the index, and the state record. What it fetched stays in the store whether or not the round completes, so a round that fails
 // half-way costs the next one only what is left.
@@ -28,6 +31,7 @@ func (c *Catalogue) sync(ctx context.Context) error {
 	if c.o.SharedStore {
 		c.take(ctx, takeAhead)
 	}
+	_, docs := c.effective() // for the whole round; one that ends with docs off is made again from the start of the list once docs is on
 	cctx, cancel := context.WithTimeout(ctx, callTimeout)
 	pub, err := c.o.Source.CataloguePublic(cctx)
 	cancel()
@@ -39,18 +43,21 @@ func (c *Catalogue) sync(ctx context.Context) error {
 		// What fell out of the public set is hidden before anything else is read (R-BAS-112).
 		c.setSnapshot(cur.withPublic(pub))
 	}
-	next, changed, err := c.changes(ctx, cur)
+	next, changed, err := c.changes(ctx, cur, docs)
 	if err != nil {
 		return err
 	}
-	if err := c.fetch(ctx, next, changed); err != nil {
+	switch err := c.fetch(ctx, next, changed, docs); {
+	case errors.Is(err, errDocsOff):
+		return nil // the switch woke the next round
+	case err != nil:
 		return err
 	}
 	next.public, next.repos = pub, reposOf(pub)
 	if err := c.indexesOf(ctx, next, cur); err != nil {
 		return err
 	}
-	gui, docs := c.effective()
+	gui, _ := c.effective()
 	next.gui, next.docs, next.hide = gui, docs, c.hidden()
 	next.docIndex = c.docsOf(ctx, next, cur, next.index)
 	next.origin = c.originOf(ctx, next, cur)
@@ -65,15 +72,25 @@ func (c *Catalogue) sync(ctx context.Context) error {
 }
 
 // changes reads the change list from the cursor of cur to its end and answers the next snapshot's shards and cursor, with the
-// shards that changed. A reset answer starts the next snapshot empty, so the old one is served until the round swaps it.
-func (c *Catalogue) changes(ctx context.Context, cur *snapshot) (*snapshot, map[int]bool, error) {
+// shards that changed. A reset answer starts the next snapshot empty, so the old one is served until the round swaps it. So does the
+// first round with docs on: the state made with docs off lacks the documentation that was taken out of it (dropDocs).
+func (c *Catalogue) changes(ctx context.Context, cur *snapshot, docs bool) (*snapshot, map[int]bool, error) {
 	next := &snapshot{}
 	after := int64(0)
-	if cur != nil {
-		next.shards, after = cur.shards, cur.cursor
-	}
 	changed := map[int]bool{}
 	cloned := map[int]bool{}
+	afresh := func() {
+		next.shards, cloned = [shardCount]*shard{}, map[int]bool{}
+		for i := range shardCount {
+			changed[i] = true
+		}
+	}
+	switch {
+	case cur != nil && docs && !cur.docs:
+		afresh()
+	case cur != nil:
+		next.shards, after = cur.shards, cur.cursor
+	}
 	for {
 		cctx, cancel := context.WithTimeout(ctx, callTimeout)
 		ans, err := c.o.Source.CatalogueChanges(cctx, after, 0)
@@ -84,10 +101,7 @@ func (c *Catalogue) changes(ctx context.Context, cur *snapshot) (*snapshot, map[
 		if ans.Reset {
 			// The catalogue was built again or restored (R-BAS-108): its list is read from 0 into a state of its own.
 			c.log.Info("the public catalogue's change list was reset; it is read again while the replica serves what it holds", "cursor", after)
-			next.shards, cloned = [shardCount]*shard{}, map[int]bool{}
-			for i := range shardCount {
-				changed[i] = true
-			}
+			afresh()
 		}
 		for _, e := range ans.Entries {
 			n := shardOf(e.Path)
@@ -128,9 +142,16 @@ func (c *Catalogue) changes(ctx context.Context, cur *snapshot) (*snapshot, map[
 // fetch reads the documents the next snapshot names and the store does not hold, by one path of each, in batches, and keeps
 // each after its verification. A frame that is missing takes its path out of the snapshot (the catalogue no longer holds it;
 // its deletion follows in the list); a frame that names newer bytes for its path gives the path those. A document that does not
-// verify fails the round: it is fetched again in the next.
-func (c *Catalogue) fetch(ctx context.Context, next *snapshot, changed map[int]bool) error {
+// verify fails the round: it is fetched again in the next. With docs off no batch names documentation (dropDocs), and a round that has
+// docs on ends with errDocsOff once the switch went off.
+func (c *Catalogue) fetch(ctx context.Context, next *snapshot, changed map[int]bool, docs bool) error {
 	for range 1000 {
+		if _, still := c.effective(); docs && !still {
+			return errDocsOff
+		}
+		if !docs {
+			c.dropDocs(next, changed)
+		}
 		want := c.missing(next)
 		if len(want) == 0 {
 			return nil
@@ -156,6 +177,17 @@ func (c *Catalogue) fetch(ctx context.Context, next *snapshot, changed map[int]b
 		}
 	}
 	return errors.New("the documents were not all fetched in 1000 batches")
+}
+
+// dropDocs takes the documentation the store does not hold out of next, as a frame that is missing does: with docs off the main installation
+// has none to give, and it takes a batch that names some as use of what is switched off (R-BAS-9350).
+func (c *Catalogue) dropDocs(next *snapshot, changed map[int]bool) {
+	for p := range c.missing(next) {
+		if parsed, err := iface.ParseCataloguePath(p); err == nil && parsed.Documentation() {
+			c.cloneShard(next, shardOf(p), changed)
+			delete(next.shards[shardOf(p)].paths, p)
+		}
+	}
 }
 
 // missing are the paths to ask for: one path of every document of next the store does not hold.

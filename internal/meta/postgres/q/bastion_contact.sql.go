@@ -12,6 +12,37 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const bastionContactKnown = `-- name: BastionContactKnown :many
+SELECT replica FROM bastion_contact
+ WHERE bastion_id = $1::text::uuid AND replica = ANY ($2::text[])
+`
+
+type BastionContactKnownParams struct {
+	BastionID string
+	Names     []string
+}
+
+// Which of the names made a handshake with the registration (R-BAS-9350).
+func (q *Queries) BastionContactKnown(ctx context.Context, arg BastionContactKnownParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, bastionContactKnown, arg.BastionID, arg.Names)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var replica string
+		if err := rows.Scan(&replica); err != nil {
+			return nil, err
+		}
+		items = append(items, replica)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const bastionContactList = `-- name: BastionContactList :many
 SELECT replica, contact_at, coalesce(host(client_address), '')::text AS client_address, release, interface_version,
        base_url, coalesce(token_id::text, '')::text AS token_id, edge_limit, coalesce(catalogue_kept::text, '')::text AS catalogue_kept,
