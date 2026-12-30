@@ -936,9 +936,9 @@ The read shape of a subject on an addressed repository is computed by the decisi
   `partial`. Both are `grants` entries of the feed (R-BAS-015), so every replica asks again within `feed.poll_interval` and a round trip
   (the subtests `a member added` and `a member's Bastion chosen` of the same test).
 - *Amended on 2026-12-30:* the default endpoint's `exposure`, `cache_fill`, `surface`, `auth.token_types` and `auth.bound_tokens_only`,
-  and `auth.clients.basic.enabled` and `oci.token_lifetime`, are configuration. A rollout that narrows one of them reaches every Bastion as a `grants` entry when the first
-  replica of the new configuration starts, and again when each replica of the old one stops in order. So, once the last old replica has
-  stopped, every Bastion asks again and only the new configuration answers. For `surface` this holds for what a Bastion forwards; what it
+  `auth.clients.basic.enabled`, `oci.token_lifetime` and the keys of the key ring, which sign the registry tokens, are configuration. A
+  rollout that narrows one of them, or takes a key out, reaches every Bastion as a `grants` entry when the first replica of the new
+  configuration starts, and again when each replica of the old one stops in order. So, once the last old replica has stopped, every Bastion asks again and only the new configuration answers. For `surface` this holds for what a Bastion forwards; what it
   keeps of a family taken off while the other is served ends as H-385 says. While old replicas run they answer as before, as the main
   installation does for its own clients. An old replica that is killed, or whose write at the stop fails, leaves the answers it gave for
   `bastion.answers.period` ([H-385](#h-385--a-withdrawal-the-feed-does-not-carry-reaches-the-bastion-within-the-artifact-revalidation-period)).
@@ -1130,7 +1130,7 @@ the content events below ([Q-BAS-29](#q-bas-29--the-feed-reads-the-journals-even
 | `bastion.disabled`, `bastion.enabled` (R-BAS-133, *revised on 2026-11-27*: before, a disable yielded none) | `{"kind": "settings"}`: the disable is a member of the configuration, so the disabled Bastion applies it within one poll |
 | `bastion.deployments.changed` (R-BAS-138, built on 2026-11-28) | `{"kind": "settings"}`: the live deployments are the configuration's `deployments`, so every deployment of the registration takes its new share within one poll |
 | `endpoint.host_roots.changed` (R-BAS-057, built on 2026-12-15, [Q-BAS-579](#q-bas-579--a-change-of-host_roots-is-recorded-at-a-replicas-start-and-reaches-every-bastion-as-a-settings-entry)) | `{"kind": "settings"}`: the handshake names the binding of the Bastion's host, so a moved bound host is keyed by its new repository within one poll |
-| `endpoint.access.changed` (R-BAS-012, [Q-BAS-69360](#q-bas-69360--a-narrowed-configuration-of-the-default-endpoint-is-recorded-at-a-replicas-start-and-at-an-old-replicas-stop)) | when a replica started with a narrower configuration of the default endpoint than the database recorded, and when a replica with a wider one than the recorded stopped: `grants` for `exposure`, `cache_fill`, `surface` (`packages` or `files` taken off), `auth.token_types`, `auth.bound_tokens_only`, `auth.clients.basic.enabled` and `oci.token_lifetime`, `settings` for `auth.anonymous`; none for a widening |
+| `endpoint.access.changed` (R-BAS-012, [Q-BAS-69360](#q-bas-69360--a-narrowed-configuration-of-the-default-endpoint-is-recorded-at-a-replicas-start-and-at-an-old-replicas-stop)) | when a replica started with a narrower configuration of the default endpoint than the database recorded, and when a replica with a wider one than the recorded stopped: `grants` for `exposure`, `cache_fill`, `surface` (`packages` or `files` taken off), `auth.token_types`, `auth.bound_tokens_only`, `auth.clients.basic.enabled` and `oci.token_lifetime`, and a key taken out of the key ring, whose registry tokens the main installation refuses from then on ([Q-BAS-106170](#q-bas-106170--a-key-taken-out-of-the-key-ring-is-a-narrowing-of-the-default-endpoint)), `settings` for `auth.anonymous`; none for a widening |
 | `authz.project.visibility_changed` | `{"kind": "settings"}`, so the Bastion asks the handshake for `anonymousReads` again, and `grants` when the level was lowered ([authorization.md](authorization.md) R-AUTHZ-036) |
 | `user.external_changed` | `principal` with the user when the flag was set: the user read by `internal` through a Bastion as at the main installation (Q-BAS-148), and the flag ends that, so every answer the Bastion keeps for the user's credentials goes; clearing the flag only widens and yields none |
 | `npm.unpublish`, `package.deleted` | `{"kind": "content", "repositories": [<projectKey>/<repoKey>, …]}`: the repository and every virtual repository that includes it, recursively, at the time the feed is read, by their qualified names |
@@ -20843,15 +20843,16 @@ Which values belong to the record:
 | `hosts`, `wildcard_host` | nothing | Which host is answered, not who |
 | `rate_limit_class`, `replica_header` | nothing | A rate, and a header of an answer |
 | `listen`, `base_url`, `ui_base_url`, `trusted_proxies`, `pool`, `max_in_flight`, `tls`, `auth.client_certificates` | nothing | Refused on the default endpoint |
-| The key ring | nothing | H-385 names it |
+| The keys of the key ring | `grants` when one goes | It refuses the registry tokens the key signed ([Q-BAS-106170](#q-bas-106170--a-key-taken-out-of-the-key-ring-is-a-narrowing-of-the-default-endpoint)) |
 | `auth.clients.nuget_api_key_header`, the lifetimes of `auth.tokens`, `allowed_groups` | nothing | Write routes, and the issue of a token |
 | `authz.hide_existence`, `authz.cache`, `authz.audit` | nothing | The status of a refusal, the age of the grants a replica reads, the log |
 
 The stop stores nothing: wide values written last would make the next start record a narrowing that did not happen. A replica of the old
-configuration that starts again during the rollout finds its own values recorded at its stop, so it records as well when its start
-replaced narrower ones. Another replica of the old configuration that stops after it finds the same wide values recorded and records
-nothing (H-385). A recorded value that does not read counts as the widest. The write of the stop has 500 ms inside the close phase
-(R-ARCH-024 step 6); a failure at either end is a warning. The event is not journaled: the configuration holds the values.
+configuration that starts again during the rollout finds its own values recorded at its stop, so it records as well when its start replaced
+narrower ones. Another replica of the old configuration that stops after it finds the same wide values recorded and records nothing
+(H-385). A recorded value that does not read counts as the widest; its keys count as those of the replica that reads it. The write of the
+stop has 500 ms inside the close phase (R-ARCH-024 step 6); a failure at either end is a warning. The event is not journaled: the
+configuration holds the values.
 
 **Applied in the spec:** R-BAS-010, R-BAS-012, R-BAS-015, H-385; [architecture.md](architecture.md) R-ARCH-024;
 [operations-and-observability.md](operations-and-observability.md), the endpoint events. Code:
@@ -21312,6 +21313,29 @@ and asks it wherever it writes a body. It sends no `GET` for the `HEAD` of a mar
 `TestR_BAS_096_EveryRoadOfAStoredFileOnADocumentsRouteIsAdmitted`, `TestR_BAS_023_AMarkedFileStaysEachCallersOwnRendition`,
 `TestR_BAS_021_AHeadOfAMarkedFileSendsNoGet`.
 
+### Q-BAS-106170 · A key taken out of the key ring is a narrowing of the default endpoint
+
+Status: **Decided by the development agent on 2026-12-31** (package SRF-KEYRINGFEED-1) — selected from the options below; it stands
+until the owner objects.
+
+Context: R-BAS-012, R-BAS-015, [Q-BAS-69360](#q-bas-69360--a-narrowed-configuration-of-the-default-endpoint-is-recorded-at-a-replicas-start-and-at-an-old-replicas-stop).
+The main installation accepts a registry token as long as its ring holds the key that signed it. The ring changes by a rollout, as the
+default endpoint's configuration does.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The record of the default endpoint holds the opaque IDs of the ring's keys; a lost one is a `grants` entry (chosen)** | The record, the event and the entry exist; the first half of a rotation, which adds a key, tells nobody anything | The rollout that takes a key out costs each caller of a Bastion a question per replica that stops |
+| (b) An event of its own, with an entry that names the key | Only the answers to that key's tokens go | A new entry of the interface, for a rollout made once in a rotation |
+
+**Choice:** (a). `registryKeys` of `endpoint.access.changed` holds the IDs every registry token shows readable (R-OCI-005), sorted; no key
+and no key ID of the ring follows from them. A restore gives the installation another incarnation and so other IDs: its first start
+records a narrowing, which is right, since it refuses every registry token of the time before.
+
+**Applied in the spec:** R-BAS-012, R-BAS-015, Q-BAS-69360; [operations-and-observability.md](operations-and-observability.md), the
+endpoint events. Code: `EndpointAccess` of [access.go](../../internal/bastionmain/access.go), `Signer.KeyIDs` of
+[token.go](../../internal/auth/registrytoken/token.go). Tests: `TestR_BAS_015_TheMappingTableOfTheFeed`,
+`TestR_BAS_012_EveryKeyOfAnEndpointIsClassified`, `TestR_ARCH_021_RegistryTokenKeyRingRotation`.
+
 ## What this does not cover
 
 ### H-382 · A volumetric attack on bandwidth is not absorbed by the Bastion
@@ -21349,7 +21373,6 @@ feed entry, or whose entry an answer can outlast:
 | A version its upstream removed, in an npm remote with `serveRemovedVersions: false` ([formats/npm.md](formats/npm.md) R-NPM-026); by default a remote serves it on | `npm.remote.version_removed` is not journaled |
 | `vulnerabilities.enforcement` changed from `report` to `enforce`, or `vulnerabilities.enabled` switched on, while findings that block are open | A setting of the configuration file, read at the start; no event records it |
 | An upgrade whose release ships a public Sigstore root or npm keys that lost an entry ([signatures.md](signatures.md) R-SIG-017) | `quader migrate` stores the release's documents and records no event; the main installation's own gates follow at once (R-SIG-066) |
-| A key taken out of the key ring | No event records it. A registry token it signed is refused at once by the main installation; a permission answer given to that token stands for `answers.period`, never past the token's own end |
 | The default endpoint's `surface` narrowed by a rollout to one of `packages` and `files` | The entry ends the permission answers, but a read shape names a repository and no route family: a caller who reads the repository through the family that is left is `full` again, and the check does not ask which family is served |
 | A configuration value of [Q-BAS-69360](#q-bas-69360--a-narrowed-configuration-of-the-default-endpoint-is-recorded-at-a-replicas-start-and-at-an-old-replicas-stop) narrowed by a rollout, where a replica of the old configuration was killed or could not write at its stop, or stopped after another replica of the old configuration had started again and no replica of the new one started after that, or no replica of the new one could write at its start | The entry is missing or came before that replica's last answers; a permission answer it gave stands for `answers.period` (5 minutes by default, 1 hour at most), for documents and artifacts alike, and `anonymousReads` until the Bastion's next handshake |
 

@@ -17,7 +17,8 @@ package audit
 // endpoint.access.changed (R-BAS-012, R-BAS-015): what the configuration says about whom the default endpoint answers. A replica that
 // starts with other values than the database last recorded records them (phase start), and one that stops with wider values than the
 // recorded ones says so again (phase stop), because the answers it gave until then outlast the first event. The feed maps a narrowing to
-// a grants or a settings entry. Its details name token types, never a token. Not journaled, for the same reason.
+// a grants or a settings entry. Its details name token types and the opaque ID of each key of the ring, as the registry tokens it signs
+// show it, never a token or a key. Not journaled, for the same reason.
 
 // EventEndpointHostRootsChanged is the name of the change of the default endpoint's host_roots, for the producer.
 const EventEndpointHostRootsChanged = "endpoint.host_roots.changed"
@@ -36,9 +37,10 @@ const endpointAccessSchema = `{
     "boundTokensOnly": {"type": "boolean"},
     "anonymous": {"type": "boolean"},
     "basic": {"type": "boolean"},
-    "registryTokenSeconds": {"type": "integer"}
+    "registryTokenSeconds": {"type": "integer"},
+    "registryKeys": {"type": "array", "maxItems": 1000, "items": {"type": "string"}}
   },
-  "required": ["exposure", "cacheFill", "surface", "tokenTypes", "boundTokensOnly", "anonymous", "basic", "registryTokenSeconds"],
+  "required": ["exposure", "cacheFill", "surface", "tokenTypes", "boundTokensOnly", "anonymous", "basic", "registryTokenSeconds", "registryKeys"],
   "additionalProperties": false
 }`
 

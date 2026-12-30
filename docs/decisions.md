@@ -19654,10 +19654,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-BAS
 
-549 questions on [spec/bastion.md](spec/bastion.md).
+550 questions on [spec/bastion.md](spec/bastion.md).
 
 <details>
-<summary>Q-BAS: 549 questions</summary>
+<summary>Q-BAS: 550 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20210,6 +20210,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-BAS-96610](spec/bastion.md#q-bas-96610--a-stored-file-is-the-download-it-is-whatever-a-bastion-states) | A stored file is the download it is, whatever a Bastion states | Decided by the development agent on 2026-12-30 | (a). | — |
 | [Q-BAS-96630](spec/bastion.md#q-bas-96630--a-handshake-without-an-answer-counts-like-a-missed-feed-poll) | A handshake without an answer counts like a missed feed poll | Decided by the development agent on 2026-12-30 (package SRF-BASTIONHANDSHAKE503-1) | (a), judged where a handshake ends and at the end of each tick. | — |
 | [Q-BAS-106140](spec/bastion.md#q-bas-106140--a-stored-file-a-documents-route-answers-is-a-transfer-and-stays-a-document) | A stored file a document's route answers is a transfer and stays a document | Decided by the development agent on 2026-12-30 | (a), as `Quader-Bastion-Transfer: true`, interface version 40. | — |
+| [Q-BAS-106170](spec/bastion.md#q-bas-106170--a-key-taken-out-of-the-key-ring-is-a-narrowing-of-the-default-endpoint) | A key taken out of the key ring is a narrowing of the default endpoint | Decided by the development agent on 2026-12-31 | (a). | — |
 
 </details>
 

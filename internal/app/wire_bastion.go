@@ -437,7 +437,7 @@ func (a *App) startEndpointAccess(ctx context.Context) error {
 		}
 		return a.startComponent(ctx, &endpointAccessComponent{log: a.log, record: bastionmain.NewEndpointAccessRecord(bastionmain.EndpointAccessOptions{
 			DB: in.db, Recorder: a.auditRecorder(), Actor: authz.ConfigurationActor(), Endpoint: rt.cfg.Name,
-			Access: bastionmain.EndpointAccessOf(rt.cfg, a.cfg.Auth.Clients.Basic.Enabled, a.cfg.OCI),
+			Access: bastionmain.EndpointAccessOf(rt.cfg, a.cfg.Auth.Clients.Basic.Enabled, a.cfg.OCI, part[authArea](a.parts).registry.KeyIDs()),
 		})})
 	}
 	return nil

@@ -10881,3 +10881,14 @@ beginning apart, and the area `nuget` reads the tag where it read the hash of th
 
 No integration area and no end-to-end leg gains a second. A new format adds its own run of check 41, below 0.2 s; with 25 formats about
 1.5 s of the unit job, spread over the formats' test binaries.
+
+## 627. What a key taken out of the key ring adds (SRF-KEYRINGFEED-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastionmain` | two rows of `TestR_BAS_015_TheMappingTableOfTheFeed`: a key taken out, a key added; the members of the record in `TestR_BAS_012_EveryKeyOfAnEndpointIsClassified` | under 1 ms | literals | none measurable |
+| Unit, `internal/auth/registrytoken` | the signer's key IDs in `TestR_ARCH_021_RegistryTokenKeyRingRotation` | under 1 ms | two keys of 32 bytes | none measurable |
+
+With 25 formats the same: a ring knows no format.

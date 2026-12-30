@@ -111,7 +111,7 @@ func TestR_BAS_015_ANarrowedDefaultEndpointIsRecordedAtTheStartAndAtTheStop(t *t
 
 	wide := bastionmain.EndpointAccess{
 		Exposure: "all", CacheFill: true, Surface: []string{"files", "packages"}, TokenTypes: []string{"cit", "pat", "sat"},
-		Anonymous: true, Basic: true, RegistryTokenSeconds: 300,
+		Anonymous: true, Basic: true, RegistryTokenSeconds: 300, RegistryKeys: []string{"3f0c9a51d27be864", "a1b2c3d4e5f60718"},
 	}
 	with := func(change func(a *bastionmain.EndpointAccess)) bastionmain.EndpointAccess {
 		a := wide
@@ -211,8 +211,8 @@ func TestR_BAS_015_ANarrowedDefaultEndpointIsRecordedAtTheStartAndAtTheStop(t *t
 	step("recorded values that do not read, a narrow start", 1, grants, func() { start(rules) })
 
 	evs := s.rec.named(audit.EventEndpointAccessChanged)
-	const first = `{"after":{"exposure":"rules","cacheFill":true,"surface":["files","packages"],"tokenTypes":["cit","pat","sat"],"boundTokensOnly":false,"anonymous":true,"basic":true,"registryTokenSeconds":300},` +
-		`"before":{"exposure":"all","cacheFill":true,"surface":["files","packages"],"tokenTypes":["cit","pat","sat"],"boundTokensOnly":false,"anonymous":true,"basic":true,"registryTokenSeconds":300},"endpoint":"default","phase":`
+	const first = `{"after":{"exposure":"rules","cacheFill":true,"surface":["files","packages"],"tokenTypes":["cit","pat","sat"],"boundTokensOnly":false,"anonymous":true,"basic":true,"registryTokenSeconds":300,"registryKeys":["3f0c9a51d27be864","a1b2c3d4e5f60718"]},` +
+		`"before":{"exposure":"all","cacheFill":true,"surface":["files","packages"],"tokenTypes":["cit","pat","sat"],"boundTokensOnly":false,"anonymous":true,"basic":true,"registryTokenSeconds":300,"registryKeys":["3f0c9a51d27be864","a1b2c3d4e5f60718"]},"endpoint":"default","phase":`
 	if string(evs[0].Details) != first+`"start"}` || string(evs[1].Details) != first+`"stop"}` || evs[0].Actor != authz.ConfigurationActor() {
 		t.Errorf("endpoint.access.changed: %s, %s by %+v", evs[0].Details, evs[1].Details, evs[0].Actor)
 	}

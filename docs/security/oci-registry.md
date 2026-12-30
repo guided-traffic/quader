@@ -90,7 +90,8 @@ A copy still accepts the original's Quader tokens themselves, whose rows came wi
 
 A rotation of the ring (R-ARCH-021) therefore needs nothing of its own: during step 1 (the new key in every ring, not active) nothing
 changes; after step 2 (the new key active) new tokens name the new key and old ones verify until they expire; after step 4 (the old key
-removed) a token of the old key is refused. A token signed by a replica whose ring holds a key that another replica lacks is refused on
+removed) a token of the old key is refused, and every Bastion asks again for what it kept of the answers to it
+([Q-BAS-106170](../spec/bastion.md#q-bas-106170--a-key-taken-out-of-the-key-ring-is-a-narrowing-of-the-default-endpoint)). A token signed by a replica whose ring holds a key that another replica lacks is refused on
 the other one, which is why R-ARCH-021 adds a key everywhere before any replica uses it.
 
 ## Verification

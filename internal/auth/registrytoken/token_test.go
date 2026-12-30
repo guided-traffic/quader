@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -316,6 +317,23 @@ func TestR_ARCH_021_RegistryTokenKeyRingRotation(t *testing.T) {
 		c, err := after.Verify(tok, "default", t0)
 		if err != nil || c.KeyID != "k2" {
 			t.Fatalf("%+v %v", c, err)
+		}
+	})
+	t.Run("R-BAS-012 the signer names the key of every token it accepts, as the audit log keeps it", func(t *testing.T) {
+		if got := during.KeyIDs(); len(got) != 2 || !slices.IsSorted(got) || !slices.Contains(got, before.KeyIDs()[0]) || !slices.Contains(got, after.KeyIDs()[0]) {
+			t.Errorf("the ring of both keys has the IDs %v, each alone %v and %v", got, before.KeyIDs(), after.KeyIDs())
+		}
+		id := before.KeyIDs()[0]
+		body, _, _ := strings.Cut(strings.TrimPrefix(old, Prefix), ".")
+		payload, err := base64.RawURLEncoding.DecodeString(body)
+		if err != nil || !strings.HasPrefix(string(payload), payloadVersion+":"+id+":") {
+			t.Errorf("the token's readable part does not name %s: %v", id, err)
+		}
+		if got := observability.Scrub(id); got != id {
+			t.Errorf("the audit log keeps %q of %q", got, id)
+		}
+		if got := (*Signer)(nil).KeyIDs(); got != nil {
+			t.Errorf("no signer has the keys %v", got)
 		}
 	})
 	t.Run("once the old key left the ring, the old token is refused", func(t *testing.T) {

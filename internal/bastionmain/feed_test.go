@@ -166,12 +166,14 @@ func TestR_BAS_015_TheMappingTableOfTheFeed(t *testing.T) {
 		{"R-BAS-012 the default endpoint narrowed: no token as a password any more", FeedEvent{Action: audit.EventEndpointAccessChanged, Details: accessPair(narrowAccessBase, `"basic":false`)}, []rawEntry{{kind: iface.FeedGrants}}},
 		{"R-BAS-012 the default endpoint narrowed: only tokens bound to it", FeedEvent{Action: audit.EventEndpointAccessChanged, Details: accessPair(narrowAccessBase, `"boundTokensOnly":true`)}, []rawEntry{{kind: iface.FeedGrants}}},
 		{"R-BAS-012 the default endpoint narrowed: registry tokens of a shorter life", FeedEvent{Action: audit.EventEndpointAccessChanged, Details: accessPair(narrowAccessBase, `"registryTokenSeconds":60`)}, []rawEntry{{kind: iface.FeedGrants}}},
+		{"R-BAS-012 the default endpoint narrowed: a key of the ring taken out", FeedEvent{Action: audit.EventEndpointAccessChanged, Details: accessPair(narrowAccessBase, `"registryKeys":["a1b2c3d4e5f60718"]`)}, []rawEntry{{kind: iface.FeedGrants}}},
+		{"R-BAS-012 a key added to the ring narrows nothing", FeedEvent{Action: audit.EventEndpointAccessChanged, Details: accessPair(narrowAccessBase, `"registryKeys":["3f0c9a51d27be864","77aa00ff12345678","a1b2c3d4e5f60718"]`)}, nil},
 		{"R-BAS-012 the default endpoint narrowed: no request without a credential any more", FeedEvent{Action: audit.EventEndpointAccessChanged, Details: accessPair(narrowAccessBase, `"anonymous":false`)}, []rawEntry{{kind: iface.FeedSettings}}},
 		{"R-BAS-012 the default endpoint narrowed: no anonymous request and a token type gone", FeedEvent{Action: audit.EventEndpointAccessChanged, Details: accessPair(narrowAccessBase, `"anonymous":false,"tokenTypes":["sat"]`)}, []rawEntry{{kind: iface.FeedGrants}, {kind: iface.FeedSettings}}},
 		{"R-BAS-012 the default endpoint narrowed: a value that does not read counts as narrower in both", FeedEvent{Action: audit.EventEndpointAccessChanged, Details: accessPair(narrowAccessBase, `"exposure":7`)}, []rawEntry{{kind: iface.FeedGrants}, {kind: iface.FeedSettings}}},
 		{"R-BAS-012 the default endpoint widened in every member yields none", FeedEvent{
 			Action:  audit.EventEndpointAccessChanged,
-			Details: accessPair(`"exposure":"rules","cacheFill":false,"surface":[],"tokenTypes":["sat"],"boundTokensOnly":true,"anonymous":false,"basic":false,"registryTokenSeconds":60`, narrowAccessBase),
+			Details: accessPair(`"exposure":"rules","cacheFill":false,"surface":[],"tokenTypes":["sat"],"boundTokensOnly":true,"anonymous":false,"basic":false,"registryTokenSeconds":60,"registryKeys":["a1b2c3d4e5f60718"]`, narrowAccessBase),
 		}, nil},
 		{"a lowered project level asks the handshake again and drops every answer", FeedEvent{
 			Action:  audit.EventProjectVisibilityChanged,
@@ -461,7 +463,7 @@ func TestR_BAS_015_ACursorTheFeedCannotHaveWrittenIsRefused(t *testing.T) {
 }
 
 // narrowAccessBase are the values of the default endpoint every row about a narrowing starts from.
-const narrowAccessBase = `"exposure":"all","cacheFill":true,"surface":["files","packages"],"tokenTypes":["cit","sat"],"boundTokensOnly":false,"anonymous":true,"basic":true,"registryTokenSeconds":300`
+const narrowAccessBase = `"exposure":"all","cacheFill":true,"surface":["files","packages"],"tokenTypes":["cit","sat"],"boundTokensOnly":false,"anonymous":true,"basic":true,"registryTokenSeconds":300,"registryKeys":["3f0c9a51d27be864","a1b2c3d4e5f60718"]`
 
 // accessPair is the details of endpoint.access.changed: before, and after as before with the members of changed over it.
 func accessPair(before, changed string) []byte {

@@ -12,6 +12,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -250,6 +252,15 @@ func NewSigner(ring *secrets.KeyRing, incarnation string, lifetime time.Duration
 
 // Lifetime is the configured lifetime of a registry token (oci.token_lifetime).
 func (s *Signer) Lifetime() time.Duration { return s.lifetime }
+
+// KeyIDs are the opaque IDs of the ring's keys, sorted: a token whose readable part names another is refused ([ErrUnknownKey]). They
+// stand in every token the signer issues and name no key of the ring to anyone without it. A nil signer has none.
+func (s *Signer) KeyIDs() []string {
+	if s == nil {
+		return nil
+	}
+	return slices.Sorted(maps.Keys(s.opaque))
+}
 
 // Issue signs the claims with the active key and returns the token. KeyID is set from the ring. It fails with
 // [ErrTooLarge] when the token would exceed [MaxLength], and with an error for claims that [Signer.Verify] would refuse.

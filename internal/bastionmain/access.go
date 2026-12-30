@@ -30,9 +30,9 @@ import (
 //	hosts, wildcard_host                                    say which host is answered, not who
 //	rate_limit_class, replica_header                        a rate, and a header of an answer
 //
-// TestR_BAS_012_EveryKeyOfAnEndpointIsClassified holds the keys to this list. Outside the block, two values refuse a caller:
-// auth.clients.basic.enabled off a token presented as a password, and oci.token_lifetime a registry token that spans more
-// (registrytoken.Signer). A key taken out of the key ring refuses the registry tokens it signed and is not recorded (bastion.md H-385).
+// TestR_BAS_012_EveryKeyOfAnEndpointIsClassified holds the keys to this list. Outside the block, three values refuse a caller:
+// auth.clients.basic.enabled off a token presented as a password, oci.token_lifetime a registry token that spans more, and a key taken
+// out of the key ring (secrets.encryption_key_files) the registry tokens it signed (registrytoken.Signer).
 type EndpointAccess struct {
 	// Exposure is config.ExposureAll or config.ExposureRules; the latter ends a full read shape, as CacheFill off does.
 	Exposure  string `json:"exposure"`
@@ -47,21 +47,26 @@ type EndpointAccess struct {
 	Basic bool `json:"basic"`
 	// RegistryTokenSeconds is oci.token_lifetime.
 	RegistryTokenSeconds int64 `json:"registryTokenSeconds"`
+	// RegistryKeys are the opaque IDs of the ring's keys as every registry token shows its own (registrytoken.Signer.KeyIDs), sorted.
+	RegistryKeys []string `json:"registryKeys"`
 }
 
-// EndpointAccessOf reads the part from the resolved default endpoint, so a default and the same value written out are equal.
-func EndpointAccessOf(ep config.ResolvedEndpoint, basic bool, oci config.OCI) EndpointAccess {
+// EndpointAccessOf reads the part from the resolved default endpoint, so a default and the same value written out are equal. registryKeys
+// are the opaque IDs of the ring's keys, in any order.
+func EndpointAccessOf(ep config.ResolvedEndpoint, basic bool, oci config.OCI, registryKeys []string) EndpointAccess {
 	surface := []string{}
 	for _, f := range []string{config.SurfaceFiles, config.SurfacePackages} {
 		if ep.Serves(f) {
 			surface = append(surface, f)
 		}
 	}
-	types := append([]string{}, ep.TokenTypes...)
+	types, keys := append([]string{}, ep.TokenTypes...), append([]string{}, registryKeys...)
 	slices.Sort(types)
+	slices.Sort(keys)
 	return EndpointAccess{
 		Exposure: ep.Exposure, CacheFill: ep.CacheFill, Surface: surface, TokenTypes: slices.Compact(types),
 		BoundTokensOnly: ep.BoundTokensOnly, Anonymous: ep.Anonymous, Basic: basic, RegistryTokenSeconds: int64(oci.TokenLifetime.Seconds()),
+		RegistryKeys: keys,
 	}
 }
 
@@ -76,14 +81,16 @@ func parseEndpointAccess(raw []byte) (EndpointAccess, bool) {
 		Anonymous            *bool     `json:"anonymous"`
 		Basic                *bool     `json:"basic"`
 		RegistryTokenSeconds *int64    `json:"registryTokenSeconds"`
+		RegistryKeys         *[]string `json:"registryKeys"`
 	}
 	if json.Unmarshal(raw, &d) != nil || d.Exposure == nil || d.CacheFill == nil || d.Surface == nil || d.TokenTypes == nil ||
-		d.BoundTokensOnly == nil || d.Anonymous == nil || d.Basic == nil || d.RegistryTokenSeconds == nil {
+		d.BoundTokensOnly == nil || d.Anonymous == nil || d.Basic == nil || d.RegistryTokenSeconds == nil || d.RegistryKeys == nil {
 		return EndpointAccess{}, false
 	}
 	return EndpointAccess{
 		Exposure: *d.Exposure, CacheFill: *d.CacheFill, Surface: *d.Surface, TokenTypes: *d.TokenTypes,
 		BoundTokensOnly: *d.BoundTokensOnly, Anonymous: *d.Anonymous, Basic: *d.Basic, RegistryTokenSeconds: *d.RegistryTokenSeconds,
+		RegistryKeys: *d.RegistryKeys,
 	}, true
 }
 
@@ -95,7 +102,7 @@ func narrowedAccess(before, after EndpointAccess) (grants, settings bool) {
 		!before.BoundTokensOnly && after.BoundTokensOnly ||
 		before.Basic && !after.Basic ||
 		after.RegistryTokenSeconds < before.RegistryTokenSeconds ||
-		lost(before.Surface, after.Surface) || lost(before.TokenTypes, after.TokenTypes)
+		lost(before.Surface, after.Surface) || lost(before.TokenTypes, after.TokenTypes) || lost(before.RegistryKeys, after.RegistryKeys)
 	return grants, before.Anonymous && !after.Anonymous
 }
 
@@ -106,13 +113,14 @@ func lost(before, after []string) bool {
 
 func (a EndpointAccess) equal(b EndpointAccess) bool {
 	return a.Exposure == b.Exposure && a.CacheFill == b.CacheFill && slices.Equal(a.Surface, b.Surface) &&
-		slices.Equal(a.TokenTypes, b.TokenTypes) && a.Basic == b.Basic && a.BoundTokensOnly == b.BoundTokensOnly && a.Anonymous == b.Anonymous && a.RegistryTokenSeconds == b.RegistryTokenSeconds
+		slices.Equal(a.TokenTypes, b.TokenTypes) && a.Basic == b.Basic && a.BoundTokensOnly == b.BoundTokensOnly && a.Anonymous == b.Anonymous && a.RegistryTokenSeconds == b.RegistryTokenSeconds &&
+		slices.Equal(a.RegistryKeys, b.RegistryKeys)
 }
 
 // widestAccess is the widest a configuration can say, which a recorded value that does not read counts as: every narrower replica then
-// tells the Bastions.
-func widestAccess() EndpointAccess {
-	return EndpointAccessOf(new(config.Server).ResolveEndpoints()[0], true, config.OCI{TokenLifetime: time.Hour}) // the most oci.token_lifetime takes
+// tells the Bastions. Which other keys a ring held cannot be said, so its keys are the replica's own.
+func widestAccess(registryKeys []string) EndpointAccess {
+	return EndpointAccessOf(new(config.Server).ResolveEndpoints()[0], true, config.OCI{TokenLifetime: time.Hour}, registryKeys) // the most oci.token_lifetime takes
 }
 
 // EndpointAccessOptions are what [EndpointAccessRecord] needs.
@@ -155,7 +163,7 @@ func (r *EndpointAccessRecord) Start(ctx context.Context) (changed bool, err err
 		}
 		before, reads := parseEndpointAccess([]byte(raw))
 		if !reads {
-			before = widestAccess()
+			before = widestAccess(r.o.Access.RegistryKeys)
 		}
 		if reads && before.equal(r.o.Access) {
 			return nil

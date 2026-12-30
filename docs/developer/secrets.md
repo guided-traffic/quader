@@ -120,7 +120,7 @@ re-encryption (R-ARCH-021, R-HA-027):
 | 1 | add the new key file to the ring, `active_key_id` unchanged, roll out; the key is decrypt-only everywhere | `GET /api/v1/system/encryption`: the new ID in every replica's `keyIds`, `ringsCompatible: true` |
 | 2 | set `active_key_id` to the new key, roll out; old and new replicas run side by side and open each other's values | |
 | 3 | `POST /api/v1/system/tasks/secrets-reencrypt/run`: reseals every value not under the active key, idempotent | |
-| 4 | when the status shows no values under the old ID, and no restore may go to a point before the newest journal entry the key signed ([Q-HA-590](../spec/ha-and-helm.md#q-ha-590--a-retired-key-stays-until-no-restore-reaches-behind-the-newest-entry-it-signed)), remove its file and roll out | `quader admin secrets status`: `SEALED VALUES` 0, `JOURNAL ENTRIES UNTIL`; the API's `journalEntriesUntil` |
+| 4 | when the status shows no values under the old ID, and no restore may go to a point before the newest journal entry the key signed ([Q-HA-590](../spec/ha-and-helm.md#q-ha-590--a-retired-key-stays-until-no-restore-reaches-behind-the-newest-entry-it-signed)), remove its file and roll out. Taking a key out ends the registry tokens it signed, at the Bastions too ([Q-BAS-106170](../spec/bastion.md#q-bas-106170--a-key-taken-out-of-the-key-ring-is-a-narrowing-of-the-default-endpoint)) | `quader admin secrets status`: `SEALED VALUES` 0, `JOURNAL ENTRIES UNTIL`; the API's `journalEntriesUntil` |
 
 The API's side of the steps is built ([encryption_api.go](../../internal/api/v1/encryption_api.go)): the answer of step 1
 holds every live replica's key IDs from the replica registry, the sealed counts per key and `ringsCompatible`, and the
