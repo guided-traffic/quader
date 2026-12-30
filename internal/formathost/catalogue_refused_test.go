@@ -5,6 +5,7 @@ import (
 	"errors"
 	"maps"
 	"net/http"
+	"net/url"
 	"slices"
 	"testing"
 	"time"
@@ -89,30 +90,40 @@ type folderEngine struct {
 	refused, stale map[string]bool
 	// invalid are the stored documents an invalidation covers within their period.
 	invalid map[string]bool
-	// gone says that the upstream deleted what the repository holds.
-	gone bool
+	// gone says that the upstream deleted what the repository holds, deleted names such a document.
+	gone    bool
+	deleted map[string]bool
 	// control is what the upstream answers for a stored document, 0 for what has and refused say; header goes with it.
 	control int
 	header  http.Header
 	// plain leaves the stored documents without the upstream's validators.
 	plain bool
-	// sent counts the unstored reads, asked are those of a stored document, and filled the calls that may store.
-	sent   int
-	asked  []proxy.Get
-	paths  []string
-	filled int
+	// fails are the paths answered with a result of their own.
+	fails map[string]*proxy.GetResult
+	// sent counts the unstored reads, requested are their paths, asked are those of a stored document, and filled the calls that may store.
+	sent      int
+	requested []string
+	asked     []proxy.Get
+	paths     []string
+	filled    int
+	// fetched are the paths a call that may store asked the upstream for.
+	fetched []string
 }
 
 // storedAt is the Last-Modified of every stored document.
 var storedAt = time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC)
 
 func (e *folderEngine) EnsureCurrent(_ context.Context, rq proxy.Request, _ time.Time) (*proxy.Document, proxy.Currency, error) {
+	if rq.Remote.Repo.Disabled {
+		return nil, 0, errs.E(errs.NotFound, errs.CodeRepositoryDisabled, "The repository is disabled.")
+	}
 	body, ok := e.stored[rq.Path]
 	stale := e.stale[rq.Path]
 	if rq.Mode != proxy.CacheView {
 		e.filled++
 	}
 	if !ok && rq.Mode == proxy.Normal {
+		e.fetched = append(e.fetched, rq.Path)
 		if e.refused[rq.Path] {
 			return nil, 0, errs.E(errs.UpstreamFailed, errs.CodeUpstreamAuthFailed, "The upstream refused.", errs.WithCause(errs.ErrUpstreamForbidden))
 		}
@@ -128,7 +139,7 @@ func (e *folderEngine) EnsureCurrent(_ context.Context, rq proxy.Request, _ time
 	if !e.plain {
 		d.ETag, d.LastModified = etagOf(rq.Path), storedAt
 	}
-	if e.gone {
+	if e.gone || e.deleted[rq.Path] {
 		d.GoneAt = time.Unix(1, 0)
 	}
 	return d, proxy.Current, nil
@@ -136,8 +147,16 @@ func (e *folderEngine) EnsureCurrent(_ context.Context, rq proxy.Request, _ time
 
 func etagOf(path string) string { return `"` + path + `"` }
 
-func (e *folderEngine) Peruse(_ context.Context, rq proxy.Request, g proxy.Get, _ proxy.DocumentResolver) (*proxy.GetResult, error) {
+func (e *folderEngine) Peruse(ctx context.Context, rq proxy.Request, g proxy.Get, _ proxy.DocumentResolver) (*proxy.GetResult, error) {
 	e.sent++
+	e.requested = append(e.requested, rq.Path)
+	// As the engine does: a path the format does not ask its upstream for ends here, in the format's own answer.
+	if _, err := rq.Adapter.UpstreamRequest(ctx, proxy.UpstreamBase{URL: &url.URL{Scheme: "https", Host: "folders.example.org", Path: "/"}}, rq.Path, rq.Variant); err != nil {
+		return nil, err
+	}
+	if res := e.fails[rq.Path]; res != nil {
+		return res, nil
+	}
 	if _, ok := e.stored[rq.Path]; ok {
 		e.asked, e.paths = append(e.asked, g), append(e.paths, rq.Path)
 		if e.control != 0 {
@@ -167,7 +186,7 @@ func remoteOver(t *testing.T, f formats.Format, doc string, eng *folderEngine) (
 	}
 	h, err := New(Options{
 		Runner: nopRunner{}, Decider: &recordingDecider{}, Items: (*items.Store)(nil), Packages: pk, Engine: eng, Repos: byIDReader{repo: repo},
-		Deps: Deps{Formats: func(string) (formats.Format, bool) { return f, true }},
+		Deps: Deps{Formats: func(string) (formats.Format, bool) { return f, true }, Bindings: NewBindings()},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -249,9 +268,18 @@ func (apkRows) RemoteSearch(context.Context, int64, []string, []string, string, 
 	return []string{"acme"}, nil
 }
 
-func (apkRows) RemoteNameEntries(context.Context, int64, string, []string) ([]rows.RemoteEntry, error) {
+func (apkRows) RemoteNameEntries(_ context.Context, _ int64, name string, _ []string) ([]rows.RemoteEntry, error) {
+	if name != "acme" {
+		return nil, nil
+	}
 	return []rows.RemoteEntry{{Name: "acme", Version: "1-r0"}}, nil
 }
+
+func (apkRows) RemoteNames(context.Context, int64, []string, string, int) ([]string, error) {
+	return []string{"acme"}, nil
+}
+
+func (apkRows) RemoteDirs(context.Context, int64) ([]string, error) { return nil, nil }
 
 // apkData is the host a format binds its rows from.
 type apkData struct{ formats.Host }

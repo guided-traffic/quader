@@ -148,8 +148,8 @@ func catalogueNames(ctx context.Context, u discover.Upstream) ([]string, error) 
 			return nil, err
 		}
 		if !found {
-			err = eachClassicRecord(ctx, u, &read, sub, err, func(fn condapkg.FileName, _ []byte) { set[fn.Name] = true })
-			if err != nil && !read.Hold(err) {
+			found, err = eachClassicRecord(ctx, u, &read, sub, err, func(fn condapkg.FileName, _ []byte) { set[fn.Name] = true })
+			if err := read.Done(u, sub, found, err); err != nil {
 				return nil, err
 			}
 			continue
@@ -184,12 +184,12 @@ func catalogueFiles(ctx context.Context, u discover.Upstream, name string, shard
 			return nil, nil, err
 		}
 		if !found {
-			err = eachClassicRecord(ctx, u, &read, sub, err, func(fn condapkg.FileName, _ []byte) {
+			found, err = eachClassicRecord(ctx, u, &read, sub, err, func(fn condapkg.FileName, _ []byte) {
 				if fn.Name == name {
 					out = append(out, catalogueFile{path: sub + "/" + fn.String(), version: fn.Version})
 				}
 			})
-			if err != nil && !read.Hold(err) {
+			if err := read.Done(u, sub, found, err); err != nil {
 				return nil, nil, err
 			}
 			continue
@@ -264,11 +264,13 @@ func storedShard(ctx context.Context, u discover.Upstream, _ *remoteIndex, subdi
 }
 
 // eachClassicRecord calls fn for each record of a subdir's classic index the upstream has, the .zst where it has one, read through u by
-// a streaming scan. refused is the upstream's refusal of the subdir's shard index, nil for none: the first refusal of a form is the answer
-// when the subdir has no other (Q-CONDA-69390).
-func eachClassicRecord(ctx context.Context, u discover.Upstream, read *discover.Folders, subdir string, refused error, fn func(condapkg.FileName, []byte)) error {
+// a streaming scan; found is false where it has none. refused is the upstream's refusal of the subdir's shard index, nil for none: the
+// first refusal of a form is the answer when the subdir has no other (Q-CONDA-69390).
+func eachClassicRecord(
+	ctx context.Context, u discover.Upstream, read *discover.Folders, subdir string, refused error, fn func(condapkg.FileName, []byte),
+) (found bool, err error) {
 	var b []byte
-	found, zst := false, false
+	zst := false
 	for _, name := range []string{FileRepodataZst, FileRepodata} {
 		doc, has, err := read.Document(ctx, u, subdir+"/"+name)
 		switch {
@@ -276,7 +278,7 @@ func eachClassicRecord(ctx context.Context, u discover.Upstream, read *discover.
 			refused = cmp.Or(refused, err)
 			continue
 		case err != nil:
-			return err
+			return false, err
 		}
 		if has {
 			b, found, zst = doc, true, name == FileRepodataZst
@@ -284,20 +286,20 @@ func eachClassicRecord(ctx context.Context, u discover.Upstream, read *discover.
 		}
 	}
 	if !found {
-		return refused
+		return false, refused
 	}
 	rd, _, err := classicReader(bytes.NewReader(b), zst)
 	if err != nil {
-		return invalidUpstream("classic index", err)
+		return true, invalidUpstream("classic index", err)
 	}
 	r := repodata.NewReader(untrusted.WithContext(ctx, rd), untrusted.DefaultLimits())
 	for {
 		e, err := r.Next()
 		if errors.Is(err, io.EOF) {
-			return nil
+			return true, nil
 		}
 		if err != nil {
-			return invalidUpstream("classic index", err)
+			return true, invalidUpstream("classic index", err)
 		}
 		if f, err := condapkg.ParseFileName(e.File); err == nil && f.Type == e.Type {
 			fn(f, e.Record)

@@ -150,6 +150,15 @@ per replica, for at most `notFoundTtlSeconds`, at most 4,096 notes a format. The
 replica; a remote whose note is pushed out asks its upstream for that form once more. A note can only make Quader read the folder's
 other index.
 
+The upstream catalogue notes a folder the upstream refuses or does not have
+([Q-CUR-18550](../spec/remote-curation.md#q-cur-18550--the-catalogue-remembers-a-folder-the-upstream-refuses-or-does-not-have),
+[folder_notes.go](../../internal/formathost/folder_notes.go)): per replica, for at most `notFoundTtlSeconds`, at most 4,096 notes, for
+the remote and its `config_version`. The 4,096 are shared by the remotes of the replica; a remote whose note is pushed out asks its
+upstream for that folder once more. What one person's search learned spares the next person's the request. A note holds what the
+upstream answered and nothing of who asked. It can only leave a folder out of a search or a lookup, and of what reads the lookup: the
+check of an ask or an allow and the preview of a download answer `404`, or the refusal, for a version that only a noted folder lists.
+Nothing takes a noted folder as leave: the shadowing check, a mirror pass and a download's run never read one.
+
 **The head of an answer.** 256 KiB of it are read, a constant for every outbound request
 ([Q-ARCH-1594](../spec/architecture.md#q-arch-1594--the-head-of-an-answer-is-read-up-to-256-kib)). What is kept of it is cut in one place
 before anything reads it, `keepHead` of [head.go](../../internal/proxy/head.go): an `ETag` of 1 KiB, a `Content-Type` of 255 bytes, both

@@ -384,6 +384,18 @@ func TestR_CONDA_012_ARemoteServesAnUpstreamChannel(t *testing.T) {
 			AND path = $2`, e.repoID("conda-forbids"), "noarch/"+conda.FileRepodata); n != 0 {
 			t.Error("the search renewed the stored index")
 		}
+		refused := func() int {
+			return e.stub.Counts().Sum(func(en stubkit.Entry) bool { return en.Statuses["403"] > 0 && !strings.Contains(en.Path, "/noarch/") })
+		}
+		if n := refused(); n == 0 {
+			t.Fatalf("the search asked for no refused platform: %+v", e.stub.Counts().Entries)
+		}
+		// Another word, so that the catalogue's page does not answer: the platforms are noted.
+		e.stub.Reset()
+		a = e.st.Do(e.r, http.MethodGet, "/api/v1/projects/"+project+"/repositories/conda-forbids/upstream/search?q="+hello10.Name[:3], e.admin, nil)
+		if n := refused(); a.Status != http.StatusOK || !strings.Contains(string(a.Body), `"`+hello10.Name+`"`) || n != 0 {
+			t.Errorf("a second search: %d %s, %d requests for refused platforms: %+v", a.Status, snippet(a.Body), n, e.stub.Counts().Entries)
+		}
 	})
 
 	t.Run("a stale shard index is revalidated with its ETag", func(t *testing.T) {

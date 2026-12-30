@@ -24,6 +24,8 @@ type Bindings struct {
 	// readings is the replica's reading cache (KeepReadings); it lies here because every host of the process, the package view and the
 	// shadowing check are built over the bindings, and all of them read the same stored documents.
 	readings formats.ReadingCache
+	// folders are the replica's notes of the upstream catalogue (KeepFolderNotes), here for the same reason.
+	folders *FolderNotes
 }
 
 // NewBindings returns an empty set.
@@ -77,6 +79,23 @@ func (b *Bindings) Readings() formats.ReadingCache {
 		return formats.NoReadings()
 	}
 	return b.readings
+}
+
+// KeepFolderNotes gives the hosts over b the replica's notes of the upstream catalogue ([NewFolderNotes]).
+func (b *Bindings) KeepFolderNotes(n *FolderNotes) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.folders = n
+}
+
+// FolderNotes are the replica's notes of the upstream catalogue, nil, which keeps none, where none were given.
+func (b *Bindings) FolderNotes() *FolderNotes {
+	if b == nil {
+		return nil
+	}
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	return b.folders
 }
 
 // Check verifies the bindings against the descriptors of the given formats: every

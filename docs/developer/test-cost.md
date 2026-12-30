@@ -9682,3 +9682,16 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/conda` | a case more in `TestR_CONDA_016_ARefusedSubdirIsReadBesideShardedOnes`: a subdir that has a classic index alone beside one with shards | under 0.01 s | two indexes of under a kilobyte | none measurable |
 
 No integration case, no client and no end-to-end case. With 25 formats the same.
+
+## 523. What remembering refused and missing folders adds (SRF-REFUSEDFOLDERNOTE-1, 2026-12-30)
+
+The unit rows are measured on the development machine (`darwin/arm64`) with other work running beside it [V]; the integration row is an
+estimate from the search that stands before it [J].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formathost` | `folder_notes_test.go`, eight tests over a Conda and an Alpine remote: a folder asked for once, a call the budget ends, Alpine's stored index, 24 cases of what a note holds and what ends it on a fake clock, a withheld call, a "not found" of Quader's own, a download's plan and a mirror pass, the shadowing check | 2.1 s together, 1.4 s of it the table | indexes of under 200 bytes | about 2 s of the unit tier |
+| Unit, `internal/remotecuration/catalogue` | an assertion more in `TestR_CUR_008_ACallTheGuardWithholdsIsLentNoKeptDocument` | under 0.01 s | none | none measurable |
+| Integration, `condaremote` | a second search with another word in the subtest of the refused platforms | about 0.05 s, estimated | none beyond the channel the test holds | none measurable |
+
+No client and no end-to-end case. With 25 formats the same: the notes are tested once, in the upstream the catalogue lends.

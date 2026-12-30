@@ -129,7 +129,7 @@ func (l catalogueLender) Lend(ctx context.Context, t catalogue.Target, o catalog
 	if err != nil {
 		return nil, err
 	}
-	return mh.CatalogueUpstream(ctx, t.RepoID, formathost.CatalogueLend{MaxBytes: o.MaxBytes, Spend: o.Spend, Keep: o.Keep})
+	return mh.CatalogueUpstream(ctx, t.RepoID, formathost.CatalogueLend{MaxBytes: o.MaxBytes, Spend: o.Spend, Keep: o.Keep, Withheld: o.Withheld})
 }
 
 // upstreamCatalogueAPI are the services of the catalogue's operations (R-CUR-009); a process whose engine cannot be built answers them

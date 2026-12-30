@@ -10,6 +10,8 @@ import (
 // folder the upstream refuses is skipped as one it does not have, if another folder was read in the same reading:
 //
 //	Document(form of a folder's index) ─▶ there, and current ─▶ a folder was read
+//	Stored(a folder's forms) ─▶ the first stored one within its period, else those past it ─▶ no request
+//	Done(folder, found, refusal) ─▶ no form found ─▶ its refusal is held, and a Noting upstream remembers the folder
 //	Hold(refusal of a folder's every form) ─▶ held
 //	Settle() ─▶ a folder was read                       ─▶ nil: the refused ones are skipped
 //	         ─▶ only stored copies past their period    ─▶ Confirm: the upstream still serves one ─▶ nil
@@ -27,6 +29,18 @@ type Dated interface {
 // or a 304, false for a 404, a 410, a refusal ([errs.IsUpstreamForbidden]) and where no path has such a copy; anything else is the error.
 type Confirming interface {
 	Confirm(ctx context.Context, paths []string) (there bool, err error)
+}
+
+// HoldingDated is implemented by the [Upstream] that answers a stored copy without a request ([Holding]) and says whether it is within its
+// period. A format asks with [Folders.Stored].
+type HoldingDated interface {
+	HeldDated(ctx context.Context, path, variant string) (doc []byte, found, current bool, err error)
+}
+
+// Noting is implemented by the [Upstream] that remembers beyond the reading which folders the upstream refuses, or lacks (refusal nil), in
+// every form, and answers their documents by it (the catalogue's, remote-curation.md Q-CUR-18550). [Folders.Done] tells it.
+type Noting interface {
+	NoteFolder(folder string, refusal error)
 }
 
 // Folders is what one reading of several folders of a remote learned; the zero value starts one. It is for one goroutine.
@@ -49,6 +63,48 @@ func (f *Folders) Document(ctx context.Context, u Upstream, path string) ([]byte
 		f.past = append(f.past, path)
 	}
 	return doc, found, err
+}
+
+// Stored reads a folder from what the repository holds of the forms of its index at paths, without a request: the first copy within its
+// period; else every copy past it, among which Settle's request goes to the smallest. found is false where nothing is held, and of an
+// Upstream that is not [HoldingDated].
+func (f *Folders) Stored(ctx context.Context, u Upstream, paths []string) (found bool, err error) {
+	h, ok := u.(HoldingDated)
+	if !ok {
+		return false, nil
+	}
+	var past []string
+	for _, p := range paths {
+		_, held, current, err := h.HeldDated(ctx, p, "")
+		switch {
+		case err != nil:
+			return false, err
+		case held && current:
+			f.Read(true)
+			return true, nil
+		case held:
+			past = append(past, p)
+		}
+	}
+	f.past = append(f.past, past...)
+	return len(past) > 0, nil
+}
+
+// Done ends one folder: found says that a form of its index was found, err is the refusal of the forms the upstream refused, nil where it
+// refused none. A folder without a form is refused, which is held, or missing, and a [Noting] u is told at once, whatever ends the reading
+// afterwards. Every other error is returned and ends the reading.
+func (f *Folders) Done(u Upstream, folder string, found bool, err error) error {
+	if err != nil && !errs.IsUpstreamForbidden(err) {
+		return err
+	}
+	if found {
+		return nil
+	}
+	f.Hold(err)
+	if n, ok := u.(Noting); ok {
+		n.NoteFolder(folder, err)
+	}
+	return nil
 }
 
 // Read notes a folder of which one form is current.

@@ -126,21 +126,22 @@ func TestR_CUR_008_AKeptDocumentIsReadOnceAndRevalidated(t *testing.T) {
 	})
 }
 
-// keepLender lends upstreams that record whether the call was lent the keeper.
+// keepLender lends upstreams that record whether the call was lent the keeper, and whether it was lent as withheld.
 type keepLender struct {
-	mu    sync.Mutex
-	keeps []bool
+	mu              sync.Mutex
+	keeps, withheld []bool
 }
 
 func (l *keepLender) Lend(_ context.Context, _ Target, o Lend) (discover.Upstream, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	l.keeps = append(l.keeps, o.Keep != nil)
+	l.keeps, l.withheld = append(l.keeps, o.Keep != nil), append(l.withheld, o.Withheld)
 	return &fakeUpstream{spend: o.Spend}, nil
 }
 
 // TestR_CUR_008_ACallTheGuardWithholdsIsLentNoKeptDocument: a lookup the search guard withholds answers from what the repository holds,
-// so it is lent no keeper, whose forms are the upstream's answers (Q-CUR-296); a lookup the guard passes is lent the engine's. A fake format
+// so it is lent no keeper, whose forms are the upstream's answers (Q-CUR-296), and marked as withheld, so that no note of a folder answers it
+// (Q-CUR-18550); a lookup the guard passes is lent the engine's. A fake format
 // and a fake upstream in process; milliseconds, no data.
 func TestR_CUR_008_ACallTheGuardWithholdsIsLentNoKeptDocument(t *testing.T) {
 	ctx := context.Background()
@@ -162,6 +163,9 @@ func TestR_CUR_008_ACallTheGuardWithholdsIsLentNoKeptDocument(t *testing.T) {
 	}
 	if len(l.keeps) != 2 || l.keeps[0] || !l.keeps[1] {
 		t.Errorf("the calls were lent a keeper %v, want the withheld lookup none and the passed one the engine's", l.keeps)
+	}
+	if !slices.Equal(l.withheld, []bool{true, false}) {
+		t.Errorf("the calls were lent as withheld %v, want the withheld lookup alone", l.withheld)
 	}
 }
 

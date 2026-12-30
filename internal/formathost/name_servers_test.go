@@ -249,6 +249,11 @@ func dirServers(t *testing.T, u *dirUpstream, offline func() bool) nameServers {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return dirServersOn(u, offline, reg)
+}
+
+// dirServersOn are dirServers with their note in reg.
+func dirServersOn(u *dirUpstream, offline func() bool, reg *cache.Registry) nameServers {
 	n := NewNameServers(nil, u, offline, reg, slog.New(slog.DiscardHandler)).(nameServers)
 	n.of, n.indexes = func(formats.ID) formats.NameServer { return u.s }, func(formats.ID) formats.NameIndexer { return u.s }
 	n.wait = 5 * time.Second

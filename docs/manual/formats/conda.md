@@ -18,7 +18,7 @@ published once and never changes.
 `default_channels: []` drops Anaconda's. An administrator may switch on the preset repository of conda-forge or bioconda in the project
 upstream. While one is on, the setup sends that name there (`custom_channels`; for mamba `mirrored_channels` of conda-forge, for pixi
 `[mirrors]`), so `-c conda-forge` and an environment file's `channels:` reach Quader without edits. While a preset is off, as on a new
-installation, the setup names it nowhere and the client reads that channel from conda.anaconda.org, as without Quader.
+installation, the setup names it nowhere and the client reads that channel from conda.anaconda.org.
 
 ![Set up client of a virtual Conda repository: the token in ~/.netrc, the repository as the one channel, no preset of the project upstream switched on](../shots/setup-conda.light.webp)
 
@@ -46,8 +46,8 @@ before it, until it is restored from the trash.
 
 The first upload of a name is compared with the package lists of the remote members that stand beside the repository in a virtual one.
 Whichever subdir the file goes to, these lists are read: `noarch`, the platforms Quader knows (`linux-64`, `linux-aarch64`,
-`linux-ppc64le`, `osx-64`, `osx-arm64`, `win-64`) and the upload's own subdir. A list such a remote has not stored yet is fetched from its
-upstream first, so the first upload can take seconds. A stored list counts at whatever age.
+`linux-ppc64le`, `osx-64`, `osx-arm64`, `win-64`) and the upload's own subdir. A list not stored yet is fetched first, so the first
+upload can take seconds. A stored list counts at whatever age.
 
 ### Copy or move a version to another channel
 
@@ -65,12 +65,12 @@ upstream first, so the first upload can take seconds. A stored list counts at wh
 ## Create a repository
 
 **New Conda repository** asks the class and the key. A key cannot be one of conda's subdirs (`noarch`, `linux-64` …): conda would read the
-address as that subdir of the channel before it, and the form says so as the key is typed.
+address as that subdir of the channel before it, and the form says so as you type.
 
 A remote offers **conda-forge** in the field and **bioconda**, **Anaconda main**, **Anaconda R** and **Anaconda MSYS2** with one click. An
 organization of more than 200 people needs a paid plan for Anaconda's channels: with one of them pressed, a red **!** beside **Well-known
 registries** says so when pointed at and opens their terms, and the repository is created only once they are accepted. Quader records that
-in its audit log only; accepting the terms towards Anaconda is yours to do. **Test connection**
+in its audit log only; accept the terms with Anaconda yourself. **Test connection**
 says when the address is a channel's web page rather than the channel. A virtual asks its **Members** and its **Deployment target**.
 
 A channel built on another one, such as bioconda or robostack on conda-forge, needs that one beside it; Quader does not pass on what
@@ -79,8 +79,9 @@ the channel says of it. Best create a virtual repository with conda-forge as its
 A remote of a channel on prefix.dev needs `shards.prefix.dev` under **Further hosts**, where its package lists lie. Without it
 **Test connection** fails at **Index** and names it.
 
-Some hosts answer `403` for a file they do not have. Quader then reads the channel's other package list; once it read one
-platform, a search skips those without.
+Some hosts answer `403` for missing files. Quader then reads the channel's other package list; once it read one platform, a search
+skips those without. It asks for a skipped platform again after `cache.notFoundTtlSeconds`, or once you save a change of the remote's
+settings.
 
 **Indexes** in the settings offers **Rebuild all indexes** to whoever may manage the repository, with the state of the last build. A
 virtual repository builds its channel's index again from its members; a local one writes every package's shard again from its records.

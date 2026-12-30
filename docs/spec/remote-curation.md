@@ -791,7 +791,8 @@ Priority: **P1** · Covers: ART-044
   else fetches it without storing, and refuses `Artifact`. A Conda or an Alpine remote refused a whole folder asks once whether the
   upstream still serves a stale copy of another, which stores nothing either
   ([Q-CONDA-69390](formats/conda.md#q-conda-69390--a-refused-form-of-a-subdirs-index-is-passed-over-and-is-missing-only-with-a-proof)). Browsing therefore never populates, and the session cookie's rule of R-AUTHZ-008
-  needs no exception for it (Q-CUR-13). A lookup on a remote whose indexes Quader reads names the next level to read and reads nothing
+  needs no exception for it (Q-CUR-13). The replica remembers in its memory which folders the upstream refuses or does not have, for the
+  remote's `notFoundTtlSeconds` ([Q-CUR-18550](#q-cur-18550--the-catalogue-remembers-a-folder-the-upstream-refuses-or-does-not-have)). A lookup on a remote whose indexes Quader reads names the next level to read and reads nothing
   itself; the read is the screen's `POST …/downloads` of the level `index`, a row of the download queue charged to the person
   ([Q-CUR-297](#q-cur-297--a-first-lookup-on-a-remote-whose-indexes-quader-reads-reads-the-index-it-needs)).
 - **The upstream engine.** Every request goes through the repository's upstream client: its credentials, TLS, the egress address policy
@@ -908,6 +909,10 @@ Acceptance criteria:
 - Integration (area `helmremote`, the subtest "R-CUR-008 the lookups and the search …" of `TestR_HELM_013_ARemoteServesAnUpstreamIndex`,
   about 2.2 s, two charts of about 300 bytes): two lookups and a search of a remote that stores no index read it once and store nothing;
   a lookup after the period of 2 s is answered `304`.
+- Unit (`internal/formathost`, `folder_notes_test.go`, 2 s, indexes of under 200 bytes, a Conda and an Alpine remote): a second search or
+  lookup asks for no folder the first found refused or missing; calls a budget ends go on where the one before stopped; what ends a note;
+  a directory Quader itself did not ask for is not noted; a withheld call, a download's plan, a mirror pass and the shadowing check read
+  none.
 
 ### R-CUR-009 · The catalogue's API and what a row carries
 Priority: **P1** · Covers: ART-044
@@ -7446,6 +7451,49 @@ Code: `passOver` of [catalogue.go](../../internal/remotecuration/catalogue/catal
 [upstream_catalogue_api.go](../../internal/api/v1/upstream_catalogue_api.go). Tests:
 `TestR_CUR_007_ALookupPassesOverALevelWhoseReadFailedLately`, `TestR_CUR_007_AMissNamesTheLevelsItPassedOver`,
 `TestR_CUR_011_AReadOfTheIndexThatFailedAnswersTheNextStartForAnHour` (unit), the subtest R-CUR-007 of the area `rpmremote` (integration).
+
+### Q-CUR-18550 · The catalogue remembers a folder the upstream refuses or does not have
+
+Status: **Decided by the development agent** on 2026-12-30 (package SRF-REFUSEDFOLDERNOTE-1), selected from the options below; it stands
+until the owner objects.
+
+Context: a search or a lookup of a Conda or an Alpine remote reads an index of each of its folders (a channel's subdirs, the directories the
+remote names). Which folders there are is known from the upstream's answers alone, one for each form of the index.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The catalogue notes a folder once it is settled as refused or missing in every form, for `notFoundTtlSeconds` (chosen) | One note with one period; the upstream is asked less; a refusal stays the upstream's refusal; what a stopped call learned is kept; no order of folders is assumed | What the upstream mends or adds shows after the note's end |
+| (b) Beside it a note of the whole remote for a minute, and rules by which the two remove each other | Mended access shows within a minute | Two notes to explain; a reading over several calls loses what it learned |
+| (c) End the reading early once `noarch` and one more subdir are refused | No memory | A guess about which subdirs a channel has; nothing for the channel that reads well |
+| (d) Nothing | No work | The budget is spent on folders that are not there |
+
+**Choice:** (a). A folder of a Conda or an Alpine remote whose every index the upstream answered `404` or `410`, or refused
+([Q-CONDA-69390](formats/conda.md#q-conda-69390--a-refused-form-of-a-subdirs-index-is-passed-over-and-is-missing-only-with-a-proof),
+[Q-APK-61900](formats/alpine.md#q-apk-61900--a-refused-index-of-a-directory-is-passed-over-and-is-missing-only-with-a-proof)), is noted as
+soon as that is known, for the remote's `notFoundTtlSeconds`. A folder with a refused form and no form found counts as refused.
+
+```mermaid
+flowchart LR
+  D["a document of a folder"] --> S{stored?}
+  S -- yes --> C["the copy"]
+  S -- no --> N{noted?}
+  N -- missing --> M["not there"]
+  N -- refused --> R["the refusal, which needs<br/>the proof of this reading"]
+  N -- no --> U["the upstream, paid"] --> E{"every form answered,<br/>none found?"}
+  E -- yes --> W["note the folder"]
+```
+
+- A noted refusal needs the proof of every reading as a fresh one does, and an answer out of a note renews none. A call that ends early
+  keeps what it noted, so the next one asks for the rest.
+- The note is the replica's own observation (`catalogue_folder_notes`, 4,096 entries), keyed by the remote, its `config_version` and the
+  folder. `notFoundTtlSeconds: 0` keeps none, and a call the search guard withholds neither reads nor writes one. The shadowing check does
+  not read it (R-REPO-048), nor does a mirror pass or a download's run.
+- A platform or a directory the upstream adds, or gives access to, is seen after the note's end; a saved change of the remote's settings and
+  a flush of the caches end the notes at once, a cache invalidation (R-REPO-045) does not.
+
+**Applied in the spec:** R-CUR-008, R-CONDA-016, R-APK-017; [decisions.md](../decisions.md) ADR-951. Code:
+[folder_notes.go](../../internal/formathost/folder_notes.go), `Folders.Done` of
+[folders.go](../../internal/mirror/discover/folders.go).
 
 ## What this does not cover
 

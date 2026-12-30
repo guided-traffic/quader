@@ -17853,6 +17853,8 @@ refuses one form, both formats read another, answer for the refused one by one r
 `Found` and `Current`. A format holds one `RefusedForms`; it reaches the engine through the request's `Host` alone. For a reading of several
 folders `internal/mirror/discover` gains the type `Folders` and two optional interfaces of the upstreams the engine lends: `Dated` says
 whether a document is current, `Confirming` of the catalogue's asks the upstream once whether it still serves a stored copy past its period.
+`HoldingDated` answers a stored copy with whether it is within its period, and `Noting` of the catalogue's upstream remembers the folders
+that are refused or missing ([Q-CUR-18550](spec/remote-curation.md#q-cur-18550--the-catalogue-remembers-a-folder-the-upstream-refuses-or-does-not-have)).
 
 **Consequences.** No interface of the contract changes and no other format is touched. The notes are bounded plain memory of the replica
 (R-ARCH-032), since the `Host` lends a format no cache for facts that are no reading of a stored document.
@@ -20791,10 +20793,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-201 questions on [spec/remote-curation.md](spec/remote-curation.md).
+202 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 201 questions</summary>
+<summary>Q-CUR: 202 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20999,6 +21001,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-1350](spec/remote-curation.md#q-cur-1350--a-query-names-no-package-the-remote-keeps-from-its-upstream-and-a-search-text-is-read-word-by-word) | A query names no package the remote keeps from its upstream, and a search text is read word by word | Decided by the development agent on 2026-12-25 | (a), the host withholds a query about a package and the format asks for each word of a text. | — |
 | [Q-CUR-2660](spec/remote-curation.md#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself) | An exact name is kept from a member only where it is protected itself | Decided by the development agent on 2026-12-25 | (a). | — |
 | [Q-CUR-9860](spec/remote-curation.md#q-cur-9860--a-lookup-passes-over-a-level-whose-read-failed-lately-and-names-it) | A lookup passes over a level whose read failed lately and names it | Decided by the development agent on 2026-12-27 | (a). | [ADR-931](#adr-931--a-miss-names-every-level-whose-index-is-not-read-and-the-format-contract-rises-to-38) |
+| [Q-CUR-18550](spec/remote-curation.md#q-cur-18550--the-catalogue-remembers-a-folder-the-upstream-refuses-or-does-not-have) | The catalogue remembers a folder the upstream refuses or does not have | Decided by the development agent on 2026-12-30 (package SRF-REFUSEDFOLDERNOTE-1), selected from the options below | (a) The catalogue notes a folder once it is settled as refused or missing in every form, for `notFoundTtlSeconds` | [ADR-951](#adr-951--the-forms-of-an-index-an-upstream-refuses-are-noted-in-one-type-of-the-contract) |
 
 </details>
 

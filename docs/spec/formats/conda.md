@@ -3256,7 +3256,8 @@ period (`metadataTtlSeconds`), then as the refusal; a package file not yet store
   whose every form is refused, as one the upstream does not have, if another subdir was read in the same reading: one form of its index
   was answered by the upstream now, or is stored within its period. A copy past its period, one an invalidation covers (R-REPO-045) or one
   the upstream deleted is alone no such proof. The reading ends first (`discover.Folders`); where no subdir was read, the first refusal is the answer of the catalogue and
-  leaves the member out of the view. Nothing is noted of it, and the answer does not name the skipped subdir.
+  leaves the member out of the view. The catalogue remembers it ([Q-CUR-18550](../remote-curation.md#q-cur-18550--the-catalogue-remembers-a-folder-the-upstream-refuses-or-does-not-have)); a
+  virtual repository's view does not. The answer does not name the skipped subdir.
 - **A skipped subdir shortens a lookup's or a download's answer and never empties it.** Where the read subdirs have nothing of the name a lookup asks for, or of
   the version a download asks for, the refusal is the answer and not "not found". A search answers what it read.
 - **A search or a lookup asks once** where subdirs were refused and the others are stored copies past their period or invalidated, since it
@@ -3264,9 +3265,9 @@ period (`metadataTtlSeconds`), then as the refusal; a package file not yet store
   catalogue's budget (`discover.Confirming`). `200` or `304` is the proof; `403`, `404` or `410` is none, and the refusal stays the answer; any other error ends the reading. It stores nothing, and the
   stored copy is what is shown.
 - **What a refusal costs.** A search or a lookup asks every subdir in every form: at most 21 requests of the catalogue's budget,
-  three forms of seven subdirs. A stored form costs none, and the one request for a stale copy takes its place. A subdir refused in
-  every form is asked again by every call the catalogue's cache does not answer, three requests each, since nothing is noted of it;
-  a lookup of a name the read subdirs do not have is the refusal each time and is not kept.
+  three forms of seven subdirs. A stored form costs none, and the one request for a stale copy takes its place. A subdir the
+  upstream refuses or lacks in every form is asked for again only after its note's end (Q-CUR-18550). A lookup of a name the read subdirs do
+  not have is the refusal each time and is not kept.
 - A form passed over is noted in the replica's memory for `notFoundTtlSeconds`, for the remote's `config_version` (`formats.RefusedForms`,
   at most 4,096 notes): the engine keeps no memory of a `403`, and each package file would cost a request for the refused form. The proof
   is asked for each time, which costs no request while the other form is within its period. A noted form without a proof is asked for again.

@@ -138,12 +138,17 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 		return formatPortsArea{}, err
 	}
 	if in.caches != nil {
-		// The replica's one reading cache: every host of the process is built over these bindings.
+		// The replica's one reading cache and its notes of the upstream catalogue: every host of the process is built over these bindings.
 		readings, err := formathost.NewReadingCache(in.caches, int64(a.cfg.Cache.ReadingBytes))
 		if err != nil {
 			return formatPortsArea{}, err
 		}
 		b.KeepReadings(readings)
+		folders, err := formathost.NewFolderNotes(in.caches)
+		if err != nil {
+			return formatPortsArea{}, err
+		}
+		b.KeepFolderNotes(folders)
 	}
 	a.registerNuGetSymbolLag(ports)
 	a.bindNuGetNuspec(in, ports)

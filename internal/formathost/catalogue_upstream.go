@@ -24,10 +24,11 @@ import (
 // The upstream the catalogue is lent for one call (remote-curation.md R-CUR-008, Q-CUR-13): a discover.Upstream over the remote's client
 // that answers a document from the repository's stored copy (fresh or stale, never renewed) or reads it from the upstream without
 // storing it (proxy.Engine.Peruse), asks the upstream once whether it still serves a stale copy where a reading of several folders was
-// refused one (Confirm, formats/conda.md Q-CONDA-69390), answers the stored copy alone where a format asks for no more (Held), refuses an
-// artifact, and reaches only the upstream, its extraHosts, the mirror's hosts of the format and the preset's catalogue hosts, the last
-// two without a credential. Every request to the network first spends a unit of the catalogue's budget (Spend), so a stored document
-// costs nothing; a document read twice within the call is read once. A document a
+// refused one (Confirm, formats/conda.md Q-CONDA-69390), remembers the folders the upstream refuses or lacks beyond the call
+// (folder_notes.go), answers the stored copy alone where a format asks for no more (Held, HeldDated), refuses an artifact, and reaches
+// only the upstream, its extraHosts, the mirror's hosts of the format and the preset's catalogue hosts, the last two without a
+// credential. Every request to the network first spends a unit of the catalogue's budget (Spend), so a stored document costs nothing; a
+// document read twice within the call is read once. A document a
 // format keeps parsed (discover.Keeping, Q-CUR-296) is read through the engine's keeper, conditionally with the validators of the form
 // kept of it; a list a format gathers page by page (discover.Gathering, Q-CUR-299) is kept there too.
 
@@ -43,6 +44,8 @@ type CatalogueLend struct {
 	Spend func(ctx context.Context) error
 	// Keep keeps the documents a format keeps parsed (Q-CUR-296); nil reads such a document at every call.
 	Keep discover.Keeper
+	// Withheld marks a call the search guard withholds: it neither reads nor writes a note of a folder (folder_notes.go).
+	Withheld bool
 }
 
 // perusor is the remote engine's unstored read of a document; *proxy.Engine implements it.
@@ -75,7 +78,7 @@ func (m *MirrorHost) CatalogueUpstream(ctx context.Context, repoID int64, o Cata
 	if max <= 0 {
 		max = proxy.DiscoveryDocumentMaxBytes
 	}
-	return &catalogueUpstream{pu: pu, max: max, spend: o.Spend, keep: o.Keep, memo: map[string]memoDocument{}}, nil
+	return &catalogueUpstream{pu: pu, max: max, spend: o.Spend, keep: o.Keep, withheld: o.Withheld, memo: map[string]memoDocument{}, answered: map[string]bool{}}, nil
 }
 
 // catalogueHosts are the hosts besides the upstream's and its extraHosts that a catalogue call reaches, none of which receives the
@@ -119,8 +122,12 @@ type catalogueUpstream struct {
 	max   int64
 	spend func(context.Context) error
 	keep  discover.Keeper
-	mu    sync.Mutex
-	memo  map[string]memoDocument
+	// withheld is CatalogueLend.Withheld.
+	withheld bool
+	mu       sync.Mutex
+	memo     map[string]memoDocument
+	// answered are the folders of which a note answered a document in this call.
+	answered map[string]bool
 }
 
 type memoDocument struct {
@@ -140,6 +147,7 @@ var (
 	_ discover.Gathering      = (*catalogueUpstream)(nil)
 	_ discover.Dated          = (*catalogueUpstream)(nil)
 	_ discover.Confirming     = (*catalogueUpstream)(nil)
+	_ discover.HoldingDated   = (*catalogueUpstream)(nil)
 )
 
 // Base implements [discover.Upstream].
@@ -197,7 +205,7 @@ func (c *catalogueUpstream) Document(ctx context.Context, path, variant string) 
 }
 
 // DatedDocument implements [discover.Dated]: a stored copy past its period, or covered by an invalidation, is served without asking the
-// upstream, so it is not current.
+// upstream, so it is not current. What is not stored of a folder the catalogue noted is answered by the note, without a request.
 func (c *catalogueUpstream) DatedDocument(ctx context.Context, path, variant string) (doc []byte, found, current bool, err error) {
 	key := path + "\x00" + variant
 	c.mu.Lock()
@@ -212,6 +220,9 @@ func (c *catalogueUpstream) DatedDocument(ctx context.Context, path, variant str
 		return nil, false, false, err
 	}
 	if !d.found {
+		if n, ok := c.noteOf(path); ok {
+			return nil, false, false, n.answer()
+		}
 		if d.doc, d.found, err = c.read(ctx, path, variant); err != nil {
 			return nil, false, false, err
 		}
@@ -250,6 +261,18 @@ func (c *catalogueUpstream) Confirm(ctx context.Context, paths []string) (bool, 
 func (c *catalogueUpstream) Held(ctx context.Context, path, variant string) ([]byte, bool, error) {
 	d, err := c.held(ctx, path, variant)
 	return d.doc, d.found, err
+}
+
+// HeldDated implements [discover.HoldingDated]: Held with whether the copy is within its period. Confirm finds the copy.
+func (c *catalogueUpstream) HeldDated(ctx context.Context, path, variant string) (doc []byte, found, current bool, err error) {
+	d, err := c.held(ctx, path, variant)
+	if err != nil || !d.found {
+		return nil, false, false, err
+	}
+	c.mu.Lock()
+	c.memo[path+"\x00"+variant] = d
+	c.mu.Unlock()
+	return d.doc, true, d.current, nil
 }
 
 // held is Held with whether the stored copy is within its period and not invalidated, and its validators.

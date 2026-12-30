@@ -16,12 +16,12 @@ import (
 )
 
 // The upstream catalogue of a remote (remote-curation.md R-CUR-007, R-APK-017, Q-APK-43): a package is looked up by its exact name and
-// searched by the words of its name, over the rows of the indexes the remote has stored; nothing else is read from the upstream. The
-// indexes of apk.mirror.directories are read first (u.Document), so a remote with them finds their packages before a client asked.
+// searched by the words of its name, over the rows of the indexes the remote has stored; nothing else is read from the upstream. Of a
+// directory of apk.mirror.directories the stored index is taken, else the upstream is asked whether it has one.
 //
-//	Package(name)         ─▶ the indexes of apk.mirror.directories ─▶ the name's rows of every stored index, newest first
-//	VersionProbe(name, v) ─▶ the same ─▶ the version's file in every directory that lists it (a probe, R-CUR-011)
-//	Search(words)         ─▶ the same ─▶ the names that hold every word, by name ─▶ each name's newest version
+//	Package(name)         ─▶ an index of each directory of apk.mirror.directories ─▶ the name's rows of every stored index, newest first
+//	VersionProbe(name, v) ─▶ their every index ─▶ the version's file in every directory that lists it (a probe, R-CUR-011)
+//	Search(words)         ─▶ as Package ─▶ the names that hold every word, by name ─▶ each name's newest version
 //	Children(top)         ─▶ the directories the remote names and those it stored an index of, unread marked (Q-UI-2394)
 //	Children(directory)   ─▶ the names of the directory's stored index
 
@@ -51,28 +51,31 @@ func (a remoteAdapter) passPort(u discover.Upstream) (Store, int64, error) {
 	return b.st, ider.RepositoryID(), nil
 }
 
-// readDirectories reads the indexes of apk.mirror.directories through u, so that their fills write the rows; an index the upstream
-// does not have or refuses is skipped, and so is a directory whose every index it refuses, where another directory was read
-// (discover.Folders); else the refusal is the answer. It returns the directories, none when the settings name none, and the refusal of a
-// skipped one: the answer of a mirror pass, and of a question about one name the others do not list.
-func readDirectories(ctx context.Context, u discover.Upstream) (dirs []string, refusal, err error) {
+// directoryRead is how readDirectories reads a directory.
+type directoryRead bool
+
+const (
+	// firstIndex takes the index the repository stores, without a request, else the first the upstream has: a search's and a lookup's, which
+	// spend a person's budget and answer from the rows.
+	firstIndex directoryRead = false
+	// everyIndex reads all three, so that their fills write the rows of each: a mirror pass's and a download's run's.
+	everyIndex directoryRead = true
+)
+
+// readDirectories reads the indexes of apk.mirror.directories through u as how says; an index the upstream does not have or refuses is
+// skipped, and so is a directory whose every index it refuses, where another directory was read (discover.Folders); else the refusal is
+// the answer. It returns the directories, none when the settings name none, and the refusal of a skipped one: the answer of a mirror pass,
+// and of a question about one name the others do not list.
+func readDirectories(ctx context.Context, u discover.Upstream, how directoryRead) (dirs []string, refusal, err error) {
 	dirs = SettingsOf(u.Settings()).MirrorDirectories
 	var read discover.Folders
 	for _, d := range dirs {
-		var ofDir error
-		has := false
-		for _, ix := range directoryIndexes(d) {
-			_, found, err := read.Document(ctx, u, ix)
-			switch {
-			case errs.IsUpstreamForbidden(err):
-				ofDir = cmp.Or(ofDir, err)
-			case err != nil && !isNotFound(err):
-				return nil, nil, err
-			}
-			has = has || found
+		found, err := readDirectory(ctx, u, &read, d, how)
+		if isNotFound(err) {
+			continue // Quader did not ask: the upstream said nothing of the directory, so it is not settled
 		}
-		if !has {
-			read.Hold(ofDir)
+		if err := read.Done(u, d, found, err); err != nil {
+			return nil, nil, err
 		}
 	}
 	if err := read.Settle(ctx, u); err != nil {
@@ -81,9 +84,37 @@ func readDirectories(ctx context.Context, u discover.Upstream) (dirs []string, r
 	return dirs, read.Refusal(), nil
 }
 
+// readDirectory reads the indexes of one directory; the error is the first refusal of one, also where another was found. An index the
+// upstream answered 404 is no error: one of the kind not found is Quader's own (a disabled repository, a path the format does not ask
+// for), and is returned where no index was refused.
+func readDirectory(ctx context.Context, u discover.Upstream, read *discover.Folders, dir string, how directoryRead) (found bool, err error) {
+	indexes := directoryIndexes(dir)
+	if how == firstIndex {
+		if found, err = read.Stored(ctx, u, indexes); found || err != nil {
+			return found, err
+		}
+	}
+	var refusal, own error
+	for _, ix := range indexes {
+		_, has, err := read.Document(ctx, u, ix)
+		switch {
+		case errs.IsUpstreamForbidden(err):
+			refusal = cmp.Or(refusal, err)
+		case isNotFound(err):
+			own = err
+		case err != nil:
+			return found, err
+		}
+		if found = found || has; found && how == firstIndex {
+			break
+		}
+	}
+	return found, cmp.Or(refusal, own)
+}
+
 // nameRows reads the rows of a name, newest first: of the configured directories when the settings name some, of every stored index
 // otherwise; refusal is that of a directory skipped (readDirectories).
-func (a remoteAdapter) nameRows(ctx context.Context, u discover.Upstream, name string) (es []rows.RemoteEntry, refusal, err error) {
+func (a remoteAdapter) nameRows(ctx context.Context, u discover.Upstream, name string, how directoryRead) (es []rows.RemoteEntry, refusal, err error) {
 	if !apkfile.ValidName(name) {
 		return nil, nil, nil
 	}
@@ -91,7 +122,7 @@ func (a remoteAdapter) nameRows(ctx context.Context, u discover.Upstream, name s
 	if err != nil {
 		return nil, nil, err
 	}
-	dirs, refusal, err := readDirectories(ctx, u)
+	dirs, refusal, err := readDirectories(ctx, u, how)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -129,7 +160,7 @@ func (a remoteAdapter) Search(ctx context.Context, u discover.Upstream, q discov
 		return discover.SearchPage{}, err
 	}
 	if dirs == nil {
-		if dirs, _, err = readDirectories(ctx, u); err != nil {
+		if dirs, _, err = readDirectories(ctx, u, firstIndex); err != nil {
 			return discover.SearchPage{}, err
 		}
 	}
@@ -220,7 +251,7 @@ func (a remoteAdapter) Children(ctx context.Context, u discover.Upstream, rq dis
 // Package implements [discover.Catalogue]: the versions the stored indexes list of the name, newest first by apk's order (R-APK-005),
 // each once with the size of its file in the first directory that lists it.
 func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name string, rq discover.VersionsRequest) (discover.PackageInfo, error) {
-	es, refusal, err := a.nameRows(ctx, u, strings.TrimSpace(name))
+	es, refusal, err := a.nameRows(ctx, u, strings.TrimSpace(name), firstIndex)
 	if err != nil || len(es) == 0 && refusal != nil {
 		return discover.PackageInfo{}, cmp.Or(err, refusal)
 	}
@@ -243,9 +274,9 @@ func (a remoteAdapter) Package(ctx context.Context, u discover.Upstream, name st
 }
 
 // VersionProbe implements [formats.VersionProber] (remote-curation.md R-CUR-011): the version's file in every directory whose index
-// lists it, one per architecture. A version no stored index lists is not there.
+// lists it, one per architecture. A version no stored index lists is not there, so the run reads every index of a directory.
 func (a remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, name, v string) (formats.Probe, bool, error) {
-	es, refusal, err := a.nameRows(ctx, u, name)
+	es, refusal, err := a.nameRows(ctx, u, name, everyIndex)
 	if err != nil {
 		return formats.Probe{}, false, err
 	}

@@ -763,7 +763,8 @@ leaves [alpinekeys](../../../internal/formats/apk/alpinekeys/alpinekeys.go) and 
   `names`) (Q-APK-41); a mirror of a preset's URL without include patterns and without `maxBytes` answers 422 `mirror_unbounded`
   (Alpine's `v3.25/main/x86_64` alone lists 6,118 packages).
 - **The upstream catalogue** (remote-curation.md R-CUR-007): a package is looked up by its exact name and searched by the words of its
-  name over the rows of the indexes the remote has stored and those of `apk.mirror.directories`, hint `apkIndex` (Q-APK-43). Of these a
+  name over the rows of the indexes the remote has stored and those of `apk.mirror.directories`, hint `apkIndex` (Q-APK-43). A named directory of which an
+  index is stored costs no request; of another it asks for the indexes in their order (Q-APK-38) until one is there. Of these a
   directory whose every index the upstream refuses is skipped where another was read, else the refusal is the answer, as for a name the read ones do not list; where the others
   are stored copies past their period, one request asks whether the upstream still serves one (Q-APK-61900). Its one
   level is a directory: those the remote names, then those it stored an index of, each with whether it is read; a directory lists its packages
@@ -3030,7 +3031,12 @@ and reasons hold here.
 reads its subdirs: a refused one is skipped beside a read one, and beside stored copies past their period after the one request for the
 smallest of them. A name, or a version a download asks for, that the read ones do not list is answered with the refusal. A search or a
 lookup spends at most three requests of the catalogue's budget a named directory before the refusal is its answer: 192 for the 64 a remote
-may name, as far as the budget reaches. A mirror pass skips none: it would keep less than its directories name, so the refusal ends it. **Applied in the spec:** R-APK-015, R-APK-017.
+may name, as far as the budget reaches. Of a directory they take the index the repository stores, whichever of the three, without a
+request, and one within its period before one past it. Where none is stored they ask for the three in the order of Q-APK-38 until one is
+there; a mirror pass and a download's run read all three. A directory the upstream refuses or lacks is remembered as Conda's subdirs are
+([Q-CUR-18550](../remote-curation.md#q-cur-18550--the-catalogue-remembers-a-folder-the-upstream-refuses-or-does-not-have)),
+so a call the budget stopped is followed by one that asks for the others. A mirror pass skips none: it would keep less than its directories
+name, so the refusal ends it, and it neither reads nor writes such a note. **Applied in the spec:** R-APK-015, R-APK-017.
 
 ## What this does not cover
 

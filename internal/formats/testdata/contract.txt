@@ -1811,11 +1811,13 @@ discover.Deprecation: field Message string
 discover.Deprecation: field Reasons []string
 discover.Documented: method Readme(context.Context, Upstream, string, string) (Readme, error)
 discover.Folders: method Document(context.Context, Upstream, string) ([]byte, bool, error)
+discover.Folders: method Done(Upstream, string, bool, error) error
 discover.Folders: method Err() error
 discover.Folders: method Hold(error) bool
 discover.Folders: method Read(bool)
 discover.Folders: method Refusal() error
 discover.Folders: method Settle(context.Context, Upstream) error
+discover.Folders: method Stored(context.Context, Upstream, []string) (bool, error)
 discover.GatherStep: type func(context.Context, any) (Gathered, error)
 discover.Gathered: field Found bool
 discover.Gathered: field Size int64
@@ -1830,6 +1832,7 @@ discover.Hit: field Latest string
 discover.Hit: field Name string
 discover.Hit: field Updated time.Time
 discover.Holding: method Held(context.Context, string, string) ([]byte, bool, error)
+discover.HoldingDated: method HeldDated(context.Context, string, string) ([]byte, bool, bool, error)
 discover.Hosted: method ExtraHosts() []string
 discover.Index: type string
 discover.IndexLister: embedded Lister
@@ -1878,6 +1881,7 @@ discover.Method: type string
 discover.NameGuide: method Valid() bool
 discover.NameGuide: type string
 discover.NameRule: type string
+discover.Noting: method NoteFolder(string, error)
 discover.Opening: method Open(context.Context, string) (StoredArtifact, bool, error)
 discover.PackageInfo: embedded Popularity
 discover.PackageInfo: field About About

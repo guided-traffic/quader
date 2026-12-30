@@ -55,7 +55,7 @@ apk add hello=1.0-r0
 ```
 
 - The path is `<directories>/<architecture>/<name>-<version>.apk`: name, version and architecture (or `noarch`) must be the package's.
-- `201` stores a new package, `200` finds the same bytes; other bytes for the same name and version there answer
+- `201` stores a new package, `200` finds the same bytes; other bytes at the same path answer
   `409 apk_package_exists`. The directory's indexes are built a moment later.
 - A directory holds about five times the packages of Alpine's `community`. A full one answers `409 apk_directory_full`: delete packages or
   use another.
@@ -88,8 +88,9 @@ directory.
 and **OpenWrt** with one click; their keys come with it and stand under **Advanced settings** as **Upstream keys**, which an
 upstream of another address needs. **Test connection** ends with the check of the index's signature. An index that sends apk to another
 server is refused. A package whose entry Quader cannot read answers `404`, and no virtual repository lists it. An index is
-read up to 64 MiB, as sent and uncompressed. Some hosts answer `403` for a file they do not have. Quader then reads the directory's other
-package list; once it read one directory, a search skips those without. A virtual asks its **Members** and **Deployment target**.
+read up to 64 MiB, as sent and uncompressed. Some hosts answer `403` for missing files. Quader then reads the directory's other package
+list; once it read one directory, a search skips those without. It asks for a skipped directory again after `cache.notFoundTtlSeconds`, or
+once you save a change of the remote's settings. A virtual asks its **Members** and **Deployment target**.
 
 The tab **Upstream** of a remote lists its directories, each with **Read the index** while Quader has not read it. A lookup you type
 reads them in turn until one lists the package, charged to you; one opened from a link offers the read as a button:
@@ -100,12 +101,12 @@ reads them in turn until one lists the package, charged to you; one opened from 
 | Alpine Linux, another address | `latest-stable/main/x86_64`, `latest-stable/community/x86_64` |
 | OpenWrt | the feeds `base`, `luci`, `packages`, `routing`, `telephony`, `video` of `releases/25.12.6/packages/x86_64`, then `releases/25.12.6/targets/x86/64/packages` |
 
-A directory that cannot be read is named with the reason; **Try again** reads it. **Read another directory** adds one, such as
+An unreadable directory is named with the reason; **Try again** reads it. **Read another directory** adds one, such as
 `edge/testing/x86_64`.
 
 ## The repository's settings
 
-**Signing keys** lists the key with its key file's address and **Copy**; during a rotation, which needs a recent sign-in, the next one
+**Signing keys** lists the key with its key file's address and **Copy**; during a rotation, which needs a recent sign-in, the next
 too. The fingerprint and the key id `apk adbdump` prints stand behind the key's button. **Indexes** lists the architecture
 directories with package counts and states; **Rebuild all indexes** builds them. A virtual repository has none: it merges at each
 request.
@@ -124,7 +125,7 @@ The search finds a package by origin and words of its description.
 
 A remote also serves a package whose description or lists are longer than an upload may have, without keeping them. The version's page then
 shows the file, its sizes and checksums and, where it is a package's name, the origin. The file's **Details** say so under
-**Set by Quader**: `apk.unread` with the code an upload would answer. After an update Quader reads the file again and fills the page if it
+**Set by Quader**: `apk.unread` with the code an upload would answer. After an update Quader reads it again and fills the page if it
 can.
 
 ## On a customer endpoint
@@ -143,16 +144,16 @@ stay.
 
 A package is checked against Alpine's advisories by the release its directory names and its origin: `proftpd-mod_sql` `1.3.9f-r0` in
 `v3.25/main/x86_64` is checked as `proftpd` of Alpine 3.25. A remote's upstream address counts as part of the path, so a remote of
-`…/alpine/v3.25/main/` is checked as Alpine 3.25 too.
+`…/alpine/v3.25/main/` is Alpine 3.25.
 
 | Where the package stands | What the version says |
 |---|---|
 | the directory of a release with advisories (`v3.25/main/x86_64`) | **Checked**, with its findings |
-| `edge`, `latest-stable`, a layout of your own, a release Alpine has no advisories for (`v3.0`) | **No release**: Alpine publishes no advisories for these |
+| `edge`, `latest-stable`, a layout of your own, a release Alpine has no advisories for (`v3.0`) | **No release**: no advisories for these |
 | a remote of OpenWrt (`downloads.openwrt.org`) | **Not scanned**: no public advisory source lists OpenWrt's packages |
 
-Where an upstream's index leaves out a package's origin (Alpine's name it), the first download starts once Quader holds the whole file,
+Where an upstream's index omits a package's origin (Alpine's name it), the first download starts once Quader holds the whole file,
 which names it.
 
-Findings, grades and the download block work as for every format ([Vulnerabilities](../security/vulnerabilities.md)). The advisories are
+Findings, grades and the download block work as for [every format](../security/vulnerabilities.md). The advisories are
 Alpine's SecDB from osv.dev, under CC-BY-SA 4.0 ([Vulnerability sources](../security/vulnerability-sources.md)).

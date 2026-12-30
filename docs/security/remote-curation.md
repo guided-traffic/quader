@@ -122,6 +122,8 @@ who can make Quader download how much, and what is kept of content that no clien
   session cookie never fills a cache (R-AUTHZ-008) holds for it unchanged. The one request that asks whether an upstream which refused a
   folder still serves a stale copy of another stores nothing either
   ([Q-CONDA-69390](../spec/formats/conda.md#q-conda-69390--a-refused-form-of-a-subdirs-index-is-passed-over-and-is-missing-only-with-a-proof)).
+  Which folders are refused or missing is kept in the replica's memory alone
+  ([Q-CUR-18550](../spec/remote-curation.md#q-cur-18550--the-catalogue-remembers-a-folder-the-upstream-refuses-or-does-not-have)).
 - A failure's excerpt in the download queue is the first 512 bytes of the upstream's answer as printable text with known secret shapes
   scrubbed (`observability.Scrub`), and the address is kept without its query, because a CDN's signed address carries a credential in it
   (R-CUR-011). The tab **Downloads** shows them as text (Angular's interpolation into a `pre` and a `code`), never as markup, so an

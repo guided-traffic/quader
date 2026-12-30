@@ -98,6 +98,9 @@ type Lend struct {
 	// Keep is the engine's store of the documents a format keeps parsed (Q-CUR-296); nil for a call the guard withholds, which answers
 	// from what the repository holds alone.
 	Keep discover.Keeper
+	// Withheld says that the guard withholds the call: Spend refuses every request, and the upstream neither answers from what it
+	// remembers of the remote's folders nor adds to it (Q-CUR-18550).
+	Withheld bool
 }
 
 // Lender lends the upstream of one call (formathost's catalogue upstream, through the composition root).
@@ -794,7 +797,8 @@ func (e *Engine) call(ctx context.Context, t Target, call string, args any, into
 }
 
 // callHow is how a call is made: the spender of its requests to the network (the budget's, or a withheld level's refusal), the
-// outcome it counts when it answers, and whether it reads the documents formats keep (a withheld call does not, Q-CUR-296).
+// outcome it counts when it answers, and whether it reads the documents formats keep and the notes of folders (a withheld call does not,
+// Q-CUR-296, Q-CUR-18550).
 type callHow struct {
 	spend   func(context.Context) error
 	outcome string
@@ -823,7 +827,7 @@ func (e *Engine) callWith(
 	cctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	var asked atomic.Bool
-	lend := Lend{MaxBytes: st.MaxDocumentBytes, Spend: func(ctx context.Context) error {
+	lend := Lend{MaxBytes: st.MaxDocumentBytes, Withheld: !how.keep, Spend: func(ctx context.Context) error {
 		if err := how.spend(ctx); err != nil {
 			return err
 		}

@@ -68,7 +68,7 @@ func (a remoteAdapter) MirrorNames(ctx context.Context, u discover.Upstream, rq 
 		return mirrorExactNames(rq.Scope, cur.Skip, limit), nil
 	}
 	// A pass keeps what the directories hold: one the upstream refuses ends it and is not skipped.
-	dirs, refusal, err := readDirectories(ctx, u)
+	dirs, refusal, err := readDirectories(ctx, u, everyIndex)
 	if err := cmp.Or(err, refusal); err != nil {
 		return discover.Page{}, err
 	}
@@ -120,7 +120,7 @@ func mirrorExactNames(sc discover.Scope, skip, limit int) discover.Page {
 // apk's order (R-APK-005), each with the size its index names; the engine keeps the versions its bounds keep (R-REPO-052). A name no
 // stored index lists is an empty plan; a directory the upstream refuses fails it.
 func (a remoteAdapter) MirrorPlan(ctx context.Context, u discover.Upstream, name string) (discover.Plan, error) {
-	es, refusal, err := a.nameRows(ctx, u, name)
+	es, refusal, err := a.nameRows(ctx, u, name, everyIndex)
 	if err := cmp.Or(err, refusal); err != nil {
 		return discover.Plan{Name: name}, err
 	}
