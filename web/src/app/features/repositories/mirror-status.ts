@@ -196,6 +196,40 @@ export function mirrorErrorText(code: MirrorErrorCode): string {
   }
 }
 
+/** The most characters the server keeps of a pass's note: one that long may end within a name. */
+const NOTE_MAX = 256;
+
+/** Why a pass over a Debian archive left a suite or an index out, for one part `<code>: <name>` of its note; null for any other text. */
+function leftOutText(part: string): string | null {
+  const [, code, name] = /^([a-z_]+): (.+)$/.exec(part) ?? [];
+  if (!code || !name) return null;
+  switch (code) {
+    case 'suite_unavailable':
+      return $localize`:@@mirror.left-out.suite-unavailable:The archive did not answer for the suite ${name}:suite:.`;
+    case 'release_unverified':
+      return $localize`:@@mirror.left-out.release-unverified:The release of ${name}:suite: is not signed by a key of this repository.`;
+    case 'release_expired':
+      return $localize`:@@mirror.left-out.release-expired:The release of ${name}:suite: is past its end date.`;
+    case 'release_rollback':
+      return $localize`:@@mirror.left-out.release-rollback:The archive offers an older release of ${name}:suite: than the one stored.`;
+    case 'index_unlisted':
+      return $localize`:@@mirror.left-out.index-unlisted:The release does not list the index ${name}:path:.`;
+    default:
+      return null;
+  }
+}
+
+/**
+ * The parts of a pass's note the screen has a sentence for (formats/debian.md Q-DEB-73960), in the note's order. The note joins them with
+ * "; "; the last part of a note of the full length can be cut, so it gets none and is read in the note.
+ */
+export function mirrorLeftOut(note: string | null): string[] {
+  if (!note) return [];
+  const parts = note.split('; ');
+  if ([...note].length >= NOTE_MAX) parts.pop();
+  return parts.map(leftOutText).filter((sentence) => sentence !== null);
+}
+
 /**
  * The status of a remote repository's mirror (R-UI-021, R-REPO-056, Q-UI-104, Q-UI-105): the state in
  * words, the pass in progress, the last complete pass, the next pass, the last error, the rate-limit
@@ -414,7 +448,16 @@ export function mirrorErrorText(code: MirrorErrorCode): string {
                   <span class="material-icons inline" aria-hidden="true">warning</span>
                   <ng-container i18n="@@mirror.last.no">No</ng-container>
                 </span>
-                <!-- The format's own English note on how the upstream ended the listing, folded (R-UI-214). -->
+                <!-- What a pass over a Debian archive left out, in words; the format's own English note, folded (R-UI-214), holds the rest. -->
+                @if (leftOut(l.discoveryNote); as sentences) {
+                  @if (sentences.length > 0) {
+                    <ul class="left-out" data-testid="mirror-left-out">
+                      @for (sentence of sentences; track $index) {
+                        <li>{{ sentence }}</li>
+                      }
+                    </ul>
+                  }
+                }
                 @if (l.discoveryNote) {
                   <quader-technical-details [text]="l.discoveryNote" />
                 }
@@ -610,6 +653,13 @@ export function mirrorErrorText(code: MirrorErrorCode): string {
     .facts dd + dt {
       margin-block-start: 0;
     }
+    /* A sentence for each suite and index a pass left out; a long path breaks inside itself. */
+    .left-out {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      overflow-wrap: anywhere;
+    }
     /* A time after words ("HTTP 429 at …") moves to the next line whole (R-UI-171). */
     .facts time {
       white-space: nowrap;
@@ -647,6 +697,7 @@ export class MirrorStatusPanel {
   protected readonly indexesName = $localize`:@@mirror.pass.reading-indexes.name:the package indexes`;
   protected readonly indexesHelp = $localize`:@@mirror.pass.reading-indexes.help:The upstream's lists of packages, sources and descriptions the mirror covers. A pass that is interrupted here goes on where it stopped.`;
   protected readonly errorText = mirrorErrorText;
+  protected readonly leftOut = mirrorLeftOut;
   protected readonly failure = signal<ApiError | null>(null);
   protected readonly requesting = signal(false);
   protected readonly notice = signal<RunNotice | null>(null);

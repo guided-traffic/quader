@@ -21111,10 +21111,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-179 questions on [spec/formats/debian.md](spec/formats/debian.md).
+180 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 179 questions</summary>
+<summary>Q-DEB: 180 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21297,6 +21297,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-73930](spec/formats/debian.md#q-deb-73930--a-cached-file-is-described-under-the-uploads-bounds-and-once-where-its-stored-object-is-lost) | A cached file is described under the upload's bounds, and once where its stored object is lost | Decided by the development agent on 2026-12-31 (SRF-DEBDESCRIBEBOUND-1, SRF-DEBDESCRIBELOST-1) | (a) Each reads under `debfile.ControlLimits()`; "no such object" is a refusal of the file, every other error of the store is the job's | — |
 | [Q-DEB-73940](spec/formats/debian.md#q-deb-73940--the-changelog-and-the-copyright-file-are-read-on-their-own-and-shown-by-the-rule-of-a-scripts-text) | The changelog and the copyright file are read on their own, and shown by the rule of a script's text | Decided by the development agent on 2026-12-31 (SRF-DEBCONTENTSPAGE-1, SRF-DEBTEXTCONTROLS-1) | (a) A parameter `texts`, `true` by default; the rule for a text applied by the answer | — |
 | [Q-DEB-73950](spec/formats/debian.md#q-deb-73950--the-search-in-the-control-data-of-debian-packages-reads-a-trigram-index) | The search in the control data of Debian packages reads a trigram index | Decided by the development agent on 2026-12-31 (SRF-DEBFINDCONTROL-1) | (a) A trigram index over the control text, the statement unchanged | — |
+| [Q-DEB-73960](spec/formats/debian.md#q-deb-73960--the-mirror-status-says-in-a-sentence-which-suite-a-pass-left-out-and-why) | The mirror status says in a sentence which suite a pass left out and why | Decided by the development agent on 2026-12-31 (SRF-DEBMIRRORNOTE-1) | (a) The page turns each part of the note it knows into a sentence, and keeps the note in the technical details | — |
 
 </details>
 

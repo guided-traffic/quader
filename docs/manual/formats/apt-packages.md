@@ -43,7 +43,7 @@ sudo apt-get update && sudo apt-get install hello=2.10-3
 
 - `distribution` is required, `component` defaults to `main`; each may name up to 16; the file is listed in every combination.
 - Name, version and architecture come from the control file; Quader names the pool path.
-- `201` stores a new file, `200` finds the same bytes and only adds the suites. Other bytes for the same name, version and architecture answer `409 deb_version_exists`.
+- `201` stores a new file, `200` finds the same bytes and only adds suites. Other bytes for the same name, version and architecture answer `409 deb_version_exists`.
 - An index holds at most 500,000 packages and 1 GiB. A full one answers `409 deb_index_full`: remove packages for good (the trash counts), or publish into another suite or component.
 - The index follows seconds later; a script waits with `GET …/index?waitFor=<suite>:<changeSeq>`, the upload's number ([API](../reference/api.md#repositories)).
 - Uploading needs deploy, deleting (`DELETE` of the pool path) delete, both the package's ownership, which its first upload gives.
@@ -57,7 +57,7 @@ sudo apt-get update && sudo apt-get install hello=2.10-3
 
 Commas separate several names.
 
-The API changes a stored file's suites and components, from `testing` to `stable`. A repository holds at most 64 suites; one exists while it lists a file. A package of architecture `all` is listed under every architecture.
+The API changes a stored file's suites and components, from `testing` to `stable`. A repository holds at most 64 suites; one exists while it lists a file. An `all` package is listed under every architecture.
 
 ## What a package runs as root
 
@@ -69,8 +69,8 @@ APT checks every index's signature, so the class decides whom clients trust.
 
 | | Remote | Virtual |
 |---|---|---|
-| Signed by | the upstream: Quader passes its release files byte for byte | Quader, with the virtual repository's own key |
-| The client trusts | the archive's keys, which every Debian and Ubuntu host has | the virtual repository's key, which you add from `signing-key.asc` |
+| Signed by | the upstream: Quader passes its release files byte for byte | Quader, with the virtual repository's key |
+| The client trusts | the archive's keys, on every Debian and Ubuntu host | the virtual repository's key, added from `signing-key.asc` |
 | Lists | what the upstream lists now | what its members list and their rules admit |
 | A version the upstream dropped | downloadable by its pool path while cached, not listed | listed while a remote member holds its file |
 | A version the delivery rules refuse | listed; its download fails with `403` and no reason | not listed |
@@ -93,7 +93,7 @@ the preset's (`stable`, Ubuntu's LTS); one from a link offers it.
 
 ## Keys and clocks
 
-Every `Release` is dated a minute behind the database's clock, so a client trailing more fails with `not valid yet` or a failed signature check: synchronize the clocks.
+Every `Release` is dated a minute behind the database's clock, so a client trailing more fails with `not valid yet` or a failed signature check: synchronize clocks.
 
 APT cannot learn a new key from a repository, so rotations overlap:
 
@@ -111,13 +111,13 @@ flowchart TD
 | **Withheld** (only after a restore) | no | no |
 | **Retired**: the private key is erased | no | no |
 
-Quader cannot tell which clients replaced their key file: announce promotions. A next key needs a recent sign-in. **Import a key** takes an Ed25519 key, or RSA of at least 3,072 bits, without expiry, as the next key; `curl` keeps it out of a browser. Private keys are sealed with the stored-secret key ring: whoever holds it and a copy of the database can sign for every Debian repository.
+Quader cannot tell which clients replaced their key file: announce promotions. A next key needs a recent sign-in. **Import a key** takes Ed25519, or RSA of at least 3,072 bits, without expiry, as the next key; `curl` keeps it out of a browser. Private keys are sealed with the stored-secret key ring: whoever holds it and a copy of the database can sign for every Debian repository.
 
 ## Settings
 
 **Who:** the project's Owner, and holders of `repositories:write-config`; **Signing keys** and **Indexes** need manage on the repository, also without reading its configuration
 
-A local or virtual repository is created with a key. **Signing keys** and **Indexes** show the keys and each suite's state: **current**, **pending** or **failed** with a reason, like `no_signing_key` after a restore; a failed suite keeps serving its last index. **End of life** says whether its release is supported. **Rebuild all indexes** rebuilds all.
+A local or virtual repository is created with a key. **Signing keys** and **Indexes** (with **Rebuild all indexes**) show the keys and each suite's state: **current**, **pending** or **failed** with a reason, like `no_signing_key` after a restore; a failed suite keeps serving its last index. **End of life** says whether its release is supported.
 
 A remote's **Indexes** list the suites it fetched, each with **End of life**; a version's **Package details** name it too.
 
@@ -138,13 +138,13 @@ A remote offers **Debian** (the default), **Debian security updates**, **Ubuntu*
 gpg --no-default-keyring --keyring /usr/share/keyrings/example-archive-keyring.gpg --export --armor > archive.asc   # example: the archive's keyring
 ```
 
-A new file with one valid key replaces the stored ones. Have all expired, look for a newer file: archives often republish keys.
+A new file with one valid key replaces the stored ones. Have all expired, look for a newer file: archives republish keys.
 
 ![Settings of a Debian remote: Upstream keys, each named by user ID and created date, Remove the keys, Replace the keys](../shots/deb-remote-keys.light.webp)
 
 Compare each key's fingerprint with the archive's. When it adds a key, replace the keys first: a release no key verifies answers `502`. Metadata stay cached 600 seconds, "not found" 300.
 
-In the mode **Mirror** ([Mirror](../administer/remote-repositories.md#mirror)) a remote copies the named suites, components and architectures (`dep11`, `cnf` included), so `apt-get` works while the archive is away. Name what clients need: `Contents`, installer indexes and `.udeb` files stay pull-through. An interrupted pass resumes. A mirror of `deb.debian.org` needs patterns starting with a literal part, or a storage limit. The timings are keys of [`deb`](../reference/configuration.md#deb).
+In the mode [**Mirror**](../administer/remote-repositories.md#mirror) a remote copies the named suites, components and architectures (`dep11`, `cnf` included), so `apt-get` works while the archive is away. Name what clients need: `Contents`, installer indexes and `.udeb` files stay pull-through. An interrupted pass resumes. The page names what a pass left out and why; stored packages stay. A mirror of `deb.debian.org` needs patterns starting with a literal part, or a storage limit. Timings are keys of [`deb`](../reference/configuration.md#deb).
 
 After a restore, files deleted since lie in the trash can, their suites answer `503` until reindexed, and keys retired since stay withheld ([Backup and restore](../operate/backup-and-restore.md)).
 

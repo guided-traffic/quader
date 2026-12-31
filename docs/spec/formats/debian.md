@@ -2354,7 +2354,8 @@ suites, components and architectures the operator names (Q-DEB-17).
   not have is noted (`suite_unavailable: <suite>`) and skipped; a component or architecture its release does not list is noted and
   skipped. The notes are `suite_unavailable: <suite>`, `release_unverified: <suite>`, `release_expired: <suite>`,
   `release_rollback: <suite>` (older than the floor of R-DEB-019, with no newer one stored) and `index_unlisted: <path>`, carried in the note of the first page of names, which then marks the discovery as incomplete so the status shows
-  them (Q-DEB-94).
+  them (Q-DEB-94), each as a sentence
+  ([Q-DEB-73960](#q-deb-73960--the-mirror-status-says-in-a-sentence-which-suite-a-pass-left-out-and-why)).
 - **The files of desktops and `command-not-found`** ([Q-DEB-12660](#q-deb-12660--a-mirror-keeps-the-dep11-and-cnf-files-its-releases-list-without-a-setting)).
   Read last, kept as they are, never parsed; a file the release does not list is no note, because `apt` asks only for what a release lists:
 
@@ -6463,6 +6464,25 @@ Context: the package list finds a Debian package by any text of its control data
 **Applied:** [00418_deb_binaries_control_trgm.sql](../../../internal/meta/postgres/migrations/00418_deb_binaries_control_trgm.sql), read by
 `DebFindVersions` of [deb_local.sql](../../../internal/meta/postgres/queries/deb_local.sql);
 `TestR_DEB_030_TheSearchInTheControlDataReadsItsIndex` (integration, area `postgres`).
+
+### Q-DEB-73960 · The mirror status says in a sentence which suite a pass left out and why
+
+Status: **Decided by the development agent** on 2026-12-31 (SRF-DEBMIRRORNOTE-1) — selected from the options below; it stands until the owner
+objects. **Built.** R-DEB-024.
+
+Context: a pass that leaves a suite or an index out notes one of five codes with its name (R-DEB-024), and the note reaches the status as one
+text (Q-DEB-94).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The page turns each part of the note it knows into a sentence, and keeps the note in the technical details (chosen) | Both languages; no new member of the API; nothing of the note is lost | The page knows the five codes |
+| (b) A list of codes and names in the API beside the note | Typed for every client | A member of the shared mirror status for one format; the note carries the same already |
+
+**Choice:** (a). A part with another code, and the last part of a note of the full 256 characters, which can end within a name, get no
+sentence and are read in the note.
+
+**Applied:** `mirrorLeftOut` of [mirror-status.ts](../../../web/src/app/features/repositories/mirror-status.ts); `mirror-status.spec.ts`; the
+manual's [Debian page](../../manual/formats/apt-packages.md).
 
 ## What this does not cover
 

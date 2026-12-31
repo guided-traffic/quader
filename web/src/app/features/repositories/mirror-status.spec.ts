@@ -142,6 +142,43 @@ describe('Mirror status panel', () => {
       expect(text(r.root)).toContain('No pass has completed yet.');
     });
 
+    describe('R-DEB-024 R-UI-214 what a pass left out of a Debian mirror', () => {
+      const lastPass = async (discoveryNote: string) => {
+        const { r } = await render([
+          sampleMirrorStatus({ lastCompletePass: { ...sampleMirrorStatus().lastCompletePass!, method: 'names', discoveryComplete: false, discoveryNote } }),
+        ]);
+        const last = r.root.querySelector('[data-testid="mirror-last-pass"]')!;
+        return {
+          root: r.root,
+          sentences: [...last.querySelectorAll('[data-testid="mirror-left-out"] li')].map((li) => text(li)),
+          raw: text(last.querySelector('[data-testid="technical-details"]')!),
+        };
+      };
+
+      it('is a sentence for each suite and each index, beside the note as a technical detail', async () => {
+        const note = 'suite_unavailable: bookworm-backports; release_expired: bookworm-updates; release_unverified: trixie; release_rollback: trixie/updates; index_unlisted: dists/bookworm/main/i18n/Translation-de';
+        const seen = await lastPass(note);
+        expect(seen.sentences).toEqual([
+          'The archive did not answer for the suite bookworm-backports.',
+          'The release of bookworm-updates is past its end date.',
+          'The release of trixie is not signed by a key of this repository.',
+          'The archive offers an older release of trixie/updates than the one stored.',
+          'The release does not list the index dists/bookworm/main/i18n/Translation-de.',
+        ]);
+        expect(seen.raw).toBe(note);
+        await expectAccessible(seen.root);
+      });
+
+      it('is told by the note alone where a part has no known code or was cut, with nothing lost', async () => {
+        const unknown = 'suite_unavailable: sid; suite_renamed: testing; the names stop at 10,000';
+        expect(await lastPass(unknown)).toMatchObject({ sentences: ['The archive did not answer for the suite sid.'], raw: unknown });
+        // The server keeps 256 characters of a note: its last part can be a part of a name.
+        const cut = `release_expired: bookworm; ${'index_unlisted: dists/bookworm/main/'.padEnd(300, 'x')}`.slice(0, 256);
+        expect(await lastPass(cut)).toMatchObject({ sentences: ['The release of bookworm is past its end date.'], raw: cut });
+        expect((await lastPass('the upstream search stops at 10000 results')).sentences).toEqual([]);
+      });
+    });
+
     it('R-UI-021 R-UI-214 shows the last complete pass: outcome, kind, method, times, counts and the discovery note as a technical detail', async () => {
       const { r } = await render([
         sampleMirrorStatus({

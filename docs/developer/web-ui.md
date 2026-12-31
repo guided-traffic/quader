@@ -1536,6 +1536,8 @@ order:
   that an administrator can, [Q-UI-1061](../spec/api-and-ui.md#q-ui-1061--a-mirror-without-its-bound-offers-no-run-and-says-who-can-set-the-bound)); only `scheduled` after a complete pass is `ok` (green), `failing` is `bad`, `bound_reached` is `warn`, `running` uses the primary colour.
 - *Facts.* The groups (pass in progress, last complete pass, next pass, last error, rate-limit waits, bound) stand in one `.fact-groups` of `_catalog-screens.scss`, each `dl` a subgrid: one term column as wide as the widest term of all groups, here two columns at every width (the owner's rule of 2026-11-29; the render check `facts-lines`).
   While the pass's job runs and its index step is not through (`pass.readingIndexes`), **Discovery** is a `quader-loading` with the sentence "Reading the package indexes: 7 of 24" and its help sign; the poll of the panel moves the count.
+  Beside **Discovery saw everything: No** stands a sentence for each suite and index a pass over a Debian archive left out
+  (`mirrorLeftOut`, [Q-DEB-73960](../spec/formats/debian.md#q-deb-73960--the-mirror-status-says-in-a-sentence-which-suite-a-pass-left-out-and-why)); the note itself is in the technical details.
 - *The versions left out.* [mirror-skipped.ts](../../web/src/app/features/repositories/mirror-skipped.ts) (`quader-mirror-skipped`,
   [Q-REPO-69110](../spec/repositories-and-proxy.md#q-repo-69110--the-versions-a-mirror-left-out-are-rows-of-their-own-replaced-by-the-packages-next-plan))
   stands under the failed packages while `versionsSkipped` is above 0; the fact **Versions left out** leads to it. A reason is a sentence of

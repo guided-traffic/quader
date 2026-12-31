@@ -12692,3 +12692,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `test/integration/postgres` | `TestR_DEB_030_TheSearchInTheControlDataReadsItsIndex`: the statement's plan, custom and generic, and what it finds | 1.5 s, most of it the clone of the database | ten rows | 1.5 s in the leg of `postgres` |
 
 With 25 formats the same: the index is Debian's.
+
+## 788. What the sentences on a Debian mirror's left-out suites add (SRF-DEBMIRRORNOTE-1, 2026-12-31)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit | two cases of `mirror-status.spec.ts` | 0.1 s | literals | none measurable |
+
+With 25 formats the same: the codes are Debian's.
